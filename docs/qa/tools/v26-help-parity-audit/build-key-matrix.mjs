@@ -332,6 +332,99 @@ const normSeq = (s) => String(s ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
 const assignBySeq = new Map(((readJson(assignFile.path)?.records) ?? []).map((r) => [normSeq(r.sequence), r]));
 
 /**
+ * HS-019: a family witness that postdates the stage sweep.
+ *
+ * ENG-KEY-K004 and ENG-KEY-K005 are the File-menu print chords. The stage-41 cascade sweep that every other row on
+ * this register rests on measured them on the 2026-12-01 tree, where Alt-F,U had no row at all and Alt-F,S was
+ * file.save-layout; CB-19/CB-29/30/31 built the page-setup surface since, and CB-42 corrected the two rows by hand
+ * in the committed `.tsv` from a local 2026-12-11 run. Those twelve hand cells were the only print-letter prose the
+ * generator could not derive, so every regeneration re-published a 13-day-old bundle fingerprint as the current
+ * reading. The CI leg of apps/web/e2e/print-letters-v26.mjs (run 51490654980, gitHead 089a315d3, bundle
+ * 08e01ae6a6d8a835, 8/8 scenarios) re-pressed these exact chords, and its artifact is committed here as
+ * stage43/print-letters-family.json - a verbatim subset, not a re-measurement.
+ *
+ * The rule this implements is deliberately narrow: a family record decides only the sequences it names, it states
+ * which leg decided (so the register never claims a stage reading it no longer rests on), and the older stage
+ * reading is carried below the fresh one labelled as superseded rather than deleted, because the falsification is
+ * part of what the audit knows.
+ */
+const printFile = stageFile("print-letters-family.json");
+const printFamilyBySeq = new Map(((readJson(printFile.path)?.records) ?? []).map((r) => [normSeq(r.sequence), r]));
+const PRINT_EVIDENCE_PATH = "docs/workspace/evidence/v26-keyboard-parity-2026-12-01/stage43/print-letters-family.json";
+const shortHead = (sha) => String(sha ?? "").slice(0, 9);
+
+function familyActual(fam, olderBits) {
+  const bits = [];
+  const row = fam.row;
+  bits.push(`CI leg run ${fam.run} (gitHead ${shortHead(fam.gitHead)}, bundle ${fam.bundleFingerprint}) on `
+    + `apps/web/e2e/print-letters-v26.mjs ${fam.scenarios}: Alt-F,${String(row.access).toUpperCase()} row: access "${row.access}" `
+    + `command "${row.command}" shortcut "${row.shortcut}" label "${row.label}" visible ${row.visible} disabled ${row.disabled}`);
+  bits.push(`File menu ${fam.menu_rows} rows / ${fam.painted_rows} painted; letter ${String(row.access).toUpperCase()} `
+    + `carries ${(fam.letters_for_key ?? []).join(", ")}`);
+  if (fam.dialog) {
+    bits.push(`the chord raises "${fam.dialog.title}" over ${fam.dialog.groups} groups: sizes `
+      + `${fam.dialog.sizeOptions.join("/")} (measured), orientations ${fam.dialog.orientationOptions.join("/")}, `
+      + `margins ${fam.dialog.margins.join(", ")}, ${fam.dialog.controlCount} control nodes, tabs `
+      + `${fam.dialog.tabLabels.join("|")} switching ${fam.dialog.tabSwitching.join(",")}, scaling modes `
+      + `${fam.dialog.scalingModes.join("|")}, printer controls ${fam.dialog.printerControls}, other dialogs left open: `
+      + `${fam.dialog.otherOpenDialogs.length === 0 ? "none" : fam.dialog.otherOpenDialogs.join("/")}`);
+    const ok = fam.ok_writes_paper;
+    if (ok) {
+      bits.push(`OK rewrote the print rule ${ok.css_before} -> ${ok.css_after} over ${ok.api_writes.join("->")} `
+        + `writes on ${ok.stored_key}; a reload keeps it (${ok.reload_keeps}), Cancel changes nothing `
+        + `(${ok.cancel_changed_nothing}), Default restores ${ok.default_restores.size} ${ok.default_restores.orientation}`);
+    }
+  }
+  if (fam.print_pass) {
+    const pp = fam.print_pass;
+    bits.push(`window.print counter S ${pp.s.before}->${pp.s.after}, V ${pp.v.before}->${pp.v.after}, `
+      + `P ${pp.p.before}->${pp.p.after} over ${pp.probe_calls} probe calls; CUBI dialogs left open `
+      + `${JSON.stringify(pp.open_dialogs)}; confirm prompts ${pp.confirm_prompts}; printer controls in the `
+      + `Page Setup dialog ${pp.printer_controls_in_dialog}`);
+  }
+  if (olderBits) bits.push(`older ${cascadesFile.dir} reading, superseded by this leg: ${olderBits}`);
+  return bits.join(" | ");
+}
+
+function familyVerdict(fam) {
+  if (fam.in_app_surface_raised === false) {
+    const pp = fam.print_pass ?? {};
+    return {
+      status: "PARTIAL",
+      divergence: `SURFACE_NOT_IN_APP: ${fam.row.shortcut} runs ${fam.row.command} and reaches the browser's print pass `
+        + `(counter ${pp.s ? `${pp.s.before}->${pp.s.after}` : "unmeasured"}) while raising no CUBI surface, and Help's `
+        + `"${fam.help_command}" row promises to ${fam.help_promise}; the dialog measured `
+        + `${pp.printer_controls_in_dialog} printer controls, so the promise has nothing bound to it on `
+        + `gitHead ${shortHead(fam.gitHead)}.`,
+    };
+  }
+  const intent = helpMatch(fam.row, fam.help_command);
+  return intent === "none"
+    ? { status: "PARTIAL", divergence: `ROW_NOT_HELP_INTENT: ${fam.row.shortcut} runs ${fam.row.id}, not `
+      + `"${fam.help_command}" (label "${fam.row.label}") on gitHead ${shortHead(fam.gitHead)}.` }
+    : { status: "VERIFIED", divergence: "" };
+}
+
+const familyMethod = (fam) => `CI_RUNTIME 8-scenario cascade on the served build (apps/web/e2e/print-letters-v26.mjs `
+  + `S1-S8, github-actions run ${fam.run}, bundle fingerprint ${fam.bundleFingerprint}) + STATIC source read of the `
+  + `File letter table on gitHead ${shortHead(fam.gitHead)}`;
+
+const familyImpl = (fam) => {
+  const other = fam.other_letter_rows ?? {};
+  const named = Object.entries(other)
+    .map(([k, v]) => `${v.id} on "${v.access}"${v.command ? ` command=${v.command}` : ""}`);
+  return `menu "File" (${fam.menu_rows} rows, ${fam.painted_rows} painted while the model was read) opens on `
+    + `Alt+F via ${SHELL}; the row bound to ${String(fam.row.access).toUpperCase()} is ${fam.row.id} `
+    + `command=${fam.row.command} shortcut "${fam.row.shortcut}" label "${fam.row.label}" visible ${fam.row.visible} `
+    + `disabled ${fam.row.disabled}${named.length ? `; the neighbouring rows the same leg read are ${named.join(", ")}` : ""}`;
+};
+
+const familyPrecondition = (fam) => `CI_RUNTIME: the leg's own preview store (${fam.store_key}), English UI, shell `
+  + `settled after ${fam.shell_settle.renders} render / ${fam.shell_settle.stablePolls} stable polls `
+  + `(${fam.shell_settle.settledAfterMs} ms), the File model accepted only with painted rows (${fam.menu_rows} rows, `
+  + `${fam.painted_rows} painted), window.print replaced by a counter for the print-path scenario`;
+
+/**
  * The runtime dump of "rows carrying this letter" is taken from the DOM, and a
  * flyout that happens to be open contributes its own rows with their own letter
  * space. Alt-E, W measured both edit.fill-down (top level) and edit.add.wbs
@@ -414,18 +507,19 @@ const ROW_DISPOSITIONS = new Map([
   ["K004", {
     status: "VERIFIED",
     code: "RESOLVED_BY_CB19",
-    basis: `PROBED (this cascade, apps/web/e2e/print-letters-v26.mjs S1-S8 on edcd33637); the four controls this row recorded absent are PROBED by CB-29 (page-setup-v26-2026-12-13, eaa91b13d), CB-30 (page-setup-v26-2026-12-14, f03b9526e) and CB-31 (page-setup-v26-2026-12-14-options, b5d7692d8), and the drift itself was found by the static census docs/qa/tools/v26-help-parity-audit/print-letters-drift-census.mjs on 70f900421`,
-    cite: `docs/workspace/evidence/line5-print-letters-v26-2026-12-11/summary.md scenarios S1-S8 (artifact docs/workspace/evidence/line5-print-letters-v26-2026-12-11/print-letters-v26.json, testedCodeSha edcd33637, bundle fingerprint 8b0fe101ce8ea952); apps/web/src/workspace-desktop-shell.ts line 808 gives U to file.page-setup and lines 1164-1171 carry the row (command dialog.page-setup, shortcut "Alt+F, U"), line 824 gives file.save-layout to "y" (command layout.save) and line 826 file.settings to "e"; apps/web/src/workspace-dialogs.ts lines 3431-3500 build the page tab's scaling inputs and lines 3578-3585 paint the tab strip with its five panels, and apps/web/src/workspace-page-setup.ts lines 45-49 its sizes and orientations, line 78 the three scaling modes, line 87 the margin limits, lines 134-136 the header/footer include-on vocabularies, line 504 the five tabs, line 531 the default and lines 807-830 the @page rule it injects; engineering-v26 pages.txt:2043 (Hot Keys, PDF p.42 / printed p.13), pages.txt:2758-2765 (Page Setup, PDF p.55 / printed p.26), pages.txt:33748-33753 (Page Setup dialog box, PDF p.632 / printed p.111); docs/workspace/evidence/page-setup-v26-2026-12-13/summary.md, page-setup-v26-2026-12-14/summary.md and page-setup-v26-2026-12-14-options/summary.md (the three merged cascades that fill this row's recorded absences); docs/qa/tools/v26-help-parity-audit/print-letters-drift-census.mjs (the re-measurement); ${DISPOSITIONS.inventory} line 16 "Print Preview / Print / Page Setup" - Partial, printer surface open on K005`,
+    basis: `PROBED (github-actions run 51490654980, apps/web/e2e/print-letters-v26.mjs S1-S8 on gitHead 089a315d3, bundle 08e01ae6a6d8a835); the four controls this row recorded absent are PROBED by CB-29 (page-setup-v26-2026-12-13, eaa91b13d), CB-30 (page-setup-v26-2026-12-14, f03b9526e) and CB-31 (page-setup-v26-2026-12-14-options, b5d7692d8), and the drift itself was found by the static census docs/qa/tools/v26-help-parity-audit/print-letters-drift-census.mjs on 70f900421`,
+    note: `HS-019 moved this row's verdict off the hand correction and onto the live leg: the chord is bound, the dialog answers it, and the paper it stores is the paper the print pass reads, all measured by the CI leg named in the evidence column on gitHead 089a315d3 (8 scenarios, 0 failures). The 2026-12-01 stage-41 reading - "row on U: none", "Page Setup is modelled as file.settings on E" - is falsified by that leg and is carried in the actual column as the superseded pass, not deleted. What Help's Page Setup paragraph names (pages.txt:2758-2765: page size and orientation, scaling options, margin sizes, header and footer) is now offered over five tabs and 113 control nodes with three scaling modes; the only promise on this chord still unmet is the printer chooser, which is ENG-KEY-K005's open call rather than a tab this dialog lost.`,
+    cite: `github-actions run 51490654980 (line5-browser-witness), artifact apps/web/e2e/artifacts/print-letters-v26/print-letters-v26.json, committed as a readable subset in docs/workspace/evidence/v26-keyboard-parity-2026-12-01/stage43/print-letters-family.json (contract cubi-page-setup-print.v1, 8/8, gitHead 089a315d3, bundle fingerprint 08e01ae6a6d8a835) - superseding docs/workspace/evidence/line5-print-letters-v26-2026-12-11/print-letters-v26.json (testedCodeSha edcd33637, bundle fingerprint 8b0fe101ce8ea952); apps/web/src/workspace-desktop-shell.ts gives U to file.page-setup (command dialog.page-setup, shortcut "Alt+F, U", letter table and the row block shipping it), "y" to file.save-layout (command layout.save) and "e" to file.settings; apps/web/e2e/print-letters-v26.mjs S2-S7 measure the dialog's groups, size and orientation options, the four margin inputs, the stored @page rule and its reload, Cancel and Default behaviour; engineering-v26 pages.txt:2043 (Hot Keys, PDF p.42 / printed p.13), pages.txt:2758-2765 (Page Setup, PDF p.55 / printed p.26), pages.txt:33748-33753 (Page Setup dialog box, PDF p.632 / printed p.111); docs/workspace/evidence/page-setup-v26-2026-12-13/summary.md, page-setup-v26-2026-12-14/summary.md and page-setup-v26-2026-12-14-options/summary.md (the three merged cascades that filled this row's recorded absences); docs/qa/tools/v26-help-parity-audit/print-letters-drift-census.mjs (the re-measurement); ${DISPOSITIONS.inventory} line 16 "Print Preview / Print / Page Setup" - Partial, printer surface open on K005`,
     why: `Alt+F, U is bound to file.page-setup (dialog.page-setup, label "Page Setup… Alt+F, U", visible true, disabled false, S1) and the real chord raises a dialog that carries Help's paper fields: 6 named controls over Paper (A3/A4/A5/Letter/Legal/Tabloid, portrait/landscape) and Margins in mm (4 inputs at 10 mm, range 0-60) (S2). OK writes the paper the print pass reads - the stored record cubi:workspace-page-setup:v1:preview-admin:preview-rps-01 and document.head's style[data-cubi-page-setup] both moved from @media print { @page { size: A4 landscape; margin: 10mm 10mm 10mm 10mm; } } to @media print { @page { size: Legal portrait; margin: 20mm 15mm 20mm 15mm; } } with no server write (1 -> 1); a full reload re-injects that rule without the user opening the dialog; Cancel stores nothing; Default restores A4 landscape (S4-S7). The 2026-12-01 reading on this row - "row on U: none" and "Page Setup is modelled as file.settings on E" - is falsified by S1: file.settings sits on "e" and file.save-layout, the row that used to sit on S, now sits on "y" (layout.save). What CB-19 measured on its own head is no longer the tree: the 18 control nodes of S3 carried no scaling, header, footer, Options tab or printer control, and on 70f900421 the census reads five declared tabs, three scaling modes, both band vocabularies, 32 dialog hooks and 50 pageSetup identifiers, each filled control backed by a merged browser witness - CB-29 applied a declared percent and a fit mode to the print rule (3 of its 9 scenarios), CB-30 printed the Header band on the first sheet and the Footer on the last (4 band scenarios of 14, with the printed PDFs in the same directory), CB-31 walked the Options tab's grid lines, group breaks, All Columns and timescale window (S15-S19 of 19). Only the printer is still not built, and that is K005's open call rather than a tab this dialog lost, against Help's "define page size and orientation, set scaling options, change the size of margins, and define a header and footer" (pages.txt:2758-2765, PDF p.55 / printed p.26) and the *Page Setup dialog box* tab list (pages.txt:33748-33753, PDF p.632 / printed p.111).`,
     ask: `None for this row beyond K005's printer decision. The letter, the paper contract, the scaling modes, both band tabs and the Options tab are all bound, painted and witnessed on merged heads, so the row's only remaining divergence is Help's printer chooser (pages.txt:2766-2770), which CUBI delegates to the browser's print sheet; workspace-dialog-inventory.md line 16 keeps that as Partial and K005 carries the owner call.`,
   }],
   ["K005", {
     status: "BLOCKED",
     code: "BLOCKED_MISSING_DEPENDENCY",
-    basis: `PROBED for the letter and the print path (apps/web/e2e/print-letters-v26.mjs S1+S8 on edcd33637); BLOCKED for the printer surface, which needs the owner's option A/B call`,
-    cite: `docs/workspace/evidence/line5-print-letters-v26-2026-12-11/summary.md "The print rows (S8)" and "What this evidence does not claim" (artifact docs/workspace/evidence/line5-print-letters-v26-2026-12-11/print-letters-v26.json, testedCodeSha edcd33637, bundle fingerprint 8b0fe101ce8ea952); apps/web/src/workspace-desktop-shell.ts line 814 gives S to file.print-setup and lines 1173-1184 ship the row with the comment naming the browser sheet as P6's printer dialog; apps/web/src/workspace-toolbar-registry.ts lines 356-366 and apps/web/src/workspace-command-help.ts lines 144-148 state the same delegation; engineering-v26 pages.txt:2044 (Hot Keys, PDF p.42 / printed p.13), pages.txt:2766-2770 (Print Setup, PDF p.55 / printed p.26); ${DISPOSITIONS.inventory} line 16 "Print Preview / Print / Page Setup" - Partial, dependency "Print profile API (not built)"`,
-    why: `The letter is bound and measured: file.print-setup on S, command file.print, and the chord reaches the browser's print pass (0 -> 1) while raising no in-app surface (S1, S8). What Help's Print Setup row promises is a printer chooser - "select a printer and define printer properties" (pages.txt:2766-2770, PDF p.55 / printed p.26) - and CUBI has no printer concept to bind to: no control in apps/web/src and nothing in src/construction_pm (both grepped for "printer": the only hits are the comments and the toolbar tooltip that delegate the choice to the browser sheet), and no browser API enumerates printers or their properties, so a CUBI Print Setup dialog could not state real printers today. The shipped stance is the opposite reading, and it is documented in code: shell.ts:1173-1184, workspace-toolbar-registry.ts:356-366 and the dialog note at workspace-dialogs.ts:3529 all say the printer is chosen in the browser's own print sheet. CB-42 re-checked that claim rather than inheriting it and counted it: apps/web/src names "printer" ten times - four inside test modules, the other six as prose (four comments, the tooltip at workspace-toolbar-registry.ts:366 and the dialog note above) - while printerName, selectPrinter and any printer catalogue score zero hits and src/construction_pm scores zero, so there is still nothing for a CUBI printer chooser to list.`,
-    ask: `Two options, costed, and neither is this unit's to pick. (A) Accept the browser's print sheet as CUBI's Print Setup and score this row VERIFIED with a recorded divergence: the cost is one register edit, because the binding (file.print on S) and the print path (0 -> 1 -> 2 -> 3 across S/V/P) are already witnessed on edcd33637, and it is the behaviour the shipped comments and tooltips already document. (B) Require a CUBI Print Setup surface that lists printers and their properties: the cost is a print-profile API in the Python server (none exists), a printer catalogue that no browser API can enumerate, and a reporting-stack change outside this audit's permission scope; until it ships the row keeps BLOCKED_MISSING_DEPENDENCY.`,
+    basis: `PROBED for the letter and the print path (github-actions run 51490654980, apps/web/e2e/print-letters-v26.mjs S1+S8 on gitHead 089a315d3, bundle 08e01ae6a6d8a835); BLOCKED for the printer surface, which needs the owner's option A/B call`,
+    cite: `github-actions run 51490654980 (line5-browser-witness), artifact apps/web/e2e/artifacts/print-letters-v26/print-letters-v26.json, committed as a readable subset in docs/workspace/evidence/v26-keyboard-parity-2026-12-01/stage43/print-letters-family.json (contract cubi-page-setup-print.v1, 8 scenarios / 0 failures, gitHead 089a315d3, bundle fingerprint 08e01ae6a6d8a835) - superseding docs/workspace/evidence/line5-print-letters-v26-2026-12-11/print-letters-v26.json and its summary.md sections "The print rows (S8)" and "What this evidence does not claim" (testedCodeSha edcd33637, bundle fingerprint 8b0fe101ce8ea952); apps/web/src/workspace-desktop-shell.ts line 1001 gives S to file.print-setup and lines 1392-1400 ship the row under the comment at line 1391 naming the operating system's print dialog as the printer surface; apps/web/src/workspace-toolbar-registry.ts lines 407-409, apps/web/src/workspace-command-help.ts line 158 and apps/web/src/workspace-command-icons.ts line 70 state the same delegation, as does the dialog note at workspace-dialogs.ts:4086 which the leg read back verbatim; engineering-v26 pages.txt:2044 (Hot Keys, PDF p.42 / printed p.13), pages.txt:2766-2770 (Print Setup, PDF p.55 / printed p.26); ${DISPOSITIONS.inventory} line 16 "Print Preview / Print / Page Setup" - Partial, dependency "Print profile API (not built)"`,
+    why: `The letter is bound and measured on gitHead 089a315d3: file.print-setup on S, command file.print, and the chord reaches the browser's print pass (window.print counter 0 -> 1) while raising no CUBI dialog (S1, S8 - dialogs left open [] on each of S/V/P, confirm prompts 0 over 3 probe calls). What Help's Print Setup row promises is a printer chooser - "select a printer and define printer properties" (pages.txt:2766-2770, PDF p.55 / printed p.26) - and CUBI has no printer concept to bind to: the same leg counted 0 printer controls among the 113 control nodes of the Page Setup dialog while its note mentions the printer once, and no browser API enumerates printers or their properties, so a CUBI Print Setup dialog could not state real printers today. The shipped stance is the opposite reading, and it is documented in code: workspace-desktop-shell.ts:1392-1400, workspace-toolbar-registry.ts:407-409 and the dialog note at workspace-dialogs.ts:4086 all say the printer is chosen in the browser's own print sheet. HS-019 re-counted that claim on this head instead of inheriting CB-42's number: "printer" appears in ten lines of apps/web/src across eight files - four inside test modules (workspace-desktop-shell.test.ts twice, workspace-page-setup.test.ts, workspace-toolbar-rails.test.ts) and six in product sources, where five are comments or the shipped dialog note and the sixth is the print.print-setup registration itself - while printerName and selectPrinter score zero hits there and "printer" scores zero in src/construction_pm, so there is still nothing for a CUBI printer chooser to list.`,
+    ask: `Two options, costed, and neither is this unit's to pick. (A) Accept the browser's print sheet as CUBI's Print Setup and score this row VERIFIED with a recorded divergence: the cost is one register edit, because the binding (file.print on S) and the print path (0 -> 1 -> 2 -> 3 across S/V/P over 3 probe calls) are already witnessed on gitHead 089a315d3 by github-actions run 51490654980, and it is the behaviour the shipped comments and the dialog note already document. (B) Require a CUBI Print Setup surface that lists printers and their properties: the cost is a print-profile API in the Python server (none exists), a printer catalogue that no browser API can enumerate, and a reporting-stack change outside this audit's permission scope; until it ships the row keeps BLOCKED_MISSING_DEPENDENCY.`,
   }],
   ["K010", {
     status: "DOCUMENTED DIVERGENCE",
@@ -709,7 +803,18 @@ const ROW_DISPOSITIONS = new Map([
 function applyDisposition(row) {
   const decision = ROW_DISPOSITIONS.get(row.row_id.replace(/^ENG-KEY-/, ""));
   if (!decision) return row;
-  if (row.status === "VERIFIED") return row; // live execution outranks any register note
+  if (row.status === "VERIFIED") {
+    /* live execution outranks any register note. HS-019 adds the one thing that ranking used to throw away: a row
+       the evidence proves on its own still owes a reader where the claim came from, so a disposition may attach a
+       `note` - authority trail only. It cannot touch the verdict, and dispositions that define no note publish the
+       row exactly as before, so this is opt-in per row rather than a new way to write a status. */
+    if (decision.note) {
+      row.divergence = [decision.code, decision.note, decision.cite ? `cite: ${decision.cite}` : null,
+        `verdict from the live leg in the evidence column, not from this note (${row.evidence_basis})`]
+        .filter(Boolean).join(" — ");
+    }
+    return row;
+  }
   const carry = [`previous verdict ${row.status}`];
   if (row.actual) carry.push(`measured ${JSON.stringify(row.actual)}`);
   if (row.divergence) carry.push(row.divergence);
@@ -1113,17 +1218,27 @@ for (const h of help) {
     }
   }
 
+  /* HS-019: when a family witness postdates the stage sweep for this exact sequence, it decides the row. The older
+     reading is not deleted - familyActual carries it labelled as superseded, because "the 2026-12-01 pass said
+     there was no row on U" is part of what this audit knows. */
+  const fam = printFamilyBySeq.get(normSeq(h.sequence)) ?? null;
+  if (fam) {
+    const verdict = familyVerdict(fam);
+    status = verdict.status;
+    divergence = verdict.divergence;
+  }
+
   rows.push(applyDisposition({
     ...base,
-    cubi_impl: `menu "${block.menu}" (${block.items?.length ?? 0} rows) opens on Alt+${(menuKey ?? "").toUpperCase()} via ${SHELL}; the row bound to ${firstKey.toUpperCase()} is ${boundRow ? `${boundRow.id}${boundRow.command ? ` command=${boundRow.command}` : boundRow.window ? ` window=${boundRow.window}` : ""}` : "absent from the menu"}`,
-    method: "LOCAL_RUNTIME cascade probe (activity row selected) + LOCAL_RUNTIME menu model dump + STATIC shell scan",
-    precondition: `LOCAL_RUNTIME: ${cascade?.persona ?? block.persona} persona, project preview-rps-01, fresh --reset SQLite, English locale, one activity row selected, popup opened by Alt+${(menuKey ?? "").toUpperCase()}`,
+    cubi_impl: fam ? familyImpl(fam) : `menu "${block.menu}" (${block.items?.length ?? 0} rows) opens on Alt+${(menuKey ?? "").toUpperCase()} via ${SHELL}; the row bound to ${firstKey.toUpperCase()} is ${boundRow ? `${boundRow.id}${boundRow.command ? ` command=${boundRow.command}` : boundRow.window ? ` window=${boundRow.window}` : ""}` : "absent from the menu"}`,
+    method: fam ? familyMethod(fam) : "LOCAL_RUNTIME cascade probe (activity row selected) + LOCAL_RUNTIME menu model dump + STATIC shell scan",
+    precondition: fam ? familyPrecondition(fam) : `LOCAL_RUNTIME: ${cascade?.persona ?? block.persona} persona, project preview-rps-01, fresh --reset SQLite, English locale, one activity row selected, popup opened by Alt+${(menuKey ?? "").toUpperCase()}`,
     expected: firstKey ? `Alt+${(menuKey ?? "").toUpperCase()} then ${firstKey.toUpperCase()} executes "${h.command}"` : `Alt+${(menuKey ?? "").toUpperCase()} opens the ${h.menu} menu`,
-    actual: actualBits.length ? actualBits.join(" | ") : "no probe captured for this letter pair",
+    actual: fam ? familyActual(fam, actualBits.join(" | ")) : (actualBits.length ? actualBits.join(" | ") : "no probe captured for this letter pair"),
     status,
-    evidence_basis: cascade ? "PROBED (this exact letter pair, activated in the runtime)" : "NOT PROBED",
+    evidence_basis: fam ? `PROBED (github-actions run ${fam.run}, apps/web/e2e/print-letters-v26.mjs ${fam.scenarios}, gitHead ${shortHead(fam.gitHead)}, bundle ${fam.bundleFingerprint})` : (cascade ? "PROBED (this exact letter pair, activated in the runtime)" : "NOT PROBED"),
     divergence,
-    evidence: `${cascadesFile.dir}/en-cascades.json, reach/reach-cascades.json`,
+    evidence: `${cascadesFile.dir}/en-cascades.json, reach/reach-cascades.json${fam ? `, ${PRINT_EVIDENCE_PATH} (github-actions run ${fam.run})` : ""}`,
   }));
 }
 
