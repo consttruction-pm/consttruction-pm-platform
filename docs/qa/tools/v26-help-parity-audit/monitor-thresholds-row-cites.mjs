@@ -12,11 +12,14 @@
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { resolve } from "node:path";
+import { tmpdir } from "node:os";
 
 import { readFileSync, existsSync, readdirSync } from "node:fs";
 // Portable: this file is committed five levels below the checkout root.
 const repo = resolve(fileURLToPath(import.meta.url), "..", "..", "..", "..", "..");
-const ses = "C:/Users/SAAM FF/AppData/Roaming/com.qoder.app.stable/remote-control/sessions/ab035c3893eaa42ed689ffd7eed8f502/ee9c41d79577471e912998db";
+// Was the scratch directory of one remote-control session on one Windows host, which is where ci-gate-reading.mjs
+// happened to write its reading. Both tools now default to the same host temp dir, and CB39_SESSION_DIR still wins.
+const ses = process.env.CB39_SESSION_DIR || resolve(tmpdir(), "cubi-ci-gate");
 const HEAD = process.argv[2] || "HEAD";
 const git = (...a) => { const r = spawnSync("git", ["-C", repo, ...a], { encoding: "utf8", maxBuffer: 64e6 }); return r.status === 0 ? r.stdout : null; };
 const rev = (a) => (git("rev-parse", a) || "").trim();
