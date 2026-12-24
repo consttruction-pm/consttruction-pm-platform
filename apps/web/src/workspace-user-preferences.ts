@@ -488,10 +488,10 @@ export function startupWindowLabel(key: WorkspaceMenuKey): { en: string; fa: str
  */
 export function resolveStartupMenu(input: {
   preferences: UserPreferences;
-  pathMenu: WorkspaceMenuKey | null;
-  rememberedMenu: WorkspaceMenuKey | null;
+  pathMenu: WorkspaceMenuKey | null | undefined;
+  rememberedMenu: WorkspaceMenuKey | null | undefined;
 }): WorkspaceMenuKey | null {
-  return input.pathMenu ?? input.preferences.application.startupWindow ?? input.rememberedMenu;
+  return input.pathMenu ?? input.preferences.application.startupWindow ?? input.rememberedMenu ?? null;
 }
 
 /** Whether adding one kind of row is guided. `Set wizard options` is the whole of row 114's claim. */

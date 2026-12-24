@@ -20,7 +20,8 @@ import {
   type PageSetupTab,
   type PageSetupTopLayout,
 } from "./workspace-page-setup.js";
-import { addFilterCriterion, defaultLayoutPatch, filterCriterionRows, filterValueControlMarkup, formatFilterPreview, loadFilterEditor, moveFilterCriterion, readLayoutPatch, removeFilterCriterion, renderLayoutDialogs, renumberFilterRows, resetFilterEditor, setFilterCriterionRows, setFilterListEnabled, sortFilterList, syncChartBoxInputs, syncFilterField, syncFilterOperator, syncPageSetupReadouts, syncPageSetupTab, syncPreferenceSamples, syncReportWizardStep, syncRowHeightInput, syncMonitorThresholdsWindow, syncScheduleCheckTab, type DesktopLayoutPatch, type DesktopSortColumn } from "./workspace-dialogs.js";
+import { DEFAULT_USER_PREFERENCES, parseUserPreferencesForm, type UserPreferences } from "./workspace-user-preferences.js";
+import { addFilterCriterion, defaultLayoutPatch, filterCriterionRows, filterValueControlMarkup, formatFilterPreview, loadFilterEditor, moveFilterCriterion, readLayoutPatch, removeFilterCriterion, renderLayoutDialogs, userPreferenceNoticeText, renumberFilterRows, resetFilterEditor, setFilterCriterionRows, setFilterListEnabled, sortFilterList, syncChartBoxInputs, syncFilterField, syncFilterOperator, syncPageSetupReadouts, syncPageSetupTab, syncPreferenceSamples, syncReportWizardStep, syncRowHeightInput, syncMonitorThresholdsWindow, syncScheduleCheckTab, type DesktopLayoutPatch, type DesktopSortColumn } from "./workspace-dialogs.js";
 import {
   defaultScheduleCheckSettings,
   isScheduleCheckTab,
@@ -669,6 +670,12 @@ export type DesktopShellState = {
   /** Page Setup tab showing (Help p.111 tab strip); defaults to the Page tab. */
   pageSetupTab?: PageSetupTab;
   /**
+   * ADM-004o — the account's own User Preferences record, rendered into the dialog's Email,
+   * Assistance and Startup panels so reopening the dialog shows what was stored rather than the
+   * shipped defaults. The host owns the register; the shell only draws it and hands the parse back.
+   */
+  userPreferences?: UserPreferences;
+  /**
    * Tools > Check Schedule sheet state (Help p.34): the parameters the user
    * configured, the projects usable as a source, and the last report the host
    * produced. The shell only renders it; the host owns the analysis.
@@ -744,6 +751,15 @@ export type DesktopShellHandlers = {
    * and stays closed.
    */
   onPageSetup?: (setup: PageSetup, tab: PageSetupTab | null, keepOpen: boolean) => void;
+  /**
+   * ADM-004o — Edit > User Preferences OK, for the three tabs that are a per-account register rather
+   * than a layout patch: the Email fields, the Assistance wizard boxes and the Startup Window section.
+   * The shell hands over the parse, including what it refused, because the refusal is the point: a
+   * record that would have stored a mail password, or an SMTP profile with no port, is not stored at
+   * all, and the dialog stays open saying which rule it failed. The layout patch still runs beside a
+   * clean parse, since Help gives the whole dialog one OK.
+   */
+  onUserPreferences?: (preferences: UserPreferences) => void;
   /**
    * Check Schedule submit. `action` is the pressed button's value: "run" runs
    * the analysis, "save" stores the sheet, "default" resets it, "copy" loads
@@ -2901,6 +2917,7 @@ export function renderDesktopShell(
     // shipped defaults; the host owns the register but the shell renders it.
     pageSetup: state.pageSetup ?? DEFAULT_PAGE_SETUP,
     pageSetupTab: state.pageSetupTab ?? "page",
+    userPreferences: state.userPreferences ?? DEFAULT_USER_PREFERENCES,
     // Help `:33753`: the Options tab is "(not available for Reports)", and the Print checkboxes
     // follow "the current view displayed when you select the Page Setup option" (`:33650-33651`) -
     // both read from the window and pane layout the shell state already holds.
@@ -4443,6 +4460,22 @@ function bindHost(host: HTMLElement): void {
       // line stays readable on the surface the user is on.
       runtime?.handlers.onAccountPassword?.(entry);
       return;
+    }
+    // ADM-004o: the same OK also carries the per-account register — the Email fields, the two wizard
+    // boxes, and the Startup Window section of the Application tab. It is routed before the dialog
+    // closes, because a refusal has to stay on the surface that caused it: Help gives this dialog one
+    // OK for every tab, and an OK that stored nothing while looking accepted would read as a saved
+    // preference. A clean parse stores and then falls through to the layout patch, which owns the
+    // remaining tabs' fields, so one press applies both contracts exactly as the reference intends.
+    if (dialogName === "user-preferences") {
+      const read = parseUserPreferencesForm(data);
+      const reasons = [...read.refusals.map(() => "SECRET_FIELD_REFUSED"), ...read.errors];
+      if (reasons.length) {
+        const notice = dialog?.querySelector<HTMLElement>("[data-user-pref-notice]");
+        if (notice) notice.textContent = userPreferenceNoticeText(runtime?.state.locale ?? "en", reasons);
+        return;
+      }
+      runtime?.handlers.onUserPreferences?.(read.preferences);
     }
     if (dialogName === "filters") filterListFromState = true;
     if (data.get("filterAction") === "delete" || data.get("filterAction") === "cut") {

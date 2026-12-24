@@ -143,6 +143,15 @@ import {
   type PageSetupTab,
 } from "./workspace-page-setup.js";
 import {
+  DEFAULT_USER_PREFERENCES,
+  mailReadout,
+  readUserPreferences,
+  resolveStartupMenu,
+  wizardEnabledFor,
+  writeUserPreferences,
+  type UserPreferences,
+} from "./workspace-user-preferences.js";
+import {
   defaultScheduleCheckSettings,
   evaluateScheduleCheck,
   readScheduleCheckSettings,
@@ -717,6 +726,15 @@ function storePageSetup(projectId: string, setup: ReturnType<typeof currentPageS
   writePageSetup(activeWorkspaceUserId, projectId, setup);
   applyPageSetup(setup);
   printedBandSetup = setup;
+}
+/**
+ * ADM-004o: the account's own User Preferences register - Help ch.3's Email, Assistance and Startup
+ * fields - read per render like the printed page above, so a second tab that saved a choice is
+ * honoured without a reload. An unsigned shell reads the shipped defaults rather than somebody else's
+ * row: the register is keyed by the user id, and an empty id addresses nothing.
+ */
+function currentUserPreferences(): UserPreferences {
+  return readUserPreferences(activeWorkspaceUserId ?? "");
 }
 /**
  * CB-30: the values Help's Header/Footer bands print ("Define Header: Select the subject area for
@@ -1336,10 +1354,17 @@ function rememberOpenedProject(userId: string, projectId: string): void {
 let industryStartupSessionMenu: WorkspaceMenuKey | null = null;
 
 function applyRememberedMenu(workspace: WorkspaceState): WorkspaceState {
-  // A module address such as /app/wbs/ wins over the last window the browser
-  // remembered, so a bookmarked or refreshed module link opens that module.
-  const menu =
-    moduleMenuFromPath(window.location.pathname) ?? readWorkspaceMenuPreference();
+  // Three sources, in this order. A module address such as /app/wbs/ wins over everything, so a
+  // bookmarked or refreshed module link opens that module. Next comes the account's own Startup
+  // Window: Help's Application tab makes it "the window displayed each time you open the module"
+  // (engineering pages.txt:28667-28669), which is a stated choice about every boot and therefore
+  // outranks what this browser happened to use last. The remembered menu is the fallback it has
+  // always been, and the industry default - applied once below - is the fallback after that.
+  const menu = resolveStartupMenu({
+    preferences: currentUserPreferences(),
+    pathMenu: moduleMenuFromPath(window.location.pathname),
+    rememberedMenu: readWorkspaceMenuPreference(),
+  });
   if (menu) {
     // The reader already owns a window choice, so the industry names nothing for this session.
     industryStartupSessionMenu = null;
@@ -6270,6 +6295,9 @@ function renderApp(
       // way the dialog last left it even when the user never opens it again.
       pageSetup,
       pageSetupTab,
+      // ADM-004o: the Email, Assistance and Startup tabs of the same dialog edit this record, so the
+      // panels are drawn from what the account stored rather than from the shipped defaults.
+      userPreferences: currentUserPreferences(),
       // Tools > Check Schedule (Help p.34): the sheet is per user and project;
       // the report is this session's, produced by the real schedule engine.
       scheduleCheck: (() => {
@@ -6370,6 +6398,19 @@ function renderApp(
         renderAppPreservingDrafts(container, state, persistence);
         applyPageSetup(setup);
         if (keepOpen) openDesktopDialog(desktopHost, "page-setup");
+      },
+      /**
+       * ADM-004o — Edit > User Preferences OK for the three register tabs. The shell already refused
+       * anything secret-shaped or half-entered, so what arrives here is a record the module would
+       * itself have read back. Storing it re-renders, which is what makes the effect visible without a
+       * reload: the wizard boxes decide the next New Activity or New Resource press, and the Startup
+       * Window decides the next boot. CUBI writes nothing to the server here — there is no user-tier
+       * preference route, and inventing one would be a second register beside the browser's.
+       */
+      onUserPreferences: (preferences) => {
+        if (!activeWorkspaceUserId) return;
+        writeUserPreferences(activeWorkspaceUserId, preferences);
+        renderAppPreservingDrafts(container, state, persistence);
       },
       /**
        * Tools > Check Schedule. "run" saves the sheet, runs the authoritative
