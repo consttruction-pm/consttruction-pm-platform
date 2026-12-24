@@ -1774,7 +1774,7 @@ test("Help's Edit flyouts and Tools/Project rows carry their documented letters 
     [
       ["r", "edit.assign.resources", "activity.assign-resources"], // Alt+E, I, R
       ["o", "edit.assign.roles", "roles"], // Alt+E, I, O
-      ["c", "edit.assign.activity-codes", "admin.dictionaries"], // Alt+E, I, C
+      ["c", "edit.assign.activity-codes", "tools.activity-codes"], // Alt+E, I, C
       ["p", "edit.assign.predecessors", "activity.predecessors"], // Alt+E, I, P
       ["s", "edit.assign.successors", "activity.successors"], // Alt+E, I, S
     ],
@@ -1790,6 +1790,31 @@ test("Help's Edit flyouts and Tools/Project rows carry their documented letters 
     .find((entry) => entry.id === "edit.assign")?.submenu
     ?.find((entry) => entry.id === "edit.assign.resources");
   assert.match(unselected?.disabledReason?.en ?? "", /Select an activity/i, "assignment states the missing selection");
+
+  // Row 97 repaired the Activity Codes row of the same flyout. Help's Assign Toolbar says
+  // "all of the icons on this toolbar are enabled when the Activities window is active"
+  // (printed p. 48, pages.txt:4180-4182) and its row opens the *Assign* Activity Codes dialog
+  // (pages.txt:2948-2952), whose CUBI twin is tools.activity-codes (help-toolbar-parity.tsv:18).
+  // It used to run admin.dictionaries, which is the p. 50 Dictionaries Toolbar surface the
+  // Organization menu refuses with REASONS.admin (:1949) - the fourth door row 96 booked.
+  const codesDoor = (menus: ReturnType<typeof getDesktopMenus>) =>
+    menus.find((entry) => entry.id === "edit")?.items
+      .find((entry) => entry.id === "edit.assign")?.submenu
+      ?.find((entry) => entry.id === "edit.assign.activity-codes");
+  assert.equal(codesDoor(menus)?.command, "tools.activity-codes", "Alt+E, I, C runs Help p.48's assign twin");
+  assert.equal(codesDoor(menus)?.window, undefined, "the door is a command, not a window switch");
+  assert.equal(codesDoor(menus)?.disabledReason, undefined, "a selected activity enables it without a role claim");
+  const codesUnselected = codesDoor(getDesktopMenus(shellState({ hasSelectedActivity: false })));
+  assert.match(codesUnselected?.disabledReason?.en ?? "", /Select an activity/i, "the door states the missing selection");
+  assert.ok(codesUnselected?.disabledReason?.fa, "and states it in the second language too");
+  // The dictionaries window keeps exactly one door, the role-gated Organization row, on either side
+  // of the capability. That is the asymmetry's inverse: no menu path may reach it anonymously.
+  for (const state of [shellState(), shellState({ canAdminister: false })]) {
+    const carriers = flattenMenuItems(getDesktopMenus(state).flatMap((entry) => entry.items))
+      .filter((entry) => entry.command === "admin.dictionaries")
+      .map((entry) => entry.id);
+    assert.deepEqual(carriers, ["org.dictionaries"], "only the role-gated Organization row carries the dictionaries command");
+  }
 
   // Alt+T, S is Schedule, so the CUBI search row had to give the letter up.
   assert.equal(item("tools", "tools.schedule")?.accessKey, "s");
