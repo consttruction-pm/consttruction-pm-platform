@@ -353,16 +353,19 @@ const IDENTITY_COPY: Record<WorkbenchLocale, IdentityCopy> = {
 /**
  * Environments that read live CUBI data in the identity document.
  *
- * Stage 2 binds one environment at a time, so this list is the honest statement of
- * what is connected: an id here gets the live-read badge on its Workbench card, an
- * id absent from it still shows the labelled identity sample set. The identity
- * document itself repeats the same list in ``assets/js/source.js``
+ * The connection work bound one environment at a time, so this list is the honest
+ * statement of what is connected: an id here gets the live-read badge on its Workbench
+ * card, an id absent from it still shows the labelled identity sample set. Stage 4
+ * reaches the fourth of the four visual identities — the assistant now reads the
+ * workbench context, the workbench command, the assistant turn and the action ledger.
+ * The identity document itself repeats the same list in ``assets/js/source.js``
  * (``BOUND_ENVIRONMENTS``); the two must stay together.
  */
 export const IDENTITY_LIVE_ENVIRONMENTS: ReadonlyArray<IdentityEnvironmentId> = [
   "enterprise",
   "scenario",
   "reports",
+  "assistant",
 ];
 
 export function identityCopy(locale: WorkbenchLocale): IdentityCopy {
