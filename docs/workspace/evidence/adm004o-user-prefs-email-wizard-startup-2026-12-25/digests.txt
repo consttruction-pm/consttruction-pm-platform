@@ -22,6 +22,9 @@ c9840cbab6902ff265bd846f7cc14eb26600c2f213789fba034cbd3dd6283700       4652  wor
 57ae5b7156dec060051ee02b013d3e2ca202ede59d1862de9af0a278c4f7183a       1444  working-copy bytes, mode=-text  fix_row116_cite.py
 b0f4778ab15f7f7720e4648ec6281f6f3451e82480ae5607956b83b4b6242a5e       2186  working-copy bytes, mode=-text  fix_row_position.py
 79e6581b4162abb71eed7d06f79fef303085f65abc2c61bebc32dc0001d716e4       7276  working-copy bytes, mode=-text  frames-index.txt
+0b5aa6c33f0c36ccb8ee2668c739378b06f37e9b34a6b66f9f40a0ff59198320       6747  working-copy bytes, mode=-text  gates_docs_final.log
+6f257d2d52908378dd1ffa6b35f24636c4a831561a48832220817379f20a63f9      21874  working-copy bytes, mode=-text  gates_docs_landing.log
+46740b9d0ce2c041ea65916d2036aff54da3d77e70c6c4f93c86c433ed936c80       2356  working-copy bytes, mode=-text  gates_docs_landing.sh
 c04a47ebdde32483338b3e14635aed7770b2462b67b4e1fbd82c11b9a6267def       3982  working-copy bytes, mode=-text  gates_merge2.log
 677ec5c20927d6cd7c6d7db3a57ea6ae8f610bd7c7363150f2ba5afef52bbb64        175  working-copy bytes, mode=-text  gates_merge2_identity.log
 41e6690855a642eff625c10d976dc5b5b4ab134d3a831fc45038e3f760013019       3792  working-copy bytes, mode=-text  gates_merge4.log
@@ -48,7 +51,7 @@ b573563d31a3cbb8171fe331c40842963b22f1db796e66a275c2d32b3367ed88       1712  wor
 2a478fe82d9af8e3df40390d2f9a0cd091fdee278432fcb475168c7f204ca9e1        595  working-copy bytes, mode=-text  landing_proof.log
 c193b27af44bde15e5996ea4c221e8d02cdae0b32f93e47b22fd4a56c3a76804        168  working-copy bytes, mode=-text  legs_124286a6a.tsv
 3da3060be79e6990e206c035ce3d06378a68f85c7366b48939ee0a1938ccb47a       2224  working-copy bytes, mode=-text  main9.txt
-efa5834e7bf4f9ffac401a20b9d8a4f627f837869abcdffa0b57fa0f8bb6868c      12013  working-copy bytes, mode=-text  make_bundle.py
+db3723a6f84af17b1cbb94d5c7c9cc3f3d9ca25dca1b5ae2e8d994ba02a4f7d8      12225  working-copy bytes, mode=-text  make_bundle.py
 961182a849f11a1181d74f699afc77c23155fb754717c0d49658c906d0874cd5        424  working-copy bytes, mode=-text  merge-msg.txt
 3e8be1c4d7b74b0ad0d2dc69296d694abade5be6875bcc48913744f74133a742        445  working-copy bytes, mode=-text  merge-msg2.txt
 dfb8fac45f7e27a9e84c177998ae391e525e58bd4a987274aa8d9e0ab5417582       1021  working-copy bytes, mode=-text  merge-msg3.txt
@@ -62,6 +65,7 @@ c45a9e3eb30f84f41baa6d0845449fdd36cf52e6dc05157fc1b82e5aea0232cb        279  wor
 f04c4d2690344997696819bd2cce4be71604b40428d3d31a03392c5bac763a1a       9765  working-copy bytes, mode=-text  mine9.txt
 4b03e5d103767bd03ec716b5fea9ab278a80e58a4878de6f4a9f5d094f17977b        113  working-copy bytes, mode=-text  mjs-tallies.log
 0ff79ed7997fcc02c0d5e9551fccacaba306c1fd3ea53c3bb26d3df82fcfe809       3736  working-copy bytes, mode=-text  patch_harness3.py
+133e32b3ae29985e550ff6b43a4ee5e3f289cd690481f78189b8683d8a6e08c2       5815  working-copy bytes, mode=-text  patch_readme_final.py
 16458800240aabecfab2158ffd5362c8ac420c5062a3021e479f8bdc4ba6d085       1348  working-copy bytes, mode=-text  pin_booked_cites.log
 c6daae49c14a9ed0c2e60145dc4dd9c9592ed3a2efadd24d7380220427cafdff      12345  working-copy bytes, mode=-text  pin_booked_cites.py
 4ce9168e0b489bbaa6a0025f316574990401f4cb829e91103dd08d98a54f4028      20601  working-copy bytes, mode=-text  pin_cites.py
@@ -98,7 +102,7 @@ b2a963b408f2742c1503874df10776f75c47422870486050c7d6a2e07305d6e5       1761  wor
 ede5290c6bf580d3e17464b193062fce571b4e0143498d235d815d5134f67a01        208  working-copy bytes, mode=-text  pytest_merged8.txt
 8ccb433b5db743885031a03144fed1fb0da1aaa678777fad166417e4fe8e12e4        208  working-copy bytes, mode=-text  pytest_merged8_move2.txt
 f39c58c3e46fe6394a0b2b91dbb91926c871297a83cacc2692c597205b610315       9724  working-copy bytes, mode=-text  read_marks.py
-be289836a7f4cf31c1cf66c67ca9387bf671f6b9d9359ffcd781df4e4c9b6b3b      19812  working-copy bytes, mode=-text  README.md
+dfd714b4f477fbfe9ac10348a7162794f5337911e42267285afc1932835981a4      23257  working-copy bytes, mode=-text  README.md
 b40f8d50c47261122f23223206e3f50bb43e91758c629f684bbae3a71a6dcae5       6526  working-copy bytes, mode=-text  repin_evidence_kinds.py
 3f9b2e9fb07df4e7499d0561f8d6e348a2098af8908679e7b9bc75da4c097f1d       5023  working-copy bytes, mode=-text  resolve_census_union.py
 01d8352bc706ee7111a8448b1d45a904fba04ed6c0ff0fa2b957d8c6bb39ba98       4738  working-copy bytes, mode=-text  resolve_guard_conflict.py

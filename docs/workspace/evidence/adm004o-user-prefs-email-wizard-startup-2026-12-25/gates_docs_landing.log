@@ -1,0 +1,316 @@
+== node docs/qa/tools/v26-help-parity-audit/line5-closure-census.mjs ==
+census keyboard=136 ({"VERIFIED":97,"BLOCKED":10,"DOCUMENTED DIVERGENCE":29}) context=193 ({"VERIFIED":180,"BLOCKED":9,"DOCUMENTED DIVERGENCE":4}) search=52 ({"VERIFIED":44,"DOCUMENTED DIVERGENCE":8})
+census toolbar=139 ({"MATCH":84,"ENTERPRISE_SCOPE":6,"PARTIAL":27,"GAP":16,"DOCUMENTED_DIVERGENCE":5,"P6_DESKTOP_ONLY":1}) register=140 rows, line-5 verified=30 partial=1 zero-scenario=1
+GREEN: line 5's four ledgers and its witness rows are in the closed dispositions this census pins
+EXIT=0
+== node docs/qa/tools/v26-help-parity-audit/line5-closure-census.mjs ==
+CONTROL blanked_keyboard_status caught=true findings=2 first=keyboard: status totals {"":1,"VERIFIED":96,"BLOCKED":10,"DOCUMENTED DIVERGENCE":29}
+CONTROL unknown_toolbar_status caught=true findings=2 first=toolbar: status totals {"LOOKS_FINE":1,"MATCH":83,"ENTERPRISE_SCOPE":6,"PARTIAL":27,"GAP":16,"DOCUME
+CONTROL blocked_without_reason caught=true findings=1 first=keyboard ENG-KEY-K005: open row carries no divergence reason
+CONTROL match_without_command caught=true findings=1 first=toolbar Action Toolbar > Import: MATCH with neither a cubi_command nor a reason
+CONTROL line5_row_lost_its_witness caught=true findings=1 first=register toolbar-rails-v26: evidence 'spec re-run (isolated runtime)' is not a CI witness
+CONTROL triple_disagrees_with_counters caught=true findings=1 first=register context-menus-v26: scenario triple '94+0-94' disagrees with its counters
+CONTROL row_falls_back_to_a_zero_scenario_booking caught=true findings=3 first=register activity-details-behavior-v26: counters 0/0 disagree with the pinned 10/0
+CONTROL PASS: all 7 planted falsifications were refused
+EXIT=0
+== node docs/qa/tools/v26-help-parity-audit/build-help-coverage-matrix.mjs --check ==
+coverage ledger matches its inputs: 974 Help topics.
+EXIT=0
+== node docs/qa/tools/v26-help-parity-audit/register-run-claims.mjs --check ==
+register 140 rows, 131 citations, 127 distinct runs, 43 rows cite no run, 0 cited runs absent from the map
+14 claims, 0 rows refusing
+evidence 45 non-CI rows, 0 relocate, 21 resolve as written, 1 cite a directory, 23 phrase-only against a baseline of 23, 0 unresolvable, 0 ambiguous
+EXIT=0
+== node docs/qa/tools/v26-help-parity-audit/register-run-claims.mjs --control ==
+{
+  "ok": true,
+  "unguarded": [],
+  "unfixed": [],
+  "results": [
+    {
+      "claim": "clean-fixture",
+      "want": [],
+      "seen": [],
+      "flipped": true
+    },
+    {
+      "claim": "ci-claim-unrunned",
+      "want": [
+        "ci-claim-unrunned"
+      ],
+      "seen": [
+        "ci-claim-unrunned"
+      ],
+      "flipped": true
+    },
+    {
+      "claim": "primary-run-missing",
+      "want": [
+        "primary-run-missing"
+      ],
+      "seen": [
+        "primary-run-missing"
+      ],
+      "flipped": true
+    },
+    {
+      "claim": "cited-run-missing",
+      "want": [
+        "cited-run-missing"
+      ],
+      "seen": [
+        "cited-run-missing"
+      ],
+      "flipped": true
+    },
+    {
+      "claim": "primary-run-not-green",
+      "want": [
+        "primary-run-not-green",
+        "red-run-undisclosed"
+      ],
+      "seen": [
+        "primary-run-not-green",
+        "red-run-undisclosed"
+      ],
+      "flipped": true
+    },
+    {
+      "claim": "red-run-undisclosed",
+      "want": [
+        "primary-run-not-green",
+        "red-run-undisclosed"
+      ],
+      "seen": [
+        "primary-run-not-green",
+        "red-run-undisclosed"
+      ],
+      "flipped": true
+    },
+    {
+      "claim": "harness-drifted-from-cited-head",
+      "want": [
+        "harness-drifted-from-cited-head",
+        "primary-run-not-green"
+      ],
+      "seen": [
+        "harness-drifted-from-cited-head",
+        "primary-run-not-green"
+      ],
+      "flipped": true
+    },
+    {
+      "claim": "harvest-claim-unreadable",
+      "want": [
+        "harvest-claim-unreadable",
+        "primary-run-not-green"
+      ],
+      "seen": [
+        "harvest-claim-unreadable",
+        "primary-run-not-green"
+      ],
+      "flipped": true
+    },
+    {
+      "claim": "harvest-exception-holds",
+      "want": [],
+      "seen": [],
+      "flipped": true
+    },
+    {
+      "claim": "partial-reason-missing",
+      "want": [
+        "partial-reason-missing"
+      ],
+      "seen": [
+        "partial-reason-missing"
+      ],
+      "flipped": true
+    },
+    {
+      "claim": "verified-with-failures",
+      "want": [
+        "verified-with-failures"
+      ],
+      "seen": [
+        "verified-with-failures"
+      ],
+      "flipped": true
+    },
+    {
+      "claim": "evidence-citation-unresolvable",
+      "want": [
+        "evidence-citation-unresolvable"
+      ],
+      "seen": [
+        "evidence-citation-unresolvable"
+      ],
+      "flipped": true
+    },
+    {
+      "claim": "evidence-citation-ambiguous",
+      "want": [
+        "evidence-citation-ambiguous"
+      ],
+      "seen": [
+        "evidence-citation-ambiguous"
+      ],
+      "flipped": true
+    },
+    {
+      "claim": "evidence-phrase-only-grew",
+      "want": [
+        "evidence-phrase-only-grew"
+      ],
+      "seen": [
+        "evidence-phrase-only-grew"
+      ],
+      "flipped": true
+    },
+    {
+      "claim": "evidence-baseline-stale",
+      "want": [
+        "evidence-baseline-stale"
+      ],
+      "seen": [
+        "evidence-baseline-stale"
+      ],
+      "flipped": true
+    },
+    {
+      "claim": "evidence-baseline-missing",
+      "want": [
+        "evidence-baseline-missing"
+      ],
+      "seen": [
+        "evidence-baseline-missing"
+      ],
+      "flipped": true
+    },
+    {
+      "claim": "evidence-exception-holds",
+      "want": [],
+      "seen": [],
+      "flipped": true
+    }
+  ],
+  "claims": 14
+}
+EXIT=0
+== node docs/qa/tools/v26-help-parity-audit/build-key-matrix.mjs --check ==
+stage candidates: stage41(203 cascades, docs/workspace/evidence/v26-keyboard-parity-2026-12-01), stage24a(42 cascades, docs/workspace/evidence/v26-keyboard-parity-2026-12-01), stage23b(21 cascades, docs/workspace/evidence/v26-keyboard-parity-2026-12-01)
+evidence stage: stage41 from docs/workspace/evidence/v26-keyboard-parity-2026-12-01 (highest-numbered stage with cascade evidence)
+catalogue source: stage 2026-12-02T00:43:39 with selected=1
+WARNING: cubi-shortcut-catalogue.tsv is missing chords the running app declares (shortcut.leveling "F7") - regenerate it with scan-shortcut-catalogue.mjs before trusting a KEY_NOT_BOUND verdict.
+OVERRIDE PREMISE_MOVED ENG-KEY-K130.cubi_impl was captured against sha1:511ecc0c2246 but the tree measures sha1:f52c29d37950 now: apps/web/src/workspace-desktop-shell.ts:2537-2593 has no entry for thi
+OVERRIDE PREMISE_MOVED ENG-KEY-K133.cubi_impl was captured against sha1:22a178ac7b30 but the tree measures sha1:e6ed15e8244d now: shortcut.leveling (apps/web/src/workspace-desktop-shell.ts:2573)
+OVERRIDE PREMISE_MOVED ENG-KEY-K134.cubi_impl was captured against sha1:95a79bd3ff8a but the tree measures sha1:333ae089981b now: shortcut.auto-reorg (apps/web/src/workspace-desktop-shell.ts:2579)
+overrides: 70 cells across 16 rows read from docs/qa/tools/v26-help-parity-audit/key-matrix-overrides.tsv (applied 70, already matching 0, premise moved 3)
+matrix rows: 136
+status: {
+ "VERIFIED": 97,
+ "BLOCKED": 10,
+ "DOCUMENTED DIVERGENCE": 29
+}
+divergence: {
+ "RESOLVED_BY_CB19 — HS-019 moved this row's verdict off the hand correction and onto the live leg": 1,
+ "BLOCKED_MISSING_DEPENDENCY — The letter is bound and measured on gitHead 089a315d3": 1,
+ "DIVERGENCE_BY_DECISION — CUBI has no XER mail-out channel; the command was retired by product decision, so the Help shortcut intentionally has no target. — cite": 1,
+ "DIVERGENCE_BY_DECISION — CUBI edits live project rows, so there is no checked-out copy to return; the command has nothing honest to do. — cite": 1,
+ "DIVERGENCE_BY_DECISION — See K011": 1,
+ "RESOLVED_BY_CB20 — The row bound to L inside Alt+F is file.select-portfolio, command dialog.select-portfolio, label \"Select Project Portfolio… Alt+F, L\", visible and not greyed (S1), and the real chord raises the same dialog as a key cascade rather than a click (S3, session reads 4 -> 5, 4 rows). Its rows are the server's own register": 1,
+ "BLOCKED_WRITE_CONTRACT — Edits write through immediately in CUBI; a Commit key would either be a no-op or invent a staging layer, which §4 forbids. — needed from owner": 1,
+ "SUBMENU_PARENT": 3,
+ "BLOCKED_WRITE_CONTRACT — Help's Dissolve is an activity command": 1,
+ "BLOCKED_WRITE_CONTRACT — Fill Down is wired but gated": 1,
+ "RESOLVED_BY_CB66 — The Alt+E, R chord reaches the Replace dialog and the dialog reaches the engine, measured on the served build rather than inferred from the command existing. The slice it runs is the one 18f32bd14 (PR #2351, merged 2026-12-09) put on the wire; what that left missing was the witness, and CB-65b named nothing else. CB-65b held this row open for one reason, stated in its own disposition": 1,
+ "RESOLVED_BY_CB22 — The row bound to X inside Alt+V is view.chart-box, command dialog.chart-box-template, label \"Chart Box Template…\", visible and not greyed (S1), and the real chord raises the same dialog through key events rather than a click (S2); opening it is a read, not a save - the layout route had seen 1 write at that point, the same number counted before the dialog opened. Grid, sample box and painted chart agree on order and on five distinct sizes, and Help's Total Width is their sum": 1,
+ "MENU_ABSENT_BY_PRODUCT_DECISION": 17,
+ "RESOLVED_BY_CB17 - was BLOCKED (BLOCKED_MISSING_SURFACE + SUBMENU_NOT_MODELLED). The premise that CUBI has no multi-project summarize scope was CUBI's own toolbar inventory, not a missing Help reference": 3,
+ "DIVERGENCE_BY_DECISION — CUBI runs schedule and calculation work through its own job pipeline, so the P6 Job Services dialog is retired from the workspace by decision. — cite": 1,
+ "DIVERGENCE_BY_DECISION — Global Change stays absent until the data contract is agreed. §UTIL-001 says explicitly not to expose Tools > Global Change as a fake window, so the shortcut must stay unbound. — cite": 1,
+ "RESOLVED_BY_CB26 — Alt+T opens the Tools menu and p opens the tools.reports flyout, whose rows carry Help's own letters (Reports[p] / Report Groups…[g] / Batch Reports…[b]) with nothing greyed; P then opens the Reports window over the stored report register, which states its own emptiness (\"No report definitions are stored for this project.\") instead of painting a fake row, and holds the definition the wizard stores later in the same cascade. Escape from the cascade leaves every menu closed and writes nothing (S7 writes 0). — needed from owner": 1,
+ "RESOLVED_BY_CB26 — Alt-T, P, G opens the Report Groups dialog over the stored group register": 1,
+ "RESOLVED_BY_CB26 — Alt-T, P, B opens the Batch Reports dialog over the stored batch register": 1,
+ "RESOLVED_BY_CB26 — Alt-T, W opens the Report Wizard on the server catalogue": 1,
+ "SEQUENCE_REUSED_IN_HELP — Help itself gives Alt-T, P to two different rows (K097 Reports and K102 Publish), so one letter cannot satisfy both. CUBI binds the letter to Reports, which the probe measured executing, and Publish has no publishing service in the deployment, so a Publish row would be a decorative control. — needed from owner": 1,
+ "DIVERGENCE_BY_DECISION — There is no publishing service in the CUBI deployment, so the command cannot do anything honest. — cite": 1,
+ "BLOCKED_SURFACE_PARTIAL — The premise this row carried is falsified - the shipped chord Alt-T, B, A opens Select Activity Layouts to Publish, whose rows are exactly the stored activity layouts under Help's single \"Activity View Name\" column, and Select writes real bytes (Classic-Schedule-Layout.publish.html, 3134 bytes, 14 body rows x 8 headings taken from the layout's own visible columns, and a grid narrowed to 1 of 14 still published all 14 rows, which is Help's \"Regardless of the view settings, layouts are published with all project elements expanded\"). It stays BLOCKED because two things Help describes are not here": 1,
+ "BLOCKED_SURFACE_PARTIAL — The tracking-layout contract this row was waiting on is live and the surface exists - Alt-T, B, T opens Select Tracking Layouts to Publish with Help's own Tracking Layout and Display Type columns over 15 stored layouts, Select writes the visible pane only (2268 bytes, 14 rows x 4 headings, the hidden pane absent from the file), and clicking the Display Type label reorders the display while the stored register keeps its order and revision and issues no write. It stays BLOCKED on the same two gaps as K104, because Help's parent letter P is spoken for twice over and the publish picker carries neither Help's Display Options bar (fonts/colours) nor its location-and-filename step. — needed from owner": 1,
+ "BLOCKED_ENVIRONMENT_SPLIT — User administration is a Global Administration responsibility in CUBI's architecture": 1,
+ "BLOCKED_MISSING_SURFACE — The Administration menu carries Help's Security Profiles row, disabled with its reason, because the profile/privilege dialog is recorded Missing in the committed inventory. The audit does not fake the dialog to make the letter execute. — needed from owner": 1,
+ "DIVERGENCE_BY_DECISION — Online Help would leave the product for Oracle's site; CUBI's documented decision is one Help destination, which Local Help (Alt+H, L) already runs and the probe measured. — cite": 1,
+ "BLOCKED_WRITE_CONTRACT — F10 is Commit Changes, the second binding of the same staged-write decision as F9 (K014); CUBI has no staging layer to commit. — needed from owner": 1,
+ "DIVERGENCE_BY_DECISION — The product states the browser reservation in the shipped catalogue instead of shadowing the browser's reload chord; Refresh (F5 / Alt+F, R) is the working path. — cite": 1,
+ "BLOCKED_MISSING_SURFACE — CUBI ships no Spell Check surface and CB-18 leaves <F7> unbound because Help owns it, so the stage-2 KEY_REASSIGNED reading (\"CUBI binds <F7> to shortcut.leveling\") no longer describes the source; the stage-2 measurement is unchanged": 1,
+ "DIVERGENCE_BY_DECISION — Same decision as K053": 1,
+ "RESOLVED_BY_CB18 — was BLOCKED (BLOCKED_MISSING_SURFACE + KEY_REASSIGNED). The premise was CUBI's own catalogue, not a missing Help reference": 1,
+ "RESOLVED_BY_TOOLS002 — The row stayed BLOCKED while there was no automatic reorganization to disable. TOOLS-002 shipped it": 1,
+ "KEY_REASSIGNED": 1,
+ "DIVERGENCE_BY_DECISION — Ctrl+Alt+F1 would open Oracle's site; CUBI's Help surface is the product's own documentation page, which Local Help reaches. — cite": 1
+}
+coverage: menus 7, menu items 373, cascades 89, reach 22, context 14, search rows 72, runtime catalogue rows 33
+CHECK NOTE eol_only docs/workspace/evidence/v26-keyboard-parity-2026-12-01/key-audit-v26/search-matrix.tsv - committed as LF, checked out with 73 CRLF endings (4524B on disk vs 4451B committed); normalisation, not drift
+CHECK RESULT GREEN written=0 compared=3 eol_only=1
+EXIT=0
+== node docs/qa/tools/v26-help-parity-audit/scenario-register-row-sync.mjs --artifacts=D:/Temp/adm004o/ciart51713107562/apps/web/e2e/artifacts --register=docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv --head=d192c97100d8c478d86e2c6bb1df49bce13593f4 --run=51713107562 --only=adm004o-user-prefs-email-wizard-startup-v26 ==
+UNIVERSE named=82 tree=141 union=142 dir=apps/web/e2e
+ROW adm004o-user-prefs-email-wizard-startup-v26 line=141 status=VERIFIED scenarios=6+0-6 evidence=github-actions run 51713107562 (line5-browser-witness) source=adm004o-user-prefs-email-wizard-startup-v26\witness.json
+    adm004o-user-prefs-email-wizard-startup-v26	VERIFIED	6	0	6+0-6	github-actions run 51713107562 (line5-browser-witness)	6/6	6/6	unknown (fixed)	Scenario conversion witnessed in CI on d192c9710: 6 scenarios, 6 pass / 0 fail (2026-12-25T02:59:23.056Z); ids 01,02,03,04,05,06. Previously: New line-1 harness for ADM-004o's user tier of the same dialog: the E-mail tab's three groups with their protocol/port rules, the two Assistance wizard boxes, and the Application Startup options, plus the guided New Activity and New Resource forms over the flat ones. Six `await scenario(...)` bodies, each writing to its own artifact directory so the shared verdict step can find it. A mail password is proved absent three ways - the control is not in the DOM, its name is not in the submitted FormData, and no credential-shaped key lands in the stored register - and non-vacuously, by planting a `userPrefs.mail.password` input the product does not ship and showing the same instrument sees it while the register refuses the write and the stored bytes do not move. The row is created empty under the WS-009/WS-010 rule and this unit scores it from the downloaded CI artifact, so VERIFIED will be the report's claim.	
+harnesses=1 (only) rows_ready=1 refusals=0 register=docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv head=d192c9710 run=51713107562
+PROPOSED only - pass --apply to write 1 rows
+GREEN: every rewritten row traces to an artifact whose gitHead equals the witnessed head
+EXIT=0
+== git status --porcelain -- docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv ==
+EXIT=0
+== node docs/qa/tools/v26-help-parity-audit/scenario-register-row-sync.mjs --artifacts=D:/Temp/adm004o/ciart51713107562/apps/web/e2e/artifacts --register=docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv --head=d192c97100d8c478d86e2c6bb1df49bce13593f4 --run=51713107562 --only=adm004o-user-prefs-email-wizard-startup-v26 ==
+UNIVERSE named=82 tree=141 union=142 dir=apps/web/e2e
+CONTROL foreign_gitHead caught=true problems=1 first=gitHead 111111111111 is not the witnessed head d192c97100d8
+CONTROL hidden_failed_scenario caught=true problems=3 first=declared passed=6 disagrees with the scenario list (5)
+CONTROL zero_scenarios caught=true problems=1 first=the artifact records zero scenarios, which is the shape this unit clos
+CONTROL clean_runtime_broken caught=true problems=1 first=exceptions carries 1 entries
+CONTROL shadowed_scenario_id caught=true problems=1 first=duplicate scenario ids in the artifact
+CONTROL shadowed_scenario_status caught=true problems=4 first=scenario 01 publishes status 200 - a scenario body returned the record
+CONTROL truncated_row caught=true
+CONTROL nested_history caught=true levels=1
+CONTROL rescoring_echo caught=true (a re-score that echoes itself and drops the older claim escapes)
+CONTROL dangling_fixed_suffix caught=true tail="stale bundle"
+CONTROL multiline_cell caught=true lines=1
+CONTROL sibling_collision_layout caught=true contested=1 shortBooked=false
+CONTROL product_scope_hold caught=true status=PARTIAL causeTouched=false
+CONTROL PASS: all 13 planted falsifications were refused
+EXIT=0
+== py -3 -u docs/workspace/evidence/adm004o-user-prefs-email-wizard-startup-2026-12-25/make_bundle.py --check ==
+bundle: 126 file(s), 1.77 MiB in adm004o-user-prefs-email-wizard-startup-2026-12-25
+carried 107 instrument/log file(s), 16 witness file(s), 42 frame row(s); every booked name has a carrier
+BUNDLE verified
+EXIT=0
+== py -3 -u pin_cites.py ==
+scanned 5 tracked files: 46 code cite(s) checked (6 by repo path, 0 by directory suffix, 26 by unique basename, 14 continuing an earlier cite), 129 corpus cite(s) counted but not span-asserted (6 located, 123 naming a basename this checkout holds more than one copy of), 80 bare number(s) left unchecked because no code file is named before them
+PIN-CITES ok
+EXIT=0
+== py -3 -u pin_cites.py --selftest ==
+selftest: 7 resolver cases behaved as written; 5 primitive negatives fired (invisible path cite, contested code basename, out-of-range span, backwards span, blanket refusal); 4 planted tallies fired and 3 planted labels stayed quiet
+EXIT=0
+== py -3 -u pin_booked_cites.py ==
+98 booked line(s) over 4 passages: 20 code cite(s) and 2 located doc/corpus cite(s) span-checked, 0 corpus basename(s) held in several copies, 17 bare span(s) continuing the nearest preceding cite, 0 bare number(s) left unchecked
+BOOKED-CITES ok
+EXIT=0
+== py -3 -u pin_booked_cites.py --selftest ==
+LOCATOR CUBI_V26_HELP_DECISION_REGISTER.md refused: expected exactly one D-723 entry, found 0
+LOCATOR v26-window-traceability-and-acceptance-matrix.md refused: expected exactly one ADM-004o matrix row, found 2
+LOCATOR help-topic-verdicts.tsv    refused: expected three booked verdict rows, found 2
+LOCATOR line5-closure-census.mjs   refused: expected one ADM-004o census pin, found 0
+CHECK   nonexistent file           refused: planted nonexistent file -> workspace-teleportation.ts:40-44: absent
+CHECK   span past end              refused: planted span past end -> apps/web/src/workspace-user-preferences.ts:99999 
+CHECK   blank-line span            refused: planted blank-line span -> apps/web/src/workspace-user-preferences.ts:9-9 
+CHECK   bare continuation          resolved both files from their own prose
+CHECK   same prose, files swapped  refused: planted swap -> bare apps/web/src/workspace-user-preferences.ts:1559 falls
+selftest: 4 locator falsifications and 4 check falsifications exercised
+EXIT=0
+== py -m pytest -q tests/test_e2e_harness_register_census.py tests/test_help_coverage_matrix_check.py tests/test_register_evidence_citations.py tests/test_register_run_claim_gate.py tests/test_witness_ci_boot_contract.py tests/test_workspace_responsive_booking.py tests/test_activity_network_booking.py tests/test_activity_relationships_booking.py tests/test_res006_primary_resource_decisions.py tests/test_witness_attribution.py tests/test_monitor_thresholds_booking.py tests/test_mcp_project_context.py ==
+........................................................................ [ 60%]
+...............................................                          [100%]
+119 passed in 219.22s (0:03:39)
+EXIT=0
+DOCS_GATE_DONE

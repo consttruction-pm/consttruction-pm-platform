@@ -2128,7 +2128,7 @@ head the four tracked legs graded is `3f2b08212bf12730a9fc2e273f47b8d671cec4b5` 
 checks SUCCESS and 0 failed, the eleventh rollup entry being the Vercel StatusContext external that has never
 gated a landing on this repository.
 
-Main's tenth move (`6ab00fa31`, CB-68f #2833) arrived after that head was pushed and is carried by the squash
+Main's next move (`6ab00fa31`, CB-68f #2833) arrived after that head was pushed and is carried by the squash
 rather than merged into the branch, and the choice is measured rather than assumed: from the merge-base
 `a377b993a` main changed 2 paths (`apps/web/e2e/global-change-v26.mjs`, `apps/web/src/workspace-global-changes.test.ts`)
 against this unit's 120, the two lists have an empty intersection, main's delta contains no `.py` path at all, and

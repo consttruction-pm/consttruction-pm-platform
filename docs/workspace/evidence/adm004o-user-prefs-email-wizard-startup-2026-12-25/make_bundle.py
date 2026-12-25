@@ -82,6 +82,8 @@ CARRY = [
     "gates_merge7.sh", "gates_merge7.log", "legs_124286a6a.tsv", "main9.txt", "mine9.txt",
     # The landing itself: the booking amendment instrument, the tree-equality proof and its transcript.
     "fix_d723_landing.py", "prove_landing.py", "landing_proof.log",
+    # The docs-only paperwork batch: its gate, its re-read on the final register wording, and its repair.
+    "gates_docs_landing.sh", "gates_docs_landing.log", "gates_docs_final.log", "patch_readme_final.py",
 ]
 
 

@@ -106,6 +106,7 @@ residual rather than changed here.
 | `prove_merge4.py`, `prove_merge5.py`, `gates_merge7.sh`, `gates_merge7.log`, `legs_124286a6a.tsv` | the merge-as-relation instrument carried forward to main's later moves (a line multiset is order-blind, so it is paired with `node --check` on every merged script and a `compile()` sweep over every merged `.py`, and it refuses on 9 planted falsifications), and the full sequential re-read of every booking gate on the tree that landed |
 | `prove_walked_surface.py`, `walked_surface.log` | the claim that no third browser walk is owed: all 7 paths the walk drove are byte-identical from the witnessed head `798dc517b` to the landing head, with a negative control on `src/construction_pm/mcp_server.py` that must see real movement or the instrument refuses |
 | `fix_d723_landing.py`, `prove_landing.py`, `landing_proof.log` | amend D-723 in place with the landing booking (refusing unless the anchor is unique, the `### D-` count stays 53 and every newline stays CRLF), then prove the landed main tree equals the pre-merge `merge-tree` prediction with every branch and main blob surviving, selftested against two planted falsifications first |
+| `gates_docs_landing.sh`, `gates_docs_landing.log`, `gates_docs_final.log`, `patch_readme_final.py` | the paperwork's own fifteen-leg batch (every booked-passage instrument, the generated caches, `make_bundle.py --check` and the twelve-file pytest) and the nine-leg re-read on the final register wording; `patch_readme_final.py` corrects this file's two remaining unmeasured ordinals, and the register's one-line correction it evidences - "Main's tenth move" to "Main's next move" - is the only register line this commit changes |
 
 ## Gates
 
@@ -189,11 +190,44 @@ before use, `landing_proof.log` here) reads the landed tree as
 `git merge-tree --write-tree origin/main HEAD` prediction taken before the merge — with 0 mismatches over this
 unit's 120 paths and 0 over main's 2.
 
-That last merge carried main's twelfth move rather than merging it, and the reason is measured: from the merge-base
+That last merge carried main's next move (`6ab00fa31`, CB-68f #2833) rather than merging it, and the reason is
+measured: from the merge-base
 `a377b993a`, main changed 2 paths against this branch's 120 with an empty intersection, no `.py` path among them,
 and `global-change-v26.mjs` holding 18 `await scenario(` before and after — so no scenario pin this unit booked
-re-reads, and the Python collection the legs graded is byte-identical to the one that ships. A tenth branch merge
+re-reads, and the Python collection the legs graded is byte-identical to the one that ships. A twelfth branch merge
 would have restarted the three-runner matrix only to re-measure unchanged blobs.
+
+### The docs-only batch, and which legs read which wording
+
+`gates_docs_landing.sh` is this paperwork's own gate: no `src/` or `apps/` path moves in it, so the code legs are not
+re-bought; what runs instead is every instrument that reads a booked passage, the generated caches, and the
+twelve-file pytest set whose guards parse the register's citations. Fifteen legs, all exit 0
+(`gates_docs_landing.log`): census + `LINE5_CENSUS_CONTROL=1`, `build-help-coverage-matrix.mjs --check`,
+`register-run-claims.mjs --check` and `--control`, `build-key-matrix.mjs --check`, row-sync dry over run 51713107562
+then `git status --porcelain -- <register>` then `CB53_SYNC_CONTROL=1`, `make_bundle.py --check`,
+`pin_cites.py` + `--selftest`, `pin_booked_cites.py` + `--selftest`, and last the twelve files under pytest —
+`119 passed in 219.22s (0:03:39)`.
+
+One register sentence changed while that batch was in flight. D-723's landing paragraph opened "Main's tenth move
+(`6ab00fa31`, CB-68f #2833)" — the same ordinal-from-a-commit-message fault that had already made it say "nine
+merges" — and it now opens "Main's next move". That is a single line of prose with no citation in it, so the code
+cites, the corpus cites and the pytest guards are unaffected by it; but instrument immutability says a leg that read
+a text other than the shipped one cannot be booked as reading the shipped one. So the register-reading legs were run
+again against the final bytes, in `gates_docs_final.log`: `line5-closure-census` GREEN with the same
+register=140 rows / verified=30 / partial=1 / zero-scenario=1 figures and `CONTROL PASS: all 7 planted
+falsifications were refused`; row-sync dry printing `ROW adm004o-user-prefs-email-wizard-startup-v26 line=141
+status=VERIFIED scenarios=6+0-6` followed by `PROPOSED only` and a clean `git status --porcelain -- <register>`,
+then `CONTROL PASS: all 13 planted falsifications were refused`; `pin_cites` -> `PIN-CITES ok`, `pin_booked_cites`
+-> `BOOKED-CITES ok`, and both `--selftest` legs (7 resolver cases + 5 primitive negatives; 4 locator + 4 check
+plants). Nine legs therefore read the shipped wording; the six that read the pre-fix text —
+`build-help-coverage-matrix.mjs --check`, `register-run-claims.mjs --check` and `--control`,
+`build-key-matrix.mjs --check`, `make_bundle.py --check` and the twelve-file pytest — are unaffected by a sentence
+that carries no citation, and `make_bundle.py --check` runs again on the tree this commit ships.
+
+`pr_body_v4.md`, carried here, is the PR body as it was published, so it still recites "nine merges of main
+later" and heads its carry section "Main's tenth move". Those are the two ordinals this section corrects from
+`git rev-list --first-parent --merges 2fe1a78e4..3f2b08212` = 11; the body was left as shipped because it is the
+record of what the review was shown, and the measurement is here instead.
 
 ## Not claimed
 
