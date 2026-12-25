@@ -13,7 +13,7 @@ import {
   renderMainWorkspace,
   workspaceMenuItems,
 } from "./workspace-view.js";
-import type { WorkspaceMenuKey } from "./workspace-model.js";
+import type { WorkspaceGanttScale, WorkspaceMenuKey } from "./workspace-model.js";
 import type { WorkspaceControlSummary } from "./workspace-control-intelligence.js";
 import { createWorkspaceState, setP6Presentation, withActivities, withRelationships, withWbsNodes } from "./workspace-model.js";
 import { DEFAULT_CHART_BOX_SIZES, DEFAULT_PRESENTATION, normalizeFormats, normalizePresentation } from "./workspace-presentation.js";
@@ -5085,7 +5085,15 @@ test("the remove-override button clears the row it belongs to", () => {
 // is derived by spotlightWindow() in workspace-model.ts; what the view owes is a curtain over exactly that
 // window, a mark on exactly the rows inside it, a draggable new-data-date edge (:15110-15112), and silence
 // when the switch is off.
-function spotlightState(patch: Record<string, unknown> = {}) {
+// The patch is typed rather than open so a scale the model does not know about is a compile error here,
+// not a silent fall through to the day step.
+type SpotlightPatch = {
+  ganttScale?: WorkspaceGanttScale;
+  progressSpotlight?: boolean;
+  spotlightSpan?: number;
+};
+
+function spotlightState(patch: SpotlightPatch = {}) {
   return {
     ...createWorkspaceState({ tenant_id: "tenant-1", project_id: "project-1", revision: 3 }, "en"),
     activities: [
@@ -5098,7 +5106,7 @@ function spotlightState(patch: Record<string, unknown> = {}) {
         gantt: { start: "2026-07-06T00:00:00Z", finish: "2026-07-16T00:00:00Z", progressPercent: 0, critical: true },
       },
     ],
-    ganttScale: "month",
+    ganttScale: "month" as WorkspaceGanttScale,
     ...patch,
   };
 }
