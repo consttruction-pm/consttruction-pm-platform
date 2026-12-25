@@ -76,9 +76,12 @@
  * CDP interception, so if `showSaveFilePicker` exists it is neutralised before the click and the
  * fact is recorded in the report as `exportPickerNeutralised`. The picker branch is covered by
  * `src/workspace-global-changes.test.ts` ("CB-40 Export is offered to a viewer and issues no request"),
- * and both branches write the same `specificationFile()` bytes. Scenario 17 saves the report through
- * the same neutralised realm, so its ASCII bytes are read off the download directory rather than from
- * an in-page capture, and the picker branch of the same handler is covered by
+ * and both branches write the same `specificationFile()` bytes. Scenario 17 neutralises the realm itself,
+ * before its own press, and records the drop as `pickerDrop`/`pickerRealm`: run 51738696916 showed that
+ * the neutrality does not carry across the reader's login redirect in scenario 14, which returns Chrome's
+ * prototype method to the document, so an un-neutralised press there took the product's correct declined-
+ * picker sentence instead of a download. With the realm dropped the ASCII bytes are read off the download
+ * directory rather than from an in-page capture, and the picker branch of the same handler is covered by
  * `src/workspace-global-changes.test.ts` ("CB-68 Save to File hands the report over and stamps which
  * branch wrote it").
  *
@@ -2092,9 +2095,10 @@ async function main() {
 
     await scenario("17", "Save to File lands the report as a real ASCII document that carries the tick state", async () => {
       // "To save the report, click Save to File and type a name for the report. The report saves as an
-      // ASCII document." (pages.txt:23938-23939). The unit test covers the picker branch; this is the
-      // branch the browser really takes in the neutralised realm, and the bytes are read off the download
-      // directory rather than off a page-side capture, so "ASCII" is measured rather than asserted.
+      // ASCII document." (pages.txt:23938-23939). The unit test covers the picker branch
+      // (apps/web/src/workspace-global-changes.test.ts:1597-1622); this is the anchor branch, measured on
+      // the bytes the download directory really holds rather than on a page-side capture, so "ASCII" is
+      // measured rather than asserted.
       const env17 = await pickerEnv(page);
       await openDefinition(page, selectionId, null, SEL_NAME);
       await press(page, "apply-change");
@@ -2105,6 +2109,15 @@ async function main() {
       const primed17 = await settle(page, (state) => state.previewTick.filter((row) => row.selected).length === 1);
       const kept17 = primed17.previewTick.filter((row) => row.selected).map((row) => row.id);
       const writesBefore17 = apiWrites.length;
+      // The realm this press runs in is not the realm scenario 4 pressed in. CI run 51738696916 arrived here
+      // with Chrome's native `showSaveFilePicker` restored — scenario 14's reader login hands the document back
+      // to the prototype method — so headless Chrome rejected the save with AbortError and the window answered
+      // with Help's declined-save sentence, "Report not saved; nothing was written.", and no file. That answer
+      // is the product being right (workspace-global-changes.ts:2215-2220), so the harness has to neutralise
+      // the realm before it can measure the anchor branch, exactly as scenario 14 does at :1741.
+      const dropped17 = await dropPicker(page);
+      const realm17 = await pickerEnv(page);
+      assert(realm17.type === "undefined", `the anchor branch needs a picker-less realm; the drop measured ${JSON.stringify([dropped17, realm17])}`);
       const before17 = downloadState(reportFiles);
       await press(page, "save-report");
       const landed17 = await awaitDownload(page, before17, 20000, "s17-report", reportFiles);
@@ -2144,7 +2157,8 @@ async function main() {
       await capture(page, "17-ascii-report-saved");
       return {
         file: landed17.name, bytes: bytes.length, marks, kept: kept17, dropped: drop17,
-        mode: state17.reportBar?.mode, pickerEnv: env17, notice: state17.notice.text,
+        mode: state17.reportBar?.mode, pickerEnv: env17, pickerDrop: dropped17, pickerRealm: realm17.type,
+        notice: state17.notice.text,
         head: text.split("\n").slice(0, 10),
       };
     });
