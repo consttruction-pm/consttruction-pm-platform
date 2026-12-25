@@ -1,0 +1,142 @@
+{
+  "contract": "cubi-activity-network-v26.v1",
+  "baseUrl": "http://127.0.0.1:40019",
+  "gitHead": "4ee3f0ae365d1a3ab5124951a8c5e9560804c2e8",
+  "testedCodeSha": "4ee3f0ae365d1a3ab5124951a8c5e9560804c2e8",
+  "evidenceCommitSha": null,
+  "capturedAt": "2026-12-24T09:41:57.640Z",
+  "scenarios": [
+    {
+      "id": "01",
+      "name": "the network projects every persisted activity and relationship into a deterministic layout",
+      "status": "pass",
+      "at": "2026-12-24T09:42:05.724Z",
+      "levels": 10,
+      "nodes": 14,
+      "edges": 15,
+      "types": [
+        "FS",
+        "SS"
+      ],
+      "lagged": "SS+5d"
+    },
+    {
+      "id": "02",
+      "name": "selecting a network node and a table row stay synchronised",
+      "status": "pass",
+      "at": "2026-12-24T09:42:07.451Z",
+      "fromNode": "A120",
+      "fromTable": "A145"
+    },
+    {
+      "id": "03",
+      "name": "a focused node activates with the keyboard",
+      "status": "pass",
+      "at": "2026-12-24T09:42:08.263Z",
+      "selected": "A150"
+    },
+    {
+      "id": "04",
+      "name": "double-clicking an edge opens its relationship editor with the stored revision",
+      "status": "pass",
+      "at": "2026-12-24T09:42:09.401Z",
+      "edgeId": "REL-RPS-100",
+      "revision": 1,
+      "point": {
+        "x": 959,
+        "y": 263
+      }
+    },
+    {
+      "id": "05",
+      "name": "the edge context menu exposes its commands and navigates to the successor",
+      "status": "pass",
+      "at": "2026-12-24T09:42:10.684Z",
+      "edgeId": "REL-RPS-100",
+      "successor": "A110",
+      "commands": [
+        "relationship-edit",
+        "relationship-delete",
+        "relationship-predecessor",
+        "relationship-successor",
+        "network-reorganize",
+        "network-reorganize-all",
+        "network-options",
+        "network-save-positions",
+        "network-open-positions"
+      ]
+    },
+    {
+      "id": "06",
+      "name": "right-clicking a node opens the activity menu",
+      "status": "pass",
+      "at": "2026-12-24T09:42:11.204Z",
+      "commands": [
+        "details",
+        "add",
+        "link",
+        "edit.assign",
+        "bars",
+        "font-row",
+        "filters",
+        "group-sort",
+        "relationships",
+        "expand-all",
+        "collapse-all",
+        "collapse-to",
+        "network-reorganize",
+        "network-reorganize-all",
+        "network-options",
+        "network-save-positions",
+        "network-open-positions"
+      ],
+      "label": "Network Activity"
+    },
+    {
+      "id": "07",
+      "name": "zoom only scales the drawing and survives a full reload",
+      "status": "pass",
+      "at": "2026-12-24T09:42:14.584Z",
+      "initial": 1,
+      "zoomed": 1.2,
+      "reloaded": 1.2,
+      "fitted": 0.2
+    },
+    {
+      "id": "08",
+      "name": "fa RTL at 1280 keeps the network readable and selection working",
+      "status": "pass",
+      "at": "2026-12-24T09:42:20.363Z",
+      "heading": "شبکهٔ فعالیت‌ها",
+      "dir": "rtl",
+      "svgDir": "ltr",
+      "overflow": 0
+    },
+    {
+      "id": "09",
+      "name": "en at 1920 keeps the same projection and no overflow",
+      "status": "pass",
+      "at": "2026-12-24T09:42:23.239Z",
+      "nodes": 14,
+      "edges": 15,
+      "overflow": 0
+    }
+  ],
+  "screenshots": [
+    "01-network-en-1366.png",
+    "02-selection-sync-en-1366.png",
+    "03-edge-editor-en-1366.png",
+    "04-edge-menu-successor-en-1366.png",
+    "05-zoom-fit-en-1366.png",
+    "06-network-fa-rtl-1280.png",
+    "07-network-en-1920.png"
+  ],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": [],
+  "relationshipWrites": [],
+  "scheduleWrites": [],
+  "passed": 9,
+  "failed": 0,
+  "status": "passed"
+}
