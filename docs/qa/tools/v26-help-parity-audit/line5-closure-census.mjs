@@ -154,7 +154,15 @@ const EXPECT = {
       // 17 screenshots under docs/workspace/evidence/global-change-v26-ci-51695123792/, and the row written from
       // it by scenario-register-row-sync.mjs --apply. Same rule as every pin here: a re-run that loses a leg
       // turns this file red instead of leaving an unguarded claim.
-      "global-change-v26": "15",
+      // CB-68f moves this pin, and it moves because the harness gained three witnessed legs rather than because the
+      // register was re-typed: CB-68's row selection (scenario 16), the ASCII report save (17) and the Cancel Changes
+      // drop (18) could not be read off a served window until three harness faults were fixed - a string compared to
+      // a number, a native save picker in the realm that pressed Save, and a report toolbar painted below the dialog's
+      // own `max-height: 80vh` clip. This is the count the green artifact stamped: run 51748090285 on 6ab00fa31 -
+      // main's tip at dispatch, the squash commit of #2833 - 18 pass / 0 fail, 0 exceptions / consoleErrors / apiFailures,
+      // 20 screenshots, the three export documents and the saved ASCII report under docs/workspace/evidence/global-change-v26-ci-51748090285/,
+      // and the row written from that downloaded file by scenario-register-row-sync.mjs --apply (13 falsifications controlled).
+      "global-change-v26": "18",
       // HS-023 (row 99): this row sat at "VERIFIED" with a "0+0-0" triple since 2026-12-02 - a hand-carried note
       // from a localewave4 re-run taken at head c6a2098 with 222 files dirty in that worktree, so nothing on trunk
       // could re-open what it attested while the harness declared ten scenarios and sat in the boot contract. It is

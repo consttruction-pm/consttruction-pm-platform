@@ -1,0 +1,18 @@
+GLOBAL CHANGE REPORT
+====================
+Specification: E2E GC sel 202612250735 (revision 1)
+Plan: gcp-35aaacf82e81ed16
+Statement: 1 of 1
+Project revision: 7
+Saved: 2026-12-25T07:37:13.556Z
+
+Preview: 2 matched, 0 unchanged, 2 rows shown
+Selected: 1 of 2 rows
+
+    ACTIVITY          LABEL                     BEFORE                      AFTER                     RECORD REV
+[X] A140              Piling and foundations    duration_value=12           duration_value=14         rev 3
+[ ] A145              Site utilities diversion  duration_value=4            duration_value=6          rev 1
+
+Unsupported: none
+The rows marked [X] are what Commit Changes writes. This document is ASCII: characters
+outside printable ASCII appear as \uXXXX escapes.
