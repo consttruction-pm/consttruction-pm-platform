@@ -704,7 +704,17 @@ class GlobalChangeService:
         actor_id: str,
         preview_token: str,
         idempotency_key: str | None = None,
+        selected_activity_ids: Sequence[str] | None = None,
     ) -> dict[str, object]:
+        """Commit a preview, in whole or row by row.
+
+        ``selected_activity_ids`` is Help Ch.11 printed p.19 step 5, "Select the rows to
+        apply to your data", carried into step 7's Commit: the report is shown first, the
+        operator ticks the rows they accept, and only those rows are written. The key's
+        absence is the pre-CB-68 request shape and still means every row the preview
+        showed, so an older client is never silently narrowed.
+        """
+        selection = _selection_rows(selected_activity_ids)
         try:
             existing = (
                 self._store.find_by_idempotency_key(tenant_id, project_id, idempotency_key)
@@ -718,7 +728,16 @@ class GlobalChangeService:
 
         if existing is not None:
             stored_run, stored_sha = existing
-            if stored_sha != plan_fingerprint(plan.as_payload()):
+            # The key identifies one *request*, and after CB-68 the row selection is part
+            # of that request. ``plan_sha256`` cannot carry it - it is the preview's own
+            # identity, and one preview serves both a whole commit and a row-selected one -
+            # so the replay compares the rows the stored run actually wrote. A retry of the
+            # same body replays; a key reused to widen or narrow the selection is refused
+            # with the code the contract already defines for that, instead of answering a
+            # question the caller never got an answer to.
+            if stored_sha != plan_fingerprint(plan.as_payload()) or (
+                selection is not None and {entry.activity_id for entry in stored_run.entries} != set(selection)
+            ):
                 raise GlobalChangeError("GLOBAL_CHANGE_IDEMPOTENCY_KEY_REUSE", 409)
             # A replay is answered before the token's own state is re-checked:
             # the caller is retrying the request that consumed the token, not
@@ -731,9 +750,22 @@ class GlobalChangeService:
         if current_revision != preview.project_revision:
             raise GlobalChangeError("GLOBAL_CHANGE_PREVIEW_STALE", 409)
 
-        result = self._evaluate(tenant_id, project_id, plan)
         expected_before = self._preview_before_by_activity(tenant_id, project_id, preview)
-        for activity, _updates in result.changed:
+        if selection is not None:
+            if not selection:
+                # Deselecting every row is not a commit. Refusing keeps the token alive, so
+                # the operator can tick a row and commit it, instead of spending the preview
+                # on a change nobody asked for.
+                raise GlobalChangeError("GLOBAL_CHANGE_SELECTION_EMPTY", 400, preview_token)
+            outside = [entry for entry in selection if entry not in expected_before]
+            if outside:
+                # A selection is only meaningful over the rows the report painted; an id the
+                # preview never showed would be a write the operator did not see.
+                raise GlobalChangeError("GLOBAL_CHANGE_SELECTION_UNKNOWN", 400, outside[0])
+        result = self._evaluate(tenant_id, project_id, plan)
+        wanted = None if selection is None else set(selection)
+        changed = [pair for pair in result.changed if wanted is None or pair[0].activity_id in wanted]
+        for activity, _updates in changed:
             snapshot = expected_before.get(activity.activity_id)
             if snapshot is None:
                 raise GlobalChangeError("GLOBAL_CHANGE_PREVIEW_STALE", 409, activity.activity_id)
@@ -748,14 +780,14 @@ class GlobalChangeService:
 
         entries: list[GlobalChangeRunEntry] = []
         owner = getattr(self._activities, "connection", None)
-        # One transaction for the whole batch: either every activity the preview
-        # showed is written and the run recorded, or none of it is. The scope is
+        # One transaction for the whole batch: either every activity this request is
+        # committing is written and the run recorded, or none of it is. The scope is
         # dialect-aware because the connection is: ``BEGIN IMMEDIATE`` on SQLite, and
         # a savepoint inside the request's own transaction on the Postgres
         # deployment, where psycopg has no ``in_transaction`` to ask.
         try:
             with transaction_scope(owner):
-                for activity, updates in result.changed:
+                for activity, updates in changed:
                     previous_revision = activity.record_revision
                     merged = activity
                     for field, value in updates.items():
@@ -833,6 +865,27 @@ class GlobalChangeService:
                 "specs": specs,
             }
         return out
+
+
+def _selection_rows(value: Sequence[str] | None) -> list[str] | None:
+    """Normalise a row selection into an ordered, de-duplicated id list.
+
+    ``None`` (the key absent from the request) is kept as ``None`` so the caller's
+    intent stays distinguishable from an empty selection, which is a real answer the
+    operator can give by unticking everything and which ``apply`` refuses rather than
+    widening to "the whole preview".
+    """
+    if value is None:
+        return None
+    if not isinstance(value, (list, tuple)):
+        raise GlobalChangeError("GLOBAL_CHANGE_VALUE_INVALID", 400, "selected_activity_ids")
+    out: list[str] = []
+    for entry in value:
+        if not isinstance(entry, str) or not entry.strip():
+            raise GlobalChangeError("GLOBAL_CHANGE_VALUE_INVALID", 400, "selected_activity_ids")
+        if entry not in out:
+            out.append(entry)
+    return out
 
 
 def _replace_field(activity: ActivityMaster, field: str, value: Any) -> ActivityMaster:

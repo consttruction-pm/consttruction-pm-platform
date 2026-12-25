@@ -246,6 +246,15 @@ class GlobalChangeHttpRoutes:
             not isinstance(idempotency_key, str) or not idempotency_key.strip()
         ):
             return self._error(400, "GLOBAL_CHANGE_VALUE_INVALID", "error.request.invalid", {"field": "idempotency_key"})
+        # Help Ch.11 p.19 step 5 reaches the engine as this additive field. Absent means the
+        # whole preview; a present-but-malformed list is refused here rather than reaching the
+        # evaluator, so a typo cannot quietly turn a row-selected commit back into a bulk one.
+        selected_activity_ids = payload.get("selected_activity_ids")
+        if selected_activity_ids is not None and (
+            not isinstance(selected_activity_ids, list)
+            or any(not isinstance(entry, str) or not entry.strip() for entry in selected_activity_ids)
+        ):
+            return self._error(400, "GLOBAL_CHANGE_VALUE_INVALID", "error.request.invalid", {"field": "selected_activity_ids"})
         try:
             run = self._service.apply(
                 tenant_id=auth.tenant_id,
@@ -253,6 +262,7 @@ class GlobalChangeHttpRoutes:
                 actor_id=session.user_id,
                 preview_token=token,
                 idempotency_key=idempotency_key if isinstance(idempotency_key, str) else None,
+                selected_activity_ids=selected_activity_ids if isinstance(selected_activity_ids, list) else None,
             )
         except GlobalChangeError as exc:
             self._record_audit(
@@ -274,6 +284,9 @@ class GlobalChangeHttpRoutes:
                 "matched_count": run.get("matched_count"),
                 "plan_sha256": run.get("plan_sha256"),
                 "replayed": bool(run.get("replayed", False)),
+                # Which half of Help step 5 ran: a row-selected commit records how many rows
+                # the operator ticked, so the trail distinguishes it from a whole-preview one.
+                "selected_count": None if selected_activity_ids is None else len(set(selected_activity_ids)),
             },
         )
         return self._json(200, run)
