@@ -4313,6 +4313,34 @@ async function runIdentityWorkbenchJourney(page, baseUrl) {
       && c.dataMode === "live-cubi" && hero && !hero.querySelector(".skeleton")
       && hero.textContent.indexOf(c.projectId) !== -1; })()`;
 
+  /* Reads stay inside the four bound routes plus the bridge's own session and register reads. The list is
+     declared here, before the document loads, because two censuses read it: the resource-timing one below
+     (paths) and the call-counter one below (paths and methods). One list, two views of the same load. */
+  const readAllowed = [
+    /^\/api\/session$/,
+    /^\/api\/projects$/,
+    /^\/api\/session\/portfolio$/,
+    /^\/api\/projects\/[^/]+\/workbench\/context$/,
+    /^\/api\/projects\/[^/]+\/risks$/,
+  ];
+  const isAllowedRead = (path) => readAllowed.some((pattern) => pattern.test(path));
+
+  /* The workbench is a read: choosing a portfolio group is a write, and this screen has no control that
+     could issue one. Resource timing cannot see a method, so the load is counted from a fetch wrapper
+     installed before the document exists, the harness's own pattern at :6081 and :9918. The witness reads
+     the tally before it asks anything itself, so no entry in it is a witness request. */
+  const wbCounter = await page.cdp.send("Page.addScriptToEvaluateOnNewDocument", {
+    source: `
+      window.__wbCalls = [];
+      const wbOriginalFetch = window.fetch;
+      window.fetch = function (input, init) {
+        const url = String(typeof input === "string" ? input : (input && input.url) || "");
+        const method = String((init && init.method) || (typeof input === "object" && input && input.method) || "GET").toUpperCase();
+        if (url.indexOf("/api/") !== -1) window.__wbCalls.push({ method, url });
+        return wbOriginalFetch.apply(this, arguments);
+      };
+    `,
+  });
   await page.navigate(workbenchUrl(projectId, "en"), "[data-cubi-context]", "identity workbench document");
   await page.waitFor(answered, "the bound workbench answers from the routes it prints", 90000);
   /* The assistant leg witnessed its reload through a retry button, because its ledger refused. Here
@@ -4324,6 +4352,22 @@ async function runIdentityWorkbenchJourney(page, baseUrl) {
     "no workbench section is left a skeleton",
     30000,
   );
+
+  const loadCalls = await page.evaluate(`window.__wbCalls.slice()`);
+  await page.cdp.send("Page.removeScriptToEvaluateOnNewDocument", { identifier: wbCounter.identifier });
+  const loadWrites = loadCalls.filter((call) => call.method !== "GET");
+  const loadPaths = [...new Set(loadCalls.map((call) => call.url.split("?")[0]))];
+  assert(loadCalls.length > 0, "the call counter saw the workbench document read at all: " + JSON.stringify(loadCalls));
+  assert(loadWrites.length === 0, "the bound landing screen issues no write: " + JSON.stringify(loadWrites));
+  assert(
+    loadPaths.every(isAllowedRead),
+    "every request the landing document makes is an allowed read: " + JSON.stringify(loadPaths),
+  );
+  record("identity workbench load is counted by method and holds no write", {
+    calls: loadCalls.length,
+    paths: loadPaths,
+    writes: loadWrites.length,
+  });
 
   /* The same four routes plus the bridge's session read, asked outside the document, so a painted
      value has to survive being read twice: once by the screen and once by the witness. */
@@ -4509,15 +4553,8 @@ async function runIdentityWorkbenchJourney(page, baseUrl) {
   /* Reads stay inside the four bound routes plus the bridge's own session and register reads, and
      every one of the four must actually be there: a screen that painted from a cache would pass the
      ban and fail this. */
-  const readAllowed = [
-    /^\/api\/session$/,
-    /^\/api\/projects$/,
-    /^\/api\/session\/portfolio$/,
-    /^\/api\/projects\/[^/]+\/workbench\/context$/,
-    /^\/api\/projects\/[^/]+\/risks$/,
-  ];
   const reads = [...new Set(painted.api_reads)];
-  const outside = reads.filter((path) => !readAllowed.some((pattern) => pattern.test(path.split("?")[0])));
+  const outside = reads.filter((path) => !isAllowedRead(path.split("?")[0]));
   assert(outside.length === 0, "the bound landing screen may read nothing outside the four routes it prints: " + JSON.stringify(outside));
   for (const pattern of readAllowed) {
     assert(
