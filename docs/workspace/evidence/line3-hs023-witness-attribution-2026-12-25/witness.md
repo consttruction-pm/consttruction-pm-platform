@@ -1,8 +1,10 @@
 # HS-023 — witness: a witness is booked to the harness its own name states, never to a shorter name contained in it
 
 Line 3 / Help-and-coverage audit. Date 2026-12-25. Branch `feat/line3-hs023-witness-attribution` (cut from main at
-HS-022's landing `424adfa55`), unit commit `d206a2f2f` (the witness commit adds only this document); the PR's
-certifying Actions run is recorded in the PR description.
+HS-022's landing `424adfa55`), unit commit `d206a2f2f`, witness commit `691566f76` (adds only this document; its
+CI cycle certified the unit's own measurements), then a merge of main as it moved (`dc20863bd`: #2824, #2825,
+#2827 — no file overlap with this unit's four files, auto-merged) as `6214cd7ec`; the re-run gates below are on
+that merged head. The PR's certifying Actions run is recorded in the PR description.
 
 ## The defect, measured as mis-books before the fix
 
@@ -67,7 +69,8 @@ sweep over all 141 harness names (six concurrent shards over a proven disjoint p
                         pre-fix `8b3ecf29e` instrument vs the patched one): differing=5, exactly the five names above
                         (register-context-menus-v26, level-resources-v26, suspend-resume-v26, monitor-thresholds-v26,
                         thresholds-v26); every other shard reports differing=0
-tally census on the branch register: rows=139 cells=136 contradictions=18 prose=3 ci=92 (unchanged - this unit books no row)
+tally census on the branch register: rows=139 cells=136 contradictions=18 prose=3 ci=92 (unchanged - this unit books no row;
+                        re-measured the same on the merged tree after main moved to dc20863bd)
 ```
 
 The control's twelfth planted falsification is the sibling-collision layout itself (misfiled report booked for nobody,
