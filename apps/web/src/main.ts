@@ -143,6 +143,17 @@ import {
   type PageSetupTab,
 } from "./workspace-page-setup.js";
 import {
+  DEFAULT_USER_PREFERENCES,
+  mailReadout,
+  readUserPreferences,
+  resolveStartupMenu,
+  startupDialogsFor,
+  wizardEnabledFor,
+  withWelcomeSuppressed,
+  writeUserPreferences,
+  type UserPreferences,
+} from "./workspace-user-preferences.js";
+import {
   defaultScheduleCheckSettings,
   evaluateScheduleCheck,
   readScheduleCheckSettings,
@@ -717,6 +728,33 @@ function storePageSetup(projectId: string, setup: ReturnType<typeof currentPageS
   writePageSetup(activeWorkspaceUserId, projectId, setup);
   applyPageSetup(setup);
   printedBandSetup = setup;
+}
+/**
+ * ADM-004o: the account's own User Preferences register - Help ch.3's Email, Assistance and Startup
+ * fields - read per render like the printed page above, so a second tab that saved a choice is
+ * honoured without a reload. An unsigned shell reads the shipped defaults rather than somebody else's
+ * row: the register is keyed by the user id, and an empty id addresses nothing.
+ */
+function currentUserPreferences(): UserPreferences {
+  return readUserPreferences(activeWorkspaceUserId ?? "");
+}
+/**
+ * ADM-004o row 116: Help's two at-startup dialogs (pages.txt:2336-2343). The flag is module-level and
+ * one-shot because renderApp runs again after nearly every command — a preference applied per render
+ * would raise the Issue Navigator or the Welcome dialog again the moment the user had shut it. Once
+ * per page load is what "each time you open the module" says.
+ */
+let startupDialogsApplied = false;
+
+function applyStartupDialogs(host: HTMLElement, runCommand: (command: DesktopCommand) => void): void {
+  if (startupDialogsApplied) return;
+  startupDialogsApplied = true;
+  const dialogs = startupDialogsFor(currentUserPreferences());
+  if (!dialogs.issueNavigator && !dialogs.welcome) return;
+  // Issue Navigator first so the Welcome dialog, which decides which project this session works in,
+  // is the one on top; both are the shipped dialogs rather than a copy of one.
+  if (dialogs.issueNavigator) runCommand("tools.issue-navigation");
+  if (dialogs.welcome) openDesktopDialog(host, "welcome");
 }
 /**
  * CB-30: the values Help's Header/Footer bands print ("Define Header: Select the subject area for
@@ -1336,10 +1374,17 @@ function rememberOpenedProject(userId: string, projectId: string): void {
 let industryStartupSessionMenu: WorkspaceMenuKey | null = null;
 
 function applyRememberedMenu(workspace: WorkspaceState): WorkspaceState {
-  // A module address such as /app/wbs/ wins over the last window the browser
-  // remembered, so a bookmarked or refreshed module link opens that module.
-  const menu =
-    moduleMenuFromPath(window.location.pathname) ?? readWorkspaceMenuPreference();
+  // Three sources, in this order. A module address such as /app/wbs/ wins over everything, so a
+  // bookmarked or refreshed module link opens that module. Next comes the account's own Startup
+  // Window: Help's Application tab makes it "the window displayed each time you open the module"
+  // (engineering pages.txt:28667-28669), which is a stated choice about every boot and therefore
+  // outranks what this browser happened to use last. The remembered menu is the fallback it has
+  // always been, and the industry default - applied once below - is the fallback after that.
+  const menu = resolveStartupMenu({
+    preferences: currentUserPreferences(),
+    pathMenu: moduleMenuFromPath(window.location.pathname),
+    rememberedMenu: readWorkspaceMenuPreference(),
+  });
   if (menu) {
     // The reader already owns a window choice, so the industry names nothing for this session.
     industryStartupSessionMenu = null;
@@ -3430,6 +3475,26 @@ function renderApp(
         id,
         name: projects.find((project) => project.project_id === id)?.name || activeProjectLabel(id),
       }));
+  };
+
+  /**
+   * The Welcome dialog's "Open Existing" list. Help narrows it to the selected portfolio
+   * (engineering:37571-37573), and the portfolio contract carries the project ids the server counted,
+   * so the rows are the register's own ids intersected with the projects this session can actually
+   * open — no name or id is typed here, and a portfolio that was never read lists every openable
+   * project rather than none, because All is the contract's own default.
+   */
+  const welcomeProjectsForShell = (): { id: string; name: string }[] => {
+    const bootstrap = currentBootstrap;
+    if (!bootstrap) return [];
+    const selection = portfolioState?.selection ?? null;
+    const scoped = selection
+      ? selection.portfolios.find((option) => option.key === selection.current)?.projectIds ?? null
+      : null;
+    return bootstrap
+      .openableProjects()
+      .filter((project) => (scoped === null ? true : scoped.includes(project.project_id)))
+      .map((project) => ({ id: project.project_id, name: project.name }));
   };
 
   /** Tabs keep the user's order in memory and in the per-browser preference. */
@@ -6210,6 +6275,8 @@ function renderApp(
       tabGroups: getTabGroupArrangement(state.context.project_id, getOpenWindows(), state.activeMenu),
       projectTabs: projectTabsForShell(),
       recentProjects: recentProjectsForShell(),
+      // ADM-004o: the portfolio's own project rows for the Welcome dialog's Open Existing list.
+      welcomeProjects: welcomeProjectsForShell(),
       // Tools > Launching External Applications: the rows are the administrator's dictionary as the
       // server listed and ranked them, including the two Help disabled states.
       externalApplications: activeExternalApplications,
@@ -6270,6 +6337,9 @@ function renderApp(
       // way the dialog last left it even when the user never opens it again.
       pageSetup,
       pageSetupTab,
+      // ADM-004o: the Email, Assistance and Startup tabs of the same dialog edit this record, so the
+      // panels are drawn from what the account stored rather than from the shipped defaults.
+      userPreferences: currentUserPreferences(),
       // Tools > Check Schedule (Help p.34): the sheet is per user and project;
       // the report is this session's, produced by the real schedule engine.
       scheduleCheck: (() => {
@@ -6370,6 +6440,59 @@ function renderApp(
         renderAppPreservingDrafts(container, state, persistence);
         applyPageSetup(setup);
         if (keepOpen) openDesktopDialog(desktopHost, "page-setup");
+      },
+      /**
+       * ADM-004o — Edit > User Preferences OK for the three register tabs. The shell already refused
+       * anything secret-shaped or half-entered, so what arrives here is a record the module would
+       * itself have read back. Storing it re-renders, which is what makes the effect visible without a
+       * reload: the wizard boxes decide the next New Activity or New Resource press, and the Startup
+       * Window decides the next boot. CUBI writes nothing to the server here — there is no user-tier
+       * preference route, and inventing one would be a second register beside the browser's.
+       */
+      onUserPreferences: (preferences) => {
+        if (!activeWorkspaceUserId) return;
+        writeUserPreferences(activeWorkspaceUserId, preferences);
+        renderAppPreservingDrafts(container, state, persistence);
+      },
+      /**
+       * ADM-004o: the Welcome dialog's pressed button, each one handed to the surface that already
+       * performs it — Help's four actions (engineering:37562-37578) are four real commands here rather
+       * than four labels over one no-op. "Do not show this window again" is the dialog's own write: it
+       * rewrites the account's record with only that field changed, because the Welcome form carries no
+       * preference fields at all and parsing it as one would have cleared the mail profile.
+       */
+      onWelcome: (action, payload) => {
+        if (payload.dontShow && activeWorkspaceUserId) {
+          writeUserPreferences(activeWorkspaceUserId, withWelcomeSuppressed(currentUserPreferences()));
+        }
+        if (action === "portfolio") {
+          void openPortfolioPicker();
+          return;
+        }
+        if (action === "create") {
+          // The one project creation form this build has lives on the projects page (main.ts
+          // appendCreateProjectForm), so the button goes there instead of claiming a wizard.
+          window.location.assign(publicHomeHref());
+          return;
+        }
+        if (action === "last") {
+          const last = recentProjectsForShell()[0];
+          if (last) switchProjectTab(last.id);
+          else if (payload.dontShow) renderAppPreservingDrafts(container, state, persistence);
+          return;
+        }
+        if (action === "open") {
+          const wanted = payload.projectId.trim();
+          // The dialog lists rows the host read from the register; an id outside that list opens
+          // nothing, and a real one runs the same canonical switch the project tab strip runs.
+          if (wanted && welcomeProjectsForShell().some((project) => project.id === wanted)) {
+            switchProjectTab(wanted);
+            return;
+          }
+          renderAppPreservingDrafts(container, state, persistence);
+          return;
+        }
+        if (payload.dontShow) renderAppPreservingDrafts(container, state, persistence);
       },
       /**
        * Tools > Check Schedule. "run" saves the sheet, runs the authoritative
@@ -6510,6 +6633,11 @@ function renderApp(
       },
     },
   );
+  // ADM-004o row 116: Application > "Show the Issue Navigator Dialog at Startup" and "Show the
+  // Welcome Dialog at Startup" (pages.txt:2336-2343) have to be visible on a boot, which is the only
+  // moment Help's sentence is about. One-shot at module level, so the re-render every command causes
+  // does not raise a dialog the user has just closed.
+  applyStartupDialogs(desktopHost, runDesktopCommand);
   const activeTitle = WINDOW_TITLES[state.activeMenu];
   desktopStatus.innerHTML = renderStatusBar({
     locale: state.locale,
@@ -7099,6 +7227,8 @@ function renderApp(
     // CB-31: the Options tab's print stamps come from the stored Page Setup.
     pageSetup: currentPageSetup(state.context.project_id),
     activityDurationDefault: activeActivityDurationDefaultFor(state.context.project_id),
+    // Row 114: the Assistance box decides whether adding an activity is guided (engineering:10940).
+    useNewActivityWizard: wizardEnabledFor(currentUserPreferences(), "activity"),
     toolbarConfig: toolbarWorkspace,
     onToolbarConfigChange: saveToolbarConfig,
     canAdminister: canAdministerProject(activeWorkspaceRoles),
@@ -8153,6 +8283,8 @@ function renderApp(
       // The usage profile prints the stored rate in the preferred form.
       presentation: visualPreferences.presentation,
       calendarMode: state.calendarMode,
+      // Row 114: the Assistance box decides whether New Resource is guided (user-guide:2961).
+      useNewResourceWizard: wizardEnabledFor(currentUserPreferences(), "resource"),
     });
   }
 

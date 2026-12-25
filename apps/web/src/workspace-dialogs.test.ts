@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { defaultLayoutPatch, filterCriterionRowMarkup, filterValueControlMarkup, readLayoutPatch, renderLayoutDialogs, syncRowHeightInput, type DialogOptions } from "./workspace-dialogs.js";
+import { defaultLayoutPatch, filterCriterionRowMarkup, filterValueControlMarkup, readLayoutPatch, readWelcomeDialog, renderLayoutDialogs, syncRowHeightInput, type DialogOptions } from "./workspace-dialogs.js";
+import { PORTFOLIO_SELECTION_CONTRACT, type PortfolioSelectionDialogState } from "./workspace-portfolio.js";
 import { CHART_BOX_HEIGHT_LIMITS, CHART_BOX_WIDTH_LIMITS, DEFAULT_CHART_BOX_SIZES, DEFAULT_PRESENTATION, normalizePresentation, RESOURCE_ANALYSIS_INTERVALS } from "./workspace-presentation.js";
 import type { ReportWizardCatalogue } from "./workspace-report-wizard.js";
 
@@ -1517,3 +1518,88 @@ test("readLayoutPatch stores the chosen interval and keeps the stored one for an
   assert.equal(untouched.presentation?.resourceAnalysis.interval, "week", "a tab that did not submit keeps the stored interval");
 });
 
+const PORTFOLIO_STATE: PortfolioSelectionDialogState = {
+  selection: {
+    contractVersion: PORTFOLIO_SELECTION_CONTRACT,
+    portfolios: [
+      { key: "all", label: "All Portfolios", projectCount: 2, source: "project-register", projectIds: ["p-1", "p-2"] },
+      { key: "buildings", label: "Buildings", projectCount: 1, source: "project-register", projectIds: ["p-1"] },
+    ],
+    current: "buildings",
+    persisted: true,
+    currentProjectCount: 1,
+    totalProjectCount: 2,
+  },
+  draftKey: "buildings",
+  busy: false,
+  loaded: true,
+  error: null,
+};
+
+function welcomeSection(options: Partial<DialogOptions>): string {
+  const markup = renderLayoutDialogs(dialogOptions({ portfolio: PORTFOLIO_STATE, ...options }));
+  const start = markup.indexOf('<dialog class="cp-desktop-dialog cp-option-dialog" data-desktop-dialog="welcome"');
+  assert.ok(start >= 0, "the Welcome dialog is one of the dialogs the shell registers");
+  const end = markup.indexOf("</dialog>", start);
+  return markup.slice(start, end);
+}
+
+test("the Welcome dialog runs Help's four actions through the surfaces that already perform them", () => {
+  const html = welcomeSection({
+    welcomeProjects: [{ id: "p-1", name: "North Depot" }],
+    recentProjects: [{ id: "p-2", name: "Airport Line" }],
+  });
+  for (const action of ["portfolio", "open", "last", "create", "close"]) {
+    assert.match(html, new RegExp(`name="welcomeAction" value="${action}"`), `engineering:37562-37578 names ${action}`);
+  }
+  // The portfolio line is the session's stored choice, not a label typed into the page.
+  assert.match(html, /data-welcome-portfolio>Buildings \(1 of 2 project\(s\) readable\)/);
+  assert.match(html, /<select name="welcomeProject"[\s\S]*?<option value="p-1">North Depot<\/option>/);
+  assert.match(html, /Open Last opens Airport Line/);
+  assert.doesNotMatch(html, /data-welcome-last[^>]*disabled/, "a used recent project makes Help's Open Last live");
+  // Help's Create New is a real route, and the dialog says where it goes rather than naming a wizard.
+  assert.match(html, /data-welcome-create>Create New<\/button>/);
+  assert.match(html, /CUBI&#39;s one project creation form/);
+});
+
+test("an unlisted portfolio and an unused browser disable exactly the buttons Help disables", () => {
+  const empty = welcomeSection({ welcomeProjects: [], recentProjects: [] });
+  assert.match(empty, /data-welcome-no-projects/, "no rows means the note, not an empty select");
+  assert.doesNotMatch(empty, /name="welcomeAction" value="open"/, "nothing can be opened from a list with no rows");
+  assert.match(empty, /data-welcome-last[^>]*disabled aria-disabled="true"/, "engineering:37574");
+  assert.match(empty, /no project this account can open has been used in this browser yet/);
+
+  const unread = welcomeSection({ portfolio: { ...PORTFOLIO_STATE, selection: null } });
+  assert.match(unread, /data-welcome-portfolio>The session&#39;s portfolio has not been read yet/);
+  assert.match(unread, /data-welcome-portfolio-button[^>]*disabled/);
+});
+
+test("the Welcome dialog owns no preference field, so it can never half-store the register", () => {
+  const html = welcomeSection({
+    welcomeProjects: [{ id: "p-1", name: "North Depot" }],
+    recentProjects: [{ id: "p-1", name: "North Depot" }],
+  });
+  assert.equal(html.includes("userPrefs."), false, "the account register's names belong to Edit > User Preferences");
+  assert.equal(/name="[^"]*(pass|pwd|token|secret)[^"]*"/i.test(html), false);
+  // The one box that writes a preference says which field it writes, in the user's words.
+  assert.match(html, /name="welcomeDontShow" value="on" data-welcome-dont-show/);
+  assert.match(html, /Edit &gt; User Preferences &gt; Application/);
+});
+
+test("the pressed button is the action, and an absent one reads as a plain close", () => {
+  assert.deepEqual(
+    readWelcomeDialog(form({ welcomeAction: "open", welcomeProject: "  p-1  " })),
+    { action: "open", projectId: "p-1", dontShow: false },
+  );
+  assert.deepEqual(readWelcomeDialog(form({ welcomeAction: "nonsense" })), {
+    action: "close",
+    projectId: "",
+    dontShow: false,
+  });
+  assert.deepEqual(
+    readWelcomeDialog(form({ welcomeAction: "last", welcomeDontShow: "on" })),
+    { action: "last", projectId: "", dontShow: true },
+    "a marked box travels with whichever button was pressed",
+  );
+  assert.equal(readWelcomeDialog(form({})).action, "close");
+});

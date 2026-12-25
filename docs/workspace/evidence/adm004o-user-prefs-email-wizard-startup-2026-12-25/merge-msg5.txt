@@ -1,0 +1,40 @@
+Merge origin/main into enterprise/adm-004o-user-prefs-email-wizard-startup (second move)
+
+main moved twice under the branch while its CI was being read: `4e31187a0` (line4 row 98 - the
+Options tab's Save is a measured press, #2824) and `769dcc66f` (the Workbench landing screen bound
+to live reads, #2825).
+
+Two files conflicted, and neither is a choice.
+
+`apps/web/e2e/harness-selectors.test.mjs` - both sides appended a guard block at the end of the same
+file. The union was proved before it was accepted (`resolve_guard_conflict.py`): 2708 lines, one
+conflict region, every non-blank line of both stage blobs present in the result in order, and no line
+the merge invented. The merged suite then answers 60 tests / 60 pass / 0 fail, which is 59 from this
+unit's head plus row 98's one, and the two new test names run side by side:
+"ADM-004o opens a window instead of reaching for that window's tab" and "row 98's Save press is
+referee'd, and a blinded referee is visible to this test".
+
+`docs/qa/tools/v26-help-parity-audit/register-run-claims.json` - a cache of Actions that both lines
+appended to. It was taken whole from this side and then re-captured through the shipped instrument
+(`register-run-claims.mjs --fetch`), because that map is a projection of the register rather than an
+authoritative list: 125 runs, `captured_at 2026-12-25T05:09:35.941Z`, every one of main's 124 entries
+present with unchanged contents, and the swap the re-score implies - `51484082146` left the map because
+main's row-98 text stopped citing it as a claim, `51710848652` entered it because that row now cites it.
+`--check` on the merged tree says the same thing independently: `register 140
+rows, 129 citations, 125 distinct runs, 0 cited runs absent from the map`.
+
+The ledger merged cleanly, and ADM-004o's row is untouched by either unit: `6+0-6` against
+`github-actions run 51713107562`, `unknown (fixed)`. Row 98's re-score is theirs, and the only figure
+of mine it moves is the citation total above. `register-evidence-kinds.json` needed no second re-pin,
+which is a measurement rather than an assumption: the live census on the merged tree still reads
+`rows 140`, `ci 93`, `47 non-CI rows / 0 relocate / 23 resolve as written / 1 dir-only / 23 phrase-only`,
+because row 98 changed which run it names without changing what kind of evidence it names.
+
+Gates re-run on this merged tree rather than carried over: line5-closure-census GREEN over 140 ledger
+rows, build-help-coverage-matrix --check clean over 974 topics, register-run-claims --check and
+--control exit 0, harness-selectors 60/60, identity-source 38/38 and identity-environments 9/9,
+typecheck clean, pin_cites ok over 46 code cites and pin_booked_cites ok over the 77 booked lines - both
+with their planted falsifications firing (5 primitive + 4 tally negatives, 4 locator + 4 check plants) -
+and `pytest -q` over the eight booking/guard files answers 76 passed / 0 failed in 3:47. Only two lines
+of the ledger moved under the
+merge, and both are row 98's re-score; ADM-004o's row is byte-identical to the head it was booked from.

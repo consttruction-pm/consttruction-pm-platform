@@ -164,6 +164,14 @@ const EXPECT = {
       // that loses the Customize Tabs leg or the per-window visibility leg goes red here rather than quietly
       // re-earning a zero-scenario booking.
       "activity-details-behavior-v26": "10",
+      // ADM-004o books its own row the same way: the harness is new, so the ledger line arrived empty under
+      // the WS-009/WS-010 rule and scenario-register-row-sync.mjs --apply wrote it from the downloaded artifact.
+      // This is the scenario count that green CI artifact stamped - run 51713107562 on d192c9710, 6 pass / 0 fail,
+      // 0 exceptions / consoleErrors / apiFailures, prefWrites 0, gitHead == testedCodeSha - and the walk got
+      // there on a third dispatch: 51697010928 reddened on an invented payload count, 51710082632 on a window
+      // tab the walk had never opened. A re-run that loses a leg turns this file red instead of leaving the
+      // ledger's VERIFIED unguarded.
+      "adm004o-user-prefs-email-wizard-startup-v26": "6",
     },
 // HS-024: the row's PARTIAL is a decision, so its status stays PARTIAL, but its citation now follows the
 // sync's own booking - run 51735996078 on 287c8796e (a main ancestor), 15 pass / 0 fail, written back by

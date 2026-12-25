@@ -1,0 +1,147 @@
+{
+  "contract": "cubi-adm004o-user-prefs-email-wizard-startup-v26.v1",
+  "baseUrl": "http://127.0.0.1:39483",
+  "gitHead": "5de68d5f36b7ca64bb4a2f04223d11e322f8bb08",
+  "testedCodeSha": "5de68d5f36b7ca64bb4a2f04223d11e322f8bb08",
+  "capturedAt": "2026-12-25T00:52:38.065Z",
+  "row": "parity ledger rows 113, 114 and 116 - the three tabs of Edit > User Preferences that had client code and tests but no served-browser witness, and no proof that a credential could not ride the OK press to the server",
+  "clauses": [
+    "the dialog paints Help's E-mail, Assistance and Application groups, and the E-mail panel carries no credential control at all - not an empty one",
+    "an SMTP profile saves into this browser's register and reads back into the panel on the next open, and no request of the walk carries any part of it",
+    "the payload an OK press submits holds no credential-shaped entry, and when one is planted the whole write is refused and the record does not move",
+    "the SMTP port is mandatory once a server is named, Security moves the port it suggests, and a protocol that names no server clears and disables the server fields",
+    "marked, the two Assistance boxes make New Activity and New Resource open the guided form; unmarked they open the plain one; Finish creates through the one write path",
+    "the Application tab's Startup Window and its two dialog boxes are what the next three boots actually do, and clearing one box changes exactly that one outcome"
+  ],
+  "project": "preview-rps-01",
+  "preferencePaths": [
+    "/api/projects/preview-rps-01/administration/preferences",
+    "/api/projects/preview-rps-01/administration/application-preferences"
+  ],
+  "markers": {
+    "mailHost": "smtp.witness.invalid",
+    "mailProfile": "Adm004o-Witness-Profile",
+    "mutantField": "userPrefs.mail.password",
+    "activityId": "ADM004O-GUIDED"
+  },
+  "scenarios": [
+    {
+      "id": "01",
+      "name": "the dialog paints Help's three groups, and the E-mail panel carries no credential control",
+      "at": "2026-12-25T00:52:42.314Z",
+      "groups": [
+        "protocol",
+        "login",
+        "config"
+      ],
+      "legends": [
+        "E-mail Protocol",
+        "Mail Server Login",
+        "Mail Configuration"
+      ],
+      "registerControls": 12,
+      "emailCredentialControls": 0,
+      "passwordTabControls": 3,
+      "passwordTabAllDisabled": true,
+      "writesDuringRead": 0,
+      "registerKeysBeforeAnySave": 0,
+      "status": "pass"
+    },
+    {
+      "id": "02",
+      "name": "an SMTP profile saves into this browser's register, reads back, and reaches no server",
+      "at": "2026-12-25T00:52:45.978Z",
+      "registerKey": "cubi:workspace-user-preferences:v1:preview-admin",
+      "storedMail": "protocol=smtp security=tls host=smtp.witness.invalid port=587",
+      "credentialKeysInRecord": 0,
+      "writesOnPreferenceRoutes": 0,
+      "writesDuringSave": [
+        "POST /api/projects/preview-rps-01/p6/layouts/project/activity"
+      ],
+      "reopenHost": "smtp.witness.invalid",
+      "reopenReadout": "smtp.witness.invalid:587 (tls)",
+      "wireMarkerHits": 0,
+      "status": "pass"
+    },
+    {
+      "id": "03",
+      "name": "03 did not complete",
+      "at": "2026-12-25T00:52:49.819Z",
+      "status": "failed",
+      "reason": "assert.deepEqual is not a function"
+    },
+    {
+      "id": "04",
+      "name": "04 did not complete",
+      "at": "2026-12-25T00:52:49.819Z",
+      "status": "failed",
+      "reason": "assert.deepEqual is not a function"
+    },
+    {
+      "id": "05",
+      "name": "05 did not complete",
+      "at": "2026-12-25T00:52:49.819Z",
+      "status": "failed",
+      "reason": "assert.deepEqual is not a function"
+    },
+    {
+      "id": "06",
+      "name": "06 did not complete",
+      "at": "2026-12-25T00:52:49.819Z",
+      "status": "failed",
+      "reason": "assert.deepEqual is not a function"
+    }
+  ],
+  "screenshots": [
+    "adm004o-user-prefs-email-wizard-startup-v26/01-email-panel-no-credential-control.png",
+    "adm004o-user-prefs-email-wizard-startup-v26/02-smtp-profile-stored-and-read-back.png"
+  ],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": [],
+  "apiRequests": [],
+  "prefWrites": [],
+  "prefReads": [
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:39483/api/projects/preview-rps-01/administration/preferences",
+      "scenario": null
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:39483/api/projects/preview-rps-01/administration/preferences",
+      "scenario": null
+    }
+  ],
+  "otherWrites": [
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:39483/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "scenario": "02",
+      "body": {
+        "length": 7823,
+        "secretKeys": [],
+        "preview": "{\"revision\":2,\"columns\":[{\"field_id\":\"activity.id\",\"visible\":true,\"order\":0,\"label\":\"Activity ID\",\"width\":56,\"alignment\":\"start\",\"pinned\":false,\"frozen\":false},{\"field_id\":\"activity.name\",\"visible\":true,\"order\":1,\"label\":\"Activity Name\",\"width\":172,\"alignment\":\"start\",\"pinned\":false,\"frozen\":false},{\"field_id\":\"activity.planned_duration\",\"visible\":true,\"order\":2,\"label\":\"Original Duration\",\"width\""
+      }
+    }
+  ],
+  "sessionWrites": [
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:39483/api/projects/preview-rps-01/open",
+      "scenario": null
+    }
+  ],
+  "rawApiFailures": [],
+  "claimedApiFailures": [],
+  "unclaimedApiFailures": [],
+  "noiseAttribution": {
+    "claimed": 0,
+    "unclaimed": 0,
+    "unusedClaims": 0
+  },
+  "status": "failed",
+  "passed": 2,
+  "failed": 4,
+  "finishedAt": "2026-12-25T00:52:49.820Z"
+}

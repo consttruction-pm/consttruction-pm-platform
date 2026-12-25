@@ -63,6 +63,19 @@ import {
 } from "./workspace-grouping.js";
 import { formatWorkspaceCalendarDate } from "./workspace-calendar-display.js";
 import {
+  CREATE_WIZARD_CONTRACT,
+  clampWizardStep,
+  createWizardFieldNames,
+  createWizardFooterMarkup,
+  createWizardIncomplete,
+  createWizardPanelAttributes,
+  createWizardProgressMarkup,
+  createWizardStepOf,
+  createWizardSteps,
+  stepCreateWizard,
+  type CreateWizardStep,
+} from "./workspace-create-wizard.js";
+import {
   formatCostValue,
   formatDisplayDate,
   formatDisplayDateTime,
@@ -1511,6 +1524,72 @@ function beginTabGroupDrag(
   tab.addEventListener("pointerup", finish);
   tab.addEventListener("pointercancel", finish);
 }
+/**
+ * ADM-004o row 114 — the guide's chrome words. The renderer's first paint and every page move read them
+ * from here, so pressing Prev cannot rename the Finish button it never touched.
+ */
+function activityWizardChrome(locale: string): { step: string; of: string; prev: string; next: string; finish: string; cancel: string } {
+  return {
+    step: uiText(locale, "Step", "گام"),
+    of: uiText(locale, "of", "از"),
+    prev: uiText(locale, "Prev", "قبلی"),
+    next: uiText(locale, "Next", "بعدی"),
+    finish: getWorkspaceLabels(locale).activityCreate,
+    cancel: uiText(locale, "Cancel", "لغو"),
+  };
+}
+
+/** The page title in the language the window is in; the engine keeps both with the step. */
+function activityWizardTitle(locale: string, step: CreateWizardStep | undefined): string {
+  if (!step) return "";
+  return locale === "fa" ? step.title[1] : step.title[0];
+}
+
+/** The guide's read of the live form: the values its own field names hold at the moment of the press. */
+function activityWizardValues(form: HTMLFormElement): Record<string, string> {
+  const values: Record<string, string> = {};
+  for (const name of createWizardFieldNames("activity")) {
+    const control = form.querySelector<HTMLInputElement | HTMLSelectElement>(`[name="${name}"]`);
+    if (control) values[name] = control.value ?? "";
+  }
+  return values;
+}
+
+/**
+ * Show the guide's current page on the form already on screen: `hidden` moves between the panels and the
+ * two generated blocks are replaced. The controls are never rebuilt - the activity panel holds no draft,
+ * so a rebuild would reset every field to the project default and lose what the user typed.
+ */
+function paintActivityWizard(form: HTMLFormElement, locale: string): void {
+  const step = clampWizardStep("activity", form.dataset.wizardCurrent ?? 1);
+  form.dataset.wizardCurrent = String(step);
+  const steps = createWizardSteps("activity");
+  const chrome = activityWizardChrome(locale);
+  const title = activityWizardTitle(locale, steps[step - 1]);
+  form.querySelectorAll<HTMLElement>("[data-wizard-step]").forEach((panel) => {
+    panel.hidden = Number(panel.dataset.wizardStep) !== step;
+  });
+  const status = form.querySelector<HTMLElement>("[data-wizard-status]");
+  if (status) {
+    status.outerHTML = `<div data-wizard-status="activity">${createWizardProgressMarkup("activity", step, title, chrome)}</div>`;
+  }
+  const footer = form.querySelector<HTMLElement>("[data-wizard-footer]");
+  if (footer) {
+    // Finish stays refused while there is no WBS element to hang the activity on, exactly as the flat
+    // form's submit button does; the guide reads it from the control rather than from a render state.
+    const blocked = form.querySelector<HTMLSelectElement>('[name="wbs_id"]')?.disabled === true;
+    footer.outerHTML = createWizardFooterMarkup("activity", chrome, step, blocked);
+  }
+}
+
+/** The guide's own line about a refused move. Null clears it, so a later press cannot leave it standing. */
+function activityWizardNotice(form: HTMLFormElement, text: string | null): void {
+  const note = form.querySelector<HTMLElement>("[data-activity-wizard-note]");
+  if (!note) return;
+  note.textContent = text ?? "";
+  note.hidden = text === null;
+}
+
 function bindWorkspaceEvents(container: HTMLElement): void {
   // WS-011: a tab press that travelled far enough to tile is a drop, not a click; the flag lets the
   // release apply the arrangement and swallows the click event the browser still fires afterwards.
@@ -1780,7 +1859,25 @@ function bindWorkspaceEvents(container: HTMLElement): void {
       event.preventDefault();
       const durationValue = Number(form.querySelector<HTMLInputElement>('[name="duration_value"]')?.value ?? "");
       const wbsId = form.querySelector<HTMLSelectElement>('[name="wbs_id"]')?.value ?? "";
-      if (!readText("activity_id") || !readText("name") || !Number.isFinite(durationValue) || durationValue < 0 || !wbsId) return;
+      if (!readText("activity_id") || !readText("name") || !Number.isFinite(durationValue) || durationValue < 0 || !wbsId) {
+        // A guided create is submitted by Finish, but Enter in a field submits the form on its own, and
+        // the guide takes `required` off its hidden pages - so the create path says what is missing and
+        // returns to that page instead of looking idle.
+        if (form.matches("[data-activity-wizard]")) {
+          const incomplete = createWizardIncomplete("activity", activityWizardValues(form));
+          if (incomplete.length) {
+            const page = createWizardStepOf("activity", incomplete[0]) ?? 1;
+            form.dataset.wizardCurrent = String(page);
+            paintActivityWizard(form, record.state.locale);
+            activityWizardNotice(form, uiText(
+              record.state.locale,
+              `${incomplete.join(", ")} is required before the activity can be created. The guide opened step ${page}.`,
+              `${incomplete.join("، ")} پیش از ایجاد فعالیت اجباری است. راهنما گام ${page} را باز کرد.`,
+            ));
+          }
+        }
+        return;
+      }
       const selected = (name: string, fallback: string): string => form.querySelector<HTMLSelectElement>(`[name="${name}"]`)?.value ?? fallback;
       void record.options.onActivityCreate?.({
         activityId: readText("activity_id"),
@@ -1887,7 +1984,7 @@ function bindWorkspaceEvents(container: HTMLElement): void {
     }
   });
   container.addEventListener("click", (event) => {
-    const target = event.target && typeof (event.target as { closest?: unknown }).closest === "function" ? (event.target as HTMLElement).closest<HTMLElement>("[data-project-settings],[data-desktop-command],[data-desktop-window],[data-context-add] summary,[data-register-tab],[data-calendar-editor-tab],[data-wbs-detail-tab],[data-project-detail-tab],[data-activity-details-options-open],[data-activity-details-options-close],[data-activity-details-apply],[data-activity-detail-tab],[data-window-close],[data-tabgroup-tab],[data-shell-command],[data-layout-options-open],[data-layout-options-close],[data-menu],[data-rail-action],[data-tools-open],[data-tools-close],[data-wbs-drawer-close],[data-wbs-view],[data-wbs-id],[data-wbs-cut],[data-wbs-copy],[data-wbs-paste],[data-wbs-move],[data-wbs-delete],[data-wbs-delete-reassign],[data-wbs-milestone-add],[data-wbs-milestone-remove],[data-document-row],[data-document-detail-tab],[data-relationship-delete],[data-relationship-lag-clear],[data-p6-field-add],[data-p6-field-add-all],[data-p6-field-remove],[data-p6-field-visibility],[data-p6-field-width],[data-p6-field-alignment],[data-p6-field-pin],[data-p6-field-freeze],[data-p6-field-move],[data-p6-layout-undo],[data-p6-layout-redo],[data-p6-layout-restore],[data-gantt-scale],[data-network-zoom],[data-network-options-open],[data-network-save-positions],[data-network-open-positions],[data-usage-fields-open],[data-usage-options-open],[data-gantt-relationships-toggle],[data-gantt-activity-id],[data-band-toggle],[data-wbs-toggle],[data-wbs-expand-all],[data-wbs-collapse-all],[data-wbs-collapse-to],[data-collapse-to-apply],[data-collapse-to-cancel],[data-wbs-row],[data-trace-goto],[data-usage-refresh],[data-activity-id],[data-activity-edit],[data-activity-sort-direction],[data-reset-table-split],[data-reset-details-split],[data-reset-column-widths],[data-activity-create-open],[data-columns-open],[data-project-open],[data-project-row],[data-project-select],[data-project-domain-toggle],[data-project-filter-reset],[data-project-columns-open],[data-project-columns-add],[data-project-columns-remove],[data-project-columns-move],[data-project-columns-ok],[data-project-columns-cancel],[data-activity-select-all],[data-activity-export-open],[data-activity-export-cancel],[data-activity-export-scope],[data-activity-export-download]") : null;
+    const target = event.target && typeof (event.target as { closest?: unknown }).closest === "function" ? (event.target as HTMLElement).closest<HTMLElement>("[data-project-settings],[data-desktop-command],[data-desktop-window],[data-context-add] summary,[data-register-tab],[data-calendar-editor-tab],[data-wbs-detail-tab],[data-project-detail-tab],[data-activity-details-options-open],[data-activity-details-options-close],[data-activity-details-apply],[data-activity-detail-tab],[data-window-close],[data-tabgroup-tab],[data-shell-command],[data-layout-options-open],[data-layout-options-close],[data-menu],[data-rail-action],[data-tools-open],[data-tools-close],[data-wbs-drawer-close],[data-wbs-view],[data-wbs-id],[data-wbs-cut],[data-wbs-copy],[data-wbs-paste],[data-wbs-move],[data-wbs-delete],[data-wbs-delete-reassign],[data-wbs-milestone-add],[data-wbs-milestone-remove],[data-document-row],[data-document-detail-tab],[data-relationship-delete],[data-relationship-lag-clear],[data-p6-field-add],[data-p6-field-add-all],[data-p6-field-remove],[data-p6-field-visibility],[data-p6-field-width],[data-p6-field-alignment],[data-p6-field-pin],[data-p6-field-freeze],[data-p6-field-move],[data-p6-layout-undo],[data-p6-layout-redo],[data-p6-layout-restore],[data-gantt-scale],[data-network-zoom],[data-network-options-open],[data-network-save-positions],[data-network-open-positions],[data-usage-fields-open],[data-usage-options-open],[data-gantt-relationships-toggle],[data-gantt-activity-id],[data-band-toggle],[data-wbs-toggle],[data-wbs-expand-all],[data-wbs-collapse-all],[data-wbs-collapse-to],[data-collapse-to-apply],[data-collapse-to-cancel],[data-wbs-row],[data-trace-goto],[data-usage-refresh],[data-activity-id],[data-activity-edit],[data-activity-sort-direction],[data-reset-table-split],[data-reset-details-split],[data-reset-column-widths],[data-activity-create-open],[data-wizard-action],[data-columns-open],[data-project-open],[data-project-row],[data-project-select],[data-project-domain-toggle],[data-project-filter-reset],[data-project-columns-open],[data-project-columns-add],[data-project-columns-remove],[data-project-columns-move],[data-project-columns-ok],[data-project-columns-cancel],[data-activity-select-all],[data-activity-export-open],[data-activity-export-cancel],[data-activity-export-scope],[data-activity-export-download]") : null;
     if (!target) return;
     const record = workspaceRenderRecords.get(container);
     if (!record) return;
@@ -1931,6 +2028,52 @@ function bindWorkspaceEvents(container: HTMLElement): void {
       container.querySelectorAll<HTMLElement>("[data-register-panel]").forEach((panel) => {
         panel.hidden = panel.dataset.registerPanel !== tab;
       });
+      return;
+    }
+    /*
+     * Row 114's guide controls. They page this form where it stands - the same in-place move the
+     * register tabs make above - and Finish hands the form to its own submit, so onActivityCreate stays
+     * the only writer. The refusal note lives with the form, so a denied move reads as a decision rather
+     * than a lost click.
+     */
+    if (target.dataset.wizardAction?.startsWith("activity:")) {
+      const form = target.closest<HTMLFormElement>("form[data-activity-create-form]");
+      if (!form) return;
+      const verb = target.dataset.wizardAction.slice("activity:".length);
+      if (verb === "cancel") {
+        form.reset?.();
+        form.dataset.wizardCurrent = "1";
+        paintActivityWizard(form, state.locale);
+        activityWizardNotice(form, null);
+        return;
+      }
+      const values = activityWizardValues(form);
+      if (verb === "finish") {
+        const incomplete = createWizardIncomplete("activity", values);
+        if (incomplete.length) {
+          const page = createWizardStepOf("activity", incomplete[0]) ?? 1;
+          form.dataset.wizardCurrent = String(page);
+          paintActivityWizard(form, state.locale);
+          activityWizardNotice(form, uiText(
+            state.locale,
+            `${incomplete.join(", ")} is required before the activity can be created. The guide opened step ${page}.`,
+            `${incomplete.join("، ")} پیش از ایجاد فعالیت اجباری است. راهنما گام ${page} را باز کرد.`,
+          ));
+          return;
+        }
+        activityWizardNotice(form, null);
+        form.requestSubmit?.();
+        return;
+      }
+      if (verb !== "prev" && verb !== "next") return;
+      const move = stepCreateWizard("activity", form.dataset.wizardCurrent ?? 1, verb, values);
+      form.dataset.wizardCurrent = String(move.step);
+      paintActivityWizard(form, state.locale);
+      activityWizardNotice(form, move.blocked ? uiText(
+        state.locale,
+        `${move.missing.join(", ")} must be filled before the next step.`,
+        `پیش از گام بعدی باید ${move.missing.join("، ")} پر شود.`,
+      ) : null);
       return;
     }
     if (target.dataset.usageRefresh !== undefined) {
@@ -4311,6 +4454,12 @@ export type WorkspaceRendererOptions = {
   onWbsMilestonesUpdate?: (wbsId: string, milestones: readonly WorkspaceWbsMilestone[], expectedRevision: number) => void | Promise<void>;
   onWbsDelete?: (wbsId: string) => void | Promise<void>;
   onWbsReassignDelete?: (wbsId: string) => void | Promise<void>;
+  /**
+   * ADM-004o row 114 — Edit > User Preferences > Assistance > "Use New Resource Wizard", the activity
+   * half (engineering:10940-10942). Absent or false keeps the flat form exactly as it was; true pages the
+   * same controls through the guide. It changes how a row is added and nothing else.
+   */
+  useNewActivityWizard?: boolean;
   onActivityCreate?: (input: { activityId: string; name: string; durationValue: number; durationUnit: string; wbsId: string; activityType: string; status: string; statusCode: string; percentCompleteType: string; durationType: string; costAccountId: string | null; levelingPriority: string }) => void | Promise<void>;
   onActivityEdit?: (activityId: string) => void | Promise<void>;
   onRelationshipCreate?: (input: { predecessorId: string; successorId: string; type: WorkspaceRelationshipType; lagValue: string; lagUnit: string }) => void | Promise<void>;
@@ -4581,6 +4730,59 @@ export function renderMainWorkspace(container: HTMLElement, state: WorkspaceStat
     "Suggested from the project defaults; edit it before saving.",
     "بر پایهٔ پیش‌فرض‌های پروژه پیشنهاد شده است؛ پیش از ذخیره می‌توانید آن را ویرایش کنید.",
   );
+  /*
+   * ADM-004o row 114 — the New Activity Wizard over this form (engineering:10940-10942: the box makes the
+   * wizard display "each time you add an activity"). One set of controls, two presentations: the guide
+   * decides which page shows them and never becomes a second writer - `onActivityCreate` stays the only
+   * path that creates the row. The activity panel holds no draft of its own (the submit path reads the DOM
+   * in `bindWorkspaceEvents`), so the guide pages the live form in place the way the register tabs do: no
+   * re-render, nothing typed can be lost, and the current page rides on the form element.
+   */
+  const guidedActivity = options.useNewActivityWizard === true;
+  const optional = guidedActivity ? "" : " required";
+  const activityCreateControls: Record<string, string> = {
+    activity_id: `<label>${escapeHtml(t.activityId)} <input name="activity_id"${optional} maxlength="80" autocomplete="off" value="${escapeAttribute(activityIdSuggestion)}"><small class="cp-form-hint" data-activity-id-suggestion>${escapeHtml(activityIdSuggestionHint)}</small></label>`,
+    name: `<label>${escapeHtml(t.activityName)} <input name="name"${optional} maxlength="180" autocomplete="off"></label>`,
+    duration_value: `<label>${escapeHtml(t.activityDuration)} <input name="duration_value" type="number" min="0" step="any" value="${escapeAttribute(durationDefault?.count ?? "1")}"${optional}></label>`,
+    duration_unit: `<label>${escapeHtml(t.activityDurationUnit)} <select name="duration_unit"><option value="working-day"${durationDefault?.unit === "working-day" ? " selected" : ""}>${escapeHtml(t.workingDay)}</option><option value="working-hour"${durationDefault?.unit === "working-hour" ? " selected" : ""}>${escapeHtml(t.workingHour)}</option></select></label>`,
+    wbs_id: `<label>${escapeHtml(t.activityWbs)} <select name="wbs_id"${optional}${state.wbsNodes.length ? "" : " disabled"}>${state.wbsNodes.map((node) => `<option value="${escapeAttribute(node.id)}" ${node.id === state.selectedWbsId ? "selected" : ""}>${escapeHtml(node.localCode)} — ${escapeHtml(node.name)}</option>`).join("")}</select></label>`,
+    activity_type: `<label>${escapeHtml(getActivityCreateFieldLabel(state.locale, "activity_type"))} <select name="activity_type">${renderActivityCreateOptions(state.locale, "activity_type", activityDefaults.activityType)}</select></label>`,
+    status: `<label>${escapeHtml(getActivityCreateFieldLabel(state.locale, "status"))} <select name="status">${renderActivityCreateOptions(state.locale, "status")}</select></label>`,
+    status_code: `<label>${escapeHtml(getActivityCreateFieldLabel(state.locale, "status_code"))} <select name="status_code">${renderActivityCreateOptions(state.locale, "status_code")}</select></label>`,
+    percent_complete_type: `<label>${escapeHtml(getActivityCreateFieldLabel(state.locale, "percent_complete_type"))} <select name="percent_complete_type">${renderActivityCreateOptions(state.locale, "percent_complete_type", activityDefaults.percentCompleteType)}</select></label>`,
+    duration_type: `<label>${escapeHtml(getActivityCreateFieldLabel(state.locale, "duration_type"))} <select name="duration_type">${renderActivityCreateOptions(state.locale, "duration_type", activityDefaults.durationType)}</select></label>`,
+    cost_account_id: `<label>${escapeHtml(uiText(state.locale, "Cost account", "حساب هزینه"))} <select name="cost_account_id">${costAccountOptions}</select></label>`,
+    leveling_priority: `<label>${escapeHtml(getActivityCreateFieldLabel(state.locale, "leveling_priority"))} <select name="leveling_priority">${renderActivityCreateOptions(state.locale, "leveling_priority")}</select></label>`,
+  };
+  const activityCreateForm = (() => {
+    const noWbs = state.wbsNodes.length ? "" : `<p class="cp-empty">${escapeHtml(t.noWbs)}</p>`;
+    if (!guidedActivity) {
+      // The order here is the order the flat form has always listed its controls, which is not the
+      // order the guide pages them in; `workspace-create-wizard.test.ts` proves both lists hold the
+      // same twelve names, so paging cannot drop a control from the form.
+      const flatOrder = ["activity_id", "name", "duration_value", "duration_unit", "wbs_id", "activity_type", "status", "status_code", "percent_complete_type", "duration_type", "cost_account_id", "leveling_priority"];
+      return `<form class="cp-activity-editor" data-activity-create-form>
+              <h3>${escapeHtml(t.activityCreate)}</h3>
+              ${flatOrder.map((name) => activityCreateControls[name]).join("\n              ")}
+              <button type="submit" ${state.wbsNodes.length ? "" : "disabled"}>${escapeHtml(t.activityCreate)}</button>
+              ${noWbs}
+            </form>`;
+    }
+    const steps = createWizardSteps("activity");
+    const panels = steps.map((step, index) => {
+      const number = index + 1;
+      return `<div ${createWizardPanelAttributes("activity", number)}${number === 1 ? "" : " hidden"}>
+                ${step.fields.map((name) => activityCreateControls[name]).join("\n                ")}
+              </div>`;
+    }).join("\n              ");
+    return `<form class="cp-activity-editor" data-activity-create-form data-activity-wizard="${CREATE_WIZARD_CONTRACT}" data-wizard-current="1">
+              <div data-wizard-status="activity">${createWizardProgressMarkup("activity", 1, activityWizardTitle(state.locale, steps[0]), activityWizardChrome(state.locale))}</div>
+              ${panels}
+              <p class="cp-calendar-hint" data-activity-wizard-note role="alert" hidden></p>
+              ${createWizardFooterMarkup("activity", activityWizardChrome(state.locale), 1, !state.wbsNodes.length)}
+              ${noWbs}
+            </form>`;
+  })();
   const presentation = options.presentation ?? DEFAULT_PRESENTATION;
   const tablePresentation = presentation.table;
   const lineNumbers = tablePresentation.lineNumbers;
@@ -4991,23 +5193,7 @@ export function renderMainWorkspace(container: HTMLElement, state: WorkspaceStat
           ${renderP6FieldChooser(state, options.layoutHistory)}
           <section class="cp-panel cp-p6-tool-panel" aria-label="${escapeAttribute(t.activityCreate)}">
             <h2>${escapeHtml(t.activityCreate)}</h2>
-            <form class="cp-activity-editor" data-activity-create-form>
-              <h3>${escapeHtml(t.activityCreate)}</h3>
-              <label>${escapeHtml(t.activityId)} <input name="activity_id" required maxlength="80" autocomplete="off" value="${escapeAttribute(activityIdSuggestion)}"><small class="cp-form-hint" data-activity-id-suggestion>${escapeHtml(activityIdSuggestionHint)}</small></label>
-              <label>${escapeHtml(t.activityName)} <input name="name" required maxlength="180" autocomplete="off"></label>
-              <label>${escapeHtml(t.activityDuration)} <input name="duration_value" type="number" min="0" step="any" value="${escapeAttribute(durationDefault?.count ?? "1")}" required></label>
-              <label>${escapeHtml(t.activityDurationUnit)} <select name="duration_unit"><option value="working-day"${durationDefault?.unit === "working-day" ? " selected" : ""}>${escapeHtml(t.workingDay)}</option><option value="working-hour"${durationDefault?.unit === "working-hour" ? " selected" : ""}>${escapeHtml(t.workingHour)}</option></select></label>
-              <label>${escapeHtml(t.activityWbs)} <select name="wbs_id" required ${state.wbsNodes.length ? "" : "disabled"}>${state.wbsNodes.map((node) => `<option value="${escapeAttribute(node.id)}" ${node.id === state.selectedWbsId ? "selected" : ""}>${escapeHtml(node.localCode)} — ${escapeHtml(node.name)}</option>`).join("")}</select></label>
-              <label>${escapeHtml(getActivityCreateFieldLabel(state.locale, "activity_type"))} <select name="activity_type">${renderActivityCreateOptions(state.locale, "activity_type", activityDefaults.activityType)}</select></label>
-              <label>${escapeHtml(getActivityCreateFieldLabel(state.locale, "status"))} <select name="status">${renderActivityCreateOptions(state.locale, "status")}</select></label>
-              <label>${escapeHtml(getActivityCreateFieldLabel(state.locale, "status_code"))} <select name="status_code">${renderActivityCreateOptions(state.locale, "status_code")}</select></label>
-              <label>${escapeHtml(getActivityCreateFieldLabel(state.locale, "percent_complete_type"))} <select name="percent_complete_type">${renderActivityCreateOptions(state.locale, "percent_complete_type", activityDefaults.percentCompleteType)}</select></label>
-              <label>${escapeHtml(getActivityCreateFieldLabel(state.locale, "duration_type"))} <select name="duration_type">${renderActivityCreateOptions(state.locale, "duration_type", activityDefaults.durationType)}</select></label>
-              <label>${escapeHtml(uiText(state.locale, "Cost account", "حساب هزینه"))} <select name="cost_account_id">${costAccountOptions}</select></label>
-              <label>${escapeHtml(getActivityCreateFieldLabel(state.locale, "leveling_priority"))} <select name="leveling_priority">${renderActivityCreateOptions(state.locale, "leveling_priority")}</select></label>
-              <button type="submit" ${state.wbsNodes.length ? "" : "disabled"}>${escapeHtml(t.activityCreate)}</button>
-              ${state.wbsNodes.length ? "" : `<p class="cp-empty">${escapeHtml(t.noWbs)}</p>`}
-            </form>
+            ${activityCreateForm}
           </section>
           ${renderSmartGuide(state.smartGuide, t.smartGuide, t)}
           ${renderControlSummary(state.controlSummary, t.controlSummary, t.metrics, t.findings)}

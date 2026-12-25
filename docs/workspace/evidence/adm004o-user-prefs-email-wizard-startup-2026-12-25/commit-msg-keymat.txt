@@ -1,0 +1,29 @@
+docs(qa): regenerate the keyboard-parity matrix, which my own code move in the shell invalidated
+
+The `repro` leg of `.github/workflows/line5-key-matrix-repro.yml` ("Line 5 keyboard matrix
+reproducibility") was red on this branch and green on main, and it is a tracked leg this branch
+trips because it edits `docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv`, one of its path filters.
+
+The cause is mine, not line 5's instrument. ADM-004o adds 104 lines to
+`apps/web/src/workspace-desktop-shell.ts` and removes 5, and the insertions sit above the shortcut
+catalogue, so every generated cite below them moves by a uniform +34: the committed matrix read
+`shortcut.new (shell.ts:2503)` where a clean regeneration now writes `shell.ts:2537`. That is 19 rows
+of K115-K136 in `CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.tsv` and the same 19 in the `.md`, and
+nothing else: both files stay 138/157 lines and 187768/66482 bytes, and normalizing the cited numbers
+away leaves 18 of 19 tsv lines identical - the nineteenth is K131, whose `2503-2559` range moves to
+`2537-2593` by the same amount. No verdict, evidence kind, or coverage figure moves.
+
+Fixed the way the leg asks to be fixed - the tool's own generate path, not an edit:
+`node docs/qa/tools/v26-help-parity-audit/build-key-matrix.mjs`. `--check` on the result says
+`CHECK RESULT GREEN written=0 compared=3`, `line5-closure-census.mjs` says GREEN over the same 140
+register rows and its control leg reports `CONTROL PASS: all 6 planted falsifications were refused`.
+The generate path also re-smudged `key-audit-v26/search-matrix.tsv` to CRLF with no content change
+(the check itself files that as `eol_only`, not drift), so that file was restored rather than
+committed.
+
+One consequence is line 5's to book, not mine to silently repair: main reads
+`overrides: ... premise moved 0` and this head reads `premise moved 3`. `key-matrix-overrides.tsv`
+pins three dispositions by a fingerprint of a span in the same file I moved - K130, K133, K134, whose
+captured spans are now at different offsets. Their text is authored evidence, re-pinning it means
+re-capturing it against a tree, and the generator treats the mismatch as a note rather than drift.
+This commit therefore leaves those rows exactly as they are and records the number here.

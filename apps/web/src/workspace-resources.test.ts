@@ -4,6 +4,11 @@ import test from "node:test";
 import type { ApiResult, ApiTransport, ProjectContext } from "./client.js";
 import { ADMIN_API_VERSION } from "./workspace-administration.js";
 import type { AssignmentRecord } from "./workspace-assignments.js";
+import {
+  createWizardFieldNames,
+  createWizardStepCount,
+  createWizardSteps,
+} from "./workspace-create-wizard.js";
 import { DEFAULT_PRESENTATION, normalizeFormats } from "./workspace-presentation.js";
 import {
   RESOURCE_API_VERSION,
@@ -573,15 +578,20 @@ function calendarCatalogue(...entries: { id: string; version: string; name: stri
 
 function mountHost() {
   const listeners = new Map<string, (event: Event) => void>();
+  let submits = 0;
+  const createForm = {
+    matches: (selector: string) => selector === "form[data-resource-create-form]",
+    requestSubmit: () => { submits += 1; },
+  };
   const host = {
     dataset: {} as Record<string, string>,
     innerHTML: "",
     addEventListener: (type: string, listener: (event: Event) => void) => listeners.set(type, listener),
     querySelectorAll: () => [],
-    querySelector: () => null,
+    querySelector: (selector: string) => (selector === "form[data-resource-create-form]" ? createForm : null),
     contains: () => true,
   };
-  const fire = (dataset: Record<string, string>, kind: "row" | "tab" | "action"): void => {
+  const fire = (dataset: Record<string, string>, kind: "row" | "tab" | "action" | "wizard"): void => {
     const target = {
       dataset,
       closest: (selector: string) => {
@@ -589,6 +599,7 @@ function mountHost() {
         if (selector === "[data-resource-row]" && kind === "row") return target;
         if (selector === "[data-resource-tab]" && kind === "tab") return target;
         if (selector === "[data-resource-action]" && kind === "action") return target;
+        if (selector === "[data-wizard-action]" && kind === "wizard") return target;
         return null;
       },
     };
@@ -601,12 +612,21 @@ function mountHost() {
     };
     listeners.get("change")?.({ target } as unknown as Event);
   };
+  /** Typing goes through the page's own listeners, so a test never writes to the state directly. */
+  const type = (name: string, value: string): void => {
+    const control = { name, value, checked: value === "on", matches: () => false };
+    listeners.get("input")?.({ target: control } as unknown as Event);
+    listeners.get("change")?.({ target: control } as unknown as Event);
+  };
   return {
     host,
     click: (action: string) => fire({ resourceAction: action }, "action"),
     clickRow: (resourceId: string) => fire({ resourceId }, "row"),
     clickTab: (tab: string) => fire({ resourceTab: tab }, "tab"),
+    clickWizard: (action: string) => fire({ wizardAction: action }, "wizard"),
     change,
+    type,
+    submits: () => submits,
   };
 }
 
@@ -1206,3 +1226,133 @@ test("the Dates tab reorders effective dates without moving the stored day", asy
   plain.clickTab("rates");
   assert.match(plain.host.innerHTML, /<td>2026-09-21<\/td><td>2026-10-14<\/td>/);
 });
+
+/* ── ADM-004o row 114 — the Assistance box decides HOW a resource is added ─────────────── */
+
+/** Every control name a rendered form carries, in document order. */
+function controlNames(html: string): string[] {
+  return [...html.matchAll(/name="([^"]+)"/g)].map((match) => match[1]);
+}
+
+/** The create form alone, so a rate form elsewhere on the page cannot answer a question about the guide. */
+function createFormMarkup(html: string): string {
+  return html.match(/<form data-resource-create-form[\s\S]*?<\/form>/)?.[0] ?? "";
+}
+
+/** One wizard page, by the step number it declares. */
+function wizardPanel(html: string, step: number): string {
+  const start = html.indexOf(`data-wizard-step="${step}"`);
+  assert.notEqual(start, -1, `the guide renders a panel for step ${step}`);
+  const next = html.indexOf("<div data-wizard-contract=", start);
+  return html.slice(start, next === -1 ? html.length : next);
+}
+
+function mountResourcePage(useNewResourceWizard: boolean, locale: "en" | "fa" = "en") {
+  const page = mountHost();
+  mountWorkspaceResourcesPage(page.host as unknown as HTMLElement, {
+    transport: resourceWorkspaceTransport(calendarCatalogue({ id: "CUBI-RPS-CAL", version: "v1", name: "Riverside resource calendar" })),
+    context: CONTEXT,
+    locale,
+    useNewResourceWizard,
+  });
+  return page;
+}
+
+test("the flat resource form renders exactly the controls the guide claims to page", async () => {
+  const { host, click } = mountResourcePage(false);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  click("new");
+  const markup = createFormMarkup(host.innerHTML);
+  assert.deepEqual(
+    controlNames(markup).filter((name) => name.startsWith("resource-")),
+    createWizardFieldNames("resource"),
+    "a control the guide does not page would be unreachable once the box is ticked",
+  );
+  assert.match(markup, /name="resource-id"[^>]*required/, "the flat form keeps the browser's own mandatory mark");
+  assert.doesNotMatch(markup, /data-wizard-contract/, "an unticked box changes nothing about how a row is added");
+});
+
+test("the wizard box pages the same controls rather than replacing the form", async () => {
+  const { host, click } = mountResourcePage(true);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  click("new");
+  const markup = createFormMarkup(host.innerHTML);
+  assert.deepEqual(
+    controlNames(markup).filter((name) => name.startsWith("resource-")),
+    createWizardFieldNames("resource"),
+    "paging neither adds nor loses a control",
+  );
+  assert.equal(markup.split("<div data-wizard-contract=").length - 1, createWizardStepCount("resource"), "every declared page is rendered");
+  createWizardSteps("resource").forEach((step, index) => {
+    const panel = wizardPanel(markup, index + 1);
+    assert.deepEqual(
+      controlNames(panel).filter((name) => name.startsWith("resource-")),
+      [...step.fields],
+      `step ${index + 1} shows its own controls, in order`,
+    );
+  });
+  assert.match(markup, /data-wizard-step="1">/, "the identity page opens");
+  assert.match(markup, /data-wizard-step="2" hidden/, "the rest wait");
+  assert.doesNotMatch(markup, /name="resource-id"[^>]*required/, "a hidden invalid control would block the submit the guide cannot focus");
+  assert.doesNotMatch(markup, /<button type="submit"/, "Finish is a plain button, so the guide checks the page before the form runs");
+  assert.match(markup, /data-wizard-action="resource:prev" disabled aria-disabled="true"/);
+  assert.match(markup, /Step 1 of 3: Identity/);
+});
+
+test("the guide says which field keeps it on the page, and going back is never refused", async () => {
+  const { host, click, clickWizard, type } = mountResourcePage(true);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  click("new");
+  clickWizard("resource:next");
+  assert.match(host.innerHTML, /resource-id, resource-name must be filled before the next step/, "a refused move explains itself");
+  assert.match(createFormMarkup(host.innerHTML), /data-wizard-step="1">/, "and the page it refused to leave is still open");
+  type("resource-id", "CREW-1");
+  type("resource-name", "Riverside Civil Crew");
+  clickWizard("resource:next");
+  assert.match(createFormMarkup(host.innerHTML), /data-wizard-step="2">[\s\S]*name="resource-parent"/);
+  assert.match(createFormMarkup(host.innerHTML), /data-wizard-step="1" hidden/);
+  clickWizard("resource:prev");
+  const back = createFormMarkup(host.innerHTML);
+  assert.match(back, /data-wizard-step="1">[\s\S]*value="CREW-1"/, "a page move keeps what was typed");
+  assert.match(back, /value="Riverside Civil Crew"/);
+  assert.doesNotMatch(back, /must be filled before the next step/);
+});
+
+test("Finish runs the form's own submit only once the guide is complete", async () => {
+  const { host, click, clickWizard, type, submits } = mountResourcePage(true);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  click("new");
+  clickWizard("resource:finish");
+  assert.equal(submits(), 0, "an empty identity page cannot create a resource");
+  assert.match(createFormMarkup(host.innerHTML), /data-wizard-step="1">/, "and the guide opens the page that is short");
+  assert.match(host.innerHTML, /The guide opened step 1/);
+  type("resource-id", "CREW-1");
+  type("resource-name", "Riverside Civil Crew");
+  clickWizard("resource:next");
+  clickWizard("resource:next");
+  clickWizard("resource:next");
+  assert.match(createFormMarkup(host.innerHTML), /Step 3 of 3/, "the last page does not advance past itself");
+  clickWizard("resource:finish");
+  assert.equal(submits(), 1, "the create command stays the only writer, reached through the form");
+  type("resource-name", "");
+  clickWizard("resource:finish");
+  assert.equal(submits(), 1, "clearing a mandatory field again refuses the write");
+  assert.match(createFormMarkup(host.innerHTML), /data-wizard-step="1">/);
+});
+
+test("Cancel leaves the guide, and the box off means the flat form as it was", async () => {
+  const guided = mountResourcePage(true);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  guided.click("new");
+  guided.clickWizard("resource:cancel");
+  assert.equal(createFormMarkup(guided.host.innerHTML), "", "the window returns to the register");
+  guided.click("new");
+  assert.match(createFormMarkup(guided.host.innerHTML), /data-wizard-step="1">/, "and the next New Resource starts at page 1");
+
+  const flat = mountResourcePage(true, "fa");
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  flat.click("new");
+  assert.match(createFormMarkup(flat.host.innerHTML), /گام ۱|گام 1/);
+  assert.match(createFormMarkup(flat.host.innerHTML), /شناسه/);
+});
+

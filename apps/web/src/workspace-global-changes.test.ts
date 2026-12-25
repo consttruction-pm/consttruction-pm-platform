@@ -1640,6 +1640,27 @@ test("CB-68 step 7's Cancel Changes drops the report and says nothing was writte
   assert.match(stepRow(view.html(), 0), /data-gchange-action="apply-step"[^>]*disabled/);
 });
 
+/**
+ * CB-68f. The refusal at workspace-global-changes.ts:2253 has no pointer path in a served window:
+ * renderReportToolbar is called from renderPreviewTable's preview branch (:1446), so Cancel Changes leaves
+ * with the report and a second press cannot be aimed at it - witness run 51740376448 measured exactly that
+ * and global-change-v26.mjs scenario 18 now asserts the structural guard instead. What the handler still
+ * owes is the sentence for a click that arrives with no report, so it is witnessed here, where a click can
+ * be dispatched against the state (the same technique "CB-68 an empty selection shuts the commit and a
+ * scripted click writes nothing" uses).
+ */
+test("CB-68f a cancel with no report on screen refuses in words", async () => {
+  const view = await driveToReport();
+  view.click({ gchangeAction: "cancel-preview" });
+  await settle();
+  assert.doesNotMatch(view.html(), /data-gchange-action="cancel-preview"/, "the control survived its own cancel");
+  view.click({ gchangeAction: "cancel-preview" });
+  await settle();
+  assert.match(view.html(), /There is no report to cancel\./);
+  assert.doesNotMatch(view.html(), /were not committed/, "the refusal restated the report it just said was gone");
+  assert.equal(applyBodies(view).length, 0, "a report-less cancel press reached the engine");
+});
+
 test("CB-68 the ceiling paragraph no longer claims a selection this build now makes", async () => {
   const view = await openDefinition();
   // The fixture's catalogue still serves the retired flag, exactly as an older register would.

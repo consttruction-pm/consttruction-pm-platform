@@ -1,0 +1,64 @@
+Merge origin/main into enterprise/adm-004o-user-prefs-email-wizard-startup
+
+main brought HS-022 (#2821): `scenario-register-row-sync.mjs` stopped appending a second
+`(fixed)` to a cause that closes mid-sentence, and it closes an open cause on a clean
+re-score - which is why this branch's booked row now reads `unknown (fixed)` in its
+root_cause column instead of `unknown`. The row was re-written by the merged tool rather
+than hand-patched: the same artifact, the same run 51713107562, 6+0-6, and exactly one cell
+of the 11-column row moved.
+
+One file conflicted. `register-run-claims.json` is a cache of Actions, and both sides
+appended entries to it, so git merged the objects and collided only on the single
+`captured_at` scalar. The repair was checked as a set relation before anything was typed:
+base 123 runs, ours 124, theirs 124, and the merged map's 125 keys are exactly
+`ours | theirs` - no entry dropped from either side, no entry neither side had, and the two
+additions over base are this unit's `51713107562` and HS-022's `51566995802`. The map was
+then re-captured from the API on this tree (`captured_at 2026-12-25T03:55:12.898Z`) so the
+timestamp describes all 125 entries instead of the newer half of them.
+
+`register-evidence-kinds.json` did not conflict, and it still went red: HS-022 pinned it as a
+snapshot of the evidence census, and three booking tests on main read it against the live
+register (`test_activity_relationships_booking.py:243`, `test_activity_network_booking.py:201`,
+`test_workspace_responsive_booking.py:218` all assert `baseline["rows"] == len(rows())`).
+ADM-004o's row is the 140th, so all three refused the merge while every claim HS-022 wrote
+about phrase-only specs, citations and directories stayed exactly as measured. `register-run-claims.mjs
+--check` answered exit 0 on this checkout with `register 140 rows ... 47 non-CI rows, 0 relocate,
+23 resolve as written, 1 cite a directory, 23 phrase-only against a baseline of 23, 0 unresolvable,
+0 ambiguous`, and the snapshot was re-pinned from that reading rather than by hand: `rows 139 ->
+140`, `kinds.ci 92 -> 93` (rows minus the non-CI population), and the two provenance fields
+(`captured_at`, and `register`, which named `D:\Temp\line3-hs022-wt` - a scratch worktree that
+will not exist for the next reader). Four lines of a 65-line file moved; nothing else.
+
+Nothing under `apps/web/src` or `apps/web/e2e` that this unit owns moved with the merge. The
+merged tree was gated, not assumed: line5-closure-census GREEN over 140 ledger rows,
+build-help-coverage-matrix --check clean over 974 topics, register-run-claims --check and
+--control exit 0, harness-selectors 59/59, witness-teardown 14/14, witness-boot 12/12,
+workspace-preference-live-wiring 6/6, workspace-user-preferences 17/17,
+workspace-create-wizard 13/13, pin_cites ok with its selftest firing, and the booking guards
+green: `pytest -q` over the unit's five files plus the three sibling booking tests that read the
+census snapshot answers 76 passed / 0 failed in 7:49 on the merged tree.
+
+The booked prose was read back with it, and D-723 was corrected before it landed. `pin_booked_cites.py`
+scans the four passages this booking writes - the register entry, the matrix change-log row, the three
+help-topic verdict rows and the census pin block - by their own keys rather than by a diff, because a
+post-merge diff answers a different question and drags another unit's prose into this unit's verdict.
+On the merged tree: 77 booked lines, 20 code cites and 2 located doc/corpus cites span-checked, 17 bare
+spans continuing the nearest preceding file, 0 unresolved. Its `--selftest` fires 8 falsifications - four
+locators (a register entry that is gone, a matrix row booked twice, a verdict row that lost its run
+citation, a census pin whose scenario count moved) and four checks (a file the checkout does not hold, a
+span past the end, a span on a blank line, and the positional rule proved non-vacuously by swapping the
+two module names so a bare `:1559` lands in the 555-line `workspace-user-preferences.ts`).
+
+Two of those falsifications caught real defects in prose this unit had already drafted, and both are
+fixed here: an unqualified `engineering-v26 pages.txt:30933-30955` is contested six ways across the
+corpus, and row 116's bare `:1289-1290` continued the preferences module instead of the dialog file
+that holds the two checkboxes. And the entry's own counts were remembered rather than measured, which
+is the fault D-723 is written about, so the heading and opening now say five red dispatches - two
+product defects the walk found (`syncUserPreferencePanels` reachable only at dialog open on run
+51686401799, and an accepted OK leaving the dialog standing behind the reopen render on run
+51689913644, both fixed in this unit) and three claims the harness made about state it had never
+produced - and the classifier paragraph names run 51702908198, whose log reads "the guide created 6
+times" over five `/p6/layouts/project/activity` publishes and one real `/p6/activities` create. A
+commit message on this branch cites that run with its last digit transposed, and the transposed id
+returns HTTP 404, which is why the register quotes the Actions log rather than the commit.
+

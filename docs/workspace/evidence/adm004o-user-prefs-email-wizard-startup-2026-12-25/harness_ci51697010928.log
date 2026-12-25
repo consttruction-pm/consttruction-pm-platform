@@ -1,0 +1,26 @@
+witness: no CUBI_PREVIEW_URL, booting a managed preview on a free port with its own temp database
+witness: preview ready at http://127.0.0.1:39483 (log /home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/artifacts/preview-server.log)
+
+[01] the dialog paints Help's three groups, and the E-mail panel carries no credential control
+  captured adm004o-user-prefs-email-wizard-startup-v26/01-email-panel-no-credential-control.png
+  PASS 01. the dialog paints Help's three groups, and the E-mail panel carries no credential control
+
+[02] an SMTP profile saves into this browser's register, reads back, and reaches no server
+  captured adm004o-user-prefs-email-wizard-startup-v26/02-smtp-profile-stored-and-read-back.png
+  PASS 02. an SMTP profile saves into this browser's register, reads back, and reaches no server
+
+[03] the submitted payload holds no credential entry, and a planted one refuses the whole write
+first failure: TypeError: assert.deepEqual is not a function
+    at file:///home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/adm004o-user-prefs-email-wizard-startup-v26.mjs:732:14
+    at async scenario (file:///home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/adm004o-user-prefs-email-wizard-startup-v26.mjs:200:20)
+    at async main (file:///home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/adm004o-user-prefs-email-wizard-startup-v26.mjs:724:5)
+    at async file:///home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/adm004o-user-prefs-email-wizard-startup-v26.mjs:1220:1
+
+report: /home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/artifacts/adm004o-user-prefs-email-wizard-startup-v26/witness.json
+noise: {"claimed":0,"unclaimed":0,"unusedClaims":0}
+/api/ requests: 117, writes: 2
+FAILED: TypeError: assert.deepEqual is not a function
+    at file:///home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/adm004o-user-prefs-email-wizard-startup-v26.mjs:732:14
+    at async scenario (file:///home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/adm004o-user-prefs-email-wizard-startup-v26.mjs:200:20)
+    at async main (file:///home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/adm004o-user-prefs-email-wizard-startup-v26.mjs:724:5)
+    at async file:///home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/adm004o-user-prefs-email-wizard-startup-v26.mjs:1220:1
