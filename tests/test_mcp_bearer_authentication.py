@@ -40,10 +40,15 @@ from construction_pm.mcp_authentication import (
     MCPAuthenticationError,
     MCPAuthenticator,
 )
-from construction_pm.mcp_server import MCPServer, MCPServerConfig
+from construction_pm.mcp_server import (
+    PROJECT_SELECT_TOOL,
+    MCPServer,
+    MCPServerConfig,
+)
 from construction_pm.oauth_authorization import (
     OAUTH_SCOPES,
     SCOPE_IDENTITY,
+    SCOPE_PROJECT_SELECT,
     SCOPE_TOOLS_DISCOVER,
     SCOPE_TOOLS_INVOKE,
     OAuthAuthorizationService,
@@ -236,6 +241,32 @@ def _call(env: dict, method: str, params: dict | None = None, *, token: str | No
 
 
 def _tool_names(response: dict) -> list[str]:
+    """The gateway capabilities a ``tools/list`` answer discovered.
+
+    ``cubi_project_select`` is left out on purpose. It is the transport's own selector, published
+    beside the capabilities in every catalog, and every assertion written against this helper is about
+    what the credential may *invoke through the gateway*. A leg about the selector reads
+    :func:`_selector` from the same answer, so widening the helper would not hide anything.
+    """
+
+    return [
+        tool["name"]
+        for tool in response["result"]["tools"]
+        if tool["name"] != PROJECT_SELECT_TOOL
+    ]
+
+
+def _selector(response: dict) -> dict:
+    """The selector descriptor of a ``tools/list`` answer — present in every catalog, by contract."""
+
+    matches = [
+        tool for tool in response["result"]["tools"] if tool["name"] == PROJECT_SELECT_TOOL
+    ]
+    assert len(matches) == 1, [tool["name"] for tool in response["result"]["tools"]]
+    return matches[0]
+
+
+def _catalog_names(response: dict) -> list[str]:
     return [tool["name"] for tool in response["result"]["tools"]]
 
 
@@ -300,6 +331,76 @@ class TestScopeEnforcement:
         status = _call(env, "auth/status", token=token)
         assert status["result"]["scope_source"] == "deployment_default"
         assert status["result"]["project_id"] == "project-default"
+
+    def test_the_selector_is_published_beside_the_capabilities(self, world, env):
+        """A host that can only call tools must be able to discover the one call that moves a session."""
+
+        token = _bearer(world)
+        listed = _call(env, "tools/list", token=token)
+        assert _tool_names(listed) == [CAPABILITY]
+        assert _catalog_names(listed) == [CAPABILITY, PROJECT_SELECT_TOOL]
+        descriptor = _selector(listed)
+        assert descriptor["inputSchema"]["required"] == ["project_id"]
+        assert set(descriptor["inputSchema"]["properties"]) == {"project_id", "revision_id"}
+        # Publishing the selector costs no gateway pass: discovery is the only thing the authorizer saw.
+        assert env["authorizer"].capabilities == [CAPABILITY]
+        assert env["audit"].events == []
+
+    def test_the_selector_tool_needs_the_select_scope(self, world, env):
+        """``cubi.tools.invoke`` does not buy a project selection, over either entry point."""
+
+        token = _bearer(
+            world,
+            scopes=tuple(s for s in OAUTH_SCOPES if s != SCOPE_PROJECT_SELECT),
+        )
+        refused = _call(
+            env, "tools/call", {"name": PROJECT_SELECT_TOOL, "arguments": {"project_id": "project-a"}},
+            token=token,
+        )
+        assert _refusal_code(refused) == AUTH_SCOPE_DENIED
+        assert env["project_access"].lookups == []
+        assert env["authorizer"].capabilities == []
+
+    def test_the_selector_tool_and_the_method_are_the_same_decision(self, world):
+        """One rule, two doors: the tool pins exactly what the method pins, and refuses the same."""
+
+        env = _server(world, members={("t-1", "project-a", "u-1")})
+        token = _bearer(world)
+        called = _call(
+            env,
+            "tools/call",
+            {"name": PROJECT_SELECT_TOOL, "arguments": {"project_id": "project-a", "revision_id": "7"}},
+            token=token,
+        )
+        assert "isError" not in called["result"], called
+        via_tool = json.loads(called["result"]["content"][0]["text"])
+        assert via_tool["selected"] is True
+        assert via_tool["project_id"] == "project-a"
+        assert via_tool["revision_id"] == "7"
+        assert _call(env, "auth/status", token=token)["result"]["scope_source"] == "selected"
+        _call(env, "tools/list", token=token)
+        assert env["authorizer"].principals[-1].project_id == "project-a"
+        # Selecting is not invoking: discovery is the only gateway pass and nothing was audited.
+        assert env["authorizer"].capabilities == [CAPABILITY]
+        assert env["audit"].events == []
+
+    def test_the_selector_tool_refuses_what_the_method_refuses(self, world, env):
+        """A scope is not an entitlement, whichever door the selection came through."""
+
+        token = _bearer(world)
+        by_method = _call(env, "cubi/project_select", {"project_id": "project-a"}, token=token)
+        by_tool = _call(
+            env, "tools/call", {"name": PROJECT_SELECT_TOOL, "arguments": {"project_id": "project-a"}},
+            token=token,
+        )
+        assert _refusal_code(by_method) == "MCP_PROJECT_NOT_AUTHORIZED"
+        assert _refusal_code(by_tool) == "MCP_PROJECT_NOT_AUTHORIZED"
+        assert by_method["error"] == by_tool["error"]
+        # Neither door stored a pin, so the session still runs from the deployment default.
+        status = _call(env, "auth/status", token=token)
+        assert status["result"]["scope_source"] == "deployment_default"
+        assert status["result"]["context_project_id"] == "project-default"
+
 
     def test_the_scope_gate_runs_before_the_access_check(self, world):
         """An unwired ACL cannot mask a missing scope."""
