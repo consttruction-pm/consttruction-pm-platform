@@ -355,9 +355,10 @@ const IDENTITY_COPY: Record<WorkbenchLocale, IdentityCopy> = {
  *
  * The connection work bound one environment at a time, so this list is the honest
  * statement of what is connected: an id here gets the live-read badge on its Workbench
- * card, an id absent from it still shows the labelled identity sample set. Stage 4
- * reaches the fourth of the four visual identities — the assistant now reads the
- * workbench context, the workbench command, the assistant turn and the action ledger.
+ * card, an id absent from it still shows the labelled identity sample set. Stage 5
+ * reaches the fifth and last of the five visual identities — the Workbench now reads
+ * the project register, the session's portfolio selection, the workbench context and
+ * the risk register, so no identity environment reads the sample set any more.
  * The identity document itself repeats the same list in ``assets/js/source.js``
  * (``BOUND_ENVIRONMENTS``); the two must stay together.
  */
@@ -366,6 +367,7 @@ export const IDENTITY_LIVE_ENVIRONMENTS: ReadonlyArray<IdentityEnvironmentId> = 
   "scenario",
   "reports",
   "assistant",
+  "workbench",
 ];
 
 export function identityCopy(locale: WorkbenchLocale): IdentityCopy {

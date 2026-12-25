@@ -413,28 +413,155 @@ def test_mounted_identity_files_match_the_reviewed_design_deliverable() -> None:
     assert '"live-cubi"' in resolver
     for address in ("/api/session", "/api/projects", "p6/earned-value", "/api/enterprise/"):
         assert address in resolver, address
-    # Stage 4 lands the fourth environment, so the pin carries the whole bound list rather
+    # Stage 5 lands the fifth and last environment, so the pin carries the whole bound list rather
     # than a count: an environment leaves the sample set only when its own leg is written.
-    assert 'BOUND_ENVIRONMENTS = ["enterprise", "scenario", "reports", "assistant"]' in " ".join(
+    assert 'BOUND_ENVIRONMENTS = ["enterprise", "scenario", "reports", "assistant", "workbench"]' in " ".join(
         resolver.split()
     )
     # The two lists that must move together: the resolver's and the Workbench card's.
     bridge = (ROOT / "apps" / "web" / "src" / "identity-environments.ts").read_text(
         encoding="utf-8"
     )
-    live = bridge.split("export const IDENTITY_LIVE_ENVIRONMENTS", 1)[1]
-    for environment in ("enterprise", "scenario", "reports", "assistant"):
-        assert f'"{environment}"' in live.split("];")[0], environment
-    assert '"workbench"' not in live.split("];")[0], "the workbench document stays on the sample set"
+    live = bridge.split("export const IDENTITY_LIVE_ENVIRONMENTS", 1)[1].split("];", 1)[0]
+    for environment in ("enterprise", "scenario", "reports", "assistant", "workbench"):
+        assert f'"{environment}"' in live, environment
+    assert live.count('"') == 10, "the card list carries exactly the five identities, nothing extra"
     assert "/styles.css" not in resolver
     assert "main.bundle.js" not in resolver
-    # The bound side of the seam is empty of the sample module: the file that renders all four bound
-    # environments reads the resolver and the copy table, and imports nothing from ``data.js``. That is
-    # the checkable form of "bound", and it is what the fifth environment has to change when it lands.
+    # The bound side of the seam is empty of the sample module: the file that renders the four
+    # Enterprise/Scenario/Reports/Assistant environments reads the resolver and the copy table, and
+    # imports nothing from ``data.js``. That is the checkable form of "bound".
     screens = (ROOT / "apps" / "web" / "identity" / "assets" / "js" / "screens-other.js").read_text(
         encoding="utf-8"
     )
     assert "data.js" not in screens, "no bound screen may import the labelled sample module"
+    # The Workbench lives in ``screens-core.js``, which also renders the Engineering prototype
+    # screens, so the file as a whole keeps its ``data.js`` import. The bound Workbench block is
+    # pinned separately below: it reads the resolver, and names no sample dataset at all.
+
+
+def test_workbench_screen_reads_the_bound_routes_and_prints_only_served_values() -> None:
+    """The bound Workbench reads the four routes that already answer for a session, and prints
+    nothing the prototype authored.
+
+    Measured on the composed runtime: ``/api/projects`` answers five register rows,
+    ``/api/session/portfolio`` answers ``cubi-portfolio-selection.v1``, ``workbench/context`` answers
+    ``cubi-ai-workbench.v1`` and ``/risks`` answers fifteen rows under ``p6-risk-api.v1``. No route
+    serves an agenda, a pinned-project list or a next-action queue — ``tasks``, ``milestones``,
+    ``news``, ``decisions`` and ``p6/layouts`` answer 404 ``ROUTE_NOT_FOUND`` — so those prototype
+    blocks are deleted rather than relabelled, and their absence is pinned here and in the witness.
+    """
+    resolver = (ROOT / "apps" / "web" / "identity" / "assets" / "js" / "source.js").read_text(
+        encoding="utf-8"
+    )
+    whole_screen = (ROOT / "apps" / "web" / "identity" / "assets" / "js" / "screens-core.js").read_text(
+        encoding="utf-8"
+    )
+    # Only the Workbench block: the Engineering screens below it are the untouched prototype.
+    screen = whole_screen.split("============================== Workbench", 1)[1].split(
+        "============================== Engineering", 1
+    )[0]
+    printed = re.sub(r"/\*.*?\*/", "", screen, flags=re.S)
+    work = resolver.split("============================== workbench binding", 1)[1]
+    work_printed = re.sub(r"/\*.*?\*/", "", work, flags=re.S)
+    app = (ROOT / "apps" / "web" / "identity" / "assets" / "js" / "app.js").read_text(
+        encoding="utf-8"
+    )
+
+    # The reads are exactly the four the screen paints, and each one is a GET of a measured route.
+    reads = sorted(
+        (m[0] or m[1]) for m in re.findall(r'readJson\(`([^`]+)`\)|readJson\("([^"]+)"\)', work_printed)
+    )
+    assert reads == sorted([
+        "${base}/risks", "${base}/workbench/context", "/api/projects", "/api/session/portfolio",
+    ]), reads
+    assert 'const base = `/api/projects/${encoded(projectId)}`' in work_printed
+    for address in ("/api/projects", "/api/session/portfolio", "workbench/context", "/risks"):
+        assert address in resolver, address
+    for contract in ("cubi-ai-workbench.v1", "cubi-portfolio-selection.v1", "p6-risk-api.v1"):
+        assert contract in resolver, contract
+    # The context is mapped by the assistant's own mapper rather than a second field list, so one
+    # change to ``cubi-ai-workbench.v1`` cannot be painted twice in two shapes.
+    assert "assistantContextModel(contextRead.payload, projectId)" in " ".join(work.split())
+    assert work.count("function assistantContextModel") == 0
+    # A route that was never measured is not called: the agenda, the pinning list and the
+    # next-action queue have no server behind them.
+    for absent in ("/tasks", "/milestones", "/news", "/decisions", "p6/layouts", "calendar-exceptions"):
+        assert absent not in work_printed, absent
+
+    # Every section the resolver reports has exactly one addressable place in the document.
+    keys = re.findall(r'WORKBENCH_SECTION_KEYS = \[([^\]]*)\]', " ".join(resolver.split()))[0]
+    sections = [key.strip().strip('"') for key in keys.split(",") if key.strip()]
+    assert sections == ["context", "studios", "register", "portfolio", "risks"], sections
+    for section in sections:
+        assert f'data-wb-section="{section}"' in screen, section
+    assert screen.count("data-wb-section=") == len(sections), screen.count("data-wb-section=")
+
+    # The screen's only data source is the resolver.
+    screens_other = (ROOT / "apps" / "web" / "identity" / "assets" / "js" / "screens-other.js").read_text(
+        encoding="utf-8"
+    )
+    source_imports = re.findall(r'import \{([^}]*)\} from "\./source\.js";', whole_screen)
+    assert any(
+        "workbenchView" in chunk and "workbenchSections" in chunk for chunk in source_imports
+    ), source_imports
+    for sample in (
+        "wbsNodes", "resourceHistogram", "activityCodeSets", "udfDefs", "activityDetails",
+        "calendars", "resources", "roles", "project.", "scenario.", "reports.", "DEMO_DATA_DATE",
+    ):
+        assert sample not in printed, f"the bound workbench reads no sample dataset ({sample})"
+
+    # What the prototype authored is gone, not re-labelled: the greeting, the timed agenda, the
+    # pinned fleet, the impact-sorted actions and the invented money/percentage pulse.
+    for invented in (
+        "Northwind Rail", "Harbour Water", "Metro Line", "Coastal Flood", "Airport Terminal",
+        "Hydrogen Plant", "Sara", "D. Whitfield", "PRJ-24", "Pinned", "Selected by you",
+        "Sorted by impact", "Next actions", "Always on", "At risk", "On track", "Overrun",
+        "Reports due", "EMEA", "demo-toast", "09:30", "11:00", "14:00", "45m", "90m", "€", "%",
+        "2.1", "4 / 6", "412.8",
+    ):
+        assert invented not in printed, invented
+    # Nothing here is computed: a figure, a percentage or a duration derived in the browser would be
+    # a claim no route made.
+    for derived in ("toFixed(", "Math.round", "Math.floor", "reduce(", "new Date(", "Date.parse"):
+        assert derived not in printed, derived
+
+    # Controls: a register row opens the live workspace, a refusal re-asks, and both are routed.
+    assert 'data-action="open-live-project"' in printed
+    assert 'href="#/engineering/activities"' in printed
+    for case in ("open-live-project", "source-retry"):
+        assert f'case "{case}"' in app, case
+    assert 'if (name === "workbench" && workbenchState().status === "idle") loadWorkbench();' in " ".join(
+        app.split()
+    )
+    assert 'else if (state.route.name === "workbench") loadWorkbench({ force: true });' in " ".join(
+        app.split()
+    )
+    # One section-frame primitive for the whole family, hoisted so the fifth binding does not
+    # duplicate the refusal markup the other four already print.
+    assert "export function dataState" in whole_screen
+    assert "function dataState" not in screens_other
+    assert 'healthBadge, dataState } from "./screens-core.js"' in screens_other
+
+
+def test_workbench_copy_is_translated_in_both_bundles() -> None:
+    """The Workbench's own chrome exists in English and Persian, and no key prints raw."""
+    i18n = (ROOT / "apps" / "web" / "identity" / "assets" / "js" / "i18n.js").read_text(
+        encoding="utf-8"
+    )
+    bundles = i18n.split("export function t(", 1)[0]
+    en, fa = bundles.split("  fa: {", 1)
+    en = en.split("  en: {", 1)[1]
+    for key in (
+        "wb.liveNote", "wb.due", "wb.dueMore", "wb.dueEmpty", "wb.register", "wb.registerSub",
+        "wb.registerMore", "wb.checkout", "wb.portfolioEmpty", "wb.contextEmpty", "wb.pulseNote",
+    ):
+        assert en.count(f'"{key}"') == 1, key
+        assert fa.count(f'"{key}"') == 1, key
+    # The invented strings have no entry to fall back on, in either language.
+    for gone in ("wb.greeting", "wb.resume", "wb.agenda1", "wb.projects", "wb.nextActions",
+                 "wb.action1", "wb.pulseOnTrack", "wb.envProjects", "proj.nwx", "proj.updated"):
+        assert f'"{gone}"' not in bundles, gone
 
 
 def test_scenario_screen_reads_the_scenario_service_and_no_invented_arithmetic() -> None:
@@ -600,7 +727,8 @@ def test_assistant_screen_reads_the_workbench_routes_and_prints_only_served_valu
     whole_screen = (ROOT / "apps" / "web" / "identity" / "assets" / "js" / "screens-other.js").read_text(
         encoding="utf-8"
     )
-    # The bound AI block only; the unbound Workbench document keeps its labelled sample copy.
+    # The bound AI block only. The Workbench screen that stage 5 bound lives in screens-core.js,
+    # not in this file, so this slice cannot reach authored Workbench copy from either side.
     screen = whole_screen.split("============================== AI Assistant", 1)[1].split(
         "============================== Settings", 1
     )[0]
@@ -672,11 +800,17 @@ def test_assistant_screen_reads_the_workbench_routes_and_prints_only_served_valu
     ):
         assert f'data-action="{action}"' in screen, action
     # A refused read offers to be re-asked, and only the newest exchange does: the shared frame
-    # prints the literal server code, so the block below never re-words a refusal.
+    # prints the literal server code, so the block below never re-words a refusal. Stage 5 hoisted
+    # that one frame primitive into ``screens-core.js`` for all five environments to share, so the
+    # markup is pinned there and the import is pinned here.
+    frame_source = (ROOT / "apps" / "web" / "identity" / "assets" / "js" / "screens-core.js").read_text(
+        encoding="utf-8"
+    )
     assert 'retryAction: "ai-retry"' in screen
-    assert "const retry = section.retryable && retryAction" in whole_screen
-    assert 'esc(section.code || "SOURCE_UNAVAILABLE")' in whole_screen
-    assert 'data-action="${esc(retryAction)}"' in whole_screen
+    assert 'healthBadge, dataState } from "./screens-core.js"' in whole_screen
+    assert "const retry = section.retryable && retryAction" in frame_source
+    assert 'esc(section.code || "SOURCE_UNAVAILABLE")' in frame_source
+    assert 'data-action="${esc(retryAction)}"' in frame_source
     for case in ("ai-question", "ai-retry", "ai-clear"):
         assert f'case "{case}"' in app, case
     assert 'closest(\'[data-action="ai-submit"]\')' in app
@@ -742,7 +876,7 @@ def test_served_witness_reads_the_assistant_sections_it_claims() -> None:
     # A section the resolver does not build may not be claimed by a screen, or witnessed either.
     assert set(re.findall(r'data-ai-section="([a-z]+)"', screen)) == set(sections)
     journey = witness.split("async function runIdentityAssistantJourney", 1)[1].split(
-        "async function waitForHttp", 1
+        "async function runIdentityWorkbenchJourney", 1
     )[0]
     assert "await runIdentityAssistantJourney(identityPage, baseUrl);" in witness
     # The leg is exported beside the other three, because a leg no harness can import is a leg
@@ -773,6 +907,92 @@ def test_served_witness_reads_the_assistant_sections_it_claims() -> None:
     assert 'method: "POST"' not in journey, "the assistant leg may not write through the platform"
     for other_family in ("/p6/", "/scenario/", "CUBI_AI_ENABLED: "):
         assert other_family not in journey, other_family
+
+
+def test_served_witness_reads_the_workbench_sections_it_claims() -> None:
+    """The Workbench browser leg is pinned to the section keys the resolver builds, to the four
+    routes it may read, and to the rule that its target comes from the platform rather than from a
+    project id this file could have typed.
+    """
+    screen = (ROOT / "apps" / "web" / "identity" / "assets" / "js" / "screens-core.js").read_text(
+        encoding="utf-8"
+    )
+    resolver = (ROOT / "apps" / "web" / "identity" / "assets" / "js" / "source.js").read_text(
+        encoding="utf-8"
+    )
+    witness = (ROOT / "apps" / "web" / "e2e" / "preview-e2e.mjs").read_text(encoding="utf-8")
+    keys = re.findall(r'WORKBENCH_SECTION_KEYS = \[([^\]]*)\]', " ".join(resolver.split()))[0]
+    sections = [key.strip().strip('"') for key in keys.split(",") if key.strip()]
+    assert sections == ["context", "studios", "register", "portfolio", "risks"], sections
+    for section in sections:
+        assert f'data-wb-section="{section}"' in screen, section
+    # A section the resolver does not build may not be claimed by a screen, or witnessed either.
+    assert set(re.findall(r'data-wb-section="([a-z]+)"', screen)) == set(sections)
+    journey = witness.split("async function runIdentityWorkbenchJourney", 1)[1].split(
+        "async function waitForHttp", 1
+    )[0]
+    assert "await runIdentityWorkbenchJourney(identityPage, baseUrl);" in witness
+    # The leg is exported beside the other four, because a leg no harness can import is a leg
+    # nothing counts: the export block, not just the call site, is the contract.
+    assert "runIdentityWorkbenchJourney," in witness
+    for address in (
+        '"/api/projects"',
+        '"/api/session/portfolio"',
+        "/workbench/context",
+        '"/risks"',
+        '"/api/session"',
+    ):
+        assert address in journey, address
+    # The witnessed project is chosen from the register and the risk census the platform answered,
+    # so no project id authored in this file can be what the leg compares against.
+    assert "risk_register_census" in journey
+    assert "candidates.census.find" in journey
+    assert "CUBI-REF" not in journey, "the workbench leg may not name a project of its own"
+    # The read census is closed and complete: nothing outside the four routes, and each of them read.
+    assert "readAllowed" in journey
+    assert "outside.length === 0" in journey
+    assert "reads.some((name) => pattern.test(name.split(\"?\")[0]))" in journey
+    # Comparison is on served strings, so a rounded or authored figure cannot pass as the read.
+    assert "data-served" in journey
+    assert "attr(row.querySelector(\".wb-agenda__time\"), \"data-served\")" in journey
+    assert "JSON.stringify(card.served) === JSON.stringify([row.domain, row.revision, row.checkout])" in journey
+    # The caps the leg compares are the resolver's own, stated here so a moved constant is noticed.
+    for constant in ("MAX_WORKBENCH_ROWS = 6", "MAX_WORKBENCH_DUE = 4"):
+        assert constant in " ".join(resolver.split()), constant
+    assert "WB_ROW_CAP = 6" in journey and "WB_DUE_CAP = 4" in journey
+    # An answered landing screen has no refusal frame to click, and the leg states that instead of
+    # simulating one: the reload is witnessed by re-entering the document for another project.
+    assert "state_boxes === 0" in journey
+    assert "retry_controls === 0" in journey
+    assert "second.project === other" in journey
+    # The refusal and emptiness shapes are still witnessed, because they are answers too.
+    assert "frame_code === null" in journey
+    assert "server's own code instead of rows" in journey
+    # Nothing the prototype authored survives, and no dictionary key leaks onto the page.
+    assert "Next actions" in journey and "sample set" in journey
+    assert "no unresolved dictionary key reaches the page" in journey
+    # The screen is read-only, and no other environment family is this leg's business.
+    assert 'method: "POST"' not in journey, "the workbench leg may not write through the platform"
+    for other_family in ("/p6/", "/scenario/", "/ai/assistant/turn", "/ai/actions/", "CUBI_AI_ENABLED"):
+        assert other_family not in journey, other_family
+    # A painted row must be a real address, and the document must stay inside the identity family
+    # until that exit is witnessed; both responsive and Persian halves read the same served values.
+    assert 'location.pathname === "/app"' in journey
+    assert "390px viewport" in journey
+    assert 'document.documentElement.dir === "rtl"' in journey
+
+    # The half of the per-environment rule that used to rest on this document moved with the
+    # binding, exactly as it moved off /identity/ai in stage 4. The Enterprise leg now witnesses
+    # the closed set from the module the served document imports, so no leg has to claim an
+    # unbound identity environment that this build no longer has.
+    enterprise = witness.split("async function runIdentityEnterpriseJourney", 1)[1].split(
+        "async function runIdentityScenarioJourney", 1
+    )[0]
+    assert 'await import("/identity/assets/js/source.js")' in enterprise
+    assert "the browser's own bound list must be the five visual identities" in enterprise
+    assert 'lastBound.modes["portfolio-board"] === lastBound.mode_sample' in enterprise
+    assert "the fifth identity environment states its live read" in enterprise
+    assert "identity-sample-set" not in enterprise, "no identity document is unbound in this build"
 
 
 def test_no_existing_document_references_the_identity_family() -> None:

@@ -1,14 +1,18 @@
 # CUBI Identity — stage-2 API map and data contract
 
 **Document ID:** CUBI-IDENTITY-DATABIND-001
-**Status:** Enterprise and Scenario bound and landed (`#2786` → `9d8aef89d`, 2026-12-24) and Reports bound and
-landed (`#2807` → `b052ea5de`, 2026-12-24); the CUBI AI Assistant is bound on the stage-4 branch
-(`feat/identity-data-binding-stage4-2026-12-24`, carried onto `a3b25caa0`). Four of the five environments
-now read the platform; the Workbench document is the one that still reads the labelled sample set.
-**Date:** 2026-12-23, restamped 2026-12-24 for the stage-4 binding and 2026-12-25 for its carried-head gates
+**Status:** all five visual identities are bound. Enterprise and Scenario landed in `#2786` → `9d8aef89d`
+(2026-12-24) and Reports in `#2807` → `b052ea5de` (2026-12-24); the CUBI AI Assistant landed in `#2815` →
+`42c68a230`, squash-merged and read back at 2026-12-24T23:51:21Z. The Workbench — the fifth and last, the one
+this document used to leave unread — is bound on `feat/identity-data-binding-stage5-2026-12-25`, cut from
+`42c68a230` and carried onto the `main` §6 names. No identity environment reads the labelled sample set.
+**Date:** 2026-12-23; restamped 2026-12-24 for the stage-4 binding, 2026-12-25 for its carried-head gates, and
+2026-12-25 again for #2815's landing and the stage-5 Workbench binding
 **Basis:** measured on main at `0aa8d2feb0456b326cc70d23668dde0b5cfeb299` (the tree #2772 landed); the stage-4
-head is carried onto `a3b25caa0` (main after #2809–#2813), and §6 re-checks the protected blobs against both.
-**Scope:** Enterprise Portfolio, Scenario Studio, Reports, CUBI AI Assistant. Workbench keeps its connection. Engineering Workspace is out of scope.
+head was carried onto `a3b25caa0` (main after #2809–#2813) and landed as `42c68a230`; the stage-5 head is
+carried onto a later main, and §6 re-checks the protected blobs against each of those bases.
+**Scope:** Enterprise Portfolio, Scenario Studio, Reports, CUBI AI Assistant, Workbench — the fifth binding
+closes the line. Engineering Workspace remains out of scope.
 
 ## 1. How this map was measured
 
@@ -308,30 +312,43 @@ deployable contract whose *last* mile is a flag and a provider, not a missing HT
     (§2), so the witness asserts the served emptiness plus the runtime contract row; the 403
     `AUTHORIZATION_PERMISSION_DENIED` half is carried by `identity-source.test.mjs` against the measured viewer
     body. Neither half is asserted as both.
-16. **Two authored strings survive inside the identity document, and they are named rather than relabelled.**
-    The shell's user chip opens a dialog titled "Sara Ahmadi" with the subtitle "Project Controls Lead ·
-    CUBI EMEA" (`apps/web/identity/assets/js/app.js:3185-3186`), and the labelled sample module still carries
-    `preparedBy: "Sara Ahmadi · Project Controls Lead"` (`apps/web/identity/assets/js/data.js:311`) for the one
-    document that reads it — the Workbench environment. No route answers either: `/api/session` states
-    `{user_id, tenant_id, roles[], expires_at}`, so replacing the chip's name with the served `user_id` would be a
-    different claim about a different surface (the chip belongs to all five environments, not to stage 4's one),
-    and the `preparedBy` line leaves with the Workbench binding. Both stay open, and what holds them out of the
-    bound work is the ban lists in `tests/test_identity_environment_routing.py`: the Reports and the AI Assistant
-    slices of `screens-other.js` are refused for `"Sara Ahmadi"` and thirteen other prototype strings (ten entries
-    in the Reports list, fourteen in the AI Assistant list) after their block comments are stripped, so the name
-    cannot migrate into a bound renderer without the test failing. The chip itself
-    lives in `app.js`, outside those slices, which is exactly why it is registered here instead of claimed as clean.
+16. **Two authored strings carry the name, and stage 5 changed which of them is still rendered.** The shell's
+    user chip opens a dialog titled "Sara Ahmadi" with the subtitle "Project Controls Lead · CUBI EMEA"
+    (`apps/web/identity/assets/js/app.js:3187-3188`), and no route answers a display name for it: `/api/session`
+    states `{user_id, tenant_id, roles[], expires_at}`, so replacing the chip's text with the served `user_id`
+    would be a different claim about a different surface — the chip belongs to all five environments, not to one
+    stage's screen. The other string is dead copy rather than a bound read now that the Workbench answers from
+    the platform: `preparedBy: "Sara Ahmadi · Project Controls Lead"` (`data.js:311`) sits inside the sample
+    `reports` object, and no module imports that object any more — measured across `apps/web`, the five files that
+    import from `data.js` are `app.js`, `eng-model.js`, `screens-core.js`, `screens-eng.js` and `source.js`, and
+    none of them names `reports` — while the Reports screen prints the served actor at `screens-other.js:418`
+    (`view.actor.userId` plus its roles). Deleting the string would mean editing the sample module the
+    out-of-scope Engineering screens still read, so it is registered here instead of touched. What keeps the name
+    out of bound work is the ban lists in `tests/test_identity_environment_routing.py`: the Reports slice of
+    `screens-other.js` (ten entries), the AI Assistant slice of the same file (fourteen) and the Workbench slice of
+    `screens-core.js` (thirty) are each refused for those prototype strings once their block comments are
+    stripped, and the served Workbench leg refuses twenty-seven of them again against the painted document. The
+    chip lives in `app.js`, outside every one of those slices, which is exactly why it is registered here rather
+    than claimed as clean.
 
 ## 5. The data contract the screens bind to
 
-`apps/web/identity/assets/js/screens-other.js:10-16` is the whole seam, and stage 4 emptied it of the sample
-module: the file that renders all four bound environments now imports `{ t, tr, fmtNum, fmtDate, pct }` from
-`i18n.js` and `{ portfolioView, portfolioSectionsFor, scenarioView, scenarioSections, scenarioAction, reportsView,
-reportsSections, reportsAction, assistantView, assistantSections }` from the resolver — **no import from
-`data.js` at all**, which is what "bound" means here in a checkable form. The labelled sample module is still
-read, and still untouched, by the authored pages and the fallback path: `app.js:11`, `eng-model.js:7`,
-`screens-core.js:10`, `screens-eng.js:8`, and `source.js:19` (`SAMPLE_PORTFOLIO`, `SAMPLE_PROJECT`), which is what an
-environment answers from until its own binding lands. `identity/assets/js/source.js` owns the choice for a load:
+`apps/web/identity/assets/js/screens-other.js:10-16` is the seam for four of the five environments, and
+stages 2–4 emptied it of the sample module: the file that renders Enterprise, Scenario, Reports and the Assistant
+now imports `{ t, tr, fmtNum, fmtDate, pct }` from `i18n.js` and `{ portfolioView, portfolioSectionsFor,
+scenarioView, scenarioSections, scenarioAction, reportsView, reportsSections, reportsAction, assistantView,
+assistantSections }` from the resolver — **no import from `data.js` at all**, which is what "bound" means there in
+a checkable form. The fifth environment is rendered by `screens-core.js`, a file the out-of-scope Engineering
+screens share, so its binding is stated per block rather than per file: between the `Workbench` and `Engineering`
+banners that screen imports nothing from the sample module — it takes `{ workbenchView, workbenchSections }` from
+the resolver at `screens-core.js:14`, and the hoisted `dataState` frame at `screens-core.js:20` is the one refusal
+shape all five environments now use. `test_workbench_screen_reads_the_bound_routes_and_prints_only_served_values`
+slices exactly that block and refuses it for twelve sample symbols, so a regression to `data.js` inside the bound
+screen fails the unit gate even though the file keeps its `data.js:6-10` import for Engineering. The labelled
+sample module is still read, and still untouched, by the authored pages and the fallback path: `app.js:11`,
+`eng-model.js:7`, `screens-core.js:6-10` (Engineering only), `screens-eng.js:8`, and `source.js:19`
+(`SAMPLE_PORTFOLIO`, `SAMPLE_PROJECT`) — which is what an environment *would* answer from, with none left unbound.
+`identity/assets/js/source.js` owns the choice for a load:
 
 * `portfolioView()` returns **one** source for the whole load — either the sample module or a live model —
   never a merge of the two. A bound environment that has not answered yet returns a *pending* shape with no
@@ -340,13 +357,17 @@ environment answers from until its own binding lands. `identity/assets/js/source
   `BOUND_ENVIRONMENTS` in `source.js` and `IDENTITY_LIVE_ENVIRONMENTS` in
   `apps/web/src/identity-environments.ts` are the same list, and `environmentDataMode(env)` answers from it.
   The list grew `["enterprise"]` → `["enterprise", "scenario"]` → `["enterprise", "scenario", "reports"]` →
-  `[…, "assistant"]`, and the card badges follow it, so the only environment still answering
-  `identity-sample-set` in this build is the Workbench document — the fifth binding, not an oversight of the
-  fourth. The served witness carries both halves of that rule, and stage 4 moved the unbound half with it: the
-  assistant leg must state a live read, and the Enterprise leg fails if `/identity/workbench` stops naming the
-  sample set in the same build and the same session (it read `/identity/ai` until that environment became a bound
-  one, which is the only reason the check was allowed to move). The two lists are pinned as one by
-  `tests/test_identity_environment_routing.py`, so a badge cannot claim an environment the resolver has not bound.
+  `[…, "assistant"]` → `[…, "workbench"]`, and the card badges follow it, so no identity environment answers
+  `identity-sample-set` in this build. The served witness carries both halves of that rule, and every binding
+  moved the sample half with it: stage 4 read it from `/identity/workbench` (before that, from `/identity/ai`),
+  and stage 5 leaves no unbound document to read it from. The Enterprise leg therefore navigates the same
+  Workbench address in the same build and session and asks the module the served document imports:
+  `BOUND_ENVIRONMENTS` must be the five ids, `environmentDataMode` must answer `live-cubi` for each of them, the
+  id no identity route can reach (`portfolio-board`) must still answer the sample mode, and the printed status
+  line must state a live read and not contain the word "sample". `identity-source.test.mjs` pins the module half
+  of the same rule, so the sample mode stays visible in code and unreachable in the product. The two lists are
+  pinned as one by `tests/test_identity_environment_routing.py`, so a badge cannot claim an environment the
+  resolver has not bound.
 * Each bound screen gets four real states per section from that model — `groups`, `kpi`, `table`, `curve`,
   `heatmap`, `risks`, `attention` — as `loading`, `ready`, `empty`, or `blocked` with the
   literal server `code` (`EVM_CURRENCY_REQUIRED`, `EVM_ACTUAL_CURRENCY_MISMATCH:*`,

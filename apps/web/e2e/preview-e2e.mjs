@@ -1867,9 +1867,10 @@ async function runEnterpriseJourney(page, baseUrl) {
  * of its own. Six things must hold: the bound environment is stated as live; every row
  * is a project the register released and no labelled-sample row survives on it; a
  * refusal keeps the server's own code and offers retry only when the server said
- * retryable; the group control re-scopes without issuing a read; an unbound environment
- * in the same build still states the sample set; and the document loads nothing of the
- * Engineering bundle or sheet. The last step is the real exit into /app.
+ * retryable; the group control re-scopes without issuing a read; the environment the
+ * binding reached last states its live read in this same build and session; and the
+ * document loads nothing of the Engineering bundle or sheet. The last step is the real
+ * exit into /app.
  */
 async function runIdentityEnterpriseJourney(page, baseUrl) {
   const exceptionMark = EXCEPTIONS.length;
@@ -2147,44 +2148,79 @@ async function runIdentityEnterpriseJourney(page, baseUrl) {
   await page.screenshot("identity-enterprise-live-mobile.png");
   await page.cdp.send("Emulation.clearDeviceMetricsOverride");
 
-  // The per-environment rule: an environment the binding has not reached yet keeps
-  // stating the labelled sample set in the same build and the same session. Stage 4 bound
-  // the assistant, so this claim now rests on the one identity document still unread by the
-  // platform — the Workbench — while the assistant's live half is witnessed in its own leg.
+  // The per-environment rule, closed by stage 5. Stage 4 carried this claim on the Workbench
+  // document, the one identity screen the platform had not reached; the Workbench is bound now, so
+  // the same navigation in the same build and the same session witnesses the other half: the fifth
+  // environment states a live read. The served resolver is asked, in that page, for the one list its
+  // badges follow, so the sample mode is proven to survive only as what an id no identity route can
+  // reach would carry — the module-level half identity-source.test.mjs pins beside this one.
   await page.navigate(
     `${baseUrl}/identity/workbench?project=${encodeURIComponent(register[0])}`,
     "[data-cubi-context]",
     "identity workbench document",
   );
   await page.waitFor(
-    `(() => { const c = window.__CUBI_IDENTITY__; return Boolean(c) && c.environment === "workbench"; })()`,
-    "identity workbench environment resolves",
-    30000,
+    `(() => { const c = window.__CUBI_IDENTITY__;
+      return Boolean(c) && c.environment === "workbench" && c.environmentDataMode === "live-cubi"
+        && c.dataMode === "live-cubi"; })()`,
+    "the fifth identity environment states its live read",
+    90000,
   );
-  const unbound = await page.evaluate(`(() => {
+  const lastBound = await page.evaluate(`(async () => {
+    const mod = await import("/identity/assets/js/source.js");
     const ctx = window.__CUBI_IDENTITY__;
     const line = document.querySelector("[data-cubi-context]");
+    const modes = {};
+    for (const id of mod.BOUND_ENVIRONMENTS.concat("portfolio-board")) {
+      modes[id] = mod.environmentDataMode(id);
+    }
     return {
       environment: ctx.environment,
       environmentDataMode: ctx.environmentDataMode,
-      line: line.textContent,
-      mode: line.getAttribute("data-cubi-data-mode"),
+      printed_mode: line.getAttribute("data-cubi-data-mode"),
+      line: line.textContent.replace(/\\s+/g, " ").trim(),
+      bound: mod.BOUND_ENVIRONMENTS,
+      modes,
+      mode_live: mod.MODE_LIVE,
+      mode_sample: mod.MODE_SAMPLE,
     };
-  })()`);
+  })()`, { awaitPromise: true });
   assert(
-    unbound.environmentDataMode === "identity-sample-set" && /sample/i.test(unbound.line),
-    "an unbound environment must never claim live data: " + JSON.stringify(unbound),
+    JSON.stringify(lastBound.bound)
+      === JSON.stringify(["enterprise", "scenario", "reports", "assistant", "workbench"]),
+    "the browser's own bound list must be the five visual identities: " + JSON.stringify(lastBound.bound),
   );
-  assert(unbound.mode === "identity-sample-set", "the printed mode must match the resolver: " + unbound.mode);
-  record("unbound identity environments keep the labelled sample set in the same build", {
-    environment: unbound.environment,
-    mode: unbound.environmentDataMode,
-    line: unbound.line,
+  for (const id of lastBound.bound) {
+    assert(
+      lastBound.modes[id] === lastBound.mode_live,
+      `${id} must answer the live mode from the served module: ` + JSON.stringify(lastBound.modes),
+    );
+  }
+  assert(
+    lastBound.modes["portfolio-board"] === lastBound.mode_sample,
+    "the sample mode must still exist for an id no identity route can reach: "
+      + JSON.stringify(lastBound.modes),
+  );
+  assert(
+    lastBound.environmentDataMode === lastBound.mode_live
+      && lastBound.printed_mode === lastBound.mode_live
+      && /live CUBI data/i.test(lastBound.line)
+      && !/sample/i.test(lastBound.line),
+    "the last environment to be bound must print its live read, not the sample set: "
+      + JSON.stringify(lastBound),
+  );
+  record("every identity environment states a live read in this build; the sample mode has no route", {
+    environment: lastBound.environment,
+    mode: lastBound.printed_mode,
+    bound: lastBound.bound,
+    modes: lastBound.modes,
+    line: lastBound.line,
   });
 
-  // The bound environments each state their live read in their own leg below; this leg
-  // carries the unbound half of the rule, and identity-source.test.mjs pins that the
-  // browser's BOUND_ENVIRONMENTS list is the same set the workbench cards mark live.
+  // Stage 5 leaves no unbound identity document to carry the sample half of the rule, so this leg
+  // witnesses the closed set instead: the served module's own list, the mode each id answers, and the
+  // line the fifth document prints. The read-by-read comparison of that document — the register
+  // cards, the selection pulse, the due list and the studio states — is its own leg below.
 
   const newExceptions = EXCEPTIONS.slice(exceptionMark);
   const newConsoleErrors = CONSOLE_ERRORS.slice(consoleMark);
@@ -4208,6 +4244,663 @@ async function runIdentityAssistantJourney(page, baseUrl) {
   );
 }
 
+/* Stage 5 binds the fifth and last identity environment: the landing screen. It reads exactly four
+   routes — the project register, the session's portfolio selection, the workbench context and the
+   project risk register — and prints no row, date, count or contract the platform did not answer. */
+async function runIdentityWorkbenchJourney(page, baseUrl) {
+  const exceptionMark = EXCEPTIONS.length;
+  const consoleMark = CONSOLE_ERRORS.length;
+
+  // One profile and one session for the whole identity family, as in the legs above.
+  const signedIn = await page.evaluate(
+    `fetch("/api/session", { credentials: "same-origin", headers: { Accept: "application/json" } })
+      .then((response) => response.ok)
+      .catch(() => false)`,
+    { awaitPromise: true },
+  );
+  if (!signedIn) {
+    await page.navigate(`${baseUrl}/login`, 'form[action="/preview/login"]', "identity workbench sign-in");
+    await page.click('button[name="role"][value="planner"]');
+    await page.waitFor(`location.pathname === "/workbench/"`, "planner lands on the Personal Workbench", 30000);
+    record("identity workbench leg signs its own planner session", {});
+  } else {
+    record("identity workbench leg reuses the planner session the identity legs opened", {});
+  }
+
+  /* The register is the screen's own first read, so the leg takes its target from that answer rather
+     than naming a project the way a fixture would: the witnessed project is the one whose risk
+     register the platform actually fills with dated responses. The census is also what the leg later
+     compares the painted rows against, so it never asserts a number it has not read. */
+  const candidates = await page.evaluate(`(async () => {
+    const response = await fetch("/api/projects", { credentials: "same-origin", headers: { Accept: "application/json" }, cache: "no-store" });
+    const body = await response.json().catch(() => null);
+    const ids = ((body && body.projects) || []).map((row) => String(row.project_id)).sort();
+    const census = [];
+    for (const id of ids) {
+      const read = await fetch("/api/projects/" + encodeURIComponent(id) + "/risks", { credentials: "same-origin", headers: { Accept: "application/json" }, cache: "no-store" });
+      const payload = await read.json().catch(() => null);
+      const rows = (payload && payload.risks) || [];
+      const open = rows.filter((row) => row.status !== "closed");
+      census.push({
+        project_id: id,
+        status: read.status,
+        contract: (payload && payload.contract_version) || null,
+        rows: rows.length,
+        open: open.length,
+        dated: open.filter((row) => row.response_due_date).length,
+      });
+    }
+    return { ids, census };
+  })()`, { awaitPromise: true });
+  assert(candidates.ids.length > 0, "the planner session must hold a project register for the workbench leg: " + JSON.stringify(candidates));
+  const chosenRow = candidates.census.find((row) => row.status < 400 && row.dated > 0);
+  assert(chosenRow, "the register must hold a project whose risk responses the platform dates: " + JSON.stringify(candidates.census));
+  const projectId = chosenRow.project_id;
+  record("identity workbench leg takes its project from the register the screen reads", {
+    register: candidates.ids,
+    risk_register_census: candidates.census,
+    chosen: projectId,
+  });
+
+  const workbenchUrl = (id, lang) => `${baseUrl}/identity/workbench?project=${encodeURIComponent(id)}&lang=${lang}`;
+
+  /* The answer predicate is the hero itself: a bound landing screen is witnessed once the context
+     route has named the carried project, exactly as the assistant leg waits on its head block. The
+     wait budget is the identity family's own, not the Engineering Persian paint budget above. */
+  const answered = `(() => { const c = window.__CUBI_IDENTITY__;
+    const hero = document.querySelector('#view [data-wb-section="context"]');
+    return Boolean(c) && c.environment === "workbench" && c.projectState === "verified"
+      && c.dataMode === "live-cubi" && hero && !hero.querySelector(".skeleton")
+      && hero.textContent.indexOf(c.projectId) !== -1; })()`;
+
+  await page.navigate(workbenchUrl(projectId, "en"), "[data-cubi-context]", "identity workbench document");
+  await page.waitFor(answered, "the bound workbench answers from the routes it prints", 90000);
+  /* The assistant leg witnessed its reload through a retry button, because its ledger refused. Here
+     all four reads answer, so no refusal frame — and therefore no retry control — exists to click;
+     the second read is witnessed by re-entering the document for another carried project, whose own
+     resource entries are the census below. Nothing is simulated to make a button appear. */
+  await page.waitFor(
+    `Array.from(document.querySelectorAll('#view [data-wb-section]')).every((section) => !section.querySelector(".skeleton"))`,
+    "no workbench section is left a skeleton",
+    30000,
+  );
+
+  /* The same four routes plus the bridge's session read, asked outside the document, so a painted
+     value has to survive being read twice: once by the screen and once by the witness. */
+  const direct = await page.evaluate(`(async () => {
+    const get = (path) => fetch(path, { credentials: "same-origin", headers: { Accept: "application/json" }, cache: "no-store" })
+      .then(async (response) => ({ status: response.status, body: await response.json().catch(() => null) }));
+    const base = "/api/projects/" + encodeURIComponent(${JSON.stringify(projectId)});
+    const [session, register, selection, context, risks] = await Promise.all([
+      get("/api/session"),
+      get("/api/projects"),
+      get("/api/session/portfolio"),
+      get(base + "/workbench/context"),
+      get(base + "/risks"),
+    ]);
+    const str = (value) => (value == null ? "" : String(value));
+    const project = (context.body && context.body.project) || {};
+    const permissions = (context.body && context.body.permissions) || {};
+    const riskRows = (risks.body && risks.body.risks) || [];
+    const open = riskRows.filter((row) => row.status !== "closed");
+    return {
+      session_user: (session.body && (session.body.user_id || (session.body.session || {}).user_id)) || null,
+      register_status: register.status,
+      register_rows: ((register.body && register.body.projects) || []).map((row) => ({
+        project_id: str(row.project_id), name: str(row.name), status: str(row.status),
+        domain: str(row.business_domain), revision: str(row.revision),
+        checkout: str(row.checkout_state), start_date: str(row.start_date),
+      })),
+      selection_status: selection.status,
+      selection_error: selection.status < 400 ? null : (selection.body && selection.body.code) || ("HTTP_" + selection.status),
+      selection_contract: (selection.body && selection.body.contract_version) || null,
+      selection_current: (selection.body && selection.body.current) || null,
+      selection_persisted: selection.body ? Boolean(selection.body.persisted) : null,
+      selection_current_count: ((selection.body || {}).current_project_count) ?? null,
+      selection_total_count: ((selection.body || {}).total_project_count) ?? null,
+      selection_groups: ((selection.body && selection.body.portfolios) || []).map((group) => ({
+        key: str(group.key), label: str(group.label), count: str(group.project_count), source: str(group.source),
+      })),
+      context_status: context.status,
+      context_error: context.status < 400 ? null : (context.body && context.body.code) || ("HTTP_" + context.status),
+      contract: (context.body && context.body.contract_version) || null,
+      environment: (context.body && context.body.environment) || null,
+      data_date: (context.body && context.body.data_date) || null,
+      project_id: project.project_id || null,
+      project_name: project.name || null,
+      date_system: project.date_system || null,
+      can_read: permissions.can_read == null ? null : Boolean(permissions.can_read),
+      can_propose: permissions.can_propose == null ? null : Boolean(permissions.can_propose),
+      studios: ((context.body && context.body.studios) || []).map((studio) => ({
+        id: str(studio.id), intent: str(studio.intent), status: str(studio.status),
+        service: str(studio.service), blocked_reason: str(studio.blocked_reason),
+      })),
+      risks_status: risks.status,
+      risks_error: risks.status < 400 ? null : (risks.body && risks.body.code) || ("HTTP_" + risks.status),
+      risks_contract: (risks.body && risks.body.contract_version) || null,
+      open_rows: open.map((row) => ({
+        risk_id: str(row.risk_id), title: str(row.title), exposure: str(row.exposure_level),
+        owner: str(row.response_owner), strategy: str(row.response_strategy),
+        due: str(row.response_due_date),
+      })),
+    };
+  })()`, { awaitPromise: true });
+  assert(direct.context_status < 400, "the workbench context must answer the witness: " + JSON.stringify(direct.context_error));
+  assert(direct.project_id === projectId, "the context must be the carried project: " + direct.project_id);
+  assert(direct.register_status < 400 && direct.register_rows.length > 0, "the register must answer the witness: " + direct.register_status);
+  assert(direct.selection_status < 400, "the portfolio selection must answer the witness: " + JSON.stringify(direct.selection_error));
+  assert(direct.risks_status < 400, "the risk register must answer the witnessed project: " + JSON.stringify(direct.risks_error));
+  assert(direct.open_rows.length > 0, "the witnessed project must hold open risk responses: " + JSON.stringify(chosenRow));
+
+  const painted = await page.evaluate(`(() => {
+    const view = document.querySelector("#view");
+    const all = (selector) => Array.from(view.querySelectorAll(selector));
+    const text = (node) => (node ? node.textContent.replace(/\\s+/g, " ").trim() : null);
+    const attr = (node, name) => (node ? node.getAttribute(name) || "" : "");
+    const cardTitle = (selector) => {
+      const section = view.querySelector(selector);
+      const card = section ? section.closest("section") : null;
+      return text(card ? card.querySelector(".card__title") : null);
+    };
+    const cardCaps = (selector) => {
+      const section = view.querySelector(selector);
+      const card = section ? section.closest("section") : null;
+      const caps = card ? card.querySelector(".caps-label") : null;
+      return { text: text(caps), title: attr(caps, "title") };
+    };
+    const c = window.__CUBI_IDENTITY__;
+    const line = document.querySelector("[data-cubi-context]");
+    return {
+      environment: c.environment,
+      dataMode: c.dataMode,
+      environmentDataMode: c.environmentDataMode,
+      dataCode: c.dataCode,
+      projectState: c.projectState,
+      projectId: c.projectId,
+      line_text: text(line),
+      line_mode: line.getAttribute("data-cubi-data-mode"),
+      section_keys: all("#view [data-wb-section]").map((node) => node.getAttribute("data-wb-section")).sort(),
+      skeletons: all("#view [data-wb-section] .skeleton").length,
+      state_boxes: all("#view [data-wb-section] .state-box").length,
+      retry_controls: all('#view [data-action="source-retry"]').length,
+      open_controls: all('#view [data-action="open-live-project"]').length,
+      demo_controls: all('#view [data-action="demo-toast"]').length,
+      eyebrow: text(view.querySelector(".wb-hello__eyebrow")),
+      hero_name: attr(view.querySelector('[data-wb-section="context"] h1'), "data-served"),
+      hero_heading: text(view.querySelector('[data-wb-section="context"] h1')),
+      hero_project: attr(view.querySelector(".wb-resume__text .t"), "data-served"),
+      resume_line: attr(view.querySelector(".wb-resume__text .s"), "title"),
+      brandline: text(view.querySelector(".wb-brandline")),
+      env_cards: all(".wb-envs .env-card").map((card) =>
+        Array.from(card.querySelectorAll("[data-served]")).map((node) => node.getAttribute("data-served") || "")),
+      register_title: cardTitle('[data-wb-section="register"]'),
+      register_cards: all('[data-wb-section="register"] .project-card').map((card) => ({
+        code: card.getAttribute("data-code") || "",
+        action: card.getAttribute("data-action") || "",
+        id_text: text(card.querySelector(".project-card__code")),
+        name_text: text(card.querySelector(".project-card__name")),
+        badge: text(card.querySelector(".badge")),
+        served: Array.from(card.querySelectorAll("[data-served]")).map((node) => node.getAttribute("data-served") || ""),
+      })),
+      register_note: text(view.querySelector('[data-wb-section="register"] .context-note')),
+      risks_caps: cardCaps('[data-wb-section="risks"]'),
+      agenda: all('[data-wb-section="risks"] .wb-agenda').map((row) => ({
+        due: attr(row.querySelector(".wb-agenda__time"), "data-served"),
+        due_text: text(row.querySelector(".wb-agenda__time")),
+        title: attr(row.querySelector(".wb-agenda__title"), "title"),
+        title_text: text(row.querySelector(".wb-agenda__title")),
+        meta: attr(row.querySelector(".wb-agenda__meta"), "title"),
+        level: attr(row.querySelector(".wb-agenda__tag"), "data-served"),
+      })),
+      risks_note: text(view.querySelector(".wb-today .context-note")),
+      studios_caps: cardCaps('[data-wb-section="studios"]'),
+      studios: all('[data-wb-section="studios"] .action-item').map((item) => ({
+        id: text(item.querySelector(".action-item__text .t")),
+        capability: text(item.querySelector(".action-item__text .s")),
+        status: attr(item.querySelector(".badge"), "data-served"),
+      })),
+      studio_notes: all('[data-wb-section="studios"] .context-note').map(text),
+      pulse_caps: cardCaps('[data-wb-section="portfolio"]'),
+      pulse: all('[data-wb-section="portfolio"] .pulse__cell').map((cell) => ({
+        value: attr(cell.querySelector(".pulse__value"), "data-served"),
+        label: text(cell.querySelector(".pulse__label")),
+        source: attr(cell, "title"),
+      })),
+      pulse_note: text(view.querySelector('[data-wb-section="portfolio"] .context-note')),
+      body_text: view.textContent.replace(/\\s+/g, " "),
+      engineering_bundle: performance.getEntriesByType("resource")
+        .map((entry) => entry.name)
+        .filter((name) => /main\\.bundle\\.js|\\/styles\\.css|\\/dist\\//.test(name)),
+      api_reads: performance.getEntriesByType("resource")
+        .map((entry) => entry.name.replace(/^https?:\\/\\/[^/]+/, ""))
+        .filter((name) => name.includes("/api/"))
+        .sort(),
+    };
+  })()`);
+
+  assert(
+    painted.environment === "workbench" && painted.projectId === projectId && painted.projectState === "verified",
+    "the deep link must resolve the carried project on the workbench environment: " + JSON.stringify(painted),
+  );
+  assert(
+    painted.dataMode === "live-cubi" && painted.environmentDataMode === "live-cubi" && painted.line_mode === "live-cubi",
+    "the bound landing screen must state a live read: " + JSON.stringify(painted),
+  );
+  assert(
+    /live CUBI data/i.test(painted.line_text) && !/sample/i.test(painted.line_text),
+    "a live read is never labelled sample: " + painted.line_text,
+  );
+  assert(painted.line_text.includes(projectId), "the context line names the project the screen reads: " + painted.line_text);
+  assert(
+    !direct.data_date || painted.line_text.includes(String(direct.data_date)),
+    "the context line states the data date the platform answered: " + JSON.stringify([painted.line_text, direct.data_date]),
+  );
+  assert(painted.dataCode === null, "an answered landing load publishes no block code: " + painted.dataCode);
+  assert(
+    JSON.stringify(painted.section_keys) === JSON.stringify(["context", "portfolio", "register", "risks", "studios"]),
+    "the landing screen is five addressable sections: " + JSON.stringify(painted.section_keys),
+  );
+  assert(
+    painted.skeletons === 0 && painted.state_boxes === 0 && painted.retry_controls === 0,
+    "four answered reads leave no skeleton, no refusal frame and no retry control: " +
+      JSON.stringify([painted.skeletons, painted.state_boxes, painted.retry_controls]),
+  );
+
+  /* Reads stay inside the four bound routes plus the bridge's own session and register reads, and
+     every one of the four must actually be there: a screen that painted from a cache would pass the
+     ban and fail this. */
+  const readAllowed = [
+    /^\/api\/session$/,
+    /^\/api\/projects$/,
+    /^\/api\/session\/portfolio$/,
+    /^\/api\/projects\/[^/]+\/workbench\/context$/,
+    /^\/api\/projects\/[^/]+\/risks$/,
+  ];
+  const reads = [...new Set(painted.api_reads)];
+  const outside = reads.filter((path) => !readAllowed.some((pattern) => pattern.test(path.split("?")[0])));
+  assert(outside.length === 0, "the bound landing screen may read nothing outside the four routes it prints: " + JSON.stringify(outside));
+  for (const pattern of readAllowed) {
+    assert(
+      reads.some((name) => pattern.test(name.split("?")[0])),
+      "the landing document must have made its own " + String(pattern) + " read: " + JSON.stringify(reads),
+    );
+  }
+  const carried = encodeURIComponent(projectId);
+  assert(
+    reads.some((name) => name.split("?")[0] === `/api/projects/${carried}/workbench/context`)
+      && reads.some((name) => name.split("?")[0] === `/api/projects/${carried}/risks`),
+    "the project reads must carry the witnessed project: " + JSON.stringify(reads),
+  );
+  assert(
+    painted.engineering_bundle.length === 0,
+    "the identity document must load no Engineering bundle or stylesheet: " + JSON.stringify(painted.engineering_bundle),
+  );
+  assert(painted.demo_controls === 0, "no prototype control survives on the landing screen: " + painted.demo_controls);
+
+  // The hero, against the context route the witness asked a second time.
+  assert(painted.hero_name === direct.project_name, "the greeting must be the platform's own project name: " + JSON.stringify([painted.hero_name, direct.project_name]));
+  assert(painted.hero_heading === direct.project_name, "the heading prints that name and nothing else: " + painted.hero_heading);
+  assert(painted.hero_project === projectId, "the resume block names the carried project: " + painted.hero_project);
+  const resumeServed = [direct.environment, direct.contract, direct.date_system].filter(Boolean).join(" · ");
+  assert(painted.resume_line === resumeServed, "the resume line must be the served environment, contract and calendar: " + JSON.stringify([painted.resume_line, resumeServed]));
+  assert(
+    painted.eyebrow.includes("Personal workbench") && painted.eyebrow.includes(String(direct.data_date || "").slice(0, 4)),
+    "the eyebrow is the screen's own layout copy over the served data date: " + JSON.stringify([painted.eyebrow, direct.data_date]),
+  );
+  assert(painted.brandline && !/\b(wb|common|ai|ent|scn|state)\.[A-Za-z]/.test(painted.brandline), "the brand line resolves its copy: " + painted.brandline);
+
+  // The three environment cards state the served environment, selection and capability.
+  assert(painted.env_cards.length === 3, "the landing screen offers the three environments: " + JSON.stringify(painted.env_cards));
+  assert(painted.env_cards[0][0] === direct.environment, "the Engineering card states the served environment: " + JSON.stringify(painted.env_cards[0]));
+  const currentGroup = direct.selection_groups.find((group) => group.key === direct.selection_current) || direct.selection_groups[0] || {};
+  assert(
+    painted.env_cards[1][0].startsWith(currentGroup.label || "")
+      && painted.env_cards[1][0].endsWith(`${direct.selection_current_count}/${direct.selection_total_count}`),
+    "the Enterprise card states the selection route's own label and counts: " + JSON.stringify([painted.env_cards[1], direct.selection_groups]),
+  );
+  const flag = (value) => (value === true ? "Yes" : value === false ? "No" : "—");
+  assert(
+    painted.env_cards[2][0] === String(direct.can_propose) && painted.env_cards[2][1] === String(direct.studios.length),
+    "the assistant card states the served permission and the served studio count: " + JSON.stringify([painted.env_cards[2], direct.studios.length]),
+  );
+  assert(painted.body_text.includes(direct.contract), "the served workbench contract is printed verbatim: " + direct.contract);
+  assert(painted.body_text.includes(direct.selection_contract), "the served selection contract is printed verbatim: " + direct.selection_contract);
+  assert(painted.body_text.includes(direct.risks_contract), "the served risk contract is printed verbatim: " + direct.risks_contract);
+
+  /* The register: the route's own rows, in the route's own order, capped by the screen's stated
+     limit. Each card carries the three served fields it prints, so a painted value has to be one
+     the platform stated for that project id. WB_ROW_CAP and WB_DUE_CAP are the resolver's own
+     constants, pinned by name in the Python leg, and the truncation note that states them is proven
+     in the resolver test, which can answer more rows than this register happens to hold. */
+  const WB_ROW_CAP = 6;
+  const WB_DUE_CAP = 4;
+  assert(
+    painted.register_cards.length === Math.min(direct.register_rows.length, WB_ROW_CAP) && painted.register_cards.length > 0,
+    "the register paints the rows the route answered, up to its stated cap: " +
+      JSON.stringify({ painted: painted.register_cards.length, served: direct.register_rows.length }),
+  );
+  assert(
+    JSON.stringify(painted.register_cards.map((card) => card.code))
+      === JSON.stringify(direct.register_rows.slice(0, painted.register_cards.length).map((row) => row.project_id)),
+    "the painted register order must be the register's own: " +
+      JSON.stringify({ painted: painted.register_cards.map((card) => card.code), served: direct.register_rows.map((row) => row.project_id) }),
+  );
+  direct.register_rows.slice(0, painted.register_cards.length).forEach((row, index) => {
+    const card = painted.register_cards[index];
+    assert(card.action === "open-live-project", "every register row is a real exit: " + JSON.stringify(card));
+    assert(card.id_text === row.project_id && card.name_text === row.name, `the ${row.project_id} card must print the served code and name: ` + JSON.stringify([card, row]));
+    assert(JSON.stringify(card.served) === JSON.stringify([row.domain, row.revision, row.checkout]), `the ${row.project_id} fields must be the served ones: ` + JSON.stringify([card.served, row]));
+    assert(card.badge, `the ${row.project_id} card must state the served status as a badge: ` + JSON.stringify(card));
+  });
+  assert(painted.register_title.includes(String(direct.register_rows.length)), "the register heading states how many rows were answered: " + painted.register_title);
+  assert(painted.register_note.includes(String(direct.register_rows.length)), "the register note carries the route's own total: " + painted.register_note);
+  assert(painted.open_controls === painted.register_cards.length, "nothing outside the served register is clickable as a project: " + JSON.stringify([painted.open_controls, painted.register_cards.length]));
+
+  /* The due list: the screen's documented reading of the served rows — open responses, oldest served
+     date first, undated last, the register's own order between equals — printed up to its stated cap.
+     The leg restates that rule only to compare; every value it checks is one the route sent. */
+  const expected = direct.open_rows
+    .slice()
+    .sort((a, b) => {
+      const left = a.due || "";
+      const right = b.due || "";
+      if (left === right) return 0;
+      if (!left) return 1;
+      if (!right) return -1;
+      return left < right ? -1 : 1;
+    })
+    .slice(0, WB_DUE_CAP)
+    .map((row) => [row.due, row.title, row.exposure, [row.risk_id, row.owner, row.strategy].filter(Boolean).join(" · ")]);
+  assert(
+    JSON.stringify(painted.agenda.map((row) => [row.due, row.title, row.level, row.meta])) === JSON.stringify(expected),
+    "the due list must be the served rows in the served date order: " + JSON.stringify({ painted: painted.agenda, expected }),
+  );
+  assert(
+    painted.agenda.every((row) => row.due_text && row.due_text !== "—"),
+    "a served due date is printed, not dropped: " + JSON.stringify(painted.agenda.map((row) => row.due_text)),
+  );
+  assert(painted.risks_caps.text === direct.risks_contract, "the risk card names the contract it read: " + JSON.stringify(painted.risks_caps));
+  assert(
+    painted.risks_note.includes(`${painted.agenda.length} of ${direct.open_rows.length}`),
+    "the cap is stated with the route's own total: " + JSON.stringify([painted.risks_note, direct.open_rows.length]),
+  );
+
+  // The studio list is the context route's rows, with the platform's own blocked reasons.
+  assert(
+    painted.studios.length === direct.studios.length,
+    "the studio list must be the one the context route sent: " +
+      JSON.stringify({ painted: painted.studios.length, served: direct.studios.length }),
+  );
+  direct.studios.forEach((studio, index) => {
+    const row = painted.studios[index];
+    assert(
+      row.id === studio.id && row.status === studio.status
+        && row.capability === [studio.intent, studio.service].filter(Boolean).join(" · "),
+      `the ${studio.id} row must be the served strings: ` + JSON.stringify({ painted: row, served: studio }),
+    );
+  });
+  const blockedServed = direct.studios.filter((studio) => studio.blocked_reason).length;
+  assert(
+    painted.studio_notes.length === blockedServed,
+    "a blocked reason is printed once per studio the platform blocked: " +
+      JSON.stringify({ painted: painted.studio_notes.length, served: blockedServed }),
+  );
+  for (const studio of direct.studios.filter((row) => row.blocked_reason)) {
+    assert(
+      painted.studio_notes.some((note) => String(note || "").includes(studio.blocked_reason)),
+      `the ${studio.id} refusal must be the platform's own words: ` + studio.blocked_reason.slice(0, 60),
+    );
+  }
+  assert(painted.studios_caps.text.includes(direct.contract), "the studio list names the contract that mounted it: " + JSON.stringify(painted.studios_caps));
+
+  // The pulse is the selection route's groups, its counts and its stated provenance.
+  assert(
+    JSON.stringify(painted.pulse) === JSON.stringify(direct.selection_groups.map((group) => ({
+      value: group.count, label: group.label || group.key, source: group.source,
+    }))),
+    "the pulse cells must be the selection route's numbers and provenance: " + JSON.stringify({ painted: painted.pulse, served: direct.selection_groups }),
+  );
+  assert(painted.pulse_caps.text === direct.selection_contract, "the pulse names its own contract: " + JSON.stringify(painted.pulse_caps));
+  assert(
+    painted.pulse_note.includes(String(direct.selection_current))
+      && painted.pulse_note.includes(flag(direct.selection_persisted))
+      && painted.pulse_note.includes(`${direct.selection_current_count}/${direct.selection_total_count}`),
+    "the pulse note carries the route's current group, persistence flag and counts: " + JSON.stringify(painted.pulse_note),
+  );
+
+  /* Nothing the prototype authored survives on the bound landing screen: the blocks it shipped for
+     an agenda, a pinned list and a next-action queue had no route behind them, so they are gone. */
+  for (const invented of (
+    ["Northwind Rail", "Good morning", "Sara", "€ 412.8M", "€ 96.4M", "+2.1%", "09:30", "11:00", "14:00",
+      "45m", "90m", "2 at risk", "Pinned projects", "Selected by you", "Next actions", "Sorted by impact",
+      "On track", "Forecast overrun", "Reports due", "EMEA", "PRJ-24", "Harbour Water", "Metro Line",
+      "Coastal Flood", "Airport Terminal", "Hydrogen Plant", "sample set"]
+  )) {
+    assert(!painted.body_text.includes(invented), `no invented literal may be printed (${invented}): ` + painted.body_text.slice(0, 200));
+  }
+  assert(
+    !/\b(wb|common|ai|ent|scn|state|nav|status)\.[A-Za-z]/.test(painted.body_text),
+    "no unresolved dictionary key reaches the page: " + painted.body_text.slice(0, 200),
+  );
+  record("identity workbench prints four reads as the platform answered them", {
+    project: projectId,
+    register: painted.register_cards.length,
+    due: painted.agenda.length,
+    open_risks: direct.open_rows.length,
+    studios: painted.studios.length,
+    portfolios: painted.pulse.length,
+    contracts: [direct.contract, direct.selection_contract, direct.risks_contract],
+    reads,
+  });
+
+  /* A second document, carried to another register project. The identity binding follows the carried
+     project rather than one authored target: the same four routes are re-read under the other id and
+     the hero prints that project's own name. */
+  const other = candidates.ids.find((id) => id !== projectId);
+  assert(other, "the register must offer a second project for the carried-project check: " + JSON.stringify(candidates.ids));
+  await page.navigate(workbenchUrl(other, "en"), "[data-cubi-context]", "identity workbench on a second project");
+  await page.waitFor(answered, "the second carried project answers over the same routes", 90000);
+  const second = await page.evaluate(`(async () => {
+    const c = window.__CUBI_IDENTITY__;
+    const base = "/api/projects/" + encodeURIComponent(c.projectId);
+    const [context, risks] = await Promise.all([
+      fetch(base + "/workbench/context", { credentials: "same-origin", headers: { Accept: "application/json" }, cache: "no-store" }).then(async (r) => ({ status: r.status, body: await r.json().catch(() => null) })),
+      fetch(base + "/risks", { credentials: "same-origin", headers: { Accept: "application/json" }, cache: "no-store" }).then(async (r) => ({ status: r.status, body: await r.json().catch(() => null) })),
+    ]);
+    const view = document.querySelector("#view");
+    const text = (node) => (node ? node.textContent.replace(/\\s+/g, " ").trim() : null);
+    const attr = (node, name) => (node ? node.getAttribute(name) || "" : "");
+    const risksSection = view.querySelector('[data-wb-section="risks"]');
+    const rows = ((risks.body && risks.body.risks) || []).filter((row) => row.status !== "closed");
+    return {
+      project: c.projectId,
+      mode: c.dataMode,
+      hero: attr(view.querySelector('[data-wb-section="context"] h1'), "data-served"),
+      served_name: ((context.body || {}).project || {}).name || null,
+      cards: view.querySelectorAll('[data-wb-section="register"] .project-card').length,
+      codes: Array.from(view.querySelectorAll('[data-wb-section="register"] .project-card')).map((card) => card.getAttribute("data-code")),
+      agenda: Array.from(view.querySelectorAll('[data-wb-section="risks"] .wb-agenda')).map((row) => [
+        attr(row.querySelector(".wb-agenda__time"), "data-served"),
+        attr(row.querySelector(".wb-agenda__title"), "title"),
+      ]),
+      frame: text(risksSection.querySelector(".state-box")),
+      frame_code: text(risksSection.querySelector(".state-box p.mono")),
+      served_risks: rows.map((row) => [String(row.response_due_date || ""), String(row.title || "")]),
+      reads: [...new Set(performance.getEntriesByType("resource")
+        .map((entry) => entry.name.replace(/^https?:\\/\\/[^/]+/, "")).filter((name) => name.includes("/api/")))],
+      context_status: context.status,
+      risks_status: risks.status,
+      risks_error: risks.status < 400 ? null : (risks.body && risks.body.code) || ("HTTP_" + risks.status),
+    };
+  })()`, { awaitPromise: true });
+  assert(second.project === other && second.mode === "live-cubi", "the second document must carry its own project live: " + JSON.stringify(second));
+  assert(
+    second.reads.some((name) => name.split("?")[0] === `/api/projects/${encodeURIComponent(other)}/workbench/context`)
+      && second.reads.some((name) => name.split("?")[0] === `/api/projects/${encodeURIComponent(other)}/risks`),
+    "the second document must re-read the bound routes under its own project id: " + JSON.stringify(second.reads),
+  );
+  assert(second.hero === second.served_name, "the greeting follows the carried project: " + JSON.stringify([second.hero, second.served_name]));
+  assert(second.cards === painted.register_cards.length, "the register is the session's, not the project's: " + JSON.stringify([second.cards, painted.register_cards.length]));
+  assert(JSON.stringify(second.codes) === JSON.stringify(painted.register_cards.map((card) => card.code)), "the same served rows, in the same order: " + JSON.stringify([second.codes, painted.register_cards.map((card) => card.code)]));
+  if (second.risks_status < 400 && second.served_risks.length) {
+    const sortedSecond = second.served_risks.slice().sort((a, b) => {
+      const left = a[0] || "";
+      const right = b[0] || "";
+      if (left === right) return 0;
+      if (!left) return 1;
+      if (!right) return -1;
+      return left < right ? -1 : 1;
+    });
+    assert(
+      JSON.stringify(second.agenda) === JSON.stringify(sortedSecond.slice(0, WB_DUE_CAP)),
+      "the second project's due list must be its own served rows in its own date order: " + JSON.stringify(second),
+    );
+    assert(second.frame === null, "an answered risk register paints no state frame: " + second.frame);
+  } else if (second.served_risks.length === 0 && second.risks_status < 400) {
+    /* No open response is the route's answer, and the screen says so with its emptiness frame: no
+       title, no code line, and no risk row the leg would have had to invent. */
+    assert(
+      second.agenda.length === 0 && second.frame !== null && second.frame_code === null,
+      "a project with no open risk response states its emptiness, not a row: " + JSON.stringify(second),
+    );
+  } else {
+    assert(
+      second.agenda.length === 0 && second.frame !== null && String(second.frame).includes(String(second.risks_error)),
+      "a refused risk register shows the server's own code instead of rows: " + JSON.stringify(second),
+    );
+  }
+  record("identity workbench follows the carried project to a second register row", {
+    project: other,
+    hero: second.hero,
+    agenda: second.agenda.length,
+    reads: second.reads,
+  });
+
+  // Responsive: the five sections and the served rows must survive a phone viewport.
+  await page.navigate(workbenchUrl(projectId, "en"), "[data-cubi-context]", "identity workbench on a phone");
+  await page.waitFor(answered, "the bound workbench answers at 390px", 90000);
+  await page.cdp.send("Emulation.setDeviceMetricsOverride", {
+    width: 390,
+    height: 844,
+    deviceScaleFactor: 1,
+    mobile: true,
+  });
+  await page.waitFor(
+    `document.documentElement.scrollWidth <= window.innerWidth + 1`,
+    "identity Workbench fits a 390px viewport",
+    20000,
+  );
+  const phone = await page.evaluate(
+    `({ scroll_width: document.documentElement.scrollWidth, inner_width: window.innerWidth,
+       sections: document.querySelectorAll("#view [data-wb-section]").length,
+       cards: document.querySelectorAll('#view [data-wb-section="register"] .project-card').length,
+       agenda: document.querySelectorAll('#view [data-wb-section="risks"] .wb-agenda').length,
+       pulse: document.querySelectorAll('#view [data-wb-section="portfolio"] .pulse__cell').length,
+       boxes: document.querySelectorAll("#view [data-wb-section] .state-box").length })`,
+  );
+  assert(
+    phone.sections === 5 && phone.cards > 0 && phone.pulse > 0,
+    "the hero, register, risks, studios and pulse must exist on a phone viewport: " + JSON.stringify(phone),
+  );
+  assert(
+    phone.agenda === painted.agenda.length && phone.boxes === 0,
+    "a phone viewport neither drops served rows nor invents a refusal: " + JSON.stringify(phone),
+  );
+  record("identity Workbench is responsive at 390px", phone);
+  await page.screenshot("identity-workbench-live-mobile.png");
+  await page.cdp.send("Emulation.clearDeviceMetricsOverride");
+
+  // Persian keeps the served strings verbatim and translates only the UI copy.
+  await page.navigate(workbenchUrl(projectId, "fa"), "[data-cubi-context]", "identity Workbench in Persian");
+  await page.waitFor(
+    `(() => { const c = window.__CUBI_IDENTITY__;
+      const hero = document.querySelector('#view [data-wb-section="context"]');
+      return document.documentElement.dir === "rtl" && Boolean(c) && c.dataMode === "live-cubi"
+        && hero && !hero.querySelector(".skeleton") && hero.textContent.indexOf(c.projectId) !== -1; })()`,
+    "the Persian workbench answers over the same live read",
+    90000,
+  );
+  const persian = await page.evaluate(`(() => {
+    const c = window.__CUBI_IDENTITY__;
+    const view = document.querySelector("#view");
+    const text = (node) => (node ? node.textContent.replace(/\\s+/g, " ").trim() : null);
+    const attr = (node, name) => (node ? node.getAttribute(name) || "" : "");
+    const section = view.querySelector('[data-wb-section="register"]');
+    return {
+      dir: document.documentElement.dir,
+      lang: document.documentElement.lang,
+      mode: c.dataMode,
+      project: c.projectId,
+      hero: attr(view.querySelector('[data-wb-section="context"] h1'), "data-served"),
+      heading: text(view.querySelector("h1")),
+      register_title: text(section && section.closest("section") ? section.closest("section").querySelector(".card__title") : null),
+      risk_ids: Array.from(view.querySelectorAll('[data-wb-section="risks"] .wb-agenda')).map((row) => attr(row.querySelector(".wb-agenda__meta"), "title").split(" · ")[0]),
+      text: view.textContent.replace(/\\s+/g, " "),
+    };
+  })()`);
+  assert(persian.dir === "rtl" && persian.lang === "fa", "the identity document must honour the locale: " + JSON.stringify(persian));
+  assert(
+    persian.mode === "live-cubi" && persian.project === projectId,
+    "the Persian leg must read the same live project: " + JSON.stringify(persian),
+  );
+  assert(persian.hero === direct.project_name, "the served project name survives the locale: " + JSON.stringify([persian.hero, direct.project_name]));
+  assert(
+    persian.register_title && !persian.register_title.includes("Project register"),
+    "Persian must translate the UI copy, not mirror English: " + JSON.stringify(persian.register_title),
+  );
+  for (const served of [
+    direct.contract, direct.selection_contract, direct.risks_contract, projectId,
+    ...persian.risk_ids, ...direct.studios.map((studio) => studio.id),
+  ].filter(Boolean)) {
+    assert(persian.text.includes(String(served)), `a server string must survive untranslated in Persian: ${served}`);
+  }
+  assert(
+    !/\b(wb|common|ai|ent|scn|state|nav|status)\.[A-Za-z]/.test(persian.text),
+    "no unresolved dictionary key reaches the Persian page: " + persian.text.slice(0, 200),
+  );
+  record("identity Workbench is real RTL Persian over the same served strings", {
+    heading: persian.heading,
+    risk_ids: persian.risk_ids.length,
+  });
+
+  /* The last claim of the binding: a painted register row is a real address. The bridge owns the
+     shape, so the card's own control must arrive at the live workspace for exactly that project. */
+  const exitCode = painted.register_cards.map((card) => card.code).find((code) => code !== projectId) || projectId;
+  await page.waitFor(
+    `Boolean(document.querySelector('#view [data-wb-section="register"] .project-card[data-code="${exitCode}"]'))`,
+    "the exit row is rendered",
+    30000,
+  );
+  await page.click(`#view [data-wb-section="register"] .project-card[data-code="${exitCode}"]`);
+  await page.waitFor(
+    `location.pathname === "/app" && location.search.includes("view=live") && location.search.includes("project=")`,
+    "a served register row opens the live Engineering workspace",
+    30000,
+  );
+  const exited = await page.evaluate(
+    `({ pathname: location.pathname, search: location.search, root: Boolean(document.querySelector("#app")) })`,
+  );
+  assert(
+    exited.search.includes(`project=${encodeURIComponent(exitCode)}`) || exited.search.includes(`project=${exitCode}`),
+    "the exit must carry the chosen register row: " + JSON.stringify(exited),
+  );
+  assert(exited.root, "the exit must arrive at the real Engineering document");
+  record("identity Workbench exits to /app carrying the chosen register row", exited);
+
+  const newExceptions = EXCEPTIONS.slice(exceptionMark);
+  const newConsoleErrors = CONSOLE_ERRORS.slice(consoleMark);
+  assert(
+    newExceptions.length === 0,
+    "the workbench document must throw no page exception: " +
+      JSON.stringify(newExceptions.map((entry) => entry.text.slice(0, 160))),
+  );
+  assert(
+    newConsoleErrors.length === 0,
+    "the workbench document must log no console error: " +
+      JSON.stringify(newConsoleErrors.map((entry) => entry.text.slice(0, 160))),
+  );
+}
+
 async function waitForHttp(url, timeoutMs = 60000) {  const deadline = Date.now() + timeoutMs;
   let lastError;
   while (Date.now() < deadline) {
@@ -5902,6 +6595,9 @@ async function main() {
       // Stage 4 closes the family in that same profile: the assistant is witnessed against the
       // session, the register and the AI configuration this build already states.
       await runIdentityAssistantJourney(identityPage, baseUrl);
+      // Stage 5 binds the landing screen itself in the same profile: the four reads it prints
+      // are witnessed against the register, the selection and the session this profile already has.
+      await runIdentityWorkbenchJourney(identityPage, baseUrl);
     } finally {
       if (identityPage) identityPage.cdp.close();
       await identityChrome.stop();
@@ -11708,6 +12404,7 @@ export {
   runIdentityScenarioJourney,
   runIdentityReportsJourney,
   runIdentityAssistantJourney,
+  runIdentityWorkbenchJourney,
   waitForHttp,
   startManagedRuntime,
   gitHead,
