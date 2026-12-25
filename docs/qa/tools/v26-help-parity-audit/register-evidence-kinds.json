@@ -1,12 +1,11 @@
 {
-  "captured_at": "2026-12-25T09:00:06.582Z",
-  "register": "docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv",
+  "captured_at": "2026-12-25T10:13:47.571Z",
+  "register": "D:\\Temp\\line3-hs025-wt\\docs\\qa\\CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv",
   "rows": 140,
   "kinds": {
-    "resolvable": 21,
+    "resolvable": 20,
     "phrase-only": 22,
-    "ci": 96,
-    "dir-only": 1
+    "ci": 98
   },
   "phrase_only_specs": [
     "activity-add-edit-v26",
@@ -35,12 +34,5 @@
   "relocatable_rows": [],
   "unresolvable": [],
   "ambiguous": [],
-  "scoped": [
-    {
-      "spec": "activity-shortcuts-v26",
-      "written": "docs/workspace/evidence/activity-shortcuts-v26-2026-12-15/summary.md",
-      "tracked": "docs/workspace/evidence/activity-shortcuts-v26-2026-12-15/summary.md",
-      "rule": "cited directory"
-    }
-  ]
+  "scoped": []
 }

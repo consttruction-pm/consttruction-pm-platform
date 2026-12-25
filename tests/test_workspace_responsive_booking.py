@@ -133,9 +133,9 @@ def test_the_instrument_refuses_a_shadowed_status_and_a_stacked_cause():
         f"--head={payload['gitHead']}", f"--run={run}", f"--only={SPEC}", control=True,
     )
     assert proc.returncode == 0, (proc.returncode, proc.stdout[-700:])
-    assert "all 13 planted falsifications were refused" in proc.stdout, proc.stdout[-700:]
+    assert "all 14 planted falsifications were refused" in proc.stdout, proc.stdout[-700:]
     verdicts = {l.split()[1]: l for l in proc.stdout.splitlines() if l.startswith("CONTROL ") and "caught=" in l}
-    assert len(verdicts) == 13, sorted(verdicts)
+    assert len(verdicts) == 14, sorted(verdicts)
     for tag in ("shadowed_scenario_status", "dangling_fixed_suffix"):
         assert verdicts[tag].endswith("caught=true") or " caught=true " in verdicts[tag], verdicts[tag]
 

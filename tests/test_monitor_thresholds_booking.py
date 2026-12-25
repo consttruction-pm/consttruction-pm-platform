@@ -167,7 +167,7 @@ def test_the_shipped_control_refuses_the_silent_promotion(tmp_path):
     )
     assert out.returncode == 0, (out.returncode, out.stdout[-700:])
     assert "CONTROL product_scope_hold caught=true" in out.stdout, out.stdout[-800:]
-    assert "CONTROL PASS: all 13 planted falsifications were refused" in out.stdout, out.stdout[-800:]
+    assert "CONTROL PASS: all 14 planted falsifications were refused" in out.stdout, out.stdout[-800:]
 
 
 def booked_artifact():
