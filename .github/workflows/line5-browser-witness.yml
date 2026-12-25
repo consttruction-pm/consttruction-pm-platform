@@ -44,6 +44,17 @@ name: Line 5 browser witness (full-stack preview)
 #      and could not tell "nobody asked" from "we refused to plan". A refusal and a legitimate skip are different
 #      findings for whoever reads the run, so the verdict is read from `steps.detect.outcome` as well as the count:
 #      `PLAN_REFUSED_BEFORE_COUNT`, `PLAN_REFUSED`, `PLAN_MISSING_OUTPUT`, `NO_HARNESS_REQUESTED`, `WITNESS_QUEUED`.
+#   2e. WB-04 makes the `harness` input a list, because the alternative is a queue nobody can watch. The register
+#      still carries 17 rows whose scenario triple disagrees with their own counters, on 17 harnesses, and this
+#      workflow is dispatch-only on main, so `concurrency.group: line5-browser-witness-${{ github.ref }}` (below)
+#      serialises 17 separate dispatches into hours of waiting inside one tool-call budget. A batch is one run
+#      whose witness job is already a matrix: `harness=alpha-v26.mjs, beta-v26.mjs` plans two legs. Entries are
+#      split on commas and spaces; a blank entry (`a.mjs,,b.mjs`) and a repeat (`a.mjs,a.mjs`) are refusals
+#      rather than skips, because a repeat puts two legs on the same artifact name
+#      (`<harness>-witness-ci-<run id>`, so the upload collides) and a blank entry silently witnesses one fewer
+#      harness than the booking claims. A member missing from the target still refuses through the existing
+#      `HARNESS_NOT_ON_TARGET` check, now applied per entry. `tests/test_witness_plan_refusal_contract.py` runs
+#      this snippet in a sandbox rather than quoting it, including the single-name case that must not move.
 #   3. The `sha` input decouples where this file lives from what gets tested: a witness for PR #2505 runs on the
 #      exact PR head while the workflow itself comes from main, so no CI file is pushed onto the product branch and
 #      the artifact's gitHead is that head rather than a commit that only exists to hold the workflow.
@@ -58,7 +69,7 @@ on:
   workflow_dispatch:
     inputs:
       harness:
-        description: "Harness file name under apps/web/e2e (overrides the changed-file detection; use it on merge heads)"
+        description: "One harness file name under apps/web/e2e, or a comma/space separated batch of them (overrides the changed-file detection; use it on merge heads)"
         required: false
         default: ""
       sha:
@@ -147,7 +158,23 @@ jobs:
             if [ -n "$f" ]; then names+=("$(basename "$f")"); fi
           done < <(git diff --name-only "$BASE_SHA" "$HEAD_SHA" -- 'apps/web/e2e/*-v26.mjs')
           if [ -n "${DISPATCH_HARNESS:-}" ]; then
-            names=("$DISPATCH_HARNESS")
+            # WB-04 (note 2e): one dispatch, one batch. Comma or space separated; a blank entry or a repeat
+            # is an operator error and refuses, because a repeat would put two matrix legs on the same artifact
+            # name and a blank entry would witness one fewer harness than the ledger then books.
+            names=()
+            IFS=', ' read -r -a requested <<< "$DISPATCH_HARNESS"
+            for q in ${requested+"${requested[@]}"}; do
+              if [ -z "$q" ]; then
+                echo "EMPTY_HARNESS_ENTRY: '$DISPATCH_HARNESS' carries a blank name - list each harness once"
+                exit 1
+              fi
+              names+=("$q")
+            done
+            dup="$(printf '%s\n' ${names+"${names[@]}"} | sort | uniq -d | head -1)"
+            if [ -n "$dup" ]; then
+              echo "DUPLICATE_HARNESS: '$dup' is named twice - two legs would upload the same artifact"
+              exit 1
+            fi
           fi
           # Only harnesses that exist on the TARGET commit can run. The name is interpolated into step names and
           # shell words below, so it is also restricted to a safe character set here.
