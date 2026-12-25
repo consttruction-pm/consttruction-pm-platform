@@ -184,7 +184,11 @@ class GlobalChangeDefinitionService:
                 "text_concatenation": 'the "&" concatenation operator of chunk 443 has no v1 operator',
                 "functions": ["SubString", "RightString", "LeftString", "DayOfWeek"],
                 "blank_field_search": 'chunk 442\'s " " operand; a literal empty string is expressible',
-                "row_selection_in_apply": "chunk 443 selects preview rows; v1 apply is all-or-nothing",
+                # CB-68 retired "row_selection_in_apply". Help p.19 step 5 of "Preview Global
+                # Change in a report" says "Select the rows to apply to your data.", and apply
+                # now takes that selection (``selected_activity_ids``), so v1 apply is no longer
+                # all-or-nothing. ``tests/test_global_change_definition_api.py`` pins this key set
+                # exactly, so claiming the gap again is a red test, not a quiet regression.
             },
         }
 

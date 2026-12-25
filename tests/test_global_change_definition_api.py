@@ -38,7 +38,9 @@ from construction_pm.global_change_definition_persistence import (
 TENANT, OWNER, OTHER = "tnt-register", "u-owner", "u-other"
 NOW = datetime(2026, 12, 8, 9, 30, 0, tzinfo=timezone.utc)
 HEX, CONTRACT = set("0123456789abcdef"), "p6-global-change-definitions.v1"
-GAPS = {"else_assignments", "text_concatenation", "functions", "blank_field_search", "row_selection_in_apply"}
+# CB-68 retired "row_selection_in_apply": apply takes the rows Help p.19 step 5 selects, so the
+# catalogue may not keep claiming that ceiling. The exact-set assert below turns a re-addition red.
+GAPS = {"else_assignments", "text_concatenation", "functions", "blank_field_search"}
 NOT_FOUND, NOT_OWNED, DENIED = ("GLOBAL_CHANGE_DEFINITION_NOT_FOUND", "GLOBAL_CHANGE_DEFINITION_NOT_OWNED",
                                 "GLOBAL_CHANGE_DEFINITION_GLOBAL_NOT_AUTHORIZED")
 NAME_TAKEN, CONFLICT = "GLOBAL_CHANGE_DEFINITION_NAME_TAKEN", "GLOBAL_CHANGE_DEFINITION_REVISION_CONFLICT"
