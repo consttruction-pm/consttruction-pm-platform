@@ -77,6 +77,14 @@ CI=true pytest (booking + census + booking-hs022 + attribution together) on the 
   each of 3.13 / 3.11 / 3.12 (pre-merge head: 51 passed on each of the three as well)
 ```
 
+## The census pin this booking retired
+
+The repro workflow (line5-key-matrix-repro) went red on the PR head with three REDs - its
+line5-closure-census.mjs pinned row 56's pre-booking cells (evidence dir + prose summary) in the partial
+bucket. Retired the established way (#2816, #2823, #2830): the pin moves to the booked run citation
+(github-actions run 51735996078) and the bucket accepts both shapes the register carries - legacy prose and
+the sync's tally - with status still required PARTIAL. Census GREEN locally (exit 0).
+
 ## What this does not claim
 
 The scope hold is the sync refusing to overwrite a decision, not a decision of its own: the row stays PARTIAL with
