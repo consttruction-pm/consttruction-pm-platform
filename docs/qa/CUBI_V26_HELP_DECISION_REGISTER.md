@@ -2058,6 +2058,64 @@ painted guard equals the revision the out-of-band write is about to spend, and o
 row under it.
 
 
+### D-723 - ADM-004o: three dispatches, three claims the walk made about state it had never produced
+
+The unit's own tests were green before a browser opened, and the served walk went red three
+times for three unrelated reasons. Each of them is the same shape: the harness asserted a fact
+about the tree instead of reading it off the tree, and the tree disagreed.
+
+1. *A payload count remembered rather than derived.* Scenario 03 compared the form's submitted
+   names against a number typed into the file and then called `assert.deepEqual` on its own
+   two-argument `assert`, so the leg threw a TypeError and run 51697010928 booked the crash
+   against the product. The walk now derives the list from the product's own declaration
+   (`USER_PREFERENCE_FIELD_NAMES`, workspace-user-preferences.ts:194-206) and calls its own
+   predicate, and `apps/web/e2e/harness-selectors.test.mjs` forbids both shapes statically.
+2. *A wire census stated as an emptiness nobody had measured.* The header promised that
+   scenarios 01-04 issue no request. An accepted personal-preference OK does issue one: the
+   route stores the register and does not return, falling through to the layout patch the same
+   dialog owns (`onUserPreferences` at workspace-desktop-shell.ts:4571, `onLayoutOptions` at
+   :4762), the dialog carries the Time Units tab, a submitted `formats.*` key marks the
+   presentation changed (workspace-dialogs.ts:4840-4842), and the save appends a layout
+   revision and posts `/p6/layouts/project/activity` (main.ts:5060-5083). That is the
+   pre-existing presentation contract, and it predates this unit's route: the same
+   fall-through is on the merge base 8338edb7d, where the only preference submit branch was
+   the password one. It is not a preference write - the two routes in `PREF_PATHS` stay
+   untouched and the register's vocabulary appears in no body, those publishes included. The
+   walk therefore claims the shape that is both true and breakable: one publish per accepted
+   press, none per refusal, counted in the artifact as `layoutPublishes` against
+   `acceptedPresses`, with the whole write census named rather than promised empty. The same
+   run falsified the classifier too: `/activit/i` matches the publish as happily as it matches
+   the created activity, which is how a walk that had created one row reported "the guide
+   created 6 times". Writes are now classified by whole path.
+3. *A tab reached for instead of a window opened.* Run 51710082632 cleared the create and then
+   died on `click target not found: [data-window-tab="resources"]` - the first time that line
+   had ever executed. A window strip paints one tab per window the persisted set already holds
+   (workspace-desktop-shell.ts:2500) and paints nothing at all while the workspace is tiled
+   (:2495), so `[data-window-tab="resources"]` is a claim about state rather than a control.
+   `openResourcesWindow` performs the act instead: the rail tab when it is painted, the
+   Organization > Resources menu row when it is not, then the shell's own active-window marker
+   (.cp-workspace dataset.activeMenu) - the route `edit-find-v26.mjs:166` already uses. Opening
+   a window is client-side (main.ts:3374 stores and repaints and stops), so the write census is
+   unaffected.
+
+What the witness does establish, on run 51713107562 (capturedAt 2026-12-25T02:58:14.913Z, gitHead == testedCodeSha == d192c9710,
+6 scenarios / 6 pass / 0 fail, 0 exceptions / consoleErrors / apiFailures): the E-mail tab paints
+Help's three groups with their protocol, port and security rules; a mail credential is absent
+three ways and non-vacuously, by planting the input the product does not ship and showing the same
+instrument sees it while the write is refused; the Assistance boxes decide which form a new row
+opens and the guided Finish creates exactly one activity through exactly one write; and the
+Application tab's three controls decide the next three boots. Register rows 113 (GAP to PARTIAL),
+114 and 116 (GAP to MATCH) move on that artifact, and the harness's own row is booked from it.
+
+Two things this unit deliberately does NOT decide. First, whether a personal preference press
+should be able to move a shared project presentation at all: the fall-through is real,
+pre-existing, and now measured rather than asserted away, but changing it touches the layout
+contract other lines book against, so it is named as a residual and left standing. Second, row
+113's ceiling: Help's steps 4 and 8 ask for a Password button, and the platform has no mail
+transport to give it a job - the server's own consent recorder says so (
+administration_persistence.py:3406-3415, "CUBI ships no mail transport (row 113 ... is the
+blocker)") - so the row stays PARTIAL for want of a delivery, not for want of a field.
+
 ---
 
 ## Rules this register keeps for every future unit
