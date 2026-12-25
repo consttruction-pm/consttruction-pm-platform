@@ -1,11 +1,11 @@
 {
-  "captured_at": "2026-12-25T05:44:12.051Z",
+  "captured_at": "2026-12-25T07:00:29.653Z",
   "register": "D:\\CUBI\\AppData\\Local\\cubi-l4-row99\\docs\\qa\\CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv",
   "rows": 139,
   "kinds": {
     "resolvable": 22,
-    "phrase-only": 23,
-    "ci": 93,
+    "phrase-only": 22,
+    "ci": 94,
     "dir-only": 1
   },
   "phrase_only_specs": [
@@ -30,8 +30,7 @@
     "risks-v26",
     "roles-v26",
     "tracking-v26",
-    "workspace-canonical-v26",
-    "workspace-visual-acceptance-v26"
+    "workspace-canonical-v26"
   ],
   "relocatable_rows": [],
   "unresolvable": [],

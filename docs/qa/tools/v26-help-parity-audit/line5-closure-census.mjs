@@ -164,9 +164,20 @@ const EXPECT = {
       // that loses the Customize Tabs leg or the per-window visibility leg goes red here rather than quietly
       // re-earning a zero-scenario booking.
       "activity-details-behavior-v26": "10",
+      // HS-024 (row 100): the register's last row that carried no scenario triple at all. `workspace-visual-acceptance-v26`
+      // sat VERIFIED on `isolated-log` with a "single-scenario spec" note while its walk iterated three viewports
+      // times the en/fa pair; the artifact could not have said otherwise because a failing cell unwound the whole
+      // loop. With each cell recorded and sealed as a scenario, run 51740478370 on 9bcb54858 stamps six, and this
+      // pin is that count: a walk that loses a viewport, or never renders the fa half, goes red here instead of
+      // re-earning a booking nothing can re-open. `zeroScenario` is empty for the first time, so no row can be
+      // booked from prose again without the census naming it.
+      "workspace-visual-acceptance-v26": "6",
     },
     partial: { "monitor-thresholds-v26": "docs/workspace/evidence/monitor-thresholds-v26-2026-12-16" },
-    zeroScenario: ["workspace-visual-acceptance-v26"],
+    // HS-024: empty for the first time. Every witnessed row in the register is now scored from an artifact
+    // that states its own scenarios, so a future zero-scenario booking is a finding here rather than an
+    // expected shape - the class this file used to excuse has nothing left to excuse.
+    zeroScenario: [],
     columns: 11,
   },
 };
@@ -295,7 +306,7 @@ function census(t) {
 
 const tables = load();
 if (CONTROL) {
-  // Seven falsifications, each aimed at one class of claim above. A census that accepts any of them would print a
+  // Eight falsifications, each aimed at one class of claim above. A census that accepts any of them would print a
   // closure it did not measure.
   const mutants = [
     ["blanked_keyboard_status", (t) => { t.keyboard.rows[0][t.keyboard.header.indexOf("status")] = ""; }],
@@ -318,6 +329,15 @@ if (CONTROL) {
     ["triple_disagrees_with_counters", (t) => {
       const r = t.register.rows.find((x) => x[0] === "context-menus-v26");
       r[4] = "94+0-94";
+    }],
+    ["visual_row_loses_a_cell", (t) => {
+      // HS-024 (row 100): the shape that made this row uncitable was a walk that published fewer scenarios
+      // rather than a failed one, so the pin has to refuse a five-cell booking exactly as loudly as it refuses
+      // a zero-cell one - the dropped viewport and the unwound loop are the same finding to a reader.
+      const r = t.register.rows.find((x) => x[0] === "workspace-visual-acceptance-v26");
+      r[2] = "5";
+      r[3] = "0";
+      r[4] = "5+0-5";
     }],
     ["row_falls_back_to_a_zero_scenario_booking", (t) => {
       // HS-023 (row 99): the shape this unit retired. `activity-details-behavior-v26` spent three weeks VERIFIED at
