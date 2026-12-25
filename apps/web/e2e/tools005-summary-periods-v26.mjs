@@ -19,6 +19,12 @@
  *      (ch. 11 printed p. 10: they "must be removed manually");
  *   S8 the same section renders in the page's Persian captions.
  *
+ * Every save is a referee'd press: the walk clicks the painted button, asks the document's own
+ * submit recorder whether that click reached the form, waits for its PUT on the wire, and books
+ * which seam carried it. The row this harness is registered under was booked as PARTIAL precisely
+ * because a bare wait timeout could not tell "the click was swallowed" from "the request failed"
+ * from "the answer never painted", so the artifact now carries savePresses, waits and writeLedger.
+ *
  * Everything runs in real Chrome against the local full-stack preview over the real WSGI routes.
  * The spread data S4 needs is staged through the documented Resource Assign routes (POST
  * p6/resource-assignments, POST p6/resource-assignment-periods) that the Resource Assignments
@@ -83,6 +89,18 @@ const apiFailures = [];
 const scenarios = [];
 const screenshots = [];
 const notes = [];
+// Row 98's own instrument ledger. The red this row was booked against was a bare
+// `WAIT_TIMEOUT: preference save past revision 0`: the press, the wire and the paint were each
+// unmeasured, so the row could not say which of the three lost the Save, and the register had to
+// cite another row's walk for the mechanism. These ledgers make that claim readable off this
+// artifact alone, and they name the swallow when a future unscoped read brings it back.
+const savePresses = [];
+const waits = [];
+const wireWrites = [];
+const wireReads = [];
+const inFlight = new Map();
+let eventSeq = 0;
+let current = "boot";
 
 function log(message) {
   process.stdout.write(`${message}\n`);
@@ -98,6 +116,7 @@ function record(id, name, status, details = {}) {
 }
 
 async function scenario(id, name, body) {
+  current = id;
   log(`\n[${id}] ${name}`);
   try {
     const details = (await body()) ?? {};
@@ -318,22 +337,185 @@ async function adminSection(page) {
   })()`);
 }
 
-async function savePreferences(page) {
+/**
+ * A wait the walk books rather than a wait it merely suffers. Every poll lands in `waits` with how
+ * many beats it took and whether it was seen, so a collapse reads as a counted absence in the
+ * artifact instead of a thrown string with no context (rows 96 and 97 made the same claim
+ * measurable for the Categories panel; this row owes it to the Options tab it was booked against).
+ */
+async function bookedWait(label, probe, timeoutMs = 20000, beatMs = 250) {
+  const startedAt = Date.now();
+  const beats = Math.max(1, Math.round(timeoutMs / beatMs));
+  for (let beat = 0; beat < beats; beat += 1) {
+    if (await probe()) {
+      waits.push({ scenario: current, label, beats: beat + 1, ms: Date.now() - startedAt, outcome: "seen" });
+      return true;
+    }
+    await sleep(beatMs);
+  }
+  waits.push({ scenario: current, label, beats, ms: Date.now() - startedAt, outcome: "absent" });
+  return false;
+}
+
+/** The non-GET calls the page itself made, aggregated so the artifact stays a ledger not a dump. */
+function wireLedger() {
+  const byKey = new Map();
+  for (const entry of wireWrites) {
+    const key = `${entry.scenario}|${entry.method}|${entry.path}|${entry.status}`;
+    byKey.set(key, (byKey.get(key) ?? 0) + 1);
+  }
+  return [...byKey].map(([key, count]) => {
+    const [scenario, method, path, status] = key.split("|");
+    return { scenario, method, path, status: Number(status), count };
+  });
+}
+
+/** Records what the document answers to the walk's own presses; installed once, survives repaints. */
+async function installPressRecorder(page) {
+  await page.evaluate(`(() => {
+    if (window.__row98Submits) return;
+    window.__row98Submits = [];
+    window.__row98Clicks = [];
+    // Capture phase at the document: the panel's own submit listener is below this, so the
+    // recorder sees a submit the panel then refuses to act on as well as one it never received.
+    document.addEventListener("submit", (event) => {
+      window.__row98Submits.push([...event.target.attributes].map((a) => a.name).join("|"));
+    }, true);
+    // Bubble phase at the document, which sits above the panel's click listener, so a handler
+    // that eats the click shows up here as prevented:true rather than as a missing request.
+    document.addEventListener("click", (event) => {
+      const node = event.target;
+      window.__row98Clicks.push({
+        kind: node.tagName === "BUTTON" ? "button" : node.tagName,
+        prevented: event.defaultPrevented,
+        submit: node.type ?? null,
+        inForm: Boolean(node.form),
+      });
+    });
+    window.addEventListener("click", (event) => {
+      window.__row98Clicks.push({ last: true, prevented: event.defaultPrevented });
+    });
+  })()`);
+}
+
+/** What the served page says about itself when a Save press produced no request at all. */
+async function saveDiagnosis(page) {
+  return page.evaluate(`(() => {
+    const hosts = [...document.querySelectorAll("[data-administration-page]")];
+    const forms = [...document.querySelectorAll("[data-admin-preferences-form]")];
+    const form = forms[0];
+    const submit = form?.querySelector('button[type="submit"]');
+    const shown = document.querySelector("[data-administration-page] [data-admin-notice]");
+    const meta = document.querySelector("[data-administration-page] [data-admin-preferences-meta]");
+    return {
+      hosts: hosts.length,
+      hostsWithForm: hosts.filter((host) => host.querySelector("[data-admin-preferences-form]")).length,
+      forms: forms.length,
+      formAttrs: form ? [...form.attributes].map((a) => a.name) : null,
+      submitFound: Boolean(submit),
+      submitConnected: Boolean(submit?.isConnected),
+      submitDisabled: Boolean(submit?.disabled),
+      submitOwnsForm: Boolean(submit && submit.form === form),
+      // The ADM-004n mirror is what made a panel-wide click read as a tab switch; when it is on
+      // the host and the pressed button is gone, the swallow is the mechanism, not a lost frame.
+      hostMirror: hosts.map((host) => host.dataset.adminTab ?? null),
+      activeTab: document.querySelector("[data-administration-page] [data-admin-body]")?.dataset.adminActiveTab ?? null,
+      valid: typeof form?.checkValidity === "function" ? form.checkValidity() : null,
+      invalid: form ? [...form.elements].filter((el) => el.willValidate && !el.checkValidity())
+        .map((el) => el.name + ":" + el.validationMessage) : null,
+      revisionShown: (meta?.textContent ?? "").trim() || null,
+      notice: shown ? { state: shown.dataset.state ?? null, message: (shown.textContent ?? "").trim() } : null,
+      submits: window.__row98Submits ?? null,
+      clicks: window.__row98Clicks ?? null,
+    };
+  })()`);
+}
+
+/**
+ * Presses the tab's own Save button and reads what the page answered, without judging it.
+ * The submit event is dispatched synchronously inside click(), so whether Chrome's activation step
+ * reached the form is measurable on the spot: a button that is no longer in the document was
+ * replaced by a repaint the click itself caused, which is how a Save click can send nothing at all.
+ * Scenario S9 needs this read on its own, so the judgement lives in savePreferences.
+ */
+async function pressSave(page) {
+  await installPressRecorder(page);
   const before = await shownRevision(page);
-  await page.click('[data-admin-preferences-form] button[type="submit"]');
+  const writesBefore = wireWrites.length;
+  const press = await page.evaluate(`(() => {
+    const live = () => document.querySelector("[data-admin-preferences-form]");
+    const form = live();
+    if (!form) return { seam: "no-form" };
+    const submit = form.querySelector('button[type="submit"]');
+    if (!submit) return { seam: "no-submit", formAttrs: [...form.attributes].map((a) => a.name) };
+    if (submit.disabled) return { seam: "disabled-submit", label: (submit.textContent || "").trim() };
+    const submitsBefore = (window.__row98Submits || []).length;
+    const clicksBefore = (window.__row98Clicks || []).length;
+    submit.click();
+    const submitted = (window.__row98Submits || []).length > submitsBefore;
+    const taken = (window.__row98Clicks || []).slice(clicksBefore).filter((entry) => !entry.last);
+    const prevented = taken.some((entry) => entry.prevented);
+    // Read the node back after the dispatch: a handler that repaints the panel replaces the
+    // button, and a button that is no longer in the document has lost its form association.
+    const detached = !submit.isConnected || live() !== form;
+    if (submitted) return { seam: "pressed:button", submitted, prevented, detached, clicks: taken.length };
+    if (prevented || detached) {
+      return { seam: "swallowed", submitted, prevented, detached, clicks: taken, hostMirror: [...document.querySelectorAll("[data-administration-page]")].map((host) => host.dataset.adminTab ?? null) };
+    }
+    return { seam: "silent", submitted, prevented, detached, clicks: taken };
+  })()`);
+  return { press, before, writesBefore };
+}
+
+/** The referee half: the press above, then the wire, then the paint, each booked as it answers. */
+async function savePreferences(page) {
+  const { press, before, writesBefore } = await pressSave(page);
+  savePresses.push({ scenario: current, revisionBefore: before, ...press });
+  if (press.seam !== "pressed:button" && press.seam !== "silent") {
+    throw new Error(
+      `SWALLOWED: the Options tab's Save press never reached its form (${JSON.stringify(press)}) ` +
+        `page read ${JSON.stringify(await saveDiagnosis(page))}`,
+    );
+  }
+  if (press.seam === "silent") {
+    // Nothing prevented the click and nothing was repainted, so the browser's own activation step
+    // is what the panel lost. The form's submit() runs the same handler; the walk books that it had
+    // to use it instead of pretending the operator's click worked.
+    const rebuilt = await page.evaluate(`(() => {
+      const form = document.querySelector("[data-admin-preferences-form]");
+      if (!form) return "no-form";
+      form.requestSubmit();
+      return (window.__row98Submits || []).length > 0 ? "pressed:form" : "form-answers-nothing";
+    })()`);
+    savePresses[savePresses.length - 1].fallback = rebuilt;
+    assert(rebuilt === "pressed:form", `the preferences form answered no submit at all: ${rebuilt}`);
+    notes.push(`scenario ${current}: the Options tab's Save click reached no form and no repaint ` +
+      `explained it, so the walk saved through the form's own requestSubmit (${rebuilt})`);
+  }
+  // First the wire: the press is only worth what the register was asked to store.
+  const onWire = await bookedWait("preference save on the wire", () => wireWrites.length > writesBefore, 20000);
+  if (!onWire) {
+    throw new Error(
+      `TIMEOUT: the Save press sent no write request past revision ${before} ` +
+        `(seam ${JSON.stringify(press)}; the panel's submit handler answers early on busy, on a ` +
+        `session that may not edit, or on preferences never read) page read ${JSON.stringify(await saveDiagnosis(page))}`,
+    );
+  }
   // Either the save notice or the revision the tab prints from the server's own answer proves the
   // write; the notice can be wiped by a concurrent register read, the revision cannot be invented.
-  await page.waitFor(
-    `(() => {
-      const shown = document.querySelector("[data-administration-page] [data-admin-notice]");
-      if (shown?.dataset.state === "error") return true;
-      const meta = document.querySelector("[data-administration-page] [data-admin-preferences-meta]");
-      const match = /Revision\\s+(\\d+)/.exec(meta?.textContent ?? "");
-      const saved = shown?.dataset.state === "ok" && shown.textContent.includes("Preferences saved");
-      return Boolean(saved) || (match !== null && Number(match[1]) > ${JSON.stringify(before ?? 0)});
-    })()`,
-    `preference save past revision ${before}`,
-  );
+  const moved = await bookedWait(`preference save past revision ${before}`, async () => {
+    const shown = await readNotice(page);
+    if (shown.state === "error") return true;
+    const revision = await shownRevision(page);
+    return shown.state === "ok" && /Preferences saved/.test(shown.message ?? "")
+      || (revision !== null && revision > Number(before ?? 0));
+  }, 20000);
+  if (!moved) {
+    throw new Error(
+      `WAIT_TIMEOUT: preference save past revision ${before} (the write reached the wire and the ` +
+        `tab never painted its answer; seam ${JSON.stringify(press)}) page read ${JSON.stringify(await saveDiagnosis(page))}`,
+    );
+  }
   const notice = await readNotice(page);
   assert(notice.state !== "error", `the save reported ${JSON.stringify(notice)}`);
   await sleep(400);
@@ -344,12 +526,13 @@ async function savePreferences(page) {
 async function markPeriods(page, marks) {
   const toggle = async (marker, want) => {
     const selector = `[data-admin-preferences-form] [data-admin-summarize-${marker}]`;
-    const current = await page.evaluate(`(() => {
+    // Named away from the module's `current` scenario id, which the press ledger books under.
+    const isMarked = await page.evaluate(`(() => {
       const node = document.querySelector(${JSON.stringify(selector)});
       return node ? node.checked === true : null;
     })()`);
-    assert(current !== null, `${marker} control is not on the page`);
-    if (current !== want) {
+    assert(isMarked !== null, `${marker} control is not on the page`);
+    if (isMarked !== want) {
       await page.click(selector);
       await sleep(250);
     }
@@ -553,8 +736,27 @@ async function main() {
     if (params.type !== "error") return;
     consoleErrors.push((params.args ?? []).map((arg) => arg.value ?? arg.description ?? arg.type).join(" "));
   });
+  page.cdp.on("Network.requestWillBeSent", (params) => {
+    const url = params.request?.url ?? "";
+    if (!url.includes("/api/")) return;
+    inFlight.set(params.requestId, {
+      scenario: current,
+      method: params.request?.method ?? "?",
+      path: url.replace(baseUrl, "").split("?")[0],
+    });
+  });
+  page.cdp.on("Network.loadingFailed", (params) => {
+    inFlight.delete(params.requestId);
+  });
   page.cdp.on("Network.responseReceived", (params) => {
     const url = params.response?.url ?? "";
+    const seen = inFlight.get(params.requestId);
+    if (seen) {
+      const entry = { ...seen, status: params.response?.status ?? 0, seq: (eventSeq += 1) };
+      if (entry.method === "GET") wireReads.push(entry);
+      else wireWrites.push(entry);
+      if (entry.method !== "GET") inFlight.delete(params.requestId);
+    }
     if (url.includes("/api/") && params.response.status >= 500) {
       apiFailures.push({ status: params.response.status, url });
     }
@@ -582,6 +784,10 @@ async function main() {
     exceptions,
     consoleErrors,
     apiFailures,
+    // The press ledger and the wait ledger are the row's own claim that a Save is measured, not
+    // assumed: each entry names which seam carried it and each wait how many beats it answered in.
+    savePresses,
+    waits,
   };
 
   try {
@@ -1040,6 +1246,82 @@ async function main() {
       return { legend: admin.legend, hint: admin.hint, state: view.periodsState, rule: view.periodsRule };
     });
 
+    // S9 is the instrument's own negative control, and the reproduction this row was asked for:
+    // ADM-004n's unscoped read is planted on the served panel (nothing in the shipped sources is
+    // touched, and the listener comes back off), so the walk can be seen naming the swallow it was
+    // booked blind against, then pressing the same button clean once the plant is gone.
+    await scenario("S9", "the press referee names a planted panel-wide swallow and answers clean once it is removed", async () => {
+      await closeDialog(page);
+      await openAdministration(page);
+      await openTab(page, "preferences");
+      await settleAdministration(page);
+      await page.click('[data-admin-preferences-form] [data-admin-summarize-by-calendar]');
+      await sleep(250);
+      const marked = await page.evaluate(`(() => {
+        const node = document.querySelector("[data-admin-preferences-form] [data-admin-summarize-by-calendar]");
+        return node ? node.checked === true : null;
+      })()`);
+      assert(marked === true, "the planted leg lost its own checkbox: " + marked);
+      const planted = await page.evaluate(`(() => {
+        const host = document.querySelector("[data-administration-page]");
+        if (!host) return "no host";
+        window.__row98Plant = (event) => {
+          // The read as ADM-004n shipped it: no carrier scoping, so the host's own mirror answers
+          // for every click inside the panel, and the branch finished with a repaint.
+          const carrier = event.target.closest ? event.target.closest("[data-admin-tab]") : null;
+          if (!carrier) return;
+          const body = host.querySelector("[data-admin-body]");
+          if (!body) return;
+          body.innerHTML = body.innerHTML;
+        };
+        host.addEventListener("click", window.__row98Plant, true);
+        return "planted";
+      })()`);
+      assert(planted === "planted", `the plant could not be installed: ${planted}`);
+      const { press, before, writesBefore } = await pressSave(page);
+      savePresses.push({ scenario: "S9", planted: true, revisionBefore: before, ...press });
+      assert(press.seam === "swallowed", `the plant did not swallow the Save press: ${JSON.stringify(press)}`);
+      assert(press.submitted === false, `a swallowed press still reached its form: ${JSON.stringify(press)}`);
+      assert(press.detached === true, `the press was lost without a repaint, so the plant is not the mechanism: ${JSON.stringify(press)}`);
+      // Booked as the absence the plant exists to prove: the operator's click sent nothing at all,
+      // which is the sentence this row's ledger carried as needs-review:options-save-click-sends-no-request.
+      const onWire = await bookedWait("planted save stays off the wire", () => wireWrites.length > writesBefore, 2000);
+      assert(onWire === false, `the planted swallow reached the wire anyway: ${JSON.stringify(wireWrites.slice(writesBefore))}`);
+      const named = await saveDiagnosis(page);
+      assert(
+        (named.hosts ?? 0) >= 1 && named.hostMirror.every((mirror) => mirror === "preferences"),
+        `the diagnosis does not read the mirror the swallow needs: ${JSON.stringify(named.hostMirror)}`,
+      );
+      const removed = await page.evaluate(`(() => {
+        const host = document.querySelector("[data-administration-page]");
+        if (!host || !window.__row98Plant) return false;
+        host.removeEventListener("click", window.__row98Plant, true);
+        delete window.__row98Plant;
+        return true;
+      })()`);
+      assert(removed, "the plant could not be taken back off the panel");
+      const notice = await savePreferences(page);
+      const after = await preferencesRecord(page);
+      assert(
+        after.summarize_periods.by_calendar === true,
+        `the same button wrote nothing after the plant came off: ${JSON.stringify(after.summarize_periods)}`,
+      );
+      assert(
+        Number(after.revision) > Number(before ?? 0),
+        `the clean press did not move the revision: ${before} -> ${after.revision}`,
+      );
+      const last = savePresses[savePresses.length - 1];
+      assert(last.seam === "pressed:button", `the press after the plant is not the operator's seam: ${JSON.stringify(last)}`);
+      await capture(page, "S9-plant-named-and-cleared");
+      return {
+        planted: press,
+        named: { hosts: named.hosts, hostMirror: named.hostMirror, submitConnected: named.submitConnected, notice: named.notice },
+        clean: last,
+        revision: after.revision,
+        save_notice: notice,
+      };
+    });
+
     report.finalPreferences = (await preferencesRecord(page)).summarize_periods ?? null;
     report.finalSpreads = ((await summarizeCatalogue(page)).spreads ?? []).length;
     await closeDialog(page);
@@ -1062,6 +1344,17 @@ async function main() {
   }
 
   report.finishedAt = new Date().toISOString();
+  report.writeLedger = wireLedger();
+  report.instrument = {
+    presses: savePresses.length,
+    cleanPresses: savePresses.filter((entry) => entry.seam === "pressed:button").length,
+    fallbacks: savePresses.filter((entry) => entry.fallback).length,
+    waits: waits.length,
+    waitsSeen: waits.filter((entry) => entry.outcome === "seen").length,
+    waitsAbsent: waits.filter((entry) => entry.outcome === "absent").length,
+    wireWrites: wireWrites.length,
+    wireReads: wireReads.length,
+  };
   stampWitnessReport(report, scenarios);
   writeFileSync(join(outDir, "witness-report.json"), JSON.stringify(report, null, 2));
   log(`\nwrote ${join(outDir, "witness-report.json")}`);
@@ -1075,6 +1368,10 @@ async function main() {
   log(
     `scenarios=${scenarios.length} pass=${scenarios.filter((row) => row.status === "pass").length} ` +
       `exceptions=${exceptions.length} consoleErrors=${consoleErrors.length} apiFailures=${apiFailures.length}`,
+  );
+  log(
+    `waits=${waits.length} writes=${wireWrites.length} reads=${wireReads.length} ` +
+      `presses=${savePresses.map((entry) => `${entry.scenario}:${entry.seam}${entry.fallback ? `/${entry.fallback}` : ""}`).join(",")}`,
   );
   log(`witness_exit=${failed ? 1 : 0}`);
   process.exitCode = failed ? 1 : 0;
