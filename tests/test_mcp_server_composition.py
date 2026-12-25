@@ -39,7 +39,7 @@ from construction_pm.mcp_authentication import (
     AUTH_REQUIRED,
     MCPAuthenticationError,
 )
-from construction_pm.mcp_server import MCPServer
+from construction_pm.mcp_server import MCPServer, PROJECT_SELECT_TOOL
 from construction_pm.oauth_authorization import OAUTH_SCOPES, OAuthAuthorizationService
 from construction_pm.oauth_store import SQLiteOAuthStore
 from construction_pm.preview.storage import PreviewStore
@@ -667,6 +667,51 @@ class TestTheStdioSessionIsResolvedFromMembership:
             )
         # Only the canonical builder names the class; every caller goes through it.
         assert built == [1, 0, 0], built
+
+    def test_the_selector_is_the_only_published_tool_that_is_not_a_capability(
+        self, db, monkeypatch, captured
+    ):
+        """The published selector invents no capability, no access path and no ledger row.
+
+        Brief item 2 is allowed to make one thing discoverable and nothing else: the selection the
+        transport already performs. So the catalog over the composed CLI surface must be exactly the
+        gateway's own discoverable contracts plus one named exception, the exception must be absent from
+        the registry the assistant and the tool-count ledger read, and the name must live in one module
+        in ``src`` — a second file naming it would be a second implementation of the same decision.
+        """
+
+        token = _mint_bearer(db)
+        _boot(db, monkeypatch, issuer=ORIGIN)
+        server = MCPServer(
+            gateway=captured["gateway"],
+            config=captured["config"],
+            authenticator=captured["authenticator"],
+            project_access=captured["project_access"],
+        )
+        server.handle_request({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}})
+        listed = server.handle_request(
+            {
+                "jsonrpc": "2.0",
+                "id": 2,
+                "method": "tools/list",
+                "params": {"_cubi_token": token},
+            }
+        )
+
+        names = [tool["name"] for tool in listed["result"]["tools"]]
+        registered = {contract.capability_id for contract in captured["gateway"].registry.snapshot()}
+        assert names.count(PROJECT_SELECT_TOOL) == 1, names
+        assert [name for name in names if name not in registered] == [PROJECT_SELECT_TOOL], names
+        assert set(names) - {PROJECT_SELECT_TOOL} <= registered
+        assert PROJECT_SELECT_TOOL not in registered, "the selector was registered as a capability"
+
+        repo_root = pathlib.Path(__file__).resolve().parents[1]
+        namers = sorted(
+            path.relative_to(repo_root).as_posix()
+            for path in (repo_root / "src").rglob("*.py")
+            if PROJECT_SELECT_TOOL in path.read_text(encoding="utf-8")
+        )
+        assert namers == ["src/construction_pm/mcp_server.py"], namers
 
 
 def _seed_report_register(db_path: str) -> None:
