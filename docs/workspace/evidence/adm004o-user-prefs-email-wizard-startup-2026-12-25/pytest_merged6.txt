@@ -1,0 +1,20 @@
+..............................................................F          [100%]
+================================== FAILURES ===================================
+________ test_the_row_is_a_ci_witness_now_and_the_gate_reads_it_green _________
+
+    def test_the_row_is_a_ci_witness_now_and_the_gate_reads_it_green():
+        """The census describes the register it judges, the run map sees the leg, and the gate reads the row green."""
+        row, run, payload, _artifact = booked()
+        baseline = json.loads(BASELINE.read_text(encoding="utf-8"))
+        assert SPEC not in baseline["phrase_only_specs"], "the baseline still pins a row this unit witnessed"
+        assert baseline["kinds"]["phrase-only"] == len(baseline["phrase_only_specs"]), baseline["kinds"]
+>       assert baseline["rows"] == len(rows()), (baseline["rows"], len(rows()))
+E       AssertionError: (139, 140)
+E       assert 139 == 140
+E        +  where 140 = len({'activities-v26-scenarios': {'spec': 'activities-v26-scenarios', 'status': 'VERIFIED', 'passed': '7', 'failed': '0', ...activity-columns-v26': {'spec': 'activity-columns-v26', 'status': 'VERIFIED', 'passed': '11', 'failed': '0', ...}, ...})
+E        +    where {'activities-v26-scenarios': {'spec': 'activities-v26-scenarios', 'status': 'VERIFIED', 'passed': '7', 'failed': '0', ...activity-columns-v26': {'spec': 'activity-columns-v26', 'status': 'VERIFIED', 'passed': '11', 'failed': '0', ...}, ...} = rows()
+
+tests\test_workspace_responsive_booking.py:218: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_workspace_responsive_booking.py::test_the_row_is_a_ci_witness_now_and_the_gate_reads_it_green
+1 failed, 62 passed in 400.69s (0:06:40)

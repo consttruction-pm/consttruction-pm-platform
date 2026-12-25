@@ -126,6 +126,12 @@ CI_CERTIFIABLE = [
     # Its sibling `activity-usage-v26` has been listed since batch 1, so the pair line 56 describes is now
     # both held to the boot path.
     "activity-usage-spreadsheet-top-v26",
+
+    # ADM-004o (line 1): the user-tier walk whose register row is booked from a CI artifact. The four rules
+    # are what make that artifact certifiable rather than decorative: the harness boots its own preview
+    # through witness-boot.mjs, stamps the field the verdict step reads, and writes its report under its own
+    # stem, so violations() measures empty for it here.
+    "adm004o-user-prefs-email-wizard-startup-v26",
 ]
 
 OWN_PREVIEW = re.compile(r"ensurePreview\(|startManagedRuntime")

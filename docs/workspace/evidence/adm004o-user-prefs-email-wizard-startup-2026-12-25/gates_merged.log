@@ -1,0 +1,15 @@
+$ node docs/qa/tools/v26-help-parity-audit/register-run-claims.mjs --check
+register 140 rows, 130 citations, 125 distinct runs, 44 rows cite no run, 0 cited runs absent from the map
+booked PARTIAL on a red run: tools005-summary-periods-v26
+14 claims, 0 rows refusing
+evidence 47 non-CI rows, 0 relocate, 23 resolve as written, 1 cite a directory, 23 phrase-only against a baseline of 23, 0 unresolvable, 0 ambiguous
+EXIT=0
+
+$ line5-closure-census.mjs
+census keyboard=136 ({"VERIFIED":97,"BLOCKED":10,"DOCUMENTED DIVERGENCE":29}) context=193 ({"VERIFIED":180,"BLOCKED":9,"DOCUMENTED DIVERGENCE":4}) search=52 ({"VERIFIED":44,"DOCUMENTED DIVERGENCE":8})
+census toolbar=139 ({"MATCH":84,"ENTERPRISE_SCOPE":6,"PARTIAL":27,"GAP":16,"DOCUMENTED_DIVERGENCE":5,"P6_DESKTOP_ONLY":1}) register=140 rows, line-5 verified=29 partial=1 zero-scenario=2
+GREEN: line 5's four ledgers and its witness rows are in the closed dispositions this census pins
+EXIT=0
+$ node docs/qa/tools/v26-help-parity-audit/build-help-coverage-matrix.mjs --check
+coverage ledger matches its inputs: 974 Help topics.
+EXIT=0

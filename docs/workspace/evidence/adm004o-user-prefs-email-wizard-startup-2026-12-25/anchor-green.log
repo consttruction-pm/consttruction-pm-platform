@@ -1,0 +1,14 @@
+✔ every control the live preference panels read is routed to the repaint (15.6404ms)
+✔ the route is a name list, not a blanket yes (0.678ms)
+✔ both preference repaint call sites in the shell are guarded by the shared predicate (16.9782ms)
+✔ the preference route closes the dialog before the render that would reopen it (0.7813ms)
+✔ the tripwire fires on the regression it exists to catch (5.0168ms)
+✔ this header's harness anchor still lands on the timeout it quotes (4.7052ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2299.8305
