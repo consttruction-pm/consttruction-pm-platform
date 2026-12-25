@@ -1,0 +1,182 @@
+$ node register-run-claims.mjs --control
+{
+  "ok": true,
+  "unguarded": [],
+  "unfixed": [],
+  "results": [
+    {
+      "claim": "clean-fixture",
+      "want": [],
+      "seen": [],
+      "flipped": true
+    },
+    {
+      "claim": "ci-claim-unrunned",
+      "want": [
+        "ci-claim-unrunned"
+      ],
+      "seen": [
+        "ci-claim-unrunned"
+      ],
+      "flipped": true
+    },
+    {
+      "claim": "primary-run-missing",
+      "want": [
+        "primary-run-missing"
+      ],
+      "seen": [
+        "primary-run-missing"
+      ],
+      "flipped": true
+    },
+    {
+      "claim": "cited-run-missing",
+      "want": [
+        "cited-run-missing"
+      ],
+      "seen": [
+        "cited-run-missing"
+      ],
+      "flipped": true
+    },
+    {
+      "claim": "primary-run-not-green",
+      "want": [
+        "primary-run-not-green",
+        "red-run-undisclosed"
+      ],
+      "seen": [
+        "primary-run-not-green",
+        "red-run-undisclosed"
+      ],
+      "flipped": true
+    },
+    {
+      "claim": "red-run-undisclosed",
+      "want": [
+        "primary-run-not-green",
+        "red-run-undisclosed"
+      ],
+      "seen": [
+        "primary-run-not-green",
+        "red-run-undisclosed"
+      ],
+      "flipped": true
+    },
+    {
+      "claim": "harness-drifted-from-cited-head",
+      "want": [
+        "harness-drifted-from-cited-head",
+        "primary-run-not-green"
+      ],
+      "seen": [
+        "harness-drifted-from-cited-head",
+        "primary-run-not-green"
+      ],
+      "flipped": true
+    },
+    {
+      "claim": "harvest-claim-unreadable",
+      "want": [
+        "harvest-claim-unreadable",
+        "primary-run-not-green"
+      ],
+      "seen": [
+        "harvest-claim-unreadable",
+        "primary-run-not-green"
+      ],
+      "flipped": true
+    },
+    {
+      "claim": "harvest-exception-holds",
+      "want": [],
+      "seen": [],
+      "flipped": true
+    },
+    {
+      "claim": "partial-reason-missing",
+      "want": [
+        "partial-reason-missing"
+      ],
+      "seen": [
+        "partial-reason-missing"
+      ],
+      "flipped": true
+    },
+    {
+      "claim": "verified-with-failures",
+      "want": [
+        "verified-with-failures"
+      ],
+      "seen": [
+        "verified-with-failures"
+      ],
+      "flipped": true
+    },
+    {
+      "claim": "evidence-citation-unresolvable",
+      "want": [
+        "evidence-citation-unresolvable"
+      ],
+      "seen": [
+        "evidence-citation-unresolvable"
+      ],
+      "flipped": true
+    },
+    {
+      "claim": "evidence-citation-ambiguous",
+      "want": [
+        "evidence-citation-ambiguous"
+      ],
+      "seen": [
+        "evidence-citation-ambiguous"
+      ],
+      "flipped": true
+    },
+    {
+      "claim": "evidence-phrase-only-grew",
+      "want": [
+        "evidence-phrase-only-grew"
+      ],
+      "seen": [
+        "evidence-phrase-only-grew"
+      ],
+      "flipped": true
+    },
+    {
+      "claim": "evidence-baseline-stale",
+      "want": [
+        "evidence-baseline-stale"
+      ],
+      "seen": [
+        "evidence-baseline-stale"
+      ],
+      "flipped": true
+    },
+    {
+      "claim": "evidence-baseline-missing",
+      "want": [
+        "evidence-baseline-missing"
+      ],
+      "seen": [
+        "evidence-baseline-missing"
+      ],
+      "flipped": true
+    },
+    {
+      "claim": "evidence-exception-holds",
+      "want": [],
+      "seen": [],
+      "flipped": true
+    }
+  ],
+  "claims": 14
+}
+EXIT=0
+
+$ node line5-closure-census.mjs
+census keyboard=136 ({"VERIFIED":97,"BLOCKED":10,"DOCUMENTED DIVERGENCE":29}) context=193 ({"VERIFIED":180,"BLOCKED":9,"DOCUMENTED DIVERGENCE":4}) search=52 ({"VERIFIED":44,"DOCUMENTED DIVERGENCE":8})
+census toolbar=139 ({"MATCH":84,"ENTERPRISE_SCOPE":6,"PARTIAL":27,"GAP":16,"DOCUMENTED_DIVERGENCE":5,"P6_DESKTOP_ONLY":1}) register=140 rows, line-5 verified=29 partial=1 zero-scenario=2
+GREEN: line 5's four ledgers and its witness rows are in the closed dispositions this census pins
+EXIT=0

@@ -42,7 +42,10 @@ GREEN = "51713107562"
 CARRY = [
     "unit-brief.md", "pr_body.md", "pr_body_new.md", "make_bundle.py",
     "commit-msg.txt", "commit-msg2.txt", "commit-msg3.txt", "merge-msg.txt", "merge-msg2.txt",
-    "merge-msg3.txt", "merge-msg4.txt",
+    "merge-msg3.txt", "merge-msg4.txt", "merge-msg5.txt", "merge-msg6.txt", "commit-msg-keymat.txt",
+    "resolve_guard_conflict.py", "prove_merge2.py",
+    "gates_merge2.log", "gates_merge2_identity.log", "harness_selectors_merge2.log",
+    "pin_cites_merge2.log", "pytest_merged8_move2.txt", "keymat_legs.log",
     "fetch_ci.py", "read_marks.py", "header_walk.py", "wait_run.sh",
     "probe.mjs", "probe_routes.py", "probe2.py", "probe3.py", "probe4.py", "probe5.py", "probe6.py",
     "probe7.py", "patch_harness3.py",

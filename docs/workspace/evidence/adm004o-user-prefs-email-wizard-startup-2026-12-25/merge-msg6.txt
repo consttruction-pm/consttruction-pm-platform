@@ -1,0 +1,17 @@
+Merge origin/main into enterprise/adm-004o-user-prefs-email-wizard-startup (third move)
+
+main advanced once more while this merge was being gated: `dc20863bd` (HS-023r98, #2827 - row 98's landing
+booked from its own squash, and its CI-witness clause attributed to the head that required it). Line 4 owns
+that prose, so nothing here negotiates it.
+
+One file moved, and the merge took it whole: `docs/deploy/PRODUCTION_VERCEL.md` is staged as main's blob
+`6a3293f60` - index and `origin/main` hash equal, and `git diff --cached --name-only` lists no second path.
+This branch never touched that file (empty diff against the merge base `424adfa55`), so carrying it verbatim
+is the only correct resolution, and the previous merge's tree held it at `4e31187a0` because main had moved
+again after the fetch that merge was cut from.
+
+No gate reran for this commit: none of them reads that file, and the figures recorded for `cda6f752d` -
+census GREEN over 140 rows, coverage `--check` clean over 974 topics, run-claims `--check`/`--control` exit 0,
+harness-selectors 60/60, identity 38/38 and 9/9, typecheck clean, both cite pinners ok with their plants
+firing, and 76 pytest passes over the eight booking/guard files - stand for this tree's code and registers
+unchanged.

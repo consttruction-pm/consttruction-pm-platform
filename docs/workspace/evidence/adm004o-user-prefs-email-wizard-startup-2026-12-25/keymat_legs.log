@@ -1,0 +1,23 @@
+key-matrix repro legs re-run locally on the regenerated head d83bcb340.
+The red reading they replaced is quoted in Actions run 51732388986 (head 9afa99ea5): CHECK RESULT RED
+written=0 compared=3 eol_only=0, both matrix artefacts differing at K115 by a uniform +34 in
+workspace-desktop-shell.ts cites, and overrides premise moved 0 on main vs 3 here.
+
+ "RESOLVED_BY_CB18 — was BLOCKED (BLOCKED_MISSING_SURFACE + KEY_REASSIGNED). The premise was CUBI's own catalogue, not a missing Help reference": 1,
+ "RESOLVED_BY_TOOLS002 — The row stayed BLOCKED while there was no automatic reorganization to disable. TOOLS-002 shipped it": 1,
+ "KEY_REASSIGNED": 1,
+ "DIVERGENCE_BY_DECISION — Ctrl+Alt+F1 would open Oracle's site; CUBI's Help surface is the product's own documentation page, which Local Help reaches. — cite": 1
+}
+coverage: menus 7, menu items 373, cascades 89, reach 22, context 14, search rows 72, runtime catalogue rows 33
+CHECK NOTE eol_only docs/workspace/evidence/v26-keyboard-parity-2026-12-01/key-audit-v26/search-matrix.tsv - committed as LF, checked out with 73 CRLF endings (4524B on disk vs 4451B committed); normalisation, not drift
+CHECK RESULT GREEN written=0 compared=3 eol_only=1
+CHECK_EXIT=0
+
+node docs/qa/tools/v26-help-parity-audit/line5-closure-census.mjs
+census toolbar=139 ({"MATCH":84,"ENTERPRISE_SCOPE":6,"PARTIAL":27,"GAP":16,"DOCUMENTED_DIVERGENCE":5,"P6_DESKTOP_ONLY":1}) register=140 rows, line-5 verified=29 partial=1 zero-scenario=2
+GREEN: line 5's four ledgers and its witness rows are in the closed dispositions this census pins
+CENSUS_EXIT=0
+
+LINE5_CENSUS_CONTROL=1 node line5-closure-census.mjs
+CONTROL PASS: all 6 planted falsifications were refused
+CONTROL_EXIT=0

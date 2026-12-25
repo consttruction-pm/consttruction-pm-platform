@@ -1,8 +1,10 @@
 # ADM-004o evidence bundle — the user tier of the User Preferences dialog, witnessed in a served browser
 
 Branch `enterprise/adm-004o-user-prefs-email-wizard-startup`, PR #2817, cut from main `2fe1a78e4` and merged
-to `424adfa55` (HS-022) in commit `2630a161b`. It books four places, and every figure in them comes out of a
-file in this directory:
+with main three times over its life — `424adfa55` (HS-022), `769dcc66f` (#2824 + #2825) and `dc20863bd`
+(#2827). Those merge commits are branch-local and a squash landing retires them, so nothing below leans on
+one: the durable identifiers are main heads, Actions run ids, and the artifacts retained here. It books four
+places, and every figure in them comes out of a file in this directory:
 
 - register row `adm004o-user-prefs-email-wizard-startup-v26` in `docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv`
   — VERIFIED, 6 / 0, `6+0-6`, evidence `github-actions run 51713107562 (line5-browser-witness)`, root_cause
@@ -81,9 +83,11 @@ residual rather than changed here.
 | `fix_row_position.py`, `fix_corpus_cite.py`, `fix_row116_cite.py` | move the change-log row below the table separator; qualify the contested corpus cite; repair the bare span that continued the wrong module |
 | `pin_cites.py`, `pin_booked_cites.py` | span-check every `path:line` in the shipped code comments, and then in the four booked passages (77 lines: 20 code cites, 2 located doc/corpus cites, 17 bare continuations, 0 unresolved) |
 | `resolve_union.py`, `resolve_runmap.py`, `repin_evidence_kinds.py` | prove the merge of `register-run-claims.json` as a set relation, re-capture the map, and re-pin `register-evidence-kinds.json` from the live census |
+| `resolve_guard_conflict.py`, `prove_merge2.py` | strip the second merge's append-append conflict in `harness-selectors.test.mjs` only after proving no side's line is lost and none was invented, then audit every file main changed since the base as carried, unioned, or left behind |
 | `probe*.py`, `header_walk.py` | the read-only served probes that turned the fall-through, the tab-painting rule and the route census into measured facts |
 | `frames-index.txt`, `digests.txt`, `make_bundle.py` | sha256 + byte count of every screenshot in each retained run artifact and of every file here; `.gitattributes` (`* -text`) keeps the digests meaningful, and the assembler refuses to finish on an incomplete source or a booked name with no carrier |
 | `gates_merged.log`, `pin_booked_cites.log`, `pytest_merged8.txt`, `typecheck-2.log` | the merged tree's own gate transcripts: run-claim `--check` exit 0, census GREEN over 140 ledger rows, coverage `--check` clean over 974 topics, the booked-prose scan with its 8 falsifications firing, and 76 pytest passes |
+| `gates_merge2.log`, `gates_merge2_identity.log`, `harness_selectors_merge2.log`, `pin_cites_merge2.log`, `pytest_merged8_move2.txt`, `keymat_legs.log` | the same instruments on the second merged tree (60/60 guard suite, 38/38 and 9/9 identity, clean typecheck, 76 pytest passes in 3:47), plus the keyboard-matrix repro legs re-run after this branch's own shell edit is repaired |
 
 ## Gates
 
@@ -91,7 +95,7 @@ On the booked head `d192c9710`: `harness-selectors` 59/59, `witness-teardown` 14
 `workspace-preference-live-wiring` 6/6 (`npx --yes tsx --test`), `workspace-user-preferences` 17/17,
 `workspace-create-wizard` 13/13, typecheck clean.
 
-On the merged tree `2630a161b`: `line5-closure-census` GREEN over 140 ledger rows,
+On the first merged tree (main `424adfa55` inside): `line5-closure-census` GREEN over 140 ledger rows,
 `build-help-coverage-matrix.mjs --check` clean over 974 topics, `register-run-claims.mjs --check` and
 `--control` exit 0, and `pytest -q` over `test_e2e_harness_register_census`, `test_help_coverage_matrix_check`,
 `test_register_evidence_citations`, `test_register_run_claim_gate`, `test_witness_ci_boot_contract`,
@@ -101,6 +105,37 @@ On the merged tree `2630a161b`: `line5-closure-census` GREEN over 140 ledger row
 One leg needed a repeat: `witness-teardown` answered 13/14 on its first merged-tree run, next to an
 `gh api` fetch on a 2-core host, and 14/14 on the two runs after it. That is recorded as contention, not
 as a passing retry.
+
+main then moved three more times under the branch (`4e31187a0` #2824, `769dcc66f` #2825, `dc20863bd`
+#2827), and every gate above was re-read on the merged tree rather than carried: `harness-selectors`
+60/60 — 59 from this head plus line 4's row-98 guard, both names present at
+`apps/web/e2e/harness-selectors.test.mjs:2592` and `:2649` — `identity-source` 38/38,
+`identity-environments` 9/9, typecheck clean, `register-run-claims --check`/`--control` exit 0 over
+`140 rows, 129 citations, 125 distinct runs, 0 cited runs absent from the map`, census GREEN over the
+same 140 rows, coverage `--check` clean over 974 topics, `pin_cites` ok over 46 code cites with 9
+planted negatives firing, `pin_booked_cites` ok over 77 booked lines with 8 plants firing, and the eight
+pytest files at **76 passed / 0 failed in 3:47**. `prove_merge2.py` reads the merge as a relation: of the
+17 files main changed since the base `424adfa55`, 14 are byte-identical to main, 3 are documented unions
+(the guard suite, the ledger, the run-claim map), and 0 were left behind; `register-evidence-kinds.json`
+needed no second re-pin because the live census still reads `rows 140 / ci 93`.
+
+## The one red tracked leg was this branch's own doing
+
+`Line 5 keyboard matrix reproducibility` (`repro`) went red on Actions run 51732388986 while main's push of the
+same workflow was green. The cause is here, not in line 5's instrument: ADM-004o adds 104 lines to
+`apps/web/src/workspace-desktop-shell.ts` above the shortcut catalogue, so every generated cite below it
+moves by a uniform +34 (the generated cell reads `shortcut.new (…workspace-desktop-shell.ts:2503)` where a clean regeneration writes `:2537`). That is 19 rows of K115–K136 in both
+`docs/qa/CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.tsv` and the `.md`, with no line-count or byte-count
+change and no verdict moving. It was repaired by the tool's own generate path, not by editing the
+register: `--check` then reads `CHECK RESULT GREEN written=0 compared=3`, the census reads GREEN over 140
+register rows, and its control leg reads `CONTROL PASS: all 6 planted falsifications were refused`
+(`keymat_legs.log`).
+
+What is *not* repaired here is line 5's to decide: main reads `overrides: … premise moved 0` and this
+head reads `premise moved 3`, because `key-matrix-overrides.tsv` pins three dispositions (K130, K133,
+K134) by a fingerprint of a span in the file this unit moved. Re-capturing authored evidence against a
+different tree is that line's booking, so those rows are left exactly as they were and the number is
+recorded here instead.
 
 ## Not claimed
 

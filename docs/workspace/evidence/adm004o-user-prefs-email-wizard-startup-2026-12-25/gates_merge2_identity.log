@@ -1,0 +1,12 @@
+== identity-source.test.mjs
+ℹ tests 38
+ℹ pass 38
+ℹ fail 0
+EXIT=0
+== identity-environments.test.ts
+ℹ tests 9
+ℹ pass 9
+ℹ fail 0
+EXIT=0
+== typecheck
+TYPECHECK_EXIT=0
