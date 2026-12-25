@@ -167,13 +167,45 @@ def test_a_verified_row_on_a_drifted_harness_refuses(tmp_path):
     assert "primary-run-not-green" in refused[0]
 
 
+# The premise this falsification needs is a booking that rests on a leg which went red. It is read from the register
+# by property while any such row exists, and planted from measured history when none does: row 98's re-score on
+# 2026-12-25 (`tools005-summary-periods-v26` -> `VERIFIED 9+0-9` on run 51710848652) closed the last live one, exactly
+# the way HS-017's `chart-box-v26` re-booking aged the test below it. The claim being falsified lives in `judgeRow`'s
+# VERIFIED branch, so an emptied class is a reason to plant the premise, not a reason to drop the guard.
+PLANTED_PARTIAL = {
+    "spec": "tools005-summary-periods-v26",
+    "passed": "1",
+    "failed": "2",
+    "scenarios": "1+2-3",
+    "evidence_source": "github-actions run 51484082146 (line5-browser-witness)",
+    "batch": "3/3",
+    "isolated": "3/3",
+    "root_cause": "needs-review:options-save-click-sends-no-request",
+    "note": (
+        "Scenario conversion witnessed in CI on 78de3204c: 3 scenarios, 1 pass / 2 fail, and the leg booked here is "
+        "run 51484082146, which ended red; the retained artifact for that run is harvested rather than restated, so a "
+        "reader can open what this row scores. Two fresh line-5 legs (runs 51478989663, 51484082146) agree on the "
+        "reason: the Options tab's Save click sends no request at all, the harness times out in waitFor, and the "
+        "harness on 78de3204c is byte-identical to the one those runs executed."
+    ),
+    "first_failure": "S2: Error: WAIT_TIMEOUT: preference save past revision 0",
+}
+PLANTED_PRIMARY = "51484082146"
+# Both ids stay named in the planted note, so both must be resolvable: 51478989663 is the first red leg, 51484082146
+# the one the row books. Their tested head is 78de3204c, which predates the Save referee.
+PLANTED_RED_RUNS = {
+    run_id: "78de3204c1dd6ee749e9811f065a89dd4aea2b9d" for run_id in (PLANTED_PRIMARY, "51478989663")
+}
+
+
 def _partial_row_on_a_red_run():
     """Find the live row this falsification needs by property, not by name: PARTIAL, primary run not green.
 
     HS-017 moved `print-letters-v26` out of this class when S3's stale absences were rewritten and the row was
     re-booked `VERIFIED 8+0-8` on run 51490654980, so the target is read from the register and the map instead of
     hard-coded. The disclosure the test falsifies is a property of a booking, not one spec's history, and this is what
-    keeps it testable while any row is still booked PARTIAL on a leg that went red.
+    keeps it testable while any row is still booked PARTIAL on a leg that went red. When none is, `_red_run_fixture`
+    plants `PLANTED_PARTIAL` against a map that says the leg failed.
     """
     runs = json.loads(RUN_MAP.read_text(encoding="utf-8"))["runs"]
     for row in read_rows(REGISTER):
@@ -186,32 +218,79 @@ def _partial_row_on_a_red_run():
     return None, None
 
 
-def test_a_note_that_stops_naming_its_red_run_refuses(tmp_path):
-    """The disclosure is the exception; remove the red run id from a row and VERIFIED has to be refused."""
+def _red_run_fixture(tmp_path):
+    """(row, primary run id, --runs path or None): the live booking when one exists, the planted pair when none does.
+
+    The returned map is None on the live path because the landed `register-run-claims.json` already resolves that run;
+    the planted path carries its own so the falsification cannot age out again the next time a row is re-witnessed.
+    """
     target, primary = _partial_row_on_a_red_run()
-    assert target, (
-        "no PARTIAL row rests on a red run any more - every such leg has been re-witnessed green, so this "
-        "falsification needs a planted row; the claim lives in judgeRow's VERIFIED branch"
+    if target is not None:
+        return target, primary, None
+    row = next(entry for entry in read_rows(REGISTER) if entry["spec"] == PLANTED_PARTIAL["spec"])
+    row.update(PLANTED_PARTIAL)
+    row["status"] = "PARTIAL"
+    run_file = tmp_path / "red-run-map.json"
+    run_file.write_text(
+        json.dumps(
+            {
+                "captured_at": "2026-12-25T00:00:00Z",
+                "runs": {
+                    run_id: {"status": "completed", "conclusion": "failure", "head_sha": head_sha}
+                    for run_id, head_sha in PLANTED_RED_RUNS.items()
+                },
+            },
+            indent=2,
+        )
+        + "\n",
+        encoding="utf-8",
     )
+    return row, PLANTED_PRIMARY, run_file
+
+
+def test_a_note_that_stops_naming_its_red_run_refuses(tmp_path):
+    """The disclosure is the exception; remove the red run id from a row and VERIFIED has to be refused.
+
+    Both halves run on a one-row fixture rather than on the landed register, which `test_register_as_landed_passes_the_gate`
+    judges on its own: the first books the row honestly as PARTIAL on a red leg and requires the census to pass while
+    naming that row in the disclosed class, the second calls the same row VERIFIED with the leg written out of its note
+    and requires the refusal. Asserting the whole line rather than a bare substring keeps the check honest about the
+    other claims the row may also trip.
+    """
+    target, primary, run_file = _red_run_fixture(tmp_path)
     spec = target["spec"]
-    proc = run_gate("--check", "--register", str(REGISTER))
+    fixture = tmp_path / "register.tsv"
+    write_rows(fixture, [target])
+    # A one-row fixture cannot match the register-wide phrase-only baseline the census pins, so the census is pointed at
+    # a baseline describing the fixture: empty, because the single row books a CI run and the evidence half skips those
+    # by design. Left to the committed baseline the fixture would refuse on `evidence-baseline-stale` for a reason that
+    # has nothing to do with the disclosure under test.
+    kinds = tmp_path / "evidence-kinds.json"
+    kinds.write_text(
+        json.dumps({"captured_at": "2026-12-25T00:00:00Z", "phrase_only_specs": []}, indent=2) + "\n", encoding="utf-8"
+    )
+    args = ["--check", "--register", str(fixture), "--evidence-baseline", str(kinds)]
+    if run_file is not None:
+        args += ["--runs", str(run_file)]
+    proc = run_gate(*args)
     assert proc.returncode == 0, proc.stdout + proc.stderr
-    # As booked, PARTIAL is honest: the census passes and the row is listed in the disclosed-red class. The line names
-    # every row in that class, so the assertion reads the line rather than an exact substring.
+    # As booked, PARTIAL is honest: the census passes and the row is listed in the disclosed-red class, which is the
+    # line that names every row in that class rather than only this one.
     booked = [line for line in proc.stdout.splitlines() if line.startswith("booked PARTIAL on a red run:")]
     assert booked and spec in booked[0], proc.stdout
-    rows = read_rows(REGISTER)
-    row = next(r for r in rows if r["spec"] == spec)
-    row["status"] = "VERIFIED"
-    row["failed"] = "0"
-    row["note"] = "Browser witness recorded the leg; the red reason here was written down elsewhere."
-    assert primary not in row["note"], "the falsification has to remove the leg the row actually rests on"
-    fixture = tmp_path / "register.tsv"
-    write_rows(fixture, rows)
-    proc = run_gate("--check", "--register", str(fixture))
+    assert "0 rows refusing" in proc.stdout, proc.stdout
+    target["status"] = "VERIFIED"
+    target["failed"] = "0"
+    target["note"] = "Browser witness recorded the leg; the red reason here was written down elsewhere."
+    assert primary not in target["note"], "the falsification has to remove the leg the row actually rests on"
+    write_rows(fixture, [target])
+    proc = run_gate(*args, str(fixture))
     assert proc.returncode == 1, proc.stdout + proc.stderr
-    assert "red-run-undisclosed" in proc.stdout and spec in proc.stdout, proc.stdout
-    assert "primary-run-not-green" in proc.stdout, proc.stdout
+    refused = [line for line in proc.stdout.splitlines() if line.startswith(f"  {spec} ")]
+    assert refused, proc.stdout
+    assert "red-run-undisclosed" in refused[0], refused[0]
+    assert "primary-run-not-green" in refused[0], refused[0]
+    assert "1 rows refusing" in proc.stdout, proc.stdout
 
 
 def test_both_flag_spellings_run_the_mode_they_name(tmp_path):
