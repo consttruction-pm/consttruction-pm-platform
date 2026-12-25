@@ -2954,3 +2954,147 @@ test("row 100's visual walk keeps six stamped cells, its boot-contract membershi
     throw new Error("the attribute scan cannot see a selector the served tree never defines");
   }
 });
+
+// --- HS-027: row 36's dialog walk (e2e/dialog-open-state-v26.mjs) -------------------------------
+//
+// The row books `PARTIAL 0+1-1` on `1: ASSERTION_FAILED: dialog.resource-codes: no element bound to the
+// command`, and because the harness seals on the first refusal the other nine scenarios never run. The
+// ledger called that a workspace-shell finding; measured against the sources it is this harness's own
+// premise. Seven of the eight ids the walk clicks are bound by a `command: "…"` row inside
+// workspace-desktop-shell.ts, so the menubar markup carries them whether or not a menu is open and
+// whether or not anything is displayed. `dialog.resource-codes` is not: its only binding is the
+// Dictionaries toolbar Resource Codes row (workspace-toolbar-registry.ts:480 ends in
+// run("dialog.resource-codes"), and workspace-toolbar-view.ts:88 paints that target as the button
+// data-desktop-command), and Help v26 prints of that toolbar "By default, this toolbar is not
+// displayed" (docs/reference/help/engineering-v26/pages.txt:4300, the section opening at :4296) - shipped as
+// CB-62b's
+// `defaultVisible: false` on the family at workspace-toolbar-registry.ts:68. So no element could ever
+// answer that click on a first-run workspace: the witness has to take the operator step Help documents
+// (View > Toolbars, pages.txt:2341-2345) before the command is bound at all.
+//
+// This section is the class guard: every command the walk clicks is either bound by a shipped menu row
+// or declares the rail family that binds it, and a declared family must really be hidden by the shipped
+// default, really paint a row running that command, and really be displayed by the harness own code.
+// The four negative controls keep the guard from rotting back into the assumption that broke the row.
+
+const dialogWalkPath = join(webRoot, "e2e", "dialog-open-state-v26.mjs");
+const toolbarRegistryPath = join(webRoot, "src", "workspace-toolbar-registry.ts");
+const desktopShellPath = join(webRoot, "src", "workspace-desktop-shell.ts");
+const dialogWalk = readFileSync(dialogWalkPath, "utf8");
+const toolbarRegistry = readFileSync(toolbarRegistryPath, "utf8");
+const desktopShell = readFileSync(desktopShellPath, "utf8");
+
+/** The WINDOWS table read as source: command, dialog key, and the toolbar it must display first. */
+function walkTable(source) {
+  const start = source.indexOf("const WINDOWS = [");
+  if (start < 0) throw new Error("the dialog walk no longer declares a WINDOWS table");
+  const body = source.slice(start, source.indexOf("];", start));
+  return [...body.matchAll(/\{\s*command:\s*"([^"]+)"\s*,\s*dialog:\s*"([^"]+)"\s*(?:,\s*toolbar:\s*"([^"]+)")?\s*\}/g)]
+    .map((m) => ({ command: m[1], dialog: m[2], toolbar: m[3] ?? null }));
+}
+
+/** Command ids the menubar binds on its own rows and shortcuts, independent of any displayed toolbar. */
+function menuBoundCommands(source) {
+  return new Set([...source.matchAll(/command:\s*"(dialog\.[a-z0-9-]+)"/g)].map((m) => m[1]));
+}
+
+/** Rail families the shipped registry hides until the operator displays them (CB-62b lists five). */
+function hiddenFamilies(source) {
+  const out = new Set();
+  for (const line of source.split("\n")) {
+    const id = line.match(/\{\s*id:\s*"([a-z0-9-]+)"/)?.[1];
+    if (id && line.includes("defaultVisible: false")) out.add(id);
+  }
+  return out;
+}
+
+/** Rail families that paint a row whose action runs `command`, mapped to that row's registry id. */
+function familiesBindingCommand(source, command) {
+  const out = new Map();
+  const needle = `run("${command}")`;
+  for (let at = source.indexOf(needle); at !== -1; at = source.indexOf(needle, at + 1)) {
+    const start = source.lastIndexOf("cmd(", at);
+    if (start < 0) continue;
+    const call = source.slice(start, at + needle.length);
+    const families = call.match(/\[\s*([^\]]*?)\s*\]\s*,\s*run\(/);
+    if (!families) continue;
+    const rowId = call.match(/cmd\(\s*"([^"]+)"/)?.[1] ?? "";
+    for (const family of [...families[1].matchAll(/"([^"]+)"/g)].map((m) => m[1])) out.set(family, rowId);
+  }
+  return out;
+}
+
+/** Every way this walk could click something the served tree never binds. */
+function walkProblems(source) {
+  const menuBound = menuBoundCommands(desktopShell);
+  const hidden = hiddenFamilies(toolbarRegistry);
+  const problems = [];
+  for (const entry of walkTable(source)) {
+    const bound = menuBound.has(entry.command);
+    if (!entry.toolbar) {
+      if (!bound) problems.push(`${entry.command}: bound by no menu row, so only a toolbar binds it - the entry must declare that family`);
+      continue;
+    }
+    if (bound) problems.push(`${entry.command}: a menu row binds it as well, so the declared ${entry.toolbar} show step is dead weight that proves nothing`);
+    if (!hidden.has(entry.toolbar)) problems.push(`${entry.command}: ${entry.toolbar} is not a family the shipped registry hides by default, so displaying it is not the step this command needs`);
+    if (!familiesBindingCommand(toolbarRegistry, entry.command).has(entry.toolbar)) problems.push(`${entry.command}: the ${entry.toolbar} family paints no rail row whose action runs it`);
+    if (!source.includes('[data-desktop-submenu-popup="view.toolbars"] [data-desktop-item="view.rail-toolbar-${familyId}"]')) {
+      problems.push(`${entry.command}: the walk declares ${entry.toolbar} but ticks no View > Toolbars flyout row keyed by the family it is shown`);
+    }
+  }
+  if (!/for \(const \{ command, dialog, toolbar \} of WINDOWS\)/.test(source)) {
+    problems.push("scenario 1 no longer reads the toolbar field out of the WINDOWS entries, so a declaration would go unread");
+  }
+  if (!source.includes("await showToolbar(page, toolbar, command)")) {
+    problems.push("the walk declares toolbars but never displays one before openWindow");
+  }
+  return problems;
+}
+
+test("row 36 dialog walk clicks only commands the served tree binds, or shows the toolbar that binds them", () => {
+  const table = walkTable(dialogWalk);
+  if (table.length !== 8) throw new Error(`the WINDOWS scan looks broken: ${table.length} entries, expected the eight dialog families`);
+  if (menuBoundCommands(desktopShell).size < 5) throw new Error(`the menu binding scan looks broken: ${menuBoundCommands(desktopShell).size} ids`);
+  if (hiddenFamilies(toolbarRegistry).size < 5) throw new Error(`the hidden-family scan looks broken: ${hiddenFamilies(toolbarRegistry).size} families`);
+  const declared = table.filter((entry) => entry.toolbar).map((entry) => `${entry.command}=${entry.toolbar}`);
+  if (declared.length !== 1 || declared[0] !== "dialog.resource-codes=dictionaries") {
+    throw new Error(`the walk toolbar declarations moved off the measured shape: ${JSON.stringify(declared)}`);
+  }
+  const problems = walkProblems(dialogWalk);
+  if (problems.length) {
+    throw new Error(`${problems.length} dialog-walk binding(s) the served tree cannot answer:\n${problems.map((p) => `  ${p}`).join("\n")}`);
+  }
+
+  // Control one: the exact shape that booked row 36 red - the entry clicks a toolbar-only command
+  // without declaring the family. Removing the declaration has to redden this guard.
+  const undeclared = dialogWalk.replace(
+    '{ command: "dialog.resource-codes", dialog: "resource-codes", toolbar: "dictionaries" }',
+    '{ command: "dialog.resource-codes", dialog: "resource-codes" }',
+  );
+  if (undeclared === dialogWalk) throw new Error("the undeclared-toolbar control no longer matches the walk");
+  if (!walkProblems(undeclared).some((p) => p.includes("must declare that family"))) {
+    throw new Error("a walk that clicks dialog.resource-codes with no toolbar declared still passes this guard");
+  }
+
+  // Control two: a family that is not hidden by default cannot be the reason a command is unbound.
+  const wrongFamily = dialogWalk.replace('toolbar: "dictionaries"', 'toolbar: "tools"');
+  if (wrongFamily === dialogWalk) throw new Error("the wrong-family control no longer matches the walk");
+  if (!walkProblems(wrongFamily).some((p) => p.includes("not a family the shipped registry hides"))) {
+    throw new Error("declaring an always-visible family as the show step still passes this guard");
+  }
+
+  // Control three: a menu-bound command must not smuggle in a show step, which would let the witness
+  // pass on a state no operator had to reach.
+  const extraStep = dialogWalk.replace('{ command: "dialog.summarize", dialog: "summarize" }', '{ command: "dialog.summarize", dialog: "summarize", toolbar: "find" }');
+  if (extraStep === dialogWalk) throw new Error("the dead-weight control no longer matches the walk");
+  if (!walkProblems(extraStep).some((p) => p.includes("dead weight"))) {
+    throw new Error("a show step on a menu-bound command still passes this guard");
+  }
+
+  // Control four: a command id the sources never run is dead, whatever the entry declares.
+  const invented = dialogWalk.replace('{ command: "dialog.resource-codes", dialog: "resource-codes"', '{ command: "dialog.resource-codes-absent", dialog: "resource-codes"');
+  if (invented === dialogWalk) throw new Error("the invented-command control no longer matches the walk");
+  if (!walkProblems(invented).some((p) => p.includes("paints no rail row"))) {
+    throw new Error("a command id no rail row runs still passes this guard");
+  }
+});
