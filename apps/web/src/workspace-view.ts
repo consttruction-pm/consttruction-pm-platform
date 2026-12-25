@@ -1,6 +1,6 @@
 import type { WorkspaceActivityGroupLevel, WorkspaceActivityRow, WorkspaceCalendarMode, WorkspaceCellValue, WorkspaceMenuKey, WorkspaceColumn, WorkspaceColumnDataType, WorkspaceGanttScale, WorkspaceProjectCalendar, WorkspaceRelationshipRow, WorkspaceRelationshipType, WorkspaceState, WorkspaceWbsMilestone } from "./workspace-model.js";
 import { computeNextActivityId } from "./activity-id.js";
-import { selectedActivityIdList, toWorkspaceColumnDataType } from "./workspace-model.js";
+import { isSpotlightedActivity, selectedActivityIdList, spotlightWindow, toWorkspaceColumnDataType } from "./workspace-model.js";
 import { dissolveRefusal } from "./activity-dissolve.js";
 import { RELATIONSHIP_LAG_FOLLOW_PROJECT, RELATIONSHIP_LAG_LABELS, RELATIONSHIP_LAG_OPTIONS } from "./relationship-lag.js";
 import { resolvePageSetupPrint, resolvePageSetupTimescaleWindow, type PageSetup, type PageSetupPrintKey, type PageSetupTimescaleWindow } from "./workspace-page-setup.js";
@@ -1110,6 +1110,80 @@ function beginGanttAxisDrag(container: HTMLElement, event: PointerEvent, kind: "
   window.addEventListener("pointercancel", stop);
 }
 
+/**
+ * CB-69 - Help Ch.6's second spotlight gesture, "To increase/decrease the area between the previous data
+ * date and the new date by one or more timescale increments, drag the data date line in the Gantt Chart"
+ * (engineering pages.txt:15110-15112). The thing that is dragged here is the curtain's own new-data-date
+ * edge: CUBISITE's data date is a stored project field owned by the server, not a line the operator
+ * parks mid-chart, and Help's consequence for the drag ("P6 Professional turns off automatic scheduling",
+ * :15056-15059) has no counterpart in a product that never reschedules on its own. What the drag does
+ * change is the highlighted period, which is exactly what the sentence asks for.
+ *
+ * The measurement is the one `beginGanttAxisDrag` uses - the board's own `data-gantt-days` over the pixel
+ * width the chart actually got - so the gesture keeps its rate at any pane width or scale, and the result
+ * is rounded to whole increments because a fraction of the displayed timescale unit is not a band the
+ * chart can paint. Like the timescale drag, the listeners sit on `window`: every accepted step rerenders
+ * the section, so the element that carried the pointerdown is gone by the second move, and a release
+ * outside the pane must still end the gesture.
+ */
+function beginSpotlightSpanDrag(container: HTMLElement, event: PointerEvent): void {
+  const record = workspaceRenderRecords.get(container);
+  const handle = (event.target as HTMLElement | null)?.closest?.<HTMLElement>("[data-spotlight-resize]");
+  const board = handle?.closest<HTMLElement>(".cp-gantt-board");
+  const body = board?.querySelector<HTMLElement>(".cp-gantt-body");
+  if (!record || !handle || !board || !body) return;
+  event.preventDefault();
+  const renderedWidth = body.getBoundingClientRect?.().width ?? 0;
+  const totalDays = Number.parseFloat(board.dataset.ganttDays ?? "");
+  const incrementDays = Number.parseFloat(handle.dataset.spotlightIncrementDays ?? "");
+  const startSpan = Number.parseInt(handle.dataset.spotlightSpan ?? "", 10);
+  if (!(renderedWidth > 0) || !(totalDays > 0) || !(incrementDays > 0) || !Number.isFinite(startSpan)) return;
+  const daysPerPx = totalDays / renderedWidth;
+  const pointerId = event.pointerId;
+  const startX = event.clientX;
+  let lastSpan = startSpan;
+  let moved = false;
+  const liveBoard = (): HTMLElement => container.querySelector<HTMLElement>("#cp-gantt .cp-gantt-board") ?? board;
+  const setMarker = (value: boolean): void => {
+    const current = liveBoard();
+    if (value) current.dataset.ganttSpotlightDrag = "resize";
+    else delete current.dataset.ganttSpotlightDrag;
+    if (current !== board) delete board.dataset.ganttSpotlightDrag;
+  };
+  setMarker(true);
+  const send = (): void => {
+    const latest = workspaceRenderRecords.get(container);
+    if (!latest) return;
+    latest.options.onSpotlightSpanChange?.(lastSpan);
+  };
+  const move = (moveEvent: PointerEvent): void => {
+    if (moveEvent.pointerId !== pointerId) return;
+    const dx = moveEvent.clientX - startX;
+    if (Math.abs(dx) > 2) moved = true;
+    // The chart's time axis runs left-to-right in both locales, so rightward always means "the new data
+    // date sits later", which is a wider band; the sign must not flip with `dir`.
+    const next = Math.max(1, Math.round(startSpan + (dx * daysPerPx) / incrementDays));
+    if (next === lastSpan) return;
+    lastSpan = next;
+    send();
+    setMarker(true);
+  };
+  const stop = (stopEvent: PointerEvent): void => {
+    if (stopEvent.pointerId !== pointerId) return;
+    window.removeEventListener("pointermove", move);
+    window.removeEventListener("pointerup", stop);
+    window.removeEventListener("pointercancel", stop);
+    setMarker(false);
+    // A press without a drag is Help's click on the same line: it must not widen the band by rounding
+    // whatever sub-pixel jitter the pointer made, so an unmoved gesture writes nothing.
+    if (!moved) return;
+    send();
+  };
+  window.addEventListener("pointermove", move);
+  window.addEventListener("pointerup", stop);
+  window.addEventListener("pointercancel", stop);
+}
+
 /** Applies the presentation-only network zoom to the rendered SVG. */
 function applyNetworkZoom(section: HTMLElement, nextZoom: number): void {
   const svg = section.querySelector<SVGSVGElement>(".cp-network-svg");
@@ -1668,6 +1742,12 @@ function bindWorkspaceEvents(container: HTMLElement): void {
     const tabGroupTab = target?.closest?.<HTMLElement>("[data-tabgroup-tab]");
     if (tabGroupTab) {
       if (event.button === 0) beginTabGroupDrag(container, tabGroupTab, event, () => { tabGroupDragLanded = true; });
+      return;
+    }
+    // CB-69 — Help Ch.6 :15110-15112: the spotlighted period is widened by dragging, so the curtain's
+    // new-data-date edge takes the pointer before the bar-relationship gesture does.
+    if (target?.closest?.("[data-spotlight-resize]")) {
+      if (event.button === 0) beginSpotlightSpanDrag(container, event);
       return;
     }
     // Drawing a relationship starts on an authoritative bar edge, and only
@@ -2820,6 +2900,25 @@ function bindWorkspaceEvents(container: HTMLElement): void {
       split.style.setProperty("--cp-split-table", `${next}%`);
       tableSplitter.setAttribute("aria-valuenow", next.toFixed(0));
       if (split.dataset.splitKey) storeSplit(split.dataset.splitKey, next);
+      return;
+    }
+    // CB-69 — the spotlight band's edge is a slider, so the same whole-increment step the drag commits is
+    // available from the keyboard. Help prints no shortcut key for Progress Spotlight (its View-menu row is
+    // "None", engineering pages.txt:5751-5752; the only key this unit claims is the Alt-V, P menu
+    // accelerator at :2104), so these arrows are the control's own accessibility rather than a Help binding.
+    // The chart's time axis does not flip with the locale, so rightward means later here in both directions.
+    const spotlightEdge = keyTarget?.closest?.<HTMLElement>("[data-spotlight-resize]");
+    if (spotlightEdge) {
+      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight" && event.key !== "Home") return;
+      const edgeRecord = workspaceRenderRecords.get(container);
+      const edgeSpan = Number.parseInt(spotlightEdge.dataset.spotlightSpan ?? "", 10);
+      if (!edgeRecord || !Number.isFinite(edgeSpan)) return;
+      event.preventDefault();
+      const step = event.shiftKey ? 5 : 1;
+      const next = event.key === "Home"
+        ? 1
+        : Math.max(1, edgeSpan + (event.key === "ArrowRight" ? step : -step));
+      edgeRecord.options.onSpotlightSpanChange?.(next);
       return;
     }
     const tabGroupBar = keyTarget?.closest?.<HTMLElement>("[data-tabgroup-split]");
@@ -4497,6 +4596,11 @@ export type WorkspaceRendererOptions = {
   /** Help's timescale drag: whole-day pan of the window and/or the visible-area multiplier. */
   onGanttAxisChange?: (patch: { ganttPanDays: number; ganttZoom: number }) => void;
   onGanttRelationshipsChange?: (visible: boolean) => void;
+  /**
+   * CB-69 - sets how many displayed-timescale increments the Progress Spotlight band spans, after the
+   * operator drags (or arrows) its new-data-date edge. Help pages.txt:15110-15112.
+   */
+  onSpotlightSpanChange?: (span: number) => void;
   /** Persists one Gantt display toggle through the same layout presentation. */
   onGanttDisplayToggle?: (kind: "baseline" | "progress-line" | "data-date-line", visible: boolean) => void;
   onGanttCommand?: (command: "bars" | "font-row" | "user-preferences") => void;
@@ -4971,6 +5075,14 @@ export function renderMainWorkspace(container: HTMLElement, state: WorkspaceStat
       : options.projects?.find((project) => project.project_id === state.context.project_id) ?? null;
   const headerProjectLabel = headerProject?.name || state.context.project_id;
   const addCommands = contextAddCommands(contextAddState(state, options));
+  // CB-69 — Help measures the spotlight from two facts the user is already looking at: the stored
+  // Data Date and "the date interval you are showing for the timescale" (engineering
+  // pages.txt:15046-15048), widened by whole increments when the data date line is dragged
+  // (:15110-15112). The band is therefore derived on every render rather than stored, so it walks
+  // with the data date and the scale instead of ageing behind them. It is computed whether or not
+  // the feature is on: the rail needs to know a band *could* be painted before it lets the user
+  // switch it on, and only the chart consults `progressSpotlight`.
+  const spotlightBand = spotlightWindow(options.dataDate ?? null, state.ganttScale, state.spotlightSpan);
   // Both rails are driven by one command registry and one persisted
   // configuration. The old hard-coded icon map is gone: every destination and
   // action below arrives through the registry, so customization can move,
@@ -5004,6 +5116,10 @@ export function renderMainWorkspace(container: HTMLElement, state: WorkspaceStat
       // unset so a disabled icon cannot read as checked.
       activityTopLayout: state.activeMenu === "schedule" ? topLayout : undefined,
       ganttRelationships: state.showGanttRelationships,
+      // CB-69 — the same derived band the Gantt paints its curtain from, handed to the rail so the
+      // icon's pressed state and the chart can never disagree (Help :3155-3162, :15039-15059).
+      progressSpotlight: state.progressSpotlight,
+      spotlightBand,
       lineNumbers,
     },
     translate: (english, persian) => uiText(state.locale, english, persian),
@@ -5105,7 +5221,7 @@ export function renderMainWorkspace(container: HTMLElement, state: WorkspaceStat
                   <div class="cp-p6-gantt-head">
                     <h2>${escapeHtml(t.gantt)}</h2>
                   </div>
-                  ${renderGantt(displayRows, state.relationships, state.ganttScale, state.calendarMode, scale, t, state.selectedActivityId, state.showGanttRelationships, presentation, state.locale, options.dataDate ?? null, state.projectCalendar, selectedActivityIdList(state), printGroupBreak, timescaleWindow, state.ganttPanDays, state.ganttZoom)}
+                  ${renderGantt(displayRows, state.relationships, state.ganttScale, state.calendarMode, scale, t, state.selectedActivityId, state.showGanttRelationships, presentation, state.locale, options.dataDate ?? null, state.projectCalendar, selectedActivityIdList(state), printGroupBreak, timescaleWindow, state.ganttPanDays, state.ganttZoom, state.progressSpotlight ? spotlightBand : null)}
                 </section>`}`}
               </section>`;
 
@@ -7717,6 +7833,7 @@ function renderGantt(
   printWindow: PageSetupTimescaleWindow | null = null,
   ganttPanDays = 0,
   ganttZoom = 1,
+  spotlight: { from: string; to: string; increments: number } | null = null,
 ): string {
   if (!rows.length) {
     return `<div class="cp-gantt-placeholder" role="img" aria-label="${escapeAttribute(t.gantt)}">${escapeHtml(t.noSchedule)}</div>`;
@@ -7930,6 +8047,58 @@ function renderGantt(
   const dataDateLine = gantt.dataDateLine.visible && Number.isFinite(dataDatePercent) && dataDatePercent >= 0 && dataDatePercent <= 100
     ? `<span class="cp-gantt-data-date is-${gantt.dataDateLine.style}" data-gantt-data-date="${escapeAttribute(dataDate!.slice(0, 10))}" style="left:${ganttRound(dataDatePercent)}%;--cp-data-date-color:${gantt.dataDateLine.color};--cp-data-date-width:${gantt.dataDateLine.thickness}px"><span class="cp-gantt-data-date-label">${escapeHtml(uiText(locale, "Data Date", "تاریخ داده"))}</span></span>`
     : "";
+  // CB-69 — Help's Tools toolbar row says the module "highlights the activities that fall between
+  // the last data date and the new data date in the Gantt Chart" (engineering pages.txt:3159-3162),
+  // and Ch.6 derives the second date from the displayed timescale interval (:15046-15048). The band
+  // arrives already measured by `spotlightWindow` (workspace-model.ts:733-760); all this does is put
+  // it on the same percent ruler the Data Date line uses, and mark the rows inside it. The curtain is
+  // clamped to the visible window: when the band has been panned out of view the chart paints no
+  // sliver of it, but the row marks and the counted attributes below stay, so "the feature is on and
+  // N rows fall in the band" remains a claim the harness can read off a scrolled chart.
+  const spotlightIds = new Set(
+    spotlight
+      ? rows
+        .map((row) => (row.kind === "activity" && isSpotlightedActivity(spotlight, row.activity) ? row.activity.id : null))
+        .filter((id): id is string => id !== null)
+      : [],
+  );
+  const spotlightEdges = spotlight
+    ? [Date.parse(`${spotlight.from}T00:00:00Z`), Date.parse(`${spotlight.to}T00:00:00Z`)]
+    : [Number.NaN, Number.NaN];
+  const spotlightPercent = spotlight && hasTimeline && Number.isFinite(spotlightEdges[0]) && Number.isFinite(spotlightEdges[1])
+    ? [((spotlightEdges[0] - viewScale.startMs) / viewScale.rangeMs) * 100, ((spotlightEdges[1] - viewScale.startMs) / viewScale.rangeMs) * 100]
+    : null;
+  const spotlightOn = spotlightPercent !== null && spotlightPercent[1] >= 0 && spotlightPercent[0] <= 100;
+  const spotlightLayer = spotlight && spotlightPercent && spotlightOn
+    ? `<div class="cp-gantt-spotlight" data-gantt-spotlight-band="visible" data-gantt-spotlight-from="${escapeAttribute(spotlight.from)}" data-gantt-spotlight-to="${escapeAttribute(spotlight.to)}" data-gantt-spotlight-increments="${spotlight.increments}" aria-hidden="true" style="left:${ganttRound(Math.max(0, spotlightPercent[0]))}%;width:${ganttRound(Math.min(100, spotlightPercent[1]) - Math.max(0, spotlightPercent[0]))}%"><span class="cp-gantt-spotlight-label">${escapeHtml(uiText(locale, "Progress Spotlight", "نورافکن پیشرفت"))}</span></div>`
+    : "";
+  const spotlightAttributes = spotlight
+    ? ` data-gantt-spotlight="on" data-gantt-spotlight-from="${escapeAttribute(spotlight.from)}" data-gantt-spotlight-to="${escapeAttribute(spotlight.to)}" data-gantt-spotlight-increments="${spotlight.increments}" data-gantt-spotlight-rows="${spotlightIds.size}" data-gantt-spotlight-band="${spotlightOn ? "visible" : "outside-window"}"`
+    : "";
+  // CB-69 — Help gives the band a second gesture besides the press: "To increase/decrease the area
+  // between the previous data date and the new date by one or more timescale increments, drag the data
+  // date line in the Gantt Chart" (engineering pages.txt:15110-15112). CUBISITE's data date is a stored
+  // project field rather than a pointer target, so what the operator drags is the curtain's own
+  // new-data-date edge - the line the product paints where Help's new data date would sit. The handle is
+  // a real slider so the identical gesture has a keyboard route, and it paints only while that edge is
+  // inside the visible window; a band panned off screen stays counted by the attributes above.
+  const spotlightBandDays = spotlight
+    ? Math.max(0, (spotlightEdges[1] - spotlightEdges[0]) / 86400000)
+    : 0;
+  const spotlightIncrementDays = spotlight && spotlight.increments > 0 ? spotlightBandDays / spotlight.increments : 0;
+  const spotlightEdge = spotlight && spotlightPercent && spotlightOn && spotlightPercent[1] >= 0 && spotlightPercent[1] <= 100
+    ? `<span class="cp-gantt-spotlight-edge" role="slider" tabindex="0" data-spotlight-resize="east" data-gantt-spotlight-edge="visible" data-spotlight-span="${spotlight.increments}" data-spotlight-increment-days="${ganttRound(spotlightIncrementDays)}" aria-orientation="vertical" aria-valuemin="1" aria-valuemax="3650" aria-valuenow="${spotlight.increments}" aria-valuetext="${escapeAttribute(uiText(locale, `${spotlight.increments} timescale increment${spotlight.increments === 1 ? "" : "s"} from ${spotlight.from} to ${spotlight.to}`, `${spotlight.increments} بازه از ${spotlight.from} تا ${spotlight.to}`))}" aria-label="${escapeAttribute(uiText(locale, "Progress Spotlight new data date", "تاریخ دادهٔ جدید نورافکن پیشرفت"))}" title="${escapeAttribute(uiText(locale, "Drag to widen or narrow the spotlighted period by timescale increments", "برای گسترش یا کاهش بازه نورافکن با بازه‌های مقیاس زمانی بکشید"))}" style="left:${ganttRound(spotlightPercent[1])}%"><span class="cp-gantt-spotlight-edge-knob"></span></span>`
+    : "";
+  // CB-69 — Help's Ch.6 adds a consequence to the switch: spotlighting "turns off automatic
+  // scheduling" (engineering pages.txt:15056-15059). CUBISITE has no automatic scheduler: nothing in
+  // the product reschedules rows on its own, so the honest reading is that the feature only
+  // highlights. The sentence is painted rather than hidden in a tooltip because the alternative is a
+  // silent divergence between what Help promises and what the press does, and this line does not
+  // promise what it cannot witness. The counts and the derived pair ride along so the chart states
+  // the same facts the harness reads off the attributes.
+  const spotlightNote = spotlight
+    ? `<p class="cp-gantt-spotlight-note" data-gantt-spotlight-note="on" data-gantt-spotlight-count="${spotlightIds.size}" data-gantt-spotlight-band-days="${Math.max(0, Math.round((spotlightEdges[1] - spotlightEdges[0]) / 86400000))}">${escapeHtml(uiText(locale, `Progress Spotlight highlights ${spotlightIds.size} activit${spotlightIds.size === 1 ? "y" : "ies"} between ${spotlight.from} and ${spotlight.to}. CUBISITE has no automatic scheduling to switch off, so nothing else changes.`, `نورافکن پیشرفت ${spotlightIds.size} فعالیت را بین ${spotlight.from} و ${spotlight.to} پررنگ می‌کند. کیوبیسایت زمان‌بندی خودکاری ندارد که خاموش شود، پس چیز دیگری تغییر نمی‌کند.`))}</p>`
+    : "";
   // Legend follows the General tab: only bar types that are actually displayed.
   const legendKinds = GANTT_BAR_KINDS.filter((kind) => presentation.bars[kind].visible);
   const legend = gantt.legend.visible && legendKinds.length
@@ -7940,12 +8109,17 @@ function renderGantt(
     : "";
   const legendTop = gantt.legend.visible && gantt.legend.position === "top" ? legend : "";
   const legendBottom = gantt.legend.visible && gantt.legend.position === "bottom" ? legend : "";
-  const rowsMarkup = renderGanttRows(rows, barById, activityById, presentation, rowHeight, rowMetrics, selectedActivityId, t, locale, viewScale, calendarMode, selectedActivityIds ? new Set(selectedActivityIds) : null, showRelationships, formatContext, printGroupBreak);
+  const rowsMarkup = renderGanttRows(rows, barById, activityById, presentation, rowHeight, rowMetrics, selectedActivityId, t, locale, viewScale, calendarMode, selectedActivityIds ? new Set(selectedActivityIds) : null, showRelationships, formatContext, printGroupBreak, spotlight ? spotlightIds : null);
 
-  const board = `<div class="cp-gantt-board" role="region" aria-label="${escapeAttribute(t.gantt)}" data-gantt-scale-mode="${ganttScale}" data-gantt-pan-days="${ganttPanDays}" data-gantt-zoom="${ganttZoom}" data-gantt-days="${hasTimeline ? (viewScale.rangeMs / GANTT_DAY_MS).toFixed(4) : "0"}" data-gantt-window-start="${escapeAttribute(hasTimeline ? new Date(viewScale.startMs).toISOString().slice(0, 10) : "")}" data-gantt-window-end="${escapeAttribute(hasTimeline ? new Date(viewScale.endMs).toISOString().slice(0, 10) : "")}" data-bar-labels="${gantt.showBarLabels}" style="--cp-gantt-row-height:${rowHeight}px;--cp-gantt-rows-height:${rowsHeight}px;--cp-gantt-content-width:${contentWidth}px;--cp-bar-label-size:${gantt.labelFontSize}px;--cp-bar-label-color:${gantt.labelColor}">${toolbar}${legendTop}<div class="cp-gantt-chart" style="--cp-gantt-rows:${rows.length}" data-gantt-rows="${rows.length}">${axis}<div class="cp-gantt-body" data-gantt-body="${rows.length}" style="height:${rowsHeight}px">${nonWorkingLayer}${gridLines || minorVertical ? `<div class="cp-gantt-grid" aria-hidden="true">${gridLines}${minorVertical}</div>` : ""}${horizontalSight.length ? `<div class="cp-gantt-sight-lines" aria-hidden="true">${horizontalSight.join("")}</div>` : ""}${rowsMarkup}${progressLine}${dataDateLine}${linkSvg}${lagBadges}</div>${legendBottom}</div></div>`;
+  const board = `<div class="cp-gantt-board" role="region" aria-label="${escapeAttribute(t.gantt)}" data-gantt-scale-mode="${ganttScale}" data-gantt-pan-days="${ganttPanDays}" data-gantt-zoom="${ganttZoom}" data-gantt-days="${hasTimeline ? (viewScale.rangeMs / GANTT_DAY_MS).toFixed(4) : "0"}" data-gantt-window-start="${escapeAttribute(hasTimeline ? new Date(viewScale.startMs).toISOString().slice(0, 10) : "")}" data-gantt-window-end="${escapeAttribute(hasTimeline ? new Date(viewScale.endMs).toISOString().slice(0, 10) : "")}" data-bar-labels="${gantt.showBarLabels}"${spotlightAttributes} style="--cp-gantt-row-height:${rowHeight}px;--cp-gantt-rows-height:${rowsHeight}px;--cp-gantt-content-width:${contentWidth}px;--cp-bar-label-size:${gantt.labelFontSize}px;--cp-bar-label-color:${gantt.labelColor}">${toolbar}${spotlightNote}${legendTop}<div class="cp-gantt-chart" style="--cp-gantt-rows:${rows.length}" data-gantt-rows="${rows.length}">${axis}<div class="cp-gantt-body" data-gantt-body="${rows.length}" style="height:${rowsHeight}px">${nonWorkingLayer}${spotlightLayer}${spotlightEdge}${gridLines || minorVertical ? `<div class="cp-gantt-grid" aria-hidden="true">${gridLines}${minorVertical}</div>` : ""}${horizontalSight.length ? `<div class="cp-gantt-sight-lines" aria-hidden="true">${horizontalSight.join("")}</div>` : ""}${rowsMarkup}${progressLine}${dataDateLine}${linkSvg}${lagBadges}</div>${legendBottom}</div></div>`;
   if (!windowedScale) return board;
   // The windowed twin recomputes every bar, tick, link and sight line against the
   // clipped scale; the copy stays out of the screen and the original out of the print.
+  // CB-69 — the printed twin deliberately carries no spotlight band. Help makes Progress Spotlight a
+  // Gantt Chart highlight reached from the Tools toolbar or the View menu (engineering
+  // pages.txt:3155-3162, :15041-15042); nothing in Ch.6 or in Page Setup prints a spotlighted range,
+  // and a shaded curtain on paper would claim a Page Setup option CUBISITE does not have. The screen
+  // chart is the surface Help describes, so the band stops there.
   const printBoard = renderGantt(rows, relationships, ganttScale, calendarMode, windowedScale, t, selectedActivityId, showRelationships, presentation, locale, dataDate, projectCalendar, selectedActivityIds, printGroupBreak);
   return `<div class="cp-gantt-print-window has-print-window"><div class="cp-gantt-screen-layer">${board}</div><div class="cp-gantt-print-layer">${printBoard}</div></div>`;
 }
@@ -7966,6 +8140,7 @@ function renderGanttRows(
   showRelationships = false,
   formatContext: CellFormatContext | null = null,
   printGroupBreak = false,
+  spotlightIds: ReadonlySet<string> | null = null,
 ): string {
   const labelFormat = ganttLabelFormat(calendarMode, locale, formatContext);
   return rows.map((row, index) => {
@@ -7980,7 +8155,7 @@ function renderGanttRows(
     if (row.kind === "fieldGroup") {
       return renderGanttFieldGroupRow(row, presentation, locale, scale, calendarMode, groupEnd, Math.max(14, (metric?.height ?? presentation.wbs.rowHeight) - 1), labelFormat, printGroupBreak);
     }
-    return renderGanttActivityRow(row.activity, barById.get(row.activity.id), activityById, presentation, metric?.height ?? rowHeight, selectedActivityId, t, locale, scale, calendarMode, row.depth, groupEnd, selectedIds, showRelationships, labelFormat);
+    return renderGanttActivityRow(row.activity, barById.get(row.activity.id), activityById, presentation, metric?.height ?? rowHeight, selectedActivityId, t, locale, scale, calendarMode, row.depth, groupEnd, selectedIds, showRelationships, labelFormat, spotlightIds);
   }).join("");
 }
 
@@ -8161,12 +8336,21 @@ function renderGanttActivityRow(
   selectedIds: ReadonlySet<string> | null = null,
   showRelationships = false,
   labelFormat: GanttLabelFormat = {},
+  spotlightIds: ReadonlySet<string> | null = null,
 ): string {
   const selected = selectedIds ? selectedIds.has(activity.id) : activity.id === selectedActivityId;
   const rowTitle = `${activity.id}${activity.name ? " — " + activity.name : ""}`;
-  const rowClass = `cp-gantt-row${selected ? " is-selected" : ""}${groupEnd ? " is-group-end" : ""}`;
+  // CB-69 — the row mark is the readable half of Help's sentence ("the module highlights the
+  // activities that fall between the last data date and the new data date", engineering
+  // pages.txt:3159-3162): every activity row in the band carries `data-gantt-spotlight="in"`, every
+  // row outside it carries "out", and neither attribute exists when the feature is off, so an
+  // unspotlighted chart renders byte-identical to before this unit. Both branches below take the
+  // mark, including a row with no bar: an activity outside the visible timeline is still "out".
+  const spotlightIn = spotlightIds ? spotlightIds.has(activity.id) : false;
+  const spotlightMark = spotlightIds ? ` data-gantt-spotlight="${spotlightIn ? "in" : "out"}"` : "";
+  const rowClass = `cp-gantt-row${selected ? " is-selected" : ""}${groupEnd ? " is-group-end" : ""}${spotlightIds ? (spotlightIn ? " is-spotlight" : " is-spotlight-out") : ""}`;
   if (!bar) {
-    return `<div class="${rowClass} cp-gantt-row-empty" role="button" data-gantt-activity-id="${escapeAttribute(activity.id)}" tabindex="0" aria-pressed="${selected ? "true" : "false"}" aria-label="${escapeAttribute(rowTitle)}" data-wbs-level="${Math.min(6, depth + 1)}"><div class="cp-gantt-track"></div></div>`;
+    return `<div class="${rowClass} cp-gantt-row-empty" role="button" data-gantt-activity-id="${escapeAttribute(activity.id)}" tabindex="0" aria-pressed="${selected ? "true" : "false"}" aria-label="${escapeAttribute(rowTitle)}" data-wbs-level="${Math.min(6, depth + 1)}"${spotlightMark}><div class="cp-gantt-track"></div></div>`;
   }
   const resolved = activityById.get(bar.activityId) ?? activity;
   const facts = activityBarFacts(resolved, bar);
@@ -8246,7 +8430,7 @@ function renderGanttActivityRow(
       return `<span class="cp-gantt-float" data-gantt-float="${escapeAttribute(bar.activityId)}" data-gantt-float-value="${escapeAttribute(String(resolved.cells?.total_float))}" title="${escapeAttribute(uiText(locale, `Total float ${resolved.cells?.total_float}`, `شناوری کل ${resolved.cells?.total_float}`))}" style="left:${ganttRound(left)}%;width:${ganttRound(width)}%"></span>`;
     })()
     : "";
-  return `<div class="${rowClass}" role="button" data-gantt-activity-id="${escapeAttribute(bar.activityId)}" tabindex="0" aria-pressed="${selected ? "true" : "false"}" aria-label="${escapeAttribute(rowTitle)}" data-wbs-level="${Math.min(6, depth + 1)}"><div class="cp-gantt-track">${layerMarkup}${floatMarkup}</div></div>`;
+  return `<div class="${rowClass}" role="button" data-gantt-activity-id="${escapeAttribute(bar.activityId)}" tabindex="0" aria-pressed="${selected ? "true" : "false"}" aria-label="${escapeAttribute(rowTitle)}" data-wbs-level="${Math.min(6, depth + 1)}"${spotlightMark}><div class="cp-gantt-track">${layerMarkup}${floatMarkup}</div></div>`;
 }
 
 
