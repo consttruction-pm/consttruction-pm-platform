@@ -4664,7 +4664,7 @@ async function runIdentityWorkbenchJourney(page, baseUrl) {
   assert(
     painted.pulse_note.includes(String(direct.selection_current))
       && painted.pulse_note.includes(flag(direct.selection_persisted))
-      && painted.pulse_note.includes(`${direct.selection_current_count}/${direct.selection_total_count}`),
+      && painted.pulse_note.includes(`${direct.selection_current_count} of ${direct.selection_total_count}`),
     "the pulse note carries the route's current group, persistence flag and counts: " + JSON.stringify(painted.pulse_note),
   );
 
