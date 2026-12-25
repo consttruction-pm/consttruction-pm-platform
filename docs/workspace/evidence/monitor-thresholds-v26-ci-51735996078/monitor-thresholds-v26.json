@@ -1,0 +1,440 @@
+{
+  "contract": "cubi-monitor-thresholds-v26.v1",
+  "baseUrl": "http://127.0.0.1:44347",
+  "gitHead": "287c8796ef3b68d2697ac72eb602162257464486",
+  "testedCodeSha": "287c8796ef3b68d2697ac72eb602162257464486",
+  "capturedAt": "2026-12-25T06:01:48.876Z",
+  "help": {
+    "dialogBox": "docs/reference/help/engineering-v26/pages.txt:33364-33375 (printed p.103 of 187)",
+    "procedure": "docs/reference/help/engineering-v26/pages.txt:16862-16880 (printed pp.46-47 of 61)",
+    "disabledNote": "docs/reference/help/engineering-v26/pages.txt:16889-16890"
+  },
+  "ceilings": [
+    {
+      "id": "window-not-carried",
+      "reason": "the monitor contract takes no date arguments, so the dates describe this batch rather than a server-side range"
+    },
+    {
+      "id": "disabled-threshold-refused",
+      "reason": "threshold_application.py:246-247 raises THRESHOLD_INACTIVE, so disabled rows are counted and not posted - DOCUMENTED DIVERGENCE from Help's \"all thresholds\""
+    }
+  ],
+  "fixtures": [
+    {
+      "id": "E2E-MT-20261225060142-A",
+      "status": "active"
+    },
+    {
+      "id": "E2E-MT-20261225060142-B",
+      "status": "active"
+    },
+    {
+      "id": "E2E-MT-20261225060142-OFF",
+      "status": "inactive"
+    },
+    {
+      "id": "E2E-MT-20261225060142-C",
+      "status": "active"
+    }
+  ],
+  "status": "passed",
+  "finishedAt": "2026-12-25T06:02:06.160Z",
+  "scenarios": [
+    {
+      "route": "rail",
+      "source": "0 active and 0 disabled thresholds in the open project.",
+      "buttons": [
+        {
+          "value": "monitor",
+          "label": "Monitor",
+          "disabled": false
+        },
+        {
+          "value": "reload",
+          "label": "Reload thresholds",
+          "disabled": false
+        }
+      ],
+      "id": "1",
+      "name": "the served bundle carries the command and the window opens onto a register read of its own",
+      "status": "pass",
+      "at": "2026-12-25T06:01:53.096Z"
+    },
+    {
+      "choices": [
+        {
+          "value": "original",
+          "label": "Use original threshold monitor windows",
+          "checked": true,
+          "disabled": false
+        },
+        {
+          "value": "new",
+          "label": "Use new threshold monitor window",
+          "checked": false,
+          "disabled": false
+        }
+      ],
+      "dates": [
+        {
+          "marker": "from",
+          "name": "monitorThresholdFromDate",
+          "label": "From Date",
+          "value": "",
+          "disabled": true
+        },
+        {
+          "marker": "to",
+          "name": "monitorThresholdToDate",
+          "label": "To Date",
+          "value": "",
+          "disabled": true
+        }
+      ],
+      "monitorLabel": "Monitor",
+      "id": "2",
+      "name": "Help's five control names are painted, with exactly the two window choices",
+      "status": "pass",
+      "at": "2026-12-25T06:01:53.096Z"
+    },
+    {
+      "dates": [
+        {
+          "marker": "from",
+          "name": "monitorThresholdFromDate",
+          "label": "From Date",
+          "value": "",
+          "disabled": true
+        },
+        {
+          "marker": "to",
+          "name": "monitorThresholdToDate",
+          "label": "To Date",
+          "value": "",
+          "disabled": true
+        }
+      ],
+      "id": "3",
+      "name": "Help's first choice is the default, and its date pair is empty and disabled",
+      "status": "pass",
+      "at": "2026-12-25T06:01:53.096Z"
+    },
+    {
+      "tally": "0 monitored, 0 refused, 0 disabled and not monitored.",
+      "outcomeEmpty": "Nothing was monitored. No active threshold was found in the register.",
+      "id": "4",
+      "name": "an empty register is reported as nothing monitored, not as a pass",
+      "status": "pass",
+      "at": "2026-12-25T06:01:53.754Z"
+    },
+    {
+      "created": [
+        {
+          "id": "E2E-MT-20261225060142-A",
+          "status": 200
+        },
+        {
+          "id": "E2E-MT-20261225060142-B",
+          "status": 200
+        },
+        {
+          "id": "E2E-MT-20261225060142-OFF",
+          "status": 200
+        }
+      ],
+      "active": 2,
+      "inactive": 1,
+      "source": "2 active and 1 disabled thresholds in the open project.",
+      "id": "5",
+      "name": "three fixtures reach the register, and Reload counts them the way the store does",
+      "status": "pass",
+      "at": "2026-12-25T06:01:54.321Z"
+    },
+    {
+      "dates": [
+        {
+          "marker": "from",
+          "name": "monitorThresholdFromDate",
+          "label": "From Date",
+          "value": "",
+          "disabled": false
+        },
+        {
+          "marker": "to",
+          "name": "monitorThresholdToDate",
+          "label": "To Date",
+          "value": "",
+          "disabled": false
+        }
+      ],
+      "id": "6",
+      "name": "clicking the new-window radio enables the pair where it is clicked, with no submit",
+      "status": "pass",
+      "at": "2026-12-25T06:01:54.509Z"
+    },
+    {
+      "error": "MT_FROM_REQUIRED",
+      "posts": 0,
+      "id": "7",
+      "name": "a new window with no dates is refused before any write leaves the page",
+      "status": "pass",
+      "at": "2026-12-25T06:01:55.016Z"
+    },
+    {
+      "error": "MT_WINDOW_ORDER",
+      "runsBefore": {
+        "E2E-MT-20261225060142-A": 0,
+        "E2E-MT-20261225060142-B": 0,
+        "E2E-MT-20261225060142-OFF": 0
+      },
+      "id": "8",
+      "name": "a reversed window is refused and the register is untouched",
+      "status": "pass",
+      "at": "2026-12-25T06:01:55.961Z"
+    },
+    {
+      "tally": "2 monitored, 0 refused, 1 disabled and not monitored.",
+      "windowNote": "Window run: 2026-03-02 to 2026-03-10.",
+      "posts": [
+        "/api/projects/preview-rps-01/thresholds/E2E-MT-20261225060142-A/monitor",
+        "/api/projects/preview-rps-01/thresholds/E2E-MT-20261225060142-B/monitor"
+      ],
+      "before": {
+        "E2E-MT-20261225060142-A": 0,
+        "E2E-MT-20261225060142-B": 0,
+        "E2E-MT-20261225060142-OFF": 0
+      },
+      "after": {
+        "E2E-MT-20261225060142-A": 1,
+        "E2E-MT-20261225060142-B": 1,
+        "E2E-MT-20261225060142-OFF": 0
+      },
+      "id": "9",
+      "name": "a valid window posts one monitor per active threshold and names the disabled row",
+      "status": "pass",
+      "at": "2026-12-25T06:01:57.316Z"
+    },
+    {
+      "windowNote": "Original threshold monitor windows.",
+      "tally": "2 monitored, 0 refused, 1 disabled and not monitored.",
+      "after": {
+        "E2E-MT-20261225060142-A": 2,
+        "E2E-MT-20261225060142-B": 2,
+        "E2E-MT-20261225060142-OFF": 0
+      },
+      "id": "10",
+      "name": "the original choice monitors again and stops claiming a window",
+      "status": "pass",
+      "at": "2026-12-25T06:01:58.805Z"
+    },
+    {
+      "reopenedChoice": "new",
+      "reopenedDates": [
+        {
+          "marker": "from",
+          "name": "monitorThresholdFromDate",
+          "label": "From Date",
+          "value": "2026-04-01",
+          "disabled": false
+        },
+        {
+          "marker": "to",
+          "name": "monitorThresholdToDate",
+          "label": "To Date",
+          "value": "2026-04-30",
+          "disabled": false
+        }
+      ],
+      "id": "11",
+      "name": "the draft is the dialog's own state: close/reopen keeps it, switching clears it",
+      "status": "pass",
+      "at": "2026-12-25T06:02:01.080Z"
+    },
+    {
+      "before": {
+        "active": 2,
+        "disabled": 1
+      },
+      "after": {
+        "active": 3,
+        "disabled": 1
+      },
+      "id": "12",
+      "name": "a row created outside the window appears only after Reload",
+      "status": "pass",
+      "at": "2026-12-25T06:02:01.755Z"
+    },
+    {
+      "errorCleared": true,
+      "offlineConsoleLines": 0,
+      "tallyHeld": "2 monitored, 0 refused, 1 disabled and not monitored.",
+      "id": "13",
+      "name": "a failed read leaves nothing countable and disables Monitor, while the batch that ran survives",
+      "status": "pass",
+      "at": "2026-12-25T06:02:02.932Z"
+    },
+    {
+      "labels": [
+        "از پنجره‌های پایش اصلی آستانه‌ها استفاده کن",
+        "از پنجرهٔ پایش جدید آستانه‌ها استفاده کن"
+      ],
+      "posts": 3,
+      "echoed": "پنجرهٔ اجرا: از 2026-05-01 تا 2026-05-31.",
+      "id": "14",
+      "name": "the same flow under Persian runs the same batch",
+      "status": "pass",
+      "at": "2026-12-25T06:02:06.114Z"
+    },
+    {
+      "removed": [
+        {
+          "id": "E2E-MT-20261225060142-A",
+          "status": 200
+        },
+        {
+          "id": "E2E-MT-20261225060142-B",
+          "status": 200
+        },
+        {
+          "id": "E2E-MT-20261225060142-OFF",
+          "status": 200
+        },
+        {
+          "id": "E2E-MT-20261225060142-C",
+          "status": 200
+        }
+      ],
+      "remaining": 0,
+      "mutating": 16,
+      "monitorPosts": 7,
+      "otherWrites": [
+        "POST /api/projects/preview-rps-01/open",
+        "POST /api/projects/preview-rps-01/thresholds",
+        "POST /api/projects/preview-rps-01/thresholds",
+        "POST /api/projects/preview-rps-01/thresholds",
+        "POST /api/projects/preview-rps-01/thresholds",
+        "DELETE /api/projects/preview-rps-01/thresholds/E2E-MT-20261225060142-A",
+        "DELETE /api/projects/preview-rps-01/thresholds/E2E-MT-20261225060142-B",
+        "DELETE /api/projects/preview-rps-01/thresholds/E2E-MT-20261225060142-OFF",
+        "DELETE /api/projects/preview-rps-01/thresholds/E2E-MT-20261225060142-C"
+      ],
+      "id": "15",
+      "name": "the fixtures are removed, and the run wrote only what a monitor batch writes",
+      "status": "pass",
+      "at": "2026-12-25T06:02:06.160Z"
+    }
+  ],
+  "screenshots": [
+    {
+      "name": "01-opened",
+      "file": "/home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/artifacts/monitor-thresholds-v26/01-opened.png",
+      "digest": "b98289853d1128d9"
+    },
+    {
+      "name": "04-empty-register",
+      "file": "/home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/artifacts/monitor-thresholds-v26/04-empty-register.png",
+      "digest": "c7faf691cd2ba47f"
+    },
+    {
+      "name": "05-fixtures-loaded",
+      "file": "/home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/artifacts/monitor-thresholds-v26/05-fixtures-loaded.png",
+      "digest": "69714f9ce6004bb8"
+    },
+    {
+      "name": "07-refused-missing-date",
+      "file": "/home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/artifacts/monitor-thresholds-v26/07-refused-missing-date.png",
+      "digest": "70db0482b425e0d9"
+    },
+    {
+      "name": "08-refused-reversed",
+      "file": "/home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/artifacts/monitor-thresholds-v26/08-refused-reversed.png",
+      "digest": "8ff3670e23772530"
+    },
+    {
+      "name": "09-new-window-batch",
+      "file": "/home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/artifacts/monitor-thresholds-v26/09-new-window-batch.png",
+      "digest": "0aafd952a37c7250"
+    },
+    {
+      "name": "10-original-window-batch",
+      "file": "/home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/artifacts/monitor-thresholds-v26/10-original-window-batch.png",
+      "digest": "bc51464d39af9293"
+    },
+    {
+      "name": "11-draft-survives-reopen",
+      "file": "/home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/artifacts/monitor-thresholds-v26/11-draft-survives-reopen.png",
+      "digest": "5ea7e8c53d7fd024"
+    },
+    {
+      "name": "12-late-row-after-reload",
+      "file": "/home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/artifacts/monitor-thresholds-v26/12-late-row-after-reload.png",
+      "digest": "f75389e0f720a80f"
+    },
+    {
+      "name": "13-failed-read",
+      "file": "/home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/artifacts/monitor-thresholds-v26/13-failed-read.png",
+      "digest": "bd5b6fbd5d9dc5e6"
+    },
+    {
+      "name": "13-recovered",
+      "file": "/home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/artifacts/monitor-thresholds-v26/13-recovered.png",
+      "digest": "f75389e0f720a80f"
+    },
+    {
+      "name": "14-persian-batch",
+      "file": "/home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/artifacts/monitor-thresholds-v26/14-persian-batch.png",
+      "digest": "bfe3d093e9d50d32"
+    }
+  ],
+  "screenshotDigests": {
+    "01-opened": "b98289853d1128d9",
+    "04-empty-register": "c7faf691cd2ba47f",
+    "05-fixtures-loaded": "69714f9ce6004bb8",
+    "07-refused-missing-date": "70db0482b425e0d9",
+    "08-refused-reversed": "8ff3670e23772530",
+    "09-new-window-batch": "0aafd952a37c7250",
+    "10-original-window-batch": "bc51464d39af9293",
+    "11-draft-survives-reopen": "5ea7e8c53d7fd024",
+    "12-late-row-after-reload": "f75389e0f720a80f",
+    "13-failed-read": "bd5b6fbd5d9dc5e6",
+    "13-recovered": "f75389e0f720a80f",
+    "14-persian-batch": "bfe3d093e9d50d32"
+  },
+  "duplicateFrames": 1,
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": [],
+  "monitorPosts": [
+    {
+      "url": "/api/projects/preview-rps-01/thresholds/E2E-MT-20261225060142-A/monitor",
+      "postData": "{}"
+    },
+    {
+      "url": "/api/projects/preview-rps-01/thresholds/E2E-MT-20261225060142-B/monitor",
+      "postData": "{}"
+    },
+    {
+      "url": "/api/projects/preview-rps-01/thresholds/E2E-MT-20261225060142-A/monitor",
+      "postData": "{}"
+    },
+    {
+      "url": "/api/projects/preview-rps-01/thresholds/E2E-MT-20261225060142-B/monitor",
+      "postData": "{}"
+    },
+    {
+      "url": "/api/projects/preview-rps-01/thresholds/E2E-MT-20261225060142-A/monitor",
+      "postData": "{}"
+    },
+    {
+      "url": "/api/projects/preview-rps-01/thresholds/E2E-MT-20261225060142-B/monitor",
+      "postData": "{}"
+    },
+    {
+      "url": "/api/projects/preview-rps-01/thresholds/E2E-MT-20261225060142-C/monitor",
+      "postData": "{}"
+    }
+  ],
+  "appsWebStatusAtCapture": [],
+  "passed": 15,
+  "failed": 0
+}

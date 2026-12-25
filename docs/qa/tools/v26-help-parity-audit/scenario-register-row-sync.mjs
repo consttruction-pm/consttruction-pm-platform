@@ -37,13 +37,15 @@
 //
 // Self-test (never let this instrument be always-green):
 //   CB53_SYNC_CONTROL=1 node scenario-register-row-sync.mjs --artifacts=<dir> --register=<tsv> --head=<sha> --run=<id>
-//     # plants twelve falsifications in a scratch copy of the inputs (foreign gitHead, a hidden failed scenario, a
+//     # plants thirteen falsifications in a scratch copy of the inputs (foreign gitHead, a hidden failed scenario, a
 //     # truncated row, a zero-scenario artifact, runtime noise in a clean-looking report, a note column that would
 //     # stack a third "Previously:" level, a re-score that would echo its own sentence over the older claim, a red
 //     # scenario whose stack trace would spill its row onto a second physical line, a scenario id shadowed by
 //     # the runtime object its body returned - HS-020 - a scenario status shadowed the same way, and a cause column
 //     # already closed mid-sentence that a clean re-score would append a second "(fixed)" to - HS-022 - and a report
-//     # misfiled in a directory named after a sibling harness, whose correctly-filed twin books its own name - HS-023)
+//     # misfiled in a directory named after a sibling harness, whose correctly-filed twin books its own name - HS-023
+//     # - and a clean artifact scored over a row whose cause is a documented product-scope decision, which must
+//     # not be promoted to VERIFIED, with the hold named in the note - HS-024)
 //     # and requires
 //     # each to be refused. With --only the control
 //     # falsifies a named harness's artifact, so the flag cannot be used to dodge it.
@@ -477,6 +479,19 @@ function chainHistory(note, current) {
 // of them already wear the register's own `(fixed)` suffix; that lone exception is the row this unit books, which is
 // how the rule was found rather than invented.
 //
+// HS-024: a PARTIAL row whose cause opens with `PRODUCT:` is partial by decision, not by drift - the register holds
+// a documented product-scope statement (the missing layers are backend work outside the witnessing line's
+// declared scope), so a clean witness certifies the delivered layers, not the decided-out-of-scope ones. Mapping
+// "clean" to VERIFIED would silently delete that decision: measured on 2026-12-25, scoring monitor-thresholds-v26's
+// clean 15/0 artifact (run 51735996078, head 287c8796e) over its PRODUCT:-scoped row printed VERIFIED and would
+// have appended " (fixed)" to a cause that never claimed a reproducible defect. The hold keeps status PARTIAL,
+// leaves the cause byte-identical, and states the hold in the note so a reader sees why a green leg is not a
+// green row. The cause column keeps its decision prose; the "Separately:" half it may carry names a defect that
+// the row's own text already records as closed, and rewriting decided rows is not this sync's business.
+function scopeHeld(existing) {
+  return /^PRODUCT:/.test(String(existing[8] ?? "").trim());
+}
+
 // `(fixed)` is the register's existing vocabulary and it means "this cause does not reproduce on the witnessed leg",
 // not "someone patched code", so it is the true word for a cause that turns out to have been the local preview
 // failing to boot. A cause that already says so is left alone - and an already-green vocabulary
@@ -491,12 +506,14 @@ function chainHistory(note, current) {
 function rootCauseFor(existing, v) {
   const had = String(existing[8] ?? "").trim();
   if (!v.clean || !had) return had || "unknown";
+  if (scopeHeld(existing)) return had;
   if (/^(verified-ci-witness|verified-isolated)$/.test(had) || had.includes("(fixed")) return had;
   return `${had} (fixed)`;
 }
 
 function buildRow(existing, name, v, head, run) {
-  const status = v.clean ? "VERIFIED" : "PARTIAL";
+  const held = scopeHeld(existing) && v.clean;
+  const status = v.clean && !held ? "VERIFIED" : "PARTIAL";
   const evidence = `github-actions run ${run} (line5-browser-witness)`;
   const ids = v.ids.length > 8 ? v.ids.slice(0, 8).join(",") + ",+" + (v.ids.length - 8) : v.ids.join(",");
   // Unit-neutral on purpose: CB-53 named itself here, and a row re-scored by a later unit then read as if an
@@ -507,9 +524,15 @@ function buildRow(existing, name, v, head, run) {
   const note = existing[9] ?? "";
   const claim = (verb) => `${verb} witnessed in CI on ${head.slice(0, 9)}: ${v.total} scenarios, ${v.pass} pass / ${v.fail} fail${v.finishedAt ? " (" + v.finishedAt + ")" : ""}; ids ${ids || "none"}.`;
   const carried = note.split(" Previously: ").map((s) => s.trim()).filter(Boolean);
-  const verb = carried.some((p) => p !== claim("Scenario conversion") && p !== claim("New harness"))
+  // The scope sentence rides inside the sentence this row writes, both for the verb's stability check and for
+  // the history slot: compared against the bare claim, a re-scored held row flips its verb on every pass and
+  // pushes its own note into history - HS-012's rescoring_echo defect, reached through a different door.
+  const scopeNote = held
+    ? " Scope held: PARTIAL by decision - the cause column's PRODUCT: scope statement stands; a clean witness certifies the delivered layers, not the decided-out-of-scope ones."
+    : "";
+  const verb = carried.some((p) => p !== claim("Scenario conversion") + scopeNote && p !== claim("New harness") + scopeNote)
     ? "Scenario conversion" : "New harness";
-  const witnessed = claim(verb);
+  const witnessed = claim(verb) + scopeNote;
   // The history slot has to be compared against the whole sentence this row writes, redNote included. Compared
   // against the bare claim, a re-scored red row pushed its own `claim + Red because...` into the history slot and
   // displaced the sentence it superseded - measured by HS-012's own control run over print-letters-v26's artifact,
@@ -563,7 +586,7 @@ for (const name of TARGETS) {
 }
 
 if (CONTROL) {
-  // Eleven planted falsifications, each aimed at one claim above. A sync that accepts any of them would happily
+  // Thirteen planted falsifications, each aimed at one claim above. A sync that accepts any of them would happily
   // publish a VERIFIED row for a run that never happened on this head.
   const scratch = path.join(tmpdir(), "cubi-sync-control-" + process.pid);
   rmSync(scratch, { recursive: true, force: true });
@@ -680,12 +703,36 @@ if (CONTROL) {
   const siblingOwned = b.picked.get(longName) !== undefined && !b.picked.has(shortName);
   control("sibling_collision_layout", siblingContested && siblingOwned,
     " contested=" + a.contested.length + " shortBooked=" + (a.picked.has(shortName) || b.picked.has(shortName)));
-  // The sentence and the exit now read the same variable, and `planted >= 12` is the floor HS-012's drift needed:
+  // HS-024's falsification is aimed at buildRow's status mapping, not at any report's contents. A row whose
+  // cause opens with `PRODUCT:` is partial by decision, so a fully valid clean verdict on HEAD must keep the
+  // row PARTIAL with the hold named in the note and the cause byte-identical. A sync that maps "clean" straight
+  // to VERIFIED deletes the decision, and the same sync appends " (fixed)" to a cause that never claimed a
+  // reproducible defect. The verdict is built from a synthetic report rather than the control's shared
+  // artifact, whose own verdict may be unclean for reasons of its own (a foreign gitHead) - that would make
+  // this check pass vacuously on both sides of the hold.
+  const cleanScope = verdictOf(SYNC_TARGET, {
+    scenarios: [{ id: "S1", status: "pass" }],
+    status: "passed",
+    passed: 1,
+    failed: 0,
+    gitHead: HEAD,
+    testedCodeSha: HEAD,
+  }, HEAD);
+  const scopeRow = buildRow(
+    [SYNC_TARGET, "PARTIAL", "0", "1", "0+1-1", "old", "1/1", "1/1",
+      "PRODUCT: layer 1 is delivered; layers 2-3 are backend work outside the witnessing line's declared scope",
+      "earlier claim", ""],
+    SYNC_TARGET, cleanScope, HEAD, RUN);
+  control("product_scope_hold", scopeRow[1] === "PARTIAL" && scopeRow[8].startsWith("PRODUCT:")
+      && !scopeRow[8].includes("(fixed") && / Scope held: /.test(scopeRow[9]),
+    " status=" + scopeRow[1] + " causeTouched=" + !scopeRow[8].startsWith("PRODUCT:"));
+  // The sentence and the exit now read the same variable, and `planted >= 13` is the floor HS-012's drift needed:
   // a control that lost a falsification fails with its real tally instead of passing on seven of seven. The floor
-  // tracks the shipped count, so HS-020's ninth, HS-022's tenth and eleventh, and HS-023's twelfth each raised it -
-  // a floor left at nine would wave through a control that quietly lost HS-020's shadowed id.
-  const complete = planted >= 12 && caught === planted;
-  console.log(complete ? "CONTROL PASS: all " + planted + " planted falsifications were refused" : "CONTROL FAIL escaped=" + (planted - caught) + " of " + planted + " (needs >= 12 planted)");
+  // tracks the shipped count, so HS-020's ninth, HS-022's tenth and eleventh, HS-023's twelfth and HS-024's
+  // thirteenth each raised it - a floor left at nine would wave through a control that quietly lost HS-020's
+  // shadowed id.
+  const complete = planted >= 13 && caught === planted;
+  console.log(complete ? "CONTROL PASS: all " + planted + " planted falsifications were refused" : "CONTROL FAIL escaped=" + (planted - caught) + " of " + planted + " (needs >= 13 planted)");
   process.exit(complete ? 0 : 1);
 }
 
