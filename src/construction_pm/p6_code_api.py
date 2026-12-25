@@ -11,8 +11,11 @@ from .application.authorization import (
 )
 from .backend_p0.models import BackendScope
 from .p6_code_repository import (
+    GLOBAL_SCOPE_KIND,
     P6CodeApplicationService,
     P6CodeDefinition,
+    P6CodePersistenceError,
+    is_global_catalogue_scope,
 )
 from .p6_data_limits import (
     P6DataLimitPolicy,
@@ -35,6 +38,22 @@ def _require_scope(scope: BackendScope, auth_context: AuthorizationContext) -> N
     scope.validate()
     auth_context.validate()
     if scope.tenant_id != auth_context.tenant_id or scope.project_id != auth_context.project_id:
+        raise AuthorizationError("CROSS_SCOPE_ACCESS")
+
+
+def _require_tenant_scope(scope: BackendScope, auth_context: AuthorizationContext) -> None:
+    """Tenant equality, and nothing else - the check a catalogue row answers to (D-724).
+
+    A tenant-wide definition is filed on the catalogue key, so it fails the project half of
+    _require_scope() above for every real session. The sentinel is deliberately *not*
+    exempted inside that function: doing so would fold a foreign tenant's global read into
+    the general project path and make the refusal depend on caller discipline instead of on
+    the check, and CROSS_SCOPE_ACCESS is one of the refusals this unit has to prove.
+    """
+
+    scope.validate()
+    auth_context.validate()
+    if scope.tenant_id != auth_context.tenant_id:
         raise AuthorizationError("CROSS_SCOPE_ACCESS")
 
 
@@ -147,12 +166,97 @@ class P6CodeAPI:
             for item in definition.values:
                 limits.check_depth(ceiling, settings.code_depth(item.value))
         if subject == "activity" and existing is None:
-            total = 1 + sum(
-                1
-                for item in self.service.list(definition.scope)
-                if item.subject_area.strip().lower() == "activity"
-            )
+            total = 1 + self._activity_code_count(definition.scope)
             limits.check_count("activity_codes_per_project", total)
+        return _code_dto(self.service.save(definition))
+
+    def _activity_code_count(self, project_scope: BackendScope) -> int:
+        """How many activity-area definitions the opened project carries.
+
+        D-724 counts GLOBAL rows inside the per-project ceiling: Help's sentence bounds what
+        a project carries ("Maximum activity codes per project ... Valid values are 0-500",
+        G57535-02 p. 566), and a tenant-wide code appears in that project's picker, so it is
+        part of what the project carries. The platform-owner exemption (D-44) applies to the
+        same number unchanged because the bound is still checked inside DataLimits. Subject
+        areas are stored with inconsistent capitalisation, so the fold is the same one
+        create() uses.
+        """
+
+        carried = self.service.list(project_scope)
+        shared = self.service.list_global(project_scope.tenant_id)
+        return sum(
+            1
+            for item in (*carried, *shared)
+            if item.subject_area.strip().lower() == "activity"
+        )
+
+    def definitions(
+        self,
+        scope: BackendScope,
+        *,
+        subject_area: str | None = None,
+        include_global: bool = True,
+    ) -> tuple[P6CodeDefinition, ...]:
+        """The project's own definitions plus the tenant catalogue's, in code_id order.
+
+        One merge, in one place, so a caller that reads records rather than DTOs (the
+        exchange workbook compares stored value order) cannot silently miss the catalogue.
+        A project that owns a code_id shadows the catalogue row of the same name: two entries
+        under one key in one list would make every dictionary built from it disagree with
+        itself, and Help gives the project's own dictionary the row in its own window.
+        """
+
+        rows = list(self.service.list(scope, subject_area=subject_area))
+        if not include_global:
+            return tuple(rows)
+        owned = {item.code_id for item in rows}
+        rows.extend(
+            item
+            for item in self.service.list_global(scope.tenant_id, subject_area=subject_area)
+            if item.code_id not in owned
+        )
+        return tuple(sorted(rows, key=lambda item: item.code_id))
+
+    def create_global(
+        self,
+        definition: P6CodeDefinition,
+        *,
+        project_scope: BackendScope,
+        auth_context: AuthorizationContext,
+    ) -> dict[str, Any]:
+        """Create one tenant-wide definition: Enterprise > Activity Codes (Help pp. 145-148).
+
+        Three things differ from create(), and together they are this unit. The scope is the
+        catalogue's, so the tenant check replaces the project check. The row keeps the
+        immutability guard it would have as a project row - re-saving it with a different name
+        or value list still answers IMMUTABLE_CODE_DEFINITION, which is why rows 131/132/134
+        and 135 stay GAP and this unit's own row stays PARTIAL. And the per-project ceiling is
+        measured against the project the request came from, because that is the project whose
+        picker gains a code; ``project_scope`` is a named argument precisely so the answer
+        cannot be guessed from the definition's own sentinel scope.
+        """
+
+        if definition.scope_kind != GLOBAL_SCOPE_KIND or not is_global_catalogue_scope(definition.scope):
+            raise P6CodePersistenceError("GLOBAL_CATALOGUE_SCOPE_MISMATCH")
+        _require_tenant_scope(definition.scope, auth_context)
+        _require_permission(self.authorization_policy, auth_context, Permission.PROJECT_WRITE)
+        tenant_id = definition.scope.tenant_id
+        existing = self.service.read_global(tenant_id, definition.code_id)
+        limits = data_limits_for(
+            self.data_limits,
+            tenant_id,
+            project_scope.project_id,
+            actor_roles=auth_context.roles,
+        )
+        settings = general_settings_for(self.general_settings, tenant_id, project_scope.project_id)
+        ceiling = settings.ceiling_kind_for_subject_area(definition.subject_area)
+        if ceiling is not None:
+            for item in definition.values:
+                limits.check_depth(ceiling, settings.code_depth(item.value))
+        if definition.subject_area.strip().lower() == "activity" and existing is None:
+            limits.check_count(
+                "activity_codes_per_project", 1 + self._activity_code_count(project_scope)
+            )
         return _code_dto(self.service.save(definition))
 
     def get(
@@ -161,10 +265,17 @@ class P6CodeAPI:
         code_id: str,
         *,
         auth_context: AuthorizationContext,
+        include_global: bool = True,
     ) -> dict[str, Any] | None:
         _require_scope(scope, auth_context)
         _require_permission(self.authorization_policy, auth_context, Permission.PROJECT_READ)
         result = self.service.read(scope, code_id)
+        if result is None and include_global:
+            # A Global row is not the project's row, so it is found by the tenant read rather
+            # than by relaxing the project read. The scope the DTO carries is the catalogue's,
+            # which is the truth a client can check: project_id is the sentinel, not the
+            # project that asked.
+            result = self.service.read_global(scope.tenant_id, code_id)
         return None if result is None else _code_dto(result)
 
     def list(
@@ -173,12 +284,15 @@ class P6CodeAPI:
         *,
         subject_area: str | None = None,
         auth_context: AuthorizationContext,
+        include_global: bool = True,
     ) -> tuple[dict[str, Any], ...]:
         _require_scope(scope, auth_context)
         _require_permission(self.authorization_policy, auth_context, Permission.PROJECT_READ)
         return tuple(
             _code_dto(item)
-            for item in self.service.list(scope, subject_area=subject_area)
+            for item in self.definitions(
+                scope, subject_area=subject_area, include_global=include_global
+            )
         )
 
 

@@ -11,6 +11,58 @@ class P6CodePersistenceError(ValueError):
     """Raised when a P6 code definition/value is invalid or conflicts."""
 
 
+# Help G57535-02 pp. 145-148 puts "Create global activity codes" and "Create global
+# activity code values" under Enterprise > Activity Codes with a Global scope selector, and
+# the platform already files tenant-wide records on project-shaped routes - the reasoning is
+# written out at privilege_gates.py:426-427 for the resources family. So a global code is an
+# ordinary p6_code_definition row whose key simply names the tenant catalogue instead of a
+# project: the table's PRIMARY KEY (tenant_id, project_id, code_id) is unchanged, no second
+# table is added, and no migration runs. The fixed revision is what makes the row readable at
+# all, because get() raises REVISION_CONFLICT on a mismatch and list() filters on the same
+# column, and a tenant-wide catalogue cannot move with one project's revision history.
+GLOBAL_CATALOGUE_PROJECT_ID = "__global_catalogue__"
+GLOBAL_CATALOGUE_REVISION = 0
+# D-724: the reason this unit exists. Before it, POST /p6/codes passed the body's scope_kind
+# straight onto the record while the BackendScope stayed the opened project's, so a code
+# labelled Global in project A was absent from project B - a label, not a tenancy. A GLOBAL
+# row is now filed at the sentinel below, and no other row may be.
+GLOBAL_SCOPE_KIND = "GLOBAL"
+
+
+def global_catalogue_scope(tenant_id: str) -> BackendScope:
+    """The scope a tenant-wide code definition is filed at, and the only way to name it.
+
+    The sentinel lives here so no route, test or client has to repeat it; a second spelling
+    of the same project id is how a shared catalogue turns into two catalogues.
+    """
+
+    return BackendScope(tenant_id, GLOBAL_CATALOGUE_PROJECT_ID, GLOBAL_CATALOGUE_REVISION)
+
+
+def is_global_catalogue_scope(scope: BackendScope) -> bool:
+    """Whether this scope *is* the tenant catalogue's, not merely a project's."""
+
+    return scope.project_id == GLOBAL_CATALOGUE_PROJECT_ID
+
+
+def _require_consistent_tenancy(definition: P6CodeDefinition) -> None:
+    """Keep the sentinel key and the record's own label in step.
+
+    A row filed at the catalogue key that does not say Global would be served to every
+    project as though it were shared, and a Global row filed at a project key is exactly the
+    before-state this unit exists to end - a label no other project can see. The fixed
+    revision is checked in the same place because it is what the cross-project read depends
+    on. Both engines call this before they write, so the rule is not caller discipline.
+    """
+
+    shared = is_global_catalogue_scope(definition.scope)
+    labelled = definition.scope_kind == GLOBAL_SCOPE_KIND
+    if shared != labelled:
+        raise P6CodePersistenceError("GLOBAL_CATALOGUE_SCOPE_MISMATCH")
+    if shared and definition.scope.project_revision != GLOBAL_CATALOGUE_REVISION:
+        raise P6CodePersistenceError("GLOBAL_CATALOGUE_REVISION_IMMUTABLE")
+
+
 @dataclass(frozen=True)
 class P6CodeValue:
     value_id: str
@@ -61,6 +113,8 @@ class P6CodeRepository(Protocol):
     def upsert(self, definition: P6CodeDefinition) -> P6CodeDefinition: ...
     def get(self, scope: BackendScope, code_id: str) -> P6CodeDefinition | None: ...
     def list(self, scope: BackendScope, subject_area: str | None = None) -> tuple[P6CodeDefinition, ...]: ...
+    def get_global(self, tenant_id: str, code_id: str) -> P6CodeDefinition | None: ...
+    def list_global(self, tenant_id: str, subject_area: str | None = None) -> tuple[P6CodeDefinition, ...]: ...
 
 
 def _payload(definition: P6CodeDefinition) -> tuple[object, ...]:
@@ -87,6 +141,7 @@ class SQLiteP6CodeRepository:
     def upsert(self, definition: P6CodeDefinition) -> P6CodeDefinition:
         import json
         definition.validate()
+        _require_consistent_tenancy(definition)
         payload = json.dumps(_payload(definition), sort_keys=True, separators=(",", ":"))
         row = self.connection.execute(
             "SELECT project_revision,name,subject_area,scope_kind,scope_key,values_json "
@@ -134,6 +189,43 @@ class SQLiteP6CodeRepository:
         rows = self.connection.execute(query + " ORDER BY code_id", params).fetchall()
         return tuple(_from_row(scope, row) for row in rows)
 
+    def get_global(self, tenant_id: str, code_id: str) -> P6CodeDefinition | None:
+        """One tenant-catalogue definition, read without the caller's revision.
+
+        get() above cannot serve this: it compares the stored revision to the caller's and
+        raises REVISION_CONFLICT, which is the right rule for a project's own row and the
+        wrong one for a record every project reads. The key is the sentinel, so the row is
+        found whichever project asked for it.
+        """
+
+        scope = global_catalogue_scope(tenant_id)
+        if not isinstance(code_id, str) or not code_id.strip():
+            raise P6CodePersistenceError("INVALID_CODE_ID")
+        row = self.connection.execute(
+            "SELECT project_revision,code_id,name,subject_area,scope_kind,scope_key,values_json "
+            "FROM p6_code_definition WHERE tenant_id=? AND project_id=? AND code_id=?",
+            (scope.tenant_id, scope.project_id, code_id),
+        ).fetchone()
+        return None if row is None else _from_row(scope, row)
+
+    def list_global(self, tenant_id: str, subject_area: str | None = None) -> tuple[P6CodeDefinition, ...]:
+        """Every tenant-catalogue definition, ordered by code_id like list() above.
+
+        list() filters on project_revision, which a shared row deliberately does not carry;
+        this reads the same table on the sentinel key and no revision at all.
+        """
+
+        scope = global_catalogue_scope(tenant_id)
+        query = ("SELECT project_revision,code_id,name,subject_area,scope_kind,scope_key,values_json "
+                 "FROM p6_code_definition WHERE tenant_id=? AND project_id=?")
+        params: tuple[object, ...] = (scope.tenant_id, scope.project_id)
+        if subject_area is not None:
+            if not isinstance(subject_area, str) or not subject_area.strip():
+                raise P6CodePersistenceError("INVALID_SUBJECT_AREA")
+            query += " AND subject_area=?"; params += (subject_area,)
+        rows = self.connection.execute(query + " ORDER BY code_id", params).fetchall()
+        return tuple(_from_row(scope, row) for row in rows)
+
 
 def _from_row(scope: BackendScope, row: tuple[object, ...]) -> P6CodeDefinition:
     import json
@@ -164,6 +256,21 @@ class P6CodeApplicationService:
         with self.transaction_manager.transaction():
             return self.repository.list(scope, subject_area)
 
+    def read_global(self, tenant_id: str, code_id: str) -> P6CodeDefinition | None:
+        """One catalogue definition, inside the same transaction wrapper as the project read.
+
+        save() needs no global sibling: a Global row is an ordinary upsert whose scope is
+        global_catalogue_scope(tenant_id), which is what keeps the immutability guard on the
+        shared record rather than quietly dropping it.
+        """
+
+        with self.transaction_manager.transaction():
+            return self.repository.get_global(tenant_id, code_id)
+
+    def list_global(self, tenant_id: str, subject_area: str | None = None) -> tuple[P6CodeDefinition, ...]:
+        with self.transaction_manager.transaction():
+            return self.repository.list_global(tenant_id, subject_area=subject_area)
+
 
 class PostgresP6CodeRepository:
     def __init__(self, connection: object) -> None:
@@ -184,6 +291,7 @@ class PostgresP6CodeRepository:
     def upsert(self, definition: P6CodeDefinition) -> P6CodeDefinition:
         import json
         definition.validate()
+        _require_consistent_tenancy(definition)
         payload = json.dumps(_payload(definition), sort_keys=True, separators=(",", ":"))
         self.connection.execute(
             "INSERT INTO p6_code_definition "
@@ -227,9 +335,36 @@ class PostgresP6CodeRepository:
         params: tuple[object, ...] = (scope.tenant_id,scope.project_id,scope.project_revision)
         if subject_area is not None:
             query += " AND subject_area=%s"; params += (subject_area,)
+    def get_global(self, tenant_id: str, code_id: str) -> P6CodeDefinition | None:
+        """The Postgres mirror of the SQLite catalogue read, same sentinel and no revision
+        comparison, so the shared row answers the same way on both engines."""
+
+        scope = global_catalogue_scope(tenant_id)
+        if not isinstance(code_id, str) or not code_id.strip():
+            raise P6CodePersistenceError("INVALID_CODE_ID")
+        row = self.connection.execute(
+            "SELECT project_revision,code_id,name,subject_area,scope_kind,scope_key,values_json "
+            "FROM p6_code_definition WHERE tenant_id=%s AND project_id=%s AND code_id=%s",
+            (scope.tenant_id, scope.project_id, code_id),
+        ).fetchone()
+        return None if row is None else _from_row(scope, row)
+
+    def list_global(self, tenant_id: str, subject_area: str | None = None) -> tuple[P6CodeDefinition, ...]:
+        """Every tenant-catalogue definition on Postgres, ordered by code_id."""
+
+        scope = global_catalogue_scope(tenant_id)
+        query = ("SELECT project_revision,code_id,name,subject_area,scope_kind,scope_key,values_json "
+                 "FROM p6_code_definition WHERE tenant_id=%s AND project_id=%s")
+        params: tuple[object, ...] = (scope.tenant_id, scope.project_id)
+        if subject_area is not None:
+            if not isinstance(subject_area, str) or not subject_area.strip():
+                raise P6CodePersistenceError("INVALID_SUBJECT_AREA")
+            query += " AND subject_area=%s"; params += (subject_area,)
         rows = self.connection.execute(query + " ORDER BY code_id", params).fetchall()
         return tuple(_from_row(scope, row) for row in rows)
 
 
 __all__ = ["P6CodeValue","P6CodeDefinition","P6CodePersistenceError","P6CodeRepository",
-           "SQLiteP6CodeRepository","PostgresP6CodeRepository","P6CodeApplicationService"]
+           "SQLiteP6CodeRepository","PostgresP6CodeRepository","P6CodeApplicationService",
+           "GLOBAL_CATALOGUE_PROJECT_ID","GLOBAL_CATALOGUE_REVISION","GLOBAL_SCOPE_KIND",
+           "global_catalogue_scope","is_global_catalogue_scope"]

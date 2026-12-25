@@ -382,7 +382,7 @@ from ..p6_code_api import (
     P6_CODE_API_VERSION,
     P6_CODE_ASSIGNMENT_API_VERSION,
 )
-from ..p6_code_repository import P6CodeDefinition, P6CodeValue
+from ..p6_code_repository import GLOBAL_SCOPE_KIND, P6CodeDefinition, P6CodeValue, global_catalogue_scope
 from ..p6_code_assignment_repository import P6CodeAssignment, P6CodeAssignmentPersistenceError
 from ..p6_mapping_registry import P6MappingDefinition, P6MappingFormat, P6MappingStatus, PersistedP6Mapping
 from ..p6_layout_definition_api import P6LayoutDefinitionAPI, P6_LAYOUT_DEFINITION_API_VERSION
@@ -11061,7 +11061,25 @@ class ProjectLifecycleHttpRoutes:
                     if not isinstance(raw_values, list): raise ValueError
                     values = tuple(P6CodeValue(value_id=item.get("value_id", ""), value=item.get("value", ""), description=item.get("description")) for item in raw_values if isinstance(item, dict))
                     if len(values) != len(raw_values): raise ValueError
-                    definition = P6CodeDefinition(BackendScope(context.tenant_id, context.project_id, context.revision), payload.get("code_id", ""), payload.get("name", ""), payload.get("subject_area", ""), payload.get("scope_kind", ""), payload.get("scope_key", ""), values)
+                    project_scope = BackendScope(context.tenant_id, context.project_id, context.revision)
+                    # The record keeps the body's own label; the only thing asked of it here is
+                    # whether that label names the tenant catalogue. An unrecognised spelling
+                    # stays what it was and P6CodeDefinition.validate() refuses it, as before.
+                    scope_kind = payload.get("scope_kind", "")
+                    if isinstance(scope_kind, str) and scope_kind.strip().upper() == GLOBAL_SCOPE_KIND:
+                        scope_kind = GLOBAL_SCOPE_KIND
+                    if scope_kind == GLOBAL_SCOPE_KIND:
+                        # D-724: "Global" in the body is a tenancy now, not a caption. Before
+                        # this unit the line below was one, and the same payload was filed at
+                        # project_scope - so a code named Global in project A was simply absent
+                        # from project B. Help pp. 145-148 puts the box under Enterprise, so the
+                        # row goes to the tenant catalogue and every project in the tenant reads
+                        # it back through the merged list above. The ceiling is still the opened
+                        # project's, which is why project_scope is passed separately.
+                        definition = P6CodeDefinition(global_catalogue_scope(context.tenant_id), payload.get("code_id", ""), payload.get("name", ""), payload.get("subject_area", ""), scope_kind, payload.get("scope_key", ""), values)
+                        result = self._p6_code_api.create_global(definition, project_scope=project_scope, auth_context=auth)
+                        return self._json(200, result)
+                    definition = P6CodeDefinition(project_scope, payload.get("code_id", ""), payload.get("name", ""), payload.get("subject_area", ""), scope_kind, payload.get("scope_key", ""), values)
                     result = self._p6_code_api.create(definition, auth_context=auth)
                 # G57530-01 §4 p. 39: "Maximum activity codes per project ... Valid
                 # values are 0-500" (G57535-02 p. 566). A documented administrative

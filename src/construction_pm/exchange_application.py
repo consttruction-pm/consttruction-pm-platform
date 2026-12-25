@@ -83,9 +83,11 @@ from .p6_code_assignment_repository import (
     P6CodeAssignmentPersistenceError,
 )
 from .p6_code_repository import (
+    GLOBAL_SCOPE_KIND,
     P6CodeDefinition,
     P6CodePersistenceError,
     P6CodeValue,
+    global_catalogue_scope,
 )
 from .p6_expense_repository import P6Expense, P6ExpenseApplicationService
 from .p6_field_registry import P6FieldType
@@ -1169,6 +1171,27 @@ def _format(value: object) -> str:
 
 def _row_error(row: int, field: str, code: str) -> dict[str, Any]:
     return {"row": row, "field": field, "code": code}
+
+
+def _repeats_a_stored_definition(
+    stored: P6CodeDefinition, shape: tuple[str, str, str, str], value_rows: list[tuple[str, str, str]]
+) -> bool:
+    """Whether this sheet reproduces, field for field, a definition already stored.
+
+    ADM-004p made a Global dictionary tenant-wide, so a workbook exported from one project
+    carries rows the destination project does not own but the tenant does, and applying it is a
+    no-op rather than a create. The exemption follows the register's own rule instead of
+    inventing one: ``upsert`` accepts a byte-identical re-save and refuses any change with
+    IMMUTABLE_CODE_DEFINITION, so the preview refuses the file exactly when the apply would be
+    refused. A project-scoped row is never exempt - the create-only contract it has always
+    been checked against is unchanged.
+    """
+
+    if stored.scope_kind != GLOBAL_SCOPE_KIND:
+        return False
+    if (stored.name, stored.subject_area, stored.scope_kind, stored.scope_key) != shape:
+        return False
+    return [(v.value_id, v.value, v.description or "") for v in stored.values] == list(value_rows)
 
 
 def _is_iso_date(value: str) -> bool:
@@ -2870,6 +2893,40 @@ class ExchangeService:
             created = []
             for code_id in order:
                 name, subject_area, scope_kind, scope_key = shapes[code_id]
+                if scope_kind == GLOBAL_SCOPE_KIND:
+                    # ADM-004p: a sheet that says Global means the tenant catalogue, because
+                    # that is where the workbook read put the row in the first place - the
+                    # export merges the catalogue into every project's sheet. Filed at the
+                    # destination project it would be exactly the label-only record D-724
+                    # describes as the before-state, invisible from every other project.
+                    stored = self.code_api.service.read_global(scope.tenant_id, code_id)
+                    reused = stored is not None and _repeats_a_stored_definition(
+                        stored,
+                        (name, subject_area, scope_kind, scope_key),
+                        [(v.value_id, v.value, v.description or "") for v in values[code_id]],
+                    )
+                    self.code_api.create_global(
+                        P6CodeDefinition(
+                            scope=global_catalogue_scope(scope.tenant_id),
+                            code_id=code_id,
+                            name=name,
+                            subject_area=subject_area,
+                            scope_kind=scope_kind,
+                            scope_key=scope_key,
+                            values=tuple(values[code_id]),
+                        ),
+                        project_scope=scope,
+                        auth_context=context,
+                    )
+                    # "created" is the list of records this apply wrote, and the workbook's own
+                    # consistency claim (created_count == rows the tables gained) depends on it
+                    # staying that way. Reusing a dictionary the tenant already publishes is the
+                    # no-op the register's immutability rule is built for, so it is not a create
+                    # - which is also what the operator needs to hear: the second project linked
+                    # a global code, it did not invent one.
+                    if not reused:
+                        created.append(code_id)
+                    continue
                 self.code_api.create(
                     P6CodeDefinition(
                         scope=scope,
@@ -4307,12 +4364,25 @@ class ExchangeService:
         """
         if self.code_api is None:
             raise ExchangeError("EXCHANGE_DATASET_UNAVAILABLE")
-        existing = {item.code_id for item in self.code_api.service.list(scope)}
+        # definitions(), not service.list(): after ADM-004p a Global dictionary belongs to the
+        # tenant, so it is present in this project's read without being owned by the project,
+        # and the sheet an export produces contains it. What the create-only contract then
+        # means is decided per code below, against the stored record.
+        stored = {item.code_id: item for item in self.code_api.definitions(scope)}
         shapes: dict[str, tuple[str, str, str, str]] = {}
         values: dict[str, dict[str, str]] = {}
         ids: dict[str, set[str]] = {}
         blank_rows: dict[str, int] = {}
         valued: set[str] = set()
+        # The sheet is pre-folded because the question "does this file reproduce the record the
+        # register already stores?" needs a dictionary's whole value list, and the loop below
+        # sees one row at a time.
+        folded: dict[str, list[tuple[str, str, str]]] = {}
+        for row in rows:
+            if row["value_id"]:
+                folded.setdefault(row["code_id"], []).append(
+                    (row["value_id"], row["value"], row["description"] or "")
+                )
         for row in rows:
             code_id = row["code_id"]
             shape = (
@@ -4328,7 +4398,9 @@ class ExchangeService:
                     )
                 )
             shapes.setdefault(code_id, shape)
-            if code_id in existing:
+            if code_id in stored and not _repeats_a_stored_definition(
+                stored[code_id], shape, folded.get(code_id, [])
+            ):
                 errors.append(
                     _row_error(row["_row"], "code_id", "CODE_ALREADY_EXISTS")
                 )
@@ -4373,7 +4445,9 @@ class ExchangeService:
             raise ExchangeError("EXCHANGE_DATASET_UNAVAILABLE")
         stored_values = {
             item.code_id: {value.value_id for value in item.values}
-            for item in self.code_api.service.list(scope)
+            # A value of a Global dictionary is assignable from any project, so the
+            # catalogue has to be part of the set this compares against.
+            for item in self.code_api.definitions(scope)
         }
         sheet = (pending_rows or {}).get("code_definitions") or {}
         for row in sheet.get("parsed_rows", ()):
