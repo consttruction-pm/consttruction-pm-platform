@@ -224,10 +224,76 @@ Of the 91 CI rows, four now carry a tracked witness artifact — `activity-relat
 `workspace-responsive-v26`, `edit-replace-v26` and, from `#2814`, `activity-network-v26`.
 
 The only commit after the merge is this witness file, so the head the green Actions rollup certifies is the head that
-lands - the pins and the booked row are already in the merge commit above.
+lands - the pins and the booked row are already in the merge commit above. (That was true for the first certification;
+`d62dd47cb` is the head it measured, and the second merge below supersedes it.)
 
 Both interpreters now take the seventh file: `tests/test_activity_network_booking.py` is on this tree because `#2814`
 landed, which is the sentence the section above had to leave open.
+
+## The second merge, and the CI cycle it took
+
+The PR's first CI run (51700002724, head `d62dd47cb`) failed all three test legs on one test:
+`tests/test_register_run_claim_gate.py::test_a_fetch_that_cannot_read_the_api_leaves_the_pin_alone` died with
+`FileNotFoundError: 'node'` before the tool could refuse anything (1 failed / 12773 passed on each leg; the same
+single test behind three differently named legs). `_no_api_env` strips PATH to an empty bin dir to take away both the
+token and the `gh` binary, and on POSIX Python resolves a subprocess executable through the *child's* PATH, so the
+interpreter went with them. Windows' CreateProcess searches the parent's PATH, which is why every local rehearsal
+stayed green and CI found what rehearsal could not. The interpreter is not an API fallback, so `31a944926` re-exposes
+`node` as a sh shim inside the stripped bin dir (`exec '<real node>' "$@"`, shlex-quoted); the shim was proven to
+resolve under a bare PATH (`/bin/sh -c 'command -v node && node --version'` found it and printed v26.10.0 with a
+path containing a space), and both interpreters take the file locally (py3.13: 7 passed in 34.73s; py3.11: 7 passed
+in 37.01s).
+
+While that fix was being committed, main moved twice, and this branch takes both with real merges:
+
+* `#2816` (line 5's `page-setup-v26` booking) landed as `79a1e9198`; merged as `e8886e517` (parents `31a944926`,
+  `79a1e9198`). The same two derived pins conflicted and were resolved by the same procedure - take main's file,
+  then regenerate. `--fetch` re-wrote the run map against the merged register (123 runs; `51566995802` and
+  `51573673805` both completed|success) and `register-evidence-resolve.mjs` re-wrote the kinds pin, which now reads
+  `{"resolvable":23,"phrase-only":23,"ci":92,"dir-only":1}` - page-setup's citation counts as CI here because the
+  booking that cites run 51573673805 is in this register, while main's committed pin (line 5's regeneration, taken
+  before its own booking) still read `resolvable:24, ci:91`. The `register` field inside the pin records the
+  regenerating workspace, as it did for line 5's own regeneration before it. The register itself auto-merged: row 79
+  kept its booking and `page-setup-v26`'s row joined it.
+* `#2818` (witness-harness teardown, `apps/web/e2e` only) landed as `d0fa8343a`; merged as `9b07519f1` - a clean
+  auto-merge with no line-3 file overlaps.
+* `#2822` (COV-03: the Help coverage ledger becomes checkable) landed as `1f3f2725f`; merged as `13a190d57` - and
+  its own guard caught this branch on arrival. The ledger derives from the E2E register, and this branch's row-79
+  booking makes its committed `help-coverage-matrix.tsv` stale: `--check` refuses, exactly the shape COV-03's
+  docstring documents for HS-020's and HS-021's bookings on main. Regenerated with `build-help-coverage-matrix.mjs`:
+  the tsv diff is 30 lines, every one the same substitution `workspace-responsive-v26:PARTIAL` →
+  `workspace-responsive-v26:VERIFIED` inside the derived shell/windows/laystate area strings, and the matrix md is
+  byte-identical. `tests/test_help_coverage_matrix_check.py` + `tests/test_matrix_row_shape.py`: **12 passed in
+  12.56s** on the merged tree.
+
+Re-measured on the merged head:
+
+```
+scenario-register-row-sync.mjs … --only=workspace-responsive-v26 --apply
+  APPLIED 1 rows to docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv (no byte change)   GREEN
+CB53_SYNC_CONTROL=1 … --head=000…000 --only=workspace-responsive-v26
+  CONTROL PASS: all 11 planted falsifications were refused   (exit 0)
+register-run-claims.mjs --check
+  register 139 rows, 128 citations, 123 distinct runs, 44 rows cite no run, 0 cited runs absent from the map
+  14 claims, 0 rows refusing
+  evidence 47 non-CI rows, 0 relocate, 23 resolve as written, 1 cite a directory, 23 phrase-only against a baseline
+  of 23, 0 unresolvable, 0 ambiguous
+CI=true py -3.13 -X utf8 -m pytest tests/test_help_coverage_matrix_check.py tests/test_matrix_row_shape.py -q
+  12 passed in 12.56s      (build-help-coverage-matrix.mjs --check: the regenerated ledger follows this register)
+```
+
+The tally census was counted again with the same script as the first merge - re-validated first against
+`d62dd47cb`, where it reproduces the recorded 138 rows / 135 cells / **18** contradictions / 3 prose / 91 CI rows -
+and then on both sides of the second merge: `origin/main` (`79a1e9198`, after #2816) carries **139** rows, 136
+`A+B-C` cells, **19** contradictions, 3 prose cells and 91 CI rows; this head carries 139 rows, 136 cells, **18**
+contradictions, 3 prose cells and 92 CI rows. #2816's `page-setup-v26` row is consistent on both sides (19+0-19
+against columns 19 / 0), so the deltas stay exactly this unit's own: one contradiction settled, one CI row gained.
+
+The two full local legs were measured on the tree with #2816 and #2818 merged (`9b07519f1` plus this witness text):
+py3.13 seven suites **74 passed in 376.34s**, py3.11 four suites **25 passed in 274.44s**. #2822's three files
+(`build-help-coverage-matrix.mjs`, `help-coverage-matrix.tsv`, `tests/test_help_coverage_matrix_check.py`) are
+disjoint from both suite sets, and its own check plus the matrix-shape gate run green on the final tree (12 passed,
+above).
 
 ## What this does not claim
 
