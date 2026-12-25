@@ -2634,3 +2634,74 @@ test("ADM-004o opens a window instead of reaching for that window's tab", () => 
   }
 });
 
+const summaryPeriodsWitnessPath = join(webRoot, "e2e", "tools005-summary-periods-v26.mjs");
+const summaryPeriodsWitness = readFileSync(summaryPeriodsWitnessPath, "utf8");
+
+/**
+ * Row 98's guard. The E2E ledger carried this harness as PARTIAL with
+ * needs-review:options-save-click-sends-no-request and a first failure of bare
+ * "WAIT_TIMEOUT: preference save past revision 0", which is a message that cannot distinguish a
+ * click the panel swallowed from a request the server refused from an answer that never painted.
+ * The walk now referees its own press, and this test is what keeps that referee from rotting back
+ * into a bare timeout: every string the register cites has to still be in the file, and the file
+ * with the referee blinded has to fail the same census.
+ */
+test("row 98's Save press is referee'd, and a blinded referee is visible to this test", () => {
+  // The product half of the claim: the plant this row reproduces the swallow with is ADM-004n's
+  // host mirror. Row 96's test above pins the scoping that cured it; this asks only that the mirror
+  // is still painted, because without it the reproduction models nothing.
+  if (!adminPanelSource.includes("host.dataset.adminTab = state.tab;")) {
+    throw new Error("the panel no longer mirrors the open tab on its host, so row 98's plant names no mechanism");
+  }
+  const refereeLine = "const submitted = (window.__row98Submits || []).length > submitsBefore;";
+  const required = [
+    // The recorder, installed above the panel's own listeners so a prevented or repaint-swallowed
+    // click is measurable rather than inferred.
+    "window.__row98Submits = [];",
+    'document.addEventListener("submit", (event) => {',
+    'document.addEventListener("click", (event) => {',
+    refereeLine,
+    // The four press outcomes the register cites by name.
+    'return { seam: "pressed:button", submitted, prevented, detached, clicks: taken.length }',
+    'seam: "swallowed", submitted, prevented, detached, clicks: taken',
+    'return { seam: "silent", submitted, prevented, detached, clicks: taken }',
+    'if (press.seam !== "pressed:button" && press.seam !== "silent") {',
+    // The three claims a save is measured on: the press, its request, its painted answer.
+    '"preference save on the wire"',
+    'WAIT_TIMEOUT: preference save past revision',
+    "SWALLOWED: the Options tab's Save press never reached its form",
+    // The negative control scenario, and the absence it books.
+    "const planted = await page.evaluate(",
+    'assert(press.seam === "swallowed"',
+    "planted save stays off the wire",
+    "host.removeEventListener(\"click\", window.__row98Plant, true)",
+    // The ledger the artifact carries so a future reader can count the seams without re-running.
+    "savePresses.push({ scenario: current, revisionBefore: before, ...press });",
+    "report.writeLedger = wireLedger();",
+  ];
+  const missingIn = (source) => required.filter((entry) => !source.includes(entry));
+  const missing = missingIn(summaryPeriodsWitness);
+  if (missing.length) {
+    throw new Error(
+      `the summary-periods walk no longer carries the instruments row 98 books it with:\n${missing.join("\n")}`,
+    );
+  }
+  // Negative control: blind the referee - a walk that assumes its click submitted - and the same
+  // census has to fail. Without this the loop above could pass on a file that measures nothing.
+  const blinded = summaryPeriodsWitness.replace(refereeLine, "const submitted = true;");
+  if (blinded === summaryPeriodsWitness) {
+    throw new Error("the referee mutation control no longer matches the walk, so this guard proves nothing");
+  }
+  if (!missingIn(blinded).length) {
+    throw new Error("a walk whose press referee always reports a submit still passes this guard");
+  }
+  // Second control: the plant taken out of the scenario, so a walk that no longer reproduces the
+  // mechanism cannot keep its VERIFIED verdict by asserting a seam nothing plants any more.
+  const unplanted = summaryPeriodsWitness.replace('assert(press.seam === "swallowed"', 'assert(true === "swallowed"');
+  if (unplanted === summaryPeriodsWitness) {
+    throw new Error("the planted-swallow control no longer matches the walk");
+  }
+  if (!missingIn(unplanted).length) {
+    throw new Error("a walk that never reads the planted press's seam still passes this guard");
+  }
+});

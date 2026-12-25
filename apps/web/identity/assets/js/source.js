@@ -23,9 +23,9 @@ export const MODE_LIVE = "live-cubi";
 
 /* Environments whose screens are bound to server reads. The connection lands one
    environment at a time in the owner's order (Enterprise, Scenario, Reports,
-   Assistant); an unbound environment keeps the sample model and says so. With the
-   Assistant bound, no identity environment reads the sample set any more. */
-export const BOUND_ENVIRONMENTS = ["enterprise", "scenario", "reports", "assistant"];
+   Assistant, Workbench); an unbound environment keeps the sample model and says so. With the
+   Workbench bound last, no identity environment reads the sample set any more. */
+export const BOUND_ENVIRONMENTS = ["enterprise", "scenario", "reports", "assistant", "workbench"];
 
 const EVM_READ_CONTRACT = "p6-earned-value-read-model.v1";
 const EVM_PERIOD_CONTRACT = "p6-earned-value-period-series.v1";
@@ -39,6 +39,11 @@ const EVM_METHOD = "PF_CPI";
 const WORKBENCH_CONTRACT = "cubi-ai-workbench.v1";
 const TURN_CONTRACT = "ai-assistant-turn.v1";
 const ACTION_RUNTIME_CONTRACT = "ai-action-runtime.v1";
+/* The Workbench environment's other two reads, measured on the composed runtime: the session's own
+   portfolio selection (which is what names a project count per group) and the project's risk
+   register (which is the only route on this environment that states a date something is due). */
+const PORTFOLIO_SELECTION_CONTRACT = "cubi-portfolio-selection.v1";
+const RISK_REGISTER_CONTRACT = "p6-risk-api.v1";
 /* The turn route's own stated limits (project_lifecycle_routes.py:11180-11335), kept
    here so the client trims to what the server accepts rather than sending a body the
    route answers 400 to. */
@@ -46,6 +51,10 @@ const MAX_TURN_HISTORY = 12;
 const MAX_TURN_HISTORY_CHARS = 12000;
 const MAX_TURN_MESSAGE = 6000;
 const MAX_REGISTER_ROWS = 12;
+/* The Workbench is a landing screen, not a table: it prints the first rows of the register the
+   session holds and the first due dates the risk register states, and says how many it left out. */
+const MAX_WORKBENCH_ROWS = 6;
+const MAX_WORKBENCH_DUE = 4;
 const PROJECT_CONCURRENCY = 3;
 const CSRF_COOKIE = "cubi_csrf";
 const CSRF_HEADER = "X-CSRF-Token";
@@ -158,6 +167,13 @@ const REPORT_SECTION_KEYS = ["meta", "evm", "series", "rollups", "milestones", "
    resolved to (`plan`), the conversational turn's own answer (`turn`), and the proposal ledger
    the runtime keeps (`proposals`). */
 const ASSISTANT_SECTION_KEYS = ["head", "studios", "plan", "turn", "proposals"];
+
+/* The Workbench is the landing screen of the same session, so its sections are the four things a
+   visitor arrives to find: the workbench context that names the project and the data date
+   (`context`), the studios that context mounts (`studios`), the project register (`register`), the
+   portfolio selection the session persists (`portfolio`), and the risk register whose response dates
+   are the only due items the platform states (`risks`). */
+const WORKBENCH_SECTION_KEYS = ["context", "studios", "register", "portfolio", "risks"];
 
 function pendingSections(keys = SECTION_KEYS) {
   const sections = {};
@@ -477,6 +493,7 @@ let assistant = {
   status: "idle", view: null, sections: pendingSections(ASSISTANT_SECTION_KEYS), error: null, promise: null,
   asked: null, thread: [], running: false,
 };
+let workbench = { status: "idle", view: null, sections: pendingSections(WORKBENCH_SECTION_KEYS), error: null, promise: null };
 
 /* Each bound environment owns one load state, and the printed status line describes the
    screen the visitor is on, so the resolver reads the live binding rather than a copy. */
@@ -484,6 +501,7 @@ function stateFor(environment) {
   if (environment === "scenario") return scenario;
   if (environment === "reports") return reports;
   if (environment === "assistant") return assistant;
+  if (environment === "workbench") return workbench;
   return enterprise;
 }
 
@@ -2027,5 +2045,285 @@ export function clearAssistantThread() {
   };
   publish("cleared", "assistant");
 }
+
+/* ============================== workbench binding ============================== */
+
+/* The Workbench is the screen a visitor lands on, so it is bound last and to reads that already
+   exist: nothing here opens a new endpoint, a new table or a new engine. Six measured facts decide
+   what this screen may say.
+
+   * `workbench/context` (`cubi-ai-workbench.v1`) is the spine: it names the project, its revision
+     and status, the data date the platform is answering as of, the environment, the actor and the
+     two permissions. The assistant binding already maps that payload, so the Workbench reads the
+     same mapper rather than a second copy of the field list.
+   * `/api/projects` answers five register rows. The fields a landing screen can print are the ones
+     the register states — `project_id`, `name`, `status`, `business_domain`, `start_date`,
+     `revision`, `primary_calendar_id`, `date_system`, `checkout_state` — and no completion
+     percentage, budget or health band, because the register states none.
+   * `/api/session/portfolio` (`cubi-portfolio-selection.v1`) is the only route that states a
+     project count, and it states it per portfolio with the `source` that produced it, plus
+     `current`, `persisted`, `current_project_count` and `total_project_count`. The pulse cells are
+     those served numbers; no band, trend or overrun is computed here.
+   * `/risks` (`p6-risk-api.v1`) is the only read on this environment that states a date something
+     is due: `response_due_date`, beside the served `title`, `exposure_level`, `score`, `status`,
+     `response_strategy` and `response_owner`. The rows are sorted by that served date, which is an
+     ordering of served rows and not a derived value.
+   * No route serves an agenda, a pinned-project list or a next-action queue. Measured on the
+     composed runtime, `tasks`, `milestones`, `news`, `decisions` and `p6/layouts` answer 404
+     ROUTE_NOT_FOUND and `p6/calendar-exceptions` likewise, so the prototype's three timed agenda
+     rows, its "Pinned projects · Selected by you" claim and its three impact-sorted next actions
+     are deleted rather than relabelled. What replaces the action list is the studio list the
+     context itself mounts, in the platform's own words.
+   * `reports/prepared_by` and the sample `reports` object in `data.js` are printed by no bound
+     screen: the Reports environment takes its actor from the session and the workbench context.
+
+   One client-observed cap exists: MAX_WORKBENCH_ROWS register rows and MAX_WORKBENCH_DUE risk rows
+   are painted, and `view.registerTruncated` / `view.dueTruncated` state that the read sent more than
+   that. `view.registerCount` and `view.dueCount` carry the served totals, so the screen can say how
+   many rows the platform answered rather than leaving a cut invisible. */
+
+function blockedWorkbench(error) {
+  const sections = {};
+  for (const key of WORKBENCH_SECTION_KEYS) sections[key] = assistantBlockedFrame(error);
+  return sections;
+}
+
+export function workbenchState() {
+  return workbench;
+}
+
+export function workbenchView() {
+  if (workbench.view) return workbench.view;
+  if (isEnvironmentBound("workbench")) return pendingWorkbenchView();
+  return null;
+}
+
+export function workbenchSections() {
+  return workbench.sections;
+}
+
+function pendingWorkbenchView() {
+  return {
+    synthetic: false,
+    pending: true,
+    contract: null,
+    environment: null,
+    dataDate: null,
+    actor: null,
+    permissions: null,
+    projectId: null,
+    projectName: null,
+    projectRevision: null,
+    projectStatus: null,
+    startDate: null,
+    dateSystem: null,
+    settingsRevision: null,
+    studios: [],
+    register: [],
+    registerCount: 0,
+    registerTruncated: false,
+    portfolio: null,
+    portfolioError: null,
+    risks: [],
+    risksError: null,
+    risksContract: null,
+    due: [],
+    dueCount: 0,
+    dueTruncated: false,
+    reads: { register: 0, portfolios: 0, risks: 0, studios: 0 },
+  };
+}
+
+/* A register row, field for field, from the answer measured on the composed runtime. A member the
+   register does not state stays absent here rather than being filled in: the screen has to be able
+   to tell "the platform answered nothing for this" apart from a value it did answer. */
+function workbenchRegisterModel(payload) {
+  return (payload.projects || []).map((row) => ({
+    projectId: row.project_id || null,
+    name: row.name || null,
+    status: row.status || null,
+    domain: row.business_domain || null,
+    startDate: row.start_date || null,
+    revision: row.revision == null ? null : row.revision,
+    calendarId: row.primary_calendar_id || null,
+    dateSystem: row.date_system || null,
+    checkoutState: row.checkout_state || null,
+    description: row.description ? String(row.description) : null,
+  }));
+}
+
+/* The session's own portfolio selection. `project_count` and `source` are the route's numbers and
+   its stated provenance for each group, so the pulse prints them instead of counting rows here. */
+function workbenchPortfolioModel(payload) {
+  return {
+    contract: payload.contract_version || null,
+    current: payload.current || null,
+    persisted: payload.persisted == null ? null : Boolean(payload.persisted),
+    currentProjectCount: payload.current_project_count == null ? null : payload.current_project_count,
+    totalProjectCount: payload.total_project_count == null ? null : payload.total_project_count,
+    portfolios: (payload.portfolios || []).map((group) => ({
+      key: group.key || null,
+      label: group.label || null,
+      projectCount: group.project_count == null ? null : group.project_count,
+      source: group.source || null,
+      projectIds: (group.project_ids || []).map(String),
+    })),
+  };
+}
+
+/* A risk row is printed with the platform's own words only. `probability`, `impact` and `score`
+   arrive as numbers from the register; they are carried, never multiplied here. */
+function workbenchRiskModel(payload) {
+  return (payload.risks || []).map((risk) => ({
+    riskId: risk.risk_id || null,
+    title: risk.title || null,
+    status: risk.status || null,
+    category: risk.category || null,
+    exposureLevel: risk.exposure_level || null,
+    probability: numberOr(risk.probability),
+    impact: numberOr(risk.impact),
+    score: numberOr(risk.score),
+    responseStrategy: risk.response_strategy || null,
+    responseOwner: risk.response_owner || null,
+    responseDueDate: risk.response_due_date || null,
+    dateIdentified: risk.date_identified || null,
+  }));
+}
+
+/* Due items are served rows ordered by the served date. A row with no stated due date is kept, last,
+   and prints an em dash rather than a guessed day; ties keep the register's own order because
+   Array.prototype.sort is stable, so nothing here invents a ranking between equals. */
+function workbenchDueRows(risks) {
+  return risks
+    .filter((risk) => risk.status !== "closed")
+    .slice()
+    .sort((a, b) => {
+      const left = a.responseDueDate || "";
+      const right = b.responseDueDate || "";
+      if (left === right) return 0;
+      if (!left) return 1;
+      if (!right) return -1;
+      return left < right ? -1 : 1;
+    });
+}
+
+function buildWorkbenchView({ context, registerRead, selectionRead, risksRead }) {
+  const register = registerRead.ok ? workbenchRegisterModel(registerRead.payload) : [];
+  const risksServed = risksRead.ok
+    && !contractMismatch(risksRead.payload.contract_version, RISK_REGISTER_CONTRACT);
+  const selectionServed = selectionRead.ok
+    && !contractMismatch(selectionRead.payload.contract_version, PORTFOLIO_SELECTION_CONTRACT);
+  const risks = risksServed ? workbenchRiskModel(risksRead.payload) : [];
+  const due = workbenchDueRows(risks);
+  return {
+    ...pendingWorkbenchView(),
+    ...context,
+    pending: false,
+    register: register.slice(0, MAX_WORKBENCH_ROWS),
+    registerCount: register.length,
+    registerTruncated: register.length > MAX_WORKBENCH_ROWS,
+    portfolio: selectionServed ? workbenchPortfolioModel(selectionRead.payload) : null,
+    portfolioError: selectionRead.ok
+      ? (selectionServed ? null : CONTRACT_MISMATCH.code)
+      : (selectionRead.error ? selectionRead.error.code : null),
+    risks,
+    due: due.slice(0, MAX_WORKBENCH_DUE),
+    dueCount: due.length,
+    dueTruncated: due.length > MAX_WORKBENCH_DUE,
+    risksError: risksRead.ok ? (risksServed ? null : CONTRACT_MISMATCH.code) : (risksRead.error ? risksRead.error.code : null),
+    risksContract: risksServed ? risksRead.payload.contract_version || null : null,
+    reads: {
+      register: register.length,
+      portfolios: selectionServed ? (selectionRead.payload.portfolios || []).length : 0,
+      risks: risks.length,
+      studios: context.studios.length,
+    },
+  };
+}
+
+/* Each of the four reads earns its own frame, built by the same frame helper the assistant binding
+   introduced — a section state is one shape for the whole family, not one per environment.
+   The context is the spine, and a register, selection or
+   risk answer that arrived without the measured contract states the client's own observation rather
+   than painting rows the contract never named. */
+function buildWorkbenchSections({ contextRead, registerRead, selectionRead, risksRead, view }) {
+  const servedFrame = (read, expected, empty) => {
+    if (!read.ok) return assistantBlockedFrame(read.error);
+    if (contractMismatch(read.payload && read.payload.contract_version, expected)) {
+      return assistantBlockedFrame(CONTRACT_MISMATCH);
+    }
+    return assistantReadyFrame(empty ? "empty" : "ready");
+  };
+  return {
+    context: contextRead.ok ? assistantReadyFrame("ready") : assistantBlockedFrame(contextRead.error),
+    studios: contextRead.ok
+      ? assistantReadyFrame(view.studios.length ? "ready" : "empty")
+      : assistantBlockedFrame(contextRead.error),
+    register: registerRead.ok
+      ? assistantReadyFrame(view.registerCount ? "ready" : "empty")
+      : assistantBlockedFrame(registerRead.error),
+    portfolio: servedFrame(selectionRead, PORTFOLIO_SELECTION_CONTRACT, !view.portfolio || view.portfolio.portfolios.length === 0),
+    risks: servedFrame(risksRead, RISK_REGISTER_CONTRACT, view.due.length === 0),
+  };
+}
+
+async function runWorkbench() {
+  workbench = {
+    ...workbench,
+    status: "loading",
+    sections: pendingSections(WORKBENCH_SECTION_KEYS),
+    error: null,
+  };
+  publish("loading", "workbench");
+  const gate = projectReadGate();
+  if (!gate.allowed) return failWorkbench({ code: gate.reason, retryable: false });
+  const ctx = bridgeContext() || {};
+  const projectId = ctx.projectId || "CUBI-REF-001";
+  const base = `/api/projects/${encoded(projectId)}`;
+  const [contextRead, registerRead, selectionRead, risksRead] = await Promise.all([
+    readJson(`${base}/workbench/context`),
+    readJson("/api/projects"),
+    readJson("/api/session/portfolio"),
+    readJson(`${base}/risks`),
+  ]);
+  /* As on the assistant page, the context is what names every field below it, and without it there
+     is nothing honest for a landing screen to say — so the environment blocks on the server's code
+     instead of painting the rows a register read happened to return. */
+  if (!contextRead.ok) return failWorkbench(contextRead.error);
+  if (contractMismatch(contextRead.payload.contract_version, WORKBENCH_CONTRACT)) {
+    return failWorkbench(CONTRACT_MISMATCH);
+  }
+  const context = assistantContextModel(contextRead.payload, projectId);
+  const view = buildWorkbenchView({ context, registerRead, selectionRead, risksRead });
+  workbench = {
+    ...workbench,
+    status: "ready",
+    view,
+    sections: buildWorkbenchSections({ contextRead, registerRead, selectionRead, risksRead, view }),
+    error: null,
+  };
+  publish("ready", "workbench");
+  return workbench;
+}
+
+function failWorkbench(error) {
+  workbench = {
+    ...workbench,
+    status: "blocked",
+    view: null,
+    sections: blockedWorkbench(error),
+    error,
+  };
+  publish("blocked", "workbench");
+  return workbench;
+}
+
+export function loadWorkbench({ force = false } = {}) {
+  if (workbench.promise && !force) return workbench.promise;
+  const run = runWorkbench();
+  workbench = { ...workbench, promise: run };
+  return run;
+}
+
 
 
