@@ -75,7 +75,11 @@ function assert(condition, message) {
   if (!condition) throw new Error(`ASSERTION_FAILED: ${message}`);
 }
 
+const RESERVED_SCENARIO_KEYS = ["id", "name", "status", "at"];
+
 function record(id, name, status, details = {}) {
+  const shadow = RESERVED_SCENARIO_KEYS.filter((key) => key in details);
+  if (shadow.length) throw new Error(`REPORT_SHAPE: scenario ${id} returns reserved key(s) ${shadow.join(", ")} - name the detail (e.g. fullscreenEntered) so the register's own fields stay the recorder's`);
   scenarios.push({ id, name, status, at: new Date().toISOString(), ...details });
   log(`  ${status.toUpperCase()} ${id}. ${name}`);
 }
