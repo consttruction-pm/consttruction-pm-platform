@@ -35,12 +35,18 @@ const art = JSON.parse(fs.readFileSync(artifactPath, "utf8"));
 // then with the shipped clip stamped back over the eight boxes. v4 carries every v3 requirement; what it adds is the
 // proof that the sheet count came from the paper. Without that proof "2 sheets" was a measurement of the runner's
 // 1440x757 viewport, which is how CI reported one sheet for a board a taller window prints on two.
-const isCB67Contract = art.contract === "cubi-page-setup-v26.v4";
+// CB-67b is contract v5, and it is what the v4 run could not say: the language the sheets were measured in (the
+// preview answers in the browser's own, and Persian paginates the demo board where English does not), the print
+// chain read under @media print rather than named from a list, a document the leg shortened through the dialog's
+// own Margins tab so that ">= 2 sheets" is produced instead of hoped for, the board's last row found on the paper,
+// and the borrowed page handed back before the scenarios that state their geometry against it.
+const isCB67bContract = art.contract === "cubi-page-setup-v26.v5";
+const isCB67Contract = isCB67bContract || art.contract === "cubi-page-setup-v26.v4";
 const isOptionsContract = art.contract === "cubi-page-setup-v26.v3" || isCB67Contract;
 // CB-31 runs on top of CB-30's tab and sheet work, so everything this file requires for the band
 // contract is also required here; only the section set and the unit label change.
 const isBandContract = art.contract === "cubi-page-setup-v26.v2" || isOptionsContract;
-const unit = isCB67Contract ? "CB-67" : isOptionsContract ? "CB-31" : isBandContract ? "CB-30" : "CB-29";
+const unit = isCB67bContract ? "CB-67b" : isCB67Contract ? "CB-67" : isOptionsContract ? "CB-31" : isBandContract ? "CB-30" : "CB-29";
 const one = (value) => String(value ?? "").replace(/\s+/g, " ").trim();
 const len = (list) => (Array.isArray(list) ? list.length : 0);
 const code = (value) => (value === undefined || value === null ? "not recorded" : `\`${JSON.stringify(value)}\``);
@@ -49,7 +55,7 @@ const code = (value) => (value === undefined || value === null ? "not recorded" 
 const cell = (value) => String(value ?? "").replace(/\|/g, "\\|");
 
 const blows = [];
-if (!["cubi-page-setup-v26.v1", "cubi-page-setup-v26.v2", "cubi-page-setup-v26.v3", "cubi-page-setup-v26.v4"].includes(art.contract)) blows.push(`contract is "${art.contract}"`);
+if (!["cubi-page-setup-v26.v1", "cubi-page-setup-v26.v2", "cubi-page-setup-v26.v3", "cubi-page-setup-v26.v4", "cubi-page-setup-v26.v5"].includes(art.contract)) blows.push(`contract is "${art.contract}"`);
 if (art.failed) blows.push(`${art.failed} failed scenario(s)`);
 if (art.passed !== len(art.scenarios)) blows.push(`passed ${art.passed} but ${len(art.scenarios)} scenario records`);
 for (const key of ["exceptions", "consoleErrors", "apiFailures"]) {
@@ -92,6 +98,63 @@ for (const id of REQUIRED_IDS) {
 // The band scenarios are only a print-effect witness if the sheets they measured are here. The
 // harness's own assertions already require the counts; this requires the artefacts behind them.
 const printed = Array.isArray(art.printedPdfFiles) ? art.printedPdfFiles : [];
+
+/**
+ * An `observed` note the harness recorded under a label, or null. The lookup names its scenario because the
+ * artifact files notes there: `record()` attaches `observed` to the scenario that took it and the harness
+ * clears the list at every scenario boundary, so a label can only be found where it was noted. run 8 is the
+ * lesson - the locale note belongs to S1 and the borrow legs and hand-backs to S14, and reading them out of
+ * S13 made a 19/19 green run read as a run that recorded nothing.
+ */
+const obsOf = (id, label) => {
+  const entry = (byId[id]?.observed || []).find((item) => item && Object.prototype.hasOwnProperty.call(item, label));
+  return entry ? entry[label] : null;
+};
+
+/**
+ * The tolerant form of a DOM token as it can reach the sheet, restated here from the harness's own rule
+ * (apps/web/e2e/page-setup-v26.mjs:890) rather than imported, so this instrument can still disagree with the
+ * run it documents. Chrome's PDF text layer can carry a separator glyph as an unmapped glyph id, and run 8
+ * showed the stronger form of that: the band that reads 2026-12-24 in the DOM reaches the sheet as 20261224,
+ * with the separators gone rather than merely unmapped.
+ */
+function paperTokenRegExp(token) {
+  const groups = String(token).split(/[^0-9A-Za-z]+/).filter(Boolean);
+  if (groups.length < 2) return null;
+  if (groups.join("").length < 6) return null;
+  return new RegExp(groups.join("[^0-9A-Za-z]{0,3}"));
+}
+
+/** True when extracted sheet text carries the token, mapped or unmapped - the pair `onPaper` allows. */
+function onPaperText(text, token) {
+  if (!token) return false;
+  const body = String(text);
+  if (body.includes(token)) return true;
+  const re = paperTokenRegExp(token);
+  return re !== null && re.test(body);
+}
+
+/**
+ * Which sheets carry the token, by the sheet's own index. Map first and filter after, for the reason the
+ * harness records at page-setup-v26.mjs:1182: a filtered index is the post-filter position, which reads as
+ * sheet 0 for anything that matched once.
+ */
+function sheetsHoldingText(sheets, token) {
+  return sheets
+    .map((sheet, index) => (onPaperText(sheet?.text ?? "", token) ? index : -1))
+    .filter((index) => index >= 0);
+}
+
+/** How many times an extracted document draws the token, sheet by sheet, on the same two matchers. */
+function drawsText(sheets, token) {
+  return sheets.reduce((total, sheet) => {
+    const body = String(sheet?.text ?? "");
+    const literal = token ? body.split(token).length - 1 : 0;
+    if (literal > 0) return total + literal;
+    const re = paperTokenRegExp(token);
+    return total + (re ? (body.match(new RegExp(re.source, "g")) ?? []).length : 0);
+  }, 0);
+}
 if (isBandContract) {
   const expectedPdfs = ["cb30-bands-cleared", "cb30-header-all-pages", "cb30-header-first-page", "cb30-footer-last-page"];
   for (const name of expectedPdfs) {
@@ -123,7 +186,10 @@ if (isCB67Contract) {
   if (!(windows.length === 2 && windows[0] > windows[1] && windows[1] > 0)) {
     blows.push(`CB-67: windowPx ${JSON.stringify(s13?.windowPx ?? null)} is not a tall window and a short one`);
   }
-  const released = [["all-pages", s13?.repeated], ["tall", s13?.tall], ["short", s13?.short]];
+  // v5 prints the same state at the height its own CI runner boots at (1440x757), so that window joins the
+  // trio the released counts have to agree across.
+  const released = [["all-pages", s13?.repeated], ["tall", s13?.tall], ["short", s13?.short]]
+    .concat(isCB67bContract ? [["ci-window", s13?.ciWindow]] : []);
   if (released.some(([, entry]) => !entry)) blows.push("CB-67: S13 recorded no released two-window print pair");
   else {
     const counts = released.map(([, entry]) => Number(entry.sheetCount));
@@ -145,7 +211,12 @@ if (isCB67Contract) {
   else {
     const [tallClip, shortClip] = clipped.map(([, entry]) => Number(entry.sheetCount));
     if (tallClip === shortClip) blows.push(`CB-67: with the clip stamped back the print stayed at ${tallClip} sheets for both windows, so nothing in the stylesheet was under witness`);
-    if (!(shortClip < Number(s13?.tall?.sheetCount))) blows.push(`CB-67: the re-clipped short-window print made ${shortClip} sheets against the released ${s13?.tall?.sheetCount}, so the clip is not what was holding the sheet`);
+    if (isCB67bContract) {
+      // v5 shortens the sheet on purpose, so the clip is no longer expected to cut the document below the
+      // released count: it is expected to make the count the window's again. Both halves are refused.
+      if (!(shortClip < tallClip)) blows.push(`CB-67b: with the clip stamped back the short window printed ${shortClip} sheets against the tall window's ${tallClip}, so the plant did not put the viewport back in charge`);
+      if (shortClip === Number(s13?.short?.sheetCount) && tallClip === Number(s13?.tall?.sheetCount)) blows.push(`CB-67b: the re-clipped prints kept the released counts (${shortClip}/${tallClip} sheets), so nothing in the stylesheet was under witness`);
+    } else if (!(shortClip < Number(s13?.tall?.sheetCount))) blows.push(`CB-67: the re-clipped short-window print made ${shortClip} sheets against the released ${s13?.tall?.sheetCount}, so the clip is not what was holding the sheet`);
     for (const [label, entry, name] of clipped) {
       const file = path.join(framesDir, `${name}.pdf`);
       let again = null;
@@ -155,16 +226,147 @@ if (isCB67Contract) {
     }
   }
 }
+// CB-67b's own refusals. v4 could report an agreeing sheet count that measured one sheet because the browser
+// happened to speak a language whose captions wrap; each number below is either a note the run had to take or a
+// count this file re-derives from the PDFs that the run is published with.
+if (isCB67bContract) {
+  const s13 = byId.S13;
+  const token = s13?.token ?? "";
+  // Every label below is read from the scenario that is required to note it.
+  const noteOf = (label) => obsOf("S13", label);
+  const locale = s13?.locale;
+  if (typeof locale !== "string" || !locale) blows.push(`CB-67b: S13 recorded locale ${JSON.stringify(locale ?? null)}, so the sheets were measured in whatever language the browser happened to speak`);
+  // The locale is noted where the language is pinned, which is the scenario that opens the dialog - not the one
+  // that prints. The refusal asks the run to have recorded it anywhere and to still agree with S13's own reading.
+  const localeNote = scenarios.map((rec) => obsOf(rec.id, "locale the print legs measure")).find((value) => value) ?? null;
+  if (!localeNote) blows.push("CB-67b: the run never recorded the locale its print legs measure");
+  else if (localeNote.lang !== locale) blows.push(`CB-67b: the leg claims locale ${JSON.stringify(locale)} and the page reports ${JSON.stringify(localeNote)}`);
+  const chain = noteOf("print chain under @media print");
+  if (!chain) blows.push("CB-67b: no @media print chain audit was recorded, so the release is named from a list rather than measured");
+  else {
+    if (!(Number(chain.boxes) >= 3)) blows.push(`CB-67b: the chain walk reached ${String(chain.boxes)} box(es), so it is not the chain the sheet paginates`);
+    if ((chain.holds || []).length) blows.push(`CB-67b: under @media print ${chain.holds.map((node) => `${node.box} is ${node.overflowY} at ${node.client}/${node.scroll}px`).join("; ")}, so a box between the sheet and the rows still holds the printed page`);
+    if ((chain.viewportPinned || []).length) blows.push(`CB-67b: ${JSON.stringify(chain.viewportPinned.map((node) => `${node.box} ${node.height}/${node.maxHeight}`))} still carries a viewport unit under @media print`);
+  }
+  const leg = noteOf("CB-67b sheet-lengthening leg");
+  const steps = leg?.steps;
+  if (!Array.isArray(steps) || !steps.length) blows.push("CB-67b: the sheet-lengthening leg recorded no steps, so the >= 2 sheets below was not produced by this run");
+  else {
+    const deepest = steps[steps.length - 1];
+    if (!(Number(deepest.sheets) >= 2)) blows.push(`CB-67b: the deepest borrowed page (${JSON.stringify(deepest.appliedMm)}mm) still printed ${String(deepest.sheets)} sheet(s), so a band cannot be seen repeating on it`);
+    const flowMm = Number(leg.flowMm ?? deepest.flowMm);
+    if (!(Number(deepest.contentMm) > 0) || !(flowMm > Number(deepest.contentMm))) blows.push(`CB-67b: the leg reports a ${String(flowMm)}mm flow against ${String(deepest.contentMm)}mm of sheet, so the pagination it accepted does not follow from the geometry it measured`);
+    if (!(Number(leg.flowPx) > 100 && Number(leg.measureWidthPx) > 200)) blows.push(`CB-67b: the flow was measured as ${String(leg.flowPx)}px over a ${String(leg.measureWidthPx)}px content box, which is not a printed board`);
+    if (steps.length > 1 && steps.some((step, index) => index < steps.length - 1 && Number(step.sheets) >= 2)) blows.push("CB-67b: the leg kept shortening the sheet after the paper already paginated, so the published page is not the shortest one that proves the claim");
+  }
+  const lastToken = s13?.lastToken;
+  if (!(typeof lastToken === "string" && lastToken.length >= 4)) blows.push(`CB-67b: S13 recorded no last-row token (${JSON.stringify(lastToken ?? null)}), so the sheets were never looked at for the row the document has to end on`);
+  for (const [label, name, entry] of [["all-pages", "cb30-header-all-pages", s13?.repeated],
+    ["ci-window", "cb30-header-all-pages-ci-window", s13?.ciWindow],
+    ["tall-window", "cb30-header-all-pages-tall-window", s13?.tall],
+    ["short-window", "cb30-header-all-pages-short-window", s13?.short]]) {
+    if (!printed.some((candidate) => candidate.name === name)) blows.push(`CB-67b: no printed PDF recorded for ${name}`);
+    const file = path.join(framesDir, `${name}.pdf`);
+    if (!fs.existsSync(file)) {
+      blows.push(`CB-67b: ${name}.pdf is not in the evidence directory`);
+      continue;
+    }
+    let bundle = null;
+    try {
+      const read = pdfSheetTexts(fs.readFileSync(file));
+      bundle = { count: read.sheets.length, unreadable: read.unreadableStreams, sheets: read.sheets,
+        text: read.sheets.map((sheet) => String(sheet?.text ?? "")).join("\n"),
+        texts: read.sheets.map((sheet) => String(sheet?.text ?? "")) };
+    } catch {
+      bundle = null;
+    }
+    if (!bundle) blows.push(`CB-67b: ${name}.pdf could not be re-read from the evidence directory`);
+    else if (bundle.unreadable) blows.push(`CB-67b: ${name}.pdf has ${bundle.unreadable} unreadable content stream(s), so an absence on it proves nothing`);
+    else {
+      if (!entry) blows.push(`CB-67b: the ${label} print has no record beside ${name}.pdf`);
+      else if (Number(entry.sheetCount) !== bundle.count) blows.push(`CB-67b: the ${label} print records ${String(entry.sheetCount)} sheets and the committed PDF has ${bundle.count}`);
+      if (!(bundle.count >= 2)) blows.push(`CB-67b: the committed ${name}.pdf is ${bundle.count} sheet(s), so nothing on it repeats`);
+      if (lastToken && !bundle.text.includes(lastToken)) blows.push(`CB-67b: the committed ${name}.pdf never carries the board's last row (${JSON.stringify(lastToken)}), so the document stops short of the rows it was given`);
+      if (token) {
+        // Measured the way the run measures: literal, or the tolerant matcher the artifact discloses. A
+        // literal split here called a band that is on both sheets "drawn 0 times", because the sheet drops the
+        // separators out of the band's date entirely.
+        const lit = drawsText(bundle.sheets, token);
+        const holding = sheetsHoldingText(bundle.sheets, token);
+        const disclosed = entry?.paperMatchers?.[token];
+        if (lit < bundle.count) blows.push(`CB-67b: the committed ${name}.pdf draws the band token ${lit} time(s) across ${bundle.count} sheet(s), so the band does not repeat on every sheet`);
+        if (JSON.stringify(holding) !== JSON.stringify(holding.map((_, index) => index))) blows.push(`CB-67b: the committed ${name}.pdf carries the band token on sheet(s) ${JSON.stringify(holding)} of ${bundle.count}, so it is not on every sheet`);
+        if (entry && JSON.stringify(holding) !== JSON.stringify((entry.sheetsHolding?.[token] ?? []).map(Number))) blows.push(`CB-67b: ${name}.pdf carries the band token on sheet(s) ${JSON.stringify(holding)} while the record publishes ${JSON.stringify(entry.sheetsHolding?.[token] ?? null)}`);
+        // The PDF this file is published with has to be the PDF the run read, and the matcher it read it with
+        // has to be the rule this instrument mirrors. Both are cheap and both were unchecked while the count
+        // was literal.
+        if (entry && Array.isArray(entry.sheetTexts) && JSON.stringify(entry.sheetTexts) !== JSON.stringify(bundle.texts)) blows.push(`CB-67b: ${name}.pdf does not carry the sheet text the record measured (${bundle.texts.length} sheet(s) re-read against ${(entry.sheetTexts || []).length} recorded) - the committed paper is not the paper of this run`);
+        if (disclosed !== undefined && disclosed !== (paperTokenRegExp(token)?.source ?? token)) blows.push(`CB-67b: ${name} discloses the band matcher ${JSON.stringify(disclosed)}, which is not the tolerant form ${JSON.stringify(paperTokenRegExp(token)?.source ?? token)}`);
+      }
+    }
+  }
+  const handed = noteOf("page handed back");
+  if (!handed) blows.push("CB-67b: S13 never recorded handing the shortened page back, so every later scenario measured a document this leg changed");
+  else if (JSON.stringify((handed.marginsMm || []).map(Number)) !== JSON.stringify((s13?.handedBackMm || []).map(Number))) blows.push(`CB-67b: the leg says it restored ${JSON.stringify(s13?.handedBackMm ?? null)}mm and the page reports ${JSON.stringify(handed.marginsMm ?? null)}mm`);
+  else if (!Number.isFinite(Number(handed.sheetsOnShippedPage))) blows.push("CB-67b: the handed-back page records no sheet count, so the shipped geometry is undisclosed");
+  // v5: S14's claim is "exactly one sheet, the Header on the first and the Footer on the last", and on the
+  // restored shipped page that document is one sheet long - which makes both halves vacuous rather than true.
+  // The refusals below therefore require the same borrow on S14's record, and re-read S14's committed PDFs for
+  // the sheet the band actually landed on.
+  const s14 = byId.S14;
+  const s14halves = [["Header", "CB-67b sheet-lengthening leg (S14 Header)", "cb30-header-first-page", s14?.first, 0],
+    ["Footer", "CB-67b sheet-lengthening leg (S14 Footer)", "cb30-footer-last-page", s14?.last, "last"]];
+  for (const [half, legLabel, pdfName, entry, want] of s14halves) {
+    if (!entry) {
+      blows.push(`CB-67b: S14 recorded no ${half} print`);
+      continue;
+    }
+    if (!(Number(entry.sheetCount) >= 2)) blows.push(`CB-67b: S14's ${half} print is ${String(entry.sheetCount)} sheet(s), so "exactly one sheet, the ${half === "Header" ? "first" : "last"}" was measured on a document that has no such position`);
+    const stepsOf = obsOf("S14", legLabel)?.steps;
+    if (!Array.isArray(stepsOf) || !stepsOf.length) blows.push(`CB-67b: S14's ${half} half recorded no sheet-lengthening leg, so its >= 2 sheets came from the fixture or the language rather than from this run`);
+    else if (!(Number(stepsOf[stepsOf.length - 1].sheets) >= 2)) blows.push(`CB-67b: S14's ${half} leg borrowed a page the probe still printed ${String(stepsOf[stepsOf.length - 1].sheets)} sheet(s)`);
+    else {
+      // run 6: the band this half counts lives in one margin box, so the leg has to shorten the sheet from the
+      // other one. A borrowed page that moved the band's own edge is measuring a band the paper never showed.
+      const edge = half === "Header" ? 0 : 2;
+      const deepest = stepsOf[stepsOf.length - 1];
+      const legNote = obsOf("S14", legLabel) || {};
+      const shipped = (legNote.shippedMarginsMm || []).map(Number);
+      if (legNote.kept !== (half === "Header" ? "top" : "bottom")) blows.push(`CB-67b: S14's ${half} leg recorded kept=${JSON.stringify(legNote.kept ?? null)}, so the run does not say which edge it shortened`);
+      else if (shipped.length === 4 && Number(deepest.appliedMm?.[edge]) !== shipped[edge]) blows.push(`CB-67b: S14's ${half} leg moved the edge the band lives in (${JSON.stringify(deepest.appliedMm ?? null)}mm against the shipped ${JSON.stringify(shipped)}mm), so the band was counted on a page that had pushed it off the paper`);
+    }
+    const file = path.join(framesDir, `${pdfName}.pdf`);
+    let read = null;
+    try { read = pdfSheetTexts(fs.readFileSync(file)); } catch { read = null; }
+    if (!read) blows.push(`CB-67b: ${pdfName}.pdf could not be re-read from the evidence directory`);
+    else if (read.unreadableStreams) blows.push(`CB-67b: ${pdfName}.pdf has ${read.unreadableStreams} unreadable content stream(s)`);
+    else {
+      if (Number(entry.sheetCount) !== read.sheets.length) blows.push(`CB-67b: S14's ${half} print records ${String(entry.sheetCount)} sheets and the committed PDF has ${read.sheets.length}`);
+      if (!(read.sheets.length >= 2)) blows.push(`CB-67b: the committed ${pdfName}.pdf is ${read.sheets.length} sheet(s), so a band on it is on its only sheet`);
+      if (token) {
+        const lit = sheetsHoldingText(read.sheets, token);
+        const wanted = want === "last" ? [read.sheets.length - 1] : [0];
+        if (JSON.stringify(lit) !== JSON.stringify(wanted)) blows.push(`CB-67b: in the committed ${pdfName}.pdf the band token is drawn on sheet(s) ${JSON.stringify(lit)} of ${read.sheets.length}, not ${JSON.stringify(wanted)}`);
+        if (entry && JSON.stringify(lit) !== JSON.stringify((entry.sheetsHolding?.[token] ?? []).map(Number))) blows.push(`CB-67b: the committed ${pdfName}.pdf draws the band token on sheet(s) ${JSON.stringify(lit)} while S14's ${half} record publishes ${JSON.stringify(entry.sheetsHolding?.[token] ?? null)}`);
+      }
+    }
+    const backNote = obsOf("S14", `page handed back (S14 ${half})`);
+    if (!backNote) blows.push(`CB-67b: S14's ${half} half never recorded handing the shortened page back`);
+    else if (!Number.isFinite(Number(backNote.sheetsOnShippedPage))) blows.push(`CB-67b: S14's ${half} hand-back records no sheet count for the shipped page`);
+  }
+  // The record and the notes are the same reading twice, so a run cannot claim a hand-back it did not note.
+  if (s14) {
+    for (const [index, half] of ["Header", "Footer"].entries()) {
+      const noted = (obsOf("S14", `page handed back (S14 ${half})`)?.marginsMm || []).map(Number);
+      const claimed = (s14.handedBackMm || [])[index] || [];
+      if (claimed.length && JSON.stringify(claimed.map(Number)) !== JSON.stringify(noted)) blows.push(`CB-67b: S14's ${half} half claims it restored ${JSON.stringify(claimed)}mm and the run noted ${JSON.stringify(noted)}mm`);
+    }
+  }
+}
 if (blows.length) {
   console.error(`ABORT: the artifact is incomplete: ${blows.join("; ")}`);
   process.exit(1);
 }
-
-/** An `observed` note the harness recorded under a label, or null. */
-const obsOf = (id, label) => {
-  const entry = (byId[id]?.observed || []).find((item) => item && Object.prototype.hasOwnProperty.call(item, label));
-  return entry ? entry[label] : null;
-};
 
 /**
  * Everything the S18 disclosure asserts about the dependency-type column, read off this run's own artifact
@@ -264,6 +466,14 @@ if (isOptionsContract) {
   if (!(Number(s17?.sheets) > Number(s17?.controlSheets))) blows.push("S17's group-break print is not longer than the control print");
   if (!Array.isArray(s17?.held) || s17.held.length < 3) blows.push("S17 credits fewer than three groups with their own sheet");
   if (new Set(s17?.held || []).size !== (s17?.held || []).length) blows.push("S17's group sheets are not one per group");
+  // run 7: "Commissioning" sat on one sheet of the control and was drawn twice there, because the next
+  // group's clipped band also contains it. One sheet is not one drawing, and a token drawn twice names no
+  // group, so a run that cannot say how often each credited token is drawn cannot be credited either.
+  if (!Array.isArray(s17?.draws) || s17.draws.length !== (s17?.tokens || []).length) blows.push("S17 does not record how many times its credited tokens are drawn on the control and the marked paper");
+  else for (const [token, control, marked] of s17.draws) {
+    if (!(Number(control) === 1)) blows.push(`S17 credits a group with ${JSON.stringify(String(token))}, which the control paper draws ${String(control)} time(s)`);
+    else if (!(Number(marked) === 1)) blows.push(`S17 credits a group with ${JSON.stringify(String(token))}, which the marked paper draws ${String(marked)} time(s)`);
+  }
   if (!cleared17 || !(Number(cleared17.sheets) < Number(s17?.sheets))) blows.push("S17 has no cleared-mark print to compare the group breaks against");
   const s18 = byId.S18;
   if (!(Number(s18?.of) >= 3)) blows.push(`S18 measured ${String(s18?.of)} column(s) on the paper`);
@@ -525,6 +735,7 @@ if (isBandContract) {
     p(`| --- | --- | --- | --- | --- |`);
     const rows = [
       ["Include on: All Pages (released)", "the run's own", s13?.repeated],
+      ...(isCB67bContract ? [["released at the CI runner's height", `${(obs("S13", "window-independence") || {}).ciPx ?? "?"}px`, s13?.ciWindow]] : []),
       ["released at a tall window", `${clipTallPx}px`, s13?.tall],
       ["released at a short window", `${clipShortPx}px`, s13?.short],
       ["clip stamped back, tall window", `${clipTallPx}px`, s13?.clippedTall],
@@ -535,18 +746,63 @@ if (isBandContract) {
       p(`| ${label} | ${window} | ${entry.sheetCount} | ${entry.counts?.[token] ?? "n/a"} (${cell(JSON.stringify(entry.sheetsHolding?.[token] ?? []))}) | \`${entry.pdf}\` ${String(entry.sha256 || "").slice(0, 12)} |`);
     }
     p();
-    p(`The three released rows are the same document at three windows, and they read ${code([
-      s13?.repeated?.sheetCount, s13?.tall?.sheetCount, s13?.short?.sheetCount])}: the paper decides`);
+    p(`${isCB67bContract ? "The four released rows" : "The three released rows"} are the same document at ${
+      isCB67bContract ? "three windows plus the height this workflow's runner boots at" : "three windows"}, and they read ${code(
+      (isCB67bContract
+        ? [s13?.repeated?.sheetCount, s13?.ciWindow?.sheetCount, s13?.tall?.sheetCount, s13?.short?.sheetCount]
+        : [s13?.repeated?.sheetCount, s13?.tall?.sheetCount, s13?.short?.sheetCount]))}: the paper decides`);
     p("how many sheets a band belongs on, not the viewport. The two clipped rows are the same document with the");
     p("release put back, and they are what says the release was doing the work - a clip returns the count to the");
     p(`window: ${s13?.clippedTall?.sheetCount} sheets at ${(s13?.windowPx || [])[0]}px against ${
-      s13?.clippedShort?.sheetCount} at ${(s13?.windowPx || [])[1]}px, the short one below the released ${
-      s13?.tall?.sheetCount}. Those two counts were then re-derived from the committed PDFs with`);
+      s13?.clippedShort?.sheetCount} at ${(s13?.windowPx || [])[1]}px${isCB67bContract
+        ? `, against the released ${s13?.tall?.sheetCount} at both. A sheet shortened on purpose cannot be cut below its own count by a taller clip, so what this leg requires of the plant is that the two windows disagree with each other and that at least one of them leaves the released number behind.`
+        : `, the short one below the released ${s13?.tall?.sheetCount}.`} Those two counts were then re-derived from the committed PDFs with`);
     p("`apps/web/e2e/pdf-text.mjs`, and this file refuses the run if either disagrees with the record above.");
     p();
     p("The rule CB-67 ships is `#workspace .cp-p6-workspace, ...` releasing `overflow`/`height`/`max-height` for");
     p("every print instead of only the marked one, pinned name by name in `apps/web/src/ui-layout.test.ts` - which");
     p("now also refuses the release going back under the mark, so the shape that failed cannot silently return.");
+    p();
+  }
+  if (isCB67bContract) {
+    const leg = obs("S13", "CB-67b sheet-lengthening leg") || {};
+    const chain = obs("S13", "print chain under @media print") || {};
+    const handed = obs("S13", "page handed back") || {};
+    const windows = obs("S13", "window-independence") || {};
+    const deepest = (leg.steps || [])[Math.max(0, (leg.steps || []).length - 1)] || {};
+    p("## CB-67b: the document, the language, and the page this leg borrowed (S13)");
+    p();
+    p("CB-67 made the sheet count the paper's, and run 51545018759 still answered one sheet for a board the local");
+    p("witness answered two. The reason was not a box that had kept its clip: with the chain walked under");
+    p("`@media print` this run reports **" + chain.boxes + " boxes, holds " + code(chain.holds || []) + ", viewport-pinned " +
+      code(chain.viewportPinned || []) + "**, and the sheet count agrees at " + windows.ciPx + "px (the height this");
+    p("workflow's runner boots at), 1400px and 600px. What differed was the language: the preview takes its captions");
+    p("from the browser, and the same 14-row board wraps taller in Persian than in English. This leg therefore");
+    p(`measures one named locale, \`${code(s13?.locale)}\`, recorded on the run itself.`);
+    p();
+    p(`Pinned to that locale the shipped page (${code(leg.shippedMarginsMm)} mm margins, a ${one(leg.paperMm?.join(" x "))} mm`)
+    p(`sheet) holds the whole board on one sheet: the printed flow measures ${code(leg.flowPx)} px (${code(leg.flowMm)} mm)`);
+    p(`across a ${code(leg.measureWidthPx)} px content box, and the completeness probe - the last row's own finish date,`)
+    p(`${code(s13?.lastToken)}, the one thing on that row the layout cannot truncate - is on paper. A band cannot be`)
+    p("seen repeating on a single sheet, so the leg lengthens the document with the dialog's own Margins tab rather");
+    p("than with a stylesheet it is not testing; S7 is the scenario that proves those numbers reach the print pass.");
+    p();
+    p(`| step | asked | applied top/bottom | mm of sheet | mm of flow | sheets |`);
+    p(`| --- | --- | --- | --- | --- | --- |`);
+    for (const step of leg.steps || []) {
+      p(`| ${step.askedMm} mm | ${step.askedMm} | ${cell(JSON.stringify(step.appliedMm))} | ${step.contentMm} | ${step.flowMm} | ${step.sheets} |`);
+    }
+    p();
+    p(`The published document is therefore the ${code(deepest.appliedMm)} page: ${code(deepest.contentMm)} mm of sheet`);
+    p(`under a ${code(leg.flowMm)} mm flow, which the paper answers as ${code(deepest.sheets)} sheets before any of the`);
+    p("assertions below run. Each of the four committed PDFs was then re-read by this file with");
+    p("`apps/web/e2e/pdf-text.mjs`: its own sheet count, the band token once per sheet, and the board's last row on")
+    p("it - so the repetition, the whole board and the number of sheets all come off the paper this evidence ships with.");
+    p();
+    p(`The borrow is returned: the leg restored ${code(s13?.handedBackMm)} mm and the page handed back reads`)
+    p(`${code(handed.marginsMm)} mm with ${code(handed.sheetsOnShippedPage)} sheet(s) on the shipped geometry, and the`)
+    p("`@page` rule is asserted byte for byte against the one S12 left, because S14 states its -6 mm pull-up as")
+    p('"through the 12 mm top margin by 12 - 6 = 6 mm" and would otherwise be reading a sheet this unit shortened.');
     p();
   }
   p("## The printed sheets: one page only (S14)");
@@ -555,6 +811,30 @@ if (isBandContract) {
   p(`pulled up through the top margin; S14 asserts that rule and the node's computed geometry, and the`)
   p("printed document then carries the band on exactly one sheet:");
   p();
+  if (isCB67bContract) {
+    const halves = [["Header", "CB-67b sheet-lengthening leg (S14 Header)", "cb30-header-first-page", s14?.first, "first"],
+      ["Footer", "CB-67b sheet-lengthening leg (S14 Footer)", "cb30-footer-last-page", s14?.last, "last"]];
+    p("`Exactly one sheet` is a claim about a document with more than one, and the shipped English page prints")
+    p("one sheet, so each half borrows a shortened page the way S13 does and hands it back before the other")
+    p("half's rule is written. Both borrows and both hand-backs are on the run:");
+    p();
+    p(`| half | applied top/right/bottom/left | mm of sheet | mm of flow | probe sheets | print sheets | token sheet(s) | shipped sheets after the hand-back |`);
+    p(`| --- | --- | --- | --- | --- | --- | --- | --- |`);
+    for (const [half, legLabel, pdfName, entry, position] of halves) {
+      const leg = obsOf("S14", legLabel) || {};
+      const deepest = (leg.steps || [])[(leg.steps || []).length - 1] || {};
+      const holding = entry?.sheetsHolding?.[token] ?? [];
+      p(`| ${half} (${position} page) | ${cell(JSON.stringify(deepest.appliedMm ?? null))} | ${one(deepest.contentMm)} | ${one(leg.flowMm ?? (leg.steps || [])[0]?.flowMm)} | ${one(deepest.sheets)} | ${one(entry?.sheetCount)} | ${cell(JSON.stringify(holding))} | ${one((obsOf("S14", `page handed back (S14 ${half})`) || {}).sheetsOnShippedPage)} |`);
+    }
+    p();
+    p(`The two committed PDFs were re-read here for the sheet the band is really on, and the rule literals`)
+    p(`\`margin-top: -6mm\` and \`margin-bottom: -5mm\` were asserted while the shipped 12/9 mm margins were`)
+    p(`applied, before either borrow - so the geometry CB-30 claims is stated on the page CB-30 was written for`)
+    p(`and the counting is done on a page this run made. S13's >= 2 and S14's two sheets-on-one claims now rest`)
+    p(`on the same control rather than on how tall the fixture happens to be or which language the browser`)
+    p("speaks.");
+    p();
+  }
   p(`| band | include on | sheets carrying the token | which sheet |`);
   p(`| --- | --- | --- | --- |`);
   for (const [label, entry, mode] of [["Header", s14?.first, "First Page"], ["Footer", s14?.last, "Last Page"]]) {
