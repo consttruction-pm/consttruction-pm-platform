@@ -449,6 +449,139 @@ def test_idempotency_key_reuse_with_different_content_is_refused(env):
     ) == "GLOBAL_CHANGE_IDEMPOTENCY_KEY_REUSE"
 
 
+# -- CB-68: Help Ch.11, printed p.19, "Preview Global Change in a report". Step 4 shows the
+# report, step 5 is "Select the rows to apply to your data.", step 7 commits them. The engine
+# half of that is a selection the caller passes alongside the preview token. Two rules hold it
+# to what the operator actually saw: a selected id must be a row the preview painted, and the
+# absence of the key must stay the pre-CB-68 "everything" request so an old client is not
+# silently narrowed.
+def apply_selected(env, preview, *, selection, key=None, **kwargs):
+    return env.service.apply(
+        tenant_id=TENANT, project_id=PROJECT, actor_id=ACTOR,
+        preview_token=preview["preview_token"], idempotency_key=key,
+        selected_activity_ids=selection, **kwargs,
+    )
+
+
+def durations(env, *indexes):
+    return {
+        index: env.activities.get(BackendScope(TENANT, PROJECT, REVISION), f"A-{index:03d}")
+        for index in indexes
+    }
+
+
+def test_a_row_selection_writes_only_the_ticked_rows(env):
+    preview = env.service.preview(tenant_id=TENANT, project_id=PROJECT, actor_id=ACTOR, plan=plan())
+    assert preview["affected_count"] == 20
+    # Sent in the opposite order to the report's, so the run proves which order it followed.
+    run = apply_selected(env, preview, selection=["A-011", "A-004"], key="k-subset")
+    assert run["affected_count"] == 2
+    assert [entry["activity_id"] for entry in run["entries"]] == ["A-004", "A-011"]
+    assert run["matched_count"] == 20, "the run stopped reporting what the plan matched"
+    written = durations(env, 4, 11)
+    assert written[4].duration_value == Decimal("6") and written[11].duration_value == Decimal("6")
+    assert written[4].record_revision == 2
+    untouched = durations(env, 3, 5, 10, 12)
+    assert all(row.duration_value == Decimal("4") and row.record_revision == 1 for row in untouched.values())
+
+
+def test_an_absent_selection_still_commits_the_whole_preview(env):
+    # The pre-CB-68 request shape has to keep meaning "every row", or deploying the selection
+    # quietly changes what an older client's commit writes.
+    preview = env.service.preview(tenant_id=TENANT, project_id=PROJECT, actor_id=ACTOR, plan=plan())
+    run = env.service.apply(
+        tenant_id=TENANT, project_id=PROJECT, actor_id=ACTOR, preview_token=preview["preview_token"]
+    )
+    assert run["affected_count"] == 20
+    assert all(row.duration_value == Decimal("6") for row in durations(env, 1, 20).values())
+
+
+def test_an_empty_selection_is_refused_and_leaves_the_preview_spendable(env):
+    preview = env.service.preview(tenant_id=TENANT, project_id=PROJECT, actor_id=ACTOR, plan=plan())
+    assert codes(
+        apply_selected, env, preview, selection=[]
+    ) == "GLOBAL_CHANGE_SELECTION_EMPTY"
+    assert env.store.list_runs(TENANT, PROJECT) == ()
+    # Unticking everything is not a commit; ticking one row afterwards still is, on the same token.
+    run = apply_selected(env, preview, selection=["A-009"])
+    assert run["affected_count"] == 1
+    assert durations(env, 9)[9].duration_value == Decimal("6")
+
+
+def test_a_selection_the_report_never_painted_is_refused_naming_the_row(env):
+    preview = env.service.preview(tenant_id=TENANT, project_id=PROJECT, actor_id=ACTOR, plan=plan())
+    try:
+        apply_selected(env, preview, selection=["A-004", "A-999"])
+    except GlobalChangeError as exc:
+        assert exc.code == "GLOBAL_CHANGE_SELECTION_UNKNOWN"
+        assert exc.detail == "A-999"
+    else:
+        raise AssertionError("an unknown row was accepted into a commit")
+    assert env.store.list_runs(TENANT, PROJECT) == ()
+    assert all(row.duration_value == Decimal("4") for row in durations(env, 4, 15).values())
+
+
+def test_a_row_beyond_the_painted_cap_cannot_be_selected(env):
+    # preview_limit truncates the report, and the selection is over what the operator saw. An
+    # id that matched but was cut from the page is refused rather than written unseen.
+    preview = env.service.preview(
+        tenant_id=TENANT, project_id=PROJECT, actor_id=ACTOR, plan=plan(preview_limit=5)
+    )
+    assert preview["truncated"] is True
+    assert [row["activity_id"] for row in preview["rows"]] == ["A-001", "A-002", "A-003", "A-004", "A-005"]
+    assert codes(apply_selected, env, preview, selection=["A-006"]) == "GLOBAL_CHANGE_SELECTION_UNKNOWN"
+    assert apply_selected(env, preview, selection=["A-002"])["affected_count"] == 1
+
+
+def test_a_matched_row_the_report_left_out_as_unchanged_is_not_selectable(env):
+    # percent_complete is already 0.0 on every row, so the plan matches twenty and changes none;
+    # the report paints no rows, and there is nothing to tick.
+    preview = env.service.preview(
+        tenant_id=TENANT, project_id=PROJECT, actor_id=ACTOR,
+        plan=plan(
+            action={"kind": "assign", "assignments": [{"field": "percent_complete", "operator": "set", "value": "0"}]}
+        ),
+    )
+    assert preview["matched_count"] == 20 and preview["unchanged_count"] == 20
+    assert preview["rows"] == []
+    assert codes(apply_selected, env, preview, selection=["A-001"]) == "GLOBAL_CHANGE_SELECTION_UNKNOWN"
+
+
+def test_a_reused_key_that_widens_the_selection_is_refused(env):
+    preview = env.service.preview(tenant_id=TENANT, project_id=PROJECT, actor_id=ACTOR, plan=plan())
+    apply_selected(env, preview, selection=["A-004"], key="k-narrow")
+    assert codes(
+        apply_selected, env, preview, selection=["A-004", "A-005"], key="k-narrow"
+    ) == "GLOBAL_CHANGE_IDEMPOTENCY_KEY_REUSE"
+    # The refusal is the whole point: the retry may not write the second row.
+    assert durations(env, 5)[5].duration_value == Decimal("4")
+    assert len(env.store.list_runs(TENANT, PROJECT)) == 1
+
+
+def test_a_retry_that_drops_the_selection_replays_the_stored_rows(env):
+    # A client that retries with the key but without the selection is asking about the request
+    # the key already answered. It gets that run back; it does not get the rest of the preview.
+    preview = env.service.preview(tenant_id=TENANT, project_id=PROJECT, actor_id=ACTOR, plan=plan())
+    first = apply_selected(env, preview, selection=["A-004"], key="k-forgetful")
+    again = env.service.apply(
+        tenant_id=TENANT, project_id=PROJECT, actor_id=ACTOR,
+        preview_token=preview["preview_token"], idempotency_key="k-forgetful",
+    )
+    assert again["replayed"] is True and again["run_id"] == first["run_id"]
+    assert again["affected_count"] == 1
+    assert durations(env, 5)[5].duration_value == Decimal("4")
+    assert len(env.store.list_runs(TENANT, PROJECT)) == 1
+
+
+@pytest.mark.parametrize("selection", ["A-004", {"activity_id": "A-004"}, ["A-004", ""], ["A-004", 7]])
+def test_a_selection_must_be_a_list_of_names(env, selection):
+    preview = env.service.preview(tenant_id=TENANT, project_id=PROJECT, actor_id=ACTOR, plan=plan())
+    assert codes(
+        apply_selected, env, preview, selection=selection
+    ) == "GLOBAL_CHANGE_VALUE_INVALID"
+    assert env.store.list_runs(TENANT, PROJECT) == ()
+
+
 def test_apply_failure_rolls_the_batch_back(env):
     preview = env.service.preview(tenant_id=TENANT, project_id=PROJECT, actor_id=ACTOR, plan=plan())
     # Force a mid-batch failure: the WBS of one target row is made unresolvable

@@ -390,8 +390,33 @@ export function driveStepBody(step: GlobalChangePlannedStep, projectRevision: nu
 }
 
 /** The step's own apply request, with the token its matching preview returned. */
-export function driveStepApply(step: GlobalChangePlannedStep, previewToken: string): GlobalChangeApplyRequest {
-  return applyRequestBody(previewToken, step.apply.body.idempotency_key);
+export function driveStepApply(
+  step: GlobalChangePlannedStep,
+  previewToken: string,
+  selectedActivityIds?: readonly string[],
+): GlobalChangeApplyRequest {
+  return applyRequestBody(previewToken, step.apply.body.idempotency_key, selectedActivityIds);
+}
+
+/**
+ * The ticked report rows in the order the report painted them (Help p.19 step 5). Ordering the
+ * selection off the preview rather than off a `Set`'s insertion order means the same selection
+ * always sends the same array, which is what makes an idempotent retry replay instead of
+ * looking like a new request.
+ */
+export function selectionInPreviewOrder(
+  preview: Pick<GlobalChangePreview, "rows">,
+  selected: ReadonlySet<string>,
+): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const row of preview.rows) {
+    if (selected.has(row.activity_id) && !seen.has(row.activity_id)) {
+      seen.add(row.activity_id);
+      out.push(row.activity_id);
+    }
+  }
+  return out;
 }
 
 /** The list route caps its own page; the window mirrors that bound instead of fighting it. */
@@ -703,6 +728,102 @@ export function safeSpecFileName(name: string): string {
   return `${cleaned || "global-change"}${GLOBAL_CHANGE_SPEC_FILE_SUFFIX}`;
 }
 
+/** Help p.19 step 6 saves the report with this extension, next to the specification's own. */
+export const GLOBAL_CHANGE_REPORT_FILE_SUFFIX = ".txt";
+
+/**
+ * Help Ch.11 printed p.19 step 6: "The report saves as an ASCII document." Every character
+ * outside printable ASCII therefore leaves as a `\uXXXX` escape, which keeps both the promise
+ * the sentence makes (a 7-bit text file a scheduler can grep) and the data the operator was
+ * shown - a Persian activity label survives the trip and can be decoded back. Line breaks and
+ * tabs flatten to a space: this is the reading of one *cell*, and `previewReportText` owns the
+ * document's own rows, so a label containing a newline cannot tear the table apart.
+ */
+export function asciiReportText(value: string): string {
+  let out = "";
+  // One run of line breaks or tabs is one space, so a CRLF inside a label does not widen the gap.
+  for (const ch of value.replace(/[\n\r\t]+/g, " ")) {
+    const code = ch.codePointAt(0) ?? 0;
+    if (code >= 0x20 && code <= 0x7e) out += ch;
+    else if (code <= 0xffff) out += `\\u${code.toString(16).toUpperCase().padStart(4, "0")}`;
+    else {
+      const plane = code - 0x10000;
+      const high = 0xd800 + (plane >> 10);
+      const low = 0xdc00 + (plane & 0x3ff);
+      out += `\\u${high.toString(16).toUpperCase().padStart(4, "0")}\\u${low.toString(16).toUpperCase().padStart(4, "0")}`;
+    }
+  }
+  return out;
+}
+
+/** The before/after pair of one report row, in the same `field=value` reading the window paints. */
+export function previewCellText(map: Readonly<Record<string, string | null>>, empty: string): string {
+  const entries = Object.entries(map);
+  return entries.length ? entries.map(([field, value]) => `${field}=${value ?? ""}`).join(", ") : empty;
+}
+
+/** Help p.19 step 6's file name, ASCII like the document it carries. */
+export function reportFileName(base: string): string {
+  // Escape first so nothing non-ASCII survives, then drop the escape sequences themselves: a file
+  // name has to be typeable on any keyboard, while the document inside keeps every character as
+  // its `\uXXXX` reading. A name with no ASCII letters left falls back to a constant.
+  const cleaned = asciiReportText(base)
+    .replace(/\\u[0-9A-F]{4}/g, "")
+    .replace(/[\\/:*?"<>|\s._-]+/g, "-")
+    .replace(/^-+/, "")
+    .slice(0, 64)
+    .replace(/-+$/, "");
+  return `${cleaned || "global-change-report"}${GLOBAL_CHANGE_REPORT_FILE_SUFFIX}`;
+}
+
+/**
+ * The Global Change Report as the ASCII document Help's step 6 describes: the statement it
+ * reports, the engine's counts, then one line per row the operator saw, each marked `[X]` or
+ * `[ ]` so the saved file carries step 5's selection rather than only the preview. It is built
+ * from the served preview alone - no second read of the engine - because the report is what the
+ * operator was shown before committing.
+ */
+export function previewReportText(input: {
+  definitionName: string;
+  definitionRevision: number;
+  planId: string;
+  statementPosition: number;
+  statementCount: number;
+  projectRevision: number;
+  preview: Pick<GlobalChangePreview, "rows" | "matched_count" | "unchanged_count" | "truncated" | "unsupported">;
+  selected: readonly string[];
+  savedAt: string;
+}): string {
+  const chosen = new Set(input.selected);
+  const lines = [
+    "GLOBAL CHANGE REPORT",
+    "====================",
+    `Specification: ${asciiReportText(input.definitionName)} (revision ${input.definitionRevision})`,
+    `Plan: ${asciiReportText(input.planId)}`,
+    `Statement: ${input.statementPosition + 1} of ${input.statementCount}`,
+    `Project revision: ${input.projectRevision}`,
+    `Saved: ${asciiReportText(input.savedAt)}`,
+    "",
+    `Preview: ${input.preview.matched_count} matched, ${input.preview.unchanged_count} unchanged, ${input.preview.rows.length} rows shown${input.preview.truncated ? ", truncated" : ""}`,
+    `Selected: ${chosen.size} of ${input.preview.rows.length} rows`,
+    "",
+    `${" ".repeat(4)}${"ACTIVITY".padEnd(18)}${"LABEL".padEnd(26)}${"BEFORE".padEnd(28)}${"AFTER".padEnd(26)}RECORD REV`,
+  ];
+  for (const row of input.preview.rows) {
+    lines.push(
+      `${chosen.has(row.activity_id) ? "[X]" : "[ ]"} ${asciiReportText(row.activity_id).padEnd(18)}${asciiReportText(row.label).padEnd(26)}${asciiReportText(previewCellText(row.before, "-")).padEnd(28)}${asciiReportText(previewCellText(row.after, "-")).padEnd(26)}rev ${row.record_revision}`,
+    );
+  }
+  lines.push(
+    "",
+    `Unsupported: ${input.preview.unsupported.length ? input.preview.unsupported.map(asciiReportText).join(", ") : "none"}`,
+    "The rows marked [X] are what Commit Changes writes. This document is ASCII: characters",
+    "outside printable ASCII appear as \\uXXXX escapes.",
+    "",
+  );
+  return lines.join("\n");
+}
+
 /** Help's `Copy:` of a statement (:33229) keeps the source, so the clipboard holds a clone. */
 export function cloneStatementDraft(statement: StatementDraft): StatementDraft {
   return {
@@ -760,6 +881,12 @@ export function mountWorkspaceGlobalChangesPage(
     plan: GlobalChangeRunPlan | null;
     preview: GlobalChangePreview | null;
     previewPosition: number | null;
+    /**
+     * Help Ch.11 printed p.19 step 5: "Select the rows to apply to your data." The set holds
+     * the activity ids ticked in the report; a fresh preview starts fully ticked, which is the
+     * whole-preview commit the register already made, and every later commit sends this set.
+     */
+    previewSelected: Set<string>;
     drive: GlobalChangeDriveRow[];
     receipt: GlobalChangeReceipt | null;
     runs: GlobalChangeRun[];
@@ -777,6 +904,8 @@ export function mountWorkspaceGlobalChangesPage(
     };
     /** Which save branch the last Export took, stamped on the toolbar for the witness. */
     lastExportMode: "" | "picker" | "anchor";
+    /** Which save branch the last report save took (Help p.19 step 6), stamped the same way. */
+    lastReportMode: "" | "picker" | "anchor";
   } = {
     status: "loading",
     tab: "definitions",
@@ -792,6 +921,7 @@ export function mountWorkspaceGlobalChangesPage(
     plan: null,
     preview: null,
     previewPosition: null,
+    previewSelected: new Set<string>(),
     drive: [],
     receipt: null,
     runs: [],
@@ -801,7 +931,26 @@ export function mountWorkspaceGlobalChangesPage(
     collapsed: new Set<StatementDraft>(),
     userDirectory: { status: "unset", rows: [], reason: null },
     lastExportMode: "" as "" | "picker" | "anchor",
+    lastReportMode: "" as "" | "picker" | "anchor",
   };
+
+  /**
+   * The preview, its statement and its row selection are one thing (Help p.19 steps 4-5), so
+   * they are set and dropped together: a selection that outlived its token would name rows of
+   * a report nobody is looking at.
+   */
+  function clearPreview(): void {
+    state.preview = null;
+    state.previewPosition = null;
+    state.previewSelected = new Set<string>();
+  }
+
+  /** A served preview arrives with every report row ticked, which is Help's default Commit. */
+  function setPreview(preview: GlobalChangePreview, position: number): void {
+    state.preview = preview;
+    state.previewPosition = position;
+    state.previewSelected = new Set(preview.rows.map((row) => row.activity_id));
+  }
 
   /** Both bounds come from the catalogue; nothing here restates the engine's numbers. */
   function bounds(): { maxStatements: number; maxNameChars: number } {
@@ -837,8 +986,7 @@ export function mountWorkspaceGlobalChangesPage(
   const operatorLabel = (value: string): string => value.replace(/_/g, " ");
 
   function cellText(map: Readonly<Record<string, string | null>>): string {
-    const entries = Object.entries(map);
-    return entries.length ? entries.map(([field, value]) => `${field}=${value ?? ""}`).join(", ") : "—";
+    return previewCellText(map, "—");
   }
 
   function render(): void {
@@ -1101,7 +1249,10 @@ export function mountWorkspaceGlobalChangesPage(
       items.push(say('no "&" text concatenation operator', 'بدون عملگر الحاق متن "&"'));
       if (gaps.functions.length) items.push(`${say("no functions", "بدون تابع")}: ${esc(gaps.functions.join(", "))}`);
       items.push(say('no blank-field (" ") search operand', 'بدون عملگر جست‌وجوی فیلد خالی (" ")'));
-      items.push(say("no row selection at apply time: apply is all-or-nothing", "بدون انتخاب ردیف هنگام اعمال: اعمال همه‌یاهیچ است"));
+      // CB-68 closed the row-selection gap (Help p.19 step 5), so this paragraph no longer
+      // claims it: a ceiling the build has passed must be struck from the list, not kept as
+      // a hedge. What v1 really still cannot do is one statement per apply - see the drive
+      // tab's own ceiling text.
     }
     if (!items.length) return "";
     return `<p class="cp-register-notice" data-gchange-not-supported>${esc(say("This build does not offer:", "این نسخه ارائه نمی‌کند:"))} ${esc(items.join(" · "))}</p>`;
@@ -1215,10 +1366,13 @@ export function mountWorkspaceGlobalChangesPage(
       )}</div>`;
     }
     const stopped = sequenceStopped();
+    // Help p.19 step 5 gates step 7: a commit with no ticked row is not a change the operator
+    // asked for, so the accept control stays armed only while the report has a selection.
+    const selectedCount = state.preview ? selectionInPreviewOrder(state.preview, state.previewSelected).length : 0;
     const rows = plan.statements
       .map((step) => {
         const outcome = state.drive.find((row) => row.position === step.position);
-        const applyEnabled = canRecord && !state.busy && !stopped && state.previewPosition === step.position && Boolean(state.preview);
+        const applyEnabled = canRecord && !state.busy && !stopped && state.previewPosition === step.position && Boolean(state.preview) && selectedCount > 0;
         const previewEnabled = canRecord && !state.busy && !stopped && outcome?.state !== "applied";
         return `<tr data-gchange-step="${step.position}" data-digest="${esc(step.digest)}" data-state="${outcome?.state ?? "planned"}">
           <td>${step.position + 1}</td>
@@ -1231,7 +1385,7 @@ export function mountWorkspaceGlobalChangesPage(
           <td data-gchange-step-error>${outcome?.error_code ? esc(errorText(outcome.error_code)) : ""}</td>
           <td>
             <button type="button" data-gchange-action="preview-step" data-position="${step.position}" ${previewEnabled ? "" : "disabled"}>${esc(say("Preview", "پیش‌نمایش"))}</button>
-            <button type="button" data-gchange-action="apply-step" data-position="${step.position}" ${applyEnabled ? "" : "disabled"}>${esc(say("Apply", "اعمال"))}</button>
+            <button type="button" data-gchange-action="apply-step" data-position="${step.position}" ${applyEnabled ? "" : "disabled"} title="${esc(say("Help's Commit Changes: writes the rows ticked in the report below", "تأیید تغییرات در Help: ردیف‌های علامت‌خورده در گزارش زیر را می‌نویسد"))}">${esc(say("Commit Changes", "تأیید تغییرات"))}</button>
           </td>
         </tr>`;
       })
@@ -1266,25 +1420,48 @@ export function mountWorkspaceGlobalChangesPage(
     if (!preview) {
       return `<div class="cp-calendar-empty" data-gchange-preview-empty>${esc(say("No preview on screen. Each apply needs the token its own preview returned.", "هیچ پیش‌نمایشی روی صفحه نیست. هر اعمال به توکن پیش‌نمایش خودش نیاز دارد."))}</div>`;
     }
+    const ticked = selectionInPreviewOrder(preview, state.previewSelected);
+    const allTicked = ticked.length === preview.rows.length && preview.rows.length > 0;
     const rows = preview.rows
       .map(
-        (row) => `<tr data-gchange-preview-row data-activity-id="${esc(row.activity_id)}" data-record-revision="${row.record_revision}">
+        (row) => {
+          const on = state.previewSelected.has(row.activity_id);
+          return `<tr data-gchange-preview-row data-activity-id="${esc(row.activity_id)}" data-record-revision="${row.record_revision}" data-gchange-row-selected="${on ? "yes" : "no"}">
+          <td><input type="checkbox" data-gchange-action="select-row" data-activity-id="${esc(row.activity_id)}" ${on ? "checked" : ""} aria-label="${esc(say("Commit this row", "اعمال این ردیف"))}: ${esc(row.activity_id)}" /></td>
           <td><code>${esc(row.activity_id)}</code></td>
           <td>${esc(row.label)}</td>
           <td>${esc(cellText(row.before))}</td>
           <td>${esc(cellText(row.after))}</td>
           <td>${row.record_revision}</td>
-        </tr>`,
+        </tr>`;
+        },
       )
       .join("");
-    return `<div class="cp-table-scroll"><table class="cp-register-table" data-gchange-preview-table><caption>${esc(say("Preview of statement", "پیش‌نمایش گزارهٔ"))} ${(state.previewPosition ?? 0) + 1} · ${preview.matched_count} ${esc(say("matched", "منطبق"))} · ${preview.unchanged_count} ${esc(say("unchanged", "بدون تغییر"))}${preview.truncated ? ` · ${esc(say("rows truncated", "ردیف‌ها بریده شده‌اند"))}` : ""}</caption><thead><tr>
+    return `<div class="cp-table-scroll" data-gchange-preview-shown="${ticked.length}" data-gchange-preview-rows="${preview.rows.length}"><table class="cp-register-table" data-gchange-preview-table><caption>${esc(say("Preview of statement", "پیش‌نمایش گزارهٔ"))} ${(state.previewPosition ?? 0) + 1} · ${preview.matched_count} ${esc(say("matched", "منطبق"))} · ${preview.unchanged_count} ${esc(say("unchanged", "بدون تغییر"))} · ${ticked.length} ${esc(say("selected", "انتخاب‌شده"))}${preview.truncated ? ` · ${esc(say("rows truncated", "ردیف‌ها بریده شده‌اند"))}` : ""}</caption><thead><tr>
+        <th><input type="checkbox" data-gchange-action="select-all" ${allTicked ? "checked" : ""} aria-label="${esc(say("Select every row of the report", "انتخاب همهٔ ردیف‌های گزارش"))}" /></th>
         <th>${esc(say("Activity", "فعالیت"))}</th><th>${esc(say("Label", "برچسب"))}</th>
         <th>${esc(say("Before", "پیش"))}</th><th>${esc(say("After", "پس"))}</th>
         <th>${esc(say("Record rev", "ویرایش رکورد"))}</th>
       </tr></thead><tbody>${rows}</tbody></table></div>
+      ${renderReportToolbar(preview)}
       ${preview.unsupported.length
         ? `<p class="cp-register-notice" data-gchange-preview-unsupported>${esc(say("The engine marked these unsupported:", "موتور این‌ها را پشتیبانی‌نشده دانسته:"))} ${esc(preview.unsupported.join(", "))}</p>`
         : ""}`;
+  }
+
+  /**
+   * The two controls Help hangs on the report itself - p.19 step 6 "To save the report, click
+   * Save to File and type a name for the report. The report saves as an ASCII document"
+   * (pages.txt:23938-23939) and step 7's "Cancel Changes" (:23940-23941). Which save branch ran
+   * is stamped the same way Export's is, so the witness reports the served branch.
+   */
+  function renderReportToolbar(preview: GlobalChangePreview): string {
+    const ticked = selectionInPreviewOrder(preview, state.previewSelected).length;
+    return `<div class="cp-register-toolbar" data-gchange-report-toolbar data-gchange-report-mode="${esc(state.lastReportMode)}">
+        <span data-gchange-report-count>${esc(say("Rows selected", "ردیف‌های انتخاب‌شده"))}: ${ticked} / ${preview.rows.length}</span>
+        <button type="button" data-gchange-action="save-report" ${state.busy ? "disabled" : ""} title="${esc(say("Writes this report as an ASCII document, under the name you type", "این گزارش را به‌صورت یک سند ASCII با نامی که می‌نویسید ذخیره می‌کند"))}">${esc(say("Save to File", "ذخیره در فایل"))}</button>
+        <button type="button" data-gchange-action="cancel-preview" ${state.busy ? "disabled" : ""} title="${esc(say("Help's Cancel Changes: drops this report; nothing of it was written", "لغو تغییرات در Help: این گزارش را کنار می‌گذارد؛ چیزی از آن نوشته نشده است"))}">${esc(say("Cancel Changes", "لغو تغییرات"))}</button>
+      </div>`;
   }
 
   function renderReceipt(): string {
@@ -1392,8 +1569,7 @@ export function mountWorkspaceGlobalChangesPage(
     }
     adoptDefinition(result.data);
     state.plan = null;
-    state.preview = null;
-    state.previewPosition = null;
+    clearPreview();
     state.drive = [];
     state.receipt = null;
     state.tab = "change";
@@ -1516,7 +1692,7 @@ export function mountWorkspaceGlobalChangesPage(
     state.definition = null;
     state.editing = newEditing(null, state.catalogue);
     state.plan = null;
-    state.preview = null;
+    clearPreview();
     state.drive = [];
     state.receipt = null;
     state.tab = "definitions";
@@ -1604,8 +1780,7 @@ export function mountWorkspaceGlobalChangesPage(
       return;
     }
     state.plan = result.data;
-    state.preview = null;
-    state.previewPosition = null;
+    clearPreview();
     state.receipt = null;
     state.drive = result.data.statements.map((step) => freezeRow({
       position: step.position,
@@ -1690,14 +1865,12 @@ export function mountWorkspaceGlobalChangesPage(
       // GLOBAL_CHANGE_NO_MATCHES and GLOBAL_CHANGE_PREVIEW_STALE both land here, and both
       // stop the drive: the window never continues past a refusal.
       setDriveRow(position, { state: "refused", error_code: result.error.code });
-      state.preview = null;
-      state.previewPosition = null;
+      clearPreview();
       state.notice = { kind: "error", message: `${say("Preview refused", "پیش‌نمایش رد شد")} (${errorText(result.error.code)})` };
       render();
       return;
     }
-    state.preview = result.data;
-    state.previewPosition = position;
+    setPreview(result.data, position);
     setDriveRow(position, {
       state: "previewed",
       error_code: null,
@@ -1723,16 +1896,29 @@ export function mountWorkspaceGlobalChangesPage(
       return;
     }
     if (sequenceStopped()) return;
+    const selected = selectionInPreviewOrder(preview, state.previewSelected);
+    if (!selected.length) {
+      // The button is disabled in this state; reaching the handler anyway (a stale repaint,
+      // a scripted click) must not fall through to the whole-preview commit.
+      state.notice = {
+        kind: "warn",
+        message: say(
+          "No row of the report is ticked, so nothing was committed. Tick the rows you accept first.",
+          "هیچ ردیفی از گزارش علامت نخورده است، بنابراین چیزی تأیید نشد. نخست ردیف‌های پذیرفته‌شده را علامت بزنید.",
+        ),
+      };
+      render();
+      return;
+    }
     state.busy = true;
     render();
-    const result = await applyPreview(transport, context, driveStepApply(step, preview.preview_token));
+    const result = await applyPreview(transport, context, driveStepApply(step, preview.preview_token, selected));
     state.busy = false;
     if (!result.ok) {
       setDriveRow(position, { state: "refused", error_code: result.error.code });
       // The token is spent either way, so the preview is dropped: a stale answer means the
       // project moved mid-drive and the only honest next step is a fresh plan.
-      state.preview = null;
-      state.previewPosition = null;
+      clearPreview();
       state.notice = {
         kind: "error",
         message:
@@ -1744,8 +1930,7 @@ export function mountWorkspaceGlobalChangesPage(
       return;
     }
     setDriveRow(position, { state: "applied", run_id: result.data.run_id, error_code: null });
-    state.preview = null;
-    state.previewPosition = null;
+    clearPreview();
     state.notice = {
       kind: "ok",
       message: `${say("Applied statement", "گزاره اعمال شد")} ${position + 1} → ${result.data.run_id}`,
@@ -1974,6 +2159,114 @@ export function mountWorkspaceGlobalChangesPage(
   }
 
   /**
+   * Help Ch.11 printed p.19 step 6 (pages.txt:23938-23939): "To save the report, click Save to
+   * File and type a name for the report. The report saves as an ASCII document." The picker is
+   * where the name is typed - the same reading Export's unit reached for `Export:` - and where it
+   * is unavailable the identical bytes leave through an anchor download under the suggested name.
+   * Nothing is posted here: a saved report is evidence of the preview the operator was shown, not
+   * of a change, so the file is written from the served preview alone.
+   */
+  async function doSaveReport(): Promise<void> {
+    const preview = state.preview;
+    const plan = state.plan;
+    const position = state.previewPosition;
+    if (!preview || !plan || position === null) {
+      state.notice = {
+        kind: "warn",
+        message: say(
+          "Save to File writes the report on screen. Take a preview first.",
+          "ذخیره در فایل همان گزارشی را می‌نویسد که روی صفحه است؛ نخست پیش‌نمایش بگیرید.",
+        ),
+      };
+      render();
+      return;
+    }
+    const fileName = reportFileName(`${plan.definition.name}-statement-${position + 1}`);
+    const text = previewReportText({
+      definitionName: plan.definition.name,
+      definitionRevision: plan.definition.revision,
+      planId: plan.plan_id,
+      statementPosition: position,
+      statementCount: plan.statements.length,
+      projectRevision: preview.project_revision,
+      preview,
+      selected: selectionInPreviewOrder(preview, state.previewSelected),
+      savedAt: new Date().toISOString(),
+    });
+    const picker = (globalThis as unknown as {
+      showSaveFilePicker?: (options: {
+        suggestedName?: string;
+        types?: readonly { description: string; accept: Record<string, readonly string[]> }[];
+      }) => Promise<{ createWritable(): Promise<{ write(data: string | Blob): Promise<void>; close(): Promise<void> }> }>;
+    }).showSaveFilePicker;
+    if (typeof picker === "function") {
+      try {
+        const handle = await picker({
+          suggestedName: fileName,
+          types: [{ description: "Global Change report", accept: { "text/plain": [".txt"] } }],
+        });
+        const writable = await handle.createWritable();
+        await writable.write(text);
+        await writable.close();
+        state.lastReportMode = "picker";
+        state.notice = { kind: "ok", message: `${say("Report saved", "گزارش ذخیره شد")} ${fileName}` };
+        render();
+        return;
+      } catch (error) {
+        if ((error as { name?: string } | null)?.name === "AbortError") {
+          state.notice = { kind: "ok", message: say("Report not saved; nothing was written.", "گزارش ذخیره نشد؛ چیزی نوشته نشد.") };
+          render();
+          return;
+        }
+      }
+    }
+    if (typeof document === "undefined" || typeof URL?.createObjectURL !== "function") {
+      state.notice = { kind: "error", message: say("The report could not be handed to the browser.", "گزارش نتوانست به مرورگر سپرده شود.") };
+      render();
+      return;
+    }
+    const url = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = fileName;
+    link.rel = "noopener";
+    link.dataset.gchangeReportLink = fileName;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    state.lastReportMode = "anchor";
+    state.notice = { kind: "ok", message: `${say("Report saved", "گزارش ذخیره شد")} ${fileName}` };
+    render();
+  }
+
+  /**
+   * Help's step 7 cancel half (:23940-23941), read for what v1 can honestly do with it: dropping
+   * the report takes the token away from the window, so this preview cannot be committed from
+   * here, and because a preview writes nothing there is nothing to undo. The window does not
+   * claim a revert of an already-applied run - the drive tab's ceiling sentence keeps that limit
+   * in view, and the register row states it.
+   */
+  function doCancelPreview(): void {
+    const preview = state.preview;
+    if (!preview) {
+      state.notice = { kind: "warn", message: say("There is no report to cancel.", "گزارشی برای لغو کردن وجود ندارد.") };
+      render();
+      return;
+    }
+    const pending = selectionInPreviewOrder(preview, state.previewSelected).length;
+    clearPreview();
+    state.notice = {
+      kind: "ok",
+      message: say(
+        `Report cancelled: ${pending} selected row(s) were not committed, and a preview writes nothing, so the data is unchanged.`,
+        `گزارش لغو شد: ${pending} ردیف انتخاب‌شده تأیید نشدند، و چون پیش‌نمایش چیزی نمی‌نویسد، داده‌ها تغییر نکرده‌اند.`,
+      ),
+    };
+    render();
+  }
+
+  /**
    * Help's `Import:` (pages.txt:32212) and Ch.11's "select the file, click Open to add the
    * specification to the project" (:24013-24016). The add happens on the picker's Open, so the
    * window issues one create and no second confirmation, and the imported specification becomes
@@ -2159,7 +2452,7 @@ export function mountWorkspaceGlobalChangesPage(
         state.collapsed.clear();
         state.focusedStatement = 0;
         state.plan = null;
-        state.preview = null;
+        clearPreview();
         state.drive = [];
         state.receipt = null;
         state.tab = "change";
@@ -2280,6 +2573,13 @@ export function mountWorkspaceGlobalChangesPage(
       case "apply-step":
         void doApplyStep(position);
         return;
+      // The two controls of Help's report step (pages.txt:23938-23941).
+      case "save-report":
+        void doSaveReport();
+        return;
+      case "cancel-preview":
+        doCancelPreview();
+        return;
       case "drive-next": {
         const next = nextPlannedPosition();
         if (next === null) {
@@ -2333,6 +2633,24 @@ export function mountWorkspaceGlobalChangesPage(
       const file = input.files?.[0] ?? null;
       input.value = "";
       if (file) void doImport(file);
+      return;
+    }
+    // Help p.19 step 5, "Select the rows to apply to your data": the tick marks *are* the
+    // selection the Commit sends. The set is rebuilt whenever a preview arrives, so a tick made
+    // against one token can never travel into the next preview's request.
+    if (element.matches("[data-gchange-action='select-row']")) {
+      const box = element as unknown as HTMLInputElement;
+      const activityId = box.dataset.activityId ?? "";
+      if (!activityId) return;
+      if (box.checked) state.previewSelected.add(activityId);
+      else state.previewSelected.delete(activityId);
+      render();
+      return;
+    }
+    if (element.matches("[data-gchange-action='select-all']")) {
+      const box = element as unknown as HTMLInputElement;
+      state.previewSelected = new Set(box.checked && state.preview ? state.preview.rows.map((row) => row.activity_id) : []);
+      render();
       return;
     }
     const cell = element.dataset.gchangeCell;
