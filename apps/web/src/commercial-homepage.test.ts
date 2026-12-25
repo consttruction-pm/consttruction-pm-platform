@@ -217,11 +217,19 @@ test("approved primary logo preserves the canonical vector mark or the exact sup
     "logo must preserve either the approved embedded original artwork or the registered vector lockup");
 });
 
-test("homepage header, dashboard and footer use the canonical logo asset only", () => {
-  assert.equal((landing.match(/\$\{cubiPlatformLogoUrl\(\)\}/g) ?? []).length, 3);
+test("homepage header, dashboard and footer resolve the brand through the shared asset module only", () => {
+  // Pre-fix shape, kept as a named control: the hero dashboard illustration
+  // still renders the canonical SVG mark through the shared resolver.
+  assert.equal((landing.match(/\$\{cubiPlatformLogoUrl\(\)\}/g) ?? []).length, 1);
+  // Header and footer render the shared theme-aware brand component, which is
+  // the same component the public-page generator emits.
+  assert.equal((landing.match(/\$\{cubiBrandLogoMarkup\(/g) ?? []).length, 2);
+  assert.match(landing, /cubi-exact-brand[^>]*>[\s\S]*?cubiBrandLogoMarkup\(/);
+  assert.match(landing, /cubi-footer-brand[^>]*>[\s\S]*?cubiBrandLogoMarkup\(/);
+  // Refusal leg: no page may hardcode a brand asset path; every brand image is
+  // resolved by the shared module so nested routes keep working.
   assert.equal((landing.match(/src="\.\/cubi-platform-logo-primary\.svg"/g) ?? []).length, 0);
-  assert.match(landing, /cubi-exact-brand[^>]*>[\s\S]*?cubiPlatformLogoUrl\(\)/);
-  assert.match(landing, /cubi-footer-brand[^>]*>[\s\S]*?cubiPlatformLogoUrl\(\)/);
+  assert.doesNotMatch(landing, /src="[^"]*cubi-logo-(lockup-light|mark-dark)\.png"/);
   assert.doesNotMatch(landing, /cubi-footer-social[^>]*>[\s\S]*?<span[^>]*>CUBI<\/span>/);
 });
 

@@ -1,0 +1,135 @@
+/* CUBI visual identity layer — logos, banners and texture.
+ *
+ * This stylesheet only adds presentation for the approved identity assets. It
+ * changes no layout structure and is served alongside the platform stylesheets.
+ *
+ * Theme resolution contract (applies to every layer in this file):
+ *   1. [data-theme="light"] / [data-theme="dark"] on any ancestor is the site's
+ *      own theme choice and ALWAYS wins.
+ *   2. Otherwise prefers-color-scheme (the reader's system theme) decides.
+ *   A future in-site theme switch therefore only has to set `data-theme` on
+ *   <html> or <body>; nothing else in this file needs to change.
+ *
+ * Texture variants (light and dark) are derived in CSS from ONE source image
+ * (`cubi-texture-marble.webp`) through opacity and filter, never from separate
+ * artwork, so both themes stay one identity.
+ */
+
+/* ---- brand logo: lockup (light) + pictorial mark (dark) + live wordmark ---- */
+
+.cubi-brand-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  line-height: 1;
+  vertical-align: middle;
+}
+
+.cubi-brand-logo > img {
+  display: block;
+  height: var(--cubi-brand-h, 48px);
+  width: auto;              /* aspect ratio of each source is never stretched */
+}
+
+.cubi-brand-logo > .cubi-brand-lockup { display: block; }
+.cubi-brand-logo > .cubi-brand-mark { display: none; border-radius: 22%; }
+
+/* The dark artwork is a pictorial mark, not a full lockup, so the brand name
+   is rendered as live text beside it to keep the identity complete. */
+.cubi-brand-logo > .cubi-brand-word {
+  display: none;
+  font-family: "Inter", "Segoe UI", system-ui, sans-serif;
+  font-weight: 700;
+  font-size: calc(var(--cubi-brand-h, 48px) * 0.5);
+  letter-spacing: 0.06em;
+  color: inherit;
+  white-space: nowrap;
+}
+
+@media (prefers-color-scheme: dark) {
+  .cubi-brand-logo > .cubi-brand-lockup { display: none; }
+  .cubi-brand-logo > .cubi-brand-mark { display: block; }
+  .cubi-brand-logo > .cubi-brand-word { display: inline-block; }
+}
+
+[data-theme="light"] .cubi-brand-logo > .cubi-brand-lockup { display: block; }
+[data-theme="light"] .cubi-brand-logo > .cubi-brand-mark { display: none; }
+[data-theme="light"] .cubi-brand-logo > .cubi-brand-word { display: none; }
+
+[data-theme="dark"] .cubi-brand-logo > .cubi-brand-lockup { display: none; }
+[data-theme="dark"] .cubi-brand-logo > .cubi-brand-mark { display: block; }
+[data-theme="dark"] .cubi-brand-logo > .cubi-brand-word { display: inline-block; }
+
+/* ---- texture layer: one marble source, two theme configurations ---- */
+
+.cubi-texture-host {
+  position: relative;
+  isolation: isolate;
+}
+
+.cubi-texture-host::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: url("cubi-texture-marble.webp") center / cover no-repeat;
+  opacity: var(--cubi-texture-opacity, 0.07);
+  filter: var(--cubi-texture-filter, brightness(2.4) saturate(0.55) contrast(0.85));
+  pointer-events: none;
+}
+
+/* Light configuration: the dark marble is washed toward the identity tint so it
+   reads as a pale mineral texture on light surfaces. */
+.cubi-texture-host {
+  --cubi-texture-opacity: 0.07;
+  --cubi-texture-filter: brightness(2.4) saturate(0.55) contrast(0.85);
+}
+
+@media (prefers-color-scheme: dark) {
+  .cubi-texture-host {
+    --cubi-texture-opacity: 0.12;
+    --cubi-texture-filter: saturate(1.05) contrast(1);
+  }
+}
+
+[data-theme="light"] .cubi-texture-host {
+  --cubi-texture-opacity: 0.07;
+  --cubi-texture-filter: brightness(2.4) saturate(0.55) contrast(0.85);
+}
+
+[data-theme="dark"] .cubi-texture-host {
+  --cubi-texture-opacity: 0.12;
+  --cubi-texture-filter: saturate(1.05) contrast(1);
+}
+
+/* ---- hero banner: the wide identity banner behind the landing hero ---- */
+
+.cubi-exact-hero {
+  position: relative;
+  isolation: isolate;
+}
+
+.cubi-exact-hero::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(180deg, rgba(247, 250, 253, 0.92) 0%, rgba(247, 250, 253, 0.78) 46%, rgba(247, 250, 253, 0.58) 100%),
+    url("cubi-banner-hero.webp") center / cover no-repeat;
+  pointer-events: none;
+}
+
+/* Section banner figures (specialised banners). Aspect ratios come from the
+   image files themselves; nothing here crops or stretches them. */
+.cubi-banner-figure {
+  margin: 0;
+  overflow: hidden;
+  border-radius: 14px;
+}
+
+.cubi-banner-figure > img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
