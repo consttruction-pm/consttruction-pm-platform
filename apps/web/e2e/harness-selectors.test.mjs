@@ -2705,3 +2705,99 @@ test("row 98's Save press is referee'd, and a blinded referee is visible to this
     throw new Error("a walk that never reads the planted press's seam still passes this guard");
   }
 });
+
+const detailsWitnessPath = join(webRoot, "e2e", "activity-details-behavior-v26.mjs");
+const detailsWitness = readFileSync(detailsWitnessPath, "utf8").replace(/\r\n/g, "\n");
+const detailsPaneSource = readFileSync(join(webRoot, "src", "workspace-activity-details.ts"), "utf8").replace(/\r\n/g, "\n");
+const suiteRegisterSource = readFileSync(join(repoRoot, "docs", "qa", "CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv"), "utf8").replace(/\r\n/g, "\n");
+
+/**
+ * Row 99's guard. The E2E register carried `activity-details-behavior-v26` as VERIFIED on a "0+0-0"
+ * scenario triple for three weeks: an attestation copied by hand out of a 2026-12-02 worktree re-run
+ * that printed no aggregate line, at a head (`c6a2098`, 222 files dirty) no reader can check out,
+ * while the harness itself declared ten scenarios and sat in the CI boot contract. The row is now
+ * scored from a downloaded artifact - run 51720339914 on `424adfa55`, 10 pass / 0 fail, and the local
+ * walk on the same bytes agreeing - and this test is what keeps the booking from drifting back into
+ * prose: the seventeen tabs the walk asserts are the shipped constant's in the shipped order, the legs
+ * the file declares are the legs the ledger books, every selector the walk types is one the pane
+ * paints, and the arrow-key gap stays a gap with the referee that notices a focus move.
+ */
+test("row 99's details witness keeps the shipped seventeen tabs, its own leg count, and its booked gap", () => {
+  // The product half. `ACTIVITY_DETAILS_TABS` is the list the Customize Activity Details dialog paints
+  // (G57535-02 ch. 4 "Customize Activity Details", pages.txt:17891), so the walk's list has to stay a
+  // copy of a shipped constant rather than become a typed preference.
+  const tabsAt = detailsPaneSource.indexOf("export const ACTIVITY_DETAILS_TABS:");
+  if (tabsAt < 0) throw new Error("the shipped tab constant is gone from workspace-activity-details.ts");
+  const productTabs = [...detailsPaneSource.slice(tabsAt, detailsPaneSource.indexOf("];", tabsAt)).matchAll(/\{ id: "([a-z][a-z-]*)"/g)].map((m) => m[1]);
+  const expectedAt = detailsWitness.indexOf("const EXPECTED_TABS = [");
+  if (expectedAt < 0) throw new Error("the details walk no longer declares the canonical tab list it asserts");
+  const harnessTabs = [...detailsWitness.slice(expectedAt, detailsWitness.indexOf("];", expectedAt)).matchAll(/"([a-z][a-z-]*)"/g)].map((m) => m[1]);
+  if (productTabs.length !== 17 || harnessTabs.length !== 17) {
+    throw new Error(`the seventeen-tab census reads product=${productTabs.length} witness=${harnessTabs.length}`);
+  }
+  if (productTabs.join(",") !== harnessTabs.join(",")) {
+    throw new Error(`the walk's tab order is no longer the shipped one:\n  product ${productTabs.join(",")}\n  witness ${harnessTabs.join(",")}`);
+  }
+  // The pane's own roving tabindex, which is what the accessibility leg focuses.
+  if (!detailsPaneSource.includes("button.tabIndex = selected ? 0 : -1;")) {
+    throw new Error("the tab strip no longer publishes a roving tabindex, so scenario 08 asserts against nothing");
+  }
+  const legs = (detailsWitness.match(/await scenario\("/g) || []).length;
+  if (legs !== 10) throw new Error(`the harness declares ${legs} scenarios; this row's pins were written against ten`);
+  const required = [
+    'const EXPECTED_TABS = [',
+    'await scenario("08", "the tab strip is roving-focus accessible and arrow keys are recorded as a known gap"',
+    'id: "details-tab-arrow-keys"',
+    'owner: "#2048"',
+    'assert(afterArrow.focused === focused, "the arrow key moved DOM focus in an unhandled way");',
+    "knownGaps,",
+    "stampWitnessReport(report, scenarios)",
+    "const testedCodeSha = process.env.CUBI_TESTED_CODE_SHA || gitHead();",
+    // The three noise ceilings the artifact is scored against, so a silent pass cannot be booked from a
+    // run that merely stopped listening.
+    "assert(report.exceptions.length === 0",
+    "assert(report.consoleErrors.length === 0",
+    "assert(report.apiFailures.length === 0",
+  ];
+  const missingIn = (source) => required.filter((entry) => !source.includes(entry));
+  const missing = missingIn(detailsWitness);
+  if (missing.length) {
+    throw new Error(`the details walk no longer carries the instruments row 99 books it with:\n${missing.join("\n")}`);
+  }
+  // The register half, read from the ledger rather than trusted from this file's own comment: the row's
+  // scenario triple and its counters have to agree with the legs the harness declares, on the CI path
+  // the census pins. This is the check that reddens the day a 0+0-0 booking comes back.
+  const row = (suiteRegisterSource.split("\n").find((line) => line.startsWith("activity-details-behavior-v26\t")) || "").split("\t");
+  if (row.length !== 11) throw new Error(`the register row this witness books is missing or malformed (${row.length} columns)`);
+  if (row[1] !== "VERIFIED") throw new Error(`the register calls this row ${row[1]}, not VERIFIED`);
+  if (row[4] !== `${legs}+0-${legs}`) {
+    throw new Error(`the ledger books "${row[4]}" while the harness declares ${legs} legs - a zero-scenario triple is exactly what row 99 retired`);
+  }
+  if (row[2] !== String(legs) || row[3] !== "0") {
+    throw new Error(`the ledger counters ${row[2]}/${row[3]} disagree with the harness's own ${legs} declared legs`);
+  }
+  if (!/^github-actions run \d+ \(line5-browser-witness\)$/.test(row[5])) {
+    throw new Error(`the row's evidence '${row[5]}' is not a CI witness artifact`);
+  }
+  // Every selector the walk types must exist in the served tree.
+  const used = witnessAttributes(detailsWitness);
+  if (used.length < 40) throw new Error(`attribute scan looks broken: ${used.length} attributes`);
+  const dead = used.filter((item) => !deleteLiveAttrs.has(item.attr));
+  if (dead.length) {
+    throw new Error(
+      `${dead.length} details-witness selector(s) match no data-attribute in the served tree:\n` +
+        dead.map((d) => `  e2e/activity-details-behavior-v26.mjs:${d.line}  [data-${d.attr}]  ${d.text.slice(0, 90)}`).join("\n"),
+    );
+  }
+  // Negative control one: a walk that never reads back where the arrow key put DOM focus. The failure
+  // this row measured locally (one loaded-host run died on exactly this assertion) has to stay visible.
+  const unrefereed = detailsWitness.replace('assert(afterArrow.focused === focused, "the arrow key moved DOM focus in an unhandled way");', "void afterArrow;");
+  if (unrefereed === detailsWitness) throw new Error("the focus-referee mutation control no longer matches the walk, so this guard proves nothing");
+  if (!missingIn(unrefereed).length) throw new Error("a walk that dropped its focus referee still passes this guard");
+  // Negative control two: a selector the pane has never painted must read as dead, not as a passing scan.
+  const invented = detailsWitness.replace('"#cp-details [data-details-customize-open]"', '"#cp-details [data-details-customize-sheet]"');
+  if (invented === detailsWitness) throw new Error("the selector mutation control no longer matches the walk");
+  if (!witnessAttributes(invented).some((item) => item.attr === "details-customize-sheet" && !deleteLiveAttrs.has(item.attr))) {
+    throw new Error("the attribute scan cannot see a selector the served tree never defines");
+  }
+});
