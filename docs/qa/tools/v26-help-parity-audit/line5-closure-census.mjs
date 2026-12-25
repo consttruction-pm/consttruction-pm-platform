@@ -175,10 +175,11 @@ const EXPECT = {
       // HS-024 (row 100): the register's last row that carried no scenario triple at all. `workspace-visual-acceptance-v26`
       // sat VERIFIED on `isolated-log` with a "single-scenario spec" note while its walk iterated three viewports
       // times the en/fa pair; the artifact could not have said otherwise because a failing cell unwound the whole
-      // loop. With each cell recorded and sealed as a scenario, run 51740478370 on 9bcb54858 stamps six, and this
-      // pin is that count: a walk that loses a viewport, or never renders the fa half, goes red here instead of
-      // re-earning a booking nothing can re-open. `zeroScenario` is empty for the first time, so no row can be
-      // booked from prose again without the census naming it.
+      // loop. With each cell recorded and sealed as a scenario, the walk's first CI witness (run 51740478370 on
+      // 9bcb54858) stamped six, and the re-certification on the merged head (run 51756826471 on 32474582f) is the
+      // booking the row carries. This pin is that count: a walk that loses a viewport, or never renders the fa
+      // half, goes red here instead of re-earning a booking nothing can re-open. `zeroScenario` is empty for the
+      // first time, so no row can be booked from prose again without the census naming it.
       "workspace-visual-acceptance-v26": "6",
     },
 // HS-024: the row's PARTIAL is a decision, so its status stays PARTIAL, but its citation now follows the

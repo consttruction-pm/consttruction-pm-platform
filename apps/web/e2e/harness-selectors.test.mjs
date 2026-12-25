@@ -2895,14 +2895,26 @@ test("row 100's visual walk keeps six stamped cells, its boot-contract membershi
   }
   // The retired prose may survive only where the scoring instrument puts it: as a `Previously:` carry, not as an
   // assertion. Refusing the phrase outright would refuse the sync's own provenance clause.
-  const staleAt = row[9].indexOf("single-scenario spec");
   if (staleClaimAsserted(row[9], "single-scenario spec")) {
     throw new Error("the note asserts this walk is a single-scenario spec instead of carrying the retired claim after `Previously:`");
   }
-  if (staleAt < 0) throw new Error("the ledger row no longer carries the retired claim at all, so this rule reads on nothing");
-  // The provenance rule is not vacuous: strip the marker and the same phrase has to read as an assertion.
-  if (!staleClaimAsserted(row[9].replace("Previously: ", ""), "single-scenario spec")) {
+  // A re-booking pushes the original claim a level deeper than the carry can show, and the sync replaces the
+  // dropped tail with its collapse marker (`scenario-register-row-sync.mjs:477`). So the ledger proves the
+  // retirement either by carrying the retired phrase itself or by carrying that marker - never by dropping the
+  // story, which is how this row reached `0+0-0` prose in the first place.
+  const carriesRetirement = (note) =>
+    (note.match(/Previously: /g) || []).length === 1 &&
+    (/single-scenario spec/.test(note) || note.includes("(older notes: the history of this file)"));
+  if (!carriesRetirement(row[9])) {
+    throw new Error("the ledger row no longer carries the retired claim - neither `Previously: single-scenario spec` nor the sync's collapse marker - so this rule reads on nothing");
+  }
+  // The provenance rule is not vacuous: removing the `Previously:` marker has to break the carry, and the
+  // retired phrase written as the row's own claim has to read as an assertion.
+  if (carriesRetirement(row[9].replace("Previously: ", ""))) {
     throw new Error("the note provenance control no longer distinguishes an asserted claim from a carried one");
+  }
+  if (!staleClaimAsserted("a single-scenario spec", "single-scenario spec")) {
+    throw new Error("the stale-claim rule stopped reading a bare retired phrase as an assertion");
   }
 
   // Every selector the walk types must exist in the served tree.
