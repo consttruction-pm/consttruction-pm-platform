@@ -428,7 +428,7 @@ def _payload(answer) -> dict:
     return json.loads(result["content"][0]["text"])
 
 
-def _audit(world, capability_id: str) -> list[str]:
+def _audit(world, capability_id: str, *, project_id: str = PROJECT) -> list[str]:
     """The durable trail for one capability, oldest first."""
 
     return [
@@ -438,7 +438,7 @@ def _audit(world, capability_id: str) -> list[str]:
             organization_id=None,
             subject_id=USER,
             capability_id=capability_id,
-            project_id=PROJECT,
+            project_id=project_id,
         )
     ]
 
@@ -986,7 +986,14 @@ class TestTheHostedProjectContextIsResolved:
         assert PART_I_TOOLS.issubset(_names(listed))
 
     def test_five_an_account_in_two_projects_is_refused_rather_than_guessed(self):
-        """5: several candidates is a question for the operator, never a coin toss."""
+        """5: several candidates stays a question — and the question is now something a host can ask.
+
+        The leg keeps its original meaning: nothing is guessed. What changed is that the ambiguous case
+        no longer ends the session on an error the model cannot act on. Discovery serves exactly one
+        tool, the transport's own selector, carrying the account's own candidates as its allowed values;
+        invocation of an engineering capability is still refused by name; and ``auth/status`` still
+        reports the refusal, so an operator diagnosing a thin catalog sees the code either way.
+        """
 
         world = _world(
             rows={
@@ -999,11 +1006,27 @@ class TestTheHostedProjectContextIsResolved:
         )
         try:
             session = _open(world)
-            _, listed = _list(world, session)
-            code, data = _refusal(listed)
-            assert code == "MCP_PROJECT_MEMBERSHIP_AMBIGUOUS"
-            assert data["membership_count"] == 2
-            assert sorted(data["candidates"]) == sorted([PROJECT, OTHER_PROJECT])
+            status, listed = _list(world, session)
+            assert status == 200, listed
+            assert _names(listed) == {"cubi_project_select"}, _names(listed)
+            selector = listed["result"]["tools"][0]
+            assert sorted(selector["inputSchema"]["properties"]["project_id"]["enum"]) == sorted(
+                [PROJECT, OTHER_PROJECT]
+            )
+            # The ambiguity came from real grant reads, one per candidate.
+            assert set(world["access"].lookups) >= {PROJECT, OTHER_PROJECT}
+
+            _, _, status_body = _rpc(
+                world["app"],
+                {"jsonrpc": "2.0", "id": 4, "method": "auth/status", "params": {}},
+                token=world["token"],
+                session=session,
+            )
+            result = status_body["result"]
+            assert result["context_refusal"] == "MCP_PROJECT_MEMBERSHIP_AMBIGUOUS"
+            assert result["membership_count"] == 2
+            assert sorted(result["context_candidates"]) == sorted([PROJECT, OTHER_PROJECT])
+
             called = _rpc(
                 world["app"],
                 {
@@ -1015,12 +1038,33 @@ class TestTheHostedProjectContextIsResolved:
                 token=world["token"],
                 session=session,
             )
-            assert _refusal(called[2])[0] == "MCP_PROJECT_MEMBERSHIP_AMBIGUOUS"
+            code, data = _refusal(called[2])
+            assert code == "MCP_PROJECT_MEMBERSHIP_AMBIGUOUS"
+            assert data["next_step"] == "cubi/project_select"
 
-            # The refusal names the way out, and the way out works.
-            assert _select(world, session, OTHER_PROJECT, revision="7")[2]["result"]["selected"]
-            _, after = _list(world, session, request_id=3)
-            assert PART_I_TOOLS.issubset(_names(after))
+            # The way out is a tool call, not a JSON-RPC method a hosted client has no way to raise.
+            _, _, answered = _tool(
+                world,
+                session,
+                "cubi_project_select",
+                {"project_id": OTHER_PROJECT, "revision_id": "7"},
+                request_id=3,
+            )
+            payload = _payload(answered)
+            assert payload["selected"] is True
+            assert payload["project_id"] == OTHER_PROJECT
+            assert payload["revision_id"] == "7"
+            assert payload["tenant_id"] == TENANT
+
+            _, after = _list(world, session, request_id=5)
+            assert PART_I_TOOLS.issubset(_names(after)), sorted(PART_I_TOOLS - _names(after))
+            assert "cubi_project_select" in _names(after)
+            # Selection moved the session, it did not merely record a preference: the capability runs.
+            _, _, ran = _tool(world, session, "form_list", {}, request_id=6)
+            assert _payload(ran)["kind"] == "form_template_list"
+            assert _audit(world, "form_list", project_id=OTHER_PROJECT)[
+                -1
+            ] == "invocation_succeeded"
         finally:
             world["conn"].close()
 

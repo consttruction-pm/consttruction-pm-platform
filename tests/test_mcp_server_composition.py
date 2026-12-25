@@ -254,8 +254,11 @@ class TestComposeTheStdioConnector:
         names = [tool["name"] for tool in listed["result"]["tools"]]
         # A scope is not an entitlement. This account holds cubi.tools.discover, and
         # the Engineering authorizer still decides, project row by project row: with
-        # no membership in the pinned deployment project the bearer sees nothing.
-        assert names == []
+        # no membership in the pinned deployment project the bearer sees no capability.
+        # The one entry that is always published is the transport's own selector, which is
+        # not a gateway capability and grants nothing beyond moving this credential.
+        assert [n for n in names if n != "cubi_project_select"] == [], names
+        assert names == ["cubi_project_select"], names
         assert captured["project_access"].grant_for("t-cli", "project-cli", "u-cli") is None
         refused = server.handle_request(
             {

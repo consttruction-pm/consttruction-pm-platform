@@ -405,7 +405,10 @@ def test_an_authenticated_discovery_composes_the_gateway_exactly_once():
     again = server.handle_request({"jsonrpc": "2.0", "id": 3, "method": "tools/list", "params": {}})
 
     assert connector.calls == 1, connector.calls
-    assert listed["result"] == again["result"] == {"tools": []}, (listed, again)
+    # The registry here is empty, so the gateway contributes nothing — and a hosted catalog is never
+    # empty bytes again: the selector the transport publishes itself is the one entry a host can act on.
+    assert [tool["name"] for tool in listed["result"]["tools"]] == ["cubi_project_select"]
+    assert listed["result"] == again["result"], (listed, again)
     assert server.gateway is connector.bundle["gateway"]
     assert server.config.project_id == "pinned-by-bundle"
 
