@@ -1485,10 +1485,46 @@ export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
         separator("edit.sep2"),
         // Help's "Using Hot Keys" documents Edit ▸ Add and Edit ▸ Assign as
         // flyouts, the second one carrying Alt+E, I, R/L/O/C/P/S. Every child
-        // below runs a command the workspace already implements; the two Help
-        // children with no CUBI twin (Resources by Role, and a dedicated
-        // activity-code editor) are listed in the parity matrix instead of
+        // below runs a command the workspace already implements; the Help
+        // children with no CUBI twin are listed in the parity matrix instead of
         // being bound to an unrelated surface.
+        //
+        // Row 97 repaired the last breach of that rule. The Activity Codes row
+        // used to carry `admin.dictionaries`, which is Help's *Enterprise ▸
+        // Activity Codes* surface (printed p. 50, pages.txt:4333-4341: "create,
+        // edit, and delete global, project, and EPS activity codes and values" -
+        // the Dictionaries Toolbar, scored PARTIAL in
+        // docs/qa/tools/v26-help-parity-audit/help-toolbar-parity.tsv:30 because
+        // nothing maintains the dictionary). Help's own row for this door is
+        // printed p. 48: "Assign > Activity Codes - Opens the Assign Activity
+        // Codes dialog box… you can assign activity code values and remove
+        // existing activity code value assignments", with the window column
+        // `Activities` (pages.txt:2948-2952), and the same page says "all of the
+        // icons on this toolbar are enabled when the Activities window is active"
+        // (pages.txt:4180-4182). CUBI's twin of that assign surface is
+        // `tools.activity-codes`, which selects the Activity Details Codes tab
+        // where GET /p6/codes is read and pairs are assigned or removed through
+        // POST/DELETE /p6/code-assignments (main.ts:3877-3887,
+        // help-toolbar-parity.tsv:18, witnessed by
+        // apps/web/e2e/table-layout-line-numbers-prefs-v26.mjs scene 08). So the
+        // row now runs its own twin, and the reason follows the same rule its
+        // siblings use: an active Activities window with a row addressed enables
+        // it, and no administrator role is required or claimed - role was never
+        // Help's precondition for assigning a code value. What the mis-binding
+        // cost is measured, not guessed: the row-96 walk pressed this row as the
+        // served Viewer and read nineteen tabs back - `categories`,
+        // `dictionaries`, `users`, `security`, `matrix`, `audit` among them -
+        // through the one door that carried no reason. The durable cite for that
+        // reading is the booked finding in row `admin-privilege-v26` of
+        // docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv; the walk's own
+        // witness.json under apps/web/e2e/artifacts/ is gitignored and this
+        // row's re-walk replaces it with the repaired scenario 07.
+        //
+        // The label keeps its "(Dictionaries)" half: the tab reads the project
+        // code dictionary, and the audit's context-menu rows ENG-CTX-023/055
+        // (docs/qa/CUBI_V26_CONTEXT_MENU_MATRIX_2026-12-01.tsv:24,:56) carry this
+        // exact string, so changing it would move a derived table this line does
+        // not own while saying nothing the tab contradicts.
         {
           id: "edit.add",
           label: { en: "Add…", fa: "افزودن…" },
@@ -1512,7 +1548,8 @@ export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
             {
               id: "edit.assign.activity-codes",
               label: { en: "Activity Codes (Dictionaries)…", fa: "کدهای فعالیت (فرهنگ داده‌ها)…" },
-              command: "admin.dictionaries",
+              command: "tools.activity-codes",
+              disabledReason: caps.hasSelectedActivity ? undefined : unavailable(REASONS.noSelection, locale),
             },
             {
               id: "edit.assign.predecessors",

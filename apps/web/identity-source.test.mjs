@@ -377,8 +377,12 @@ async function loadResolver(name, options = {}) {
 
 test("unbound environments stay on the labelled sample mode", async () => {
   const mod = await loadResolver("sample", {});
-  assert.deepEqual(mod.BOUND_ENVIRONMENTS, ["enterprise", "scenario", "reports"], "stage 2 binds one environment at a time");
-  for (const id of ["workbench", "assistant"]) {
+  assert.deepEqual(
+    mod.BOUND_ENVIRONMENTS,
+    ["enterprise", "scenario", "reports", "assistant"],
+    "stage 4 reaches the fourth visual identity, and no others",
+  );
+  for (const id of ["workbench"]) {
     assert.equal(mod.isEnvironmentBound(id), false, `${id} is not bound yet`);
     assert.equal(mod.environmentDataMode(id), mod.MODE_SAMPLE, `${id} still shows the sample set`);
   }
@@ -879,4 +883,516 @@ test("milestone rows appear only when the WBS master states them", async () => {
   assert.equal(view.milestones[0].baselineDate, "2027-06-25");
   assert.equal(state.sections.milestones.state, "ready");
   assert.equal(state.sections.milestones.code, null);
+});
+
+/* ---------------------------------------------------------------- assistant --
+ *
+ * The fixtures below are the answers read off the same preview the browser witness boots, recorded
+ * in docs/design/CUBI_IDENTITY_DATA_BINDING_MAP_2026-12-23.md section 2. All five register projects
+ * answer `workbench/context` 200 with the same five studios, answer `workbench/command` 200 with a
+ * complete plan — including a plan whose own `refusal` says no studio owns the sentence — answer
+ * `ai/actions/proposals` 200 with an empty ledger, and answer `ai/assistant/turn` 503
+ * AI_ASSISTANT_NOT_CONFIGURED, because the composed runtime sets CUBI_AI_ACTIONS_ENABLED and never
+ * CUBI_AI_ENABLED.
+ *
+ * One shape here was not read: the turn's 200 body, which no state of this preview has ever
+ * produced. It is transcribed from the route (project_lifecycle_routes.py:11331-11344) so the model
+ * can be tested without inventing fields, and no test treats it as a live capability.
+ */
+const OBJECTIVE_QUESTION = {
+  allow_unknown: true,
+  id: "objective",
+  options: [
+    { label: "Lowest additional cost", value: "lowest_cost" },
+    { label: "Earliest achievable finish", value: "earliest_finish" },
+    { label: "Least additional resources", value: "least_resources" },
+    { label: "Balanced time, cost and risk", value: "balanced" },
+  ],
+  prompt: "Which objective should the scenarios optimise for?",
+};
+
+const STUDIO_QUESTION = {
+  allow_unknown: true,
+  id: "studio",
+  options: [
+    { label: "Project import", value: "import" },
+    { label: "Fix or compare the schedule", value: "scenario" },
+    { label: "Review project risk", value: "risk" },
+    { label: "Project performance analysis", value: "analysis" },
+    { label: "Review a decision", value: "decision" },
+  ],
+  prompt: "What should the intelligent workbench open?",
+};
+
+/* Measured `_studio_payload`, ten keys each (ai_workbench/http.py:282). */
+const ASSISTANT_STUDIOS = [
+  {
+    id: "import-staging", intent: "import", status: "PARTIAL", service: "P6 exchange / import contract",
+    can_open: true, can_execute: false, help_topic: "Importing and exporting data",
+    help_status: "HELP_REFERENCE_VERIFIED", help_url: "https://docs.oracle.com/cd/G48902_01/client_help/en_US/48617.htm",
+    blocked_reason: "The canonical project exchange/import engine is not connected. Only register-level exchange preview/apply is available.",
+  },
+  {
+    id: "schedule-scenario", intent: "scenario", status: "PARTIAL", service: "Shared Scheduling Core + scenario store",
+    can_open: true, can_execute: false, help_topic: "Scheduling Projects",
+    help_status: "HELP_REFERENCE_VERIFIED", help_url: "https://docs.oracle.com/cd/G48902_01/client_help/en_US/schedulingprojects.htm",
+    blocked_reason: "The scenario service is mounted and its routes answer, but this studio registers no scenario control: reflections and the merge preview run from the schedule view's Preview Changes to Project dialog.",
+  },
+  {
+    id: "risk-analysis", intent: "risk", status: "WIRED_WRITE", service: "Risk register API",
+    can_open: true, can_execute: true, help_topic: "Risks",
+    help_status: "HELP_REFERENCE_VERIFIED", help_url: "https://docs.oracle.com/cd/G48902_01/client_help/en_US/risks.htm",
+    blocked_reason: null,
+  },
+  {
+    id: "project-analysis", intent: "analysis", status: "WIRED_READ", service: "Authoritative schedule and project read models",
+    can_open: true, can_execute: false, help_topic: "Earned Value",
+    help_status: "HELP_REFERENCE_VERIFIED", help_url: "https://docs.oracle.com/cd/G48902_01/client_help/en_US/earned_value.htm",
+    blocked_reason: null,
+  },
+  {
+    id: "decision-approval", intent: "decision", status: "WIRED_WRITE", service: "Canonical AI action proposal store with approval and execution",
+    can_open: true, can_execute: true, help_topic: "Approving or Denying Budget Change Requests",
+    help_status: "HELP_REFERENCE_VERIFIED", help_url: "https://docs.oracle.com/cd/G48897_01/p6help/en/44036.htm",
+    blocked_reason: null,
+  },
+];
+
+const TURN_REFUSAL = {
+  code: "AI_ASSISTANT_NOT_CONFIGURED",
+  retryable: true,
+  message_key: "error.ai_assistant.not_configured",
+  available_actions: ["retry"],
+};
+
+const LEDGER_DENIED = {
+  code: "AUTHORIZATION_PERMISSION_DENIED",
+  retryable: false,
+  message_key: "error.authorization.denied",
+  available_actions: [],
+};
+
+/* The command route's own answer to four sentences, as measured on every register project. */
+function measuredPlan(command, projectId, correlationId) {
+  const plan = {
+    assumptions: [],
+    calculated: [],
+    constraints: [],
+    contract_version: "cubi-ai-workbench.v1",
+    can_execute: false,
+    can_open: true,
+    command,
+    correlation_id: correlationId,
+    evidence: null,
+    facts: [
+      "environment=engineering",
+      "actor=preview-planner",
+      `project=${projectId}`,
+      "source_revision=1",
+      "data_date=2026-11-22",
+    ],
+    intent: "unknown",
+    missing_inputs: [],
+    objective: null,
+    project: { project_id: projectId, revision: 1 },
+    questions: [],
+    reason: null,
+    recommendations: [],
+    refusal: null,
+    resolved_at: "2026-12-24T08:00:42.586460+00:00",
+    status: "PLANNED",
+    studio: null,
+  };
+  if (command === "compare the scenarios") {
+    return {
+      ...plan, intent: "scenario", studio: "schedule-scenario", status: "PARTIAL",
+      evidence: "compare", questions: [OBJECTIVE_QUESTION],
+      reason: "The scenario service is mounted and its routes answer, but this studio registers no scenario control: reflections and the merge preview run from the schedule view's Preview Changes to Project dialog.",
+    };
+  }
+  if (command === "run a risk analysis") {
+    return { ...plan, intent: "risk", studio: "risk-analysis", status: "WIRED_WRITE", can_execute: true };
+  }
+  return {
+    ...plan,
+    can_open: false,
+    reason: "No studio owns this intent. The command was not sent to a generic answer box.",
+    refusal: "INTENT_NOT_RESOLVED",
+    questions: [STUDIO_QUESTION],
+  };
+}
+
+/* Transcribed from the route, never measured: a turn that answers, and the one field that makes the
+   ledger re-read worth testing. */
+const TURN_ANSWER = {
+  contract_version: "ai-assistant-turn.v1",
+  kind: "action_proposal",
+  message: "Drafting a baseline capture for approval; nothing is written until it is approved.",
+  code: null,
+  language: "en",
+  proposal: {
+    proposal_id: "PROP-9F2C",
+    tool_name: "baseline.capture",
+    action: "capture",
+    status: "pending_approval",
+    requires_human_approval: true,
+    requested_by: "preview-planner",
+    decided_by: null,
+    evidence_refs: ["activity.read"],
+    project_revision_id: "1",
+    resource_domain: "schedule",
+    payload: {},
+    result: null,
+    created_at: "2026-12-24T08:04:11.000000+00:00",
+    updated_at: "2026-12-24T08:04:11.000000+00:00",
+    is_stale: false,
+  },
+};
+
+function assistantRoutes(projectId, {
+  contextStatus = 200,
+  contextContract = "cubi-ai-workbench.v1",
+  proposalsStatus = 200,
+  turnStatus = 503,
+  turnPayload = null,
+} = {}) {
+  const base = `/api/projects/${projectId}`;
+  return {
+    [`${base}/workbench/context`]: () => answer(contextStatus, contextStatus === 200
+      ? {
+        actor: { roles: ["planner"], user_id: "preview-planner" },
+        contract_version: contextContract,
+        data_date: "2026-11-22",
+        environment: "engineering",
+        permissions: { can_propose: true, can_read: true },
+        project: {
+          date_system: "gregorian",
+          name: "Advanced Materials Manufacturing Facility",
+          project_id: projectId,
+          revision: 1,
+          settings_revision: 0,
+          start_date: "2025-02-03",
+          status: "active",
+        },
+        studios: ASSISTANT_STUDIOS,
+      }
+      : { code: "PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED", retryable: false, message_key: "error.authorization.denied", available_actions: [] })
+    ,
+    [`${base}/ai/actions/proposals`]: () => answer(proposalsStatus, proposalsStatus === 200
+      ? { contract_version: "ai-action-runtime.v1", proposals: [] }
+      : LEDGER_DENIED),
+    [`${base}/workbench/command:POST`]: (init) => {
+      const sent = JSON.parse(init.body);
+      return answer(200, measuredPlan(sent.command, projectId, sent.correlation_id));
+    },
+    [`${base}/ai/assistant/turn:POST`]: () => answer(turnStatus, turnStatus === 200 ? turnPayload : TURN_REFUSAL),
+  };
+}
+
+let assistantCase = 0;
+async function loadAssistantCase(options = {}) {
+  /* screens-other.js imports the resolver without a cache-busting query, so an assistant case drives
+     that same instance: a `?case=` module would build a view the rendered page never reads. */
+  CALLS.length = 0;
+  const projectId = "CUBI-REF-003";
+  routes = {
+    ...scriptedRoutes(options),
+    ...assistantRoutes(projectId, options.assistant || {}),
+  };
+  CONTEXT.projectState = "verified";
+  CONTEXT.projectId = projectId;
+  const mod = await import(SOURCE);
+  const state = await mod.loadAssistant({ force: true });
+  /* A re-read keeps the thread on purpose — it is what this document sent — so a case that counts
+     exchanges clears it first rather than inheriting the previous case's. */
+  mod.clearAssistantThread();
+  return { mod, state, view: mod.assistantView() };
+}
+
+test("the assistant environment is bound and opens with two reads only", async () => {
+  const { mod, state, view } = await loadAssistantCase();
+  assert.equal(mod.isEnvironmentBound("assistant"), true);
+  assert.equal(mod.environmentDataMode("assistant"), mod.MODE_LIVE);
+  assert.equal(state.status, "ready");
+  assert.deepEqual(
+    [...new Set(CALLS.map((c) => c.path))].sort(),
+    [
+      "/api/projects/CUBI-REF-003/ai/actions/proposals",
+      "/api/projects/CUBI-REF-003/workbench/context",
+    ],
+    "opening the assistant spends no turn and no command",
+  );
+  assert.deepEqual(CALLS.map((c) => c.method), ["GET", "GET"], "a screen load never posts");
+  assert.deepEqual(Object.keys(state.sections).sort(), ["head", "plan", "proposals", "studios", "turn"]);
+  assert.equal(view.synthetic, false, "a bound assistant is never the sample set");
+  assert.equal(view.contract, "cubi-ai-workbench.v1");
+  assert.equal(view.environment, "engineering");
+  assert.equal(view.dataDate, "2026-11-22");
+  assert.equal(view.projectRevision, 1, "the revision the turn route will be told");
+  assert.equal(view.dateSystem, "gregorian", "the project's own date system, not the client's");
+  assert.deepEqual(view.actor, { userId: "preview-planner", roles: ["planner"] });
+  assert.deepEqual(view.permissions, { canRead: true, canPropose: true });
+  assert.deepEqual(
+    view.studios.map((studio) => [studio.id, studio.status, studio.canExecute]),
+    [
+      ["import-staging", "PARTIAL", false],
+      ["schedule-scenario", "PARTIAL", false],
+      ["risk-analysis", "WIRED_WRITE", true],
+      ["project-analysis", "WIRED_READ", false],
+      ["decision-approval", "WIRED_WRITE", true],
+    ],
+    "the five studios the workbench really mounts",
+  );
+  assert.equal(view.studios[1].blockedReason, ASSISTANT_STUDIOS[1].blocked_reason);
+  assert.equal(view.studios[2].blockedReason, null, "a studio with no reason states none");
+  assert.equal(view.runtimeContract, "ai-action-runtime.v1");
+  assert.equal(view.turnContract, null, "a route that has never answered lends no contract");
+  assert.equal(state.sections.plan.state, "empty", "nothing has been asked yet");
+  assert.equal(state.sections.turn.state, "empty");
+  assert.equal(state.sections.proposals.state, "empty", "the measured ledger is empty for a planner");
+});
+
+test("a sentence asks both routes, and the turn's refusal keeps every field the server sent", async () => {
+  const { mod } = await loadAssistantCase();
+  const before = CALLS.length;
+  const result = await mod.askAssistant("compare the scenarios", { lang: "fa" });
+  const posts = CALLS.slice(before).filter((c) => c.method === "POST");
+  assert.deepEqual(
+    posts.map((c) => c.path),
+    [
+      "/api/projects/CUBI-REF-003/workbench/command",
+      "/api/projects/CUBI-REF-003/ai/assistant/turn",
+    ],
+    "the plan and the turn are asked in parallel, and nothing else is asked",
+  );
+  const [commandPost, turnPost] = posts;
+  assert.equal(commandPost.body.locale, "fa");
+  assert.match(
+    commandPost.body.correlation_id,
+    /^[A-Za-z0-9][A-Za-z0-9._:-]{7,63}$/,
+    "the id must be one the route's own validator accepts",
+  );
+  assert.deepEqual(turnPost.body, {
+    expected_revision: 1,
+    history: [],
+    language: "fa",
+    message: "compare the scenarios",
+  }, "the turn is sent the shape the route parses, with the context's revision");
+  assert.equal(result.plan, true, "a plan that answers with a question is still an answer");
+  assert.equal(result.turn, false);
+  const sections = mod.assistantSections();
+  assert.equal(sections.plan.state, "ready");
+  assert.equal(sections.turn.state, "blocked");
+  assert.equal(sections.turn.code, "AI_ASSISTANT_NOT_CONFIGURED", "the screen shows the server's literal code");
+  assert.equal(sections.turn.retryable, true);
+  assert.equal(sections.turn.messageKey, "error.ai_assistant.not_configured");
+  assert.deepEqual(sections.turn.availableActions, ["retry"]);
+  assert.equal(sections.proposals.state, "empty", "a refused turn re-reads no ledger");
+  const view = mod.assistantView();
+  assert.equal(view.thread.length, 1);
+  const exchange = view.thread[0];
+  assert.equal(exchange.plan.correlationId, commandPost.body.correlation_id, "the printed id is the echoed one");
+  assert.equal(exchange.plan.studio, "schedule-scenario");
+  assert.equal(exchange.plan.status, "PARTIAL");
+  assert.equal(exchange.plan.refusal, null);
+  assert.equal(exchange.plan.evidence, "compare");
+  assert.deepEqual(exchange.plan.facts, [
+    "environment=engineering",
+    "actor=preview-planner",
+    "project=CUBI-REF-003",
+    "source_revision=1",
+    "data_date=2026-11-22",
+  ]);
+  assert.equal(exchange.plan.questions[0].options.length, 4);
+  assert.equal(exchange.turn, null, "a refusal is not an answer, so nothing is dressed up as one");
+  assert.equal(exchange.turnError.code, "AI_ASSISTANT_NOT_CONFIGURED");
+  assert.equal(view.turnContract, null);
+  assert.equal(view.lastCorrelationId, commandPost.body.correlation_id);
+});
+
+test("an intent no studio owns is a served plan, not a transport failure", async () => {
+  const { mod } = await loadAssistantCase();
+  await mod.askAssistant("zzz nothing relevant", { lang: "en" });
+  const exchange = mod.assistantView().thread[0];
+  assert.equal(mod.assistantSections().plan.state, "ready", "the route answered 200, so the frame is ready");
+  assert.equal(exchange.plan.refusal, "INTENT_NOT_RESOLVED");
+  assert.equal(exchange.plan.reason, "No studio owns this intent. The command was not sent to a generic answer box.");
+  assert.equal(exchange.plan.intent, "unknown");
+  assert.equal(exchange.plan.studio, null);
+  assert.equal(exchange.plan.canOpen, false);
+  assert.equal(exchange.plan.canExecute, false);
+  assert.equal(exchange.plan.questions[0].id, "studio");
+});
+
+test("the second exchange carries the first into history, and clearing writes nothing", async () => {
+  const { mod } = await loadAssistantCase();
+  await mod.askAssistant("run a risk analysis", { lang: "en" });
+  const before = CALLS.length;
+  await mod.askAssistant("compare the scenarios", { lang: "en" });
+  const turnPost = CALLS.slice(before).find((c) => c.path.endsWith("/ai/assistant/turn"));
+  assert.deepEqual(
+    turnPost.body.history,
+    [
+      { role: "user", content: "run a risk analysis" },
+    ],
+    "the route keeps no thread, so the client sends back what it holds",
+  );
+  assert.equal(mod.assistantView().thread.length, 2);
+  CALLS.length = 0;
+  mod.clearAssistantThread();
+  assert.deepEqual(CALLS, [], "clearing a browser-side thread issues no request");
+  assert.deepEqual(mod.assistantView().thread, []);
+  assert.equal(mod.assistantSections().turn.state, "empty");
+  assert.equal(mod.assistantView().turnContract, null);
+});
+
+test("a turn that answers is the only thing that re-reads the ledger", async () => {
+  const { mod } = await loadAssistantCase({
+    assistant: { turnStatus: 200, turnPayload: TURN_ANSWER },
+  });
+  const before = CALLS.length;
+  const result = await mod.askAssistant("capture a baseline", { lang: "en" });
+  assert.equal(result.turn, true, "the transcribed shape parses");
+  const paths = CALLS.slice(before).map((c) => c.path);
+  assert.deepEqual(
+    paths.filter((p) => p.endsWith("/ai/actions/proposals")),
+    ["/api/projects/CUBI-REF-003/ai/actions/proposals"],
+    "a turn that created a proposal makes the ledger be read again",
+  );
+  const exchange = mod.assistantView().thread[0];
+  assert.equal(exchange.turn.kind, "action_proposal");
+  assert.equal(exchange.turn.code, null);
+  assert.equal(exchange.turn.contract, "ai-assistant-turn.v1");
+  assert.equal(exchange.turn.proposal.proposalId, "PROP-9F2C");
+  assert.equal(exchange.turn.proposal.requiresHumanApproval, true);
+  assert.equal(exchange.turn.proposal.isStale, false);
+  assert.equal(mod.assistantView().turnContract, "ai-assistant-turn.v1", "a contract is claimed only once answered");
+});
+
+test("a refused context blocks every section with the server's own code", async () => {
+  const { mod, state } = await loadAssistantCase({ assistant: { contextStatus: 403 } });
+  assert.equal(state.status, "blocked");
+  assert.deepEqual(
+    [...new Set(Object.values(state.sections).map((section) => `${section.state}:${section.code}`))],
+    ["blocked:PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED"],
+    "with no context there is nothing honest to paint, so every section carries the server's refusal",
+  );
+  /* Like the other bound environments, a blocked read still answers with an empty pending view rather
+     than the sample set, so the screen has no field it could invent a value from. */
+  const view = mod.assistantView();
+  assert.equal(view.pending, true);
+  assert.equal(view.projectId, null);
+  assert.deepEqual(view.studios, []);
+  assert.equal(state.error.retryable, false, "a denial is not offered as retryable");
+  assert.equal(CONTEXT.dataCode, "PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED");
+});
+
+test("an answer under another contract is stopped rather than painted", async () => {
+  const { mod, state } = await loadAssistantCase({ assistant: { contextContract: "cubi-ai-workbench.v2" } });
+  assert.equal(state.status, "blocked");
+  assert.equal(state.sections.head.code, "CONTRACT_MISMATCH");
+  assert.equal(state.sections.head.retryable, false);
+  assert.equal(mod.assistantSections().studios.state, "blocked");
+});
+
+test("a viewer is refused the ledger and the refusal is painted beside the served context", async () => {
+  const { state, view } = await loadAssistantCase({ assistant: { proposalsStatus: 403 } });
+  assert.equal(state.status, "ready", "the context still answered, so the environment is not blocked");
+  assert.equal(state.sections.head.state, "ready");
+  assert.equal(state.sections.proposals.state, "blocked");
+  assert.equal(state.sections.proposals.code, "AUTHORIZATION_PERMISSION_DENIED");
+  assert.equal(state.sections.proposals.retryable, false);
+  assert.deepEqual(view.proposals, [], "a denial paints no rows");
+  assert.equal(view.proposalsError, "AUTHORIZATION_PERMISSION_DENIED");
+});
+
+test("a long session is trimmed to the limits the turn route states", async () => {
+  const { mod } = await loadAssistantCase();
+  for (let i = 0; i < 14; i += 1) {
+    await mod.askAssistant(`sentence number ${i} with a long tail to be counted`, { lang: "en" });
+  }
+  const turnPosts = CALLS.filter((c) => c.path.endsWith("/ai/assistant/turn"));
+  const last = turnPosts[turnPosts.length - 1].body;
+  assert.ok(last.history.length <= 12, `history is capped: ${last.history.length}`);
+  assert.equal(last.history.length, 12, "the newest twelve entries are what stays");
+  assert.equal(last.history[0].content, "sentence number 1 with a long tail to be counted");
+  assert.equal(last.history[11].content, "sentence number 12 with a long tail to be counted");
+  assert.deepEqual(
+    [...new Set(last.history.map((entry) => entry.role))],
+    ["user"],
+    "no answer is in the history, because on this preview no turn ever answered",
+  );
+  assert.ok(last.message.length <= 6000);
+});
+
+
+/* The document is where a binding can quietly lie, so the measured answers are put through the real
+   renderer: what the routes served must be printable, and what they did not serve must be absent. */
+test("the bound assistant page paints served values and the served refusal", async () => {
+  const src = await import(SOURCE);
+  const screens = await import("./identity/assets/js/screens-other.js");
+  CALLS.length = 0;
+  routes = { ...scriptedRoutes({}), ...assistantRoutes("CUBI-REF-003", {}) };
+  CONTEXT.projectState = "verified";
+  CONTEXT.projectId = "CUBI-REF-003";
+  await src.loadAssistant({ force: true });
+  src.clearAssistantThread();
+  await src.askAssistant("zzz nothing relevant", { lang: "en" });
+  const askedWith = CALLS.filter((c) => c.path.endsWith("/workbench/command")).pop().body.correlation_id;
+  const page = { lang: "en", assistant: { compact: false } };
+  const html = screens.renderAssistantPage(page);
+
+  /* Every section the resolver reports has a place in the document, so a blocked read can only show
+     up as the state it is. */
+  for (const section of ["head", "studios", "plan", "turn", "proposals"]) {
+    assert.ok(html.includes(`data-ai-section="${section}"`), `the ${section} section is addressable`);
+  }
+  for (const served of [
+    "cubi-ai-workbench.v1", "ai-action-runtime.v1", "engineering", "2026-11-22",
+    "preview-planner", "planner", "Advanced Materials Manufacturing Facility", "gregorian",
+  ]) {
+    assert.ok(html.includes(served), `the context answer ${served} is printed`);
+  }
+  for (const studio of ASSISTANT_STUDIOS) {
+    assert.ok(html.includes(studio.id), `the mounted studio ${studio.id} is listed`);
+    assert.ok(html.includes(studio.status), `its capability status ${studio.status} is listed`);
+  }
+  assert.ok(
+    html.includes("reflections and the merge preview run from the schedule view"),
+    "the platform's own blocked_reason sentence is printed, not a paraphrase",
+  );
+  assert.ok(html.includes(askedWith), "the correlation id printed is the one the route echoed");
+  assert.ok(html.includes("No studio owns this intent."), "a refusal's reason is printed verbatim");
+  assert.ok(html.includes("INTENT_NOT_RESOLVED"), "the refusal code is printed inside the ready plan");
+  assert.ok(html.includes("What should the intelligent workbench open?"), "the served question is printed");
+  assert.ok(html.includes('data-action="ai-question"'), "an option the route offered can be clicked");
+  assert.ok(html.includes("AI_ASSISTANT_NOT_CONFIGURED"), "the turn refusal shows the server's literal code");
+  assert.equal(
+    (html.match(/data-ai-section="turn"/g) || []).length,
+    1,
+    "the turn section is one place, so the code cannot be painted twice from two sources",
+  );
+  assert.ok(html.includes('data-served="unknown"'), "the intent the route answered is marked as served");
+
+  /* Nothing the prototype authored survives in the painted document. */
+  for (const invented of [
+    "A240", "A220", "A300", "SC-03", "Sara Ahmadi", "Northwind Rail", "PM-100", "ME-500",
+    "€", "Critical path review", "evidence-linked", "Guardrails", "ai.", "rep.", "common.", "state.",
+  ]) {
+    assert.ok(!html.includes(invented), `no invented literal or unresolved key may be printed (${invented})`);
+  }
+  assert.ok(!/synthetic|sample/i.test(html), "a bound document never names the sample set");
+  assert.ok(!/data-cubi-data-mode="identity-sample-set"/.test(html), "the printed mode is the resolver's own");
+
+  const drawer = screens.renderAssistantDrawer(page);
+  assert.ok(drawer.includes('data-role="ai-input"'), "the drawer still asks a sentence");
+  assert.ok(drawer.includes("AI_ASSISTANT_NOT_CONFIGURED"), "the drawer shows the same served refusal");
+
+  /* Persian paints the same served strings: only the chrome is localised, never the platform's words. */
+  const fa = screens.renderAssistantPage({ lang: "fa", assistant: { compact: false } });
+  assert.ok(fa.includes("کارگاه‌های نصب‌شده"), "the studio heading is localised");
+  assert.ok(fa.includes("AI_ASSISTANT_NOT_CONFIGURED"), "a server code is never translated");
+  assert.ok(fa.includes("No studio owns this intent."), "a server sentence is never rewritten");
+  assert.ok(fa.includes("INTENT_NOT_RESOLVED"));
+  assert.ok(!/\b(ai|rep|common|state|nav)\.[a-z]/.test(fa), "no unresolved dictionary key reaches the page");
 });

@@ -3224,7 +3224,7 @@ function assignContextMenuItems(
     children: [
       contextItem(state, "edit.assign.resources", { en: "Resources…", fa: "منابع…" }, "resource", { disabled: !hasActivity, reason: selectionReason }),
       contextItem(state, "edit.assign.roles", { en: "Roles…", fa: "نقش‌ها…" }, "roles"),
-      contextItem(state, "edit.assign.activity-codes", { en: "Activity Codes (Dictionaries)…", fa: "کدهای فعالیت (فرهنگ داده‌ها)…" }, "book"),
+      contextItem(state, "edit.assign.activity-codes", { en: "Activity Codes (Dictionaries)…", fa: "کدهای فعالیت (فرهنگ داده‌ها)…" }, "book", { disabled: !hasActivity, reason: selectionReason }),
       contextItem(state, "edit.assign.predecessors", { en: "Predecessors…", fa: "پیش‌نیازها…" }, "left", { disabled: !hasActivity, reason: selectionReason }),
       contextItem(state, "edit.assign.successors", { en: "Successors…", fa: "پس‌نیازها…" }, "right", { disabled: !hasActivity, reason: selectionReason }),
     ],
@@ -3751,11 +3751,17 @@ function runWorkspaceMenuCommand(
     case "edit.assign.successors":
       /* The Assign flyout runs the identical desktop commands the Edit ▸ Assign submenu
          runs (workspace-desktop-shell.ts:707-735): activity.assign-resources opens the
-         assignment surface, admin.dictionaries the code values, activity.predecessors and
-         activity.successors the relationship editors. Nothing here re-implements them. */
+         assignment surface, tools.activity-codes selects the Activity Details Codes tab
+         where the project code dictionary is read and pairs are assigned, and
+         activity.predecessors and activity.successors the relationship editors. Nothing
+         here re-implements them. Row 97 moved the second one off `admin.dictionaries`:
+         Help's Assign Toolbar row is the assign dialog (printed p. 48), while
+         `admin.dictionaries` is the Dictionaries Toolbar's maintenance surface (printed
+         p. 50) that the Organization menu gates on the administrator role, so a
+         right-click here cannot answer the p. 48 command by painting that window. */
       options.onDesktopCommand?.({
         "edit.assign.resources": "activity.assign-resources",
-        "edit.assign.activity-codes": "admin.dictionaries",
+        "edit.assign.activity-codes": "tools.activity-codes",
         "edit.assign.predecessors": "activity.predecessors",
         "edit.assign.successors": "activity.successors",
       }[command as string] as DesktopCommand);
