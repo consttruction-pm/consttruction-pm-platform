@@ -144,7 +144,9 @@ export type GlobalChangeCatalogue = Readonly<{
     text_concatenation: boolean;
     functions: readonly string[];
     blank_field_search: boolean;
-    row_selection_in_apply: boolean;
+    // CB-68: `row_selection_in_apply` is gone from the register's catalogue because apply now
+    // takes the rows Help p.19 step 5 selects. The remaining keys stay declared even though
+    // `parseCatalogue` can only read a boolean and the register serves reason strings.
   }>;
 }>;
 
@@ -561,7 +563,8 @@ export function parseCatalogue(value: unknown): GlobalChangeCatalogue | null {
       text_concatenation: notSupported.text_concatenation === true,
       functions: strings,
       blank_field_search: notSupported.blank_field_search === true,
-      row_selection_in_apply: notSupported.row_selection_in_apply === true,
+      // No `row_selection_in_apply`: CB-68 implemented Help p.19 step 5, and a client that kept
+      // reading the retired flag would let a stale register re-add a ceiling the build has passed.
     }),
   });
 }

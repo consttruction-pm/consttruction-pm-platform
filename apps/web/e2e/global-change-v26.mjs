@@ -17,6 +17,11 @@
  *     is "placed at the bottom of the list" (:23903).
  *   pages.txt:23988-24016  the export/import procedure — Import is "select the file, click Open to
  *     add the specification to the project" (:24013-24016); Export writes a file (:32213).
+ *   pages.txt:23922-23941  "Preview Global Change in a report" (printed p.19 of 31; the ToC line at
+ *     :997 is what puts it on 19) — the report half: "Click Change. A Global Change Report displays"
+ *     (:23936), "Select the rows to apply to your data." (:23937), "click Save to File … The report
+ *     saves as an ASCII document." (:23938-23939), and "To accept the changes, click Commit Changes;
+ *     to cancel the Global Change …, click Cancel Changes." (:23940-23941).
  *
  * What is witnessed, in order, and why each one is worth a browser:
  *   1-2  the served bundle binds the command, the window reads its own register, and Help's box
@@ -43,20 +48,39 @@
  *   12   Delete goes through the window and the row leaves the register;
  *   13   the same flow under Persian;
  *   14   a reader's window paints Help's box with no write path, and agrees with the HTTP status
- *        its own read measured.
+ *        its own read measured;
+ *   15   Help's Then row for Replace carries two operands, and both survive the register;
+ *   16   the report is a row selection: untick a row, and Commit Changes writes only the ticked one
+ *        while the unticked row keeps its value and its revision (:23937);
+ *   17   Save to File lands a real ASCII document that carries the tick state of every row
+ *        (:23938-23939), witnessed from the bytes on disk;
+ *   18   Cancel Changes drops the report and costs no run at all (:23940-23941).
  *
  * Two things this file deliberately does not pretend to prove, both stated in the window itself and
- * asserted here rather than commented: the engine has no evaluator in v1, there is no Else branch,
- * no functions, and apply is all-or-nothing. Scenario 3 reads them off the DOM - three from the paragraph
+ * asserted here rather than commented: the engine has no evaluator in v1, there is no Else branch and
+ * there are no functions. Scenario 3 reads them off the DOM - two from the paragraph
  * `renderNotSupported()` paints and the subject ceiling from the subject-gap paragraph, whose two Help
  * names come from the served catalogue - because a register that claims parity without them is a drift
  * the owner has to be able to see.
  *
+ * The third ceiling this file used to assert, "apply is all-or-nothing", is closed: CB-68 implemented
+ * :23937, so apply now takes the rows the report ticks. The claim is deliberately *not* dropped
+ * silently in favour of a passing matrix - the paragraph that used to state it is asserted free of the
+ * sentence in both locales (scenario 3), scenario 16 witnesses the selection against the stored row,
+ * `src/construction_pm/global_change_definition_api.py` cannot re-add the catalogue key without a red
+ * test, and the engine's transactional guarantee (a commit is all-or-nothing *inside its own
+ * transaction*, whether it writes one row or twenty) stays where it belongs, in
+ * `tests/test_global_change_api.py` and `tests/integration/test_postgres_global_change_live.py`.
+ *
  * The export save branch is witnessed on the anchor path. Chrome's File System Access picker has no
  * CDP interception, so if `showSaveFilePicker` exists it is neutralised before the click and the
  * fact is recorded in the report as `exportPickerNeutralised`. The picker branch is covered by
- * `src/workspace-global-changes.test.ts` ("Export is offered to a viewer and issues no request"),
- * and both branches write the same `specificationFile()` bytes.
+ * `src/workspace-global-changes.test.ts` ("CB-40 Export is offered to a viewer and issues no request"),
+ * and both branches write the same `specificationFile()` bytes. Scenario 17 saves the report through
+ * the same neutralised realm, so its ASCII bytes are read off the download directory rather than from
+ * an in-page capture, and the picker branch of the same handler is covered by
+ * `src/workspace-global-changes.test.ts` ("CB-68 Save to File hands the report over and stamps which
+ * branch wrote it").
  *
  * Prerequisites, both measured before this file can be trusted: `npm run build` in apps/web
  * (startManagedRuntime serves apps/dist; a stale bundle shows as scenario 1 failing with an explicit
@@ -105,19 +129,27 @@ const P6 = `/api/projects/${encodeURIComponent(PROJECT)}/p6`;
 // enforces the same strings against the module's say() calls; this file enforces them against what the
 // browser actually painted. The Modify dialog's own words are asserted where the editor is open.
 const BOX_CAPTIONS = ["New", "Apply Change", "Import", "Export", "Refresh"];
-// The four v1 ceilings sit on two nodes. renderNotSupported() paints the paragraph with three of them
-// (workspace-global-changes.ts:1023-1039). The subject-area ceiling is the paragraph at :981-988, which
-// names the Help-only subject areas and states that the v1 engine evaluates activities only. The phrase
-// "no evaluator in v1" at :970 is a label an OPTION would carry if the register ever offered a subject
+// The v1 ceilings sit on two nodes. renderNotSupported() paints the paragraph from the served
+// catalogue's gap keys (workspace-global-changes.ts:1246-1258; the two markers below are the sentences
+// at :1248 and :1250). The subject-area ceiling is the paragraph at :1200, which names the Help-only
+// subject areas and states that the v1 engine evaluates activities only. The phrase
+// "no evaluator in v1" is a label an OPTION would carry if the register ever offered a subject
 // the engine cannot evaluate; the served catalogue offers activities only (global_change_definition_api.py:
-// 163-164, SUPPORTED_SUBJECTS), so that branch cannot paint today - CI run 50188082455 proved it, and
+// SUPPORTED_SUBJECTS), so that branch cannot paint today - CI run 50188082455 proved it, and
 // asserting it as the ceiling would have been a claim about dead markup rather than the window.
-const CEILING_NOTE_MARKERS = ["no Else branch", "no functions", "apply is all-or-nothing"];
+const CEILING_NOTE_MARKERS = ["no Else branch", "no functions"];
 const CEILING_OPTION_MARKER = "no evaluator in v1";
 const CEILING_SUBJECT_MARKER = "evaluates activities only";
 const CEILING_MARKERS = [CEILING_SUBJECT_MARKER, ...CEILING_NOTE_MARKERS];
-// The Persian half of each ceiling sentence, verbatim from workspace-global-changes.ts:1032/:1034/:1036.
-const FA_CEILING_MARKERS = ["بدون شاخهٔ Else", "بدون تابع", "اعمال همه‌یاهیچ است"];
+// The Persian half of each ceiling sentence, verbatim from workspace-global-changes.ts:1248/:1250.
+const FA_CEILING_MARKERS = ["بدون شاخهٔ Else", "بدون تابع"];
+// CB-68 closed the third ceiling this file used to pin - apply now takes the rows Help p.19 step 5
+// selects (pages.txt:23937) - so the retired sentence is asserted *absent* in both locales rather than
+// simply forgotten: a register that reclaims the ceiling goes red here instead of quietly narrowing the
+// claim. The word survives in the python suite because it names a different guarantee there: a commit
+// is transactional, whether it writes one row or twenty (tests/test_global_change_api.py:642).
+const RETIRED_CEILING_MARKER = "all-or-nothing";
+const RETIRED_CEILING_MARKER_FA = "همه‌یاهیچ";
 // The statement the fixture composes: activity_id is Help's own filter example, and duration_value /
 // percent_complete are the two assignment fields the line 3 register witness drove over HTTP.
 const TARGET_FIELD = "activity_id";
@@ -133,6 +165,11 @@ const PAIR_FIELD = "short_name";
 const PAIR_NAME = `E2E GC pair ${stamp}`;
 const PAIR_FIND = "Pump";
 const PAIR_PUT = "Pmp";
+// CB-68's fixture: one statement that matches two activities, so the report paints a table where a row
+// can be unticked. "any" plus two activity_id equals conditions is the cheapest composition that does
+// it - both rows are real, and the unticked one is the whole proof (pages.txt:23937).
+const SEL_NAME = `E2E GC sel ${stamp}`;
+const GLOBAL_CHANGE_REPORT_SUFFIX = ".txt";
 
 const exceptions = [];
 const consoleErrors = [];
@@ -339,6 +376,45 @@ async function probe(page) {
       previewRows: list("[data-gchange-preview-row]").map((row) => row.dataset.activityId),
       previewCaption: text(pick("[data-gchange-preview-table] caption")),
       previewEmpty: text(pick("[data-gchange-preview-empty]")),
+      // CB-68: Help's step 5 is a tick state, so the report is read as ticks rather than as ids. The
+      // checkbox is the control the operator actually presses, so its painted checked state is witnessed
+      // beside the row's data-gchange-row-selected stamp - a Set that disagreed with the box shows here.
+      // (No backtick may appear between these lines: this object literal is a page.evaluate template.)
+      previewTick: list("[data-gchange-preview-row]").map((row) => {
+        const box = row.querySelector('[data-gchange-action="select-row"]');
+        return {
+          id: row.dataset.activityId ?? null,
+          revision: row.dataset.recordRevision ?? null,
+          selected: row.dataset.gchangeRowSelected === "yes",
+          box: box ? { checked: Boolean(box.checked), disabled: Boolean(box.disabled), label: (box.getAttribute("aria-label") || "").replace(/\\s+/g, " ").trim() } : null,
+        };
+      }),
+      previewShown: pick("[data-gchange-preview-shown]")?.dataset.gchangePreviewShown ?? null,
+      previewTotal: pick("[data-gchange-preview-shown]")?.dataset.gchangePreviewRows ?? null,
+      selectAll: (() => {
+        const box = pick('[data-gchange-action="select-all"]');
+        return box ? { checked: Boolean(box.checked), label: (box.getAttribute("aria-label") || "").replace(/\\s+/g, " ").trim() } : null;
+      })(),
+      reportBar: (() => {
+        const bar = pick("[data-gchange-report-toolbar]");
+        if (!bar) return null;
+        return {
+          mode: bar.dataset.gchangeReportMode ?? null,
+          count: text(bar.querySelector("[data-gchange-report-count]")),
+          buttons: [...bar.querySelectorAll("button")].map((b) => ({
+            action: b.dataset.gchangeAction ?? null,
+            caption: text(b),
+            disabled: Boolean(b.disabled),
+            title: (b.getAttribute("title") || "").replace(/\\s+/g, " ").trim(),
+          })),
+        };
+      })(),
+      applySteps: list("[data-gchange-step]").map((row) => {
+        const button = row.querySelector('[data-gchange-action="apply-step"]');
+        return { position: row.dataset.gchangeStep, state: row.dataset.state, caption: button ? (button.textContent || "").trim() : null, disabled: button ? Boolean(button.disabled) : null };
+      }),
+      runRows: list("[data-gchange-run-row]").map((row) => ({ id: row.dataset.runId ?? null, status: row.dataset.status ?? null, cells: [...row.children].map((cell) => text(cell)) })),
+      runEntries: list("[data-gchange-run-entry]").map((row) => row.dataset.activityId ?? null),
       runs: list("[data-gchange-run-row]").map((row) => text(row)),
       fileInput: Boolean(pick("input[data-gchange-import-file]")),
     };
@@ -498,9 +574,37 @@ async function cellOptions(page, kind, index, position, column) {
   })()`);
 }
 
-function downloadFiles() {
+/**
+ * Help's Parameter chooser (pages.txt:33191) is the statement's own select, and the Any half of it is
+ * what CB-68's fixture needs: one statement that matches two activities. It is set the same way a cell
+ * is - value, then the event the window's delegated change handler listens for - and the read-back is
+ * the probe's `statements[].parameter`, not this argument.
+ */
+async function setMatch(page, index, value) {
+  const applied = await page.evaluate(`(() => {
+    const select = document.querySelector(${JSON.stringify(`${DIALOG} [data-gchange-action="match"][data-index="${index}"]`)});
+    if (!select) return "no select";
+    if (![...select.options].some((option) => option.value === ${JSON.stringify(String(value))})) return "no option";
+    select.value = ${JSON.stringify(String(value))};
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+    return "ok";
+  })()`);
+  assert(applied === "ok", `setting statement ${index}'s Parameter to ${value} -> ${applied}`);
+  await sleep(200);
+}
+
+/** The tick control of one report row, addressed by the activity it names rather than by its position. */
+const rowTickSelector = (activityId) =>
+  `${DIALOG} [data-gchange-preview-row][data-activity-id="${activityId}"] input[data-gchange-action="select-row"]`;
+
+function downloadFiles(extension = ".cubi-gchange.json") {
   if (!existsSync(downloadDir)) return [];
-  return readdirSync(downloadDir).filter((name) => name.endsWith(".cubi-gchange.json"));
+  return readdirSync(downloadDir).filter((name) => name.endsWith(extension));
+}
+
+/** The CB-68 counterpart: the report's own landings, which are named .txt by reportFileName(). */
+function reportFiles() {
+  return downloadFiles(GLOBAL_CHANGE_REPORT_SUFFIX);
 }
 
 /**
@@ -509,21 +613,24 @@ function downloadFiles() {
  * files cannot see that; witness run 50237548087 timed out on a download that had landed, with the file
  * named in its own error line. Count and newest mtime together see a new file and an overwrite.
  */
-function downloadState() {
-  const files = downloadFiles();
+function downloadState(list = downloadFiles) {
+  const files = list();
   let newest = 0;
   let bytes = 0;
+  let newestName = "";
   for (const name of files) {
     try {
       const st = statSync(join(downloadDir, name));
-      if (st.mtimeMs > newest) { newest = st.mtimeMs; bytes = st.size; }
+      if (st.mtimeMs > newest) { newest = st.mtimeMs; bytes = st.size; newestName = name; }
     } catch {
       // A file that vanished between readdir and stat is a download in flight, not a landed one.
     }
   }
+  // `newestName` is the file whose mtime and size are returned: readdir order is not freshness order, and a
+  // wait that named one file while measuring another could hand a caller a mismatched pair.
   // events/lastGuid join the listing so a wait can tell "nothing happened" from "the same path was
   // rewritten": the guid is the browser's identity for the transfer, not the file's.
-  return { count: files.length, newest, bytes, files, events: downloadEvents.length, lastGuid: downloadEvents.length ? String(downloadEvents[downloadEvents.length - 1].guid ?? "") : "none" };
+  return { count: files.length, newest, bytes, newestName, files, events: downloadEvents.length, lastGuid: downloadEvents.length ? String(downloadEvents[downloadEvents.length - 1].guid ?? "") : "none" };
 }
 
 /**
@@ -534,16 +641,16 @@ function downloadState() {
 // `label` names the scenario whose wait timed out and changes no acceptance rule. It exists because run
 // 50248029723 could not be attributed from its own error line, and the local control shows a file listing
 // alone is not enough to say why nothing moved.
-async function awaitDownload(page, previous, timeoutMs = 20000, label = "?") {
+async function awaitDownload(page, previous, timeoutMs = 20000, label = "?", list = downloadFiles) {
   if (!previous || typeof previous.count !== "number" || typeof previous.newest !== "number") {
     throw new Error("BAD_CALL: awaitDownload needs downloadState() captured before the export is pressed");
   }
   const deadline = Date.now() + timeoutMs;
   for (;;) {
-    const now = downloadState();
-    if (now.count > previous.count) return { name: now.files[now.files.length - 1], overwrote: false, bytes: now.bytes, mtime: now.newest };
+    const now = downloadState(list);
+    if (now.count > previous.count) return { name: now.newestName || now.files[now.files.length - 1], overwrote: false, bytes: now.bytes, mtime: now.newest };
     if (now.count === previous.count && now.newest > previous.newest) {
-      return { name: now.files[now.files.length - 1], overwrote: true, bytes: now.bytes, mtime: now.newest };
+      return { name: now.newestName || now.files[now.files.length - 1], overwrote: true, bytes: now.bytes, mtime: now.newest };
     }
     if (Date.now() >= deadline) {
       // The original prefix is kept verbatim, then three observations are added that separate a dead press
@@ -567,7 +674,7 @@ async function awaitDownload(page, previous, timeoutMs = 20000, label = "?") {
       const ptrace = await safe(() => readPickerTrace(page));
       const recent = downloadEvents.slice(-6).map((e) => `${e.method}:${e.suggestedFilename || e.state || ""}`).join(",") || "none";
       const writes = apiWrites.slice(-3).map((e) => `${e.method} ${e.url.split("/").slice(3).join("/")}`).join(" | ") || "none";
-      throw new Error(`SETTLE_TIMEOUT: no downloaded specification after ${timeoutMs}ms (found ${now.files.join(", ") || "none"}`
+      throw new Error(`SETTLE_TIMEOUT: no downloaded file landed after ${timeoutMs}ms (found ${now.files.join(", ") || "none"}`
         + ` count ${now.count}, newest mtime ${now.newest ? new Date(now.newest).toISOString() : "none"})`
         + ` [${label} events=${now.events} new_events=${now.events - (typeof previous.events === "number" ? previous.events : 0)} recent=${recent} last_guid=${now.lastGuid}`
         + ` painted=${typeof painted === "string" ? painted : JSON.stringify({ tab: painted?.tab ?? "?", canWrite: painted?.canWrite ?? "?", exportMode: painted?.exportMode ?? "?", notice: String(painted?.notice?.text ?? "").replace(/\s+/g, " ").slice(0, 60) })}`
@@ -760,7 +867,8 @@ async function main() {
 
   const report = {
     // v2 adds scenario 15 and, with it, the pair-row reads the probe carries for it (CB-66c).
-    contract: "cubi-global-change-v26.v2",
+    // v3 adds scenarios 16 to 18 and the tick/report/run reads they press (CB-68).
+    contract: "cubi-global-change-v26.v3",
     baseUrl,
     gitHead: gitHead(),
     testedCodeSha,
@@ -769,6 +877,7 @@ async function main() {
       box: "docs/reference/help/engineering-v26/pages.txt:32196-32213 + :32242 (printed pp.80-81 of 187)",
       modify: "docs/reference/help/engineering-v26/pages.txt:33181-33214 + :33224-33231 (printed pp.99-100 of 187)",
       procedure: "docs/reference/help/engineering-v26/pages.txt:23890-23909 and :23988-24016",
+      report: "docs/reference/help/engineering-v26/pages.txt:23922-23941 (printed p.19 of 31) - steps 4 to 7 drive scenarios 16 to 18",
     },
     project: PROJECT,
     command: COMMAND,
@@ -805,6 +914,7 @@ async function main() {
   let composedId = null;
   let importedId = null;
   let replaceId = null;
+  let selectionId = null;
   let exportFile = null;
   let catalogueFields = null;
 
@@ -922,13 +1032,18 @@ async function main() {
       for (const caption of ["Add statement", "Save specification", "Move up", "Move down", "Paste", "Delete", "Copy"]) {
         assert(painted.captions.includes(caption), `the Modify dialog does not paint ${JSON.stringify(caption)}`);
       }
-      // The window must state what v1 cannot do before it is asked to write anything. Three ceilings come from
-      // the paragraph renderNotSupported() paints, the fourth from the Select Subject Area option.
+      // The window must state what v1 cannot do before it is asked to write anything. Two ceilings come from
+      // the paragraph renderNotSupported() paints, the third from the Select Subject Area option.
       assert(painted.ceilings !== null, "the Modify tab states no v1 ceilings, so the window reads as full parity");
       for (const marker of CEILING_NOTE_MARKERS) {
         assert((painted.ceilings ?? "").includes(marker),
           `the ceiling ${JSON.stringify(marker)} is not stated on the Modify tab: ${JSON.stringify(painted.ceilings)}`);
       }
+      // CB-68's half of the honesty: a ceiling the build has passed must leave the paragraph, not stay
+      // there as a hedge. Scenario 16 is the witness that the selection is real; this assertion is what
+      // stops the window from keeping the old sentence while the code moved on.
+      assert(!(painted.ceilings ?? "").includes(RETIRED_CEILING_MARKER),
+        `the Modify tab still claims ${JSON.stringify(RETIRED_CEILING_MARKER)}: ${JSON.stringify(painted.ceilings)}`);
       // The subject ceiling is its own paragraph, and the two names in it come from the catalogue rather
       // than from a literal the driver could get wrong: subjects_named_in_help minus subjects
       // (workspace-global-changes.ts:958-960).
@@ -1370,7 +1485,7 @@ async function main() {
       // reading previewRows off that later probe records 0 / null on a passing run - which is what run 3's
       // artifact did. Keep both answers, and name them apart.
       const previewSeen = { rows: painted.previewRows.length, caption: painted.previewCaption };
-      assert(painted.driveWarning !== null, "the drive tab stopped stating that apply is all-or-nothing");
+      assert(painted.driveWarning !== null, "the drive tab stopped stating that v1 runs one statement at a time");
       assert(painted.planSteps.every((step) => step.state !== "applied"), "a step is marked applied after Apply Change alone");
       const after = await api(page, "GET", `${P6}/activities/${encodeURIComponent(report.fixtureTarget)}`);
       const afterFields = {
@@ -1398,7 +1513,10 @@ async function main() {
       const inert = stepButtons.filter((row) => row.disabled === true);
       assert(live.length === 1, `Apply is live for ${live.length} steps after one preview, expected the previewed one: ${JSON.stringify(stepButtons)}`);
       assert(inert.length >= 1, "every step offers Apply, so preview-before-apply is not enforced");
-      assert(live[0].caption === "Apply", `the accept caption is not Help's commit affordance: ${JSON.stringify(live[0])}`);
+      // Help names the accept "Commit Changes" (pages.txt:23940), and CB-68 made the window say so: the
+      // caption this control carried before was the generic "Apply", which is the word the register's own
+      // Apply Change box button uses for a different action.
+      assert(live[0].caption === "Commit Changes", `the accept caption is not Help's commit affordance: ${JSON.stringify(live[0])}`);
       const writesBeforeApply = apiWrites.length;
       // Position-targeted, not "the first Apply": the live one is the previewed statement, and clicking a
       // disabled sibling would read as a settle timeout and cost the window.
@@ -1499,6 +1617,8 @@ async function main() {
       for (const marker of FA_CEILING_MARKERS) {
         assert((editor.ceilings ?? "").includes(marker), `the Persian ceilings note drops ${JSON.stringify(marker)}: ${JSON.stringify(editor.ceilings)}`);
       }
+      assert(!(editor.ceilings ?? "").includes(RETIRED_CEILING_MARKER_FA),
+        `the Persian ceilings note still claims the retired selection ceiling: ${JSON.stringify(editor.ceilings)}`);
       assert(editor.statements.length === 2, `the Persian editor shows ${editor.statements.length} statements`);
       assert(editor.statements.every((row) => row.parameter !== null), "the Parameter chooser disappeared under rtl");
       await capture(page, "13-persian-register");
@@ -1832,10 +1952,244 @@ async function main() {
         droppedRow, afterDrop };
     });
 
+    await scenario("16", "the report takes a row selection, and Commit Changes writes only the ticked row", async () => {
+      // Help p.19 step 5 of "Preview Global Change in a report" is a selection, not a formality:
+      // "Select the rows to apply to your data." (pages.txt:23937). The python suite proves the engine
+      // honours the list; only a browser can prove that the tick the operator pressed *is* the list that
+      // goes out, that the unticked row keeps both its value and its record revision, and that the
+      // register's own run detail then names one entry where the report painted two.
+      await switchTab(page, "definitions");
+      await press(page, "new");
+      await settle(page, (state) => state.tab === "change" && state.definitionId === "");
+      await typeField(page, "name", SEL_NAME);
+      const activities = await api(page, "GET", `${P6}/activities`);
+      assert(activities.status === 200 && Array.isArray(activities.body?.activities), `activity read -> ${JSON.stringify(activities).slice(0, 200)}`);
+      const pool = activities.body.activities.map((entry) => entry.activity ?? entry).filter(Boolean)
+        .filter((row) => /not started/i.test(String(row.status ?? row.status_code ?? "")))
+        .filter((row) => Number.isFinite(Number(row.duration_value)))
+        .map((row) => row.activity_id).filter(Boolean);
+      const keep = report.fixtureTarget;
+      const drop = pool.filter((id) => id !== keep).sort((left, right) => String(left).localeCompare(String(right)))[0];
+      assert(keep && drop, `the selection fixture needs two writable activities, the pool is ${JSON.stringify(pool.slice(0, 6))} and the target is ${JSON.stringify(keep)}`);
+      await setMatch(page, 0, "any");
+      await setCell(page, "condition", 0, 0, "field", TARGET_FIELD);
+      await setCell(page, "condition", 0, 0, "operator", "equals");
+      await setCell(page, "condition", 0, 0, "value", keep);
+      await press(page, "add-condition", 0);
+      await setCell(page, "condition", 0, 1, "field", TARGET_FIELD);
+      await setCell(page, "condition", 0, 1, "operator", "equals");
+      await setCell(page, "condition", 0, 1, "value", drop);
+      await setCell(page, "assignment", 0, 0, "field", FIRST_ASSIGN);
+      await setCell(page, "assignment", 0, 0, "operator", "add");
+      await setCell(page, "assignment", 0, 0, "value", "2");
+      const composed16 = await settle(page, (state) => {
+        const row = state.statements[0];
+        return row?.parameter === "any" && (row?.conditions ?? []).length === 2 && row?.assignments?.[0]?.value === "2";
+      });
+      const wantedConditions = [`${TARGET_FIELD} equals ${keep}`, `${TARGET_FIELD} equals ${drop}`];
+      const paintedConditions = composed16.statements[0].conditions.map((row) => `${row.field} ${row.operator} ${row.value}`);
+      assert(JSON.stringify(paintedConditions) === JSON.stringify(wantedConditions), `the two-condition row reads ${JSON.stringify(paintedConditions)}`);
+      const selWrites = definitionWrites().length;
+      await press(page, "save");
+      const savedSel = await settle(page, (state) => state.definitionId !== "" && state.notice.state === "ok", 25000);
+      selectionId = savedSel.definitionId;
+      const selPosts = definitionWrites().slice(selWrites);
+      assert(selPosts.length === 1 && selPosts[0].method === "POST", `the selection fixture Save issued ${JSON.stringify(selPosts.map((entry) => `${entry.method} ${entry.url}`))}`);
+      const storedSel = statementTriples(await serverDefinition(page, selectionId));
+      assert(triplesKey(storedSel) === triplesKey([{ match: "any", conditions: wantedConditions, assignments: [`${FIRST_ASSIGN} add 2`] }]),
+        `the register stored ${JSON.stringify(storedSel)} for a statement composed as any/${JSON.stringify(wantedConditions)}`);
+
+      const readRow = async (id) => {
+        const got = await api(page, "GET", `${P6}/activities/${encodeURIComponent(id)}`);
+        assert(got.status === 200, `activity read ${id} -> ${JSON.stringify(got).slice(0, 160)}`);
+        const row = got.body?.activity ?? {};
+        return { duration: row.duration_value ?? null, revision: row.record_revision ?? row.revision ?? null };
+      };
+      const beforeRows = { [keep]: await readRow(keep), [drop]: await readRow(drop) };
+      assert(typeof beforeRows[keep].revision === "number" && typeof beforeRows[drop].revision === "number",
+        `the activity payload carries no record revision to compare: ${JSON.stringify(beforeRows)}`);
+
+      await openDefinition(page, selectionId, savedSel, SEL_NAME);
+      await press(page, "apply-change");
+      const report16 = await pollUntil(page, (state) => state.previewTick.length >= 2, 25000);
+      assert(report16.previewTick.length === 2, `the report painted ${report16.previewTick.length} rows for a two-activity statement: caption ${JSON.stringify(report16.previewCaption)}, placeholder ${JSON.stringify(report16.previewEmpty)}, steps ${JSON.stringify(report16.planSteps.map((step) => [step.position, step.state]))}`);
+      assert([keep, drop].every((id) => report16.previewTick.some((row) => row.id === id)), `the report rows are ${JSON.stringify(report16.previewTick.map((row) => row.id))}, expected ${JSON.stringify([keep, drop])}`);
+      // Step 5 starts from Help's own default: every row of the report is offered as selected, both in the
+      // row's stamp and in the box the operator sees, and the caption counts them.
+      assert(report16.previewTick.every((row) => row.selected === true && row.box?.checked === true && row.box.disabled === false),
+        `a fresh report is not fully ticked: ${JSON.stringify(report16.previewTick.map((row) => [row.id, row.selected, row.box]))}`);
+      assert(report16.previewTick.every((row) => (row.box?.label ?? "").startsWith("Commit this row")),
+        `the row tick is not labelled as the commit it drives: ${JSON.stringify(report16.previewTick.map((row) => row.box?.label))}`);
+      assert(report16.previewShown === "2" && report16.previewTotal === "2", `the table stamps ${JSON.stringify([report16.previewShown, report16.previewTotal])} of 2 rows`);
+      assert(/2 selected/.test(report16.previewCaption ?? ""), `the caption does not count the ticks: ${JSON.stringify(report16.previewCaption)}`);
+      assert(report16.selectAll?.checked === true && report16.selectAll.label === "Select every row of the report",
+        `the header tick reads ${JSON.stringify(report16.selectAll)}`);
+      assert(report16.reportBar?.count === "Rows selected: 2 / 2", `the report toolbar counts ${JSON.stringify(report16.reportBar?.count)}`);
+      const bar16 = Object.fromEntries((report16.reportBar?.buttons ?? []).map((entry) => [entry.action, entry]));
+      // Help names both buttons of steps 6 and 7, and this build states which one is which rather than
+      // paraphrasing them away.
+      assert(bar16["save-report"]?.caption === "Save to File" && bar16["cancel-preview"]?.caption === "Cancel Changes",
+        `the report toolbar's captions are ${JSON.stringify((report16.reportBar?.buttons ?? []).map((entry) => [entry.action, entry.caption]))}, not Help's :23938/:23940 words`);
+      assert(bar16["save-report"]?.disabled === false && bar16["cancel-preview"]?.disabled === false, "a report button is inert while the report is on screen");
+      const live16 = (report16.applySteps ?? []).filter((row) => row.disabled === false);
+      assert(live16.length === 1 && live16[0].caption === "Commit Changes", `the commit control reads ${JSON.stringify(report16.applySteps)} with a full selection`);
+
+      // The press itself: the checkbox, not a scripted state mutation. A tick that only moved the Set
+      // would leave the painted box checked and the report still counting two rows.
+      const tickProof = await clickVisible(page, rowTickSelector(drop));
+      const unticked = await settle(page, (state) => state.previewTick.some((row) => row.id === drop && row.selected === false));
+      assert(unticked.previewTick.find((row) => row.id === keep)?.selected === true, `unticking ${drop} moved the other row too: ${JSON.stringify(unticked.previewTick.map((row) => [row.id, row.selected]))}`);
+      assert(unticked.previewTick.find((row) => row.id === drop)?.box?.checked === false, `the box stayed painted checked: ${JSON.stringify(unticked.previewTick.find((row) => row.id === drop)?.box)}`);
+      assert(unticked.previewShown === "1" && /1 selected/.test(unticked.previewCaption ?? ""), `the table reads ${JSON.stringify([unticked.previewShown, unticked.previewCaption])} after one untick`);
+      assert(unticked.reportBar?.count === "Rows selected: 1 / 2", `the toolbar still counts ${JSON.stringify(unticked.reportBar?.count)}`);
+      assert(unticked.selectAll?.checked === false, "the header tick still reads all-selected with one row unticked");
+      const live16b = (unticked.applySteps ?? []).filter((row) => row.disabled === false);
+      assert(live16b.length === 1, `a partial selection leaves the commit live for ${live16b.length} steps: ${JSON.stringify(unticked.applySteps)}`);
+
+      const historyBefore16 = await api(page, "GET", ENGINE);
+      const priorIds = new Set(((historyBefore16.body?.runs) ?? []).map((run) => run.run_id));
+      const writesBefore16 = apiWrites.length;
+      const commitProof = await clickVisible(page, `${DIALOG} [data-gchange-step="${live16b[0].position}"] [data-gchange-action="apply-step"]`);
+      const done16 = await settle(page, (state) => state.planSteps.some((step) => step.state === "applied"), 30000);
+      assert(done16.planSteps.filter((step) => step.state === "applied").length === 1, `the commit marked ${JSON.stringify(done16.planSteps.map((step) => [step.position, step.state]))}`);
+      const applyBody = postedBody(apiWrites.slice(writesBefore16).find((entry) => entry.method === "POST" && entry.url === ENGINE) ?? {});
+      assert(applyBody !== null, `CDP carried no apply body: ${JSON.stringify(apiWrites.slice(writesBefore16).map((entry) => `${entry.method} ${entry.url}`))}`);
+      assert(JSON.stringify(applyBody?.selected_activity_ids) === JSON.stringify([keep]),
+        `the commit posted ${JSON.stringify(applyBody?.selected_activity_ids)} where only ${keep} was ticked`);
+      assert(typeof applyBody?.preview_token === "string" && applyBody.preview_token.length > 0, `the commit posted no token: ${JSON.stringify(applyBody).slice(0, 160)}`);
+      const afterRows = { [keep]: await readRow(keep), [drop]: await readRow(drop) };
+      assert(afterRows[keep].duration === Number(beforeRows[keep].duration) + 2,
+        `the ticked row did not take the statement's own change: ${JSON.stringify({ beforeRows, afterRows })}`);
+      assert(afterRows[keep].revision === beforeRows[keep].revision + 1,
+        `the ticked row's record revision moved by ${JSON.stringify([beforeRows[keep].revision, afterRows[keep].revision])}`);
+      // The claim CB-68 exists for, in its strongest form: the row nobody ticked is the row nobody wrote.
+      assert(afterRows[drop].duration === beforeRows[drop].duration && afterRows[drop].revision === beforeRows[drop].revision,
+        `the unticked row was written: ${JSON.stringify({ before: beforeRows[drop], after: afterRows[drop] })}`);
+
+      // And the register's own audit trail agrees with the browser rather than with the request: the run
+      // is read back through the window's Runs tab, opened with its Open control.
+      await switchTab(page, "runs");
+      const listed16 = await settle(page, (state) => state.runRows.some((row) => !priorIds.has(row.id)), 20000);
+      const newRun = listed16.runRows.find((row) => !priorIds.has(row.id)) ?? null;
+      assert(newRun !== null, `no new run appeared after the commit: ${JSON.stringify(listed16.runRows.map((row) => [row.id, row.status, row.cells?.[6]]))}`);
+      await clickVisible(page, `${DIALOG} [data-gchange-action="open-run"][data-run-id="${newRun.id}"]`);
+      const opened16 = await settle(page, (state) => state.runEntries.length > 0, 20000);
+      assert(JSON.stringify(opened16.runEntries) === JSON.stringify([keep]),
+        `the stored run of a one-row selection holds ${JSON.stringify(opened16.runEntries)}: ${JSON.stringify(newRun.cells)}`);
+      assert(newRun.cells?.[5] === "2" && newRun.cells?.[6] === "1",
+        `the run row reads matched ${JSON.stringify(newRun.cells?.[5])} / affected ${JSON.stringify(newRun.cells?.[6])}, so the narrowing is not in the trail: ${JSON.stringify(newRun.cells)}`);
+      await switchTab(page, "drive");
+      await capture(page, "16-report-row-selection");
+      return {
+        keep, drop, beforeRows, afterRows, posted: applyBody, tickProof, commitProof,
+        run: newRun.id, runCells: newRun.cells, entries: opened16.runEntries, caption: unticked.previewCaption,
+      };
+    });
+
+    await scenario("17", "Save to File lands the report as a real ASCII document that carries the tick state", async () => {
+      // "To save the report, click Save to File and type a name for the report. The report saves as an
+      // ASCII document." (pages.txt:23938-23939). The unit test covers the picker branch; this is the
+      // branch the browser really takes in the neutralised realm, and the bytes are read off the download
+      // directory rather than off a page-side capture, so "ASCII" is measured rather than asserted.
+      const env17 = await pickerEnv(page);
+      await openDefinition(page, selectionId, null, SEL_NAME);
+      await press(page, "apply-change");
+      const report17 = await pollUntil(page, (state) => state.previewTick.length >= 2, 25000);
+      assert(report17.previewTick.length === 2, `the second report painted ${report17.previewTick.length} rows: ${JSON.stringify(report17.previewCaption)}`);
+      const drop17 = report17.previewTick[1].id;
+      await clickVisible(page, rowTickSelector(drop17));
+      const primed17 = await settle(page, (state) => state.previewTick.filter((row) => row.selected).length === 1);
+      const kept17 = primed17.previewTick.filter((row) => row.selected).map((row) => row.id);
+      const writesBefore17 = apiWrites.length;
+      const before17 = downloadState(reportFiles);
+      await press(page, "save-report");
+      const landed17 = await awaitDownload(page, before17, 20000, "s17-report", reportFiles);
+      const path17 = join(downloadDir, landed17.name);
+      const bytes = readFileSync(path17);
+      const text = bytes.toString("utf8");
+      // The document is ASCII at the byte level, which is the only reading of Help's sentence that can be
+      // falsified: a Persian label inside the row would otherwise ride through in UTF-8 and still look
+      // right in the window.
+      const outside = [...bytes].filter((byte) => !(byte === 0x0a || (byte >= 0x20 && byte <= 0x7e)));
+      assert(outside.length === 0, `the saved report is not an ASCII document: ${outside.length} byte(s) outside \\n and 0x20-0x7e, first ${JSON.stringify(outside.slice(0, 6))} in ${landed17.name}`);
+      assert(text.startsWith("GLOBAL CHANGE REPORT\n==="), `the document opens with ${JSON.stringify(text.slice(0, 40))}`);
+      assert(/^Selected: 1 of 2 rows$/m.test(text), `the document does not carry the tick count: ${JSON.stringify(text.split("\n").filter((line) => /Selected|Preview/.test(line)))}`);
+      // The column legend must not read as a row: this count is the witness of step 5's tick state, and a
+      // legend line that opened like a mark would be counted as a third row of a two-row report.
+      const legend17 = (text.split("\n").find((line) => line.includes("ACTIVITY")) ?? "").trim();
+      assert(legend17.length > 0, "the saved document has no column legend");
+      assert(!/^\[(X| )\]/.test(legend17), `the legend reads as a row line: ${JSON.stringify(legend17)}`);
+      const marks = text.split("\n").filter((line) => /^\[(X| )\] /.test(line));
+      assert(marks.length === 2, `the document carries ${marks.length} row lines for a 2-row report: ${JSON.stringify(marks)}`);
+      const tickedLines = marks.filter((line) => line.startsWith("[X] "));
+      assert(tickedLines.length === 1 && tickedLines[0].includes(String(kept17[0])), `the [X] marks do not name the ticked row: ${JSON.stringify(marks)}`);
+      assert(marks.some((line) => line.startsWith("[ ] ") && line.includes(String(drop17))), `the unticked row is not marked [ ]: ${JSON.stringify(marks)}`);
+      assert(marks.every((line) => / rev \d+$/.test(line)), `a row line does not end with the record revision the report painted: ${JSON.stringify(marks)}`);
+      assert(/Preview: 2 matched, \d+ unchanged, 2 rows shown/.test(text), `the counts line reads ${JSON.stringify((text.match(/Preview: .*/) ?? ["none"])[0])}`);
+      assert(/appear as \\uXXXX escapes/.test(text), `the document does not state its own escaping convention: ${JSON.stringify(text.slice(-160))}`);
+      const state17 = await probe(page);
+      assert(state17.reportBar?.mode === "anchor", `the toolbar stamps the save branch as ${JSON.stringify(state17.reportBar?.mode)}`);
+      assert(/^E2E-GC-sel-[0-9A-Z]+-statement-1\.txt$/.test(landed17.name), `the report landed as ${JSON.stringify(landed17.name)}`);
+      assert(landed17.bytes > 0 && landed17.bytes === bytes.length, `the download reports ${landed17.bytes} bytes and the file holds ${bytes.length}`);
+      assert((state17.notice.text ?? "").includes(landed17.name), `the notice after a save reads ${JSON.stringify(state17.notice.text)}`);
+      // A save is not a commit: the same realm, the same report, and no run posted for it.
+      const calls17 = apiWrites.slice(writesBefore17).map((entry) => `${entry.method} ${entry.url.replace(REGISTER, "<register>").replace(ENGINE, "<engine>")}`);
+      assert(calls17.length === 0, `Save to File reached the server: ${JSON.stringify(calls17)}`);
+      assert((await probe(page)).previewTick.length === 2, "saving the report dropped the report it saved");
+      copyFileSync(path17, join(evidenceDir, "global-change-report.txt"));
+      await capture(page, "17-ascii-report-saved");
+      return {
+        file: landed17.name, bytes: bytes.length, marks, kept: kept17, dropped: drop17,
+        mode: state17.reportBar?.mode, pickerEnv: env17, notice: state17.notice.text,
+        head: text.split("\n").slice(0, 10),
+      };
+    });
+
+    await scenario("18", "Cancel Changes drops the report and writes nothing at all", async () => {
+      // The other half of Help's step 7 (:23940-23941): "to cancel the Global Change and return the data to
+      // its original state, click Cancel Changes". v1 has no revert, because a report that was never
+      // committed never wrote anything - which is exactly what this scenario measures, row by row.
+      await openDefinition(page, selectionId, null, SEL_NAME);
+      const read18 = async (id) => {
+        const got = await api(page, "GET", `${P6}/activities/${encodeURIComponent(id)}`);
+        return { duration: got.body?.activity?.duration_value ?? null, revision: got.body?.activity?.record_revision ?? got.body?.activity?.revision ?? null };
+      };
+      await press(page, "apply-change");
+      const report18 = await pollUntil(page, (state) => state.previewTick.length >= 2, 25000);
+      assert(report18.previewTick.length === 2, `the report painted ${report18.previewTick.length} rows before the cancel: ${JSON.stringify(report18.previewCaption)}`);
+      const rows18 = report18.previewTick.map((row) => row.id);
+      const before18 = {};
+      for (const id of rows18) before18[id] = await read18(id);
+      const writesBefore18 = apiWrites.length;
+      const engineBefore18 = enginePosts().length;
+      await press(page, "cancel-preview");
+      const cancelled = await settle(page, (state) => state.previewTick.length === 0 && state.previewEmpty !== null, 20000);
+      assert(cancelled.reportBar === null, "the report toolbar survived the report it belonged to");
+      assert((cancelled.applySteps ?? []).every((row) => row.disabled === true), `a step still offers commit after the cancel: ${JSON.stringify(cancelled.applySteps)}`);
+      const calls18 = apiWrites.slice(writesBefore18).map((entry) => `${entry.method} ${entry.url.replace(REGISTER, "<register>").replace(ENGINE, "<engine>")}`);
+      assert(enginePosts().length === engineBefore18, `Cancel Changes posted a run: ${JSON.stringify(calls18)}`);
+      assert(/Report cancelled: 2 selected row\(s\) were not committed/.test(cancelled.notice.text ?? ""),
+        `the cancel sentence is ${JSON.stringify(cancelled.notice.text)}`);
+      assert(/preview writes nothing/.test(cancelled.notice.text ?? ""), `the cancel sentence does not say why the data is safe: ${JSON.stringify(cancelled.notice.text)}`);
+      const after18 = {};
+      for (const id of rows18) after18[id] = await read18(id);
+      assert(JSON.stringify(after18) === JSON.stringify(before18),
+        `the cancelled report had already moved a row: ${JSON.stringify({ before18, after18 })}`);
+      // And the guard that stands behind the button: with no report on screen the same press refuses in
+      // words instead of pretending to cancel something.
+      const noticeBefore = cancelled.notice.text;
+      await press(page, "cancel-preview");
+      const second18 = await settle(page, (state) => state.notice.text !== noticeBefore, 15000);
+      assert(/no report to cancel/i.test(second18.notice.text ?? ""), `the second press painted ${JSON.stringify(second18.notice.text)}`);
+      assert(apiWrites.length === writesBefore18, `the guarded press reached the server: ${JSON.stringify(apiWrites.slice(writesBefore18).map((entry) => `${entry.method} ${entry.url}`))}`);
+      await capture(page, "18-cancel-changes");
+      return { rows: rows18, before: before18, after: after18, notice: cancelled.notice.text, guard: second18.notice.text, calls: calls18 };
+    });
+
     report.status = "passed";
   } finally {
     // Best-effort cleanup, outside the scenario list so a red scenario cannot orphan a fixture.
-    const survivorIds = [composedId, importedId, replaceId].filter(Boolean);
+    const survivorIds = [composedId, importedId, replaceId, selectionId].filter(Boolean);
     if (survivorIds.length) {
       const cleanup = await page.evaluate(`(async () => {
         const out = [];
@@ -1912,7 +2266,9 @@ main()
   .catch((error) => {
     log(`HARNESS ERROR: ${error instanceof Error ? error.stack ?? error.message : String(error)}`);
     const json = JSON.stringify({
-      contract: "cubi-global-change-v26.v2",
+      // The fallback describes the same run the green path would have written, so it carries the same
+      // contract: a red artifact pinned to v2 while listing 18 scenarios reads as an older harness.
+      contract: "cubi-global-change-v26.v3",
       status: "harness-error",
       error: error instanceof Error ? error.message : String(error),
       baseUrl,

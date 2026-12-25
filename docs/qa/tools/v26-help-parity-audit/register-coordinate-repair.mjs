@@ -6,9 +6,14 @@
 // deliberately absent from this table (workspace-find.ts:208 findDialogMarkup, workspace-replace.ts:279
 // mountWorkspaceReplaceDialog, apply-actuals-api.ts:39, dissolve_routes.py:35-38 owns(), global_change_api.py:134
 // SUPPORTED_SUBJECTS, project_lifecycle_routes.py:8696 and :8705, p6_code_repository.py:33/:76-81/:80/:99-100,
-// workspace-presentation.ts:479, workspace-schedule-check.ts:53-106, global-change-contract.ts:208,
+// workspace-presentation.ts:479, workspace-schedule-check.ts:53-106,
 // workspace-progress.ts:885, workspace-period-actuals.ts:11/:109, shell:952 the period-performance chord,
 // main.ts:3951 the store-actuals dispatch, and the historical pin registry.ts:148 "at 27d78bd7a").
+//
+// One entry left that list on 2026-12-25: global-change-contract.ts:208 was recorded as correct, but row 124's
+// sentence names the message entry for GLOBAL_CHANGE_SUBJECT_UNSUPPORTED, and line identity puts that at :215 in the
+// pre-CB-68 file and :217 after CB-68 added two codes above it (:208 was GLOBAL_CHANGE_DEFINITION_PLAN_ID_REQUIRED in
+// both). No DECISIONS entry ever wrote that coordinate, so it is corrected in the register row itself rather than here.
 //
 // Two extra classes are repaired here that a line-only census cannot see:
 //   * shorthand continuation cites ("rail row :1665", "the command row at :288") inherit the file of the previous
@@ -116,7 +121,11 @@ const DECISIONS = [
   { row: 119, old: "apps/web/src/workspace-dialogs.ts:1314-1427", new: "apps/web/src/workspace-dialogs.ts:1337-1450", file: "apps/web/src/workspace-dialogs.ts", anchor: "scheduleCheckDialogMarkup" },
   { row: 119, old: "workspace-toolbar-registry.ts:417", new: "workspace-toolbar-registry.ts:455", file: RG, anchor: 'cmd("tools.check-schedule"' },
   { row: 119, old: "pages.txt:5735", new: ENG + ":5735", file: ENG, anchor: null },
-  { row: 124, old: "workspace-toolbar-registry.ts:435", new: "workspace-toolbar-registry.ts:483", file: RG, anchor: 'cmd("tools.global-change"' },
+  // Re-anchored 2026-12-25 on the CB-68 tree: the command row sits 56 lines below where the 2026-12-17 re-anchor put
+  // it (:483), the drift having accumulated from the tool-rail and first-run families that landed since (#2638, #2735,
+  // then #2801 for the last +7), so the landed cite fell far outside the +-3 window. Line identity again, not the
+  // nearest hit: cmd("tools.global-change" occurs exactly once in the current file, at 539.
+  { row: 124, old: "workspace-toolbar-registry.ts:435", new: "workspace-toolbar-registry.ts:539", file: RG, anchor: 'cmd("tools.global-change"' },
   { row: 124, old: "pages.txt:5798-5807", new: ENG + ":5798-5807", file: ENG, anchor: null },
   { row: 125, old: "workspace-toolbar-registry.ts:442", new: "workspace-toolbar-registry.ts:490", file: RG, anchor: 'cmd("tools.apply-actuals"' },
   { row: 125, old: "pages.txt:5812-5821", new: ENG + ":5812-5821", file: ENG, anchor: null },
