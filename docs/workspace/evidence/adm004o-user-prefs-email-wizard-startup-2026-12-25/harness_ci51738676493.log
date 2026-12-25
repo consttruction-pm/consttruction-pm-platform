@@ -1,0 +1,34 @@
+witness: no CUBI_PREVIEW_URL, booting a managed preview on a free port with its own temp database
+witness: preview ready at http://127.0.0.1:42083 (log /home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/artifacts/preview-server.log)
+
+[01] the dialog paints Help's three groups, and the E-mail panel carries no credential control
+  captured adm004o-user-prefs-email-wizard-startup-v26/01-email-panel-no-credential-control.png
+  PASS 01. the dialog paints Help's three groups, and the E-mail panel carries no credential control
+
+[02] an SMTP profile saves into this browser's register, reads back, and reaches no preference route
+  captured adm004o-user-prefs-email-wizard-startup-v26/02-smtp-profile-stored-and-read-back.png
+  PASS 02. an SMTP profile saves into this browser's register, reads back, and reaches no preference route
+
+[03] the submitted payload holds no credential entry, and a planted one refuses the whole write
+  captured adm004o-user-prefs-email-wizard-startup-v26/03-payload-carries-no-credential-entry.png
+  PASS 03. the submitted payload holds no credential entry, and a planted one refuses the whole write
+
+[04] the port is mandatory once a server is named, and Security moves the port it suggests
+  captured adm004o-user-prefs-email-wizard-startup-v26/04-port-mandatory-and-security-suggests.png
+  PASS 04. the port is mandatory once a server is named, and Security moves the port it suggests
+
+[05] the Assistance boxes choose which form a new row opens, and Finish still creates once
+  captured adm004o-user-prefs-email-wizard-startup-v26/05a-activity-guide-refuses-an-empty-page.png
+  captured adm004o-user-prefs-email-wizard-startup-v26/05b-guided-activity-created-through-one-write.png
+  captured adm004o-user-prefs-email-wizard-startup-v26/05c-resource-guide-pages-three-and-cancel-clears.png
+  PASS 05. the Assistance boxes choose which form a new row opens, and Finish still creates once
+
+[06] the Application tab decides the next boots: one window, then one dialog fewer
+  captured adm004o-user-prefs-email-wizard-startup-v26/06a-boot-opens-the-chosen-window-and-both-dialogs.png
+  captured adm004o-user-prefs-email-wizard-startup-v26/06b-boot-with-no-dialog-marked.png
+  PASS 06. the Application tab decides the next boots: one window, then one dialog fewer
+
+report: /home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/artifacts/adm004o-user-prefs-email-wizard-startup-v26/witness.json
+noise: {"claimed":0,"unclaimed":0,"unusedClaims":0}
+/api/ requests: 806, writes: 13
+6/6 scenarios passed

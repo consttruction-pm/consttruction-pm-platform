@@ -297,17 +297,19 @@ async function main() {
     apiFailures,
   };
 
-  // A cell is pushed only after every verify() for that viewport and locale has passed, so the cell list *is*
-  // the scenario list; saying so in the shape the gate reads is what makes a green browser leg citable. Both
-  // write paths go through seal(), so a report can never be on disk without a status.
+  // One cell is one scenario: the walk records every viewport/locale pair it ran, pass or fail, so the cell
+  // list *is* the scenario list and a red walk says which pair broke instead of reporting a shorter green one.
+  // Saying so in the shape the gate reads is what makes a browser leg citable at all. Both write paths go
+  // through seal(), so a report can never be on disk without a status.
   function seal(status) {
     report.finishedAt = new Date().toISOString();
     report.status = status;
     report.scenarios = cells.map((cell, index) => ({
       id: String(index + 1).padStart(2, "0"),
       name: `visual cell ${cell.viewport?.width}x${cell.viewport?.height} ${cell.locale}`,
-      status: "pass",
+      status: cell.status === "fail" ? "fail" : "pass",
       at: report.finishedAt,
+      ...(cell.error ? { error: cell.error } : {}),
     }));
     const json = JSON.stringify(report, null, 2);
     writeFileSync(join(outDir, "workspace-visual-acceptance-v26.json"), json);
@@ -341,66 +343,74 @@ async function main() {
       for (const locale of ["en", "fa"]) {
         const label = `${viewport.width}x${viewport.height}-${locale}`;
         log(`\n[${label}]`);
-        await page.cdp.send("Emulation.setDeviceMetricsOverride", { width: viewport.width, height: viewport.height, deviceScaleFactor: 1, mobile: false });
-        await sleep(500);
-        await setLanguage(page, locale);
-        await page.waitForSelector("#cp-gantt [data-gantt-activity-id]", "gantt rows");
-        await ensureActivitiesLayout(page);
-        const initial = await measure(page);
-        assert(initial.dir === (locale === "fa" ? "rtl" : "ltr"), `${label}: direction is ${initial.dir}`);
-        verify(initial, `${label} initial`);
-        await capture(page, `activities-${label}`);
+        // A cell is a scenario. Recording a failing cell instead of letting verify()'s throw unwind the
+        // whole walk is what makes the report say which of the six viewport/locale pairs broke: until now a
+        // red walk shrank the scenario list and every remaining cell kept an unconditional "pass".
+        try {
+          await page.cdp.send("Emulation.setDeviceMetricsOverride", { width: viewport.width, height: viewport.height, deviceScaleFactor: 1, mobile: false });
+          await sleep(500);
+          await setLanguage(page, locale);
+          await page.waitForSelector("#cp-gantt [data-gantt-activity-id]", "gantt rows");
+          await ensureActivitiesLayout(page);
+          const initial = await measure(page);
+          assert(initial.dir === (locale === "fa" ? "rtl" : "ltr"), `${label}: direction is ${initial.dir}`);
+          verify(initial, `${label} initial`);
+          await capture(page, `activities-${label}`);
 
-        const dialog = await (async () => {
-          await openCommand(page, "view.fields");
-          await page.waitForSelector("[data-p6-columns-dialog][open]", "columns dialog", 6000);
-          await sleep(300);
-          const box = await page.evaluate(`(() => {
-            const dialog = document.querySelector("[data-p6-columns-dialog]");
-            const r = dialog.getBoundingClientRect();
-            return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height, viewport: { width: innerWidth, height: innerHeight } };
-          })()`);
-          assert(box.width > 200 && box.height > 150, `${label}: columns dialog is degenerate ${JSON.stringify(box)}`);
-          assert(box.left >= -1 && box.top >= -1 && box.right <= box.viewport.width + 1 && box.bottom <= box.viewport.height + 1, `${label}: columns dialog is clipped ${JSON.stringify(box)}`);
-          await capture(page, `columns-dialog-${label}`);
-          await page.evaluate(`(() => { document.querySelector("[data-columns-cancel]")?.click(); return true; })()`);
-          await page.waitFor(`!document.querySelector("[data-p6-columns-dialog][open]")`, `${label} columns dialog closed`, 5000);
-          await sleep(400);
-          return box;
-        })();
+          const dialog = await (async () => {
+            await openCommand(page, "view.fields");
+            await page.waitForSelector("[data-p6-columns-dialog][open]", "columns dialog", 6000);
+            await sleep(300);
+            const box = await page.evaluate(`(() => {
+              const dialog = document.querySelector("[data-p6-columns-dialog]");
+              const r = dialog.getBoundingClientRect();
+              return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height, viewport: { width: innerWidth, height: innerHeight } };
+            })()`);
+            assert(box.width > 200 && box.height > 150, `${label}: columns dialog is degenerate ${JSON.stringify(box)}`);
+            assert(box.left >= -1 && box.top >= -1 && box.right <= box.viewport.width + 1 && box.bottom <= box.viewport.height + 1, `${label}: columns dialog is clipped ${JSON.stringify(box)}`);
+            await capture(page, `columns-dialog-${label}`);
+            await page.evaluate(`(() => { document.querySelector("[data-columns-cancel]")?.click(); return true; })()`);
+            await page.waitFor(`!document.querySelector("[data-p6-columns-dialog][open]")`, `${label} columns dialog closed`, 5000);
+            await sleep(400);
+            return box;
+          })();
 
-        const beforeResize = await measure(page);
-        await page.drag("[data-details-splitter]", 0, -30);
-        await sleep(600);
-        const afterResize = await measure(page);
-        assert(Math.abs(afterResize.details.height - beforeResize.details.height) >= 10, `${label}: details splitter did not resize (${beforeResize.details.height} -> ${afterResize.details.height})`);
-        verify(afterResize, `${label} after details resize`);
-        await capture(page, `details-resized-${label}`);
+          const beforeResize = await measure(page);
+          await page.drag("[data-details-splitter]", 0, -30);
+          await sleep(600);
+          const afterResize = await measure(page);
+          assert(Math.abs(afterResize.details.height - beforeResize.details.height) >= 10, `${label}: details splitter did not resize (${beforeResize.details.height} -> ${afterResize.details.height})`);
+          verify(afterResize, `${label} after details resize`);
+          await capture(page, `details-resized-${label}`);
 
-        if (viewport.width === 1366 && locale === "en") {
-          await openDesktopMenu(page, "tools");
-          await openDesktopSubmenu(page, "tools.reports");
-          await clickDesktopItem(page, "tools.reports.window");
-          await page.waitForSelector("[data-reports-page]", "reports window", 20000);
-          await sleep(800);
-          const reports = await page.evaluate(`(() => ({
-            activeMenu: document.querySelector(".cp-workspace")?.dataset.activeMenu ?? null,
-            heading: document.querySelector("[data-reports-page] .cp-register-toolbar strong")?.textContent?.trim() ?? null,
-            fits: (() => { const r = document.querySelector("[data-reports-page]")?.getBoundingClientRect(); return Boolean(r && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1); })(),
-          }))()`);
-          assert(reports.activeMenu === "reports", `window switch did not activate Reports (${reports.activeMenu})`);
-          assert(reports.heading, "Reports window heading is missing");
-          assert(reports.fits, "Reports window exceeds the viewport");
-          await capture(page, `window-switch-reports-${label}`);
-          await page.evaluate(`(() => { document.querySelector('[data-window-open="schedule"]')?.click(); return true; })()`);
-          await page.waitFor(`document.querySelector(".cp-workspace")?.dataset.activeMenu === "schedule"`, "Activities window restored", 10000);
-          await sleep(900);
-          const restored = await measure(page);
-          verify(restored, `${label} after window switch`);
-          await capture(page, `window-switch-back-${label}`);
-          cells.push({ viewport, locale, initial, dialog, afterResize, windowSwitch: { reports, restored } });
-        } else {
-          cells.push({ viewport, locale, initial, dialog, afterResize });
+          if (viewport.width === 1366 && locale === "en") {
+            await openDesktopMenu(page, "tools");
+            await openDesktopSubmenu(page, "tools.reports");
+            await clickDesktopItem(page, "tools.reports.window");
+            await page.waitForSelector("[data-reports-page]", "reports window", 20000);
+            await sleep(800);
+            const reports = await page.evaluate(`(() => ({
+              activeMenu: document.querySelector(".cp-workspace")?.dataset.activeMenu ?? null,
+              heading: document.querySelector("[data-reports-page] .cp-register-toolbar strong")?.textContent?.trim() ?? null,
+              fits: (() => { const r = document.querySelector("[data-reports-page]")?.getBoundingClientRect(); return Boolean(r && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1); })(),
+            }))()`);
+            assert(reports.activeMenu === "reports", `window switch did not activate Reports (${reports.activeMenu})`);
+            assert(reports.heading, "Reports window heading is missing");
+            assert(reports.fits, "Reports window exceeds the viewport");
+            await capture(page, `window-switch-reports-${label}`);
+            await page.evaluate(`(() => { document.querySelector('[data-window-open="schedule"]')?.click(); return true; })()`);
+            await page.waitFor(`document.querySelector(".cp-workspace")?.dataset.activeMenu === "schedule"`, "Activities window restored", 10000);
+            await sleep(900);
+            const restored = await measure(page);
+            verify(restored, `${label} after window switch`);
+            await capture(page, `window-switch-back-${label}`);
+            cells.push({ viewport, locale, status: "pass", initial, dialog, afterResize, windowSwitch: { reports, restored } });
+          } else {
+            cells.push({ viewport, locale, status: "pass", initial, dialog, afterResize });
+          }
+        } catch (cellError) {
+          cells.push({ viewport, locale, status: "fail", error: String(cellError?.message ?? cellError ?? "unknown") });
+          log(`FAIL ${label}: ${String(cellError?.message ?? cellError)}`);
         }
       }
     }
@@ -415,13 +425,21 @@ async function main() {
     await sleep(600);
     await capture(page, "final-state-1280x720-en");
 
+    const failedCells = cells.filter((cell) => cell.status === "fail");
+    const failureList = failedCells.map((cell) => `${cell.viewport?.width}x${cell.viewport?.height}-${cell.locale}: ${cell.error}`).join(" | ");
+    assert(failedCells.length === 0, `${failedCells.length} of ${cells.length} visual cells failed: ${failureList}`);
     assert(exceptions.length === 0, `runtime exceptions: ${exceptions.join(" | ")}`);
     assert(apiFailures.length === 0, `HTTP 5xx responses: ${JSON.stringify(apiFailures)}`);
+    report.summary = { passed: cells.filter((cell) => cell.status === "pass").length, failed: failedCells.length, screenshots: screenshots.length };
     seal("passed");
-    log(`\nPASS ${cells.length} visual cells at ${testedCodeSha}`);
+    log(`\nPASS ${report.summary.passed}/${cells.length} visual cells at ${testedCodeSha} (${screenshots.length} screenshots)`);
   } catch (error) {
     report.error = String(error && error.stack ? error.stack : error);
-    seal("harness-error");
+    // A cell that failed is a witnessed refusal, not a broken harness. The verdict step reads only
+    // passed/pass/failed/fail, so sealing the old harness-error here would have left a red walk with no
+    // certificate at all; the recorded cells now seal as failed and harness-error stays for a throw that
+    // happens outside them.
+    seal(cells.some((cell) => cell.status === "fail") ? "failed" : "harness-error");
     throw error;
   } finally {
     // The preview this harness booted goes down first: browser teardown can throw on a page that never

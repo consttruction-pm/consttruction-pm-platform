@@ -1,0 +1,38 @@
+merge: take main's fifth move (#2830, row 99's re-score) into ADM-004o, resolved by construction
+
+`4a01bd6db` re-scored `activity-details-behavior-v26` from CI run 51720339914 and retired its `0+0-0` booking. Six
+files moved, three conflicted, and each of the three is a pin table or a projection both lines append to, so each was
+resolved by construction and read back rather than trusted. `prove_merge4.py --selftest` fires 8 plants first - it
+refuses to exempt a dropped run entry, a rewritten conclusion, a halved citation class or any differing key outside
+the whitelist - and then the merge reads:
+
+    files main changed since ffd2daa5b: 6
+    carried byte-identical to main: 1        docs/deploy/PRODUCTION_VERCEL.md
+    unions: apps/web/e2e/harness-selectors.test.mjs (theirs +96 ours +188)
+            CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv (theirs +1 ours +1)
+            line5-closure-census.mjs (theirs +24 ours +8) - 0 lost, 0 restored, 0 invented
+    re-captured projections (differ only in whitelisted provenance/tally keys): 2
+      register-evidence-kinds.json  captured_at/register/ci only
+      register-run-claims.json      captured_at only
+    PROVEN: 0 file(s) left behind over 6 changed by main
+
+`resolve_census_union.py` writes main's blob with this branch's 8-line pin block inserted after main's own new pin and
+refuses unless the arithmetic is exact: base 341 lines + theirs 24/-5 + ours 8 = 368. Both pins are present
+(`activity-details-behavior-v26: "10"`, `adm004o-user-prefs-email-wizard-startup-v26: "6"`), main's `zeroScenario`
+set shrinks to `workspace-visual-acceptance-v26` alone, and its seventh control mutant is kept whole.
+
+`register-run-claims.json` was re-captured through the shipped instrument (`register-run-claims.mjs --fetch`) rather
+than merged by hand, and proved as a set relation: base 124 runs, ours 125, theirs 125, merged 126 - every one of
+main's 125 entries present with byte-identical contents, every one of ours present, the only additions over main
+being `51713107562` (this unit's walk) and over ours `51720339914` (row 99's).
+
+`register-evidence-kinds.json` was re-pinned from `register-run-claims.mjs --check` on this checkout, which answers
+`rows 140, ci 94, resolvable 22, phrase-only 23, dir-only 1, relocate 0, unresolvable 0, ambiguous 0`. Both sides'
+readings compose rather than compete: main moved ci 92 -> 93 for row 99 and resolvable 23 -> 22, this branch moved
+rows 139 -> 140 for its own row, so the merged snapshot's ci is neither parent's 93 but the tree's own 94.
+
+The ledger TSV and `harness-selectors.test.mjs` auto-merged. The proof also settles the next question: no byte moved
+in `apps/web/src`, in `src/construction_pm`, in `apps/web/identity-source.test.mjs` or in this unit's harness file
+between `798dc517b` and this tree, so the booked walk - run 51738676493, served and certified at `798dc517b`, 6 pass /
+0 fail, prefWrites 0 - already covers the product that lands here, and a third confirmation dispatch would re-measure
+identical bytes.

@@ -1,0 +1,137 @@
+== node docs/qa/tools/v26-help-parity-audit/line5-closure-census.mjs ==
+census keyboard=136 ({"VERIFIED":97,"BLOCKED":10,"DOCUMENTED DIVERGENCE":29}) context=193 ({"VERIFIED":180,"BLOCKED":9,"DOCUMENTED DIVERGENCE":4}) search=52 ({"VERIFIED":44,"DOCUMENTED DIVERGENCE":8})
+census toolbar=139 ({"MATCH":84,"ENTERPRISE_SCOPE":6,"PARTIAL":27,"GAP":16,"DOCUMENTED_DIVERGENCE":5,"P6_DESKTOP_ONLY":1}) register=140 rows, line-5 verified=30 partial=1 zero-scenario=1
+GREEN: line 5's four ledgers and its witness rows are in the closed dispositions this census pins
+EXIT=0
+== node docs/qa/tools/v26-help-parity-audit/line5-closure-census.mjs ==
+CONTROL blanked_keyboard_status caught=true findings=2 first=keyboard: status totals {"":1,"VERIFIED":96,"BLOCKED":10,"DOCUMENTED DIVERGENCE":29}
+CONTROL unknown_toolbar_status caught=true findings=2 first=toolbar: status totals {"LOOKS_FINE":1,"MATCH":83,"ENTERPRISE_SCOPE":6,"PARTIAL":27,"GAP":16,"DOCUME
+CONTROL blocked_without_reason caught=true findings=1 first=keyboard ENG-KEY-K005: open row carries no divergence reason
+CONTROL match_without_command caught=true findings=1 first=toolbar Action Toolbar > Import: MATCH with neither a cubi_command nor a reason
+CONTROL line5_row_lost_its_witness caught=true findings=1 first=register toolbar-rails-v26: evidence 'spec re-run (isolated runtime)' is not a CI witness
+CONTROL triple_disagrees_with_counters caught=true findings=1 first=register context-menus-v26: scenario triple '94+0-94' disagrees with its counters
+CONTROL row_falls_back_to_a_zero_scenario_booking caught=true findings=3 first=register activity-details-behavior-v26: counters 0/0 disagree with the pinned 10/0
+CONTROL PASS: all 7 planted falsifications were refused
+EXIT=0
+== node docs/qa/tools/v26-help-parity-audit/build-help-coverage-matrix.mjs --check ==
+coverage ledger matches its inputs: 974 Help topics.
+EXIT=0
+== node docs/qa/tools/v26-help-parity-audit/register-run-claims.mjs --check ==
+register 140 rows, 131 citations, 127 distinct runs, 43 rows cite no run, 0 cited runs absent from the map
+14 claims, 0 rows refusing
+evidence 45 non-CI rows, 0 relocate, 21 resolve as written, 1 cite a directory, 23 phrase-only against a baseline of 23, 0 unresolvable, 0 ambiguous
+EXIT=0
+== node docs/qa/tools/v26-help-parity-audit/register-run-claims.mjs --control ==
+    },
+    {
+      "claim": "evidence-exception-holds",
+      "want": [],
+      "seen": [],
+      "flipped": true
+    }
+  ],
+  "claims": 14
+}
+EXIT=0
+== node docs/qa/tools/v26-help-parity-audit/build-key-matrix.mjs --check ==
+ "BLOCKED_MISSING_SURFACE — CUBI ships no Spell Check surface and CB-18 leaves <F7> unbound because Help owns it, so the stage-2 KEY_REASSIGNED reading (\"CUBI binds <F7> to shortcut.leveling\") no longer describes the source; the stage-2 measurement is unchanged": 1,
+ "DIVERGENCE_BY_DECISION — Same decision as K053": 1,
+ "RESOLVED_BY_CB18 — was BLOCKED (BLOCKED_MISSING_SURFACE + KEY_REASSIGNED). The premise was CUBI's own catalogue, not a missing Help reference": 1,
+ "RESOLVED_BY_TOOLS002 — The row stayed BLOCKED while there was no automatic reorganization to disable. TOOLS-002 shipped it": 1,
+ "KEY_REASSIGNED": 1,
+ "DIVERGENCE_BY_DECISION — Ctrl+Alt+F1 would open Oracle's site; CUBI's Help surface is the product's own documentation page, which Local Help reaches. — cite": 1
+}
+coverage: menus 7, menu items 373, cascades 89, reach 22, context 14, search rows 72, runtime catalogue rows 33
+CHECK NOTE eol_only docs/workspace/evidence/v26-keyboard-parity-2026-12-01/key-audit-v26/search-matrix.tsv - committed as LF, checked out with 73 CRLF endings (4524B on disk vs 4451B committed); normalisation, not drift
+CHECK RESULT GREEN written=0 compared=3 eol_only=1
+EXIT=0
+== node docs/qa/tools/v26-help-parity-audit/scenario-register-row-sync.mjs --artifacts=D:/Temp/adm004o/ciart51713107562/apps/web/e2e/artifacts --register=docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv --head=d192c97100d8c478d86e2c6bb1df49bce13593f4 --run=51713107562 --only=adm004o-user-prefs-email-wizard-startup-v26 ==
+UNIVERSE named=82 tree=141 union=142 dir=apps/web/e2e
+ROW adm004o-user-prefs-email-wizard-startup-v26 line=141 status=VERIFIED scenarios=6+0-6 evidence=github-actions run 51713107562 (line5-browser-witness) source=adm004o-user-prefs-email-wizard-startup-v26\witness.json
+    adm004o-user-prefs-email-wizard-startup-v26	VERIFIED	6	0	6+0-6	github-actions run 51713107562 (line5-browser-witness)	6/6	6/6	unknown (fixed)	Scenario conversion witnessed in CI on d192c9710: 6 scenarios, 6 pass / 0 fail (2026-12-25T02:59:23.056Z); ids 01,02,03,04,05,06. Previously: New line-1 harness for ADM-004o's user tier of the same dialog: the E-mail tab's three groups with their protocol/port rules, the two Assistance wizard boxes, and the Application Startup options, plus the guided New Activity and New Resource forms over the flat ones. Six `await scenario(...)` bodies, each writing to its own artifact directory so the shared verdict step can find it. A mail password is proved absent three ways - the control is not in the DOM, its name is not in the submitted FormData, and no credential-shaped key lands in the stored register - and non-vacuously, by planting a `userPrefs.mail.password` input the product does not ship and showing the same instrument sees it while the register refuses the write and the stored bytes do not move. The row is created empty under the WS-009/WS-010 rule and this unit scores it from the downloaded CI artifact, so VERIFIED will be the report's claim.	
+harnesses=1 (only) rows_ready=1 refusals=0 register=docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv head=d192c9710 run=51713107562
+PROPOSED only - pass --apply to write 1 rows
+GREEN: every rewritten row traces to an artifact whose gitHead equals the witnessed head
+EXIT=0
+== git status --porcelain -- docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv ==
+EXIT=0
+== node docs/qa/tools/v26-help-parity-audit/scenario-register-row-sync.mjs --artifacts=D:/Temp/adm004o/ciart51713107562/apps/web/e2e/artifacts --register=docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv --head=d192c97100d8c478d86e2c6bb1df49bce13593f4 --run=51713107562 --only=adm004o-user-prefs-email-wizard-startup-v26 ==
+CONTROL shadowed_scenario_id caught=true problems=1 first=duplicate scenario ids in the artifact
+CONTROL shadowed_scenario_status caught=true problems=4 first=scenario 01 publishes status 200 - a scenario body returned the record
+CONTROL truncated_row caught=true
+CONTROL nested_history caught=true levels=1
+CONTROL rescoring_echo caught=true (a re-score that echoes itself and drops the older claim escapes)
+CONTROL dangling_fixed_suffix caught=true tail="stale bundle"
+CONTROL multiline_cell caught=true lines=1
+CONTROL sibling_collision_layout caught=true contested=1 shortBooked=false
+CONTROL product_scope_hold caught=true status=PARTIAL causeTouched=false
+CONTROL PASS: all 13 planted falsifications were refused
+EXIT=0
+== node --test apps/web/e2e/harness-selectors.test.mjs ==
+✔ row 98's Save press is referee'd, and a blinded referee is visible to this test (17.9177ms)
+✔ row 99's details witness keeps the shipped seventeen tabs, its own leg count, and its booked gap (9.4948ms)
+ℹ tests 61
+ℹ suites 0
+ℹ pass 61
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 46898.1748
+EXIT=0
+== node --test apps/web/e2e/witness-boot.test.mjs ==
+✔ launchChrome retires the browser and the runtime on every failure path (20.398ms)
+✔ the bail rule fires on the two leaks it was written for (20.2625ms)
+ℹ tests 12
+ℹ suites 0
+ℹ pass 12
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5466.3351
+EXIT=0
+== node --test apps/web/identity-source.test.mjs ==
+✔ a workbench load reports its sections as loading before the answers arrive (61.7739ms)
+✔ the bound workbench paints served values and no prototype copy (304.4433ms)
+ℹ tests 38
+ℹ suites 0
+ℹ pass 38
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2618.1826
+EXIT=0
+== node apps/web/node_modules/typescript/bin/tsc --noEmit -p apps/web ==
+EXIT=0
+BATCH7_NODE_DONE
+== py -3 -u pin_cites.py ==
+scanned 5 tracked files: 46 code cite(s) checked (6 by repo path, 0 by directory suffix, 26 by unique basename, 14 continuing an earlier cite), 129 corpus cite(s) counted but not span-asserted (6 located, 123 naming a basename this checkout holds more than one copy of), 80 bare number(s) left unchecked because no code file is named before them
+PIN-CITES ok
+EXIT=0
+== py -3 -u pin_cites.py --selftest ==
+selftest: 7 resolver cases behaved as written; 5 primitive negatives fired (invisible path cite, contested code basename, out-of-range span, backwards span, blanket refusal); 4 planted tallies fired and 3 planted labels stayed quiet
+EXIT=0
+== py -3 -u pin_booked_cites.py ==
+77 booked line(s) over 4 passages: 20 code cite(s) and 2 located doc/corpus cite(s) span-checked, 0 corpus basename(s) held in several copies, 17 bare span(s) continuing the nearest preceding cite, 0 bare number(s) left unchecked
+BOOKED-CITES ok
+EXIT=0
+== py -3 -u pin_booked_cites.py --selftest ==
+LOCATOR CUBI_V26_HELP_DECISION_REGISTER.md refused: expected exactly one D-723 entry, found 0
+LOCATOR v26-window-traceability-and-acceptance-matrix.md refused: expected exactly one ADM-004o matrix row, found 2
+LOCATOR help-topic-verdicts.tsv    refused: expected three booked verdict rows, found 2
+LOCATOR line5-closure-census.mjs   refused: expected one ADM-004o census pin, found 0
+CHECK   nonexistent file           refused: planted nonexistent file -> workspace-teleportation.ts:40-44: absent
+CHECK   span past end              refused: planted span past end -> apps/web/src/workspace-user-preferences.ts:99999 
+CHECK   blank-line span            refused: planted blank-line span -> apps/web/src/workspace-user-preferences.ts:9-9 
+CHECK   bare continuation          resolved both files from their own prose
+CHECK   same prose, files swapped  refused: planted swap -> bare apps/web/src/workspace-user-preferences.ts:1559 falls
+selftest: 4 locator falsifications and 4 check falsifications exercised
+EXIT=0
+== py -m pytest -q tests/test_e2e_harness_register_census.py tests/test_help_coverage_matrix_check.py tests/test_register_evidence_citations.py tests/test_register_run_claim_gate.py tests/test_witness_ci_boot_contract.py tests/test_workspace_responsive_booking.py tests/test_activity_network_booking.py tests/test_activity_relationships_booking.py tests/test_res006_primary_resource_decisions.py tests/test_witness_attribution.py tests/test_monitor_thresholds_booking.py tests/test_mcp_project_context.py ==
+........................................................................ [ 60%]
+...............................................                          [100%]
+119 passed in 302.08s (0:05:02)
+EXIT=0
+BATCH7_DONE
