@@ -1,0 +1,31 @@
+== node apps/web/node_modules/typescript/bin/tsc --noEmit -p apps/web ==
+EXIT=0
+== py -3 -u pin_cites.py ==
+scanned 5 tracked files: 46 code cite(s) checked (6 by repo path, 0 by directory suffix, 26 by unique basename, 14 continuing an earlier cite), 129 corpus cite(s) counted but not span-asserted (6 located, 123 naming a basename this checkout holds more than one copy of), 80 bare number(s) left unchecked because no code file is named before them
+PIN-CITES ok
+EXIT=0
+== py -3 -u pin_cites.py --selftest ==
+selftest: 7 resolver cases behaved as written; 5 primitive negatives fired (invisible path cite, contested code basename, out-of-range span, backwards span, blanket refusal); 4 planted tallies fired and 3 planted labels stayed quiet
+EXIT=0
+== py -3 -u pin_booked_cites.py ==
+77 booked line(s) over 4 passages: 20 code cite(s) and 2 located doc/corpus cite(s) span-checked, 0 corpus basename(s) held in several copies, 17 bare span(s) continuing the nearest preceding cite, 0 bare number(s) left unchecked
+BOOKED-CITES ok
+EXIT=0
+== py -3 -u pin_booked_cites.py --selftest ==
+LOCATOR CUBI_V26_HELP_DECISION_REGISTER.md refused: expected exactly one D-723 entry, found 0
+LOCATOR v26-window-traceability-and-acceptance-matrix.md refused: expected exactly one ADM-004o matrix row, found 2
+LOCATOR help-topic-verdicts.tsv    refused: expected three booked verdict rows, found 2
+LOCATOR line5-closure-census.mjs   refused: expected one ADM-004o census pin, found 0
+CHECK   nonexistent file           refused: planted nonexistent file -> workspace-teleportation.ts:40-44: absent
+CHECK   span past end              refused: planted span past end -> apps/web/src/workspace-user-preferences.ts:99999 
+CHECK   blank-line span            refused: planted blank-line span -> apps/web/src/workspace-user-preferences.ts:9-9 
+CHECK   bare continuation          resolved both files from their own prose
+CHECK   same prose, files swapped  refused: planted swap -> bare apps/web/src/workspace-user-preferences.ts:1559 falls
+selftest: 4 locator falsifications and 4 check falsifications exercised
+EXIT=0
+== py -m pytest -q tests/test_e2e_harness_register_census.py tests/test_help_coverage_matrix_check.py tests/test_register_evidence_citations.py tests/test_register_run_claim_gate.py tests/test_witness_ci_boot_contract.py tests/test_workspace_responsive_booking.py tests/test_activity_network_booking.py tests/test_activity_relationships_booking.py tests/test_res006_primary_resource_decisions.py tests/test_witness_attribution.py ==
+........................................................................ [ 80%]
+.................                                                        [100%]
+89 passed in 183.53s (0:03:03)
+EXIT=0
+BATCH4_DONE

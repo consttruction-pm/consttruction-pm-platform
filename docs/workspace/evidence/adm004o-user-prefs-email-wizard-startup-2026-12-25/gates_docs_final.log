@@ -1,0 +1,59 @@
+== node docs/qa/tools/v26-help-parity-audit/line5-closure-census.mjs
+== node docs/qa/tools/v26-help-parity-audit/pin_cites.py
+census keyboard=136 ({"VERIFIED":97,"BLOCKED":10,"DOCUMENTED DIVERGENCE":29}) context=193 ({"VERIFIED":180,"BLOCKED":9,"DOCUMENTED DIVERGENCE":4}) search=52 ({"VERIFIED":44,"DOCUMENTED DIVERGENCE":8})
+census toolbar=139 ({"MATCH":84,"ENTERPRISE_SCOPE":6,"PARTIAL":27,"GAP":16,"DOCUMENTED_DIVERGENCE":5,"P6_DESKTOP_ONLY":1}) register=140 rows, line-5 verified=30 partial=1 zero-scenario=1
+GREEN: line 5's four ledgers and its witness rows are in the closed dispositions this census pins
+census EXIT=0
+CONTROL blanked_keyboard_status caught=true findings=2 first=keyboard: status totals {"":1,"VERIFIED":96,"BLOCKED":10,"DOCUMENTED DIVERGENCE":29}
+CONTROL unknown_toolbar_status caught=true findings=2 first=toolbar: status totals {"LOOKS_FINE":1,"MATCH":83,"ENTERPRISE_SCOPE":6,"PARTIAL":27,"GAP":16,"DOCUME
+CONTROL blocked_without_reason caught=true findings=1 first=keyboard ENG-KEY-K005: open row carries no divergence reason
+CONTROL match_without_command caught=true findings=1 first=toolbar Action Toolbar > Import: MATCH with neither a cubi_command nor a reason
+CONTROL line5_row_lost_its_witness caught=true findings=1 first=register toolbar-rails-v26: evidence 'spec re-run (isolated runtime)' is not a CI witness
+CONTROL triple_disagrees_with_counters caught=true findings=1 first=register context-menus-v26: scenario triple '94+0-94' disagrees with its counters
+CONTROL row_falls_back_to_a_zero_scenario_booking caught=true findings=3 first=register activity-details-behavior-v26: counters 0/0 disagree with the pinned 10/0
+CONTROL PASS: all 7 planted falsifications were refused
+census_control EXIT=0
+UNIVERSE named=82 tree=141 union=142 dir=apps/web/e2e
+ROW adm004o-user-prefs-email-wizard-startup-v26 line=141 status=VERIFIED scenarios=6+0-6 evidence=github-actions run 51713107562 (line5-browser-witness) source=adm004o-user-prefs-email-wizard-startup-v26\witness.json
+    adm004o-user-prefs-email-wizard-startup-v26	VERIFIED	6	0	6+0-6	github-actions run 51713107562 (line5-browser-witness)	6/6	6/6	unknown (fixed)	Scenario conversion witnessed in CI on d192c9710: 6 scenarios, 6 pass / 0 fail (2026-12-25T02:59:23.056Z); ids 01,02,03,04,05,06. Previously: New line-1 harness for ADM-004o's user tier of the same dialog: the E-mail tab's three groups with their protocol/port rules, the two Assistance wizard boxes, and the Application Startup options, plus the guided New Activity and New Resource forms over the flat ones. Six `await scenario(...)` bodies, each writing to its own artifact directory so the shared verdict step can find it. A mail password is proved absent three ways - the control is not in the DOM, its name is not in the submitted FormData, and no credential-shaped key lands in the stored register - and non-vacuously, by planting a `userPrefs.mail.password` input the product does not ship and showing the same instrument sees it while the register refuses the write and the stored bytes do not move. The row is created empty under the WS-009/WS-010 rule and this unit scores it from the downloaded CI artifact, so VERIFIED will be the report's claim.	
+harnesses=1 (only) rows_ready=1 refusals=0 register=docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv head=d192c9710 run=51713107562
+PROPOSED only - pass --apply to write 1 rows
+GREEN: every rewritten row traces to an artifact whose gitHead equals the witnessed head
+rowsync EXIT=0
+UNIVERSE named=82 tree=141 union=142 dir=apps/web/e2e
+CONTROL foreign_gitHead caught=true problems=1 first=gitHead 111111111111 is not the witnessed head d192c97100d8
+CONTROL hidden_failed_scenario caught=true problems=3 first=declared passed=6 disagrees with the scenario list (5)
+CONTROL zero_scenarios caught=true problems=1 first=the artifact records zero scenarios, which is the shape this unit clos
+CONTROL clean_runtime_broken caught=true problems=1 first=exceptions carries 1 entries
+CONTROL shadowed_scenario_id caught=true problems=1 first=duplicate scenario ids in the artifact
+CONTROL shadowed_scenario_status caught=true problems=4 first=scenario 01 publishes status 200 - a scenario body returned the record
+CONTROL truncated_row caught=true
+CONTROL nested_history caught=true levels=1
+CONTROL rescoring_echo caught=true (a re-score that echoes itself and drops the older claim escapes)
+CONTROL dangling_fixed_suffix caught=true tail="stale bundle"
+CONTROL multiline_cell caught=true lines=1
+CONTROL sibling_collision_layout caught=true contested=1 shortBooked=false
+CONTROL product_scope_hold caught=true status=PARTIAL causeTouched=false
+CONTROL PASS: all 13 planted falsifications were refused
+rowsync_control EXIT=0
+rowsync_dirty_checked
+scanned 5 tracked files: 46 code cite(s) checked (6 by repo path, 0 by directory suffix, 26 by unique basename, 14 continuing an earlier cite), 129 corpus cite(s) counted but not span-asserted (6 located, 123 naming a basename this checkout holds more than one copy of), 80 bare number(s) left unchecked because no code file is named before them
+PIN-CITES ok
+pin_cites EXIT=0
+98 booked line(s) over 4 passages: 20 code cite(s) and 2 located doc/corpus cite(s) span-checked, 0 corpus basename(s) held in several copies, 17 bare span(s) continuing the nearest preceding cite, 0 bare number(s) left unchecked
+BOOKED-CITES ok
+pin_booked EXIT=0
+LOCATOR CUBI_V26_HELP_DECISION_REGISTER.md refused: expected exactly one D-723 entry, found 0
+LOCATOR v26-window-traceability-and-acceptance-matrix.md refused: expected exactly one ADM-004o matrix row, found 2
+LOCATOR help-topic-verdicts.tsv    refused: expected three booked verdict rows, found 2
+LOCATOR line5-closure-census.mjs   refused: expected one ADM-004o census pin, found 0
+CHECK   nonexistent file           refused: planted nonexistent file -> workspace-teleportation.ts:40-44: absent
+CHECK   span past end              refused: planted span past end -> apps/web/src/workspace-user-preferences.ts:99999 
+CHECK   blank-line span            refused: planted blank-line span -> apps/web/src/workspace-user-preferences.ts:9-9 
+CHECK   bare continuation          resolved both files from their own prose
+CHECK   same prose, files swapped  refused: planted swap -> bare apps/web/src/workspace-user-preferences.ts:1559 falls
+selftest: 4 locator falsifications and 4 check falsifications exercised
+pin_booked_selftest EXIT=0
+== py -3 -u pin_cites.py --selftest (final wording)
+selftest: 7 resolver cases behaved as written; 5 primitive negatives fired (invisible path cite, contested code basename, out-of-range span, backwards span, blanket refusal); 4 planted tallies fired and 3 planted labels stayed quiet
+pin_cites_selftest EXIT=0

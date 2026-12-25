@@ -1,0 +1,559 @@
+{
+  "contract": "cubi-adm004o-user-prefs-email-wizard-startup-v26.v1",
+  "baseUrl": "http://127.0.0.1:42083",
+  "gitHead": "798dc517ba0cbedecac4213a56f9151928d17d1c",
+  "testedCodeSha": "798dc517ba0cbedecac4213a56f9151928d17d1c",
+  "capturedAt": "2026-12-25T06:22:34.983Z",
+  "row": "parity ledger rows 113, 114 and 116 - the three tabs of Edit > User Preferences that had client code and tests but no served-browser witness, and no proof that a credential could not ride the OK press to the server",
+  "clauses": [
+    "the dialog paints Help's E-mail, Assistance and Application groups, and the E-mail panel carries no credential control at all - not an empty one",
+    "an SMTP profile saves into this browser's register and reads back into the panel on the next open, and no request of the walk - the presentation publish included - carries any part of it",
+    "the payload an OK press submits holds no credential-shaped entry, and when one is planted the whole write is refused and the record does not move",
+    "the SMTP port is mandatory once a server is named, Security moves the port it suggests, and a protocol that names no server clears and disables the server fields",
+    "marked, the two Assistance boxes make New Activity and New Resource open the guided form; unmarked they open the plain one; Finish creates through the one write path",
+    "the Application tab's Startup Window and its two dialog boxes are what the next three boots actually do, and clearing one box changes exactly that one outcome"
+  ],
+  "project": "preview-rps-01",
+  "preferencePaths": [
+    "/api/projects/preview-rps-01/administration/preferences",
+    "/api/projects/preview-rps-01/administration/application-preferences"
+  ],
+  "markers": {
+    "mailHost": "smtp.witness.invalid",
+    "mailProfile": "Adm004o-Witness-Profile",
+    "mutantField": "userPrefs.mail.password",
+    "activityId": "ADM004O-GUIDED"
+  },
+  "scenarios": [
+    {
+      "id": "01",
+      "name": "the dialog paints Help's three groups, and the E-mail panel carries no credential control",
+      "at": "2026-12-25T06:22:40.780Z",
+      "groups": [
+        "protocol",
+        "login",
+        "config"
+      ],
+      "legends": [
+        "E-mail Protocol",
+        "Mail Server Login",
+        "Mail Configuration"
+      ],
+      "registerControls": 12,
+      "emailCredentialControls": 0,
+      "passwordTabControls": 3,
+      "passwordTabAllDisabled": true,
+      "writesDuringRead": 0,
+      "registerKeysBeforeAnySave": 0,
+      "status": "pass"
+    },
+    {
+      "id": "02",
+      "name": "an SMTP profile saves into this browser's register, reads back, and reaches no preference route",
+      "at": "2026-12-25T06:22:44.608Z",
+      "registerKey": "cubi:workspace-user-preferences:v1:preview-admin",
+      "storedMail": "protocol=smtp security=tls host=smtp.witness.invalid port=587",
+      "credentialKeysInRecord": 0,
+      "writesOnPreferenceRoutes": 0,
+      "layoutPublishesForAcceptedPress": 1,
+      "writesDuringSave": [
+        "POST /api/projects/preview-rps-01/p6/layouts/project/activity"
+      ],
+      "reopenHost": "smtp.witness.invalid",
+      "reopenReadout": "smtp.witness.invalid:587 (tls)",
+      "wireMarkerHits": 0,
+      "status": "pass"
+    },
+    {
+      "id": "03",
+      "name": "the submitted payload holds no credential entry, and a planted one refuses the whole write",
+      "at": "2026-12-25T06:22:50.644Z",
+      "payloadRegisterEntries": 8,
+      "formControlCount": 12,
+      "declaredNameCount": 12,
+      "boxesAbsentFromPayloadStoredOff": 4,
+      "payloadCredentialEntries": 0,
+      "plantedFieldName": "userPrefs.mail.password",
+      "plantedValueCapturedByWalk": "redacted",
+      "refusalNotice": "Nothing was stored: a mail password is not a preference this product keeps, so no field of this dialog accepts one.",
+      "recordMovedByRefusedWrite": false,
+      "layoutPublishesForAcceptedPress": 1,
+      "layoutPublishesForRefusedPress": 0,
+      "layoutPublishesForClearedPress": 1,
+      "profileAfterCleanPress": "Adm004o-Witness-Profile-2",
+      "credentialKeysInRecord": 0,
+      "registerKeysBefore": 1,
+      "status": "pass"
+    },
+    {
+      "id": "04",
+      "name": "the port is mandatory once a server is named, and Security moves the port it suggests",
+      "at": "2026-12-25T06:22:56.343Z",
+      "portRefusal": "The SMTP Port field is mandatory once a server is named.",
+      "recordMovedByRefusal": false,
+      "suggestedPorts": {
+        "none": "25",
+        "ssl": "465",
+        "tls": "587"
+      },
+      "hostDisabledUnderNone": true,
+      "storedAfterCorrection": "host=smtp.witness.invalid port=465 security=ssl",
+      "layoutPublishesForRefusal": 0,
+      "layoutPublishesForAcceptedPress": 1,
+      "writesCarryingRegisterFields": 0,
+      "status": "pass"
+    },
+    {
+      "id": "05",
+      "name": "the Assistance boxes choose which form a new row opens, and Finish still creates once",
+      "at": "2026-12-25T06:23:02.762Z",
+      "unmarkedForm": {
+        "wizardAttr": null,
+        "submitButtons": 1,
+        "requiredMarks": 4
+      },
+      "markedForm": {
+        "panels": 4,
+        "progress": "Step 1 of 4: Identity",
+        "submitButtons": 0
+      },
+      "emptyPageRefusal": "name must be filled before the next step.",
+      "activityCreates": 1,
+      "createPath": "/api/projects/preview-rps-01/p6/activities",
+      "landedInRegister": true,
+      "typedActivityId": "ADM004O-GUIDED",
+      "landedActivityId": "ADM004O-GUIDED",
+      "landedRow": "ADM004O-GUIDEDGuided start3——————Edit activity",
+      "resourcePanels": 3,
+      "resourceCancelWrote": 0,
+      "writesDuringCreate": 1,
+      "layoutPublishesDuringCreate": 0,
+      "layoutPublishesAfterAssistPress": 1,
+      "writesWalked": 6,
+      "status": "pass"
+    },
+    {
+      "id": "06",
+      "name": "the Application tab decides the next boots: one window, then one dialog fewer",
+      "at": "2026-12-25T06:23:44.646Z",
+      "firstBoot": {
+        "activeTabs": [
+          "resources"
+        ],
+        "resourcesSelected": true,
+        "resourcesAria": "true",
+        "issueNavigator": true,
+        "welcomeOpen": true,
+        "dialogsOpen": [
+          "welcome",
+          "unnamed"
+        ]
+      },
+      "secondBoot": {
+        "activeTabs": [
+          "resources"
+        ],
+        "resourcesSelected": true,
+        "resourcesAria": "true",
+        "issueNavigator": true,
+        "welcomeOpen": false,
+        "dialogsOpen": [
+          "unnamed"
+        ]
+      },
+      "thirdBoot": {
+        "activeTabs": [
+          "resources"
+        ],
+        "resourcesSelected": true,
+        "resourcesAria": "true",
+        "issueNavigator": false,
+        "welcomeOpen": false,
+        "dialogsOpen": []
+      },
+      "dialogsDismissedByEscape": [],
+      "storedApplication": "{\"startupWindow\":\"resources\",\"showIssueNavigatorAtStartup\":false,\"showWelcomeAtStartup\":false}",
+      "preferenceRouteWrites": 0,
+      "preferenceRouteReads": 42,
+      "acceptedPresses": 8,
+      "layoutPublishes": 8,
+      "unaccountedWrites": 0,
+      "activityWrites": 1,
+      "totalApiWrites": 13,
+      "allWrites": [
+        "POST /api/projects/preview-rps-01/p6/layouts/project/activity @02",
+        "POST /api/projects/preview-rps-01/p6/layouts/project/activity @03",
+        "POST /api/projects/preview-rps-01/p6/layouts/project/activity @03",
+        "POST /api/projects/preview-rps-01/p6/layouts/project/activity @04",
+        "POST /api/projects/preview-rps-01/p6/layouts/project/activity @05",
+        "POST /api/projects/preview-rps-01/p6/activities @05",
+        "POST /api/projects/preview-rps-01/p6/layouts/project/activity @06",
+        "POST /api/projects/preview-rps-01/p6/layouts/project/activity @06",
+        "POST /api/projects/preview-rps-01/p6/layouts/project/activity @06"
+      ],
+      "sessionWrites": [
+        "/api/projects/preview-rps-01/open",
+        "/api/projects/preview-rps-01/open",
+        "/api/projects/preview-rps-01/open",
+        "/api/projects/preview-rps-01/open"
+      ],
+      "exceptions": 0,
+      "consoleErrors": 0,
+      "status": "pass"
+    }
+  ],
+  "screenshots": [
+    "adm004o-user-prefs-email-wizard-startup-v26/01-email-panel-no-credential-control.png",
+    "adm004o-user-prefs-email-wizard-startup-v26/02-smtp-profile-stored-and-read-back.png",
+    "adm004o-user-prefs-email-wizard-startup-v26/03-payload-carries-no-credential-entry.png",
+    "adm004o-user-prefs-email-wizard-startup-v26/04-port-mandatory-and-security-suggests.png",
+    "adm004o-user-prefs-email-wizard-startup-v26/05a-activity-guide-refuses-an-empty-page.png",
+    "adm004o-user-prefs-email-wizard-startup-v26/05b-guided-activity-created-through-one-write.png",
+    "adm004o-user-prefs-email-wizard-startup-v26/05c-resource-guide-pages-three-and-cancel-clears.png",
+    "adm004o-user-prefs-email-wizard-startup-v26/06a-boot-opens-the-chosen-window-and-both-dialogs.png",
+    "adm004o-user-prefs-email-wizard-startup-v26/06b-boot-with-no-dialog-marked.png"
+  ],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": [],
+  "apiRequests": [],
+  "prefWrites": [],
+  "prefReads": [
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:42083/api/projects/preview-rps-01/administration/preferences",
+      "scenario": null
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:42083/api/projects/preview-rps-01/administration/preferences",
+      "scenario": null
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:42083/api/projects/preview-rps-01/administration/preferences",
+      "scenario": "05"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:42083/api/projects/preview-rps-01/administration/preferences",
+      "scenario": "06"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:42083/api/projects/preview-rps-01/administration/preferences",
+      "scenario": "06"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:42083/api/projects/preview-rps-01/administration/preferences",
+      "scenario": "06"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:42083/api/projects/preview-rps-01/administration/preferences",
+      "scenario": "06"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:42083/api/projects/preview-rps-01/administration/preferences",
+      "scenario": "06"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:42083/api/projects/preview-rps-01/administration/preferences",
+      "scenario": "06"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:42083/api/projects/preview-rps-01/administration/preferences",
+      "scenario": "06"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:42083/api/projects/preview-rps-01/administration/preferences",
+      "scenario": "06"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:42083/api/projects/preview-rps-01/administration/preferences",
+      "scenario": "06"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:42083/api/projects/preview-rps-01/administration/preferences",
+      "scenario": "06"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:42083/api/projects/preview-rps-01/administration/preferences",
+      "scenario": "06"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:42083/api/projects/preview-rps-01/administration/preferences",
+      "scenario": "06"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:42083/api/projects/preview-rps-01/administration/preferences",
+      "scenario": "06"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:42083/api/projects/preview-rps-01/administration/preferences",
+      "scenario": "06"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:42083/api/projects/preview-rps-01/administration/preferences",
+      "scenario": "06"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:42083/api/projects/preview-rps-01/administration/preferences",
+      "scenario": "06"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:42083/api/projects/preview-rps-01/administration/preferences",
+      "scenario": "06"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:42083/api/projects/preview-rps-01/administration/preferences",
+      "scenario": "06"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:42083/api/projects/preview-rps-01/administration/preferences",
+      "scenario": "06"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:42083/api/projects/preview-rps-01/administration/preferences",
+      "scenario": "06"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:42083/api/projects/preview-rps-01/administration/preferences",
+      "scenario": "06"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:42083/api/projects/preview-rps-01/administration/preferences",
+      "scenario": "06"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:42083/api/projects/preview-rps-01/administration/preferences",
+      "scenario": "06"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:42083/api/projects/preview-rps-01/administration/preferences",
+      "scenario": "06"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:42083/api/projects/preview-rps-01/administration/preferences",
+      "scenario": "06"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:42083/api/projects/preview-rps-01/administration/preferences",
+      "scenario": "06"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:42083/api/projects/preview-rps-01/administration/preferences",
+      "scenario": "06"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:42083/api/projects/preview-rps-01/administration/preferences",
+      "scenario": "06"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:42083/api/projects/preview-rps-01/administration/preferences",
+      "scenario": "06"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:42083/api/projects/preview-rps-01/administration/preferences",
+      "scenario": "06"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:42083/api/projects/preview-rps-01/administration/preferences",
+      "scenario": "06"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:42083/api/projects/preview-rps-01/administration/preferences",
+      "scenario": "06"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:42083/api/projects/preview-rps-01/administration/preferences",
+      "scenario": "06"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:42083/api/projects/preview-rps-01/administration/preferences",
+      "scenario": "06"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:42083/api/projects/preview-rps-01/administration/preferences",
+      "scenario": "06"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:42083/api/projects/preview-rps-01/administration/preferences",
+      "scenario": "06"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:42083/api/projects/preview-rps-01/administration/preferences",
+      "scenario": "06"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:42083/api/projects/preview-rps-01/administration/preferences",
+      "scenario": "06"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:42083/api/projects/preview-rps-01/administration/preferences",
+      "scenario": "06"
+    }
+  ],
+  "otherWrites": [
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:42083/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "scenario": "02",
+      "body": {
+        "length": 7823,
+        "secretKeys": [],
+        "preview": "{\"revision\":2,\"columns\":[{\"field_id\":\"activity.id\",\"visible\":true,\"order\":0,\"label\":\"Activity ID\",\"width\":56,\"alignment\":\"start\",\"pinned\":false,\"frozen\":false},{\"field_id\":\"activity.name\",\"visible\":true,\"order\":1,\"label\":\"Activity Name\",\"width\":172,\"alignment\":\"start\",\"pinned\":false,\"frozen\":false},{\"field_id\":\"activity.planned_duration\",\"visible\":true,\"order\":2,\"label\":\"Original Duration\",\"width\""
+      }
+    },
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:42083/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "scenario": "03",
+      "body": {
+        "length": 7823,
+        "secretKeys": [],
+        "preview": "{\"revision\":3,\"columns\":[{\"field_id\":\"activity.id\",\"visible\":true,\"order\":0,\"label\":\"Activity ID\",\"width\":56,\"alignment\":\"start\",\"pinned\":false,\"frozen\":false},{\"field_id\":\"activity.name\",\"visible\":true,\"order\":1,\"label\":\"Activity Name\",\"width\":172,\"alignment\":\"start\",\"pinned\":false,\"frozen\":false},{\"field_id\":\"activity.planned_duration\",\"visible\":true,\"order\":2,\"label\":\"Original Duration\",\"width\""
+      }
+    },
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:42083/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "scenario": "03",
+      "body": {
+        "length": 7823,
+        "secretKeys": [],
+        "preview": "{\"revision\":4,\"columns\":[{\"field_id\":\"activity.id\",\"visible\":true,\"order\":0,\"label\":\"Activity ID\",\"width\":56,\"alignment\":\"start\",\"pinned\":false,\"frozen\":false},{\"field_id\":\"activity.name\",\"visible\":true,\"order\":1,\"label\":\"Activity Name\",\"width\":172,\"alignment\":\"start\",\"pinned\":false,\"frozen\":false},{\"field_id\":\"activity.planned_duration\",\"visible\":true,\"order\":2,\"label\":\"Original Duration\",\"width\""
+      }
+    },
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:42083/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "scenario": "04",
+      "body": {
+        "length": 7823,
+        "secretKeys": [],
+        "preview": "{\"revision\":5,\"columns\":[{\"field_id\":\"activity.id\",\"visible\":true,\"order\":0,\"label\":\"Activity ID\",\"width\":56,\"alignment\":\"start\",\"pinned\":false,\"frozen\":false},{\"field_id\":\"activity.name\",\"visible\":true,\"order\":1,\"label\":\"Activity Name\",\"width\":172,\"alignment\":\"start\",\"pinned\":false,\"frozen\":false},{\"field_id\":\"activity.planned_duration\",\"visible\":true,\"order\":2,\"label\":\"Original Duration\",\"width\""
+      }
+    },
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:42083/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "scenario": "05",
+      "body": {
+        "length": 7823,
+        "secretKeys": [],
+        "preview": "{\"revision\":6,\"columns\":[{\"field_id\":\"activity.id\",\"visible\":true,\"order\":0,\"label\":\"Activity ID\",\"width\":56,\"alignment\":\"start\",\"pinned\":false,\"frozen\":false},{\"field_id\":\"activity.name\",\"visible\":true,\"order\":1,\"label\":\"Activity Name\",\"width\":172,\"alignment\":\"start\",\"pinned\":false,\"frozen\":false},{\"field_id\":\"activity.planned_duration\",\"visible\":true,\"order\":2,\"label\":\"Original Duration\",\"width\""
+      }
+    },
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:42083/api/projects/preview-rps-01/p6/activities",
+      "scenario": "05",
+      "body": {
+        "length": 382,
+        "secretKeys": [],
+        "preview": "{\"contract_version\":\"p6-activity-master-api.v1\",\"activity_id\":\"ADM004O-GUIDED\",\"name\":\"Guided start\",\"duration_value\":3,\"duration_unit\":\"working-day\",\"wbs_id\":\"WBS-RPS-ROOT\",\"activity_type\":\"Task Dependent\",\"status\":\"Not Started\",\"status_code\":\"Planned\",\"percent_complete_type\":\"DURATION\",\"duration_type\":\"Fixed Duration & Units\",\"cost_account_id\":null,\"leveling_priority\":\"Normal\"}"
+      }
+    },
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:42083/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "scenario": "06",
+      "body": {
+        "length": 7823,
+        "secretKeys": [],
+        "preview": "{\"revision\":7,\"columns\":[{\"field_id\":\"activity.id\",\"visible\":true,\"order\":0,\"label\":\"Activity ID\",\"width\":56,\"alignment\":\"start\",\"pinned\":false,\"frozen\":false},{\"field_id\":\"activity.name\",\"visible\":true,\"order\":1,\"label\":\"Activity Name\",\"width\":172,\"alignment\":\"start\",\"pinned\":false,\"frozen\":false},{\"field_id\":\"activity.planned_duration\",\"visible\":true,\"order\":2,\"label\":\"Original Duration\",\"width\""
+      }
+    },
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:42083/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "scenario": "06",
+      "body": {
+        "length": 7823,
+        "secretKeys": [],
+        "preview": "{\"revision\":8,\"columns\":[{\"field_id\":\"activity.id\",\"visible\":true,\"order\":0,\"label\":\"Activity ID\",\"width\":56,\"alignment\":\"start\",\"pinned\":false,\"frozen\":false},{\"field_id\":\"activity.name\",\"visible\":true,\"order\":1,\"label\":\"Activity Name\",\"width\":172,\"alignment\":\"start\",\"pinned\":false,\"frozen\":false},{\"field_id\":\"activity.planned_duration\",\"visible\":true,\"order\":2,\"label\":\"Original Duration\",\"width\""
+      }
+    },
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:42083/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "scenario": "06",
+      "body": {
+        "length": 7823,
+        "secretKeys": [],
+        "preview": "{\"revision\":9,\"columns\":[{\"field_id\":\"activity.id\",\"visible\":true,\"order\":0,\"label\":\"Activity ID\",\"width\":56,\"alignment\":\"start\",\"pinned\":false,\"frozen\":false},{\"field_id\":\"activity.name\",\"visible\":true,\"order\":1,\"label\":\"Activity Name\",\"width\":172,\"alignment\":\"start\",\"pinned\":false,\"frozen\":false},{\"field_id\":\"activity.planned_duration\",\"visible\":true,\"order\":2,\"label\":\"Original Duration\",\"width\""
+      }
+    }
+  ],
+  "sessionWrites": [
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:42083/api/projects/preview-rps-01/open",
+      "scenario": null
+    },
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:42083/api/projects/preview-rps-01/open",
+      "scenario": "06"
+    },
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:42083/api/projects/preview-rps-01/open",
+      "scenario": "06"
+    },
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:42083/api/projects/preview-rps-01/open",
+      "scenario": "06"
+    }
+  ],
+  "rawApiFailures": [],
+  "claimedApiFailures": [],
+  "unclaimedApiFailures": [],
+  "noiseAttribution": {
+    "claimed": 0,
+    "unclaimed": 0,
+    "unusedClaims": 0
+  },
+  "status": "passed",
+  "passed": 6,
+  "failed": 0,
+  "finishedAt": "2026-12-25T06:23:44.849Z"
+}
