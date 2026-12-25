@@ -1,0 +1,31 @@
+{
+  "contract": "cubi-dialog-open-state-v26.v1",
+  "status": "harness-error",
+  "error": "ASSERTION_FAILED: dialog.resource-codes: no element bound to the command",
+  "baseUrl": "http://127.0.0.1:35489",
+  "gitHead": "a377b993a972a1fd2213114a4aa847e39ffdae6e",
+  "testedCodeSha": "a377b993a972a1fd2213114a4aa847e39ffdae6e",
+  "appsWebStatusAtCapture": [],
+  "scenarios": [
+    {
+      "error": "ASSERTION_FAILED: dialog.resource-codes: no element bound to the command",
+      "id": "1",
+      "name": "each of the eight windows opens from its command and settles on its own read",
+      "status": "fail",
+      "at": "2026-12-25T07:39:40.600Z"
+    }
+  ],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": [],
+  "apiWrites": [
+    {
+      "method": "POST",
+      "url": "/preview/login"
+    },
+    {
+      "method": "POST",
+      "url": "/api/projects/preview-rps-01/open"
+    }
+  ]
+}
