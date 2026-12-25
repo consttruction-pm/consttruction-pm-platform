@@ -1,17 +1,16 @@
 /* ==========================================================================
    CUBI identity — environment screens
-   Enterprise Portfolio, Scenario Studio and Reports are bound to the CUBI reads collected
-   in docs/design/CUBI_IDENTITY_DATA_BINDING_MAP_2026-12-23.md and take their model from
-   ./source.js. The assistant still reads the labelled design sample until its own binding
-   lands; Settings and the design-system gallery are authored pages and stay on the sample
-   module.
+   All four environments — Enterprise Portfolio, Scenario Studio, Reports and the AI
+   Assistant — are bound to the CUBI reads collected in
+   docs/design/CUBI_IDENTITY_DATA_BINDING_MAP_2026-12-23.md and take their model from
+   ./source.js. Settings and the design-system gallery are authored pages and stay on
+   the sample module.
    ========================================================================== */
 
-import { t, tr, fmtNum, fmtDate, fmtDateShort, pct } from "./i18n.js";
-import { activities } from "./data.js";
+import { t, tr, fmtNum, fmtDate, pct } from "./i18n.js";
 import {
   portfolioView, portfolioSectionsFor, scenarioView, scenarioSections, scenarioAction,
-  reportsView, reportsSections, reportsAction,
+  reportsView, reportsSections, reportsAction, assistantView, assistantSections,
 } from "./source.js";
 import { lineChart, groupedBar, sparkline, stackedStatusBar } from "./charts.js";
 import { esc, icon, statusBadge, healthBadge } from "./screens-core.js";
@@ -21,15 +20,15 @@ import { esc, icon, statusBadge, healthBadge } from "./screens-core.js";
 /* One section frame for every data state a bound screen can be in: the read is
    running, it answered, it answered with nothing, or the platform refused it and
    gave a code. A refusal never silently degrades into a number or a sample row. */
-function dataState(L, section, { emptyKey, vars = {}, skeleton = 3, compact = false } = {}) {
+function dataState(L, section, { emptyKey, vars = {}, skeleton = 3, compact = false, retryAction = "source-retry" } = {}) {
   if (!section || section.state === "ready") return null;
   if (section.state === "loading") {
     const row = `<span class="skeleton" style="display:block;height:${compact ? 13 : 20}px;margin-block:4px"></span>`;
     return `<div aria-busy="true">${Array.from({ length: skeleton }, () => row).join("")}</div>`;
   }
   if (section.state === "blocked") {
-    const retry = section.retryable
-      ? `<button class="btn btn--sm" type="button" data-action="source-retry">${icon("redo", "icon-xs")}${esc(t(L, "state.retry"))}</button>`
+    const retry = section.retryable && retryAction
+      ? `<button class="btn btn--sm" type="button" data-action="${esc(retryAction)}">${icon("redo", "icon-xs")}${esc(t(L, "state.retry"))}</button>`
       : "";
     return `<div class="state-box">
       <span class="state-box__icon">${icon("alert", "icon-sm")}</span>
@@ -669,162 +668,324 @@ export function renderReports(state) {
 
 /* ============================== AI Assistant ============================== */
 
-function assistantThread(state) {
-  const L = state.lang;
-  const asked = state.assistant.asked || t(L, "ai.userQ");
-  const evidence = [
-    ["A220", tr(L, activities.find((a) => a.id === "A220").name), "2026-12-11", "0"],
-    ["A230", tr(L, activities.find((a) => a.id === "A230").name), "2027-01-08", "0"],
-    ["A240", tr(L, activities.find((a) => a.id === "A240").name), "2027-03-05", "0"],
-    ["A300", tr(L, activities.find((a) => a.id === "A300").name), "2027-01-22", "5"],
-  ];
-  const cite = (id) => `<button type="button" class="citation" data-action="open-details" data-id="${id}">${icon("cite", "icon-xs")}${id}</button>`;
+/* Bound to three reads and one ledger, all served: `workbench/context` names the session, what it
+   may do, and the studios the workbench actually mounts; `workbench/command` turns a typed sentence
+   into a plan, including the refusal when no studio owns the intent; `ai/assistant/turn` answers the
+   same sentence as conversation — and on this preview refuses in its own words, because the runtime
+   that serves the witness never sets CUBI_AI_ENABLED; `ai/actions/proposals` is the runtime's own
+   ledger. The prototype's evidence table, sources panel, guardrail list and three threads were
+   authored copy with no route behind them, so they are gone; a thread here is only what this
+   document actually sent and what the platform actually answered. */
 
-  return `
-    <div class="msg msg--user">
-      <div class="msg__meta"><span>${esc(t(L, "common.open"))} · 09:38</span></div>
-      <div class="msg__bubble">${esc(asked)}</div>
-    </div>
-
-    <div class="msg msg--ai">
-      <div class="msg__meta"><span class="ai-mark" style="width:16px;height:16px;border-radius:4px;font-size:8px">C</span>${esc(t(L, "ai.name"))} · ${esc(t(L, "ai.verified"))} · 09:38</div>
-      <div class="msg__bubble">
-        <p>${esc(t(L, "ai.answerLead"))}</p>
-
-        <div class="answer-section">
-          <div class="answer-section__label">${esc(t(L, "ai.finding"))}</div>
-          <p>${esc(t(L, "ai.findingText"))}</p>
-        </div>
-
-        <div class="answer-section">
-          <div class="answer-section__label">${esc(t(L, "ai.evidence"))}</div>
-          <table class="evidence-table">
-            <thead><tr><th>ID</th><th>${esc(t(L, "common.name"))}</th><th>${esc(t(L, "common.finish"))}</th><th>${esc(t(L, "common.float"))}</th></tr></thead>
-            <tbody>${evidence.map(([id, name, finish, float]) => `<tr><td>${cite(id)}</td><td class="truncate" style="max-width:120px">${esc(name)}</td><td>${esc(fmtDateShort(L, finish))}</td><td>${float}</td></tr>`).join("")}</tbody>
-          </table>
-        </div>
-
-        <div class="answer-section">
-          <div class="answer-section__label">${esc(t(L, "ai.inference"))}</div>
-          <p>${esc(t(L, "ai.inferenceText"))}</p>
-        </div>
-
-        <div class="answer-section">
-          <div class="answer-section__label">${esc(t(L, "ai.recommendation"))}</div>
-          <p>${esc(t(L, "ai.recommendationText"))}</p>
-        </div>
-
-        <div class="uncertainty">${icon("alert", "icon-xs")}<span>${esc(t(L, "ai.uncertainty"))}</span></div>
-
-        <div class="tool-trace">
-          <span class="tool-trace__item">${icon("check")}${esc(t(L, "ai.tools"))}</span>
-          <span class="tool-trace__item">${icon("cite")}${esc(t(L, "ai.sourcesCount", { n: 3 }))}</span>
-        </div>
-
-        <div class="action-proposal">
-          <div class="action-proposal__head">${icon("spark", "icon-xs")}${esc(t(L, "ai.proposal"))} · ${esc(t(L, "ai.proposalType"))}</div>
-          <div class="action-proposal__body"><div class="t">${esc(t(L, "ai.proposalTitle"))}</div><div class="s">${esc(t(L, "ai.proposalBody"))}</div></div>
-          <div class="action-proposal__foot">
-            <button class="btn btn--sm btn--primary" type="button" data-action="ai-review">${esc(t(L, "ai.review"))}</button>
-            <button class="btn btn--sm btn--ghost" type="button" data-action="ai-dismiss">${esc(t(L, "ai.dismiss"))}</button>
-          </div>
-        </div>
-      </div>
-      <div class="msg__meta">${esc(t(L, "ai.permission"))}</div>
-    </div>`;
+function aiFlag(L, value) {
+  if (value === true) return t(L, "common.yes");
+  if (value === false) return t(L, "common.no");
+  return "—";
 }
 
-function assistantComposer(state) {
-  const L = state.lang;
+/* A served list prints as served strings: the value is the title, so a truncated chip never becomes
+   the claim. */
+function aiChips(items) {
+  return `<div class="row row--wrap" style="gap:6px">${(items || []).map((value) => `<span class="badge badge--neutral mono" title="${esc(String(value))}">${esc(String(value))}</span>`).join("")}</div>`;
+}
+
+function aiPair(L, label, value) {
+  return `<span class="tool-trace__item mono">${esc(label)}: <span data-served="${esc(value == null ? "" : String(value))}">${esc(value == null || value === "" ? "—" : String(value))}</span></span>`;
+}
+
+function assistantStudios(L, view, frame) {
+  return `<section class="card" data-ai-section="studios">
+    <div class="card__head">
+      <h2 class="card__title">${icon("network", "icon-sm")}${esc(t(L, "ai.studios"))}</h2>
+      <span class="caps-label">${esc(t(L, "ai.studiosSub", { contract: view.contract || "—" }))}</span>
+    </div>
+    <div class="card__body">
+      ${frame || `<div class="dt-wrap" style="max-height:none">
+        <table class="dt">
+          <thead><tr>
+            <th>${esc(t(L, "ai.studioCol"))}</th><th>${esc(t(L, "ai.intent"))}</th><th>${esc(t(L, "ai.capability"))}</th>
+            <th>${esc(t(L, "ai.serviceCol"))}</th><th>${esc(t(L, "ai.openCol"))}</th><th>${esc(t(L, "ai.executeCol"))}</th>
+            <th>${esc(t(L, "ai.helpCol"))}</th>
+          </tr></thead>
+          <tbody>${view.studios.map((studio) => `<tr>
+            <td class="mono" title="${esc(studio.id || "")}">${esc(studio.id || "—")}</td>
+            <td class="mono" title="${esc(studio.intent || "")}">${esc(studio.intent || "—")}</td>
+            <td><span class="badge badge--outline mono" title="${esc(studio.status || "")}">${esc(studio.status || "—")}</span></td>
+            <td class="truncate" style="max-width:190px" title="${esc(studio.service || "")}">${esc(studio.service || "—")}</td>
+            <td>${aiFlag(L, studio.canOpen)}</td>
+            <td>${aiFlag(L, studio.canExecute)}</td>
+            <td class="truncate" style="max-width:170px" title="${esc([studio.helpTopic, studio.helpStatus].filter(Boolean).join(" · "))}">${esc(studio.helpTopic || "—")}</td>
+          </tr>
+          ${studio.blockedReason ? `<tr><td colspan="7" class="tertiary" style="font-size:11px">${icon("alert", "icon-xs")}<span title="${esc(studio.blockedReason)}">${esc(studio.blockedReason)}</span></td></tr>` : ""}`).join("")}</tbody>
+        </table>
+      </div>`}
+    </div>
+  </section>`;
+}
+
+/* The plan is the command route's answer, printed as it answered: the studio it chose, the
+   capability status it carried, the refusal code when there is one, and its own reason sentence. */
+function assistantPlanCard(L, plan) {
+  const lists = [
+    [t(L, "ai.missing"), plan.missingInputs],
+    [t(L, "ai.assumptions"), plan.assumptions],
+    [t(L, "ai.calculated"), plan.calculated],
+    [t(L, "ai.recommendations"), plan.recommendations],
+    [t(L, "ai.constraints"), plan.constraints],
+  ].filter(([, items]) => (items || []).length);
+  return `<div class="msg msg--ai">
+    <div class="msg__meta"><span class="ai-mark" style="width:16px;height:16px;border-radius:4px;font-size:8px">C</span>${esc(t(L, "ai.planName"))} · <span class="mono">${esc(plan.correlationId || "—")}</span></div>
+    <div class="msg__bubble">
+      <div class="row row--wrap" style="gap:6px">
+        <span class="badge badge--outline mono" data-served="${esc(plan.intent || "")}">${esc(t(L, "ai.intent"))}: ${esc(plan.intent || "—")}</span>
+        <span class="badge badge--outline mono" data-served="${esc(plan.studio || "")}">${esc(t(L, "ai.studio"))}: ${esc(plan.studio || "—")}</span>
+        <span class="badge badge--neutral mono" data-served="${esc(plan.status || "")}">${esc(t(L, "ai.capability"))}: ${esc(plan.status || "—")}</span>
+        <span class="badge ${plan.refusal ? "badge--warning" : "badge--success"} mono" data-served="${esc(plan.refusal || "")}">${esc(t(L, "ai.refusal"))}: ${esc(plan.refusal || t(L, "ai.noRefusal"))}</span>
+      </div>
+      ${plan.reason ? `<div class="answer-section"><div class="answer-section__label">${esc(t(L, "ai.reason"))}</div><p title="${esc(plan.reason)}">${esc(plan.reason)}</p></div>` : ""}
+      ${(plan.questions || []).map((question) => `<div class="answer-section">
+        <div class="answer-section__label">${esc(t(L, "ai.question"))}${question.id ? ` · ${esc(question.id)}` : ""}</div>
+        <p>${esc(question.prompt || "")}</p>
+        ${(question.options || []).length ? `<div class="quick-prompts">${question.options.map((option) => `<button type="button" class="quick-prompt" data-action="ai-question" data-text="${esc(option.label || "")}" title="${esc(option.value || "")}">${esc(option.label || "")}</button>`).join("")}</div>` : ""}
+        ${question.allowUnknown ? `<div class="uncertainty">${icon("info", "icon-xs")}<span>${esc(t(L, "ai.allowUnknown"))}</span></div>` : ""}
+      </div>`).join("")}
+      ${(plan.facts || []).length ? `<div class="answer-section"><div class="answer-section__label">${esc(t(L, "ai.facts"))}</div>${aiChips(plan.facts)}</div>` : ""}
+      ${lists.map(([label, items]) => `<div class="answer-section"><div class="answer-section__label">${esc(label)}</div>${aiChips(items)}</div>`).join("")}
+      <div class="tool-trace">
+        <span class="tool-trace__item">${icon("check")}${esc(t(L, "ai.openCol"))}: ${aiFlag(L, plan.canOpen)}</span>
+        <span class="tool-trace__item">${icon("cite")}${esc(t(L, "ai.executeCol"))}: ${aiFlag(L, plan.canExecute)}</span>
+      </div>
+      <div class="msg__meta"><span>${esc(t(L, "ai.objective"))}: ${esc(plan.objective || "—")}</span><span>${esc(t(L, "ai.evidenceCol"))}: ${esc(plan.evidence || "—")}</span><span>${esc(t(L, "ai.contract"))}: ${esc(plan.contract || "—")}</span><span>${esc(t(L, "ai.resolved"))}: ${esc(plan.resolvedAt || "—")}</span></div>
+    </div>
+  </div>`;
+}
+
+function assistantTurnCard(L, turn) {
+  return `<div class="msg msg--ai">
+    <div class="msg__meta"><span class="ai-mark" style="width:16px;height:16px;border-radius:4px;font-size:8px">C</span>${esc(t(L, "ai.turnName"))} · <span class="mono">${esc(turn.kind || "—")}</span></div>
+    <div class="msg__bubble">
+      ${turn.message ? `<p title="${esc(turn.message)}">${esc(turn.message)}</p>` : ""}
+      <div class="tool-trace">
+        ${aiPair(L, t(L, "ai.code"), turn.code || t(L, "ai.noRefusal"))}
+        ${aiPair(L, t(L, "ai.language"), turn.language)}
+        ${aiPair(L, t(L, "ai.contract"), turn.contract)}
+      </div>
+      ${turn.proposal ? `<div class="action-proposal">
+        <div class="action-proposal__head">${icon("spark", "icon-xs")}${esc(t(L, "ai.proposalFromTurn"))} · ${esc(turn.proposal.status || "—")}</div>
+        <div class="action-proposal__body"><div class="t mono" title="${esc(turn.proposal.toolName || "")}">${esc(turn.proposal.toolName || "—")}</div><div class="s" title="${esc(turn.proposal.action || "")}">${esc(turn.proposal.action || "—")}</div></div>
+        <div class="action-proposal__foot"><span class="mono">${esc(t(L, "ai.approvalCol"))}: ${aiFlag(L, turn.proposal.requiresHumanApproval)}</span></div>
+      </div>` : ""}
+    </div>
+  </div>`;
+}
+
+/* An exchange prints the two answers it got. Where one is missing, the frame is built from that
+   exchange's own error — an older refusal is not repainted from whatever the newest read did — and
+   only the newest one offers to be asked again, because `ai-retry` re-sends the last sentence. */
+function assistantExchange(L, sections, exchange, isLast) {
+  const planFrame = exchange.plan
+    ? null
+    : dataState(L, exchange.planError ? assistantErrorSection(exchange.planError) : sections.plan, {
+      emptyKey: "ai.planEmpty", skeleton: 2, compact: true, retryAction: isLast ? "ai-retry" : null,
+    });
+  const turnFrame = exchange.turn
+    ? null
+    : dataState(L, exchange.turnError ? assistantErrorSection(exchange.turnError) : sections.turn, {
+      emptyKey: "ai.turnEmpty", skeleton: 2, compact: true, retryAction: isLast ? "ai-retry" : null,
+    });
+  return `
+    <div class="msg msg--user">
+      <div class="msg__meta"><span>${esc(t(L, "ai.asked"))} · <span class="mono">${esc(exchange.locale || "")}</span></span>${exchange.resolvedAt ? `<span class="mono">${esc(exchange.resolvedAt)}</span>` : ""}</div>
+      <div class="msg__bubble">${esc(exchange.asked)}</div>
+    </div>
+    <div data-ai-section="plan">${planFrame || assistantPlanCard(L, exchange.plan)}</div>
+    <div data-ai-section="turn">${turnFrame || assistantTurnCard(L, exchange.turn)}</div>`;
+}
+
+/* The shape `dataState` reads, from an error the transport carried for one exchange. */
+function assistantErrorSection(error) {
+  return {
+    state: "blocked",
+    code: (error && error.code) || "SOURCE_UNREACHABLE",
+    retryable: Boolean(error && error.retryable),
+  };
+}
+
+function assistantThread(L, view, sections) {
+  const thread = view.thread || [];
+  if (!thread.length) {
+    return `<div class="msg msg--ai">
+      <div class="msg__meta"><span class="ai-mark" style="width:16px;height:16px;border-radius:4px;font-size:8px">C</span>${esc(t(L, "ai.name"))}</div>
+      <div class="msg__bubble"><p>${esc(t(L, "ai.noThread"))}</p></div>
+    </div>
+    <div data-ai-section="plan">${dataState(L, sections.plan, { emptyKey: "ai.planEmpty", skeleton: 2, compact: true })}</div>
+    <div data-ai-section="turn">${dataState(L, sections.turn, { emptyKey: "ai.turnEmpty", skeleton: 2, compact: true, retryAction: "ai-retry" })}</div>`;
+  }
+  return thread.map((exchange, index) => assistantExchange(L, sections, exchange, index === thread.length - 1)).join("");
+}
+
+function assistantComposer(L, view) {
+  const permissions = view.permissions || {};
   return `<div class="composer">
     <form data-action="ai-submit">
       <div class="composer__box">
         <label class="sr-only" for="ai-input">${esc(t(L, "ai.ask"))}</label>
         <textarea id="ai-input" data-role="ai-input" placeholder="${esc(t(L, "ai.ask"))}" aria-label="${esc(t(L, "ai.ask"))}"></textarea>
         <div class="composer__bar">
-          <button class="icon-btn" type="button" style="width:24px;height:24px" aria-label="${esc(t(L, "ai.attach"))}" data-action="demo-toast" data-msg="attach">${icon("paperclip", "icon-xs")}</button>
-          <span class="composer__hint">${esc(t(L, "ai.disclaimer"))}</span>
-          <button class="btn btn--sm btn--primary" type="submit" style="height:26px">${icon("send", "icon-xs")}${esc(t(L, "ai.send"))}</button>
+          <span class="composer__hint">${esc(view.running ? t(L, "ai.running") : t(L, "ai.disclaimer"))}</span>
+          <button class="btn btn--sm btn--primary" type="submit" style="height:26px" ${view.running ? "disabled" : ""}>${icon("send", "icon-xs")}${esc(t(L, "ai.send"))}</button>
         </div>
       </div>
     </form>
-    <div class="quick-prompts" style="padding:6px 0 0">
-      ${["ai.quick1", "ai.quick2", "ai.quick3"].map((k, i) => `<button type="button" class="quick-prompt" data-action="ai-prompt" data-prompt="${esc(t(L, k))}" data-key="${k}">${esc(t(L, k))}</button>`).join("")}
-    </div>
+    <div class="context-note" style="margin-top:6px">${icon("lock", "icon-sm")}<span>${esc(t(L, "ai.scopeLine", {
+      project: view.projectId || "—",
+      environment: view.environment || "—",
+      propose: aiFlag(L, permissions.canPropose),
+      read: aiFlag(L, permissions.canRead),
+    }))}</span></div>
   </div>`;
 }
 
-function assistantHead(state, { compact = false } = {}) {
+function assistantHead(state, view, { compact = false } = {}) {
   const L = state.lang;
+  const actor = view.actor;
+  const permissions = view.permissions || {};
   return `<div class="assistant-head">
     <span class="ai-mark" aria-hidden="true">C</span>
     <div class="assistant-head__id">
-      <div class="n">${esc(t(L, "ai.name"))} <span class="badge badge--success">${esc(t(L, "ai.verified"))}</span></div>
-      <div class="s">${esc(t(L, "ai.contextProject"))} · ${esc(t(L, "ai.role"))}</div>
+      <div class="n">${esc(t(L, "ai.name"))} <span class="badge badge--outline mono">${esc(view.environment || "—")}</span></div>
+      <div class="s mono" data-served="${esc(actor ? actor.userId : "")}">${esc(actor ? `${actor.userId}${(actor.roles || []).length ? ` · ${actor.roles.join(", ")}` : ""}` : t(L, "state.loading"))}</div>
     </div>
     ${compact ? "" : `<button class="icon-btn" type="button" aria-label="${esc(t(L, "ai.compact"))}" data-action="ai-compact" title="${esc(t(L, "ai.compact"))}">${icon("minimize", "icon-sm")}</button>`}
     <button class="icon-btn" type="button" aria-label="${esc(t(L, "ai.expanded"))}" data-action="open-assistant-page" title="${esc(t(L, "ai.expanded"))}">${icon("maximize", "icon-sm")}</button>
     <button class="icon-btn" type="button" aria-label="${esc(t(L, "common.close"))}" data-action="close-assistant">${icon("close", "icon-sm")}</button>
   </div>
   <div class="assistant-context">
-    <span class="context-pill">${icon("network", "icon-xs")}${esc(t(L, "ai.contextProject"))}</span>
-    <span class="context-pill">${icon("table", "icon-xs")}${esc(t(L, "ai.contextSelection"))}</span>
-    <span class="context-pill">${icon("calendar", "icon-xs")}${esc(t(L, "ai.contextData"))}</span>
+    <span class="context-pill">${icon("network", "icon-xs")}<span class="mono">${esc(view.projectId || "—")}</span></span>
+    <span class="context-pill">${icon("table", "icon-xs")}${esc(t(L, "ai.revisionValue", { n: view.projectRevision == null ? "—" : String(view.projectRevision) }))}</span>
+    <span class="context-pill">${icon("calendar", "icon-xs")}${esc(t(L, "ai.dataDateValue", { date: view.dataDate || "—" }))}</span>
+    <span class="context-pill">${icon("lock", "icon-xs")}${esc(t(L, "ai.proposeValue", { value: aiFlag(L, permissions.canPropose) }))}</span>
   </div>`;
+}
+
+function assistantLedger(L, view, frame) {
+  return `<section class="card" data-ai-section="proposals">
+    <div class="card__head">
+      <h2 class="card__title">${icon("doc", "icon-sm")}${esc(t(L, "ai.ledger"))}</h2>
+      <span class="caps-label mono">${esc(view.runtimeContract || "—")}</span>
+    </div>
+    <div class="card__body">
+      ${frame || `<div class="dt-wrap" style="max-height:none">
+        <table class="dt">
+          <thead><tr>
+            <th>${esc(t(L, "ai.proposalCol"))}</th><th>${esc(t(L, "ai.toolCol"))}</th><th>${esc(t(L, "ai.actionCol"))}</th>
+            <th>${esc(t(L, "common.status"))}</th><th>${esc(t(L, "ai.approvalCol"))}</th><th>${esc(t(L, "ai.requestedBy"))}</th>
+            <th>${esc(t(L, "ai.decidedBy"))}</th><th>${esc(t(L, "ai.staleCol"))}</th>
+          </tr></thead>
+          <tbody>${view.proposals.map((row) => `<tr>
+            <td class="mono" title="${esc(row.proposalId || "")}">${esc(row.proposalId || "—")}</td>
+            <td class="mono truncate" style="max-width:140px" title="${esc(row.toolName || "")}">${esc(row.toolName || "—")}</td>
+            <td class="truncate" style="max-width:150px" title="${esc(row.action || "")}">${esc(row.action || "—")}</td>
+            <td><span class="badge badge--outline mono" title="${esc(row.status || "")}">${esc(row.status || "—")}</span></td>
+            <td>${aiFlag(L, row.requiresHumanApproval)}</td>
+            <td class="mono" title="${esc(row.requestedBy || "")}">${esc(row.requestedBy || "—")}</td>
+            <td class="mono" title="${esc(row.decidedBy || "—")}">${esc(row.decidedBy || "—")}</td>
+            <td>${aiFlag(L, row.isStale)}</td>
+          </tr>`).join("")}</tbody>
+        </table>
+      </div>`}
+      ${!frame && !view.proposals.length ? `<p class="tertiary" style="font-size:11px;margin-top:8px">${esc(t(L, "ai.ledgerNote"))}</p>` : ""}
+    </div>
+  </section>`;
+}
+
+function assistantSurface(L, view, frame) {
+  const rows = [
+    [t(L, "ai.projectCol"), view.projectId],
+    [t(L, "common.name"), view.projectName],
+    [t(L, "common.status"), view.projectStatus],
+    [t(L, "ai.calendarCol"), view.dateSystem],
+    [t(L, "rep.revision"), view.projectRevision],
+    [t(L, "rep.dataDate"), view.dataDate],
+    [t(L, "ai.environment"), view.environment],
+    [t(L, "ai.contract"), view.contract],
+    [t(L, "ai.turnContract"), view.turnContract],
+    [t(L, "ai.runtimeContract"), view.runtimeContract],
+    [t(L, "ai.rolesCol"), (view.actor && view.actor.roles || []).join(", ")],
+    [t(L, "ai.readCol"), aiFlag(L, view.permissions && view.permissions.canRead)],
+    [t(L, "ai.proposeCol"), aiFlag(L, view.permissions && view.permissions.canPropose)],
+    [t(L, "ai.studioCount"), String((view.studios || []).length)],
+    [t(L, "ai.correlation"), view.lastCorrelationId],
+  ];
+  return `<section class="card" data-ai-section="head">
+    <div class="card__head">
+      <h2 class="card__title">${icon("spark", "icon-sm")}${esc(t(L, "ai.surface"))}</h2>
+      <span class="caps-label">${esc(t(L, "ai.surfaceSub"))}</span>
+    </div>
+    <div class="card__body">
+      ${frame || `<dl class="report-meta">${rows.map(([key, value]) => `<div><dt>${esc(key)}</dt><dd class="mono" data-served="${esc(value == null ? "" : String(value))}" title="${esc(value == null ? "" : String(value))}">${esc(value == null || value === "" ? "—" : String(value))}</dd></div>`).join("")}</dl>`}
+      ${view.proposalsError ? `<p class="mono" style="font-size:11px;margin-top:8px">${esc(view.proposalsError)}</p>` : ""}
+    </div>
+  </section>`;
 }
 
 export function renderAssistantDrawer(state) {
   const L = state.lang;
+  const view = assistantView();
+  const sections = assistantSections();
+  const headFrame = dataState(L, sections.head, { emptyKey: "ai.surface", skeleton: 3, compact: true });
+  const thread = headFrame ? "" : assistantThread(L, view, sections);
   return `<div class="overlay is-visible" data-action="close-assistant"></div>
   <aside class="drawer is-open assistant-panel" role="dialog" aria-modal="true" aria-labelledby="ai-title" style="width:min(${state.assistant.compact ? "360px" : "404px"},94vw)">
-    <div id="ai-title">${assistantHead(state, { compact: state.assistant.compact })}</div>
-    <div class="assistant-thread" id="ai-thread">${assistantThread(state)}</div>
-    ${assistantComposer(state)}
+    <div id="ai-title">${headFrame || assistantHead(state, view, { compact: state.assistant.compact })}</div>
+    <div class="assistant-thread" id="ai-thread">${headFrame ? `<div data-ai-section="plan">${dataState(L, sections.plan, { emptyKey: "ai.planEmpty", skeleton: 2, compact: true })}</div><div data-ai-section="turn">${dataState(L, sections.turn, { emptyKey: "ai.turnEmpty", skeleton: 2, compact: true, retryAction: "ai-retry" })}</div>` : thread}</div>
+    ${headFrame ? "" : assistantComposer(L, view)}
   </aside>`;
 }
 
 export function renderAssistantPage(state) {
   const L = state.lang;
+  const view = assistantView();
+  const sections = assistantSections();
+  const headFrame = dataState(L, sections.head, { emptyKey: "ai.surface", skeleton: 4 });
+  const studiosFrame = dataState(L, sections.studios, { emptyKey: "ai.studiosEmpty", skeleton: 4 });
+  const ledgerFrame = dataState(L, sections.proposals, { emptyKey: "ai.ledgerEmpty", skeleton: 2 });
+  const threadCount = (view.thread || []).length;
   return `<div class="page page--flush" style="height:100%;display:flex;flex-direction:column">
     <div class="page-head" style="padding:16px 18px 0;margin-bottom:12px">
       <div>
         <div class="caps-label page-head__eyebrow">${esc(t(L, "nav.ai"))}</div>
-        <h1 class="page-head__title">${esc(t(L, "ai.title"))}</h1>
+        <h1 class="page-head__title">${esc(t(L, "ai.title"))} <span class="badge badge--copper">${esc(t(L, "rep.liveBadge"))}</span></h1>
         <p class="page-head__sub">${esc(t(L, "ai.sub"))}</p>
       </div>
       <div class="page-head__actions">
-        <span class="badge badge--success">${esc(t(L, "ai.permission"))}</span>
-        <a class="btn btn--sm" href="#/engineering/activities">${icon("network", "icon-xs")}${esc(t(L, "ai.contextProject"))}</a>
+        <button class="btn btn--sm" type="button" data-action="source-retry" title="${esc(t(L, "state.retry"))}">${icon("redo", "icon-xs")}${esc(t(L, "ai.reload"))}</button>
+        <span class="badge badge--outline mono" title="${esc(view.contract || "")}">${esc(view.environment || "—")}</span>
       </div>
     </div>
     <div class="ai-workspace" style="flex:1;min-height:0;border-top:1px solid var(--cubi-border-subtle)">
-      <aside class="ai-threads" aria-label="${esc(t(L, "ai.threads"))}">
-        <button class="btn btn--sm btn--block" type="button" data-action="demo-toast" data-msg="thread">${icon("plus", "icon-xs")}${esc(t(L, "ai.newThread"))}</button>
-        <div class="caps-label" style="margin:10px 2px 4px">${esc(t(L, "ai.threads"))}</div>
-        <div class="ai-thread-item is-active"><div class="t">${esc(t(L, "ai.thread1"))}</div><div class="s">${esc(t(L, "ai.thread1Meta"))}</div></div>
-        <div class="ai-thread-item"><div class="t">${esc(t(L, "ai.thread2"))}</div><div class="s">${esc(t(L, "ai.thread2Meta"))}</div></div>
-        <div class="ai-thread-item"><div class="t">${esc(t(L, "ai.thread3"))}</div><div class="s">${esc(t(L, "ai.thread3Meta"))}</div></div>
-        <div style="margin-top:auto;padding-top:10px" class="context-note">${icon("lock", "icon-sm")}<span>${esc(t(L, "ai.readOnlyScope"))}</span></div>
+      <aside class="ai-threads" aria-label="${esc(t(L, "ai.exchanges"))}">
+        <div class="caps-label" style="margin:2px 2px 4px">${esc(t(L, "ai.exchanges"))}</div>
+        ${threadCount
+          ? view.thread.map((exchange, index) => `<div class="ai-thread-item${index === threadCount - 1 ? " is-active" : ""}">
+              <div class="t truncate" title="${esc(exchange.asked)}">${esc(exchange.asked)}</div>
+              <div class="s mono">${esc((exchange.plan && exchange.plan.correlationId) || "—")}</div>
+            </div>`).join("")
+          : `<div class="ai-thread-item"><div class="t">${esc(t(L, "ai.noThreadYet"))}</div><div class="s mono">${esc(view.projectId || "—")}</div></div>`}
+        <button class="btn btn--sm btn--block" type="button" data-action="ai-clear" ${threadCount ? "" : "disabled"} style="margin-top:8px">${icon("close", "icon-xs")}${esc(t(L, "ai.clearThread"))}</button>
+        <div style="margin-top:auto;padding-top:10px" class="context-note">${icon("lock", "icon-sm")}<span>${esc(t(L, "ai.noThreadApi"))}</span></div>
       </aside>
 
       <div class="ai-main">
-        ${assistantHead(state)}
-        <div class="assistant-thread">${assistantThread(state)}</div>
-        ${assistantComposer(state)}
+        ${headFrame || assistantHead(state, view)}
+        <div class="assistant-thread">${headFrame ? `<div data-ai-section="plan">${dataState(L, sections.plan, { emptyKey: "ai.planEmpty", skeleton: 2 })}</div><div data-ai-section="turn">${dataState(L, sections.turn, { emptyKey: "ai.turnEmpty", skeleton: 2, retryAction: "ai-retry" })}</div>` : assistantThread(L, view, sections)}</div>
+        ${headFrame ? "" : assistantComposer(L, view)}
       </div>
 
-      <aside class="ai-side" aria-label="${esc(t(L, "ai.sources"))}">
-        <h3>${esc(t(L, "ai.sources"))}</h3>
-        <div class="source-card"><div class="t">${icon("table", "icon-xs")}${esc(t(L, "common.activityName"))}</div><div class="s">${L === "fa" ? "۱۷ سطر خوانده شد · دادهٔ ۲۰ نوامبر" : "17 rows read · data date 20 Nov"}</div></div>
-        <div class="source-card"><div class="t">${icon("network", "icon-xs")}${esc(t(L, "common.relationships"))}</div><div class="s">${L === "fa" ? "۱۶ پیوند FS/SS" : "16 FS/SS links"}</div></div>
-        <div class="source-card"><div class="t">${icon("calendar", "icon-xs")}${esc(t(L, "eng.tabCalendars"))}</div><div class="s">${esc(t(L, "eng.workingDays"))}: ${L === "fa" ? "دوشنبه تا جمعه" : "Monday – Friday"}</div></div>
-        <div class="source-card"><div class="t">${icon("gantt", "icon-xs")}${esc(t(L, "eng.tabGantt"))}</div><div class="s">${esc(t(L, "gantt.criticalPath"))}: ${L === "fa" ? "۴ فعالیت" : "4 activities"}</div></div>
-        <h3 style="margin-top:16px">${esc(t(L, "ai.guardrails"))}</h3>
-        <div class="guardrail">${icon("check")}<span>${esc(t(L, "ai.guard1"))}</span></div>
-        <div class="guardrail">${icon("check")}<span>${esc(t(L, "ai.guard2"))}</span></div>
-        <div class="guardrail">${icon("check")}<span>${esc(t(L, "ai.guard3"))}</span></div>
-        <div class="guardrail">${icon("check")}<span>${esc(t(L, "ai.guard4"))}</span></div>
-        <div class="context-note" style="margin-top:12px">${icon("lock", "icon-sm")}<span>${esc(t(L, "ai.readOnlyScope"))}</span></div>
+      <aside class="ai-side" aria-label="${esc(t(L, "ai.surface"))}">
+        ${assistantSurface(L, view, headFrame)}
+        ${assistantStudios(L, view, studiosFrame)}
+        ${assistantLedger(L, view, ledgerFrame)}
       </aside>
     </div>
   </div>`;

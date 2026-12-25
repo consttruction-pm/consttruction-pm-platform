@@ -3154,19 +3154,21 @@ test("activity context menu exposes the reference commands, real ones enabled an
 
   /* The row-bound Assign children act on a target row, so when the menu is opened without
      one (keyboard invocation on an unselected grid) they are gated and say why (§3: an
-     unexplained inactive control is a defect). The dictionary and Roles rows are not row-
-     bound and stay live, and the parent remains openable like the desktop menu. */
+     unexplained inactive control is a defect). Row 97 moved Activity Codes into that group:
+     the door now runs tools.activity-codes, which selects the selected activity's Codes tab,
+     so it addresses a row exactly like its siblings and carries the same stated reason. Only
+     the Roles row is a window switch, and the parent remains openable like the desktop menu. */
   const noTargetAssign = workspaceMenuItems(
     { state, options: {} },
     { kind: "table-activity", anchor: {} as HTMLElement },
   ).find((item) => item.command === "edit.assign");
   assert.ok(noTargetAssign, "Edit > Assign is documented on the activity menu with no row target too");
   const noTargetByCommand = new Map((noTargetAssign?.children ?? []).map((child) => [child.command, child]));
-  for (const command of ["edit.assign.resources", "edit.assign.predecessors", "edit.assign.successors"]) {
+  for (const command of ["edit.assign.resources", "edit.assign.activity-codes", "edit.assign.predecessors", "edit.assign.successors"]) {
     assert.equal(noTargetByCommand.get(command)?.disabled, true, `${command} needs a target activity`);
     assert.ok(noTargetByCommand.get(command)?.reason, `${command} must state the gating condition`);
   }
-  for (const command of ["edit.assign.roles", "edit.assign.activity-codes"]) {
+  for (const command of ["edit.assign.roles"]) {
     assert.notEqual(noTargetByCommand.get(command)?.disabled, true, `${command} is a window, not a row action`);
   }
 
