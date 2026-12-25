@@ -144,6 +144,16 @@ const EXPECT = {
       // committed under docs/workspace/evidence/page-setup-v26-ci-51573673805/, and the row written from it by
       // scenario-register-row-sync.mjs --apply - so a witness that loses a leg turns this file red.
       "page-setup-v26": "19",
+      // CB-66c (Help's pair row, "Combine text fields" at pages.txt:23952-23957 = printed p.20 of Ch.11,
+      // "Then: Activity ID = Activity ID & Location"): this row is a re-score, not a new booking - global-change-v26 was already VERIFIED at 14 scenarios from run 50341009743,
+      // which HS-002 had harvested from a retained artifact rather than from a dispatch. The harness gained the
+      // pair-row leg (scenario 15: two operands paint, both are stored, and leaving the operator drops them), so
+      // the pin moved with it. This is the scenario count that green CI artifact stamped: run 51695123792 on
+      // 014971a8a - which is an ancestor of main - 15 pass / 0 fail, 0 exceptions / consoleErrors / apiFailures,
+      // 17 screenshots under docs/workspace/evidence/global-change-v26-ci-51695123792/, and the row written from
+      // it by scenario-register-row-sync.mjs --apply. Same rule as every pin here: a re-run that loses a leg
+      // turns this file red instead of leaving an unguarded claim.
+      "global-change-v26": "15",
     },
     partial: { "monitor-thresholds-v26": "docs/workspace/evidence/monitor-thresholds-v26-2026-12-16" },
     zeroScenario: ["activity-details-behavior-v26", "workspace-visual-acceptance-v26"],
