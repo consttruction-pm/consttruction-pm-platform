@@ -1,5 +1,5 @@
 {
-  "captured_at": "2026-12-25T06:33:11.182Z",
+  "captured_at": "2026-12-25T07:52:23.052Z",
   "owner_repo": "consttruction-pm/consttruction-pm-platform",
   "runs": {
     "49932219972": {
@@ -1135,6 +1135,15 @@
       "event": "workflow_dispatch",
       "created_at": "2026-12-25T05:27:54Z",
       "html_url": "https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/51731994377"
+    },
+    "51735996078": {
+      "name": "Line 5 browser witness (full-stack preview)",
+      "status": "completed",
+      "conclusion": "success",
+      "head_sha": "287c8796ef3b68d2697ac72eb602162257464486",
+      "event": "workflow_dispatch",
+      "created_at": "2026-12-25T06:00:10Z",
+      "html_url": "https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/51735996078"
     }
   }
 }

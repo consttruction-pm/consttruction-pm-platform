@@ -165,7 +165,11 @@ const EXPECT = {
       // re-earning a zero-scenario booking.
       "activity-details-behavior-v26": "10",
     },
-    partial: { "monitor-thresholds-v26": "docs/workspace/evidence/monitor-thresholds-v26-2026-12-16" },
+// HS-024: the row's PARTIAL is a decision, so its status stays PARTIAL, but its citation now follows the
+// sync's own booking - run 51735996078 on 287c8796e (a main ancestor), 15 pass / 0 fail, written back by
+// scenario-register-row-sync.mjs --apply, and the row's note carries the scope hold. Same rule as every
+// pin here: a re-run that loses a leg turns this file red instead of leaving an unguarded claim.
+    partial: { "monitor-thresholds-v26": "github-actions run 51735996078 (line5-browser-witness)" },
     zeroScenario: ["workspace-visual-acceptance-v26"],
     columns: 11,
   },
@@ -284,8 +288,13 @@ function census(t) {
       if (!r) { out.push("register: " + name + " is gone"); continue; }
       if (r[1] !== "PARTIAL") out.push("register " + name + ": status " + r[1] + ", expected PARTIAL");
       if (!r[5].startsWith(dir)) out.push("register " + name + ": evidence '" + r[5] + "' is not " + dir);
-      if (!/^\d+ scenarios, \d+ pass \/ \d+ fail$/.test(r[4])) out.push("register " + name + ": scenario summary '" + r[4] + "'");
-      if (r[4] !== r[2] + " scenarios, " + r[2] + " pass / " + r[3] + " fail") out.push("register " + name + ": summary disagrees with its counters");
+      // HS-024: the bucket holds both shapes the register now carries - the legacy prose summary of a
+      // hand-carried dir citation, and the booked tally the sync writes from a run citation.
+      const prose = /^\d+ scenarios, \d+ pass \/ \d+ fail$/.test(r[4]);
+      const tally = /^\d+\+\d+-\d+$/.test(r[4]);
+      if (!prose && !tally) out.push("register " + name + ": scenario summary '" + r[4] + "'");
+      if (prose && r[4] !== r[2] + " scenarios, " + r[2] + " pass / " + r[3] + " fail") out.push("register " + name + ": summary disagrees with its counters");
+      if (tally && r[4] !== r[2] + "+" + r[3] + "-" + (Number(r[2]) + Number(r[3]))) out.push("register " + name + ": summary disagrees with its counters");
     }
     const zero = rows.filter((r) => r[4] === "0+0-0").map((r) => r[0]);
     if (sorted(zero) !== sorted(EXPECT.register.zeroScenario)) out.push("register: zero-scenario rows are " + zero.join(","));

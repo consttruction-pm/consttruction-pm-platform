@@ -76,11 +76,23 @@
  * CDP interception, so if `showSaveFilePicker` exists it is neutralised before the click and the
  * fact is recorded in the report as `exportPickerNeutralised`. The picker branch is covered by
  * `src/workspace-global-changes.test.ts` ("CB-40 Export is offered to a viewer and issues no request"),
- * and both branches write the same `specificationFile()` bytes. Scenario 17 saves the report through
- * the same neutralised realm, so its ASCII bytes are read off the download directory rather than from
- * an in-page capture, and the picker branch of the same handler is covered by
+ * and both branches write the same `specificationFile()` bytes. Scenario 17 neutralises the realm itself,
+ * before its own press, and records the drop as `pickerDrop`/`pickerRealm`: run 51738696916 showed that
+ * the neutrality does not carry across the reader's login redirect in scenario 14, which returns Chrome's
+ * prototype method to the document, so an un-neutralised press there took the product's correct declined-
+ * picker sentence instead of a download. With the realm dropped the ASCII bytes are read off the download
+ * directory rather than from an in-page capture, and the picker branch of the same handler is covered by
  * `src/workspace-global-changes.test.ts` ("CB-68 Save to File hands the report over and stamps which
  * branch wrote it").
+ *
+ * The two report-toolbar presses (scenario 17's Save to File, scenario 18's Cancel Changes) go through
+ * `clickVisible`, not `press`, because `press` cannot tell a clickable button from a clipped one:
+ * `realClick` dispatches at the element's own rect without scrolling, and the dialog is held to
+ * `max-height:80vh` (public/styles.css:3775), so the toolbar that paints under a plan table plus a preview
+ * table can sit below that box. Run 51740376448 found scenario 18's press enabled, unclicked and silent. The
+ * geometry proof is recorded as `saveProof`/`cancelProof`, and scenario 18's guard is now the measured
+ * absence of the control its report owns - `guard: "cancel_control_drops_with_the_report"` - because the
+ * refusal sentence behind that button has no pointer path in a served window.
  *
  * Prerequisites, both measured before this file can be trusted: `npm run build` in apps/web
  * (startManagedRuntime serves apps/dist; a stale bundle shows as scenario 1 failing with an explicit
@@ -2058,7 +2070,11 @@ async function main() {
         `the commit posted ${JSON.stringify(applyBody?.selected_activity_ids)} where only ${keep} was ticked`);
       assert(typeof applyBody?.preview_token === "string" && applyBody.preview_token.length > 0, `the commit posted no token: ${JSON.stringify(applyBody).slice(0, 160)}`);
       const afterRows = { [keep]: await readRow(keep), [drop]: await readRow(drop) };
-      assert(afterRows[keep].duration === Number(beforeRows[keep].duration) + 2,
+      // Both readings come off the engine as strings ("10"), which is why CI run 51736557003 went red here
+      // while the write was correct: `"12" === Number("10") + 2` is false for every product, so this
+      // assertion could not have passed however the ticked row behaved. Cast both sides, so the compare is
+      // the arithmetic Help's "add" operator describes and not a type accident.
+      assert(Number(afterRows[keep].duration) === Number(beforeRows[keep].duration) + 2,
         `the ticked row did not take the statement's own change: ${JSON.stringify({ beforeRows, afterRows })}`);
       assert(afterRows[keep].revision === beforeRows[keep].revision + 1,
         `the ticked row's record revision moved by ${JSON.stringify([beforeRows[keep].revision, afterRows[keep].revision])}`);
@@ -2088,9 +2104,10 @@ async function main() {
 
     await scenario("17", "Save to File lands the report as a real ASCII document that carries the tick state", async () => {
       // "To save the report, click Save to File and type a name for the report. The report saves as an
-      // ASCII document." (pages.txt:23938-23939). The unit test covers the picker branch; this is the
-      // branch the browser really takes in the neutralised realm, and the bytes are read off the download
-      // directory rather than off a page-side capture, so "ASCII" is measured rather than asserted.
+      // ASCII document." (pages.txt:23938-23939). The unit test covers the picker branch
+      // (apps/web/src/workspace-global-changes.test.ts:1597-1622); this is the anchor branch, measured on
+      // the bytes the download directory really holds rather than on a page-side capture, so "ASCII" is
+      // measured rather than asserted.
       const env17 = await pickerEnv(page);
       await openDefinition(page, selectionId, null, SEL_NAME);
       await press(page, "apply-change");
@@ -2101,8 +2118,20 @@ async function main() {
       const primed17 = await settle(page, (state) => state.previewTick.filter((row) => row.selected).length === 1);
       const kept17 = primed17.previewTick.filter((row) => row.selected).map((row) => row.id);
       const writesBefore17 = apiWrites.length;
+      // The realm this press runs in is not the realm scenario 4 pressed in. CI run 51738696916 arrived here
+      // with Chrome's native `showSaveFilePicker` restored — scenario 14's reader login hands the document back
+      // to the prototype method — so headless Chrome rejected the save with AbortError and the window answered
+      // with Help's declined-save sentence, "Report not saved; nothing was written.", and no file. That answer
+      // is the product being right (workspace-global-changes.ts:2215-2220), so the harness has to neutralise
+      // the realm before it can measure the anchor branch, exactly as scenario 14 does at :1741.
+      const dropped17 = await dropPicker(page);
+      const realm17 = await pickerEnv(page);
+      assert(realm17.type === "undefined", `the anchor branch needs a picker-less realm; the drop measured ${JSON.stringify([dropped17, realm17])}`);
       const before17 = downloadState(reportFiles);
-      await press(page, "save-report");
+      // Measured rather than bare, for the reason scenario 18 spells out: run 51740376448 showed what a
+      // report-toolbar press really is when the dialog has clipped that toolbar out of its own box.
+      const saveProof17 = await clickVisible(page, `${DIALOG} [data-gchange-action="save-report"]`);
+      assert(saveProof17.disabled === false, `Save to File was painted disabled: ${JSON.stringify(saveProof17)}`);
       const landed17 = await awaitDownload(page, before17, 20000, "s17-report", reportFiles);
       const path17 = join(downloadDir, landed17.name);
       const bytes = readFileSync(path17);
@@ -2140,7 +2169,9 @@ async function main() {
       await capture(page, "17-ascii-report-saved");
       return {
         file: landed17.name, bytes: bytes.length, marks, kept: kept17, dropped: drop17,
-        mode: state17.reportBar?.mode, pickerEnv: env17, notice: state17.notice.text,
+        mode: state17.reportBar?.mode, pickerEnv: env17, pickerDrop: dropped17, pickerRealm: realm17.type,
+        saveProof: saveProof17,
+        notice: state17.notice.text,
         head: text.split("\n").slice(0, 10),
       };
     });
@@ -2162,7 +2193,17 @@ async function main() {
       for (const id of rows18) before18[id] = await read18(id);
       const writesBefore18 = apiWrites.length;
       const engineBefore18 = enginePosts().length;
-      await press(page, "cancel-preview");
+      // press() refuses a disabled control but cannot say whether a pointer could reach an enabled one:
+      // Page.realClick (apps/web/e2e/preview-e2e.mjs:5358) dispatches at the element's own rect without
+      // scrolling, and public/styles.css:3775-3783 holds this dialog to max-height:80vh, so a report that
+      // runs plan table + preview table + toolbar paints its Cancel Changes below the clipped box. CI run
+      // 51740376448 measured exactly that: the press found the button live and enabled, the pointer landed
+      // under the dialog, and the scenario died as a bare SETTLE_TIMEOUT with the notice still reading
+      // "Preview of statement 1: 2 matched" - the same fault class this file already documents for the Run
+      // Plan's Apply button at :491-498. clickVisible scrolls, then refuses to click unless the point it
+      // would click resolves to the button itself, so the artifact names the geometry either way.
+      const cancelProof = await clickVisible(page, `${DIALOG} [data-gchange-action="cancel-preview"]`);
+      assert(cancelProof.disabled === false, `Cancel Changes was painted disabled: ${JSON.stringify(cancelProof)}`);
       const cancelled = await settle(page, (state) => state.previewTick.length === 0 && state.previewEmpty !== null, 20000);
       assert(cancelled.reportBar === null, "the report toolbar survived the report it belonged to");
       assert((cancelled.applySteps ?? []).every((row) => row.disabled === true), `a step still offers commit after the cancel: ${JSON.stringify(cancelled.applySteps)}`);
@@ -2175,15 +2216,25 @@ async function main() {
       for (const id of rows18) after18[id] = await read18(id);
       assert(JSON.stringify(after18) === JSON.stringify(before18),
         `the cancelled report had already moved a row: ${JSON.stringify({ before18, after18 })}`);
-      // And the guard that stands behind the button: with no report on screen the same press refuses in
-      // words instead of pretending to cancel something.
-      const noticeBefore = cancelled.notice.text;
-      await press(page, "cancel-preview");
-      const second18 = await settle(page, (state) => state.notice.text !== noticeBefore, 15000);
-      assert(/no report to cancel/i.test(second18.notice.text ?? ""), `the second press painted ${JSON.stringify(second18.notice.text)}`);
-      assert(apiWrites.length === writesBefore18, `the guarded press reached the server: ${JSON.stringify(apiWrites.slice(writesBefore18).map((entry) => `${entry.method} ${entry.url}`))}`);
+      // And the guard that stands behind the button, stated as what the served window really does. The
+      // control is painted by the report itself - renderReportToolbar is called from renderPreviewTable's
+      // preview branch (apps/web/src/workspace-global-changes.ts:1446) - so dropping the report removes
+      // Cancel Changes with it, and the window has no press left that could pretend to cancel something.
+      // run 51740376448 proved the harness's old second press could never find a control; the sentence at
+      // workspace-global-changes.ts:2253 is the handler's contract for a click that arrives with no report,
+      // and its witness now lives where such a click can be dispatched: the scripted leg
+      // "CB-68f a cancel with no report on screen refuses in words" in
+      // apps/web/src/workspace-global-changes.test.ts.
+      const guard18 = await probe(page);
+      assert(guard18.reportBar === null, "the report toolbar survived the cancel that dropped it");
+      assert(!guard18.captions.includes("Cancel Changes"), `Cancel Changes is still painted for a dropped report: ${JSON.stringify(guard18.captions)}`);
+      assert(guard18.notice.text === cancelled.notice.text, `the dropped report went on talking: ${JSON.stringify(guard18.notice.text)}`);
+      assert(apiWrites.length === writesBefore18, `the cancel reached the server: ${JSON.stringify(apiWrites.slice(writesBefore18).map((entry) => `${entry.method} ${entry.url.replace(REGISTER, "<register>").replace(ENGINE, "<engine>")}`))}`);
       await capture(page, "18-cancel-changes");
-      return { rows: rows18, before: before18, after: after18, notice: cancelled.notice.text, guard: second18.notice.text, calls: calls18 };
+      return {
+        rows: rows18, before: before18, after: after18, notice: cancelled.notice.text, calls: calls18,
+        cancelProof, guard: "cancel_control_drops_with_the_report", guardCaptions: guard18.captions,
+      };
     });
 
     report.status = "passed";

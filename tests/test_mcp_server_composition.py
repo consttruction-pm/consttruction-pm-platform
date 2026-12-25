@@ -12,6 +12,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
+import pathlib
 import sqlite3
 from datetime import date, datetime, timezone
 from decimal import Decimal
@@ -156,6 +157,7 @@ def _captured(monkeypatch):
         captured["config"] = bundle["config"]
         captured["authenticator"] = bundle["authenticator"]
         captured["project_access"] = bundle["project_access"]
+        captured["project_reader"] = bundle.get("project_reader")
 
     monkeypatch.setattr(mcp_server_cli, "run_mcp_server", _capture)
     return captured
@@ -200,11 +202,15 @@ def _boot(
     issuer: str | None,
     credential: str | None = None,
     revision: str | None = None,
+    pin: str | None = "project-cli",
 ) -> None:
     monkeypatch.setenv("CUBI_MCP_DB", db)
     if credential is None:
         monkeypatch.delenv("CUBI_MCP_CREDENTIAL", raising=False)
-    monkeypatch.setenv("CUBI_MCP_PROJECT", "project-cli")
+    if pin is None:
+        monkeypatch.delenv("CUBI_MCP_PROJECT", raising=False)
+    else:
+        monkeypatch.setenv("CUBI_MCP_PROJECT", pin)
     if revision is None:
         monkeypatch.delenv("CUBI_MCP_REVISION", raising=False)
     else:
@@ -481,6 +487,183 @@ class TestProvisionTheConnector:
             _boot(db, monkeypatch, issuer=ORIGIN, credential="cp_not_a_bearer")
         assert str(excinfo.value) == "MCP_CREDENTIAL_MUST_BE_A_BEARER_TOKEN"
         assert captured == {}
+
+
+class TestTheStdioSessionIsResolvedFromMembership:
+    """The stdio half of one rule: no environment pin, only the account's own membership row.
+
+    ``CUBI_MCP_PROJECT`` is unset in every leg here, which is the shape §4 of the directive
+    demands - the fix may not depend on a variable added to the launcher. So the only way a
+    session gets a project is a real row in the store the connector opened, read through the same
+    resolver the hosted transport uses. The refusal legs are the negative control: before this
+    unit an unpinned launcher with no row answered ``{"tools": []}``, which Qoder renders exactly
+    like an account with no permissions.
+    """
+
+    def _server(self, captured) -> MCPServer:
+        return MCPServer(
+            gateway=captured["gateway"],
+            config=captured["config"],
+            authenticator=captured["authenticator"],
+            project_access=captured["project_access"],
+            project_reader=captured["project_reader"],
+        )
+
+    def test_an_unpinned_launcher_is_served_from_its_membership_row(
+        self, db, monkeypatch, captured
+    ):
+        token = _mint_bearer(db)
+        _seed_membership(db)
+        _boot(db, monkeypatch, issuer=ORIGIN, pin=None)
+        assert captured["config"].project_id is None, "the launcher invented a pin"
+        assert captured["config"].revision_id is None
+        server = self._server(captured)
+        server.handle_request({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}})
+
+        status = server.handle_request(
+            {
+                "jsonrpc": "2.0",
+                "id": 2,
+                "method": "auth/status",
+                "params": {"_cubi_token": token},
+            }
+        )["result"]
+        # The long-standing fields keep their meaning: the config really does name no project.
+        assert status["project_id"] is None
+        assert status["scope_source"] == "deployment_default"
+        # What the session will actually be served from is the new, named answer.
+        assert (status["context_source"], status["context_project_id"]) == (
+            "membership",
+            "project-cli",
+        )
+        assert status["context_revision_id"] == "3"
+        assert status["membership_count"] == 1
+        assert "context_refusal" not in status
+        assert token not in json.dumps(status, default=str)
+
+        listed = server.handle_request(
+            {"jsonrpc": "2.0", "id": 3, "method": "tools/list", "params": {"_cubi_token": token}}
+        )
+        names = [tool["name"] for tool in listed["result"]["tools"]]
+        assert "form_create" in names
+        assert "form_list" in names
+        # The revision came off the membership row, so a side-effect tool runs with no
+        # CUBI_MCP_REVISION anywhere in the environment.
+        called = server.handle_request(
+            {
+                "jsonrpc": "2.0",
+                "id": 4,
+                "method": "tools/call",
+                "params": {
+                    "name": "form_create",
+                    "arguments": {"prompt": "A weekly lookahead for the paving crew"},
+                    "_cubi_token": token,
+                },
+            }
+        )
+        assert called["result"].get("isError") is None, called["result"]
+        payload = json.loads(called["result"]["content"][0]["text"])
+        assert payload["status"] == "draft"
+        assert payload["created_by"] == "u-cli"
+
+    def test_an_unpinned_account_with_no_membership_is_refused_by_name(
+        self, db, monkeypatch, captured
+    ):
+        token = _mint_bearer(db)
+        _boot(db, monkeypatch, issuer=ORIGIN, pin=None)  # no membership seeded
+        server = self._server(captured)
+        server.handle_request({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}})
+        listed = server.handle_request(
+            {"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {"_cubi_token": token}}
+        )
+        assert "tools" not in listed, "an empty catalog was served instead of a refusal"
+        assert listed["error"]["message"].startswith("MCP_PROJECT_MEMBERSHIP_REQUIRED")
+        data = listed["error"]["data"]
+        assert data["refusal"] == "MCP_PROJECT_MEMBERSHIP_REQUIRED"
+        assert data["membership_count"] == 0
+        assert data["next_step"] == "cubi/project_select"
+        status = server.handle_request(
+            {"jsonrpc": "2.0", "id": 3, "method": "auth/status", "params": {"_cubi_token": token}}
+        )["result"]
+        assert status["context_refusal"] == "MCP_PROJECT_MEMBERSHIP_REQUIRED"
+        assert "cubi/project_select" in status["context_detail"]
+
+    def test_a_selection_outranks_the_membership_row_and_a_foreign_one_is_refused(
+        self, db, monkeypatch, captured
+    ):
+        token = _mint_bearer(db)
+        _seed_membership(db)
+        _boot(db, monkeypatch, issuer=ORIGIN, pin=None)
+        server = self._server(captured)
+        real_reader = captured["project_reader"]
+        reads: list[tuple[str, str]] = []
+
+        class _CountingReader:
+            def list_for_user(self, tenant_id, user_id):
+                reads.append((tenant_id, user_id))
+                return real_reader.list_for_user(tenant_id, user_id)
+
+        server.project_reader = _CountingReader()
+        server.handle_request({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}})
+        stranger = server.handle_request(
+            {
+                "jsonrpc": "2.0",
+                "id": 2,
+                "method": "cubi/project_select",
+                "params": {"project_id": "project-stranger", "_cubi_token": token},
+            }
+        )
+        assert stranger["error"]["message"] == "MCP_PROJECT_NOT_AUTHORIZED"
+        assert server._project_scope == {}, "a refused selection still pinned the credential"
+        chosen = server.handle_request(
+            {
+                "jsonrpc": "2.0",
+                "id": 3,
+                "method": "cubi/project_select",
+                "params": {
+                    "project_id": "project-cli",
+                    "revision_id": "3",
+                    "_cubi_token": token,
+                },
+            }
+        )["result"]
+        assert chosen["selected"] is True
+        assert chosen["project_id"] == "project-cli"
+        assert reads == [], "selecting a project paid for a membership read it had already done"
+        status = server.handle_request(
+            {"jsonrpc": "2.0", "id": 4, "method": "auth/status", "params": {"_cubi_token": token}}
+        )["result"]
+        assert (status["scope_source"], status["context_source"]) == ("selected", "selected")
+        assert status["context_project_id"] == "project-cli"
+        listed = server.handle_request(
+            {"jsonrpc": "2.0", "id": 5, "method": "tools/list", "params": {"_cubi_token": token}}
+        )
+        assert [tool["name"] for tool in listed["result"]["tools"]]
+        # The selection is the whole answer now: no further membership read is made for it.
+        assert reads == []
+
+    def test_one_config_builder_answers_for_both_transports(self):
+        """§2 forbids two implementations, so the builder must be literally one object.
+
+        The stdio launcher and the Streamable-HTTP transport each used to read their scope from
+        wherever they liked. Both now import the same function, and a grep-visible second
+        construction of ``MCPServerConfig`` from operator values would make "unpinned" mean two
+        things again.
+        """
+
+        import construction_pm.http.mcp_http_routes as mcp_http_routes
+        from construction_pm import mcp_server as mcp_server_module
+
+        assert mcp_http_routes.build_server_config is mcp_server_module.build_server_config
+        assert mcp_server_cli.build_server_config is mcp_server_module.build_server_config
+
+        built = []
+        for module in (mcp_server_module, mcp_http_routes, mcp_server_cli):
+            built.append(
+                pathlib.Path(module.__file__).read_text(encoding="utf-8").count("MCPServerConfig(")
+            )
+        # Only the canonical builder names the class; every caller goes through it.
+        assert built == [1, 0, 0], built
 
 
 def _seed_report_register(db_path: str) -> None:

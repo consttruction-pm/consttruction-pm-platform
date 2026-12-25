@@ -686,6 +686,18 @@ def test_the_hosted_mcp_transport_is_mounted_additively() -> None:
     assert "project_access" in ast.dump(built), (
         "without the membership service every project pin is refused"
     )
+    # The other half of the zero-tools fix: a transport with a membership reader can resolve an
+    # unpinned session from the account's own project. Without it the only honest answer is a
+    # refusal, and every connector that predates a selection discovers an empty catalog.
+    assert bound.get("project_reader") is not None, (
+        "the hosted transport composes no project membership reader"
+    )
+    assert ast.dump(bound["project_reader"]).count("mcp_project_reader") == 1, (
+        "the transport must serve the reader the runtime composed, not one it builds itself"
+    )
+    # An operator pin mounted here would serve every session from one project, which is the
+    # opposite of resolving the authenticated caller's own context.
+    assert bound.get("config") is None, "the hosted transport was mounted with a config pin"
 
     tree = ast.parse(COMPOSITION.read_text(encoding="utf-8"))
     guards = [
@@ -697,6 +709,39 @@ def test_the_hosted_mcp_transport_is_mounted_additively() -> None:
     assert guards, "the MCP mount is not conditional on a gateway"
     test = ast.dump(guards[0].test)
     assert "oauth_service" in test and "identity_service" in test, test
+
+
+def test_the_hosted_transport_reads_the_projects_the_product_window_lists() -> None:
+    """The connector's membership read is the repository the project list itself uses.
+
+    A hosted session with no selection is resolved from ``ProjectRepository.list_for_user``, so the
+    answer has to come from the same rows the product's own project window reads. A second
+    repository would let the two disagree about which projects an account belongs to - and the
+    connector would then serve a catalog for a project the window cannot even open.
+    """
+
+    assert "mcp_project_reader" in _composition_parameters(), "the builder takes no reader"
+
+    passed = _called_keywords(RUNTIME, "build_project_lifecycle_wsgi_app")
+    reader = passed.get("mcp_project_reader")
+    assert isinstance(reader, ast.Name), "production_runtime passes no built reader"
+    assert reader.id == "project_repository", ast.dump(reader)
+
+    repo = _assigned_call(RUNTIME, "project_repository", "PostgresProjectRepository")
+    assert [arg.id for arg in repo.args] == ["connection"], ast.dump(repo)
+
+    tree = ast.parse(RUNTIME.read_text(encoding="utf-8"))
+    services = [
+        node
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Call)
+        and getattr(node.func, "id", "") == "ProjectLifecycleService"
+    ]
+    assert services, "the deployed composition builds no project lifecycle service"
+    assert any(
+        any(isinstance(arg, ast.Name) and arg.id == "project_repository" for arg in svc.args)
+        for svc in services
+    ), "the connector reads a repository the project window does not list from"
 
 
 def test_the_drift_settlement_family_is_mounted_additively() -> None:

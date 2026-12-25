@@ -31,7 +31,7 @@ from typing import Any, Mapping
 from urllib.parse import urlsplit
 
 from ..mcp_authentication import MCPAuthenticationError, MCPAuthenticator
-from ..mcp_server import MCPServer, MCPServerConfig
+from ..mcp_server import MCPServer, MCPServerConfig, build_server_config
 from ..oauth_authorization import ACCESS_TOKEN_PREFIX, OAUTH_SCOPES
 
 
@@ -170,6 +170,7 @@ class MCPHttpRoutes:
         config: MCPServerConfig,
         authenticator: MCPAuthenticator,
         project_access: object | None = None,
+        project_reader: object | None = None,
         path: str = MCP_ENDPOINT,
         issuer: str | None = None,
     ) -> None:
@@ -181,6 +182,11 @@ class MCPHttpRoutes:
         self._config = config
         self._authenticator = authenticator
         self._project_access = project_access
+        # The transport is a thin frame around the same MCPServer stdio runs, so the deployment's
+        # project repository has to travel with it: without a reader an HTTP session that holds no
+        # pin and made no selection could only ever be refused, which is honest but not the whole
+        # answer the account is entitled to.
+        self._project_reader = project_reader
         self._sessions: dict[str, MCPServer] = {}
 
     # -- routing ----------------------------------------------------------
@@ -358,15 +364,20 @@ class MCPHttpRoutes:
         return 200, _JSON_HEADERS, b""
 
     def _new_server(self) -> MCPServer:
+        # One server per opened session, built through the same canonical config builder the stdio
+        # launcher uses. Copying the deployment's own scope is not a second implementation: a session
+        # inherits the installation's pin, and everything the caller can name stays out of it.
         return MCPServer(
             gateway=self._gateway,  # type: ignore[arg-type]
-            config=MCPServerConfig(
+            config=build_server_config(
                 project_id=self._config.project_id,
                 revision_id=self._config.revision_id,
                 credential=self._config.credential,
+                stdio_framing=self._config.stdio_framing,
             ),
             authenticator=self._authenticator,
             project_access=self._project_access,
+            project_reader=self._project_reader,
         )
 
     @property
@@ -399,6 +410,7 @@ def build_mcp_http_routes(
     config: MCPServerConfig | None = None,
     authenticator: MCPAuthenticator,
     project_access: object | None = None,
+    project_reader: object | None = None,
     path: str = MCP_ENDPOINT,
     issuer: str | None = None,
 ) -> MCPHttpRoutes:
@@ -407,13 +419,22 @@ def build_mcp_http_routes(
     ``issuer`` is the deployment's own public origin. Two discovery answers need it:
     the RFC 9728 document and the ``resource_metadata`` pointer inside the 401
     challenge both have to name absolute URLs.
+
+    ``project_reader`` is the deployment's project repository — the same object the product's
+    project list reads. With it a hosted session that has neither a pin nor a selection is served
+    from its own membership; without it such a session is *refused* by name rather than shown an
+    empty catalog. Either way the answer is not the ambiguous zero-tool state this plumbing exists
+    to remove, and neither path ever takes a project id from the request.
     """
 
     return MCPHttpRoutes(
         gateway=gateway,
-        config=config or MCPServerConfig(),
+        # The canonical builder, so "no config passed" and "config passed with empty strings" mean
+        # the same unpinned thing on this transport that they mean on stdio.
+        config=config or build_server_config(),
         authenticator=authenticator,
         project_access=project_access,
+        project_reader=project_reader,
         path=path,
         issuer=issuer,
     )
