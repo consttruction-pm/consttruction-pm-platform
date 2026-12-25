@@ -136,6 +136,14 @@ const EXPECT = {
       // by scenario-register-row-sync.mjs --apply from that downloaded artifact, so a re-run that loses a scenario
       // turns this file red instead of leaving a claim nobody can re-open.
       "edit-replace-v26": "8",
+      // CB-67b (page-setup parity): the row this pin now holds was the harness HS-006 refused to score from an
+      // older green run, because its newest witness was red on two heads. CB-67 proved the red honest and CB-67b
+      // made the sheet count, the band's edge, the token identity and the locale conditions the leg produces
+      // (contract `cubi-page-setup-v26.v5`). This pin is the scenario count that green CI artifact stamped: run
+      // 51573673805 on a3b25caa0, 19 pass / 0 fail, 0 exceptions / consoleErrors / apiFailures, 13 printed PDFs,
+      // committed under docs/workspace/evidence/page-setup-v26-ci-51573673805/, and the row written from it by
+      // scenario-register-row-sync.mjs --apply - so a witness that loses a leg turns this file red.
+      "page-setup-v26": "19",
     },
     partial: { "monitor-thresholds-v26": "docs/workspace/evidence/monitor-thresholds-v26-2026-12-16" },
     zeroScenario: ["activity-details-behavior-v26", "workspace-visual-acceptance-v26"],
