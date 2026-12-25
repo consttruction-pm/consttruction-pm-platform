@@ -1,11 +1,13 @@
 # CUBI Identity — stage-2 API map and data contract
 
 **Document ID:** CUBI-IDENTITY-DATABIND-001
-**Status:** Enterprise and Scenario bound and landed (`#2786` → `9d8aef89d`, 2026-12-24); Reports bound on the
-stage-3 branch (`feat/identity-data-binding-stage3-2026-12-24`, carried onto the landed `main`); the CUBI AI
-Assistant is the one environment still reading the labelled sample set
-**Date:** 2026-12-23
-**Basis:** main at `0aa8d2feb0456b326cc70d23668dde0b5cfeb299` (the tree #2772 landed)
+**Status:** Enterprise and Scenario bound and landed (`#2786` → `9d8aef89d`, 2026-12-24) and Reports bound and
+landed (`#2807` → `b052ea5de`, 2026-12-24); the CUBI AI Assistant is bound on the stage-4 branch
+(`feat/identity-data-binding-stage4-2026-12-24`, carried onto `a3b25caa0`). Four of the five environments
+now read the platform; the Workbench document is the one that still reads the labelled sample set.
+**Date:** 2026-12-23, restamped 2026-12-24 for the stage-4 binding and 2026-12-25 for its carried-head gates
+**Basis:** measured on main at `0aa8d2feb0456b326cc70d23668dde0b5cfeb299` (the tree #2772 landed); the stage-4
+head is carried onto `a3b25caa0` (main after #2809–#2813), and §6 re-checks the protected blobs against both.
 **Scope:** Enterprise Portfolio, Scenario Studio, Reports, CUBI AI Assistant. Workbench keeps its connection. Engineering Workspace is out of scope.
 
 ## 1. How this map was measured
@@ -69,8 +71,51 @@ platform date (`22 Nov 2026`) — the two rows the witness asserts separately.
 
 Unlike the Scenario binding, nothing in the Reports read family needed a new mount: `report_api`, the
 earned-value read and period APIs, the period-actuals API and the financial-period register are all passed to
-the router in `production_runtime.py` (lines 2535-2558) as well as in the preview composition, so what this
+the router in `deployment/production_runtime.py` (lines 2535-2558) as well as in the preview composition, so what this
 document prints is a deployable contract and not a preview-only one.
+
+The Assistant binding was measured the same way (`D:/Temp/identity-stage4-measure.mjs` and
+`identity-stage4-refusals.mjs`, with `identity-stage4-measure.log` and `identity-stage4-refusals.log` beside
+them; scratch, not committed). Two answers out of that pair decide what the screen may claim. The first is the
+preview's own assistant state, read from the composed runtime rather than from an env dump:
+`GET /preview/health` answers `enabled: false`, `turn_surface_composed: false` and
+`provider_environment_complete: false` **beside** `actions_enabled: true` and 71 listed tools. That combination
+is what the browser witness runs, because `startManagedRuntime` sets `CUBI_AI_ACTIONS_ENABLED=true` and nothing
+else — and it is the reason `POST …/ai/assistant/turn` answers 503 `AI_ASSISTANT_NOT_CONFIGURED`
+(`retryable: true`, `message_key: "error.ai_assistant.not_configured"`, `available_actions: ["retry"]`) on all
+five register rows. The bound document therefore paints that literal code in the turn frame instead of an
+answer; switching the flag on for a green screenshot would change the Engineering journeys that the other legs
+of the same witness assert on, so the leg reads the flag and witnesses the refusal as the platform states it.
+
+The second answer is what the environment *does* serve, and it is more than the route tables suggested.
+`GET …/workbench/context` is 200 on all five rows with exactly 5 studios and `permissions
+{can_read: true, can_propose: true}` for the planner persona, while the same route for the viewer persona
+answers `{can_read: true, can_propose: false}` — the create gate on this screen is a server answer, as the
+scenario menu gate was. `POST …/workbench/command` is 200 for every sentence probed on every row, and it echoes
+the request's own `correlation_id`; a sentence no studio owns is not a failure but an answer with
+`refusal: "INTENT_NOT_RESOLVED"`, `intent: "unknown"`, `studio: null`, both capabilities false, and a question
+that offers the five studios to choose from. The action ledger splits by persona rather than by project:
+`GET …/ai/actions/proposals` is **200 with `proposals: []`** for the planner session and **403
+`AUTHORIZATION_PERMISSION_DENIED`** (`retryable: false`, `available_actions: []`) for the viewer session. The
+ledger is therefore a permissioned read on this runtime, so the one §2 line this stage wrote in 2026-12-23
+("404 without the AI runtime; 200 with it") is now three: the status also depends on who asks. The browser leg
+branches on the answer the session it reuses actually receives — an empty list for the planner, the literal code
+for a viewer — instead of asserting one fixed expectation.
+
+Two more measured details bound what the composer may send and what the screen may print. The routes refuse
+their own inputs — `400 LOCALE_INVALID`, `CORRELATION_ID_INVALID`, `COMMAND_REQUIRED`, `COMMAND_TOO_LONG` (each
+body `{"code": …}` and nothing else), `405 METHOD_NOT_ALLOWED` for a `GET` on the command route and a `POST` on
+the context route, `403 PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED` for a project outside the register — which is why
+`source.js` clips the message, the retained history and the correlation id to those caps *before* asking: a
+document that got 400 `COMMAND_TOO_LONG` would have to explain a rejection it caused itself. And a turn asked
+with a deliberately malformed body answers the same 503 `AI_ASSISTANT_NOT_CONFIGURED`, because the wiring check
+runs before the body is parsed — so on this runtime the screen cannot distinguish "bad request" from "assistant
+not configured", and it does not pretend to.
+
+Nothing in this family needed a new mount either: `AIWorkbenchHttpMiddleware` is composed in
+`deployment/production_runtime.py:2628` and the turn and ledger routes live in
+`http/project_lifecycle_routes.py:11180` and `:11342`, which the production router serves. Unlike Scenario (§4 item 2), the assistant binding is therefore a
+deployable contract whose *last* mile is a flag and a provider, not a missing HTTP layer.
 
 ## 2. Real reads, measured
 
@@ -100,10 +145,11 @@ document prints is a deployable contract and not a preview-only one.
 | scenario | `GET /api/projects/{p}/scenario`, `…/merge/history` | — | 404 `SCENARIO_NOT_A_REFLECTION` (correct: the probe project is a source, not a reflection) |
 | scenario | `POST /api/projects/{p}/scenario/merge/preview` | — | 404 `SCENARIO_NOT_A_REFLECTION` for **both** planner and admin on a source project, and the register is byte-identical afterwards — a refusal that provably mutates nothing, which is why it is the only write the browser witness is allowed to click |
 | scenario | `POST /api/projects/{p}/scenario/reflections` | `scenario-service.v1` | planner → **400** `{code, message, message_key, detail: "authorization denied for permission=project.admin"}`; admin → **201** `{kind, contract_version, source, reflection, scenario, copy}` **and a new register project** (`CUBI-REF-001` → `CUBI-REF-001-R1`) — a real mutation, so it is exercised by unit tests and the in-process probe only, never on a shared witness database |
-| workbench | `GET /api/projects/{p}/workbench/context` | `cubi-ai-workbench.v1` | 200 `{environment, data_date, actor{roles,user_id}, permissions{can_read,can_propose}, project{…}, studios[5]{id,intent,service,status,can_open,can_execute,blocked_reason,help_status,help_topic,help_url}}` |
-| workbench | `POST /api/projects/{p}/workbench/command` | `cubi-ai-workbench.v1` | 200 (needs `correlation_id`) — envelope with `facts[], questions[], intent, reason, can_open, can_execute` |
-| assistant | `POST /api/projects/{p}/ai/assistant/turn` | `ai-assistant-turn.v1` | **503 `AI_ASSISTANT_NOT_CONFIGURED`, `retryable: true`, `available_actions: ["retry"]`** by default; with `CUBI_AI_ENABLED=true` in the composed runtime: **200** `{kind:"answer", message, proposal{proposal_id,tool_name,action,status,requires_human_approval,evidence_refs,project_revision_id,resource_domain,payload,result{…provenance,help_contract,omitted_surfaces,refusal}}}` |
-| assistant | `GET /api/projects/{p}/ai/actions/proposals` | `ai-action-runtime.v1` | 404 `ROUTE_NOT_FOUND` without the AI runtime; 200 with it |
+| workbench | `GET /api/projects/{p}/workbench/context` | `cubi-ai-workbench.v1` | 200 **on all five register rows**: `{environment, data_date, actor{roles,user_id}, permissions{can_read,can_propose}, project{…}, studios[5]{id,intent,service,status,can_open,can_execute,blocked_reason,help_status,help_topic,help_url}}`. `environment` answers `"engineering"` there — the platform's own environment name, not the identity route — so the screen prints it as a served row and never lets it decide which environment the document is; that stays `bridge.js` reading the hash. `data_date` is `2026-11-22` on the three reference rows and `2026-10-12` on preview-rps-01, and **absent** on preview-nse-02, exactly as §1 found for Reports. Planner: `actor {roles:["planner"],user_id:"preview-planner"}`, `permissions {can_propose:true,can_read:true}`; viewer: `{can_propose:false,can_read:true}`. The five studios on CUBI-REF-001 are `import-staging` PARTIAL, `schedule-scenario` PARTIAL, `risk-analysis` WIRED_WRITE, `project-analysis` WIRED_READ, `decision-approval` WIRED_WRITE — `can_execute` true on **two** of the five (`risk-analysis`, `decision-approval`) and false on the two PARTIAL ones and on the WIRED_READ one, `blocked_reason` a served sentence on the two PARTIAL ones and `null` on the rest, every one carrying a verified `help_topic` and `help_url` |
+| workbench | `POST /api/projects/{p}/workbench/command` | `cubi-ai-workbench.v1` | body is exactly `{command, locale, correlation_id}`. 200 for each of the four sentences probed on each row. Answer keys `assumptions, calculated, can_execute, can_open, command, constraints, contract_version, correlation_id, evidence, facts, intent, missing_inputs, objective, project{project_id,revision}, questions, reason, recommendations, refusal, resolved_at, status, studio`; `questions[]` = `{id, prompt, allow_unknown, options[{label,value}]}`, `facts[]` = strings such as `environment=engineering`, `actor=preview-planner`, `project=CUBI-REF-001`, `source_revision=1`, `data_date=2026-11-22` (no `data_date` fact on preview-nse-02, `source_revision=2` there). `"compare the scenarios"` → `intent:"scenario"`, `studio:"schedule-scenario"`, `can_open:true`, `can_execute:false`, `refusal:null`, the studio's own `reason`; a sentence no studio owns → `intent:"unknown"`, `studio:null`, both capabilities false, `refusal:"INTENT_NOT_RESOLVED"` and a question listing the five studios. The server echoes the request's `correlation_id` and stamps `resolved_at`. `locale:"fa"` answers Persian `prompt`s and Persian `options[].label`s while `reason` stays the server's English sentence and `contract_version` and the studio ids survive verbatim — which is why the witness compares those three untranslated |
+| assistant | `POST /api/projects/{p}/ai/assistant/turn` | `ai-assistant-turn.v1` | **503 `AI_ASSISTANT_NOT_CONFIGURED`, `retryable: true`, `message_key: "error.ai_assistant.not_configured"`, `available_actions: ["retry"]`** — measured on all five rows *and* for a deliberately malformed body, because the route checks its own wiring before it parses; the composed preview sets `CUBI_AI_ACTIONS_ENABLED` only, so `/preview/health` says `enabled:false, turn_surface_composed:false`. The bound screen paints that literal code, never a provider's prose. What the route answers **once `CUBI_AI_ENABLED` composes an orchestrator** (`preview/runtime.py:2404`) is read from that wiring and not measured on this preview: **200** `{kind:"answer", message, proposal{proposal_id,tool_name,action,status,requires_human_approval,evidence_refs,project_revision_id,resource_domain,payload,result{…provenance,help_contract,omitted_surfaces,refusal}}}` — which is why §4 item 3 registers the answered turn as unproven rather than painting it as a state this build reached |
+| assistant | `GET /api/projects/{p}/ai/actions/proposals` | `ai-action-runtime.v1` | planner → **200 `{contract_version, proposals: []}`**; viewer → **403 `AUTHORIZATION_PERMISSION_DENIED`** with `{retryable:false, message_key:"error.authorization.denied", available_actions:[]}`, while the same viewer session reads `workbench/context` and `workbench/command` with 200. `GET …/ai/actions/{unknown}` → 404 `AI_ACTION_PROPOSAL_NOT_FOUND` (`code,retryable,message_key,available_actions`). Without the AI runtime the family is 404 `ROUTE_NOT_FOUND` |
+| assistant caps | refusals that bound what the client sends | — | `workbench/command`: 400 `LOCALE_INVALID`, 400 `CORRELATION_ID_INVALID`, 400 `COMMAND_REQUIRED`, 400 `COMMAND_TOO_LONG` — each body `{"code": …}` and nothing else — and 405 `METHOD_NOT_ALLOWED` for a `GET`; `workbench/context`: 405 for a `POST`; a project outside the register: 403 `PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED`. `source.js` clips the message, the retained history and the correlation id to those caps before asking, so a 400 the document caused itself never becomes the printed state; the only codes the client observes for itself are `CONTRACT_MISMATCH` and `NO_PROJECT_REVISION`, and the screen names them as its own observation |
 
 ## 3. Gates, measured rather than assumed
 
@@ -138,17 +184,47 @@ document prints is a deployable contract and not a preview-only one.
   the platform's own POSTs: `/p6/earned-value` and `/p6/earned-value/periods`. Everything else the printed
   document shows is a GET. The witness therefore fails the leg on any PUT, PATCH or DELETE it counts, and on a
   POST body that carries a field the snapshot contract does not take.
-* The three bound legs are witnessed together in **one** Chrome profile against **one** served runtime, in
-  product order, and the Reports leg reuses the planner session the Enterprise leg opened instead of signing in
-  again — a bound environment that needed its own sign-in would not be the same product. On the stage-3 pass the
-  legs took 76 s, 29 s and 59 s and all three recorded their checks green, which is also the run that proves the
-  unbound assistant still states the sample set in that same build.
+* The four bound legs are witnessed together in **one** Chrome profile against **one** served runtime, in
+  product order, and each later leg reuses the planner session the Enterprise leg opened instead of signing in
+  again — a bound environment that needed its own sign-in would not be the same product. On the stage-4 pass they
+  took 91 s, 47 s, 55 s and 8 s and all four recorded their checks green, which is also the run that proves the
+  unbound Workbench document still states the sample set in that same build. The same four legs were re-run after
+  this head was carried onto `a3b25caa0`, with the app rebuilt from the carried tree and the same single profile and
+  runtime: **104 s, 27 s, 41 s and 7 s**, all four green again, and the assistant leg's six checks still include
+  the recorded preview `CUBI_AI_ENABLED` state beside the painted turn refusal.
+* That pass is also where one pre-existing wait was re-measured rather than re-asserted. The bound Enterprise
+  document issues **30 API reads** before its register paints, and three consecutive navigations on this host's
+  served runtime took **46.4 s, 53.2 s and 59.0 s** to reach the painted state, against a 40 s budget an earlier,
+  faster machine had happened to fit. The wait at the live-model gate was raised to 90 s to carry the measured
+  span; the predicate it waits for, and every assertion after it, are untouched, so a build that never answers the
+  live model still fails the leg. Nothing in the assistant leg depends on that change.
 * `GET …/reports` answers `reports: []`, so an export has no definition to run. `exportReport()` refuses with
   its own `NO_REPORT_DEFINITION` before it touches the network, and the witness proves that by clicking the
   closed control and counting zero calls — not by reading the `disabled` attribute.
 * `workbench/context` answers the project identity inside a nested `project` object (`ai_workbench/http.py:208-224`);
   it has no top-level `project_id`. Both the resolver and the witness read the nested shape, because a reader
   of `body.project_id` gets `null` and would then believe whatever the URL claimed instead of the server.
+* The assistant is witnessed against the deployment state the preview states, never one the harness writes.
+  `GET /preview/health` answers `enabled: false`, `turn_surface_composed: false` and
+  `provider_environment_complete: false` beside `actions_enabled: true` here, so `…/ai/assistant/turn` answers
+  `503 AI_ASSISTANT_NOT_CONFIGURED` for every body and the leg asserts the painted frame carries that literal.
+  `CUBI_AI_ENABLED` is read and recorded, not set: the harness already tolerates this route's 503 through
+  `allowedAssistant503`, and only while the recorded body states that code — flipping the flag for a screenshot
+  would move the Engineering assistant that other journeys in the same file are certified against.
+* `data-ai-section` is the address both sides share. The leg compares the *set* of painted keys with the resolver's
+  `ASSISTANT_SECTION_KEYS` rather than counting nodes, because the markers repeat across the drawer and the page
+  renderers and the total stays 5 across an ask: the plan and turn frames are repainted inside their own sections,
+  not appended as new ones. A bare count would pass a screen that answered nothing, so the leg also asserts
+  `plan_sections`, `turn_sections` and the exchange count move together with the request it made.
+* The composer's correlation token is witnessed at all three points it passes through: the body the document sent
+  carries an id matching the pattern the route validates (`^[A-Za-z0-9][A-Za-z0-9._:-]{7,63}$`,
+  `ai_workbench/http.py:45`), the command answer repeats that exact token (the leg compares them for equality), and
+  the printed line contains the id from the answer rather than a locally generated one. Before any sentence is
+  typed, the same row prints empty — an id painted without a request would be the authored transcript again.
+* The reload control is witnessed from two directions, because the call spy goes up after the document has already
+  read its data. The click half is counted (`__aiCalls` gains a `/workbench/context` entry); the load half is proven
+  by what the paint says — every row the leg re-reads from the route is printed on the screen, which an authored
+  cache could not match at once — plus the resource entries the document itself produced.
 
 ## 4. Gaps registered instead of faked
 
@@ -157,18 +233,31 @@ document prints is a deployable contract and not a preview-only one.
    Enterprise view computes its aggregate from `/api/session/portfolio` plus per-project p6 reads and states
    which contribution is missing.
 2. **Scenario has no production mount.** `ScenarioHttpMiddleware` is composed only in
-   `preview/runtime.py:3481`; `production_runtime.py` never references it. Binding Scenario to these real
+   `preview/runtime.py:3481`; `deployment/production_runtime.py` never references it. Binding Scenario to these real
    routes works on the served runtime and is *not* deployable until someone mounts it — that is a production
    composition change, i.e. a shared file with Engineering effect, so per the directive it is reported here
    and not performed.
 3. `POST /api/projects/{p}/ai/assistant/turn` needs `CUBI_AI_ENABLED` to compose an orchestrator
-   (`preview/runtime.py:2404`); without it the honest state is retryable-503, and that is what the screen
-   shows.
+   (`preview/runtime.py:2404`); without it the honest state is a retryable 503, and that is what the screen
+   shows. Stage 4 measured that this preview cannot give any other state — `enabled: false` on its own health
+   route, the 503 on all five register rows, and the same 503 for a malformed body because the wiring check
+   precedes parsing. So no screen on this build can distinguish "bad request" from "assistant not configured",
+   and the bound turn frame does not claim to.
 4. No milestone rows exist in the seed (`p6/wbs` → `milestones: []`), and no risk, decision, task or report
    definitions either. Empty is therefore the true answer for those sections, and it is rendered as an
    empty state, never as sample rows.
-5. There is no thread/history API for the assistant. The three prototype thread items in the identity AI
-   screen are authored copy, so they are removed from the real-data view rather than re-labelled.
+5. **There is no thread or history API for the assistant.** The transcript this screen shipped with was two
+   authored bubbles — a user line whose text came from an `ai.userQ` string, and an assistant line stamped
+   `ai.verified` at a hard-coded `09:38` and carrying four invented activity citations (`A220/A230/A240/A300` with
+   fixed dates). All of it is deleted rather than re-labelled: `ai.userQ` and `ai.verified` no longer exist in
+   `i18n.js`, and the `09:38` literal no longer exists anywhere under `apps/web/identity/assets/js/`. The exchange
+   list is therefore this document's own memory of the requests it sent and the answers it got, so a reload empties
+   it and the frame says so in the platform's own words — no draft question, no earlier session, and nothing that
+   survives a refresh. No history route is read either: the load asks two routes and one sentence asks two more
+   (§5), which is the whole network surface of this screen. The one detail read this stage probed beside them —
+   `GET …/ai/actions/proposals/nope` — answers 404 `AI_ACTION_PROPOSAL_NOT_FOUND` with `message_key` and
+   `available_actions`, so an id the runtime does not hold stays a refusal, and the ledger card offers no row
+   action for that reason.
 6. `p6/layouts` and `p6/fields` are not mounted (404); the Reports screen does not offer layout switching.
 7. Project `name` is a single string from the API, not `{en, fa}`. Real names are shown verbatim in both
    locales; only UI labels are translated. Nothing invents a Persian project name.
@@ -206,13 +295,43 @@ document prints is a deployable contract and not a preview-only one.
     stored periods the select is disabled and the document measures at the platform's own `data_date` instead.
     The leg asserts whichever of the two the register actually gives, so a green run never depends on a period the
     server did not answer.
+14. **The answered turn is unwitnessed, and the assistant leg says which half it proved.** The leg types one
+    sentence through the composer the document renders, waits for every call the document made to answer, and
+    compares the painted plan card with a direct read of `workbench/command` — the screen's own request body, not
+    the leg's. For the turn it asserts the frame carries the route's literal `AI_ASSISTANT_NOT_CONFIGURED` and
+    that *no* assistant bubble was composed, beside the health answer that says why (`enabled: false`,
+    `turn_surface_composed: false`). A `kind: "answer"` turn with a proposal behind it needs `CUBI_AI_ENABLED` and
+    a provider, i.e. a deployment decision on a disposable runtime — not an edit to this screen. What the answer
+    would paint is therefore unproven by browser witness and is stated as such in §2 rather than drawn.
+15. **The ledger half is a branch, so no green run can claim a denial it did not receive.** The leg reuses the
+    planner session the Enterprise leg opened, and on that session the ledger answers 200 with `proposals: []`
+    (§2), so the witness asserts the served emptiness plus the runtime contract row; the 403
+    `AUTHORIZATION_PERMISSION_DENIED` half is carried by `identity-source.test.mjs` against the measured viewer
+    body. Neither half is asserted as both.
+16. **Two authored strings survive inside the identity document, and they are named rather than relabelled.**
+    The shell's user chip opens a dialog titled "Sara Ahmadi" with the subtitle "Project Controls Lead ·
+    CUBI EMEA" (`apps/web/identity/assets/js/app.js:3185-3186`), and the labelled sample module still carries
+    `preparedBy: "Sara Ahmadi · Project Controls Lead"` (`apps/web/identity/assets/js/data.js:311`) for the one
+    document that reads it — the Workbench environment. No route answers either: `/api/session` states
+    `{user_id, tenant_id, roles[], expires_at}`, so replacing the chip's name with the served `user_id` would be a
+    different claim about a different surface (the chip belongs to all five environments, not to stage 4's one),
+    and the `preparedBy` line leaves with the Workbench binding. Both stay open, and what holds them out of the
+    bound work is the ban lists in `tests/test_identity_environment_routing.py`: the Reports and the AI Assistant
+    slices of `screens-other.js` are refused for `"Sara Ahmadi"` and thirteen other prototype strings (ten entries
+    in the Reports list, fourteen in the AI Assistant list) after their block comments are stripped, so the name
+    cannot migrate into a bound renderer without the test failing. The chip itself
+    lives in `app.js`, outside those slices, which is exactly why it is registered here instead of claimed as clean.
 
 ## 5. The data contract the screens bind to
 
-`apps/web/identity/assets/js/screens-other.js:12` is the whole seam: the environments import
-`{ project, portfolio, scenario, reports, wbs, activities }` from the labelled sample module and
-`{ portfolioView, portfolioSectionsFor }` from the resolver. `data.js` keeps those exports untouched as the
-labelled sample set, and `identity/assets/js/source.js` owns the choice for a load:
+`apps/web/identity/assets/js/screens-other.js:10-16` is the whole seam, and stage 4 emptied it of the sample
+module: the file that renders all four bound environments now imports `{ t, tr, fmtNum, fmtDate, pct }` from
+`i18n.js` and `{ portfolioView, portfolioSectionsFor, scenarioView, scenarioSections, scenarioAction, reportsView,
+reportsSections, reportsAction, assistantView, assistantSections }` from the resolver — **no import from
+`data.js` at all**, which is what "bound" means here in a checkable form. The labelled sample module is still
+read, and still untouched, by the authored pages and the fallback path: `app.js:11`, `eng-model.js:7`,
+`screens-core.js:10`, `screens-eng.js:8`, and `source.js:19` (`SAMPLE_PORTFOLIO`, `SAMPLE_PROJECT`), which is what an
+environment answers from until its own binding lands. `identity/assets/js/source.js` owns the choice for a load:
 
 * `portfolioView()` returns **one** source for the whole load — either the sample module or a live model —
   never a merge of the two. A bound environment that has not answered yet returns a *pending* shape with no
@@ -220,11 +339,14 @@ labelled sample set, and `identity/assets/js/source.js` owns the choice for a lo
 * The mode is stated **per environment**, not per document, because the stage binds one environment at a time:
   `BOUND_ENVIRONMENTS` in `source.js` and `IDENTITY_LIVE_ENVIRONMENTS` in
   `apps/web/src/identity-environments.ts` are the same list, and `environmentDataMode(env)` answers from it.
-  The list grew `["enterprise"]` → `["enterprise", "scenario"]` → `["enterprise", "scenario", "reports"]`, and
-  the Workbench card badge follows it, so the only environment still answering `identity-sample-set` in this
-  build is the CUBI AI Assistant. The served witness carries both halves of that rule: the Reports leg must
-  state a live read, and the Enterprise leg fails if the unbound assistant stops naming the sample set in the
-  same build and the same session.
+  The list grew `["enterprise"]` → `["enterprise", "scenario"]` → `["enterprise", "scenario", "reports"]` →
+  `[…, "assistant"]`, and the card badges follow it, so the only environment still answering
+  `identity-sample-set` in this build is the Workbench document — the fifth binding, not an oversight of the
+  fourth. The served witness carries both halves of that rule, and stage 4 moved the unbound half with it: the
+  assistant leg must state a live read, and the Enterprise leg fails if `/identity/workbench` stops naming the
+  sample set in the same build and the same session (it read `/identity/ai` until that environment became a bound
+  one, which is the only reason the check was allowed to move). The two lists are pinned as one by
+  `tests/test_identity_environment_routing.py`, so a badge cannot claim an environment the resolver has not bound.
 * Each bound screen gets four real states per section from that model — `groups`, `kpi`, `table`, `curve`,
   `heatmap`, `risks`, `attention` — as `loading`, `ready`, `empty`, or `blocked` with the
   literal server `code` (`EVM_CURRENCY_REQUIRED`, `EVM_ACTUAL_CURRENCY_MISMATCH:*`,
@@ -310,6 +432,42 @@ two `data-rep-figure` charts (`curve`, `cost`) and four toolbar controls (`rep-p
 * Choosing a period re-measures (`selectReportsPeriod`) rather than interpolating a period out of the figures
   already held, and the document is read-only throughout: the leg fails if any PUT, PATCH or DELETE is seen.
 
+The assistant screen binds to `ASSISTANT_SECTION_KEYS = [head, studios, plan, turn, proposals]` — one
+`data-ai-section="<key>"` block per key, which is what both the witness and the phone-width leg count. The markers
+repeat across the drawer and the page renderers, so the leg compares the *set* of painted keys with the resolver's
+list rather than a count of nodes:
+
+* `loadAssistant()` asks two routes and only two: `workbench/context` and `ai/actions/proposals`. The context is
+  the spine — it names the actor, the two permissions, the studios, and the revision the turn route demands — so a
+  refused context blocks the whole environment with the server's code rather than degrading the header, and an
+  answer under another `contract_version` blocks on `CONTRACT_MISMATCH`, the client's own observation, named as one.
+  A refused ledger blocks only its own card: the surface still prints the context it has.
+* One sentence is two routes. `askAssistant()` posts the typed text to `workbench/command` and to
+  `ai/assistant/turn` with the request shapes each route parses and nothing else — `{command, locale,
+  correlation_id}` and `{expected_revision, message, language, history}` — and each half of the exchange prints its
+  own outcome. `NO_PROJECT_REVISION` exists for the case the context answered without an integer revision, because
+  asking the turn route a body it cannot accept would produce a server code the document did not earn.
+* The plan card is the command answer, not a summary of it. The four badges print the route's own `intent`,
+  `studio`, `status` and `refusal` strings, the question blocks print the route's `prompt` and its `options[].label`
+  as buttons that re-ask the chosen label, the fact chips print `facts[]` verbatim, and the trace row states
+  `can_open` / `can_execute` as the served booleans. A sentence no studio owns is a *ready* card carrying
+  `INTENT_NOT_RESOLVED` — the platform's answer to a question, not a failure of the screen.
+* The correlation id is a request token. The client generates one that matches the route's own pattern, and what the
+  document paints comes from the parsed answer: `assistantPlanCard` prints `plan.correlationId`
+  (`screens-other.js:737`) and the exchange list prints `exchange.plan.correlationId` (`:972`), both fed by
+  `correlationId: payload.correlation_id || null` in the resolver (`source.js:1701`). The locally generated token is
+  kept on the exchange for the next request, never for the screen — the routing test refuses the expression that
+  would paint it.
+* The turn frame is the refusal or the answer, never a paraphrase: `code`, `language` and `contract` are printed
+  from the route's reply, and where the reply carries a proposal its status and `requires_human_approval` are
+  printed as served. This build cannot answer a turn (§2), so the frame states the literal code and the leg asserts
+  that no assistant bubble was composed. **No approval control exists anywhere on this page** — the ledger's
+  decision routes belong to the Engineering workspace, and the leg counts zero of them.
+* The thread is the load's own memory. There is no thread API, so `turnHistory()` rebuilds the exchange list from
+  what this document sent and received, clipped to the turn route's caps (12 entries, 4 000 characters each,
+  12 000 in the body, 6 000 for the message) from the oldest end. Nothing is computed: no `toFixed`, no rounding,
+  no `reduce` over served rows, and the derived-arithmetic ban in the routing test keeps it that way.
+
 ## 6. Isolation guardrails held by this stage
 
 Only identity-owned files are edited (`apps/web/identity/**`, `apps/web/src/identity-*.ts`,
@@ -320,15 +478,19 @@ one (#2776, #2775, #2773, #2769) is touched:
 notably `src/construction_pm/administration_api.py`, `administration_application.py`,
 `tests/test_e2e_harness_register_census.py`, `tests/test_witness_ci_boot_contract.py`,
 `apps/web/e2e/harness-selectors.test.mjs`, `docs/qa/tools/v26-help-parity-audit/*`. All four of those PRs have
-since landed, so those paths moved on `main` while this stage's diff stayed out of them; the Reports head was
-carried onto the landed `main` so its diff against `main` is the Reports work and nothing else. No new harness file is
-added under `apps/web/e2e/` because the register census belongs to another line; the Reports leg is a function
-appended to the harness that already exists (`runIdentityReportsJourney`, called from the same identity Chrome
-profile as the Enterprise and Scenario legs and exported beside them). `apps/web/app.html` (`50c59fa8b`),
-`apps/web/styles.css` and `apps/web/public/styles.css` (`3aadb4850`) are still blob-identical to the `0aa8d2feb`
-basis of this map; `apps/web/src/main.ts` is blob-identical to `main` (`9acea11ee`), which moved that file after
-`0aa8d2feb` on its own line — no identity commit ever wrote it. All four were checked by `git rev-parse`, not by
-eye, and the
-identity family keeps loading no bundle: `type="module"` plain JS only, which
+since landed, so those paths moved on `main` while this stage's diff stayed out of them; the Reports and Assistant
+heads were each carried onto the landed `main` — stage 4 onto `a3b25caa0`, whose 28-file delta shares no path with
+this diff — so each stage's diff against `main` is that stage's work and nothing else. No new harness file is
+added under `apps/web/e2e/` because the register census belongs to another line; the Reports and Assistant legs are
+functions appended to the harness that already exists (`runIdentityReportsJourney`,
+`runIdentityAssistantJourney`), each called from the same identity Chrome profile as the Enterprise and Scenario legs
+and exported beside them — and `tests/test_identity_environment_routing.py` pins both halves of that contract, the
+call site and the export line, because a leg no harness can import is a leg nothing counts.
+The four protected files are byte-identical to the carried base `a3b25caa0` — `git hash-object` equals
+`git rev-parse HEAD:<path>` for each, checked rather than eyeballed: `apps/web/app.html` (`50c59fa8b`, unchanged
+since the `0aa8d2feb` basis of this map), `apps/web/styles.css` and `apps/web/public/styles.css` (`1b4f9d56c`, which
+`main` itself moved from `3aadb4850` on the print-sheet line #2809 — no identity commit ever wrote them), and
+`apps/web/src/main.ts` (`9acea11ee`, where `main` stood when this branch was cut and where it stands now).
+The identity family keeps loading no bundle: `type="module"` plain JS only, which
 `tests/test_identity_environment_routing.py::test_mounted_identity_files_match_the_reviewed_design_deliverable`
 enforces.

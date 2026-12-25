@@ -21,6 +21,7 @@ import {
   MODE_LIVE, environmentDataMode, enterpriseState, loadEnterprise, onModelChange,
   scenarioState, loadScenario, createReflection, previewMerge,
   reportsState, reportsView, loadReports, selectReportsPeriod, exportReport,
+  assistantState, loadAssistant, askAssistant, assistantView, clearAssistantThread,
 } from "./source.js";
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -99,7 +100,7 @@ const state = {
   enterprise: { group: "" },
   /* Scenario Studio keeps no local view state: the reflection list, the menu gate and the
      merge readiness are the scenario service's answers, held in source.js. */
-  assistant: { compact: false, asked: null },
+  assistant: { compact: false },
   columnsOpen: false,
 };
 
@@ -597,8 +598,6 @@ function toastFor(code) {
     share: [t(L, "eng.share"), L === "fa" ? "در محصول واقعی پیوند اشتراک ساخته می‌شود؛ اینجا چیزی ارسال نشد." : "A share link would be created in the product; nothing was sent here."],
     export: [t(L, "common.export"), t(L, "rep.exportNote")],
     filter: [t(L, "common.filter"), L === "fa" ? "فیلترهای پیشرفته در این نمونه خلاصه شده‌اند." : "Advanced filters are simplified in this demo."],
-    attach: [t(L, "ai.attach"), L === "fa" ? "پیوست فایل متصل نیست." : "File attachments are not connected."],
-    thread: [t(L, "ai.newThread"), L === "fa" ? "مدیریت گفت‌وگو نمایشی است." : "Thread management is illustrative."],
     locked: [t(L, "common.readOnly"), t(L, "eng.editDisabled")],
     readonly: [t(L, "common.readOnly"), t(L, "eng.editDisabled")],
     preference: [t(L, "sys.toastTitle"), t(L, "sys.toastMsg")],
@@ -1402,6 +1401,9 @@ function openAssistant() {
   overlay.assistant = true;
   overlay.activity = null;
   state.assistant.compact = state.settings.compactDefault;
+  /* The drawer is the same bound environment as the page, so opening it reads the workbench context
+     once; a sentence is what asks anything else. */
+  if (assistantState().status === "idle") loadAssistant();
   render();
   setTimeout(() => $('[data-action="close-assistant"]')?.focus(), 30);
 }
@@ -2755,32 +2757,9 @@ document.addEventListener("click", (e) => {
     case "open-assistant": openAssistant(); break;
     case "open-assistant-page": overlay.assistant = false; navigateTo("#/assistant"); break;
     case "ai-compact": state.assistant.compact = !state.assistant.compact; render(); break;
-    case "ai-review": {
-      const L = state.lang;
-      openDialog({
-        title: t(L, "ai.actionTitle"),
-        body: `<p>${esc(t(L, "ai.actionBody"))}</p>
-          <ul class="consequence-list">
-            <li>${icon("check")}<span>${esc(t(L, "ai.proposalBody"))}</span></li>
-            <li>${icon("lock")}<span>${esc(t(L, "scn.applyDemo"))}</span></li>
-          </ul>
-          <div class="permission-line">${icon("lock", "icon-xs")}${esc(t(L, "ai.permission"))}</div>`,
-        iconName: "branch",
-        confirmLabel: t(L, "ai.actionConfirm"),
-        onConfirm: () => {
-          overlay.assistant = false;
-          navigateTo("#/scenario");
-          toast(t(L, "scn.simulation"), t(L, "ai.actionDone"), "info");
-        },
-      });
-      break;
-    }
-    case "ai-dismiss": {
-      const card = el.closest(".action-proposal");
-      if (card) card.style.display = "none";
-      toast(t(state.lang, "ai.dismiss"), t(state.lang, "common.demoOnly"), "info");
-      break;
-    }
+    /* The authored "review scenario" / "dismiss" pair is gone: the prototype's proposal card was
+       written copy, and a real proposal is decided through the platform's own approval routes,
+       which this environment does not reach. */
     case "scenario-refresh":
       /* A re-read, not a recalculation: the screen repaints from whatever the
          scenario service answers now. */
@@ -2947,16 +2926,28 @@ document.addEventListener("click", (e) => {
          re-reads that environment and nothing else. */
       if (state.route.name === "scenario") loadScenario({ force: true });
       else if (state.route.name === "reports") loadReports({ force: true });
+      else if (state.route.name === "assistant") loadAssistant({ force: true });
       else loadEnterprise({ force: true });
       break;
     case "open-reports": navigateTo("#/reports"); break;
     case "open-resources": navigateTo("#/engineering/resources"); break;
-    case "ai-prompt": {
-      state.assistant.asked = el.dataset.prompt;
-      render();
-      setTimeout(() => { const th = $("#ai-thread"); if (th) th.scrollTop = 0; }, 30);
+    case "ai-question": {
+      /* The words on this button are a served option of a served question, so the screen hands
+         them to the composer and lets the visitor send them; nothing is submitted here. */
+      const input = $('[data-role="ai-input"]');
+      if (input) { input.value = el.dataset.text || ""; input.focus(); }
       break;
     }
+    case "ai-retry": {
+      /* Only the turn route refused, so only the turn is asked again — and it is asked with the
+         sentence the visitor last sent, which the resolver still holds. */
+      const view = assistantView();
+      const last = view && view.asked;
+      if (last) askAssistant(last, { lang: state.lang });
+      else loadAssistant({ force: true });
+      break;
+    }
+    case "ai-clear": clearAssistantThread(); break;
     case "export": toastFor("export"); break;
     case "demo-toast": toastFor(el.dataset.msg || "preference"); break;
     case "demo-dialog": {
@@ -3120,9 +3111,10 @@ document.addEventListener("submit", (e) => {
   const input = $('[data-role="ai-input"]');
   const value = input?.value.trim();
   if (!value) { input?.focus(); return; }
-  state.assistant.asked = value;
   input.value = "";
-  render();
+  /* The sentence goes to the two routes that answer sentences; the repaint comes from the
+     resolver's own publish, so the screen never shows an answer it has not received. */
+  askAssistant(value, { lang: state.lang });
   setTimeout(() => { const th = $("#ai-thread"); if (th) th.scrollTop = 0; }, 30);
 });
 
@@ -3256,6 +3248,7 @@ function ensureEnvironmentData() {
   if (name === "enterprise" && enterpriseState().status === "idle") loadEnterprise();
   if (name === "scenario" && scenarioState().status === "idle") loadScenario();
   if (name === "reports" && reportsState().status === "idle") loadReports();
+  if (name === "assistant" && assistantState().status === "idle") loadAssistant();
 }
 
 state.route = routeFromHash();
