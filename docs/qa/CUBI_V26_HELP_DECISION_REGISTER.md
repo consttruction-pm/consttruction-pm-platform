@@ -1338,7 +1338,7 @@ Status: pinned, not implemented. Re-checked 2026-12-22 against main `29c2cdeb5`.
 | TRK-003 (126) | — | تصمیم مالک ندارد؛ سقفش شاهد مرورگر خط ۱ است | شاهد خط ۱ | نه |
 | PUB-001 (129) | دارد/تعارض | Graphics و Reports tabs الزام Help‌اند؛ Publish Directory با مدل استقرار می‌جنگد | PUB-001b/c + یک سؤال مالک | بله (فقط publish directory) |
 | ADM-004 (130) | — | تصمیم Help لازم نیست؛ فقط شاهد مرورگر | کلیک مالک (نام‌گذاری‌شده) | نه |
-| ADM-005 (131) | دارد | D1، D2، D3، D5، D6 با Help بسته شد؛ D4 سکوت Help است با مسیر محافظه‌کارانه | ADM-005b فرود آمد (#2753 → `4fd098b8d`) و ADM-005c هم (نیمهٔ حالت ویرایش)؛ ماند: شاهد CI، دانه‌درشتی سطح دسترسی | نه |
+| ADM-005 (131) | دارد | D1، D2، D3، D5، D6 با Help بسته شد؛ D4 سکوت Help است با مسیر محافظه‌کارانه | ADM-005b فرود آمد (#2753 → `4fd098b8d`) و ADM-005c هم (نیمهٔ حالت ویرایش)؛ ماند: دانه‌درشتی سطح دسترسی؛ شاهد CI تازه هم بسته شد: run 51757465925 روی `26cb0e4b4` (D-724) | نه |
 | ADM-006 (132) | دارد | جاروب اصطلاحات الزام Help است، نه تصمیم مالک | ADM-006c | نه |
 
 ### D-700 — ADM-005 D1: "launch" یعنی محصول نشانی را باز می‌کند؛ ربطی به اجرای برنامه بیرونی ندارد
@@ -2141,6 +2141,39 @@ licenses quoting the witnessed walk's figures (`gitHead == testedCodeSha == d192
 confirmations on `8d89b2b63` and `798dc517b`) as the figures of the shipped tree: `prove_walked_surface.py` reports
 all 7 paths the browser drove byte-identical from `798dc517b` to `3f2b08212`, with its negative control on
 `src/construction_pm/mcp_server.py` firing over the same range.
+
+### D-724 — ADM-005: the ledger's CI-witness residual discharges on run 51757465925
+
+The residual existed because ADM-005c (#2764) changed the product without a browser witness on a
+served head: the notebook's editable row body gained `data-website-field`
+(`apps/web/src/workspace-activity-details.ts:1007`) while the row's standing witness (run
+51040820389 on `cc22f619d`, 2026-12-22) predates that landing. A fresh dispatch of line 5's
+`project-website-v26.mjs` on the main tip `26cb0e4b4` - which contains ADM-005b, ADM-005c, CB-68f
+and ADM-004o - reads GREEN: 6 scenarios, 6 pass / 0 fail, `gitHead == testedCodeSha ==
+26cb0e4b4`, captured 2026-12-25T08:46:47Z, judged locally by `ci-witness-verdict.mjs` with
+`--expect=26cb0e4b449cca89cde1defd3ff8f9a2c8587ad2`. The register's project-website row re-books
+from that artifact through `scenario-register-row-sync.mjs` (`VERIFIED 6+0-6` unchanged, the
+`cc22f619d` witness moving into the note's single `Previously:` level), and the artifact is
+tracked as `docs/workspace/evidence/project-website-v26-ci-51757465925`. What the re-walk proves
+is that the current head still paints every surface the row was verified from - the publisher
+dialog, publish, edit, scheme Save As/Delete while Default survives, delete of only that site -
+so no product drift sits between the row's verification and the shipped tree. It does not reach
+the edit-mode right click the ADM-005c attribute enables (the harness is line 5's corpus and is
+untouched here); that surface's guard is the convention test
+`workspace-website-launch.test.ts:612` plus the rendered-row assertion
+`workspace-activity-details.test.ts`, both landed with #2764. The witness certificate carries
+across this unit's own landing by measurement: between `26cb0e4b4` and the landing tree
+(`5e3ff6a6d`) `apps/web/` moved only in `harness-selectors.test.mjs` and
+`workspace-visual-acceptance-v26.mjs` - another row's harness and its selector test, landed by #2835 -
+while `apps/web/src/` and `src/construction_pm/` moved zero paths, and this harness plus both boot
+modules it imports are blob-identical across the range (`project-website-v26.mjs` `00724dec3`,
+`preview-e2e.mjs` `b4e17e2ee`, `witness-boot.mjs` `5de3d3f57`), so `inside_witness_read_set=0`
+licenses the carry (measured in the unit's witness record). ADM-005's remaining residual is the privilege-granularity
+item booked as the matrix row's own item (3): the write gate checks
+`Permission.PROJECT_WRITE` while its docstring names the WBS/EPS record privileges
+(`src/construction_pm/administration_application.py:611-625`, `_require_notebook_writer`). Under
+this register's rule 1 that is not an owner question; it stands as the next ADM-005 unit, decided
+from Help. The row's status is unchanged - WIRED_WRITE stands.
 
 ---
 

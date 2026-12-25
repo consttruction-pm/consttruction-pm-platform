@@ -1,0 +1,80 @@
+{
+  "contract": "cubi-project-website-v26.v1",
+  "baseUrl": "http://127.0.0.1:40911",
+  "gitHead": "26cb0e4b449cca89cde1defd3ff8f9a2c8587ad2",
+  "testedCodeSha": "26cb0e4b449cca89cde1defd3ff8f9a2c8587ad2",
+  "capturedAt": "2026-12-25T08:46:33.102Z",
+  "scenarios": [
+    {
+      "id": "01",
+      "name": "Tools ▸ Publish ▸ Project Web Site opens the publisher dialog on p6-project-website.v1 with the Default scheme protected",
+      "status": "pass",
+      "at": "2026-12-25T08:46:39.558Z",
+      "heading": "Project Web Site Publisher",
+      "privilege": "p6-project-website.v1 · project.publish_project_website",
+      "schemes": [
+        "default"
+      ]
+    },
+    {
+      "id": "02",
+      "name": "Publish renders a static site that is listed and fetched back from its own route",
+      "status": "pass",
+      "at": "2026-12-25T08:46:41.141Z",
+      "siteId": "ws-832a9e0b573b",
+      "directory": "row79-witness-site",
+      "pages": 21,
+      "bytes": 2138,
+      "revision": 1
+    },
+    {
+      "id": "03",
+      "name": "Witness Site Edited",
+      "status": "pass",
+      "at": "2026-12-25T08:46:42.908Z",
+      "revision": 2
+    },
+    {
+      "id": "04",
+      "name": "Save Scheme adds a named scheme and Delete Scheme removes only that scheme",
+      "status": "pass",
+      "at": "2026-12-25T08:46:46.443Z",
+      "created": "witness-scheme",
+      "remaining": [
+        "default"
+      ]
+    },
+    {
+      "id": "05",
+      "name": "Delete removes only that published site and its files",
+      "status": "pass",
+      "at": "2026-12-25T08:46:46.943Z",
+      "remainingWebsites": 0,
+      "deletedFileStatus": 404
+    },
+    {
+      "id": "06",
+      "name": "Close dismisses the dialog and the run recorded no page or server faults",
+      "status": "pass",
+      "at": "2026-12-25T08:46:47.967Z",
+      "dialogClosed": true,
+      "exceptions": 0,
+      "consoleErrors": 0,
+      "apiFailures": 0
+    }
+  ],
+  "screenshots": [
+    "e2e/artifacts/project-website-v26/01-publisher-dialog.png",
+    "e2e/artifacts/project-website-v26/02-site-published.png",
+    "e2e/artifacts/project-website-v26/03-site-edited.png",
+    "e2e/artifacts/project-website-v26/04-scheme-lifecycle.png",
+    "e2e/artifacts/project-website-v26/05-site-deleted.png"
+  ],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": [],
+  "status": "passed",
+  "passed": 6,
+  "failed": 0,
+  "finishedAt": "2026-12-25T08:46:47.968Z"
+}
