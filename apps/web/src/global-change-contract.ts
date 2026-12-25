@@ -165,6 +165,8 @@ export type GlobalChangeErrorCode =
   | "GLOBAL_CHANGE_PREVIEW_CONSUMED"
   | "GLOBAL_CHANGE_PREVIEW_FORBIDDEN"
   | "GLOBAL_CHANGE_IDEMPOTENCY_KEY_REUSE"
+  | "GLOBAL_CHANGE_SELECTION_EMPTY"
+  | "GLOBAL_CHANGE_SELECTION_UNKNOWN"
   | "GLOBAL_CHANGE_APPLY_FAILED"
   | "GLOBAL_CHANGE_RUN_NOT_FOUND"
   | "GLOBAL_CHANGE_RUN_IMMUTABLE";
@@ -232,6 +234,8 @@ export const GLOBAL_CHANGE_ERROR_MESSAGES: Readonly<
   GLOBAL_CHANGE_PREVIEW_CONSUMED: { en: "That preview was already applied; take a new one.", fa: "این پیش‌نمایش قبلاً اعمال شده؛ پیش‌نمایش تازه بگیرید." },
   GLOBAL_CHANGE_PREVIEW_FORBIDDEN: { en: "The preview token belongs to another actor or scope.", fa: "توکن پیش‌نمایش به کاربر یا محدودهٔ دیگری تعلق دارد." },
   GLOBAL_CHANGE_IDEMPOTENCY_KEY_REUSE: { en: "That idempotency key already ran a different plan.", fa: "این کلید یکنواختی قبلاً طرح دیگری را اجرا کرده است." },
+  GLOBAL_CHANGE_SELECTION_EMPTY: { en: "No row of the report is selected, so there is nothing to commit.", fa: "هیچ ردیفی از گزارش انتخاب نشده است، بنابراین چیزی برای تأیید وجود ندارد." },
+  GLOBAL_CHANGE_SELECTION_UNKNOWN: { en: "The selection names a row this preview never showed, so nothing was written.", fa: "انتخاب، ردیفی را نام می‌برد که این پیش‌نمایش هرگز نمایش نداده است، بنابراین چیزی نوشته نشد." },
   GLOBAL_CHANGE_APPLY_FAILED: { en: "The apply pass failed; the run row records what it reached.", fa: "اجرای تغییر ناموفق بود؛ رکورد اجرا آنچه انجام شده را ثبت می‌کند." },
   GLOBAL_CHANGE_RUN_NOT_FOUND: { en: "That run is not in this project's history.", fa: "این اجرا در تاریخچهٔ این پروژه نیست." },
   GLOBAL_CHANGE_RUN_IMMUTABLE: { en: "A stored run is an audit record; it cannot be written to.", fa: "اجرای ذخیره‌شده یک سابقهٔ ممیزی است و نوشتنی نیست." },
@@ -267,6 +271,12 @@ export type GlobalChangeApplyRequest = Readonly<{
   kind: "global_change_apply";
   preview_token: string;
   idempotency_key?: string;
+  /**
+   * Help Ch.11 printed p.19 step 5, "Select the rows to apply to your data", carried into
+   * step 7's Commit Changes. Absent means every row the preview showed; an empty array is a
+   * selection that names no row and the engine refuses it, so the two are never conflated.
+   */
+  selected_activity_ids?: readonly string[];
 }>;
 
 /**
@@ -434,12 +444,19 @@ export function previewRequestBody(
   });
 }
 
-export function applyRequestBody(previewToken: string, idempotencyKey?: string): GlobalChangeApplyRequest {
+export function applyRequestBody(
+  previewToken: string,
+  idempotencyKey?: string,
+  selectedActivityIds?: readonly string[],
+): GlobalChangeApplyRequest {
   return Object.freeze({
     contract_version: GLOBAL_CHANGE_ENGINE_API_VERSION,
     kind: "global_change_apply" as const,
     preview_token: previewToken,
     ...(idempotencyKey ? { idempotency_key: idempotencyKey } : {}),
+    // An explicit selection - even an empty one - is sent as the array the caller gave, so
+    // "nothing ticked" cannot be flattened into "the key is absent" and applied as everything.
+    ...(selectedActivityIds ? { selected_activity_ids: Object.freeze([...selectedActivityIds]) } : {}),
   });
 }
 

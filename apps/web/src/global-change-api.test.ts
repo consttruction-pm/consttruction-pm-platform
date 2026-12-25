@@ -234,6 +234,8 @@ const cataloguePayload = {
     text_concatenation: true,
     functions: ["substring", "round"],
     blank_field_search: true,
+    // Served on purpose: the register carried this ceiling until CB-68 implemented Help p.19
+    // step 5. The client must drop a retired flag rather than re-learn it from an old register.
     row_selection_in_apply: true,
   },
 };
@@ -250,6 +252,9 @@ test("the catalogue arrives with the vocabulary the window builds its selects fr
   assert.deepEqual(result.data.fields[1].enum_values, null);
   assert.deepEqual([...result.data.not_supported.functions], ["substring", "round"]);
   assert.equal(result.data.not_supported.else_assignments, true);
+  // CB-68: apply takes a row selection now, so the client must not surface the retired ceiling
+  // even though the payload above still carries it.
+  assert.equal("row_selection_in_apply" in result.data.not_supported, false);
 });
 
 test("a catalogue without the field table is refused", () => {
@@ -544,6 +549,18 @@ test("apply sends the preview token and the plan-derived idempotency key", async
   assert.equal(result.data.entries[0].new_record_revision, 5);
   assert.equal(result.data.plan, null, "the apply response carries no plan block here");
   assert.equal(applyRequestBody("pv-77ab").idempotency_key, undefined);
+});
+
+test("CB-68 the apply body carries the ticked rows, and only when the caller ticked any", () => {
+  // Absent key = the pre-CB-68 request = every row of the preview. Emitting `[]` there would
+  // turn an old caller's commit into a refusal.
+  assert.equal("selected_activity_ids" in applyRequestBody("pv-77ab", "gcp-1:0"), false);
+  const subset = applyRequestBody("pv-77ab", "gcp-1:0", ["A140", "A142"]);
+  assert.deepEqual([...(subset.selected_activity_ids ?? [])], ["A140", "A142"]);
+  assert.ok(Object.isFrozen(subset.selected_activity_ids), "the body is frozen like the rest of the contract");
+  // "Nothing ticked" is sent as an empty array so the engine refuses it, rather than degrading
+  // into the absent key and writing every row of the report.
+  assert.deepEqual([...(applyRequestBody("pv-77ab", "gcp-1:0", []).selected_activity_ids ?? [])], []);
 });
 
 test("history reads the run list and a single run", async () => {

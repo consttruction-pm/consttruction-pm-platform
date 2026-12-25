@@ -37,17 +37,19 @@
 //
 // Self-test (never let this instrument be always-green):
 //   CB53_SYNC_CONTROL=1 node scenario-register-row-sync.mjs --artifacts=<dir> --register=<tsv> --head=<sha> --run=<id>
-//     # plants eleven falsifications in a scratch copy of the inputs (foreign gitHead, a hidden failed scenario, a
+//     # plants twelve falsifications in a scratch copy of the inputs (foreign gitHead, a hidden failed scenario, a
 //     # truncated row, a zero-scenario artifact, runtime noise in a clean-looking report, a note column that would
 //     # stack a third "Previously:" level, a re-score that would echo its own sentence over the older claim, a red
 //     # scenario whose stack trace would spill its row onto a second physical line, a scenario id shadowed by
 //     # the runtime object its body returned - HS-020 - a scenario status shadowed the same way, and a cause column
-//     # already closed mid-sentence that a clean re-score would append a second "(fixed)" to - HS-022) and requires
+//     # already closed mid-sentence that a clean re-score would append a second "(fixed)" to - HS-022 - and a report
+//     # misfiled in a directory named after a sibling harness, whose correctly-filed twin books its own name - HS-023)
+//     # and requires
 //     # each to be refused. With --only the control
 //     # falsifies a named harness's artifact, so the flag cannot be used to dodge it.
 //
 // Exit: 0 = rows written (or proposed, without --apply) and consistent; 1 = a refusal; 2 = unusable input.
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -368,8 +370,28 @@ function findReports(dir) {
 
 // Pick, per harness, the JSON that really is that harness's witness report: it must carry a scenario list and one
 // of the identifying fields. A run directory may also hold screenshot manifests or per-step dumps.
+// HS-023: a report belongs to the harness its own file name states, or to the harness its directory is named after,
+// and where a name appears in both it is the LONGEST one that wins. The predicate below used to take the first
+// harness in HARNESS order that merely started or contained the name, and HARNESS is hand-list-first then
+// tree-sorted, so a short name listed early claimed a longer name's witness: `thresholds-v26` (index 53) claimed
+// `monitor-thresholds-v26.json` (tree-only, index 116), and `context-menus-v26` (index 15) claimed the three
+// `contract.json` files that live in `register-context-menus-v26-*` directories. Those are not hypothetical: with
+// the counters truthful the same sync printed `ROW thresholds-v26 ... scenarios=15+0-15` over a `17+0-17` row and
+// `ROW context-menus-v26 ... scenarios=9+0-9` over a `95+0-95` one, each below
+// "GREEN: every rewritten row traces to an artifact whose gitHead equals the witnessed head".
+function ownersOf(dirname, basename) {
+  let file = "";
+  let dir = "";
+  for (const h of HARNESS) {
+    if ((basename === h || basename.startsWith(h + "-")) && h.length > file.length) file = h;
+    if ((dirname === h || dirname.startsWith(h + "-")) && h.length > dir.length) dir = h;
+  }
+  return { file, dir };
+}
+
 function pickReports(dir) {
   const picked = new Map();
+  const contested = [];
   for (const p of findReports(dir)) {
     let r;
     try {
@@ -378,12 +400,20 @@ function pickReports(dir) {
       continue;
     }
     if (!Array.isArray(r.scenarios)) continue;
-    const named = path.basename(p, ".json");
-    const harness = HARNESS.find((h) => named === h || named === "report" && path.basename(path.dirname(p)) === h || named.startsWith(h) || path.basename(path.dirname(p)).includes(h));
+    const basename = path.basename(p, ".json");
+    const dirname = path.basename(path.dirname(p));
+    const { file, dir: owner } = ownersOf(dirname, basename);
+    if (file && owner && file !== owner) {
+      // The file names one harness and its directory names another. Neither reading can be booked, and the refusal
+      // below says so instead of leaving the reader to fetch a witness that is sitting in the wrong-named directory.
+      contested.push(p + ": the file names " + file + " inside a " + owner + " directory");
+      continue;
+    }
+    const harness = file || owner;
     if (!harness) continue;
     if (!picked.has(harness) || statSync(p).size > statSync(picked.get(harness)).size) picked.set(harness, p);
   }
-  return picked;
+  return { picked, contested };
 }
 
 function verdictOf(name, report, head) {
@@ -516,12 +546,20 @@ if (!existsSync(REGISTER)) die(2, "register " + REGISTER + " is unreadable");
 if (!existsSync(ARTIFACTS)) die(2, "artifact directory " + ARTIFACTS + " does not exist");
 
 const reg = readRegister(REGISTER);
-const picked = pickReports(ARTIFACTS);
+const { picked, contested } = pickReports(ARTIFACTS);
 const rows = [];
 const refusals = [];
 for (const name of TARGETS) {
   const file = picked.get(name);
-  if (!file) { refusals.push(name + ": no scenario-bearing report found under " + ARTIFACTS + " - this sync will not write a row from memory"); continue; }
+  if (!file) {
+    // Name the harness that actually owns what is in the directory, when one of them only looks similar. A refusal
+    // that says only "no report found" sends the reader to fetch a witness that is already sitting there.
+    const kin = [...picked.keys()].filter((h) => h !== name && (h.includes(name) || name.includes(h)));
+    refusals.push(name + ": no scenario-bearing report found under " + ARTIFACTS
+      + (kin.length ? " - the reports here belong to " + kin.join(", ") : "")
+      + " - this sync will not write a row from memory");
+    continue;
+  }
   const report = JSON.parse(readFileSync(file, "utf8"));
   const v = verdictOf(name, report, HEAD);
   if (!v.clean && !ALLOW_RED) { refusals.push(name + ": " + v.problems.join("; ") + " (pass --allow-red=<reason> to record it as PARTIAL)"); continue; }
@@ -628,12 +666,34 @@ if (CONTROL) {
   const stackCells = stackRow.join("\t");
   const oneLineRow = stackCells.split("\n").length === 1 && stackRow[10].includes(" | at assert");
   control("multiline_cell", oneLineRow, " lines=" + stackCells.split("\n").length);
-  // The sentence and the exit now read the same variable, and `planted >= 11` is the floor HS-012's drift needed:
+  // HS-023's falsification is aimed at pickReports, not at any report's contents. The instrument used to take the
+  // first HARNESS name that merely started or contained a report's name, so a short name listed early booked a
+  // longer name's witness: two tree-backed mis-books were measured (`thresholds-v26` scoring 15+0-15 off
+  // monitor-thresholds-v26's 17-scenario artifact, and `context-menus-v26` reading 9 out of a 95-row one), and four
+  // of the six substring pairs were safe only by list order. The planted layouts require the misfiled report to be
+  // contested (booked for nobody) and its correctly-filed twin to book for the name on its own file.
+  const pair = HARNESS.flatMap((h) => HARNESS.filter((k) => k !== h && k.includes(h)).map((k) => [h, k]))[0];
+  if (!pair) die(2, "control mode expects a substring collision pair in HARNESS to plant against");
+  const [shortName, longName] = pair;
+  const misfiled = path.join(scratch, "collide-a", shortName + "-x");
+  const filed = path.join(scratch, "collide-b", longName + "-x");
+  mkdirSync(misfiled, { recursive: true });
+  mkdirSync(filed, { recursive: true });
+  copyFileSync(picked.get(SYNC_TARGET), path.join(misfiled, longName + ".json"));
+  copyFileSync(picked.get(SYNC_TARGET), path.join(filed, longName + ".json"));
+  const a = pickReports(path.dirname(misfiled));
+  const b = pickReports(path.dirname(filed));
+  const siblingContested = a.picked.size === 0 && a.contested.length === 1
+    && !a.picked.has(shortName) && !a.picked.has(longName);
+  const siblingOwned = b.picked.get(longName) !== undefined && !b.picked.has(shortName);
+  control("sibling_collision_layout", siblingContested && siblingOwned,
+    " contested=" + a.contested.length + " shortBooked=" + (a.picked.has(shortName) || b.picked.has(shortName)));
+  // The sentence and the exit now read the same variable, and `planted >= 12` is the floor HS-012's drift needed:
   // a control that lost a falsification fails with its real tally instead of passing on seven of seven. The floor
-  // tracks the shipped count, so HS-020's ninth, HS-022's tenth and HS-022's eleventh each raised it - a floor left at
-  // nine would wave through a control that quietly lost HS-020's shadowed id.
-  const complete = planted >= 11 && caught === planted;
-  console.log(complete ? "CONTROL PASS: all " + planted + " planted falsifications were refused" : "CONTROL FAIL escaped=" + (planted - caught) + " of " + planted + " (needs >= 11 planted)");
+  // tracks the shipped count, so HS-020's ninth, HS-022's tenth and eleventh, and HS-023's twelfth each raised it -
+  // a floor left at nine would wave through a control that quietly lost HS-020's shadowed id.
+  const complete = planted >= 12 && caught === planted;
+  console.log(complete ? "CONTROL PASS: all " + planted + " planted falsifications were refused" : "CONTROL FAIL escaped=" + (planted - caught) + " of " + planted + " (needs >= 12 planted)");
   process.exit(complete ? 0 : 1);
 }
 

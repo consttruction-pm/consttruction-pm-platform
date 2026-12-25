@@ -23,6 +23,8 @@ import { test } from "node:test";
 
 import type { ApiResult, ApiTransport, ProjectContext } from "./client.js";
 import {
+  asciiReportText,
+  GLOBAL_CHANGE_REPORT_FILE_SUFFIX,
   buildDefinitionInput,
   clampDefinitionLimit,
   cloneStatementDraft,
@@ -36,7 +38,10 @@ import {
   parseEditorValue,
   parseSpecificationFile,
   pasteStatementDraft,
+  previewReportText,
+  reportFileName,
   safeSpecFileName,
+  selectionInPreviewOrder,
   specificationFile,
   suggestCopyName,
   validateDefinitionInput,
@@ -70,6 +75,8 @@ const catalogue = {
     else_assignments: "p6-global-change-api.v1 carries one action per statement",
     functions: ["SubString", "RightString", "LeftString", "DayOfWeek"],
     blank_field_search: 'chunk 442\'s " " operand; a literal empty string is expressible',
+    // Served verbatim from the pre-CB-66c register and left here on purpose: CB-68 retired this
+    // ceiling, and the window must not paint a claim an older register still sends.
     row_selection_in_apply: "chunk 443 selects preview rows; v1 apply is all-or-nothing",
   },
   fields: [
@@ -664,8 +671,8 @@ test("a previewed step is the only one whose apply button opens, on the plan's r
   const conditions = (previews[0].body as { filter: { conditions: { field: string }[] } }).filter.conditions;
   assert.ok(conditions.some((condition) => condition.field === "duration_value"));
   assert.equal((previews[0].body as { expected_revision: number }).expected_revision, 7);
-  // v1 apply is all-or-nothing over one preview token, so a token can only be spent on the
-  // statement that produced it: row 2's apply is live, row 1's stays shut.
+  // One preview token commits the statement that produced it, and only the rows its report
+  // ticked: row 2's apply is live, row 1's stays shut.
   assert.match(stepRow(html(), 1), /data-state="previewed"/);
   assert.doesNotMatch(buttonTag(html(), "apply-step", 1), /disabled/);
   assert.match(buttonTag(html(), "apply-step", 0), /disabled/);
@@ -1396,3 +1403,270 @@ test("CB-66c an empty find is refused with the engine's own code, an empty repla
   assert.deepEqual((deleting.statements[0].assignments[0] as unknown as { value: unknown }).value,
     { find: "TMP", replace: "" }, "the draft's second cell never reached the assignment");
 });
+
+// -- CB-68: Help Ch.11, printed p.19, "Preview Global Change in a report", steps 4 to 7. Step 4
+// shows the report, step 5 is "Select the rows to apply to your data.", step 6 saves it as an
+// ASCII document, step 7 either commits the ticked rows or cancels. The payloads below keep
+// `previewOne`'s served shape and add two matched rows; the Persian label is deliberate, because
+// it is the only thing that makes step 6's "saves as an ASCII document" a claim worth testing
+// rather than a sentence in a comment.
+const previewWide = {
+  ...previewOne,
+  affected_count: 3,
+  matched_count: 3,
+  rows: [
+    {
+      activity_id: "A140",
+      after: { duration_value: "12" },
+      before: { duration_value: "10" },
+      label: "Piling and foundations",
+      record_revision: 1,
+    },
+    {
+      activity_id: "A141",
+      after: { duration_value: "14" },
+      before: { duration_value: "12" },
+      label: "کف‌سازی",
+      record_revision: 4,
+    },
+    {
+      activity_id: "A142",
+      after: { duration_value: "9" },
+      before: { duration_value: "7" },
+      label: "Roof slab",
+      record_revision: 2,
+    },
+  ],
+};
+
+const runWide = {
+  ...runOne,
+  affected_count: 2,
+  entries: [
+    runOne.entries[0],
+    {
+      activity_id: "A142",
+      after: { duration_value: "9" },
+      before: { duration_value: "7" },
+      new_record_revision: 3,
+      previous_record_revision: 2,
+    },
+  ],
+};
+
+/** A drive that reaches statement 1's report, which is where Help's steps 5-7 happen. */
+async function driveToReport(opts: Parameters<typeof open>[0] = {}) {
+  const view = await open({
+    ...opts,
+    extra: {
+      [`POST ${ENGINE}/preview`]: () => ({ ok: true, data: previewWide }),
+      [`POST ${ENGINE}`]: () => ({ ok: true, data: runWide }),
+      ...(opts.extra ?? {}),
+    },
+  });
+  view.click({ gchangeAction: "open", definitionId: DEFINITION_ID });
+  await settle();
+  view.click({ gchangeAction: "plan" });
+  await settle();
+  view.click({ gchangeAction: "preview-step", position: "0" });
+  await settle();
+  return view;
+}
+
+/** The apply bodies the window posted, so a selection is judged on the wire and not on screen. */
+function applyBodies(view: { stub: { calls: { path: string; body?: unknown }[] } }): {
+  preview_token: string;
+  idempotency_key?: string;
+  selected_activity_ids?: readonly string[];
+}[] {
+  return view.stub.calls
+    .filter((call) => call.path === ENGINE)
+    .map((call) => call.body as {
+      preview_token: string;
+      idempotency_key?: string;
+      selected_activity_ids?: readonly string[];
+    });
+}
+
+test("CB-68 step 4's report arrives fully ticked and the commit control wears Help's caption", async () => {
+  const view = await driveToReport();
+  assert.match(view.html(), /data-gchange-preview-shown="3" data-gchange-preview-rows="3"/);
+  assert.match(view.html(), /3 selected/);
+  assert.equal((view.html().match(/data-gchange-row-selected="yes"/g) ?? []).length, 3);
+  assert.match(view.html(), /data-gchange-action="select-row" data-activity-id="A140" checked/);
+  // The caption is Help's word for the accept half of step 7, not the module's older "Apply".
+  assert.match(stepRow(view.html(), 0), /Commit Changes/);
+  assert.match(view.html(), /data-gchange-report-toolbar/);
+  assert.match(view.html(), /Save to File/);
+  assert.match(view.html(), /Cancel Changes/);
+});
+
+test("CB-68 step 5 unticks a row and the commit posts only the rows still ticked", async () => {
+  const view = await driveToReport();
+  view.change({ gchangeAction: "select-row", activityId: "A141" }, "", { checked: false });
+  await settle();
+  assert.match(view.html(), /data-gchange-preview-shown="2"/);
+  assert.match(view.html(), /2 selected/);
+  assert.match(view.html(), /Rows selected: 2 \/ 3/);
+  view.click({ gchangeAction: "apply-step", position: "0" });
+  await settle();
+  const bodies = applyBodies(view);
+  assert.equal(bodies.length, 1, "the commit posted more than one run");
+  assert.deepEqual([...(bodies[0].selected_activity_ids ?? [])], ["A140", "A142"]);
+  assert.equal(bodies[0].preview_token, previewOne.preview_token, "the selection moved to another token");
+  assert.equal(bodies[0].idempotency_key, `${PLAN_ID}:0`);
+});
+
+test("CB-68 an empty selection shuts the commit and a scripted click writes nothing", async () => {
+  const view = await driveToReport();
+  view.change({ gchangeAction: "select-all" }, "", { checked: false });
+  await settle();
+  assert.match(buttonTag(view.html(), "apply-step", 0), /disabled/);
+  assert.match(view.html(), /data-gchange-preview-shown="0"/);
+  view.click({ gchangeAction: "apply-step", position: "0" });
+  await settle();
+  assert.equal(applyBodies(view).length, 0, "an empty selection reached the engine");
+  assert.match(view.html(), /No row of the report is ticked/);
+  // The refusal spent nothing: the report is still on screen, and tick-all brings the commit back.
+  assert.match(view.html(), /data-gchange-preview-rows="3"/);
+  view.change({ gchangeAction: "select-all" }, "", { checked: true });
+  await settle();
+  view.click({ gchangeAction: "apply-step", position: "0" });
+  await settle();
+  assert.deepEqual([...(applyBodies(view)[0]?.selected_activity_ids ?? [])], ["A140", "A141", "A142"]);
+});
+
+test("CB-68 a fresh preview rebuilds the ticks, so one token's selection cannot travel", async () => {
+  const view = await driveToReport();
+  view.change({ gchangeAction: "select-row", activityId: "A140" }, "", { checked: false });
+  view.change({ gchangeAction: "select-row", activityId: "A142" }, "", { checked: false });
+  await settle();
+  assert.match(view.html(), /data-gchange-preview-shown="1"/);
+  view.click({ gchangeAction: "preview-step", position: "0" });
+  await settle();
+  assert.match(view.html(), /data-gchange-preview-shown="3"/, "the new preview inherited the old ticks");
+});
+
+test("CB-68 step 6's document is ASCII, marks the ticked rows, and names its file .txt", () => {
+  const text = previewReportText({
+    definitionName: "Witness drive",
+    definitionRevision: 1,
+    planId: PLAN_ID,
+    statementPosition: 0,
+    statementCount: 2,
+    projectRevision: 7,
+    preview: previewWide,
+    selected: ["A140", "A142"],
+    savedAt: "2026-12-25T09:00:00.000Z",
+  });
+  assert.ok(
+    !/[^\x20-\x7e\n]/.test(text),
+    `the report carries a character outside printable ASCII: ${JSON.stringify(text.slice(0, 160))}`,
+  );
+  const rows = text.split("\n").filter((line) => /^\[[X ]] A\d+ /.test(line));
+  assert.equal(rows.length, 3, `the report painted ${rows.length} of 3 rows`);
+  assert.deepEqual(rows.map((line) => line.slice(0, 3)), ["[X]", "[ ]", "[X]"]);
+  // The column legend must sit over its columns and must never read as a row line: the served harness counts
+  // the [X] and [ ] lines to prove step 5's tick state reached the file, and a legend that opened with a mark
+  // would be counted as a fourth row. Measured on this document, not asserted in prose.
+  const legend = text.split("\n").find((line) => line.includes("ACTIVITY"));
+  assert.ok(legend !== undefined, "the report lost its column legend");
+  assert.doesNotMatch(legend ?? "", /^\[(X| )\]/, "the legend opens like a row line");
+  assert.equal(legend?.indexOf("ACTIVITY"), 4, "the legend does not sit over the activity column");
+  assert.equal(
+    text.split("\n").filter((line) => /^\[(X| )\] /.test(line)).length,
+    3,
+    "mark-shaped lines are not exactly the rows the report painted",
+  );
+  assert.ok(rows.every((line) => /duration_value=/.test(line) && /rev \d+$/.test(line)), JSON.stringify(rows));
+  assert.match(text, /Selected: 2 of 3 rows/);
+  assert.match(text, /3 matched, 0 unchanged, 3 rows shown/);
+  // The Persian label is in the file, as escapes rather than as bytes a plain editor would eat.
+  assert.match(text, /\\u06A9/);
+  assert.equal(asciiReportText("A\r\nK\u{1F600}\t"), "A K\\uD83D\\uDE00 ", "asciiReportText reorders or drops characters");
+  assert.equal(asciiReportText("A\r\nB").length, 3, "a CRLF run must collapse to one space, not two");
+  assert.equal(reportFileName("Witness drive — statement 1"), "Witness-drive-statement-1.txt");
+  assert.equal(reportFileName("کف‌سازی"), `global-change-report${GLOBAL_CHANGE_REPORT_FILE_SUFFIX}`);
+  assert.deepEqual(
+    [...selectionInPreviewOrder({ rows: [{ activity_id: "A142" }, { activity_id: "A140" }] } as never, new Set(["A140", "A142"]))],
+    ["A142", "A140"],
+    "the selection follows the report's order, not the order the boxes were ticked",
+  );
+});
+
+test("CB-68 Save to File hands the report over and stamps which branch wrote it", async () => {
+  const saved: { name?: string; types?: unknown; text?: string } = {};
+  const holder = globalThis as unknown as { showSaveFilePicker?: (options: Record<string, unknown>) => Promise<unknown> };
+  holder.showSaveFilePicker = async (options) => {
+    saved.name = options.suggestedName as string;
+    saved.types = options.types;
+    let buffer = "";
+    return {
+      createWritable: async () => ({
+        write: async (data: string) => { buffer += data; },
+        close: async () => { saved.text = buffer; },
+      }),
+    };
+  };
+  try {
+    const view = await driveToReport();
+    assert.doesNotMatch(buttonTag(view.html(), "save-report"), /disabled/);
+    assert.match(view.html(), /data-gchange-report-mode=""/);
+    view.click({ gchangeAction: "save-report" });
+    await settle();
+    assert.ok(saved.text, "Save to File never reached a writable");
+    assert.ok(saved.name?.endsWith(GLOBAL_CHANGE_REPORT_FILE_SUFFIX), `the report file is named ${JSON.stringify(saved.name)}`);
+    assert.ok(!/[^\x20-\x7e\n]/.test(saved.text ?? ""), "the saved document is not ASCII");
+    assert.match(saved.text ?? "", /\[X\] A140/);
+    assert.deepEqual(saved.types, [{ description: "Global Change report", accept: { "text/plain": [".txt"] } }]);
+    assert.match(view.html(), /data-gchange-report-mode="picker"/);
+    assert.match(view.html(), /Report saved/);
+    assert.equal(applyBodies(view).length, 0, "saving the report is not a write to the project");
+  } finally {
+    delete holder.showSaveFilePicker;
+  }
+});
+
+test("CB-68 step 7's Cancel Changes drops the report and says nothing was written", async () => {
+  const view = await driveToReport();
+  view.change({ gchangeAction: "select-row", activityId: "A141" }, "", { checked: false });
+  await settle();
+  view.click({ gchangeAction: "cancel-preview" });
+  await settle();
+  assert.equal(applyBodies(view).length, 0, "cancel posted an apply");
+  assert.doesNotMatch(view.html(), /data-gchange-preview-rows/);
+  assert.match(view.html(), /data-gchange-preview-empty/);
+  assert.match(view.html(), /were not committed/);
+  assert.match(stepRow(view.html(), 0), /data-gchange-action="apply-step"[^>]*disabled/);
+});
+
+test("CB-68 the ceiling paragraph no longer claims a selection this build now makes", async () => {
+  const view = await openDefinition();
+  // The fixture's catalogue still serves the retired flag, exactly as an older register would.
+  assert.match(view.html(), /This build does not offer:/);
+  assert.match(view.html(), /no Else branch/);
+  assert.match(view.html(), /no functions/);
+  assert.doesNotMatch(view.html(), /all-or-nothing/, "the window re-learned a ceiling CB-68 closed");
+});
+
+test("CB-68 a selection the engine never painted is read back in the contract's own words", async () => {
+  const view = await driveToReport({
+    extra: {
+      [`POST ${ENGINE}`]: () => ({
+        ok: false,
+        error: {
+          available_actions: [], code: "GLOBAL_CHANGE_SELECTION_UNKNOWN",
+          message_key: "error.global_change.selection_unknown", retryable: false,
+        },
+      }),
+    },
+  });
+  view.click({ gchangeAction: "apply-step", position: "0" });
+  await settle();
+  assert.match(stepRow(view.html(), 0), /data-state="refused"/);
+  assert.match(view.html(), /names a row this preview never showed/);
+  assert.equal(applyBodies(view).length, 1, "the refusal retried on the spent token");
+  assert.doesNotMatch(view.html(), /data-gchange-preview-rows/, "a spent token stayed on screen");
+});
+
+
