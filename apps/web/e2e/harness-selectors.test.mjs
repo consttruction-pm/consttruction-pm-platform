@@ -2490,3 +2490,97 @@ test("ADM-004o's walk calls the assert it defines, on the lists it derives", () 
   }
 });
 
+// The second dispatch's finding. The walk had a careful rule about the register and a careless one about the
+// wire: `/activit/i` matches the presentation publish `/p6/layouts/project/activity` as happily as it matches
+// the created activity, so scenario 05 read the layout writes as creates and threw `the guide created 6 times`
+// on a walk that had created exactly one row (run 51702908198). The header then compounded it by promising a
+// census that the served tree contradicts - an accepted OK falls through to the layout patch and publishes.
+// So two rules: a write is classified by its whole path, and a census is a comparison over counts taken where
+// the event was observed, never a zero typed in ahead of the measurement it claims to record.
+test("ADM-004o classifies a write by its path and derives its census", () => {
+  for (const seam of ["const CREATE_PATH = ", "const LAYOUT_PATH = ", "function pathOf(entry)", "function postsTo(path)"]) {
+    if (!adm004oWitness.includes(seam)) {
+      throw new Error(`the walk lost ${seam}, so a route count is back to being a substring guess`);
+    }
+  }
+  if (/\/activit\/i\.test\(entry\.url\)/.test(adm004oWitness)) {
+    throw new Error("the walk counts creates with a substring again, and /p6/layouts/project/activity contains it");
+  }
+  if ((adm004oWitness.match(/postsTo\(CREATE_PATH\)\.length/g) || []).length < 2) {
+    throw new Error("scenario 05 and scenario 06 no longer both ask the activities collection for its create count");
+  }
+  // The census is an equality between two independently taken counts.
+  if (!adm004oWitness.includes("assert(publishedWalked === acceptedPresses")) {
+    throw new Error("the walk no longer compares the publishes it counted with the accepted presses it proved");
+  }
+  if (!/^let acceptedPresses = 0;$/m.test(adm004oWitness)) {
+    throw new Error("acceptedPresses is not one mutable counter, so the census cannot be summed across scenarios");
+  }
+  // Every press the walk makes belongs to exactly one census outcome. This is structural rather than a remembered
+  // count: a press that is booked twice inflates the publish total the last scenario compares against, and a press
+  // that is booked nowhere quietly drops out of it.
+  const lines = adm004oWitness.split("\n");
+  const pressLines = [];
+  const incrementLines = [];
+  lines.forEach((line, index) => {
+    if (line.includes("await pressOk(page);")) pressLines.push(index);
+    if (line.includes("acceptedPresses += 1;")) incrementLines.push(index);
+  });
+  if (!pressLines.length) throw new Error("the walk presses OK nowhere, so the census counts nothing");
+  for (const increment of incrementLines) {
+    const owner = pressLines.filter((index) => index < increment).pop();
+    if (owner === undefined) throw new Error(`the accepted-press booking at line ${increment + 1} follows no OK press`);
+    if (increment - owner > 40) {
+      throw new Error(`the OK press at line ${owner + 1} is booked accepted ${increment - owner} lines later, which is not that press's own outcome`);
+    }
+    if (incrementLines.filter((index) => index > owner && index < (pressLines[pressLines.indexOf(owner) + 1] ?? lines.length)).length > 1) {
+      throw new Error(`the OK press at line ${owner + 1} is booked as accepted more than once`);
+    }
+  }
+  pressLines.forEach((owner, position) => {
+    const next = pressLines[position + 1] ?? lines.length;
+    const region = lines.slice(owner, next).join("\n");
+    if (!region.includes("acceptedPresses += 1;") && !/refus/i.test(region)) {
+      throw new Error(`the OK press at line ${owner + 1} is neither booked accepted nor shown refused, so it drops out of the census`);
+    }
+  });
+  // A refusal has to be proven inert by a real wait, not by a glance at a counter that had no time to move.
+  if (!adm004oWitness.includes("await awaitPublishes(publishesBeforeRefusal + 1, 1500)")) {
+    throw new Error("the planted-field refusal is no longer followed by a wait on the publish it must not cause");
+  }
+  // And no census field may be the constant it is supposed to record: the assert above it is the evidence, and a
+  // field that cannot disagree with its own claim witnesses nothing.
+  const remembered = [...adm004oWitness.matchAll(/^\s+([A-Za-z]+): 0,$/gm)].map((match) => match[1]);
+  if (remembered.length) {
+    throw new Error(`the artifact states ${remembered.join(", ")} as a literal zero instead of reading it back from the instrument`);
+  }
+  // Negative controls: both mutants are the shapes that cost the dispatch, and each has to trip its own rule.
+  const substringMutant = adm004oWitness.replace("const creates = postsTo(CREATE_PATH);",
+    'const creates = otherWrites.filter((entry) => /activit/i.test(entry.url) && entry.method === "POST");');
+  if (substringMutant === adm004oWitness) throw new Error("the planted filter no longer matches a line the walk has");
+  if (!/\/activit\/i\.test\(entry\.url\)/.test(substringMutant)) throw new Error("the planted substring filter slipped past the path rule");
+  const zeroMutant = adm004oWitness.replace("writesOnPreferenceRoutes: prefWrites.length,", "writesOnPreferenceRoutes: 0,");
+  if (zeroMutant === adm004oWitness) throw new Error("the planted constant no longer matches a line the walk has");
+  if (!/^\s+writesOnPreferenceRoutes: 0,$/m.test(zeroMutant)) throw new Error("the planted constant slipped past the remembered-zero rule");
+  // Third and fourth mutants: the two census crimes of dropping a press and booking one twice.
+  const dropped = adm004oWitness.replace("      acceptedPresses += 1;\n      assert(settledBootPress", "      assert(settledBootPress");
+  if (dropped === adm004oWitness) throw new Error("the planted dropped booking no longer matches a line the walk has");
+  const droppedLines = dropped.split("\n");
+  const droppedPresses = [];
+  droppedLines.forEach((line, index) => { if (line.includes("await pressOk(page);")) droppedPresses.push(index); });
+  const orphan = droppedPresses.some((owner, position) => {
+    const region = droppedLines.slice(owner, droppedPresses[position + 1] ?? droppedLines.length).join("\n");
+    return !region.includes("acceptedPresses += 1;") && !/refus/i.test(region);
+  });
+  if (!orphan) throw new Error("a press that books nothing slipped past the census-completeness rule");
+  const doubled = adm004oWitness.replace("      acceptedPresses += 1;\n      assert(settledBootPress",
+    "      acceptedPresses += 1;\n      acceptedPresses += 1;\n      assert(settledBootPress");
+  if (doubled === adm004oWitness) throw new Error("the planted double booking no longer matches a line the walk has");
+  const doubleLines = doubled.split("\n");
+  const doublePresses = [];
+  doubleLines.forEach((line, index) => { if (line.includes("await pressOk(page);")) doublePresses.push(index); });
+  const doubleBooked = doublePresses.some((owner, position) => doubleLines.slice(owner, doublePresses[position + 1] ?? doubleLines.length)
+    .filter((line) => line.includes("acceptedPresses += 1;")).length > 1);
+  if (!doubleBooked) throw new Error("a press booked twice slipped past the ownership rule, so the census total means nothing");
+});
+

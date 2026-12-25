@@ -44,8 +44,18 @@
  *   - the register lives in `localStorage` under `cubi:workspace-user-preferences:v1:<user id>` and
  *     nowhere else: the prefix is `WORKSPACE_USER_PREFERENCES_STORAGE_KEY` (workspace-user-preferences.ts:60)
  *     and the per-account suffix is `preferencesStorageKey` (:399). `onUserPreferences` is
- *     `writeUserPreferences` plus a re-render (main.ts:6452-6456) and issues no request, which is why the
- *     wire census of scenarios 01-04 is expected to be empty rather than merely small.
+ *     `writeUserPreferences` plus a re-render (main.ts:6452-6456) and issues no request of its own.
+ *   - an accepted OK is not request-free, and the second dispatch of this walk is what found that out. The
+ *     preference route stores and does not return: it falls through to the layout patch, which the same
+ *     dialog also owns (`onUserPreferences` at workspace-desktop-shell.ts:4571, `onLayoutOptions` at :4762).
+ *     The dialog carries the Time Units tab, and a submitted `formats.*` key is enough to mark the
+ *     presentation changed (workspace-dialogs.ts:4840-4842), so the save appends a layout revision and posts
+ *     `LAYOUT_PATH` (main.ts:5060-5083). That is the pre-existing presentation contract, not a preference
+ *     write: the two routes in `PREF_PATHS` stay untouched, and the register's vocabulary appears in no body,
+ *     those publishes included - their captured preview is column layout alone. So what this walk claims is
+ *     not "scenarios 01-04 issue no request", which the served tree falsifies, but the shape that is both
+ *     true and breakable: one publish per accepted press and none per refusal, counted in the artifact as
+ *     `layoutPublishes` against `acceptedPresses` rather than asserted empty.
  *   - the OK press is parsed by the shell before the dialog is allowed to close
  *     (workspace-desktop-shell.ts:4531-4534), and that press refuses out loud: a refusal or an error writes
  *     the notice and returns without storing (:4557-4563), so a refusal is observable as "the dialog is
@@ -152,6 +162,19 @@ const PREF_PATHS = [
   `/api/projects/${PROJECT}/administration/preferences`,
   `/api/projects/${PROJECT}/administration/application-preferences`,
 ];
+/**
+ * The one write the guided create may issue, matched on its whole path. A substring is not enough: the
+ * presentation publish below is `/p6/layouts/project/activity`, which also contains "activit", and the first
+ * dispatch of scenario 05 counted it as a created activity and failed on `the guide created 6 times`.
+ */
+const CREATE_PATH = `/api/projects/${PROJECT}/p6/activities`;
+/**
+ * The route an accepted OK publishes the presentation through. It is a different contract from the register -
+ * the dialog's own `formats.*` keys mark the presentation changed (workspace-dialogs.ts:4840-4842) and the
+ * save appends a layout revision (main.ts:5060-5083) - so the walk counts it on every press instead of
+ * wishing it away: an unlooked-at census is not a clean one.
+ */
+const LAYOUT_PATH = `/api/projects/${PROJECT}/p6/layouts/project/activity`;
 /** Probe markers, not secrets: chosen so that a hit anywhere on the wire or in the artifact is a leak. */
 const MAIL_HOST = "smtp.witness.invalid";
 const MAIL_PROFILE = "Adm004o-Witness-Profile";
@@ -180,6 +203,13 @@ const screenshots = [];
 
 /** Which scenario a captured line of noise belongs to, for the attribution pass at the end. */
 let active = null;
+
+/**
+ * Presses this walk proved accepted, incremented at the assertion that proved it. The last scenario compares
+ * the number against the layout publishes: that turns "no request" - which the served tree falsifies - into
+ * the claim that is actually true and can break, namely one publish per accepted press and none per refusal.
+ */
+let acceptedPresses = 0;
 
 function log(message) {
   process.stdout.write(`${message}\n`);
@@ -292,6 +322,46 @@ function registerCarryingWrites() {
     }
   }
   return hits;
+}
+
+/** The path a captured request was made on, without the origin whose port the preview picks per run. */
+function pathOf(entry) {
+  return String(entry.url).replace(/^https?:\/\/[^/]+/, "");
+}
+
+/** Captured POSTs whose path is exactly this one, so two routes that share a substring cannot be confused. */
+function postsTo(path) {
+  return otherWrites.filter((entry) => entry.method === "POST" && pathOf(entry) === path);
+}
+
+/** How many times the presentation has been published so far in this walk. */
+function layoutPublishes() {
+  return postsTo(LAYOUT_PATH).length;
+}
+
+/**
+ * Wait out the publish an accepted press owes, then report how many arrived.
+ *
+ * The handler publishes after it returns, so a count read the moment OK is released is a race the walk would
+ * lose at random. The refusal legs ask the same instrument for one more than they had and a short window, then
+ * assert nothing came: "a refusal writes nothing" is only worth reading if the wait was real.
+ */
+async function awaitPublishes(wanted, ms = 12000) {
+  const until = Date.now() + ms;
+  while (layoutPublishes() < wanted && Date.now() < until) await sleep(200);
+  return layoutPublishes();
+}
+
+/**
+ * Let the publish an accepted press owes land, and report how many there are now.
+ *
+ * Scenario 06 reloads the page a moment after each press, and a navigation cancels the in-flight layout write.
+ * Waiting before the reload keeps the walk from reading an interrupted press as a press that published nothing.
+ */
+async function settlePublish(ms = 8000) {
+  const wanted = layoutPublishes() + 1;
+  await awaitPublishes(wanted, ms);
+  return layoutPublishes();
 }
 
 /**
@@ -580,7 +650,7 @@ async function main() {
       row: "parity ledger rows 113, 114 and 116 - the three tabs of Edit > User Preferences that had client code and tests but no served-browser witness, and no proof that a credential could not ride the OK press to the server",
       clauses: [
         "the dialog paints Help's E-mail, Assistance and Application groups, and the E-mail panel carries no credential control at all - not an empty one",
-        "an SMTP profile saves into this browser's register and reads back into the panel on the next open, and no request of the walk carries any part of it",
+        "an SMTP profile saves into this browser's register and reads back into the panel on the next open, and no request of the walk - the presentation publish included - carries any part of it",
         "the payload an OK press submits holds no credential-shaped entry, and when one is planted the whole write is refused and the record does not move",
         "the SMTP port is mandatory once a server is named, Security moves the port it suggests, and a protocol that names no server clears and disables the server fields",
         "marked, the two Assistance boxes make New Activity and New Resource open the guided form; unmarked they open the plain one; Finish creates through the one write path",
@@ -675,12 +745,13 @@ async function main() {
         emailCredentialControls: painted.emailPasswordFields.length,
         passwordTabControls: painted.dialogPasswordFields.length,
         passwordTabAllDisabled: painted.dialogPasswordFields.every((entry) => entry.disabled),
-        writesDuringRead: 0,
+        writesDuringRead: otherWrites.filter((entry) => entry.scenario === "01").length,
         registerKeysBeforeAnySave: emptyRegister.keys.length,
       };
     });
 
-    await scenario("02", "an SMTP profile saves into this browser's register, reads back, and reaches no server", async () => {
+
+    await scenario("02", "an SMTP profile saves into this browser's register, reads back, and reaches no preference route", async () => {
       await openUserPreferences(page);
       await setField(page, "userPrefs.mail.protocol", "smtp");
       await page.waitFor(
@@ -694,9 +765,11 @@ async function main() {
       await setField(page, "userPrefs.mail.userName", "witness.user");
       await setField(page, "userPrefs.mail.returnAddress", "returns@example.com");
       await sleep(200);
+      const publishesBefore = layoutPublishes();
       await pressOk(page);
       const closed = await page.evaluate(`document.querySelector(${JSON.stringify(DIALOG)})?.open === false`);
       assert(closed, "the dialog did not close on an accepted save");
+      acceptedPresses += 1;
 
       const stored = await register(page);
       assert(stored.keys.length === 1, `the save kept ${stored.keys.length} registers: ${JSON.stringify(stored.keys)}`);
@@ -713,6 +786,10 @@ async function main() {
       assert(registerCarryingWrites().length === 0,
         `a write carried the register: ${JSON.stringify(registerCarryingWrites())}`);
       assert(wireMarkerHits().length === 0, `the wire carries the profile: ${JSON.stringify(wireMarkerHits())}`);
+      const publishedAfterSave = await awaitPublishes(publishesBefore + 1);
+      assert(publishedAfterSave === publishesBefore + 1,
+        `the accepted press published the presentation ${publishedAfterSave - publishesBefore} times, not once: `
+        + JSON.stringify(postsTo(LAYOUT_PATH).map((entry) => `${entry.method} ${pathOf(entry)} @${entry.scenario}`)));
 
       await openUserPreferences(page);
       const repainted = await readMailPanel(page);
@@ -725,12 +802,13 @@ async function main() {
       return {
         registerKey: stored.keys[0],
         storedMail: `protocol=${mail.protocol} security=${mail.security} host=${mail.host} port=${mail.port}`,
-        credentialKeysInRecord: 0,
-        writesOnPreferenceRoutes: 0,
+        credentialKeysInRecord: stored.secretKeys.length,
+        writesOnPreferenceRoutes: prefWrites.length,
+        layoutPublishesForAcceptedPress: publishedAfterSave - publishesBefore,
         writesDuringSave: otherWrites.filter((entry) => entry.scenario === "02").map((entry) => `${entry.method} ${entry.url.replace(/^https?:\/\/[^/]+/, "")}`),
         reopenHost: repainted.fields.host?.value,
         reopenReadout: repainted.readouts.server,
-        wireMarkerHits: 0,
+        wireMarkerHits: wireMarkerHits().length,
       };
     });
 
@@ -744,6 +822,7 @@ async function main() {
       // was standing in for, stated on both sides so it cannot drift into a constant.
       assert(!nameDiff(onForm, declared),
         `the served form and the register's declared list disagree: ${JSON.stringify(nameDiff(onForm, declared))}`);
+      const publishesAtOpen = layoutPublishes();
       await pressOk(page);
       const presses = await submits(page);
       const last = presses.at(-1);
@@ -770,6 +849,10 @@ async function main() {
         `the payload carried a credential-shaped entry: ${JSON.stringify(last.secretKeys)}`);
       const closedOnce = await page.evaluate(`document.querySelector(${JSON.stringify(DIALOG)})?.open === false`);
       assert(closedOnce, "an accepted payload left the dialog open");
+      acceptedPresses += 1;
+      const publishedAfterClean = await awaitPublishes(publishesAtOpen + 1);
+      assert(publishedAfterClean === publishesAtOpen + 1,
+        `the accepted press published the presentation ${publishedAfterClean - publishesAtOpen} times, not once`);
 
       // The mutant: a field this product does not ship, in the namespace the register owns. If the guard
       // ever reads names only from its own panel list, this press stores the rename and the secret.
@@ -787,6 +870,7 @@ async function main() {
       assert(planted, "the mutant field could not be placed on the served panel");
       await setField(page, "userPrefs.mail.profileName", `${MAIL_PROFILE}-2`);
       const beforeMutant = await register(page);
+      const publishesBeforeRefusal = layoutPublishes();
       await pressOk(page);
       const presses2 = await submits(page);
       const mutantPress = presses2.at(-1);
@@ -804,6 +888,12 @@ async function main() {
       assert(afterMutant.raw === beforeMutant.raw,
         "the refused write moved the record: the rename landed beside the refusal");
       assert(prefWrites.length === 0, "a refused register write still reached the server");
+      // The refusal returns at workspace-desktop-shell.ts:4563, above the fall-through that publishes, so it
+      // moves the presentation nothing. The short window is a real wait, not a glance: the accepted press's
+      // publish is asynchronous, and a count read the instant the notice appears could miss either one.
+      const publishedAfterRefusal = await awaitPublishes(publishesBeforeRefusal + 1, 1500);
+      assert(publishedAfterRefusal === publishesBeforeRefusal,
+        `a refused press published the presentation ${publishedAfterRefusal - publishesBeforeRefusal} times`);
       assert(registerCarryingWrites().length === 0,
         `the planted field reached the server: ${JSON.stringify(registerCarryingWrites())}`);
       const cleanRegister = await register(page);
@@ -812,10 +902,15 @@ async function main() {
         "the walk copied its own planted value into a capture");
 
       await page.evaluate(`document.querySelector(${JSON.stringify(`${PREF_FORM} [name="${MUTANT_FIELD}"]`)})?.remove()`);
+      const pressesBeforeRepress = layoutPublishes();
       await pressOk(page);
       const accepted = await register(page);
       assert(accepted.entry?.record?.mail?.profileName === `${MAIL_PROFILE}-2`,
         `the same press works once the field is gone: ${JSON.stringify(accepted.entry?.record?.mail)}`);
+      acceptedPresses += 1;
+      const publishedAfterRepress = await awaitPublishes(pressesBeforeRepress + 1);
+      assert(publishedAfterRepress === pressesBeforeRepress + 1,
+        `the press that only differed by the planted field published ${publishedAfterRepress - pressesBeforeRepress} times`);
       assert(accepted.secretKeys.length === 0,
         `the record kept a credential-shaped key: ${JSON.stringify(accepted.secretKeys)}`);
       assert(wireMarkerHits().length === 0, `the wire carries a typed string: ${JSON.stringify(wireMarkerHits())}`);
@@ -826,13 +921,16 @@ async function main() {
         formControlCount: onForm.length,
         declaredNameCount: declared.length,
         boxesAbsentFromPayloadStoredOff: unchecked.length,
-        payloadCredentialEntries: 0,
+        payloadCredentialEntries: last.secretKeys.length,
         plantedFieldName: mutantPress.secretKeys[0],
         plantedValueCapturedByWalk: "redacted",
         refusalNotice: state.notice.slice(0, 120),
-        recordMovedByRefusedWrite: false,
+        recordMovedByRefusedWrite: afterMutant.raw !== beforeMutant.raw,
+        layoutPublishesForAcceptedPress: publishedAfterClean - publishesAtOpen,
+        layoutPublishesForRefusedPress: publishedAfterRefusal - publishesBeforeRefusal,
+        layoutPublishesForClearedPress: publishedAfterRepress - pressesBeforeRepress,
         profileAfterCleanPress: accepted.entry?.record?.mail?.profileName,
-        credentialKeysInRecord: 0,
+        credentialKeysInRecord: accepted.secretKeys.length,
         registerKeysBefore: before.keys.length,
       };
     });
@@ -843,6 +941,7 @@ async function main() {
       await setField(page, "userPrefs.mail.port", "");
       await setField(page, "userPrefs.mail.host", "second.witness.invalid");
       await sleep(200);
+      const publishesBeforePortRefusal = layoutPublishes();
       await pressOk(page);
       const refused = await readMailPanel(page);
       assert(/The SMTP Port field is mandatory once a server is named\./.test(refused.notice),
@@ -851,6 +950,9 @@ async function main() {
         "an incomplete SMTP profile closed the dialog");
       const afterRefusal = await register(page);
       assert(afterRefusal.raw === before.raw, "a refused SMTP profile still stored a host");
+      const publishedAfterPortRefusal = await awaitPublishes(publishesBeforePortRefusal + 1, 1500);
+      assert(publishedAfterPortRefusal === publishesBeforePortRefusal,
+        `the port refusal published the presentation ${publishedAfterPortRefusal - publishesBeforePortRefusal} times`);
 
       const placeholders = {};
       for (const [security, expected] of [["none", "25"], ["ssl", "465"], ["tls", "587"]]) {
@@ -881,17 +983,23 @@ async function main() {
       const stored = await register(page);
       assert(stored.entry?.record?.mail?.host === MAIL_HOST && stored.entry?.record?.mail?.port === 465,
         `the corrected profile did not store: ${JSON.stringify(stored.entry?.record?.mail)}`);
+      acceptedPresses += 1;
+      const publishedAfterCorrection = await awaitPublishes(publishesBeforePortRefusal + 1);
+      assert(publishedAfterCorrection === publishesBeforePortRefusal + 1,
+        `the corrected press published the presentation ${publishedAfterCorrection - publishesBeforePortRefusal} times`);
       assert(registerCarryingWrites().length === 0,
         `the register reached the server while its panels were being filled: ${JSON.stringify(registerCarryingWrites())}`);
       await capture(page, "04-port-mandatory-and-security-suggests");
       await closeUserPreferences(page);
       return {
         portRefusal: refused.notice.slice(0, 120),
-        recordMovedByRefusal: false,
+        recordMovedByRefusal: afterRefusal.raw !== before.raw,
         suggestedPorts: placeholders,
         hostDisabledUnderNone: plain.fields.host?.disabled,
         storedAfterCorrection: `host=${stored.entry?.record?.mail.host} port=${stored.entry?.record?.mail.port} security=${stored.entry?.record?.mail.security}`,
-        writesCarryingRegisterFields: 0,
+        layoutPublishesForRefusal: publishedAfterPortRefusal - publishesBeforePortRefusal,
+        layoutPublishesForAcceptedPress: publishedAfterCorrection - publishesBeforePortRefusal,
+        writesCarryingRegisterFields: registerCarryingWrites().length,
       };
     });
 
@@ -934,11 +1042,16 @@ async function main() {
       await openUserPreferences(page);
       await setCheck(page, "userPrefs.assistance.useNewActivityWizard", true);
       await setCheck(page, "userPrefs.assistance.useNewResourceWizard", true);
+      const publishesBeforeAssist = layoutPublishes();
       await pressOk(page);
       const assisted = await register(page);
       assert(assisted.entry?.record?.assistance?.useNewActivityWizard === true
         && assisted.entry?.record?.assistance?.useNewResourceWizard === true,
         `the boxes did not store: ${JSON.stringify(assisted.entry?.record?.assistance)}`);
+      acceptedPresses += 1;
+      const publishedAfterAssist = await awaitPublishes(publishesBeforeAssist + 1);
+      assert(publishedAfterAssist === publishesBeforeAssist + 1,
+        `the assistance press published the presentation ${publishedAfterAssist - publishesBeforeAssist} times`);
 
       await openCreateForm();
       const guided = await readCreateForm();
@@ -1005,12 +1118,20 @@ async function main() {
         return row ? { id: row.dataset.activityId, cells: row.textContent.replace(/\\s+/g, " ").trim().slice(0, 160) } : null;
       })()`);
       assert(landed, "the guided Finish produced no new row in the register");
-      const creates = otherWrites.filter((entry) => /activit/i.test(entry.url) && entry.method === "POST");
+      // The create is the activities collection, matched whole. A substring test on "activit" also matches the
+      // presentation publish `/p6/layouts/project/activity`, which is what made the second dispatch report
+      // `the guide created 6 times` for a walk that had created exactly one row and published the layout once
+      // per accepted press. Two contracts that share a word in their path get two names here.
+      const creates = postsTo(CREATE_PATH);
       assert(creates.length === 1,
-        `the guide created ${creates.length} times: ${JSON.stringify(creates.map((e) => e.url))}`);
+        `the guide created ${creates.length} times: ${JSON.stringify(creates.map((entry) => `${entry.method} ${pathOf(entry)}`))}`);
       const duringCreate = otherWrites.slice(writesBeforeCreate);
-      assert(duringCreate.length >= 1 && duringCreate.every((entry) => /activit/i.test(entry.url)),
-        `the guided create wrote something besides the row: ${JSON.stringify(duringCreate.map((e) => `${e.method} ${e.url}`))}`);
+      const strays = duringCreate.filter((entry) => pathOf(entry) !== CREATE_PATH && pathOf(entry) !== LAYOUT_PATH);
+      assert(duringCreate.some((entry) => pathOf(entry) === CREATE_PATH),
+        `the new row appeared without a write to the activities collection: ${JSON.stringify(duringCreate.map((entry) => `${entry.method} ${pathOf(entry)}`))}`);
+      assert(strays.length === 0,
+        `the guided create wrote something besides the row and the publish its own press owes: `
+        + JSON.stringify(strays.map((entry) => `${entry.method} ${pathOf(entry)}`)));
       assert(wireMarkerHits().length === 0, `the create carried a mail field: ${JSON.stringify(wireMarkerHits())}`);
       assert(registerCarryingWrites().length === 0,
         `the create carried the register: ${JSON.stringify(registerCarryingWrites())}`);
@@ -1060,14 +1181,16 @@ async function main() {
         markedForm: { panels: guided.panels, progress: guided.progress, submitButtons: guided.submitButtons },
         emptyPageRefusal: held.note.slice(0, 120),
         activityCreates: creates.length,
-        createPath: creates[0]?.url.replace(/^https?:\/\/[^/]+/, "") ?? null,
-        landedInRegister: true,
+        createPath: creates[0] ? pathOf(creates[0]) : null,
+        landedInRegister: Boolean(landed),
         typedActivityId: ACTIVITY_ID,
         landedActivityId: landed.id,
         landedRow: landed.cells.slice(0, 120),
         resourcePanels: resourceForm.panels.length,
-        resourceCancelWrote: 0,
+        resourceCancelWrote: otherWrites.length - resourceWrites,
         writesDuringCreate: otherWrites.length - writesBeforeCreate,
+        layoutPublishesDuringCreate: duringCreate.filter((entry) => pathOf(entry) === LAYOUT_PATH).length,
+        layoutPublishesAfterAssistPress: publishedAfterAssist - publishesBeforeAssist,
         writesWalked: otherWrites.length,
       };
     });
@@ -1077,10 +1200,15 @@ async function main() {
       await setField(page, "userPrefs.application.startupWindow", "resources");
       await setCheck(page, "userPrefs.application.showIssueNavigatorAtStartup", true);
       await setCheck(page, "userPrefs.application.showWelcomeAtStartup", true);
+      const publishesAtBootPress = layoutPublishes();
       await pressOk(page);
+      const settledBootPress = await settlePublish();
       const stored = await register(page);
       assert(stored.entry?.record?.application?.startupWindow === "resources",
         `the startup window did not store: ${JSON.stringify(stored.entry?.record?.application)}`);
+      acceptedPresses += 1;
+      assert(settledBootPress === publishesAtBootPress + 1,
+        `the startup press published the presentation ${settledBootPress - publishesAtBootPress} times`);
 
       const bootRead = () => page.evaluate(`(() => {
         const tab = document.querySelector('[data-window-tab="resources"]');
@@ -1116,7 +1244,9 @@ async function main() {
 
       await openUserPreferences(page);
       await setCheck(page, "userPrefs.application.showWelcomeAtStartup", false);
+      const publishesBeforeWelcomePress = layoutPublishes();
       await pressOk(page);
+      const settledWelcomePress = await settlePublish();
       await page.reload(undefined, "boot with the Welcome box cleared");
       await installProbe(page);
       await page.waitFor('Boolean(document.querySelector("[data-window-tab].is-active"))', "the window strip after the second boot", 90000);
@@ -1125,11 +1255,16 @@ async function main() {
       assert(second.welcomeOpen === false, "the cleared Welcome box still raised the dialog");
       assert(second.issueNavigator, "clearing one box took the other dialog away");
       assert(second.resourcesSelected, "the second boot no longer honours the stored startup window");
+      acceptedPresses += 1;
+      assert(settledWelcomePress === publishesBeforeWelcomePress + 1,
+        `the Welcome-box press published the presentation ${settledWelcomePress - publishesBeforeWelcomePress} times`);
       await dismissDialogs(page);
 
       await openUserPreferences(page);
       await setCheck(page, "userPrefs.application.showIssueNavigatorAtStartup", false);
+      const publishesBeforeIssuePress = layoutPublishes();
       await pressOk(page);
+      const settledIssuePress = await settlePublish();
       await page.reload(undefined, "boot with both boxes cleared");
       await installProbe(page);
       await page.waitFor('Boolean(document.querySelector("[data-window-tab].is-active"))', "the window strip after the third boot", 90000);
@@ -1138,13 +1273,25 @@ async function main() {
       assert(third.issueNavigator === false && third.welcomeOpen === false,
         `cleared boxes still raised a dialog: ${JSON.stringify(third)}`);
       assert(third.resourcesSelected, "with no dialog marked, the stored startup window stopped deciding");
+      acceptedPresses += 1;
+      assert(settledIssuePress === publishesBeforeIssuePress + 1,
+        `the Issue-Navigator press published the presentation ${settledIssuePress - publishesBeforeIssuePress} times`);
 
       const finalRegister = await register(page);
       assert(finalRegister.keys.length === 1 && finalRegister.secretKeys.length === 0,
         `the register ended wrong: ${JSON.stringify(finalRegister.keys)} / ${JSON.stringify(finalRegister.secretKeys)}`);
       assert(prefWrites.length === 0, `a preference route was written in ${prefWrites.length} places`);
-      assert(otherWrites.filter((entry) => /activit/i.test(entry.url) && entry.method === "POST").length === 1,
-        `the walk created more than one activity: ${JSON.stringify(otherWrites.map((e) => `${e.method} ${e.url}`))}`);
+      assert(postsTo(CREATE_PATH).length === 1,
+        `the walk created more than one activity: ${JSON.stringify(otherWrites.map((entry) => `${entry.method} ${pathOf(entry)}`))}`);
+      // The census the first dispatch only assumed. Every press this walk proved accepted published the
+      // presentation exactly once, and the whole set of writes the walk caused is that publish plus the one
+      // guided create: nothing else reached the server, and the claim is now a count rather than an expectation.
+      const publishedWalked = await awaitPublishes(acceptedPresses, 2000);
+      assert(publishedWalked === acceptedPresses,
+        `the walk proved ${acceptedPresses} accepted presses and the presentation moved ${publishedWalked} times`);
+      const unaccounted = otherWrites.filter((entry) => pathOf(entry) !== CREATE_PATH && pathOf(entry) !== LAYOUT_PATH);
+      assert(unaccounted.length === 0,
+        `writes this walk cannot name: ${JSON.stringify(unaccounted.map((entry) => `${entry.method} ${pathOf(entry)} @${entry.scenario}`))}`);
       assert(sessionWrites.every((entry) => /\/(open|close)$/.test(entry.url)),
         `unexpected session writes: ${JSON.stringify(sessionWrites)}`);
       assert(wireMarkerHits().length === 0, `the wire carries a typed string: ${JSON.stringify(wireMarkerHits())}`);
@@ -1160,14 +1307,17 @@ async function main() {
         thirdBoot: third,
         dialogsDismissedByEscape: dismissed,
         storedApplication: JSON.stringify(finalRegister.entry?.record?.application),
-        preferenceRouteWrites: 0,
+        preferenceRouteWrites: prefWrites.length,
         preferenceRouteReads: prefReads.length,
-        activityWrites: otherWrites.filter((entry) => /activit/i.test(entry.url) && entry.method === "POST").length,
+        acceptedPresses,
+        layoutPublishes: layoutPublishes(),
+        unaccountedWrites: unaccounted.length,
+        activityWrites: postsTo(CREATE_PATH).length,
         totalApiWrites: apiRequests.filter((entry) => ["POST", "PUT", "PATCH", "DELETE"].includes(entry.method)).length,
         allWrites: otherWrites.map((entry) => `${entry.method} ${entry.url.replace(/^https?:\/\/[^/]+/, "")} @${entry.scenario ?? "setup"}`),
         sessionWrites: sessionWrites.map((entry) => entry.url.replace(/^https?:\/\/[^/]+/, "")),
-        exceptions: 0,
-        consoleErrors: 0,
+        exceptions: stringExceptions.length,
+        consoleErrors: consoleErrors.length,
       };
     });
   } catch (error) {

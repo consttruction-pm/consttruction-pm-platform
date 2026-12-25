@@ -7,7 +7,7 @@
  * `syncPreferenceSamples`, and `bindHost`'s change and input listeners reached that path for controls
  * named `formats.*` - the tabs that existed when the repaint was written. The mail and application
  * controls are named `userPrefs.*`, so the panel froze at its opening state the moment the walk typed
- * into it, and `adm004o-user-prefs-email-wizard-startup-v26.mjs:688` timed out waiting for server fields
+ * into it, and `adm004o-user-prefs-email-wizard-startup-v26.mjs:759` timed out waiting for server fields
  * that the product believed it had opened (CI run 51686401799, `WAIT_TIMEOUT: the server fields opening
  * under an SMTP protocol`). That cite moves whenever the harness grows a leg, so the last test below reads the
  * phrase out of this header and demands to find it at the line this header names - a stale anchor fails the suite
@@ -151,8 +151,9 @@ test("the tripwire fires on the regression it exists to catch", () => {
 
 test("this header's harness anchor still lands on the timeout it quotes", () => {
   // A cite to a line number is the one claim in this file that another unit's edit can falsify: ADM-004o's own
-  // `nameDiff` helper pushed the walk down thirteen lines and left this header pointing at a record field. The
-  // instrument that checks spans cannot see that, because line 675 does hold code. So the header is read for its
+  // `nameDiff` helper pushed the walk down thirteen lines and left this header pointing at a record field, and the
+  // The instrument that checks spans cannot see that, because a number the header used to hold still lands on
+  // code. So the header is read for its
   // anchor and for the WAIT_TIMEOUT phrase it quotes, and the phrase has to be on the anchored line.
   const header = read("workspace-preference-live-wiring.test.ts");
   const anchor = /adm004o-user-prefs-email-wizard-startup-v26\.mjs:(\d+)/.exec(header);
@@ -168,7 +169,13 @@ test("this header's harness anchor still lands on the timeout it quotes", () => 
   // And it has to be a wait, not a passing mention of the same words.
   const context = harness.slice(Number(anchor[1]) - 4, Number(anchor[1]) - 1).join("\n");
   assert(context.includes("await page.waitFor("), `line ${anchor[1]} is not inside a wait, so the timeout claim is unanchored`);
-  // The mutant is the drift itself: the number this header held before the helper landed. It must fail here.
-  const stale = harness[674] ?? "";
-  assert(!stale.includes(phrase), "the pre-drift anchor reads as live, so this rule cannot catch the drift it exists for");
+  // Nothing else in the walk may say the same words: a second copy would let any older number in this header read
+  // as live, which is the failure this leg exists to catch. The planted mutant is exactly that drift, and the
+  // census has to see it.
+  const occurrences = harness.filter((entry) => entry.includes(phrase)).length;
+  assert(occurrences === 1, `the quoted phrase is on ${occurrences} harness lines, so a stale anchor could still read as live`);
+  const drifted = [...harness];
+  drifted.splice(Number(anchor[1]) + 20, 0, `  // and it said: ${phrase}`);
+  assert(drifted.filter((entry) => entry.includes(phrase)).length === 2,
+    "the planted second copy slipped past the census, so the uniqueness rule is vacuous");
 });
