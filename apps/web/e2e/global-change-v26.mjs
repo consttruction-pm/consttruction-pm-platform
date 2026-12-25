@@ -2058,7 +2058,11 @@ async function main() {
         `the commit posted ${JSON.stringify(applyBody?.selected_activity_ids)} where only ${keep} was ticked`);
       assert(typeof applyBody?.preview_token === "string" && applyBody.preview_token.length > 0, `the commit posted no token: ${JSON.stringify(applyBody).slice(0, 160)}`);
       const afterRows = { [keep]: await readRow(keep), [drop]: await readRow(drop) };
-      assert(afterRows[keep].duration === Number(beforeRows[keep].duration) + 2,
+      // Both readings come off the engine as strings ("10"), which is why CI run 51736557003 went red here
+      // while the write was correct: `"12" === Number("10") + 2` is false for every product, so this
+      // assertion could not have passed however the ticked row behaved. Cast both sides, so the compare is
+      // the arithmetic Help's "add" operator describes and not a type accident.
+      assert(Number(afterRows[keep].duration) === Number(beforeRows[keep].duration) + 2,
         `the ticked row did not take the statement's own change: ${JSON.stringify({ beforeRows, afterRows })}`);
       assert(afterRows[keep].revision === beforeRows[keep].revision + 1,
         `the ticked row's record revision moved by ${JSON.stringify([beforeRows[keep].revision, afterRows[keep].revision])}`);
