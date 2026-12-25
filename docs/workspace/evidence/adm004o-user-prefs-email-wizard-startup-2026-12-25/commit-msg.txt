@@ -1,0 +1,31 @@
+fix(web): name ADM-004o's wire census by route instead of by substring
+
+Run 51702908199 served this head with scenarios 01-04 green and scenario 05
+throwing "the guide created 6 times". Six, for a walk that had created exactly
+one activity: the create filter tested the URL for "activit", and the
+presentation publish "/p6/layouts/project/activity" contains it. The filter and
+the route it was meant to exclude share a word.
+
+The same run falsified a claim the harness header made about itself. An accepted
+OK on the preference dialog does issue a request: the route stores the register
+and falls through to the layout patch, the dialog carries the Time Units tab, a
+submitted "formats." key marks the presentation changed, and the save appends a
+layout revision. That is the pre-existing presentation contract - the same
+fall-through existed before this unit's route was added - and it is not a
+preference write: the two preference routes stay untouched and the register's
+vocabulary appears in no body, those publishes included. So the walk now states
+the shape that is both true and breakable: one publish per accepted press, none
+per refusal, counted against the presses it proved, with the whole write census
+named rather than promised empty.
+
+Scenario 05 identifies the create by the activities collection path; the layout
+publishes during the create are recorded as their own field. Scenario 06 ends on
+the census equality. Every write-shaped field in the artifact is read back from
+an instrument instead of typed as the zero it claims to record, and scenario 02
+says "no preference route" where it used to say "no server".
+
+Gates on this tree: harness-selectors 58/58 including the new leg that forbids
+the substring filter and requires each press to be classified as accepted or
+refused; workspace-preference-live-wiring 6/6 with the harness anchor re-pinned
+to its new line and the stale-anchor mutant widened to a uniqueness census;
+typecheck clean; pin_cites ok over 42 code cites with its selftest firing.

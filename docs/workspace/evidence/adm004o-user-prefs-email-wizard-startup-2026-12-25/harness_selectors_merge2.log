@@ -1,0 +1,13 @@
+$ node --test e2e/harness-selectors.test.mjs
+✔ ADM-004o's walk calls the assert it defines, on the lists it derives (3.5958ms)
+✔ ADM-004o classifies a write by its path and derives its census (13.4332ms)
+✔ ADM-004o opens a window instead of reaching for that window's tab (2.7143ms)
+✔ row 98's Save press is referee'd, and a blinded referee is visible to this test (1.949ms)
+ℹ tests 60
+ℹ suites 0
+ℹ pass 60
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 25648.3895

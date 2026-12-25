@@ -2446,6 +2446,194 @@ test("row 96's press seam and the tab-mirror scoping are still the shipped ones"
   }
 });
 
+// ADM-004o's own driver contract. The walk burns a CI dispatch on any leg that throws before it decides,
+// so these shapes are checked on the tree rather than in a browser.
+const adm004oPath = join(webRoot, "e2e", "adm004o-user-prefs-email-wizard-startup-v26.mjs");
+const adm004oWitness = readFileSync(adm004oPath, "utf8").replace(/\r\n/g, "\n");
+const userPrefsSource = readFileSync(join(webRoot, "src", "workspace-user-preferences.ts"), "utf8").replace(/\r\n/g, "\n");
+
+test("ADM-004o's walk calls the assert it defines, on the lists it derives", () => {
+  // The harness ships its own two-argument predicate. A node:assert member call on it does not fail an
+  // assertion - it throws TypeError inside the leg, which the report then books against the product.
+  if (!/^function assert\(condition, message\) \{$/m.test(adm004oWitness)) {
+    throw new Error("the walk no longer defines assert(condition, message), so the member-call census below proves nothing");
+  }
+  const census = (text) => [...new Set(text.match(/[^A-Za-z0-9_$.]assert\.[A-Za-z]+/g) || [])];
+  const memberCalls = census(adm004oWitness);
+  if (memberCalls.length) {
+    throw new Error(`${memberCalls.join(", ")} is a node:assert call on a two-argument predicate, so the leg throws`
+      + " TypeError instead of deciding - which is how run 51697010928 lost scenario 03");
+  }
+  // Negative control: the census has to see the very call that failed, not just claim to forbid it.
+  const planted = adm004oWitness.replace("assert(!nameDiff(onForm, declared),", "assert.deepEqual(onForm, declared,");
+  if (planted === adm004oWitness) throw new Error("the mutation control no longer matches a line the walk asserts on");
+  if (!census(planted).length) throw new Error("the planted node:assert call slipped past the census");
+  // The payload claim is derived from two live sources, so both seams must still be there to derive from.
+  const marker = "USER_PREFERENCE_FIELD_NAMES: readonly string[] = [";
+  if (!userPrefsSource.includes(marker)) {
+    throw new Error("workspace-user-preferences.ts no longer declares the name list the walk compares the form against");
+  }
+  if (!(userPrefsSource.split(marker)[1] || "").includes("];")) {
+    throw new Error("the declared name list is not a closed bracketed literal, so the harness's own reader would throw");
+  }
+  // The harness names the list inside a regex, so the seam asked for here is the identifier alone. Requiring the
+  // product's plain spelling would test the product file twice and never prove the walk still reads it.
+  for (const seam of ["const DECLARED_PREF_NAMES = (() => {", "USER_PREFERENCE_FIELD_NAMES",
+                      "async function formControls(page)", "submittable: !control.disabled"]) {
+    if (!adm004oWitness.includes(seam)) {
+      throw new Error(`the walk lost the derivation seam ${seam}, so scenario 03 is back to asserting a remembered count`);
+    }
+  }
+  // The submission rule the leg leans on is the product's own, stated where the product states it.
+  if (!userPrefsSource.includes("An unchecked HTML checkbox sends nothing at all")) {
+    throw new Error("the register no longer documents the submission rule the payload comparison is built on");
+  }
+});
+
+// The second dispatch's finding. The walk had a careful rule about the register and a careless one about the
+// wire: `/activit/i` matches the presentation publish `/p6/layouts/project/activity` as happily as it matches
+// the created activity, so scenario 05 read the layout writes as creates and threw `the guide created 6 times`
+// on a walk that had created exactly one row (run 51702908198). The header then compounded it by promising a
+// census that the served tree contradicts - an accepted OK falls through to the layout patch and publishes.
+// So two rules: a write is classified by its whole path, and a census is a comparison over counts taken where
+// the event was observed, never a zero typed in ahead of the measurement it claims to record.
+test("ADM-004o classifies a write by its path and derives its census", () => {
+  for (const seam of ["const CREATE_PATH = ", "const LAYOUT_PATH = ", "function pathOf(entry)", "function postsTo(path)"]) {
+    if (!adm004oWitness.includes(seam)) {
+      throw new Error(`the walk lost ${seam}, so a route count is back to being a substring guess`);
+    }
+  }
+  if (/\/activit\/i\.test\(entry\.url\)/.test(adm004oWitness)) {
+    throw new Error("the walk counts creates with a substring again, and /p6/layouts/project/activity contains it");
+  }
+  if ((adm004oWitness.match(/postsTo\(CREATE_PATH\)\.length/g) || []).length < 2) {
+    throw new Error("scenario 05 and scenario 06 no longer both ask the activities collection for its create count");
+  }
+  // The census is an equality between two independently taken counts.
+  if (!adm004oWitness.includes("assert(publishedWalked === acceptedPresses")) {
+    throw new Error("the walk no longer compares the publishes it counted with the accepted presses it proved");
+  }
+  if (!/^let acceptedPresses = 0;$/m.test(adm004oWitness)) {
+    throw new Error("acceptedPresses is not one mutable counter, so the census cannot be summed across scenarios");
+  }
+  // Every press the walk makes belongs to exactly one census outcome. This is structural rather than a remembered
+  // count: a press that is booked twice inflates the publish total the last scenario compares against, and a press
+  // that is booked nowhere quietly drops out of it.
+  const lines = adm004oWitness.split("\n");
+  const pressLines = [];
+  const incrementLines = [];
+  lines.forEach((line, index) => {
+    if (line.includes("await pressOk(page);")) pressLines.push(index);
+    if (line.includes("acceptedPresses += 1;")) incrementLines.push(index);
+  });
+  if (!pressLines.length) throw new Error("the walk presses OK nowhere, so the census counts nothing");
+  for (const increment of incrementLines) {
+    const owner = pressLines.filter((index) => index < increment).pop();
+    if (owner === undefined) throw new Error(`the accepted-press booking at line ${increment + 1} follows no OK press`);
+    if (increment - owner > 40) {
+      throw new Error(`the OK press at line ${owner + 1} is booked accepted ${increment - owner} lines later, which is not that press's own outcome`);
+    }
+    if (incrementLines.filter((index) => index > owner && index < (pressLines[pressLines.indexOf(owner) + 1] ?? lines.length)).length > 1) {
+      throw new Error(`the OK press at line ${owner + 1} is booked as accepted more than once`);
+    }
+  }
+  pressLines.forEach((owner, position) => {
+    const next = pressLines[position + 1] ?? lines.length;
+    const region = lines.slice(owner, next).join("\n");
+    if (!region.includes("acceptedPresses += 1;") && !/refus/i.test(region)) {
+      throw new Error(`the OK press at line ${owner + 1} is neither booked accepted nor shown refused, so it drops out of the census`);
+    }
+  });
+  // A refusal has to be proven inert by a real wait, not by a glance at a counter that had no time to move.
+  if (!adm004oWitness.includes("await awaitPublishes(publishesBeforeRefusal + 1, 1500)")) {
+    throw new Error("the planted-field refusal is no longer followed by a wait on the publish it must not cause");
+  }
+  // And no census field may be the constant it is supposed to record: the assert above it is the evidence, and a
+  // field that cannot disagree with its own claim witnesses nothing.
+  const remembered = [...adm004oWitness.matchAll(/^\s+([A-Za-z]+): 0,$/gm)].map((match) => match[1]);
+  if (remembered.length) {
+    throw new Error(`the artifact states ${remembered.join(", ")} as a literal zero instead of reading it back from the instrument`);
+  }
+  // Negative controls: both mutants are the shapes that cost the dispatch, and each has to trip its own rule.
+  const substringMutant = adm004oWitness.replace("const creates = postsTo(CREATE_PATH);",
+    'const creates = otherWrites.filter((entry) => /activit/i.test(entry.url) && entry.method === "POST");');
+  if (substringMutant === adm004oWitness) throw new Error("the planted filter no longer matches a line the walk has");
+  if (!/\/activit\/i\.test\(entry\.url\)/.test(substringMutant)) throw new Error("the planted substring filter slipped past the path rule");
+  const zeroMutant = adm004oWitness.replace("writesOnPreferenceRoutes: prefWrites.length,", "writesOnPreferenceRoutes: 0,");
+  if (zeroMutant === adm004oWitness) throw new Error("the planted constant no longer matches a line the walk has");
+  if (!/^\s+writesOnPreferenceRoutes: 0,$/m.test(zeroMutant)) throw new Error("the planted constant slipped past the remembered-zero rule");
+  // Third and fourth mutants: the two census crimes of dropping a press and booking one twice.
+  const dropped = adm004oWitness.replace("      acceptedPresses += 1;\n      assert(settledBootPress", "      assert(settledBootPress");
+  if (dropped === adm004oWitness) throw new Error("the planted dropped booking no longer matches a line the walk has");
+  const droppedLines = dropped.split("\n");
+  const droppedPresses = [];
+  droppedLines.forEach((line, index) => { if (line.includes("await pressOk(page);")) droppedPresses.push(index); });
+  const orphan = droppedPresses.some((owner, position) => {
+    const region = droppedLines.slice(owner, droppedPresses[position + 1] ?? droppedLines.length).join("\n");
+    return !region.includes("acceptedPresses += 1;") && !/refus/i.test(region);
+  });
+  if (!orphan) throw new Error("a press that books nothing slipped past the census-completeness rule");
+  const doubled = adm004oWitness.replace("      acceptedPresses += 1;\n      assert(settledBootPress",
+    "      acceptedPresses += 1;\n      acceptedPresses += 1;\n      assert(settledBootPress");
+  if (doubled === adm004oWitness) throw new Error("the planted double booking no longer matches a line the walk has");
+  const doubleLines = doubled.split("\n");
+  const doublePresses = [];
+  doubleLines.forEach((line, index) => { if (line.includes("await pressOk(page);")) doublePresses.push(index); });
+  const doubleBooked = doublePresses.some((owner, position) => doubleLines.slice(owner, doublePresses[position + 1] ?? doubleLines.length)
+    .filter((line) => line.includes("acceptedPresses += 1;")).length > 1);
+  if (!doubleBooked) throw new Error("a press booked twice slipped past the ownership rule, so the census total means nothing");
+});
+
+// The third dispatch's finding, on the same walk. Scenario 05 reached the tab strip and asked it for Resources
+// with `page.click('[data-window-tab="resources"]')`, and the strip answered nothing: a tab is painted per window
+// the persisted set already holds, and no leg of this walk had opened one (run 51710082632, `click target not
+// found: [data-window-tab="resources"]`). Reaching for a tab is a claim about state; opening a window is an act.
+// So the walk gets the act, by whichever route the served shell offers, and ends on the shell's own marker.
+test("ADM-004o opens a window instead of reaching for that window's tab", () => {
+  if (!/^async function openResourcesWindow\(page\) \{$/m.test(adm004oWitness)) {
+    throw new Error("the walk no longer has a route to the resources window, so scenario 05 is back to assuming one");
+  }
+  if (/await page\.click\(['"`]\[data-window-tab=/.test(adm004oWitness)) {
+    throw new Error("the walk clicks a window tab it never opened - the strip paints a tab only for a window already in the set");
+  }
+  if (!/^      await openResourcesWindow\(page\);$/m.test(adm004oWitness)) {
+    throw new Error("scenario 05 no longer travels the route to the resources window");
+  }
+  const helper = adm004oWitness.split("async function openResourcesWindow(page) {")[1] ?? "";
+  const body = helper.slice(0, helper.indexOf("\n}\n"));
+  if (!body) throw new Error("the resources route is not the block-shaped function this rule reads");
+  // Two routes, because the shell offers two: the rail tab when the window is open, the menu row when it is not.
+  for (const seam of ['[data-window-open="resources"]', '[data-desktop-item="org.resources"]',
+                      '[data-desktop-menu="organization"]']) {
+    if (!body.includes(seam)) {
+      throw new Error(`the resources route lost ${seam}, so a boot without the window has no way to open it`);
+    }
+  }
+  // And the route ends on the product's statement rather than on elapsed time.
+  if (!body.includes('document.querySelector(".cp-workspace")?.dataset.activeMenu === "resources"')) {
+    throw new Error("the resources route stops at a sleep instead of waiting for the shell to name the active window");
+  }
+  // Both readings of the strip stay reads: the walk may report which tabs are painted, it may not lean on them.
+  if ((adm004oWitness.match(/document\.querySelector\('\[data-window-tab="resources"\]'\)/g) || []).length !== 1) {
+    throw new Error("the scenario 06 boot probe no longer reads the tab it claims to read, so the startup-window claim is unanchored");
+  }
+  // Negative controls: the two shapes that cost the dispatch, each tripping its own rule.
+  const bareClick = adm004oWitness.replace("      await openResourcesWindow(page);",
+    "      await page.click('[data-window-tab=\"resources\"]');");
+  if (bareClick === adm004oWitness) throw new Error("the planted bare click no longer matches a line the walk has");
+  if (!/await page\.click\(['"`]\[data-window-tab=/.test(bareClick)) {
+    throw new Error("the planted bare click slipped past the route rule");
+  }
+  const menuless = adm004oWitness.replace('const items = [...document.querySelectorAll(\'[data-desktop-item="org.resources"]\')];',
+    "const items = [];");
+  if (menuless === adm004oWitness) throw new Error("the planted menuless route no longer matches a line the walk has");
+  const mutantBody = (menuless.split("async function openResourcesWindow(page) {")[1] ?? "").slice(0,
+    (menuless.split("async function openResourcesWindow(page) {")[1] ?? "").indexOf("\n}\n"));
+  if (mutantBody.includes('[data-desktop-item="org.resources"]')) {
+    throw new Error("the planted menuless route still names the menu row, so it falsifies nothing");
+  }
+});
+
 const summaryPeriodsWitnessPath = join(webRoot, "e2e", "tools005-summary-periods-v26.mjs");
 const summaryPeriodsWitness = readFileSync(summaryPeriodsWitnessPath, "utf8");
 

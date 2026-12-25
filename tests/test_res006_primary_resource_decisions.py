@@ -79,6 +79,12 @@ RESOURCE_SURFACE = (
     "src/construction_pm/http/project_lifecycle_routes.py",
 )
 CREATE_FORM_ANCHOR = '<form class="cp-activity-editor" data-activity-create-form>'
+# ADM-004o moved the create form's markup from twelve literals inside one template into a single control map
+# that two presentations page (`activityCreateControls` in apps/web/src/workspace-view.ts), because the New
+# Activity Wizard and the flat form must be the same form. The pin below reads the form where it now lives;
+# what it refuses has not changed.
+CREATE_FORM_MAP_ANCHOR = "const activityCreateControls: Record<string, string> = {"
+CREATE_FORM_FLAT_ORDER = "const flatOrder = ["
 CREATE_FORM_FIELDS = (
     "activity_id",
     "name",
@@ -213,6 +219,32 @@ def test_d1_the_dialogs_two_dispositions_are_booked_not_built() -> None:
     assert "RESOURCE_IN_USE" in surface, "the refusal this decision rests on has lost its code"
 
 
+def _create_form_controls(client: str) -> tuple[list[str], dict[str, str], list[str]]:
+    """The New Activity form's controls, read the way the product assembles them.
+
+    Returns the control map's keys in declaration order, each key's own markup, and the order the flat branch
+    lists them in. Every anchor is refused by name: an extraction that returned an empty list would read as
+    "the form lost a control", and the reader would chase the form instead of the pin.
+    """
+    for anchor, what in (
+        (CREATE_FORM_MAP_ANCHOR, "the create-form control map"),
+        (CREATE_FORM_FLAT_ORDER, "the flat form's control order"),
+        (CREATE_FORM_ANCHOR, "the flat create form itself"),
+    ):
+        if anchor not in client:
+            raise ValueError("the pin lost its reading: %s is not in apps/web/src/workspace-view.ts" % what)
+    start = client.index(CREATE_FORM_MAP_ANCHOR)
+    block = client[start : client.index("\n  };", start)]
+    entries = [(m.group(1), m.end()) for m in re.finditer(r"^    ([a-z_]+): `", block, re.M)]
+    controls: dict[str, str] = {}
+    for index, (key, from_pos) in enumerate(entries):
+        to_pos = entries[index + 1][1] if index + 1 < len(entries) else len(block)
+        controls[key] = block[from_pos:to_pos]
+    flat_start = client.index(CREATE_FORM_FLAT_ORDER)
+    flat = re.findall(r'"([a-z_]+)"', client[flat_start : client.index("];", flat_start)])
+    return [key for key, _ in entries], controls, flat
+
+
 def test_d2_the_field_belongs_to_activity_details_and_the_create_dialog_does_not_offer_it() -> None:
     """D2 is answered *no create-form control is missing*: Help puts the field on an existing activity.
 
@@ -224,13 +256,76 @@ def test_d2_the_field_belongs_to_activity_details_and_the_create_dialog_does_not
     rather than left describing the old split.
     """
     client = (REPO_ROOT / "apps" / "web" / "src" / "workspace-view.ts").read_text(encoding="utf-8")
-    start = client.index(CREATE_FORM_ANCHOR)
-    form = client[start : client.index("</form>", start)]
-    assert re.findall(r'name="([A-Za-z_]+)"', form) == list(CREATE_FORM_FIELDS)
-    assert "primary_resource" not in form
+    keys, controls, flat = _create_form_controls(client)
+    assert keys == list(CREATE_FORM_FIELDS), "the create form no longer offers exactly these twelve controls"
+    # Both presentations draw from the one map, so the guide cannot become a second writer of the form and
+    # the flat branch cannot drop a control the wizard pages.
+    assert flat == list(CREATE_FORM_FIELDS), "the flat form lists a different set than the map holds"
+    assert "step.fields.map((name) => activityCreateControls[name])" in client, (
+        "the wizard branch stopped drawing its panels from the create-form map"
+    )
+    for key, markup in controls.items():
+        named = re.findall(r'name="([A-Za-z_]+)"', markup)
+        assert named[:1] == [key], "control %s renders an element named %r" % (key, named[:1])
+    assert "primary_resource" not in keys + flat
+    assert not any("primary_resource" in markup for markup in controls.values()), (
+        "the create form grew the Details-tab field Help does not put there"
+    )
 
     editor = (REPO_ROOT / "apps" / "web" / "src" / "main.ts").read_text(encoding="utf-8")
     assert 'primaryResourceSelect.name = "primary_resource_id";' in editor
+
+
+def test_d2_the_pin_refuses_planted_falsifications_rather_than_reading_empty() -> None:
+    """The pin's own power, kept honest after ADM-004o moved where it reads.
+
+    Four plants against the live source, each expected to be refused: a thirteenth control named for the
+    Details-tab field, a control whose element carries a different name than its key, a flat order that drops
+    one control, and a source where the map has moved out from under the pin. The last is the shape that
+    matters most: a pin that answers "no controls" is a pin that answers nothing.
+    """
+    client = (REPO_ROOT / "apps" / "web" / "src" / "workspace-view.ts").read_text(encoding="utf-8")
+    keys, controls, flat = _create_form_controls(client)
+    assert (keys, flat) == (list(CREATE_FORM_FIELDS), list(CREATE_FORM_FIELDS))
+
+    thirteenth = client.replace(
+        CREATE_FORM_MAP_ANCHOR,
+        CREATE_FORM_MAP_ANCHOR + '\n    primary_resource: `<label>Primary <select name="primary_resource"></select>`,',
+        1,
+    )
+    assert thirteenth != client, "the plant did not land on the control map"
+    planted_keys, planted_controls, _ = _create_form_controls(thirteenth)
+    assert planted_keys != list(CREATE_FORM_FIELDS) and "primary_resource" in planted_controls
+
+    map_start = client.index(CREATE_FORM_MAP_ANCHOR)
+    map_end = client.index("\n  };", map_start)
+    misnamed = (
+        client[:map_start]
+        + client[map_start:map_end].replace('<input name="duration_value"', '<input name="duration"', 1)
+        + client[map_end:]
+    )
+    assert misnamed != client, "the plant did not land on the duration control"
+    _, misnamed_controls, _ = _create_form_controls(misnamed)
+    assert re.findall(r'name="([A-Za-z_]+)"', misnamed_controls["duration_value"])[:1] != ["duration_value"]
+
+    flat_start = client.index(CREATE_FORM_FLAT_ORDER)
+    flat_end = client.index("];", flat_start)
+    dropped = (
+        client[:flat_start]
+        + client[flat_start:flat_end].replace('"cost_account_id", ', "", 1)
+        + client[flat_end:]
+    )
+    assert dropped != client, "the plant did not land on the flat order"
+    assert _create_form_controls(dropped)[2] == [k for k in CREATE_FORM_FIELDS if k != "cost_account_id"]
+
+    for missing in (CREATE_FORM_MAP_ANCHOR, CREATE_FORM_FLAT_ORDER, CREATE_FORM_ANCHOR):
+        stripped = client.replace(missing, "<moved>", 1)
+        try:
+            _create_form_controls(stripped)
+        except ValueError as exc:
+            assert "the pin lost its reading" in str(exc), exc
+        else:
+            raise AssertionError("the pin read a source whose anchor it no longer has: %r" % missing)
 
 
 def test_d2_a_coordinator_is_an_activity_field_and_not_an_assignment_row() -> None:
