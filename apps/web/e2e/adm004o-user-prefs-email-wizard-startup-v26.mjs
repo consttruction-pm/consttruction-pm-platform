@@ -42,12 +42,14 @@
  *
  * Measured facts this harness depends on (read on the tree it runs on):
  *   - the register lives in `localStorage` under `cubi:workspace-user-preferences:v1:<user id>` and
- *     nowhere else (workspace-user-preferences.ts:24, preferencesStorageKey). `onUserPreferences` is
+ *     nowhere else: the prefix is `WORKSPACE_USER_PREFERENCES_STORAGE_KEY` (workspace-user-preferences.ts:60)
+ *     and the per-account suffix is `preferencesStorageKey` (:399). `onUserPreferences` is
  *     `writeUserPreferences` plus a re-render (main.ts:6452-6456) and issues no request, which is why the
  *     wire census of scenarios 01-04 is expected to be empty rather than merely small.
  *   - the OK press is parsed by the shell before the dialog is allowed to close
- *     (workspace-desktop-shell.ts:4497-4506): refusals or errors write the notice and return without
- *     storing, so a refusal is observable as "the dialog is still open and the record did not move".
+ *     (workspace-desktop-shell.ts:4494-4497), and that press refuses out loud: a refusal or an error writes
+ *     the notice and returns without storing (:4520-4528), so a refusal is observable as "the dialog is
+ *     still open and the record did not move".
  *   - `parseUserPreferencesForm` only judges names inside its own namespace (workspace-user-preferences.ts:
  *     335-338) — the Password tab's three `accountPassword.*` entries belong to another contract and are
  *     `disabled` until its own button is pressed (account-password.ts:455), so they are not in a plain
@@ -56,7 +58,12 @@
  *   - the port is mandatory *conditionally*: `syncUserPreferencePanels` clears and disables the server
  *     fields under a protocol that names none, and re-labels the port's placeholder from Security
  *     (workspace-user-preferences.ts MAIL_SECURITY_PORTS: none 25, ssl 465, tls 587). Both halves are read
- *     off the live controls, not off the module.
+ *     off the live controls, not off the module. That panel is reached only through `syncPreferenceSamples`
+ *     (workspace-dialogs.ts:1526, which calls it at :1546), and the shell calls that for a control whose
+ *     name is on its live list (workspace-desktop-shell.ts:4358 on change, :4452 on input) - the first
+ *     dispatch of this walk found the list named `formats.*` alone, which made every rule above true at
+ *     dialog open and false after one keystroke, so the legs below read the panel after typing rather than
+ *     only after a reopen.
  *   - the guide belongs to the form the workspace renders, chosen at render time from the stored record:
  *     `useNewActivityWizard: wizardEnabledFor(currentUserPreferences(), "activity")` (main.ts:7231) and
  *     `useNewResourceWizard: wizardEnabledFor(currentUserPreferences(), "resource")` (:8287). The flat form
