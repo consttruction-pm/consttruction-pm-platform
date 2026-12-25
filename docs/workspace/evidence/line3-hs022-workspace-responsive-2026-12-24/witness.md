@@ -166,19 +166,68 @@ count is recorded in the merge note below.
 
 ## What this branch carries of main
 
-This branch is cut from `64e010d9e` (HS-020's landing), so it does not yet hold `#2814`. #2814 lands first and this
-branch then takes a real `git merge origin/main` — the lesson HS-021 recorded the hard way, where a resolved conflict
-committed with one parent made the tree right and the ancestry wrong, and GitHub answered `CONFLICTING` to a pull
-request with every leg green. The register conflict will be settled by taking main's file and letting `--apply`
-re-book row 79 onto it, and both pins regenerated from the merged tree; the merge commit, the seven-suite line and the
-re-measured census are appended here once that exists, so the numbers above stay attributable to the tree they were
-taken on.
+This branch was cut from `64e010d9e` (HS-020's landing), so it did not yet hold `#2814` when the numbers above were
+taken. `#2814` landed first, and this branch then took a real `git merge origin/main` — the lesson HS-021 recorded the
+hard way, where a conflict resolved and committed with **one** parent made the tree right and the ancestry wrong, and
+GitHub answered `CONFLICTING` to a pull request whose every leg was green. The merge, the regenerated pins, the
+re-booked row and the re-measured census are recorded in the next section; everything above stays attributable to the
+tree it was measured on.
 
 The staged artifact is byte-identical to the bundle's own copies: `md5sum` gives
 `a53443550ce40da19b0b92f45b8a7267` for `docs/workspace/evidence/workspace-responsive-v26-ci-51566995802/…json` on this
 branch, for the bundle's staged `docs/workspace/evidence/…` copy, and for its `apps/web/e2e/artifacts/…` copy
 (bundle `workspace-responsive-v26.mjs-witness-ci-51566995802`, 24 files, downloaded with
 `gh run download 51566995802`).
+
+## The merge, and what the merged tree re-measured
+
+`#2814` landed as `8338edb7d`, and this branch takes it with a real `git merge origin/main` (`04eef63ee`, parents
+`5e644f4f6` and `8338edb7d`), so `git merge-base --is-ancestor origin/main HEAD` answers YES rather than merely
+looking like main. Two files conflicted, both of them derived pins, and both were resolved by *regenerating* rather
+than hand-merging:
+
+* `register-run-claims.json` — take main's file, then `--fetch` the whole map against the merged register. Main's map
+  had 121 runs and did not know about 51566995802, because that run is only cited once row 79 is booked here.
+* `register-evidence-kinds.json` — take main's file, then re-run `register-evidence-resolve.mjs` on the merged tree.
+
+The register itself auto-merged: line 14 kept HS-021's `activity-network-v26` booking, line 138 kept main's re-worded
+`admin-privilege-v26` note, and row 79 was then re-booked onto that file. Measured on the merged tree:
+
+```
+scenario-register-row-sync.mjs … --only=workspace-responsive-v26 --apply
+  ROW workspace-responsive-v26 line=79 status=VERIFIED scenarios=11+0-11 evidence=github-actions run 51566995802 …
+  APPLIED 1 rows   →   replayed against a temp copy: APPLIED 1 rows … (no byte change), `cmp` says identical
+CB53_SYNC_CONTROL=1 … --only=workspace-responsive-v26
+  CONTROL PASS: all 11 planted falsifications were refused
+register-run-claims.mjs --check
+  register 138 rows, 127 citations, 122 distinct runs, 44 rows cite no run, 0 cited runs absent from the map
+  14 claims, 0 rows refusing
+  evidence 47 non-CI rows, 0 relocate, 23 resolve as written, 1 cite a directory, 23 phrase-only against a baseline
+  of 23, 0 unresolvable, 0 ambiguous
+register-evidence-resolve.mjs --json=…
+  rows 138 kinds {"resolvable":23,"phrase-only":23,"ci":91,"dir-only":1} … 0 relocate, 0 unresolvable, 0 ambiguous
+py -3.11 -X utf8 -m pytest tests/test_workspace_responsive_booking.py tests/test_activity_network_booking.py \
+    tests/test_register_evidence_citations.py tests/test_register_run_claim_gate.py -q
+  25 passed in 140.77s (0:02:20)
+py -3.13 -X utf8 -m pytest tests/test_workspace_responsive_booking.py tests/test_activity_network_booking.py \
+    tests/test_activity_relationships_booking.py tests/test_register_evidence_citations.py \
+    tests/test_register_run_claim_gate.py tests/test_e2e_harness_register_census.py tests/test_matrix_row_shape.py -q
+  74 passed in 187.81s (0:03:07)
+```
+
+The tally census was then counted on both sides of this booking, same script, same tree pair: `origin/main`
+(`8338edb7d`, i.e. after #2814 landed) carries 138 rows, 135 `A+B-C` scenarios cells, **19** of them contradicting
+their own `passed`/`failed` columns, 3 prose cells and 90 CI rows; this head carries the same 138 rows and 135 cells
+with **18** contradictions and 91 CI rows. So this unit settles exactly one of the 19 that #2814's tree still had —
+its own `0+1-1` against columns `1 / 0` — and leaves 18 behind, which are readings no committed artifact can arbitrate.
+Of the 91 CI rows, four now carry a tracked witness artifact — `activity-relationships-v26`,
+`workspace-responsive-v26`, `edit-replace-v26` and, from `#2814`, `activity-network-v26`.
+
+The only commit after the merge is this witness file, so the head the green Actions rollup certifies is the head that
+lands - the pins and the booked row are already in the merge commit above.
+
+Both interpreters now take the seventh file: `tests/test_activity_network_booking.py` is on this tree because `#2814`
+landed, which is the sentence the section above had to leave open.
 
 ## What this does not claim
 
