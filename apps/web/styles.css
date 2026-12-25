@@ -4062,6 +4062,15 @@ a.cp-submenu-item:hover,a.cp-submenu-item:focus-visible{color:var(--cubi-enginee
 .cp-dialog-row input[type="color"] { width: 54px; min-height: 26px; padding: 1px 2px; border: 1px solid var(--cp-ui-border); border-radius: 4px; background: #fff; }
 .cp-dialog-row input[type="number"] { width: 76px; min-height: 28px; padding: 2px 6px; border: 1px solid var(--cp-ui-border); border-radius: 4px; background: #fff; color: #1f2d3d; font: inherit; font-size: 12px; }
 .cp-dialog-note { margin: 0 0 8px; color: #5a6b7d; font-size: 11px; line-height: 1.45; }
+/* ADM-004o: the Welcome dialog has no OK — each button does its own job (engineering:37562-37578) —
+   so its in-fieldset actions are drawn on the same foot as the footer's, including Help's two
+   disabled states: no project to open, and no last project used. */
+.cp-desktop-dialog[data-desktop-dialog="welcome"] fieldset button { min-height: 30px; padding: 4px 14px; border: 1px solid var(--cp-ui-border); border-radius: 4px; background: #fff; color: #1f2d3d; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; margin: 0 6px 8px 0; }
+.cp-desktop-dialog[data-desktop-dialog="welcome"] fieldset button:hover:not(:disabled) { border-color: var(--cp-ui-primary); }
+.cp-desktop-dialog[data-desktop-dialog="welcome"] fieldset button:disabled { opacity: .55; cursor: not-allowed; }
+.cp-desktop-dialog[data-desktop-dialog="welcome"] .cp-dialog-primary:not(:disabled) { border-color: var(--cp-ui-primary); background: var(--cp-ui-primary); color: #fff; }
+.cp-desktop-dialog[data-desktop-dialog="welcome"] [data-welcome-portfolio] { font-weight: 600; color: #1f2d3d; }
+.cp-desktop-dialog[data-desktop-dialog="welcome"] select[name="welcomeProject"] { min-width: 220px; }
 .cp-dialog-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 14px; }
 .cp-dialog-grid .cp-dialog-row { margin-top: 4px; }
 .cp-dialog-grid .cp-dialog-row select { min-width: 0; width: 100%; }
@@ -8231,6 +8240,15 @@ body:has(.cp-app-shell.cp-p6) .cubi-assistant-launcher-button .cubi-assistant-av
 .cp-p6 .cp-calendar-table-wrap input[type=time],.cp-p6 .cp-calendar-table-wrap input[type=text]{width:92px;min-height:24px;border:1px solid #d4dce6;background:#f7f9fc}
 .cp-p6 .cp-calendar-hint{margin:8px 0 0;color:#748399;font-size:9px;line-height:1.5}
 .cp-p6 .cp-calendar-notice,.cp-modal-register .cp-calendar-notice{margin:0;padding:7px 9px;border:1px solid #e1d4b8;background:#fffaf0;color:#785a2b;font-size:9px;line-height:1.5}
+/* ADM-004o row 114 - a create guide pages one set of fields at a time. Its panels are the contract's own
+   attributes, so the style follows the contract rather than a class the markup could drift away from: a
+   page is a stack of fields, not a cell of the flat form's two-column grid, and a page that is hidden has
+   to stay hidden against the grid rule above it. */
+.cp-p6 [data-wizard-contract]{display:flex;flex-direction:column;gap:8px}
+.cp-p6 [data-wizard-contract][hidden]{display:none!important}
+.cp-p6 [data-wizard-progress]{margin:0}
+.cp-p6 [data-wizard-heading]{margin:3px 0 5px;color:#173d68;font-size:11px}
+.cp-p6 .cp-wizard-finish{font-weight:600}
 .cp-p6 .cp-calendar-register tbody tr[data-calendar-row]{cursor:pointer}
 .cp-p6 .cp-calendar-register tbody tr[data-calendar-row]:hover{background:#f4f8fd}
 .cp-p6 .cp-calendar-register tbody tr[data-calendar-row]:focus-visible{outline:2px solid #173d68;outline-offset:-2px}
