@@ -37,7 +37,7 @@
 //
 // Self-test (never let this instrument be always-green):
 //   CB53_SYNC_CONTROL=1 node scenario-register-row-sync.mjs --artifacts=<dir> --register=<tsv> --head=<sha> --run=<id>
-//     # plants thirteen falsifications in a scratch copy of the inputs (foreign gitHead, a hidden failed scenario, a
+//     # plants fourteen falsifications in a scratch copy of the inputs (foreign gitHead, a hidden failed scenario, a
 //     # truncated row, a zero-scenario artifact, runtime noise in a clean-looking report, a note column that would
 //     # stack a third "Previously:" level, a re-score that would echo its own sentence over the older claim, a red
 //     # scenario whose stack trace would spill its row onto a second physical line, a scenario id shadowed by
@@ -45,7 +45,9 @@
 //     # already closed mid-sentence that a clean re-score would append a second "(fixed)" to - HS-022 - and a report
 //     # misfiled in a directory named after a sibling harness, whose correctly-filed twin books its own name - HS-023
 //     # - and a clean artifact scored over a row whose cause is a documented product-scope decision, which must
-//     # not be promoted to VERIFIED, with the hold named in the note - HS-024)
+//     # not be promoted to VERIFIED, with the hold named in the note - HS-024
+//     # - and a VERIFIED row whose cause opens with `PRODUCT:` and closes with the register's own `(fixed)`
+//     # vocabulary, which a clean witness must keep VERIFIED, never downgrade to a held PARTIAL - HS-025)
 //     # and requires
 //     # each to be refused. With --only the control
 //     # falsifies a named harness's artifact, so the flag cannot be used to dodge it.
@@ -504,7 +506,13 @@ function chainHistory(note, current) {
 // green row. The cause column keeps its decision prose; the "Separately:" half it may carry names a defect that
 // the row's own text already records as closed, and rewriting decided rows is not this sync's business.
 function scopeHeld(existing) {
-  return /^PRODUCT:/.test(String(existing[8] ?? "").trim());
+  // HS-025: the hold belongs to a row that is PARTIAL *now* - status is what carries the decision. Rows 18 and
+  // 36 are VERIFIED while their causes open with `PRODUCT:` and carry the register's own `(fixed)` vocabulary
+  // ("this cause does not reproduce on the witnessed leg"); the unguarded predicate measured a clean witness
+  // booking activity-shortcuts-v26 as PARTIAL with a Scope-held note - a silent downgrade of a verified row, the
+  // mirror image of the HS-024 damage. rootCauseFor's `(fixed)` branch already keeps those causes byte-identical.
+  return String(existing[1] ?? "").trim() === "PARTIAL"
+    && /^PRODUCT:/.test(String(existing[8] ?? "").trim());
 }
 
 // `(fixed)` is the register's existing vocabulary and it means "this cause does not reproduce on the witnessed leg",
@@ -601,7 +609,7 @@ for (const name of TARGETS) {
 }
 
 if (CONTROL) {
-  // Thirteen planted falsifications, each aimed at one claim above. A sync that accepts any of them would happily
+  // Fourteen planted falsifications, each aimed at one claim above. A sync that accepts any of them would happily
   // publish a VERIFIED row for a run that never happened on this head.
   const scratch = path.join(tmpdir(), "cubi-sync-control-" + process.pid);
   rmSync(scratch, { recursive: true, force: true });
@@ -741,13 +749,34 @@ if (CONTROL) {
   control("product_scope_hold", scopeRow[1] === "PARTIAL" && scopeRow[8].startsWith("PRODUCT:")
       && !scopeRow[8].includes("(fixed") && / Scope held: /.test(scopeRow[9]),
     " status=" + scopeRow[1] + " causeTouched=" + !scopeRow[8].startsWith("PRODUCT:"));
-  // The sentence and the exit now read the same variable, and `planted >= 13` is the floor HS-012's drift needed:
+  // HS-025's falsification is aimed at the same mapping, from the verified side. Rows 18 and 36 of the register
+  // are VERIFIED while their causes open with `PRODUCT:` and close with `(fixed)` - the register's own "does not
+  // reproduce on the witnessed leg" vocabulary - so a clean witness must keep them VERIFIED with the cause
+  // untouched and no Scope-held note. The predicate HS-024 shipped measured exactly this row shape booking as
+  // PARTIAL (the regression HS-025 closes), so the planted row uses the register's real row-18 cause text.
+  const verifiedScope = verdictOf(SYNC_TARGET, {
+    scenarios: [{ id: "S1", status: "pass" }, { id: "S2", status: "pass" }],
+    status: "passed",
+    passed: 2,
+    failed: 0,
+    gitHead: HEAD,
+    testedCodeSha: HEAD,
+  }, HEAD);
+  const verifiedRow = buildRow(
+    [SYNC_TARGET, "VERIFIED", "2", "0", "2 scenarios, 2 pass / 0 fail", "old-evidence",
+      "2/2", "2/2", "PRODUCT:shortcut-search-monolingual (fixed); PRODUCT:shortcut-search-query-lost-on-repaint-and-dismissal (fixed)",
+      "browser witness on an older head", ""],
+    SYNC_TARGET, verifiedScope, HEAD, RUN);
+  control("verified_scope_not_held", verifiedRow[1] === "VERIFIED" && verifiedRow[8].startsWith("PRODUCT:")
+      && verifiedRow[8].includes("(fixed") && !/ Scope held: /.test(verifiedRow[9]),
+    " status=" + verifiedRow[1] + " heldNote=" + / Scope held: /.test(verifiedRow[9]));
+  // The sentence and the exit now read the same variable, and `planted >= 14` is the floor HS-012's drift needed:
   // a control that lost a falsification fails with its real tally instead of passing on seven of seven. The floor
-  // tracks the shipped count, so HS-020's ninth, HS-022's tenth and eleventh, HS-023's twelfth and HS-024's
-  // thirteenth each raised it - a floor left at nine would wave through a control that quietly lost HS-020's
-  // shadowed id.
-  const complete = planted >= 13 && caught === planted;
-  console.log(complete ? "CONTROL PASS: all " + planted + " planted falsifications were refused" : "CONTROL FAIL escaped=" + (planted - caught) + " of " + planted + " (needs >= 13 planted)");
+  // tracks the shipped count, so HS-020's ninth, HS-022's tenth and eleventh, HS-023's twelfth, HS-024's
+  // thirteenth and HS-025's fourteenth each raised it - a floor left at nine would wave through a control that
+  // quietly lost HS-020's shadowed id.
+  const complete = planted >= 14 && caught === planted;
+  console.log(complete ? "CONTROL PASS: all " + planted + " planted falsifications were refused" : "CONTROL FAIL escaped=" + (planted - caught) + " of " + planted + " (needs >= 14 planted)");
   process.exit(complete ? 0 : 1);
 }
 
