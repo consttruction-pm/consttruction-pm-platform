@@ -118,6 +118,12 @@ CI_CERTIFIABLE = [
     # keeps covering it, and paired with the order rule this unit added to apps/web/e2e/harness-selectors.test.mjs:
     # a harness may not wait on a guarded route before it authenticates.
     "edit-replace-v26",
+    # HS-024 (E2E row 100): the visual-acceptance walk always owned its boot and stamped its report, so
+    # violations() measures empty for it here; what made its CI leg uncitable was that a failing cell unwound
+    # the whole loop, so a red walk published *fewer* scenarios instead of a failed one. With the per-cell
+    # try/catch and the recorded status, the six viewport/locale pairs are the scenario list the verdict step
+    # reads, and the row can be booked off a CI artifact rather than an isolated exit code.
+    "workspace-visual-acceptance-v26",
 ]
 
 OWN_PREVIEW = re.compile(r"ensurePreview\(|startManagedRuntime")
