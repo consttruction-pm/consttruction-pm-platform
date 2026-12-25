@@ -1,0 +1,103 @@
+== node docs/qa/tools/v26-help-parity-audit/scenario-register-row-sync.mjs --artifacts=D:/Temp/adm004o/ciart51713107562 --head=d192c97100d8c478d86e2c6bb1df49bce13593f4 --run=51713107562 --only=adm004o-user-prefs-email-wizard-startup-v26 ==
+UNIVERSE named=82 tree=141 union=142 dir=apps/web/e2e
+ABORT usage: --artifacts=<dir> --register=<tsv> --head=<sha> --run=<id> [--apply] [--allow-red=<reason>]
+EXIT=2
+== node docs/qa/tools/v26-help-parity-audit/scenario-register-row-sync.mjs --artifacts=D:/Temp/adm004o/ciart51713107562 --head=d192c97100d8c478d86e2c6bb1df49bce13593f4 --run=51713107562 --only=adm004o-user-prefs-email-wizard-startup-v26 ==
+UNIVERSE named=82 tree=141 union=142 dir=apps/web/e2e
+ABORT usage: --artifacts=<dir> --register=<tsv> --head=<sha> --run=<id> [--apply] [--allow-red=<reason>]
+EXIT=2
+== node --test apps/web/identity-source.test.mjs ==
+✔ a workbench load reports its sections as loading before the answers arrive (28.1987ms)
+✔ the bound workbench paints served values and no prototype copy (1175.108ms)
+ℹ tests 38
+ℹ suites 0
+ℹ pass 38
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5169.0386
+EXIT=0
+== npx --yes tsx --test apps/web/src/identity-environments.test.ts ==
+✔ each card states the dataset its own environment reads (2.0451ms)
+✔ the section reuses the workbench card classes and links only open environments (3.8683ms)
+ℹ tests 9
+ℹ suites 0
+ℹ pass 9
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5218.3214
+EXIT=0
+== npx --yes tsx --test apps/web/src/workspace-user-preferences.test.ts ==
+✔ the two at-startup dialogs are the record's own two boxes (0.7146ms)
+✔ corrupted storage reads as the shipped defaults, never as a crash (1.735ms)
+ℹ tests 17
+ℹ suites 0
+ℹ pass 17
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5467.0352
+EXIT=0
+== npx --yes tsx --test apps/web/src/workspace-create-wizard.test.ts ==
+✔ an unknown guide verb moves nothing, and a stray page value is clamped (40.566ms)
+✔ the guide's mandatory list is the flat form's own required marks, and no more (17.1593ms)
+ℹ tests 13
+ℹ suites 0
+ℹ pass 13
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 10574.6049
+EXIT=0
+== npx --yes tsx --test apps/web/src/workspace-preference-live-wiring.test.ts ==
+✔ the tripwire fires on the regression it exists to catch (6.6956ms)
+✔ this header's harness anchor still lands on the timeout it quotes (7.0093ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3713.931
+EXIT=0
+== npx --yes tsx --test apps/web/src/workspace-codes.test.ts ==
+✔ removeActivityCode refuses an incomplete key and reports a removal that changed nothing (0.803ms)
+✔ the Codes pane puts a removal control on each assigned row only for a writable role (6.4902ms)
+ℹ tests 14
+ℹ suites 0
+ℹ pass 14
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5250.1945
+EXIT=0
+== npx --yes tsx --test apps/web/src/workspace-code-dictionary.test.ts ==
+✔ the Help pages this window cites really carry the sentences it states (149.2778ms)
+✔ the separator page each half of the note prints is the page whose footer names it (45.1073ms)
+ℹ tests 23
+ℹ suites 0
+ℹ pass 23
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5407.0652
+EXIT=0
+== npx --yes tsc --noEmit -p apps/web ==
+npm error code ENOENT
+npm error syscall stat
+npm error path C:\Users\SAAM FF\AppData\Local\npm-cache\_cacache\content-v2\sha512\ae\d3\5cb1320314bb8036aa6b8a869e23f075f0fa65d0d7d8ab5524ecd45bfcc3085f5a56690244a55426121dd55c37c43463d8311ffce1c7c89f6ce1b053fbf3
+npm error errno ENOENT
+npm error enoent Invalid response body while trying to fetch https://registry.npmjs.org/tsc: ENOENT: no such file or directory, stat 'C:\Users\SAAM FF\AppData\Local\npm-cache\_cacache\content-v2\sha512\ae\d3\5cb1320314bb8036aa6b8a869e23f075f0fa65d0d7d8ab5524ecd45bfcc3085f5a56690244a55426121dd55c37c43463d8311ffce1c7c89f6ce1b053fbf3'
+npm error enoent This is related to npm not being able to find a file.
+npm error enoent
+npm error A complete log of this run can be found in: C:\Users\SAAM FF\AppData\Local\npm-cache\_logs\2026-12-25T06_25_24_145Z-debug-0.log
+EXIT=1
+BATCH2_DONE

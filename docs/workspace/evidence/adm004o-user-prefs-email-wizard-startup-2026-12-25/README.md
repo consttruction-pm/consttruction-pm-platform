@@ -1,10 +1,16 @@
 # ADM-004o evidence bundle — the user tier of the User Preferences dialog, witnessed in a served browser
 
-Branch `enterprise/adm-004o-user-prefs-email-wizard-startup`, PR #2817, cut from main `2fe1a78e4` and merged
-with main three times over its life — `424adfa55` (HS-022), `769dcc66f` (#2824 + #2825) and `dc20863bd`
-(#2827). Those merge commits are branch-local and a squash landing retires them, so nothing below leans on
-one: the durable identifiers are main heads, Actions run ids, and the artifacts retained here. It books four
-places, and every figure in them comes out of a file in this directory:
+Branch `enterprise/adm-004o-user-prefs-email-wizard-startup`, PR #2817, cut from main `2fe1a78e4`, and it merged
+main eleven times over its life — `git rev-list --first-parent --merges 2fe1a78e4..3f2b08212 | wc -l` reads 11, and
+the heads those merges brought in are `99be4d844` (#2819), `8338edb7d` (#2814), `1f3f2725f` (#2822),
+`8b3ecf29e` (#2823), `424adfa55` (#2821 HS-022), `769dcc66f` (#2825, whose parent `4e31187a0` is #2824),
+`dc20863bd` (#2827), `ffd2daa5b` (#2831 CB-68, with #2828 HS-023 inside), `4a01bd6db` (#2830), `76f788487` (#2832)
+and `a377b993a` (#2834 HS-024, which also carries #2829 `fe43dfda4` and #2826 `00136a7fe`); `3f2b08212` is the head
+after the eleventh. Those merge commits are branch-local and a squash landing retires them, so nothing below leans
+on one: the durable identifiers are main heads, Actions run ids, and the artifacts retained here. Main took one
+move after that, `6ab00fa31` (CB-68f #2833), and the squash carries it rather than the branch merging it — the
+measurement behind that choice, and the landing proof, are in the last section. It books four places, and every
+figure in them comes out of a file in this directory:
 
 - register row `adm004o-user-prefs-email-wizard-startup-v26` in `docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv`
   — VERIFIED, 6 / 0, `6+0-6`, evidence `github-actions run 51713107562 (line5-browser-witness)`, root_cause
@@ -16,11 +22,12 @@ places, and every figure in them comes out of a file in this directory:
 - decision register **D-723** and the ADM-004o change-log row of §2.1 in
   `docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md`.
 
-## The six dispatches, read off their own artifacts
+## The dispatches, read off their own artifacts
 
-Five dispatches of `line5-browser-witness` went red before the sixth held. Each row below is the artifact in
-this directory: `witness_ci<run>.json` for the tally, `harness_ci<run>.log` for the first failure, and
-`preview_ci<run>.log` for what the served preview actually answered.
+Eight `line5-browser-witness` dispatches have their artifacts carried here; five went red before the sixth held,
+and the last two are confirmations of the same six scenarios against merged heads rather than new bookings. Each
+row below is the artifact in this directory: `witness_ci<run>.json` for the tally, `harness_ci<run>.log` for the
+first failure, and `preview_ci<run>.log` for what the served preview actually answered.
 
 | run | head | capturedAt | pass / fail | first failure, verbatim | what it turned out to be |
 |---|---|---|---|---|---|
@@ -30,6 +37,14 @@ this directory: `witness_ci<run>.json` for the tally, `harness_ci<run>.log` for 
 | 51702908198 | `b4fcbb106` | 2026-12-25T01:38:03.181Z | 4 / 2 | `ASSERTION_FAILED: the guide created 6 times: [.../p6/layouts/project/activity, ...` | harness — the write filter tested the URL for `activit`, which the layout publish path contains: five publishes plus one real `/p6/activities` create read as six creates |
 | 51710082632 | `6f1ee66f5` | 2026-12-25T02:34:29.741Z | 4 / 2 | `ASSERTION_FAILED: click target not found: [data-window-tab="resources"]` | harness — a window-strip tab is a claim about state, not a control: the strip paints one tab per already-open window and nothing while the workspace is tiled |
 | 51713107562 | `d192c9710` | 2026-12-25T02:58:14.913Z | 6 / 0 | — | the booked walk: `gitHead == testedCodeSha == d192c97100d8c478d86e2c6bb1df49bce13593f4`, 9 screenshots, 0 exceptions / consoleErrors / apiFailures |
+| 51734996438 | `8d89b2b63` | 2026-12-25T05:54:50.819Z | 6 / 0 | — | confirmation, not a booking: the same six scenarios on the head that stood just before main's fourth move was taken, `gitHead == testedCodeSha == 8d89b2b63` |
+| 51738676493 | `798dc517b` | 2026-12-25T06:22:34.983Z | 6 / 0 | — | confirmation on the head just before the fifth move; `prove_walked_surface.py` takes this sha as the witnessed head and proves the seven walked paths unchanged to the landing head |
+
+Two more run ids appear in the booking and contribute no `witness.json`: 51734442536 was refused by the workflow's
+own guard with `HARNESS_NOT_ON_TARGET` because the `harness` input lacked its `.mjs` suffix
+(`dispatch_refused_51734442536.log` is carried as proof the guard binds a dispatch to the named file), and
+51742144152 is the Actions run whose `repro` leg died on a census block this branch had misplaced, repaired by
+`fix_census_union.py` and convicted by `prove_merge4.py`'s `node --check` on the pre-fix blob.
 
 The two product fixes ship on this branch; the three harness faults are closed by shipped guards, not by
 editing the walk: `apps/web/e2e/harness-selectors.test.mjs` forbids the two-argument-`assert` shape, the
@@ -88,6 +103,9 @@ residual rather than changed here.
 | `frames-index.txt`, `digests.txt`, `make_bundle.py` | sha256 + byte count of every screenshot in each retained run artifact and of every file here; `.gitattributes` (`* -text`) keeps the digests meaningful, and the assembler refuses to finish on an incomplete source or a booked name with no carrier |
 | `gates_merged.log`, `pin_booked_cites.log`, `pytest_merged8.txt`, `typecheck-2.log` | the merged tree's own gate transcripts: run-claim `--check` exit 0, census GREEN over 140 ledger rows, coverage `--check` clean over 974 topics, the booked-prose scan with its 8 falsifications firing, and 76 pytest passes |
 | `gates_merge2.log`, `gates_merge2_identity.log`, `harness_selectors_merge2.log`, `pin_cites_merge2.log`, `pytest_merged8_move2.txt`, `keymat_legs.log` | the same instruments on the second merged tree (60/60 guard suite, 38/38 and 9/9 identity, clean typecheck, 76 pytest passes in 3:47), plus the keyboard-matrix repro legs re-run after this branch's own shell edit is repaired |
+| `prove_merge4.py`, `prove_merge5.py`, `gates_merge7.sh`, `gates_merge7.log`, `legs_124286a6a.tsv` | the merge-as-relation instrument carried forward to main's later moves (a line multiset is order-blind, so it is paired with `node --check` on every merged script and a `compile()` sweep over every merged `.py`, and it refuses on 9 planted falsifications), and the full sequential re-read of every booking gate on the tree that landed |
+| `prove_walked_surface.py`, `walked_surface.log` | the claim that no third browser walk is owed: all 7 paths the walk drove are byte-identical from the witnessed head `798dc517b` to the landing head, with a negative control on `src/construction_pm/mcp_server.py` that must see real movement or the instrument refuses |
+| `fix_d723_landing.py`, `prove_landing.py`, `landing_proof.log` | amend D-723 in place with the landing booking (refusing unless the anchor is unique, the `### D-` count stays 53 and every newline stays CRLF), then prove the landed main tree equals the pre-merge `merge-tree` prediction with every branch and main blob surviving, selftested against two planted falsifications first |
 
 ## Gates
 
@@ -136,6 +154,46 @@ head reads `premise moved 3`, because `key-matrix-overrides.tsv` pins three disp
 K134) by a fingerprint of a span in the file this unit moved. Re-capturing authored evidence against a
 different tree is that line's booking, so those rows are left exactly as they were and the number is
 recorded here instead.
+
+## The last merged tree, and the landing
+
+Main moved eight more times after the third merge; the eleventh merge is the head that was gated and landed,
+`3f2b08212` (main `a377b993a` inside). Every instrument ran again over that tree, sequentially on a 2-core host
+that also carried a sibling line's legs (`gates_merge7.log`):
+
+    line5-closure-census                      GREEN, register=140 rows, line-5 verified=30 partial=1 zero-scenario=1
+    LINE5_CENSUS_CONTROL=1                    CONTROL PASS: all 7 planted falsifications were refused
+    build-help-coverage-matrix --check        exit 0 over 974 Help topics
+    register-run-claims --check / --control   140 rows, 131 citations, 127 runs, 0 refusing / exit 0
+    build-key-matrix --check                  CHECK RESULT GREEN written=0 compared=3 eol_only=1
+    row-sync dry over run 51713107562         line=141 status=VERIFIED scenarios=6+0-6, then `git status
+                                              --porcelain -- <register>` prints nothing
+    CB53_SYNC_CONTROL=1                       CONTROL PASS: all 13 planted falsifications were refused
+    harness-selectors 61/61   witness-boot 12/12   witness-teardown 14/14   identity-source 38/38
+    tsc --noEmit -p apps/web                  exit 0
+    pin_cites / pin_booked_cites (+selftest)  46 code cites ok, 77 booked lines ok, 5+4 and 4+4 plants refused
+    pytest over twelve files                  119 passed in 5:02
+
+76 → 89 → 119 pytest passes is the guard set growing because of main (#2834's
+`tests/test_monitor_thresholds_booking.py` and #2826's `tests/test_mcp_project_context.py` joined it), not drift.
+The control floors moved with the same merges: 12 → 13 planted falsifications for the row-sync instrument, because
+HS-024 added `scopeHeld()`, and 6 → 7 for the census.
+
+`gh pr view 2817 --json statusCheckRollup` on that head reads 11 checks, 10 COMPLETED SUCCESS, 0 failed and one
+Vercel StatusContext external; the four workflows are runs 51749412939, 51749412876, 51749412816 and 51749412825.
+
+The squash landed at 2026-12-25T08:09:04Z as `26cb0e4b449cca89cde1defd3ff8f9a2c8587ad2` with the single parent
+`6ab00fa31215c8bd46d3a6fbb1a9e368d415bcdc`, and `prove_landing.py` (selftested over two planted falsifications
+before use, `landing_proof.log` here) reads the landed tree as
+`17afb244ec6fc6d8773884a50211f5d93fd2d576` — byte-equal to the
+`git merge-tree --write-tree origin/main HEAD` prediction taken before the merge — with 0 mismatches over this
+unit's 120 paths and 0 over main's 2.
+
+That last merge carried main's twelfth move rather than merging it, and the reason is measured: from the merge-base
+`a377b993a`, main changed 2 paths against this branch's 120 with an empty intersection, no `.py` path among them,
+and `global-change-v26.mjs` holding 18 `await scenario(` before and after — so no scenario pin this unit booked
+re-reads, and the Python collection the legs graded is byte-identical to the one that ships. A tenth branch merge
+would have restarted the three-runner matrix only to re-measure unchanged blobs.
 
 ## Not claimed
 

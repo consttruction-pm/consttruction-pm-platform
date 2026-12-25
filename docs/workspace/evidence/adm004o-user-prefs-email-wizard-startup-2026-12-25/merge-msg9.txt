@@ -1,0 +1,49 @@
+merge: take main's ninth move into ADM-004o, proven as a relation
+
+Main moved three times while this PR's four legs were being read on `124286a6a`: `fe43dfda4` (#2829, the
+data-binding map header), `00136a7fe` (#2826, one project-context repository for both MCP transports) and
+`a377b993a` (#2834, HS-024's scope-held booking). Taken whole, 36 files, +2439/-112.
+
+Measured composition, not a clean-exit claim: 5 files sit in both sides' deltas (the ledger, the census tool,
+`scenario-register-row-sync.mjs` and the two generated caches), 2 of them conflicted, and both are projections that
+were re-captured through their shipped instruments rather than merged by hand:
+
+  ledger                      auto-merged; 141 lines = header + 140 data rows, `adm004o-…` and
+                              `monitor-thresholds-v26` both present, 0 conflict markers
+  line5-closure-census.mjs    auto-merged; ADM-004o's pin survives at :174 beside main's `partial` pin at :172;
+                              `node --check` exit 0; the census reads register=140 rows, line-5 verified=30
+                              partial=1 zero-scenario=1 -> GREEN, and `LINE5_CENSUS_CONTROL=1` refuses all 7
+                              planted falsifications
+  row-sync                    auto-merged; this branch's `HARNESS_NAMED` entry survives at :291 under main's new
+                              `scopeHeld()` rule. ADM-004o's cause column is `unknown (fixed)`, not `PRODUCT:`,
+                              so the scope hold does not apply and a dry re-score over run 51713107562 prints
+                              `line=141 status=VERIFIED scenarios=6+0-6` and rewrites nothing: `git diff` of the
+                              register against the merge's own index is 0 lines. The control grew with HS-024:
+                              12 planted falsifications on `124286a6a` -> 13 here, and `CONTROL PASS` over all 13,
+                              `product_scope_hold` included (it holds status PARTIAL and leaves the cause byte-
+                              identical)
+  register-run-claims.json    `git checkout --theirs` then `register-run-claims.mjs --fetch`, which read 127
+                              distinct runs from the Actions API including main's 51735996078 and this unit's
+                              51713107562; `--check` on the merged tree answers `register 140 rows, 131
+                              citations, 127 distinct runs, 43 rows cite no run, 0 cited runs absent from the
+                              map; 14 claims, 0 rows refusing`
+  register-evidence-kinds.json re-pinned by `repin_evidence_kinds.py` from that same `--check` output rather than
+                              by typing digits: rows 139 -> 140, kinds.ci 94 -> 95, `captured_at`/`register` to
+                              this checkout; the other fields are asserted identical to the live census
+                              (resolvable 21, phrase-only 23 over a baseline of 23, dir-only 1, relocate 0,
+                              unresolvable 0, ambiguous 0)
+
+`apps/web/e2e/harness-selectors.test.mjs`, `PRODUCTION_VERCEL.md` and the keyboard matrix files are not in main's
+delta this time, so the 61/61 selector suite and the key-matrix leg carry their previous shape; `prove_merge5.py`
+re-derives all of it from blobs.
+
+The witness question this merge has to answer honestly: #2826 edits 6 files under `src/construction_pm`, so
+"no product byte moved" is false. The surface run 51738676493 drove is narrower and is unchanged - `apps/web/src`,
+this unit's harness, `apps/web/identity-source.test.mjs`, `src/construction_pm/preview`, and the handler/auth
+modules its requests reach (`http/project_lifecycle_routes.py`, `security_privileges.py`, `privilege_gates.py`) all
+answer UNCHANGED between `124286a6a` and this tree, and main's MCP work is confined to `mcp_*`,
+`http/mcp_http_routes.py`, `http/production_composition.py` and `deployment/production_runtime.py`. What carries
+that half is the python suite on this head, not a browser walk; the merge also brings 10 test files into that
+collection, 2 of them new (`tests/test_mcp_project_context.py`, `tests/test_monitor_thresholds_booking.py`) and 8 edited,
+incl. three this unit's own gates share (`test_e2e_harness_register_census.py`, `test_witness_attribution.py`,
+`test_workspace_responsive_booking.py`); on the server side main's delta is 6 files, all MCP/production.

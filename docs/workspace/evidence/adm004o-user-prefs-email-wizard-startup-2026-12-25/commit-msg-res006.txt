@@ -1,0 +1,25 @@
+test(res006): read the New Activity form where this branch moved its markup
+
+`ConstructionPM CI` was red on this PR's head (run 51734108122, one failure in 12,790 tests on each of
+3.11/3.12/3.13): `tests/test_res006_primary_resource_decisions.py::test_d2_the_field_belongs_to_activity_details_and_the_create_dialog_does_not_offer_it`
+answered `assert [] == ['activity_id', ...]`. The cause is mine and not line 2's: main has no
+`activityCreateControls` in `apps/web/src/workspace-view.ts` (`git show ffd2daa5b:...` reads 0), this head has
+3, and ADM-004o is what introduced it.
+
+RES-006's D2 pin read the create form as twelve literal `name="..."` attributes between the form's opening tag
+and its first `</form>`. ADM-004o row 114 makes the New Activity Wizard page the same twelve controls, so the
+markup moved into one map that both presentations draw from - a guide that re-declared them would be a second
+writer of the create form. The pin's slice therefore stopped containing any literal name and read `[]`.
+
+Fixed where the form now lives, with the claim unchanged: `_create_form_controls` returns the map's keys in
+declaration order, each key's own markup, and the flat branch's order, and the pin still refuses a thirteenth
+control, a control whose element is named differently than its key, a `primary_resource` anywhere in the form,
+and a wizard branch that stops drawing from the map. It also refuses to read a source whose anchors moved: the
+three anchors are named in the refusal, because a pin that silently returns an empty list reports the form as
+broken when it is the pin that is broken.
+
+Four plants are booked as their own test rather than trusted - `primary_resource` added to the map, the
+duration control renamed, the flat order dropping `cost_account_id`, and each anchor replaced with a marker.
+Both plants that first landed on an unrelated earlier occurrence were retargeted to the block they belong to,
+so each leg proves its own claim. `py -3 -m pytest tests/test_res006_primary_resource_decisions.py -q` answers
+8 passed.

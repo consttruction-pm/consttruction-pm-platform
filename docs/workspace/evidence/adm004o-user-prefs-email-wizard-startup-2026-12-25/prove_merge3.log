@@ -1,0 +1,26 @@
+files main changed since dc20863bd: 22
+carried byte-identical to main: 18
+  CARRIED  apps/web/e2e/global-change-v26.mjs
+  CARRIED  apps/web/src/global-change-api.test.ts
+  CARRIED  apps/web/src/global-change-api.ts
+  CARRIED  apps/web/src/global-change-contract.ts
+  CARRIED  apps/web/src/workspace-global-changes.test.ts
+  CARRIED  apps/web/src/workspace-global-changes.ts
+  CARRIED  docs/qa/tools/v26-help-parity-audit/help-toolbar-parity.tsv
+  CARRIED  docs/qa/tools/v26-help-parity-audit/register-coordinate-repair.mjs
+  CARRIED  docs/qa/tools/v26-help-parity-audit/toolbar-verdicts.tsv
+  CARRIED  docs/workspace/evidence/line3-hs023-witness-attribution-2026-12-25/witness.md
+  CARRIED  src/construction_pm/global_change_api.py
+  CARRIED  src/construction_pm/global_change_definition_api.py
+  CARRIED  src/construction_pm/http/global_change_routes.py
+  CARRIED  tests/test_e2e_harness_register_census.py
+  CARRIED  tests/test_global_change_api.py
+  CARRIED  tests/test_global_change_definition_api.py
+  CARRIED  tests/test_witness_attribution.py
+  CARRIED  tests/test_workspace_responsive_booking.py
+unions (both sides present, nothing invented): 4
+  UNION    docs/qa/tools/v26-help-parity-audit/help-coverage-matrix.tsv             theirs +2 ours +3, 0 lost, 0 invented
+  UNION    docs/qa/tools/v26-help-parity-audit/help-topic-verdicts.tsv              theirs +2 ours +3, 0 lost, 0 invented
+  UNION    docs/qa/tools/v26-help-parity-audit/scenario-register-row-sync.mjs       theirs +73 ours +6, 0 lost, 0 invented
+  UNION    /workspace/architecture/v26-window-traceability-and-acceptance-matrix.md theirs +1 ours +1, 0 lost, 0 invented
+PROVEN: 0 file(s) left behind over 22 changed by main

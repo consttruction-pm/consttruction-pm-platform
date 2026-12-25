@@ -35,8 +35,13 @@ SCRATCH = Path(r"D:/Temp/adm004o")
 REPO = Path(r"D:/CUBI/Documents/GitHub/cubi-line1-pub001")
 HARNESS = "adm004o-user-prefs-email-wizard-startup-v26"
 DEST = REPO / "docs/workspace/evidence/adm004o-user-prefs-email-wizard-startup-2026-12-25"
-RUNS = ["51686401799", "51689913644", "51697010928", "51702908198", "51710082632", "51713107562"]
+RUNS = ["51686401799", "51689913644", "51697010928", "51702908198", "51710082632", "51713107562",
+        "51734996438", "51738676493"]
 GREEN = "51713107562"
+# The walk is booked from 51713107562. The last two runs are confirmations of the same six scenarios against merged
+# heads, because the tree that lands is six merges away from the head the booking was scored on; they are neither red
+# nor the booking itself, and the frame index has to say which.
+CONFIRM = {"51734996438": "8d89b2b63", "51738676493": "798dc517b"}
 
 # The instruments and logs the unit actually ran, named here so a stray scratch file cannot ride along.
 CARRY = [
@@ -60,6 +65,23 @@ CARRY = [
     "witness_ci51686401799.json", "witness_ci51710082632.json",
     "witness_ci51710082632.log", "witness_ci51713107562.json", "witness_ci51713107562.log",
     "preview_ci51710082632.log", "preview_ci51713107562.log", "before.tsv",
+    # Merges 4-6 of main, the two self-inflicted CI reds and their repairs, and the two confirmation walks.
+    "merge-msg7.txt", "merge-msg8.txt", "commit-msg-res006.txt", "commit-msg-census-fix.txt",
+    "prove_merge3.py", "prove_merge3.log", "prove_merge4.py", "prove_merge4.log",
+    "resolve_census_union.py", "fix_census_union.py", "rowsync_batch3_off.txt",
+    "gates_merge4.log", "gates_merge4_batch2.log", "gates_merge4_batch3.log", "gates_merge4_batch4.log",
+    "gates_merge5.log", "gates_merge6.log",
+    "witness_ci51734996438.json", "witness_ci51738676493.json",
+    "preview_ci51734996438.log", "preview_ci51738676493.log",
+    # The workflow's own guard refusing a dispatch whose `harness` input lacked its `.mjs` suffix.
+    "dispatch_refused_51734442536.log",
+    "pr_body_v3.md", "pr_body_v4.md",
+    # Eighth and ninth merges of main (HS-024's scope hold, the MCP project-context fix, the identity-map booking),
+    # the legs they forced to be re-read, and the instrument that re-issued the walked-surface claim.
+    "merge-msg9.txt", "prove_merge5.py", "prove_walked_surface.py", "walked_surface.log",
+    "gates_merge7.sh", "gates_merge7.log", "legs_124286a6a.tsv", "main9.txt", "mine9.txt",
+    # The landing itself: the booking amendment instrument, the tree-equality proof and its transcript.
+    "fix_d723_landing.py", "prove_landing.py", "landing_proof.log",
 ]
 
 
@@ -149,8 +171,10 @@ def main() -> int:
         runs, frames = collect_artifacts(staged)
         lines = ["run\tframe\tbytes\tsha256\tscreened-from"]
         for run, name, size, digest in frames:
+            kind = " (booked)" if run == GREEN else (" (confirmation on %s)" % CONFIRM[run] if run in CONFIRM
+                                                     else " (red)")
             lines.append("%s\t%s\t%d\t%s\tartifact of run %s%s"
-                         % (run, name, size, digest, run, " (booked)" if run == GREEN else " (red)"))
+                         % (run, name, size, digest, run, kind))
         (staged / "frames-index.txt").write_bytes(("\n".join(lines) + "\n").encode("utf-8"))
         print("witness evidence: " + "; ".join("%s=%d file(s)" % (r, len(h)) for r, h in runs))
         print("frames-index.txt: %d frame(s) over %d run(s)" % (len(frames), len({f[0] for f in frames})))

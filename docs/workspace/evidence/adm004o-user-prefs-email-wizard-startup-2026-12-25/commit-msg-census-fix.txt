@@ -1,0 +1,33 @@
+fix(qa): put ADM-004o's census pin back inside the booked object it belongs to
+
+Cause: `resolve_census_union.py` placed `relation()`'s insertion at "the last line main added at or after the
+`global-change-v26` anchor". #2830 added lines in two places in `line5-closure-census.mjs` — the
+`EXPECT.register.verified` pin object *and* a seventh control mutant further down — so the anchor jumped past the
+object's close and my 8 lines landed inside the `mutants` array. CI read it as
+`SyntaxError: Unexpected token ':'` at line 338 and `Line 5 keyboard matrix reproducibility` (run 51742144152) died
+in its census step; the same crash reproduced locally with node v26.10.0.
+
+Not a product change: no client or server byte is involved. The merge's line-wise proof could not see it because
+Counter arithmetic is order-blind — every line either side wrote was present, in the wrong block.
+
+Repair: `fix_census_union.py` relocates the block to the line after main's `"activity-details-behavior-v26": "10"`
+pin, asserts the file's line count is unchanged by a relocation (16 lines: +8 at 164, -8 at 336), and asks node
+itself whether the result parses.
+
+Measurement, before -> after on the fifth merged tree:
+  `node --check docs/qa/tools/v26-help-parity-audit/line5-closure-census.mjs`  SyntaxError -> exit 0
+  `node line5-closure-census.mjs`                                             crash -> GREEN, keyboard=136
+                                                                             context=193 toolbar=139
+                                                                             register=140 rows,
+                                                                             line-5 verified=30 partial=1
+                                                                             zero-scenario=1
+  `LINE5_CENSUS_CONTROL=1 node line5-closure-census.mjs`                      crash ->
+                                                                             `CONTROL PASS: all 7 planted
+                                                                             falsifications were refused`,
+                                                                             including main's seventh
+                                                                             (`row_falls_back_to_a_zero_scenario_booking`)
+
+Negative control, booked rather than assumed: `prove_merge4.py` now hands every merged `.mjs` in main's changed set
+to `node --check` against the *committed* blob, and it fires on `670c58bfb` — the head that shipped the misplaced
+block — with `DOES NOT PARSE docs/qa/tools/v26-help-parity-audit/line5-closure-census.mjs`, then reports
+`all parse` on the repaired tree. A line-multiset relation alone would have called both heads proven.

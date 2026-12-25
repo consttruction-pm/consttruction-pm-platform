@@ -1,0 +1,9 @@
+landed main = 26cb0e4b449cca89cde1defd3ff8f9a2c8587ad2
+parents of the squash: ['6ab00fa31215c8bd46d3a6fbb1a9e368d415bcdc'] (expected just 6ab00fa31)
+landed tree   = 17afb244ec6fc6d8773884a50211f5d93fd2d576
+pre-merge prediction = 17afb244ec6fc6d8773884a50211f5d93fd2d576  -> EQUAL
+parent check: the squash's only parent is main 6ab00fa31
+branch-owned paths checked: 120, blob mismatches vs the branch: 0
+main-only paths checked: 2, blob mismatches vs main: 0
+PROVEN: landed tree == the pre-merge merge-tree prediction, all 120 branch blobs and all 2 main blobs survive the squash.
+EXIT=0

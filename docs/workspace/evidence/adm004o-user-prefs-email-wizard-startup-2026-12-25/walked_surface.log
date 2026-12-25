@@ -1,0 +1,10 @@
+walked surface, 798dc517b (served by run 51738676493) vs HEAD 3f2b08212:
+  apps/web/src                                                   UNCHANGED
+  apps/web/e2e/adm004o-user-prefs-email-wizard-startup-v26.mjs   UNCHANGED
+  apps/web/identity-source.test.mjs                              UNCHANGED
+  src/construction_pm/preview                                    UNCHANGED
+  src/construction_pm/http/project_lifecycle_routes.py           UNCHANGED
+  src/construction_pm/security_privileges.py                     UNCHANGED
+  src/construction_pm/privilege_gates.py                         UNCHANGED
+negative control, src/construction_pm/mcp_server.py over the same range: MOVED (instrument sees real change)
+PROVEN: all 7 walked paths are byte-identical from the witnessed head to the merge that lands, so the confirmation run's figures are the figures of the shipped tree.
