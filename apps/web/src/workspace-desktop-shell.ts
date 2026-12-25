@@ -4525,6 +4525,12 @@ function bindHost(host: HTMLElement): void {
         if (notice) notice.textContent = userPreferenceNoticeText(runtime?.state.locale ?? "en", reasons);
         return;
       }
+      // The close belongs here, before the store, for the reason the filter path above already states:
+      // `onUserPreferences` writes the register and re-renders the shell, and a render that finds this
+      // dialog open re-opens the freshly built node (the `openNameBeforeRender` pass). Closing after that
+      // releases a node the render had already replaced, so the stored profile would be live on a dialog
+      // that still looked unaccepted - which is what the ADM-004o walk met in CI.
+      if (!keepOpen) dialog?.close();
       runtime?.handlers.onUserPreferences?.(read.preferences);
     }
     if (dialogName === "filters") filterListFromState = true;

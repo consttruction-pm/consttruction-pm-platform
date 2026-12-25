@@ -29,8 +29,12 @@ import { fileURLToPath } from "node:url";
 import { repaintsPreferenceDisplays } from "./workspace-desktop-shell.js";
 
 const SRC = fileURLToPath(new URL("./", import.meta.url));
-const dialogsSource = readFileSync(SRC + "workspace-dialogs.ts", "utf8");
-const shellSource = readFileSync(SRC + "workspace-desktop-shell.ts", "utf8");
+// The checkout is checked out with CRLF endings on Windows, so a rule that reads a two-line shape out of the
+// source must ask the question in one newline dialect. Left raw, the search below silently finds nothing and a
+// guard that looks like it passes is really a guard that never looked.
+const read = (name: string): string => readFileSync(SRC + name, "utf8").replace(/\r\n?/g, "\n");
+const dialogsSource = read("workspace-dialogs.ts");
+const shellSource = read("workspace-desktop-shell.ts");
 
 /**
  * The control names `syncUserPreferencePanels` queries out of the dialog - the values its live displays
@@ -98,6 +102,21 @@ test("both preference repaint call sites in the shell are guarded by the shared 
   for (const guard of guards) {
     assert(guard.includes("repaintsPreferenceDisplays(target.name)"), `inline prefix test again: ${guard}`);
   }
+});
+
+test("the preference route closes the dialog before the render that would reopen it", () => {
+  // The second ADM-004o CI finding. `onUserPreferences` writes the register and re-renders the shell, and
+  // a render that finds a dialog open re-opens the freshly built node; the submit handler's own close was
+  // reaching for a node the render had already replaced. The filter path states this rule at its head, so
+  // the preference route is held to it here: close, then store.
+  const start = shellSource.indexOf('if (dialogName === "user-preferences") {\n      const read = parseUserPreferencesForm(data);');
+  assert(start >= 0, "the user-preferences submit route is not the shape this rule reads");
+  const block = shellSource.slice(start, shellSource.indexOf("\n    if (", start + 10));
+  const close = block.indexOf("dialog?.close()");
+  const store = block.indexOf("onUserPreferences?.(");
+  assert(close >= 0 && store >= 0, `the route lost one of its two acts: close ${close} store ${store}`);
+  assert(close < store, "the preference route renders before it closes, so OK leaves the dialog standing");
+  assert(block.indexOf("return;") < close, "a refusal now closes the dialog it was supposed to leave open");
 });
 
 test("the tripwire fires on the regression it exists to catch", () => {

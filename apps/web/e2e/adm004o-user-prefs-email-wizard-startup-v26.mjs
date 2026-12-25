@@ -49,7 +49,11 @@
  *   - the OK press is parsed by the shell before the dialog is allowed to close
  *     (workspace-desktop-shell.ts:4494-4497), and that press refuses out loud: a refusal or an error writes
  *     the notice and returns without storing (:4520-4528), so a refusal is observable as "the dialog is
- *     still open and the record did not move".
+ *     still open and the record did not move". An accepted press is the opposite shape and has to be: the
+ *     route closes the dialog at :4533 *before* it calls the store at :4534, because `onUserPreferences`
+ *     re-renders the shell and `renderDesktopShell` re-opens whatever dialog was open when it started
+ *     (:3004-3006). Closing after that hand-off releases a node the render had already replaced, which is
+ *     how the second dispatch of this walk found an accepted save leaving a standing dialog behind.
  *   - `parseUserPreferencesForm` only judges names inside its own namespace (workspace-user-preferences.ts:
  *     335-338) — the Password tab's three `accountPassword.*` entries belong to another contract and are
  *     `disabled` until its own button is pressed (account-password.ts:455), so they are not in a plain
