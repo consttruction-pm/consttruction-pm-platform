@@ -1,0 +1,28 @@
+== row-sync dry (full report in D:/Temp/adm004o/rowsync_batch3_off.txt) ==
+UNIVERSE named=82 tree=141 union=142 dir=apps/web/e2e
+ROW adm004o-user-prefs-email-wizard-startup-v26 line=141 status=VERIFIED scenarios=6+0-6 evidence=github-actions run 51713107562 (line5-browser-witness) source=apps\web\e2e\artifacts\adm004o-user-prefs-email-wizard-startup-v26\witness.json
+    adm004o-user-prefs-email-wizard-startup-v26	VERIFIED	6	0	6+0-6	github-actions run 51713107562 (line5-browser-witness)	6/6	6/6	unknown (fixed)	Scenario conversion witnessed in CI on d192c9710: 6 scenarios, 6 pass / 0 fail (2026-12-25T02:59:23.056Z); ids 01,02,03,04,05,06. Previously: New line-1 harness for ADM-004o's user tier of the same dialog: the E-mail tab's three groups with their protocol/port rules, the two Assistance wizard boxes, and the Application Startup options, plus the guided New Activity and New Resource forms over the flat ones. Six `await scenario(...)` bodies, each writing to its own artifact directory so the shared verdict step can find it. A mail password is proved absent three ways - the control is not in the DOM, its name is not in the submitted FormData, and no credential-shaped key lands in the stored register - and non-vacuously, by planting a `userPrefs.mail.password` input the product does not ship and showing the same instrument sees it while the register refuses the write and the stored bytes do not move. The row is created empty under the WS-009/WS-010 rule and this unit scores it from the downloaded CI artifact, so VERIFIED will be the report's claim.	
+harnesses=1 (only) rows_ready=1 refusals=0 register=docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv head=d192c9710 run=51713107562
+PROPOSED only - pass --apply to write 1 rows
+GREEN: every rewritten row traces to an artifact whose gitHead equals the witnessed head
+EXIT=0
+== git status --porcelain -- docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv ==
+EXIT=0
+== node docs/qa/tools/v26-help-parity-audit/scenario-register-row-sync.mjs --artifacts=D:/Temp/adm004o/ciart51713107562 --register=docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv --head=d192c97100d8c478d86e2c6bb1df49bce13593f4 --run=51713107562 --only=adm004o-user-prefs-email-wizard-startup-v26 ==
+CONTROL hidden_failed_scenario caught=true problems=3 first=declared passed=6 disagrees with the scenario list (5)
+CONTROL zero_scenarios caught=true problems=1 first=the artifact records zero scenarios, which is the shape this unit clos
+CONTROL clean_runtime_broken caught=true problems=1 first=exceptions carries 1 entries
+CONTROL shadowed_scenario_id caught=true problems=1 first=duplicate scenario ids in the artifact
+CONTROL shadowed_scenario_status caught=true problems=4 first=scenario 01 publishes status 200 - a scenario body returned the record
+CONTROL truncated_row caught=true
+CONTROL nested_history caught=true levels=1
+CONTROL rescoring_echo caught=true (a re-score that echoes itself and drops the older claim escapes)
+CONTROL dangling_fixed_suffix caught=true tail="stale bundle"
+CONTROL multiline_cell caught=true lines=1
+CONTROL sibling_collision_layout caught=true contested=1 shortBooked=false
+CONTROL PASS: all 12 planted falsifications were refused
+EXIT=0
+== node_modules/.bin/tsc --noEmit -p apps/web ==
+D:/Temp/adm004o/gates_merge4_batch3.sh: line 15: node_modules/.bin/tsc: No such file or directory
+EXIT=127
+BATCH3_DONE

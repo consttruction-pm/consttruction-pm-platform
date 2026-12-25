@@ -1,0 +1,29 @@
+merge: take main's fourth move (#2828 HS-023, #2831 CB-68) into ADM-004o, proven as a relation
+
+main advanced twice while this PR's CI was being read: `287c8796e` (HS-023 — a witness is booked to the harness
+its own name states) and `ffd2daa5b` (CB-68 — the Global Change Report takes a row selection). The merge
+reported no conflict at all, which is a claim worth checking rather than enjoying, so `prove_merge3.py` reads
+every file main changed since the previously merged main head `dc20863bd` and files it:
+
+    files main changed since dc20863bd: 22
+    carried byte-identical to main: 18
+    unions (both sides present, nothing invented): 4
+      help-coverage-matrix.tsv        theirs +2 ours +3, 0 lost, 0 invented
+      help-topic-verdicts.tsv         theirs +2 ours +3, 0 lost, 0 invented
+      scenario-register-row-sync.mjs  theirs +73 ours +6, 0 lost, 0 invented
+      v26-window-traceability-and-acceptance-matrix.md  theirs +1 ours +1, 0 lost, 0 invented
+    PROVEN: 0 file(s) left behind over 22 changed by main
+
+The four unions are the two parity tables (CB-68 books Global Change rows, this unit books 113/114/116), the §2.1
+change log (two rows appended at different offsets), and the row-sync tool — where main's HS-023 rewrite
+(`ownersOf`, longest-name match plus a contested refusal) lands next to this branch's six-line `HARNESS_NAMED`
+annotation for `adm004o-user-prefs-email-wizard-startup-v26`. HS-023 is the rule this unit hit from the other
+side when a dispatch was refused with `HARNESS_NOT_ON_TARGET`, so the tool and the branch agree.
+
+The ledger TSV, `register-run-claims.json` and `harness-selectors.test.mjs` — the three files that conflicted in
+the previous merges — are not in main's changed set this time, so they carry over untouched.
+
+Every gate is re-read on this tree rather than carried: the coverage matrix through
+`build-help-coverage-matrix.mjs --check`, the run claims through `register-run-claims.mjs --check` and
+`--control`, the census through `line5-closure-census.mjs`, the keyboard matrix through
+`build-key-matrix.mjs --check`, plus typecheck, the client suites and the booking pytest files.

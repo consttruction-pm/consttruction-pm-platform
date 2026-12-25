@@ -1,0 +1,18 @@
+files main changed since ffd2daa5b: 6
+carried byte-identical to main: 1
+  CARRIED  docs/deploy/PRODUCTION_VERCEL.md
+unions (both sides present, nothing invented): 3
+  UNION    apps/web/e2e/harness-selectors.test.mjs                                  theirs +96 ours +188, 0 lost, 0 restored, 0 invented
+  UNION    docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv                         theirs +1 ours +1, 0 lost, 0 restored, 0 invented
+  UNION    docs/qa/tools/v26-help-parity-audit/line5-closure-census.mjs             theirs +24 ours +8, 0 lost, 0 restored, 0 invented
+re-captured projections (differ only in whitelisted provenance/tally keys): 2
+  RECAP    docs/qa/tools/v26-help-parity-audit/register-evidence-kinds.json         theirs_lost=['"captured_at": "2026-12-25T05:44:12.051Z",', '"register": "D:\\\\CUBI\\\\AppData\\\\Local\\\\cubi-l4-row99\\\\docs', '"ci": 93,'], ours_lost=['"captured_at": "2026-12-25T04:28:18.015Z",', '"ci": 93,'], invented=['"captured_at": "2026-12-25T06:42:17.719Z",', '"ci": 94,']
+  RECAP    docs/qa/tools/v26-help-parity-audit/register-run-claims.json             theirs_lost=['"captured_at": "2026-12-25T05:05:51.949Z",'], ours_lost=['"captured_at": "2026-12-25T05:09:35.941Z",'], invented=['"captured_at": "2026-12-25T06:41:25.505Z",']
+node --check over the merged script files main touched: all parse
+PROVEN: 0 file(s) left behind over 6 changed by main
+product surface the walk drove, 798dc517b vs merged HEAD:
+  apps/web/src                                                           UNCHANGED
+  apps/web/e2e/adm004o-user-prefs-email-wizard-startup-v26.mjs           UNCHANGED
+  apps/web/identity-source.test.mjs                                      UNCHANGED
+  src/construction_pm                                                    UNCHANGED
+PROVEN: no product byte moved between 798dc517b and the merged tree, so run 51738676493 serves what lands.

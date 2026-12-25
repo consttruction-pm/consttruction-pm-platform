@@ -1,0 +1,109 @@
+plan	Detect the witness harnesses on the commit that will be tested	﻿2026-12-25T05:49:24.6574880Z ##[group]Run set -uo pipefail
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-25T05:49:24.6575344Z ^[[36;1mset -uo pipefail^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-25T05:49:24.6575851Z ^[[36;1m# Resolve the commit the witness will really run on BEFORE filtering by existence. The first dispatch^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-25T05:49:24.6576567Z ^[[36;1m# of this file (run 50175668950) showed the trap: detection looked for apps/web/e2e/<harness> on the^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-25T05:49:24.6577253Z ^[[36;1m# DISPATCHED ref, which is main, while the harness exists only on the PR head. The filter returned^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-25T05:49:24.6577916Z ^[[36;1m# count=0, the witness job's `if` was false, and the whole run finished GREEN in three minutes with no^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-25T05:49:24.6578812Z ^[[36;1m# browser started and no artifact uploaded. A green run that measured nothing is worse than a red one,^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-25T05:49:24.6579513Z ^[[36;1m# so the target is resolved here, existence is tested against that target's tree, and an explicitly^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-25T05:49:24.6580401Z ^[[36;1m# requested harness that is not on it is a hard refusal rather than a skip.^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-25T05:49:24.6580926Z ^[[36;1mTARGET="$(git rev-parse HEAD)"^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-25T05:49:24.6581217Z ^[[36;1mif [ -n "${PIN_SHA:-}" ]; then^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-25T05:49:24.6581497Z ^[[36;1m  case "$PIN_SHA" in^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-25T05:49:24.6581862Z ^[[36;1m    *[!0-9a-fA-F]*) echo "BAD_SHA_INPUT (expected hex only)"; exit 1 ;;^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-25T05:49:24.6582234Z ^[[36;1m  esac^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-25T05:49:24.6582599Z ^[[36;1m  if [ "${#PIN_SHA}" -lt 7 ]; then echo "BAD_SHA_INPUT (too short to be a commit)"; exit 1; fi^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-25T05:49:24.6583097Z ^[[36;1m  git cat-file -e "${PIN_SHA}^{commit}" 2>/dev/null \^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-25T05:49:24.6583600Z ^[[36;1m    || git fetch --no-tags --depth=1 origin "+${PIN_SHA}:refs/ci-witness-pin" 2>/dev/null \^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-25T05:49:24.6584035Z ^[[36;1m    || true^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-25T05:49:24.6584399Z ^[[36;1m  if ! git cat-file -e "${PIN_SHA}^{commit}" 2>/dev/null && [ -n "${REF_HINT:-}" ]; then^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-25T05:49:24.6584826Z ^[[36;1m    case "$REF_HINT" in^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-25T05:49:24.6585268Z ^[[36;1m      *[!A-Za-z0-9._/-]*|*..*) echo "BAD_REF_HINT (branch name contains an unsafe character)"; exit 1 ;;^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-25T05:49:24.6585728Z ^[[36;1m    esac^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-25T05:49:24.6586033Z ^[[36;1m    echo "sha fetch refused; trying the ref_hint branch $REF_HINT"^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-25T05:49:24.6586583Z ^[[36;1m    git fetch --no-tags origin "+refs/heads/${REF_HINT}:refs/ci-witness-hint" 2>/dev/null || true^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-25T05:49:24.6587052Z ^[[36;1m  fi^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-25T05:49:24.6587432Z ^[[36;1m  git cat-file -e "${PIN_SHA}^{commit}" || { echo "SHA_NOT_REACHABLE_ON_RUNNER: $PIN_SHA"; exit 1; }^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-25T05:49:24.6587937Z ^[[36;1m  TARGET="$(git rev-parse "${PIN_SHA}^{commit}")"^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-25T05:49:24.6588245Z ^[[36;1mfi^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-25T05:49:24.6588448Z ^[[36;1mecho "target_commit=$TARGET"^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-25T05:49:24.6588944Z ^[[36;1m# A target that failed to resolve leaves the literal argument in the variable rather than an oid, and every^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-25T05:49:24.6589677Z ^[[36;1m# tree test below then fails quietly into count=0 — the same green-with-no-artifact run that note 2b was^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-25T05:49:24.6590478Z ^[[36;1m# written about, arriving by a different road.^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-25T05:49:24.6590866Z ^[[36;1mprintf '%s' "$TARGET" | grep -Eq '^[0-9a-f]{40}$' \^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-25T05:49:24.6591350Z ^[[36;1m  || { echo "TARGET_UNRESOLVED: '$TARGET' is not a 40-character commit oid"; exit 1; }^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-25T05:49:24.6592011Z ^[[36;1m# A --depth=1 fetch of a sha that a force-push orphaned yields a parentless graft: the commit's tree is^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-25T05:49:24.6592715Z ^[[36;1m# there, its history is not, so neither merge-base nor TARGET^ can name a base. Recorded here because the^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-25T05:49:24.6593351Z ^[[36;1m# refusal below has to say which of the two empty-diff causes the operator hit.^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-25T05:49:24.6593862Z ^[[36;1mPARENTS="$(git log -1 --format=%P "$TARGET" 2>/dev/null || true)"^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-25T05:49:24.6594385Z ^[[36;1mSHALLOW_REPO="$(git rev-parse --is-shallow-repository 2>/dev/null || echo false)"^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-25T05:49:24.6595037Z ^[[36;1mDISPATCH_MODE=0^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-25T05:49:24.6595280Z ^[[36;1mif [ -z "${BASE_SHA:-}" ]; then^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-25T05:49:24.6595549Z ^[[36;1m  DISPATCH_MODE=1^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-25T05:49:24.6596021Z ^[[36;1m  BASE_SHA="$(git merge-base "$TARGET" "$(git rev-parse origin/main 2>/dev/null || echo "HEAD^")" 2>/dev/null \^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-25T05:49:24.6596641Z ^[[36;1m    || git rev-parse "$TARGET^" 2>/dev/null || git rev-parse "$TARGET")"^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-25T05:49:24.6597025Z ^[[36;1m  HEAD_SHA="$TARGET"^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-25T05:49:24.6597457Z ^[[36;1m  echo "dispatch mode: comparing $BASE_SHA..$HEAD_SHA (pass the harness input on a merge head)"^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-25T05:49:24.6598051Z ^[[36;1mfi^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-25T05:49:24.6598239Z ^[[36;1mnames=()^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-25T05:49:24.6598452Z ^[[36;1mwhile IFS= read -r f; do^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-25T05:49:24.6598757Z ^[[36;1m  if [ -n "$f" ]; then names+=("$(basename "$f")"); fi^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-25T05:49:24.6599216Z ^[[36;1mdone < <(git diff --name-only "$BASE_SHA" "$HEAD_SHA" -- 'apps/web/e2e/*-v26.mjs')^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-25T05:49:24.6599676Z ^[[36;1mif [ -n "${DISPATCH_HARNESS:-}" ]; then^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-25T05:49:24.6599994Z ^[[36;1m  names=("$DISPATCH_HARNESS")^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-25T05:49:24.6600379Z ^[[36;1mfi^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-25T05:49:24.6600801Z ^[[36;1m# Only harnesses that exist on the TARGET commit can run. The name is interpolated into step names and^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-25T05:49:24.6601410Z ^[[36;1m# shell words below, so it is also restricted to a safe character set here.^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-25T05:49:24.6601797Z ^[[36;1mreal=()^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-25T05:49:24.6602017Z ^[[36;1mfor n in ${names+"${names[@]}"}; do^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-25T05:49:24.6602291Z ^[[36;1m  case "$n" in^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-25T05:49:24.6602669Z ^[[36;1m    *[!A-Za-z0-9._-]*) echo "REFUSE $n (unsafe characters in a harness name)"; exit 1 ;;^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-25T05:49:24.6603085Z ^[[36;1m  esac^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-25T05:49:24.6603385Z ^[[36;1m  if git cat-file -e "${TARGET}:apps/web/e2e/${n}" 2>/dev/null; then^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-25T05:49:24.6603757Z ^[[36;1m    real+=("$n")^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-25T05:49:24.6604022Z ^[[36;1m  elif [ -n "${DISPATCH_HARNESS:-}" ]; then^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-25T05:49:24.6604516Z ^[[36;1m    echo "HARNESS_NOT_ON_TARGET: $n is not apps/web/e2e/$n on $TARGET — this run cannot witness it"^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-25T05:49:24.6604968Z ^[[36;1m    exit 1^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-25T05:49:24.6605169Z ^[[36;1m  else^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-25T05:49:24.6605404Z ^[[36;1m    echo "SKIP $n (not on the target commit)"^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-25T05:49:24.6605699Z ^[[36;1m  fi^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-25T05:49:24.6605885Z ^[[36;1mdone^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-25T05:49:24.6606163Z ^[[36;1mjson="$(printf '%s\n' ${real+"${real[@]}"} | jq -R . | jq -sc .)"^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-25T05:49:24.6606559Z ^[[36;1mif [ "${#real[@]}" -eq 0 ]; then json="[]"; fi^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-25T05:49:24.6606888Z ^[[36;1mecho "harnesses=$json" >> "$GITHUB_OUTPUT"^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-25T05:49:24.6607225Z ^[[36;1mecho "count=${#real[@]}" >> "$GITHUB_OUTPUT"^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-25T05:49:24.6607521Z ^[[36;1mecho "detected=$json"^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-25T05:49:24.6607992Z ^[[36;1m# WB-03. A dispatch that names no harness witnesses nothing, and until now it finished GREEN doing that:^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-25T05:49:24.6608735Z ^[[36;1m# run 51184240741 (a sha orphaned by a force-push, resolved parentless) and every dispatch whose pin equals^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-25T05:49:24.6609465Z ^[[36;1m# the tip its base was measured against both printed `detected=[]`, skipped the witness job on its `if`, and^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-25T05:49:24.6610488Z ^[[36;1m# uploaded no artifact. `NO_HARNESS_REQUESTED` in the next step only made the log honest, not the verdict.^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-25T05:49:24.6611241Z ^[[36;1m# A dispatch is always operator-directed, so an empty plan is an operator error and the run has to say so^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-25T05:49:24.6611928Z ^[[36;1m# with its exit status; a changed-file plan with nothing to witness stays a legitimate skip.^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-25T05:49:24.6612397Z ^[[36;1mif [ "${#real[@]}" -eq 0 ]; then^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-25T05:49:24.6612864Z ^[[36;1m  echo "WITNESS_PLAN_EMPTY: ${#names[@]} candidate(s) considered, ${#real[@]} present on $TARGET"^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-25T05:49:24.6613346Z ^[[36;1m  if [ "$DISPATCH_MODE" = "1" ]; then^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-25T05:49:24.6613723Z ^[[36;1m    if [ -z "$PARENTS" ] && [ "${SHALLOW_REPO:-false}" = "true" ]; then^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-25T05:49:24.6614670Z ^[[36;1m      echo "  cause: $TARGET has no parents and this clone is shallow - a --depth=1 fetch of a sha that no ref points at. Re-dispatch with the harness input (and a ref_hint)."^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-25T05:49:24.6615375Z ^[[36;1m    elif [ -z "$PARENTS" ]; then^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-25T05:49:24.6615911Z ^[[36;1m      echo "  cause: $TARGET is parentless in a complete clone, i.e. the repository's root commit; no base exists to diff."^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-25T05:49:24.6616600Z ^[[36;1m    elif [ "$BASE_SHA" = "$HEAD_SHA" ]; then^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-25T05:49:24.6617183Z ^[[36;1m      echo "  cause: BASE_SHA equals HEAD_SHA ($BASE_SHA), so the diff is empty by construction. Re-dispatch with the harness input."^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-25T05:49:24.6617738Z ^[[36;1m    else^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-25T05:49:24.6618150Z ^[[36;1m      echo "  cause: the harness files changed between $BASE_SHA and $HEAD_SHA are not in $TARGET's tree."^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-25T05:49:24.6618621Z ^[[36;1m    fi^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-25T05:49:24.6618818Z ^[[36;1m    exit 1^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-25T05:49:24.6619016Z ^[[36;1m  fi^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-25T05:49:24.6619407Z ^[[36;1m  echo "  pull_request mode: an empty changed-file plan is not a refusal; the witness job skips."^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-25T05:49:24.6619869Z ^[[36;1mfi^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-25T05:49:24.6660771Z shell: /usr/bin/bash -e {0}
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-25T05:49:24.6661051Z env:
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-25T05:49:24.6661240Z   BASE_SHA: 
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-25T05:49:24.6661440Z   HEAD_SHA: 
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-25T05:49:24.6661741Z   DISPATCH_HARNESS: adm004o-user-prefs-email-wizard-startup-v26
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-25T05:49:24.6662161Z   PIN_SHA: 8d89b2b6380d47ea2d55282dfb59d788f4a063e2
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-25T05:49:24.6662548Z   REF_HINT: enterprise/adm-004o-user-prefs-email-wizard-startup
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-25T05:49:24.6662887Z ##[endgroup]
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-25T05:49:24.6839598Z target_commit=8d89b2b6380d47ea2d55282dfb59d788f4a063e2
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-25T05:49:24.6956925Z dispatch mode: comparing dc20863bdb359ecb531f80ca52be4359154dde92..8d89b2b6380d47ea2d55282dfb59d788f4a063e2 (pass the harness input on a merge head)
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-25T05:49:24.7037986Z HARNESS_NOT_ON_TARGET: adm004o-user-prefs-email-wizard-startup-v26 is not apps/web/e2e/adm004o-user-prefs-email-wizard-startup-v26 on 8d89b2b6380d47ea2d55282dfb59d788f4a063e2 — this run cannot witness it
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-25T05:49:24.7053471Z ##[error]Process completed with exit code 1.
