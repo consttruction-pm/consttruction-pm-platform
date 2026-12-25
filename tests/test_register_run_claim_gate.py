@@ -21,6 +21,7 @@ import json
 import os
 import pathlib
 import re
+import shlex
 import shutil
 import subprocess
 
@@ -231,9 +232,24 @@ def test_both_flag_spellings_run_the_mode_they_name(tmp_path):
     assert a["rows"] == b["rows"]
 
 def _no_api_env(tmp_path):
-    """An environment where the gate has neither a token to fetch with nor a `gh` binary to fall back on."""
+    """An environment where the gate has neither a token to fetch with nor a `gh` binary to fall back on.
+
+    PATH is stripped to an empty bin dir, which on POSIX also removes `node` - the interpreter this test runs
+    the gate with - because Python there resolves a subprocess executable through the *child's* PATH, so the
+    run died with `FileNotFoundError: 'node'` before the tool could refuse anything (measured on CI run
+    51700002724, all three legs). On Windows CreateProcess searches the *parent's* PATH and the bare name was
+    always found, which is why the local rehearsal stayed green. The interpreter is not an API fallback, so it
+    is re-exposed inside the stripped bin dir; `gh` stays gone.
+    """
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir(exist_ok=True)
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node is needed to run the gate tool")
+    if os.name != "nt":
+        shim = bin_dir / "node"
+        shim.write_text("#!/bin/sh\nexec %s \"$@\"\n" % shlex.quote(node), encoding="utf-8")
+        shim.chmod(0o755)
     env = {k: v for k, v in os.environ.items() if k not in ("GITHUB_TOKEN", "GH_TOKEN")}
     env["PATH"] = str(bin_dir)
     return env
