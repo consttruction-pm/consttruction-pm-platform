@@ -7,10 +7,11 @@
  * `syncPreferenceSamples`, and `bindHost`'s change and input listeners reached that path for controls
  * named `formats.*` - the tabs that existed when the repaint was written. The mail and application
  * controls are named `userPrefs.*`, so the panel froze at its opening state the moment the walk typed
- * into it, and `adm004o-user-prefs-email-wizard-startup-v26.mjs:675` timed out waiting for server fields
+ * into it, and `adm004o-user-prefs-email-wizard-startup-v26.mjs:688` timed out waiting for server fields
  * that the product believed it had opened (CI run 51686401799, `WAIT_TIMEOUT: the server fields opening
- * under an SMTP protocol`). That cite moves whenever the harness grows a leg, which is why it is checked
- * against the tree instead of being trusted to stay put.
+ * under an SMTP protocol`). That cite moves whenever the harness grows a leg, so the last test below reads the
+ * phrase out of this header and demands to find it at the line this header names - a stale anchor fails the suite
+ * instead of quietly becoming a true sentence about the wrong line.
  *
  * Nothing in the unit layer could see that, because every function on the path was individually correct;
  * only the routing between them was missing. These tests therefore assert the route rather than the
@@ -34,6 +35,9 @@ const SRC = fileURLToPath(new URL("./", import.meta.url));
 // source must ask the question in one newline dialect. Left raw, the search below silently finds nothing and a
 // guard that looks like it passes is really a guard that never looked.
 const read = (name: string): string => readFileSync(SRC + name, "utf8").replace(/\r\n?/g, "\n");
+/** The walk lives beside `src`, and this header quotes a line inside it. */
+const readSibling = (rel: string): string =>
+  readFileSync(fileURLToPath(new URL(rel, import.meta.url)), "utf8").replace(/\r\n?/g, "\n");
 const dialogsSource = read("workspace-dialogs.ts");
 const shellSource = read("workspace-desktop-shell.ts");
 
@@ -143,4 +147,28 @@ test("the tripwire fires on the regression it exists to catch", () => {
     readGuards.some((guard) => !guard.includes("repaintsPreferenceDisplays(target.name)")),
     "the inline-prefix mutant slipped past the call-site rule",
   );
+});
+
+test("this header's harness anchor still lands on the timeout it quotes", () => {
+  // A cite to a line number is the one claim in this file that another unit's edit can falsify: ADM-004o's own
+  // `nameDiff` helper pushed the walk down thirteen lines and left this header pointing at a record field. The
+  // instrument that checks spans cannot see that, because line 675 does hold code. So the header is read for its
+  // anchor and for the WAIT_TIMEOUT phrase it quotes, and the phrase has to be on the anchored line.
+  const header = read("workspace-preference-live-wiring.test.ts");
+  const anchor = /adm004o-user-prefs-email-wizard-startup-v26\.mjs:(\d+)/.exec(header);
+  assert(anchor, "the header no longer names a harness line, so this rule has nothing to hold it to");
+  const quoted = /WAIT_TIMEOUT: ([^`]+)`/.exec(header);
+  assert(quoted, "the header no longer quotes the timeout message, so the anchor has nothing to be matched against");
+  const harness = readSibling("../e2e/adm004o-user-prefs-email-wizard-startup-v26.mjs").split("\n");
+  // The quoted phrase wraps across a docblock line, so it is read back in one line dialect before it is asked
+  // of the walk: the block's own ` * ` continuation is typography, not part of the message.
+  const phrase = quoted[1].replace(/\n\s*\*\s+/g, " ").replace(/\s+/g, " ").trim();
+  const line = harness[Number(anchor[1]) - 1] ?? "";
+  assert(line.includes(phrase), `the header anchors line ${anchor[1]}, which reads ${JSON.stringify(line.trim())}`);
+  // And it has to be a wait, not a passing mention of the same words.
+  const context = harness.slice(Number(anchor[1]) - 4, Number(anchor[1]) - 1).join("\n");
+  assert(context.includes("await page.waitFor("), `line ${anchor[1]} is not inside a wait, so the timeout claim is unanchored`);
+  // The mutant is the drift itself: the number this header held before the helper landed. It must fail here.
+  const stale = harness[674] ?? "";
+  assert(!stale.includes(phrase), "the pre-drift anchor reads as live, so this rule cannot catch the drift it exists for");
 });
