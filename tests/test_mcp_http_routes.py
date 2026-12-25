@@ -289,7 +289,12 @@ class TestTheHeaderIsTheCredential:
             session=session,
         )
         assert status == 200
-        assert [tool["name"] for tool in body["result"]["tools"]] == ["form_read"]
+        # The body's forged token named nothing: the catalog is the header credential's own, and the
+        # selector published beside it is the transport's, not another capability.
+        assert [tool["name"] for tool in body["result"]["tools"]] == [
+            "form_read",
+            "cubi_project_select",
+        ]
         assert world["service"].resolve_access_token(FAKE_BEARER) is None
 
     def test_a_valid_body_token_without_a_header_is_still_refused(self, world):
