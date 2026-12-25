@@ -9,8 +9,9 @@
 //
 // It pins the disposition totals and the exact sets that are allowed to stay open (BLOCKED / DOCUMENTED
 // DIVERGENCE / ENTERPRISE_SCOPE / P6_DESKTOP_ONLY / GAP), requires every open row to carry the reason it is open,
-// and requires the two known-drift register rows to be the only zero-scenario rows left. When any of that moves,
-// the census goes red and names the row - a line that quietly reopens is the failure mode this file exists for.
+// and requires the one register row still without a scenario triple to be the only zero-scenario row left. When
+// any of that moves, the census goes red and names the row - a line that quietly reopens is the failure mode this
+// file exists for.
 //
 // What it does NOT do: it never edits a ledger, never re-grades a row and never claims a product behaviour. The
 // three ledgers and the toolbar verdicts belong to the audit line; this only reads them.
@@ -154,9 +155,18 @@ const EXPECT = {
       // it by scenario-register-row-sync.mjs --apply. Same rule as every pin here: a re-run that loses a leg
       // turns this file red instead of leaving an unguarded claim.
       "global-change-v26": "15",
+      // HS-023 (row 99): this row sat at "VERIFIED" with a "0+0-0" triple since 2026-12-02 - a hand-carried note
+      // from a localewave4 re-run taken at head c6a2098 with 222 files dirty in that worktree, so nothing on trunk
+      // could re-open what it attested while the harness declared ten scenarios and sat in the boot contract. It is
+      // now scored from the artifact this unit dispatched: run 51720339914 on 424adfa55 (main's own tip, harness
+      // blob e748583c0 unchanged since), 10 pass / 0 fail, 0 exceptions / consoleErrors / apiFailures, 11
+      // screenshots, written back by scenario-register-row-sync.mjs --apply. The pin is that count, so a re-run
+      // that loses the Customize Tabs leg or the per-window visibility leg goes red here rather than quietly
+      // re-earning a zero-scenario booking.
+      "activity-details-behavior-v26": "10",
     },
     partial: { "monitor-thresholds-v26": "docs/workspace/evidence/monitor-thresholds-v26-2026-12-16" },
-    zeroScenario: ["activity-details-behavior-v26", "workspace-visual-acceptance-v26"],
+    zeroScenario: ["workspace-visual-acceptance-v26"],
     columns: 11,
   },
 };
@@ -254,7 +264,7 @@ function census(t) {
     }
   }
 
-  // E2E register: the line's witness rows, and the two zero-scenario rows it does not own.
+  // E2E register: the line's witnessed rows, and the one row still carrying no scenario triple.
   {
     const { rows } = t.register;
     if (rows.some((r) => r.length !== EXPECT.register.columns)) {
@@ -285,7 +295,7 @@ function census(t) {
 
 const tables = load();
 if (CONTROL) {
-  // Six falsifications, each aimed at one class of claim above. A census that accepts any of them would print a
+  // Seven falsifications, each aimed at one class of claim above. A census that accepts any of them would print a
   // closure it did not measure.
   const mutants = [
     ["blanked_keyboard_status", (t) => { t.keyboard.rows[0][t.keyboard.header.indexOf("status")] = ""; }],
@@ -308,6 +318,15 @@ if (CONTROL) {
     ["triple_disagrees_with_counters", (t) => {
       const r = t.register.rows.find((x) => x[0] === "context-menus-v26");
       r[4] = "94+0-94";
+    }],
+    ["row_falls_back_to_a_zero_scenario_booking", (t) => {
+      // HS-023 (row 99): the shape this unit retired. `activity-details-behavior-v26` spent three weeks VERIFIED at
+      // "0+0-0" on a hand-carried note while its harness declared ten legs, so a re-run that loses its artifact must
+      // not be able to slip back into that class quietly - the pinned count and the zero-scenario set both refuse it.
+      const r = t.register.rows.find((x) => x[0] === "activity-details-behavior-v26");
+      r[2] = "0";
+      r[3] = "0";
+      r[4] = "0+0-0";
     }],
   ];
   let caught = 0;
