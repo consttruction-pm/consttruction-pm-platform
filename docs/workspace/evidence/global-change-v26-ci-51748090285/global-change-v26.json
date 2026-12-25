@@ -1,0 +1,998 @@
+{
+  "contract": "cubi-global-change-v26.v3",
+  "baseUrl": "http://127.0.0.1:41845",
+  "gitHead": "6ab00fa31215c8bd46d3a6fbb1a9e368d415bcdc",
+  "testedCodeSha": "6ab00fa31215c8bd46d3a6fbb1a9e368d415bcdc",
+  "capturedAt": "2026-12-25T07:36:25.211Z",
+  "help": {
+    "box": "docs/reference/help/engineering-v26/pages.txt:32196-32213 + :32242 (printed pp.80-81 of 187)",
+    "modify": "docs/reference/help/engineering-v26/pages.txt:33181-33214 + :33224-33231 (printed pp.99-100 of 187)",
+    "procedure": "docs/reference/help/engineering-v26/pages.txt:23890-23909 and :23988-24016",
+    "report": "docs/reference/help/engineering-v26/pages.txt:23922-23941 (printed p.19 of 31) - steps 4 to 7 drive scenarios 16 to 18"
+  },
+  "project": "preview-rps-01",
+  "command": "tools.global-change",
+  "fixtureName": "E2E GC 202612250735",
+  "ceilings": [
+    "evaluates activities only",
+    "no Else branch",
+    "no functions"
+  ],
+  "divergences": [
+    {
+      "id": "json-not-pcf",
+      "reason": "pages.txt:32213 names a *.PCF file; CUBI's specification contract is JSON, so the export carries the register's own wire document (src/workspace-global-changes.ts header, DOCUMENTED DIVERGENCE)"
+    },
+    {
+      "id": "copy-is-one-action",
+      "reason": "pages.txt:32210-32211 reach a copied specification in two clicks; CUBI's Copy posts the duplicate and the list re-reads, delivering the same behaviour in one (same header block)"
+    },
+    {
+      "id": "no-if-to-else-paste",
+      "reason": "pages.txt:23906-23909 forbids pasting an If statement into Then/Else; this build has no Else branch, so the ban has no shape to guard"
+    },
+    {
+      "id": "import-name-unique",
+      "reason": "pages.txt:24013-24016 adds the specification without a naming rule; CUBI's register keys specifications by name, so Import of a taken name is refused with GLOBAL_CHANGE_DEFINITION_NAME_TAKEN and the round-trip is witnessed against a free name"
+    }
+  ],
+  "exportPickerNeutralised": true,
+  "fixtureStatus": "Not Started",
+  "saveBodyCaptured": true,
+  "fixtureTarget": "A140",
+  "fixtureOwner": "preview-planner",
+  "fixtureSharedWith": "preview-planner",
+  "status": "passed",
+  "cleanup": [
+    {
+      "id": "gcd-2255b8e3979c7b79",
+      "read": 200,
+      "delete": 200
+    },
+    {
+      "id": "gcd-d7e423c439fc649b",
+      "read": 200,
+      "delete": 200
+    },
+    {
+      "id": "gcd-abe531df8a8597c6",
+      "read": 200,
+      "delete": 200
+    }
+  ],
+  "finishedAt": "2026-12-25T07:37:15.539Z",
+  "scenarios": [
+    {
+      "route": "rail",
+      "captions": [
+        "New",
+        "Apply Change",
+        "Import",
+        "Export",
+        "Refresh"
+      ],
+      "rows": 0,
+      "ceilings": null,
+      "headers": [],
+      "id": "1",
+      "name": "the Tools entry opens the register onto a read of its own, painted with Help's box captions",
+      "status": "pass",
+      "at": "2026-12-25T07:36:30.554Z"
+    },
+    {
+      "disabled": true,
+      "notice": "Export writes the specification this window has open. Modify one first.",
+      "writes": 0,
+      "id": "2",
+      "name": "Export is disabled before a specification is opened, and the handler refuses it too",
+      "status": "pass",
+      "at": "2026-12-25T07:36:30.982Z"
+    },
+    {
+      "id": "3",
+      "posts": [
+        "POST /api/projects/preview-rps-01/p6/global-change-definitions"
+      ],
+      "stored": [
+        {
+          "match": "all",
+          "conditions": [
+            "activity_id equals A140"
+          ],
+          "assignments": [
+            "duration_value add 2"
+          ],
+          "digest": "4930b5298d69e988dddea66c1ff189704207990a8dc95bb7ce52169eb805594e"
+        }
+      ],
+      "fields": {
+        "filter": [
+          "activity_id",
+          "activity_type",
+          "actual_finish",
+          "actual_start",
+          "duration_unit",
+          "duration_value",
+          "expected_finish",
+          "leveling_priority",
+          "name",
+          "original_duration",
+          "percent_complete",
+          "percent_complete_type",
+          "planned_finish",
+          "record_revision",
+          "remaining_duration",
+          "remaining_start",
+          "short_name",
+          "status",
+          "status_code",
+          "wbs_id"
+        ],
+        "assign": [
+          "activity_type",
+          "actual_finish",
+          "actual_start",
+          "duration_unit",
+          "duration_value",
+          "expected_finish",
+          "leveling_priority",
+          "name",
+          "original_duration",
+          "percent_complete",
+          "percent_complete_type",
+          "planned_finish",
+          "remaining_duration",
+          "remaining_start",
+          "short_name",
+          "status",
+          "status_code",
+          "wbs_id"
+        ]
+      },
+      "bodyCaptured": true,
+      "name": "New composes a specification from the served catalogue and Save is one POST",
+      "status": "pass",
+      "at": "2026-12-25T07:36:33.734Z"
+    },
+    {
+      "file": "E2E GC 202612250735.cubi-gchange.json",
+      "source": {
+        "definition_id": "gcd-2255b8e3979c7b79",
+        "revision": 1,
+        "subject": "activities"
+      },
+      "bytes": 991,
+      "statements": [
+        {
+          "filter": {
+            "match": "all",
+            "conditions": [
+              {
+                "field": "activity_id",
+                "operator": "equals",
+                "value": "A140"
+              }
+            ]
+          },
+          "action": {
+            "kind": "assign",
+            "assignments": [
+              {
+                "field": "duration_value",
+                "operator": "add",
+                "value": "2"
+              }
+            ]
+          }
+        }
+      ],
+      "pickerWrap": "absent",
+      "pickerTrace": [],
+      "pickerEnv": {
+        "url": "0.1:41845/app?view=live&project=preview-rps-01",
+        "secure": true,
+        "type": "undefined"
+      },
+      "picker_scripted": "armed",
+      "picker_restored": "was_function_now_undefined",
+      "picker_capture": {
+        "name": "E2E GC 202612250735.cubi-gchange.json",
+        "bytes": 991,
+        "writes": 1,
+        "closed": true
+      },
+      "id": "4",
+      "name": "Export lands a real file carrying the register's own specification document",
+      "status": "pass",
+      "at": "2026-12-25T07:36:34.434Z"
+    },
+    {
+      "importedId": "gcd-6742eed49a7bf972",
+      "sourceName": "E2E GC 202612250735 source",
+      "rows": 2,
+      "posts": [
+        "POST /api/projects/preview-rps-01/p6/global-change-definitions"
+      ],
+      "rebuilt": [
+        {
+          "match": "all",
+          "conditions": [
+            "activity_id equals A140"
+          ],
+          "assignments": [
+            "duration_value add 2"
+          ],
+          "digest": "4930b5298d69e988dddea66c1ff189704207990a8dc95bb7ce52169eb805594e"
+        }
+      ],
+      "takenNotice": "Import failed (Another specification in this register already has that name.)",
+      "id": "5",
+      "name": "the exported file imports back as a second specification, and a taken name is refused",
+      "status": "pass",
+      "at": "2026-12-25T07:36:36.782Z"
+    },
+    {
+      "notice": "Import refused: not a Global Change specification file",
+      "writes": 0,
+      "id": "6",
+      "name": "a foreign file is refused in the browser and costs no request",
+      "status": "pass",
+      "at": "2026-12-25T07:36:37.314Z"
+    },
+    {
+      "stored": [
+        {
+          "match": "all",
+          "conditions": [
+            "activity_id equals A140"
+          ],
+          "assignments": [
+            "percent_complete set 50"
+          ],
+          "digest": "08a81e61b2a6087c8dca8987122a5a1c72faa57254628e3504b5a4cb0da8b617"
+        },
+        {
+          "match": "all",
+          "conditions": [
+            "activity_id equals A140"
+          ],
+          "assignments": [
+            "duration_value add 2"
+          ],
+          "digest": "4930b5298d69e988dddea66c1ff189704207990a8dc95bb7ce52169eb805594e"
+        }
+      ],
+      "clipboardAfterPaste": "set",
+      "notice": "Pasted at the bottom of the list · statement 2",
+      "id": "7",
+      "name": "Cut, a tab switch, then Paste lands the statement at the bottom of the stored order",
+      "status": "pass",
+      "at": "2026-12-25T07:36:41.220Z"
+    },
+    {
+      "indices": [
+        "0",
+        "1"
+      ],
+      "hidden": "Rows hidden. The statement keeps its position and still runs in this order.",
+      "id": "8",
+      "name": "the If +/- hides a statement's rows without renumbering, and the choice survives a repaint",
+      "status": "pass",
+      "at": "2026-12-25T07:36:43.126Z"
+    },
+    {
+      "picker": false,
+      "count": null,
+      "reason": "The user directory is an administration route this session may not read, so the id is typed here.",
+      "shared_with": "preview-planner",
+      "guard": "cleared",
+      "reads": 1,
+      "id": "9",
+      "name": "Available To paints Help's User cell from the directory, and refuses an empty one",
+      "status": "pass",
+      "at": "2026-12-25T07:36:46.641Z"
+    },
+    {
+      "calls": [
+        "POST <register>/gcd-2255b8e3979c7b79/run-plan",
+        "POST <engine>/preview"
+      ],
+      "steps": 2,
+      "previewRows": 1,
+      "caption": "Preview of statement 1 · 1 matched · 0 unchanged · 1 selected",
+      "previewAfterApply": {
+        "rows": 0,
+        "caption": null,
+        "placeholder": "No preview on screen. Each apply needs the token its own preview returned."
+      },
+      "fields": {
+        "duration_value": "10",
+        "percent_complete": null
+      },
+      "applyCalls": [
+        "POST <engine>"
+      ],
+      "committed": {
+        "duration_value": "10",
+        "percent_complete": 50
+      },
+      "accept": {
+        "hit": "self",
+        "rect": [
+          875,
+          368,
+          83,
+          22
+        ],
+        "viewport": [
+          1440,
+          757
+        ],
+        "disabled": false
+      },
+      "id": "10",
+      "name": "Apply Change plans and previews without applying, and the per-step accept commits the previewed statement",
+      "status": "pass",
+      "at": "2026-12-25T07:36:48.355Z"
+    },
+    {
+      "name": "the list is the server's: rename, close, reopen brings the new name and revision",
+      "revision": "6",
+      "statements": 2,
+      "id": "11",
+      "status": "pass",
+      "at": "2026-12-25T07:36:50.084Z"
+    },
+    {
+      "delete": "/api/projects/preview-rps-01/p6/global-change-definitions/gcd-6742eed49a7bf972",
+      "goneStatus": 404,
+      "rows": 1,
+      "id": "12",
+      "name": "Delete goes through the window and the row leaves the register",
+      "status": "pass",
+      "at": "2026-12-25T07:36:51.347Z"
+    },
+    {
+      "dir": "rtl",
+      "persianCaptions": 11,
+      "total": 11,
+      "statements": 2,
+      "id": "13",
+      "name": "the same register under Persian",
+      "status": "pass",
+      "at": "2026-12-25T07:36:52.860Z"
+    },
+    {
+      "status": "pass",
+      "rows": 1,
+      "disabled": {
+        "new": true,
+        "apply-change": true,
+        "import": true,
+        "export": true,
+        "reload": false
+      },
+      "writes": 0,
+      "notice": "This session may read the register and its history, but applying a change writes; the server gate decides and the button stays disabled.",
+      "export": {
+        "witnessed": true,
+        "name": "E2E GC 202612250735 R.cubi-gchange.json",
+        "proved_by": "new file",
+        "export_picker_exposed": true,
+        "picker_wrap": "wrapped",
+        "picker_env": {
+          "url": "0.1:41845/app?view=live&project=preview-rps-01",
+          "secure": true,
+          "type": "function"
+        },
+        "cancel_branch": {
+          "env": {
+            "url": "0.1:41845/app?view=live&project=preview-rps-01",
+            "secure": true,
+            "type": "function"
+          },
+          "wrap": "wrapped",
+          "exposed": true,
+          "rejected": true,
+          "export_mode": "",
+          "notice": "Export cancelled; nothing was written.",
+          "new_events": 0
+        },
+        "picker_scripted": "armed",
+        "picker_capture": {
+          "name": "E2E GC 202612250735 R.cubi-gchange.json",
+          "bytes": 1463,
+          "writes": 1,
+          "closed": true
+        },
+        "picker_dropped": "was_function_now_undefined",
+        "picker_trace": [
+          {
+            "at": 1798184216543,
+            "outcome": "rejected",
+            "suggestedName": "E2E GC 202612250735 R.cubi-gchange.json",
+            "name": "AbortError",
+            "message": "Failed to execute 'showSaveFilePicker' on 'Window': The user aborted a"
+          }
+        ],
+        "export_mode_before": "",
+        "notice_before": "Opened E2E GC 202612250735 R · revision 7",
+        "bytes": 1463,
+        "mtime": "2026-12-25T07:36:58.694Z",
+        "rows": 2,
+        "writes": []
+      },
+      "id": "14",
+      "name": "a reader's window paints Help's box with no write path, and agrees with its own HTTP read",
+      "at": "2026-12-25T07:36:59.600Z"
+    },
+    {
+      "id": "15",
+      "cells": [
+        [
+          "assignment-field",
+          "select",
+          null
+        ],
+        [
+          "assignment-operator",
+          "select",
+          null
+        ],
+        [
+          "assignment-value",
+          "input",
+          "Find text"
+        ],
+        [
+          "assignment-replace",
+          "input",
+          "Replace with"
+        ]
+      ],
+      "pairFields": [
+        "activity_id",
+        "name",
+        "short_name",
+        "wbs_id"
+      ],
+      "wireRow": {
+        "field": "short_name",
+        "operator": "replace_text",
+        "value": {
+          "find": "Pump",
+          "replace": ""
+        }
+      },
+      "refusedNotice": "A value in the document is not valid for its field. (statement 1)",
+      "stored": [
+        {
+          "match": "all",
+          "conditions": [
+            "activity_id equals A140"
+          ],
+          "assignments": [
+            "short_name replace_text Pump=>Pmp"
+          ],
+          "digest": "631985b3258757e53ea1ac3eaec341b416f50f964a066ee5f51f91b96460e426"
+        }
+      ],
+      "reopened": [
+        "Pump",
+        "Pmp"
+      ],
+      "droppedRow": {
+        "field": "short_name",
+        "operator": "set",
+        "value": "Pump"
+      },
+      "afterDrop": [
+        {
+          "match": "all",
+          "conditions": [
+            "activity_id equals A140"
+          ],
+          "assignments": [
+            "short_name set Pump"
+          ],
+          "digest": "c0bbf001d05e05370cc897533af38b900c1e9bf12c66fecb5a118e9adc92bd9d"
+        }
+      ],
+      "name": "Help's pair row holds across the register: two operands paint, both are stored, and leaving the operator drops them",
+      "status": "pass",
+      "at": "2026-12-25T07:37:06.382Z"
+    },
+    {
+      "keep": "A140",
+      "drop": "A145",
+      "beforeRows": {
+        "A140": {
+          "duration": "10",
+          "revision": 2
+        },
+        "A145": {
+          "duration": "4",
+          "revision": 1
+        }
+      },
+      "afterRows": {
+        "A140": {
+          "duration": "12",
+          "revision": 3
+        },
+        "A145": {
+          "duration": "4",
+          "revision": 1
+        }
+      },
+      "posted": {
+        "contract_version": "p6-global-change-api.v1",
+        "kind": "global_change_apply",
+        "preview_token": "PQAxlJ4UtH7LPEyfkBO26z-wad_kEBSr",
+        "idempotency_key": "gcp-228c1368fc884ddc:0",
+        "selected_activity_ids": [
+          "A140"
+        ]
+      },
+      "tickProof": {
+        "hit": "self",
+        "rect": [
+          483,
+          508,
+          13,
+          13
+        ],
+        "viewport": [
+          1440,
+          757
+        ],
+        "disabled": false
+      },
+      "commitProof": {
+        "hit": "self",
+        "rect": [
+          875,
+          369,
+          83,
+          22
+        ],
+        "viewport": [
+          1440,
+          757
+        ],
+        "disabled": false
+      },
+      "run": "GCH-2",
+      "runCells": [
+        "GCH-2",
+        "applied",
+        "preview-planner",
+        "2026-12-25T07:37:11.183721+00:00",
+        "7 → 7",
+        "2",
+        "1",
+        "2a3bd7fbaa37",
+        "Open"
+      ],
+      "entries": [
+        "A140"
+      ],
+      "caption": "Preview of statement 1 · 2 matched · 0 unchanged · 1 selected",
+      "id": "16",
+      "name": "the report takes a row selection, and Commit Changes writes only the ticked row",
+      "status": "pass",
+      "at": "2026-12-25T07:37:12.388Z"
+    },
+    {
+      "file": "E2E-GC-sel-202612250735-statement-1.txt",
+      "bytes": 746,
+      "marks": [
+        "[X] A140              Piling and foundations    duration_value=12           duration_value=14         rev 3",
+        "[ ] A145              Site utilities diversion  duration_value=4            duration_value=6          rev 1"
+      ],
+      "kept": [
+        "A140"
+      ],
+      "dropped": "A145",
+      "mode": "anchor",
+      "pickerEnv": {
+        "url": "0.1:41845/app?view=live&project=preview-rps-01",
+        "secure": true,
+        "type": "function"
+      },
+      "pickerDrop": "was_function_now_undefined",
+      "pickerRealm": "undefined",
+      "saveProof": {
+        "hit": "self",
+        "rect": [
+          692,
+          562,
+          64,
+          25
+        ],
+        "viewport": [
+          1440,
+          757
+        ],
+        "disabled": false
+      },
+      "notice": "Report saved E2E-GC-sel-202612250735-statement-1.txt",
+      "head": [
+        "GLOBAL CHANGE REPORT",
+        "====================",
+        "Specification: E2E GC sel 202612250735 (revision 1)",
+        "Plan: gcp-35aaacf82e81ed16",
+        "Statement: 1 of 1",
+        "Project revision: 7",
+        "Saved: 2026-12-25T07:37:13.556Z",
+        "",
+        "Preview: 2 matched, 0 unchanged, 2 rows shown",
+        "Selected: 1 of 2 rows"
+      ],
+      "id": "17",
+      "name": "Save to File lands the report as a real ASCII document that carries the tick state",
+      "status": "pass",
+      "at": "2026-12-25T07:37:13.954Z"
+    },
+    {
+      "rows": [
+        "A140",
+        "A145"
+      ],
+      "before": {
+        "A140": {
+          "duration": "12",
+          "revision": 3
+        },
+        "A145": {
+          "duration": "4",
+          "revision": 1
+        }
+      },
+      "after": {
+        "A140": {
+          "duration": "12",
+          "revision": 3
+        },
+        "A145": {
+          "duration": "4",
+          "revision": 1
+        }
+      },
+      "notice": "Report cancelled: 2 selected row(s) were not committed, and a preview writes nothing, so the data is unchanged.",
+      "calls": [],
+      "cancelProof": {
+        "hit": "self",
+        "rect": [
+          878,
+          562,
+          83,
+          25
+        ],
+        "viewport": [
+          1440,
+          757
+        ],
+        "disabled": false
+      },
+      "guard": "cancel_control_drops_with_the_report",
+      "guardCaptions": [
+        "New",
+        "Apply Change",
+        "Import",
+        "Export",
+        "Refresh",
+        "Specifications",
+        "If/Then Statements",
+        "Run Plan",
+        "Runs",
+        "Preview next statement",
+        "Fresh plan",
+        "Report drive to register",
+        "Preview",
+        "Commit Changes",
+        "Close"
+      ],
+      "id": "18",
+      "name": "Cancel Changes drops the report and writes nothing at all",
+      "status": "pass",
+      "at": "2026-12-25T07:37:15.254Z"
+    }
+  ],
+  "screenshots": [
+    {
+      "name": "01-box-captions",
+      "file": "/home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/artifacts/global-change-v26/01-box-captions.png",
+      "digest": "61e3ab52ef72588f"
+    },
+    {
+      "name": "02-export-without-a-spec",
+      "file": "/home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/artifacts/global-change-v26/02-export-without-a-spec.png",
+      "digest": "f77fbfe3193ed053"
+    },
+    {
+      "name": "03-composed",
+      "file": "/home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/artifacts/global-change-v26/03-composed.png",
+      "digest": "54de7bc8f6740584"
+    },
+    {
+      "name": "04-exported-file",
+      "file": "/home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/artifacts/global-change-v26/04-exported-file.png",
+      "digest": "0bd7392cfc42f9c6"
+    },
+    {
+      "name": "05-imported-round-trip",
+      "file": "/home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/artifacts/global-change-v26/05-imported-round-trip.png",
+      "digest": "df009f205adc2717"
+    },
+    {
+      "name": "06-foreign-refused",
+      "file": "/home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/artifacts/global-change-v26/06-foreign-refused.png",
+      "digest": "93dd8ed2a89a3db3"
+    },
+    {
+      "name": "07-paste-at-the-bottom",
+      "file": "/home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/artifacts/global-change-v26/07-paste-at-the-bottom.png",
+      "digest": "a6d0146eabab57af"
+    },
+    {
+      "name": "08-collapsed-rows",
+      "file": "/home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/artifacts/global-change-v26/08-collapsed-rows.png",
+      "digest": "7fbb5d77fdf3d38b"
+    },
+    {
+      "name": "09-user-cell",
+      "file": "/home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/artifacts/global-change-v26/09-user-cell.png",
+      "digest": "f4cf5f0cc794ed3b"
+    },
+    {
+      "name": "10-apply-change-previews",
+      "file": "/home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/artifacts/global-change-v26/10-apply-change-previews.png",
+      "digest": "43373ef3947a4c57"
+    },
+    {
+      "name": "10b-accept-commits-the-previewed-statement",
+      "file": "/home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/artifacts/global-change-v26/10b-accept-commits-the-previewed-statement.png",
+      "digest": "84f80424e8797817"
+    },
+    {
+      "name": "11-server-truth-after-reopen",
+      "file": "/home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/artifacts/global-change-v26/11-server-truth-after-reopen.png",
+      "digest": "6637ae31580b531e"
+    },
+    {
+      "name": "12-deleted-from-list",
+      "file": "/home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/artifacts/global-change-v26/12-deleted-from-list.png",
+      "digest": "16d21e36db7cc85b"
+    },
+    {
+      "name": "13-persian-register",
+      "file": "/home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/artifacts/global-change-v26/13-persian-register.png",
+      "digest": "14ad19d637bf38de"
+    },
+    {
+      "name": "14-reader-window",
+      "file": "/home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/artifacts/global-change-v26/14-reader-window.png",
+      "digest": "dab6df2705015fd2"
+    },
+    {
+      "name": "15-pair-row-round-trip",
+      "file": "/home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/artifacts/global-change-v26/15-pair-row-round-trip.png",
+      "digest": "76c6b20153ee8240"
+    },
+    {
+      "name": "15-pair-row-dropped",
+      "file": "/home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/artifacts/global-change-v26/15-pair-row-dropped.png",
+      "digest": "3905fe557bd5fa80"
+    },
+    {
+      "name": "16-report-row-selection",
+      "file": "/home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/artifacts/global-change-v26/16-report-row-selection.png",
+      "digest": "fe6dc9ffe7b693ad"
+    },
+    {
+      "name": "17-ascii-report-saved",
+      "file": "/home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/artifacts/global-change-v26/17-ascii-report-saved.png",
+      "digest": "15bb28cbaac2288e"
+    },
+    {
+      "name": "18-cancel-changes",
+      "file": "/home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/artifacts/global-change-v26/18-cancel-changes.png",
+      "digest": "a5acb2f0d0cb2182"
+    }
+  ],
+  "screenshotDigests": {
+    "01-box-captions": "61e3ab52ef72588f",
+    "02-export-without-a-spec": "f77fbfe3193ed053",
+    "03-composed": "54de7bc8f6740584",
+    "04-exported-file": "0bd7392cfc42f9c6",
+    "05-imported-round-trip": "df009f205adc2717",
+    "06-foreign-refused": "93dd8ed2a89a3db3",
+    "07-paste-at-the-bottom": "a6d0146eabab57af",
+    "08-collapsed-rows": "7fbb5d77fdf3d38b",
+    "09-user-cell": "f4cf5f0cc794ed3b",
+    "10-apply-change-previews": "43373ef3947a4c57",
+    "10b-accept-commits-the-previewed-statement": "84f80424e8797817",
+    "11-server-truth-after-reopen": "6637ae31580b531e",
+    "12-deleted-from-list": "16d21e36db7cc85b",
+    "13-persian-register": "14ad19d637bf38de",
+    "14-reader-window": "dab6df2705015fd2",
+    "15-pair-row-round-trip": "76c6b20153ee8240",
+    "15-pair-row-dropped": "3905fe557bd5fa80",
+    "16-report-row-selection": "fe6dc9ffe7b693ad",
+    "17-ascii-report-saved": "15bb28cbaac2288e",
+    "18-cancel-changes": "a5acb2f0d0cb2182"
+  },
+  "duplicateFrames": 0,
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": [],
+  "definitionWrites": [
+    "POST /api/projects/preview-rps-01/p6/global-change-definitions",
+    "PUT /api/projects/preview-rps-01/p6/global-change-definitions/gcd-2255b8e3979c7b79",
+    "POST /api/projects/preview-rps-01/p6/global-change-definitions",
+    "POST /api/projects/preview-rps-01/p6/global-change-definitions",
+    "PUT /api/projects/preview-rps-01/p6/global-change-definitions/gcd-2255b8e3979c7b79",
+    "PUT /api/projects/preview-rps-01/p6/global-change-definitions/gcd-2255b8e3979c7b79",
+    "PUT /api/projects/preview-rps-01/p6/global-change-definitions/gcd-2255b8e3979c7b79",
+    "POST /api/projects/preview-rps-01/p6/global-change-definitions/gcd-2255b8e3979c7b79/run-plan",
+    "PUT /api/projects/preview-rps-01/p6/global-change-definitions/gcd-2255b8e3979c7b79",
+    "DELETE /api/projects/preview-rps-01/p6/global-change-definitions/gcd-6742eed49a7bf972",
+    "PUT /api/projects/preview-rps-01/p6/global-change-definitions/gcd-2255b8e3979c7b79",
+    "POST /api/projects/preview-rps-01/p6/global-change-definitions",
+    "PUT /api/projects/preview-rps-01/p6/global-change-definitions/gcd-d7e423c439fc649b",
+    "PUT /api/projects/preview-rps-01/p6/global-change-definitions/gcd-d7e423c439fc649b",
+    "POST /api/projects/preview-rps-01/p6/global-change-definitions",
+    "POST /api/projects/preview-rps-01/p6/global-change-definitions/gcd-abe531df8a8597c6/run-plan",
+    "POST /api/projects/preview-rps-01/p6/global-change-definitions/gcd-abe531df8a8597c6/run-plan",
+    "POST /api/projects/preview-rps-01/p6/global-change-definitions/gcd-abe531df8a8597c6/run-plan",
+    "DELETE /api/projects/preview-rps-01/p6/global-change-definitions/gcd-2255b8e3979c7b79",
+    "DELETE /api/projects/preview-rps-01/p6/global-change-definitions/gcd-d7e423c439fc649b",
+    "DELETE /api/projects/preview-rps-01/p6/global-change-definitions/gcd-abe531df8a8597c6"
+  ],
+  "enginePosts": [
+    "POST /api/projects/preview-rps-01/p6/global-changes/preview",
+    "POST /api/projects/preview-rps-01/p6/global-changes",
+    "POST /api/projects/preview-rps-01/p6/global-changes/preview",
+    "POST /api/projects/preview-rps-01/p6/global-changes",
+    "POST /api/projects/preview-rps-01/p6/global-changes/preview",
+    "POST /api/projects/preview-rps-01/p6/global-changes/preview"
+  ],
+  "userReads": [
+    "/api/projects/preview-rps-01/administration/users"
+  ],
+  "appsWebStatusAtCapture": [],
+  "downloadEvents": [
+    {
+      "at": "2026-12-25T07:36:33.754Z",
+      "method": "willBegin",
+      "guid": "6746bf2b-f116-4b4c-9676-2f0af967a17a",
+      "suggestedFilename": "E2E GC 202612250735.cubi-gchange.json",
+      "url": "blob:http://127.0.0.1:41845/39379df3-0eca-4a9e-b55c-fe74a19dc73d"
+    },
+    {
+      "at": "2026-12-25T07:36:33.754Z",
+      "method": "progress",
+      "guid": "6746bf2b-f116-4b4c-9676-2f0af967a17a",
+      "state": "inProgress"
+    },
+    {
+      "at": "2026-12-25T07:36:33.754Z",
+      "method": "progress",
+      "guid": "6746bf2b-f116-4b4c-9676-2f0af967a17a",
+      "state": "inProgress"
+    },
+    {
+      "at": "2026-12-25T07:36:33.755Z",
+      "method": "progress",
+      "guid": "6746bf2b-f116-4b4c-9676-2f0af967a17a",
+      "state": "inProgress"
+    },
+    {
+      "at": "2026-12-25T07:36:33.755Z",
+      "method": "progress",
+      "guid": "6746bf2b-f116-4b4c-9676-2f0af967a17a",
+      "state": "inProgress"
+    },
+    {
+      "at": "2026-12-25T07:36:33.764Z",
+      "method": "progress",
+      "guid": "6746bf2b-f116-4b4c-9676-2f0af967a17a",
+      "state": "inProgress"
+    },
+    {
+      "at": "2026-12-25T07:36:33.765Z",
+      "method": "progress",
+      "guid": "6746bf2b-f116-4b4c-9676-2f0af967a17a",
+      "state": "completed"
+    },
+    {
+      "at": "2026-12-25T07:36:58.696Z",
+      "method": "willBegin",
+      "guid": "2c7d5b45-4eba-4243-b925-c1bd97d6a298",
+      "suggestedFilename": "E2E GC 202612250735 R.cubi-gchange.json",
+      "url": "blob:http://127.0.0.1:41845/bfc30a72-e8d5-4ebb-85da-61a4bf506b1b"
+    },
+    {
+      "at": "2026-12-25T07:36:58.696Z",
+      "method": "progress",
+      "guid": "2c7d5b45-4eba-4243-b925-c1bd97d6a298",
+      "state": "inProgress"
+    },
+    {
+      "at": "2026-12-25T07:36:58.696Z",
+      "method": "progress",
+      "guid": "2c7d5b45-4eba-4243-b925-c1bd97d6a298",
+      "state": "inProgress"
+    },
+    {
+      "at": "2026-12-25T07:36:58.696Z",
+      "method": "progress",
+      "guid": "2c7d5b45-4eba-4243-b925-c1bd97d6a298",
+      "state": "inProgress"
+    },
+    {
+      "at": "2026-12-25T07:36:58.725Z",
+      "method": "progress",
+      "guid": "2c7d5b45-4eba-4243-b925-c1bd97d6a298",
+      "state": "inProgress"
+    },
+    {
+      "at": "2026-12-25T07:36:58.725Z",
+      "method": "progress",
+      "guid": "2c7d5b45-4eba-4243-b925-c1bd97d6a298",
+      "state": "inProgress"
+    },
+    {
+      "at": "2026-12-25T07:36:58.725Z",
+      "method": "progress",
+      "guid": "2c7d5b45-4eba-4243-b925-c1bd97d6a298",
+      "state": "completed"
+    },
+    {
+      "at": "2026-12-25T07:37:13.558Z",
+      "method": "willBegin",
+      "guid": "99b1268e-05d6-410b-b61d-36f64442d9b0",
+      "suggestedFilename": "E2E-GC-sel-202612250735-statement-1.txt",
+      "url": "blob:http://127.0.0.1:41845/e65eb75a-04ee-49e6-a2ff-918fc68b6c76"
+    },
+    {
+      "at": "2026-12-25T07:37:13.560Z",
+      "method": "progress",
+      "guid": "99b1268e-05d6-410b-b61d-36f64442d9b0",
+      "state": "inProgress"
+    },
+    {
+      "at": "2026-12-25T07:37:13.561Z",
+      "method": "progress",
+      "guid": "99b1268e-05d6-410b-b61d-36f64442d9b0",
+      "state": "inProgress"
+    },
+    {
+      "at": "2026-12-25T07:37:13.561Z",
+      "method": "progress",
+      "guid": "99b1268e-05d6-410b-b61d-36f64442d9b0",
+      "state": "inProgress"
+    },
+    {
+      "at": "2026-12-25T07:37:13.561Z",
+      "method": "progress",
+      "guid": "99b1268e-05d6-410b-b61d-36f64442d9b0",
+      "state": "inProgress"
+    },
+    {
+      "at": "2026-12-25T07:37:13.561Z",
+      "method": "progress",
+      "guid": "99b1268e-05d6-410b-b61d-36f64442d9b0",
+      "state": "inProgress"
+    },
+    {
+      "at": "2026-12-25T07:37:13.561Z",
+      "method": "progress",
+      "guid": "99b1268e-05d6-410b-b61d-36f64442d9b0",
+      "state": "completed"
+    }
+  ],
+  "passed": 18,
+  "failed": 0
+}
