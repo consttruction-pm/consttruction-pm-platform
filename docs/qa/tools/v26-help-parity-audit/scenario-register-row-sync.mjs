@@ -162,9 +162,11 @@ const HARNESS_NAMED = [
   // typed and no dispatch is spent. The harvest table under
   // docs/workspace/evidence/line3-hs002-artifact-harvest-2026-12-22/ names, per harness, the run id, the
   // tested sha, the PR that landed that sha, and whether the harness file on main is still the byte the
-  // witness ran. One pinned harness is deliberately absent - page-setup-v26 - because its newest retained artifact
-  // is a RED witness (a scenario that fails); harvesting an older green artifact for it would bury a live failure,
-  // so it stays in the baseline and is booked in that document instead. edit-replace-v26 was absent for the same
+  // witness ran. page-setup-v26 was the one harness deliberately absent from this list - its newest retained
+  // artifact was a RED witness (a scenario that fails), and harvesting an older green artifact for it would have
+  // buried a live failure - until CB-67 proved that red honest, CB-67b repaired the pagination, and #2816 booked
+  // its row from CI run 51573673805 on `a3b25caa0`. It needs no entry here because HS-020 derives the allow list
+  // from apps/web/e2e/*-v26.mjs as well as from the annotated names below. edit-replace-v26 was absent for the same
   // reason until CB-66: its newest artifact was a RED witness with an uncaught exception, and the unit answered
   // that with a harness repair rather than with an entry here. See the foot of the array.
   "activity-suspend-resume-v26",
