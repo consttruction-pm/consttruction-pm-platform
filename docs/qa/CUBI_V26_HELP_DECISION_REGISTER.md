@@ -2162,8 +2162,8 @@ the edit-mode right click the ADM-005c attribute enables (the harness is line 5'
 untouched here); that surface's guard is the convention test
 `workspace-website-launch.test.ts:612` plus the rendered-row assertion
 `workspace-activity-details.test.ts`, both landed with #2764. The witness certificate carries
-across this unit's own landing by measurement: between `26cb0e4b4` and the landing tree
-(`5e3ff6a6d`) `apps/web/` moved only in `harness-selectors.test.mjs` and
+across this unit's own landing by measurement: between `26cb0e4b4` and the landing parent
+(`152042083`, HS-026/#2840) `apps/web/e2e/` moved only in `harness-selectors.test.mjs` and
 `workspace-visual-acceptance-v26.mjs` - another row's harness and its selector test, landed by #2835 -
 while `apps/web/src/` and `src/construction_pm/` moved zero paths, and this harness plus both boot
 modules it imports are blob-identical across the range (`project-website-v26.mjs` `00724dec3`,

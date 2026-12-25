@@ -27,7 +27,9 @@ the note's single `Previously:` level. Register diff: exactly one line.
 ## Carry proof — inside_witness_read_set = 0
 
 The certificate must survive from `26cb0e4b4` to the landing tree. Measured over
-`26cb0e4b4..5e3ff6a6d`:
+`26cb0e4b4..152042083` - main's tip at the booking, HS-026/#2840, which landed after the
+witness and moves no path in this read set (it touches only
+`.github/workflows/line5-browser-witness.yml` and two files under `tests/`):
 
 - `apps/web/src/` and `src/construction_pm/`: **zero** paths moved.
 - `apps/web/e2e/`: only `harness-selectors.test.mjs` and `workspace-visual-acceptance-v26.mjs`
@@ -36,6 +38,8 @@ The certificate must survive from `26cb0e4b4` to the landing tree. Measured over
 - Blob identity across the range: `project-website-v26.mjs` `00724dec3caa146b2fad5d2f55af46cc6cc89fcd`,
   `preview-e2e.mjs` `b4e17e2ee4dfff0037d60e2b2686bc355733c0ed`,
   `witness-boot.mjs` `5de3d3f574ea21ad5d3fe4ebfd0f891c97219273` — identical at both ends.
+`git diff --name-only 26cb0e4b4..origin/main -- apps/web/src src/construction_pm apps/web/e2e`
+prints exactly the two `apps/web/e2e/` files named above, and nothing else.
 
 So no path inside the harness's witness read set moved between the witnessed head and the landing;
 the carry is licensed by measurement, per the read-set rule this line has applied since #2727/#2746.
