@@ -220,7 +220,8 @@ class TestMCPServerAuthEnforcement:
         authenticator = MCPAuthenticator(identity_service)
         server = MCPServer(
             gateway=gateway,
-            config=MCPServerConfig(),
+            # A deployment that names its project still reaches discovery with a session token.
+            config=MCPServerConfig(project_id="pinned-by-operator"),
             authenticator=authenticator,
         )
         server.handle_request({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}})
@@ -238,3 +239,50 @@ class TestMCPServerAuthEnforcement:
         )
         assert "result" in response
         assert "tools" in response["result"]
+
+    def test_an_authenticated_session_without_a_context_is_refused_by_name(
+        self, identity_service
+    ):
+        """Passing authentication is not a project: the answer is a code, never ``{"tools": []}``.
+
+        This is the shape the zero-tools report was about. A server with no deployment pin and no
+        membership reader used to hand back an empty catalog that a connector rendered as
+        ``ready`` with nothing in it, indistinguishable from an account with no permissions.
+        """
+
+        from construction_pm.mcp_server import MCPServer, MCPServerConfig
+        from construction_pm.ai_gateway import CapabilityRegistry, UniversalCapabilityGateway
+
+        class _Auth:
+            def allowed(self, principal, contract):
+                return True
+
+        class _Audit:
+            def record(self, **kwargs):
+                pass
+
+        registry = CapabilityRegistry()
+        gateway = UniversalCapabilityGateway(registry, authorizer=_Auth(), audit_sink=_Audit())
+        authenticator = MCPAuthenticator(identity_service)
+        server = MCPServer(
+            gateway=gateway, config=MCPServerConfig(), authenticator=authenticator
+        )
+        server.handle_request({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}})
+        _register(identity_service)
+        login = authenticator.login(username="testuser", password="TestPassword123")
+        response = server.handle_request(
+            {
+                "jsonrpc": "2.0",
+                "id": 2,
+                "method": "tools/list",
+                "params": {"_cubi_token": login["token"]},
+            }
+        )
+        assert "tools" not in response.get("result", {}), response
+        error = response["error"]
+        assert error["message"].startswith("MCP_PROJECT_CONTEXT_UNRESOLVED")
+        assert error["data"]["refusal"] == "MCP_PROJECT_CONTEXT_UNRESOLVED"
+        assert error["data"]["next_step"] == "cubi/project_select"
+        # The refusal says what is missing; it does not claim the account has no projects.
+        assert error["data"]["membership_count"] is None
+        assert "cubi/project_select" in error["data"]["detail"]

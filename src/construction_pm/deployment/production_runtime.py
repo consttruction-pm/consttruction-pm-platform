@@ -1060,10 +1060,14 @@ class ProductionRuntime:
             project_access_store,
             directory=IdentityAccountDirectory(PostgresIdentityStore(connection)),
         )
+        # One repository instance for the project list the product serves and for the hosted
+        # connector's project context, so the two can never disagree about which projects an account
+        # is a member of. Both read the same request-scoped connection the rest of the surface uses.
+        project_repository = PostgresProjectRepository(connection)
         lifecycle_api = ProjectLifecycleAPI(
             ProjectLifecycleService(
                 IdentitySessionRepository(self.identity),
-                PostgresProjectRepository(connection),
+                project_repository,
                 policy,
                 cost_accounts=cost_account_repository,
                 obs_nodes=obs_node_repository,
@@ -2589,6 +2593,9 @@ class ProductionRuntime:
             # the desktop plugin launches and Cloud cannot see.
             mcp_gateway=mcp_gateway,
             mcp_project_access=project_access,
+            # The same repository the project window lists from, so a hosted connector session is
+            # resolved against real membership rows instead of discovering an empty catalog.
+            mcp_project_reader=project_repository,
             environment={},
             operational_endpoints=False,
         )

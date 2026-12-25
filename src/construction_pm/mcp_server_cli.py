@@ -16,7 +16,7 @@ from typing import Any, Mapping
 # ``_compose`` below instead: this file is the process Qoder spawns, and importing them here measured
 # 21.6 s warm and 28.5 s cold before the connector could answer ``initialize``, against the host's
 # 30 s budget for finishing the handshake.
-from .mcp_server import MCPServerConfig, run_mcp_server
+from .mcp_server import build_server_config, run_mcp_server
 
 
 def _compose_identity() -> dict[str, Any]:
@@ -71,8 +71,11 @@ def _compose_identity() -> dict[str, Any]:
         oauth_service = OAuthAuthorizationService(grants, identity_service, issuer=issuer)
     authenticator = MCPAuthenticator(identity_service, oauth_service=oauth_service)
 
-    # An operator may pin the deployment to one project. With nothing pinned, a
-    # session discovers nothing until cubi/project_select authorizes a membership.
+    # An operator may pin the deployment to one project. With nothing pinned the session is not
+    # simply blank: the same resolution the hosted transport uses reads the account's own membership
+    # rows (``_compose`` hands over the preview store for that), and a session with none or several
+    # is refused by name rather than shown an empty catalog. ``cubi/project_select`` stays the way to
+    # choose among several.
     # A connector that finished the §9 browser flow can also be given its bearer in
     # the environment, so no password ever passes through Qoder or this process.
     #
@@ -80,10 +83,10 @@ def _compose_identity() -> dict[str, Any]:
     # Content-Length output can be kept working while it is updated. Left unset the loop answers
     # newline-delimited, which is what Qoder parses (see ``mcp_server.STDIO_FRAMING_NDJSON``), and
     # an unknown value is refused by ``MCPServerConfig`` rather than quietly defaulting.
-    config = MCPServerConfig(
-        project_id=(os.environ.get("CUBI_MCP_PROJECT") or "").strip() or None,
-        revision_id=(os.environ.get("CUBI_MCP_REVISION") or "").strip() or None,
-        credential=(os.environ.get("CUBI_MCP_CREDENTIAL") or "").strip() or None,
+    config = build_server_config(
+        project_id=os.environ.get("CUBI_MCP_PROJECT"),
+        revision_id=os.environ.get("CUBI_MCP_REVISION"),
+        credential=os.environ.get("CUBI_MCP_CREDENTIAL"),
         stdio_framing=_stdio_framing_from_env(),
     )
 
@@ -96,7 +99,7 @@ def _compose_identity() -> dict[str, Any]:
 
 
 def _compose(identity: Mapping[str, Any] | None = None) -> dict[str, Any]:
-    """Build the connector surface: gateway, config, authenticator, project access.
+    """Build the connector surface: gateway, config, authenticator, project access, project reader.
 
     ``identity`` is the bundle ``_compose_identity`` already produced for the request that
     got here. It is passed rather than rebuilt so one process holds one SQLite connection,
@@ -203,7 +206,10 @@ def _compose(identity: Mapping[str, Any] | None = None) -> dict[str, Any]:
     # to the preview registers, which a store nobody has bootstrapped does not have. The
     # plugin launches with an empty environment, so without this the connector died on an
     # OperationalError traceback before it could answer a single JSON-RPC request.
-    PreviewStore(conn)
+    # Constructed for its schema bootstrap *and* kept: ``list_for_user`` is the same read the
+    # product's project list performs - scoped by tenant and membership in SQL - so an unpinned
+    # connector resolves its session from real membership rows instead of discovering nothing.
+    project_reader = PreviewStore(conn)
     access_store.ensure_schema()
     project_access = ProjectAccessService(access_store)
     policy = default_project_policy()
@@ -472,6 +478,7 @@ def _compose(identity: Mapping[str, Any] | None = None) -> dict[str, Any]:
         "config": config,
         "authenticator": authenticator,
         "project_access": project_access,
+        "project_reader": project_reader,
     }
 
 
@@ -502,7 +509,7 @@ def main() -> None:
 
     run_mcp_server(
         connector,
-        MCPServerConfig(stdio_framing=_stdio_framing_from_env()),
+        build_server_config(stdio_framing=_stdio_framing_from_env()),
         identity_connector=identity_surface,
     )
 

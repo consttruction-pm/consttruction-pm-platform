@@ -45,6 +45,11 @@ from .mcp_authentication import (
     MCPAuthenticator,
     extract_token,
 )
+from .mcp_project_context import (
+    CONTEXT_SOURCE_SELECTED,
+    MCPProjectContext,
+    resolve_project_context,
+)
 from .oauth_authorization import ACCESS_TOKEN_PREFIX
 from .qoder_host_adapter import QODER_HOST_ID, QoderHostAdapter, QoderSession
 
@@ -123,7 +128,9 @@ class MCPServerConfig:
     default role here. ``project_id`` is the scope a session starts in; a session
     moves to another project only through ``cubi/project_select``, which reads the
     membership row before pinning it. A model or a Qoder prompt cannot name a
-    project the account is not a member of.
+    project the account is not a member of. With nothing pinned, the project a
+    session is served from comes from that account's own membership rows — see
+    :mod:`construction_pm.mcp_project_context` — and never from a guess.
 
     ``credential`` is the connector's own OAuth access token, provisioned by the
     deployment after the §9 browser flow. A Qoder prompt is never asked for a
@@ -149,6 +156,40 @@ class MCPServerConfig:
             )
 
 
+def build_server_config(
+    *,
+    project_id: object = None,
+    revision_id: object = None,
+    credential: object = None,
+    stdio_framing: str = STDIO_FRAMING_NDJSON,
+) -> MCPServerConfig:
+    """The one way an :class:`MCPServerConfig` is built from operator-supplied values.
+
+    Both transports come through here — the stdio launcher from the environment it reads, the
+    Streamable-HTTP transport from whatever the deployment chose to pin — so an empty string,
+    a padded value and an absent value mean the same thing on every path: *not pinned*. That
+    distinction matters because ``MCPServerConfig.project_id`` is the second-trusted source in
+    :func:`construction_pm.mcp_project_context.resolve_project_context`: a stray whitespace pin
+    would otherwise be honoured as a real project and quietly produce the empty catalog this
+    unit exists to remove.
+
+    Nothing here reads an environment variable, a request, or a default project. A deployment with
+    no pin passes nothing and gets ``None`` fields, which is what makes the session's own
+    memberships the source instead.
+    """
+
+    def _clean(value: object) -> str | None:
+        text = str(value if value is not None else "").strip()
+        return text or None
+
+    return MCPServerConfig(
+        project_id=_clean(project_id),
+        revision_id=_clean(revision_id),
+        credential=_clean(credential),
+        stdio_framing=stdio_framing,
+    )
+
+
 @dataclass
 class MCPServer:
     """MCP Server bridging Qoder to the CUBI Universal AI Gateway.
@@ -164,21 +205,30 @@ class MCPServer:
 
     ``connector`` is how the stdio entry point hands over its composition lazily: a
     zero-argument callable returning the ``gateway``/``config``/``authenticator``/
-    ``project_access`` bundle, resolved once on the first request that survives its identity
-    check rather than before the handshake. A server built with an explicit ``gateway`` —
-    every test and every in-process deployment — never looks at it.
+    ``project_access``/``project_reader`` bundle, resolved once on the first request that survives
+    its identity check rather than before the handshake. A server built with an explicit ``gateway``
+    — every test and every in-process deployment — never looks at it.
 
     ``identity_connector`` is the cheaper factory beside it: a zero-argument callable
     returning at least ``authenticator``, built for the first request that needs to resolve a
     caller rather than to serve a capability. A refusal is such a request, so an anonymous
     ``tools/list`` never imports the platform behind the surface it was refused from. A server
     that declares only ``connector`` behaves exactly as it did before this factory existed.
+
+    ``project_reader`` is the deployment's own project repository — the object that answers
+    ``list_for_user(tenant_id, user_id)`` for the product's project list — and it is what lets a
+    session with no selection and no pin be served from its own membership instead of being shown
+    an empty catalog. Discovery and invocation resolve the context through
+    :mod:`construction_pm.mcp_project_context`; a context that cannot be resolved is a named
+    refusal, never a silently empty tool list. A server that declares no reader keeps the behaviour
+    it had before the field existed: the pin or the selection, and nothing else.
     """
 
     gateway: UniversalCapabilityGateway | None = None
     config: MCPServerConfig = field(default_factory=MCPServerConfig)
     authenticator: MCPAuthenticator | None = None
     project_access: object | None = None
+    project_reader: object | None = None
     connector: Callable[[], Mapping[str, Any]] | None = None
     identity_connector: Callable[[], Mapping[str, Any]] | None = None
     _initialized: bool = field(default=False, init=False, repr=False)
@@ -207,6 +257,10 @@ class MCPServer:
         self.config = bundle["config"]
         self.authenticator = bundle["authenticator"]
         self.project_access = bundle["project_access"]
+        # Optional on purpose: a bundle composed before this field existed still resolves, and a
+        # deployment that passed its own reader alongside the connector keeps it.
+        if "project_reader" in bundle:
+            self.project_reader = bundle["project_reader"]
         self._resolved = True
 
     def _resolve_identity(self) -> None:
@@ -247,18 +301,65 @@ class MCPServer:
             raise MCPError(INTERNAL_ERROR, "MCP_SERVER_HAS_NO_COMPOSED_SURFACE")
         return self.gateway
 
-    def _get_session(self, identity: MCPAuthenticatedIdentity) -> QoderSession:
-        project_id, revision_id = self._project_scope.get(
-            identity.scope_key,
-            (self.config.project_id, self.config.revision_id),
+    def _project_context(self, identity: MCPAuthenticatedIdentity) -> MCPProjectContext:
+        """The project this credential will be served from, or why it cannot be named.
+
+        Deliberately reads only what is already composed: the selection map, the deployment pin, and
+        the reader the transport was built with. Resolving the *connector* from here would make
+        ``auth/status`` — the cheapest protected request, and the one a diagnosis starts from — pay
+        for the whole platform, which is the laziness ``PROTECTED_METHODS`` exists to keep. Discovery
+        and invocation reach this method after ``_require_gateway``, so on those paths the bundle's
+        reader is already in place.
+        """
+
+        account_type = identity.account_type or account_type_for_roles(identity.roles)
+        return resolve_project_context(
+            selected=self._project_scope.get(identity.scope_key),
+            pinned_project_id=self.config.project_id,
+            pinned_revision_id=self.config.revision_id,
+            reader=self.project_reader,
+            tenant_id=identity.tenant_id,
+            user_id=identity.user_id,
+            project_access=self.project_access,
+            global_admin=account_type == ACCOUNT_GLOBAL_ADMIN,
         )
+
+    def _require_project_context(
+        self, identity: MCPAuthenticatedIdentity
+    ) -> MCPProjectContext:
+        """The context, or a JSON-RPC refusal that names which case this is.
+
+        An empty catalog and a named refusal are not the same answer. Before this existed a hosted
+        session with no project got ``{"tools": []}`` — the same bytes an account with no entitlement
+        gets — and a connector showing ``ready`` with zero tools gave an operator nothing to act on.
+        The code travels in the message so it survives whatever a given host shows of an error.
+        """
+
+        context = self._project_context(identity)
+        if not context.available:
+            detail = context.detail or "no project context could be resolved"
+            raise MCPError(
+                INVALID_REQUEST,
+                "{}: {}".format(context.refusal or "MCP_PROJECT_CONTEXT_UNRESOLVED", detail),
+                data={
+                    "refusal": context.refusal,
+                    "detail": detail,
+                    "membership_count": context.membership_count,
+                    "candidates": list(context.candidates),
+                    "next_step": "cubi/project_select",
+                },
+            )
+        return context
+
+    def _get_session(self, identity: MCPAuthenticatedIdentity) -> QoderSession:
+        context = self._require_project_context(identity)
         principal = GatewayPrincipal(
             subject_id=identity.user_id,
             tenant_id=identity.tenant_id,
             roles=tuple(sorted(identity.roles)),
             active_context="personal",
-            project_id=project_id,
-            revision_id=revision_id,
+            project_id=context.project_id,
+            revision_id=context.revision_id,
             # The stored account column travels with the resolved identity and is
             # never read from the request. Without it the Engineering policy would
             # treat a Pro User session as predating the column.
@@ -424,11 +525,26 @@ class MCPServer:
             project_id, revision_id = self._project_scope[identity.scope_key]
             status["project_id"] = project_id
             status["revision_id"] = revision_id
-            status["scope_source"] = "selected"
+            status["scope_source"] = CONTEXT_SOURCE_SELECTED
         else:
             status["project_id"] = self.config.project_id
             status["revision_id"] = self.config.revision_id
             status["scope_source"] = "deployment_default"
+        # Additive diagnosis, and the only place a caller can see the resolution without paying for
+        # the platform: ``context_*`` answers what ``tools/list`` would be served from, which is the
+        # question a zero-tool connector actually raises. ``project_id``/``scope_source`` above keep
+        # their old meaning — where the *config* scope came from — so an existing reader of this
+        # payload cannot be misled by a third source name appearing beside them.
+        context = self._project_context(identity)
+        status["context_source"] = context.source
+        status["context_project_id"] = context.project_id
+        status["context_revision_id"] = context.revision_id
+        if context.membership_count is not None:
+            status["membership_count"] = context.membership_count
+        if context.refusal:
+            status["context_refusal"] = context.refusal
+            status["context_detail"] = context.detail
+            status["context_candidates"] = list(context.candidates)
         return status
 
     def _handle_project_select(self, params: Any) -> dict[str, Any]:
@@ -639,6 +755,7 @@ def run_mcp_server(
     *,
     authenticator: MCPAuthenticator | None = None,
     project_access: object | None = None,
+    project_reader: object | None = None,
     identity_connector: Callable[[], Mapping[str, Any]] | None = None,
     stdin: IO[bytes] | None = None,
     stdout: IO[bytes] | None = None,
@@ -646,10 +763,11 @@ def run_mcp_server(
     """Run the MCP server loop reading from stdin and writing to stdout.
 
     The stdio entry point passes a zero-argument ``connector`` so the handshake answers
-    before the platform is imported and composed, and the cheaper ``identity_connector``
-    beside it so a refusal is answered without the platform either; an in-process caller
-    passes the built ``UniversalCapabilityGateway`` it already holds and nothing about its
-    behaviour moves.
+    before the platform is imported and composed, and the cheaper ``identity_connector`` beside it
+    so a refusal is answered without the platform either; an in-process caller passes the built
+    ``UniversalCapabilityGateway`` it already holds and nothing about its behaviour moves.
+    ``project_reader`` belongs to that same in-process caller: a connector owns its own reader in the
+    bundle, exactly as it owns its own grant service.
     """
 
     in_stream = stdin or sys.stdin.buffer
@@ -657,9 +775,10 @@ def run_mcp_server(
     if isinstance(connector_or_gateway, UniversalCapabilityGateway):
         server = MCPServer(
             gateway=connector_or_gateway,
-            config=config or MCPServerConfig(),
+            config=config or build_server_config(),
             authenticator=authenticator,
             project_access=project_access,
+            project_reader=project_reader,
         )
     else:
         # A connector owns the whole bundle, so nothing passed alongside it is honoured:
@@ -671,7 +790,7 @@ def run_mcp_server(
         server = MCPServer(
             connector=connector_or_gateway,
             identity_connector=identity_connector,
-            config=config or MCPServerConfig(),
+            config=config or build_server_config(),
         )
 
     while True:
@@ -688,5 +807,6 @@ __all__ = [
     "MCPServer",
     "MCPServerConfig",
     "MCPError",
+    "build_server_config",
     "run_mcp_server",
 ]
