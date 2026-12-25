@@ -17,6 +17,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
+import { reclaimStaleTempProfiles, removeTempProfile, stopChromeTree } from "./witness-teardown.mjs";
 
 const webRoot = fileURLToPath(new URL("..", import.meta.url));
 const baseUrl = (process.env.CUBI_PREVIEW_URL ?? "").replace(/\/+$/, "");
@@ -117,8 +118,27 @@ class Cdp {
   }
 }
 
+/**
+ * Boot a throwaway Chrome for this run.
+ *
+ * Every failure between the mkdtemp and a live CDP target has to retire the profile it made, because the
+ * caller never learns the path when the promise rejects. `started` carries the child back out so the
+ * failure path can tree-kill it before deleting; see e2e/witness-teardown.mjs for why a bare kill is not
+ * enough on Windows.
+ */
 async function launchChrome() {
   const userDataDir = mkdtempSync(join(tmpdir(), "cubi-preview-e2e-"));
+  const started = { child: null };
+  try {
+    return await bootChrome(userDataDir, started);
+  } catch (error) {
+    await stopChromeTree(started.child);
+    removeTempProfile(userDataDir, { log: (line) => process.stderr.write(`${line}\n`) });
+    throw error;
+  }
+}
+
+async function bootChrome(userDataDir, started) {
   const child = spawn(
     findChrome(),
     [
@@ -136,6 +156,7 @@ async function launchChrome() {
     ],
     { stdio: ["ignore", "ignore", "pipe"] },
   );
+  started.child = child;
   let stderr = "";
   child.stderr.on("data", (chunk) => {
     stderr += chunk.toString();
@@ -167,7 +188,7 @@ async function launchChrome() {
     if (!target) await sleep(100);
   }
   assert(target?.webSocketDebuggerUrl, "chrome page target");
-  return { child, cdp: await Cdp.connect(target.webSocketDebuggerUrl) };
+  return { child, userDataDir, cdp: await Cdp.connect(target.webSocketDebuggerUrl) };
 }
 
 class Page {
@@ -252,6 +273,9 @@ class Page {
 }
 
 async function main() {
+  // Runs interrupted from the agent side never reach a finally block, so a run also clears the scratch its
+  // predecessors left behind. Six hours of quiet is the cutoff, and only the two cubi-preview-* families.
+  reclaimStaleTempProfiles({ log: (line) => process.stderr.write(`${line}\n`) });
   const chrome = await launchChrome();
   let failure = null;
   try {
@@ -578,7 +602,15 @@ async function main() {
     failure = error;
     ERRORS.push(error.message);
   } finally {
-    chrome.child.kill("SIGTERM");
+    // This used to be `chrome.child.kill("SIGTERM")` and nothing else: the profile directory survived every
+    // run, green or red, and renderer children kept their handles on it, so even a delete attempt would fail.
+    try {
+      chrome.cdp?.socket?.close();
+    } catch {
+      // Already closed.
+    }
+    await stopChromeTree(chrome.child);
+    removeTempProfile(chrome.userDataDir, { log: (line) => process.stderr.write(`${line}\n`) });
   }
 
   const report = {
