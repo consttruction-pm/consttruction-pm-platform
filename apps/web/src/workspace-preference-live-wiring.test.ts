@@ -7,7 +7,7 @@
  * `syncPreferenceSamples`, and `bindHost`'s change and input listeners reached that path for controls
  * named `formats.*` - the tabs that existed when the repaint was written. The mail and application
  * controls are named `userPrefs.*`, so the panel froze at its opening state the moment the walk typed
- * into it, and `adm004o-user-prefs-email-wizard-startup-v26.mjs:759` timed out waiting for server fields
+ * into it, and `adm004o-user-prefs-email-wizard-startup-v26.mjs:808` timed out waiting for server fields
  * that the product believed it had opened (CI run 51686401799, `WAIT_TIMEOUT: the server fields opening
  * under an SMTP protocol`). That cite moves whenever the harness grows a leg, so the last test below reads the
  * phrase out of this header and demands to find it at the line this header names - a stale anchor fails the suite

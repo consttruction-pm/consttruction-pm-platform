@@ -2584,3 +2584,53 @@ test("ADM-004o classifies a write by its path and derives its census", () => {
   if (!doubleBooked) throw new Error("a press booked twice slipped past the ownership rule, so the census total means nothing");
 });
 
+// The third dispatch's finding, on the same walk. Scenario 05 reached the tab strip and asked it for Resources
+// with `page.click('[data-window-tab="resources"]')`, and the strip answered nothing: a tab is painted per window
+// the persisted set already holds, and no leg of this walk had opened one (run 51710082632, `click target not
+// found: [data-window-tab="resources"]`). Reaching for a tab is a claim about state; opening a window is an act.
+// So the walk gets the act, by whichever route the served shell offers, and ends on the shell's own marker.
+test("ADM-004o opens a window instead of reaching for that window's tab", () => {
+  if (!/^async function openResourcesWindow\(page\) \{$/m.test(adm004oWitness)) {
+    throw new Error("the walk no longer has a route to the resources window, so scenario 05 is back to assuming one");
+  }
+  if (/await page\.click\(['"`]\[data-window-tab=/.test(adm004oWitness)) {
+    throw new Error("the walk clicks a window tab it never opened - the strip paints a tab only for a window already in the set");
+  }
+  if (!/^      await openResourcesWindow\(page\);$/m.test(adm004oWitness)) {
+    throw new Error("scenario 05 no longer travels the route to the resources window");
+  }
+  const helper = adm004oWitness.split("async function openResourcesWindow(page) {")[1] ?? "";
+  const body = helper.slice(0, helper.indexOf("\n}\n"));
+  if (!body) throw new Error("the resources route is not the block-shaped function this rule reads");
+  // Two routes, because the shell offers two: the rail tab when the window is open, the menu row when it is not.
+  for (const seam of ['[data-window-open="resources"]', '[data-desktop-item="org.resources"]',
+                      '[data-desktop-menu="organization"]']) {
+    if (!body.includes(seam)) {
+      throw new Error(`the resources route lost ${seam}, so a boot without the window has no way to open it`);
+    }
+  }
+  // And the route ends on the product's statement rather than on elapsed time.
+  if (!body.includes('document.querySelector(".cp-workspace")?.dataset.activeMenu === "resources"')) {
+    throw new Error("the resources route stops at a sleep instead of waiting for the shell to name the active window");
+  }
+  // Both readings of the strip stay reads: the walk may report which tabs are painted, it may not lean on them.
+  if ((adm004oWitness.match(/document\.querySelector\('\[data-window-tab="resources"\]'\)/g) || []).length !== 1) {
+    throw new Error("the scenario 06 boot probe no longer reads the tab it claims to read, so the startup-window claim is unanchored");
+  }
+  // Negative controls: the two shapes that cost the dispatch, each tripping its own rule.
+  const bareClick = adm004oWitness.replace("      await openResourcesWindow(page);",
+    "      await page.click('[data-window-tab=\"resources\"]');");
+  if (bareClick === adm004oWitness) throw new Error("the planted bare click no longer matches a line the walk has");
+  if (!/await page\.click\(['"`]\[data-window-tab=/.test(bareClick)) {
+    throw new Error("the planted bare click slipped past the route rule");
+  }
+  const menuless = adm004oWitness.replace('const items = [...document.querySelectorAll(\'[data-desktop-item="org.resources"]\')];',
+    "const items = [];");
+  if (menuless === adm004oWitness) throw new Error("the planted menuless route no longer matches a line the walk has");
+  const mutantBody = (menuless.split("async function openResourcesWindow(page) {")[1] ?? "").slice(0,
+    (menuless.split("async function openResourcesWindow(page) {")[1] ?? "").indexOf("\n}\n"));
+  if (mutantBody.includes('[data-desktop-item="org.resources"]')) {
+    throw new Error("the planted menuless route still names the menu row, so it falsifies nothing");
+  }
+});
+

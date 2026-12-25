@@ -56,6 +56,11 @@
  *     not "scenarios 01-04 issue no request", which the served tree falsifies, but the shape that is both
  *     true and breakable: one publish per accepted press and none per refusal, counted in the artifact as
  *     `layoutPublishes` against `acceptedPresses` rather than asserted empty.
+ *   - the Resources window is opened rather than assumed, which is the third dispatch's failure: the walk
+ *     clicked `[data-window-tab="resources"]` outright, and a strip paints a tab only for a window the
+ *     persisted set already holds (workspace-desktop-shell.ts:2500), nothing at all while the workspace is
+ *     tiled (:2495). `openResourcesWindow` drives the tab when it is painted and the Organization > Resources
+ *     menu row when it is not, then waits for the shell's own active-window marker.
  *   - the OK press is parsed by the shell before the dialog is allowed to close
  *     (workspace-desktop-shell.ts:4531-4534), and that press refuses out loud: a refusal or an error writes
  *     the notice and returns without storing (:4557-4563), so a refusal is observable as "the dialog is
@@ -500,6 +505,50 @@ async function closeUserPreferences(page) {
     return Boolean(dialog && !dialog.open);
   })()`);
   await sleep(250);
+}
+
+/**
+ * Reach the Resources window the way the shell offers it, rather than reaching for a control the walk never
+ * opened. A tab strip paints one tab per `state.openWindows` (workspace-desktop-shell.ts:2500) and paints
+ * nothing at all while the workspace is tiled (:2495), so `[data-window-tab="resources"]` is a claim about the
+ * persisted window set, not a handle every boot has: the third dispatch died exactly there, at scenario 05's
+ * `click target not found` (CI run 51710082632). Both routes end at the shell's own marker, so the walk waits
+ * for the product to say the window is active instead of for a moment to pass.
+ */
+async function openResourcesWindow(page) {
+  const viaTab = await page.evaluate(`(() => {
+    const tab = document.querySelector('[data-window-open="resources"]');
+    if (!tab || !tab.getClientRects().length) return false;
+    tab.click();
+    return true;
+  })()`);
+  if (!viaTab) {
+    const menu = await page.evaluate(`(() => {
+      const trigger = document.querySelector('[data-desktop-menu="organization"]');
+      if (!trigger) return false;
+      if (trigger.getAttribute("aria-expanded") !== "true") trigger.click();
+      return true;
+    })()`);
+    assert(menu, "the served shell offers no Organization menu");
+    await sleep(250);
+    let clicked = false;
+    for (let attempt = 0; attempt < 12 && !clicked; attempt += 1) {
+      clicked = await page.evaluate(`(() => {
+        const items = [...document.querySelectorAll('[data-desktop-item="org.resources"]')];
+        const item = items.find((element) => !element.disabled && element.getClientRects().length);
+        if (!item) return false;
+        item.click();
+        return true;
+      })()`);
+      if (!clicked) await sleep(200);
+    }
+    assert(clicked, "Organization > Resources is missing, hidden or disabled");
+  }
+  await page.waitFor(
+    `document.querySelector(".cp-workspace")?.dataset.activeMenu === "resources"`,
+    "the resources window becoming active", 20000,
+  );
+  await sleep(600);
 }
 
 /** Read the E-mail panel as it is painted right now, including what it does not paint. */
@@ -1137,7 +1186,7 @@ async function main() {
         `the create carried the register: ${JSON.stringify(registerCarryingWrites())}`);
       await capture(page, "05b-guided-activity-created-through-one-write");
 
-      await page.click('[data-window-tab="resources"]');
+      await openResourcesWindow(page);
       await page.waitFor('Boolean(document.querySelector("[data-resource-action=\\"new\\"]"))', "the resources window", 60000);
       await sleep(600);
       await page.click("[data-resource-action=\"new\"]");
