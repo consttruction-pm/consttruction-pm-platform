@@ -1,7 +1,7 @@
 """Every witness harness the CI can run must have a row in the e2e register.
 
 Measured on `803dbd60a` while closing PUB-001w: `apps/web/e2e/` carried 127 files matching the pattern the
-witness workflow itself discovers harnesses with (`.github/workflows/line5-browser-witness.yml:124` filters
+witness workflow itself discovers harnesses with (`.github/workflows/line5-browser-witness.yml:159` filters
 `apps/web/e2e/*-v26.mjs`), while `docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv` carried 84 rows. 45 of
 those files have no row at all, and two rows name a file the pattern does not match. Neither direction is
 cosmetic: the register is what the next reader trusts as "what has been witnessed", and PUB-001 sat at
@@ -234,8 +234,8 @@ HEADER = [
 ]
 
 # Harnesses whose own source writes its witness report into a directory that is not its file name. The
-# witness workflow judges `apps/web/e2e/artifacts/<harness>` (`.github/workflows/line5-browser-witness.yml:305`
-# passes exactly that path with `base="${{ matrix.harness }}%.mjs"`), so for either name here the browser may run
+# witness workflow judges `apps/web/e2e/artifacts/<harness>` (`.github/workflows/line5-browser-witness.yml:376`
+# passes exactly that path with `base="${{ matrix.harness }}"` then `base="${base%.mjs}"` on the next line), so for either name here the browser may run
 # perfectly and the run still ends `VERDICT refused reason=no_evidence_json`: measured on run 51046911795 for
 # help-online-preference-v26, whose gate step printed `no_evidence_json path=apps/web/e2e/artifacts/help-online-preference-v26`
 # on top of an artifact holding 6 scenarios, 6 pass, `status=passed` and no noise, because the file wrote to
