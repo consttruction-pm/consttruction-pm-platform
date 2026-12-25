@@ -429,7 +429,7 @@ def test_the_cli_hands_both_factories_and_shares_one_identity_bundle():
 
     Run in a subprocess against a real SQLite file: the point is object identity between the
     bundles, which no in-process double can show, plus the census contract that the gateway
-    bundle still returns exactly the four keys ``MCPServer`` reads.
+    bundle still returns exactly the five keys ``MCPServer`` reads.
     """
 
     code = (
@@ -460,7 +460,13 @@ def test_the_cli_hands_both_factories_and_shares_one_identity_bundle():
 
     assert facts["identity_keys"] == ["authenticator", "config", "connection", "database_path"], facts
     assert facts["gateway_in_identity"] is False, "the cheap bundle carries the platform again"
-    assert facts["bundle_keys"] == ["authenticator", "config", "gateway", "project_access"], facts
+    assert facts["bundle_keys"] == [
+        "authenticator",
+        "config",
+        "gateway",
+        "project_access",
+        "project_reader",
+    ], facts
     assert facts["same_authenticator"] is True, "the gateway rebuilt identity beside the refused one"
     assert facts["same_config"] is True
     assert facts["store_opened_by_identity"] is True, "the identity bundle never opened the engineer's file"

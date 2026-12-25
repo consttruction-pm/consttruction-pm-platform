@@ -1767,6 +1767,10 @@ def build_project_lifecycle_wsgi_app(
     # gateway there is no /api/mcp at all rather than one that refuses every request.
     mcp_gateway: object | None = None,
     mcp_project_access: object | None = None,
+    # The hosted connector needs the deployment's own project repository, not a name from the
+    # request: it is what lets a session with no pin be resolved from the membership rows the
+    # product's project list already reads. Absent it, such a session is refused by name.
+    mcp_project_reader: object | None = None,
 ) -> ProjectLifecycleWsgiApp:
     """Compose the production-facing lifecycle WSGI seam.
 
@@ -2278,6 +2282,10 @@ def build_project_lifecycle_wsgi_app(
             gateway=mcp_gateway,
             authenticator=MCPAuthenticator(identity_service, oauth_service=oauth_service),
             project_access=mcp_project_access,
+            # No config is passed on purpose. This transport has no environment-supplied pin, so the
+            # project a session is served from is its own selection or its own membership row, read
+            # through the repository below - never a default invented to make a filter pass.
+            project_reader=mcp_project_reader,
             # The issuer is the deployment's public origin, which is what lets the
             # transport answer RFC 9728 discovery and point its 401 challenge at that
             # document. Without it a connector would have to be told the endpoints.
