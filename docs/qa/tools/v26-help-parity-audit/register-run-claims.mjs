@@ -18,7 +18,8 @@
  *
  * Three modes:
  *   --check   judge the register against a captured run map (default, offline, deterministic)
- *   --fetch   write that map from the Actions API (needs GITHUB_TOKEN or `gh`)
+ *   --fetch   write that map from the Actions API (needs GITHUB_TOKEN or `gh`); `--fetch=<path>` overrides the
+ *             tracked map, which is what a bare `--fetch` refreshes since HS-022
  *   --control plant one falsification per claim and refuse if any claim cannot fail
  *
  * The claims are in `PROBLEMS`. A row that cites no run at all is not a problem: 48 rows were booked before the
@@ -438,12 +439,26 @@ async function main() {
   const rows = readTsv(String(arg("register", REGISTER)));
   const ids = [...new Set(rows.map(rowClaims).flatMap((c) => c.cited))].sort();
   const outFile = arg("fetch");
-  if (outFile) {
+  // A bare `--fetch` handed the parser's boolean back, so the tool wrote a file named `true` in the current directory
+  // and left the pinned map untouched - a refetch that looked like it ran. Measured 2026-12-24 while HS-022 pinned
+  // its leg. `--check` already defaults to the tracked map, so `--fetch` now refreshes that same file.
+  const target = outFile === true ? String(RUN_MAP) : outFile;
+  if (target) {
     const ownerRepo = String(arg("repo", "consttruction-pm/consttruction-pm-platform"));
     process.stderr.write(`fetching ${ids.length} distinct runs from ${ownerRepo}\n`);
     const map = await fetchRuns(ids, ownerRepo);
-    writeFileSync(String(outFile), JSON.stringify({ captured_at: new Date().toISOString(), owner_repo: ownerRepo, runs: map }, null, 2));
-    process.stderr.write(`wrote ${String(outFile)}\n`);
+    // Every run the API could not be read for comes back as `status: "error"`, and `--check` judges a row against
+    // whatever the file says. Measured 2026-12-24 while HS-022 pinned its leg: the fetch ran through a TLS outage,
+    // 115 of 119 entries were written as transport errors, and the gate then refused 89 rows for a register defect
+    // that lived in the network. A pin is a claim, so a fetch that could not read the API is refused here rather than
+    // committed as fact; `CUBI_GATE_FETCH_ALLOW_ERRORS=1` writes the map anyway for a reader who wants the census.
+    const errored = Object.values(map).filter((r) => r.status === "error").length;
+    if (errored && !process.env.CUBI_GATE_FETCH_ALLOW_ERRORS) {
+      process.stderr.write(`FETCH ABORTED: ${errored} of ${ids.length} runs unreadable - ${String(target)} left as it was; retry when the API is reachable (or CUBI_GATE_FETCH_ALLOW_ERRORS=1)\n`);
+      process.exit(2);
+    }
+    writeFileSync(String(target), JSON.stringify({ captured_at: new Date().toISOString(), owner_repo: ownerRepo, runs: map }, null, 2));
+    process.stderr.write(`wrote ${String(target)}\n`);
     return;
   }
   const runFile = String(arg("runs", RUN_MAP));

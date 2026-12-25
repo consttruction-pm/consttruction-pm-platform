@@ -28,6 +28,11 @@
  * Usage:
  *   node docs/qa/tools/v26-help-parity-audit/build-help-coverage-matrix.mjs          # write both files
  *   node docs/qa/tools/v26-help-parity-audit/build-help-coverage-matrix.mjs --check  # fail on drift
+ *
+ * COV-03: an argument this file does not know is refused with exit 2 before an input is read. Before that
+ * guard, `--checkk` fell through to the write path and reported success - the same trap CB-65a booked for
+ * build-key-matrix.mjs and tests/test_toolbar_parity_check.py booked for the sibling parity tool, and it made
+ * a mistyped check indistinguishable from a passing one while it rewrote the ledger it was meant to audit.
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -44,6 +49,14 @@ const TOPICS = join(HERE, "help-topic-verdicts.tsv");
 const OUT_TSV = join(HERE, "help-coverage-matrix.tsv");
 const OUT_MD = join(REPO, "docs/qa/CUBI_V26_HELP_COVERAGE_MATRIX_2026-12-02.md");
 const CHECK = process.argv.includes("--check");
+const KNOWN_FLAGS = new Set(["--check"]);
+const unknownFlags = process.argv.slice(2).filter((flag) => !KNOWN_FLAGS.has(flag));
+if (unknownFlags.length) {
+  console.error(
+    `unknown arguments: ${unknownFlags.join(" ")} - expected --check or no argument at all`,
+  );
+  process.exit(2);
+}
 const NL = String.fromCharCode(10);
 const TAB = String.fromCharCode(9);
 

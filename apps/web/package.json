@@ -14,7 +14,7 @@
     "test:e2e:assistant": "npm run build && node e2e/assistant-native-witness.mjs",
     "test:e2e:assistant:fallback": "npm run build && node e2e/assistant-native-witness.mjs --fallback",
     "typecheck": "tsc --noEmit",
-    "test": "tsc -p tsconfig.test.json && tsx --test src/*.test.ts && node --test preview-server.test.mjs && node --test identity-bridge.test.mjs && node --test identity-source.test.mjs && node --test e2e/harness-selectors.test.mjs && node --test e2e/witness-control.test.mjs && node --test e2e/witness-boot.test.mjs && node --test e2e/ram-instrument.test.mjs && node --test e2e/nav-flyout.test.mjs",
+    "test": "tsc -p tsconfig.test.json && tsx --test src/*.test.ts && node --test preview-server.test.mjs && node --test identity-bridge.test.mjs && node --test identity-source.test.mjs && node --test e2e/harness-selectors.test.mjs && node --test e2e/witness-control.test.mjs && node --test e2e/witness-boot.test.mjs && node --test e2e/ram-instrument.test.mjs && node --test e2e/nav-flyout.test.mjs && node --test e2e/witness-teardown.test.mjs",
     "traceability:render": "node scripts/render-traceability.mjs",
     "capabilities:generate": "node scripts/generate-capability-catalog.mjs",
     "assistant:generate": "node scripts/generate-assistant-registries.mjs",
