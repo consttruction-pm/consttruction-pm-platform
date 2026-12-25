@@ -47,15 +47,15 @@
  *     `writeUserPreferences` plus a re-render (main.ts:6452-6456) and issues no request, which is why the
  *     wire census of scenarios 01-04 is expected to be empty rather than merely small.
  *   - the OK press is parsed by the shell before the dialog is allowed to close
- *     (workspace-desktop-shell.ts:4494-4497), and that press refuses out loud: a refusal or an error writes
- *     the notice and returns without storing (:4520-4528), so a refusal is observable as "the dialog is
+ *     (workspace-desktop-shell.ts:4531-4534), and that press refuses out loud: a refusal or an error writes
+ *     the notice and returns without storing (:4557-4563), so a refusal is observable as "the dialog is
  *     still open and the record did not move". An accepted press is the opposite shape and has to be: the
- *     route closes the dialog at :4533 *before* it calls the store at :4534, because `onUserPreferences`
+ *     route closes the dialog at :4570 *before* it calls the store at :4571, because `onUserPreferences`
  *     re-renders the shell and `renderDesktopShell` re-opens whatever dialog was open when it started
- *     (:3004-3006). Closing after that hand-off releases a node the render had already replaced, which is
+ *     (:3041-3043). Closing after that hand-off releases a node the render had already replaced, which is
  *     how the second dispatch of this walk found an accepted save leaving a standing dialog behind.
- *   - `parseUserPreferencesForm` only judges names inside its own namespace (workspace-user-preferences.ts:
- *     335-338) — the Password tab's three `accountPassword.*` entries belong to another contract and are
+ *   - `parseUserPreferencesForm` only judges names inside its own namespace (workspace-user-preferences.ts:335-338)
+ *     — the Password tab's three `accountPassword.*` entries belong to another contract and are
  *     `disabled` until its own button is pressed (account-password.ts:455), so they are not in a plain
  *     payload at all. The planted mutant is named `userPrefs.mail.password`, which is the shape a future
  *     panel would actually use.
@@ -64,7 +64,7 @@
  *     (workspace-user-preferences.ts MAIL_SECURITY_PORTS: none 25, ssl 465, tls 587). Both halves are read
  *     off the live controls, not off the module. That panel is reached only through `syncPreferenceSamples`
  *     (workspace-dialogs.ts:1526, which calls it at :1546), and the shell calls that for a control whose
- *     name is on its live list (workspace-desktop-shell.ts:4358 on change, :4452 on input) - the first
+ *     name is on its live list (workspace-desktop-shell.ts:4395 on change, :4489 on input) - the first
  *     dispatch of this walk found the list named `formats.*` alone, which made every rule above true at
  *     dialog open and false after one keystroke, so the legs below read the panel after typing rather than
  *     only after a reopen.
@@ -187,6 +187,19 @@ function log(message) {
 
 function assert(condition, message) {
   if (!condition) throw new Error(`ASSERTION_FAILED: ${message}`);
+}
+
+/**
+ * Two name lists compared as sets, with the difference printed on the side it fell.
+ *
+ * Scenario 03 needs the mismatch to be legible in the artifact: `the payload is wrong` sends the next reader
+ * back to the harness, while `only the payload has [...]` says which side moved.
+ */
+function nameDiff(left, right) {
+  const l = [...new Set(left)], r = [...new Set(right)];
+  const onlyLeft = l.filter((name) => !r.includes(name));
+  const onlyRight = r.filter((name) => !l.includes(name));
+  return onlyLeft.length || onlyRight.length ? { onlyLeft, onlyRight } : null;
 }
 
 function record(id, name, status, details = {}) {
@@ -727,22 +740,22 @@ async function main() {
       const controls = await formControls(page);
       const declared = [...DECLARED_PREF_NAMES].sort();
       const onForm = [...new Set(controls.map((control) => control.name))].sort();
-      // The form and the module have to agree about which names exist. This is the claim the remembered twelve
+      // The form and the module have to agree about which names exist. This is the claim the remembered count
       // was standing in for, stated on both sides so it cannot drift into a constant.
-      assert.deepEqual(onForm, declared,
-        `the served form and the register's declared list disagree: only the form has `
-        + `${JSON.stringify(onForm.filter((n) => !declared.includes(n)))}, only the list has `
-        + `${JSON.stringify(declared.filter((n) => !onForm.includes(n)))}`);
+      assert(!nameDiff(onForm, declared),
+        `the served form and the register's declared list disagree: ${JSON.stringify(nameDiff(onForm, declared))}`);
       await pressOk(page);
       const presses = await submits(page);
       const last = presses.at(-1);
       assert(last && last.submitter === "ok", `the OK press was not observed: ${JSON.stringify(presses.map((p) => p.submitter))}`);
       const sent = last.names.filter((name) => name.startsWith("userPrefs.")).sort();
       const canSend = controls.filter((control) => control.submittable).map((control) => control.name).sort();
-      assert.deepEqual(sent, canSend,
-        `the payload did not carry what the form can send: only the payload has `
-        + `${JSON.stringify(sent.filter((n) => !canSend.includes(n)))}, only the form has `
-        + `${JSON.stringify(canSend.filter((n) => !sent.includes(n)))}`);
+      // A name on the payload twice would be deduped away by the set comparison below, and it is exactly the
+      // shape a duplicated control or a shadowed field would produce, so it is refused on its own terms first.
+      assert(new Set(sent).size === sent.length,
+        `the payload repeated a register name: ${JSON.stringify(sent.filter((n, i) => sent.indexOf(n) !== i))}`);
+      assert(!nameDiff(sent, canSend),
+        `the payload did not carry what the form can send: ${JSON.stringify(nameDiff(sent, canSend))}`);
       // A box that is not on the payload is still a preference the record answers for, and it answers "off".
       const unchecked = controls.filter((control) => control.type === "checkbox" && !control.checked);
       assert(unchecked.length > 0, `the form offered no unchecked box, so this leg proves nothing about one: `

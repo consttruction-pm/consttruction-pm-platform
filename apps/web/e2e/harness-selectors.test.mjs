@@ -2445,3 +2445,48 @@ test("row 96's press seam and the tab-mirror scoping are still the shipped ones"
     throw new Error("the delete diagnosis no longer reads the panel's busy flag off the painted Add button");
   }
 });
+
+// ADM-004o's own driver contract. The walk burns a CI dispatch on any leg that throws before it decides,
+// so these shapes are checked on the tree rather than in a browser.
+const adm004oPath = join(webRoot, "e2e", "adm004o-user-prefs-email-wizard-startup-v26.mjs");
+const adm004oWitness = readFileSync(adm004oPath, "utf8").replace(/\r\n/g, "\n");
+const userPrefsSource = readFileSync(join(webRoot, "src", "workspace-user-preferences.ts"), "utf8").replace(/\r\n/g, "\n");
+
+test("ADM-004o's walk calls the assert it defines, on the lists it derives", () => {
+  // The harness ships its own two-argument predicate. A node:assert member call on it does not fail an
+  // assertion - it throws TypeError inside the leg, which the report then books against the product.
+  if (!/^function assert\(condition, message\) \{$/m.test(adm004oWitness)) {
+    throw new Error("the walk no longer defines assert(condition, message), so the member-call census below proves nothing");
+  }
+  const census = (text) => [...new Set(text.match(/[^A-Za-z0-9_$.]assert\.[A-Za-z]+/g) || [])];
+  const memberCalls = census(adm004oWitness);
+  if (memberCalls.length) {
+    throw new Error(`${memberCalls.join(", ")} is a node:assert call on a two-argument predicate, so the leg throws`
+      + " TypeError instead of deciding - which is how run 51697010928 lost scenario 03");
+  }
+  // Negative control: the census has to see the very call that failed, not just claim to forbid it.
+  const planted = adm004oWitness.replace("assert(!nameDiff(onForm, declared),", "assert.deepEqual(onForm, declared,");
+  if (planted === adm004oWitness) throw new Error("the mutation control no longer matches a line the walk asserts on");
+  if (!census(planted).length) throw new Error("the planted node:assert call slipped past the census");
+  // The payload claim is derived from two live sources, so both seams must still be there to derive from.
+  const marker = "USER_PREFERENCE_FIELD_NAMES: readonly string[] = [";
+  if (!userPrefsSource.includes(marker)) {
+    throw new Error("workspace-user-preferences.ts no longer declares the name list the walk compares the form against");
+  }
+  if (!(userPrefsSource.split(marker)[1] || "").includes("];")) {
+    throw new Error("the declared name list is not a closed bracketed literal, so the harness's own reader would throw");
+  }
+  // The harness names the list inside a regex, so the seam asked for here is the identifier alone. Requiring the
+  // product's plain spelling would test the product file twice and never prove the walk still reads it.
+  for (const seam of ["const DECLARED_PREF_NAMES = (() => {", "USER_PREFERENCE_FIELD_NAMES",
+                      "async function formControls(page)", "submittable: !control.disabled"]) {
+    if (!adm004oWitness.includes(seam)) {
+      throw new Error(`the walk lost the derivation seam ${seam}, so scenario 03 is back to asserting a remembered count`);
+    }
+  }
+  // The submission rule the leg leans on is the product's own, stated where the product states it.
+  if (!userPrefsSource.includes("An unchecked HTML checkbox sends nothing at all")) {
+    throw new Error("the register no longer documents the submission rule the payload comparison is built on");
+  }
+});
+
