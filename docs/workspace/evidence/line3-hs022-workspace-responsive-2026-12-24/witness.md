@@ -265,6 +265,13 @@ While that fix was being committed, main moved twice, and this branch takes both
   `workspace-responsive-v26:VERIFIED` inside the derived shell/windows/laystate area strings, and the matrix md is
   byte-identical. `tests/test_help_coverage_matrix_check.py` + `tests/test_matrix_row_shape.py`: **12 passed in
   12.56s** on the merged tree.
+* `#2823` (row 95 re-scored from CI run 51695123792, with a census pin guarding its count) landed as `8b3ecf29e`;
+  merged as `a961c8d83`. The register and the sync auto-merged (its sync change is comment-only); the run map
+  conflicted once more and took the same procedure - re-fetched against the merged register, now **124 runs**
+  (`51695123792` completed|success joins), `--check` reading 139 rows, 129 citations, 0 rows refusing. The kinds
+  pin re-resolved; the coverage ledger regenerated and came back **byte-identical** (global-change's row appears
+  in no derived cell). Row 79 re-booked `(no byte change)`; `CONTROL PASS: all 11 planted falsifications were
+  refused`, exit 0.
 
 Re-measured on the merged head:
 
@@ -274,7 +281,7 @@ scenario-register-row-sync.mjs … --only=workspace-responsive-v26 --apply
 CB53_SYNC_CONTROL=1 … --head=000…000 --only=workspace-responsive-v26
   CONTROL PASS: all 11 planted falsifications were refused   (exit 0)
 register-run-claims.mjs --check
-  register 139 rows, 128 citations, 123 distinct runs, 44 rows cite no run, 0 cited runs absent from the map
+  register 139 rows, 129 citations, 124 distinct runs, 44 rows cite no run, 0 cited runs absent from the map
   14 claims, 0 rows refusing
   evidence 47 non-CI rows, 0 relocate, 23 resolve as written, 1 cite a directory, 23 phrase-only against a baseline
   of 23, 0 unresolvable, 0 ambiguous
@@ -282,18 +289,17 @@ CI=true py -3.13 -X utf8 -m pytest tests/test_help_coverage_matrix_check.py test
   12 passed in 12.56s      (build-help-coverage-matrix.mjs --check: the regenerated ledger follows this register)
 ```
 
-The tally census was counted again with the same script as the first merge - re-validated first against
-`d62dd47cb`, where it reproduces the recorded 138 rows / 135 cells / **18** contradictions / 3 prose / 91 CI rows -
-and then on both sides of the second merge: `origin/main` (`79a1e9198`, after #2816) carries **139** rows, 136
-`A+B-C` cells, **19** contradictions, 3 prose cells and 91 CI rows; this head carries 139 rows, 136 cells, **18**
-contradictions, 3 prose cells and 92 CI rows. #2816's `page-setup-v26` row is consistent on both sides (19+0-19
-against columns 19 / 0), so the deltas stay exactly this unit's own: one contradiction settled, one CI row gained.
+The tally census was counted with the same script as the first merge - re-validated first against `d62dd47cb`,
+where it reproduces the recorded 138 rows / 135 cells / **18** contradictions / 3 prose / 91 CI rows - and then on
+both sides of the merge round: `origin/main` (`8b3ecf29e`, after #2816 + #2823) carries **139** rows, 136 `A+B-C`
+cells, **19** contradictions, 3 prose cells and 91 CI rows; this head carries 139 rows, 136 cells, **18**
+contradictions, 3 prose cells and 92 CI rows. #2816's `page-setup-v26` row and #2823's re-scored `global-change-
+v26` row are consistent on both sides, so the deltas stay exactly this unit's own: one contradiction settled, one
+CI row gained.
 
-The two full local legs were measured on the tree with #2816 and #2818 merged (`9b07519f1` plus this witness text):
-py3.13 seven suites **74 passed in 376.34s**, py3.11 four suites **25 passed in 274.44s**. #2822's three files
-(`build-help-coverage-matrix.mjs`, `help-coverage-matrix.tsv`, `tests/test_help_coverage_matrix_check.py`) are
-disjoint from both suite sets, and its own check plus the matrix-shape gate run green on the final tree (12 passed,
-above).
+The two full local legs were measured on the final merged tree (`a961c8d83` plus this witness text): py3.13
+eight suites **79 passed in 297.40s** (the seven-suite set plus `test_help_coverage_matrix_check.py`), py3.11
+four suites **25 passed in 234.51s**.
 
 ## What this does not claim
 
