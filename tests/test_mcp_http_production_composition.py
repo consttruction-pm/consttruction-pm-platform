@@ -18,6 +18,7 @@ PostgreSQL Preview. That distinction is carried into the mission report.
 """
 from __future__ import annotations
 
+import io
 import json
 import sqlite3
 from datetime import datetime, timedelta, timezone
@@ -42,6 +43,8 @@ from construction_pm.form_builder_api import FormBuilderAPI
 from construction_pm.form_builder_repository import SQLiteFormBuilderRepository
 from construction_pm.gateway_audit_sqlite import SQLiteGatewayAuditSink
 from construction_pm.gateway_engineering_authorization import EngineeringGatewayAuthorizer
+from construction_pm.mcp_authentication import MCPAuthenticator
+from construction_pm.mcp_server import build_server_config, run_mcp_server
 from construction_pm.ai_gateway import CapabilityRegistry, UniversalCapabilityGateway
 from construction_pm.http.mcp_http_routes import (
     MCP_ENDPOINT,
@@ -76,7 +79,9 @@ from construction_pm.schedule_input_snapshot_repository import (
 
 TENANT = "t-1"
 PROJECT = "project-1"
+OTHER_PROJECT = "project-2"
 USER = "u-1"
+OTHER_USER = "u-2"
 PASSWORD = "correct-horse-battery-staple"
 ORIGIN = "https://cubi.test"
 CLIENT_ID = "qoder-cloud-client"
@@ -118,13 +123,39 @@ class _Sessions:
 
 
 class _Projects:
+    """The deployment's project repository - the read the product's own project list performs.
+
+    Two surfaces, one source: the browser's ``/api/projects`` and the connector's project context
+    both come from these rows, so a test that wants an account with no membership, or with several,
+    changes the rows rather than the resolution. ``revision`` on each row is that project's data
+    version, which is what the resolved context carries.
+    """
+
+    def __init__(self, rows: dict[str, tuple[ProjectSummary, ...]] | None = None) -> None:
+        self.rows = (
+            dict(rows)
+            if rows is not None
+            else {USER: (ProjectSummary(PROJECT, TENANT, "Project One", 3),)}
+        )
+        # What the connector asked the store for. Proof that the project came from the account's own
+        # membership and not from anything the request named.
+        self.queries: list[tuple[str, str]] = []
+
     def list_for_user(self, tenant_id, user_id):
-        return (ProjectSummary(PROJECT, tenant_id, "Project One", 3),)
+        self.queries.append((tenant_id, user_id))
+        return tuple(
+            row for row in self.rows.get(user_id, ()) if row.tenant_id == tenant_id
+        )
 
     def get_for_user(self, tenant_id, project_id, user_id):
-        if project_id != PROJECT:
-            return None
-        return ProjectSummary(PROJECT, tenant_id, "Project One", 3)
+        return next(
+            (
+                row
+                for row in self.rows.get(user_id, ())
+                if row.project_id == project_id and row.tenant_id == tenant_id
+            ),
+            None,
+        )
 
     def create_for_user(self, tenant_id, user_id, project_id, name, **_):
         return ProjectSummary(project_id, tenant_id, name, 0)
@@ -133,12 +164,13 @@ class _Projects:
 class _StubAccess:
     """The membership row the Engineering authorizer reads on every request."""
 
-    def __init__(self) -> None:
+    def __init__(self, projects: tuple[str, ...] = (PROJECT,)) -> None:
+        self.projects = set(projects)
         self.lookups: list[str] = []
 
     def grant_for(self, tenant_id, project_id, user_id):
         self.lookups.append(project_id)
-        if (tenant_id, project_id, user_id) != (TENANT, PROJECT, USER):
+        if (tenant_id, user_id) != (TENANT, USER) or project_id not in self.projects:
             return None
         return ProjectAccessGrant(
             tenant_id=tenant_id,
@@ -149,8 +181,18 @@ class _StubAccess:
         )
 
 
-def _world():
-    """A composed app plus the §9 credential a hosted Qoder would carry."""
+def _world(
+    *,
+    rows: dict[str, tuple[ProjectSummary, ...]] | None = None,
+    grants: tuple[str, ...] = (PROJECT,),
+    with_reader: bool = True,
+):
+    """A composed app plus the §9 credential a hosted Qoder would carry.
+
+    ``rows`` are the account's membership rows, ``grants`` the projects the Engineering authorizer
+    answers for, and ``with_reader`` whether the deployment handed the transport its project
+    repository at all - the shape a composition that predates the context resolution had.
+    """
 
     conn = sqlite3.connect(":memory:")
     identity_store = SQLiteIdentityStore(conn)
@@ -167,10 +209,24 @@ def _world():
             account_type="pro_user",
         )
     )
+    # A second account in the same tenancy that belongs to no project. It is the control that shows
+    # a resolution from membership is not an open door.
+    identity_store.upsert_user(
+        IdentityUser(
+            user_id=OTHER_USER,
+            tenant_id=TENANT,
+            email="mara@cubi.test",
+            display_name="Mara",
+            roles=frozenset({"viewer"}),
+            password_hash=hash_password(PASSWORD),
+            username="mara",
+            account_type="pro_user",
+        )
+    )
     identity = IdentityService(identity_store, csrf_secret="c" * 40)
-    grants = SQLiteOAuthStore(conn)
-    grants.initialize()
-    oauth = OAuthAuthorizationService(grants, identity, issuer=ORIGIN)
+    grants_store = SQLiteOAuthStore(conn)
+    grants_store.initialize()
+    oauth = OAuthAuthorizationService(grants_store, identity, issuer=ORIGIN)
     oauth.register_client(
         client_name="Qoder Cloud",
         redirect_uris=[REDIRECT_URI],
@@ -179,7 +235,8 @@ def _world():
     )
 
     policy = default_project_policy()
-    access = _StubAccess()
+    access = _StubAccess(grants)
+    projects = _Projects(rows)
     audit = SQLiteGatewayAuditSink(conn)
     audit.initialize()
     registry = CapabilityRegistry()
@@ -204,7 +261,7 @@ def _world():
     )
     app = build_project_lifecycle_wsgi_app(
         lifecycle_api=ProjectLifecycleAPI(
-            ProjectLifecycleService(_Sessions(session), _Projects(), policy)
+            ProjectLifecycleService(_Sessions(session), projects, policy)
         ),
         snapshot_repository=SQLiteScheduleInputSnapshotRepository(conn),
         calendar_registry_factory=lambda: _EmptyRegistry(),
@@ -215,14 +272,18 @@ def _world():
         oauth_service=oauth,
         mcp_gateway=gateway,
         mcp_project_access=access,
+        mcp_project_reader=projects if with_reader else None,
     )
     token = _bearer(identity, oauth)
     return {
         "app": app,
         "token": token,
         "oauth": oauth,
+        "identity": identity,
         "audit": audit,
         "access": access,
+        "projects": projects,
+        "gateway": gateway,
         "conn": conn,
         "tools": tools,
     }
@@ -238,9 +299,9 @@ class _Clock:
         return NOW
 
 
-def _bearer(identity, oauth) -> str:
+def _bearer(identity, oauth, *, username: str = "hasan") -> str:
     outcome = oauth.authorize(
-        session_token=identity.login("hasan", PASSWORD).token,
+        session_token=identity.login(username, PASSWORD).token,
         client_id=CLIENT_ID,
         redirect_uri=REDIRECT_URI,
         response_type="code",
@@ -446,16 +507,25 @@ class TestTheHostedConnectorWalksTheWholePath:
                 "jsonrpc": "2.0",
                 "id": 1,
                 "method": "tools/list",
-                "params": {"project_id": PROJECT},
+                # A project named by the caller is not a project the caller gets. The request asks
+                # for one this account has no row in, and the answer has to stay the account's own.
+                "params": {"project_id": "project-stranger"},
             },
             token=world_fixture["token"],
             session=session,
         )
         assert status == 200
         names = {tool["name"] for tool in listed["result"]["tools"]}
-        # An OAuth scope is not an entitlement: with no project pinned the account
-        # holds nothing, so discovery is empty even for the owner of a project.
-        assert names == set()
+        # Nothing is pinned and nothing was selected: the account's single membership row is the
+        # context. Before this resolution existed the same call answered ``{"tools": []}``, and a
+        # connector showing ``ready`` with zero tools was indistinguishable from an account that
+        # holds nothing.
+        assert PART_I_TOOLS.issubset(names), sorted(PART_I_TOOLS - names)
+        assert "project-stranger" not in world_fixture["access"].lookups
+        assert world_fixture["projects"].queries == [(TENANT, USER)]
+        for tool in listed["result"]["tools"]:
+            assert tool["inputSchema"]["type"] == "object"
+            assert tool["description"]
         select = _rpc(
             world_fixture["app"],
             {
@@ -474,11 +544,9 @@ class TestTheHostedConnectorWalksTheWholePath:
             token=world_fixture["token"],
             session=session,
         )
-        names = {tool["name"] for tool in listed["result"]["tools"]}
-        assert PART_I_TOOLS.issubset(names), sorted(PART_I_TOOLS - names)
-        for tool in listed["result"]["tools"]:
-            assert tool["inputSchema"]["type"] == "object"
-            assert tool["description"]
+        # Selecting the project the account was already served from widens nothing: discovery is the
+        # permission filters' answer, not a knob.
+        assert {tool["name"] for tool in listed["result"]["tools"]} == names
 
     def test_a_read_tool_answers_from_the_real_library(self, world_fixture):
         session = _open(world_fixture)
@@ -694,3 +762,382 @@ class TestTheHostedDiscoveryChainCloses:
         assert body["status"] == "ready"
         missing = self._read(world_fixture["app"], "GET", "/.well-known/no-such-document")
         assert missing[0] != 200
+
+
+# ---------------------------------------------------------------------------
+# The project a hosted session is served from.
+#
+# Measured on the deployed preview: three Qoder rows - ``cubi-gateway-hosted``,
+# ``cubi-gateway-live`` and the plugin's stdio row - each reported ``ready`` with ``tools/list``
+# answering zero tools. The cause was structural, not an OAuth or an environment gap: every CUBI
+# contract is registered with ``scope = "tenant/project"``, and both ``ai_gateway._scope_available``
+# and ``EngineeringGatewayAuthorizer.allowed`` refuse a principal whose ``project_id`` is blank.
+# The Streamable-HTTP transport was mounted with no deployment pin and no way to read the caller's
+# memberships, so an account that *was* a member of a project got the same bytes as an account that
+# is a member of nothing. ``mcp_project_context.resolve_project_context`` is the shared answer, and
+# the legs below are the seven things the fix has to prove - over the composed app, not over a stub.
+# ---------------------------------------------------------------------------
+
+
+def _open_with(world, token: str) -> str:
+    status, headers, body = _rpc(
+        world["app"],
+        {"jsonrpc": "2.0", "id": 0, "method": "initialize", "params": {}},
+        token=token,
+    )
+    assert status == 200, body
+    return headers[SESSION_HEADER.lower()]
+
+
+def _list(world, session: str, *, token: str | None = None, params: dict | None = None,
+          request_id: int = 1):
+    """``tools/list`` as a hosted connector sends it: ``(status, answer)``."""
+
+    status, _, answer = _rpc(
+        world["app"],
+        {
+            "jsonrpc": "2.0",
+            "id": request_id,
+            "method": "tools/list",
+            "params": dict(params or {}),
+        },
+        token=token or world["token"],
+        session=session,
+    )
+    return status, answer
+
+
+def _names(answer) -> set:
+    assert "result" in answer, answer
+    return {tool["name"] for tool in answer["result"]["tools"]}
+
+
+def _refusal(answer):
+    """``(code, data)`` of a JSON-RPC refusal, so a leg asserts on the name and not on prose."""
+
+    message = answer["error"]["message"]
+    return message.split(":", 1)[0], (answer["error"].get("data") or {})
+
+
+def _select(world, session: str, project_id: str, *, revision, request_id: int = 2):
+    params: dict = {"project_id": project_id}
+    if revision is not None:
+        params["revision_id"] = revision
+    return _rpc(
+        world["app"],
+        {"jsonrpc": "2.0", "id": request_id, "method": "cubi/project_select", "params": params},
+        token=world["token"],
+        session=session,
+    )
+
+
+class TestTheHostedProjectContextIsResolved:
+    def test_one_an_unpinned_member_is_resolved_from_its_membership_row(self, world_fixture):
+        """1: an authenticated member gets a project from its own membership, not from the request."""
+
+        session = _open(world_fixture)
+        status, answer = _list(world_fixture, session)
+        assert status == 200
+        assert PART_I_TOOLS.issubset(_names(answer)), sorted(PART_I_TOOLS - _names(answer))
+        # The read that produced the context is the product's own, keyed by the *resolved identity* -
+        # not by anything the caller named.
+        assert world_fixture["projects"].queries == [(TENANT, USER)]
+        assert world_fixture["access"].lookups.count(PROJECT) >= 1
+
+        _, _, status_body = _rpc(
+            world_fixture["app"],
+            {"jsonrpc": "2.0", "id": 2, "method": "auth/status", "params": {}},
+            token=world_fixture["token"],
+            session=session,
+        )
+        result = status_body["result"]
+        # 7: the payload distinguishes "ready" from "served". ``scope_source`` keeps its old meaning
+        # - where the config scope came from - and ``context_*`` says what discovery actually used.
+        assert result["scope_source"] == "deployment_default"
+        assert result["project_id"] is None
+        assert result["context_source"] == "membership"
+        assert result["context_project_id"] == PROJECT
+        assert result["context_revision_id"] == "3"
+        assert result["membership_count"] == 1
+        assert "context_refusal" not in result, result
+
+    def test_one_the_revision_travels_with_its_own_project(self, world_fixture):
+        """The revision is read off the same row as the id, never from a second source."""
+
+        world_fixture["projects"].rows[USER] = (
+            ProjectSummary(PROJECT, TENANT, "Project One", 11),
+        )
+        session = _open(world_fixture)
+        _, _, status_body = _rpc(
+            world_fixture["app"],
+            {"jsonrpc": "2.0", "id": 1, "method": "auth/status", "params": {}},
+            token=world_fixture["token"],
+            session=session,
+        )
+        assert status_body["result"]["context_revision_id"] == "11"
+        assert status_body["result"]["context_project_id"] == PROJECT
+
+    def test_two_stdio_and_http_discover_the_same_catalog_for_one_context(self, world_fixture):
+        """2: same account, same project, same permissions - two transports, one answer."""
+
+        world = world_fixture
+        http_names = _names(_list(world, _open(world))[1])
+        assert PART_I_TOOLS.issubset(http_names)
+
+        stdin = io.BytesIO(
+            b'{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}\n'
+            b'{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}\n'
+        )
+        stdout = io.BytesIO()
+        run_mcp_server(
+            world["gateway"],
+            # No project id and no revision: exactly the hosted shape, reached through the same
+            # canonical builder so neither transport can define "unpinned" for itself.
+            build_server_config(credential=world["token"]),
+            authenticator=MCPAuthenticator(world["identity"], oauth_service=world["oauth"]),
+            project_access=world["access"],
+            project_reader=world["projects"],
+            stdin=stdin,
+            stdout=stdout,
+        )
+        replies = [
+            json.loads(line)
+            for line in stdout.getvalue().decode("utf-8").splitlines()
+            if line.strip()
+        ]
+        assert len(replies) == 2, replies
+        stdio_names = _names(replies[1])
+        assert stdio_names, "the stdio loop discovered nothing to compare"
+        assert stdio_names == http_names, stdio_names ^ http_names
+
+    def test_three_an_authorized_tool_runs_over_http_with_nothing_selected(self, world_fixture):
+        """3: a real invocation, not a count - and a write, which also needs the revision."""
+
+        session = _open(world_fixture)
+        status, _, read = _tool(world_fixture, session, "form_list", {})
+        assert status == 200
+        assert _payload(read)["kind"] == "form_template_list"
+
+        status, _, created = _tool(
+            world_fixture,
+            session,
+            "form_create",
+            {"prompt": "A weekly plant inspection sheet"},
+            request_id=3,
+        )
+        assert status == 200
+        payload = _payload(created)
+        assert payload["kind"] == "form_template"
+        assert payload["status"] == "draft"
+        assert payload["created_by"] == USER
+        # A write tool is refused outright without a revision (GATEWAY_REVISION_REQUIRED), so
+        # reaching a durable draft over an unpinned HTTP session is what proves the revision came
+        # from the membership row rather than from a default.
+        assert "GATEWAY_REVISION_REQUIRED" not in json.dumps(payload)
+        assert _audit(world_fixture, "form_create") == [
+            "invocation_started",
+            "invocation_succeeded",
+        ]
+
+    def test_four_a_non_member_sees_no_tool_and_runs_no_tool(self, world_fixture):
+        """4: another account in the same tenancy gets neither the catalog nor the data."""
+
+        world = world_fixture
+        stranger = _bearer(world["identity"], world["oauth"], username="mara")
+        assert stranger != world["token"]
+        session = _open_with(world, stranger)
+        _, listed = _list(world, session, token=stranger)
+        code, data = _refusal(listed)
+        assert code == "MCP_PROJECT_MEMBERSHIP_REQUIRED"
+        assert data["membership_count"] == 0
+        assert data["next_step"] == "cubi/project_select"
+
+        called = _rpc(
+            world["app"],
+            {
+                "jsonrpc": "2.0",
+                "id": 2,
+                "method": "tools/call",
+                "params": {"name": "form_list", "arguments": {}},
+            },
+            token=stranger,
+            session=session,
+        )
+        assert _refusal(called[2])[0] == "MCP_PROJECT_MEMBERSHIP_REQUIRED"
+        # The refusal did not pay for itself by widening a grant read: project-1 was never offered to
+        # the authorizer on this account's behalf, and every read asked was the stranger's own -
+        # twice, once per refused request, with the member's user id never appearing.
+        assert world["access"].lookups.count(PROJECT) == 0
+        assert set(world["projects"].queries) == {(TENANT, OTHER_USER)}
+        assert len(world["projects"].queries) == 2
+        assert (TENANT, USER) not in world["projects"].queries
+
+    def test_four_a_refused_selection_keeps_the_resolved_context(self, world_fixture):
+        """The same control from the member's side: naming a foreign project changes nothing."""
+
+        world = world_fixture
+        session = _open(world)
+        refused = _select(world, session, "project-stranger", revision=None)
+        assert refused[2]["error"]["message"] == "MCP_PROJECT_NOT_AUTHORIZED"
+        assert "project-stranger" in world["access"].lookups
+        # No half-applied state: the refused selection left the membership context intact rather
+        # than dropping the session back to the blank-project shape that produced zero tools.
+        _, listed = _list(world, session, request_id=3)
+        assert PART_I_TOOLS.issubset(_names(listed))
+
+    def test_five_an_account_in_two_projects_is_refused_rather_than_guessed(self):
+        """5: several candidates is a question for the operator, never a coin toss."""
+
+        world = _world(
+            rows={
+                USER: (
+                    ProjectSummary(PROJECT, TENANT, "Project One", 3),
+                    ProjectSummary(OTHER_PROJECT, TENANT, "Project Two", 7),
+                )
+            },
+            grants=(PROJECT, OTHER_PROJECT),
+        )
+        try:
+            session = _open(world)
+            _, listed = _list(world, session)
+            code, data = _refusal(listed)
+            assert code == "MCP_PROJECT_MEMBERSHIP_AMBIGUOUS"
+            assert data["membership_count"] == 2
+            assert sorted(data["candidates"]) == sorted([PROJECT, OTHER_PROJECT])
+            called = _rpc(
+                world["app"],
+                {
+                    "jsonrpc": "2.0",
+                    "id": 2,
+                    "method": "tools/call",
+                    "params": {"name": "form_list", "arguments": {}},
+                },
+                token=world["token"],
+                session=session,
+            )
+            assert _refusal(called[2])[0] == "MCP_PROJECT_MEMBERSHIP_AMBIGUOUS"
+
+            # The refusal names the way out, and the way out works.
+            assert _select(world, session, OTHER_PROJECT, revision="7")[2]["result"]["selected"]
+            _, after = _list(world, session, request_id=3)
+            assert PART_I_TOOLS.issubset(_names(after))
+        finally:
+            world["conn"].close()
+
+    def test_five_an_account_with_no_membership_is_refused_by_name(self):
+        """5: an absent project is a stated absence, not an empty list wearing a ready badge."""
+
+        world = _world(rows={USER: ()})
+        try:
+            session = _open(world)
+            _, listed = _list(world, session)
+            code, data = _refusal(listed)
+            assert code == "MCP_PROJECT_MEMBERSHIP_REQUIRED"
+            assert data["membership_count"] == 0
+            _, _, status_body = _rpc(
+                world["app"],
+                {"jsonrpc": "2.0", "id": 2, "method": "auth/status", "params": {}},
+                token=world["token"],
+                session=session,
+            )
+            assert status_body["result"]["context_refusal"] == "MCP_PROJECT_MEMBERSHIP_REQUIRED"
+            assert status_body["result"]["context_project_id"] is None
+        finally:
+            world["conn"].close()
+
+    def test_five_a_transport_with_no_reader_refuses_instead_of_showing_nothing(self):
+        """5: a composition that never handed over the repository is a named fault too.
+
+        This is the pre-fix shape of the deployment, kept as the negative control: the honest answer
+        for it is a refusal an operator can read, not the ambiguous zero-tool catalog that took a
+        whole diagnosis to attribute.
+        """
+
+        world = _world(with_reader=False)
+        try:
+            session = _open(world)
+            _, listed = _list(world, session)
+            code, data = _refusal(listed)
+            assert code == "MCP_PROJECT_CONTEXT_UNRESOLVED"
+            assert "cubi/project_select" in data["detail"]
+            # A selection still works, because it is the other trusted source.
+            assert _select(world, session, PROJECT, revision="3")[2]["result"]["selected"] is True
+            _, after = _list(world, session, request_id=3)
+            assert PART_I_TOOLS.issubset(_names(after))
+        finally:
+            world["conn"].close()
+
+    def test_six_switching_projects_leaves_nothing_of_the_previous_one(self):
+        """6: the new context serves the new catalog and the new data, with no carry-over."""
+
+        world = _world(
+            rows={
+                USER: (
+                    ProjectSummary(PROJECT, TENANT, "Project One", 3),
+                    ProjectSummary(OTHER_PROJECT, TENANT, "Project Two", 7),
+                )
+            },
+            grants=(PROJECT, OTHER_PROJECT),
+        )
+        try:
+            session = _open(world)
+            assert _select(world, session, PROJECT, revision="3")[2]["result"]["selected"] is True
+            _, _, drafted = _tool(
+                world, session, "form_create", {"prompt": "Concrete pour continuity card"}
+            )
+            template_id = _payload(drafted)["template_id"]
+            _, _, in_one = _tool(world, session, "form_list", {}, request_id=4)
+            assert template_id in {
+                row["template_id"] for row in _payload(in_one)["templates"]
+            }, "the write did not land in the project the session selected"
+
+            assert _select(
+                world, session, OTHER_PROJECT, revision="7", request_id=5
+            )[2]["result"]["selected"] is True
+            _, listed = _list(world, session, request_id=6)
+            assert PART_I_TOOLS.issubset(_names(listed))
+            _, _, in_two = _tool(world, session, "form_list", {}, request_id=7)
+            payload = _payload(in_two)
+            assert payload["kind"] == "form_template_list"
+            assert template_id not in {
+                row["template_id"] for row in payload["templates"]
+            }, "the previous project's row leaked into the switched context"
+            # The grant the authorizer read after the switch is the new project's, and the pinned
+            # revision moved with it.
+            assert world["access"].lookups[-1] == OTHER_PROJECT
+            # And the switch was honoured rather than re-derived: a selection is the first-trusted
+            # source, so the membership read never ran for this session at all.
+            assert world["projects"].queries == []
+        finally:
+            world["conn"].close()
+
+    def test_seven_a_selection_outranks_the_membership_row(self, world_fixture):
+        """7: ``ready`` is never evidence of tools, and a chosen scope is never re-derived.
+
+        The selection is the first-trusted source, so it wins over the membership read; the pin is
+        the second, and a deployment that states one project is stating a fact about the
+        installation - ``test_mcp_bearer_authentication.py`` holds that contract with a pin and no
+        membership rows at all.
+        """
+
+        session = _open(world_fixture)
+        assert _select(world_fixture, session, PROJECT, revision=None)[2]["result"]["selected"]
+        _, _, status_body = _rpc(
+            world_fixture["app"],
+            {"jsonrpc": "2.0", "id": 3, "method": "auth/status", "params": {}},
+            token=world_fixture["token"],
+            session=session,
+        )
+        result = status_body["result"]
+        assert result["scope_source"] == "selected"
+        assert result["context_source"] == "selected"
+        assert result["context_project_id"] == PROJECT
+        assert result["project_id"] == PROJECT
+        # A selection with no revision keeps none: the resolver invents nothing, and a write tool
+        # asked to run in that session is refused for the revision it does not have.
+        assert result["context_revision_id"] is None
+        _, _, refused = _tool(world_fixture, session, "form_create", {
+            "prompt": "Any sheet at all"
+        }, request_id=4)
+        assert refused["result"]["isError"] is True
+        assert "GATEWAY_REVISION_REQUIRED" in refused["result"]["content"][0]["text"]

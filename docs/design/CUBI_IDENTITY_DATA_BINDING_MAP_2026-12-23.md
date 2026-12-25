@@ -4,10 +4,14 @@
 **Status:** all five visual identities are bound. Enterprise and Scenario landed in `#2786` → `9d8aef89d`
 (2026-12-24) and Reports in `#2807` → `b052ea5de` (2026-12-24); the CUBI AI Assistant landed in `#2815` →
 `42c68a230`, squash-merged and read back at 2026-12-24T23:51:21Z. The Workbench — the fifth and last, the one
-this document used to leave unread — is bound on `feat/identity-data-binding-stage5-2026-12-25`, cut from
-`42c68a230` and carried onto the `main` §6 names. No identity environment reads the labelled sample set.
-**Date:** 2026-12-23; restamped 2026-12-24 for the stage-4 binding, 2026-12-25 for its carried-head gates, and
-2026-12-25 again for #2815's landing and the stage-5 Workbench binding
+this document used to leave unread — landed in `#2825` →
+`769dcc66f591382b4ad720f992f55c1495b3dd76`, squash-merged and read back at 2026-12-25T04:56:09Z: the branch was cut
+from `42c68a230`, carried onto `424adfa55`, and merged onto `4e31187a0`, which is what `main` named once #2824
+landed while this PR's CI ran. No identity environment reads the labelled sample set, and no environment is left
+unbound in this map.
+**Date:** 2026-12-23; restamped 2026-12-24 for the stage-4 binding, 2026-12-25 for its carried-head gates,
+2026-12-25 again for #2815's landing and the stage-5 Workbench binding, and 2026-12-25 once more to book #2825's
+own landing
 **Basis:** measured on main at `0aa8d2feb0456b326cc70d23668dde0b5cfeb299` (the tree #2772 landed); the stage-4
 head was carried onto `a3b25caa0` (main after #2809–#2813) and landed as `42c68a230`; the stage-5 head is
 carried onto a later main, and §6 re-checks the protected blobs against each of those bases.
