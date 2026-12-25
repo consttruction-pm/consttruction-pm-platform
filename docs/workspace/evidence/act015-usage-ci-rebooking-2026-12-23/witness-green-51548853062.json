@@ -1,0 +1,325 @@
+{
+  "contract": "cubi-activity-usage-spreadsheet-top-v26.v1",
+  "baseUrl": "http://127.0.0.1:45577",
+  "gitHead": "6561746fd4b72d7c6127fe9e7dc52b37cde8400c",
+  "testedCodeSha": "6561746fd4b72d7c6127fe9e7dc52b37cde8400c",
+  "capturedAt": "2026-12-24T08:49:05.621Z",
+  "project": "preview-rps-01",
+  "seededAssignments": [
+    "AS-TOP-A130-1",
+    "AS-TOP-A130-2",
+    "AS-TOP-A160",
+    "AS-TOP-A170"
+  ],
+  "seededPeriods": [
+    [
+      "A130",
+      "2026-10-01",
+      "5",
+      "500"
+    ],
+    [
+      "A130",
+      "2026-11-01",
+      "3",
+      "300"
+    ],
+    [
+      "A130",
+      "2026-10-01",
+      "2",
+      "200.25"
+    ],
+    [
+      "A160",
+      "2026-10-01",
+      "4",
+      "400"
+    ],
+    [
+      "A160",
+      "2026-12-01",
+      "6",
+      "640.50"
+    ],
+    [
+      "A170",
+      "2026-11-01",
+      "1",
+      "90"
+    ]
+  ],
+  "helpAuthority": {
+    "topLayout": "ch.7 printed p.37 of 48 (:19680)",
+    "twoPanes": "ch.7 printed p.37 of 48 (:19685-19688)",
+    "readOnly": "ch.7 printed p.38 of 48 (:19716)",
+    "routes": "ch.7 printed p.38 of 48 (:19734-19738)",
+    "toolbarRoute": "ch.2 printed p.79 of 93 (:6005 header, :6045-6048 row, :6096 footer)",
+    "bottomOnly": "ch.7 printed pp.27, 29, 40 of 48"
+  },
+  "scenarios": [
+    {
+      "splitLayout": "table-gantt",
+      "entries": [
+        "table-only",
+        "table-gantt",
+        "activity-network",
+        "activity-usage-spreadsheet:disabled",
+        "activity-usage-profile:disabled",
+        "resource-usage-spreadsheet:disabled",
+        "resource-usage-profile:disabled"
+      ],
+      "sheetTitle": "Help Ch.7 p.37 of 48: display the Activity Usage Spreadsheet in the top or bottom layout of the Activities window.",
+      "menuReason": "This project stores no assignment periods to show",
+      "writes": 1,
+      "id": "01",
+      "name": "the window opens on Help's default table-and-Gantt top layout and the bar lists seven top layouts with Help's bottom-only entries disabled",
+      "status": "pass",
+      "at": "2026-12-24T08:49:10.706Z"
+    },
+    {
+      "seeded": 10,
+      "layout": "activity-usage-spreadsheet",
+      "cells": 18,
+      "rows": [
+        [
+          "A130",
+          "budgeted_units",
+          3,
+          "10"
+        ],
+        [
+          "A130",
+          "budgeted_cost",
+          3,
+          "1000.25"
+        ],
+        [
+          "A160",
+          "budgeted_units",
+          3,
+          "10"
+        ],
+        [
+          "A160",
+          "budgeted_cost",
+          3,
+          "1040.5"
+        ],
+        [
+          "A170",
+          "budgeted_units",
+          3,
+          "1"
+        ],
+        [
+          "A170",
+          "budgeted_cost",
+          3,
+          "90"
+        ]
+      ],
+      "fields": [
+        "budgeted_units",
+        "budgeted_cost"
+      ],
+      "grandTotal": "21",
+      "headings": [
+        "cp-usage-top-heading"
+      ],
+      "id": "02",
+      "name": "stored periods enable the entry, and the bar's choice paints the split's top pane with its own heading and pane stamp",
+      "status": "pass",
+      "at": "2026-12-24T08:49:14.919Z"
+    },
+    {
+      "layout": "activity-usage-spreadsheet",
+      "agreement": true,
+      "rowChecked": "true",
+      "id": "03",
+      "name": "View > Show on Top reaches the identical layout because both routes read one command table",
+      "status": "pass",
+      "at": "2026-12-24T08:49:19.534Z"
+    },
+    {
+      "editable": [
+        "data-usage-scope"
+      ],
+      "cells": 18,
+      "tableRowsBefore": 14,
+      "tableRowsCollapsed": 0,
+      "sheetRowsCollapsed": 0,
+      "emptyCause": "No activity is visible in the Activity Table, so the spreadsheet has no rows to show.",
+      "storedPeriods": 6,
+      "id": "04",
+      "name": "the top sheet carries no editable control, and an emptied table says so instead of blaming the stored data",
+      "status": "pass",
+      "at": "2026-12-24T08:49:23.565Z"
+    },
+    {
+      "marks": {
+        "profile": true,
+        "spreadsheet": false,
+        "trace": true
+      },
+      "availabilityNote": "",
+      "offAttribute": "off",
+      "onAttribute": null,
+      "storedKeys": [
+        "preview-planner:preview-rps-01"
+      ],
+      "writes": 0,
+      "id": "05",
+      "name": "Page Setup offers the Spreadsheet mark while the sheet is paned on top, and the mark drives the pane's print inclusion",
+      "status": "pass",
+      "at": "2026-12-24T08:49:27.603Z"
+    },
+    {
+      "apiReads": 327,
+      "seedWrites": 10,
+      "sessionWrites": 3,
+      "interactionWrites": 0,
+      "layoutStorageKeys": [
+        "cubi:workspace:top-layout:cubi-preview-tenant:preview-rps-01:schedule"
+      ],
+      "exceptions": 0,
+      "consoleErrors": 0,
+      "api5xx": 0,
+      "finalLayout": "table-only",
+      "id": "06",
+      "name": "the layout survives a reload, reverting returns the window to the table, and the whole walk wrote nothing but the seed",
+      "status": "pass",
+      "at": "2026-12-24T08:49:32.280Z"
+    },
+    {
+      "defaultIds": [
+        "top.table",
+        "top.gantt",
+        "top.network",
+        "top.relationships"
+      ],
+      "addedCommand": "view.top-usage-spreadsheet",
+      "railSignatureMatchesMenu": true,
+      "resetRestoresDefault": true,
+      "storageKeys": [
+        "cubi:workspace-toolbars:v2:preview-planner"
+      ],
+      "writes": 0,
+      "id": "07",
+      "name": "the third Help route - the Top Layout toolbar - reaches the same sheet, is hidden by default exactly as Ch.2 prints, and writes nothing",
+      "status": "pass",
+      "at": "2026-12-24T08:49:37.573Z"
+    }
+  ],
+  "screenshots": [
+    "01-bar-before-seeding.png",
+    "02-top-sheet-from-the-bar.png",
+    "03-top-sheet-from-the-view-menu.png",
+    "04-collapsed-table-top-sheet.png",
+    "05-page-setup-spreadsheet-mark.png",
+    "06-back-to-table-only.png",
+    "07-top-layout-toolbar-route.png"
+  ],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": [],
+  "apiWrites": [
+    {
+      "method": "POST",
+      "url": "/api/projects/preview-rps-01/open",
+      "at": "2026-12-24T08:49:06.521Z"
+    },
+    {
+      "method": "POST",
+      "url": "/api/projects/preview-rps-01/p6/resource-assignments",
+      "at": "2026-12-24T08:49:10.709Z"
+    },
+    {
+      "method": "POST",
+      "url": "/api/projects/preview-rps-01/p6/resource-assignments",
+      "at": "2026-12-24T08:49:10.714Z"
+    },
+    {
+      "method": "POST",
+      "url": "/api/projects/preview-rps-01/p6/resource-assignments",
+      "at": "2026-12-24T08:49:10.719Z"
+    },
+    {
+      "method": "POST",
+      "url": "/api/projects/preview-rps-01/p6/resource-assignments",
+      "at": "2026-12-24T08:49:10.723Z"
+    },
+    {
+      "method": "POST",
+      "url": "/api/projects/preview-rps-01/p6/resource-assignment-periods",
+      "at": "2026-12-24T08:49:10.726Z"
+    },
+    {
+      "method": "POST",
+      "url": "/api/projects/preview-rps-01/p6/resource-assignment-periods",
+      "at": "2026-12-24T08:49:10.730Z"
+    },
+    {
+      "method": "POST",
+      "url": "/api/projects/preview-rps-01/p6/resource-assignment-periods",
+      "at": "2026-12-24T08:49:10.733Z"
+    },
+    {
+      "method": "POST",
+      "url": "/api/projects/preview-rps-01/p6/resource-assignment-periods",
+      "at": "2026-12-24T08:49:10.737Z"
+    },
+    {
+      "method": "POST",
+      "url": "/api/projects/preview-rps-01/p6/resource-assignment-periods",
+      "at": "2026-12-24T08:49:10.741Z"
+    },
+    {
+      "method": "POST",
+      "url": "/api/projects/preview-rps-01/p6/resource-assignment-periods",
+      "at": "2026-12-24T08:49:10.744Z"
+    },
+    {
+      "method": "POST",
+      "url": "/api/projects/preview-rps-01/open",
+      "at": "2026-12-24T08:49:10.977Z"
+    },
+    {
+      "method": "POST",
+      "url": "/api/projects/preview-rps-01/open",
+      "at": "2026-12-24T08:49:27.837Z"
+    }
+  ],
+  "ledger": {
+    "apiReads": 327,
+    "seedWrites": 10,
+    "sessionWrites": 3,
+    "interactionWrites": 0,
+    "layoutStorageKeys": [
+      "cubi:workspace:top-layout:cubi-preview-tenant:preview-rps-01:schedule"
+    ],
+    "exceptions": 0,
+    "consoleErrors": 0,
+    "api5xx": 0
+  },
+  "toolbar": {
+    "defaultIds": [
+      "top.table",
+      "top.gantt",
+      "top.network",
+      "top.relationships"
+    ],
+    "addedCommand": "view.top-usage-spreadsheet",
+    "railSignatureMatchesMenu": true,
+    "resetRestoresDefault": true,
+    "storageKeys": [
+      "cubi:workspace-toolbars:v2:preview-planner"
+    ],
+    "writes": 0
+  },
+  "threw": null,
+  "status": "passed",
+  "passed": 7,
+  "failed": 0,
+  "finishedAt": "2026-12-24T08:49:37.779Z"
+}
