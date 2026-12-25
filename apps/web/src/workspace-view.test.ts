@@ -5341,3 +5341,110 @@ test("CB-69 the curtain edge answers the keyboard as the slider it declares", ()
     "a=none/passed",
   ]);
 });
+
+test("CB-69 the curtain edge is still focused after the rebuild its own step causes", () => {
+  const seen: number[] = [];
+  const listeners = new Map<string, Array<(event: Event) => void>>();
+  const searches: string[] = [];
+  const focusCalls: Array<{ node: string; options: unknown }> = [];
+  const bandFrom = "2026-05-10";
+  const board = {
+    getAttribute: (name: string) => (name === "data-gantt-spotlight-from" ? bandFrom : null),
+    dataset: { ganttSpotlightFrom: bandFrom } as Record<string, string>,
+  };
+  // Every accepted step rebuilds the board, so the edge the next press has to land on is a new node
+  // carrying the same stamps. The fake hands out a fresh one per lookup and never the stale handle, so a
+  // product that refocused the node the press started from would be caught here.
+  let rebuilt = 0;
+  let provideSurvivor = true;
+  type FakeEdge = {
+    dataset: Record<string, string>;
+    getAttribute: (name: string) => string | null;
+    focus: (options?: unknown) => void;
+    closest: (selector: string) => unknown;
+  };
+  const makeEdge = (label: string): FakeEdge => {
+    const node: FakeEdge = {
+      dataset: { spotlightResize: "east", spotlightSpan: "3" },
+      getAttribute: (name: string) => (name === "data-spotlight-resize" ? "east" : null),
+      focus: (options?: unknown) => { focusCalls.push({ node: label, options }); },
+      closest: (selector: string) => (
+        selector === "[data-spotlight-resize]" ? node : selector === "[data-gantt-spotlight-from]" ? board : null
+      ),
+    };
+    return node;
+  };
+  const edge = makeEdge("original");
+  const container = {
+    innerHTML: "",
+    querySelectorAll: () => [],
+    querySelector: (selector: string) => {
+      // Only the spotlight lookup is modelled: the render path also asks for #cp-activity-grid thead and
+      // #cp-gantt .cp-gantt-axis, and a fake that answers those is read as a laid-out real board.
+      if (!selector.includes('[data-spotlight-resize="east"]')) return null;
+      searches.push(selector);
+      if (!provideSurvivor) return null;
+      rebuilt += 1;
+      return makeEdge(`rebuilt-${rebuilt}`);
+    },
+    addEventListener: (type: string, listener: (event: Event) => void) => {
+      const bucket = listeners.get(type) ?? [];
+      bucket.push(listener);
+      listeners.set(type, bucket);
+    },
+  };
+  const press = (key: string, shiftKey = false): void => {
+    const before = seen.length;
+    for (const listener of listeners.get("keydown") ?? []) {
+      try {
+        listener({ key, shiftKey, target: edge, preventDefault: () => {} } as unknown as Event);
+      } catch {
+        // a handler that needs a surface this fake does not mount is not this gesture's owner
+      }
+    }
+    if (seen.length > before) edge.dataset.spotlightSpan = String(seen[seen.length - 1]);
+  };
+  // The record is registered by an ordinary render. A `document` present during the render would send
+  // workspace-view down its real-DOM path (alignGanttRows reads getBoundingClientRect), which is not what
+  // this leg is about; the fake exists only while the keys are pressed.
+  renderMainWorkspace(
+    container as unknown as HTMLElement,
+    spotlightState({ progressSpotlight: true }),
+    { dataDate: bandFrom, onSpotlightSpanChange: (span: number) => { seen.push(span); } } as never,
+  );
+  const previousDocument = Object.getOwnPropertyDescriptor(globalThis, "document");
+  let activeElement: unknown = edge;
+  Object.defineProperty(globalThis, "document", {
+    configurable: true,
+    value: {
+      get activeElement() { return activeElement; },
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    },
+  });
+  try {
+    press("ArrowRight");
+    // The step committed, the board was searched by the band identity the renderer stamps on it, and the
+    // node left focused is the survivor taken with preventScroll - not a scroll jump onto the chart.
+    assert.deepEqual(seen, [4], "the arrow step reached the model");
+    assert.deepEqual(searches, [`[data-gantt-spotlight-from="${bandFrom}"] [data-spotlight-resize="east"]`]);
+    assert.deepEqual(focusCalls, [{ node: "rebuilt-1", options: { preventScroll: true } }]);
+    // A press while the edge does not hold the focus - a pointer drag steps the same callback from
+    // wherever the operator was - must not move the caret out from under them.
+    searches.length = 0;
+    focusCalls.length = 0;
+    activeElement = makeEdge("someone-else");
+    press("ArrowRight", true);
+    assert.deepEqual(seen, [4, 9], "the wide step still committed");
+    assert.deepEqual(focusCalls, [], "an unfocused edge stole the focus from another control");
+    // And a board that disappeared between the step and the lookup is a no-op, not a throw.
+    activeElement = edge;
+    provideSurvivor = false;
+    press("ArrowLeft");
+    assert.deepEqual(seen, [4, 9, 8], "the narrow step committed with no survivor to focus");
+    assert.deepEqual(focusCalls, [], "a missing survivor was focused anyway");
+  } finally {
+    if (previousDocument) Object.defineProperty(globalThis, "document", previousDocument);
+    else Reflect.deleteProperty(globalThis, "document");
+  }
+});

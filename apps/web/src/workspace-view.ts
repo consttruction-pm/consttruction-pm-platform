@@ -2918,7 +2918,21 @@ function bindWorkspaceEvents(container: HTMLElement): void {
       const next = event.key === "Home"
         ? 1
         : Math.max(1, edgeSpan + (event.key === "ArrowRight" ? step : -step));
+      // The rebuilt board is looked up by the band identity the renderer stamps on it, and only when
+      // the edge itself held focus: a pointer drag steps the same callback and must not steal focus
+      // from wherever the operator was. Mirrors the tab-group bar's own repair above (:2956-2977).
+      const edgeBoard = spotlightEdge.closest<HTMLElement>("[data-gantt-spotlight-from]");
+      const edgeFrom = edgeBoard?.getAttribute("data-gantt-spotlight-from") ?? "";
+      const edgeHadFocus = typeof document !== "undefined" && document.activeElement === spotlightEdge;
       edgeRecord.options.onSpotlightSpanChange?.(next);
+      if (edgeHadFocus) {
+        const survivor = container.querySelector<HTMLElement>(
+          edgeFrom
+            ? `[data-gantt-spotlight-from="${edgeFrom}"] [data-spotlight-resize="east"]`
+            : `[data-spotlight-resize="east"]`,
+        );
+        survivor?.focus({ preventScroll: true });
+      }
       return;
     }
     const tabGroupBar = keyTarget?.closest?.<HTMLElement>("[data-tabgroup-split]");

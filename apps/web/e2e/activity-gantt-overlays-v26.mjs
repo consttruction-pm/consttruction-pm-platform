@@ -839,10 +839,16 @@ async function main() {
       assert(on.board.increments === "1", "Help's default band is one timescale increment (:15107)");
       assert(on.board.to === addIsoDays(dataDate, 1), `a day scale steps one day, got ${on.board.to}`);
       assert(on.board.band === "visible", "the band falls outside the drawn window");
-      // The curtain sits on the two day ticks the axis itself publishes for those dates.
-      assert(on.ticks[on.board.from] !== undefined, "the axis has no tick for the data date");
-      const left = on.ticks[on.board.from];
-      const right = on.ticks[on.board.to] ?? left + 100 / on.board.days;
+      // The curtain sits on the two day positions the axis itself publishes. Day mode thins its
+      // tick labels and can start the drawn window between dates, so the position is interpolated
+      // through the file's own helper, exactly as scenarios 01-08 read it (:307-324); demanding an
+      // exact tick here was this leg's premise, not the product's failure. The refusal below names
+      // the bracket it searched so a future red says what the axis actually drew.
+      const tickList = Object.entries(on.ticks).map(([date, leftPercent]) => ({ date, leftPercent }));
+      const sorted = tickList.map((tick) => tick.date).sort();
+      const left = expectedLeftPercent(tickList, on.board.from);
+      assert(left !== null, `the axis brackets no position for ${on.board.from}: ${tickList.length} ticks spanning ${sorted[0]} to ${sorted.at(-1)}`);
+      const right = expectedLeftPercent(tickList, on.board.to) ?? left + 100 / on.board.days;
       const dayPercent = right > left ? right - left : 100 / on.board.days;
       assert(Math.abs(on.layer.left - left) <= 0.6, `curtain at ${on.layer.left}%, the ${on.board.from} tick is at ${left}%`);
       assert(Math.abs(on.layer.width - dayPercent) <= 0.7, `curtain is ${on.layer.width}% wide, one day is ${Math.round(dayPercent * 10) / 10}%`);
@@ -922,6 +928,14 @@ async function main() {
         return document.activeElement === edge ? "edge" : "focus refused";
       })()`);
       assert(focused === "edge", `could not focus the spotlight edge: ${focused}`);
+      // A slider you can only step once per click is not a slider: every accepted step rebuilds the
+      // board, so the focus has to survive the rebuild. The owner is read back rather than inferred
+      // from the value, because a refused key and a value that happens to be unchanged look the same.
+      const focusOwner = async () => page.evaluate(`(() => {
+        const item = document.activeElement;
+        if (!item || item === document.body) return "body";
+        return item.getAttribute("data-spotlight-resize") === "east" ? "edge" : String(item.className || item.tagName);
+      })()`);
       const slider = await spotlightRead(page);
       assert(slider.edge.role === "slider", `the edge declares role ${JSON.stringify(slider.edge.role)}`);
       assert(slider.edge.min === "1" && slider.edge.max === "3650", `the slider bounds are ${slider.edge.min}..${slider.edge.max}`);
@@ -929,11 +943,17 @@ async function main() {
       const one = await spotlightRead(page);
       assert(one.board.increments === "4", `ArrowRight gave ${one.board.increments}`);
       assert(one.board.to === addIsoDays(one.board.from, 4), `ArrowRight moved the new date to ${one.board.to}`);
+      const afterStep = await focusOwner();
+      assert(afterStep === "edge", `the first step moved the band but left the focus on ${afterStep}, so the next arrow has no owner`);
       await pressKey(page, KEY.shiftArrowRight);
       const five = await spotlightRead(page);
       assert(five.board.increments === "9", `Shift+ArrowRight gave ${five.board.increments}`);
+      const afterWide = await focusOwner();
+      assert(afterWide === "edge", `the wide step left the focus on ${afterWide}`);
       await pressKey(page, KEY.home);
       const home = await spotlightRead(page);
+      const afterHome = await focusOwner();
+      assert(afterHome === "edge", `Home left the focus on ${afterHome} instead of the slider it restored`);
       assert(home.board.increments === "1", `Home did not restore the one-increment band (:15107): ${home.board.increments}`);
       assert(spotlightMarks(home).mismatches.length === 0, "the keyboard steps left the row marks behind");
       assertNoScheduleWrites("keyboard-stepping the spotlight edge");
@@ -943,7 +963,13 @@ async function main() {
       const off = await spotlightRead(page);
       assert(off.board.spotlight === null, "the switch-off press did not clear the band");
       await capture(page, "11-progress-spotlight-keyboard-en-1366");
-      return { one: one.board.to, five: five.board.to, home: home.board.to, marks: spotlightMarks(home).inside };
+      return {
+        one: one.board.to,
+        five: five.board.to,
+        home: home.board.to,
+        focusThrough: ["edge", afterStep, afterWide, afterHome],
+        marks: spotlightMarks(home).inside,
+      };
     });
   } finally {
     writeReport();
