@@ -1,0 +1,63 @@
+{
+  "contract_version": "p6-global-change-definitions.v1",
+  "kind": "cubi_global_change_specification",
+  "exported_at": "2026-12-25T07:36:58.694Z",
+  "source": {
+    "definition_id": "gcd-2255b8e3979c7b79",
+    "revision": 7,
+    "subject": "activities"
+  },
+  "specification": {
+    "contract_version": "p6-global-change-definitions.v1",
+    "kind": "global_change_definition_document",
+    "name": "E2E GC 202612250735 R",
+    "subject": "activities",
+    "available_to": "all-users",
+    "statements": [
+      {
+        "filter": {
+          "match": "all",
+          "conditions": [
+            {
+              "field": "activity_id",
+              "operator": "equals",
+              "value": "A140"
+            }
+          ]
+        },
+        "action": {
+          "kind": "assign",
+          "assignments": [
+            {
+              "field": "percent_complete",
+              "operator": "set",
+              "value": "50"
+            }
+          ]
+        }
+      },
+      {
+        "filter": {
+          "match": "all",
+          "conditions": [
+            {
+              "field": "activity_id",
+              "operator": "equals",
+              "value": "A140"
+            }
+          ]
+        },
+        "action": {
+          "kind": "assign",
+          "assignments": [
+            {
+              "field": "duration_value",
+              "operator": "add",
+              "value": "2"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}
