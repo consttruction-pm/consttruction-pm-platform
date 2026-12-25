@@ -5079,3 +5079,257 @@ test("the remove-override button clears the row it belongs to", () => {
   assert.deepEqual(cleared, ["R-1"]);
 });
 
+// CB-69 - Help Ch.6 "Progress Spotlight" (engineering pages.txt:15039-15112) and the toolbar reference's
+// own entry for it (:3155-3162): "Enables or disables the Progress Spotlight feature ... P6 Professional
+// highlights the activities that fall between the previous and new data dates in the Gantt Chart." The band
+// is derived by spotlightWindow() in workspace-model.ts; what the view owes is a curtain over exactly that
+// window, a mark on exactly the rows inside it, a draggable new-data-date edge (:15110-15112), and silence
+// when the switch is off.
+function spotlightState(patch: Record<string, unknown> = {}) {
+  return {
+    ...createWorkspaceState({ tenant_id: "tenant-1", project_id: "project-1", revision: 3 }, "en"),
+    activities: [
+      {
+        id: "A-1", wbsId: "W-1", code: "01", name: "Foundation",
+        gantt: { start: "2026-05-04T00:00:00Z", finish: "2026-05-20T00:00:00Z", progressPercent: 25, critical: false },
+      },
+      {
+        id: "A-2", wbsId: "W-1", code: "02", name: "Backfill",
+        gantt: { start: "2026-07-06T00:00:00Z", finish: "2026-07-16T00:00:00Z", progressPercent: 0, critical: true },
+      },
+    ],
+    ganttScale: "month",
+    ...patch,
+  };
+}
+
+function spotlightPaint(state: unknown, options: Record<string, unknown> = {}): string {
+  const container: RenderContainer = { innerHTML: "", querySelectorAll: () => [] };
+  renderMainWorkspace(container as unknown as HTMLElement, state as never, {
+    dataDate: "2026-05-10",
+    ...options,
+  } as never);
+  return container.innerHTML;
+}
+
+test("CB-69 the switch paints Help's band and marks only the rows that fall inside it", () => {
+  const off = spotlightPaint(spotlightState());
+  assert.ok(
+    !/cp-gantt-spotlight|data-gantt-spotlight|data-spotlight-resize/.test(off),
+    "an unspotlighted chart carries no curtain, note, edge or row mark",
+  );
+
+  const on = spotlightPaint(spotlightState({ progressSpotlight: true }));
+  assert.match(on, /data-gantt-spotlight="on"/, "the board states the band is on");
+  assert.match(on, /data-gantt-spotlight-from="2026-05-10"/, "the band starts at the read data date (:15043)");
+  assert.match(on, /data-gantt-spotlight-to="2026-06-10"/, "and one timescale increment later (:15107)");
+  assert.match(on, /data-gantt-spotlight-increments="1"/);
+  assert.match(on, /data-gantt-spotlight-band="visible"/, "the window is inside the printed axis");
+  assert.match(on, /class="cp-gantt-spotlight"[\s\S]*?style="left:[0-9.]+%;width:[0-9.]+%"/, "the curtain is geometry, not a colour hint");
+  assert.match(on, /class="cp-gantt-spotlight-label"[^>]*>Progress Spotlight</);
+  // A-1 lies between the two dates, A-2 does not: "the activities that fall between" (:3161).
+  assert.match(on, /data-gantt-spotlight-rows="1"/);
+  assert.match(on, /class="cp-gantt-row[^"]* is-spotlight"[\s\S]{0,200}?data-gantt-activity-id="A-1"/, "the covered row is highlighted");
+  assert.match(on, /data-gantt-activity-id="A-2"[^\n]{0,160}?data-gantt-spotlight="out"/, "the uncovered row is dimmed, not hidden");
+  assert.match(on, /class="cp-gantt-row[^"]* is-spotlight-out"/);
+  // Ch.6 attaches a consequence to the switch; the note states what CUBISITE actually does with it.
+  const note = /class="cp-gantt-spotlight-note"[^>]*data-gantt-spotlight-count="1"[^>]*>([^<]*)</.exec(on);
+  assert.ok(note, "the chart says how many rows the band took");
+  assert.match(note[1] ?? "", /highlights 1 activity between 2026-05-10 and 2026-06-10/);
+  assert.match(note[1] ?? "", /no automatic scheduling to switch off/, "Help's other clause is answered, not faked (:15056-15059)");
+});
+
+test("CB-69 the band walks with the timescale and the span, and stays off the paper", () => {
+  // "To increase/decrease the area between the previous data date and the new date by one or more timescale
+  // increments" (:15110-15112) - the unit is the displayed scale, so month and week widen differently.
+  const wide = spotlightPaint(spotlightState({ progressSpotlight: true, spotlightSpan: 2 }));
+  assert.match(wide, /data-gantt-spotlight-to="2026-07-10"/, "two month increments from May 10");
+  assert.match(wide, /data-gantt-spotlight-rows="2"/, "and the second activity is inside it now");
+
+  const week = spotlightPaint(spotlightState({ progressSpotlight: true, ganttScale: "week" }));
+  assert.match(week, /data-gantt-spotlight-to="2026-05-17"/, "a week scale steps seven days, not a month");
+  const day = spotlightPaint(spotlightState({ progressSpotlight: true, ganttScale: "day" }));
+  assert.match(day, /data-gantt-spotlight-to="2026-05-11"/, "a day scale steps one day");
+
+  // A span of zero never reaches the model, but a render must not invent a band from it either.
+  assert.ok(
+    !/cp-gantt-spotlight|data-gantt-spotlight|data-spotlight-resize/.test(
+      spotlightPaint(spotlightState({ progressSpotlight: false, spotlightSpan: 9 })),
+    ),
+    "a widened span with the switch off paints nothing",
+  );
+
+  // The printed twin: Help makes Progress Spotlight a screen highlight in the Gantt Chart view
+  // (:3155-3162, :15041-15042) and nothing in Ch.6 or Page Setup prints it, so the paper board is clean.
+  const printed = spotlightPaint(spotlightState({ progressSpotlight: true }), {
+    pageSetup: {
+      ...DEFAULT_PAGE_SETUP,
+      options: {
+        ...DEFAULT_PAGE_SETUP.options,
+        timescaleStart: { kind: "custom", date: "2026-05-01" },
+        timescaleFinish: { kind: "custom", date: "2026-07-31" },
+      },
+    },
+  });
+  const printAt = printed.indexOf('class="cp-gantt-print-layer"');
+  assert.ok(printAt > 0, "the timescale window still swaps in a second board");
+  assert.ok(
+    !/cp-gantt-spotlight|data-gantt-spotlight|data-spotlight-resize/.test(printed.slice(printAt)),
+    "the paper board carries no curtain",
+  );
+  assert.match(printed.slice(0, printAt), /data-gantt-spotlight="on"/, "the screen board keeps it");
+});
+
+test("CB-69 dragging the curtain's edge widens the band in whole timescale increments", () => {
+  const seen: number[] = [];
+  const pointerdowns: Array<(event: Event) => void> = [];
+  const windowListeners = new Map<string, Set<(event: Record<string, unknown>) => void>>();
+  const previousWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
+  const board = {
+    dataset: { ganttDays: "100.0000" } as Record<string, string>,
+    querySelector: (selector: string) => (selector === ".cp-gantt-body" ? body : null),
+    closest: (selector: string) => (selector === ".cp-gantt-board" ? board : null),
+  };
+  const body = { getBoundingClientRect: () => ({ width: 500 }) };
+  const handle = {
+    dataset: { spotlightResize: "east", spotlightSpan: "1", spotlightIncrementDays: "20" } as Record<string, string>,
+    closest: (selector: string) =>
+      selector === "[data-spotlight-resize]" ? handle : selector === ".cp-gantt-board" ? board : null,
+  };
+  let prevented = 0;
+  const container = {
+    innerHTML: "",
+    querySelectorAll: () => [],
+    querySelector: (selector: string) => (selector === "#cp-gantt .cp-gantt-board" ? board : null),
+    addEventListener: (type: string, listener: (event: Event) => void) => {
+      if (type === "pointerdown") pointerdowns.push(listener);
+    },
+  };
+  Object.defineProperty(globalThis, "window", {
+    configurable: true,
+    value: {
+      addEventListener: (type: string, listener: (event: Record<string, unknown>) => void) => {
+        const bucket = windowListeners.get(type) ?? new Set();
+        bucket.add(listener);
+        windowListeners.set(type, bucket);
+      },
+      removeEventListener: (type: string, listener: (event: Record<string, unknown>) => void) => {
+        windowListeners.get(type)?.delete(listener);
+      },
+    },
+  });
+  const fire = (type: string, event: Record<string, unknown>): void => {
+    for (const listener of windowListeners.get(type) ?? []) listener(event);
+  };
+  try {
+    renderMainWorkspace(
+      container as unknown as HTMLElement,
+      spotlightState({ progressSpotlight: true }),
+      {
+        dataDate: "2026-05-10",
+        onSpotlightSpanChange: (span: number) => { seen.push(span); },
+      } as never,
+    );
+    const event = (extra: Record<string, unknown>): Record<string, unknown> => ({
+      type: "pointerdown", target: handle, button: 0, pointerId: 7, clientX: 200,
+      preventDefault: () => { prevented += 1; },
+      ...extra,
+    });
+    for (const listener of pointerdowns) {
+      try {
+        listener(event({}) as unknown as Event);
+      } catch {
+        // the rails' own pointerdown handler is not this gesture's owner
+      }
+    }
+    assert.ok(prevented > 0, "the accepted gesture prevents the browser default so the pane does not select text");
+    assert.equal(board.dataset.ganttSpotlightDrag, "resize", "the board carries the drag marker CSS needs (:styles.css)");
+    // 100 days over 500 px is 0.2 day/px, and one increment is 20 days, so 100 px is exactly one step.
+    fire("pointermove", { pointerId: 7, clientX: 300 });
+    fire("pointermove", { pointerId: 7, clientX: 400 });
+    // A pointer from another device must not hijack the gesture.
+    fire("pointermove", { pointerId: 8, clientX: 900 });
+    fire("pointerup", { pointerId: 7, clientX: 400 });
+    assert.deepEqual(seen, [2, 3, 3], "whole increments, committed live and once on release");
+    assert.equal(board.dataset.ganttSpotlightDrag, undefined, "the marker is dropped with the gesture");
+    assert.equal(windowListeners.get("pointermove")?.size, 0, "and the window listeners are removed, not leaked");
+
+    // A press that never moves is Help's click on the line: it writes nothing.
+    seen.length = 0;
+    for (const listener of pointerdowns) {
+      try {
+        listener(event({}) as unknown as Event);
+      } catch {
+        // as above
+      }
+    }
+    fire("pointermove", { pointerId: 7, clientX: 201 });
+    fire("pointerup", { pointerId: 7, clientX: 201 });
+    assert.deepEqual(seen, [], "sub-pixel jitter does not widen the band");
+  } finally {
+    if (previousWindow) Object.defineProperty(globalThis, "window", previousWindow);
+    else Reflect.deleteProperty(globalThis, "window");
+  }
+});
+
+test("CB-69 the curtain edge answers the keyboard as the slider it declares", () => {
+  const seen: number[] = [];
+  const listeners = new Map<string, Array<(event: Event) => void>>();
+  const handle = {
+    dataset: { spotlightResize: "east", spotlightSpan: "3" } as Record<string, string>,
+    closest: (selector: string) => (selector === "[data-spotlight-resize]" ? handle : null),
+  };
+  const container = {
+    innerHTML: "",
+    querySelectorAll: () => [],
+    addEventListener: (type: string, listener: (event: Event) => void) => {
+      const bucket = listeners.get(type) ?? [];
+      bucket.push(listener);
+      listeners.set(type, bucket);
+    },
+  };
+  renderMainWorkspace(
+    container as unknown as HTMLElement,
+    spotlightState({ progressSpotlight: true }),
+    { dataDate: "2026-05-10", onSpotlightSpanChange: (span: number) => { seen.push(span); } } as never,
+  );
+  const presses: string[] = [];
+  const press = (key: string, shiftKey = false): void => {
+    const before = seen.length;
+    let prevented = false;
+    // The workspace, the rails and the table each own a delegated keydown listener; the one that
+    // carries the spotlight branch is found by firing them, not by guessing the registration order.
+    for (const listener of listeners.get("keydown") ?? []) {
+      try {
+        listener({
+          key, shiftKey, target: handle, preventDefault: () => { prevented = true; },
+        } as unknown as Event);
+      } catch {
+        // a handler that needs a surface this fake does not mount is not this gesture's owner
+      }
+    }
+    // The product rerenders the edge after every accepted step, so the slider the next press reads
+    // carries the span the previous press committed. This fake mirrors that; it does not invent it.
+    if (seen.length > before) handle.dataset.spotlightSpan = String(seen[seen.length - 1]);
+    presses.push(`${key}${shiftKey ? "+shift" : ""}=${seen.length > before ? seen[before] : "none"}/${prevented ? "prevented" : "passed"}`);
+  };
+  press("ArrowRight");
+  press("ArrowRight", true);
+  press("ArrowLeft");
+  press("ArrowLeft", true);
+  press("ArrowLeft", true);
+  press("Home");
+  press("a");
+  // The role="slider" the edge renders with is only honest if the arrows step it, clamp at 1, and
+  // leave every other key to the row beneath. Help prints no shortcut for this row (:5751-5752), so
+  // these keys are the control's own accessibility rather than a documented binding.
+  assert.deepEqual(presses, [
+    "ArrowRight=4/prevented",
+    "ArrowRight+shift=9/prevented",
+    "ArrowLeft=8/prevented",
+    "ArrowLeft+shift=3/prevented",
+    "ArrowLeft+shift=1/prevented",
+    "Home=1/prevented",
+    "a=none/passed",
+  ]);
+});

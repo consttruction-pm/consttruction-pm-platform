@@ -759,9 +759,10 @@ export function setProgressSpotlightSpan(
  * new data date will be the next day"), widened by whole increments when the data
  * date line is dragged (:15110-15112).
  *
- * The pair is derived, never stored: an absent or unparseable data date returns
- * null so no band is painted, and the steps are calendar-aware because a Month
- * increment has to land on the same day of the next month, not 30 days on.
+ * The pair is derived, never stored: an absent or unparseable data date - or one the
+ * calendar does not have, like 2026-02-29 - returns null so no band is painted, and the
+ * steps are calendar-aware because a Month increment has to land on the same day of the
+ * next month, not 30 days on, and must stop at Feb 28 rather than overflow into March.
  * Both ends are inclusive - Ch.6 counts an activity that finished on the new data
  * date inside the spotlight ("started, progressed, or finished between the
  * previous data date and the new data date", :15072-15073).
@@ -776,15 +777,27 @@ export function spotlightWindow(
   if (!Number.isFinite(startMs)) return null;
   const increments = Math.min(3650, Math.max(1, Math.round(Number.isFinite(span) ? span : 1)));
   const base = new Date(startMs);
-  const day = base.getUTCDate();
-  const end = new Date(startMs);
-  if (scale === "week") end.setUTCDate(day + 7 * increments);
-  else if (scale === "month") end.setUTCMonth(base.getUTCMonth() + increments);
-  else if (scale === "quarter") end.setUTCMonth(base.getUTCMonth() + 3 * increments);
-  else if (scale === "year") end.setUTCFullYear(base.getUTCFullYear() + increments);
-  // "day" is Help's smallest increment and the fallback for anything else.
-  else end.setUTCDate(day + increments);
   const iso = (value: Date) => value.toISOString().slice(0, 10);
+  const day = base.getUTCDate();
+  // A date the calendar does not have - "2026-02-29" in a common year - still parses, by rolling over into
+  // March. The band is defined as starting at the data date, so an unround-tripable input paints no band
+  // rather than a curtain that begins a day late.
+  if (iso(base) !== dataDate.slice(0, 10)) return null;
+  let end: Date;
+  if (scale === "week") end = new Date(startMs + 7 * increments * 86400000);
+  // "day" is Help's smallest increment and the fallback for anything else.
+  else if (scale !== "month" && scale !== "quarter" && scale !== "year") end = new Date(startMs + increments * 86400000);
+  else {
+    // A Month/Quarter/Year increment must land on the same day of the month it walks into, and Date
+    // arithmetic cannot do that on its own: Jan 31 + 1 month overflows to Mar 3. The target month's own
+    // length is the clamp, so a monthly band from Jan 31 ends Feb 28 - Feb 29 in a leap year - and a
+    // quarterly one ends Nov 30 rather than Dec 1.
+    const months = scale === "year" ? 12 * increments : scale === "quarter" ? 3 * increments : increments;
+    const target = new Date(Date.UTC(base.getUTCFullYear(), base.getUTCMonth() + months, 1));
+    const lastDay = new Date(Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0)).getUTCDate();
+    target.setUTCDate(Math.min(day, lastDay));
+    end = target;
+  }
   return { from: iso(base), to: iso(end), increments };
 }
 

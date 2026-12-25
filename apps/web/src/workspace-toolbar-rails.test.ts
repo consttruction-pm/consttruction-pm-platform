@@ -1405,3 +1405,81 @@ test("CB-64: the menu's Customize entrance refuses to invent a dialog over an un
     else delete (globalThis as Record<string, unknown>).document;
   }
 });
+
+// CB-69 — Help gives the same feature two entrances: "choose View, Progress Spotlight, or click
+// [icon] on the Tools toolbar" (engineering pages.txt:15041-15042), and the toolbar reference
+// describes the button itself: "Enables or disables the Progress Spotlight feature ... highlights
+// the activities that fall between the previous and new data dates" (:3156-3162). The registry is
+// the only place a rail button is defined, so these legs read it rather than a hand-kept list.
+test("CB-69 the Tools rail carries Help's Progress Spotlight icon, label and tooltip", () => {
+  const command = toolbarCommand("tools.progress-spotlight");
+  assert.ok(command, "Help's Tools toolbar section lists the icon (:3152-3166)");
+  assert.equal(command.label.en, "Progress Spotlight");
+  assert.ok(command.label.fa.trim() && command.label.fa !== command.label.en, "the rail button is localised");
+  assert.ok((WORKSPACE_ICON_NAMES as readonly string[]).includes(command.icon), "the glyph resolves in the icon sheet");
+  assert.deepEqual(command.families, ["tools", "schedule"], "Help's Tools toolbar, plus CUBI's schedule rail");
+  assert.match(command.tooltip.en, /data date/i, "the tooltip names what the band is measured from (:15043-15044)");
+  assert.match(command.tooltip.en, /\(Alt-V, P\)$/, "and prints Help's own chord (:2104)");
+  assert.equal(command.tooltip.en, command.tooltip.en.trim(), "no trailing space before the chord");
+  assert.ok(command.tooltip.fa.length > 20, "the Persian tooltip is a sentence, not a transliteration");
+  // The two entrances must be one command, or the checkmark and the button would disagree.
+  assert.deepEqual(command.target, { kind: "command", command: "view.toggle-progress-spotlight" });
+});
+
+test("CB-69 the rail button is pressed only with the band, and says what is missing otherwise", () => {
+  const command = toolbarCommand("tools.progress-spotlight")!;
+  const band = { from: "2026-05-10", to: "2026-06-10", increments: 1 };
+  assert.equal(toolbarCommandActive(command, context()), false, "the feature ships off (:3156)");
+  assert.equal(
+    toolbarCommandActive(command, context({ progressSpotlight: true, spotlightBand: band })),
+    true,
+    "the pressed state is the state the Gantt paints",
+  );
+  assert.equal(
+    toolbarCommandActive(command, context({ progressSpotlight: true, spotlightBand: band, activeWindow: "project" })),
+    false,
+    "another window cannot show the band, so the button is not pressed there either",
+  );
+  assert.match(
+    toolbarCommandDisabledReason(command, context({ activeWindow: "project" }))?.en ?? "",
+    /Activities|schedule/i,
+    "Help's row is the Activities window's view (:5751-5752)",
+  );
+  assert.match(
+    toolbarCommandDisabledReason(command, context({ ganttVisible: false, spotlightBand: band }))?.en ?? "",
+    /Gantt/,
+    "with the chart pane closed there is nothing to highlight (:3160)",
+  );
+  assert.match(
+    toolbarCommandDisabledReason(command, context({ spotlightBand: null }))?.en ?? "",
+    /Data Date/i,
+    "the band has no first date to be measured from (:15043)",
+  );
+  assert.equal(
+    toolbarCommandDisabledReason(command, context({ progressSpotlight: true, spotlightBand: band })),
+    null,
+    "a schedule window with a Gantt pane and a data date runs the command",
+  );
+});
+
+test("CB-69 both entrances land on the dispatcher that derives the band", async () => {
+  const { readFileSync } = await import("node:fs");
+  const main = readFileSync(new URL("./main.ts", import.meta.url), "utf8");
+  const shell = readFileSync(new URL("./workspace-desktop-shell.ts", import.meta.url), "utf8");
+  assert.match(
+    shell,
+    /\| "view\.toggle-progress-spotlight"/,
+    "the command has to be in the desktop command union or the shell drops it",
+  );
+  assert.match(
+    main,
+    /case "view\.toggle-progress-spotlight":[\s\S]{0,900}setProgressSpotlight\(state, !state\.progressSpotlight\)/,
+    "the dispatcher flips the same state the model owns",
+  );
+  // The band is derived from the data date and the timescale, so the Gantt cannot paint a stale window.
+  assert.match(
+    main,
+    /spotlightWindow\(projectDataDate \?\? null, state\.ganttScale, state\.spotlightSpan\)/,
+    "the painted band is measured from the read data date at render time",
+  );
+});

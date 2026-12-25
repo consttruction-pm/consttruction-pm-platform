@@ -18,6 +18,10 @@
  * Usage:
  *   CUBI_PREVIEW_URL=http://127.0.0.1:4201 \
  *   CUBI_TESTED_CODE_SHA=<code commit> node e2e/activity-gantt-overlays-v26.mjs
+ *
+ * CB-69 adds scenarios 09-11: View > Progress Spotlight paints the band between the data date and
+ * one timescale increment, the curtain's edge drags and keyboard-steps by whole increments, and none
+ * of it writes schedule data (engineering pages.txt:15039-15112, :3155-3162).
  */
 
 import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
@@ -340,6 +344,136 @@ async function selectDayScale(page) {
 async function revealDetails(page) {
   const state = await overlayState(page);
   if (!state.detailsVisible) await clickVisible(page, '[data-desktop-command="view.toggle-details"]', "Show Activity Details");
+}
+
+/** Press a real key through CDP, the same way the shell's own listeners see it. */
+async function pressKey(page, event) {
+  await page.cdp.send("Input.dispatchKeyEvent", { type: "keyDown", ...event });
+  await page.cdp.send("Input.dispatchKeyEvent", { type: "keyUp", ...event });
+  await sleep(180);
+}
+
+// modifiers: Alt = 1, Shift = 8. `p` is Help's Progress Spotlight letter (engineering pages.txt:2104).
+const KEY = {
+  altV: { key: "v", code: "KeyV", windowsVirtualKeyCode: 86, nativeVirtualKeyCode: 86, modifiers: 1 },
+  p: { key: "p", code: "KeyP", windowsVirtualKeyCode: 80, nativeVirtualKeyCode: 80 },
+  shiftP: { key: "p", code: "KeyP", windowsVirtualKeyCode: 80, nativeVirtualKeyCode: 80, modifiers: 8 },
+  arrowRight: { key: "ArrowRight", code: "ArrowRight", windowsVirtualKeyCode: 39, nativeVirtualKeyCode: 39 },
+  shiftArrowRight: { key: "ArrowRight", code: "ArrowRight", windowsVirtualKeyCode: 39, nativeVirtualKeyCode: 39, modifiers: 8 },
+  home: { key: "Home", code: "Home", windowsVirtualKeyCode: 36, nativeVirtualKeyCode: 36 },
+};
+
+async function focusShellMenu(page, menuId) {
+  const menuSelector = JSON.stringify(`[data-desktop-menu="${menuId}"]`);
+  const focused = await page.evaluate(`(() => {
+    const trigger = [...document.querySelectorAll(${menuSelector})]
+      .find((element) => element.getClientRects().length > 0);
+    if (!trigger) return "no menubar trigger";
+    trigger.focus();
+    return document.activeElement === trigger ? "menubar trigger" : "focus refused";
+  })()`);
+  assert(focused === "menubar trigger", `could not focus the ${menuId} menu for the chord: ${focused}`);
+}
+
+function addIsoDays(iso, days) {
+  return new Date(Date.parse(`${iso}T00:00:00Z`) + days * 86400000).toISOString().slice(0, 10);
+}
+
+/**
+ * Everything CB-69 paints, read back out of the live board: the band the board publishes, the curtain's
+ * own box, the draggable edge, the note, the rail button's pressed state, and every row with its mark and
+ * its primary bar's box. The assertions below re-derive the highlight from these numbers instead of from a
+ * copied constant, so a stale expectation fails rather than a stale chart.
+ */
+async function spotlightRead(page) {
+  return page.evaluate(`(() => {
+    const round = (value) => Math.round(value * 10) / 10;
+    const board = document.querySelector("#cp-gantt .cp-gantt-board");
+    const body = document.querySelector("#cp-gantt [data-gantt-body]");
+    const layer = document.querySelector("#cp-gantt .cp-gantt-spotlight");
+    const edge = document.querySelector('#cp-gantt [data-spotlight-resize="east"]');
+    const rail = [...document.querySelectorAll('[data-tool-command-id="tools.progress-spotlight"]')]
+      .find((element) => element.getClientRects().length > 0) ?? null;
+    const item = document.querySelector('[data-desktop-item="view.progress-spotlight"]');
+    if (!board) return null;
+    return {
+      board: {
+        mode: board.getAttribute("data-gantt-scale-mode"),
+        days: Number.parseFloat(board.getAttribute("data-gantt-days")),
+        spotlight: board.getAttribute("data-gantt-spotlight"),
+        from: board.getAttribute("data-gantt-spotlight-from"),
+        to: board.getAttribute("data-gantt-spotlight-to"),
+        increments: board.getAttribute("data-gantt-spotlight-increments"),
+        rows: board.getAttribute("data-gantt-spotlight-rows"),
+        band: board.getAttribute("data-gantt-spotlight-band"),
+        drag: board.getAttribute("data-gantt-spotlight-drag"),
+      },
+      bodyWidth: round(body?.getBoundingClientRect().width ?? 0),
+      layer: layer
+        ? { left: round(Number.parseFloat(layer.style.left)), width: round(Number.parseFloat(layer.style.width)) }
+        : null,
+      edge: edge
+        ? {
+          span: edge.getAttribute("data-spotlight-span"),
+          incrementDays: Number.parseFloat(edge.getAttribute("data-spotlight-increment-days")),
+          left: round(Number.parseFloat(edge.style.left)),
+          role: edge.getAttribute("role"),
+          min: edge.getAttribute("aria-valuemin"),
+          max: edge.getAttribute("aria-valuemax"),
+          now: edge.getAttribute("aria-valuenow"),
+          valueText: edge.getAttribute("aria-valuetext"),
+        }
+        : null,
+      note: document.querySelector("#cp-gantt .cp-gantt-spotlight-note")?.textContent?.trim() ?? "",
+      ticks: Object.fromEntries([...document.querySelectorAll("#cp-gantt [data-gantt-tick]")].map((tick) => [
+        tick.getAttribute("data-gantt-tick"), round(Number.parseFloat(tick.style.left)),
+      ])),
+      rows: [...document.querySelectorAll("#cp-gantt [data-gantt-activity-id]")].map((row) => {
+        const bar = row.querySelector("[data-gantt-bar-primary='true']");
+        return {
+          id: row.getAttribute("data-gantt-activity-id"),
+          mark: row.getAttribute("data-gantt-spotlight"),
+          painted: row.classList.contains("is-spotlight") && !row.classList.contains("is-spotlight-out"),
+          bar: bar
+            ? {
+              left: round(Number.parseFloat(bar.style.left)),
+              right: round(Number.parseFloat(bar.style.left) + Number.parseFloat(bar.style.width)),
+            }
+            : null,
+        };
+      }),
+      railActive: rail ? rail.classList.contains("is-active") : null,
+      railDisabled: rail ? rail.disabled || rail.getAttribute("aria-disabled") === "true" : null,
+      menuItem: item
+        ? {
+          access: item.getAttribute("data-desktop-item-access"),
+          checked: item.getAttribute("aria-checked") === "true" || item.classList.contains("is-checked"),
+          disabled: item.disabled || item.getAttribute("aria-disabled") === "true",
+          command: item.getAttribute("data-desktop-command"),
+        }
+        : null,
+    };
+  })()`);
+}
+
+/** The highlight set re-derived from the boxes the chart itself drew, the way S08 re-reads the path. */
+function spotlightMarks(read) {
+  const bandLeft = read.layer ? read.layer.left : Number.NaN;
+  const bandRight = read.layer ? read.layer.left + read.layer.width : Number.NaN;
+  const inside = [];
+  const mismatches = [];
+  for (const row of read.rows) {
+    if (!row.bar) {
+      if (row.mark !== "out") mismatches.push(`${row.id} has no bar but is marked ${row.mark}`);
+      continue;
+    }
+    const overlaps = row.bar.left < bandRight && row.bar.right > bandLeft;
+    if (overlaps) inside.push(row.id);
+    const expected = overlaps ? "in" : "out";
+    if (row.mark !== expected) mismatches.push(`${row.id} bar ${row.bar.left}..${row.bar.right}% says ${expected}, painted ${row.mark}`);
+    if (row.painted !== overlaps) mismatches.push(`${row.id} class disagrees with its mark`);
+  }
+  return { inside, mismatches };
 }
 
 async function main() {
@@ -672,6 +806,144 @@ async function main() {
         leftmost: Math.min(...xs),
         rightmost: Math.max(...xs),
       };
+    });
+
+    await scenario("09", "View > Progress Spotlight paints the band Help measures from the data date", async () => {
+      scheduleWrites.length = 0;
+      await waitForDataDate(page);
+      await selectDayScale(page);
+      const off = await spotlightRead(page);
+      assert(off, "the Gantt board is not on screen");
+      assert(off.board.spotlight === null, "the spotlight is on before anything turned it on");
+      assert(!off.rows.some((row) => row.mark), "rows carry a spotlight mark while the feature is off");
+
+      // Help's own route, twice over: the Hot Keys chord Alt-V, P (pages.txt:2104) and the Tools toolbar
+      // icon (:15041-15042) have to drive the one state, and the View row is a checkmark (:3156).
+      await focusShellMenu(page, "view");
+      await pressKey(page, KEY.altV);
+      const opened = await spotlightRead(page);
+      assert(opened?.menuItem, "Alt+V did not raise the View menu with its Progress Spotlight row");
+      assert(opened.menuItem.access === "p", `the row carries Help's letter as ${JSON.stringify(opened.menuItem.access)}`);
+      assert(opened.menuItem.command === "view.toggle-progress-spotlight", "the row is not wired to the toggle");
+      assert(opened.menuItem.disabled === false, `the row refuses a project that has a data date: ${opened.menuItem.access}`);
+      assert(opened.menuItem.checked === false, "the row is checked before the chord runs");
+      await pressKey(page, KEY.p);
+      await page.waitFor(
+        'document.querySelector("#cp-gantt .cp-gantt-board")?.getAttribute("data-gantt-spotlight") === "on"',
+        "the spotlight band after Alt-V, P",
+        15000,
+      );
+      const on = await spotlightRead(page);
+      assert(on.board.from === dataDate, `the band starts at ${on.board.from}, the published data date is ${dataDate}`);
+      assert(on.board.mode === "day", `the timescale is ${on.board.mode}, not the day scale this suite selects`);
+      assert(on.board.increments === "1", "Help's default band is one timescale increment (:15107)");
+      assert(on.board.to === addIsoDays(dataDate, 1), `a day scale steps one day, got ${on.board.to}`);
+      assert(on.board.band === "visible", "the band falls outside the drawn window");
+      // The curtain sits on the two day ticks the axis itself publishes for those dates.
+      assert(on.ticks[on.board.from] !== undefined, "the axis has no tick for the data date");
+      const left = on.ticks[on.board.from];
+      const right = on.ticks[on.board.to] ?? left + 100 / on.board.days;
+      const dayPercent = right > left ? right - left : 100 / on.board.days;
+      assert(Math.abs(on.layer.left - left) <= 0.6, `curtain at ${on.layer.left}%, the ${on.board.from} tick is at ${left}%`);
+      assert(Math.abs(on.layer.width - dayPercent) <= 0.7, `curtain is ${on.layer.width}% wide, one day is ${Math.round(dayPercent * 10) / 10}%`);
+      // "highlights the activities that fall between the last data date and the new data date" (:3159-3162)
+      const marks = spotlightMarks(on);
+      assert(marks.mismatches.length === 0, `the row marks disagree with the drawn bars: ${marks.mismatches.slice(0, 4).join("; ")}`);
+      assert(Number(on.board.rows) === marks.inside.length, `the board claims ${on.board.rows} rows, the boxes give ${marks.inside.length}`);
+      assert(on.note.includes(on.board.from) && on.note.includes(on.board.to), `the note hides the window: ${on.note}`);
+      assert(on.note.includes(String(marks.inside.length)), `the note counts ${marks.inside.length} rows differently`);
+      // Help's other sentence would switch off automatic scheduling; CUBISITE has none, and the drag
+      // proves it here: highlighting wrote nothing to the schedule.
+      assert(/no automatic scheduling/i.test(on.note), `the note does not state the consequence: ${on.note}`);
+      assertNoScheduleWrites("running Alt-V, P");
+
+      // The rail icon is the same switch (Help :3155-3157), and a second press closes the band (:3156).
+      assert(on.railActive === true, "the Tools toolbar icon is not pressed while the band is painted");
+      await clickVisible(page, '[data-tool-command-id="tools.progress-spotlight"]', "Progress Spotlight rail icon");
+      await sleep(450);
+      const back = await spotlightRead(page);
+      assert(back.board.spotlight === null, "the rail press did not disable the feature (:3156)");
+      assert(back.railActive === false, "the icon stayed pressed after the band went away");
+      assert(!back.rows.some((row) => row.mark), "row marks survived the switch-off");
+      assertNoScheduleWrites("disabling the spotlight");
+      await capture(page, "09-progress-spotlight-band-en-1366");
+      return {
+        from: on.board.from,
+        to: on.board.to,
+        increments: on.board.increments,
+        rows: on.board.rows,
+        inside: marks.inside,
+        layer: on.layer,
+        note: on.note,
+        chord: `Alt-V, ${opened.menuItem.access}`,
+      };
+    });
+
+    await scenario("10", "dragging the curtain's new-data-date edge widens the band by whole increments", async () => {
+      scheduleWrites.length = 0;
+      await clickVisible(page, '[data-tool-command-id="tools.progress-spotlight"]', "Progress Spotlight rail icon");
+      await page.waitFor('Boolean(document.querySelector("#cp-gantt .cp-gantt-spotlight"))', "the spotlight curtain", 15000);
+      const first = await spotlightRead(page);
+      assert(first.edge, "the curtain paints no draggable new-data-date edge");
+      assert(first.edge.incrementDays > 0, `the edge publishes an increment of ${first.edge.incrementDays} days`);
+      // A press that never travels is Help's click on the line: it must not round jitter into a wider band.
+      await page.drag('[data-spotlight-resize="east"]', 1, 0);
+      await sleep(400);
+      const jitter = await spotlightRead(page);
+      assert(jitter.board.increments === first.board.increments, `a 1px press widened the band to ${jitter.board.increments}`);
+      assert(jitter.board.drag === null, "the drag marker survived a released gesture");
+
+      // Two whole increments of the displayed scale, measured with the board's own day-per-pixel rate.
+      const delta = Math.round((2 * first.edge.incrementDays * first.bodyWidth) / first.board.days);
+      await page.drag('[data-spotlight-resize="east"]', delta, 0);
+      await sleep(650);
+      const wide = await spotlightRead(page);
+      assert(wide.board.increments === "3", `the drag committed ${wide.board.increments} increments, expected 3 from a ${delta}px pull`);
+      assert(wide.board.to === addIsoDays(wide.board.from, 3), `a day scale three wide ends at ${addIsoDays(wide.board.from, 3)}, got ${wide.board.to}`);
+      assert(wide.edge.span === "3" && wide.edge.now === "3", `the slider still reports ${wide.edge.now} of ${wide.edge.span}`);
+      const marks = spotlightMarks(wide);
+      assert(marks.mismatches.length === 0, `the widened band marks rows wrongly: ${marks.mismatches.slice(0, 4).join("; ")}`);
+      assert(Number(wide.board.rows) === marks.inside.length, `the board counts ${wide.board.rows} rows against ${marks.inside.length} painted`);
+      assert(marks.inside.length >= spotlightMarks(first).inside.length, "widening the window lost activities");
+      assert(wide.board.drag === null, "the board still carries the drag marker after the pointer was released");
+      assertNoScheduleWrites("dragging the spotlight edge");
+      await capture(page, "10-progress-spotlight-drag-en-1366");
+      return { delta, before: first.board.to, after: wide.board.to, rows: wide.board.rows, inside: marks.inside };
+    });
+
+    await scenario("11", "the curtain edge is a slider the keyboard can move too", async () => {
+      scheduleWrites.length = 0;
+      const before = await spotlightRead(page);
+      assert(before.board.spotlight === "on", "the previous scenario left the spotlight off");
+      const focused = await page.evaluate(`(() => {
+        const edge = document.querySelector('#cp-gantt [data-spotlight-resize="east"]');
+        if (!edge) return "no edge";
+        edge.focus();
+        return document.activeElement === edge ? "edge" : "focus refused";
+      })()`);
+      assert(focused === "edge", `could not focus the spotlight edge: ${focused}`);
+      const slider = await spotlightRead(page);
+      assert(slider.edge.role === "slider", `the edge declares role ${JSON.stringify(slider.edge.role)}`);
+      assert(slider.edge.min === "1" && slider.edge.max === "3650", `the slider bounds are ${slider.edge.min}..${slider.edge.max}`);
+      await pressKey(page, KEY.arrowRight);
+      const one = await spotlightRead(page);
+      assert(one.board.increments === "4", `ArrowRight gave ${one.board.increments}`);
+      assert(one.board.to === addIsoDays(one.board.from, 4), `ArrowRight moved the new date to ${one.board.to}`);
+      await pressKey(page, KEY.shiftArrowRight);
+      const five = await spotlightRead(page);
+      assert(five.board.increments === "9", `Shift+ArrowRight gave ${five.board.increments}`);
+      await pressKey(page, KEY.home);
+      const home = await spotlightRead(page);
+      assert(home.board.increments === "1", `Home did not restore the one-increment band (:15107): ${home.board.increments}`);
+      assert(spotlightMarks(home).mismatches.length === 0, "the keyboard steps left the row marks behind");
+      assertNoScheduleWrites("keyboard-stepping the spotlight edge");
+      // Leave the fixture as the suite found it: the feature off writes nothing and paints nothing.
+      await clickVisible(page, '[data-tool-command-id="tools.progress-spotlight"]', "Progress Spotlight rail icon");
+      await sleep(400);
+      const off = await spotlightRead(page);
+      assert(off.board.spotlight === null, "the switch-off press did not clear the band");
+      await capture(page, "11-progress-spotlight-keyboard-en-1366");
+      return { one: one.board.to, five: five.board.to, home: home.board.to, marks: spotlightMarks(home).inside };
     });
   } finally {
     writeReport();
