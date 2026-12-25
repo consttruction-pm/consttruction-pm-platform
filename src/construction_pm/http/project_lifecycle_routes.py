@@ -11053,7 +11053,17 @@ class ProjectLifecycleHttpRoutes:
                     if str(exc) == "PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED": return self._error(403, _stable_error_code(exc, "AUTHORIZATION_DENIED"), "error.authorization.denied")
                     raise
                 session = self._api.get_session(session_id, now=now)
-                auth = context.authorization_context(session.roles)
+                # D-724: the box the diversion just chose is the box that has to answer. The gate
+                # above (:818-848) subtracts the command from a profile that lacks it, and nothing
+                # added it back: `sp-project-manager` seeds "Edit Global Activity Codes"
+                # (security_profiles.py:325), while an account created in the Users window carries
+                # nothing but `viewer` - so a granted profile lost to the coarse role a few lines
+                # later, the failure :918-930 already describes for baseline capture. An account
+                # no profile has touched keeps the answer it had ("legacy-role-bridge"), so this
+                # only ever moves a command the matrix grants.
+                auth = self._matrix_authorized_context(
+                    context, session, method=method, path=path, body=body
+                )
                 try:
                     payload = json.loads(body.decode("utf-8") or "{}")
                     if not isinstance(payload, dict): raise ValueError
