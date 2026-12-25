@@ -179,6 +179,9 @@ def sandbox(tmp_path_factory) -> Sandbox:
 def test_the_plan_step_is_still_the_one_this_test_reads(sandbox: Sandbox, script: str) -> None:
     """A test that silently runs a stale copy of the snippet certifies nothing."""
     assert "WITNESS_PLAN_EMPTY" in script, "the extract no longer contains the guard WB-03 added"
+    assert "EMPTY_HARNESS_ENTRY" in script and "DUPLICATE_HARNESS" in script, (
+        "the extract no longer contains the WB-04 batch guards these legs refuse with"
+    )
     assert "set -uo pipefail" in script
     rc, out, kv = sandbox.run(sandbox.full, script, PIN_SHA=sandbox.head, DISPATCH_HARNESS="alpha-v26.mjs")
     assert rc == 0, out
@@ -196,6 +199,102 @@ def test_dispatch_with_a_harness_input_is_queued(sandbox: Sandbox, script: str) 
     rc, out, kv = sandbox.run(sandbox.full, script, PIN_SHA=sandbox.base, DISPATCH_HARNESS="beta-v26.mjs")
     assert rc == 0, out
     assert kv.get("count") == "1" and "beta-v26.mjs" in kv.get("harnesses", "")
+
+
+# WB-04 (HS-026, row 101a): the `harness` input is a list. The register still carries 17 rows whose scenario
+# triple disagrees with their own counters, and they sit on 17 harnesses; because this workflow is dispatch-only on
+# main and `concurrency.group` keys on the ref, 17 separate dispatches would serialise into hours. These legs execute
+# the same plan step against a sandbox whose target tree holds two harnesses, so a batch is measured rather than
+# quoted: two names plan two matrix legs, a blank entry and a repeat refuse, a missing member still refuses, and a
+# single name behaves exactly as it did before the split.
+
+def test_a_comma_batch_is_queued_as_one_matrix(sandbox: Sandbox, script: str) -> None:
+    rc, out, kv = sandbox.run(sandbox.full, script, PIN_SHA=sandbox.base,
+                              DISPATCH_HARNESS="alpha-v26.mjs, beta-v26.mjs")
+    assert rc == 0, out
+    assert kv.get("count") == "2", "a batch planned %s legs: %s" % (kv.get("count"), out)
+    assert kv.get("harnesses") == '["alpha-v26.mjs","beta-v26.mjs"]', (
+        "the plan did not hand the matrix two separate entries: %r" % kv.get("harnesses")
+    )
+
+
+def test_a_space_separated_batch_is_queued_too(sandbox: Sandbox, script: str) -> None:
+    """Operators paste names either way; the split must not depend on which one they used."""
+    rc, out, kv = sandbox.run(sandbox.full, script, PIN_SHA=sandbox.base,
+                              DISPATCH_HARNESS="alpha-v26.mjs  beta-v26.mjs")
+    assert rc == 0, out
+    assert kv.get("count") == "2", out
+
+
+def test_a_single_name_still_plans_one_leg(sandbox: Sandbox, script: str) -> None:
+    """Negative control for the split: the pre-WB-04 shape has to survive it byte for byte."""
+    rc, out, kv = sandbox.run(sandbox.full, script, PIN_SHA=sandbox.base, DISPATCH_HARNESS="beta-v26.mjs")
+    assert rc == 0, out
+    assert kv.get("count") == "1", out
+    assert kv.get("harnesses", "").strip() == '["beta-v26.mjs"]', kv.get("harnesses")
+
+
+def test_a_blank_entry_in_a_batch_refuses(sandbox: Sandbox, script: str) -> None:
+    """`a.mjs,,b.mjs` is an operator typo; planning it anyway would book a row nothing witnessed."""
+    rc, out, kv = sandbox.run(sandbox.full, script, PIN_SHA=sandbox.base,
+                              DISPATCH_HARNESS="alpha-v26.mjs,,beta-v26.mjs")
+    assert rc == 1, "a batch with a blank entry planned anyway: " + out
+    assert "EMPTY_HARNESS_ENTRY" in out, out
+
+
+def test_a_repeated_harness_in_a_batch_refuses(sandbox: Sandbox, script: str) -> None:
+    """Two legs on one harness upload the same artifact name (`<harness>-witness-ci-<run id>`)."""
+    rc, out, kv = sandbox.run(sandbox.full, script, PIN_SHA=sandbox.base,
+                              DISPATCH_HARNESS="alpha-v26.mjs,alpha-v26.mjs")
+    assert rc == 1, "a repeated harness was queued to collide with itself: " + out
+    assert "DUPLICATE_HARNESS" in out, out
+
+
+def test_a_missing_member_of_a_batch_still_refuses(sandbox: Sandbox, script: str) -> None:
+    """The per-name existence filter has to keep refusing when the name arrives inside a list."""
+    rc, out, kv = sandbox.run(sandbox.full, script, PIN_SHA=sandbox.base,
+                              DISPATCH_HARNESS="alpha-v26.mjs,omega-v26.mjs")
+    assert rc == 1, out
+    assert "HARNESS_NOT_ON_TARGET" in out and "omega-v26.mjs" in out, out
+
+
+def test_the_batch_split_is_load_bearing(sandbox: Sandbox, script: str) -> None:
+    """Undo the split and the batch leg above has to go red on the very same input."""
+    mutant = script.replace(
+        'IFS=\', \' read -r -a requested <<< "$DISPATCH_HARNESS"',
+        'requested=("$DISPATCH_HARNESS")',
+    )
+    assert mutant != script, "the split line moved; this control no longer tests anything"
+    rc, out, kv = sandbox.run(sandbox.full, mutant, PIN_SHA=sandbox.base,
+                              DISPATCH_HARNESS="alpha-v26.mjs, beta-v26.mjs")
+    assert rc == 1 and "REFUSE" in out, (
+        "without the split the whole string is one harness name, so the run must refuse it: rc=%s %s" % (rc, out)
+    )
+
+
+def test_the_batch_refusals_are_load_bearing(sandbox: Sandbox, script: str) -> None:
+    """Each new refusal marker has to be the thing that stops the run, not a sentence in a green log.
+
+    Measured here: with the blank guard removed the empty name survives `git cat-file -e "<target>:apps/web/e2e/"`
+    (a tree path), so `real` holds three entries and the run exits 0; with the duplicate guard removed the plan
+    hands the matrix the same name twice, which is the artifact collision note 2e of the workflow describes.
+    """
+    blank = script.replace('if [ -z "$q" ]; then', 'if [ -z "$q" ] && false; then')
+    assert blank != script, "the blank-entry guard moved"
+    rc, out, kv = sandbox.run(sandbox.full, blank, PIN_SHA=sandbox.base,
+                              DISPATCH_HARNESS="alpha-v26.mjs,,beta-v26.mjs")
+    assert "EMPTY_HARNESS_ENTRY" not in out, "the mutant still prints the marker it was told to skip"
+    assert rc == 0 and kv.get("count") == "3", (
+        "measured on this checkout the blank name passes both later filters, so without the guard the plan books "
+        "three legs and silently under-witnesses the batch: rc=%s count=%s %s" % (rc, kv.get("count"), out)
+    )
+    dup = script.replace('if [ -n "$dup" ]; then', 'if [ -n "$dup" ] && false; then')
+    assert dup != script, "the duplicate guard moved"
+    rc2, out2, kv2 = sandbox.run(sandbox.full, dup, PIN_SHA=sandbox.base,
+                                 DISPATCH_HARNESS="alpha-v26.mjs,alpha-v26.mjs")
+    assert rc2 == 0 and kv2.get("count") == "2", (
+        "the duplicate refusal is not what stops that dispatch: rc=%s %s" % (rc2, out2)
+    )
 
 
 def test_dispatch_on_an_empty_diff_refuses(sandbox: Sandbox, script: str) -> None:
