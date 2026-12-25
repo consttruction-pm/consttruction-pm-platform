@@ -90,9 +90,10 @@
  * Nothing from the run is committed - the probe is the artifact, per the owner's 2026-12-18 directive.
  */
 
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { setTimeout as sleep } from "node:timers/promises";
 import {
   Page,
@@ -120,6 +121,30 @@ mkdirSync(outDir, { recursive: true });
 mkdirSync(reportDir, { recursive: true });
 
 const DIALOG = 'dialog[data-desktop-dialog="user-preferences"]';
+
+/**
+ * The names the register's own module declares it writes, read out of that module's source at walk time.
+ *
+ * Scenario 03 began as `payload carries twelve register entries`, a figure remembered from the shipped markup.
+ * It was the right count for the wrong subject: a payload is a `FormData`, and building that entry list takes a
+ * checkbox only when it is checked (and never a disabled control), so a press at the shipped defaults submits
+ * fewer names than the form holds while the record still answers for every one of them. Asserting the markup
+ * count against the payload
+ * therefore tested nothing about the product and lost the walk in CI (run 51694804060, scenario 03). The rule
+ * worth witnessing is the derivation - the form holds every name the module declares, and the payload holds
+ * exactly those of them the form is able to send. Both sides are measured here rather than quoted, so a name
+ * added to one and not the other reddens instead of quietly changing a constant.
+ */
+const DECLARED_PREF_NAMES = (() => {
+  const source = readFileSync(
+    fileURLToPath(new URL("../src/workspace-user-preferences.ts", import.meta.url)), "utf8").replace(/\r\n?/g, "\n");
+  const block = /USER_PREFERENCE_FIELD_NAMES: readonly string\[\] = \[([\s\S]*?)\n\]/.exec(source);
+  if (!block) throw new Error("workspace-user-preferences.ts declares no USER_PREFERENCE_FIELD_NAMES list");
+  const names = [...block[1].matchAll(/"(userPrefs\.[^"]+)"/g)].map((match) => match[1]);
+  if (new Set(names).size !== names.length) throw new Error(`the declared name list repeats itself: ${names.join(", ")}`);
+  return names;
+})();
+
 const PREF_FORM = `${DIALOG} form[data-dialog-form="user-preferences"]`;
 const EMAIL_GROUP = `${PREF_FORM} [data-preference-tab="email"]`;
 /** The two paths a user-tier register could have been hung on. Neither may be written by this walk. */
@@ -332,6 +357,29 @@ async function register(page) {
 /** The payloads the dialog submitted so far, oldest first. */
 async function submits(page) {
   return page.evaluate("window.__adm004o.submits.map((entry, index) => ({ ...entry, index }))");
+}
+
+/**
+ * Every `userPrefs.*` control on the live form, with the two properties that decide whether it can be sent.
+ *
+ * This is the walk's own reading of the submission rule: a control contributes to `FormData` when it is named,
+ * not disabled, and - for a checkbox or radio - checked. Scenario 03 compares the observed payload against this
+ * list, so the comparison holds on a form whose boxes are marked as well as on one whose boxes are clear.
+ */
+async function formControls(page) {
+  const controls = await page.evaluate(`(() => {
+    const nodes = [...document.querySelectorAll(${JSON.stringify(`${PREF_FORM} [name^="userPrefs."]`)})];
+    return nodes.map((el) => ({
+      name: el.name,
+      type: (el.type || "text").toLowerCase(),
+      disabled: Boolean(el.disabled),
+      checked: Boolean(el.checked),
+    }));
+  })()`);
+  return controls.map((control) => ({
+    ...control,
+    submittable: !control.disabled && !(["checkbox", "radio"].includes(control.type) && !control.checked),
+  }));
 }
 
 async function openUserPreferences(page) {
@@ -676,12 +724,35 @@ async function main() {
     await scenario("03", "the submitted payload holds no credential entry, and a planted one refuses the whole write", async () => {
       await openUserPreferences(page);
       const before = await register(page);
+      const controls = await formControls(page);
+      const declared = [...DECLARED_PREF_NAMES].sort();
+      const onForm = [...new Set(controls.map((control) => control.name))].sort();
+      // The form and the module have to agree about which names exist. This is the claim the remembered twelve
+      // was standing in for, stated on both sides so it cannot drift into a constant.
+      assert.deepEqual(onForm, declared,
+        `the served form and the register's declared list disagree: only the form has `
+        + `${JSON.stringify(onForm.filter((n) => !declared.includes(n)))}, only the list has `
+        + `${JSON.stringify(declared.filter((n) => !onForm.includes(n)))}`);
       await pressOk(page);
       const presses = await submits(page);
       const last = presses.at(-1);
       assert(last && last.submitter === "ok", `the OK press was not observed: ${JSON.stringify(presses.map((p) => p.submitter))}`);
-      assert(last.names.filter((name) => name.startsWith("userPrefs.")).length === 12,
-        `the payload carried ${last.names.filter((name) => name.startsWith("userPrefs.")).length} register entries, not twelve: ${JSON.stringify(last.names.filter((n) => n.startsWith("userPrefs.")))}`);
+      const sent = last.names.filter((name) => name.startsWith("userPrefs.")).sort();
+      const canSend = controls.filter((control) => control.submittable).map((control) => control.name).sort();
+      assert.deepEqual(sent, canSend,
+        `the payload did not carry what the form can send: only the payload has `
+        + `${JSON.stringify(sent.filter((n) => !canSend.includes(n)))}, only the form has `
+        + `${JSON.stringify(canSend.filter((n) => !sent.includes(n)))}`);
+      // A box that is not on the payload is still a preference the record answers for, and it answers "off".
+      const unchecked = controls.filter((control) => control.type === "checkbox" && !control.checked);
+      assert(unchecked.length > 0, `the form offered no unchecked box, so this leg proves nothing about one: `
+        + JSON.stringify(controls.map((control) => [control.name, control.type, control.checked])));
+      const stored = (await register(page)).entry?.record ?? {};
+      for (const box of unchecked) {
+        const [group, key] = box.name.slice("userPrefs.".length).split(".");
+        assert(stored?.[group]?.[key] === false,
+          `an unchecked box absent from the payload was not stored as off: ${box.name} -> ${JSON.stringify(stored?.[group]?.[key])}`);
+      }
       assert(last.secretKeys.length === 0,
         `the payload carried a credential-shaped entry: ${JSON.stringify(last.secretKeys)}`);
       const closedOnce = await page.evaluate(`document.querySelector(${JSON.stringify(DIALOG)})?.open === false`);
@@ -738,7 +809,10 @@ async function main() {
       await capture(page, "03-payload-carries-no-credential-entry");
       await closeUserPreferences(page);
       return {
-        payloadRegisterEntries: 12,
+        payloadRegisterEntries: sent.length,
+        formControlCount: onForm.length,
+        declaredNameCount: declared.length,
+        boxesAbsentFromPayloadStoredOff: unchecked.length,
         payloadCredentialEntries: 0,
         plantedFieldName: mutantPress.secretKeys[0],
         plantedValueCapturedByWalk: "redacted",
