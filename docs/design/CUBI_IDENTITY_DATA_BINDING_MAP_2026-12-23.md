@@ -188,14 +188,18 @@ deployable contract whose *last* mile is a flag and a provider, not a missing HT
   the platform's own POSTs: `/p6/earned-value` and `/p6/earned-value/periods`. Everything else the printed
   document shows is a GET. The witness therefore fails the leg on any PUT, PATCH or DELETE it counts, and on a
   POST body that carries a field the snapshot contract does not take.
-* The four bound legs are witnessed together in **one** Chrome profile against **one** served runtime, in
-  product order, and each later leg reuses the planner session the Enterprise leg opened instead of signing in
-  again — a bound environment that needed its own sign-in would not be the same product. On the stage-4 pass they
-  took 91 s, 47 s, 55 s and 8 s and all four recorded their checks green, which is also the run that proves the
-  unbound Workbench document still states the sample set in that same build. The same four legs were re-run after
-  this head was carried onto `a3b25caa0`, with the app rebuilt from the carried tree and the same single profile and
-  runtime: **104 s, 27 s, 41 s and 7 s**, all four green again, and the assistant leg's six checks still include
-  the recorded preview `CUBI_AI_ENABLED` state beside the painted turn refusal.
+* The five bound legs are witnessed together in **one** Chrome profile against **one** served runtime, in
+  product order, and a later leg reuses the planner session the identity legs opened instead of signing in again —
+  measured, not assumed, because each leg asks `/api/session` first and records which of the two branches it took.
+  A bound environment that needed its own sign-in would not be the same product. Stage 4's four legs took 91 s,
+  47 s, 55 s and 8 s on its pre-carry tree and **104 s, 27 s, 41 s and 7 s** after that head was carried onto
+  `a3b25caa0`. On the certified code head `bd5ac7c44c6e63fc455db1512c1229d2c983eafb` — cut from #2815's `42c68a230`, carried onto `424adfa55`, with
+  the app built from that tree — the five legs were witnessed against a served managed runtime in product order:
+  **127 s, 51 s, 53 s, 12 s and 10 s**, all five green, `328` assertion sites across the five bodies, `82` of them
+  the Workbench leg's (a site is any `assert(` the leg executes, including the sixteen `if (direct.…)` guards that
+  fire only when the route answered that field). The spans are the runner's wall clock around each exported journey on a
+  2-core host, so they measure this machine as much as the binding; what carries the verdict is that every leg
+  finished green in one profile with no re-login between them.
 * That pass is also where one pre-existing wait was re-measured rather than re-asserted. The bound Enterprise
   document issues **30 API reads** before its register paints, and three consecutive navigations on this host's
   served runtime took **46.4 s, 53.2 s and 59.0 s** to reach the painted state, against a 40 s budget an earlier,
@@ -320,16 +324,42 @@ deployable contract whose *last* mile is a flag and a provider, not a missing HT
     stage's screen. The other string is dead copy rather than a bound read now that the Workbench answers from
     the platform: `preparedBy: "Sara Ahmadi · Project Controls Lead"` (`data.js:311`) sits inside the sample
     `reports` object, and no module imports that object any more — measured across `apps/web`, the five files that
-    import from `data.js` are `app.js`, `eng-model.js`, `screens-core.js`, `screens-eng.js` and `source.js`, and
-    none of them names `reports` — while the Reports screen prints the served actor at `screens-other.js:418`
+    import from `data.js` are `app.js`, `eng-model.js`, `screens-core.js`, `screens-eng.js` and `source.js`
+    (`calendars.js:82` names the file inside a comment only), and compared against each file's import specifier
+    rather than against the word `reports`, which all five of them use for served report copy: none imports it —
+    while the Reports screen prints the served actor at `screens-other.js:418`
     (`view.actor.userId` plus its roles). Deleting the string would mean editing the sample module the
     out-of-scope Engineering screens still read, so it is registered here instead of touched. What keeps the name
     out of bound work is the ban lists in `tests/test_identity_environment_routing.py`: the Reports slice of
     `screens-other.js` (ten entries), the AI Assistant slice of the same file (fourteen) and the Workbench slice of
     `screens-core.js` (thirty) are each refused for those prototype strings once their block comments are
-    stripped, and the served Workbench leg refuses twenty-seven of them again against the painted document. The
+    stripped. The served Workbench leg refuses twenty-seven strings against the painted document, and the two lists
+    overlap on nineteen: eleven of the source list's entries are things a rendered page never says (`demo-toast`,
+    `4 / 6`, a bare `€`), and eight of the leg's exist only once the document is painted — `Good morning`,
+    `€ 412.8M`, `+2.1%`, `2 at risk`, `Pinned projects`, `Forecast overrun`, `sample set` and `€ 96.4M`. Neither list
+    is a subset of the other, which is why both are kept. The
     chip lives in `app.js`, outside every one of those slices, which is exactly why it is registered here rather
     than claimed as clean.
+17. **The Workbench proves it prints the session's selection, not that it can change it.**
+    `/api/session/portfolio` answers `current`, `persisted`, the two counts and one entry per group with its own
+    `source`, and `wb.pulseNote` prints all of it — on the witnessed load `current all · persisted Yes ·
+    5 of 5 projects`. Nothing on the page selects a group, because selecting is a write and this unit issues none. The
+    refusal is witnessed rather than read off the module: a fetch counter installed before the landing document
+    exists records every `/api/` call it makes with its method, and the leg refuses any non-GET and any path outside
+    the routes it prints — which also refuses `/p6/`, `/scenario/` and `/ai/…`, the other four environments' reads. A later unit that adds group switching has to
+    bring the route's own refusal codes with it; until then the Workbench badge claims a live *read*, which is exactly
+    what was witnessed, and the gap stays open on purpose.
+18. **The register's over-cap branch has never been painted, witnessed or scripted.** `MAX_WORKBENCH_ROWS = 6`
+    against a register that answers 5 rows on this runtime, and the scripted unit case plants the same five
+    and asserts `registerTruncated === false` (`apps/web/identity-source.test.mjs:1832`). The due cap's true branch is
+    covered, live as well as scripted: that scripted answer carries fifteen open rows, so the view prints four of them
+    and states `dueTruncated: true` (`:1828`), and on this runtime the served document is in the same branch —
+    15 open rows of 15 for the witnessed project against `WB_DUE_CAP = 4`
+    (`preview-e2e.mjs:4614`), so the due note prints `4 of 15` inside its served sentence and the leg passes only
+    while the painted rows are the route's own first four (`:4662`). `registerTruncated: true` is
+    therefore live code with nothing in front of it — the note beside the register prints `count` and `shown` from the
+    route either way, so a future over-cap register states its truncation but no run here has ever seen it. It is
+    registered rather than claimed as exercised.
 
 ## 5. The data contract the screens bind to
 
@@ -343,7 +373,7 @@ screens share, so its binding is stated per block rather than per file: between 
 banners that screen imports nothing from the sample module — it takes `{ workbenchView, workbenchSections }` from
 the resolver at `screens-core.js:14`, and the hoisted `dataState` frame at `screens-core.js:20` is the one refusal
 shape all five environments now use. `test_workbench_screen_reads_the_bound_routes_and_prints_only_served_values`
-slices exactly that block and refuses it for twelve sample symbols, so a regression to `data.js` inside the bound
+slices exactly that block and refuses it for thirty invented strings, so a regression to `data.js` inside the bound
 screen fails the unit gate even though the file keeps its `data.js:6-10` import for Engineering. The labelled
 sample module is still read, and still untouched, by the authored pages and the fallback path: `app.js:11`,
 `eng-model.js:7`, `screens-core.js:6-10` (Engineering only), `screens-eng.js:8`, and `source.js:19`
@@ -491,27 +521,78 @@ list rather than a count of nodes:
 
 ## 6. Isolation guardrails held by this stage
 
-Only identity-owned files are edited (`apps/web/identity/**`, `apps/web/src/identity-*.ts`,
-`apps/web/identity-bridge.test.mjs`, `apps/web/identity-source.test.mjs`) plus the existing served witness
-`apps/web/e2e/preview-e2e.mjs`, this map, and the one identity tests module
-`tests/test_identity_environment_routing.py`. No file owned by the four line PRs that were open alongside this
-one (#2776, #2775, #2773, #2769) is touched:
-notably `src/construction_pm/administration_api.py`, `administration_application.py`,
-`tests/test_e2e_harness_register_census.py`, `tests/test_witness_ci_boot_contract.py`,
-`apps/web/e2e/harness-selectors.test.mjs`, `docs/qa/tools/v26-help-parity-audit/*`. All four of those PRs have
-since landed, so those paths moved on `main` while this stage's diff stayed out of them; the Reports and Assistant
-heads were each carried onto the landed `main` — stage 4 onto `a3b25caa0`, whose 28-file delta shares no path with
-this diff — so each stage's diff against `main` is that stage's work and nothing else. No new harness file is
-added under `apps/web/e2e/` because the register census belongs to another line; the Reports and Assistant legs are
-functions appended to the harness that already exists (`runIdentityReportsJourney`,
-`runIdentityAssistantJourney`), each called from the same identity Chrome profile as the Enterprise and Scenario legs
-and exported beside them — and `tests/test_identity_environment_routing.py` pins both halves of that contract, the
-call site and the export line, because a leg no harness can import is a leg nothing counts.
-The four protected files are byte-identical to the carried base `a3b25caa0` — `git hash-object` equals
-`git rev-parse HEAD:<path>` for each, checked rather than eyeballed: `apps/web/app.html` (`50c59fa8b`, unchanged
-since the `0aa8d2feb` basis of this map), `apps/web/styles.css` and `apps/web/public/styles.css` (`1b4f9d56c`, which
-`main` itself moved from `3aadb4850` on the print-sheet line #2809 — no identity commit ever wrote them), and
-`apps/web/src/main.ts` (`9acea11ee`, where `main` stood when this branch was cut and where it stands now).
+Stage 5 edits eleven files, all of them identity-owned: the five modules under `apps/web/identity/assets/js`
+(`app.js`, `i18n.js`, `screens-core.js`, `screens-other.js`, `source.js`), `apps/web/src/identity-environments.ts`
+with its test, `apps/web/identity-source.test.mjs`, the existing served witness `apps/web/e2e/preview-e2e.mjs`, this
+map, and the one identity tests module `tests/test_identity_environment_routing.py`. The ten code and test files
+carry 2 080 insertions over 201 deletions, counted with this map excluded so the sentence cannot be falsified by its
+own edit. `apps/web/identity-bridge.test.mjs` is *not* in this diff: stage 4 pinned the bridge there, and binding the
+fifth environment needed no new assertion on that side.
+
+The branch is cut from #2815's landing `42c68a230` and carried onto `424adfa55`, which is what `main` names after
+#2814, #2816, #2819, #2820, #2818, #2822, #2823 and #2821. That carry moves 41 files and shares exactly one path with
+the eleven: the witness harness itself, which #2818 also edited. The two lines' hunks there are in different
+passages — #2818 adds an import at `:24` and retires runtime scratch at `:5023`, `:12315` and `:12334`, while this
+stage's hunks start at `:1871` and its largest block is the fifth leg at `:4248`-`:4941` — so the carry merged with
+no conflict and no hunk of either side moved another. `tests/test_e2e_harness_register_census.py` moved on `main`
+twice over this stage (#2816, then #2821 and #2823) while this stage only *runs* that pair — 39 passed in
+7.16 s on the carried head — and of the 41 files the carry moves, only that one harness path is also in
+this diff. Each stage's diff against `main` is that stage's work and nothing else.
+
+No new harness file is added under `apps/web/e2e/`, because the register census belongs to another line. The fifth
+leg is a function appended to the harness that already exists — `runIdentityWorkbenchJourney`, called at
+`apps/web/e2e/preview-e2e.mjs:6642` from the same identity Chrome profile as the other four and exported beside them —
+and `tests/test_identity_environment_routing.py` pins both halves of that contract, the call site and the export
+line, because a leg no harness can import is a leg nothing counts. The same test pins the leg's two read censuses —
+the path allowlist and the injected method counter — because a leg that silently lost its injection would still
+pass a path census and claim a read-only load it never measured. That module also pins the one passage *outside* the
+new function that this stage had to rewrite: with the fifth environment bound there is no unbound identity document
+left to read the sample set from, so the Enterprise leg now imports `source.js` inside the served page and asserts
+that `BOUND_ENVIRONMENTS` is the five ids, that `environmentDataMode` answers `live-cubi` for every one of them, and
+that the sample mode is still reachable in code for the single id no identity route can open (`portfolio-board`).
+`identity-sample-set` no longer appears anywhere in the harness file.
+
+The four protected files are byte-identical to the carried base and to current `main` — `git hash-object` equals
+`git rev-parse HEAD:<path>` equals `git rev-parse origin/main:<path>` for each, checked rather than eyeballed:
+`apps/web/app.html` (`50c59fa8b`, unchanged since the `0aa8d2feb` basis of this map), `apps/web/styles.css` and
+`apps/web/public/styles.css` (`1b4f9d56c`, which `main` itself moved from `3aadb4850` on the print-sheet line #2809 —
+no identity commit ever wrote them), and `apps/web/src/main.ts` (`9acea11ee`). Nothing in an Engineering screen,
+stylesheet or route moved in this stage; the Workbench binding is one block inside a file Engineering also reads,
+which is why §5 states it per block rather than per file.
+
+Every number below was measured on the certified code head `bd5ac7c44c6e63fc455db1512c1229d2c983eafb`, rather than cited from the pre-carry
+tree; this map's own commit is docs-only and changes no measurement, because the three files that name
+`CUBI_IDENTITY_DATA_BINDING_MAP` at all (`source.js`, `screens-other.js` and `identity-source.test.mjs`) cite
+it inside comments and none of them reads it.
+
+`node --max-old-space-size=1500 node_modules/typescript/bin/tsc --noEmit` exits 0 with no output; `apps/web`
+`npm test` exits 0 with ten suites — 3 145, 16, 12, 38, 56, 18, 12, 3, 14 and 14 tests, `fail 0` in each. The
+tenth is #2818's `e2e/witness-teardown.test.mjs`, which the carried `main` appended to the package's `test` script
+(`identity-source`
+grew 31 → 38 with this unit's checks; the `src/*.test.ts` suite moved 3 140 → 3 145 on `main`'s account —
+`apps/web/src` holds 3 086 top-level `test(` declarations at `42c68a230` and 3 091 at `79a1e9198`, at `424adfa55` and
+at this head, so those five are #2820's, and this unit's own `identity-environments.test.ts` keeps nine of them at
+every one while growing 246 → 254 lines); `pytest tests -k identity` gives 251 passed and 44 skipped in 181.70 s
+against 248 and 44 at #2815's landing, the whole delta being this module's 23 → 26 `def test_` entries; and the served
+witness gives the five spans §3 records.
+
+One local fact is reported rather than edited away. `main()` runs the pre-existing `runEnterpriseJourney` at
+`apps/web/e2e/preview-e2e.mjs:6609`, twenty-one lines before the identity block, and that leg asserts English
+register copy at `:1385`. This host's Chrome answers Persian: a fresh profile started by the harness's own
+`launchChrome()` — which the carried file still gives no `--lang` flag — with no earlier scenario and
+`localStorage["cubi:workspace-locale"]` null, reports `navigator.language === "fa"` (languages `fa, en-US, en`) and
+paints `5 از 5 پروژه` over the correct five rows, so the whole-harness run stops at a leg this diff cannot reach — no
+hunk of it lands before `:1871`. The remedy is already the harness's own (`pinWorkspaceLanguage`, documented at
+`:12360`-`:12367` as the cure for exactly this cross-scenario leak and exported at `:12467`), and applying it to an
+Engineering leg is that line's decision, not this stage's.
+CI runs the entire harness on `en-US` Chrome — `.github/workflows/web.yml:71` invokes
+`npm run test:e2e:preview` — and its `web` job is green on the heads this branch sits on (run 51717119270 at
+`424adfa55`, run 51705401093 at `d0fa8343a`), so the closed set is witnessed by CI end to end and leg by leg here.
+The same head carries one red that is not this line's and not a witness's: the `build` job of
+`.github/workflows/deploy-pages.yml` fails at "Verify GitHub Pages configuration" (run 51717119264 at `424adfa55`,
+already failing at `d0fa8343a`), which is Pages configuration on trunk. This unit deploys nothing, so the red is
+named here instead of being worked around.
+
 The identity family keeps loading no bundle: `type="module"` plain JS only, which
 `tests/test_identity_environment_routing.py::test_mounted_identity_files_match_the_reviewed_design_deliverable`
 enforces.
