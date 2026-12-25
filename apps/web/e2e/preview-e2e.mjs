@@ -21,6 +21,7 @@ import { tmpdir } from "node:os";
 import { delimiter, dirname, join, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
+import { reclaimStaleTempProfiles, removeTempProfile } from "./witness-teardown.mjs";
 
 const webRoot = fileURLToPath(new URL("..", import.meta.url));
 const repoRoot = resolve(webRoot, "..", "..");
@@ -4286,6 +4287,10 @@ async function startManagedRuntime({ database: existingDatabase = null, reset = 
     exited = { error: String(error) };
   });
   const health = await waitForHttp(`${baseUrl}/preview/health`).catch((error) => {
+    // A boot that never reaches health hands its caller nothing, so a scratch directory this call made is
+    // unreachable by definition and is retired here. A restart boot is given a database path its caller
+    // owns, so its directory is left exactly where that caller expects it.
+    if (!existingDatabase) removeTempProfile(runtimeDir, { log });
     if (exited) {
       throw new Error(
         `PREVIEW_RUNTIME_EXITED: ${JSON.stringify(exited)} (see ${logFile})`,
@@ -11571,6 +11576,15 @@ async function main() {
       log(`  warn unable to remove the isolated Chrome profile: ${error.message}`);
     }
     if (managed) await managed.stop();
+    // `stop` only stops the process, and its callers keep the sqlite path for their own post-run reads, so
+    // the runtime directory used to outlive every run. main() is the only place that knows the run is over,
+    // and the restart proof reboots over the same directory, so this retires the whole scratch of the run.
+    if (managed?.runtimeDir) {
+      const result = removeTempProfile(managed.runtimeDir, { log });
+      if (!result.removed && result.reason !== "kept_by_env") {
+        log(`  warn preview runtime scratch left behind (${result.reason}): ${managed.runtimeDir}`);
+      }
+    }
   }
 }
 
@@ -11581,6 +11595,10 @@ const isDirectInvocation =
 if (isDirectInvocation) {
   let failure = null;
   try {
+    // A leg killed from the agent side never reaches the finally above, so a direct run also clears the
+    // scratch its interrupted predecessors left behind: only the two cubi-preview-* families, only after
+    // six quiet hours, and only directories that no live process still holds open.
+    reclaimStaleTempProfiles({ log });
     await main();
   } catch (error) {
     failure = error;

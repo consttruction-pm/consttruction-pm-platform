@@ -27,8 +27,8 @@ scored from it on their own tested head, so the row is the witness's own numbers
 The landed state after that harvest is 130 harness files, 112 register rows, 20 unregistered, 2 phantom - 129 and
 111 on the commit this unit was cut from, plus line 5's project-delete-refusal-v26 (#2715), which landed on main
 with its own register row while this unit was open and so never entered the pin. Of the
-twenty that stay pinned, one has a red newest witness that still stands - `page-setup-v26` - and harvesting an
-older green run for it would have hidden a live failure in the register; `edit-replace-v26` was the second until
+twenty that stayed pinned then, one had a red newest witness that an older green run would have buried -
+`page-setup-v26`, whose refusal CB-67 proved and CB-67b spent, so it left this pin in #2813 -; `edit-replace-v26` was the second until
 CB-66 repaired that harness and it left this pin with its CI row; one (`help-online-preference-
 v26`) keeps its artifact under a name the witness job cannot find and is pinned as unwitnessable below; the
 remaining seventeen have no retained artifact at all and need a dispatch, which is what this pin now means.
@@ -91,7 +91,8 @@ HARNESS_SUFFIX = "-v26.mjs"
 # failure in the register; `help-online-preference-v26` because it writes its evidence under another name and
 # is pinned in UNWITNESSABLE_BASELINE below. Those seventeen names, plus the three just described, were the
 # honest residue at HS-002: they needed a dispatch or a harness fix, not a row. CB-66 is the dispatch that spent
-# the harness fix on `edit-replace-v26`, so that name no longer sits in this pin; `page-setup-v26` still does.
+# the harness fix on `edit-replace-v26`, so that name no longer sits in this pin, and the CI witness CB-67b
+# dispatched on the head that shipped its harness (`a3b25caa0`, run 51573673805) took `page-setup-v26` out beside it.
 # HS-006 spent the two dispatches that inference was asking for: `workflow_dispatch` on `line5-browser-witness`,
 # `--ref main`, sha `6d67e483a`, runs 51170493961 and 51171149475. Both came back RED, so neither name gained a row
 # and the pin keeps sixteen entries; what the unit bought is the cause, which no longer reads as an inference.
@@ -130,9 +131,23 @@ HARNESS_SUFFIX = "-v26.mjs"
 #     (`f03b9526e`) recorded 14 legs, 0 failures, the band on two sheets, so CI's viewport is not printing the
 #     fixture the scenario was written against even though the harness argues at its lines 1675-1680 that the
 #     at-least-two requirement sits safely on this repeated print. Booked in
-#     `docs/workspace/evidence/line3-hs006-red-refusals-rewitness-2026-12-23/witness.md` and not repaired here:
+#     `docs/workspace/evidence/line3-hs006-red-refusals-rewitness-2026-12-23/witness.md` and not repaired there:
 #     repairing it means rebuilding another unit's fixture and re-dispatching, and a pin comment is not where a
-#     harness gets rewritten.
+#     harness gets rewritten. CB-67 (#2809, `58b0d9ce2`) is the unit that read the refusal as a finding: the
+#     document reached two sheets only because the runner's window overflowed the shipped page. CB-67b (#2813,
+#     `a3b25caa0`) is the unit that turned the claim into a condition the leg produces - `lengthenSheet` borrows
+#     the dialog's own Margins control to shorten the sheet until an in-memory `Page.printToPDF` probe says it
+#     paginates, from the edge the counted band does not live in, and `handBackSheet` returns the page byte for
+#     byte; `countOnPaper` and `paperTokens` stop S17 crediting a group with a token its sheet draws twice; and
+#     `pinWorkspaceLanguage` fixes the locale the sheets are measured in (contract `cubi-page-setup-v26.v5`).
+#     The name left this pin on that certificate, not on a local walk: CI run 51573673805 on `a3b25caa0` came
+#     back 19 scenarios, 19 pass / 0 fail, captured 2026-12-24T11:19:04.214Z with `gitHead` and `testedCodeSha`
+#     both the landed commit, and its report plus the thirteen printed PDFs it names - sha256 and byte count
+#     re-verified against the record before the copy - sit at
+#     `docs/workspace/evidence/page-setup-v26-ci-51573673805/`. `scenario-register-row-sync.mjs --apply` wrote the
+#     row from that artifact after its dry run and its nine planted falsifications, and
+#     `page-setup-v26-evidence-summary.mjs` refuses any v5 run that cannot name the edge it shortened, the sheet
+#     the band actually landed on, or how many times the paper draws each credited token.
 #   * `tools005b-baseline-source-v26` - 9 scenarios all pass, but `status` absent;
 #   * `auto-reorg-v26` - 7 scenarios all pass, but `status` absent; `testedCodeSha` empty;
 #   * `account-password-v26` - no report JSON; the harness log raises: Error: CONSTRUCTION_PM_POSTGRES_DSN is required: this witness rotates a real credential;
@@ -203,7 +218,6 @@ HARNESS_SUFFIX = "-v26.mjs"
 UNREGISTERED_BASELINE = [
     "account-password-v26",
     "comparisons-window-v26",
-    "page-setup-v26",
     "schedule-population-v26",
 ]
 
