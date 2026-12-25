@@ -1,11 +1,11 @@
 {
-  "captured_at": "2026-12-25T07:00:29.653Z",
-  "register": "D:\\CUBI\\AppData\\Local\\cubi-l4-row99\\docs\\qa\\CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv",
+  "captured_at": "2026-12-25T07:41:22.103Z",
+  "register": "docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv",
   "rows": 139,
   "kinds": {
-    "resolvable": 22,
+    "resolvable": 21,
     "phrase-only": 22,
-    "ci": 94,
+    "ci": 95,
     "dir-only": 1
   },
   "phrase_only_specs": [
@@ -41,24 +41,6 @@
       "written": "docs/workspace/evidence/activity-shortcuts-v26-2026-12-15/summary.md",
       "tracked": "docs/workspace/evidence/activity-shortcuts-v26-2026-12-15/summary.md",
       "rule": "cited directory"
-    },
-    {
-      "spec": "monitor-thresholds-v26",
-      "written": "docs/workspace/evidence/monitor-thresholds-v26-2026-12-16/summary.md",
-      "tracked": "docs/workspace/evidence/monitor-thresholds-v26-2026-12-16/summary.md",
-      "rule": "cited directory"
-    },
-    {
-      "spec": "monitor-thresholds-v26",
-      "written": "docs/reference/help/engineering-v26/pages.txt",
-      "tracked": "docs/reference/help/engineering-v26/pages.txt",
-      "rule": "named help book"
-    },
-    {
-      "spec": "monitor-thresholds-v26",
-      "written": "docs/reference/help/engineering-v26/pages.txt",
-      "tracked": "docs/reference/help/engineering-v26/pages.txt",
-      "rule": "named help book"
     }
   ]
 }
