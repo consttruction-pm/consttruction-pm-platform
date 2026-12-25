@@ -149,7 +149,10 @@ def _global_body(code_id="PHASE", **over):
         "subject_area": "Activity",
         "scope_kind": GLOBAL_SCOPE_KIND,
         "scope_key": "GLOBAL",
-        "values": [{"value_id": "DES", "value": "Design", "description": ""}],
+        # No description key at all: P6CodeValue treats an absent description as "not
+        # supplied" and an empty one as INVALID_DESCRIPTION (p6_code_repository.py:76-77),
+        # and the window's own picker sends the field only when the operator typed one.
+        "values": [{"value_id": "DES", "value": "Design"}],
     }
     body.update(over)
     return body
@@ -232,51 +235,40 @@ def test_a_shadowed_catalogue_row_is_read_as_the_projects_own():
 
 def test_the_catalogue_key_collides_with_no_project_and_the_schema_did_not_move():
     """D-724 §3's two conditions for reusing the primary key instead of migrating it: the
-    sentinel cannot be a real project id, and the table is the table it was."""
+    sentinel cannot be a real project id, and the table is exactly the table it was - the
+    unit's whole claim is that a tenant row is an ordinary row at an address nothing else uses."""
 
-    columns = [
-        row[1]
-        for row in sqlite3.connect(":memory:").execute(
-            "PRAGMA table_info(p6_code_definition)"
-        )
-    ] or None
-    routes, connection, _ = _routes()
-    stored = [
-        row[1] for row in connection.execute(
-            "PRAGMA table_info(p6_code_definition)"
-        )
+    _, connection, _ = _routes()
+    assert [row[1] for row in connection.execute("PRAGMA table_info(p6_code_definition)")] == [
+        "tenant_id", "project_id", "project_revision", "code_id", "name", "subject_area",
+        "scope_kind", "scope_key", "values_json",
     ]
-    assert columns is None  # the fresh in-memory table is the shipped one
-    assert stored[:3] == ["tenant_id", "project_id", "project_revision"]
-    assert "scope_kind" in stored
-    # CUBI project ids are allocated by the lifecycle service; none can be spelled with the
-    # catalogue's marker, so the sentinel address is unambiguous rather than merely unlikely.
+    schema = connection.execute(
+        "SELECT sql FROM sqlite_master WHERE name = 'p6_code_definition'"
+    ).fetchone()[0]
+    assert "PRIMARY KEY (tenant_id, project_id, code_id)" in " ".join(schema.split())
+    # CUBI project ids are allocated by the lifecycle service, and the catalogue's address is
+    # not a shape that service produces, so the sentinel is unambiguous rather than merely
+    # unlikely. The guard that keeps a labelled row off it is the repository's own.
     assert GLOBAL_CATALOGUE_PROJECT_ID not in ("p1", "p2", "")
     assert global_catalogue_scope("t1") == BackendScope(
         "t1", GLOBAL_CATALOGUE_PROJECT_ID, GLOBAL_CATALOGUE_REVISION
     )
-    _, connection2, _ = _routes()
-    connection2.execute(
-        "INSERT INTO p6_code_definition (tenant_id, project_id, project_revision, code_id,"
-        " name, subject_area, scope_kind, scope_key) VALUES ('t1', ?, 0, 'X', 'X', 'Activity',"
-        " 'PROJECT', 'p1')",
-        (GLOBAL_CATALOGUE_PROJECT_ID,),
-    )
-    # A PROJECT row filed at the sentinel is what the guard in upsert refuses on the way in;
-    # reading it back proves the read path is keyed, not filtered.
-    api = P6CodeAPI(
-        P6CodeApplicationService(SQLiteP6CodeRepository(connection2), SQLiteTransactionManager(connection2)),
-        default_project_policy(),
-    )
-    with pytest.raises(AuthorizationError, match="CROSS_SCOPE_ACCESS"):
-        api.create_global(
+    repo = SQLiteP6CodeRepository(connection)
+    with pytest.raises(P6CodePersistenceError, match="GLOBAL_CATALOGUE_SCOPE_MISMATCH"):
+        repo.upsert(
             P6CodeDefinition(
-                global_catalogue_scope("t1"), "NEW", "New", "Activity",
-                GLOBAL_SCOPE_KIND, "GLOBAL", (),
-            ),
-            project_scope=BackendScope("t2", "p9", 1),
-            auth_context=AuthorizationContext("t2", "p9", "u9", frozenset({"project_admin"})),
+                global_catalogue_scope("t1"), "GHOST", "Ghost", "Activity", "PROJECT", "p1", ()
+            )
         )
+    with pytest.raises(P6CodePersistenceError, match="GLOBAL_CATALOGUE_SCOPE_MISMATCH"):
+        repo.upsert(
+            P6CodeDefinition(
+                BackendScope("t1", "p1", 2), "GHOST", "Ghost", "Activity",
+                GLOBAL_SCOPE_KIND, "GLOBAL", (),
+            )
+        )
+    assert _rows(connection, "GHOST") == []
 
 
 # ------------------------------------------------------- §2 the box that answers
