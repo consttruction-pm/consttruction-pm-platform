@@ -2058,11 +2058,14 @@ painted guard equals the revision the out-of-band write is about to spend, and o
 row under it.
 
 
-### D-723 - ADM-004o: three dispatches, three claims the walk made about state it had never produced
+### D-723 - ADM-004o: five red dispatches - two product defects the walk found, and three claims it made about state it had never produced
 
-The unit's own tests were green before a browser opened, and the served walk went red three
-times for three unrelated reasons. Each of them is the same shape: the harness asserted a fact
-about the tree instead of reading it off the tree, and the tree disagreed.
+The unit's own tests were green before a browser opened, and the served walk went red five times.
+Twice the product was wrong and the walk was right, and both fixes ship here: `syncUserPreferencePanels`
+was reachable only at dialog open, so run 51686401799 timed out on server fields the dialog believed it
+had opened, and an accepted OK left the dialog standing behind the render that reopened it, which run
+51689913644 recorded on five scenarios at once. The other three reds are one shape: the harness asserted
+a fact about the tree instead of reading it off the tree, and the tree disagreed.
 
 1. *A payload count remembered rather than derived.* Scenario 03 compared the form's submitted
    names against a number typed into the file and then called `assert.deepEqual` on its own
@@ -2083,10 +2086,12 @@ about the tree instead of reading it off the tree, and the tree disagreed.
    untouched and the register's vocabulary appears in no body, those publishes included. The
    walk therefore claims the shape that is both true and breakable: one publish per accepted
    press, none per refusal, counted in the artifact as `layoutPublishes` against
-   `acceptedPresses`, with the whole write census named rather than promised empty. The same
-   run falsified the classifier too: `/activit/i` matches the publish as happily as it matches
-   the created activity, which is how a walk that had created one row reported "the guide
-   created 6 times". Writes are now classified by whole path.
+   `acceptedPresses`, with the whole write census named rather than promised empty. Run 51702908198
+   falsified the classifier in the same breath: its filter tested the URL for `activit`, and the
+   publish path contains it, so a walk that had created exactly one row failed with "the guide
+   created 6 times" over five `/p6/layouts/project/activity` publishes and one real
+   `/p6/activities` create. Writes are now classified by whole path, and
+   `apps/web/e2e/harness-selectors.test.mjs` forbids the substring filter back.
 3. *A tab reached for instead of a window opened.* Run 51710082632 cleared the create and then
    died on `click target not found: [data-window-tab="resources"]` - the first time that line
    had ever executed. A window strip paints one tab per window the persisted set already holds
