@@ -30,6 +30,7 @@ from construction_pm.mcp_authentication import MCPAuthenticator
 from construction_pm.mcp_server import (
     INTERNAL_ERROR,
     METHOD_NOT_FOUND,
+    PROJECT_SELECT_TOOL,
     MCP_PROTOCOL_VERSION,
     MCPServer,
     MCPServerConfig,
@@ -37,6 +38,17 @@ from construction_pm.mcp_server import (
     _write_message,
 )
 from construction_pm.qoder_host_adapter import QODER_HOST_ID
+
+
+def _capability_tools(result: dict) -> list[dict]:
+    """The gateway capabilities in a ``tools/list`` answer, without the transport's own selector.
+
+    ``cubi_project_select`` is published beside the capabilities in every catalog, so a leg written
+    against the gateway surface filters it out and stays about the gateway. The selector has its own
+    legs, which read the same answer without filtering.
+    """
+
+    return [tool for tool in result["tools"] if tool["name"] != PROJECT_SELECT_TOOL]
 
 
 class _RecordingAuthorizer:
@@ -230,7 +242,7 @@ class TestMCPToolDiscovery:
 
         result = server.handle_request(_auth_request("tools/list"))
 
-        tools = result["result"]["tools"]
+        tools = _capability_tools(result["result"])
         assert len(tools) == 1
         assert tools[0]["name"] == "evm-summary"
         assert "description" in tools[0]
@@ -248,12 +260,34 @@ class TestMCPToolDiscovery:
 
         result = server.handle_request(_auth_request("tools/list"))
 
-        tools = result["result"]["tools"]
+        tools = _capability_tools(result["result"])
         assert len(tools) == 3
         names = {t["name"] for t in tools}
         assert "evm-summary" in names
         assert "schedule-critical-path" in names
         assert "project-comparison" in names
+
+    def test_the_selector_is_published_beside_the_gateway_catalog(self, config):
+        """A host that only speaks tools must be able to find the one call that moves a session."""
+
+        gateway, auth, audit = _make_gateway(contracts=[_make_contract(capability_id="evm-summary")])
+        server = MCPServer(gateway=gateway, config=config, authenticator=_AUTHENTICATOR)
+        server.handle_request(_request("initialize", {}))
+
+        result = server.handle_request(_auth_request("tools/list"))
+
+        names = [tool["name"] for tool in result["result"]["tools"]]
+        assert names == ["evm-summary", PROJECT_SELECT_TOOL]
+        selector = result["result"]["tools"][-1]
+        assert selector["inputSchema"]["required"] == ["project_id"]
+        assert set(selector["inputSchema"]["properties"]) == {"project_id", "revision_id"}
+        assert "enum" not in selector["inputSchema"]["properties"]["project_id"], (
+            "a pinned or single-project session must not be fenced into one id"
+        )
+        # Publishing it is not invoking it, and it is not a gateway capability: the authorizer saw the
+        # real contract during discovery and nothing was audited.
+        assert {capability for _, capability in auth.calls} == {"evm-summary"}, auth.calls
+        assert audit.events == []
 
     def test_tools_list_requires_initialization(self, config):
         gateway, _, _ = _make_gateway(contracts=[_make_contract()])
@@ -470,13 +504,13 @@ class TestMCPReconnect:
 
         server.handle_request(_request("initialize", {}))
         result1 = server.handle_request(_auth_request("tools/list"))
-        assert len(result1["result"]["tools"]) == 1
+        assert len(_capability_tools(result1["result"])) == 1
 
         server.handle_request(_request("shutdown"))
 
         server.handle_request(_request("initialize", {}))
         result2 = server.handle_request(_auth_request("tools/list"))
-        assert len(result2["result"]["tools"]) == 1
+        assert len(_capability_tools(result2["result"])) == 1
 
     def test_gateway_survives_multiple_sessions(self, config):
         contract = _make_contract(capability_id="evm-summary")
@@ -524,8 +558,8 @@ class TestMCPEndToEnd:
 
         assert len(responses) == 3
         assert responses[0]["result"]["protocolVersion"] == MCP_PROTOCOL_VERSION
-        assert len(responses[1]["result"]["tools"]) == 1
-        assert responses[1]["result"]["tools"][0]["name"] == "project-comparison"
+        assert len(_capability_tools(responses[1]["result"])) == 1
+        assert _capability_tools(responses[1]["result"])[0]["name"] == "project-comparison"
         content = responses[2]["result"]["content"]
         assert content[0]["type"] == "text"
         parsed = json.loads(content[0]["text"])

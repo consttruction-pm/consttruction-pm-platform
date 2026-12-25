@@ -6378,6 +6378,31 @@ body:has(.cp-app-shell.cp-p6) .cubi-assistant-launcher-button .cubi-assistant-av
 .cp-p6 .cp-gantt-data-date.is-dashed { width: 0; background: none; border-inline-start: 1px dashed var(--cp-data-date-color, #c00000); }
 .cp-p6 .cp-gantt-data-date.is-dotted { width: 0; background: none; border-inline-start: 1px dotted var(--cp-data-date-color, #c00000); }
 .cp-p6 .cp-gantt-data-date-label { position: absolute; top: 0; inset-inline-start: 2px; padding: 0 3px; background: var(--cp-data-date-color, #c00000); color: #fff; font-size: 8.5px; line-height: 12px; white-space: nowrap; }
+/* CB-69 Progress Spotlight: Help's Tools toolbar row says the module "highlights the activities that fall
+   between the last data date and the new data date in the Gantt Chart" (engineering pages.txt:3159-3162) and
+   Ch.6 calls the result a "highlighted curtain" (:15050-15052). So the band is a translucent wash over the
+   body's own ruler - the same percentage scale the Data Date line uses - and it never moves a date, a bar or
+   an actual. Rows inside it read at full strength, rows outside dim, and the wash stays below the bars and
+   the data-date line so neither loses its colour to the overlay. */
+.cp-p6 .cp-gantt-spotlight { position: absolute; top: 0; bottom: 0; z-index: 1; background: rgba(255, 196, 0, .18); border-inline-start: 1px solid rgba(214, 158, 0, .55); border-inline-end: 1px solid rgba(214, 158, 0, .55); pointer-events: none; }
+.cp-p6 .cp-gantt-spotlight-label { position: absolute; top: 0; inset-inline-start: 2px; padding: 0 3px; background: rgba(214, 158, 0, .92); color: #231a00; font-size: 8.5px; line-height: 12px; white-space: nowrap; }
+/* Help Ch.6 :15110-15112 widens that band by dragging, so the new-data-date edge is a real grab target:
+   nine pixels wide, centred on the boundary, with a visible knob so the handle is findable on a Day
+   timescale where the band can be a handful of pixels. */
+.cp-p6 .cp-gantt-spotlight-edge { position: absolute; top: 0; bottom: 0; z-index: 4; width: 9px; margin-inline-start: -4.5px; display: flex; align-items: center; justify-content: center; cursor: ew-resize; }
+.cp-p6 .cp-gantt-spotlight-edge-knob { width: 3px; height: 100%; border-radius: 2px; background: rgba(214, 158, 0, .9); }
+.cp-p6 .cp-gantt-spotlight-edge:hover .cp-gantt-spotlight-edge-knob, .cp-p6 .cp-gantt-spotlight-edge:focus-visible .cp-gantt-spotlight-edge-knob { width: 5px; background: #a86f00; }
+.cp-p6 .cp-gantt-spotlight-edge:focus-visible { outline: 2px solid #a86f00; outline-offset: 1px; }
+/* Every accepted step of the drag rerenders the section, so the marker rides on the live board rather than
+   the handle that carried the pointerdown; it is what suppresses text selection for the whole gesture. */
+.cp-p6 .cp-gantt-board[data-gantt-spotlight-drag] { user-select: none; }
+.cp-p6 .cp-gantt-spotlight-note { margin: 2px 6px 4px; color: #6b5200; font-size: 10.5px; }
+.cp-p6 .cp-gantt-row.is-spotlight { background: rgba(255, 224, 138, .38); }
+.cp-p6 .cp-gantt-row.is-spotlight-out { opacity: .62; }
+/* Selection still wins inside a spotlighted chart: the row the operator clicked never dims, and the
+   spotlight never restates what the selection already shows. */
+.cp-p6 .cp-gantt-row.is-spotlight-out.is-selected { opacity: 1; }
+
 /* Progress Line tab: a completion-point line over the persisted progress of
    every drawn bar. Ahead/behind colouring needs the Data Date and is not
    offered while the read model exposes no date. */
