@@ -22,6 +22,7 @@ import {
   scenarioState, loadScenario, createReflection, previewMerge,
   reportsState, reportsView, loadReports, selectReportsPeriod, exportReport,
   assistantState, loadAssistant, askAssistant, assistantView, clearAssistantThread,
+  workbenchState, loadWorkbench,
 } from "./source.js";
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -2927,6 +2928,7 @@ document.addEventListener("click", (e) => {
       if (state.route.name === "scenario") loadScenario({ force: true });
       else if (state.route.name === "reports") loadReports({ force: true });
       else if (state.route.name === "assistant") loadAssistant({ force: true });
+      else if (state.route.name === "workbench") loadWorkbench({ force: true });
       else loadEnterprise({ force: true });
       break;
     case "open-reports": navigateTo("#/reports"); break;
@@ -3240,15 +3242,17 @@ function copyText(text, silent = false) {
 /* ============================== Boot ============================== */
 
 /* Every bound environment reads the platform with the visitor's own session, so a load
-   starts when its screen is entered rather than at document boot: opening the workbench
-   must not spend a portfolio read or a scenario read. One load per environment per
-   document; the retry and re-read buttons force a fresh one. */
+   starts when its screen is entered rather than at document boot: entering the workbench
+   spends only the register, portfolio, context and risk reads that screen prints, and
+   opening any other environment spends nothing for the screens it did not enter.
+   One load per environment per document; the retry and re-read buttons force a fresh one. */
 function ensureEnvironmentData() {
   const name = state.route.name;
   if (name === "enterprise" && enterpriseState().status === "idle") loadEnterprise();
   if (name === "scenario" && scenarioState().status === "idle") loadScenario();
   if (name === "reports" && reportsState().status === "idle") loadReports();
   if (name === "assistant" && assistantState().status === "idle") loadAssistant();
+  if (name === "workbench" && workbenchState().status === "idle") loadWorkbench();
 }
 
 state.route = routeFromHash();

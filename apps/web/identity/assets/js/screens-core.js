@@ -11,6 +11,35 @@ import {
 import { calendarBook, CAL_SCOPES } from "./calendars.js";
 import { resourceBook, RES_TYPE_LABEL, RATE_TYPES, PROFICIENCY_LEVELS } from "./resources.js";
 import { lineChart, sparkline } from "./charts.js";
+import { workbenchView, workbenchSections } from "./source.js";
+
+/* One section frame for every data state a bound screen can be in: the read is running, it answered,
+   it answered with nothing, or the platform refused it and gave a code. A refusal never silently
+   degrades into a number or a sample row. All five bound environments use this one frame, which is
+   why it lives here rather than in one screen's file. */
+export function dataState(L, section, { emptyKey, vars = {}, skeleton = 3, compact = false, retryAction = "source-retry" } = {}) {
+  if (!section || section.state === "ready") return null;
+  if (section.state === "loading") {
+    const row = `<span class="skeleton" style="display:block;height:${compact ? 13 : 20}px;margin-block:4px"></span>`;
+    return `<div aria-busy="true">${Array.from({ length: skeleton }, () => row).join("")}</div>`;
+  }
+  if (section.state === "blocked") {
+    const retry = section.retryable && retryAction
+      ? `<button class="btn btn--sm" type="button" data-action="${esc(retryAction)}">${icon("redo", "icon-xs")}${esc(t(L, "state.retry"))}</button>`
+      : "";
+    return `<div class="state-box">
+      <span class="state-box__icon">${icon("alert", "icon-sm")}</span>
+      <h3>${esc(t(L, "state.blocked"))}</h3>
+      <p class="mono">${esc(section.code || "SOURCE_UNAVAILABLE")}</p>
+      ${retry}
+    </div>`;
+  }
+  return `<div class="state-box">
+    <span class="state-box__icon">${icon("info", "icon-sm")}</span>
+    <p>${esc(emptyKey ? t(L, emptyKey, vars) : t(L, "common.none"))}</p>
+    ${section.code ? `<p class="mono">${esc(t(L, "state.serverCode"))}: ${esc(section.code)}</p>` : ""}
+  </div>`;
+}
 
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 export const icon = (name, cls = "") => `<svg class="icon ${cls}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
@@ -48,47 +77,120 @@ const DAY_W = G_W / G_DAYS;
 
 /* ============================== Workbench ============================== */
 
+/* A served boolean prints the platform's own shape: yes, no, or an em dash when the route stated
+   nothing. Never a word the screen chose for the value. */
+export const servedFlag = (L, value) => {
+  if (value === true) return t(L, "common.yes");
+  if (value === false) return t(L, "common.no");
+  return "—";
+};
+
+/* A served string printed as served: the value is both the text and the title, and an absent member
+   prints an em dash rather than a placeholder the screen invented. */
+const servedValue = (value) => `<span class="mono" data-served="${esc(value == null ? "" : String(value))}">${esc(value == null || value === "" ? "—" : String(value))}</span>`;
+
+/* The bound landing screen. It reads four routes that already serve the identity family — the
+   project register, the session's portfolio selection, the workbench context and the risk register —
+   and prints only what they answer. Each value carries the served string in `data-served`, so the
+   browser witness can compare the paint with the route; where a read refused, its block shows that
+   read's own server code and no row. */
 export function renderWorkbench(state) {
   const L = state.lang;
-  const fleet = [
-    { code: "PRJ-2401", name: t(L, "proj.nwx"), health: "watch", pct: 41, next: "2026-12-11", bug: "€ 21.9M" },
-    { code: "PRJ-2388", name: t(L, "proj.harbour"), health: "healthy", pct: 88, next: "2026-12-02", bug: "€ 64.2M" },
-    { code: "PRJ-2412", name: t(L, "proj.metro"), health: "risk", pct: 46, next: "2026-12-18", bug: "€ 118.4M" },
-    { code: "PRJ-2395", name: t(L, "proj.coastal"), health: "watch", pct: 61, next: "2027-01-15", bug: "€ 87.6M" },
-    { code: "PRJ-2420", name: t(L, "proj.airport"), health: "healthy", pct: 33, next: "2027-02-08", bug: "€ 73.8M" },
-    { code: "PRJ-2431", name: t(L, "proj.hydrogen"), health: "risk", pct: 19, next: "2027-03-30", bug: "€ 46.9M" },
-  ];
+  const view = workbenchView();
+  const sections = workbenchSections();
+  const contextFrame = dataState(L, sections.context, { emptyKey: "wb.contextEmpty", skeleton: 3 });
+  const registerFrame = dataState(L, sections.register, { emptyKey: "ent.tableEmpty", skeleton: 4 });
+  const portfolioFrame = dataState(L, sections.portfolio, { emptyKey: "wb.portfolioEmpty", skeleton: 2 });
+  const risksFrame = dataState(L, sections.risks, { emptyKey: "wb.dueEmpty", skeleton: 3 });
+  const studiosFrame = dataState(L, sections.studios, { emptyKey: "ai.studiosEmpty", skeleton: 3 });
+  const portfolio = view.portfolio;
+  const currentGroup = portfolio
+    ? portfolio.portfolios.find((group) => group.key === portfolio.current) || portfolio.portfolios[0]
+    : null;
+  const permissions = view.permissions || {};
+  /* The Enterprise card states the selection route in one line: the current portfolio's own label
+     and the two counts the route serves, or the code that read answered with when it refused. */
+  const portfolioMeta = portfolio
+    ? `${currentGroup ? currentGroup.label || "—" : "—"} · ${fmtNum(L, portfolio.currentProjectCount)}/${fmtNum(L, portfolio.totalProjectCount)}`
+    : (view.portfolioError || "—");
+
+  const dueRows = view.due.map((risk) => `
+    <div class="wb-agenda">
+      <span class="wb-agenda__time mono" title="${esc(risk.responseDueDate || "")}" data-served="${esc(risk.responseDueDate || "")}">${esc(risk.responseDueDate ? fmtDateShort(L, risk.responseDueDate) : "—")}</span>
+      <div>
+        <div class="wb-agenda__title truncate" title="${esc(risk.title || "")}">${esc(risk.title || "—")}</div>
+        <div class="wb-agenda__meta truncate" title="${esc([risk.riskId, risk.responseOwner, risk.responseStrategy].filter(Boolean).join(" · "))}">${esc([risk.riskId, risk.responseOwner, risk.responseStrategy].filter(Boolean).join(" · ") || "—")}</div>
+      </div>
+      <span class="wb-agenda__tag badge badge--danger mono" data-served="${esc(risk.exposureLevel || "")}">${esc(risk.exposureLevel || "—")}</span>
+    </div>`).join("");
+
+  const registerCards = view.register.map((row) => `
+    <button class="card project-card" type="button" data-action="open-live-project" data-code="${esc(row.projectId)}" data-ctx-project="${esc(row.projectId)}" title="${esc(t(L, "ent.openProject", { code: row.projectId || "" }))}">
+      <span class="project-card__top">
+        <span><span class="project-card__code">${esc(row.projectId || "—")}</span><span class="project-card__name" style="display:block">${esc(row.name || "—")}</span></span>
+        ${statusBadge(L, row.status)}
+      </span>
+      <span>
+        <span class="project-card__meta"><span>${esc(t(L, "ent.domain"))}</span>${servedValue(row.domain)}</span>
+        <span class="project-card__meta"><span>${esc(t(L, "scn.revisionCol"))}</span>${servedValue(row.revision)}</span>
+      </span>
+      <span class="project-card__meta">
+        <span style="display:inline-flex;align-items:center;gap:4px">${icon("calendar", "icon-xs")}${esc(t(L, "common.start"))} ${esc(fmtDateShort(L, row.startDate))}</span>
+        <span>${esc(t(L, "wb.checkout"))} ${servedValue(row.checkoutState)}</span>
+      </span>
+    </button>`).join("");
+
+  const studioRows = view.studios.map((studio) => {
+    const capability = [studio.intent, studio.service].filter(Boolean).join(" · ");
+    return `
+      <div class="action-item">
+        <span class="action-item__icon${studio.canExecute ? " action-item__icon--warn" : ""}">${icon(studio.canOpen ? "external" : "lock", "icon-sm")}</span>
+        <span class="action-item__text"><span class="t truncate" title="${esc(studio.id || "")}">${esc(studio.id || "—")}</span><span class="s truncate" title="${esc(capability)}">${esc(capability || "—")}</span></span>
+        <span class="badge badge--neutral mono" data-served="${esc(studio.status || "")}" title="${esc(studio.blockedReason || "")}">${esc(studio.status || "—")}</span>
+      </div>
+      ${studio.blockedReason ? `<div class="context-note">${icon("alert", "icon-sm")}<span class="truncate" title="${esc(studio.blockedReason)}">${esc(studio.blockedReason)}</span></div>` : ""}`;
+  }).join("");
+
+  const pulseCells = (portfolio ? portfolio.portfolios : []).map((group) => `
+    <div class="pulse__cell" title="${esc(group.source || "")}">
+      <div class="pulse__value" data-served="${esc(group.projectCount == null ? "" : String(group.projectCount))}">${esc(fmtNum(L, group.projectCount))}</div>
+      <div class="pulse__label">${esc(group.label || group.key || "—")}</div>
+    </div>`).join("");
 
   return `<div class="page">
     <div class="wb-hero">
-      <section class="card wb-hello" aria-labelledby="wb-greeting">
+      <section class="card wb-hello" data-wb-section="context" aria-labelledby="wb-greeting">
+        ${contextFrame || `
         <div>
-          <p class="wb-hello__eyebrow">${esc(t(L, "wb.eyebrow"))}</p>
-          <h1 id="wb-greeting">${esc(t(L, "wb.greeting"))}</h1>
-          <p class="wb-hello__sub">${esc(t(L, "wb.sub"))}</p>
+          <p class="wb-hello__eyebrow">${esc(t(L, "wb.eyebrow"))} · ${esc(t(L, "common.dataDate"))} ${esc(fmtDate(L, view.dataDate))}</p>
+          <h1 id="wb-greeting" data-served="${esc(view.projectName || "")}">${esc(view.projectName || view.projectId || t(L, "nav.workbench"))}</h1>
+          <p class="wb-hello__sub">${esc(t(L, "wb.liveNote"))}</p>
           <div class="wb-resume">
             <span class="wb-resume__icon">${icon("gantt")}</span>
             <span class="wb-resume__text">
-              <span class="t truncate">${esc(t(L, "wb.resume"))}</span>
-              <span class="s truncate">${esc(t(L, "wb.resumeMeta"))}</span>
+              <span class="t truncate" data-served="${esc(view.projectId || "")}">${esc(view.projectId || "—")}</span>
+              <span class="s truncate" title="${esc([view.environment, view.contract, view.dateSystem].filter(Boolean).join(" · "))}">${esc(t(L, "ai.scopeLine", {
+                project: view.projectId || "—",
+                environment: view.environment || "—",
+                read: servedFlag(L, permissions.canRead),
+                propose: servedFlag(L, permissions.canPropose),
+              }))}</span>
             </span>
-            <a class="btn btn--sm" href="#/engineering/activities">${esc(t(L, "wb.resumeBtn"))}${icon("arrow-right", "icon-xs icon-directional")}</a>
+            <a class="btn btn--sm" href="#/engineering/activities">${esc(t(L, "ent.openEngineering"))}${icon("arrow-right", "icon-xs icon-directional")}</a>
           </div>
         </div>
-        <p class="wb-brandline">${esc(t(L, "wb.brandline"))}</p>
+        <p class="wb-brandline">${esc(t(L, "wb.brandline"))}</p>`}
       </section>
 
       <section class="card wb-today" aria-labelledby="wb-today-h">
         <div class="row" style="justify-content:space-between">
-          <h2 id="wb-today-h" class="card__title">${icon("calendar", "icon-sm")}${esc(t(L, "wb.today"))}</h2>
-          <span class="caps-label">${esc(t(L, "wb.todaySub"))}</span>
+          <h2 id="wb-today-h" class="card__title">${icon("flag", "icon-sm")}${esc(t(L, "wb.due"))}</h2>
+          <span class="caps-label mono" title="${esc(view.risksContract || "")}">${esc(view.risksContract || "—")}</span>
         </div>
-        <div class="wb-today__list">
-          <div class="wb-agenda"><span class="wb-agenda__time">09:30</span><div><div class="wb-agenda__title">${esc(t(L, "wb.agenda1"))}</div><div class="wb-agenda__meta">${esc(t(L, "wb.agenda1Meta"))}</div></div><span class="wb-agenda__tag badge badge--info">45m</span></div>
-          <div class="wb-agenda"><span class="wb-agenda__time">11:00</span><div><div class="wb-agenda__title">${esc(t(L, "wb.agenda2"))}</div><div class="wb-agenda__meta">${esc(t(L, "wb.agenda2Meta"))}</div></div><span class="wb-agenda__tag badge badge--warning">${esc(t(L, "rep.draft"))}</span></div>
-          <div class="wb-agenda"><span class="wb-agenda__time">14:00</span><div><div class="wb-agenda__title">${esc(t(L, "wb.agenda3"))}</div><div class="wb-agenda__meta">${esc(t(L, "wb.agenda3Meta"))}</div></div><span class="wb-agenda__tag badge badge--neutral">90m</span></div>
+        <div class="wb-today__list" data-wb-section="risks">
+          ${risksFrame || dueRows}
         </div>
-        <button class="btn btn--sm btn--block" type="button" data-action="demo-toast" data-msg="schedule">${icon("clock", "icon-xs")}${esc(t(L, "common.viewAll"))}</button>
+        ${risksFrame || !view.due.length ? "" : `<p class="context-note">${icon("clock", "icon-sm")}<span>${esc(t(L, "wb.dueMore", { shown: view.due.length, total: view.dueCount }))}</span></p>`}
       </section>
     </div>
 
@@ -99,7 +201,7 @@ export function renderWorkbench(state) {
         <span>
           <h3>${esc(t(L, "wb.envEngineering"))}</h3>
           <p>${esc(t(L, "wb.envEngineeringDesc"))}</p>
-          <span class="env-card__meta"><span>${esc(t(L, "wb.envProjects"))}</span><span>·</span><span>2 ${esc(t(L, "common.atRisk").toLowerCase())}</span></span>
+          <span class="env-card__meta"><span>${esc(t(L, "ai.environment"))}</span><span>·</span><span class="mono" data-served="${esc(view.environment || "")}">${esc(view.environment || "—")}</span></span>
         </span>
       </a>
       <a class="card env-card" href="#/enterprise">
@@ -107,7 +209,7 @@ export function renderWorkbench(state) {
         <span>
           <h3>${esc(t(L, "wb.envEnterprise"))}</h3>
           <p>${esc(t(L, "wb.envEnterpriseDesc"))}</p>
-          <span class="env-card__meta"><span>${esc(t(L, "wb.envPortfolio"))}</span><span>·</span><span>€ 412.8M</span></span>
+          <span class="env-card__meta"><span>${esc(t(L, "common.portfolio"))}</span><span>·</span><span class="mono" data-served="${esc(portfolioMeta)}">${esc(portfolioMeta)}</span></span>
         </span>
       </a>
       <a class="card env-card" href="#/assistant">
@@ -115,7 +217,7 @@ export function renderWorkbench(state) {
         <span>
           <h3>${esc(t(L, "wb.envAi"))}</h3>
           <p>${esc(t(L, "wb.envAiDesc"))}</p>
-          <span class="env-card__meta"><span>${esc(t(L, "wb.envAssistant"))}</span><span>·</span><span>${esc(t(L, "ai.contextAware"))}</span></span>
+          <span class="env-card__meta"><span>${esc(t(L, "ai.proposeCol"))}</span><span>·</span><span class="mono" data-served="${esc(String(permissions.canPropose ?? ""))}">${esc(servedFlag(L, permissions.canPropose))}</span><span>·</span><span class="mono" data-served="${esc(String(view.reads.studios))}">${esc(fmtNum(L, view.reads.studios))}</span></span>
         </span>
       </a>
     </div>
@@ -123,66 +225,39 @@ export function renderWorkbench(state) {
     <div class="wb-grid">
       <section class="card">
         <div class="card__head">
-          <h2 class="card__title">${icon("pin", "icon-sm")}${esc(t(L, "wb.projects"))}</h2>
-          <span class="caps-label">${esc(t(L, "wb.projectsSub"))}</span>
+          <h2 class="card__title">${icon("pin", "icon-sm")}${esc(t(L, "wb.register"))} · ${esc(fmtNum(L, view.registerCount))}</h2>
+          <span class="caps-label">${esc(t(L, "wb.registerSub"))}</span>
         </div>
-        <div class="card__body">
-          <div class="project-grid">
-            ${fleet.map((p) => `
-              <button class="card project-card project-card--${p.health}" type="button" data-action="open-project" data-code="${p.code}">
-                <span class="project-card__top">
-                  <span><span class="project-card__code">${p.code}</span><span class="project-card__name" style="display:block">${esc(p.name)}</span></span>
-                  ${healthBadge(L, p.health)}
-                </span>
-                <span>
-                  <span class="project-card__meta"><span>${esc(t(L, "common.pctComplete"))}</span><span class="project-card__pct">${pct(L, p.pct)}</span></span>
-                  <span class="progress" style="margin-top:4px"><span style="width:${p.pct}%"></span></span>
-                </span>
-                <span class="project-card__meta"><span style="display:inline-flex;align-items:center;gap:4px">${icon("clock", "icon-xs")}${esc(fmtDateShort(L, p.next))}</span><span>${p.bug}</span></span>
-              </button>`).join("")}
-          </div>
+        <div class="card__body" data-wb-section="register">
+          ${registerFrame || `<div class="project-grid">${registerCards}</div>
+          <p class="context-note">${icon("layers", "icon-sm")}<span>${esc(t(L, "wb.registerMore", { count: view.registerCount, shown: view.register.length }))}</span></p>`}
         </div>
       </section>
 
       <div class="stack">
         <section class="card">
           <div class="card__head">
-            <h2 class="card__title">${icon("flag", "icon-sm")}${esc(t(L, "wb.nextActions"))}</h2>
-            <span class="caps-label">${esc(t(L, "wb.nextActionsSub"))}</span>
+            <h2 class="card__title">${icon("network", "icon-sm")}${esc(t(L, "ai.studios"))}</h2>
+            <span class="caps-label">${esc(t(L, "ai.studiosSub", { contract: view.contract || "—" }))}</span>
           </div>
-          <div class="card__body" style="padding-block:6px">
-            <div class="action-list">
-              <button class="action-item" type="button" data-action="open-project" data-code="PRJ-2401" style="background:none;border:0;text-align:start;cursor:pointer">
-                <span class="action-item__icon action-item__icon--warn">${icon("alert", "icon-sm")}</span>
-                <span class="action-item__text"><span class="t">${esc(t(L, "wb.action1"))}</span><span class="s">${esc(t(L, "wb.action1Meta"))}</span></span>
-                ${icon("chevron-right", "icon-xs icon-muted icon-directional")}
-              </button>
-              <button class="action-item" type="button" data-action="open-reports" style="background:none;border:0;text-align:start;cursor:pointer">
-                <span class="action-item__icon">${icon("doc", "icon-sm")}</span>
-                <span class="action-item__text"><span class="t">${esc(t(L, "wb.action2"))}</span><span class="s">${esc(t(L, "wb.action2Meta"))}</span></span>
-                ${icon("chevron-right", "icon-xs icon-muted icon-directional")}
-              </button>
-              <button class="action-item" type="button" data-action="open-resources" style="background:none;border:0;text-align:start;cursor:pointer">
-                <span class="action-item__icon">${icon("users", "icon-sm")}</span>
-                <span class="action-item__text"><span class="t">${esc(t(L, "wb.action3"))}</span><span class="s">${esc(t(L, "wb.action3Meta"))}</span></span>
-                ${icon("chevron-right", "icon-xs icon-muted icon-directional")}
-              </button>
-            </div>
+          <div class="card__body" style="padding-block:6px" data-wb-section="studios">
+            <div class="action-list">${studiosFrame || studioRows}</div>
           </div>
         </section>
 
         <section class="card">
           <div class="card__head">
             <h2 class="card__title">${icon("chart", "icon-sm")}${esc(t(L, "wb.pulse"))}</h2>
-            <span class="caps-label">${esc(t(L, "wb.pulseSub"))}</span>
+            <span class="caps-label mono" title="${esc(portfolio ? portfolio.contract || "" : view.portfolioError || "")}">${esc(portfolio ? portfolio.contract || "—" : view.portfolioError || "—")}</span>
           </div>
-          <div class="card__body">
-            <div class="pulse">
-              <div class="pulse__cell"><div class="pulse__value">4 / 6</div><div class="pulse__label">${esc(t(L, "wb.pulseOnTrack"))}</div></div>
-              <div class="pulse__cell"><div class="pulse__value" style="color:var(--cubi-danger)">2</div><div class="pulse__label">${esc(t(L, "wb.pulseRisk"))}</div></div>
-              <div class="pulse__cell"><div class="pulse__value">+2.1%</div><div class="pulse__label">${esc(t(L, "wb.pulseOverrun"))}</div></div>
-              <div class="pulse__cell"><div class="pulse__value">3</div><div class="pulse__label">${esc(t(L, "wb.pulseReports"))}</div></div>
-            </div>
+          <div class="card__body" data-wb-section="portfolio">
+            ${portfolioFrame || `<div class="pulse">${pulseCells}</div>
+            <p class="context-note">${icon("layers", "icon-sm")}<span>${esc(t(L, "wb.pulseNote", {
+              current: portfolio.current || "—",
+              persisted: servedFlag(L, portfolio.persisted),
+              shown: fmtNum(L, portfolio.currentProjectCount),
+              total: fmtNum(L, portfolio.totalProjectCount),
+            }))}</span></p>`}
           </div>
         </section>
       </div>

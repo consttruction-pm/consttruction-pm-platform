@@ -13,36 +13,9 @@ import {
   reportsView, reportsSections, reportsAction, assistantView, assistantSections,
 } from "./source.js";
 import { lineChart, groupedBar, sparkline, stackedStatusBar } from "./charts.js";
-import { esc, icon, statusBadge, healthBadge } from "./screens-core.js";
+import { esc, icon, statusBadge, healthBadge, dataState } from "./screens-core.js";
 
 /* ============================== Enterprise ============================== */
-
-/* One section frame for every data state a bound screen can be in: the read is
-   running, it answered, it answered with nothing, or the platform refused it and
-   gave a code. A refusal never silently degrades into a number or a sample row. */
-function dataState(L, section, { emptyKey, vars = {}, skeleton = 3, compact = false, retryAction = "source-retry" } = {}) {
-  if (!section || section.state === "ready") return null;
-  if (section.state === "loading") {
-    const row = `<span class="skeleton" style="display:block;height:${compact ? 13 : 20}px;margin-block:4px"></span>`;
-    return `<div aria-busy="true">${Array.from({ length: skeleton }, () => row).join("")}</div>`;
-  }
-  if (section.state === "blocked") {
-    const retry = section.retryable && retryAction
-      ? `<button class="btn btn--sm" type="button" data-action="${esc(retryAction)}">${icon("redo", "icon-xs")}${esc(t(L, "state.retry"))}</button>`
-      : "";
-    return `<div class="state-box">
-      <span class="state-box__icon">${icon("alert", "icon-sm")}</span>
-      <h3>${esc(t(L, "state.blocked"))}</h3>
-      <p class="mono">${esc(section.code || "SOURCE_UNAVAILABLE")}</p>
-      ${retry}
-    </div>`;
-  }
-  return `<div class="state-box">
-    <span class="state-box__icon">${icon("info", "icon-sm")}</span>
-    <p>${esc(emptyKey ? t(L, emptyKey, vars) : t(L, "common.none"))}</p>
-    ${section.code ? `<p class="mono">${esc(t(L, "state.serverCode"))}: ${esc(section.code)}</p>` : ""}
-  </div>`;
-}
 
 function amountCell(L, value, currency, { decimals = 0 } = {}) {
   if (value == null) return "—";
