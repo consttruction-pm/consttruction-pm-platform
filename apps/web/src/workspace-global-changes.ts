@@ -125,7 +125,7 @@ export type { GlobalChangeReceipt };
  *  Exported because Help's statement clipboard (pages.txt:33228-33230) is a `StatementDraft`
  *  round trip, and the static test has to hold one across a repaint. */
 export type ConditionDraft = { field: string; operator: string; value: string; values: string[] };
-export type AssignmentDraft = { field: string; operator: string; value: string };
+export type AssignmentDraft = { field: string; operator: string; value: string; replace: string };
 export type StatementDraft = {
   match: GlobalChangeMatchMode;
   conditions: ConditionDraft[];
@@ -134,6 +134,22 @@ export type StatementDraft = {
 
 /** `is_true` / `is_false` carry no operand, so no value cell is sent for them. */
 const NO_VALUE_OPERATORS: readonly string[] = ["is_true", "is_false"];
+
+/**
+ * Operators whose operand is not a value in the field's own domain but a pair, so one rule covers how
+ * the row is painted, read and written. Help states the row shape twice over: "Then / Parameter / Is /
+ * Parameter/Value / Operator / Parameter/Value" (docs/reference/help/engineering-v26/pages.txt:
+ * 33196-33197, and the same for Else at :33198-33199) - an operator with two operand cells after it.
+ * `replace_text` is CUBI's only such operator (src/construction_pm/global_change_api.py:78-81 for the
+ * text kind); its engine side demands exactly `{find, replace}` (:352-363) and swaps `find` for
+ * `replace` in the stored text (:378-383). Help names the two cells for Replace at :34505-34507: the
+ * text to find, then "the characters specified in the Replace With text field".
+ */
+const PAIR_OPERATORS: readonly string[] = ["replace_text"];
+
+function takesPair(operator: string): boolean {
+  return PAIR_OPERATORS.includes(operator);
+}
 
 function scalarToText(value: GlobalChangeScalar | null): string {
   if (value === null) return "";
@@ -153,16 +169,29 @@ function conditionToDraft(condition: GlobalChangeCondition): ConditionDraft {
 }
 
 function assignmentToDraft(assignment: GlobalChangeAssignment): AssignmentDraft {
-  // CB-66b: widening `GlobalChangeAssignmentValue` to name the engine's real domain means the compiler
-  // now asks this line what it does with a pair, and the honest answer is that this editor has no cell
-  // for one. `AssignmentDraft.value` is a single scalar string and `assignmentFromDraft` (:210) hands
-  // that string straight back as the operand, so rendering half of a `{find, replace}` pair there would
-  // turn a stored replace_text statement into a scalar on the next save. The row keeps its field and
-  // operator and contributes no scalar, which is exactly what this line did before; the round trip
-  // itself is booked as its own unit (CB-66c) instead of being half-repaired here.
-  const carried = assignment.value;
+  // CB-66c replaces the CB-66b note here, which booked this as an open unit: the pair used to be
+  // dropped, so a stored replace_text statement reopened with a blank value cell and its next Save
+  // posted a scalar - the statement silently changed kind. Both operands Help states
+  // (pages.txt:33196-33197, named at :34505-34507) now live in the draft. `replacement` is the key the
+  // contract reads back (apps/web/src/global-change-contract.ts:63 and :307-318) and `value` is where
+  // a stored document carries it (src/construction_pm/global_change_api.py:254-257), so either reader
+  // lands on the same pair.
+  const carried = assignment.replacement ?? assignment.value;
+  if (takesPair(assignment.operator) && isRecord(carried)) {
+    return {
+      field: assignment.field,
+      operator: assignment.operator,
+      value: specText(carried.find),
+      replace: specText(carried.replace),
+    };
+  }
   const scalar = typeof carried === "object" && carried !== null ? null : carried;
-  return { field: assignment.field, operator: assignment.operator, value: scalarToText(scalar as GlobalChangeScalar | null) };
+  return {
+    field: assignment.field,
+    operator: assignment.operator,
+    value: scalarToText(scalar as GlobalChangeScalar | null),
+    replace: "",
+  };
 }
 
 /** A stored specification becomes editable rows in run order, the way chunk 442 reads them. */
@@ -217,6 +246,19 @@ function conditionFromDraft(draft: ConditionDraft): GlobalChangeCondition {
 }
 
 function assignmentFromDraft(draft: AssignmentDraft): GlobalChangeAssignment {
+  if (takesPair(draft.operator)) {
+    // The pair goes out as a pair, not as a stringified object: `assignmentDocument` posts
+    // `replacement` on the wire `value` (apps/web/src/global-change-contract.ts:307-318), which is the
+    // key src/construction_pm/global_change_api.py:254-257 takes the operand from. Both keys are set so
+    // any reader of the draft - the wire builder or the contract's own type - sees the same pair.
+    const pair = { find: draft.value, replace: draft.replace };
+    return {
+      field: draft.field,
+      operator: draft.operator as GlobalChangeAssignment["operator"],
+      value: pair,
+      replacement: pair,
+    };
+  }
   return {
     field: draft.field,
     operator: draft.operator as GlobalChangeAssignment["operator"],
@@ -290,6 +332,17 @@ export function validateDefinitionInput(
     }
     for (const assignment of statement.assignments) {
       if (!assignment.field) return `GLOBAL_CHANGE_ASSIGNMENT_INVALID@${index}`;
+      // A pair row is not a scalar, so the test below cannot see it. It is refused with the engine's
+      // own code: src/construction_pm/global_change_api.py:352-354 answers GLOBAL_CHANGE_VALUE_INVALID
+      // for an operand that is not the `{find, replace}` pair, and an empty "find" is a Replace that
+      // can never match - Help's procedure (pages.txt:34505-34507) types the text to find first.
+      if (takesPair(assignment.operator)) {
+        const pair = assignment.replacement ?? assignment.value;
+        if (!isRecord(pair) || pair.find === "" || pair.find === null || !("replace" in pair)) {
+          return `GLOBAL_CHANGE_VALUE_INVALID@${index}`;
+        }
+        continue;
+      }
       if (assignment.value === "" || assignment.value === null) {
         return `GLOBAL_CHANGE_ASSIGNMENT_INVALID@${index}`;
       }
@@ -369,7 +422,7 @@ function emptyStatement(): StatementDraft {
   return {
     match: "all",
     conditions: [{ field: "", operator: "equals", value: "", values: [] }],
-    assignments: [{ field: "", operator: "set", value: "" }],
+    assignments: [{ field: "", operator: "set", value: "", replace: "" }],
   };
 }
 
@@ -1126,11 +1179,18 @@ export function mountWorkspaceGlobalChangesPage(
     const fields = assignableFields(state.catalogue);
     const operators = operatorsForField(state.catalogue, assignment.field, "action");
     const enums = enumValuesForField(state.catalogue, assignment.field);
-    const valueCell = enums
-      ? `<select data-gchange-cell="assignment-value" data-index="${statementIndex}" data-position="${position}">${enums
-        .map((value) => `<option value="${esc(value)}" ${assignment.value === value ? "selected" : ""}>${esc(value)}</option>`)
-        .join("")}</select>`
-      : `<input type="text" data-gchange-cell="assignment-value" data-index="${statementIndex}" data-position="${position}" value="${esc(assignment.value)}">`;
+    // Help's Modify row puts two operand cells after the operator of a pair statement
+    // (pages.txt:33196-33197) and names them at :34505-34507; the second cell is what CB-66c adds. The
+    // first keeps `assignment-value` - every existing read, repaint and paste of a row addresses it -
+    // and carries the text to find.
+    const valueCell = takesPair(assignment.operator)
+      ? `<input type="text" data-gchange-cell="assignment-value" data-index="${statementIndex}" data-position="${position}" value="${esc(assignment.value)}" aria-label="${esc(say("Find text", "متن یافتن"))}">`
+        + `<input type="text" data-gchange-cell="assignment-replace" data-index="${statementIndex}" data-position="${position}" value="${esc(assignment.replace)}" aria-label="${esc(say("Replace with", "جایگزینی با"))}">`
+      : enums
+        ? `<select data-gchange-cell="assignment-value" data-index="${statementIndex}" data-position="${position}">${enums
+          .map((value) => `<option value="${esc(value)}" ${assignment.value === value ? "selected" : ""}>${esc(value)}</option>`)
+          .join("")}</select>`
+        : `<input type="text" data-gchange-cell="assignment-value" data-index="${statementIndex}" data-position="${position}" value="${esc(assignment.value)}">`;
     return `<div class="cp-gchange-row" data-gchange-assignment-row data-index="${statementIndex}" data-position="${position}">
       <span>${esc(say("Then", "آنگاه"))}</span>
       <select data-gchange-cell="assignment-field" data-index="${statementIndex}" data-position="${position}">
@@ -2131,7 +2191,7 @@ export function mountWorkspaceGlobalChangesPage(
         return;
       case "add-assignment":
         if (index >= 0) {
-          state.editing.statements[index]?.assignments.push({ field: "", operator: "set", value: "" });
+          state.editing.statements[index]?.assignments.push({ field: "", operator: "set", value: "", replace: "" });
           render();
         }
         return;
@@ -2296,6 +2356,10 @@ export function mountWorkspaceGlobalChangesPage(
       assignment.field = element.value;
       const operators = operatorsForField(state.catalogue, element.value, "action");
       assignment.operator = operators[0] ?? "";
+      // A text field's sorted operator list starts with `replace_text`
+      // (src/construction_pm/global_change_definition_api.py:175), so picking one lands the row on the
+      // pair operator; a row that lands anywhere else must not keep a second operand nobody paints.
+      if (!takesPair(assignment.operator)) assignment.replace = "";
       render();
       return;
     }
@@ -2330,6 +2394,7 @@ export function mountWorkspaceGlobalChangesPage(
         return;
       }
       assignment.operator = element.value;
+      if (!takesPair(element.value)) assignment.replace = "";
       render();
       return;
     }
@@ -2399,6 +2464,13 @@ export function mountWorkspaceGlobalChangesPage(
     if (cell === "assignment-value") {
       const assignment = statement.assignments[position];
       if (assignment) assignment.value = element.value;
+      return;
+    }
+    // CB-66c: the second half of Help's pair row (pages.txt:33196-33197). Without this branch the cell
+    // paints and the typed text is thrown away on the next repaint.
+    if (cell === "assignment-replace") {
+      const assignment = statement.assignments[position];
+      if (assignment) assignment.replace = element.value;
     }
   });
 

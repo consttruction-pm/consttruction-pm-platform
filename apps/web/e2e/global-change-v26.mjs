@@ -126,6 +126,13 @@ const SECOND_ASSIGN = "percent_complete";
 
 const stamp = new Date().toISOString().replace(/[-:TZ.]/g, "").slice(0, 12).toUpperCase();
 const NAME = `E2E GC ${stamp}`;
+// CB-66c's fixture: the pair row is composed on a text field, because KIND_TEXT is the only kind whose
+// assignment operators include replace_text (src/construction_pm/global_change_api.py:78-80, :109). The two
+// operands are deliberately unlike each other, so a run cannot pass by reading one cell twice.
+const PAIR_FIELD = "short_name";
+const PAIR_NAME = `E2E GC pair ${stamp}`;
+const PAIR_FIND = "Pump";
+const PAIR_PUT = "Pmp";
 
 const exceptions = [];
 const consoleErrors = [];
@@ -217,7 +224,17 @@ function statementTriples(definition) {
       // statement the window had posted. Both shapes are read here so the helper works on either source.
       match: statement.filter?.match ?? statement.match,
       conditions: (statement.filter?.conditions ?? statement.conditions ?? []).map((row) => `${row.field} ${row.operator} ${row.value ?? ""}`),
-      assignments: (statement.action?.assignments ?? statement.assignments ?? []).map((row) => `${row.field} ${row.operator} ${row.value ?? ""}`),
+      // CB-66c: `replace_text` carries a pair where every other operator carries a scalar
+      // (apps/web/src/global-change-contract.ts:307-318, src/construction_pm/global_change_api.py:351-364), so
+      // the row's text names both operands. A run that stored the pair as a stringified object or dropped the
+      // second half reads differently here rather than passing on a loose match.
+      assignments: (statement.action?.assignments ?? statement.assignments ?? []).map((row) => {
+        const operand = row.value;
+        const text = operand && typeof operand === "object" && !Array.isArray(operand)
+          ? `${operand.find ?? ""}=>${operand.replace ?? ""}`
+          : String(operand ?? "");
+        return `${row.field} ${row.operator} ${text}`;
+      }),
       digest: statement.digest ?? null,
     }));
 }
@@ -300,6 +317,16 @@ async function probe(page) {
           field: row.querySelector('[data-gchange-cell="assignment-field"]')?.value ?? null,
           operator: row.querySelector('[data-gchange-cell="assignment-operator"]')?.value ?? null,
           value: row.querySelector('[data-gchange-cell="assignment-value"]')?.value ?? null,
+          // CB-66c: the second operand Help states for Replace (pages.txt:33196-33197, named at
+          // :34505-34507). "cells" is the row's own cell order, so "two operands" is read off the painted
+          // row rather than inferred from a value that happens to be non-empty. No backtick may appear
+          // between these lines: this object literal is the body of a page.evaluate template.
+          replace: row.querySelector('[data-gchange-cell="assignment-replace"]')?.value ?? null,
+          cells: [...row.querySelectorAll("[data-gchange-cell]")].map((cell) => ({
+            cell: cell.dataset.gchangeCell,
+            tag: cell.tagName.toLowerCase(),
+            label: cell.getAttribute("aria-label") ?? ((cell.closest("label")?.textContent ?? "").replace(/\\s+/g, " ").trim() || null),
+          })),
         })),
       })),
       planSteps: list("[data-gchange-step]").map((row) => ({
@@ -327,6 +354,21 @@ async function settle(page, check = () => true, timeoutMs = 20000) {
     await sleep(120);
   }
   throw new Error(`SETTLE_TIMEOUT: ${JSON.stringify(last).slice(0, 700)}`);
+}
+
+/** Non-throwing counterpart to settle(): returns the first probe that satisfies check, or the last probe when
+ *  the budget expires. Used where the scenario can say more about a miss than SETTLE_TIMEOUT could - a
+ *  preview the engine refused and a preview still on the wire are the same timeout, but not the same
+ *  sentence once the placeholder's own text and the drive's step states are quoted. */
+async function pollUntil(page, check, timeoutMs = 20000) {
+  const deadline = Date.now() + timeoutMs;
+  let last = null;
+  while (Date.now() < deadline) {
+    last = await probe(page);
+    if (last.open && check(last)) return last;
+    await sleep(120);
+  }
+  return last;
 }
 
 /** Opens the register the way a click on its Tools entry does. */
@@ -717,7 +759,8 @@ async function main() {
   });
 
   const report = {
-    contract: "cubi-global-change-v26.v1",
+    // v2 adds scenario 15 and, with it, the pair-row reads the probe carries for it (CB-66c).
+    contract: "cubi-global-change-v26.v2",
     baseUrl,
     gitHead: gitHead(),
     testedCodeSha,
@@ -761,6 +804,7 @@ async function main() {
   let painted = null;
   let composedId = null;
   let importedId = null;
+  let replaceId = null;
   let exportFile = null;
   let catalogueFields = null;
 
@@ -1304,15 +1348,28 @@ async function main() {
       };
       const writesBefore = apiWrites.length;
       await press(page, "apply-change");
-      painted = await settle(page, (state) => state.tab === "drive" && state.planSteps.length > 0, 25000);
+      await settle(page, (state) => state.tab === "drive" && state.planSteps.length > 0, 25000);
+      // The drive needs two answers. run-plan paints the steps; the sequence then posts
+      // POST <engine>/preview, and only its reply swaps [data-gchange-preview-empty] for the preview table
+      // (workspace-global-changes.ts:1265-1267 renders the placeholder, :1699-1700 sets preview +
+      // previewPosition, and :1221 arms Apply from the same state). Run 2 settled on the plan alone and read
+      // `0 rows / null caption` off an in-flight request, which would equally have read as `Apply is live for
+      // 0 steps` further down. Wait for the table, then keep the scenario's own refusal below so a preview the
+      // engine actually rejected still reports what it said.
+      painted = await pollUntil(page, (state) => state.previewRows.length >= 1, 25000);
       const calls = apiWrites.slice(writesBefore).map((entry) => `${entry.method} ${entry.url.replace(REGISTER, "<register>").replace(ENGINE, "<engine>")}`);
       assert(calls.some((entry) => /POST <register>\/[^/]+\/run-plan$/.test(entry)), `no run-plan was posted: ${JSON.stringify(calls)}`);
       assert(calls.some((entry) => entry === "POST <engine>/preview"), `no preview was posted: ${JSON.stringify(calls)}`);
       assert(!calls.some((entry) => /^POST <engine>$/.test(entry)), "Apply Change applied without being asked to");
       assert(painted.planSteps.length === 2, `the plan lists ${painted.planSteps.length} steps for 2 statements`);
-      assert(painted.previewRows.length >= 1, `the preview painted ${painted.previewRows.length} rows: ${JSON.stringify(painted.previewCaption)}`);
+      assert(painted.previewRows.length >= 1, `the preview painted ${painted.previewRows.length} rows: caption ${JSON.stringify(painted.previewCaption)}, placeholder ${JSON.stringify(painted.previewEmpty)}, steps ${JSON.stringify(painted.planSteps.map((step) => [step.position, step.state]))}`);
       assert(painted.previewRows.includes(report.fixtureTarget), `the preview does not name the filtered activity: ${JSON.stringify(painted.previewRows)}`);
       assert(/matched/.test(painted.previewCaption ?? ""), `the preview caption is ${JSON.stringify(painted.previewCaption)}`);
+      // The readings the asserts above ran against. `painted` is reassigned below by the accept's settle, and
+      // doApplyStep clears state.preview once the token is spent (workspace-global-changes.ts:1747-1748), so
+      // reading previewRows off that later probe records 0 / null on a passing run - which is what run 3's
+      // artifact did. Keep both answers, and name them apart.
+      const previewSeen = { rows: painted.previewRows.length, caption: painted.previewCaption };
       assert(painted.driveWarning !== null, "the drive tab stopped stating that apply is all-or-nothing");
       assert(painted.planSteps.every((step) => step.state !== "applied"), "a step is marked applied after Apply Change alone");
       const after = await api(page, "GET", `${P6}/activities/${encodeURIComponent(report.fixtureTarget)}`);
@@ -1365,9 +1422,16 @@ async function main() {
       assert(JSON.stringify(committedFields) !== JSON.stringify(beforeFields),
         `Apply posted a run but the stored row did not move: ${JSON.stringify({ beforeFields, committedFields })}`);
       assert(applied[0].cells.join(" ").includes("applied"), `the applied row does not paint its state: ${JSON.stringify(applied[0].cells)}`);
+      // The preview is one-shot: the same page that painted the table paints the drive tab's own sentence in
+      // its place once the token is spent (workspace-global-changes.ts:1267 is that sentence, :1747-1748 drops
+      // the state). Presence is asserted, the text is recorded rather than matched, because this walk runs in
+      // the browser's default locale and scenario 13 is the one that pins Persian.
+      assert(painted.previewRows.length === 0, `the preview table survived the accept: ${JSON.stringify(painted.previewRows)}`);
+      assert(painted.previewEmpty !== null, "the drive tab painted neither a preview table nor the one-shot notice");
       await capture(page, "10b-accept-commits-the-previewed-statement");
       return {
-        calls, steps: painted.planSteps.length, previewRows: painted.previewRows.length, caption: painted.previewCaption,
+        calls, steps: painted.planSteps.length, previewRows: previewSeen.rows, caption: previewSeen.caption,
+        previewAfterApply: { rows: painted.previewRows.length, caption: painted.previewCaption, placeholder: painted.previewEmpty },
         fields: beforeFields, applyCalls, committed: committedFields, accept: acceptProof,
       };
     });
@@ -1608,10 +1672,170 @@ async function main() {
       return { status: probeRead.status, rows: reader.list.length, disabled, writes: apiWrites.length - writesBefore, notice: forced.notice.text, export: readerExport };
     });
 
+    await scenario("15", "Help's pair row holds across the register: two operands paint, both are stored, and leaving the operator drops them", async () => {
+      // Scenario 14 hands the browser to the viewer, and every claim below is a write, so the session has to
+      // come back the way the harness booted it. Help's Replace procedure (pages.txt:34505-34507) types the
+      // text to find and then the Replace With text; this is the window that row is composed in.
+      await page.evaluate('fetch("/preview/logout", { method: "POST", redirect: "manual" }).then((response) => response.status)', { awaitPromise: true });
+      await page.navigate(`${baseUrl}/preview/login?next=%2Fapp%3Fview%3Dlive`, ".persona", "persona cards after signing out of the reader session");
+      const plannerBack = await page.evaluate(`(() => {
+        const button = [...document.querySelectorAll("form button")].find((item) => (item.textContent || "").trim().startsWith("Planner"));
+        if (!button) return false;
+        button.click();
+        return true;
+      })()`);
+      assert(plannerBack, "the Planner login button is missing on the way back in");
+      await page.waitForSelector(`[data-project-id="${PROJECT}"]`, "project selection as a planner again");
+      await page.click(`[data-project-id="${PROJECT}"]`);
+      await page.waitForSelector("#cp-activity-grid tbody tr[data-activity-id]", "activity rows as a planner again");
+      await pinWorkspaceLanguage(page, "en");
+      await openWindow(page);
+      const writable = await settle(page, (state) => state.canWrite === "true" && state.tab === "definitions");
+      assert(writable.open === true, "the register did not reopen for the planner session");
+
+      // The catalogue, not this file, decides that short_name is the row's field: KIND_TEXT's assignment
+      // operators are {set, replace_text} (src/construction_pm/global_change_api.py:78-80, :109) and the
+      // served list sorts them (src/construction_pm/global_change_definition_api.py:175), which is what makes
+      // choosing the field land the row on the pair operator (apps/web/src/workspace-global-changes.ts:2355-2362).
+      const catalogue = await serverCatalogue(page);
+      const pairSpec = (catalogue.fields ?? []).find((entry) => entry?.name === PAIR_FIELD) ?? null;
+      assert(pairSpec?.kind === "text", `the catalogue does not offer ${PAIR_FIELD} as a text field: ${JSON.stringify(pairSpec)}`);
+      assert((catalogue.assignment_fields ?? []).includes(PAIR_FIELD), `the register cannot assign ${PAIR_FIELD}: ${JSON.stringify(catalogue.assignment_fields)}`);
+      assert(JSON.stringify(pairSpec.assignment_operators) === JSON.stringify(["replace_text", "set"]),
+        `${PAIR_FIELD} offers ${JSON.stringify(pairSpec.assignment_operators)} rather than the engine's sorted KIND_TEXT pair`);
+      const pairFields = (catalogue.fields ?? [])
+        .filter((entry) => entry?.kind === "text" && (entry.assignment_operators ?? []).includes("replace_text"))
+        .map((entry) => entry.name);
+      assert(pairFields.includes(PAIR_FIELD), `no text field in the catalogue offers replace_text: ${JSON.stringify(pairFields)}`);
+
+      await press(page, "new");
+      painted = await settle(page, (state) => state.tab === "change" && state.definitionId === "");
+      await typeField(page, "name", PAIR_NAME);
+      await setCell(page, "condition", 0, 0, "field", TARGET_FIELD);
+      await setCell(page, "condition", 0, 0, "operator", "equals");
+      await setCell(page, "condition", 0, 0, "value", report.fixtureTarget);
+      await setCell(page, "assignment", 0, 0, "field", PAIR_FIELD);
+      const landed = await settle(page, (state) => state.statements[0]?.assignments[0]?.operator === "replace_text");
+      const landedRow = landed.statements[0].assignments[0];
+      const landedCells = (landedRow.cells ?? []).map((cell) => cell.cell);
+      assert(JSON.stringify(landedCells) === JSON.stringify(["assignment-field", "assignment-operator", "assignment-value", "assignment-replace"]),
+        `a ${PAIR_FIELD} row paints ${JSON.stringify(landedCells)}, which is not Help's row with the pair's two operands after the operator`);
+      assert((landedRow.cells ?? []).every((cell) => ["assignment-field", "assignment-operator"].includes(cell.cell) ? cell.tag === "select" : cell.tag === "input"),
+        `the row's cells are ${JSON.stringify((landedRow.cells ?? []).map((cell) => [cell.cell, cell.tag]))}`);
+      const labels = Object.fromEntries((landedRow.cells ?? []).map((cell) => [cell.cell, cell.label]));
+      assert(labels["assignment-value"] === "Find text" && labels["assignment-replace"] === "Replace with",
+        `the two operands are named ${JSON.stringify([labels["assignment-value"], labels["assignment-replace"]])}, not Help's names at pages.txt:34505-34507`);
+      assert(landedRow.value === "" && (landedRow.replace ?? "") === "", `the freshly landed pair row is not blank: ${JSON.stringify([landedRow.value, landedRow.replace])}`);
+
+      // The first save types only the text to find. The engine treats an empty replace as a deletion
+      // (src/construction_pm/global_change_api.py:329-346) and the client's guard refuses an empty find only
+      // (apps/web/src/workspace-global-changes.ts:336-343), so this half states which of the two is optional.
+      await setCell(page, "assignment", 0, 0, "value", PAIR_FIND);
+      const typed = await settle(page, (state) => state.statements[0]?.assignments[0]?.value === PAIR_FIND);
+      assert((typed.statements[0].assignments[0].replace ?? "") === "", "typing the first operand moved text into the second cell");
+      const emptyWrites = definitionWrites().length;
+      await press(page, "save");
+      const saved = await settle(page, (state) => state.definitionId !== "" && state.notice.state === "ok", 25000);
+      const posts = definitionWrites().slice(emptyWrites);
+      assert(posts.length === 1 && posts[0].method === "POST", `the pair Save issued ${JSON.stringify(posts.map((entry) => `${entry.method} ${entry.url}`))}`);
+      replaceId = saved.definitionId;
+      const body = postedBody(posts[0]);
+      const wireRow = ((body?.statements ?? [])[0]?.action?.assignments ?? [])[0] ?? null;
+      assert(JSON.stringify(wireRow) === JSON.stringify({ field: PAIR_FIELD, operator: "replace_text", value: { find: PAIR_FIND, replace: "" } }),
+        `the pair went out as ${JSON.stringify(wireRow)} - the wire shape is the contract's own (apps/web/src/global-change-contract.ts:307-318)`);
+
+      // An empty text to find is the half that can never match, and the window must refuse it where it stands
+      // rather than pay a request for the engine's answer.
+      await setCell(page, "assignment", 0, 0, "value", "");
+      const refusedWrites = definitionWrites().length;
+      await press(page, "save");
+      await sleep(500);
+      const refused = await probe(page);
+      assert(definitionWrites().length === refusedWrites, `a replace_text row with no text to find still reached the register: ${JSON.stringify(definitionWrites().slice(refusedWrites).map((entry) => `${entry.method} ${entry.url}`))}`);
+      assert(refused.notice.state === "warn" && /not valid for its field/.test(refused.notice.text ?? ""),
+        `the empty find painted ${JSON.stringify(refused.notice)} instead of the engine's own refusal`);
+      assert(/statement 1/.test(refused.notice.text ?? ""), `the refusal does not say which statement it refuses: ${JSON.stringify(refused.notice.text)}`);
+      assert(refused.definitionId === replaceId, `the refused Save moved the editor onto ${JSON.stringify(refused.definitionId)}`);
+
+      // Now the second operand, and the read-back has to carry both halves rather than one.
+      await setCell(page, "assignment", 0, 0, "value", PAIR_FIND);
+      await setCell(page, "assignment", 0, 0, "replace", PAIR_PUT);
+      const bothTyped = await settle(page, (state) => {
+        const row = state.statements[0]?.assignments[0];
+        return row?.value === PAIR_FIND && row?.replace === PAIR_PUT;
+      });
+      assert((bothTyped.statements[0].assignments[0].cells ?? []).filter((cell) => cell.cell === "assignment-replace").length === 1,
+        "typing the second operand painted a second pair cell");
+      // The window's own success sentence carries the revision it just wrote (:1464), so the second Save is
+      // settled by a notice that differs from the first one's rather than by a state the first Save already
+      // left painted - settling on state === "ok" here would return in the tick before the PUT went out.
+      const putWrites = definitionWrites().length;
+      await press(page, "save");
+      const putSaved = await settle(page, (state) => /Saved at revision/.test(state.notice.text ?? "") && state.notice.text !== saved.notice.text, 25000);
+      assert(/^Saved at revision \d+$/.test(putSaved.notice.text ?? ""), `the pair Save did not paint the register's revision sentence: ${JSON.stringify(putSaved.notice.text)}`);
+      const puts = definitionWrites().slice(putWrites);
+      assert(puts.length === 1 && puts[0].method === "PUT", `the second operand reached the register as ${JSON.stringify(puts.map((entry) => `${entry.method} ${entry.url}`))}`);
+      const server = await serverDefinition(page, replaceId);
+      const stored = statementTriples(server);
+      assert(triplesKey(stored) === triplesKey([{ match: "all", conditions: [`${TARGET_FIELD} equals ${report.fixtureTarget}`],
+        assignments: [`${PAIR_FIELD} replace_text ${PAIR_FIND}=>${PAIR_PUT}`] }]),
+        `the register stored ${JSON.stringify(stored)} for a row composed as ${PAIR_FIELD} replace_text ${PAIR_FIND}=>${PAIR_PUT}`);
+      const storedPair = server.statements?.[0]?.action?.assignments?.[0]?.value ?? null;
+      assert(storedPair?.find === PAIR_FIND && storedPair?.replace === PAIR_PUT,
+        `the register kept ${JSON.stringify(storedPair)} where the row was composed as ${PAIR_FIND} then ${PAIR_PUT}`);
+
+      // Close and reopen: the repaint reads the pair out of the stored document, which is the half CB-66b
+      // booked as open - before this, a reopened replace_text row painted a blank value and its next Save
+      // quietly posted a scalar, so the statement changed kind without anyone asking.
+      await closeWindow(page);
+      await openWindow(page);
+      const listed = await settle(page, (state) => state.list.some((row) => row.id === replaceId), 25000);
+      assert(listed.list.some((row) => row.name === PAIR_NAME), `the pair fixture is not in the register list: ${JSON.stringify(listed.list.map((row) => row.name))}`);
+      await openDefinition(page, replaceId, listed, PAIR_NAME);
+      const reopened = await settle(page, (state) => state.definitionId === replaceId && (state.statements[0]?.assignments[0]?.cells ?? []).length === 4, 25000);
+      const reopenedRow = reopened.statements[0].assignments[0];
+      assert(reopenedRow.field === PAIR_FIELD && reopenedRow.operator === "replace_text",
+        `the reopened row reads ${JSON.stringify([reopenedRow.field, reopenedRow.operator])}`);
+      assert(reopenedRow.value === PAIR_FIND && reopenedRow.replace === PAIR_PUT,
+        `the reopened row paints ${JSON.stringify([reopenedRow.value, reopenedRow.replace])} of the pair it was stored with`);
+      const reopenedLabels = Object.fromEntries((reopenedRow.cells ?? []).map((cell) => [cell.cell, cell.label]));
+      assert(reopenedLabels["assignment-value"] === "Find text" && reopenedLabels["assignment-replace"] === "Replace with",
+        `the reopened operands are named ${JSON.stringify([reopenedLabels["assignment-value"], reopenedLabels["assignment-replace"]])}`);
+      await capture(page, "15-pair-row-round-trip");
+
+      // Leaving the pair operator has to take the second cell and the second operand with it, on the painted
+      // row and on the wire: a row that keeps a hidden pair is a row that saves as something it does not show.
+      await setCell(page, "assignment", 0, 0, "operator", "set");
+      const scalar = await settle(page, (state) => state.statements[0]?.assignments[0]?.operator === "set");
+      const scalarRow = scalar.statements[0].assignments[0];
+      assert(JSON.stringify((scalarRow.cells ?? []).map((cell) => cell.cell)) === JSON.stringify(["assignment-field", "assignment-operator", "assignment-value"]),
+        `dropping replace_text left the cells ${JSON.stringify((scalarRow.cells ?? []).map((cell) => cell.cell))}`);
+      assert(scalarRow.replace === null, `the scalar row still paints a second operand reading ${JSON.stringify(scalarRow.replace)}`);
+      assert(scalarRow.value === PAIR_FIND, `switching the operator moved the first operand to ${JSON.stringify(scalarRow.value)}`);
+      const dropWrites = definitionWrites().length;
+      await press(page, "save");
+      const dropSaved = await settle(page, (state) => /Saved at revision/.test(state.notice.text ?? "") && state.notice.text !== putSaved.notice.text, 25000);
+      assert(/^Saved at revision \d+$/.test(dropSaved.notice.text ?? ""), `the dropped-pair Save did not paint the register's revision sentence: ${JSON.stringify(dropSaved.notice.text)}`);
+      const dropped = definitionWrites().slice(dropWrites);
+      assert(dropped.length === 1, `the dropped pair cost ${JSON.stringify(dropped.map((entry) => `${entry.method} ${entry.url}`))}`);
+      const droppedBody = postedBody(dropped[0]);
+      const droppedRow = ((droppedBody?.statements ?? [])[0]?.action?.assignments ?? [])[0] ?? null;
+      assert(JSON.stringify(droppedRow) === JSON.stringify({ field: PAIR_FIELD, operator: "set", value: PAIR_FIND }),
+        `a row that no longer paints the pair posted ${JSON.stringify(droppedRow)}`);
+      const afterDrop = statementTriples(await serverDefinition(page, replaceId));
+      assert(triplesKey(afterDrop) === triplesKey([{ match: "all", conditions: [`${TARGET_FIELD} equals ${report.fixtureTarget}`],
+        assignments: [`${PAIR_FIELD} set ${PAIR_FIND}`] }]),
+        `the register kept ${JSON.stringify(afterDrop)} after the pair operator was dropped`);
+      await capture(page, "15-pair-row-dropped");
+      return { id: replaceId, cells: (landedRow.cells ?? []).map((cell) => [cell.cell, cell.tag, cell.label]),
+        pairFields, wireRow, refusedNotice: refused.notice.text, stored, reopened: [reopenedRow.value, reopenedRow.replace],
+        droppedRow, afterDrop };
+    });
+
     report.status = "passed";
   } finally {
     // Best-effort cleanup, outside the scenario list so a red scenario cannot orphan a fixture.
-    const survivorIds = [composedId, importedId].filter(Boolean);
+    const survivorIds = [composedId, importedId, replaceId].filter(Boolean);
     if (survivorIds.length) {
       const cleanup = await page.evaluate(`(async () => {
         const out = [];
@@ -1644,7 +1868,7 @@ async function main() {
 }
 
 /** Opens a listed specification through Help's Modify action. */
-async function openDefinition(page, id, state = null) {
+async function openDefinition(page, id, state = null, name = NAME) {
   // The listed rows and Help's Find box are both painted on the definitions tab (apps/web/src/workspace-global-changes.ts:871),
   // and a scenario can arrive here from the editor or the drive tab. Switch first: run 50212381698 lost scenario 8
   // to a lookup that could never have seen the row, and to a fallback filter that is not on that tab either.
@@ -1662,7 +1886,7 @@ async function openDefinition(page, id, state = null) {
       if (!input) return "no find box";
       const tab = document.querySelector(${JSON.stringify(`${DIALOG} [data-gchange-tab="definitions"]`)});
       tab?.click();
-      input.value = ${JSON.stringify(NAME)};
+      input.value = ${JSON.stringify(name)};
       input.dispatchEvent(new Event("input", { bubbles: true }));
       return "filtered";
     })()`);
@@ -1688,7 +1912,7 @@ main()
   .catch((error) => {
     log(`HARNESS ERROR: ${error instanceof Error ? error.stack ?? error.message : String(error)}`);
     const json = JSON.stringify({
-      contract: "cubi-global-change-v26.v1",
+      contract: "cubi-global-change-v26.v2",
       status: "harness-error",
       error: error instanceof Error ? error.message : String(error),
       baseUrl,

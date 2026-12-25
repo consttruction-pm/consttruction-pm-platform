@@ -63,7 +63,7 @@ const catalogue = {
   available_to: ["current-user", "all-users", "another-user"],
   max_statements: 20,
   max_name_chars: 64,
-  assignment_fields: ["duration_value", "percent_complete", "status"],
+  assignment_fields: ["duration_value", "percent_complete", "short_name", "status"],
   enum_backed_fields: ["status"],
   not_supported: {
     text_concatenation: 'the "&" concatenation operator of chunk 443 has no v1 operator',
@@ -91,6 +91,15 @@ const catalogue = {
       name: "record_revision", kind: "integer", filterable: true, assignable: false,
       filter_operators: ["equals", "greater_or_equal", "greater_than", "less_or_equal", "less_than", "not_equals"],
       assignment_operators: ["add", "set", "subtract"], enum_values: null,
+    },
+    {
+      // CB-66c: the served text field the Replace row needs. Verbatim from the catalogue the
+      // definitions route builds - src/construction_pm/global_change_definition_api.py:168-179 sorts the
+      // operator sets, which is why `replace_text` comes FIRST for a text kind and why picking a text
+      // field in the window lands the row on the pair operator.
+      name: "short_name", kind: "text", filterable: true, assignable: true,
+      filter_operators: ["contains", "equals", "in", "not_contains", "not_equals", "not_in"],
+      assignment_operators: ["replace_text", "set"], enum_values: null,
     },
     {
       name: "status", kind: "enum", filterable: true, assignable: true,
@@ -728,7 +737,7 @@ test("the catalogue's bounds are the window's bounds", () => {
   const draft = {
     match: "all" as const,
     conditions: [{ field: "activity_id", operator: "equals", value: "A140", values: [] }],
-    assignments: [{ field: "duration_value", operator: "set", value: "12" }],
+    assignments: [{ field: "duration_value", operator: "set", value: "12", replace: "" }],
   };
   const statements = Array.from({ length: 21 }, () => ({ ...draft }));
   assert.equal(
@@ -750,7 +759,7 @@ test("the catalogue's bounds are the window's bounds", () => {
   assert.equal(
     validateDefinitionInput(buildDefinitionInput({
       name: "Incomplete", subject: "activities", available_to: "current-user",
-      statements: [{ ...draft, assignments: [{ field: "duration_value", operator: "set", value: "" }] }],
+      statements: [{ ...draft, assignments: [{ field: "duration_value", operator: "set", value: "", replace: "" }] }],
     }), catalogue),
     "GLOBAL_CHANGE_ASSIGNMENT_INVALID@0",
   );
@@ -768,13 +777,18 @@ test("operators, enums and value domains all come from the served field spec", (
   // `assignable: false` (verbatim from the served catalogue). So what keeps a read-only field
   // out of the Then clause is the field list below, not the operator list.
   assert.deepEqual(operatorsForField(catalogue, "activity_id", "action"), ["set"]);
+  // CB-66c: the text kind's sorted set puts `replace_text` BEFORE `set`
+  // (src/construction_pm/global_change_definition_api.py:175), which is why choosing a text field in the
+  // window lands the row on the pair operator - the row therefore has to carry both operands.
+  assert.deepEqual(operatorsForField(catalogue, "short_name", "action"), ["replace_text", "set"]);
   assert.deepEqual(enumValuesForField(catalogue, "status"), ["Completed", "In Progress", "Not Started"]);
   assert.equal(enumValuesForField(catalogue, "duration_value"), null);
   assert.deepEqual(filterableFields(catalogue).map((field) => field.name), [
-    "activity_id", "duration_value", "percent_complete", "record_revision", "status",
+    "activity_id", "duration_value", "percent_complete", "record_revision", "short_name", "status",
   ]);
   // `activity_id` is filterable but not assignable; `record_revision` likewise.
-  assert.deepEqual(assignableFields(catalogue).map((field) => field.name), ["duration_value", "percent_complete", "status"]);
+  assert.deepEqual(assignableFields(catalogue).map((field) => field.name),
+    ["duration_value", "percent_complete", "short_name", "status"]);
 
   assert.deepEqual(parseEditorValue("12.5", { kind: "decimal", enum_values: null } as never), { value: 12.5, invalid: false });
   // An unparsable number is reported with the trimmed text kept, never coerced: a bare NaN in
@@ -921,7 +935,7 @@ test("CB-40 paste appends at the bottom of the list and stops at the register's 
   const first: PastedStatement = {
     match: "all",
     conditions: [{ field: "a", operator: "equals", value: "1", values: [] }],
-    assignments: [{ field: "b", operator: "set", value: "2" }],
+    assignments: [{ field: "b", operator: "set", value: "2", replace: "" }],
   };
   const clip = cloneStatementDraft(first);
   clip.conditions[0].value = "mutated";
@@ -1258,4 +1272,127 @@ test("CB-40 the operator chosen in a Modify cell is the operator the specificati
     "not_equals",
     `the operator cell was set to "not_equals" but the saved statement carries ${JSON.stringify(conditions[0].operator)}`,
   );
+});
+
+// --- CB-66c: Help's pair row has to survive the definitions window -------------------------------
+//
+// Derived from `docs/reference/help/engineering-v26/pages.txt:33196-33199` (a Then/Else row is an operator with
+// two Parameter/Value cells) and `:34505-34507` (the two cells are the text to find and the "Replace with text
+// field"), against `src/construction_pm/global_change_api.py:351-364`, which is the engine's own statement of the
+// same pair. The unit is the round trip: read a stored replace_text specification back into the window, edit it,
+// save it, and still have a pair on the wire.
+
+/** One stored specification whose single statement is the Replace Text the engine accepts. */
+const pairDefinition = {
+  ...definitionDocument,
+  statement_count: 1,
+  statements: [
+    {
+      action: {
+        assignments: [{ field: "short_name", operator: "replace_text", value: { find: "TMP", replace: "OLD" } }],
+        kind: "assign",
+      },
+      digest: DIGEST_ONE,
+      filter: { conditions: [{ field: "activity_id", operator: "equals", value: "A140" }], match: "all" },
+      position: 0,
+      subject: "activities",
+    },
+  ],
+};
+
+const pairRoutes: Handlers = { [`GET ${REGISTER}/${DEFINITION_ID}`]: () => ({ ok: true, data: pairDefinition }) };
+
+/** The operand cells a statement row paints, in the order the row sends them. */
+function operandCells(html: string): { cell: string; value: string }[] {
+  return [...html.matchAll(/<input type="text" data-gchange-cell="(assignment-[a-z]+)"[^>]*? value="([^"]*)"/g)]
+    .map((found) => ({ cell: found[1], value: found[2] }));
+}
+
+/** The assignment the window actually put on the wire. */
+function savedAssignment(view: { stub: { calls: Call[] } }): Record<string, unknown> {
+  const save = view.stub.calls.filter((call) => call.method === "PUT").pop();
+  assert.ok(save, "Save issued no PUT call at all");
+  const body = save!.body as { statements: { action: { assignments: Record<string, unknown>[] } }[] };
+  return body.statements[0].action.assignments[0];
+}
+
+test("CB-66c a stored replace_text statement reopens with both of Help's operand cells", async () => {
+  const view = await openDefinition({ extra: pairRoutes });
+  assert.deepEqual(
+    operandCells(view.html()),
+    [{ cell: "assignment-value", value: "TMP" }, { cell: "assignment-replace", value: "OLD" }],
+    "the row does not paint the pair it read: Help's Then row is an operator with two Parameter/Value cells "
+      + "(pages.txt:33196-33197), named at :34505-34507",
+  );
+});
+
+test("CB-66c Save posts the pair where the engine reads its operand", async () => {
+  const view = await openDefinition({ extra: pairRoutes });
+  view.click({ gchangeAction: "save" });
+  await settle();
+  const assignment = savedAssignment(view);
+  assert.equal(assignment.operator, "replace_text", JSON.stringify(assignment));
+  assert.deepEqual(
+    assignment.value,
+    { find: "TMP", replace: "OLD" },
+    `the wire carries ${JSON.stringify(assignment)}; src/construction_pm/global_change_api.py:254-257 reads `
+      + "the operand pair from \"value\", which is what CB-66b established",
+  );
+});
+
+test("CB-66c the second cell is an input the window reads back and repaints", async () => {
+  const view = await openDefinition({ extra: pairRoutes });
+  view.input({ gchangeCell: "assignment-replace", index: "0", position: "0" }, "NEW");
+  await settle();
+  // Typing does not repaint - a rerender on every keystroke would drop the caret - so the pair is read
+  // back through a repaint the window does cause: re-asserting the row's own operator, which renders and
+  // must not disturb the pair (workspace-global-changes.ts:2397 keeps `replace` for a pair operator). If
+  // the cell were paint-only the row would come back with the pair it read, not the pair that was typed.
+  view.change({ gchangeCell: "assignment-operator", index: "0", position: "0" }, "replace_text");
+  await settle();
+  assert.deepEqual(
+    operandCells(view.html()),
+    [{ cell: "assignment-value", value: "TMP" }, { cell: "assignment-replace", value: "NEW" }],
+    "typing into the Replace with cell did not survive a repaint",
+  );
+  view.click({ gchangeAction: "save" });
+  await settle();
+  assert.deepEqual(savedAssignment(view).value, { find: "TMP", replace: "NEW" },
+    "the typed replacement never reached the wire");
+});
+
+test("CB-66c switching the row off the pair operator leaves no second operand behind", async () => {
+  const view = await openDefinition({ extra: pairRoutes });
+  view.input({ gchangeCell: "assignment-replace", index: "0", position: "0" }, "NEW");
+  await settle();
+  view.change({ gchangeCell: "assignment-operator", index: "0", position: "0" }, "set");
+  await settle();
+  assert.deepEqual(operandCells(view.html()), [{ cell: "assignment-value", value: "TMP" }],
+    "the row still paints a Replace with cell for an operator that takes one operand");
+  view.click({ gchangeAction: "save" });
+  await settle();
+  const assignment = savedAssignment(view);
+  assert.equal(assignment.value, "TMP", `a row that left replace_text still posts a pair: ${JSON.stringify(assignment)}`);
+});
+
+test("CB-66c an empty find is refused with the engine's own code, an empty replacement is not", () => {
+  const statement = (assignments: { field: string; operator: string; value: string; replace: string }[]) => ({
+    name: "Pair", subject: "activities", available_to: "current-user" as const,
+    statements: [{
+      match: "all" as const,
+      conditions: [{ field: "activity_id", operator: "equals", value: "A140", values: [] }],
+      assignments,
+    }],
+  });
+  const empty = buildDefinitionInput(statement([{ field: "short_name", operator: "replace_text", value: "", replace: "X" }]));
+  assert.equal(
+    validateDefinitionInput(empty, catalogue),
+    "GLOBAL_CHANGE_VALUE_INVALID@0",
+    "a Replace with nothing to find cannot match a row; src/construction_pm/global_change_api.py:363-364 refuses it",
+  );
+  const deleting = buildDefinitionInput(statement([{ field: "short_name", operator: "replace_text", value: "TMP", replace: "" }]));
+  assert.equal(validateDefinitionInput(deleting, catalogue), null,
+    "an empty replacement is a deletion the engine supports (global_change_api.py:329-346)");
+  assert.deepEqual((deleting.statements[0].assignments[0] as unknown as { value: unknown }).value,
+    { find: "TMP", replace: "" }, "the draft's second cell never reached the assignment");
 });
