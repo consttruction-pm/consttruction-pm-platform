@@ -23,14 +23,28 @@ export const MODE_LIVE = "live-cubi";
 
 /* Environments whose screens are bound to server reads. The connection lands one
    environment at a time in the owner's order (Enterprise, Scenario, Reports,
-   Assistant); an unbound environment keeps the sample model and says so. */
-export const BOUND_ENVIRONMENTS = ["enterprise", "scenario", "reports"];
+   Assistant); an unbound environment keeps the sample model and says so. With the
+   Assistant bound, no identity environment reads the sample set any more. */
+export const BOUND_ENVIRONMENTS = ["enterprise", "scenario", "reports", "assistant"];
 
 const EVM_READ_CONTRACT = "p6-earned-value-read-model.v1";
 const EVM_PERIOD_CONTRACT = "p6-earned-value-period-series.v1";
 /* A measured member of the server's etc_method vocabulary. The read model refuses
    anything else with EARNED_VALUE_ETC_METHOD_UNSUPPORTED. */
 const EVM_METHOD = "PF_CPI";
+/* The assistant's two contracts, measured on the composed runtime: one workbench
+   contract serves both `workbench/context` and `workbench/command`, and a second one
+   names a conversational turn. The third is the proposal ledger's own contract, which
+   the surface states on every answer it gives. */
+const WORKBENCH_CONTRACT = "cubi-ai-workbench.v1";
+const TURN_CONTRACT = "ai-assistant-turn.v1";
+const ACTION_RUNTIME_CONTRACT = "ai-action-runtime.v1";
+/* The turn route's own stated limits (project_lifecycle_routes.py:11180-11335), kept
+   here so the client trims to what the server accepts rather than sending a body the
+   route answers 400 to. */
+const MAX_TURN_HISTORY = 12;
+const MAX_TURN_HISTORY_CHARS = 12000;
+const MAX_TURN_MESSAGE = 6000;
 const MAX_REGISTER_ROWS = 12;
 const PROJECT_CONCURRENCY = 3;
 const CSRF_COOKIE = "cubi_csrf";
@@ -85,6 +99,12 @@ async function send(path, { query, method = "GET", body } = {}) {
       error: {
         code: (payload && payload.code) || `HTTP_${response.status}`,
         retryable: Boolean(payload && payload.retryable),
+        /* The assistant refusals name the message key and the actions the route itself offers
+           (measured: 503 AI_ASSISTANT_NOT_CONFIGURED carries available_actions ["retry"]), so the
+           turn frame can print what was answered instead of paraphrasing it. */
+        ...((payload && payload.message_key) ? { messageKey: payload.message_key } : {}),
+        ...(payload && Array.isArray(payload.available_actions)
+          ? { availableActions: payload.available_actions.map(String) } : {}),
       },
     };
   }
@@ -131,6 +151,13 @@ const SCENARIO_SECTION_KEYS = ["link", "create", "reflections", "baselines", "di
    the export catalogue and the report definitions the register actually holds. The order is
    the product contract, mirroring SCENARIO_SECTION_KEYS. */
 const REPORT_SECTION_KEYS = ["meta", "evm", "series", "rollups", "milestones", "catalogue", "definitions"];
+
+/* The Assistant is a conversation with a surface, not a table, so its sections are the five
+   things a visitor can ask the platform about it: who the session is and what it may do
+   (`head`), the studios the workbench actually mounts (`studios`), the plan a typed command
+   resolved to (`plan`), the conversational turn's own answer (`turn`), and the proposal ledger
+   the runtime keeps (`proposals`). */
+const ASSISTANT_SECTION_KEYS = ["head", "studios", "plan", "turn", "proposals"];
 
 function pendingSections(keys = SECTION_KEYS) {
   const sections = {};
@@ -446,12 +473,17 @@ const listeners = new Set();
 let enterprise = { status: "idle", view: null, sections: pendingSections(), error: null, promise: null };
 let scenario = { status: "idle", view: null, sections: pendingSections(SCENARIO_SECTION_KEYS), error: null, promise: null, action: null, periodId: null };
 let reports = { status: "idle", view: null, sections: pendingSections(REPORT_SECTION_KEYS), error: null, promise: null, action: null, periodId: null, request: null };
+let assistant = {
+  status: "idle", view: null, sections: pendingSections(ASSISTANT_SECTION_KEYS), error: null, promise: null,
+  asked: null, thread: [], running: false,
+};
 
 /* Each bound environment owns one load state, and the printed status line describes the
    screen the visitor is on, so the resolver reads the live binding rather than a copy. */
 function stateFor(environment) {
   if (environment === "scenario") return scenario;
   if (environment === "reports") return reports;
+  if (environment === "assistant") return assistant;
   return enterprise;
 }
 
@@ -1494,6 +1526,506 @@ export async function exportReport(definitionId, format) {
   };
   publish("action", "reports");
   return result;
+}
+
+/* ============================== assistant binding ============================== */
+
+/* The Assistant environment is a conversation with a surface, so its binding has two halves: a
+   read that says who the session is and which studios the workbench mounts, and an ask that sends
+   the visitor's own sentence to the two routes that answer sentences. Five measured facts decide
+   what the screen may say.
+
+   * `workbench/context` answers the actor, its permissions and exactly five studios, each with its
+     own capability status (`PARTIAL`, `WIRED_READ`, `WIRED_WRITE`), and `workbench/command` is
+     read-only by design: it resolves a sentence to a studio and states a refusal, so witnessing it
+     needs no approval and changes no revision.
+   * A sentence no studio owns still answers 200, with `refusal: INTENT_NOT_RESOLVED` and a
+     question. That is the platform's answer, not a transport failure, so the plan frame reads
+     *ready* and prints the refusal code inside it.
+   * The conversational turn route is the one surface of this environment that is closed on this
+     preview: `/preview/health` states `enabled: false` (the runtime sets CUBI_AI_ACTIONS_ENABLED
+     only, never CUBI_AI_ENABLED) and the route answers 503 AI_ASSISTANT_NOT_CONFIGURED, retryable,
+     available_actions ["retry"] — for a well-formed body and a malformed one alike, because the
+     route checks its own wiring before it parses. The frame shows that literal state instead of a
+     provider's prose, and the flag is not flipped for a leg: the harness's own 5xx gate
+     (`allowedAssistant503` in `e2e/preview-e2e.mjs`) tolerates this route's 503 only while the recorded
+     body states that code, so composing an answer would make this run a different build than the one the
+     Engineering journeys are certified against.
+   * The proposal ledger is the runtime's own list. A planner sees an empty one; a viewer is refused
+     with 403 AUTHORIZATION_PERMISSION_DENIED, which the ledger frame paints as served.
+   * Nothing is added beside what the routes answer. The prototype's evidence table (A220/A230/
+     A240/A300), its sources panel, its guardrail prose and its three thread items were authored
+     copy with no route behind them — there is no thread API, only a turn that takes the history
+     the client holds — so a thread here is exactly the exchanges this document sent and the answers
+     it received.
+
+   One client-observed code exists: NO_PROJECT_REVISION, used when the context answered without the
+   revision the turn route requires as an integer. Following `send`, it is reported as something the
+   client observed rather than dressed up as a platform answer. */
+
+function assistantBlockedFrame(error) {
+  return {
+    state: "blocked",
+    code: (error && error.code) || "SOURCE_UNREACHABLE",
+    retryable: Boolean(error && error.retryable),
+    ...(error && error.messageKey ? { messageKey: error.messageKey } : {}),
+    ...(error && error.availableActions ? { availableActions: error.availableActions } : {}),
+  };
+}
+
+function assistantReadyFrame(state) {
+  return { state, code: null, retryable: false };
+}
+
+/* A screen that paints a contract's fields has to know it is looking at that contract. The three
+   constants above are what was measured on this platform; if a route ever answers under another
+   one, the members below are no longer guaranteed to mean what this screen says they mean, so the
+   frame carries the client's own observation rather than guessing at the new shape. */
+function contractMismatch(served, expected) {
+  return Boolean(served) && served !== expected;
+}
+
+const CONTRACT_MISMATCH = { code: "CONTRACT_MISMATCH", retryable: false };
+
+function blockedAssistant(error) {
+  const sections = {};
+  for (const key of ASSISTANT_SECTION_KEYS) sections[key] = assistantBlockedFrame(error);
+  return sections;
+}
+
+export function assistantState() {
+  return assistant;
+}
+
+export function assistantView() {
+  if (assistant.view) return assistant.view;
+  if (isEnvironmentBound("assistant")) return pendingAssistantView();
+  return null;
+}
+
+export function assistantSections() {
+  return assistant.sections;
+}
+
+function pendingAssistantView() {
+  return {
+    synthetic: false,
+    pending: true,
+    projectId: null,
+    projectName: null,
+    projectRevision: null,
+    projectStatus: null,
+    dateSystem: null,
+    environment: null,
+    contract: null,
+    turnContract: null,
+    runtimeContract: null,
+    dataDate: null,
+    actor: null,
+    permissions: null,
+    studios: [],
+    proposals: [],
+    proposalsError: null,
+    proposalsRetryable: false,
+    thread: [],
+    asked: null,
+    running: false,
+    lastCorrelationId: null,
+  };
+}
+
+function failAssistant(error) {
+  assistant = {
+    ...assistant,
+    status: "blocked",
+    view: null,
+    sections: blockedAssistant(error),
+    error,
+  };
+  publish("blocked", "assistant");
+  return assistant;
+}
+
+/* The workbench's studio list is the whole truth about what the assistant can open. The fields are
+   the route's own (`_studio_payload`, ai_workbench/http.py:282), including the blocked_reason the
+   platform wrote for the two studios that cannot execute. */
+function studioRows(payload) {
+  return ((payload && payload.studios) || []).map((studio) => ({
+    id: studio.id || null,
+    intent: studio.intent || null,
+    status: studio.status || null,
+    service: studio.service || null,
+    canOpen: Boolean(studio.can_open),
+    canExecute: Boolean(studio.can_execute),
+    blockedReason: studio.blocked_reason || null,
+    helpTopic: studio.help_topic || null,
+    helpStatus: studio.help_status || null,
+    helpUrl: studio.help_url || null,
+  }));
+}
+
+/* A plan is the command route's answer to one sentence (orchestrator.py:95-132 plus the three
+   fields the HTTP layer adds). Every list member is a plain string, and the refusal, reason and
+   question are the platform's own words, so they are carried verbatim. */
+function planModel(payload) {
+  const project = payload.project || {};
+  return {
+    contract: payload.contract_version || null,
+    command: payload.command || null,
+    intent: payload.intent || null,
+    studio: payload.studio || null,
+    status: payload.status || null,
+    canOpen: Boolean(payload.can_open),
+    canExecute: Boolean(payload.can_execute),
+    refusal: payload.refusal || null,
+    reason: payload.reason || null,
+    objective: payload.objective == null ? null : payload.objective,
+    evidence: payload.evidence == null ? null : String(payload.evidence),
+    facts: (payload.facts || []).map(String),
+    missingInputs: (payload.missing_inputs || []).map(String),
+    assumptions: (payload.assumptions || []).map(String),
+    calculated: (payload.calculated || []).map(String),
+    recommendations: (payload.recommendations || []).map(String),
+    constraints: (payload.constraints || []).map(String),
+    questions: (payload.questions || []).map((question) => ({
+      id: question && question.id ? question.id : null,
+      prompt: (question && question.prompt) || null,
+      allowUnknown: Boolean(question && question.allow_unknown),
+      options: ((question && question.options) || []).map((option) => ({
+        label: (option && option.label) || null,
+        value: (option && option.value) || null,
+      })),
+    })),
+    projectId: project.project_id || null,
+    projectRevision: project.revision == null ? null : project.revision,
+    correlationId: payload.correlation_id || null,
+    resolvedAt: payload.resolved_at || null,
+  };
+}
+
+/* A proposal record, from the runtime's own serialisation (project_lifecycle_routes.py:11387 and
+   :11305, which are the same field list). Nothing is derived from it: `is_stale` and
+   `requires_human_approval` are the runtime's answers, not a client's inference. */
+function proposalRecord(record) {
+  if (!record) return null;
+  return {
+    proposalId: record.proposal_id || null,
+    toolName: record.tool_name || null,
+    action: record.action || null,
+    status: record.status || null,
+    requiresHumanApproval: record.requires_human_approval == null
+      ? null
+      : Boolean(record.requires_human_approval),
+    requestedBy: record.requested_by || null,
+    decidedBy: record.decided_by == null ? null : String(record.decided_by),
+    evidenceRefs: (record.evidence_refs || []).map(String),
+    projectRevisionId: record.project_revision_id == null ? null : String(record.project_revision_id),
+    resourceDomain: record.resource_domain || null,
+    createdAt: record.created_at || null,
+    updatedAt: record.updated_at || null,
+    isStale: record.is_stale == null ? null : Boolean(record.is_stale),
+  };
+}
+
+function proposalRows(payload) {
+  return ((payload && payload.proposals) || []).map(proposalRecord).filter(Boolean);
+}
+
+/* The turn route's success shape is read from the route (project_lifecycle_routes.py:11331), not
+   measured on this preview, because the composed preview keeps the provider off and every turn
+   answers 503. `kind` is one of answer|query|action_proposal|clarification and `code` the language
+   engine's own reason (NO_MATCH, AMBIGUOUS, MISSING_PARAMETERS, INVALID_PARAMETER,
+   NO_REGISTERED_COMMANDS) — both printed verbatim, neither mapped onto a client label. */
+function turnModel(payload) {
+  if (!payload) return null;
+  return {
+    contract: payload.contract_version || null,
+    kind: payload.kind || null,
+    message: typeof payload.message === "string" ? payload.message : null,
+    code: payload.code || null,
+    language: payload.language || null,
+    proposal: proposalRecord(payload.proposal),
+  };
+}
+
+function assistantContextModel(payload, fallbackProjectId) {
+  const project = payload.project || {};
+  const permissions = payload.permissions || {};
+  const actor = payload.actor || {};
+  return {
+    projectId: project.project_id || fallbackProjectId,
+    projectName: project.name || null,
+    projectRevision: project.revision == null ? null : project.revision,
+    projectStatus: project.status || null,
+    dateSystem: project.date_system || null,
+    settingsRevision: project.settings_revision == null ? null : project.settings_revision,
+    startDate: project.start_date || null,
+    environment: payload.environment || null,
+    contract: payload.contract_version || null,
+    dataDate: payload.data_date || null,
+    actor: actor.user_id
+      ? { userId: actor.user_id, roles: (actor.roles || []).map(String) }
+      : null,
+    permissions: {
+      canRead: Boolean(permissions.can_read),
+      canPropose: Boolean(permissions.can_propose),
+    },
+    studios: studioRows(payload),
+  };
+}
+
+function buildAssistantSections({ contextRead, proposalsRead, planRead, turnRead, view }) {
+  return {
+    head: contextRead.ok ? assistantReadyFrame("ready") : assistantBlockedFrame(contextRead.error),
+    studios: contextRead.ok
+      ? assistantReadyFrame(view.studios.length ? "ready" : "empty")
+      : assistantBlockedFrame(contextRead.error),
+    /* A frame only becomes interesting once a sentence has been sent. Before that it is honestly
+       empty; once sent, a read that answered is ready even when its answer is a refusal, and a
+       read the route refused keeps the route's own code. */
+    plan: planRead === "pending"
+      ? assistantReadyFrame("empty")
+      : planRead && planRead.ok
+        ? assistantReadyFrame("ready")
+        : assistantBlockedFrame(planRead && planRead.error),
+    turn: turnRead === "pending"
+      ? assistantReadyFrame("empty")
+      : turnRead && turnRead.ok
+        ? assistantReadyFrame("ready")
+        : assistantBlockedFrame(turnRead && turnRead.error),
+    proposals: proposalsRead.ok
+      ? (contractMismatch(proposalsRead.payload && proposalsRead.payload.contract_version, ACTION_RUNTIME_CONTRACT)
+        ? assistantBlockedFrame(CONTRACT_MISMATCH)
+        : assistantReadyFrame(view.proposals.length ? "ready" : "empty"))
+      : assistantBlockedFrame(proposalsRead.error),
+  };
+}
+
+/* The route caps its own request: an integer revision, a message of 1..6000 characters, at most
+   twelve history entries of at most 4000 characters each and 12000 characters in all
+   (project_lifecycle_routes.py:11199-11232). Trimming to those limits here keeps a long working
+   session asking the route something it accepts, and drops from the oldest end so what stays is
+   what the visitor last saw. */
+function turnHistory() {
+  const flat = [];
+  for (const exchange of assistant.thread) {
+    if (exchange.asked) flat.push({ role: "user", content: exchange.asked });
+    const answer = exchange.turn && exchange.turn.message;
+    if (answer) flat.push({ role: "assistant", content: answer });
+  }
+  const kept = [];
+  let chars = 0;
+  for (let i = flat.length - 1; i >= 0 && kept.length < MAX_TURN_HISTORY; i -= 1) {
+    const content = String(flat[i].content).slice(0, 4000).trim();
+    if (!content || chars + content.length > MAX_TURN_HISTORY_CHARS) break;
+    chars += content.length;
+    kept.unshift({ role: flat[i].role, content });
+  }
+  return kept;
+}
+
+/* `correlation_id` must match ^[A-Za-z0-9][A-Za-z0-9._:-]{7,63}$ (ai_workbench/http.py). The
+   generated value is only a request token; the screen prints the id the server echoed back. */
+function newCorrelationId() {
+  const random = Math.random().toString(36).slice(2, 10).padEnd(8, "0");
+  return `identity-${Date.now().toString(36)}-${random}`.slice(0, 64);
+}
+
+/* The route validates a locale against ^[a-z]{2,3}(-tag)?$ and answers LOCALE_INVALID for
+   anything else, and the measured behaviour is that a Persian locale serves Persian question copy
+   while `reason` stays English. The screen prints both verbatim rather than localising either. */
+function localeFor(lang) {
+  const value = String(lang || "").trim().toLowerCase();
+  return /^[a-z]{2,3}(-[a-z0-9]+)*$/.test(value) ? value : "en";
+}
+
+async function runAssistant() {
+  assistant = {
+    ...assistant,
+    status: "loading",
+    sections: pendingSections(ASSISTANT_SECTION_KEYS),
+    error: null,
+  };
+  publish("loading", "assistant");
+  const gate = projectReadGate();
+  if (!gate.allowed) return failAssistant({ code: gate.reason, retryable: false });
+  const ctx = bridgeContext() || {};
+  const projectId = ctx.projectId || "CUBI-REF-001";
+  const base = `/api/projects/${encoded(projectId)}`;
+  const [contextRead, proposalsRead] = await Promise.all([
+    readJson(`${base}/workbench/context`),
+    readJson(`${base}/ai/actions/proposals`),
+  ]);
+  /* The context is the spine of the whole environment: it is what names the actor, the permission
+     to propose, the studios, and the revision the turn route demands. Without it there is nothing
+     honest to print, so the environment blocks with the server's code. */
+  if (!contextRead.ok) return failAssistant(contextRead.error);
+  /* The workbench contract is what names the fields below. An answer under another one is not this
+     screen's read model, so the environment blocks on the client's own observation instead of
+     painting a shape it has never measured. */
+  if (contractMismatch(contextRead.payload.contract_version, WORKBENCH_CONTRACT)) {
+    return failAssistant(CONTRACT_MISMATCH);
+  }
+  const context = assistantContextModel(contextRead.payload, projectId);
+  const last = assistant.thread.length ? assistant.thread[assistant.thread.length - 1] : null;
+  const ledgerServed = proposalsRead.ok
+    && !contractMismatch(proposalsRead.payload && proposalsRead.payload.contract_version, ACTION_RUNTIME_CONTRACT);
+  const view = {
+    ...pendingAssistantView(),
+    pending: false,
+    ...context,
+    turnContract: last && last.turn && last.turn.contract ? last.turn.contract : null,
+    runtimeContract: proposalsRead.ok && proposalsRead.payload.contract_version
+      ? proposalsRead.payload.contract_version
+      : null,
+    proposals: ledgerServed ? proposalRows(proposalsRead.payload) : [],
+    proposalsError: proposalsRead.ok
+      ? (ledgerServed ? null : CONTRACT_MISMATCH.code)
+      : proposalsRead.error.code,
+    proposalsRetryable: Boolean(proposalsRead.error && proposalsRead.error.retryable),
+    thread: assistant.thread,
+    asked: assistant.asked,
+    running: false,
+    lastCorrelationId: last && last.plan ? last.plan.correlationId : null,
+  };
+  assistant = {
+    ...assistant,
+    status: "ready",
+    view,
+    sections: buildAssistantSections({
+      contextRead, proposalsRead, planRead: "pending", turnRead: "pending", view,
+    }),
+    error: null,
+  };
+  publish("ready", "assistant");
+  return assistant;
+}
+
+export function loadAssistant({ force = false } = {}) {
+  if (assistant.promise && !force) return assistant.promise;
+  const run = runAssistant();
+  assistant = { ...assistant, promise: run };
+  return run;
+}
+
+/* One sentence, two routes. The command route resolves it to a studio and the turn route answers
+   it as conversation; both are asked in parallel because neither depends on the other's words, and
+   each frame keeps its own outcome — a refusal from one does not erase the other's answer. */
+export async function askAssistant(text, { lang = "en" } = {}) {
+  const command = String(text || "").trim();
+  const revision = assistant.view ? assistant.view.projectRevision : null;
+  const ctx = bridgeContext() || {};
+  const projectId = (assistant.view && assistant.view.projectId) || ctx.projectId || "CUBI-REF-001";
+  const base = `/api/projects/${encoded(projectId)}`;
+  const locale = localeFor(lang);
+  const correlationId = newCorrelationId();
+  assistant = { ...assistant, running: true, asked: command };
+  publish("ask", "assistant");
+  const [rawPlanRead, rawTurnRead] = await Promise.all([
+    postJson(`${base}/workbench/command`, { command, locale, correlation_id: correlationId }),
+    typeof revision === "number"
+      ? postJson(`${base}/ai/assistant/turn`, {
+        expected_revision: revision,
+        message: command.slice(0, MAX_TURN_MESSAGE),
+        language: locale,
+        history: turnHistory(),
+      })
+      /* The turn route wants the revision as an integer, and the context is what names it. With no
+         revision there is nothing honest to send, so the frame states the client's own observation. */
+      : Promise.resolve({ ok: false, error: { code: "NO_PROJECT_REVISION", retryable: true } }),
+  ]);
+  const underMeasuredContract = (read, expected) => read.ok
+    && !contractMismatch(read.payload && read.payload.contract_version, expected);
+  const planRead = underMeasuredContract(rawPlanRead, WORKBENCH_CONTRACT)
+    ? rawPlanRead
+    : { ok: false, error: rawPlanRead.ok ? CONTRACT_MISMATCH : rawPlanRead.error };
+  const turnRead = underMeasuredContract(rawTurnRead, TURN_CONTRACT)
+    ? rawTurnRead
+    : { ok: false, error: rawTurnRead.ok ? CONTRACT_MISMATCH : rawTurnRead.error };
+  /* A turn that produced a proposal changed the ledger, so the list is re-read rather than
+     assumed; a turn that was refused, and this preview's turn is always refused, leaves it alone. */
+  let proposalsRead = null;
+  if (turnRead.ok && turnRead.payload && turnRead.payload.proposal) {
+    proposalsRead = await readJson(`${base}/ai/actions/proposals`);
+  }
+  const exchange = {
+    correlationId,
+    asked: command,
+    locale,
+    plan: planRead.ok ? planModel(planRead.payload) : null,
+    planError: planRead.ok ? null : planRead.error,
+    turn: turnRead.ok ? turnModel(turnRead.payload) : null,
+    turnError: turnRead.ok ? null : turnRead.error,
+    resolvedAt: planRead.ok && planRead.payload.resolved_at ? planRead.payload.resolved_at : null,
+  };
+  const thread = [...assistant.thread, exchange];
+  const last = proposalsRead && proposalsRead.ok
+    && !contractMismatch(proposalsRead.payload.contract_version, ACTION_RUNTIME_CONTRACT)
+    ? proposalsRead
+    : null;
+  const sections = {
+    ...assistant.sections,
+    plan: planRead.ok ? assistantReadyFrame("ready") : assistantBlockedFrame(planRead.error),
+    turn: turnRead.ok ? assistantReadyFrame("ready") : assistantBlockedFrame(turnRead.error),
+    ...(proposalsRead
+      ? {
+        proposals: last
+          ? assistantReadyFrame(proposalRows(last.payload).length ? "ready" : "empty")
+          : assistantBlockedFrame(proposalsRead.ok ? CONTRACT_MISMATCH : proposalsRead.error),
+      }
+      : {}),
+  };
+  assistant = {
+    ...assistant,
+    status: "ready",
+    running: false,
+    asked: command,
+    thread,
+    sections,
+    error: null,
+    view: assistant.view
+      ? {
+        ...assistant.view,
+        pending: false,
+        thread,
+        asked: command,
+        running: false,
+        /* The turn contract is stated only once a turn has actually answered under it, so the
+           header never claims a contract the route refused to serve. */
+        turnContract: turnRead.ok ? turnRead.payload.contract_version || null : assistant.view.turnContract,
+        lastCorrelationId: exchange.plan ? exchange.plan.correlationId : correlationId,
+        ...(last
+          ? {
+            proposals: proposalRows(last.payload),
+            proposalsError: null,
+            runtimeContract: last.payload.contract_version || null,
+          }
+          : {}),
+      }
+      : assistant.view,
+  };
+  publish("asked", "assistant");
+  return { ok: planRead.ok && turnRead.ok, plan: planRead.ok, turn: turnRead.ok };
+}
+
+/* The thread is cleared in the browser only. No route is called, because the platform keeps no
+   thread to delete (design map §4 item 5), and the four read frames keep the states the last reads
+   gave them rather than falling back to a sample. */
+export function clearAssistantThread() {
+  assistant = {
+    ...assistant,
+    asked: null,
+    thread: [],
+    sections: {
+      ...assistant.sections,
+      plan: assistantReadyFrame("empty"),
+      turn: assistantReadyFrame("empty"),
+    },
+    view: assistant.view
+      ? { ...assistant.view, asked: null, thread: [], running: false, turnContract: null, lastCorrelationId: null }
+      : null,
+  };
+  publish("cleared", "assistant");
 }
 
 

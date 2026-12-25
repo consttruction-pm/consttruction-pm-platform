@@ -1,28 +1,28 @@
 id	line	keys	en	fa	command	window	unavailable_reason	gating
-shortcut.new	2466	Ctrl+N	New project	پروژهٔ جدید		project		
-shortcut.open	2467	Ctrl+O	Open project	بازکردن پروژه		project		
-shortcut.close-window	2470	Ctrl+W	Close All	بستن همه	project.close-all			
-shortcut.print	2471	Ctrl+P	Print	چاپ	file.print			
-shortcut.save-layout	2472	Ctrl+S	Save layout	ذخیرهٔ چیدمان	layout.save		REASONS.noLayout	caps.hasLayout
-shortcut.undo	2473	Ctrl+Z	Undo layout change	بازگردانی تغییر چیدمان	edit.undo		REASONS.undo	caps.canUndoLayout
-shortcut.redo	2474	Ctrl+Y	Redo layout change	اعمال دوبارهٔ تغییر چیدمان	edit.redo		REASONS.redo	caps.canRedoLayout
-shortcut.cut	2475	Ctrl+X	Cut	برش	edit.cut		REASONS.noSelection	caps.canWrite,caps.hasSelectedActivity
-shortcut.copy	2476	Ctrl+C	Copy	کپی	edit.copy		REASONS.noSelection	caps.canWrite,caps.hasSelectedActivity
-shortcut.paste	2477	Ctrl+V	Paste	چسباندن	edit.paste		REASONS.clipboard	caps.canWrite,caps.hasClipboard
-shortcut.delete	2478	Del	Delete activity	حذف فعالیت	edit.delete		REASONS.noSelection	caps.canWrite,caps.hasSelectedActivity
-shortcut.insert	2479	Ins	Insert activity	درج فعالیت	project.add-activity		REASONS.noWbs	caps.hasWbs
-shortcut.find	2480	Ctrl+F	Find in the active window	یافتن در پنجرهٔ فعال	edit.find			
-shortcut.select-all	2481	Ctrl+A	Select all visible activities	انتخاب همهٔ فعالیت‌های نمایان	edit.select-all		REASONS.noActivities	caps.hasActivities
-shortcut.find-next	2482	F3	Find next	یافتن مورد بعدی	edit.find-next			
-shortcut.refresh	2483	F5	Refresh project data	به‌روزرسانی داده‌های پروژه	workspace.refresh			
-shortcut.refresh-ctrl-r	2487	Ctrl+R	Refresh project data (Ctrl+R)	به‌روزرسانی داده‌های پروژه (Ctrl+R)				always-unavailable
-shortcut.schedule	2488	F9	Schedule activities	زمان‌بندی فعالیت‌ها	tools.run-schedule			
-shortcut.leveling	2502	Shift+F9	Level Resources	ترازبندی منابع	dialog.level-resources		REASONS.noActivities	caps.hasActivities
-shortcut.auto-reorg	2508	Shift+F12	Disable Auto-Reorganization	غیرفعال‌کردن بازآرایی خودکار	tools.auto-reorg			
-shortcut.commit	2509	F10	Commit changes	ثبت تغییرات				always-unavailable
-shortcut.expand-all	2510	Ctrl+Num +	Expand all WBS bands	بازکردن همهٔ باندهای WBS	view.expand-all		REASONS.noWbsGroup	caps.hasWbs,caps.groupByWbs
-shortcut.collapse-all	2511	Ctrl+Num -	Collapse all WBS bands	بستن همهٔ باندهای WBS	view.collapse-all		REASONS.noWbsGroup	caps.hasWbs,caps.groupByWbs
-shortcut.help	2512	F1	Help for this window	راهنما برای این پنجره	help.context			
-shortcut.documentation	2515	Ctrl+F1	Local Help (documentation)	راهنمای محلی (مستندات)	help.documentation			
-shortcut.online-help	2518	Ctrl+Alt+F1	Online Help	راهنمای آنلاین	help.online			
-shortcut.about	2522	—	About CUBI Workspace	دربارهٔ محیط کار CUBI	help.about			
+shortcut.new	2503	Ctrl+N	New project	پروژهٔ جدید		project		
+shortcut.open	2504	Ctrl+O	Open project	بازکردن پروژه		project		
+shortcut.close-window	2507	Ctrl+W	Close All	بستن همه	project.close-all			
+shortcut.print	2508	Ctrl+P	Print	چاپ	file.print			
+shortcut.save-layout	2509	Ctrl+S	Save layout	ذخیرهٔ چیدمان	layout.save		REASONS.noLayout	caps.hasLayout
+shortcut.undo	2510	Ctrl+Z	Undo layout change	بازگردانی تغییر چیدمان	edit.undo		REASONS.undo	caps.canUndoLayout
+shortcut.redo	2511	Ctrl+Y	Redo layout change	اعمال دوبارهٔ تغییر چیدمان	edit.redo		REASONS.redo	caps.canRedoLayout
+shortcut.cut	2512	Ctrl+X	Cut	برش	edit.cut		REASONS.noSelection	caps.canWrite,caps.hasSelectedActivity
+shortcut.copy	2513	Ctrl+C	Copy	کپی	edit.copy		REASONS.noSelection	caps.canWrite,caps.hasSelectedActivity
+shortcut.paste	2514	Ctrl+V	Paste	چسباندن	edit.paste		REASONS.clipboard	caps.canWrite,caps.hasClipboard
+shortcut.delete	2515	Del	Delete activity	حذف فعالیت	edit.delete		REASONS.noSelection	caps.canWrite,caps.hasSelectedActivity
+shortcut.insert	2516	Ins	Insert activity	درج فعالیت	project.add-activity		REASONS.noWbs	caps.hasWbs
+shortcut.find	2517	Ctrl+F	Find in the active window	یافتن در پنجرهٔ فعال	edit.find			
+shortcut.select-all	2518	Ctrl+A	Select all visible activities	انتخاب همهٔ فعالیت‌های نمایان	edit.select-all		REASONS.noActivities	caps.hasActivities
+shortcut.find-next	2519	F3	Find next	یافتن مورد بعدی	edit.find-next			
+shortcut.refresh	2520	F5	Refresh project data	به‌روزرسانی داده‌های پروژه	workspace.refresh			
+shortcut.refresh-ctrl-r	2524	Ctrl+R	Refresh project data (Ctrl+R)	به‌روزرسانی داده‌های پروژه (Ctrl+R)				always-unavailable
+shortcut.schedule	2525	F9	Schedule activities	زمان‌بندی فعالیت‌ها	tools.run-schedule			
+shortcut.leveling	2539	Shift+F9	Level Resources	ترازبندی منابع	dialog.level-resources		REASONS.noActivities	caps.hasActivities
+shortcut.auto-reorg	2545	Shift+F12	Disable Auto-Reorganization	غیرفعال‌کردن بازآرایی خودکار	tools.auto-reorg			
+shortcut.commit	2546	F10	Commit changes	ثبت تغییرات				always-unavailable
+shortcut.expand-all	2547	Ctrl+Num +	Expand all WBS bands	بازکردن همهٔ باندهای WBS	view.expand-all		REASONS.noWbsGroup	caps.hasWbs,caps.groupByWbs
+shortcut.collapse-all	2548	Ctrl+Num -	Collapse all WBS bands	بستن همهٔ باندهای WBS	view.collapse-all		REASONS.noWbsGroup	caps.hasWbs,caps.groupByWbs
+shortcut.help	2549	F1	Help for this window	راهنما برای این پنجره	help.context			
+shortcut.documentation	2552	Ctrl+F1	Local Help (documentation)	راهنمای محلی (مستندات)	help.documentation			
+shortcut.online-help	2555	Ctrl+Alt+F1	Online Help	راهنمای آنلاین	help.online			
+shortcut.about	2559	—	About CUBI Workspace	دربارهٔ محیط کار CUBI	help.about			
