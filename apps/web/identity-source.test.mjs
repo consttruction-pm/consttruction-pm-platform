@@ -375,17 +375,21 @@ async function loadResolver(name, options = {}) {
   return mod;
 }
 
-test("unbound environments stay on the labelled sample mode", async () => {
+test("every visual identity is bound, and the sample mode only exists for an id nobody renders", async () => {
   const mod = await loadResolver("sample", {});
   assert.deepEqual(
     mod.BOUND_ENVIRONMENTS,
-    ["enterprise", "scenario", "reports", "assistant"],
-    "stage 4 reaches the fourth visual identity, and no others",
+    ["enterprise", "scenario", "reports", "assistant", "workbench"],
+    "stage 5 reaches the fifth visual identity, and no others",
   );
-  for (const id of ["workbench"]) {
-    assert.equal(mod.isEnvironmentBound(id), false, `${id} is not bound yet`);
-    assert.equal(mod.environmentDataMode(id), mod.MODE_SAMPLE, `${id} still shows the sample set`);
+  for (const id of mod.BOUND_ENVIRONMENTS) {
+    assert.equal(mod.isEnvironmentBound(id), true, `${id} reads the platform`);
+    assert.equal(mod.environmentDataMode(id), mod.MODE_LIVE, `${id} never shows the sample set`);
   }
+  /* The sample label survives only as the mode an unbound id would carry, which is no id the
+     document can route to: it is kept so the fallback stays visible in code, not reachable. */
+  assert.equal(mod.isEnvironmentBound("portfolio-board"), false);
+  assert.equal(mod.environmentDataMode("portfolio-board"), mod.MODE_SAMPLE);
   /* A sample-set load has no server answers to report, so every section is present;
      only a bound view carries loading/empty/blocked states. */
   const sections = mod.portfolioSectionsFor({ synthetic: true });
@@ -1395,4 +1399,566 @@ test("the bound assistant page paints served values and the served refusal", asy
   assert.ok(fa.includes("No studio owns this intent."), "a server sentence is never rewritten");
   assert.ok(fa.includes("INTENT_NOT_RESOLVED"));
   assert.ok(!/\b(ai|rep|common|state|nav)\.[a-z]/.test(fa), "no unresolved dictionary key reaches the page");
+});
+
+/* ============================== the bound Workbench ============================== */
+
+/* Transcribed from the composed runtime by a scratch probe (open_preview_runtime, planner
+   session, preview database reset), never authored for the test: the five rows the project
+   register answers, the session's portfolio selection, and the fifteen risk rows the
+   reference project answers with. The context route is the assistant fixtures' own measured
+   answer, because it is the same route. */
+const WB_REGISTER = [
+ {
+  "project_id": "CUBI-REF-003",
+  "name": "Advanced Materials Manufacturing Facility",
+  "status": "active",
+  "business_domain": "industrial",
+  "start_date": "2025-02-03",
+  "revision": 1,
+  "primary_calendar_id": "CUBI-REF-003-CAL-SITE",
+  "date_system": "gregorian",
+  "checkout_state": "checked_in"
+ },
+ {
+  "project_id": "CUBI-REF-002",
+  "name": "Regional Water Treatment & Transmission Program",
+  "status": "active",
+  "business_domain": "infrastructure",
+  "start_date": "2025-03-03",
+  "revision": 1,
+  "primary_calendar_id": "CUBI-REF-002-CAL-SITE",
+  "date_system": "gregorian",
+  "checkout_state": "checked_in"
+ },
+ {
+  "project_id": "preview-rps-01",
+  "name": "Riverside Pump Station Upgrade",
+  "status": "active",
+  "business_domain": "infrastructure",
+  "start_date": "2026-09-21",
+  "revision": 7,
+  "primary_calendar_id": "CUBI-RPS-CAL",
+  "date_system": "gregorian",
+  "checkout_state": "checked_in"
+ },
+ {
+  "project_id": "CUBI-REF-001",
+  "name": "South Caspian Petrochemical Complex Expansion",
+  "status": "active",
+  "business_domain": "oil_gas",
+  "start_date": "2025-01-06",
+  "revision": 1,
+  "primary_calendar_id": "CUBI-REF-001-CAL-SITE",
+  "date_system": "gregorian",
+  "checkout_state": "checked_in"
+ },
+ {
+  "project_id": "preview-nse-02",
+  "name": "نوسازی سامانه شرقی",
+  "status": "active",
+  "business_domain": "industrial",
+  "start_date": "2027-02-02",
+  "revision": 2,
+  "primary_calendar_id": "CUBI-NSE-CAL",
+  "date_system": "jalali",
+  "checkout_state": "checked_in"
+ }
+];
+
+const WB_PORTFOLIO = {
+ "contract_version": "cubi-portfolio-selection.v1",
+ "portfolios": [
+  {
+   "key": "all",
+   "label": "All Projects",
+   "project_count": 5,
+   "source": "session-project-register",
+   "project_ids": [
+    "CUBI-REF-003",
+    "CUBI-REF-002",
+    "preview-rps-01",
+    "CUBI-REF-001",
+    "preview-nse-02"
+   ]
+  },
+  {
+   "key": "industrial",
+   "label": "Industrial",
+   "project_count": 2,
+   "source": "project.business_domain",
+   "project_ids": [
+    "CUBI-REF-003",
+    "preview-nse-02"
+   ]
+  },
+  {
+   "key": "infrastructure",
+   "label": "Infrastructure",
+   "project_count": 2,
+   "source": "project.business_domain",
+   "project_ids": [
+    "CUBI-REF-002",
+    "preview-rps-01"
+   ]
+  },
+  {
+   "key": "oil_gas",
+   "label": "Oil Gas",
+   "project_count": 1,
+   "source": "project.business_domain",
+   "project_ids": [
+    "CUBI-REF-001"
+   ]
+  }
+ ],
+ "current": "all",
+ "persisted": true,
+ "current_project_count": 5,
+ "total_project_count": 5
+};
+
+const WB_RISKS = {
+ "contract_version": "p6-risk-api.v1",
+ "risks": [
+  {
+   "risk_id": "CUBI-REF-003-RSK-001",
+   "title": "Long-lead equipment delivery delay",
+   "status": "open",
+   "category": "commercial",
+   "exposure_level": "critical",
+   "probability": 4,
+   "impact": 5,
+   "score": 20,
+   "response_strategy": "mitigate",
+   "response_owner": "Synthetic Risk Engineer",
+   "response_due_date": "2026-12-23",
+   "date_identified": "2026-11-22"
+  },
+  {
+   "risk_id": "CUBI-REF-003-RSK-011",
+   "title": "Utility tie-in outage coordination",
+   "status": "open",
+   "category": "other",
+   "exposure_level": "critical",
+   "probability": 4,
+   "impact": 5,
+   "score": 20,
+   "response_strategy": "mitigate",
+   "response_owner": "Synthetic Risk Engineer",
+   "response_due_date": "2027-01-02",
+   "date_identified": "2026-11-22"
+  },
+  {
+   "risk_id": "CUBI-REF-003-RSK-002",
+   "title": "Brownfield interface conflict",
+   "status": "open",
+   "category": "other",
+   "exposure_level": "high",
+   "probability": 4,
+   "impact": 4,
+   "score": 16,
+   "response_strategy": "mitigate",
+   "response_owner": "Synthetic Risk Engineer",
+   "response_due_date": "2026-12-24",
+   "date_identified": "2026-11-22"
+  },
+  {
+   "risk_id": "CUBI-REF-003-RSK-008",
+   "title": "Permit / land access delay",
+   "status": "open",
+   "category": "external",
+   "exposure_level": "high",
+   "probability": 4,
+   "impact": 4,
+   "score": 16,
+   "response_strategy": "mitigate",
+   "response_owner": "Synthetic Risk Engineer",
+   "response_due_date": "2026-12-30",
+   "date_identified": "2026-11-22"
+  },
+  {
+   "risk_id": "CUBI-REF-003-RSK-003",
+   "title": "Limited shutdown window",
+   "status": "open",
+   "category": "schedule",
+   "exposure_level": "high",
+   "probability": 3,
+   "impact": 5,
+   "score": 15,
+   "response_strategy": "mitigate",
+   "response_owner": "Synthetic Risk Engineer",
+   "response_due_date": "2026-12-25",
+   "date_identified": "2026-11-22"
+  },
+  {
+   "risk_id": "CUBI-REF-003-RSK-004",
+   "title": "Design maturity below construction need",
+   "status": "open",
+   "category": "technical",
+   "exposure_level": "high",
+   "probability": 3,
+   "impact": 4,
+   "score": 12,
+   "response_strategy": "mitigate",
+   "response_owner": "Synthetic Risk Engineer",
+   "response_due_date": "2026-12-26",
+   "date_identified": "2026-11-22"
+  },
+  {
+   "risk_id": "CUBI-REF-003-RSK-006",
+   "title": "Material price escalation",
+   "status": "open",
+   "category": "cost",
+   "exposure_level": "high",
+   "probability": 3,
+   "impact": 4,
+   "score": 12,
+   "response_strategy": "mitigate",
+   "response_owner": "Synthetic Risk Engineer",
+   "response_due_date": "2026-12-28",
+   "date_identified": "2026-11-22"
+  },
+  {
+   "risk_id": "CUBI-REF-003-RSK-009",
+   "title": "Quality rework on critical welds",
+   "status": "open",
+   "category": "quality",
+   "exposure_level": "high",
+   "probability": 3,
+   "impact": 4,
+   "score": 12,
+   "response_strategy": "mitigate",
+   "response_owner": "Synthetic Risk Engineer",
+   "response_due_date": "2026-12-31",
+   "date_identified": "2026-11-22"
+  },
+  {
+   "risk_id": "CUBI-REF-003-RSK-012",
+   "title": "Commissioning system boundary gaps",
+   "status": "open",
+   "category": "technical",
+   "exposure_level": "high",
+   "probability": 3,
+   "impact": 4,
+   "score": 12,
+   "response_strategy": "mitigate",
+   "response_owner": "Synthetic Risk Engineer",
+   "response_due_date": "2027-01-03",
+   "date_identified": "2026-11-22"
+  },
+  {
+   "risk_id": "CUBI-REF-003-RSK-014",
+   "title": "Ground conditions differ from survey",
+   "status": "open",
+   "category": "technical",
+   "exposure_level": "high",
+   "probability": 3,
+   "impact": 4,
+   "score": 12,
+   "response_strategy": "mitigate",
+   "response_owner": "Synthetic Risk Engineer",
+   "response_due_date": "2027-01-05",
+   "date_identified": "2026-11-22"
+  },
+  {
+   "risk_id": "CUBI-REF-003-RSK-015",
+   "title": "SCADA / control integration defects",
+   "status": "open",
+   "category": "technical",
+   "exposure_level": "high",
+   "probability": 3,
+   "impact": 4,
+   "score": 12,
+   "response_strategy": "mitigate",
+   "response_owner": "Synthetic Risk Engineer",
+   "response_due_date": "2027-01-06",
+   "date_identified": "2026-11-22"
+  },
+  {
+   "risk_id": "CUBI-REF-003-RSK-010",
+   "title": "HSE incident during lifting",
+   "status": "open",
+   "category": "safety",
+   "exposure_level": "high",
+   "probability": 2,
+   "impact": 5,
+   "score": 10,
+   "response_strategy": "mitigate",
+   "response_owner": "Synthetic Risk Engineer",
+   "response_due_date": "2027-01-01",
+   "date_identified": "2026-11-22"
+  },
+  {
+   "risk_id": "CUBI-REF-003-RSK-005",
+   "title": "Skilled labor productivity shortfall",
+   "status": "open",
+   "category": "resource",
+   "exposure_level": "medium",
+   "probability": 3,
+   "impact": 3,
+   "score": 9,
+   "response_strategy": "mitigate",
+   "response_owner": "Synthetic Risk Engineer",
+   "response_due_date": "2026-12-27",
+   "date_identified": "2026-11-22"
+  },
+  {
+   "risk_id": "CUBI-REF-003-RSK-007",
+   "title": "Severe weather disruption",
+   "status": "open",
+   "category": "external",
+   "exposure_level": "medium",
+   "probability": 3,
+   "impact": 3,
+   "score": 9,
+   "response_strategy": "mitigate",
+   "response_owner": "Synthetic Risk Engineer",
+   "response_due_date": "2026-12-29",
+   "date_identified": "2026-11-22"
+  },
+  {
+   "risk_id": "CUBI-REF-003-RSK-013",
+   "title": "Vendor documentation late",
+   "status": "open",
+   "category": "commercial",
+   "exposure_level": "medium",
+   "probability": 3,
+   "impact": 3,
+   "score": 9,
+   "response_strategy": "mitigate",
+   "response_owner": "Synthetic Risk Engineer",
+   "response_due_date": "2027-01-04",
+   "date_identified": "2026-11-22"
+  }
+ ]
+};
+
+/* The four reads the landing screen prints, with the refusals that were measured on the same
+   runtime: an unrouted read answers this envelope, and the enterprise trio answers 503. */
+const WB_ROUTE_REFUSAL = {
+  code: "ROUTE_NOT_FOUND",
+  retryable: false,
+  message_key: "error.route.not_found",
+  available_actions: [],
+};
+
+function workbenchRoutes(projectId, {
+  registerStatus = 200,
+  selectionStatus = 200,
+  risksStatus = 200,
+  selectionContract = "cubi-portfolio-selection.v1",
+  risksContract = "p6-risk-api.v1",
+} = {}) {
+  return {
+    "/api/projects": () => answer(registerStatus, registerStatus === 200
+      ? { projects: WB_REGISTER }
+      : { code: "PROJECTS_UNAVAILABLE", retryable: true }),
+    "/api/session/portfolio": () => answer(selectionStatus, selectionStatus === 200
+      ? { ...WB_PORTFOLIO, contract_version: selectionContract }
+      : { ...WB_ROUTE_REFUSAL, code: "PORTFOLIO_SELECTION_UNAVAILABLE", retryable: false }),
+    [`/api/projects/${projectId}/risks`]: () => answer(risksStatus, risksStatus === 200
+      ? { ...WB_RISKS, contract_version: risksContract }
+      : WB_ROUTE_REFUSAL),
+  };
+}
+
+async function loadWorkbenchCase(options = {}) {
+  /* screens-core.js imports the resolver without a cache-busting query, so a workbench case
+     drives that same instance the document reads. */
+  CALLS.length = 0;
+  const projectId = "CUBI-REF-003";
+  routes = {
+    ...scriptedRoutes(options),
+    ...assistantRoutes(projectId, options.assistant || {}),
+    ...workbenchRoutes(projectId, options.workbench || {}),
+  };
+  CONTEXT.projectState = "verified";
+  CONTEXT.projectId = projectId;
+  const mod = await import(SOURCE);
+  const state = await mod.loadWorkbench({ force: true });
+  return { mod, state, view: mod.workbenchView() };
+}
+
+test("the workbench reads exactly the four routes it prints", async () => {
+  const { state, view } = await loadWorkbenchCase();
+  assert.equal(state.status, "ready");
+  assert.deepEqual(
+    [...new Set(CALLS.map((c) => c.path))].sort(),
+    [
+      "/api/projects",
+      "/api/projects/CUBI-REF-003/risks",
+      "/api/projects/CUBI-REF-003/workbench/context",
+      "/api/session/portfolio",
+    ],
+    "the landing screen spends four reads, in no other shape",
+  );
+  assert.deepEqual(CALLS.map((c) => c.method), ["GET", "GET", "GET", "GET"], "a screen load never posts");
+  assert.deepEqual(Object.keys(state.sections).sort(), ["context", "portfolio", "register", "risks", "studios"]);
+  for (const key of Object.keys(state.sections)) {
+    assert.equal(state.sections[key].state, "ready", `${key} answered on its measured contract`);
+  }
+  assert.equal(view.synthetic, false, "a bound workbench is never the sample set");
+  assert.equal(view.pending, false);
+  assert.equal(view.contract, "cubi-ai-workbench.v1");
+  assert.equal(view.dataDate, "2026-11-22");
+  assert.equal(view.projectId, "CUBI-REF-003");
+  assert.equal(view.projectName, "Advanced Materials Manufacturing Facility");
+  assert.equal(view.environment, "engineering");
+  assert.deepEqual(view.permissions, { canRead: true, canPropose: true });
+  assert.equal(view.risksContract, "p6-risk-api.v1", "the risk block names the contract it read");
+  assert.equal(view.risksError, null);
+  assert.equal(view.portfolioError, null);
+  assert.deepEqual(view.reads, { register: 5, portfolios: 4, risks: 15, studios: 5 });
+});
+
+test("risk responses print in the served due-date order and the cap is stated", async () => {
+  const { view } = await loadWorkbenchCase();
+  assert.deepEqual(
+    view.due.map((risk) => [risk.riskId, risk.responseDueDate]),
+    [
+      ["CUBI-REF-003-RSK-001", "2026-12-23"],
+      ["CUBI-REF-003-RSK-002", "2026-12-24"],
+      ["CUBI-REF-003-RSK-003", "2026-12-25"],
+      ["CUBI-REF-003-RSK-004", "2026-12-26"],
+    ],
+    "the four nearest served due dates, oldest first",
+  );
+  assert.equal(view.dueCount, 15, "the route answered fifteen rows");
+  assert.equal(view.dueTruncated, true, "painting four of fifteen is stated, not hidden");
+  assert.notEqual(view.risks[1].riskId, "CUBI-REF-003-RSK-002", "the register sends them scored, so the date order is the screen's own reading of served dates");
+  assert.equal(view.register.length, 5);
+  assert.equal(view.registerCount, 5);
+  assert.equal(view.registerTruncated, false, "the whole register fits, and the screen says so");
+  assert.deepEqual(
+    view.portfolio.portfolios.map((group) => [group.key, group.projectCount, group.source]),
+    [
+      ["all", 5, "session-project-register"],
+      ["industrial", 2, "project.business_domain"],
+      ["infrastructure", 2, "project.business_domain"],
+      ["oil_gas", 1, "project.business_domain"],
+    ],
+    "the pulse cells are the selection route's own numbers and provenance",
+  );
+});
+
+test("a refused read blocks only its own section and keeps the server's code", async () => {
+  const { state, view } = await loadWorkbenchCase({ workbench: { risksStatus: 404 } });
+  assert.equal(state.status, "ready", "the spine answered, so the screen still paints its other reads");
+  assert.equal(state.sections.risks.state, "blocked");
+  assert.equal(state.sections.risks.code, "ROUTE_NOT_FOUND", "the literal code the route answered");
+  assert.equal(state.sections.risks.retryable, false);
+  assert.equal(view.risksError, "ROUTE_NOT_FOUND");
+  assert.deepEqual(view.due, [], "a refused risk register prints no rows and no dates");
+  assert.equal(view.risksContract, null, "a refusal lends no contract");
+  assert.equal(state.sections.register.state, "ready", "the other reads keep their own answers");
+  assert.equal(state.sections.portfolio.state, "ready");
+  assert.equal(state.sections.studios.state, "ready");
+  assert.equal(view.registerCount, 5);
+});
+
+test("a portfolio answer on another contract states the client's observation", async () => {
+  const { state, view } = await loadWorkbenchCase({
+    workbench: { selectionContract: "cubi-portfolio-selection.v9" },
+  });
+  assert.equal(state.sections.portfolio.state, "blocked");
+  assert.equal(state.sections.portfolio.code, "CONTRACT_MISMATCH");
+  assert.equal(view.portfolio, null, "rows the contract never named are not painted");
+  assert.equal(view.portfolioError, "CONTRACT_MISMATCH");
+  assert.equal(state.sections.risks.state, "ready", "one mismatch does not block the rest");
+});
+
+test("a project that is not in the register blocks the screen before any read", async () => {
+  CALLS.length = 0;
+  routes = { ...scriptedRoutes({}), ...workbenchRoutes("CUBI-REF-003", {}) };
+  CONTEXT.projectState = "absent";
+  const mod = await import(`${SOURCE}?case=wb-absent`);
+  const state = await mod.loadWorkbench({ force: true });
+  CONTEXT.projectState = "verified";
+  assert.equal(state.status, "blocked");
+  assert.equal(state.sections.risks.code, "PROJECT_NOT_IN_REGISTER");
+  assert.equal(Object.keys(state.sections).length, 5, "every section states the same gate");
+  assert.deepEqual(CALLS, [], "the gate reads nothing, so an absent project spends no requests");
+});
+
+test("a workbench load reports its sections as loading before the answers arrive", async () => {
+  CALLS.length = 0;
+  routes = { ...scriptedRoutes({}), ...assistantRoutes("CUBI-REF-003", {}), ...workbenchRoutes("CUBI-REF-003", {}) };
+  CONTEXT.projectState = "verified";
+  CONTEXT.projectId = "CUBI-REF-003";
+  const mod = await import(`${SOURCE}?case=wb-loading`);
+  const run = mod.loadWorkbench({ force: true });
+  assert.equal(mod.workbenchState().status, "loading");
+  assert.equal(mod.workbenchView().pending, true, "a pending bound view is not the sample set");
+  assert.deepEqual(mod.workbenchView().register, [], "no row exists before the platform answered");
+  for (const key of ["context", "studios", "register", "portfolio", "risks"]) {
+    assert.equal(mod.workbenchSections()[key].state, "loading", `${key} is visibly loading`);
+  }
+  await run;
+  assert.equal(mod.workbenchState().status, "ready");
+});
+
+test("the bound workbench paints served values and no prototype copy", async () => {
+  const src = await import(SOURCE);
+  const screens = await import("./identity/assets/js/screens-core.js");
+  CALLS.length = 0;
+  routes = { ...scriptedRoutes({}), ...assistantRoutes("CUBI-REF-003", {}), ...workbenchRoutes("CUBI-REF-003", {}) };
+  CONTEXT.projectState = "verified";
+  CONTEXT.projectId = "CUBI-REF-003";
+  await src.loadWorkbench({ force: true });
+  const html = screens.renderWorkbench({ lang: "en" });
+
+  /* One addressable place per section the resolver reports, so a blocked read can only show
+     up as the state it is. */
+  for (const section of ["context", "studios", "register", "portfolio", "risks"]) {
+    assert.equal(
+      (html.match(new RegExp(`data-wb-section="${section}"`, "g")) || []).length,
+      1,
+      `the ${section} section is exactly one place`,
+    );
+  }
+  for (const served of [
+    "cubi-ai-workbench.v1", "cubi-portfolio-selection.v1", "p6-risk-api.v1",
+    "Advanced Materials Manufacturing Facility", "CUBI-REF-003", "engineering",
+    /* `esc` turns the register's own ampersand into an entity, so the escaped spelling is what
+       the document carries; the value itself is still the platform's, unedited. */
+    "Regional Water Treatment &amp; Transmission Program", "Riverside Pump Station Upgrade",
+    "South Caspian Petrochemical Complex Expansion", "نوسازی سامانه شرقی",
+    "checked_in", "industrial", "infrastructure", "oil_gas",
+    "All Projects", "session-project-register", "project.business_domain",
+    "CUBI-REF-003-RSK-001", "Long-lead equipment delivery delay", "Synthetic Risk Engineer",
+    "critical", "mitigate", "import-staging", "decision-approval",
+    "The canonical project exchange/import engine is not connected",
+  ]) {
+    assert.ok(html.includes(served), `the served value ${served} is printed`);
+  }
+  assert.ok(html.includes("4 of 15"), "the risk cap is stated with the route's own total");
+  assert.ok(html.includes("answers 5 projects"), "the register states how many rows it answered");
+  assert.ok(
+    (html.match(/data-action="open-live-project"/g) || []).length === 5,
+    "every register row can be opened, and nothing else is clickable as a project",
+  );
+  assert.ok(!html.includes('data-action="demo-toast"'), "no prototype button survives on the landing screen");
+
+  /* Nothing the prototype authored survives in the painted document. */
+  for (const invented of [
+    "Northwind Rail", "Good morning", "Sara", "€ 412.8M", "€ 96.4M", "+2.1%", "09:30",
+    "11:00", "14:00", "45m", "90m", "2 at risk", "Pinned projects", "Selected by you",
+    "Next actions", "Sorted by impact", "On track", "Forecast overrun", "Reports due",
+    "EMEA", "PRJ-24", "Harbour Water", "Metro Line", "Coastal Flood", "Airport Terminal",
+    "Hydrogen Plant", "sample set",
+  ]) {
+    assert.ok(!html.includes(invented), `no invented literal may be printed (${invented})`);
+  }
+  assert.ok(!/\b(wb|common|ai|ent|scn|state|nav|status)\.[A-Za-z]/.test(html),
+    "no unresolved dictionary key reaches the page");
+
+  /* Persian paints the same served strings: only the chrome is localised. */
+  const fa = screens.renderWorkbench({ lang: "fa" });
+  assert.ok(fa.includes("دفترچهٔ پروژه‌ها"), "the register heading is localised");
+  assert.ok(fa.includes("CUBI-REF-003-RSK-001"), "a served risk id is never translated");
+  assert.ok(fa.includes("Synthetic Risk Engineer"), "a served owner is never rewritten");
+  assert.ok(fa.includes("p6-risk-api.v1"), "a served contract is never relabelled");
+  assert.ok(!/\b(wb|common|ai|ent|scn|state|nav|status)\.[A-Za-z]/.test(fa),
+    "no unresolved dictionary key reaches the Persian page");
 });
