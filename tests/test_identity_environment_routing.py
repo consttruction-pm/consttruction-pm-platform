@@ -952,6 +952,15 @@ def test_served_witness_reads_the_workbench_sections_it_claims() -> None:
     assert "readAllowed" in journey
     assert "outside.length === 0" in journey
     assert "reads.some((name) => pattern.test(name.split(\"?\")[0]))" in journey
+    # Resource timing has no method, so the no-write rule needs its own counter, installed before the
+    # document exists and taken back once the tally is read. Pinned here: a leg that loses the injection
+    # would still pass its path census and start claiming a read-only load it never measured.
+    assert "Page.addScriptToEvaluateOnNewDocument" in journey
+    assert "Page.removeScriptToEvaluateOnNewDocument" in journey
+    assert "loadWrites.length === 0" in journey
+    assert "loadPaths.every(isAllowedRead)" in journey
+    # The leg itself sends nothing: every request it compares is one the document made.
+    assert 'method: "POST"' not in journey, "the workbench leg may not write through the platform"
     # Comparison is on served strings, so a rounded or authored figure cannot pass as the read.
     assert "data-served" in journey
     assert "attr(row.querySelector(\".wb-agenda__time\"), \"data-served\")" in journey

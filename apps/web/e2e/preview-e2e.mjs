@@ -4327,8 +4327,8 @@ async function runIdentityWorkbenchJourney(page, baseUrl) {
 
   /* The workbench is a read: choosing a portfolio group is a write, and this screen has no control that
      could issue one. Resource timing cannot see a method, so the load is counted from a fetch wrapper
-     installed before the document exists, the harness's own pattern at :6081 and :9918. The witness reads
-     the tally before it asks anything itself, so no entry in it is a witness request. */
+     installed before the document exists - the same new-document injection the assistant-transport and
+     workspace-api legs use - read before the witness asks anything itself, so no entry is a witness call. */
   const wbCounter = await page.cdp.send("Page.addScriptToEvaluateOnNewDocument", {
     source: `
       window.__wbCalls = [];
