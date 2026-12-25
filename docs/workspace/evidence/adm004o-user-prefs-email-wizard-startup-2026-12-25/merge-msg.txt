@@ -1,0 +1,7 @@
+Merge origin/main into ADM-004o's branch
+
+main advanced one landing after this branch's first merge: HS-021's
+activity-network booking (#2814), which edits a ledger row for a harness this
+unit does not own and adds that unit's own evidence objects. The merge is
+carried rather than rebased so the branch keeps certifying the head the witness
+will run on, and the gate is re-run on the merged tree before anything is booked.

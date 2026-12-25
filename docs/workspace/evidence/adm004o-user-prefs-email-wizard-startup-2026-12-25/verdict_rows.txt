@@ -1,0 +1,9 @@
+IDX 113
+2 Getting Started	Setting User Preferences	Enter email settings	111	GAP	No email preferences exist: the Administration preferences record holds currency, unit of measure, date display, decimal places and fiscal-year start month only (apps/web/src/workspace-administration.ts:182-205; src/construction_pm/administration_persistence.py), and no mail settings are stored or used.
+
+IDX 114
+2 Getting Started	Setting User Preferences	Set wizard options	111	GAP	There is no wizard framework and therefore no wizard options: AdminPreferences has no wizard keys (apps/web/src/workspace-administration.ts:28-37) and no Use New Activity/Resource Wizard preference is rendered anywhere.
+
+IDX 116
+2 Getting Started	Setting User Preferences	Set startup options	113	GAP	No startup preference exists: the workspace boots into the project register / last route with no stored startup mode, and AdminPreferences contains no startup keys (apps/web/src/workspace-administration.ts:28-37).
+

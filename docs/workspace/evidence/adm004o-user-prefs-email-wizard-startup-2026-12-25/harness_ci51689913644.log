@@ -1,0 +1,24 @@
+witness: no CUBI_PREVIEW_URL, booting a managed preview on a free port with its own temp database
+witness: preview ready at http://127.0.0.1:40919 (log /home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/artifacts/preview-server.log)
+
+[01] the dialog paints Help's three groups, and the E-mail panel carries no credential control
+  captured adm004o-user-prefs-email-wizard-startup-v26/01-email-panel-no-credential-control.png
+  PASS 01. the dialog paints Help's three groups, and the E-mail panel carries no credential control
+
+[02] an SMTP profile saves into this browser's register, reads back, and reaches no server
+first failure: Error: ASSERTION_FAILED: the dialog did not close on an accepted save
+    at assert (file:///home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/adm004o-user-prefs-email-wizard-startup-v26.mjs:153:25)
+    at file:///home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/adm004o-user-prefs-email-wizard-startup-v26.mjs:627:7
+    at async scenario (file:///home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/adm004o-user-prefs-email-wizard-startup-v26.mjs:164:20)
+    at async main (file:///home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/adm004o-user-prefs-email-wizard-startup-v26.mjs:611:5)
+    at async file:///home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/adm004o-user-prefs-email-wizard-startup-v26.mjs:1135:1
+
+report: /home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/artifacts/adm004o-user-prefs-email-wizard-startup-v26/witness.json
+noise: {"claimed":0,"unclaimed":0,"unusedClaims":0}
+/api/ requests: 118, writes: 2
+FAILED: Error: ASSERTION_FAILED: the dialog did not close on an accepted save
+    at assert (file:///home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/adm004o-user-prefs-email-wizard-startup-v26.mjs:153:25)
+    at file:///home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/adm004o-user-prefs-email-wizard-startup-v26.mjs:627:7
+    at async scenario (file:///home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/adm004o-user-prefs-email-wizard-startup-v26.mjs:164:20)
+    at async main (file:///home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/adm004o-user-prefs-email-wizard-startup-v26.mjs:611:5)
+    at async file:///home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/adm004o-user-prefs-email-wizard-startup-v26.mjs:1135:1

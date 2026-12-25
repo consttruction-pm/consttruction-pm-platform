@@ -20,7 +20,8 @@ import {
   type PageSetupTab,
   type PageSetupTopLayout,
 } from "./workspace-page-setup.js";
-import { addFilterCriterion, defaultLayoutPatch, filterCriterionRows, filterValueControlMarkup, formatFilterPreview, loadFilterEditor, moveFilterCriterion, readLayoutPatch, removeFilterCriterion, renderLayoutDialogs, renumberFilterRows, resetFilterEditor, setFilterCriterionRows, setFilterListEnabled, sortFilterList, syncChartBoxInputs, syncFilterField, syncFilterOperator, syncPageSetupReadouts, syncPageSetupTab, syncPreferenceSamples, syncReportWizardStep, syncRowHeightInput, syncMonitorThresholdsWindow, syncScheduleCheckTab, type DesktopLayoutPatch, type DesktopSortColumn } from "./workspace-dialogs.js";
+import { DEFAULT_USER_PREFERENCES, parseUserPreferencesForm, type UserPreferences } from "./workspace-user-preferences.js";
+import { addFilterCriterion, defaultLayoutPatch, filterCriterionRows, filterValueControlMarkup, formatFilterPreview, loadFilterEditor, moveFilterCriterion, readLayoutPatch, readWelcomeDialog, removeFilterCriterion, renderLayoutDialogs, userPreferenceNoticeText, renumberFilterRows, resetFilterEditor, setFilterCriterionRows, setFilterListEnabled, sortFilterList, syncChartBoxInputs, syncFilterField, syncFilterOperator, syncPageSetupReadouts, syncPageSetupTab, syncPreferenceSamples, syncReportWizardStep, syncRowHeightInput, syncMonitorThresholdsWindow, syncScheduleCheckTab, type DesktopLayoutPatch, type DesktopSortColumn } from "./workspace-dialogs.js";
 import {
   defaultScheduleCheckSettings,
   isScheduleCheckTab,
@@ -641,6 +642,13 @@ export type DesktopShellState = {
    */
   recentProjects?: readonly { id: string; name: string }[];
   /**
+   * ADM-004o: the projects the current portfolio holds for this account, which is what the Welcome
+   * dialog lists under Help's "Open Existing … only projects that are included in the currently
+   * selected portfolio" (engineering:37571-37573). The host narrows the session's own register; the
+   * shell never invents a row.
+   */
+  welcomeProjects?: readonly { id: string; name: string }[];
+  /**
    * Tools rows the administrator defined in the external-application dictionary (Help v26
    * Ch.11: "You can add menu items for other applications to the Tools menu"). Read from the
    * served `/menu` endpoint, which already applies Help's visibility and disabling rules;
@@ -668,6 +676,12 @@ export type DesktopShellState = {
   pageSetup?: PageSetup;
   /** Page Setup tab showing (Help p.111 tab strip); defaults to the Page tab. */
   pageSetupTab?: PageSetupTab;
+  /**
+   * ADM-004o — the account's own User Preferences record, rendered into the dialog's Email,
+   * Assistance and Startup panels so reopening the dialog shows what was stored rather than the
+   * shipped defaults. The host owns the register; the shell only draws it and hands the parse back.
+   */
+  userPreferences?: UserPreferences;
   /**
    * Tools > Check Schedule sheet state (Help p.34): the parameters the user
    * configured, the projects usable as a source, and the last report the host
@@ -744,6 +758,26 @@ export type DesktopShellHandlers = {
    * and stays closed.
    */
   onPageSetup?: (setup: PageSetup, tab: PageSetupTab | null, keepOpen: boolean) => void;
+  /**
+   * ADM-004o — Edit > User Preferences OK, for the three tabs that are a per-account register rather
+   * than a layout patch: the Email fields, the Assistance wizard boxes and the Startup Window section.
+   * The shell hands over the parse, including what it refused, because the refusal is the point: a
+   * record that would have stored a mail password, or an SMTP profile with no port, is not stored at
+   * all, and the dialog stays open saying which rule it failed. The layout patch still runs beside a
+   * clean parse, since Help gives the whole dialog one OK.
+   */
+  onUserPreferences?: (preferences: UserPreferences) => void;
+  /**
+   * ADM-004o — the Welcome dialog's pressed button (engineering:37562-37578). Each of Help's four
+   * actions is handed over as it is, with the project row the form named and whether "Do not show
+   * this window again" was marked; the shell decides nothing about portfolios, projects or routes,
+   * and this record is deliberately not read through the User Preferences parser, because the dialog
+   * carries none of those fields and a partial parse would clear the account's stored profile.
+   */
+  onWelcome?: (
+    action: "portfolio" | "open" | "last" | "create" | "close",
+    payload: { projectId: string; dontShow: boolean },
+  ) => void;
   /**
    * Check Schedule submit. `action` is the pressed button's value: "run" runs
    * the analysis, "save" stores the sheet, "default" resets it, "copy" loads
@@ -2938,6 +2972,7 @@ export function renderDesktopShell(
     // shipped defaults; the host owns the register but the shell renders it.
     pageSetup: state.pageSetup ?? DEFAULT_PAGE_SETUP,
     pageSetupTab: state.pageSetupTab ?? "page",
+    userPreferences: state.userPreferences ?? DEFAULT_USER_PREFERENCES,
     // Help `:33753`: the Options tab is "(not available for Reports)", and the Print checkboxes
     // follow "the current view displayed when you select the Page Setup option" (`:33650-33651`) -
     // both read from the window and pane layout the shell state already holds.
@@ -2951,6 +2986,10 @@ export function renderDesktopShell(
     reportBatches: state.reportBatches ?? null,
     levelResources: state.levelResources ?? null,
     portfolio: state.portfolio ?? null,
+    // ADM-004o: the Welcome dialog opens both lists the host already reads for File — the projects of
+    // the current portfolio and the browser's own recent register. Absent renders "nothing to list".
+    welcomeProjects: state.welcomeProjects ?? [],
+    recentProjects: state.recentProjects ?? [],
     summarize: state.summarize ?? null,
     publishActivityLayouts: state.publishActivityLayouts ?? null,
     publishTrackingLayouts: state.publishTrackingLayouts ?? null,
@@ -3198,6 +3237,11 @@ export type DesktopDialogName = "shortcuts" | "about" | "filters" | "group-sort"
   // dialog over the open project's thresholds, not the Thresholds register window (K103's rail row),
   // so it has its own name instead of reusing that window target.
   | "monitor-thresholds"
+  // ADM-004o row 116: Help's Welcome dialog box (engineering:37562-37578), which Application >
+  // "Show the Welcome Dialog at Startup" (pages.txt:2341-2343) opens on boot. CUBI gives it no menu
+  // row because P6 opens it from the login, not from a command — which is also why the proof that it
+  // is a real startup effect has to be a boot, not a click.
+  | "welcome"
   | "publish-announcement";
 
 type FilterDialogSnapshot = {
@@ -3798,6 +3842,27 @@ function bindShellKeydown(host: HTMLElement, listener: (event: KeyboardEvent) =>
   });
 }
 
+/**
+ * The control names whose change repaints the User Preferences dialog's live displays.
+ *
+ * `formats.*` was the only name here when the repaint existed for the Time Units, Dates and Currency
+ * tabs alone. ADM-004o added a second live region to the same dialog - the E-mail panel disables and
+ * clears the server fields under a protocol that names none, moves the port's placeholder with
+ * Security, and prints what OK would store - and `syncUserPreferencePanels` says so in its own words:
+ * those are rules the reference states, not a courtesy. A rule that only holds until the first keystroke
+ * is a stale claim about what the dialog will accept, so the mail and application controls belong on the
+ * same list; the repaint reads the form as it stands and writes nothing, so widening it cannot store a
+ * half-typed profile.
+ *
+ * Exported so `workspace-preference-live-wiring.test.ts` can ask it about the names the dialog really
+ * renders, instead of restating them here.
+ */
+const PREFERENCE_LIVE_PREFIXES = ["formats.", "userPrefs."] as const;
+
+export function repaintsPreferenceDisplays(name: string): boolean {
+  return PREFERENCE_LIVE_PREFIXES.some((prefix) => name.startsWith(prefix));
+}
+
 function bindHost(host: HTMLElement): void {
   if (boundHosts.has(host)) return;
   boundHosts.add(host);
@@ -4325,8 +4390,9 @@ function bindHost(host: HTMLElement): void {
       return;
     }
     // Time Units / Dates / Currency: the Example and Sample lines follow the
-    // control that changed, the same way the reference dialog's do.
-    if (target.name.startsWith("formats.")) {
+    // control that changed, the same way the reference dialog's do. ADM-004o's E-mail and Application
+    // panels are displays over that same form, so a mail control moves them too.
+    if (repaintsPreferenceDisplays(target.name)) {
       const preferenceDialog = target.closest<HTMLElement>("dialog[data-desktop-dialog]");
       if (preferenceDialog) syncPreferenceSamples(preferenceDialog);
       return;
@@ -4418,8 +4484,9 @@ function bindHost(host: HTMLElement): void {
       return;
     }
     // Typing an Example on the Time Units tab reformats the preview immediately;
-    // a "change" event would only arrive when the field loses focus.
-    if ((target instanceof HTMLInputElement || target instanceof HTMLSelectElement) && target.name.startsWith("formats.")) {
+    // a "change" event would only arrive when the field loses focus. The mail fields are typed the same
+    // way, and their panel says what OK would store, so it moves while the field still has focus.
+    if ((target instanceof HTMLInputElement || target instanceof HTMLSelectElement) && repaintsPreferenceDisplays(target.name)) {
       const preferenceDialog = target.closest<HTMLElement>("dialog[data-desktop-dialog]");
       if (preferenceDialog) syncPreferenceSamples(preferenceDialog);
       return;
@@ -4480,6 +4547,28 @@ function bindHost(host: HTMLElement): void {
       // line stays readable on the surface the user is on.
       runtime?.handlers.onAccountPassword?.(entry);
       return;
+    }
+    // ADM-004o: the same OK also carries the per-account register — the Email fields, the two wizard
+    // boxes, and the Startup Window section of the Application tab. It is routed before the dialog
+    // closes, because a refusal has to stay on the surface that caused it: Help gives this dialog one
+    // OK for every tab, and an OK that stored nothing while looking accepted would read as a saved
+    // preference. A clean parse stores and then falls through to the layout patch, which owns the
+    // remaining tabs' fields, so one press applies both contracts exactly as the reference intends.
+    if (dialogName === "user-preferences") {
+      const read = parseUserPreferencesForm(data);
+      const reasons = [...read.refusals.map(() => "SECRET_FIELD_REFUSED"), ...read.errors];
+      if (reasons.length) {
+        const notice = dialog?.querySelector<HTMLElement>("[data-user-pref-notice]");
+        if (notice) notice.textContent = userPreferenceNoticeText(runtime?.state.locale ?? "en", reasons);
+        return;
+      }
+      // The close belongs here, before the store, for the reason the filter path above already states:
+      // `onUserPreferences` writes the register and re-renders the shell, and a render that finds this
+      // dialog open re-opens the freshly built node (the `openNameBeforeRender` pass). Closing after that
+      // releases a node the render had already replaced, so the stored profile would be live on a dialog
+      // that still looked unaccepted - which is what the ADM-004o walk met in CI.
+      if (!keepOpen) dialog?.close();
+      runtime?.handlers.onUserPreferences?.(read.preferences);
     }
     if (dialogName === "filters") filterListFromState = true;
     if (data.get("filterAction") === "delete" || data.get("filterAction") === "cut") {
@@ -4592,6 +4681,16 @@ function bindHost(host: HTMLElement): void {
         ?? "all";
       const read = readPortfolioForm(data, fallback);
       runtime?.handlers.onPortfolio?.(read.action, { portfolioKey: read.portfolioKey });
+      return;
+    }
+    // The Welcome dialog is startup's own surface, and its buttons are actions rather than a form to
+    // accept: Help gives it no OK (engineering:37562-37578). The dialog closes first — the host opens
+    // whatever it asked for next — but the "Do not show this window again" box travels with whichever
+    // button was pressed, including a plain Close, which is how a marked box and an unmarked one read
+    // back the same on the next boot.
+    if (dialogName === "welcome") {
+      const read = readWelcomeDialog(data);
+      runtime?.handlers.onWelcome?.(read.action, { projectId: read.projectId, dontShow: read.dontShow });
       return;
     }
     // Tools > Summarize owns the summarize contract, not the layout patch: Run

@@ -6,6 +6,18 @@ import {
   type AssignmentRecord,
 } from "./workspace-assignments.js";
 import { loadCalendarCatalogue, resolveWeekStartDay, weekStartOffset } from "./workspace-calendars.js";
+import {
+  CREATE_WIZARD_CONTRACT,
+  createWizardFieldNames,
+  createWizardFooterMarkup,
+  createWizardIncomplete,
+  createWizardPanelAttributes,
+  createWizardProgressMarkup,
+  createWizardStepOf,
+  createWizardSteps,
+  stepCreateWizard,
+  type CreateWizardStep,
+} from "./workspace-create-wizard.js";
 import { formatCostValue, formatDisplayDate, formatStoredRate } from "./workspace-formats.js";
 import { DEFAULT_PRESENTATION, type DisplayFormats, type WorkspacePresentation } from "./workspace-presentation.js";
 import type { WorkspaceCalendarMode, WorkspaceCalendarRecord } from "./workspace-model.js";
@@ -136,6 +148,12 @@ export type ResourcePageOptions = {
    * ever print the stored ISO form.
    */
   calendarMode?: WorkspaceCalendarMode;
+  /**
+   * ADM-004o row 114 — the account's `Use New Resource Wizard` box (Help user-guide:2259,
+   * :29206). Marked, New Resource opens as a guided form over these same controls; unmarked, it opens
+   * as the flat form it has always been. Creating the row is the same submit either way.
+   */
+  useNewResourceWizard?: boolean;
 };
 
 function text(locale: string, en: string, fa: string): string {
@@ -647,6 +665,8 @@ type PageState = {
   filter: ResourceFilter;
   collapsed: Set<string>;
   mode: "browse" | "create" | "edit";
+  /** Which page of the New Resource Wizard is showing; null means the flat form (user-guide:2961). */
+  wizardStep: number | null;
   busy: boolean;
   notice: { kind: "ok" | "error"; message: string } | null;
   draft: ResourceInput;
@@ -728,6 +748,12 @@ export function mountWorkspaceResourcesPage(host: HTMLElement, options: Resource
   const { transport, context, locale } = options;
   let pagePresentation = options.presentation ?? DEFAULT_PRESENTATION;
   let pageCalendarMode: WorkspaceCalendarMode = options.calendarMode ?? "gregorian";
+  /**
+   * Row 114's Use New Resource Wizard box, read once per mount and refreshed with the
+   * preferences (user-guide:2961: the guide "displays each time you add a resource"). It decides
+   * how a row is added and nothing else, so a refreshed value only changes the next New Resource.
+   */
+  let pageUseWizard = options.useNewResourceWizard === true;
   const rateFormats = (): DisplayFormats => pagePresentation.formats;
   // One money form for the whole window: the register's cost columns and the Usage
   // profile print the same stored decimal through the Currency preference, so the
@@ -749,6 +775,7 @@ export function mountWorkspaceResourcesPage(host: HTMLElement, options: Resource
     filter: "all",
     collapsed: new Set<string>(),
     mode: "browse",
+    wizardStep: null,
     busy: false,
     notice: null,
     draft: emptyDraft(),
@@ -888,27 +915,94 @@ export function mountWorkspaceResourcesPage(host: HTMLElement, options: Resource
     return `<label>${escapeHtml(say("Calendar", "تقویم"))}<select name="resource-calendar">${options.join("")}</select></label><p class="cp-calendar-hint">${escapeHtml(say("Capacity follows the assigned calendar id; calendar versions are bound by the stored calendar facts and schedule runs.", "ظرفیت از شناسهٔ تقویم منتسب پیروی می‌کند؛ نسخه‌های تقویم توسط حقایق تقویم ذخیره‌شده و اجرای زمان‌بندی تعیین می‌شوند."))}</p>`;
   }
 
+  /** The draft by control name, so the guide can ask which page is short of a mandatory value. */
+  function draftValues(draft: ResourceInput): Record<string, string> {
+    return {
+      "resource-id": draft.resourceId,
+      "resource-name": draft.name,
+      "resource-type": draft.resourceType,
+      "resource-parent": draft.parentResourceId ?? "",
+      "resource-calendar": draft.calendarId ?? "",
+      "resource-units": draft.defaultUnitsPerTime ?? "",
+      "resource-uom": draft.unitOfMeasure ?? "",
+      "resource-email": draft.email ?? "",
+      "resource-active": draft.isActive ? "on" : "",
+    };
+  }
+
+  /** The page title in the language the window is in; the engine stores both with the step. */
+  function titleFor(step: CreateWizardStep | undefined): string {
+    if (!step) return "";
+    return locale === "fa" ? step.title[1] : step.title[0];
+  }
+
+  function wizardBlockedMessage(names: readonly string[]): string {
+    return say(
+      `${names.join(", ")} must be filled before the next step.`,
+      `پیش از گام بعدی باید ${names.join("، ")} پر شود.`,
+    );
+  }
+
+  function wizardIncompleteMessage(names: readonly string[], step: number): string {
+    return say(
+      `${names.join(", ")} is required. The guide opened step ${step}.`,
+      `${names.join("، ")} اجباری است؛ راهنما گام ${step} را باز کرد.`,
+    );
+  }
+
   function renderForm(editing: ResourceRow | null): string {
     const draft = state.draft;
     const parents = parentCandidates(editing?.resourceId ?? null);
-    const options = [`<option value="">${escapeHtml(say("No parent (top level)", "بدون والد (سطح بالا)"))}</option>`]
+    const parentOptions = [`<option value="">${escapeHtml(say("No parent (top level)", "بدون والد (سطح بالا)"))}</option>`]
       .concat(parents.map((row) => `<option value="${escapeHtml(row.resourceId)}" ${draft.parentResourceId === row.resourceId ? "selected" : ""}>${escapeHtml(row.name ? `${row.name} (${row.resourceId})` : row.resourceId)}</option>`))
       .join("");
     const typeOptions = RESOURCE_TYPES.map((type) => `<option value="${type}" ${draft.resourceType === type ? "selected" : ""}>${escapeHtml(typeLabel(type))}</option>`).join("");
-    const idField = editing
-      ? `<label>${escapeHtml(say("Resource ID", "شناسه منبع"))}<input readonly value="${escapeHtml(editing.resourceId)}"></label>`
-      : `<label>${escapeHtml(say("Resource ID", "شناسه منبع"))}<input name="resource-id" value="${escapeHtml(draft.resourceId)}" required></label>`;
-    return `<form ${editing ? "data-resource-edit-form" : "data-resource-create-form"} class="cp-calendar-fields">
-      ${idField}
-      <label>${escapeHtml(say("Resource Name", "نام منبع"))}<input name="resource-name" value="${escapeHtml(draft.name)}" required></label>
-      <label>${escapeHtml(say("Resource Type", "نوع منبع"))}<select name="resource-type">${typeOptions}</select></label>
-      <label>${escapeHtml(say("Parent Resource", "منبع والد"))}<select name="resource-parent">${options}</select></label>
-      ${calendarInput(draft)}
-      <label>${escapeHtml(say("Default Units per Time", "واحد پیش‌فرض در دوره"))}<input name="resource-units" value="${escapeHtml(draft.defaultUnitsPerTime ?? "")}" inputmode="decimal"></label>
-      <label>${escapeHtml(say("Unit of Measure", "واحد اندازه‌گیری"))}<input name="resource-uom" value="${escapeHtml(draft.unitOfMeasure ?? "")}"></label>
-      <label>${escapeHtml(say("E-mail", "ایمیل"))}<input name="resource-email" type="email" value="${escapeHtml(draft.email ?? "")}"></label>
-      <label class="cp-resource-active"><input type="checkbox" name="resource-active" ${draft.isActive ? "checked" : ""}> ${escapeHtml(say("Active resource", "منبع فعال"))}</label>
+    /* Row 114 is a guide over this one form, not a second writer: the controls live here once and the
+       guided branch only decides which page they show on. `required` is dropped while guided because an
+       invalid control inside a hidden panel blocks a submit the browser cannot focus, which reads as
+       Finish doing nothing; the create path then checks the guide itself. */
+    const guided = editing === null && pageUseWizard;
+    const mandatory = (name: string): string => (guided || editing ? "" : " required");
+    const controls: Record<string, string> = {
+      "resource-id": editing
+        ? `<label>${escapeHtml(say("Resource ID", "شناسه منبع"))}<input readonly value="${escapeHtml(editing.resourceId)}"></label>`
+        : `<label>${escapeHtml(say("Resource ID", "شناسه منبع"))}<input name="resource-id" value="${escapeHtml(draft.resourceId)}"${mandatory("resource-id")}></label>`,
+      "resource-name": `<label>${escapeHtml(say("Resource Name", "نام منبع"))}<input name="resource-name" value="${escapeHtml(draft.name)}"${mandatory("resource-name")}></label>`,
+      "resource-type": `<label>${escapeHtml(say("Resource Type", "نوع منبع"))}<select name="resource-type">${typeOptions}</select></label>`,
+      "resource-parent": `<label>${escapeHtml(say("Parent Resource", "منبع والد"))}<select name="resource-parent">${parentOptions}</select></label>`,
+      "resource-calendar": calendarInput(draft),
+      "resource-units": `<label>${escapeHtml(say("Default Units per Time", "واحد پیش‌فرض در دوره"))}<input name="resource-units" value="${escapeHtml(draft.defaultUnitsPerTime ?? "")}" inputmode="decimal"></label>`,
+      "resource-uom": `<label>${escapeHtml(say("Unit of Measure", "واحد اندازه‌گیری"))}<input name="resource-uom" value="${escapeHtml(draft.unitOfMeasure ?? "")}"></label>`,
+      "resource-email": `<label>${escapeHtml(say("E-mail", "ایمیل"))}<input name="resource-email" type="email" value="${escapeHtml(draft.email ?? "")}"></label>`,
+      "resource-active": `<label class="cp-resource-active"><input type="checkbox" name="resource-active" ${draft.isActive ? "checked" : ""}> ${escapeHtml(say("Active resource", "منبع فعال"))}</label>`,
+    };
+    const formAttr = editing ? "data-resource-edit-form" : "data-resource-create-form";
+    if (!guided) {
+      // The flat order is the order the wizard pages declare, which `workspace-create-wizard.test.ts`
+      // proves; a control the wizard does not page would be missing from the flat form too, and fails.
+      return `<form ${formAttr} class="cp-calendar-fields">
+      ${createWizardFieldNames("resource").map((name) => controls[name]).join("\n      ")}
       <div class="cp-calendar-panel-actions"><button type="submit" ${state.busy ? "disabled" : ""}>${escapeHtml(editing ? say("Save changes", "ذخیره تغییرات") : say("Create resource", "ایجاد منبع"))}</button><button type="button" data-resource-action="cancel">${escapeHtml(say("Cancel", "لغو"))}</button></div>
+    </form>`;
+    }
+    const step = state.wizardStep ?? 1;
+    const steps = createWizardSteps("resource");
+    const current = steps[step - 1] ?? steps[0];
+    const panels = steps.map((entry, index): string => {
+      const number = index + 1;
+      return `<div ${createWizardPanelAttributes("resource", number)}${number === step ? "" : " hidden"}>
+        ${entry.fields.map((name) => controls[name]).join("\n        ")}
+      </div>`;
+    }).join("\n      ");
+    return `<form ${formAttr} class="cp-calendar-fields" data-resource-wizard="${CREATE_WIZARD_CONTRACT}">
+      ${createWizardProgressMarkup("resource", step, titleFor(current), { step: say("Step", "گام"), of: say("of", "از") })}
+      ${panels}
+      ${createWizardFooterMarkup("resource", {
+        prev: say("Prev", "قبلی"),
+        next: say("Next", "بعدی"),
+        finish: say("Create resource", "ایجاد منبع"),
+        cancel: say("Cancel", "لغو"),
+      }, step, state.busy)}
     </form>`;
   }
 
@@ -1232,12 +1326,16 @@ export function mountWorkspaceResourcesPage(host: HTMLElement, options: Resource
   resourcePageRefreshers.set(host, (next) => {
     const presentation = next.presentation ?? DEFAULT_PRESENTATION;
     const calendarMode = next.calendarMode ?? "gregorian";
+    const useWizard = next.useNewResourceWizard === true;
     /* The old guard compared the formats object only, so a project switch that moved
        the calendar without touching a preference left every date in the previous
        calendar's reading. */
-    if (presentation.formats === pagePresentation.formats && calendarMode === pageCalendarMode) return;
+    if (presentation.formats === pagePresentation.formats && calendarMode === pageCalendarMode && useWizard === pageUseWizard) return;
     pagePresentation = presentation;
     pageCalendarMode = calendarMode;
+    pageUseWizard = useWizard;
+    // A box turned off mid-form must not leave a half-guide on screen.
+    if (!useWizard) state.wizardStep = null;
     render();
   });
 
@@ -1358,11 +1456,50 @@ export function mountWorkspaceResourcesPage(host: HTMLElement, options: Resource
       render();
       return;
     }
+    /* Row 114's four guide controls. They move the page, never the command: Prev/Next change which
+       panel this form renders, Finish hands the form to its own submit path, and Cancel leaves it. The
+       draft is live from the input/change listeners below, so a page move cannot lose a typed value. */
+    const guide = target.closest<HTMLElement>("[data-wizard-action]")?.dataset.wizardAction;
+    if (guide?.startsWith("resource:")) {
+      const verb = guide.slice("resource:".length);
+      if (verb === "cancel") {
+        state.mode = "browse";
+        state.wizardStep = null;
+        state.notice = null;
+        render();
+        return;
+      }
+      const values = draftValues(state.draft);
+      if (verb === "finish") {
+        const incomplete = createWizardIncomplete("resource", values);
+        if (incomplete.length) {
+          const page = createWizardStepOf("resource", incomplete[0]) ?? 1;
+          state.wizardStep = page;
+          state.notice = { kind: "error", message: wizardIncompleteMessage(incomplete, page) };
+          render();
+          return;
+        }
+        host.querySelector<HTMLFormElement>("form[data-resource-create-form]")?.requestSubmit?.();
+        return;
+      }
+      if (verb !== "prev" && verb !== "next") return;
+      const move = stepCreateWizard("resource", state.wizardStep ?? 1, verb, values);
+      if (move.blocked) {
+        state.notice = { kind: "error", message: wizardBlockedMessage(move.missing) };
+        render();
+        return;
+      }
+      state.wizardStep = move.step;
+      state.notice = null;
+      render();
+      return;
+    }
     const action = target.closest<HTMLElement>("[data-resource-action]")?.dataset.resourceAction;
     if (!action) return;
     if (action === "new") {
       state.mode = "create";
       state.draft = emptyDraft();
+      state.wizardStep = pageUseWizard ? 1 : null;
       state.notice = null;
       state.tab = "general";
       render();
@@ -1370,6 +1507,7 @@ export function mountWorkspaceResourcesPage(host: HTMLElement, options: Resource
     }
     if (action === "cancel") {
       state.mode = "browse";
+      state.wizardStep = null;
       state.notice = null;
       render();
       return;
@@ -1539,6 +1677,19 @@ export function mountWorkspaceResourcesPage(host: HTMLElement, options: Resource
     if (editing && !row?.master) return;
     const input = readDraft(form);
     state.draft = input;
+    /* A guided create is submitted from Finish, but Enter in a field submits a form on its own, and the
+       guide drops `required` from its hidden pages. So the create path asks the guide whether it is
+       complete before it writes, and returns to the page that is short. */
+    if (creating && state.wizardStep !== null) {
+      const incomplete = createWizardIncomplete("resource", draftValues(input));
+      if (incomplete.length) {
+        const page = createWizardStepOf("resource", incomplete[0]) ?? 1;
+        state.wizardStep = page;
+        state.notice = { kind: "error", message: wizardIncompleteMessage(incomplete, page) };
+        render();
+        return;
+      }
+    }
     void (async () => {
       state.busy = true;
       render();
@@ -1562,6 +1713,7 @@ export function mountWorkspaceResourcesPage(host: HTMLElement, options: Resource
           : say(`Resource ${result.data.resourceId} saved.`, `منبع ${result.data.resourceId} ذخیره شد.`),
       };
       state.mode = "browse";
+      state.wizardStep = null;
       await reload(result.data.resourceId);
     })();
   });

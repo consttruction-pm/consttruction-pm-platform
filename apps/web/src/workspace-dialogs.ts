@@ -52,6 +52,20 @@ import {
   type PageSetupTopLayout,
 } from "./workspace-page-setup.js";
 import {
+  DEFAULT_USER_PREFERENCES,
+  MAIL_PROTOCOLS,
+  MAIL_SECURITY_PROTOCOLS,
+  MAIL_SECURITY_PORTS,
+  STARTUP_WINDOW_REMEMBER,
+  mailReadout,
+  parseUserPreferencesForm,
+  startupWindowLabel,
+  startupWindowOptions,
+  type MailProtocol,
+  type MailSecurity,
+  type UserPreferences,
+} from "./workspace-user-preferences.js";
+import {
   REPORT_WIZARD_STEPS,
   REPORT_WIZARD_UNEVALUATED,
   defaultReportWizardDraft,
@@ -291,6 +305,21 @@ export type DialogOptions = {
   calendarFactors?: CalendarFactorSet | null;
   /** Printed page contract for this user and project; defaults to the shipped A4 landscape. */
   pageSetup?: PageSetup;
+  /**
+   * ADM-004o — the account's own User Preferences record: the mail routing fields the Email tab
+   * stores (Help pages.txt:2223-2249), the two wizard boxes of the Assistance tab (:2254-2260) and
+   * the Startup Window plus the two at-startup dialogs of the Application tab (:2330-2343). Absent
+   * reads as the shipped defaults, which is what an account that never opened the dialog has.
+   */
+  userPreferences?: UserPreferences;
+  /**
+   * ADM-004o Stage C — the two lists the Welcome dialog acts on, both read by the host: the projects
+   * the current portfolio holds for this account, and the browser's recent register re-checked
+   * against the projects it can still open. Absent means unread, which renders "nothing to list"
+   * rather than a row the user cannot open.
+   */
+  welcomeProjects?: readonly { id: string; name: string }[];
+  recentProjects?: readonly { id: string; name: string }[];
   /**
    * Which Page Setup tab the dialog is showing (Help p.111 gives the dialog a tab strip). This is
    * a dialog concern, not a print contract, so it is held by the host for the session and never
@@ -1127,6 +1156,180 @@ const RESOURCE_ANALYSIS_INTERVAL_LABELS: Record<string, readonly [string, string
 };
 
 /**
+ * The Email tab (ADM-004o, row 113). Help's procedure (user-guide pages.txt:2223-2249) and the
+ * tab's own reference page (engineering:30933-30955) give three groups in this order - E-mail
+ * Protocol, Mail Server Login, Mail Configuration - and six fields this panel carries under their
+ * reference names: "Email Protocol", "Mail Login Name/Profile Name", "Outgoing Mail Server ( SMTP)",
+ * "Security", "SMTP Port", "User Name", "User Email Address".
+ *
+ * Two of Help's steps are deliberately not here. Steps 4 and 8 both say "click the Password button
+ * to provide the appropriate password" (engineering:30941, :30951-30952): a desktop module can hand
+ * that credential to the machine's mail profile, and a browser tab has nowhere to put it that a
+ * person sharing the computer could not read back. CUBI also ships no mail transport at all
+ * (`record_consent_email_request`, src/construction_pm/administration_persistence.py:3406, says row
+ * 113 is the blocker), so a stored password would be a secret with no consumer. The buttons are
+ * absent rather than rendered-and-empty, the note says so on the surface, and
+ * `workspace-user-preferences.ts` refuses any credential-shaped key on the way in.
+ *
+ * "This field is mandatory" (engineering:30948) is honoured as a condition rather than a blanket
+ * rule: the port is mandatory once a server is named, and the server fields are cleared and disabled
+ * under a protocol that names none, which is the one difference between the two protocol values a
+ * browser can honestly offer.
+ */
+function userPreferencesMailBlock(locale: string, preferences: UserPreferences): string {
+  const mail = preferences.mail;
+  const protocols: Record<MailProtocol, readonly [string, string]> = {
+    none: ["None — this workspace sends no mail", "هیچ — این محیط کاری نامه‌ای نمی‌فرستد"],
+    smtp: ["SMTP — outgoing mail server", "SMTP — سرور رایانامهٔ خروجی"],
+  };
+  const securities: Record<MailSecurity, readonly [string, string]> = {
+    none: ["None", "هیچ"],
+    ssl: ["SSL", "SSL"],
+    tls: ["TLS", "TLS"],
+  };
+  const serverless = mail.protocol === "none";
+  const row = (label: readonly [string, string], inner: string, hint?: string) =>
+    `<label class="cp-dialog-row"><span>${esc(t(locale, label[0], label[1]))}</span>${inner}${
+      hint ? `<small class="cp-dialog-hint">${esc(t(locale, hint, hint))}</small>` : ""
+    }</label>`;
+  return `<fieldset class="cp-dialog-group" data-preference-tab="email">
+    <legend>${esc(t(locale, "Email", "رایانامه"))}</legend>
+    <div class="cp-dialog-subgroup" data-user-pref-group="protocol">
+      <h4>${esc(t(locale, "E-mail Protocol", "قرارداد رایانامه"))}</h4>
+      ${row(["Email Protocol", "قرارداد رایانامه"], `<select name="userPrefs.mail.protocol" data-user-pref-field="mail.protocol">${
+        MAIL_PROTOCOLS.map((value) => `<option value="${value}"${mail.protocol === value ? " selected" : ""}>${esc(t(locale, ...protocols[value]))}</option>`).join("")
+      }</select>`)}
+    </div>
+    <div class="cp-dialog-subgroup" data-user-pref-group="login">
+      <h4>${esc(t(locale, "Mail Server Login", "ورود به سرور رایانامه"))}</h4>
+      ${row(["Mail Login Name/Profile Name", "نام کاربری/نام نمایه"], `<input type="text" name="userPrefs.mail.profileName" maxlength="200" autocomplete="off" spellcheck="false" value="${esc(mail.profileName)}" data-user-pref-field="mail.profileName">`)}
+      <p class="cp-dialog-note" data-user-pref-note="no-password">${esc(t(
+        locale,
+        "No Password button is offered here. CUBI stores no mail password anywhere in this product: the reference asks for one because a desktop module can pass it to the machine’s mail profile, and this deployment ships no mail transport to receive it. Your account credential keeps its own home on the Password tab.",
+        "دکمهٔ Password اینجا ارائه نمی‌شود. کابی هیچ رمز رایانامه‌ای را در هیچ جای این محصول ذخیره نمی‌کند؛ مرجع رمز می‌خواهد چون برنامهٔ رومیزی می‌تواند آن را به نمایهٔ رایانامهٔ سیستم‌عامل بدهد، ولی این استقرار هیچ رسانندهٔ نامه‌ای ندارد. گواهینامهٔ حساب شما جای خود، تب Password، را دارد.",
+      ))}</p>
+    </div>
+    <div class="cp-dialog-subgroup" data-user-pref-group="config">
+      <h4>${esc(t(locale, "Mail Configuration", "پیکربندی رایانامه"))}</h4>
+      ${row(["Outgoing Mail Server (SMTP)", "سرور رایانامهٔ خروجی (SMTP)"], `<input type="text" name="userPrefs.mail.host" maxlength="253" autocomplete="off" spellcheck="false" dir="ltr" placeholder="mail.example.com" value="${esc(mail.host)}" data-user-pref-field="mail.host"${serverless ? " disabled" : ""}>`)}
+      ${row(["Security", "امنیت"], `<select name="userPrefs.mail.security" data-user-pref-field="mail.security">${
+        MAIL_SECURITY_PROTOCOLS.map((value) => `<option value="${value}"${mail.security === value ? " selected" : ""}>${esc(t(locale, ...securities[value]))}</option>`).join("")
+      }</select>`, t(locale, "SSL, TLS, or no security protocol.", "SSL، TLS، یا بدون پروتکل امنیت."))}
+      ${row(["SMTP Port", "شانهٔ SMTP"], `<input type="number" name="userPrefs.mail.port" min="1" max="65535" step="1" inputmode="numeric" dir="ltr" placeholder="${MAIL_SECURITY_PORTS[mail.security]}" value="${mail.port ?? ""}" data-user-pref-field="mail.port"${serverless ? " disabled" : ""}>`, t(locale, "Mandatory once a server is named.", "پس از نام‌بردن سرور، اجباری است."))}
+      ${row(["User Name", "نام کاربری"], `<input type="text" name="userPrefs.mail.userName" maxlength="200" autocomplete="off" spellcheck="false" dir="ltr" value="${esc(mail.userName)}" data-user-pref-field="mail.userName"${serverless ? " disabled" : ""}>`)}
+      ${row(["User Email Address", "نشانی رایانامهٔ کاربر"], `<input type="email" name="userPrefs.mail.returnAddress" maxlength="320" autocomplete="off" spellcheck="false" dir="ltr" placeholder="returns@example.com" value="${esc(mail.returnAddress)}" data-user-pref-field="mail.returnAddress">`, t(locale, "Where replies are sent; leave blank to return to the sender.", "مقصد پاسخ‌ها؛ خالی بگذارید تا به فرستنده بازگردد."))}
+    </div>
+    <div class="cp-dialog-readout" data-user-pref-readout-group>
+      <p class="cp-dialog-row"><span>${esc(t(locale, "Outgoing server", "سرور خروجی"))}</span><output dir="ltr" data-user-pref-readout="server">—</output></p>
+      <p class="cp-dialog-row"><span>${esc(t(locale, "Replies return to", "پاسخ‌ها می‌روند به"))}</span><output dir="ltr" data-user-pref-readout="returns">—</output></p>
+    </div>
+    <p class="cp-dialog-note" data-user-pref-notice role="status"></p>
+  </fieldset>`;
+}
+
+/**
+ * The Assistance tab (ADM-004o, row 114). Help's procedure is two boxes and nothing else
+ * (user-guide:2254-2260: "To use the New Resource wizard, mark the Use New Resource Wizard checkbox.
+ * To use the New Activity wizard, mark the Use New Activity Wizard checkbox"), and its reference page
+ * (engineering:29201-29214) says what the two boxes do: "The Assistance tab enables you to specify
+ * whether you want to use wizards, rather than standard dialog boxes."
+ *
+ * The same reference page lists two further groups — Responsible Manager, which decides what happens
+ * to assigned managers when data is moved, copied or cut, and Out of Sequence's "Warn about
+ * out-of-sequence activities". Neither box is offered here, because neither would change anything in
+ * this build until its own row is claimed: they belong to the move/copy and out-of-sequence
+ * procedures, not to row 114. A control that cannot act is exactly what this dialog has avoided
+ * everywhere else, so the group is named Wizards only.
+ */
+function userPreferencesAssistanceBlock(locale: string, preferences: UserPreferences): string {
+  const assist = preferences.assistance;
+  return `<fieldset class="cp-dialog-group" data-preference-tab="assistance">
+    <legend>${esc(t(locale, "Assistance", "راهنمایی"))}</legend>
+    <div class="cp-dialog-subgroup" data-user-pref-group="wizards">
+      <h4>${esc(t(locale, "Wizards", "ویزارد ها"))}</h4>
+      <label class="cp-dialog-check"><input type="checkbox" name="userPrefs.assistance.useNewResourceWizard"${assist.useNewResourceWizard ? " checked" : ""} data-user-pref-field="assistance.useNewResourceWizard"> ${esc(t(locale, "Use New Resource Wizard", "استفاده از ویزارد منبع جدید"))}</label>
+      <label class="cp-dialog-check"><input type="checkbox" name="userPrefs.assistance.useNewActivityWizard"${assist.useNewActivityWizard ? " checked" : ""} data-user-pref-field="assistance.useNewActivityWizard"> ${esc(t(locale, "Use New Activity Wizard", "استفاده از ویزارد فعالیت جدید"))}</label>
+      <p class="cp-dialog-note">${esc(t(
+        locale,
+        "Marked, the box changes how a row is added: New Resource and New Activity open the guided form with Prev, Next, Finish and Cancel instead of the plain one, and the row is created by the same command and lands in the same register. Unmarked, adding a row is the plain form, as it is today. Neither box changes what a created row holds.",
+        "با علامت زدن، جعبه نحوهٔ افزودن ردیف را تغییر می‌دهد: «منبع جدید» و «فعالیت جدید» به‌جای فرم ساده، فرم گام‌به‌گام با Prev و Next و Finish و Cancel را می‌گشایند و ردیف با همان فرمان ساخته و در همان فهرست ثبت می‌شود. بدون علامت، افزودن ردیف همان فرم سادهٔ امروز است. هیچ‌یک از دو جعبه محتوای ردیف ساخته‌شده را عوض نمی‌کند.",
+      ))}</p>
+    </div>
+    <p class="cp-dialog-note">${esc(t(
+      locale,
+      "The reference page also lists Responsible Manager and Out of Sequence groups on this tab. They are not offered: each belongs to the move/copy-paste and out-of-sequence procedures, and a box that changes nothing would be a claim, not a preference.",
+      "صفحهٔ مرجع در این تب گروه‌های Responsible Manager و Out of Sequence را هم می‌شمارد. آن‌ها ارائه نمی‌شوند: هر یک به رویهٔ جابه‌جایی/کپی-چسباندن و به رویهٔ فعالیت‌های خارج از توالی تعلق دارد، و جعبه‌ای که چیزی را تغییر ندهد ادعاست، نه ترجیح.",
+    ))}</p>
+  </fieldset>`;
+}
+
+/**
+ * The Startup Window section of the Application tab (ADM-004o, row 116). Engineering:28665-28682
+ * gives the section its three controls: "Application Startup Window: The name of the window
+ * displayed each time you open the module. You can select a new window.", "Show the Issue Navigator
+ * dialog at startup" and "Show the Welcome dialog at startup". The window list is read from
+ * WORKSPACE_NAVIGATION rather than typed a second time, so a window this build does not have cannot
+ * be chosen, and the first option keeps the behaviour every session has today: the window this
+ * browser last used.
+ */
+function userPreferencesStartupBlock(locale: string, preferences: UserPreferences): string {
+  const app = preferences.application;
+  const windows = startupWindowOptions();
+  return `<div class="cp-dialog-subgroup" data-user-pref-group="startup">
+      <h4>${esc(t(locale, "Startup Window", "پنجرهٔ شروع"))}</h4>
+      <label class="cp-dialog-row"><span>${esc(t(locale, "Application Startup Window", "پنجرهٔ شروع برنامه"))}</span>
+        <select name="userPrefs.application.startupWindow" data-user-pref-field="application.startupWindow">
+          <option value="${STARTUP_WINDOW_REMEMBER}"${app.startupWindow === null ? " selected" : ""}>${esc(t(locale, "Last window I used", "آخرین پنجره‌ای که استفاده کردم"))}</option>
+          ${windows.map((key) => {
+            const label = startupWindowLabel(key);
+            return `<option value="${key}"${app.startupWindow === key ? " selected" : ""}>${esc(t(locale, label.en, label.fa))}</option>`;
+          }).join("")}
+        </select>
+      </label>
+      <label class="cp-dialog-check"><input type="checkbox" name="userPrefs.application.showIssueNavigatorAtStartup"${app.showIssueNavigatorAtStartup ? " checked" : ""} data-user-pref-field="application.showIssueNavigatorAtStartup"> ${esc(t(locale, "Show the Issue Navigator Dialog at Startup", "نمایش پنجرهٔ مسئله‌یاب در شروع"))}</label>
+      <label class="cp-dialog-check"><input type="checkbox" name="userPrefs.application.showWelcomeAtStartup"${app.showWelcomeAtStartup ? " checked" : ""} data-user-pref-field="application.showWelcomeAtStartup"> ${esc(t(locale, "Show the Welcome Dialog at Startup", "نمایش پنجرهٔ خوشآمد در شروع"))}</label>
+      <p class="cp-dialog-note">${esc(t(
+        locale,
+        "The choice is applied by the next boot of this account, and a link that names a module outright still opens that module: a bookmark is asked for in this tab, the preference in every tab. Turning either dialog box on opens it after the window is drawn, so the project is on screen behind it.",
+        "این انتخاب در شروع بعدی همین حساب اعمال می‌شود، و پیوندی که مستقیم نام پنجره را دارد همان پنجره را می‌گشاید: نشانی برای همین تب است و ترجیح برای همهٔ تب‌ها. با روشن‌کردن هر یک از دو پنجره، پس از رسم شدن پنجرهٔ کاری باز می‌شود، پس پروژه پشت آن روی صفحه است.",
+      ))}</p>
+    </div>`;
+}
+
+/**
+ * One line per reason the dialog refused to store (ADM-004o). The codes are the ones
+ * `parseUserPreferencesForm` reports; the panel shows them where the field that caused them is, and
+ * `SECRET_FIELD_REFUSED` is phrased so a person who has just been told "no" can see why.
+ */
+export function userPreferenceNoticeText(locale: string, codes: readonly string[]): string {
+  const labels: Record<string, readonly [string, string]> = {
+    MAIL_PROTOCOL_INVALID: ["The mail protocol is not one this build offers.", "قرارداد رایانامه از آنِ این نسخه نیست."],
+    MAIL_SECURITY_INVALID: ["The security protocol is not one this build offers.", "پروتکل امنیت از آنِ این نسخه نیست."],
+    MAIL_HOST_REQUIRED: ["An SMTP profile needs an outgoing mail server.", "نمایهٔ SMTP به سرور رایانامهٔ خروجی نیاز دارد."],
+    MAIL_HOST_INVALID: ["The outgoing mail server is not a host name or address.", "سرور رایانامهٔ خروجی نام میزبان یا نشانی نیست."],
+    MAIL_PORT_REQUIRED: ["The SMTP Port field is mandatory once a server is named.", "پس از نام‌بردن سرور، شانهٔ SMTP اجباری است."],
+    MAIL_PORT_INVALID: ["The SMTP port is not a number between 1 and 65535.", "شانهٔ SMTP عددی میان ۱ تا ۶۵۵۳۵ نیست."],
+    MAIL_RETURN_ADDRESS_INVALID: ["The user email address is not an address.", "نشانی رایانامهٔ کاربر، نشانی نیست."],
+    STARTUP_WINDOW_INVALID: ["The startup window names a window this build does not have.", "پنجرهٔ شروع پنجره‌ای را نام می‌برد که در این نسخه نیست."],
+  };
+  const secret = codes.filter((code) => code.startsWith("SECRET_FIELD_REFUSED"));
+  const rest = codes.filter((code) => !code.startsWith("SECRET_FIELD_REFUSED"));
+  const lines: string[] = [];
+  if (secret.length) {
+    lines.push(t(
+      locale,
+      "Nothing was stored: a mail password is not a preference this product keeps, so no field of this dialog accepts one.",
+      "چیزی ذخیره نشد: رمز رایانامه ترجیحی نیست که این محصول نگه دارد، پس هیچ فیلد این پنجره آن را نمی‌پذیرد.",
+    ));
+  }
+  for (const code of rest) {
+    const label = labels[code];
+    lines.push(label ? t(locale, label[0], label[1]) : code);
+  }
+  return lines.join(" ");
+}
+
+/**
  * Edit > User Preferences, Time Units / Dates / Currency tabs (Help v26 pages
  * 108-112 and the dialog reference on pages 574, 694 and 695). The controls are
  * the reference's controls with the reference's names; the Example and Sample
@@ -1140,6 +1343,9 @@ function formatsEditor(optionsInput: DialogOptions): string {
   const factors = timeFactorsFromCalendar(optionsInput.calendarFactors ?? null);
   const samples = preferenceSamples(formats, factors, mode, PREFERENCE_EXAMPLES);
   const calendarName = mode === "jalali" ? t(locale, "Jalali", "شمسی") : t(locale, "Gregorian", "میلادی");
+  // The three ADM-004o tabs read one record: an account that never opened the dialog gets the shipped
+  // defaults, which are "no server named, no wizard marked, boot as it has been".
+  const userPrefs = optionsInput.userPreferences ?? DEFAULT_USER_PREFERENCES;
   const noBaseNote = t(
     locale,
     "The percentage form needs the Hours per Time Period declared by the assigned calendar; this calendar declares none, so no percentage is shown.",
@@ -1219,8 +1425,11 @@ function formatsEditor(optionsInput: DialogOptions): string {
         "CUBI برای هر رکورد هزینه فقط یک مبلغ ذخیره می‌کند و جدول نرخ تبدیل ندارد؛ بنابراین ارز نمایش فقط برچسب و گردکردن است، نه تبدیل.",
       ))}</p>
     </fieldset>
+    ${userPreferencesMailBlock(locale, userPrefs)}
+    ${userPreferencesAssistanceBlock(locale, userPrefs)}
     <fieldset class="cp-dialog-group" data-preference-tab="application">
       <legend>${esc(t(locale, "Application", "برنامه"))}</legend>
+      ${userPreferencesStartupBlock(locale, userPrefs)}
       <div class="cp-dialog-subgroup">
         <h4>${esc(t(locale, "Specify how to display code values", "مشخص کنید مقدار کد چگونه نمایش داده شود"))}</h4>
         <div class="cp-dialog-radios" role="radiogroup" aria-label="${esc(t(locale, "Code display", "نمایش کد"))}">
@@ -1234,8 +1443,8 @@ function formatsEditor(optionsInput: DialogOptions): string {
       ))}</p>
       <p class="cp-dialog-note">${esc(t(
         locale,
-        "Startup Window, Job Alert Polling and the financial-period columns are not offered: this deployment stores no job-alert queue, no period totals and opens the schedule directly, so a control for them would change nothing.",
-        "پنجرهٔ شروع، هشدار کار و ستون‌های دورهٔ مالی ارائه نمی‌شوند: این استقرار صف هشدار کار و جمع دورهٔ مالی ندارد و زمان‌بندی را مستقیم باز می‌کند، بنابراین کنترل آن‌ها هیچ تغییری ایجاد نمی‌کند.",
+        "Job Alert Polling and the financial-period columns are not offered: this deployment stores no job-alert queue and no period totals, so a control for them would change nothing. The Startup Window section above is offered because the window a boot opens is decided here.",
+        "هشدار کار و ستون‌های دورهٔ مالی ارائه نمی‌شوند: این استقرار صف هشدار کار و جمع دورهٔ مالی ندارد، بنابراین کنترل آن‌ها هیچ تغییری ایجاد نمی‌کند. بخش پنجرهٔ شروع بالا ارائه می‌شود، چون پنجره‌ای که شروع باز می‌کند همین‌جا تعیین می‌شود.",
       ))}</p>
     </fieldset>
     <fieldset class="cp-dialog-group" data-preference-tab="resource-analysis">
@@ -1334,6 +1543,46 @@ export function syncPreferenceSamples(dialog: HTMLElement): void {
   set("currency", samples.currency);
   const note = dialog.querySelector<HTMLElement>("[data-preference-note='unitsTime']");
   if (note) note.hidden = samples.unitsTime !== null;
+  syncUserPreferencePanels(dialog, form);
+}
+
+/**
+ * Brings the Email and Application panels in line with the controls as they stand (ADM-004o).
+ *
+ * Three things are live, and each of them is a rule the reference states rather than a courtesy:
+ * a protocol that names no server cannot carry a host, a port or a user name, so those fields are
+ * disabled and cleared instead of staying editable behind a claim (engineering:30948 makes the port
+ * mandatory *of an SMTP profile*); the port's placeholder follows the Security value, since SSL and
+ * STARTTLS live on different ports and the list would otherwise be decoration; and the two read-outs
+ * say what OK would store, so a half-typed profile is visible as one before it is saved.
+ */
+export function syncUserPreferencePanels(dialog: HTMLElement, form: HTMLFormElement): void {
+  const field = <T extends HTMLElement>(name: string): T | null =>
+    dialog.querySelector<T>(`[data-user-pref-field='${name}']`);
+  const protocol = field<HTMLSelectElement>("mail.protocol");
+  if (!protocol) return;
+  const serverless = protocol.value === "none";
+  for (const name of ["mail.host", "mail.port", "mail.userName"]) {
+    const input = field<HTMLInputElement>(name);
+    if (!input) continue;
+    input.disabled = serverless;
+    if (serverless) input.value = "";
+  }
+  const security = field<HTMLSelectElement>("mail.security");
+  const port = field<HTMLInputElement>("mail.port");
+  if (security && port) port.placeholder = String(MAIL_SECURITY_PORTS[security.value as MailSecurity] ?? "");
+  const readout = parseUserPreferencesForm(new FormData(form)).preferences;
+  const summary = mailReadout(readout);
+  const set = (key: string, value: string): void => {
+    const output = dialog.querySelector<HTMLElement>(`[data-user-pref-readout='${key}']`);
+    if (output) output.textContent = value || "—";
+  };
+  set("server", summary.server);
+  set("returns", summary.returns);
+  // A refusal the user has just edited away stops being true the moment the field moves, so the
+  // status line goes with it. The submit path writes it after this, never before.
+  const notice = dialog.querySelector<HTMLElement>("[data-user-pref-notice]");
+  if (notice) notice.textContent = "";
 }
 
 function parseCalendarFactors(editor: HTMLElement): CalendarFactorSet | null {
@@ -3801,6 +4050,131 @@ export function selectPortfolioDialogMarkup(optionsInput: DialogOptions): string
   );
 }
 
+/**
+ * The Welcome dialog Help describes at engineering:37562-37578, drawn with CUBI's own surfaces.
+ *
+ * Help's four controls each have exactly one real equivalent in this module, and the dialog says so
+ * rather than dressing a no-op in Help's labels:
+ * - "Select Project Portfolio … Click Select" (:37564-37566) is File > Select Project Portfolio, so
+ *   the row shows the session's stored choice and Select opens that dialog - the same read, the same
+ *   write, no second portfolio list typed here.
+ * - "Create New: Starts the Create a New Project wizard" (:37567-37570). CUBI has one project
+ *   creation form and it is the one the projects page renders (main.ts appendCreateProjectForm,
+ *   shown for the selecting and empty bootstrap states). There is no second creation form inside a
+ *   workspace dialog, so this button hands the user to the page that has it instead of claiming a
+ *   wizard this build does not own.
+ * - "Open Existing: Displays the Open Project dialog box … only projects that are included in the
+ *   currently selected portfolio" (:37571-37573). The host passes the portfolio-narrowed register,
+ *   so the list is the server's projects rather than a typed array, and picking a row runs the same
+ *   canonical open the project tab strip and File > Recent Projects run.
+ * - "Open Last … disabled if the current portfolio does not contain any projects that you opened
+ *   last" (:37574). The recent register is browser-local and already re-checked against the
+ *   projects this account can open, so an empty list really does disable the button.
+ * - "Do not show this window again" (:37575-37578) writes one field of the account's own User
+ *   Preferences record, and the note repeats Help's own way back.
+ */
+export function welcomeDialogMarkup(optionsInput: DialogOptions): string {
+  const { locale } = optionsInput;
+  const selection = optionsInput.portfolio?.selection ?? null;
+  const projects = optionsInput.welcomeProjects ?? [];
+  const recent = optionsInput.recentProjects ?? [];
+  const portfolioLine = selection
+    ? t(
+        locale,
+        `${portfolioLabel(selection, selection.current)} (${selection.currentProjectCount} of ${selection.totalProjectCount} project(s) readable)`,
+        `${portfolioLabel(selection, selection.current)} (${selection.currentProjectCount} از ${selection.totalProjectCount} پروژهٔ قابل‌خواندن)`,
+      )
+    : t(locale, "The session's portfolio has not been read yet.", "پورتفوی نشست هنوز خوانده نشده است.");
+  const projectRows = projects
+    .map((project) => `<option value="${esc(project.id)}">${esc(project.name)}</option>`)
+    .join("");
+  const body = `<fieldset class="cp-dialog-group" data-welcome-group="portfolio">
+      <legend>${esc(t(locale, "Select Project Portfolio", "انتخاب پورتفوی پروژه"))}</legend>
+      <p class="cp-dialog-row" data-welcome-portfolio>${esc(portfolioLine)}</p>
+      <button type="submit" name="welcomeAction" value="portfolio" data-welcome-portfolio-button${
+        selection ? "" : ' disabled aria-disabled="true"'
+      }>${esc(t(locale, "Select…", "انتخاب…"))}</button>
+      <p class="cp-dialog-note">${esc(t(
+        locale,
+        "Selecting a portfolio closes the projects this browser has open and narrows the list below to that portfolio (Help pages.txt:2853-2862).",
+        "انتخاب یک پورتفوی، پروژه‌های باز این مرورگر را می‌بندد و فهرست زیر را به همان پورتفوی محدود می‌کند (Help pages.txt:2853-2862).",
+      ))}</p>
+    </fieldset>
+    <fieldset class="cp-dialog-group" data-welcome-group="open">
+      <legend>${esc(t(locale, "Open Existing", "باز کردن موجود"))}</legend>
+      ${projects.length
+        ? `<label class="cp-dialog-row"><span>${esc(t(locale, "Project", "پروژه"))}</span>
+            <select name="welcomeProject" data-welcome-project-select>${projectRows}</select>
+          </label>
+          <button type="submit" class="cp-dialog-primary" name="welcomeAction" value="open" data-welcome-open>${
+            esc(t(locale, "Open Project", "باز کردن پروژه"))}</button>`
+        : `<p class="cp-dialog-note" data-welcome-no-projects>${esc(t(
+            locale,
+            "The portfolio this account can read holds no project besides the one that is open, so there is nothing to list here.",
+            "پورتفوی قابل‌خواندن این حساب جز پروژهٔ باز، پروژهٔ دیگری ندارد؛ بنابراین فهرستی اینجا نیست.",
+          ))}</p>`}
+      <button type="submit" name="welcomeAction" value="last" data-welcome-last${
+        recent.length ? "" : ' disabled aria-disabled="true"'
+      }>${esc(t(locale, "Open Last", "باز کردن آخرین"))}</button>
+      <button type="submit" name="welcomeAction" value="create" data-welcome-create>${esc(
+        t(locale, "Create New", "ایجاد جدید"),
+      )}</button>
+      <p class="cp-dialog-note">${esc(t(
+        locale,
+        recent.length
+          ? `Open Last opens ${recent[0].name}, the project this browser opened most recently.`
+          : "Open Last is disabled: no project this account can open has been used in this browser yet.",
+        recent.length
+          ? `«باز کردن آخرین» ${recent[0].name} را باز می‌کند؛ آخرین پروژه‌ای که این مرورگر استفاده کرده است.`
+          : "«باز کردن آخرین» غیرفعال است: هنوز هیچ پروژهٔ قابل‌دسترس این حساب در این مرورگر باز نشده است.",
+      ))}</p>
+      <p class="cp-dialog-note">${esc(t(
+        locale,
+        "Create New goes to the projects page, which holds CUBI's one project creation form; the workspace never grows a second form for it.",
+        "«ایجاد جدید» به صفحهٔ پروژه‌ها می‌رود؛ فرم ساخت پروژهٔ CUBI همان‌جاست و محیط کار هرگز فرم دومی برایش نمی‌سازد.",
+      ))}</p>
+    </fieldset>
+    <fieldset class="cp-dialog-group" data-welcome-group="startup">
+      <legend>${esc(t(locale, "At Startup", "در شروع"))}</legend>
+      <label class="cp-dialog-check"><input type="checkbox" name="welcomeDontShow" value="on" data-welcome-dont-show> ${
+        esc(t(locale, "Do not show this window again", "این پنجره را دیگر نشان نده"))}</label>
+      <p class="cp-dialog-note">${esc(t(
+        locale,
+        "Marking it stores one field of Edit > User Preferences > Application, which is also where the box is marked again.",
+        "علامت‌زدن آن فقط یک فیلد در Edit > User Preferences > Application ذخیره می‌کند و همان‌جا دوباره علامت زده می‌شود.",
+      ))}</p>
+    </fieldset>`;
+  const footer = `<div class="cp-dialog-buttons">
+      <button type="submit" name="welcomeAction" value="close" data-welcome-close>${
+        esc(t(locale, "Close", "بستن"))}</button>
+      <button type="button" data-dialog-help title="${esc(t(locale, "Keyboard help", "راهنمای کلیدها"))}">${esc(
+        t(locale, "Help", "راهنما"),
+      )}</button>
+    </div>`;
+  return shell(locale, "welcome", t(locale, "Welcome", "خوشآمد"), body, false, footer);
+}
+
+/**
+ * What the Welcome dialog's pressed button asked for. The action comes from the submitter, not from
+ * a tab or a radio, because Help's dialog has no OK: each of its four buttons does its own thing.
+ * A project id is only returned when the form actually names one of the rows the dialog was given,
+ * which the host checks against the same list it rendered.
+ */
+export function readWelcomeDialog(data: FormData): {
+  action: "portfolio" | "open" | "last" | "create" | "close";
+  projectId: string;
+  dontShow: boolean;
+} {
+  const pressed = String(data.get("welcomeAction") ?? "close");
+  const action: "portfolio" | "open" | "last" | "create" | "close" =
+    pressed === "portfolio" || pressed === "open" || pressed === "last" || pressed === "create" ? pressed : "close";
+  return {
+    action,
+    projectId: String(data.get("welcomeProject") ?? "").trim(),
+    dontShow: data.get("welcomeDontShow") === "on",
+  };
+}
+
 export function renderLayoutDialogs(optionsInput: DialogOptions): string {
   const { locale, layout } = optionsInput;
   const sortColumns = optionsInput.sortColumns.some((column) => column.id === "wbs")
@@ -4162,6 +4536,7 @@ export function renderLayoutDialogs(optionsInput: DialogOptions): string {
     publishActivityLayoutsDialogMarkup(optionsInput),
     publishTrackingLayoutsDialogMarkup(optionsInput),
     selectPortfolioDialogMarkup(optionsInput),
+    welcomeDialogMarkup(optionsInput),
     chartBoxTemplateDialogMarkup(optionsInput),
   ].join("");
 }

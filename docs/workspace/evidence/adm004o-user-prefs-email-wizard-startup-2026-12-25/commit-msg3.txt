@@ -1,0 +1,41 @@
+docs(qa): book ADM-004o from run 51713107562 and move its three help-topic rows
+
+The served walk is green on d192c9710: 6 scenarios, 6 pass / 0 fail, 0 exceptions,
+0 consoleErrors, 0 apiFailures, prefWrites 0, gitHead == testedCodeSha, on Actions run
+51713107562. This commit books that artifact and nothing else - no product code moves.
+
+The E2E ledger row is written by scenario-register-row-sync.mjs --apply (dry pass, then
+the control's 9 planted falsifications, then the apply), so the row traces to a downloaded
+report rather than to a typed number: VERIFIED 6+0-6 on run 51713107562. Help-topic rows
+move on the same evidence: 113 "Enter email settings" GAP -> PARTIAL (three groups, the
+protocol/port/security rules, per-account persistence and the read-out are witnessed; no
+credential ships and no transport exists, which the walk proves by planting the input),
+114 "Set wizard options" GAP -> MATCH, 116 "Set startup options" GAP -> MATCH. Over 192
+scored rows the register goes GAP 44 -> 41, PARTIAL 90 -> 91, MATCH 56 -> 58, and the
+coverage ledger is regenerated to agree (3 topic lines; the summary document did not move).
+line5-closure-census gains the pin "adm004o-user-prefs-email-wizard-startup-v26": "6", so a
+re-run that loses a leg turns the census red instead of leaving a VERIFIED unguarded, and
+register-run-claims.json is refreshed additively (123 -> 124 runs, no existing entry
+changed) so the row's own citation resolves: --check and --control both exit 0.
+
+Section 2.1 of the acceptance matrix gains the ADM-004o row and the decision register gains
+D-723, which records the three dispatches rather than only the last: an invented payload
+count asserted with the wrong predicate, a wire census promised empty when an accepted
+preference press legitimately publishes the shared activity layout, and a window tab reached
+for instead of a window opened. D-723 also names what the unit deliberately leaves standing -
+whether a personal preference press should move a shared project presentation at all, and
+row 113's ceiling, which is a missing mail transport rather than a missing field.
+
+Two defects in the booking prose came from the instrument, not from the product. The matrix
+row cited "engineering-v26 pages.txt:30933-30955", a basename this checkout holds six times,
+so the sentence could not be resolved at all; and row 116's bare ":1289-1290" continued the
+file named before it - the 555-line preferences module - where the checkboxes are rendered in
+workspace-dialogs.ts. Both are qualified now, and pin_booked_cites.py reads the added lines of
+the four booked documents through pin_cites' own resolver: 20 code cites and 2 doc cites
+span-checked, 17 bare spans continuing the nearest preceding cite, 0 unresolved.
+
+Gates on this tree: harness-selectors 59/59, witness-teardown 14/14,
+workspace-preference-live-wiring 6/6, workspace-user-preferences 17/17,
+workspace-create-wizard 13/13, line5-closure-census GREEN, build-help-coverage-matrix --check
+clean, register-run-claims --check and --control exit 0, pin_cites ok with its selftest
+firing, and the five booking guard test files (56 tests) pass.

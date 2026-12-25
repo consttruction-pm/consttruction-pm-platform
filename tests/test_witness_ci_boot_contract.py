@@ -118,6 +118,11 @@ CI_CERTIFIABLE = [
     # keeps covering it, and paired with the order rule this unit added to apps/web/e2e/harness-selectors.test.mjs:
     # a harness may not wait on a guarded route before it authenticates.
     "edit-replace-v26",
+    # ADM-004o (line 1): the user-tier walk whose register row is booked from a CI artifact. The four rules
+    # are what make that artifact certifiable rather than decorative: the harness boots its own preview
+    # through witness-boot.mjs, stamps the field the verdict step reads, and writes its report under its own
+    # stem, so violations() measures empty for it here.
+    "adm004o-user-prefs-email-wizard-startup-v26",
 ]
 
 OWN_PREVIEW = re.compile(r"ensurePreview\(|startManagedRuntime")
