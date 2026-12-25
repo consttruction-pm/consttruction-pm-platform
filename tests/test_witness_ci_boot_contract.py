@@ -123,6 +123,12 @@ CI_CERTIFIABLE = [
     # through witness-boot.mjs, stamps the field the verdict step reads, and writes its report under its own
     # stem, so violations() measures empty for it here.
     "adm004o-user-prefs-email-wizard-startup-v26",
+    # HS-024 (E2E row 100): the visual-acceptance walk always owned its boot and stamped its report, so
+    # violations() measures empty for it here; what made its CI leg uncitable was that a failing cell unwound
+    # the whole loop, so a red walk published *fewer* scenarios instead of a failed one. With the per-cell
+    # try/catch and the recorded status, the six viewport/locale pairs are the scenario list the verdict step
+    # reads, and the row can be booked off a CI artifact rather than an isolated exit code.
+    "workspace-visual-acceptance-v26",
 ]
 
 OWN_PREVIEW = re.compile(r"ensurePreview\(|startManagedRuntime")

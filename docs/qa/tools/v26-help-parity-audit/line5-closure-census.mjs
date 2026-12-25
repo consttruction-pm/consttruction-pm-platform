@@ -180,13 +180,25 @@ const EXPECT = {
       // tab the walk had never opened. A re-run that loses a leg turns this file red instead of leaving the
       // ledger's VERIFIED unguarded.
       "adm004o-user-prefs-email-wizard-startup-v26": "6",
+      // HS-024 (row 100): the register's last row that carried no scenario triple at all. `workspace-visual-acceptance-v26`
+      // sat VERIFIED on `isolated-log` with a "single-scenario spec" note while its walk iterated three viewports
+      // times the en/fa pair; the artifact could not have said otherwise because a failing cell unwound the whole
+      // loop. With each cell recorded and sealed as a scenario, the walk's first CI witness (run 51740478370 on
+      // 9bcb54858) stamped six, and the re-certification on the merged head (run 51756826471 on 32474582f) is the
+      // booking the row carries. This pin is that count: a walk that loses a viewport, or never renders the fa
+      // half, goes red here instead of re-earning a booking nothing can re-open. `zeroScenario` is empty for the
+      // first time, so no row can be booked from prose again without the census naming it.
+      "workspace-visual-acceptance-v26": "6",
     },
 // HS-024: the row's PARTIAL is a decision, so its status stays PARTIAL, but its citation now follows the
 // sync's own booking - run 51735996078 on 287c8796e (a main ancestor), 15 pass / 0 fail, written back by
 // scenario-register-row-sync.mjs --apply, and the row's note carries the scope hold. Same rule as every
 // pin here: a re-run that loses a leg turns this file red instead of leaving an unguarded claim.
     partial: { "monitor-thresholds-v26": "github-actions run 51735996078 (line5-browser-witness)" },
-    zeroScenario: ["workspace-visual-acceptance-v26"],
+    // HS-024: empty for the first time. Every witnessed row in the register is now scored from an artifact
+    // that states its own scenarios, so a future zero-scenario booking is a finding here rather than an
+    // expected shape - the class this file used to excuse has nothing left to excuse.
+    zeroScenario: [],
     columns: 11,
   },
 };
@@ -320,7 +332,7 @@ function census(t) {
 
 const tables = load();
 if (CONTROL) {
-  // Seven falsifications, each aimed at one class of claim above. A census that accepts any of them would print a
+  // Eight falsifications, each aimed at one class of claim above. A census that accepts any of them would print a
   // closure it did not measure.
   const mutants = [
     ["blanked_keyboard_status", (t) => { t.keyboard.rows[0][t.keyboard.header.indexOf("status")] = ""; }],
@@ -343,6 +355,15 @@ if (CONTROL) {
     ["triple_disagrees_with_counters", (t) => {
       const r = t.register.rows.find((x) => x[0] === "context-menus-v26");
       r[4] = "94+0-94";
+    }],
+    ["visual_row_loses_a_cell", (t) => {
+      // HS-024 (row 100): the shape that made this row uncitable was a walk that published fewer scenarios
+      // rather than a failed one, so the pin has to refuse a five-cell booking exactly as loudly as it refuses
+      // a zero-cell one - the dropped viewport and the unwound loop are the same finding to a reader.
+      const r = t.register.rows.find((x) => x[0] === "workspace-visual-acceptance-v26");
+      r[2] = "5";
+      r[3] = "0";
+      r[4] = "5+0-5";
     }],
     ["row_falls_back_to_a_zero_scenario_booking", (t) => {
       // HS-023 (row 99): the shape this unit retired. `activity-details-behavior-v26` spent three weeks VERIFIED at

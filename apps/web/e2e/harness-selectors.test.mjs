@@ -2801,3 +2801,156 @@ test("row 99's details witness keeps the shipped seventeen tabs, its own leg cou
     throw new Error("the attribute scan cannot see a selector the served tree never defines");
   }
 });
+
+const visualWitnessPath = join(webRoot, "e2e", "workspace-visual-acceptance-v26.mjs");
+const visualWitness = readFileSync(visualWitnessPath, "utf8").replace(/\r\n/g, "\n");
+const visualBootSource = readFileSync(join(repoRoot, "tests", "test_witness_ci_boot_contract.py"), "utf8").replace(/\r\n/g, "\n");
+const visualCensusSource = readFileSync(join(repoRoot, "docs", "qa", "tools", "v26-help-parity-audit", "line5-closure-census.mjs"), "utf8").replace(/\r\n/g, "\n");
+
+/**
+ * A retired claim may survive in a note only as the sync tool's own provenance carry - `Previously: <old
+ * prose>` - and never as something the ledger asserts. Anything before the phrase that is not that marker
+ * means the row is being described by prose the scoring instrument did not retire.
+ */
+const staleClaimAsserted = (note, phrase) => {
+  const at = note.indexOf(phrase);
+  return at >= 0 && !note.slice(0, at).endsWith("Previously: ");
+};
+
+/**
+ * Row 100's guard. The ledger's last `0+0-0` booking was `workspace-visual-acceptance-v26`: VERIFIED,
+ * counters 0/0, evidence `isolated-log`, note "single-scenario spec, isolated exit code 0 on a fresh
+ * --reset database" - prose describing a different harness than the one in the tree, whose walk is six
+ * viewport/locale cells of 20 layout assertions each. Row 100 scores the row from a CI artifact and
+ * repairs the reason the artifact could never have said anything: a failing cell used to unwind the whole
+ * walk, so a red run reported fewer scenarios - every remaining cell carrying an unconditional "pass" -
+ * instead of one failed scenario with a message. This test is what keeps that contract from rotting: the
+ * cell grid is the scenario count, the ledger books that count, the harness is still under the four boot
+ * rules, the census has no zero-scenario row left to excuse, and the walk's selectors still exist.
+ */
+test("row 100's visual walk keeps six stamped cells, its boot-contract membership, and its booked triple", () => {
+  // The grid half. Three viewports times the en/fa pair is the only honest scenario count for this file,
+  // because a cell - not an assertion - is what the artifact stamps.
+  const viewports = [...visualWitness.matchAll(/\{ width: (\d+), height: (\d+) \}/g)].map((m) => `${m[1]}x${m[2]}`);
+  if (viewports.length !== 3) throw new Error(`the walk iterates ${viewports.length} viewports, not the three row 100 books (${viewports.join(", ")})`);
+  if (!/for \(const locale of \["en", "fa"\]\)/.test(visualWitness)) {
+    throw new Error("the walk no longer iterates the en/fa pair, so the booked cell count is wrong");
+  }
+  const cells = viewports.length * 2;
+
+  // The instruments the row is booked with. `seal()` has to derive each scenario's status from the cell,
+  // and the tail has to fail the harness when a cell failed - otherwise a red walk is a shorter green one.
+  const required = [
+    'cells.push({ viewport, locale, status: "pass", initial, dialog, afterResize });',
+    'cells.push({ viewport, locale, status: "pass", initial, dialog, afterResize, windowSwitch: { reports, restored } });',
+    'cells.push({ viewport, locale, status: "fail", error: String(cellError?.message ?? cellError ?? "unknown") });',
+    'status: cell.status === "fail" ? "fail" : "pass",',
+    'const failedCells = cells.filter((cell) => cell.status === "fail");',
+    "assert(failedCells.length === 0,",
+    "report.summary = { passed:",
+    'seal(cells.some((cell) => cell.status === "fail") ? "failed" : "harness-error");',
+    'writeFileSync(join(outDir, "workspace-visual-acceptance-v26.json"), json);',
+    "const testedCodeSha = process.env.CUBI_TESTED_CODE_SHA || gitHead();",
+    "startManagedRuntime",
+  ];
+  const missingIn = (source) => required.filter((entry) => !source.includes(entry));
+  const missing = missingIn(visualWitness);
+  if (missing.length) {
+    throw new Error(`the visual walk no longer carries the instruments row 100 books it with:\n${missing.join("\n")}`);
+  }
+
+  // The harness is only a CI witness while the boot contract covers it: it must stay in CI_CERTIFIABLE,
+  // inside that array's own text, so a removal cannot hide behind an unrelated edit elsewhere in the file.
+  const listAt = visualBootSource.indexOf("CI_CERTIFIABLE = [");
+  if (listAt < 0) throw new Error("the boot contract no longer declares CI_CERTIFIABLE");
+  const listBody = visualBootSource.slice(listAt, visualBootSource.indexOf("\n]", listAt));
+  if (!listBody.includes('"workspace-visual-acceptance-v26"')) {
+    throw new Error("the visual walk left CI_CERTIFIABLE, so its CI leg is not certifiable under the four boot rules");
+  }
+
+  // The census half: row 100 is the retirement of the last zero-scenario booking, so the census must pin
+  // the row at the cell count and excuse none - an empty zeroScenario is the whole point of the unit.
+  if (!new RegExp(`"workspace-visual-acceptance-v26": "${cells}"`).test(visualCensusSource)) {
+    throw new Error(`the closure census does not pin this row at ${cells} verified scenarios`);
+  }
+  if (!/zeroScenario:\s*\[\s*\]/.test(visualCensusSource)) {
+    throw new Error("the census still carries a zero-scenario exemption, which is the class row 100 retired");
+  }
+
+  // The register half, read from the ledger rather than from this file's comment.
+  const row = (suiteRegisterSource.split("\n").find((line) => line.startsWith("workspace-visual-acceptance-v26\t")) || "").split("\t");
+  if (row.length !== 11) throw new Error(`the register row this witness books is missing or malformed (${row.length} columns)`);
+  if (row[1] !== "VERIFIED") throw new Error(`the register calls this row ${row[1]}, not VERIFIED`);
+  if (row[4] !== `${cells}+0-${cells}`) {
+    throw new Error(`the ledger books "${row[4]}" while the walk iterates ${cells} cells - a zero-scenario triple is exactly what row 100 retired`);
+  }
+  if (row[2] !== String(cells) || row[3] !== "0") {
+    throw new Error(`the ledger counters ${row[2]}/${row[3]} disagree with the walk's own ${cells} cells`);
+  }
+  if (!/^github-actions run \d+ \(line5-browser-witness\)$/.test(row[5])) {
+    throw new Error(`the row's evidence '${row[5]}' is not a CI witness artifact`);
+  }
+  if (!/witnessed in CI on \w{9}: \d+ scenarios, \d+ pass \/ \d+ fail/.test(row[9])) {
+    throw new Error("the note does not carry the CI witness claim this row is booked with");
+  }
+  // The retired prose may survive only where the scoring instrument puts it: as a `Previously:` carry, not as an
+  // assertion. Refusing the phrase outright would refuse the sync's own provenance clause.
+  if (staleClaimAsserted(row[9], "single-scenario spec")) {
+    throw new Error("the note asserts this walk is a single-scenario spec instead of carrying the retired claim after `Previously:`");
+  }
+  // A re-booking pushes the original claim a level deeper than the carry can show, and the sync replaces the
+  // dropped tail with its collapse marker (`scenario-register-row-sync.mjs:477`). So the ledger proves the
+  // retirement either by carrying the retired phrase itself or by carrying that marker - never by dropping the
+  // story, which is how this row reached `0+0-0` prose in the first place.
+  const carriesRetirement = (note) =>
+    (note.match(/Previously: /g) || []).length === 1 &&
+    (/single-scenario spec/.test(note) || note.includes("(older notes: the history of this file)"));
+  if (!carriesRetirement(row[9])) {
+    throw new Error("the ledger row no longer carries the retired claim - neither `Previously: single-scenario spec` nor the sync's collapse marker - so this rule reads on nothing");
+  }
+  // The provenance rule is not vacuous: removing the `Previously:` marker has to break the carry, and the
+  // retired phrase written as the row's own claim has to read as an assertion.
+  if (carriesRetirement(row[9].replace("Previously: ", ""))) {
+    throw new Error("the note provenance control no longer distinguishes an asserted claim from a carried one");
+  }
+  if (!staleClaimAsserted("a single-scenario spec", "single-scenario spec")) {
+    throw new Error("the stale-claim rule stopped reading a bare retired phrase as an assertion");
+  }
+
+  // Every selector the walk types must exist in the served tree.
+  const used = witnessAttributes(visualWitness);
+  if (used.length < 20) throw new Error(`attribute scan looks broken: ${used.length} attributes in a six-cell layout walk`);
+  const dead = used.filter((item) => !deleteLiveAttrs.has(item.attr));
+  if (dead.length) {
+    throw new Error(
+      `${dead.length} visual-walk selector(s) match no data-attribute in the served tree:\n` +
+        dead.map((d) => `  e2e/workspace-visual-acceptance-v26.mjs:${d.line}  [data-${d.attr}]  ${d.text.slice(0, 90)}`).join("\n"),
+    );
+  }
+  for (const attr of ["details-splitter", "p6-columns-dialog", "reports-page", "gantt-activity-id"]) {
+    if (!used.some((item) => item.attr === attr)) {
+      throw new Error(`the visual walk no longer types [data-${attr}], so this guard would pass on a different walk`);
+    }
+  }
+
+  // Negative control one: a walk that pushes only passing cells is the shape row 100 repaired, so removing
+  // the failure push has to redden this guard rather than stay green.
+  const noFailureCell = visualWitness.replace('cells.push({ viewport, locale, status: "fail", error: String(cellError?.message ?? cellError ?? "unknown") });', "void cellError;");
+  if (noFailureCell === visualWitness) throw new Error("the per-cell failure mutation control no longer matches the walk, so this guard proves nothing");
+  if (!missingIn(noFailureCell).length) throw new Error("a walk that drops its failing cell still passes this guard");
+  // Negative control two: a seal that stamps every scenario "pass" whatever the cell recorded is the other
+  // half of the same defect, and it has to be caught too rather than by the cell push alone.
+  const unconditionalSeal = visualWitness.replace('status: cell.status === "fail" ? "fail" : "pass",', 'status: "pass",');
+  if (unconditionalSeal === visualWitness) throw new Error("the seal-status mutation control no longer matches the walk");
+  if (!missingIn(unconditionalSeal).length) throw new Error("a walk that stamps every scenario pass still passes this guard");
+  // Negative control three: an unreadable verdict status is a certificate the verdict step cannot open.
+  const unreadableSeal = visualWitness.replace('seal(cells.some((cell) => cell.status === "fail") ? "failed" : "harness-error");', 'seal("harness-error");');
+  if (unreadableSeal === visualWitness) throw new Error("the verdict-status mutation control no longer matches the walk");
+  if (!missingIn(unreadableSeal).length) throw new Error("a walk that seals only harness-error still passes this guard");
+  // Negative control four: a selector the shell has never painted must read as dead, not as a passing scan.
+  const invented = visualWitness.replace('"[data-details-splitter]"', '"[data-details-splitter-missing]"');
+  if (invented === visualWitness) throw new Error("the selector mutation control no longer matches the walk");
+  if (!witnessAttributes(invented).some((item) => item.attr === "details-splitter-missing" && !deleteLiveAttrs.has(item.attr))) {
+    throw new Error("the attribute scan cannot see a selector the served tree never defines");
+  }
+});
