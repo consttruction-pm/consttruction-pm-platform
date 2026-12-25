@@ -1,0 +1,17 @@
+$ py -3 -u pin_booked_cites.py
+77 booked line(s) over 4 passages: 20 code cite(s) and 2 located doc/corpus cite(s) span-checked, 0 corpus basename(s) held in several copies, 17 bare span(s) continuing the nearest preceding cite, 0 bare number(s) left unchecked
+BOOKED-CITES ok
+EXIT=0
+
+$ py -3 -u pin_booked_cites.py --selftest
+LOCATOR CUBI_V26_HELP_DECISION_REGISTER.md refused: expected exactly one D-723 entry, found 0
+LOCATOR v26-window-traceability-and-acceptance-matrix.md refused: expected exactly one ADM-004o matrix row, found 2
+LOCATOR help-topic-verdicts.tsv    refused: expected three booked verdict rows, found 2
+LOCATOR line5-closure-census.mjs   refused: expected one ADM-004o census pin, found 0
+CHECK   nonexistent file           refused: planted nonexistent file -> workspace-teleportation.ts:40-44: absent
+CHECK   span past end              refused: planted span past end -> apps/web/src/workspace-user-preferences.ts:99999 
+CHECK   blank-line span            refused: planted blank-line span -> apps/web/src/workspace-user-preferences.ts:9-9 
+CHECK   bare continuation          resolved both files from their own prose
+CHECK   same prose, files swapped  refused: planted swap -> bare apps/web/src/workspace-user-preferences.ts:1559 falls
+selftest: 4 locator falsifications and 4 check falsifications exercised
+EXIT=0

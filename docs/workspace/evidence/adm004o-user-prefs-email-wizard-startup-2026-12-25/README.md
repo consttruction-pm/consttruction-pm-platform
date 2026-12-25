@@ -1,0 +1,111 @@
+# ADM-004o evidence bundle — the user tier of the User Preferences dialog, witnessed in a served browser
+
+Branch `enterprise/adm-004o-user-prefs-email-wizard-startup`, PR #2817, cut from main `2fe1a78e4` and merged
+to `424adfa55` (HS-022) in commit `2630a161b`. It books four places, and every figure in them comes out of a
+file in this directory:
+
+- register row `adm004o-user-prefs-email-wizard-startup-v26` in `docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv`
+  — VERIFIED, 6 / 0, `6+0-6`, evidence `github-actions run 51713107562 (line5-browser-witness)`, root_cause
+  `unknown (fixed)`;
+- help-topic rows 113 (GAP → PARTIAL), 114 (GAP → MATCH) and 116 (GAP → MATCH) in
+  `docs/qa/tools/v26-help-parity-audit/help-topic-verdicts.tsv`, and the coverage ledger
+  `help-coverage-matrix.tsv` regenerated over them (974 topics, `--check` clean);
+- the census pin `"adm004o-user-prefs-email-wizard-startup-v26": "6"` in `line5-closure-census.mjs`;
+- decision register **D-723** and the ADM-004o change-log row of §2.1 in
+  `docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md`.
+
+## The six dispatches, read off their own artifacts
+
+Five dispatches of `line5-browser-witness` went red before the sixth held. Each row below is the artifact in
+this directory: `witness_ci<run>.json` for the tally, `harness_ci<run>.log` for the first failure, and
+`preview_ci<run>.log` for what the served preview actually answered.
+
+| run | head | capturedAt | pass / fail | first failure, verbatim | what it turned out to be |
+|---|---|---|---|---|---|
+| 51686401799 | `f787e5e7a` | 2026-12-24T23:30:39.303Z | 1 / 5 | `WAIT_TIMEOUT: the server fields opening under an SMTP protocol` | product — `syncUserPreferencePanels` was reachable only at dialog open, so switching the protocol later painted nothing |
+| 51689913644 | `ae608c489` | 2026-12-24T23:57:46.436Z | 1 / 5 | `ASSERTION_FAILED: the dialog did not close on an accepted save` | product — an accepted OK left the dialog standing behind the render that reopened it |
+| 51697010928 | `5de68d5f3` | 2026-12-25T00:52:38.065Z | 2 / 4 | `TypeError: assert.deepEqual is not a function` | harness — scenario 03 compared submitted names against a count typed into the file and called `deepEqual` on the harness's own two-argument `assert` |
+| 51702908198 | `b4fcbb106` | 2026-12-25T01:38:03.181Z | 4 / 2 | `ASSERTION_FAILED: the guide created 6 times: [.../p6/layouts/project/activity, ...` | harness — the write filter tested the URL for `activit`, which the layout publish path contains: five publishes plus one real `/p6/activities` create read as six creates |
+| 51710082632 | `6f1ee66f5` | 2026-12-25T02:34:29.741Z | 4 / 2 | `ASSERTION_FAILED: click target not found: [data-window-tab="resources"]` | harness — a window-strip tab is a claim about state, not a control: the strip paints one tab per already-open window and nothing while the workspace is tiled |
+| 51713107562 | `d192c9710` | 2026-12-25T02:58:14.913Z | 6 / 0 | — | the booked walk: `gitHead == testedCodeSha == d192c97100d8c478d86e2c6bb1df49bce13593f4`, 9 screenshots, 0 exceptions / consoleErrors / apiFailures |
+
+The two product fixes ship on this branch; the three harness faults are closed by shipped guards, not by
+editing the walk: `apps/web/e2e/harness-selectors.test.mjs` forbids the two-argument-`assert` shape, the
+nonexistent-`deepEqual` shape and the substring write filter statically.
+
+## What the booked walk establishes
+
+From `witness_ci51713107562.json`, scenario by scenario:
+
+- **01** — the E-mail tab paints Help's three groups (`protocol`, `login`, `config`, legends *E-mail
+  Protocol / Mail Server Login / Mail Configuration*) over 12 register controls, with `emailCredentialControls: 0`
+  and the three password-tab controls painted disabled; 0 writes during the read and 0 register keys before
+  any save.
+- **02** — a profile persists to `cubi:workspace-user-preferences:v1:preview-admin` and reads back as
+  `smtp.witness.invalid:587 (tls)`, with `credentialKeysInRecord: 0` and `writesOnPreferenceRoutes: 0`.
+- **03** — the payload boundary, three ways and non-vacuously: the submitted payload carries 8 register
+  entries over 12 form-control names (and `declaredNameCount: 12`, derived from
+  `USER_PREFERENCE_FIELD_NAMES` rather than typed in), with `payloadCredentialEntries: 0` and 4 boxes
+  absent-from-payload stored off as evidence; then a planted `userPrefs.mail.password` input the product
+  does not ship is seen by the same instrument while the write is refused — `recordMovedByRefusedWrite: false`,
+  and the notice reads *"Nothing was stored: a mail password is not a preference this product keeps, so no field
+  of this dialog accepts one."*
+- **04** — the port is mandatory once a server is named (`The SMTP Port field is mandatory once a server is
+  named.`), Security moves the port it suggests (`none 25 / ssl 465 / tls 587`), and a refusal moves no record.
+- **05** — the Assistance boxes choose the form: unmarked opens the flat form (1 submit button, 4 required
+  marks), marked opens the 4-panel guide (`Step 1 of 4: Identity`, 0 submit buttons), an empty page is refused
+  (`name must be filled before the next step.`), and Finish creates exactly one activity through exactly one
+  write — `activityCreates: 1`, `/p6/activities`, typed id `ADM004O-GUIDED` landing in the register. The
+  resource guide pages 3 panels and its Cancel writes 0.
+- **06** — the Application tab decides the next three boots: boot 1 opens the chosen window with both dialogs,
+  boot 2 loses the Welcome dialog, boot 3 loses the issue navigator too, and the stored record reads
+  `{"startupWindow":"resources","showIssueNavigatorAtStartup":false,"showWelcomeAtStartup":false}`.
+
+The write census, named rather than promised empty: `acceptedPresses: 8`, `layoutPublishes: 8`,
+`activityWrites: 1` — 9 writes on the P6 routes plus 4 session opens = `totalApiWrites: 13`, with
+`unaccountedWrites: 0`, `prefWrites: 0` and 42 preference reads. `allWrites` in the artifact carries each of
+the 9 with the scenario that issued it.
+An accepted personal-preference press legitimately publishes the shared activity layout — the route stores the
+register, does not return, and falls through to the layout patch the same dialog owns. That fall-through is
+pre-existing (it is on the merge base `8338edb7d`), it is not a preference write, and it is left standing as a
+residual rather than changed here.
+
+## The booking instruments
+
+| file | what it measures |
+|---|---|
+| `fetch_ci.py`, `read_marks.py` | pull the retained artifact and transcribe the per-scenario marks the register quotes |
+| `append_register_row.py`, `apply_booking.py` | create the ledger row empty (WS-009/WS-010), then re-score rows 113/114/116 with exact old-text anchors |
+| `apply_census_pin.py` | inserts the census pin block and its scenario count next to `global-change-v26` |
+| `apply_docs.py`, `fix_d723.py`, `check_entry_matches.py` | write D-723 and the §2.1 row; correct the two remembered counts and the classifier run id; then prove the instrument's `ENTRY` still reproduces the landed entry line for line |
+| `fix_row_position.py`, `fix_corpus_cite.py`, `fix_row116_cite.py` | move the change-log row below the table separator; qualify the contested corpus cite; repair the bare span that continued the wrong module |
+| `pin_cites.py`, `pin_booked_cites.py` | span-check every `path:line` in the shipped code comments, and then in the four booked passages (77 lines: 20 code cites, 2 located doc/corpus cites, 17 bare continuations, 0 unresolved) |
+| `resolve_union.py`, `resolve_runmap.py`, `repin_evidence_kinds.py` | prove the merge of `register-run-claims.json` as a set relation, re-capture the map, and re-pin `register-evidence-kinds.json` from the live census |
+| `probe*.py`, `header_walk.py` | the read-only served probes that turned the fall-through, the tab-painting rule and the route census into measured facts |
+| `frames-index.txt`, `digests.txt`, `make_bundle.py` | sha256 + byte count of every screenshot in each retained run artifact and of every file here; `.gitattributes` (`* -text`) keeps the digests meaningful, and the assembler refuses to finish on an incomplete source or a booked name with no carrier |
+| `gates_merged.log`, `pin_booked_cites.log`, `pytest_merged8.txt`, `typecheck-2.log` | the merged tree's own gate transcripts: run-claim `--check` exit 0, census GREEN over 140 ledger rows, coverage `--check` clean over 974 topics, the booked-prose scan with its 8 falsifications firing, and 76 pytest passes |
+
+## Gates
+
+On the booked head `d192c9710`: `harness-selectors` 59/59, `witness-teardown` 14/14, `witness-boot` 12/12,
+`workspace-preference-live-wiring` 6/6 (`npx --yes tsx --test`), `workspace-user-preferences` 17/17,
+`workspace-create-wizard` 13/13, typecheck clean.
+
+On the merged tree `2630a161b`: `line5-closure-census` GREEN over 140 ledger rows,
+`build-help-coverage-matrix.mjs --check` clean over 974 topics, `register-run-claims.mjs --check` and
+`--control` exit 0, and `pytest -q` over `test_e2e_harness_register_census`, `test_help_coverage_matrix_check`,
+`test_register_evidence_citations`, `test_register_run_claim_gate`, `test_witness_ci_boot_contract`,
+`test_workspace_responsive_booking`, `test_activity_network_booking` and
+`test_activity_relationships_booking` answers **76 passed / 0 failed in 7:49** (`pytest_merged8.txt` here).
+
+One leg needed a repeat: `witness-teardown` answered 13/14 on its first merged-tree run, next to an
+`gh api` fetch on a 2-core host, and 14/14 on the two runs after it. That is recorded as contention, not
+as a passing retry.
+
+## Not claimed
+
+Row 113 stays PARTIAL for want of a delivery, not for want of a field: Help's steps 4 and 8 press a Password
+button, and the platform ships no mail transport to give it a job — the server's own consent recorder says so
+(`src/construction_pm/administration_persistence.py:3406-3415`). And whether a personal preference press should
+be able to move a shared project presentation at all is left standing: the fall-through is real, pre-existing
+and now measured, and changing it touches the layout contract other lines book against.

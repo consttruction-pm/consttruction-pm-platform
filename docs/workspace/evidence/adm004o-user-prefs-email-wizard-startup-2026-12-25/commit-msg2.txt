@@ -1,0 +1,33 @@
+fix(e2e): ADM-004o's walk opens the resources window instead of assuming its tab
+
+Run 51710082632 served the merged head with scenarios 01-04 green, scenario 05
+past the guided activity create it had been rewritten for, and then
+"click target not found: [data-window-tab=resources]". That is the first time
+this walk ever reached line 1140, so the line was untested rather than broken:
+the tab strip paints one tab per window the persisted set already holds
+(workspace-desktop-shell.ts:2500) and paints nothing while the workspace is
+tiled (:2495), so reaching for a tab is a claim about state, not a control the
+walk is allowed to assume.
+
+Scenario 05 now travels a route. openResourcesWindow clicks the rail tab when
+it is painted and otherwise drives Organization > Resources, the way
+edit-find-v26 reaches a window, and waits on the shell's own marker -
+.cp-workspace's activeMenu - rather than on elapsed time. Opening a window is
+client-side (main.ts:3374 reaches rememberOpenWindows and a repaint and stops),
+so the write census the previous commit introduced is untouched by it.
+
+harness-selectors gains the leg that keeps it that way: the walk may not click
+[data-window-tab=...] at all, must carry both routes, must end on the
+active-window marker, and keeps exactly one read of the strip for scenario 06's
+boot probe. Two planted mutants - the bare click, and a menu branch emptied of
+its row - are each proved to trip their own rule, so the leg is not a claim
+about a shape nobody can remove.
+
+The live-wiring header's harness anchor moves with the file: the helper is
+forty-nine lines above where the write census left it, now :808, and the
+uniqueness census that reads the WAIT_TIMEOUT phrase off that line is what
+turns a missed re-pin into a red suite.
+
+Gates on this tree: harness-selectors 59/59, witness-teardown 14/14,
+workspace-preference-live-wiring 6/6, pin_cites ok over 46 code cites with its
+selftest firing.

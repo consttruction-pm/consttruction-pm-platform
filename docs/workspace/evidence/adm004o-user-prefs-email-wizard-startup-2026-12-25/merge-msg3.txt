@@ -1,0 +1,17 @@
+Merge origin/main into ADM-004o's branch (second carry)
+
+main advanced three landings since this branch's first merge: HS-021's
+activity-network booking (#2814), COV-03's coverage-ledger regeneration
+(#2822), and CB-66c's follow-up re-scoring of the global-change row with the
+evidence bundle (#2823). The last two matter to this unit directly: COV-03 is
+what makes help-coverage-matrix.tsv a booking dependant rather than a stale
+table, and CB-66c edited scenario-register-row-sync.mjs, the instrument this
+unit books with.
+
+The merge carried clean - the only shared file is the suite ledger, where main
+rewrote a row in the middle of the table and this branch appended one at the
+end. Nothing under apps/ moved, so the merged tree needs the ledger's own
+consistency checks rather than a fresh compile, and the gates already green on
+de49bc527 stand: typecheck clean, harness-selectors 58/58, witness-teardown
+14/14, workspace-preference-live-wiring 6/6, workspace-user-preferences 17/17,
+workspace-create-wizard 13/13.

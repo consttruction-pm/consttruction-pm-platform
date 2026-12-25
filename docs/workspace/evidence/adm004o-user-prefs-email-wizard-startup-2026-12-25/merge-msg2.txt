@@ -1,0 +1,8 @@
+Merge origin/main into ADM-004o's branch
+
+main advanced three landings after this branch's last merge: the coverage ledger
+that follows the register (#2822), the witness harness retiring its browser
+profile and runtime scratch (#2818), and page-setup-v26's booking (#2816). The
+merge is carried rather than rebased so the branch keeps certifying the head the
+witness runs on, and the gate is re-run on the merged tree before anything is
+booked.

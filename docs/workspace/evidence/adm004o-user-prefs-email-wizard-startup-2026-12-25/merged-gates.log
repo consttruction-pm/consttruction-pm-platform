@@ -1,0 +1,20 @@
+== typecheck
+
+> @construction-pm/web@0.1.0 typecheck
+> tsc --noEmit
+
+== harness-selectors
+== witness-teardown
+== live-wiring
+ℹ tests 6
+ℹ pass 6
+ℹ fail 0
+== user-preferences
+ℹ tests 17
+ℹ pass 17
+ℹ fail 0
+== create-wizard
+ℹ tests 13
+ℹ pass 13
+ℹ fail 0
+GATES-DONE

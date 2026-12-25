@@ -1,0 +1,40 @@
+witness: no CUBI_PREVIEW_URL, booting a managed preview on a free port with its own temp database
+witness: preview ready at http://127.0.0.1:42677 (log /home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/artifacts/preview-server.log)
+
+[01] the dialog paints Help's three groups, and the E-mail panel carries no credential control
+  captured adm004o-user-prefs-email-wizard-startup-v26/01-email-panel-no-credential-control.png
+  PASS 01. the dialog paints Help's three groups, and the E-mail panel carries no credential control
+
+[02] an SMTP profile saves into this browser's register, reads back, and reaches no preference route
+  captured adm004o-user-prefs-email-wizard-startup-v26/02-smtp-profile-stored-and-read-back.png
+  PASS 02. an SMTP profile saves into this browser's register, reads back, and reaches no preference route
+
+[03] the submitted payload holds no credential entry, and a planted one refuses the whole write
+  captured adm004o-user-prefs-email-wizard-startup-v26/03-payload-carries-no-credential-entry.png
+  PASS 03. the submitted payload holds no credential entry, and a planted one refuses the whole write
+
+[04] the port is mandatory once a server is named, and Security moves the port it suggests
+  captured adm004o-user-prefs-email-wizard-startup-v26/04-port-mandatory-and-security-suggests.png
+  PASS 04. the port is mandatory once a server is named, and Security moves the port it suggests
+
+[05] the Assistance boxes choose which form a new row opens, and Finish still creates once
+  captured adm004o-user-prefs-email-wizard-startup-v26/05a-activity-guide-refuses-an-empty-page.png
+  captured adm004o-user-prefs-email-wizard-startup-v26/05b-guided-activity-created-through-one-write.png
+first failure: Error: ASSERTION_FAILED: click target not found: [data-window-tab="resources"]
+    at assert (file:///home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/preview-e2e.mjs:66:25)
+    at Page.click (file:///home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/preview-e2e.mjs:4621:5)
+    at async file:///home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/adm004o-user-prefs-email-wizard-startup-v26.mjs:1140:7
+    at async scenario (file:///home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/adm004o-user-prefs-email-wizard-startup-v26.mjs:243:20)
+    at async main (file:///home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/adm004o-user-prefs-email-wizard-startup-v26.mjs:1006:5)
+    at async file:///home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/adm004o-user-prefs-email-wizard-startup-v26.mjs:1383:1
+
+report: /home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/artifacts/adm004o-user-prefs-email-wizard-startup-v26/witness.json
+noise: {"claimed":0,"unclaimed":0,"unusedClaims":0}
+/api/ requests: 247, writes: 7
+FAILED: Error: ASSERTION_FAILED: click target not found: [data-window-tab="resources"]
+    at assert (file:///home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/preview-e2e.mjs:66:25)
+    at Page.click (file:///home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/preview-e2e.mjs:4621:5)
+    at async file:///home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/adm004o-user-prefs-email-wizard-startup-v26.mjs:1140:7
+    at async scenario (file:///home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/adm004o-user-prefs-email-wizard-startup-v26.mjs:243:20)
+    at async main (file:///home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/adm004o-user-prefs-email-wizard-startup-v26.mjs:1006:5)
+    at async file:///home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/adm004o-user-prefs-email-wizard-startup-v26.mjs:1383:1
