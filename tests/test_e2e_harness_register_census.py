@@ -50,6 +50,29 @@ something else, so the row-writing instrument (`scenario-register-row-sync.mjs`)
 forward and this gate leaves history alone. Nor does this gate score anything: it compares two lists and
 never states that a harness passed.
 
+HS-027 (row 101b) closes that refusal, and the numbers say why it is safe now. Measured on `152042083ac`, the
+head WB-04 landed on: 140 rows, none whose triple totals a different sum than its counters, none unparsable, and
+exactly seventeen whose `passed`/`failed` cells disagree with their own `scenarios` triple. All seventeen carried
+evidence `spec re-run (isolated runtime)` - the 2026-12-02/03 local transcripts whose own notes state the
+worktree they ran in held 147 to 381 files dirty - so nothing on trunk could re-open them, which is the same
+defect row 99 and row 100 retired one row at a time, not the pre-convention shape this paragraph was written for.
+That shape had already gone: HS-002's artifact harvest and HS-020 re-scored the `cost-capture-aborted` and
+spec-file-counting rows, leaving the seventeen as the residue. Row 101b re-scores all seventeen from WB-04's
+witness dispatches on `152042083ac`: run 51858102549 dispatched the seventeen and returned sixteen artifacts,
+fourteen clean and two recording the assertion failures this unit books PARTIAL; run 51862043303 produced the
+seventeenth, because the first run cancelled `activity-wbs-collapse-v26` before its harness step ran, so that leg
+was re-dispatched rather than booked from a job that never executed; run 51866060963 then re-witnessed the
+fourteen clean legs and reproduced twelve of them tally-for-tally while losing two (`layout-selector-v26` at
+13/1, and `progress-history-v26` aborted with three of its eight scenarios recorded), which run 51867366648
+brought back 15/0 and 8/0. A batch carries one conclusion for every leg in it, so 51858102549 concludes failure
+on the two reds this unit books, and the twelve VERIFIED rows that stay on it carry the disclosure HS-016 asks
+for - run named, harvest stated, and a byte-identity claim the gate verifies against the run's head rather than
+trusting - instead of being re-dispatched until the dice come up green. Fifteen of the seventeen now read
+VERIFIED, two PARTIAL on assertion failures the witness itself recorded - so the rule is
+asserted register-wide below with no baseline and no exemption, and `scenario-register-row-sync.mjs` stays the
+only thing that may write a row, at the shape it writes (`${pass}+${fail}-${pass + fail}`). This gate still
+scores nothing: it reads the ledger's own arithmetic and compares two lists.
+
 HS-005 measured a third census over the same directory, because a missing row is not the only way a harness ends up
 unwitnessable. The witness workflow starts no preview, so a harness can only be scored on CI if it opens a server
 itself - through `apps/web/e2e/witness-boot.mjs` (`ensurePreview`) or through the older direct route
@@ -1527,3 +1550,117 @@ def test_hs014b_entitlement_precondition_breaks_on_the_mutation_it_describes() -
     ):
         found = set(_hs014b_problems(mutated))
         assert found == expected, "%s: expected %s, the gate said %s" % (label, sorted(expected), sorted(found))
+
+
+# --- HS-027 (row 101b): the ledger has to mean one thing per row -------------------------------
+#
+# Every claim this file refuses to score is a claim the ledger still has to keep honest about. The scenario
+# triple is the column the acceptance matrix and `register-evidence-resolve.mjs` both read, so a row that
+# writes `0+1-1` beside counters `1`/`0` does not merely look untidy: the next reader counts a failure that
+# never happened, or a scenario that the artifact does not list. Seventeen VERIFIED rows sat in exactly that
+# state until the WB-04 dispatches re-scored them - run 51858102549 for twelve of them (disclosed, because that
+# batch's conclusion is its two red legs), run 51867366648 for the two legs the 51866060963 re-witness lost,
+# run 51862043303 for `activity-wbs-collapse-v26` after its leg in the first batch was cancelled - and the reason
+# none of them was
+# ever caught is the paragraph in this file's own docstring that declined the rule.
+
+def triple_problems(rows):
+    """(line, spec, problem) for every ledger row whose scenario triple is not its own counters.
+
+    Three shapes are refused, in the order a reader would want them named: a row that does not carry the
+    header's columns (its cell indexes would be read from the wrong place), a triple that is not the
+    `p+f-t` tally (the ledger's prose summary of an older booking is that shape), and a tally whose numbers
+    disagree with the row's own `passed`/`failed` cells - either the pair or the total, because the sync
+    derives the total from the same scenario list it derives the pair from.
+    """
+    problems = []
+    for i, r in enumerate(rows, start=2):
+        spec = r[0] if r else "(blank)"
+        if len(r) != len(HEADER):
+            problems.append((i, spec, "row carries %d columns, not %d" % (len(r), len(HEADER))))
+            continue
+        passed, failed, scenarios = r[2], r[3], r[4]
+        found = re.match(r"^(\d+)\+(\d+)-(\d+)$", scenarios.strip())
+        if not found:
+            problems.append((i, spec, "scenario cell '%s' is not a p+f-t tally" % scenarios))
+            continue
+        p, f, t = (int(x) for x in found.groups())
+        if (p, f) != (int(passed), int(failed)):
+            problems.append((i, spec, "triple %s disagrees with counters %s/%s" % (scenarios, passed, failed)))
+        elif t != p + f:
+            problems.append((i, spec, "triple %s totals %d while its counters sum to %d" % (scenarios, t, p + f)))
+    return problems
+
+
+def test_every_row_scores_its_own_counters() -> None:
+    _text, _specs, rows = read_register()
+    problems = triple_problems(rows)
+    assert not problems, (
+        "%d row(s) state a scenario count that is not their own arithmetic: %s. The row-writing instrument"
+        " derives all four numbers from one artifact, so a disagreement means the row was typed - which is"
+        " the state seventeen rows sat in until runs 51858102549, 51862043303 and 51867366648 re-scored them."
+        % (len(problems), problems[:6])
+    )
+
+
+def test_the_counter_rule_breaks_on_the_shapes_it_refuses() -> None:
+    """The rule above has to be able to fail, on each shape, for the reason it names.
+
+    The first two mutants plant a measured defect class: `calendars-v26` sat at counters 7/0 under a `7+1-8`
+    triple and `activity-scope-v26` at 8/0 under `8+1-9` until the sync re-scored them from the WB-04 batch,
+    so the phantom leg is recomputed from whatever the booked row states now rather than quoted from the retired
+    cell. The third is the prose summary the census's own `partial` bucket still tolerates,
+    the fourth moves a counter without moving the tally, and the fifth keeps the pair truthful while inflating
+    the total - the shape a re-score that lost a scenario would leave behind.
+    """
+    _text, _specs, rows = read_register()
+    assert triple_problems(rows) == [], "the unmutated ledger already disagrees with itself, so nothing below proves anything"
+
+    def with_row(spec, cells):
+        mutated = []
+        hit = False
+        for r in rows:
+            if r[0] == spec:
+                mutated.append(list(cells))
+                hit = True
+            else:
+                mutated.append(r)
+        assert hit, "the register no longer carries %s, so this mutant reads on nothing" % spec
+        return mutated
+
+    truthful = next(r for r in rows if r[0] == "calendars-v26")
+    def phantom_leg(row):
+        # The retired shape, recomputed from the row's own live counters: a tally that carries one more
+        # failure, and one more scenario, than the cell beside it admits.
+        p, f = int(row[2]), int(row[3])
+        mutated = list(row)
+        mutated[4] = "%d+%d-%d" % (p, f + 1, p + f + 1)
+        return mutated
+
+    drifted = phantom_leg(truthful)
+    assert triple_problems(with_row("calendars-v26", drifted)) == [
+        (next(i for i, r in enumerate(rows, start=2) if r[0] == "calendars-v26"), "calendars-v26",
+         "triple %s disagrees with counters %s/%s" % (drifted[4], truthful[2], truthful[3]))
+    ], "the phantom-leg shape this unit retired no longer reads as a disagreement"
+
+    scope = next(r for r in rows if r[0] == "activity-scope-v26")
+    assert triple_problems(with_row("activity-scope-v26", phantom_leg(scope))), "the second retired shape slipped through"
+
+    prose = list(truthful)
+    prose[4] = "7 scenarios, 7 pass / 0 fail"
+    prose_found = triple_problems(with_row("calendars-v26", prose))
+    assert len(prose_found) == 1 and "not a p+f-t tally" in prose_found[0][2], (
+        "a prose summary books as a tally, so the sync's arithmetic claim is unguarded")
+
+    counter = list(truthful)
+    counter[2] = str(int(truthful[2]) + 1)
+    assert triple_problems(with_row("calendars-v26", counter)), "a counter moved without its triple and nothing said so"
+
+    total = list(truthful)
+    total[4] = "%d+0-%d" % (int(truthful[2]), int(truthful[2]) + 2)
+    inflated = triple_problems(with_row("calendars-v26", total))
+    assert len(inflated) == 1 and "sum to" in inflated[0][2], (
+        "a triple whose total outruns its counters still reads as consistent")
+
+    narrow = triple_problems(with_row("calendars-v26", truthful[:len(HEADER) - 1]))
+    assert len(narrow) == 1 and "columns" in narrow[0][2], "a row that lost a column is not reported as one"

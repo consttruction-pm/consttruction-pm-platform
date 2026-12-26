@@ -291,6 +291,18 @@ const HARNESS_NAMED = [
   // is scoreable; under the WS-009/WS-010 rule the row was created empty in this same unit, and this sync is
   // the only thing that may write a status into it.
   "adm004o-user-prefs-email-wizard-startup-v26",
+  // HS-027 (row 101b): the register's own line 2. `activities-v26-scenarios.mjs` is the one name in
+  // `PHANTOM_BASELINE` (`tests/test_e2e_harness_register_census.py:252`, the list under its comment block) whose harness file *does* exist: its
+  // file name ends in `-scenarios.mjs`, so neither the witness workflow's discovery glob nor the derived half of
+  // this universe (the `*-v26.mjs` scan above) can reach it, and the booked consequence was that the row could
+  // only be re-scored "by an explicit `harness=` dispatch". WB-04 is the input that makes such a dispatch cheap
+  // enough to actually spend: seventeen harnesses in one batch, this one included - run 51858102549 on
+  // `152042083ac`, the head WB-04 landed on, whose retained artifact scores this row. That batch's conclusion is
+  // `failure`, because two of its legs are the reds row 101b books PARTIAL, so the row carries the disclosure
+  // sentence HS-016 asks for - the run named, the harvest stated, and a byte-identity claim the gate checks
+  // against the run's head rather than taking on trust - and it is no longer left on the 2026-12-02
+  // isolated-runtime transcript it carried.
+  "activities-v26-scenarios",
 ];
 
 // HS-020 - the list above is an annotation log, not the universe of harnesses this register can be scored from.
