@@ -49,7 +49,13 @@ from .mcp_project_context import (
     CONTEXT_SOURCE_SELECTED,
     MCPProjectContext,
     REFUSAL_MEMBERSHIP_AMBIGUOUS,
+    REFUSAL_SELECTION_STALE,
     resolve_project_context,
+    selection_is_authorized,
+)
+from .mcp_project_selection import (
+    MCPProjectSelectionStore,
+    ProjectSelection,
 )
 from .oauth_authorization import ACCESS_TOKEN_PREFIX
 from .qoder_host_adapter import QODER_HOST_ID, QoderHostAdapter, QoderSession
@@ -238,6 +244,14 @@ class MCPServer:
     :mod:`construction_pm.mcp_project_context`; a context that cannot be resolved is a named
     refusal, never a silently empty tool list. A server that declares no reader keeps the behaviour
     it had before the field existed: the pin or the selection, and nothing else.
+
+    ``project_selection`` is where a chosen project is *remembered*. Left unset, the choice lives in
+    this process only, which is what a single-process stdio connector needs and what the server did
+    before the durable store existed. A hosted deployment passes the grant-keyed store from
+    :mod:`construction_pm.mcp_project_selection`, so the selection survives an access-token rotation,
+    a refresh, and a request that lands on a different instance — and because that row now outlives
+    the request that wrote it, every read of it is re-authorized through
+    :func:`construction_pm.mcp_project_context.selection_is_authorized` on the way to a catalog.
     """
 
     gateway: UniversalCapabilityGateway | None = None
@@ -245,6 +259,7 @@ class MCPServer:
     authenticator: MCPAuthenticator | None = None
     project_access: object | None = None
     project_reader: object | None = None
+    project_selection: MCPProjectSelectionStore | None = None
     connector: Callable[[], Mapping[str, Any]] | None = None
     identity_connector: Callable[[], Mapping[str, Any]] | None = None
     _initialized: bool = field(default=False, init=False, repr=False)
@@ -277,6 +292,11 @@ class MCPServer:
         # deployment that passed its own reader alongside the connector keeps it.
         if "project_reader" in bundle:
             self.project_reader = bundle["project_reader"]
+        # Optional on purpose, for the same reason the reader is: a bundle composed before the
+        # durable selection store existed still resolves, and a deployment that passed its own
+        # store beside the connector keeps it.
+        if "project_selection" in bundle:
+            self.project_selection = bundle["project_selection"]
         self._resolved = True
 
     def _resolve_identity(self) -> None:
@@ -317,10 +337,77 @@ class MCPServer:
             raise MCPError(INTERNAL_ERROR, "MCP_SERVER_HAS_NO_COMPOSED_SURFACE")
         return self.gateway
 
+    def _selection_key(
+        self, identity: MCPAuthenticatedIdentity
+    ) -> tuple[str, str, str] | None:
+        """The triple a durable row may be read by, or ``None`` when this credential has no grant.
+
+        Two absences disable the durable path, each for its own reason: a deployment that composed
+        no store keeps its historical in-process behaviour, and a credential that came from
+        ``auth/login`` rather than an OAuth family has no grant id to be read back by — its session
+        lives in one process for its whole life, so ``scope_key`` is already durable enough for it.
+        """
+
+        if self.project_selection is None or not identity.grant_id:
+            return None
+        return (identity.tenant_id, identity.user_id, identity.grant_id)
+
+    def _read_selection(
+        self, identity: MCPAuthenticatedIdentity
+    ) -> tuple[str | None, str | None] | None:
+        """What this grant chose, from shared storage first and this process second.
+
+        The order matters for the hosted case. Two instances of a stateless deployment each hold
+        their own ``_project_scope``; the row is the only answer they share, so reading the store
+        first is what makes a selection written on one instance visible on the other.
+        """
+
+        key = self._selection_key(identity)
+        if key is not None:
+            row = self.project_selection.load(  # type: ignore[union-attr]
+                tenant_id=key[0], user_id=key[1], grant_id=key[2]
+            )
+            if row is not None:
+                return (row.project_id, row.revision_id)
+        return self._project_scope.get(identity.scope_key)
+
+    def _write_selection(
+        self,
+        identity: MCPAuthenticatedIdentity,
+        project_id: str,
+        revision_id: str | None,
+    ) -> None:
+        """Remember a validated choice, in this process and for this grant everywhere."""
+
+        self._project_scope[identity.scope_key] = (project_id, revision_id)
+        key = self._selection_key(identity)
+        if key is None:
+            return
+        self.project_selection.save(  # type: ignore[union-attr]
+            ProjectSelection(
+                tenant_id=key[0],
+                user_id=key[1],
+                grant_id=key[2],
+                project_id=project_id,
+                revision_id=revision_id,
+            )
+        )
+
+    def _forget_selection(self, identity: MCPAuthenticatedIdentity) -> None:
+        """Drop a selection from both places, because it no longer means anything."""
+
+        self._project_scope.pop(identity.scope_key, None)
+        key = self._selection_key(identity)
+        if key is None:
+            return
+        self.project_selection.forget(  # type: ignore[union-attr]
+            tenant_id=key[0], user_id=key[1], grant_id=key[2]
+        )
+
     def _project_context(self, identity: MCPAuthenticatedIdentity) -> MCPProjectContext:
         """The project this credential will be served from, or why it cannot be named.
 
-        Deliberately reads only what is already composed: the selection map, the deployment pin, and
+        Deliberately reads only what is already composed: the selection store, the deployment pin, and
         the reader the transport was built with. Resolving the *connector* from here would make
         ``auth/status`` — the cheapest protected request, and the one a diagnosis starts from — pay
         for the whole platform, which is the laziness ``PROTECTED_METHODS`` exists to keep. Discovery
@@ -329,16 +416,28 @@ class MCPServer:
         """
 
         account_type = identity.account_type or account_type_for_roles(identity.roles)
-        return resolve_project_context(
-            selected=self._project_scope.get(identity.scope_key),
-            pinned_project_id=self.config.project_id,
-            pinned_revision_id=self.config.revision_id,
-            reader=self.project_reader,
-            tenant_id=identity.tenant_id,
-            user_id=identity.user_id,
-            project_access=self.project_access,
-            global_admin=account_type == ACCOUNT_GLOBAL_ADMIN,
+        common = {
+            "pinned_project_id": self.config.project_id,
+            "pinned_revision_id": self.config.revision_id,
+            "reader": self.project_reader,
+            "tenant_id": identity.tenant_id,
+            "user_id": identity.user_id,
+            "project_access": self.project_access,
+            "global_admin": account_type == ACCOUNT_GLOBAL_ADMIN,
+        }
+        context = resolve_project_context(
+            selected=self._read_selection(identity),
+            **common,
         )
+        if context.refusal != REFUSAL_SELECTION_STALE:
+            return context
+        # The row is older than the authority that justified it. Forgetting it is not a courtesy:
+        # a stale selection kept on the books would refuse every later request forever, including
+        # the ones the account could now satisfy from its own membership. Re-resolving with nothing
+        # selected puts the session back on the ordinary order — pin, membership, or a named
+        # ambiguity the caller can answer with ``cubi_project_select``.
+        self._forget_selection(identity)
+        return resolve_project_context(selected=None, **common)
 
     def _refuse_project_context(self, context: MCPProjectContext) -> NoReturn:
         """Raise the named refusal that a resolved-but-unavailable context carries.
@@ -601,14 +700,17 @@ class MCPServer:
         token = self._credential(params)
         if not token:
             raise MCPError(INVALID_PARAMS, "Session token is required")
-        pinned_key: str | None = None
+        pinned: MCPAuthenticatedIdentity | None = None
         try:
-            pinned_key = self.authenticator.resolve(token).scope_key
+            pinned = self.authenticator.resolve(token)
         except MCPAuthenticationError:
-            pinned_key = None
+            pinned = None
         result = self.authenticator.logout(token)
-        if pinned_key is not None:
-            self._project_scope.pop(pinned_key, None)
+        if pinned is not None:
+            # Disconnecting ends the grant family, so the project that family chose goes with it —
+            # from this process and from shared storage, or a later consent that somehow reused
+            # the family would start inside a project nobody selected in this one.
+            self._forget_selection(pinned)
         return result
 
     def _handle_auth_status(self, params: Any) -> dict[str, Any]:
@@ -627,8 +729,9 @@ class MCPServer:
             # to learn the deployment's project either.
             return {"authenticated": True, "via": "oauth_bearer", "scopes": list(identity.scopes)}
         status = self.authenticator.status(token)
-        if identity.scope_key in self._project_scope:
-            project_id, revision_id = self._project_scope[identity.scope_key]
+        selection = self._read_selection(identity)
+        if selection is not None:
+            project_id, revision_id = selection
             status["project_id"] = project_id
             status["revision_id"] = revision_id
             status["scope_source"] = CONTEXT_SOURCE_SELECTED
@@ -676,10 +779,12 @@ class MCPServer:
         """The whole selection rule, reached from both of its two entry points.
 
         ``cubi/project_select`` and the ``cubi_project_select`` tool are the same decision about the
-        same credential: the project must be one this identity holds a grant in, unless the account
-        is a global administrator, and the pin is stored against the credential's own scope key. One
-        function holds that rule so a later change to membership semantics cannot land on one
-        transport or entry point and miss the other.
+        same grant: the project must be one this identity may act in right now, and the choice is
+        remembered both in this process and — for a credential that carries an OAuth grant family —
+        in the durable store this deployment composed. One function holds that rule so a later
+        change to membership semantics cannot land on one transport or entry point and miss the
+        other, and so the read path cannot accept a project the write path would have refused: both
+        call :func:`construction_pm.mcp_project_context.selection_is_authorized`.
         """
 
         if not isinstance(raw_project, str) or not raw_project.strip():
@@ -692,13 +797,19 @@ class MCPServer:
         if self.project_access is None:
             raise MCPError(INVALID_REQUEST, "MCP_PROJECT_ACCESS_NOT_CONFIGURED")
         account_type = identity.account_type or account_type_for_roles(identity.roles)
-        if account_type != ACCOUNT_GLOBAL_ADMIN:
-            grant = self.project_access.grant_for(
-                identity.tenant_id, project_id, identity.user_id
-            )
-            if grant is None:
-                raise MCPError(INVALID_REQUEST, "MCP_PROJECT_NOT_AUTHORIZED")
-        self._project_scope[identity.scope_key] = (project_id, revision_id)
+        allowed, _reason = selection_is_authorized(
+            tenant_id=identity.tenant_id,
+            user_id=identity.user_id,
+            project_id=project_id,
+            project_access=self.project_access,
+            reader=self.project_reader,
+            global_admin=account_type == ACCOUNT_GLOBAL_ADMIN,
+        )
+        if not allowed:
+            # The same answer for "not yours" and "not there", so a selection cannot be used to
+            # enumerate the projects of another tenant.
+            raise MCPError(INVALID_REQUEST, "MCP_PROJECT_NOT_AUTHORIZED")
+        self._write_selection(identity, project_id, revision_id)
         return {
             "selected": True,
             "project_id": project_id,

@@ -171,6 +171,7 @@ class MCPHttpRoutes:
         authenticator: MCPAuthenticator,
         project_access: object | None = None,
         project_reader: object | None = None,
+        project_selection: object | None = None,
         path: str = MCP_ENDPOINT,
         issuer: str | None = None,
     ) -> None:
@@ -187,6 +188,11 @@ class MCPHttpRoutes:
         # pin and made no selection could only ever be refused, which is honest but not the whole
         # answer the account is entitled to.
         self._project_reader = project_reader
+        # The durable half of the same problem. An HTTP deployment answers from whichever instance
+        # the router picked, so a selection kept only in ``MCPServer._project_scope`` — a dict on one
+        # server object in one process — is invisible to the next request. The store handed here is
+        # what makes «this grant works in project X» survive a rotation, a refresh and a route.
+        self._project_selection = project_selection
         self._sessions: dict[str, MCPServer] = {}
 
     # -- routing ----------------------------------------------------------
@@ -378,6 +384,7 @@ class MCPHttpRoutes:
             authenticator=self._authenticator,
             project_access=self._project_access,
             project_reader=self._project_reader,
+            project_selection=self._project_selection,
         )
 
     @property
@@ -411,6 +418,7 @@ def build_mcp_http_routes(
     authenticator: MCPAuthenticator,
     project_access: object | None = None,
     project_reader: object | None = None,
+    project_selection: object | None = None,
     path: str = MCP_ENDPOINT,
     issuer: str | None = None,
 ) -> MCPHttpRoutes:
@@ -425,6 +433,12 @@ def build_mcp_http_routes(
     from its own membership; without it such a session is *refused* by name rather than shown an
     empty catalog. Either way the answer is not the ambiguous zero-tool state this plumbing exists
     to remove, and neither path ever takes a project id from the request.
+
+    ``project_selection`` is the deployment's durable «which project did this grant pick» store
+    (:mod:`construction_pm.mcp_project_selection`). It is what makes a hosted answer outlive the
+    process that wrote it: without it a selection lives only in one server object's dictionary, so a
+    rotated access token or a request routed to another instance silently falls back to the
+    selector-only catalog. Omitting it is legal and leaves the transport exactly as it was.
     """
 
     return MCPHttpRoutes(
@@ -435,6 +449,7 @@ def build_mcp_http_routes(
         authenticator=authenticator,
         project_access=project_access,
         project_reader=project_reader,
+        project_selection=project_selection,
         path=path,
         issuer=issuer,
     )
