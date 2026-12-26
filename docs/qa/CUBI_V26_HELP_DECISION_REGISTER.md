@@ -2260,7 +2260,13 @@ chapter's own name for the step. The dialog reference, printed p. 85 of 187 (`:3
 activity and tracking layouts on the project Web site." then "Activity Layouts: Specify the activity layouts
 you want to include on the project Web site." and "Tracking Layouts: Specify the tracking layouts you want to
 include on the project Web site." Two lists under one checkbox is why the panel paints two groups behind a
-single tick rather than one layout picker.
+single tick rather than one layout picker. The same printed page carries the operator's path to those lists
+(`:22860-22867`, section "Publish activity and tracking layouts on a Project Website"): "Mark the Include in
+Project Web Site checkbox to include activity and/or tracking layouts in the project Web site." then "In the
+Activity Layouts section, click the Assign button, select the activity layouts you want to include in the Web
+site, then click the Select button." and its tracking twin, closing with "The layouts are added to the project
+Web site's HTML folder." — a second page saying the layouts become files in the published site, which is what
+`graphics/index.html` plus one page per layout implements, and what a separate viewer would not be.
 
 D-706 booked PUB-001's three residuals and left the window itself announcing the first one: the divergence
 note read "Help's Graphics and Reports tabs (layout/report snapshots on the site) and per-element scheme editing
