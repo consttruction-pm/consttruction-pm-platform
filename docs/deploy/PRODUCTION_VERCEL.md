@@ -11831,3 +11831,142 @@ One pinning detail is booked because HS-016's new gate reads it: `register-run-c
 **Limits, and the findings this unit books instead of absorbing.** Three follow-ups are booked, not slipped in. Row 101c re-pins `exchange-v26` to the sixteen-dataset registry its own note names, replaces the stale `exchange_application.py:124` comment, and faces the administration tab-set divergence as a unit of its own; row 101d owns the witness non-determinism — `layout-selector-v26` at `:225`/`:931` and `progress-history-v26` at `:359` on identical bytes — which is a reliability finding about the instruments, and the two rows are booked on the legs that measured the whole set green rather than on the leg that lost them; row 101e extends `register-evidence-resolve.mjs`'s mention scan to CI-cited rows, which today send any CI row to the run gate with `mentions: []` and are therefore never path-checked — measured on the re-booked register, 3 of the 115 CI rows name a path the index cannot find (`external-applications-v26`, `launcher-reference-project`, `tools005-summary-periods-v26`), none of them a row this unit touched. Also booked, not fixed here: the ledger delta of this PR is 17 rows and no more, so the remaining prose-cited rows stay where row 99-100's units left them; and HS-027's label now exists twice in the tree, because `#2844` booked `HS-027 (row 36)` while this line's unit is `HS-027 (row 101b)` — the collision is reported to the owner rather than resolved by renaming a neighbour's finding. The seventeen rows' certificates are behaviour certificates at `152042083ac`, and that head is what the artifacts stamp. `origin/main` moved under this branch four times while it was open (#2841, #2843, #2844's row 36, #2842's row 86), and the merge touched three files under `apps/web/e2e` — `dialog-open-state-v26.mjs`, `activity-gantt-overlays-v26.mjs` and the guard test — none of them one of the seventeen: `git log --oneline 152042083ac..HEAD -- apps/web/e2e/<name>.mjs` prints nothing for all seventeen names, so each artifact still stands for the harness bytes this commit books. Landing is booked with the follow-up docs commit, per this line's cadence, and the scratch this unit read its artifacts into (`D:/Temp/row101b`) is removed with it.
 
 **Landing.** Squash-merged into `main` as `54c39b5954001f31ca2e93b2c46fdf6ad850bd78` at 2026-12-26T04:33:01Z, with `gh pr merge --squash --match-head-commit` pinned to the certified head `fc2ce07183c04c1ac11082534461d89a5818704f`, which is the commit the rollup went green on: run `51894826670`, ten check-runs against that sha and all of them `completed/success` (`repro`, `web`, `Vercel Preview Comments`, the four `typecheck (…)` legs, and `test (3.11)`, `test (3.12)`, `test (3.13)`). `git rev-list --parents -n 1 54c39b5954` names exactly one parent, `ed41d42c1adc3d0418c6b68d031fc7848b43b01f`. `git merge-tree --write-tree ed41d42c1adc3d fc2ce07183c04c` writes `66995cfb927b02ce2f179a11ead3e4eb0f0f6f45`, which is the landed tree (`git rev-parse 54c39b5954^{tree}`) - and it is also the certified head's own tree, `git rev-parse fc2ce07183^{tree}` returning the same object, so the instrument readings below were taken on the bytes that shipped and not merely on bytes that resembled them. `git diff --name-status ed41d42c1adc3d..54c39b5954001f` and `git diff --name-status ed41d42c1adc3d..fc2ce07183c04c` print the same 16-path list, `cmp` calling the two files identical, and all sixteen paths carry the same blob at both ends: `2d0940cea`, `0078c7520`, `e529d7d2b`, `4f0da0bac`, `14b49154a`, `a7d685edf`, `91128d4d0`, `174b80b80`, `ae5fc63bd`, `2d29a20b5`, `2a555d7c9`, `72857b35f`, `7ba080e72`, `3a6a77df9`, `dee4837b9`, `6a84ba852`. A marker scan over the landed diff adds nothing: 0 added lines begin with `<<<<<<<`, `=======` or `>>>>>>>`. The remote holds no line-4 branches after the delete - `git ls-remote --heads origin 'refs/heads/line4/*'` returns 0 lines - and this docs-only commit is what the cadence books the landing on. Re-measured on the landed tree: `register-run-claims.mjs --check` prints `register 140 rows, 153 citations, 132 distinct runs, 25 rows cite no run, 0 cited runs absent from the map` above `14 claims, 0 rows refusing`, and its `--control` returns `ok: true` over 21 planted cases with 0 unguarded and 0 unfixed; `line5-closure-census.mjs` reports `register=140 rows, line-5 verified=47 partial=3 zero-scenario=0` and its control `CONTROL PASS: all 8 planted falsifications were refused`; the sync's control reads `CONTROL PASS: all 19 planted falsifications were refused`; `build-help-coverage-matrix.mjs --check` reads `coverage ledger matches its inputs: 974 Help topics.`; `node --test apps/web/e2e/harness-selectors.test.mjs` is 64 tests with `pass 64 / fail 0`; the twelve register-reading python files are `101 passed in 434.19 s` (one more than row 101a booked, which is this unit's shallow-clone test); the six files that read this document are `69 passed in 720.46 s`; the witness-plan refusal contract is `25 passed in 192.66 s`; and the five-group sync replay over the landed ledger answers `no byte change` five times with the replayed copy byte-identical to the tracked file at 129,814 bytes / 140 CRLF lines / 0 bare LF. The depth-1 rehearsal that opened this unit closes with it: a real `git clone --depth 1 --no-local` of the branch printed `harvest NOT RE-MEASURED for 12 disclosed row(s)` naming exactly the twelve disclosed rows on `14 claims, 0 rows refusing` with exit 0, refused 12 rows under `CUBI_GATE_REQUIRE_HISTORY=1`, and read `8 passed in 128.62 s` in `tests/test_register_run_claim_gate.py` and `25 passed in 159.34 s` in the four files the first rollup lost.
+
+## 2026-12-26 — row 101c: the two witness rows stop typing the product's counts, and the inherited windows' paint latency becomes a number in the artifact
+
+**What the two rows are now.** `apps/web/e2e/exchange-v26.mjs` and
+`apps/web/e2e/administration-v26.mjs` were booked `PARTIAL 0+2-2` by row 101b off run
+**51858102549**, on causes that named their own harnesses. This unit repairs both and re-books them
+`VERIFIED` from run **51929741402** on `4cc492af4`: administration `9+0-9`, exchange `8+0-8`, the
+rows written by `scenario-register-row-sync.mjs --apply` from the downloaded artifacts and certified
+against the witnessed head. The repairs are each a relation rather than a number:
+
+1. Exchange scenario 01 fetches `GET <exchange>/datasets` and requires the export select to equal
+   that reply in that order, with the sixteen names kept as a floor and the six canonical cores as
+   containment. Its comment no longer cites `exchange_application.py:124`; the declaration sits at
+   `:322-343` and the client's own filter for the import tab is
+   `apps/web/src/workspace-exchange.ts:290`, `:632`, `:650`.
+2. Scenario 06's read-only half was unreachable: every shipped dataset is importable
+   (`exchange_application.py:322-343`, nine of those flags asserted by
+   `tests/test_exchange_api.py:114-122`), and the only `importable: False` left in the module belongs
+   to the whole-workbook sheet path (`:1950-1962`). The scenario now refuses whatever the served
+   catalogue reports as not importable and keeps a real negative control on the route -
+   `EXCHANGE_DATASET_UNKNOWN` (`exchange_application.py:3331`, `tests/test_exchange_api.py:173`).
+3. Administration scenario 01 asserts the window the product paints: the four walked tabs present, in
+   `ADMIN_TAB_KEYS` order (`apps/web/src/main.ts:916-943`), the strip opening selected on Preferences,
+   no duplicate keys, every tab labelled, nineteen as the floor. Scenario 09 does the same in Persian.
+4. Two permission pins went the same way. `permission_matrix()` sorts the `Permission` enum
+   (`src/construction_pm/administration_api.py:360-362` over
+   `src/construction_pm/application/authorization.py:25-54`), which holds twenty-one values - the
+   harness typed nineteen, and the two extras are `project.members.manage` and
+   `project.settings.manage` (`authorization.py:34-35`). Scenario 01 now requires containment, set
+   validity, the sorted order the route builds, and that no role is granted a permission outside the
+   matrix; scenario 07 compares the rendered grid to the same floor instead of an equality. The three
+   role names stay an equality because `default_role_permissions()` ships exactly viewer, planner and
+   project_admin.
+5. Both windows' strip settle is measured rather than assumed. A probe leg on the served Viewer found
+   `[data-administration-page]` and its toolbar present, `/preferences`, `/permission-matrix`,
+   `/dictionaries` and `/history` all answering 200, and still zero `[data-admin-tab]` children eleven
+   seconds after the menu click, the nineteen buttons appearing at twelve. `openAdministration` and
+   `openExchange` waited on `preview-e2e.mjs:5291`'s default 20000 ms, which is why the two harnesses
+   could only intermittently reach their own later scenarios: `WAIT_TIMEOUT: administration tabs
+   settled` and `WAIT_TIMEOUT: exchange tabs settled` are that race, and the measured
+   Project-administrator settle is 13667 ms. Both budgets are now explicit (60000 ms) and every settle
+   is timed into the artifact as `tabSettle`. The CI witness recorded 1-2 ms for the same strips, so
+   the magnitude is machine-dependent - which is exactly why the harness books a measured number
+   instead of a sleep.
+6. A preference save repaints the whole administration window, and the harness now waits for that
+   repaint instead of reading through it. `main.ts:8399-8433`'s `onPreferencesSaved` drops the shell's
+   cached reads and re-issues them; the shell rebuilds the host on every workspace render, and
+   `workspace-administration.ts:7495-7499` records that for the length of that read "the document
+   holds no `[data-admin-body]` at all" - the loading branch at `:7501-7503` paints a toolbar and a
+   status line. Scenario 02 therefore failed as `ASSERTION_FAILED: saved facts null` on the leg that
+   measured the 13667 ms settle: the save notice was real and the stored row correct, but the form was
+   not painted when it was read. Every DOM read of the window now goes through `readState(page, stage)`,
+   which waits for the loaded branch's own shape - strip plus body - and times any read that had to
+   wait into `windowSettle`. The leg after the fix measured that wait at 4615 ms and 4513 ms on the
+   same save: that is the remount, not a flake.
+7. The first CI witness on these harnesses (run **51913281749**, head `23094f210897`) came back
+   exchange `8/8` and administration `1/3`, and the administration red is a second measurement of a
+   defect this repository already booked: `WAIT_TIMEOUT: preference save notice` at
+   `administration-v26.mjs:312` on that head, on a leg where the tab strip settled in 2 ms and every route answered.
+   The wait polled the live `[data-admin-notice]` node, and the save remounts this window in the same
+   frame the notice is painted - HS-009's ADM-006 witness measured exactly that on 2026-12-23 ("200
+   samples, `live:""` on all of them",
+   `docs/workspace/evidence/line3-hs009-adm006-witness-2026-12-23/witness.md:25-26`, quoted back at
+   `main.ts:8405-8412`). The line lives under a frame, so a node poll answers on a slow preview and
+   times out on a fast one: the local legs saw it because they measured 4513-5115 ms of repaint, the CI
+   leg did not because it measured 2 ms. `submitPreferences` now arms the observer shape
+   `adm006-industry-tab-v26.mjs:229-286` already uses - records every `[data-admin-notice]` text and its
+   `data-state` while the node is in hand, waits on that array under a stated 30000 ms budget, then
+   reads the live node separately - so scenario 02 asserts the client said "Preferences saved." with
+   state `ok` while keeping the disappearance as data (`saveNotice`: `samples`, `texts`,
+   `liveAfterPaint`; the CI artifact records 1 sample, `ok`, and an empty live node). HS-028 refuses the
+   node-poll predicate, the observer's removal, the missing budget and the dropped collector.
+8. Scenario 09 - the Persian right-to-left leg, which had never run on this window because both CI legs
+   and three local ones died before it - came back red naming the preferences tab, and the offender is
+   data rather than copy: `workspace-administration.ts:6226-6227` interpolates the stored row into the
+   Persian note («نشانی ذخیره‌شده ${stored} است»), and that row ships with the address Help prints
+   verbatim - ch. 14 printed p. 108 says the field "is populated with the version hosted by Oracle,
+   `http://docs.oracle.com/cd/E63417_01_01/client_help/`", which
+   `src/construction_pm/administration_persistence.py:50-54` keeps as `ONLINE_HELP_DEFAULT_URL` so the
+   Python default, both DDLs and the SQLite converge pass cannot drift from the printed page. Showing an
+   administrator the URL their own row holds is the window's documented job, so the scenario masks
+   read-back URLs and still refuses a mark in the product's own sentence; the mask is the whole
+   concession, and HS-028 pins both halves.
+
+**Local legs, before the witness.** Seven administration legs and three exchange legs on
+`ee135962690` against the served preview. The administration tallies, oldest first: `0/2`
+(`ASSERTION_FAILED: permissions 21: missing none` - the equality pin refusing the matrix the route
+builds), `0/1` and `6/8` (`WAIT_TIMEOUT: administration tabs settled`), `1/3` (`ASSERTION_FAILED:
+saved facts null`), two `8/10` legs (scenario 09's branding refusal, the second naming the offender),
+then `9/9`. The exchange legs: `5/7` (`ASSERTION_FAILED: read-only risks`, the route answering `200`),
+`6/8` (`WAIT_TIMEOUT: exchange tabs settled` as the Viewer), then `8/8`. Strip settles: `13667`,
+`1028`, `6451`, `2115`, `1379`, `13988`, `170`, `14462`, `14935` and `2738` ms for the administrator
+against `12891`, `29395` and `28140` ms for the Viewer - the last three are why a wait riding
+`preview-e2e.mjs:5291`'s default `20000` ms was never a budget. Window repaints a read had to wait
+through: `4615`, `138`, `4513` and `5115` ms. Exchange strips: `5877`, `8083` and `1819` ms.
+
+**Why this is not a Help parity repair.** Nothing here is decided from a printed page except where
+D-727 says so. Measured over `docs/reference/help/engineering-v26/pages.txt`: `dataset` 0 mentions,
+`importable` 0, `project.members.manage` 0, `project.settings.manage` 0, and ch. 12's Admin Preferences
+dialog names a third tab vocabulary (Data Limits `:6839`, Time Periods `:8967`, Rate Types `:9907`,
+reached by `Alt-A, P` at `:2202`). So the parity gap row 101b reported stays open on the matrix - what
+closed here is the harness's half - and the ledger cost of the two rows returning to VERIFIED is
+measured rather than asserted: 112 of the coverage ledger's 974 Help topics re-stamp their
+measuring-set line (98 through `exchange-v26`, 14 through `administration-v26`), the only change in
+those rows being the status token, with the area/row/scope buckets unmoved at 655 / 255 / 64.
+
+**The class guard.** HS-028 in `apps/web/e2e/harness-selectors.test.mjs` (234 lines, one test unit)
+parses `ADMIN_TAB_KEYS`, `EXCHANGE_DATASETS` and the `Permission` enum from the tree the test runs on,
+demands the harness floors equal those measurements, demands the walked subsets are subsets in the
+declared order, refuses the four equality shapes back, and requires both settle budgets, the two settle
+collectors, the read settle and the observer. Forty needles (thirty required, ten forbidden) and
+seventeen `bitten()` plants keep none of it reading on nothing. Row 101b's own guard was amended in the
+same breath rather than deleted: its `RED` bucket is empty, its citation pattern accepts the new run,
+its witness-head claim is keyed per row (`4cc492af4` for the two closed rows, `152042083` for the
+fifteen that stayed on the batch), its red-leg assertions invert into closed-row assertions that refuse
+a `(fixed)` cause without a VERIFIED booking and a VERIFIED booking with an "open, not fixed" cause, and
+the census cross-check now reads the partial bucket by shape so a row cannot sit in both. Suite:
+65 tests, 65 pass, 0 fail on the merged tree.
+
+**Re-booking, and the fixed point.** `scenario-register-row-sync.mjs --apply` was replayed on the
+hand-closed cause cells and prints `APPLIED 2 rows ... (no byte change)` with
+`GREEN: every rewritten row traces to an artifact whose gitHead equals the witnessed head`, so the
+register is a fixed point of its own instrument. `line5-closure-census.mjs` moves both rows from its
+`partial` bucket to green tallies (`administration-v26` 9, `exchange-v26` 8) and prints
+`register=140 rows, line-5 verified=50 partial=1 zero-scenario=0` where row 101b left
+`verified=48 partial=3`; a ninth plant re-opens the exchange row in its own measured history
+(`PARTIAL 0+2-2` citing 51858102549) and the census refuses it, so the bucket this unit emptied cannot
+be quietly re-filled.
+
+**Limits.** The eleven-to-twenty-nine second Viewer and the 13667 ms administrator settle are a product
+finding, not a harness one: the inherited window paints nothing until thirteen parallel reads land
+(`reloadAll`, `workspace-administration.ts:5122-5153`), and a preference save costs the operator another
+blank window of the same length because the shell remounts the panel for it. That is booked for the
+panel's owner as row 101d, together with the CI-versus-local magnitudes this unit measured (strip
+1-2 ms against 13667 ms; window read 126 ms against 4513-5115 ms), and the witness-reliability class
+stays open on row 101d rather than being closed by a longer sleep here. What this unit does not claim:
+that the product got faster, or that the four Help counts row 101b reported are now documented - they
+are not, and the matrix says so.
+

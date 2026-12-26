@@ -2991,8 +2991,14 @@ test("row 101b's seventeen re-scored rows stay CI-cited, census-pinned and reach
     "documents-binary-v26", "exchange-v26", "gantt-calendar-nonworking-toggle-v26", "layout-selector-v26",
     "layout-undo-redo-v26", "progress-history-v26", "project-register-v26", "projects-v26", "workspace-shell-v26",
   ];
-  const RED = ["administration-v26", "exchange-v26"];
-  const REBOOK_CITE = /^github-actions run (51858102549|51862043303|51867366648) \(line5-browser-witness\)$/;
+  // HS-028 (row 101c) closed the two red legs of this batch: each stale equality became the relation its scenario
+  // guards, with the measured cardinality kept as a floor, and run 51929741402 on 4cc492af4 stamped administration
+  // 9 pass / 0 fail and exchange 8 pass / 0 fail. `RED` is the shape a leg has to be moved back into for the old
+  // assertions below to read again, so it stays declared and empty rather than deleted.
+  const RED = [];
+  const CLOSED_ON_101C = ["administration-v26", "exchange-v26"];
+  const CITE_101C = "github-actions run 51929741402 (line5-browser-witness)";
+  const REBOOK_CITE = /^github-actions run (51858102549|51862043303|51867366648|51929741402) \(line5-browser-witness\)$/;
   const DISCLOSED_ON_BATCH = 12;
   const rows = suiteRegisterSource
     .split("\n")
@@ -3018,8 +3024,17 @@ test("row 101b's seventeen re-scored rows stay CI-cited, census-pinned and reach
     if (!tripleIsHonest(row)) {
       throw new Error(`${stem} books '${row[4]}' against counters ${row[2]}/${row[3]} - the shape row 101b closed`);
     }
-    if (!/witnessed in CI on 152042083:/.test(row[9])) {
-      throw new Error(`${stem}'s note does not carry the 152042083ac witness claim its evidence cites`);
+    // The note has to name the head the cited run actually witnessed. Row 101b's fifteen legs all rest on the
+    // batch taken at 152042083; the two rows row 101c closed rest on 4cc492af4 and keep that older red in their
+    // "Previously:" chain, because a re-booking that silently drops the history it overwrote is the erasure HS-016
+    // refuses. The claim is keyed per row rather than batch-wide, which is what makes the guard survive a partial
+    // re-run: only the row that moved needs its new head.
+    const witnessedHead = CLOSED_ON_101C.includes(stem) ? "4cc492af4" : "152042083";
+    if (!new RegExp("witnessed in CI on " + witnessedHead + ":").test(row[9])) {
+      throw new Error(`${stem}'s note does not carry the ${witnessedHead} witness claim its evidence cites`);
+    }
+    if (CLOSED_ON_101C.includes(stem) && !/Previously: Scenario conversion witnessed in CI on 152042083:/.test(row[9])) {
+      throw new Error(`${stem}'s re-booking dropped the "Previously:" chain that records the red it closed`);
     }
     const red = RED.includes(stem);
     if (red && row[1] !== "PARTIAL") throw new Error(`${stem} came back red and reads ${row[1]}, not PARTIAL`);
@@ -3027,20 +3042,30 @@ test("row 101b's seventeen re-scored rows stay CI-cited, census-pinned and reach
     if (!red && row[3] !== "0") throw new Error(`${stem} is VERIFIED with ${row[3]} failures recorded`);
   }
 
-  // The two reds stay red on the record: a cause that says the defect is fixed, beside a row the witness
-  // contradicts, is the lie this unit exists to refuse. `(fixed)` is the register's own closed-cause vocabulary.
-  for (const stem of RED) {
+  // The two legs row 101c closed stay closed on the record. The contradiction runs both ways, so both halves are
+  // pinned: a cause claiming "(fixed)" beside a PARTIAL row is what row 101b refused, and a cause still reading
+  // "open, not fixed" beside a VERIFIED row is the state the sync's rootCauseFor left behind for this unit to
+  // hand-close. `(fixed)` is the register's own closed-cause vocabulary.
+  for (const stem of CLOSED_ON_101C) {
     const row = byName.get(stem);
-    if (/\(fixed/.test(row[8])) {
-      throw new Error(`${stem} is booked PARTIAL on a red leg while its cause claims '(fixed)'`);
+    if (row[5] !== CITE_101C) {
+      throw new Error(`${stem} no longer cites the run that closed it: '${row[5]}'`);
     }
-    if (!/count-drift|19-tab|nineteen/.test(row[8])) {
+    if (row[2] !== (stem === "administration-v26" ? "9" : "8")) {
+      throw new Error(`${stem} books ${row[2]} passed, not the tally run 51929741402 stamped for it`);
+    }
+    if (!/\(fixed/.test(row[8])) {
+      throw new Error(`${stem} is VERIFIED while its cause carries no '(fixed)' token`);
+    }
+    if (/open, not fixed/.test(row[8])) {
+      throw new Error(`${stem}'s cause still reads "open, not fixed" against a VERIFIED booking`);
+    }
+    if (!/count-drift|nineteen/.test(row[8])) {
       throw new Error(`${stem}'s cause does not name the measured finding: ${row[8].slice(0, 90)}`);
     }
     if (/^PRODUCT:/.test(row[8])) {
       throw new Error(`${stem} carries the PRODUCT: prefix, which the census reads as a decided scope hold`);
     }
-    if (row[2] !== "0" || row[3] !== "2") throw new Error(`${stem} no longer books the artifact's own 0/2 tally`);
   }
 
   // HS-016's rule, readable from the cheapest thing CI runs: a VERIFIED row may cite a run that did not conclude
@@ -3086,9 +3111,15 @@ test("row 101b's seventeen re-scored rows stay CI-cited, census-pinned and reach
   for (const stem of REBOOKED) {
     const row = byName.get(stem);
     const inVerified = new RegExp(`"${stem}": "${row[2]}"`).test(censusSource);
-    const inPartial = new RegExp(`"${stem}": "github-actions run 51858102549 \\(line5-browser-witness\\)"`).test(censusSource);
+    // Row 101c moved two legs out of the census's partial bucket, so the scan keys on the bucket's shape
+    // (a run citation as its value) rather than on the one batch it used to name: a re-opened row citing any
+    // witness still reads here, and a row pinned in both buckets at once is the disagreement this checks for.
+    const inPartial = new RegExp(`"${stem}": "github-actions run \\d+ \\(line5-browser-witness\\)"`).test(censusSource);
     if (!inVerified && !inPartial) {
       throw new Error(`the census pins neither a verified count nor a partial citation for ${stem}`);
+    }
+    if (inVerified && inPartial) {
+      throw new Error(`${stem} is pinned in both census buckets, so the two instruments no longer decide it`);
     }
     if (RED.includes(stem) && !inPartial) throw new Error(`${stem} is a red leg the census pins as verified`);
     if (!RED.includes(stem) && !inVerified) throw new Error(`${stem} is a clean leg the census pins as partial`);
@@ -3140,6 +3171,31 @@ test("row 101b's seventeen re-scored rows stay CI-cited, census-pinned and reach
   if (droppedPin === censusSource || new RegExp('"layout-selector-v26": "15"').test(droppedPin)) {
     throw new Error("the census-pin scan cannot see a pin being removed");
   }
+  // HS-028: the two pins row 101c added are read by the same scan, so plant each one and refuse the guard
+  // that would pass on nothing. The first plant renames a tally; the second puts a closed row back in the
+  // partial bucket while its green tally stays, which is the both-buckets shape checked above.
+  const plantedAdmin = censusSource.replace('"administration-v26": "9",', '"administration-v26": "8",');
+  if (plantedAdmin === censusSource) {
+    throw new Error("the census carries no administration-v26 tally to guard, so the closed row is unpinnded");
+  }
+  const adminPin = new RegExp('"administration-v26": "' + byName.get("administration-v26")[2] + '"');
+  if (!adminPin.test(censusSource)) {
+    throw new Error("the census carries no administration-v26 tally matching its row, so the closed row is unpinnded");
+  }
+  if (adminPin.test(plantedAdmin)) {
+    throw new Error("the census-pin scan cannot see a tally changed under a row");
+  }
+  const plantedPartial = censusSource.replace(
+    '      "monitor-thresholds-v26": "github-actions run 51735996078 (line5-browser-witness)",',
+    '      "monitor-thresholds-v26": "github-actions run 51735996078 (line5-browser-witness)",' + "\n" +
+      '      "exchange-v26": "github-actions run 51858102549 (line5-browser-witness)",',
+  );
+  if (plantedPartial === censusSource) {
+    throw new Error("the census partial bucket no longer reads the way the scan expects, so a re-opened row could hide");
+  }
+  if (!new RegExp('"exchange-v26": "github-actions run \\d+ \\(line5-browser-witness\\)"').test(plantedPartial)) {
+    throw new Error("the partial-citation scan cannot see a closed row put back in the bucket");
+  }
 });
 
 // --- HS-028: row 101c's count-drift repair (e2e/exchange-v26.mjs, e2e/administration-v26.mjs) -----
@@ -3148,7 +3204,7 @@ test("row 101b's seventeen re-scored rows stay CI-cited, census-pinned and reach
 // named: `exchange-v26` pinned the export select to the six datasets EXCHANGE_DATASETS held on
 // 2026-12-03, and `administration-v26` pinned the window to four tabs and the permission universe to
 // nineteen ids. Measured on the tree this test reads, the product ships sixteen importable datasets
-// (src/construction_pm/exchange_application.py:322-341), nineteen Administration tabs
+// (src/construction_pm/exchange_application.py:322-343), nineteen Administration tabs
 // (apps/web/src/main.ts:916-943) and twenty-one Permission values
 // (src/construction_pm/application/authorization.py:25-54, whose two extras are
 // project.members.manage and project.settings.manage). Help v26 is silent on all three counts - the

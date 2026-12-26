@@ -467,7 +467,7 @@ async function main() {
       assert(looped.body.errors.filter((error) => error.code === "RESOURCE_HIERARCHY_CYCLE").length === 2, `cycle errors ${JSON.stringify(looped.body.errors)}`);
 
       /* The read-only half of this scenario was a snapshot too. EXCHANGE_DATASETS
-         (src/construction_pm/exchange_application.py:322-341) now marks all sixteen
+         (src/construction_pm/exchange_application.py:322-343) now marks all sixteen
          datasets importable - the backend contract test pins the same flag for risks
          at tests/test_exchange_api.py:119 - so the 400 EXCHANGE_DATASET_READ_ONLY the
          old expectation waited for cannot be reached through the dataset catalogue:

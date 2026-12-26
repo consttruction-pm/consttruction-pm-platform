@@ -207,8 +207,16 @@ const EXPECT = {
       // "green"; the twelve rows that stay on it disclose it under HS-016 instead. The pins below are tallies
       // rather than run ids, which is what makes them survive all four dispatches: a leg that gains or loses a
       // scenario goes red here whatever run it cites.
-      // These are the fifteen green tallies; `exchange-v26` and `administration-v26` are pinned in `partial`
-      // below. A re-run that loses a scenario, or a row someone types again, goes red here - and this file's own
+      // These are the seventeen green tallies - HS-027 (row 101c) moved `exchange-v26` and `administration-v26`
+      // up from `partial`, where they had been booked off the same red batch. Their causes were stale equalities
+      // over sets the product owns, so each assertion is now the relation the scenario guards (the served
+      // catalogue against the painted select, the walked tabs in ADMIN_TAB_KEYS order, the rendered matrix against
+      // the list permission_matrix() builds) with the measured cardinality kept as a floor, and HS-028 re-measures
+      // the three product sets from the tree the test runs on: the day a dataset, a tab or a grant ships, this
+      // file goes red naming the number. The two tallies below are what run 51929741402 on 4cc492af4 stamped -
+      // exchange 8 pass / 0 fail, administration 9 pass / 0 fail, both written by scenario-register-row-sync.mjs
+      // --apply, whose replay on the closed rows prints "no byte change".
+      // A re-run that loses a scenario, or a row someone types again, goes red here - and this file's own
       // `test_e2e_harness_register_census.py` now refuses a triple that is not its row's arithmetic, register-wide.
       "activities-v26-scenarios": "18",
       "activity-export-assign-v26": "4",
@@ -216,8 +224,10 @@ const EXPECT = {
       "activity-scope-v26": "15",
       "activity-trace-logic-v26": "9",
       "activity-wbs-collapse-v26": "10",
+      "administration-v26": "9",
       "calendars-v26": "10",
       "documents-binary-v26": "8",
+      "exchange-v26": "8",
       "gantt-calendar-nonworking-toggle-v26": "14",
       "layout-selector-v26": "15",
       "layout-undo-redo-v26": "9",
@@ -247,19 +257,17 @@ const EXPECT = {
 // sync's own booking - run 51735996078 on 287c8796e (a main ancestor), 15 pass / 0 fail, written back by
 // scenario-register-row-sync.mjs --apply, and the row's note carries the scope hold. Same rule as every
 // pin here: a re-run that loses a leg turns this file red instead of leaving an unguarded claim.
-    // HS-027: two more rows in this bucket, and neither is a decision about scope. `exchange-v26` is red because
-    // the harness pins six datasets while the registry it names declares sixteen and the served Export tab exposes
-    // all sixteen (apps/web/e2e/exchange-v26.mjs:323); `administration-v26` is red because the served window paints
-    // the inherited nineteen tabs the register already books while apps/web/e2e/administration-v26.mjs:348-349 pins
-    // four of them in order, and Help v26 names a third vocabulary for the same dialog - Admin Preferences with its
-    // Data Limits (pages.txt:6839), Time Periods (:8967) and Rate Types (:9907) tabs - so the row reports a
-    // divergence rather than deciding one.
-    // Both are booked PARTIAL through the sync's own --allow-red path, so the red is the artifact's, the acceptance
-    // sentence is the scoring unit's, and neither row claims a green it did not measure.
+    // HS-027 (row 101c): this bucket is back to the one row whose PARTIAL is a scope decision. The two witness
+    // rows that sat here - `exchange-v26`, pinned at six datasets against a registry declaring sixteen, and
+    // `administration-v26`, pinned at four tabs against the window's nineteen - left it when their stale
+    // equalities were replaced by derived relations plus a measured floor, and their cause cells now carry that
+    // closed reading. What did NOT close is the parity question: Help v26 names none of the four counts - the
+    // dataset list, the importability flag, the tab cardinality (`dataset` and `importable` appear 0 times in
+    // docs/reference/help/engineering-v26/pages.txt, and the Admin Preferences dialog is cited only by tab name
+    // at :2202, :6839, :8967, :9907) - so the matrix gap row 101b reported stays open, and the paint latency
+    // these legs measured is booked on row 101d. See D-727.
     partial: {
       "monitor-thresholds-v26": "github-actions run 51735996078 (line5-browser-witness)",
-      "exchange-v26": "github-actions run 51858102549 (line5-browser-witness)",
-      "administration-v26": "github-actions run 51858102549 (line5-browser-witness)",
     },
     // HS-024: empty for the first time. Every witnessed row in the register is now scored from an artifact
     // that states its own scenarios, so a future zero-scenario booking is a finding here rather than an
@@ -398,7 +406,7 @@ function census(t) {
 
 const tables = load();
 if (CONTROL) {
-  // Eight falsifications, each aimed at one class of claim above. A census that accepts any of them would print a
+  // Nine falsifications, each aimed at one class of claim above. A census that accepts any of them would print a
   // closure it did not measure.
   const mutants = [
     ["blanked_keyboard_status", (t) => { t.keyboard.rows[0][t.keyboard.header.indexOf("status")] = ""; }],
@@ -439,6 +447,19 @@ if (CONTROL) {
       r[2] = "0";
       r[3] = "0";
       r[4] = "0+0-0";
+    }],
+    ["closed_row_reopens_on_the_old_red", (t) => {
+      // HS-028 (row 101c): the booking this unit removed. `exchange-v26` really did sit PARTIAL on run
+      // 51858102549 - the batch whose artifact recorded 2 scenarios, 0 pass / 2 fail - so the falsification is that
+      // row typed back to its own measured history after its harness was repaired. Two pins refuse it: the status
+      // is not the VERIFIED the tally demands, and the counters are not its pinned 8/0. Nothing here keys on the
+      // run id, which is deliberate - tallies survive re-dispatch in a way a pinned run number cannot.
+      const r = t.register.rows.find((x) => x[0] === "exchange-v26");
+      r[1] = "PARTIAL";
+      r[2] = "0";
+      r[3] = "2";
+      r[4] = "0+2-2";
+      r[5] = "github-actions run 51858102549 (line5-browser-witness)";
     }],
   ];
   let caught = 0;
