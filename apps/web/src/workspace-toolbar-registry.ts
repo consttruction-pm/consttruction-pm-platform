@@ -111,6 +111,17 @@ export type ToolbarContext = {
   activityTopLayout?: WorkspaceTopLayout;
   /** Help Ch.2 :6040-6042: the Top Layout toolbar's relationship-lines icon mirrors the Gantt's own state. */
   ganttRelationships?: boolean;
+  /**
+   * CB-69: Help Ch.2's Tools toolbar row (:3155-3162, printed p.32 of 93) is a toggle, so the rail's
+   * checked state is the same `progressSpotlight` field the View menu row reads
+   * (workspace-desktop-shell.ts:1650-1662). Undefined outside a state that can spotlight.
+   */
+  progressSpotlight?: boolean;
+  /**
+   * The band Help's sentence measures — `{ from, to }` between the stored data date and the new one.
+   * Its absence is the honest reason the icon greys out: with no data date there is no curtain to paint.
+   */
+  spotlightBand?: { from: string; to: string; increments: number } | null;
 };
 
 export type ToolbarCommandTarget =
@@ -207,6 +218,10 @@ const R = {
   // Same wording the View menu row ships (workspace-desktop-shell.ts:863), so the rail and the menu
   // cannot describe the missing data differently.
   assignmentPeriods: reason("This project stores no assignment periods to show", "این پروژه دورهٔ تخصیصی برای نمایش ذخیره نکرده است"),
+  // CB-69: these two sentences are the View menu row's own (workspace-desktop-shell.ts:928-929), kept
+  // word-for-word here so the rail and the menu cannot describe the missing data differently.
+  spotlightNoGantt: reason("Progress Spotlight highlights rows in the Gantt Chart; show the Gantt pane first", "نورافکن پیشرفت ردیف‌ها را در نمودار گانت پررنگ می‌کند؛ ابتدا پنل گانت را نمایش دهید"),
+  spotlightNoDataDate: reason("Progress Spotlight measures from the project's Data Date; this project exposes none yet", "نورافکن پیشرفت را از تاریخ دادهٔ پروژه می‌سنجد؛ این پروژه هنوز تاریخ داده‌ای ندارد"),
   noActivities: reason("Load activities in the Activities window first", "ابتدا فعالیت‌ها را در پنجرهٔ فعالیت‌ها بارگذاری کنید"),
 };
 
@@ -563,6 +578,29 @@ export const TOOLBAR_COMMANDS: readonly ToolbarCommandDefinition[] = [
   // rather than hidden here: the button appears whether or not a Job Service Server component is
   // installed, and the panel says plainly that jobs are stored and scheduled but not executed.
   cmd("tools.job-services", { en: "Job Services", fa: "سرویس‌های کاری" }, "clock", ["tools", "schedule"], run("tools.job-services"), { tooltip: { en: "Set up jobs that run on a schedule (Alt-T, J)", fa: "راه‌اندازی کارهایی که در زمان‌بندی اجرا می‌شوند (Alt-T، J)" } }),
+
+  // CB-69: Help Ch.2's Tools toolbar table row, engineering pages.txt:3155-3162 (printed "Page 32 of 93"):
+  // "Enables or disables the Progress Spotlight feature. When Progress Spotlight is enabled, the module
+  // highlights the activities that fall between the last data date and the new data date in the Gantt
+  // Chart." The row's window column is Activities and Ch.6's procedure names this same icon
+  // (:15102-15104, "choose View, Progress Spotlight, or click [icon] on the Tools toolbar"), so the button
+  // belongs on the schedule window and flips the very field the View menu row flips
+  // (workspace-desktop-shell.ts:1650-1662) - one state, two surfaces, as Help describes them.
+  // It greys out only where the curtain cannot exist: outside the Activities window (whenWindow), with the
+  // Gantt pane hidden, or with no data date to measure the band from. Help's other sentence - spotlighting
+  // "turns off automatic scheduling" (:15056-15059) - is stated inside the window rather than here,
+  // because CUBI has no automatic scheduler to turn off; the rail tooltip does not promise one.
+  cmd("tools.progress-spotlight", { en: "Progress Spotlight", fa: "نورافکن پیشرفت" }, "progress", ["tools", "schedule"], run("view.toggle-progress-spotlight"), {
+    windows: scheduleOnly,
+    tooltip: {
+      en: "Highlights the activities that fall between the data date and the next timescale increment (Alt-V, P)",
+      fa: "فعالیت‌هایی را که بین تاریخ داده و گام بعدی مقیاس زمانی می‌افتند پررنگ می‌کند (Alt-V، P)",
+    },
+    active: (context) => context.activeWindow === "schedule" && context.progressSpotlight === true,
+    disabledReason: whenWindow(scheduleOnly, (context) => (
+      context.ganttVisible === false ? R.spotlightNoGantt : context.spotlightBand ? null : R.spotlightNoDataDate
+    )),
+  }),
 
   // Right rail — Activity.
   cmd("activity.edit", { en: "Edit Activity", fa: "ویرایش فعالیت" }, "edit", ["activity"], run("project.edit-activity"), { windows: scheduleOnly, disabledReason: whenWindow(scheduleOnly, (context) => (context.capabilities.hasSelectedActivity ? null : R.selection)) }),
