@@ -180,6 +180,13 @@ const EXPECT = {
       // tab the walk had never opened. A re-run that loses a leg turns this file red instead of leaving the
       // ledger's VERIFIED unguarded.
       "adm004o-user-prefs-email-wizard-startup-v26": "6",
+      // ADM-004p books its own row the same way. Six legs, and each of them owes a served fact rather than a
+      // DOM guess: the first-run rail and its Customize, a planted PROJECT-scope row behind the empty state,
+      // one POST whose answer names the catalogue sentinel at revision 0, the same row from the tenant's other
+      // project with zero writes sent there, the five absent controls counted against a planted set, and the
+      // viewer's 403 rendered in the window's own words. A re-run that loses a leg turns this file red instead
+      // of leaving the ledger's VERIFIED unguarded.
+      "adm004p-global-activity-codes-v26": "6",
       // HS-024 (row 100): the register's last row that carried no scenario triple at all. `workspace-visual-acceptance-v26`
       // sat VERIFIED on `isolated-log` with a "single-scenario spec" note while its walk iterated three viewports
       // times the en/fa pair; the artifact could not have said otherwise because a failing cell unwound the whole
