@@ -24,6 +24,7 @@ import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
+import { spawnSync } from "node:child_process";
 
 const NL = String.fromCharCode(10);
 const CONTROL_RE = new RegExp("[" + String.fromCharCode(9) + String.fromCharCode(13) + String.fromCharCode(10) + "]+", "g");
@@ -221,23 +222,129 @@ const oldMenuModel = readTsv(dataFile("menu-model.tsv", [join(EVIDENCE_DIR, "key
 const byId = new Map(catalogue.map((r) => [r.id, r]));
 const byKeys = new Map(catalogue.map((r) => [norm(r.keys), r]));
 
-/* Harness guard: cubi-shortcut-catalogue.tsv is generated (scan-shortcut-catalogue.mjs)
-   but the runtime dialogue is the ground truth for what is actually bound. Stage 28 proved
-   the two can disagree: the committed scan predated batch B, so Ctrl+F1 looked unbound while
-   the shell was already opening the documentation page. A chord the running app declares and
-   the static scan lacks makes every "not bound" verdict on that row a tooling artifact, so
-   say it out loud instead of silently reporting it. */
+/* Harness guard (CATALOGUE_CHORD_DRIFT): cubi-shortcut-catalogue.tsv is generated
+   (scan-shortcut-catalogue.mjs) but the runtime dialogue is the ground truth for what is actually
+   bound. Stage 28 proved the two can disagree: the committed scan predated batch B, so Ctrl+F1
+   looked unbound while the shell was already opening the documentation page. A chord the running
+   app declares and the static scan lacks makes every "not bound" verdict on that row a tooling
+   artifact, so say it out loud instead of silently reporting it.
+
+   KB-02 re-keys that guard from the chord to the shortcut id, because the chord key cannot see the
+   fault it names. Measured on the stage 33 dump (at 2026-12-02T00:43:39.037Z) against the 27-row
+   scan: the old key reported one row and blamed the scan, while an id-keyed pass finds two.
+   shortcut.leveling is in the scan under Shift+F9 - 0186e7a25 moved F7 off it, so that half is a
+   stale stage dump and no regeneration can change it. shortcut.schedule-options is gone from
+   DESKTOP_SHORTCUTS while the chord it declares is still in the scan, now owned by
+   shortcut.leveling - a chord-keyed filter drops that row precisely because its chord IS present,
+   which is the disagreement the matrix then never hears about. Rows join on id, so ids are compared.
+
+   Three findings, three remedies, and only a scan that is itself stale may say "regenerate":
+   (a) id in the scan under another chord  -> the stage dump predates this head, name both chords;
+   (b) id absent and the scan current      -> the id left DESKTOP_SHORTCUTS, name the last commit
+                                              that changed its occurrence count in the source;
+   (c) id absent or chord moved and the scan no longer matches the source -> every finding is
+       unattributable, so regenerate first. scan-shortcut-catalogue.mjs --check decides (c), and it
+       is only asked when a finding exists. KEY_GUARD_CONTROL=1 plants one case per class plus a
+       row that must produce nothing, and refuses the run if any bucket is wrong. */
 const catalogueLines = catalogue.map((r) => Number(r.line)).filter(Number.isFinite);
 const CATALOGUE_RANGE = catalogueLines.length
   ? `${Math.min(...catalogueLines)}-${Math.max(...catalogueLines)}`
   : "unknown";
-const staleChords = ctxCatalogue
-  // shortcut.window.* rows are appended at runtime by getDesktopShortcuts(openWindows)
-  // and are deliberately absent from the static DESKTOP_SHORTCUTS scan.
-  .filter((r) => !String(r.id).startsWith("shortcut.window.") && r.keys && r.keys !== "—" && !byKeys.has(norm(r.keys)))
-  .map((r) => `${r.id} "${r.keys}"`);
-if (staleChords.length) {
-  console.warn(`WARNING: cubi-shortcut-catalogue.tsv is missing chords the running app declares (${staleChords.join(", ")}) - regenerate it with scan-shortcut-catalogue.mjs before trusting a KEY_NOT_BOUND verdict.`);
+const dumpStamp = String((catalogueSelected && catalogueSelected.at) || "untracked").slice(0, 19);
+
+/** Bucket every dump row this head's scan cannot confirm, keyed on the shortcut id. */
+function classifyChordDrift(dumpRows, scanRows, opts) {
+  const byScanId = new Map(scanRows.map((r) => [String(r.id), r]));
+  const byScanChord = new Map(scanRows.map((r) => [norm(r.keys), r]));
+  const staleDump = [];
+  const retired = [];
+  const missing = [];
+  for (const r of dumpRows) {
+    const id = String(r.id);
+    // shortcut.window.* rows are appended at runtime by getDesktopShortcuts(openWindows)
+    // and are deliberately absent from the static DESKTOP_SHORTCUTS scan.
+    if (id.startsWith("shortcut.window.") || !r.keys || r.keys === "—") continue;
+    const s = byScanId.get(id);
+    if (s && norm(s.keys) === norm(r.keys)) continue;
+    if (opts.scanStale) {
+      missing.push(`${id} "${r.keys}"`);
+    } else if (s) {
+      staleDump.push(`${id} (dump "${r.keys}" vs this head "${s.keys}" at ${SHELL}:${s.line})`);
+    } else {
+      const holder = byScanChord.get(norm(r.keys));
+      retired.push(`${id} "${r.keys}"${holder ? ` (the chord now belongs to ${holder.id})` : " (the chord is bound nowhere)"}`);
+    }
+  }
+  return { staleDump, retired, missing };
+}
+
+/** Ask the scanner whether its own committed output still matches DESKTOP_SHORTCUTS, instead of
+    asserting it. Only that answer makes "regenerate it" advice the row can act on. */
+function scanIsStale() {
+  if (process.env.KEY_GUARD_SCAN_STALE === "1") return true;
+  const r = spawnSync(process.execPath, [join(HERE, "scan-shortcut-catalogue.mjs"), "--check"], {
+    cwd: REPO_ROOT, encoding: "utf8",
+  });
+  return r.status !== 0;
+}
+
+/** Name the commit that last changed how often the id appears in the shell source: its removal. */
+function lastTouching(id) {
+  const r = spawnSync("git", ["-C", REPO_ROOT, "log", "-S", `"${id}"`, "--format=%h", "-1", "--",
+    SHELL], { encoding: "utf8" });
+  return r.status === 0 && r.stdout.trim() ? r.stdout.trim().split("\n")[0] : "unknown";
+}
+
+const drift0 = classifyChordDrift(ctxCatalogue, catalogue, { scanStale: false });
+const chordDrift = (drift0.staleDump.length + drift0.retired.length && scanIsStale())
+  ? classifyChordDrift(ctxCatalogue, catalogue, { scanStale: true })
+  : drift0;
+if (chordDrift.missing.length) {
+  console.warn(`WARNING: cubi-shortcut-catalogue.tsv no longer matches DESKTOP_SHORTCUTS and is missing chords the running app declares (${chordDrift.missing.join(", ")}) - regenerate it with scan-shortcut-catalogue.mjs before trusting a KEY_NOT_BOUND verdict, then re-classify.`);
+}
+if (chordDrift.staleDump.length) {
+  console.warn(`WARNING: the ${dumpStamp} stage dump predates this head's DESKTOP_SHORTCUTS (${chordDrift.staleDump.join(", ")}) - the committed scan matches the source, so regenerating it cannot cure this; a KEY_NOT_BOUND or unavailable verdict that joins on those ids measures the dump, not this head.`);
+}
+if (chordDrift.retired.length) {
+  const named = chordDrift.retired.map((x) => `${x} [last touched ${lastTouching(x.split(" ")[0])}]`);
+  console.warn(`WARNING: the ${dumpStamp} stage dump declares ids this head no longer binds (${named.join(", ")}) - rows that join on them are measured against a command that is not in the shell; re-earn them the way CB-69 re-earned ENG-KEY-K046.`);
+}
+
+if (process.env.KEY_GUARD_CONTROL === "1") {
+  /* Planted against the committed scan, so a bucket that empties because the scan drifted - rather
+     than because the guard stopped classifying - still fails here. */
+  const planted = [
+    { id: "shortcut.leveling", keys: "F7" },               // (a) id present, chord moved
+    { id: "shortcut.schedule-options", keys: "Shift+F9" },  // (b) id gone, chord re-homed
+    { id: "shortcut.window.problems", keys: "F12" },        // runtime-appended, must stay exempt
+    { id: "shortcut.undo", keys: "Ctrl+Z" },                // agrees with the scan, must say nothing
+  ];
+  const current = classifyChordDrift(planted, catalogue, { scanStale: false });
+  const stale = classifyChordDrift(planted, catalogue, { scanStale: true });
+  const all = current.staleDump.concat(current.retired, current.missing);
+  const checks = [
+    ["class_a_dump_predates_tree", current.staleDump.length === 1 && current.staleDump[0].startsWith("shortcut.leveling")
+      && current.staleDump[0].includes('dump "F7"') && current.staleDump[0].includes('"Shift+F9"')
+      && current.staleDump[0].includes(`${SHELL}:`)],
+    ["class_b_retired_id_named_with_its_new_owner", current.retired.length === 1
+      && current.retired[0].startsWith("shortcut.schedule-options")
+      && current.retired[0].includes("shortcut.leveling")
+      && lastTouching("shortcut.schedule-options") !== "unknown"],
+    ["class_c_is_the_only_regenerate", stale.missing.length === 2 && stale.staleDump.length === 0 && stale.retired.length === 0],
+    ["chord_keyed_guard_would_have_missed_class_b", byKeys.has(norm("Shift+F9")) && current.retired.length === 1],
+    ["window_and_bound_rows_produce_nothing", all.length === 2
+      && !all.some((x) => x.startsWith("shortcut.window.")) && !all.some((x) => x.startsWith("shortcut.undo"))],
+    ["regenerate_advice_silent_on_a_current_scan", chordDrift.missing.length === 0
+      && chordDrift.staleDump.length === 1 && chordDrift.retired.length === 1],
+  ];
+  let bad = 0;
+  for (const [name, ok] of checks) {
+    if (!ok) bad += 1;
+    console.log(`CONTROL ${name} caught=${ok}`);
+  }
+  console.log(bad ? `CONTROL FAIL: ${bad} planted chord-drift classes were mis-bucketed`
+    : `CONTROL PASS: all ${checks.length} planted chord-drift classes were bucketed correctly`);
+  process.exit(bad ? 1 : 0);
 }
 
 const runRow = new Map(ctxCatalogue.map((r) => [r.id, r]));

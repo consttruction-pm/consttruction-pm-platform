@@ -1,0 +1,286 @@
+r"""The keyboard-matrix chord guard must classify per shortcut id, and its classes must be true.
+
+Why this file exists: ``build-key-matrix.mjs`` has warned about dump/scan chord disagreement since
+stage 28, but it keyed the test on the chord string. Measured on the stage 33 dump
+(``at 2026-12-02T00:43:39.037Z``, 33 rows) against the committed 27-row ``cubi-shortcut-catalogue.tsv``
+on ``cc90f0341``, that key printed exactly one line::
+
+    WARNING: cubi-shortcut-catalogue.tsv is missing chords the running app declares
+    (shortcut.leveling "F7") - regenerate it with scan-shortcut-catalogue.mjs ...
+
+Two things were wrong with it. The advice cannot cure the case it fired on: ``scan-shortcut-catalogue.mjs
+--check`` is green on that head, so the scan already matches ``DESKTOP_SHORTCUTS`` and regenerating it
+reproduces the same 27 rows - ``shortcut.leveling`` is in the scan, at
+``apps/web/src/workspace-desktop-shell.ts:2627``, under ``Shift+F9``, because ``0186e7a25`` gave that chord
+back to Level Resources and took F7 away. The disagreement is in the stage dump, not the scan. And the
+chord key hides the second finding entirely: ``shortcut.schedule-options`` is absent from the scan while the
+chord it declares, ``Shift+F9``, is present under a *different* id - so a filter of the form "chord not in
+the scan" drops that row precisely because the chord is there. Rows join on id, so the guard has to compare
+ids. ``KEY_GUARD_CONTROL=1`` now plants one case per class and refuses the run when a class is mis-bucketed;
+these tests pin that control, prove it bites, and verify that what the guard reports about the committed
+scan is actually true of it.
+"""
+
+from __future__ import annotations
+
+import io
+import os
+import pathlib
+import re
+import shutil
+import subprocess
+
+import pytest
+
+REPO = pathlib.Path(__file__).resolve().parents[1]
+TOOL_REL = "docs/qa/tools/v26-help-parity-audit/build-key-matrix.mjs"
+TOOL_DIR = pathlib.Path("docs") / "qa" / "tools" / "v26-help-parity-audit"
+SCANNER_REL = (TOOL_DIR / "scan-shortcut-catalogue.mjs").as_posix()
+MUTANT_REL = (TOOL_DIR / ".kb02-chord-keyed-mutant.mjs").as_posix()
+SHELL_REL = "apps/web/src/workspace-desktop-shell.ts"
+SCAN_REL = (
+    pathlib.Path("docs") / "workspace" / "evidence" / "v26-keyboard-parity-2026-12-01"
+    / "cubi-shortcut-catalogue.tsv"
+)
+
+#: The six planted classes. A control that stops naming them stopped testing something.
+CONTROL_NAMES = (
+    "class_a_dump_predates_tree",
+    "class_b_retired_id_named_with_its_new_owner",
+    "class_c_is_the_only_regenerate",
+    "chord_keyed_guard_would_have_missed_class_b",
+    "window_and_bound_rows_produce_nothing",
+    "regenerate_advice_silent_on_a_current_scan",
+)
+
+#: How the guard renders one finding of each class, so the assertions below read the ids and chords the
+#: warning actually printed instead of re-deriving the classification in Python.
+CLASS_A_RE = re.compile(
+    r"([A-Za-z0-9._\-]+) \(dump \"([^\"]+)\" vs this head \"([^\"]+)\" at "
+    + re.escape(SHELL_REL) + r":(\d+)\)"
+)
+CLASS_B_RE = re.compile(
+    r"([A-Za-z0-9._\-]+) \"([^\"]+)\" \((?:the chord now belongs to ([A-Za-z0-9._\-]+)"
+    r"|the chord is bound nowhere)\) \[last touched ([0-9a-f]{7,40}|unknown)\]"
+)
+
+
+def _require_node() -> None:
+    if shutil.which("node") is None:
+        pytest.skip("node is not on PATH, so the generator cannot be exercised here")
+
+
+def _run(tool: str, *args: str, **env_extra: str) -> subprocess.CompletedProcess:
+    env = dict(os.environ)
+    env.update(env_extra)
+    return subprocess.run(
+        ["node", tool, *args], capture_output=True, text=True, encoding="utf-8", env=env, cwd=str(REPO)
+    )
+
+
+def _out(proc: subprocess.CompletedProcess) -> str:
+    return (proc.stdout or "") + (proc.stderr or "")
+
+
+def _warnings(proc: subprocess.CompletedProcess) -> list[str]:
+    return [l for l in _out(proc).splitlines() if l.startswith("WARNING:")]
+
+
+def _scan_rows() -> dict[str, dict[str, str]]:
+    lines = io.open(REPO / SCAN_REL, encoding="utf-8", newline="").read().replace("\r\n", "\n").split("\n")
+    cols = lines[0].split("\t")
+    out: dict[str, dict[str, str]] = {}
+    for line in lines[1:]:
+        if not line.strip():
+            continue
+        cells = line.split("\t")
+        out[cells[0]] = dict(zip(cols, cells))
+    return out
+
+
+def _norm(keys: str) -> str:
+    return re.sub(r"\s*\+\s*", "+", re.sub(r"<\s*([A-Za-z0-9]+)\s*>", r"\1", keys)).upper()
+
+
+def _git(*args: str) -> str:
+    r = subprocess.run(["git", "-C", str(REPO), *args], capture_output=True, text=True, encoding="utf-8")
+    return r.stdout.strip() if r.returncode == 0 else ""
+
+
+def _git_ok(*args: str) -> bool:
+    return subprocess.run(["git", "-C", str(REPO), *args], capture_output=True).returncode == 0
+
+
+def _plant(text: str, old: str, new: str) -> str:
+    """Write a mutated copy of the guard beside the real tool (so ``HERE`` still resolves to the audit
+    folder), return its repo-relative path, and never touch the committed file."""
+
+    assert text.count(old) == 1, "the anchor this plant attacks moved: %r" % old[:60]
+    mutant = text.replace(old, new)
+    assert mutant != text
+    path = REPO / TOOL_DIR / pathlib.Path(MUTANT_REL).name
+    path.write_text(mutant, encoding="utf-8", newline="")
+    return MUTANT_REL, path
+
+
+# ---------------------------------------------------------------- the control
+
+
+def test_control_mode_passes_and_names_every_class() -> None:
+    _require_node()
+    proc = _run(TOOL_REL, "--check", KEY_GUARD_CONTROL="1")
+    out = _out(proc)
+    assert proc.returncode == 0, out[-2500:]
+    for name in CONTROL_NAMES:
+        hits = [l for l in out.splitlines() if l.startswith("CONTROL %s " % name)]
+        assert len(hits) == 1, "control %s reported %d times" % (name, len(hits))
+        assert hits[0].endswith("caught=true"), hits[0]
+    assert any(l.startswith("CONTROL PASS:") for l in out.splitlines()), out[-2500:]
+
+
+def test_control_refuses_a_chord_keyed_guard() -> None:
+    """Re-planting the old blind spot has to fail the run, or the guard can decay back to it unnoticed:
+    the chord filter swallows class (b), which is the finding the unit exists to surface."""
+
+    _require_node()
+    text = io.open(REPO / TOOL_REL, encoding="utf-8", newline="").read()
+    nl = "\r\n" if "\r\n" in text else "\n"
+    anchor = "    if (s && norm(s.keys) === norm(r.keys)) continue;"
+    rel, path = _plant(
+        text, anchor,
+        anchor + nl + "    if (scanRows.some((x) => norm(x.keys) === norm(r.keys))) continue;",
+    )
+    try:
+        proc = _run(rel, "--check", KEY_GUARD_CONTROL="1")
+    finally:
+        path.unlink(missing_ok=True)
+    out = _out(proc)
+    assert proc.returncode == 1, out[-2500:]
+    assert any(l.startswith("CONTROL FAIL:") for l in out.splitlines()), out[-2500:]
+    for name in ("class_b_retired_id_named_with_its_new_owner",
+                 "chord_keyed_guard_would_have_missed_class_b"):
+        assert "CONTROL %s caught=false" % name in out, out[-2500:]
+
+
+def test_control_refuses_a_guard_that_reaches_for_regenerate_anyway() -> None:
+    """Class (c) must stay conditional on the scan really being stale. Ignoring the flag re-creates the old
+    message-for-everything behaviour, so it must not pass the control either."""
+
+    _require_node()
+    text = io.open(REPO / TOOL_REL, encoding="utf-8", newline="").read()
+    anchor = "    if (opts.scanStale) {"
+    rel, path = _plant(text, anchor, "    if (opts.scanStale || opts.scanStale === false) {")
+    try:
+        proc = _run(rel, "--check", KEY_GUARD_CONTROL="1")
+    finally:
+        path.unlink(missing_ok=True)
+    out = _out(proc)
+    assert proc.returncode == 1, out[-2500:]
+    assert "CONTROL class_a_dump_predates_tree caught=false" in out, out[-2500:]
+    assert "CONTROL class_b_retired_id_named_with_its_new_owner caught=false" in out, out[-2500:]
+
+
+def test_a_dead_control_block_is_visible_as_an_absence() -> None:
+    """Why the tests above match named lines and not just a status: a control that never runs exits 0 and
+    prints nothing at all, which is the failure mode a green suite hides."""
+
+    _require_node()
+    text = io.open(REPO / TOOL_REL, encoding="utf-8", newline="").read()
+    anchor = 'if (process.env.KEY_GUARD_CONTROL === "1") {'
+    rel, path = _plant(text, anchor, 'if (process.env.KEY_GUARD_CONTROL === "never") {')
+    try:
+        proc = _run(rel, "--check", KEY_GUARD_CONTROL="1")
+    finally:
+        path.unlink(missing_ok=True)
+    out = _out(proc)
+    assert proc.returncode == 0, out[-1500:]
+    assert "CONTROL" not in out
+
+
+# ---------------------------------------------------------------- what the guard says about this head
+
+
+def test_scanner_gate_is_green_so_the_current_scan_premise_holds() -> None:
+    """The guard only withholds "regenerate" because the scanner says its committed output still matches
+    ``DESKTOP_SHORTCUTS``. If that premise goes, this test names it instead of the guard lying quietly."""
+
+    _require_node()
+    proc = _run(SCANNER_REL, "--check")
+    assert proc.returncode == 0, _out(proc)
+    assert proc.stdout.startswith("CHECK OK:"), proc.stdout
+
+
+def test_clean_run_reports_no_regenerate_advice() -> None:
+    _require_node()
+    proc = _run(TOOL_REL, "--check")
+    out = _out(proc)
+    assert proc.returncode == 0, out[-2500:]
+    assert not [w for w in _warnings(proc) if "regenerate" in w], _warnings(proc)
+    # and a guard must not turn the audit it annotates red.
+    assert any(l.startswith("CHECK RESULT GREEN") for l in out.splitlines()), out[-2500:]
+
+
+def test_both_drift_classes_are_reported_for_the_stage_dump() -> None:
+    _require_node()
+    proc = _run(TOOL_REL, "--check")
+    stale = [w for w in _warnings(proc) if "predates this head's DESKTOP_SHORTCUTS" in w]
+    retired = [w for w in _warnings(proc) if "no longer binds" in w]
+    assert len(stale) == 1, stale
+    assert len(retired) == 1, retired
+    assert CLASS_A_RE.findall(stale[0]) and CLASS_B_RE.findall(retired[0]), (stale, retired)
+    assert "2026-12-02T00:43:39" in stale[0], "the dump stamp the warning names is not the stage it read"
+
+
+def test_reported_findings_are_true_of_the_committed_scan() -> None:
+    """Re-read every cell the warnings cite from ``cubi-shortcut-catalogue.tsv`` itself: class (a) must name
+    an id the scan does have, with the chord and source line it claims, and class (b) must name an id the
+    scan does not have, with the chord owned by the id it says now holds it."""
+
+    _require_node()
+    proc = _run(TOOL_REL, "--check")
+    rows = _scan_rows()
+    by_chord = {_norm(r["keys"]): r for r in rows.values() if r["keys"]}
+    stale = [w for w in _warnings(proc) if "predates this head's DESKTOP_SHORTCUTS" in w]
+    retired = [w for w in _warnings(proc) if "no longer binds" in w]
+    assert stale and retired, _warnings(proc)
+    for ident, dump_chord, head_chord, line in CLASS_A_RE.findall(stale[0]):
+        assert ident in rows, "class (a) named an id the scan does not have: %s" % ident
+        assert rows[ident]["keys"] == head_chord, "%s binds %s, not %s" % (
+            ident, rows[ident]["keys"], head_chord)
+        assert rows[ident]["line"] == line, "%s is scanned at line %s, not %s" % (
+            ident, rows[ident]["line"], line)
+        assert _norm(dump_chord) != _norm(head_chord), "class (a) fired on a chord that agrees"
+    for ident, chord, owner, sha in CLASS_B_RE.findall(retired[0]):
+        assert ident not in rows, "class (b) named an id the scan still has: %s" % ident
+        holder = by_chord.get(_norm(chord))
+        assert holder is not None, "class (b) named a chord that is not in the scan: %s" % chord
+        if owner:
+            assert holder["id"] == owner, "%s holds %s, not %s" % (holder["id"], chord, owner)
+        assert re.fullmatch(r"[0-9a-f]{7,40}", sha), "the guard named %r instead of a commit for %s" % (sha, ident)
+        assert _git("rev-parse", "--verify", sha + "^{commit}"), "%s is not an object on this head" % sha
+        assert _git_ok("merge-base", "--is-ancestor", sha, "HEAD"), "%s is not an ancestor of HEAD" % sha
+
+
+def test_forcing_a_stale_scan_routes_every_finding_to_regenerate() -> None:
+    """Class (c) is the only route allowed to say "regenerate", and on a stale scan it must swallow the
+    other two rather than report them: no per-id conclusion holds when the scan itself is untrusted."""
+
+    _require_node()
+    proc = _run(TOOL_REL, "--check", KEY_GUARD_SCAN_STALE="1")
+    warns = _warnings(proc)
+    assert len(warns) == 1, warns
+    assert "regenerate" in warns[0]
+    assert "predates this head" not in warns[0] and "no longer binds" not in warns[0]
+    for ident in ("shortcut.leveling", "shortcut.schedule-options"):
+        assert ident in warns[0], "%s is not in the class-(c) list: %s" % (ident, warns[0])
+
+
+def test_runtime_window_rows_are_never_reported_as_drift() -> None:
+    """``getDesktopShortcuts(openWindows)`` appends ``shortcut.window.*`` rows at runtime and the static
+    scan omits them on purpose, so the guard must not blame that difference on either side."""
+
+    _require_node()
+    for extra in ({}, {"KEY_GUARD_SCAN_STALE": "1"}):
+        proc = _run(TOOL_REL, "--check", **extra)
+        for w in _warnings(proc):
+            assert "shortcut.window." not in w, w
