@@ -1,9 +1,9 @@
 toolbar	menu_path	page	first_line	header_line	help_read	disposition	command	catalogue	action
-Action Toolbar	Admin > Users	46	4111	4109	No	disagrees	enterprise.users	yes	hide
-Action Toolbar	Admin > Security Profiles	46	4116	4109	No	disagrees	enterprise.security	yes	hide
+Action Toolbar	Admin > Users	46	4111	4109	No	agrees	enterprise.users	no	already-hidden
+Action Toolbar	Admin > Security Profiles	46	4116	4109	No	agrees	enterprise.security	no	already-hidden
 Action Toolbar	Admin > Admin Preferences	46	4122	4109	Yes	unjoinable:parity-proposes-no-command			
 Action Toolbar	Admin > Admin Categories	47	4141	4109	No	unjoinable:parity-proposes-no-command			
-Action Toolbar	Admin > Currencies	47	4148	4109	No	disagrees	admin.currencies	yes	hide
+Action Toolbar	Admin > Currencies	47	4148	4109	No	agrees	admin.currencies	no	already-hidden
 Action Toolbar	Admin > Financial Periods	47	4153	4109	No	unjoinable:parity-proposes-no-command			
 Enterprise Toolbar	Enterprise > Projects	60	4944	4942	Yes	agrees	nav.projects	yes	keep
 Enterprise Toolbar	Enterprise > Resources	60	4956	4942	Yes	agrees	nav.resources	yes	keep
@@ -11,7 +11,7 @@ Enterprise Toolbar	Tools > Reports	60	4963	4942	Yes	agrees	reports.open	yes	keep
 Enterprise Toolbar	Enterprise > Tracking	60	4968	4942	Yes	agrees	reports.tracking	yes	keep
 Enterprise Toolbar	Enterprise > Enterprise Project Structure	60	4973	4942	No	unjoinable:parity-proposes-no-command			
 Enterprise Toolbar	Enterprise > Project Portfolios	60	4985	4942	No	unjoinable:parity-proposes-no-command			
-Enterprise Toolbar	Enterprise > Roles	61	5002	4942	No	disagrees	nav.roles	yes	hide
+Enterprise Toolbar	Enterprise > Roles	61	5002	4942	No	agrees	nav.roles	no	already-hidden
 Enterprise Toolbar	Enterprise > OBS	61	5011	4942	No	unjoinable:parity-proposes-no-command			
 Layout Toolbar	View > Layout > New	62	5091	5089	No	unjoinable:parity-proposes-no-command			
 Layout Toolbar	View > Layout > Open	62	5097	5089	No	unjoinable:parity-proposes-no-command			
@@ -27,25 +27,25 @@ Layout Toolbar	View > Table Font	64	5202	5089	Yes	agrees	layout.font-row	yes	kee
 Layout Toolbar	Edit > User Preferences	64	5213	5089	Yes	agrees	prefs.user	yes	keep
 Print Toolbar	File > Print	65	5282	5280	Yes	agrees	print.print	yes	keep
 Print Toolbar	File > Print Preview	66	5299	5280	Yes	unjoinable:parity-proposes-no-command			
-Print Toolbar	File > Page Setup	66	5310	5280	No	disagrees	print.page-setup	yes	hide
-Print Toolbar	File > Print Setup	66	5320	5280	No	disagrees	print.print-setup	yes	hide
+Print Toolbar	File > Page Setup	66	5310	5280	No	agrees	print.page-setup	no	already-hidden
+Print Toolbar	File > Print Setup	66	5320	5280	No	agrees	print.print-setup	no	already-hidden
 Project Toolbar	Project > Activities	66	5342	5340	Yes	agrees	nav.activities	yes	keep
 Project Toolbar	Project > Additional Activities View	67	5359	5340	Yes	agrees	project.additional-activities	yes	keep
 Project Toolbar	Project > WBS	67	5366	5340	Yes	agrees	nav.wbs	yes	keep
 Project Toolbar	Project > Resource Assignments	67	5374	5340	Yes	unjoinable:parity-proposes-no-command			
 Project Toolbar	Project > Work Products	67	5385	5340	Yes	unjoinable:parity-proposes-no-command			
 Project Toolbar	Project > Expenses	67	5394	5340	Yes	agrees	nav.expenses	yes	keep
-Project Toolbar	Project > Thresholds	67	5400	5340	No	disagrees	nav.thresholds	yes	hide
-Project Toolbar	Project > Issues	67	5411	5340	No	disagrees	nav.issues	yes	hide
-Project Toolbar	Project > Risks	68	5428	5340	No	disagrees	nav.risks	yes	hide
+Project Toolbar	Project > Thresholds	67	5400	5340	No	agrees	nav.thresholds	no	already-hidden
+Project Toolbar	Project > Issues	67	5411	5340	No	agrees	nav.issues	no	already-hidden
+Project Toolbar	Project > Risks	68	5428	5340	No	agrees	nav.risks	no	already-hidden
 Project Toolbar	Project > Assign Baselines	68	5441	5340	No	unjoinable:parity-proposes-no-command			
 Project Toolbar	Project > Maintain Baselines	68	5447	5340	No	unjoinable:parity-proposes-no-command			
-Project Toolbar	Project > Set Default Project	68	5453	5340	No	disagrees	project.set-default	yes	hide
+Project Toolbar	Project > Set Default Project	68	5453	5340	No	agrees	project.set-default	no	already-hidden
 Standard Toolbar	File > New	71	5638	5636	Yes	unjoinable:parity-proposes-no-command			
 Standard Toolbar	File > Open	71	5657	5636	Yes	unjoinable:parity-proposes-no-command			
 Standard Toolbar	File > Close All	72	5673	5636	Yes	unjoinable:parity-proposes-no-command			
 Standard Toolbar	File > Commit Changes	72	5684	5636	No	unjoinable:parity-proposes-no-command			
-Standard Toolbar	File > Refresh Data	72	5687	5636	No	disagrees	tools.refresh	yes	hide
+Standard Toolbar	File > Refresh Data	72	5687	5636	No	agrees	tools.refresh	no	already-hidden
 Top Layout Toolbar	View > Show on Top	77	6012	6010	Yes	unjoinable:parity-proposes-no-command			
 Top Layout Toolbar	View > Arrange Children	78	6059	6010	No	unjoinable:parity-proposes-no-command			
 Top Layout Toolbar	View > Align Children	78	6064	6010	No	unjoinable:parity-proposes-no-command			

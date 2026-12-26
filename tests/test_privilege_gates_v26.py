@@ -234,7 +234,7 @@ def test_the_journal_route_follows_the_operation_it_carries() -> None:
     )
 
 
-def test_the_code_route_follows_the_scope_kind_the_body_carries() -> None:
+def test_the_code_route_follows_the_scope_and_subject_area_the_body_carries() -> None:
     """D-724 / ADM-004p: one route, five of the guide's boxes (p. 63).
 
     Help puts "Create global activity codes" under Enterprise > Activity Codes
@@ -251,15 +251,32 @@ def test_the_code_route_follows_the_scope_kind_the_body_carries() -> None:
         ("POST", b'{"scope_kind": "EPS"}', "project.add_project_activity_codes"),
         ("POST", b'{"scope_kind": "GLOBAL"}', "global.add_global_activity_codes"),
         ("POST", b'{"scope_kind": " global "}', "global.add_global_activity_codes"),
+        # The activity family is what the p.63 boxes are worded for, and a body that names no
+        # subject area is the Codes tab's own create (createActivityCodeDefinition sends
+        # "ACTIVITY", workspace-codes.ts:318), so an absent area belongs to it too.
+        ("POST", b'{"scope_kind": "GLOBAL", "subject_area": "ACTIVITY"}', "global.add_global_activity_codes"),
+        ("POST", b'{"scope_kind": "GLOBAL", "subject_area": " activity "}', "global.add_global_activity_codes"),
         ("PATCH", b'{"scope_kind": "GLOBAL"}', "global.edit_global_activity_codes"),
         ("PUT", b'{"scope_kind": "GLOBAL"}', "global.edit_global_activity_codes"),
-        ("DELETE", b'{"scope_kind": "GLOBAL"}', "global.delete_global_activity_codes"),
+        ("DELETE", b'{"scope_kind": "GLOBAL", "subject_area": "Activity"}', "global.delete_global_activity_codes"),
         # A body that names the project, or names nothing, keeps the project box the
         # route has always cost - including for the verbs CUBI has no handler for yet.
         ("PATCH", b'{"scope_kind": "PROJECT"}', "project.add_project_activity_codes"),
         ("DELETE", b"", "project.add_project_activity_codes"),
         ("POST", b"{not json", "project.add_project_activity_codes"),
         ("POST", b"[1,2]", "project.add_project_activity_codes"),
+        # The other four dictionaries Ch.12 puts on p.64 (Add Project Codes, Add Assignment
+        # Codes, Add Resource Codes, Add Role Codes) reach the tenant catalogue through the same
+        # body field, and their v26 pages are unmeasured here. Refusing one of those writes for
+        # a Global Activity Codes box would name a box that does not govern it -
+        # sp-resource-manager is seeded global.edit_resource_codes and holds no activity-code
+        # box (security_profiles.py:315) - so the subject area holds them on the route's own box
+        # until the booking that re-binds the Dictionaries windows measures them.
+        ("POST", b'{"scope_kind": "GLOBAL", "subject_area": "RESOURCE"}', "project.add_project_activity_codes"),
+        ("POST", b'{"scope_kind": "GLOBAL", "subject_area": "project"}', "project.add_project_activity_codes"),
+        ("DELETE", b'{"scope_kind": "GLOBAL", "subject_area": "assignment"}', "project.add_project_activity_codes"),
+        ("POST", b'{"scope_kind": "GLOBAL", "subject_area": ""}', "global.add_global_activity_codes"),
+        ("POST", b'{"subject_area": "RESOURCE"}', "project.add_project_activity_codes"),
     ):
         route = route_privilege(verb, "/api/projects/p1/p6/codes/PHASE", body)
         assert route is not None, (verb, body)
@@ -276,6 +293,13 @@ def test_the_code_route_follows_the_scope_kind_the_body_carries() -> None:
     assert (project.help_page, project.v26_page) == (70, 490)
     assert project.scope == PROJECT_SCOPE
     assert matrix_role_tokens(project) == frozenset({MATRIX_WRITE_ROLE})
+    # A Global resource code is a tenant row (the route files it there either way) but is
+    # gated by the box the route has always cost, so its citation stays on p. 70.
+    resource = route_privilege(
+        "POST", "/api/projects/p1/p6/codes", b'{"scope_kind": "GLOBAL", "subject_area": "RESOURCE"}'
+    )
+    assert (resource.help_page, resource.v26_page) == (70, 490)
+    assert resource.scope == PROJECT_SCOPE
     # Reads keep to chapter 10's access rule; the diversion says nothing about them.
     assert route_privilege("GET", "/api/projects/p1/p6/codes", b"") is None
     assert route_privilege("GET", "/api/projects/p1/p6/codes/PHASE", b"") is None

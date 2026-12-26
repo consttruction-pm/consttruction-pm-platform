@@ -320,6 +320,7 @@ import {
   defaultCodeDictionaryState,
   defaultNewCodeDraft,
   dictionaryReadResult,
+  isCodeDictionaryDialog,
   validateNewCode,
   type CodeDictionaryDialogName,
   type CodeDictionaryDialogState,
@@ -881,19 +882,20 @@ function currentReportBatchesState(): ReportBatchesDialogState {
   return reportBatchesState ?? defaultReportBatchesState();
 }
 /**
- * Enterprise > Resource Codes / Project Codes (Help v26 Dictionaries toolbar,
- * engineering-v26 pages.txt:3535-3543 and :3564-3575). Two windows, one stored
- * dictionary: each keeps its own draft and its own "read" flag, and both are
- * dropped when the user or project changes because the code table is scoped to a
- * project revision. Host-owned like every other dialog state - the shell never
- * fetches.
+ * Enterprise > Resource Codes / Project Codes / Activity Codes (Help v26 Dictionaries toolbar,
+ * engineering-v26 pages.txt:3535-3543 and :3564-3575; G57535-02 pp.145-148 for the third).
+ * Three windows, one stored dictionary: each keeps its own draft and its own "read" flag, and
+ * all are dropped when the user or project changes because the read runs on the opened
+ * project's context even for the tenant catalogue, whose rows are merged into it
+ * (p6_code_api.py:193-218). Host-owned like every other dialog state - the shell never fetches.
  */
 const codeDictionaryStates: Partial<Record<CodeDictionaryDialogName, CodeDictionaryDialogState>> = {};
 let codeDictionaryKey = "";
-const codeDictionaryLoading: Record<CodeDictionaryDialogName, boolean> = {
-  "resource-codes": false,
-  "project-codes": false,
-};
+// One entry per window, derived from the family itself: a fourth dictionary would otherwise
+// need this literal updated in step, and the submit guards below read the same record.
+const codeDictionaryLoading = Object.fromEntries(
+  CODE_DICTIONARY_DIALOGS.map((name) => [name, false]),
+) as Record<CodeDictionaryDialogName, boolean>;
 function currentCodeDictionaryState(name: CodeDictionaryDialogName): CodeDictionaryDialogState {
   return codeDictionaryStates[name] ?? defaultCodeDictionaryState(name);
 }
@@ -2472,7 +2474,7 @@ function captureWorkspaceDrafts(container: HTMLElement): WorkspaceDraft[] {
     // draft: after a stored code the host clears it, and reviving the typed row from
     // the previous render would leave the form holding a code the dictionary now
     // refuses as a duplicate.
-    if (owningDialog === "resource-codes" || owningDialog === "project-codes") return;
+    if (isCodeDictionaryDialog(owningDialog)) return;
     // Monitor Thresholds owns its three controls through the stored draft instead: every submit
     // folds the whole form into it (`readMonitorThresholdsForm`) and the register read replaces the
     // records, so the DOM is never the authority for these names. Reviving the captured value is what
@@ -2508,7 +2510,7 @@ function restoreWorkspaceDrafts(container: HTMLElement, drafts: readonly Workspa
     if (owningDialog === "page-setup" || owningDialog === "check-schedule" || owningDialog === "report-wizard") return;
     if (field.matches('dialog[data-desktop-dialog="summarize"] input[name="summarizeScope"]')) return;
     // See the capture above: the code-dictionary forms are host state, not DOM.
-    if (owningDialog === "resource-codes" || owningDialog === "project-codes") return;
+    if (isCodeDictionaryDialog(owningDialog)) return;
     // Monitor Thresholds owns its three controls through the stored draft instead: every submit
     // folds the whole form into it (`readMonitorThresholdsForm`) and the register read replaces the
     // records, so the DOM is never the authority for these names. Reviving the captured value is what
@@ -5509,10 +5511,11 @@ function renderApp(
       name: verdict.payload.name,
       subjectArea: verdict.payload.subjectArea,
       scopeKind: CODE_DICTIONARY_SCOPE_KIND,
-      // An enterprise dictionary row is named by the enterprise it belongs to. The
-      // deployed table still stores it under the opened project (BackendScope is
-      // built from the route's context), so this is the scope P6 records, not a
-      // claim that the row leaves the project's table.
+      // An enterprise dictionary row is named by the enterprise it belongs to. The route
+      // honours that: a GLOBAL write is rebuilt on the catalogue's own scope and stored
+      // against its sentinel project, not the opened one (project_lifecycle_routes.py:11079-11090,
+      // GLOBAL_CATALOGUE_PROJECT_ID at p6_code_repository.py:23), which is what makes this
+      // window's row readable from every other project in the tenant.
       scopeKey: state.context.tenant_id,
       values: verdict.payload.values,
     });
@@ -6383,13 +6386,13 @@ function renderApp(
       // and did store the answer, but the renderer never received it, so the dialog kept painting
       // "Loading the project's thresholds…" with Monitor disabled forever.
       monitorThresholds: currentMonitorThresholdsState(),
-      // Enterprise > Resource Codes / Project Codes: the dictionary the host read
-      // and the create draft each window is holding. Without this pass the dialogs
-      // show their loading state forever.
-      codeDictionaries: {
-        "resource-codes": currentCodeDictionaryState("resource-codes"),
-        "project-codes": currentCodeDictionaryState("project-codes"),
-      },
+      // Enterprise > Resource Codes / Project Codes / Global Activity Codes: the dictionary the
+      // host read and the create draft each window is holding. Without this pass the dialogs
+      // show their loading state forever. Built from the family so the third window cannot be
+      // left out of the render while it is still in the type.
+      codeDictionaries: Object.fromEntries(
+        CODE_DICTIONARY_DIALOGS.map((dialog) => [dialog, currentCodeDictionaryState(dialog)]),
+      ),
     },
     {
       onWindowOpen: activateWindow,
@@ -6589,9 +6592,10 @@ function renderApp(
         // open, so the dialog never renders a layout the stored contract does not hold.
         if (name === "publish-activity-layouts") void openPublishLayouts("activity");
         if (name === "publish-tracking-layouts") void openPublishLayouts("tracking");
-        // Enterprise > Resource Codes / Project Codes both read the stored code
-        // dictionary on open, so neither window can list a code the table lacks.
-        if (name === "resource-codes" || name === "project-codes") void openCodeDictionary(name);
+        // The three dictionary windows each read the stored code dictionary on open, so none of
+        // them can list a code the table lacks. The predicate, not a name list: a window added
+        // to the family has to fetch like the others.
+        if (isCodeDictionaryDialog(name)) void openCodeDictionary(name);
         // publish-announcement is static: the announcement dialog has no fetch.
       },
       onCodeDictionary: (name, action, draft) => {

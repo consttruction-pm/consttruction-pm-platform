@@ -418,7 +418,8 @@ GATE_RULES: tuple[_Rule, ...] = (
         ("POST", "PUT", "PATCH", "DELETE"),
         "project.add_project_activity_codes",
         "POST|PUT|PATCH|DELETE /api/projects/<id>/p6/codes[...]"
-        " (scope_kind=GLOBAL falls to global.add/edit/delete_global_activity_codes)",
+        " (scope_kind=GLOBAL with an activity subject_area falls to"
+        " global.add/edit/delete_global_activity_codes)",
     ),
     _rule(
         "code-assignments",
@@ -808,10 +809,10 @@ def route_privilege(
             # code values" under Enterprise > Activity Codes, and Ch.12 gives that window three
             # boxes of its own (p.63, committed text at pages.txt:26110-26117 under the footer
             # "Page 29 of 49"): Add, Edit and Delete Global Activity Codes. The route stays
-            # project-shaped for the reason written at :425-427, so the record's own scope_kind
-            # decides which family answers the write, and a row that is not Global keeps
-            # project.add_project_activity_codes above untouched.
-            if _requests_global_scope(body):
+            # project-shaped for the reason written at :425-427, so the record's own fields
+            # decide which family answers the write, and a row that is not a Global *activity*
+            # code keeps project.add_project_activity_codes above untouched.
+            if _requests_global_activity_code(body):
                 key = _GLOBAL_CODE_BOXES[verb]
         if namespace == "global-change-definitions":
             # A specification the caller keeps to themselves is exercised by the run
@@ -882,14 +883,22 @@ _GLOBAL_CODE_BOXES = {
 }
 
 
-def _requests_global_scope(body: bytes) -> bool:
-    """Whether this code definition asks to be a tenant-wide record.
+def _requests_global_activity_code(body: bytes) -> bool:
+    """Whether this code definition asks to be a tenant-wide *activity* code.
 
-    Reads the one field that decides which of the two box families applies - ``scope_kind`` -
-    and nothing else, the way :func:`_requests_all_users` above reads ``available_to``. An
-    unreadable or unrelated body is simply not a request to widen a code to the tenant, so it
-    stays with the project box, and the route refuses a malformed body for its own reasons
-    before this answer matters.
+    Reads the two fields that decide which box answers rather than the one that decides the
+    tenancy. ``scope_kind`` says whether the row is the tenant's; ``subject_area`` says which of
+    Chapter 12's five dictionary families it belongs to - Global Activity Codes on p.63, Project,
+    Assignment, Resource and Role Codes on p.64. The route honours the tenancy for every family
+    (D-724 §3), so a gate that asked on ``scope_kind`` alone would refuse a Global *resource*
+    code for "Add Global Activity Codes": ``sp-resource-manager`` is seeded
+    ``global.edit_resource_codes`` and holds no activity-code box at all
+    (security_profiles.py:315), so the sentence would send the administrator to a box that
+    governs a different dictionary. The p.64 families keep the route's project box here, which is
+    what they were gated by before this unit and what their own booking has to change once their
+    v26 pages are measured; an unreadable, absent or unrelated body is simply not a request to
+    widen an activity code to the tenant, and the route refuses a malformed body for its own
+    reasons before this answer matters.
     """
 
     if not body:
@@ -900,7 +909,9 @@ def _requests_global_scope(body: bytes) -> bool:
         return False
     if not isinstance(payload, dict):
         return False
-    return str(payload.get("scope_kind") or "").strip().upper() == "GLOBAL"
+    if str(payload.get("scope_kind") or "").strip().upper() != "GLOBAL":
+        return False
+    return str(payload.get("subject_area") or "").strip().upper() in ("", "ACTIVITY")
 
 
 def _requests_all_users(body: bytes) -> bool:

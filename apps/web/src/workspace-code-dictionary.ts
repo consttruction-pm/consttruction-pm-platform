@@ -1,5 +1,5 @@
 /**
- * CB-36 — the state behind Help's two enterprise dictionary windows.
+ * CB-36 — the state behind Help's three enterprise dictionary windows.
  *
  * Help v26 gives the Dictionaries toolbar both rows and describes what each one
  * opens (engineering-v26 pages.txt:3535-3543 "Resource Codes … Opens the
@@ -10,14 +10,24 @@
  * "Create project codes", :3662-3668 "Create project code values", and the
  * matching resource rows at :3706-3720).
  *
- * Both addresses are the same stored table: `p6_code_definition` carries a free
- * `subject_area` column (`subject_area: str` at p6_code_repository.py:33, stored
- * NOT NULL at :78, indexed at :83) and the deployed POST /p6/codes forwards whatever
- * area the client names
- * (project_lifecycle_routes.py:9825). What the deployment does *not* offer is an
- * edit or a delete of a stored definition: the repository raises
+ * ADM-004p adds the third window, the one Help pp.145-148 documents under
+ * Enterprise > Activity Codes as "Create global activity codes" and "Create global
+ * activity code values" (G57530-01 p.63 gives it Add/Edit/Delete Global Activity
+ * Codes). It is a different record, not a caption: since D-724 a body that says
+ * `scope_kind: "GLOBAL"` is filed on the tenant catalogue
+ * (`GLOBAL_CATALOGUE_PROJECT_ID` at p6_code_repository.py:23) instead of on the
+ * opened project, so one write reaches every project in the tenant, and the read
+ * merges the catalogue back in (`P6CodeAPI.definitions`, p6_code_api.py:193-218).
+ * The activity window lists that catalogue's rows only; the two dictionaries above
+ * keep listing their subject area at every scope, which is what they did before.
+ *
+ * All three addresses are the same stored table: `p6_code_definition` carries a free
+ * `subject_area` column (`subject_area: str` at p6_code_repository.py:85, stored
+ * NOT NULL at :132, indexed at :136-137) and the deployed POST /p6/codes forwards whatever
+ * area the client names (project_lifecycle_routes.py:11089, :11092). What the deployment does
+ * *not* offer is an edit or a delete of a stored definition: the repository raises
  * IMMUTABLE_CODE_DEFINITION for any change to an existing row
- * (p6_code_repository.py:99-100) and there is no DELETE route for a definition.
+ * (p6_code_repository.py:141-156) and there is no DELETE route for a definition.
  * This module therefore models one create form over a filtered read, and the
  * dialog says which of Help's controls the contract cannot persist instead of
  * rendering controls that would silently do nothing.
@@ -28,18 +38,91 @@ import {
   type P6CodeDefinitionRecord,
 } from "./workspace-codes.js";
 
-/** The two windows this unit owns; activity codes stay on the Details tab. */
-export const CODE_DICTIONARY_DIALOGS = ["resource-codes", "project-codes"] as const;
+/** The three windows this unit owns; activity codes on the Details tab stay separate. */
+export const CODE_DICTIONARY_DIALOGS = ["resource-codes", "project-codes", "global-codes"] as const;
 export type CodeDictionaryDialogName = (typeof CODE_DICTIONARY_DIALOGS)[number];
 
 /** The `subject_area` value each window reads and writes. */
 export const CODE_DICTIONARY_SUBJECT_AREAS: Record<CodeDictionaryDialogName, string> = {
   "resource-codes": "RESOURCE",
   "project-codes": "PROJECT",
+  // Help pp.145-148 put the Global window in the activity-code family, and the ceiling
+  // that binds it is the activity one (`_activity_code_count` folds subject_area
+  // "activity", p6_code_api.py:185-191), so the area is named the same way the service reads it.
+  "global-codes": "ACTIVITY",
 };
 
-/** Scope Help's "Enterprise" menus imply: both dictionaries are enterprise-level. */
+/**
+ * The `scope_kind` a window's list is limited to, or null when it lists every scope.
+ *
+ * Only the Global window limits: its rows are the tenant's, and a project-scope activity code
+ * shown there would be a row the window cannot create and the Codes tab already owns
+ * (Help pp.143-144, register rows 124-126).
+ */
+export const CODE_DICTIONARY_SCOPE_FILTERS: Record<CodeDictionaryDialogName, string | null> = {
+  "resource-codes": null,
+  "project-codes": null,
+  "global-codes": "GLOBAL",
+};
+
+/** Scope Help's "Enterprise" menus imply: all three dictionaries are enterprise-level. */
 export const CODE_DICTIONARY_SCOPE_KIND = "GLOBAL" as const;
+
+/**
+ * The words each window uses for itself, in the order Help prints them.
+ *
+ * `title` is the window caption (engineering-v26 pages.txt:3535, :3564 and the Enterprise >
+ * Activity Codes row the pp.145-148 procedures open); `kind` is the lowercase noun the body
+ * sentences fold into ("No resource codes are stored…"); `store` names where a row goes, which
+ * is the one sentence the third window cannot share - a global code is not in the project's
+ * dictionary, it is on the tenant's catalogue (`GLOBAL_CATALOGUE_PROJECT_ID`); `absent` is the
+ * standing admission of which of Help's controls this deployment cannot persist, because the
+ * window draws no control it cannot honour.
+ */
+export const CODE_DICTIONARY_WINDOW_WORDS: Record<
+  CodeDictionaryDialogName,
+  {
+    title: [string, string];
+    kind: [string, string];
+    store: [string, string];
+    absent: [string, string];
+    scopeNote: [string, string] | null;
+  }
+> = {
+  "resource-codes": {
+    title: ["Resource Codes", "کدهای منابع"],
+    kind: ["resource", "منبع"],
+    store: ["this project's dictionary", "فرهنگ واژگان این پروژه"],
+    absent: [
+      "Help's Project Code Definitions and Resource Code Definitions dialogs also carry Max Length, Shift Up/Down and Delete. This deployment stores a code as id, name, subject area, scope and values, and refuses to change a stored definition or remove one, so those controls are not drawn here: a dictionary row is created through the canonical POST /p6/codes and is otherwise read-only.",
+      "گفتگوهای Project Code Definitions و Resource Code Definitions در Help فیلدهای Max Length و دکمه‌های Shift Up/Down و Delete را هم دارند. این استقرار کد را با شناسه، نام، حوزهٔ موضوعی، دامنه و مقادیر ذخیره می‌کند و تغییر یا حذف تعریف ذخیره‌شده را نمی‌پذیرد، بنابراین آن کنترل‌ها اینجا کشیده نشده‌اند: سطر فرهنگ واژگان از راه POST /p6/codes ساخته می‌شود و جز آن فقط خواندنی است.",
+    ],
+    scopeNote: null,
+  },
+  "project-codes": {
+    title: ["Project Codes", "کدهای پروژه"],
+    kind: ["project", "پروژه"],
+    store: ["this project's dictionary", "فرهنگ واژگان این پروژه"],
+    absent: [
+      "Help's Project Code Definitions and Resource Code Definitions dialogs also carry Max Length, Shift Up/Down and Delete. This deployment stores a code as id, name, subject area, scope and values, and refuses to change a stored definition or remove one, so those controls are not drawn here: a dictionary row is created through the canonical POST /p6/codes and is otherwise read-only.",
+      "گفتگوهای Project Code Definitions و Resource Code Definitions در Help فیلدهای Max Length و دکمه‌های Shift Up/Down و Delete را هم دارند. این استقرار کد را با شناسه، نام، حوزهٔ موضوعی، دامنه و مقادیر ذخیره می‌کند و تغییر یا حذف تعریف ذخیره‌شده را نمی‌پذیرد، بنابراین آن کنترل‌ها اینجا کشیده نشده‌اند: سطر فرهنگ واژگان از راه POST /p6/codes ساخته می‌شود و جز آن فقط خواندنی است.",
+    ],
+    scopeNote: null,
+  },
+  "global-codes": {
+    title: ["Global Activity Codes", "کدهای فعالیت سراسری"],
+    kind: ["global activity", "فعالیت سراسری"],
+    store: ["this tenant's global catalogue", "کتابخانهٔ سراسری این مشتری"],
+    absent: [
+      "Help's Activity Code Definitions dialog also carries a Scope picker with EPS, a Max Length field, a Colour column for the values and Shift Up/Down and Delete. This deployment stores a code as id, name, subject area, scope and values and refuses to change or remove a stored definition, so those controls are not drawn: the window creates a tenant-wide activity code through the canonical POST /p6/codes and is otherwise read-only. EPS-level activity codes and value colours have no stored contract here, which is why the colour, edit and delete procedures of that section stay open rows in the parity register.",
+      "گفتگوی Activity Code Definitions در Help انتخابگر دامنه با EPS، فیلد Max Length، ستون Colour برای مقادیر و دکمه‌های Shift Up/Down و Delete را هم دارد. این استقرار کد را با شناسه، نام، حوزهٔ موضوعی، دامنه و مقادیر ذخیره می‌کند و تغییر یا حذف تعریف ذخیره‌شده را نمی‌پذیرد، پس آن کنترل‌ها اینجا کشیده نشده‌اند: این پنجره یک کد فعالیت سراسری را از راه POST /p6/codes می‌سازد و جز آن خواندنی است. کدهای فعالیت EPS و رنگ مقادیر در اینجا قرارداد ذخیره‌شده‌ای ندارند، به همان دلیل ردیف‌های رنگ، ویرایش و حذف این بخش هنوز در دفتر برابری باز مانده‌اند.",
+    ],
+    scopeNote: [
+      "A global activity code is stored once for the tenant, not once per project: the row this window writes is read back by every project in the tenant that this session can open, and a project that owns the same code id keeps its own row in the Codes tab. The stored row's project is the catalogue's sentinel, not the project the write was sent from (p6_code_repository.py:23; p6_code_api.py:220-260).",
+      "یک کد فعالیت سراسری یک بار برای کل مشتری ذخیره می‌شود، نه یک بار برای هر پروژه: سطری که این پنجره می‌نویسد در هر پروژه‌ای از همان مشتری که این نشست می‌تواند باز کند خوانده می‌شود، و پروژه‌ای که همان شناسهٔ کد را دارد سطر خودش را در برگهٔ Codes نگه می‌دارد. پروژهٔ سطر ذخیره‌شده همان نشانگر کتابخانهٔ سراسری است، نه پروژه‌ای که نوشتار از آن فرستاده شده (p6_code_repository.py:23؛ p6_code_api.py:220-260).",
+    ],
+  },
+};
 
 export type NewCodeDraft = {
   codeId: string;
@@ -67,6 +150,12 @@ export type CodeDictionaryDialogState = {
   separator?: string;
   /** The Data Limits ceiling for this subject area, or null when the tab names none. */
   levelCeiling?: number | null;
+  /**
+   * ADM-004p: the `scope_kind` this window's list is limited to, from
+   * `CODE_DICTIONARY_SCOPE_FILTERS`. Null on the two CB-36 windows, which list their subject
+   * area whatever its scope; "GLOBAL" on the tenant catalogue, whose rows are the tenant's.
+   */
+  scopeFilter?: string | null;
   busy: boolean;
   error: string | null;
 };
@@ -85,13 +174,14 @@ export function defaultCodeDictionaryState(name: CodeDictionaryDialogName): Code
     storedCodeId: null,
     separator: "",
     levelCeiling: null,
+    scopeFilter: CODE_DICTIONARY_SCOPE_FILTERS[name],
     busy: false,
     error: null,
   };
 }
 
 export function isCodeDictionaryDialog(value: string | null | undefined): value is CodeDictionaryDialogName {
-  return value === "resource-codes" || value === "project-codes";
+  return value === "resource-codes" || value === "project-codes" || value === "global-codes";
 }
 
 /**
@@ -113,6 +203,7 @@ export function dictionaryReadResult(
   const cleared = {
     ...base,
     subjectArea: CODE_DICTIONARY_SUBJECT_AREAS[name],
+    scopeFilter: CODE_DICTIONARY_SCOPE_FILTERS[name],
     busy: false,
     refusal: null,
     storedCodeId: null,
@@ -149,11 +240,18 @@ export function readCodeDraft(
 
 /** This window's rows, in the order the service returned them. */
 export function dictionaryRowsForRender(
-  state: Pick<CodeDictionaryDialogState, "dictionary" | "subjectArea">,
+  state: Pick<CodeDictionaryDialogState, "dictionary" | "subjectArea" | "scopeFilter">,
 ): readonly P6CodeDefinitionRecord[] {
-  return state.dictionary.filter(
-    (record) => record.subjectArea.trim().toLowerCase() === state.subjectArea.trim().toLowerCase(),
-  );
+  const area = state.subjectArea.trim().toLowerCase();
+  const rows = state.dictionary.filter((record) => record.subjectArea.trim().toLowerCase() === area);
+  if (!state.scopeFilter) return rows;
+  // ADM-004p: the read merges the tenant catalogue into every project's list
+  // (P6CodeAPI.definitions, p6_code_api.py:209-218), so a window that owns one scope has to
+  // name it. The comparison folds case the way the service's own tenancy check does
+  // (`scope_kind.strip().upper()`, project_lifecycle_routes.py:11079), because a stored row
+  // keeps whatever label the write carried.
+  const scope = state.scopeFilter.trim().toUpperCase();
+  return rows.filter((record) => record.scopeKind.trim().toUpperCase() === scope);
 }
 
 export type NewCodeValidation =
@@ -299,6 +397,23 @@ export const CODE_DICTIONARY_ERROR_CODES: Record<string, [string, string]> = {
   AUTHORIZATION_DENIED: [
     "This session's role may read the dictionary but not write it.",
     "نقش این نشست می‌تواند فرهنگ را بخواند اما نمی‌تواند در آن بنویسد.",
+  ],
+  // ADM-004p: the route now asks a Chapter 8 box for a Global write, and answers 403 with the
+  // box it asked (project_lifecycle_routes.py:835-848). The sentence names where the box lives
+  // instead of leaving the operator with a code.
+  PRIVILEGE_DENIED: [
+    "The security profile this session holds does not carry the box this write needs. For a global activity code that is Add Global Activity Codes on page 63 of the privilege matrix, which also selects Edit; tick it on the profile, or reload after the change.",
+    "پروفایل امنیتی این نشست جعبه‌ای را که این نوشتار لازم دارد ندارد. برای کد فعالیت سراسری آن جعبه «Add Global Activity Codes» در صفحهٔ ۶۳ ماتریس دسترسی‌هاست که «Edit Global Activity Codes» را هم انتخاب می‌کند؛ آن را در پروفایل علامت بزنید یا پس از تغییر، فرهنگ را دوباره بار کنید.",
+  ],
+  // The ceiling is the opened project's (D-724 §5, p6_code_api.py:256-259), so the sentence says
+  // which project's number bound the tenant-wide row.
+  ACTIVITY_CODE_COUNT_LIMIT_REACHED: [
+    "Admin Preferences bounds how many activity codes one project may carry, and a global code counts inside that number because it appears in the project's picker. This write passed the ceiling of the project it was sent from; the limit is on the General and Data Limits tabs of Admin Preferences.",
+    "برگهٔ Data Limits تعداد کدهای فعالیتی را که یک پروژه می‌تواند داشته باشد محدود می‌کند، و کد سراسری هم در این عدد شمرده می‌شود چون در انتخابگر همان پروژه ظاهر می‌شود. این نوشتار از سقف همان پروژهٔ فرستنده گذشت؛ عدد در برگه‌های General و Data Limits of Admin Preferences تعیین می‌شود.",
+  ],
+  CROSS_SCOPE_ACCESS: [
+    "The catalogue refused the write because the session and the row belong to different tenants. A global activity code is shared inside one tenant only.",
+    "کتابخانهٔ سراسری این نوشتار را رد کرد چون نشست و سطر به دو مشتری متفاوت تعلق دارند. کد فعالیت سراسری تنها درون یک مشتری مشترک است.",
   ],
 };
 

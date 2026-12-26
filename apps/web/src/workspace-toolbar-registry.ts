@@ -471,14 +471,23 @@ export const TOOLBAR_COMMANDS: readonly ToolbarCommandDefinition[] = [
   cmd("dict.activity-codes", { en: "Activity Codes", fa: "کدهای فعالیت" }, "columns", ["dictionaries"], run("tools.activity-codes"), { windows: scheduleOnly, disabledReason: whenWindow(scheduleOnly, (context) => (context.capabilities.hasActivities ? null : R.activities)) }),
   // CB-36: both rows used to be greyed with "no stored contract yet" while carrying
   // `admin.language` as their target. The dictionary stores a subject_area column
-  // (p6_code_repository.py:33 declares it, :78 stores it, POST forwards any area at
-  // project_lifecycle_routes.py:9825, and the seeded activity codes prove the round
+  // (p6_code_repository.py:85 declares it, :132 stores it, POST forwards any area at
+  // project_lifecycle_routes.py:11089, :11092, and the seeded activity codes prove the round
   // trip), so the claim was false and the target was a placeholder. Help gives both
   // rows the window column `All` and says each opens its own dialog box
   // (engineering-v26 pages.txt:3535-3543, :3564-3575), so they now open that window
   // from any surface, and the dialog states the controls the contract cannot persist.
   cmd("dict.resource-codes", { en: "Resource Codes", fa: "کدهای منابع" }, "resource", ["dictionaries"], run("dialog.resource-codes"), { tooltip: { en: "Open the Resource Codes dictionary (Help: create, edit and delete resource codes)", fa: "باز کردن فرهنگ کدهای منبع (Help: ساخت، ویرایش و حذف کدهای منبع)" } }),
   cmd("dict.project-codes", { en: "Project Codes", fa: "کدهای پروژه" }, "project", ["dictionaries"], run("dialog.project-codes"), { tooltip: { en: "Open the Project Codes dictionary (Help: create, edit and delete global and project codes)", fa: "باز کردن فرهنگ کدهای پروژه (Help: ساخت، ویرایش و حذف کدهای سراسری و پروژه)" } }),
+  // ADM-004p / D-724: Help's third dictionary window, Enterprise > Activity Codes
+  // (G57535-02 pp.145-148 "Create global activity codes", "Create global activity code
+  // values"). It is a rail row of its own because the rows it writes are a different
+  // tenancy: the POST carries scope_kind GLOBAL, which the route files on the tenant
+  // catalogue rather than on the opened project (project_lifecycle_routes.py:11079-11091), so
+  // one write reaches every project in the tenant. `dict.activity-codes` above is untouched —
+  // it still runs `tools.activity-codes`, the Details-tab door the keyboard harness pins
+  // (harness-selectors.test.mjs, `edit.assign.activity-codes`).
+  cmd("dict.global-codes", { en: "Global Activity Codes", fa: "کدهای فعالیت سراسری" }, "network", ["dictionaries"], run("dialog.global-codes"), { tooltip: { en: "Open the Global Activity Codes catalogue (Help: activity codes the whole tenant shares)", fa: "باز کردن کتابخانهٔ کدهای فعالیت سراسری (Help: کدهای فعالیتی که کل مشتری آن‌ها را مشترک‌اند)" } }),
 
   // Right rail — Publish.
   cmd("publish.pdf", { en: "Publish to PDF", fa: "انتشار به PDF" }, "export", ["publish"], run("file.print"), { disabledReason: always(R.publish) }),

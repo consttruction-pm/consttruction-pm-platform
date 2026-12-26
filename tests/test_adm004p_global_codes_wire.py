@@ -92,6 +92,16 @@ class _StubAdministration:
             return self.mutation
         return GateDecision(allowed=True, reason="allowed", route=route)
 
+    def project_access_gate(self, auth, *, route) -> GateDecision:
+        """Chapter 10's read rule (G57530-01 p. 84) is not this unit's subject.
+
+        The read that proves a row is tenant-wide has to run on the same routes object that
+        wrote it, and that object carries the administration surface the write is tested
+        against; answering anything but ``no-assigned-row`` leaves the read alone.
+        """
+
+        return GateDecision(allowed=True, reason="allowed")
+
 
 def _routes(
     *,
@@ -291,6 +301,37 @@ def test_the_route_asks_the_global_box_for_a_global_write_and_the_project_box_ot
     )
     assert status == 200
     assert administration.route_keys == ["project.add_project_activity_codes"] * 2
+
+
+def test_a_global_row_of_another_dictionary_family_is_tenant_wide_but_keeps_the_routes_box():
+    """The two halves of D-724 answer to different fields, and this leg pins that split.
+
+    ``scope_kind`` is what makes the row the tenant's, so a Global *resource* code is filed at
+    the catalogue exactly like a Global activity code. ``subject_area`` is what decides which
+    Chapter 12 box is named if the write is refused: the p.63 boxes are worded for activity
+    codes, and the four dictionaries on p.64 keep the box this route has always cost until the
+    booking that measures their pages. Without the split, ``sp-resource-manager`` - seeded
+    ``global.edit_resource_codes`` and no activity-code box at all
+    (security_profiles.py:315) - would be refused a resource code for "Add Global Activity
+    Codes", a box that does not govern it.
+    """
+
+    administration = _StubAdministration()
+    routes, connection, _ = _routes(administration=administration)
+    body = {
+        **_global_body("RESP"),
+        "subject_area": "Resource",
+        "name": "Responsibility",
+        "values": [{"value_id": "PRIM", "value": "Prime contractor"}],
+    }
+    status, payload = _call(routes, "POST", "/api/projects/p1/p6/codes", body)
+    assert status == 200, payload
+    assert administration.route_keys == ["project.add_project_activity_codes"] * 2
+    # Tenant-wide: the row sits on the catalogue key, and the other project reads it back.
+    assert _rows(connection, "RESP") == [("t1", GLOBAL_CATALOGUE_PROJECT_ID, GLOBAL_CATALOGUE_REVISION, "GLOBAL")]
+    status, listed = _call(routes, "GET", "/api/projects/p2/p6/codes")
+    assert status == 200
+    assert "RESP" in [entry["code"]["code_id"] for entry in listed["codes"]]
 
 
 def test_a_profile_without_the_global_box_is_refused_and_names_it():

@@ -129,6 +129,8 @@ import {
 } from "./workspace-publish-layouts.js";
 import { industrySayArgs } from "./workspace-terminology.js";
 import {
+  CODE_DICTIONARY_SUBJECT_AREAS,
+  CODE_DICTIONARY_WINDOW_WORDS,
   dictionaryRowsForRender,
   describeCodeDictionaryError,
   type CodeDictionaryDialogName,
@@ -3409,14 +3411,15 @@ export function reportBatchesDialogMarkup(optionsInput: DialogOptions): string {
 export function codeDictionaryDialogMarkup(optionsInput: DialogOptions, name: CodeDictionaryDialogName): string {
   const { locale } = optionsInput;
   const state = optionsInput.codeDictionaries?.[name] ?? null;
-  const subjectArea = state?.subjectArea ?? (name === "resource-codes" ? "RESOURCE" : "PROJECT");
+  // CB-36 shipped two windows and spelled their labels in a ternary; ADM-004p adds a third, so
+  // the words come from one record the module owns (CODE_DICTIONARY_WINDOW_WORDS) and the two
+  // sentences that were already witnessed stay byte-identical.
+  const words = CODE_DICTIONARY_WINDOW_WORDS[name];
+  const [kindEn, kindFa] = words.kind;
+  const subjectArea = state?.subjectArea ?? CODE_DICTIONARY_SUBJECT_AREAS[name];
   const draft = state?.draft ?? { codeId: "", name: "", valueId: "", value: "", description: "" };
   const rows = state ? dictionaryRowsForRender(state) : [];
-  const windowLabel = name === "resource-codes"
-    ? t(locale, "Resource Codes", "کدهای منابع")
-    : t(locale, "Project Codes", "کدهای پروژه");
-  const kindEn = name === "resource-codes" ? "resource" : "project";
-  const kindFa = name === "resource-codes" ? "منبع" : "پروژه";
+  const windowLabel = t(locale, words.title[0], words.title[1]);
   const valueCell = (record: P6CodeDefinitionRecord): string => record.values.length
     ? record.values
       .map((value) => `<div class="cp-dialog-code-value" data-code-value="${esc(value.valueId)}">${esc(value.value)}${value.description ? ` <span class="cp-dialog-note">— ${esc(value.description)}</span>` : ""}</div>`)
@@ -3437,8 +3440,8 @@ export function codeDictionaryDialogMarkup(optionsInput: DialogOptions, name: Co
     : `<p class="cp-dialog-note" data-code-dictionary-empty>${esc(state?.read
       ? t(
         locale,
-        `No ${kindEn} codes are stored in this project's dictionary yet. Define the first one below; this window lists what the project service returns and never shows a sample row.`,
-        `هنوز هیچ کد ${kindFa}‌ای در فرهنگ واژگان این پروژه ذخیره نشده است. نخستین کد را در فرم پایین تعریف کنید؛ این پنجره فقط آنچه سرویس پروژه برمی‌گرداند را فهرست می‌کند، نه نمونهٔ آزمایشی.`,
+        `No ${kindEn} codes are stored in ${words.store[0]} yet. Define the first one below; this window lists what the project service returns and never shows a sample row.`,
+        `هنوز هیچ کد ${kindFa}‌ای در ${words.store[1]} ذخیره نشده است. نخستین کد را در فرم پایین تعریف کنید؛ این پنجره فقط آنچه سرویس پروژه برمی‌گرداند را فهرست می‌کند، نه نمونهٔ آزمایشی.`,
       )
       : t(
         locale,
@@ -3498,10 +3501,11 @@ export function codeDictionaryDialogMarkup(optionsInput: DialogOptions, name: Co
             : `جداکنندهٔ کد ذخیره‌شده «${state?.separator}» همان چیزی است که به یک مقدار سطح می‌دهد (Help ص ۷۲)؛ این مقدار در سطح ۱ است و برگهٔ Data Limits برای این درخت کد ${state?.levelCeiling ?? "سقف ذخیره‌شده"} سطح مجاز می‌گذارد.`,
       ))}</p>
       <p class="cp-dialog-note" data-code-dictionary-limits>${esc(t(
-        locale,
-        "Help's Project Code Definitions and Resource Code Definitions dialogs also carry Max Length, Shift Up/Down and Delete. This deployment stores a code as id, name, subject area, scope and values, and refuses to change a stored definition or remove one, so those controls are not drawn here: a dictionary row is created through the canonical POST /p6/codes and is otherwise read-only.",
-        "گفتگوهای Project Code Definitions و Resource Code Definitions در Help فیلدهای Max Length و دکمه‌های Shift Up/Down و Delete را هم دارند. این استقرار کد را با شناسه، نام، حوزهٔ موضوعی، دامنه و مقادیر ذخیره می‌کند و تغییر یا حذف تعریف ذخیره‌شده را نمی‌پذیرد، بنابراین آن کنترل‌ها اینجا کشیده نشده‌اند: سطر فرهنگ واژگان از راه POST /p6/codes ساخته می‌شود و جز آن فقط خواندنی است.",
+        locale, words.absent[0], words.absent[1],
       ))}</p>
+      ${words.scopeNote ? `<p class="cp-dialog-note" data-code-dictionary-scope>${esc(t(
+        locale, words.scopeNote[0], words.scopeNote[1],
+      ))}</p>` : ""}
       ${state?.busy ? `<p class="cp-dialog-note" data-code-dictionary-busy>${esc(t(locale, "Working…", "در حال کار…"))}</p>` : ""}`,
   );
 }
@@ -4529,6 +4533,7 @@ export function renderLayoutDialogs(optionsInput: DialogOptions): string {
     reportBatchesDialogMarkup(optionsInput),
     codeDictionaryDialogMarkup(optionsInput, "resource-codes"),
     codeDictionaryDialogMarkup(optionsInput, "project-codes"),
+    codeDictionaryDialogMarkup(optionsInput, "global-codes"),
     levelResourcesDialogMarkup(optionsInput),
     monitorThresholdsDialogMarkup(optionsInput),
     summarizeDialogMarkup(optionsInput),
