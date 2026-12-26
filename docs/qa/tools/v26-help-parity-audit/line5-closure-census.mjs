@@ -190,7 +190,7 @@ const EXPECT = {
       // first time, so no row can be booked from prose again without the census naming it.
       "workspace-visual-acceptance-v26": "6",
       // HS-027 (row 101b): seventeen rows whose `scenarios` cell contradicted their own `passed`/`failed`
-      // counters - a phantom leg, or a total that outran the pair - all seventeen carried on 2026-12-02/03
+      // counters - in every case a phantom leg, the tally's failed digit beside a `failed` column of 0 - all seventeen carried on 2026-12-02/03
       // `spec re-run (isolated runtime)` transcripts whose notes state their worktree held 147 to 381 files dirty.
       // WB-04's batch input let this unit re-dispatch all seventeen as one CI witness and re-book every row from
       // the downloaded artifacts. Run 51858102549 on 152042083ac dispatched all seventeen and returned sixteen
@@ -235,7 +235,10 @@ const EXPECT = {
     // HS-027: two more rows in this bucket, and neither is a decision about scope. `exchange-v26` is red because
     // the harness pins six datasets while the registry it names declares sixteen and the served Export tab exposes
     // all sixteen (apps/web/e2e/exchange-v26.mjs:323); `administration-v26` is red because the served window paints
-    // the inherited nineteen tabs the register already books, four of them the Help-documented set the harness pins.
+    // the inherited nineteen tabs the register already books while apps/web/e2e/administration-v26.mjs:348-349 pins
+    // four of them in order, and Help v26 names a third vocabulary for the same dialog - Admin Preferences with its
+    // Data Limits (pages.txt:6839), Time Periods (:8967) and Rate Types (:9907) tabs - so the row reports a
+    // divergence rather than deciding one.
     // Both are booked PARTIAL through the sync's own --allow-red path, so the red is the artifact's, the acceptance
     // sentence is the scoring unit's, and neither row claims a green it did not measure.
     partial: {

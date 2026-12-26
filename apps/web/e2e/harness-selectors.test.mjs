@@ -2968,7 +2968,7 @@ test("row 100's visual walk keeps six stamped cells, its boot-contract membershi
 // ── HS-027 (row 101b): the seventeen rows that contradicted themselves ---------------------------
 //
 // Seventeen ledger rows carried a `scenarios` triple that disagreed with their own `passed`/`failed` counters -
-// a phantom leg, or a total that outran the pair - and all seventeen rested on a 2026-12-02/03
+// in every case a phantom leg, the tally's failed digit beside a `failed` column of 0 - and all seventeen rested on a 2026-12-02/03
 // `spec re-run (isolated runtime)` transcript whose own note states the worktree it ran in held 147 to 381 files
 // dirty. `tests/test_e2e_harness_register_census.py` documented that refusal in prose. Row 101b re-scored every
 // one of them from a downloaded CI artifact on 152042083ac: run 51858102549 (the seventeen-leg batch) for twelve
