@@ -494,7 +494,7 @@ export const TOOLBAR_COMMANDS: readonly ToolbarCommandDefinition[] = [
   // from any surface, and the dialog states the controls the contract cannot persist.
   cmd("dict.resource-codes", { en: "Resource Codes", fa: "کدهای منابع" }, "resource", ["dictionaries"], run("dialog.resource-codes"), { tooltip: { en: "Open the Resource Codes dictionary (Help: create, edit and delete resource codes)", fa: "باز کردن فرهنگ کدهای منبع (Help: ساخت، ویرایش و حذف کدهای منبع)" } }),
   cmd("dict.project-codes", { en: "Project Codes", fa: "کدهای پروژه" }, "project", ["dictionaries"], run("dialog.project-codes"), { tooltip: { en: "Open the Project Codes dictionary (Help: create, edit and delete global and project codes)", fa: "باز کردن فرهنگ کدهای پروژه (Help: ساخت، ویرایش و حذف کدهای سراسری و پروژه)" } }),
-  // ADM-004p / D-727: Help's third dictionary window, Enterprise > Activity Codes
+  // ADM-004p / D-729: Help's third dictionary window, Enterprise > Activity Codes
   // (G57535-02 pp.145-148 "Create global activity codes", "Create global activity code
   // values"). It is a rail row of its own because the rows it writes are a different
   // tenancy: the POST carries scope_kind GLOBAL, which the route files on the tenant

@@ -235,7 +235,7 @@ def test_the_journal_route_follows_the_operation_it_carries() -> None:
 
 
 def test_the_code_route_follows_the_scope_and_subject_area_the_body_carries() -> None:
-    """D-727 / ADM-004p: one route, five of the guide's boxes (p. 63).
+    """D-729 / ADM-004p: one route, five of the guide's boxes (p. 63).
 
     Help puts "Create global activity codes" under Enterprise > Activity Codes
     (engineering-v26 pp. 145-148) and Chapter 8 gives that window Add, Edit and

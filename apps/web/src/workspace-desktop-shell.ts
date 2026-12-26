@@ -3279,7 +3279,7 @@ export type DesktopDialogName = "shortcuts" | "about" | "filters" | "group-sort"
   // user-guide-v26 pages.txt:3641-3668 and :3706-3720 for the procedures).
   | "resource-codes"
   | "project-codes"
-  // ADM-004p / D-727: the third window of that family, Help's Enterprise > Activity Codes
+  // ADM-004p / D-729: the third window of that family, Help's Enterprise > Activity Codes
   // (G57535-02 pp.145-148, G57530-01 p.63, v26 p.483). Its rows are the tenant's, not the
   // opened project's, which is the whole difference.
   | "global-codes"

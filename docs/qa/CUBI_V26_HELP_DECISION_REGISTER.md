@@ -2434,7 +2434,7 @@ measured as separate grants or as one.
 
 ---
 
-### D-727 — ADM-004p: a code labelled Global was filed with one project, and the window that said "tenant" had never been opened in a served browser
+### D-729 — ADM-004p: a code labelled Global was filed with one project, and the window that said "tenant" had never been opened in a served browser
 
 Help states the tenancy as a fact about the product rather than a preference: "You can assign global activity codes and
 values to activities in all projects" (docs/reference/help/engineering-v26/pages.txt:7945-7946, ch. 3, printed p. 144).
@@ -2457,7 +2457,7 @@ at the catalogue key that is not labelled Global, and a labelled row filed at a 
 body (`workspace-code-dictionary.ts:65`, `:69`, applied at `apps/web/src/main.ts:5489-5556`), and the box the write costs
 is chosen from the record's own fields (`src/construction_pm/privilege_gates.py:807-816`, verb map at :878-883).
 
-The five reasons, numbered because seven shipped comments cite them as `D-727 §N` and the test module promises its legs arrive
+The five reasons, numbered because seven shipped comments cite them as `D-729 §N` and the test module promises its legs arrive
 "in the order the decision register states it" (tests/test_adm004p_global_codes_wire.py:9-17):
 
 1. **§1 - the label was the whole of the tenancy.** A body that said `scope_kind: "GLOBAL"` was filed at the opened
