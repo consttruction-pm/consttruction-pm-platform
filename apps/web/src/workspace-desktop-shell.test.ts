@@ -3048,3 +3048,74 @@ test("the shell registers the Welcome dialog over the lists the host read", () =
   assert.match(bare.innerHTML, /data-welcome-no-projects/, "an unread register lists nothing rather than guessing");
   assert.match(bare.innerHTML, /data-welcome-last[^>]*disabled/);
 });
+// CB-69 - View > Progress Spotlight. Help's Hot Keys table prints the chord (engineering pages.txt:2104),
+// the View-menu table prints the row and its "None" shortcut column (:5751-5765), and Ch.6 says what the
+// checkmark buys: the module "highlights the activities that fall between the last data date and the new
+// data date in the Gantt Chart" (:3159-3162, :15039-15042). The shell owns the row and its refusals; the
+// paint and the drag are workspace-view.ts, and the state is workspace-model.ts.
+const SPOTLIGHT_BAND = { from: "2026-05-10", to: "2026-06-10", increments: 1 };
+
+function spotlightRow(state: DesktopShellState) {
+  const view = getDesktopMenus(state).find((menu) => menu.id === "view")!;
+  return flattenMenuItems(view.items);
+}
+
+// View > Windows is a flyout whose rows answer to Alt-V, W, <letter>; only the View menu's own
+// rows are reached by the Alt-V, <letter> chord Help prints, so the collision census reads them.
+function spotlightViewRows(state: DesktopShellState) {
+  const view = getDesktopMenus(state).find((menu) => menu.id === "view")!;
+  return view.items;
+}
+
+test("CB-69 View owns a Progress Spotlight row in Help's own place in the menu", () => {
+  const items = spotlightRow({ ...shellState(), spotlightBand: SPOTLIGHT_BAND });
+  const at = items.findIndex((item) => item.id === "view.progress-spotlight");
+  assert.ok(at > 0, "the row is in the View menu");
+  // Alt-V, M Timescale / Alt-V, P Progress Spotlight / Alt-V, N Table Font and Row (:2104 and :2106).
+  assert.equal(items[at - 1].id, "view.timescale", "Help lists the row under Timescale");
+  assert.equal(items[at].accessKey, "p", "Help prints Alt-V, P for Progress Spotlight");
+  assert.equal(items[at].command, "view.toggle-progress-spotlight");
+  assert.equal(items[at].checked, false, "the feature ships off, so nothing is highlighted on open");
+  assert.equal(items[at].disabledReason, undefined, "activities, a Gantt pane and a data date enable it");
+  // The chord was CUBI's to give: Collapse To held "p" only because Help's Arrange Children has no twin.
+  assert.equal(items.find((item) => item.id === "view.collapse-to")?.accessKey, "k");
+  const keys = spotlightViewRows({ ...shellState(), spotlightBand: SPOTLIGHT_BAND })
+    .map((item) => item.accessKey)
+    .filter((key): key is string => Boolean(key));
+  assert.equal(keys.filter((key) => key === "p").length, 1, "exactly one View row answers to Alt-V, P");
+  assert.ok(new Set(keys).size === keys.length, "the View block spends each letter once");
+});
+
+test("CB-69 the checkmark is the state the Gantt paints, not a second copy of it", () => {
+  const off = spotlightRow({ ...shellState(), spotlightBand: SPOTLIGHT_BAND }).find((item) => item.id === "view.progress-spotlight")!;
+  assert.equal(off.checked, false);
+  const on = spotlightRow({
+    ...shellState(),
+    spotlightBand: SPOTLIGHT_BAND,
+    progressSpotlight: true,
+  }).find((item) => item.id === "view.progress-spotlight")!;
+  assert.equal(on.checked, true, "Help's row is a checkmark, not a dialog opener (:3156)");
+});
+
+test("CB-69 the row refuses for the reasons Help's own description implies", () => {
+  // Ch.6 makes the band a function of the data date (:15043-15048) and of the Gantt Chart (:3162), and the
+  // row belongs to the Activities window (:3157, :5751-5752 "Window: Activities").
+  const noWindow = spotlightRow({ ...shellState({}), activeWindow: "project", spotlightBand: SPOTLIGHT_BAND })
+    .find((item) => item.id === "view.progress-spotlight")!;
+  assert.match(noWindow.disabledReason?.en ?? "", /Activities window/, "the spotlight is the Activities window's view");
+  const noGantt = spotlightRow({ ...shellState(), ganttVisible: false, spotlightBand: SPOTLIGHT_BAND })
+    .find((item) => item.id === "view.progress-spotlight")!;
+  assert.match(noGantt.disabledReason?.en ?? "", /Gantt/, "with no Gantt pane there is nothing to highlight");
+  const noDate = spotlightRow({ ...shellState(), spotlightBand: null })
+    .find((item) => item.id === "view.progress-spotlight")!;
+  assert.match(noDate.disabledReason?.en ?? "", /Data Date/i, "the band is measured from the data date");
+  const noRows = spotlightRow({ ...shellState({ hasActivities: false }), spotlightBand: SPOTLIGHT_BAND })
+    .find((item) => item.id === "view.progress-spotlight")!;
+  assert.match(noRows.disabledReason?.en ?? "", /activit/, "an empty project highlights nothing");
+  // The Persian wording is the same claim, so the row cannot refuse in one language and allow in the other.
+  const fa = spotlightRow({ ...shellState({}, "fa"), ganttVisible: false, spotlightBand: SPOTLIGHT_BAND })
+    .find((item) => item.id === "view.progress-spotlight")!;
+  assert.ok((fa.disabledReason?.fa ?? "").length > 10, "the refusal is localised, not an English string");
+  assert.equal(fa.disabledReason?.en, noGantt.disabledReason?.en, "one rule, both wordings");
+});
+
