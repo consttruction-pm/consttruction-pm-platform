@@ -438,12 +438,34 @@ async function railCensus(page) {
  */
 async function showFamily(page, familyId) {
   const before = await page.evaluate(`Boolean(document.querySelector('[data-tool-family="' + ${JSON.stringify(familyId)} + '"]'))`);
-  if (before) return { family: familyId, alreadyOnRail: true, ticked: false };
+  if (before) return { family: familyId, alreadyOnRail: true, ticked: false, menu: null };
   await page.evaluate(`(() => { document.querySelectorAll(".cp-tool-menu").forEach((menu) => menu.remove()); return true; })()`);
-  const menuButton = await page.evaluate(`(() => Boolean(document.querySelector('[data-tool-rail="right"] [data-tool-rail-menu]')))()`);
-  assert(menuButton, "the right rail exposes no Customize button");
-  await page.realClick('[data-tool-rail="right"] [data-tool-rail-menu]');
-  await page.waitFor(`Boolean(document.querySelector('[data-tool-menu-action="open-customize"]'))`, "rail customization menu", 6000);
+  // The Customize button is the last child of the rail's own scroller (workspace-toolbar-view.ts:179-182), so
+  // with the toolbars the walk has already revealed it sits below the fold on the runner's viewport. realClick
+  // dispatches at raw coordinates with no scroll and no hit-test (preview-e2e.mjs:5358-5381), and a press below
+  // the fold simply lands on nothing - which is why dictionary-codes-v26.mjs:475-483 scrolls first. The census
+  // here is the measured version of that fix: it records the rect and proves the button owned its own point
+  // instead of trusting that it did, so the artifact says where the press went even on a green run.
+  const button = '[data-tool-rail="right"] [data-tool-rail-menu]';
+  const menu = await page.evaluate(`(() => {
+    const b = document.querySelector(${JSON.stringify(button)});
+    if (!b) return { present: false };
+    b.scrollIntoView({ block: "center", inline: "nearest" });
+    const r = b.getBoundingClientRect();
+    const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    return {
+      present: true,
+      ownsPoint: Boolean(hit && (hit === b || b.contains(hit))),
+      rect: { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) },
+      viewport: { w: window.innerWidth, h: window.innerHeight },
+    };
+  })()`);
+  assert(menu.present, "the right rail exposes no Customize button");
+  assert(menu.ownsPoint, `the rail's Customize button does not own its press point: ${JSON.stringify(menu)}`);
+  await page.realClick(button);
+  // Scoped to the menu element the press is meant to open (it is appended to document.body,
+  // workspace-toolbar-view.ts:563-572), so a leftover node from an earlier leg cannot satisfy the wait.
+  await page.waitFor(`Boolean(document.querySelector('.cp-tool-menu [data-tool-menu-action="open-customize"]'))`, "rail customization menu", 6000);
   await page.evaluate(`(() => { const b = document.querySelector('[data-tool-menu-action="open-customize"]'); b?.scrollIntoView({ block: "center" }); return true; })()`);
   await page.realClick('[data-tool-menu-action="open-customize"]');
   await page.waitForSelector("dialog[data-tool-customize-dialog]", "Customize dialog", 8000);
@@ -455,7 +477,7 @@ async function showFamily(page, familyId) {
   await page.waitFor(`Boolean(document.querySelector('[data-tool-family="${familyId}"]'))`, `${familyId} toolbar back on the rail`, 8000);
   await page.evaluate(`(() => { document.querySelector("dialog[data-tool-customize-dialog] [data-tool-customize-close]")?.click(); return true; })()`);
   await sleep(400);
-  return { family: familyId, alreadyOnRail: false, ticked: true };
+  return { family: familyId, alreadyOnRail: false, ticked: true, menu };
 }
 
 /** Scroll a rail row into its own scroller and report whether it owns its press point. */
@@ -531,7 +553,23 @@ async function openGlobalWindow(page) {
 async function closeGlobalWindow(page) {
   const open = await page.evaluate(`(() => Boolean(document.querySelector(${JSON.stringify(`${DIALOG}[open]`)})))()`);
   if (!open) return false;
-  await page.realClick(`dialog[data-desktop-dialog="${NAME}"] button[data-dialog-cancel]`);
+  const selector = `dialog[data-desktop-dialog="${NAME}"] button[data-dialog-cancel]`;
+  // Same rule as pressAction: a footer control of a tall window can fall outside the runner's viewport, and an
+  // unscrolled realClick would report a window that never closed rather than a press that never arrived.
+  const point = await page.evaluate(`(() => {
+    const b = document.querySelector(${JSON.stringify(selector)});
+    if (!b) return null;
+    b.scrollIntoView({ block: "center", inline: "nearest" });
+    const r = b.getBoundingClientRect();
+    const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    return {
+      ownsPoint: Boolean(hit && (hit === b || b.contains(hit))),
+      rect: { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) },
+    };
+  })()`);
+  assert(point, `the window has no Cancel control: ${JSON.stringify(open)}`);
+  assert(point.ownsPoint, `the Cancel control does not own its press point: ${JSON.stringify(point)}`);
+  await page.realClick(selector);
   await page.waitFor(`(() => { const d = document.querySelector(${JSON.stringify(DIALOG)}); return !d || !d.open; })()`, `${NAME} window closed`, 10000);
   return true;
 }
@@ -934,6 +972,7 @@ async function main() {
       await capture(page, "01-global-codes-window-first-run");
       return {
         firstRunRail: firstRun,
+        customizePress: shown.menu,
         afterCustomize: after,
         heading: state.heading,
         subjectArea: state.area,
@@ -1294,14 +1333,15 @@ async function main() {
     if (report) {
       // A leg that threw never records itself, and stampWitnessReport would certify the surviving legs as
       // passed. The CI verdict step reads that as GREEN, so an aborted run is recorded as its missing legs
-      // failing instead - the contract is six named scenarios.
+      // failing instead - the contract is six named scenarios, spelled with the two statuses the register sync
+      // accepts (scenario-register-row-sync.mjs:436) so even a red artifact stays readable by it.
       for (const id of SCENARIO_IDS) {
         if (scenarios.some((entry) => entry.id === id)) continue;
         scenarios.push({
           id,
           name: `${id} did not complete`,
           at: new Date().toISOString(),
-          status: "failed",
+          status: "fail",
           reason: String(threw?.message ?? threw ?? "the run stopped before this scenario").slice(0, 300),
         });
       }
@@ -1340,10 +1380,30 @@ async function main() {
       ];
       const attribution = attributeWitnessNoise(report, "apiFailures", claims);
       report.noiseAttribution = attribution;
-      assert(attribution.unclaimed === 0 && attribution.unusedClaims === 0,
-        `noise the walk cannot account for: ${JSON.stringify(attribution)}`);
-      assert(report.apiFailures.length === 0,
-        `the judged apiFailures field must shrink to the unexplained set, it holds ${report.apiFailures.length}`);
+      // An unexplained refusal, or a refusal this walk asserted that never arrived, is a failed leg - but it is
+      // recorded as one instead of thrown here. witness-boot.mjs:65-69 says the report must be stamped on every
+      // exit path, green or not, and asserting inside this finally block deleted witness.json along with the
+      // screenshots and the first-failure line: run 51876096951 died that way, and the only surviving evidence
+      // was the Actions log. The run still exits 1, because `threw` is set and the check after the block says so.
+      if (attribution.unclaimed || attribution.unusedClaims) {
+        const consumed = new Set((report.claimedApiFailures ?? []).map((entry) => entry?.claimedBy));
+        for (const claim of claims) {
+          if (consumed.has(claim.reason)) continue;
+          const leg = scenarios.find((entry) => entry.id === claim.scenario);
+          if (leg && leg.status === "pass") {
+            leg.status = "fail";
+            leg.reason = `the refusal this leg asserted never arrived: ${claim.reason}`;
+          }
+        }
+        for (const entry of report.unclaimedApiFailures ?? []) {
+          const leg = scenarios.find((item) => item.id === entry?.scenario);
+          if (leg && leg.status === "pass") {
+            leg.status = "fail";
+            leg.reason = `noise the walk cannot account for: ${JSON.stringify(entry).slice(0, 240)}`;
+          }
+        }
+        threw = threw ?? new Error(`noise the walk cannot account for: ${JSON.stringify(attribution)}`);
+      }
       report.scenarios = scenarios;
       report.screenshots = screenshots;
       report.exceptions = exceptions;
