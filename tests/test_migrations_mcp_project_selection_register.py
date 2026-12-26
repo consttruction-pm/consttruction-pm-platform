@@ -1,4 +1,4 @@
-"""Migration step 72 gives a deployed database the project-selection register the connector writes.
+"""Migration step 73 gives a deployed database the project-selection register the connector writes.
 
 ``cubi/project_select`` is answered once and expected to hold. It used to be a dictionary entry on one
 ``MCPServer`` keyed by the presenting access token's hash (``mcp_authentication.MCPAuthenticatedIdentity
@@ -19,8 +19,10 @@ commits, because the stdio launcher owns its connection and needs the persistenc
 ``ProgrammingError`` on a real server, so the relation was never created and every later write fell over
 with ``UndefinedTable``. The committed boot in CI reported
 ``migration step failed version=72 name=mcp-project-selection-register signature=ProgrammingError:-``
+(numbered 72 when that boot was captured; the step sits at the tail as 73 now that main took 72 for
+``project-website-report-columns``)
 while every in-process leg stayed green. The store's sibling is the precedent:
-``PostgresOAuthStore.initialize()`` (step 71, same registry, same live engine) emits DDL and commits
+``PostgresOAuthStore.initialize()`` (step 51, same registry, same live engine) emits DDL and commits
 nothing. The schema text is shared between step and store; the transaction ownership is not.
 """
 
@@ -38,7 +40,7 @@ from construction_pm.mcp_project_selection import (
     SQLiteMCPProjectSelectionStore,
 )
 
-_STEP_VERSION = 72
+_STEP_VERSION = 73
 _STEP_NAME = "mcp-project-selection-register"
 
 # One relation, keyed by the triple rather than by a column checked afterwards: that is what makes a
@@ -149,7 +151,7 @@ def test_the_step_body_creates_and_locks_the_relation() -> None:
         assert not head.startswith(("INSERT INTO", "UPDATE ", "DELETE FROM", "TRUNCATE"))
         assert not head.startswith("DROP TABLE")
     # The CB-15 discipline, and the exact defect this leg exists to keep dead: ``_step_scope`` owns the
-    # transaction, so a commit here is a ProgrammingError that takes step 72 — and with it every later
+    # transaction, so a commit here is a ProgrammingError that takes step 73 — and with it every later
     # write to the relation — down on a real server.
     assert "COMMIT" not in connection.statements, connection.statements
     joined = sql.upper()
@@ -205,7 +207,7 @@ def test_the_transaction_split_is_the_step_not_only_the_store() -> None:
     assert "cubi_block_direct_api_clients" in plain.sql()
 
 
-def test_the_step_holds_its_slot_behind_the_oauth_grant_register() -> None:
+def test_the_step_holds_its_slot_behind_the_website_report_register() -> None:
     step = _step_by_name(_STEP_NAME)
     assert step.version == _STEP_VERSION
     assert step.run is _initialize_mcp_project_selection
@@ -215,17 +217,18 @@ def test_the_step_holds_its_slot_behind_the_oauth_grant_register() -> None:
     assert PRODUCTION_STEPS[-1].version == _STEP_VERSION
     assert PRODUCTION_STEPS[-1].name == _STEP_NAME
     assert PRODUCTION_STEPS[_STEP_VERSION - 1].name == _STEP_NAME
-    # Step 71 is the OAuth grant register — the relation whose ``family_id`` this one keys on. The
-    # selection store cannot be consulted before the grant table it points into exists.
-    assert _step_by_name("project-website-graphics-columns").version == _STEP_VERSION - 1
-    assert _step_by_name("notebook-note-store").version == _STEP_VERSION - 2
+    # The relation this one keys into is step 51's ``oauth_token`` — a selection cannot be consulted
+    # before the grant table that minted its ``family_id`` exists. The two steps immediately ahead are the
+    # website columns that landed on main while this branch was open, so the tail claim moved with them.
+    assert _step_by_name("project-website-report-columns").version == _STEP_VERSION - 1
+    assert _step_by_name("project-website-graphics-columns").version == _STEP_VERSION - 2
     assert [entry.version for entry in PRODUCTION_STEPS] == list(
         range(1, len(PRODUCTION_STEPS) + 1)
     )
     assert len([entry for entry in PRODUCTION_STEPS if entry.name == _STEP_NAME]) == 1
 
 
-def test_a_database_recorded_through_step_71_applies_the_register_once() -> None:
+def test_a_database_recorded_through_step_72_applies_the_register_once() -> None:
     connection = _LedgerConnection(_recorded_through(_STEP_VERSION - 1))
 
     report = apply_migrations(connection)  # type: ignore[arg-type]

@@ -227,6 +227,7 @@ def test_a_database_recorded_through_the_global_change_step_applies_both_registe
         70,
         71,
         72,
+        73,
     ]
     assert [step["name"] for step in report.applied] == [
         "tracking-layout-register",

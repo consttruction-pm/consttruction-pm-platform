@@ -244,6 +244,7 @@ def test_a_database_recorded_through_the_summary_register_applies_the_widening_a
         70,
         71,
         72,
+        73,
     ]
     assert not report.failed, [entry["signature"] for entry in report.failed]
     assert report.drift is None, report.drift

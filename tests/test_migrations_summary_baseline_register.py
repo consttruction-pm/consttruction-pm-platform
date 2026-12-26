@@ -296,6 +296,7 @@ def test_a_database_recorded_through_the_widening_applies_only_this_register() -
         70,
         71,
         72,
+        73,
     ]
     assert [step["name"] for step in report.applied] == [
         _STEP_NAME,
@@ -414,6 +415,7 @@ def test_a_deployment_without_the_baseline_register_starts_answering_a_baseline_
             70,
             71,
             72,
+            73,
         ]
         assert [step["name"] for step in report.applied] == [
             _STEP_NAME,

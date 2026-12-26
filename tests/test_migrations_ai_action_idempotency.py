@@ -231,6 +231,7 @@ def test_a_database_recorded_through_step_51_applies_the_steps_after_it() -> Non
         70,
         71,
         72,
+        73,
     ]
     assert [step["name"] for step in report.applied] == _PENDING_NAMES
     assert not report.failed

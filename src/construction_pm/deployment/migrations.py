@@ -1550,7 +1550,7 @@ def _initialize_mcp_project_selection(connection: Any) -> None:
     block for the autocommit connections the integration suites use — and a ``commit()`` from inside
     either raises ``ProgrammingError`` and takes the whole step down with it. The hosted boot therefore
     failed here on a real server while every in-process leg stayed green, which is the CB-15 shape step
-    63 documents and step 72's register leg now pins: schema text shared with the store, transaction
+    63 documents and step 73's register leg now pins: schema text shared with the store, transaction
     ownership not.
     """
 

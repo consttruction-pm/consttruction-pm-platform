@@ -199,6 +199,8 @@ def test_a_database_recorded_through_step_60_applies_the_register_once() -> None
         _STEP_VERSION + 9,
         _STEP_VERSION + 10,
         _STEP_VERSION + 11,
+        _STEP_VERSION + 12,
+
     ]
     assert [step["name"] for step in report.applied] == [
         _STEP_NAME,

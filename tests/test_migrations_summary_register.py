@@ -227,6 +227,7 @@ def test_a_database_recorded_through_the_periods_cell_applies_the_register() -> 
         70,
         71,
         72,
+        73,
     ]
     # A red step lands in ``failed`` and not in ``applied``, so the version claim alone can pass
     # while the boot is broken; the body claim proves the register was actually emitted.
@@ -355,6 +356,7 @@ def test_a_deployment_without_the_register_starts_answering_a_summarize_run() ->
             70,
             71,
             72,
+            73,
         ]
         assert [step["name"] for step in report.applied] == [
             _STEP_NAME,
