@@ -13,8 +13,8 @@ Supported methods:
 - initialize: handshake and capability announcement
 - auth/login, auth/logout, auth/status: CUBI session identity
 - cubi/project_select: pin a project after its membership row is read
-- tools/list: discover CUBI capabilities via Gateway
-- tools/call: invoke a CUBI capability via Gateway
+- tools/list: discover CUBI capabilities via Gateway, plus the selector itself
+- tools/call: invoke a CUBI capability via Gateway, or run cubi_project_select
 - shutdown: graceful termination
 
 Credentials are either a CUBI session token or an OAuth 2.1 access token issued
@@ -28,7 +28,7 @@ import json
 import sys
 import uuid
 from dataclasses import dataclass, field
-from typing import IO, Any, Callable, Mapping
+from typing import IO, Any, Callable, Mapping, NoReturn
 
 from .ai_gateway import CapabilityRegistry, GatewayPrincipal, UniversalCapabilityGateway
 from .application.authorization import (
@@ -48,6 +48,7 @@ from .mcp_authentication import (
 from .mcp_project_context import (
     CONTEXT_SOURCE_SELECTED,
     MCPProjectContext,
+    REFUSAL_MEMBERSHIP_AMBIGUOUS,
     resolve_project_context,
 )
 from .oauth_authorization import ACCESS_TOKEN_PREFIX
@@ -108,12 +109,27 @@ INTERNAL_ERROR = -32603
 # not finished shaking hands with, and Qoder gives the handshake 30 seconds. Measured on the launch
 # the plugin declares (``py -3 -m construction_pm.mcp_server_cli``, cwd the plugin root), importing
 # that module at all is 21.6 s warm and 28.5 s cold, while importing this module alone is 1.4-2.0 s.
+PROJECT_SELECT_METHOD = "cubi/project_select"
+
+# The same handler, reachable as a tool.
+#
+# ``cubi/project_select`` has always been a JSON-RPC method, which made it invisible to a host:
+# an account whose membership is ambiguous got ``MCP_PROJECT_MEMBERSHIP_AMBIGUOUS`` out of
+# ``tools/list``, so the connector showed no catalog at all and the one call that could rescue the
+# session was not something the model could discover or raise. Publishing it as a tool closes that
+# loop without inventing an access path: the descriptor describes a choice among projects the
+# account is already a member of, it is served only with the ``cubi.project.select`` scope, and it
+# runs :meth:`MCPServer._select_project` - the very function the method runs, not a copy of it.
+# It is deliberately not a gateway capability, so it appears in no capability registry, no
+# assistant prompt and no tool-count ledger.
+PROJECT_SELECT_TOOL = "cubi_project_select"
+
 PROTECTED_METHODS = frozenset(
     {
         "auth/login",
         "auth/logout",
         "auth/status",
-        "cubi/project_select",
+        PROJECT_SELECT_METHOD,
         "tools/list",
         "tools/call",
     }
@@ -324,6 +340,31 @@ class MCPServer:
             global_admin=account_type == ACCOUNT_GLOBAL_ADMIN,
         )
 
+    def _refuse_project_context(self, context: MCPProjectContext) -> NoReturn:
+        """Raise the named refusal that a resolved-but-unavailable context carries.
+
+        Split out of :meth:`_require_project_context` because ``tools/list`` needs the same refusal for
+        the two codes that no selection can rescue (``MCP_PROJECT_MEMBERSHIP_REQUIRED``,
+        ``MCP_PROJECT_CONTEXT_UNRESOLVED``) while handling the third one — an ambiguous account — by
+        serving the selector instead of an error. One helper holds the payload so the three cases cannot
+        drift apart in what they disclose: the refusal code, the detail, the account's own membership
+        count and up to :data:`~construction_pm.mcp_project_context._MAX_NAMED_CANDIDATES` of its own
+        project ids.
+        """
+
+        detail = context.detail or "no project context could be resolved"
+        raise MCPError(
+            INVALID_REQUEST,
+            "{}: {}".format(context.refusal or "MCP_PROJECT_CONTEXT_UNRESOLVED", detail),
+            data={
+                "refusal": context.refusal,
+                "detail": detail,
+                "membership_count": context.membership_count,
+                "candidates": list(context.candidates),
+                "next_step": PROJECT_SELECT_METHOD,
+            },
+        )
+
     def _require_project_context(
         self, identity: MCPAuthenticatedIdentity
     ) -> MCPProjectContext:
@@ -337,22 +378,72 @@ class MCPServer:
 
         context = self._project_context(identity)
         if not context.available:
-            detail = context.detail or "no project context could be resolved"
-            raise MCPError(
-                INVALID_REQUEST,
-                "{}: {}".format(context.refusal or "MCP_PROJECT_CONTEXT_UNRESOLVED", detail),
-                data={
-                    "refusal": context.refusal,
-                    "detail": detail,
-                    "membership_count": context.membership_count,
-                    "candidates": list(context.candidates),
-                    "next_step": "cubi/project_select",
-                },
-            )
+            self._refuse_project_context(context)
         return context
 
-    def _get_session(self, identity: MCPAuthenticatedIdentity) -> QoderSession:
-        context = self._require_project_context(identity)
+    def _project_select_tool(self, context: MCPProjectContext) -> dict[str, Any]:
+        """The descriptor for :data:`PROJECT_SELECT_TOOL`, built for the identity being served.
+
+        Static apart from one deliberate detail: when the resolver found several candidate projects and
+        named all of them (never when it truncated the list at the disclosure cap, which would hide a
+        selectable project behind an ``enum``), ``project_id`` carries that list as its allowed values.
+        That is the one case where a host has no other way to learn the choices, and the ids are the
+        caller's own projects, already present in the same response's refusal payload.
+        """
+
+        project_id: dict[str, Any] = {
+            "type": "string",
+            "description": (
+                "The project this connection should act in. Must be a project the authenticated "
+                "account holds a membership grant in; any other id is refused with "
+                "MCP_PROJECT_NOT_AUTHORIZED."
+            ),
+        }
+        if (
+            len(context.candidates) > 1
+            and context.membership_count == len(context.candidates)
+        ):
+            project_id["enum"] = list(context.candidates)
+        return {
+            "name": PROJECT_SELECT_TOOL,
+            "description": (
+                "Select which CUBI project this connection works in. Use this when tools/list is "
+                "limited to this one tool — that means the account belongs to several projects and "
+                "naming one would be a guess. Also use it to move the session to another project the "
+                "account is a member of. The choice is remembered for this credential only, never "
+                "for the account or for another connector."
+            ),
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "project_id": project_id,
+                    "revision_id": {
+                        "type": "string",
+                        "description": (
+                            "Optional workspace revision to work from. Omit to use the project's "
+                            "current revision."
+                        ),
+                    },
+                },
+                "required": ["project_id"],
+            },
+        }
+
+    def _get_session(
+        self,
+        identity: MCPAuthenticatedIdentity,
+        context: MCPProjectContext | None = None,
+    ) -> QoderSession:
+        """The gateway principal for this credential, carrying the resolved project.
+
+        ``context`` is the already-resolved project so a caller that resolved it for its own reasons —
+        ``tools/list`` has to, to know whether the catalog is the whole surface or only the selector —
+        does not pay for a second membership read. Left out, the resolution happens here and a refusal
+        is raised, which is the older single-call contract these handlers had.
+        """
+
+        if context is None:
+            context = self._require_project_context(identity)
         principal = GatewayPrincipal(
             subject_id=identity.user_id,
             tenant_id=identity.tenant_id,
@@ -390,6 +481,21 @@ class MCPServer:
             if scope is not None:
                 self.authenticator.require_scope(identity, scope)
             return identity
+        except MCPAuthenticationError as exc:
+            raise MCPError(INVALID_REQUEST, exc.code) from exc
+
+    def _require_scope(
+        self, identity: MCPAuthenticatedIdentity, scope: str
+    ) -> None:
+        """A second scope on an already-resolved identity.
+
+        Reaching for :meth:`_require_identity` again would resolve the token a second time — a fresh
+        read of the identity or OAuth store for every request that needs two permissions. The bearer
+        is the same bytes, so the answer can only be the one the authenticator already gave.
+        """
+
+        try:
+            self.authenticator.require_scope(identity, scope)
         except MCPAuthenticationError as exc:
             raise MCPError(INVALID_REQUEST, exc.code) from exc
 
@@ -557,17 +663,34 @@ class MCPServer:
         if not isinstance(params, Mapping):
             raise MCPError(INVALID_PARAMS, "Params must be an object")
         identity = self._require_identity(params, SCOPE_PROJECT_SELECT)
+        return self._select_project(
+            identity, params.get("project_id"), params.get("revision_id")
+        )
+
+    def _select_project(
+        self,
+        identity: MCPAuthenticatedIdentity,
+        raw_project: Any,
+        raw_revision: Any,
+    ) -> dict[str, Any]:
+        """The whole selection rule, reached from both of its two entry points.
+
+        ``cubi/project_select`` and the ``cubi_project_select`` tool are the same decision about the
+        same credential: the project must be one this identity holds a grant in, unless the account
+        is a global administrator, and the pin is stored against the credential's own scope key. One
+        function holds that rule so a later change to membership semantics cannot land on one
+        transport or entry point and miss the other.
+        """
+
+        if not isinstance(raw_project, str) or not raw_project.strip():
+            raise MCPError(INVALID_PARAMS, "project_id is required")
+        project_id = raw_project.strip()
+        revision_id = None if raw_revision is None else str(raw_revision).strip() or None
         # Membership lives beside the platform, not in the identity bundle, and this request
         # has already authenticated — so this is where the full surface is legitimately paid.
         self._resolve_connector()
         if self.project_access is None:
             raise MCPError(INVALID_REQUEST, "MCP_PROJECT_ACCESS_NOT_CONFIGURED")
-        raw_project = params.get("project_id")
-        if not isinstance(raw_project, str) or not raw_project.strip():
-            raise MCPError(INVALID_PARAMS, "project_id is required")
-        project_id = raw_project.strip()
-        raw_revision = params.get("revision_id")
-        revision_id = None if raw_revision is None else str(raw_revision).strip() or None
         account_type = identity.account_type or account_type_for_roles(identity.roles)
         if account_type != ACCOUNT_GLOBAL_ADMIN:
             grant = self.project_access.grant_for(
@@ -608,8 +731,22 @@ class MCPServer:
 
         identity = self._require_identity(params, SCOPE_TOOLS_DISCOVER)
 
+        # Composed first, on purpose: the connector bundle can install the deployment pin, the
+        # membership reader and the grant store, so a context resolved before it would report
+        # ``MCP_PROJECT_CONTEXT_UNRESOLVED`` for a server that was about to be given a reader.
         adapter = QoderHostAdapter(self._require_gateway())
-        session = self._get_session(identity)
+        context = self._project_context(identity)
+        if not context.available:
+            if context.refusal != REFUSAL_MEMBERSHIP_AMBIGUOUS:
+                self._refuse_project_context(context)
+            # The account is in several projects and naming one would be a guess. Serving the whole
+            # catalog from a project we refuse to pick is exactly the bug this resolver removed, and
+            # serving an error leaves the host with nothing it can call back — so the catalog is the
+            # one tool that resolves it. No engineering tool appears until a project is selected.
+            return {"tools": [self._project_select_tool(context)]}
+
+        adapter = QoderHostAdapter(self._require_gateway())
+        session = self._get_session(identity, context)
         contracts = adapter.discover(session, include_schemas=True)
 
         tools = []
@@ -623,6 +760,11 @@ class MCPServer:
                 }),
             }
             tools.append(tool)
+
+        # The selector is the server's own operation, not a gateway capability: it is served here so a
+        # host that can only call tools can also move a session, and it is appended rather than
+        # counted so nothing about the gateway catalog's size or membership changes because of it.
+        tools.append(self._project_select_tool(context))
 
         return {"tools": tools}
 
@@ -643,8 +785,28 @@ class MCPServer:
         if not isinstance(arguments, Mapping):
             raise MCPError(INVALID_PARAMS, "Arguments must be an object")
 
+        if name == PROJECT_SELECT_TOOL:
+            # Runs the same function as ``cubi/project_select``, under that method's own scope, before
+            # any gateway composition: selecting a project is not invoking a capability, and an account
+            # whose membership is ambiguous must be able to resolve it without the project context this
+            # very call is choosing.
+            self._require_scope(identity, SCOPE_PROJECT_SELECT)
+            selected = self._select_project(
+                identity, arguments.get("project_id"), arguments.get("revision_id")
+            )
+            return {
+                "content": [
+                    {
+                        "type": "text",
+                        "text": json.dumps(
+                            selected, ensure_ascii=False, indent=2, default=str
+                        ),
+                    },
+                ],
+            }
+
         adapter = QoderHostAdapter(self._require_gateway())
-        session = self._get_session(identity)
+        session = self._get_session(identity, self._require_project_context(identity))
 
         idempotency_key = f"mcp-{uuid.uuid4().hex}"
 
