@@ -220,6 +220,13 @@ const EXPECT = {
       "project-register-v26": "9",
       "projects-v26": "6",
       "workspace-shell-v26": "7",
+      // HS-027 (row 36): the walk's eighth window is bound only by the Dictionaries rail, which the shipped
+      // default hides - pages.txt:4300 prints "By default, this toolbar is not displayed" and CB-62b shipped
+      // `defaultVisible: false` at registry:68 - so on a first-run workspace nothing answered the click until
+      // the harness took Help's own View > Toolbars step. The row now books `10+0-10` from CI run 51866903388
+      // on `42d4fa062`. This pin is that count: a walk that skips the show step, or loses one of the eight
+      // windows, turns the census red instead of quietly re-earning a booking from a smaller witness.
+      "dialog-open-state-v26": "10",
     },
 // HS-024: the row's PARTIAL is a decision, so its status stays PARTIAL, but its citation now follows the
 // sync's own booking - run 51735996078 on 287c8796e (a main ancestor), 15 pass / 0 fail, written back by
