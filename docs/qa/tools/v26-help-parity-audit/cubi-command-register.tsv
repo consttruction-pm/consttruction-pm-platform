@@ -128,6 +128,7 @@ tools.global-change	Global Change	تغییر سراسری	tools+schedule	command
 tools.apply-actuals	Apply Actuals	ثبت عملکرد	tools+schedule	command:tools.apply-actuals	schedule	no	yes	yes
 tools.period-performance	Store Period Performance	ذخیرهٔ عملکرد دوره	tools+schedule	command:tools.period-performance		no	yes	no
 tools.job-services	Job Services	سرویس‌های کاری	tools+schedule	command:tools.job-services		no	yes	no
+tools.progress-spotlight	Progress Spotlight	نورافکن پیشرفت	tools+schedule	command:view.toggle-progress-spotlight	schedule	no	yes	yes
 activity.edit	Edit Activity	ویرایش فعالیت	activity	command:project.edit-activity	schedule	no	yes	yes
 activity.predecessors	Predecessors	پیش‌نیازها	activity	command:activity.predecessors	schedule	no	yes	yes
 activity.successors	Successors	پس‌نیازها	activity	command:activity.successors	schedule	no	yes	yes
