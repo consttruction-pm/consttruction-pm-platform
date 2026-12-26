@@ -165,8 +165,8 @@ def test_the_step_holds_the_tail_of_a_contiguous_registry() -> None:
     # Steps 62 (the procurement register), 63 (the Project Checker register) and 64 (the
     # drift-settlement register) were appended behind this one under rule 2, so what is pinned here is
     # the slot and the neighbours rather than the tail of the registry.
-    assert PRODUCTION_STEPS[-1].version == _STEP_VERSION + 11
-    assert PRODUCTION_STEPS[-1].name == "project-website-report-columns"
+    assert PRODUCTION_STEPS[-1].version == _STEP_VERSION + 12
+    assert PRODUCTION_STEPS[-1].name == "mcp-project-selection-register"
     # The registers it follows, appended under rule 2 rather than as a revision bump on a
     # recorded step: the field register owns step 60 and the baseline summary register 59.
     assert _step_by_name("field-operation-register").version == _STEP_VERSION - 1
@@ -213,6 +213,7 @@ def test_a_database_recorded_through_step_60_applies_the_register_once() -> None
         "notebook-note-store",
         "project-website-graphics-columns",
         "project-website-report-columns",
+        "mcp-project-selection-register",
     ]
     assert not report.failed, [entry["signature"] for entry in report.failed]
     assert report.drift is None, report.drift

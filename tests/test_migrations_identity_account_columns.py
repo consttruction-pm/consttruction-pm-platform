@@ -396,6 +396,7 @@ def test_a_production_shaped_database_starts_answering_session_reads() -> None:
             "notebook-note-store",
             "project-website-graphics-columns",
             "project-website-report-columns",
+            "mcp-project-selection-register",
         ]
         assert report.drift is None, report.drift
         columns = {

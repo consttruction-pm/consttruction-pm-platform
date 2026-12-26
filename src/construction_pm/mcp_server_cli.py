@@ -153,6 +153,7 @@ def _compose(identity: Mapping[str, Any] | None = None) -> dict[str, Any]:
     from .form_builder_repository import SQLiteFormBuilderRepository
     from .gateway_audit_sqlite import SQLiteGatewayAuditSink
     from .gateway_engineering_authorization import EngineeringGatewayAuthorizer
+    from .mcp_project_selection import SQLiteMCPProjectSelectionStore
     from .preview.storage import PreviewStore
     from .p6_baseline_activity_repository import SQLiteP6BaselineActivityRepository
     from .p6_baseline_repository import SQLiteP6BaselineRepository
@@ -212,6 +213,12 @@ def _compose(identity: Mapping[str, Any] | None = None) -> dict[str, Any]:
     project_reader = PreviewStore(conn)
     access_store.ensure_schema()
     project_access = ProjectAccessService(access_store)
+    # ``cubi/project_select`` names a project once and the session is expected to keep it. Held in a
+    # dictionary that answer dies with the access token it was keyed to (900 s, rotated on refresh);
+    # held here it is a row in the same database the grant rows live in, keyed by the token family, so
+    # it survives a rotation in this process and a restart when ``CUBI_MCP_DB`` names a file.
+    project_selection = SQLiteMCPProjectSelectionStore(conn)
+    project_selection.initialize()
     policy = default_project_policy()
     authorizer = EngineeringGatewayAuthorizer(policy=policy, grants=project_access)
 
@@ -479,6 +486,7 @@ def _compose(identity: Mapping[str, Any] | None = None) -> dict[str, Any]:
         "authenticator": authenticator,
         "project_access": project_access,
         "project_reader": project_reader,
+        "project_selection": project_selection,
     }
 
 

@@ -2024,6 +2024,10 @@ def build_project_lifecycle_wsgi_app(
     # request: it is what lets a session with no pin be resolved from the membership rows the
     # product's project list already reads. Absent it, such a session is refused by name.
     mcp_project_reader: object | None = None,
+    # Which project a grant selected has to be readable from every instance, so it cannot live in a
+    # dictionary on one server object. The deployment passes its own durable store; absent it the
+    # selection degrades to the process-local mirror it was before, which a token rotation loses.
+    mcp_project_selection: object | None = None,
 ) -> ProjectLifecycleWsgiApp:
     """Compose the production-facing lifecycle WSGI seam.
 
@@ -2540,6 +2544,9 @@ def build_project_lifecycle_wsgi_app(
             # project a session is served from is its own selection or its own membership row, read
             # through the repository below - never a default invented to make a filter pass.
             project_reader=mcp_project_reader,
+            # The selection outlives the request that wrote it, so the answer travels through the
+            # deployment's store rather than through whichever instance happens to serve tools/list.
+            project_selection=mcp_project_selection,
             # The issuer is the deployment's public origin, which is what lets the
             # transport answer RFC 9728 discovery and point its 401 challenge at that
             # document. Without it a connector would have to be told the endpoints.

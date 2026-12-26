@@ -236,6 +236,7 @@ from ..http.production_composition import (
 )
 from ..oauth_authorization import OAuthAuthorizationService
 from ..oauth_store import PostgresOAuthStore
+from ..mcp_project_selection import PostgresMCPProjectSelectionStore
 from ..identity_session import (
     IdentityService,
     IdentitySessionRepository,
@@ -2353,6 +2354,11 @@ class ProductionRuntime:
             self.identity,
             issuer=self.settings.public_origin,
         )
+        # Which project a connector grant selected is a fact about the grant, not about the request
+        # that named it, so it is read from the same relation every instance serves from. Constructed
+        # here, never created: the relation comes from the migration registry, and a DDL call on this
+        # path breaks boot behind the request proxy.
+        mcp_project_selection = PostgresMCPProjectSelectionStore(connection)
         self.api_app = build_project_lifecycle_wsgi_app(
             lifecycle_api=lifecycle_api,
             # One Comparisons service for both surfaces: this mount and the assistant tool above.
@@ -2596,6 +2602,9 @@ class ProductionRuntime:
             # The same repository the project window lists from, so a hosted connector session is
             # resolved against real membership rows instead of discovering an empty catalog.
             mcp_project_reader=project_repository,
+            # Same grant, same answer, whichever instance the router reaches: the selection is read
+            # from the relation above rather than from a dictionary one process owns.
+            mcp_project_selection=mcp_project_selection,
             environment={},
             operational_endpoints=False,
         )
