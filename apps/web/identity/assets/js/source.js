@@ -2422,7 +2422,9 @@ export function loadIdentityActor({ force = false } = {}) {
   return run;
 }
 
-/* Choosing a platform group is the one write this environment offers, and it is a write the
+/* ============================== the session's group write ==============================
+
+   Choosing a platform group is the one write this environment offers, and it is a write the
    selection route already documents rather than a new endpoint: the dispatch at
    src/construction_pm/http/project_lifecycle_routes.py:2096 answers GET, PUT and POST for
    `/api/session/portfolio` on one handler, and states in its own comment that PUT is canonical

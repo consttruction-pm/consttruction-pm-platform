@@ -1169,7 +1169,14 @@ def test_shell_chip_paints_the_served_actor_and_holds_no_invented_person() -> No
     resolver = (ROOT / "apps" / "web" / "identity" / "assets" / "js" / "source.js").read_text(
         encoding="utf-8"
     )
-    block = resolver.split("the shell's actor", 1)[1]
+    # Cut where the section ends, not where the file does: a later unit appends its own section
+    # below the shell's, and a marker-to-EOF slice charges that section's tokens to the chip.
+    tail = resolver.split("============================== the shell's actor", 1)[1]
+    block = re.split(r"\n/\* ={16,} ", tail, maxsplit=1)[0]
+    # The bound has to bite: the write this screen does not make exists in the file and lives
+    # below the boundary. Erasing the section fails the reads above; widening the slice fails here.
+    below = tail[len(block) :]
+    assert "postJson" in below, "the chip census must bound the block, not lose the write"
     flat = " ".join(block.split())
     # Two reads, both already mounted, and neither of them a write.
     assert 'readJson("/api/session")' in flat
