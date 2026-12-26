@@ -220,6 +220,11 @@ export type DesktopCommand =
   // command ("None"), so it is a rail-only command: the Gantt's own header control (:2224 in
   // workspace-view.ts) and this one write the same `showGanttRelationships` state.
   | "view.toggle-relationship-lines"
+  // CB-69 — Help Ch.2 "Tools Toolbar" printed p.32 of 93 (:3155-3162) and Ch.6
+  // "Progress Spotlight" (:15039-15059). Two routes reach the same state, exactly as
+  // Help prints them: "choose View, Progress Spotlight, or click [icon] on the Tools
+  // toolbar" (:15041-15042), with the accelerator Alt-V, P from "Using Hot Keys" (:2104).
+  | "view.toggle-progress-spotlight"
   | "view.network-options"
   | "view.bottom-details"
   | "view.bottom-trace"
@@ -625,6 +630,19 @@ export type DesktopShellState = {
   /** Gantt pane visibility, used for the toolbar's pressed state. */
   ganttVisible?: boolean;
   /**
+   * CB-69 - Progress Spotlight's pressed/checkmark state, read from the same field the
+   * Gantt paints its band from, so the View-menu tick, the Tools rail and the chart can
+   * never disagree (engineering pages.txt:3155-3162, :15039-15059).
+   */
+  progressSpotlight?: boolean;
+  /**
+   * CB-69 - the band the feature highlights: the stored data date and the new data date
+   * Help derives from the displayed timescale interval (pages.txt:15046-15048), widened by
+   * whole increments when the data date line is dragged (:15110-15112). Null when the read
+   * model exposes no data date to measure from.
+   */
+  spotlightBand?: { from: string; to: string; increments: number } | null;
+  /**
    * Windows whose Auto-Reorganization the operator switched off (engineering pages.txt:24291-24295). The
    * list is memory-only by design: Help switches the feature back on when the project closes or the user
    * logs out, so nothing here may survive a reload.
@@ -940,6 +958,12 @@ const REASONS = {
   noSelection: { en: "Select an activity in the grid first", fa: "ابتدا یک فعالیت را در جدول انتخاب کنید" },
   activities: { en: "Check Schedule analyses the Activities window's saved activities; load them first", fa: "بررسی زمان‌بندی فعالیت‌های ذخیره‌شدهٔ پنجرهٔ فعالیت‌ها را تحلیل می‌کند؛ ابتدا آن‌ها را بارگذاری کنید" },
   noActivities: { en: "Load activities in the Activities window first", fa: "ابتدا فعالیت‌ها را در پنجرهٔ فعالیت‌ها بارگذاری کنید" },
+  // CB-69: Help's band is measured from the project's Data Date ("P6 Professional highlights
+  // the activities that fall between the last data date and the new data date", engineering
+  // pages.txt:15043-15044), and it is a Gantt Chart highlight (:3160, :15048). With no data
+  // date read, or with the chart pane closed, there is nothing to measure from or to paint.
+  spotlightNoDataDate: { en: "Progress Spotlight measures from the project's Data Date; this project exposes none yet", fa: "نورافکن پیشرفت را از تاریخ دادهٔ پروژه می‌سنجد؛ این پروژه هنوز تاریخ داده‌ای ندارد" },
+  spotlightNoGantt: { en: "Progress Spotlight highlights rows in the Gantt Chart; show the Gantt pane first", fa: "نورافکن پیشرفت ردیف‌ها را در نمودار گانت پررنگ می‌کند؛ ابتدا پنل گانت را نمایش دهید" },
   noMultiSelection: { en: "Select at least two activities to unlink", fa: "برای قطع پیوند، دست‌کم دو فعالیت را انتخاب کنید" },
   noRelationships: { en: "This project has no persisted relationships to draw", fa: "این پروژه رابطهٔ ذخیره‌شده‌ای برای ترسیم ندارد" },
   noAssignmentPeriods: { en: "This project stores no assignment periods to show", fa: "این پروژه دورهٔ تخصیصی برای نمایش ذخیره نکرده است" },
@@ -1086,7 +1110,8 @@ const ITEM_ACCESS_KEYS: Record<string, string> = {
   "view.fields": "o", // Help: Layout
   // Help v26 "Using Hot Keys" (pages.txt:2119, PDF p.44 / printed p.15) binds Alt+V, X to
   // View > Chart Box Template. No CUBI View row claims x — the View block uses o, y, f, g, m,
-  // n, s, e, c, z, w, h, b, u, l, t, a, r, p, d — so the documented row takes its letter.
+  // n, s, e, c, z, w, h, b, u, l, t, a, r, p, k, d (p since CB-69 belongs to the documented
+  // Progress Spotlight row below, not to Collapse To…) — so the documented row takes its letter.
   "view.chart-box": "x", // Help: Alt+V, X Chart Box Template
   // Help's own chord for the register is Alt+V, O (View, Layout, Open), but this shell spends 'o'
   // on the Columns row above, so the register takes the next free letter of "laYouts" rather than
@@ -1095,6 +1120,11 @@ const ITEM_ACCESS_KEYS: Record<string, string> = {
   "view.filters": "f", // Help: Filter By
   "view.group-sort": "g", // Help: Group and Sort By
   "view.timescale": "m", // Help: Timescale
+  // CB-69 — Help's own hot-key row: "Alt-V, P  Progress Spotlight" (engineering
+  // pages.txt:2104). The letter was held by the CUBI-only Collapse To… row below, which
+  // took it precisely because Help's Arrange Children has no CUBI twin; a documented row
+  // yields to nothing, so the twin moves and the documented chord comes back to its owner.
+  "view.progress-spotlight": "p", // Help: Alt+V, P Progress Spotlight
   "view.font-row": "n", // Help: Table Font and Row
   "view.status-bar": "s", // Help: Status Bar
   "view.expand-all": "e", // Help: Expand All
@@ -1108,7 +1138,11 @@ const ITEM_ACCESS_KEYS: Record<string, string> = {
   "view.title-bar": "t", // CUBI
   "view.menu-bar": "a", // CUBI
   "view.tool-rails": "r", // CUBI
-  "view.collapse-to": "p", // CUBI: Help's "Arrange Children" has no CUBI twin
+  // CB-69 gave 'p' back to Help's documented Progress Spotlight row, so this CUBI-only row
+  // moves. Every letter of its own label is spent in this block (C collapse-all, o columns,
+  // l line numbers, a menu-bar, p spotlight, s status-bar, e expand-all), so it takes the
+  // first unused slot rather than stealing a documented row's key twice over.
+  "view.collapse-to": "k", // CUBI: Help's "Arrange Children" has no CUBI twin
   "view.fit": "d", // CUBI
   // Project (Alt+P)
   "project.activities": "a", // Help: Activities
@@ -1644,6 +1678,26 @@ export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
         { id: "view.filters", label: { en: "Filters…", fa: "فیلترها…" }, command: "dialog.filters" },
         { id: "view.group-sort", label: { en: "Group and Sort…", fa: "گروه‌بندی و ترتیب…" }, command: "dialog.group-sort" },
         { id: "view.timescale", label: { en: "Timescale…", fa: "مقیاس زمانی…" }, command: "dialog.timescale" },
+        // CB-69 - Help's Hot Keys table puts this row between Timescale (Alt-V, M) and Table Font and
+        // Row (Alt-V, N): "Alt-V, P  Progress Spotlight" (engineering pages.txt:2104), and Ch.6 names
+        // the same route - "choose View, Progress Spotlight, or click [icon] on the Tools toolbar"
+        // (:15041-15042). It is a checkmark row, not a dialog: the toolbar reference calls it
+        // "Enables or disables the Progress Spotlight feature" (:3156).
+        {
+          id: "view.progress-spotlight",
+          label: { en: "Progress Spotlight", fa: "نورافکن پیشرفت" },
+          command: "view.toggle-progress-spotlight",
+          checked: state.progressSpotlight === true,
+          disabledReason: state.activeWindow !== "schedule"
+            ? unavailable(REASONS.activitiesWindow, locale)
+            : state.ganttVisible === false
+              ? unavailable(REASONS.spotlightNoGantt, locale)
+              : !state.spotlightBand
+                ? unavailable(REASONS.spotlightNoDataDate, locale)
+                : caps.hasActivities
+                  ? undefined
+                  : unavailable(REASONS.noActivities, locale),
+        },
         { id: "view.bars", label: { en: "Bar Styles…", fa: "سبک میله‌ها…" }, command: "dialog.bars" },
         { id: "view.font-row", label: { en: "Table Font and Row…", fa: "قلم و ردیف جدول…" }, command: "dialog.font-row" },
         // Help v26 lists this row in View ("Using Hot Keys", pages.txt:2119) and describes

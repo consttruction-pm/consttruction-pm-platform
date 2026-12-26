@@ -125,7 +125,9 @@ const DECISIONS = [
   // it (:483), the drift having accumulated from the tool-rail and first-run families that landed since (#2638, #2735,
   // then #2801 for the last +7), so the landed cite fell far outside the +-3 window. Line identity again, not the
   // nearest hit: cmd("tools.global-change" occurs exactly once in the current file, at 539.
-  { row: 124, old: "workspace-toolbar-registry.ts:435", new: "workspace-toolbar-registry.ts:539", file: RG, anchor: 'cmd("tools.global-change"' },
+  // CB-69 moved it again on 2026-12-25: the tools.progress-spotlight command block landed 15 lines above it in the
+  // same family, so the row was re-anchored by line identity to 554 and the verdict text carries that cite.
+  { row: 124, old: "workspace-toolbar-registry.ts:435", new: "workspace-toolbar-registry.ts:554", file: RG, anchor: 'cmd("tools.global-change"' },
   { row: 124, old: "pages.txt:5798-5807", new: ENG + ":5798-5807", file: ENG, anchor: null },
   { row: 125, old: "workspace-toolbar-registry.ts:442", new: "workspace-toolbar-registry.ts:490", file: RG, anchor: 'cmd("tools.apply-actuals"' },
   { row: 125, old: "pages.txt:5812-5821", new: ENG + ":5812-5821", file: ENG, anchor: null },

@@ -113,6 +113,9 @@ const MENU_ITEM_ICONS: Readonly<Record<string, WorkspaceIconName>> = {
   "view.filters": "filter",
   "view.group-sort": "sort",
   "view.timescale": "clock",
+  // CB-69: Help's Progress Spotlight row shares the glyph the Tools toolbar icon already uses
+  // (workspace-toolbar-registry.ts), so the menu and the rail say the same thing twice.
+  "view.progress-spotlight": "progress",
   "view.bars": "bars",
   "view.font-row": "font",
   // View > Chart Box Template (Help v26 pages.txt:2119, dialog at :29783-29795).

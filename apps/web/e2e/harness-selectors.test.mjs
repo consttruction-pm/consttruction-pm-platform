@@ -1316,7 +1316,10 @@ function leakedNodeCounts(source) {
       if (!script.text.includes(name)) continue;
       let cmp = compared.get(name);
       if (!cmp) {
-        cmp = new RegExp(`(?:===|!==|==|!=|<=|>=|<|>)[ \\t]*${name}\\b|\\b${name}[ \\t]*(?:===|!==|==|!=|<=|>=)`);
+        // Only a bare identifier crosses the process boundary: `lineRect.right <= bodyRect.right`
+        // is the DOM's own `right`, and the old `\\b` treated a property read as a reference to a
+        // Node-side const of the same name.
+        cmp = new RegExp(`(?:===|!==|==|!=|<=|>=|<|>)[ \\t]*${name}\\b|(?:^|[^.\\w$])${name}[ \\t]*(?:===|!==|==|!=|<=|>=)`);
         compared.set(name, cmp);
       }
       if (cmp.test(script.text)) found.push({ name, line: script.line });
@@ -1352,6 +1355,13 @@ test("the leaked-const scan reads the shape it was written for", () => {
   // The template can close on a later line; the region still has to be judged.
   const multi = "const want = rows.length;\nawait page.evaluate(`\n  (() => document.querySelectorAll('[data-x]').length === want)()\n`);\n";
   if (leakedNodeCounts(multi).length !== 1) throw new Error("a multi-line page script must be scanned too");
+  // The shape the rule must *not* read: a page script that compares a DOM property whose name
+  // happens to be a Node-side const. The name never crosses the boundary, so nothing is uninterpolated.
+  const property = "const right = ROWS.length - HIDDEN.length;\n"
+    + "await page.evaluate(`(() => lineRect.right <= bodyRect.right + 2)()`);\n";
+  if (leakedNodeCounts(property).length !== 0) throw new Error("a rect.right read is not a leak");
+  const bareName = property.replace("lineRect.right <= ", "right <= ");
+  if (leakedNodeCounts(bareName).length !== 1) throw new Error("the same name compared bare must still be found");
   // Self-check against the file that shipped the bug.
   const rails = readFileSync(join(webRoot, "e2e", "toolbar-rails-v26.mjs"), "utf8").replace(/\r\n/g, "\n");
   if (!rails.includes("length === ${painted}")) throw new Error("the Reset All assert no longer interpolates its count");

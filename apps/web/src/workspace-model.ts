@@ -288,6 +288,25 @@ export type WorkspaceState = {
   ganttPanDays: number;
   ganttZoom: number;
   showGanttRelationships: boolean;
+  /**
+   * CB-69 - Help v26 Ch.2 "Tools Toolbar", printed p.32 of 93
+   * (engineering pages.txt:3155-3162): "Enables or disables the Progress
+   * Spotlight feature. When Progress Spotlight is enabled, the module highlights
+   * the activities that fall between the last data date and the new data date in
+   * the Gantt Chart." Ch.6 "Progress Spotlight" (:15039-15059) adds how the two
+   * dates are chosen: the feature opens a band one increment of the displayed
+   * timescale wide from the stored data date, and "To increase/decrease the area
+   * between the previous data date and the new date by one or more timescale
+   * increments, drag the data date line in the Gantt Chart" (:15110-15112).
+   *
+   * So the state carries only the two things Help makes the user choose: whether
+   * the feature is on, and how many timescale increments wide the band is. The
+   * dates themselves are never stored - `spotlightWindow()` reads them off the
+   * project's data date and the displayed scale, so a re-schedule moves the band
+   * with the data date instead of leaving a stale pair behind.
+   */
+  progressSpotlight: boolean;
+  spotlightSpan: number;
   activeMenu: WorkspaceMenuKey;
   visiblePanels: Record<WorkspacePanel, boolean>;
   selectedWbsId: string | null;
@@ -380,6 +399,8 @@ export function createWorkspaceState(
     ganttPanDays: 0,
     ganttZoom: 1,
     showGanttRelationships: true,
+    progressSpotlight: false,
+    spotlightSpan: 1,
     activeMenu: "schedule",
     visiblePanels: {
       project_wbs: true,
@@ -680,6 +701,133 @@ export function setGanttRelationshipsVisible(
   if (typeof visible !== "boolean") throw new Error("INVALID_GANTT_RELATIONSHIP_VISIBILITY");
   if (state.showGanttRelationships === visible) return state;
   return { ...state, showGanttRelationships: visible };
+}
+
+/**
+ * CB-69 - turns Progress Spotlight on or off. Help's Tools Toolbar row is a
+ * two-way command ("Enables or disables the Progress Spotlight feature",
+ * engineering pages.txt:3156), so the same press that opened the band closes it,
+ * and closing drops a widened span back to Help's one-increment default rather
+ * than remembering a drag forever.
+ */
+export function setProgressSpotlight(
+  state: WorkspaceState,
+  enabled: boolean,
+): WorkspaceState {
+  if (typeof enabled !== "boolean") throw new Error("INVALID_PROGRESS_SPOTLIGHT_STATE");
+  if (!enabled) {
+    if (state.progressSpotlight === false && state.spotlightSpan === 1) return state;
+    return { ...state, progressSpotlight: false, spotlightSpan: 1 };
+  }
+  if (state.progressSpotlight === true) return state;
+  return { ...state, progressSpotlight: true };
+}
+
+/**
+ * CB-69 - Ch.6 "Highlight activities for updating" (engineering
+ * pages.txt:15110-15112): "To increase/decrease the area between the previous
+ * data date and the new date by one or more timescale increments, drag the data
+ * date line in the Gantt Chart." The span is a whole, positive number of
+ * increments - the band cannot be zero wide, and a fraction of an increment is
+ * not something the displayed timescale can show.
+ *
+ * The setter is absolute rather than relative because both of its routes measure
+ * one target from where the gesture started - a pointer drag sums its own pixels,
+ * an arrow key steps the number printed on the handle - so a rerender that lands
+ * mid-gesture cannot drift the band the way an accumulating step would. Setting a
+ * span implies Help's "when Progress Spotlight is enabled" state, because a gesture
+ * that widens the band is a gesture on a band that exists.
+ */
+export function setProgressSpotlightSpan(
+  state: WorkspaceState,
+  span: number,
+): WorkspaceState {
+  if (!Number.isFinite(span)) throw new Error("INVALID_SPOTLIGHT_STEP");
+  const next = Math.min(3650, Math.max(1, Math.round(span)));
+  if (state.progressSpotlight === true && state.spotlightSpan === next) return state;
+  return { ...state, progressSpotlight: true, spotlightSpan: next };
+}
+
+/**
+ * CB-69 - the band P6 highlights between.
+ *
+ * Help makes the new data date a function of two things the user already sees:
+ * the stored data date and "the date interval you are showing for the timescale"
+ * (engineering pages.txt:15046-15048 - "P6 Professional automatically uses the
+ * date interval you are showing for the timescale to select the new data date.
+ * For example, if the minimum date interval for the timescale is set to Day, the
+ * new data date will be the next day"), widened by whole increments when the data
+ * date line is dragged (:15110-15112).
+ *
+ * The pair is derived, never stored: an absent or unparseable data date - or one the
+ * calendar does not have, like 2026-02-29 - returns null so no band is painted, and the
+ * steps are calendar-aware because a Month increment has to land on the same day of the
+ * next month, not 30 days on, and must stop at Feb 28 rather than overflow into March.
+ * Both ends are inclusive - Ch.6 counts an activity that finished on the new data
+ * date inside the spotlight ("started, progressed, or finished between the
+ * previous data date and the new data date", :15072-15073).
+ */
+export function spotlightWindow(
+  dataDate: string | null | undefined,
+  scale: WorkspaceGanttScale,
+  span: number,
+): { from: string; to: string; increments: number } | null {
+  if (typeof dataDate !== "string") return null;
+  const startMs = Date.parse(`${dataDate.slice(0, 10)}T00:00:00Z`);
+  if (!Number.isFinite(startMs)) return null;
+  const increments = Math.min(3650, Math.max(1, Math.round(Number.isFinite(span) ? span : 1)));
+  const base = new Date(startMs);
+  const iso = (value: Date) => value.toISOString().slice(0, 10);
+  const day = base.getUTCDate();
+  // A date the calendar does not have - "2026-02-29" in a common year - still parses, by rolling over into
+  // March. The band is defined as starting at the data date, so an unround-tripable input paints no band
+  // rather than a curtain that begins a day late.
+  if (iso(base) !== dataDate.slice(0, 10)) return null;
+  let end: Date;
+  if (scale === "week") end = new Date(startMs + 7 * increments * 86400000);
+  // "day" is Help's smallest increment and the fallback for anything else.
+  else if (scale !== "month" && scale !== "quarter" && scale !== "year") end = new Date(startMs + increments * 86400000);
+  else {
+    // A Month/Quarter/Year increment must land on the same day of the month it walks into, and Date
+    // arithmetic cannot do that on its own: Jan 31 + 1 month overflows to Mar 3. The target month's own
+    // length is the clamp, so a monthly band from Jan 31 ends Feb 28 - Feb 29 in a leap year - and a
+    // quarterly one ends Nov 30 rather than Dec 1.
+    const months = scale === "year" ? 12 * increments : scale === "quarter" ? 3 * increments : increments;
+    const target = new Date(Date.UTC(base.getUTCFullYear(), base.getUTCMonth() + months, 1));
+    const lastDay = new Date(Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0)).getUTCDate();
+    target.setUTCDate(Math.min(day, lastDay));
+    end = target;
+  }
+  return { from: iso(base), to: iso(end), increments };
+}
+
+/**
+ * CB-69 - does this activity fall inside the spotlighted band? The toolbar
+ * reference says the module "highlights the activities that fall between the last
+ * data date and the new data date in the Gantt Chart" (engineering
+ * pages.txt:3159-3162); Ch.6 names the same set as activities that "have started,
+ * progressed, or finished between the previous data date and the new data date"
+ * (:15072-15073). On the dates the row projection carries (`start`, `finish` -
+ * workspace-model.ts:149-155) all three readings are one predicate: some part of
+ * the activity's span lies in the band, which includes an activity long enough to
+ * cover the whole band.
+ *
+ * The "progressed" clause has a dated half this projection does not carry: an
+ * actuals entry inside the band is not part of WorkspaceGanttData, so an activity
+ * that neither starts nor finishes inside the band is not spotlighted here even if
+ * it was statused during it. That is stated in the ledger row, not hidden.
+ */
+export function isSpotlightedActivity(
+  band: { from: string; to: string } | null | undefined,
+  row: WorkspaceActivityRow,
+): boolean {
+  if (!band) return false;
+  const gantt = row.gantt;
+  if (!gantt) return false;
+  const start = typeof gantt.start === "string" ? gantt.start.slice(0, 10) : "";
+  const finish = typeof gantt.finish === "string" ? gantt.finish.slice(0, 10) : "";
+  if (!start || !finish) return false;
+  return start <= band.to && finish >= band.from;
 }
 
 export function setSmartGuide(

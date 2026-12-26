@@ -68,6 +68,9 @@ import {
   setGanttPanDays,
   setGanttZoom,
   setGanttRelationshipsVisible,
+  setProgressSpotlight,
+  setProgressSpotlightSpan,
+  spotlightWindow,
   type WorkspaceActivityRow,
   type WorkspaceActivityGroupLevel,
   type WorkspaceActivitySortLevel,
@@ -4577,6 +4580,17 @@ function renderApp(
         renderApp(container, setGanttRelationshipsVisible(state, !state.showGanttRelationships), persistence);
         return;
       }
+      case "view.toggle-progress-spotlight": {
+        // CB-69 — Help Ch.6 "Progress Spotlight", printed p.13 of 61 (engineering pages.txt:15039-15042:
+        // "choose View, Progress Spotlight, or click [the icon] on the Tools toolbar"), and the View-menu row
+        // at :5751-5765. Both surfaces route through this one case and read `state.progressSpotlight`, so the
+        // menu checkmark, the rail's pressed state and the painted band cannot disagree. The command is
+        // two-way ("Enables or disables the Progress Spotlight feature", :3156), so the press that opened the
+        // band closes it and drops any widened span back to the one-increment default of :15107.
+        if (state.activeMenu !== "schedule") return;
+        renderApp(container, setProgressSpotlight(state, !state.progressSpotlight), persistence);
+        return;
+      }
       case "view.network-options": {
         // Help Ch.7 printed p.22 of 48: View ▸ Activity Network ▸ Activity Network Options.
         if (state.activeMenu !== "schedule") return;
@@ -6268,6 +6282,12 @@ function renderApp(
     : defaultToolbarConfig();
   const railToolbars = toolbarFamilyRows(railToolbarConfig);
 
+  // CB-69 — Help's band is derived from what the operator already sees, never stored: the data date, the
+  // displayed timescale and the number of increments (:15046-15048, :15107-15112). It is computed here even
+  // while the feature is off so the Tools rail can decide whether its icon is enabled, and so a press paints
+  // the band the same ruler would have drawn a moment earlier.
+  const spotlightBand = spotlightWindow(projectDataDate ?? null, state.ganttScale, state.spotlightSpan);
+
   renderDesktopShell(
     desktopHost,
     {
@@ -6312,6 +6332,11 @@ function renderApp(
       // CB-64: Help's View > Toolbars rows are the same document's families, in the order the rails paint them.
       railToolbars,
       ganttVisible: state.visiblePanels.gantt,
+      // CB-69 — Help's View > Progress Spotlight row carries a checkmark (its Tools Toolbar row says the
+      // feature is enabled or disabled, :3156), so the menu and the rail are handed the same two values the
+      // Gantt is painted from rather than a copy the shell could fall behind.
+      progressSpotlight: state.progressSpotlight,
+      spotlightBand,
       autoReorgDisabled: autoReorg.disabledWindows(),
       dirtyWindows: workspaceHasPendingEdits(container) ? [state.activeMenu] : [],
       project: chromeProject,
@@ -7937,6 +7962,19 @@ function renderApp(
     },
     onGanttRelationshipsChange: (visible) => {
       renderApp(container, setGanttRelationshipsVisible(state, visible), persistence);
+    },
+    onSpotlightSpanChange: (span) => {
+      // CB-69 — the drag on the curtain's new-data-date edge (engineering pages.txt:15110-15112) and the
+      // arrow keys on that same slider both arrive as an absolute increment count. Like the timescale drag
+      // above, the accepted step rebuilds the section, so the horizontal position is carried across by hand:
+      // widening a band must not throw the operator back to the start of the chart they were looking at.
+      const next = setProgressSpotlightSpan(state, span);
+      if (next === state) return;
+      const spotlightChart = container.querySelector<HTMLElement>("#cp-gantt .cp-gantt-chart");
+      const spotlightScrollLeft = spotlightChart?.scrollLeft ?? 0;
+      renderApp(container, next, persistence);
+      const nextSpotlightChart = container.querySelector<HTMLElement>("#cp-gantt .cp-gantt-chart");
+      if (nextSpotlightChart && spotlightChart) nextSpotlightChart.scrollLeft = spotlightScrollLeft;
     },
     onGanttDisplayToggle: (kind, visible) => {
       // Layout Options owns the same presentation block as the Bars dialog, so
