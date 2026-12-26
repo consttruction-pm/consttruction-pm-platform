@@ -1336,7 +1336,7 @@ Status: pinned, not implemented. Re-checked 2026-12-22 against main `29c2cdeb5`.
 | REF-002 (109) | دارد | سطح دسترسی ماژول باید بر privilege پیشی بگیرد | مالکیت اجرا: خط ۲ | نه |
 | REF-003 (110) | دارد | انتخاب OBS در زمان ساخت reflection لازم است | مالکیت اجرا: خط ۲ | نه |
 | TRK-003 (126) | — | تصمیم مالک ندارد؛ سقفش شاهد مرورگر خط ۱ است | شاهد خط ۱ | نه |
-| PUB-001 (129) | دارد/تعارض | Graphics و Reports tabs الزام Help‌اند؛ Publish Directory با مدل استقرار می‌جنگد | PUB-001b/c + یک سؤال مالک | بله (فقط publish directory) |
+| PUB-001 (129) | دارد/تعارض | Graphics ساخته شد (PUB-001b، D-726)؛ Reports tab و ویرایش تک‌تک عناصر هنوز الزام Help‌اند؛ Publish Directory با مدل استقرار می‌جنگد | PUB-001c/d + یک سؤال مالک | بله (فقط publish directory) |
 | ADM-004 (130) | — | تصمیم Help لازم نیست؛ فقط شاهد مرورگر | کلیک مالک (نام‌گذاری‌شده) | نه |
 | ADM-005 (131) | دارد | D1، D2، D3، D5، D6 با Help بسته شد؛ D4 سکوت Help است با مسیر محافظه‌کارانه | ADM-005b فرود آمد (#2753 → `4fd098b8d`) و ADM-005c هم (نیمهٔ حالت ویرایش)؛ ماند: دانه‌درشتی سطح دسترسی؛ شاهد CI تازه روی همان سرِ فرود بسته شد: run 51871587624 روی `e1c1cac1e` (D-724؛ شاهد اول 51757465925 روی `26cb0e4b4` در یادداشت ردیف ماند) | نه |
 | ADM-006 (132) | دارد | جاروب اصطلاحات الزام Help است، نه تصمیم مالک | ADM-006c | نه |
@@ -2247,6 +2247,86 @@ the census pins the row at `"10"` so a future walk that loses a leg reddens the 
 re-booking smaller, and the superseded red stays named in the note's single `Previously:` level. What this
 does not claim: the unit changes *when* the command is bound, not what the window answers, so the
 code-dictionary assertions the row certifies are still the ones CB-37 wrote.
+
+### D-726 — PUB-001b: the Graphics tab is a step of the printed procedure, so the publisher stops
+disclosing it as a gap
+
+Two printed pages carry this unit, and they are the two halves of one requirement. The chapter 10
+procedure, printed p. 3 of 5 (`engineering-v26/pages.txt:22839-22840`), step 9: "Click the Graphics tab and
+specify which activity or tracking layouts to include as graphical reports in the Web site." — the heading
+that page opens with reads "Publish activity and tracking layouts on a Project Website", which is the
+chapter's own name for the step. The dialog reference, printed p. 85 of 187 (`:32410-32414`), section
+"Graphics tab - Publish Project Web Site dialog box": "Include in project web site: Mark to include the
+activity and tracking layouts on the project Web site." then "Activity Layouts: Specify the activity layouts
+you want to include on the project Web site." and "Tracking Layouts: Specify the tracking layouts you want to
+include on the project Web site." Two lists under one checkbox is why the panel paints two groups behind a
+single tick rather than one layout picker.
+
+D-706 booked PUB-001's three residuals and left the window itself announcing the first one: the divergence
+note read "Help's Graphics and Reports tabs (layout/report snapshots on the site) and per-element scheme editing
+are not built" (`workspace-project-website.ts:285` at `0d76b4858`). The Graphics half is built now; the note reads
+"The Graphics tab publishes the assigned activity and tracking layouts as report pages; Help's Reports tab and
+per-element scheme editing are not built" (`:312`), and harness scenario 01
+asserts both halves of that change — that the old claim is gone, and that the group the note stopped promising
+is really there, legend "Graphics", switched off, its boxes present but disabled.
+
+Rule 1, answered from Help rather than returned to the owner. Which layouts may be named is not an owner
+question: the two families are enumerated from the stores the product already ships —
+`TrackingLayoutStore.list_visible` for tracking, the injected P6 activity-layout repository for activity —
+under the caller's own visibility, so there is no new SQL surface and no invented layout registry
+(`project_website.py`, `assignable_layouts`/`graphics_options`). The dialog then offers exactly what that read
+answered, which makes an id the read did not offer a real refusal (`WEBSITE_LAYOUT_NOT_FOUND`, HTTP 404): a
+stale dialog, another project's layout, a layout deleted since. Publishing a report the operator never saw
+would put a page on the site that no click could have asked for. Unticked is the default, and unticked is also
+the whole old behaviour: Help's "Mark to include" makes the tick the carrier, so the group arrives switched
+off and the emitted file set stays byte-identical to PUB-001's eight pages — `index.html` compared byte for
+byte in the legs — because ledger row 86's witness certifies that page, and a new tab must not silently edit it.
+
+Rule 3, where Help is genuinely silent; the inference is named and the work continued. Neither chapter prints
+what a "graphical report" looks like, so the shape is CUBI's: one page per assigned layout (`graphics/1.html`,
+`graphics/2.html`, …) plus a group index (`graphics/index.html`) reachable from the site index, each report
+rendering that layout's own column sequence over the published snapshot, with the layout's name and family
+stated on the page. It is the snapshot the publication already stores and the same escaping the rest of the
+site uses — no chart engine, because nothing in Help asks for one and the stored snapshot cannot honestly
+feed one. A column the snapshot does not carry prints an empty cell and the page says so ("2 of 3 column(s)
+read from the published snapshot"), because printed p. 71 keeps cost and earned-value information behind
+separate privileges and inventing a number would publish a figure nobody holds; `activity.total_float`
+(`p6_field_registry.py:106`) is left unmapped for that reason rather than by oversight. The one place the two
+pages can be made to contradict themselves is the tick against the ids: the tick says layouts are included,
+the lists say which, and a payload can assert both, one, or neither. A create refuses the split
+(`INVALID_WEBSITE_INCLUDE_GRAPHICS`) because a create names both at once and the caller is asserting them
+together. An update that turns the tick off clears the assignment in the same write instead of refusing,
+because p. 85 makes the tick the thing that carries the layouts and the dialog reaches that state with one
+click; a refusal there would make a shipped control unable to do what it visibly does. That is an inference,
+recorded as one.
+
+Two defects the legs found, neither cosmetic. Step 71 was first written as
+`ALTER TABLE p6_project_website ADD COLUMN IF NOT EXISTS …`, which SQLite rejects outright
+(`near "EXISTS": syntax error`) — the statement is now the plain ALTER every earlier additive step uses, and
+the re-run is recognised from both dialects' "already there" messages (`already exists`, `duplicate column
+name`); a fresh SQLite database already carries the columns from `_SITE_DDL`, so the tolerant path is the
+normal one, not an edge case. And the typed client rebuilds its objects field by field, so `graphics` and the
+three row keys were invisible on read: the panel painted an empty Graphics group while the server was answering
+layouts, and Edit silently dropped the stored assignment. Strictness stayed the rule while fixing it — a
+malformed graphics read fails as `WEBSITE_BODY_INVALID` rather than painting a partial tab, and a pre-step-71
+row simply has no keys.
+
+Residual booked, not buried: the P6 activity-layout repository composed in
+`src/construction_pm/deployment/production_runtime.py` is not threaded into `_build_project_website_routes` —
+the single composition point is `src/construction_pm/http/production_composition.py:2355` — so a served
+deployment answers the canonical Activity Table (default) for the activity family while tracking layouts
+enumerate fully from their own store. Threading that repository is PUB-001b's booked residual and the next
+unit's code task, not a Help question; the legs and scenario 06 are written so that more activity layouts only
+add options, and the harness requires at least one assignable layout rather than tolerating an empty tab.
+
+Evidence: `tests/test_project_website_graphics_v26.py` (16 legs), `project-website-api.test.ts` +
+`workspace-project-website.test.ts` (13 new legs), `apps/web/e2e/project-website-v26.mjs` scenario 06 over PR
+#2848, and `docs/workspace/evidence/line3-pub001b-graphics-tab-2026-12-26/witness.md`. What this does not
+claim: it does not build the Reports tab (chapter 10 step 10, `pages.txt:22841` — PUB-001c) or the per-element
+scheme customizer (printed "Click Edit Scheme to modify the specified scheme or select another scheme" —
+PUB-001d), and it leaves the publish-directory divergence of D-706 exactly where that decision left it.
+
+---
 
 ---
 
