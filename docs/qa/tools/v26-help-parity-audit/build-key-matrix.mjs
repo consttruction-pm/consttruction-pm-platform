@@ -240,8 +240,9 @@ const byKeys = new Map(catalogue.map((r) => [norm(r.keys), r]));
 
    Three findings, three remedies, and only a scan that is itself stale may say "regenerate":
    (a) id in the scan under another chord  -> the stage dump predates this head, name both chords;
-   (b) id absent and the scan current      -> the id left DESKTOP_SHORTCUTS, name the last commit
-                                              that changed its occurrence count in the source;
+   (b) id absent and the scan current      -> the id left DESKTOP_SHORTCUTS, name the commit that
+                                             changed its occurrence count in the source, or state why
+                                             no commit is derivable in this checkout (every CI leg is shallow);
    (c) id absent or chord moved and the scan no longer matches the source -> every finding is
        unattributable, so regenerate first. scan-shortcut-catalogue.mjs --check decides (c), and it
        is only asked when a finding exists. KEY_GUARD_CONTROL=1 plants one case per class plus a
@@ -288,11 +289,50 @@ function scanIsStale() {
   return r.status !== 0;
 }
 
+/* KB-02 measured on run 51929614526: actions/checkout@v7 defaults to fetch-depth 1, so a CI leg holds
+   one commit and `git log -S` answers it with an empty success. The same head printed 0186e7a25 locally
+   and `unknown` in all three test legs. Naming no commit is a fact about the checkout, so the guard
+   states which fact it hit instead of hiding any of them behind one word that reads like a lookup bug. */
+function gitText(args) {
+  const r = spawnSync("git", ["-C", REPO_ROOT].concat(args), { encoding: "utf8" });
+  return r.status === 0 ? r.stdout.trim() : "";
+}
+
+let historyCache = null;
+function historyState() {
+  if (historyCache) return historyCache;
+  historyCache = {
+    gitUsable: gitText(["rev-parse", "--git-dir"]) !== "",
+    shallow: gitText(["rev-parse", "--is-shallow-repository"]) === "true",
+    commits: Number(gitText(["rev-list", "--count", "HEAD"])) || 0,
+  };
+  return historyCache;
+}
+
+const touchCache = new Map();
 /** Name the commit that last changed how often the id appears in the shell source: its removal. */
-function lastTouching(id) {
-  const r = spawnSync("git", ["-C", REPO_ROOT, "log", "-S", `"${id}"`, "--format=%h", "-1", "--",
-    SHELL], { encoding: "utf8" });
-  return r.status === 0 && r.stdout.trim() ? r.stdout.trim().split("\n")[0] : "unknown";
+function touchToken(id) {
+  if (touchCache.has(id)) return touchCache.get(id);
+  const h = historyState();
+  let token;
+  if (!h.gitUsable) token = "no-git: this checkout has no usable git repository";
+  else if (h.shallow) token = `no-history: shallow checkout, ${h.commits} commit${h.commits === 1 ? "" : "s"} on disk`;
+  else {
+    const out = gitText(["log", "-S", `"${id}"`, "--format=%h", "-1", "--", SHELL]);
+    token = /^[0-9a-f]{7,40}$/.test(out) ? out
+      : `not-in-history: git log -S "${id}" -- ${SHELL} answered nothing`;
+  }
+  touchCache.set(id, token);
+  return token;
+}
+
+/** sha | shallow | unfound | nogit - the only shapes a touch token may take. */
+function classifyTouch(token) {
+  if (/^[0-9a-f]{7,40}$/.test(token)) return "sha";
+  if (token.startsWith("no-history:")) return "shallow";
+  if (token.startsWith("not-in-history:")) return "unfound";
+  if (token.startsWith("no-git:")) return "nogit";
+  return "bogus";
 }
 
 const drift0 = classifyChordDrift(ctxCatalogue, catalogue, { scanStale: false });
@@ -306,7 +346,7 @@ if (chordDrift.staleDump.length) {
   console.warn(`WARNING: the ${dumpStamp} stage dump predates this head's DESKTOP_SHORTCUTS (${chordDrift.staleDump.join(", ")}) - the committed scan matches the source, so regenerating it cannot cure this; a KEY_NOT_BOUND or unavailable verdict that joins on those ids measures the dump, not this head.`);
 }
 if (chordDrift.retired.length) {
-  const named = chordDrift.retired.map((x) => `${x} [last touched ${lastTouching(x.split(" ")[0])}]`);
+  const named = chordDrift.retired.map((x) => `${x} [last touched ${touchToken(x.split(" ")[0])}]`);
   console.warn(`WARNING: the ${dumpStamp} stage dump declares ids this head no longer binds (${named.join(", ")}) - rows that join on them are measured against a command that is not in the shell; re-earn them the way CB-69 re-earned ENG-KEY-K046.`);
 }
 
@@ -319,6 +359,17 @@ if (process.env.KEY_GUARD_CONTROL === "1") {
     { id: "shortcut.window.problems", keys: "F12" },        // runtime-appended, must stay exempt
     { id: "shortcut.undo", keys: "Ctrl+Z" },                // agrees with the scan, must say nothing
   ];
+  /* The commit clause may name a sha only where history exists; where it does not, the token has to
+     carry the reason this checkout gave it. Either way a token that is neither is a bug, not a gap. */
+  const touchIsCoherentWithThisCheckout = (token) => {
+    const kind = classifyTouch(token);
+    if (kind === "bogus") return false;
+    if (kind === "sha") return !historyState().shallow;
+    if (kind === "shallow") return historyState().shallow;
+    if (kind === "unfound") return !historyState().shallow;
+    return !historyState().gitUsable;
+  };
+
   const current = classifyChordDrift(planted, catalogue, { scanStale: false });
   const stale = classifyChordDrift(planted, catalogue, { scanStale: true });
   const all = current.staleDump.concat(current.retired, current.missing);
@@ -329,7 +380,7 @@ if (process.env.KEY_GUARD_CONTROL === "1") {
     ["class_b_retired_id_named_with_its_new_owner", current.retired.length === 1
       && current.retired[0].startsWith("shortcut.schedule-options")
       && current.retired[0].includes("shortcut.leveling")
-      && lastTouching("shortcut.schedule-options") !== "unknown"],
+      && touchIsCoherentWithThisCheckout(touchToken("shortcut.schedule-options"))],
     ["class_c_is_the_only_regenerate", stale.missing.length === 2 && stale.staleDump.length === 0 && stale.retired.length === 0],
     ["chord_keyed_guard_would_have_missed_class_b", byKeys.has(norm("Shift+F9")) && current.retired.length === 1],
     ["window_and_bound_rows_produce_nothing", all.length === 2

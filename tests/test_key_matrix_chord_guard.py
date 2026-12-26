@@ -19,6 +19,12 @@ the scan" drops that row precisely because the chord is there. Rows join on id, 
 ids. ``KEY_GUARD_CONTROL=1`` now plants one case per class and refuses the run when a class is mis-bucketed;
 these tests pin that control, prove it bites, and verify that what the guard reports about the committed
 scan is actually true of it.
+The first CI run of this unit (run 51929614526, all three ``test (3.x)`` legs) added a second lesson:
+the guard cited ``0186e7a25`` locally and ``unknown`` in CI, because ``actions/checkout@v7`` defaults to
+``fetch-depth: 1`` - a leg holds one commit, so ``git log -S`` returns an empty success and the commit
+route is simply not available there. The clause now states which fact it hit, and the tests below
+require that clause to agree with the history this checkout actually has.
+
 """
 
 from __future__ import annotations
@@ -61,7 +67,7 @@ CLASS_A_RE = re.compile(
 )
 CLASS_B_RE = re.compile(
     r"([A-Za-z0-9._\-]+) \"([^\"]+)\" \((?:the chord now belongs to ([A-Za-z0-9._\-]+)"
-    r"|the chord is bound nowhere)\) \[last touched ([0-9a-f]{7,40}|unknown)\]"
+r"|the chord is bound nowhere)\) \[last touched ([^\]]+)\]"
 )
 
 
@@ -109,6 +115,18 @@ def _git(*args: str) -> str:
 
 def _git_ok(*args: str) -> bool:
     return subprocess.run(["git", "-C", str(REPO), *args], capture_output=True).returncode == 0
+
+
+def _touch_kind(token: str) -> str:
+    """``sha`` when a commit is named, else the reason the guard stated for not naming one."""
+
+    if re.fullmatch(r"[0-9a-f]{7,40}", token):
+        return "sha"
+    for prefix, kind in (("no-history:", "shallow"), ("not-in-history:", "unfound"),
+                         ("no-git:", "nogit")):
+        if token.startswith(prefix):
+            return kind
+    return "bogus"
 
 
 def _plant(text: str, old: str, new: str) -> str:
@@ -250,15 +268,49 @@ def test_reported_findings_are_true_of_the_committed_scan() -> None:
         assert rows[ident]["line"] == line, "%s is scanned at line %s, not %s" % (
             ident, rows[ident]["line"], line)
         assert _norm(dump_chord) != _norm(head_chord), "class (a) fired on a chord that agrees"
-    for ident, chord, owner, sha in CLASS_B_RE.findall(retired[0]):
+    for ident, chord, owner, touch in CLASS_B_RE.findall(retired[0]):
         assert ident not in rows, "class (b) named an id the scan still has: %s" % ident
         holder = by_chord.get(_norm(chord))
         assert holder is not None, "class (b) named a chord that is not in the scan: %s" % chord
         if owner:
             assert holder["id"] == owner, "%s holds %s, not %s" % (holder["id"], chord, owner)
-        assert re.fullmatch(r"[0-9a-f]{7,40}", sha), "the guard named %r instead of a commit for %s" % (sha, ident)
-        assert _git("rev-parse", "--verify", sha + "^{commit}"), "%s is not an object on this head" % sha
-        assert _git_ok("merge-base", "--is-ancestor", sha, "HEAD"), "%s is not an ancestor of HEAD" % sha
+        kind = _touch_kind(touch)
+        assert kind != "bogus", "the guard printed %r for %s: neither a commit nor a stated reason" % (
+            touch, ident)
+        shallow = _git("rev-parse", "--is-shallow-repository") == "true"
+        same_query = _git("log", "-S", '"%s"' % ident, "--format=%h", "-1", "--", SHELL_REL)
+        if kind == "sha":
+            assert not shallow, "a commit was named from a checkout git calls shallow"
+            assert _git("rev-parse", "--verify", touch + "^{commit}"), \
+                "%s is not an object on this head" % touch
+            assert _git_ok("merge-base", "--is-ancestor", touch, "HEAD"), \
+                "%s is not an ancestor of HEAD" % touch
+            assert same_query == touch, "the guard's commit is not what this history answers for %s" % ident
+        elif kind == "shallow":
+            assert shallow, "the guard said %r while git calls this checkout complete" % touch
+        else:
+            assert not shallow, "%s is not a claim a checkout with history may make" % touch
+            assert same_query == "", "the guard said %r while the same query answers %s" % (
+                touch, same_query)
+
+def test_control_refuses_a_touch_clause_that_hides_the_gap() -> None:
+    """Run 51929614526 failed on exactly this shape: a clause that reads like a lookup bug (``unknown``)
+    rather than naming a commit or the checkout fact that prevented one. Planting it before the branch
+    that picks the token makes the plant bite in either world, which is the point of the control."""
+
+    _require_node()
+    text = io.open(REPO / TOOL_REL, encoding="utf-8", newline="").read()
+    rel, path = _plant(text, "  const h = historyState();",
+                       "  const h = historyState(); if (1) return \"unknown\";")
+    try:
+        proc = _run(rel, "--check", KEY_GUARD_CONTROL="1")
+    finally:
+        path.unlink(missing_ok=True)
+    out = _out(proc)
+    assert proc.returncode == 1, out[-2500:]
+    assert "CONTROL class_b_retired_id_named_with_its_new_owner caught=false" in out, out[-2500:]
+
+
 
 
 def test_forcing_a_stale_scan_routes_every_finding_to_regenerate() -> None:
