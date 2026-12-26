@@ -29,7 +29,12 @@ Identical for stdio and Streamable HTTP, because :class:`construction_pm.mcp_ser
 the only caller and both transports build it.
 
 1. **selection** - a project this credential pinned through ``cubi/project_select``, which had
-   already read the membership row before storing it. Per credential, never per browser.
+   already read the membership row before storing it. Per grant, never per browser: the durable
+   store keys on the OAuth token family (``mcp_project_selection``) so the choice survives an
+   access-token rotation, a refresh and a request routed to another instance. Because the row now
+   outlives the request that wrote it, the authority behind it is re-read on every call by
+   :func:`selection_is_authorized` - a selection can never be longer-lived than the grant that
+   justifies it.
 2. **deployment pin** - ``MCPServerConfig.project_id``, an operator-supplied value. Honouring it
    without re-validation is deliberate: a deployment that pins one project is stating a fact about
    the installation, and ``MCPServerConfig`` is documented as deployment scope that never carries a
@@ -43,6 +48,9 @@ Anything else is a refusal, each with its own code so an operator can tell the c
 
 * ``MCP_PROJECT_MEMBERSHIP_REQUIRED`` - the account is in no project this deployment can serve.
 * ``MCP_PROJECT_MEMBERSHIP_AMBIGUOUS`` - the account is in several, and naming one would be a guess.
+* ``MCP_PROJECT_SELECTION_STALE`` - a project was selected for this grant, but the account may no
+  longer act in it: the membership grant went, or an administrator's project left the tenant. The
+  stored row is forgotten by the caller and the session returns to the ordinary resolution order.
 * ``MCP_PROJECT_CONTEXT_UNRESOLVED`` - nothing could be read at all: no membership reader is
   composed, the identity carries no tenant or user, or the store call failed.
 
@@ -72,6 +80,65 @@ CONTEXT_SOURCE_UNRESOLVED = "unresolved"
 REFUSAL_MEMBERSHIP_REQUIRED = "MCP_PROJECT_MEMBERSHIP_REQUIRED"
 REFUSAL_MEMBERSHIP_AMBIGUOUS = "MCP_PROJECT_MEMBERSHIP_AMBIGUOUS"
 REFUSAL_CONTEXT_UNRESOLVED = "MCP_PROJECT_CONTEXT_UNRESOLVED"
+REFUSAL_SELECTION_STALE = "MCP_PROJECT_SELECTION_STALE"
+
+
+def selection_is_authorized(
+    *,
+    tenant_id: str | None,
+    user_id: str | None,
+    project_id: str,
+    project_access: object | None = None,
+    reader: object | None = None,
+    global_admin: bool = False,
+) -> tuple[bool, str]:
+    """Whether this principal may act in ``project_id`` right now, by the connector's one rule.
+
+    Both doors use it: :meth:`~construction_pm.mcp_server.MCPServer._select_project` before a
+    selection is written, and :func:`resolve_project_context` before a stored one is honoured.
+    Keeping one copy is the point - a later change to membership semantics must not be able to
+    land on the write path and miss the read path, which is how a revoked membership could
+    otherwise keep serving a catalog from a durable row.
+
+    The rule is the deployment's own, never a copy of it:
+
+    * a non-administrator needs the live grant row from the same ``ProjectAccessService`` the
+      Gateway authorizer reads on every call, so a deleted or altered membership ends the
+      session's context on the next request;
+    * a global administrator is not gated by a membership row - the product gives that account a
+      role in every project of its tenant - but the project must still exist *inside that
+      tenant*, which is what ``project_exists`` on the deployment's repository answers. An
+      administrator on a deployment that composed no such read keeps the behaviour it had before
+      this function existed, rather than being refused by a missing wire.
+
+    A store failure is never a permission: it returns ``False`` with the exception name so the
+    caller refuses instead of honoring a selection it could not check.
+    """
+
+    tenant = _clean(tenant_id)
+    subject = _clean(user_id)
+    if not global_admin:
+        if project_access is None or tenant is None or subject is None:
+            # Nothing to check the selection against. The caller already refuses a selection
+            # without an access service; revalidation stays silent so it cannot invent a refusal.
+            return True, ""
+        try:
+            grant = project_access.grant_for(tenant, project_id, subject)  # type: ignore[attr-defined]
+        except Exception as exc:
+            return False, f"reading the membership grant failed with {type(exc).__name__}"
+        if grant is None:
+            return False, "the account no longer holds a membership grant in this project"
+        return True, ""
+    exists = getattr(reader, "project_exists", None)
+    if not callable(exists) or tenant is None:
+        return True, ""
+    try:
+        known = bool(exists(tenant, project_id))
+    except Exception as exc:
+        return False, f"reading the project directory failed with {type(exc).__name__}"
+    if not known:
+        return False, "this project does not exist in the tenant the connection is authenticated to"
+    return True, ""
 
 # A refusal that names every project of a many-project account would be an enumeration of the
 # account's tenancy in a log line. The count is always reported; ids are reported up to this cap.
@@ -165,6 +232,23 @@ def resolve_project_context(
             return _refusal(
                 REFUSAL_CONTEXT_UNRESOLVED,
                 "a selection is stored for this credential but names no project",
+            )
+        # The selection outlives the request that wrote it, so the authority behind it is read
+        # again here rather than trusted from the moment it was stored. ``selection_is_authorized``
+        # is the same rule the write path applied, and a refusal is what an account that left the
+        # project gets: no catalog, and a code that says why.
+        allowed, why = selection_is_authorized(
+            tenant_id=tenant_id,
+            user_id=user_id,
+            project_id=project_id,
+            project_access=project_access,
+            reader=reader,
+            global_admin=global_admin,
+        )
+        if not allowed:
+            return _refusal(
+                REFUSAL_SELECTION_STALE,
+                f"{project_id} was selected for this connection, but {why}",
             )
         return MCPProjectContext(
             project_id=project_id,
@@ -263,5 +347,7 @@ __all__ = [
     "REFUSAL_CONTEXT_UNRESOLVED",
     "REFUSAL_MEMBERSHIP_AMBIGUOUS",
     "REFUSAL_MEMBERSHIP_REQUIRED",
+    "REFUSAL_SELECTION_STALE",
     "resolve_project_context",
+    "selection_is_authorized",
 ]

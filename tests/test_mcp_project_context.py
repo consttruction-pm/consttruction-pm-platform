@@ -87,6 +87,7 @@ class TestTheSourcesInOrder:
             selected=("project-selected", "9"),
             pinned_project_id="project-pinned",
             pinned_revision_id="1",
+            grants=_Grants(["project-selected"]),
         )
         assert context.available is True
         assert (context.project_id, context.revision_id, context.source) == (
@@ -94,7 +95,9 @@ class TestTheSourcesInOrder:
             "9",
             CONTEXT_SOURCE_SELECTED,
         )
-        # The chosen scope is not second-guessed by a membership read.
+        # The chosen scope is not second-guessed by a membership read. What it *is* checked against
+        # is the grant row, which outlives nothing and is the same read the Gateway authorizer makes
+        # on every call - a selection stored under a membership that has gone is refused, not served.
         assert reader.queries == []
 
     def test_a_deployment_pin_is_honoured_without_a_membership_read(self):

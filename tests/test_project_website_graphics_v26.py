@@ -460,14 +460,14 @@ def test_a_pre_graphics_row_reads_as_an_unassigned_site() -> None:
     assert legacy.activity_layouts == () and legacy.tracking_layouts == ()
 
 
-def test_step_71_is_additive_idempotent_and_holds_the_tail_slot() -> None:
+def test_step_71_is_additive_idempotent_and_holds_its_slot() -> None:
     matches = [entry for entry in PRODUCTION_STEPS if entry.name == "project-website-graphics-columns"]
     assert len(matches) == 1
     step = matches[0]
     assert step.version == 71
     assert step.revision == 1
     assert step.run is migrations_module._initialize_website_graphics_columns
-    assert PRODUCTION_STEPS[-1].version == 72
+    assert PRODUCTION_STEPS[-1].version == 73
     assert [entry.version for entry in PRODUCTION_STEPS] == list(range(1, len(PRODUCTION_STEPS) + 1))
 
     source = inspect.getsource(migrations_module._initialize_website_graphics_columns)

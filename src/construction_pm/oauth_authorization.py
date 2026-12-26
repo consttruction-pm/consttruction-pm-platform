@@ -307,7 +307,13 @@ class TokenSet:
 
 @dataclass(frozen=True)
 class OAuthIdentity:
-    """The account a bearer token resolves to, read live from the identity store."""
+    """The account a bearer token resolves to, read live from the identity store.
+
+    ``family_id`` is the OAuth token family this access token was minted into: stable across
+    rotation and refresh, per consent, and the unit ``revoke_family`` acts on. A caller that has
+    to remember something about the *grant* rather than the request uses it; a caller that must
+    not let two credentials of one account share state uses ``access_token_hash`` instead.
+    """
 
     user_id: str
     tenant_id: str
@@ -318,6 +324,7 @@ class OAuthIdentity:
     session_token_hash: str
     expires_at: datetime
     access_token_hash: str
+    family_id: str = ""
 
     def has_scope(self, scope: str) -> bool:
         return scope in self.scopes
@@ -1012,6 +1019,7 @@ class OAuthAuthorizationService:
             session_token_hash=str(row["session_token_hash"]),
             expires_at=_as_utc(row["expires_at"]),
             access_token_hash=str(row["token_hash"]),
+            family_id=str(row["family_id"]),
         )
 
     def introspect(self, *, client_id: object, token: object, client_secret: object = None) -> dict:
