@@ -387,7 +387,7 @@ deployable contract whose *last* mile is a flag and a provider, not a missing HT
     sliced from its banner to end-of-file, so every section a later unit appends below the shell is charged
     to the chip. The group switch is the first such section, and naming `postJson` in its doc comment failed
     a chip assertion that neither unit had edited. The block now ends at the next section banner
-    (`tests/test_identity_environment_routing.py:1174-1179`), the write section carries the banner the rest
+    (`tests/test_identity_environment_routing.py:1179-1184`), the write section carries the banner the rest
     of the module already uses (`source.js:2425`), and the pin also requires `postJson` to exist *below* that
     boundary — so the repair cannot be bought by deleting the section, and the next unit that appends one
     is excluded without anyone editing this test again.
@@ -406,7 +406,7 @@ deployable contract whose *last* mile is a flag and a provider, not a missing HT
     `cubi-portfolio-selection.v1` contract the pulse already reads, and an accepted choice re-asks the screen
     through `loadWorkbench({ force: true })` instead of re-filtering the rows the page happens to hold, so
     the note beside the register states the re-read's answer rather than the click.
-    The sixth identity leg (`preview-e2e.mjs:5057`, called last at `:7155` so the five above are witnessed
+    The sixth identity leg (`preview-e2e.mjs:5057`, called last at `:7160` so the five above are witnessed
     against the selection they find) proves on a live preview: one POST per choice and exactly three non-GET
     calls in the leg; the served `current` equal to the clicked key with `persisted === true`; the painted
     register equal to the route's own first `Math.min(visible, WB_ROW_CAP)` rows and strictly shorter than
@@ -421,11 +421,18 @@ deployable contract whose *last* mile is a flag and a provider, not a missing HT
     Registered rather than claimed: the refusal this runtime can reach through the served route is the one an
     empty key draws, and `PORTFOLIO_REQUEST_INVALID` arrives word for word in both the `data-served`
     attribute and the printed sentence, while the window it spends is that single POST and it changes
-    neither the group the screen holds nor the rows it prints (`preview-e2e.mjs:5352-5379`) — a refusal
+    neither the group the screen holds nor the rows it prints (`preview-e2e.mjs:5357-5384`) — a refusal
     re-asks nothing. `PORTFOLIO_KEY_UNKNOWN` and `PORTFOLIO_STORE_UNAVAILABLE` are refused in the scripted
     suite only (`apps/web/identity-source.test.mjs:2189-2211`, `:2220-2233`, both languages printing the
     literal code): nothing here can make the store answer 503 or name a group the register does not hold, so
     those two codes are pinned as carried through `send()`, not witnessed as served.
+    The same census class reached this leg on its first served run, and from the third direction: its
+    tallies counted every call the document made, so the shell's actor-chip read of
+    `/api/enterprise/users?limit=200` was charged to the Workbench screen and the load census went red on
+    a route the shell legitimately reads. The leg now splits that read through the harness's own
+    `screenReadsOnly`, the way the other identity censuses do, and its five bound patterns are untouched;
+    the pin requires the split and refuses the chip route anywhere inside the leg, so absorbing a chrome
+    read into a wider allowlist cannot buy the green.
 18. **The register's over-cap branch has never been painted, witnessed or scripted.** `MAX_WORKBENCH_ROWS = 6`
     against a register that answers 5 rows on this runtime, and the scripted unit case plants the same five
     and asserts `registerTruncated === false` (`apps/web/identity-source.test.mjs:1832`). The due cap's true branch is
