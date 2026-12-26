@@ -11053,7 +11053,7 @@ class ProjectLifecycleHttpRoutes:
                     if str(exc) == "PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED": return self._error(403, _stable_error_code(exc, "AUTHORIZATION_DENIED"), "error.authorization.denied")
                     raise
                 session = self._api.get_session(session_id, now=now)
-                # D-729: the box the diversion just chose is the box that has to answer. The gate
+                # D-730: the box the diversion just chose is the box that has to answer. The gate
                 # above (:818-848) subtracts the command from a profile that lacks it, and nothing
                 # added it back: `sp-project-manager` seeds "Edit Global Activity Codes"
                 # (security_profiles.py:325), while an account created in the Users window carries
@@ -11079,7 +11079,7 @@ class ProjectLifecycleHttpRoutes:
                     if isinstance(scope_kind, str) and scope_kind.strip().upper() == GLOBAL_SCOPE_KIND:
                         scope_kind = GLOBAL_SCOPE_KIND
                     if scope_kind == GLOBAL_SCOPE_KIND:
-                        # D-729: "Global" in the body is a tenancy now, not a caption. Before
+                        # D-730: "Global" in the body is a tenancy now, not a caption. Before
                         # this unit the line below was one, and the same payload was filed at
                         # project_scope - so a code named Global in project A was simply absent
                         # from project B. Help pp. 145-148 puts the box under Enterprise, so the

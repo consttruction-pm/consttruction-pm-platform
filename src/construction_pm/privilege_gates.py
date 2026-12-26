@@ -890,7 +890,7 @@ def _requests_global_activity_code(body: bytes) -> bool:
     tenancy. ``scope_kind`` says whether the row is the tenant's; ``subject_area`` says which of
     Chapter 12's five dictionary families it belongs to - Global Activity Codes on p.63, Project,
     Assignment, Resource and Role Codes on p.64. The route honours the tenancy for every family
-    (D-729 §2), so a gate that asked on ``scope_kind`` alone would refuse a Global *resource*
+    (D-730 §2), so a gate that asked on ``scope_kind`` alone would refuse a Global *resource*
     code for "Add Global Activity Codes": ``sp-resource-manager`` is seeded
     ``global.edit_resource_codes`` and holds no activity-code box at all
     (security_profiles.py:315), so the sentence would send the administrator to a box that

@@ -1089,7 +1089,7 @@ async function main() {
       assert(body.scope_key === scope.tenantId,
         `the browser sent scope_key ${JSON.stringify(body.scope_key)}; the tenant this session was opened under is ${scope.tenantId}`);
       assert(body.scope_key !== PROJECT && body.scope_key !== OTHER,
-        "the create is filed against a project id, which is the D-729 defect this unit closes");
+        "the create is filed against a project id, which is the D-730 defect this unit closes");
       assert(body.subject_area === "ACTIVITY", `the create carries subject_area ${JSON.stringify(body.subject_area)}`);
       assert(body.code_id === CODE_ID && Array.isArray(body.values) && body.values[0]?.value_id === VALUE_ID,
         `the create body is not the typed draft: ${JSON.stringify(body).slice(0, 240)}`);

@@ -1039,7 +1039,7 @@ def test_workbook_round_trip_between_projects_preserves_every_field(
         # ADM-004p moved a GLOBAL dictionary off the project key: it is one tenant-wide row,
         # stored at the catalogue's sentinel project id with the fixed catalogue revision, which
         # is what lets the destination project's own read find it at all. Before this unit the
-        # row was filed under SRC or DST and its GLOBAL label proved nothing - D-729 records
+        # row was filed under SRC or DST and its GLOBAL label proved nothing - D-730 records
         # that as the before-state. The values, their order, their case and the NULL
         # description are still required exactly as the source stored them.
         zone = _register(runtime, "code_definitions", GLOBAL_CATALOGUE_PROJECT_ID, "ZONE")
