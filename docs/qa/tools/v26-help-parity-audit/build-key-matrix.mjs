@@ -335,6 +335,54 @@ function classifyTouch(token) {
   return "bogus";
 }
 
+/* KB-03 item 2: which file is allowed to say a declared shortcut cannot be served.
+
+   cubi-shortcut-catalogue.tsv is generated from DESKTOP_SHORTCUTS, so its `gating` column is a source
+   fact: `caps.a,caps.b` is that entry's own `requires.test`, and `always-unavailable` is an
+   `unavailable:` object with no `requires` at all - a catalogue row that can never be served. `runRow`
+   comes from a dialogue dump instead: one moment, one selection state, and no distinction between the
+   two cases. The scan decides, the dump cross-checks, and where they disagree the row names both
+   sources rather than silently preferring one.
+*/
+const SCAN_FILE = "cubi-shortcut-catalogue.tsv";
+const ALWAYS_UNAVAILABLE = "always-unavailable";
+const scanGate = new Map(catalogue
+  .filter((r) => (r.gating ?? "").trim() || (r.unavailable_reason ?? "").trim())
+  .map((r) => [r.id, {
+    reason: (r.unavailable_reason ?? "").trim(),
+    gating: (r.gating ?? "").trim(),
+    line: String(r.line ?? "").trim(),
+  }]));
+
+/** The scan's opinion, in four states: always | conditional | serviceable | unlisted. */
+function availabilityOf(id) {
+  const g = scanGate.get(id);
+  if (!g) return { state: "unlisted", reason: "", gating: "", line: "" };
+  if (g.gating === ALWAYS_UNAVAILABLE) return { state: "always", ...g };
+  if (g.reason) return { state: "conditional", ...g };
+  return { state: "serviceable", ...g };
+}
+
+/** Only the source-level, gate-free case may drive an unserviceable verdict. */
+const decidesUnavailable = (id) => availabilityOf(id).state === "always";
+
+/** What the dialogue dump claimed about this row, or "" when it claimed nothing. */
+const dumpUnavailable = (row) => (row?.unavailable ? String(row.reason || "no reason text") : "");
+
+/** A sentence naming both sources and which wins, or "" when they agree or the dump is silent. */
+function availabilityConflict(id, row) {
+  const claim = dumpUnavailable(row);
+  const src = availabilityOf(id);
+  if (!claim || src.state === "always") return "";
+  const why = src.state === "conditional"
+    ? `the scan gates it on ${src.gating} (${SCAN_FILE}:${src.line})`
+    : src.state === "serviceable"
+      ? `the scan gives it no gate (${SCAN_FILE}:${src.line})`
+      : `the scan has no row for it (${SCAN_FILE})`;
+  return `CATALOGUE_SOURCE_DISAGREEMENT: the ${dumpStamp} dialogue dump said `
+    + `"${claim.slice(0, 80)}" while ${why}; the scan decides`;
+}
+
 const drift0 = classifyChordDrift(ctxCatalogue, catalogue, { scanStale: false });
 const chordDrift = (drift0.staleDump.length + drift0.retired.length && scanIsStale())
   ? classifyChordDrift(ctxCatalogue, catalogue, { scanStale: true })
@@ -387,14 +435,35 @@ if (process.env.KEY_GUARD_CONTROL === "1") {
       && !all.some((x) => x.startsWith("shortcut.window.")) && !all.some((x) => x.startsWith("shortcut.undo"))],
     ["regenerate_advice_silent_on_a_current_scan", chordDrift.missing.length === 0
       && chordDrift.staleDump.length === 1 && chordDrift.retired.length === 1],
+    /* KB-03 item 2: one plant per availability predicate, plus the half where firing would be the bug.
+       They read the committed scan, so a plant that empties because the scan drifted fails the run -
+       the same rule the chord classes above follow. */
+    ["scan_gate_free_row_drives_the_verdict", decidesUnavailable("shortcut.commit")
+      && decidesUnavailable("shortcut.refresh-ctrl-r")
+      && availabilityOf("shortcut.commit").reason.length > 0],
+    ["caps_gated_row_is_never_downgraded", ["shortcut.undo", "shortcut.leveling", "shortcut.cut"]
+      .every((id) => availabilityOf(id).state === "conditional" && !decidesUnavailable(id))],
+    ["dump_claim_on_a_gated_row_is_written_as_disagreement", (() => {
+      const s = availabilityConflict("shortcut.leveling",
+        { unavailable: true, reason: "Unavailable - no activities" });
+      return s.startsWith("CATALOGUE_SOURCE_DISAGREEMENT:") && s.includes("caps.hasActivities")
+        && s.includes(SCAN_FILE) && !decidesUnavailable("shortcut.leveling");
+    })()],
+    ["agreeing_sources_say_nothing", availabilityConflict("shortcut.commit",
+      { unavailable: true, reason: "Unavailable - no staged edit" }) === ""
+      && availabilityConflict("shortcut.undo", { unavailable: false }) === ""
+      && availabilityConflict("shortcut.undo", { unavailable: true, reason: "x" }) !== ""],
+    ["id_absent_from_the_scan_names_the_scan", availabilityOf("shortcut.spell-check").state === "unlisted"
+      && availabilityConflict("shortcut.spell-check", { unavailable: true, reason: "stale claim" })
+        .includes("the scan has no row for it")],
   ];
   let bad = 0;
   for (const [name, ok] of checks) {
     if (!ok) bad += 1;
     console.log(`CONTROL ${name} caught=${ok}`);
   }
-  console.log(bad ? `CONTROL FAIL: ${bad} planted chord-drift classes were mis-bucketed`
-    : `CONTROL PASS: all ${checks.length} planted chord-drift classes were bucketed correctly`);
+  console.log(bad ? `CONTROL FAIL: ${bad} planted chord-drift or availability classes were mis-bucketed`
+    : `CONTROL PASS: all ${checks.length} planted chord-drift and availability classes were bucketed correctly`);
   process.exit(bad ? 1 : 0);
 }
 
@@ -1063,7 +1132,14 @@ for (const h of help) {
     const actualBits = [];
     if (reach) actualBits.push(`page saw keydown=${reach.page_saw_keydown}, shell preventDefault=${reach.shell_prevented_default}, ${reach.effect}`);
     if (ctx) actualBits.push(`with precondition "${ctx.precondition}": prevented=${ctx.shell_prevented_default}${ctx.native_dialogs?.length ? ", native dialog: " + ctx.native_dialogs.map((d) => d.type).join("/") : ""}${ctx.dialogs_after?.length ? ", dialogs: " + ctx.dialogs_after.join("/") : ""}`);
-    if (runRowData?.unavailable) actualBits.push(`catalogue marks it unavailable: ${runRowData.reason || "no reason text"}`);
+    /* The scan's word is a source fact; the dialogue dump only records that a row was grey. */
+    const avail = hit ? availabilityOf(hit.id) : { state: "unlisted", reason: "", gating: "", line: "" };
+    const availConflict = hit ? availabilityConflict(hit.id, runRowData) : "";
+    if (avail.state === "always") {
+      actualBits.push(`scan declares ${hit.id} always-unavailable: `
+        + `${avail.reason || "no reason text"} (${SCAN_FILE}:${avail.line})`);
+    }
+    if (availConflict) actualBits.push(availConflict);
     if (activation.length) actualBits.push(`activation: ${activation.join(", ").slice(0, 150)}`);
     if (probe?.changes?.length) actualBits.push(`observed: ${probe.changes.join("; ").slice(0, 140)}`);
 
@@ -1085,14 +1161,16 @@ for (const h of help) {
     } else if (executed) {
       status = "VERIFIED";
       impl = `${hit.id} (${SHELL}:${hit.line})`;
-      if (runRowData?.unavailable) {
-        divergence = `CATALOGUE_STATUS_MISMATCH: the dialog lists ${hit.id} as unavailable (${runRowData.reason || "no reason text"}) yet the chord executes`;
+      if (avail.state === "always") {
+        divergence = `CATALOGUE_STATUS_MISMATCH: the scan declares ${hit.id} always-unavailable `
+          + `(${avail.reason || "no reason text"}, ${SCAN_FILE}:${avail.line}) yet the chord executes`;
         status = "PARTIAL";
       }
-    } else if (runRowData?.unavailable) {
+    } else if (avail.state === "always") {
       status = "PARTIAL";
-      divergence = `DECLARED_BUT_UNSERVICEABLE: ${hit.id} is listed with key ${hit.keys} but the dialog states it is unavailable`;
-      impl = `${hit.id} (${SHELL}:${hit.line}), unavailable reason rendered at runtime`;
+      divergence = `DECLARED_BUT_UNSERVICEABLE: ${hit.id} is listed with key ${hit.keys} and the scan `
+        + `declares it always-unavailable (${avail.reason || "no reason text"}, ${SCAN_FILE}:${avail.line})`;
+      impl = `${hit.id} (${SHELL}:${hit.line}), the scan states there is no gate under which it serves`;
     } else if (reach?.shell_prevented_default) {
       status = "FAILED";
       divergence = `CHORD_CLAIMED_NO_COMMAND: the shell consumes ${h.sequence} but no command outcome was observable`;
@@ -1112,7 +1190,11 @@ for (const h of help) {
       status,
       evidence_basis: reach || ctx || probe ? "PROBED (this chord)" : "STATIC catalogue scan only",
       divergence,
-      evidence: [reach ? "reach/reach.json" : null, ctx ? "context/context-keys.json" : null, probe ? `${probesFile.dir}/key-probes.json` : null, "cubi-shortcut-catalogue.tsv"].filter(Boolean).join(", "),
+      evidence: [reach ? "reach/reach.json" : null, ctx ? "context/context-keys.json" : null,
+        probe ? `${probesFile.dir}/key-probes.json` : null,
+        hit && (avail.state === "always" || availConflict)
+          ? `${SCAN_FILE}:${avail.line || "?"} (${avail.state}) decides availability`
+          : "cubi-shortcut-catalogue.tsv"].filter(Boolean).join(", "),
     }));
     continue;
   }
