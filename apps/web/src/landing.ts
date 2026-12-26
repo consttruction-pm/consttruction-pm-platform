@@ -340,7 +340,7 @@ copy["zh-Hant"] = {
 };
 import { getAvailableWorkspaceLocales, getWorkspaceLocaleDirection, getWorkspaceLocaleDisplayName, translateWorkspaceText } from "./workspace-localization.js";
 import { getLandingChromeCopy, normalizeLandingLocaleTag, type LandingChromeCopy } from "./landing-chrome.js";
-import { cubiAssistantAvatarUrl, cubiBrandLogoMarkup, cubiPlatformLogoUrl } from "./cubi-brand-assets.js";
+import { cubiAssistantAvatarUrl, cubiBannerFigureMarkup, cubiBrandLogoMarkup, cubiPlatformLogoUrl } from "./cubi-brand-assets.js";
 import { LANDING_LOCALE_STORAGE_KEY } from "./workspace-preferences.js";
 /** The un-prefixed landing document is the default language route. */
 export const DEFAULT_LANDING_LOCALE = "en";
@@ -564,19 +564,20 @@ function renderLanding(container: HTMLElement): void {
           <div class="cubi-exact-feature-grid">${t.features.map((f) => `<article><div class="cubi-feature-icon${f.assistantAvatar ? " cubi-feature-icon-assistant" : ""}" aria-hidden="true">${f.assistantAvatar ? `<img src="${cubiAssistantAvatarUrl()}" width="50" height="50" alt="" />` : f.icon}</div><h3>${f.title}</h3><p>${f.body}</p></article>`).join("")}</div>
         </section>
         <section class="cubi-exact-features cubi-exact-industries" id="industries" aria-labelledby="cubi-industries-title"><div class="cubi-exact-section-head"><p class="cubi-kicker">${t.industriesEyebrow}</p><h2 id="cubi-industries-title">${t.industriesTitle}</h2><p>${t.industriesBody}</p></div></section>
-        <section class="cubi-exact-tech" id="technology" aria-labelledby="cubi-tech-title">
+        <section class="cubi-exact-tech cubi-texture-host" id="technology" aria-labelledby="cubi-tech-title">
           <div class="cubi-tech-copy"><p class="cubi-kicker">${t.techEyebrow}</p><h2 id="cubi-tech-title">${t.techTitle}</h2><p>${t.techBody}</p>
             <div class="cubi-tech-badges" aria-label="${c.platformBlocks}"><b class="plan">PL</b><span>${c.planning}</span><b class="pg">▦</b><span>${c.projectData}</span><b class="ai" aria-hidden="true"><img src="${cubiAssistantAvatarUrl()}" width="29" height="29" alt="" /></b><span>${c.aiLabel}</span></div>
             <a class="cubi-exact-outline" href="${workspaceHref}">${t.techLink}</a>
+            ${cubiBannerFigureMarkup("ai-tech", { className: "cubi-tech-banner" })}
           </div>
           <div class="cubi-tech-diagram" aria-label="${c.connectedCapabilities}"><div class="cubi-stack" aria-hidden="true"><i></i><i></i><i></i><b>C</b></div>
             <div class="cubi-tech-node n1"><span>${t.techNodes[0]}</span></div><div class="cubi-tech-node n2"><span>${t.techNodes[1]}</span></div><div class="cubi-tech-node n3"><span>${t.techNodes[2]}</span></div><div class="cubi-tech-node n4"><span>${t.techNodes[3]}</span></div>
           </div>
         </section>
-        <section class="cubi-exact-cta" id="resources"><div><h2>${t.ctaTitle}</h2><p>${t.ctaBody}</p></div><div class="cubi-cta-actions"><a class="cubi-exact-primary" href="${workspaceHref}">${t.primary}</a><a class="cubi-exact-demo" href="#capabilities">${t.secondary}</a></div></section>
+        <section class="cubi-exact-cta cubi-texture-host is-on-dark" id="resources"><div><h2>${t.ctaTitle}</h2><p>${t.ctaBody}</p></div><div class="cubi-cta-actions"><a class="cubi-exact-primary" href="${workspaceHref}">${t.primary}</a><a class="cubi-exact-demo" href="#capabilities">${t.secondary}</a></div></section>
       </main>
       <footer class="cubi-exact-footer">
-        <div class="cubi-footer-brand">${cubiBrandLogoMarkup({ alt: c.brandAlt, height: 45 })}</div>
+        <div class="cubi-footer-brand">${cubiBrandLogoMarkup({ alt: c.brandAlt, height: 45, onDark: true })}</div>
         ${t.footerColumns.map((col, columnIndex) => { const targets = [["platform/#project-controls", "platform/#scheduling", "platform/#resources-cost"], ["solutions/#construction-teams", "solutions/#project-leadership", "solutions/#project-delivery"], ["resources/#documentation", "resources/#overview", "contact/"]]; return `<div class="cubi-footer-col"><b>${col.title}</b>${col.links.map((link, linkIndex) => `<a href="${publicLocaleRootHref}${targets[columnIndex]?.[linkIndex] ?? ""}">${link}</a>`).join("")}</div>`; }).join("")}<div class="cubi-footer-col"><b>${c.company}</b><a href="${publicPageHref("about")}">${c.about}</a></div>
         <div class="cubi-footer-social"><small>© 2026 CUBI Platform. ${c.copyright}</small></div>
       </footer>
