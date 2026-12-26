@@ -51,6 +51,10 @@ export type WebsiteSummary = {
   scheme_name: string;
   topics: readonly string[];
   auto_launch_preview: boolean;
+  /** Graphics tab (Help printed p. 3 of 5, printed p. 85 of 187): the assignment the site was rendered with. */
+  include_graphics?: boolean;
+  activity_layouts?: readonly string[];
+  tracking_layouts?: readonly string[];
   revision: number;
   page_count: number;
   published_by: string;
@@ -70,6 +74,23 @@ export type WebsiteLimits = {
   splash_text_max: number;
   directory_max: number;
 };
+/** One layout the Graphics tab may assign, as the publisher's read answers it. */
+export type WebsiteLayoutOption = {
+  layout_id: string;
+  name: string;
+  family: string;
+  columns: readonly { field_id: string; header: string }[];
+};
+
+/** ``GET /p6/project-websites/graphics``: the assignable layouts in Help's two families. */
+export type WebsiteGraphics = {
+  contract_version: string;
+  privilege: string;
+  families: readonly string[];
+  activity: readonly WebsiteLayoutOption[];
+  tracking: readonly WebsiteLayoutOption[];
+};
+
 export type WebsiteListing = {
   contract_version: string;
   privilege: string;
@@ -78,6 +99,8 @@ export type WebsiteListing = {
   topics: readonly WebsiteTopicOption[];
   fonts: readonly string[];
   limits: WebsiteLimits;
+  /** Absent when the deployment mounts no layout register, which the tab paints as an empty group. */
+  graphics?: WebsiteGraphics;
 };
 export type WebsiteCatalogue = {
   contract_version: string;
@@ -98,6 +121,9 @@ export type WebsiteDraft = {
   directory: string;
   scheme_id: string;
   topics: readonly string[];
+  include_graphics: boolean;
+  activity_layouts: readonly string[];
+  tracking_layouts: readonly string[];
   auto_launch_preview: boolean;
   overwrite: boolean;
 };
@@ -116,6 +142,9 @@ export const WEBSITE_BLANK_DRAFT: WebsiteDraft = Object.freeze({
   directory: "",
   scheme_id: "default",
   topics: Object.freeze(["general"]),
+  include_graphics: false,
+  activity_layouts: Object.freeze([]),
+  tracking_layouts: Object.freeze([]),
   auto_launch_preview: false,
   overwrite: false,
 });
@@ -139,6 +168,7 @@ export type WebsiteErrorCode =
   | "WEBSITE_NOT_FOUND"
   | "WEBSITE_FILE_NOT_FOUND"
   | "WEBSITE_SCHEME_NOT_FOUND"
+  | "WEBSITE_LAYOUT_NOT_FOUND"
   | "INVALID_WEBSITE_NAME"
   | "INVALID_WEBSITE_DESCRIPTION"
   | "INVALID_WEBSITE_DIRECTORY"
@@ -147,6 +177,9 @@ export type WebsiteErrorCode =
   | "INVALID_WEBSITE_REVISION"
   | "INVALID_WEBSITE_AUTO_LAUNCH"
   | "INVALID_WEBSITE_OVERWRITE"
+  | "INVALID_WEBSITE_INCLUDE_GRAPHICS"
+  | "INVALID_WEBSITE_ACTIVITY_LAYOUTS"
+  | "INVALID_WEBSITE_TRACKING_LAYOUTS"
   | "INVALID_WEBSITE_SCHEME_NAME"
   | "INVALID_WEBSITE_SPLASH_TEXT"
   | "INVALID_WEBSITE_COLOR"
@@ -167,6 +200,32 @@ export function websiteFileUrl(
   return websitesPath(context, `${encodeURIComponent(websiteId)}/files/${cleaned || "index.html"}`);
 }
 
+/** The Publish body's Graphics keys (Help printed p. 3 of 5: the tab assigns the layouts).
+ *
+ * Selecting a layout implies the "Include in project web site" tick, and clearing the tick drops the
+ * assignment rather than sending a combination the server refuses: the body can never ask for graphics
+ * the operator did not include. With nothing ticked and nothing assigned the three keys say so plainly.
+ */
+export function graphicsSelection(draft: WebsiteDraft): {
+  include_graphics: boolean;
+  activity_layouts: readonly string[];
+  tracking_layouts: readonly string[];
+} {
+  const included =
+    draft.include_graphics || draft.activity_layouts.length > 0 || draft.tracking_layouts.length > 0;
+  if (!included) return { include_graphics: false, activity_layouts: [], tracking_layouts: [] };
+  return {
+    include_graphics: true,
+    activity_layouts: draft.activity_layouts,
+    tracking_layouts: draft.tracking_layouts,
+  };
+}
+
+/** ``GET /p6/project-websites/graphics`` — the assignable layouts, read under the caller's visibility. */
+export function websiteGraphicsPath(context: ProjectContext): string {
+  return websitesPath(context, "graphics");
+}
+
 /** Clearing every Topics checkbox auto-selects General activity information (Help p.3 of 5). */
 export function effectiveWebsiteTopics(selected: readonly string[]): readonly string[] {
   const ordered = WEBSITE_TOPIC_KEYS.filter((key) => selected.includes(key));
@@ -181,6 +240,7 @@ export function websitePublishBody(draft: WebsiteDraft): Record<string, unknown>
     directory: draft.directory.trim(),
     scheme_id: draft.scheme_id.trim() || "default",
     topics: effectiveWebsiteTopics(draft.topics),
+    ...graphicsSelection(draft),
     auto_launch_preview: draft.auto_launch_preview,
     overwrite: draft.overwrite,
   };
@@ -192,6 +252,7 @@ export function websiteUpdateBody(draft: WebsiteDraft, revision: number): Record
     description: draft.description.trim(),
     scheme_id: draft.scheme_id.trim() || "default",
     topics: effectiveWebsiteTopics(draft.topics),
+    ...graphicsSelection(draft),
     auto_launch_preview: draft.auto_launch_preview,
     revision,
   };
@@ -234,6 +295,22 @@ export function websiteRefusalText(locale: string, error: ClientError): string {
     ],
     WEBSITE_NOT_FOUND: ["That published site no longer exists.", "آن وب‌سایت منتشرشده دیگر وجود ندارد."],
     WEBSITE_SCHEME_NOT_FOUND: ["That scheme no longer exists.", "آن طرح دیگر وجود ندارد."],
+    WEBSITE_LAYOUT_NOT_FOUND: [
+      "That layout is no longer offered to you; reload the dialog and choose from the layouts it lists.",
+      "این چیدمان دیگر به شما پیشنهاد نمی‌شود؛ پنجره را بازخوانی کنید و از چیدمان‌های فهرست‌شده انتخاب کنید.",
+    ],
+    INVALID_WEBSITE_INCLUDE_GRAPHICS: [
+      "Tick Include in project web site on its own, or choose layouts while it is ticked.",
+      "یا تنها گزینهٔ «شمول در وب‌سایت پروژه» را بزنید، یا هنگام روشن بودن آن چیدمان انتخاب کنید.",
+    ],
+    INVALID_WEBSITE_ACTIVITY_LAYOUTS: [
+      "The activity layouts must be a list of the layouts the Graphics tab shows.",
+      "چیدمان‌های فعالیت باید فهرستی از چیدمان‌های نشان‌داده‌شده در زبانهٔ Graphics باشند.",
+    ],
+    INVALID_WEBSITE_TRACKING_LAYOUTS: [
+      "The tracking layouts must be a list of the layouts the Graphics tab shows.",
+      "چیدمان‌های رهگیری باید فهرستی از چیدمان‌های نشان‌داده‌شده در زبانهٔ Graphics باشند.",
+    ],
     INVALID_WEBSITE_DIRECTORY: [
       "Enter a short relative directory name (letters, digits, dot, dash, underscore).",
       "نام کوتاه و نسبی پوشه را وارد کنید (حرف، رقم، نقطه، خط تیره، زیرخط).",
@@ -338,6 +415,14 @@ function parseWebsite(value: unknown): WebsiteSummary | null {
   const published_at = str(value.published_at);
   const entry_path = str(value.entry_path);
   const file_count = num(value.file_count);
+  /**
+   * The Graphics assignment travels with the row (migration step 71). A record written before that step
+   * answers nothing for these keys, which is an unassigned tab rather than a malformed site, so absent
+   * stays absent; a key that is present but the wrong shape fails the read like any other field.
+   */
+  const include_graphics = value.include_graphics === undefined ? undefined : bool(value.include_graphics);
+  const activity_layouts = value.activity_layouts === undefined ? undefined : parseStringList(value.activity_layouts);
+  const tracking_layouts = value.tracking_layouts === undefined ? undefined : parseStringList(value.tracking_layouts);
   if (
     website_id === null ||
     directory === null ||
@@ -352,7 +437,10 @@ function parseWebsite(value: unknown): WebsiteSummary | null {
     published_by === null ||
     published_at === null ||
     entry_path === null ||
-    file_count === null
+    file_count === null ||
+    include_graphics === null ||
+    activity_layouts === null ||
+    tracking_layouts === null
   ) {
     return null;
   }
@@ -366,6 +454,9 @@ function parseWebsite(value: unknown): WebsiteSummary | null {
     scheme_name,
     topics: Object.freeze(topics),
     auto_launch_preview,
+    ...(include_graphics === undefined ? {} : { include_graphics }),
+    ...(activity_layouts === undefined ? {} : { activity_layouts }),
+    ...(tracking_layouts === undefined ? {} : { tracking_layouts }),
     revision,
     page_count,
     published_by,
@@ -414,6 +505,52 @@ function parseStringList(value: unknown): readonly string[] | null {
   return Object.freeze(value.filter((entry): entry is string => typeof entry === "string"));
 }
 
+/** One layout the Graphics tab may assign, exactly as the publisher's read answers it. */
+function parseLayoutOption(value: unknown): WebsiteLayoutOption | null {
+  if (!isRecord(value)) return null;
+  const layout_id = str(value.layout_id);
+  const name = str(value.name);
+  const family = str(value.family);
+  if (layout_id === null || name === null || family === null || !Array.isArray(value.columns)) return null;
+  const columns: { field_id: string; header: string }[] = [];
+  for (const column of value.columns) {
+    if (!isRecord(column)) return null;
+    const field_id = str(column.field_id);
+    const header = str(column.header);
+    if (field_id === null || header === null) return null;
+    columns.push(Object.freeze({ field_id, header }));
+  }
+  return Object.freeze({ layout_id, name, family, columns: Object.freeze(columns) });
+}
+
+/**
+ * ``listing.graphics``. Absent means the deployment mounts no layout register, which the tab paints as an
+ * empty group; present-but-wrong is refused so the operator is never offered a layout the site could not
+ * publish (Help printed p.3 of 5 assigns only what the dialog shows).
+ */
+function parseGraphics(value: unknown): WebsiteGraphics | null | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (!isRecord(value)) return null;
+  const contract = str(value.contract_version);
+  const privilege = str(value.privilege);
+  const families = parseStringList(value.families);
+  if (contract === null || privilege === null || families === null) return null;
+  if (!Array.isArray(value.activity) || !Array.isArray(value.tracking)) return null;
+  const painted = (rows: readonly unknown[]): readonly WebsiteLayoutOption[] | null => {
+    const out: WebsiteLayoutOption[] = [];
+    for (const row of rows) {
+      const parsed = parseLayoutOption(row);
+      if (parsed === null) return null;
+      out.push(parsed);
+    }
+    return Object.freeze(out);
+  };
+  const activity = painted(value.activity);
+  const tracking = painted(value.tracking);
+  if (activity === null || tracking === null) return null;
+  return Object.freeze({ contract_version: contract, privilege, families, activity, tracking });
+}
+
 function parseListing(value: unknown): WebsiteListing | null {
   if (!isRecord(value)) return null;
   const contract = str(value.contract_version);
@@ -422,6 +559,8 @@ function parseListing(value: unknown): WebsiteListing | null {
   const topics = parseTopics(value.topics);
   const fonts = parseStringList(value.fonts);
   const limits = parseLimits(value.limits);
+  const graphics = parseGraphics(value.graphics);
+  if (graphics === null) return null;
   if (privilege === null || topics === null || fonts === null || limits === null) return null;
   if (!Array.isArray(value.websites) || !Array.isArray(value.schemes)) return null;
   const websites: WebsiteSummary[] = [];
@@ -444,6 +583,7 @@ function parseListing(value: unknown): WebsiteListing | null {
     topics,
     fonts,
     limits,
+    ...(graphics === undefined ? {} : { graphics }),
   };
 }
 

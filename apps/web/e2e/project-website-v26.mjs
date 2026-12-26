@@ -43,6 +43,8 @@ mkdirSync(outDir, { recursive: true });
 const PROJECT = "preview-rps-01";
 const SITE_NAME = "Witness Site";
 const SITE_NAME_EDITED = "Witness Site Edited";
+const GRAPHICS_SITE_NAME = "Riverside Graphics Witness";
+const GRAPHICS_SITE_DIRECTORY = "row79-graphics";
 const SITE_DIRECTORY = "row79-witness-site";
 const SCHEME_NAME = "Witness Scheme";
 
@@ -145,6 +147,23 @@ async function dialogState(page) {
         cells: [...row.querySelectorAll("td")].map((cell) => (cell.textContent || "").replace(/\\s+/g, " ").trim()),
         deleteDisabled: Boolean(row.querySelector("[data-pw-delete-scheme]")?.disabled),
       })),
+      graphics: (() => {
+        const group = dialog.querySelector("[data-pw-graphics]");
+        if (!group) return null;
+        const tick = group.querySelector('[data-pw-flag="include_graphics"]');
+        return {
+          legend: (group.querySelector("legend")?.textContent || "").replace(/\s+/g, " ").trim(),
+          include: Boolean(tick?.checked),
+          tickDisabled: Boolean(tick?.disabled),
+          boxes: [...group.querySelectorAll("[data-pw-layout]")].map((box) => ({
+            id: box.dataset.pwLayout,
+            checked: Boolean(box.checked),
+            disabled: Boolean(box.disabled),
+          })),
+          empty: [...group.querySelectorAll("[data-pw-graphics-empty]")].map((node) => node.dataset.pwGraphicsEmpty),
+          note: (group.querySelector("[data-pw-graphics-note]")?.textContent || "").replace(/\s+/g, " ").trim(),
+        };
+      })(),
       publishDisabled: Boolean(dialog.querySelector('[data-pw-action="publish"]')?.disabled),
       readOnly: Boolean(dialog.querySelector("[data-pw-read-only]")),
     };
@@ -261,14 +280,28 @@ async function main() {
       assert(state?.present, "the publisher dialog did not open");
       assert(state.heading === "Project Web Site Publisher", `dialog heading is ${JSON.stringify(state.heading)}`);
       assert(state.privilege === "p6-project-website.v1 · project.publish_project_website", `privilege line is ${JSON.stringify(state.privilege)}`);
-      assert(state.divergence.includes("Graphics and Reports"), `divergence note is ${JSON.stringify(state.divergence)}`);
+      // The note may still disclose what is NOT built, but it can no longer claim the Graphics tab is
+      // missing: printed p. 3 of 5 makes it part of the procedure this dialog now runs.
+      assert(!state.divergence.includes("Graphics and Reports"), `divergence note still claims the Graphics gap: ${JSON.stringify(state.divergence)}`);
+      assert(state.divergence.includes("Reports tab and per-element scheme editing are not built"), `divergence note is ${JSON.stringify(state.divergence)}`);
+      const openedGraphics = state.graphics;
+      assert(openedGraphics, "the publisher dialog carries no Graphics group");
+      assert(openedGraphics.legend === "Graphics", `graphics legend is ${JSON.stringify(openedGraphics.legend)}`);
+      assert(openedGraphics.include === false, "the Graphics tab arrived switched on");
+      assert(openedGraphics.boxes.length > 0, `no layout was offered to assign: ${JSON.stringify(openedGraphics)}`);
+      assert(openedGraphics.boxes.every((box) => box.disabled), "layout boxes are live before the tab is switched on");
       assert(state.readOnly === false, "the admin persona is refused the publisher privilege");
       assert(state.publishDisabled === false, "Publish is disabled for the admin persona");
       const defaultScheme = state.schemes.find((scheme) => scheme.id === "default");
       assert(defaultScheme, `no Default scheme is listed: ${JSON.stringify(state.schemes.map((s) => s.id))}`);
       assert(defaultScheme.deleteDisabled, "the built-in Default scheme's Delete button is enabled");
       await capture(page, "01-publisher-dialog");
-      return { heading: state.heading, privilege: state.privilege, schemes: state.schemes.map((s) => s.id) };
+      return {
+        heading: state.heading,
+        privilege: state.privilege,
+        schemes: state.schemes.map((s) => s.id),
+        graphicsOffered: openedGraphics.boxes.length,
+      };
     });
 
     await scenario("02", "Publish renders a static site that is listed and fetched back from its own route", async () => {
@@ -382,7 +415,74 @@ async function main() {
       return { remainingWebsites: (readBack.body?.websites ?? []).length, deletedFileStatus: file.status };
     });
 
-    await scenario("06", "Close dismisses the dialog and the run recorded no page or server faults", async () => {
+
+    await scenario("06", "Graphics tab assigns the project's layouts and the site serves their report pages", async () => {
+      const before = await dialogState(page);
+      assert(before.graphics, "the publisher dialog carries no Graphics group");
+      await clickAction(page, '[data-pw-flag="include_graphics"]');
+      const switched = await dialogState(page);
+      assert(switched.graphics.include === true, "the Include in project web site tick did not stick");
+      const offered = switched.graphics.boxes.filter((box) => !box.disabled);
+      assert(offered.length > 0, `the boxes stayed disabled after the tick: ${JSON.stringify(switched.graphics.boxes)}`);
+      const chosen = offered.slice(0, 2).map((box) => box.id);
+      for (const layoutId of chosen) await clickAction(page, `[data-pw-layout="${layoutId}"]`);
+      const assigned = await dialogState(page);
+      const checked = assigned.graphics.boxes.filter((box) => box.checked).map((box) => box.id).sort();
+      assert(checked.join(",") === [...chosen].sort().join(","), `assigned boxes are ${JSON.stringify(assigned.graphics.boxes)}`);
+
+      await setTextField(page, '[data-pw-field="name"]', GRAPHICS_SITE_NAME);
+      await setTextField(page, '[data-pw-field="directory"]', GRAPHICS_SITE_DIRECTORY);
+      await clickAction(page, '[data-pw-action="publish"]');
+      const notice = await waitForNotice(page, (state) => state.noticeState === "ok" && state.notice.startsWith("Published"), "graphics publish notice");
+      const row = notice.sites.find((entry) => entry.cells[0] === GRAPHICS_SITE_NAME);
+      assert(row, `the graphics site is not listed: ${JSON.stringify(notice.sites)}`);
+      const pages = Number(row.cells[5]);
+      assert(Number.isFinite(pages) && pages > 8, `a graphics site published ${row.cells[5]} pages, the plain count`);
+      assert(row.openHref, "the graphics site has no Open link");
+
+      const group = await fetchResource(page, row.openHref.replace("index.html", "graphics/index.html"));
+      assert(group.status === 200, `graphics/index.html answered ${group.status}`);
+      assert(group.text.includes("graphical reports"), `graphics index is ${JSON.stringify(group.text.slice(0, 400))}`);
+      const report = await fetchResource(page, row.openHref.replace("index.html", "graphics/1.html"));
+      assert(report.status === 200, `graphics/1.html answered ${report.status}`);
+      assert(report.text.includes("layout over"), `the report page carries no layout provenance: ${JSON.stringify(report.text.slice(0, 400))}`);
+      const index = await fetchResource(page, row.openHref);
+      assert(index.status === 200 && index.text.includes('href="graphics/index.html"'), "the site index does not reach the Graphics group");
+
+      const readBack = await listing(page);
+      const record = readBack.body?.websites?.find((entry) => entry.website_id === row.id);
+      assert(record?.include_graphics === true, `the stored row is ${JSON.stringify(record?.include_graphics)}`);
+      assert([...(record?.activity_layouts ?? []), ...(record?.tracking_layouts ?? [])].sort().join(",") === checked.join(","),
+        `the stored assignment is ${JSON.stringify([record?.activity_layouts, record?.tracking_layouts])}`);
+
+      // Un-marking the printed checkbox (p. 85) puts the boxes away again, and a republish without them
+      // returns the site to the plain file set rather than refusing the click.
+      await clickAction(page, `[data-pw-edit-site="${row.id}"]`);
+      await sleep(500);
+      const editing = await dialogState(page);
+      assert(editing.graphics.include === true && editing.graphics.boxes.filter((box) => box.checked).length === checked.length,
+        `Edit did not restore the stored assignment: ${JSON.stringify(editing.graphics)}`);
+      await clickAction(page, '[data-pw-flag="include_graphics"]');
+      const cleared = await dialogState(page);
+      assert(cleared.graphics.include === false && cleared.graphics.boxes.every((box) => box.disabled && !box.checked),
+        `clearing the tick left the assignment live: ${JSON.stringify(cleared.graphics)}`);
+      await clickAction(page, '[data-pw-action="save-edit"]');
+      const saved = await waitForNotice(page, (state) => state.noticeState === "ok" && state.notice.startsWith("Saved"), "graphics-off republish notice");
+      const savedRow = saved.sites.find((entry) => entry.id === row.id);
+      assert(savedRow && Number(savedRow.cells[5]) === 8, `the graphics-free republish served ${savedRow?.cells[5]} pages`);
+      const gone = await fetchResource(page, row.openHref.replace("index.html", "graphics/index.html"));
+      assert(gone.status === 404, `the removed graphics index still answers ${gone.status}`);
+      await capture(page, "06-graphics-tab");
+      return {
+        layoutsOffered: switched.graphics.boxes.length,
+        assigned: checked,
+        pagesWithGraphics: pages,
+        pagesWithoutGraphics: Number(savedRow.cells[5]),
+        graphicsIndexAfterRemoval: gone.status,
+      };
+    });
+
+    await scenario("07", "Close dismisses the dialog and the run recorded no page or server faults", async () => {
       await clickAction(page, '[data-pw-action="close-dialog"]');
       await sleep(600);
       const gone = await page.evaluate(`Boolean(document.querySelector("[data-project-website-dialog]"))`);

@@ -167,11 +167,13 @@ from construction_pm.global_change_definition_persistence import (
 from construction_pm.http.global_change_definition_routes import (
     GlobalChangeDefinitionHttpRoutes,
 )
+from construction_pm.tracking_layout import LAYOUT_KINDS
 from construction_pm.tracking_layout_api import TrackingLayoutService
 from construction_pm.tracking_layout_persistence import (
     PostgresTrackingLayoutStore,
     SQLiteTrackingLayoutStore,
 )
+from construction_pm.p6_layout_defaults import default_activity_columns
 from construction_pm.http.tracking_layout_routes import TrackingLayoutHttpRoutes
 from construction_pm.http.project_remote_exchange_routes import RemoteExchangeHttpRoutes
 from construction_pm.leveling_log_api import LevelingLogService
@@ -248,6 +250,8 @@ from construction_pm.http.project_website_routes import ProjectWebsiteHttpRoutes
 from construction_pm.project_website import (
     ProjectWebsiteService,
     WebsiteActivity,
+    WebsiteLayout,
+    WebsiteLayouts,
     WebsiteDocument,
     WebsiteIssue,
     WebsiteResource,
@@ -1500,6 +1504,86 @@ def compose_tracking_read_api(
     )
 
 
+class _ComposedWebsiteLayouts:
+    """Resolves the Graphics tab's two layout families from the stores the deployment has.
+
+    Help printed p. 3 of 5 assigns "which activity or tracking layouts to include as graphical reports
+    in the Web site", and printed p. 85 of 187 stores the decision on each layout as "Include in project
+    web site". A tracking layout is a stored document, so it arrives through the register's own
+    visibility-scoped list: a layout shared with nobody shows the site's publisher only what that
+    publisher may see. An activity layout is a layout definition, and the deployment composes the
+    repository elsewhere (``deployment/production_runtime.py``), so this source accepts one and falls
+    back to the canonical Activity Table column set that ``p6_layout_defaults`` documents as the layout
+    the window starts from.
+
+    Only visible columns are carried, in the layout's own order: a column the operator hid is not part
+    of the report they assigned.
+    """
+
+    def __init__(self, *, tracking_store: Any = None, layout_repository: Any = None) -> None:
+        self._tracking_store = tracking_store
+        self._layout_repository = layout_repository
+
+    @staticmethod
+    def _columns(columns: Any) -> tuple[tuple[str, str], ...]:
+        return tuple(
+            (str(column.field_id), str(getattr(column, "label", "") or ""))
+            for column in columns or ()
+            if getattr(column, "visible", True)
+        )
+
+    def _activity_layout(self, context: Any, layout_scope: str, view_id: str) -> WebsiteLayout | None:
+        if self._layout_repository is None:
+            return None
+        scope = BackendScope(context.tenant_id, context.project_id, context.revision)
+        stored = self._layout_repository.get(scope, layout_scope, view_id)
+        if stored is None or not getattr(stored, "columns", ()):
+            return None
+        return WebsiteLayout(
+            layout_id=f"activity:{layout_scope}:{view_id}",
+            name=f"Activity Table ({layout_scope})",
+            family="activity",
+            columns=self._columns(stored.columns),
+        )
+
+    def __call__(self, context: Any, auth_context: Any) -> WebsiteLayouts:
+        actor = str(getattr(auth_context, "user_id", "") or getattr(context, "user_id", "") or "")
+        activity: list[WebsiteLayout] = []
+        for layout_scope in ("project", "user", "global"):
+            found = self._activity_layout(context, layout_scope, "activity")
+            if found is not None:
+                activity.append(found)
+                break
+        if not activity:
+            activity.append(
+                WebsiteLayout(
+                    layout_id="activity:default",
+                    name="Activity Table (default)",
+                    family="activity",
+                    columns=self._columns(default_activity_columns()),
+                )
+            )
+        tracking: list[WebsiteLayout] = []
+        if self._tracking_store is not None and actor:
+            for kind in LAYOUT_KINDS:
+                for row in self._tracking_store.list_visible(
+                    tenant_id=context.tenant_id,
+                    project_id=context.project_id,
+                    actor_user_id=actor,
+                    kind=kind,
+                ):
+                    pane = row.top if getattr(row.top, "visible", True) else row.bottom
+                    tracking.append(
+                        WebsiteLayout(
+                            layout_id=f"tracking:{row.layout_id}",
+                            name=str(row.name),
+                            family="tracking",
+                            columns=self._columns(getattr(pane, "columns", ())),
+                        )
+                    )
+        return WebsiteLayouts(activity=tuple(activity), tracking=tuple(tracking))
+
+
 def _build_project_website_routes(
     *,
     activities: ActivityMasterRepository | None,
@@ -1513,6 +1597,7 @@ def _build_project_website_routes(
     role_repository: P6RoleRepository | None = None,
     document_api: DocumentAPI | None = None,
     issue_api: P6IssueAPI | None = None,
+    layout_repository: Any = None,
 ) -> ProjectWebsiteHttpRoutes | None:
     """Mount Tools ▸ Publish ▸ Project Web Site on the store and snapshot source the deployment has.
 
@@ -1529,6 +1614,16 @@ def _build_project_website_routes(
     if backend is None:
         return None
     engine, connection = backend
+    # The Graphics tab reads the tracking layouts the same register the tracking-layout family writes,
+    # constructed exactly as _build_tracking_layout_routes builds it: the SQLite branch initializes
+    # because boot stays DDL-free, the PostgreSQL branch relies on migration step 49's relations.
+    if engine == "sqlite":
+        layout_store: SQLiteTrackingLayoutStore | PostgresTrackingLayoutStore = (
+            SQLiteTrackingLayoutStore(connection)  # type: ignore[arg-type]
+        )
+        layout_store.initialize()
+    else:
+        layout_store = PostgresTrackingLayoutStore(connection)
     register: Any
     if engine == "sqlite":
         register = SqliteProjectWebsiteRegister(connection)  # type: ignore[arg-type]
@@ -1546,6 +1641,10 @@ def _build_project_website_routes(
                 issues=issue_api,
             ),
             clock=None if clock is None else clock.now,
+            layout_source=_ComposedWebsiteLayouts(
+                tracking_store=layout_store,
+                layout_repository=layout_repository,
+            ),
         ),
         sessions=lifecycle_api,
         administration_api=administration_api,

@@ -140,3 +140,26 @@ def test_deployment_builds_stage_the_enterprise_and_workbench_documents() -> Non
     )
     for name in ("enterprise.html", "ai-workbench.html", "ai-workbench.css"):
         assert f'"{name}"' in pages_build
+
+
+def test_pages_artifact_rewrites_both_stylesheets_for_the_app_copy() -> None:
+    """``app/index.html`` is a copy of the landing document one level deeper.
+
+    The landing page links both stylesheets relatively, so an unrewritten copy
+    asks for ``app/styles.css`` and ``app/cubi-identity-visual.css``, neither of
+    which ships, and the artifact validator reports a broken link. The CI leg
+    sets ``CUBI_WORKSPACE_URL`` and replaces that copy with a redirect stub,
+    which hides the defect; the shape that is actually served is the stub-free
+    copy, so the rewrite chain itself is pinned here.
+    """
+    pages_build = (ROOT / "apps" / "web" / "scripts" / "assemble-pages-site.mjs").read_text(
+        encoding="utf-8"
+    )
+    assert '.replaceAll("./styles.css", "../styles.css")' in pages_build
+    assert (
+        '.replaceAll("./cubi-identity-visual.css", "../cubi-identity-visual.css")'
+        in pages_build
+    )
+
+    landing = (ROOT / "apps" / "web" / "index.html").read_text(encoding="utf-8")
+    assert '<link rel="stylesheet" href="./cubi-identity-visual.css" />' in landing
