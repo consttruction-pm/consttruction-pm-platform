@@ -1,11 +1,11 @@
 {
-  "captured_at": "2026-12-26T00:10:53.112Z",
+  "captured_at": "2026-12-26T01:59:13.819Z",
   "register": "docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv",
-  "rows": 140,
+  "rows": 141,
   "kinds": {
     "resolvable": 20,
     "phrase-only": 22,
-    "ci": 98
+    "ci": 99
   },
   "phrase_only_specs": [
     "activity-add-edit-v26",
