@@ -462,7 +462,12 @@ def test_workbench_screen_reads_the_bound_routes_and_prints_only_served_values()
         "============================== Engineering", 1
     )[0]
     printed = re.sub(r"/\*.*?\*/", "", screen, flags=re.S)
-    work = resolver.split("============================== workbench binding", 1)[1]
+    # The workbench block only: the shell's actor section lives below it and is censused in
+    # ``test_shell_chip_paints_the_served_actor_and_holds_no_invented_person``, so the chip's two
+    # GETs are not counted as reads this screen makes.
+    work = resolver.split("============================== workbench binding", 1)[1].split(
+        "============================== the shell's actor", 1
+    )[0]
     work_printed = re.sub(r"/\*.*?\*/", "", work, flags=re.S)
     app = (ROOT / "apps" / "web" / "identity" / "assets" / "js" / "app.js").read_text(
         encoding="utf-8"
@@ -958,7 +963,13 @@ def test_served_witness_reads_the_workbench_sections_it_claims() -> None:
     assert "Page.addScriptToEvaluateOnNewDocument" in journey
     assert "Page.removeScriptToEvaluateOnNewDocument" in journey
     assert "loadWrites.length === 0" in journey
-    assert "loadPaths.every(isAllowedRead)" in journey
+    # The shell's chip read is split off before either census runs, and the split rather than a widened
+    # allowlist is what keeps the ban closed: pinned both ways, so an edit that admits the catalogue
+    # route into ``readAllowed`` or that drops ``screenReadsOnly`` fails here instead of in CI.
+    assert "const screenPaths = screenReadsOnly(loadPaths);" in journey
+    assert "screenPaths.every(isAllowedRead)" in journey
+    allowlist = journey.split("const readAllowed = [", 1)[1].split("];", 1)[0]
+    assert "enterprise" not in allowlist, "a screen allowlist may not admit the shell's catalogue read"
     # The leg itself sends nothing: every request it compares is one the document made.
     assert 'method: "POST"' not in journey, "the workbench leg may not write through the platform"
     # Comparison is on served strings, so a rounded or authored figure cannot pass as the read.
@@ -1031,4 +1042,95 @@ def test_no_existing_document_references_the_identity_family() -> None:
         encoding="utf-8"
     )
     assert "--cp-" not in identity_sheet
+
+
+def test_shell_chip_paints_the_served_actor_and_holds_no_invented_person() -> None:
+    """The account chip in the shell chrome is bound to the session, not authored.
+
+    Measured on the composed runtime: ``GET /api/session`` answers ``user_id``, ``tenant_id``,
+    ``roles`` and ``expires_at`` and no display name
+    (``construction_pm/http/project_lifecycle_routes.py:1988``), while the name the platform keeps
+    for a user is the enterprise catalogue's ``display_name``, seeded as ``display_name or user_id``
+    (``construction_pm/enterprise_workbench_http.py:264``). The chip repeats that same fallback, so
+    the prototype's person has no route left to be painted through: the document carries empty
+    slots, the read carries two GETs, and every printed member is one of those two answers.
+    """
+    document = (ROOT / "apps" / "web" / "identity.html").read_text(encoding="utf-8")
+    chip = document.split('<button class="user-chip"', 1)[1].split("</button>", 1)[0]
+    for slot in ('data-actor="initials"', 'data-actor="name"', 'data-actor="role"'):
+        assert slot in chip, slot
+    # An empty avatar is the unresolved state; a two-letter monogram is a claim about a person.
+    assert 'data-actor="initials"></span>' in chip
+    for invented in ("Sara Ahmadi", "Project Controls", "CUBI EMEA"):
+        assert invented not in document, invented
+
+    app = (ROOT / "apps" / "web" / "identity" / "assets" / "js" / "app.js").read_text(
+        encoding="utf-8"
+    )
+    topbar = app.split("============================== Topbar controls", 1)[1].split(
+        "============================== Boot", 1
+    )[0]
+    printed = re.sub(r"/\*.*?\*/", "", topbar, flags=re.S)
+    for invented in ("Sara Ahmadi", "Project Controls", "CUBI EMEA", "ai.role", "preparedBy"):
+        assert invented not in printed, invented
+    # Every member the sheet prints is one the actor read returned, and the sheet reads the same
+    # object the chip paints, so the two can never name different people.
+    assert "identityActorState()" in printed
+    for served in ("actor.userId", "actor.tenantId", "actor.roles", "actor.displayName"):
+        assert served in printed, served
+    # The chip is an account surface, so it no longer borrows the sample project as its own.
+    assert "project.id" not in printed
+    boot = app.split("============================== Boot", 1)[1]
+    assert "loadIdentityActor().then(paintActorChip)" in boot
+    assert "function paintActorChip()" in app
+    assert 'chip.dataset.actorStatus = actor.status' in app
+
+    resolver = (ROOT / "apps" / "web" / "identity" / "assets" / "js" / "source.js").read_text(
+        encoding="utf-8"
+    )
+    block = resolver.split("the shell's actor", 1)[1]
+    flat = " ".join(block.split())
+    # Two reads, both already mounted, and neither of them a write.
+    assert 'readJson("/api/session")' in flat
+    assert 'readJson("/api/enterprise/users", { limit: 200 })' in flat
+    assert block.count("readJson(") == 2
+    assert "postJson" not in block
+    assert '"cubi-enterprise-users.v1"' in flat
+    # The fallback is the platform's own, and it is stated rather than hidden.
+    assert '"session-user-id"' in flat
+    assert '"enterprise-users"' in flat
+    assert '"ACTOR_NOT_IN_CATALOGUE"' in flat
+    assert '"CONTRACT_MISMATCH"' in flat
+    # Initials render a stored name; an identifier never becomes a monogram.
+    assert 'initials: stored ? initialsOf(stored) : ""' in flat
+    # A session that refuses blocks the chip instead of dressing it in a placeholder identity.
+    assert 'status: "blocked"' in flat
+
+    i18n = (ROOT / "apps" / "web" / "identity" / "assets" / "js" / "i18n.js").read_text(
+        encoding="utf-8"
+    )
+    bundles = i18n.split("export function t(", 1)[0]
+    en, fa = bundles.split("  fa: {", 1)
+    en = en.split("  en: {", 1)[1]
+    for key in ("common.account", "common.tenant", "common.roles", "common.identityNote"):
+        assert en.count(f'"{key}"') == 1, key
+        assert fa.count(f'"{key}"') == 1, key
+    # The assistant's role was the human's role on this sheet; with the binding it has no entry
+    # to fall back on in either language.
+    assert '"ai.role"' not in bundles
+
+    # And the served witness carries the shell: every per-screen read census splits this one GET out
+    # rather than admitting it, and the Enterprise leg witnesses the painted chip itself, so the split
+    # is paid for and the shell has a CI carriage beside its locally-run harness.
+    witness = (ROOT / "apps" / "web" / "e2e" / "preview-e2e.mjs").read_text(encoding="utf-8")
+    assert "const SHELL_ACTOR_PATH = /^\\/api\\/enterprise\\/users$/;" in witness
+    assert witness.count("screenReadsOnly(") >= 5, witness.count("screenReadsOnly(")
+    enterprise = witness.split("async function runIdentityEnterpriseJourney", 1)[1].split(
+        "async function runIdentityScenarioJourney", 1
+    )[0]
+    assert 'chip.name === chip.served.display_name' in enterprise
+    assert 'chip.role === chip.served.roles.join(" · ")' in enterprise
+    assert "identity shell chip paints the actor the two routes named" in enterprise
+    for invented in ("Sara Ahmadi", "Project Controls Lead", "CUBI EMEA", "NWX-2"):
+        assert invented in enterprise, invented
 

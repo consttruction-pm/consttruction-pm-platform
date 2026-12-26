@@ -1861,6 +1861,22 @@ async function runEnterpriseJourney(page, baseUrl) {
 }
 
 /**
+ * The identity shell's actor chip is the one identity surface that belongs to the document chrome
+ * rather than to an environment: on every identity load it reads `/api/session` and then
+ * `/api/enterprise/users` (map item 16). Resource timing cannot tell a chrome read from a screen
+ * read, so a per-screen census that charged the chip its own route would fail a bound screen for
+ * something the shell did. Each census below therefore splits that one path out instead of widening
+ * a screen's allowlist — a screen that reached the people catalogue for itself would still trip its
+ * own ban — and the two places that count reads rather than list them count them the same split way,
+ * so a chip read that lands late cannot make a "this control issued no read" assertion flaky. The
+ * carved-out read is not dropped: the Enterprise leg witnesses the chip it comes from, painted and
+ * equal to the shipped resolver's own state, which is what carries the shell in CI.
+ */
+const SHELL_ACTOR_PATH = /^\/api\/enterprise\/users$/;
+const isShellActorRead = (path) => SHELL_ACTOR_PATH.test(String(path).split("?")[0]);
+const screenReadsOnly = (paths) => (paths ?? []).filter((path) => !isShellActorRead(path));
+
+/**
  * Identity Enterprise environment journey (stage 2 — the real data binding).
  *
  * The identity document is opened on a served runtime and every claim is compared
@@ -1869,9 +1885,10 @@ async function runEnterpriseJourney(page, baseUrl) {
  * is a project the register released and no labelled-sample row survives on it; a
  * refusal keeps the server's own code and offers retry only when the server said
  * retryable; the group control re-scopes without issuing a read; the environment the
- * binding reached last states its live read in this same build and session; and the
- * document loads nothing of the Engineering bundle or sheet. The last step is the real
- * exit into /app.
+ * binding reached last states its live read in this same build and session; the shell's
+ * actor chip paints the actor the two mounted routes named, which is what the read split
+ * above pays for; and the document loads nothing of the Engineering bundle or sheet. The
+ * last step is the real exit into /app.
  */
 async function runIdentityEnterpriseJourney(page, baseUrl) {
   const exceptionMark = EXCEPTIONS.length;
@@ -2036,10 +2053,90 @@ async function runIdentityEnterpriseJourney(page, baseUrl) {
     retry_controls: retryMatch.controls,
   });
 
+  /* The split above takes the chip's catalogue read off every screen's census, so the shell has to pay
+     for that split here: the chip is witnessed on this same served document, against the two routes it
+     reads, through the resolver the document ships. `apps/web/e2e/identity-actor-chip.mjs` carries the
+     eleven-scenario version including the refusal shapes this preview never answers; this is the CI
+     carriage of the painted surface, and it is a three-way equality — the route's JSON, the shipped
+     resolver's state, and the text standing in the DOM. */
+  await page.waitFor(
+    `(() => { const chip = document.querySelector("#user-chip");
+      return chip && chip.dataset.actorStatus === "ready"; })()`,
+    "the shell's actor chip has painted the served actor",
+    30000,
+  );
+  const chip = await page.evaluate(`(async () => {
+    const card = document.querySelector("#user-chip");
+    const slot = (which) => card.querySelector('[data-actor="' + which + '"]')?.textContent?.trim() ?? null;
+    let state = null;
+    let importError = null;
+    try {
+      state = (await import("/identity/assets/js/source.js")).identityActorState();
+    } catch (error) {
+      importError = String(error?.message ?? error);
+    }
+    const get = (path, params) => fetch(path + (params ? "?" + new URLSearchParams(params) : ""), {
+      credentials: "same-origin", headers: { Accept: "application/json" }, cache: "no-store",
+    }).then((response) => response.json());
+    const [session, users] = await Promise.all([get("/api/session"), get("/api/enterprise/users", { limit: "200" })]);
+    const row = (users.items ?? []).find((item) => String(item?.user_id) === String(session.user_id)) ?? null;
+    const stored = row && String(row.display_name ?? "").trim() ? String(row.display_name).trim() : null;
+    return {
+      status: card.dataset.actorStatus,
+      name: slot("name"),
+      role: slot("role"),
+      initials: slot("initials"),
+      aria: card.getAttribute("aria-label"),
+      topbar_text: (document.querySelector(".topbar") ?? document.body).textContent.replace(/\\s+/g, " "),
+      import_error: importError,
+      resolver: state,
+      served: {
+        user_id: session.user_id ?? null,
+        roles: (session.roles ?? []).map(String),
+        contract: users.contract_version ?? null,
+        display_name: stored,
+      },
+    };
+  })()`, { awaitPromise: true });
+  assert(chip.import_error === null, "the identity document must ship the actor resolver it paints from: " + chip.import_error);
+  assert(chip.status === "ready", "the chip may only be censused once an answered load painted it: " + chip.status);
+  assert(
+    chip.served.contract === "cubi-enterprise-users.v1" && chip.served.display_name !== null,
+    "the people catalogue must answer with the name it stores for this actor: " + JSON.stringify(chip.served),
+  );
+  assert(
+    chip.name === chip.served.display_name && chip.aria === chip.served.display_name,
+    "the painted name is the catalogue's own, in the slot and in the label: " +
+      JSON.stringify({ painted: chip.name, label: chip.aria, served: chip.served.display_name }),
+  );
+  assert(
+    chip.role === chip.served.roles.join(" · "),
+    "the painted role line is the session's own roles: " + JSON.stringify({ painted: chip.role, served: chip.served.roles }),
+  );
+  assert(
+    chip.resolver?.displayName === chip.name &&
+      JSON.stringify(chip.resolver?.roles) === JSON.stringify(chip.served.roles) &&
+      chip.resolver?.nameSource === "enterprise-users" &&
+      chip.resolver?.code === null,
+    "the painted chip equals the shipped resolver's state: " + JSON.stringify(chip.resolver),
+  );
+  assert(
+    ["Sara Ahmadi", "Project Controls Lead", "CUBI EMEA", "NWX-2"].every((token) => !chip.topbar_text.includes(token)),
+    "no authored person, role, tenant or sample project survives in the shell chrome: " + chip.topbar_text.slice(0, 240),
+  );
+  record("identity shell chip paints the actor the two routes named", {
+    name: chip.name,
+    role: chip.role,
+    initials: chip.initials,
+    name_source: chip.resolver?.nameSource,
+  });
+
   // The group control is a real re-scope: the row set changes to a subset of the same
-  // register, and the number of /api resources on the page must not grow.
+  // register, and the number of /api resources on the page must not grow. The shell's chip read
+  // is left out of both counts, so the delta is the screen's alone and a chip answer that arrives
+  // between the two snapshots cannot be read as the select issuing a request.
   const apiReadsBefore = await page.evaluate(
-    `performance.getEntriesByType("resource").filter((entry) => entry.name.includes("/api/")).length`,
+    `performance.getEntriesByType("resource").filter((entry) => entry.name.includes("/api/") && !/\\/api\\/enterprise\\/users/.test(entry.name)).length`,
   );
   const secondGroup = observed.group_options.filter((key) => key && key !== "all")[0] ?? null;
   if (secondGroup && observed.group_disabled === false) {
@@ -2053,7 +2150,7 @@ async function runIdentityEnterpriseJourney(page, baseUrl) {
       const rows = Array.from(document.querySelectorAll('#view tr[data-action="open-live-project"]'));
       return {
         codes: rows.map((row) => row.getAttribute("data-code")),
-        api_reads: performance.getEntriesByType("resource").filter((entry) => entry.name.includes("/api/")).length,
+        api_reads: performance.getEntriesByType("resource").filter((entry) => entry.name.includes("/api/") && !/\\/api\\/enterprise\\/users/.test(entry.name)).length,
         note: document.querySelector("#view .context-note")?.textContent ?? "",
       };
     })()`);
@@ -2460,8 +2557,10 @@ async function runIdentityScenarioJourney(page, baseUrl) {
     api_reads: observed.api_reads,
   });
 
-  // Reads stay inside the scenario family plus the bridge's own session/register reads.
-  const outside = observed.api_reads.filter((path) => !/^\/api\/(session|projects$|projects\/[^/]+\/scenario|scenario\/source-links)/.test(path));
+  // Reads stay inside the scenario family plus the bridge's own session/register reads; the shell's
+  // chip read of the people catalogue is split out above, not admitted, and the Enterprise leg
+  // witnesses that chip itself.
+  const outside = screenReadsOnly(observed.api_reads).filter((path) => !/^\/api\/(session|projects$|projects\/[^/]+\/scenario|scenario\/source-links)/.test(path));
   assert(
     outside.length === 0,
     "the bound scenario screen may read nothing outside the scenario service: " + JSON.stringify(outside),
@@ -3071,7 +3170,7 @@ async function runIdentityReportsJourney(page, baseUrl) {
     /^\/api\/projects\/[^/]+\/p6\/(baselines|financial-periods|wbs|expenses|activity-period-actuals|earned-value|earned-value\/periods)$/,
     /^\/api\/projects\/[^/]+\/reports(\/catalogue)?$/,
   ];
-  const outside = painted.api_reads.filter((path) => {
+  const outside = screenReadsOnly(painted.api_reads).filter((path) => {
     const clean = path.split("?")[0];
     return !readAllowed.some((pattern) => pattern.test(clean));
   });
@@ -3833,7 +3932,7 @@ async function runIdentityAssistantJourney(page, baseUrl) {
     /^\/api\/projects\/[^/]+\/ai\/assistant\/turn$/,
     /^\/api\/projects\/[^/]+\/ai\/actions\/proposals$/,
   ];
-  const outside = painted.api_reads.filter((path) => {
+  const outside = screenReadsOnly(painted.api_reads).filter((path) => {
     const clean = path.split("?")[0];
     return !readAllowed.some((pattern) => pattern.test(clean));
   });
@@ -4358,11 +4457,12 @@ async function runIdentityWorkbenchJourney(page, baseUrl) {
   await page.cdp.send("Page.removeScriptToEvaluateOnNewDocument", { identifier: wbCounter.identifier });
   const loadWrites = loadCalls.filter((call) => call.method !== "GET");
   const loadPaths = [...new Set(loadCalls.map((call) => call.url.split("?")[0]))];
+  const screenPaths = screenReadsOnly(loadPaths);
   assert(loadCalls.length > 0, "the call counter saw the workbench document read at all: " + JSON.stringify(loadCalls));
   assert(loadWrites.length === 0, "the bound landing screen issues no write: " + JSON.stringify(loadWrites));
   assert(
-    loadPaths.every(isAllowedRead),
-    "every request the landing document makes is an allowed read: " + JSON.stringify(loadPaths),
+    screenPaths.every(isAllowedRead),
+    "every request the landing document makes is an allowed read: " + JSON.stringify(screenPaths),
   );
   record("identity workbench load is counted by method and holds no write", {
     calls: loadCalls.length,
@@ -4555,7 +4655,7 @@ async function runIdentityWorkbenchJourney(page, baseUrl) {
      every one of the four must actually be there: a screen that painted from a cache would pass the
      ban and fail this. */
   const reads = [...new Set(painted.api_reads)];
-  const outside = reads.filter((path) => !isAllowedRead(path.split("?")[0]));
+  const outside = screenReadsOnly(reads).filter((path) => !isAllowedRead(path.split("?")[0]));
   assert(outside.length === 0, "the bound landing screen may read nothing outside the four routes it prints: " + JSON.stringify(outside));
   for (const pattern of readAllowed) {
     assert(

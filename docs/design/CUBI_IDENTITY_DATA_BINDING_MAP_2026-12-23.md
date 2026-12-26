@@ -130,6 +130,7 @@ deployable contract whose *last* mile is a flag and a provider, not a missing HT
 | area | endpoint | contract_version | measured answer |
 |---|---|---|---|
 | session | `GET /api/session` | — | 200 `{user_id, tenant_id, roles[], expires_at}` |
+| actor name | `GET /api/enterprise/users?limit=200` | `cubi-enterprise-users.v1` | 200 `{contract_version, items[6], next_cursor: null}` — `next_cursor` is a literal `None` in the handler (`enterprise_workbench_http.py:889`) and `limit` is clamped to 1–500 (`:375`), so the chip's one call is the whole catalogue and never a per-user probe. Each item is the stored payload flattened with the record columns (`_row`, `:330-340`): `user_id, display_name, email, roles[], status, demo` plus `tenant_id, kind, record_id, revision, created_at, updated_at, created_by_user_id, deleted_at`. The seeded `display_name` is the route's own `display_name or user_id` (`:264-266`), and on this preview it names the session's actor `Planner` for `preview-planner` |
 | register | `GET /api/projects` | — | 200 `{projects[5]}`; row keys incl. `project_id, name, revision, settings_revision, status, start_date, date_system, business_domain, obs_responsible_manager, checkout_state, default_cost_account_id` |
 | portfolio | `GET /api/session/portfolio` | `cubi-portfolio-selection.v1` | 200 `{portfolios[4]{key,label,project_count,source,project_ids[]}, current, persisted, current_project_count, total_project_count}`; groups are `all` (source `session-project-register`) and `industrial / infrastructure / oil_gas` (source `project.business_domain`) |
 | enterprise records | `GET /api/enterprise/{portfolios,decisions,risks,dashboards,eps}` | `cubi-enterprise-<kind>.v1` | 200 with `items[]` **empty** in the seeded tenant |
@@ -320,30 +321,61 @@ deployable contract whose *last* mile is a flag and a provider, not a missing HT
     (§2), so the witness asserts the served emptiness plus the runtime contract row; the 403
     `AUTHORIZATION_PERMISSION_DENIED` half is carried by `identity-source.test.mjs` against the measured viewer
     body. Neither half is asserted as both.
-16. **Two authored strings carry the name, and stage 5 changed which of them is still rendered.** The shell's
-    user chip opens a dialog titled "Sara Ahmadi" with the subtitle "Project Controls Lead · CUBI EMEA"
-    (`apps/web/identity/assets/js/app.js:3187-3188`), and no route answers a display name for it: `/api/session`
-    states `{user_id, tenant_id, roles[], expires_at}`, so replacing the chip's text with the served `user_id`
-    would be a different claim about a different surface — the chip belongs to all five environments, not to one
-    stage's screen. The other string is dead copy rather than a bound read now that the Workbench answers from
-    the platform: `preparedBy: "Sara Ahmadi · Project Controls Lead"` (`data.js:311`) sits inside the sample
-    `reports` object, and no module imports that object any more — measured across `apps/web`, the five files that
-    import from `data.js` are `app.js`, `eng-model.js`, `screens-core.js`, `screens-eng.js` and `source.js`
-    (`calendars.js:82` names the file inside a comment only), and compared against each file's import specifier
-    rather than against the word `reports`, which all five of them use for served report copy: none imports it —
-    while the Reports screen prints the served actor at `screens-other.js:418`
-    (`view.actor.userId` plus its roles). Deleting the string would mean editing the sample module the
-    out-of-scope Engineering screens still read, so it is registered here instead of touched. What keeps the name
-    out of bound work is the ban lists in `tests/test_identity_environment_routing.py`: the Reports slice of
-    `screens-other.js` (ten entries), the AI Assistant slice of the same file (fourteen) and the Workbench slice of
-    `screens-core.js` (thirty) are each refused for those prototype strings once their block comments are
-    stripped. The served Workbench leg refuses twenty-seven strings against the painted document, and the two lists
-    overlap on nineteen: eleven of the source list's entries are things a rendered page never says (`demo-toast`,
-    `4 / 6`, a bare `€`), and eight of the leg's exist only once the document is painted — `Good morning`,
-    `€ 412.8M`, `+2.1%`, `2 at risk`, `Pinned projects`, `Forecast overrun`, `sample set` and `€ 96.4M`. Neither list
-    is a subset of the other, which is why both are kept. The
-    chip lives in `app.js`, outside every one of those slices, which is exactly why it is registered here rather
-    than claimed as clean.
+16. **The chip now says who the platform said, and only the path the preview answers is served-witnessed.**
+    Seven authored values lived in the shell chrome: `SA`, `Sara Ahmadi` and `Project Controls` in the
+    markup (`identity.html:137-144`, now three empty `data-actor` slots plus `data-actor-status`), and
+    four in the account sheet they opened — its title, its `Project Controls Lead · CUBI EMEA` subtitle,
+    a row printing the sample module's project id, and a role row printing `ai.role`, the CUBI AI
+    assistant's own role string worn as a human's (that key is deleted from both bundles; `ai.rolesCol`
+    is a different key and stays). The chip is filled by `paintActorChip` (`app.js:3193-3206`, called at
+    `app.js:3319`) from `identityActorState()`, and the read is `source.js:2328-2414`: the two GETs the
+    environments already mount, the platform's own `display_name or user_id` fallback rather than a name
+    composed in the browser (`enterprise_workbench_http.py:264-266`, seeded through
+    `preview/runtime.py:3417-3428`), initials derived only from a stored name because a `user_id` is a
+    key and not a person, and a field stating which route answered. Measured on a managed preview
+    booted from this tree (`apps/web/e2e/identity-actor-chip.mjs` — 11 scenarios, 58 checks, `ACTOR_CHIP_WITNESS
+    passed`, report `apps/web/e2e/artifacts/identity-actor-chip.json`): `GET /api/session` answered
+    `{user_id: "preview-planner", tenant_id: "cubi-preview-tenant", roles: ["planner"], expires_at}` and
+    carried no `display_name` key at all, which is exactly why the chip cannot stop at the session
+    (`project_lifecycle_routes.py:1988`); `GET /api/enterprise/users?limit=200` answered
+    `cubi-enterprise-users.v1` with 6 items, `next_cursor: null`, and the actor's own row named
+    `display_name "Planner"`. The painted chip was `Planner` / `planner` / `P` with
+    `data-actor-status="ready"`, the shipped module's own state equalled both the DOM and the route, and
+    the opened sheet read Account `preview-planner`, Tenant `cubi-preview-tenant`, Roles `planner` with
+    its hint naming `/api/enterprise/users` — the route that named it. The census after the identity
+    document loaded is 8 `/api/` requests, every one a GET: `/api/session` twice (the bridge's own read
+    and the chip's), the catalogue once with `limit=200`, no per-user probe, zero 4xx/5xx, zero
+    exceptions, zero console errors; a document-wide scan for the four authored strings returned `[]` on
+    the Workbench document whose register offered `CUBI-REF-001`. The Persian sheet paints the same
+    actor — `Account/Tenant/Roles` become `حساب کاربری/سازمان/نقش‌ها` while the three values do not move —
+    and the name stays Latin-script because the catalogue stores one `display_name` seeded from
+    `label_en`: a fact of the platform's data, not a translation this document may supply by inventing a
+    field. Nothing shortens into a placeholder at small widths either: the sheet hides
+    `.user-chip__meta` and keeps the served initial at tablet (`app.css:955-956`) and hides the whole
+    chip at mobile (`app.css:973-975`). What stays registered rather than claimed: the four refusal
+    shapes — the `session-user-id` fallback, `CONTRACT_MISMATCH`, `ACTOR_NOT_IN_CATALOGUE`, and `blocked`
+    on a refused session — are carried by five scripted cases against a transport that answers them
+    (`apps/web/identity-source.test.mjs:1988-2061`), because this preview refuses none of them and no served page
+    has painted them. `data.js:311` keeps its `preparedBy` line for the reason first recorded above: the
+    sample `reports` object no identity module imports is still read by the out-of-scope Engineering
+    screens, and the ban lists in `tests/test_identity_environment_routing.py` keep it out of every bound
+    slice — while its new pin (`:1047`) refuses the shell for any authored person at all. The harness is
+    a file of its own because two identity branches edit `preview-e2e.mjs`'s export block at once, and it
+    sits outside the witness workflow's discovery glob (`tests/test_e2e_harness_register_census.py:100`,
+    `HARNESS_SUFFIX = "-v26.mjs"`), so it is a committed locally-run witness. Its surface now has a CI
+    carriage of its own: the Enterprise leg of `preview-e2e.mjs` (`:2056-2131`) waits for
+    `data-actor-status="ready"` and
+    asserts the same three-way equality — the two routes' JSON, the shipped resolver's state, the text
+    standing in the three slots — beside a `.topbar` scan for the four authored strings. That equality is
+    what the per-screen read censuses had to pay for, and the paying was learned in CI rather than here:
+    the first head's `web` leg failed with `the bound scenario screen may read nothing outside the scenario
+    service: ["/api/enterprise/users?limit=200"]`, because resource timing cannot tell a chrome read from a
+    screen read, so the shell's catalogue GET was being charged to whichever environment was open. Each
+    census now splits that one path out (`screenReadsOnly`, `preview-e2e.mjs:1863-1877`) instead of adding
+    the route to a screen's allowlist — a screen that reached the people catalogue for itself still trips
+    its own ban — and the split is pinned from both sides in
+    `tests/test_identity_environment_routing.py:966-972` and `:1122-1136`, which fail if the split is
+    dropped or if `enterprise` ever appears inside the Workbench leg's `readAllowed`.
 17. **The Workbench proves it prints the session's selection, not that it can change it.**
     `/api/session/portfolio` answers `current`, `persisted`, the two counts and one entry per group with its own
     `source`, and `wb.pulseNote` prints all of it — on the witnessed load `current all · persisted Yes ·
@@ -359,8 +391,8 @@ deployable contract whose *last* mile is a flag and a provider, not a missing HT
     covered, live as well as scripted: that scripted answer carries fifteen open rows, so the view prints four of them
     and states `dueTruncated: true` (`:1828`), and on this runtime the served document is in the same branch —
     15 open rows of 15 for the witnessed project against `WB_DUE_CAP = 4`
-    (`preview-e2e.mjs:4614`), so the due note prints `4 of 15` inside its served sentence and the leg passes only
-    while the painted rows are the route's own first four (`:4662`). `registerTruncated: true` is
+    (`preview-e2e.mjs:4714`), so the due note prints `4 of 15` inside its served sentence and the leg passes only
+    while the painted rows are the route's own first four (`:4762`). `registerTruncated: true` is
     therefore live code with nothing in front of it — the note beside the register prints `count` and `shown` from the
     route either way, so a future over-cap register states its truncation but no run here has ever seen it. It is
     registered rather than claimed as exercised.
@@ -545,7 +577,7 @@ this diff. Each stage's diff against `main` is that stage's work and nothing els
 
 No new harness file is added under `apps/web/e2e/`, because the register census belongs to another line. The fifth
 leg is a function appended to the harness that already exists — `runIdentityWorkbenchJourney`, called at
-`apps/web/e2e/preview-e2e.mjs:6642` from the same identity Chrome profile as the other four and exported beside them —
+`apps/web/e2e/preview-e2e.mjs:6742` from the same identity Chrome profile as the other four and exported beside them —
 and `tests/test_identity_environment_routing.py` pins both halves of that contract, the call site and the export
 line, because a leg no harness can import is a leg nothing counts. The same test pins the leg's two read censuses —
 the path allowlist and the injected method counter — because a leg that silently lost its injection would still
@@ -581,7 +613,7 @@ against 248 and 44 at #2815's landing, the whole delta being this module's 23 �
 witness gives the five spans §3 records.
 
 One local fact is reported rather than edited away. `main()` runs the pre-existing `runEnterpriseJourney` at
-`apps/web/e2e/preview-e2e.mjs:6609`, twenty-one lines before the identity block, and that leg asserts English
+`apps/web/e2e/preview-e2e.mjs:6709`, twenty-one lines before the identity block, and that leg asserts English
 register copy at `:1385`. This host's Chrome answers Persian: a fresh profile started by the harness's own
 `launchChrome()` — which the carried file still gives no `--lang` flag — with no earlier scenario and
 `localStorage["cubi:workspace-locale"]` null, reports `navigator.language === "fa"` (languages `fa, en-US, en`) and
