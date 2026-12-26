@@ -154,6 +154,13 @@ def test_a_verified_row_on_a_drifted_harness_refuses(tmp_path):
         ),
         encoding="utf-8",
     )
+    # The fixture is a single row, so the census is pointed at a phrase-only baseline that describes one row (empty,
+    # because this row books a CI run and the evidence half skips those). Left on the register's committed baseline of
+    # twenty-two, the fixture refuses on `evidence-baseline-stale` - a census fact about the fixture, not the harvest
+    # claim under test. Measured 2026-12-26 in a depth-1 rehearsal clone, where that mismatch was the only refusal left.
+    kinds = tmp_path / "evidence-kinds.json"
+    kinds.write_text(json.dumps({"captured_at": "2026-12-26T00:00:00Z", "phrase_only_specs": []}, indent=2) + "\n",
+                     encoding="utf-8")
     # A depth-1 checkout (actions/checkout's default) cannot open 0051a8f64, so the drift has no subject there. Before
     # HS-027 (row 101b) this case refused in both clone depths, the shallow one on `harvest-claim-unreadable` - which is
     # what turned PR #2847's three legs red over twelve rows whose only offence was that CI holds no history to diff a
@@ -162,7 +169,8 @@ def test_a_verified_row_on_a_drifted_harness_refuses(tmp_path):
     shallow = subprocess.run(
         ["git", "-C", str(REPO), "rev-parse", "--is-shallow-repository"], capture_output=True, text=True
     ).stdout.strip() == "true"
-    proc = run_gate("--check", "--register", str(fixture), "--runs", str(stale_map))
+    proc = run_gate("--check", "--register", str(fixture), "--runs", str(stale_map),
+                    "--evidence-baseline", str(kinds))
     if not shallow:
         assert proc.returncode == 1, proc.stdout + proc.stderr
         refused = [line for line in proc.stdout.splitlines() if line.startswith("  chart-box-v26 ")]
@@ -175,7 +183,7 @@ def test_a_verified_row_on_a_drifted_harness_refuses(tmp_path):
     assert soft and "chart-box-v26" in soft[0], proc.stdout
     assert "0 rows refusing" in proc.stdout, proc.stdout
     strict = run_gate("--check", "--register", str(fixture), "--runs", str(stale_map),
-                      env={"CUBI_GATE_REQUIRE_HISTORY": "1"})
+                      "--evidence-baseline", str(kinds), env={"CUBI_GATE_REQUIRE_HISTORY": "1"})
     assert strict.returncode == 1, strict.stdout + strict.stderr
     refused = [line for line in strict.stdout.splitlines() if line.startswith("  chart-box-v26 ")]
     assert refused and "harvest-claim-unreadable" in refused[0], refused
