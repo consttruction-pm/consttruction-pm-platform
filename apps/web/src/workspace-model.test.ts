@@ -6,6 +6,7 @@ import {
   applyAuthoritativeScheduleFacts,
   applyBaselineDateFacts,
   createWorkspaceState,
+  isSpotlightedActivity,
   selectedActivityIdList,
   selectActivity,
   selectActivityRange,
@@ -16,6 +17,9 @@ import {
   setGanttPanDays,
   setGanttZoom,
   setGanttRelationshipsVisible,
+  setProgressSpotlight,
+  setProgressSpotlightSpan,
+  spotlightWindow,
   setLocale,
   setActivityGroupBy,
   setActivityGroupLevels,
@@ -975,4 +979,109 @@ test("a revision or baseline change replaces or clears the projected baseline ce
     }),
     /INVALID_BASELINE_DATE_FACT/,
   );
+});
+
+// CB-69 — Help Ch.6 "Progress Spotlight" (engineering pages.txt:15039-15059) and the Tools Toolbar row
+// (:3155-3162). The band is derived from the stored data date plus the displayed timescale, so these legs
+// are what keeps that derivation honest: the new data date is never a second field the product could
+// forget to move.
+function spotlightState() {
+  return createWorkspaceState({ tenant_id: "tenant-1", project_id: "project-1", revision: 3 }, "en");
+}
+
+test("CB-69 spotlightWindow derives the new data date from the displayed timescale", () => {
+  // "P6 Professional automatically uses the date interval you are showing for the timescale to select the
+  // new data date. For example, if the minimum date interval ... is set to Day, the new data date will be
+  // the next day." (:15046-15048)
+  assert.deepEqual(spotlightWindow("2026-05-10", "day", 1), { from: "2026-05-10", to: "2026-05-11", increments: 1 });
+  assert.deepEqual(spotlightWindow("2026-05-10", "week", 2), { from: "2026-05-10", to: "2026-05-24", increments: 2 });
+  assert.deepEqual(spotlightWindow("2026-05-10", "month", 1), { from: "2026-05-10", to: "2026-06-10", increments: 1 });
+  assert.deepEqual(spotlightWindow("2026-05-10", "quarter", 1), { from: "2026-05-10", to: "2026-08-10", increments: 1 });
+  assert.deepEqual(spotlightWindow("2026-05-10", "year", 1), { from: "2026-05-10", to: "2027-05-10", increments: 1 });
+  // The same span on a different timescale is a different period, and the band follows the data date too.
+  assert.notDeepEqual(spotlightWindow("2026-05-10", "week", 1), spotlightWindow("2026-05-10", "month", 1));
+  assert.equal(spotlightWindow("2026-06-10", "month", 1)?.from, "2026-06-10");
+  // A time-of-day on the stored date does not shift the day the band starts on.
+  assert.equal(spotlightWindow("2026-05-10T17:42:00Z", "month", 1)?.from, "2026-05-10");
+});
+
+test("CB-69 spotlightWindow walks calendar months instead of overflowing them", () => {
+  // A Month increment has to land on the same day of the month it walks into. Date arithmetic alone turns
+  // Jan 31 + 1 month into Mar 3; Help's band ends at the last day the target month actually has.
+  assert.equal(spotlightWindow("2026-01-31", "month", 1)?.to, "2026-02-28");
+  assert.equal(spotlightWindow("2024-01-31", "month", 1)?.to, "2024-02-29");
+  assert.equal(spotlightWindow("2026-01-31", "month", 2)?.to, "2026-03-31");
+  assert.equal(spotlightWindow("2026-11-30", "quarter", 1)?.to, "2027-02-28");
+  assert.equal(spotlightWindow("2026-05-31", "year", 1)?.to, "2027-05-31");
+});
+
+test("CB-69 spotlightWindow refuses to invent a band it cannot anchor", () => {
+  assert.equal(spotlightWindow(null, "month", 1), null);
+  assert.equal(spotlightWindow(undefined, "month", 1), null);
+  assert.equal(spotlightWindow("not-a-date", "month", 1), null);
+  // 2026-02-29 does not exist; Date.parse rolls it into March, which would draw the curtain one day late.
+  assert.equal(spotlightWindow("2026-02-29", "year", 1), null);
+  // Help's default is one increment (:15107), and the span is a whole number, never zero or fractional.
+  assert.equal(spotlightWindow("2026-05-10", "month", 0)?.increments, 1);
+  assert.equal(spotlightWindow("2026-05-10", "month", Number.NaN)?.increments, 1);
+  assert.equal(spotlightWindow("2026-05-10", "month", 2.4)?.increments, 2);
+  assert.equal(spotlightWindow("2026-05-10", "month", 4000)?.increments, 3650);
+});
+
+test("CB-69 setProgressSpotlight is the two-way command Help prints", () => {
+  const state = spotlightState();
+  assert.equal(state.progressSpotlight, false);
+  assert.equal(state.spotlightSpan, 1);
+  const on = setProgressSpotlight(state, true);
+  assert.equal(on.progressSpotlight, true);
+  // "Enables or disables the Progress Spotlight feature" (:3156) - the same press closes the band.
+  assert.equal(setProgressSpotlight(on, false).progressSpotlight, false);
+  // Closing drops a widened span rather than remembering a drag forever.
+  const widened = setProgressSpotlightSpan(on, 4);
+  assert.equal(widened.spotlightSpan, 4);
+  const closed = setProgressSpotlight(widened, false);
+  assert.equal(closed.progressSpotlight, false);
+  assert.equal(closed.spotlightSpan, 1);
+  // No-op presses return the identical state, so a stale rail press cannot mark the workspace dirty.
+  assert.equal(setProgressSpotlight(state, false), state);
+  assert.equal(setProgressSpotlight(on, true), on);
+  assert.throws(() => setProgressSpotlight(state, "yes" as unknown as boolean), /INVALID_PROGRESS_SPOTLIGHT_STATE/);
+});
+
+test("CB-69 setProgressSpotlightSpan is whole, clamped, and implies the band exists", () => {
+  const state = spotlightState();
+  // Dragging the edge is a gesture on a band, so it turns the feature on as it widens it.
+  const widened = setProgressSpotlightSpan(state, 3);
+  assert.equal(widened.progressSpotlight, true);
+  assert.equal(widened.spotlightSpan, 3);
+  assert.equal(setProgressSpotlightSpan(state, 0).spotlightSpan, 1);
+  assert.equal(setProgressSpotlightSpan(state, -5).spotlightSpan, 1);
+  assert.equal(setProgressSpotlightSpan(state, 9000).spotlightSpan, 3650);
+  assert.equal(setProgressSpotlightSpan(widened, 3.4).spotlightSpan, 3);
+  assert.equal(setProgressSpotlightSpan(widened, 3), widened);
+  assert.throws(() => setProgressSpotlightSpan(state, Number.NaN), /INVALID_SPOTLIGHT_STEP/);
+});
+
+test("CB-69 isSpotlightedActivity counts the band on both ends", () => {
+  const band = { from: "2026-05-10", to: "2026-05-16" };
+  const row = (id: string, start: string, finish: string) => ({
+    id,
+    wbsId: "W-1",
+    code: id,
+    name: id,
+    gantt: { start, finish, progressPercent: 0, critical: false },
+  });
+  const inside = (id: string, start: string, finish: string) => isSpotlightedActivity(band, row(id, start, finish));
+  // "started, progressed, or finished between the previous data date and the new data date" (:15072-15073)
+  assert.equal(inside("A-in", "2026-05-11", "2026-05-13"), true);
+  assert.equal(inside("A-start", "2026-05-10", "2026-06-02"), true);
+  assert.equal(inside("A-finish", "2026-04-01", "2026-05-16"), true);
+  // An activity long enough to cover the whole band is inside it, and either boundary is inclusive.
+  assert.equal(inside("A-cover", "2026-04-01", "2026-06-30"), true);
+  assert.equal(inside("A-edge", "2026-05-16", "2026-05-20"), true);
+  assert.equal(inside("A-before", "2026-04-01", "2026-05-09"), false);
+  assert.equal(inside("A-after", "2026-05-17", "2026-05-30"), false);
+  // A row the schedule projection has no dates for cannot be in a dated band, and no band means no marks.
+  assert.equal(isSpotlightedActivity(band, { id: "A-x", wbsId: "W-1", code: "A-x", name: "A-x" }), false);
+  assert.equal(isSpotlightedActivity(null, row("A-1", "2026-05-11", "2026-05-13")), false);
 });
