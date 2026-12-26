@@ -17,6 +17,15 @@ the class refill unexamined.
 The 25 relocations have now been applied, so the tests that need a broken citation plant one on a copy instead of
 assuming the register still has one. That keeps this file true on the commit that fixes the problem it describes.
 
+HS-027 (row 101b) moved that line: seventeen rows that cited prose now cite an Actions run, so the census reads 115
+`ci` rows and 25 prose ones, 3 of which name a path that resolves as written and 22 of which name nothing. The three
+refusal tests below pick their specimen by property for that reason - the name they shipped with,
+`activities-v26-scenarios`, is one of the seventeen, and `judge` answers a CI row with `kind: "ci"` and no mentions.
+The hole that move widened is stated rather than hidden: a CI row's file mentions are not scanned at all, and measured
+on the re-booked register 3 of the 115 CI rows name a path the index cannot find (`external-applications-v26`,
+`launcher-reference-project`, `tools005-summary-periods-v26`) - none of them a row this unit touched. Widening the scan
+is booked as row 101e, not slipped in here, because a scan over CI rows refuses rows this line does not own.
+
 Nothing launches a browser. The witness for the CI half stays the register rows themselves; the witness for this half
 is `git ls-files`.
 """
@@ -24,6 +33,7 @@ is `git ls-files`.
 import csv
 import json
 import pathlib
+import re
 import shutil
 import subprocess
 
@@ -36,6 +46,8 @@ REGISTER = REPO / "docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv"
 BASELINE = TOOL.parent / "register-evidence-kinds.json"
 VERDICT_COLUMNS = ("status", "passed", "failed", "scenarios", "isolated", "root_cause")
 CITATION_COLUMNS = ("evidence_source", "note", "first_failure")
+CI_SOURCE = re.compile(r"\bgithub-actions|\bruns?\s+\d{6,}", re.I)
+TRACKED_LOG = re.compile(r"docs/qa/tools/v26-help-parity-audit/logs/[\w.@-]+\.log")
 
 pytestmark = pytest.mark.skipif(
     shutil.which("node") is None or shutil.which("git") is None,
@@ -52,6 +64,21 @@ def run_tool(*args):
 def read_rows(path):
     with path.open(encoding="utf-8", newline="") as handle:
         return list(csv.DictReader(handle, delimiter="\t"))
+
+
+def evidence_specimen(rows):
+    """The row these refusal tests break: prose-cited, and naming a tracked log the resolver can scope.
+
+    Selected by property, not by name. `register-evidence-resolve.mjs:103` sends any CI-cited row to
+    `register-run-claims.mjs` with `mentions: []`, so a re-booked row cannot serve here however specific its note
+    reads, and a named specimen quietly stops testing anything the day it is re-witnessed.
+    """
+    for row in rows:
+        if CI_SOURCE.search(row["evidence_source"] or ""):
+            continue
+        if TRACKED_LOG.search(row["note"] or ""):
+            return row
+    raise AssertionError("no prose-cited row names a tracked log, so these refusal tests have nothing to mutate")
 
 
 def test_named_citations_all_resolve():
@@ -83,12 +110,10 @@ def test_the_phrase_only_class_is_pinned_as_a_set_not_a_count(tmp_path):
 def test_the_gate_refuses_a_citation_rewritten_to_a_missing_log(tmp_path):
     """Take a resolved row, point it at a log that is not in the index, and the census has to see it."""
     rows = read_rows(REGISTER)
-    target = next(r for r in rows if r["spec"] == "activities-v26-scenarios")
-    assert "docs/qa/tools/v26-help-parity-audit/logs/" in target["note"], "the landed row cites a tracked log"
-    target["note"] = target["note"].replace(
-        "docs/qa/tools/v26-help-parity-audit/logs/localewave13-activities-v26-scenarios.log",
-        "docs/qa/tools/v26-help-parity-audit/logs/localewave13-activities-v26-scenarios-DELETED.log",
-    )
+    target = evidence_specimen(rows)
+    full = TRACKED_LOG.search(target["note"]).group(0)
+    assert full in target["note"], "the specimen row cites a tracked log"
+    target["note"] = target["note"].replace(full, full.replace(".log", "-DELETED.log"))
     fixture = tmp_path / "register.tsv"
     write_rows(fixture, rows)
     proc = subprocess.run(
@@ -97,13 +122,14 @@ def test_the_gate_refuses_a_citation_rewritten_to_a_missing_log(tmp_path):
     )
     assert proc.returncode == 1, proc.stdout + proc.stderr
     assert "evidence-citation-unresolvable" in proc.stdout, proc.stdout
-    assert "activities-v26-scenarios" in proc.stdout, proc.stdout
+    assert target["spec"] in proc.stdout, proc.stdout
 
 
 def test_the_gate_refuses_a_basename_that_could_mean_several_files(tmp_path):
     """`summary.md` with no directory around it is a pointer to 53 files, which is a pointer to none."""
     rows = read_rows(REGISTER)
-    target = next(r for r in rows if r["spec"] == "activities-v26-scenarios")
+    target = evidence_specimen(rows)
+    assert "summary.md" not in target["note"], "the specimen already names a basename this test plants"
     target["note"] = target["note"] + " See summary.md for the wave."
     fixture = tmp_path / "register.tsv"
     write_rows(fixture, rows)
@@ -144,10 +170,13 @@ def test_the_resolver_never_touches_a_verdict_column(tmp_path):
     rewrite puts the citation back and that verdict columns are untouchable.
     """
     rows = read_rows(REGISTER)
-    target = next(r for r in rows if r["spec"] == "activities-v26-scenarios")
-    full = "docs/qa/tools/v26-help-parity-audit/logs/localewave13-activities-v26-scenarios.log"
-    assert full in target["note"], "the landed row cites the tracked path"
-    target["note"] = target["note"].replace(full, "logs/localewave13-activities-v26-scenarios.log")
+    target = evidence_specimen(rows)
+    specimen = target["spec"]
+    full = TRACKED_LOG.search(target["note"]).group(0)
+    assert full in target["note"], "the specimen row cites the tracked path"
+    # The bare half of the same path, which is what the 25 rows wrote before HS-018 scoped them: the resolver's
+    # cited-directory rule has to find its own file, not one it happens to share a directory with.
+    target["note"] = target["note"].replace(full, "logs/" + full.rsplit("/", 1)[1])
     copy = tmp_path / "register.tsv"
     write_rows(copy, rows)
     before = {r["spec"]: dict(r) for r in rows}
@@ -163,8 +192,8 @@ def test_the_resolver_never_touches_a_verdict_column(tmp_path):
         for column in CITATION_COLUMNS:
             if row[column] != after[spec][column]:
                 moved.add((spec, column))
-    assert moved == {("activities-v26-scenarios", "note")}, sorted(moved)
-    assert full in after["activities-v26-scenarios"]["note"], "the rewrite restores the tracked path"
+    assert moved == {(specimen, "note")}, sorted(moved)
+    assert full in after[specimen]["note"], "the rewrite restores the tracked path"
     second = run_tool("--register", str(copy))
     assert "relocatable_rows 0" in second.stdout.splitlines()[0], second.stdout
 

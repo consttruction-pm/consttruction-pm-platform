@@ -2965,6 +2965,183 @@ test("row 100's visual walk keeps six stamped cells, its boot-contract membershi
   }
 });
 
+// ── HS-027 (row 101b): the seventeen rows that contradicted themselves ---------------------------
+//
+// Seventeen ledger rows carried a `scenarios` triple that disagreed with their own `passed`/`failed` counters -
+// in every case a phantom leg, the tally's failed digit beside a `failed` column of 0 - and all seventeen rested on a 2026-12-02/03
+// `spec re-run (isolated runtime)` transcript whose own note states the worktree it ran in held 147 to 381 files
+// dirty. `tests/test_e2e_harness_register_census.py` documented that refusal in prose. Row 101b re-scored every
+// one of them from a downloaded CI artifact on 152042083ac: run 51858102549 (the seventeen-leg batch) for twelve
+// of them, run 51867366648 for the two legs its re-witness 51866060963 lost, run 51862043303 for
+// `activity-wbs-collapse-v26`, whose leg in that batch was cancelled before its harness step ran, and
+// 51858102549 again for the two legs that came back red and stay PARTIAL. A batch carries one conclusion for all
+// its legs, so 51858102549 concludes failure on its two reds and the twelve VERIFIED rows that cite it carry
+// HS-016's disclosure - the run named, the retained-artifact harvest stated, and a byte-identity claim the gate
+// checks against the run's head - which the guard below re-checks from CI. The refusal itself is retired,
+// register-wide, with no baseline and no exemption.
+//
+// This leg guards the half the python census cannot see from CI: the citations the rows carry, the numbers the
+// closure census pins, and the scoring instrument's own reach over the batch. It is deliberately not a copy of the
+// arithmetic gate - it is the guard that a re-booking which silently reverts to prose, or drops a census pin, or
+// leaves a row citing a run that never witnessed it, turns this file red.
+test("row 101b's seventeen re-scored rows stay CI-cited, census-pinned and reachable by the sync", () => {
+  const REBOOKED = [
+    "activities-v26-scenarios", "activity-export-assign-v26", "activity-group-sort-v26", "activity-scope-v26",
+    "activity-trace-logic-v26", "activity-wbs-collapse-v26", "administration-v26", "calendars-v26",
+    "documents-binary-v26", "exchange-v26", "gantt-calendar-nonworking-toggle-v26", "layout-selector-v26",
+    "layout-undo-redo-v26", "progress-history-v26", "project-register-v26", "projects-v26", "workspace-shell-v26",
+  ];
+  const RED = ["administration-v26", "exchange-v26"];
+  const REBOOK_CITE = /^github-actions run (51858102549|51862043303|51867366648) \(line5-browser-witness\)$/;
+  const DISCLOSED_ON_BATCH = 12;
+  const rows = suiteRegisterSource
+    .split("\n")
+    .filter((line) => line.trim() && !line.startsWith("spec\t"))
+    .map((line) => line.split("\t"));
+  const byName = new Map(rows.map((r) => [r[0], r]));
+
+  const tripleIsHonest = (r) => {
+    const found = /^(\d+)\+(\d+)-(\d+)$/.exec(r[4].trim());
+    return !!found
+      && Number(found[1]) === Number(r[2])
+      && Number(found[2]) === Number(r[3])
+      && Number(found[3]) === Number(r[2]) + Number(r[3]);
+  };
+
+  for (const stem of REBOOKED) {
+    const row = byName.get(stem);
+    if (!row) throw new Error(`row 101b re-scored ${stem} and the ledger no longer carries it`);
+    if (row.length !== 11) throw new Error(`${stem} carries ${row.length} columns, not the register's 11`);
+    if (!REBOOK_CITE.test(row[5])) {
+      throw new Error(`${stem} cites '${row[5]}'; the row this unit re-scored has to carry its CI witness run`);
+    }
+    if (!tripleIsHonest(row)) {
+      throw new Error(`${stem} books '${row[4]}' against counters ${row[2]}/${row[3]} - the shape row 101b closed`);
+    }
+    if (!/witnessed in CI on 152042083:/.test(row[9])) {
+      throw new Error(`${stem}'s note does not carry the 152042083ac witness claim its evidence cites`);
+    }
+    const red = RED.includes(stem);
+    if (red && row[1] !== "PARTIAL") throw new Error(`${stem} came back red and reads ${row[1]}, not PARTIAL`);
+    if (!red && row[1] !== "VERIFIED") throw new Error(`${stem} was witnessed clean and reads ${row[1]}, not VERIFIED`);
+    if (!red && row[3] !== "0") throw new Error(`${stem} is VERIFIED with ${row[3]} failures recorded`);
+  }
+
+  // The two reds stay red on the record: a cause that says the defect is fixed, beside a row the witness
+  // contradicts, is the lie this unit exists to refuse. `(fixed)` is the register's own closed-cause vocabulary.
+  for (const stem of RED) {
+    const row = byName.get(stem);
+    if (/\(fixed/.test(row[8])) {
+      throw new Error(`${stem} is booked PARTIAL on a red leg while its cause claims '(fixed)'`);
+    }
+    if (!/count-drift|19-tab|nineteen/.test(row[8])) {
+      throw new Error(`${stem}'s cause does not name the measured finding: ${row[8].slice(0, 90)}`);
+    }
+    if (/^PRODUCT:/.test(row[8])) {
+      throw new Error(`${stem} carries the PRODUCT: prefix, which the census reads as a decided scope hold`);
+    }
+    if (row[2] !== "0" || row[3] !== "2") throw new Error(`${stem} no longer books the artifact's own 0/2 tally`);
+  }
+
+  // HS-016's rule, readable from the cheapest thing CI runs: a VERIFIED row may cite a run that did not conclude
+  // success only when its own note names that run, states the retained-artifact harvest and claims byte-identity -
+  // the same three tests register-run-claims.mjs makes, the third of them against git rather than a string.
+  const runMap = JSON.parse(readFileSync(
+    join(repoRoot, "docs", "qa", "tools", "v26-help-parity-audit", "register-run-claims.json"), "utf8",
+  ).replace(/\r\n/g, "\n")).runs;
+  if (Object.keys(runMap).length < 100) {
+    throw new Error("the captured run map is too small to judge the register's citations over");
+  }
+  const citedRun = (r) => (/^github-actions run (\d+)/.exec(r[5]) || [])[1] || "";
+  const undisclosed = (rs) => rs.filter((r) => {
+    if (r[1] !== "VERIFIED") return false;
+    const run = runMap[citedRun(r)];
+    if (!run || (run.status === "completed" && run.conclusion === "success")) return false;
+    return !new RegExp("\\bruns?\\s+" + citedRun(r) + "\\b", "i").test(r[9])
+      || !/(harvested|retains for run)/i.test(r[9])
+      || !/byte-identical/i.test(r[9]);
+  }).map((r) => r[0]);
+  if (undisclosed(rows).length) {
+    throw new Error(`VERIFIED rows rest on a red-conclusion run without disclosing it: ${undisclosed(rows).join(", ")}`);
+  }
+  const disclosedRows = rows.filter((r) => r[1] === "VERIFIED" && citedRun(r) === "51858102549").map((r) => r[0]);
+  if (disclosedRows.length !== DISCLOSED_ON_BATCH) {
+    throw new Error(`${disclosedRows.length} VERIFIED rows cite the seventeen-leg batch, not the ${DISCLOSED_ON_BATCH} this unit booked`);
+  }
+
+  // The re-dispatched leg says so: one batch, three runs, and a reader has to be able to tell which row came from
+  // which without going back to the Actions UI.
+  const wbs = byName.get("activity-wbs-collapse-v26");
+  if (!/run 51862043303/.test(wbs[5])) {
+    throw new Error("the re-dispatched leg's row does not cite run 51862043303 as its witness");
+  }
+  if (!/Re-dispatched leg/.test(wbs[9])) {
+    throw new Error("the re-dispatched leg's note no longer explains why its run differs from the batch's");
+  }
+
+  // The closure census has to pin the same numbers the ledger books, or the two instruments disagree by design.
+  const censusSource = readFileSync(
+    join(repoRoot, "docs", "qa", "tools", "v26-help-parity-audit", "line5-closure-census.mjs"), "utf8",
+  ).replace(/\r\n/g, "\n");
+  for (const stem of REBOOKED) {
+    const row = byName.get(stem);
+    const inVerified = new RegExp(`"${stem}": "${row[2]}"`).test(censusSource);
+    const inPartial = new RegExp(`"${stem}": "github-actions run 51858102549 \\(line5-browser-witness\\)"`).test(censusSource);
+    if (!inVerified && !inPartial) {
+      throw new Error(`the census pins neither a verified count nor a partial citation for ${stem}`);
+    }
+    if (RED.includes(stem) && !inPartial) throw new Error(`${stem} is a red leg the census pins as verified`);
+    if (!RED.includes(stem) && !inVerified) throw new Error(`${stem} is a clean leg the census pins as partial`);
+  }
+
+  // The scoring instrument has to be able to reach every row it books. `activities-v26-scenarios.mjs` ends in
+  // `-scenarios.mjs`, so neither the workflow's discovery glob nor the `*-v26.mjs` half of the sync's universe can
+  // see it; the row is bookable only because the named half lists it.
+  const syncSource = readFileSync(
+    join(repoRoot, "docs", "qa", "tools", "v26-help-parity-audit", "scenario-register-row-sync.mjs"), "utf8",
+  ).replace(/\r\n/g, "\n");
+  const namedAt = syncSource.indexOf("HARNESS_NAMED = [");
+  if (namedAt < 0) throw new Error("the sync no longer declares HARNESS_NAMED, so this guard reads on nothing");
+  const namedBody = syncSource.slice(namedAt, syncSource.indexOf("\n];", namedAt));
+  if (!namedBody.includes('"activities-v26-scenarios"')) {
+    throw new Error("activities-v26-scenarios left the sync's named universe, so its row cannot be re-scored from CI");
+  }
+
+  // The refusal this unit retired has to stay retired: the census gate asserts the rule register-wide and names no
+  // exemption list.
+  const gateSource = readFileSync(join(repoRoot, "tests", "test_e2e_harness_register_census.py"), "utf8").replace(/\r\n/g, "\n");
+  if (!gateSource.includes("def test_every_row_scores_its_own_counters")) {
+    throw new Error("the register-wide triple gate is gone, which re-opens the refusal row 101b closed");
+  }
+
+  // Negative controls, so none of the above passes vacuously.
+  const mutated = rows.map((r) => (r[0] === "calendars-v26" ? [r[0], r[1], r[2], r[3], "10+1-11", ...r.slice(5)] : r));
+  if (mutated.every(tripleIsHonest)) {
+    throw new Error("the arithmetic predicate accepts a phantom leg, so the guard above proves nothing");
+  }
+  const deCited = rows.map((r) => (r[0] === "projects-v26" ? [r[0], r[1], r[2], r[3], r[4], "spec re-run (isolated runtime)", ...r.slice(6)] : r));
+  if (deCited.every((r) => !REBOOK_CITE.test(r[5]))) {
+    throw new Error("the citation pattern matches nothing, so a row could revert to prose unreported");
+  }
+  if (deCited.filter((r) => REBOOK_CITE.test(r[5])).length !== REBOOKED.length - 1) {
+    throw new Error("the citation pattern does not read the seventeen rows individually");
+  }
+  const noToken = rows.map((r) => (r[0] === "calendars-v26"
+    ? [...r.slice(0, 9), r[9].replace("byte-identical", "identical"), r[10]] : r));
+  if (undisclosed(noToken).length === undisclosed(rows).length) {
+    throw new Error("the disclosure scan passes a row whose byte-identity claim was removed, so it reads nothing");
+  }
+  const movedBack = rows.map((r) => (r[0] === "layout-selector-v26"
+    ? [...r.slice(0, 5), "github-actions run 51858102549 (line5-browser-witness)", ...r.slice(6)] : r));
+  if (!undisclosed(movedBack).includes("layout-selector-v26")) {
+    throw new Error("the disclosure scan passes a green row moved back onto the failed batch without disclosing it");
+  }
+  const droppedPin = censusSource.replace('"layout-selector-v26": "15",\n', "");
+  if (droppedPin === censusSource || new RegExp('"layout-selector-v26": "15"').test(droppedPin)) {
+    throw new Error("the census-pin scan cannot see a pin being removed");
+  }
+});
+
 // --- HS-027: row 36's dialog walk (e2e/dialog-open-state-v26.mjs) -------------------------------
 //
 // The row booked `PARTIAL 0+1-1` on `1: ASSERTION_FAILED: dialog.resource-codes: no element bound to the
