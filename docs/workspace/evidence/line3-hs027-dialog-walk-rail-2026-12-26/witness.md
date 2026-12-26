@@ -116,8 +116,23 @@ Four mutation controls keep the guard from rotting back into the assumption that
   `0 rows would change citation columns`, `GREEN`; the pin moves only its capture stamp and its `register`
   field, which this unit writes relative (the landed pin carried `D:\\Temp\\line3-hs025-wt\\…`, an absolute
   capture-machine path from an invocation without `--register`).
-- `register-run-claims.mjs --fetch` and the bare check, plus `pytest` across 3.11/3.12/3.13, are recorded in
-  the PR body once measured on the head that lands.
+- `register-run-claims.mjs --fetch` on this tree wrote the map with 51866903388 (`completed/success`,
+  `head_sha=42d4fa062eed22e00bf83ab054a49ef354fae095`) and retired 51748344195, which the promoted row cites
+  only inside its single ` Previously: ` level. The bare check prints `14 claims, 0 rows refusing` and
+  `register 140 rows, 133 citations, 129 distinct runs, 40 rows cite no run, 0 cited runs absent from the map`.
+- Gates re-run on the head the branch actually lands, `6192fb1eb`, which already contains `82dd1d3c0`
+  (CB-69/#2843): the class guard prints `tests 63 / pass 63 / fail 0`; `line5-closure-census.mjs` prints
+  `register=140 rows, line-5 verified=32 partial=1 zero-scenario=0` above `GREEN` and its control leg prints
+  `CONTROL PASS: all 8 planted falsifications were refused`;
+  `pytest tests/test_register_evidence_citations.py tests/test_activity_dialog_booking.py` → 14 passed. The
+  three Python-version legs belong to CI and are reported on the head that merges.
+- Why the merged booking needs no carry argument: `git diff --name-only 42d4fa062..HEAD` puts exactly one path
+  inside `apps/web/e2e/` (`harness-selectors.test.mjs`, the guard - imported by no leg of the walk) and none
+  under `apps/web/src` or `src/construction_pm`, and the modules the certified head serves are
+  blob-identical to the landing tree: `dialog-open-state-v26.mjs bf53a020b`, `preview-e2e.mjs b4e17e2ee`,
+  `witness-boot.mjs 5de3d3f57`, `workspace-desktop-shell.ts d927a2b28`,
+  `workspace-toolbar-registry.ts f29810dab`, `workspace-toolbar-view.ts 9c4c6121d`. So the witness ran on a
+  tree that already carries CB-69, and the squash of a branch whose parent is main's tip lands that same tree.
 - Line endings: register and decision register stay CRLF with no lone LF added; the harness file is LF as it
   was committed; the class guard and the census are CRLF with 0 lone LF.
 
