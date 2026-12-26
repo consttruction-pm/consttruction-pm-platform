@@ -1628,7 +1628,9 @@ class _ComposedWebsiteReports:
         items = listed.get("reports") if isinstance(listed, dict) else None
         if not isinstance(items, list):
             return ()
-        wanted_ids = {str(entry) for entry in wanted or ()}
+        # ``None`` is the tab asking for everything it will list; a sequence is a publish naming the
+        # ids whose rows it is about to carry.
+        wanted_ids = None if wanted is None else {str(entry) for entry in wanted}
         reports: list[WebsiteReport] = []
         for item in items:
             if not isinstance(item, dict):
@@ -1644,13 +1646,17 @@ class _ComposedWebsiteReports:
                 for column in item.get("columns") or ()
             )
             run_id, generated_at, generated_by, row_count, rows = "", "", "", 0, ()
-            if report_id in wanted_ids:
-                # Only the ids actually being published pay for reading a stored run back; the tab's
-                # list needs the definitions, not their data.
-                run_id, generated_at, generated_by, rows = self._latest_run(
-                    context, auth_context, report_id, columns
+            if wanted_ids is None or report_id in wanted_ids:
+                # A publish pays only for the ids it carries; the tab's read pays for each definition it
+                # is about to stamp, because that stamp is a claim about the project's stored run. The
+                # stamp itself costs one listing, never the cells.
+                run_id, generated_at, generated_by, row_count, rows = self._latest_run(
+                    context,
+                    auth_context,
+                    report_id,
+                    columns,
+                    with_rows=wanted_ids is not None,
                 )
-                row_count = len(rows)
             reports.append(
                 WebsiteReport(
                     report_id=report_id,
@@ -1672,11 +1678,14 @@ class _ComposedWebsiteReports:
         auth_context: Any,
         report_id: str,
         columns: tuple[tuple[str, str], ...],
-    ) -> tuple[str, str, str, tuple[tuple[str, ...], ...]]:
-        """The newest stored run's cells, in the definition's column order.
+        *,
+        with_rows: bool,
+    ) -> tuple[str, str, str, int, tuple[tuple[str, ...], ...]]:
+        """The newest stored run's state, plus — when a publish carries it — its cells.
 
-        ``list_runs`` answers newest-first, and a report with no run is reported as one: the site then
-        prints the assignment without inventing a result for it.
+        ``list_runs`` answers newest-first and already names each run's row count, so the tab's stamp is
+        one listing per definition and no cell read at all. A report with no stored run is reported as
+        one: the site then prints the assignment without inventing a result for it.
         """
 
         runs = self._report_api.list_runs(
@@ -1687,11 +1696,22 @@ class _ComposedWebsiteReports:
         )
         entries = runs.get("runs") if isinstance(runs, dict) else None
         if not isinstance(entries, list) or not entries or not isinstance(entries[0], dict):
-            return "", "", "", ()
+            return "", "", "", 0, ()
         summary = entries[0]
         run_id = str(summary.get("run_id") or "")
         if not run_id:
-            return "", "", "", ()
+            return "", "", "", 0, ()
+        generated_at = str(summary.get("generated_at") or "")
+        generated_by = str(summary.get("generated_by") or "")
+        listed_count = summary.get("row_count")
+        if not with_rows:
+            return (
+                run_id,
+                generated_at,
+                generated_by,
+                listed_count if isinstance(listed_count, int) and not isinstance(listed_count, bool) else 0,
+                (),
+            )
         run = self._report_api.read_run(
             tenant_id=context.tenant_id,
             project_id=context.project_id,
@@ -1700,14 +1720,20 @@ class _ComposedWebsiteReports:
             context=auth_context,
         )
         if not isinstance(run, dict) or not isinstance(run.get("rows"), list):
-            return run_id, str(summary.get("generated_at") or ""), str(summary.get("generated_by") or ""), ()
+            return run_id, generated_at, generated_by, 0, ()
         order = [field_id for field_id, _ in columns]
         rows = tuple(
             tuple(self._cell(row.get(field_id)) for field_id in order)
             for row in run["rows"]
             if isinstance(row, dict)
         )
-        return run_id, str(run.get("generated_at") or ""), str(run.get("generated_by") or ""), rows
+        return (
+            run_id,
+            str(run.get("generated_at") or generated_at),
+            str(run.get("generated_by") or generated_by),
+            len(rows),
+            rows,
+        )
 
 
 def _build_project_website_routes(

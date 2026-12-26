@@ -1975,8 +1975,10 @@ def _initialize_website_report_columns(connection: Any) -> None:
     """Give the publication row the Reports tab of Tools ▸ Publish ▸ Project Web Site.
 
     G57535-02 ch. 10 printed p. 3 of 5 continues the publication procedure one step past Graphics —
-    "Click the Reports tab and specify which reports to include in the Web site" — and its steps
-    11-14 (:22874-22880) mark the same checkbox and then assign report names, and ch. 14 printed
+    "Click the Reports tab and specify which reports to include in the Web site" — and the section
+    "Publish reports on a Project Website" (:22872) marks that checkbox (:22878) and assigns report
+    names (:22879-22880) before its step 7 states "The reports are added to the project Web site's HTML
+    folder." (:22892-22894, printed p. 4 of 5), and ch. 14 printed
     p. 129 of 187 (:34716-34718) documents the two controls as "Include in project web site: Mark to
     include reports on the project Web site." and "Report Name: Specify the reports you want to
     include on the project Web site." Two columns, additive and idempotent, in the shape step 71
@@ -1999,7 +2001,6 @@ def _initialize_website_report_columns(connection: Any) -> None:
         if column in columns:
             continue
         connection.execute(f"ALTER TABLE p6_project_website ADD COLUMN {column} {default}")
-
 
 
 def _initialize_status_update_register(connection: Any) -> None:

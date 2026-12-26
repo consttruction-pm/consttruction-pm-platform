@@ -66,7 +66,13 @@ _BAD_REQUEST = frozenset(
     }
 )
 _NOT_FOUND = frozenset(
-    {"WEBSITE_NOT_FOUND", "WEBSITE_FILE_NOT_FOUND", "WEBSITE_SCHEME_NOT_FOUND", "WEBSITE_LAYOUT_NOT_FOUND"}
+    {
+        "WEBSITE_NOT_FOUND",
+        "WEBSITE_FILE_NOT_FOUND",
+        "WEBSITE_SCHEME_NOT_FOUND",
+        "WEBSITE_LAYOUT_NOT_FOUND",
+        "WEBSITE_REPORT_NOT_FOUND",
+    }
 )
 _CONFLICT = frozenset(
     {

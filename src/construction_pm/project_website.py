@@ -519,11 +519,15 @@ class WebsiteReport:
 class WebsiteReportSource(Protocol):
     """Resolves the assignable reports under the caller's own visibility.
 
-    ``wanted`` names the ids being published; only those carry rows, because reading a stored run is
-    the expensive half and the tab needs the list, not the data.
+    ``wanted`` names the ids whose stored run the read must carry. ``None`` means every report the
+    caller may list: the tab stamps each entry with its run state, so "never run" has to be the
+    deployment's fact and not an artefact of the read. A publish passes the ids it actually assigns,
+    because reading a stored run is the expensive half of this call.
     """
 
-    def __call__(self, context: Any, auth_context: Any, wanted: Sequence[str]) -> tuple[WebsiteReport, ...]: ...
+    def __call__(
+        self, context: Any, auth_context: Any, wanted: Sequence[str] | None
+    ) -> tuple[WebsiteReport, ...]: ...
 
 
 #: Registry field ids (``p6_field_registry.py``) whose value the published activity snapshot carries.
@@ -1041,8 +1045,9 @@ def render_project_website(
                     f'<table><thead><tr>{head}</tr></thead><tbody>{rows or "<tr><td>No activities.</td></tr>"}</tbody></table>'
                 ),
             )
-    # Help printed p.3 of 5 step 10 (:22841) and ch.10 steps 11-14 (:22874-22880): the assigned reports
-    # are added to the site's HTML folder too, one page each over the latest run the project stored.
+    # Help printed p.3 of 5 step 10 (:22841) and the reports procedure (:22872, step 7 at :22892-22894):
+    # "The reports are added to the project Web site's HTML folder" — one page per assigned report over
+    # the latest run the project stored.
     if reports:
         reports_rows = "".join(
             f'<li><a href="{index}.html">{_esc(report.name)}</a> — '
@@ -1190,15 +1195,22 @@ class ProjectWebsiteService:
 
     # -- reports --------------------------------------------------------
     def assignable_reports(
-        self, context: Any, auth_context: Any, *, wanted: Sequence[str] = ()
+        self, context: Any, auth_context: Any, *, wanted: Sequence[str] | None = None
     ) -> tuple[WebsiteReport, ...]:
-        """The reports the Reports tab may assign; a deployment without a report store has none."""
+        """The reports the Reports tab may assign; a deployment without a report store has none.
+
+        ``wanted=None`` asks the source for the run state of every listed report, which is what the
+        tab's own read needs to stamp its boxes truthfully; ``_selected_reports`` passes the assigned
+        ids instead, so a republish reads only what it publishes.
+        """
 
         if self._report_source is None:
             return ()
-        return self._report_source(context, auth_context, tuple(wanted))
+        return self._report_source(context, auth_context, None if wanted is None else tuple(wanted))
 
     def reports_options(self, context: Any, auth_context: Any) -> dict[str, Any]:
+        # No ``wanted`` here on purpose: the tab stamps every offered report with whether the project has
+        # a stored run for it, so the read that feeds the dialog must answer that too.
         catalog = self.assignable_reports(context, auth_context)
         subjects = [
             {"value": subject, "label": SUBJECT_LABELS[subject]}
