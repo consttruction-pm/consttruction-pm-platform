@@ -31,10 +31,11 @@ What this module builds in CUBI's deployment shape, and what it discloses as div
   are the scheme's splash text, accent/background colours and font family; Help's per-element
   drag-and-drop customizer (printed p.4 of 5) is not built and the window says so.
 * **Navigation.** The published site carries the WBS, Activities (with a page per activity whose
-  sections follow the Topics selection), Resources, Roles, Work Products and Documents, and Issues —
-  the navigation Help lists on printed pp.1-2 of 5. Activity-code navigation, the Graphics tab
-  (activity/tracking layout snapshots) and the Reports tab are not built in this unit; they are
-  recorded as the row's remaining gaps rather than painted as dead controls.
+  sections follow the Topics selection), Resources, Roles, Work Products and Documents, Issues and —
+  when the Graphics tab is ticked and layouts are assigned — one graphical report page per assigned
+  layout, the navigation Help lists on printed pp.1-2 of 5 plus the Graphics step of printed p.3 of 5
+  (:22839). Activity-code navigation and the Reports tab are not built in this unit; they are recorded
+  as the row's remaining gaps rather than painted as dead controls.
 * **Permission.** The privilege box already in the project privilege catalogue —
   ``project.publish_project_website``, "Publish Project Web site" (G57530-01 p.71) — governs every
   write; reads need the ordinary project read.
@@ -92,7 +93,14 @@ _BAD_REQUEST = frozenset(
         "WEBSITE_FIELD_UNKNOWN",
     }
 )
-_NOT_FOUND = frozenset({"WEBSITE_NOT_FOUND", "WEBSITE_FILE_NOT_FOUND", "WEBSITE_SCHEME_NOT_FOUND"})
+_NOT_FOUND = frozenset(
+    {
+        "WEBSITE_NOT_FOUND",
+        "WEBSITE_FILE_NOT_FOUND",
+        "WEBSITE_SCHEME_NOT_FOUND",
+        "WEBSITE_LAYOUT_NOT_FOUND",
+    }
+)
 _CONFLICT = frozenset(
     {
         "WEBSITE_DIRECTORY_NOT_EMPTY",
@@ -108,12 +116,25 @@ PUBLISH_FIELDS = frozenset(
         "directory",
         "scheme_id",
         "topics",
+        "include_graphics",
+        "activity_layouts",
+        "tracking_layouts",
         "auto_launch_preview",
         "overwrite",
     }
 )
 UPDATE_FIELDS = frozenset(
-    {"name", "description", "scheme_id", "topics", "auto_launch_preview", "revision"}
+    {
+        "name",
+        "description",
+        "scheme_id",
+        "topics",
+        "include_graphics",
+        "activity_layouts",
+        "tracking_layouts",
+        "auto_launch_preview",
+        "revision",
+    }
 )
 SCHEME_FIELDS = frozenset(
     {"name", "splash_text", "accent_color", "background_color", "font_family"}
@@ -201,6 +222,48 @@ def normalize_topics(value: Any) -> tuple[str, ...]:
     return ordered or ("general",)
 
 
+#: The two layout families the Graphics tab assigns (Help printed p.3 of 5: "specify which activity or
+#: tracking layouts to include"; printed p.85 of 187: "the activity and tracking layouts").
+GRAPHICS_FAMILIES: tuple[str, ...] = ("activity", "tracking")
+
+
+def normalize_layout_selection(value: Any, *, field: str) -> tuple[str, ...]:
+    """The layout ids the Graphics tab assigned, in the order given, trimmed and de-duplicated."""
+
+    code = f"INVALID_WEBSITE_{field.upper()}"
+    if value is None:
+        return ()
+    if not isinstance(value, (list, tuple)):
+        raise ProjectWebsiteError(code, {"field": field})
+    chosen: list[str] = []
+    for entry in value:
+        if not isinstance(entry, str) or not entry.strip():
+            raise ProjectWebsiteError(code, {"field": field})
+        cleaned = " ".join(entry.split())
+        if cleaned not in chosen:
+            chosen.append(cleaned)
+    return tuple(chosen)
+
+
+def graphics_enabled(value: Any) -> bool:
+    """The "Include in project web site" checkbox (Help printed p.85 of 187, :32411-32414)."""
+
+    return _bool(value, "INVALID_WEBSITE_INCLUDE_GRAPHICS")
+
+
+def _graphics_nav_entry(layouts: Sequence["WebsiteLayout"]) -> str:
+    """The index's Graphics line, present only when a layout was actually assigned.
+
+    Implicit string concatenation binds tighter than ``+``, so the entry is appended by the caller
+    rather than written as another literal: a site with no graphics keeps the byte-identical index it
+    had before this unit.
+    """
+
+    if not layouts:
+        return ""
+    return f'<li><a href="graphics/index.html">Graphics</a> — {len(layouts)} layout(s)</li>'
+
+
 def _revision(value: Any, code: str = "INVALID_WEBSITE_REVISION") -> int:
     if isinstance(value, bool) or not isinstance(value, int) or value < 0:
         raise ProjectWebsiteError(code, {"field": "revision"})
@@ -270,6 +333,9 @@ class PublishedWebsite:
     files: Mapping[str, str]
     published_by: str
     published_at: str
+    include_graphics: bool = False
+    activity_layouts: tuple[str, ...] = ()
+    tracking_layouts: tuple[str, ...] = ()
     created_at: str | None = None
     updated_at: str | None = None
     contract_version: str = P6_PROJECT_WEBSITE_CONTRACT
@@ -285,6 +351,9 @@ class PublishedWebsite:
             "scheme_name": self.scheme_name,
             "topics": list(self.topics),
             "auto_launch_preview": self.auto_launch_preview,
+            "include_graphics": self.include_graphics,
+            "activity_layouts": list(self.activity_layouts),
+            "tracking_layouts": list(self.tracking_layouts),
             "revision": self.revision,
             "page_count": self.page_count,
             "published_by": self.published_by,
@@ -364,6 +433,74 @@ class WebsiteIssue:
     title: str
     status: str = ""
     priority: str = ""
+
+
+@dataclass(frozen=True)
+class WebsiteLayout:
+    """One layout the Graphics tab may assign, reduced to what a static page can draw.
+
+    ``columns`` carries the layout's own column order as ``(registry field id, printed header)`` pairs;
+    a header is what the page prints, the field id is what the published snapshot is read through.
+    """
+
+    layout_id: str
+    name: str
+    family: str
+    columns: tuple[tuple[str, str], ...] = ()
+
+
+@dataclass(frozen=True)
+class WebsiteLayouts:
+    """Every layout the operator may assign, in the two families Help names."""
+
+    activity: tuple[WebsiteLayout, ...] = ()
+    tracking: tuple[WebsiteLayout, ...] = ()
+
+
+class WebsiteLayoutSource(Protocol):
+    """Resolves the assignable layouts for one request, under the caller's own visibility."""
+
+    def __call__(self, context: Any, auth_context: Any) -> WebsiteLayouts: ...
+
+
+#: Registry field ids (``p6_field_registry.py``) whose value the published activity snapshot carries.
+#: A column outside this map still prints its header — the layout's shape is what Help publishes — and
+#: answers with an empty cell rather than an invented one, so a layout over cost or earned-value columns
+#: does not silently become a cost report (Help printed p.71 keeps those privileges apart).
+LAYOUT_SNAPSHOT_FIELDS: dict[str, str] = {
+    # The registry answers both spellings (``p6_field_registry.py:489-490`` maps the long alias onto the
+    # canonical id), and a stored layout may carry either, so both read the same snapshot member.
+    "activity.id": "activity_id",
+    "activity.name": "name",
+    "activity.percent_complete": "percent_complete",
+    # The canonical spellings too (``p6_field_registry.py:361,368``), since a stored layout may carry
+    # either the canonical id or the long alias resolved onto it at ``:489-491``.
+    "activity.status": "status",
+    "activity.type": "activity_type",
+    "activity.activity_id": "activity_id",
+    "activity.activity_name": "name",
+    "activity.activity_status": "status",
+    "activity.activity_type": "activity_type",
+    "activity.wbs": "wbs_id",
+    "activity.planned_start": "start",
+    "activity.planned_finish": "finish",
+    "activity.planned_duration": "duration",
+    "activity.expected_finish": "expected_finish",
+    "activity.actual_start": "actual_start",
+    "activity.actual_finish": "actual_finish",
+    "activity.suspend_date": "suspend_date",
+    "activity.resume_date": "resume_date",
+    "activity.duration_percent_complete": "percent_complete",
+    "activity.percent_complete_type": "percent_complete_type",
+    "activity.primary_resource": "primary_resource_id",
+}
+
+
+def _layout_cell(activity: Any, field_id: str) -> str:
+    attribute = LAYOUT_SNAPSHOT_FIELDS.get(field_id, "")
+    if not attribute:
+        return ""
+    return _esc(str(getattr(activity, attribute, "") or ""))
 
 
 @dataclass(frozen=True)
@@ -675,6 +812,7 @@ def render_project_website(
     topics: Sequence[str],
     published_at: str,
     published_by: str,
+    layouts: Sequence[WebsiteLayout] = (),
 ) -> dict[str, str]:
     """Render the complete static site; returns a mapping of relative path to HTML text."""
 
@@ -691,7 +829,8 @@ def render_project_website(
         f'<li><a href="roles.html">Roles</a> — {len(snapshot.roles)} role(s)</li>'
         f'<li><a href="documents.html">Work Products and Documents</a> — {len(snapshot.documents)} record(s)</li>'
         f'<li><a href="issues.html">Issues</a> — {len(snapshot.issues)} record(s)</li>'
-        "</ul>"
+        + _graphics_nav_entry(layouts)
+        + "</ul>"
     )
     files["index.html"] = _page_shell(
         title=name,
@@ -797,6 +936,46 @@ def render_project_website(
             "No issues.",
         ),
     )
+    # Help printed p.3 of 5, procedure steps 3-6 (:22860-22866): the assigned layouts ride the site as
+    # graphical reports. One page per layout over the activities the snapshot carries, plus the group's
+    # own index, so the site's navigation reaches each report the way the Topics pages do.
+    if layouts:
+        graphics_rows = "".join(
+            f'<li><a href="{index}.html">{_esc(layout.name)}</a> — {_esc(layout.family)} layout, '
+            f"{len(layout.columns)} column(s)</li>"
+            for index, layout in enumerate(layouts, start=1)
+        )
+        files["graphics/index.html"] = _page_shell(
+            title="Graphics",
+            site_name=name,
+            scheme=scheme,
+            body=(
+                "<h2>Graphics</h2>"
+                f"<p>Layouts assigned to this Web site as graphical reports ({len(layouts)}).</p>"
+                f"<ul>{graphics_rows}</ul>"
+            ),
+        )
+        for index, layout in enumerate(layouts, start=1):
+            head = "".join(f"<th>{_esc(header or field_id)}</th>" for field_id, header in layout.columns)
+            rows = "".join(
+                "<tr>"
+                + "".join(f"<td>{_layout_cell(activity, field_id)}</td>" for field_id, _ in layout.columns)
+                + "</tr>"
+                for activity in snapshot.activities
+            )
+            carried = sum(1 for field_id, _ in layout.columns if field_id in LAYOUT_SNAPSHOT_FIELDS)
+            files[f"graphics/{index}.html"] = _page_shell(
+                title=layout.name,
+                site_name=name,
+                scheme=scheme,
+                body=(
+                    f"<h2>{_esc(layout.name)}</h2>"
+                    f'<p><a href="../index.html">Home</a> · <a href="index.html">All graphics</a> — '
+                    f"{_esc(layout.family)} layout over {len(snapshot.activities)} activity(ies); "
+                    f"{carried} of {len(layout.columns)} column(s) read from the published snapshot.</p>"
+                    f'<table><thead><tr>{head}</tr></thead><tbody>{rows or "<tr><td>No activities.</td></tr>"}</tbody></table>'
+                ),
+            )
     return files
 
 
@@ -812,10 +991,80 @@ class ProjectWebsiteService:
         snapshot_source: WebsiteSnapshotSource,
         *,
         clock: Callable[[], datetime] | None = None,
+        layout_source: WebsiteLayoutSource | None = None,
     ) -> None:
         self._register = register
         self._snapshot_source = snapshot_source
         self._clock = clock
+        self._layout_source = layout_source
+
+    # -- graphics ---------------------------------------------------------
+    def assignable_layouts(self, context: Any, auth_context: Any) -> WebsiteLayouts:
+        """The layouts the Graphics tab may assign. A deployment without a layout store has none to
+        offer, which the tab prints as an empty group rather than a failure."""
+
+        if self._layout_source is None:
+            return WebsiteLayouts()
+        return self._layout_source(context, auth_context)
+
+    def graphics_options(self, context: Any, auth_context: Any) -> dict[str, Any]:
+        layouts = self.assignable_layouts(context, auth_context)
+        return {
+            "contract_version": P6_PROJECT_WEBSITE_CONTRACT,
+            "privilege": WEBSITE_PRIVILEGE,
+            "families": list(GRAPHICS_FAMILIES),
+            "activity": [
+                {
+                    "layout_id": layout.layout_id,
+                    "name": layout.name,
+                    "family": layout.family,
+                    "columns": [{"field_id": field_id, "header": header} for field_id, header in layout.columns],
+                }
+                for layout in layouts.activity
+            ],
+            "tracking": [
+                {
+                    "layout_id": layout.layout_id,
+                    "name": layout.name,
+                    "family": layout.family,
+                    "columns": [{"field_id": field_id, "header": header} for field_id, header in layout.columns],
+                }
+                for layout in layouts.tracking
+            ],
+        }
+
+    def _graphics_layouts(
+        self,
+        context: Any,
+        auth_context: Any,
+        *,
+        include: bool,
+        activity_layouts: Sequence[str],
+        tracking_layouts: Sequence[str],
+    ) -> tuple[WebsiteLayout, ...]:
+        """Resolve the assigned ids against the layouts this caller can see, in activity-then-tracking order.
+
+        An id that is not on the list is refused rather than skipped: Help's dialog can only assign a
+        layout it showed, so a stale id means the site would publish a report nobody selected.
+        """
+
+        if not include:
+            if activity_layouts or tracking_layouts:
+                raise ProjectWebsiteError(
+                    "INVALID_WEBSITE_INCLUDE_GRAPHICS", {"reason": "layouts_without_include"}
+                )
+            return ()
+        catalog = self.assignable_layouts(context, auth_context)
+        chosen: list[WebsiteLayout] = []
+        for family, wanted in (("activity", tuple(activity_layouts)), ("tracking", tuple(tracking_layouts))):
+            pool = catalog.activity if family == "activity" else catalog.tracking
+            known = {layout.layout_id: layout for layout in pool}
+            for layout_id in wanted:
+                layout = known.get(layout_id)
+                if layout is None:
+                    raise ProjectWebsiteError("WEBSITE_LAYOUT_NOT_FOUND", {"family": family, "layout_id": layout_id})
+                chosen.append(layout)
+        return tuple(chosen)
 
     # -- schemes ----------------------------------------------------------
     def ensure_default_scheme(self, tenant_id: str) -> WebsiteScheme:
@@ -834,6 +1083,7 @@ class ProjectWebsiteService:
             "contract_version": P6_PROJECT_WEBSITE_CONTRACT,
             "privilege": WEBSITE_PRIVILEGE,
             "topics": [{"value": key, "label": label} for key, label in WEBSITE_TOPICS],
+            "graphics_families": list(GRAPHICS_FAMILIES),
             "fonts": list(WEBSITE_SCHEME_FONTS),
             "schemes": [scheme.as_dict() for scheme in schemes],
             "limits": {
@@ -948,6 +1198,9 @@ class ProjectWebsiteService:
         topics = normalize_topics(payload.get("topics"))
         auto_launch = _bool(payload.get("auto_launch_preview"), "INVALID_WEBSITE_AUTO_LAUNCH")
         overwrite = _bool(payload.get("overwrite"), "INVALID_WEBSITE_OVERWRITE")
+        include_graphics = graphics_enabled(payload.get("include_graphics"))
+        activity_layouts = normalize_layout_selection(payload.get("activity_layouts"), field="activity_layouts")
+        tracking_layouts = normalize_layout_selection(payload.get("tracking_layouts"), field="tracking_layouts")
         scheme_id = payload.get("scheme_id") or DEFAULT_SCHEME_ID
         if not isinstance(scheme_id, str):
             raise ProjectWebsiteError("WEBSITE_FIELD_UNKNOWN", {"field": "scheme_id"})
@@ -964,6 +1217,13 @@ class ProjectWebsiteService:
         if snapshot.project_id != context.project_id:
             raise ProjectWebsiteError("WEBSITE_BODY_INVALID", {"reason": "snapshot_scope"})
         now = _now_iso(self._clock)
+        layouts = self._graphics_layouts(
+            context,
+            auth_context,
+            include=include_graphics,
+            activity_layouts=activity_layouts,
+            tracking_layouts=tracking_layouts,
+        )
         files = render_project_website(
             snapshot,
             name=name,
@@ -972,6 +1232,7 @@ class ProjectWebsiteService:
             topics=topics,
             published_at=now,
             published_by=actor_id,
+            layouts=layouts,
         )
         if existing is not None:
             website = PublishedWebsite(
@@ -985,6 +1246,9 @@ class ProjectWebsiteService:
                 scheme_name=scheme.name,
                 topics=topics,
                 auto_launch_preview=auto_launch,
+                include_graphics=include_graphics,
+                activity_layouts=activity_layouts,
+                tracking_layouts=tracking_layouts,
                 revision=existing.revision + 1,
                 page_count=len(files),
                 files=files,
@@ -1006,6 +1270,9 @@ class ProjectWebsiteService:
             scheme_name=scheme.name,
             topics=topics,
             auto_launch_preview=auto_launch,
+            include_graphics=include_graphics,
+            activity_layouts=activity_layouts,
+            tracking_layouts=tracking_layouts,
             revision=1,
             page_count=len(files),
             files=files,
@@ -1054,6 +1321,29 @@ class ProjectWebsiteService:
             else existing.description
         )
         topics = normalize_topics(changes["topics"]) if "topics" in changes else existing.topics
+        include_graphics = (
+            graphics_enabled(changes["include_graphics"])
+            if "include_graphics" in changes
+            else existing.include_graphics
+        )
+        # Printed p. 85 of 187 makes the tick the thing that carries the layouts, so an update that turns
+        # it off drops the assignment in the same write rather than refusing a combination the dialog can
+        # produce with one click. A create keeps the refusal: there the caller asserts both at once.
+        dropping = "include_graphics" in changes and not include_graphics
+        activity_layouts = (
+            ()
+            if dropping
+            else normalize_layout_selection(changes["activity_layouts"], field="activity_layouts")
+            if "activity_layouts" in changes
+            else existing.activity_layouts
+        )
+        tracking_layouts = (
+            ()
+            if dropping
+            else normalize_layout_selection(changes["tracking_layouts"], field="tracking_layouts")
+            if "tracking_layouts" in changes
+            else existing.tracking_layouts
+        )
         auto_launch = (
             _bool(changes["auto_launch_preview"], "INVALID_WEBSITE_AUTO_LAUNCH")
             if "auto_launch_preview" in changes
@@ -1070,6 +1360,13 @@ class ProjectWebsiteService:
         if snapshot.project_id != context.project_id:
             raise ProjectWebsiteError("WEBSITE_BODY_INVALID", {"reason": "snapshot_scope"})
         now = _now_iso(self._clock)
+        layouts = self._graphics_layouts(
+            context,
+            auth_context,
+            include=include_graphics,
+            activity_layouts=activity_layouts,
+            tracking_layouts=tracking_layouts,
+        )
         files = render_project_website(
             snapshot,
             name=name,
@@ -1078,6 +1375,7 @@ class ProjectWebsiteService:
             topics=topics,
             published_at=now,
             published_by=actor_id,
+            layouts=layouts,
         )
         updated = PublishedWebsite(
             tenant_id=existing.tenant_id,
@@ -1090,6 +1388,9 @@ class ProjectWebsiteService:
             scheme_name=scheme.name,
             topics=topics,
             auto_launch_preview=auto_launch,
+            include_graphics=include_graphics,
+            activity_layouts=activity_layouts,
+            tracking_layouts=tracking_layouts,
             revision=existing.revision + 1,
             page_count=len(files),
             files=files,
@@ -1148,10 +1449,17 @@ __all__ = [
     "WebsiteResource",
     "WebsiteRole",
     "WebsiteScheme",
+    "GRAPHICS_FAMILIES",
+    "LAYOUT_SNAPSHOT_FIELDS",
+    "WebsiteLayout",
+    "WebsiteLayouts",
+    "WebsiteLayoutSource",
     "WebsiteSnapshot",
     "WebsiteSnapshotSource",
     "WebsiteWbs",
     "default_scheme",
+    "graphics_enabled",
+    "normalize_layout_selection",
     "normalize_topics",
     "render_project_website",
     "validate_directory",

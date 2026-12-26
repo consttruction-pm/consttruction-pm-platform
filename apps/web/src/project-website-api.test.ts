@@ -9,7 +9,9 @@ import { test } from "node:test";
 import type { ApiResult, ApiTransport, ClientError, ProjectContext } from "./client.js";
 import {
   PROJECT_WEBSITE_API_VERSION,
+  WEBSITE_BLANK_DRAFT,
   WEBSITE_PRIVILEGE,
+  graphicsSelection,
   deleteProjectWebsite,
   deleteProjectWebsiteScheme,
   effectiveWebsiteTopics,
@@ -19,6 +21,7 @@ import {
   updateProjectWebsite,
   websiteDirectoryProblem,
   websiteFileUrl,
+  websiteGraphicsPath,
   websitePublishBody,
   websiteRefusalText,
   websiteSchemeBody,
@@ -124,8 +127,33 @@ const draft: WebsiteDraft = {
   directory: " riverside ",
   scheme_id: "default",
   topics: ["dates", "general"],
+  include_graphics: false,
+  activity_layouts: [],
+  tracking_layouts: [],
   auto_launch_preview: true,
   overwrite: false,
+};
+
+const GRAPHICS_READ = {
+  contract_version: PROJECT_WEBSITE_API_VERSION,
+  privilege: WEBSITE_PRIVILEGE,
+  families: ["activity", "tracking"],
+  activity: [
+    {
+      layout_id: "act:default",
+      name: "Activity Table (default)",
+      family: "activity",
+      columns: [{ field_id: "activity.id", header: "Activity ID" }],
+    },
+  ],
+  tracking: [
+    {
+      layout_id: "trk:late",
+      name: "Late Activities",
+      family: "tracking",
+      columns: [{ field_id: "activity.name", header: "Activity Name" }],
+    },
+  ],
 };
 
 test("paths encode the project, website and file segments", () => {
@@ -148,6 +176,9 @@ test("topic and body builders carry Help's auto-General rule and trimmed fields"
     directory: "riverside",
     scheme_id: "default",
     topics: ["general", "dates"],
+    include_graphics: false,
+    activity_layouts: [],
+    tracking_layouts: [],
     auto_launch_preview: true,
     overwrite: false,
   });
@@ -272,4 +303,152 @@ test("refusal sentences are bilingual and name the conflict", () => {
   assert.match(fa, /بازنویسی/);
   assert.match(websiteRefusalText("en", refusal("WEBSITE_STALE_REVISION")), /reload/);
   assert.match(websiteRefusalText("en", refusal("SOMETHING_ELSE")), /SOMETHING_ELSE/);
+});
+
+
+// ------------------------------------------------------------------- Graphics tab (PUB-001b)
+
+const ASSIGNED: WebsiteDraft = {
+  ...draft,
+  include_graphics: true,
+  activity_layouts: ["act:default"],
+  tracking_layouts: ["trk:late"],
+};
+
+test("graphicsSelection keeps the tick and the ids in step in both directions", () => {
+  // Help printed p.85 of 187: the tick is what carries the layouts, so an id implies it and clearing it
+  // drops them. The server refuses the combination the dialog could never have produced.
+  assert.deepEqual(graphicsSelection(ASSIGNED), {
+    include_graphics: true,
+    activity_layouts: ["act:default"],
+    tracking_layouts: ["trk:late"],
+  });
+  assert.deepEqual(graphicsSelection({ ...draft, include_graphics: false, activity_layouts: [], tracking_layouts: [] }), {
+    include_graphics: false,
+    activity_layouts: [],
+    tracking_layouts: [],
+  });
+  assert.deepEqual(graphicsSelection({ ...draft, include_graphics: false, activity_layouts: ["act:default"], tracking_layouts: [] }), {
+    include_graphics: true,
+    activity_layouts: ["act:default"],
+    tracking_layouts: [],
+  });
+  assert.deepEqual(graphicsSelection({ ...draft, include_graphics: true, activity_layouts: [], tracking_layouts: [] }), {
+    include_graphics: true,
+    activity_layouts: [],
+    tracking_layouts: [],
+  });
+});
+
+test("the blank draft asks for no graphics and the read lives under the website namespace", () => {
+  assert.equal(WEBSITE_BLANK_DRAFT.include_graphics, false);
+  assert.deepEqual([...WEBSITE_BLANK_DRAFT.activity_layouts], []);
+  assert.deepEqual([...WEBSITE_BLANK_DRAFT.tracking_layouts], []);
+  assert.equal(websiteGraphicsPath(context), `${BASE}/graphics`);
+});
+
+test("publish and update bodies always name the three Graphics keys", async () => {
+  const posted = fakeTransport({
+    post: () => ({ ok: true, data: { contract_version: PROJECT_WEBSITE_API_VERSION, replaced: false, website: SITE } }),
+  });
+  await publishProjectWebsite(posted.transport, context, ASSIGNED);
+  const body = posted.calls[0]?.body as Record<string, unknown>;
+  assert.equal(body.include_graphics, true);
+  assert.deepEqual(body.activity_layouts, ["act:default"]);
+  assert.deepEqual(body.tracking_layouts, ["trk:late"]);
+
+  const patched = fakeTransport({
+    patch: () => ({ ok: true, data: { contract_version: PROJECT_WEBSITE_API_VERSION, website: { ...SITE, revision: 2 } } }),
+  });
+  await updateProjectWebsite(
+    patched.transport,
+    context,
+    "ws-1",
+    { ...draft, include_graphics: true, activity_layouts: [], tracking_layouts: ["trk:late"] },
+    1,
+  );
+  const patchBody = patched.calls[0]?.body as Record<string, unknown>;
+  assert.deepEqual(patchBody.tracking_layouts, ["trk:late"]);
+  assert.deepEqual(patchBody.activity_layouts, []);
+  assert.equal(patchBody.revision, 1);
+
+  // An untouched draft keeps the plain publish shape: the keys are present and off, never absent.
+  const plain = fakeTransport({
+    post: () => ({ ok: true, data: { contract_version: PROJECT_WEBSITE_API_VERSION, replaced: false, website: SITE } }),
+  });
+  await publishProjectWebsite(plain.transport, context, draft);
+  assert.deepEqual(plain.calls[0]?.body, {
+    name: "Riverside Web Site",
+    description: "Snapshot",
+    directory: "riverside",
+    scheme_id: "default",
+    topics: ["general", "dates"],
+    include_graphics: false,
+    activity_layouts: [],
+    tracking_layouts: [],
+    auto_launch_preview: true,
+    overwrite: false,
+  });
+});
+
+test("the listing carries the layout read, and its absence is a quiet empty group", async () => {
+  const read = fakeTransport({
+    get: () => ({ ok: true, data: { ...LISTING, graphics: GRAPHICS_READ } }),
+  });
+  const got = await listProjectWebsites(read.transport, context);
+  assert.equal(got.ok, true);
+  if (got.ok) {
+    assert.deepEqual(got.data.graphics?.families, ["activity", "tracking"]);
+    assert.deepEqual((got.data.graphics?.activity ?? []).map((layout) => layout.layout_id), ["act:default"]);
+    assert.deepEqual((got.data.graphics?.tracking ?? []).map((layout) => layout.columns), [
+      [{ field_id: "activity.name", header: "Activity Name" }],
+    ]);
+  }
+
+  const bare = fakeTransport({ get: () => ({ ok: true, data: LISTING }) });
+  const missing = await listProjectWebsites(bare.transport, context);
+  assert.equal(missing.ok, true);
+  if (missing.ok) assert.equal(missing.data.graphics, undefined);
+});
+
+test("the Graphics refusals say what to do, in both locales", () => {
+  assert.match(websiteRefusalText("en-US", refusal("WEBSITE_LAYOUT_NOT_FOUND")), /reload the dialog/);
+  assert.match(websiteRefusalText("fa-IR", refusal("WEBSITE_LAYOUT_NOT_FOUND")), /بازخوانی/);
+  assert.match(websiteRefusalText("en-US", refusal("INVALID_WEBSITE_INCLUDE_GRAPHICS")), /Tick Include/);
+  assert.match(websiteRefusalText("en-US", refusal("INVALID_WEBSITE_TRACKING_LAYOUTS")), /Graphics tab/);
+});
+
+
+test("a pre-step-71 row parses without the keys and a malformed graphics read is refused", async () => {
+  const legacy = fakeTransport({
+    get: () => ({
+      ok: true,
+      data: {
+        ...LISTING,
+        websites: [{ ...SITE, include_graphics: undefined, activity_layouts: undefined, tracking_layouts: undefined, graphics: undefined }],
+      },
+    }),
+  });
+  const read = await listProjectWebsites(legacy.transport, context);
+  assert.equal(read.ok, true);
+  if (read.ok) {
+    const row = read.data.websites[0] as unknown as Record<string, unknown>;
+    assert.equal("include_graphics" in row, false);
+    assert.equal(row.activity_layouts, undefined);
+    assert.equal(read.data.graphics, undefined);
+  }
+
+  const broken = fakeTransport({
+    get: () => ({ ok: true, data: { ...LISTING, graphics: { ...GRAPHICS_READ, activity: [{ layout_id: "act:x" }] } } }),
+  });
+  const refused = await listProjectWebsites(broken.transport, context);
+  assert.equal(refused.ok, false);
+  if (!refused.ok) assert.equal(refused.error.code, "WEBSITE_BODY_INVALID");
+
+  const brokenRow = fakeTransport({
+    get: () => ({ ok: true, data: { ...LISTING, websites: [{ ...SITE, activity_layouts: "act:x" }] } }),
+  });
+  const rowRefused = await listProjectWebsites(brokenRow.transport, context);
+  assert.equal(rowRefused.ok, false);
+  if (!rowRefused.ok) assert.equal(rowRefused.error.code, "WEBSITE_BODY_INVALID");
 });

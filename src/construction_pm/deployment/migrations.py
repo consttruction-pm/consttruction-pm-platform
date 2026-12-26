@@ -1931,6 +1931,36 @@ def _initialize_project_website_register(connection: Any) -> None:
     _harden_tables(connection, ("p6_project_website", "p6_project_website_scheme"))
 
 
+def _initialize_website_graphics_columns(connection: Any) -> None:
+    """Give the publication row the Graphics tab of Tools ▸ Publish ▸ Project Web Site.
+
+    G57535-02 ch. 10 printed p. 3 of 5 makes the assignment part of the publication ("Click the
+    Graphics tab and specify which activity or tracking layouts to include as graphical reports in the
+    Web site"), and ch. 14 printed p. 85 of 187 stores the decision per layout as "Include in project
+    web site". A re-publish therefore has to remember what the operator assigned even when the request
+    names no layouts, which is three columns rather than a new relation: the assignment travels with
+    the site it describes. Same shape as step 39's ``exception_sites`` - additive, idempotent, a JSON
+    array that reads ``[]`` for a site with no graphics, so a row published before this step still
+    loads and still renders the file set it was published with.
+    """
+
+    # SQLite rejects ``ADD COLUMN IF NOT EXISTS`` outright, so the statement is the plain ALTER and the
+    # re-run is recognised from the two dialects' "already there" messages. A SQLite database created
+    # after this step already has the columns from ``_SITE_DDL``, which is the common case here.
+    for column, default in (
+        ("include_graphics", "INTEGER NOT NULL DEFAULT 0"),
+        ("activity_layouts_json", "TEXT NOT NULL DEFAULT '[]'"),
+        ("tracking_layouts_json", "TEXT NOT NULL DEFAULT '[]'"),
+    ):
+        try:
+            connection.execute(f"ALTER TABLE p6_project_website ADD COLUMN {column} {default}")
+        except Exception as error:
+            message = str(error).lower()
+            if "already exists" in message or "duplicate column name" in message:
+                continue
+            raise
+
+
 def _initialize_status_update_register(connection: Any) -> None:
     """Give a deployed database the register ``Tools > Approvals > Status Updates`` writes to.
 
@@ -2259,6 +2289,12 @@ PRODUCTION_STEPS: tuple[MigrationStep, ...] = (
         "notebook-note-store",
         1,
         _initialize_notebook_notes,
+    ),
+    MigrationStep(
+        71,
+        "project-website-graphics-columns",
+        1,
+        _initialize_website_graphics_columns,
     ),
 )
 
