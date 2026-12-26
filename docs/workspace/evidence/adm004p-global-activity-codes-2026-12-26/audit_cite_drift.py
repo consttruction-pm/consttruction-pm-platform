@@ -1,11 +1,10 @@
-"""Do the line cites this unit's two ledger cells survived the merge that moved the code under them?
+"""Do the line cites this unit's two ledger cells survived the merges that moved the code under them?
 
-The acceptance row and D-729 are built out of `path:line` legs - `workspace-dialogs.ts:3412-3440`,
+The acceptance row and D-730 are built out of `path:line` legs - `workspace-dialogs.ts:3412-3440`,
 `project_lifecycle_routes.py:11079-11090`, `help-icon-first-run.mjs:248` and some ninety more - and the standing
-rule is that a change which moves code re-pins its own citations. The merge of origin/main (PUB-001b, the visual
-identity install, HS-027's row-101b booking) edited `apps/web/src/main.ts`, `workspace-dialogs.ts`,
-`workspace-toolbar-registry.ts`, `workspace-project-website*.ts`, `src/construction_pm/deployment/migrations.py`,
-`exchange_application.py`, `http/production_composition.py` and `http/project_lifecycle_routes.py`. Every leg into
+rule is that a change which moves code re-pins its own citations. The two merges of main inside the walked tree
+(HS-028, KB-02 and the identity actor chip, then the connector project grant) edited files under
+`apps/web/src/main.ts`, `apps/web/e2e/`, `src/construction_pm/` and `src/construction_pm/http/`. Every leg into
 one of those files is suspect, and a leg that now points at a different sentence is worse than no leg: it reads
 like evidence.
 
@@ -28,9 +27,18 @@ import sys
 
 REPO = pathlib.Path(r"D:/CUBI/Documents/GitHub/cubi-line1-pub001")
 # The head this unit's two ledger cells were *written against*, which is the comparison that has meaning: it asks
-# whether anything since has moved the lines they quote. Run against the merged tree on 2026-12-26 it printed
-# 71 legs unchanged, 0 drifted, so the merge needed no re-pin; the next merge re-runs it before anything is booked.
-BASE = "6bc586e7ea0a6999d65361f0a3eeba4b8b054761"
+# whether anything since has moved the lines they quote. Re-arming this pin is part of a booking: the seventh walk
+# booked the cells onto c1818b92d, so that is the head later merges are measured from. `--base=<ref>` audits against
+# an older head without touching this file, which is how the re-booking instrument proves the legs it carried across
+# two merges: run against 6bc586e7e on 2026-12-26 the audit came back with two moved legs in the harness file (both
+# re-pinned by the measured shift, see `rebook_merged_witness.py`) and one line whose only difference was this unit's
+# own decision-id renumber.
+BASE = "c1818b92dd63b562381ae257ca1ccb42611e933a"
+for _a in sys.argv[1:]:
+    if _a.startswith("--base="):
+        BASE = _a.split("=", 1)[1]
+IDNORM = re.compile(r"D-\d+")
+norm = lambda s: IDNORM.sub("D-nnn", s)
 MD = "docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md"
 REG = "docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md"
 APPLY = "--apply" in sys.argv
@@ -50,13 +58,15 @@ def cell_texts():
     row = next(l for l in md.split("\n") if l.startswith("| 2026-12-26 | ADM-004p ("))
     cells = {"matrix cell 3": row.split("|")[3], "matrix cell 4": row.split("|")[4]}
     reg = (REPO / REG).read_bytes().decode("utf-8").replace("\r\n", "\n").split("\n")
-    a = next(n for n, l in enumerate(reg) if l.startswith("### D-729 "))
+    a = next(n for n, l in enumerate(reg) if l.startswith("### D-730 "))
     b = next((n for n in range(a + 1, len(reg)) if reg[n].startswith("### D-")), len(reg))
-    cells["D-729 entry"] = "\n".join(reg[a:b])
+    cells["D-730 entry"] = "\n".join(reg[a:b])
     return cells
 
 
 _paths = None
+renum_hits = []   # legs whose line differs only in a decision id this unit itself renumbered - named, never folded
+                  # silently into `unchanged`, because the next reader has to be able to audit that judgement.
 
 
 def resolve(path):
@@ -74,6 +84,7 @@ def resolve(path):
 
 def audit():
     drift, same, missing_file, unresolved = [], 0, [], []
+    renum_hits.clear()
     for label, text in cell_texts().items():
         for m in LEG.finditer(text):
             path, s, e = m.group(1), int(m.group(2)), m.group(3)
@@ -98,7 +109,12 @@ def audit():
                 if nl[n - 1].strip() == line:
                     same += 1
                     continue
-                where = [i + 1 for i, l in enumerate(nl) if l.strip() == line]
+                # A leg whose line differs only in a decision id moved by *this* unit's renumber is not drift: the
+                # number still lands on the same sentence. Counting it separately keeps the claim checkable.
+                if norm(nl[n - 1].strip()) == norm(line):
+                    renum_hits.append((label, path, n))
+                    continue
+                where = [i + 1 for i, l in enumerate(nl) if norm(l.strip()) == norm(line)]
                 drift.append((label, path, n, "moved" if where else "gone", where[:3]))
     return drift, same, missing_file, unresolved
 
@@ -107,6 +123,8 @@ def main():
     drift, same, missing_file, unresolved = audit()
     print("legs compared: %d unchanged, %d drifted, %d cited files absent from one side, %d names git could not "
           "place uniquely" % (same, len(drift), len(missing_file), len(unresolved)))
+    print("   against %s | renumber-only legs (this unit moved the id, the line did not): %d %s"
+          % (BASE[:9], len(renum_hits), sorted({(h[1], h[2]) for h in renum_hits})))
     for u in sorted({x[1] for x in unresolved}):
         print("   ? unplaceable name: %s" % u)
     for f in missing_file[:10]:

@@ -58,16 +58,34 @@ TOOLS = "docs/qa/tools/v26-help-parity-audit"
 REG = REPO / "docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md"
 MD = REPO / "docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md"
 ART = pathlib.Path(
-    r"D:/Temp/adm004p-witness-51933002275/adm004p-global-activity-codes-v26.mjs-witness-ci-51933002275"
-    r"/apps/web/e2e/artifacts/adm004p-global-activity-codes-v26/witness.json"
+    r"D:/Temp/adm004p-witness-51942788296/apps/web/e2e/artifacts/adm004p-global-activity-codes-v26/witness.json"
 )
-RUN = "51933002275"                                            # the sixth dispatch, booted on the merged + renumbered head
-OLD_RUN, OLD_HEAD, OLD_STAMP = "51903491645", "a6a42c6d4", "2026-12-26T05:34:31.362Z"   # the fifth: booked until main moved again
-MID_RUN, MID_HEAD = "51889147029", "6bc586e7e"  # the fourth: the D-724 -> D-727 renumber, booked in both cells
-MID_STAMP = "2026-12-26T03:17:47.006Z"          # the capturedAt both cells carry until this write
-PREV_RUN, PREV_HEAD = "51879998311", "6e1a1ea2d"               # the third: the harness fix
+RUN = "51942788296"                                            # the seventh dispatch, booted on the twice-merged head
+# Every green walk this contract has produced, oldest first, with the reason each one went stale. The paragraph the
+# instrument writes enumerates this table, so a fifth walk costs a row here rather than a sentence hunt.
+WALKS = [
+    # run, head the browser booted, capturedAt ("" where this booking does not cite one), why the register entry
+    # says it went stale, and the short form the acceptance row uses - "still cited" phrased for the past, because
+    # the sentence outlives the write that replaces it.
+    ("51879998311", "6e1a1ea2d", "",
+     "the harness fix that made a CI witness of this contract possible at all", "the harness fix"),
+    ("51889147029", "6bc586e7e", "2026-12-26T03:17:47.006Z",
+     "followed the renumber that moved this entry from D-724 to D-727 and is the artifact both cells carried until "
+     "this write", "the D-724 to D-727 renumber"),
+    ("51903491645", "a6a42c6d4", "2026-12-26T05:34:31.362Z",
+     "came out of the first merge of main, passed 6/6 and was never booked: the host lost power in the middle of that "
+     "booking and the two ledger cells were reset to the last booked head rather than left half-written",
+     "the first merge of main, never booked"),
+    ("51933002275", "c238ea443", "2026-12-26T10:15:04.324Z",
+     "was green on the D-727 to D-729 renumber of the merged tree and went stale before its booking ran, when main "
+     "moved the harness read set again", "the D-727 to D-729 renumber"),
+]
+BOOKED_RUN, BOOKED_HEAD, BOOKED_STAMP = WALKS[1][:3]           # what the two cells carry until this write
+LAST_RUN, LAST_HEAD = WALKS[-1][:2]                            # the most recent superseded green walk
 BASE_REF = "origin/main"
-NEW_ID = "D-729"                                               # this unit's id after PUB-001c took D-727 for itself
+OWNER_REPO = "consttruction-pm/consttruction-pm-platform"
+OLD_ID = "D-729"        # the id main's HS-028 entry took while this branch still carried it
+NEW_ID = "D-730"          # this unit's id after PUB-001b took D-727, PUB-001c took D-728 and HS-028 took D-729
 REGISTER, ICONS = TOOLS + "/cubi-command-register.tsv", TOOLS + "/icon-first-run.tsv"
 GUARDS = ["tests/test_matrix_row_shape.py", "tests/test_help_quote_pairing.py",
           "tests/test_e2e_harness_register_census.py", "tests/test_witness_ci_boot_contract.py",
@@ -121,7 +139,14 @@ rc_walk, _ = sh("git", "merge-base", "--is-ancestor", HEAD, BH)
 PWS = REPO / "docs/workspace/evidence/adm004p-global-activity-codes-2026-12-26/prove_walked_surface.py"
 _pt = PWS.read_bytes().decode("utf-8")
 READ_SET = ast.literal_eval(re.search(r"READ_SET = (\[[^\]]*\])", _pt)[1])
-assert re.search(r'WITNESSED_HEAD = "([0-9a-f]{40})"', _pt)[1] == HEAD, "the proof instrument pins a different walk"
+_pin = re.search(r'WITNESSED_HEAD = "([0-9a-f]{40})"', _pt)[1]
+# The surface proof is still pinned to the last superseded walk at this point in the run; this booking re-pins it to
+# the walked head near the end, once the paths that made the old pin stale are measured. Anything else means a walk
+# this script never saw is what the proof would certify. WALKS stores the short shas the ledgers cite.
+assert sh("git", "merge-base", "--is-ancestor", _pin, BH)[0] == 0 and _pin[:9] in (HEAD[:9], LAST_HEAD[:9]), \
+    ("the proof instrument pins a walk this booking does not know", _pin[:9], HEAD[:9], LAST_HEAD[:9])
+print("measured: prove_walked_surface.py pins %s (%s)"
+      % (_pin[:9], "this walk already" if _pin[:9] == HEAD[:9] else "the last superseded walk, re-pinned below"))
 
 # Main is a moving target: it landed again after the branch merged it. Count what came after, and judge whether any
 # of it is owed a re-dispatch (read set) or a re-derivation of the CB-62c hold (the two held tables).
@@ -156,34 +181,46 @@ def merge_facts(merge_ref):
     return dict(merge=m, parents=ps, ours=ours, theirs=theirs, base=base, ncommits=n, read_paths=edited)
 
 
-# The merge this walk's tree came out of, measured; and the merge the superseded fifth walk came out of, measured
-# the same way, so the paragraph can name what superseded that one without anything being retyped from memory.
-MERGE = merge_facts(sh("git", "rev-list", "--merges", "-n", "1", HEAD)[1].strip())
+# The walked head is two merges deep this time: this head merged main's #2855, and its parent merged main's #2858,
+# #2856 and #2854. Both are measured, because the paragraph has to say which landing moved the read set (the earlier
+# one, `apps/web/e2e/preview-e2e.mjs`) and which merely followed (this one, under `src/construction_pm/`). The merge
+# the superseded sixth walk came out of is measured the same way, so nothing about any of them is retyped.
+MERGES = [m for m in sh("git", "rev-list", "--merges", "-n", "2", HEAD)[1].split() if m]
+assert len(MERGES) == 2, MERGES
+MERGE, M_PREV = merge_facts(MERGES[0]), merge_facts(MERGES[1])
 PRE_MERGE, MERGED_PARENT, MERGE_BASE = MERGE["ours"], MERGE["theirs"], MERGE["base"]
 ncommits, main_edits = MERGE["ncommits"], MERGE["read_paths"]
-M5 = merge_facts(sh("git", "rev-list", "--merges", "-n", "1", OLD_HEAD)[1].strip())
+ncommitsP, prev_edits = M_PREV["ncommits"], M_PREV["read_paths"]
+M5 = merge_facts(sh("git", "rev-list", "--merges", "-n", "1", LAST_HEAD)[1].strip())
 ncommits5, nread5 = M5["ncommits"], len(M5["read_paths"])
 assert sh("git", "merge-base", "--is-ancestor", MERGED_PARENT, BASE_SHA)[0] == 0, "the walked merge has no main parent"
 renum = [l.split(":")[0] for l in sh("git", "grep", "-l", NEW_ID, "--", "src", "apps", "tests")[1].split("\n") if l]
 print("measured: %d files under src/, apps/ and tests/ carry a live %s citation, %d of them under src/ or apps/"
       % (len(renum), NEW_ID, len([p for p in renum if not p.startswith("tests/")])))
-print("merge commit inside the walked tree: %s (parents %s) | branch head %s | the walk %s it"
-      % (MERGE["merge"][:9], [p[:9] for p in MERGE["parents"]], BH[:9],
+print("merge commits inside the walked tree: %s (parents %s) then %s (parents %s) | branch head %s | the walk %s it"
+      % (MERGE["merge"][:9], [p[:9] for p in MERGE["parents"]], MERGES[1][:9],
+         [p[:9] for p in M_PREV["parents"]], BH[:9],
          "descends from" if rc_walk == 0 else "is UNRELATED to"))
-print("measured: the superseded fifth walk booted %s, whose merge took %d main commits and %d read-set paths"
-      % (OLD_HEAD, ncommits5, nread5))
+print("measured: the superseded sixth walk booted %s, whose merge took %d main commits and %d read-set paths"
+      % (LAST_HEAD, ncommits5, nread5))
 
 # What the walked commit itself did, read out of its own diff rather than retyped from the script that made it, and
 # how many shipped comments now cite the moved id with a section anchor - the number the entry's spine sentence
-# states, so it is re-measured here and rewritten there if main's landing changed it.
-_, _num = sh("git", "show", "--format=", "--numstat", HEAD)
-ren_stats = [l.split("\t") for l in _num.replace("\r\n", "\n").split("\n") if l.strip() and len(l.split("\t")) == 3]
+# states, so it is re-measured here and rewritten there if main's landing changed it. The walked head is a merge, so
+# `git show` on it would print no numstat at all: the renumber's own commits are summed instead.
+ren_commits = [c for c in sh("git", "rev-list", "--no-merges", "%s..%s" % (MERGES[1], HEAD))[1].split() if c]
+ren_stats = []
+for c in ren_commits:
+    ren_stats += [l.split("\t") for l in sh("git", "show", "--format=", "--numstat", c)[1]
+                  .replace("\r\n", "\n").split("\n") if l.strip() and len(l.split("\t")) == 3]
+print("measured: %d non-merge commit(s) between the two merges: %s"
+      % (len(ren_commits), [c[:9] for c in ren_commits]))
 _product = lambda p: p.startswith(("src/", "apps/", "tests/"))
-ren_files = [p for a, d, p in ren_stats if _product(p)]
+ren_files = sorted({p for a, d, p in ren_stats if _product(p)})
 ren_add = sum(int(a) for a, d, p in ren_stats if a.isdigit() and _product(p))
 ren_del = sum(int(d) for a, d, p in ren_stats if d.isdigit() and _product(p))
-print("measured: %s changed %d lines (%d added, %d deleted) across %d files under src/, apps/ and tests/"
-      % (HEAD[:9], ren_add + ren_del, ren_add, ren_del, len(ren_files)))
+print("measured: the renumber changed %d lines (%d added, %d deleted) across %d files under src/, apps/ and tests/"
+      % (ren_add + ren_del, ren_add, ren_del, len(ren_files)))
 _, _sf = sh("git", "grep", "-l", NEW_ID, "--", "src", "apps", "tests")
 sec_ship = sec_test = 0
 for _p in sorted({l.split(":")[0] for l in _sf.split("\n") if l}):
@@ -216,6 +253,7 @@ def by_directory(paths):
 
 edlist = by_directory(main_edits)
 edlist5 = by_directory(M5["read_paths"])
+edlistP = by_directory(prev_edits)
 
 
 def main_subjects(m):
@@ -225,11 +263,11 @@ def main_subjects(m):
     return ", ".join("`%s`" % l[:58].strip() for l in ls)
 
 
-subj5, subj_now = main_subjects(M5), main_subjects(MERGE)
+subj5, subj_now, subjP = main_subjects(M5), main_subjects(MERGE), main_subjects(M_PREV)
 print("measured: the walked merge %s took %d main commits editing %d read-set paths: %s"
       % (MERGE["merge"][:9], ncommits, len(main_edits), edlist))
 print("   subjects: %s" % subj_now)
-print("measured: %s's merge took %d main commits editing %d read-set paths: %s" % (OLD_HEAD, ncommits5, nread5, edlist5))
+print("measured: %s's merge took %d main commits editing %d read-set paths: %s" % (LAST_HEAD, ncommits5, nread5, edlist5))
 print("   subjects: %s" % subj5)
 assert len(main_edits) >= 1, "main edited nothing in the read set, so nothing needed re-dispatching"
 
@@ -405,13 +443,62 @@ def sub(path, pairs):
     return back
 
 
+# --- the legs main moved -------------------------------------------------------------------------------------------------
+# One leg in both cells points into the harness itself: `apps/web/e2e/preview-e2e.mjs:5358-5381`, the realClick block
+# the rail-overflow measurement quotes. main's own edit of that file - it sits inside the read set, which is why this
+# walk exists - pushed the block down, so `audit_cite_drift.py` reports the leg as moved. It is re-pinned here by the
+# measured shift rather than by hand: the cited text has to be unique on the walked head, and the range's far end must
+# move by the same number of lines or the leg would quote a block one line short at one end. This runs before the
+# paragraph splice so the anchors read from the file already carry the new number.
+LEGF = "apps/web/e2e/preview-e2e.mjs"
+LEG_OLD, _ls, _le = "5358-5381", 5358, 5381
+# What the audit finds before anything is touched, so the re-pin below answers a measured list rather than a guess.
+rc_cd0, out_cd0 = sh(sys.executable, "-u", "docs/workspace/evidence/adm004p-global-activity-codes-2026-12-26/audit_cite_drift.py",
+                     "--base=" + BOOKED_HEAD)
+_found = re.findall(r"([\w./\-]+\.\w+):(\d+) -> (\w+)", out_cd0 or "")
+print("measured: the audit vs %s rc=%d reports %d legs: %s | %s"
+      % (BOOKED_HEAD, rc_cd0, len(_found), _found,
+         [l for l in (out_cd0 or "").split("\n") if "renumber-only" in l]))
+assert rc_cd0 == 1 and {p for p, _n, _w in _found} == {LEGF}, "the pre-write drift set is not the harness file alone"
+_b, _h = show(BOOKED_HEAD + ":" + LEGF).split("\n"), show(HEAD + ":" + LEGF).split("\n")
+_key = _b[_ls - 1].strip()
+_cand = [i + 1 for i, l in enumerate(_h) if l.strip() == _key and _key]
+print("measured: the leg %s:%s quotes %r on %s; that text sits at %s on the walked head"
+      % (LEGF, LEG_OLD, _key[:58], BOOKED_HEAD, _cand))
+assert len(_cand) == 1, ("the leg's text is not unique on the walked head", _cand)
+shift = _cand[0] - _ls
+assert _h[_le + shift - 1].strip() == _b[_le - 1].strip(), "the range end does not move with the range start"
+assert 0 < _le + shift <= len(_h), (_le, shift, len(_h))
+LEG_NEW = "%d-%d" % (_ls + shift, _le + shift)
+print("measured: the block moved by exactly %+d lines, so the leg becomes %s:%s | the file is %d lines on the walked "
+      "head vs %d on %s" % (shift, LEGF, LEG_NEW, len(_h), len(_b), BOOKED_HEAD))
+for _p in (REG, MD):
+    sub(_p, [("%s:%s" % (LEGF, LEG_OLD), "%s:%s" % (LEGF, LEG_NEW), 1)])
+    assert ("%s:%s" % (LEGF, LEG_OLD)) not in _p.read_bytes().decode("utf-8"), "the stale leg survived the re-pin"
+
+
 # The witness paragraph is spliced by its own anchors rather than retyped, so a rewrap cannot misdirect the write.
 rl = REG.read_bytes().decode("utf-8").split("\r\n")
 i0 = next(n for n, l in enumerate(rl) if l.startswith("The served walk is `apps/web/e2e/"))
 i1 = next(n for n, l in enumerate(rl) if l.endswith("asserted. It shows"))
 assert i0 < i1, (i0, i1)
 OLD_WALK = "\r\n".join(rl[i0:i1 + 1])
-greens = [PREV_RUN, MID_RUN, OLD_RUN, RUN]
+greens = [t[0] for t in WALKS] + [RUN]
+suplist = "; ".join("run %s on `%s` %s" % (t[0], t[1], t[3]) for t in WALKS)
+supshort = ", ".join("run %s on `%s` (%s)" % (t[0], t[1], t[4]) for t in WALKS)
+# The dispatch that the renumber head got before main moved again: read off Actions, because the ledger should not
+# have to assert that a cancelled run was cancelled.
+CANCEL = "51942582323"
+_rc, _out = sh("gh", "api", "repos/%s/actions/runs/%s" % (OWNER_REPO, CANCEL))
+_c = json.loads(_out or "{}")
+assert _rc == 0 and _c.get("status") == "completed", (_rc, _out[-200:])
+cstat = "%s" % _c.get("conclusion")
+print("measured: the dispatch on the renumber head %s was run %s: %s / %s, head %s"
+      % (ren_commits[0][:9], CANCEL, _c.get("status"), cstat, (_c.get("head_sha") or "")[:9]))
+walklead = ("It is the %s green walk of this contract rather than the first, and the %s it superseded went stale for "
+            "different reasons: %s. A further dispatch, run %s, was booted on `%s` - the branch head the renumber "
+            "left - and is %s on Actions rather than left to certify a tree this booking no longer ships."
+            % (ORD[len(greens)], word(len(greens) - 1), suplist, CANCEL, ren_commits[0][:9], cstat))
 walkstate = (
     "Main has moved nothing since: `git rev-list --count HEAD..origin/main` is %d, so `%s` - the head the browser "
     "booted, which is also the head this booking is committed onto - carries every landing the line has made, and no "
@@ -426,35 +513,33 @@ NEW_WALK = " ".join([
     "%(run)s (capturedAt %(stamp)s, `gitHead == testedCodeSha == %(head)s`, 6 scenarios / 6 pass / 0 fail, 0 exceptions, "
     "0 consoleErrors, 0 apiFailures, noise attribution claimed 4 / unclaimed 0 / unusedClaims 0, witness.json %(size)s "
     "bytes and %(shots)s screenshots).",
-    "It is the %(ord)s green walk of this contract rather than the first, and the %(nsup)s it superseded went stale for "
-    "different reasons. Run %(prun)s passed 6/6 on `%(phead)s`, and the renumber that moved this entry from D-724 "
-    "to D-727 rewrote comment text in ten files under `src/` and `apps/web/`, so the ledger's own rule - re-run the "
-    "witness on that head instead of carrying it over - sent run %(mrun)s at `%(mhead)s`, which is the artifact both "
-    "cells still cite.",
-    "Main then landed %(nmain5)d commits - %(subj5)s - and %(nedited5)d of the paths they edited sit inside the "
-    "harness's own read set: %(edlist5)s. All of it is code the walk boots or imports, so "
-    "`prove_walked_surface.py` printed REFUSE against `origin/main`, and a merge of main was walked by run %(orun)s on "
-    "`%(ohead)s`, which passed 6/6 and was never booked: the host lost power in the middle of that booking, and the two "
-    "ledger cells were reset to the last booked head rather than left half-written.",
-    "Main landed %(nmain)d further commits - %(subjnow)s - and %(nedited)d of their paths sit inside the read set again "
-    "(%(edlist)s), while `e04129086` also did something no path count shows: it gave the decision id D-727 to its own "
-    "entry, duplicating the id this entry carried, and a duplicated id cannot be resolved by a reader following a shipped "
-    "section citation. `renumber_after_pub001c.py` moved this unit to %(newid)s - blame-scoped, %(renlines)d changed "
-    "lines across %(renfiles)d files under `src/`, `apps/` and `tests/`, every line that also exists on main left "
-    "byte-for-byte, and the entry's own sentence about the earlier D-724 move left true - and a renumber rewrites the "
-    "comments of the very files the harness reads, so the rule that sent the third walk sent this one: the walked head "
-    "%(head)s is that commit. %(walkstate)s The `gitHead == testedCodeSha` pair above is what makes the booked claim "
-    "checkable rather than asserted. It shows"
+    "%(walklead)s",
+    "Both merges inside this tree are measured, not remembered. `%(mprev)s` took main's %(nmainP)d commits - "
+    "%(subjP)s - and %(neditedP)d of the paths they edited sit inside the harness's own read set: %(edlistP)s. All of "
+    "it is code the walk boots or imports, so `prove_walked_surface.py` printed REFUSE against `origin/main` and a "
+    "merge was walked; then main landed %(nmain)d more - %(subjnow)s, %(nedited)d of them read-set paths (%(edlist)s) "
+    "- before that merge could be booked, so the head the browser booted is the second merge, %(head)s, which is also "
+    "the branch head this booking is committed onto.",
+    "The first of those merges is also what gave the decision id D-729 to its own entry, duplicating the id this entry "
+    "carried, and a duplicated id cannot be resolved by a reader following a shipped section citation. "
+    "`renumber_after_hs028.py` moved this unit to %(newid)s - blame-scoped, %(renlines)d changed lines across "
+    "%(renfiles)d files under `src/`, `apps/` and `tests/`, every line that also exists on main left byte-for-byte, and "
+    "the entry's own sentences about the earlier D-724 to D-727 and D-727 to D-729 moves left true - and a renumber "
+    "rewrites the comments of the very files the harness reads, so the rule that sent %(mrun)s sent this one too. "
+    "%(walkstate)s The `gitHead == testedCodeSha` pair above is what makes the booked claim checkable rather than "
+    "asserted. It shows"
 ])
 vals = dict(run=RUN, head=HEAD[:9], stamp=CAP, size=size, shots=word(shots), suites="%d/%d" % (total_pass, total_all),
             suitedetail=suitedetail, regrows=cen.group(1), ver=cen.group(2), part=cen.group(3), ctrl=ctl.group(1),
             cits=cits, runs=runs_n, claims=claims_n, refuse=refuse_n, topics=topics.group(1),
             covdiff=word(cov_diff), covours=word(cov_ours), covmain=word(cov_main), kmain=kinds_base["rows"],
-            know=kinds_now["rows"], kmc=kinds_base["kinds"]["ci"], koc=kinds_now["kinds"]["ci"], prun=PREV_RUN,
-            phead=PREV_HEAD, mb=BASE_SHA[:9], ngreen=len(green), nqa=word(len(qa)), nws=word(len(ws)), orun=OLD_RUN,
-            ohead=OLD_HEAD, mrun=MID_RUN, mhead=MID_HEAD, ord=ORD[len(greens)], nsup=word(len(greens) - 1),
+            know=kinds_now["rows"], kmc=kinds_base["kinds"]["ci"], koc=kinds_now["kinds"]["ci"],
+            mb=BASE_SHA[:9], ngreen=len(green), nqa=word(len(qa)), nws=word(len(ws)),
+            mrun=BOOKED_RUN, mhead=BOOKED_HEAD, ord=ORD[len(greens)], nsup=word(len(greens) - 1),
+            walklead=walklead, suplist=suplist, orun=LAST_RUN, ohead=LAST_HEAD,
             newid=NEW_ID, renlines=ren_add + ren_del, renfiles=len(ren_files), walkstate=walkstate,
             gate=", ".join(green) or "none", nmain=ncommits, nedited=len(main_edits), edlist=edlist,
+            mprev=MERGES[1][:9], nmainP=M_PREV["ncommits"], neditedP=len(prev_edits), edlistP=edlistP, subjP=subjP,
             nmain5=ncommits5, nedited5=nread5, edlist5=edlist5, subj5=subj5, subjnow=subj_now,
             ndrift=len(drift), qas="" if len(qa) == 1 else "s", wss="" if len(ws) == 1 else "s",
             bh=BH[:9], n2=len(after), nafter=len(after_tip), aftps="" if len(after_tip) == 1 else "s",
@@ -487,7 +572,9 @@ reg_text = sub(REG, [
      "(3.11), test (3.12), test (3.13) - are among them, which is the first-run suite reading the held table rather "
      "than an honest one." % (rns, len(green), HEAD[:9]), 1),
 ])
-for _probe, _want in ((MID_STAMP, 0), (OLD_STAMP, 0), (PREV_RUN, 1), (MID_RUN, 1), (OLD_RUN, 1), (RUN, 1)):
+_probes = [(t[0], 1) for t in WALKS] + [(RUN, 1), (CANCEL, 1), (CAP, 1)]
+_probes += [(t[2], 0) for t in WALKS if t[2]]
+for _probe, _want in _probes:
     assert reg_text.count(_probe) == _want, ("a stale citation survived", _probe, reg_text.count(_probe))
 print("register rewritten; %s at line" % NEW_ID,
       1 + next(n for n, l in enumerate(reg_text.split("\r\n")) if l.startswith("### " + NEW_ID + " ")))
@@ -499,7 +586,7 @@ print("register rewritten; %s at line" % NEW_ID,
 # downloaded artifact and refuses an artifact whose gitHead is not the witnessed head, so nothing here is typed.
 TSV = "docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv"
 SPEC = "adm004p-global-activity-codes-v26"
-ART_ROOT = str(ART.parents[6])          # the downloaded run directory; pickReports walks it recursively
+ART_ROOT = str(ART.parents[5])          # the downloaded run directory; pickReports walks it recursively
 
 
 def tsv_row(text):
@@ -555,10 +642,30 @@ dl_says = ("it is the newest of the %d" % dl_walked) if not dl_pos else (
     % (ORD[dl_pos + 1], dl_walked, above))
 print("measured: date-led rows %d on %s, %d on the branch head, this row at position %d | %s"
       % (dl_base, BASE_SHA[:9], dl_walked, dl_pos + 1, dl_says))
-vals.update(dl3=dl_base, dl4=dl_walked, retrial=retried, dlnew=dl_says)
+vals.update(dl3=dl_base, dl4=dl_walked, retrial=retried, dlnew=dl_says, supshort=supshort, cancel=CANCEL,
+            cstat=cstat, nmoves="main merged twice, then the decision id moved again")
+
+
+def dl_count(ref):
+    """Date-led rows at a ref, and the 1-based index of this unit's row there - None where the row is not yet filed."""
+    ls = [l for l in show(ref + ":" + dl_path).split("\n") if l.startswith("| 2026-")]
+    return len(ls), next((n + 1 for n, l in enumerate(ls) if l.startswith("| 2026-12-26 | ADM-004p (")), None)
+
+
+_dh = []
+for _t in WALKS:
+    _n, _p = dl_count(_t[1])
+    _dh.append("%d on `%s`%s" % (_n, _t[1], "" if _p else " (no row of this unit's yet)"))
+dl_base, dl_at_base = dl_count(BASE_SHA)
+assert dl_base == vals["dl3"], "two counts of main's tip disagree"
+print("measured: date-led rows at the walked heads: %s | %d at main's tip %s, row present there: %s"
+      % ("; ".join(_dh), dl_base, BASE_SHA[:9], bool(dl_at_base)))
+vals.update(dlhist=", ".join(_dh), dlmain="" if dl_at_base else " which carries no row of this unit's")
 
 md_pairs = [
-    (r"booked VERIFIED 6\+0-6 on github-actions run 51889147029 \(gitHead == testedCodeSha == 6bc586e7e, capturedAt 2026-12-26T03:17:47\.006Z, 0 exceptions / 0 consoleErrors / 0 apiFailures, noise attribution claimed 4 / unclaimed 0 / unusedClaims 0\)",
+    (re.escape("booked VERIFIED 6+0-6 on github-actions run %s (gitHead == testedCodeSha == %s, capturedAt %s, "
+               "0 exceptions / 0 consoleErrors / 0 apiFailures, noise attribution claimed 4 / unclaimed 0 / "
+               "unusedClaims 0)" % (BOOKED_RUN, BOOKED_HEAD, BOOKED_STAMP)),
      "booked VERIFIED 6+0-6 on github-actions run %(run)s (gitHead == testedCodeSha == %(head)s, capturedAt %(stamp)s, 0 exceptions / 0 consoleErrors / 0 apiFailures, noise attribution claimed 4 / unclaimed 0 / unusedClaims 0)", 1),
     (r"with register-evidence-kinds\.json re-pinned 140 -> 141 rows and 98 -> 99 CI kinds, register-run-claims\.json refreshed by its own --fetch over the same run, and the coverage ledger regenerated so that exactly the nine topic rows differ \(974 topics, --check clean\)",
      "with register-evidence-kinds.json re-pinned %(kmain)d -> %(know)d rows and %(kmc)d -> %(koc)d CI kinds against main's tip %(mb)s, register-run-claims.json refreshed by its own --fetch over the same run, and the coverage ledger regenerated so that %(covdiff)s topic rows differ from that base - %(covours)s rows this unit re-scored and %(covmain)s the base's own - at %(topics)s topics with --check clean", 1),
@@ -566,15 +673,16 @@ md_pairs = [
      "No product file moved in the booking commits: measured against the branch head %(bh)s, `git diff --name-only %(bh)s` plus the untracked instruments this booking adds is @@NQA@@ docs/qa path@@QAS@@ and @@NWS@@ docs/workspace path@@WSS@@ - @@QAPATHS@@, and nothing under src/ or apps/web/. %(postwalk)s. The hold survived both merges, measured on the walked tree: %(ndrift)d default_visible cells differ from %(mb)s, the only ids the base lacks are the two rows this unit adds, and icon-first-run.tsv is byte-identical to %(mb)s's blob", 1),
     (r"witness\.json 19,906 bytes and seven screenshots in the artifact",
      "witness.json %(size)s bytes and %(shots)s screenshots in the artifact", 1),
-    (r"including that the head moved after it was already green so the booked walk is run 51889147029 on 6bc586e7e while the superseded green is run 51879998311 on 6e1a1ea2d",
-     "including that the head moved %(nsup)s times after a walk was already green, so the booked walk is run %(run)s on %(head)s (main merged, then the decision id moved again) while the superseded greens are run %(orun)s on %(ohead)s (the first merge of main, which passed 6/6 and was never booked), %(mrun)s on %(mhead)s (the D-724 to D-727 renumber) and %(prun)s on %(phead)s (the harness fix)", 1),
+    (re.escape("including that the head moved after it was already green so the booked walk is run %s on %s while the "
+               "superseded green is run %s on %s" % (BOOKED_RUN, BOOKED_HEAD, WALKS[0][0], WALKS[0][1])),
+     "including that the head moved %(nsup)s times after a walk was already green, so the booked walk is run %(run)s on %(head)s (%(nmoves)s) while the superseded greens are %(supshort)s and the dispatch on the renumber head, run %(cancel)s, is %(cstat)s on Actions", 1),
     (r"the six apps/web/e2e node suites 124/124 \(harness-selectors 63, witness-control 18, witness-teardown 14, nav-flyout 14, witness-boot 12, ram-instrument 3\)",
      "the six apps/web/e2e node suites %(suites)s (%(suitedetail)s)%(retrial)s", 1),
     (r"and test_register_run_claim_gate = 71 passed", "and test_register_run_claim_gate = @@PYTEST@@ passed", 1),
     (r"line5-closure-census GREEN with register 141 rows and line-5 verified 33 / partial 1, and LINE5_CENSUS_CONTROL=1 refusing all 8 planted falsifications; register-run-claims --check clean \(134 citations, 130 distinct runs, 14 claims, 0 rows refusing\) and --control exit 0\.",
      "line5-closure-census GREEN with register %(regrows)s rows and line-5 verified %(ver)s / partial %(part)s, and LINE5_CENSUS_CONTROL=1 refusing all %(ctrl)s planted falsifications; register-run-claims --check clean (@@RCCENSUS@@) and --control exit 0; and the gate on the walked head is green on %(ngreen)d check runs, test (3.11) / test (3.12) / test (3.13) - the three first-run legs that failed on 1e14f35bd - included", 1),
     (r"Census: section 2\.1 date-led rows = 268 on the pre-booking head 6e1a1ea2d, 269 on the witnessed head 6bc586e7e, which already carried this row because the renumber that moved its decision id edited the same line, and 269 on the tree this row joins, where it is the newest of the 269\.",
-     "Census: section 2.1 date-led rows = 268 on the pre-booking head 6e1a1ea2d, 269 on the superseded witnessed head 6bc586e7e, %(dl3)d on main's tip %(mb)s, and %(dl4)d on the head this booking is committed onto %(bh)s, which is the tree this row joins and on which %(dlnew)s: the rows above it are other units' bookings that came in with main, not a second copy of this one.", 1),
+     "Census: section 2.1 date-led rows = %(dlhist)s on the heads this contract walked before, %(dl3)d on main's tip %(mb)s%(dlmain)s, and %(dl4)d on the head this booking is committed onto %(bh)s, which is the tree this row joins and on which %(dlnew)s: the rows above it are other units' bookings that came in with main, not a second copy of this one.", 1),
 ]
 sub(MD, [(re.compile(a), (b % vals), n) for a, b, n in md_pairs])
 
@@ -640,22 +748,54 @@ row = next(l for l in bl if l.startswith("| 2026-12-26 | ADM-004p ("))
 dl_now = sum(1 for l in bl if l.startswith("| 2026-"))
 print("matrix row at file line:", bl.index(row) + 1, "| fields:", len(row.split("|")) - 2,
       "| cell lengths:", [len(c.strip()) for c in row.split("|")])
-print("date-led rows now:", dl_now, "| leftovers: old stamp", back.count(MID_STAMP), "| old run",
-      back.count(OLD_RUN), "| new run", back.count(RUN), "| sentinels",
-      sum(back.count(s) for s in ("@@PYTEST@@", "@@RCCENSUS@@", "@@NQA@@", "@@NWS@@", "@@QAS@@", "@@WSS@@",
-                                  "@@QAPATHS@@")),
-      "| 124/124", back.count("124/124"), "| superseded run in row", row.count(MID_RUN))
+print("date-led rows now: %d | leftovers: booked stamp %d | new run %d | sentinels %d | 124/124 %d | cited run "
+      "counts %s | %s in row %d" % (dl_now, back.count(BOOKED_STAMP), back.count(RUN),
+                                    sum(back.count(s) for s in ("@@PYTEST@@", "@@RCCENSUS@@", "@@NQA@@", "@@NWS@@",
+                                                                "@@QAS@@", "@@WSS@@", "@@QAPATHS@@")),
+                                    back.count("124/124"),
+                                    {**{t[0]: back.count(t[0]) for t in WALKS}, CANCEL: back.count(CANCEL)},
+                                    OLD_ID, row.count(OLD_ID)))
 assert len(row.split("|")) - 2 == 4 and row.split("|")[0] == "" and row.split("|")[-1] == ""
-assert back.count(MID_STAMP) == 0 and back.count(OLD_STAMP) == 0
+assert back.count(BOOKED_STAMP) == 0 and row.count(OLD_ID) == 0, "the row still cites the superseded artifact or id"
+assert back.count(RUN) == 1 and all(back.count(t[0]) == 1 for t in WALKS) and back.count(CANCEL) == 1
 assert not any(s in back for s in ("@@PYTEST@@", "@@RCCENSUS@@", "@@NQA@@", "@@NWS@@", "@@QAS@@", "@@WSS@@",
                                    "@@QAPATHS@@")), "sentinel left"
 assert dl_now == dl_walked, "the row count moved under the write"
 assert "%(" not in row, "a format placeholder survived into the row"
 
+# The surface proof carries its own pin, and it is this booking that moves it: the old sha, the run it belonged to and
+# the read-set paths that made it stale are all already measured above, so the comment the file keeps is generated
+# from the same numbers the ledger cites. Written as an LF file, which is what it is on disk.
+PWS = pathlib.Path(REPO / "docs/workspace/evidence/adm004p-global-activity-codes-2026-12-26/prove_walked_surface.py")
+_raw = PWS.read_bytes().decode("utf-8")
+_crlf = "\r\n" in _raw
+_pw = _raw.replace("\r\n", "\n")
+_old_pin = re.search(r'WITNESSED_HEAD = "([0-9a-f]{40})"', _pw).group(1)
+assert _old_pin[:9] == LAST_HEAD, ("the surface proof is pinned somewhere other than the last superseded walk",
+                                   _old_pin[:9])
+_new = ('WITNESSED_HEAD = "%s"   # run %s\'s own gitHead/testedCodeSha\n'
+        '# Re-pinned from %s (run %s) by rebook_merged_witness.py: main landed commits that edited %s inside this read\n'
+        '# set while that gate was running, so the older certificate went stale against the landed tree and this\n'
+        '# dispatch booted the merge instead.' % (HEAD, RUN, _old_pin, LAST_RUN, ", ".join("`%s`" % p for p in main_edits)))
+assert _pw.count('WITNESSED_HEAD = "%s"' % _old_pin) == 1
+_pw = _pw.replace('WITNESSED_HEAD = "%s"' % _old_pin, _new, 1)
+_pw = _pw.replace("the exact surface run 51889147029 booted", "the exact surface run %s booted" % RUN, 1)
+assert _pw.count("WITNESSED_HEAD = ") == 1 and _pw.count("run %s booted" % RUN) == 1
+PWS.write_bytes(_pw.replace("\n", "\r\n").encode("utf-8") if _crlf else _pw.encode("utf-8"))
+assert PWS.read_bytes().decode("utf-8").count('WITNESSED_HEAD = "%s"' % HEAD) == 1
+print("re-pinned prove_walked_surface.py: %s -> %s (crlf %s), docstring run cite now %s"
+      % (_old_pin[:9], HEAD[:9], _crlf, RUN))
+
 rc_ps, out_ps = sh(sys.executable, "-u", "docs/workspace/evidence/adm004p-global-activity-codes-2026-12-26/prove_walked_surface.py", "HEAD")
 print("prove_walked_surface vs HEAD rc=%d | %s" % (rc_ps, " ".join(out_ps.strip().splitlines())[-150:]))
 assert rc_ps == 0, "the walked surface is not the landed surface"
+# Finally the audit is re-armed: its default base is now the head this booking pins the legs to, so the next merge is
+# measured from here. Green today is close to vacuous - the pins and the base are the same tree - which is why the
+# real evidence is the pre-write audit above plus the shift proof in the re-pin, not this line.
 rc_cd, out_cd = sh(sys.executable, "-u", "docs/workspace/evidence/adm004p-global-activity-codes-2026-12-26/audit_cite_drift.py")
 _cd = (out_cd or "").strip().splitlines()
-print("cite drift vs the walked head rc=%d | %s | %s" % (rc_cd, _cd[0] if _cd else "", _cd[-1] if _cd else ""))
+print("cite drift re-armed at %s rc=%d | %s | %s" % (HEAD[:9], rc_cd, _cd[0] if _cd else "",
+                                                     next((l for l in _cd if "renumber-only" in l), "")))
+assert rc_cd == 0, "the re-armed audit is not green: %s" % " | ".join(_cd[:8])
+assert LEG_NEW in REG.read_bytes().decode("utf-8") and LEG_NEW in MD.read_bytes().decode("utf-8")
 sys.exit(0)
