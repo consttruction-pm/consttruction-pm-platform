@@ -9,7 +9,7 @@
  * procedure both follow (user-guide-v26 pages.txt:3641-3650 "Create project codes",
  * :3662-3668 "Create project code values", :3706-3720 the resource rows).
  *
- * The third window is D-724's, and the last test below reads its pages out of the
+ * The third window is D-727's, and the last test below reads its pages out of the
  * same committed text the parity register counts rows from: G57535-02 printed
  * pp.145-148 ("Defining Global Activity Codes and Values and Values Colors", the
  * create/colour/edit/delete procedures) with the three privilege boxes at

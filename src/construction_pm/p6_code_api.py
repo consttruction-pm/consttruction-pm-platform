@@ -42,7 +42,7 @@ def _require_scope(scope: BackendScope, auth_context: AuthorizationContext) -> N
 
 
 def _require_tenant_scope(scope: BackendScope, auth_context: AuthorizationContext) -> None:
-    """Tenant equality, and nothing else - the check a catalogue row answers to (D-724).
+    """Tenant equality, and nothing else - the check a catalogue row answers to (D-727).
 
     A tenant-wide definition is filed on the catalogue key, so it fails the project half of
     _require_scope() above for every real session. The sentinel is deliberately *not*
@@ -173,7 +173,7 @@ class P6CodeAPI:
     def _activity_code_count(self, project_scope: BackendScope) -> int:
         """How many activity-area definitions the opened project carries.
 
-        D-724 counts GLOBAL rows inside the per-project ceiling: Help's sentence bounds what
+        D-727 counts GLOBAL rows inside the per-project ceiling: Help's sentence bounds what
         a project carries ("Maximum activity codes per project ... Valid values are 0-500",
         G57535-02 p. 566), and a tenant-wide code appears in that project's picker, so it is
         part of what the project carries. The platform-owner exemption (D-44) applies to the

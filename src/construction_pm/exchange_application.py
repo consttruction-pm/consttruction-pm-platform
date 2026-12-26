@@ -2897,7 +2897,7 @@ class ExchangeService:
                     # ADM-004p: a sheet that says Global means the tenant catalogue, because
                     # that is where the workbook read put the row in the first place - the
                     # export merges the catalogue into every project's sheet. Filed at the
-                    # destination project it would be exactly the label-only record D-724
+                    # destination project it would be exactly the label-only record D-727
                     # describes as the before-state, invisible from every other project.
                     stored = self.code_api.service.read_global(scope.tenant_id, code_id)
                     reused = stored is not None and _repeats_a_stored_definition(

@@ -22,7 +22,7 @@ class P6CodePersistenceError(ValueError):
 # column, and a tenant-wide catalogue cannot move with one project's revision history.
 GLOBAL_CATALOGUE_PROJECT_ID = "__global_catalogue__"
 GLOBAL_CATALOGUE_REVISION = 0
-# D-724: the reason this unit exists. Before it, POST /p6/codes passed the body's scope_kind
+# D-727: the reason this unit exists. Before it, POST /p6/codes passed the body's scope_kind
 # straight onto the record while the BackendScope stayed the opened project's, so a code
 # labelled Global in project A was absent from project B - a label, not a tenancy. A GLOBAL
 # row is now filed at the sentinel below, and no other row may be.

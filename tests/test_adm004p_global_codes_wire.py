@@ -1,10 +1,10 @@
-"""ADM-004p / D-724: "Global" on an activity code is a tenancy, not a caption.
+"""ADM-004p / D-727: "Global" on an activity code is a tenancy, not a caption.
 
 G57535-02 pp. 145-148 put "Create global activity codes" and "Create global activity code
 values" under Enterprise > Activity Codes, and G57530-01 p. 63 gives that window three boxes
 of its own. Before this unit the label travelled into the row and stopped there: the payload
 was filed at the opened project's key, so a code named Global in project A was simply absent
-from project B (``project_lifecycle_routes.py:11082``, the before-state recorded in D-724 §1).
+from project B (``project_lifecycle_routes.py:11082``, the before-state recorded in D-727 §1).
 
 These are the legs that decide the unit is real, in the order the decision register states it:
 
@@ -111,7 +111,7 @@ def _routes(
 ):
     """Two projects of one tenant, one code dictionary, and the route in front of them.
 
-    ``p2`` exists so the unit's headline is testable at all: before D-724 there was nothing to
+    ``p2`` exists so the unit's headline is testable at all: before D-727 there was nothing to
     see from the second project, and a fixture with one project could not tell a tenant-wide row
     from a project row that happened to be read back.
     """
@@ -185,7 +185,7 @@ def test_a_global_code_written_from_one_project_reads_from_another():
     routes, connection, _ = _routes()
     status, created = _call(routes, "POST", "/api/projects/p1/p6/codes", _global_body())
     assert status == 200, created
-    # The DTO reports the catalogue's own scope, not the project that asked (D-724 §4).
+    # The DTO reports the catalogue's own scope, not the project that asked (D-727 §3).
     assert created["scope"]["project_id"] == GLOBAL_CATALOGUE_PROJECT_ID
     assert created["scope"]["project_revision"] == GLOBAL_CATALOGUE_REVISION
     assert created["code"]["scope_kind"] == GLOBAL_SCOPE_KIND
@@ -244,7 +244,7 @@ def test_a_shadowed_catalogue_row_is_read_as_the_projects_own():
 
 
 def test_the_catalogue_key_collides_with_no_project_and_the_schema_did_not_move():
-    """D-724 §3's two conditions for reusing the primary key instead of migrating it: the
+    """D-727 §3's two conditions for reusing the primary key instead of migrating it: the
     sentinel cannot be a real project id, and the table is exactly the table it was - the
     unit's whole claim is that a tenant row is an ordinary row at an address nothing else uses."""
 
@@ -304,7 +304,7 @@ def test_the_route_asks_the_global_box_for_a_global_write_and_the_project_box_ot
 
 
 def test_a_global_row_of_another_dictionary_family_is_tenant_wide_but_keeps_the_routes_box():
-    """The two halves of D-724 answer to different fields, and this leg pins that split.
+    """The two halves of D-727 answer to different fields, and this leg pins that split.
 
     ``scope_kind`` is what makes the row the tenant's, so a Global *resource* code is filed at
     the catalogue exactly like a Global activity code. ``subject_area`` is what decides which
@@ -419,7 +419,7 @@ def is_catalogue(scope: BackendScope) -> bool:
 
 
 def test_another_tenants_catalogue_is_not_reachable_through_the_global_write():
-    """D-724 §4: the sentinel is exempted in a separate check rather than inside
+    """D-727 §4: the sentinel is exempted in a separate check rather than inside
     ``_require_scope``, so CROSS_SCOPE_ACCESS stays a refusal the unit can prove instead of a
     behaviour that depends on every caller remembering to ask."""
 
@@ -461,7 +461,7 @@ def test_a_catalogue_row_keeps_the_immutability_guard_a_project_row_has():
 
 def test_the_per_project_ceiling_counts_the_codes_a_project_actually_carries():
     """G57535-02 p. 566: "Maximum activity codes per project ... Valid values are 0-500". A
-    tenant-wide code appears in the opened project's picker, so D-724 §5 counts it inside the
+    tenant-wide code appears in the opened project's picker, so D-727 §5 counts it inside the
     same ceiling - and the platform-owner exemption (D-44) still applies to that number
     unchanged, because the bound is checked inside DataLimits either way."""
 

@@ -13,7 +13,7 @@
  * ADM-004p adds the third window, the one Help pp.145-148 documents under
  * Enterprise > Activity Codes as "Create global activity codes" and "Create global
  * activity code values" (G57530-01 p.63 gives it Add/Edit/Delete Global Activity
- * Codes). It is a different record, not a caption: since D-724 a body that says
+ * Codes). It is a different record, not a caption: since D-727 a body that says
  * `scope_kind: "GLOBAL"` is filed on the tenant catalogue
  * (`GLOBAL_CATALOGUE_PROJECT_ID` at p6_code_repository.py:23) instead of on the
  * opened project, so one write reaches every project in the tenant, and the read
@@ -405,7 +405,7 @@ export const CODE_DICTIONARY_ERROR_CODES: Record<string, [string, string]> = {
     "The security profile this session holds does not carry the box this write needs. For a global activity code that is Add Global Activity Codes on page 63 of the privilege matrix, which also selects Edit; tick it on the profile, or reload after the change.",
     "پروفایل امنیتی این نشست جعبه‌ای را که این نوشتار لازم دارد ندارد. برای کد فعالیت سراسری آن جعبه «Add Global Activity Codes» در صفحهٔ ۶۳ ماتریس دسترسی‌هاست که «Edit Global Activity Codes» را هم انتخاب می‌کند؛ آن را در پروفایل علامت بزنید یا پس از تغییر، فرهنگ را دوباره بار کنید.",
   ],
-  // The ceiling is the opened project's (D-724 §5, p6_code_api.py:256-259), so the sentence says
+  // The ceiling is the opened project's (D-727 §5, p6_code_api.py:256-259), so the sentence says
   // which project's number bound the tenant-wide row.
   ACTIVITY_CODE_COUNT_LIMIT_REACHED: [
     "Admin Preferences bounds how many activity codes one project may carry, and a global code counts inside that number because it appears in the project's picker. This write passed the ceiling of the project it was sent from; the limit is on the General and Data Limits tabs of Admin Preferences.",
