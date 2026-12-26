@@ -263,6 +263,7 @@ def test_a_database_recorded_through_the_previous_step_applies_the_store_registe
         68,
         69,
         70,
+        71,
     ]
     assert [step["name"] for step in report.applied] == [
         _STEP_NAME,
@@ -281,6 +282,7 @@ def test_a_database_recorded_through_the_previous_step_applies_the_store_registe
         "project-website-publisher",
         "admin-earned-value-defaults",
         "notebook-note-store",
+        "project-website-graphics-columns",
     ]
     assert report.failed == ()
     assert report.drift is None, report.drift

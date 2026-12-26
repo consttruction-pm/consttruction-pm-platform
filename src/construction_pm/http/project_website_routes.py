@@ -6,6 +6,7 @@ Namespace: ``/api/projects/<id>/p6/project-websites[…]``.
 | --- | --- | --- |
 | GET | ``/p6/project-websites`` | the project's published sites plus the vocabulary (topics, schemes, fonts) |
 | GET | ``/p6/project-websites/catalogue`` | the vocabulary alone: topics, fonts, schemes, limits, owning privilege |
+| GET | ``/p6/project-websites/graphics`` | the activity and tracking layouts the Graphics tab may assign (Help printed p. 3 of 5, printed p. 85 of 187) |
 | GET | ``/p6/project-websites/schemes`` | the tenant's schemes (Help printed p.1 of 5: the site templates) |
 | POST | ``/p6/project-websites/schemes`` | Save As: same name replaces the scheme, a new name creates one (printed p.4 of 5) |
 | DELETE | ``/p6/project-websites/schemes/<scheme id>`` | Delete the selected scheme (printed p.5 of 5); the built-in Default stays |
@@ -53,7 +54,7 @@ from ..project_website import (
 SESSION_COOKIE = "cp_session"
 PROJECT_WEBSITE_NAMESPACE = "project-websites"
 
-_RESERVED_TAILS = frozenset({"catalogue", "schemes"})
+_RESERVED_TAILS = frozenset({"catalogue", "schemes", "graphics"})
 
 _BAD_REQUEST = frozenset(
     {
@@ -63,7 +64,9 @@ _BAD_REQUEST = frozenset(
         "WEBSITE_FIELD_UNKNOWN",
     }
 )
-_NOT_FOUND = frozenset({"WEBSITE_NOT_FOUND", "WEBSITE_FILE_NOT_FOUND", "WEBSITE_SCHEME_NOT_FOUND"})
+_NOT_FOUND = frozenset(
+    {"WEBSITE_NOT_FOUND", "WEBSITE_FILE_NOT_FOUND", "WEBSITE_SCHEME_NOT_FOUND", "WEBSITE_LAYOUT_NOT_FOUND"}
+)
 _CONFLICT = frozenset(
     {
         "WEBSITE_DIRECTORY_NOT_EMPTY",
@@ -190,13 +193,21 @@ class ProjectWebsiteHttpRoutes:
         if not self._authorization_policy.is_allowed(auth, Permission.PROJECT_READ):
             return self._error(403, "AUTHORIZATION_DENIED", "error.authorization.denied")
         try:
-            return self._read(tail=tail, tenant_id=tenant_id, project_id=project_id)
+            return self._read(
+                tail=tail, tenant_id=tenant_id, project_id=project_id, context=context, auth=auth
+            )
         except ProjectWebsiteError as exc:
             return self._service_error(exc)
 
     # -- reads ------------------------------------------------------------
     def _read(
-        self, *, tail: list[str], tenant_id: str, project_id: str
+        self,
+        *,
+        tail: list[str],
+        tenant_id: str,
+        project_id: str,
+        context: Any = None,
+        auth: Any = None,
     ) -> tuple[int, dict[str, str], bytes]:
         if not tail:
             listing = self._service.list_sites(tenant_id, project_id)
@@ -208,11 +219,20 @@ class ProjectWebsiteHttpRoutes:
                     "schemes": catalogue["schemes"],
                     "limits": catalogue["limits"],
                     "privilege": catalogue["privilege"],
+                    "graphics_families": catalogue["graphics_families"],
                 }
             )
+            if context is not None:
+                # The Graphics tab is part of the same dialog the listing opens, so the assignable
+                # layouts ride the listing rather than costing the browser a second round trip.
+                listing["graphics"] = self._service.graphics_options(context, auth)
             return self._respond(listing)
         if tail == ["catalogue"]:
             return self._respond(self._service.catalogue(tenant_id))
+        if tail == ["graphics"]:
+            if context is None:
+                return self._method_not_allowed()
+            return self._respond(self._service.graphics_options(context, auth))
         if tail == ["schemes"]:
             return self._respond(
                 {
