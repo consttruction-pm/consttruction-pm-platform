@@ -251,6 +251,7 @@ def test_a_database_recorded_through_the_baseline_step_applies_the_columns() -> 
         68,
         69,
         70,
+        71,
     ]
     assert report.drift is None, report.drift
     assert sorted(report.already_applied) == list(range(1, 47))
@@ -361,6 +362,7 @@ def test_a_production_shaped_database_starts_answering_session_reads() -> None:
             68,
             69,
             70,
+            71,
         ]
         assert [step["name"] for step in report.applied] == [
             _STEP_NAME,
@@ -390,6 +392,7 @@ def test_a_production_shaped_database_starts_answering_session_reads() -> None:
             "project-website-publisher",
             "admin-earned-value-defaults",
             "notebook-note-store",
+            "project-website-graphics-columns",
         ]
         assert report.drift is None, report.drift
         columns = {

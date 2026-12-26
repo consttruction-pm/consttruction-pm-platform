@@ -156,7 +156,7 @@ def test_step_68_owns_the_two_relations_and_holds_the_tail_slot() -> None:
     assert step.version == 68
     assert step.revision == 1
     assert step.run is migrations_module._initialize_project_website_register
-    assert PRODUCTION_STEPS[-1].name == "notebook-note-store"
+    assert PRODUCTION_STEPS[-1].name == "project-website-graphics-columns"
     assert [entry.version for entry in PRODUCTION_STEPS] == list(
         range(1, len(PRODUCTION_STEPS) + 1)
     )

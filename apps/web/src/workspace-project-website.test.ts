@@ -11,6 +11,7 @@ import {
   PROJECT_WEBSITE_API_VERSION,
   WEBSITE_PRIVILEGE,
   websitesPath,
+  type WebsiteGraphics,
   type WebsiteScheme,
   type WebsiteSummary,
 } from "./project-website-api.js";
@@ -32,6 +33,25 @@ const TOPICS = [
 ];
 const FONTS = ["sans", "serif", "monospace"];
 const LIMITS = { name_max: 120, description_max: 500, scheme_name_max: 60, splash_text_max: 200, directory_max: 64 };
+/** ``GET /p6/project-websites/graphics``: what the publisher can offer this caller, Help printed p.3 of 5. */
+const GRAPHICS_READ: WebsiteGraphics = {
+  contract_version: CONTRACT,
+  privilege: WEBSITE_PRIVILEGE,
+  families: ["activity", "tracking"],
+  activity: [
+    {
+      layout_id: "act:default",
+      name: "Activity Table (default)",
+      family: "activity",
+      columns: [
+        { field_id: "activity.id", header: "Activity ID" },
+        { field_id: "activity.name", header: "Activity Name" },
+      ],
+    },
+    { layout_id: "act:mile", name: "Milestone List", family: "activity", columns: [{ field_id: "activity.id", header: "Activity ID" }] },
+  ],
+  tracking: [{ layout_id: "trk:late", name: "Late Activities", family: "tracking", columns: [{ field_id: "activity.name", header: "Activity Name" }] }],
+};
 const DEFAULT_SCHEME: WebsiteScheme = {
   contract_version: CONTRACT,
   scheme_id: "default",
@@ -71,9 +91,9 @@ function site(overrides: Partial<WebsiteSummary> = {}): WebsiteSummary {
   };
 }
 
-function fixtureServer(options: { conflict?: boolean } = {}) {
+function fixtureServer(options: { conflict?: boolean; existing?: WebsiteSummary[]; noGraphics?: boolean } = {}) {
   const calls: Call[] = [];
-  let sites: WebsiteSummary[] = [];
+  let sites: WebsiteSummary[] = options.existing ? [...options.existing] : [];
   let schemes: WebsiteScheme[] = [{ ...DEFAULT_SCHEME }];
   const error = (code: string): ApiResult<never> => ({
     ok: false,
@@ -97,6 +117,7 @@ function fixtureServer(options: { conflict?: boolean } = {}) {
           topics: TOPICS,
           fonts: FONTS,
           limits: LIMITS,
+          graphics: options.noGraphics ? undefined : GRAPHICS_READ,
         },
       };
     },
@@ -132,6 +153,9 @@ function fixtureServer(options: { conflict?: boolean } = {}) {
         scheme_id: String(input.scheme_id),
         scheme_name: schemes.find((row) => row.scheme_id === input.scheme_id)?.name ?? "Default",
         topics: input.topics as string[],
+        include_graphics: Boolean(input.include_graphics),
+        activity_layouts: (input.activity_layouts as string[]) ?? [],
+        tracking_layouts: (input.tracking_layouts as string[]) ?? [],
         auto_launch_preview: Boolean(input.auto_launch_preview),
         revision: (existing?.revision ?? 0) + 1,
       });
@@ -151,6 +175,9 @@ function fixtureServer(options: { conflict?: boolean } = {}) {
         description: String(input.description),
         scheme_id: String(input.scheme_id),
         topics: input.topics as string[],
+        include_graphics: input.include_graphics === undefined ? existing.include_graphics : Boolean(input.include_graphics),
+        activity_layouts: (input.activity_layouts as string[]) ?? existing.activity_layouts ?? [],
+        tracking_layouts: (input.tracking_layouts as string[]) ?? existing.tracking_layouts ?? [],
         auto_launch_preview: Boolean(input.auto_launch_preview),
         revision: existing.revision + 1,
       };
@@ -344,8 +371,8 @@ const settleTwice = async (): Promise<void> => {
   await settle();
 };
 
-async function openWindow(options: { canPublish?: boolean; conflict?: boolean; locale?: string } = {}) {
-  const server = fixtureServer({ conflict: options.conflict });
+async function openWindow(options: { canPublish?: boolean; conflict?: boolean; existing?: WebsiteSummary[]; locale?: string; noGraphics?: boolean } = {}) {
+  const server = fixtureServer({ conflict: options.conflict, existing: options.existing, noGraphics: options.noGraphics });
   const mounted = mountHost();
   const opened: string[] = [];
   mountWorkspaceProjectWebsitePage(mounted.host, {
@@ -411,6 +438,9 @@ test("publishing posts Help's General and Topics fields and auto-launches the pr
     directory: "riverside",
     scheme_id: "default",
     topics: ["general", "dates"],
+    include_graphics: false,
+    activity_layouts: [],
+    tracking_layouts: [],
     auto_launch_preview: true,
     overwrite: false,
   });
@@ -508,6 +538,9 @@ test("Edit a published site loads it and Save changes PATCHes with the stored re
     description: "",
     scheme_id: "default",
     topics: ["general", "status"],
+    include_graphics: false,
+    activity_layouts: [],
+    tracking_layouts: [],
     auto_launch_preview: false,
     revision: 1,
   });
@@ -553,4 +586,123 @@ test("the modal wrapper mounts on body and closes through its own button", async
   assert.ok((dialogs[0]?.children.length ?? 0) >= 3, "heading, host and footer were appended");
   dialogs[0]?.dispatch("click", fakeTarget({ dataset: { pwAction: "close-dialog" } }));
   assert.equal(mounted.dialogs().length, 0);
+});
+
+
+// ------------------------------------------------------------------- Graphics tab (PUB-001b)
+
+test("the dialog paints Help's Graphics tab from the publisher's own layout read", async () => {
+  const view = await openWindow();
+  const html = view.html();
+  assert.match(html, /<fieldset data-pw-graphics>/);
+  assert.match(html, /data-pw-flag="include_graphics"/);
+  assert.match(html, /data-pw-layout="act:default"/);
+  assert.match(html, /data-pw-layout="act:mile"/);
+  assert.match(html, /data-pw-layout="trk:late"/);
+  // Until the tab is switched on the boxes are visibly unavailable, not silently ignored.
+  assert.match(html, /data-pw-layout="act:default"[^>]*disabled/);
+  assert.doesNotMatch(html, /data-pw-graphics-empty/);
+  assert.match(html, /Activity Table \(default\)/);
+  assert.deepEqual(view.calls.map((call) => call.method), ["GET"]);
+});
+
+test("ticking the tab opens the boxes and the chosen layouts ride the publish", async () => {
+  const view = await openWindow();
+  await view.type({ dataset: { pwField: "name" }, value: "Riverside Web Site" });
+  await view.type({ dataset: { pwField: "directory" }, value: "riverside" });
+  await view.type({ dataset: { pwFlag: "include_graphics" }, checked: true });
+  assert.doesNotMatch(view.html(), /data-pw-layout="act:default"[^>]*disabled/);
+  await view.type({ dataset: { pwLayout: "act:default" }, checked: true });
+  await view.type({ dataset: { pwLayout: "trk:late" }, checked: true });
+  assert.match(view.html(), /data-pw-layout="act:default"[^>]*checked/);
+  await view.tap({ dataset: { pwAction: "publish" } });
+  const post = writes(view.calls).find((call) => call.method === "POST" && call.path === BASE);
+  assert.ok(post, "publish POST was made");
+  assert.equal(bodyOf(post).include_graphics, true);
+  assert.deepEqual(bodyOf(post).activity_layouts, ["act:default"]);
+  assert.deepEqual(bodyOf(post).tracking_layouts, ["trk:late"]);
+});
+
+test("clearing the tick drops the assignment instead of sending what the publisher refuses", async () => {
+  const view = await openWindow();
+  await view.type({ dataset: { pwFlag: "include_graphics" }, checked: true });
+  await view.type({ dataset: { pwLayout: "act:mile" }, checked: true });
+  await view.type({ dataset: { pwFlag: "include_graphics" }, checked: false });
+  assert.match(view.html(), /data-pw-layout="act:mile"[^>]*disabled/);
+  await view.type({ dataset: { pwField: "name" }, value: "Site" });
+  await view.type({ dataset: { pwField: "directory" }, value: "site" });
+  await view.tap({ dataset: { pwAction: "publish" } });
+  const post = writes(view.calls).find((call) => call.method === "POST" && call.path === BASE);
+  assert.ok(post, "publish POST was made");
+  assert.deepEqual(bodyOf(post), {
+    name: "Site",
+    description: "",
+    directory: "site",
+    scheme_id: "default",
+    topics: ["general"],
+    include_graphics: false,
+    activity_layouts: [],
+    tracking_layouts: [],
+    auto_launch_preview: false,
+    overwrite: false,
+  });
+});
+
+test("a layout the read did not offer cannot be smuggled into a publish", async () => {
+  const view = await openWindow();
+  await view.type({ dataset: { pwFlag: "include_graphics" }, checked: true });
+  await view.type({ dataset: { pwLayout: "act:hidden" }, checked: true });
+  await view.type({ dataset: { pwField: "name" }, value: "Site" });
+  await view.type({ dataset: { pwField: "directory" }, value: "site" });
+  await view.tap({ dataset: { pwAction: "publish" } });
+  const post = writes(view.calls).find((call) => call.method === "POST" && call.path === BASE);
+  assert.ok(post, "publish POST was made");
+  assert.deepEqual(bodyOf(post).activity_layouts, []);
+  assert.deepEqual(bodyOf(post).tracking_layouts, []);
+  assert.equal(bodyOf(post).include_graphics, true);
+});
+
+test("a deployment with no layout register says so instead of painting dead boxes", async () => {
+  const view = await openWindow({ noGraphics: true });
+  const html = view.html();
+  assert.match(html, /data-pw-graphics-empty="activity"/);
+  assert.match(html, /data-pw-graphics-empty="tracking"/);
+  assert.doesNotMatch(html, /data-pw-layout="/);
+  assert.match(html, /data-pw-flag="include_graphics"/);
+});
+
+test("editing a published site restores the assignment its own row carries", async () => {
+  const view = await openWindow({
+    existing: [
+      site({
+        website_id: "ws-9",
+        directory: "riverside",
+        name: "Riverside Web Site",
+        include_graphics: true,
+        activity_layouts: ["act:mile"],
+        tracking_layouts: ["trk:late"],
+      }),
+    ],
+  });
+  await view.tap({ dataset: { pwEditSite: "ws-9" } });
+  const html = view.html();
+  assert.match(html, /data-pw-editing="ws-9"/);
+  assert.match(html, /data-pw-flag="include_graphics"[^>]*checked/);
+  assert.match(html, /data-pw-layout="act:mile"[^>]*checked/);
+  assert.match(html, /data-pw-layout="trk:late"[^>]*checked/);
+  await view.tap({ dataset: { pwAction: "save-edit" } });
+  const patch = writes(view.calls).find((call) => call.method === "PATCH");
+  assert.ok(patch, "PATCH was made");
+  assert.deepEqual(bodyOf(patch).activity_layouts, ["act:mile"]);
+  assert.equal(bodyOf(patch).include_graphics, true);
+});
+
+test("the divergence note stops claiming a gap the product now closes, in both locales", async () => {
+  const view = await openWindow();
+  const html = view.html();
+  assert.doesNotMatch(html, /Graphics and Reports/);
+  assert.match(html, /Reports tab and per-element scheme editing are not built/);
+  const fa = await openWindow({ locale: "fa-IR" });
+  assert.match(fa.html(), /نمودارها/);
+  assert.match(fa.html(), /زبانهٔ Reports/);
 });

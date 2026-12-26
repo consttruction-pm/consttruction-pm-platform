@@ -451,7 +451,7 @@ def test_step_67_holds_the_tail_slot_and_the_list_stays_contiguous() -> None:
     assert step.version == 67
     assert step.revision == 1
     assert step.run is _initialize_job_service_register
-    assert PRODUCTION_STEPS[-1].name == "notebook-note-store"
+    assert PRODUCTION_STEPS[-1].name == "project-website-graphics-columns"
     assert [entry.version for entry in PRODUCTION_STEPS] == list(
         range(1, len(PRODUCTION_STEPS) + 1)
     )

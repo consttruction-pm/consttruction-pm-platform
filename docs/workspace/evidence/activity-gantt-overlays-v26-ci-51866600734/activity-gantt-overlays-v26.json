@@ -1,0 +1,191 @@
+{
+  "contract": "cubi-activity-gantt-overlays-v26.v1",
+  "baseUrl": "http://127.0.0.1:35197",
+  "gitHead": "82dd1d3c0c2992bd08d02ff4a2246d620f5545bf",
+  "testedCodeSha": "82dd1d3c0c2992bd08d02ff4a2246d620f5545bf",
+  "evidenceCommitSha": null,
+  "capturedAt": "2026-12-25T23:51:21.663Z",
+  "scenarios": [
+    {
+      "id": "01",
+      "name": "the server Data Date reaches the chrome, Details and the Gantt line",
+      "status": "pass",
+      "at": "2026-12-25T23:51:27.913Z",
+      "linePercent": 28.8,
+      "expectedPercent": 28.8,
+      "statusBar": "Data Date: 2026-10-12",
+      "lineHeight": 427,
+      "criticalBars": 7
+    },
+    {
+      "id": "02",
+      "name": "the Bars dialog is enabled by the real date and draws the progress line",
+      "status": "pass",
+      "at": "2026-12-25T23:51:29.342Z",
+      "points": 14,
+      "behind": 4,
+      "on": 0,
+      "ahead": 10,
+      "stroke": "rgb(255, 136, 0)"
+    },
+    {
+      "id": "03",
+      "name": "Data Date style, thickness and colour reach the drawn line",
+      "status": "pass",
+      "at": "2026-12-25T23:51:32.177Z",
+      "dashed": {
+        "width": "1px",
+        "color": "#00aa55",
+        "className": "cp-gantt-data-date is-dashed"
+      },
+      "solidWidth": "4px",
+      "solidColor": "rgb(17, 34, 51)"
+    },
+    {
+      "id": "04",
+      "name": "the overlay settings survive Save Layout and a full reload",
+      "status": "pass",
+      "at": "2026-12-25T23:51:36.065Z",
+      "layoutRevision": 6,
+      "savedGantt": {
+        "dataDateLine": {
+          "color": "#112233",
+          "style": "solid",
+          "thickness": 3,
+          "visible": true
+        },
+        "labelColor": "#000000",
+        "labelFontSize": 10,
+        "legend": {
+          "position": "bottom",
+          "visible": false
+        },
+        "progressLine": {
+          "color": "#ff8800",
+          "thickness": 2,
+          "visible": true
+        },
+        "showBarLabels": true,
+        "showCalendarNonWorkingTime": true,
+        "sightLines": {
+          "beforeSummaries": false,
+          "minorVertical": false,
+          "rowInterval": 0
+        }
+      },
+      "restoredLineWidth": "3px",
+      "restoredProgressPoints": 14
+    },
+    {
+      "id": "05",
+      "name": "baseline bars stay absent and honest without baseline dates",
+      "status": "pass",
+      "at": "2026-12-25T23:51:37.053Z",
+      "baselineNote": true,
+      "baselineBars": 0
+    },
+    {
+      "id": "06",
+      "name": "the overlays hold in fa RTL at 1280",
+      "status": "pass",
+      "at": "2026-12-25T23:51:39.590Z",
+      "linePercent": 28.8,
+      "expectedPercent": 28.8,
+      "label": "تاریخ داده",
+      "overflow": 0
+    },
+    {
+      "id": "07",
+      "name": "the overlays hold at 1920 with critical bars intact",
+      "status": "pass",
+      "at": "2026-12-25T23:51:41.636Z",
+      "linePercent": 28.8,
+      "expectedPercent": 28.8,
+      "criticalBars": 7,
+      "overflow": 0
+    },
+    {
+      "id": "08",
+      "name": "the drawn path's own coordinates reproduce the layer's behind/on/ahead counts",
+      "status": "pass",
+      "at": "2026-12-25T23:51:43.495Z",
+      "points": 14,
+      "lineLeftPercent": 28.77,
+      "dayPercent": 1.37,
+      "tolerancePercent": 0.685,
+      "behind": 4,
+      "on": 0,
+      "ahead": 10,
+      "leftmost": 1,
+      "rightmost": 98.63
+    },
+    {
+      "id": "09",
+      "name": "View > Progress Spotlight paints the band Help measures from the data date",
+      "status": "pass",
+      "at": "2026-12-25T23:51:45.560Z",
+      "from": "2026-10-12",
+      "to": "2026-10-13",
+      "increments": "1",
+      "rows": "1",
+      "inside": [
+        "A130"
+      ],
+      "layer": {
+        "left": 28.8,
+        "width": 1.4
+      },
+      "note": "Progress Spotlight highlights 1 activity between 2026-10-12 and 2026-10-13. CUBISITE has no automatic scheduling to switch off, so nothing else changes.",
+      "chord": "Alt-V, p"
+    },
+    {
+      "id": "10",
+      "name": "dragging the curtain's new-data-date edge widens the band by whole increments",
+      "status": "pass",
+      "at": "2026-12-25T23:51:47.446Z",
+      "delta": 44,
+      "before": "2026-10-13",
+      "after": "2026-10-15",
+      "rows": "1",
+      "inside": [
+        "A130"
+      ]
+    },
+    {
+      "id": "11",
+      "name": "the curtain edge is a slider the keyboard can move too",
+      "status": "pass",
+      "at": "2026-12-25T23:51:49.276Z",
+      "one": "2026-10-16",
+      "five": "2026-10-21",
+      "home": "2026-10-13",
+      "focusThrough": [
+        "edge",
+        "edge",
+        "edge",
+        "edge"
+      ],
+      "marks": [
+        "A130"
+      ]
+    }
+  ],
+  "screenshots": [
+    "01-data-date-line-and-tick-en-1366.png",
+    "02-progress-line-en-1366.png",
+    "03-data-date-solid-4px-en-1366.png",
+    "04-overlays-restored-after-reload-en-1366.png",
+    "06-data-date-line-fa-rtl-1280.png",
+    "07-data-date-line-and-progress-en-1920.png",
+    "08-progress-points-vs-data-date-en-1366.png",
+    "09-progress-spotlight-band-en-1366.png",
+    "10-progress-spotlight-drag-en-1366.png",
+    "11-progress-spotlight-keyboard-en-1366.png"
+  ],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": [],
+  "status": "passed",
+  "passed": 11,
+  "failed": 0
+}

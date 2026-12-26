@@ -118,6 +118,7 @@ def test_a_database_recorded_through_the_financial_period_step_applies_consent()
         68,
         69,
         70,
+        71,
     ]
     assert report.drift is None, report.drift
     assert sorted(report.already_applied) == list(range(1, 36))

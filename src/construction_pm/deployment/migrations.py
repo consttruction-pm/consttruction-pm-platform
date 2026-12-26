@@ -1931,6 +1931,46 @@ def _initialize_project_website_register(connection: Any) -> None:
     _harden_tables(connection, ("p6_project_website", "p6_project_website_scheme"))
 
 
+def _initialize_website_graphics_columns(connection: Any) -> None:
+    """Give the publication row the Graphics tab of Tools ▸ Publish ▸ Project Web Site.
+
+    G57535-02 ch. 10 printed p. 3 of 5 makes the assignment part of the publication ("Click the
+    Graphics tab and specify which activity or tracking layouts to include as graphical reports in the
+    Web site"), and ch. 14 printed p. 85 of 187 stores the decision per layout as "Include in project
+    web site". A re-publish therefore has to remember what the operator assigned even when the request
+    names no layouts, which is three columns rather than a new relation: the assignment travels with
+    the site it describes. Same shape as step 39's ``exception_sites`` - additive, idempotent, a JSON
+    array that reads ``[]`` for a site with no graphics, so a row published before this step still
+    loads and still renders the file set it was published with. Step 39 could write
+    ``ADD COLUMN IF NOT EXISTS`` because that form is a skipped statement on Postgres, never an error; this
+    step reads the catalog instead of relying on either form, because the columns already exist on a fresh
+    deployment and an error inside the caller's transaction ends the bootstrap.
+    """
+
+    # Read first, then act — the shape this module already uses for a statement whose success depends on
+    # catalog state (the ``identity_users`` classification above refuses to run when the columns it needs may
+    # not exist). The caller owns the surrounding transaction, and on Postgres a statement that raises inside
+    # it aborts everything after it, the ledger insert included: a deployed database creates
+    # ``p6_project_website`` from ``_SITE_DDL``, which already carries these three columns, so a plain ALTER
+    # reports ``duplicate_column`` here and takes the whole bootstrap down with ``InFailedSqlTransaction``.
+    # A column that exists is skipped as a statement that never runs; a column that is missing is added.
+    columns = {
+        str(row[0])
+        for row in connection.execute(
+            "SELECT column_name FROM information_schema.columns "
+            "WHERE table_schema = current_schema() AND table_name = 'p6_project_website'"
+        ).fetchall()
+    }
+    for column, default in (
+        ("include_graphics", "INTEGER NOT NULL DEFAULT 0"),
+        ("activity_layouts_json", "TEXT NOT NULL DEFAULT '[]'"),
+        ("tracking_layouts_json", "TEXT NOT NULL DEFAULT '[]'"),
+    ):
+        if column in columns:
+            continue
+        connection.execute(f"ALTER TABLE p6_project_website ADD COLUMN {column} {default}")
+
+
 def _initialize_status_update_register(connection: Any) -> None:
     """Give a deployed database the register ``Tools > Approvals > Status Updates`` writes to.
 
@@ -2259,6 +2299,12 @@ PRODUCTION_STEPS: tuple[MigrationStep, ...] = (
         "notebook-note-store",
         1,
         _initialize_notebook_notes,
+    ),
+    MigrationStep(
+        71,
+        "project-website-graphics-columns",
+        1,
+        _initialize_website_graphics_columns,
     ),
 )
 

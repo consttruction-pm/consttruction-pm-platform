@@ -165,8 +165,8 @@ def test_the_step_holds_the_tail_of_a_contiguous_registry() -> None:
     # Steps 62 (the procurement register), 63 (the Project Checker register) and 64 (the
     # drift-settlement register) were appended behind this one under rule 2, so what is pinned here is
     # the slot and the neighbours rather than the tail of the registry.
-    assert PRODUCTION_STEPS[-1].version == _STEP_VERSION + 9
-    assert PRODUCTION_STEPS[-1].name == "notebook-note-store"
+    assert PRODUCTION_STEPS[-1].version == _STEP_VERSION + 10
+    assert PRODUCTION_STEPS[-1].name == "project-website-graphics-columns"
     # The registers it follows, appended under rule 2 rather than as a revision bump on a
     # recorded step: the field register owns step 60 and the baseline summary register 59.
     assert _step_by_name("field-operation-register").version == _STEP_VERSION - 1
@@ -185,7 +185,7 @@ def test_a_database_recorded_through_step_60_applies_the_register_once() -> None
     # Steps 62 (the procurement register), 63 (the Project Checker register) and 64 (the drift-settlement
     # register) and 65 (the top-down estimation register) and 66 (the status-update register) and 67 (the Job
     # Services register) and 68 (the project website publisher register) and 69 (the Admin earned-value defaults
-    # cell) and 70 (the stored notebook-note register) ride the same boot, so the ledger records all ten.
+    # cell) and 70 (the stored notebook-note register) ride the same boot, so the ledger records all eleven.
     assert [step["version"] for step in report.applied] == [
         _STEP_VERSION,
         _STEP_VERSION + 1,
@@ -197,6 +197,7 @@ def test_a_database_recorded_through_step_60_applies_the_register_once() -> None
         _STEP_VERSION + 7,
         _STEP_VERSION + 8,
         _STEP_VERSION + 9,
+        _STEP_VERSION + 10,
     ]
     assert [step["name"] for step in report.applied] == [
         _STEP_NAME,
@@ -209,6 +210,7 @@ def test_a_database_recorded_through_step_60_applies_the_register_once() -> None
         "project-website-publisher",
         "admin-earned-value-defaults",
         "notebook-note-store",
+        "project-website-graphics-columns",
     ]
     assert not report.failed, [entry["signature"] for entry in report.failed]
     assert report.drift is None, report.drift

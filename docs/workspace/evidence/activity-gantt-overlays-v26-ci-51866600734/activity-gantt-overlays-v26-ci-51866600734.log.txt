@@ -1,0 +1,47 @@
+witness: no CUBI_PREVIEW_URL, booting a managed preview on a free port with its own temp database
+witness: preview ready at http://127.0.0.1:35197 (log /home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/artifacts/preview-server.log)
+
+[01] the server Data Date reaches the chrome, Details and the Gantt line
+  captured activity-gantt-overlays-v26/01-data-date-line-and-tick-en-1366.png
+  PASS 01. the server Data Date reaches the chrome, Details and the Gantt line
+
+[02] the Bars dialog is enabled by the real date and draws the progress line
+  captured activity-gantt-overlays-v26/02-progress-line-en-1366.png
+  PASS 02. the Bars dialog is enabled by the real date and draws the progress line
+
+[03] Data Date style, thickness and colour reach the drawn line
+  captured activity-gantt-overlays-v26/03-data-date-solid-4px-en-1366.png
+  PASS 03. Data Date style, thickness and colour reach the drawn line
+
+[04] the overlay settings survive Save Layout and a full reload
+  captured activity-gantt-overlays-v26/04-overlays-restored-after-reload-en-1366.png
+  PASS 04. the overlay settings survive Save Layout and a full reload
+
+[05] baseline bars stay absent and honest without baseline dates
+  PASS 05. baseline bars stay absent and honest without baseline dates
+
+[06] the overlays hold in fa RTL at 1280
+  captured activity-gantt-overlays-v26/06-data-date-line-fa-rtl-1280.png
+  PASS 06. the overlays hold in fa RTL at 1280
+
+[07] the overlays hold at 1920 with critical bars intact
+  captured activity-gantt-overlays-v26/07-data-date-line-and-progress-en-1920.png
+  PASS 07. the overlays hold at 1920 with critical bars intact
+
+[08] the drawn path's own coordinates reproduce the layer's behind/on/ahead counts
+  captured activity-gantt-overlays-v26/08-progress-points-vs-data-date-en-1366.png
+  PASS 08. the drawn path's own coordinates reproduce the layer's behind/on/ahead counts
+
+[09] View > Progress Spotlight paints the band Help measures from the data date
+  captured activity-gantt-overlays-v26/09-progress-spotlight-band-en-1366.png
+  PASS 09. View > Progress Spotlight paints the band Help measures from the data date
+
+[10] dragging the curtain's new-data-date edge widens the band by whole increments
+  captured activity-gantt-overlays-v26/10-progress-spotlight-drag-en-1366.png
+  PASS 10. dragging the curtain's new-data-date edge widens the band by whole increments
+
+[11] the curtain edge is a slider the keyboard can move too
+  captured activity-gantt-overlays-v26/11-progress-spotlight-keyboard-en-1366.png
+  PASS 11. the curtain edge is a slider the keyboard can move too
+
+11/11 scenarios passed

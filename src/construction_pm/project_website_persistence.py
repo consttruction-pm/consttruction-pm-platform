@@ -37,6 +37,9 @@ SITE_COLUMNS: tuple[str, ...] = (
     "scheme_name",
     "topics_json",
     "auto_launch_preview",
+    "include_graphics",
+    "activity_layouts_json",
+    "tracking_layouts_json",
     "revision",
     "page_count",
     "files_json",
@@ -73,6 +76,9 @@ _SITE_DDL = """CREATE TABLE IF NOT EXISTS p6_project_website (
     scheme_name TEXT NOT NULL,
     topics_json TEXT NOT NULL DEFAULT '["general"]',
     auto_launch_preview INTEGER NOT NULL DEFAULT 0,
+    include_graphics INTEGER NOT NULL DEFAULT 0,
+    activity_layouts_json TEXT NOT NULL DEFAULT '[]',
+    tracking_layouts_json TEXT NOT NULL DEFAULT '[]',
     revision INTEGER NOT NULL DEFAULT 1,
     page_count INTEGER NOT NULL DEFAULT 0,
     files_json TEXT NOT NULL DEFAULT '{}',
@@ -128,6 +134,9 @@ def _site_values(site: PublishedWebsite) -> tuple[Any, ...]:
         site.scheme_name,
         json.dumps(list(site.topics), ensure_ascii=False),
         1 if site.auto_launch_preview else 0,
+        1 if site.include_graphics else 0,
+        json.dumps(list(site.activity_layouts), ensure_ascii=False),
+        json.dumps(list(site.tracking_layouts), ensure_ascii=False),
         site.revision,
         site.page_count,
         json.dumps(dict(site.files), ensure_ascii=False),
@@ -145,6 +154,13 @@ def _site_from_row(row: Sequence[Any]) -> PublishedWebsite:
     files = json.loads(str(data["files_json"] or "{}"))
     if not isinstance(files, dict):
         raise ProjectWebsiteError("WEBSITE_BODY_INVALID", {"reason": "files_shape"})
+    # A row written before step 71 answers NULL for the three columns, which is the unticked tab: no
+    # graphics, no assignment, and the same site it rendered the day it was published.
+    graphics = str(data.get("include_graphics") or "0").strip().lower() in {"1", "true", "yes"}
+    activity_layouts = json.loads(str(data.get("activity_layouts_json") or "[]"))
+    tracking_layouts = json.loads(str(data.get("tracking_layouts_json") or "[]"))
+    if not isinstance(activity_layouts, list) or not isinstance(tracking_layouts, list):
+        raise ProjectWebsiteError("WEBSITE_BODY_INVALID", {"reason": "layouts_shape"})
     return PublishedWebsite(
         tenant_id=str(data["tenant_id"]),
         project_id=str(data["project_id"]),
@@ -156,6 +172,9 @@ def _site_from_row(row: Sequence[Any]) -> PublishedWebsite:
         scheme_name=str(data["scheme_name"]),
         topics=tuple(str(topic) for topic in topics),
         auto_launch_preview=str(data["auto_launch_preview"]).strip().lower() in {"1", "true", "yes"},
+        include_graphics=graphics,
+        activity_layouts=tuple(str(entry) for entry in activity_layouts),
+        tracking_layouts=tuple(str(entry) for entry in tracking_layouts),
         revision=int(data["revision"]),
         page_count=int(data["page_count"]),
         files={str(key): str(value) for key, value in files.items()},

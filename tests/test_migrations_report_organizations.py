@@ -57,7 +57,7 @@ def test_the_step_is_registered_once_as_the_current_version() -> None:
     # authorization server, proposals-idempotency and external-application registers, the AI
     # coaching-session register, the summarize store registers, the summarization-periods cell and the
     # summary register) now close the registry.
-    assert len(PRODUCTION_STEPS) == 70
+    assert len(PRODUCTION_STEPS) == 71
     assert step.revision == 1
     assert step.run is _initialize_report_organizations
     assert [entry.version for entry in PRODUCTION_STEPS] == list(
@@ -106,6 +106,7 @@ def test_a_database_recorded_through_step_42_applies_the_new_registers() -> None
         68,
         69,
         70,
+        71,
     ]
     assert report.drift is None, report.drift
     assert sorted(report.already_applied) == list(range(1, 43))
