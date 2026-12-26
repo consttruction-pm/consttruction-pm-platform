@@ -1941,24 +1941,34 @@ def _initialize_website_graphics_columns(connection: Any) -> None:
     names no layouts, which is three columns rather than a new relation: the assignment travels with
     the site it describes. Same shape as step 39's ``exception_sites`` - additive, idempotent, a JSON
     array that reads ``[]`` for a site with no graphics, so a row published before this step still
-    loads and still renders the file set it was published with.
+    loads and still renders the file set it was published with. Step 39 could write
+    ``ADD COLUMN IF NOT EXISTS`` because that form is a skipped statement on Postgres, never an error; this
+    step reads the catalog instead of relying on either form, because the columns already exist on a fresh
+    deployment and an error inside the caller's transaction ends the bootstrap.
     """
 
-    # SQLite rejects ``ADD COLUMN IF NOT EXISTS`` outright, so the statement is the plain ALTER and the
-    # re-run is recognised from the two dialects' "already there" messages. A SQLite database created
-    # after this step already has the columns from ``_SITE_DDL``, which is the common case here.
+    # Read first, then act — the shape this module already uses for a statement whose success depends on
+    # catalog state (the ``identity_users`` classification above refuses to run when the columns it needs may
+    # not exist). The caller owns the surrounding transaction, and on Postgres a statement that raises inside
+    # it aborts everything after it, the ledger insert included: a deployed database creates
+    # ``p6_project_website`` from ``_SITE_DDL``, which already carries these three columns, so a plain ALTER
+    # reports ``duplicate_column`` here and takes the whole bootstrap down with ``InFailedSqlTransaction``.
+    # A column that exists is skipped as a statement that never runs; a column that is missing is added.
+    columns = {
+        str(row[0])
+        for row in connection.execute(
+            "SELECT column_name FROM information_schema.columns "
+            "WHERE table_schema = current_schema() AND table_name = 'p6_project_website'"
+        ).fetchall()
+    }
     for column, default in (
         ("include_graphics", "INTEGER NOT NULL DEFAULT 0"),
         ("activity_layouts_json", "TEXT NOT NULL DEFAULT '[]'"),
         ("tracking_layouts_json", "TEXT NOT NULL DEFAULT '[]'"),
     ):
-        try:
-            connection.execute(f"ALTER TABLE p6_project_website ADD COLUMN {column} {default}")
-        except Exception as error:
-            message = str(error).lower()
-            if "already exists" in message or "duplicate column name" in message:
-                continue
-            raise
+        if column in columns:
+            continue
+        connection.execute(f"ALTER TABLE p6_project_website ADD COLUMN {column} {default}")
 
 
 def _initialize_status_update_register(connection: Any) -> None:

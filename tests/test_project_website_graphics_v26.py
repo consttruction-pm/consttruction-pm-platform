@@ -14,6 +14,8 @@ could not have produced is refused rather than half-applied.
 
 from __future__ import annotations
 
+import ast
+import inspect
 import sqlite3
 from datetime import datetime, timezone
 from typing import Any
@@ -442,7 +444,16 @@ def test_a_pre_graphics_row_reads_as_an_unassigned_site() -> None:
         ("T1", "P1", "ws-old", "old", "Old", "default", "Default", "2026-12-19T09:00:00+00:00", P6_PROJECT_WEBSITE_CONTRACT),
     )
     connection.commit()
-    migrations_module._initialize_website_graphics_columns(connection)
+    # Migration steps belong to the Postgres boot; a legacy SQLite database reaches the same shape through
+    # the register's own additive ALTERs, which is what a deployment that recorded step 70 looks like after
+    # the storage layer opens it.
+    for column, default in (
+        ("include_graphics", "INTEGER NOT NULL DEFAULT 0"),
+        ("activity_layouts_json", "TEXT NOT NULL DEFAULT '[]'"),
+        ("tracking_layouts_json", "TEXT NOT NULL DEFAULT '[]'"),
+    ):
+        connection.execute(f"ALTER TABLE p6_project_website ADD COLUMN {column} {default}")
+    connection.commit()
     legacy = SqliteProjectWebsiteRegister(connection).get_site("T1", "P1", "ws-old")
     assert legacy is not None
     assert legacy.include_graphics is False
@@ -459,38 +470,87 @@ def test_step_71_is_additive_idempotent_and_holds_the_tail_slot() -> None:
     assert PRODUCTION_STEPS[-1].version == 71
     assert [entry.version for entry in PRODUCTION_STEPS] == list(range(1, len(PRODUCTION_STEPS) + 1))
 
-    issued: list[str] = []
+    source = inspect.getsource(migrations_module._initialize_website_graphics_columns)
+    # CI's live Postgres legs are the reason this is pinned. A statement that raises inside the migration
+    # transaction aborts every statement after it, so the step may not learn a column exists by catching an
+    # error; it reads the catalog and skips the statement instead.
+    assert "information_schema.columns" in source
+    tree = ast.parse(source[source.index("def ") :])
+    assert not [node for node in ast.walk(tree) if isinstance(node, ast.Try)], (
+        "step 71 recovers from a statement that raised, which on Postgres aborts the caller's transaction"
+    )
+
+    class Cursor:
+        def __init__(self, rows: list[tuple[str]]) -> None:
+            self.rows = rows
+
+        def fetchall(self) -> list[tuple[str]]:
+            return self.rows
 
     class Connection:
-        """Answers the way each dialect answers a column that is already there."""
+        """Postgres semantics: an ALTER on a column that exists aborts the caller's transaction."""
 
-        def __init__(self, message: str) -> None:
-            self.message = message
+        def __init__(self, present: tuple[str, ...]) -> None:
+            self.present = present
+            self.issued: list[str] = []
+            self.aborted = False
 
-        def execute(self, sql: str, params: Any = ()) -> Any:
-            issued.append(sql)
-            raise sqlite3.OperationalError(self.message)
+        def execute(self, sql: str, params: Any = ()) -> Cursor:
+            if self.aborted:
+                raise RuntimeError("current transaction is aborted, commands ignored until end of transaction block")
+            if sql.lstrip().upper().startswith("SELECT"):
+                return Cursor([(name,) for name in self.present])
+            self.issued.append(sql)
+            target = next(
+                column
+                for column in ("include_graphics", "activity_layouts_json", "tracking_layouts_json")
+                if column in sql
+            )
+            if target in self.present:
+                self.aborted = True
+                raise RuntimeError('column "%s" of relation "p6_project_website" already exists' % target)
+            return Cursor([])
 
-    for message in ("duplicate column name: include_graphics", 'column "include_graphics" of relation "p6_project_website" already exists'):
-        migrations_module._initialize_website_graphics_columns(Connection(message))  # type: ignore[arg-type]
-    assert len(issued) == 6
-    assert all(statement.lstrip().upper().startswith("ALTER TABLE") for statement in issued)
-    assert all("ADD COLUMN " in statement for statement in issued)
-    # SQLite has no ADD COLUMN IF NOT EXISTS, so the step must not rely on that spelling.
-    assert not [statement for statement in issued if "IF NOT EXISTS" in statement.upper()]
+    # A deployed database builds p6_project_website from the shipped DDL, which already carries the columns.
+    fresh = Connection(("include_graphics", "activity_layouts_json", "tracking_layouts_json"))
+    migrations_module._initialize_website_graphics_columns(fresh)  # type: ignore[arg-type]
+    assert fresh.issued == [], fresh.issued
+    assert not fresh.aborted
+
+    legacy = Connection(())
+    migrations_module._initialize_website_graphics_columns(legacy)  # type: ignore[arg-type]
+    assert len(legacy.issued) == 3, legacy.issued
+    assert all(statement.lstrip().upper().startswith("ALTER TABLE") for statement in legacy.issued)
+    assert all("ADD COLUMN " in statement for statement in legacy.issued)
+    assert not [statement for statement in legacy.issued if "IF NOT EXISTS" in statement.upper()]
     assert {
         column
-        for statement in issued
+        for statement in legacy.issued
         for column in ("include_graphics", "activity_layouts_json", "tracking_layouts_json")
         if column in statement
     } == {"include_graphics", "activity_layouts_json", "tracking_layouts_json"}
-    assert not [statement for statement in issued if "DROP" in statement.upper() or "UPDATE " in statement.upper()]
+    assert not [statement for statement in legacy.issued if "DROP" in statement.upper() or "UPDATE " in statement.upper()]
 
+    # A database that is half-migrated reaches the same end state without touching the column it already has.
+    half = Connection(("include_graphics",))
+    migrations_module._initialize_website_graphics_columns(half)  # type: ignore[arg-type]
+    assert len(half.issued) == 2, half.issued
+    assert not any("include_graphics" in statement for statement in half.issued)
+    assert not half.aborted
+
+    # The SQLite path needs no step at all — the register builds its own table from the same DDL, which is
+    # why a fresh preview can store an assignment the moment it boots.
+    assert all(
+        line in _SITE_DDL
+        for line in (
+            "    include_graphics INTEGER NOT NULL DEFAULT 0,",
+            "    activity_layouts_json TEXT NOT NULL DEFAULT '[]',",
+            "    tracking_layouts_json TEXT NOT NULL DEFAULT '[]',",
+        )
+    )
     real = sqlite3.connect(":memory:")
     real.row_factory = sqlite3.Row
-    store = SqliteProjectWebsiteRegister(real)  # current DDL already carries the three columns
-    migrations_module._initialize_website_graphics_columns(real)
-    migrations_module._initialize_website_graphics_columns(real)
+    store = SqliteProjectWebsiteRegister(real)
     columns = {row[1] for row in real.execute("PRAGMA table_info(p6_project_website)")}
     assert {"include_graphics", "activity_layouts_json", "tracking_layouts_json"} <= columns
     assert store.list_sites("T1", "P1") == ()

@@ -73,6 +73,13 @@ inference, not a quote.
   dropping the assignment, an id the read never offered being unsmugglable, the empty-register painting, Edit
   restoring the stored assignment, and the note no longer claiming Graphics in English or Persian).
 - Harness: 7 scenarios (ids 01–07), `node --input-type=module --check` clean, 29,572 bytes, CRLF, lone LF 0.
+- `py -m pytest tests/test_migrations_*.py tests/test_project_website*.py` after the rewrite →
+  **298 passed, 8 skipped in 154.90s**; the migration files carry the step-71 tail pins (every
+  `PRODUCTION_STEPS` count, name list, version list and `_STEP_VERSION + 71` offset in that suite moved with the
+  new step).
+- CI on head dc94ffe9e: the four typecheck legs and `Vercel Preview Comments` came back SUCCESS, and
+  **postgres came back FAILURE** with the eight live integration legs named under defect (1) below. The local
+  SQLite suite could not see that failure, which is why the merge waits on CI rather than on a green local run.
 - Witness-ledger gates on this tree: `line5-closure-census.mjs` → **GREEN** with
   `register=140 rows, line-5 verified=32 partial=1 zero-scenario=0`; `LINE5_CENSUS_CONTROL=1` →
   **CONTROL PASS: all 8 planted falsifications were refused**; `register-run-claims.mjs` →
@@ -85,17 +92,29 @@ inference, not a quote.
   requires the same file set and an identical `index.html`, and scenario 06 requires the graphics-free republish to
   come back to exactly 8 pages with the removed `graphics/index.html` answering 404.
 
-## Two defects the legs found, which the first draft shipped with
+## Two defects — the second one introduced by the first fix, and caught by CI's live Postgres legs
 
-1. Step 71 read `ALTER TABLE p6_project_website ADD COLUMN IF NOT EXISTS …`. SQLite has no such form and fails at
-   parse time (`sqlite3.OperationalError: near "EXISTS": syntax error`); a fresh SQLite database also already has
-   the columns from `_SITE_DDL`, so the tolerant path is the ordinary one. The statement is now the plain ALTER,
-   with both "already there" messages (`already exists`, `duplicate column name`) recognised, and a leg asserts no
-   `IF NOT EXISTS` survives in the step and that a real SQLite database runs it twice.
+1. Step 71 read `ALTER TABLE p6_project_website ADD COLUMN IF NOT EXISTS …`. That form is correct here —
+   migrations run only on the Postgres boot (`initialize_production_schema` takes `pg_advisory_xact_lock`,
+   `deployment/schema.py:40-51`, called from `production_runtime.py:2670`) and SQLite never reaches a step, its
+   register building `p6_project_website` from `_SITE_DDL` — but a true sentence about SQLite sitting in the same
+   file led me to replace it with a plain ALTER plus a `try/except` over both dialects' "already there" messages.
+   Live Postgres rejected that: a deployed database already carries the three columns, so the ALTER raised
+   `duplicate_column`, and because Postgres aborts the whole transaction on a failed statement every later
+   statement of the bootstrap died with `InFailedSqlTransaction:25P02` — `ledger_version=70` against
+   `runtime_version=71`, eight integration legs red on CI run 51891856899
+   (`test_postgres_project_checker_live`, `test_postgres_schema_catalog_live`,
+   `test_postgres_top_down_estimation_register_live`,
+   `test_cubi_database_operationalization_postgres_live`). The step now reads `information_schema.columns` and
+   skips the columns that exist, which is the pattern this module already uses for conditional DDL; the leg that
+   used to pin the exception path now enforces the semantics instead — a fake connection that aborts the moment an
+   existing column is altered, three cases (fresh deployment, legacy database, half-migrated database) and an AST
+   walk that fails if any `try` returns to the function.
 2. The typed client rebuilds its objects field by field, so `graphics`, `include_graphics`, `activity_layouts` and
-   `tracking_layouts` were being dropped at parse time: the panel painted an empty Graphics group while the server
-   was answering layouts, and Edit lost the stored assignment. `parseLayoutOption`/`parseGraphics` name them now —
-   with strictness kept, so a malformed read is `WEBSITE_BODY_INVALID` and a pre-step-71 row simply has no keys.
+   `tracking_layouts` were dropped at parse time: the panel painted an empty Graphics group while the server was
+   answering layouts, and Edit silently lost the stored assignment. `parseLayoutOption`/`parseGraphics` name them
+   now — with strictness kept, so a malformed read is `WEBSITE_BODY_INVALID` and a pre-step-71 row simply has no
+   keys.
 
 A third, smaller one: the snapshot map answered the registry's long aliases but not the canonical ids
 (`p6_field_registry.py:361,368`), so a tracking layout's Status column printed blank. The map carries both

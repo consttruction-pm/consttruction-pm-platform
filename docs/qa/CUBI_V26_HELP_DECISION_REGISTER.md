@@ -2306,16 +2306,29 @@ because p. 85 makes the tick the thing that carries the layouts and the dialog r
 click; a refusal there would make a shipped control unable to do what it visibly does. That is an inference,
 recorded as one.
 
-Two defects the legs found, neither cosmetic. Step 71 was first written as
-`ALTER TABLE p6_project_website ADD COLUMN IF NOT EXISTS …`, which SQLite rejects outright
-(`near "EXISTS": syntax error`) — the statement is now the plain ALTER every earlier additive step uses, and
-the re-run is recognised from both dialects' "already there" messages (`already exists`, `duplicate column
-name`); a fresh SQLite database already carries the columns from `_SITE_DDL`, so the tolerant path is the
-normal one, not an edge case. And the typed client rebuilds its objects field by field, so `graphics` and the
-three row keys were invisible on read: the panel painted an empty Graphics group while the server was answering
-layouts, and Edit silently dropped the stored assignment. Strictness stayed the rule while fixing it — a
-malformed graphics read fails as `WEBSITE_BODY_INVALID` rather than painting a partial tab, and a pre-step-71
-row simply has no keys.
+Two defects, and the second one was mine. The first is real and silent: the typed client rebuilds its
+objects field by field, so `graphics`, `include_graphics`, `activity_layouts` and `tracking_layouts` were
+invisible on read — the panel painted an empty Graphics group while the server was answering layouts, and Edit
+silently dropped the stored assignment. Strictness stayed the rule while fixing it: a malformed graphics read
+fails as `WEBSITE_BODY_INVALID` rather than painting a partial tab, and a pre-step-71 row simply has no keys.
+The second defect is the lesson this register exists to keep. Step 71 first read
+`ALTER TABLE p6_project_website ADD COLUMN IF NOT EXISTS …`, which is the shape step 39 and a dozen later steps
+use, and it is correct here: `apply_migrations` is reached only through `initialize_production_schema`, which
+takes `pg_advisory_xact_lock` (`deployment/schema.py:40-51`, called from `production_runtime.py:2670`), so
+migration steps belong to the Postgres path and the SQLite register builds `p6_project_website` from
+`_SITE_DDL`, which already carries the three columns. Reading the file's own comment about SQLite — which is
+true of the *statement* but irrelevant to a step that never runs there — I replaced it with a plain ALTER and a
+`try/except` over both dialects' "already there" messages. Live Postgres rejected that: a deployed database
+creates the table from the shipped DDL, so the ALTER raised `duplicate_column`, and a statement that raises
+inside the caller's transaction aborts every statement after it. CI run 51891856899 reported
+`InFailedSqlTransaction:25P02` across eight integration legs (`test_postgres_project_checker_live`,
+`test_postgres_schema_catalog_live`, `test_postgres_top_down_estimation_register_live`,
+`test_cubi_database_operationalization_postgres_live`) with `ledger_version=70` against `runtime_version=71` —
+exactly the failure the module documents at `:702-710` and a step should have read before being written. The
+step now does what the module already does elsewhere: read `information_schema.columns`, skip the columns that
+exist, ALTER the ones that do not. The leg that pinned the wrong behaviour now enforces the right semantics — a
+fake connection that aborts when an existing column is touched, three cases (fresh, legacy, half-migrated), and
+an AST walk that fails if any `try` returns to that function.
 
 Residual booked, not buried: the P6 activity-layout repository composed in
 `src/construction_pm/deployment/production_runtime.py` is not threaded into `_build_project_website_routes` —
