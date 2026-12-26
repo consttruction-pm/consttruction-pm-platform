@@ -2182,6 +2182,84 @@ code-dictionary assertions the row certifies are still the ones CB-37 wrote.
 
 ---
 
+### D-726 — ADM-005d: the notebook refusal names the profile option its subject costs, and the grant stays coarse
+
+The question this unit had to answer is the residual D-724 left behind: the write gate checked
+`Permission.PROJECT_WRITE` while its own docstring named the WBS and EPS record privileges, so the tab could tell
+an operator "your profile cannot write notebook entries" and stop, with nothing to tick. `workspace-administration.ts`
+already finishes that sentence for its own privilege (:3877, "Your profile does not include Add/Edit/Delete Security
+Profiles (p. 63)."), which is the shipped shape this unit copies.
+
+Help's answer, quoted (rule 2). `docs/reference/help/engineering-v26/pages.txt`, ch. 14 "Security Profile
+Definitions", printed pp. 165-166 of 187:
+
+- :26513-26516 - "Add/Edit/Delete WBS Except Costs/Financials option … create, modify, and remove WBS hierarchy
+  nodes and other WBS level data **including notebook entries**, earned value settings, milestones, and dates."
+- :26523-26525 - "Add/Edit/Delete EPS Except Costs/Financials option … create, modify, and remove EPS hierarchy
+  nodes, **edit EPS notebook**, and edit all EPS-related data except financial information."
+- :26549-26551 - "Add/Edit Activities Except Relationships option … create and modify all activity information in
+  projects, except activity relationships."
+- :26368-26370 - "Edit Project Details Except Costs/Financials option … edit fields in General, Dates, Defaults,
+  Resources, and Settings tabs in Project Details." The notebook is not among the tabs it enumerates.
+
+The decision is to attribute, not to gate. CUBI's grant vocabulary has one write grant per project, so promoting
+Help's four option names into four `Permission` members would invent a permission model Help says nothing about and
+would silently narrow who may file a note - a behaviour change wearing the clothes of a documentation fix. What
+moved instead is the refusal: `AdministrationAuthorizationError` carries a `privilege`, the notebook gate fills it
+from `NOTEBOOK_SUBJECT_PRIVILEGES` (`src/construction_pm/administration_application.py:72-83`, table beside the gate
+at :661-696), and the copy prints it. The strings are catalogue keys already in the product
+(`src/construction_pm/security_privileges.py:818-824` for the WBS sentence "…WBS data such as notebook entries…",
+:836-841 for "…and the EPS notebook…", :860-866 for activities, :595-600 for the project-details tab list), which is
+the dotted form the surfaces that are already this granular put in their own refusals (`status_update.py:161`,
+`project_website.py:55`). An administrator therefore reads a string the profile dialog lists, not a paraphrase.
+
+Rule 3, named inference: Help never says which option covers a notebook entry attached to the *project* itself. The
+tab enumeration at :26368-26370 excludes the notebook, and :26515 is the only line in the whole list that attaches
+notebook entries to a non-EPS record level, so a project-subject note follows the WBS sentence. The inference is
+written next to its evidence in the table, and `test_every_named_option_is_a_key_the_profile_dialog_offers` pins
+`NOTEBOOK_SUBJECT_PRIVILEGES["project"] == NOTEBOOK_SUBJECT_PRIVILEGES["wbs"]` so the reading cannot be changed by
+silence. The same test refuses a subject kind that gains no sentence and an option the dialog does not offer.
+
+Booked consequence - a precedence this unit changes deliberately: modify and delete take the subject kind off the
+stored row, so the existence check now runs ahead of the grant check. A stale note id presented by a profile that may
+not write answers `404 NOTEBOOK_NOTE_NOT_FOUND` where it answered `403 ADMIN_PERMISSION_DENIED`. That is not a secret
+the gate was protecting: notebook reads need no write grant, so a note's existence is already public to that caller,
+and `404` is the answer the same request gets from an administrator. Pinned by
+`test_a_missing_note_now_refuses_as_missing_before_the_privilege`, which runs both identities.
+
+The wire channel was measured, not assumed: `error_dto` publishes the attribution under `detail`
+(`administration_application.py:1734-1747`), `_error` (`src/construction_pm/http/project_lifecycle_routes.py:13966-13988`)
+forwards that key as the envelope's `details`, and `apps/web/src/client.ts:17,257` already carry the field into the
+tab. A new top-level key would have been dropped on the floor - `_admin_reply`
+(`src/construction_pm/http/project_lifecycle_routes.py:7722-7743`) rebuilds the refusal from `code`, `category` and
+`detail` alone.
+
+Scope discipline: the attribution exists on the notebook gate and nowhere else, so every other administration refusal
+keeps the envelope it has always sent and no dialog that renders only `code` today paints anything different
+(`test_only_the_notebook_gate_names_an_option` refuses a dictionary write and asserts that neither `details` nor the
+word `privilege` appears in the payload; `test_the_row_decides_the_option_when_the_request_does_not_carry_it` asserts
+that a write which succeeds carries no refusal at all).
+
+Measured on this branch, with `origin/main` merged as `2f8765b93` on top of `d40175af2`: `py -3 -X utf8 -m pytest
+tests/test_admin_notebook_subject_privilege_v26.py tests/test_admin_notebook_notes_v26.py -q` is `8 passed in 126.80s`;
+`npx tsc -p tsconfig.test.json --noEmit` in `apps/web` exits 0 and `npx tsx --test
+src/workspace-activity-details.test.ts` reports `tests 42 / pass 42 / fail 0`, including the two new legs
+"the notebook write refusal names the security-profile option it costs" and "the option reaches the copy only from the
+gate that carries one"; `line5-closure-census.mjs` is GREEN at `register=140 rows, line-5 verified=32 partial=1
+zero-scenario=0` with `CONTROL PASS: all 8 planted falsifications were refused`; the pin readers are `13 passed in
+104.97s` and the bare citation census reads `14 claims, 0 rows refusing` with `0 cited runs absent from the map`.
+
+What this does not claim: no browser witness was dispatched, and none was owed - no e2e harness asserts the printed
+sentence (the notebook harnesses assert refusal *codes*, and `apps/web/e2e/harness-selectors.test.mjs:2000-2002` pins
+the four subject columns this table matches key for key), so no witness row's booked scenario set moved and the census
+counts are its parent's. The copy is pinned at the exported seam rather than in Chromium, the project-subject sentence
+rests on the named inference above, and the grant did not become finer: a profile with `PROJECT_WRITE` can still write
+every notebook subject, which is what D-724 measured and what ADM-005's row books. Making Help's four options four
+grants is a permission-model change and gets its own unit, with the owner's word on whether Help's profile list is
+measured as separate grants or as one.
+
+---
+
 ## Rules this register keeps for every future unit
 
 1. No question is returned to the owner; the answer is looked up in the supplied Help.
