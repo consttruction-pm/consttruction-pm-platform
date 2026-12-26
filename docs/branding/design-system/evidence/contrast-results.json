@@ -1,0 +1,210 @@
+{
+  "light": {
+    "text-primary/surface": {
+      "fg": "--cubi-text-primary",
+      "bg": "--cubi-bg-surface",
+      "ratio": 17.26,
+      "AA": true
+    },
+    "text-secondary/surface": {
+      "fg": "--cubi-text-secondary",
+      "bg": "--cubi-bg-surface",
+      "ratio": 7.76,
+      "AA": true
+    },
+    "text-tertiary/surface": {
+      "fg": "--cubi-text-tertiary",
+      "bg": "--cubi-bg-surface",
+      "ratio": 4.97,
+      "AA": true
+    },
+    "accent-text/surface": {
+      "fg": "--cubi-accent",
+      "bg": "--cubi-bg-surface",
+      "ratio": 4.6,
+      "AA": true
+    },
+    "on-accent/accent-solid": {
+      "fg": "--cubi-on-accent",
+      "bg": "--cubi-accent-solid",
+      "ratio": 4.6,
+      "AA": true
+    },
+    "on-copper/copper-solid": {
+      "fg": "--cubi-on-copper",
+      "bg": "--cubi-copper-solid",
+      "ratio": 6.15,
+      "AA": true
+    },
+    "on-danger/danger-solid": {
+      "fg": "--cubi-on-danger",
+      "bg": "--cubi-danger-solid",
+      "ratio": 6.57,
+      "AA": true
+    },
+    "copper-text/surface": {
+      "fg": "--cubi-copper-text",
+      "bg": "--cubi-bg-surface",
+      "ratio": 6.15,
+      "AA": true
+    },
+    "success/surface": {
+      "fg": "--cubi-success",
+      "bg": "--cubi-bg-surface",
+      "ratio": 5.35,
+      "AA": true
+    },
+    "warning/surface": {
+      "fg": "--cubi-warning",
+      "bg": "--cubi-bg-surface",
+      "ratio": 5.42,
+      "AA": true
+    },
+    "danger/surface": {
+      "fg": "--cubi-danger",
+      "bg": "--cubi-bg-surface",
+      "ratio": 6.57,
+      "AA": true
+    },
+    "on-navy/deep-navy": {
+      "fg": "--cubi-text-on-accent",
+      "bg": "--cubi-deep-navy",
+      "ratio": 14.98,
+      "AA": true
+    },
+    "text-primary/canvas": {
+      "fg": "--cubi-text-primary",
+      "bg": "--cubi-bg-canvas",
+      "ratio": 15.94,
+      "AA": true
+    },
+    "badge-success/success-soft": {
+      "fg": "--cubi-success",
+      "bg": "--cubi-success-soft",
+      "ratio": 4.72,
+      "AA": true
+    },
+    "badge-warning/warning-soft": {
+      "fg": "--cubi-warning",
+      "bg": "--cubi-warning-soft",
+      "ratio": 4.94,
+      "AA": true
+    },
+    "badge-danger/danger-soft": {
+      "fg": "--cubi-danger",
+      "bg": "--cubi-danger-soft",
+      "ratio": 5.75,
+      "AA": true
+    },
+    "badge-info/info-soft": {
+      "fg": "--cubi-info",
+      "bg": "--cubi-info-soft",
+      "ratio": 5.36,
+      "AA": true
+    }
+  },
+  "dark": {
+    "text-primary/surface": {
+      "fg": "--cubi-text-primary",
+      "bg": "--cubi-bg-surface",
+      "ratio": 14.62,
+      "AA": true
+    },
+    "text-secondary/surface": {
+      "fg": "--cubi-text-secondary",
+      "bg": "--cubi-bg-surface",
+      "ratio": 8.95,
+      "AA": true
+    },
+    "text-tertiary/surface": {
+      "fg": "--cubi-text-tertiary",
+      "bg": "--cubi-bg-surface",
+      "ratio": 5.61,
+      "AA": true
+    },
+    "accent-text/surface": {
+      "fg": "--cubi-accent",
+      "bg": "--cubi-bg-surface",
+      "ratio": 5.89,
+      "AA": true
+    },
+    "on-accent/accent-solid": {
+      "fg": "--cubi-on-accent",
+      "bg": "--cubi-accent-solid",
+      "ratio": 6.55,
+      "AA": true
+    },
+    "on-copper/copper-solid": {
+      "fg": "--cubi-on-copper",
+      "bg": "--cubi-copper-solid",
+      "ratio": 8.87,
+      "AA": true
+    },
+    "on-danger/danger-solid": {
+      "fg": "--cubi-on-danger",
+      "bg": "--cubi-danger-solid",
+      "ratio": 7.53,
+      "AA": true
+    },
+    "copper-text/surface": {
+      "fg": "--cubi-copper-text",
+      "bg": "--cubi-bg-surface",
+      "ratio": 8.29,
+      "AA": true
+    },
+    "success/surface": {
+      "fg": "--cubi-success",
+      "bg": "--cubi-bg-surface",
+      "ratio": 8.98,
+      "AA": true
+    },
+    "warning/surface": {
+      "fg": "--cubi-warning",
+      "bg": "--cubi-bg-surface",
+      "ratio": 10,
+      "AA": true
+    },
+    "danger/surface": {
+      "fg": "--cubi-danger",
+      "bg": "--cubi-bg-surface",
+      "ratio": 7.05,
+      "AA": true
+    },
+    "on-navy/deep-navy": {
+      "fg": "--cubi-text-on-accent",
+      "bg": "--cubi-deep-navy",
+      "ratio": 14.98,
+      "AA": true
+    },
+    "text-primary/canvas": {
+      "fg": "--cubi-text-primary",
+      "bg": "--cubi-bg-canvas",
+      "ratio": 16.27,
+      "AA": true
+    },
+    "badge-success/success-soft": {
+      "fg": "--cubi-success",
+      "bg": "--cubi-success-soft",
+      "ratio": 7.76,
+      "AA": true
+    },
+    "badge-warning/warning-soft": {
+      "fg": "--cubi-warning",
+      "bg": "--cubi-warning-soft",
+      "ratio": 8.64,
+      "AA": true
+    },
+    "badge-danger/danger-soft": {
+      "fg": "--cubi-danger",
+      "bg": "--cubi-danger-soft",
+      "ratio": 6.72,
+      "AA": true
+    },
+    "badge-info/info-soft": {
+      "fg": "--cubi-info",
+      "bg": "--cubi-info-soft",
+      "ratio": 6.61,
+      "AA": true
+    }
+  }
+}
