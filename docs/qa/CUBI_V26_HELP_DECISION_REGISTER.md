@@ -2163,12 +2163,18 @@ untouched here); that surface's guard is the convention test
 `workspace-website-launch.test.ts:612` plus the rendered-row assertion
 `workspace-activity-details.test.ts`, both landed with #2764. The witness certificate carries
 across this unit's own landing by measurement: between `26cb0e4b4` and the landing parent
-(`152042083`, HS-026/#2840) `apps/web/e2e/` moved only in `harness-selectors.test.mjs` and
-`workspace-visual-acceptance-v26.mjs` - another row's harness and its selector test, landed by #2835 -
-while `apps/web/src/` and `src/construction_pm/` moved zero paths, and this harness plus both boot
-modules it imports are blob-identical across the range (`project-website-v26.mjs` `00724dec3`,
-`preview-e2e.mjs` `b4e17e2ee`, `witness-boot.mjs` `5de3d3f57`), so `inside_witness_read_set=0`
-licenses the carry (measured in the unit's witness record). ADM-005's remaining residual is the privilege-granularity
+(`ffc64cf26`, #2841) `apps/web/src/` moved zero paths, `apps/web/e2e/` moved only in
+`harness-selectors.test.mjs` and `workspace-visual-acceptance-v26.mjs` - another row's harness and its
+selector test, landed by #2835 - and `src/construction_pm/` only in `mcp_server.py` (#2841), which the
+served preview never imports: the composition takes the MCP transport only inside
+`if mcp_gateway is not None and identity_service is not None and oauth_service is not None:`
+(`http/production_composition.py:2276-2278`), the preview runtime the harness boots names none of
+those three (`preview/runtime.py:3151`, over `preview-e2e.mjs:4977-4990`), and a `-X importtime` boot
+of that command logged 715 module imports - `production_composition` and `project_website_routes`
+among them, zero mcp-named - so the changed file sits outside this witness's load graph. This harness
+plus both boot modules it imports stay blob-identical across the range (`project-website-v26.mjs`
+`00724dec3`, `preview-e2e.mjs` `b4e17e2ee`, `witness-boot.mjs` `5de3d3f57`), so
+`inside_witness_read_set=0` licenses the carry (measured in the unit's witness record). ADM-005's remaining residual is the privilege-granularity
 item booked as the matrix row's own item (3): the write gate checks
 `Permission.PROJECT_WRITE` while its docstring names the WBS/EPS record privileges
 (`src/construction_pm/administration_application.py:611-625`, `_require_notebook_writer`). Under
