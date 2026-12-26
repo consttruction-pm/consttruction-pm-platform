@@ -2534,6 +2534,105 @@ Evidence: `tests/test_project_website_reports_v26.py` (28 legs), `project-websit
 
 ---
 
+### D-729 — HS-028: Help v26 is silent on the counts two witness rows pinned, so the pins move to where the product declares them
+
+**The question.** `apps/web/e2e/exchange-v26.mjs` and `apps/web/e2e/administration-v26.mjs`
+sat PARTIAL `0+2-2` on run 51858102549 with causes row 101b booked as open. Both failures were the
+harnesses' own snapshots: six export datasets against a registry that declares sixteen, four
+administration tabs against the nineteen the inherited window paints. Row 101b reported the
+divergence instead of taking it, and the repair was booked as this unit.
+
+**What Help says.** Nothing countable. Measured over
+`docs/reference/help/engineering-v26/pages.txt`: `dataset` 0 mentions, `importable` 0,
+`project.members.manage` 0, `project.settings.manage` 0. Chapter 12's Admin Preferences dialog is
+reached by `Alt-A, P` (pages.txt:2202) and is cited by tab name as Data Limits (:6839), Time
+Periods (:8967) and Rate Types (:9907) — a third vocabulary again, matching neither the harness's
+four nor the window's nineteen. The register-rule that applies is the one this file states at the
+top: where the Help is genuinely silent, say so, name the inference, and continue.
+
+**The inference, and why it is not a verdict.** Help documents the dialog's *contents*, not the
+cardinality of a registry the product owns. The product side is decidable and measured:
+`EXCHANGE_DATASETS` declares sixteen datasets and marks all sixteen importable
+(`src/construction_pm/exchange_application.py:322-343`), `tests/test_exchange_api.py:114-122`
+asserts nine of those flags, and `permission_matrix()` builds its list from the `Permission` enum
+(`src/construction_pm/administration_api.py:360-362` over
+`src/construction_pm/application/authorization.py:25-54`), which holds twenty-one values because
+`project.members.manage` and `project.settings.manage` shipped as owner-delegable grants
+(`authorization.py:34-35`). The window's nineteen tabs are `ADMIN_TAB_KEYS`
+(`apps/web/src/main.ts:916-943`), each of which is already justified there against ch. 12 printed
+pp. 3 and 6-7. So the sets are not drift to be re-frozen; they are the contract, and the harnesses
+were asserting a photograph of them.
+
+**The decision.** Each assertion is replaced by the relation the scenario actually guards — the
+served catalogue against the painted select, the walked subset against the window's own order, the
+rendered matrix against the capability list the route builds — and the measured cardinality stays
+as a floor so a truncated window cannot satisfy the check. The pinned read-only dataset in
+exchange scenario 06 becomes the derived rule (whatever the catalogue reports as not importable
+must be refused) beside the refusal the route really does answer today,
+`EXCHANGE_DATASET_UNKNOWN` (`exchange_application.py:3331`, `tests/test_exchange_api.py:173`),
+because no shipped dataset is read-only and the pinned premise was unreachable. The floor is not
+free: `apps/web/e2e/harness-selectors.test.mjs`'s HS-028 section re-measures all three product
+sets from the tree the test runs on and refuses a harness floor that no longer equals them, so the
+day a tab, a dataset or a grant ships the alarm is a red test naming the number, not a red witness
+three weeks later. Forty needles (thirty required, ten forbidden) and seventeen plants keep that
+guard from reading on nothing.
+
+**Parity-matrix consequence, reported rather than absorbed.** Help still does not name the
+dataset count, the importability flag, the nineteen-tab window or the twenty-one permission
+universe, so the gap row 101b booked stays open in the matrix; what closes here is the test-side
+half. Measured cost of that half returning to VERIFIED: 112 of the coverage ledger's 974 Help
+topics re-stamp their measuring-set line (98 through `exchange-v26`, 14 through
+`administration-v26`), with the area/row/scope buckets unchanged at 655 / 255 / 64, and the
+closure census moves from verified=48 partial=3 to verified=50 partial=1 with all nine of its
+planted falsifications still refused.
+
+**What the same legs measured, which is not a Help question.** Both inherited windows paint their
+tab strips only after their own reads land: 13667 ms for the Administrator's nineteen tabs, about
+eleven to twenty-nine seconds for the Viewer's, while `/preferences`, `/permission-matrix`,
+`/dictionaries` and `/history` already answer 200 (`reloadAll` awaits thirteen reads together,
+`workspace-administration.ts:5122-5153`), and saving the preferences row remounts the window
+through `main.ts:8399-8433`, whose loading branch paints no `[data-admin-body]` at all
+(`workspace-administration.ts:7501-7503`). No printed page describes either latency, so nothing
+here is a parity call: the harnesses now wait on a stated budget and write the timings (`tabSettle`,
+`windowSettle`) into their artifacts, and the question whether an operator should see a blank panel
+for that long is booked for the panel's owner as row 101d rather than decided by a test file. The
+same legs settled the sub-question of *how fast* a preview repaints: the CI witness measured 1-2 ms
+for a strip that cost 13667 ms locally and a 126 ms window read against a local 4513-5115 ms, and
+its one red (`WAIT_TIMEOUT: preference save notice` at `administration-v26.mjs:312` on run 51913281749, head `23094f210897`) is a second
+measurement of what HS-009's ADM-006 witness already booked — the confirmation line lives under one
+frame because the save remounts the window (`main.ts:8399-8433`,
+`docs/workspace/evidence/line3-hs009-adm006-witness-2026-12-23/witness.md:25-26`), so a node poll is
+a coin toss on machine speed. The harness adopts that witness's own observer shape and keeps the
+disappearance as data; no Help page is involved either way.
+
+**The one place this unit did consult Help.** The widened Persian window made scenario 09 run for
+the first time, and it refused the preferences tab for printing a third-party mark. The mark is not
+the window's wording: the note at `workspace-administration.ts:6226-6227` interpolates the stored
+Online Help URL into its sentence, and the row ships with the address Help prints verbatim — ch. 14
+printed p. 108: "By default, the P6 Professional Online Help URL field is populated with the version
+hosted by Oracle, http://docs.oracle.com/cd/E63417_01_01/client_help/", which
+`administration_persistence.py:50-54` keeps as one constant precisely so the Python default, both
+DDLs and the SQLite converge pass cannot drift from that page. The register's branding rule is
+about the product's own copy (`backup-v26.mjs:612`, `exchange-v26.mjs:543`,
+`workspace-canonical-v26.mjs:692`), and Help asks for the opposite of hiding this string: a panel
+that suppressed the operator's stored URL would contradict p. 108. So the scenario masks read-back
+URLs and keeps the rule over prose, which is the narrowest change that lets the leg say something
+true; HS-028 pins the mark list and the mask separately so a later edit cannot widen the concession
+into silence.
+
+**What this unit does not claim.** It does not claim the product got faster, only that the witness
+no longer guesses: the two rows are re-booked from the artifacts CI retained for run 51929741402 on
+`4cc492af4` — administration 9 scenarios, 9 pass / 0 fail (2026-12-26T09:43:52.793Z) and exchange 8
+scenarios, 8 pass / 0 fail (2026-12-26T09:43:52.736Z), both with 0 exceptions, consoleErrors and
+apiFailures — and the earlier red-conclusion batch is kept in each row's `Previously:` chain rather
+than overwritten. The local legs (seven administration, three exchange on `ee135962690`, tallies
+`0/2`, `0/1`, `6/8`, `1/3`, `8/10`, `8/10`, `9/9` and `5/7`, `6/8`, `8/8`) are quoted as the history
+of the repair, not as its attestation. The parity gap on the four counts is reported as open: this
+unit closed the harness's half of row 101b's finding and left the Help's half exactly where row
+101b left it.
+
+---
+
 ## Rules this register keeps for every future unit
 
 1. No question is returned to the owner; the answer is looked up in the supplied Help.
