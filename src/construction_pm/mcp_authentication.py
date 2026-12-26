@@ -57,8 +57,14 @@ class MCPAuthenticatedIdentity:
     """A resolved CUBI identity bound to one MCP credential.
 
     ``scope_key`` is the in-process key the pinned project is stored under, so two
-    connectors on one CUBI account never share a project selection. ``scopes`` only
-    means something for a bearer credential: a session obtained through
+    connectors on one CUBI account never share a project selection. ``grant_id`` is the
+    durable half of the same idea: the OAuth token family the bearer was minted into, which
+    survives access-token rotation and refresh and is the unit revocation acts on. It is empty
+    for a credential that has no OAuth family behind it - a session from ``auth/login``, which
+    lives in one process for its whole life and is served by ``scope_key`` alone. A selection
+    that must outlive a token therefore keys on ``grant_id``, never on ``scope_key``.
+
+    ``scopes`` only means something for a bearer credential: a session obtained through
     ``auth/login`` carries the account's own authority and is never narrowed.
     """
 
@@ -69,6 +75,7 @@ class MCPAuthenticatedIdentity:
     scope_key: str
     scopes: tuple[str, ...] = ()
     bearer: bool = False
+    grant_id: str = ""
 
     def has_scope(self, scope: str) -> bool:
         return not self.bearer or scope in self.scopes
@@ -200,6 +207,7 @@ class MCPAuthenticator:
             scope_key=granted.access_token_hash,
             scopes=tuple(granted.scopes),
             bearer=True,
+            grant_id=granted.family_id,
         )
 
     def require_scope(self, identity: MCPAuthenticatedIdentity, scope: str) -> None:
