@@ -23,6 +23,7 @@ import {
   reportsState, reportsView, loadReports, selectReportsPeriod, exportReport,
   assistantState, loadAssistant, askAssistant, assistantView, clearAssistantThread,
   workbenchState, loadWorkbench,
+  identityActorState, loadIdentityActor,
 } from "./source.js";
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -3181,16 +3182,44 @@ $("#theme-toggle")?.addEventListener("click", () => {
 });
 $("#assistant-launch")?.addEventListener("click", openAssistant);
 $("#search-trigger")?.addEventListener("click", openPalette);
+/* The chip is the shell's own surface, so it carries no identity in the static document: the
+   `data-actor` slots are painted from the actor the platform named, and a refusal paints the
+   route's own code rather than a person. The dialog below reads the same object, so the chip and
+   the sheet it opens can never disagree about who is signed in. */
+function actorValue(value) {
+  return value == null || value === "" ? "—" : String(value);
+}
+
+function paintActorChip() {
+  const chip = $("#user-chip");
+  if (!chip) return null;
+  const actor = identityActorState();
+  const name = chip.querySelector('[data-actor="name"]');
+  const role = chip.querySelector('[data-actor="role"]');
+  const initials = chip.querySelector('[data-actor="initials"]');
+  if (name) name.textContent = actor.displayName || "";
+  if (role) role.textContent = actor.roles.length ? actor.roles.join(" · ") : (actor.code || "");
+  if (initials) initials.textContent = actor.initials || "";
+  chip.dataset.actorStatus = actor.status;
+  if (actor.status === "ready" && actor.displayName) chip.setAttribute("aria-label", actor.displayName);
+  return actor;
+}
+
 $("#user-chip")?.addEventListener("click", () => {
   const L = state.lang;
+  const actor = identityActorState();
+  const roles = actor.roles.length ? actor.roles.join(" · ") : t(L, "common.none");
+  const nameRoute = actor.nameSource === "enterprise-users" ? "/api/enterprise/users" : "/api/session";
   openDialog({
-    title: "Sara Ahmadi",
-    subtitle: "Project Controls Lead · CUBI EMEA",
+    title: actor.displayName || t(L, "common.account"),
+    subtitle: actor.status === "blocked" ? actor.code : roles,
     iconName: "user",
     body: `<div class="stack" style="gap:8px">
-      <div class="row" style="justify-content:space-between"><span>${esc(t(L, "common.project"))}</span><strong>${esc(project.id)}</strong></div>
-      <div class="row" style="justify-content:space-between"><span>${esc(t(L, "common.role") || "Role")}</span><strong>${esc(t(L, "ai.role"))}</strong></div>
+      <div class="row" style="justify-content:space-between"><span>${esc(t(L, "common.account"))}</span><strong>${esc(actorValue(actor.userId))}</strong></div>
+      <div class="row" style="justify-content:space-between"><span>${esc(t(L, "common.tenant"))}</span><strong>${esc(actorValue(actor.tenantId))}</strong></div>
+      <div class="row" style="justify-content:space-between"><span>${esc(t(L, "common.roles"))}</span><strong>${esc(roles)}</strong></div>
       <hr class="divider" />
+      <p class="field-hint">${esc(t(L, "common.identityNote"))} ${esc(nameRoute)}</p>
       <p class="field-hint">${esc(t(L, "login.note"))}</p>
       <button class="btn btn--sm" type="button" disabled>${esc(t(L, "common.locked"))}</button>
     </div>`,
@@ -3284,3 +3313,7 @@ if (!location.hash && !params.get("screen")) {
 
 ensureEnvironmentData();
 render();
+
+/* The chip is the shell's surface rather than a screen's, so its read runs at document boot —
+   before any environment is entered — and paints the slots the static markup leaves empty. */
+loadIdentityActor().then(paintActorChip);
