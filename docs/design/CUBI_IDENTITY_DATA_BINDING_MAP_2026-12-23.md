@@ -387,7 +387,7 @@ deployable contract whose *last* mile is a flag and a provider, not a missing HT
     sliced from its banner to end-of-file, so every section a later unit appends below the shell is charged
     to the chip. The group switch is the first such section, and naming `postJson` in its doc comment failed
     a chip assertion that neither unit had edited. The block now ends at the next section banner
-    (`tests/test_identity_environment_routing.py:1174-1178`), the write section carries the banner the rest
+    (`tests/test_identity_environment_routing.py:1174-1179`), the write section carries the banner the rest
     of the module already uses (`source.js:2425`), and the pin also requires `postJson` to exist *below* that
     boundary — so the repair cannot be bought by deleting the section, and the next unit that appends one
     is excluded without anyone editing this test again.
