@@ -11,10 +11,16 @@ it, and the booking here rides fresh CI witnesses on the landed HS-024 squash:
 
 - row 18: run 51747994893 green (9 scenarios, 9 pass / 0 fail, gitHead == testedCodeSha == the landed squash, a
   main ancestor so the certificate needs no ancestry caveat) - books VERIFIED 9+0-9 with the cause untouched.
-- row 36: run 51748344195 red - the served head paints no element bound to `dialog.resource-codes` (the harness's
-  scenario 1 assertion; the sibling activity-shortcuts run on the same infra passed, so this is product drift, not
-  environment). `status "harness-error"` is the artifact's shape, refused by the verdict gate's whitelist, so the
-  row books PARTIAL through `--allow-red` with the acceptance reason naming the finding for the shell owner.
+- row 36: run 51748344195 red - the harness's scenario 1 asserted `dialog.resource-codes: no element bound to the
+  command`, and `status "harness-error"` was the artifact's shape, so the row booked PARTIAL through `--allow-red`
+  and the acceptance blamed the workspace shell. HS-027 measured that premise instead of inheriting it: the id is bound
+  by no menu row at all, only by the Dictionaries rail's own row (`workspace-toolbar-registry.ts:495`), which the
+  shipped default hides (`:68`, Help `pages.txt:4300`), so a first-run workspace could never answer the click. The
+  walk now takes Help's View > Toolbars step first, and both of its CI legs - 51864793049 on the pre-merge head
+  2d3229aab and 51866903388 on the merged 42d4fa062 - print 10 scenarios, 10 pass / 0 fail. The row re-books
+  VERIFIED 10+0-10 from the merged leg, and the promotion is licensed by the cause move rather than by the clean
+  artifact alone: `test-side:harness-premise` does not open with `PRODUCT:`, so the HS-024 scope hold - which is
+  what kept a clean witness from silently promoting row 18 - has nothing to hold here.
 
 Offline pins here, plus two live legs that re-book the landed rows over the tracked corpus and require no byte
 change (the idempotence contract the earlier booking tests carry for their own rows)."""
@@ -34,12 +40,10 @@ REGISTER = REPO / "docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv"
 EVIDENCE = REPO / "docs/workspace/evidence"
 HEAD = "a377b993a972a1fd2213114a4aa847e39ffdae6e"
 RUN18 = "51747994893"
-RUN36 = "51748344195"
-# Byte-identical re-booking of the red row requires the same acceptance string the landed booking used.
-ALLOW_RED = (
-    "line3 HS-025: the red is the row's current honest state - the served head paints no element bound to "
-    "dialog.resource-codes; the binding's removal is a workspace-shell finding to explain, not an environment failure"
-)
+# HS-027: row 36 books from the green leg on the merged unit head. The red leg it replaces, run 51748344195 on
+# a377b993a, stays in the row's note as the superseded witness rather than in these constants.
+RUN36 = "51866903388"
+HEAD36 = "42d4fa062eed22e00bf83ab054a49ef354fae095"
 
 pytestmark = pytest.mark.skipif(
     shutil.which("node") is None or shutil.which("git") is None,
@@ -188,19 +192,20 @@ def test_row_18_re_books_from_its_tracked_artifact_without_a_byte_change(tmp_pat
     assert " Scope held: " not in booked[9], booked[9][:160]
 
 
-def test_row_36_re_books_from_its_tracked_red_artifact_without_a_byte_change(tmp_path):
+def test_row_36_re_books_from_its_tracked_green_artifact_without_a_byte_change(tmp_path):
     row, run, payload, report = tracked_artifact("dialog-open-state-v26", RUN36)
     reg_copy = tmp_path / "register.tsv"
     shutil.copyfile(REGISTER, reg_copy)
     out = run_sync("--artifacts=%s" % report.parent.as_posix(), "--register=%s" % reg_copy.as_posix(),
-                   "--head=%s" % payload["gitHead"], "--run=%s" % run, "--only=dialog-open-state-v26",
-                   "--allow-red=%s" % ALLOW_RED, "--apply")
-    assert out.returncode == 0, (out.returncode, out.stdout[-700:])
+                   "--head=%s" % payload["gitHead"], "--run=%s" % run, "--only=dialog-open-state-v26", "--apply")
+    assert out.returncode == 0, (out.returncode, out.stdout[-700:], out.stderr[-400:])
     assert "APPLIED 1 rows" in out.stdout and "(no byte change)" in out.stdout, out.stdout[:500]
     booked = row_line(out.stdout, "dialog-open-state-v26")
-    assert booked[1] == "PARTIAL", booked[:3]
-    assert booked[4] == "0+1-1", booked[4]
-    assert "Red because" in booked[9] and ALLOW_RED in booked[9], booked[9][:200]
+    assert booked[1] == "VERIFIED", booked[:3]
+    assert booked[4] == "10+0-10", booked[4]
+    assert not booked[8].startswith("PRODUCT:"), booked[8][:60]
+    assert " Scope held: " not in booked[9], booked[9][:200]
+    assert "Red because" not in booked[9].split(" Previously: ")[0], booked[9][:200]
 
 
 def test_row_18_keeps_the_verified_shape_the_unit_booked():
@@ -222,23 +227,41 @@ def test_row_18_keeps_the_verified_shape_the_unit_booked():
     assert row["note"].count(" Previously: ") == 1, row["note"][:200]
 
 
-def test_row_36_keeps_the_partial_shape_the_unit_booked():
+def test_row_36_keeps_the_verified_shape_the_unit_booked():
     row, run, payload, report = tracked_artifact("dialog-open-state-v26", RUN36)
-    assert payload["gitHead"] == payload["testedCodeSha"] == HEAD
-    assert payload["status"] == "harness-error"
-    assert len(payload["scenarios"]) == 1 and payload["scenarios"][0]["status"] == "fail"
+    assert payload["gitHead"] == payload["testedCodeSha"] == HEAD36
+    assert payload["status"] == "passed" and payload["passed"] == 10 and payload["failed"] == 0
+    assert len(payload["scenarios"]) == 10, len(payload["scenarios"])
+    assert all(entry["status"] == "pass" for entry in payload["scenarios"])
     assert run == RUN36
-    assert row["status"] == "PARTIAL"
-    assert row["scenarios"] == "0+1-1", row["scenarios"]
-    assert row["batch"] == "1/1" and row["isolated"] == "1/1", (row["batch"], row["isolated"])
-    assert row["evidence_source"] == "github-actions run 51748344195 (line5-browser-witness)", row["evidence_source"]
-    assert row["first_failure"] == "1: ASSERTION_FAILED: dialog.resource-codes: no element bound to the command"
-    assert row["root_cause"].startswith("PRODUCT: ") and "(fixed by the per-family *ReadResult rules, CB-37)" in row["root_cause"]
-    assert "Red because" in row["note"], row["note"][:200]
-    assert 'status "harness-error" is not one the verdict gate accepts' in row["note"], row["note"][:300]
-    assert ALLOW_RED in row["note"], row["note"][:300]
-    assert " Previously: browser witness on dc88c495e" in row["note"], "the superseded green witness must stay named"
-    assert row["note"].count(" Previously: ") == 1, row["note"][:200]
+    assert row["status"] == "VERIFIED"
+    assert row["scenarios"] == "10+0-10", row["scenarios"]
+    assert row["batch"] == "10/10" and row["isolated"] == "10/10", (row["batch"], row["isolated"])
+    assert row["evidence_source"] == "github-actions run 51866903388 (line5-browser-witness)", row["evidence_source"]
+    assert row["first_failure"] == "", row["first_failure"][:120]
+    cause = row["root_cause"]
+    assert cause.startswith("test-side:harness-premise"), cause[:80]
+    assert "(fixed by the per-family *ReadResult rules, CB-37)" in cause, cause[-160:]
+    # The red stays named one level deep, which is the register's carry rule, and the walk's own measured premise
+    # is what retired it: the show step and the hidden-first fact are both in the booked artifact.
+    head, _, carried = row["note"].partition(" Previously: ")
+    assert " Previously: " in row["note"] and " Previously: " not in carried, row["note"][:200]
+    assert "Red because" not in head, head[:200]
+    assert "Red because" in carried and "(older notes: the history of this file)" in carried, carried[:240]
+
+
+def test_row_36s_artifact_records_the_toolbar_step_the_premise_needed():
+    """HS-027's booking rests on a state change, not only on a green count: the artifact has to say the family
+    started hidden and that the rail button answering the click is the row's own target."""
+    row, run, payload, report = tracked_artifact("dialog-open-state-v26", RUN36)
+    scenario1 = next(entry for entry in payload["scenarios"] if str(entry.get("id")) == "1")
+    assert scenario1["toolbarsShown"] == ["resource-codes=dictionaries:was-hidden"], scenario1["toolbarsShown"]
+    entry = next(e for e in scenario1["census"] if e["dialog"] == "resource-codes")
+    shown = entry["shown"]
+    assert shown["family"] == "dictionaries" and shown["tickedBefore"] is False, shown
+    assert shown["button"] == "dict.resource-codes" and shown["railButtons"] > 0, shown
+    assert all(e["shown"] is None for e in scenario1["census"] if e["dialog"] != "resource-codes"), [
+        e["dialog"] for e in scenario1["census"] if e["shown"]]
 
 
 def tracked_artifact(spec, run):
