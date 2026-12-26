@@ -1065,6 +1065,11 @@ def test_served_witness_switches_the_portfolio_group_it_reads() -> None:
     assert "Page.addScriptToEvaluateOnNewDocument" in leg
     assert "Page.removeScriptToEvaluateOnNewDocument" in leg
     assert "loadWrites.length === 0" in leg
+    # The load census splits the shell's people read through the harness helper instead of widening its
+    # own allowlist: a leg that absorbed the chip route would pass the census while proving nothing about
+    # the screen, so the split is required and the route is banned from the leg's own list.
+    assert "screenReadsOnly(loadCalls" in leg, "the load census must split the shell read the harness way"
+    assert "/api/enterprise/users" not in leg, "the group leg may not name the chip route in its own allowlist"
     assert "legCalls.filter((call) => call.method !== \"GET\").length === 3" in leg
     # Every comparison is a served value: the register the route answers, the rows the screen prints,
     # and the pulse cells that must survive the choice for it to stay reversible.

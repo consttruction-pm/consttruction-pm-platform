@@ -5189,9 +5189,13 @@ async function runIdentityPortfolioGroupJourney(page, baseUrl) {
   const loadCalls = await page.evaluate(`window.__wbGroupCalls.slice()`);
   const loadWrites = loadCalls.filter((call) => call.method !== "GET");
   assert(loadWrites.length === 0, "painting a switch added no write to the load: " + JSON.stringify(loadWrites));
+  /* The shell's actor chip is document chrome rather than this screen, so its one people read is split
+     out the way every other identity census splits it (map item 16): a screen that reached the people
+     catalogue for itself still trips the ban below, and a chip read that lands late stays harmless. */
+  const loadScreenReads = screenReadsOnly(loadCalls.filter((call) => call.method === "GET").map((call) => call.url));
   assert(
-    loadCalls.every((call) => isAllowedPath(call.url.split("?")[0])),
-    "the landing load still reads nothing outside the bound routes: " + JSON.stringify([...new Set(loadCalls.map((call) => call.url))]),
+    loadScreenReads.every((url) => isAllowedPath(url.split("?")[0])),
+    "the landing load still reads nothing outside the bound routes: " + JSON.stringify([...new Set(loadScreenReads)]),
   );
   assert(
     before.select_present && before.select_value === opened.current,
@@ -5253,7 +5257,8 @@ async function runIdentityPortfolioGroupJourney(page, baseUrl) {
       && writes[0].body === JSON.stringify({ portfolio_key: target.key }),
     "one write, on the route the pulse already reads, carrying only the member it documents: " + JSON.stringify(writes),
   );
-  const rereads = chosen.filter((call) => call.method === "GET").map((call) => call.url.split("?")[0]);
+  const rereadPaths = screenReadsOnly(chosen.filter((call) => call.method === "GET").map((call) => call.url));
+  const rereads = rereadPaths.map((url) => url.split("?")[0]);
   assert(chosen[0].method === "POST", "the change asks the route before anything is read again: " + JSON.stringify(chosen.map((call) => call.method)));
   assert(
     rereads.every(isAllowedPath),
@@ -5401,11 +5406,11 @@ async function runIdentityPortfolioGroupJourney(page, baseUrl) {
       && restoredWindow.some((call) => call.method !== "GET" && call.body === JSON.stringify({ portfolio_key: opened.current })),
     "the restore is one more write on the same route, carrying the key the route itself named: " + JSON.stringify(restoredWindow),
   );
+  const legScreenReads = screenReadsOnly(legCalls.filter((call) => call.method === "GET").map((call) => call.url));
   assert(
     legCalls.filter((call) => call.method !== "GET").length === 3
-      && legCalls.every((call) => call.method === "GET"
-        ? isAllowedPath(call.url.split("?")[0])
-        : call.url.split("?")[0] === "/api/session/portfolio"),
+      && legCalls.filter((call) => call.method !== "GET").every((call) => call.url.split("?")[0] === "/api/session/portfolio")
+      && legScreenReads.every((url) => isAllowedPath(url.split("?")[0])),
     "the whole leg asks nothing but the bound reads and one write route, three times: " + JSON.stringify([...new Set(legCalls.map((call) => call.method + " " + call.url))]),
   );
   const restored = await page.evaluate(`(async () => {
