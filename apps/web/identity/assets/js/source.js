@@ -2325,5 +2325,93 @@ export function loadWorkbench({ force = false } = {}) {
   return run;
 }
 
+/* ============================== the shell's actor ==============================
+
+   The user chip is the one identity surface that belongs to the shell rather than to an
+   environment, so it is named by the routes every environment already reads instead of by a
+   string this document writes down. Measured contract: `GET /api/session` answers the session
+   flat — user_id, tenant_id, roles, expires_at — and no display name
+   (construction_pm/http/project_lifecycle_routes.py:1988), while the platform's own name for a
+   user lives in the enterprise catalogue, `GET /api/enterprise/users`, whose seeded rows set
+   `display_name` to `display_name or user_id` (construction_pm/enterprise_workbench_http.py:264).
+   The chip repeats that same fallback rather than composing a person in the browser, and it says
+   which of the two answered so a witness can refuse the claim instead of trusting it. */
+
+const ACTOR_USERS_CONTRACT = "cubi-enterprise-users.v1";
+
+let actor = {
+  status: "idle",
+  promise: null,
+  userId: null,
+  displayName: null,
+  nameSource: null,
+  initials: "",
+  roles: [],
+  tenantId: null,
+  code: null,
+  retryable: false,
+};
+
+export function identityActorState() {
+  return actor;
+}
+
+/* Initials are a rendering of a name the platform chose, never a rendering of an identifier:
+   a user_id is a key, and dressing it up as a person's initials would be the same invention in
+   one letter instead of two. So the chip shows initials only when the catalogue answered. */
+function initialsOf(name) {
+  const words = String(name || "").trim().split(/[\s-]+/).filter(Boolean);
+  if (!words.length) return "";
+  return words.slice(0, 2).map((word) => [...word][0].toUpperCase()).join("");
+}
+
+async function runActor() {
+  const session = await readJson("/api/session");
+  if (!session.ok) {
+    /* Without the session there is nothing served to say, so the chip keeps its unresolved
+       state and prints the route's own code rather than a placeholder identity. */
+    actor = {
+      ...actor,
+      status: "blocked",
+      userId: null, displayName: null, nameSource: null, roles: [], tenantId: null,
+      code: session.error.code,
+      retryable: Boolean(session.error.retryable),
+    };
+    publish("actor-blocked");
+    return actor;
+  }
+  const base = sessionActor(session.payload) || { userId: null, roles: [], tenantId: null };
+  const users = await readJson("/api/enterprise/users", { limit: 200 });
+  const contractOk = users.ok && !contractMismatch(users.payload.contract_version, ACTOR_USERS_CONTRACT);
+  const row = contractOk
+    ? (users.payload.items || []).find((item) => String((item && item.user_id) || "") === String(base.userId)) || null
+    : null;
+  const stored = row && typeof row.display_name === "string" && row.display_name.trim()
+    ? row.display_name.trim()
+    : null;
+  actor = {
+    status: "ready",
+    promise: actor.promise,
+    userId: base.userId,
+    /* `nameSource` is the chip's own condition: which route named this actor. */
+    displayName: stored || base.userId,
+    nameSource: stored ? "enterprise-users" : "session-user-id",
+    initials: stored ? initialsOf(stored) : "",
+    roles: (base.roles || []).map(String),
+    tenantId: base.tenantId,
+    code: users.ok ? (contractOk ? (row ? null : "ACTOR_NOT_IN_CATALOGUE") : "CONTRACT_MISMATCH") : users.error.code,
+    retryable: users.ok ? false : Boolean(users.error.retryable),
+  };
+  publish("actor");
+  return actor;
+}
+
+export function loadIdentityActor({ force = false } = {}) {
+  if (actor.promise && !force) return actor.promise;
+  const run = runActor();
+  actor = { ...actor, promise: run };
+  return run;
+}
+
 
 
