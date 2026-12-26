@@ -53,22 +53,32 @@ result cannot be served a fabricated one. The file names are CUBI's too — `rep
 
 ## Measured, not asserted
 
-- `py -m pytest tests/test_project_website_reports_v26.py -q` → **27 passed in 23.59s**: the two normalizers
+- `py -m pytest tests/test_project_website_reports_v26.py -q` → **28 passed in 27.30s**: the two normalizers
   and `_bool` strictness; page counts 8 / 10 / 11 / 12; the run stamp and the "never run" case; the truncation
   disclosure; the create-side and update-side tick rules; the three refusal codes; `catalogue()`'s
   `report_subjects`; a service built without a report store; the SQLite round-trip and the migration-step-72
   shape (AST: catalog read before ALTER, no try/except) over fresh, legacy and half-migrated fake connections;
   the composition cost legs (`list_runs` ×3 / `read_run` ×0 for a tab read, `read_run` only for the carried
-  id); and the two Help legs below.
-- `py -m pytest tests -k project_website -q` → **101 passed, 40 skipped in 50.98s** (the skips are the
+  id); and the three Help legs below.
+- `py -m pytest tests -k project_website -q` → **102 passed, 40 skipped in 142.31s** (the skips are the
   `pytest.mark.postgres` legs CI runs).
 - The Help citations are now a test, not a comment:
-  `test_every_help_line_the_reports_legs_cite_says_the_sentence_it_quotes` resolves `:22841`, `:22872`,
+  `test_every_help_line_the_reports_legs_cite_says_the_sentence_they_quote` resolves `:22841`, `:22872`,
   `:22878`, `:22879-22880`, `:22887`, `:22892-22894`, the "Page 4 of 5" footer, `:34716-34718` and the
   "Page 129 of 187" footer against the tree, split on LF only;
   `test_the_folder_sentence_is_not_in_the_chapter_procedure_range_it_was_first_cited_as` keeps `:22874-22880`
   wrong. Both exist because the first cut read `pages.txt` with `str.splitlines()`, which counts the file's 815
-  form feeds as line breaks and sat every number two lines early.
+  form feeds as line breaks and sat every number two lines early. The same counting had left PUB-001's own
+  module docstring in chapters 11-12: `pages.txt:23151` is "layout and draw a Gantt chart or TSLD.",
+  `:23171` a copyright footer, `:23263` "3. Type notes in the Add Notes box.", `:23327` a blank line,
+  `:23383` the word "Chapter 11". The five now read `:22733`, `:22753-22755`, `:22843-22845`, `:22906-22908`
+  and `:22958-22962` — the printed pages they claim were correct, the numbers were not — and
+  `test_the_module_docstrings_help_numbers_point_at_the_sentences_they_quote` pins each of those lines plus the
+  "Page 1/2/5 of 5" footers (`:22778`, `:22832`, `:22969`). The four other `pages.txt:23xxx` carriers in the tree were then resolved and are
+  correct, so the defect is confined to this file (see the follow-up section): `summarize.py:5`,
+  `summarize_persistence.py:4` and `project_lifecycle_routes.py:1141,3746` cite `:23396-23420` and the roll-up
+  passage they quote is printed at `:23402-23410` inside it; `deployment/migrations.py:1687` cites
+  `:23527-23532` for the Project Baseline sentence at `:23530-23532`.
 - `npx tsx --test src/project-website-api.test.ts src/workspace-project-website.test.ts` (in `apps/web`) →
   **45 passed / 0 failed**.
 - `node --check apps/web/e2e/project-website-v26.mjs` → clean; 8 scenarios (01 dialog, 02 publish, 03 edit,
@@ -110,3 +120,18 @@ The row stays `WIRED_WRITE`. The per-element scheme customizer (printed "Click E
 specified scheme or select another scheme", PUB-001d) is not built, the publish directory remains the
 documented divergence from printed p. 2 of 5 that D-706 left open, the report pages are a named inference
 rather than a printed layout, and no Chromium witness has yet walked scenario 07 on a landed sha.
+## Follow-up this unit books
+
+PUB-001e: coverage, not correctness. `src/construction_pm` carries its Help citations in comments and
+docstrings, and nothing resolves them — HS-018's `F-CITATION-COVERAGE` gate reads the register's, which is why
+the reports legs' two-line drift was caught here by hand and PUB-001's own docstring was not caught at all
+since PUB-001 landed. The unit is a gate that walks the source tree, resolves every `pages.txt:NNNNN` (or bare
+`:NNNNN` inside a Help citation) against the LF-numbered file, and fails on a number whose quoted sentence is
+not on the line it names — with the already-measured exceptions below written into it as passing fixtures.
+
+Measured while booking it, so the scope is honest: the four other carriers of a `:23xxx` number are correct.
+`summarize.py:5`, `summarize_persistence.py:4` and `project_lifecycle_routes.py:1141,3746` cite
+`:23396-23420` for the roll-up passage, and that passage — "Rolling up data with the summary service", with
+"roll up and save resource quantity, cost, and/or custom field information" — is printed at `:23402-23410`
+inside the range; `deployment/migrations.py:1687` cites `:23527-23532` for the Project Baseline sentence, which
+is `:23530-23532`. The defect was confined to the file this unit touched.

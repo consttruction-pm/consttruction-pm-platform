@@ -3,19 +3,19 @@ r"""Project Web Site Publisher (PUB-001) — Help v26 Ch.10, printed pp.1-5 of 5
 Help describes a publisher that writes a project plan to a static HTML site:
 
 * "you can publish project plans in HTML format using the Project Web Site Publisher"
-  (G57535-02 Ch.10, printed "Page 1 of 5", `pages.txt:23151`);
+  (G57535-02 Ch.10 "Publishing Project Web sites", printed "Page 1 of 5", `pages.txt:22733`);
 * "You can use the default Web site template, or 'scheme,' to build your project Web site. You can
   customize the existing scheme or create your own, adding or changing graphics, fonts, and colors."
-  (printed p.1 of 5, `pages.txt:23171`);
+  (printed p.1 of 5, `pages.txt:22753-22755`);
 * the Publish procedure walks General (Web Site Name, Web Site Description, Publish Directory, Edit
   Scheme), Topics (activity detail sections; "If you clear all checkboxes, then the General activity
   information option is automatically selected", printed p.3 of 5), Graphics and Reports, then
   Publish with the warning "If the folder you selected contains older Web site files or other files,
   a message warns you that those files will be deleted. Choose Yes to continue or No to cancel."
-  (printed p.3 of 5, `pages.txt:23263`);
+  (printed p.3 of 5, `pages.txt:22843-22845`);
 * Save As replaces a scheme when the existing name is typed, or creates a separate scheme under a new
-  name (printed p.4 of 5, `pages.txt:23327`), and Delete removes the scheme selected in the Scheme
-  field (printed p.5 of 5, `pages.txt:23383`).
+  name (printed p.4 of 5, `pages.txt:22906-22908`), and Delete removes the scheme selected in the
+  Scheme field (printed p.5 of 5, `pages.txt:22958-22962`).
 
 What this module builds in CUBI's deployment shape, and what it discloses as divergence:
 

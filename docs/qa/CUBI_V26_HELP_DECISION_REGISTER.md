@@ -2479,17 +2479,32 @@ established for `index.html`, which is the only way the witness can prove the fo
 6. `WEBSITE_REPORT_NOT_FOUND` answers 404 beside `WEBSITE_LAYOUT_NOT_FOUND`; Help is silent on HTTP shapes and
    PUB-001b settled the family. The route half of this unit shipped it as 400 and the new suite caught that.
 
-**The citation this section also corrects (rule 2).** The server half cited the folder sentence as
-"ch.10 steps 11-14 (:22874-22880)". Both halves of that were wrong: `:22874-22880` is the graphics section's
-steps 5-6 plus this section's heading and steps 1-4, none of which says anything about where files land, and
-the numbering "steps 11-14" belongs to the chapter's procedure rather than the section's own 1-7. The cause is
-mechanical and worth recording once: `pages.txt` contains 815 form-feed characters, and Python's
-`str.splitlines()` counts each as a line break while `grep -n` does not, so every number taken that way sits
-two lines early. The four places that carried the loose citation now name the passages above, and the suite
-resolves them itself — `test_every_help_line_the_reports_legs_cite_says_the_sentence_they_quote` reads the file
-split on LF only, and `test_the_folder_sentence_is_not_in_the_chapter_procedure_range_it_was_first_cited_as`
-keeps the wrong range wrong. A renumbering that breaks a quote now reddens the unit instead of quietly
-re-aiming a comment.
+**The citations this section also corrects (rule 2).** The server half cited the folder sentence as
+"ch.10 steps 11-14 (:22874-22880)". Both halves of that were wrong. `:22874-22880` is this section's own intro
+sentence and its steps 1-6 — the tick at step 4, Assign at step 5, Select at step 6 — which say what to click
+and never where the files land; the sentence is answerable only at `:22892-22894`, the section's step 7 printed
+on the following page. And "steps 11-14" named no range in either document: the chapter's procedure runs steps
+1-11, its step 11 being the Publish click that carries the folder warning (`:22843-22845`), while this section
+numbers its own steps 1-7. The cause is mechanical and worth recording once: `pages.txt` contains 815
+form-feed characters, and Python's `str.splitlines()` counts each as a line break while `grep -n` does not.
+Two consequences were found and repaired in this unit. The reports legs sat two lines early, and the four
+places that carried the loose citation now name the passages above; `pages.txt`'s numbering also put
+PUB-001's own module docstring twelve hundred lines into chapters 11-12, where `:23151` answers with a
+Gantt/TSLD sentence, `:23171` with a copyright footer, `:23263` with an Add Notes step, `:23327` with a blank
+line and `:23383` with the words "Chapter 11". Those five now read `:22733`, `:22753-22755`, `:22843-22845`,
+`:22906-22908` and `:22958-22962`; the printed pages they claim — p.1, p.1, p.3, p.4, p.5 of 5 — were right
+already, which is why the numbers went unchecked since PUB-001 landed. All of it is now a test rather than a
+comment: `test_every_help_line_the_reports_legs_cite_says_the_sentence_they_quote` and
+`test_the_module_docstrings_help_numbers_point_at_the_sentences_they_quote` resolve every cited line against the
+tree split on LF only, and
+`test_the_folder_sentence_is_not_in_the_chapter_procedure_range_it_was_first_cited_as` keeps the wrong range
+wrong. A renumbering that breaks a quote now reddens the unit instead of quietly re-aiming a comment. The other `pages.txt:23xxx` citations in the tree were resolved while this was being written, and they are
+correct: `summarize.py:5`, `summarize_persistence.py:4` and `project_lifecycle_routes.py:1141,3746` cite
+`:23396-23420` for the roll-up passage, printed at `:23402-23410` inside that range, and
+`deployment/migrations.py:1687` cites `:23527-23532` for the Project Baseline sentence at `:23530-23532`. So the
+defect is confined to the file this unit touched, and what stays open is coverage rather than correctness —
+HS-018's gate resolves the register's citations against the tree, and nothing yet does that for the ones in
+`src/`, which is why this drift survived PUB-001's landing. Booked as PUB-001e.
 
 **What does not move.** Row 129's status stays `WIRED_WRITE`, and not for want of this tab: the per-element
 scheme customizer (PUB-001d, from the printed "Click Edit Scheme to modify the specified scheme or select
@@ -2501,7 +2516,7 @@ is also the leg PUB-001b owed. That same leg carries the harness's new settle ru
 consecutive reads agree — assertions stay as hard as they were, and the witness stops measuring a frame no
 operator saw.
 
-Evidence: `tests/test_project_website_reports_v26.py` (27 legs), `project-website-api.test.ts` +
+Evidence: `tests/test_project_website_reports_v26.py` (28 legs), `project-website-api.test.ts` +
 `workspace-project-website.test.ts` (45 legs), scenario 07 over PR #2853, and
 `docs/workspace/evidence/line3-pub001c-reports-tab-2026-12-26/witness.md`.
 

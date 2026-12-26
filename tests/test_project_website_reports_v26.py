@@ -909,11 +909,44 @@ def test_every_help_line_the_reports_legs_cite_says_the_sentence_they_quote() ->
 def test_the_folder_sentence_is_not_in_the_chapter_procedure_range_it_was_first_cited_as() -> None:
     """A citation has to name the sentence it leans on, so the wrong range stays provably wrong.
 
-    The server half of this unit cited the folder sentence to ":22874-22880", which is the graphics
-    section's steps 5-6 plus the reports section's heading and steps 1-4 — none of them says anything about
-    where the files land. The sentence is only answerable at :22892-22894.
+    The server half of this unit cited the folder sentence to ":22874-22880", which is this section's own
+    intro sentence and its steps 1-6: the tick at step 4, Assign at step 5, Select at step 6. Those say what to
+    click and never where the files land. The sentence is answerable only at :22892-22894 — the section's step 7,
+    printed on the following page — and the chapter's own procedure runs steps 1-11, so "steps 11-14" named no
+    range in either document.
     """
 
     assert "added to the project Web site" not in "".join(
         _help_line(number) for number in range(22874, 22881)
     )
+def test_the_module_docstrings_help_numbers_point_at_the_sentences_they_quote() -> None:
+    """PUB-001's module docstring carried five numbers from a counting this tree does not use.
+
+    Chapter 10's Web-site section is printed as a five-page pamphlet, so a citation has to name the LF line the
+    sentence sits on. Each stale number landed in chapters 11-12; the printed page it claimed was right, and the
+    three footers below are what make "p.1 / p.3 / p.4 / p.5 of 5" checkable rather than decorative.
+    """
+
+    assert "Page 1 of 5" in _help_line(22778)
+    assert "Page 2 of 5" in _help_line(22832)
+    assert "Page 5 of 5" in _help_line(22969)
+    # ":23151" -> the publisher's own sentence, printed p. 1 of 5.
+    assert "publish project plans in HTML format using the Project Web Site Publisher" in _help_line(22733)
+    # ":23171" -> the scheme note, three lines printed p. 1 of 5.
+    assert 'You can use the default Web site template, or "scheme," to build your project Web site.' in _help_line(
+        22753
+    )
+    assert "adding or changing" in _help_line(22754)
+    assert "graphics, fonts, and colors." in _help_line(22755)
+    # ":23263" -> the chapter procedure's step 11 and the folder warning it carries, printed p. 3 of 5.
+    assert _help_line(22843).lstrip().startswith("11.")
+    warning = "".join(_help_line(number) for number in (22843, 22844, 22845))
+    assert "If the folder you selected contains older Web site files or other files," in warning
+    assert "those files will be deleted. Choose Yes to continue or No to" in warning
+    # ":23327" -> Save As, the "Customize a Project Website" procedure's step 7, printed p. 4 of 5.
+    assert _help_line(22906).lstrip().startswith("7.")
+    assert "Click Save As to save the modified scheme" in _help_line(22906)
+    assert "project Web site scheme." in _help_line(22908)
+    # ":23383" -> the Delete section and its four steps, printed p. 5 of 5.
+    assert _help_line(22958).strip() == "Delete a Project Website scheme"
+    assert _help_line(22962).strip().endswith("Click Delete.")
