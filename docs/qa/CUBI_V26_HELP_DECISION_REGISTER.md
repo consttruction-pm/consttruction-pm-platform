@@ -1338,7 +1338,7 @@ Status: pinned, not implemented. Re-checked 2026-12-22 against main `29c2cdeb5`.
 | TRK-003 (126) | — | تصمیم مالک ندارد؛ سقفش شاهد مرورگر خط ۱ است | شاهد خط ۱ | نه |
 | PUB-001 (129) | دارد/تعارض | Graphics و Reports tabs الزام Help‌اند؛ Publish Directory با مدل استقرار می‌جنگد | PUB-001b/c + یک سؤال مالک | بله (فقط publish directory) |
 | ADM-004 (130) | — | تصمیم Help لازم نیست؛ فقط شاهد مرورگر | کلیک مالک (نام‌گذاری‌شده) | نه |
-| ADM-005 (131) | دارد | D1، D2، D3، D5، D6 با Help بسته شد؛ D4 سکوت Help است با مسیر محافظه‌کارانه | ADM-005b فرود آمد (#2753 → `4fd098b8d`) و ADM-005c هم (نیمهٔ حالت ویرایش)؛ ماند: دانه‌درشتی سطح دسترسی؛ شاهد CI تازه هم بسته شد: run 51757465925 روی `26cb0e4b4` (D-724) | نه |
+| ADM-005 (131) | دارد | D1، D2، D3، D5، D6 با Help بسته شد؛ D4 سکوت Help است با مسیر محافظه‌کارانه | ADM-005b فرود آمد (#2753 → `4fd098b8d`) و ADM-005c هم (نیمهٔ حالت ویرایش)؛ ماند: دانه‌درشتی سطح دسترسی؛ شاهد CI تازه روی همان سرِ فرود بسته شد: run 51871587624 روی `e1c1cac1e` (D-724؛ شاهد اول 51757465925 روی `26cb0e4b4` در یادداشت ردیف ماند) | نه |
 | ADM-006 (132) | دارد | جاروب اصطلاحات الزام Help است، نه تصمیم مالک | ADM-006c | نه |
 
 ### D-700 — ADM-005 D1: "launch" یعنی محصول نشانی را باز می‌کند؛ ربطی به اجرای برنامه بیرونی ندارد
@@ -2142,7 +2142,7 @@ confirmations on `8d89b2b63` and `798dc517b`) as the figures of the shipped tree
 all 7 paths the browser drove byte-identical from `798dc517b` to `3f2b08212`, with its negative control on
 `src/construction_pm/mcp_server.py` firing over the same range.
 
-### D-724 — ADM-005: the ledger's CI-witness residual discharges on run 51757465925
+### D-724 — ADM-005: the ledger's CI-witness residual discharges on run 51871587624 (a leg on the landing head, not a certificate carried to it)
 
 The residual existed because ADM-005c (#2764) changed the product without a browser witness on a
 served head: the notebook's editable row body gained `data-website-field`
@@ -2154,27 +2154,42 @@ and ADM-004o - reads GREEN: 6 scenarios, 6 pass / 0 fail, `gitHead == testedCode
 `--expect=26cb0e4b449cca89cde1defd3ff8f9a2c8587ad2`. The register's project-website row re-books
 from that artifact through `scenario-register-row-sync.mjs` (`VERIFIED 6+0-6` unchanged, the
 `cc22f619d` witness moving into the note's single `Previously:` level), and the artifact is
-tracked as `docs/workspace/evidence/project-website-v26-ci-51757465925`. What the re-walk proves
+tracked first as `docs/workspace/evidence/project-website-v26-ci-51757465925`; when main moved twice during this unit's review the booking moved to a second leg on the merged head, so the pack this branch ships is `docs/workspace/evidence/project-website-v26-ci-51871587624` and the `26cb0e4b4` leg lives on in the row's note. What the re-walk proves
 is that the current head still paints every surface the row was verified from - the publisher
 dialog, publish, edit, scheme Save As/Delete while Default survives, delete of only that site -
 so no product drift sits between the row's verification and the shipped tree. It does not reach
 the edit-mode right click the ADM-005c attribute enables (the harness is line 5's corpus and is
 untouched here); that surface's guard is the convention test
 `workspace-website-launch.test.ts:612` plus the rendered-row assertion
-`workspace-activity-details.test.ts`, both landed with #2764. The witness certificate carries
-across this unit's own landing by measurement: between `26cb0e4b4` and the landing parent
-(`ffc64cf26`, #2841) `apps/web/src/` moved zero paths, `apps/web/e2e/` moved only in
-`harness-selectors.test.mjs` and `workspace-visual-acceptance-v26.mjs` - another row's harness and its
-selector test, landed by #2835 - and `src/construction_pm/` only in `mcp_server.py` (#2841), which the
-served preview never imports: the composition takes the MCP transport only inside
-`if mcp_gateway is not None and identity_service is not None and oauth_service is not None:`
-(`http/production_composition.py:2276-2278`), the preview runtime the harness boots names none of
-those three (`preview/runtime.py:3151`, over `preview-e2e.mjs:4977-4990`), and a `-X importtime` boot
-of that command logged 715 module imports - `production_composition` and `project_website_routes`
-among them, zero mcp-named - so the changed file sits outside this witness's load graph. This harness
-plus both boot modules it imports stay blob-identical across the range (`project-website-v26.mjs`
-`00724dec3`, `preview-e2e.mjs` `b4e17e2ee`, `witness-boot.mjs` `5de3d3f57`), so
-`inside_witness_read_set=0` licenses the carry (measured in the unit's witness record). ADM-005's remaining residual is the privilege-granularity
+`workspace-activity-details.test.ts`, both landed with #2764. The certificate was re-earned, not carried.
+While this unit sat in review main moved twice: #2841 landed `src/construction_pm/mcp_server.py`, and
+CB-69/#2843 landed 11 paths under `apps/web/src/` plus `apps/web/styles.css` and
+`apps/web/public/styles.css`. The first was measurable out of the read set - the composition takes the
+MCP transport only inside `if mcp_gateway is not None and identity_service is not None and oauth_service
+is not None:` (`http/production_composition.py:2276-2278`), those parameters default to `None`
+(`:1763-1768`), `preview/runtime.py` names none of them (`:3151`, over the boot command at
+`preview-e2e.mjs:4977-4990`), and a `-X importtime` boot of that command logged 715 module imports -
+`production_composition` and `project_website_routes` among them, zero mcp-named - so a carry across
+#2841 was licensable and was booked as one. The second was not: line 5's witness job *compiles the
+bundle the preview serves* (its step is named "Build the bundle the preview serves", and
+`witness-boot.mjs:4` records that the workflow builds it before the harness runs), and this walk
+navigates into that app (`project-website-v26.mjs:242` goes to
+`/preview/login?next=%2Fapp%3Fview%3Dlive`), so #2843 sits inside the very surface the row's frames
+show. Rather than argue a blanket zone down, the unit merged `82dd1d3c0` into its branch and dispatched
+again: run **51871587624** on `e1c1cac1e499051ba122e458972b64fb0d4558a2` reports `status=passed`, 6
+scenarios, 6 pass / 0 fail, `gitHead == testedCodeSha == e1c1cac1e`, captured 2026-12-26T00:36:09.963Z,
+with `exceptions`, `consoleErrors` and `apiFailures` empty, and judges `VERDICT ok artifacts=1 red=0`.
+The re-book (`scenario-register-row-sync.mjs --head=e1c1cac1e… --run=51871587624
+--only=project-website-v26 --apply`) prints `APPLIED 1 rows` and then `(no byte change)`; the row keeps
+`VERIFIED 6+0-6`, batch/isolated `6/6`, `root_cause verified-ci-witness`, with the `26cb0e4b4` leg in its
+single `Previously:` level and the `cc22f619d` leg collapsed into `(older notes: the history of this
+file)`. The fresh leg is not a re-stamp of the old one: four of its five frames are byte-identical to
+the first leg's, but `04-scheme-lifecycle.png` is not (279,220 -> 279,233 bytes, first differing byte at
+offset 212,569) - the drift a carry argument would have papered over - and scenario 04 still passes
+because it asserts the scheme register (`created: witness-scheme`, `remaining: ["default"]`) rather than
+pixels. Across `26cb0e4b4..e1c1cac1e` the harness and both modules it imports stay blob-identical
+(`project-website-v26.mjs` `00724dec3`, `preview-e2e.mjs` `b4e17e2ee`, `witness-boot.mjs` `5de3d3f57`),
+so what moved under this certificate is the product, and the landing head is the tested head. ADM-005's remaining residual is the privilege-granularity
 item booked as the matrix row's own item (3): the write gate checks
 `Permission.PROJECT_WRITE` while its docstring names the WBS/EPS record privileges
 (`src/construction_pm/administration_application.py:611-625`, `_require_notebook_writer`). Under

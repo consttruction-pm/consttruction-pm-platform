@@ -1,15 +1,15 @@
 {
   "contract": "cubi-project-website-v26.v1",
-  "baseUrl": "http://127.0.0.1:40911",
-  "gitHead": "26cb0e4b449cca89cde1defd3ff8f9a2c8587ad2",
-  "testedCodeSha": "26cb0e4b449cca89cde1defd3ff8f9a2c8587ad2",
-  "capturedAt": "2026-12-25T08:46:33.102Z",
+  "baseUrl": "http://127.0.0.1:39285",
+  "gitHead": "e1c1cac1e499051ba122e458972b64fb0d4558a2",
+  "testedCodeSha": "e1c1cac1e499051ba122e458972b64fb0d4558a2",
+  "capturedAt": "2026-12-26T00:36:09.963Z",
   "scenarios": [
     {
       "id": "01",
       "name": "Tools ▸ Publish ▸ Project Web Site opens the publisher dialog on p6-project-website.v1 with the Default scheme protected",
       "status": "pass",
-      "at": "2026-12-25T08:46:39.558Z",
+      "at": "2026-12-26T00:36:16.692Z",
       "heading": "Project Web Site Publisher",
       "privilege": "p6-project-website.v1 · project.publish_project_website",
       "schemes": [
@@ -20,8 +20,8 @@
       "id": "02",
       "name": "Publish renders a static site that is listed and fetched back from its own route",
       "status": "pass",
-      "at": "2026-12-25T08:46:41.141Z",
-      "siteId": "ws-832a9e0b573b",
+      "at": "2026-12-26T00:36:18.248Z",
+      "siteId": "ws-f1b74ff440d9",
       "directory": "row79-witness-site",
       "pages": 21,
       "bytes": 2138,
@@ -31,14 +31,14 @@
       "id": "03",
       "name": "Witness Site Edited",
       "status": "pass",
-      "at": "2026-12-25T08:46:42.908Z",
+      "at": "2026-12-26T00:36:20.001Z",
       "revision": 2
     },
     {
       "id": "04",
       "name": "Save Scheme adds a named scheme and Delete Scheme removes only that scheme",
       "status": "pass",
-      "at": "2026-12-25T08:46:46.443Z",
+      "at": "2026-12-26T00:36:23.516Z",
       "created": "witness-scheme",
       "remaining": [
         "default"
@@ -48,7 +48,7 @@
       "id": "05",
       "name": "Delete removes only that published site and its files",
       "status": "pass",
-      "at": "2026-12-25T08:46:46.943Z",
+      "at": "2026-12-26T00:36:24.017Z",
       "remainingWebsites": 0,
       "deletedFileStatus": 404
     },
@@ -56,7 +56,7 @@
       "id": "06",
       "name": "Close dismisses the dialog and the run recorded no page or server faults",
       "status": "pass",
-      "at": "2026-12-25T08:46:47.967Z",
+      "at": "2026-12-26T00:36:25.035Z",
       "dialogClosed": true,
       "exceptions": 0,
       "consoleErrors": 0,
@@ -76,5 +76,5 @@
   "status": "passed",
   "passed": 6,
   "failed": 0,
-  "finishedAt": "2026-12-25T08:46:47.968Z"
+  "finishedAt": "2026-12-26T00:36:25.036Z"
 }
