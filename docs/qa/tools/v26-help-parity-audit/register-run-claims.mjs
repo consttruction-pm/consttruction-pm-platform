@@ -108,17 +108,22 @@ export function rowClaims(row) {
 
 /**
  * Does the tree still hold the harness the note claims, against the cited run's own head?
- * `same` | `changed` | `no-head` (that commit is not in this clone) | `no-file` (this checkout has no such harness)
- * | `shallow` (the clone cannot see any history, which is an environment fact and not a register defect).
+ * `same` | `changed` | `no-head` (this clone holds full history but not that commit) | `no-file` (this checkout has no
+ * such harness) | `shallow` (the commit is absent AND this clone cannot see history, so there is no subject here to
+ * re-measure - an environment fact, not a register defect).
+ *
+ * Order matters and is the part that was wrong. Asking the shallow question first excused a shallow job that could
+ * have answered: `fetch-depth: 0` clones are shallow-flagged only by their missing objects, and a witness run on the
+ * checkout's own tip is diffable in any clone depth. So the commit is looked for first; only a commit that is not
+ * there gets attributed to the clone's depth, and a full clone missing it keeps the refusal.
  */
 function harvestState(claim, head, gitDir) {
   if (!existsSync(join(gitDir, claim.harness))) return "no-file";
   if (!head) return "no-head";
-  if (shallowClone(gitDir)) return "shallow";
   try {
     execFileSync("git", ["-C", gitDir, "cat-file", "-e", `${head}^{commit}`], { stdio: "ignore" });
   } catch {
-    return "no-head";
+    return shallowClone(gitDir) ? "shallow" : "no-head";
   }
   try {
     execFileSync("git", ["-C", gitDir, "diff", "--quiet", head, "--", claim.harness], { stdio: "ignore" });
@@ -129,10 +134,12 @@ function harvestState(claim, head, gitDir) {
 }
 
 /**
- * `actions/checkout` defaults to a shallow clone, so the commit a 2026-12-19 run tested is simply absent. Reporting
- * that as a register defect would make every CI leg red for a reason the register did not cause, so the rule records
- * it as unreadable instead - and `CUBI_GATE_REQUIRE_HISTORY=1` turns the soft answer back into a refusal, which is
- * what a full clone (a workstation, or a job that sets fetch-depth: 0) should be judged by.
+ * `actions/checkout` defaults to depth 1, so the commit a witness run tested is simply absent from a CI leg.
+ * `harvestState` returns `shallow` for that case alone - a commit missing in a clone that can see no history - and
+ * `judgeRow` reports it as a count rather than a refusal, because every row would otherwise fail for a reason the
+ * register did not cause. The softening is loud, not silent: `main` prints the affected specs on the census line.
+ * `CUBI_GATE_REQUIRE_HISTORY=1` turns it back into `harvest-claim-unreadable`, which is what a workstation - or any
+ * job that fetches the history the claim is about - is judged by.
  */
 const shallowCache = new Map();
 function shallowClone(gitDir) {
@@ -177,10 +184,13 @@ export function judgeRow(claim, runs, gitDir = repo) {
   const harvest = harvestState(claim, run.head_sha, gitDir);
   notes.push(`harvest:${harvest}`);
   if (harvest === "changed") problems.push("harness-drifted-from-cited-head", "primary-run-not-green");
-  if (harvest === "no-head" || harvest === "no-file" || harvest === "shallow") {
-    problems.push("harvest-claim-unreadable", "primary-run-not-green");
-  }
+  if (harvest === "no-head" || harvest === "no-file") problems.push("harvest-claim-unreadable", "primary-run-not-green");
   if (harvest === "same") notes.push("red-run-disclosed-and-verified");
+  // Not a problem id, and deliberately not a silence either: the row's byte-identity claim is true or false against a
+  // commit this checkout cannot open. `harvest_not_remeasured` carries it to the census line, where a reader sees
+  // which rows the environment declined to check. Measured on PR #2847: the twelve disclosed rows are exactly this set
+  // in a depth-1 leg and all answer `same` in a full clone.
+  if (harvest === "shallow") notes.push("harvest-not-remeasured-in-this-clone");
   return { problems, notes, harvest };
 }
 
@@ -243,6 +253,8 @@ export function judgeRegister(rows, runs, gitDir = repo, evidence = null) {
     cited_runs: [...new Set(perRow.flatMap((r) => r.cited))].sort(),
     rows_without_citation: perRow.filter((r) => !r.cited.length).map((r) => r.spec),
     green_resting_on_red: perRow.filter((r) => r.notes.includes("red-run-disclosed-and-verified")).map((r) => r.spec),
+    // Disclosed rows whose harness this clone could not re-open. Counted, named, and never folded into `refusing`.
+    harvest_not_remeasured: perRow.filter((r) => r.harvest === "shallow").map((r) => r.spec),
     booked_partial_on_red: perRow.filter((r) => r.notes.includes("red-run-booked-partial")).map((r) => r.spec),
     problems: flagged.map((r) => ({
       spec: r.spec, status: r.status, primary: r.primary, problems: r.problems, harvest: r.harvest,
@@ -337,10 +349,24 @@ const EVIDENCE_ROW = {
 };
 const EVIDENCE_BASELINE = (specs) => ({ phrase_only_specs: specs, kinds: { "phrase-only": specs.length } });
 
+/** Mark an existing planted repository shallow the way `actions/checkout` does: the tip is recorded as a graft. */
+function markShallow(dir, head) {
+  writeFileSync(join(dir, ".git", "shallow"), `${head}\n`);
+  return dir;
+}
+
 function controlCases() {
   const honest = plantRepo(HARNESS_BODY);
   const moved = plantRepo(HARNESS_BODY);
   writeFileSync(join(moved.dir, "apps", "web", "e2e", "widget-v26.mjs"), HARNESS_PATCHED);
+  // Separate repositories so `shallowCache`, which is keyed by directory, cannot answer for a case it never looked at.
+  const blind = plantRepo(HARNESS_BODY);
+  markShallow(blind.dir, blind.head);
+  const shallowMoved = plantRepo(HARNESS_BODY);
+  markShallow(shallowMoved.dir, shallowMoved.head);
+  writeFileSync(join(shallowMoved.dir, "apps", "web", "e2e", "widget-v26.mjs"), HARNESS_PATCHED);
+  const strict = plantRepo(HARNESS_BODY);
+  markShallow(strict.dir, strict.head);
   return [
     { claim: "clean-fixture", row: CLEAN_ROW, runs: GREEN_RUNS, gitDir: honest.dir, want: [] },
     { claim: "ci-claim-unrunned", row: { ...CLEAN_ROW, evidence_source: "github-actions run (line5-browser-witness)", note: "Scenario conversion witnessed in CI on abc1234: 4 scenarios, 4 pass / 0 fail." }, runs: GREEN_RUNS, gitDir: honest.dir, want: ["ci-claim-unrunned"] },
@@ -351,6 +377,20 @@ function controlCases() {
     { claim: "harness-drifted-from-cited-head", row: { ...CLEAN_ROW, note: HARVEST_NOTE }, runs: RED_RUN(moved.head), gitDir: moved.dir, want: ["harness-drifted-from-cited-head", "primary-run-not-green"] },
     { claim: "harvest-claim-unreadable", row: { ...CLEAN_ROW, note: HARVEST_NOTE }, runs: RED_RUN("0000000000000000000000000000000000000000"), gitDir: honest.dir, want: ["harvest-claim-unreadable", "primary-run-not-green"] },
     { claim: "harvest-exception-holds", row: { ...CLEAN_ROW, note: HARVEST_NOTE }, runs: RED_RUN(honest.head), gitDir: honest.dir, want: [] },
+    // A shallow clone where the witnessed commit is absent: the claim stays standing, the row is named as unmeasured.
+    { claim: "shallow-clone-excuses-an-unmeasured-harvest", row: { ...CLEAN_ROW, note: HARVEST_NOTE },
+      runs: RED_RUN("1111111111111111111111111111111111111111"), gitDir: blind.dir, want: [], soft: 1 },
+    // The same environment still refuses a row that never disclosed its red leg, so the softening is not an escape hatch.
+    { claim: "shallow-clone-still-refuses-an-undisclosed-red", row: CLEAN_ROW,
+      runs: RED_RUN("1111111111111111111111111111111111111111"), gitDir: blind.dir, want: ["primary-run-not-green", "red-run-undisclosed"], soft: 0 },
+    // Drift a shallow clone CAN see (the head is this repo's own tip) must still refuse: the answer is about the
+    // commit's presence, never about the depth flag alone.
+    { claim: "shallow-clone-still-refuses-measurable-drift", row: { ...CLEAN_ROW, note: HARVEST_NOTE },
+      runs: RED_RUN(shallowMoved.head), gitDir: shallowMoved.dir, want: ["harness-drifted-from-cited-head", "primary-run-not-green"], soft: 0 },
+    // The documented strict mode: identical bytes on disk, refusal back.
+    { claim: "strict-history-turns-shallow-back-into-a-refusal", row: { ...CLEAN_ROW, note: HARVEST_NOTE },
+      runs: RED_RUN("1111111111111111111111111111111111111111"), gitDir: strict.dir, want: ["harvest-claim-unreadable", "primary-run-not-green"],
+      env: { CUBI_GATE_REQUIRE_HISTORY: "1" } },
     { claim: "partial-reason-missing", row: { ...CLEAN_ROW, status: "PARTIAL", note: "" }, runs: GREEN_RUNS, gitDir: honest.dir, want: ["partial-reason-missing"] },
     { claim: "verified-with-failures", row: { ...CLEAN_ROW, failed: "2" }, runs: GREEN_RUNS, gitDir: honest.dir, want: ["verified-with-failures"] },
     // The evidence family: same shape, but a non-CI row and a planted index instead of a planted run map.
@@ -388,12 +428,22 @@ function control(gitDir) {
   let ok = true;
   for (const testCase of cases) {
     const dir = existsSync(testCase.gitDir) ? testCase.gitDir : gitDir;
-    const verdict = judgeRegister([testCase.row], testCase.runs, dir, testCase.evidence ?? null);
+    // Per-case environment, restored after the read, so the strict-history plant cannot leak into its neighbours.
+    const saved = testCase.env ? Object.entries(testCase.env).map(([k]) => [k, process.env[k]]) : null;
+    if (testCase.env) for (const [k, v] of Object.entries(testCase.env)) process.env[k] = v;
+    let verdict;
+    try {
+      verdict = judgeRegister([testCase.row], testCase.runs, dir, testCase.evidence ?? null);
+    } finally {
+      if (saved) for (const [k, v] of saved) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
+    }
     // Census-level claims (`evidence-phrase-only-grew` and friends) belong to the register, not to a row, so the
     // control reads both lists: a plant that only the census can see still has to refuse.
     const seen = [...(verdict.problems[0]?.problems ?? []), ...(verdict.evidence?.problems ?? [])];
+    // `soft` pins the loud half of the shallow rule: the count itself, not just the absence of a refusal.
     const flipped = testCase.want.every((p) => seen.includes(p))
-      && (testCase.want.length > 0 || seen.length === 0);
+      && (testCase.want.length > 0 || seen.length === 0)
+      && (testCase.soft === undefined || verdict.harvest_not_remeasured.length === testCase.soft);
     testCase.want.forEach((p) => covered.add(p));
     if (!flipped) ok = false;
     results.push({ claim: testCase.claim, want: testCase.want, seen, flipped });
@@ -478,6 +528,15 @@ async function main() {
     + `${verdict.rows_without_citation.length} rows cite no run, ${uncovered.length} cited runs absent from the map\n`,
   );
   if (verdict.green_resting_on_red.length) process.stdout.write(`disclosed red-run harvests: ${verdict.green_resting_on_red.join(", ")}\n`);
+  if (verdict.harvest_not_remeasured.length) {
+    process.stdout.write(
+      `harvest NOT RE-MEASURED for ${verdict.harvest_not_remeasured.length} disclosed row(s): `
+      + `${verdict.harvest_not_remeasured.join(", ")}\n`
+      + `  reason: this checkout is shallow, so the witnessed commits are absent and byte-identity has no subject to `
+      + `diff against here - an environment fact, not a verified claim. Re-run in a full clone, or with `
+      + `CUBI_GATE_REQUIRE_HISTORY=1, where the same rows are measured (or refuse).\n`,
+    );
+  }
   if (verdict.booked_partial_on_red.length) process.stdout.write(`booked PARTIAL on a red run: ${verdict.booked_partial_on_red.join(", ")}\n`);
   for (const row of verdict.problems) process.stdout.write(`  ${row.spec} [${row.status}] run ${row.primary}: ${row.problems.join(", ")}\n`);
   process.stdout.write(`${Object.keys(PROBLEMS).length} claims, ${verdict.refusing} rows refusing\n`);
