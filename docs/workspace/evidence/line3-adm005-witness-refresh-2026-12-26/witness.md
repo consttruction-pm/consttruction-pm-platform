@@ -3,8 +3,9 @@
 Unit branch `line3/adm005-witness-refresh`, built on main `5e3ff6a6d256d7cbba8e9880f8b40752de0a550b`
 (the HS-025 squash) and merged to `e1c1cac1e499051ba122e458972b64fb0d4558a2` after #2841 and
 CB-69/#2843 landed. This is a witness-freshness booking, not a product change: it discharges the
-ADM-005 ledger row's CI-witness residual and registers D-724. It took two legs to do that, and the
-reason for the second one is the interesting part of this record.
+ADM-005 ledger row's CI-witness residual and registers D-724. It took two legs to do that, and main
+moved a third time before the branch landed; the reason the second leg was dispatched, and the
+measurement that let the third be carried, are the two interesting parts of this record.
 
 ## The leg that is booked
 
@@ -88,22 +89,54 @@ tree that produces it. Across `26cb0e4b4..e1c1cac1e` the walk itself is untouche
 (`project-website-v26.mjs` `00724dec3`, `preview-e2e.mjs` `b4e17e2ee`, `witness-boot.mjs` `5de3d3f57` all
 blob-identical), so the frame moved because the product did.
 
+## The third movement, carried because it was measured
+
+HS-027 squashed to `d40175af2339243c68d0bbfb4baf246ff0bbc40d` at 2026-12-26T01:00:32Z with all nine
+checks green on its head `ecc22b37efd0150d8da6c602ccffaecab072d010`, after `git merge-tree --write-tree
+origin/main ecc22b37e` returned `6c2f91a3b8928b4e37be95ac8302bd2beb88fbeb` - the branch head's own tree,
+which is what made the squash a content-free re-stamp rather than a new integration. This branch then
+merged that landing as `09a45a352`, and the question the second leg made unavoidable is what that merge
+moved inside this certificate:
+
+- `git diff --name-only 82dd1d3c0..d40175af2 -- apps/web/src` is empty, and `-- src/construction_pm` is
+  empty. The two `apps/web/` paths #2844 touched are `apps/web/e2e/dialog-open-state-v26.mjs` (row 36's
+  harness) and `apps/web/e2e/harness-selectors.test.mjs` (its selector test).
+- The three modules this walk runs on are blob-identical between the tested head `e1c1cac1e` and the
+  merged head `09a45a352`: `project-website-v26.mjs` `00724dec3`, `preview-e2e.mjs` `b4e17e2ee`,
+  `witness-boot.mjs` `5de3d3f57`.
+
+So the walk, the bundle it navigates, and the runtime that serves it are byte-for-byte the ones run
+51871587624 exercised, and the certificate carries to the landing parent. That is the same test that
+refused the carry across CB-69, applied in the other direction because this time the answer is
+different: the rule was never "dispatch again whenever main moves", it is "the frames have to come from
+the product that lands". Row 86's citation stays `github-actions run 51871587624 (line5-browser-witness)`
+with `gitHead == testedCodeSha == e1c1cac1e`, and the register diff for this whole round is the two
+generated pins plus these two documents.
+
 ## Pins and gates
 
-- `register-run-claims.json --fetch`: `51871587624 completed|success head_sha=e1c1cac1e` entered; the
-  map keeps every run the register still cites. Bare run: `14 claims, 0 rows refusing`, plus the
-  citation census (`0 cited runs absent from the map`).
+- `register-run-claims.json --fetch`, run again on the merged tree: `51871587624 completed|success
+  head_sha=e1c1cac1e` entered, and HS-027's `51866903388 completed|success` with it, because the merge
+  brought in a row that cites that leg. Bare run: `14 claims, 0 rows refusing`, and the citation census
+  reads `register 140 rows, 133 citations, 129 distinct runs, 40 rows cite no run, 0 cited runs absent
+  from the map`.
 - `register-evidence-kinds.json`: rows 140, `{resolvable: 20, phrase-only: 22, ci: 98}`,
   `0 rows would change`, `GREEN: every named citation resolves`. The `register` field is rewritten
   relative (`docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv`): the landed pin carried
   `D:\\Temp\\line3-hs025-wt\\...`, an absolute capture-machine path HS-025 shipped by invoking the
   resolver without `--register`; this unit regenerates it with both paths relative and the two
   pin-reading test files re-pass (13 passed).
-- `line5-closure-census.mjs`: GREEN (register=140 rows, line-5 verified=31, partial=1, zero-scenario=0).
+- `line5-closure-census.mjs`: GREEN (register=140 rows, line-5 verified=32, partial=1, zero-scenario=0).
+  The verified count moved from 31 with #2844, which is this branch's merge parent rather than a change
+  made here. `LINE5_CENSUS_CONTROL=1` on the merged tree: `CONTROL PASS: all 8 planted falsifications
+  were refused`.
 - Decision register: CRLF preserved (0 lone LF), `### D-724` ×1, rules block ×1, the old
-  «ماند: شاهد CI، دانه‌درشتی سطح دسترسی» phrase gone; ledger row now names run 51757465925.
-- pytest (booking suite, 9 files) green on all three interpreters: 78 passed — 3.13 in 386.44s,
-  3.11 in 237.69s, 3.12 in 265.76s.
+  «ماند: شاهد CI، دانه‌درشتی سطح دسترسی» phrase gone; the ledger row names run 51871587624 and keeps the
+  51757465925 leg in the row's single `Previously:` level.
+- pytest on the merged tree: the booking suite (the six `tests/test_*booking*.py` files) is `36 passed`,
+  and the two files that read the pins (`tests/test_register_evidence_citations.py`,
+  `tests/test_register_run_claim_gate.py`) are `13 passed`. The three-interpreter matrix (3.11/3.12/3.13)
+  is CI's own leg, so its verdict is booked on the pull request rather than restated from a local run.
 - Falsification control: 14/14 refused, including `verified_scope_not_held` (via
   `tests/test_activity_dialog_booking.py`).
 

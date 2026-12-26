@@ -2142,7 +2142,7 @@ confirmations on `8d89b2b63` and `798dc517b`) as the figures of the shipped tree
 all 7 paths the browser drove byte-identical from `798dc517b` to `3f2b08212`, with its negative control on
 `src/construction_pm/mcp_server.py` firing over the same range.
 
-### D-724 — ADM-005: the ledger's CI-witness residual discharges on run 51871587624 (a leg on the landing head, not a certificate carried to it)
+### D-724 — ADM-005: the ledger's CI-witness residual discharges on run 51871587624 (a leg taken on the merged head, then a third movement measured out of the read set)
 
 The residual existed because ADM-005c (#2764) changed the product without a browser witness on a
 served head: the notebook's editable row body gained `data-website-field`
@@ -2189,7 +2189,21 @@ offset 212,569) - the drift a carry argument would have papered over - and scena
 because it asserts the scheme register (`created: witness-scheme`, `remaining: ["default"]`) rather than
 pixels. Across `26cb0e4b4..e1c1cac1e` the harness and both modules it imports stay blob-identical
 (`project-website-v26.mjs` `00724dec3`, `preview-e2e.mjs` `b4e17e2ee`, `witness-boot.mjs` `5de3d3f57`),
-so what moved under this certificate is the product, and the landing head is the tested head. ADM-005's remaining residual is the privilege-granularity
+so what moved under this certificate is the product, and the leg was taken on the head that carries it.
+Main moved a third time before this branch could land - HS-027 squashed to
+`d40175af2339243c68d0bbfb4baf246ff0bbc40d` (#2844), merged in here as `09a45a352` - and that movement is
+measurable *out* of the read set, which is the whole distinction the second leg was drawn to make:
+across `82dd1d3c0..d40175af2` `apps/web/src/` moved zero paths and `src/construction_pm/` moved zero,
+and #2844's only paths under `apps/web/` are another row's harness
+(`apps/web/e2e/dialog-open-state-v26.mjs`) and its selector test. The bundle the witness job compiles,
+the preview runtime that serves it, and the three modules this walk imports (`project-website-v26.mjs`
+`00724dec3`, `preview-e2e.mjs` `b4e17e2ee`, `witness-boot.mjs` `5de3d3f57`) are blob-identical between
+the tested head and the merge that lands, so the certificate carries to the landing parent on
+measurement rather than on preference. Both pins regenerate on that tree: `14 claims, 0 rows refusing`
+with `0 cited runs absent from the map` and HS-027's run 51866903388 entered beside this row's
+51871587624, and the census stays GREEN at `register=140 rows, line-5 verified=32 partial=1
+zero-scenario=0` (32 because row 36 left PARTIAL in #2844, not here) with
+`CONTROL PASS: all 8 planted falsifications were refused`. ADM-005's remaining residual is the privilege-granularity
 item booked as the matrix row's own item (3): the write gate checks
 `Permission.PROJECT_WRITE` while its docstring names the WBS/EPS record privileges
 (`src/construction_pm/administration_application.py:611-625`, `_require_notebook_writer`). Under
