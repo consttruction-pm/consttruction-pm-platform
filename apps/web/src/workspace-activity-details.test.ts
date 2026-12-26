@@ -10,6 +10,8 @@ import {
   DETAIL_TAB_COLUMNS,
   activityDetailsContextCommands,
   isUnauthorizedDetailsCode,
+  notebookFailureText,
+  notebookRefusalPrivilege,
   parseActivityProgressHistory,
   parseUdfFormValue,
   readActivityDetailsVisibleTabs,
@@ -1093,4 +1095,51 @@ test("an unread or refused notebook never reads as an empty one", () => {
     false,
   );
   assert.match(empty, /No notebook entries are stored for this activity\./);
+});
+
+// ADM-005d: one coarse grant, four printed sentences. The refusal says which option to tick.
+test("the notebook write refusal names the security-profile option it costs", () => {
+  const plain = notebookFailureText("en", "ADMIN_PERMISSION_DENIED");
+  assert.equal(plain, "Your profile cannot write notebook entries on this project's records.");
+  assert.equal(
+    notebookFailureText(
+      "en",
+      "ADMIN_PERMISSION_DENIED",
+      notebookRefusalPrivilege({ privilege: "project.add_edit_delete_eps_except_costs" }),
+    ),
+    "Your profile cannot write notebook entries on this project's records. The security-profile option " +
+      "that covers it is project.add_edit_delete_eps_except_costs.",
+  );
+  const persian =
+    notebookFailureText(
+      "fa",
+      "ADMIN_PERMISSION_DENIED",
+      notebookRefusalPrivilege({ privilege: "project.add_edit_delete_wbs_except_costs" }),
+    ) ?? "";
+  assert.ok(
+    persian.startsWith("نمای شما نمی‌تواند در رکوردهای این پروژه مدخل دفترچه بنویسد."),
+    persian,
+  );
+  assert.ok(persian.includes("project.add_edit_delete_wbs_except_costs"), persian);
+});
+
+test("the option reaches the copy only from the gate that carries one", () => {
+  assert.equal(notebookRefusalPrivilege(undefined), "");
+  assert.equal(notebookRefusalPrivilege({}), "");
+  assert.equal(notebookRefusalPrivilege({ privilege: 7 }), "");
+  assert.equal(notebookRefusalPrivilege({ privilege: "   " }), "");
+  assert.equal(notebookRefusalPrivilege(["privilege"]), "");
+  assert.equal(notebookRefusalPrivilege("project.add_edit_delete_wbs_except_costs"), "");
+  assert.equal(
+    notebookRefusalPrivilege({ privilege: " project.add_edit_activities_except_relationships " }),
+    "project.add_edit_activities_except_relationships",
+  );
+  // The attribution belongs to the privilege gate alone: a revision conflict that somehow arrives with
+  // the field keeps the sentence the tab has always painted.
+  assert.equal(
+    notebookFailureText("en", "NOTEBOOK_NOTE_REVISION_CONFLICT", "project.add_edit_delete_wbs_except_costs"),
+    "Someone else changed this notebook entry. Reload the tab before editing it again.",
+  );
+  // And a code the map does not hold still falls through verbatim, with or without an option.
+  assert.equal(notebookFailureText("en", "NOTEBOOK_TOPIC_NOT_MARKED", "x"), "NOTEBOOK_TOPIC_NOT_MARKED");
 });

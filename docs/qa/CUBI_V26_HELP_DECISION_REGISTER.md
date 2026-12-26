@@ -1338,7 +1338,7 @@ Status: pinned, not implemented. Re-checked 2026-12-22 against main `29c2cdeb5`.
 | TRK-003 (126) | — | تصمیم مالک ندارد؛ سقفش شاهد مرورگر خط ۱ است | شاهد خط ۱ | نه |
 | PUB-001 (129) | دارد/تعارض | Graphics و Reports tabs الزام Help‌اند؛ Publish Directory با مدل استقرار می‌جنگد | PUB-001b/c + یک سؤال مالک | بله (فقط publish directory) |
 | ADM-004 (130) | — | تصمیم Help لازم نیست؛ فقط شاهد مرورگر | کلیک مالک (نام‌گذاری‌شده) | نه |
-| ADM-005 (131) | دارد | D1، D2، D3، D5، D6 با Help بسته شد؛ D4 سکوت Help است با مسیر محافظه‌کارانه | ADM-005b فرود آمد (#2753 → `4fd098b8d`) و ADM-005c هم (نیمهٔ حالت ویرایش)؛ ماند: شاهد CI، دانه‌درشتی سطح دسترسی | نه |
+| ADM-005 (131) | دارد | D1، D2، D3، D5، D6 با Help بسته شد؛ D4 سکوت Help است با مسیر محافظه‌کارانه | ADM-005b فرود آمد (#2753 → `4fd098b8d`) و ADM-005c هم (نیمهٔ حالت ویرایش)؛ ماند: دانه‌درشتی سطح دسترسی؛ شاهد CI تازه روی همان سرِ فرود بسته شد: run 51871587624 روی `e1c1cac1e` (D-724؛ شاهد اول 51757465925 روی `26cb0e4b4` در یادداشت ردیف ماند) | نه |
 | ADM-006 (132) | دارد | جاروب اصطلاحات الزام Help است، نه تصمیم مالک | ADM-006c | نه |
 
 ### D-700 — ADM-005 D1: "launch" یعنی محصول نشانی را باز می‌کند؛ ربطی به اجرای برنامه بیرونی ندارد
@@ -2142,6 +2142,74 @@ confirmations on `8d89b2b63` and `798dc517b`) as the figures of the shipped tree
 all 7 paths the browser drove byte-identical from `798dc517b` to `3f2b08212`, with its negative control on
 `src/construction_pm/mcp_server.py` firing over the same range.
 
+### D-724 — ADM-005: the ledger's CI-witness residual discharges on run 51871587624 (a leg taken on the merged head, then a third movement measured out of the read set)
+
+The residual existed because ADM-005c (#2764) changed the product without a browser witness on a
+served head: the notebook's editable row body gained `data-website-field`
+(`apps/web/src/workspace-activity-details.ts:1007`) while the row's standing witness (run
+51040820389 on `cc22f619d`, 2026-12-22) predates that landing. A fresh dispatch of line 5's
+`project-website-v26.mjs` on the main tip `26cb0e4b4` - which contains ADM-005b, ADM-005c, CB-68f
+and ADM-004o - reads GREEN: 6 scenarios, 6 pass / 0 fail, `gitHead == testedCodeSha ==
+26cb0e4b4`, captured 2026-12-25T08:46:47Z, judged locally by `ci-witness-verdict.mjs` with
+`--expect=26cb0e4b449cca89cde1defd3ff8f9a2c8587ad2`. The register's project-website row re-books
+from that artifact through `scenario-register-row-sync.mjs` (`VERIFIED 6+0-6` unchanged, the
+`cc22f619d` witness moving into the note's single `Previously:` level), and the artifact is
+tracked first as `docs/workspace/evidence/project-website-v26-ci-51757465925`; when main moved twice during this unit's review the booking moved to a second leg on the merged head, so the pack this branch ships is `docs/workspace/evidence/project-website-v26-ci-51871587624` and the `26cb0e4b4` leg lives on in the row's note. What the re-walk proves
+is that the current head still paints every surface the row was verified from - the publisher
+dialog, publish, edit, scheme Save As/Delete while Default survives, delete of only that site -
+so no product drift sits between the row's verification and the shipped tree. It does not reach
+the edit-mode right click the ADM-005c attribute enables (the harness is line 5's corpus and is
+untouched here); that surface's guard is the convention test
+`workspace-website-launch.test.ts:612` plus the rendered-row assertion
+`workspace-activity-details.test.ts`, both landed with #2764. The certificate was re-earned, not carried.
+While this unit sat in review main moved twice: #2841 landed `src/construction_pm/mcp_server.py`, and
+CB-69/#2843 landed 11 paths under `apps/web/src/` plus `apps/web/styles.css` and
+`apps/web/public/styles.css`. The first was measurable out of the read set - the composition takes the
+MCP transport only inside `if mcp_gateway is not None and identity_service is not None and oauth_service
+is not None:` (`http/production_composition.py:2276-2278`), those parameters default to `None`
+(`:1763-1768`), `preview/runtime.py` names none of them (`:3151`, over the boot command at
+`preview-e2e.mjs:4977-4990`), and a `-X importtime` boot of that command logged 715 module imports -
+`production_composition` and `project_website_routes` among them, zero mcp-named - so a carry across
+#2841 was licensable and was booked as one. The second was not: line 5's witness job *compiles the
+bundle the preview serves* (its step is named "Build the bundle the preview serves", and
+`witness-boot.mjs:4` records that the workflow builds it before the harness runs), and this walk
+navigates into that app (`project-website-v26.mjs:242` goes to
+`/preview/login?next=%2Fapp%3Fview%3Dlive`), so #2843 sits inside the very surface the row's frames
+show. Rather than argue a blanket zone down, the unit merged `82dd1d3c0` into its branch and dispatched
+again: run **51871587624** on `e1c1cac1e499051ba122e458972b64fb0d4558a2` reports `status=passed`, 6
+scenarios, 6 pass / 0 fail, `gitHead == testedCodeSha == e1c1cac1e`, captured 2026-12-26T00:36:09.963Z,
+with `exceptions`, `consoleErrors` and `apiFailures` empty, and judges `VERDICT ok artifacts=1 red=0`.
+The re-book (`scenario-register-row-sync.mjs --head=e1c1cac1e… --run=51871587624
+--only=project-website-v26 --apply`) prints `APPLIED 1 rows` and then `(no byte change)`; the row keeps
+`VERIFIED 6+0-6`, batch/isolated `6/6`, `root_cause verified-ci-witness`, with the `26cb0e4b4` leg in its
+single `Previously:` level and the `cc22f619d` leg collapsed into `(older notes: the history of this
+file)`. The fresh leg is not a re-stamp of the old one: four of its five frames are byte-identical to
+the first leg's, but `04-scheme-lifecycle.png` is not (279,220 -> 279,233 bytes, first differing byte at
+offset 212,569) - the drift a carry argument would have papered over - and scenario 04 still passes
+because it asserts the scheme register (`created: witness-scheme`, `remaining: ["default"]`) rather than
+pixels. Across `26cb0e4b4..e1c1cac1e` the harness and both modules it imports stay blob-identical
+(`project-website-v26.mjs` `00724dec3`, `preview-e2e.mjs` `b4e17e2ee`, `witness-boot.mjs` `5de3d3f57`),
+so what moved under this certificate is the product, and the leg was taken on the head that carries it.
+Main moved a third time before this branch could land - HS-027 squashed to
+`d40175af2339243c68d0bbfb4baf246ff0bbc40d` (#2844), merged in here as `09a45a352` - and that movement is
+measurable *out* of the read set, which is the whole distinction the second leg was drawn to make:
+across `82dd1d3c0..d40175af2` `apps/web/src/` moved zero paths and `src/construction_pm/` moved zero,
+and #2844's only paths under `apps/web/` are another row's harness
+(`apps/web/e2e/dialog-open-state-v26.mjs`) and its selector test. The bundle the witness job compiles,
+the preview runtime that serves it, and the three modules this walk imports (`project-website-v26.mjs`
+`00724dec3`, `preview-e2e.mjs` `b4e17e2ee`, `witness-boot.mjs` `5de3d3f57`) are blob-identical between
+the tested head and the merge that lands, so the certificate carries to the landing parent on
+measurement rather than on preference. Both pins regenerate on that tree: `14 claims, 0 rows refusing`
+with `0 cited runs absent from the map` and HS-027's run 51866903388 entered beside this row's
+51871587624, and the census stays GREEN at `register=140 rows, line-5 verified=32 partial=1
+zero-scenario=0` (32 because row 36 left PARTIAL in #2844, not here) with
+`CONTROL PASS: all 8 planted falsifications were refused`. ADM-005's remaining residual is the privilege-granularity
+item booked as the matrix row's own item (3): the write gate checks
+`Permission.PROJECT_WRITE` while its docstring names the WBS/EPS record privileges
+(`src/construction_pm/administration_application.py:611-625`, `_require_notebook_writer`). Under
+this register's rule 1 that is not an owner question; it stands as the next ADM-005 unit, decided
+from Help. The row's status is unchanged - WIRED_WRITE stands.
+
 ---
 
 ### D-724 — ADM-004p: a code labelled Global was filed with one project, and the window that said "tenant" had never been opened in a served browser
@@ -2261,6 +2329,89 @@ the census pins the row at `"10"` so a future walk that loses a leg reddens the 
 re-booking smaller, and the superseded red stays named in the note's single `Previously:` level. What this
 does not claim: the unit changes *when* the command is bound, not what the window answers, so the
 code-dictionary assertions the row certifies are still the ones CB-37 wrote.
+
+---
+
+### D-726 — ADM-005d: the notebook refusal names the profile option its subject costs, and the grant stays coarse
+
+The question this unit had to answer is the residual D-724 left behind: the write gate checked
+`Permission.PROJECT_WRITE` while its own docstring named the WBS and EPS record privileges, so the tab could tell
+an operator "your profile cannot write notebook entries" and stop, with nothing to tick. `workspace-administration.ts`
+already finishes that sentence for its own privilege (:3877, "Your profile does not include Add/Edit/Delete Security
+Profiles (p. 63)."), which is the shipped shape this unit copies.
+
+Help's answer, quoted (rule 2). `docs/reference/help/engineering-v26/pages.txt`, ch. 14 "Security Profile
+Definitions", printed pp. 165-166 of 187:
+
+- :26513-26516 - "Add/Edit/Delete WBS Except Costs/Financials option … create, modify, and remove WBS hierarchy
+  nodes and other WBS level data **including notebook entries**, earned value settings, milestones, and dates."
+- :26523-26525 - "Add/Edit/Delete EPS Except Costs/Financials option … create, modify, and remove EPS hierarchy
+  nodes, **edit EPS notebook**, and edit all EPS-related data except financial information."
+- :26549-26551 - "Add/Edit Activities Except Relationships option … create and modify all activity information in
+  projects, except activity relationships."
+- :26368-26370 - "Edit Project Details Except Costs/Financials option … edit fields in General, Dates, Defaults,
+  Resources, and Settings tabs in Project Details." The notebook is not among the tabs it enumerates.
+
+The decision is to attribute, not to gate. CUBI's grant vocabulary has one write grant per project, so promoting
+Help's four option names into four `Permission` members would invent a permission model Help says nothing about and
+would silently narrow who may file a note - a behaviour change wearing the clothes of a documentation fix. What
+moved instead is the refusal: `AdministrationAuthorizationError` carries a `privilege`, the notebook gate fills it
+from `NOTEBOOK_SUBJECT_PRIVILEGES` (`src/construction_pm/administration_application.py:72-83`, table beside the gate
+at :661-696), and the copy prints it. The strings are catalogue keys already in the product
+(`src/construction_pm/security_privileges.py:818-824` for the WBS sentence "…WBS data such as notebook entries…",
+:836-841 for "…and the EPS notebook…", :860-866 for activities, :595-600 for the project-details tab list), which is
+the dotted form the surfaces that are already this granular put in their own refusals (`status_update.py:161`,
+`project_website.py:55`). An administrator therefore reads a string the profile dialog lists, not a paraphrase.
+
+Rule 3, named inference: Help never says which option covers a notebook entry attached to the *project* itself. The
+tab enumeration at :26368-26370 excludes the notebook, and :26515 is the only line in the whole list that attaches
+notebook entries to a non-EPS record level, so a project-subject note follows the WBS sentence. The inference is
+written next to its evidence in the table, and `test_every_named_option_is_a_key_the_profile_dialog_offers` pins
+`NOTEBOOK_SUBJECT_PRIVILEGES["project"] == NOTEBOOK_SUBJECT_PRIVILEGES["wbs"]` so the reading cannot be changed by
+silence. The same test refuses a subject kind that gains no sentence and an option the dialog does not offer.
+
+Booked consequence - a precedence this unit changes deliberately: modify and delete take the subject kind off the
+stored row, so the existence check now runs ahead of the grant check. A stale note id presented by a profile that may
+not write answers `404 NOTEBOOK_NOTE_NOT_FOUND` where it answered `403 ADMIN_PERMISSION_DENIED`. That is not a secret
+the gate was protecting: notebook reads need no write grant, so a note's existence is already public to that caller,
+and `404` is the answer the same request gets from an administrator. Pinned by
+`test_a_missing_note_now_refuses_as_missing_before_the_privilege`, which runs both identities.
+
+The wire channel was measured, not assumed: `error_dto` publishes the attribution under `detail`
+(`administration_application.py:1734-1747`), `_error` (`src/construction_pm/http/project_lifecycle_routes.py:13966-13988`)
+forwards that key as the envelope's `details`, and `apps/web/src/client.ts:17,257` already carry the field into the
+tab. A new top-level key would have been dropped on the floor - `_admin_reply`
+(`src/construction_pm/http/project_lifecycle_routes.py:7722-7743`) rebuilds the refusal from `code`, `category` and
+`detail` alone.
+
+Scope discipline: the attribution exists on the notebook gate and nowhere else, so every other administration refusal
+keeps the envelope it has always sent and no dialog that renders only `code` today paints anything different
+(`test_only_the_notebook_gate_names_an_option` refuses a dictionary write and asserts that neither `details` nor the
+word `privilege` appears in the payload; `test_the_row_decides_the_option_when_the_request_does_not_carry_it` asserts
+that a write which succeeds carries no refusal at all).
+
+Measured on this branch, whose head carries two merges of main - `2f8765b93` over `d40175af2` (HS-027 #2844)
+and `6c78f3d2e` over `0d76b4858` (ADM-005 #2842, the row this unit's residual came out of): `py -3 -X utf8 -m pytest
+tests/test_admin_notebook_subject_privilege_v26.py tests/test_admin_notebook_notes_v26.py -q` is `8 passed in 126.80s`;
+the refusal envelope's own neighbours are `py -3 -X utf8 -m pytest tests/test_admin_categories_v26_wire.py
+tests/test_admin_privilege_v26_wire.py tests/test_administration_api.py -q` = `23 passed in 365.91s`, which is the
+slice that would redden if `error_dto` had gained a key the route does not forward; `npx tsc -p tsconfig.test.json
+--noEmit` in `apps/web` exits 0 and `npx tsx --test src/workspace-activity-details.test.ts` reports `tests 42 /
+pass 42 / fail 0`, including the two new legs "the notebook write refusal names the security-profile option it costs"
+and "the option reaches the copy only from the gate that carries one". On the final tree `line5-closure-census.mjs`
+is GREEN at `register=140 rows, line-5 verified=32 partial=1 zero-scenario=0` - its parent's counts, moved by #2844
+and #2842 rather than here - with `CONTROL PASS: all 8 planted falsifications were refused`, the booking suite and
+pin readers together read `49 passed in 126.52s`, and the bare citation census reads `14 claims, 0 rows refusing`
+with `register 140 rows, 133 citations, 129 distinct runs, 40 rows cite no run, 0 cited runs absent from the map`.
+
+What this does not claim: no browser witness was dispatched, and none was owed - no e2e harness asserts the printed
+sentence (the notebook harnesses assert refusal *codes*, and `apps/web/e2e/harness-selectors.test.mjs:2000-2002` pins
+the four subject columns this table matches key for key), so no witness row's booked scenario set moved and the census
+counts are its parent's. The copy is pinned at the exported seam rather than in Chromium, the project-subject sentence
+rests on the named inference above, and the grant did not become finer: a profile with `PROJECT_WRITE` can still write
+every notebook subject, which is what D-724 measured and what ADM-005's row books. Making Help's four options four
+grants is a permission-model change and gets its own unit, with the owner's word on whether Help's profile list is
+measured as separate grants or as one.
 
 ---
 
