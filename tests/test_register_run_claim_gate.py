@@ -10,7 +10,7 @@ cited, and six rows resting on a run that did not conclude success - five of the
 harnesses, and one (`external-applications-v26`) on CI's own red leg 51328485595. `docs/workspace/evidence/
 line3-hs016-run-claim-gate-2026-12-24/witness.md` carries the drift numbers per file.
 
-The tool refuses on nine claims. Five tests below: the tool must fail every planted falsification (`--control`); the
+The tool refuses on fourteen claims. Eight tests below: the tool must fail every planted falsification (`--control`); the
 captured map must name every run the landed register cites; the register as landed must pass the census (`--check`,
 offline, against that map); HS-002's booking, replayed as a fixture row against its own stale map, must refuse again;
 and a booked PARTIAL row that stops naming its red run must refuse the moment it is called VERIFIED.
@@ -61,10 +61,11 @@ CLAIMS = (
 )
 
 
-def run_gate(*args, cwd=REPO):
+def run_gate(*args, cwd=REPO, env=None):
     proc = subprocess.run(
         ["node", str(TOOL), *args],
         cwd=str(cwd), capture_output=True, text=True, encoding="utf-8", errors="replace",
+        env={**os.environ, **(env or {})} if env else None,
     )
     return proc
 
@@ -153,18 +154,103 @@ def test_a_verified_row_on_a_drifted_harness_refuses(tmp_path):
         ),
         encoding="utf-8",
     )
-    proc = run_gate("--check", "--register", str(fixture), "--runs", str(stale_map))
-    assert proc.returncode == 1, proc.stdout + proc.stderr
-    refused = [line for line in proc.stdout.splitlines() if line.startswith("  chart-box-v26 ")]
-    assert refused, proc.stdout
-    # A shallow clone (actions/checkout's default) cannot see 0051a8f64, so it reports the claim as unreadable
-    # rather than accusing the register of a drift it has no evidence for.
+    # A depth-1 checkout (actions/checkout's default) cannot open 0051a8f64, so the drift has no subject there. Before
+    # HS-027 (row 101b) this case refused in both clone depths, the shallow one on `harvest-claim-unreadable` - which is
+    # what turned PR #2847's three legs red over twelve rows whose only offence was that CI holds no history to diff a
+    # witness claim against. A full clone keeps the refusal this test was written for; a shallow clone is judged by the
+    # strict-history environment instead, asserted below rather than treated as an escape hatch.
     shallow = subprocess.run(
         ["git", "-C", str(REPO), "rev-parse", "--is-shallow-repository"], capture_output=True, text=True
     ).stdout.strip() == "true"
-    expected = "harvest-claim-unreadable" if shallow else "harness-drifted-from-cited-head"
-    assert expected in refused[0], (refused[0], shallow)
-    assert "primary-run-not-green" in refused[0]
+    proc = run_gate("--check", "--register", str(fixture), "--runs", str(stale_map))
+    if not shallow:
+        assert proc.returncode == 1, proc.stdout + proc.stderr
+        refused = [line for line in proc.stdout.splitlines() if line.startswith("  chart-box-v26 ")]
+        assert refused, proc.stdout
+        assert "harness-drifted-from-cited-head" in refused[0], refused[0]
+        assert "primary-run-not-green" in refused[0], refused[0]
+        return
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    soft = [line for line in proc.stdout.splitlines() if line.startswith("harvest NOT RE-MEASURED for")]
+    assert soft and "chart-box-v26" in soft[0], proc.stdout
+    assert "0 rows refusing" in proc.stdout, proc.stdout
+    strict = run_gate("--check", "--register", str(fixture), "--runs", str(stale_map),
+                      env={"CUBI_GATE_REQUIRE_HISTORY": "1"})
+    assert strict.returncode == 1, strict.stdout + strict.stderr
+    refused = [line for line in strict.stdout.splitlines() if line.startswith("  chart-box-v26 ")]
+    assert refused and "harvest-claim-unreadable" in refused[0], refused
+    assert "harvest NOT RE-MEASURED" not in strict.stdout, strict.stdout
+
+
+def test_a_shallow_checkout_names_every_claim_it_could_not_re_measure(tmp_path):
+    """The soft answer on its own terms: a genuine depth-1 clone, a claim it cannot open, and a census that says so.
+
+    `test_a_verified_row_on_a_drifted_harness_refuses` reads whatever clone it happens to run in. This one builds the CI
+    shape instead of inheriting it: a two-commit scratch repository holding the harness, cloned `--depth=1 --no-local`
+    so the clone is shallow for a reason rather than by a hand-written `.git/shallow`, then judged against a head that
+    clone has never seen. Nothing here calls the register's claim false - it says the claim was not re-measured, names
+    the row, and refuses the moment the operator asks for the history. Measured 2026-12-26 on PR #2847's legs, where
+    twelve disclosed rows met exactly this and the same twelve answer `same` in a full clone.
+    """
+    harness = "apps/web/e2e/chart-box-v26.mjs"
+    origin = tmp_path / "origin"
+    (origin / "apps" / "web" / "e2e").mkdir(parents=True)
+    (origin / harness).write_text(
+        REPO.joinpath(*harness.split("/")).read_text(encoding="utf-8", errors="replace"), encoding="utf-8"
+    )
+
+    def git(*a):
+        subprocess.run(["git", "-C", str(origin), *a], capture_output=True, text=True)
+
+    git("init", "-q")
+    git("-c", "user.email=gate@example.invalid", "-c", "user.name=register gate", "add", "-A")
+    git("-c", "user.email=gate@example.invalid", "-c", "user.name=register gate", "commit", "-q", "-m", "harness as witnessed")
+    git("-c", "user.email=gate@example.invalid", "-c", "user.name=register gate", "commit", "-q", "--allow-empty", "-m", "a later leg")
+    shallow_dir = tmp_path / "shallow"
+    clone = subprocess.run(["git", "clone", "-q", "--depth=1", "--no-local", str(origin), str(shallow_dir)],
+                           capture_output=True, text=True)
+    assert clone.returncode == 0, clone.stderr[-400:]
+    is_shallow = subprocess.run(["git", "-C", str(shallow_dir), "rev-parse", "--is-shallow-repository"],
+                                capture_output=True, text=True).stdout.strip()
+    assert is_shallow == "true", "the fixture clone is not shallow, so it proves nothing about CI's depth-1 checkout"
+    tip = subprocess.run(["git", "-C", str(shallow_dir), "rev-parse", "HEAD"],
+                         capture_output=True, text=True).stdout.strip()
+    assert DRIFTED_CITED_HEAD != tip, "the fixture must cite a commit this clone cannot see"
+
+    target = next(row for row in read_rows(REGISTER) if row["spec"] == "chart-box-v26")
+    target["status"] = "VERIFIED"
+    target["evidence_source"] = "github-actions run 50447520244 (line5-browser-witness)"
+    target["note"] = (
+        "Harvested by HS-002 from the artifact GitHub still retains for run 50447520244 rather than from a dispatch "
+        "this unit made: main's apps/web/e2e/chart-box-v26.mjs is byte-identical to the file that was witnessed."
+    )
+    fixture = tmp_path / "register.tsv"
+    write_rows(fixture, [target])
+    run_file = tmp_path / "map.json"
+    run_file.write_text(json.dumps({"captured_at": "2026-12-26T00:00:00Z", "runs": {
+        "50447520244": {"status": "completed", "conclusion": "failure", "head_sha": DRIFTED_CITED_HEAD}}},
+        indent=2) + "\n", encoding="utf-8")
+    # A one-row fixture cannot match the register-wide phrase-only baseline, so the census gets one that describes it.
+    kinds = tmp_path / "evidence-kinds.json"
+    kinds.write_text(json.dumps({"captured_at": "2026-12-26T00:00:00Z", "phrase_only_specs": []}, indent=2) + "\n",
+                     encoding="utf-8")
+    args = ["--check", "--git", str(shallow_dir), "--register", str(fixture), "--runs", str(run_file),
+            "--evidence-baseline", str(kinds)]
+    out = tmp_path / "verdict.json"
+    soft = run_gate(*args, "--json=" + str(out))
+    assert soft.returncode == 0, soft.stdout + soft.stderr
+    lines = [line for line in soft.stdout.splitlines() if line.startswith("harvest NOT RE-MEASURED for")]
+    assert lines and "harvest NOT RE-MEASURED for 1 disclosed row(s): chart-box-v26" in lines[0], soft.stdout
+    assert "0 rows refusing" in soft.stdout, soft.stdout
+    payload = json.loads(out.read_text(encoding="utf-8"))
+    assert payload["harvest_not_remeasured"] == ["chart-box-v26"], payload["harvest_not_remeasured"]
+    assert payload["green_resting_on_red"] == [], "an unmeasured claim must not be counted as a verified harvest"
+    assert payload["refusing"] == 0, payload["problems"]
+    strict = run_gate(*args, env={"CUBI_GATE_REQUIRE_HISTORY": "1"})
+    assert strict.returncode == 1, strict.stdout + strict.stderr
+    refused = [line for line in strict.stdout.splitlines() if line.startswith("  chart-box-v26 ")]
+    assert refused and "harvest-claim-unreadable" in refused[0], refused
+    assert "harvest NOT RE-MEASURED" not in strict.stdout, strict.stdout
 
 
 # The premise this falsification needs is a booking that rests on a leg which went red. It is read from the register
