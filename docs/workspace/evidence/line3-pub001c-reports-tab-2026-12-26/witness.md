@@ -135,3 +135,18 @@ Measured while booking it, so the scope is honest: the four other carriers of a 
 "roll up and save resource quantity, cost, and/or custom field information" — is printed at `:23402-23410`
 inside the range; `deployment/migrations.py:1687` cites `:23527-23532` for the Project Baseline sentence, which
 is `:23530-23532`. The defect was confined to the file this unit touched.
+
+## Witness outcome (2026-12-26)
+
+The dispatch this pack promised was made on the landed sha `e04129086885ac412320c2937d53acfc5c9ea618` — run
+51929978959 of `line5-browser-witness.yml`, `-f harness=project-website-v26.mjs` — and it came back RED.
+Scenario 01 failed at `apps/web/e2e/project-website-v26.mjs:355` with
+`Error: ASSERTION_FAILED: graphics legend is "Graphic"`: the Graphics group's legend read one character shorter
+than `apps/web/src/workspace-project-website.ts:388` paints it. Nothing else in the dialog was red — the
+heading, the privilege line, all three divergence-note assertions, and the presence of both new groups were
+reached and passed before it, and the artifact carries no console error, no page exception and no failed API
+call. Consequences, stated rather than glossed: ledger row 86 stays at six scenarios because a red artifact
+books nothing (HS-024), PUB-001b's owed leg is not discharged by this run, and the "Measured, not asserted"
+tallies above are unaffected because they are unit and gate legs rather than the browser one. The explanation
+this pack inherited — a frame caught mid-repaint — is falsified by this same artifact; PWRC-19 ships the
+instrument that has to answer it, and its pack records what has and has not been ruled out.
