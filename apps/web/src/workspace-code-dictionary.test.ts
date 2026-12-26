@@ -1,5 +1,5 @@
 /**
- * CB-36 — Help v26's two enterprise code dictionary windows.
+ * CB-36 — Help v26's two enterprise code dictionary windows, and ADM-004p's third.
  *
  * The reference gives the Dictionaries toolbar both rows and says what each one
  * opens (engineering-v26 pages.txt:3535-3543 "Resource Codes … Opens the Resource
@@ -9,10 +9,16 @@
  * procedure both follow (user-guide-v26 pages.txt:3641-3650 "Create project codes",
  * :3662-3668 "Create project code values", :3706-3720 the resource rows).
  *
+ * The third window is D-730's, and the last test below reads its pages out of the
+ * same committed text the parity register counts rows from: G57535-02 printed
+ * pp.145-148 ("Defining Global Activity Codes and Values and Values Colors", the
+ * create/colour/edit/delete procedures) with the three privilege boxes at
+ * G57530-01 printed p.63 and G57535-02 printed p.483.
+ *
  * Every assertion below is over the stored contract that the deployment really
  * has: `p6_code_definition.subject_area` is a free-text column (`subject_area: str`
  * at p6_code_repository.py:33, stored NOT NULL at :78), POST /p6/codes forwards the
- * area and scope the client names (project_lifecycle_routes.py:9825), and the primary
+ * area and scope the client names (project_lifecycle_routes.py:11089), and the primary
  * key is (tenant_id, project_id, code_id) - per code, not per area
  * (p6_code_repository.py:76-81, PRIMARY KEY at :80).
  */
@@ -22,6 +28,7 @@ import test from "node:test";
 
 import {
   CODE_DICTIONARY_DIALOGS,
+  CODE_DICTIONARY_SCOPE_FILTERS,
   CODE_DICTIONARY_SCOPE_KIND,
   CODE_DICTIONARY_SUBJECT_AREAS,
   defaultCodeDictionaryState,
@@ -128,14 +135,28 @@ function options(state: Record<string, unknown>, locale = "en"): DialogOptions {
 }
 
 test("Help's two windows are two subject areas of one dictionary", () => {
-  assert.deepEqual([...CODE_DICTIONARY_DIALOGS], ["resource-codes", "project-codes"]);
-  assert.deepEqual(CODE_DICTIONARY_SUBJECT_AREAS, { "resource-codes": "RESOURCE", "project-codes": "PROJECT" });
+  assert.deepEqual([...CODE_DICTIONARY_DIALOGS], ["resource-codes", "project-codes", "global-codes"]);
+  assert.deepEqual(CODE_DICTIONARY_SUBJECT_AREAS, {
+    "resource-codes": "RESOURCE",
+    "project-codes": "PROJECT",
+    // ADM-004p: the third window is the activity family at the tenant scope, not a new family
+    // (G57535-02 pp.145-148 title the procedures "Create global activity codes").
+    "global-codes": "ACTIVITY",
+  });
   // Help's menus are Enterprise > Resource Codes / Enterprise > Project Codes, so the
   // scope the create form records is the enterprise one the column allows
   // (P6CodeDefinition.validate accepts GLOBAL / PROJECT / EPS).
   assert.equal(CODE_DICTIONARY_SCOPE_KIND, "GLOBAL");
+  // Only the tenant's own window limits by scope: the two CB-36 windows list their subject
+  // area whatever scope the row carries, exactly as they did before this unit.
+  assert.deepEqual(CODE_DICTIONARY_SCOPE_FILTERS, {
+    "resource-codes": null,
+    "project-codes": null,
+    "global-codes": "GLOBAL",
+  });
   assert.ok(isCodeDictionaryDialog("resource-codes"));
   assert.ok(isCodeDictionaryDialog("project-codes"));
+  assert.ok(isCodeDictionaryDialog("global-codes"));
   assert.ok(!isCodeDictionaryDialog("activity-codes"));
   assert.ok(!isCodeDictionaryDialog(null));
 });
@@ -718,4 +739,216 @@ test("the separator page each half of the note prints is the page whose footer n
     assert.ok(carrier !== undefined, `${branch}: no chunk carries the footer the note prints`);
     assert.match(carrier, /Code Separator|code separator/, `${branch}: the cited page never names the separator`);
   }
+});
+
+/**
+ * ADM-004p's two extra rows. RISK_TYPE is the activity family at the tenant scope, written
+ * with lowercase labels - which is what a stored row keeps, because the repository stores the
+ * `scope_kind` and `subject_area` the write carried (p6_code_repository.py:132) and only the
+ * route folds them for its own decision (project_lifecycle_routes.py:11079). SHIFT is the
+ * other family at project scope, so it belongs to the resource window even though that window
+ * does not filter by scope at all.
+ */
+const TENANT_RECORDS: readonly P6CodeDefinitionRecord[] = parseP6CodeDefinitions({
+  contract_version: "p6-code-api.v1",
+  codes: [
+    {
+      contract_version: "p6-code-api.v1",
+      kind: "p6_code",
+      code: {
+        code_id: "RISK_TYPE",
+        name: "Risk Type",
+        subject_area: "activity",
+        scope_kind: "global",
+        scope_key: "t",
+        values: [{ value_id: "SAFETY", value: "Safety", description: "Safety risk" }],
+      },
+    },
+    {
+      contract_version: "p6-code-api.v1",
+      kind: "p6_code",
+      code: {
+        code_id: "SHIFT",
+        name: "Shift Pattern",
+        subject_area: "RESOURCE",
+        scope_kind: "PROJECT",
+        scope_key: "preview-rps-01",
+        values: [{ value_id: "D", value: "Day", description: "" }],
+      },
+    },
+  ],
+});
+
+/** The read the tenant window is built for: the project's rows and the catalogue's in one list. */
+const MERGED_ROWS: readonly P6CodeDefinitionRecord[] = [...RECORDS, ...TENANT_RECORDS];
+
+test("the tenant window is one subject area of the dictionary at one scope", () => {
+  const fresh = defaultCodeDictionaryState("global-codes");
+  assert.equal(fresh.subjectArea, "ACTIVITY");
+  assert.equal(fresh.scopeFilter, "GLOBAL");
+  assert.equal(defaultCodeDictionaryState("resource-codes").scopeFilter ?? null, null);
+  assert.equal(defaultCodeDictionaryState("project-codes").scopeFilter ?? null, null);
+
+  // The filter is derived from the window, so a read cannot leave a stale state behind that
+  // lists the whole merged dictionary: p6_code_api.py:212-218 shadows a catalogue row whose
+  // code_id the project already owns, but every other project's rows arrive alongside.
+  const lostFilter = { ...fresh, scopeFilter: null };
+  const after = dictionaryReadResult("global-codes", lostFilter, { ok: true, dictionary: MERGED_ROWS });
+  assert.equal(after.scopeFilter, "GLOBAL", "a read re-derives the scope from the dialog name");
+  assert.deepEqual(dictionaryRowsForRender(after).map((r) => r.codeId), ["RISK_TYPE"]);
+
+  // Case-folded on both fields, because the row keeps the label the write carried.
+  assert.deepEqual(
+    dictionaryRowsForRender({
+      dictionary: MERGED_ROWS,
+      subjectArea: " activity ",
+      scopeFilter: "global",
+    }).map((r) => r.codeId),
+    ["RISK_TYPE"],
+  );
+
+  // CB-36's two windows are untouched by this unit: each still lists its subject area
+  // whatever scope the row carries, so the project-scope SHIFT row stays in the resource
+  // window and the tenant-scope RESP_DEPT row stays out of this one's way.
+  assert.deepEqual(
+    dictionaryRowsForRender({ ...defaultCodeDictionaryState("resource-codes"), dictionary: MERGED_ROWS })
+      .map((r) => r.codeId),
+    ["RESP_DEPT", "SHIFT"],
+  );
+  assert.deepEqual(
+    dictionaryRowsForRender({ ...defaultCodeDictionaryState("project-codes"), dictionary: MERGED_ROWS })
+      .map((r) => r.codeId),
+    ["PROJ_TYPE"],
+  );
+});
+
+test("the tenant window names its caption, its scope, and what it cannot do", () => {
+  const state = { ...defaultCodeDictionaryState("global-codes"), dictionary: MERGED_ROWS, read: true };
+  const markup = codeDictionaryDialogMarkup(options({ "global-codes": state }), "global-codes");
+  assert.match(markup, /data-desktop-dialog="global-codes"/);
+  assert.match(markup, /Global Activity Codes/);
+  assert.match(markup, /type="hidden" name="codeDictionaryArea" value="ACTIVITY"/);
+  assert.match(markup, /data-code-row="RISK_TYPE"/);
+  assert.match(markup, /activity \/ global/, "the Scope column prints the stored labels");
+  assert.doesNotMatch(markup, /data-code-row="DISCIPLINE"/, "a project-scope activity row is not this window's row");
+  assert.doesNotMatch(markup, /data-code-row="RESP_DEPT"/, "another family stays out even at global scope");
+  assert.match(markup, /data-code-dictionary-scope/);
+  assert.match(markup, /stored once for the tenant/);
+  assert.match(markup, /p6_code_repository\.py:23/);
+  assert.match(markup, /Add global activity code/);
+  // Help's window has a Scope picker, Max Length, a Colour column and reordering/delete;
+  // the stored contract has none of those, so the window says so instead of drawing them.
+  assert.match(markup, /a Scope picker with EPS/);
+  assert.match(markup, /Max Length field/);
+  assert.match(markup, /Colour column/);
+  assert.doesNotMatch(markup, /name="maxLength"/);
+  assert.doesNotMatch(markup, /value="delete"/);
+
+  const empty = codeDictionaryDialogMarkup(
+    options({ "global-codes": { ...defaultCodeDictionaryState("global-codes"), read: true } }),
+    "global-codes",
+  );
+  assert.match(empty, /No global activity codes are stored in this tenant/);
+
+  const fa = codeDictionaryDialogMarkup(options({ "global-codes": state }, "fa"), "global-codes");
+  assert.match(fa, /کدهای فعالیت سراسری/);
+  assert.match(fa, /افزودن کد فعالیت سراسری/);
+  assert.match(fa, /یک کد فعالیت سراسری یک بار برای کل مشتری ذخیره می‌شود/);
+  const faEmpty = codeDictionaryDialogMarkup(
+    options({ "global-codes": { ...defaultCodeDictionaryState("global-codes"), read: true } }, "fa"),
+    "global-codes",
+  );
+  assert.match(faEmpty, /هنوز هیچ کد فعالیت سراسری/);
+  assert.match(faEmpty, /کتابخانهٔ سراسری این مشتری/, "the empty sentence names the tenant's own store");
+
+  // The two windows CB-36 shipped keep their own markup byte-for-byte: no scope note, and
+  // the sentence the witnessed scenarios match is still their sentence.
+  for (const name of ["resource-codes", "project-codes"] as const) {
+    const shipped = codeDictionaryDialogMarkup(
+      options({ [name]: { ...defaultCodeDictionaryState(name), dictionary: MERGED_ROWS, read: true } }),
+      name,
+    );
+    assert.doesNotMatch(shipped, /data-code-dictionary-scope/, `${name} stayed a CB-36 window`);
+    assert.doesNotMatch(shipped, /Global Activity Codes/);
+    assert.match(shipped, /Max Length, Shift Up\/Down and Delete/);
+  }
+});
+
+test("the third window is wired through the rail, the shell and the Help map", () => {
+  const shell = readFileSync(new URL("./workspace-desktop-shell.ts", import.meta.url), "utf8");
+  assert.match(shell, /\| "dialog\.global-codes"/, "the command union carries the open command");
+  assert.match(shell, /\| "global-codes"/, "and the dialog-name union carries the window");
+  assert.match(shell, /case "dialog\.global-codes": return "global-codes";/);
+
+  // main.ts is generic over CODE_DICTIONARY_DIALOGS, which is why adding a window needed no
+  // new branch in the open path, the loading flags, or the render pass.
+  const main = readFileSync(new URL("./main.ts", import.meta.url), "utf8");
+  assert.match(main, /if \(isCodeDictionaryDialog\(name\)\) void openCodeDictionary\(name\);/);
+  assert.match(main, /CODE_DICTIONARY_DIALOGS\.map\(\(name\) => \[name, false\]\)/);
+  assert.match(main, /CODE_DICTIONARY_DIALOGS\.map\(\(dialog\) => \[dialog, currentCodeDictionaryState\(dialog\)\]\)/);
+  assert.match(main, /scopeKind: CODE_DICTIONARY_SCOPE_KIND,/);
+  assert.match(main, /scopeKey: state\.context\.tenant_id,/);
+
+  const rail = readFileSync(new URL("./workspace-toolbar-registry.ts", import.meta.url), "utf8");
+  assert.match(
+    rail,
+    /cmd\("dict\.global-codes", \{ en: "Global Activity Codes", fa: "کدهای فعالیت سراسری" \}[\s\S]{0,200}run\("dialog\.global-codes"\)/,
+    "the Dictionaries rail row runs the open command",
+  );
+  const help = readFileSync(new URL("./workspace-command-help.ts", import.meta.url), "utf8");
+  assert.match(help, /"dict\.global-codes": "ENG-WS-ACTIVITY-CODES",/);
+});
+
+/**
+ * The page column of the nine global rows in docs/qa/tools/v26-help-parity-audit/
+ * help-topic-verdicts.tsv is the 1-based index into the committed G57535-02 text, so this
+ * re-derives it from the text layer: a verdict row that moved to PARTIAL on the strength of
+ * these procedures is only worth as much as the procedures being on the pages named.
+ */
+test("the nine global activity code rows cite pages that really carry their headings", () => {
+  const pages = readFileSync(
+    new URL("../../../docs/reference/help/engineering-v26/pages.txt", import.meta.url),
+    "utf8",
+  ).split(String.fromCharCode(12));
+  const flat = (chunk: string) => chunk.replace(/\s+/g, " ");
+  const rows = readFileSync(
+    new URL("../../../docs/qa/tools/v26-help-parity-audit/help-topic-verdicts.tsv", import.meta.url),
+    "utf8",
+  ).split(/\r?\n/).slice(1).filter((line) => line.length > 0).map((line) => line.split("\t"));
+  const globals = rows.slice(126, 135);
+  assert.equal(globals.length, 9, "the register carries the nine global activity code rows");
+  assert.deepEqual(
+    globals.map((row) => row[3]),
+    ["145", "145", "146", "146", "147", "147", "147", "148", "148"],
+    "their printed pages run 145-148",
+  );
+  for (const [index, row] of globals.entries()) {
+    const [title, printed] = [row[2], row[3]];
+    const chunk = flat(pages[Number(printed) - 1] ?? "");
+    assert.ok(chunk.includes(title), `p.${printed} does not carry the heading "${title}"`);
+  }
+  // The chapter-relative footers, so the index convention is visible in the file it pins.
+  assert.deepEqual(
+    [145, 146, 147, 148].map((printed) => flat(pages[printed - 1]).match(/Page \d+ of 66/)?.[0]),
+    ["Page 23 of 66", "Page 24 of 66", "Page 25 of 66", "Page 26 of 66"],
+  );
+  // What the window's scope note rests on: Help scopes the global code to every activity,
+  // and the privilege that gates the write is the box this unit's route consults.
+  assert.match(flat(pages[144]), /You can assign global activity codes to any activity/);
+  assert.match(flat(pages[146]), /The Color column is disabled for Global activity Codes if you do not have the "Edit Global Activity Codes" global privilege/);
+
+  const admin = readFileSync(
+    new URL("../../../docs/reference/help/administration-v26/pages.txt", import.meta.url),
+    "utf8",
+  ).split(String.fromCharCode(12));
+  const matrix = flat(admin[62] ?? "");
+  assert.match(matrix, /Page 6 of 21/);
+  for (const box of ["Add Global Activity Codes", "Edit Global Activity Codes", "Delete Global Activity Codes"]) {
+    assert.ok(matrix.includes(box), `the chapter 8 matrix on G57530-01 p.63 has no ${box} row`);
+  }
+  // G57535-02 p.483 is the page the gate map cites for all three ids, and it is also where
+  // Help states the closure: Add selects Edit, Delete selects Add and Edit.
+  const privilege = flat(pages[482] ?? "");
+  assert.match(privilege, /Add Global Activity Codes option Determines whether the profile will enable users to create global activity codes and code values data/);
+  assert.match(privilege, /Delete Global Activity Codes option Determines whether the profile will enable users to remove global activity codes and code values data/);
 });

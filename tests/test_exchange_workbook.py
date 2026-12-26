@@ -42,6 +42,10 @@ from construction_pm.exchange_application import (
     WORKBOOK_UNEXPORTED_ENTITIES,
 )
 from construction_pm.p6_activity_master_api import P6ActivityMasterAPI
+from construction_pm.p6_code_repository import (
+    GLOBAL_CATALOGUE_PROJECT_ID,
+    GLOBAL_CATALOGUE_REVISION,
+)
 from construction_pm.preview.runtime import open_preview_runtime
 from construction_pm.preview.storage import DEMO_USERS_BY_ROLE
 from test_exchange_calendar_relationship import (
@@ -1032,7 +1036,13 @@ def test_workbook_round_trip_between_projects_preserves_every_field(
             ["VAL-B", "Electrical", None],
             ["VAL-C", "-Earth works", "Escapes the formula guard"],
         ]
-        zone = _register(runtime, "code_definitions", DST, "ZONE")
+        # ADM-004p moved a GLOBAL dictionary off the project key: it is one tenant-wide row,
+        # stored at the catalogue's sentinel project id with the fixed catalogue revision, which
+        # is what lets the destination project's own read find it at all. Before this unit the
+        # row was filed under SRC or DST and its GLOBAL label proved nothing - D-730 records
+        # that as the before-state. The values, their order, their case and the NULL
+        # description are still required exactly as the source stored them.
+        zone = _register(runtime, "code_definitions", GLOBAL_CATALOGUE_PROJECT_ID, "ZONE")
         assert json.loads(zone["values_json"]) == [
             ["Z-2", "South", None],
             ["Z-1", "North", "Northern site"],
@@ -1040,6 +1050,12 @@ def test_workbook_round_trip_between_projects_preserves_every_field(
         assert (zone["scope_kind"], zone["scope_key"], zone["subject_area"]) == (
             "GLOBAL", "GLOBAL", "activity",
         )
+        assert zone["project_revision"] == GLOBAL_CATALOGUE_REVISION
+        # One row for the tenant, not one per project: the workbook applied ZONE to DST and
+        # reused the catalogue record SRC created instead of writing a second copy.
+        assert runtime.connection.execute(
+            "SELECT COUNT(*) FROM p6_code_definition WHERE code_id = ?", ("ZONE",)
+        ).fetchone()[0] == 1
         assert (
             _register(runtime, "code_definitions", DST, "DISC")["subject_area"]
             == "Activity"
@@ -1746,7 +1762,10 @@ def test_workbook_code_rows_refuse_conflicts_and_dangling_references(
                     {"code_id": "DISC", "value_id": "VAL-A", "name": "Discipline",
                      "subject_area": "Activity", "scope_kind": "PROJECT",
                      "scope_key": SRC, "value": "Different", "description": ""},
-                    # A code_id the project already owns: create-only contract.
+                    # A code_id the tenant already publishes, offered here without the values
+                    # it stores: the create-only contract refuses it. ADM-004p filed ZONE on the
+                    # catalogue key, so the destination project never owned the row and still
+                    # cannot restate it.
                     {"code_id": "ZONE", "value_id": "", "name": "Work zone",
                      "subject_area": "activity", "scope_kind": "GLOBAL",
                      "scope_key": "GLOBAL", "value": "", "description": ""},

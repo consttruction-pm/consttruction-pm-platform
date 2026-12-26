@@ -1,0 +1,19 @@
+{
+ "held": [
+  "admin.currencies",
+  "enterprise.security",
+  "enterprise.users",
+  "nav.issues",
+  "nav.risks",
+  "nav.roles",
+  "nav.thresholds",
+  "print.page-setup",
+  "print.print-setup",
+  "project.set-default",
+  "tools.refresh"
+ ],
+ "extractor_tsx_rc": 1,
+ "bare_node_rc": 1,
+ "bare_node_err": "ERR_MODULE_NOT_FOUND",
+ "icon_rc": 0
+}

@@ -285,6 +285,15 @@ _V26_PAGES: dict[str, int] = {
     "global.edit_resources": 482,
     "global.delete_resources": 482,
     "global.add_edit_delete_roles": 483,
+    # The three Global Activity Codes boxes are consecutive in the committed global
+    # definitions block: "Add Global Activity Codes option … create global activity codes and
+    # code values data. This privilege also selects the 'Edit Global Activity Codes' global
+    # privilege" (pages.txt:26114, footer "Page 29 of 49"), with Edit at :26110 and Delete at
+    # :26117 on the same page. Chapter 12's own box list is p.63, which is the help_page the
+    # catalogue already carries for all three ids.
+    "global.add_global_activity_codes": 483,
+    "global.edit_global_activity_codes": 483,
+    "global.delete_global_activity_codes": 483,
     "global.add_edit_delete_cost_accounts": 482,
     "global.add_edit_delete_obs": 484,
     "global.add_edit_delete_user_defined_fields": 487,
@@ -408,7 +417,9 @@ GATE_RULES: tuple[_Rule, ...] = (
         "codes",
         ("POST", "PUT", "PATCH", "DELETE"),
         "project.add_project_activity_codes",
-        "POST|PUT|PATCH|DELETE /api/projects/<id>/p6/codes[...]",
+        "POST|PUT|PATCH|DELETE /api/projects/<id>/p6/codes[...]"
+        " (scope_kind=GLOBAL with an activity subject_area falls to"
+        " global.add/edit/delete_global_activity_codes)",
     ),
     _rule(
         "code-assignments",
@@ -793,6 +804,16 @@ def route_privilege(
             # unique name"), so a global entry called project-sync still belongs to p.485.
             if rest and rest[0] == "project":
                 key = "project.administer_project_external_applications"
+        if namespace == "codes":
+            # Help pp.145-148 put "Create global activity codes" and "Create global activity
+            # code values" under Enterprise > Activity Codes, and Ch.12 gives that window three
+            # boxes of its own (p.63, committed text at pages.txt:26110-26117 under the footer
+            # "Page 29 of 49"): Add, Edit and Delete Global Activity Codes. The route stays
+            # project-shaped for the reason written at :425-427, so the record's own fields
+            # decide which family answers the write, and a row that is not a Global *activity*
+            # code keeps project.add_project_activity_codes above untouched.
+            if _requests_global_activity_code(body):
+                key = _GLOBAL_CODE_BOXES[verb]
         if namespace == "global-change-definitions":
             # A specification the caller keeps to themselves is exercised by the run
             # box (p.491) alone; one published to everybody is what the global box is
@@ -846,6 +867,51 @@ def _exchange_field(body: bytes, field: str) -> str:
     if not isinstance(payload, dict):
         return ""
     return str(payload.get(field) or "").strip().lower()
+
+
+# The verb a Global Activity Codes window uses, mapped to the box Ch.12 gives it. Only POST
+# has a handler standing on it today - /p6/codes creates a definition - so the PUT/PATCH and
+# DELETE entries are gate-level facts proven in pytest, not doors a client can walk through:
+# the global edit/delete windows are ADM-004q's work, and rows 131/132/134/135 stay GAP until
+# then. The mapping is a dict rather than an inline branch so that limitation is one list a
+# reader can see, not four conditions.
+_GLOBAL_CODE_BOXES = {
+    "POST": "global.add_global_activity_codes",
+    "PUT": "global.edit_global_activity_codes",
+    "PATCH": "global.edit_global_activity_codes",
+    "DELETE": "global.delete_global_activity_codes",
+}
+
+
+def _requests_global_activity_code(body: bytes) -> bool:
+    """Whether this code definition asks to be a tenant-wide *activity* code.
+
+    Reads the two fields that decide which box answers rather than the one that decides the
+    tenancy. ``scope_kind`` says whether the row is the tenant's; ``subject_area`` says which of
+    Chapter 12's five dictionary families it belongs to - Global Activity Codes on p.63, Project,
+    Assignment, Resource and Role Codes on p.64. The route honours the tenancy for every family
+    (D-730 §2), so a gate that asked on ``scope_kind`` alone would refuse a Global *resource*
+    code for "Add Global Activity Codes": ``sp-resource-manager`` is seeded
+    ``global.edit_resource_codes`` and holds no activity-code box at all
+    (security_profiles.py:315), so the sentence would send the administrator to a box that
+    governs a different dictionary. The p.64 families keep the route's project box here, which is
+    what they were gated by before this unit and what their own booking has to change once their
+    v26 pages are measured; an unreadable, absent or unrelated body is simply not a request to
+    widen an activity code to the tenant, and the route refuses a malformed body for its own
+    reasons before this answer matters.
+    """
+
+    if not body:
+        return False
+    try:
+        payload = json.loads(body.decode("utf-8") or "{}")
+    except (UnicodeDecodeError, ValueError):
+        return False
+    if not isinstance(payload, dict):
+        return False
+    if str(payload.get("scope_kind") or "").strip().upper() != "GLOBAL":
+        return False
+    return str(payload.get("subject_area") or "").strip().upper() in ("", "ACTIVITY")
 
 
 def _requests_all_users(body: bytes) -> bool:

@@ -386,6 +386,9 @@ export type DesktopCommand =
   | "dialog.report-batches"
   | "dialog.resource-codes"
   | "dialog.project-codes"
+  // ADM-004p: Help pp.145-148, Enterprise > Activity Codes - the tenant's own activity-code
+  // catalogue, which is a third window over the same stored dictionary.
+  | "dialog.global-codes"
   // Help v26 chapter 6: Tools > Level Resources reads the catalogue contract
   // and runs the authoritative leveled calculation through the settings CAS.
   | "dialog.level-resources"
@@ -3276,6 +3279,10 @@ export type DesktopDialogName = "shortcuts" | "about" | "filters" | "group-sort"
   // user-guide-v26 pages.txt:3641-3668 and :3706-3720 for the procedures).
   | "resource-codes"
   | "project-codes"
+  // ADM-004p / D-730: the third window of that family, Help's Enterprise > Activity Codes
+  // (G57535-02 pp.145-148, G57530-01 p.63, v26 p.483). Its rows are the tenant's, not the
+  // opened project's, which is the whole difference.
+  | "global-codes"
   // Tools > Publish > Activity Layouts / Tracking Layouts (Help v26 printed pp.147 and
   // 161 of 187): the two Select-…-to-Publish registers, each over its own stored layout
   // list. Distinct from publish-announcement, which is the Project Web Site row (K103).
@@ -3656,9 +3663,11 @@ function dialogNameForCommand(command: string): DesktopDialogName | null {
     case "dialog.report-groups": return "report-groups";
     case "dialog.report-batches": return "report-batches";
     // CB-36: Help's two Dictionaries rows each open their own window over the same
-    // stored dictionary, addressed by subject area.
+    // stored dictionary, addressed by subject area. ADM-004p adds the third: the same
+    // dictionary addressed by scope, so the rows it lists are the tenant's.
     case "dialog.resource-codes": return "resource-codes";
     case "dialog.project-codes": return "project-codes";
+    case "dialog.global-codes": return "global-codes";
     case "dialog.level-resources": return "level-resources";
     case "dialog.monitor-thresholds": return "monitor-thresholds";
     // Tools > Summarize's bare row (Alt-T, Z, and the toolbar icon) opens the
