@@ -28,6 +28,19 @@
 // the register's honest-vocabulary options are VERIFIED / PARTIAL / BLOCKED, and a red witness never becomes
 // VERIFIED by editing this file.
 //
+// With --root-cause <cause> the same invocation states the cause it measured for that red leg. It is applied to a
+// red witness only: on a clean leg `rootCauseFor`'s "(fixed)" suffix is the derived, truthful word, and a typed
+// cause there would be this file deciding a verdict instead of recording a measurement.
+//
+// HS-027 (row 101b) adds two things this file may write, and both are measurements rather than verdicts: when the
+// run a clean row cites concluded `failure` on other legs, the row carries HS-016's disclosure - the run named, the
+// retained-artifact harvest stated, and byte-identity claimed against the run's own head, which this tool checks
+// with `git diff --quiet` before it will write the sentence, refusing a harness that has moved off that head; and a
+// red row books with the cause the scoring unit measured, because carrying a base cell that says `(fixed)` onto a
+// witness that reproduced the defect states the opposite of the measurement. Both readings are guarded by planted
+// falsifications, and neither is available to a hand edit: writing the sentence or the cause into the TSV instead of
+// composing them here is what HS-027's first booking did and what a later re-score would have erased.
+//
 // HS-020 changes two things about what this file may write, and neither is a verdict:
 //   * the set of harnesses it will accept through --only is derived from apps/web/e2e/*-v26.mjs as well as the
 //     annotated list below, so a witness that lands on main is bookable the day it lands (56 register rows named an
@@ -37,7 +50,7 @@
 //
 // Self-test (never let this instrument be always-green):
 //   CB53_SYNC_CONTROL=1 node scenario-register-row-sync.mjs --artifacts=<dir> --register=<tsv> --head=<sha> --run=<id>
-//     # plants fourteen falsifications in a scratch copy of the inputs (foreign gitHead, a hidden failed scenario, a
+//     # plants nineteen falsifications in a scratch copy of the inputs (foreign gitHead, a hidden failed scenario, a
 //     # truncated row, a zero-scenario artifact, runtime noise in a clean-looking report, a note column that would
 //     # stack a third "Previously:" level, a re-score that would echo its own sentence over the older claim, a red
 //     # scenario whose stack trace would spill its row onto a second physical line, a scenario id shadowed by
@@ -47,12 +60,16 @@
 //     # - and a clean artifact scored over a row whose cause is a documented product-scope decision, which must
 //     # not be promoted to VERIFIED, with the hold named in the note - HS-024
 //     # - and a VERIFIED row whose cause opens with `PRODUCT:` and closes with the register's own `(fixed)`
-//     # vocabulary, which a clean witness must keep VERIFIED, never downgrade to a held PARTIAL - HS-025)
+//     # vocabulary, which a clean witness must keep VERIFIED, never downgrade to a held PARTIAL - HS-025, and a
+//     # HS-016 disclosure that a re-score pushes out of the row's live claim into its quoted history, a drifted
+//     # harness that still claims byte-identity, a drift reading that cannot say no, a red row's `(fixed)` cause the
+//     # witness just contradicted, and a clean row's cause typed over its own measurement - HS-027)
 //     # and requires
 //     # each to be refused. With --only the control
 //     # falsifies a named harness's artifact, so the flag cannot be used to dodge it.
 //
 // Exit: 0 = rows written (or proposed, without --apply) and consistent; 1 = a refusal; 2 = unusable input.
+import { execFileSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -66,6 +83,9 @@ const HEAD = flag("head");
 const RUN = flag("run");
 const APPLY = argv.includes("--apply");
 const ALLOW_RED = (argv.find((a) => a.startsWith("--allow-red=")) || "").slice("--allow-red=".length) || null;
+// HS-027 (row 101b): the cause measured for a red leg, written through this tool rather than typed into the cell.
+// Mutable because the control suite plants it, exactly as `runMapOverride` plants the run map.
+let ROOT_CAUSE = (argv.find((a) => a.startsWith("--root-cause=")) || "").slice("--root-cause=".length) || null;
 const CONTROL = process.env.CB53_SYNC_CONTROL === "1";
 
 const HARNESS_NAMED = [
@@ -343,6 +363,108 @@ console.log(`UNIVERSE named=${HARNESS_NAMED.length} tree=${treeHarnesses.length}
 
 const COLUMNS = ["spec", "status", "passed", "failed", "scenarios", "evidence_source", "batch", "isolated", "root_cause", "note", "first_failure"];
 
+// HS-027 (row 101b): the disclosure a VERIFIED row needs when the batch it cites did not conclude green.
+//
+// A batch carries one conclusion for every leg in it, so seventeen harnesses dispatched together can come back with
+// two reds and fifteen greens - and HS-016 lets a green row stand on that run only when its own note names the run,
+// states the retained-artifact harvest and claims byte-identity, the third of which
+// `register-run-claims.mjs:171-183` re-measures against git. Written by hand into the ledger, that sentence does not
+// stay where it was written: `buildRow` composes the note from its own claim and `chainHistory` keeps one level
+// beneath it, so a re-score demotes the hand text instead of deleting it. Measured on `152042083ac` with the pre-fix
+// sync over the hand booking: the disclosure left the live claim in 12 of 12 rows and survived only inside
+// ` Previously: `, the rows' genuinely superseded provenance became the `(older notes: the history of this file)`
+// marker in 12 of 12, and the notes fell from 967-1,350 characters to 826-1,145 - 2,181 characters across the
+// twelve, 97 to 479 per row. Nothing outside this file noticed: `judgeRow` tests the whole cell, so the collapsed
+// ledger and the composed one both answer "14 claims, 0 rows refusing". A row shape that degrades with no check
+// watching it is the reason the sentence is composed here, out of readings this tool takes itself.
+const ROOT = path.resolve(HERE, "..", "..", "..", "..");
+const RUN_CLAIMS = path.join(HERE, "register-run-claims.json");
+let runMapCache;
+let runMapOverride = null;
+
+/** What the captured map says about a run: was its conclusion success, and on which commit did it run? */
+function citedRun(run) {
+  if (runMapOverride) return runMapOverride;
+  if (runMapCache === undefined) {
+    runMapCache = {};
+    if (existsSync(RUN_CLAIMS)) {
+      try {
+        runMapCache = JSON.parse(readFileSync(RUN_CLAIMS, "utf8").replace(/\r\n/g, "\n")).runs || {};
+      } catch (e) {
+        // An unreadable map means the disclosure cannot be measured, so no row gets one; `register-run-claims.mjs
+        // --fetch` rewrites this file from the API and the gate's own read-back stays the authority.
+        console.log("WARN register-run-claims.json is unreadable (" + e.code + "), so no disclosure is composed");
+        runMapCache = {};
+      }
+    }
+  }
+  const info = runMapCache[run];
+  if (!info) return null;
+  return { green: info.status === "completed" && info.conclusion === "success", headSha: info.head_sha || "" };
+}
+
+/** The register's own PARTIAL rows citing this run - the batch's red legs, read off the ledger, not remembered. */
+let redLegsByRun;
+function redLegsOf(run) {
+  if (!redLegsByRun) {
+    redLegsByRun = new Map();
+    try {
+      for (const line of readRegister(REGISTER).lines.slice(1)) {
+        const cells = line.split("\t");
+        if (cells.length !== COLUMNS.length) continue;
+        const found = /^github-actions\s+run\s+(\d{6,})/i.exec(cells[5]);
+        if (found && cells[1].trim() === "PARTIAL") {
+          redLegsByRun.set(found[1], [...(redLegsByRun.get(found[1]) || []), cells[0]]);
+        }
+      }
+    } catch {
+      // No ledger to read: the sentence states the batch fact without a leg list rather than inventing one.
+    }
+  }
+  return redLegsByRun.get(run) || [];
+}
+
+/** The same measurement `register-run-claims.mjs:114-129` calls `harvestState`. */
+function harnessAgainstRunHead(name, headSha) {
+  const rel = "apps/web/e2e/" + name + ".mjs";
+  if (!existsSync(path.join(ROOT, rel))) return "no-file";
+  if (!headSha) return "no-head";
+  try {
+    execFileSync("git", ["-C", ROOT, "cat-file", "-e", headSha + "^{commit}"], { stdio: "ignore" });
+  } catch {
+    return "no-head";
+  }
+  try {
+    execFileSync("git", ["-C", ROOT, "diff", "--quiet", headSha, "--", rel], { stdio: "ignore" });
+    return "same";
+  } catch {
+    return "changed";
+  }
+}
+
+/**
+ * HS-016's disclosure sentence, or the empty string when the row does not need or cannot support one.
+ *
+ * `harvest` is the caller's reading of the harness against the run's head: a claim of byte-identity is only ever
+ * written when that reading came back `same`, because the alternative is this instrument publishing a trust-me.
+ */
+function disclosureFor(name, v, head, run, harvest) {
+  if (!v.clean || harvest !== "same") return "";
+  const cited = citedRun(run);
+  if (!cited || cited.green) return "";
+  const legs = redLegsOf(run);
+  const where = legs.length
+    ? " on the " + legs.length + (legs.length === 1 ? " leg" : " legs") + " this same unit books PARTIAL ("
+      + legs.map((s) => "`" + s + "`").join(", ") + ")"
+    : "";
+  const head9 = ((cited.headSha || head) || "").slice(0, 9);
+  return " This unit dispatched run " + run + " and harvested the report GitHub retains for it; that batch's own"
+    + " conclusion is failure" + where + ", which is a fact about the batch rather than about this leg - the harvested"
+    + " report for `" + name + ".mjs` on head " + head9 + " records " + v.pass + " pass / " + v.fail + " fail - and"
+    + " `apps/web/e2e/" + name + ".mjs` as this checkout holds it is byte-identical to the file that run witnessed,"
+    + " which is what HS-016's gate checks here rather than taking on trust.";
+}
+
 // --only is a narrowing, never a relaxation: an unknown name aborts (a typo would silently write nothing and
 // still exit 0), and a named harness with no artifact in the directory is counted as a refusal below.
 const ONLY = (argv.find((a) => a.startsWith("--only=")) || "").slice("--only=".length).split(",").map((s) => s.trim()).filter(Boolean);
@@ -529,15 +651,22 @@ function scopeHeld(existing) {
 // suffix-only test misses them and the sync appends a dangling second ` (fixed)` - one closed cause becoming a row
 // that looks like it still has an open one. Measured on the landed register those two are the only rows whose
 // ` (fixed` is not a suffix, and in both the tail is explanation rather than a second cause.
-function rootCauseFor(existing, v) {
+function rootCauseFor(existing, v, name) {
   const had = String(existing[8] ?? "").trim();
+  // HS-027: `if (!v.clean) return had` was the whole story for a red leg, which re-wrote the base cell onto it. On
+  // the two rows this unit booked 0 pass / 2 fail that cell read `test-side:count-drift (fixed)` - and `(fixed)` is
+  // this register's word for "does not reproduce on the witnessed leg" - so the instrument was set to publish the
+  // contradiction it was handed. The correction goes through the flag for the same reason the disclosure does: a
+  // cause typed into the TSV is not part of any sentence this file composes, and the next re-score replaces it.
+  if (ROOT_CAUSE && !v.clean) return singleLine(ROOT_CAUSE);
+  if (ROOT_CAUSE && v.clean) console.log("NOTE --root-cause is not applied to " + name + ": its witness is clean, so the cause stays derived from the row's own text");
   if (!v.clean || !had) return had || "unknown";
   if (scopeHeld(existing)) return had;
   if (/^(verified-ci-witness|verified-isolated)$/.test(had) || had.includes("(fixed")) return had;
   return `${had} (fixed)`;
 }
 
-function buildRow(existing, name, v, head, run) {
+function buildRow(existing, name, v, head, run, harvest) {
   const held = scopeHeld(existing) && v.clean;
   const status = v.clean && !held ? "VERIFIED" : "PARTIAL";
   const evidence = `github-actions run ${run} (line5-browser-witness)`;
@@ -556,9 +685,13 @@ function buildRow(existing, name, v, head, run) {
   const scopeNote = held
     ? " Scope held: PARTIAL by decision - the cause column's PRODUCT: scope statement stands; a clean witness certifies the delivered layers, not the decided-out-of-scope ones."
     : "";
-  const verb = carried.some((p) => p !== claim("Scenario conversion") + scopeNote && p !== claim("New harness") + scopeNote)
+  // The disclosure rides inside the sentence this row writes, exactly as the scope sentence does: compared against
+  // the bare claim, a re-scored disclosed row would flip its verb and push its own sentence into the history slot.
+  const disclose = disclosureFor(name, v, head, run, harvest);
+  const verb = carried.some((p) => p !== claim("Scenario conversion") + scopeNote + disclose
+    && p !== claim("New harness") + scopeNote + disclose)
     ? "Scenario conversion" : "New harness";
-  const witnessed = claim(verb) + scopeNote;
+  const witnessed = claim(verb) + scopeNote + disclose;
   // The history slot has to be compared against the whole sentence this row writes, redNote included. Compared
   // against the bare claim, a re-scored red row pushed its own `claim + Red because...` into the history slot and
   // displaced the sentence it superseded - measured by HS-012's own control run over print-letters-v26's artifact,
@@ -574,13 +707,13 @@ function buildRow(existing, name, v, head, run) {
     evidence,
     `${v.total}/${v.total}`,
     `${v.total}/${v.total}`,
-    rootCauseFor(existing, v),
+    rootCauseFor(existing, v, name),
     singleLine(witnessed + redNote + previous),
     v.firstFailure,
   ];
 }
 
-if (!ARTIFACTS || !REGISTER || !HEAD || !RUN) die(2, "usage: --artifacts=<dir> --register=<tsv> --head=<sha> --run=<id> [--apply] [--allow-red=<reason>]");
+if (!ARTIFACTS || !REGISTER || !HEAD || !RUN) die(2, "usage: --artifacts=<dir> --register=<tsv> --head=<sha> --run=<id> [--apply] [--allow-red=<reason>] [--root-cause=<measured cause>]");
 if (!/^[0-9a-f]{7,40}$/.test(HEAD)) die(2, "--head must be a hex commit id");
 if (!/^[0-9]+$/.test(RUN)) die(2, "--run must be a numeric Actions run id");
 if (!existsSync(REGISTER)) die(2, "register " + REGISTER + " is unreadable");
@@ -608,7 +741,24 @@ for (const name of TARGETS) {
   if (idx === -1) { refusals.push(name + ": the register has no row with this spec, so nothing can be re-scored"); continue; }
   const existing = reg.lines[idx].split("\t");
   if (existing.length !== COLUMNS.length) { refusals.push(name + ": register line " + (idx + 1) + " has " + existing.length + " columns, not " + COLUMNS.length); continue; }
-  rows.push({ idx, name, row: buildRow(existing, name, v, HEAD, RUN), verdict: v, file });
+  // HS-027: a clean row booked off a run that concluded failure needs the disclosure, and the disclosure needs its
+  // own measurements. Take them here, so a harness that has moved away from the head that run tested is refused
+  // rather than written with a byte-identity claim the gate would go on to break.
+  let harvest = "";
+  const cited = citedRun(RUN);
+  if (v.clean && cited && !cited.green) {
+    if (cited.headSha && cited.headSha !== HEAD) {
+      refusals.push(name + ": the captured map says run " + RUN + " tested " + cited.headSha + ", not the --head this sync was given (" + HEAD + ")");
+      continue;
+    }
+    harvest = harnessAgainstRunHead(name, cited.headSha || HEAD);
+    if (harvest !== "same") {
+      refusals.push(name + ": HS-016's disclosure cannot be written - apps/web/e2e/" + name + ".mjs reads '" + harvest
+        + "' against run " + RUN + "'s head (the same reading register-run-claims.mjs calls harvestState)");
+      continue;
+    }
+  }
+  rows.push({ idx, name, row: buildRow(existing, name, v, HEAD, RUN, harvest), verdict: v, file });
 }
 
 if (CONTROL) {
@@ -773,13 +923,70 @@ if (CONTROL) {
   control("verified_scope_not_held", verifiedRow[1] === "VERIFIED" && verifiedRow[8].startsWith("PRODUCT:")
       && verifiedRow[8].includes("(fixed") && !/ Scope held: /.test(verifiedRow[9]),
     " status=" + verifiedRow[1] + " heldNote=" + / Scope held: /.test(verifiedRow[9]));
-  // The sentence and the exit now read the same variable, and `planted >= 14` is the floor HS-012's drift needed:
+  // HS-027's three falsifications are aimed at the disclosure sentence. First: score a clean artifact off a run the
+  // map concludes `failure` and require the sentence to be written *and* to survive a second pass over its own
+  // output byte-for-byte - the property the hand booking lacked, where re-applying the pre-fix sync over the twelve
+  // disclosed rows of 152042083ac left the sentence in 0 of 12 live claims and cut their notes from 967-1,350
+  // characters to 826-1,145. The harvest is handed in as the caller's reading rather than measured here, because this
+  // control runs against a synthetic `--head` (HS-013's guard mutates this file into a temporary directory and
+  // invokes it with a head that never held anything): asking a checkout whether its file equals a commit that never
+  // contained it answers `changed`, which is the refusal state, so a git call inside this falsification would test
+  // the fixture rather than the sentence. Second: a row whose reading is not `same` writes no byte-identity claim.
+  // Third, and this is where the measurement itself is guarded: an unreadable head and an absent harness must not
+  // answer `same`, because a `git diff --quiet` whose catch had been dropped answers `same` for every file, and the
+  // sentence would then be the trust-me HS-016's gate was built to refuse.
+  runMapOverride = { green: false, headSha: HEAD };
+  const disclosedOnce = buildRow([SYNC_TARGET, "VERIFIED", "1", "0", "1+0-1", "old", "1/1", "1/1", "old-root", "earlier claim", ""],
+    SYNC_TARGET, cleanScope, HEAD, RUN, "same");
+  const disclosedTwice = buildRow(disclosedOnce, SYNC_TARGET, cleanScope, HEAD, RUN, "same");
+  const discLevels = (disclosedTwice[9].match(/ Previously: /g) || []).length;
+  control("disclosure_survives_a_rescore", disclosedOnce[1] === "VERIFIED"
+      && /harvested the report GitHub retains/.test(disclosedOnce[9]) && /byte-identical/.test(disclosedOnce[9])
+      && disclosedOnce.join("\t") === disclosedTwice.join("\t") && discLevels === 1
+      && disclosedTwice[9].includes("earlier claim"),
+    " status=" + disclosedOnce[1] + " levels=" + discLevels);
+  const unmeasured = buildRow([SYNC_TARGET, "VERIFIED", "1", "0", "1+0-1", "old", "1/1", "1/1", "old-root", "earlier claim", ""],
+    SYNC_TARGET, cleanScope, HEAD, RUN, "changed");
+  control("disclosure_needs_a_measured_harvest", !/byte-identical/.test(unmeasured[9]),
+    " claimed=" + /byte-identical/.test(unmeasured[9]));
+  const unreadableHead = harnessAgainstRunHead(SYNC_TARGET, "0".repeat(40));
+  const absentHarness = harnessAgainstRunHead("no-such-harness-for-this-control", HEAD);
+  control("drift_measurement_can_say_no", unreadableHead !== "same" && absentHarness === "no-file",
+    " head=" + unreadableHead + " absent=" + absentHarness);
+  runMapOverride = null;
+  // HS-027's third falsification: the cause a red leg is booked with. `rootCauseFor` answered a red witness with
+  // the base cell untouched, so the two rows this unit measured as 0 pass / 2 fail went back out carrying
+  // `test-side:count-drift (fixed)` - the register's own "does not reproduce" suffix on a defect that reproduced.
+  // The override has to land *and* survive a re-score; a cause written once by hand is exactly what the next pass
+  // walks over, which is the defect the disclosure above is the same unit closing.
+  const redVerdict = verdictOf(SYNC_TARGET, {
+    scenarios: [{ id: "01", status: "fail", error: "ASSERTION_FAILED: counted tabs" }, { id: "x-aborted", status: "fail", error: "leg aborted" }],
+    status: "failed", passed: 0, failed: 2, gitHead: HEAD, testedCodeSha: HEAD,
+  }, HEAD);
+  ROOT_CAUSE = "product-parity:planted-cause - open, not fixed: the control's own measurement";
+  const redOnce = buildRow([SYNC_TARGET, "VERIFIED", "1", "0", "1+0-1", "old", "1/1", "1/1", "test-side:count-drift (fixed)", "earlier claim", ""],
+    SYNC_TARGET, redVerdict, HEAD, RUN, "");
+  const redTwice = buildRow(redOnce, SYNC_TARGET, redVerdict, HEAD, RUN, "");
+  control("red_cause_override_survives_a_rescore", redOnce[8] === ROOT_CAUSE && redTwice[8] === ROOT_CAUSE
+      && !redTwice[8].includes("(fixed)") && redOnce.join("\t") === redTwice.join("\t") && /Red because /.test(redTwice[9]),
+    " once=" + redOnce[8].slice(0, 34) + " twice=" + redTwice[8].slice(0, 34) + " status=" + redTwice[1]);
+  // And the fourth: the flag must not become a way to type a verdict onto a green leg. A clean witness keeps the
+  // derived `(fixed)` it has always been given, so `--root-cause` cannot smuggle an "open, not fixed" claim past
+  // the measurement that would have to support it.
+  const cleanOverridden = buildRow([SYNC_TARGET, "VERIFIED", "1", "0", "1+0-1", "old", "1/1", "1/1", "test-side:count-drift", "earlier claim", ""],
+    SYNC_TARGET, cleanScope, HEAD, RUN, "");
+  control("clean_row_ignores_a_typed_cause", cleanOverridden[8] === "test-side:count-drift (fixed)",
+    " cause=" + cleanOverridden[8].slice(0, 40));
+  ROOT_CAUSE = null;
+  // The sentence and the exit now read the same variable, and `planted >= 19` is the floor HS-012's drift needed:
   // a control that lost a falsification fails with its real tally instead of passing on seven of seven. The floor
   // tracks the shipped count, so HS-020's ninth, HS-022's tenth and eleventh, HS-023's twelfth, HS-024's
   // thirteenth and HS-025's fourteenth each raised it - a floor left at nine would wave through a control that
-  // quietly lost HS-020's shadowed id.
-  const complete = planted >= 14 && caught === planted;
-  console.log(complete ? "CONTROL PASS: all " + planted + " planted falsifications were refused" : "CONTROL FAIL escaped=" + (planted - caught) + " of " + planted + " (needs >= 14 planted)");
+  // quietly lost HS-020's shadowed id - and HS-027's five falsifications (the disclosure a re-score demotes out of
+  // the live claim, the unmeasured byte-identity claim, a drift reading that cannot say no, the `(fixed)` cause on a
+  // reproduced red, and a typed cause on a clean leg) raise it again.
+  const complete = planted >= 19 && caught === planted;
+  console.log(complete ? "CONTROL PASS: all " + planted + " planted falsifications were refused" : "CONTROL FAIL escaped=" + (planted - caught) + " of " + planted + " (needs >= 19 planted)");
   process.exit(complete ? 0 : 1);
 }
 
