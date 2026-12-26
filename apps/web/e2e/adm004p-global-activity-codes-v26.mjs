@@ -101,7 +101,7 @@ const SERVER_CONSTANTS = (() => {
   if (!sentinel || !revision || !scopeKind) {
     throw new Error("p6_code_repository.py no longer publishes the sentinel, its revision and GLOBAL_SCOPE_KIND");
   }
-  return { sentinel: sentinel[1], revision: Number(revision[1]), scopeKind: scopeKind[1] };
+  return { sentinel: sentinel[1], revision: Number(revision[1]), globalScopeKind: scopeKind[1] };
 })();
 
 /** Both halves of the read contract, derived so a one-sided version bump reddens this walk instead of passing it. */
@@ -152,6 +152,21 @@ const WINDOW_WORDS = (() => {
   }
   return { title, limits, scopeNote };
 })();
+
+/**
+ * Every derived name this walk reads has to exist.
+ *
+ * Run 51877846260 died on `SERVER_CONSTANTS.globalScopeKind` while the block above published the value under
+ * `scopeKind`. `undefined === "GLOBAL"` is a red that describes the harness and says nothing about the product,
+ * and the same typo did something worse in scenario 02: a filter against `undefined` matches no row, so the
+ * claim "the tenant catalogue is empty" could not have been false. Names are checked once, at import, before
+ * the browser starts; a rename that outruns this file becomes an import error rather than a silent pass.
+ */
+for (const [source, names] of [["SERVER_CONSTANTS", SERVER_CONSTANTS], ["RAIL_FIRST_RUN", RAIL_FIRST_RUN], ["WINDOW_WORDS", WINDOW_WORDS]]) {
+  for (const [name, value] of Object.entries(names)) {
+    if (value === undefined || value === null || value === "") throw new Error(`${source}.${name} published nothing: ${JSON.stringify(value)}`);
+  }
+}
 
 /** The rows this walk writes. Chosen so no preview seed can already hold them. */
 const CODE_ID = "ADM004PGLOB";
@@ -325,8 +340,27 @@ async function windowState(page) {
   })()`);
 }
 
-/** The served dictionary, read through the canonical route from inside the page's own session. */
-function codesReader(page, projectPath) {
+/**
+ * The sentence the shipped module paints for one served dictionary code.
+ *
+ * Read out of workspace-code-dictionary.ts, not retyped: CODE_DICTIONARY_ERROR_CODES maps a code to
+ * `[english, persian]` (:337 onward) and describeCodeDictionaryError falls back to a sentence that does name the
+ * raw code (:420-425). Scenario 06 needs the distinction because the mapped sentences for AUTHORIZATION_DENIED
+ * (:397) and PRIVILEGE_DENIED (:404) contain no code at all - demanding the code there would assert prose this
+ * unit does not own, and would fail on a product that is behaving exactly as shipped.
+ */
+function mappedDictionaryError(code) {
+  const source = readSource("apps/web/src/workspace-code-dictionary.ts");
+  const fallback = `The dictionary read or write failed: ${code}`;
+  if (!/^[A-Z][A-Z0-9_]*$/.test(code)) throw new Error(`the served code ${JSON.stringify(code)} is not the shape the dictionary renders`);
+  const start = source.indexOf(`  ${code}: [`);
+  if (start < 0) return fallback;
+  const first = /\[\s*"((?:[^"\\]|\\.)*)"/.exec(source.slice(start, start + 2000));
+  if (!first) throw new Error(`${code} is listed in CODE_DICTIONARY_ERROR_CODES without a readable English sentence`);
+  return JSON.parse(`"${first[1]}"`);
+}
+
+/** The served dictionary, read through the canonical route from inside the page's own session. */function codesReader(page, projectPath) {
   return page.evaluate(`(async () => {
     const response = await fetch(${JSON.stringify(projectPath)}, {
       method: "GET", credentials: "same-origin",
@@ -850,14 +884,14 @@ async function main() {
         "Add issues exactly one POST whose body carries the tenant key and GLOBAL, and whose answer names the catalogue's sentinel project at the catalogue's fixed revision",
         "the same window on the tenant's other preview project lists that row with no write sent from there, and the row's own scope still names neither project",
         "Colour, Max Length, Scope/EPS, Shift Up/Down and Delete are absent from the served window - a planted set of the same five is counted by the same census - and PUT, PATCH and DELETE on the row path are refused by the route with 404 ROUTE_NOT_FOUND",
-        "a viewer session pressing the same Add is refused by the served privilege gate, the window renders the served code instead of a success notice, and a reload proves the refused row was never stored",
+        "a viewer session pressing the same Add is refused by the served gate, the window renders the served code instead of a success notice, and a reload proves the refused row was never stored",
       ],
       projects: { primary: PROJECT, other: OTHER },
       command: { family: FAMILY, id: COMMAND, action: "dialog.global-codes" },
       derived: {
         sentinel: SERVER_CONSTANTS.sentinel,
         sentinelRevision: SERVER_CONSTANTS.revision,
-        globalScopeKind: SERVER_CONSTANTS.scopeKind,
+        globalScopeKind: SERVER_CONSTANTS.globalScopeKind,
         contractVersion: CONTRACT,
         railFirstRun: RAIL_FIRST_RUN,
         windowCopyLengths: {
@@ -1209,7 +1243,7 @@ async function main() {
       const census = await railCensus(page);
       assert(census.rowPresent === true,
         `a viewer session holds no ${COMMAND} rail row: ${JSON.stringify(census)}`);
-      assert(census.disabled === false, "the client disables the Global write for a viewer, so the served gate was never reached");
+      assert(census.disabled === false, `the client disables the Global write row for a viewer, so the served gate was never reached: ${JSON.stringify(census)}`);
       const opened = await openGlobalWindow(page);
       const before = await windowState(page);
       assert(before.rows.some((entry) => entry.id === CODE_ID),
@@ -1231,9 +1265,26 @@ async function main() {
       const servedCode = String(answer.json?.code ?? "");
       assert(/AUTHORIZATION|PRIVILEGE/.test(servedCode),
         `the refusal does not name an authorization code: ${JSON.stringify(answer.json).slice(0, 220)}`);
+      // Which box refused is recorded here, from the served payload, and the noise claim at the end of the run
+      // quotes it. ADM-004o's D-723 lesson: a claim written before the walk ran is a claim about a state the
+      // walk may never have produced - the viewer's refusal is a privilege box only if the payload says so.
+      report.viewerRefusal = {
+        status: answer.status,
+        code: servedCode,
+        messageKey: answer.json?.message_key ?? null,
+        privilege: answer.json?.details?.privilege ?? null,
+        helpPage: answer.json?.details?.help_page ?? null,
+      };
       const after = await windowState(page);
-      assert(after.error.includes(servedCode),
-        `the window does not render the served code ${servedCode}: ${JSON.stringify(after.error.slice(0, 200))}`);
+      // The window's refusal is the shipped module's own sentence for this exact served code, compared in full.
+      // A substring test would pass on any error paragraph, and demanding the raw code would fail for the two
+      // mapped denial sentences, which name the fix rather than the code (workspace-code-dictionary.ts:397, :404).
+      const mapped = mappedDictionaryError(servedCode);
+      assert(after.error === mapped,
+        `the window's ${servedCode} sentence is not the module's: ${JSON.stringify({ rendered: after.error.slice(0, 160), expected: mapped.slice(0, 160) })}`);
+      assert(mapped === after.error && (mapped.includes(servedCode) || mapped.includes("Global Activity Codes")
+        || mapped.includes("role may read the dictionary")),
+        `the refusal sentence says nothing about the write it refused: ${JSON.stringify({ code: servedCode, sentence: mapped.slice(0, 200) })}`);
       assert(after.notice === "", `the window reported a success beside the refusal: ${JSON.stringify(after.notice.slice(0, 160))}`);
       assert(after.refusal === "", "the window painted a client-side refusal for a request the server answered");
       assert(!after.rows.some((entry) => entry.id === REFUSED_ID),
@@ -1274,6 +1325,7 @@ async function main() {
         pressesToOpen: opened.attempts,
         servedStatus: answer.status,
         servedCode,
+        refusalSentenceOwnsCode: mapped.includes(servedCode),
         renderedError: after.error.slice(0, 220),
         rowsBefore: before.rows.map((entry) => entry.id),
         rowsAfter: after.rows.map((entry) => entry.id),
@@ -1372,7 +1424,9 @@ async function main() {
         },
         {
           scenario: "06",
-          reason: "the viewer persona's tenant-wide create is refused by the served privilege gate (privilege_gates.py:807-816)",
+          reason: report.viewerRefusal
+            ? `the viewer persona's tenant-wide create is refused by the served gate as ${report.viewerRefusal.code}${report.viewerRefusal.privilege ? ` (box ${report.viewerRefusal.privilege})` : ""}, which is what the window rendered`
+            : "the viewer persona's tenant-wide create is refused by the served gate (privilege_gates.py:807-816)",
           urlPath: CODES_PATH_A,
           status: 403,
           count: 1,

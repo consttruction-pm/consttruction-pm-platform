@@ -22,7 +22,7 @@ NOTE = (
     " dictionary, one POST whose body names the tenant and whose answer names the catalogue sentinel at revision"
     " 0, the same row listed by the tenant's other project with zero writes sent from there, the five controls this"
     " contract cannot store counted against a planted set of the same five, and the viewer press the served"
-    " privilege gate refuses with its own code rendered in the window. Sentinel, fixed revision, contract version,"
+    " gate refuses with its own code rendered in the window. Sentinel, fixed revision, contract version,"
     " rail rule and the window's three sentences are read out of the shipped modules rather than typed here, so a"
     " rename or a rewrite reddens the walk instead of passing it. The row is created empty under the WS-009/WS-010"
     " rule and this unit scores it from the downloaded CI artifact, so VERIFIED will be the report's claim."
