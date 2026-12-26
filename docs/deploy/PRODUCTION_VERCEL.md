@@ -11868,7 +11868,8 @@ against the witnessed head. The repairs are each a relation rather than a number
    `[data-administration-page]` and its toolbar present, `/preferences`, `/permission-matrix`,
    `/dictionaries` and `/history` all answering 200, and still zero `[data-admin-tab]` children eleven
    seconds after the menu click, the nineteen buttons appearing at twelve. `openAdministration` and
-   `openExchange` waited on `preview-e2e.mjs:5291`'s default 20000 ms, which is why the two harnesses
+   `openExchange` waited on `preview-e2e.mjs:5391`'s default 20000 ms (`:5291` on `4cc492af4`, the head
+   these legs ran; #2854 moved the declaration), which is why the two harnesses
    could only intermittently reach their own later scenarios: `WAIT_TIMEOUT: administration tabs
    settled` and `WAIT_TIMEOUT: exchange tabs settled` are that race, and the measured
    Project-administrator settle is 13667 ms. Both budgets are now explicit (60000 ms) and every settle
@@ -11924,7 +11925,8 @@ then `9/9`. The exchange legs: `5/7` (`ASSERTION_FAILED: read-only risks`, the r
 `6/8` (`WAIT_TIMEOUT: exchange tabs settled` as the Viewer), then `8/8`. Strip settles: `13667`,
 `1028`, `6451`, `2115`, `1379`, `13988`, `170`, `14462`, `14935` and `2738` ms for the administrator
 against `12891`, `29395` and `28140` ms for the Viewer - the last three are why a wait riding
-`preview-e2e.mjs:5291`'s default `20000` ms was never a budget. Window repaints a read had to wait
+`preview-e2e.mjs:5391`'s default `20000` ms was never a budget (the same line was `:5291` on the
+witnessed head `4cc492af4`; #2854 moved it). Window repaints a read had to wait
 through: `4615`, `138`, `4513` and `5115` ms. Exchange strips: `5877`, `8083` and `1819` ms.
 
 **Why this is not a Help parity repair.** Nothing here is decided from a printed page except where
@@ -11969,4 +11971,40 @@ panel's owner as row 101d, together with the CI-versus-local magnitudes this uni
 stays open on row 101d rather than being closed by a longer sleep here. What this unit does not claim:
 that the product got faster, or that the four Help counts row 101b reported are now documented - they
 are not, and the matrix says so.
+
+**Landing.** Squash-merged into `main` as `24089161aeb25750f7e16ad17294230bf0bfd0ef` at
+2026-12-26T11:10:31Z with `gh pr merge --squash --match-head-commit` pinned to the certified head
+`099e569ab1c4ec5503d4de52c104cbbc7305e6d2`, which is the commit the rollup went green on: ten check-runs
+against that sha, all `completed/success` (`repro`, `web`, `Vercel Preview Comments`, the four
+`typecheck (…)` legs, and `test (3.11)`, `test (3.12)`, `test (3.13)`). The three `Vercel – *` rows on
+that head are deployment statuses rather than check-runs and read `failure`, `failure`, `success`; they
+do not gate this repository and the two reds are the pre-existing vendor-preview shape, which is why
+`mergeStateStatus` sat at `UNSTABLE` while every Actions leg was green.
+
+`git rev-list --parents -n 1 24089161a` names exactly one parent, `51905154cc53a5a542a726051004fad3e0e90a55`
+- main's tip carrying #2856 and #2854, which landed while this PR's CI ran. The file sets are disjoint,
+so no re-carry was owed and the landing was proved four ways against the landed commit: the diff from
+that parent is exactly this unit's nine paths (`only_pr=0`, `only_landed=0`); all nine landed blobs are
+byte-identical to the certified head; the whole-tree diff between the landed tree and the certified tree
+is exactly main's own eleven moved paths, none of them mine; and the marker scan on the landed blobs
+found `### D-729 — HS-028` with main's D-727/D-728 intact at 59 entries, both witness rows
+`VERIFIED` on `github-actions run 51929741402 (line5-browser-witness)` with `(fixed)` causes and the
+`Previously:` disclosure kept, no HS-028 entry or citation left under D-727 in the ledger, this document
+or the census, no conflict marker introduced in any of the three, and neither
+`apps/web/e2e/row101c-probe.mjs` nor the two local evidence directories landed. Six controls were run through the same code path and all bit: the blob
+clause distinguishes the landed ledger from main's, the register blob really moved, dropping one path
+from the file-set census makes it unequal, the parent census distinguishes a two-parent commit, a
+planted `PARTIAL` re-open of the administration row is refused by the marker scan, and a planted
+conflict marker is seen by the differential clause.
+
+Post-landing, detached at `24089161a`: the census prints
+`register=140 rows, line-5 verified=50 partial=1 zero-scenario=0` GREEN; the sync's replay on the two
+closed rows again prints `APPLIED 2 rows … (no byte change)` with `GREEN: every rewritten row traces to
+an artifact whose gitHead equals the witnessed head`; `register-run-claims.mjs --check` still reports
+`0 cited runs absent from the map`, `14 claims, 0 rows refusing` and
+`22 phrase-only against a baseline of 22, 0 unresolvable`; and
+`node apps/web/e2e/harness-selectors.test.mjs` is 65 tests, 65 pass, 0 fail in 81.4 s. One cite moved
+with main: #2854 shifted `preview-e2e.mjs`'s `waitFor(expression, label, timeoutMs = 20000)` declaration
+from `:5291` to `:5391`, so both places this section named it now carry the landed line with the
+witnessed line stated next to it.
 
