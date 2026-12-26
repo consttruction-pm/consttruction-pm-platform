@@ -963,7 +963,13 @@ def test_served_witness_reads_the_workbench_sections_it_claims() -> None:
     assert "Page.addScriptToEvaluateOnNewDocument" in journey
     assert "Page.removeScriptToEvaluateOnNewDocument" in journey
     assert "loadWrites.length === 0" in journey
-    assert "loadPaths.every(isAllowedRead)" in journey
+    # The shell's chip read is split off before either census runs, and the split rather than a widened
+    # allowlist is what keeps the ban closed: pinned both ways, so an edit that admits the catalogue
+    # route into ``readAllowed`` or that drops ``screenReadsOnly`` fails here instead of in CI.
+    assert "const screenPaths = screenReadsOnly(loadPaths);" in journey
+    assert "screenPaths.every(isAllowedRead)" in journey
+    allowlist = journey.split("const readAllowed = [", 1)[1].split("];", 1)[0]
+    assert "enterprise" not in allowlist, "a screen allowlist may not admit the shell's catalogue read"
     # The leg itself sends nothing: every request it compares is one the document made.
     assert 'method: "POST"' not in journey, "the workbench leg may not write through the platform"
     # Comparison is on served strings, so a rounded or authored figure cannot pass as the read.
@@ -1112,4 +1118,19 @@ def test_shell_chip_paints_the_served_actor_and_holds_no_invented_person() -> No
     # The assistant's role was the human's role on this sheet; with the binding it has no entry
     # to fall back on in either language.
     assert '"ai.role"' not in bundles
+
+    # And the served witness carries the shell: every per-screen read census splits this one GET out
+    # rather than admitting it, and the Enterprise leg witnesses the painted chip itself, so the split
+    # is paid for and the shell has a CI carriage beside its locally-run harness.
+    witness = (ROOT / "apps" / "web" / "e2e" / "preview-e2e.mjs").read_text(encoding="utf-8")
+    assert "const SHELL_ACTOR_PATH = /^\\/api\\/enterprise\\/users$/;" in witness
+    assert witness.count("screenReadsOnly(") >= 5, witness.count("screenReadsOnly(")
+    enterprise = witness.split("async function runIdentityEnterpriseJourney", 1)[1].split(
+        "async function runIdentityScenarioJourney", 1
+    )[0]
+    assert 'chip.name === chip.served.display_name' in enterprise
+    assert 'chip.role === chip.served.roles.join(" · ")' in enterprise
+    assert "identity shell chip paints the actor the two routes named" in enterprise
+    for invented in ("Sara Ahmadi", "Project Controls Lead", "CUBI EMEA", "NWX-2"):
+        assert invented in enterprise, invented
 
