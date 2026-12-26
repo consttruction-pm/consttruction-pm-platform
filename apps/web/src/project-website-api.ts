@@ -55,6 +55,9 @@ export type WebsiteSummary = {
   include_graphics?: boolean;
   activity_layouts?: readonly string[];
   tracking_layouts?: readonly string[];
+  /** Reports tab (Help printed p. 3 of 5 step 10, printed p. 129 of 187): the assignment the site was published with. */
+  include_reports?: boolean;
+  report_ids?: readonly string[];
   revision: number;
   page_count: number;
   published_by: string;
@@ -91,6 +94,30 @@ export type WebsiteGraphics = {
   tracking: readonly WebsiteLayoutOption[];
 };
 
+/** One report the Reports tab may assign, as the publisher's read answers it.
+ *
+ * ``columns`` is the definition's own order, ``run_id``/``generated_at`` name the stored run the site
+ * publishes and ``stored_row_count`` how many rows that run holds — zero for a report that has never
+ * been run, which is why the tab shows the assignment rather than a table.
+ */
+export type WebsiteReportOption = {
+  report_id: string;
+  name: string;
+  subject: string;
+  columns: readonly { field_id: string; header: string }[];
+  run_id: string;
+  generated_at: string;
+  stored_row_count: number;
+};
+
+/** ``GET /p6/project-websites/reports``: the assignable reports, grouped by Help's report subjects. */
+export type WebsiteReports = {
+  contract_version: string;
+  privilege: string;
+  subjects: readonly WebsiteTopicOption[];
+  reports: readonly WebsiteReportOption[];
+};
+
 export type WebsiteListing = {
   contract_version: string;
   privilege: string;
@@ -101,6 +128,8 @@ export type WebsiteListing = {
   limits: WebsiteLimits;
   /** Absent when the deployment mounts no layout register, which the tab paints as an empty group. */
   graphics?: WebsiteGraphics;
+  /** Absent when the deployment mounts no report store; the Reports tab paints an empty list. */
+  reports?: WebsiteReports;
 };
 export type WebsiteCatalogue = {
   contract_version: string;
@@ -124,6 +153,8 @@ export type WebsiteDraft = {
   include_graphics: boolean;
   activity_layouts: readonly string[];
   tracking_layouts: readonly string[];
+  include_reports: boolean;
+  report_ids: readonly string[];
   auto_launch_preview: boolean;
   overwrite: boolean;
 };
@@ -145,6 +176,8 @@ export const WEBSITE_BLANK_DRAFT: WebsiteDraft = Object.freeze({
   include_graphics: false,
   activity_layouts: Object.freeze([]),
   tracking_layouts: Object.freeze([]),
+  include_reports: false,
+  report_ids: Object.freeze([]),
   auto_launch_preview: false,
   overwrite: false,
 });
@@ -180,6 +213,9 @@ export type WebsiteErrorCode =
   | "INVALID_WEBSITE_INCLUDE_GRAPHICS"
   | "INVALID_WEBSITE_ACTIVITY_LAYOUTS"
   | "INVALID_WEBSITE_TRACKING_LAYOUTS"
+  | "INVALID_WEBSITE_INCLUDE_REPORTS"
+  | "INVALID_WEBSITE_REPORT_IDS"
+  | "WEBSITE_REPORT_NOT_FOUND"
   | "INVALID_WEBSITE_SCHEME_NAME"
   | "INVALID_WEBSITE_SPLASH_TEXT"
   | "INVALID_WEBSITE_COLOR"
@@ -226,6 +262,25 @@ export function websiteGraphicsPath(context: ProjectContext): string {
   return websitesPath(context, "graphics");
 }
 
+/** The Publish body's Reports keys (Help printed p. 3 of 5 step 10: the tab assigns the reports).
+ *
+ * Same rule the Graphics tab got from printed p. 85: assigning a report implies the "Include in project
+ * web site" tick, and clearing the tick drops the assignment rather than sending the combination the
+ * server refuses, so the body can never ask for reports the operator did not include.
+ */
+export function reportsSelection(draft: WebsiteDraft): {
+  include_reports: boolean;
+  report_ids: readonly string[];
+} {
+  if (!draft.include_reports && draft.report_ids.length === 0) return { include_reports: false, report_ids: [] };
+  return { include_reports: true, report_ids: draft.report_ids };
+}
+
+/** ``GET /p6/project-websites/reports`` — the assignable reports, read under the caller's visibility. */
+export function websiteReportsPath(context: ProjectContext): string {
+  return websitesPath(context, "reports");
+}
+
 /** Clearing every Topics checkbox auto-selects General activity information (Help p.3 of 5). */
 export function effectiveWebsiteTopics(selected: readonly string[]): readonly string[] {
   const ordered = WEBSITE_TOPIC_KEYS.filter((key) => selected.includes(key));
@@ -241,6 +296,7 @@ export function websitePublishBody(draft: WebsiteDraft): Record<string, unknown>
     scheme_id: draft.scheme_id.trim() || "default",
     topics: effectiveWebsiteTopics(draft.topics),
     ...graphicsSelection(draft),
+    ...reportsSelection(draft),
     auto_launch_preview: draft.auto_launch_preview,
     overwrite: draft.overwrite,
   };
@@ -253,6 +309,7 @@ export function websiteUpdateBody(draft: WebsiteDraft, revision: number): Record
     scheme_id: draft.scheme_id.trim() || "default",
     topics: effectiveWebsiteTopics(draft.topics),
     ...graphicsSelection(draft),
+    ...reportsSelection(draft),
     auto_launch_preview: draft.auto_launch_preview,
     revision,
   };
@@ -310,6 +367,18 @@ export function websiteRefusalText(locale: string, error: ClientError): string {
     INVALID_WEBSITE_TRACKING_LAYOUTS: [
       "The tracking layouts must be a list of the layouts the Graphics tab shows.",
       "چیدمان‌های رهگیری باید فهرستی از چیدمان‌های نشان‌داده‌شده در زبانهٔ Graphics باشند.",
+    ],
+    INVALID_WEBSITE_INCLUDE_REPORTS: [
+      "Tick Include in project web site on its own, or choose reports while it is ticked.",
+      "یا تنها گزینهٔ «شمول در وب‌سایت پروژه» را بزنید، یا هنگام روشن بودن آن گزارش انتخاب کنید.",
+    ],
+    INVALID_WEBSITE_REPORT_IDS: [
+      "The report ids must be a list of the reports the Reports tab shows.",
+      "شناسهٔ گزارش‌ها باید فهرستی از گزارش‌های نشان‌داده‌شده در زبانهٔ Reports باشند.",
+    ],
+    WEBSITE_REPORT_NOT_FOUND: [
+      "That report is no longer offered to you; reload the dialog and choose from the reports it lists.",
+      "این گزارش دیگر به شما پیشنهاد نمی‌شود؛ پنجره را بازخوانی کنید و از گزارش‌های فهرست‌شده انتخاب کنید.",
     ],
     INVALID_WEBSITE_DIRECTORY: [
       "Enter a short relative directory name (letters, digits, dot, dash, underscore).",
@@ -423,6 +492,9 @@ function parseWebsite(value: unknown): WebsiteSummary | null {
   const include_graphics = value.include_graphics === undefined ? undefined : bool(value.include_graphics);
   const activity_layouts = value.activity_layouts === undefined ? undefined : parseStringList(value.activity_layouts);
   const tracking_layouts = value.tracking_layouts === undefined ? undefined : parseStringList(value.tracking_layouts);
+  /** The Reports assignment travels with the same row through migration step 72, under the same rule. */
+  const include_reports = value.include_reports === undefined ? undefined : bool(value.include_reports);
+  const report_ids = value.report_ids === undefined ? undefined : parseStringList(value.report_ids);
   if (
     website_id === null ||
     directory === null ||
@@ -440,7 +512,9 @@ function parseWebsite(value: unknown): WebsiteSummary | null {
     file_count === null ||
     include_graphics === null ||
     activity_layouts === null ||
-    tracking_layouts === null
+    tracking_layouts === null ||
+    include_reports === null ||
+    report_ids === null
   ) {
     return null;
   }
@@ -457,6 +531,8 @@ function parseWebsite(value: unknown): WebsiteSummary | null {
     ...(include_graphics === undefined ? {} : { include_graphics }),
     ...(activity_layouts === undefined ? {} : { activity_layouts }),
     ...(tracking_layouts === undefined ? {} : { tracking_layouts }),
+    ...(include_reports === undefined ? {} : { include_reports }),
+    ...(report_ids === undefined ? {} : { report_ids }),
     revision,
     page_count,
     published_by,
@@ -528,6 +604,62 @@ function parseLayoutOption(value: unknown): WebsiteLayoutOption | null {
  * empty group; present-but-wrong is refused so the operator is never offered a layout the site could not
  * publish (Help printed p.3 of 5 assigns only what the dialog shows).
  */
+function parseReports(value: unknown): WebsiteReports | null | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (!isRecord(value)) return null;
+  const contract = str(value.contract_version);
+  const privilege = str(value.privilege);
+  const subjects = parseTopics(value.subjects);
+  if (contract === null || privilege === null || subjects === null) return null;
+  if (!Array.isArray(value.reports)) return null;
+  const reports: WebsiteReportOption[] = [];
+  for (const entry of value.reports) {
+    const parsed = parseReportOption(entry);
+    if (parsed === null) return null;
+    reports.push(parsed);
+  }
+  return Object.freeze({ contract_version: contract, privilege, subjects, reports: Object.freeze(reports) });
+}
+
+/** One report the Reports tab may assign, exactly as the publisher's read answers it. */
+function parseReportOption(value: unknown): WebsiteReportOption | null {
+  if (!isRecord(value)) return null;
+  const report_id = str(value.report_id);
+  const name = str(value.name);
+  const subject = str(value.subject);
+  const run_id = str(value.run_id);
+  const generated_at = str(value.generated_at);
+  const stored_row_count = num(value.stored_row_count);
+  if (
+    report_id === null ||
+    name === null ||
+    subject === null ||
+    run_id === null ||
+    generated_at === null ||
+    stored_row_count === null ||
+    !Array.isArray(value.columns)
+  ) {
+    return null;
+  }
+  const columns: { field_id: string; header: string }[] = [];
+  for (const column of value.columns) {
+    if (!isRecord(column)) return null;
+    const field_id = str(column.field_id);
+    const header = str(column.header);
+    if (field_id === null || header === null) return null;
+    columns.push(Object.freeze({ field_id, header }));
+  }
+  return Object.freeze({
+    report_id,
+    name,
+    subject,
+    columns: Object.freeze(columns),
+    run_id,
+    generated_at,
+    stored_row_count,
+  });
+}
+
 function parseGraphics(value: unknown): WebsiteGraphics | null | undefined {
   if (value === undefined || value === null) return undefined;
   if (!isRecord(value)) return null;
@@ -561,6 +693,8 @@ function parseListing(value: unknown): WebsiteListing | null {
   const limits = parseLimits(value.limits);
   const graphics = parseGraphics(value.graphics);
   if (graphics === null) return null;
+  const reports = parseReports(value.reports);
+  if (reports === null) return null;
   if (privilege === null || topics === null || fonts === null || limits === null) return null;
   if (!Array.isArray(value.websites) || !Array.isArray(value.schemes)) return null;
   const websites: WebsiteSummary[] = [];
@@ -584,6 +718,7 @@ function parseListing(value: unknown): WebsiteListing | null {
     fonts,
     limits,
     ...(graphics === undefined ? {} : { graphics }),
+    ...(reports === undefined ? {} : { reports }),
   };
 }
 

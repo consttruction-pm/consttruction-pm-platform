@@ -17,12 +17,14 @@ import {
   effectiveWebsiteTopics,
   listProjectWebsites,
   publishProjectWebsite,
+  reportsSelection,
   saveProjectWebsiteScheme,
   updateProjectWebsite,
   websiteDirectoryProblem,
   websiteFileUrl,
   websiteGraphicsPath,
   websitePublishBody,
+  websiteReportsPath,
   websiteRefusalText,
   websiteSchemeBody,
   websitesPath,
@@ -130,6 +132,8 @@ const draft: WebsiteDraft = {
   include_graphics: false,
   activity_layouts: [],
   tracking_layouts: [],
+  include_reports: false,
+  report_ids: [],
   auto_launch_preview: true,
   overwrite: false,
 };
@@ -179,6 +183,8 @@ test("topic and body builders carry Help's auto-General rule and trimmed fields"
     include_graphics: false,
     activity_layouts: [],
     tracking_layouts: [],
+    include_reports: false,
+    report_ids: [],
     auto_launch_preview: true,
     overwrite: false,
   });
@@ -313,6 +319,8 @@ const ASSIGNED: WebsiteDraft = {
   include_graphics: true,
   activity_layouts: ["act:default"],
   tracking_layouts: ["trk:late"],
+  include_reports: true,
+  report_ids: ["rep-late"],
 };
 
 test("graphicsSelection keeps the tick and the ids in step in both directions", () => {
@@ -386,6 +394,8 @@ test("publish and update bodies always name the three Graphics keys", async () =
     include_graphics: false,
     activity_layouts: [],
     tracking_layouts: [],
+    include_reports: false,
+    report_ids: [],
     auto_launch_preview: true,
     overwrite: false,
   });
@@ -447,6 +457,163 @@ test("a pre-step-71 row parses without the keys and a malformed graphics read is
 
   const brokenRow = fakeTransport({
     get: () => ({ ok: true, data: { ...LISTING, websites: [{ ...SITE, activity_layouts: "act:x" }] } }),
+  });
+  const rowRefused = await listProjectWebsites(brokenRow.transport, context);
+  assert.equal(rowRefused.ok, false);
+  if (!rowRefused.ok) assert.equal(rowRefused.error.code, "WEBSITE_BODY_INVALID");
+});
+
+
+// ------------------------------------------------------------------- Reports tab (PUB-001c)
+
+/** ``GET /p6/project-websites/reports``: the definitions the deployment can offer, with their runs. */
+const REPORTS_READ = {
+  contract_version: PROJECT_WEBSITE_API_VERSION,
+  privilege: WEBSITE_PRIVILEGE,
+  subjects: [
+    { value: "activities", label: "Activities" },
+    { value: "resources", label: "Resources" },
+  ],
+  reports: [
+    {
+      report_id: "rep-late",
+      name: "Late Activities",
+      subject: "activities",
+      columns: [
+        { field_id: "activity_id", header: "Activity ID" },
+        { field_id: "name", header: "Activity Name" },
+      ],
+      run_id: "run-9",
+      generated_at: "2026-12-25T10:00:00+00:00",
+      stored_row_count: 4,
+    },
+    {
+      report_id: "rep-resource",
+      name: "Resource Register",
+      subject: "resources",
+      columns: [{ field_id: "resource_id", header: "Resource ID" }],
+      run_id: "",
+      generated_at: "",
+      stored_row_count: 0,
+    },
+  ],
+};
+
+test("reportsSelection keeps the tick and the ids in step in both directions", () => {
+  // Help printed p.129 of 187 puts the tick and the Report Name list in the same tab, and the server
+  // refuses names without the tick, so the body says "off" with an empty list rather than a half state.
+  assert.deepEqual(reportsSelection(ASSIGNED), { include_reports: true, report_ids: ["rep-late"] });
+  assert.deepEqual(
+    reportsSelection({ ...draft, include_reports: false, report_ids: [] }),
+    { include_reports: false, report_ids: [] },
+  );
+  assert.deepEqual(
+    reportsSelection({ ...draft, include_reports: false, report_ids: ["rep-late"] }),
+    { include_reports: true, report_ids: ["rep-late"] },
+  );
+  assert.deepEqual(
+    reportsSelection({ ...draft, include_reports: true, report_ids: [] }),
+    { include_reports: true, report_ids: [] },
+  );
+});
+
+test("the blank draft asks for no reports and the read lives under the website namespace", () => {
+  assert.equal(WEBSITE_BLANK_DRAFT.include_reports, false);
+  assert.deepEqual([...WEBSITE_BLANK_DRAFT.report_ids], []);
+  assert.equal(websiteReportsPath(context), `${BASE}/reports`);
+});
+
+test("publish and update bodies name the Reports keys beside the Graphics keys", async () => {
+  const posted = fakeTransport({
+    post: () => ({ ok: true, data: { contract_version: PROJECT_WEBSITE_API_VERSION, replaced: false, website: SITE } }),
+  });
+  await publishProjectWebsite(posted.transport, context, ASSIGNED);
+  const body = posted.calls[0]?.body as Record<string, unknown>;
+  assert.equal(body.include_reports, true);
+  assert.deepEqual(body.report_ids, ["rep-late"]);
+  // The two tabs are independent: an assignment on one does not silently switch the other on.
+  assert.equal(body.include_graphics, true);
+
+  const patched = fakeTransport({
+    patch: () => ({ ok: true, data: { contract_version: PROJECT_WEBSITE_API_VERSION, website: { ...SITE, revision: 2 } } }),
+  });
+  await updateProjectWebsite(
+    patched.transport,
+    context,
+    "ws-1",
+    { ...draft, include_reports: true, report_ids: ["rep-resource"] },
+    1,
+  );
+  const patchBody = patched.calls[0]?.body as Record<string, unknown>;
+  assert.deepEqual(patchBody.report_ids, ["rep-resource"]);
+  assert.equal(patchBody.include_reports, true);
+  assert.deepEqual(patchBody.activity_layouts, []);
+
+  const plain = fakeTransport({
+    post: () => ({ ok: true, data: { contract_version: PROJECT_WEBSITE_API_VERSION, replaced: false, website: SITE } }),
+  });
+  await publishProjectWebsite(plain.transport, context, draft);
+  assert.equal(plain.calls[0]?.body && Object.hasOwn(plain.calls[0].body as object, "include_reports"), true);
+});
+
+test("the listing carries the report read, and its absence is a quiet empty tab", async () => {
+  const read = fakeTransport({
+    get: () => ({ ok: true, data: { ...LISTING, reports: REPORTS_READ } }),
+  });
+  const got = await listProjectWebsites(read.transport, context);
+  assert.equal(got.ok, true);
+  if (got.ok) {
+    assert.deepEqual(got.data.reports?.subjects, [
+      { value: "activities", label: "Activities" },
+      { value: "resources", label: "Resources" },
+    ]);
+    assert.deepEqual((got.data.reports?.reports ?? []).map((report) => report.report_id), ["rep-late", "rep-resource"]);
+    assert.equal(got.data.reports?.reports[1]?.run_id, "");
+    assert.deepEqual(got.data.reports?.reports[0]?.columns, [
+      { field_id: "activity_id", header: "Activity ID" },
+      { field_id: "name", header: "Activity Name" },
+    ]);
+  }
+
+  const bare = fakeTransport({ get: () => ({ ok: true, data: LISTING }) });
+  const missing = await listProjectWebsites(bare.transport, context);
+  assert.equal(missing.ok, true);
+  if (missing.ok) assert.equal(missing.data.reports, undefined);
+});
+
+test("the Reports refusals say what to do, in both locales", () => {
+  assert.match(websiteRefusalText("en-US", refusal("WEBSITE_REPORT_NOT_FOUND")), /reload the dialog/);
+  assert.match(websiteRefusalText("fa-IR", refusal("WEBSITE_REPORT_NOT_FOUND")), /بازخوانی/);
+  assert.match(websiteRefusalText("en-US", refusal("INVALID_WEBSITE_INCLUDE_REPORTS")), /Tick Include/);
+  assert.match(websiteRefusalText("en-US", refusal("INVALID_WEBSITE_REPORT_IDS")), /Reports tab/);
+  assert.match(websiteRefusalText("fa-IR", refusal("INVALID_WEBSITE_REPORT_IDS")), /زبانهٔ Reports/);
+});
+
+test("a pre-step-72 row parses without the keys and a malformed reports read is refused", async () => {
+  const legacy = fakeTransport({
+    get: () => ({
+      ok: true,
+      data: { ...LISTING, websites: [{ ...SITE, include_reports: undefined, report_ids: undefined }], reports: undefined },
+    }),
+  });
+  const read = await listProjectWebsites(legacy.transport, context);
+  assert.equal(read.ok, true);
+  if (read.ok) {
+    const row = read.data.websites[0] as unknown as Record<string, unknown>;
+    assert.equal("include_reports" in row, false);
+    assert.equal(row.report_ids, undefined);
+    assert.equal(read.data.reports, undefined);
+  }
+
+  const broken = fakeTransport({
+    get: () => ({ ok: true, data: { ...LISTING, reports: { ...REPORTS_READ, reports: [{ report_id: "rep-x" }] } } }),
+  });
+  const refused = await listProjectWebsites(broken.transport, context);
+  assert.equal(refused.ok, false);
+  if (!refused.ok) assert.equal(refused.error.code, "WEBSITE_BODY_INVALID");
+
+  const brokenRow = fakeTransport({
+    get: () => ({ ok: true, data: { ...LISTING, websites: [{ ...SITE, report_ids: "rep-late" }] } }),
   });
   const rowRefused = await listProjectWebsites(brokenRow.transport, context);
   assert.equal(rowRefused.ok, false);

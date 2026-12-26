@@ -265,7 +265,7 @@ const EXPECT = {
     // dataset list, the importability flag, the tab cardinality (`dataset` and `importable` appear 0 times in
     // docs/reference/help/engineering-v26/pages.txt, and the Admin Preferences dialog is cited only by tab name
     // at :2202, :6839, :8967, :9907) - so the matrix gap row 101b reported stays open, and the paint latency
-    // these legs measured is booked on row 101d. See D-727.
+    // these legs measured is booked on row 101d. See D-729.
     partial: {
       "monitor-thresholds-v26": "github-actions run 51735996078 (line5-browser-witness)",
     },

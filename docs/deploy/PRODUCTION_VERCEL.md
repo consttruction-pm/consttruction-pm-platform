@@ -11928,7 +11928,7 @@ against `12891`, `29395` and `28140` ms for the Viewer - the last three are why 
 through: `4615`, `138`, `4513` and `5115` ms. Exchange strips: `5877`, `8083` and `1819` ms.
 
 **Why this is not a Help parity repair.** Nothing here is decided from a printed page except where
-D-727 says so. Measured over `docs/reference/help/engineering-v26/pages.txt`: `dataset` 0 mentions,
+D-729 says so. Measured over `docs/reference/help/engineering-v26/pages.txt`: `dataset` 0 mentions,
 `importable` 0, `project.members.manage` 0, `project.settings.manage` 0, and ch. 12's Admin Preferences
 dialog names a third tab vocabulary (Data Limits `:6839`, Time Periods `:8967`, Rate Types `:9907`,
 reached by `Alt-A, P` at `:2202`). So the parity gap row 101b reported stays open on the matrix - what

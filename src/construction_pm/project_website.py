@@ -3,19 +3,19 @@ r"""Project Web Site Publisher (PUB-001) — Help v26 Ch.10, printed pp.1-5 of 5
 Help describes a publisher that writes a project plan to a static HTML site:
 
 * "you can publish project plans in HTML format using the Project Web Site Publisher"
-  (G57535-02 Ch.10, printed "Page 1 of 5", `pages.txt:23151`);
+  (G57535-02 Ch.10 "Publishing Project Web sites", printed "Page 1 of 5", `pages.txt:22733`);
 * "You can use the default Web site template, or 'scheme,' to build your project Web site. You can
   customize the existing scheme or create your own, adding or changing graphics, fonts, and colors."
-  (printed p.1 of 5, `pages.txt:23171`);
+  (printed p.1 of 5, `pages.txt:22753-22755`);
 * the Publish procedure walks General (Web Site Name, Web Site Description, Publish Directory, Edit
   Scheme), Topics (activity detail sections; "If you clear all checkboxes, then the General activity
   information option is automatically selected", printed p.3 of 5), Graphics and Reports, then
   Publish with the warning "If the folder you selected contains older Web site files or other files,
   a message warns you that those files will be deleted. Choose Yes to continue or No to cancel."
-  (printed p.3 of 5, `pages.txt:23263`);
+  (printed p.3 of 5, `pages.txt:22843-22845`);
 * Save As replaces a scheme when the existing name is typed, or creates a separate scheme under a new
-  name (printed p.4 of 5, `pages.txt:23327`), and Delete removes the scheme selected in the Scheme
-  field (printed p.5 of 5, `pages.txt:23383`).
+  name (printed p.4 of 5, `pages.txt:22906-22908`), and Delete removes the scheme selected in the
+  Scheme field (printed p.5 of 5, `pages.txt:22958-22962`).
 
 What this module builds in CUBI's deployment shape, and what it discloses as divergence:
 
@@ -33,9 +33,11 @@ What this module builds in CUBI's deployment shape, and what it discloses as div
 * **Navigation.** The published site carries the WBS, Activities (with a page per activity whose
   sections follow the Topics selection), Resources, Roles, Work Products and Documents, Issues and —
   when the Graphics tab is ticked and layouts are assigned — one graphical report page per assigned
-  layout, the navigation Help lists on printed pp.1-2 of 5 plus the Graphics step of printed p.3 of 5
-  (:22839). Activity-code navigation and the Reports tab are not built in this unit; they are recorded
-  as the row's remaining gaps rather than painted as dead controls.
+  layout, and — when the Reports tab is ticked and reports are assigned — one page per assigned report
+  over the latest run the project stored, the navigation Help lists on printed pp.1-2 of 5 plus the
+  Graphics step (:22839) and the Reports step (:22841) of printed p.3 of 5. Activity-code navigation is
+  not built in this unit; it is recorded as the row's remaining gap rather than painted as a dead
+  control.
 * **Permission.** The privilege box already in the project privilege catalogue —
   ``project.publish_project_website``, "Publish Project Web site" (G57530-01 p.71) — governs every
   write; reads need the ordinary project read.
@@ -51,6 +53,12 @@ import uuid
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any, Callable, Iterable, Mapping, Protocol, Sequence
+
+from construction_pm.report_persistence import SUBJECT_LABELS
+
+#: A published site is stored inside its own register row, so a report with a very large run prints its
+#: leading rows and says how many it left out rather than silently truncating the operator's report.
+MAX_REPORT_ROWS_PUBLISHED = 500
 
 P6_PROJECT_WEBSITE_CONTRACT = "p6-project-website.v1"
 WEBSITE_PRIVILEGE = "project.publish_project_website"
@@ -99,6 +107,7 @@ _NOT_FOUND = frozenset(
         "WEBSITE_FILE_NOT_FOUND",
         "WEBSITE_SCHEME_NOT_FOUND",
         "WEBSITE_LAYOUT_NOT_FOUND",
+        "WEBSITE_REPORT_NOT_FOUND",
     }
 )
 _CONFLICT = frozenset(
@@ -119,6 +128,8 @@ PUBLISH_FIELDS = frozenset(
         "include_graphics",
         "activity_layouts",
         "tracking_layouts",
+        "include_reports",
+        "report_ids",
         "auto_launch_preview",
         "overwrite",
     }
@@ -132,6 +143,8 @@ UPDATE_FIELDS = frozenset(
         "include_graphics",
         "activity_layouts",
         "tracking_layouts",
+        "include_reports",
+        "report_ids",
         "auto_launch_preview",
         "revision",
     }
@@ -264,6 +277,20 @@ def _graphics_nav_entry(layouts: Sequence["WebsiteLayout"]) -> str:
     return f'<li><a href="graphics/index.html">Graphics</a> — {len(layouts)} layout(s)</li>'
 
 
+def reports_enabled(value: Any) -> bool:
+    """The Reports tab's "Include in project web site" checkbox (Help printed p.129 of 187, :34716-34718)."""
+
+    return _bool(value, "INVALID_WEBSITE_INCLUDE_REPORTS")
+
+
+def _reports_nav_entry(reports: Sequence["WebsiteReport"]) -> str:
+    """The index's Reports line, present only when a report was actually assigned."""
+
+    if not reports:
+        return ""
+    return f'<li><a href="reports/index.html">Reports</a> — {len(reports)} report(s)</li>'
+
+
 def _revision(value: Any, code: str = "INVALID_WEBSITE_REVISION") -> int:
     if isinstance(value, bool) or not isinstance(value, int) or value < 0:
         raise ProjectWebsiteError(code, {"field": "revision"})
@@ -336,6 +363,8 @@ class PublishedWebsite:
     include_graphics: bool = False
     activity_layouts: tuple[str, ...] = ()
     tracking_layouts: tuple[str, ...] = ()
+    include_reports: bool = False
+    report_ids: tuple[str, ...] = ()
     created_at: str | None = None
     updated_at: str | None = None
     contract_version: str = P6_PROJECT_WEBSITE_CONTRACT
@@ -354,6 +383,8 @@ class PublishedWebsite:
             "include_graphics": self.include_graphics,
             "activity_layouts": list(self.activity_layouts),
             "tracking_layouts": list(self.tracking_layouts),
+            "include_reports": self.include_reports,
+            "report_ids": list(self.report_ids),
             "revision": self.revision,
             "page_count": self.page_count,
             "published_by": self.published_by,
@@ -461,6 +492,42 @@ class WebsiteLayoutSource(Protocol):
     """Resolves the assignable layouts for one request, under the caller's own visibility."""
 
     def __call__(self, context: Any, auth_context: Any) -> WebsiteLayouts: ...
+
+
+@dataclass(frozen=True)
+class WebsiteReport:
+    """One report the Reports tab may assign, with the latest run the project actually stored.
+
+    ``columns`` is the run's own column order as ``(field id, printed header)`` pairs and ``rows`` the
+    stored cells already reduced to display text, so the renderer never reaches into the report
+    register. A report with no stored run carries its definition's columns and no rows: Help assigns
+    the report to the site, not a fabricated result, so the page prints "never run" instead of an
+    empty table that reads as a true zero.
+    """
+
+    report_id: str
+    name: str
+    subject: str
+    columns: tuple[tuple[str, str], ...] = ()
+    rows: tuple[tuple[str, ...], ...] = ()
+    run_id: str = ""
+    generated_at: str = ""
+    generated_by: str = ""
+    stored_row_count: int = 0
+
+
+class WebsiteReportSource(Protocol):
+    """Resolves the assignable reports under the caller's own visibility.
+
+    ``wanted`` names the ids whose stored run the read must carry. ``None`` means every report the
+    caller may list: the tab stamps each entry with its run state, so "never run" has to be the
+    deployment's fact and not an artefact of the read. A publish passes the ids it actually assigns,
+    because reading a stored run is the expensive half of this call.
+    """
+
+    def __call__(
+        self, context: Any, auth_context: Any, wanted: Sequence[str] | None
+    ) -> tuple[WebsiteReport, ...]: ...
 
 
 #: Registry field ids (``p6_field_registry.py``) whose value the published activity snapshot carries.
@@ -813,6 +880,7 @@ def render_project_website(
     published_at: str,
     published_by: str,
     layouts: Sequence[WebsiteLayout] = (),
+    reports: Sequence[WebsiteReport] = (),
 ) -> dict[str, str]:
     """Render the complete static site; returns a mapping of relative path to HTML text."""
 
@@ -830,6 +898,7 @@ def render_project_website(
         f'<li><a href="documents.html">Work Products and Documents</a> — {len(snapshot.documents)} record(s)</li>'
         f'<li><a href="issues.html">Issues</a> — {len(snapshot.issues)} record(s)</li>'
         + _graphics_nav_entry(layouts)
+        + _reports_nav_entry(reports)
         + "</ul>"
     )
     files["index.html"] = _page_shell(
@@ -976,6 +1045,62 @@ def render_project_website(
                     f'<table><thead><tr>{head}</tr></thead><tbody>{rows or "<tr><td>No activities.</td></tr>"}</tbody></table>'
                 ),
             )
+    # Help printed p.3 of 5 step 10 (:22841) and the reports procedure (:22872, step 7 at :22892-22894):
+    # "The reports are added to the project Web site's HTML folder" — one page per assigned report over
+    # the latest run the project stored.
+    if reports:
+        reports_rows = "".join(
+            f'<li><a href="{index}.html">{_esc(report.name)}</a> — '
+            f"{_esc(SUBJECT_LABELS.get(report.subject, report.subject))} report, {len(report.columns)} column(s), "
+            f"{report.stored_row_count} stored row(s)</li>"
+            for index, report in enumerate(reports, start=1)
+        )
+        files["reports/index.html"] = _page_shell(
+            title="Reports",
+            site_name=name,
+            scheme=scheme,
+            body=(
+                "<h2>Reports</h2>"
+                f"<p>Reports assigned to this Web site ({len(reports)}).</p>"
+                f"<ul>{reports_rows}</ul>"
+            ),
+        )
+        for index, report in enumerate(reports, start=1):
+            head = "".join(f"<th>{_esc(header or field_id)}</th>" for field_id, header in report.columns)
+            printed = report.rows[:MAX_REPORT_ROWS_PUBLISHED]
+            body_rows = "".join(
+                "<tr>" + "".join(f"<td>{_esc(cell)}</td>" for cell in row) + "</tr>" for row in printed
+            )
+            if not report.run_id:
+                table = (
+                    f"{_esc(report.name)} has never been run for this project, so there are no rows to "
+                    "publish. Run it in Primavera V26 and publish the site again."
+                )
+            elif not body_rows:
+                table = f"The latest run ({_esc(report.run_id)}) returned no rows."
+            else:
+                table = f'<table><thead><tr>{head}</tr></thead><tbody>{body_rows}</tbody></table>'
+            note = (
+                "never run"
+                if not report.run_id
+                else f"run {_esc(report.run_id)} on {_esc(report.generated_at)} by {_esc(report.generated_by)}"
+            )
+            truncation = (
+                f" — showing the first {len(printed)} of {report.stored_row_count} rows"
+                if len(report.rows) > len(printed)
+                else ""
+            )
+            files[f"reports/{index}.html"] = _page_shell(
+                title=report.name,
+                site_name=name,
+                scheme=scheme,
+                body=(
+                    f"<h2>{_esc(report.name)}</h2>"
+                    f'<p><a href="../index.html">Home</a> · <a href="index.html">All reports</a> — '
+                    f"{_esc(SUBJECT_LABELS.get(report.subject, report.subject))} report, {note}{truncation}.</p>"
+                    f"{table}"
+                ),
+            )
     return files
 
 
@@ -992,11 +1117,13 @@ class ProjectWebsiteService:
         *,
         clock: Callable[[], datetime] | None = None,
         layout_source: WebsiteLayoutSource | None = None,
+        report_source: WebsiteReportSource | None = None,
     ) -> None:
         self._register = register
         self._snapshot_source = snapshot_source
         self._clock = clock
         self._layout_source = layout_source
+        self._report_source = report_source
 
     # -- graphics ---------------------------------------------------------
     def assignable_layouts(self, context: Any, auth_context: Any) -> WebsiteLayouts:
@@ -1066,6 +1193,83 @@ class ProjectWebsiteService:
                 chosen.append(layout)
         return tuple(chosen)
 
+    # -- reports --------------------------------------------------------
+    def assignable_reports(
+        self, context: Any, auth_context: Any, *, wanted: Sequence[str] | None = None
+    ) -> tuple[WebsiteReport, ...]:
+        """The reports the Reports tab may assign; a deployment without a report store has none.
+
+        ``wanted=None`` asks the source for the run state of every listed report, which is what the
+        tab's own read needs to stamp its boxes truthfully; ``_selected_reports`` passes the assigned
+        ids instead, so a republish reads only what it publishes.
+        """
+
+        if self._report_source is None:
+            return ()
+        return self._report_source(context, auth_context, None if wanted is None else tuple(wanted))
+
+    def reports_options(self, context: Any, auth_context: Any) -> dict[str, Any]:
+        # No ``wanted`` here on purpose: the tab stamps every offered report with whether the project has
+        # a stored run for it, so the read that feeds the dialog must answer that too.
+        catalog = self.assignable_reports(context, auth_context)
+        subjects = [
+            {"value": subject, "label": SUBJECT_LABELS[subject]}
+            for subject in SUBJECT_LABELS
+            if any(report.subject == subject for report in catalog)
+        ]
+        subjects.extend(
+            {"value": report.subject, "label": report.subject}
+            for report in catalog
+            if report.subject not in SUBJECT_LABELS and not any(item["value"] == report.subject for item in subjects)
+        )
+        return {
+            "contract_version": P6_PROJECT_WEBSITE_CONTRACT,
+            "privilege": WEBSITE_PRIVILEGE,
+            "subjects": subjects,
+            "reports": [
+                {
+                    "report_id": report.report_id,
+                    "name": report.name,
+                    "subject": report.subject,
+                    "columns": [{"field_id": field_id, "header": header} for field_id, header in report.columns],
+                    "run_id": report.run_id,
+                    "generated_at": report.generated_at,
+                    "stored_row_count": report.stored_row_count,
+                }
+                for report in catalog
+            ],
+        }
+
+    def _selected_reports(
+        self,
+        context: Any,
+        auth_context: Any,
+        *,
+        include: bool,
+        report_ids: Sequence[str],
+    ) -> tuple[WebsiteReport, ...]:
+        """Resolve the assigned ids against the reports this caller may see, in the order given.
+
+        An id outside the list is refused: Help's dialog can only assign a report it showed, so a
+        stale id would publish a page nobody selected.
+        """
+
+        if not include:
+            if report_ids:
+                raise ProjectWebsiteError(
+                    "INVALID_WEBSITE_INCLUDE_REPORTS", {"reason": "reports_without_include"}
+                )
+            return ()
+        catalog = self.assignable_reports(context, auth_context, wanted=report_ids)
+        known = {report.report_id: report for report in catalog}
+        chosen: list[WebsiteReport] = []
+        for report_id in report_ids:
+            report = known.get(report_id)
+            if report is None:
+                raise ProjectWebsiteError("WEBSITE_REPORT_NOT_FOUND", {"report_id": report_id})
+            chosen.append(report)
+        return tuple(chosen)
+
     # -- schemes ----------------------------------------------------------
     def ensure_default_scheme(self, tenant_id: str) -> WebsiteScheme:
         current = self._register.get_scheme(tenant_id, DEFAULT_SCHEME_ID)
@@ -1084,6 +1288,9 @@ class ProjectWebsiteService:
             "privilege": WEBSITE_PRIVILEGE,
             "topics": [{"value": key, "label": label} for key, label in WEBSITE_TOPICS],
             "graphics_families": list(GRAPHICS_FAMILIES),
+            "report_subjects": [
+                {"value": subject, "label": label} for subject, label in SUBJECT_LABELS.items()
+            ],
             "fonts": list(WEBSITE_SCHEME_FONTS),
             "schemes": [scheme.as_dict() for scheme in schemes],
             "limits": {
@@ -1201,6 +1408,8 @@ class ProjectWebsiteService:
         include_graphics = graphics_enabled(payload.get("include_graphics"))
         activity_layouts = normalize_layout_selection(payload.get("activity_layouts"), field="activity_layouts")
         tracking_layouts = normalize_layout_selection(payload.get("tracking_layouts"), field="tracking_layouts")
+        include_reports = reports_enabled(payload.get("include_reports"))
+        report_ids = normalize_layout_selection(payload.get("report_ids"), field="report_ids")
         scheme_id = payload.get("scheme_id") or DEFAULT_SCHEME_ID
         if not isinstance(scheme_id, str):
             raise ProjectWebsiteError("WEBSITE_FIELD_UNKNOWN", {"field": "scheme_id"})
@@ -1224,6 +1433,12 @@ class ProjectWebsiteService:
             activity_layouts=activity_layouts,
             tracking_layouts=tracking_layouts,
         )
+        selected_reports = self._selected_reports(
+            context,
+            auth_context,
+            include=include_reports,
+            report_ids=report_ids,
+        )
         files = render_project_website(
             snapshot,
             name=name,
@@ -1233,6 +1448,7 @@ class ProjectWebsiteService:
             published_at=now,
             published_by=actor_id,
             layouts=layouts,
+            reports=selected_reports,
         )
         if existing is not None:
             website = PublishedWebsite(
@@ -1249,6 +1465,8 @@ class ProjectWebsiteService:
                 include_graphics=include_graphics,
                 activity_layouts=activity_layouts,
                 tracking_layouts=tracking_layouts,
+                include_reports=include_reports,
+                report_ids=report_ids,
                 revision=existing.revision + 1,
                 page_count=len(files),
                 files=files,
@@ -1273,6 +1491,8 @@ class ProjectWebsiteService:
             include_graphics=include_graphics,
             activity_layouts=activity_layouts,
             tracking_layouts=tracking_layouts,
+            include_reports=include_reports,
+            report_ids=report_ids,
             revision=1,
             page_count=len(files),
             files=files,
@@ -1344,6 +1564,19 @@ class ProjectWebsiteService:
             if "tracking_layouts" in changes
             else existing.tracking_layouts
         )
+        include_reports = (
+            reports_enabled(changes["include_reports"])
+            if "include_reports" in changes
+            else existing.include_reports
+        )
+        dropping_reports = "include_reports" in changes and not include_reports
+        report_ids = (
+            ()
+            if dropping_reports
+            else normalize_layout_selection(changes["report_ids"], field="report_ids")
+            if "report_ids" in changes
+            else existing.report_ids
+        )
         auto_launch = (
             _bool(changes["auto_launch_preview"], "INVALID_WEBSITE_AUTO_LAUNCH")
             if "auto_launch_preview" in changes
@@ -1367,6 +1600,12 @@ class ProjectWebsiteService:
             activity_layouts=activity_layouts,
             tracking_layouts=tracking_layouts,
         )
+        selected_reports = self._selected_reports(
+            context,
+            auth_context,
+            include=include_reports,
+            report_ids=report_ids,
+        )
         files = render_project_website(
             snapshot,
             name=name,
@@ -1376,6 +1615,7 @@ class ProjectWebsiteService:
             published_at=now,
             published_by=actor_id,
             layouts=layouts,
+            reports=selected_reports,
         )
         updated = PublishedWebsite(
             tenant_id=existing.tenant_id,
@@ -1391,6 +1631,8 @@ class ProjectWebsiteService:
             include_graphics=include_graphics,
             activity_layouts=activity_layouts,
             tracking_layouts=tracking_layouts,
+            include_reports=include_reports,
+            report_ids=report_ids,
             revision=existing.revision + 1,
             page_count=len(files),
             files=files,
@@ -1459,6 +1701,7 @@ __all__ = [
     "WebsiteWbs",
     "default_scheme",
     "graphics_enabled",
+    "reports_enabled",
     "normalize_layout_selection",
     "normalize_topics",
     "render_project_website",
