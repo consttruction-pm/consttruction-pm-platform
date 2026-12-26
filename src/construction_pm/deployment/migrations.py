@@ -1971,6 +1971,37 @@ def _initialize_website_graphics_columns(connection: Any) -> None:
         connection.execute(f"ALTER TABLE p6_project_website ADD COLUMN {column} {default}")
 
 
+def _initialize_website_report_columns(connection: Any) -> None:
+    """Give the publication row the Reports tab of Tools ▸ Publish ▸ Project Web Site.
+
+    G57535-02 ch. 10 printed p. 3 of 5 continues the publication procedure one step past Graphics —
+    "Click the Reports tab and specify which reports to include in the Web site" — and its steps
+    11-14 (:22874-22880) mark the same checkbox and then assign report names, and ch. 14 printed
+    p. 129 of 187 (:34716-34718) documents the two controls as "Include in project web site: Mark to
+    include reports on the project Web site." and "Report Name: Specify the reports you want to
+    include on the project Web site." Two columns, additive and idempotent, in the shape step 71
+    established: read ``information_schema.columns`` and skip what exists, because a fresh deployment
+    creates ``p6_project_website`` from ``_SITE_DDL`` — which already carries them — and an ALTER that
+    raises inside the caller's transaction would abort the rest of the bootstrap.
+    """
+
+    columns = {
+        str(row[0])
+        for row in connection.execute(
+            "SELECT column_name FROM information_schema.columns "
+            "WHERE table_schema = current_schema() AND table_name = 'p6_project_website'"
+        ).fetchall()
+    }
+    for column, default in (
+        ("include_reports", "INTEGER NOT NULL DEFAULT 0"),
+        ("report_ids_json", "TEXT NOT NULL DEFAULT '[]'"),
+    ):
+        if column in columns:
+            continue
+        connection.execute(f"ALTER TABLE p6_project_website ADD COLUMN {column} {default}")
+
+
+
 def _initialize_status_update_register(connection: Any) -> None:
     """Give a deployed database the register ``Tools > Approvals > Status Updates`` writes to.
 
@@ -2305,6 +2336,12 @@ PRODUCTION_STEPS: tuple[MigrationStep, ...] = (
         "project-website-graphics-columns",
         1,
         _initialize_website_graphics_columns,
+    ),
+    MigrationStep(
+        72,
+        "project-website-report-columns",
+        1,
+        _initialize_website_report_columns,
     ),
 )
 

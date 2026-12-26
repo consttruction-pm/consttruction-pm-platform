@@ -160,6 +160,7 @@ def test_a_database_recorded_through_the_currencies_step_applies_the_registers()
         69,
         70,
         71,
+        72,
     ]
     assert report.drift is None, report.drift
     assert sorted(report.already_applied) == list(range(1, 35))
