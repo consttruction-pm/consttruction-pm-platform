@@ -1,6 +1,6 @@
 """Do the line cites this unit's two ledger cells survived the merge that moved the code under them?
 
-The acceptance row and D-727 are built out of `path:line` legs - `workspace-dialogs.ts:3412-3440`,
+The acceptance row and D-729 are built out of `path:line` legs - `workspace-dialogs.ts:3412-3440`,
 `project_lifecycle_routes.py:11079-11090`, `help-icon-first-run.mjs:248` and some ninety more - and the standing
 rule is that a change which moves code re-pins its own citations. The merge of origin/main (PUB-001b, the visual
 identity install, HS-027's row-101b booking) edited `apps/web/src/main.ts`, `workspace-dialogs.ts`,
@@ -50,9 +50,9 @@ def cell_texts():
     row = next(l for l in md.split("\n") if l.startswith("| 2026-12-26 | ADM-004p ("))
     cells = {"matrix cell 3": row.split("|")[3], "matrix cell 4": row.split("|")[4]}
     reg = (REPO / REG).read_bytes().decode("utf-8").replace("\r\n", "\n").split("\n")
-    a = next(n for n, l in enumerate(reg) if l.startswith("### D-727 "))
+    a = next(n for n, l in enumerate(reg) if l.startswith("### D-729 "))
     b = next((n for n in range(a + 1, len(reg)) if reg[n].startswith("### D-")), len(reg))
-    cells["D-727 entry"] = "\n".join(reg[a:b])
+    cells["D-729 entry"] = "\n".join(reg[a:b])
     return cells
 
 

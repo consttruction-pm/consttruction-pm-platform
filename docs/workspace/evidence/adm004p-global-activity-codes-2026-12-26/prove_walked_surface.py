@@ -21,7 +21,7 @@ import sys
 sys.stdout.reconfigure(encoding="utf-8")
 
 REPO = r"D:/CUBI/Documents/GitHub/cubi-line1-pub001"
-WITNESSED_HEAD = "a6a42c6d453d080771d5682686ec031a0ecdaf88"   # run 51903491645's own gitHead/testedCodeSha
+WITNESSED_HEAD = "c238ea4435dc7e1e94aad973d25dfb876fd2d777"   # run 51933002275's own gitHead/testedCodeSha
 # Re-pinned from 6bc586e7ea0a6999d65361f0a3eeba4b8b054761 (run 51889147029) by rebook_merged_witness.py: main landed
 # commits that edited files inside this read set while the gate was running, so that walk's certificate went stale
 # against the landed tree and a fifth dispatch booted the merge commit instead.
