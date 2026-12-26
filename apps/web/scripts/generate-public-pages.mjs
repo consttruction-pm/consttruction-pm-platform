@@ -227,13 +227,14 @@ ${renderOgAlternates(page.id, locale.code)}
 <meta name="robots" content="index,follow">
 <meta name="theme-color" content="#081A2F">
 <link rel="stylesheet" href="${relFile(fromDir, "/styles.css")}">
+<link rel="stylesheet" href="${relFile(fromDir, "/cubi-identity-visual.css")}">
 <link rel="icon" href="${relFile(fromDir, "/cubi-platform-logo-primary.svg")}" type="image/svg+xml">
 ${renderStructuredData(page, locale, routeUrl)}
 </head>
 <body class="cubi-public-page">
-<header class="cubi-public-header"><a href="${homeHref}" aria-label="${esc(locale.nav.home)}"><img src="${relFile(fromDir, "/cubi-platform-logo-primary.svg")}" alt="CUBI Platform" width="132" height="48"></a>${renderNav(locale, page.id, fromDir)}${renderLanguageSwitch(locale, page.id, fromDir)}</header>
+<header class="cubi-public-header"><a href="${homeHref}" aria-label="${esc(locale.nav.home)}"><span class="cubi-brand-logo" style="--cubi-brand-h:44px"><img class="cubi-brand-lockup" src="${relFile(fromDir, "/cubi-logo-lockup-light.png")}" alt="CUBI Platform" width="486" height="210"><img class="cubi-brand-mark" src="${relFile(fromDir, "/cubi-logo-mark-dark.png")}" alt="" width="192" height="192"><span class="cubi-brand-word">CUBI Platform</span></span></a>${renderNav(locale, page.id, fromDir)}${renderLanguageSwitch(locale, page.id, fromDir)}</header>
 <main>
-<section class="cubi-public-hero"><p class="eyebrow">${esc(page.eyebrow)}</p><h1>${esc(page.h1)}</h1><p>${esc(page.lead)}</p></section>
+<section class="cubi-public-hero cubi-texture-host is-on-dark"><p class="eyebrow">${esc(page.eyebrow)}</p><h1>${esc(page.h1)}</h1><p>${esc(page.lead)}</p></section>
 <section class="cubi-public-content">${renderSections(page)}
 ${renderCta(locale, page, fromDir)}</section>
 </main>

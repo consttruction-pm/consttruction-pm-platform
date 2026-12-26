@@ -217,11 +217,26 @@ test("approved primary logo preserves the canonical vector mark or the exact sup
     "logo must preserve either the approved embedded original artwork or the registered vector lockup");
 });
 
-test("homepage header, dashboard and footer use the canonical logo asset only", () => {
-  assert.equal((landing.match(/\$\{cubiPlatformLogoUrl\(\)\}/g) ?? []).length, 3);
+test("homepage header, dashboard and footer resolve the brand through the shared asset module only", () => {
+  // Pre-fix shape, kept as a named control: the hero dashboard illustration
+  // still renders the canonical SVG mark through the shared resolver.
+  assert.equal((landing.match(/\$\{cubiPlatformLogoUrl\(\)\}/g) ?? []).length, 1);
+  // Header and footer render the shared theme-aware brand component, which is
+  // the same component the public-page generator emits.
+  assert.equal((landing.match(/\$\{cubiBrandLogoMarkup\(/g) ?? []).length, 2);
+  assert.match(landing, /cubi-exact-brand[^>]*>[\s\S]*?cubiBrandLogoMarkup\(/);
+  assert.match(landing, /cubi-footer-brand[^>]*>[\s\S]*?cubiBrandLogoMarkup\(/);
+  // The footer paints navy in every theme, so it declares its surface through the
+  // shared component; the white header must not, or the light lockup would vanish.
+  assert.match(landing, /cubiBrandLogoMarkup\(\{ alt: c\.brandAlt, height: 45, onDark: true \}\)/);
+  assert.doesNotMatch(landing, /cubiBrandLogoMarkup\(\{ alt: c\.brandAlt, height: 60, onDark/);
+  const environments = readFileSync(join(root, "public/environments/index.html"), "utf8");
+  assert.match(environments, /class="cubi-brand-logo is-on-dark"/,
+    "the environment chooser is navy by construction, so its brand declares the dark surface");
+  // Refusal leg: no page may hardcode a brand asset path; every brand image is
+  // resolved by the shared module so nested routes keep working.
   assert.equal((landing.match(/src="\.\/cubi-platform-logo-primary\.svg"/g) ?? []).length, 0);
-  assert.match(landing, /cubi-exact-brand[^>]*>[\s\S]*?cubiPlatformLogoUrl\(\)/);
-  assert.match(landing, /cubi-footer-brand[^>]*>[\s\S]*?cubiPlatformLogoUrl\(\)/);
+  assert.doesNotMatch(landing, /src="[^"]*cubi-logo-(lockup-light|mark-dark)\.png"/);
   assert.doesNotMatch(landing, /cubi-footer-social[^>]*>[\s\S]*?<span[^>]*>CUBI<\/span>/);
 });
 
@@ -245,6 +260,47 @@ test("homepage messaging covers oil and gas, EPC and the ten locale launch set w
   assert.ok(landing.includes('Object.freeze(["en", "fa", "de", "fr", "ru", "tr", "ja", "ko", "zh", "ar"])'));
 });
 
+
+test("specialised banners are placed only beside the copy they illustrate", () => {
+  // Technology section carries the AI/infrastructure banner through the shared
+  // figure builder, so the URL still resolves on nested and Pages routes.
+  assert.match(landing, /<section class="cubi-exact-tech cubi-texture-host" id="technology"/);
+  assert.match(landing, /\$\{cubiBannerFigureMarkup\("ai-tech", \{ className: "cubi-tech-banner" \}\)\}/);
+  assert.match(landing, /<section class="cubi-exact-cta cubi-texture-host is-on-dark" id="resources">/);
+  // Refusal leg: no page hardcodes a banner path; the shared module resolves it.
+  assert.doesNotMatch(landing, /src="[^"]*cubi-banner-[a-z-]*\.webp"/);
+  const environments = readFileSync(join(root, "public/environments/index.html"), "utf8");
+  assert.ok(
+    environments.includes('<img src="../cubi-banner-enterprise.webp" alt="" width="960" height="768" loading="lazy" decoding="async">'),
+    "the Enterprise card carries the approved environment banner with its own intrinsic size",
+  );
+  // One placement on that page: Engineering and the shared workspace card stay text-only.
+  const cards = environments.split('<section class="cp-env-card');
+  assert.equal(cards.length, 4, "the environments page keeps its three workspace cards");
+  assert.equal(cards.filter((card) => card.includes("cubi-banner-enterprise.webp")).length, 1);
+  assert.ok(cards[2].includes("cubi-banner-enterprise.webp"), "the banner belongs to the Enterprise card");
+  assert.ok(!cards[1].includes("cubi-banner-") && !cards[3].includes("cubi-banner-"));
+  // Every public marketing hero, generated or hand-written, carries the one
+  // shared texture host so the identity band is installed from a single source.
+  for (const file of ["public/de/features/index.html", "public/about/index.html", "public/fa/platform/index.html"]) {
+    assert.match(
+      readFileSync(join(root, file), "utf8"),
+      /<section class="cubi-public-hero cubi-texture-host is-on-dark">/,
+      `${file} should carry the shared identity texture host`,
+    );
+  }
+});
+
+test("the installed identity layer stays out of the Engineering and work-environment shells", () => {
+  for (const file of ["app.html", "identity.html", "enterprise.html", "ai-workbench.html", "src/main.ts", "styles.css"]) {
+    const text = readFileSync(join(root, file), "utf8");
+    for (const token of [
+      "cubi-banner-", "cubi-texture-marble", "cubi-logo-lockup-light", "cubi-logo-mark-dark", "cubi-identity-visual.css",
+    ]) {
+      assert.ok(!text.includes(token), `${file} must stay free of ${token}: the identity installation is out of its scope`);
+    }
+  }
+});
 
 test("About Us is a first-class bilingual public route with approved founder facts and assistant integration", () => {
   const english = readFileSync(join(root, "public/about/index.html"), "utf8");
