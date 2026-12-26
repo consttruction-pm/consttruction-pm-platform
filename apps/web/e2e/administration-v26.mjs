@@ -73,6 +73,9 @@ const consoleErrors = [];
 const apiFailures = [];
 const scenarios = [];
 const screenshots = [];
+const tabSettle = [];
+const windowSettle = [];
+let lastPersona = "none";
 
 function log(message) {
   process.stdout.write(`${message}\n`);
@@ -195,13 +198,24 @@ async function openMenu(page, key, selector, label) {
 
 async function openAdministration(page) {
   await openMenu(page, "administration", "[data-administration-page] .cp-register-toolbar", "administration panel");
+  // Measured, not assumed: a probe leg on the served Viewer found the panel node and its toolbar
+  // present, `/preferences`, `/permission-matrix`, `/dictionaries` and `/history` all answering 200,
+  // and still zero `[data-admin-tab]` children for eleven seconds before the nineteen buttons
+  // appeared. The window paints its tab strip after its reads, so waiting for it on preview-e2e.mjs
+  // :5291's default 20000 ms was a race, and that race is what this harness's red leg called
+  // WAIT_TIMEOUT. The budget is stated here and every settle is timed into the artifact, so the next
+  // slow leg produces a number to book rather than a timeout to argue about.
+  const startedAt = Date.now();
   await page.waitFor(
     `(() => {
       const page = document.querySelector("[data-administration-page]");
       return Boolean(page) && Boolean(page.querySelector("[data-admin-tab]"));
     })()`,
     "administration tabs settled",
+    60000,
   );
+  tabSettle.push({ persona: lastPersona, ms: Date.now() - startedAt });
+  log(`Tab strip settled for ${lastPersona} in ${Date.now() - startedAt} ms`);
   await sleep(400);
 }
 
@@ -212,6 +226,35 @@ async function openTab(page, tab) {
     `administration ${tab} tab`,
   );
   await sleep(300);
+}
+
+/* Every DOM read of this window goes through the settle below, because the product itself says the
+   window can be blank: the shell rebuilds the administration host on every workspace render, and
+   workspace-administration.ts:7495-7499 records that "for the length of that read the document holds no
+   [data-admin-body] at all", the loading branch at :7501-7503 painting a toolbar and a status line only.
+   Saving the preferences row queues exactly such a render - main.ts:8399's onPreferencesSaved drops the
+   shell's cached reads and re-issues them, and when they land the window remounts. That is how scenario 02
+   came to read "saved facts null" two seconds after its own save notice on the leg that measured a 13667 ms
+   first paint: the notice was real, the row was stored, and the form was simply not painted yet. So the
+   read waits for the window's loaded state (strip plus body, which only the loaded branch paints), and every
+   read that had to wait is timed into the artifact as windowSettle. */
+async function readState(page, stage) {
+  const startedAt = Date.now();
+  await page.waitFor(
+    `(() => {
+      const page = document.querySelector("[data-administration-page]");
+      return Boolean(page?.querySelector("[data-admin-tab]")) &&
+        Boolean(page?.querySelector("[data-admin-body]"));
+    })()`,
+    `administration window painted for ${stage}`,
+    60000,
+  );
+  const ms = Date.now() - startedAt;
+  if (ms > 100) {
+    windowSettle.push({ stage, ms });
+    log(`Window repaint settled before ${stage} in ${ms} ms`);
+  }
+  return page.evaluate(pageState);
 }
 
 function adminUrl(suffix = "") {
@@ -234,6 +277,7 @@ async function api(page, method, path, body, headers = {}) {
 }
 
 async function loginAs(page, label) {
+  lastPersona = label;
   await page.navigate(`${baseUrl}/preview/login?next=%2Fapp%3Fview%3Dlive`, null, "login");
   const hasPersonas = await page.evaluate('Boolean(document.querySelector(".persona"))');
   if (!hasPersonas) {
@@ -330,6 +374,8 @@ async function main() {
     periodId,
     scenarios,
     screenshots,
+    tabSettle,
+    windowSettle,
     exceptions,
     consoleErrors,
     apiFailures,
@@ -341,12 +387,31 @@ async function main() {
     await loginAs(page, "Project administrator");
     await openAdministration(page);
 
-    await scenario("01", "ترجیحات پیش‌فرض، چهار زبانه و ماتریس مشتق‌شده از سیاست مرجع خوانده می‌شود", async () => {
-      const state = await page.evaluate(pageState);
+    await scenario("01", "ترجیحات پیش‌فرض، زبانه‌های پنجره مدیریت و ماتریس مشتق‌شده از سیاست مرجع خوانده می‌شود", async () => {
+      const state = await readState(page, "01 defaults");
       assert(state.activeMenu === "administration", `active menu is ${state.activeMenu}`);
       assert(state.heading === "Administration", `heading is ${state.heading}`);
-      assert(state.tabs.length === 4, `tabs ${JSON.stringify(state.tabs)}`);
-      assert(state.tabs.map((tab) => tab.key).join(",") === "preferences,dictionaries,matrix,periods", `tab order ${JSON.stringify(state.tabs)}`);
+      /* The window paints the tab set main.ts keeps in ADMIN_TAB_KEYS
+         (apps/web/src/main.ts:916-943): the four this harness walks, plus the organization row and the
+         chapter-12 dialogs later units bound to the same window, in that file's order. Asserting four
+         keys exactly was a snapshot of 2026-12-03 and it is the same count-drift shape row 101b booked:
+         the row went red when application-preferences, industry, data-limits, id-lengths, time-periods,
+         exception-sites, categories, currencies, udfs, users, security, calendars, consent and audit
+         joined the window, not when anything broke. What the scenario actually depends on is that its
+         own tabs are reachable in the window's own order, that the window opens on Preferences, and that
+         the set is a labelled set - so those are asserted, with the measured nineteen kept as a floor so
+         a truncated window cannot satisfy them. */
+      const walkedTabs = ["preferences", "dictionaries", "matrix", "periods"];
+      const servedKeys = state.tabs.map((tab) => tab.key);
+      assert(state.tabs.length >= 19, `tab floor 19, measured ${state.tabs.length}`);
+      assert(new Set(servedKeys).size === servedKeys.length, `duplicate tab keys ${JSON.stringify(servedKeys)}`);
+      assert(state.tabs.every((tab) => typeof tab.label === "string" && tab.label.length > 0),
+        `unlabelled tab ${JSON.stringify(state.tabs.map((tab) => [tab.key, tab.label]))}`);
+      assert(walkedTabs.every((key) => servedKeys.includes(key)),
+        `tabs missing ${walkedTabs.filter((key) => !servedKeys.includes(key)).join(",")}`);
+      assert(servedKeys.filter((key) => walkedTabs.includes(key)).join(",") === walkedTabs.join(","),
+        `walked tab order ${servedKeys.filter((key) => walkedTabs.includes(key)).join(",")}`);
+      assert(servedKeys[0] === "preferences", `initial tab ${servedKeys[0]}`);
       assert(state.tabs[0].selected === "true", "preferences is not the initial tab");
       assert(state.preferences?.currency === "USD" && state.preferences?.unit === "day", `defaults ${JSON.stringify(state.preferences)}`);
       assert(state.preferences?.dateDisplay === "gregorian" && state.preferences?.decimals === "2" && state.preferences?.fiscalMonth === "1", `default facts ${JSON.stringify(state.preferences)}`);
@@ -355,10 +420,28 @@ async function main() {
 
       const matrix = await api(page, "GET", adminUrl("/permission-matrix"));
       assert(matrix.status === 200 && matrix.body.contract_version === "p6-administration-api.v1", `matrix ${JSON.stringify(matrix)}`);
-      assert(matrix.body.permissions.length === CANONICAL_PERMISSIONS.length
-          && CANONICAL_PERMISSIONS.every((id) => matrix.body.permissions.includes(id)),
-        `permissions ${matrix.body.permissions.length}: missing ${
-          CANONICAL_PERMISSIONS.filter((id) => !matrix.body.permissions.includes(id)).join(",") || "none"}`);
+      /* The permission list is the server's own enum read back: permission_matrix() sorts
+         every Permission value (src/construction_pm/administration_api.py:360-362 over
+         src/construction_pm/application/authorization.py:25-54), so the set grows whenever a
+         grant ships. This file's hand-copied CANONICAL_PERMISSIONS lists nineteen and the
+         window serves twenty-one - project.members.manage and project.settings.manage
+         (authorization.py:34-35) arrived after the snapshot - which is the same count-drift
+         shape as the tab pin above. What the scenario leans on is that every capability its
+         role assertions read is offered, that the list is a sorted set, and that no role is
+         granted something outside it; the three role names stay an equality because
+         default_role_permissions() ships exactly viewer, planner and project_admin
+         (authorization.py:524-534), which the architecture comment calls a closed set. */
+      const servedPermissions = matrix.body.permissions;
+      assert(servedPermissions.length >= CANONICAL_PERMISSIONS.length,
+        `matrix floor ${CANONICAL_PERMISSIONS.length} permissions, measured ${servedPermissions.length}`);
+      assert(new Set(servedPermissions).size === servedPermissions.length,
+        `matrix repeats a permission: ${servedPermissions.join(",")}`);
+      assert(servedPermissions.join(",") === [...servedPermissions].sort().join(","),
+        `matrix is not the sorted set the route builds: ${servedPermissions.join(",")}`);
+      assert(CANONICAL_PERMISSIONS.every((id) => servedPermissions.includes(id)),
+        `permissions missing ${CANONICAL_PERMISSIONS.filter((id) => !servedPermissions.includes(id)).join(",")}`);
+      assert(matrix.body.roles.every((role) => role.permissions.every((id) => servedPermissions.includes(id))),
+        `role grants outside the matrix ${JSON.stringify(matrix.body.roles.map((role) => [role.role, role.permissions.filter((id) => !servedPermissions.includes(id))]))}`);
       assert(matrix.body.roles.map((role) => role.role).join(",") === "planner,project_admin,viewer", `roles ${JSON.stringify(matrix.body.roles)}`);
       const adminRole = matrix.body.roles.find((role) => role.role === "project_admin");
       const viewerRole = matrix.body.roles.find((role) => role.role === "viewer");
@@ -371,7 +454,7 @@ async function main() {
 
     await scenario("02", "ذخیرهٔ ترجیحات با نسخه محافظت می‌شود و درخواست کهنه ۴۰۹ می‌گیرد", async () => {
       await submitPreferences(page, { currency: "EUR", unit: "hour", dateDisplay: "jalali", decimals: 3, fiscalMonth: 4 });
-      const state = await page.evaluate(pageState);
+      const state = await readState(page, "02 saved row");
       assert(state.preferences?.currency === "EUR" && state.preferences?.unit === "hour", `saved facts ${JSON.stringify(state.preferences)}`);
       assert((state.preferences?.meta ?? "").includes("Revision 1"), `saved revision ${state.preferences?.meta}`);
 
@@ -396,7 +479,7 @@ async function main() {
       await openTab(page, "dictionaries");
       await page.click('[data-admin-action="new-dict"]');
       await submitDictionary(page, { code: "cost_category", entry: categoryEntry, label: "E2E Civil Works", sequence: 25 });
-      const state = await page.evaluate(pageState);
+      const state = await readState(page, "03 dictionary entry");
       const row = state.dictionary?.entries.find((entry) => entry.entry === categoryEntry);
       assert(row, `created entry is missing: ${JSON.stringify(state.dictionary?.entries)}`);
       assert(row.text.includes("E2E Civil Works") && row.text.includes("cost_category"), `created row ${row.text}`);
@@ -501,7 +584,7 @@ async function main() {
     await scenario("07", "بازبین فقط می‌خواند و نوشتن مستقیم ۴۰۳ می‌گیرد", async () => {
       await loginAs(page, "Viewer");
       await openAdministration(page);
-      const state = await page.evaluate(pageState);
+      const state = await readState(page, "07 viewer read-only");
       assert(state.preferences?.disabled === true, "viewer preference inputs are editable");
       assert(state.preferences?.save === false, "viewer receives a preference save control");
 
@@ -526,10 +609,19 @@ async function main() {
       assert(deniedDelete.status === 403 && deniedDelete.body.code === "ADMIN_PERMISSION_DENIED", `viewer delete ${JSON.stringify(deniedDelete)}`);
 
       await openTab(page, "matrix");
-      const matrix = await page.evaluate(pageState);
-      assert(matrix.matrix?.permissions.length === CANONICAL_PERMISSIONS.length
-          && CANONICAL_PERMISSIONS.every((id) => matrix.matrix.permissions.includes(id)),
-        `viewer matrix rows ${matrix.matrix?.permissions.length}`);
+      const matrix = await readState(page, "07 rendered matrix");
+      /* The rendered grid is the same count-drift shape scenario 01's API reply carried: an equality
+         against this file's typed nineteen cannot survive a Permission value shipping, and the route
+         builds its list from the enum (administration_api.py:360-362). The viewer's matrix is
+         asserted as what the scenario guards - every capability the refusal walk reads is a column,
+         the columns are a set, and the grid is not truncated - rather than as a frozen count. */
+      const renderedPermissions = matrix.matrix?.permissions ?? [];
+      assert(renderedPermissions.length >= CANONICAL_PERMISSIONS.length,
+        `viewer matrix rows ${renderedPermissions.length}, floor ${CANONICAL_PERMISSIONS.length}`);
+      assert(new Set(renderedPermissions).size === renderedPermissions.length,
+        `viewer matrix repeats a permission: ${renderedPermissions.join(",")}`);
+      assert(CANONICAL_PERMISSIONS.every((id) => renderedPermissions.includes(id)),
+        `viewer matrix missing ${CANONICAL_PERMISSIONS.filter((id) => !renderedPermissions.includes(id)).join(",")}`);
       assert(matrix.matrix?.viewerProjectWrite === "—", `viewer project.write grant ${matrix.matrix?.viewerProjectWrite}`);
       await capture(page, "07-viewer-read-only");
       return { preferenceStatus: deniedPreferences.status, createStatus: deniedCreate.status, deleteStatus: deniedDelete.status };
@@ -556,13 +648,39 @@ async function main() {
       await page.cdp.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false });
       await setLanguage(page, "fa");
       await openAdministration(page);
-      const state = await page.evaluate(pageState);
+      const state = await readState(page, "09 persian window");
       assert(state.direction === "rtl", `direction ${state.direction}`);
       assert(state.heading === "مدیریت", `Persian heading ${state.heading}`);
-      assert(state.tabs.map((tab) => tab.label).join(",") === "ترجیحات,فهرست‌ها,ماتریس دسترسی,دوره‌های مالی", `Persian tabs ${JSON.stringify(state.tabs.map((tab) => tab.label))}`);
-      assert(!/oracle|primavera|\bp6\b/i.test(state.bodyText), "administration surface leaks third-party branding");
+      /* Nineteen tabs render in Persian now, so this asserts what the scenario guards - the walked tabs
+         carry their Persian labels and nothing renders untranslated - instead of an equality over the
+         whole list, which is the same 2026-12-03 snapshot scenario 01 carried. */
+      const walkedLabels = ["ترجیحات", "فهرست‌ها", "ماتریس دسترسی", "دوره‌های مالی"];
+      const servedLabels = state.tabs.map((tab) => tab.label);
+      assert(servedLabels.length >= 19, `Persian tab floor 19, measured ${servedLabels.length}`);
+      assert(servedLabels.every((label) => typeof label === "string" && label.length > 0),
+        `untranslated Persian tab ${JSON.stringify(servedLabels)}`);
+      assert(!servedLabels.some((label) => /^[a-z-]+$/.test(label)),
+        `Latin-only Persian label ${JSON.stringify(servedLabels.filter((label) => /^[a-z-]+$/.test(label)))}`);
+      assert(walkedLabels.every((label) => servedLabels.includes(label)),
+        `Persian labels missing ${JSON.stringify(walkedLabels.filter((label) => !servedLabels.includes(label)))}`);
+      /* The shared rule is that the Persian surface prints no third-party mark in its own copy
+         (backup-v26.mjs:612, exchange-v26.mjs:543, workspace-canonical-v26.mjs:692). Measured on this window's
+         first run, the single mark the preferences tab carries is not copy at all: the note at
+         workspace-administration.ts:6226-6227 interpolates the stored row into the sentence
+         («نشانی ذخیره‌شده ${stored} است»), and the row ships with the address Help prints verbatim - ch. 14
+         printed p. 108 says the field "is populated with the version hosted by Oracle,
+         http://docs.oracle.com/cd/E63417_01_01/client_help/", which administration_persistence.py:50-54 keeps as
+         ONLINE_HELP_DEFAULT_URL so the Python default, both DDLs and the SQLite converge pass cannot drift from
+         the printed page. Showing an administrator the URL their own row holds is the window's documented job,
+         so the URLs it reads back are masked before its wording is judged; the mask is the whole concession, and
+         a mark in the product's own sentence still reddens this scenario - harness-selectors.test.mjs HS-028
+         pins both halves. */
+      const copy = state.bodyText.replace(/https?:\/\/\S+/g, " ");
+      const leaked = /oracle|primavera|\bp6\b/i.exec(copy);
+      assert(!leaked, `administration surface leaks third-party branding on ${state.activeTab}: ${
+        JSON.stringify(copy.slice(Math.max(0, (leaked?.index ?? 0) - 70), (leaked?.index ?? 0) + 70))}`);
       await capture(page, "09-persian-rtl");
-      return { direction: state.direction, heading: state.heading };
+      return { direction: state.direction, heading: state.heading, activeTab: state.activeTab };
     });
 
     report.status = "pass";

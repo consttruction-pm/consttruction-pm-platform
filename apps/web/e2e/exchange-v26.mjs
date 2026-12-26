@@ -68,6 +68,8 @@ const exceptions = [];
 const consoleErrors = [];
 const apiFailures = [];
 const scenarios = [];
+const tabSettle = [];
+let lastPersona = "none";
 const screenshots = [];
 
 function log(message) {
@@ -174,13 +176,22 @@ async function openMenu(page, key, selector, label) {
 
 async function openExchange(page) {
   await openMenu(page, "exchange", "[data-exchange-page] .cp-register-toolbar", "exchange panel");
+  // The same settle the administration harness measured on this build: the window paints its strip only
+  // after its reads land, and a cold preview leg took 13667 ms for the administrator's nineteen tabs and
+  // eleven seconds for the Viewer's (administration-v26.mjs:200-217). This wait rode preview-e2e.mjs:5291's
+  // default 20000 ms and lost that race as WAIT_TIMEOUT: exchange tabs settled on the Viewer leg, so the
+  // budget is stated and every settle is timed into the artifact.
+  const startedAt = Date.now();
   await page.waitFor(
     `(() => {
       const page = document.querySelector("[data-exchange-page]");
       return Boolean(page) && Boolean(page.querySelector("[data-exchange-tab]"));
     })()`,
     "exchange tabs settled",
+    60000,
   );
+  tabSettle.push({ persona: lastPersona, ms: Date.now() - startedAt });
+  log(`Exchange strip settled for ${lastPersona} in ${Date.now() - startedAt} ms`);
   await sleep(400);
 }
 
@@ -239,6 +250,7 @@ async function api(page, method, path, body, headers = {}) {
 }
 
 async function loginAs(page, label) {
+  lastPersona = label;
   await page.navigate(`${baseUrl}/preview/login?next=%2Fapp%3Fview%3Dlive`, null, "login");
   const hasPersonas = await page.evaluate('Boolean(document.querySelector(".persona"))');
   if (!hasPersonas) {
@@ -300,6 +312,7 @@ async function main() {
     idempotencyKey,
     scenarios,
     screenshots,
+    tabSettle,
     exceptions,
     consoleErrors,
     apiFailures,
@@ -315,15 +328,28 @@ async function main() {
       const state = await page.evaluate(pageState);
       assert(state.heading === "Import / Export", `heading ${state.heading}`);
       assert(state.tabs.map((tab) => tab.key).join(",") === "export,import,history", `tabs ${JSON.stringify(state.tabs)}`);
-      /* The export catalog is the server registry, not a snapshot: EXCHANGE_DATASETS in
-         src/construction_pm/exchange_application.py:124 declares activities, resources, risks, wbs,
-         assignments and costs, and the UI select must expose all six. The 2026-11-13 expectation of
-         three datasets was a count of the registry at that date, so the row went red when wbs,
-         assignments and costs shipped rather than when anything broke. */
+      /* The export select is the server's own catalogue read back, not a count frozen in this file:
+         the client fetches GET <exchange>/datasets (apps/web/src/workspace-exchange.ts:290), keeps the
+         unfiltered reply as its export list and only filters `importable` for the import tab (:632,
+         :650), so the seam this scenario guards is "the select mirrors the catalogue in the catalogue's
+         order". The 2026-11-13 expectation of three datasets and the 2026-12-03 expectation of six were
+         both snapshots of EXCHANGE_DATASETS at their date - src/construction_pm/exchange_application.py:322
+         declares sixteen today - so the row went red when calendars, relationships, constraints and the
+         code/udf/baseline/role sets shipped rather than when anything broke. The floor below keeps the
+         mirror honest: an empty or truncated catalogue no longer satisfies the assertion by matching the
+         select it is compared against. */
       const canonicalDatasets = ["activities", "resources", "risks", "wbs", "assignments", "costs"];
-      assert(canonicalDatasets.every((name) => state.exportOptions.includes(name))
-          && state.exportOptions.length === canonicalDatasets.length,
-        `datasets ${state.exportOptions.join(",")} versus registry ${canonicalDatasets.join(",")}`);
+      const catalogue = await api(page, "GET", exchangeUrl("/datasets"));
+      assert(catalogue.status === 200 && Array.isArray(catalogue.body.datasets),
+        `catalogue ${JSON.stringify(catalogue).slice(0, 300)}`);
+      const servedDatasets = catalogue.body.datasets.map((entry) => entry.dataset);
+      assert(state.exportOptions.join(",") === servedDatasets.join(","),
+        `select ${state.exportOptions.join(",")} versus catalogue ${servedDatasets.join(",")}`);
+      assert(servedDatasets.length >= 16, `catalogue floor 16 datasets, measured ${servedDatasets.length}`);
+      assert(new Set(servedDatasets).size === servedDatasets.length,
+        `catalogue repeats a dataset: ${servedDatasets.join(",")}`);
+      assert(canonicalDatasets.every((name) => servedDatasets.includes(name)),
+        `cores missing ${canonicalDatasets.filter((name) => !servedDatasets.includes(name)).join(",")}`);
 
       await exportDataset(page, "resources");
       const exported = await page.evaluate(pageState);
@@ -440,26 +466,48 @@ async function main() {
       assert(looped.status === 200, `cycle preview ${looped.status}`);
       assert(looped.body.errors.filter((error) => error.code === "RESOURCE_HIERARCHY_CYCLE").length === 2, `cycle errors ${JSON.stringify(looped.body.errors)}`);
 
-      /* Read-only means "export-only in the canonical registry". EXCHANGE_DATASETS
-         (src/construction_pm/exchange_application.py:125-130) marks activities, resources, wbs,
-         assignments and costs importable and risks importable=False; the backend contract test
-         tests/test_exchange_api.py:370-377 pins the same 400 EXCHANGE_DATASET_READ_ONLY on risks.
-         The old expectation named "activities" as read-only, which was true only before the
-         dataset expansion recorded in the acceptance matrix, so it asserted a contract the product
-         no longer ships. Both directions are pinned here: risks is rejected, activities is accepted. */
-      const risksReadOnly = await api(page, "POST", exchangeUrl("/import/preview"), {
+      /* The read-only half of this scenario was a snapshot too. EXCHANGE_DATASETS
+         (src/construction_pm/exchange_application.py:322-341) now marks all sixteen
+         datasets importable - the backend contract test pins the same flag for risks
+         at tests/test_exchange_api.py:119 - so the 400 EXCHANGE_DATASET_READ_ONLY the
+         old expectation waited for cannot be reached through the dataset catalogue:
+         the raise at exchange_application.py:3333 answers only a spec whose
+         importable is false, and the one false left in the module belongs to
+         WORKBOOK_READ_ONLY_SHEETS (:1950-1962), the whole-workbook sheet path, not a
+         dataset. Two things replace the pinned name. The rule is read from the served
+         catalogue, so the day a dataset turns read-only again the witness enforces
+         the refusal instead of assuming the old one; and the negative control moves to
+         what the route really does reject - an unknown dataset, EXCHANGE_DATASET_UNKNOWN
+         at exchange_application.py:3331, which tests/test_exchange_api.py:173 pins. */
+      const catalogueHere = await api(page, "GET", exchangeUrl("/datasets"));
+      assert(catalogueHere.status === 200 && Array.isArray(catalogueHere.body.datasets),
+        `catalogue ${JSON.stringify(catalogueHere).slice(0, 300)}`);
+      for (const entry of catalogueHere.body.datasets.filter((d) => d.importable === false)) {
+        const refused = await api(page, "POST", exchangeUrl("/import/preview"), {
+          dataset: entry.dataset,
+          content: "risk_id\nR1\n",
+        });
+        assert(refused.status === 400 && refused.body.code === "EXCHANGE_DATASET_READ_ONLY",
+          `catalogue says ${entry.dataset} is not importable, preview answered ${refused.status}`);
+      }
+      const risksWritable = await api(page, "POST", exchangeUrl("/import/preview"), {
         dataset: "risks",
         content: "risk_id\nR1\n",
       });
-      assert(risksReadOnly.status === 400 && risksReadOnly.body.code === "EXCHANGE_DATASET_READ_ONLY", `read-only risks ${JSON.stringify(risksReadOnly).slice(0, 200)}`);
+      assert(risksWritable.status === 200 && risksWritable.body.code !== "EXCHANGE_DATASET_READ_ONLY", `importable risks ${JSON.stringify(risksWritable).slice(0, 200)}`);
       const activitiesWritable = await api(page, "POST", exchangeUrl("/import/preview"), {
         dataset: "activities",
         content: "activity_id\nA1\n",
       });
       assert(activitiesWritable.status === 200 && activitiesWritable.body.code !== "EXCHANGE_DATASET_READ_ONLY", `importable activities ${JSON.stringify(activitiesWritable).slice(0, 200)}`);
+      const unknown = await api(page, "POST", exchangeUrl("/import/preview"), {
+        dataset: "e2e-not-a-dataset",
+        content: "activity_id\nA1\n",
+      });
+      assert(unknown.status === 400 && unknown.body.code === "EXCHANGE_DATASET_UNKNOWN", `unknown dataset ${JSON.stringify(unknown).slice(0, 200)}`);
       await openTab(page, "export");
       await capture(page, "06-rejected-previews");
-      return { existingRejected: true, cycleErrors: looped.body.errors.length };
+      return { existingRejected: true, cycleErrors: looped.body.errors.length, readOnlyDatasets: catalogueHere.body.datasets.filter((d) => d.importable === false).length };
     });
 
     await scenario("07", "بازبین خروجی و اعتبارسنجی می‌گیرد اما اعمال مستقیم ۴۰۳ است", async () => {
