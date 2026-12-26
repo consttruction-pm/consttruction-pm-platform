@@ -2967,13 +2967,13 @@ test("row 100's visual walk keeps six stamped cells, its boot-contract membershi
 
 // --- HS-027: row 36's dialog walk (e2e/dialog-open-state-v26.mjs) -------------------------------
 //
-// The row books `PARTIAL 0+1-1` on `1: ASSERTION_FAILED: dialog.resource-codes: no element bound to the
-// command`, and because the harness seals on the first refusal the other nine scenarios never run. The
+// The row booked `PARTIAL 0+1-1` on `1: ASSERTION_FAILED: dialog.resource-codes: no element bound to the
+// command`, and because the harness seals on the first refusal the other nine scenarios never ran. The
 // ledger called that a workspace-shell finding; measured against the sources it is this harness's own
 // premise. Seven of the eight ids the walk clicks are bound by a `command: "…"` row inside
 // workspace-desktop-shell.ts, so the menubar markup carries them whether or not a menu is open and
 // whether or not anything is displayed. `dialog.resource-codes` is not: its only binding is the
-// Dictionaries toolbar Resource Codes row (workspace-toolbar-registry.ts:480 ends in
+// Dictionaries toolbar Resource Codes row (workspace-toolbar-registry.ts:495 ends in
 // run("dialog.resource-codes"), and workspace-toolbar-view.ts:88 paints that target as the button
 // data-desktop-command), and Help v26 prints of that toolbar "By default, this toolbar is not
 // displayed" (docs/reference/help/engineering-v26/pages.txt:4300, the section opening at :4296) - shipped as
