@@ -3235,6 +3235,9 @@ test("row 101c reads the growing sets where the product declares them, and the g
       ["the read settle timing inside the artifact", "windowSettle.push("],
       ["the branding rule still names the marks", String.raw`/oracle|primavera|\bp6\b/i`],
       ["the branding rule masks read-back URLs only", String.raw`state.bodyText.replace(/https?:\/\/\S+/g, " ")`],
+      ["the notice is read from an observer, not a node poll", "window.__adminNoticeObserver = new MutationObserver(record)"],
+      ["the notice wait's budget", '"preference save notice",\n    30000,'],
+      ["the notice samples inside the artifact", "saveNotice.push("],
     ],
   };
   const FORBIDDEN = {
@@ -3250,6 +3253,7 @@ test("row 101c reads the growing sets where the product declares them, and the g
       ["a typed Persian label equality", 'tab).label).join(",") === "'],
       ["a permission-universe equality", "permissions.length === CANONICAL_PERMISSIONS.length"],
       ["a scenario reading the window without the settle", "= await page.evaluate(pageState)"],
+      ["a node poll for the save notice", 'notice?.dataset.state === "ok" && notice.textContent.includes("Preferences saved")'],
     ],
   };
   const hits = (source, needle) => (typeof needle === "string" ? source.includes(needle) : needle.test(source));
@@ -3343,6 +3347,15 @@ test("row 101c reads the growing sets where the product declares them, and the g
     "administration", "the branding rule still names the marks");
   bitten(administration.replace(String.raw`state.bodyText.replace(/https?:\/\/\S+/g, " ")`, "state.bodyText"),
     "administration", "the branding rule masks read-back URLs only");
+  bitten(administration.replace("window.__adminNoticeObserver = new MutationObserver(record);", "// observer dropped"),
+    "administration", "the notice is read from an observer, not a node poll");
+  bitten(administration.replace('"preference save notice",\n    30000,', '"preference save notice",'),
+    "administration", "the notice wait's budget");
+  bitten(administration.replace("/saved|not saved/i.test(entry.text)",
+    'notice?.dataset.state === "ok" && notice.textContent.includes("Preferences saved")'),
+  "administration", "a node poll for the save notice");
+  bitten(administration.replace("saveNotice.push({", "noticeSamples.push({"),
+    "administration", "the notice samples inside the artifact");
 
   // A floor that no longer matches its source is the drift this row was booked for: an old number has
   // to read as a problem, and so has a product set that grows without the harness noticing.

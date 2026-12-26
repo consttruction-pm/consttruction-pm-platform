@@ -75,6 +75,7 @@ const scenarios = [];
 const screenshots = [];
 const tabSettle = [];
 const windowSettle = [];
+const saveNotice = [];
 let lastPersona = "none";
 
 function log(message) {
@@ -303,6 +304,46 @@ async function loginAs(page, label) {
 }
 
 async function submitPreferences(page, values) {
+  // Arming a MutationObserver before the submit is what makes this wait answerable at all. The shell's
+  // onPreferencesSaved (apps/web/src/main.ts:8399-8433) remounts this window in the same frame the notice is
+  // painted, and ADM-006's witness measured the consequence on the served build: main.ts:8405-8412 records that
+  // "the notice is empty again before a 100 ms DOM sample can see it", across 200 live samples that all read
+  // empty. A node poll therefore passed on the local leg that measured 5115 ms of repaint and timed out on the
+  // CI leg that measured 2 ms - run 51913281749 failed scenario 02 as WAIT_TIMEOUT: preference save notice -
+  // which is the same coin toss adm006-industry-tab-v26.mjs:245-247 names. The observer takes the text while the
+  // node is still in hand, so what is asserted below is the client's own confirmation in its own words, not how
+  // quickly this machine's preview answers.
+  const armed = await page.evaluate(`(() => {
+    const root = document.querySelector("[data-administration-page]");
+    if (!root) return false;
+    window.__adminNotices = [];
+    const flat = (node) => (node?.textContent ?? "").replace(/\\s+/g, " ").trim();
+    const push = (node) => {
+      const text = flat(node);
+      if (!text) return;
+      const last = window.__adminNotices[window.__adminNotices.length - 1];
+      if (!last || last.text !== text || last.state !== node.dataset.state) {
+        window.__adminNotices.push({ state: node.dataset.state ?? "", text });
+      }
+    };
+    const noticeIn = (node) =>
+      node instanceof Element
+        ? (node.matches("[data-admin-notice]") ? node : node.querySelector("[data-admin-notice]"))
+        : null;
+    const record = (mutations) => {
+      for (const change of mutations) {
+        const hit = noticeIn(change.target) ?? [...change.addedNodes].map(noticeIn).find(Boolean);
+        if (hit) push(hit);
+      }
+      const live = root.querySelector("[data-admin-notice]");
+      if (live) push(live);
+    };
+    record([]);
+    window.__adminNoticeObserver = new MutationObserver(record);
+    window.__adminNoticeObserver.observe(document.body, { childList: true, subtree: true, characterData: true });
+    return true;
+  })()`);
+  assert(armed, "the administration window is missing before the preferences submit");
   await page.setInput('[data-admin-preferences-form] input[name="admin-currency"]', values.currency);
   await page.setInput('[data-admin-preferences-form] input[name="admin-unit"]', values.unit);
   await page.setSelect('[data-admin-preferences-form] select[name="admin-date-display"]', values.dateDisplay);
@@ -310,13 +351,25 @@ async function submitPreferences(page, values) {
   await page.setSelect('[data-admin-preferences-form] select[name="admin-fiscal-month"]', String(values.fiscalMonth));
   await page.click('[data-admin-preferences-form] button[type="submit"]');
   await page.waitFor(
-    `(() => {
-      const notice = document.querySelector("[data-administration-page] [data-admin-notice]");
-      return notice?.dataset.state === "ok" && notice.textContent.includes("Preferences saved");
-    })()`,
+    `(() => (window.__adminNotices ?? []).some((entry) => /saved|not saved/i.test(entry.text)))()`,
     "preference save notice",
+    30000,
   );
-  await sleep(300);
+  const reported = await page.evaluate(`(() => {
+    const live = (document.querySelector("[data-administration-page] [data-admin-notice]")?.textContent ?? "")
+      .replace(/\\s+/g, " ").trim();
+    const texts = window.__adminNotices ?? [];
+    window.__adminNoticeObserver?.disconnect();
+    return { texts, live };
+  })()`);
+  saveNotice.push({
+    persona: lastPersona,
+    samples: reported.texts.length,
+    texts: reported.texts.slice(0, 4),
+    liveAfterPaint: reported.live.slice(0, 80),
+  });
+  log(`Save notice samples ${reported.texts.length}; live after repaint ${JSON.stringify(reported.live.slice(0, 60))}`);
+  return reported.texts;
 }
 
 async function submitDictionary(page, values) {
@@ -376,6 +429,7 @@ async function main() {
     screenshots,
     tabSettle,
     windowSettle,
+    saveNotice,
     exceptions,
     consoleErrors,
     apiFailures,
@@ -453,7 +507,9 @@ async function main() {
     });
 
     await scenario("02", "ذخیرهٔ ترجیحات با نسخه محافظت می‌شود و درخواست کهنه ۴۰۹ می‌گیرد", async () => {
-      await submitPreferences(page, { currency: "EUR", unit: "hour", dateDisplay: "jalali", decimals: 3, fiscalMonth: 4 });
+      const notices = await submitPreferences(page, { currency: "EUR", unit: "hour", dateDisplay: "jalali", decimals: 3, fiscalMonth: 4 });
+      assert(notices.some((entry) => entry.state === "ok" && /Preferences saved/i.test(entry.text)),
+        `the save reported ${JSON.stringify(notices.slice(0, 3))}`);
       const state = await readState(page, "02 saved row");
       assert(state.preferences?.currency === "EUR" && state.preferences?.unit === "hour", `saved facts ${JSON.stringify(state.preferences)}`);
       assert((state.preferences?.meta ?? "").includes("Revision 1"), `saved revision ${state.preferences?.meta}`);
