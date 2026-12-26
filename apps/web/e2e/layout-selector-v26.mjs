@@ -37,6 +37,8 @@ const consoleErrors = [];
 const apiFailures = [];
 const scenarios = [];
 const screenshots = [];
+const catalogueSettles = [];
+const menuPresses = [];
 
 function log(message) {
   process.stdout.write(`${message}\n`);
@@ -214,30 +216,67 @@ const gridState = `(() => {
 })()`;
 
 async function openSelector(page) {
-  const opened = await page.evaluate(`(() => {
+  const startedAt = Date.now();
+  const isOpen = `(() => {
+    const menu = document.querySelector("[data-layout-menu]");
+    return Boolean(menu && !menu.hidden);
+  })()`;
+  const press = `(() => {
     const selector = document.querySelector("[data-layout-selector]");
     const trigger = selector?.querySelector("[data-layout-trigger]");
     if (!trigger) return false;
     if (selector.querySelector("[data-layout-menu]")?.hidden) trigger.click();
     return true;
-  })()`);
-  assert(opened, "layout selector trigger is missing");
-  await page.waitFor(`(() => {
+  })()`;
+  assert(await page.evaluate(press), "layout selector trigger is missing");
+  let presses = 1;
+  let late = null;
+  // The shell rebuilds the bar on a reload, so a press can land before its delegated listener exists.
+  // Re-press once under a short probe budget, then give the same predicate the explicit full budget and
+  // record what the document actually held - a red that names a measured number is bookable, a bare
+  // WAIT_TIMEOUT is not. The predicate itself is unchanged, so a door that never opens still reads red.
+  try {
+    await page.waitFor(isOpen, "layout menu open", 8000);
+  } catch (error) {
+    presses += 1;
+    await page.evaluate(press);
+    try {
+      await page.waitFor(isOpen, "layout menu open", 60000);
+    } catch (second) {
+      late = second;
+    }
+  }
+  const seen = await page.evaluate(`(() => {
     const menu = document.querySelector("[data-layout-menu]");
-    return Boolean(menu && !menu.hidden);
-  })()`, "layout menu open");
+    return { open: Boolean(menu && !menu.hidden), inDom: Boolean(menu), hidden: menu?.hidden ?? null };
+  })()`);
+  const ms = Date.now() - startedAt;
+  menuPresses.push({ at: new Date().toISOString(), ms, presses, open: seen.open, inDom: seen.inDom, hidden: seen.hidden });
+  log(`  menu open=${seen.open} after ${presses} press(es) in ${ms} ms (inDom=${seen.inDom}, hidden=${seen.hidden})`);
+  if (late) throw late;
   await promiseSleep(400);
 }
 
 /** The open menu reloads its catalogue once, so wait for either state. */
 async function waitForCatalogue(page) {
+  const startedAt = Date.now();
   await page.waitFor(`(() => {
     const selector = document.querySelector("[data-layout-selector]");
     if (!selector) return false;
     const options = selector.querySelectorAll("[data-layout-option]").length;
     const text = selector.querySelector(".cp-layout-menu")?.textContent ?? "";
     return options > 0 || text.includes("No stored layout") || text.includes("could not be read") || text.includes("چیدمانی ذخیره");
-  })()`, "layout catalogue");
+  })()`, "layout catalogue", 60000);
+  const ms = Date.now() - startedAt;
+  const seen = await page.evaluate(`(() => {
+    const selector = document.querySelector("[data-layout-selector]");
+    return {
+      options: selector?.querySelectorAll("[data-layout-option]").length ?? 0,
+      menuHidden: Boolean(selector?.querySelector("[data-layout-menu]")?.hidden),
+    };
+  })()`);
+  catalogueSettles.push({ at: new Date().toISOString(), ms, options: seen.options, menuHidden: seen.menuHidden });
+  log(`  catalogue settle ${ms} ms (${seen.options} options, menuHidden=${seen.menuHidden})`);
   await promiseSleep(300);
 }
 
@@ -378,6 +417,8 @@ async function main() {
 
   const report = {
     contract: "cubi-layout-selector-v26.v1",
+    catalogueSettles,
+    menuPresses,
     baseUrl,
     gitHead: gitHead(),
     testedCodeSha,

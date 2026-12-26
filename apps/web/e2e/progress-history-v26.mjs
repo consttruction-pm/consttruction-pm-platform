@@ -60,6 +60,7 @@ const apiFailures = [];
 const scenarios = [];
 const screenshots = [];
 const cells = [];
+const settles = [];
 
 function log(message) {
   process.stdout.write(`${message}\n`);
@@ -160,7 +161,7 @@ const progressState = `(() => {
   };
 })()`;
 
-async function readProgress(page) {
+async function readProgress(page, expectRows = null) {
   // A stored update repaints the history section: renderHistory() swaps the rows for the
   // "Reading progress history…" placeholder while state.historyStatus is "loading", and the
   // register body rebuilds the [data-progress-page] node around it. submitProgress waits on the
@@ -168,21 +169,43 @@ async function readProgress(page) {
   // that window walks a panel with no rows: Actions run 50938193357 failed scenario 03 with an
   // empty historyEventIds on d131c8216 while the same blob passed 8/8 on the same tree three
   // minutes later in run 50938596598. Settle on the node this read actually walks, and on the
-  // loading placeholder being gone, before evaluating.
+  // loading placeholder being gone, before evaluating. Row 101d adds the count the calling scenario
+  // is about to assert: on this host the panel can be sampled between the two paints of a stored
+  // update - placeholder gone, rows not yet attached - so the same predicate passes on an empty tree.
+  const startedAt = Date.now();
   await page.waitFor(
     `(() => {
       const panel = document.querySelector("[data-progress-page]");
       if (!panel) return false;
       if ((panel.textContent || "").includes("Reading progress history")) return false;
-      return panel.querySelectorAll("[data-progress-history-row]").length ===
-        document.querySelectorAll("[data-progress-history-row]").length;
+      const inPanel = panel.querySelectorAll("[data-progress-history-row]").length;
+      const total = document.querySelectorAll("[data-progress-history-row]").length;
+      if (inPanel !== total) return false;
+      return ${expectRows === null ? "true" : `total >= ${expectRows}`};
     })()`,
-    "progress history attached to the rebuilt panel",
+    expectRows === null
+      ? "progress history attached to the rebuilt panel"
+      : `progress history settled on ${expectRows} event rows`,
+    60000,
   );
+  settles.push({ at: new Date().toISOString(), role: "history", ms: Date.now() - startedAt, expectRows });
   return page.evaluate(progressState);
 }
 
 async function selectActivity(page, activityId = ACTIVITY) {
+  const startedAt = Date.now();
+  await page.waitFor(
+    `(() => Boolean(document.querySelector('[data-progress-row][data-activity-id="${activityId}"]')))()`,
+    `activity row ${activityId} painted`,
+    60000,
+  );
+  const ms = Date.now() - startedAt;
+  const seen = await page.evaluate(`(() => ({
+    rows: document.querySelectorAll("[data-progress-row]").length,
+    dir: document.documentElement.dir || document.body.dir || "",
+  }))()`);
+  settles.push({ at: new Date().toISOString(), activityId, ms, rows: seen.rows, dir: seen.dir });
+  log(`  row settle ${ms} ms (${seen.rows} rows, dir=${seen.dir})`);
   const clicked = await page.evaluate(`(() => {
     const row = document.querySelector('[data-progress-row][data-activity-id="${activityId}"]');
     if (!row) return false;
@@ -301,6 +324,7 @@ async function main() {
 
   const report = {
     contract: "cubi-progress-history-v26.v2",
+    settles,
     baseUrl,
     gitHead: gitHead(),
     testedCodeSha,
@@ -340,7 +364,7 @@ async function main() {
 
     await scenario("02", "a UI progress update is stored and recorded as an out-of-sequence event", async () => {
       await submitProgress(page, { percent: "20", actualStart: "2026-10-07", remaining: "6" }, 1);
-      const state = await readProgress(page);
+      const state = await readProgress(page, 1);
       assert(state.historyEventIds[0] === `${ACTIVITY}@2`, `event id ${state.historyEventIds[0]}`);
       assert(state.trendText.includes("r2: 20%"), `trend text ${state.trendText}`);
       assert(state.trendPoints && state.trendPoints.length > 0, "trend polyline has no points");
@@ -355,7 +379,7 @@ async function main() {
 
     await scenario("03", "a second update appends an event and extends the persisted percent trend", async () => {
       await submitProgress(page, { percent: "55", actualStart: "2026-10-07", remaining: "4" }, 2);
-      const state = await readProgress(page);
+      const state = await readProgress(page, 2);
       assert(state.historyEventIds.join(",") === `${ACTIVITY}@2,${ACTIVITY}@3`, `events ${state.historyEventIds}`);
       assert(state.trendText.includes("r2: 20%") && state.trendText.includes("r3: 55%"), `trend ${state.trendText}`);
       await capture(page, "03-progress-two-events");
@@ -458,7 +482,7 @@ async function main() {
       await page.navigate(`${baseUrl}/app?view=progress`, "[data-progress-page] .cp-register-toolbar", "progress after reload");
       await openProgress(page);
       await selectActivity(page);
-      const state = await readProgress(page);
+      const state = await readProgress(page, 2);
       assert(state.historyCount === 2, `history after reload ${state.historyCount}`);
       assert(state.trendText.includes("r3: 55%"), `trend after reload ${state.trendText}`);
       assert(state.periodIds.includes("SPP-A140-2026-09"), `stored period actual after reload ${state.periodIds.join(",")}`);
@@ -472,7 +496,7 @@ async function main() {
       await loginAs(page, "Viewer");
       await openProgress(page);
       await selectActivity(page);
-      const state = await readProgress(page);
+      const state = await readProgress(page, 2);
       assert(state.historyCount === 2, `viewer history ${state.historyCount}`);
       assert(state.sequenceFlags.length === 2, `viewer review flags ${state.sequenceFlags.length}`);
       const denied = await api(page, "PATCH", `/api/projects/${PROJECT}/p6/activities/${ACTIVITY}`, {
@@ -493,7 +517,7 @@ async function main() {
       await setLanguage(page, "fa");
       await openProgress(page);
       await selectActivity(page);
-      const state = await readProgress(page);
+      const state = await readProgress(page, 2);
       assert(state.historyCount === 2, `fa history ${state.historyCount}`);
       assert(state.sequenceFlags.length === 2, `fa review flags ${state.sequenceFlags.length}`);
       assert(state.review?.includes("خارج از توالی"), `fa review ${state.review}`);
