@@ -23,7 +23,9 @@
  * This witness boots its own preview runtime (temp database, free port - no other line's
  * preview is touched), drives each window through the real DOM, and compares the state
  * *before* the close with the state *after* the reopen:
- *   - each of the eight windows opens from its command and settles on its own read;
+ *   - each of the eight windows opens from its command and settles on its own read, after the
+ *     operator step Help requires for the one family whose command is bound only on a toolbar
+ *     that "By default, this toolbar is not displayed" (pages.txt:4300);
  *   - a wizard preview chosen in this visit is gone on reopen, with the step back at
  *     Subject Areas;
  *   - a typed group name and an open inline rename end with the visit, while the
@@ -81,7 +83,20 @@ const evidenceDir = join(artifactsDir, "..", "..", "..", "..", "docs", "workspac
 mkdirSync(outDir, { recursive: true });
 mkdirSync(evidenceDir, { recursive: true });
 
-/** command id -> dialog key, as workspace-desktop-shell.ts maps them. */
+/**
+ * command id -> dialog key, as workspace-desktop-shell.ts maps them.
+ *
+ * `toolbar` names the rail family that binds the command when no shipped menu does. Seven of the
+ * eight ids are bound by a `command: "<id>"` row in `workspace-desktop-shell.ts`, so the menubar
+ * markup carries the binding whether or not the menu is open. `dialog.resource-codes` is not: its
+ * only binding is the Dictionaries toolbar's Resource Codes row, and Help v26 prints of that
+ * toolbar "By default, this toolbar is not displayed" (docs/reference/help/engineering-v26/pages.txt:4300,
+ * the section starting at :4296, shipped as CB-62b's `defaultVisible: false` on the `dictionaries`
+ * family at workspace-toolbar-registry.ts:68), while its row is what "Opens the Resource Codes
+ * dialog box" (:3535-3543). The window's command is therefore bound only after the operator
+ * displays the toolbar through View > Toolbars (:2341-2345), which `showToolbar` below takes as its
+ * step.
+ */
 const WINDOWS = [
   { command: "dialog.report-wizard", dialog: "report-wizard" },
   { command: "dialog.report-groups", dialog: "report-groups" },
@@ -90,7 +105,7 @@ const WINDOWS = [
   { command: "dialog.summarize", dialog: "summarize" },
   { command: "dialog.publish-activity-layouts", dialog: "publish-activity-layouts" },
   { command: "dialog.select-portfolio", dialog: "select-portfolio" },
-  { command: "dialog.resource-codes", dialog: "resource-codes" },
+  { command: "dialog.resource-codes", dialog: "resource-codes", toolbar: "dictionaries" },
 ];
 
 const exceptions = [];
@@ -232,6 +247,48 @@ async function probe(page, dialog) {
       },
     };
   })()`);
+}
+
+/**
+ * Displays a toolbar Help says is hidden by default, through the entrance Help documents:
+ * View > Toolbars > <toolbar> (pages.txt:2341-2345). The rail row that carries a family's
+ * commands is only painted while that family is on a rail, so a witness that opens a window
+ * whose command lives on a hidden toolbar has to take this step first - skipping it is what made
+ * this harness refuse at scenario 1 (`no element bound to the command`) and lose the other nine
+ * scenarios with it. The step is measured, not assumed: the row's own `aria-checked` before the
+ * click is returned so the artifact records that the toolbar really started hidden, and the
+ * painted rail button is read back after it.
+ */
+async function showToolbar(page, familyId, command) {
+  const entry = await page.evaluate(`(() => {
+    const visible = (el) => Boolean(el && !el.hidden && el.getClientRects().length > 0);
+    const menu = [...document.querySelectorAll('[data-desktop-menu="view"]')].find(visible);
+    if (!menu) return { error: "no View menu on the menubar" };
+    if (!visible(document.querySelector('[data-desktop-popup="view"]'))) menu.click();
+    const trigger = document.querySelector('[data-desktop-submenu-trigger="view.toolbars"]');
+    if (!trigger) return { error: "the View menu carries no Toolbars entry" };
+    const sub = document.querySelector('[data-desktop-submenu-popup="view.toolbars"]');
+    if (!visible(sub)) trigger.click();
+    const row = document.querySelector('[data-desktop-submenu-popup="view.toolbars"] [data-desktop-item="view.rail-toolbar-${familyId}"]');
+    if (!row) return { error: "the Toolbars flyout carries no ${familyId} row" };
+    const ticked = row.getAttribute("aria-checked") === "true";
+    if (!ticked) row.click();
+    return { error: null, tickedBefore: ticked, command: row.getAttribute("data-desktop-command") ?? "" };
+  })()`);
+  assert(!entry.error, `${familyId} toolbar: ${entry.error}`);
+  await sleep(500);
+  const painted = await page.evaluate(`(() => {
+    const visible = (el) => Boolean(el && el.getClientRects().length > 0);
+    const rows = [...document.querySelectorAll("[data-tool-rail-button]")].filter((el) => visible(el));
+    const bound = rows.find((el) => el.dataset.desktopCommand === ${JSON.stringify(command)});
+    return {
+      railButtons: rows.length,
+      bound: Boolean(bound),
+      commandId: bound?.dataset.toolCommandId ?? "",
+    };
+  })()`);
+  assert(painted.bound, `displaying the ${familyId} toolbar painted no rail button bound to ${command}: ${JSON.stringify(painted)}`);
+  return { family: familyId, tickedBefore: entry.tickedBefore, railButtons: painted.railButtons, button: painted.commandId };
 }
 
 /** Opens a window the way a click on its menu, toolbar or rail entry does. */
@@ -395,19 +452,25 @@ async function main() {
 
     await scenario("1", "each of the eight windows opens from its command and settles on its own read", async () => {
       const census = [];
-      for (const { command, dialog } of WINDOWS) {
+      for (const { command, dialog, toolbar } of WINDOWS) {
+        // A window whose command is bound only on a toolbar Help hides by default is opened after
+        // the operator's show step; the other seven need none, and the parity guard in
+        // e2e/harness-selectors.test.mjs refuses a table that drifts from what the sources bind.
+        const shown = toolbar ? await showToolbar(page, toolbar, command) : null;
         const route = await openWindow(page, command, dialog);
         const state = await probe(page, dialog);
         assert(state.present && state.open, `${dialog}: did not open from ${command} (${route})`);
         const drawn = Object.entries(state.markers).filter(([, value]) => typeof value === "number" && value > 0).map(([key]) => key);
         const closed = await closeWindow(page, dialog);
         assert(closed, `${dialog}: refused to close`);
-        census.push({ dialog, route, drawn, namedControls: Object.keys(state.named).length });
+        census.push({ dialog, route, shown, drawn, namedControls: Object.keys(state.named).length });
       }
       await capture(page, "01-workspace-after-the-census");
       const bare = census.filter((entry) => entry.drawn.length === 0 && entry.namedControls === 0).map((entry) => entry.dialog);
       assert(bare.length === 0, `windows that opened with nothing rendered to read: ${JSON.stringify(bare)}`);
-      return { windows: census.map((entry) => entry.dialog), routes: census.map((entry) => `${entry.dialog}=${entry.route}`), census };
+      const shown = census.filter((entry) => entry.shown).map((entry) => `${entry.dialog}=${entry.shown.family}:${entry.shown.tickedBefore ? "shown-already" : "was-hidden"}`);
+      assert(shown.length === WINDOWS.filter((entry) => entry.toolbar).length, "a family declared a toolbar the census did not display");
+      return { windows: census.map((entry) => entry.dialog), routes: census.map((entry) => `${entry.dialog}=${entry.route}`), toolbarsShown: shown, census };
     });
 
     await scenario("2", "a wizard preview chosen in this visit does not come back on reopen", async () => {
