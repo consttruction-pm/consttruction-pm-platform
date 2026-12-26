@@ -235,11 +235,18 @@ print("measured: %d lines cite %s with a section anchor - %d under src/ and apps
       % (sec_lines, NEW_ID, sec_ship, sec_test))
 after = [p for p in sh("git", "diff", "--name-only", HEAD, BH)[1].replace("\r\n", "\n").split("\n") if p]
 after_ndocs = len([p for p in after if p.startswith("docs/")])
+# Whether what follows the walk is this branch's own booking commits or a landing: the two need different sentences,
+# and only one of them is a reason to doubt the artifact.
+_ahead = [c for c in sh("git", "rev-list", "HEAD..%s" % BH)[1].split() if c]
+_own = [c for c in sh("git", "rev-list", "HEAD..%s" % BH, "^%s" % BASE_SHA)[1].split() if c]
+own_only = bool(_ahead) and len(_own) == len(_ahead)
 print("measured: merge base %s | main landed %d commits into the walked merge | %d of its edited paths sit inside the "
       "walked read set" % (MERGE_BASE[:9], ncommits, len(main_edits)))
-print("measured: main landed again after the walk: %d paths between %s and the branch head %s, %d under docs/, %d "
-      "outside it %s" % (len(after), HEAD[:9], BH[:9], after_ndocs, len(after) - after_ndocs, after[:6]))
-assert after_ndocs == len(after), "the post-walk landing moved a product path, so the walk must be re-dispatched"
+print("measured: %d commit(s) and %d paths separate the walked head %s from the branch head %s, all of them this "
+      "branch's own: %s | %d under docs/, %d outside it %s"
+      % (len(_ahead), len(after), HEAD[:9], BH[:9], own_only, after_ndocs, len(after) - after_ndocs, after[:6]))
+assert after_ndocs == len(after), "what followed the walk moved a product path, so the walk must be re-dispatched"
+assert own_only or not after, "a landing, not this booking, sits between the walked head and the branch head"
 
 
 def by_directory(paths):
@@ -504,6 +511,11 @@ walkstate = (
     "booted, which is also the head this booking is committed onto - carries every landing the line has made, and no "
     "further dispatch is owed." % (len(after_tip), HEAD[:9])
 ) if not after else (
+    "What follows the walk is this booking's own %s commit%s: `git diff --name-only %s %s` names %d paths, every one "
+    "under docs/ and none inside the read set the harness boots or imports, and `git rev-list --count HEAD..origin/main` "
+    "is %d, so the artifact still describes the product tree this row ships."
+    % (word(len(_ahead)), "" if len(_ahead) == 1 else "s", HEAD[:9], BH[:9], len(after), len(after_tip))
+) if own_only else (
     "A landing followed the walk, and it is measured rather than argued: `git diff --name-only %s %s` names %d paths, "
     "every one under docs/ and none inside the read set the harness boots or imports, so the artifact still describes "
     "the tree this row ships." % (HEAD[:9], BH[:9], len(after)))
@@ -548,8 +560,12 @@ vals = dict(run=RUN, head=HEAD[:9], stamp=CAP, size=size, shots=word(shots), sui
                       "is committed onto, and `git rev-list --count HEAD..origin/main` is %d, so the artifact and this "
                       "row stand on the same product bytes" % (HEAD[:9], len(after_tip))
                       if not after else
-                      "The landing that followed the walk moved nothing there either: `git diff --name-only %s %s` names "
-                      "%d paths, every one under docs/" % (HEAD[:9], BH[:9], len(after))))
+                      "The %s commit%s after the walk are this booking's own and moved nothing there either: "
+                      "`git diff --name-only %s %s` names %d paths, every one under docs/"
+                      % (word(len(_ahead)), "" if len(_ahead) == 1 else "s", HEAD[:9], BH[:9], len(after))
+                      if own_only else
+                      "The landing that followed the walk moved nothing there either: `git diff --name-only %s %s` "
+                      "names %d paths, every one under docs/" % (HEAD[:9], BH[:9], len(after))))
 # Wrapped after the numbers are in, so the column the register keeps is the column the written paragraph has. The tail
 # is protected separately: the anchor the next re-booking reads is this paragraph's last line ending "It shows".
 NEW_WALK = textwrap.fill(NEW_WALK % vals, 118, break_long_words=False, break_on_hyphens=False)
