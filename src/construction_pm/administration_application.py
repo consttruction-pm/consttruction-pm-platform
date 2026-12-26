@@ -51,7 +51,36 @@ from .backend_p0.transactions import TransactionManager
 
 
 class AdministrationAuthorizationError(ValueError):
-    """Raised when the caller cannot perform the requested administration action."""
+    """Raised when the caller cannot perform the requested administration action.
+
+    ``privilege`` carries the Help v26 security-profile option that the refused action costs, for the
+    surfaces where Help is finer-grained than CUBI's grant vocabulary (the notebook, ADM-005d). It rides
+    beside the code and never inside it - `error_dto` puts it in the refusal's ``detail`` - because the
+    dialog switches on the code and prints the option.
+    """
+
+    def __init__(self, code: str, privilege: str = "") -> None:
+        super().__init__(code)
+        self.privilege = privilege
+
+
+# Help v26's profile options that own a notebook write, keyed by the subject kind the
+# notebook is opened on (administration_persistence.NOTEBOOK_ENTITY_KINDS). The strings are
+# Help's option names in the dotted form the shipped refusals already use for the surfaces that
+# are this granular - project.add_edit_activities_except_relationships
+# (status_update.py:161) and project.publish_project_website (project_website.py:55).
+NOTEBOOK_SUBJECT_PRIVILEGES: dict[str, str] = {
+    # "Create, modify and remove WBS nodes and WBS data such as notebook entries..." (:818-824, p. 71).
+    "wbs": "project.add_edit_delete_wbs_except_costs",
+    # "Create, modify and remove EPS nodes and the EPS notebook..." (:836-841, p. 71).
+    "eps": "project.add_edit_delete_eps_except_costs",
+    # "Create and modify all activity information except relationships." (:860-866, p. 72).
+    "activity": "project.add_edit_activities_except_relationships",
+    # Named inference, not a Help enumeration: "Edit Project Details Except Costs/Financials"
+    # (:595-600) lists the tabs it reaches and the notebook is not among them, so a project-level
+    # entry follows the WBS sentence above. See _require_notebook_writer.
+    "project": "project.add_edit_delete_wbs_except_costs",
+}
 
 
 def _iso_stamp(occurred_at: datetime) -> str:
@@ -192,12 +221,20 @@ class AdministrationApplicationService:
         tenant_id: str,
         project_id: str,
         permission: Permission,
+        privilege: str = "",
     ) -> None:
+        """Refuse what the grant does not cover, naming the Help option when Help is finer.
+
+        ``privilege`` is an attribution, not a second gate: the decision is still
+        ``authorization_policy.is_allowed``, and the string only says which option of ch. 14's profile
+        list the caller's profile would have to carry.
+        """
+
         context.validate()
         if context.tenant_id != tenant_id or context.project_id != project_id:
             raise AdministrationAuthorizationError("CROSS_SCOPE_ACCESS")
         if not self.authorization_policy.is_allowed(context, permission):
-            raise AdministrationAuthorizationError("ADMIN_PERMISSION_DENIED")
+            raise AdministrationAuthorizationError("ADMIN_PERMISSION_DENIED", privilege)
 
     def authorize(
         self,
@@ -530,7 +567,7 @@ class AdministrationApplicationService:
         user's click the way a client-side timestamp can.
         """
 
-        self._require_notebook_writer(context, tenant_id, project_id, actor_id)
+        self._require_notebook_writer(context, tenant_id, project_id, actor_id, entity_kind)
         self._require_notebook_subject(entity_kind)
         with self.transaction_manager.transaction():
             self._require_notebook_topic(
@@ -571,11 +608,18 @@ class AdministrationApplicationService:
         the topic checkbox is judged against.
         """
 
-        self._require_notebook_writer(context, tenant_id, project_id, actor_id)
         with self.transaction_manager.transaction():
             current = self.store.read_notebook_note(tenant_id, project_id, note_id)
             if current is None:
                 raise AdministrationPersistenceError("NOTEBOOK_NOTE_NOT_FOUND")
+            # The option Help names depends on what the note is attached to, and the subject is not an
+            # argument here (the row carries it). Reading it first costs nothing this gate protects:
+            # a viewer may read the notebook without a write grant, so a note's existence is not a
+            # secret the privilege check keeps. The refusal code a caller gets for a stale note id
+            # therefore changes from ADMIN_PERMISSION_DENIED to NOTEBOOK_NOTE_NOT_FOUND, pinned by test.
+            self._require_notebook_writer(
+                context, tenant_id, project_id, actor_id, current.entity_kind
+            )
             self._require_notebook_topic(
                 tenant_id, project_id, topic_code, current.entity_kind, context
             )
@@ -597,8 +641,14 @@ class AdministrationApplicationService:
         actor_id: str,
         occurred_at: datetime,
     ) -> None:
-        self._require_notebook_writer(context, tenant_id, project_id, actor_id)
         with self.transaction_manager.transaction():
+            current = self.store.read_notebook_note(tenant_id, project_id, note_id)
+            if current is None:
+                raise AdministrationPersistenceError("NOTEBOOK_NOTE_NOT_FOUND")
+            # Same reading as modify_notebook_note: the subject kind the refusal names lives on the row.
+            self._require_notebook_writer(
+                context, tenant_id, project_id, actor_id, current.entity_kind
+            )
             self.store.delete_notebook_note(
                 tenant_id,
                 project_id,
@@ -614,15 +664,34 @@ class AdministrationApplicationService:
         tenant_id: str,
         project_id: str,
         actor_id: str,
+        entity_kind: str,
     ) -> None:
         """Notebook writes cost the record privilege, never the administrator's.
 
         ch. 14 printed pp. 165-166 files notebook entries with the WBS and EPS
         update privileges rather than with Admin Preferences, so a planner edits
-        a notebook without owning the dialog that defines its topics.
+        a notebook without owning the dialog that defines its topics. Help prints
+        the option per subject: "Add/Edit/Delete WBS Except Costs/Financials …
+        other WBS level data including notebook entries" (pages.txt:26513-26517),
+        "Add/Edit/Delete EPS Except Costs/Financials … edit EPS notebook"
+        (:26523-26526), and "Add/Edit Activities Except Relationships … create and
+        modify all activity information in projects, except activity relationships"
+        (:26549-26550). "Edit Project Details Except Costs/Financials" (:26368-26370)
+        enumerates the tabs it covers - General, Dates, Defaults, Resources, Settings -
+        and the notebook is not among them, so a project-level entry follows the WBS
+        sentence; that reading is an inference and is named as one here.
+
+        The grant check does not change: CUBI has one write grant per project, so the
+        option name rides the refusal rather than becoming a phantom Permission.
         """
 
-        self._check(context, tenant_id, project_id, Permission.PROJECT_WRITE)
+        self._check(
+            context,
+            tenant_id,
+            project_id,
+            Permission.PROJECT_WRITE,
+            privilege=NOTEBOOK_SUBJECT_PRIVILEGES.get(entity_kind, ""),
+        )
         if actor_id != context.user_id:
             raise AdministrationAuthorizationError("ADMIN_ACTOR_MISMATCH")
 
@@ -1662,9 +1731,17 @@ class AdministrationApplicationService:
         else:
             category = "validation"
             code = "ADMIN_REQUEST_INVALID"
-        return {
+        payload: dict[str, Any] = {
             "contract_version": "p6-administration-api.v1",
             "code": code,
             "category": category,
             "message": code,
         }
+        # An attribution only where the refusal carries one, so a dialog that already renders the code
+        # keeps rendering exactly what it did before. It goes in `detail` because that is the one key of
+        # this payload the route forwards: `_admin_reply` rebuilds the envelope from `code`, `category`
+        # and `detail`, and `_error` publishes the dict as the wire's `details` (client.ts:17,257).
+        privilege = getattr(error, "privilege", "")
+        if privilege:
+            payload["detail"] = {"privilege": privilege}
+        return payload

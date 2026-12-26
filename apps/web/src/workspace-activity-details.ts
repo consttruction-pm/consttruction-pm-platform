@@ -952,10 +952,44 @@ const NOTEBOOK_MESSAGES: Record<string, { en: string; fa: string }> = {
   },
 };
 
-function notebookFailureText(locale: string, code: string | null | undefined): string | null {
+/**
+ * The security-profile option a notebook refusal cost, when the server named one.
+ *
+ * Empty for every refusal that carries no attribution, which is every surface except the notebook: the
+ * field is additive on the wire, so a dialog that renders only `code` keeps rendering what it did.
+ */
+export function notebookRefusalPrivilege(details: unknown): string {
+  if (typeof details !== "object" || details === null) return "";
+  const privilege = (details as Record<string, unknown>).privilege;
+  return typeof privilege === "string" && privilege.trim() ? privilege.trim() : "";
+}
+
+/**
+ * The notebook tab's refusal copy, in the locale the workspace is painted in.
+ *
+ * ``privilege`` is what the write gate's refusal names for this subject: CUBI grants a notebook write
+ * through the single project write permission, while Help's profile list prints a different option for
+ * WBS, EPS and activity subjects (ch. 14 printed pp. 165-166, ADM-005d). Saying which option an
+ * administrator would tick is the difference between a dead end and a repair, and it is the sentence
+ * ``workspace-administration.ts:3877`` already uses for its own privilege. A refusal without one - every
+ * other code, and every other surface - renders exactly the text this map held before.
+ */
+export function notebookFailureText(
+  locale: string,
+  code: string | null | undefined,
+  privilege = "",
+): string | null {
   if (!code) return null;
   const known = NOTEBOOK_MESSAGES[code];
-  return known ? t(locale, ...industrySayArgs(known.en, known.fa)) : code;
+  if (!known) return code;
+  const namesOption = code === "ADMIN_PERMISSION_DENIED" && privilege !== "";
+  const english = namesOption
+    ? `${known.en} The security-profile option that covers it is ${privilege}.`
+    : known.en;
+  const persian = namesOption
+    ? `${known.fa} گزینهٔ نمایهٔ امنیتی که همین را پوشش می‌دهد ${privilege} است.`
+    : known.fa;
+  return t(locale, ...industrySayArgs(english, persian));
 }
 
 /**
@@ -2583,7 +2617,7 @@ export function enhanceActivityDetails(
           topicCode: value("topicCode"),
           body: value("body"),
         });
-        await finish(saved.ok ? null : notebookFailureText(locale, saved.error.code));
+        await finish(saved.ok ? null : notebookFailureText(locale, saved.error.code, notebookRefusalPrivilege(saved.error.details)));
         return;
       }
       if (kind === "notebook-modify") {
@@ -2604,7 +2638,7 @@ export function enhanceActivityDetails(
             expectedRevision: note.revision,
           });
           if (!saved.ok) {
-            failure = notebookFailureText(locale, saved.error.code);
+            failure = notebookFailureText(locale, saved.error.code, notebookRefusalPrivilege(saved.error.details));
             break;
           }
         }
@@ -2820,7 +2854,7 @@ export function enhanceActivityDetails(
         if (!result.ok) {
           removeNote.disabled = false;
           removeNote.textContent =
-            notebookFailureText(input.locale, result.error.code) ?? result.error.code;
+            notebookFailureText(input.locale, result.error.code, notebookRefusalPrivilege(result.error.details)) ?? result.error.code;
           return;
         }
         detailsDataCache.delete(key);
