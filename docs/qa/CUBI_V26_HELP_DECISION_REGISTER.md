@@ -1336,7 +1336,7 @@ Status: pinned, not implemented. Re-checked 2026-12-22 against main `29c2cdeb5`.
 | REF-002 (109) | دارد | سطح دسترسی ماژول باید بر privilege پیشی بگیرد | مالکیت اجرا: خط ۲ | نه |
 | REF-003 (110) | دارد | انتخاب OBS در زمان ساخت reflection لازم است | مالکیت اجرا: خط ۲ | نه |
 | TRK-003 (126) | — | تصمیم مالک ندارد؛ سقفش شاهد مرورگر خط ۱ است | شاهد خط ۱ | نه |
-| PUB-001 (129) | دارد/تعارض | Graphics ساخته شد (PUB-001b، D-726)؛ Reports tab و ویرایش تک‌تک عناصر هنوز الزام Help‌اند؛ Publish Directory با مدل استقرار می‌جنگد | PUB-001c/d + یک سؤال مالک | بله (فقط publish directory) |
+| PUB-001 (129) | دارد/تعارض | Graphics ساخته شد (PUB-001b، D-727)؛ Reports tab هم ساخته شد (PUB-001c، D-728)؛ تنها الزام باز Help: ویرایش تک‌تک عناصر (PUB-001d)؛ Publish Directory با مدل استقرار می‌جنگد | شاهد مرورگر ردیف ۸۶ (۶ → ۸ سناریو) + PUB-001d + یک سؤال مالک | بله (فقط publish directory) |
 | ADM-004 (130) | — | تصمیم Help لازم نیست؛ فقط شاهد مرورگر | کلیک مالک (نام‌گذاری‌شده) | نه |
 | ADM-005 (131) | دارد | D1، D2، D3، D5، D6 با Help بسته شد؛ D4 سکوت Help است با مسیر محافظه‌کارانه | ADM-005b فرود آمد (#2753 → `4fd098b8d`) و ADM-005c هم (نیمهٔ حالت ویرایش)؛ ماند: دانه‌درشتی سطح دسترسی؛ شاهد CI تازه روی همان سرِ فرود بسته شد: run 51871587624 روی `e1c1cac1e` (D-724؛ شاهد اول 51757465925 روی `26cb0e4b4` در یادداشت ردیف ماند) | نه |
 | ADM-006 (132) | دارد | جاروب اصطلاحات الزام Help است، نه تصمیم مالک | ADM-006c | نه |
@@ -2248,8 +2248,12 @@ re-booking smaller, and the superseded red stays named in the note's single `Pre
 does not claim: the unit changes *when* the command is bound, not what the window answers, so the
 code-dictionary assertions the row certifies are still the ones CB-37 wrote.
 
-### D-726 — PUB-001b: the Graphics tab is a step of the printed procedure, so the publisher stops
+### D-727 — PUB-001b: the Graphics tab is a step of the printed procedure, so the publisher stops
 disclosing it as a gap
+
+(Renumbered from D-726 when D-728 was booked: ADM-005d claimed that id on `ed41d42c1`, which reached main
+before PR #2848's squash `b68d3eb0d` did, and one decision id has to name one section. The matrix cell, its
+§2.1 row and the PUB-001b evidence pack move with it; ADM-005d keeps D-726 because it landed first.)
 
 Two printed pages carry this unit, and they are the two halves of one requirement. The chapter 10
 procedure, printed p. 3 of 5 (`engineering-v26/pages.txt:22839-22840`), step 9: "Click the Graphics tab and
@@ -2347,8 +2351,6 @@ PUB-001d), and it leaves the publish-directory divergence of D-706 exactly where
 
 ---
 
----
-
 ### D-726 — ADM-005d: the notebook refusal names the profile option its subject costs, and the grant stays coarse
 
 The question this unit had to answer is the residual D-724 left behind: the write gate checked
@@ -2429,6 +2431,94 @@ rests on the named inference above, and the grant did not become finer: a profil
 every notebook subject, which is what D-724 measured and what ADM-005's row books. Making Help's four options four
 grants is a permission-model change and gets its own unit, with the owner's word on whether Help's profile list is
 measured as separate grants or as one.
+
+---
+
+### D-728 — PUB-001c: the Reports section has its own seven steps, and its step 7 says where the pages land
+
+Three printed passages carry the unit, and the sentence that decides the shape is on a page the tab's own
+controls are not. Chapter 10's publication procedure, printed p. 3 of 5
+(`docs/reference/help/engineering-v26/pages.txt:22841`), step 10: "Click the Reports tab and specify which
+reports to include in the Web site." The chapter then gives the tab its own section, "Publish reports on a
+Project Website" (`:22872`): step 4 is the tick — "Mark the Include in Project Web Site checkbox to include
+reports in the project Web site." (`:22878`) — steps 5-6 are Assign and Select (`:22879-22880`), and step 7
+sits past the page break with the only sentence in the chapter that says where the result goes: "The reports
+are added to the project Web site's HTML folder." (`:22892-22894`; that page's footer, "Page 4 of 5", is at
+`:22935`). Chapter 14 names the controls, printed p. 129 of 187 (`:34716-34718`): "Include in project web
+site: Mark to include reports on the project Web site." and "Report Name: Specify the reports you want to
+include on the project Web site."
+
+That step-7 sentence is what turns a dialog field into a served-site requirement: an assignment that stores
+two columns and publishes nothing is not a report added to the site's folder. So `include_reports` and
+`report_ids` ride migration step 72 `project-website-report-columns`, the tab offers the definitions the
+project actually stores, and a publication writes `reports/index.html` plus one `reports/N.html` into the
+same page set the eight plain pages and the graphics group already live in — read back through the route PUB-001
+established for `index.html`, which is the only way the witness can prove the folder rather than the form.
+
+**Where the Help is silent, with the inference named (rule 3).**
+
+1. Help never says what a report page shows. It says the reports are added to the folder, and a report here
+   is a definition plus the runs the project stored, so the page prints the latest stored run — id, date,
+   actor, the definition's own column headers — and not a freshly computed result. A chapter that publishes
+   "the latest run the project stored" cannot be served a live re-query: the site is a snapshot of what the
+   operator already ran.
+2. A definition with no run is Help's unprinted case, and it is answered by the same rule rather than by a
+   guess at numbers: the page states the assignment and says "never run", with no table. The tab stamps the
+   same state it read, so "never run" is the deployment's fact and not an artefact of the read that feeds it.
+3. The file names are not printed anywhere. `reports/index.html` and `reports/1.html…` mirror the graphics
+   group D-727 shipped, because Help treats both tabs as one site's folder and the group index is the only
+   way the home page reaches them.
+4. A run larger than the page can carry discloses the cut ("showing the first 500 of N rows") instead of
+   silently shortening the table — the same disclosure rule the graphics pages use for a column the snapshot
+   does not carry.
+5. The cost of the read is an engineering question, and the first cut got it wrong: stamping the tab paid a
+   `read_run` per definition for cells the tab never paints. `list_runs` already answers each run's id, date,
+   actor and row count, so the tab's read costs one listing per definition and no cell read, and only the ids
+   a publish carries pay `read_run`. Pinned in `tests/test_project_website_reports_v26.py` by counting calls
+   against a fake report API.
+6. `WEBSITE_REPORT_NOT_FOUND` answers 404 beside `WEBSITE_LAYOUT_NOT_FOUND`; Help is silent on HTTP shapes and
+   PUB-001b settled the family. The route half of this unit shipped it as 400 and the new suite caught that.
+
+**The citations this section also corrects (rule 2).** The server half cited the folder sentence as
+"ch.10 steps 11-14 (:22874-22880)". Both halves of that were wrong. `:22874-22880` is this section's own intro
+sentence and its steps 1-6 — the tick at step 4, Assign at step 5, Select at step 6 — which say what to click
+and never where the files land; the sentence is answerable only at `:22892-22894`, the section's step 7 printed
+on the following page. And "steps 11-14" named no range in either document: the chapter's procedure runs steps
+1-11, its step 11 being the Publish click that carries the folder warning (`:22843-22845`), while this section
+numbers its own steps 1-7. The cause is mechanical and worth recording once: `pages.txt` contains 815
+form-feed characters, and Python's `str.splitlines()` counts each as a line break while `grep -n` does not.
+Two consequences were found and repaired in this unit. The reports legs sat two lines early, and the four
+places that carried the loose citation now name the passages above; `pages.txt`'s numbering also put
+PUB-001's own module docstring twelve hundred lines into chapters 11-12, where `:23151` answers with a
+Gantt/TSLD sentence, `:23171` with a copyright footer, `:23263` with an Add Notes step, `:23327` with a blank
+line and `:23383` with the words "Chapter 11". Those five now read `:22733`, `:22753-22755`, `:22843-22845`,
+`:22906-22908` and `:22958-22962`; the printed pages they claim — p.1, p.1, p.3, p.4, p.5 of 5 — were right
+already, which is why the numbers went unchecked since PUB-001 landed. All of it is now a test rather than a
+comment: `test_every_help_line_the_reports_legs_cite_says_the_sentence_they_quote` and
+`test_the_module_docstrings_help_numbers_point_at_the_sentences_they_quote` resolve every cited line against the
+tree split on LF only, and
+`test_the_folder_sentence_is_not_in_the_chapter_procedure_range_it_was_first_cited_as` keeps the wrong range
+wrong. A renumbering that breaks a quote now reddens the unit instead of quietly re-aiming a comment. The other `pages.txt:23xxx` citations in the tree were resolved while this was being written, and they are
+correct: `summarize.py:5`, `summarize_persistence.py:4` and `project_lifecycle_routes.py:1141,3746` cite
+`:23396-23420` for the roll-up passage, printed at `:23402-23410` inside that range, and
+`deployment/migrations.py:1687` cites `:23527-23532` for the Project Baseline sentence at `:23530-23532`. So the
+defect is confined to the file this unit touched, and what stays open is coverage rather than correctness —
+HS-018's gate resolves the register's citations against the tree, and nothing yet does that for the ones in
+`src/`, which is why this drift survived PUB-001's landing. Booked as PUB-001e.
+
+**What does not move.** Row 129's status stays `WIRED_WRITE`, and not for want of this tab: the per-element
+scheme customizer (PUB-001d, from the printed "Click Edit Scheme to modify the specified scheme or select
+another scheme"), the publish-directory divergence D-706, and the browser leg are what hold it there.
+`apps/web/e2e/project-website-v26.mjs` gains scenario 07 and moves Close to 08, so the harness runs 8
+scenarios where register row 86 books 6; the row re-books from a witness dispatched on the landed sha, which
+is also the leg PUB-001b owed. That same leg carries the harness's new settle rule: run 51898904977 scored
+`graphics legend is "Graphic"` from a frame painted mid-repaint, so `settledDialogState` answers only when two
+consecutive reads agree — assertions stay as hard as they were, and the witness stops measuring a frame no
+operator saw.
+
+Evidence: `tests/test_project_website_reports_v26.py` (28 legs), `project-website-api.test.ts` +
+`workspace-project-website.test.ts` (45 legs), scenario 07 over PR #2853, and
+`docs/workspace/evidence/line3-pub001c-reports-tab-2026-12-26/witness.md`.
 
 ---
 
