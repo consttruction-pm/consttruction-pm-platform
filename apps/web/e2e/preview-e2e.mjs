@@ -5039,6 +5039,415 @@ async function runIdentityWorkbenchJourney(page, baseUrl) {
   );
 }
 
+/* Stage 5b closes the gap the identity map left open on purpose
+   (docs/design/CUBI_IDENTITY_DATA_BINDING_MAP_2026-12-23.md, item 17): the Workbench had proved it
+   prints the session's platform group, and this leg proves it can change one. The write is the
+   route's own verb — POST /api/session/portfolio, which
+   src/construction_pm/http/project_lifecycle_routes.py:2096 dispatches to the same handler as the
+   canonical PUT — so no endpoint, table or preference store is opened for this screen.
+
+   Every comparison is against a string the platform answered: the group list read before the
+   choice, the register read after it. The claim is not that a click happened but that the choice
+   moved the session and the screen repaints from the answer, which is why each route is also read
+   outside the document. And the map's other half — "a later unit that adds group switching has to
+   bring the route's own refusal codes with it" — is witnessed here too: a refusal the screen cannot
+   avoid is handed the route's literal code rather than a paraphrase. The session is left holding
+   the group it was found on, so the register this profile shares with the legs above is the one it
+   leaves behind. */
+async function runIdentityPortfolioGroupJourney(page, baseUrl) {
+  const exceptionMark = EXCEPTIONS.length;
+  const consoleMark = CONSOLE_ERRORS.length;
+
+  /* What the session chooses now, and the group that would narrow it. Both come from the route, so
+     no portfolio key written in this file can be what the leg compares against. */
+  const opened = await page.evaluate(`(async () => {
+    const get = (path) => fetch(path, { credentials: "same-origin", headers: { Accept: "application/json" }, cache: "no-store" })
+      .then(async (response) => ({ status: response.status, body: await response.json().catch(() => null) }));
+    const [selection, register] = await Promise.all([get("/api/session/portfolio"), get("/api/projects")]);
+    const groups = ((selection.body || {}).portfolios) || [];
+    const visible = ((register.body || {}).projects || []).map((row) => String(row.project_id));
+    return {
+      selection_status: selection.status,
+      contract: (selection.body || {}).contract_version || null,
+      current: (selection.body || {}).current || null,
+      persisted: (selection.body || {}).persisted == null ? null : Boolean((selection.body || {}).persisted),
+      current_count: ((selection.body || {}).current_project_count) ?? null,
+      total_count: ((selection.body || {}).total_project_count) ?? null,
+      groups: groups.map((group) => ({
+        key: String(group.key || ""), label: String(group.label || ""),
+        count: String(group.project_count), source: String(group.source || ""),
+        ids: (group.project_ids || []).map(String),
+      })),
+      register_status: register.status,
+      visible: visible,
+    };
+  })()`, { awaitPromise: true });
+  assert(
+    opened.selection_status < 400 && opened.contract === "cubi-portfolio-selection.v1",
+    "the selection route must answer the bound contract before the leg writes to it: " + JSON.stringify(opened),
+  );
+  assert(opened.register_status < 400 && opened.visible.length > 0, "the leg needs the register the session can read now: " + JSON.stringify(opened));
+
+  /* The screen prints at most WB_ROW_CAP register rows — MAX_WORKBENCH_ROWS, the same resolver
+     constant the read-only leg above states — so the candidate is a group the leg can watch narrow on
+     the page, not only in the route's answer. Its projects all have to be ones this session can
+     already read, because the document is carried to one of them: a group that filtered the carried
+     project out would be witnessed as the register gate refusing, not as a switch working. */
+  const WB_ROW_CAP = 6;
+  const target = opened.groups.find((group) => group.key !== opened.current
+    && group.ids.length > 0
+    && group.ids.length < opened.visible.length
+    && group.ids.length <= WB_ROW_CAP
+    && group.ids.every((id) => opened.visible.includes(id)));
+  assert(target, "the session needs a group narrower than the register it can read: " + JSON.stringify({ groups: opened.groups, visible: opened.visible }));
+  const projectId = opened.visible.find((id) => target.ids.includes(id));
+  const expected = opened.visible.filter((id) => target.ids.includes(id));
+  record("identity group switch starts from the answer the route gave", {
+    project: projectId, current: opened.current, target: target.key,
+    visible: opened.visible.length, group_count: target.count,
+  });
+
+  /* The counter is installed before the document exists, so what the choice cost is measured rather
+     than described, and the body the resolver posted is seen as the browser sent it. */
+  const groupCounter = await page.cdp.send("Page.addScriptToEvaluateOnNewDocument", {
+    source: `
+      window.__wbGroupCalls = [];
+      const groupOriginalFetch = window.fetch;
+      window.fetch = function (input, init) {
+        const url = String(typeof input === "string" ? input : (input && input.url) || "");
+        const method = String((init && init.method) || (typeof input === "object" && input && input.method) || "GET").toUpperCase();
+        if (url.indexOf("/api/") !== -1) {
+          window.__wbGroupCalls.push({ method, url, body: init && typeof init.body === "string" ? init.body : null });
+        }
+        return groupOriginalFetch.apply(this, arguments);
+      };
+    `,
+  });
+
+  const workbenchUrl = (id, lang) => `${baseUrl}/identity/workbench?project=${encodeURIComponent(id)}&lang=${lang}`;
+  const answered = `(() => { const c = window.__CUBI_IDENTITY__;
+    const hero = document.querySelector('#view [data-wb-section="context"]');
+    return Boolean(c) && c.environment === "workbench" && c.projectState === "verified"
+      && c.dataMode === "live-cubi" && hero && !hero.querySelector(".skeleton")
+      && hero.textContent.indexOf(c.projectId) !== -1; })()`;
+  const readAllowed = [
+    /^\/api\/session$/,
+    /^\/api\/projects$/,
+    /^\/api\/session\/portfolio$/,
+    /^\/api\/projects\/[^/]+\/workbench\/context$/,
+    /^\/api\/projects\/[^/]+\/risks$/,
+  ];
+  const isAllowedPath = (path) => readAllowed.some((pattern) => pattern.test(path));
+
+  await page.navigate(workbenchUrl(projectId, "en"), "[data-cubi-context]", "identity workbench for the group switch");
+  await page.waitFor(answered, "the carried project answers before anything is chosen", 90000);
+  await page.waitFor(
+    `Array.from(document.querySelectorAll('#view [data-wb-section]')).every((section) => !section.querySelector(".skeleton"))`,
+    "the switch is witnessed on an answered document, not a loading one",
+    30000,
+  );
+
+  const paint = () => page.evaluate(`(() => {
+    const view = document.querySelector("#view");
+    const text = (node) => (node ? node.textContent.replace(/\\s+/g, " ").trim() : null);
+    const attr = (node, name) => (node ? node.getAttribute(name) || "" : "");
+    const section = (name) => view.querySelector('[data-wb-section="' + name + '"]');
+    const group = section("portfolio");
+    const register = section("register");
+    const notes = group ? Array.from(group.querySelectorAll(".context-note")).map(text) : [];
+    const select = view.querySelector('[data-action="wb-group"]');
+    return {
+      sections: Array.from(view.querySelectorAll("[data-wb-section]")).map((node) => node.getAttribute("data-wb-section")).sort(),
+      skeletons: view.querySelectorAll(".skeleton").length,
+      boxes: view.querySelectorAll("[data-wb-section] .state-box").length,
+      select_present: Boolean(select),
+      select_value: select ? select.value : null,
+      select_disabled: select ? Boolean(select.disabled) : null,
+      select_options: select ? Array.from(select.querySelectorAll("option")).map((option) => option.getAttribute("data-served") || "") : [],
+      pulse: Array.from(group ? group.querySelectorAll(".pulse__cell") : []).map((cell) => ({
+        value: attr(cell.querySelector(".pulse__value"), "data-served"),
+        label: text(cell.querySelector(".pulse__label")),
+        source: attr(cell, "title"),
+      })),
+      pulse_note: notes.length ? notes[0] : null,
+      note_count: notes.length,
+      group_action: notes.length ? notes[notes.length - 1] : null,
+      action_served: (() => {
+        const last = group ? Array.from(group.querySelectorAll(".context-note")).pop() : null;
+        return last ? attr(last.querySelector("[data-served]"), "data-served") : "";
+      })(),
+      cards: Array.from(register ? register.querySelectorAll(".project-card") : []).map((node) => node.getAttribute("data-code") || ""),
+      register_title: text(register ? register.closest("section").querySelector(".card__title") : null),
+      register_note: text(register ? register.querySelector(".context-note") : null),
+      body: view.textContent.replace(/\\s+/g, " "),
+    };
+  })()`);
+
+  const before = await paint();
+  /* A control that exists may not cost a request: this document's landing load is still reads only,
+     counted from the wrapper installed before it existed. */
+  const loadCalls = await page.evaluate(`window.__wbGroupCalls.slice()`);
+  const loadWrites = loadCalls.filter((call) => call.method !== "GET");
+  assert(loadWrites.length === 0, "painting a switch added no write to the load: " + JSON.stringify(loadWrites));
+  assert(
+    loadCalls.every((call) => isAllowedPath(call.url.split("?")[0])),
+    "the landing load still reads nothing outside the bound routes: " + JSON.stringify([...new Set(loadCalls.map((call) => call.url))]),
+  );
+  assert(
+    before.select_present && before.select_value === opened.current,
+    "the switch preselects the group the route says is current: " + JSON.stringify(before),
+  );
+  assert(
+    JSON.stringify(before.select_options) === JSON.stringify(opened.groups.map((group) => group.key)),
+    "the control offers exactly the served keys, in the served order: " + JSON.stringify([before.select_options, opened.groups.map((group) => group.key)]),
+  );
+  assert(
+    JSON.stringify(before.pulse) === JSON.stringify(opened.groups.map((group) => ({
+      value: group.count, label: group.label || group.key, source: group.source,
+    }))),
+    "the cells beside the switch are the route's own numbers and provenance: " + JSON.stringify([before.pulse, opened.groups]),
+  );
+  assert(
+    before.note_count === 1,
+    "a load that writes nothing states no write verdict: " + JSON.stringify([before.note_count, before.pulse_note]),
+  );
+  assert(
+    JSON.stringify(before.cards) === JSON.stringify(opened.visible.slice(0, before.cards.length)),
+    "the register this document paints is the one the session can read now: " + JSON.stringify([before.cards, opened.visible]),
+  );
+  record("identity group switch is mounted from the served answer", {
+    current: before.select_value, options: before.select_options.length, cards: before.cards.length,
+  });
+
+  /* The select is driven by setting its value and dispatching the change the document listens for: a
+     native popup is not something this harness can point at, and the claim under test is what the
+     server answered and what the screen painted from it, not what a mouse did. */
+  const choose = (key) => page.evaluate(`(() => {
+    const select = document.querySelector('#view [data-action="wb-group"]');
+    if (!select) return false;
+    select.value = ${JSON.stringify(key)};
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+    return true;
+  })()`);
+  /* The tally is windowed rather than totalled, because the witness reads the same routes itself: a
+     length taken before the choice and one taken after it describe the document's traffic only. */
+  const calls = () => page.evaluate(`window.__wbGroupCalls.slice()`);
+  const mark = (await calls()).length;
+  assert(await choose(target.key), "the switch must still be on the page when the leg chooses with it");
+  await page.waitFor(
+    `(() => { const select = document.querySelector('#view [data-action="wb-group"]');
+      const group = document.querySelector('#view [data-wb-section="portfolio"]');
+      const note = group ? Array.from(group.querySelectorAll(".context-note")).pop() : null;
+      return Boolean(select) && select.value === ${JSON.stringify(target.key)}
+        && Boolean(note) && note.textContent.indexOf(${JSON.stringify(target.key)}) !== -1
+        && document.querySelectorAll('#view [data-wb-section] .skeleton').length === 0; })()`,
+    "the choice repaints the switch, the note and the register from the re-read",
+    90000,
+  );
+  const after = await paint();
+  const chosen = (await calls()).slice(mark);
+
+  const writes = chosen.filter((call) => call.method !== "GET");
+  assert(
+    writes.length === 1 && writes[0].url.split("?")[0] === "/api/session/portfolio"
+      && writes[0].body === JSON.stringify({ portfolio_key: target.key }),
+    "one write, on the route the pulse already reads, carrying only the member it documents: " + JSON.stringify(writes),
+  );
+  const rereads = chosen.filter((call) => call.method === "GET").map((call) => call.url.split("?")[0]);
+  assert(chosen[0].method === "POST", "the change asks the route before anything is read again: " + JSON.stringify(chosen.map((call) => call.method)));
+  assert(
+    rereads.every(isAllowedPath),
+    "a choice reads nothing outside the bound routes: " + JSON.stringify([...new Set(rereads)]),
+  );
+  assert(
+    JSON.stringify([...new Set(rereads)].sort())
+      === JSON.stringify([
+        "/api/projects",
+        "/api/session/portfolio",
+        `/api/projects/${encodeURIComponent(projectId)}/workbench/context`,
+        `/api/projects/${encodeURIComponent(projectId)}/risks`,
+      ].sort()),
+    "the whole screen is asked again rather than patched locally: " + JSON.stringify([...new Set(rereads)]),
+  );
+
+  const served = await page.evaluate(`(async () => {
+    const get = (path) => fetch(path, { credentials: "same-origin", headers: { Accept: "application/json" }, cache: "no-store" })
+      .then(async (response) => ({ status: response.status, body: await response.json().catch(() => null) }));
+    const [selection, register] = await Promise.all([get("/api/session/portfolio"), get("/api/projects")]);
+    return {
+      selection_status: selection.status,
+      contract: (selection.body || {}).contract_version || null,
+      current: (selection.body || {}).current || null,
+      persisted: (selection.body || {}).persisted == null ? null : Boolean((selection.body || {}).persisted),
+      current_count: ((selection.body || {}).current_project_count) ?? null,
+      total_count: ((selection.body || {}).total_project_count) ?? null,
+      groups: (((selection.body || {}).portfolios) || []).map((group) => [String(group.key), String(group.project_count)]),
+      visible: ((register.body || {}).projects || []).map((row) => String(row.project_id)),
+    };
+  })()`, { awaitPromise: true });
+
+  /* The route is the only thing that moved: it now names the chosen group, states it as stored data,
+     and answers the register with the same projects the picker listed for it. */
+  assert(
+    served.selection_status < 400 && served.contract === opened.contract
+      && served.current === target.key && served.persisted === true,
+    "the session holds the chosen group, as the route itself states it: " + JSON.stringify(served),
+  );
+  assert(
+    JSON.stringify(served.visible) === JSON.stringify(expected),
+    "the register route narrowed to the group's own projects: " + JSON.stringify([served.visible, expected]),
+  );
+  assert(
+    Number(served.current_count) === served.visible.length && Number(served.total_count) === Number(opened.total_count),
+    "the counts are the route's own: the group narrowed, the register denominator did not: " + JSON.stringify([served, opened.total_count]),
+  );
+  assert(
+    JSON.stringify(served.groups) === JSON.stringify(opened.groups.map((group) => [group.key, group.count])),
+    "the picker still derives every group from the whole readable register: " + JSON.stringify([served.groups, opened.groups]),
+  );
+  /* And the document paints that answer rather than its own arithmetic. */
+  assert(
+    after.cards.length === Math.min(served.visible.length, WB_ROW_CAP)
+      && JSON.stringify(after.cards) === JSON.stringify(served.visible.slice(0, after.cards.length)),
+    "the painted register is the narrowed one, up to the screen's stated cap: " + JSON.stringify([after.cards, served.visible]),
+  );
+  assert(
+    after.cards.length < before.cards.length,
+    "the narrowing shows in the rows, not only in the counts: " + JSON.stringify([before.cards, after.cards]),
+  );
+  assert(
+    after.register_title.includes(String(served.visible.length))
+      && after.register_note.includes(String(served.visible.length))
+      && after.register_note.includes(String(after.cards.length)),
+    "the register heading and note carry the re-read's own total beside what is printed: " + JSON.stringify([after.register_title, after.register_note]),
+  );
+  assert(after.select_value === target.key, "the control shows the group the re-read named: " + after.select_value);
+  assert(
+    after.pulse_note && after.pulse_note.includes(`current ${target.key}`)
+      && after.pulse_note.includes(`${served.current_count} of ${served.total_count}`),
+    "the pulse note is the re-read's answer, not the one the click left behind: " + JSON.stringify(after.pulse_note),
+  );
+  assert(
+    JSON.stringify(after.pulse) === JSON.stringify(before.pulse),
+    "every served group keeps its number and provenance, which is what makes the choice reversible: " + JSON.stringify([before.pulse, after.pulse]),
+  );
+  assert(
+    after.group_action && after.group_action.includes(target.key) && after.note_count === before.note_count + 1,
+    "the screen states the accepted write as the route's answer, in a note the load did not have: " + JSON.stringify([after.group_action, after.note_count]),
+  );
+  assert(
+    after.skeletons === 0 && after.boxes === 0 && after.select_disabled === false,
+    "an accepted choice leaves no skeleton, no refusal frame and no dead control: " + JSON.stringify(after),
+  );
+  assert(
+    !/\b(wb|common|ai|ent|scn|state|nav|status)\.[A-Za-z]/.test(after.body),
+    "no unresolved dictionary key reaches the page after the switch: " + after.body.slice(0, 200),
+  );
+  record("identity group switch moved the session and repainted the screen", {
+    from: opened.current, to: target.key,
+    register_before: before.cards.length, register_after: after.cards.length,
+    writes: writes.length, rereads: [...new Set(rereads)].sort(),
+  });
+
+  /* The refusal half of the map's condition, witnessed on a served browser. A value the control never
+     lists is handed to it directly — that is the shape a hand-made request arrives in, not one this
+     select can produce — and the route's own PORTFOLIO_REQUEST_INVALID is what the screen states. The
+     window shows a refusal spends no further read, because a refusal is an answer, not a measurement. */
+  const refuseMark = (await calls()).length;
+  assert(await choose(""), "the switch is still there to be refused through");
+  await page.waitFor(
+    `(() => { const group = document.querySelector('#view [data-wb-section="portfolio"]');
+      const note = group ? Array.from(group.querySelectorAll(".context-note")).pop() : null;
+      return Boolean(note) && note.textContent.indexOf("PORTFOLIO_REQUEST_INVALID") !== -1; })()`,
+    "the refusal prints the literal code the route chose",
+    60000,
+  );
+  const refusal = await paint();
+  const refusedWindow = (await calls()).slice(refuseMark);
+  assert(
+    refusedWindow.length === 1 && refusedWindow[0].method === "POST"
+      && refusedWindow[0].body === JSON.stringify({ portfolio_key: "" }),
+    "an empty choice travels empty, and the refusal re-asks nothing: " + JSON.stringify(refusedWindow),
+  );
+  assert(
+    refusal.action_served === "PORTFOLIO_REQUEST_INVALID" && refusal.group_action.includes("PORTFOLIO_REQUEST_INVALID"),
+    "the code is carried word for word, as the served attribute and as the sentence: " + JSON.stringify([refusal.action_served, refusal.group_action]),
+  );
+  assert(
+    refusal.select_value === target.key && JSON.stringify(refusal.cards) === JSON.stringify(after.cards),
+    "a refused choice changes neither the group the screen holds nor the rows it prints: " + JSON.stringify([refusal.select_value, refusal.cards, after.cards]),
+  );
+  assert(
+    refusal.pulse_note === after.pulse_note && refusal.note_count === after.note_count,
+    "the refused write leaves the pulse stating the accepted answer: " + JSON.stringify([refusal.pulse_note, after.pulse_note]),
+  );
+
+  /* The session is handed back the group it was found on, through the same control and the same route. */
+  const restoreMark = (await calls()).length;
+  assert(await choose(opened.current), "the switch must restore what it changed");
+  await page.waitFor(
+    `(() => { const select = document.querySelector('#view [data-action="wb-group"]');
+      const cards = document.querySelectorAll('#view [data-wb-section="register"] .project-card').length;
+      return Boolean(select) && select.value === ${JSON.stringify(opened.current)} && cards === ${before.cards.length}; })()`,
+    "the register answers the restored group again",
+    90000,
+  );
+  const restoredPaint = await paint();
+  const restoredWindow = (await calls()).slice(restoreMark);
+  const legCalls = await calls();
+  await page.cdp.send("Page.removeScriptToEvaluateOnNewDocument", { identifier: groupCounter.identifier });
+  assert(
+    restoredWindow.filter((call) => call.method !== "GET").length === 1
+      && restoredWindow.some((call) => call.method !== "GET" && call.body === JSON.stringify({ portfolio_key: opened.current })),
+    "the restore is one more write on the same route, carrying the key the route itself named: " + JSON.stringify(restoredWindow),
+  );
+  assert(
+    legCalls.filter((call) => call.method !== "GET").length === 3
+      && legCalls.every((call) => call.method === "GET"
+        ? isAllowedPath(call.url.split("?")[0])
+        : call.url.split("?")[0] === "/api/session/portfolio"),
+    "the whole leg asks nothing but the bound reads and one write route, three times: " + JSON.stringify([...new Set(legCalls.map((call) => call.method + " " + call.url))]),
+  );
+  const restored = await page.evaluate(`(async () => {
+    const response = await fetch("/api/session/portfolio", { credentials: "same-origin", headers: { Accept: "application/json" }, cache: "no-store" });
+    const body = await response.json().catch(() => null);
+    const register = await fetch("/api/projects", { credentials: "same-origin", headers: { Accept: "application/json" }, cache: "no-store" });
+    const rows = await register.json().catch(() => null);
+    return {
+      status: response.status,
+      current: (body || {}).current || null,
+      visible: ((rows && rows.projects) || []).map((row) => String(row.project_id)),
+    };
+  })()`, { awaitPromise: true });
+  assert(
+    restored.status < 400 && restored.current === opened.current && JSON.stringify(restored.visible) === JSON.stringify(opened.visible),
+    "the leg leaves the session on the group and the register it found: " + JSON.stringify([restored, opened.current, opened.visible]),
+  );
+  assert(
+    JSON.stringify(restoredPaint.cards) === JSON.stringify(before.cards),
+    "the painted register is back to the rows it started with: " + JSON.stringify([restoredPaint.cards, before.cards]),
+  );
+  record("identity group switch refuses in the route's own code and restores the session", {
+    refused_code: refusal.action_served,
+    stored_after_refusal: refusal.select_value,
+    restored: restored.current,
+    register: restored.visible.length,
+  });
+
+  const newExceptions = EXCEPTIONS.slice(exceptionMark);
+  const newConsoleErrors = CONSOLE_ERRORS.slice(consoleMark);
+  assert(
+    newExceptions.length === 0,
+    "the group switch must throw no page exception: " +
+      JSON.stringify(newExceptions.map((entry) => entry.text.slice(0, 160))),
+  );
+  assert(
+    newConsoleErrors.length === 0,
+    "the group switch must log no console error: " +
+      JSON.stringify(newConsoleErrors.map((entry) => entry.text.slice(0, 160))),
+  );
+}
+
 async function waitForHttp(url, timeoutMs = 60000) {  const deadline = Date.now() + timeoutMs;
   let lastError;
   while (Date.now() < deadline) {
@@ -6740,6 +7149,10 @@ async function main() {
       // Stage 5 binds the landing screen itself in the same profile: the four reads it prints
       // are witnessed against the register, the selection and the session this profile already has.
       await runIdentityWorkbenchJourney(identityPage, baseUrl);
+      // Stage 5b is last in the profile because it is the family's only write: the read-only legs
+      // above must be witnessed against the selection they find, and this leg hands that selection
+      // back before the profile closes.
+      await runIdentityPortfolioGroupJourney(identityPage, baseUrl);
     } finally {
       if (identityPage) identityPage.cdp.close();
       await identityChrome.stop();
@@ -12554,12 +12967,14 @@ export {
   Cdp,
   Page,
   launchChrome,
+  CHECKS,
   runAiWorkbenchJourney,
   runIdentityEnterpriseJourney,
   runIdentityScenarioJourney,
   runIdentityReportsJourney,
   runIdentityAssistantJourney,
   runIdentityWorkbenchJourney,
+  runIdentityPortfolioGroupJourney,
   waitForHttp,
   startManagedRuntime,
   gitHead,
