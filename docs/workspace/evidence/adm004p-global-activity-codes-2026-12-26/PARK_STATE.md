@@ -1,7 +1,14 @@
 # Park state — ADM-004p re-booking, 2026-12-26 ~12:05 UTC
 
-Nothing is half-written. `git status` shows only these two instruments as modified; the decision register, the
-acceptance matrix, the suite-register TSV and `register-run-claims.json` are byte-clean against the branch head:
+**Parked and pushed as `e8fa5ee849a1d6c5fccb166cfabcd6d60d83187f`** (`git rev-parse HEAD` equals
+`origin/enterprise/adm-004p-global-activity-codes`; working tree clean; no local process left running). The park
+commits are `4a3e45f6d` (instruments + this note) and `e8fa5ee84` (the walk-delta wording). They sit **after** the
+witnessed head `c1818b92d`, so the instrument's post-walk census now reads "three paths, all this booking's own,
+every one under docs/" rather than "nothing followed the walk" — and it asserts, instead of assuming, that no landing
+of main's sits between the two.
+
+Nothing is half-written. Before the park commit, `git status` showed only these two instruments as modified; the decision register, the
+acceptance matrix, the suite-register TSV and `register-run-claims.json` were byte-clean against the branch head:
 
 ```
  M docs/workspace/evidence/adm004p-global-activity-codes-2026-12-26/audit_cite_drift.py
@@ -76,8 +83,11 @@ New in this pass, all of it wired and ready to execute:
 ## To resume
 
 1. `gh api repos/consttruction-pm/consttruction-pm-platform/actions/runs/51942789296 --jq '.run_attempt,.status,.conclusion'`
-   — wait for attempt 2. If it fails the same leg again, treat it as a real defect on #2855's line: open the finding
-   there, do not fix another line's test from this branch, and re-dispatch the witness only after main carries the fix.
+   — wait for attempt 2. It re-runs on the **walked** head `c1818b92d`, which is the tree the witness certified, so its
+   verdict is the one the booking gate needs. The park commits also started fresh legs on `e8fa5ee84`; those are
+   superseded by the booking commits and do not need to be waited for. If attempt 2 fails the same leg again, treat it
+   as a real defect on #2855's line: open the finding there, do not fix another line's test from this branch, and
+   re-dispatch the witness only after main carries the fix.
 2. Re-confirm main has not moved (`git fetch origin && git rev-list --count HEAD..origin/main` must be 0; if it is
    not, re-check whether the new commits land inside `READ_SET` — remember the entries are directory prefixes).
 3. `py -3 -u docs/workspace/evidence/adm004p-global-activity-codes-2026-12-26/rebook_merged_witness.py` → exit 0.
