@@ -383,6 +383,16 @@ function availabilityConflict(id, row) {
     + `"${claim.slice(0, 80)}" while ${why}; the scan decides`;
 }
 
+/** The evidence cite. It names the deciding file only where a file decided, and says which kind of
+ *  decision that was: an `always` row is judged unserviceable by the source, a gated row is merely one the
+ *  momentary dump cannot judge. */
+function availabilityCite(avail, conflicted) {
+  if (!avail || (avail.state !== "always" && !conflicted)) return SCAN_FILE;
+  const where = `${SCAN_FILE}:${avail.line || "?"} (${avail.state})`;
+  return avail.state === "always" ? `${where} decides availability`
+    : `${where} is why the dialogue dump cannot decide`;
+}
+
 const drift0 = classifyChordDrift(ctxCatalogue, catalogue, { scanStale: false });
 const chordDrift = (drift0.staleDump.length + drift0.retired.length && scanIsStale())
   ? classifyChordDrift(ctxCatalogue, catalogue, { scanStale: true })
@@ -456,6 +466,12 @@ if (process.env.KEY_GUARD_CONTROL === "1") {
     ["id_absent_from_the_scan_names_the_scan", availabilityOf("shortcut.spell-check").state === "unlisted"
       && availabilityConflict("shortcut.spell-check", { unavailable: true, reason: "stale claim" })
         .includes("the scan has no row for it")],
+    ["gated_row_cite_names_the_gate_not_a_verdict",
+      availabilityCite(availabilityOf("shortcut.leveling"), "conflict")
+        .endsWith("(conditional) is why the dialogue dump cannot decide")
+      && availabilityCite(availabilityOf("shortcut.commit"), "").includes("(always) decides availability")
+      && availabilityCite(availabilityOf("shortcut.leveling"), "") === SCAN_FILE
+      && availabilityCite(null, "conflict") === SCAN_FILE],
   ];
   let bad = 0;
   for (const [name, ok] of checks) {
@@ -1192,9 +1208,7 @@ for (const h of help) {
       divergence,
       evidence: [reach ? "reach/reach.json" : null, ctx ? "context/context-keys.json" : null,
         probe ? `${probesFile.dir}/key-probes.json` : null,
-        hit && (avail.state === "always" || availConflict)
-          ? `${SCAN_FILE}:${avail.line || "?"} (${avail.state}) decides availability`
-          : "cubi-shortcut-catalogue.tsv"].filter(Boolean).join(", "),
+        availabilityCite(hit ? avail : null, availConflict)].filter(Boolean).join(", "),
     }));
     continue;
   }
