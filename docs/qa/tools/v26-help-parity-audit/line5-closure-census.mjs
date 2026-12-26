@@ -67,7 +67,12 @@ const EXPECT = {
   search: { rows: 52, statuses: { VERIFIED: 44, "DOCUMENTED DIVERGENCE": 8 } },
   toolbar: {
     rows: 139,
-    statuses: { MATCH: 84, PARTIAL: 27, GAP: 16, ENTERPRISE_SCOPE: 6, DOCUMENTED_DIVERGENCE: 5, P6_DESKTOP_ONLY: 1 },
+    // CB-69's booking moves one row across the line: `Tools Toolbar > Progress Spotlight` leaves GAP because the
+    // surface now exists and its three served scenarios are green in CI (run 51866600734 on 82dd1d3c0). It lands on
+    // PARTIAL rather than MATCH because Help's own next step is still unreachable - Ch.6's Update Progress takes
+    // "all highlighted activities in the Gantt Chart" (pages.txt:15079-15080) and the band has no channel to the
+    // server. The verdict table's reason names that ceiling; the count is the tool's, not a typed wish.
+    statuses: { MATCH: 84, PARTIAL: 28, GAP: 15, ENTERPRISE_SCOPE: 6, DOCUMENTED_DIVERGENCE: 5, P6_DESKTOP_ONLY: 1 },
   },
   // The harness rows line 5 made CI-attestable (the six CB-53 conversions, the three CB-52 re-scores, the two
   // CB-55 conversions, the two CB-58 conversions, the WS-009/WS-010 new harnesses, the six ACT-group rows and the
@@ -234,6 +239,16 @@ const EXPECT = {
       // on `42d4fa062`. This pin is that count: a walk that skips the show step, or loses one of the eight
       // windows, turns the census red instead of quietly re-earning a booking from a smaller witness.
       "dialog-open-state-v26": "10",
+      // CB-69 (Progress Spotlight): the harness gained three witnessed legs - the band Help measures from the data
+      // date one timescale increment, the drag that widens it by whole increments, and the same edge as a keyboard
+      // slider - so the row moved 8 -> 11 because the suite grew rather than because the ledger was re-typed. This
+      // is the scenario count that green CI artifact stamped: run 51866600734 on 82dd1d3c0 (the squash of #2843,
+      // main's tip at dispatch), 11 pass / 0 fail, 0 exceptions / consoleErrors / apiFailures, gitHead ==
+      // testedCodeSha, 10 screenshots under docs/workspace/evidence/activity-gantt-overlays-v26-ci-51866600734/,
+      // and the row written from that downloaded artifact by scenario-register-row-sync.mjs --apply with the 14
+      // falsification controls refusing first. The row had no pin before this unit, so a re-run that lost a
+      // spotlight leg used to re-earn the VERIFIED unguarded; now it turns this file red.
+      "activity-gantt-overlays-v26": "11",
     },
 // HS-024: the row's PARTIAL is a decision, so its status stays PARTIAL, but its citation now follows the
 // sync's own booking - run 51735996078 on 287c8796e (a main ancestor), 15 pass / 0 fail, written back by
