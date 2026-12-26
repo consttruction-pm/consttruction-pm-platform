@@ -1340,6 +1340,52 @@ this head and `red=35` on `origin/main`, because main moved `workspace-desktop-s
 `workspace-command-help.ts`, `preview/server.py` and `preview-e2e.mjs` under the coordinates it pins. That is a
 re-derivation unit of its own, not a paragraph to smooth over in a Replace witness.
 
+## CB-69 (2026-12-26): the spotlight band ships, one Tools leaf leaves GAP, and K046 is re-verified on a witnessed chord
+
+PR #2843 landed as `82dd1d3c0c2992bd08d02ff4a2246d620f5545bf`. It put Help's Progress Spotlight on both surfaces the
+Chapter 2 tables name: `tools.progress-spotlight` on the Tools rail (`apps/web/src/workspace-toolbar-registry.ts:593`)
+and the View row that answers Alt-V, P (`apps/web/src/workspace-desktop-shell.ts:1124`, which moves the CUBI-only
+`view.collapse-to` to `k` at :1142), with the band's window computed in `apps/web/src/workspace-model.ts:770` and
+painted in `apps/web/src/workspace-view.ts:2910-2935`.
+
+The witness is Actions run 51866600734 (`line5-browser-witness`, dispatched on that squash while it was main's tip):
+11 scenarios, 11 pass, 0 fail, 0 exceptions / consoleErrors / apiFailures, `gitHead == testedCodeSha == 82dd1d3c0`,
+10 screenshots and the scored JSON committed as
+`docs/workspace/evidence/activity-gantt-overlays-v26-ci-51866600734/`. `activity-gantt-overlays-v26` row 10 of the
+register is `11+0-11` from that downloaded artifact - `scenario-register-row-sync.mjs --apply` after its 14
+falsification controls refused - and the census pin gained `"activity-gantt-overlays-v26": "11"`. No local rehearsal
+scored anything here; the rehearsal that preceded the dispatch stays quarantined under its own evidence date.
+
+What moved because of it:
+
+- `toolbar-verdicts.tsv:121` (`Tools Toolbar > Progress Spotlight`) leaves GAP for PARTIAL, so the committed tally is
+  `MATCH 84 / PARTIAL 28 / GAP 15 / ENTERPRISE_SCOPE 6 / DOCUMENTED_DIVERGENCE 5 / P6_DESKTOP_ONLY 1` and the census
+  pins that. The leaf is not MATCH: Help's next sentence after the spotlight is "Update progress for spotlighted
+  activities" (engineering-v26 `pages.txt:15079-15080`, printed p.276), and the server refuses a highlighted scope at
+  `src/construction_pm/update_progress_api.py:297` with `apps/web/src/workspace-update-progress.test.ts:248` asserting
+  that refusal. That ceiling belongs to PRO-001, which is why the acceptance matrix now cross-references the leaf.
+- ENG-KEY-K046 keeps the status it already had (the tally is still `VERIFIED 97 / BLOCKED 10 / DOCUMENTED DIVERGENCE
+  29`, which `tests/test_key_matrix_check.py` pins) and gains `RESOLVED_BY_CB69` in the generator's dispositions plus
+  five carried measurement cells, because the stage-41 evidence cannot describe a chord that did not exist when it was
+  cut. The carried cells are re-derived from history by `key-matrix-drift-provenance.mjs --emit` in the next commit of
+  this PR: the tracked file hand-pins them first, so the instrument - not a note - ends up owning the wording.
+- The four Chapter 2 topic cells that listed the spotlight as a GAP (`help-topic-verdicts.tsv:109,111,175,190`) now
+  state its real status, with the Tools Toolbar leaf roster re-counted on `82dd1d3c0`: nine MATCH, four GAP
+  (Visualizer, Progress Line, Recalculate Assignment Costs, Job Status at `toolbar-verdicts.tsv:117,122,133,135`) and
+  six PARTIAL. Job Services left GAP on the TOOLS-006 landing, not here; the cell said so because it counts.
+- `help-coverage-matrix.tsv` regenerated: the Ch.6 topic `Progress Spotlight` moves from `has blocked or gap rows` to
+  `has partial rows` with `toolbar:Tools Toolbar:Progress Spotlight=PARTIAL keyboard:ENG-KEY-K046=VERIFIED`, and
+  `build-help-coverage-matrix.mjs --check` is green on it (974 topics, 255 audited rows).
+- The open-rows table below splits: the spotlight no longer waits on "a graphics/status-history surface", it waits on
+  line 3's Update Progress scope. Visualizer and Progress Line keep the old reason.
+
+Two things were measured and deliberately left alone. `docs/qa/CUBI_V26_HELP_CAPABILITY_INVENTORY_2026-12-04.md` and
+`docs/qa/CUBI_V26_ENVIRONMENT_HELP_PARITY_MATRIX_2026-12-04.md` still describe the spotlight inside their 2026-12-04
+buckets; they are dated snapshots that no booking has maintained, and rewriting their bucket counts is a census unit's
+job, not a witness booking's. And `docs/workspace/architecture/workspace-toolbar-inventory.md:67` still marks
+`command:view.progress-spotlight` as Missing, which #2843 falsified on the implementation side - reported here rather
+than repaired, because that file is the Phase 3 blueprint rather than a scored ledger.
+
 ## How the line landed
 
 The closure is only as good as the commits it landed in, and each of those proofs was written before the next merge
@@ -1536,7 +1582,8 @@ contract):
 | `Dictionaries Toolbar > Activity Step Templates` | an HTTP read contract for `p6_activity_step_template_repository` (in-process API only) |
 | `Tools Toolbar > Job Status` | a list route for the durable job plane (only per-job status/result/cancel exist) |
 | `Dictionaries Toolbar > Resource Shifts`, `Resource Curves` | a repository and route; today only the generated reference catalogue names them |
-| `Tools Toolbar > Visualizer`, `Progress Spotlight`, `Progress Line` | a graphics/status-history surface; the Gantt paints computed dates only |
+| `Tools Toolbar > Visualizer`, `Progress Line` | a graphics/status-history surface; the Gantt paints computed dates only |
+| `Tools Toolbar > Progress Spotlight` (`toolbar-verdicts.tsv:121`, PARTIAL since CB-69) | line 3's Update Progress scope: Help's step after the spotlight is "Update progress for spotlighted activities" (engineering-v26 pages.txt:15079-15080, printed p.276), and `src/construction_pm/update_progress_api.py:297` refuses a highlighted scope with `apps/web/src/workspace-update-progress.test.ts:248` asserting that refusal. The band, the rail icon and the Alt-V, P chord ship and are witnessed (CI run 51866600734); what waits is the scoping half, not a surface. |
 | `Tools Toolbar > Recalculate Assignment Costs` | a route exposing the leveling cost pass for a selection |
 | `Edit Toolbar > Private/Public Document` | a stored per-document visibility field and a privacy contract |
 | `Enterprise Toolbar > EPS`, `OBS` | a server model; projects are flat records with their own WBS today |
