@@ -2379,8 +2379,13 @@ The five reasons, numbered because seven shipped comments cite them as `D-727 §
    applies to that number unchanged.
 
 The served walk is `apps/web/e2e/adm004p-global-activity-codes-v26.mjs`, and the ledger now rests on it: run
-51879998311 (capturedAt 2026-12-26T01:52:10.185Z, `gitHead == testedCodeSha == 6e1a1ea2d`, 6 scenarios / 6 pass / 0 fail,
-0 exceptions, 0 consoleErrors, 0 apiFailures, noise attribution claimed 4 / unclaimed 0 / unusedClaims 0). It shows
+51889147029 (capturedAt 2026-12-26T03:17:47.006Z, `gitHead == testedCodeSha == 6bc586e7e`, 6 scenarios / 6 pass / 0 fail,
+0 exceptions, 0 consoleErrors, 0 apiFailures, noise attribution claimed 4 / unclaimed 0 / unusedClaims 0). It is the second
+green walk of this contract rather than the first: run 51879998311 passed 6/6 on `6e1a1ea2d`, and the
+renumber that moved this entry from D-724 to D-727 rewrote comment text in ten files under `src/` and `apps/web/`,
+so the ledger's own rule - re-run the witness on that head instead of carrying it over - sent a fourth dispatch at
+`6bc586e7e`, and its `gitHead == testedCodeSha` pair above is what makes the booked claim checkable rather than
+asserted. It shows
 Customize putting the Dictionaries family on the rail; one planted PROJECT-scope activity code listed on the wire and
 deliberately absent from the window, so the empty state is the scope filter rather than an unread dictionary; one POST
 whose own answer names `__global_catalogue__` at revision 0; the same row read back by the tenant's other project with

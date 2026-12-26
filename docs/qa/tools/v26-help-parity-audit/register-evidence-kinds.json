@@ -1,5 +1,6 @@
 {
-  "captured_at": "2026-12-26T01:59:13.819Z",  "register": "docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv",
+  "captured_at": "2026-12-26T03:26:03.775Z",
+  "register": "D:\\CUBI\\Documents\\GitHub\\cubi-line1-pub001\\docs\\qa\\CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv",
   "rows": 141,
   "kinds": {
     "resolvable": 20,

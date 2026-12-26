@@ -5,9 +5,18 @@ docs/qa/tools/v26-help-parity-audit/help-topic-verdicts.tsv is a CRLF TSV of six
 index N because index 0 is the header, so ADM-004p's nine rows are indices 127-135.
 
 Three rows change disposition because the create is now witnessed end to end in a served browser
-(github-actions run 51879998311 on 6e1a1ea2d, apps/web/e2e/adm004p-global-activity-codes-v26.mjs
+(github-actions run 51889147029 on 6bc586e7e, apps/web/e2e/adm004p-global-activity-codes-v26.mjs
 scenarios 01-04): a tenant-wide row is written once, read back by name, and listed again by the
 tenant's other project with zero writes sent from there.
+
+The run id and head are the second witness, not the first: the booking was scored from run 51879998311 on
+6e1a1ea2d, and renumbering the decision entry to D-727 rewrote comment text in ten files under src/ and
+apps/web/ - this unit's harness among them, plus privilege_gates.py, p6_code_api.py, p6_code_repository.py,
+project_lifecycle_routes.py and workspace-code-dictionary.ts - so §2.1's precedent, "the witness was re-run
+on that head instead of carried over", applies and the
+ledger had to be scored from the artifact that walked the shipped tree. Nothing else changed here: the
+same script, the same nine rows, the same verdicts, and the walk re-ran 6 pass / 0 fail with the same
+noise attribution (claimed 4 / unclaimed 0 / unusedClaims 0).
 
 Six rows keep GAP, but their old evidence sentences are now false in one clause each - they all
 asserted "no global activity-code register exists". The register exists; the missing half is a
@@ -19,7 +28,7 @@ import pathlib
 import sys
 
 REG = pathlib.Path(r"D:/CUBI/Documents/GitHub/cubi-line1-pub001/docs/qa/tools/v26-help-parity-audit/help-topic-verdicts.tsv")
-WIT = "github-actions run 51879998311 on 6e1a1ea2d"
+WIT = "github-actions run 51889147029 on 6bc586e7e"
 HARN = "apps/web/e2e/adm004p-global-activity-codes-v26.mjs"
 
 EXPECTED = {
