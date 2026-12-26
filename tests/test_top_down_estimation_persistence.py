@@ -454,8 +454,8 @@ def test_step_65_holds_its_slot_behind_the_job_service_head() -> None:
     assert step.version == 65
     assert step.revision == 1
     assert step.run is _initialize_top_down_estimation_register
-    assert PRODUCTION_STEPS[-1].version == 71
-    assert PRODUCTION_STEPS[-1].name == "project-website-graphics-columns"
+    assert PRODUCTION_STEPS[-1].version == 72
+    assert PRODUCTION_STEPS[-1].name == "project-website-report-columns"
     assert PRODUCTION_STEPS[64].name == "top-down-estimation-register"
     assert [entry.version for entry in PRODUCTION_STEPS] == list(
         range(1, len(PRODUCTION_STEPS) + 1)

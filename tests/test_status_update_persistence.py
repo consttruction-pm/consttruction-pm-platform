@@ -485,8 +485,8 @@ def test_step_66_is_the_status_update_register_behind_the_job_service_head():
     step = matches[0]
     assert step.version == 66
     assert step.revision == 1
-    assert PRODUCTION_STEPS[-1].version == 71
-    assert PRODUCTION_STEPS[-1].name == "project-website-graphics-columns"
+    assert PRODUCTION_STEPS[-1].version == 72
+    assert PRODUCTION_STEPS[-1].name == "project-website-report-columns"
     assert [entry.version for entry in PRODUCTION_STEPS] == list(
         range(1, len(PRODUCTION_STEPS) + 1)
     )
