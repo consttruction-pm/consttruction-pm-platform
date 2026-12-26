@@ -2198,6 +2198,44 @@ from Help. The row's status is unchanged - WIRED_WRITE stands.
 
 ---
 
+### D-725 — HS-027: row 36's red was the walk's own premise, not a shell removal
+
+The row booked `PARTIAL 0+1-1` on `1: ASSERTION_FAILED: dialog.resource-codes: no element bound to the
+command`, and HS-025's acceptance called it "the binding's removal is a workspace-shell finding to
+explain". Measured against the tree, nothing was removed. Seven of the harness's eight ids are bound by a
+`command: "…"` row inside `apps/web/src/workspace-desktop-shell.ts`, which the menubar paints whether or
+not a menu is open; `dialog.resource-codes` has no menu row at all — its only binding is the Dictionaries
+toolbar's Resource Codes row (`workspace-toolbar-registry.ts:495`, whose `run("dialog.resource-codes")`
+target `workspace-toolbar-view.ts:88` paints as the button's `data-desktop-command`) — and Help v26 prints
+of that toolbar "By default, this toolbar is not displayed" (`engineering-v26/pages.txt:4300`, the section
+opening at :4296), which CB-62b shipped as `defaultVisible: false` on the family
+(`workspace-toolbar-registry.ts:68`). On a first-run workspace no element could answer that click; because
+the harness seals on its first refusal, the row's one recorded scenario was all the evidence the register
+ever received from ten scenarios, and the row's own summary instrument
+(`dialog-open-state-v26-evidence-summary.mjs:40`) requires an artifact of exactly ten, so the row could not
+even be summarised. Help names the operator step that binds the command — "choose View, then point to
+Toolbars … Select the toolbar you want to show or hide" (`pages.txt:2341-2345`) — a surface the register
+already holds VERIFIED 51+0-51 on row 72 (`toolbar-rails-v26`, run 51523460080). So the repair belongs to
+the harness, per rule 1: the `WINDOWS` entry declares `toolbar: "dictionaries"`, `showToolbar` ticks that
+family's flyout row and reads back the painted rail button before the window opens, and scenario 1 records
+whether the toolbar started hidden. `harness-selectors.test.mjs` gains the class guard — a clicked id is
+either menu-bound or declares a family that really is hidden by default, really paints a row running that
+command, and really is displayed by the walk — with four controls, the first being the exact shape that
+booked this row red. CI says the same thing twice: run 51864793049 on the pre-merge head `2d3229aab` and
+run 51866903388 on the merged head `42d4fa062` each report 10 scenarios, 10 pass / 0 fail, and the booked
+artifact's census entry for the family reads
+`shown={"family":"dictionaries","tickedBefore":false,"railButtons":139,"button":"dict.resource-codes"}`
+with `toolbarsShown=["resource-codes=dictionaries:was-hidden"]` — the rail started hidden, the tick
+displayed it, and the element that answered the click is that row's own target, not a menu item. The
+re-book from CI run 51866903388 on `42d4fa062` books the row `VERIFIED 10+0-10` with batch and isolated
+`10/10`; the cause moves from `PRODUCT:` to `test-side:harness-premise` with the CB-37 prose kept intact,
+the census pins the row at `"10"` so a future walk that loses a leg reddens the ledger instead of
+re-booking smaller, and the superseded red stays named in the note's single `Previously:` level. What this
+does not claim: the unit changes *when* the command is bound, not what the window answers, so the
+code-dictionary assertions the row certifies are still the ones CB-37 wrote.
+
+---
+
 ## Rules this register keeps for every future unit
 
 1. No question is returned to the owner; the answer is looked up in the supplied Help.
