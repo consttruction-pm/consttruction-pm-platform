@@ -2435,10 +2435,39 @@ reason `node cannot import the TypeScript registry here`, ERR_MODULE_NOT_FOUND f
 `apps/web/src/toolbar-icon-first-run.generated.js`), because its fixture copies exactly three files into the throwaway
 tree (:60-66 - the tool, `cubi-command-register.tsv`, and `apps/web/src/workspace-toolbar-registry.ts`) while that
 registry imports the generated module at :5, and because it invokes bare `node` (:54), which cannot import TypeScript at
-all. Nothing under `.github/workflows` runs the extractor either. The register is therefore guarded by hand: run through
-`apps/web/node_modules/.bin/tsx` on this head the tool reports CHECK OK over 135 commands and 24 families - the
-measurement that shows the ledger is honest today and that the gate which would catch it drifting is the one that never
-executes. Hardening that fixture is booked as a named follow-up; this is a witness unit and does not widen to it.
+all. Nothing under `.github/workflows` runs the extractor either. The register is therefore guarded by hand, and on
+this head it is guarded by hand *and* held stale on purpose, because of what the guard found.
+
+The other half of that hole is what this unit's own CI caught, and it is booked here because it changed how this row
+was written. Gate run 51895007813 on head `1e14f35bd` failed three legs of `tests/test_toolbar_icon_first_run.py`, and no
+product file of CB-62c's moved: this unit had to add `dict.global-codes` to the register, so the register was
+regenerated, and the extractor answers `default_visible` from the live registry (`extract-cubi-commands.mjs:58`,
+`command.default_visible === false ? "no" : "yes"`), which since CB-62c computes that field inside `cmd()` as
+`!ICON_FIRST_RUN_HIDDEN_IDS.includes(id)` (`workspace-toolbar-registry.ts:257`). An honest regeneration therefore
+flips eleven cells `yes` -> `no` - `admin.currencies`, `enterprise.security`, `enterprise.users`, `nav.issues`,
+`nav.risks`, `nav.roles`, `nav.thresholds`, `print.page-setup`, `print.print-setup`, `project.set-default`,
+`tools.refresh` - and `help-icon-first-run.mjs` takes its shipped default from exactly
+those cells (:178 `const shipped = cat.default_visible`), so eleven rows of `icon-first-run.tsv` move from
+`disagrees`/`hide` to `agrees`/`already-hidden`. That pair is self-consistent - `--check` on the icon tool stayed
+GREEN through the whole episode - and it is the *tests* that read the table which went red: the plant loses its
+`hide` anchor, `generated [...] vs derived []` reports eleven generated ids against an empty derived set, and the
+`disagrees` booking disappears. The generator shows why main's stale cells are load-bearing rather than merely old:
+its emit path writes `toolbar-icon-first-run.generated.ts` from `derived.filter(x => x.action === "hide")` (:248),
+so re-emitting against the honest register ships an empty hidden list and un-hides the eleven rail icons the
+derivation exists to hide. The loop is closed on itself, and nothing on the line can see it because the register's
+own gate skips.
+
+This unit therefore holds the eleven cells at main's bytes and restores `icon-first-run.tsv` to main's blob
+(`revert_first_run_collateral.py`, with `first-run-hold.json` beside it pinning the eleven held ids and the four
+runnability and derivation results), and keeps the two rows the extractor legitimately added
+(`dict.global-codes`, `tools.progress-spotlight`). The cost is stated rather than hidden, measured on the held tree:
+`extract-cubi-commands.mjs --check` under tsx now exits 1 reporting the held cells - it prints 10 of them, first
+`line 10`, over 135 commands / 24 families - while under bare node the same invocation exits 1 with
+`ERR_MODULE_NOT_FOUND`, which is the skip this entry opened with. The icon tool is green again with 11 `hide`
+rows and dispositions {disagrees:11,unjoinable:23,agrees:17}, `tests/test_toolbar_icon_first_run.py` passes 9 legs
+and `tests/test_cubi_command_register_check.py` reports 4 skipped. Breaking the loop - an emit path that reads the
+derivation instead of a register column, and a fixture whose runner can import TypeScript - is the follow-up unit this
+entry has named twice now; a witness unit does not decide another unit's evidence contract to get its own gate green.
 
 ---
 
