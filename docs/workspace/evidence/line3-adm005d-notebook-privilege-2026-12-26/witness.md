@@ -52,7 +52,11 @@ table says so in a comment and a test pins the equality.
 - `tests/test_admin_notebook_subject_privilege_v26.py` (new, five legs) and two appended legs in
   `apps/web/src/workspace-activity-details.test.ts`.
 
-## Gates, as run on this tree (`origin/main` merged as `2f8765b93` on top of `d40175af2`)
+## Gates, as run on this tree
+
+Two merges of main sit in this branch's head: `2f8765b93` over `d40175af2` (HS-027 #2844) and `6c78f3d2e` over
+`0d76b4858` (ADM-005 #2842). Every figure below was re-measured after the second merge; the pins came from main
+unchanged, because this unit books no ledger row and cites no CI run.
 
 - `py -3 -X utf8 -m pytest tests/test_admin_notebook_subject_privilege_v26.py tests/test_admin_notebook_notes_v26.py -q`
   -> `8 passed in 126.80s (0:02:06)`. Every leg drives the real route over `open_preview_runtime` through a WSGI
@@ -63,9 +67,14 @@ table says so in a comment and a test pins the equality.
   option it costs" (both locales) and "the option reaches the copy only from the gate that carries one" (shape
   handling, revision-conflict copy unchanged, unknown code falls through verbatim).
 - `node docs/qa/tools/v26-help-parity-audit/line5-closure-census.mjs` -> GREEN: `register=140 rows, line-5 verified=32
-  partial=1 zero-scenario=0`. With `LINE5_CENSUS_CONTROL=1` -> `CONTROL PASS: all 8 planted falsifications were refused`.
-- `py -3 -X utf8 -m pytest tests/test_register_evidence_citations.py tests/test_register_run_claim_gate.py -q` ->
-  `13 passed in 104.97s (0:01:44)`; bare `register-run-claims.mjs` -> `14 claims, 0 rows refusing`,
+  partial=1 zero-scenario=0`, which are its merge parent's counts (#2844 and #2842 moved them, not this unit). With
+  `LINE5_CENSUS_CONTROL=1` on the same tree -> `CONTROL PASS: all 8 planted falsifications were refused`.
+- `py -3 -X utf8 -m pytest tests/test_admin_categories_v26_wire.py tests/test_admin_privilege_v26_wire.py
+  tests/test_administration_api.py -q` -> `23 passed in 365.91s (0:06:05)`. This is the slice that pins the refusal
+  envelope itself, so it is the one that would catch an attribution the route drops on the floor.
+- `py -3 -X utf8 -m pytest tests/test_*booking*.py tests/test_register_evidence_citations.py
+  tests/test_register_run_claim_gate.py -q` -> `49 passed in 126.52s (0:02:06)`; bare `register-run-claims.mjs` ->
+  `14 claims, 0 rows refusing`,
   `register 140 rows, 133 citations, 129 distinct runs, 40 rows cite no run, 0 cited runs absent from the map`,
   `evidence 42 non-CI rows, 0 relocate, 20 resolve as written, 0 cite a directory, 22 phrase-only against a baseline
   of 22, 0 unresolvable, 0 ambiguous`. D-726 cites no CI run, so the pin map needed no fetch on this tree.

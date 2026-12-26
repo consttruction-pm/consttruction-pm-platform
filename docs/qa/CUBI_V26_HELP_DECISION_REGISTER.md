@@ -2308,14 +2308,19 @@ keeps the envelope it has always sent and no dialog that renders only `code` tod
 word `privilege` appears in the payload; `test_the_row_decides_the_option_when_the_request_does_not_carry_it` asserts
 that a write which succeeds carries no refusal at all).
 
-Measured on this branch, with `origin/main` merged as `2f8765b93` on top of `d40175af2`: `py -3 -X utf8 -m pytest
+Measured on this branch, whose head carries two merges of main - `2f8765b93` over `d40175af2` (HS-027 #2844)
+and `6c78f3d2e` over `0d76b4858` (ADM-005 #2842, the row this unit's residual came out of): `py -3 -X utf8 -m pytest
 tests/test_admin_notebook_subject_privilege_v26.py tests/test_admin_notebook_notes_v26.py -q` is `8 passed in 126.80s`;
-`npx tsc -p tsconfig.test.json --noEmit` in `apps/web` exits 0 and `npx tsx --test
-src/workspace-activity-details.test.ts` reports `tests 42 / pass 42 / fail 0`, including the two new legs
-"the notebook write refusal names the security-profile option it costs" and "the option reaches the copy only from the
-gate that carries one"; `line5-closure-census.mjs` is GREEN at `register=140 rows, line-5 verified=32 partial=1
-zero-scenario=0` with `CONTROL PASS: all 8 planted falsifications were refused`; the pin readers are `13 passed in
-104.97s` and the bare citation census reads `14 claims, 0 rows refusing` with `0 cited runs absent from the map`.
+the refusal envelope's own neighbours are `py -3 -X utf8 -m pytest tests/test_admin_categories_v26_wire.py
+tests/test_admin_privilege_v26_wire.py tests/test_administration_api.py -q` = `23 passed in 365.91s`, which is the
+slice that would redden if `error_dto` had gained a key the route does not forward; `npx tsc -p tsconfig.test.json
+--noEmit` in `apps/web` exits 0 and `npx tsx --test src/workspace-activity-details.test.ts` reports `tests 42 /
+pass 42 / fail 0`, including the two new legs "the notebook write refusal names the security-profile option it costs"
+and "the option reaches the copy only from the gate that carries one". On the final tree `line5-closure-census.mjs`
+is GREEN at `register=140 rows, line-5 verified=32 partial=1 zero-scenario=0` - its parent's counts, moved by #2844
+and #2842 rather than here - with `CONTROL PASS: all 8 planted falsifications were refused`, the booking suite and
+pin readers together read `49 passed in 126.52s`, and the bare citation census reads `14 claims, 0 rows refusing`
+with `register 140 rows, 133 citations, 129 distinct runs, 40 rows cite no run, 0 cited runs absent from the map`.
 
 What this does not claim: no browser witness was dispatched, and none was owed - no e2e harness asserts the printed
 sentence (the notebook harnesses assert refusal *codes*, and `apps/web/e2e/harness-selectors.test.mjs:2000-2002` pins
