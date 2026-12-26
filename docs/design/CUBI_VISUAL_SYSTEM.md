@@ -169,11 +169,36 @@ blob-identical to `main` (`50c59fa8bc…`, `958428ec16…`, `958428ec16…`, `bf
 no new font and no route, service or storage was added; `--cubi-brand-h`, `--cubi-texture-opacity` and
 `--cubi-texture-filter` are private to the identity component and declared on its own hosts.
 
-### Gates on head `fd5f88c96`
+### Pages artifact shape
 
-- `apps/web` `npm test`: 10 suite blocks, 3423 pass / 0 fail.
-- Served identity witness: 61/61 checks — 216 requests, every identity request a same-origin `Image`/`Stylesheet` GET,
-  the only cross-origin traffic the pre-existing Vazirmatn loader, the only platform reads the chooser's own
+The identity stylesheet is linked statically by the landing document, and the Pages assembler copies
+that document one level deeper as `app/index.html`. An unrewritten relative link there points at
+`app/cubi-identity-visual.css`, which is not a shipped file, so the artifact fails its own validator:
+
+```
+PAGES_ARTIFACT_VALIDATION_FAILED: broken link in app/index.html:
+./cubi-identity-visual.css does not resolve to a shipped file
+```
+
+The CI leg does not see it because `CUBI_WORKSPACE_URL` replaces `app/index.html` with a redirect
+stub, while the shape GitHub Pages serves when that variable is unset is the real copy. The assembler
+now rewrites both sheets on the same path it already rewrote `./styles.css`, and
+`tests/test_workspace_shell_routing.py` pins the chain plus the static link it depends on. Measured in
+the stub-free output: `app/index.html` links `../styles.css` and `../cubi-identity-visual.css`, and
+both exist at the artifact root at 588,861 B and 9,077 B.
+
+### Gates on head `b3f8ef076`
+
+Recorded again after the Pages-assembly fix below; that commit adds one rewrite to the assembler and
+one test, and the restamp commit that carries this document changes no code.
+
+- `apps/web` `npm test`: exit 0 — 10 suite blocks, 3423 pass / 0 fail, and the chain's leading
+  `tsc -p tsconfig.test.json` is clean because the script exits 0.
+- Served identity witness: 61/61 checks — 223 requests of which 93 carry identity artwork or the
+  identity stylesheet, every identity request a same-origin `Image`/`Stylesheet` GET, the only
+  cross-origin traffic the pre-existing Vazirmatn loader, the only platform read the chooser's own
   `GET /api/session`, zero non-GET requests, zero exceptions, zero console errors.
-- `npm run audit:responsive`: 84/84 (28 pages × 390/768/1440).
-- `py -3 -m pytest tests/test_comparisons_production_composition.py tests/test_identity_environment_routing.py tests/test_preview_runtime.py`: 84 passed.
+- `npm run audit:responsive`: 84/84 (28 pages × 390/768/1440), served from the stub-free artifact.
+- `py -3 -m pytest tests/test_comparisons_production_composition.py tests/test_identity_environment_routing.py tests/test_preview_runtime.py tests/test_workspace_shell_routing.py`: 95 passed in 667.57 s.
+- Pages artifact: `node scripts/assemble-pages-site.mjs` exits 0 in both shapes (254 HTML files), with
+  and without `CUBI_WORKSPACE_URL`.
