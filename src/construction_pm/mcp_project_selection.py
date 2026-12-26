@@ -153,9 +153,24 @@ class _SqlMCPProjectSelectionStore:
             return statement
         return statement.replace("?", self.placeholder)
 
-    def initialize(self) -> None:
+    def initialize_schema(self) -> None:
+        """Emit the relation and its index, and commit nothing.
+
+        This is the half a migration step may call. ``_step_scope`` runs every step inside a
+        transaction it owns — a savepoint for an ``autocommit=False`` pool, psycopg's
+        ``transaction()`` block for the autocommit connections the integration suites use — and a
+        ``commit()`` from inside either is a ``ProgrammingError``, not a persistence. A step that
+        delegated to :meth:`initialize` therefore failed its whole boot on a real server while every
+        in-process test stayed green; the schema text is shared, the transaction ownership is not.
+        """
+
         for statement in self.initialize_ddl:
             self.connection.execute(self._sql(statement))
+
+    def initialize(self) -> None:
+        """Create the relation for a composition that owns its connection (the stdio launcher)."""
+
+        self.initialize_schema()
         commit = getattr(self.connection, "commit", None)
         if callable(commit):
             commit()

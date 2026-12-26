@@ -1544,11 +1544,19 @@ def _initialize_mcp_project_selection(connection: Any) -> None:
     consent, and the unit ``revoke_family`` acts on. It stores no credential material, so it is not
     as sensitive as the four tables above; it still gets the step-16 lock, because it does say which
     project an account works in. Additive and idempotent, the same shape as step 49 and step 70.
+
+    ``initialize_schema`` rather than ``initialize`` is the load-bearing choice. ``_step_scope`` runs
+    this body inside a transaction the boot owns — a savepoint for a pool, psycopg's ``transaction()``
+    block for the autocommit connections the integration suites use — and a ``commit()`` from inside
+    either raises ``ProgrammingError`` and takes the whole step down with it. The hosted boot therefore
+    failed here on a real server while every in-process leg stayed green, which is the CB-15 shape step
+    63 documents and step 72's register leg now pins: schema text shared with the store, transaction
+    ownership not.
     """
 
     from ..mcp_project_selection import PostgresMCPProjectSelectionStore
 
-    PostgresMCPProjectSelectionStore(connection).initialize()
+    PostgresMCPProjectSelectionStore(connection).initialize_schema()
     _harden_tables(connection, ("mcp_project_selection",))
 
 
