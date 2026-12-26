@@ -40,6 +40,8 @@ SITE_COLUMNS: tuple[str, ...] = (
     "include_graphics",
     "activity_layouts_json",
     "tracking_layouts_json",
+    "include_reports",
+    "report_ids_json",
     "revision",
     "page_count",
     "files_json",
@@ -79,6 +81,8 @@ _SITE_DDL = """CREATE TABLE IF NOT EXISTS p6_project_website (
     include_graphics INTEGER NOT NULL DEFAULT 0,
     activity_layouts_json TEXT NOT NULL DEFAULT '[]',
     tracking_layouts_json TEXT NOT NULL DEFAULT '[]',
+    include_reports INTEGER NOT NULL DEFAULT 0,
+    report_ids_json TEXT NOT NULL DEFAULT '[]',
     revision INTEGER NOT NULL DEFAULT 1,
     page_count INTEGER NOT NULL DEFAULT 0,
     files_json TEXT NOT NULL DEFAULT '{}',
@@ -137,6 +141,8 @@ def _site_values(site: PublishedWebsite) -> tuple[Any, ...]:
         1 if site.include_graphics else 0,
         json.dumps(list(site.activity_layouts), ensure_ascii=False),
         json.dumps(list(site.tracking_layouts), ensure_ascii=False),
+        1 if site.include_reports else 0,
+        json.dumps(list(site.report_ids), ensure_ascii=False),
         site.revision,
         site.page_count,
         json.dumps(dict(site.files), ensure_ascii=False),
@@ -161,6 +167,10 @@ def _site_from_row(row: Sequence[Any]) -> PublishedWebsite:
     tracking_layouts = json.loads(str(data.get("tracking_layouts_json") or "[]"))
     if not isinstance(activity_layouts, list) or not isinstance(tracking_layouts, list):
         raise ProjectWebsiteError("WEBSITE_BODY_INVALID", {"reason": "layouts_shape"})
+    reports = str(data.get("include_reports") or "0").strip().lower() in {"1", "true", "yes"}
+    report_ids = json.loads(str(data.get("report_ids_json") or "[]"))
+    if not isinstance(report_ids, list):
+        raise ProjectWebsiteError("WEBSITE_BODY_INVALID", {"reason": "reports_shape"})
     return PublishedWebsite(
         tenant_id=str(data["tenant_id"]),
         project_id=str(data["project_id"]),
@@ -175,6 +185,8 @@ def _site_from_row(row: Sequence[Any]) -> PublishedWebsite:
         include_graphics=graphics,
         activity_layouts=tuple(str(entry) for entry in activity_layouts),
         tracking_layouts=tuple(str(entry) for entry in tracking_layouts),
+        include_reports=reports,
+        report_ids=tuple(str(entry) for entry in report_ids),
         revision=int(data["revision"]),
         page_count=int(data["page_count"]),
         files={str(key): str(value) for key, value in files.items()},

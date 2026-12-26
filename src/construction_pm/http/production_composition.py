@@ -252,6 +252,7 @@ from construction_pm.project_website import (
     WebsiteActivity,
     WebsiteLayout,
     WebsiteLayouts,
+    WebsiteReport,
     WebsiteDocument,
     WebsiteIssue,
     WebsiteResource,
@@ -1584,6 +1585,157 @@ class _ComposedWebsiteLayouts:
         return WebsiteLayouts(activity=tuple(activity), tracking=tuple(tracking))
 
 
+class _ComposedWebsiteReports:
+    """Resolves the Reports tab's assignable reports from the deployment's own report API.
+
+    Help printed p. 3 of 5 step 10 assigns reports to the site ("specify which reports to include in
+    the Web site") and printed p. 129 of 187 stores the tick plus the report names. A report is not a
+    layout: what it contains is a *run* the project already stored, so the source reads the definitions
+    this caller may list and, for the ids actually being published, their latest stored run. A report
+    that has never been run is published as exactly that — with its columns and no rows — rather than
+    as an empty table that would read as a true zero.
+    """
+
+    def __init__(self, *, report_api: Any = None) -> None:
+        self._report_api = report_api
+
+    @staticmethod
+    def _cell(value: Any) -> str:
+        if value is None:
+            return ""
+        if isinstance(value, bool):
+            return "TRUE" if value else "FALSE"
+        return str(value)
+
+    def _headers(self, subject: Any) -> dict[str, str]:
+        from construction_pm.report_persistence import report_catalogue
+
+        for entry in report_catalogue():
+            if entry.get("subject") != subject:
+                continue
+            return {
+                str(field["key"]): str(field["label"])
+                for field in entry.get("fields") or ()
+            }
+        return {}
+
+    def __call__(self, context: Any, auth_context: Any, wanted: Any) -> tuple[WebsiteReport, ...]:
+        if self._report_api is None:
+            return ()
+        listed = self._report_api.list_definitions(
+            tenant_id=context.tenant_id, project_id=context.project_id, context=auth_context
+        )
+        items = listed.get("reports") if isinstance(listed, dict) else None
+        if not isinstance(items, list):
+            return ()
+        # ``None`` is the tab asking for everything it will list; a sequence is a publish naming the
+        # ids whose rows it is about to carry.
+        wanted_ids = None if wanted is None else {str(entry) for entry in wanted}
+        reports: list[WebsiteReport] = []
+        for item in items:
+            if not isinstance(item, dict):
+                continue
+            report_id = str(item.get("report_id") or "")
+            name = str(item.get("name") or "")
+            subject = str(item.get("subject") or "")
+            if not report_id or not name:
+                continue
+            headers = self._headers(subject)
+            columns = tuple(
+                (str(column), headers.get(str(column), str(column)))
+                for column in item.get("columns") or ()
+            )
+            run_id, generated_at, generated_by, row_count, rows = "", "", "", 0, ()
+            if wanted_ids is None or report_id in wanted_ids:
+                # A publish pays only for the ids it carries; the tab's read pays for each definition it
+                # is about to stamp, because that stamp is a claim about the project's stored run. The
+                # stamp itself costs one listing, never the cells.
+                run_id, generated_at, generated_by, row_count, rows = self._latest_run(
+                    context,
+                    auth_context,
+                    report_id,
+                    columns,
+                    with_rows=wanted_ids is not None,
+                )
+            reports.append(
+                WebsiteReport(
+                    report_id=report_id,
+                    name=name,
+                    subject=subject,
+                    columns=columns,
+                    rows=rows,
+                    run_id=run_id,
+                    generated_at=generated_at,
+                    generated_by=generated_by,
+                    stored_row_count=row_count,
+                )
+            )
+        return tuple(reports)
+
+    def _latest_run(
+        self,
+        context: Any,
+        auth_context: Any,
+        report_id: str,
+        columns: tuple[tuple[str, str], ...],
+        *,
+        with_rows: bool,
+    ) -> tuple[str, str, str, int, tuple[tuple[str, ...], ...]]:
+        """The newest stored run's state, plus — when a publish carries it — its cells.
+
+        ``list_runs`` answers newest-first and already names each run's row count, so the tab's stamp is
+        one listing per definition and no cell read at all. A report with no stored run is reported as
+        one: the site then prints the assignment without inventing a result for it.
+        """
+
+        runs = self._report_api.list_runs(
+            tenant_id=context.tenant_id,
+            project_id=context.project_id,
+            report_id=report_id,
+            context=auth_context,
+        )
+        entries = runs.get("runs") if isinstance(runs, dict) else None
+        if not isinstance(entries, list) or not entries or not isinstance(entries[0], dict):
+            return "", "", "", 0, ()
+        summary = entries[0]
+        run_id = str(summary.get("run_id") or "")
+        if not run_id:
+            return "", "", "", 0, ()
+        generated_at = str(summary.get("generated_at") or "")
+        generated_by = str(summary.get("generated_by") or "")
+        listed_count = summary.get("row_count")
+        if not with_rows:
+            return (
+                run_id,
+                generated_at,
+                generated_by,
+                listed_count if isinstance(listed_count, int) and not isinstance(listed_count, bool) else 0,
+                (),
+            )
+        run = self._report_api.read_run(
+            tenant_id=context.tenant_id,
+            project_id=context.project_id,
+            report_id=report_id,
+            run_id=run_id,
+            context=auth_context,
+        )
+        if not isinstance(run, dict) or not isinstance(run.get("rows"), list):
+            return run_id, generated_at, generated_by, 0, ()
+        order = [field_id for field_id, _ in columns]
+        rows = tuple(
+            tuple(self._cell(row.get(field_id)) for field_id in order)
+            for row in run["rows"]
+            if isinstance(row, dict)
+        )
+        return (
+            run_id,
+            str(run.get("generated_at") or generated_at),
+            str(run.get("generated_by") or generated_by),
+            len(rows),
+            rows,
+        )
+
+
 def _build_project_website_routes(
     *,
     activities: ActivityMasterRepository | None,
@@ -1598,6 +1750,7 @@ def _build_project_website_routes(
     document_api: DocumentAPI | None = None,
     issue_api: P6IssueAPI | None = None,
     layout_repository: Any = None,
+    report_api: Any = None,
 ) -> ProjectWebsiteHttpRoutes | None:
     """Mount Tools ▸ Publish ▸ Project Web Site on the store and snapshot source the deployment has.
 
@@ -1645,6 +1798,7 @@ def _build_project_website_routes(
                 tracking_store=layout_store,
                 layout_repository=layout_repository,
             ),
+            report_source=_ComposedWebsiteReports(report_api=report_api),
         ),
         sessions=lifecycle_api,
         administration_api=administration_api,
@@ -2364,6 +2518,7 @@ def build_project_lifecycle_wsgi_app(
         role_repository=tracking_role_repository,
         document_api=document_api,
         issue_api=p6_issue_api,
+        report_api=report_api,
     )
     # Zero-intersection mount: the CUBI authorization server (§9). Dynamic
     # registration stays closed unless the deployment opens it explicitly.

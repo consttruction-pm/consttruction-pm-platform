@@ -21,9 +21,14 @@
  *     p. 85 of 187): "Include in project web site" plus the activity and tracking layouts to assign.
  *     The list is read from the publisher's own ``graphics`` route, so a layout the caller cannot see
  *     is not offered and cannot be smuggled into a publish.
+ *   - "Publish projects as Web site" Reports tab (printed p. 3 of 5 step 10, with the controls of
+ *     printed p. 129 of 187): "Include in project web site" plus the report names to assign. The list
+ *     comes from the publisher's own ``reports`` route, so a report the caller cannot list is not
+ *     offered; each entry also carries whether the project has a stored run for it, because a report
+ *     publishes its latest stored result rather than a freshly computed one.
  *
- * Disclosed limits, stated on the panel instead of painted as dead controls: Help's Reports tab and the
- * per-element scheme drag/drop customizer are not built; the Publish Directory is a CUBI-managed site
+ * Disclosed limits, stated on the panel instead of painted as dead controls: the per-element scheme
+ * drag/drop customizer is not built; the Publish Directory is a CUBI-managed site
  * name retrieved from this
  * workspace's own route, not an external web server folder.
  */
@@ -48,6 +53,8 @@ import type {
   WebsiteDraft,
   WebsiteGraphics,
   WebsiteListing,
+  WebsiteReportOption,
+  WebsiteReports,
   WebsiteScheme,
   WebsiteSchemeDraft,
   WebsiteSummary,
@@ -92,6 +99,7 @@ type State = {
   topics: readonly WebsiteTopicOption[];
   fonts: readonly string[];
   graphics: WebsiteGraphics | null;
+  reports: WebsiteReports | null;
   draft: WebsiteDraft;
   schemeDraft: WebsiteSchemeDraft;
   editing: Editing | null;
@@ -182,6 +190,28 @@ export function projectWebsiteMarkup(state: State, options: ProjectWebsitePageOp
           )}"${chosen.includes(layout.layout_id) ? " checked" : ""}${
             draft.include_graphics ? "" : " disabled"
           }/> ${esc(layout.name)} <span class="cp-register-notice">(${layout.columns.length})</span></label>`,
+      )
+      .join(" ");
+  };
+  const reportStamp = (report: WebsiteReportOption): string =>
+    report.run_id.length === 0
+      ? say(locale, "never run", "هرگز اجرا نشده")
+      : say(locale, `${report.stored_row_count} row(s)`, `${report.stored_row_count} ردیف`);
+  const reportBoxes = (): string => {
+    const pool = state.reports?.reports ?? [];
+    if (pool.length === 0) {
+      return `<p class="cp-register-notice" data-pw-reports-empty>${esc(
+        say(locale, "No report is available to publish on the site.", "هیچ گزارشی برای انتشار روی وب‌سایت در دسترس نیست."),
+      )}</p>`;
+    }
+    return pool
+      .map(
+        (report) =>
+          `<label data-pw-report-label="${esc(report.report_id)}"><input type="checkbox" data-pw-report="${esc(
+            report.report_id,
+          )}"${draft.report_ids.includes(report.report_id) ? " checked" : ""}${
+            draft.include_reports ? "" : " disabled"
+          }/> ${esc(report.name)} <span class="cp-register-notice">(${esc(reportStamp(report))})</span></label>`,
       )
       .join(" ");
   };
@@ -309,8 +339,8 @@ export function projectWebsiteMarkup(state: State, options: ProjectWebsitePageOp
     <p class="cp-register-notice" data-pw-divergence>${esc(
       say(
         locale,
-        "Published sites are static HTML snapshots stored by this workspace and opened from their own link. The Graphics tab publishes the assigned activity and tracking layouts as report pages; Help's Reports tab and per-element scheme editing are not built in this version.",
-        "وب‌سایت‌های منتشرشده عکس‌های فوری HTML ایستا هستند که در همین محیط نگه‌داری و از پیوند خودشان باز می‌شوند. زبانهٔ Graphics چیدمان‌های فعالیت و رهگیریِ انتخاب‌شده را به‌صورت صفحهٔ گزارش منتشر می‌کند؛ زبانهٔ Reports راهنما و ویرایش عنصربه‌عنصرِ طرح در این نسخه ساخته نشده‌اند.",
+        "Published sites are static HTML snapshots stored by this workspace and opened from their own link. The Graphics tab publishes the assigned activity and tracking layouts as report pages and the Reports tab publishes the assigned reports with their latest stored run; per-element scheme editing is not built in this version.",
+        "وب‌سایت‌های منتشرشده عکس‌های فوری HTML ایستا هستند که در همین محیط نگه‌داری و از پیوند خودشان باز می‌شوند. زبانهٔ Graphics چیدمان‌های فعالیت و رهگیریِ انتخاب‌شده و زبانهٔ Reports گزارش‌های انتخاب‌شده با آخرین اجرای ذخیره‌شده را منتشر می‌کند؛ ویرایش عنصربه‌عنصرِ طرح در این نسخه ساخته نشده است.",
       ),
     )}</p>
     <section data-pw-form>
@@ -371,6 +401,22 @@ export function projectWebsiteMarkup(state: State, options: ProjectWebsitePageOp
           ),
         )}</p>
       </fieldset>
+      <fieldset data-pw-reports>
+        <legend>${esc(say(locale, "Reports", "گزارش‌ها"))}</legend>
+        <label><input type="checkbox" data-pw-flag="include_reports"${
+          draft.include_reports ? " checked" : ""
+        }${disabledAttr}/> ${esc(
+          say(locale, "Include in project web site", "شمول در وب‌سایت پروژه"),
+        )}</label>
+        <div data-pw-reports-list>${reportBoxes()}</div>
+        <p class="cp-register-notice" data-pw-reports-note>${esc(
+          say(
+            locale,
+            "Each assigned report publishes with the rows of its latest stored run; a report that has never been run publishes with its columns and no rows.",
+            "هر گزارش انتخاب‌شده با ردیف‌های آخرین اجرای ذخیره‌شدهٔ آن منتشر می‌شود؛ گزارشی که هرگز اجرا نشده با ستون‌هایش و بدون ردیف منتشر می‌شود.",
+          ),
+        )}</p>
+      </fieldset>
       <div class="cp-dialog-buttons">
         ${editing
           ? actionButton("save-edit", say(locale, "Save changes and republish", "ذخیره و انتشار دوباره"), !canPublish || state.busy)
@@ -427,6 +473,7 @@ export function mountWorkspaceProjectWebsitePage(
     topics: [],
     fonts: [],
     graphics: null,
+    reports: null,
     draft: { ...WEBSITE_BLANK_DRAFT, topics: Object.freeze(["general"]) },
     schemeDraft: { ...WEBSITE_DEFAULT_SCHEME_DRAFT },
     editing: null,
@@ -443,6 +490,7 @@ export function mountWorkspaceProjectWebsitePage(
     state.topics = listing.topics;
     state.fonts = listing.fonts;
     state.graphics = listing.graphics ?? null;
+    state.reports = listing.reports ?? null;
     const defaultScheme = listing.schemes.find((scheme) => scheme.scheme_id === "default") ?? listing.schemes[0];
     if (!listing.schemes.some((scheme) => scheme.scheme_id === state.draft.scheme_id)) {
       state.draft = { ...state.draft, scheme_id: defaultScheme?.scheme_id ?? "default" };
@@ -659,6 +707,8 @@ export function mountWorkspaceProjectWebsitePage(
           include_graphics: site.include_graphics ?? false,
           activity_layouts: Object.freeze([...(site.activity_layouts ?? [])]),
           tracking_layouts: Object.freeze([...(site.tracking_layouts ?? [])]),
+          include_reports: site.include_reports ?? false,
+          report_ids: Object.freeze([...(site.report_ids ?? [])]),
           auto_launch_preview: site.auto_launch_preview,
           overwrite: false,
         };
@@ -735,6 +785,17 @@ export function mountWorkspaceProjectWebsitePage(
       render();
       return;
     }
+    const assignReport = dataset.pwReport;
+    if (assignReport !== undefined) {
+      // A box the read did not offer is not assignable; the click is ignored rather than sent.
+      if (!state.reports?.reports.some((report) => report.report_id === assignReport)) return;
+      const current = new Set(state.draft.report_ids);
+      if (target.checked) current.add(assignReport);
+      else current.delete(assignReport);
+      state.draft = { ...state.draft, report_ids: Object.freeze([...current]) };
+      render();
+      return;
+    }
     if (dataset.pwFlag !== undefined) {
       const flag = dataset.pwFlag;
       if (flag === "auto_launch_preview") state.draft = { ...state.draft, auto_launch_preview: Boolean(target.checked) };
@@ -748,6 +809,15 @@ export function mountWorkspaceProjectWebsitePage(
           // publisher refuses (layouts named while the tab is off).
           activity_layouts: include ? state.draft.activity_layouts : Object.freeze([]),
           tracking_layouts: include ? state.draft.tracking_layouts : Object.freeze([]),
+        };
+      } else if (flag === "include_reports") {
+        const include = Boolean(target.checked);
+        state.draft = {
+          ...state.draft,
+          include_reports: include,
+          // Clearing the tick drops the assignment, exactly as the Graphics tab does, so the body
+          // never sends the combination the publisher refuses (reports named while the tab is off).
+          report_ids: include ? state.draft.report_ids : Object.freeze([]),
         };
       }
       render();

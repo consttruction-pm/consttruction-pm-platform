@@ -10,6 +10,15 @@
  * - "Customize a Project Website" / Save As (p.4): saving under an existing scheme name replaces
  *   it, a new name saves a separate scheme.
  * - "Delete a Project Website scheme" (p.5): delete a scheme; the built-in Default stays.
+ * - "Publish projects as Web site" Reports tab (printed p. 3 of 5 step 10, controls at printed p. 129
+ *   of 187): the "Include in project web site" tick and the Report Name list. The chapter's own
+ *   "Publish reports on a Project Website" procedure (printed p. 3 of 5, :22872) marks that tick
+ *   (:22878) and assigns the names (:22879-22880), and its step 7 (printed p. 4 of 5,
+ *   :22892-22894) closes with "The reports are added to the project Web site's HTML folder.", so the leg
+ *   reads them back from the served site. The preview project starts with no stored definition, which is
+ *   why the leg creates and runs one through the product's own report routes rather than seeding the
+ *   database: the site publishes what the project stored, so the witness has to store it the way the
+ *   project does.
  *
  * The unit suites prove the API client and the page state machine
  * (`project-website-api.test.ts`, `workspace-project-website.test.ts`); this file proves the
@@ -45,6 +54,11 @@ const SITE_NAME = "Witness Site";
 const SITE_NAME_EDITED = "Witness Site Edited";
 const GRAPHICS_SITE_NAME = "Riverside Graphics Witness";
 const GRAPHICS_SITE_DIRECTORY = "row79-graphics";
+const REPORTS_SITE_NAME = "Riverside Reports Witness";
+const REPORTS_SITE_DIRECTORY = "row86-reports";
+// The definition this leg stores through the report routes, so the Reports tab has something true to
+// offer: a preview database starts with no definitions of its own.
+const REPORT_ID = `E2E-PW-RPT-${Date.now().toString(36).toUpperCase()}`;
 const SITE_DIRECTORY = "row79-witness-site";
 const SCHEME_NAME = "Witness Scheme";
 
@@ -164,10 +178,48 @@ async function dialogState(page) {
           note: (group.querySelector("[data-pw-graphics-note]")?.textContent || "").replace(/\s+/g, " ").trim(),
         };
       })(),
+      reports: (() => {
+        const group = dialog.querySelector("[data-pw-reports]");
+        if (!group) return null;
+        const tick = group.querySelector('[data-pw-flag="include_reports"]');
+        return {
+          legend: (group.querySelector("legend")?.textContent || "").replace(/\s+/g, " ").trim(),
+          include: Boolean(tick?.checked),
+          tickDisabled: Boolean(tick?.disabled),
+          boxes: [...group.querySelectorAll("[data-pw-report]")].map((box) => ({
+            id: box.dataset.pwReport,
+            checked: Boolean(box.checked),
+            disabled: Boolean(box.disabled),
+            stamp: (box.closest("label")?.textContent || "").replace(/\s+/g, " ").trim(),
+          })),
+          empty: Boolean(group.querySelector("[data-pw-reports-empty]")),
+          note: (group.querySelector("[data-pw-reports-note]")?.textContent || "").replace(/\s+/g, " ").trim(),
+        };
+      })(),
       publishDisabled: Boolean(dialog.querySelector('[data-pw-action="publish"]')?.disabled),
       readOnly: Boolean(dialog.querySelector("[data-pw-read-only]")),
     };
   })()`);
+}
+
+/**
+ * Read the dialog twice and answer only when two consecutive reads agree.
+ *
+ * The panel repaints the whole host on each state change, so a single read taken while the listing's
+ * arrival is still settling can measure a frame the operator never saw (run 51898904977 scored
+ * `graphics legend is "Graphic"` exactly that way). Requiring a stable frame keeps the witness
+ * measuring what is painted; it never softens an assertion, because the settled state is what the
+ * following ``assert`` calls compare against, and an unsettled dialog simply answers its last read.
+ */
+async function settledDialogState(page, { attempts = 10, gapMs = 200 } = {}) {
+  let previous = await dialogState(page);
+  for (let step = 0; step < attempts; step += 1) {
+    await sleep(gapMs);
+    const next = await dialogState(page);
+    if (JSON.stringify(next) === JSON.stringify(previous)) return next;
+    previous = next;
+  }
+  return previous;
 }
 
 async function waitForNotice(page, predicate, label, timeoutMs = 20000) {
@@ -207,6 +259,18 @@ async function fetchResource(page, url) {
       bytes: text.length,
       text: text.slice(0, 200000),
     };
+  })()`, { awaitPromise: true });
+}
+
+/** A same-origin call the product's own routes answer, shaped as the report harness's helper is. */
+async function apiCall(page, method, path, body) {
+  return page.evaluate(`(async () => {
+    const response = await fetch(${JSON.stringify(path)}, {
+      method: ${JSON.stringify(method)},
+      headers: { "Content-Type": "application/json", "Idempotency-Key": "e2e-website-" + Math.random().toString(36).slice(2) },
+      ${body === undefined ? "" : `body: JSON.stringify(${JSON.stringify(body)}),`}
+    });
+    return { status: response.status, body: await response.json().catch(() => null) };
   })()`, { awaitPromise: true });
 }
 
@@ -276,20 +340,29 @@ async function main() {
 
     await scenario("01", "Tools ▸ Publish ▸ Project Web Site opens the publisher dialog on p6-project-website.v1 with the Default scheme protected", async () => {
       await openPublisher(page);
-      const state = await dialogState(page);
+      const state = await settledDialogState(page);
       assert(state?.present, "the publisher dialog did not open");
       assert(state.heading === "Project Web Site Publisher", `dialog heading is ${JSON.stringify(state.heading)}`);
       assert(state.privilege === "p6-project-website.v1 · project.publish_project_website", `privilege line is ${JSON.stringify(state.privilege)}`);
-      // The note may still disclose what is NOT built, but it can no longer claim the Graphics tab is
-      // missing: printed p. 3 of 5 makes it part of the procedure this dialog now runs.
+      // The note may still disclose what is NOT built, but it may not claim a tab this dialog paints:
+      // printed p. 3 of 5 makes Graphics (step 9) and Reports (step 10) part of the procedure, and the
+      // real remaining gap is the per-element scheme customizer of printed p. 4 of 5.
       assert(!state.divergence.includes("Graphics and Reports"), `divergence note still claims the Graphics gap: ${JSON.stringify(state.divergence)}`);
-      assert(state.divergence.includes("Reports tab and per-element scheme editing are not built"), `divergence note is ${JSON.stringify(state.divergence)}`);
+      assert(!state.divergence.includes("Reports tab and per-element scheme editing are not built"), `divergence note still claims the Reports gap: ${JSON.stringify(state.divergence)}`);
+      assert(state.divergence.includes("per-element scheme editing is not built"), `divergence note is ${JSON.stringify(state.divergence)}`);
       const openedGraphics = state.graphics;
       assert(openedGraphics, "the publisher dialog carries no Graphics group");
       assert(openedGraphics.legend === "Graphics", `graphics legend is ${JSON.stringify(openedGraphics.legend)}`);
       assert(openedGraphics.include === false, "the Graphics tab arrived switched on");
       assert(openedGraphics.boxes.length > 0, `no layout was offered to assign: ${JSON.stringify(openedGraphics)}`);
       assert(openedGraphics.boxes.every((box) => box.disabled), "layout boxes are live before the tab is switched on");
+      const openedReports = state.reports;
+      assert(openedReports, "the publisher dialog carries no Reports group");
+      assert(openedReports.legend === "Reports", `reports legend is ${JSON.stringify(openedReports.legend)}`);
+      assert(openedReports.include === false, "the Reports tab arrived switched on");
+      // Help printed p. 3 of 5 step 10 is the assignment; the preview project has nothing stored yet, so
+      // the tab says so rather than painting a box the operator could tick and the site could not fill.
+      assert(openedReports.boxes.length === 0 && openedReports.empty, `the Reports tab arrived pre-filled: ${JSON.stringify(openedReports)}`);
       assert(state.readOnly === false, "the admin persona is refused the publisher privilege");
       assert(state.publishDisabled === false, "Publish is disabled for the admin persona");
       const defaultScheme = state.schemes.find((scheme) => scheme.id === "default");
@@ -301,6 +374,8 @@ async function main() {
         privilege: state.privilege,
         schemes: state.schemes.map((s) => s.id),
         graphicsOffered: openedGraphics.boxes.length,
+        reportsOffered: openedReports.boxes.length,
+        reportsEmpty: openedReports.empty,
       };
     });
 
@@ -482,7 +557,102 @@ async function main() {
       };
     });
 
-    await scenario("07", "Close dismisses the dialog and the run recorded no page or server faults", async () => {
+    await scenario("07", "Reports tab assigns the project's reports and the site serves their pages", async () => {
+      // The preview project holds no report definition, and the site publishes what the project stored,
+      // so the leg stores it the way the project does: the product's own report routes.
+      const created = await apiCall(page, "POST", `/api/projects/${PROJECT}/reports`, {
+        report_id: REPORT_ID,
+        name: "E2E Website Report",
+        description: "Definition the publisher witness stores through the report routes.",
+        subject: "activities",
+        columns: ["activity_id", "name", "status", "percent_complete"],
+      });
+      assert([200, 201].includes(created.status), `report definition create answered ${created.status}: ${JSON.stringify(created.body).slice(0, 300)}`);
+      const ran = await apiCall(page, "POST", `/api/projects/${PROJECT}/reports/${encodeURIComponent(REPORT_ID)}/run`, {});
+      assert(ran.status === 200, `report run answered ${ran.status}: ${JSON.stringify(ran.body).slice(0, 300)}`);
+      const rows = Number(ran.body?.row_count ?? 0);
+      assert(rows > 0, `the stored run answered no rows: ${JSON.stringify(ran.body).slice(0, 300)}`);
+      const runId = String(ran.body?.run_id ?? "");
+      assert(runId.length > 0, `the stored run has no id: ${JSON.stringify(ran.body).slice(0, 300)}`);
+
+      await clickAction(page, '[data-pw-action="reload"]');
+      const before = await settledDialogState(page);
+      assert(before.reports, "the publisher dialog carries no Reports group after the reload");
+      const offered = before.reports.boxes.find((box) => box.id === REPORT_ID);
+      assert(offered, `the stored report is not offered: ${JSON.stringify(before.reports.boxes)}`);
+      assert(before.reports.legend === "Reports", `reports legend is ${JSON.stringify(before.reports.legend)}`);
+      assert(before.reports.include === false, "the reload switched the Reports tab on");
+      assert(before.reports.boxes.every((box) => box.disabled), "report boxes are live before the tab is switched on");
+      // The tab stamps the run state it read, so the stamp has to be the deployment's fact: a report
+      // with a stored run may not print "never run".
+      assert(offered.stamp.includes(`${rows} row(s)`), `the tab stamps ${JSON.stringify(offered.stamp)} for a run of ${rows} rows`);
+
+      await clickAction(page, '[data-pw-flag="include_reports"]');
+      const switched = await settledDialogState(page);
+      assert(switched.reports.include === true, "the Reports Include in project web site tick did not stick");
+      assert(switched.reports.boxes.some((box) => !box.disabled), "the report boxes stayed disabled after the tick");
+      await clickAction(page, `[data-pw-report="${REPORT_ID}"]`);
+      const assigned = await settledDialogState(page);
+      assert(assigned.reports.boxes.filter((box) => box.checked).map((box) => box.id).join(",") === REPORT_ID,
+        `assigned reports are ${JSON.stringify(assigned.reports.boxes)}`);
+
+      await setTextField(page, '[data-pw-field="name"]', REPORTS_SITE_NAME);
+      await setTextField(page, '[data-pw-field="directory"]', REPORTS_SITE_DIRECTORY);
+      await clickAction(page, '[data-pw-action="publish"]');
+      const notice = await waitForNotice(page, (state) => state.noticeState === "ok" && state.notice.startsWith("Published"), "reports publish notice");
+      const row = notice.sites.find((entry) => entry.cells[0] === REPORTS_SITE_NAME);
+      assert(row, `the reports site is not listed: ${JSON.stringify(notice.sites)}`);
+      const pages = Number(row.cells[5]);
+      assert(pages > 8, `a reports site published ${row.cells[5]} pages, the plain count`);
+      assert(row.openHref, "the reports site has no Open link");
+
+      const group = await fetchResource(page, row.openHref.replace("index.html", "reports/index.html"));
+      assert(group.status === 200, `reports/index.html answered ${group.status}`);
+      assert(group.text.includes("Reports assigned to this Web site"), `reports index is ${JSON.stringify(group.text.slice(0, 400))}`);
+      assert(group.text.includes(`${rows} stored row(s)`), `the reports index omits the stored row count: ${JSON.stringify(group.text.slice(0, 900))}`);
+      const reportPage = await fetchResource(page, row.openHref.replace("index.html", "reports/1.html"));
+      assert(reportPage.status === 200, `reports/1.html answered ${reportPage.status}`);
+      assert(reportPage.text.includes("All reports"), `the report page carries no provenance: ${JSON.stringify(reportPage.text.slice(0, 400))}`);
+      assert(reportPage.text.includes(`run ${runId}`), `the report page does not name the run it published: ${JSON.stringify(reportPage.text.slice(0, 900))}`);
+      assert(reportPage.text.includes("<table"), "the assigned report published without its stored rows");
+      const index = await fetchResource(page, row.openHref);
+      assert(index.status === 200 && index.text.includes('href="reports/index.html"'), "the site index does not reach the Reports group");
+
+      const readBack = await listing(page);
+      const record = readBack.body?.websites?.find((entry) => entry.website_id === row.id);
+      assert(record?.include_reports === true, `the stored row is ${JSON.stringify(record?.include_reports)}`);
+      assert((record?.report_ids ?? []).join(",") === REPORT_ID, `the stored assignment is ${JSON.stringify(record?.report_ids)}`);
+
+      // Un-marking printed p. 129's checkbox clears the assignment, and a republish without it returns
+      // the site to the plain file set rather than refusing the click.
+      await clickAction(page, `[data-pw-edit-site="${row.id}"]`);
+      await sleep(500);
+      const editing = await settledDialogState(page);
+      assert(editing.reports.include === true && editing.reports.boxes.filter((box) => box.checked).length === 1,
+        `Edit did not restore the stored assignment: ${JSON.stringify(editing.reports)}`);
+      await clickAction(page, '[data-pw-flag="include_reports"]');
+      const cleared = await settledDialogState(page);
+      assert(cleared.reports.include === false && cleared.reports.boxes.every((box) => box.disabled && !box.checked),
+        `clearing the tick left the assignment live: ${JSON.stringify(cleared.reports)}`);
+      await clickAction(page, '[data-pw-action="save-edit"]');
+      const saved = await waitForNotice(page, (state) => state.noticeState === "ok" && state.notice.startsWith("Saved"), "reports-off republish notice");
+      const savedRow = saved.sites.find((entry) => entry.id === row.id);
+      assert(savedRow && Number(savedRow.cells[5]) === 8, `the reports-free republish served ${savedRow?.cells[5]} pages`);
+      const gone = await fetchResource(page, row.openHref.replace("index.html", "reports/index.html"));
+      assert(gone.status === 404, `the removed reports index still answers ${gone.status}`);
+      await capture(page, "07-reports-tab");
+      return {
+        storedRows: rows,
+        runId,
+        reportsOffered: switched.reports.boxes.length,
+        assigned: [REPORT_ID],
+        pagesWithReports: pages,
+        pagesWithoutReports: Number(savedRow.cells[5]),
+        reportsIndexAfterRemoval: gone.status,
+      };
+    });
+
+    await scenario("08", "Close dismisses the dialog and the run recorded no page or server faults", async () => {
       await clickAction(page, '[data-pw-action="close-dialog"]');
       await sleep(600);
       const gone = await page.evaluate(`Boolean(document.querySelector("[data-project-website-dialog]"))`);

@@ -1962,3 +1962,100 @@ test("the bound workbench paints served values and no prototype copy", async () 
   assert.ok(!/\b(wb|common|ai|ent|scn|state|nav|status)\.[A-Za-z]/.test(fa),
     "no unresolved dictionary key reaches the Persian page");
 });
+
+/* ============================== the shell's actor chip ==============================
+ *
+ * The chip is the one identity surface that is not an environment, so it is named by the two
+ * routes every environment already reads. Each case below is the exact shape the platform was
+ * measured to answer with: `/api/session` flat with no display name
+ * (construction_pm/http/project_lifecycle_routes.py:1988), and `/api/enterprise/users` carrying
+ * the contract `cubi-enterprise-users.v1` whose rows store the name the platform chose
+ * (construction_pm/enterprise_workbench_http.py:264 seeds `display_name or user_id`).
+ */
+
+function actorSession() {
+  return answer(200, {
+    user_id: "preview-planner", tenant_id: "preview", roles: ["planner"], expires_at: "2026-12-24T09:00:00Z",
+  });
+}
+
+async function loadActorCase(name, usersHandler, sessionHandler = actorSession) {
+  CALLS.length = 0;
+  routes = { "/api/session": sessionHandler, "/api/enterprise/users": usersHandler };
+  return import(`${SOURCE}?case=actor-${name}`);
+}
+
+test("the chip takes its name from the catalogue row that matches the session", async () => {
+  const mod = await loadActorCase("named", () => answer(200, {
+    contract_version: "cubi-enterprise-users.v1",
+    items: [
+      { record_id: "usr-other", user_id: "preview-viewer", display_name: "Viewer", roles: ["viewer"], status: "active", demo: true },
+      { record_id: "usr-preview-planner", user_id: "preview-planner", display_name: "Planner", roles: ["planner"], status: "active", demo: true },
+    ],
+    next_cursor: null,
+  }));
+  const state = await mod.loadIdentityActor();
+  assert.equal(state.status, "ready");
+  assert.equal(state.displayName, "Planner", "the stored name, not a name this module composed");
+  assert.equal(state.nameSource, "enterprise-users");
+  assert.equal(state.userId, "preview-planner");
+  assert.deepEqual(state.roles, ["planner"], "roles come from the session, which is what answers them");
+  assert.equal(state.tenantId, "preview");
+  assert.equal(state.code, null);
+  /* Initials render a stored name. "Planner" is one word, so the chip gets one letter — the
+     prototype's two-letter monogram for a person it invented is not reproduced here. */
+  assert.equal(state.initials, "P");
+  assert.deepEqual(CALLS.map((call) => `${call.method} ${call.path}`), [
+    "GET /api/session", "GET /api/enterprise/users",
+  ], "the chip spends two reads and no write");
+  assert.equal(CALLS[1].query, "limit=200");
+});
+
+test("a refused catalogue leaves the actor named by the session id, never by a placeholder person", async () => {
+  const mod = await loadActorCase("denied", () => answer(403, { code: "ENTERPRISE_ACCESS_DENIED", retryable: false }));
+  const state = await mod.loadIdentityActor();
+  assert.equal(state.status, "ready", "the session still names the actor");
+  assert.equal(state.displayName, "preview-planner", "the platform's own fallback is display_name or user_id");
+  assert.equal(state.nameSource, "session-user-id");
+  assert.equal(state.initials, "", "an identifier is never dressed up as a person's monogram");
+  assert.equal(state.code, "ENTERPRISE_ACCESS_DENIED", "the refusal keeps the server's code");
+  assert.equal(state.retryable, false);
+  assert.deepEqual(state.roles, ["planner"]);
+});
+
+test("a contract the resolver was not written for is stated, not painted through", async () => {
+  const mod = await loadActorCase("contract", () => answer(200, {
+    contract_version: "cubi-enterprise-users.v2",
+    items: [{ user_id: "preview-planner", display_name: "Renamed By A Future Contract" }],
+  }));
+  const state = await mod.loadIdentityActor();
+  assert.equal(state.code, "CONTRACT_MISMATCH");
+  assert.equal(state.displayName, "preview-planner", "an unexpected shape is not read for a name");
+  assert.equal(state.nameSource, "session-user-id");
+});
+
+test("a catalogue that answers without this actor says so", async () => {
+  const mod = await loadActorCase("absent", () => answer(200, {
+    contract_version: "cubi-enterprise-users.v1",
+    items: [{ record_id: "usr-preview-viewer", user_id: "preview-viewer", display_name: "Viewer" }],
+    next_cursor: null,
+  }));
+  const state = await mod.loadIdentityActor();
+  assert.equal(state.code, "ACTOR_NOT_IN_CATALOGUE");
+  assert.equal(state.displayName, "preview-planner");
+  assert.equal(state.nameSource, "session-user-id");
+  assert.equal(state.initials, "");
+});
+
+test("without a session the chip blocks on the route's code instead of inventing an account", async () => {
+  const mod = await loadActorCase("unauthenticated", () => answer(200, {
+    contract_version: "cubi-enterprise-users.v1", items: [],
+  }), () => answer(401, { code: "AUTH_SESSION_EXPIRED", retryable: false }));
+  const state = await mod.loadIdentityActor();
+  assert.equal(state.status, "blocked");
+  assert.equal(state.displayName, null, "nothing served means nothing painted");
+  assert.equal(state.userId, null);
+  assert.equal(state.code, "AUTH_SESSION_EXPIRED");
+  assert.deepEqual(CALLS.map((call) => call.path), ["/api/session"],
+    "a session that refused is not followed by a catalogue read");
+});

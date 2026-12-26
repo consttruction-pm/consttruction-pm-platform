@@ -141,3 +141,21 @@ spellings now, and a leg pins it.
   D-726 and in the matrix cell rather than discovered later.
 - The full Python suite is CI's leg (three-interpreter matrix); the local run behind this branch is the website and
   document gates quoted above, and the merge waits for CI's own verdict.
+
+
+## Amendment (2026-12-26, with PUB-001c)
+
+This pack cited `D-726`; that section is now **D-727** in
+`docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md`. The reason is a numbering collision, not a re-grade: ADM-005d
+landed the same id on `ed41d42c1` before PR #2848's squash `b68d3eb0d` reached main, and one decision id has
+to name one section, so the earlier landing keeps the number. Nothing measured above moved — the 16 graphics
+legs, the website suites, the TS counts and the census lines are what they were on that head.
+
+The browser leg this pack owes is discharged together with PUB-001c's, on one head:
+`apps/web/e2e/project-website-v26.mjs` now runs 8 scenarios (06 Graphics, 07 Reports, 08 Close), and the
+harness gained `settledDialogState`, which is also the honest reading of run 51898904977's red. That leg
+scored `graphics legend is "Graphic"`; no commit in this repository's history paints a singular "Graphic"
+legend, and the panel writes the whole frame in one `innerHTML` assignment — the read caught a frame
+mid-repaint rather than a state an operator could see. Requiring two consecutive identical reads keeps the
+witness measuring what is painted without softening any assertion, because the settled state is still what the
+following `assert` calls compare against. See D-728.

@@ -820,9 +820,9 @@ def test_the_migrations_that_deploy_the_plane_are_already_pinned_and_the_tail_di
     store -- not a second connection -- is the only way in.
     """
 
-    assert len(PRODUCTION_STEPS) == 71
-    assert PRODUCTION_STEPS[-1].version == 71
-    assert PRODUCTION_STEPS[-1].name == "project-website-graphics-columns"
+    assert len(PRODUCTION_STEPS) == 72
+    assert PRODUCTION_STEPS[-1].version == 72
+    assert PRODUCTION_STEPS[-1].name == "project-website-report-columns"
     by_name = {step.name: step for step in PRODUCTION_STEPS}
     assert by_name["reference-enterprise"].version == 15
     source = inspect.getsource(by_name["reference-enterprise"].run)

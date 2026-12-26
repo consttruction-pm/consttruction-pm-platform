@@ -12,6 +12,8 @@ import {
   WEBSITE_PRIVILEGE,
   websitesPath,
   type WebsiteGraphics,
+  type WebsiteReportOption,
+  type WebsiteReports,
   type WebsiteScheme,
   type WebsiteSummary,
 } from "./project-website-api.js";
@@ -52,6 +54,39 @@ const GRAPHICS_READ: WebsiteGraphics = {
   ],
   tracking: [{ layout_id: "trk:late", name: "Late Activities", family: "tracking", columns: [{ field_id: "activity.name", header: "Activity Name" }] }],
 };
+
+/** ``GET /p6/project-websites/reports``: what the Reports tab may assign, Help printed p.3 of 5 step 10. */
+const REPORTS_READ: WebsiteReports = {
+  contract_version: CONTRACT,
+  privilege: WEBSITE_PRIVILEGE,
+  subjects: [
+    { value: "activities", label: "Activities" },
+    { value: "resources", label: "Resources" },
+  ],
+  reports: [
+    {
+      report_id: "rep-late",
+      name: "Late Activities",
+      subject: "activities",
+      columns: [
+        { field_id: "activity_id", header: "Activity ID" },
+        { field_id: "name", header: "Activity Name" },
+      ],
+      run_id: "run-9",
+      generated_at: "2026-12-25T10:00:00+00:00",
+      stored_row_count: 4,
+    },
+    {
+      report_id: "rep-resource",
+      name: "Resource Register",
+      subject: "resources",
+      columns: [{ field_id: "resource_id", header: "Resource ID" }],
+      run_id: "",
+      generated_at: "",
+      stored_row_count: 0,
+    } as WebsiteReportOption,
+  ],
+};
 const DEFAULT_SCHEME: WebsiteScheme = {
   contract_version: CONTRACT,
   scheme_id: "default",
@@ -91,7 +126,9 @@ function site(overrides: Partial<WebsiteSummary> = {}): WebsiteSummary {
   };
 }
 
-function fixtureServer(options: { conflict?: boolean; existing?: WebsiteSummary[]; noGraphics?: boolean } = {}) {
+function fixtureServer(
+  options: { conflict?: boolean; existing?: WebsiteSummary[]; noGraphics?: boolean; noReports?: boolean } = {},
+) {
   const calls: Call[] = [];
   let sites: WebsiteSummary[] = options.existing ? [...options.existing] : [];
   let schemes: WebsiteScheme[] = [{ ...DEFAULT_SCHEME }];
@@ -118,6 +155,7 @@ function fixtureServer(options: { conflict?: boolean; existing?: WebsiteSummary[
           fonts: FONTS,
           limits: LIMITS,
           graphics: options.noGraphics ? undefined : GRAPHICS_READ,
+          reports: options.noReports ? undefined : REPORTS_READ,
         },
       };
     },
@@ -156,6 +194,8 @@ function fixtureServer(options: { conflict?: boolean; existing?: WebsiteSummary[
         include_graphics: Boolean(input.include_graphics),
         activity_layouts: (input.activity_layouts as string[]) ?? [],
         tracking_layouts: (input.tracking_layouts as string[]) ?? [],
+        include_reports: Boolean(input.include_reports),
+        report_ids: (input.report_ids as string[]) ?? [],
         auto_launch_preview: Boolean(input.auto_launch_preview),
         revision: (existing?.revision ?? 0) + 1,
       });
@@ -178,6 +218,9 @@ function fixtureServer(options: { conflict?: boolean; existing?: WebsiteSummary[
         include_graphics: input.include_graphics === undefined ? existing.include_graphics : Boolean(input.include_graphics),
         activity_layouts: (input.activity_layouts as string[]) ?? existing.activity_layouts ?? [],
         tracking_layouts: (input.tracking_layouts as string[]) ?? existing.tracking_layouts ?? [],
+        include_reports:
+          input.include_reports === undefined ? existing.include_reports : Boolean(input.include_reports),
+        report_ids: (input.report_ids as string[]) ?? existing.report_ids ?? [],
         auto_launch_preview: Boolean(input.auto_launch_preview),
         revision: existing.revision + 1,
       };
@@ -371,8 +414,22 @@ const settleTwice = async (): Promise<void> => {
   await settle();
 };
 
-async function openWindow(options: { canPublish?: boolean; conflict?: boolean; existing?: WebsiteSummary[]; locale?: string; noGraphics?: boolean } = {}) {
-  const server = fixtureServer({ conflict: options.conflict, existing: options.existing, noGraphics: options.noGraphics });
+async function openWindow(
+  options: {
+    canPublish?: boolean;
+    conflict?: boolean;
+    existing?: WebsiteSummary[];
+    locale?: string;
+    noGraphics?: boolean;
+    noReports?: boolean;
+  } = {},
+) {
+  const server = fixtureServer({
+    conflict: options.conflict,
+    existing: options.existing,
+    noGraphics: options.noGraphics,
+    noReports: options.noReports,
+  });
   const mounted = mountHost();
   const opened: string[] = [];
   mountWorkspaceProjectWebsitePage(mounted.host, {
@@ -441,6 +498,8 @@ test("publishing posts Help's General and Topics fields and auto-launches the pr
     include_graphics: false,
     activity_layouts: [],
     tracking_layouts: [],
+    include_reports: false,
+    report_ids: [],
     auto_launch_preview: true,
     overwrite: false,
   });
@@ -541,6 +600,8 @@ test("Edit a published site loads it and Save changes PATCHes with the stored re
     include_graphics: false,
     activity_layouts: [],
     tracking_layouts: [],
+    include_reports: false,
+    report_ids: [],
     auto_launch_preview: false,
     revision: 1,
   });
@@ -643,6 +704,8 @@ test("clearing the tick drops the assignment instead of sending what the publish
     include_graphics: false,
     activity_layouts: [],
     tracking_layouts: [],
+    include_reports: false,
+    report_ids: [],
     auto_launch_preview: false,
     overwrite: false,
   });
@@ -698,11 +761,112 @@ test("editing a published site restores the assignment its own row carries", asy
 });
 
 test("the divergence note stops claiming a gap the product now closes, in both locales", async () => {
+  // PUB-001b closed the Graphics gap and PUB-001c closed the Reports one, so the note may keep neither
+  // promise; the per-element scheme customizer (Help "Customize a Project Website", printed p. 4 of 5)
+  // is the gap that is still real, and the note must still name it.
   const view = await openWindow();
   const html = view.html();
   assert.doesNotMatch(html, /Graphics and Reports/);
-  assert.match(html, /Reports tab and per-element scheme editing are not built/);
+  assert.doesNotMatch(html, /Reports tab and per-element scheme editing are not built/);
+  assert.doesNotMatch(html, /زبانهٔ Reports راهنما/);
+  assert.match(html, /Reports tab publishes the assigned reports/);
+  assert.match(html, /per-element scheme editing is not built/);
   const fa = await openWindow({ locale: "fa-IR" });
   assert.match(fa.html(), /نمودارها/);
-  assert.match(fa.html(), /زبانهٔ Reports/);
+  assert.match(fa.html(), /گزارش‌های انتخاب‌شده/);
+  assert.match(fa.html(), /ویرایش عنصربه‌عنصرِ طرح در این نسخه ساخته نشده است/);
+});
+
+
+// ------------------------------------------------------------------- Reports tab (PUB-001c)
+
+test("the dialog paints Help's Reports tab from the publisher's own report read", async () => {
+  const view = await openWindow();
+  const html = view.html();
+  assert.match(html, /<fieldset data-pw-reports>/);
+  assert.match(html, /data-pw-flag="include_reports"/);
+  assert.match(html, /data-pw-report="rep-late"/);
+  assert.match(html, /data-pw-report="rep-resource"/);
+  assert.match(html, /data-pw-report="rep-late"[^>]*disabled/);
+  assert.doesNotMatch(html, /data-pw-reports-empty/);
+  // The run state is said, not painted as a number that could read as a true zero.
+  assert.match(html, /4 row\(s\)/);
+  assert.match(html, /never run/);
+});
+
+test("ticking the Reports tab opens the boxes and the chosen reports ride the publish", async () => {
+  const view = await openWindow();
+  await view.type({ dataset: { pwField: "name" }, value: "Riverside Web Site" });
+  await view.type({ dataset: { pwField: "directory" }, value: "riverside" });
+  await view.type({ dataset: { pwFlag: "include_reports" }, checked: true });
+  assert.doesNotMatch(view.html(), /data-pw-report="rep-late"[^>]*disabled/);
+  await view.type({ dataset: { pwReport: "rep-late" }, checked: true });
+  assert.match(view.html(), /data-pw-report="rep-late"[^>]*checked/);
+  await view.tap({ dataset: { pwAction: "publish" } });
+  const post = writes(view.calls).find((call) => call.method === "POST" && call.path === BASE);
+  assert.ok(post, "publish POST was made");
+  assert.equal(bodyOf(post).include_reports, true);
+  assert.deepEqual(bodyOf(post).report_ids, ["rep-late"]);
+  assert.equal(bodyOf(post).include_graphics, false);
+});
+
+test("clearing the Reports tick drops the assignment instead of sending what the publisher refuses", async () => {
+  const view = await openWindow();
+  await view.type({ dataset: { pwFlag: "include_reports" }, checked: true });
+  await view.type({ dataset: { pwReport: "rep-resource" }, checked: true });
+  await view.type({ dataset: { pwFlag: "include_reports" }, checked: false });
+  assert.match(view.html(), /data-pw-report="rep-resource"[^>]*disabled/);
+  await view.type({ dataset: { pwField: "name" }, value: "Site" });
+  await view.type({ dataset: { pwField: "directory" }, value: "site" });
+  await view.tap({ dataset: { pwAction: "publish" } });
+  const post = writes(view.calls).find((call) => call.method === "POST" && call.path === BASE);
+  assert.ok(post, "publish POST was made");
+  assert.equal(bodyOf(post).include_reports, false);
+  assert.deepEqual(bodyOf(post).report_ids, []);
+});
+
+test("a report the read did not offer cannot be smuggled into a publish", async () => {
+  const view = await openWindow();
+  await view.type({ dataset: { pwFlag: "include_reports" }, checked: true });
+  await view.type({ dataset: { pwReport: "rep:hidden" }, checked: true });
+  await view.type({ dataset: { pwField: "name" }, value: "Site" });
+  await view.type({ dataset: { pwField: "directory" }, value: "site" });
+  await view.tap({ dataset: { pwAction: "publish" } });
+  const post = writes(view.calls).find((call) => call.method === "POST" && call.path === BASE);
+  assert.ok(post, "publish POST was made");
+  assert.deepEqual(bodyOf(post).report_ids, []);
+  assert.equal(bodyOf(post).include_reports, true);
+});
+
+test("a deployment with no report store says so instead of painting dead boxes", async () => {
+  const view = await openWindow({ noReports: true });
+  const html = view.html();
+  assert.match(html, /data-pw-reports-empty/);
+  assert.doesNotMatch(html, /data-pw-report="/);
+  assert.match(html, /data-pw-flag="include_reports"/);
+});
+
+test("editing a published site restores the report assignment its own row carries", async () => {
+  const view = await openWindow({
+    existing: [
+      site({
+        website_id: "ws-9",
+        directory: "riverside",
+        name: "Riverside Web Site",
+        include_reports: true,
+        report_ids: ["rep-resource"],
+      }),
+    ],
+  });
+  await view.tap({ dataset: { pwEditSite: "ws-9" } });
+  const html = view.html();
+  assert.match(html, /data-pw-editing="ws-9"/);
+  assert.match(html, /data-pw-flag="include_reports"[^>]*checked/);
+  assert.match(html, /data-pw-report="rep-resource"[^>]*checked/);
+  assert.doesNotMatch(html, /data-pw-report="rep-late"[^>]*checked/);
+  await view.tap({ dataset: { pwAction: "save-edit" } });
+  const patch = writes(view.calls).find((call) => call.method === "PATCH");
+  assert.ok(patch, "PATCH was made");
+  assert.deepEqual(bodyOf(patch).report_ids, ["rep-resource"]);
+  assert.equal(bodyOf(patch).include_reports, true);
 });
