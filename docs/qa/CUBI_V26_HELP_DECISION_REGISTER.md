@@ -1338,7 +1338,7 @@ Status: pinned, not implemented. Re-checked 2026-12-22 against main `29c2cdeb5`.
 | TRK-003 (126) | — | تصمیم مالک ندارد؛ سقفش شاهد مرورگر خط ۱ است | شاهد خط ۱ | نه |
 | PUB-001 (129) | دارد/تعارض | Graphics و Reports tabs الزام Help‌اند؛ Publish Directory با مدل استقرار می‌جنگد | PUB-001b/c + یک سؤال مالک | بله (فقط publish directory) |
 | ADM-004 (130) | — | تصمیم Help لازم نیست؛ فقط شاهد مرورگر | کلیک مالک (نام‌گذاری‌شده) | نه |
-| ADM-005 (131) | دارد | D1، D2، D3، D5، D6 با Help بسته شد؛ D4 سکوت Help است با مسیر محافظه‌کارانه | ADM-005b فرود آمد (#2753 → `4fd098b8d`) و ADM-005c هم (نیمهٔ حالت ویرایش)؛ ماند: شاهد CI، دانه‌درشتی سطح دسترسی | نه |
+| ADM-005 (131) | دارد | D1، D2، D3، D5، D6 با Help بسته شد؛ D4 سکوت Help است با مسیر محافظه‌کارانه | ADM-005b فرود آمد (#2753 → `4fd098b8d`) و ADM-005c هم (نیمهٔ حالت ویرایش)؛ ماند: دانه‌درشتی سطح دسترسی؛ شاهد CI تازه روی همان سرِ فرود بسته شد: run 51871587624 روی `e1c1cac1e` (D-724؛ شاهد اول 51757465925 روی `26cb0e4b4` در یادداشت ردیف ماند) | نه |
 | ADM-006 (132) | دارد | جاروب اصطلاحات الزام Help است، نه تصمیم مالک | ADM-006c | نه |
 
 ### D-700 — ADM-005 D1: "launch" یعنی محصول نشانی را باز می‌کند؛ ربطی به اجرای برنامه بیرونی ندارد
@@ -2141,6 +2141,74 @@ licenses quoting the witnessed walk's figures (`gitHead == testedCodeSha == d192
 confirmations on `8d89b2b63` and `798dc517b`) as the figures of the shipped tree: `prove_walked_surface.py` reports
 all 7 paths the browser drove byte-identical from `798dc517b` to `3f2b08212`, with its negative control on
 `src/construction_pm/mcp_server.py` firing over the same range.
+
+### D-724 — ADM-005: the ledger's CI-witness residual discharges on run 51871587624 (a leg taken on the merged head, then a third movement measured out of the read set)
+
+The residual existed because ADM-005c (#2764) changed the product without a browser witness on a
+served head: the notebook's editable row body gained `data-website-field`
+(`apps/web/src/workspace-activity-details.ts:1007`) while the row's standing witness (run
+51040820389 on `cc22f619d`, 2026-12-22) predates that landing. A fresh dispatch of line 5's
+`project-website-v26.mjs` on the main tip `26cb0e4b4` - which contains ADM-005b, ADM-005c, CB-68f
+and ADM-004o - reads GREEN: 6 scenarios, 6 pass / 0 fail, `gitHead == testedCodeSha ==
+26cb0e4b4`, captured 2026-12-25T08:46:47Z, judged locally by `ci-witness-verdict.mjs` with
+`--expect=26cb0e4b449cca89cde1defd3ff8f9a2c8587ad2`. The register's project-website row re-books
+from that artifact through `scenario-register-row-sync.mjs` (`VERIFIED 6+0-6` unchanged, the
+`cc22f619d` witness moving into the note's single `Previously:` level), and the artifact is
+tracked first as `docs/workspace/evidence/project-website-v26-ci-51757465925`; when main moved twice during this unit's review the booking moved to a second leg on the merged head, so the pack this branch ships is `docs/workspace/evidence/project-website-v26-ci-51871587624` and the `26cb0e4b4` leg lives on in the row's note. What the re-walk proves
+is that the current head still paints every surface the row was verified from - the publisher
+dialog, publish, edit, scheme Save As/Delete while Default survives, delete of only that site -
+so no product drift sits between the row's verification and the shipped tree. It does not reach
+the edit-mode right click the ADM-005c attribute enables (the harness is line 5's corpus and is
+untouched here); that surface's guard is the convention test
+`workspace-website-launch.test.ts:612` plus the rendered-row assertion
+`workspace-activity-details.test.ts`, both landed with #2764. The certificate was re-earned, not carried.
+While this unit sat in review main moved twice: #2841 landed `src/construction_pm/mcp_server.py`, and
+CB-69/#2843 landed 11 paths under `apps/web/src/` plus `apps/web/styles.css` and
+`apps/web/public/styles.css`. The first was measurable out of the read set - the composition takes the
+MCP transport only inside `if mcp_gateway is not None and identity_service is not None and oauth_service
+is not None:` (`http/production_composition.py:2276-2278`), those parameters default to `None`
+(`:1763-1768`), `preview/runtime.py` names none of them (`:3151`, over the boot command at
+`preview-e2e.mjs:4977-4990`), and a `-X importtime` boot of that command logged 715 module imports -
+`production_composition` and `project_website_routes` among them, zero mcp-named - so a carry across
+#2841 was licensable and was booked as one. The second was not: line 5's witness job *compiles the
+bundle the preview serves* (its step is named "Build the bundle the preview serves", and
+`witness-boot.mjs:4` records that the workflow builds it before the harness runs), and this walk
+navigates into that app (`project-website-v26.mjs:242` goes to
+`/preview/login?next=%2Fapp%3Fview%3Dlive`), so #2843 sits inside the very surface the row's frames
+show. Rather than argue a blanket zone down, the unit merged `82dd1d3c0` into its branch and dispatched
+again: run **51871587624** on `e1c1cac1e499051ba122e458972b64fb0d4558a2` reports `status=passed`, 6
+scenarios, 6 pass / 0 fail, `gitHead == testedCodeSha == e1c1cac1e`, captured 2026-12-26T00:36:09.963Z,
+with `exceptions`, `consoleErrors` and `apiFailures` empty, and judges `VERDICT ok artifacts=1 red=0`.
+The re-book (`scenario-register-row-sync.mjs --head=e1c1cac1e… --run=51871587624
+--only=project-website-v26 --apply`) prints `APPLIED 1 rows` and then `(no byte change)`; the row keeps
+`VERIFIED 6+0-6`, batch/isolated `6/6`, `root_cause verified-ci-witness`, with the `26cb0e4b4` leg in its
+single `Previously:` level and the `cc22f619d` leg collapsed into `(older notes: the history of this
+file)`. The fresh leg is not a re-stamp of the old one: four of its five frames are byte-identical to
+the first leg's, but `04-scheme-lifecycle.png` is not (279,220 -> 279,233 bytes, first differing byte at
+offset 212,569) - the drift a carry argument would have papered over - and scenario 04 still passes
+because it asserts the scheme register (`created: witness-scheme`, `remaining: ["default"]`) rather than
+pixels. Across `26cb0e4b4..e1c1cac1e` the harness and both modules it imports stay blob-identical
+(`project-website-v26.mjs` `00724dec3`, `preview-e2e.mjs` `b4e17e2ee`, `witness-boot.mjs` `5de3d3f57`),
+so what moved under this certificate is the product, and the leg was taken on the head that carries it.
+Main moved a third time before this branch could land - HS-027 squashed to
+`d40175af2339243c68d0bbfb4baf246ff0bbc40d` (#2844), merged in here as `09a45a352` - and that movement is
+measurable *out* of the read set, which is the whole distinction the second leg was drawn to make:
+across `82dd1d3c0..d40175af2` `apps/web/src/` moved zero paths and `src/construction_pm/` moved zero,
+and #2844's only paths under `apps/web/` are another row's harness
+(`apps/web/e2e/dialog-open-state-v26.mjs`) and its selector test. The bundle the witness job compiles,
+the preview runtime that serves it, and the three modules this walk imports (`project-website-v26.mjs`
+`00724dec3`, `preview-e2e.mjs` `b4e17e2ee`, `witness-boot.mjs` `5de3d3f57`) are blob-identical between
+the tested head and the merge that lands, so the certificate carries to the landing parent on
+measurement rather than on preference. Both pins regenerate on that tree: `14 claims, 0 rows refusing`
+with `0 cited runs absent from the map` and HS-027's run 51866903388 entered beside this row's
+51871587624, and the census stays GREEN at `register=140 rows, line-5 verified=32 partial=1
+zero-scenario=0` (32 because row 36 left PARTIAL in #2844, not here) with
+`CONTROL PASS: all 8 planted falsifications were refused`. ADM-005's remaining residual is the privilege-granularity
+item booked as the matrix row's own item (3): the write gate checks
+`Permission.PROJECT_WRITE` while its docstring names the WBS/EPS record privileges
+(`src/construction_pm/administration_application.py:611-625`, `_require_notebook_writer`). Under
+this register's rule 1 that is not an owner question; it stands as the next ADM-005 unit, decided
+from Help. The row's status is unchanged - WIRED_WRITE stands.
 
 ---
 
