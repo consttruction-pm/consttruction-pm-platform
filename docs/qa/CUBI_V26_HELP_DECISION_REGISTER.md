@@ -2528,8 +2528,8 @@ with it, being a landing under docs/ alone. `82faad4df` took main's 1 commit - `
 in the keyboard reg` - and no read-set path with it, being a landing under docs/ alone. `5e4693039` (the newest merge
 under the head this walk booted) took main's 1 commit - `dfa60977d line3 PWRC-21: the witness was rewriting the lab` -
 and 1 read-set path with it (1 under `apps/web/e2e/` (preview-e2e.mjs)). So the head the browser booted, `5e4693039`,
-is the newest of them, `5e4693039`, while the branch head this booking is committed onto, `bdef2ba7f`, is past it by
-three commits: this unit's own 0s under `docs/` plus two commits of main's in ``d2f0fc233`` and ``19dfd040b``, taken
+is the newest of them, `5e4693039`, while the branch head this booking is committed onto, `e6fbcae1d`, is past it by
+five commits: this unit's own twos under `docs/` plus two commits of main's in ``d2f0fc233`` and ``19dfd040b``, taken
 into the merge ``bdef2ba7f``, and none of it reaches the read set or the two tables this unit holds. That oldest merge
 is also the road main's colliding `### D-730 ` entries reached this branch by: `a32c03d42` and `e3f4076b0` through
 `bdf969aa1`, filed by `HS-029` and `PUB-001e`. A duplicated id cannot be resolved by a reader following a shipped
@@ -2538,14 +2538,13 @@ lines across 13 files under `src/`, `apps/` and `tests/`, every line that also e
 the entry's own sentences about the earlier `D-724 to D-727`, `D-727 to D-729` and `D-729 to D-730` moves left true -
 and a renumber rewrites the comments of the very files the harness reads, so the rule that sent the dispatch on
 `6bc586e7e` sent this one too. A landing of main followed the walk, and it is measured rather than argued: `git diff
---name-only 5e4693039 bdef2ba7f` names three paths between the head the browser booted and this one, none of them
-inside the read set the harness boots or imports or inside the two tables this unit holds. Main has landed nothing
-further past that merge: `git rev-list --count bdef2ba7f..origin/main` is 0, and three commits separate the head the
-browser booted (`5e4693039`) from the head this booking is committed onto (`bdef2ba7f`): this unit's own work under
-`docs/` and two commits of main's in ``d2f0fc233`` and ``19dfd040b``, taken into the merge ``bdef2ba7f``; the paths in
-that span are all three of them under `docs/`, so the artifact and this row ship the same bytes on the surface this
-walk certifies. The `gitHead == testedCodeSha` pair above is what makes the booked claim checkable rather than
-asserted. It shows
+--name-only 5e4693039 e6fbcae1d` names eleven paths between the head the browser booted and this one, none of them
+inside the read set the harness boots or imports or inside the two tables this unit holds. Main's tip has moved one
+commit past it - `eba97bd73 test(identity): the register's over-cap branch is scripted, not just registered (#` - and
+of the 3 paths that commit change, none are inside the harness's read set or the two tables this unit holds (`git
+rev-list --count e6fbcae1d..origin/main` is 1), so the artifact still describes the product tree this row ships and
+neither a dispatch nor a re-derivation is owed. The `gitHead == testedCodeSha` pair above is what makes the booked
+claim checkable rather than asserted. It shows
 Customize putting the Dictionaries family on the rail; one planted PROJECT-scope activity code listed on the wire and
 deliberately absent from the window, so the empty state is the scope filter rather than an unread dictionary; one POST
 whose own answer names `__global_catalogue__` at revision 0; the same row read back by the tenant's other project with
