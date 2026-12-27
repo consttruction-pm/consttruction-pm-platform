@@ -1,10 +1,10 @@
 # ACT-015 - both Activity Usage rows booked on CI witnesses taken at the head that carries their boot gate
 
-Branch `line2/act015-usage-profile-ci-2026-12-23`. The witnessed head is `cfef436f8`, which carries
+Branch `line2/act015-usage-profile-ci-2026-12-23`. The witnessed head is `6ae27f0e0`, which carries
 `activity-usage-spreadsheet-top-v26` in `CI_CERTIFIABLE` (the entry `cdb53c0c9` added). It sits in this branch's
 own history, no commits below the tip these files were written at. Both runs were dispatched against that sha
-while main was `45d2c2b05`; main is `a32c03d42` where the numbers below were taken, and this branch merged it as
-`cfef436f8`.
+while main was `d2f0fc233`; main is `eba97bd73` where the numbers below were taken, and this branch merged it as
+`6ae27f0e0`.
 
 No product byte moves in this unit: it changes a pytest listing, a register instrument's harness list, two
 register rows, one matrix row and one matrix residual. Everything below is what two Actions runs printed, plus
@@ -14,19 +14,19 @@ the commands that read them back.
 
 | register row | line | CI run | scenarios | tested head |
 | --- | --- | --- | --- | --- |
-| `activity-usage-v26` | 22 | 52038255494 | 11 pass / 0 fail | `cfef436f8` |
-| `activity-usage-spreadsheet-top-v26` | 91 | 52038277722 | 7 pass / 0 fail | `cfef436f8` |
+| `activity-usage-v26` | 22 | 52069246352 | 11 pass / 0 fail | `6ae27f0e0` |
+| `activity-usage-spreadsheet-top-v26` | 91 | 52069274196 | 7 pass / 0 fail | `6ae27f0e0` |
 
 Each run's artifact is published in this folder as `witness-green-<run>.json`, and both rows were
 written by `scenario-register-row-sync.mjs --apply`; neither number was typed. The `evidence_source`
-cells, read out of the register at the main both runs were dispatched against (`45d2c2b05`) with
-`git show` and at HEAD from the file itself. Current main (`a32c03d42`) carries the same two
+cells, read out of the register at the main both runs were dispatched against (`d2f0fc233`) with
+`git show` and at HEAD from the file itself. Current main (`eba97bd73`) carries the same two
 `before` cells, so neither figure depends on which side of the merge it is read from:
 
-- row 22 at `45d2c2b05`: `artifact-json`
-  and now: `github-actions run 52038255494 (line5-browser-witness)`
-- row 91 at `45d2c2b05`: `github-actions run 50937579468 (line5-browser-witness)`
-  and now: `github-actions run 52038277722 (line5-browser-witness)`
+- row 22 at `d2f0fc233`: `artifact-json`
+  and now: `github-actions run 52069246352 (line5-browser-witness)`
+- row 91 at `d2f0fc233`: `github-actions run 50937579468 (line5-browser-witness)`
+  and now: `github-actions run 52069274196 (line5-browser-witness)`
 
 Row 22 is the change that matters for the booking rule; row 91 already named a CI run, and its new one
 is the run taken after this branch's boot gate covers its harness. The verdict step ran on each inner
@@ -35,27 +35,27 @@ artifact directory first:
 ```
 node docs/qa/tools/v26-help-parity-audit/ci-witness-verdict.mjs \
      <unzipped>/apps/web/e2e/artifacts/activity-usage-v26 \
-         --expect=cfef436f83bd9029e1a591c393c1297af16f4de1
+         --expect=6ae27f0e04cf05be091d7bf27156ebc3af83f7db
      FILE activity-usage-v26/activity-usage-v26.json verdict=GREEN status=passed scenarios=11
-         pass=11 fail=0 gitHead=cfef436f8 testedCodeSha=cfef436f8 capturedAt=2026-12-27T01:32:05.522Z
-VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=cfef436f8
+         pass=11 fail=0 gitHead=6ae27f0e0 testedCodeSha=6ae27f0e0 capturedAt=2026-12-27T06:33:22.858Z
+VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=6ae27f0e0
 
 node docs/qa/tools/v26-help-parity-audit/ci-witness-verdict.mjs \
      <unzipped>/apps/web/e2e/artifacts/activity-usage-spreadsheet-top-v26 \
-         --expect=cfef436f83bd9029e1a591c393c1297af16f4de1
+         --expect=6ae27f0e04cf05be091d7bf27156ebc3af83f7db
      FILE activity-usage-spreadsheet-top-v26/witness.json verdict=GREEN status=passed scenarios=7
-         pass=7 fail=0 gitHead=cfef436f8 testedCodeSha=cfef436f8 capturedAt=2026-12-27T01:32:19.914Z
-VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=cfef436f8
+         pass=7 fail=0 gitHead=6ae27f0e0 testedCodeSha=6ae27f0e0 capturedAt=2026-12-27T06:32:55.155Z
+VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=6ae27f0e0
 ```
 
 Both runs went through `line5-browser-witness.yml`, with the tested sha given to `sha=` in full:
-`cfef436f83bd9029e1a591c393c1297af16f4de1`. Each run rode its own throwaway ref, because that workflow's
+`6ae27f0e04cf05be091d7bf27156ebc3af83f7db`. Each run rode its own throwaway ref, because that workflow's
 concurrency group is keyed on `github.ref`. A run's `head_branch` names the ref the dispatch rode on,
 not the code it tested, so the booking is decided by what the artifact carries: `gitHead` and
-`testedCodeSha` are both `cfef436f8` there, which is what `--expect` pins above and what the
+`testedCodeSha` are both `6ae27f0e0` there, which is what `--expect` pins above and what the
 table quotes.
 
-## why two runs, and why they were re-taken 11 times
+## why two runs, and why they were re-taken 12 times
 
 Row 22 was the gap the matrix carried: a VERIFIED whose evidence was a directory on a laptop. Row 91 was
 already CI-sourced - HS-002 harvested an artifact GitHub still retained, a legitimate carry made on byte
@@ -65,7 +65,7 @@ the gate existed would mean the gate was never exercised for the harness it name
 onto witnesses taken after it. That is why a re-booking unit dispatches two runs where one row looks
 broken.
 
-The pair was then dispatched again, and then 11 more times over, for the reason this line's own booking rule
+The pair was then dispatched again, and then 12 more times over, for the reason this line's own booking rule
 gives: main lands on this repository roughly every twenty minutes, and a landing that moves any of the thirteen
 paths the two harnesses boot, import or read invalidates the head the witnesses stand on. Each link below is what
 that looked like on this unit, read out of the object store rather than remembered:
@@ -120,6 +120,10 @@ that looked like on this unit, read out of the object store rather than remember
 - them and 1 read-set path moved: `apps/web/e2e/preview-e2e.mjs` (#2860). That superseded head is still an
 - ancestor of the commit these files land on, and all four of its files - two `witness-green-*.json` and two
 - `run-*-harness.log` - stay published in this folder, so it can be re-read rather than argued from.
+- pair `cfef436f8` (runs 52038255494 and 52038277722) gave way to `6ae27f0e0`. 10 landings reached main between
+- them and 1 read-set path moved: `apps/web/e2e/preview-e2e.mjs` (#2871). That superseded head is still an
+- ancestor of the commit these files land on, and all four of its files - two `witness-green-*.json` and two
+- `run-*-harness.log` - stay published in this folder, so it can be re-read rather than argued from.
 
 A certificate carried on the argument that the moved lines are unreachable is carried on a reading, which is what
 the rule refuses, and a rebase is the other half of the same rule: an ancestor that no ref points at is not a
@@ -128,7 +132,7 @@ byte identity that survives all of it.
 
 The matrix rows for ACT-004 and ACT-011 reached the same finding on their own units, and ACT-011's says
 it outright: a read set does not get judged one path at a time. So both harnesses ran again at
-`cfef436f8` rather than the older pair being argued forward.
+`6ae27f0e0` rather than the older pair being argued forward.
 
 ## the instrument gap, measured before it was filled
 
@@ -142,19 +146,19 @@ P=docs/qa/tools/v26-help-parity-audit/scenario-register-row-sync.mjs
 R=docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv
 
 (a) git show 052c085d8:$P > .sync-pre-hs020.mjs      # the last main before 64e010d9e (#2812)
-node .sync-pre-hs020.mjs --artifacts=<run 52038255494> \
-     --register=$R --head=cfef436f8 --run=52038255494 --only=activity-usage-v26
+node .sync-pre-hs020.mjs --artifacts=<run 52069246352> \
+     --register=$R --head=6ae27f0e0 --run=52069246352 --only=activity-usage-v26
 ABORT --only names harnesses this sync does not know: activity-usage-v26 - known: help-onlin ...
 exit=2      (81 names in that refusal - the length of that copy's list, and this name is not among them)
 
-(b) git show 45d2c2b05:$P > .sync-booked.mjs         # the booked main, after #2812
+(b) git show d2f0fc233:$P > .sync-booked.mjs         # the booked main, after #2812
 node .sync-booked.mjs <the same flags>
   UNIVERSE named=83 tree=141 union=143 dir=apps/web/e2e   -> exit 0
   accepted: the universe now derives from the tree, and apps/web/e2e/activity-usage-v26.mjs is on main.
 
 (c) the same copy, same artifact, and no --only at all - the run the register does by default
-node .sync-booked.mjs --artifacts=<run 52038255494> \
-     --register=$R --head=cfef436f8 --run=52038255494
+node .sync-booked.mjs --artifacts=<run 52069246352> \
+     --register=$R --head=6ae27f0e0 --run=52069246352
   harnesses=83 (all known) rows_ready=0 refusals=83   -> exit 1
   and the harness named above appears 83 times in that whole output: the default batch is the
   hand list, not the derived universe, so this row is not in it.
@@ -180,9 +184,9 @@ CONTROL PASS: all 19 planted falsifications were refused   (both rows, separatel
   the branch that prints it is scenario-register-row-sync.mjs:998; an escaped falsification prints
   CONTROL FAIL and exits 1 instead.
 ROW activity-usage-v26 line=22 status=VERIFIED scenarios=11+0-11
-     evidence=github-actions run 52038255494 (line5-browser-witness)
+     evidence=github-actions run 52069246352 (line5-browser-witness)
 ROW activity-usage-spreadsheet-top-v26 line=91 status=VERIFIED scenarios=7+0-7
-     evidence=github-actions run 52038277722 (line5-browser-witness)
+     evidence=github-actions run 52069274196 (line5-browser-witness)
 GREEN: every rewritten row traces to an artifact whose gitHead equals the witnessed head
 ```
 
@@ -219,8 +223,8 @@ re-measures.
   same word, so it stays. Typing a different word there would be the unmeasured edit this unit exists
   to avoid, so the choice is recorded here instead of written into the register.
 - The note chain keeps exactly one `Previously:` level by design (`chainHistory` at
-  scenario-register-row-sync.mjs:619). Both rows show the `b238477b5` booking as their previous level - the last head
-  that actually reached a register row, not the `b238477b5` booking this one replaced: that pair's runs went
+  scenario-register-row-sync.mjs:619). Both rows show the `cfef436f8` booking as their previous level - the last head
+  that actually reached a register row, not the `cfef436f8` booking this one replaced: that pair's runs went
   green and were superseded inside the same uncommitted working state, so no landed row ever cited them.
   The note each row carried before this rewrite is folded into "(older notes: the history of this
   file)":
@@ -229,24 +233,23 @@ re-measures.
   Both stay readable in git, and row 91's artifact is in this folder.
 - The witness logs are the pin step, the harness's own stdout and the verdict step from each runner job
   log, ANSI-stripped and cut to those steps, one file per run. The booked pair is
-  `run-52038255494-harness.log` and `run-52038277722-harness.log`; the superseded one is
-  `run-51886466353-harness.log` and `run-51886521347-harness.log`. Each header names the job it came from and the line
+  `run-52069246352-harness.log` and `run-52069274196-harness.log`; the superseded one is
+  `run-52038255494-harness.log` and `run-52038277722-harness.log`. Each header names the job it came from and the line
   range it covers. Preview server logs were left out: HTTP access lines that add no claim this bundle
   makes.
 
 ## the merge this unit took, and the ancestry it settled
 
-Main took 2 landings above the state both runs were dispatched on while these files were being written:
-`45d2c2b05` -> `a32c03d42` (#2863, #2864), moving 13 paths. None of those 13 is a read-set path, so the thirteen
-hash the same at `cfef436f8` as at current main. The overlap between what main moved and what this unit edits is
-no paths:
+Main took 1 landings above the state both runs were dispatched on while these files were being written:
+`d2f0fc233` -> `eba97bd73` (#2866), moving 3 paths. None of those 3 is a read-set path, so the thirteen hash the
+same at `6ae27f0e0` as at current main. The overlap between what main moved and what this unit edits is no paths:
 
 There is no overlap to resolve: main moved no path that this unit edits, because the booking took main in whole.
-This branch's own delta over current main is 59 paths (8 of them are this folder's own files, published here but
+This branch's own delta over current main is 63 paths (4 of them are this folder's own files, published here but
 still uncommitted at the moment the measurement ran), none of them in the read set.
 
-The branch took those 2 landings as 1 merge rather than another rebase: `git cat-file -p cfef436f8` lists two
-parents, `b600f7d2b` and `45d2c2b05`, and the second is main itself. That is the difference from `4501dae61` - a
+The branch took those 1 landings as 1 merge rather than another rebase: `git cat-file -p 6ae27f0e0` lists two
+parents, `6c1f1930c` and `d2f0fc233`, and the second is main itself. That is the difference from `4501dae61` - a
 rebase moves the witnessed commit off the branch's own history, which is why that pair could only be carried on
 byte identity, and why the 1 link of them that lost ancestry are marked false in the table above. None of that
 argument is needed for the booking this page stands on: the loop below prints 13/13 against the tip and 13/13
@@ -258,7 +261,7 @@ nothing away. Neither number was typed - `bundle.py` re-runs the tools on the ch
 they printed.
 
 ```
-    git merge-base --is-ancestor cfef436f8 HEAD -> true
+    git merge-base --is-ancestor 6ae27f0e0 HEAD -> true
         (this booking is the branch's own history)
     git merge-base --is-ancestor 4501dae61 HEAD -> false
         (replaced by `cdb53c0c9` after 11 landings moved: `apps/web/src/main.ts`)
@@ -287,12 +290,14 @@ they printed.
         `apps/web/styles.css`, `apps/web/public/styles.css`)
     git merge-base --is-ancestor b238477b5 HEAD -> true
         (replaced by `cfef436f8` after 22 landings moved: `apps/web/e2e/preview-e2e.mjs`)
-    git merge-base --is-ancestor a32c03d42 HEAD -> false
-        (main's tip is not carried: this branch carries `45d2c2b05`, and the 2 landings above it move no read-set
+    git merge-base --is-ancestor cfef436f8 HEAD -> true
+        (replaced by `6ae27f0e0` after 10 landings moved: `apps/web/e2e/preview-e2e.mjs`)
+    git merge-base --is-ancestor eba97bd73 HEAD -> false
+        (main's tip is not carried: this branch carries `d2f0fc233`, and the 1 landing above it move no read-set
         path)
-    git rev-parse --short=8 cfef436f8:<path> == git rev-parse --short=8 HEAD:<path> -> 13/13 identical
+    git rev-parse --short=8 6ae27f0e0:<path> == git rev-parse --short=8 HEAD:<path> -> 13/13 identical
         (over all 13 read-set paths, against this tip)
-    the same loop against main a32c03d42 -> 13/13 identical
+    the same loop against main eba97bd73 -> 13/13 identical
     CI_CERTIFIABLE entries -> 38 (37 at main, 38 at the witnessed head)
         (the booked head already carries this unit's entry, so the listing difference over main is exactly the one
         this branch adds)
@@ -327,14 +332,14 @@ inside this branch's history; `e251911ba` still sits inside this branch's histor
 this branch's history; `7dbd062fd` still sits inside this branch's history; `6561746fd` still sits inside this
 branch's history; `ba70939c7` still sits inside this branch's history; `bdfe25cf9` still sits inside this
 branch's history; `f60f6057e` still sits inside this branch's history; `4b2e25ae9` still sits inside this
-branch's history; `b238477b5` still sits inside this branch's history. The booking this page stands on is
-`cfef436f8`, and is an ancestor of the commit these files land on, so both forms of the carry claim hold at once
-- ancestry true, and the thirteen
+branch's history; `b238477b5` still sits inside this branch's history; `cfef436f8` still sits inside this
+branch's history. The booking this page stands on is `6ae27f0e0`, and is an ancestor of the commit these files
+land on, so both forms of the carry claim hold at once - ancestry true, and the thirteen
 
 paths hash the same at the tip and on main. Nothing at all moved under `apps/web/` or `tests/` above the
 witnessed head, so the tree CI tested is the tree this merges, byte for byte.
 
-Above the witnessed head, the tree this bundle lands on carries 10 paths over the booking: 10 under `docs/` (this
+Above the witnessed head, the tree this bundle lands on carries 6 paths over the booking: 6 under `docs/` (this
 folder, the two register rows, the matrix row, and main's own docs landings) and 0 under `apps/web/` or `tests/`,
 no of them main's. A status word would need more than a byte-identical read set; a re-booked witness needs
 exactly that, and `blob-carry.txt` prints the per-path table so anyone can re-measure it at the merge tip.
