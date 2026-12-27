@@ -912,6 +912,42 @@ function helpMatch(row, command) {
   return "none";
 }
 
+/**
+ * The same three rules with rule 3 made non-vacuous (KB-04).
+ *
+ * Rule 3 as written above compares a row's own command tail with a tail derived from the row's own
+ * id, so it says "yes" for every row whose `command` mirrors its `id` - which is how the model
+ * publishes most rows, e.g. stage47's Alt-V, H leg returns
+ * {id: "view.bottom-details", command: "view.bottom-details"} for K042 "Show on Bottom" AND for
+ * K053 "Hint Help". Two consequences: an executed row can never fail the intent test, and
+ * `counterpart` (line ~1489) resolves to whatever row the scan happens to reach first. The strict
+ * variant keeps rule 1 and 2 byte-identical and requires the Help name to appear in the target it
+ * compares, so a row only passes on its command when the command carries that name. Introduced for
+ * the KB04_DEBUG blast-radius read before it is allowed to move a verdict.
+ */
+function helpMatchStrict(row, command) {
+  if (!row) return "none";
+  const want = normLabel(command);
+  const have = normLabel(row.label ?? "");
+  if (want && have && (have.includes(want) || want.includes(have))) return "label";
+  if (!want) return "none";
+  const slug = want.replace(/ +/g, "-");
+  const id = normLabel(row.id ?? "").replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "");
+  const tail = id.split("-").slice(1).join("-");
+  if (tail && (slug.includes(tail) || tail.includes(slug.split("-")[0]) && tail.length >= 4)) return "id";
+  const target = row.command ?? row.window ?? "";
+  const tfull = normLabel(target).replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "");
+  const ttail = tfull.split("-").slice(1).join("-");
+  /* Every comparison below is guarded on a non-empty needle: "attachments".includes("") is true, and
+     a single-word target such as window="schedule" has an empty tail, so an unguarded tail test made
+     this rule answer "id" for every row whose target is one word. That is the same class of hole as
+     the one this function exists to close. */
+  if (tfull && (slug.includes(tfull) || (ttail && slug.includes(ttail)) || tfull.includes(slug) || (ttail && ttail.length >= 4 && ttail.includes(slug)))) return "id";
+  const words = slug.split("-").filter((w) => w.length >= 4);
+  if (tfull && words.length && words.every((w) => tfull.includes(w))) return "id";
+  return "none";
+}
+
 /* ------------------------------------------------------------------ *
  * Committed product dispositions (docs/workspace, docs/qa, docs/governance).
  *
@@ -933,6 +969,9 @@ const DISPOSITIONS = {
   trackingRequest: "docs/workspace/architecture/p6-tracking-layout-contract-request.md",
   globalChangeRequest: "docs/workspace/architecture/p6-global-change-contract-request.md",
   helpMenu: "apps/web/src/workspace-desktop-shell.ts (Help menu block)",
+  /* KB-04: the cascade family the register is graded on, named once here so a disposition can cite the
+     build it rests on instead of only the file. */
+  stage47: "docs/workspace/evidence/v26-keyboard-parity-2026-12-01/stage47/en-cascades.json (gitHead 19dfd040b, bundle 6,721,684 bytes mtime 2026-12-27T05:20:12Z, swept 2026-12-27)",
   reasons: "apps/web/src/workspace-desktop-shell.ts (REASONS table, shipped as the menu row's disabledReason)",
   inventoryLines: "docs/workspace/architecture/workspace-dialog-inventory.md lines: 16 Print/Page Setup Partial (CB-19 built the paper contract; the printer surface is the open K005 decision), 34 Find / Replace Missing, 42 Assign Resources by Role Missing, 57 Level Resources Implemented (CB-16), 64 Reports runner Missing, 29 Bar Chart Options Partial, 32 Layout Manager Partial",
 };
@@ -962,16 +1001,16 @@ const ROW_DISPOSITIONS = new Map([
     why: "CUBI has no XER mail-out channel; the command was retired by product decision, so the Help shortcut intentionally has no target.",
   }],
   ["K011", {
-    status: "DOCUMENTED DIVERGENCE",
-    code: "DIVERGENCE_BY_DECISION",
-    cite: `${DISPOSITIONS.mapping} row 100 "Check In / Check Out" - "Retired: no checkout model"`,
-    why: "CUBI edits live project rows, so there is no checked-out copy to return; the command has nothing honest to do.",
+    status: "VERIFIED",
+    code: "RESOLVED_BY_2398",
+    cite: `commit 4223ae865 (#2398, UTIL-002c, landed 2026-12-11): apps/web/src/remote-exchange-api.ts + apps/web/e2e/remote-exchange-v26.mjs, registered VERIFIED at 9 scenarios 9 pass 0 fail on github-actions run 51289530764 in docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv`,
+    note: "The sentence this row carried - \"Retired: no checkout model\" - describes the workspace 4223ae865 superseded: UTIL-002c wired Help's ch.13 exchange end to end, and the stage47 cascade on gitHead 19dfd040b measures Alt+F, H taking the File row bound to file.check-in (present, not greyed) and opening a dialog, with the grid selection the setup had made reading 0 rows in the after-snapshot. What the key leg claims is the key: the exchange round trip is scored by remote-exchange-v26's 9 CI scenarios, not by this cascade.",
   }],
   ["K012", {
-    status: "DOCUMENTED DIVERGENCE",
-    code: "DIVERGENCE_BY_DECISION",
-    cite: `${DISPOSITIONS.mapping} row 100 "Check In / Check Out" - "Retired: no checkout model"`,
-    why: "See K011: the pairing command of a retired checkout model.",
+    status: "VERIFIED",
+    code: "RESOLVED_BY_2398",
+    cite: `commit 4223ae865 (#2398, UTIL-002c, landed 2026-12-11): apps/web/src/remote-exchange-api.ts + apps/web/e2e/remote-exchange-v26.mjs (VERIFIED, 9/9/0, github-actions run 51289530764)`,
+    note: "Paired with K011 and released by the same commit. The stage47 leg reads the row on K as file.check-out and, beside the dialog, an api-write this family had never recorded before: POST /api/projects/preview-rps-01/p6/remote-exchange/sessions, i.e. the letter reaches the server rather than only the DOM.",
   }],
   ["K013", {
     status: "VERIFIED",
@@ -999,9 +1038,10 @@ const ROW_DISPOSITIONS = new Map([
   ["K026", {
     status: "BLOCKED",
     code: "BLOCKED_MISSING_SURFACE",
+    basis: "PROBED (this exact three-key sequence, stage47 cascade + assign re-run on gitHead 19dfd040b)",
     cite: `${DISPOSITIONS.inventory} row 42 "Assign Resources by Role" - Missing`,
-    why: "The dialog the shortcut opens does not exist; wiring the key alone would produce a decorative control, which §4 forbids.",
-    ask: "Approve the role-based assignment dialog (needs the role catalogue contract).",
+    why: "The dialog the shortcut opens does not exist; wiring the key alone would produce a decorative control, which §4 forbids. The stage47 re-stage is what let this verdict show again instead of a VERIFIED carry-over: on gitHead 19dfd040b the Edit > Assign flyout opens with 5 rows and answers R (Resources) and O (Roles), while L is NESTED_LETTER_UNBOUND with rows_for_nested_key empty - the letter is not bound at all, which is the keyboard face of the same Missing row.",
+    ask: "Approve the role-based assignment dialog (needs the role catalogue contract), then letter it inside Edit > Assign.",
   }],
   ["K033", {
     status: "BLOCKED",
@@ -1015,12 +1055,17 @@ const ROW_DISPOSITIONS = new Map([
     // missing third: "CB-66 owns making apps/web/e2e/edit-replace-v26.mjs boot on the served preview ... the row
     // moves to VERIFIED on that run's artifact, not before it." Run 51322411837 is that artifact, so the hold is
     // discharged here rather than in the artefact: the register below is this disposition's output.
+    // KB-04's re-stage is what changed the shape of this entry. On stage41 the Edit row on R read as a different
+    // command, so the row arrived non-VERIFIED and this disposition *forced* the verdict through the `why`/`ask`/
+    // `basis` path. stage47 measures Alt+E, R on the enabled `edit.replace` row, so the live leg now earns the
+    // verdict itself, and HS-019's rule says a VERIFIED row publishes only its `note` - authority trail, never a
+    // verdict. The prose therefore moved into `note` (with the two open gaps appended, since a VERIFIED row's
+    // `ask` reaches no artefact) and the run citation stays in `cite`; `basis` went because nothing prints it here.
     status: "VERIFIED",
     code: "RESOLVED_BY_CB66",
     cite: `docs/workspace/evidence/edit-replace-v26-ci-51322411837/summary.md scenarios 01-08 (artifact docs/workspace/evidence/edit-replace-v26-ci-51322411837/report.json, gitHead=testedCodeSha=e6338947e, 8 pass / 0 fail, 5 frames, apiFailures/consoleErrors/exceptions all empty, github-actions run 51322411837 on the head it was dispatched with, re-graded by docs/qa/tools/v26-help-parity-audit/ci-witness-verdict.mjs rather than the harness's self-report); the register row edit-replace-v26 in docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv is scored from that artifact by scenario-register-row-sync.mjs; the product half is 4a37680e4 - apps/web/src/workspace-replace.ts replacePreviewBody posts the pair as value, pinned by apps/web/src/workspace-replace.test.ts - against src/construction_pm/global_change_api.py:532-534 with _validate_replacement at :352-363; engineering-v26 pages.txt:3030-3032 and 5074-5076 keep Replace with Find over the search results; apps/web/e2e/edit-replace-v26.mjs:459-601`,
-    why: `The Alt+E, R chord reaches the Replace dialog and the dialog reaches the engine, measured on the served build rather than inferred from the command existing. The slice it runs is the one 18f32bd14 (PR #2351, merged 2026-12-09) put on the wire; what that left missing was the witness, and CB-65b named nothing else. CB-65b held this row open for one reason, stated in its own disposition: the claim on it was merged code and tests, and the witness it named had died four times before (51170493961, 51286857201, 51301455792, 51307016330) - so the ask was that CB-66 make apps/web/e2e/edit-replace-v26.mjs boot on the served preview and the row move on that run's artifact, not before it. Run 51322411837 is that artifact: a fifth dispatch (51319868914) died at a fixed 900 ms sleep and the unit fixed that too. The Edit popup's row on R is edit.replace, labelled "Replace…" with access key r (:459); real key events on that letter open dialog[data-replace-dialog] whose field set is name, short_name, wbs_id (:470); the Find box arrives holding the text the toolbar filter was given and Replace All starts disabled (:492); Preview posts one contains condition plus one replace_text assignment and paints the engine's own matched 2 / changed 2 over 2 painted rows (:509); editing the draft throws the preview token away and the notice returns to "Preview the change before replacing anything." (:528); Replace All answers affected=2 with one recorded global-change run and the grid cell repaints "Project kickoff" to "Project-cb23" through the reload the dialog's close triggers, then back again (:539); a blank search is refused client-side before the transport, so the engine is never asked to rewrite every row (:575); and in Persian the dialog reads dir=rtl with its three captions while the preview still counts 2 (:587). CB-65b's two standing divergences survive the flip unchanged: Ctrl+R stays Refresh by decision, which is ENG-KEY-K129's row, and the field scope is narrower than browser Find.`,
-    ask: `None for this row. Two gaps this witness does not close, both booked rather than glossed. The definitions window's own replace_text round trip (CB-66c) is unmeasured, not known-broken: this unit first read it as posting the refused sibling-key shape, and that reading was wrong - assignmentDocument at apps/web/src/global-change-contract.ts:307-318 puts the pair on value, which is where src/construction_pm/global_change_api.py:254-257 reads it, and no replace_text plan body in src/construction_pm carries a replacement key at all. What is actually open is the round trip: the window sends step.preview.body from the server's plan (parsePlannedStep at apps/web/src/global-change-api.ts:598, forwarded unchanged by driveStepBody at apps/web/src/workspace-global-changes.ts:335-336), assignmentFromDocument at :546-559 reads a stored document back as {value: "", replacement: pair}, and no witness has driven a replace_text statement through that window to see which of the two the wire really carries. The second gap is the chord the menu row prints - "Ctrl+R" at apps/web/src/workspace-desktop-shell.ts:1514 against the shortcut catalogue's browser-reserved refresh substitute at :2487 - which is ENG-KEY-K129's row, not this one.`,
-    basis: "PROBED (this cascade, apps/web/e2e/edit-replace-v26.mjs scenarios 01-08 on e6338947e, CI run 51322411837)",
+    note: `The Alt+E, R chord reaches the Replace dialog and the dialog reaches the engine, measured on the served build rather than inferred from the command existing. The slice it runs is the one 18f32bd14 (PR #2351, merged 2026-12-09) put on the wire; what that left missing was the witness, and CB-65b named nothing else. CB-65b held this row open for one reason, stated in its own disposition: the claim on it was merged code and tests, and the witness it named had died four times before (51170493961, 51286857201, 51301455792, 51307016330) - so the ask was that CB-66 make apps/web/e2e/edit-replace-v26.mjs boot on the served preview and the row move on that run's artifact, not before it. Run 51322411837 is that artifact: a fifth dispatch (51319868914) died at a fixed 900 ms sleep and the unit fixed that too. The Edit popup's row on R is edit.replace, labelled "Replace…" with access key r (:459); real key events on that letter open dialog[data-replace-dialog] whose field set is name, short_name, wbs_id (:470); the Find box arrives holding the text the toolbar filter was given and Replace All starts disabled (:492); Preview posts one contains condition plus one replace_text assignment and paints the engine's own matched 2 / changed 2 over 2 painted rows (:509); editing the draft throws the preview token away and the notice returns to "Preview the change before replacing anything." (:528); Replace All answers affected=2 with one recorded global-change run and the grid cell repaints "Project kickoff" to "Project-cb23" through the reload the dialog's close triggers, then back again (:539); a blank search is refused client-side before the transport, so the engine is never asked to rewrite every row (:575); and in Persian the dialog reads dir=rtl with its three captions while the preview still counts 2 (:587). CB-65b's two standing divergences survive the flip unchanged: Ctrl+R stays Refresh by decision, which is ENG-KEY-K129's row, and the field scope is narrower than browser Find.`
+    + ` Two gaps this witness does not close, both booked rather than glossed. The definitions window's own replace_text round trip (CB-66c) is unmeasured, not known-broken: this unit first read it as posting the refused sibling-key shape, and that reading was wrong - assignmentDocument at apps/web/src/global-change-contract.ts:307-318 puts the pair on value, which is where src/construction_pm/global_change_api.py:254-257 reads it, and no replace_text plan body in src/construction_pm carries a replacement key at all. What is actually open is the round trip: the window sends step.preview.body from the server's plan (parsePlannedStep at apps/web/src/global-change-api.ts:598, forwarded unchanged by driveStepBody at apps/web/src/workspace-global-changes.ts:335-336), assignmentFromDocument at :546-559 reads a stored document back as {value: "", replacement: pair}, and no witness has driven a replace_text statement through that window to see which of the two the wire really carries. The second gap is the chord the menu row prints - "Ctrl+R" at apps/web/src/workspace-desktop-shell.ts:1514 against the shortcut catalogue's browser-reserved refresh substitute at :2487 - which is ENG-KEY-K129's row, not this one.`,
   }],  ["K051", {
     status: "VERIFIED",
     code: "RESOLVED_BY_CB22",
@@ -1046,6 +1091,7 @@ const ROW_DISPOSITIONS = new Map([
   ["K053", {
     status: "DOCUMENTED DIVERGENCE",
     code: "DIVERGENCE_BY_DECISION",
+    basis: "PROBED (this exact letter pair, activated in the runtime, stage47 cascade on gitHead 19dfd040b)",
     cite: `${DISPOSITIONS.ledger113} - "Still PARTIAL, not hidden: ... no Hint Help toggle"`,
     why: "CUBI decided not to ship a hint-help pick mode, and Help's Alt+V, H letter is already owned by View > Show on Bottom (K042), which the probe measures.",
   }],
@@ -1091,16 +1137,16 @@ const ROW_DISPOSITIONS = new Map([
     ask: "If Publish is to ship, approve a publishing service and a distinct access letter; the audit will not fake the row.",
   }],
   ["K092", {
-    status: "DOCUMENTED DIVERGENCE",
-    code: "DIVERGENCE_BY_DECISION",
-    cite: `${DISPOSITIONS.mapping} row 103 "Job Services / Job Status" - "Retired from workspace"`,
-    why: "CUBI runs schedule and calculation work through its own job pipeline, so the P6 Job Services dialog is retired from the workspace by decision.",
+    status: "VERIFIED",
+    code: "RESOLVED_BY_2601",
+    cite: `commit fd5588c5f (#2601, TOOLS-004, landed 2026-12-20): apps/web/src/job-services-api.ts with apps/web/src/job-services-api.test.ts, mounted in apps/web/src/main.ts and lettered in apps/web/src/workspace-desktop-shell.ts`,
+    note: "\"Retired from workspace\" was the state before fd5588c5f shipped the Job Services dictionary, register and gated window. On gitHead 19dfd040b the cascade reads the Tools row on J as tools.job-services, enabled, and the press opens its dialog.",
   }],
   ["K094", {
-    status: "DOCUMENTED DIVERGENCE",
-    code: "DIVERGENCE_BY_DECISION",
-    cite: `${DISPOSITIONS.checkpoint} + ${DISPOSITIONS.globalChangeRequest}`,
-    why: "Global Change stays absent until the data contract is agreed. §UTIL-001 says explicitly not to expose Tools > Global Change as a fake window, so the shortcut must stay unbound.",
+    status: "VERIFIED",
+    code: "RESOLVED_BY_2301",
+    cite: `commit 36cb5372b (#2301, UTIL-001, landed 2026-12-08): apps/web/src/global-change-api.ts + global-change-contract.ts, with the browser witness global-change-v26 registered VERIFIED at 18 scenarios 0 fail on github-actions run 51748090285 (docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv)`,
+    note: "§UTIL-001 forbade exposing Tools > Global Change as a fake window, and while that was the only option the shortcut stayed dispositioned away. 36cb5372b put a specifications register over the v1 engine instead, so the objection no longer applies to a real surface: stage47 measures Alt+T, G on the enabled tools.global-change row opening its dialog, and global-change-v26's 18 CI scenarios carry what the dialog does with it.",
   }],
   /* Tools > Reports (Alt-T, P, then P/G/B) and Report Wizard (Alt-T, W) were dispositioned
      BLOCKED here off the 2026-12-01 catalogue: model PARENT_NOT_SUBMENU, "flyout opened by
@@ -1167,31 +1213,30 @@ const ROW_DISPOSITIONS = new Map([
     ask: "Pick the route with K104: re-letter Tools for Help's P, or record Alt-T, B, T as the divergence and schedule the Display Options bar in the publish picker. The manager dialog is no longer the blocker and the tracking-layout request can be closed as delivered.",
   }],
   ["K106", {
-    status: "BLOCKED",
-    code: "BLOCKED_ENVIRONMENT_SPLIT",
-    cite: `${DISPOSITIONS.inventory} row 70 "Users" - Missing + ${DISPOSITIONS.reasons} entry users (the row states the split on screen)`,
-    why: "User administration is a Global Administration responsibility in CUBI's architecture: Engineering and Enterprise are independent environments and the selector lives in the Personal Workbench (the same split commit 8235b8a recorded for the retired organization menu). The row is present, lettered and states its reason; only the surface is out of this environment.",
-    ask: "Confirm that Engineering must not duplicate Global Administration's user list, or approve an Engineering-side read-only view.",
+    status: "VERIFIED",
+    code: "RESOLVED_BY_2279",
+    cite: `commit 03d2ccd31 (#2279, feat(admin) "ship the Admin > Users window in the Engineering workspace", landed 2026-12-05): apps/web/src/workspace-administration.ts, with users-edit-save-v26 and users-profile-assign-v26 both registered VERIFIED at 9 scenarios 0 fail (github-actions runs 51246699730, 51224030822)`,
+    note: "The row was blocked on workspace-dialog-inventory row 70 \"Users\" - Missing and on the environment split recorded in the reasons list. 03d2ccd31 shipped the Users window inside Engineering, so both premises are gone: stage47 measures Alt+A, U on the enabled admin.users row moving the active window from schedule to administration, adding the surface and the window strip, and re-rendering the grid (dom-structure 15427 -> 15033).",
   }],
   ["K107", {
-    status: "BLOCKED",
-    code: "BLOCKED_MISSING_SURFACE",
-    cite: `${DISPOSITIONS.inventory} row 71 "Security Profiles" - Missing + ${DISPOSITIONS.reasons} entry security (the row states it on screen)`,
-    why: "The Administration menu carries Help's Security Profiles row, disabled with its reason, because the profile/privilege dialog is recorded Missing in the committed inventory. The audit does not fake the dialog to make the letter execute.",
-    ask: "Schedule the security-profile dialog slice, then bind Alt+A, S.",
+    status: "VERIFIED",
+    code: "RESOLVED_BY_2277",
+    cite: `commit 304449405 (#2277, feat(admin) "make Security Profiles and the privilege matrix editable and applied", landed 2026-12-04): apps/web/src/workspace-administration.ts, with security-profile-write-v26 VERIFIED at 8 scenarios 0 fail (github-actions run 51175039062) and admin-privilege-v26 VERIFIED at 11 (run 51508081882)`,
+    note: "Blocked on workspace-dialog-inventory row 71 \"Security Profiles\" - Missing. 304449405 made the profile and privilege matrix editable and applied, so the letter now reaches a real surface: stage47 measures Alt+A, S on the enabled admin.security row switching the active window to administration with the window strip and surface channels moving with it.",
   }],
-  /* KB-03 measured, and did not launder: this row is graded on the menu-cascade dump (stage41,
-     gitHead 203ea5cfa, 2026-12-01), which predates 9fd321013. shell.ts:2256-2263 now ships Help's
-     Online Help row with accessKey "o" and command help.online, so "row on O: none" is a reading of
-     an older build rather than the current menu, and the decision text below is the pre-#2271 one.
-     Re-earning this row needs the cascade re-stage (KB-04), not an edit to its prose, because every
-     Alt+H letter on the hot-key half rests on the same dump. Its Ctrl+Alt+F1 twin (K136) is
-     different: the chord row was re-measured by stage44 on the audited head, so it is re-earned here. */
+  /* KB-04 re-earned this row by re-staging the dump it is graded on, not by editing its prose. The
+     row reads the menu-cascade family, and until stage47 that family was stage41 (gitHead 203ea5cfa,
+     2026-12-01), which predates 9fd321013: shell.ts:2256-2263 ships Help's Online Help row with
+     accessKey "o" and command help.online, so stage41's "row on O: none" measured an older build and
+     the decision text this row carried was the pre-#2271 one. stage47 swept all 114 hot-key plans on
+     gitHead 19dfd040b and Alt+H, O measures a new tab on the vendor topic page, which is the same
+     destination its Ctrl+Alt+F1 twin (K136) has been credited with since KB-03 - so the row is now
+     VERIFIED from the live leg and the text below only states where the claim comes from. */
   ["K113", {
-    status: "DOCUMENTED DIVERGENCE",
-    code: "DIVERGENCE_BY_DECISION",
-    cite: `${DISPOSITIONS.helpMenu} (the Help menu carries one documentation row because CUBI ships one documentation surface)`,
-    why: "Online Help would leave the product for Oracle's site; CUBI's documented decision is one Help destination, which Local Help (Alt+H, L) already runs and the probe measured.",
+    status: "VERIFIED",
+    code: "RESOLVED_BY_2271",
+    cite: `${DISPOSITIONS.helpMenu} (the Help menu's Online Help row: :2256-2263 with its accessKey "o" and command help.online, :1239 the letter, :3632 openOnlineHelp) + ${DISPOSITIONS.reasons} entry onlineHelpDisabled + commit 9fd321013 (#2271), pinned by apps/web/src/workspace-desktop-shell.test.ts:1959-1969`,
+    note: "Help's Online Help row is documented as leaving the product for the vendor's site, with the URL held in Admin Preferences (engineering ch.12 printed p.8 of 49, ch.14 printed p.108), and ADM-004b wired precisely that: a stored URL launches and a blank URL disables the row with its stated reason. The cascade sweep that grades this row was re-staged for KB-04 as stage47 on gitHead 19dfd040b, where Alt+H, O records a new tab on the Oracle topic page for the active window beside the row's own letter read, so the menu half and the chord half (K136) now agree on the same measurement instead of on two different builds. What the row said before - that CUBI ships one Help destination - described the menu 9fd321013 superseded.",
   }],
   ["K119", {
     status: "BLOCKED",
@@ -1221,11 +1266,12 @@ const ROW_DISPOSITIONS = new Map([
      That gap is now closed on both halves, which is what this unit was for. The scan is regenerated
      against the shipped shell (scan-shortcut-catalogue.mjs --check green over 27 rows, shortcut.leveling
      on Shift+F9 at shell.ts:2627, no schedule-options row), and the dialogue dumps are re-staged as
-     stage44 on gitHead 45d2c2b05, so the 136 rows join the F9 family against the current binding. The
-     remaining stale family is the reach/context pair (gitHead 535a915ab, 2026-12-01) and the menu-cascade
-     evidence (stage41, gitHead 203ea5cfa), both of which predate 9fd321013: item 3 makes the run name the
-     head each dump was taken on, so a stale family is visible in the artefact instead of being carried
-     silently in prose, and the cascade re-stage itself is KB-04. */
+     stage44 on gitHead 45d2c2b05, so the 136 rows join the F9 family against the current binding. KB-04
+     then re-staged the menu-cascade family as stage47 on gitHead 19dfd040b, which is the head the audited
+     tree measures, so the hot-key half no longer rests on the pre-#2271 build either. The stale family
+     that remains is the reach/context pair (gitHead 535a915ab, 2026-12-01), and item 3 is what keeps that
+     honest rather than hidden: the run names the head each dump was taken on, so a family that predates
+     the audited tree is visible in the artefact instead of being carried silently in prose. */
   ["K130", {
     status: "BLOCKED",
     code: "BLOCKED_MISSING_SURFACE",
@@ -1254,6 +1300,111 @@ const ROW_DISPOSITIONS = new Map([
     code: "RESOLVED_BY_2271",
     cite: `${DISPOSITIONS.reasons} entry onlineHelpDisabled (:947) + apps/web/src/workspace-desktop-shell.ts:2256-2263 (the Help menu's Online Help row, its shortcut and its preference gate), :1239 (its access key "o"), :2643 (shortcut.online-help), :3632 (openOnlineHelp), :3699 and :4991 (both routes reach it), apps/web/src/help-registry.generated.ts (the per-topic vendor URLs), commit 9fd321013 (#2271); pinned by apps/web/src/workspace-desktop-shell.test.ts:1959-1969, which asserts the row's accessKey "o", its command help.online, its shortcut Ctrl+Alt+F1 and the F1 chord table`,
     note: "Help's Online Help row is documented as leaving the product for the vendor's site, with the URL held in Admin Preferences (engineering ch.12 printed p.8 of 49, ch.14 printed p.108), and ADM-004b wired precisely that: a stored URL launches and a blank URL disables the row with its stated reason. The stage44 direct-chord probe on gitHead 45d2c2b05 measured the press opening the Oracle topic page for the active window (new-tab:https://docs.oracle.com/cd/G48902_01/client_help/en_US/schedulingprojects.htm, opens 1 -> 2) beside the /documentation/ tab the Ctrl+F1 row had just opened (new-tab:/documentation/, opens 0 -> 1), so CUBI ships both destinations rather than one. The claim this row carried before KB-03 - that CUBI's Help surface is the product's own documentation page only - described the menu that 9fd321013 superseded, and the join that kept it in place was HELP_TO_CUBI leaving \"Online Help\" null.",
+  }],
+  /* KB-04, letter-collision family (owner decision 2026-12-28: strict intent test plus these rows).
+     These twelve published VERIFIED because the intent test every executed letter passed - see
+     helpMatchStrict for the defect - not because anyone measured the letter as reaching Help's command.
+     Each row below states the same three measured facts on gitHead 19dfd040b: the menu opens, the
+     documented letter is bound to a specific row, and that row is not the documented command, together
+     with where the command does live in this build. Nothing here claims a product decision; the rows
+     are BLOCKED on the owner picking a route (re-letter the menu to Help, or record the shipped letter
+     and correct Help's Hot Keys table), which is why they read BLOCKED rather than DIVERGENCE_BY_DECISION.
+     None of them was released by a stage change: the product did not move on any of these twelve. */
+  ["K009", {
+    status: "BLOCKED",
+    code: "BLOCKED_LETTER_COLLISION",
+    basis: "PROBED (stage47 cascade on gitHead 19dfd040b: the menu opens, the letter is bound, and the row that answers it is read from the live DOM)",
+    cite: `${DISPOSITIONS.stage47} + Help v26 pages.txt Hot Keys PDF p.42 / printed p.13 + ${DISPOSITIONS.inventoryLines}`,
+    why: "Alt+F, E runs file.settings (\"Project properties…\", command project.settings); the measured activation is the properties dialog (dirty + dom-structure 15143->15325). File's export/import row is file.interchange (\"Import / Export…\", command project.interchange) and it carries Help's I, not E. The row published VERIFIED until KB-04 stopped the intent test from matching a row against its own id; no product change moved it.",
+    ask: "Pick the route: move Project properties off E and give E to file.interchange (Help's letter), or accept Alt-F, I and correct Help's Hot Keys table. Re-lettering costs the shipped-letter tests and whichever row loses E.",
+  }],
+  ["K034", {
+    status: "BLOCKED",
+    code: "BLOCKED_LETTER_COLLISION",
+    basis: "PROBED (stage47 cascade on gitHead 19dfd040b: the menu opens, the letter is bound, and the row that answers it is read from the live DOM)",
+    cite: `${DISPOSITIONS.stage47} + Help v26 pages.txt Hot Keys PDF p.43 / printed p.14 + ${DISPOSITIONS.hotKeys}`,
+    why: "Alt+E, L runs edit.delete - a destructive command, measured as native-dialog:confirm with the grid selection the setup had made - because the Edit menu gives L to \"Delete Activity\", which is Help's own \"Delete\" row (K022, label match). Help's Select All is the row on S here (edit.select-all, \"Select All Activities Ctrl+A\"), which is the letter Help gives to Spell Check (K038). The two rows are swapped relative to Help rather than missing. The row published VERIFIED until KB-04 fixed the intent test.",
+    ask: "Pick the route: swap L and S in Edit to match Help (cost: both shipped-letter tests and the muscle memory of a delete key moving), or record Alt-E, S as Select All and correct Help's table.",
+  }],
+  ["K038", {
+    status: "BLOCKED",
+    code: "BLOCKED_LETTER_COLLISION",
+    basis: "PROBED (stage47 cascade on gitHead 19dfd040b: the menu opens, the letter is bound, and the row that answers it is read from the live DOM)",
+    cite: `${DISPOSITIONS.stage47} + Help v26 pages.txt:2092 (Alt-E, S Spell Check), 2251 (<F7> Spell Check) + row K130 of this matrix`,
+    why: "Alt+E, S runs edit.select-all (\"Select All Activities Ctrl+A\"), measured as a selection change over the grid (selection:A100->A100(15)); no row of the Edit menu carries Spell Check at any letter. The blocker is the same one K130 records for <F7> - CUBI ships no spelling surface - so re-lettering alone cannot release this row. The row published VERIFIED until KB-04 fixed the intent test.",
+    ask: "Decide the spelling surface once for K130 and this row together (vendor a word list, or document that the browser's own spellchecker is the product's answer); until then neither the chord nor the menu letter can be bound honestly.",
+  }],
+  ["K039", {
+    status: "BLOCKED",
+    code: "BLOCKED_LETTER_COLLISION",
+    basis: "PROBED (stage47 cascade on gitHead 19dfd040b: the menu opens, the letter is bound, and the row that answers it is read from the live DOM)",
+    cite: `${DISPOSITIONS.stage47} + Help v26 pages.txt Hot Keys PDF p.43 / printed p.14`,
+    why: "Alt+E, U runs edit.undo (\"Undo layout change Ctrl+Z\"). The row Help means does exist in this build - edit.preferences (\"User Preferences…\", command dialog.user-preferences) - but the model gives it no access letter, so no key can reach it today. The row published VERIFIED until KB-04 fixed the intent test.",
+    ask: "Approve lettering edit.preferences with U (the collision is with Undo, which carries Help's own Ctrl+Z as well), or record that User Preferences is reachable from the Edit menu without a hot key.",
+  }],
+  ["K040", {
+    status: "BLOCKED",
+    code: "BLOCKED_LETTER_COLLISION",
+    basis: "PROBED (stage47 cascade on gitHead 19dfd040b: the menu opens, the letter is bound, and the row that answers it is read from the live DOM)",
+    cite: `${DISPOSITIONS.stage47} + Help v26 pages.txt Hot Keys PDF p.43 / printed p.14 + ${DISPOSITIONS.trackingRequest}`,
+    why: "Alt+V, O runs view.fields (\"Columns…\", measured opening a dialog with a search input focused). The View menu has no row simply named Layout: the closest shipped rows are view.tracking-layouts on Y (\"Tracking Layouts…\"), the toolbar-layout commands (view.toolbar-layout, view.rail-toolbar-layout, view.rail-toolbar-bottom-layout) which are rail toggles with no letter, and the Page Layout surface under File. Help's single \"Layout\" row therefore does not map onto one CUBI command, which is the same ambiguity the tracking-layout request carries.",
+    ask: "Name which CUBI surface Help's View > Layout means (layout manager, tracking layouts, or a page-layout picker); the audit will not bind O against an unnamed target.",
+  }],
+  ["K047", {
+    status: "BLOCKED",
+    code: "BLOCKED_LETTER_COLLISION",
+    basis: "PROBED (stage47 cascade on gitHead 19dfd040b: the menu opens, the letter is bound, and the row that answers it is read from the live DOM)",
+    cite: `${DISPOSITIONS.stage47} + Help v26 pages.txt Hot Keys PDF p.43 / printed p.14 + ${DISPOSITIONS.inventory}`,
+    why: "Alt+V, T runs view.title-bar (\"✓ Title Bar\"), measured as chrome:chromeTitle:true->false - a chrome toggle, not an attachments surface. No row of the View menu carries Attachments, and workspace-dialog-inventory.md has no Attachments line at all, so this is a missing surface with a collided letter on top. Help itself gives Alt-V, T to two rows (K047 Attachments and K058 Toolbars), recorded on ${DISPOSITIONS.hotKeys}.",
+    ask: "Decide whether CUBI ships an attachments surface (inventory row + window) at all; if it does not, record it in the mapping matrix as retired and this row becomes a documented divergence rather than a blocked one.",
+  }],
+  ["K049", {
+    status: "BLOCKED",
+    code: "BLOCKED_LETTER_COLLISION",
+    basis: "PROBED (stage47 cascade on gitHead 19dfd040b: the menu opens, the letter is bound, and the row that answers it is read from the live DOM)",
+    cite: `${DISPOSITIONS.stage47} + Help v26 pages.txt Hot Keys PDF p.43 / printed p.14`,
+    why: "Alt+V, R runs view.tool-rails (\"✓ Tool Rails\"), measured as chrome:chromeRails:true->false with an api-write - the rail toggle, not a layout command. Neither the View menu nor the shipped surface set carries an \"Arrange Children\" row; the command is a WBS/Gantt arrangement operation CUBI has not built. The row published VERIFIED until KB-04 fixed the intent test.",
+    ask: "Confirm Arrange Children is out of scope for the Engineering workspace (mapping matrix), or schedule it with K050 as one arrangement slice - both are Help's View rows with the same shape.",
+  }],
+  ["K050", {
+    status: "BLOCKED",
+    code: "BLOCKED_LETTER_COLLISION",
+    basis: "PROBED (stage47 cascade on gitHead 19dfd040b: the menu opens, the letter is bound, and the row that answers it is read from the live DOM)",
+    cite: `${DISPOSITIONS.stage47} + Help v26 pages.txt Hot Keys PDF p.44 / printed p.15`,
+    why: "Alt+V, L runs view.line-numbers (\"Line Numbers\"), measured as a line-number toggle plus an api-write. No View row carries Align Children, and the alignment operation it names is not shipped in the grid - the same shape as K049, whose letter collision is with Tool Rails. The row published VERIFIED until KB-04 fixed the intent test.",
+    ask: "Same decision as K049: retire Align Children in the mapping matrix or schedule both arrangement rows as one slice.",
+  }],
+  ["K052", {
+    status: "BLOCKED",
+    code: "BLOCKED_LETTER_COLLISION",
+    basis: "PROBED (stage47 cascade on gitHead 19dfd040b: the menu opens, the letter is bound, and the row that answers it is read from the live DOM)",
+    cite: `${DISPOSITIONS.stage47} + Help v26 pages.txt Hot Keys PDF p.44 / printed p.15 + ${DISPOSITIONS.inventory} line 29 \"Bar Chart Options\" - Partial`,
+    why: "Alt+V, N runs view.font-row (\"Table Font and Row…\"), which is Help's own \"Table Font and Row\" row K048 (label match, measured opening a dialog with a SELECT focused) - so the same press cannot verify \"Chart Font and Colors\". CUBI's chart formatting surface is view.chart-box (\"Chart Box Template…\", command dialog.chart-box-template) on X, and the inventory records Bar Chart Options as Partial. The row published VERIFIED until KB-04 fixed the intent test.",
+    ask: "Confirm Help's Chart Font and Colors maps to the chart-box template on X (then correct the Hot Keys table), or approve a distinct chart font/colour surface on N, which needs the chart options slice.",
+  }],
+  ["K058", {
+    status: "BLOCKED",
+    code: "BLOCKED_LETTER_COLLISION",
+    basis: "PROBED (stage47 cascade on gitHead 19dfd040b: the menu opens, the letter is bound, and the row that answers it is read from the live DOM)",
+    cite: `${DISPOSITIONS.stage47} + Help v26 pages.txt Hot Keys PDF p.44 / printed p.15 + ${DISPOSITIONS.toolbarInventory}`,
+    why: "Alt+V, T runs view.title-bar (\"✓ Title Bar\"), the same measurement that blocks K047, because Help gives Alt-V, T to Attachments and to Toolbars. CUBI's toolbar surface is the View > Toolbars flyout (view.toolbars, a parent row with no letter of its own, whose children were shipped and witnessed by CB-61/CB-62c) plus view.bars (\"Bar Styles…\") on B. So the command exists and is reachable; it simply does not answer T. The row published VERIFIED until KB-04 fixed the intent test.",
+    ask: "Pick the letter for the Toolbars flyout with the owner of the toolbar line: T is contested by Attachments in Help's own table, and no CUBI row today holds a toolbar letter at this level.",
+  }],
+  ["K086", {
+    status: "BLOCKED",
+    code: "BLOCKED_LETTER_COLLISION",
+    basis: "PROBED (stage47 cascade on gitHead 19dfd040b: the menu opens, the letter is bound, and the row that answers it is read from the live DOM)",
+    cite: `${DISPOSITIONS.stage47} + Help v26 pages.txt Hot Keys PDF p.45 / printed p.16 + ${DISPOSITIONS.inventory} line 57 \"Level Resources\" - Implemented (CB-16) + apps/web/e2e/level-resources-v26.mjs S5`,
+    why: "Alt+T, L runs tools.language (\"Switch language\", command admin.language). The documented command is shipped and witnessed - tools.level-resources (\"Level Resources… Shift+F9\", command dialog.level-resources) sits on V, the dialog is Implemented per CB-16, and its chord row K133 is VERIFIED - so the only gap is the menu letter: Help says L, this build says V. The row published VERIFIED until KB-04 fixed the intent test.",
+    ask: "Approve re-lettering Tools so Level Resources holds Help's L (the collision is with Switch language), or record Alt-T, V and the <Shift>+F9 chord as the shipped path and correct Help's table.",
+  }],
+  ["K110", {
+    status: "BLOCKED",
+    code: "BLOCKED_LETTER_COLLISION",
+    basis: "PROBED (stage47 cascade on gitHead 19dfd040b: the menu opens, the letter is bound, and the row that answers it is read from the live DOM)",
+    cite: `${DISPOSITIONS.stage47} + Help v26 pages.txt Hot Keys PDF p.45 / printed p.16`,
+    why: "Alt+A, C runs admin.categories (\"Categories…\"), which answers Help's \"Admin Categories\" (K109, label match, measured switching the active window to administration with the surface and window strip moving) - one press cannot verify both rows. CUBI's currencies surface is admin.currencies (\"Currencies…\") on Y, so again the command ships and the letter differs. The row published VERIFIED until KB-04 fixed the intent test.",
+    ask: "Pick the route: give Currencies a letter that is free (Y is taken by this build's own choice, C by Categories) and correct Help, or re-letter Administration to Help's table and absorb the shipped-letter test changes.",
   }],
 ]);
 
@@ -1310,6 +1461,21 @@ const REMOVED_BY_DECISION = {
     cite: "commit 8235b8a (2026-11-26, #2138 through #2168) removed the organization/Enterprise menu and the enterprise rail family by design: Engineering and Enterprise are independent environments and the selector lives in the Personal Workbench",
   },
 };
+
+/* Builder fix (KB-04): Help reuses a sequence. The register's own note on the hot-key row says
+   "Tools - Alt-T, P is listed for Reports and for Publish", and stage47 measures Alt-T, P opening
+   tools.reports, which is a flyout parent. Crediting that opening to every Help row that quotes the
+   sequence turns K102's documented collision into a VERIFIED verdict, and because a live execution
+   outranks a register note the disposition that names the collision is silently dropped. Index the
+   Help rows by sequence so a flyout-parent credit can be refused when a sibling row on the same
+   sequence is the one the opened row answers. */
+const helpByNormSeq = new Map();
+for (const h of help) {
+  const k = normSeq(h.sequence);
+  if (!k) continue;
+  if (!helpByNormSeq.has(k)) helpByNormSeq.set(k, []);
+  helpByNormSeq.get(k).push(h);
+}
 
 for (const h of help) {
   const base = {
@@ -1469,7 +1635,15 @@ for (const h of help) {
       ? { ...firstRowAtLetter, label: firstRowAtLetter.label ?? labelById.get(firstRowAtLetter.id) ?? null, reason: firstRowAtLetter.reason ?? modelledRow?.reason ?? null }
       : modelledRow;
   const flatRows = [...(block.items ?? []), ...(block.submenus ?? []).flatMap((s) => (s.items ?? []).map((i) => ({ ...i, menu: `${block.menu}>${s.parent}` })))];
-  const counterpart = flatRows.find((i) => helpMatch(i, h.command) !== "none") ?? null;
+  /* Instrument fix (KB-04): this lookup used the loose test, whose third rule answers "id" whenever a
+     row's command mirrors its own id, so `counterpart` was the first self-mirroring row the scan
+     reached rather than the row that carries Help's command. On stage47 that made the register print
+     `file.select-portfolio on L` for "Export", `edit.undo on U` for "Select All", "Spell Check" and
+     "User Preferences" alike, and `view.fields on O` for every View row - i.e. the column that exists
+     to say where the documented command lives was naming an unrelated row. The strict test returns the
+     real home (file.interchange on I, edit.select-all on S, edit.preferences, tools.level-resources on
+     V, admin.currencies on Y) or null when this menu genuinely has no such row. */
+  const counterpart = flatRows.find((i) => helpMatchStrict(i, h.command) !== "none") ?? null;
 
   /* three-key rows are judged on the nested probe, not on the two-key prefix */
   if (nestedKey) {
@@ -1517,9 +1691,19 @@ for (const h of help) {
         : binding === "PARENT_NOT_SUBMENU" || binding === "MENU_NOT_MODELLED"
           ? `SUBMENU_NOT_MODELLED: Help nests "${h.command}" under Alt-${menuKey?.toUpperCase()}, ${firstKey.toUpperCase()}, but CUBI has no submenu on that row (${binding})`
           : `SUBMENU_NOT_REACHABLE: the flyout did not open on ${firstKey.toUpperCase()}`;
-    } else if (nested.command_executed && helpMatch(nestedRow ?? counterpart, h.command) !== "none") {
+    } else if (nested.command_executed && nestedRow && helpMatch(nestedRow, h.command) !== "none") {
       nStatus = "VERIFIED";
       nDivergence = "";
+    } else if (nested.command_executed && !nestedRow) {
+      /* Builder fix (KB-04): the third key belongs to the flyout's own letter space, so the row
+         that carried the execution has to be a row of that flyout. stage47 measures Alt-T, P, A and
+         Alt-T, P, T with the flyout open, no row answering A or T, and an activation whose only
+         decisive channel is submenu-open:tools.reports - which is the parent's opening, already
+         credited to K097. Counting it here made K104/K105 VERIFIED, and because a live execution
+         outranks a register note it also dropped the BLOCKED_SURFACE_PARTIAL dispositions that say
+         what those rows are still waiting on. */
+      nStatus = "FAILED";
+      nDivergence = `NESTED_KEY_EXECUTED_OUTSIDE_THE_FLYOUT: the flyout opened on ${firstKey.toUpperCase()} and a state change was measured (${nestedActivation.slice(0, 2).join(" + ") || "no channel recorded"}), but no row of the ${modelledRow?.id ?? firstKey.toUpperCase()} flyout answers ${nestedKey.toUpperCase()}, so that change belongs to another surface${counterpart ? ` (${counterpart.id})` : ""} and not to "${h.command}"`;
     } else if (nested.command_executed) {
       nStatus = "PARTIAL";
       nDivergence = `NESTED_ROW_MISMATCH: the sequence ran ${nestedRow?.id ?? "an unlisted row"} instead of "${h.command}"`;
@@ -1563,9 +1747,20 @@ for (const h of help) {
         }
         nStatus = "VERIFIED";
       } else if (rrRow && rrRow.disabled === true) {
-        nDivergence = `${nDivergence} — confirmed by the controlled re-run: with the grid window active and ${rerun.selected_id_at_flyout ?? "no"} selected, ${rrRow.id} is still disabled${rrRow.reason ? ` (${rrRow.reason})` : ""}, so this is the product gate and not probe order.`;
+        nDivergence = [nDivergence, `confirmed by the controlled re-run: with the grid window active and ${rerun.selected_id_at_flyout ?? "no"} selected, ${rrRow.id} is still disabled${rrRow.reason ? ` (${rrRow.reason})` : ""}, so this is the product gate and not probe order.`].filter(Boolean).join(" — ");
+      } else if (rrRow) {
+        /* Builder honesty fix (KB-04): this arm used to assert "no row answered C ... the binding is
+           genuinely absent" for a record that does carry the row. stage47's first assign dump says
+           `flyout=true rows=5 this=edit.assign.activity-codes ran=nothing`, and the re-run with the
+           vacate precondition added says the same thing while naming why: `tab=null->general`, i.e. the
+           leg pressed a details-pane tab while the pane itself was hidden (state_before.detail_tab
+           null), which has no visible delta to read. Say what this leg saw and why it is the weaker of
+           the two; never contradict the nested probe's own execution in the same row. */
+        const rrPane = rerun.state_before?.detail_tab ?? null;
+        const nestedRan = Boolean(nested?.command_executed) || (nestedActivation ?? []).length > 0;
+        nDivergence = [nDivergence, `the controlled re-run found ${rrRow.id} on ${nestedKey.toUpperCase()} with the precondition pinned${rrRow.reason ? ` (reason shown: ${rrRow.reason})` : ""} and read no state change from the press${rrPane === null ? ` with the details pane itself hidden (that leg's state_before.detail_tab=null${rerun.tab_precondition ? `, vacate read ${rerun.tab_precondition.active_before}->${rerun.tab_precondition.active_after ?? "none"}` : ""})` : ""}${nestedRan ? `, which is the narrower reading of the two: the nested probe above measured ${nestedActivation.slice(0, 2).join(" + ")} from a pane that was showing a tab` : ""}`].filter(Boolean).join(" — ");
       } else {
-        nDivergence = `${nDivergence} — confirmed by the controlled re-run: the flyout ${rrFlyout ? `opened but no row answered ${nestedKey.toUpperCase()}` : "did not open"} with the precondition pinned, so the binding is genuinely absent.`;
+        nDivergence = [nDivergence, `confirmed by the controlled re-run: the flyout ${rrFlyout ? `opened but no row answered ${nestedKey.toUpperCase()}` : "did not open"} with the precondition pinned, so the binding is genuinely absent.`].filter(Boolean).join(" — ");
       }
     }
     rows.push(applyDisposition({
@@ -1642,20 +1837,56 @@ for (const h of help) {
       ? `${permissionGate ? "PERMISSION_GATED" : "STATE_GATED_DISABLED"}: ${boundRow.id} is greyed here - ${reason}`
       : `DISABLED_WITHOUT_REASON: ${boundRow.id} is greyed with no precondition shown, and the selection state was already established`;
   } else if (executed && !activation.some((a) => String(a).startsWith("submenu-open"))) {
-    const intent = helpMatch(boundRow, h.command);
-    status = intent === "none" ? "PARTIAL" : "VERIFIED";
-    divergence = intent === "none"
-      ? `ROW_NOT_HELP_INTENT: ${firstKey.toUpperCase()} runs ${boundRow.id ?? boundRow.label ?? "?"}, not "${h.command}"`
-      : "";
+    /* Instrument fix (KB-04, owner-approved re-grade of the affected rows): this intent test had
+       to stop being unconditional. helpMatch's third rule compared a row's command tail against a tail
+       derived from that same row's id, and the menu model publishes row.command === row.id, so every
+       executed letter passed the intent test and the register published VERIFIED for keys that
+       demonstrably run something else. stage47 on gitHead 19dfd040b measures Alt-E, L against
+       edit.delete for Help's "Select All" (Select All Activities is the row on S), Alt-T, L against
+       tools.language for "Level Resources" (tools.level-resources is the row on V), Alt-A, C against
+       admin.categories for "Currencies" (admin.currencies is the row on Y), and ten more in that shape.
+       The strict test keeps rules 1 and 2 byte-identical, so 70 of the 83 rows scanned stay VERIFIED
+       on their label or id; only the self-mirror matches move. */
+    const intent = helpMatchStrict(boundRow, h.command);
+    if (intent === "none") {
+      const sibling = (helpByNormSeq.get(normSeq(h.sequence)) ?? [])
+        .find((s) => s.row_id !== h.row_id && helpMatchStrict(boundRow, s.command) !== "none") ?? null;
+      const home = flatRows.filter((i) => helpMatchStrict(i, h.command) !== "none").slice(0, 3)
+        .map((i) => `${i.id} on ${(i.access ?? "").toUpperCase() || "no letter"}`).join(", ");
+      status = "PARTIAL";
+      divergence = sibling
+        ? `SEQUENCE_OWNED_BY_SIBLING: ${firstKey.toUpperCase()} runs ${boundRow.id}${boundRow.label ? ` ("${boundRow.label}")` : ""}, which answers Help's "${sibling.command}" (row ${sibling.row_id}) on the same Alt-${(menuKey ?? "").toUpperCase()}, ${firstKey.toUpperCase()} sequence, so this press cannot verify "${h.command}"`
+        : `ROW_NOT_HELP_INTENT: ${firstKey.toUpperCase()} runs ${boundRow.id}${boundRow.label ? ` ("${boundRow.label}")` : ""}, not "${h.command}"${home ? `; the documented command is reachable as ${home}` : `, and no row of the ${block.menu} menu carries it`}`;
+    } else {
+      status = "VERIFIED";
+      divergence = "";
+    }
   } else if (isFlyoutParent) {
     // Builder fix: the model exposes a flyout row through data-desktop-submenu,
     // which the runtime dump does not always carry, so a parent row that visibly
     // opened its flyout was still classified as a consumed chord with no command.
     const opened = activation.find((a) => String(a).startsWith("submenu-open")) ?? null;
     const children = flyoutRowsOpenedBy(h.sequence);
-    if (children.length || opened) {
+    /* KB-04: whose flyout is it? The opened row, not the letter, decides. stage47 measures
+       Alt-T, P opening tools.reports, and K097's Help command is "Reports" while K102's is
+       "Publish" - the same measurement cannot make both rows a verified flyout parent. */
+    const openedId = String(opened ?? "").split(":")[1] || (boundRow?.id ?? modelledRow?.id ?? "");
+    /* The row that opened, read as itself: pairing the opened id's label with the *lettered* row's
+       command is what let the loose third rule compare a tail against itself here too. */
+    const openedRow = flatRows.find((i) => i.id === openedId) ?? {
+      id: openedId,
+      label: labelById.get(openedId) ?? null,
+      command: boundRow?.command ?? modelledRow?.command ?? null,
+    };
+    const sibling = (helpByNormSeq.get(normSeq(h.sequence)) ?? []).find((s) => s.row_id !== h.row_id) ?? null;
+    const claimedBySibling = sibling ? helpMatchStrict(openedRow, sibling.command) !== "none" : false;
+    const ownIntent = helpMatchStrict(openedRow, h.command) !== "none";
+    if ((children.length || opened) && (!claimedBySibling || ownIntent)) {
       status = "VERIFIED";
       divergence = `SUBMENU_PARENT: "${h.command}" is a flyout in Help, not a command; Alt-${menuKey.toUpperCase()}, ${firstKey.toUpperCase()} ${opened ? `opens ${String(opened).split(":")[1]} in this run` : "opens it"} and ${children.length} documented child row(s) execute from it (${children.join(", ") || "see the nested probes"})`;
+    } else if (claimedBySibling && !ownIntent) {
+      status = "FAILED";
+      divergence = `SUBMENU_PARENT_CLAIMED_BY_SIBLING: Alt-${menuKey.toUpperCase()}, ${firstKey.toUpperCase()} opens ${openedId}, which answers Help's "${sibling.command}" (row ${sibling.row_id}) on the same sequence, so the same opening cannot verify "${h.command}" as this row's flyout`;
     } else {
       status = "FAILED";
       divergence = `SUBMENU_NOT_OPENED: ${boundRow.id} is modelled as a flyout row but no child row of it executed in this run`;
@@ -1684,6 +1915,30 @@ for (const h of help) {
         ? `CHORD_CLAIMED_NO_COMMAND: the shell consumes Alt-${menuKey.toUpperCase()}, ${firstKey.toUpperCase()} but ${boundRow.id} produced no observable outcome`
         : `CASCADE_NOT_BOUND: ${boundRow.id} is enabled and lettered ${firstKey.toUpperCase()} yet the key never reaches it`;
     }
+  }
+
+  /* KB-04 blast-radius read (KB04_DEBUG=1, --dry writes nothing): for every hot-key row, what the
+     loose intent test concluded against what the strict one concludes, and which sibling Help row
+     shares the sequence. Used to decide whether rule 3 may move verdicts. */
+  if (process.env.KB04_DEBUG) {
+    const loose = helpMatch(boundRow, h.command);
+    const strict = helpMatchStrict(boundRow, h.command);
+    const sibs = (helpByNormSeq.get(normSeq(h.sequence)) ?? []).filter((s) => s.row_id !== h.row_id);
+    /* Where does Help's command actually live in this build? Strict matches, with the letter each one
+       carries at its own menu level, so a mismatch row can name the real home instead of guessing. */
+    const home = flatRows
+      .filter((i) => helpMatchStrict(i, h.command) !== "none" && i.id !== boundRow?.id)
+      .slice(0, 4)
+      .map((i) => `${i.id}@${(i.access ?? "-").toUpperCase()}[${helpMatchStrict(i, h.command)}:label=${i.label ?? ""}:cmd=${i.command ?? ""}:win=${i.window ?? ""}]${i.disabled ? "(disabled)" : ""}`);
+    const cStrict = flatRows.find((i) => helpMatchStrict(i, h.command) !== "none") ?? null;
+    console.log(["KB04DEBUG", h.row_id, h.sequence, JSON.stringify(h.command),
+      `bound=${boundRow ? `${boundRow.id}|${boundRow.label ?? ""}|${boundRow.command ?? ""}` : "none"}`,
+      `loose=${loose}`, `strict=${strict}`, `executed=${executed}`,
+      `sibs=${sibs.map((s) => `${s.row_id}:${JSON.stringify(s.command)}>${helpMatchStrict(boundRow, s.command)}`).join(",") || "-"}`,
+      `status=${status}`, `act=${(cascade?.activation ?? []).join("+").slice(0, 90)}`,
+      `home=${home.join(",") || "-"}`,
+      `cLoose=${counterpart ? `${counterpart.id}@${(counterpart.access ?? "-").toUpperCase()}` : "-"}`,
+      `cStrict=${cStrict ? `${cStrict.id}@${(cStrict.access ?? "-").toUpperCase()}` : "-"}`].join("\t"));
   }
 
   /* HS-019: when a family witness postdates the stage sweep for this exact sequence, it decides the row. The older

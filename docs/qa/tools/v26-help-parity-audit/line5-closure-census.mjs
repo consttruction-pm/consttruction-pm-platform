@@ -63,9 +63,21 @@ const EXPECT = {
     // active window beside the /documentation/ tab that Ctrl+F1 had just opened. The blocked set does not move:
     // K130 stays BLOCKED, and KB-03 re-earned its text rather than its verdict - the row is blocked on the
     // absent spelling surface, which a fresh dump cannot supply.
-    statuses: { VERIFIED: 98, BLOCKED: 10, "DOCUMENTED DIVERGENCE": 28 },
-    blocked: ["ENG-KEY-K005", "ENG-KEY-K014", "ENG-KEY-K023", "ENG-KEY-K033", "ENG-KEY-K104",
-      "ENG-KEY-K105", "ENG-KEY-K106", "ENG-KEY-K107", "ENG-KEY-K119", "ENG-KEY-K130"],
+    statuses: { VERIFIED: 91, BLOCKED: 21, "DOCUMENTED DIVERGENCE": 24 },
+    blocked: ["ENG-KEY-K005", "ENG-KEY-K009", "ENG-KEY-K014", "ENG-KEY-K023", "ENG-KEY-K026", "ENG-KEY-K033",
+      "ENG-KEY-K034", "ENG-KEY-K038", "ENG-KEY-K039", "ENG-KEY-K040", "ENG-KEY-K047", "ENG-KEY-K049",
+      "ENG-KEY-K050", "ENG-KEY-K052", "ENG-KEY-K058", "ENG-KEY-K086", "ENG-KEY-K104", "ENG-KEY-K105",
+      "ENG-KEY-K110", "ENG-KEY-K119", "ENG-KEY-K130"],
+    // KB-04 re-stages the cascade family onto stage47 (gitHead 19dfd040b, bundle 6,721,684 bytes) and the tally
+    // moves in both directions. Six rows leave BLOCKED or DOCUMENTED DIVERGENCE for the commits that shipped their
+    // surfaces - K011/K012 (4223ae865, #2398), K092 (fd5588c5f, #2601), K094 (36cb5372b, #2301), K106 (03d2ccd31,
+    // #2279), K107 (304449405, #2277) - K026 newly enters it on the stage47 flyout read (L is NESTED_LETTER_UNBOUND
+    // against inventory row 42 still Missing), and the twelve that enter as BLOCKED_LETTER_COLLISION (K009, K034,
+    // K038, K039, K040, K047, K049, K050, K052, K058, K086, K110) published VERIFIED until KB-04 found that
+    // helpMatch() rule 3 compared a row's command to itself whenever the row carried no command. Each of those
+    // twelve names, in its own cell, the letter that really answers and where the documented command lives;
+    // re-lettering them toward Help is KB-05, so they stay open here rather than keeping a verdict the row's own
+    // measurement contradicts.
   },
   context: {
     rows: 193,

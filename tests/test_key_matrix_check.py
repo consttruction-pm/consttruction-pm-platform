@@ -537,8 +537,11 @@ def test_a_row_held_for_a_witness_is_held_by_the_tool_and_the_artefact(tmp_path)
     here rather than in the artefact: the generator publishes the verdict, and `key-matrix-overrides.tsv` carries the
     five cells this unit measured on the served build, which no stage JSON reproduces.
 
-    ``ENG-KEY-K107`` keeps the other half of the guard. It is a row still held open for a surface nobody has built,
-    so a regeneration that could flip it would show the tool publishing a verdict it cannot evidence.
+    ``ENG-KEY-K026`` keeps the other half of the guard. KB-04 released K107 - `304449405` (#2277) made the Security
+    Profiles register and privilege matrix editable and applied, with security-profile-write-v26 and
+    admin-privilege-v26 booked VERIFIED - so the held row is now Edit > Assign > Resources by Role: the stage47
+    flyout opens with 5 rows, answers R and O, and reads L as NESTED_LETTER_UNBOUND against inventory row 42 still
+    Missing. A regeneration that could flip that row would show the tool publishing a verdict it cannot evidence.
     """
 
     _require_node()
@@ -552,15 +555,15 @@ def test_a_row_held_for_a_witness_is_held_by_the_tool_and_the_artefact(tmp_path)
     assert (REPO / "docs" / "workspace" / "evidence" / "edit-replace-v26-ci-51322411837" / "report.json").is_file(), (
         "the verdict this row carries has no committed artifact to re-open"
     )
-    k107 = committed["ENG-KEY-K107"]
-    assert k107["status"] == "BLOCKED", k107["status"]
-    assert k107["divergence"].startswith("BLOCKED_MISSING_SURFACE"), k107["divergence"][:60]
+    k026 = committed["ENG-KEY-K026"]
+    assert k026["status"] == "BLOCKED", k026["status"]
+    assert k026["divergence"].startswith("BLOCKED_MISSING_SURFACE"), k026["divergence"][:60]
 
     stage = _stage_dir(tmp_path / "hold")
     result = _run(out_dir=stage)
     assert result.returncode == 0, (result.stdout + result.stderr)[-700:]
     regen = _read_matrix(pathlib.Path(stage) / MATRIX_TSV.name)
-    for row_id in ("ENG-KEY-K037", "ENG-KEY-K107"):
+    for row_id in ("ENG-KEY-K037", "ENG-KEY-K026"):
         for field in ("status", "divergence", "actual", "evidence"):
             assert regen[row_id][field] == committed[row_id][field], (
                 "%s.%s differs between the committed register and a clean regeneration, so the verdict or the "
@@ -572,8 +575,10 @@ def test_a_row_held_for_a_witness_is_held_by_the_tool_and_the_artefact(tmp_path)
     statuses: dict[str, int] = {}
     for row in regen.values():
         statuses[row["status"]] = statuses.get(row["status"], 0) + 1
-    # KB-03 moves one row and no other: ENG-KEY-K136 (Help's Online Help, Ctrl+Alt+F1) left DOCUMENTED
-    # DIVERGENCE for VERIFIED because #2271 shipped the row with its access key, chord and route, and the
-    # re-staged stage44 probe on gitHead 45d2c2b05 measured the press opening the vendor topic page beside
-    # the /documentation/ tab Ctrl+F1 had opened. Same figure as line5-closure-census.mjs pins.
-    assert statuses == {"VERIFIED": 98, "BLOCKED": 10, "DOCUMENTED DIVERGENCE": 28}, statuses
+    # KB-04 re-stages the 103 cascade rows onto stage47 (gitHead 19dfd040b, bundle 6,721,684 bytes) and the
+    # tally moves both ways: six rows are released by the commits that shipped their surfaces (K011/K012 by
+    # 4223ae865 #2398, K092 by fd5588c5f #2601, K094 by 36cb5372b #2301, K106 by 03d2ccd31 #2279, K107 by
+    # 304449405 #2277), K026 newly blocks on the stage47 flyout read, and twelve rows leave VERIFIED for
+    # BLOCKED_LETTER_COLLISION because KB-04 found that helpMatch() rule 3 matched a row's command against
+    # itself whenever the row carried no command. Same figure as line5-closure-census.mjs pins.
+    assert statuses == {"VERIFIED": 91, "BLOCKED": 21, "DOCUMENTED DIVERGENCE": 24}, statuses

@@ -37,6 +37,9 @@ TOOL = pathlib.Path("docs/qa/tools/v26-help-parity-audit/build-key-matrix.mjs")
 MATRIX_TSV = pathlib.Path("docs/qa/CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.tsv")
 CARRY = pathlib.Path("docs/qa/tools/v26-help-parity-audit/key-matrix-overrides.tsv")
 STAGE = pathlib.Path("docs/workspace/evidence/v26-keyboard-parity-2026-12-01/stage43/print-letters-family.json")
+# KB-04's two cascade generations: the pass the register superseded and the one it now cites.
+STAGE41 = pathlib.Path("docs/workspace/evidence/v26-keyboard-parity-2026-12-01/stage41/en-cascades.json")
+STAGE47 = pathlib.Path("docs/workspace/evidence/v26-keyboard-parity-2026-12-01/stage47/en-cascades.json")
 SEARCH_TSV = pathlib.Path("docs/workspace/evidence/v26-keyboard-parity-2026-12-01/key-audit-v26/search-matrix.tsv")
 MATRIX_MD = MATRIX_TSV.with_suffix(".md")
 ARTIFACTS = (MATRIX_TSV, MATRIX_MD, SEARCH_TSV)
@@ -102,11 +105,16 @@ def test_the_print_rows_quote_the_leg_that_measured_them():
 
 
 def test_the_fresh_reading_supersedes_the_old_one_in_writing():
-    """The 2026-12-01 pass is not deleted; it is labelled, so the falsification stays readable.
+    """The prior pass is not deleted; it is labelled with the stage it came from, so the falsification stays readable.
 
     This is the shape HS-018 measured for the suite register in the other direction: a citation that is true but
     unreadable is a dead link. A cell that quietly rewrote "row on U: none" to the current binding would destroy the
     record of why the row was ever contested.
+
+    KB-04 re-staged the cascade family onto stage47 (gitHead 19dfd040b), so the segment the row carries is now the
+    stage47 reading and it agrees with the CI leg - which is the point of a re-stage, not a reason to weaken the
+    guard. What the guard therefore pins is that the carry names its stage, and that the 2026-12-01 reading it
+    displaced is still retrievable from the artefact that recorded it rather than only from this test's prose.
     """
     matrix = read_matrix(REPO / MATRIX_TSV)
     for rid, letter, bound in (("ENG-KEY-K004", "U", "file.page-setup"), ("ENG-KEY-K005", "S", "file.print-setup")):
@@ -114,10 +122,20 @@ def test_the_fresh_reading_supersedes_the_old_one_in_writing():
         assert sep, (rid, "the actual column does not separate the current reading from the superseded one")
         assert bound in fresh, (rid, fresh[:200])
         assert f'row on {letter}: ' in older and "superseded by this leg" in f"older {older}", (rid, older[:200])
-        assert f"stage41" in older, (rid, older[:120])
-    # The old reading really was different, or the supersession line would be decoration.
-    assert "row on U: none" in matrix["ENG-KEY-K004"]["actual"]
-    assert "row on S: file.save-layout" in matrix["ENG-KEY-K005"]["actual"]
+        assert re.search(r"^stage\d\d reading, superseded by this leg", older), (rid, older[:120])
+    # The old reading really was different, or the supersession line would be decoration. stage41 is committed
+    # evidence, so the claim is checked against the measurement instead of against a sentence in the cell.
+    stage41 = json.loads((REPO / STAGE41).read_text(encoding="utf-8"))
+    recs = stage41["cascades_by_letter"]
+    by_row = {str(r.get("row")): r for r in recs}
+    assert by_row["K004"]["item_rows_for_second_key"] == [], "stage41 no longer records the reading the row supersedes"
+    assert by_row["K004"]["verdict"] == "MENU_ONLY_NO_EXECUTION", by_row["K004"]["verdict"]
+    assert [i["id"] for i in by_row["K005"]["item_rows_for_second_key"]] == ["file.save-layout"], by_row["K005"]
+    # and stage47, the leg the register now cites, records the binding the CI leg measured
+    stage47 = json.loads((REPO / STAGE47).read_text(encoding="utf-8"))
+    now = {str(r.get("row")): r for r in stage47["cascades_by_letter"]}
+    assert [i["id"] for i in now["K004"]["item_rows_for_second_key"]] == ["file.page-setup"], now["K004"]
+    assert [i["id"] for i in now["K005"]["item_rows_for_second_key"]] == ["file.print-setup"], now["K005"]
 
 
 def test_the_two_rows_are_derived_from_evidence_rather_than_carried(tmp_path):
@@ -191,8 +209,16 @@ def test_a_note_trail_cannot_write_a_verdict(tmp_path):
     """applyDisposition's early return still belongs to the evidence; `note` adds prose, never a status.
 
     The rule is checked where it could break: a row the generator proves, and a row it does not. K004 takes the
-    note path and keeps VERIFIED with the trail; any other disposition-bearing row that comes out VERIFIED must
-    still publish an empty divergence, because no disposition may attach prose to a row it did not write.
+    note path and keeps VERIFIED with the trail.
+
+    KB-04 changed what the second witness is. This test used to prove the note path was opt-in by pointing at a
+    disposition-bearing VERIFIED row that published no prose at all - and that row was ENG-KEY-K037, whose prose
+    was missing precisely because stage41 could not measure its letter. stage47 measures it, so K037 now takes the
+    note path too, and an empty divergence is no longer the shape of an honest row. The guard therefore moved to
+    the property that was always the point: a VERIFIED row that carries disposition prose must say which leg
+    wrote its verdict - the note marker when the evidence proved it, or a `previous verdict` carry when the
+    disposition had to force it. A row that published VERIFIED prose naming neither would be a verdict written by
+    hand.
     """
     matrix = read_matrix(REPO / MATRIX_TSV)
     k004 = matrix["ENG-KEY-K004"]["divergence"]
@@ -206,9 +232,41 @@ def test_a_note_trail_cannot_write_a_verdict(tmp_path):
         if found:
             dispositioned.add("ENG-KEY-" + found.group(1))
     assert dispositioned, "the generator has no dispositions, so this test proves nothing"
-    silent = [rid for rid in sorted(dispositioned - set(ROWS))
-              if matrix.get(rid, {}).get("status") == "VERIFIED" and not matrix[rid]["divergence"].strip()]
-    assert silent, (
-        "no disposition-bearing row is VERIFIED with an empty divergence, so the note path cannot be shown to be "
-        "opt-in - either a row gained prose it should not have, or the register no longer has such a row"
+
+    # A row whose cells come from key-matrix-overrides.tsv can carry prose that `applyDisposition` never wrote, and
+    # that prose is labelled by the carry file itself - which is what key-matrix-drift-provenance.mjs --verify is
+    # for. Such a row is exempt from the unlabelled complaint (it still counts toward the two paths below when it
+    # does carry a marker); a row with a disposition and no carry has no way to explain its prose except the marker.
+    carried = set()
+    for line in (REPO / CARRY).read_text(encoding="utf-8").replace("\r\n", "\n").split("\n"):
+        if line.strip() and not line.startswith("row_id"):
+            carried.add(line.split("\t")[0])
+
+    note_path, forced, unlabelled = [], [], []
+    for rid in sorted(dispositioned):
+        row = matrix.get(rid)
+        if not row or row["status"] != "VERIFIED":
+            continue
+        div = row["divergence"] or ""
+        if not div.strip():
+            continue
+        if "not from this note" in div:
+            note_path.append(rid)
+        elif "previous verdict" in div:
+            forced.append(rid)
+        elif rid not in carried:
+            unlabelled.append(rid)
+    assert not unlabelled, (
+        "VERIFIED rows carry disposition prose that never says which leg wrote the verdict: " + ", ".join(unlabelled)
     )
+    assert len(note_path) >= 2 and len(forced) >= 2, (
+        "one of the two disposition paths has disappeared, so the guard cannot tell a trail from a verdict: "
+        "note=%d forced=%d" % (len(note_path), len(forced))
+    )
+    # The note path is only reachable on a row the evidence proves, so a forced row keeps saying so.
+    assert "ENG-KEY-K004" in note_path, note_path
+    assert matrix["ENG-KEY-K037"]["divergence"].startswith("RESOLVED_BY_CB66")
+    assert "not from this note" in matrix["ENG-KEY-K037"]["divergence"], (
+        "K037 now earns its verdict from stage47's leg, so its disposition prose must publish as a trail"
+    )
+    assert "51322411837" in matrix["ENG-KEY-K037"]["divergence"], "K037's trail lost the run it rests on"

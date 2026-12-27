@@ -294,6 +294,20 @@ const snapshot = () =>
       activeWindow: document.querySelector(".cp-workspace")?.dataset.activeMenu ?? null,
       openWindows: [...document.querySelectorAll("[data-window-tab]")].map((t) => t.dataset.windowTab + (t.getAttribute("aria-selected") === "true" ? "*" : "")),
       adminTab: document.querySelector("[data-admin-body]")?.dataset.adminActiveTab ?? null,
+      /* Harness fix (KB-04, measured on gitHead 19dfd040b): the Activity Details pane switches
+         tabs in place, and no channel read which one was showing. Edit > Assign > Activity Codes
+         (K028, Alt-E, I, C) runs main.ts:3945-3955, whose whole effect is
+         container.querySelector('[data-detail-tab="codes"]').click() - a tab switch and a focus
+         move, so it cannot produce a dialog, a window, a drawer or a layout delta. The row's fresh
+         record proved the instrument, not the product: the flyout opened, the live row read
+         {id: "edit.assign.activity-codes", command: "tools.activity-codes", disabled: false}, the
+         key recorder read [{key: "c", prevented: true}] - the shell took the key - and activation
+         was empty, which the verdict rule can only report as FLYOUT_ONLY_NO_EXECUTION. The tab
+         strip is now read the same way the admin tab is: the selected one, plus whether the
+         documented target exists at all, which is the fact that separates "already there" from
+         "the pane never renders that tab". */
+      detailTab: document.querySelector('[data-detail-tab][aria-selected="true"]')?.dataset.detailTab ?? null,
+      detailTabs: [...document.querySelectorAll("[data-detail-tab]")].map((t) => t.dataset.detailTab),
       surfaces: [...document.querySelectorAll("[data-reports-page],[data-exchange-page],[data-administration-page],[data-backup-page],[data-roles-page],[data-resources-page],[data-assignments-page],[data-documents-page],[data-expenses-page],[data-cost-page],[data-issues-page],[data-risks-page],[data-thresholds-page],[data-calendar-page],[data-progress-page],[data-tracking-page],[data-fb-page],[data-settings-page]")].map((p) => [...p.attributes].find((n) => /^data-.*-page$/.test(n.name))?.name ?? "page"),
       visibleRows: document.querySelectorAll("#cp-activity-grid tbody tr[data-activity-id]:not([hidden])").length,
       // Harness fix: Undo/Redo act on the persisted column layout, which the earlier
@@ -506,12 +520,105 @@ async function noteBaseline() {
   PHASE_BASELINE = await snap();
   return PHASE_BASELINE;
 }
+/** What the page currently offers the baseline wait, in the few fields that explain a miss. */
+async function gridState() {
+  return JSON.parse(await page.evaluate(`(() => JSON.stringify({
+    ready: document.readyState,
+    href: location.href.slice(0, 90),
+    grid: Boolean(document.querySelector("#cp-activity-grid")),
+    rows: document.querySelectorAll("#cp-activity-grid tbody tr[data-activity-id]").length,
+    trs: document.querySelectorAll("#cp-activity-grid tbody tr").length,
+    tabs: [...document.querySelectorAll("[data-window-tab]")].map((t) => t.dataset.windowTab + (t.getAttribute("aria-selected") === "true" ? "*" : "")),
+    active: document.querySelector(".cp-workspace")?.dataset.activeMenu ?? null,
+    top: document.querySelector("section.cp-p6-split[data-top-layout]")?.dataset.topLayout ?? null,
+    bottom: document.querySelector("main.cp-main[data-bottom-layout]")?.dataset.bottomLayout ?? null,
+    dialogs: [...document.querySelectorAll("dialog[open]")].map((d) => d.dataset.desktopDialog ?? "dialog").slice(0, 3),
+  }))()`));
+}
+/**
+ * Diagnostic read, taken only on the stall path of resetToBaseline. A grid that comes back with rows
+ * but none of them activities says nothing in gridState's four counters, and that silence ended two
+ * sweeps; this names the rows that ARE there, which surface they belong to, and whether the grid is
+ * even on screen. It measures nothing a row is graded on.
+ */
+async function gridDiag() {
+  return JSON.parse(await page.evaluate(`(() => {
+    const grid = document.querySelector('#cp-activity-grid');
+    const rows = [...(grid ? grid.querySelectorAll('tbody tr') : [])].slice(0, 3);
+    return JSON.stringify({
+      row_attrs: rows.map((t) => [...t.attributes].map((a) => a.name + '=' + String(a.value).slice(0, 26)).join(' ')),
+      row_cells: rows.map((t) => [...t.children].slice(0, 3).map((c) => (c.textContent || '').trim().slice(0, 20)).join('|')),
+      tables: [...document.querySelectorAll('table[id]')].filter((e) => e.querySelector('tbody > tr')).map((e) => e.id + ':' + e.querySelectorAll('tbody > tr').length).slice(0, 8),
+      grid_visible: Boolean(grid && grid.offsetParent),
+      grid_text: String(grid ? grid.textContent : '').trim().slice(0, 120),
+      activity_ids_anywhere: document.querySelectorAll('[data-activity-id]').length,
+      window_tabs: [...document.querySelectorAll('[data-window-tab]')].map((t) => t.dataset.windowTab + (t.getAttribute('aria-selected') === 'true' ? '*' : '')),
+    });
+  })()`));
+}
+/**
+ * Recovery for the stall attempt 7 diagnosed: the reload comes back with WBS band rows and no
+ * activities at all (diag row_attrs data-wbs-collapsed="true", activity_ids_anywhere: 0), because a
+ * collapsed branch survives the navigation. Each collapsed band renders its own expander -
+ * workspace-view.ts:7528 paints button.cp-p6-wbs-toggle with "+" inside the row - so the tree is
+ * brought back the way a user brings it back, one branch per round, nested branches included. Only
+ * the stall path calls this; a row is still measured from the snapshot its own setup pins.
+ */
+async function expandPersistedBranches() {
+  const clicked = await page.evaluate(`(() => {
+    const out = [];
+    for (let round = 0; round < 6; round += 1) {
+      const btn = document.querySelector('#cp-activity-grid tbody tr[data-wbs-collapsed="true"] [data-wbs-toggle]');
+      if (!btn) break;
+      out.push(String(btn.getAttribute('data-wbs-toggle') || '').slice(0, 24));
+      btn.click();
+    }
+    return out;
+  })()`);
+  await sleep(700);
+  return clicked;
+}
+/** Polls gridState until the activity grid has rows, or the budget runs out. Never throws. */
+async function waitGridRows(budgetMs) {
+  const deadline = Date.now() + budgetMs;
+  let seen = await gridState();
+  while (!seen.rows && Date.now() < deadline) {
+    await sleep(300);
+    seen = await gridState();
+  }
+  return seen;
+}
 async function resetToBaseline() {
   if (!PHASE_BASELINE) return snap();
   const now = await snap();
   if (baselineFingerprint(now) === baselineFingerprint(PHASE_BASELINE)) return now;
   BASELINE_RESETS += 1;
-  await page.navigate(`${baseUrl}/app?view=live&project=${PROJECT}`, "#cp-activity-grid tbody tr[data-activity-id]", "baseline reset");
+  /* Harness fix (KB-04): the reload's grid wait is a precondition, and one blind 20-second poll on
+     it ended two full English sweeps (stage47 attempt 2 and attempt 4 both died with
+     "PHASE_ERROR en: Error: WAIT_TIMEOUT: baseline reset" from this line, the second one 25 minutes
+     into the phase). The wait says nothing about the row it was about to measure, so a death here
+     costs the sweep and publishes no finding. Two things change: the page's actual state is read and
+     carried into the message, and the window the grid lives in is brought forward the same way
+     ensureRowSelection does, because a background window keeps its rows out of the DOM. Neither
+     touches what a row is graded on - the snapshot afterwards is the same snap() the phase already
+     compared against. */
+  await page.navigate(`${baseUrl}/app?view=live&project=${PROJECT}`, null, "baseline reset");
+  let grid = await waitGridRows(20000);
+  let recovered = null;
+  let expanded = null;
+  if (!grid.rows) {
+    recovered = await activateGridWindow();
+    grid = await waitGridRows(20000);
+    if (!grid.rows) {
+      expanded = await expandPersistedBranches();
+      grid = await waitGridRows(20000);
+    }
+    if (!grid.rows) {
+      await page.navigate(`${baseUrl}/app?view=live&project=${PROJECT}`, null, "baseline reset retry");
+      grid = await waitGridRows(45000);
+    }
+  }
+  if (!grid.rows) throw new Error(`WAIT_TIMEOUT: baseline reset (page=${JSON.stringify(grid)} window=${JSON.stringify(recovered)} expanded=${JSON.stringify(expanded)} diag=${JSON.stringify(await gridDiag())})`);
   await sleep(1500);
   // The print/window.open stubs die with the page, and a reset must not silently
   // turn a working Print or Local Help row back into an inert one.
@@ -561,6 +668,12 @@ function activationReasons(before, after, dialogs = [], withMenu = null) {
   if (switches.length) reasons.push(`menu-switch:${switches.join(",")}`);
   if (after.activeWindow !== before.activeWindow) reasons.push("active-window");
   if (after.adminTab && after.adminTab !== before.adminTab) reasons.push("admin-tab");
+  /* Harness fix (KB-04): a details-tab switch is an execution. See the snapshot channel: K028's
+     command only moves the Activity Details pane, so with no tab channel a key the shell consumed
+     (prevented: true) had nothing to show and the row was graded on the instrument's blind spot. */
+  if ((after.detailTab ?? null) !== (before.detailTab ?? null)) {
+    reasons.push(`detail-tab:${before.detailTab ?? "none"}->${after.detailTab ?? "none"}`);
+  }
   if (JSON.stringify(after.surfaces) !== JSON.stringify(before.surfaces)) reasons.push("surface");
   if (JSON.stringify(after.openWindows) !== JSON.stringify(before.openWindows)) reasons.push("window-strip");
   const beforeDrawers = before.drawers ?? [];
@@ -658,11 +771,39 @@ async function readFlyoutRows(letter) {
 }
 
 /**
+ * Move the Activity Details pane off the tab a three-key row is about to select, through that tab's
+ * own button. Extracted from nestedProbe (KB-04, instrument defect 7) because the family leg of the
+ * same measurement needs the identical precondition: stage47's assign phase read
+ * `Alt-E, I, C: flyout=true rows=5 this=edit.assign.activity-codes ran=nothing` while the cascade's
+ * nested probe read `detail-tab:general->codes` for the same sequence, and the only difference between
+ * the two legs is that the nested probe vacated the Codes tab first. Graded from a pane that already
+ * shows the tab, the press can only produce a zero delta, so the leg has to move the pane or it is not
+ * measuring the same thing.
+ */
+async function vacateDetailTab(vacateTab) {
+  const read = JSON.parse(await page.evaluate(`(() => {
+    const tabs = [...document.querySelectorAll("[data-detail-tab]")];
+    const ids = tabs.map((t) => t.dataset.detailTab);
+    const activeOf = () => (document.querySelector('[data-detail-tab][aria-selected="true"]')?.dataset.detailTab ?? null);
+    const active = activeOf();
+    const target = tabs.find((t) => t.dataset.detailTab === ${JSON.stringify(vacateTab.tab)});
+    if (!target) return JSON.stringify({ wants: ${JSON.stringify(vacateTab.tab)}, lands: ${JSON.stringify(vacateTab.lands)},
+      lands_present: ids.includes(${JSON.stringify(vacateTab.lands)}), present: false, tabs: ids, active_before: active, clicked: false });
+    target.click();
+    return JSON.stringify({ wants: ${JSON.stringify(vacateTab.tab)}, lands: ${JSON.stringify(vacateTab.lands)},
+      lands_present: ids.includes(${JSON.stringify(vacateTab.lands)}), present: true, tabs: ids, active_before: active,
+      active_after: activeOf(), clicked: true });
+  })()`));
+  await sleep(250);
+  return read;
+}
+
+/**
  * Probes a three-key Help sequence (Alt-E, I, R): menu letter, then the submenu
  * trigger letter, then the nested letter. The third key is measured rather than
  * inferred, because Help documents fourteen rows this way.
  */
-async function nestedProbe(menuLetter, firstLetter, nestedLetter) {
+async function nestedProbe(menuLetter, firstLetter, nestedLetter, rotateAway = null, vacateTab = null) {
   apiWrites = [];
   nativeDialogs = [];
   /* Harness fix (ordering): the earlier version selected a row and then reset the
@@ -673,6 +814,21 @@ async function nestedProbe(menuLetter, firstLetter, nestedLetter) {
   await resetToBaseline();
   const selection = process.env.NO_SELECT ? null : await ensureRowSelection();
   await focusShell();
+  // KB-04: same rule as cascadeProbe - the rotation is part of this row's baseline, so it is
+  // applied after resetToBaseline() and read into the snapshot the sequence is graded against.
+  const rotatedTo = rotateAway ? await rotateAwayFromWindow(rotateAway) : null;
+  /* Harness fix (KB-04): a row whose whole documented effect is a details-tab switch needs the pane
+     to sit somewhere else first, and the reading has to say whether the documented tab exists at
+     all. Edit > Assign > Activity Codes (K028, Alt-E, I, C) runs apps/web/src/main.ts:3945-3955,
+     whose body is container.querySelector('[data-detail-tab="codes"]').click(); measured from a
+     pane already on Codes it can only produce a zero delta, and the stage47 record has exactly that
+     shape - live row {command: "tools.activity-codes", disabled: false}, key recorder
+     [{key: "c", prevented: true}], activation [] - so the row was graded FLYOUT_ONLY_NO_EXECUTION
+     on an instrument that could not see the effect. Clicking the tab a user would click is the same
+     class of precondition as the row selection above: a real control on the documented path,
+     idempotent, applied before the snapshot the keys are graded against. */
+  let tabPrecondition = null;
+  if (vacateTab) tabPrecondition = await vacateDetailTab(vacateTab);
   const before = await snap();
   await press(menuLetter, `Key${menuLetter.toUpperCase()}`, LETTER[menuLetter], ALT, 500);
   let afterMenu = await snap();
@@ -720,8 +876,10 @@ async function nestedProbe(menuLetter, firstLetter, nestedLetter) {
   return {
     sequence: `Alt-${menuLetter.toUpperCase()}, ${firstLetter.toUpperCase()}, ${nestedLetter.toUpperCase()}`,
     selection_precondition: selection,
-    state_before: { active_window: before.activeWindow, open_windows: before.openWindows, admin_tab: before.adminTab, layout: before.layout ?? null },
-    state_after: { active_window: afterNested.activeWindow, open_windows: afterNested.openWindows, admin_tab: afterNested.adminTab, layout: afterNested.layout ?? null },
+    rotated_to: rotatedTo,
+    tab_precondition: tabPrecondition,
+    state_before: { active_window: before.activeWindow, open_windows: before.openWindows, admin_tab: before.adminTab, detail_tab: before.detailTab ?? null, detail_tabs: before.detailTabs ?? [], layout: before.layout ?? null },
+    state_after: { active_window: afterNested.activeWindow, open_windows: afterNested.openWindows, admin_tab: afterNested.adminTab, detail_tab: afterNested.detailTab ?? null, detail_tabs: afterNested.detailTabs ?? [], layout: afterNested.layout ?? null },
     menu_opened_by_first_key: afterMenu.popups.length > 0,
     menu_key_attempts: menuAttempts,
     flyout_opened_by_second_key: flyoutOpen,
@@ -2055,8 +2213,8 @@ async function probeCombo(combo, context, rowId = null) {
     : "NO_EFFECT";
   const result = {
     label: combo.label, key: combo.key, code: combo.code, modifiers: combo.modifiers, context, effect,
-    state_before: { active_window: before.activeWindow, open_windows: before.openWindows, admin_tab: before.adminTab, drawers: before.drawers ?? [], opens: (before.opens ?? []).length },
-    state_after: { active_window: after.activeWindow, open_windows: after.openWindows, admin_tab: after.adminTab, drawers: after.drawers ?? [], opens: (after.opens ?? []).length },
+    state_before: { active_window: before.activeWindow, open_windows: before.openWindows, admin_tab: before.adminTab, detail_tab: before.detailTab ?? null, drawers: before.drawers ?? [], opens: (before.opens ?? []).length },
+    state_after: { active_window: after.activeWindow, open_windows: after.openWindows, admin_tab: after.adminTab, detail_tab: after.detailTab ?? null, drawers: after.drawers ?? [], opens: (after.opens ?? []).length },
     activation, native_dialogs: [...nativeDialogs], selection_precondition: selection,
     window_precondition: wantedWindow ? { window: wantedWindow, via: windowPrecondition, active_after_setup: before.activeWindow } : null,
     chord_precondition: chordPrecondition,
@@ -2115,13 +2273,47 @@ async function cascadeProbe(menuLetter, itemLetter, opts = {}) {
   let selection = process.env.NO_SELECT ? null : await ensureRowSelection(opts.multi);
   await focusShell();
   let before = await resetToBaseline();
-  if (opts.multi && selection && Number(before?.selectedRows ?? 0) < 2) {
-    /* resetToBaseline reloads when the workspace drifted, which drops the range the row is
-       gated on. Re-establish it and take the comparison snapshot afterwards, so the two
-       selected activities are part of the baseline and cannot be credited to the chord. */
-    selection = await ensureRowSelection(true);
+  if (selection && Number(before?.selectedRows ?? 0) < (opts.multi ? 2 : 1)) {
+    /* resetToBaseline() reloads when the workspace drifted, and a reload drops the selection this
+       row is gated on - the range case used to be re-established, the single-row case was not. That
+       is why K018 (Alt-E, T Cut) came out of the stage47 sweep with `selection_precondition.selected:
+       0`, `state_before.selected_rows: 0` and a disabled `edit.cut` reading "Select an activity in
+       the grid", while K017 and K019 on either side of it measured selected=1: the precondition was
+       lost between the click and the snapshot, not refused by the product. Re-establish whatever this
+       row asked for and take the comparison snapshot afterwards, so the selection is part of the
+       baseline and cannot be credited to the letter. If the re-establishment also reads 0 the dump
+       says so, and the row is then a precondition the harness cannot set rather than a command that
+       does not run. */
+    selection = await ensureRowSelection(opts.multi);
     before = await snap();
-    selection.re_established_after_reset = true;
+    if (selection) selection.re_established_after_reset = true;
+  }
+  /* Harness fix (KB-04): a state precondition has to survive the probe's own setup. The en loop
+     prepares the state (ROW_PRECONDITIONS), pins it as this row's baseline, and only then runs the
+     selection and the reset - and on Expand All (K056, Alt-V, E) that order put the tree back the way
+     it was: the stage47 record carries `precondition_setup.applied: true` while
+     `state_before.layout.collapsedBranches` reads 0, because clicking A100 in a collapsed grid
+     expands the branch that holds it. The row then had nothing left to expand and the letter was
+     graded on a baseline its own setup had undone. Re-applying the item after the selection and the
+     reset puts the precondition under the snapshot the sequence is measured from; all three entries
+     are idempotent (collapse-all, top-table-gantt, bottom-none), so a second application cannot
+     overshoot the state the first one set. */
+  const setupReapplied = opts.setup ? await runMenuItem(opts.setup.menu, opts.setup.item) : null;
+  if (opts.setup) before = await snap();
+  /* Harness fix (KB-04): a window rotation has to be the last thing the setup does.
+     The en loop used to rotate the workspace and then re-probe, and the re-probe opened with
+     its own resetToBaseline(), which put the documented window back where it was. K059
+     (Alt-P, A, modelled to open window "schedule", which the baseline already had active) is
+     the proof in the stage47 sweep: its record carries `rotated_precondition: {switched_to:
+     "project"}` while `state_before.active_window` still reads "schedule" - the rotation was
+     measured against the state it had just undone, so the row kept the no-delta reading it was
+     rotated to escape. The switch now happens inside the probe, after the baseline reset and
+     the selection re-arm, and the comparison snapshot is taken from the rotated state, so the
+     delta the letter produces is the delta the row is graded on. */
+  let rotatedTo = null;
+  if (opts.rotateAway) {
+    rotatedTo = await rotateAwayFromWindow(opts.rotateAway);
+    if (rotatedTo) before = await snap();
   }
   // Order A: hold Alt for the menu letter, release, then press the item letter.
   await press(menuLetter, `Key${menuLetter.toUpperCase()}`, LETTER[menuLetter], ALT, 500);
@@ -2172,16 +2364,39 @@ async function cascadeProbe(menuLetter, itemLetter, opts = {}) {
   // wins, so the popup that appears belongs to another menu. That is a menu
   // switch, not this Help row executing, and must not carry the verdict.
   const decisive = (list) => list.filter((r) => !r.startsWith("menu-switch"));
-  const executed = decisive(viaPlain).length > 0 || decisive(viaAlt).length > 0;
+  /* Harness fix (KB-04, measured on gitHead 19dfd040b): a letter has to exist before its
+     press can be credited with running the Help row it names. The re-stage swept 114 rows and
+     17 of them (the whole Alt-N family, Help's Navigator rows) recorded `command_executed: true`
+     while `menu_opened_by_first_key: false` and `item_rows_for_second_key: []` - the flyout never
+     opened, no row answered the letter, and the only channel that moved was a node count
+     (dom-structure:15331->15365 on every one of them, plus a menu-switch the rule already
+     discards). Same-page churn therefore scored as execution because activationReasons() credits
+     a node delta whenever no popup or dialog churned, and with no flyout there is nothing to
+     churn. stage41 read 16 of these 17 as NO_EFFECT, so the churn source arrived with the build,
+     not with the rule: the quietSurfaces guard was written against a flyout closing, and it has
+     nothing to say about a page that repaints on its own. The chord branch of the matrix already
+     treats a bare node delta as weak evidence; this makes the cascade phase refuse to *record*
+     it as an execution in the first place. Rows whose letter did resolve are untouched, so a
+     real command keeps its credit: K113 (Alt-H, O) still measures
+     new-tab:https://docs.oracle.com/cd/G48902_01/client_help/en_US/schedulingprojects.htm. */
+  const popupOpened = afterMenu.popups.length > 0 || afterMenu.dialogs.length > 0;
+  const letterExists = popupOpened || accessRows.length > 0;
+  const executed = letterExists && (decisive(viaPlain).length > 0 || decisive(viaAlt).length > 0);
+  // Page churn that cannot be attributed to this row stays visible as its own verdict rather
+  // than disappearing: a reader of the dump sees that something moved and why it was not booked.
+  const churned = decisive(viaPlain).length > 0 || decisive(viaAlt).length > 0;
   return {
     sequence: `Alt-${menuLetter.toUpperCase()}, ${itemLetter.toUpperCase()}`,
     selection_precondition: selection,
+    rotated_to: rotatedTo,
+    setup_reapplied: setupReapplied,
     // Harness fix: rows whose target state the workspace already held (a window
     // that is active, a layout already switched) produce a zero delta. Recording
     // the pre-state lets the matrix classify those as "already in the documented
     // state" instead of calling a working command inert.
     state_before: {
       active_window: before.activeWindow, open_windows: before.openWindows, admin_tab: before.adminTab,
+      detail_tab: before.detailTab ?? null, detail_tabs: before.detailTabs ?? [],
       drawers: before.drawers ?? [], opens: (before.opens ?? []).length,
       selected_id: before.selectedId ?? null, selected_rows: before.selectedRows ?? 0, focus_row: before.focusRowId ?? null,
       layout: before.layout ? { top: before.layout.top, bottom: before.layout.bottom, detailsHidden: before.layout.detailsHidden,
@@ -2197,6 +2412,7 @@ async function cascadeProbe(menuLetter, itemLetter, opts = {}) {
       active_window: afterPlain.activeWindow,
       open_windows: afterPlain.openWindows,
       admin_tab: afterPlain.adminTab,
+      detail_tab: afterPlain.detailTab ?? null, detail_tabs: afterPlain.detailTabs ?? [],
       drawers: afterPlain.drawers ?? [],
       opens: (afterPlain.opens ?? []).length,
       selected_id: afterPlain.selectedId ?? null, selected_rows: afterPlain.selectedRows ?? 0, focus_row: afterPlain.focusRowId ?? null,
@@ -2226,6 +2442,7 @@ async function cascadeProbe(menuLetter, itemLetter, opts = {}) {
     command_executed: executed,
     activation: [...new Set([...viaPlain, ...viaAlt])],
     verdict: executed ? `EXECUTED_${[...new Set([...viaPlain, ...viaAlt])][0].toUpperCase().replace(/[^A-Z]/g, "")}`
+      : churned ? "STATE_CHANGED_UNATTRIBUTED"
       : menuOpened ? "MENU_ONLY_NO_EXECUTION" : "NO_EFFECT",
   };
 }
@@ -2242,10 +2459,23 @@ async function runEnPhase() {
   // Harness fix: a forced re-measurement has to refresh the menu dumps too. The
   // nested binding is read from those dumps, so carrying the pre-fix copy forward
   // would judge a row the product now models against a menu that no longer exists.
-  if (REDO.size) {
-    out.items = [];
+  /* Harness fix (KB-04): refresh the dumps the redo rows belong to - not the whole file, and not
+     whichever persona last wrote it. Clearing every entry meant a redo of four planner rows re-read
+     only the seven planner menus and wrote the stage file back with eight fewer dumps (15 -> 7: every
+     project_administrator menu was dropped, and 72 KB of measured submenu rows left the evidence
+     file that the register cites as the complete sweep). Reading the target persona out of
+     out.persona is the same bug one level down: the last writer is the administrator sweep, so a
+     planner redo would drop admin dumps it never re-measured. The persona therefore comes from the
+     rows named in REDO_ROWS, through the same redoWants matching the sweep uses. */
+  const redoPersonas = REDO.size
+    ? new Set(HOT.filter((row) => redoWants(row.row_id)).map((row) => (String(row.menu ?? "").trim() === "Admin" ? "project_administrator" : "planner")))
+    : null;
+  if (redoPersonas) {
+    const kept = (out.items ?? []).filter((item) => !redoPersonas.has(`${item.persona ?? "planner"}`));
+    log(`  forced redo (${[...REDO].join(",")}) -> ${[...redoPersonas].join(",")} item dumps re-read, `
+      + `${(out.items ?? []).length - kept.length} dropped of ${(out.items ?? []).length} kept ${kept.length}`);
+    out.items = kept;
     out.menu_model = null;
-    log(`  forced redo (${[...REDO].join(",")}) -> menu model and item dumps re-read`);
   }
   const doneMenus = new Set(out.items.map((item) => `${item.persona ?? "planner"}:${item.menu}`));
 
@@ -2268,7 +2498,11 @@ async function runEnPhase() {
   // Full sweep of the Help hot-key register. The earlier pass measured two rows
   // per menu and let the matrix builder extrapolate the verdict to the rest,
   // which turned untested rows into findings.
-  if (!out.primary_swept || REDO.size) {
+  // KB-04: the redo gate is scoped to the persona that owns the rows being re-measured. The
+  // attempt that lost the sweep ran PHASES=en with REDO_ROWS set to four planner rows and this
+  // condition forced the administrator pass again too; it died mid-way on
+  // "PHASE_ERROR en: WAIT_TIMEOUT: baseline reset" after rewriting the cascade file.
+  if (!out.primary_swept || (redoPersonas && redoPersonas.has("planner"))) {
     out.persona = "planner";
     await sweepPlans(primaryPlans, out);
     out.primary_swept = true;
@@ -2278,7 +2512,7 @@ async function runEnPhase() {
   // The Admin menu only exists for a project administrator, so its six Help rows
   // are measured under the role that is allowed to use them rather than recorded
   // as a product defect against a planner.
-  if (adminPlans.length && (!out.admin_swept || REDO.size)) {
+  if (adminPlans.length && (!out.admin_swept || (redoPersonas && redoPersonas.has("project_administrator")))) {
     await login("Project administrator");
     // Harness fix: a fresh login restores the locale the shared browser profile
     // last stored, and the search phase switches it while verifying the command
@@ -2435,6 +2669,24 @@ const ROW_PRECONDITIONS = new Map([
   // read. Hiding the bottom pane first turns the key press into a measurable switch;
   // the expected outcome is unchanged.
   ["Show on Bottom", { menu: "view", item: "view.bottom-none", note: "cleared the bottom pane first (Help: Alt+V, H restores Activity Details)" }],
+  /* Harness fix (KB-04, measured on gitHead 19dfd040b): Help gives Alt+V, H to two View rows -
+     "Show on Bottom" (K042) and "Hint Help" (K053) - and CUBI answers the letter with
+     view.bottom-details, so both rows share one sequence. When only the first row carried the
+     precondition, the second was measured from an unprepared pane: K053's fresh record read
+     {row on H: view.bottom-details, keys [{key: h, prevented: true}], activation [menu-switch:help]}
+     - the same letter, the same build, and no delta, because the bottom pane was already on
+     Details. A shared sequence has to be measured from the shared prepared state; the collision
+     itself (which row the letter really carries) stays in the register's cell prose. */
+  ["Hint Help", { menu: "view", item: "view.bottom-none", note: "cleared the bottom pane first because Alt+V, H answers view.bottom-details, the row K042 documents (Help: View > Hint Help is modelled on view.fields)" }],
+]);
+
+/**
+ * Three-key rows whose whole documented effect is a tab inside the Activity Details pane. Measured
+ * from a pane that already shows that tab, the press cannot produce a delta, so the pane is moved
+ * off it first through the tab's own button. Keyed by Help's caption, like ROW_PRECONDITIONS.
+ */
+const NESTED_TAB_PRECONDITIONS = new Map([
+  ["Activity Codes", { tab: "general", lands: "codes", note: "moved the Activity Details pane off its Codes tab first (Help: Alt+E, I, C selects Codes)" }],
 ]);
 
 /** Probes every planned row, sharing one measurement per identical sequence. */
@@ -2484,8 +2736,12 @@ async function sweepPlans(plans, out) {
           await noteBaseline();
         }
       }
-      r = await cascadeProbe(plan.menuLetter, plan.first, { multi: planWantsMulti(out, plan) });
-      if (precondition) r.precondition_setup = precondition;
+      // KB-04: the item is applied a second time inside the probe (see cascadeProbe) because the
+      // setup above runs before the selection click, and selecting a row in a collapsed grid
+      // expands that row's branch. Whichever application is closer to the measurement is the one
+      // the register cites.
+      r = await cascadeProbe(plan.menuLetter, plan.first, { multi: planWantsMulti(out, plan), setup: pre ? { menu: pre.menu, item: pre.item } : null });
+      if (precondition) r.precondition_setup = { ...precondition, applied: r.setup_reapplied ?? precondition.applied };
       if (savedBaseline) {
         PHASE_BASELINE = savedBaseline;
         await resetToBaseline();
@@ -2493,11 +2749,12 @@ async function sweepPlans(plans, out) {
       {
         const win = windowTargetOf(r.item_rows_for_second_key);
         if (win && r.state_before?.active_window === win) {
-          const moved = await rotateAwayFromWindow(win);
-          if (moved) {
-            r = await cascadeProbe(plan.menuLetter, plan.first, { multi: planWantsMulti(out, plan) });
-            r.rotated_precondition = { already_active_window: win, switched_to: moved };
-          }
+          // KB-04: the switch moves into the probe (see cascadeProbe) so this row's own
+          // resetToBaseline() cannot undo it. No row in this edition carries both a state
+          // precondition and a window precondition, so the two are not combined here.
+          r = await cascadeProbe(plan.menuLetter, plan.first, { multi: planWantsMulti(out, plan), rotateAway: win, setup: pre ? { menu: pre.menu, item: pre.item } : null });
+          if (r.rotated_to) r.rotated_precondition = { already_active_window: win, switched_to: r.rotated_to };
+          if (precondition) r.precondition_setup = { ...precondition, applied: r.setup_reapplied ?? precondition.applied };
         }
       }
       r.persona = out.persona;
@@ -2517,10 +2774,11 @@ async function sweepPlans(plans, out) {
     if (plan.rest.length) {
       // Three-key rows (Alt-E, I, R): the submenu dump says whether the letter is
       // bound and the nested probe says whether it actually runs.
+      const vacate = NESTED_TAB_PRECONDITIONS.get((plan.row.command ?? "").trim()) ?? null;
       entry.nested_letters = plan.rest;
       entry.nested_binding = nestedBinding(out.items, plan.menuLetter, plan.first, plan.rest[0]);
       try {
-        entry.nested_probe = await nestedProbe(plan.menuLetter, plan.first, plan.rest[0]);
+        entry.nested_probe = await nestedProbe(plan.menuLetter, plan.first, plan.rest[0], null, vacate);
         /* Harness fix (K027 was scored FAILED on its own precondition): that measurement
            recorded menu_opened_by_first_key=false and popups_after_second_key=[] - the Edit
            menu never opened, so nothing about the flyout or the third key could be true. A
@@ -2529,7 +2787,7 @@ async function sweepPlans(plans, out) {
         if (entry.nested_probe.menu_opened_by_first_key === false) {
           await closeEverything();
           await sleep(600);
-          const retry = await nestedProbe(plan.menuLetter, plan.first, plan.rest[0]);
+          const retry = await nestedProbe(plan.menuLetter, plan.first, plan.rest[0], null, vacate);
           if (retry.menu_opened_by_first_key === true) retry.nested_menu_retry = true;
           else retry.nested_menu_attempts_failed = 2;
           entry.nested_probe = retry;
@@ -2537,10 +2795,9 @@ async function sweepPlans(plans, out) {
         {
           const win = windowTargetOf(entry.nested_probe.rows_for_nested_key);
           if (win && entry.nested_probe.state_before?.active_window === win) {
-            const moved = await rotateAwayFromWindow(win);
-            if (moved) {
-              entry.nested_probe = await nestedProbe(plan.menuLetter, plan.first, plan.rest[0]);
-              entry.nested_probe.rotated_precondition = { already_active_window: win, switched_to: moved };
+            entry.nested_probe = await nestedProbe(plan.menuLetter, plan.first, plan.rest[0], win, vacate);
+            if (entry.nested_probe.rotated_to) {
+              entry.nested_probe.rotated_precondition = { already_active_window: win, switched_to: entry.nested_probe.rotated_to };
             }
           }
         }
@@ -2614,11 +2871,17 @@ async function armPrintStub() {
  */
 async function runAssignPhase() {
   const letters = process.env.ASSIGN_LETTERS ? process.env.ASSIGN_LETTERS.split("") : ["r", "o", "c", "p", "s"];
+  /* The phase walks the flyout by the row's own letter, while NESTED_TAB_PRECONDITIONS is keyed on
+     Help's caption (like ROW_PRECONDITIONS), so the two are joined here rather than by id: stage47's
+     first assign leg read `ran=nothing` for Alt-E, I, C because the pane was already on Codes. */
+  const captionFor = { r: "Resources", o: "Roles", c: "Activity Codes", p: "Predecessors", s: "Successors" };
   const records = [];
   for (const letter of letters) {
     await resetToBaseline();
     const selection = process.env.NO_SELECT ? null : await ensureRowSelection();
     await focusShell();
+    const vacate = NESTED_TAB_PRECONDITIONS.get(captionFor[letter] ?? "") ?? null;
+    const tabPrecondition = vacate ? await vacateDetailTab(vacate) : null;
     await press("e", "KeyE", LETTER.e, ALT, 500);
     const menuState = await snap();
     await press("i", "KeyI", LETTER.i, 0, 600);
@@ -2639,6 +2902,9 @@ async function runAssignPhase() {
     records.push({
       sequence: `Alt-E, I, ${letter.toUpperCase()}`,
       selection_precondition: selection,
+      tab_precondition: tabPrecondition,
+      state_before: { active_window: before.activeWindow, detail_tab: before.detailTab ?? null, detail_tabs: before.detailTabs ?? [], layout: before.layout ?? null },
+      state_after: { active_window: after.activeWindow, detail_tab: after.detailTab ?? null, detail_tabs: after.detailTabs ?? [], layout: after.layout ?? null },
       edit_menu_popups: menuState.popups,
       flyout_popups: flyoutState.popups,
       selected_rows_at_flyout: flyoutState.selectedRows,
@@ -2651,7 +2917,7 @@ async function runAssignPhase() {
       focus_after: after.focus,
       active_window_after: after.activeWindow,
     });
-    log(`  Alt-E, I, ${letter.toUpperCase()}: flyout=${flyoutState.popups.includes("edit.assign")} rows=${rows.length} this=${row ? `${row.id}${row.disabled ? "(disabled:" + (row.reason || "no reason") + ")" : ""}` : "none"} ran=${activation.join("+") || "nothing"}`);
+    log(`  Alt-E, I, ${letter.toUpperCase()}: flyout=${flyoutState.popups.includes("edit.assign")} rows=${rows.length} this=${row ? `${row.id}${row.disabled ? "(disabled:" + (row.reason || "no reason") + ")" : ""}` : "none"} tab=${tabPrecondition ? `${tabPrecondition.active_before}->${tabPrecondition.active_after ?? tabPrecondition.wants}` : "-"} ran=${activation.join("+") || "nothing"}`);
   }
   store("assign-cascade.json", { at: new Date().toISOString(), persona: (process.env.PROBE_PERSONA || "Planner").toLowerCase(), records });
   return records;
