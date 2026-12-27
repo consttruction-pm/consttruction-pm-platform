@@ -243,6 +243,19 @@ CANONICAL_CAPABILITY_PERMISSIONS = {
     # Permission.PROJECT_READ itself (backend_p0/workspace_read.py:137) and narrows the payload
     # for a Limited-WBS grant on the way out (:152). The Gateway grant is that same permission.
     "workspace.read": "project.read",
+    # The issue family answers from ``P6IssueAPI``, which enforces the permission itself on every
+    # call: ``Permission.PROJECT_READ`` on list/get/history (p6_issue_api.py:241, :259) and
+    # ``Permission.PROJECT_WRITE`` on create/update/comment/delete (:229, :378, :399, :425). The
+    # Gateway grant is therefore the same word the ``/api/projects/<id>/p6/issues`` routes are served
+    # with - an assistant answer cannot be authorized on a permission the window's click is refused
+    # for, and vice versa.
+    "issue.list": "project.read",
+    "issue.read": "project.read",
+    "issue.history": "project.read",
+    "issue.create": "project.write",
+    "issue.update": "project.write",
+    "issue.comment": "project.write",
+    "issue.delete": "project.write",
 }
 
 

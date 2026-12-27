@@ -672,6 +672,8 @@ def test_the_composed_catalog_leaves_the_spreadsheet_and_the_driver_unimported()
         "bundle = cli._compose(cli._compose_identity())\n"
         "print(json.dumps({\n"
         "    'caps': len(bundle['gateway'].registry.snapshot()),\n"
+        "    'issue': sorted(c.capability_id for c in bundle['gateway'].registry.snapshot()\n"
+        "                    if c.capability_id.startswith('issue.')),\n"
         "    'heavy': sorted(m.split('.')[0] for m in sys.modules\n"
         "                    if m.split('.')[0] in {'openpyxl', 'et_xmlfile', 'psycopg', 'psycopg2'}),\n"
         "    'helpers': (hasattr(cli, '_compose'), hasattr(cli, '_compose_identity'))}))\n"
@@ -688,7 +690,19 @@ def test_the_composed_catalog_leaves_the_spreadsheet_and_the_driver_unimported()
     facts = json.loads(result.stdout.strip())
 
     assert facts["helpers"] == [True, True]
-    assert facts["caps"] == 63, "the catalog lost a capability on the way to being cheap"
+    # 63 -> 70 on 2026-12-26: the connector gained the seven ``issue.*`` ids over the deployment's own
+    # issue register. The guard's point is that the catalog never shrinks while the boot stays cheap, so
+    # a rise is recorded here with its cause rather than absorbed silently.
+    assert facts["caps"] == 70, "the catalog lost a capability on the way to being cheap"
+    assert facts["issue"] == [
+        "issue.comment",
+        "issue.create",
+        "issue.delete",
+        "issue.history",
+        "issue.list",
+        "issue.read",
+        "issue.update",
+    ], f"the issue family reached the connector as {facts['issue']}"
     assert facts["heavy"] == [], f"composition imported {facts['heavy']} to describe a listing"
 
 

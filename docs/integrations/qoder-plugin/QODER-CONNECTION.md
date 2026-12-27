@@ -263,15 +263,27 @@ the Identity and lets the last per-call token expire on its own. Write capabilit
    plus `risk.create` and `risk.update`, mounted the same day, which take that family's share from 13 to
    15, and `risk.delete` mounted 2026-12-23, which take it to 16; the approval-decision pair and the three
    expense writes, both mounted the same day, are five further ids here, and they arrive differently — the
-   pair needed the connector's own `EnterpriseWorkbenchStore` bag (`mcp_server_cli.py:319-323`) while the
-   trio mounts over the `CostAPI` that bag's neighbour already builds (`:364`). Those five, the risk trio,
+   pair needed the connector's own `EnterpriseWorkbenchStore` bag (`mcp_server_cli.py:335-341`) while the
+   trio mounts over the `CostAPI` that bag's neighbour already builds (`:314-316`). Those five, the risk trio,
    `report.run` and the six `form_*` writes are the 14 ids this surface registers as anything but a read,
    and the deletes among them — `risk.delete` and `expense.delete` — are the only two the map classes
-   `destructive` rather than `write`. The bucket
+   `destructive` rather than `write`. The project-issue family, mounted 2026-12-26, is seven further ids on
+   this surface and the fourth destructive one: `issue.list`, `issue.read` and `issue.history` classify
+   `none`, `issue.create`, `issue.update` and `issue.comment` classify `write`, and `issue.delete` classifies
+   `destructive`, all four mutations carrying `approval_mode="human"`. It needed its own register rather than a
+   bag borrowed from a neighbour — the connector composes a `P6IssueAPI` at `mcp_server_cli.py:439-446` over
+   the `conn` and `transaction_manager` it already holds, hands it to `build_issue_dependencies` at `:447-450`,
+   and passes that bag as `issues=` at `:491` — which is why this sentence records a mount rather than a
+   refusal. The bucket
    split above is the census the same composition prints (`TableE-families 16`, `decision.* 2`, `expense.* 3`,
    `form_* 26`, `report.* 7`, `document.* 3`, `knowledge.* 3`, `audit.read`, `cost.read`,
    `project.comparison` — 63 together), and its
    `side_effect` census reads 49 none, twelve writes -- six of them `form_*` -- and **two destructive** of 63.
+   Re-measured on the tree that carries the issue family, the same two censuses print **70** together — the
+   `TableE-families` bucket now **23**, the other nine entries unchanged — and read **52** none, **fifteen**
+   writes and **three destructive**, with **18** ids carrying `approval_mode="human"`; both readings come from
+   calling `mcp_server_cli.main()` in-process, and the connector's own stderr boot line prints the 70 beside
+   the database path.
    The Update Progress and
    Tracking reads (`progress.read`, `tracking.read`, added 2026-12-21) are **not** among them and the
    connector booted 54 on that slice's tree: `mcp_server_cli.main()` hands `build_ai_action_tools` no `progress`
@@ -281,18 +293,18 @@ the Identity and lets the last per-call token expire on its own. Write capabilit
    carries the three-surface arithmetic this produced (connector 54, preview 58 on the pair's own tree
    and 59 counting SC-43's `scenario.read_reflection`, production 81). The Activity Table read
    (`activity.read`, added 2026-12-21) is absent from the connector for the same reason and for the same
-   price: `mcp_server_cli.py:411` passes no `activity_api` keyword, so the whole activity family —
+   price: `mcp_server_cli.py:452` passes no `activity_api` keyword, so the whole activity family —
    including the mutations the connector has never carried — is composed on preview and production only.
    That slice moved the other two figures to **60** and **82** while leaving this one at **54**, which is
    what the registry's gap 6 re-measurement records. The Workspace control room read (`workspace.read`,
    also 2026-12-21) is absent for the same kind of reason and moves the other two to **61** and **83**:
-   `mcp_server_cli.py:340` hands `build_ai_action_tools` no `workspace_read_service`, because the connector
+   `mcp_server_cli.py:452` hands `build_ai_action_tools` no `workspace_read_service`, because the connector
    composes no published snapshot register, so the early and late dates, float and criticality this read
    exists to answer would come back unavailable on every row. The new architecture wiring test
    (`tests/architecture/test_production_runtime_workspace_wiring.py`) pins that absence by reading the
    call site's keywords rather than letting this sentence stand alone. The Comparisons window read
    (`schedule.compare`, also 2026-12-21) is absent from the connector for the identical reason and moves the
-   preview alone to **62**, leaving this figure at **54** and production at **83**: `mcp_server_cli.py:340`
+   preview alone to **62**, leaving this figure at **54** and production at **83**: `mcp_server_cli.py:452`
    hands `build_ai_action_tools` no `schedule_compare`, because the connector composes no scenario-lifecycle
    app, and that app is what resolves the reflection side of a comparison
    (`test_the_connector_composes_no_comparison_read_and_says_nothing_about_it` reads the keywords instead of
