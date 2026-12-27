@@ -1,6 +1,7 @@
 # PWRC-20 — the legend witness reports the read that produced its own value; PR #2865
 
-Unit branch `line3/pwrc20-legend-trace`, off main `45d2c2b05`, decision register **D-731**, the follow-up to
+Unit branch `line3/pwrc20-legend-trace`, cut from `45d2c2b05` and rebuilt onto main `a32c03d42` (#2863) with
+`c709e45a1` merged in, decision register **D-732**, the follow-up to
 PWRC-19 (`3a6c6ae13`, PR #2857) whose instrument was measured for the first time on run 52028346353.
 
 ## The artifact PWRC-19 produced
