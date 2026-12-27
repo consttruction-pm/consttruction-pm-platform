@@ -12014,7 +12014,7 @@ witnessed line stated next to it.
 `progress-history-v26` (`8+0-8`) keep their `VERIFIED` rows and their cite to run **51867366648** in
 `docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv`. This unit changes no product behaviour, and the
 tallies below are the same numbers, so the rows were left alone rather than re-cut for appearance; the
-newer witnesses are named here and in D-730 instead.
+newer witnesses are named here and in D-731 instead.
 
 **What was measured first, before anything was edited.** Both harnesses were run twice each on this
 workstation against the untouched `5f254473c`. Layout failed `2/2` in scenario 03 with

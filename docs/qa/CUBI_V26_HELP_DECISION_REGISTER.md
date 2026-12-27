@@ -2689,7 +2689,7 @@ legs are assertions with named findings, not an absence of failure.
 
 ---
 
-### D-730 — HS-029: Help v26 is silent on how a witness waits for a paint, so every wait in these two harnesses carries an explicit budget and records its cost
+### D-731 — HS-029: Help v26 is silent on how a witness waits for a paint, so every wait in these two harnesses carries an explicit budget and records its cost
 
 **The question.** `layout-selector-v26` and `progress-history-v26` are booked VERIFIED
 `15+0-15` and `8+0-8` against run **51867366648**, and both were green on the runner again on the
@@ -2781,6 +2781,26 @@ the merged tree (`node --test apps/web/e2e/harness-selectors.test.mjs`) reports
 screenshot trees this unit's local pairs produced and the `D:/Temp/row101d` scratch were then removed,
 and the merged branch deleted from the remote; the durable pointers are the run ids booked above, not a
 committed artifact.
+
+**Renumbered, and why.** This row landed in **#2864** as `D-730` and main later put its own row
+under the same number, so `c709e45a1b73` carries two `### D-730` headings in one file (register
+lines 2634 and 2692) and a citation by number no longer resolves. The other row is line 3's
+`PUB-001e` booking, cited from its own
+`docs/workspace/evidence/line3-pub001e-src-cites-2026-12-27/witness.md:4`; this line does not
+rewrite another line's booking, so this row yields the number and moves to **D-731**, the next
+number above the highest in use (main carries 61 `### D-` headings numbered D-401 to D-730, 60
+distinct, and `git grep` finds no `D-731` anywhere in the tree). Everything else about this row's
+citations was measured before the move: `git grep -n D-730` over `c709e45a1b73` returned five lines
+- the two headings, the inline marker in the Landing paragraph above, `PRODUCTION_VERCEL.md:12017`,
+and line 3's own evidence file - so only the delivery-doc citation travels with it, and the `###
+D-730` phrase above stays as written because it names the heading the landing proof actually
+byte-compared. `git grep` over `tests/` and `tools/` for the `### D-` heading shape returns nothing:
+no gate in the tree enforces decision-number uniqueness, which is how two lines reached the same
+free number. That hole is recorded here as an open finding for the next unit, not plugged by a
+docs-only commit. This commit also restores the blank line between the entry's last line and the
+`---` that opens the rules section: **#2864**'s booking was inserted flush against that rule, and
+`---` under a text line renders as a level-two heading instead of a divider.
+
 ---
 
 ## Rules this register keeps for every future unit
