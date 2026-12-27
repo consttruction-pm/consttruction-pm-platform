@@ -27,6 +27,72 @@ export type WebsiteTopic = (typeof WEBSITE_TOPIC_KEYS)[number];
 export const WEBSITE_FONTS = ["sans", "serif", "monospace"] as const;
 export type WebsiteFont = (typeof WEBSITE_FONTS)[number];
 
+/** The Web Site Display Properties dialog's tabs, in the order Help prints them: "The Web Site Display
+ * Properties dialog box contains two tabs: . Splash tab … . Main Form tab …" (printed p.186 of 187). */
+export const WEBSITE_SCHEME_TABS = ["splash", "main"] as const;
+export type WebsiteSchemeTab = (typeof WEBSITE_SCHEME_TABS)[number];
+
+/** One element's dialog lines, in Help's printed order: Item, Color, Location, Font, Size, Color, B, I
+ * (Splash tab printed p.167 of 187, Main Form tab printed p.97 of 187). `color` is Help's first Color line
+ * ("Specify a color for the selected item") and `format_color` its second ("Format the selected item"). */
+export const WEBSITE_ELEMENT_FIELDS = [
+  "color",
+  "format_color",
+  "x",
+  "y",
+  "font",
+  "size",
+  "bold",
+  "italic",
+] as const;
+export type WebsiteElementField = (typeof WEBSITE_ELEMENT_FIELDS)[number];
+
+/** What a stored scheme holds for one element. `null` means the line was never touched, which is what lets
+ * the element inherit the scheme instead of being restyled to nothing. */
+export type WebsiteElementStyle = {
+  color: string | null;
+  format_color: string | null;
+  x: number | null;
+  y: number | null;
+  font: string | null;
+  size: number | null;
+  bold: boolean | null;
+  italic: boolean | null;
+};
+
+/** The same eight lines as the panel holds them: text inputs, so a number arrives as what the operator typed.
+ * The two flags keep `null` for a line nobody toggled, because a scheme that never set bold is not a scheme
+ * that set it off, and a reload that flattened null to false would restyle the page on a mere save. */
+export type WebsiteElementDraft = {
+  color: string;
+  format_color: string;
+  x: string;
+  y: string;
+  font: string;
+  size: string;
+  bold: boolean | null;
+  italic: boolean | null;
+};
+
+/** One element the Item field can name, as the publisher's own catalogue answers it. The inventory comes
+ * from the server because the server is what paints the page: an item it cannot style is not offered. */
+export type WebsiteSchemeElementOption = {
+  value: string;
+  tab: string;
+  label: string;
+  fields: readonly WebsiteElementField[];
+  selectors: readonly string[];
+};
+
+export type WebsiteElementLimits = {
+  size_min: number;
+  size_max: number;
+  x_min: number;
+  x_max: number;
+  y_min: number;
+  y_max: number;
+};
+
 export type WebsiteScheme = {
   contract_version: string;
   scheme_id: string;
@@ -35,6 +101,8 @@ export type WebsiteScheme = {
   accent_color: string;
   background_color: string;
   font_family: string;
+  /** Absent on a deployment that predates migration step 74; empty means nobody customized an element. */
+  elements?: Readonly<Record<string, WebsiteElementStyle>>;
   is_default: boolean;
   revision: number;
   created_at: string | null;
@@ -126,6 +194,10 @@ export type WebsiteListing = {
   topics: readonly WebsiteTopicOption[];
   fonts: readonly string[];
   limits: WebsiteLimits;
+  /** The Edit Scheme section's element vocabulary; absent on a deployment that predates PUB-001d. */
+  scheme_tabs?: readonly WebsiteTopicOption[];
+  scheme_elements?: readonly WebsiteSchemeElementOption[];
+  element_limits?: WebsiteElementLimits;
   /** Absent when the deployment mounts no layout register, which the tab paints as an empty group. */
   graphics?: WebsiteGraphics;
   /** Absent when the deployment mounts no report store; the Reports tab paints an empty list. */
@@ -138,6 +210,9 @@ export type WebsiteCatalogue = {
   fonts: readonly string[];
   schemes: readonly WebsiteScheme[];
   limits: WebsiteLimits;
+  scheme_tabs?: readonly WebsiteTopicOption[];
+  scheme_elements?: readonly WebsiteSchemeElementOption[];
+  element_limits?: WebsiteElementLimits;
 };
 export type WebsitePublishResult = { contract_version: string; replaced: boolean; website: WebsiteSummary };
 export type WebsiteUpdateResult = { contract_version: string; website: WebsiteSummary };
@@ -165,6 +240,8 @@ export type WebsiteSchemeDraft = {
   accent_color: string;
   background_color: string;
   font_family: string;
+  /** Only the elements the operator opened: an absent key is an element left alone. */
+  elements: Readonly<Record<string, Partial<WebsiteElementDraft>>>;
 };
 
 export const WEBSITE_BLANK_DRAFT: WebsiteDraft = Object.freeze({
@@ -182,12 +259,21 @@ export const WEBSITE_BLANK_DRAFT: WebsiteDraft = Object.freeze({
   overwrite: false,
 });
 
+/** An element line nobody typed: every field blank, both flags unset, which is what a freshly opened element
+ * looks like. The blank strings and the unset flags become `null` on the way out, so the element inherits. */
+export function blankWebsiteElementDraft(): WebsiteElementDraft {
+  return { color: "", format_color: "", x: "", y: "", font: "", size: "", bold: null, italic: null };
+}
+
+const NO_ELEMENTS: Readonly<Record<string, Partial<WebsiteElementDraft>>> = Object.freeze({});
+
 export const WEBSITE_DEFAULT_SCHEME_DRAFT: WebsiteSchemeDraft = Object.freeze({
   name: "Default",
   splash_text: "Project Web Site",
   accent_color: "#1f5f8b",
   background_color: "#ffffff",
   font_family: "sans",
+  elements: NO_ELEMENTS,
 });
 
 export type WebsiteErrorCode =
@@ -220,6 +306,12 @@ export type WebsiteErrorCode =
   | "INVALID_WEBSITE_SPLASH_TEXT"
   | "INVALID_WEBSITE_COLOR"
   | "INVALID_WEBSITE_FONT"
+  | "INVALID_WEBSITE_SCHEME_ELEMENTS"
+  | "INVALID_WEBSITE_SCHEME_ELEMENT"
+  | "INVALID_WEBSITE_ELEMENT_FIELD"
+  | "INVALID_WEBSITE_ELEMENT_FLAG"
+  | "INVALID_WEBSITE_LOCATION"
+  | "INVALID_WEBSITE_SIZE"
   | "WEBSITE_WRITE_REFUSED";
 
 export function websitesPath(context: ProjectContext, tail = ""): string {
@@ -315,6 +407,60 @@ export function websiteUpdateBody(draft: WebsiteDraft, revision: number): Record
   };
 }
 
+/** The Save As body's element map (Help printed p.167 of 187: the dialog edits one element at a time, then
+ * "Click Save As to save the modified scheme", printed p.4 of 5).
+ *
+ * A line left blank is sent as ``null``, which is what the server reads as untouched: sending "" or 0 would
+ * restyle the element to nothing. A Location or Size box holding something unparseable is sent as typed so
+ * the server's own range rule refuses it by name instead of the panel quietly dropping the edit. An element
+ * the operator never opened is not in the map at all, because a scheme stores no styles for it.
+ */
+export function schemeElementsSelection(draft: WebsiteSchemeDraft): {
+  elements: Record<string, Record<string, unknown>>;
+} {
+  const elements: Record<string, Record<string, unknown>> = {};
+  for (const [element, style] of Object.entries(draft.elements)) {
+    const entry: Record<string, unknown> = {};
+    for (const field of WEBSITE_ELEMENT_FIELDS) {
+      const value = style[field];
+      if (value === undefined) continue;
+      if (field === "bold" || field === "italic") {
+        entry[field] = value === null ? null : value === true;
+        continue;
+      }
+      const text = String(value).trim();
+      if (text.length === 0) {
+        entry[field] = null;
+        continue;
+      }
+      if (field === "x" || field === "y" || field === "size") {
+        const parsed = Number(text);
+        entry[field] = Number.isInteger(parsed) ? parsed : text;
+        continue;
+      }
+      entry[field] = text;
+    }
+    elements[element] = entry;
+  }
+  return { elements };
+}
+
+/** One stored element style as the panel's inputs hold it, so a reload shows what the server kept. */
+export function websiteElementDraft(style: WebsiteElementStyle | undefined): WebsiteElementDraft {
+  if (style === undefined) return blankWebsiteElementDraft();
+  return {
+    color: style.color ?? "",
+    format_color: style.format_color ?? "",
+    x: style.x === null ? "" : String(style.x),
+    y: style.y === null ? "" : String(style.y),
+    font: style.font ?? "",
+    size: style.size === null ? "" : String(style.size),
+    bold: style.bold,
+    italic: style.italic,
+  };
+}
+
+/** The Save As body: Help's scheme fields plus the per-element settings the dialog carries. */
 export function websiteSchemeBody(draft: WebsiteSchemeDraft): Record<string, unknown> {
   return {
     name: draft.name.trim(),
@@ -322,6 +468,7 @@ export function websiteSchemeBody(draft: WebsiteSchemeDraft): Record<string, unk
     accent_color: draft.accent_color.trim(),
     background_color: draft.background_color.trim(),
     font_family: draft.font_family,
+    ...schemeElementsSelection(draft),
   };
 }
 
@@ -388,6 +535,30 @@ export function websiteRefusalText(locale: string, error: ClientError): string {
     INVALID_WEBSITE_SCHEME_NAME: ["Enter the scheme name.", "نام طرح را وارد کنید."],
     INVALID_WEBSITE_COLOR: ["Enter colours as #RRGGBB.", "رنگ‌ها را به شکل #RRGGBB وارد کنید."],
     INVALID_WEBSITE_FONT: ["Choose one of the offered fonts.", "یکی از قلم‌های پیشنهادی را انتخاب کنید."],
+    INVALID_WEBSITE_SCHEME_ELEMENTS: [
+      "The element settings must be one entry per element, as the Edit Scheme section sends them.",
+      "تنظیمات عناصر باید یک ورودی برای هر عنصر باشد، همان‌طور که بخش ویرایش طرح می‌فرستد.",
+    ],
+    INVALID_WEBSITE_SCHEME_ELEMENT: [
+      "That element is not one the published page paints; choose an item the Item field offers.",
+      "این عنصر در صفحهٔ منتشرشده نمایش داده نمی‌شود؛ یکی از گزینه‌های همان فهرست Item را انتخاب کنید.",
+    ],
+    INVALID_WEBSITE_ELEMENT_FIELD: [
+      "The dialog has eight lines per element — Color, Location, Font, Size, Color, B, I. Nothing else can be set.",
+      "پنجره برای هر عنصر هشت خط دارد — رنگ، جایگاه، قلم، اندازه، رنگ، B، I؛ چیز دیگری قابل تنظیم نیست.",
+    ],
+    INVALID_WEBSITE_ELEMENT_FLAG: [
+      "B and I are ticks, not text.",
+      "گزینه‌های B و I تیک هستند، نه متن.",
+    ],
+    INVALID_WEBSITE_LOCATION: [
+      "Location is a whole-number offset in pixels, within the limits the dialog states.",
+      "جایگاه یک جابه‌جایی عدد صحیح بر حسب پیکسل است، در بازه‌ای که خود پنجره اعلام می‌کند.",
+    ],
+    INVALID_WEBSITE_SIZE: [
+      "Size is a whole-number point size within the limits the dialog states.",
+      "اندازه یک عدد صحیح به پوینت است، در بازه‌ای که خود پنجره اعلام می‌کند.",
+    ],
     WEBSITE_WRITE_REFUSED: [
       "Your profile does not hold the Publish Project Web site privilege.",
       "پروفایل شما مجوز «انتشار وب‌سایت پروژه» را ندارد.",
@@ -431,6 +602,50 @@ function fail<T>(code: WebsiteErrorCode, details?: unknown): ApiResult<T> {
   };
 }
 
+/** The type each dialog line answers with. A line the operator never touched arrives as ``null``, which is
+ * why a blank text box cannot be sent as "": the server reads "" as a colour, not as untouched. */
+const WEBSITE_ELEMENT_FIELD_TYPES: Record<WebsiteElementField, "string" | "number" | "boolean"> = {
+  color: "string",
+  format_color: "string",
+  x: "number",
+  y: "number",
+  font: "string",
+  size: "number",
+  bold: "boolean",
+  italic: "boolean",
+};
+
+function parseElementStyle(value: unknown): WebsiteElementStyle | null {
+  if (!isRecord(value)) return null;
+  const style: Record<string, string | number | boolean | null> = {};
+  for (const field of WEBSITE_ELEMENT_FIELDS) {
+    const entry = value[field];
+    if (entry === null || entry === undefined) {
+      style[field] = null;
+      continue;
+    }
+    if (typeof entry !== WEBSITE_ELEMENT_FIELD_TYPES[field]) return null;
+    if (typeof entry === "number" && !Number.isFinite(entry)) return null;
+    style[field] = entry as string | number | boolean;
+  }
+  return style as unknown as WebsiteElementStyle;
+}
+
+/** The element map a stored scheme carries. Absent means the deployment predates migration step 74, so the
+ * panel offers no element at all rather than inventing an inventory. */
+function parseElementStyles(value: unknown): Readonly<Record<string, WebsiteElementStyle>> | null | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (!isRecord(value)) return null;
+  const styles: Record<string, WebsiteElementStyle> = {};
+  for (const [element, raw] of Object.entries(value)) {
+    if (element.length === 0) return null;
+    const parsed = parseElementStyle(raw);
+    if (parsed === null) return null;
+    styles[element] = parsed;
+  }
+  return Object.freeze(styles);
+}
+
 function parseScheme(value: unknown): WebsiteScheme | null {
   if (!isRecord(value)) return null;
   const scheme_id = str(value.scheme_id);
@@ -441,6 +656,7 @@ function parseScheme(value: unknown): WebsiteScheme | null {
   const font_family = str(value.font_family);
   const is_default = bool(value.is_default);
   const revision = num(value.revision);
+  const elements = parseElementStyles(value.elements);
   if (
     scheme_id === null ||
     name === null ||
@@ -449,7 +665,8 @@ function parseScheme(value: unknown): WebsiteScheme | null {
     background_color === null ||
     font_family === null ||
     is_default === null ||
-    revision === null
+    revision === null ||
+    elements === null
   ) {
     return null;
   }
@@ -461,6 +678,7 @@ function parseScheme(value: unknown): WebsiteScheme | null {
     accent_color,
     background_color,
     font_family,
+    ...(elements === undefined ? {} : { elements }),
     is_default,
     revision,
     created_at: str(value.created_at),
@@ -683,6 +901,52 @@ function parseGraphics(value: unknown): WebsiteGraphics | null | undefined {
   return Object.freeze({ contract_version: contract, privilege, families, activity, tracking });
 }
 
+/** The Edit Scheme section's vocabulary: the dialog's two tabs, the elements its Item field can name, and the
+ * limits its number boxes state (Help printed p.186 of 187 for the tabs, p.167 of 187 and p.97 of 187 for the
+ * lines). The three arrive together or not at all: a deployment that predates PUB-001d answers none, and the
+ * panel then shows no element editor rather than an inventory it guessed. */
+function parseElementVocabulary(
+  value: Record<string, unknown>,
+): Partial<WebsiteListing> | null | undefined {
+  if (value.scheme_tabs === undefined && value.scheme_elements === undefined && value.element_limits === undefined) {
+    return undefined;
+  }
+  const tabs = parseTopics(value.scheme_tabs);
+  const limits = parseElementLimits(value.element_limits);
+  if (tabs === null || limits === null || !Array.isArray(value.scheme_elements)) return null;
+  const elements: WebsiteSchemeElementOption[] = [];
+  for (const entry of value.scheme_elements) {
+    if (!isRecord(entry)) return null;
+    const element = str(entry.value);
+    const tab = str(entry.tab);
+    const label = str(entry.label);
+    if (element === null || element.length === 0 || tab === null || label === null) return null;
+    if (!Array.isArray(entry.fields) || !Array.isArray(entry.selectors)) return null;
+    const fields: WebsiteElementField[] = [];
+    for (const field of entry.fields) {
+      if (typeof field !== "string" || !(WEBSITE_ELEMENT_FIELDS as readonly string[]).includes(field)) return null;
+      fields.push(field as WebsiteElementField);
+    }
+    const selectors = parseStringList(entry.selectors);
+    if (selectors === null || selectors.length === 0) return null;
+    elements.push(Object.freeze({ value: element, tab, label, fields: Object.freeze(fields), selectors }));
+  }
+  if (elements.length === 0) return null;
+  return { scheme_tabs: tabs, scheme_elements: Object.freeze(elements), element_limits: limits };
+}
+
+function parseElementLimits(value: unknown): WebsiteElementLimits | null {
+  if (!isRecord(value)) return null;
+  const keys = ["size_min", "size_max", "x_min", "x_max", "y_min", "y_max"] as const;
+  const limits: Record<string, number> = {};
+  for (const key of keys) {
+    const parsed = num(value[key]);
+    if (parsed === null) return null;
+    limits[key] = parsed;
+  }
+  return Object.freeze(limits) as unknown as WebsiteElementLimits;
+}
+
 function parseListing(value: unknown): WebsiteListing | null {
   if (!isRecord(value)) return null;
   const contract = str(value.contract_version);
@@ -695,6 +959,8 @@ function parseListing(value: unknown): WebsiteListing | null {
   if (graphics === null) return null;
   const reports = parseReports(value.reports);
   if (reports === null) return null;
+  const vocabulary = parseElementVocabulary(value);
+  if (vocabulary === null) return null;
   if (privilege === null || topics === null || fonts === null || limits === null) return null;
   if (!Array.isArray(value.websites) || !Array.isArray(value.schemes)) return null;
   const websites: WebsiteSummary[] = [];
@@ -717,6 +983,7 @@ function parseListing(value: unknown): WebsiteListing | null {
     topics,
     fonts,
     limits,
+    ...(vocabulary === undefined ? {} : vocabulary),
     ...(graphics === undefined ? {} : { graphics }),
     ...(reports === undefined ? {} : { reports }),
   };

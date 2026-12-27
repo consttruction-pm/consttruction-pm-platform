@@ -4,8 +4,8 @@ Namespace: ``/api/projects/<id>/p6/project-websites[…]``.
 
 | Method | Path | Meaning |
 | --- | --- | --- |
-| GET | ``/p6/project-websites`` | the project's published sites plus the vocabulary (topics, schemes, fonts) |
-| GET | ``/p6/project-websites/catalogue`` | the vocabulary alone: topics, fonts, schemes, limits, owning privilege |
+| GET | ``/p6/project-websites`` | the project's published sites plus the vocabulary (topics, schemes, fonts, and the Web Site Display Properties element inventory the Edit Scheme section edits) |
+| GET | ``/p6/project-websites/catalogue`` | the vocabulary alone: topics, fonts, schemes, limits, element tabs/inventory/limits, owning privilege |
 | GET | ``/p6/project-websites/graphics`` | the activity and tracking layouts the Graphics tab may assign (Help printed p. 3 of 5, printed p. 85 of 187) |
 | GET | ``/p6/project-websites/reports`` | the reports the Reports tab may assign, each with its latest stored run (Help printed p. 3 of 5 step 10, printed p. 129 of 187) |
 | GET | ``/p6/project-websites/schemes`` | the tenant's schemes (Help printed p.1 of 5: the site templates) |
@@ -228,6 +228,12 @@ class ProjectWebsiteHttpRoutes:
                     "privilege": catalogue["privilege"],
                     "graphics_families": catalogue["graphics_families"],
                     "report_subjects": catalogue["report_subjects"],
+                    # The Web Site Display Properties dialog is the same window's Edit Scheme section, so the
+                    # element inventory and the two tabs it is filed under ride the listing too rather than
+                    # costing the browser a second round trip for a dialog the operator has already opened.
+                    "scheme_tabs": catalogue["scheme_tabs"],
+                    "scheme_elements": catalogue["scheme_elements"],
+                    "element_limits": catalogue["element_limits"],
                 }
             )
             if context is not None:

@@ -2033,6 +2033,35 @@ def _initialize_website_report_columns(connection: Any) -> None:
         connection.execute(f"ALTER TABLE p6_project_website ADD COLUMN {column} {default}")
 
 
+def _initialize_website_scheme_elements(connection: Any) -> None:
+    """Give the stored scheme the per-element settings of the Web Site Display Properties dialog.
+
+    G57535-02 ch. 10 "Customize a Project Website" walks the operator through editing one element at a
+    time and keeping the result ("Click Save As to save the modified scheme. Use the existing scheme name
+    to replace the old scheme with the modified one", printed p.4 of 5, :22906-22908), and ch. 14 printed
+    p.167 of 187 (:36582-36589) and printed p.97 of 187 (:33041-33049) print the fields per element. An
+    edit that survives Save As but not a reload is not a saved scheme, so the settings live beside the
+    splash text and colours the Save As path already stores. One TEXT column holding the element map,
+    additive and idempotent in the shape step 72 established: read ``information_schema.columns`` and skip
+    what exists, because a fresh deployment builds the table from ``_SCHEME_DDL`` - which already carries
+    it - and an ALTER that raises inside the caller's transaction would abort the rest of the bootstrap. A
+    row written before this step loads with no element styles, which is exactly what it meant then.
+    """
+
+    columns = {
+        str(row[0])
+        for row in connection.execute(
+            "SELECT column_name FROM information_schema.columns "
+            "WHERE table_schema = current_schema() AND table_name = 'p6_project_website_scheme'"
+        ).fetchall()
+    }
+    if "elements_json" in columns:
+        return
+    connection.execute(
+        "ALTER TABLE p6_project_website_scheme ADD COLUMN elements_json TEXT NOT NULL DEFAULT '{}'"
+    )
+
+
 def _initialize_status_update_register(connection: Any) -> None:
     """Give a deployed database the register ``Tools > Approvals > Status Updates`` writes to.
 
@@ -2379,6 +2408,12 @@ PRODUCTION_STEPS: tuple[MigrationStep, ...] = (
         "mcp-project-selection-register",
         1,
         _initialize_mcp_project_selection,
+    ),
+    MigrationStep(
+        74,
+        "project-website-scheme-elements",
+        1,
+        _initialize_website_scheme_elements,
     ),
 )
 

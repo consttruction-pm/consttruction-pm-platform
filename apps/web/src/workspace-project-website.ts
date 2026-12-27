@@ -26,9 +26,18 @@
  *     comes from the publisher's own ``reports`` route, so a report the caller cannot list is not
  *     offered; each entry also carries whether the project has a stored run for it, because a report
  *     publishes its latest stored result rather than a freshly computed one.
+ *   - "Web Site Display Properties dialog box" (printed p.186 of 187, ``pages.txt:37550-37559``) with the
+ *     fields of its two tabs (Splash at printed p.167 of 187 ``pages.txt:36582-36589``, Main Form at printed
+ *     p.97 of 187 ``pages.txt:33041-33049``): the Item select, the sample area that answers a click, and the
+ *     eight lines the dialog prints for the selected item. The inventory, the tab each item is filed under and
+ *     the accepted ranges all come from the publisher's own listing, because the publisher is what paints the
+ *     page: an item it cannot show is never offered as a control here.
  *
- * Disclosed limits, stated on the panel instead of painted as dead controls: the per-element scheme
- * drag/drop customizer is not built; the Publish Directory is a CUBI-managed site
+ * Disclosed limits, stated on the panel instead of painted as dead controls: Help's Location line is
+ * "Specify the location of a graphical element to add to the splash page" (printed p.167 of 187,
+ * `pages.txt:36584`), which is the vendor's drag-and-drop canvas; this panel keeps Help's eight lines and
+ * applies them to the item's own box, so a Location offsets that box instead of adding a graphic to a
+ * canvas the published page does not have. The Publish Directory is a CUBI-managed site
  * name retrieved from this
  * workspace's own route, not an external web server folder.
  */
@@ -37,6 +46,8 @@ import {
   PROJECT_WEBSITE_API_VERSION,
   WEBSITE_BLANK_DRAFT,
   WEBSITE_DEFAULT_SCHEME_DRAFT,
+  WEBSITE_ELEMENT_FIELDS,
+  blankWebsiteElementDraft,
   effectiveWebsiteTopics,
   deleteProjectWebsite,
   deleteProjectWebsiteScheme,
@@ -45,18 +56,23 @@ import {
   saveProjectWebsiteScheme,
   updateProjectWebsite,
   websiteDirectoryProblem,
+  websiteElementDraft,
   websiteFileUrl,
   graphicsSelection,
   websiteRefusalText,
 } from "./project-website-api.js";
 import type {
   WebsiteDraft,
+  WebsiteElementDraft,
+  WebsiteElementField,
+  WebsiteElementLimits,
   WebsiteGraphics,
   WebsiteListing,
   WebsiteReportOption,
   WebsiteReports,
   WebsiteScheme,
   WebsiteSchemeDraft,
+  WebsiteSchemeElementOption,
   WebsiteSummary,
   WebsiteTopicOption,
 } from "./project-website-api.js";
@@ -100,6 +116,13 @@ type State = {
   fonts: readonly string[];
   graphics: WebsiteGraphics | null;
   reports: WebsiteReports | null;
+  /** The two tabs Help files the dialog under, as the publisher's listing named them. */
+  schemeTabs: readonly { value: string; label: string }[];
+  /** Every Item the dialog can name. Empty until a read answers the inventory. */
+  schemeElements: readonly WebsiteSchemeElementOption[];
+  elementLimits: WebsiteElementLimits | null;
+  /** Which Item the eight lines currently describe. */
+  selectedElement: string;
   draft: WebsiteDraft;
   schemeDraft: WebsiteSchemeDraft;
   editing: Editing | null;
@@ -122,6 +145,63 @@ function schemeDraftOf(scheme: WebsiteScheme | undefined): WebsiteSchemeDraft {
     accent_color: scheme.accent_color,
     background_color: scheme.background_color,
     font_family: scheme.font_family,
+    // Carried element for element, not only the one on screen: a scheme holds the whole dialog's settings, so
+    // loading one into the panel and saving it again must not quietly blank an item the operator never opened.
+    elements: Object.freeze(
+      Object.fromEntries(
+        Object.entries(scheme.elements ?? {}).map(([element, style]) => [
+          element,
+          websiteElementDraft(style),
+        ]),
+      ),
+    ),
+  };
+}
+
+/** Help's own guards, applied to the sample only: the dialog prints eight lines, the server validates them,
+ * and a preview that pasted raw input into a style attribute would be a page the product never publishes. */
+const ELEMENT_COLOUR = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
+const ELEMENT_INT = /^-?\d{1,5}$/;
+const ELEMENT_FAMILIES: Readonly<Record<string, string>> = Object.freeze({
+  sans: "system-ui, sans-serif",
+  serif: "Georgia, serif",
+  monospace: "ui-monospace, monospace",
+});
+
+function sampleColour(value: string): string | null {
+  return ELEMENT_COLOUR.test(value.trim()) ? value.trim() : null;
+}
+
+function sampleNumber(value: string, min: number, max: number): number | null {
+  const text = value.trim();
+  if (!ELEMENT_INT.test(text)) return null;
+  const parsed = Number(text);
+  return parsed >= min && parsed <= max ? parsed : null;
+}
+
+/** The element the eight lines describe. A selection a newer read no longer offers falls back to the first
+ * item the server does offer rather than painting an empty dialog. */
+function paintedElement(state: State): string {
+  return state.schemeElements.some((element) => element.value === state.selectedElement)
+    ? state.selectedElement
+    : state.schemeElements[0]?.value ?? "";
+}
+
+/** One element's eight lines as the panel holds them. A stored draft may omit a line the operator never
+ * typed, which reads back as blank — the same answer the server gives for a line it stores as null. */
+function elementStyleOf(state: State, element: string): WebsiteElementDraft {
+  const stored = state.schemeDraft.elements[element];
+  const blank = blankWebsiteElementDraft();
+  if (stored === undefined) return blank;
+  return {
+    color: stored.color ?? blank.color,
+    format_color: stored.format_color ?? blank.format_color,
+    x: stored.x ?? blank.x,
+    y: stored.y ?? blank.y,
+    font: stored.font ?? blank.font,
+    size: stored.size ?? blank.size,
+    bold: stored.bold ?? blank.bold,
+    italic: stored.italic ?? blank.italic,
   };
 }
 
@@ -215,12 +295,170 @@ export function projectWebsiteMarkup(state: State, options: ProjectWebsitePageOp
       )
       .join(" ");
   };
-  const fontOptions = state.fonts
-    .map(
-      (font) =>
-        `<option value="${esc(font)}"${font === schemeDraft.font_family ? " selected" : ""}>${esc(font)}</option>`,
-    )
-    .join("");
+  const fontOptionsFor = (chosen: string): string =>
+    state.fonts
+      .map(
+        (font) =>
+          `<option value="${esc(font)}"${font === chosen ? " selected" : ""}>${esc(font)}</option>`,
+      )
+      .join("");
+  const fontOptions = fontOptionsFor(schemeDraft.font_family);
+
+  // The dialog's element half, Help's order: Item, then the eight lines of the selected item, then the
+  // sample area that Help says answers a click ("Item: Select the item you want to customize, or click the
+  // item in the sample area", printed p.167 of 187 ``pages.txt:36582``).
+  const elementPanel = (): string => {
+    if (state.schemeElements.length === 0) {
+      return `<fieldset data-pw-elements data-state="absent">
+        <legend>${esc(say(locale, "Display Properties", "ویژگی‌های نمایش"))}</legend>
+        <p class="cp-register-notice" data-pw-elements-unavailable>${esc(
+          say(
+            locale,
+            "This publisher does not answer the element inventory, so per-element settings cannot be edited from here.",
+            "این سامانهٔ انتشار فهرست عناصر را پاسخ نمی‌دهد؛ تنظیمات عنصربه‌عنصر از اینجا ویرایش‌شدنی نیست.",
+          ),
+        )}</p>
+      </fieldset>`;
+    }
+    const selected = paintedElement(state);
+    const style = elementStyleOf(state, selected);
+    const limits = state.elementLimits;
+    const sizeRange = limits === null ? "" : `${limits.size_min}–${limits.size_max}`;
+    const offsetRange =
+      limits === null ? "" : `${limits.x_min}–${limits.x_max} / ${limits.y_min}–${limits.y_max}`;
+    const selectedEntry = state.schemeElements.find((element) => element.value === selected);
+    const sampleRows = state.schemeElements.filter((element) => element.tab === selectedEntry?.tab);
+    const optionFor = (element: WebsiteSchemeElementOption): string =>
+      `<option value="${esc(element.value)}"${element.value === selected ? " selected" : ""}>${esc(
+        element.label,
+      )}</option>`;
+    const seen = new Set<string>();
+    const groups: string[] = [];
+    for (const tab of state.schemeTabs) {
+      const rows = state.schemeElements.filter((element) => element.tab === tab.value);
+      rows.forEach((element) => seen.add(element.value));
+      if (rows.length === 0) continue;
+      groups.push(
+        `<optgroup label="${esc(tab.label)}">${rows.map(optionFor).join("")}</optgroup>`,
+      );
+    }
+    const rest = state.schemeElements.filter((element) => !seen.has(element.value));
+    if (rest.length > 0) {
+      groups.push(
+        `<optgroup label="${esc(say(locale, "Other", "دیگر"))}">${rest.map(optionFor).join(
+          "",
+        )}</optgroup>`,
+      );
+    }
+    const sampleStyle = (element: WebsiteSchemeElementOption): string => {
+      const row = elementStyleOf(state, element.value);
+      const colour =
+        sampleColour(row.format_color) ??
+        sampleColour(row.color) ??
+        sampleColour(schemeDraft.accent_color) ??
+        "#1f5f8b";
+      const parts = [
+        `color:${colour}`,
+        `font-family:${
+          ELEMENT_FAMILIES[row.font.trim()] ?? ELEMENT_FAMILIES[schemeDraft.font_family] ?? "system-ui, sans-serif"
+        }`,
+      ];
+      const size = sampleNumber(row.size, limits?.size_min ?? Number.MIN_SAFE_INTEGER, limits?.size_max ?? Number.MAX_SAFE_INTEGER);
+      if (size !== null) parts.push(`font-size:${size}px`);
+      if (row.bold) parts.push("font-weight:700");
+      if (row.italic) parts.push("font-style:italic");
+      const x = sampleNumber(row.x, limits?.x_min ?? Number.MIN_SAFE_INTEGER, limits?.x_max ?? Number.MAX_SAFE_INTEGER);
+      const y = sampleNumber(row.y, limits?.y_min ?? Number.MIN_SAFE_INTEGER, limits?.y_max ?? Number.MAX_SAFE_INTEGER);
+      if (x !== null || y !== null) {
+        parts.push("position:relative", `left:${x ?? 0}px`, `top:${y ?? 0}px`);
+      }
+      return parts.join(";");
+    };
+    const textLine = (field: WebsiteElementField, label: string, hint: string, value: string): string =>
+      `<label data-pw-element-line="${field}">${esc(label)}${
+        hint.length === 0 ? "" : ` <span class="cp-register-notice">(${esc(hint)})</span>`
+      }<input type="text" data-pw-element-field="${esc(
+        field,
+      )}" value="${esc(value)}"${disabledAttr}/></label>`;
+    const flagLine = (field: "bold" | "italic", label: string, hint: string, checked: boolean | null): string =>
+      `<label data-pw-element-line="${field}"><input type="checkbox" data-pw-element-field="${esc(
+        field,
+      )}"${checked === true ? " checked" : ""}${disabledAttr}/> ${esc(label)} <span class="cp-register-notice">(${esc(
+        hint,
+      )})</span></label>`;
+    return `<fieldset data-pw-elements data-state="ready" data-pw-selected-element="${esc(selected)}">
+        <legend>${esc(say(locale, "Display Properties", "ویژگی‌های نمایش"))}</legend>
+        <label data-pw-element-line="item">${esc(say(locale, "Item", "عنصر"))}
+          <select data-pw-element-item${disabledAttr}>${groups.join("")}</select></label>
+        <p class="cp-register-notice" data-pw-element-limits>${esc(
+          say(
+            locale,
+            `The publisher accepts Size ${sizeRange || "?"} and Location X/Y ${offsetRange || "?"}. A line left blank keeps the scheme's own value.`,
+            `این سامانه Size در بازهٔ ${sizeRange || "?"} و Location ایکس/وای ${offsetRange || "?"} را می‌پذیرد. خطِ خالی همان مقدار طرح را نگه می‌دارد.`,
+          ),
+        )}</p>
+        <div data-pw-element-fields>
+          ${textLine(
+            "color",
+            say(locale, "Color", "رنگ"),
+            say(locale, "for the selected item", "برای عنصر انتخابی"),
+            style.color,
+          )}
+          <span data-pw-element-line="location">${esc(say(locale, "Location", "موقعیت"))}
+            <label>X<input type="text" data-pw-element-field="x" value="${esc(style.x)}"${disabledAttr}/></label>
+            <label>Y<input type="text" data-pw-element-field="y" value="${esc(style.y)}"${disabledAttr}/></label>
+          </span>
+          <label data-pw-element-line="font">${esc(say(locale, "Font", "قلم"))}
+            <select data-pw-element-field="font"${disabledAttr}>${fontOptionsFor(style.font)}</select></label>
+          ${textLine(
+            "size",
+            say(locale, "Size", "اندازه"),
+            say(locale, "for the selected item", "برای عنصر انتخابی"),
+            style.size,
+          )}
+          ${textLine(
+            "format_color",
+            say(locale, "Color", "رنگ"),
+            say(locale, "format the selected item", "قالب‌بندی عنصر انتخابی"),
+            style.format_color,
+          )}
+          ${flagLine(
+            "bold",
+            say(locale, "B", "پررنگ"),
+            say(locale, "bold", "پررنگ"),
+            style.bold,
+          )}
+          ${flagLine(
+            "italic",
+            say(locale, "I", "کج"),
+            say(locale, "italic", "کج"),
+            style.italic,
+          )}
+        </div>
+        <p class="cp-register-notice" data-pw-element-rule>${esc(
+          say(
+            locale,
+            "Help prints the two Color lines in this order, Color then Color, on both tabs; Location moves the item's own box, it does not add a graphic to a canvas.",
+            "راهنما دو خط Color را به همین ترتیب در هر دو زبانه چاپ می‌کند؛ Location جعبهٔ خودِ عنصر را جابه‌جا می‌کند و شکل تازه‌ای به بوم افزوده نیست.",
+          ),
+        )}</p>
+        <div class="cp-website-sample" data-pw-sample data-tab="${esc(selectedEntry?.tab ?? "")}">
+          <p class="cp-register-notice">${esc(
+            say(locale, "Sample area — click an item to edit it.", "ناحیهٔ نمونه — برای ویرایش روی یک عنصر کلیک کنید."),
+          )}</p>
+          ${sampleRows
+            .map(
+              (element) =>
+                `<button type="button" class="cp-website-sample-item${
+                  element.value === selected ? " is-selected" : ""
+                }"${disabledAttr} data-pw-sample-item="${esc(element.value)}" style="${esc(
+                  sampleStyle(element),
+                )}">${esc(element.label)}</button>`,
+            )
+            .join("")}
+        </div>
+      </fieldset>`;
+  };
 
   const disabledAttr = !canPublish || state.busy ? " disabled" : "";
   const editNote = editing
@@ -339,8 +577,8 @@ export function projectWebsiteMarkup(state: State, options: ProjectWebsitePageOp
     <p class="cp-register-notice" data-pw-divergence>${esc(
       say(
         locale,
-        "Published sites are static HTML snapshots stored by this workspace and opened from their own link. The Graphics tab publishes the assigned activity and tracking layouts as report pages and the Reports tab publishes the assigned reports with their latest stored run; per-element scheme editing is not built in this version.",
-        "وب‌سایت‌های منتشرشده عکس‌های فوری HTML ایستا هستند که در همین محیط نگه‌داری و از پیوند خودشان باز می‌شوند. زبانهٔ Graphics چیدمان‌های فعالیت و رهگیریِ انتخاب‌شده و زبانهٔ Reports گزارش‌های انتخاب‌شده با آخرین اجرای ذخیره‌شده را منتشر می‌کند؛ ویرایش عنصربه‌عنصرِ طرح در این نسخه ساخته نشده است.",
+        "Published sites are static HTML snapshots stored by this workspace and opened from their own link. The Graphics tab publishes the assigned activity and tracking layouts as report pages and the Reports tab publishes the assigned reports with their latest stored run; the Display Properties section edits a scheme element by element, and its Location moves that element's own box rather than dropping a graphic onto a canvas.",
+        "وب‌سایت‌های منتشرشده عکس‌های فوری HTML ایستا هستند که در همین محیط نگه‌داری و از پیوند خودشان باز می‌شوند. زبانهٔ Graphics چیدمان‌های فعالیت و رهگیریِ انتخاب‌شده و زبانهٔ Reports گزارش‌های انتخاب‌شده با آخرین اجرای ذخیره‌شده را منتشر می‌کند؛ بخش Display Properties هر عنصر طرح را جدا ویرایش می‌کند و Location همان جعبهٔ عنصر را جابه‌جا می‌کند، نه اینکه شکلی روی بوم رها کند.",
       ),
     )}</p>
     <section data-pw-form>
@@ -435,6 +673,7 @@ export function projectWebsiteMarkup(state: State, options: ProjectWebsitePageOp
         <input type="text" data-pw-scheme-field="background_color" value="${esc(schemeDraft.background_color)}"${disabledAttr}/></label>
       <label>${esc(say(locale, "Font", "قلم"))}
         <select data-pw-scheme-field="font_family"${disabledAttr}>${fontOptions}</select></label>
+      ${elementPanel()}
       <div class="cp-dialog-buttons">
         ${actionButton("save-scheme", say(locale, "Save Scheme", "ذخیرهٔ طرح"), !canPublish || state.busy)}
       </div>
@@ -474,6 +713,10 @@ export function mountWorkspaceProjectWebsitePage(
     fonts: [],
     graphics: null,
     reports: null,
+    schemeTabs: [],
+    schemeElements: [],
+    elementLimits: null,
+    selectedElement: "",
     draft: { ...WEBSITE_BLANK_DRAFT, topics: Object.freeze(["general"]) },
     schemeDraft: { ...WEBSITE_DEFAULT_SCHEME_DRAFT },
     editing: null,
@@ -491,10 +734,20 @@ export function mountWorkspaceProjectWebsitePage(
     state.fonts = listing.fonts;
     state.graphics = listing.graphics ?? null;
     state.reports = listing.reports ?? null;
+    state.schemeTabs = listing.scheme_tabs ?? [];
+    state.schemeElements = listing.scheme_elements ?? [];
+    state.elementLimits = listing.element_limits ?? null;
+    if (!state.schemeElements.some((element) => element.value === state.selectedElement)) {
+      state.selectedElement = state.schemeElements[0]?.value ?? "";
+    }
     const defaultScheme = listing.schemes.find((scheme) => scheme.scheme_id === "default") ?? listing.schemes[0];
     if (!listing.schemes.some((scheme) => scheme.scheme_id === state.draft.scheme_id)) {
       state.draft = { ...state.draft, scheme_id: defaultScheme?.scheme_id ?? "default" };
     }
+    // Help opens the dialog on the named scheme with that scheme's own settings showing ("Scheme: Lists the
+    // project Web site schemes you defined", printed p.186 of 187), so the first read seeds the editor from
+    // the server rather than from a blank draft. A later refresh keeps whatever the operator has typed.
+    if (!state.loaded) state.schemeDraft = schemeDraftOf(defaultScheme);
     state.loaded = true;
     state.error = null;
   };
@@ -734,6 +987,16 @@ export function mountWorkspaceProjectWebsitePage(
       }
       return;
     }
+    const sampleItem = target.closest<HTMLElement>("[data-pw-sample-item]")?.dataset.pwSampleItem;
+    if (sampleItem !== undefined) {
+      // Help's second way to choose the Item: "or click the item in the sample area". Only an item the
+      // publisher offered is selectable; the sample never holds a control the server would refuse.
+      if (!state.schemeElements.some((element) => element.value === sampleItem)) return;
+      state.selectedElement = sampleItem;
+      state.notice = null;
+      render();
+      return;
+    }
     const deleteSchemeId = target.closest<HTMLElement>("[data-pw-delete-scheme]")?.dataset.pwDeleteScheme;
     if (deleteSchemeId !== undefined) {
       void deleteScheme(deleteSchemeId);
@@ -820,6 +1083,30 @@ export function mountWorkspaceProjectWebsitePage(
           report_ids: include ? state.draft.report_ids : Object.freeze([]),
         };
       }
+      render();
+      return;
+    }
+    if (dataset.pwElementItem !== undefined) {
+      const item = String(target.value ?? "");
+      if (state.schemeElements.some((element) => element.value === item)) {
+        state.selectedElement = item;
+        render();
+      }
+      return;
+    }
+    const elementField = dataset.pwElementField as WebsiteElementField | undefined;
+    if (elementField !== undefined) {
+      if (!WEBSITE_ELEMENT_FIELDS.includes(elementField)) return;
+      const element = paintedElement(state);
+      if (element.length === 0) return;
+      const current = elementStyleOf(state, element);
+      const next: WebsiteElementDraft = { ...current };
+      if (elementField === "bold" || elementField === "italic") next[elementField] = Boolean(target.checked);
+      else next[elementField] = String(target.value ?? "");
+      state.schemeDraft = {
+        ...state.schemeDraft,
+        elements: Object.freeze({ ...state.schemeDraft.elements, [element]: next }),
+      };
       render();
       return;
     }
