@@ -54,7 +54,16 @@ const EXPECT = {
     // 0 fail, committed under docs/workspace/evidence/edit-replace-v26-ci-51322411837/, re-graded by
     // ci-witness-verdict.mjs. The hold discharges and K037 leaves the blocked set; the recount below is what the
     // tool measures, so this line moves only with a witnessed row.
-    statuses: { VERIFIED: 97, BLOCKED: 10, "DOCUMENTED DIVERGENCE": 29 },
+    // KB-03 moves one row across the line and no other: ENG-KEY-K136 (Help's Online Help, Ctrl+Alt+F1) leaves
+    // DOCUMENTED DIVERGENCE because the sentence it carried - "CUBI's Help surface is the product's own
+    // documentation page" - describes the menu that 9fd321013 (#2271, ADM-004b) superseded. The shipped shell
+    // has the row (apps/web/src/workspace-desktop-shell.ts:2256-2263 with accessKey "o" at :1239 and
+    // shortcut.online-help at :2643), the chord table pins it (workspace-desktop-shell.test.ts:1959-1969), and
+    // the re-staged stage44 probe on gitHead 45d2c2b05 measured the press opening the Oracle topic page for the
+    // active window beside the /documentation/ tab that Ctrl+F1 had just opened. The blocked set does not move:
+    // K130 stays BLOCKED, and KB-03 re-earned its text rather than its verdict - the row is blocked on the
+    // absent spelling surface, which a fresh dump cannot supply.
+    statuses: { VERIFIED: 98, BLOCKED: 10, "DOCUMENTED DIVERGENCE": 28 },
     blocked: ["ENG-KEY-K005", "ENG-KEY-K014", "ENG-KEY-K023", "ENG-KEY-K033", "ENG-KEY-K104",
       "ENG-KEY-K105", "ENG-KEY-K106", "ENG-KEY-K107", "ENG-KEY-K119", "ENG-KEY-K130"],
   },

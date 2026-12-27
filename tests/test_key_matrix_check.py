@@ -572,4 +572,8 @@ def test_a_row_held_for_a_witness_is_held_by_the_tool_and_the_artefact(tmp_path)
     statuses: dict[str, int] = {}
     for row in regen.values():
         statuses[row["status"]] = statuses.get(row["status"], 0) + 1
-    assert statuses == {"VERIFIED": 97, "BLOCKED": 10, "DOCUMENTED DIVERGENCE": 29}, statuses
+    # KB-03 moves one row and no other: ENG-KEY-K136 (Help's Online Help, Ctrl+Alt+F1) left DOCUMENTED
+    # DIVERGENCE for VERIFIED because #2271 shipped the row with its access key, chord and route, and the
+    # re-staged stage44 probe on gitHead 45d2c2b05 measured the press opening the vendor topic page beside
+    # the /documentation/ tab Ctrl+F1 had opened. Same figure as line5-closure-census.mjs pins.
+    assert statuses == {"VERIFIED": 98, "BLOCKED": 10, "DOCUMENTED DIVERGENCE": 28}, statuses
