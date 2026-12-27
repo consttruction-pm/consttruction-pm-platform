@@ -37,6 +37,18 @@ const consoleErrors = [];
 const apiFailures = [];
 const scenarios = [];
 const screenshots = [];
+const catalogueSettles = [];
+const menuCloses = [];
+const probeCatalogue = `(() => {
+  const selector = document.querySelector("[data-layout-selector]");
+  const menu = selector?.querySelector("[data-layout-menu]");
+  return {
+    options: selector?.querySelectorAll("[data-layout-option]").length ?? 0,
+    menuHidden: Boolean(menu?.hidden),
+    menuInDom: Boolean(menu),
+  };
+})()`;
+const menuPresses = [];
 
 function log(message) {
   process.stdout.write(`${message}\n`);
@@ -214,30 +226,98 @@ const gridState = `(() => {
 })()`;
 
 async function openSelector(page) {
-  const opened = await page.evaluate(`(() => {
+  const startedAt = Date.now();
+  const isOpen = `(() => {
+    const menu = document.querySelector("[data-layout-menu]");
+    return Boolean(menu && !menu.hidden);
+  })()`;
+  const press = `(() => {
     const selector = document.querySelector("[data-layout-selector]");
     const trigger = selector?.querySelector("[data-layout-trigger]");
     if (!trigger) return false;
     if (selector.querySelector("[data-layout-menu]")?.hidden) trigger.click();
     return true;
-  })()`);
-  assert(opened, "layout selector trigger is missing");
-  await page.waitFor(`(() => {
+  })()`;
+  assert(await page.evaluate(press), "layout selector trigger is missing");
+  let presses = 1;
+  let late = null;
+  // The shell rebuilds the bar on a reload, so a press can land before its delegated listener exists.
+  // Re-press once under a short probe budget, then give the same predicate the explicit full budget and
+  // record what the document actually held - a red that names a measured number is bookable, a bare
+  // WAIT_TIMEOUT is not. The predicate itself is unchanged, so a door that never opens still reads red.
+  try {
+    await page.waitFor(isOpen, "layout menu open", 8000);
+  } catch (error) {
+    presses += 1;
+    await page.evaluate(press);
+    try {
+      await page.waitFor(isOpen, "layout menu open", 60000);
+    } catch (second) {
+      late = second;
+    }
+  }
+  const seen = await page.evaluate(`(() => {
     const menu = document.querySelector("[data-layout-menu]");
-    return Boolean(menu && !menu.hidden);
-  })()`, "layout menu open");
+    return { open: Boolean(menu && !menu.hidden), inDom: Boolean(menu), hidden: menu?.hidden ?? null };
+  })()`);
+  const ms = Date.now() - startedAt;
+  menuPresses.push({ at: new Date().toISOString(), ms, presses, open: seen.open, inDom: seen.inDom, hidden: seen.hidden });
+  log(`  menu open=${seen.open} after ${presses} press(es) in ${ms} ms (inDom=${seen.inDom}, hidden=${seen.hidden})`);
+  if (late) throw late;
   await promiseSleep(400);
 }
 
 /** The open menu reloads its catalogue once, so wait for either state. */
-async function waitForCatalogue(page) {
+// Every scenario ends by clicking the trigger to shut the menu, and the next scenario opens it again. A
+// fixed sleep lets a slow close land *after* that next press, so the press is skipped (the menu still
+// reads open) and the catalogue wait then spends its whole budget on a menu the product has just hidden.
+// Waiting on the product's own closed state costs nothing the test claimed and turns that ordering
+// artifact into a measured number.
+async function closeMenu(page) {
+  const startedAt = Date.now();
+  await page.evaluate(`document.querySelector("[data-layout-trigger]")?.click()`);
   await page.waitFor(`(() => {
+    const menu = document.querySelector("[data-layout-menu]");
+    return !menu || menu.hidden;
+  })()`, "layout menu closed", 60000);
+  const ms = Date.now() - startedAt;
+  menuCloses.push({ at: new Date().toISOString(), ms });
+  log(`  menu closed in ${ms} ms`);
+}
+
+async function waitForCatalogue(page) {
+  const startedAt = Date.now();
+  let late = null;
+  try {
+    await page.waitFor(`(() => {
     const selector = document.querySelector("[data-layout-selector]");
     if (!selector) return false;
     const options = selector.querySelectorAll("[data-layout-option]").length;
     const text = selector.querySelector(".cp-layout-menu")?.textContent ?? "";
     return options > 0 || text.includes("No stored layout") || text.includes("could not be read") || text.includes("چیدمانی ذخیره");
-  })()`, "layout catalogue");
+      })()`, "layout catalogue", 60000);
+  } catch (error) {
+    late = error;
+  }
+  const ms = Date.now() - startedAt;
+  const seen = await page.evaluate(probeCatalogue);
+  if (late) {
+    // A budget that expires still has to say what the document held and when it changed: re-probe the
+    // same predicate past the deadline so the red names the latency the product actually cost, which is
+    // the only number that can tell a slow repaint from a menu that never fills. The wait's own error is
+    // rethrown unchanged, so nothing here can turn a red green.
+    let afterMs = null;
+    const deadline = Date.now() + 30000;
+    while (afterMs === null && Date.now() < deadline) {
+      await sleep(1000);
+      if ((await page.evaluate(probeCatalogue)).options > 0) afterMs = Date.now() - startedAt;
+    }
+    catalogueSettles.push({ at: new Date().toISOString(), ms, settled: false, afterMs, options: seen.options, menuHidden: seen.menuHidden, menuInDom: seen.menuInDom });
+    log(`  catalogue NOT settled in ${ms} ms (${seen.options} options, menuHidden=${seen.menuHidden}, menuInDom=${seen.menuInDom}); options returned at ${afterMs ?? "beyond +" + String(30000) + " ms"}`);
+    throw late;
+  }
+  catalogueSettles.push({ at: new Date().toISOString(), ms, settled: true, options: seen.options, menuHidden: seen.menuHidden });
+  log(`  catalogue settle ${ms} ms (${seen.options} options, menuHidden=${seen.menuHidden})`);
   await promiseSleep(300);
 }
 
@@ -378,6 +458,9 @@ async function main() {
 
   const report = {
     contract: "cubi-layout-selector-v26.v1",
+    catalogueSettles,
+    menuCloses,
+    menuPresses,
     baseUrl,
     gitHead: gitHead(),
     testedCodeSha,
@@ -448,8 +531,7 @@ async function main() {
       const saveAs = state.actions.find((entry) => entry.action === "save-as");
       assert(saveAs && !saveAs.disabled, "Save As should be enabled for the planner role");
       await capture(page, "02-layout-catalogue");
-      await page.evaluate(`document.querySelector("[data-layout-trigger]")?.click()`);
-      await sleep(300);
+      await closeMenu(page);
       return { options: state.options, saveAs: saveAs.title };
     });
 
@@ -486,8 +568,7 @@ async function main() {
       assert(menu.options.length === 2, `catalogue shows ${menu.options.length} options after Save As`);
       assert(menu.options.some((entry) => entry.scope === "user" && entry.name === "Field team view"), "saved layout is missing from the menu");
       await capture(page, "03-saved-user-layout");
-      await page.evaluate(`document.querySelector("[data-layout-trigger]")?.click()`);
-      await sleep(300);
+      await closeMenu(page);
       return { revision: userLayout.revision, name: userLayout.metadata.layoutName, columns: userLayout.columns.filter((column) => column.visible).length };
     });
 
@@ -602,8 +683,7 @@ async function main() {
       const nseMenu = await page.evaluate(gridState);
       assert(nseMenu.options.length === 1 && nseMenu.options[0].scope === "project", `second project catalogue is ${JSON.stringify(nseMenu.options)}`);
       await capture(page, "07-second-project");
-      await page.evaluate(`document.querySelector("[data-layout-trigger]")?.click()`);
-      await sleep(300);
+      await closeMenu(page);
 
       await openProject(page, "preview-rps-01");
       await openSchedule(page);
@@ -619,8 +699,7 @@ async function main() {
       await waitForCatalogue(page);
       const backMenu = await page.evaluate(gridState);
       assert(backMenu.options.length === 2, `returning catalogue is ${JSON.stringify(backMenu.options)}`);
-      await page.evaluate(`document.querySelector("[data-layout-trigger]")?.click()`);
-      await sleep(300);
+      await closeMenu(page);
       return { projectBefore: projectBefore.triggerName, nse: nseGrid.triggerName, restored: backGrid.triggerName };
     });
 
@@ -937,8 +1016,7 @@ async function main() {
       const newAction = menu.actions.find((entry) => entry.action === "new");
       const resetAction = menu.actions.find((entry) => entry.action === "reset-default");
       assert(newAction && !newAction.disabled && resetAction && !resetAction.disabled, "Planner lost New or Reset");
-      await page.evaluate(`document.querySelector("[data-layout-trigger]")?.click()`);
-      await sleep(300);
+      await closeMenu(page);
 
       await openGroupSort(page);
       await setGroupBy(page, "none");

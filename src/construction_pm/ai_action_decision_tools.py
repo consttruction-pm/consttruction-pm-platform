@@ -53,13 +53,15 @@ from .enterprise_workbench_http import (
 DECISIONS_CONTRACT_VERSION = "cubi-enterprise-approval-decisions.v1"
 DECISION_WRITE_CONTRACT_VERSION = "cubi-ai-action-decision-write.v1"
 
-# ``record_decision`` accepts exactly these three verbs (:584). ``request_changes`` is the one the
-# archived Help corpora do not print: the timesheet and status-update procedures end in
-# "Click Approve ... or Reject" (engineering-v26 pages.txt:23198, :23308), so the third verb is a
-# declared CUBI extension carried by the served store, not a Help procedure.
+# ``record_decision`` accepts exactly these three verbs (``enterprise_workbench_http.py:584``).
+# ``request_changes`` is the one the archived Help corpora do not print: the timesheet and
+# status-update procedures end in "Click Approve ... or Reject" (engineering-v26 pages.txt:23198,
+# :23308), so the third verb is a declared CUBI extension carried by the served store, not a Help
+# procedure.
 DECISION_VERBS = ("approve", "reject", "request_changes")
 
-# The status each verb writes onto the approval row (:617), which is also the read-back proof.
+# The status each verb writes onto the approval row (``enterprise_workbench_http.py:617``), which is
+# also the read-back proof.
 DECISION_STATUS_AFTER = {
     "approve": "approved",
     "reject": "rejected",

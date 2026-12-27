@@ -55,7 +55,7 @@ class ProjectScheduleSettings:
     project_start: date | datetime
     schedule_options: ScheduleOptions
     project_leveling_priority: int
-    # Help v26 Ch.16 "Calculations tab - Project Details", printed p.13 of 79
+    # Help v26 Ch.16 "Calculations tab - Project Details", printed p.14 of 79
     # (engineering-v26 pages.txt:39727-39736): "Link Planned or Budget and At Completion for
     # not started activities: When this option is checked, Budgeted or Planned, Remaining, and
     # At Completion values are set to equal for not started activities." Every other place the
