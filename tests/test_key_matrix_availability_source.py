@@ -63,9 +63,22 @@ AVAILABILITY_PLANTS = (
     "gated_row_cite_names_the_gate_not_a_verdict",
 )
 
-#: KB-02's six chord classes plus these six: the PASS line has to count all of them, so a plant cannot be
-#: dropped from the block or added to it without one of the two test files going red.
-ALL_PLANTS = 12
+#: KB-03's six provenance classes: a dump reached by fixed path still reports the head it was taken on, an
+#: unrecorded head says so instead of borrowing this head, the relation classifier never guesses, and the
+#: prose guard refuses a `gitHead` citation that neither a read dump nor a booked CI run carries.
+PROVENANCE_PLANTS = (
+    "recorded_head_travels_into_the_dump_sentence",
+    "unrecorded_head_says_so_instead_of_borrowing_this_head",
+    "relation_classifier_never_guesses",
+    "relation_never_enters_an_artefact_sentence",
+    "fixed_path_dumps_report_their_heads",
+    "prose_head_guard_refuses_an_unsourced_sha",
+)
+
+#: KB-02's six chord classes, these six availability plants, and KB-03's six provenance plants: the PASS line
+#: has to count all of them, so a plant cannot be dropped from the block or added to it without one of the two
+#: test files going red.
+ALL_PLANTS = 18
 
 PASS_RE = re.compile(r"CONTROL PASS: all (\d+) planted chord-drift and availability classes")
 
@@ -167,14 +180,15 @@ def test_the_scanner_reads_all_three_unavailable_forms(tmp_path) -> None:
 def test_the_control_block_names_the_availability_plants(control_output) -> None:
     proc, text = control_output
     assert proc.returncode == 0, text[-2500:]
-    for name in AVAILABILITY_PLANTS:
+    for name in AVAILABILITY_PLANTS + PROVENANCE_PLANTS:
         hits = [l for l in text.splitlines() if l.startswith("CONTROL %s " % name)]
         assert len(hits) == 1, "control %s reported %d times" % (name, len(hits))
         assert hits[0].endswith("caught=true"), hits[0]
     m = PASS_RE.search(text)
     assert m, "no PASS line naming both plant families: %s" % text[-600:]
     assert int(m.group(1)) == ALL_PLANTS, (
-        "the PASS line counts %s plants, this file pins %s - KB-02's six chord classes plus these five"
+        "the PASS line counts %s plants, this file pins %s - KB-02's six chord classes, these six "
+        "availability plants and KB-03's six provenance plants"
         % (m.group(1), ALL_PLANTS))
 
 
@@ -220,12 +234,12 @@ def test_a_dead_availability_predicate_still_fails_the_control(control_output) -
 def test_no_carried_row_claims_an_unserviceable_verdict_from_the_dump() -> None:
     """What the change did to the ledger, measured rather than assumed. Four censuses, all read back out of
     the tracked matrix on this head: the rows the scan now decides for (K119, K129), the rows that state an
-    unserviceable verdict (only K119 - K129's verdict is `DIVERGENCE_BY_DECISION`), the dump-era wording
-    that survives, and the cite wording that must never appear. The dump wording survives on exactly one row,
-    ENG-KEY-K130, and it survives because that cell is carried hand prose in `key-matrix-overrides.tsv`
-    (`ENG-KEY-K130 / actual / 9a0b1017b`) - no generator change can rewrite it. That is KB-03 item 4's job,
-    and this assertion is the tripwire: when item 4 lands the list empties, and when anything else
-    reintroduces dump wording it names the row."""
+    unserviceable verdict (only K119 - K129's verdict is `DIVERGENCE_BY_DECISION`), the dump-era wording that
+    used to survive on the one carried row and no longer survives anywhere, and the cite wording that must
+    never appear. KB-02 wrote this as a tripwire for KB-03 item 4: K130's `actual` was hand prose pinned in
+    `key-matrix-overrides.tsv` (`ENG-KEY-K130 / actual / 9a0b1017b`), which no generator change could
+    rewrite. The carry is released on 45d2c2b05's re-staged dumps, so the list is now asserted empty in both
+    directions - it stays empty unless a unit pins dump wording back in."""
     rows = _rows(MATRIX_REL)
     by_id = {r["row_id"]: r for r in rows}
 
@@ -252,9 +266,15 @@ def test_no_carried_row_claims_an_unserviceable_verdict_from_the_dump() -> None:
             "row %s states an unserviceable verdict without citing the scan row and its shell line: %s"
             % (row_id, cite))
 
+    # KB-03 item 4 discharged this tripwire. The wording used to survive on exactly one row, ENG-KEY-K130,
+    # because that cell was hand prose pinned in `key-matrix-overrides.tsv` (`ENG-KEY-K130 / actual /
+    # 9a0b1017b`) - leveling's unavailability sentence pasted into a Spell Check row's actual cell by the
+    # stage-33 dump. The carry is released and the row publishes the stage44 reading on gitHead 45d2c2b05, so
+    # nothing in the register may claim a verdict it took from a dialogue dump any more; if a later unit
+    # re-pins such a cell, this list names it.
     residue = ids(lambda r: "catalogue marks it unavailable" in r.get("actual", ""))
-    assert residue == ["ENG-KEY-K130"], (
-        "the dialogue-dump wording moved without a unit owning it: %s" % residue)
+    assert not residue, (
+        "dialogue-dump wording is back in the register's actual cells, owned by no unit: %s" % residue)
 
     # Two wording rules the register has to keep. A cite may only claim a verdict where the source states one
     # (the generator's raw output does put a gated cite on ENG-KEY-K133, whose evidence cell is carried hand
