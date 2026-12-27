@@ -1,4 +1,4 @@
-"""Re-point D-731 and ADM-004p's acceptance row at the tenth walk, and measure the merges of main under it.
+"""Re-point D-731 and ADM-004p's acceptance row at the walk on the src citation repair, and measure main under it.
 
 Main keeps moving under this unit. Its head at the last booked walk (`6bc586e7e`, run 51889147029) is a measured number
 of merges behind this one, and every step of that distance is in the table below with the reason it went stale. Some
@@ -12,11 +12,21 @@ met first. `renumber_after_pub001c.py` moved this unit to D-729 blame-scoped, `r
 `renumber_after_hs029.py` to D-731; a renumber rewrites the comment text of the very files the harness reads, so each
 of them owed a dispatch too.
 
-The seventh walk (run 51942788296 on `c1818b92d`) came back green 6/6 and was never booked: this instrument died on a
+The walk before this one went stale a fourth way, and it is worth naming because no path count of main's shows it
+either: #2863 landed `src-citation-coverage.mjs`, which continues a bare `:N` from the nearest `pages.txt` anchor in
+the same comment block. Under that grammar this unit's own comment `:425-427` in `privilege_gates.py` became a
+citation of engineering-v26 page 425 - the table of contents - so the pinned unanchored set read 57 against a tree
+holding 58 and `test (3.11)` went red on a head whose browser walk had passed. `5baab11fb` names the module instead,
+which is the repair PUB-001e landed for the same shape elsewhere, and the gate reads 144 cites / 57 unanchored / grown
+0 with `tests/test_src_citation_coverage.py` at 17 passed. Naming the file is an edit inside `src/construction_pm/`,
+so the read set moved and the walk had to boot the repaired head: run 52040488286 on `5a4ebf86c` is superseded here,
+not because it was ever booked anywhere but because a further walk exists.
+
+Run 51942788296 on `c1818b92d` came back green 6/6 and was never booked: this instrument died on a
 premise of its own - it asserted that the Actions run map's `head_sha` is the sha the browser booted, when that field
 records only the ref the workflow file was read from - and the two ledger cells were reset to the last booked head
 rather than left half-written. The repair is both halves: the assert now judges the verdict plus the parent
-relationship (see the map check near the end), and the merge of main that followed made an eighth walk necessary
+relationship (see the map check near the end), and the merge of main that followed made a further dispatch necessary
 anyway, because #2857's PWRC-19 leg edited `apps/web/src/workspace-project-website.test.ts` inside the read set.
 
 So the head this booking rests on - the run named in `RUN`/`ART` above, on the sha that artifact reports - sits under a
@@ -82,9 +92,9 @@ REG = REPO / DECP                                     # the same file, as the pa
 EVID = REPO / "docs/workspace/evidence/adm004p-global-activity-codes-2026-12-26"
 MD = REPO / "docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md"
 ART = pathlib.Path(
-    r"D:/Temp/adm004p-witness-52040488286/apps/web/e2e/artifacts/adm004p-global-activity-codes-v26/witness.json"
+    r"D:/Temp/adm004p-witness-52043757548/apps/web/e2e/artifacts/adm004p-global-activity-codes-v26/witness.json"
 )
-RUN = "52040488286"                                            # the tenth dispatch, booted on the renumbered head
+RUN = "52043757548"                                            # the walk booted on the citation repair
 # Every green walk this contract has produced, oldest first, with the reason each one went stale. The paragraph the
 # instrument writes enumerates this table, so a further walk costs a row here rather than a sentence hunt. A merge of
 # main is named by its own sha, never by an ordinal: seven of them sit between the booked head and this one and the
@@ -119,6 +129,16 @@ WALKS = [
      "fix, and went stale twice over: main's #2863 and #2864 then landed commits under `src/construction_pm/` - inside "
      "the read set - and this unit's own decision id moved off the D-730 those two shared",
      "superseded by main's #2863/#2864 landings and the D-730 to D-731 renumber"),
+    ("52040488286", "5a4ebf86c", "2026-12-27T01:52:29.858Z",
+     "was green 6/6 on the renumbered head `5a4ebf86c` and went stale on a reading of this unit's own comment rather "
+     "than on one of main's: PUB-001e's new gate continues a bare `:N` from the nearest `pages.txt` anchor in the same "
+     "block, so the `:425-427` under the `codes` namespace counted as a citation of engineering-v26 pages.txt - "
+     "%(before)s unanchored against a pinned %(pinned)s, and `test (3.11)` red on that head for the first time in this "
+     "contract. Naming the module in `%(fix)s` is the repair main landed for the same shape in "
+     "`ai_action_decision_tools.py`, and "
+     "the gate now reads %(cites)s cites with %(after)s unanchored, grown none - an edit inside "
+     "`src/construction_pm/`, which is the read set",
+     "superseded by the src citation repair that turned test (3.11) green"),
 ]
 BOOKED_RUN, BOOKED_HEAD, BOOKED_STAMP = WALKS[1][:3]           # what the two cells carry until this write
 LAST_RUN, LAST_HEAD = WALKS[-1][:2]                            # the most recent superseded green walk
@@ -232,6 +252,56 @@ print("measured: %d commit(s) and %d paths separate the walked head %s from the 
       % (len(_ahead), len(after), HEAD[:9], BH[:9], len(_own), len(_land), after_ndocs, len(after) - after_ndocs,
          after[:6]))
 
+# --- the gate that read this unit's comment as a Help line ---------------------------------------------------------
+# Why the walk in the last table row went stale is a number inside another unit's tool, so both sides of it are measured
+# here instead of being carried over from the repair commit's message: the tree that walk booted, and this one. The old
+# tree comes out of `git archive` into a temp directory because the tool is given a path rather than a ref, and the
+# baseline is only ever read - this unit does not re-pin another gate's anchors.
+CITE_TOOL, CITE_BASE = REPO / TOOLS / "src-citation-coverage.mjs", REPO / TOOLS / "src-citation-anchors.json"
+CITE_OLD = pathlib.Path("D:/Temp/adm004p-cite-old-%s" % LAST_HEAD[:9])
+if not (CITE_OLD / "src").is_dir():
+    CITE_OLD.mkdir(parents=True, exist_ok=True)
+    _ex = subprocess.run("git archive --format=tar %s src | tar -x -C %s" % (LAST_HEAD, str(CITE_OLD)),
+                         cwd=str(REPO), shell=True, capture_output=True, text=True)
+    assert _ex.returncode == 0 and (CITE_OLD / "src").is_dir(), (_ex.returncode, (_ex.stderr or "")[-300:])
+
+
+def cite_judge(src_dir):
+    rc, out = sh("node", str(CITE_TOOL), "--src=%s" % str(src_dir), "--help-root=docs/reference/help",
+                 "--baseline=%s" % CITE_BASE)
+    m = re.search(r"files (\d+) carriers (\d+) cites (\d+) anchored (\d+) unanchored (\d+)", out)
+    b = re.search(r"baseline pinned (\d+) today (\d+) grown (\d+) shrunk (\d+)", out)
+    assert m and b, out[-500:]
+    return dict(files=m.group(1), carriers=m.group(2), cites=m.group(3), anchored=m.group(4), unanchored=m.group(5),
+                pinned=b.group(1), today=b.group(2), grown=b.group(3), shrunk=b.group(4), rc=rc,
+                green="GREEN" in out, news=[l.split()[-1] for l in out.split("\n") if "unanchored-new" in l])
+
+
+CITE_BEFORE, CITE_AFTER = cite_judge(CITE_OLD / "src"), cite_judge(REPO / "src")
+print("measured: the gate on the tree the superseded walk booted: %s cites, %s unanchored against a pinned %s, grown "
+      "%s, new %s" % (CITE_BEFORE["cites"], CITE_BEFORE["unanchored"], CITE_BEFORE["pinned"], CITE_BEFORE["grown"],
+                      CITE_BEFORE["news"]))
+print("measured: the same gate on this tree: %s files, %s carriers, %s cites, %s anchored, %s unanchored, grown %s, "
+      "shrunk %s, verdict %s" % (CITE_AFTER["files"], CITE_AFTER["carriers"], CITE_AFTER["cites"],
+                                 CITE_AFTER["anchored"], CITE_AFTER["unanchored"], CITE_AFTER["grown"],
+                                 CITE_AFTER["shrunk"], "GREEN" if CITE_AFTER["green"] else "RED"))
+assert CITE_BEFORE["grown"] == "1" and len(CITE_BEFORE["news"]) == 1 and "privilege_gates.py" in CITE_BEFORE["news"][0], \
+    ("the supersession this row states is not the one the gate measures", CITE_BEFORE)
+assert CITE_AFTER["green"] and CITE_AFTER["rc"] == 0 and CITE_AFTER["grown"] == "0" and CITE_AFTER["shrunk"] == "0" \
+    and CITE_AFTER["unanchored"] == CITE_AFTER["pinned"], ("the citation gate is not clean on the head this walk "
+                                                           "boots", CITE_AFTER)
+CITE_VARS = dict(before=CITE_BEFORE["unanchored"], pinned=CITE_BEFORE["pinned"], after=CITE_AFTER["unanchored"],
+                 cites=CITE_AFTER["cites"], carriers=CITE_AFTER["carriers"], files=CITE_AFTER["files"],
+                 anchored=CITE_AFTER["anchored"])
+_fix = [c for c in sh("git", "log", "--format=%H", "-S", "privilege_gates.py:425-427", HEAD, "--",
+                      "src/construction_pm/privilege_gates.py")[1].split() if c]
+assert len(_fix) == 1, ("the commit that named the module is not a single measured answer", _fix)
+CITE_VARS["fix"] = _fix[0][:9]
+print("measured: %s named the module the reason is written in" % _fix[0][:9])
+for _i, _t in enumerate(WALKS):
+    if any("%(" in x for x in _t):
+        WALKS[_i] = tuple(x % CITE_VARS for x in _t)
+
 # Main is a moving target: it can land again after the branch merged it. Count what came after, and judge whether any
 # of it is owed a re-dispatch (read set) or a re-derivation of the CB-62c hold (the two held tables). Anchored on the
 # branch head, not the walked one: the merge the branch took is what defines "past it", and the walked sha sits under
@@ -263,8 +333,8 @@ _between = (
     % (word(len(_ahead)) + " commits", HEAD[:9], BH[:9], elist(["`%s`" % c[:9] for c in _land]),
        "the merge" if len(_land) == 1 else "the merges"))
 tipmove = (
-    "Main has landed nothing further past that merge: `git rev-list --count %s..origin/main` is 0, and %s stand on the "
-    "same product bytes" % (BH[:9], _between)
+    "Main has landed nothing further past that merge: `git rev-list --count %s..origin/main` is 0, and %s, so the "
+    "artifact and this row ship the same product bytes" % (BH[:9], _between)
     if not after_tip else
     "Main's tip has moved %s commit%s past it - %s - and of the %d path%s %s change, %s inside the harness's "
     "read set or the two tables this unit holds (`git rev-list --count %s..origin/main` is %d), so the artifact still "
@@ -371,12 +441,29 @@ ncommitsA, anc_edits = M_ANCESTOR["ncommits"], M_ANCESTOR["read_paths"]
 M5 = merge_facts(sh("git", "rev-list", "--merges", "-n", "1", LAST_HEAD)[1].strip())
 ncommits5, nread5 = M5["ncommits"], len(M5["read_paths"])
 # Each superseded walk is paired, sentence by sentence, with the merge of main it actually booted. A walk that booted
-# the merge this booking claims as its own would mean the certificate is not fresh, so it is measured rather than
-# assumed; a walk older than the window simply has no sentence, which is the correct outcome.
+# the merge this booking claims as its own used to mean the certificate is not fresh; now there is a second honest
+# shape, because a walk can go stale on something this unit itself moved inside the read set rather than on a further
+# landing. So the two cases are separated by measurement: if the last superseded walk sits under the same merge, the
+# paths between its head and this one have to reach the inset, which is the only thing a new dispatch can prove. A
+# walk older than the window simply has no sentence, which is the correct outcome.
 _inwin = {mf["merge"] for mf in MERGE_LIST}
 _walkmerge = {t[0]: newest_merge(t[1]) for t in WALKS}
-assert MERGE["merge"] not in _walkmerge.values(), \
-    ("a superseded walk already booted the merge this head is filed under", _walkmerge)
+_same = [r for r, m in _walkmerge.items() if m == MERGE["merge"]]
+_between_walks = [p for p in sh("git", "diff", "--name-only", LAST_HEAD, HEAD)[1]
+                  .replace("\r\n", "\n").split("\n") if p]
+if _same:
+    assert _same == [LAST_RUN], ("a walk older than the last superseded one already booted this merge", _same,
+                                 _walkmerge)
+    assert HEAD != LAST_HEAD and inset(_between_walks), (
+        "the last superseded walk booted this same merge and nothing in the read set moved since, so this dispatch "
+        "proves nothing new", LAST_HEAD, HEAD, _between_walks)
+    print("measured: run %s booted the same merge `%s`; what owed a further walk is this unit's own %d read-set path"
+          "(s) between `%s` and `%s`: %s"
+          % (LAST_RUN, MERGE["merge"][:9], len(inset(_between_walks)), LAST_HEAD[:9], HEAD[:9],
+             inset(_between_walks)))
+else:
+    assert MERGE["merge"] not in _walkmerge.values(), \
+        ("a superseded walk already booted the merge this head is filed under", _walkmerge)
 print("measured: the %s superseded walks booted %s; %d of them landed inside this window"
       % (word(len(WALKS)), {r: (m[:9] if m else None) for r, m in _walkmerge.items()},
          len([m for m in _walkmerge.values() if m in _inwin])))
@@ -559,8 +646,8 @@ def merge_sentence(i, mf):
     assert (newest_merge(HEAD) == MERGE["merge"]) == (mf is MERGE), \
         "the walked head is not the merge this booking calls its own"
     s = ("`%s`%s took main's %d commit%s - %s - and %d read-set path%s with it (%s)"
-         % (mf["merge"][:9], " (this walk's own head)" if mf is MERGE else "", n, "" if n == 1 else "s",
-            main_subjects(mf), len(ed), "" if len(ed) == 1 else "s", by_directory(ed)))
+         % (mf["merge"][:9], " (the newest merge under the head this walk booted)" if mf is MERGE else "", n,
+            "" if n == 1 else "s", main_subjects(mf), len(ed), "" if len(ed) == 1 else "s", by_directory(ed)))
     w = next((t for t in WALKS if newest_merge(t[1]) == mf["merge"]), None)
     if w is not None:
         s += "; the superseded walk that booted it is run %s on `%s`, %s" % (w[0], w[1], w[4])
@@ -1098,6 +1185,7 @@ _raw = PWS.read_bytes().decode("utf-8")
 _crlf = "\r\n" in _raw
 _pw = _raw.replace("\r\n", "\n")
 _old_pin = re.search(r'WITNESSED_HEAD = "([0-9a-f]{40})"', _pw).group(1)
+assert _old_pin == _pin, ("the surface proof moved its pin between this run's two reads", _pin[:9], _old_pin[:9])
 assert _old_pin[:9] in [t[1] for t in WALKS], ("the surface proof is pinned somewhere other than a recorded walk",
                                               _old_pin[:9], [t[1] for t in WALKS])
 # What made the old pin stale is the read-set diff between the head it names and the head being booked now: across
@@ -1106,15 +1194,31 @@ assert _old_pin[:9] in [t[1] for t in WALKS], ("the surface proof is pinned some
 _pin_stale = [p for p in sh("git", "diff", "--name-only", _pin, HEAD)[1].replace("\r\n", "\n").split("\n")
               if p and any(p == r or p.startswith(r + "/") for r in READ_SET)]
 assert _pin_stale, "the pin is not stale in the read set, so this booking has nothing to re-pin"
-print("measured: %d read-set paths separate the proof's pin `%s` (run %s) from the head being booked: %s"
-      % (len(_pin_stale), _old_pin[:9], PIN_RUN, ", ".join(p.split("/")[-1] for p in _pin_stale[:8])))
+# Which side of the branch moved each stale path: the pin's note has to say so, because a comment that credits all of
+# the distance to main would be the same kind of claim this unit spent four renumbers learning not to make. A path is
+# main's if a commit reachable from main touched it in that range, and this unit's if only commits main lacks did.
+_own_stale = [p for p in _pin_stale
+              if sh("git", "rev-list", "%s..%s" % (_old_pin, HEAD), "^%s" % BASE_SHA, "--", p)[1].strip()]
+_main_stale = [p for p in _pin_stale if p not in _own_stale]
+assert len(_own_stale) + len(_main_stale) == len(_pin_stale), "the blame split dropped a path"
+print("measured: %d read-set paths separate the proof's pin `%s` (run %s) from the head being booked - %d of main's "
+      "(%s), %d of this unit's (%s)"
+      % (len(_pin_stale), _old_pin[:9], PIN_RUN, len(_main_stale),
+         ", ".join(p.split("/")[-1] for p in _main_stale[:8]), len(_own_stale),
+         ", ".join(p.split("/")[-1] for p in _own_stale[:8])))
+
+
+def _namelist(paths):
+    return (", ".join("`%s`" % p.split("/")[-1] for p in paths[:6])
+            + ("" if len(paths) <= 6 else " and %d more" % (len(paths) - 6))) if paths else "none"
+
+
 _new = ('WITNESSED_HEAD = "%s"   # run %s\'s own gitHead/testedCodeSha\n'
         '# Re-pinned from %s (run %s) by rebook_merged_witness.py: main landed commits that edited %s inside this read\n'
-        '# set while those gates were running, so the older certificate went stale against the landed tree and this\n'
-        '# dispatch booted the merge instead. The note below is the previous re-pin, kept as history.'
-        % (HEAD, RUN, _old_pin, PIN_RUN,
-           ", ".join("`%s`" % p.split("/")[-1] for p in _pin_stale[:6])
-           + ("" if len(_pin_stale) <= 6 else " and %d more" % (len(_pin_stale) - 6))))
+        '# set, and this unit\'s own work edited %s in it, so the older certificate went stale against the tree this\n'
+        '# branch ships now and this dispatch booted the head that carries both. The note below is the previous re-pin,\n'
+        '# kept as history.'
+        % (HEAD, RUN, _old_pin, PIN_RUN, _namelist(_main_stale), _namelist(_own_stale)))
 # Replace the whole physical pin line, inline comment included. Matching only the assignment would leave the old
 # comment ("# run 51933002275's own gitHead/testedCodeSha") sitting on the last line of the new block, naming a run
 # that no longer has anything to do with the sha above it.
