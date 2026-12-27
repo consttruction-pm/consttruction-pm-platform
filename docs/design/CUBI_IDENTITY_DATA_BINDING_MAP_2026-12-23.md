@@ -14,11 +14,14 @@ identity assets in `#2849` → `cad3ffdfad7c981277aec09ea0db0b277fe1d338`, squas
 `42bf4de17f2acd577631919b4468c0ae7b036e1f`, squash-merged on a tree-equality landing proof and read back at
 2026-12-26T10:34:20Z. The group switch that unit 17 wrote is `#2860` →
 `8122f289772fdb18400f565f5e313ecf8439be4d`, squash-merged on the same class of tree-equality proof (7 clauses,
-3 controls biting) and read back at 2026-12-27T00:32:45Z.
+3 controls biting) and read back at 2026-12-27T00:32:45Z. The over-cap register branch that unit 18 scripted is
+`#2866` → `eba97bd734f467e991864e726997cc2c4e5103ff`, squash-merged against its gated head with an 8-clause
+proof and the same 3 controls biting, read back at 2026-12-27T06:17:21Z.
 **Date:** 2026-12-23; restamped 2026-12-24 for the stage-4 binding, 2026-12-25 for its carried-head gates,
 2026-12-25 again for #2815's landing and the stage-5 Workbench binding, and 2026-12-25 once more to book #2825's
 own landing, 2026-12-26 to book #2849's and #2854's landings, and 2026-12-26 again for the group switch that
-closes item 17, and 2026-12-27 for the register's over-cap unit that closes item 18.
+closes item 17, and 2026-12-27 for the register's over-cap unit that closes item 18, and 2026-12-27 again
+for the Enterprise cap statement that closes item 19.
 **Basis:** measured on main at `0aa8d2feb0456b326cc70d23668dde0b5cfeb299` (the tree #2772 landed); the stage-4
 head was carried onto `a3b25caa0` (main after #2809–#2813) and landed as `42c68a230`; the stage-5 head is
 carried onto a later main, and §6 re-checks the protected blobs against each of those bases.
@@ -450,6 +453,36 @@ deployable contract whose *last* mile is a flag and a provider, not a missing HT
     shape it was shown. The witness's own `WB_ROW_CAP = 6` (`apps/web/e2e/preview-e2e.mjs:4713`, `:5096`) is
     pinned against the client's cap by `tests/test_identity_environment_routing.py`, so the two constants
     cannot drift apart while the branch stays unexercised on a served page.
+
+19. **The Enterprise cap statement is scripted, and the sentence it prints was a shadowed dictionary key.**
+    `MAX_REGISTER_ROWS = 12` (`apps/web/identity/assets/js/source.js:53`) cuts the register at `source.js:635`, and
+    `source.js:706` deliberately keeps two numbers apart: `reads.register` comes from the uncut array, so it is the
+    route's own size, while `reads.projects` is how many rows the load read, and `screens-other.js:61` prints
+    `ent.readsTruncated` only where the two differ. Nothing had put more than twelve rows in front of it — this
+    runtime answers 5 register rows and the Enterprise fixture answers 2 — and the print site was unreachable a
+    second, quieter time: `i18n.js` declared `ent.readsTruncated` twice in each language, a lookup answers the last
+    declaration, and the last one was keyed to `{max}`, a variable that call site never sends and `t()`
+    (`i18n.js:936`) fills only with what it is handed. Measured before the delete, the note an over-cap load
+    painted was `Register capped at {max} projects for this load.` — a brace word where both numbers belong —
+    and of 438 `en` and 439 `fa` declarations that pair was the only collision in the file. This unit deletes the
+    two shadowing entries (`i18n.js:150` en and `i18n.js:738` fa survive) and scripts the branch on the route the
+    screen already reads (`apps/web/identity-source.test.mjs:2355-2504`): fourteen planted rows read twelve, report
+    `register` 14 against `projects` 12 with `truncated` true, print the dictionary's own sentence with both numbers
+    in English and in Persian, carry exactly twelve openable rows in the served order, name the two dropped ids
+    nowhere in the document, and ask those two projects nothing at all — the cut precedes the fan-out, which is
+    the half of this branch the Workbench case cannot state. Twelve rows are whole and thirteen are a cut, which
+    pins the comparison as `>` rather than `>=`, and a register that refuses claims no truncation and keeps the
+    server's `PROJECTS_UNAVAILABLE`. Five mutations each turn the suite red — the shadowing entry put back
+    (52/54), the cap lifted 12→15, `>` widened to `>=`, `register` read from the sliced array, and the fan-out
+    moved before the cut — and `tests/test_identity_environment_routing.py` keeps the collision from returning by
+    censusing both bundles for a second declaration of any key and requiring every placeholder the surviving
+    sentence asks for to be one of the two variables `screens-other.js:61` sends.
+    Two things stay open. `registerTruncated: true` has still never been *witnessed* in a painted document, because
+    this runtime answers five register rows, so these cases are scripted and item 19 says so rather than letting a
+    green suite imply a served proof. And past the cap the Enterprise screen's "Active projects" card counts the
+    whole register (`source.js:711` reads the uncut array; measured as 14 against a twelve-row table) while the
+    table prints what was read — inert at twelve rows or fewer, so this unit registers that divergence instead of
+    quietly moving a KPI off the basis it states (`i18n.js:144`, "From your project register").
 
 ## 5. The data contract the screens bind to
 

@@ -2351,3 +2351,154 @@ test("the client posts what the control holds and never substitutes a key of its
   );
   assert.equal(mod.workbenchAction().code, "PORTFOLIO_REQUEST_INVALID");
 });
+
+/* ==================== the Enterprise register's cap statement (map item 19) ======================
+ *
+ * `MAX_REGISTER_ROWS = 12` (source.js:53) cuts the register at source.js:635, and the load deliberately
+ * keeps two different numbers (source.js:706): `reads.register` comes from the uncut array, so it is the
+ * route's own size, while `reads.projects` is what the load read. `screens-other.js:61` prints
+ * `ent.readsTruncated` when and only when the load reports a cut. Nothing had ever put more than twelve
+ * rows in front of it — this runtime answers 5 register rows and the Enterprise fixture answers 2 — and the
+ * sentence was unreachable for a second, quieter reason: `i18n.js` declared `ent.readsTruncated` twice in
+ * each language, and a lookup answers the last declaration - the sentence keyed to `{max}`, which the call
+ * site never passes and `t()` (i18n.js:936) fills only with what it is handed. Measured before the delete,
+ * `t("en","ent.readsTruncated",{register:14,projects:12})` answered "Register capped at {max} projects for
+ * this load." This unit deletes the two shadowing declarations; the sentences that survive name both
+ * numbers the call site holds (i18n.js:150 en, i18n.js:738 fa).
+ *
+ * These cases plant the over-cap shape on the route the Enterprise screen already reads and take the
+ * served rows from that route rather than restating them, so the cap cuts the platform's own rows. What
+ * this runtime cannot supply — a *served* over-cap register — stays registered in item 19 in words,
+ * rather than being upgraded by a green scripted run.
+ */
+
+const ENT_CAP = 12;
+
+function entPlantedRows(extra) {
+  /* The platform's own row fields, and one more project than the register has today. Each planted row is
+     answered below with the same empty-baseline pair preview-rps-01 is scripted with, so a row is never
+     blank in the painted table because the fixture lost it. */
+  const rows = [];
+  for (let i = 0; i < extra; i += 1) {
+    const id = `CUBI-ECAP-${String(i + 1).padStart(2, "0")}`;
+    rows.push({ project_id: id, name: `Enterprise Over Cap ${i + 1}`, status: "active", business_domain: "Industrial" });
+  }
+  return rows;
+}
+
+async function entRegisterCase(extra, overrides = {}) {
+  const src = await import(SOURCE);
+  const screens = await import("./identity/assets/js/screens-other.js");
+  const base = scriptedRoutes(overrides);
+  /* The served pair is read back out of the route, not copied here: this case grows the register the
+     screen reads instead of inventing a second fixture vocabulary next to it. */
+  const served = ((await base["/api/projects"]().json()).projects) || [];
+  const rows = served.concat(entPlantedRows(extra));
+  CALLS.length = 0;
+  routes = {
+    ...base,
+    "/api/projects": () => answer(overrides.registerStatus || 200, overrides.registerStatus && overrides.registerStatus !== 200
+      ? { code: "PROJECTS_UNAVAILABLE", retryable: true }
+      : { projects: rows }),
+    /* The selection names the planted ids too, or it is the group filter (screens-other.js:34) that cuts
+       the table rather than the cap — the two cuts have to be separable to be provable. */
+    "/api/session/portfolio": () => answer(200, {
+      portfolios: [{
+        key: "pf-1",
+        label: "Energy East",
+        project_count: rows.length,
+        source: "user-selection",
+        project_ids: rows.map((r) => r.project_id),
+      }],
+    }),
+    ...Object.fromEntries(rows.slice(served.length).flatMap((row) => [
+      [`/api/projects/${row.project_id}/p6/baselines`, () => answer(200, { baselines: [] })],
+      [`/api/projects/${row.project_id}/p6/wbs`, () => answer(200, { wbs_nodes: [] })],
+    ])),
+  };
+  CONTEXT.projectState = "verified";
+  CONTEXT.projectId = "CUBI-REF-003";
+  const state = await src.loadEnterprise({ force: true });
+  const pageEn = screens.renderEnterprise({ lang: "en", enterprise: {} });
+  const pageFa = screens.renderEnterprise({ lang: "fa", enterprise: {} });
+  const note = (html) => {
+    const m = String(html || "").match(/<div class="context-note"[\s\S]*?<span>([^<]*)<\/span>/);
+    return m ? m[1] : "";
+  };
+  return {
+    state,
+    view: state.view,
+    rows,
+    served,
+    en: pageEn,
+    fa: pageFa,
+    noteEn: note(pageEn),
+    noteFa: note(pageFa),
+  };
+}
+
+test("the Enterprise truncation sentence takes the numbers the call site passes", async () => {
+  /* The defect is a dictionary collision, so it is measured on the dictionary first: an object literal
+     answers the last key written, and the last one needed a variable nothing ever sends. */
+  const { STR } = await import("./identity/assets/js/i18n.js");
+  for (const lang of ["en", "fa"]) {
+    const raw = STR[lang]["ent.readsTruncated"];
+    assert.ok(raw.includes("{register}"), `${lang} states the register the route answered`);
+    assert.ok(raw.includes("{projects}"), `${lang} states the rows the load read`);
+    assert.equal(raw.includes("{max}"), false, `${lang} cannot be asked to print a cap it was never sent`);
+  }
+});
+
+test("an over-cap Enterprise register states the cut in the route's own numbers", async () => {
+  const { view, rows, en, fa, noteEn, noteFa } = await entRegisterCase(12);
+  assert.equal(view.reads.register, 14, "register is the route's own count, not the rows the load kept");
+  assert.equal(view.reads.projects, ENT_CAP, "the load reads the cap and no further");
+  assert.equal(view.reads.truncated, true, "fourteen rows past a cap of twelve is a truncation");
+  assert.equal(view.rows.length, ENT_CAP, "the model carries the kept rows only");
+  assert.equal(view.reads.answered, 1, "the cut says nothing about which rows earned value");
+
+  /* The cut precedes the fan-out, so the two dropped projects are not merely unshown: they are unread. */
+  const paths = CALLS.map((c) => c.path);
+  for (const id of ["CUBI-ECAP-11", "CUBI-ECAP-12"]) {
+    assert.equal(paths.filter((p) => p.includes(id)).length, 0, `${id} sits past the cap, so the load asks it nothing`);
+  }
+  for (const id of ["CUBI-ECAP-01", "CUBI-ECAP-10"]) {
+    assert.ok(paths.some((p) => p.startsWith(`/api/projects/${id}/`)), `${id} is inside the cap and gets read`);
+  }
+
+  const codes = [...en.matchAll(/data-action="open-live-project" data-code="([^"]+)"/g)].map((m) => m[1]);
+  assert.equal(codes.length, ENT_CAP, "the document carries exactly the cap's rows");
+  assert.deepEqual(codes, rows.slice(0, ENT_CAP).map((r) => r.project_id), "in the served order, with nothing reordered");
+
+  /* And the statement on screen is the dictionary's own sentence, filled. */
+  assert.ok(noteEn.includes("register has 14 projects"), "the note names the register the route answered");
+  assert.ok(noteEn.includes("the first 12 are read"), "and the rows the load read");
+  assert.equal(/\{\w+\}/.test(noteEn), false, "no placeholder reaches the English document unfilled");
+  assert.notEqual(noteEn, noteFa, "the Persian page carries the Persian sentence");
+  assert.ok(noteFa.includes("14") && noteFa.includes("12"), "with the same two numbers");
+  assert.equal(/\{\w+\}/.test(noteFa), false, "and no unfilled placeholder either");
+  for (const id of ["CUBI-ECAP-11", "CUBI-ECAP-12"]) {
+    assert.equal(en.includes(id), false, "the dropped rows are never named anywhere in the document");
+  }
+});
+
+test("the cap cuts at thirteen, not at twelve", async () => {
+  const at = await entRegisterCase(10);
+  assert.equal(at.view.reads.register, 12);
+  assert.equal(at.view.reads.truncated, false, "a register exactly the size of the cap is whole");
+  assert.equal(at.view.reads.projects, 12);
+  assert.equal(at.noteEn.includes("register has 12 projects"), false, "nothing cut means nothing stated");
+  const over = await entRegisterCase(11);
+  assert.equal(over.view.reads.register, 13, "one row past the cap");
+  assert.equal(over.view.reads.truncated, true, "is a truncation, which is what pins the comparison as > and not >=");
+  assert.equal(over.view.reads.projects, ENT_CAP);
+});
+
+test("a refused Enterprise register claims no cut", async () => {
+  const { state, en } = await entRegisterCase(12, { registerStatus: 503 });
+  assert.equal(state.status, "blocked");
+  assert.equal(state.error.code, "PROJECTS_UNAVAILABLE", "the server's own code is what the section keeps");
+  assert.equal(state.view, null, "a load that read nothing reports no numbers");
+  assert.equal(en.includes("register has"), false, "and the screen states no truncation it did not measure");
+  assert.ok(en.includes("PROJECTS_UNAVAILABLE"), "the refusal is printed, not smoothed over");
+});
