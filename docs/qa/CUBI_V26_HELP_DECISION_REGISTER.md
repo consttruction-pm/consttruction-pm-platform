@@ -2689,7 +2689,7 @@ legs are assertions with named findings, not an absence of failure.
 
 ---
 
-### D-730 — HS-029: Help v26 is silent on how a witness waits for a paint, so every wait in these two harnesses carries an explicit budget and records its cost
+### D-733 — HS-029: Help v26 is silent on how a witness waits for a paint, so every wait in these two harnesses carries an explicit budget and records its cost
 
 **The question.** `layout-selector-v26` and `progress-history-v26` are booked VERIFIED
 `15+0-15` and `8+0-8` against run **51867366648**, and both were green on the runner again on the
@@ -2781,6 +2781,39 @@ the merged tree (`node --test apps/web/e2e/harness-selectors.test.mjs`) reports
 screenshot trees this unit's local pairs produced and the `D:/Temp/row101d` scratch were then removed,
 and the merged branch deleted from the remote; the durable pointers are the run ids booked above, not a
 committed artifact.
+
+**Renumbered, and why.** This row landed in **#2864** as `D-730`, and main later put line 3's own
+row under the same number, so `c709e45a1b73` carried two `### D-730` headings at register lines
+2634 and 2692. The pair is still there on `0ff667ab96ec`, on those same two lines, so a citation by
+number does not resolve. The other row is line 3's `PUB-001e` booking, cited from its own
+`docs/workspace/evidence/line3-pub001e-src-cites-2026-12-27/witness.md:4`; this line does not
+rewrite another line's booking, so this row yields the number.
+
+**Why D-733, not the number this row vacates.** `D-731` is not free: **#2850** registers `ADM-004p`
+as `### D-731` and cites that number on 38 added lines across 18 files, 17 of them outside the
+register and 13 under `src/`, `apps/` or `tests/` - `p6_code_api.py`, `privilege_gates.py`,
+`workspace-code-dictionary.ts`, `test_adm004p_global_codes_wire.py` among them - with its reasons
+numbered `D-731 1` to `D-731 5`. A second row on that number would break another line's shipped
+citations, not just a heading. Line 3 saw the same race and wrote it down: its `D-732` row says it
+yielded `D-731` to this PR *and* to **#2850** at once, which leaves the collision open between two
+other lines instead of solving it. Census on this merge base: main carries 62 `### D-` headings, 61
+distinct, spanning D-401 to D-732 with `D-730` the only duplicate; `git grep D-733` over
+`origin/main` returns nothing; and of the five other recent open PRs (#2869, #2866, #2862, #2850,
+#2783) only **#2850** touches this register and none of them mentions `D-733`. This row therefore
+takes **D-733**, the next number above every claim in flight.
+
+Only this heading and this line's own citation move. `git grep -n D-730` over `origin/main` returns
+six lines - the two headings, the inline marker at register line 2767 inside this row's Landing
+paragraph, `PRODUCTION_VERCEL.md:12017`, line 3's `D-732` note at register line 2833, and line 3's
+own evidence file - so the delivery-doc citation is the only pointer that travels with the number,
+and the `### D-730` phrase at 2767 stays as written because it names the heading the landing proof
+byte-compared rather than the row this number now carries. `git grep` over `tests/`, `tools/` and
+`.github/` for the `### D-` heading shape returns nothing: no gate enforces decision-number
+uniqueness, which is how three lines reached one free number twice in a day. That hole is recorded
+here as an open finding for the next unit, not plugged by a docs-only commit. The blank line
+**#2864**'s booking had eaten in front of the `---` divider - a `---` under a text line renders as
+a level-two heading, not a rule - is blank again on `0ff667ab96ec`, restored by line 3's own
+append, so this commit carries no seam change and touches no other line's bytes.
 
 ### D-732 — PWRC-20: the legend witness now reports the read that produced its own value
 
