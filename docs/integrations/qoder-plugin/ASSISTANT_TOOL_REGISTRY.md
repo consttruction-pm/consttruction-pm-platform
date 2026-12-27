@@ -225,8 +225,12 @@ from `:1218`/`#L1218` to `:1226`/`#L1226` prints `checked 81 drift 3 ['decision.
 'schedule.job_status']` at exit 1 — the bent row added to the branch's own two, which is what the set
 difference buys over a bare "drift" — and deleting the `schedule.job_result` row leaves the drift list exactly
 as the shipped file has it while printing `checked 80` and exiting 1, so the floor is what catches a
-disappearance. The shipped document read `drift 2` on both legs before and after, at digest `d637332ad231a40d`
-over 1807 lines, which is the no-residue check. Prose coordinates are the other half of the split, and this
+disappearance. The shipped document read `drift 2` on both legs before and after, and a run re-taken after the
+rows and prose above had settled printed those same four readings at digest `ae7921d23351711c` over 1820 lines.
+A digest of this file cannot be pinned by this file — the edit that names it moves it, which is why the earlier
+`d637332ad231a40d` over 1807 names one run rather than the document — so what the no-residue check actually
+carries is that the four readings hold across a run, not the number it printed. Prose coordinates are the other
+half of the split, and this
 slice's own leg found three groups of them stale: `qoder_capability_registration.py`'s `def _make_executor` is
 `:364` on this head and its `AIActionProposal(` construction `:392`, not the `:318`/`:367` gap 8 carried — the
 `def` has moved 322 → 330 → 343 → 356 → 364 across the risk, decision, expense, issue and job-read slices,
@@ -237,9 +241,22 @@ with that single call at `:1924` rather than `:1884`, and `:2003` is the comment
 keyword; the preview's two control-room services are `preview/runtime.py:2156` and `:2170`, not `:2135` and
 `:2149`. Each was confirmed by printing the line it names. Two candidates were nothing rather than drift:
 `tests/test_ai_action_risk_tools.py:1058` is a blank line because that "`:1058` are … `:1067`" is a
-from-then-to-now pair inside a dated record, and `QODER-CONNECTION.md#L132` is a heading in another document
-that a module-resolution sweep has no business resolving. The census over this file now prints
-`checked 133 links, 115 bare continuations, bad 1`, that one hit being the cross-document link. |
+from-then-to-now pair inside a dated record, and `QODER-CONNECTION.md#L132` names a heading in another document
+— the census resolves it as a file and a line without reading it as a tool declaration, which is the reason it
+exists. That census now ships at `tools/registry_citation_census.py`. It lived only under `D:/Temp` when the
+sentence above this one first printed its figures, and an instrument nobody else can run is the same defect it
+is meant to catch. Its reading is `checked 133 link coordinates, 12 links without one, 0 text/fragment
+disagreements, 106 bare continuations, bad 0` at exit 0. The twelve are real links that carry no coordinate —
+six test modules across seven links, three document links, and two modules cited by file alone
+(`ai_action_tool_registry.py`, `preview/runtime.py`) — each checked for existence and nothing more. Four
+planted mutants, each a copy written outside the repository, each caught by the leg meant to catch it:
+`#L99999` prints `bad 2` — `the file has 1456 lines` and a text/fragment disagreement, because bending only the
+fragment desynchronises the pair; a coordinate moved onto a blank line prints `bad 1` naming `blank line`;
+renaming the module prints `bad 1` with `not in this checkout`, so a deleted file is drift rather than silence;
+and bending the visible `:1218` to `:1226` while the fragment stays prints `bad 1` with
+`TEXT [ai_action_schedule_tools.py:1226] — visible :1226 against fragment #L1218`. The five continuation misses
+printed beside that exit are informational by design, one being the `:2170` above: prose splits on the dot
+inside `runtime.py`, so the bare `:NNN` inherits `workspace_read_provider.py` rather than the file it names. |
 
 | Derivation | Contracts read from the built registry (`build_ai_action_tools` → `register_tools_as_capabilities` → `CapabilityRegistry.snapshot()`), not from this file. The connector's registrations were re-measured by calling `mcp_server_cli.main()` in-process with the loop replaced by a stub that resolves the bundle the way `MCPServer._resolve_connector` does (its stderr line prints the same number): 54 across the progress pair, which composes neither service and publishes neither id, and **55** since `cost.read` (2026-12-22), because that read mounts over the `CostAPI` this connector already composes for the risk tools, and **57** since `risk.create` and `risk.update` the same day, because the one `build_risk_tools` call those two reads already come from now answers four ids where it answered two, and **58** since `risk.delete` the next day, when the same call answered five. It boots **60** since the
 decision pair the same day, and that number needed its own mount: the connector composes its dependency
@@ -1702,6 +1719,12 @@ PYTHONPATH=src py -3 -m pytest tests/architecture/test_ai_action_tool_contracts.
 PYTHONPATH=src py -3 -X utf8 -m pytest tests/test_ai_action_schedule_job_read_tools.py tests/architecture/test_production_runtime_scheduling_job_wiring.py -q
 PYTHONPATH=src CUBI_AI_ACTIONS_ENABLED=1 py -3 -X utf8 -m pytest tests/test_intelligence_language_engine.py -k "job_reads_are_offered or turkish_accusative" -q
 PYTHONPATH=src py -3 -X utf8 tools/assistant_audit_matrix.py --ids --cites
+
+# And the coordinates in this file itself, which the matrix instrument does not read: 133 link coordinates
+# must each be a line this checkout has and not a blank one, each visible `:N` must equal its `#LN`, and the
+# bare continuations are printed for inspection only. Exit 0 is the whole claim; the four mutants of the
+# anchors cell above are what says the legs are not decorative.
+PYTHONPATH=src py -3 -X utf8 tools/registry_citation_census.py
 
 # The approval-decision pair: 34 legs on the family module, the two gateway contracts, the connector and
 # preview boots that register them, and the vocabulary measurement that left TOOL_HINTS at 50 rows.
