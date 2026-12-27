@@ -1,8 +1,8 @@
-# PWRC-21 — the witness was rewriting the labels it read, in four harnesses
+# PWRC-21 — the witness was rewriting the labels it read, in four harnesses; PR #2871
 
-Unit branch `line3/pwrc21-evaluate-escapes`, cut from main `0ff667ab9` (#2865, PWRC-20), decision register
-**D-734**. No product file changes: this unit edits four witness harnesses and one corpus guard, and the whole
-claim is about the instruments.
+Unit branch `line3/pwrc21-evaluate-escapes`, cut from main `0ff667ab9` (#2865, PWRC-20) and rebased onto
+`cd1cf7edc` (#2869), decision register **D-734**. No product file changes: this unit edits four witness harnesses
+and one corpus guard, and the whole claim is about the instruments.
 
 ## The artifact PWRC-20 promised, read verbatim
 
