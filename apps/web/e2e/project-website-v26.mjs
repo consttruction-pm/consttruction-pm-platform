@@ -205,11 +205,12 @@ async function dialogState(page) {
 /**
  * Read the dialog twice and answer only when two consecutive reads agree.
  *
- * The panel repaints the whole host on each state change, so a single read taken while the listing's
- * arrival is still settling can measure a frame the operator never saw (run 51898904977 scored
- * `graphics legend is "Graphic"` exactly that way). Requiring a stable frame keeps the witness
- * measuring what is painted; it never softens an assertion, because the settled state is what the
- * following ``assert`` calls compare against, and an unsettled dialog simply answers its last read.
+ * The panel repaints the whole host on each state change, so a single read can describe a frame the
+ * operator never saw; two identical reads describe a painted state. What this rule does NOT do is cure
+ * the red it was first written against: run 51898904977 (`b68d3eb0d`) and run 51929978959 (`e04129086`)
+ * both scored `graphics legend is "Graphic"` from settled frames, so that value is not a paint race, and
+ * `labelDiagnosis` below is what has to explain it. Nothing here softens an assertion: the settled state
+ * is what the following `assert` calls compare against, and an unsettled dialog answers its last read.
  */
 async function settledDialogState(page, { attempts = 10, gapMs = 200 } = {}) {
   let previous = await dialogState(page);
@@ -220,6 +221,57 @@ async function settledDialogState(page, { attempts = 10, gapMs = 200 } = {}) {
     previous = next;
   }
   return previous;
+}
+
+/**
+ * What the page actually holds when a visible label disagrees with the shipped source.
+ *
+ * `apps/web/src/workspace-project-website.ts:388` paints `<legend>Graphics</legend>`, and no tracked file
+ * and no commit in this repository's history carries a singular "Graphic" literal — yet two CI dispatches
+ * on two different heads read exactly that. Nothing in the tree explains the value, so the witness reports
+ * the page instead of guessing at it: the group's markup, the legend's child nodes, every legend in the
+ * dialog, and the served bundle counted for both spellings. Called only from the red path, so a green run
+ * never pays the fetch, and the assertion it accompanies stays exactly as hard as it was.
+ */
+async function labelDiagnosis(page, groupAttribute) {
+  const painted = await page.evaluate(`(() => {
+    const dialog = document.querySelector("[data-project-website-dialog]");
+    const groups = [...(dialog ? dialog.querySelectorAll("[${groupAttribute}]") : [])];
+    const legend = groups.length ? groups[0].querySelector("legend") : null;
+    return {
+      groups: groups.length,
+      legendOuter: legend ? legend.outerHTML.slice(0, 240) : null,
+      legendNodes: legend
+        ? [...legend.childNodes].map((node) => node.nodeType + ":" + JSON.stringify(node.nodeValue ?? node.nodeName))
+        : [],
+      legends: [...(dialog ? dialog.querySelectorAll("legend") : [])].map((node) => node.textContent),
+      groupHead: groups.length ? groups[0].outerHTML.slice(0, 320) : null,
+      scripts: [...document.scripts].map((tag) => tag.getAttribute("src") ?? "").filter(Boolean),
+    };
+  })()`);
+  const served = await page.evaluate(`(async () => {
+    const tag = [...document.scripts].find((item) => (item.src || "").includes("main.bundle"));
+    if (!tag) return { reason: "the page carries no main.bundle script tag" };
+    const response = await fetch(tag.src);
+    const text = await response.text();
+    return {
+      status: response.status,
+      url: tag.src,
+      bytes: text.length,
+      graphicsPlural: text.split("Graphics").length - 1,
+      graphicSingular: (text.match(/Graphic(?!s)/g) || []).length,
+    };
+  })()`, { awaitPromise: true });
+  return { painted, served };
+}
+
+async function assertLegend(page, groupAttribute, observed, expected, label) {
+  if (observed === expected) return;
+  const why = await labelDiagnosis(page, groupAttribute);
+  assert(
+    false,
+    `${label} is ${JSON.stringify(observed)}, not ${JSON.stringify(expected)}; painted ${JSON.stringify(why)}`,
+  );
 }
 
 async function waitForNotice(page, predicate, label, timeoutMs = 20000) {
@@ -352,13 +404,13 @@ async function main() {
       assert(state.divergence.includes("per-element scheme editing is not built"), `divergence note is ${JSON.stringify(state.divergence)}`);
       const openedGraphics = state.graphics;
       assert(openedGraphics, "the publisher dialog carries no Graphics group");
-      assert(openedGraphics.legend === "Graphics", `graphics legend is ${JSON.stringify(openedGraphics.legend)}`);
+      await assertLegend(page, "data-pw-graphics", openedGraphics.legend, "Graphics", "graphics legend");
       assert(openedGraphics.include === false, "the Graphics tab arrived switched on");
       assert(openedGraphics.boxes.length > 0, `no layout was offered to assign: ${JSON.stringify(openedGraphics)}`);
       assert(openedGraphics.boxes.every((box) => box.disabled), "layout boxes are live before the tab is switched on");
       const openedReports = state.reports;
       assert(openedReports, "the publisher dialog carries no Reports group");
-      assert(openedReports.legend === "Reports", `reports legend is ${JSON.stringify(openedReports.legend)}`);
+      await assertLegend(page, "data-pw-reports", openedReports.legend, "Reports", "reports legend");
       assert(openedReports.include === false, "the Reports tab arrived switched on");
       // Help printed p. 3 of 5 step 10 is the assignment; the preview project has nothing stored yet, so
       // the tab says so rather than painting a box the operator could tick and the site could not fill.
@@ -580,7 +632,7 @@ async function main() {
       assert(before.reports, "the publisher dialog carries no Reports group after the reload");
       const offered = before.reports.boxes.find((box) => box.id === REPORT_ID);
       assert(offered, `the stored report is not offered: ${JSON.stringify(before.reports.boxes)}`);
-      assert(before.reports.legend === "Reports", `reports legend is ${JSON.stringify(before.reports.legend)}`);
+      await assertLegend(page, "data-pw-reports", before.reports.legend, "Reports", "reports legend");
       assert(before.reports.include === false, "the reload switched the Reports tab on");
       assert(before.reports.boxes.every((box) => box.disabled), "report boxes are live before the tab is switched on");
       // The tab stamps the run state it read, so the stamp has to be the deployment's fact: a report
