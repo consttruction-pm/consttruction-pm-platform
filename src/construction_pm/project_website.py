@@ -35,9 +35,9 @@ What this module builds in CUBI's deployment shape, and what it discloses as div
   when the Graphics tab is ticked and layouts are assigned — one graphical report page per assigned
   layout, and — when the Reports tab is ticked and reports are assigned — one page per assigned report
   over the latest run the project stored, the navigation Help lists on printed pp.1-2 of 5 plus the
-  Graphics step (:22839) and the Reports step (:22841) of printed p.3 of 5. Activity-code navigation is
-  not built in this unit; it is recorded as the row's remaining gap rather than painted as a dead
-  control.
+  Graphics step (:22839, printed p.3 of 5) and the Reports step (:22841, printed p.3 of 5).
+  Activity-code navigation is not built in this unit; it is recorded as the row's remaining gap rather
+  than painted as a dead control.
 * **Permission.** The privilege box already in the project privilege catalogue —
   ``project.publish_project_website``, "Publish Project Web site" (G57530-01 p.71) — governs every
   write; reads need the ordinary project read.

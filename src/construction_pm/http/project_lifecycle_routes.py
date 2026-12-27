@@ -1534,7 +1534,7 @@ class ProjectLifecycleHttpRoutes:
     ) -> tuple[int, dict[str, str], bytes]:
         """Tools, Issue Navigator: one authorised read over the visible projects.
 
-        Help's task starts "Choose Tools, Issue Navigator" (Chapter 6, pages.txt:16700-16701 on the
+        Help's task starts "Choose Tools, Issue Navigator" (Chapter 6, pages.txt:16699 on the
         page footed `Page 43 of 61`) and its window "Lists open issues (and associated details)"
         (pages.txt:32776-32789, footed `Page 92 of 187`); the
         matrix criterion for this row asks for issues from multiple projects in one list.
