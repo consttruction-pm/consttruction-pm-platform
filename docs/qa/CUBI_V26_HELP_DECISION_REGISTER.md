@@ -2781,6 +2781,63 @@ the merged tree (`node --test apps/web/e2e/harness-selectors.test.mjs`) reports
 screenshot trees this unit's local pairs produced and the `D:/Temp/row101d` scratch were then removed,
 and the merged branch deleted from the remote; the durable pointers are the run ids booked above, not a
 committed artifact.
+
+### D-732 — PWRC-20: the legend witness now reports the read that produced its own value
+
+PWRC-19 said the next artifact would have to describe the red instead of the red being argued about. Run
+52028346353, dispatched on the landed `3a6c6ae13`, is that artifact, and it is the third identical failure —
+51898904977 on `b68d3eb0d`, 51929978959 on `e04129086`, this one on `3a6c6ae13`, each `passed 0 / failed 1` at
+`project-website-v26.mjs:407` through `assertLegend` `:271`. Its payload is measured: `groups: 1`,
+`legendOuter: "<legend>Graphics</legend>"`, `legendNodes: ["3:\"Graphics\""]`,
+`legends: ["General","Topics","Graphics","Reports"]`, and for the served `main.bundle.js` — 6721388 bytes, status
+200 — `graphicsPlural: 10` against `graphicSingular: 0`. The `preview-server.log` figure of `200 1367816` for the
+same URL is the compressed length the handler logs (`src/construction_pm/preview/server.py:494-512`), ratio 4.91,
+so the probe and the page read the same bytes.
+
+That settles one question and forces another. The panel's only producer is
+`apps/web/src/workspace-project-website.ts:388`, `<legend>${esc(say(locale, "Graphics", "نمودارها"))}</legend>`,
+pinned in `workspace-project-website.test.ts:658`; and `grep -P "Graphic(?!s)"` over the tree, excluding the Help
+corpus, returns this harness's own regex and two copies of the brand SVG — `src/` returns nothing. So D-728's tail
+claim that «the value comes from the served page rather than from a string anyone wrote» is withdrawn rather than
+repeated: at diagnosis time the page holds the plural and the bundle holds no singular. What is left unmeasured is
+the distance between the settled read and the value that read returned — and three dispatches failing at one
+assertion in one first scenario is not the shape of a race, which misses on some runs.
+
+PWRC-20 therefore instruments the read instead of the page, and softens nothing. `dialogState` now answers with
+`legendHtml`, the legend's own `outerHTML` taken in the same `evaluate` as its text, for both groups;
+`settledDialogState` keeps every read its rule made as `state.trace` (elapsed offset, legend, legend markup);
+`assertLegend` prints the observed value, the same-read markup, the whole timeline, and the diagnosis, so the next
+artifact chooses between three causes without a fourth dispatch — product paints it, the read shortens it, or
+`settledDialogState` is not a settle rule and every booking that leaned on it is suspect. Scenario 01 books
+`legendReads` in its pass details, so a green run keeps the proof rather than losing it. The comparison is still
+`observed === expected`, the expectation is still `"Graphics"`, and the mismatch is still `assert(false, …)`.
+
+**Where the Help is silent, with the inference named (rule 3).** Chapter 10 printed p. 3 of 5 says only
+"Click the Graphics tab and specify which activity or tracking layouts to include as graphical reports in the
+Web site." (`docs/reference/help/engineering-v26/pages.txt:22839-22840`, inside the block footed "Page 3 of 5" at
+`:22887`) — the Help names the tab, never its caption's grammar, so how our witness should prove a caption is
+entirely our inference: that the observable is the painted label and that the harness must be able to distinguish
+its own read from the page it read.
+
+**What does not move.** Ledger row 86 stays at six scenarios (HS-024: a red artifact books nothing), matrix line 129
+keeps `WIRED_WRITE` for D-728's three reasons, and PUB-001b's owed browser leg stays owed. Evidence:
+`tests/test_pwrc20_legend_trace.py` — 9 legs, `9 passed in 6.89s`, running the module's real rule against a
+scripted page with an export seam, including two planted flaws (`no-record` → 1 read, `instant-settle` → 2 reads)
+that the settle leg must and does refuse; `preflight-witness-hooks.mjs` on this harness reports 24/24 attr names,
+19/20 attr=value — the pre-existing `value="admin"`, painted by `src/construction_pm/preview/server.py:988-990`
+outside the scan root — 1/1 command ids, 3/3 api routes; `line5-closure-census.mjs` GREEN with its control suite
+refusing all 9 planted falsifications. Pack
+`docs/workspace/evidence/line3-pwrc20-legend-read-trace-2026-12-27/witness.md`.
+
+**Number, and why it moved.** This row was written as `D-731` against `a32c03d42`, when main's highest was
+`D-730`. Three open units then reached for the same free number at once: **#2868** renumbers line 4's
+HS-029 row to `D-731`, **#2850** registers ADM-004p as `D-731`, and this row was the third. Rather than
+re-letter another line's booking, this row yields to both and takes `D-732`, the next number above every
+claim now in flight; `git grep -E "D-73[23]"` over `origin/main` and over the diffs of #2868, #2866, #2862
+and #2850 returns nothing, so the number is free on both counts. The row's substance was measured under the
+old label and no citation in it points at a decision number, so nothing but this heading and the pack's
+pointer moved.
+
 ---
 
 ## Rules this register keeps for every future unit
