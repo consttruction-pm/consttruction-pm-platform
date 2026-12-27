@@ -3150,6 +3150,92 @@ row yields and takes `D-734`: `git grep -E "D-73[45]"` over `origin/main` (`cd1c
 PUB-001d, the next unit on this line. The substance was measured under the old label and no citation here points
 at a decision number but D-732's, which is cited by its real id.
 
+### D-736 — HS-030: a witness that stops sampling before the first write proves nothing, so leg 10's waits are named and its earliness is no longer a refusal
+
+**The trigger, from this line's own landing.** `d2f0fc233` (#2868, two markdown files, no python
+blob moved) went red on main in one job: run **52061156881**, `test (3.13)`, `1 failed, 13007
+passed, 32 skipped, 17 subtests passed in 1435.78 s`, the failure at
+`tests/test_mcp_project_selection_persistence.py:899` reading `AssertionError: the reader never saw
+a row at all` with `assert []`. Its parent `19dfd040b` was green on the same workflow, and
+`PostgreSQL Sync State Integration` plus `Client Typecheck` were green on the landing commit
+itself. So the red named no product defect: it named when the runner happened to schedule nine
+threads.
+
+**What the leg actually measured.** Leg 10 races 8 writers x 30 upserts on one `(tenant, user,
+grant)` and demands one whole row; the anti-tearing evidence is a reader sampling *during* that
+race. The reader was a bare `for _ in range(120): store.load(...)` released by the same barrier as
+the writers, with no dependence on them and no time bound. Measured with the repair in place - it
+now prints its own cost - on this host: the first durable row existed at **0.389 s, 0.579 s, 0.580
+s** in three runs while the reader sustained 622 loads in 2.67 s, 1028 in 1.69 s and 1547 in 3.44
+s, i.e. **233-608 loads/s**. A 120-load burst therefore retires in **0.20-0.52 s**, straddling the
+0.39-0.58 s at which the row first exists: the old loop could only see a row by being slower than
+the write, and the margin on a quiet host is as thin as 70 ms. On a runner executing 13,008 legs it
+went negative. Absence was being read as failure.
+
+**What Help says.** Silent, measured over `docs/reference/help/engineering-v26/pages.txt` (43,090
+lines): `project selection` 0 mentions; `concurren` 4, all of them multi-user project access (lines
+1235, 1270) or Job Service parallelism (23566, 23656); `timeout` 4, all the product's own `Read
+Timeout` query setting (30611, 30632, 30642, 30682). No page says how a witness waits for a write
+it did not issue, so the rule stated at the top of this file governs: say the Help is silent, name
+the inference, continue.
+
+**The inference, and what it does not touch.** A budget belongs to the harness; the product's
+promise is the single whole row. The repair bounds the reader and leaves every assertion alone.
+Four names - `LEG10_WRITERS = 8`, `LEG10_SAVES = 30`, `LEG10_READER_SAMPLES = 2000`,
+`LEG10_READER_WINDOW_S = 10.0` - replace the bare literals, the reader now loops while any writer
+is still running *or* it has seen nothing, capped by both the sample count and the wall clock, and
+it records `window_s`, `samples` and `first_hit_s` and prints them - the rule row 101d set, that a
+red naming a recorded number is bookable and a bare `WAIT_TIMEOUT` is not. Assertions after the
+race are unchanged and still byte-comparable to the shipped ones: `len(rows) == 1`, `rows[0][3] in
+(PROJECT_A, PROJECT_B)`, `rows[0][4] in ("a-0", "b-1")`, `set(observed) <= set(pairs)`, `assert
+observed`, the server reading what settled from a connection that never wrote, and the
+connector-door race settling on one row.
+
+**Controls that bite, both run.** (a) The leg plants a pair no writer ever held - a second
+consent's row `(project-alpha, torn-revision)`, saved and read back through the same store - and
+asserts that the very set difference the leg relies on reports exactly that one. Mutating the plant
+to a colliding legal pair makes the leg fail at `assert planted not in set(pairs)` with
+`AssertionError: ('project-alpha', 'a-0')` (measured at `tests/test_zz_mutcheck_101e.py:1003`); the
+mutant file was run once and deleted, and is not in this commit. (b) `assert clock["window_s"] <=
+LEG10_READER_WINDOW_S + 1.0` fails if the leg's own wait ever outgrows the budget it declares, so
+the recorded cost cannot drift silently.
+
+**The second host-dependent leg, in the same file's neighbourhood.** The full local suite on this
+worktree (`1 failed, 12533 passed, 445 skipped in 3:12:14`) produced one deterministic red that CI
+never sees:
+`tests/test_user_preference_register_v26.py::test_the_email_panel_omits_the_password_control_rather_than_rendering_it_empty`
+died at line 498 with `ValueError: substring not found`. Cause measured: that leg reads
+`apps/web/src/workspace-dialogs.ts` through `path.read_bytes().decode("utf-8")` and searches for
+the LF needle `"\n}\n"`, while this worktree's copy of that file is 5,061 CRLF and 0 bare LF - the
+needle exists as `"\r\n}\r\n"`. The Linux runner checks the same blob out with LF, which is why the
+leg is green there. `_source` now normalises `\r\n` to `\n` at the read, so the leg claims
+something about the file's text instead of about whichever checkout happens to hold it: the same 8
+legs read `1 failed / 7 passed` before and `8 passed` after, on this host. Seven other test files
+share that unnormalised read pattern (`test_admin_consent_notices_v26.py`,
+`test_admin_preferences_limit_pages_v26.py`, `test_ai_action_decision_tools.py`,
+`test_cubi_command_register_check.py`, `test_e2e_harness_register_census.py`,
+`test_expense_help_basis_v26.py`, `test_help_booklet_register.py`); all of them passed in the same
+full local run, so this unit changes none of them and books the census for the next.
+
+**Number, and why D-736.** Census on `eba97bd73`, this unit's base: 63 `### D-` headings, 63
+distinct, D-401..D-734, max `D-734`. `D-735` is not free in the social sense even though it is free
+in the file - line 3's own `D-734` row states at register line 2953 that `D-735` is held for its
+next unit, PUB-001d - and this line does not take a number another line has written down. Of the
+ten most recently updated open PRs, only **#2850** adds `### D-` headings, at `D-728` and `D-731`;
+none mentions `D-736`, and `git grep D-736` over `origin/main` returns nothing. The uniqueness hole
+that caused this week's three collisions is still open: `git grep` over `tests/`, `tools/` and
+`.github/` for the `### D-` heading shape returns nothing, and row 101e's booked gate would have
+caught all three.
+
+**What this unit does not claim.** Nothing in the product moved: `git diff --stat` against the base
+is two test files. The flake is bounded, not removed - a writer that fails to commit inside the
+declared 10 s window still refuses the leg, which is the intended reading now that the window is
+named. The Postgres dialect is judged elsewhere
+(`tests/integration/test_postgres_mcp_project_selection_live.py`, its own job, green on run
+52061156881 while `test (3.13)` was red). And this row's `Landing.` paragraph is not here because
+nothing has landed yet: it follows on the booking commit, with the single-parent, file-set,
+blob-identity and byte-equality proofs measured against the squash.
+
 ---
 
 ## Rules this register keeps for every future unit

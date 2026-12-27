@@ -171,7 +171,11 @@ def _columns(connection, table: str) -> list[str]:
 def _source(name: str) -> str:
     path = CLIENT / name
     assert path.is_file(), path
-    return path.read_bytes().decode("utf-8")
+    # Read one line regime, not the host's. The repo stores LF and this repo's own rule books the
+    # worktree out with core.autocrlf, so a needle like "\n}\n" matches on a Linux runner and
+    # cannot match here. Normalising at the read keeps the leg's claims about the file's text and
+    # drops its claim about the checkout that happens to hold it.
+    return path.read_bytes().decode("utf-8").replace("\r\n", "\n")
 
 
 def _ts_string_array(source: str, marker: str) -> list[str]:
