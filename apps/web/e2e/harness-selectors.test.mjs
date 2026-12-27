@@ -3613,6 +3613,9 @@ test("row 101d settles the two witness reads on what they claim, and the cost is
       ["the press record inside the artifact", "menuPresses.push("],
       ["the catalogue budget the measurement earned", "\"layout catalogue\", 60000);"],
       ["the catalogue record inside the artifact", "catalogueSettles.push("],
+      ["the close is settled on the product's own state", "return !menu || menu.hidden;"],
+      ["the close carries the budget it earned", "\"layout menu closed\", 60000);"],
+      ["the close record inside the artifact", "menuCloses.push({ at: new Date().toISOString(), ms });"],
       ["the catalogue timeout is numbered, not swallowed", "catalogueSettles.push({ at: new Date().toISOString(), ms, settled: false, afterMs"],
       ["the success record says it settled", "settled: true, options: seen.options"],
       ["the diagnosis re-probes the same predicate", "if ((await page.evaluate(probeCatalogue)).options > 0) afterMs = Date.now() - startedAt;"],
@@ -3631,6 +3634,7 @@ test("row 101d settles the two witness reads on what they claim, and the cost is
       ["the single-press shape this unit replaced", "assert(opened, \"layout selector trigger is missing\");"],
       ["a menu wait on the harness default budget", "\"layout menu open\");"],
       ["a catalogue record that drops the settled flag", "catalogueSettles.push({ at: new Date().toISOString(), ms, options: seen.options"],
+      ["a scenario that ends on a fixed sleep after the trigger click", /data-layout-trigger\]`\)\?\.click\(\)`\);\n\s*await sleep\(300\);/],
       ["a catalogue wait on the harness default budget", "\"layout catalogue\");"],
     ],
   };
@@ -3683,6 +3687,8 @@ test("row 101d settles the two witness reads on what they claim, and the cost is
   bitten(layout.replace("throw late;\n  }\n  catalogueSettles.push({ at: new Date().toISOString(), ms, settled: true",
     "  }\n  catalogueSettles.push({ at: new Date().toISOString(), ms, settled: true"),
     "layout", "the numbered red is still raised", "diag-throw");
+  bitten(layout.replace("\"layout menu closed\", 60000);", "\"layout menu closed\");"),
+    "layout", "the close carries the budget it earned", "close-budget");
   bitten(layout.replace("menuPresses.push({ at: new Date().toISOString(), ms, presses, open: seen.open, inDom: seen.inDom, hidden: seen.hidden });",
     "// presses dropped"),
     "layout", "the press record inside the artifact", "press-record");
