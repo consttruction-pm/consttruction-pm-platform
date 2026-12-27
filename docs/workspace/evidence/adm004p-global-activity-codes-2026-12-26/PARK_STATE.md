@@ -195,3 +195,51 @@ the first would have made a booked "two docs/qa paths and one docs/workspace pat
 the commit did not carry. Neither commit moves a file under `src/` or `apps/`; after the row repair the guard set was
 run a third time on the tree that lands and came back 74 passed in 206.88s.
 
+
+## Run 25 and the hand re-book (2026-12-27, after main landed twice more)
+
+The booking run 24 booked onto `e6fbcae1d` went false while this note was being written, and it went false in the
+one way the entry itself had warned about. main landed `eba97bd73` (#2866) and then `50d8bfb45` (#2873, HS-030);
+the first moved 3 paths and the second moved 3 more, and between them they changed 6 distinct paths -
+`apps/web/identity-source.test.mjs`, `docs/design/CUBI_IDENTITY_DATA_BINDING_MAP_2026-12-23.md`,
+`docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md`, and three files under `tests/` - none of them inside the harness read
+set or inside the two tables this unit holds. Both were taken into this branch, `d6a06238a` and `f213b1128`. What
+`50d8bfb45` actually broke was prose: it is a commit on main that edits the decision register this unit writes, so
+the booked clause "Main's tip has moved one commit past it ... (`git rev-list --count e6fbcae1d..origin/main` is 1)"
+became 2, and it became 2 because the clause measured against the mutable ref `origin/main` instead of against a
+sha. **Rule taken from it and applied here: a booked count of "what main has done since" is written sha-vs-sha, or
+it is not booked at all.** The same ref-dependent wording is why the row's evidence-kinds, hold and census clauses
+now name `50d8bfb45` explicitly rather than "main's tip".
+
+Run 25 (`D:/Temp/run_rebook25.cmd`, log `D:/Temp/rebook25.out`) re-merged and re-measured everything and then died
+before it wrote a single byte, at `sub(...)` on `apps/web/e2e/preview-e2e.mjs:5358-5381`: "found 0, wanted 1". Run
+24 had already re-pinned that leg to `:5872-5895`, so the premise "the ledger still carries the old citation" is
+false on the tree the second run starts from. Two more premises behind it fail the same way for the same reason -
+the tail pin migration asserts `_old_pin[:9] in [t[1] for t in WALKS]` and `assert _pin_stale`, both of which are
+premises about a *superseded* walk rather than about the booked one, and `md_pairs` anchors on the pre-run-24
+ledger text (`98 -> 99 CI kinds`, `134 citations, 130 distinct runs`). `rebook_merged_witness.py` is therefore a
+migration tool: it can move a ledger from an old certificate to a new one once, and it cannot re-book the same
+certificate onto a moved base. That is written here as a finding for the next unit's instrument, which should carry
+the measurements and the assertions separately so a re-book is the ordinary case rather than a second run.
+
+The leg re-pin premise was repaired in place and is now idempotent (it counts both forms, applies only if the stale
+one is present, and refuses if neither is), because leaving it broken would make the next honest re-run die in the
+same place. The remaining two premises were not rewritten: with the ledgers byte-clean at `f213b1128` that would
+have meant hours of instrument surgery to re-derive figures that are all measurable directly, so the six affected
+clauses were re-booked by hand through `D:/Temp/rebook26_manual.py`, which measures each figure from `git` or from
+the owning tool and prints it before it writes it. It writes only this unit's cells: the census paragraph under
+`### D-733 — HS-029` also contains a stale `origin/main` clause, and it is another line's booking, so it is left
+alone rather than corrected here.
+
+Figures that replaced the falsified ones, all measured on `f213b1128`: eleven commits and 16 paths between the
+walked head `5e4693039` and the head this booking is committed onto, of the eleven seven are this branch's own (four
+docs-only commits and three merges of main) and four are main's; `git rev-list --count e6fbcae1d..50d8bfb45` is 2;
+`prove_walked_surface.py HEAD` prints `read-set paths that moved: 0` and PROVEN; merges of main since the walk these
+cells carried before run 24 (`6bc586e7e`) are 15, and since the booked walk 3, with the renumber `d87b377fc` an
+ancestor of `5e4693039` - which is what convicts two older figures in the row: "twelve merges" and "main merged
+twelve times since that walk" are not reproducible from any base this contract measures (13 on `e6fbcae1d`, 15 on
+this head, 3 from the booked walk), so both now name their base and their measured count. Date-led rows are 270 on
+`50d8bfb45`, which carries no row of this unit's, and 271 on this head with this row third;
+`icon-first-run.tsv` is byte-identical to `50d8bfb45`'s blob `0c737fcc51` and 0 `default_visible` cells differ from
+it; main's tip carries 64 `### D-` headings, 64 distinct, D-401 to D-736, no duplicate, so this entry keeps D-731
+without a fourth renumber.

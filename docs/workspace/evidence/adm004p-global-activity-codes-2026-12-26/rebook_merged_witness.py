@@ -1053,8 +1053,19 @@ LEG_NEW = "%d-%d" % (_ls + shift, _le + shift)
 print("measured: the block moved by exactly %+d lines, so the leg becomes %s:%s | the file is %d lines on the walked "
       "head vs %d on %s" % (shift, LEGF, LEG_NEW, len(_h), len(_b), BOOKED_HEAD))
 for _p in (REG, MD):
-    sub(_p, [("%s:%s" % (LEGF, LEG_OLD), "%s:%s" % (LEGF, LEG_NEW), 1)])
-    assert ("%s:%s" % (LEGF, LEG_OLD)) not in _p.read_bytes().decode("utf-8"), "the stale leg survived the re-pin"
+    _oi = _p.read_bytes().decode("utf-8").count("%s:%s" % (LEGF, LEG_OLD))
+    _ni = _p.read_bytes().decode("utf-8").count("%s:%s" % (LEGF, LEG_NEW))
+    print("measured: %s carries the stale leg %s:%s %d time(s) and the re-pinned %s:%s %d time(s) -> %s"
+          % (_p.name, LEGF, LEG_OLD, _oi, LEGF, LEG_NEW, _ni,
+             "applying the re-pin" if _oi else "already re-pinned by the booking this run supersedes"))
+    if _oi:
+        sub(_p, [("%s:%s" % (LEGF, LEG_OLD), "%s:%s" % (LEGF, LEG_NEW), _oi)])
+    else:
+        assert _ni == 1, ("neither leg form is in %s" % _p.name, _ni)
+    _txt = _p.read_bytes().decode("utf-8")
+    assert ("%s:%s" % (LEGF, LEG_OLD)) not in _txt, "the stale leg survived the re-pin"
+    assert ("%s:%s" % (LEGF, LEG_NEW)) in _txt, "the re-pinned leg is absent after the write"
+
 
 
 # The witness paragraph is spliced by its own anchors rather than retyped, so a rewrap cannot misdirect the write.
