@@ -1336,7 +1336,7 @@ Status: pinned, not implemented. Re-checked 2026-12-22 against main `29c2cdeb5`.
 | REF-002 (109) | دارد | سطح دسترسی ماژول باید بر privilege پیشی بگیرد | مالکیت اجرا: خط ۲ | نه |
 | REF-003 (110) | دارد | انتخاب OBS در زمان ساخت reflection لازم است | مالکیت اجرا: خط ۲ | نه |
 | TRK-003 (126) | — | تصمیم مالک ندارد؛ سقفش شاهد مرورگر خط ۱ است | شاهد خط ۱ | نه |
-| PUB-001 (129) | دارد/تعارض | Graphics ساخته شد (PUB-001b، D-727)؛ Reports tab هم ساخته شد (PUB-001c، D-728)؛ تنها الزام باز Help: ویرایش تک‌تک عناصر (PUB-001d)؛ Publish Directory با مدل استقرار می‌جنگد | شاهد مرورگر ردیف ۸۶ (۶ → ۸ سناریو) + PUB-001d + یک سؤال مالک | بله (فقط publish directory) |
+| PUB-001 (129) | دارد/تعارض | Graphics ساخته شد (PUB-001b، D-727)؛ Reports tab هم ساخته شد (PUB-001c، D-728)؛ ویرایش تک‌تک عناصر هم ساخته شد (PUB-001d، D-735)؛ Publish Directory با مدل استقرار می‌جنگد | شاهد مرورگر ردیف ۸۶ (۶ → ۱۰ سناریو) + یک سؤال مالک | بله (فقط publish directory) |
 | ADM-004 (130) | — | تصمیم Help لازم نیست؛ فقط شاهد مرورگر | کلیک مالک (نام‌گذاری‌شده) | نه |
 | ADM-005 (131) | دارد | D1، D2، D3، D5، D6 با Help بسته شد؛ D4 سکوت Help است با مسیر محافظه‌کارانه | ADM-005b فرود آمد (#2753 → `4fd098b8d`) و ADM-005c هم (نیمهٔ حالت ویرایش)؛ ماند: دانه‌درشتی سطح دسترسی؛ شاهد CI تازه روی همان سرِ فرود بسته شد: run 51871587624 روی `e1c1cac1e` (D-724؛ شاهد اول 51757465925 روی `26cb0e4b4` در یادداشت ردیف ماند) | نه |
 | ADM-006 (132) | دارد | جاروب اصطلاحات الزام Help است، نه تصمیم مالک | ADM-006c | نه |
@@ -3152,6 +3152,155 @@ row yields and takes `D-734`: `git grep -E "D-73[45]"` over `origin/main` (`cd1c
 #2868, #2850, #2866 and #2862 returns nothing, so the number is free on both counts, and `D-735` is held for
 PUB-001d, the next unit on this line. The substance was measured under the old label and no citation here points
 at a decision number but D-732's, which is cited by its real id.
+
+### D-735 — PUB-001d: the Display Properties dialog edits one scheme element at a time, and Save As keeps that element's lines
+
+Chapter 10's *Customize a Project Website* is a per-element procedure, not a per-scheme one
+(`docs/reference/help/engineering-v26/pages.txt:22897-22909`, printed pp.4-5 of 5). Step 2 is
+"Click the General tab, then click Edit Scheme." (`:22899`); step 4 is "Click a splash screen element to select
+it, or choose an element from the item selector (see image below), then customize it in the fields at the top of
+the dialog box." (`:22901-22902`); step 6 says the same for the Main tab (`:22904-22905`); step 7 is
+"Click Save As to save the modified scheme. Use the existing scheme name to replace the old scheme with the
+modified one, or give the scheme a new name to save it as a separate project Web site scheme."
+(`:22906-22908`). The two tab sections print the lines themselves — "Item: Select the item you want to
+customize, or click the item in the sample area." then Color, Location, Font, Size, Color, B, I — at printed
+p.167 of 187 (`:36581-36589`, Splash) and printed p.97 of 187 (`:33040-33049`, Main Form), and the dialog's own
+entry, "Use the Web Site Display Properties dialog box to customize the appearance of a project Web site." /
+"Scheme: Lists the project Web site schemes you defined.", is printed p.186 of 187 (`:37550-37553`), which also
+prints the pair of tabs this inventory is filed under (`:37557-37559`). D-728's tail left this as the one open
+Help requirement on PUB-001 (matrix line 129 said «تنها الزام باز Help: ویرایش تک‌تک عناصر»); this unit closes
+it, so the publisher dialog now has all three panels the chapter walks through — Graphics (D-727), Reports
+(D-728) and Display Properties.
+
+**What ships, element by element.** `src/construction_pm/project_website.py:104-112` is the inventory — seven
+items over two tabs (`WEBSITE_SCHEME_TABS` `:96`, three on the splash, four in the page body) — and
+`ELEMENT_SELECTORS` `:120-128` names the node each one's customization is written onto. `ELEMENT_FIELDS`
+`:136-145` is Help's eight lines in Help's printed order, `:147-151` the ranges (Size 6–96, X within
+-200..1200, Y within -200..800), and `normalize_scheme_elements` `:319-360` turns a request into that map or
+refuses it by name: `INVALID_WEBSITE_SCHEME_ELEMENTS` for a value that is not a mapping (`:333`, and `:342` for
+one element's value), `INVALID_WEBSITE_SCHEME_ELEMENT` for a name the inventory does not know (`:338`),
+`INVALID_WEBSITE_ELEMENT_FIELD`, `INVALID_WEBSITE_ELEMENT_FLAG`, and the per-line `INVALID_WEBSITE_SIZE` /
+`INVALID_WEBSITE_LOCATION` / `INVALID_WEBSITE_FONT`, each carrying the element it came from — measured answers,
+`INVALID_WEBSITE_SIZE {'element': 'site-name', 'field': 'size', 'min': 6, 'max': 96}` for a Size of 120, because
+the dialog edits one element at a time and an operator with eight lines on screen has to be told which one is
+wrong. `SchemeElementStyle.css()` `:506-523` is the declaration list and `_scheme_element_rules` `:929-946`
+emits `/* scheme-element <id> */ <selectors>{<declarations>}` after the base stylesheet, so the page's own rules
+stay readable and an element never painted is never styled: what the published `index.html` actually carries for
+`site-name` is `header.splash h1{background:#1b3a5c;font-size:28px;font-weight:700}`, with no `color:`
+declaration in it because only the first of Help's two Color lines was typed. `elements` joined `SCHEME_FIELDS`
+`:218-220`, and `catalogue()` `:1518-1556` publishes the inventory, the tabs and the limits so the dialog draws
+its Item field from the server rather than from a list someone typed; `project_website_routes.py:234-236`
+carries the same three keys on the listing, because the Edit Scheme section is a panel of a window the operator
+already opened. Storage is one additive TEXT column — `elements_json` in `project_website_persistence.py:67`,
+`:111`, written by `_scheme_values` `:206-226` and read by `_scheme_elements_from_row` `:228-251`, which answers
+`{}` for the row migration step 74 leaves behind, for a row whose JSON has gone unreadable, for a value that is
+not an object and for an element name outside the inventory (`migrations.py:2036-2061`, `:2412-2417`), because a
+corrupt element map is a reason to render the scheme's own columns, not a licence to invent styles. The client
+keeps the same eight lines as a draft (`project-website-api.ts:418-447`, `:449-460`, `:501-512`), parses the
+vocabulary or hands the panel no inventory (`:945-972`), and refuses the listing rather than dropping one element
+from it. The dialog paints Help's panel — Item select grouped by tab, the eight lines, the limits sentence, the
+rule the page will carry, and a sample area whose rows are clickable because "or click the item in the sample
+area" is Help's second way to choose (`workspace-project-website.ts:308-461`, the click at `:990`, the disabled
+state at `:310-314`).
+
+**Where the Help is silent, with the inference named (rule 3).** Four places, and each is stated rather than
+assumed. (1) The chapter never lists the elements, so an item is offered only when this module's own renderer
+paints a node for it: `navigation` styles `nav.panes` *and* `nav.panes a` because the pane links carry their own
+colour in the base stylesheet, and an element that styled only the pane would be a control that paints nothing
+an operator could see change. (2) "Font: Specify a font for the selected item" (`:36585`) says nothing about how
+*no* font chosen is expressed, and a `<select>` with no empty option cannot hold it: the first paint answered
+`sans` for an item whose scheme stores nothing, which is a value the operator never chose being reported back as
+one they did. The panel now prefixes a blank option — "(the scheme's font)" — `elementFontOptions` at
+`workspace-project-website.ts:338-345`, pinned in `workspace-project-website.test.ts`. This is the only product
+change the witness forced. (3) Help's two `Color:` lines carry the same label (`:36583` "Specify a color for the
+selected item", `:36587` "Format the selected item"), so the pair's identity is their printed order and the
+dialog's first line is `background` and its second `color`;
+`tests/test_pub001d_scheme_elements.py:220` holds that reading. (4) "Location: Specify the location of a
+graphical element to add to the splash page" (`:36584`) describes a canvas, and this renderer has no canvas to
+drop a graphic onto: an offset moves the element's own box, in `position:relative;left/top`. The divergence
+sentence in the note (`workspace-project-website.ts:580`) says exactly that, and the scenario states it as a
+divergence rather than passing it off as Help's shape. Size is the one line whose unit Help never prints —
+"Size: Select a size for the selected item" (`:36586`) — so the panel states the accepted range and the emitted
+declaration says `px`; neither claims a typography Help did not specify.
+
+**Two instrument legs this unit had to repair before it could see its own result.** `waitForNotice` returned the
+first read whose *notice* matched, and the product sets the notice before it re-reads the register
+(`workspace-project-website.ts:798-816` writes `state.notice`, then awaits `load()`) while a refresh keeps the old
+rows on screen (the loading paragraph only paints when nothing has ever loaded, `:219-226`) — so on a fresh
+database a poll could report "Published …" over zero site rows, which is what local run 3 did at scenario 02. The
+helper now returns only a state two reads 250 ms apart agree on — D-732's settle rule for labels, applied to
+notices (`project-website-v26.mjs:375-400`) — and a state that never settles is a TIMEOUT rather than a quiet
+pass. The same class of thing sat in `openPublisher`: `Tools ▸ Publish ▸ Project Web Site` is painted by a flyout
+that opens on the frame after the submenu trigger expands and disappears again on the next repaint, so one fixed
+300 ms sleep was the only thing between the read and an empty one; 4 of this unit's 7 local runs failed there.
+Waiting for the row in a *separate* read turned out not to be enough either — the wait passed and the click
+immediately after it still found nothing (run 6) — so the check and the click now live inside one read, under
+HS-029's rule (`:157-172`): an explicit 15 s budget, and the time spent recorded in scenario 01's details as
+`menuWaitMs`. Neither leg softens an expectation; both refuse louder than before.
+
+**The static pre-flight was blind on the same harness, and it went GREEN for a stated reason.**
+`preflight-witness-hooks.mjs` refused this unit's harness before any browser ran: `attr=value pairs: 26/27
+resolved | STALE: value="admin"`, pointing at the login leg
+`form.persona button[value="admin"]` (`project-website-v26.mjs:519-525`). The reference is live — the persona card
+is served markup, not TypeScript: `preview/server.py:988-993` emits `<button type="submit" name="role"
+value="{role}">` from an f-string, and the role vocabulary including `"admin"` is declared in that file
+(`:668`, `:982`), so nothing in `apps/web/src` can ever contain the literal pair the checker searched for. The
+rule now mirrors the interpolated-attribute one over the Python corpus — the attribute has to be emitted
+interpolated *there* and the value has to exist as a quoted literal *there* — so a renamed role still reads stale
+rather than matching a sentence of prose, and `HOOK_CONTROL=1` proves both halves: `value="admin"` resolves, a
+fabricated `value="admin-not-a-role"` is still refused. One pair of 27 on this harness, counted rather than
+swept, so the README records the measurement and not a claim about every witness. The other three pre-flight
+profiles this line pins were then measured on the *same tree* with the pre-repair checker and the repaired one, so
+the only variable was the rule: `preview-e2e` 122 → 113 stale, `dictionary-codes-v26` 1 → 0,
+`top-down-estimation-v26` 4 → 3, and this harness 1 → 0. The twelve references it newly resolves are all served
+markup: on `preview-e2e` the five persona cards `value="admin|planner|viewer|enterprise|newcomer"` plus
+`name="next"`, `action="/api/session"`, `action="/preview/login"` and `href="/workbench/"` (its pairs line moves
+71/186 → 80/186 while `data-action="ai-question"` stays stale), `value="admin"` on `dictionary-codes-v26` and on
+this harness, and `value="labor"` on `top-down-estimation-v26`. Twelve moved and nothing else did, so that diff is
+the bound on the rule — it is not a claim that the remaining 113 `preview-e2e` references are correct.
+
+**Gates on this tree.** `node --test apps/web/e2e/harness-selectors.test.mjs` 71 tests / 71 pass / 0 fail
+— the count D-734 booked, because this unit widened two of those legs rather than adding a third: the
+collapse-read census inside them moves 8 → 13 and the fake host grows the Display Properties panel.
+`node --check` clean on the harness, the guard and the pre-flight; `npx tsx --test
+src/workspace-project-website.test.ts src/project-website-api.test.ts` 64 tests / 64 pass; the five e2e
+node suites besides `harness-selectors` 61 tests / 61 pass, run alone — `witness-teardown.test.mjs`
+sweeps the two profile families in `%TEMP%`, and a second copy of itself in flight makes it report a
+name it cannot classify, which is an instrument collision and not a product red; the same file is green
+on `origin/main` on this host. The eight project-website pytest suites give 146 passed in 45 s, 43 of
+them new in `tests/test_pub001d_scheme_elements.py`. `preflight-witness-hooks.mjs` on this harness:
+GREEN at 33/33 names, 27/27 pairs, 1/1 commands, 3/3 routes, `HOOK_CONTROL=1` ok.
+`line5-closure-census.mjs` GREEN at `register=140 rows, line-5 verified=50 partial=1 zero-scenario=0`
+with `LINE5_CENSUS_CONTROL=1` refusing all 9 planted falsifications; `register-run-claims.mjs --check`
+140 rows / 153 citations / 133 distinct runs / 14 claims / 0 rows refusing / 0 unresolvable, and 25
+non-CI evidence rows with phrase-only 22 against its pinned baseline of 22; `src-citation-coverage.mjs`
+GREEN at 149 cites / 92 anchored / 57 unanchored, pinned set unmoved, 0 broken;
+`tests/test_pwrc20_legend_trace.py` 9 passed; the doc gates this row rides on — evidence citations, src
+citation coverage, Help quote pairing, matrix row shape, register run claims — 45 passed; the
+census/boot/report-contract/key-matrix quartet 69 passed. Line endings held: 0 bare LF across every
+changed `.md`, `.py`, `.ts`, `.mjs`. Diff against `origin/main` (`eba97bd73`): 49 files, +3,089/−260. No
+CI leg books this row: the last witness on the line is D-734's run 52058346108, red at scenario 06, and
+this unit's seven local browser runs are recorded as blocked on this host in
+`docs/workspace/evidence/line3-pub001d-scheme-elements-2026-12-27/witness.md`, per HS-024.
+
+**What does not move.** Ledger row 86 still books six scenarios: the harness now carries ten (01-07 unchanged in
+intent, the new 08 and 09, and Close renumbered to 10), and HS-024 holds — a red or unrun artifact books
+nothing, so the row re-books off the CI witness dispatched on this unit's landed sha, and
+`scenario-register-row-sync.mjs` scores it from that artifact rather than from this paragraph. Matrix line 129
+keeps its `WIRED_WRITE` status and its open owner question (publish directory); two cells of it move, because the
+requirement line 1339 named as this row's only unprinted Help obligation is now built, and the row's scenario
+figure reads (۶ → ۱۰). Unlike D-732 and D-734, this unit does add a section 2.1 row — it is a capability unit
+whose evidence is product code, in the shape PUB-001b and PUB-001c took, and the status word in that row stays
+WIRED_WRITE on purpose: the browser leg this pack cannot close on a busy host is what holds it there, along with
+the publish-directory divergence D-706 kept. PUB-001b's owed browser leg stays owed.
+`.github/workflows/line5-browser-witness.yml` is line 5's file and is only ever dispatched.
+
+**Number.** `D-735`, the slot D-734's tail held open for this unit ("`D-735` is held for PUB-001d, the next unit
+on this line", `:2953-2954`), with `D-733` already #2868's and `D-734` already #2871's: `git grep -o -E
+"D-73[0-9]"` over `origin/main` (`d2f0fc233`) returns `D-735` exactly once, in that sentence, and no entry under
+it. Evidence: `docs/workspace/evidence/line3-pub001d-scheme-elements-2026-12-27/witness.md`, which carries the
+seven local witness runs, the element rule as the served page prints it, the catalogue and refusal payloads read
+off the running server, and the storage round-trip.
 
 ### D-736 — HS-030: a witness that stops sampling before the first write proves nothing, so leg 10's waits are named and its earliness is no longer a refusal
 

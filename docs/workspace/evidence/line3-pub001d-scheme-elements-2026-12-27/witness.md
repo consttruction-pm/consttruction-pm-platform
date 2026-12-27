@@ -1,0 +1,236 @@
+# PUB-001d — the Display Properties dialog edits one scheme element at a time; PR #2872
+
+Unit branch `line3/pub001d-scheme-elements`, cut from `dfa60977d` (#2871, PWRC-21 / D-734), decision register
+**D-735** — the slot D-734's tail held open for this unit. This unit moves product code: the publisher's
+per-element settings are built, stored, served, painted and witnessed.
+
+## The authority, quoted
+
+`docs/reference/help/engineering-v26/pages.txt`, G57535-02. Chapter 10 *Customize a Project Website*, printed
+pp. 4-5 of 5 (`:22897-22909`):
+
+```
+22899  Click the General tab, then click Edit Scheme.
+22901  Click a splash screen element to select it, or choose an element from the item selector (see image
+       below), then customize it in the fields at the top of the dialog box.
+22904  Click a screen element to select it, or choose an element from the item selector (see image below),
+       then customize it in the fields at the top of the dialog box.
+22906  Click Save As to save the modified scheme. Use the existing scheme name to replace the old scheme
+       with the modified one, or give the scheme a new name to save it as a separate project Web site scheme.
+```
+
+Chapter 14 prints the panel itself, twice. Splash tab, printed p.167 of 187 (`:36581-36589`), and Main Form
+tab, printed p.97 of 187 (`:33040-33049`) — the same eight lines in the same order:
+
+```
+36581  Splash tab - Web Site Display Properties dialog box
+36582  Item: Select the item you want to customize, or click the item in the sample area.
+36583  Color: Specify a color for the selected item.
+36584  Location: Specify the location of a graphical element to add to the splash page.
+36585  Font: Specify a font for the selected item.
+36586  Size: Select a size for the selected item.
+36587  Color: Format the selected item.
+36588  B: Apply bold formatting to the selected item.
+36589  I: Apply italic formatting to the selected item.
+```
+
+and the dialog's own entry, printed p.186 of 187 (`:37550-37559`):
+
+```
+37550  Web Site Display Properties dialog box
+37551  Use the Web Site Display Properties dialog box to customize the appearance of a project Web site.
+37553  Scheme: Lists the project Web site schemes you defined.
+37557  The Web Site Display Properties dialog box contains two tabs:
+37558  •     Splash tab - Web Site Display Properties dialog box
+37559  •     Main Form tab - Web Site Display Properties dialog box
+```
+
+## What the server publishes as its own inventory
+
+Measured with `scripts/dump-rule.py` (this pack, run from the repo root) against this tree (`ProjectWebsiteService.catalogue("T1")`),
+not typed into the client:
+
+```
+== catalogue scheme_tabs: [{'value': 'splash', 'label': 'Splash'}, {'value': 'main', 'label': 'Main Form'}]
+== catalogue element_limits: {'size_min': 6, 'size_max': 96, 'x_min': -200, 'x_max': 1200, 'y_min': -200, 'y_max': 800}
+   element site-name | splash | Web Site Name | ['header.splash h1']
+   element splash-text | splash | Splash Text | ['header.splash p.splash-text']
+   element description | splash | Web Site Description | ['header.splash p.description']
+   element navigation | main | Navigation | ['nav.panes', 'nav.panes a']
+   element page-heading | main | Page Heading | ['main h2']
+   element table-heading | main | Table Heading | ['main th']
+   element body-text | main | Body Text | ['main td']
+```
+
+Seven items, three on the splash and four in the page body, each carrying the selector the renderer of this
+module actually paints. `navigation` carries two selectors because the pane links hold their own colour in the
+base stylesheet: an element that styled only `nav.panes` would be a control that changes nothing an operator
+could see.
+
+## The rule as the served page prints it
+
+Same script, a scheme holding two elements, published through `ProjectWebsiteService.publish` and read back out
+of the stored site files:
+
+```
+== files served: activities.html, activities/A100.html, documents.html, index.html, issues.html,
+                 resources.html, roles.html, wbs.html
+== site-name rule: header.splash h1{background:#1b3a5c;font-size:28px;font-weight:700}
+== page-heading rule: main h2{background:#7a2e12;color:#fff3e0;position:relative;left:12px;top:-4px;
+     font-family:Georgia, 'Times New Roman', serif;font-size:16px;font-style:italic}
+== untouched item painted? False
+== page-heading appears once on activities.html: 1
+```
+
+Three things are visible in that output rather than asserted about it. A line left blank is absent from the
+declaration list, not defaulted: `site-name` carries no `color:` because only `background` was typed. An item
+nobody selected contributes no rule at all, so a scheme nobody customized renders byte-for-byte as it did
+before this unit. And the rule is emitted once per page, after the base stylesheet, under its own
+`/* scheme-element <id> */` comment (`_scheme_element_rules`, `project_website.py:929-946`), so the page's own
+rules stay readable and the witness can find which element produced which declaration.
+
+Location is `position:relative;left/top` — the divergence the panel states in its own note, because Help's
+"graphical element to add to the splash page" describes a canvas this renderer does not have. Size is emitted in
+`px` (`css()`, `:506-523`); the panel's limits sentence quotes the accepted range without a unit, which is what
+Help's own Size line does ("Size: Select a size for the selected item").
+
+## Refusals, with the payload each one answers
+
+```
+== size out of range   -> INVALID_WEBSITE_SIZE {'element': 'site-name', 'field': 'size', 'min': 6, 'max': 96}
+== x out of range      -> INVALID_WEBSITE_LOCATION {'element': 'site-name', 'field': 'x', 'min': -200, 'max': 1200}
+== font not a family   -> INVALID_WEBSITE_FONT {'element': 'site-name', 'field': 'font'}
+== unknown field       -> INVALID_WEBSITE_ELEMENT_FIELD {'element': 'site-name', 'fields': ['shade']}
+== non-boolean flag    -> INVALID_WEBSITE_ELEMENT_FLAG {'element': 'site-name', 'field': 'bold'}
+== unknown element     -> INVALID_WEBSITE_SCHEME_ELEMENT {'element': 'ghost'}
+```
+
+Every refusal names the element it came from, because the dialog edits one element at a time and an operator
+who is told "size is invalid" while eight lines are on screen has to be told which line. A `elements` value
+that is not a mapping is `INVALID_WEBSITE_SCHEME_ELEMENTS` (`:333`, and `:342` for a per-element value that is
+not a mapping).
+
+## Storage is one additive TEXT column
+
+Measured with `scripts/dump-store.py` (this pack, run from the repo root) on a live `SqliteProjectWebsiteRegister`:
+
+```
+== scheme columns: tenant_id, scheme_id, name, splash_text, accent_color, background_color, font_family,
+                   elements_json, is_default, revision, created_at, updated_at, contract_version
+== stored column text: {"page-heading": {"bold": null, "color": null, "font": "serif", "format_color":
+     "#fff3e0", "italic": null, "size": null, "x": 12, "y": -4}, "site-name": {"bold": true, "color":
+     "#1b3a5c", ...}}
+== read back: identical to the stored map, ordered by WEBSITE_SCHEME_ELEMENTS rather than by the request
+== what step 74 leaves behind ({}): reader={} get_scheme={}
+== unreadable json: reader={} get_scheme={}
+== unknown element: reader={} get_scheme={}
+== element with no field set: reader={} get_scheme={}
+== not an object: reader={} get_scheme={}
+```
+
+`elements_json TEXT NOT NULL DEFAULT '{}'` (`project_website_persistence.py:111`) is what migration step 74
+adds (`migrations.py:2036-2061`, `:2412-2417`), so a database that predates this unit loads its existing
+schemes with no element styles, which is what they held then. The reader (`:228-251`) answers `{}` rather than
+inventing a style for a row whose JSON has gone unreadable, and drops an element name the inventory does not
+know, so a stale map cannot paint a selector the renderer does not have.
+
+## Where the Help is silent, with the inference named (rule 3)
+
+1. **The element list.** Ch. 14 prints the fields and never enumerates the items, so an item is offered only
+   when this module's own renderer paints a node for it (`ELEMENT_SELECTORS`, `project_website.py:120-128`).
+   The inference is "the dialog can name what the page can show", and the inventory is served from the server
+   that renders the page rather than from a list the client keeps.
+2. **No font chosen.** "Font: Specify a font for the selected item" (`:36585`) does not say how *no* font is
+   expressed, and a `<select>` with no empty option cannot hold it — the first paint answered `sans` for an
+   item whose scheme stores nothing, which is a value the operator never chose reported back as one they did.
+   `elementFontOptions` prefixes a blank option reading "(the scheme's font)"
+   (`workspace-project-website.ts:338-345`). This is the only product change the witness forced.
+3. **Two lines, one label.** Help's two `Color:` lines carry the same label (`:36583` "Specify a color for the
+   selected item", `:36587` "Format the selected item"), so their identity is their printed order: line one is
+   `background`, line two is `color`. Held by
+   `test_the_two_colour_lines_mean_background_then_text_in_helps_printed_order`.
+4. **A canvas that does not exist.** "Location: Specify the location of a graphical element to add to the
+   splash page" (`:36584`) describes placing a graphic; this renderer has no canvas, so an offset moves the
+   element's own box. The panel says so in its own divergence note
+   (`workspace-project-website.ts:580`) and scenario 08 books it as a divergence rather than passing it off as
+   Help's shape.
+
+## Two instrument legs this unit had to repair before it could see its own result
+
+**`waitForNotice` returned a state the page had not finished painting.** The product writes the notice, then
+re-reads the register (`workspace-project-website.ts:798-816`), and a refresh keeps the old rows on screen
+because the loading paragraph only paints when nothing has ever loaded (`:219-226`). On a fresh database a poll
+could therefore answer "Published …" over zero site rows — which is exactly what local run 3 recorded at
+scenario 02:
+
+```
+[02] Publish renders a static site that is listed and fetched back from its own route
+  FAIL 02. Publish renders a static site that is listed and fetched back from its own route
+FAILED: Error: ASSERTION_FAILED: published site is not listed: []
+```
+
+The helper now returns only a state two reads 250 ms apart agree on — D-732's settle rule for labels, applied
+to notices — and a state that never settles is a TIMEOUT, not a quiet pass (`project-website-v26.mjs:375-400`).
+
+**`openPublisher` read a flyout that had already gone.** `Tools ▸ Publish ▸ Project Web Site` is painted by a
+submenu that opens on the frame after the trigger expands and disappears again on the next repaint, so one fixed
+300 ms sleep was the only thing between the read and an empty one. Four of this unit's seven local runs failed
+there (`ASSERTION_FAILED: Tools ▸ Publish ▸ Project Web Site is missing or disabled`). Waiting for the row in a
+*separate* read did not fix it either — run 6 passed the wait and the click immediately after it still found
+nothing — so the check and the click now live inside one read, under HS-029's rule, with an explicit 15 s
+budget and the time spent recorded in scenario 01's details as `menuWaitMs` (`:157-172`). Neither leg softens an
+expectation; both refuse louder than before.
+
+## The seven local runs, and what each one proved
+
+| run | outcome | what it settled |
+|---|---|---|
+| 1 | FAIL, menu leg | the flyout race is real, not a slow machine |
+| 2 | FAIL, `graphics legend is "Graphic", not "Graphics"` | the tree was still pre-D-734: the witness was eating its own `\s` |
+| 3 | **scenario 01 PASS**, then FAIL at 02 with `published site is not listed: []` | D-734's fix works in a real browser, and the notice race is a second, separate instrument fault |
+| 4, 5 | FAIL, menu leg | a fixed sleep after a separate wait is not a fix |
+| 6 | FAIL, menu leg *after* adding `page.waitFor` | wait-then-read is still two reads; the check and the click must be one |
+| 7 | `PREVIEW_DID_NOT_START: fetch failed` | the host stopped booting a preview (an unrelated pytest and chromedriver were running); local browser legs are recorded as blocked |
+
+Scenario 01 on the rebased tree is the local green this unit got; the rest of the harness is witnessed by CI,
+whose Ubuntu lane is authoritative for row 86. The last CI leg on this line is **run 52058346108**, dispatched
+on D-734's landed sha `dfa60977d`: `verdict=RED status=failed scenarios=6 pass=5 fail=1`, scenario 06 red at
+`ASSERTION_FAILED: the graphics-free republish served 21 pages` (`project-website-v26.mjs:641`, main numbering),
+with `exceptions=[]`, `consoleErrors=[]`, `apiFailures=[]`. Per HS-024 that artifact books nothing. The count it
+complains about is the pre-switch-off page count, i.e. the same read-the-old-listing class that run 3 caught
+two scenarios earlier on this machine, and it is the subject of the next unit on this line (PWRC-22) rather than
+a claim inside this one.
+
+## Gates on this tree
+
+`node --test apps/web/e2e/harness-selectors.test.mjs` 71 tests / 71 pass / 0 fail — widened legs, not new
+ones: the collapse census inside them is 13 now and the fake host paints the panel. `node --check` clean
+on harness, guard and pre-flight. `npx tsx --test src/workspace-project-website.test.ts
+src/project-website-api.test.ts` 64 / 64. The other five e2e node suites 61 / 61 when nothing else is in
+flight — `witness-teardown.test.mjs` sweeps the profile families in `%TEMP%`, so two copies at once
+produce a false "counted a name it could not classify", which is why this batch ran sequentially. The
+eight project-website pytest suites: 146 passed in 45 s, 43 of them the new
+`tests/test_pub001d_scheme_elements.py`. `preflight-witness-hooks.mjs`: GREEN on this harness at 33/33
+names, 27/27 pairs, 1/1 commands, 3/3 routes, `HOOK_CONTROL=1` ok after the checker learned the preview
+server's own markup (12 references resolved across four harnesses, measured old-checker vs new on the
+same tree). `line5-closure-census.mjs`: GREEN, `register=140 rows`, `LINE5_CENSUS_CONTROL=1` refuses all
+9 planted falsifications. `register-run-claims.mjs --check`: 14 claims, 0 rows refusing, 0 unresolvable.
+`src-citation-coverage.mjs`: GREEN at 149 cites / 92 anchored / 57 unanchored, pinned set unmoved, 0
+broken. `tests/test_pwrc20_legend_trace.py` 9 passed; the five doc-gate files 45 passed;
+census/boot/report-contract/key-matrix 69 passed. Every changed file is CRLF-clean (0 bare LF); 49
+files, +3,089/−260 against `origin/main` `eba97bd73`. Browser legs are recorded as blocked on this host
+and none of them is booked: CI run 52058346108 is D-734's and is red at scenario 06, and HS-024 holds a
+red or unrun artifact out of ledger row 86.
+
+## What else is in this pack
+
+`scripts/dump-rule.py` and `scripts/dump-store.py` produced the two measured blocks above and run from the repo
+root (`py scripts/dump-rule.py`); they import this tree, so they need the checkout they ship in rather than an
+installed package. `logs/` carries the raw tool output behind the gate numbers: `gates-run.log` (the sequential
+batch: both node suites, the tsx legs, the four pre-flight profiles, the census and its control,
+`register-run-claims.mjs --check`, the website and doc-gate pytest tallies), `node-hs2.log` (the 71 harness
+guard legs), `tsx-unit.log`, and `preflight-old-checker-pairs.txt` / `preflight-new-checker-pairs.txt` with
+`preflight-old-vs-new.md` beside them for the checker repair. Two files record instrument collisions rather
+than product results and are kept because they are why the batch runs sequentially: `teardown-unit.log` is
+`witness-teardown.test.mjs` failing its temp-root census while a second copy of the suite was in flight, and
+`teardown-main.log` is the same file green on `origin/main` on this host with nothing else running.
