@@ -2631,6 +2631,62 @@ of the repair, not as its attestation. The parity gap on the four counts is repo
 unit closed the harness's half of row 101b's finding and left the Help's half exactly where row
 101b left it.
 
+### D-730 — PUB-001e: the citations in shipped source get their own gate, and the tree's wrong numbers go with it
+
+D-728 closed by naming what it left behind rather than by claiming it: «HS-018's gate resolves the register's
+citations against the tree, and nothing yet does that for the ones in `src/`, which is why this drift survived
+PUB-001's landing. Booked as PUB-001e.» This unit pays that debt with a gate, not with a cleaner comment.
+
+`docs/qa/tools/v26-help-parity-audit/src-citation-coverage.mjs` walks `src/`, takes every carrier that holds a
+`pages.txt:` line citation — a docstring, a `#` run, or a citation shipped as a string constant, the third shape
+being `HELP_VENDOR_CITATION = "docs/reference/help/engineering-v26/pages.txt:40240-40241"` — and resolves each
+citation the way the corpus is actually numbered. The numbering is the whole difficulty, and it is measured rather
+than assumed: `docs/reference/help/engineering-v26/pages.txt` splits into 43090 lines on LF and 43904 on
+`splitlines()`, a difference of 814 form-feed characters. Every shipped citation was written against one of those
+two counts, so a gate that picks the other one is not strict, it is simply wrong. On the tree this lands the scan
+measures 38 files, 64 carriers, 140 citations, 83 anchored to a printed-page claim or a Help quotation and 57 not,
+and the gate is GREEN only when every anchored citation resolves and the unanchored 57 are exactly the pinned
+multiset in `src-citation-anchors.json`.
+
+Four carriers failed before that green, and each one is a defect in shipped text rather than in the corpus:
+
+- `ai_action_decision_tools.py` cited `(:584)` and `(:617)` for two facts about the approval verbs and the status
+  they write. Those are line numbers of `enterprise_workbench_http.py`; aimed at Help, `:584` is a line containing
+  only a carriage return and `:617` is "Assign an issue to an activity", a step of the issue procedure. Both now
+  name their file: `(enterprise_workbench_http.py:584)`, `(enterprise_workbench_http.py:617)`.
+- `http/project_lifecycle_routes.py` cited `pages.txt:16700-16701` for the step it quotes as "Choose Tools, Issue
+  Navigator". Measured on LF, `:16700` and `:16701` are the two empty lines *under* that step; the step is `:16699`.
+  A citation that lands on empty lines is the exact failure class the LF/form-feed split manufactures, and it is
+  what `cite-lands-on-a-blank-line` exists to refuse.
+- `project_schedule_settings_repository.py` said the Calculations-tab passage is printed p.13 of 79 at
+  `pages.txt:39727-39736`. The block containing `:39727` runs from the footer "Page 13 of 79" at `:39693` to the
+  footer "Page 14 of 79" at `:39748`, so the sentence — "Link Planned or Budget and At Completion for not started
+  activities" — is on printed page 14, and the claim now says 14.
+- `project_website.py` wrote "the Graphics step (`:22839`) and the Reports step (`:22841`) of printed p.3 of 5".
+  A page claim resolves against its nearest citation, so `:22841` was verifiable and `:22839` carried a claim no
+  rule could check. The carrier means both steps to hold the page, and the corpus foots the block that way —
+  "Page 3 of 5" at `:22887` over `:22833-:22887` — so the text now says `(:22839, printed p.3 of 5)` and
+  `(:22841, printed p.3 of 5)`. This is the repair D-728 describes as the difference between a note and a claim.
+
+Two scanner blind spots and one design flaw came out of the same runs, and they are recorded because a gate that
+silently under-reads is worse than no gate: a fenced code block inside a docstring ended the carrier search, so a
+citation written after the sample was never judged, and citations written as constants were not carriers at all.
+Both are fixed, and `tests/test_src_citation_coverage.py` judges a module whose Help numbers are constants,
+demanding `cite-lands-on-a-blank-line` and `cite-out-of-range` when they are aimed wrong. The ratchet's first shape
+pinned a carrier's *address*, which meant an unrelated commit one line above a carrier reported a growth and a
+shrink for a citation nobody touched; ids are citation identities compared as multisets now, which also keeps a
+citation legitimately named twice — three files do that today — from collapsing into one pin.
+
+**Where the Help is silent, with the inference named (rule 3).** The Help has nothing to say about how our own
+comments cite it, so the inference is the gate's: a citation is a claim about a line, and a claim that cannot be
+resolved is a defect even when its prose is right. The 57 unanchored citations are therefore *pinned and reported*,
+not judged — anchoring them is each future carrier's job, and the ratchet makes skipping that job visible.
+
+**What does not move.** No matrix row changes: row 129 stays `WIRED_WRITE` for D-728's reasons — the per-element
+scheme customizer (PUB-001d), the publish-directory divergence D-706, and the browser leg — and this unit touches
+none of them. No witness is booked: every number above is a measurement CI re-runs against the tree, and the 17
+legs are assertions with named findings, not an absence of failure.
+
 ---
 
 ### D-730 — HS-029: Help v26 is silent on how a witness waits for a paint, so every wait in these two harnesses carries an explicit budget and records its cost
