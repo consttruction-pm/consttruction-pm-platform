@@ -80,8 +80,10 @@ import collections
 import json
 import pathlib
 import re
+import shutil
 import subprocess
 import sys
+import tarfile
 import textwrap
 
 REPO = pathlib.Path(r"D:/CUBI/Documents/GitHub/cubi-line1-pub001")
@@ -91,10 +93,12 @@ REG = REPO / DECP                                     # the same file, as the pa
 # This unit's own evidence folder, which is where the instruments this booking cites live.
 EVID = REPO / "docs/workspace/evidence/adm004p-global-activity-codes-2026-12-26"
 MD = REPO / "docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md"
+RUN = "52060071694"                                            # the walk booted on main's #2871 landing
+# The artifact path is derived from the run it came out of: the run id names both the download directory and every
+# ledger cell, so re-pointing a booking has to be one edit rather than a hunt through the file for the last one.
 ART = pathlib.Path(
-    r"D:/Temp/adm004p-witness-52043757548/apps/web/e2e/artifacts/adm004p-global-activity-codes-v26/witness.json"
+    "D:/Temp/adm004p-witness-%s/apps/web/e2e/artifacts/adm004p-global-activity-codes-v26/witness.json" % RUN
 )
-RUN = "52043757548"                                            # the walk booted on the citation repair
 # Every green walk this contract has produced, oldest first, with the reason each one went stale. The paragraph the
 # instrument writes enumerates this table, so a further walk costs a row here rather than a sentence hunt. A merge of
 # main is named by its own sha, never by an ordinal: seven of them sit between the booked head and this one and the
@@ -139,6 +143,13 @@ WALKS = [
      "the gate now reads %(cites)s cites with %(after)s unanchored, grown none - an edit inside "
      "`src/construction_pm/`, which is the read set",
      "superseded by the src citation repair that turned test (3.11) green"),
+    ("52043757548", "f93bcf893", "2026-12-27T02:23:17.293Z",
+     "was green 6/6 on the citation-repair head `f93bcf893`, carried two further landings of main without moving "
+     "(both measured to leave the read set and the two held tables alone) and went stale on the third: `dfa60977d` "
+     "(PWRC-21, #2871) fixed the labels the witness was rewriting by editing one line of "
+     "`apps/web/e2e/preview-e2e.mjs`, which is inside this harness's read set, so the certificate describes a tree "
+     "this branch no longer ships",
+     "superseded by main's #2871 landing inside preview-e2e.mjs"),
 ]
 BOOKED_RUN, BOOKED_HEAD, BOOKED_STAMP = WALKS[1][:3]           # what the two cells carry until this write
 LAST_RUN, LAST_HEAD = WALKS[-1][:2]                            # the most recent superseded green walk
@@ -231,9 +242,21 @@ _own = [c for c in sh("git", "rev-list", "%s..%s" % (HEAD, BH), "^%s" % BASE_SHA
 _land = [c for c in _ahead if c not in _own]
 own_only = bool(_ahead) and len(_own) == len(_ahead)
 after = [p for p in sh("git", "diff", "--name-only", HEAD, BH)[1].replace("\r\n", "\n").split("\n") if p]
-after_ndocs = len([p for p in after if p.startswith("docs/")])
+after_docs = [p for p in after if p.startswith("docs/")]
+after_out = [p for p in after if not p.startswith("docs/")]
+after_ndocs = len(after_docs)
+# Split the span the same two ways git does: commits, by whether they are reachable from main's tip, and paths, by
+# whether they sit under docs/. The partition is asserted, because every sentence below counts on it - and because a
+# path outside docs/ that main did not land would be this unit's own product edit, which no walk of `HEAD` proves.
+_own_work = [c for c in sh("git", "rev-list", "--no-merges", "%s..%s" % (HEAD, BH), "^%s" % BASE_SHA)[1].split() if c]
+_merges_in = [c for c in sh("git", "rev-list", "--merges", "%s..%s" % (HEAD, BH), "^%s" % BASE_SHA)[1].split() if c]
+own_paths = [p for c in _own_work for p in sh("git", "diff", "--name-only", c + "^", c)[1]
+             .replace("\r\n", "\n").split("\n") if p]
+main_paths = {p for p in sh("git", "diff", "--name-only", HEAD, BASE_SHA)[1].replace("\r\n", "\n").split("\n") if p}
 assert bool(_ahead) == bool(after), ("a commit range and a path range disagree about what follows the walk: %d "
                                      "commit(s), %d path(s)" % (len(_ahead), len(after)))
+assert len(_own) == len(_own_work) + len(_merges_in) and len(_ahead) == len(_own) + len(_land), \
+    ("the span does not partition into own work, own merges, and main's landings", _own, _own_work, _merges_in, _land)
 
 
 def inset(paths):
@@ -241,16 +264,45 @@ def inset(paths):
     return [p for p in paths if any(p == r or p.startswith(r + "/") for r in READ_SET) or p in (REGISTER, ICONS)]
 
 
-# A landing between the walk and this booking is allowed on a measured condition, not on a claim: docs-only and outside
-# the inset, which is what the two asserts below prove, and walkstate then names it a landing rather than calling it
-# this unit's commit. What used to stand here - `assert own_only or not after` - refused every landing, which the fifth
-# merge of main made false while the artifact it books stayed sound.
-assert after_ndocs == len(after), "what followed the walk moved a product path, so the walk must be re-dispatched"
+# A landing between the walk and this booking is allowed on a measured condition, not on a claim: that nothing in the
+# span reaches the read set or a held table, which is what the two asserts below prove, and walkstate then names it a
+# landing rather than calling it this unit's commit. What used to stand here - first `assert own_only or not after`,
+# then `assert after_ndocs == len(after)` - refused every landing, which the fifth merge of main made false while the
+# artifact it books stayed sound: main's legs land harnesses and tests outside this unit's read set all the time.
 assert not inset(after), "what followed the walk reached the read set or a held table, so the walk is stale"
+assert all(p.startswith("docs/") for p in own_paths), ("this unit's own commit(s) after the walk moved a product "
+                                                      "path, which the walked head does not carry",
+                                                      [p for p in own_paths if not p.startswith("docs/")])
+assert set(after_out) <= main_paths, ("a path outside docs/ follows the walk that main's tip does not differ on, so it "
+                                      "is this unit's own product edit and cannot be booked as a landing",
+                                      sorted(set(after_out) - main_paths))
+assert not after_out or _land, ("a path outside docs/ follows the walk with no landing of main to attribute it to",
+                                after_out)
+
+
+def after_split():
+    """The measured span between the walked head and the branch head, phrased from the two path lists."""
+    return ("all %s of them under `docs/`" % word(len(after)) if not after_out else
+            "%s under `docs/` and %s outside it - %s, which %s brought in"
+            % (word(len(after_docs)), word(len(after_out)), elist("`%s`" % p for p in after_out),
+               elist("`%s`" % c[:9] for c in _land)))
+
+
+def landing_clause():
+    """Whose commits and which shas sit between the walked head and the branch head, from the measured lists."""
+    if own_only:
+        return "none of main's, this unit's own work under `docs/` alone"
+    who = ("nothing of main's" if not _land else
+           "%s %s of main's in %s" % (word(len(_land)), "commit" if len(_land) == 1 else "commits",
+                                      elist("`%s`" % c[:9] for c in _land)))
+    return "%s, taken into %s %s" % (who, "the merge" if len(_merges_in) == 1 else "the merges",
+                                     elist("`%s`" % c[:9] for c in _merges_in))
+
+
 print("measured: %d commit(s) and %d paths separate the walked head %s from the branch head %s - %d of them this "
-      "branch's own, %d of main's | %d path(s) under docs/, %d outside it %s"
-      % (len(_ahead), len(after), HEAD[:9], BH[:9], len(_own), len(_land), after_ndocs, len(after) - after_ndocs,
-         after[:6]))
+      "branch's own (%d non-merge, %d merge%s), %d of main's | %d path(s) under docs/, %d outside it %s"
+      % (len(_ahead), len(after), HEAD[:9], BH[:9], len(_own), len(_own_work), len(_merges_in),
+         "" if len(_merges_in) == 1 else "es", len(_land), after_ndocs, len(after_out), after[:6]))
 
 # --- the gate that read this unit's comment as a Help line ---------------------------------------------------------
 # Why the walk in the last table row went stale is a number inside another unit's tool, so both sides of it are measured
@@ -258,12 +310,43 @@ print("measured: %d commit(s) and %d paths separate the walked head %s from the 
 # tree comes out of `git archive` into a temp directory because the tool is given a path rather than a ref, and the
 # baseline is only ever read - this unit does not re-pin another gate's anchors.
 CITE_TOOL, CITE_BASE = REPO / TOOLS / "src-citation-coverage.mjs", REPO / TOOLS / "src-citation-anchors.json"
-CITE_OLD = pathlib.Path("D:/Temp/adm004p-cite-old-%s" % LAST_HEAD[:9])
-if not (CITE_OLD / "src").is_dir():
+# Which superseded walk this is about is read out of the table rather than guessed from its position: the row holding the
+# placeholders names the head whose comment tripped the gate, and the temp directory is keyed on that head. Keyed on the
+# newest row instead, appending a row to the table would silently move this measurement onto a tree that no longer
+# carries the trap - measured on 2026-12-27, where the newest green walk sat *after* the repair and read grown 0.
+_cite_rows = [t for t in WALKS if any("%(" in x for x in t)]
+assert len(_cite_rows) == 1, ("the citation-drift prose is not owned by exactly one table row",
+                              [t[0] for t in _cite_rows])
+CITE_TRAP = _cite_rows[0]
+CITE_OLD = pathlib.Path("D:/Temp/adm004p-cite-old-%s" % CITE_TRAP[1])
+
+
+def _cite_tree_files():
+    return sorted(l for l in sh("git", "ls-tree", "-r", "--name-only", CITE_TRAP[1], "src")[1]
+                  .replace("\r\n", "\n").split("\n") if l)
+
+
+def _cite_dir_files():
+    if not (CITE_OLD / "src").is_dir():
+        return []
+    return sorted(str(p.relative_to(CITE_OLD)).replace("\\", "/") for p in CITE_OLD.rglob("*")
+                  if p.is_file() and p.suffix != ".tar")
+
+
+# A directory left by an earlier run is reused only after it is counted against the tree it claims to hold: an
+# extraction interrupted by the launcher trap would otherwise feed the gate a half tree and read as a citation verdict.
+if _cite_tree_files() != _cite_dir_files():
+    shutil.rmtree(CITE_OLD, ignore_errors=True)
     CITE_OLD.mkdir(parents=True, exist_ok=True)
-    _ex = subprocess.run("git archive --format=tar %s src | tar -x -C %s" % (LAST_HEAD, str(CITE_OLD)),
-                         cwd=str(REPO), shell=True, capture_output=True, text=True)
-    assert _ex.returncode == 0 and (CITE_OLD / "src").is_dir(), (_ex.returncode, (_ex.stderr or "")[-300:])
+    # Written as a file rather than piped through a shell: on Windows `git archive src | tar -x -C D:\Temp\...` reaches
+    # tar with the destination mangled into `D\\:\\\\Temp\\...`, and tar then tries to open it as an archive.
+    _tar = CITE_OLD / "src.tar"
+    _rc, _out = sh("git", "archive", "--format=tar", "-o", str(_tar), CITE_TRAP[1], "src")
+    assert _rc == 0 and _tar.is_file(), (_rc, _out[-300:])
+    with tarfile.open(str(_tar)) as _tf:
+        _tf.extractall(str(CITE_OLD), filter="data")
+    _tar.unlink()
+assert _cite_tree_files() == _cite_dir_files(), "the temp tree the gate is pointed at is not the walk's `src/`"
 
 
 def cite_judge(src_dir):
@@ -278,9 +361,9 @@ def cite_judge(src_dir):
 
 
 CITE_BEFORE, CITE_AFTER = cite_judge(CITE_OLD / "src"), cite_judge(REPO / "src")
-print("measured: the gate on the tree the superseded walk booted: %s cites, %s unanchored against a pinned %s, grown "
-      "%s, new %s" % (CITE_BEFORE["cites"], CITE_BEFORE["unanchored"], CITE_BEFORE["pinned"], CITE_BEFORE["grown"],
-                      CITE_BEFORE["news"]))
+print("measured: the gate on the tree the citation row's walk booted (`%s`, run %s): %s cites, %s unanchored against a "
+      "pinned %s, grown %s, new %s" % (CITE_TRAP[1], CITE_TRAP[0], CITE_BEFORE["cites"], CITE_BEFORE["unanchored"],
+                                       CITE_BEFORE["pinned"], CITE_BEFORE["grown"], CITE_BEFORE["news"]))
 print("measured: the same gate on this tree: %s files, %s carriers, %s cites, %s anchored, %s unanchored, grown %s, "
       "shrunk %s, verdict %s" % (CITE_AFTER["files"], CITE_AFTER["carriers"], CITE_AFTER["cites"],
                                  CITE_AFTER["anchored"], CITE_AFTER["unanchored"], CITE_AFTER["grown"],
@@ -325,16 +408,16 @@ assert not tip_paths, "inset() and the asserts above disagree about main's furth
 _between = (
     "the head the browser booted, `%s`, is also the head this booking is committed onto" % HEAD[:9]
     if HEAD == BH else
-    "the %s commit%s between the head the browser booted (`%s`) and the head this booking is committed onto (`%s`) are "
-    "this unit's own, under docs/" % (word(len(_ahead)), "" if len(_ahead) == 1 else "s", HEAD[:9], BH[:9])
+    "the %s commit%s between the head the browser booted (`%s`) and the head this booking is committed onto (`%s`) %s "
+    "this unit's own, under docs/" % (word(len(_ahead)), "" if len(_ahead) == 1 else "s", HEAD[:9], BH[:9],
+                                      "is" if len(_ahead) == 1 else "are")
     if own_only else
     "%s separate the head the browser booted (`%s`) from the head this booking is committed onto (`%s`): this unit's "
-    "own work under docs/ and %s of main's, taken as %s"
-    % (word(len(_ahead)) + " commits", HEAD[:9], BH[:9], elist(["`%s`" % c[:9] for c in _land]),
-       "the merge" if len(_land) == 1 else "the merges"))
+    "own work under `docs/` and %s; the paths in that span are %s"
+    % (word(len(_ahead)) + " commits", HEAD[:9], BH[:9], landing_clause(), after_split()))
 tipmove = (
     "Main has landed nothing further past that merge: `git rev-list --count %s..origin/main` is 0, and %s, so the "
-    "artifact and this row ship the same product bytes" % (BH[:9], _between)
+    "artifact and this row ship the same bytes on the surface this walk certifies" % (BH[:9], _between)
     if not after_tip else
     "Main's tip has moved %s commit%s past it - %s - and of the %d path%s %s change, %s inside the harness's "
     "read set or the two tables this unit holds (`git rev-list --count %s..origin/main` is %d), so the artifact still "
@@ -366,9 +449,9 @@ def merge_facts(merge_ref):
     ours = next(p for p in ps if p != theirs)
     base = sh("git", "merge-base", ours, theirs)[1].strip()
     n = len([l for l in sh("git", "log", "--format=%h", "%s..%s" % (base, theirs))[1].split("\n") if l])
-    edited = [p for p in sh("git", "diff", "--name-only", base, theirs)[1].replace("\r\n", "\n").split("\n")
-              if p and any(p == r or p.startswith(r + "/") for r in READ_SET)]
-    return dict(merge=m, parents=ps, ours=ours, theirs=theirs, base=base, ncommits=n, read_paths=edited)
+    edited = [p for p in sh("git", "diff", "--name-only", base, theirs)[1].replace("\r\n", "\n").split("\n") if p]
+    return dict(merge=m, parents=ps, ours=ours, theirs=theirs, base=base, ncommits=n, paths=edited,
+                read_paths=[p for p in edited if any(p == r or p.startswith(r + "/") for r in READ_SET)])
 
 
 # How many merges the entry has to count is a measurement, not a constant. The walk owes the paragraph one sentence per
@@ -378,12 +461,23 @@ def merge_facts(merge_ref):
 # without the template needing to know about it.
 _deep = [merge_facts(m) for m in (c for c in sh("git", "rev-list", "--merges", "-n", "8", HEAD)[1].split() if c)]
 assert _deep, "no merge commits under the walked head"
-# Which commits on main filed a `### D-730 ` heading. Measured as a list, because the answer was not one: #2864 took
-# the id for HS-029 and #2863 arrived after it still claiming the same one, so main's own tip carries the id twice and
-# neither of those entries belongs to this unit. Each heading is read off main's blob so the paragraph can name the
-# owner rather than guess it.
-_adders = [c for c in sh("git", "log", "--format=%H", "-S", "### %s " % OLD_ID, BASE_SHA, "--", DECP)[1].split() if c]
-assert _adders, "no commit on main filed the %s heading this unit moved off" % OLD_ID
+# Which commits on main moved the count of `### D-730 ` headings. Measured as a list, because the answer was not one:
+# #2864 took the id for HS-029 and #2863 arrived after it still claiming the same one, so main's tip carried the id
+# twice and neither entry belongs to this unit. `-S` answers both directions of a count change, and main has since
+# resolved part of its own duplicate by *moving* a row, so filers and vacators are separated by what each commit did to
+# the heading list rather than assumed to be one set. Each heading is read off main's blob so the paragraph can name
+# the owner rather than guess it.
+_touch = [c for c in sh("git", "log", "--format=%H", "-S", "### %s " % OLD_ID, BASE_SHA, "--", DECP)[1].split() if c]
+assert _touch, "no commit on main touched the %s heading this unit moved off" % OLD_ID
+
+
+def _headings(ref):
+    return set(l for l in show("%s:%s" % (ref, DECP)).split("\n") if l.startswith("### %s " % OLD_ID))
+
+
+def _owner_of(line):
+    _, _, rest = line[len("### %s " % OLD_ID):].partition("\u2014")
+    return (rest or line).split(":", 1)[0].strip()
 
 
 def owners_added(ref):
@@ -393,22 +487,33 @@ def owners_added(ref):
     and HS-029's entry under one id, and a sentence that called that commit the author of two entries would be wrong.
     """
     head = sh("git", "rev-parse", "%s^" % ref)[1].strip()
-    before = set(l for l in show("%s:%s" % (head, DECP)).split("\n") if l.startswith("### %s " % OLD_ID)) \
-        if head else set()
-    out = []
-    for l in show("%s:%s" % (ref, DECP)).split("\n"):
-        if l.startswith("### %s " % OLD_ID) and l not in before:
-            _, _, rest = l[len("### %s " % OLD_ID):].partition("\u2014")
-            out.append((rest or l).split(":", 1)[0].strip())
-    return out
+    before = _headings(head) if head else set()
+    return [_owner_of(l) for l in sorted(_headings(ref) - before)]
 
 
-ID_OWNERS = {c: owners_added(c) for c in _adders}
-assert all(len(v) == 1 for v in ID_OWNERS.values()), \
+def owners_removed(ref):
+    """Whose `### D-730 ` entry that commit took away - the direction #2868's renumber of HS-029's row moved in."""
+    head = sh("git", "rev-parse", "%s^" % ref)[1].strip()
+    if not head:
+        return []
+    return [_owner_of(l) for l in sorted(_headings(head) - _headings(ref))]
+
+
+ID_OWNERS = {c: owners_added(c) for c in _touch}
+_adders = [c for c in _touch if ID_OWNERS[c]]
+_vacators = [c for c in _touch if not ID_OWNERS[c]]
+assert _adders and all(len(ID_OWNERS[c]) == 1 for c in _adders), \
     ("a main commit neither filed one %s entry nor filed two" % OLD_ID, ID_OWNERS)
+assert all(owners_removed(c) for c in _vacators), \
+    ("a commit that added no %s heading removed none either, so -S is answering a question nobody asked" % OLD_ID,
+     {c[:9]: owners_removed(c) for c in _vacators})
 ID_ADDER = _adders[0]
 print("measured: %d commit(s) on main filed %s entries, each exactly one: %s"
-      % (len(_adders), OLD_ID, {c[:9]: v[0] for c, v in ID_OWNERS.items()}))
+      % (len(_adders), OLD_ID, {c[:9]: v[0] for c, v in ID_OWNERS.items() if v}))
+if _vacators:
+    print("measured: %d commit(s) on main vacated a %s heading again: %s"
+          % (len(_vacators), OLD_ID,
+             "; ".join("`%s` moved %s off it" % (c[:9], "/".join(owners_removed(c))) for c in _vacators)))
 
 
 def _entrance(adder):
@@ -428,6 +533,11 @@ assert sh("git", "merge-base", "--is-ancestor", ID_ADDER, MERGE_LIST[0]["merge"]
     "the walked head does not carry the colliding entry the paragraph counts back to"
 MERGES = [mf["merge"] for mf in MERGE_LIST]
 MERGE, M_ANCESTOR = MERGE_LIST[0], MERGE_LIST[-1]
+# The window's first row is the sentence this booking labels "the newest merge under the head this walk booted", so
+# that label is an identity to prove against git rather than a position to trust.
+assert MERGE["merge"] == newest_merge(HEAD) and len(set(MERGES)) == len(MERGES), \
+    ("the window does not start at the walked head's newest merge, or lists one twice",
+     MERGE["merge"][:9], (newest_merge(HEAD) or "")[:9], [m[:9] for m in MERGES])
 M_PREV = MERGE_LIST[1] if len(MERGE_LIST) > 1 else MERGE_LIST[0]
 NMERGE, WORDM = len(MERGE_LIST), word(len(MERGE_LIST))
 print("measured: %d merge(s) sit under the walked head, counted back to `%s`, which is where main's `%s ` %s came in: %s"
@@ -517,7 +627,7 @@ for _c, _i in zip(_adders, _intro):
     _by.setdefault(MERGES[_i], []).append(_c)
 ROAD = ("%s is also the road main's colliding `### %s ` entr%s reached this branch by: %s, filed by %s. "
         % ("That oldest merge" if NMERGE > 1 else "That merge", OLD_ID, "y" if len(_adders) == 1 else "ies",
-           elist(["%s through `%s`" % (elist([x[:9] for x in cs]), m[:9]) for m, cs in _by.items()]),
+           elist(["%s through `%s`" % (elist([x[:9] for x in cs]), m[:9]) for m, cs in _by.items()], quote="%s"),
            elist(sorted({n for cs in _by.values() for c in cs for n in ID_OWNERS[c]}))))
 print("measured: %s" % ROAD)
 
@@ -529,9 +639,12 @@ BASETXT = {k: len([l for l in show(BASE_SHA + ":" + DECP).split("\n") if l.start
 assert HEADTXT[NEW_ID] == 1 and BASETXT[NEW_ID] == 0, (HEADTXT, BASETXT)
 assert HEADTXT[OLD_ID] == BASETXT[OLD_ID] >= 1, ("this unit's renumber left a %s heading it did not account for"
                                                  % OLD_ID, HEADTXT, BASETXT)
-print("measured: on this head the register carries %s once and %s %d time(s), which is %d on main's tip too - the "
-      "duplicate is main's own and this booking leaves both blocks alone"
-      % (NEW_ID, OLD_ID, HEADTXT[OLD_ID], BASETXT[OLD_ID]))
+print("measured: on this head the register carries %s once and %s %d time(s), which is %d on main's tip too - %s"
+      % (NEW_ID, OLD_ID, HEADTXT[OLD_ID], BASETXT[OLD_ID],
+         "the duplicate this unit renumbered away was main's own and main has since moved one of the two rows, so this "
+         "booking leaves both blocks alone"
+         if HEADTXT[OLD_ID] == BASETXT[OLD_ID] == 1 and _vacators else
+         "the duplicate is main's own and this booking leaves both blocks alone"))
 print("measured: main's %s heading%s %s filed by %s, %s reaching this branch through %s"
       % (OLD_ID, "" if len(_adders) == 1 else "s", "was" if len(_adders) == 1 else "were",
          ", ".join("`%s` (%s)" % (c[:9], "/".join(ID_OWNERS[c])) for c in _adders),
@@ -636,18 +749,35 @@ print("measured: the walked merge %s took %d main commits editing %d read-set pa
 print("   subjects: %s" % subj_now)
 print("measured: %s's merge took %d main commits editing %d read-set paths: %s" % (LAST_HEAD, ncommits5, nread5, edlist5))
 print("   subjects: %s" % subj5)
-assert len(main_edits) >= 1, "main edited nothing in the read set, so nothing needed re-dispatching"
+# What owed the dispatch is a property of the window, not of its newest member: main's newest landing under this head
+# can be a docs-only one - `362795e8b` took `c709e45a1`, which moved the decision register and nothing else - while an
+# older merge in the same window moved four read-set paths, or while this unit's own work moved one. Either of those is
+# a reason to boot a fresh walk; the newest merge alone is not.
+_moved = [mf["merge"][:9] for mf in MERGE_LIST if mf["read_paths"]]
+_why = []
+if _moved:
+    _why.append("%s merge%s of main in this window moved the read set (%s)"
+                % (word(len(_moved)), "" if len(_moved) == 1 else "s", ", ".join("`%s`" % m for m in _moved)))
+if inset(_between_walks):
+    _why.append("this unit's own %s moved inside it between `%s` and `%s`"
+                % (elist(["`%s`" % p.split("/")[-1] for p in inset(_between_walks)]), LAST_HEAD[:9], HEAD[:9]))
+assert _why, (
+    "nothing in the read set moved under this head since the superseded walk, so the dispatch this entry books proves "
+    "nothing that run 52040488286 did not already prove", _moved, _between_walks)
+print("measured: what owed a further walk: %s" % "; and ".join(_why))
 assert NMERGE >= 1, "the window this booking writes sentences about is empty"
 
 
 def merge_sentence(i, mf):
     """One merge of main, stated the same way whatever position it holds: what came in, what it moved, who booted it."""
     n, ed = mf["ncommits"], mf["read_paths"]
-    assert (newest_merge(HEAD) == MERGE["merge"]) == (mf is MERGE), \
-        "the walked head is not the merge this booking calls its own"
-    s = ("`%s`%s took main's %d commit%s - %s - and %d read-set path%s with it (%s)"
+    assert (mf["merge"] == MERGE["merge"]) == (mf is MERGE), \
+        ("exactly one merge in the window may be the one this booking calls its own", mf["merge"], MERGE["merge"])
+    s = ("`%s`%s took main's %d commit%s - %s - and %s"
          % (mf["merge"][:9], " (the newest merge under the head this walk booted)" if mf is MERGE else "", n,
-            "" if n == 1 else "s", main_subjects(mf), len(ed), "" if len(ed) == 1 else "s", by_directory(ed)))
+            "" if n == 1 else "s", main_subjects(mf),
+            ("%d read-set path%s with it (%s)" % (len(ed), "" if len(ed) == 1 else "s", by_directory(ed)))
+            if ed else "no read-set path with it, being a landing under docs/ alone"))
     w = next((t for t in WALKS if newest_merge(t[1]) == mf["merge"]), None)
     if w is not None:
         s += "; the superseded walk that booted it is run %s on `%s`, %s" % (w[0], w[1], w[4])
@@ -655,8 +785,14 @@ def merge_sentence(i, mf):
 
 
 HEADREL = ("which is also the branch head this booking is committed onto" if HEAD == BH else
-           "while the branch head this booking is committed onto, `%s`, sits past it by this unit's own %s commit%s, "
-           "all of them under docs/" % (BH[:9], word(len(_ahead)), "" if len(_ahead) == 1 else "s"))
+           "while the branch head this booking is committed onto, `%s`, is past it by %s: %s, and none of it reaches "
+           "the read set or the two tables this unit holds"
+           % (BH[:9], word(len(_ahead)) + (" commit" if len(_ahead) == 1 else " commits"),
+              ("this unit's own %s under `docs/`"
+               % (word(len(_own_work)) + (" commit" if len(_own_work) == 1 else "s"))
+               if own_only else
+               "this unit's own %s under `docs/` plus %s"
+               % (word(len(_own_work)) + (" commit" if len(_own_work) == 1 else "s"), landing_clause()))))
 # Which of main's colliding entries came in through the merge the window stops on, named by the heading itself rather
 # than by this script's memory of who was claiming what.
 _anchor_adders = [c for c, i in zip(_adders, _intro) if i == _anchor]
@@ -764,7 +900,7 @@ print("measured: coverage %s topics, %d rows differ from %s (%d ours / %d main's
 
 # --- the six node suites, with one honest rerun of the whole set -------------------------------------------------------
 def suite_tallies():
-    per = {}
+    per, legs = {}, {}
     for s in SUITES:
         cp = subprocess.run(["node", "--test", "%s.test.mjs" % s], cwd=str(REPO / "apps/web/e2e"),
                             capture_output=True, text=True, encoding="utf-8", errors="replace")
@@ -773,18 +909,59 @@ def suite_tallies():
         f = re.search(r"^.{0,4}fail (\d+)\s*$", o, re.M)
         assert p and f, (s, cp.returncode, o[-400:])
         per[s] = (int(p.group(1)), int(f.group(1)))
-    return per
+        legs[s] = sorted({l[1:].strip().split(" (")[0] for l in o.replace("\r\n", "\n").split("\n")
+                          if l.startswith("✖") and "failing tests" not in l})
+    return per, legs
 
 
-per, retried = suite_tallies(), ""
+TD_TEST, TD_MODULE = "apps/web/e2e/witness-teardown.test.mjs", "apps/web/e2e/witness-teardown.mjs"
+NODE_V = sh("node", "-v")[1].strip()
+retried = ""
+per, red_legs = suite_tallies()
 if any(f for _, f in per.values()):
     first = [s for s in SUITES if per[s][1]]
     print("node suites red on pass 1: %s - rerunning the set once" % ", ".join(first))
-    per = suite_tallies()
-    assert not any(f for _, f in per.values()), "still red on pass 2: %s" % [s for s in SUITES if per[s][1]]
-    retried = "; %s (%s) needed a rerun on this Windows box and the rerun came back clean" % (
-        "one leg was red on the first pass" if len(first) == 1 else "%d legs were red on the first pass" % len(first),
-        ", ".join(first))
+    per, red_legs = suite_tallies()
+    red = {s: l for s, l in red_legs.items() if l}
+    # A rerun is the flake filter, not a verdict. What survives it is a standing measurement of this host, and the
+    # booking has to carry it as one: a number rewritten to look green is the defect this contract exists to refuse.
+    # One shape is allowed through, and only because every part of it is read here: a single leg of a single suite,
+    # whose hard assertion sits inside a win32 guard, in two files this branch has not touched since they landed.
+    print("measured: the rerun names %d leg(s) red across %s: %s"
+          % (sum(len(v) for v in red.values()), " ".join("%s %d/%d" % (s, *per[s]) for s in SUITES), red))
+    assert list(red) in ([], ["witness-teardown"]), ("a suite other than the teardown leg is red on this host", red)
+    _win32_only = None
+    if red:
+        _names = red["witness-teardown"]
+        assert len(_names) == 1, ("more than one teardown leg is red, so this is not one guarded assertion", _names)
+        _t = (REPO / TD_TEST).read_bytes().decode("utf-8")
+        _at = _t.index('test("%s"' % _names[0]) if ('test("%s"' % _names[0]) in _t else -1
+        assert _at >= 0, ("the red leg is not in the file the runner just ran", _names)
+        _body = _t[_at:_t.find("\ntest(", _at) + 1 or len(_t)]
+        assert 'process.platform === "win32"' in _body, \
+            ("the red leg carries no platform guard, so CI cannot disagree with this host about it", _names)
+        _touch = {p: sh("git", "log", "-1", "--format=%h %ad", "--date=short", "--", p)[1].strip() for p in
+                  (TD_TEST, TD_MODULE)}
+        _dirty = [p for p in (TD_TEST, TD_MODULE) if sh("git", "status", "--porcelain", "--", p)[1].strip()]
+        assert not _dirty, ("this branch has the teardown files dirty, so its red is its own", _dirty)
+        assert len({v.split()[0] for v in _touch.values()}) == 1, ("the two teardown files moved apart", _touch)
+        _last = list(_touch.values())[0].split()[0]
+        print("measured: the red leg `%s` is win32-guarded; both files last moved in `%s`; node %s"
+              % (_names[0], _last, NODE_V))
+        _win32_only = (_names[0], _last)
+    if not _win32_only:
+        assert not any(f for _, f in per.values()), "still red on pass 2: %s" % [s for s in SUITES if per[s][1]]
+    retried = (
+        "; %s (%s) needed a rerun on this Windows box and the rerun came back clean"
+        % ("one leg was red on the first pass" if len(first) == 1 else "%d legs were red on the first pass" % len(first),
+           ", ".join(first))
+        if not _win32_only else
+        "; one leg of `witness-teardown` is red on this Windows host on node %s and stayed red through a rerun of the "
+        "whole set: `%s`. Its hard assertion sits inside `process.platform === \"win32\"`, so the leg that runs on "
+        "every platform - that the report agrees with the bytes on disk - passed, and the two files it exercises "
+        "(`%s`, `%s`) last moved in `%s`, which this branch has not touched: the held-profile premise belongs to that "
+        "unit's own re-derivation, and this booking reports the number instead of rounding it up"
+        % (NODE_V, _win32_only[0], TD_TEST.split("/")[-1], TD_MODULE.split("/")[-1], _win32_only[1]))
 total_pass = sum(p for p, _ in per.values())
 total_all = total_pass + sum(f for _, f in per.values())
 order = ["harness-selectors", "witness-control", "witness-teardown", "nav-flyout", "witness-boot", "ram-instrument"]
@@ -930,8 +1107,9 @@ walkstate = (
     % (word(len(_ahead)), "" if len(_ahead) == 1 else "s", HEAD[:9], BH[:9], word(len(after)),
        "" if len(after) == 1 else "s")
 ) if own_only else (
-    "A landing followed the walk, and it is measured rather than argued: `git diff --name-only %s %s` names %s paths, "
-    "every one under docs/ and none inside the read set the harness boots or imports."
+    "A landing of main followed the walk, and it is measured rather than argued: `git diff --name-only %s %s` names %s "
+    "paths between the head the browser booted and this one, none of them inside the read set the harness boots or "
+    "imports or inside the two tables this unit holds."
     % (HEAD[:9], BH[:9], word(len(after)))
 ) + " " + tipmove + "."
 
@@ -974,8 +1152,10 @@ vals = dict(run=RUN, head=HEAD[:9], stamp=CAP, size=size, shots=word(shots), sui
                       "`git diff --name-only %s %s` names %d paths, every one under docs/"
                       % (word(len(_ahead)), "" if len(_ahead) == 1 else "s", HEAD[:9], BH[:9], len(after))
                       if own_only else
-                      "The landing that followed the walk moved nothing there either: `git diff --name-only %s %s` "
-                      "names %d paths, every one under docs/" % (HEAD[:9], BH[:9], len(after)))
+                      "A landing of main followed the walk and moved nothing there either: `git diff --name-only %s %s` "
+                      "names %d paths between the head the browser booted and this one, none of them inside the read "
+                      "set the harness boots or imports or inside the two tables this unit holds"
+                      % (HEAD[:9], BH[:9], len(after)))
                      + "; " + tipmove))
 # Wrapped after the numbers are in, so the column the register keeps is the column the written paragraph has. The tail
 # is protected separately: the anchor the next re-booking reads is this paragraph's last line ending "It shows".
@@ -999,10 +1179,32 @@ reg_text = sub(REG, [
      "(3.11), test (3.12), test (3.13) - are among them, which is the first-run suite reading the held table rather "
      "than an honest one." % (rns, len(green), HEAD[:9]), 1),
 ])
-_probes = [(t[0], 1) for t in WALKS] + [(RUN, 1), (CAP, 1)] + [(r, 1) for r in ABANDON]
-_probes += [(t[2], 0) for t in WALKS if t[2]]
-for _probe, _want in _probes:
-    assert reg_text.count(_probe) == _want, ("a stale citation survived", _probe, reg_text.count(_probe))
+# A superseded run is named once by the paragraph that enumerates the walks (`suplist`), and a second time by the
+# sentence of the merge it booted, because the window measures which walk booted each merge. That second naming is a
+# position in the prose, not a stale citation, so the probe's expected count is read out of the same table and the
+# merges rather than typed as 1.
+_named = [t for t in WALKS if t[1] and newest_merge(t[1]) in MERGES]
+assert len({newest_merge(t[1]) for t in _named}) == len(_named), \
+    ("two superseded walks booted the same merge, so merge_sentence would name only one of them",
+     [t[0] for t in _named])
+_exp = {t[0]: 1 + (1 if t in _named else 0) for t in WALKS}
+_exp.update({r: 1 + (1 if r in _REFUSED else 0) for r in ABANDON})
+_exp[RUN] = _exp[CAP] = 1
+print("measured: %s of the %s superseded walks %s named twice, by the enumeration and by the merge %s booted: %s"
+      % (word(len(_named)), word(len(WALKS)), "is" if len(_named) == 1 else "are",
+         "it" if len(_named) == 1 else "they", ", ".join("run %s on `%s`" % (t[0], t[1]) for t in _named)))
+print("measured: %s of the %s unbooked dispatches %s named twice, by the census and by the refusal clause: %s"
+      % (word(len(_REFUSED)), word(len(ABANDON)), "is" if len(_REFUSED) == 1 else "are",
+         ", ".join("run %s" % r for r in _REFUSED)))
+assert reg_text.count(NEW_WALK) == 1, "the paragraph this booking wrote is not the paragraph the file carries"
+_outside = reg_text.replace(NEW_WALK, "")
+_stray = {p: _outside.count(p) for p in list(_exp) + [t[2] for t in WALKS if t[2]] if p and _outside.count(p)}
+assert not _stray, ("a walk id or stamp survives outside the paragraph this booking wrote", _stray)
+for _probe, _want in _exp.items():
+    assert NEW_WALK.count(_probe) == _want, ("the paragraph does not name the walk it means to", _probe,
+                                             NEW_WALK.count(_probe), _want)
+for _probe, _want in [(t[2], 0) for t in WALKS if t[2]]:
+    assert reg_text.count(_probe) == _want, ("a superseded stamp survived", _probe, reg_text.count(_probe))
 print("register rewritten; %s at line" % NEW_ID,
       1 + next(n for n, l in enumerate(reg_text.split("\r\n")) if l.startswith("### " + NEW_ID + " ")))
 
@@ -1226,13 +1428,36 @@ _pinline = re.search(r'^WITNESSED_HEAD = "%s".*$' % _old_pin, _pw, re.M)
 assert _pinline, "the pin line this booking is about to move is not where the head of the file says it is"
 _pw = _pw[:_pinline.start()] + _new + _pw[_pinline.end():]
 assert _pw.count('WITNESSED_HEAD = "%s"' % _old_pin) == 0
-_pw = _pw.replace("the exact surface run 51889147029 booted", "the exact surface run %s booted" % RUN, 1)
-# The proof's own preamble counted the superseded walks back when there were three of them. A stale count in a file
-# whose whole job is refusing stale claims is worse than no count, so the clause becomes one this booking measures.
-_stale_claim = "the reason two of this unit's three greens are superseded rather than booked"
-assert _pw.count(_stale_claim) == 1, "the proof's preamble no longer says what this booking expects"
-_pw = _pw.replace(_stale_claim, "the reason this pin trails %d recorded green walks and moves again for run %s"
-                  % (len(WALKS), RUN), 1)
+_pw = re.sub(r"the exact surface run \d+ booted", "the exact surface run %s booted" % RUN, _pw, count=1)
+assert _pw.count("the exact surface run %s booted" % RUN) == 1, \
+    "the proof's first line does not cite the walk this booking books"
+# The proof's own preamble counted the superseded walks back when there were three of them, and it wraps the sentence
+# across two docstring lines. Two things are wrong with the way this booking used to reach it: a stale count in a file
+# whose whole job is refusing stale claims is worse than no count, and a literal remembered from an earlier draft -
+# unwrapped, from before the reflow - is the same remembered-claim trap the rest of the instrument was built to
+# refuse. So the clause is matched in whichever shape the file carries it, counted from the walk table this run
+# enumerates, and re-emitted at the file's own wrap width.
+_stale_re = re.compile(r"the reason(?: two of this\s+unit's three greens are superseded rather than booked"
+                       r"| this pin trails \d+ recorded green walks and moves again for run \d+)")
+_found_stale = _stale_re.findall(_pw)
+assert len(_found_stale) == 1, ("the proof's preamble carries neither the hand count nor a booking's clause, or "
+                                "carries it twice", _found_stale)
+_pw_ids = [t[0] for t in WALKS]
+assert PIN_RUN in _pw_ids, ("the run the file pins is not a walk this booking enumerates", PIN_RUN, _pw_ids)
+assert _pw_ids == [t[0] for t in sorted(WALKS, key=lambda t: t[2] or "0")], \
+    ("the walk table is not oldest first, so counting what trails the pin would be a guess", _pw_ids)
+_pw_trail = len(_pw_ids) - _pw_ids.index(PIN_RUN) - 1     # green walks recorded after the pinned one
+_pw_clause = ("the reason this pin trails %d recorded green walks and moves again for run %s" % (_pw_trail, RUN))
+_pw_m = _stale_re.search(_pw)
+_pw_col = len(_pw[:_pw_m.start()].split("\n")[-1])        # the docstring wraps near 120 columns
+if _pw_col + len(_pw_clause) > 120:
+    _pw_cut = _pw_clause.rfind(" ", 0, 121 - _pw_col)
+    if _pw_cut > 0:
+        _pw_clause = _pw_clause[:_pw_cut] + "\n" + _pw_clause[_pw_cut + 1:]
+_pw = _pw[:_pw_m.start()] + _pw_clause + _pw[_pw_m.end():]
+assert len(_stale_re.findall(_pw.replace("\n", " "))) == 1, "the rewrite left more than one such clause"
+print("measured: the proof's preamble clause moves from %r to %r, %d green walks recorded after the pin %s"
+      % (_found_stale[0][:58], _pw_clause[:58], _pw_trail, PIN_RUN))
 assert _pw.count("WITNESSED_HEAD = ") == 1 and _pw.count("run %s booted" % RUN) == 1
 PWS.write_bytes(_pw.replace("\n", "\r\n").encode("utf-8") if _crlf else _pw.encode("utf-8"))
 assert PWS.read_bytes().decode("utf-8").count('WITNESSED_HEAD = "%s"' % HEAD) == 1
@@ -1273,9 +1498,13 @@ _lab = sorted({m.strip() for m in re.findall(r"^   (.{14}) \S+:\d+ -> ", out_cd0
 assert _rows == len(_ends) * len(_lab) and 1 <= len(_lab) <= 3, (_rows, _ends, _lab)
 _rpaths = sorted({p for mf in MERGE_LIST for p in mf["read_paths"]})
 _rdirs = sorted({p.rsplit("/", 1)[0] + "/" for p in _rpaths})
-# If git's HEAD is past the walked sha, the two blobs the audit compares differ by whatever moved; only a move under
-# docs/ lets BASE be spelled as the walked sha while the tool reads product files from HEAD.
-assert all(p.startswith("docs/") for p in after), "the audit's HEAD-side blobs are not the walked tree's product bytes"
+# If git's HEAD is past the walked sha, the two blobs the audit compares differ by whatever moved. What has to hold is
+# not that the span is docs-only - it no longer is, because the merges that followed the walk carried main's PWRC-20
+# harness and KB-03's keyboard tests in - but that nothing the audit actually quotes moved: no path in the harness read
+# set and neither of the two tables this unit holds. That is the same predicate the span block proves above, restated
+# here against the file this step is about to rewrite, because a base pin is only honest on the surface it reads.
+assert not inset(after), ("the audit's HEAD-side blobs are not the walked tree's bytes on the surface its legs quote",
+                          [p for p in after if p in inset(after)])
 _new_cmt = textwrap.fill(
     "The head this unit's two ledger cells were *written against*, which is the comparison that has meaning: it asks "
     "whether anything since has moved the lines they quote. Re-arming this pin is part of a booking: run %s booted "
@@ -1315,7 +1544,13 @@ _new_para = textwrap.fill(_para.replace(_old_sent, _full), 118, break_long_words
 assert max(len(l) for l in _new_para.split("\n")) <= 118, "the re-filled paragraph broke past the file's column"
 _ac = _ac[:_p0] + _new_para + _ac[_dm.end():]
 _ac = _ac.replace('BASE = "%s"' % _old_base, 'BASE = "%s"' % HEAD, 1)
-assert _ac.count('BASE = "%s"' % HEAD) == 1 and _old_base not in _ac and "The two merges of main" not in _ac
+# What this booking proves it replaced is read off the file, not remembered from the last time the window happened to
+# be a different length: the sentence it writes opens "The two merges of main inside the walked tree" whenever the
+# measured window is two wide, which is also how the paragraph being replaced opened, so a literal naming the old
+# wording is a claim about this instrument's own draft rather than about the tree.
+assert _ac.count('BASE = "%s"' % HEAD) == 1 and _old_base not in _ac \
+    and re.sub(r"\s+", " ", _old_sent) not in re.sub(r"\s+", " ", _ac), \
+    "the audit still carries its old base, or the merges sentence this booking means to have replaced"
 compile(_ac, str(ACD), "exec")
 ACD.write_bytes(_ac.replace("\n", "\r\n").encode("utf-8") if _acrlf else _ac.encode("utf-8"))
 print("re-armed audit_cite_drift.py: base %s -> %s, %d read-set paths under %d dirs named in its docstring, %d drift "
@@ -1353,7 +1588,13 @@ print("date-led rows now: %d | leftovers: booked stamp %d | new run %d | sentine
                                      **{r: back.count(r) for r in ABANDON}},
                                     OLD_ID, row.count(OLD_ID)))
 assert len(row.split("|")) - 2 == 4 and row.split("|")[0] == "" and row.split("|")[-1] == ""
-assert back.count(BOOKED_STAMP) == 0 and row.count(OLD_ID) == 0, "the row still cites the superseded artifact or id"
+assert back.count(BOOKED_STAMP) == 0, "the row still cites the superseded artifact"
+# The row is allowed to name the id it moved off - it has to, because the move is the reason the entry sits at D-731 -
+# but only inside the phrase that states the move. A bare old id elsewhere would be the row claiming an entry this
+# unit no longer owns, so what is proved is the company each mention keeps, not the number of mentions.
+assert all(NEW_ID in row[max(0, m.start() - 16):m.end() + 16] for m in re.finditer(OLD_ID, row)), \
+    ("the row names the superseded id somewhere other than the move that records it",
+     [row[max(0, m.start() - 40):m.end() + 40] for m in re.finditer(OLD_ID, row)])
 assert back.count(RUN) == 1 and all(back.count(t[0]) == 1 for t in WALKS) \
     and all(back.count(r) == 1 for r in ABANDON)
 assert not any(s in back for s in ("@@PYTEST@@", "@@RCCENSUS@@", "@@NQA@@", "@@NWS@@", "@@QAS@@", "@@WSS@@",

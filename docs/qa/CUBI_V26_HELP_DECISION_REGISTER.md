@@ -2457,7 +2457,7 @@ at the catalogue key that is not labelled Global, and a labelled row filed at a 
 body (`workspace-code-dictionary.ts:65`, `:69`, applied at `apps/web/src/main.ts:5489-5556`), and the box the write costs
 is chosen from the record's own fields (`src/construction_pm/privilege_gates.py:807-816`, verb map at :878-883).
 
-The five reasons, numbered because seven shipped comments cite them as `D-731 §N` and the test module promises its legs arrive
+The five reasons, numbered because 7 comments under `src/`, `apps/` and `tests/` cite them as `D-731 §N` and the test module promises its legs arrive
 "in the order the decision register states it" (tests/test_adm004p_global_codes_wire.py:9-17):
 
 1. **§1 - the label was the whole of the tenancy.** A body that said `scope_kind: "GLOBAL"` was filed at the opened
@@ -2480,12 +2480,71 @@ The five reasons, numbered because seven shipped comments cite them as `D-731 §
    applies to that number unchanged.
 
 The served walk is `apps/web/e2e/adm004p-global-activity-codes-v26.mjs`, and the ledger now rests on it: run
-51889147029 (capturedAt 2026-12-26T03:17:47.006Z, `gitHead == testedCodeSha == 6bc586e7e`, 6 scenarios / 6 pass / 0 fail,
-0 exceptions, 0 consoleErrors, 0 apiFailures, noise attribution claimed 4 / unclaimed 0 / unusedClaims 0). It is the second
-green walk of this contract rather than the first: run 51879998311 passed 6/6 on `6e1a1ea2d`, and the
-renumber that moved this entry from D-724 to D-727 rewrote comment text in ten files under `src/` and `apps/web/`,
-so the ledger's own rule - re-run the witness on that head instead of carrying it over - sent a fourth dispatch at
-`6bc586e7e`, and its `gitHead == testedCodeSha` pair above is what makes the booked claim checkable rather than
+52060071694 (capturedAt 2026-12-27T05:03:17.000Z, `gitHead == testedCodeSha == 5e4693039`, 6 scenarios / 6 pass / 0
+fail, 0 exceptions, 0 consoleErrors, 0 apiFailures, noise attribution claimed 4 / unclaimed 0 / unusedClaims 0,
+witness.json 19,906 bytes and seven screenshots). It is the tenth green walk of this contract rather than the first,
+and the nine it superseded went stale for different reasons: run 51879998311 on `6e1a1ea2d` the harness fix that made
+a CI witness of this contract possible at all; run 51889147029 on `6bc586e7e` followed the renumber that moved this
+entry from D-724 to D-727 and is the artifact both cells carried until this write; run 51903491645 on `a6a42c6d4` came
+out of a merge of main, passed 6/6 and was never booked: the host lost power in the middle of that booking and the two
+ledger cells were reset to the last booked head rather than left half-written; run 51933002275 on `c238ea443` was
+green on the D-727 to D-729 renumber of the merged tree and went stale before its booking ran, when main moved the
+harness read set again; run 51942788296 on `c1818b92d` was green 6/6 on the merge of main at `c1818b92d` and was never
+booked either: this instrument asserted that the Actions run map records the sha the browser booted, which it does
+not, and the cells were reset to the last booked head while that premise was being replaced; run 52031627243 on
+`0f2532f76` was green 6/6 on the merge of main at `0f2532f76`, which took #2857's PWRC-19 witness fix and line-4 row
+101c's landing, and went stale for this write because main's #2861 then edited `apps/web/e2e/preview-e2e.mjs` - a path
+inside the read set; run 52036645291 on `0ba5e3ad3` was green 6/6 on the merge of main at `0ba5e3ad3`, which took
+#2860's group switch and #2861's keyboard-matrix fix, and went stale twice over: main's #2863 and #2864 then landed
+commits under `src/construction_pm/` - inside the read set - and this unit's own decision id moved off the D-730 those
+two shared; run 52040488286 on `5a4ebf86c` was green 6/6 on the renumbered head `5a4ebf86c` and went stale on a
+reading of this unit's own comment rather than on one of main's: PUB-001e's new gate continues a bare `:N` from the
+nearest `pages.txt` anchor in the same block, so the `:425-427` under the `codes` namespace counted as a citation of
+engineering-v26 pages.txt - 58 unanchored against a pinned 57, and `test (3.11)` red on that head for the first time
+in this contract. Naming the module in `5baab11fb` is the repair main landed for the same shape in
+`ai_action_decision_tools.py`, and the gate now reads 144 cites with 57 unanchored, grown none - an edit inside
+`src/construction_pm/`, which is the read set; run 52043757548 on `f93bcf893` was green 6/6 on the citation-repair
+head `f93bcf893`, carried two further landings of main without moving (both measured to leave the read set and the two
+held tables alone) and went stale on the third: `dfa60977d` (PWRC-21, #2871) fixed the labels the witness was
+rewriting by editing one line of `apps/web/e2e/preview-e2e.mjs`, which is inside this harness's read set, so the
+certificate describes a tree this branch no longer ships. The two dispatches this unit asked for and booked nowhere
+are named here rather than left out of the count: run 51942582323 is completed/cancelled, run 52035731757 is
+completed/failure. All of them were dispatched against `main`, so the `head_sha` Actions records for them is that
+ref's tip and not a commit the browser ever booted - the field this instrument once mistook for the walked sha, which
+is why the claim above rests on the artifact's own pair instead. Run `52035731757` refused before booting a browser,
+and its own log says why: the harness name was passed without its `.mjs` extension, so the plan step's `git cat-file
+-e` found no such file on the target and the job exited non-zero. Five merges of main sit under the head this walk
+boots, counted back to `bdf969aa1` - the oldest of them, which is where main's `### D-730 ` entry filed by `HS-029`
+and `PUB-001e` reached this branch - and each of them is measured rather than remembered: `bdf969aa1` took main's 2
+commits - `a32c03d42 line3 PUB-001e: src's Help citations resolve aga`, `e3f4076b0 line4 row 101d: settle the two
+witness harnesses` - and 4 read-set paths with it (3 under `src/construction_pm/` (ai_action_decision_tools.py,
+project_schedule_settings_repository.py, project_website.py); 1 under `src/construction_pm/http/`
+(project_lifecycle_routes.py)); the superseded walk that booted it is run 52040488286 on `5a4ebf86c`, superseded by
+the src citation repair that turned test (3.11) green. `362795e8b` took main's 1 commit - `c709e45a1 docs(qa): book
+the D-730 landing of #2864 on e3f` - and no read-set path with it, being a landing under docs/ alone; the superseded
+walk that booted it is run 52043757548 on `f93bcf893`, superseded by main's #2871 landing inside preview-e2e.mjs.
+`4afb5b058` took main's 1 commit - `0ff667ab9 line3 PWRC-20: the legend witness reports its ow` - and no read-set path
+with it, being a landing under docs/ alone. `82faad4df` took main's 1 commit - `cd1cf7edc line5 KB-03: dump provenance
+in the keyboard reg` - and no read-set path with it, being a landing under docs/ alone. `5e4693039` (the newest merge
+under the head this walk booted) took main's 1 commit - `dfa60977d line3 PWRC-21: the witness was rewriting the lab` -
+and 1 read-set path with it (1 under `apps/web/e2e/` (preview-e2e.mjs)). So the head the browser booted, `5e4693039`,
+is the newest of them, `5e4693039`, while the branch head this booking is committed onto, `bdef2ba7f`, is past it by
+three commits: this unit's own 0s under `docs/` plus two commits of main's in ``d2f0fc233`` and ``19dfd040b``, taken
+into the merge ``bdef2ba7f``, and none of it reaches the read set or the two tables this unit holds. That oldest merge
+is also the road main's colliding `### D-730 ` entries reached this branch by: `a32c03d42` and `e3f4076b0` through
+`bdf969aa1`, filed by `HS-029` and `PUB-001e`. A duplicated id cannot be resolved by a reader following a shipped
+section citation, so `renumber_after_hs029.py` moved this unit to D-731 in `d87b377fc` - blame-scoped, 46 changed
+lines across 13 files under `src/`, `apps/` and `tests/`, every line that also exists on main left byte-for-byte, and
+the entry's own sentences about the earlier `D-724 to D-727`, `D-727 to D-729` and `D-729 to D-730` moves left true -
+and a renumber rewrites the comments of the very files the harness reads, so the rule that sent the dispatch on
+`6bc586e7e` sent this one too. A landing of main followed the walk, and it is measured rather than argued: `git diff
+--name-only 5e4693039 bdef2ba7f` names three paths between the head the browser booted and this one, none of them
+inside the read set the harness boots or imports or inside the two tables this unit holds. Main has landed nothing
+further past that merge: `git rev-list --count bdef2ba7f..origin/main` is 0, and three commits separate the head the
+browser booted (`5e4693039`) from the head this booking is committed onto (`bdef2ba7f`): this unit's own work under
+`docs/` and two commits of main's in ``d2f0fc233`` and ``19dfd040b``, taken into the merge ``bdef2ba7f``; the paths in
+that span are all three of them under `docs/`, so the artifact and this row ship the same bytes on the surface this
+walk certifies. The `gitHead == testedCodeSha` pair above is what makes the booked claim checkable rather than
 asserted. It shows
 Customize putting the Dictionaries family on the rail; one planted PROJECT-scope activity code listed on the wire and
 deliberately absent from the window, so the empty state is the scope filter rather than an unread dictionary; one POST
@@ -2503,7 +2562,7 @@ ADM-004q (`privilege_gates.py:872-883`: only POST has a handler standing on the 
 Three defects this unit's own instrument had to learn, each measured on a red dispatch rather than reasoned about:
 
 1. *A press is a coordinate, not an act.* `realClick` sends raw x/y and does nothing else
-   (`apps/web/e2e/preview-e2e.mjs:5358-5381`), the rail's Customize button sits at y ≈ 806 of a 1440x900 window, and the
+   (`apps/web/e2e/preview-e2e.mjs:5872-5895`), the rail's Customize button sits at y ≈ 806 of a 1440x900 window, and the
    command row it reveals lands at y ≈ 2456 inside a scroller that is `overflow-y: auto`
    (`apps/web/public/styles.css:10527-10537`). Run 51876096951 timed out on `WAIT_TIMEOUT: rail customization menu` for
    exactly that reason. Every rail press in the walk now scrolls the target into view and asks `document.elementFromPoint`
@@ -2566,7 +2625,7 @@ runnability and derivation results), and keeps the two rows the extractor legiti
 `line 10`, over 135 commands / 24 families - while under bare node the same invocation exits 1 with
 `ERR_MODULE_NOT_FOUND`, which is the skip this entry opened with. The icon tool is green again with 11 `hide`
 rows and dispositions {disagrees:11,unjoinable:23,agrees:17}, `tests/test_toolbar_icon_first_run.py` passes 9 legs
-and `tests/test_cubi_command_register_check.py` reports 4 skipped. Breaking the loop - an emit path that reads the
+and `tests/test_cubi_command_register_check.py` reports 4 skipped. The hold's own verification is the gate on the walked head: 13 check runs on 5e4693039 came back completed/success, and the three that failed on `1e14f35bd` - test (3.11), test (3.12), test (3.13) - are among them, which is the first-run suite reading the held table rather than an honest one. Breaking the loop - an emit path that reads the
 derivation instead of a register column, and a fixture whose runner can import TypeScript - is the follow-up unit this
 entry has named twice now; a witness unit does not decide another unit's evidence contract to get its own gate green.
 

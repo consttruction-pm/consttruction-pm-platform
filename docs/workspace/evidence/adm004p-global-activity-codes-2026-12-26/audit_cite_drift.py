@@ -1,12 +1,12 @@
 """Do the line cites this unit's two ledger cells survived the merges that moved the code under them?
 
 The acceptance row and D-731 are built out of `path:line` legs - `workspace-dialogs.ts:3412-3440`,
-`project_lifecycle_routes.py:11079-11090`, `help-icon-first-run.mjs:248` and some ninety more - and the standing
-rule is that a change which moves code re-pins its own citations. The two merges of main inside the walked tree
-(HS-028, KB-02 and the identity actor chip, then the connector project grant) edited files under
-`apps/web/src/main.ts`, `apps/web/e2e/`, `src/construction_pm/` and `src/construction_pm/http/`. Every leg into
-one of those files is suspect, and a leg that now points at a different sentence is worse than no leg: it reads
-like evidence.
+`project_lifecycle_routes.py:11079-11090`, `help-icon-first-run.mjs:248` and some ninety more - and the standing rule
+is that a change which moves code re-pins its own citations. The five merges of main inside the walked tree
+(`bdf969aa1`, `362795e8b`, `4afb5b058`, `82faad4df` and `5e4693039`) took 2, 1, 1, 1 and 1 of main's commits and
+edited 5 paths inside the harness read set, under `apps/web/e2e/`, `src/construction_pm/` and
+`src/construction_pm/http/`. Every leg into one of those files is suspect, and a leg that now points at a different
+sentence is worse than no leg: it reads like evidence.
 
 The check is a byte comparison, not a judgement. For each leg, take the exact text of the cited line (and, for a
 range, both ends) as it stood on the witnessed head, and look for that same text on the merged tree at the same
@@ -27,13 +27,14 @@ import sys
 
 REPO = pathlib.Path(r"D:/CUBI/Documents/GitHub/cubi-line1-pub001")
 # The head this unit's two ledger cells were *written against*, which is the comparison that has meaning: it asks
-# whether anything since has moved the lines they quote. Re-arming this pin is part of a booking: the seventh walk
-# booked the cells onto c1818b92d, so that is the head later merges are measured from. `--base=<ref>` audits against
-# an older head without touching this file, which is how the re-booking instrument proves the legs it carried across
-# two merges: run against 6bc586e7e on 2026-12-26 the audit came back with two moved legs in the harness file (both
-# re-pinned by the measured shift, see `rebook_merged_witness.py`) and one line whose only difference was this unit's
-# own decision-id renumber.
-BASE = "c1818b92dd63b562381ae257ca1ccb42611e933a"
+# whether anything since has moved the lines they quote. Re-arming this pin is part of a booking: run 52060071694
+# booted `5e4693039` and both cells now cite that walk, so it is the head later merges get measured from.
+# `--base=<ref>` audits against an older head without touching this file, which is how the re-booking instrument
+# proves the legs it carried across five merges: run against `6bc586e7e`, the head those cells cited before this write
+# while this file still stood based on `c1818b92d`, which that abandoned booking re-armed it to, the audit came back
+# rc=1 with 4 rows - the 2 endpoints of the one harness leg, quoted by 2 of the three cells the audit reads - and 1
+# line whose only difference was this unit's own decision-id renumber.
+BASE = "5e469303980f5ddd7a6c82ad9bdbf6e1cf98d9b5"
 for _a in sys.argv[1:]:
     if _a.startswith("--base="):
         BASE = _a.split("=", 1)[1]
