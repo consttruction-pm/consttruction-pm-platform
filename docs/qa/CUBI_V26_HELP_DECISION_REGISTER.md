@@ -3021,14 +3021,15 @@ share that unnormalised read pattern (`test_admin_consent_notices_v26.py`,
 `test_expense_help_basis_v26.py`, `test_help_booklet_register.py`); all of them passed in the same
 full local run, so this unit changes none of them and books the census for the next.
 
-**Number, and why D-736.** Census on `d2f0fc233`: 63 `### D-` headings, 63 distinct, D-401..D-734,
-max `D-734`. `D-735` is not free in the social sense even though it is free in the file - line 3's
-own `D-734` row states at register line 2953 that `D-735` is held for its next unit, PUB-001d - and
-this line does not take a number another line has written down. Of the ten most recently updated
-open PRs, only **#2850** adds `### D-` headings, at `D-728` and `D-731`; none mentions `D-736`, and
-`git grep D-736` over `origin/main` returns nothing. The uniqueness hole that caused this week's
-three collisions is still open: `git grep` over `tests/`, `tools/` and `.github/` for the `### D-`
-heading shape returns nothing, and row 101e's booked gate would have caught all three.
+**Number, and why D-736.** Census on `eba97bd73`, this unit's base: 63 `### D-` headings, 63
+distinct, D-401..D-734, max `D-734`. `D-735` is not free in the social sense even though it is free
+in the file - line 3's own `D-734` row states at register line 2953 that `D-735` is held for its
+next unit, PUB-001d - and this line does not take a number another line has written down. Of the
+ten most recently updated open PRs, only **#2850** adds `### D-` headings, at `D-728` and `D-731`;
+none mentions `D-736`, and `git grep D-736` over `origin/main` returns nothing. The uniqueness hole
+that caused this week's three collisions is still open: `git grep` over `tests/`, `tools/` and
+`.github/` for the `### D-` heading shape returns nothing, and row 101e's booked gate would have
+caught all three.
 
 **What this unit does not claim.** Nothing in the product moved: `git diff --stat` against the base
 is two test files. The flake is bounded, not removed - a writer that fails to commit inside the
