@@ -12,11 +12,13 @@ unbound in this map. The two follow-ups this line needed after it landed the sam
 identity assets in `#2849` → `cad3ffdfad7c981277aec09ea0db0b277fe1d338`, squash-merged and read back at
 2026-12-26T04:49:01Z, and the shell's actor chip — item 16 below — in `#2854` →
 `42bf4de17f2acd577631919b4468c0ae7b036e1f`, squash-merged on a tree-equality landing proof and read back at
-2026-12-26T10:34:20Z.
+2026-12-26T10:34:20Z. The group switch that unit 17 wrote is `#2860` →
+`8122f289772fdb18400f565f5e313ecf8439be4d`, squash-merged on the same class of tree-equality proof (7 clauses,
+3 controls biting) and read back at 2026-12-27T00:32:45Z.
 **Date:** 2026-12-23; restamped 2026-12-24 for the stage-4 binding, 2026-12-25 for its carried-head gates,
 2026-12-25 again for #2815's landing and the stage-5 Workbench binding, and 2026-12-25 once more to book #2825's
 own landing, 2026-12-26 to book #2849's and #2854's landings, and 2026-12-26 again for the group switch that
-closes item 17
+closes item 17, and 2026-12-27 for the register's over-cap unit that closes item 18.
 **Basis:** measured on main at `0aa8d2feb0456b326cc70d23668dde0b5cfeb299` (the tree #2772 landed); the stage-4
 head was carried onto `a3b25caa0` (main after #2809–#2813) and landed as `42c68a230`; the stage-5 head is
 carried onto a later main, and §6 re-checks the protected blobs against each of those bases.
@@ -362,7 +364,7 @@ deployable contract whose *last* mile is a flag and a provider, not a missing HT
     chip at mobile (`app.css:973-975`). What stays registered rather than claimed: the four refusal
     shapes — the `session-user-id` fallback, `CONTRACT_MISMATCH`, `ACTOR_NOT_IN_CATALOGUE`, and `blocked`
     on a refused session — are carried by five scripted cases against a transport that answers them
-    (`apps/web/identity-source.test.mjs:1988-2061`), because this preview refuses none of them and no served page
+    (`apps/web/identity-source.test.mjs:2094-2167`), because this preview refuses none of them and no served page
     has painted them. `data.js:311` keeps its `preparedBy` line for the reason first recorded above: the
     sample `reports` object no identity module imports is still read by the out-of-scope Engineering
     screens, and the ban lists in `tests/test_identity_environment_routing.py` keep it out of every bound
@@ -396,7 +398,7 @@ deployable contract whose *last* mile is a flag and a provider, not a missing HT
     nothing else (`apps/web/identity/assets/js/screens-core.js:168-183`, routed at `app.js:3067-3071`), so a
     group the route did not answer cannot be chosen from it; the scripted cases hold to the same rule on the
     client side, that the resolver posts what the control holds and substitutes no key of its own
-    (`apps/web/identity-source.test.mjs:2135-2247`), and the leg's own text refuses an authored domain name
+    (`apps/web/identity-source.test.mjs:2241-2353`), and the leg's own text refuses an authored domain name
     or a literal `"all"`. The write is the route's own: `selectPortfolioGroup` posts `{ portfolio_key }` to
     `/api/session/portfolio` (`source.js:2445-2452`) because `postJson` (`source.js:127`) is the only verb
     the identity transport has, while the dispatch answers GET, PUT and POST on one handler and states PUT
@@ -423,7 +425,7 @@ deployable contract whose *last* mile is a flag and a provider, not a missing HT
     attribute and the printed sentence, while the window it spends is that single POST and it changes
     neither the group the screen holds nor the rows it prints (`preview-e2e.mjs:5357-5384`) — a refusal
     re-asks nothing. `PORTFOLIO_KEY_UNKNOWN` and `PORTFOLIO_STORE_UNAVAILABLE` are refused in the scripted
-    suite only (`apps/web/identity-source.test.mjs:2189-2211`, `:2220-2233`, both languages printing the
+    suite only (`apps/web/identity-source.test.mjs:2295-2317`, `:2326-2339`, both languages printing the
     literal code): nothing here can make the store answer 503 or name a group the register does not hold, so
     those two codes are pinned as carried through `send()`, not witnessed as served.
     The same census class reached this leg on its first served run, and from the third direction: its
@@ -433,17 +435,21 @@ deployable contract whose *last* mile is a flag and a provider, not a missing HT
     `screenReadsOnly`, the way the other identity censuses do, and its five bound patterns are untouched;
     the pin requires the split and refuses the chip route anywhere inside the leg, so absorbing a chrome
     read into a wider allowlist cannot buy the green.
-18. **The register's over-cap branch has never been painted, witnessed or scripted.** `MAX_WORKBENCH_ROWS = 6`
-    against a register that answers 5 rows on this runtime, and the scripted unit case plants the same five
-    and asserts `registerTruncated === false` (`apps/web/identity-source.test.mjs:1832`). The due cap's true branch is
-    covered, live as well as scripted: that scripted answer carries fifteen open rows, so the view prints four of them
-    and states `dueTruncated: true` (`:1828`), and on this runtime the served document is in the same branch —
-    15 open rows of 15 for the witnessed project against `WB_DUE_CAP = 4`
-    (`preview-e2e.mjs:4714`), so the due note prints `4 of 15` inside its served sentence and the leg passes only
-    while the painted rows are the route's own first four (`:4762`). `registerTruncated: true` is
-    therefore live code with nothing in front of it — the note beside the register prints `count` and `shown` from the
-    route either way, so a future over-cap register states its truncation but no run here has ever seen it. It is
-    registered rather than claimed as exercised.
+18. **The register's over-cap branch is scripted, and its served shape stays registered.**
+    `MAX_WORKBENCH_ROWS = 6` (`apps/web/identity/assets/js/source.js:56`) cuts the register at `source.js:2230`
+    and states the cut at `screens-core.js:261`. Three scripted cases on the route the screen already reads
+    take that branch: eight planted rows paint six with `registerCount` 8 and `registerTruncated` true, the six
+    painted ids are the route's own first six in the served order, the document carries six openable rows and
+    never names the two it dropped, and the Persian note carries both numbers in its own sentence
+    (`apps/web/identity-source.test.mjs:1967-2069`). A six-row register is not a truncation while a seven-row one
+    is, which pins the comparison as `>` rather than `>=`, and a refused read states no cut it never saw.
+    Three mutations of the resolver each turn the suite red — the cap lifted 6→9, `>` widened to `>=`, and the
+    slice dropped — so the green is measured rather than assumed.
+    What stays open is the served half: this runtime answers 5 register rows, so `registerTruncated: true` has
+    still never been *witnessed* in a painted document, and item 17's leg can only assert the served-five
+    shape it was shown. The witness's own `WB_ROW_CAP = 6` (`apps/web/e2e/preview-e2e.mjs:4713`, `:5096`) is
+    pinned against the client's cap by `tests/test_identity_environment_routing.py`, so the two constants
+    cannot drift apart while the branch stays unexercised on a served page.
 
 ## 5. The data contract the screens bind to
 
