@@ -21,9 +21,10 @@ learned the token form and the tracked file was regenerated: 2 cells changed, `R
 `shortcut.refresh-ctrl-r` and `REASONS.commit` on `shortcut.commit`.
 
 And a decision source nobody can name is not evidence: the row's cite now says
-`cubi-shortcut-catalogue.tsv:<line> (<state>) decides availability` on a gate-free row, and
-`... (<state>) is why the dialogue dump cannot decide` on a caps-gated one, and only on rows where a source
-actually spoke, so the other rows keep the byte-identical cite they carried before.
+`cubi-shortcut-catalogue.tsv (apps/web/src/workspace-desktop-shell.ts:<line>, <state>) decides availability` on a
+gate-free row, and `... , <state>) is why the dialogue dump cannot decide` on a caps-gated one, and only on rows
+where a source actually spoke, so the other rows keep the byte-identical cite they carried before. The coordinate
+is labelled as the shell's because that is what the scan's `line` column records; the scan file has 28 lines.
 
 The tests below pin the scanner's three reason forms against a fixture shell, name the six availability plants in
 the instrument's own control block (KB-02's six chord classes plus these six = 12), prove one of them still bites
@@ -235,26 +236,37 @@ def test_no_carried_row_claims_an_unserviceable_verdict_from_the_dump() -> None:
     assert scan_decided == ["ENG-KEY-K119", "ENG-KEY-K129"], scan_decided
     for row_id in scan_decided:
         cite = by_id[row_id]["evidence"]
-        assert re.search(r"cubi-shortcut-catalogue\.tsv:\d+ \(always\) decides availability", cite), (
-            "%s states a scan verdict without a citing line and state: %s" % (row_id, cite))
+        assert re.search(
+            r"cubi-shortcut-catalogue\.tsv \(apps/web/src/workspace-desktop-shell\.ts:\d+, always\) "
+            r"decides availability", cite), (
+            "%s states a scan verdict without citing the deciding row and its source line: %s"
+            % (row_id, cite))
         assert "catalogue marks it unavailable" not in by_id[row_id]["actual"], row_id
 
     verdicts = ids(lambda r: "DECLARED_BUT_UNSERVICEABLE" in r.get("divergence", "")
                    or "CATALOGUE_STATUS_MISMATCH" in r.get("divergence", ""))
     for row_id in verdicts:
-        assert "cubi-shortcut-catalogue.tsv:" in by_id[row_id]["evidence"], (
-            "row %s states an unserviceable verdict without citing the scan at a line: %s"
-            % (row_id, by_id[row_id]["evidence"]))
+        cite = by_id[row_id]["evidence"]
+        assert "cubi-shortcut-catalogue.tsv" in cite and re.search(
+            r"workspace-desktop-shell\.ts:\d+, always\) decides availability", cite), (
+            "row %s states an unserviceable verdict without citing the scan row and its shell line: %s"
+            % (row_id, cite))
 
     residue = ids(lambda r: "catalogue marks it unavailable" in r.get("actual", ""))
     assert residue == ["ENG-KEY-K130"], (
         "the dialogue-dump wording moved without a unit owning it: %s" % residue)
 
-    # A cite may only claim a verdict where the source states one. The generator's raw output does put a
-    # gated cite on ENG-KEY-K133, whose evidence cell is carried hand prose, so this census is the register's
-    # own guard that the wrong wording never reaches a committed row.
+    # Two wording rules the register has to keep. A cite may only claim a verdict where the source states one
+    # (the generator's raw output does put a gated cite on ENG-KEY-K133, whose evidence cell is carried hand
+    # prose, so this census is the guard that the wrong wording never reaches a committed row); and a
+    # coordinate belongs to the file it came from - the scan's `line` column holds
+    # `apps/web/src/workspace-desktop-shell.ts` line numbers, and the scan file itself has 28 lines, so a
+    # `cubi-shortcut-catalogue.tsv:<n>` cite would point at nothing.
     mislabelled = ids(lambda r: re.search(
-        r"cubi-shortcut-catalogue\.tsv:\d+ \((?:conditional|serviceable|unlisted)\) decides availability",
-        r.get("evidence", "")))
+        r"workspace-desktop-shell\.ts:\d+, (?:conditional|serviceable|unlisted)\) decides availability",
+        " ".join(r.values())))
     assert not mislabelled, (
         "a row cites the scan as deciding availability where the scan only gates: %s" % mislabelled)
+    orphan = ids(lambda r: re.search(r"cubi-shortcut-catalogue\.tsv:\d+", " ".join(r.values())))
+    assert not orphan, (
+        "a row gives a shell line number as if it were a line of the scan file: %s" % orphan)

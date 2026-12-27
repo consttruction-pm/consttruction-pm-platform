@@ -375,9 +375,9 @@ function availabilityConflict(id, row) {
   const src = availabilityOf(id);
   if (!claim || src.state === "always") return "";
   const why = src.state === "conditional"
-    ? `the scan gates it on ${src.gating} (${SCAN_FILE}:${src.line})`
+    ? `the scan gates it on ${src.gating} (${SCAN_FILE}, ${SHELL}:${src.line})`
     : src.state === "serviceable"
-      ? `the scan gives it no gate (${SCAN_FILE}:${src.line})`
+      ? `the scan gives it no gate (${SCAN_FILE}, ${SHELL}:${src.line})`
       : `the scan has no row for it (${SCAN_FILE})`;
   return `CATALOGUE_SOURCE_DISAGREEMENT: the ${dumpStamp} dialogue dump said `
     + `"${claim.slice(0, 80)}" while ${why}; the scan decides`;
@@ -385,10 +385,11 @@ function availabilityConflict(id, row) {
 
 /** The evidence cite. It names the deciding file only where a file decided, and says which kind of
  *  decision that was: an `always` row is judged unserviceable by the source, a gated row is merely one the
- *  momentary dump cannot judge. */
+ *  momentary dump cannot judge. The coordinate is the shell line the scan recorded, so it is labelled as one -
+ *  the scan file has 28 lines and a `cubi-shortcut-catalogue.tsv:2634` cite would point at nothing. */
 function availabilityCite(avail, conflicted) {
   if (!avail || (avail.state !== "always" && !conflicted)) return SCAN_FILE;
-  const where = `${SCAN_FILE}:${avail.line || "?"} (${avail.state})`;
+  const where = `${SCAN_FILE} (${SHELL}:${avail.line || "?"}, ${avail.state})`;
   return avail.state === "always" ? `${where} decides availability`
     : `${where} is why the dialogue dump cannot decide`;
 }
@@ -457,7 +458,7 @@ if (process.env.KEY_GUARD_CONTROL === "1") {
       const s = availabilityConflict("shortcut.leveling",
         { unavailable: true, reason: "Unavailable - no activities" });
       return s.startsWith("CATALOGUE_SOURCE_DISAGREEMENT:") && s.includes("caps.hasActivities")
-        && s.includes(SCAN_FILE) && !decidesUnavailable("shortcut.leveling");
+        && s.includes(SCAN_FILE) && s.includes(`${SHELL}:`) && !decidesUnavailable("shortcut.leveling");
     })()],
     ["agreeing_sources_say_nothing", availabilityConflict("shortcut.commit",
       { unavailable: true, reason: "Unavailable - no staged edit" }) === ""
@@ -468,8 +469,11 @@ if (process.env.KEY_GUARD_CONTROL === "1") {
         .includes("the scan has no row for it")],
     ["gated_row_cite_names_the_gate_not_a_verdict",
       availabilityCite(availabilityOf("shortcut.leveling"), "conflict")
-        .endsWith("(conditional) is why the dialogue dump cannot decide")
-      && availabilityCite(availabilityOf("shortcut.commit"), "").includes("(always) decides availability")
+        .endsWith(", conditional) is why the dialogue dump cannot decide")
+      && availabilityCite(availabilityOf("shortcut.commit"), "")
+        .includes(", always) decides availability")
+      && availabilityCite(availabilityOf("shortcut.commit"), "").startsWith(`${SCAN_FILE} (${SHELL}:`)
+      && !availabilityCite(availabilityOf("shortcut.commit"), "").includes(`${SCAN_FILE}:`)
       && availabilityCite(availabilityOf("shortcut.leveling"), "") === SCAN_FILE
       && availabilityCite(null, "conflict") === SCAN_FILE],
   ];
@@ -1153,7 +1157,7 @@ for (const h of help) {
     const availConflict = hit ? availabilityConflict(hit.id, runRowData) : "";
     if (avail.state === "always") {
       actualBits.push(`scan declares ${hit.id} always-unavailable: `
-        + `${avail.reason || "no reason text"} (${SCAN_FILE}:${avail.line})`);
+        + `${avail.reason || "no reason text"} (${SCAN_FILE}, ${SHELL}:${avail.line})`);
     }
     if (availConflict) actualBits.push(availConflict);
     if (activation.length) actualBits.push(`activation: ${activation.join(", ").slice(0, 150)}`);
@@ -1179,13 +1183,13 @@ for (const h of help) {
       impl = `${hit.id} (${SHELL}:${hit.line})`;
       if (avail.state === "always") {
         divergence = `CATALOGUE_STATUS_MISMATCH: the scan declares ${hit.id} always-unavailable `
-          + `(${avail.reason || "no reason text"}, ${SCAN_FILE}:${avail.line}) yet the chord executes`;
+          + `(${avail.reason || "no reason text"}, ${SHELL}:${avail.line}) yet the chord executes`;
         status = "PARTIAL";
       }
     } else if (avail.state === "always") {
       status = "PARTIAL";
       divergence = `DECLARED_BUT_UNSERVICEABLE: ${hit.id} is listed with key ${hit.keys} and the scan `
-        + `declares it always-unavailable (${avail.reason || "no reason text"}, ${SCAN_FILE}:${avail.line})`;
+        + `declares it always-unavailable (${avail.reason || "no reason text"}, ${SHELL}:${avail.line})`;
       impl = `${hit.id} (${SHELL}:${hit.line}), the scan states there is no gate under which it serves`;
     } else if (reach?.shell_prevented_default) {
       status = "FAILED";

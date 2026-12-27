@@ -12,9 +12,11 @@ cleared the code it was moved into. The one row between the cut's 12 and the 11 
 below, not by this re-read.
 
 KB-03 item 2 (2026-12-27) re-sourced two quotes in this file: the unavailability sentence under
-`ENG-KEY-K119` and the `measured` clause under `ENG-KEY-K129` now come from
-`docs/workspace/evidence/v26-keyboard-parity-2026-12-01/cubi-shortcut-catalogue.tsv` with the source line the
-scan gives, instead of from the 2026-12-02 dialogue dump, and `K119`'s shell coordinate is the scanned line
+`ENG-KEY-K119` and the `measured` clause under `ENG-KEY-K129` now come from the scan
+(`docs/workspace/evidence/v26-keyboard-parity-2026-12-01/cubi-shortcut-catalogue.tsv`) instead of from the
+2026-12-02 dialogue dump, and each names both files: the scan is what decided, and the line number it records is
+the `apps/web/src/workspace-desktop-shell.ts` line the entry ships at - the scan file itself has 28 lines, so a
+bare `cubi-shortcut-catalogue.tsv:<n>` cite would point at nothing. `K119`'s shell coordinate is the scanned line
 (2634) rather than the pre-shift 1314. The tally above is untouched by it. `ENG-KEY-K130` keeps the last
 dump-era sentence in the register because that cell is carried hand prose in
 `docs/qa/tools/v26-help-parity-audit/key-matrix-overrides.tsv`; KB-03 item 4 re-earns the row and clears it.
@@ -198,7 +200,7 @@ fields, and the walk pins English for scenarios 01-07 and Persian for 08, so the
 - Help reference: Using Shortcut Keys, PDF p.46 / printed p.17
 - Expected: pressing <F10> performs "Commit Changes" (Help File menu)
 - Cause: `BLOCKED_WRITE_CONTRACT`
-- Measured: page saw keydown=true, shell preventDefault=false, NO_VISIBLE_EFFECT | scan declares shortcut.commit always-unavailable: REASONS.commit (cubi-shortcut-catalogue.tsv:2634)
+- Measured: page saw keydown=true, shell preventDefault=false, NO_VISIBLE_EFFECT | scan declares shortcut.commit always-unavailable: REASONS.commit (cubi-shortcut-catalogue.tsv, apps/web/src/workspace-desktop-shell.ts:2634)
 - CUBI side today: shortcut.commit (apps/web/src/workspace-desktop-shell.ts:2634), the scan states there is no gate under which it serves
 - Needed to close: Same decision as K014.
 - Cite: docs/governance/PROJECT_STATE_LEDGER.md > 'ACT-021 merge and WS-003 re-audit — 2026-11-13' - "Still PARTIAL, not hidden: no staged Commit" + apps/web/src/workspace-desktop-shell.ts (REASONS table, shipped as the menu row's disabledReason) entry commit
@@ -397,7 +399,7 @@ decision text instead of a fix.
 
 - Help reference: Using Shortcut Keys, PDF p.46 / printed p.17
 - Cause: `DIVERGENCE_BY_DECISION`
-- Recorded divergence: DIVERGENCE_BY_DECISION — The product states the browser reservation in the shipped catalogue instead of shadowing the browser's reload chord; Refresh (F5 / Alt+F, R) is the working path. — cite: apps/web/src/workspace-desktop-shell.ts (REASONS table, shipped as the menu row's disabledReason) entry browserReload - "Ctrl+R is reserved by the browser for reload; use F5 or the Refresh command" — previous verdict DOCUMENTED DIVERGENCE — measured "page saw keydown=true, shell preventDefault=false, NO_VISIBLE_EFFECT | with precondition \"one activity row selected, grid focus\": prevented=false | scan declares shortcut.refresh-ctrl-r always-unavailable: REASONS.browserReload (cubi-shortcut-catalogue.tsv:2612)" — KEY_REASSIGNED: CUBI binds Ctrl+R to shortcut.refresh-ctrl-r ("Ctrl+R -> window"), Help binds it to "Replace"
+- Recorded divergence: DIVERGENCE_BY_DECISION — The product states the browser reservation in the shipped catalogue instead of shadowing the browser's reload chord; Refresh (F5 / Alt+F, R) is the working path. — cite: apps/web/src/workspace-desktop-shell.ts (REASONS table, shipped as the menu row's disabledReason) entry browserReload - "Ctrl+R is reserved by the browser for reload; use F5 or the Refresh command" — previous verdict DOCUMENTED DIVERGENCE — measured "page saw keydown=true, shell preventDefault=false, NO_VISIBLE_EFFECT | with precondition \"one activity row selected, grid focus\": prevented=false | scan declares shortcut.refresh-ctrl-r always-unavailable: REASONS.browserReload (cubi-shortcut-catalogue.tsv, apps/web/src/workspace-desktop-shell.ts:2612)" — KEY_REASSIGNED: CUBI binds Ctrl+R to shortcut.refresh-ctrl-r ("Ctrl+R -> window"), Help binds it to "Replace"
 - Cite: apps/web/src/workspace-desktop-shell.ts (REASONS table, shipped as the menu row's disabledReason) entry browserReload - "Ctrl+R is reserved by the browser for reload; use F5 or the Refresh command"
 
 ### ENG-KEY-K131 - View: Hint Help (Alt+<F1>)
