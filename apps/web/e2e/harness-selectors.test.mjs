@@ -3575,3 +3575,121 @@ test("row 36 dialog walk clicks only commands the served tree binds, or shows th
     throw new Error("a command id no rail row runs still passes this guard");
   }
 });
+
+
+test("row 101d settles the two witness reads on what they claim, and the cost is recorded", () => {
+  const lf = (text) => text.replace(/\r\n/g, "\n");
+  const read = (path) => lf(readFileSync(path, "utf8"));
+  const progress = read(join(webRoot, "e2e", "progress-history-v26.mjs"));
+  const layout = read(join(webRoot, "e2e", "layout-selector-v26.mjs"));
+
+  // Two identical-byte rep pairs on 5f254473c were measured before this test existed: the pair agreed on
+  // the scenario they died in, while two dispatches of the same sha on the runner (52024837400,
+  // 52024847097) came back green - so the variance is host-bound, and a read that samples between paints
+  // is what turns it into a red. Each clause below is the shape that makes the red name a number instead.
+  const REQUIRED = {
+    progress: [
+      ["the settle takes the count the scenario claims", "async function readProgress(page, expectRows = null) {"],
+      ["the panel/document mirror clause survives", "if (inPanel !== total) return false;"],
+      ["the count is asserted, not assumed", "return ${expectRows === null ? \"true\" : `total >= ${expectRows}`};"],
+      ["the settle budget the measurement earned", "event rows`,\n    60000,"],
+      ["the row paint budget the locale leg earned", "activityId} painted`,\n    60000,"],
+      ["the history settle inside the artifact", "settles.push({ at: new Date().toISOString(), role: \"history\""],
+      ["the row settle inside the artifact", "settles.push({ at: new Date().toISOString(), activityId"],
+      ["the first update settles on one event", "await readProgress(page, 1);\n      assert(state.historyEventIds[0]"],
+      ["the second update settles on two events", "await readProgress(page, 2);\n      assert(state.historyEventIds.join(\",\")"],
+      ["the reload read settles on two events", "await readProgress(page, 2);\n      assert(state.historyCount === 2, `history after reload"],
+      ["the viewer read settles on two events", "await readProgress(page, 2);\n      assert(state.historyCount === 2, `viewer history"],
+      ["the Persian read settles on two events", "await readProgress(page, 2);\n      assert(state.historyCount === 2, `fa history"],
+      ["the Persian claim is still an equality", "assert(state.historyCount === 2, `fa history ${state.historyCount}`)"],
+      ["the row assert survived the settle", "assert(clicked, `activity row ${activityId} is missing`)"],
+    ],
+    layout: [
+      ["the probe budget before the re-press", "await page.waitFor(isOpen, \"layout menu open\", 8000);"],
+      ["the full budget on the unchanged predicate", "await page.waitFor(isOpen, \"layout menu open\", 60000);"],
+      ["the press count starts at the one press", "let presses = 1;"],
+      ["a single re-press, not a retry loop", "presses += 1;"],
+      ["the late red is still raised", "if (late) throw late;"],
+      ["the press record inside the artifact", "menuPresses.push("],
+      ["the catalogue budget the measurement earned", "\"layout catalogue\", 60000);"],
+      ["the catalogue record inside the artifact", "catalogueSettles.push("],
+      ["the close is settled on the product's own state", "return !menu || menu.hidden;"],
+      ["the close carries the budget it earned", "\"layout menu closed\", 60000);"],
+      ["the close record inside the artifact", "menuCloses.push({ at: new Date().toISOString(), ms });"],
+      ["the catalogue timeout is numbered, not swallowed", "catalogueSettles.push({ at: new Date().toISOString(), ms, settled: false, afterMs"],
+      ["the success record says it settled", "settled: true, options: seen.options"],
+      ["the diagnosis re-probes the same predicate", "if ((await page.evaluate(probeCatalogue)).options > 0) afterMs = Date.now() - startedAt;"],
+      ["the diagnosis keeps its own bounded window", "const deadline = Date.now() + 30000;"],
+      ["the numbered red is still raised", "throw late;\n  }\n  catalogueSettles.push({ at: new Date().toISOString(), ms, settled: true"],
+      ["the catalogue claim is unchanged", "assert(menu.options.length === 2, `catalogue shows"],
+    ],
+  };
+  const FORBIDDEN = {
+    progress: [
+      ["a settle that passes on whatever is attached", "return panel.querySelectorAll(\"[data-progress-history-row]\").length ==="],
+      ["a count-asserting read taken without its expectation", "await readProgress(page);\n      assert(state.historyCount === 2"],
+      ["a settle budget dropped back to the harness default", "progress history attached to the rebuilt panel\",\n  );"],
+    ],
+    layout: [
+      ["the single-press shape this unit replaced", "assert(opened, \"layout selector trigger is missing\");"],
+      ["a menu wait on the harness default budget", "\"layout menu open\");"],
+      ["a catalogue record that drops the settled flag", "catalogueSettles.push({ at: new Date().toISOString(), ms, options: seen.options"],
+      ["a scenario that ends on a fixed sleep after the trigger click", /data-layout-trigger\]`\)\?\.click\(\)`\);\n\s*await sleep\(300\);/],
+      ["a catalogue wait on the harness default budget", "\"layout catalogue\");"],
+    ],
+  };
+  const hits = (source, needle) => (typeof needle === "string" ? source.includes(needle) : needle.test(source));
+  const scan = (source, side) => [
+    ...REQUIRED[side].filter(([, needle]) => !hits(source, needle)).map(([label]) => `missing ${label}`),
+    ...FORBIDDEN[side].filter(([, needle]) => hits(source, needle)).map(([label]) => `restored ${label}`),
+  ];
+  const NAMES = { progress: "progress-history-v26.mjs", layout: "layout-selector-v26.mjs" };
+
+  for (const side of ["progress", "layout"]) {
+    const problems = scan(side === "progress" ? progress : layout, side);
+    if (problems.length) throw new Error(`${NAMES[side]}: ${problems.join("; ")}`);
+  }
+  // Every expectation the harness now settles on has to be the number the scenario then asserts, so the
+  // wait cannot become a budget for a claim the test no longer makes.
+  const settled = [...progress.matchAll(/readProgress\(page, (\d+)\)/g)].map((match) => Number(match[1]));
+  if (settled.join(",") !== "1,2,2,2,2") {
+    throw new Error(`the settled reads carry the expectation list ${settled.join(",")} instead of 1,2,2,2,2`);
+  }
+
+  const bitten = (plant, side, expected, label) => {
+    const original = side === "progress" ? progress : layout;
+    if (plant === original) throw new Error(`the ${label} plant matched nothing, so ${expected} reads on nothing`);
+    const problems = scan(plant, side).join("; ");
+    if (!problems.includes(expected)) {
+      throw new Error(`the ${side} scan passes a planted ${expected}: ${problems || "clean"}`);
+    }
+  };
+  bitten(progress.replace("return ${expectRows === null ? \"true\" : `total >= ${expectRows}`};", "return true;"),
+    "progress", "the count is asserted, not assumed", "count-clause");
+  bitten(progress.replace("event rows`,\n    60000,", "event rows`,"),
+    "progress", "the settle budget the measurement earned", "history-budget");
+  bitten(progress.replace("await readProgress(page, 2);\n      assert(state.historyCount === 2, `fa history",
+    "await readProgress(page);\n      assert(state.historyCount === 2, `fa history"),
+    "progress", "a count-asserting read taken without its expectation", "fa-expectation");
+  bitten(progress.replace("settles.push({ at: new Date().toISOString(), role: \"history\", ms: Date.now() - startedAt, expectRows });",
+    "// timing dropped"),
+    "progress", "the history settle inside the artifact", "history-record");
+  bitten(layout.replace("await page.waitFor(isOpen, \"layout menu open\", 8000);",
+    "const opened = true;\n  assert(opened, \"layout selector trigger is missing\");\n  await page.waitFor(isOpen, \"layout menu open\");"),
+    "layout", "the single-press shape this unit replaced", "menu-shape");
+  bitten(layout.replace("\"layout catalogue\", 60000);", "\"layout catalogue\");"),
+    "layout", "a catalogue wait on the harness default budget", "catalogue-budget");
+  bitten(layout.replace("const deadline = Date.now() + 30000;", "const deadline = Date.now();"),
+    "layout", "the diagnosis keeps its own bounded window", "diag-window");
+  bitten(layout.replace("if ((await page.evaluate(probeCatalogue)).options > 0) afterMs = Date.now() - startedAt;",
+    "await sleep(1000);"),
+    "layout", "the diagnosis re-probes the same predicate", "diag-probe");
+  bitten(layout.replace("throw late;\n  }\n  catalogueSettles.push({ at: new Date().toISOString(), ms, settled: true",
+    "  }\n  catalogueSettles.push({ at: new Date().toISOString(), ms, settled: true"),
+    "layout", "the numbered red is still raised", "diag-throw");
+  bitten(layout.replace("\"layout menu closed\", 60000);", "\"layout menu closed\");"),
+    "layout", "the close carries the budget it earned", "close-budget");
+  bitten(layout.replace("menuPresses.push({ at: new Date().toISOString(), ms, presses, open: seen.open, inDom: seen.inDom, hidden: seen.hidden });",
+    "// presses dropped"),
+    "layout", "the press record inside the artifact", "press-record");
+});

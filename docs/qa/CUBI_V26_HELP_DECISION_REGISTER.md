@@ -2633,6 +2633,75 @@ unit closed the harness's half of row 101b's finding and left the Help's half ex
 
 ---
 
+### D-730 — HS-029: Help v26 is silent on how a witness waits for a paint, so every wait in these two harnesses carries an explicit budget and records its cost
+
+**The question.** `layout-selector-v26` and `progress-history-v26` are booked VERIFIED
+`15+0-15` and `8+0-8` against run **51867366648**, and both were green on the runner again on the
+unmodified `5f254473c` (runs **52024837400** and **52024847097**). On this workstation the same two
+harnesses, byte-identical to that commit, each failed twice in the same scenario: layout at 03 with
+`WAIT_TIMEOUT: layout catalogue` 26 s after the wait began (elapsed 102.8 s and 167.3 s), progress at
+07 with `ASSERTION_FAILED: activity row A140 is missing` (156.7 s and 159.1 s). The unit opened on a
+premise of run-to-run non-determinism and the untouched instrument did not show it: identical bytes
+agreed with themselves and disagreed with the runner. The variance was real, but it lived one edit later
+- the first repaired state, run twice on one worktree, split across scenarios - so the premise was
+narrowed to what the pairs actually proved: a harness that samples between paints cannot tell a slow
+paint from an absent one, and it says nothing at all about which. That narrowed claim, not the original,
+is what decided the repair.
+
+**What Help says.** Nothing about waiting. Measured over
+`docs/reference/help/engineering-v26/pages.txt` (43,090 lines): `layout menu` 0 mentions,
+`stored layout` 0, `progress history` 0, against `Save As` 15 and `out-of-sequence` 9. Ch. 7 documents
+the layout surface at printed pp. 324, 328 and 329 and Ch. 2 the Layout Toolbar at p. 92; no page says
+how long a menu may take to fill, and none describes a progress-history panel's paint order at all. The
+register rule stated at the top of this file therefore governs: say the Help is silent, name the
+inference, continue.
+
+**The inference, and why it is not a verdict.** A budget is the harness's own tolerance for a host, and
+an assertion is the product's promise. Only the second one belongs to Help. So the repair moved the
+first and left the second byte-for-byte alone: `readProgress` now takes the row count its caller is
+about to assert, so the wait cannot pass on an empty tree; `selectActivity` waits for its row instead
+of sampling after a fixed sleep; the layout menu gets one bounded re-press, because a reload rebuilds
+the bar and a press can land before its delegated listener exists; and the scenario tails wait for the
+product's own closed state instead of `sleep(300)`, because a close that lands after the next press is
+what made a catalogue wait unfillable. Each of those costs is written into the artifact, on the rule row
+101c established: a red that names a recorded number is bookable, a bare `WAIT_TIMEOUT` is not.
+
+**The measurement, round by round.** Every number below came from a run, not from a reasoning step.
+
+| instrument state | local identical-byte pair | witness on the runner |
+| --- | --- | --- |
+| `5f254473c` (both) | layout 2/2 red at 03, progress 2/2 red at 07 | green twice: 52024837400, 52024847097 |
+| + budgets, records, count-aware read (`931be8615`) | progress 8/8 then 8/8; layout red at 03 (65 s) then red at 14 (61 s) | run 52027395602: layout `15/15`, progress `8/8` |
+| + catalogue timeout diagnosis (`03982462e`) | layout 15/15 then red at 05 (`60045 ms`, 0 options, `menuHidden=true`) | run 52030448587: layout `15/15`, progress `8/8` |
+| + settled menu close (`9df6dff65`) | layout `15/15` then `15/15` - the first clean identical-byte pair this host has produced for this harness | run 52031449466: layout `15/15`, progress `8/8` |
+
+Where the non-determinism actually appeared was the next state. The round-1 worktree, run twice before
+it was committed as `931be8615`, put progress red at 07 with `ASSERTION_FAILED: fa history 0` (elapsed
+121.2 s) and red at 03 with `ASSERTION_FAILED: events ` (elapsed 94.6 s) - two different scenarios and
+two different messages on one set of bytes - and the committed head then went `8/8` and `8/8`. Same
+instrument, three outcomes: the repairs removed the sampling that hid which paint was missing, and what
+was left was a host that paints at its own speed. Every later local pair in this entry is quoted with
+its scenario number for that reason.
+
+The third row is the one that decided the last repair. The failing record said `options=0,
+menuHidden=true, menuInDom=true` and no options within a further 30000 ms: the menu was not slow, it
+was shut, and the harness had shut it itself with an un-awaited closing click in the previous scenario.
+The runner's own numbers put the same waits at 0-2 ms, and this workstation - 85-91 % memory load,
+0.68-1.17 GB free - put the progress row paint at 8139 ms where the next rep took 108 ms.
+
+**What this unit does not claim.** It does not claim this workstation can carry these two harnesses. The
+final head did go `15/15` then `15/15` locally, but a pair that is clean on one loaded host is not a
+witness for another, so the attestation stays on the runner, and the rows in
+`docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv` keep their existing cite because their tallies are
+unchanged (`15+0-15`, `8+0-8`), not because a newer run was overlooked - the newer runs are named here
+and in the delivery doc instead of churning a row that already reads true. It does not claim the product
+got faster, and it does not weaken one assertion: `apps/web/e2e/harness-selectors.test.mjs` now pins 39
+needles over the two harnesses (31 required, 8 forbidden) with 11
+plants that each have to bite, so a future edit that drops a budget, a record or a count cannot pass
+this file quietly.
+
+---
+
 ## Rules this register keeps for every future unit
 
 1. No question is returned to the owner; the answer is looked up in the supplied Help.
