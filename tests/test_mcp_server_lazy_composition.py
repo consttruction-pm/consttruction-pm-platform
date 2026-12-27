@@ -469,6 +469,7 @@ def test_the_cli_hands_both_factories_and_shares_one_identity_bundle():
         "gateway",
         "project_access",
         "project_reader",
+        "project_selection",
     ], facts
     assert facts["same_authenticator"] is True, "the gateway rebuilt identity beside the refused one"
     assert facts["same_config"] is True

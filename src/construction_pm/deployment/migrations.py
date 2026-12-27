@@ -1530,6 +1530,36 @@ def _initialize_oauth_authorization_server(connection: Any) -> None:
     )
 
 
+def _initialize_mcp_project_selection(connection: Any) -> None:
+    """Give a deployed database the relation that remembers which project a connector chose.
+
+    ``cubi/project_select`` is answered once and expected to hold, but the answer used to live in a
+    dictionary on one ``MCPServer`` keyed by the presenting access token's hash. That key is designed
+    to disappear — ``ACCESS_TOKEN_TTL`` is 15 minutes and a refresh rotates it — and in a serverless
+    deployment the next request may not even reach the process that holds the dictionary. The result
+    was a connector that had selected a project and still discovered one tool.
+
+    The relation is the same shape the grant table is: keyed ``(tenant_id, user_id, grant_id)``, where
+    ``grant_id`` is ``oauth_token.family_id`` — stable across rotation and refresh, minted per
+    consent, and the unit ``revoke_family`` acts on. It stores no credential material, so it is not
+    as sensitive as the four tables above; it still gets the step-16 lock, because it does say which
+    project an account works in. Additive and idempotent, the same shape as step 49 and step 70.
+
+    ``initialize_schema`` rather than ``initialize`` is the load-bearing choice. ``_step_scope`` runs
+    this body inside a transaction the boot owns — a savepoint for a pool, psycopg's ``transaction()``
+    block for the autocommit connections the integration suites use — and a ``commit()`` from inside
+    either raises ``ProgrammingError`` and takes the whole step down with it. The hosted boot therefore
+    failed here on a real server while every in-process leg stayed green, which is the CB-15 shape step
+    63 documents and step 73's register leg now pins: schema text shared with the store, transaction
+    ownership not.
+    """
+
+    from ..mcp_project_selection import PostgresMCPProjectSelectionStore
+
+    PostgresMCPProjectSelectionStore(connection).initialize_schema()
+    _harden_tables(connection, ("mcp_project_selection",))
+
+
 # -- tracking and leveling document registers (steps 49, 50) --------------
 def _initialize_tracking_layout_register(connection: Any) -> None:
     """Give a Postgres-backed deployment the two relations the Tracking window saves to.
@@ -2343,6 +2373,12 @@ PRODUCTION_STEPS: tuple[MigrationStep, ...] = (
         "project-website-report-columns",
         1,
         _initialize_website_report_columns,
+    ),
+    MigrationStep(
+        73,
+        "mcp-project-selection-register",
+        1,
+        _initialize_mcp_project_selection,
     ),
 )
 
