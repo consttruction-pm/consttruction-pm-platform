@@ -100,3 +100,64 @@ New in this pass, all of it wired and ready to execute:
 5. Update PR #2850's body with the re-measured numbers, and record the duplicate-decision-id finding (three
    consecutive collisions: D-727 → PUB-001b, D-728 → PUB-001c, D-729 → HS-028) as a process observation for the
    register's tooling section.
+
+## Resolved — 2026-12-27
+
+The park held: the branch head at the park (`e8fa5ee84`) was never reset, the witness artifact was kept, and the
+booking ran to completion from that point. Ten green walks of this contract were certified across the park and its
+resumption — the nine the register names as superseded, plus the booked one — and two dispatches before them died on
+the harness rather than on the product (runs 51876096951, 51877846260). The certificate the ledgers now rest on is run
+**52060071694** on **5e4693039** (`gitHead == testedCodeSha`, 6 scenarios / 6 pass / 0 fail, `witness.json` 19,906
+bytes, 7 screenshots, capturedAt 2026-12-27T05:03:17.000Z), booked by run 23 of `rebook_merged_witness.py` with exit 0
+and every tail read-back green. Three of the nine were green artifacts this unit never booked at all (51903491645,
+51933002275, 51942788296 — a power cut mid-write, a booking that died before it wrote, an assertion this instrument
+later replaced); the rest went stale under main's read-set moves or this unit's own decision-id renumbers. Each is
+named with its reason in the register entry rather than summarized here.
+
+Four of those ten dispatches were issued with `--ref main` and the tested commit carried as the workflow's own `sha`
+input (runs 51903491645, 51942788296, 52031627243, 52036645291), so `actions/runs?branch=<this branch>` counts 6 of
+them and misses 4; the retained-artifact index, whose names embed the run id, is the only complete attribution anchor.
+
+What the park note got wrong, corrected here rather than silently:
+
+* Step 3's recovery command `git checkout -- docs/qa docs/workspace/architecture` is refused by the permission
+  classifier as irreversible local destruction. The working mechanism is `git stash push -m "<reason>" -- <paths>`,
+  which restores the booked files and keeps the crashed run's output retrievable. Seven of the repository's eleven
+  stashes name this unit's killed or crashed booking runs (twelfth through eighteenth); they are deliberately left in
+  the stash list as the transcripts of those refusals rather than dropped, and the other four belong to other lines.
+* The gate red the park was waiting on cleared exactly the way the park note expected: attempt 2 of run 51942789296
+  re-ran `test (3.11)` on the walked head and came back `completed / success`, and
+  `tests/test_mcp_project_selection_persistence.py` has no commit since `81935d64d` (#2855) that introduced it — so
+  the leg is timing-dependent, as attributed, and this unit never edited another line's test.
+* `prove_landing.py` no longer carries hand-pasted pre-merge constants. It measures them into
+  `D:/Temp/adm004p-landing-pin.json` with `--pin` and reads that pin back, because pasting the figures was
+  self-defeating: re-pinning the file is itself a commit, so the proof that landed was always written for a head the
+  branch no longer ended on.
+
+Process findings, all measured on this unit rather than remembered:
+
+1. Nothing in CI gates decision-id uniqueness. Four consecutive ids collided while this branch was in review
+   (D-727 → PUB-001b, D-728 → PUB-001c, D-729 → HS-028, D-730 → this unit's own collision), and main later resolved
+   *its own* duplicate D-730 by moving HS-029 to D-733 in #2868 — so a booking instrument that assumes one `### D-nnn`
+   heading per id on main is wrong, and the census has to separate commits that filed a heading from commits that
+   vacated it (`git log -S` mixes both).
+2. A `workflow_dispatch` run's `head_sha` is the tip of `--ref` at dispatch time, never the tested commit; the only
+   certified pair is `gitHead == testedCodeSha` inside `witness.json`. Dispatching with a raw sha is refused outright
+   (HTTP 422), so the sha travels as the workflow's own input.
+3. The witness harness input must carry its `.mjs` extension. A stem passes the character-set check and then dies at
+   `HARNESS_NOT_ON_TARGET`, which *skips* the witness job instead of failing it — a silent loss of the certificate.
+4. The citation grammar has a bare `:N` form that continues from the nearest anchored line in the same block, so a
+   range like `:425-427` under a `codes` namespace can be read as a citation of a different file. A citation gate
+   that only counts `file:N` shapes reports green on a tree whose anchors it is misreading.
+5. Conflicts in generator-owned ledgers (the parity matrix `.md`/`.tsv` pair) are resolved by re-running the
+   generator, not by merging text; prose survives the regeneration through `key-matrix-overrides.tsv`.
+6. On this host a booking run needs its budget stated before it starts: a 40-minute cap killed a run that was
+   still inside its own guard set, and background launches must not wrap the command in `cmd //c ... &` — that form
+   tears the process tree down with the launcher.
+7. One leg of `apps/web/e2e/witness-teardown.test.mjs` is red on this Windows host intermittently: the "held profile
+   is not reclaimed" assertion depends on an open handle vetoing a directory rename, which `os.tmpdir()` here does
+   not always honour. The leg is guarded by `process.platform === "win32"`, the booking instrument now accepts a red
+   only when it is that single win32-guarded leg whose two files this branch never touched, and it prints the number
+   instead of rounding it up. On the booked tree it passed (node suites 132/132). The premise belongs to the unit
+   that owns #2818's teardown harness, so it is reported there rather than repaired from this branch.
+
