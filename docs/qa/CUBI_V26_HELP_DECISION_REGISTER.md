@@ -3036,9 +3036,48 @@ is two test files. The flake is bounded, not removed - a writer that fails to co
 declared 10 s window still refuses the leg, which is the intended reading now that the window is
 named. The Postgres dialect is judged elsewhere
 (`tests/integration/test_postgres_mcp_project_selection_live.py`, its own job, green on run
-52061156881 while `test (3.13)` was red). And this row's `Landing.` paragraph is not here because
-nothing has landed yet: it follows on the booking commit, with the single-parent, file-set,
-blob-identity and byte-equality proofs measured against the squash.
+52061156881 while `test (3.13)` was red). The `Landing.` paragraph booked below this row was not in
+that squash: it records the merge after the fact, and the single-parent, file-set,
+blob-identity and byte-equality proofs it names are measured against `50d8bfb450de`.
+
+**Landing.** Squash-merged into `main` as **50d8bfb450de** (PR **#2873**, head `b9878af28d0a`),
+single parent **eba97bd734f4** - the tip main held when this branch was cut and the tip it still
+held when the merge ran, so `git merge-base origin/main b9878af28d0a` equals the parent and the
+proof's section 1e reads `main moved 0 paths since the merged base`.
+`D:/Temp/row101d/land-proof-2873.py` returns **ALL PASS (0 fails)** over **68** checks. Shape:
+`diff --shortstat eba97bd73..50d8bfb450` is `3 files changed, 166 insertions(+), 5 deletions(-)`,
+the landed file set equals `diff(CUT..HEAD)` equals the booked set
+(`docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md`, `tests/test_mcp_project_selection_persistence.py`,
+`tests/test_user_preference_register_v26.py`), and all three blobs are byte-identical
+certified..landing (`a93400997c`, `39a662ac19`, `9d3626851e`). Register: headings **63 to 64**, all
+distinct, max `D-736`, the `### D-736` block byte-identical head..landing at **86 lines**, sitting
+above a divider that keeps its blank line, no double blank inside the row. The five deleted lines
+across the two test files are exactly the ones this branch rewrote - the barrier and loop headers
+of leg 10 and the one-line `_source` read - and the check that says so has a planted extra loss as
+its control. Scope: line 3's `### D-733 `, `### D-730 `, `### D-732 `, `### D-734 ` rows are
+byte-identical pre-merge-main..landing at **10,904 / 5,129 / 4,952 / 7,611 bytes**, with truncation
+and token-swap controls that both bite, and `D-735` survives as prose only - 3 mentions, 0 headings
+- so the number stays line 3's. Gates on `b9878af28d0a`: all seven tracked legs green, `test
+(3.11)` 23m8s, `test (3.12)` 23m53s, `test (3.13)` 26m0s under run 52071093132, `typecheck
+(apps/web)` 1m18s, `(apps/client-sync)` 28s, `(apps/desktop)` 30s, `(apps/mobile)` 26s under run
+52071093136. `test (3.13)` is the leg that was red on run 52061156881 and is green here on the blob
+this row names, which is the whole point of the unit.
+
+**The red this line reports instead of hiding.** All three Vercel status contexts are red on the
+head: `Vercel – cubi-web-preview` carries the description `Deployment rate limited — retry in 24
+hours`, and `Vercel – consttruction-pm-platform-public` and `Vercel –
+consttruction-pm-platform-web` carry `Deployment failed.` with no console URL. Two facts make the
+quota the cause rather than this diff. That first description is the service naming its own reason,
+and `gh pr checks 2870` shows the same two contexts red on a docs-and-tests PR that merged at
+05:00:58Z with `cubi-web-preview` still green - the account's budget, not a build input, decides
+which of the three gets to run. And this diff moves only markdown under `docs/qa/` and two python
+test files, which is the inference rather than a measurement: no TypeScript, no build config,
+nothing a Next.js deployment reads. `gh api
+repos/.../branches/main/protection/required_status_checks` returns **404 Branch not protected**, so
+no required gate was skipped and the merge rests on the seven Actions legs. Clearing a Vercel build
+limit is a billing action on the platform owner's account; this line holds no such session and
+writes nothing there, so the condition is reported here and stays open, and the next line-4 landing
+on this account inherits it until the window passes.
 
 ---
 
