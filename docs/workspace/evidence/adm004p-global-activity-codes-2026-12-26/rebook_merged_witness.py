@@ -314,14 +314,31 @@ assert _deep, "no merge commits under the walked head"
 # owner rather than guess it.
 _adders = [c for c in sh("git", "log", "--format=%H", "-S", "### %s " % OLD_ID, BASE_SHA, "--", DECP)[1].split() if c]
 assert _adders, "no commit on main filed the %s heading this unit moved off" % OLD_ID
-ID_OWNERS = {}
-for _c in _adders:
-    _txt = show("%s:%s" % (_c, DECP))
-    for _l in _txt.split("\n"):
-        if _l.startswith("### %s " % OLD_ID):
-            ID_OWNERS.setdefault(_c, []).append(_l.split("—", 1)[1].split(":", 1)[0].strip())
-assert ID_OWNERS and all(len(ID_OWNERS[c]) == 1 for c in _adders), ID_OWNERS
+
+
+def owners_added(ref):
+    """Who filed a `### D-730 ` entry in that commit that its own parent did not already carry.
+
+    Reading the blob is not enough: #2863 landed on top of #2864, so at a32c03d42 the register shows both PUB-001e's
+    and HS-029's entry under one id, and a sentence that called that commit the author of two entries would be wrong.
+    """
+    head = sh("git", "rev-parse", "%s^" % ref)[1].strip()
+    before = set(l for l in show("%s:%s" % (head, DECP)).split("\n") if l.startswith("### %s " % OLD_ID)) \
+        if head else set()
+    out = []
+    for l in show("%s:%s" % (ref, DECP)).split("\n"):
+        if l.startswith("### %s " % OLD_ID) and l not in before:
+            _, _, rest = l[len("### %s " % OLD_ID):].partition("\u2014")
+            out.append((rest or l).split(":", 1)[0].strip())
+    return out
+
+
+ID_OWNERS = {c: owners_added(c) for c in _adders}
+assert all(len(v) == 1 for v in ID_OWNERS.values()), \
+    ("a main commit neither filed one %s entry nor filed two" % OLD_ID, ID_OWNERS)
 ID_ADDER = _adders[0]
+print("measured: %d commit(s) on main filed %s entries, each exactly one: %s"
+      % (len(_adders), OLD_ID, {c[:9]: v[0] for c, v in ID_OWNERS.items()}))
 
 
 def _entrance(adder):
