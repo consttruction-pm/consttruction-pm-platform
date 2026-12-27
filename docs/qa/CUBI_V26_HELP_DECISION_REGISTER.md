@@ -3278,6 +3278,96 @@ limit is a billing action on the platform owner's account; this line holds no su
 writes nothing there, so the condition is reported here and stays open, and the next line-4 landing
 on this account inherits it until the window passes.
 
+### D-737 — HS-031: three decision numbers were booked twice because nothing in the tree read the register, so the numbers get a gate and the product's own duplicates rule becomes the standard
+
+**The trigger, read off main's own commits.** `git grep` over `tests/`, `tools/` and `.github/` for
+the `^### D-` heading shape returned nothing before this unit: 63 rows, four lines, and no
+instrument in the repository ever opened the file it books into. Each line censused by hand at
+booking time, and a hand census only says what was true the last time someone ran it. Measured with
+the new tool against main's stored blobs: `0ff667ab96ec` and `cd1cf7edc` each carry **62 headings,
+61 distinct**, the duplicate being `D-730`; `eba97bd73` and `50d8bfb45` carry 63 and 64 distinct.
+That is this week's collision class, still sitting in history unrefused, and `D-733` exists only
+because line 3 and this line both saw `D-731` was claimed twice - #2850 registers it and cites it
+on 38 lines across 18 files, 13 of them under `src/`, `apps/` or `tests/`. A collision does not
+bend a heading; it breaks other lines' shipped citations.
+
+**What Help says, and it does say something.**
+`docs/reference/help/engineering-v26/pages.txt:11488-11505` (G57535-02, 9 October 2026), Chapter 5,
+printed page 16 of 68, under *Renumber activity IDs in the Activity Table*: `The Duplicates dialog
+box may appear after clicking OK. If it appears, type new activity IDs, as applicable, and click
+OK.` and the note beneath it, `If you click Cancel in the Duplicates dialog box, no activity IDs
+are renumbered, including activity IDs that are not duplicates.` So the product's own answer to an
+identifier colliding with an identifier is: stop, show the collision, and refuse the whole
+operation rather than silently renumber the rows that did not collide. The gate below copies that
+stance - it names the duplicated number and exits 1; it never picks a free number for the author.
+
+**Where Help is silent, with the inference named (rule 3).** Over `pages.txt` (43,089 lines):
+`decision register` 0 mentions, `decision log` 0, `audit trail` 0, `uniqueness` 0, `booking` 0. The
+Duplicates dialog governs activity IDs inside a project, not this repository's register. Carrying
+its stance onto decision numbers is an inference about how a shared identifier surface should be
+protected, stated here rather than presented as a Help mandate. Nothing in the product changed, so
+no parity matrix row moves.
+
+**The gate.** `docs/qa/tools/v26-help-parity-audit/register-decision-numbers.mjs`, four modes
+(`--check`, `--base=<ref|path>`, `--register=<path>`, `--control`, plus `--json=<out>`) and four
+claims: `decision-number-duplicate` (no two rows book one number), `decision-heading-malformed` (a
+`### D` row heading must read `### D-<digits> ` plus a title), `decision-row-lost-from-base` (every
+row the base ref carries is still present here - a squash that eats a booking is worse than a
+collision), `rules-divider-shape` (one `---` above the rules heading, blank line kept above it). No
+row count is pinned, deliberately: `register-evidence-kinds.json` shows what a pinned census costs,
+a staleness claim and a re-pin on every future landing. The register grows on every unit, so the
+gate judges shape and uniqueness and reports the census instead of flooring it.
+
+**Controls, and the real defect.** `--control` plants one falsification per claim: 4 plants, **0
+not biting**, on the shipped register (measured this session). The duplicate plant inserts a second
+row above the first rather than rewriting it, because rewriting is a renumber and a renumber is
+legal - which is exactly the negative control the python legs run: moving `D-730` to a free number
+passes the gate, duplicating it refuses. Stronger than any plant, the gate run against main's own
+stored blob `0ff667ab96ec` returns `register 62 row headings, 61 distinct, max D-732, 1 duplicated`
++ `DUPLICATE D-730` with exit code **1**. The instrument is proved against the historical defect,
+not only against a fixture.
+
+**The python legs and how they reach CI.** `tests/test_register_decision_numbers.py`, eight legs:
+the landed register passes; `--control` exits 0; a planted twin refuses naming the number; a
+renumber is not a collision; a row deleted against a readable base file refuses; an unreadable base
+prints `NOT RE-MEASURED: decision-row-lost-from-base` and `environment fact, not a verified claim`
+instead of scoring the claim clean; an eaten divider seam refuses; and the gate's heading count
+must equal the python-side count on this CRLF worktree, which is HS-030's host-regime lesson aimed
+back at this gate - a reader that demanded one line regime would pass here and read zero rows on
+the Linux runner. Runtime: **8 passed in 10.22 s**. No workflow edit was needed: `ci.yml:50` runs
+`python -m pytest -q`, which collects `tests/`, so the gate lands on every PR and on main the
+moment this row does. Adjacent censuses re-run clean on the new files -
+`test_e2e_harness_register_census.py`, `test_ai_action_decision_tools.py`,
+`test_register_evidence_citations.py`, `test_cubi_command_register_check.py`: 77 passed, 4 skipped
+in 266.36 s.
+
+**A rule was added to the shared list, and that is disclosed.** The rules section carried three
+entries. This unit appends a fourth, binding every future unit including this one: a decision
+number is booked once, the tool above is the census, and a duplicate refuses the landing. Editing
+the shared rules list is not this line's habit - rows are appended, rules belong to whoever wrote
+them - but the collision class is exactly the kind that costs another line its citations, and the
+rule is machine-enforced rather than a request, so it asks nothing of anyone that CI will not
+already check.
+
+**Number, and why D-737.** Census on this line's base `b2b8b11b6c` (#2875's squash): 64 `### D-`
+headings, 64 distinct, max `D-736`. `git grep D-737` over `origin/main` returns nothing. Over the
+diffs of the six most recently updated open PRs - #2875 (this line's booking), #2874, #2872, #2862,
+#2850, #2783 - `D-737` appears **0** times. #2872 adds one heading, `### D-735`, the number line 3
+wrote down for PUB-001d in its `D-734` row and which this line has never claimed; #2850 adds one
+heading, `### D-731`, which main does not carry - the recent headings on `b2b8b11b6c` are D-726,
+D-728, D-729, D-730, D-733, D-732, D-734, D-736, so D-731, D-735 and D-737 are each free and each
+claimed by exactly one line. `D-737` is therefore free in the file and free in the queue, and the
+gate this row ships is the first instrument that can say so without asking four lines to agree.
+
+**What this unit does not claim.** CI judges one checkout, so two open PRs that both book `D-737`
+are still invisible to each other until one lands - the booking-time census stays each line's duty,
+and `--base` is the closest approximation the tree can offer. On a shallow checkout that base is
+often unreadable, and the leg records which claim it could not re-measure rather than passing it;
+giving the register-reading legs full history stays booked (row 101f's queue item, `fetch-depth:
+0`). The seven other test files that read sources without normalising line endings, the `### D-`
+prose-citation sweep outside the register, and the two directory-only e2e reds are all still open.
+Nothing outside `docs/qa/` and `tests/` moved.
+
 ---
 
 ## Rules this register keeps for every future unit
@@ -3286,3 +3376,6 @@ on this account inherits it until the window passes.
 2. A decision cites file + printed page and quotes the sentence it rests on.
 3. Where the Help is genuinely silent, the entry says so, names the inference, and work
    continues.
+4. A decision number is booked once.
+   `docs/qa/tools/v26-help-parity-audit/register-decision-numbers.mjs --check` is the census, and a
+   duplicate heading refuses the landing: it is the citations a collision breaks, not the heading.
