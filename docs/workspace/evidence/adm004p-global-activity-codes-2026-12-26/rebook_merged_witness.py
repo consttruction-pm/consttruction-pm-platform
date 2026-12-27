@@ -82,9 +82,9 @@ REG = REPO / DECP                                     # the same file, as the pa
 EVID = REPO / "docs/workspace/evidence/adm004p-global-activity-codes-2026-12-26"
 MD = REPO / "docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md"
 ART = pathlib.Path(
-    r"D:/Temp/adm004p-witness-52036645291/apps/web/e2e/artifacts/adm004p-global-activity-codes-v26/witness.json"
+    r"D:/Temp/adm004p-witness-52040488286/apps/web/e2e/artifacts/adm004p-global-activity-codes-v26/witness.json"
 )
-RUN = "52036645291"                                            # the ninth dispatch, booted on the four-merged head
+RUN = "52040488286"                                            # the tenth dispatch, booted on the renumbered head
 # Every green walk this contract has produced, oldest first, with the reason each one went stale. The paragraph the
 # instrument writes enumerates this table, so a further walk costs a row here rather than a sentence hunt. A merge of
 # main is named by its own sha, never by an ordinal: seven of them sit between the booked head and this one and the
@@ -114,6 +114,11 @@ WALKS = [
      "was green 6/6 on the merge of main at `0f2532f76`, which took #2857's PWRC-19 witness fix and line-4 row "
      "101c's landing, and went stale for this write because main's #2861 then edited `apps/web/e2e/preview-e2e.mjs` - "
      "a path inside the read set", "superseded by main's #2861 landing"),
+    ("52036645291", "0ba5e3ad3", "2026-12-27T01:16:03.306Z",
+     "was green 6/6 on the merge of main at `0ba5e3ad3`, which took #2860's group switch and #2861's keyboard-matrix "
+     "fix, and went stale twice over: main's #2863 and #2864 then landed commits under `src/construction_pm/` - inside "
+     "the read set - and this unit's own decision id moved off the D-730 those two shared",
+     "superseded by main's #2863/#2864 landings and the D-730 to D-731 renumber"),
 ]
 BOOKED_RUN, BOOKED_HEAD, BOOKED_STAMP = WALKS[1][:3]           # what the two cells carry until this write
 LAST_RUN, LAST_HEAD = WALKS[-1][:2]                            # the most recent superseded green walk
@@ -196,20 +201,19 @@ assert PIN_RUN, ("the proof's pin is not a walk in the table", _pin[:9])
 print("measured: prove_walked_surface.py pins %s (run %s, %s)"
       % (_pin[:9], PIN_RUN, "this walk already" if _pin[:9] == HEAD[:9] else "a superseded walk, re-pinned below"))
 
-# Main is a moving target: it landed again after the branch merged it. Count what came after, and judge whether any
-# of it is owed a re-dispatch (read set) or a re-derivation of the CB-62c hold (the two held tables).
-after_tip = [l for l in sh("git", "log", "--format=%h %s", "HEAD..%s" % BASE_SHA)[1].replace("\r\n", "\n").split("\n") if l]
-mb_now = sh("git", "merge-base", "HEAD", BASE_SHA)[1].strip()
-after_paths = [p for p in sh("git", "diff", "--name-only", mb_now, BASE_SHA)[1].replace("\r\n", "\n").split("\n") if p]
-after_read = [p for p in after_paths if any(p == r or p.startswith(r + "/") for r in READ_SET)]
-after_held = [p for p in after_paths if p in (REGISTER, ICONS)]
-print("measured: main landed %d commit(s) after the branch merged it (%s): %d paths, %d in the read set, %d in the "
-      "held tables" % (len(after_tip), mb_now[:9], len(after_paths), len(after_read), len(after_held)))
-for t in after_tip:
-    print("   ", t[:110])
-assert rc_walk == 0, "the branch head does not descend from the walked commit"
-assert not after_read, "main moved the walked surface after the merge, so a further dispatch is owed"
-assert not after_held, "main changed a table this unit holds, so the hold must be re-derived"
+# --- what sits between the walked head and the branch head ---------------------------------------------------------
+# Measured from the shas rather than from the word HEAD: this script's `HEAD` is the artifact's testedCodeSha while
+# git's HEAD is the branch head past it, so a literal "HEAD..%s" range is empty on its face and would have to be a
+# landing of nothing at all. Both a booking's own commit and a merge of main can live in that span, and they need
+# different sentences - only one of them is a reason to doubt the artifact.
+_ahead = [c for c in sh("git", "rev-list", "%s..%s" % (HEAD, BH))[1].split() if c]
+_own = [c for c in sh("git", "rev-list", "%s..%s" % (HEAD, BH), "^%s" % BASE_SHA)[1].split() if c]
+_land = [c for c in _ahead if c not in _own]
+own_only = bool(_ahead) and len(_own) == len(_ahead)
+after = [p for p in sh("git", "diff", "--name-only", HEAD, BH)[1].replace("\r\n", "\n").split("\n") if p]
+after_ndocs = len([p for p in after if p.startswith("docs/")])
+assert bool(_ahead) == bool(after), ("a commit range and a path range disagree about what follows the walk: %d "
+                                     "commit(s), %d path(s)" % (len(_ahead), len(after)))
 
 
 def inset(paths):
@@ -217,14 +221,50 @@ def inset(paths):
     return [p for p in paths if any(p == r or p.startswith(r + "/") for r in READ_SET) or p in (REGISTER, ICONS)]
 
 
+# A landing between the walk and this booking is allowed on a measured condition, not on a claim: docs-only and outside
+# the inset, which is what the two asserts below prove, and walkstate then names it a landing rather than calling it
+# this unit's commit. What used to stand here - `assert own_only or not after` - refused every landing, which the fifth
+# merge of main made false while the artifact it books stayed sound.
+assert after_ndocs == len(after), "what followed the walk moved a product path, so the walk must be re-dispatched"
+assert not inset(after), "what followed the walk reached the read set or a held table, so the walk is stale"
+print("measured: %d commit(s) and %d paths separate the walked head %s from the branch head %s - %d of them this "
+      "branch's own, %d of main's | %d path(s) under docs/, %d outside it %s"
+      % (len(_ahead), len(after), HEAD[:9], BH[:9], len(_own), len(_land), after_ndocs, len(after) - after_ndocs,
+         after[:6]))
+
+# Main is a moving target: it can land again after the branch merged it. Count what came after, and judge whether any
+# of it is owed a re-dispatch (read set) or a re-derivation of the CB-62c hold (the two held tables). Anchored on the
+# branch head, not the walked one: the merge the branch took is what defines "past it", and the walked sha sits under
+# that merge, so measuring from it would credit older landings to the newest one.
+after_tip = [l for l in sh("git", "log", "--format=%h %s", "%s..%s" % (BH, BASE_SHA))[1]
+             .replace("\r\n", "\n").split("\n") if l]
+mb_now = sh("git", "merge-base", BH, BASE_SHA)[1].strip()
+after_paths = [p for p in sh("git", "diff", "--name-only", mb_now, BASE_SHA)[1].replace("\r\n", "\n").split("\n") if p]
+after_read = [p for p in after_paths if any(p == r or p.startswith(r + "/") for r in READ_SET)]
+after_held = [p for p in after_paths if p in (REGISTER, ICONS)]
+print("measured: main landed %d commit(s) after the branch merged it (merge base %s): %d paths, %d in the read set, "
+      "%d in the held tables" % (len(after_tip), mb_now[:9], len(after_paths), len(after_read), len(after_held)))
+for t in after_tip:
+    print("   ", t[:110])
+assert rc_walk == 0, "the branch head does not descend from the walked commit"
+assert not after_read, "main moved the walked surface after the merge, so a further dispatch is owed"
+assert not after_held, "main changed a table this unit holds, so the hold must be re-derived"
+
 tip_paths = inset(after_paths)
 assert not tip_paths, "inset() and the asserts above disagree about main's further landing"
+_between = (
+    "the head the browser booted, `%s`, is also the head this booking is committed onto" % HEAD[:9]
+    if HEAD == BH else
+    "the %s commit%s between the head the browser booted (`%s`) and the head this booking is committed onto (`%s`) are "
+    "this unit's own, under docs/" % (word(len(_ahead)), "" if len(_ahead) == 1 else "s", HEAD[:9], BH[:9])
+    if own_only else
+    "%s separate the head the browser booted (`%s`) from the head this booking is committed onto (`%s`): this unit's "
+    "own work under docs/ and %s of main's, taken as %s"
+    % (word(len(_ahead)) + " commits", HEAD[:9], BH[:9], elist(["`%s`" % c[:9] for c in _land]),
+       "the merge" if len(_land) == 1 else "the merges"))
 tipmove = (
     "Main has landed nothing further past that merge: `git rev-list --count %s..origin/main` is 0, and %s stand on the "
-    "same product bytes" % (BH[:9], "so the head the browser booted, `%s`, is also the head this booking is committed "
-                           "onto" % HEAD[:9] if HEAD == BH else
-                           "so the only commit between the head the browser booted (`%s`) and the head this booking "
-                             "is committed onto (`%s`) is this unit's own, under docs/" % (HEAD[:9], BH[:9]))
+    "same product bytes" % (BH[:9], _between)
     if not after_tip else
     "Main's tip has moved %s commit%s past it - %s - and of the %d path%s %s change, %s inside the harness's "
     "read set or the two tables this unit holds (`git rev-list --count %s..origin/main` is %d), so the artifact still "
@@ -233,6 +273,7 @@ tipmove = (
        "; ".join("`%s`" % t.strip()[:92] for t in after_tip), len(after_paths),
        "" if len(after_paths) == 1 else "s", "that commit" if len(after_tip) == 1 else "those commits",
        "none is" if len(after_paths) == 1 else "none are", BH[:9], len(after_tip)))
+
 
 
 def newest_merge(ref):
@@ -458,24 +499,10 @@ for _p in sorted({l.split(":")[0] for l in _sf.split("\n") if l}):
 sec_lines = sec_ship + sec_test
 print("measured: %d lines cite %s with a section anchor - %d under src/ and apps/, %d under tests/"
       % (sec_lines, NEW_ID, sec_ship, sec_test))
-after = [p for p in sh("git", "diff", "--name-only", HEAD, BH)[1].replace("\r\n", "\n").split("\n") if p]
-after_ndocs = len([p for p in after if p.startswith("docs/")])
-# Whether what follows the walk is this branch's own booking commits or a landing: the two need different sentences,
-# and only one of them is a reason to doubt the artifact. The range is spelled from the walked sha, not from the word
-# HEAD: this script's `HEAD` is the artifact's testedCodeSha while git's HEAD is the branch head three commits past it,
-# so a literal "HEAD..%s" range is empty on its face and would have to be a landing of nothing at all.
-_ahead = [c for c in sh("git", "rev-list", "%s..%s" % (HEAD, BH))[1].split() if c]
-_own = [c for c in sh("git", "rev-list", "%s..%s" % (HEAD, BH), "^%s" % BASE_SHA)[1].split() if c]
-own_only = bool(_ahead) and len(_own) == len(_ahead)
-assert bool(_ahead) == bool(after), ("a commit range and a path range disagree about what follows the walk: %d "
-                                     "commit(s), %d path(s)" % (len(_ahead), len(after)))
+# What separates the walked head from the branch head - its commits, main's landing, the path counts and both guards -
+# is measured once, above the merge facts, because tipmove's sentence about the same span needs the same numbers.
 print("measured: merge base %s | main landed %d commits into the walked merge | %d of its edited paths sit inside the "
       "walked read set" % (MERGE_BASE[:9], ncommits, len(main_edits)))
-print("measured: %d commit(s) and %d paths separate the walked head %s from the branch head %s, all of them this "
-      "branch's own: %s | %d under docs/, %d outside it %s"
-      % (len(_ahead), len(after), HEAD[:9], BH[:9], own_only, after_ndocs, len(after) - after_ndocs, after[:6]))
-assert after_ndocs == len(after), "what followed the walk moved a product path, so the walk must be re-dispatched"
-assert own_only or not after, "a landing, not this booking, sits between the walked head and the branch head"
 
 
 def by_directory(paths):
@@ -758,29 +785,38 @@ OLD_WALK = "\r\n".join(rl[i0:i1 + 1])
 greens = [t[0] for t in WALKS] + [RUN]
 suplist = "; ".join("run %s on `%s` %s" % (t[0], t[1], t[3]) for t in WALKS)
 supshort = ", ".join("run %s on `%s` (%s)" % (t[0], t[1], t[4]) for t in WALKS)
-# The dispatch the renumber head got before main moved again: read off Actions, because the ledger should not have to
-# assert that a cancelled run was cancelled. The head itself is the first parent of the merge that followed it - the
-# branch tip the renumber work left behind - so it is named by git rather than by memory.
-CANCEL = "51942582323"
-# The head the renumber left behind is the branch tip that the first merge above it carried: found by asking which
-# merges in the window sit on top of the commit that moved the id, and taking the oldest one's own side. Naming it by
-# position in the window instead would silently move it every time main lands another merge.
-_above = [mf for mf in MERGE_LIST if sh("git", "merge-base", "--is-ancestor", ren_commits[0], mf["ours"])[0] == 0]
-assert _above, "no merge in the window sits above the renumber commit"
-RENUMBER_HEAD = _above[-1]["ours"]
-_rc, _out = sh("gh", "api", "repos/%s/actions/runs/%s" % (OWNER_REPO, CANCEL))
-_c = json.loads(_out or "{}")
-assert _rc == 0 and _c.get("status") == "completed", (_rc, _out[-200:])
-assert sh("git", "merge-base", "--is-ancestor", ren_commits[0], RENUMBER_HEAD)[0] == 0, \
-    "the head named as the renumber's is not past the commit that moved the id"
-cstat = "%s" % _c.get("conclusion")
-print("measured: the dispatch on the renumber head %s (%s) was run %s: %s / %s, ref %s"
-      % (RENUMBER_HEAD[:9], sh("git", "show", "-s", "--format=%s", RENUMBER_HEAD)[1].strip()[:52], CANCEL,
-         _c.get("status"), cstat, (_c.get("head_sha") or "")[:9]))
+# The dispatches this contract asked for and booked nowhere. Their ids are pointers, like the walk table's; their
+# standing is read off Actions, because a ledger should not have to assert that a cancelled run was cancelled. Naming
+# them is the honest half of the count: a paragraph that enumerates only the greens hides the runs that were left.
+ABANDON = ["51942582323", "52035731757"]
+_ab, cstat = [], []
+for _r in ABANDON:
+    _rc, _out = sh("gh", "api", "repos/%s/actions/runs/%s" % (OWNER_REPO, _r))
+    _c = json.loads(_out or "{}")
+    assert _rc == 0 and _c.get("status") == "completed", (_r, _rc, (_out or "")[-200:])
+    _ab.append((_r, "%s/%s" % (_c.get("status"), _c.get("conclusion")), (_c.get("head_sha") or "")[:9],
+                _c.get("head_branch")))
+    cstat.append("run %s is %s" % (_r, _ab[-1][1]))
+    print("measured: the unbooked dispatch %s is %s; Actions read its head as %s on ref %s, which is that ref's tip "
+          "and not a tested commit" % (_r, _ab[-1][1], _ab[-1][2], _ab[-1][3]))
+# The refused one is worth its cause rather than a guess at one, and the cause is in its own log.
+_rcd, _logd = sh("gh", "run", "view", "52035731757", "--log")
+_refuse_cause = next((re.sub(r"\s+", " ", l).strip() for l in _logd.split("\n") if "HARNESS_NOT_ON_TARGET" in l), None)
+assert _rcd == 0 and _refuse_cause, "the refused dispatch no longer says why it refused: %s" % _logd[-200:]
+print("measured: the refusal line in that log: %s" % _refuse_cause[-110:])
+_REFUSED = [r for r, sc, _h, _b in _ab if not sc.endswith("cancelled")]
+ABANDON_TXT = ("The %s dispatches this unit asked for and booked nowhere are named here rather than left out of the "
+               "count: %s. All of them were dispatched against %s, so the `head_sha` Actions records for them is that "
+               "ref's tip and not a commit the browser ever booted - the field this instrument once mistook for the "
+               "walked sha, which is why the claim above rests on the artifact's own pair instead. %s"
+               % (word(len(_ab)), ", ".join(cstat), elist(sorted({b for *_x, b in _ab})),
+                  ("Run %s refused before booting a browser, and its own log says why: the harness name was passed "
+                   "without its `.mjs` extension, so the plan step's `git cat-file -e` found no such file on the "
+                   "target and the job exited non-zero." % elist(_REFUSED)) if _REFUSED else ""))
+AB_SHORT = ", ".join("run %s, which Actions reports %s" % (r, sc) for r, sc, _h, _b in _ab)
 walklead = ("It is the %s green walk of this contract rather than the first, and the %s it superseded went stale for "
-            "different reasons: %s. A further dispatch, run %s, was booted on `%s` - the head the renumber left - and "
-            "is %s on Actions rather than left to certify a tree this booking no longer ships."
-            % (ORD[len(greens)], word(len(greens) - 1), suplist, CANCEL, RENUMBER_HEAD[:9], cstat))
+            "different reasons: %s. %s"
+            % (ORD[len(greens)], word(len(greens) - 1), suplist, ABANDON_TXT))
 walkstate = (
     "The head the browser booted, `%s`, is also the head this booking is committed onto, so it carries every landing "
     "the branch has merged." % HEAD[:9]
@@ -859,7 +895,7 @@ reg_text = sub(REG, [
      "(3.11), test (3.12), test (3.13) - are among them, which is the first-run suite reading the held table rather "
      "than an honest one." % (rns, len(green), HEAD[:9]), 1),
 ])
-_probes = [(t[0], 1) for t in WALKS] + [(RUN, 1), (CANCEL, 1), (CAP, 1)]
+_probes = [(t[0], 1) for t in WALKS] + [(RUN, 1), (CAP, 1)] + [(r, 1) for r in ABANDON]
 _probes += [(t[2], 0) for t in WALKS if t[2]]
 for _probe, _want in _probes:
     assert reg_text.count(_probe) == _want, ("a stale citation survived", _probe, reg_text.count(_probe))
@@ -933,8 +969,8 @@ MERGE_SINCE = len([c for c in sh("git", "rev-list", "--merges", "%s..%s" % (BOOK
 print("measured: %d merges of main and %d decision-id moves sit between the booked walk %s and this head %s (the "
       "chain measured above: %s)"
       % (MERGE_SINCE, ID_MOVES, BOOKED_HEAD, HEAD[:9], CHAIN))
-vals.update(dl3=dl_base, dl4=dl_walked, retrial=retried, dlnew=dl_says, supshort=supshort, cancel=CANCEL,
-            cstat=cstat, nmoves="main merged %s times since that walk and this unit moved its own decision id %s more "
+vals.update(dl3=dl_base, dl4=dl_walked, retrial=retried, dlnew=dl_says, supshort=supshort, abshort=AB_SHORT,
+            nmoves="main merged %s times since that walk and this unit moved its own decision id %s more "
             "time%s after it" % (word(MERGE_SINCE), word(ID_MOVES), "" if ID_MOVES == 1 else "s"),
             nmrg=word(MERGE_SINCE))
 
@@ -969,8 +1005,8 @@ md_pairs = [
     (re.escape("including that the head moved after it was already green so the booked walk is run %s on %s while the "
                "superseded green is run %s on %s" % (BOOKED_RUN, BOOKED_HEAD, WALKS[0][0], WALKS[0][1])),
      "including that the head moved %(nsup)s times after a walk was already green, so the booked walk is the run cited "
-     "above, on %(head)s (%(nmoves)s), while the superseded greens are %(supshort)s and the dispatch on the renumber "
-     "head, run %(cancel)s, is %(cstat)s on Actions", 1),
+     "above, on %(head)s (%(nmoves)s), while the superseded greens are %(supshort)s and the dispatches booked nowhere "
+     "are %(abshort)s", 1),
     (r"the six apps/web/e2e node suites 124/124 \(harness-selectors 63, witness-control 18, witness-teardown 14, nav-flyout 14, witness-boot 12, ram-instrument 3\)",
      "the six apps/web/e2e node suites %(suites)s (%(suitedetail)s)%(retrial)s", 1),
     (r"and test_register_run_claim_gate = 71 passed", "and test_register_run_claim_gate = @@PYTEST@@ passed", 1),
@@ -1192,11 +1228,13 @@ print("date-led rows now: %d | leftovers: booked stamp %d | new run %d | sentine
                                     sum(back.count(s) for s in ("@@PYTEST@@", "@@RCCENSUS@@", "@@NQA@@", "@@NWS@@",
                                                                 "@@QAS@@", "@@WSS@@", "@@QAPATHS@@")),
                                     back.count("124/124"),
-                                    {**{t[0]: back.count(t[0]) for t in WALKS}, CANCEL: back.count(CANCEL)},
+                                    {**{t[0]: back.count(t[0]) for t in WALKS},
+                                     **{r: back.count(r) for r in ABANDON}},
                                     OLD_ID, row.count(OLD_ID)))
 assert len(row.split("|")) - 2 == 4 and row.split("|")[0] == "" and row.split("|")[-1] == ""
 assert back.count(BOOKED_STAMP) == 0 and row.count(OLD_ID) == 0, "the row still cites the superseded artifact or id"
-assert back.count(RUN) == 1 and all(back.count(t[0]) == 1 for t in WALKS) and back.count(CANCEL) == 1
+assert back.count(RUN) == 1 and all(back.count(t[0]) == 1 for t in WALKS) \
+    and all(back.count(r) == 1 for r in ABANDON)
 assert not any(s in back for s in ("@@PYTEST@@", "@@RCCENSUS@@", "@@NQA@@", "@@NWS@@", "@@QAS@@", "@@WSS@@",
                                    "@@QAPATHS@@")), "sentinel left"
 assert dl_now == dl_walked, "the row count moved under the write"
