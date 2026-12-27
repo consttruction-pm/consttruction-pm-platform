@@ -1227,3 +1227,46 @@ def test_shell_chip_paints_the_served_actor_and_holds_no_invented_person() -> No
     for invented in ("Sara Ahmadi", "Project Controls Lead", "CUBI EMEA", "NWX-2"):
         assert invented in enterprise, invented
 
+
+def test_scripted_over_cap_register_case_exists_and_both_caps_agree() -> None:
+    """Item 18 is closed by a scripted case, so the case is pinned too: what it plants, what it
+    refuses, and the two caps it leans on. The bounding bites in both directions, because the block
+    is cut at the next section banner and that banner's own code is then refused *inside* the block
+    — a slice that swallowed the chip section would fail rather than certify a wider file.
+    """
+    suite = (ROOT / "apps" / "web" / "identity-source.test.mjs").read_text(encoding="utf-8")
+    resolver = (ROOT / "apps" / "web" / "identity" / "assets" / "js" / "source.js").read_text(encoding="utf-8")
+    witness = (ROOT / "apps" / "web" / "e2e" / "preview-e2e.mjs").read_text(encoding="utf-8")
+    map_doc = (ROOT / "docs" / "design" / "CUBI_IDENTITY_DATA_BINDING_MAP_2026-12-23.md").read_text(
+        encoding="utf-8"
+    )
+    block = suite.split("the register's over-cap branch", 1)[1].split("the shell's actor chip", 1)[0]
+    assert "actorSession(" not in block, "the over-cap block may not swallow the chip section"
+    assert "const WB_REGISTER" in suite, "the served fixture the extra rows are cloned from"
+    # The branch is taken, and the numbers that state it are the route's own.
+    assert "capRegister(3)" in block and "registerCount, 8" in block
+    assert "registerTruncated, true" in block
+    assert block.count("registerTruncated, true") == 2, block.count("registerTruncated, true")
+    assert "the over-cap branch is taken and stated, not hidden" in block, "the primary assert names its reason"
+    assert "seven.view.registerTruncated, true" in block, "the seven-row cut is named separately"
+    assert 'view.register.map((row) => row.projectId)' in block
+    assert 'eight.slice(0, 6).map((row) => row.project_id)' in block
+    assert 'data-action="open-live-project"' in block
+    assert 'for (const cut of ["CUBI-CAP-002", "CUBI-CAP-003"])' in block
+    assert 'faNote.includes("8")' in block and 'faNote.includes("6")' in block
+    # The boundary, both ways: exactly the cap is not a cut, and one row over is.
+    assert "capRegister(1)" in block and "capRegister(2)" in block
+    assert "registerTruncated, false" in block
+    assert "the cap is a cap, not a rounding" in block
+    # A refusal may not borrow the truncation note: it saw nothing to cut.
+    assert "registerStatus: 503" in block
+    assert "PROJECTS_UNAVAILABLE" in block
+    # The planted rows travel the route the screen reads, through the fixture's own knob.
+    assert "registerRows || WB_REGISTER" in suite
+    assert "? { projects: registerRows || WB_REGISTER }" in suite
+    # Both caps are the same measured number, and neither file quietly moves it.
+    assert "const MAX_WORKBENCH_ROWS = 6;" in resolver
+    assert witness.count("const WB_ROW_CAP = 6;") == 2, witness.count("const WB_ROW_CAP = 6;")
+    flat_map = " ".join(map_doc.split())
+    assert "has still never been *witnessed*" in flat_map, "item 18 keeps the served gap open"
+    assert "cannot drift apart" in flat_map
