@@ -148,21 +148,28 @@ async function openPublisher(page) {
     return true;
   })()`);
   assert(triggerOpened, "Tools ▸ Publish submenu trigger is missing");
-  await sleep(300);
-  const clicked = await page.evaluate(`(() => {
+  // The row this leg clicks is painted by a flyout that opens on the frame after the trigger is expanded, and
+  // it is gone again by the next read. A fixed sleep lost it (3 of the 6 local runs of this unit failed here),
+  // and waiting for it in a *separate* read lost it too: the wait passed and the click that followed it still
+  // found nothing. Check and click therefore happen inside one read, under HS-029's rule — an explicit budget,
+  // and the time spent recorded for the artifact.
+  const waitingAt = Date.now();
+  const clicked = await page.waitFor(`(() => {
     const item = [...document.querySelectorAll('[data-desktop-command="tools.publish.site"]')]
       .find((entry) => entry.getClientRects().length > 0);
     if (!item || item.hasAttribute("disabled")) return false;
     item.click();
     return true;
-  })()`);
-  assert(clicked, "Tools ▸ Publish ▸ Project Web Site is missing or disabled");
+  })()`, "Tools ▸ Publish ▸ Project Web Site painted, enabled and clicked", 15000);
+  const menuWaitMs = Date.now() - waitingAt;
+  assert(clicked === true, "Tools ▸ Publish ▸ Project Web Site was never painted, enabled and clicked");
   await page.waitForSelector("[data-project-website-dialog]", "Project Web Site Publisher dialog", 20000);
   await page.waitFor(`(() => {
     const dialog = document.querySelector("[data-project-website-dialog]");
     return Boolean(dialog && dialog.querySelector("[data-pw-root]") && !dialog.querySelector("[data-pw-loading]"));
   })()`, "publisher listing loaded", 30000);
   await sleep(500);
+  return { menuWaitMs };
 }
 
 async function dialogState(page) {
@@ -365,12 +372,28 @@ function sampleStyleOf(state, element) {
   return state?.elements?.sample?.find((row) => row.element === element)?.style;
 }
 
-async function waitForNotice(page, predicate, label, timeoutMs = 20000) {
+async function waitForNotice(page, predicate, label, timeoutMs = 20000, settleGapMs = 250) {
   const deadline = Date.now() + timeoutMs;
   let last = null;
   while (Date.now() < deadline) {
     last = await dialogState(page);
-    if (last?.notice && predicate(last)) return last;
+    // PWRC-20's settle rule, applied to the notice rather than to a caption. The product writes the notice
+    // before it re-reads the register (`workspace-project-website.ts:800-814` sets `state.notice`, then
+    // awaits `load()`), and a refresh keeps the old rows on screen because the loading paragraph only paints
+    // while nothing has ever loaded (`:221-223`). So a poll can answer "Published" over the pre-publish
+    // listing — which on a fresh database is no rows at all. A state is only returned once two reads
+    // `settleGapMs` apart are identical, and a state that never settles is a TIMEOUT, not a silent retry.
+    if (last?.notice && predicate(last)) {
+      const settled = JSON.stringify(last);
+      const started = Date.now();
+      await sleep(settleGapMs);
+      const again = await dialogState(page);
+      if (JSON.stringify(again) === settled) {
+        again.noticeSettledAfterMs = Date.now() - started;
+        return again;
+      }
+      last = again;
+    }
     await sleep(300);
   }
   throw new Error(`TIMEOUT waiting for ${label}; notice=${JSON.stringify(last?.notice)} state=${last?.noticeState}`);
@@ -509,7 +532,7 @@ async function main() {
     await sleep(2500);
 
     await scenario("01", "Tools ▸ Publish ▸ Project Web Site opens the publisher dialog on p6-project-website.v1 with the Default scheme protected", async () => {
-      await openPublisher(page);
+      const openedMenu = await openPublisher(page);
       const state = await settledDialogState(page);
       assert(state?.present, "the publisher dialog did not open");
       assert(state.heading === "Project Web Site Publisher", `dialog heading is ${JSON.stringify(state.heading)}`);
@@ -590,6 +613,7 @@ async function main() {
         heading: state.heading,
         privilege: state.privilege,
         schemes: state.schemes.map((s) => s.id),
+        menuWaitMs: openedMenu.menuWaitMs,
         graphicsOffered: openedGraphics.boxes.length,
         reportsOffered: openedReports.boxes.length,
         reportsEmpty: openedReports.empty,

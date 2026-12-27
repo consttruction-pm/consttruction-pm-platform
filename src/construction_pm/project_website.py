@@ -90,9 +90,9 @@ DEFAULT_ACCENT = "#1f5f8b"
 DEFAULT_BACKGROUND = "#ffffff"
 DEFAULT_FONT = "sans"
 
-#: The two tabs Help gives the dialog: "The Web Site Display Properties dialog box contains two tabs:
-#: . Splash tab - Web Site Display Properties dialog box . Main Form tab - Web Site Display Properties
-#: dialog box" (printed p.186 of 187, ``pages.txt:37557-37559``).
+#: The two tabs Help gives the dialog, whose two bullets are the sections the element inventory below is
+#: filed under, are "The Web Site Display Properties dialog box contains two tabs" (printed p.186 of 187,
+#: ``pages.txt:37557-37559``).
 WEBSITE_SCHEME_TABS: tuple[tuple[str, str], ...] = (("splash", "Splash"), ("main", "Main Form"))
 
 #: Every element the dialog's Item field can name, with its tab and its label. Help prints the fields and
@@ -479,8 +479,13 @@ class SchemeElementStyle:
     Every field is optional and ``None`` means untouched, which is what makes the record a statement about
     the dialog rather than a second stylesheet: an element nobody selects contributes no rule at all, and a
     scheme nobody customized renders as it rendered before this existed. The two colours are Help's two
-    Color lines (``pages.txt:36583`` and ``:36587``); the two offsets are its Location line (``:36584``);
-    font, size and the two flags are ``:36585-36586`` and ``:36588-36589``.
+    Color lines ("Color: Specify a color for the selected item", printed p.167 of 187 ``pages.txt:36583``,
+    then "Color: Format the selected item" at ``:36587`` - Help gives the pair the same label and different
+    sentences); the two offsets are its Location line ("Location: Specify the location of a graphical
+    element to add to the splash page" at ``:36584``); font, size and the two flags are "Font: Specify a
+    font for the selected item" and "Size: Select a size for the selected item" (``:36585-36586``) and "B:
+    Apply bold formatting to the selected item" and "I: Apply italic formatting to the selected item"
+    (``:36588-36589``).
     """
 
     color: str | None = None

@@ -241,11 +241,31 @@ def test_every_legend_assertion_carries_its_own_provenance():
     source = HARNESS.read_text(encoding="utf-8")
     calls = [line for line in source.split("\n") if "assertLegend(page" in line or "openedGraphics.legend," in line]
     assert source.count("await assertLegend(") == 3, "the witness has three legend assertions to instrument"
-    for name in ("openedGraphics.legendHtml", "openedReports.legendHtml", "before.reports.legendHtml"):
-        assert name in source, f"{name} never reaches assertLegend"
+    for name in (
+        "openedGraphics.legendHtml",
+        "openedReports.legendHtml",
+        "before.reports.legendHtml",
+        "openedElements.legendHtml",
+    ):
+        assert name in source, f"{name} never reaches a legend comparison"
     for name in ("state.trace,", "before.trace,"):
         assert name in source, f"{name} never reaches assertLegend"
-    assert source.count('legendHtml: (group.querySelector("legend")?.outerHTML || "").slice(0, 160),') == 2
+    # PUB-001d added the Display Properties caption, so the read carries three legend markup probes. The
+    # fourth provenance rule holds without `assertLegend` for it, and the harness says why at
+    # `project-website-v26.mjs:580-590`: `labelDiagnosis` counts the Graphics spellings in the served bundle,
+    # which says nothing about this caption. So this leg pins that the inline comparison still carries the
+    # same-read markup and the settle trace, which is what the rule is for.
+    assert source.count('legendHtml: (group.querySelector("legend")?.outerHTML || "").slice(0, 160),') == 3
+    inline = source.split("openedElements.legend === ")[1].split("\n      );")[0]
+    assert "the same read held ${JSON.stringify(openedElements.legendHtml)}" in inline, (
+        "the Display Properties comparison lost its same-read markup"
+    )
+    assert "settle reads ${JSON.stringify(state.trace)}" in inline, (
+        "the Display Properties comparison lost its settle trace"
+    )
+    assert "startsWith(" not in inline and "includes(" not in inline, (
+        "the Display Properties comparison matched on a prefix instead of the caption"
+    )
     assert "legendReads: state.trace," in source, "a passing scenario 01 must still book the trace"
     assert "next.trace = trace;" in source and "previous.trace = trace;" in source
 
