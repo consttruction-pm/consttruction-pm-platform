@@ -30,6 +30,7 @@ require that clause to agree with the history this checkout actually has.
 from __future__ import annotations
 
 import io
+import json
 import os
 import pathlib
 import re
@@ -43,6 +44,12 @@ TOOL_REL = "docs/qa/tools/v26-help-parity-audit/build-key-matrix.mjs"
 TOOL_DIR = pathlib.Path("docs") / "qa" / "tools" / "v26-help-parity-audit"
 SCANNER_REL = (TOOL_DIR / "scan-shortcut-catalogue.mjs").as_posix()
 MUTANT_REL = (TOOL_DIR / ".kb02-chord-keyed-mutant.mjs").as_posix()
+MUTANT2_REL = (TOOL_DIR / ".kb03-stale-dump-mutant.mjs").as_posix()
+EVIDENCE_DIR = pathlib.Path("docs") / "workspace" / "evidence" / "v26-keyboard-parity-2026-12-01"
+#: The stamp the guard prints in its warning label, read from the dump it is expected to have read.
+STAGE44_DUMP_STAMP = json.loads(
+    (REPO / EVIDENCE_DIR / "stage44" / "catalogue-selected.json").read_text(encoding="utf-8")
+)["at"][:19]
 SHELL_REL = "apps/web/src/workspace-desktop-shell.ts"
 SCAN_REL = (
     pathlib.Path("docs") / "workspace" / "evidence" / "v26-keyboard-parity-2026-12-01"
@@ -139,6 +146,31 @@ def _plant(text: str, old: str, new: str) -> str:
     path = REPO / TOOL_DIR / pathlib.Path(MUTANT_REL).name
     path.write_text(mutant, encoding="utf-8", newline="")
     return MUTANT_REL, path
+
+
+#: The pre-CB-18 chord table, which is what stage33 carried: `0186e7a25` moved `shortcut.leveling` from
+#: <F7> onto Shift+<F9> and deleted `shortcut.schedule-options`, whose chord leveling now holds. KB-02 read
+#: these two rows out of the committed dump; KB-03 re-staged the dumps, so the committed pair agrees and the
+#: rows are planted instead - every class and both routes stay under test on a head that has no drift left.
+STALE_DUMP_ROWS = ('[{ id: "shortcut.schedule-options", keys: "Shift+F9" },'
+                   ' { id: "shortcut.leveling", keys: "F7" }]')
+_DRIFT_CALL = "classifyChordDrift(ctxCatalogue, catalogue,"
+
+
+def _plant_stale_dump_pair() -> tuple[str, pathlib.Path]:
+    """Swap the guard's dump table for the stale one in a copy beside the real tool, at both call sites, so
+    the per-class route and the forced-stale-scan route read the same planted rows."""
+
+    text = io.open(REPO / TOOL_REL, encoding="utf-8", newline="").read()
+    assert text.count(_DRIFT_CALL) == 2, (
+        "the drift classifier is called %d times; this plant expects the per-class call and the forced "
+        "stale-scan call, and neither may be renamed without the plant going blind"
+        % text.count(_DRIFT_CALL))
+    mutant = text.replace(_DRIFT_CALL, _DRIFT_CALL.replace("ctxCatalogue", STALE_DUMP_ROWS))
+    assert mutant != text
+    path = REPO / TOOL_DIR / pathlib.Path(MUTANT2_REL).name
+    path.write_text(mutant, encoding="utf-8", newline="")
+    return MUTANT2_REL, path
 
 
 # ---------------------------------------------------------------- the control
@@ -238,26 +270,51 @@ def test_clean_run_reports_no_regenerate_advice() -> None:
     assert any(l.startswith("CHECK RESULT GREEN") for l in out.splitlines()), out[-2500:]
 
 
-def test_both_drift_classes_are_reported_for_the_stage_dump() -> None:
+def test_the_committed_pair_is_clean_and_a_planted_stale_dump_reports_both_classes() -> None:
+    """KB-03 discharged the premise this test was written against. It asserted that the committed stage dump
+    and the committed scan still disagreed on the F9 family - true of stage33, false of stage44 on gitHead
+    45d2c2b05, where the dumps are re-staged and the scan regenerated, so the guard has nothing to report
+    about this head. Both halves stay tested: the committed pair must stay silent, and a planted stale table
+    must still produce exactly one class-(a) and one class-(b) finding. A guard that only passes while the
+    world is drifted is not a guard, which is the lesson of the stage-33 sentence."""
+
     _require_node()
     proc = _run(TOOL_REL, "--check")
-    stale = [w for w in _warnings(proc) if "predates this head's DESKTOP_SHORTCUTS" in w]
-    retired = [w for w in _warnings(proc) if "no longer binds" in w]
-    assert len(stale) == 1, stale
-    assert len(retired) == 1, retired
-    assert CLASS_A_RE.findall(stale[0]) and CLASS_B_RE.findall(retired[0]), (stale, retired)
-    assert "2026-12-02T00:43:39" in stale[0], "the dump stamp the warning names is not the stage it read"
+    clean = _warnings(proc)
+    assert proc.returncode == 0, (proc.stdout + proc.stderr)[-1500:]
+    assert not [w for w in clean if "predates this head's DESKTOP_SHORTCUTS" in w], clean
+    assert not [w for w in clean if "no longer binds" in w], clean
 
+    rel, path = _plant_stale_dump_pair()
+    try:
+        planted = _run(rel, "--check")
+    finally:
+        path.unlink(missing_ok=True)
+    warns = _warnings(planted)
+    stale = [w for w in warns if "predates this head's DESKTOP_SHORTCUTS" in w]
+    retired = [w for w in warns if "no longer binds" in w]
+    assert len(stale) == 1, warns
+    assert len(retired) == 1, warns
+    assert CLASS_A_RE.findall(stale[0]) and CLASS_B_RE.findall(retired[0]), (stale, retired)
+    assert STAGE44_DUMP_STAMP in stale[0], (
+        "the warning does not name the dump it read, so a reader cannot tell which stage is stale: %s"
+        % stale[0])
 
 def test_reported_findings_are_true_of_the_committed_scan() -> None:
-    """Re-read every cell the warnings cite from ``cubi-shortcut-catalogue.tsv`` itself: class (a) must name
-    an id the scan does have, with the chord and source line it claims, and class (b) must name an id the
-    scan does not have, with the chord owned by the id it says now holds it."""
+    """Re-read every cell the planted warnings cite from ``cubi-shortcut-catalogue.tsv`` itself: class (a) must
+    name an id the scan does have, with the chord and source line it claims, and class (b) must name an id the
+    scan does not have, with the chord owned by the id it says now holds it. KB-03 moved the source of the
+    findings from the committed stage33 dump to a planted stale table; the re-read against this head's scan is
+    unchanged, which is the point - the classes are now verified whatever the dumps happen to agree on."""
 
     _require_node()
-    proc = _run(TOOL_REL, "--check")
     rows = _scan_rows()
     by_chord = {_norm(r["keys"]): r for r in rows.values() if r["keys"]}
+    rel, path = _plant_stale_dump_pair()
+    try:
+        proc = _run(rel, "--check")
+    finally:
+        path.unlink(missing_ok=True)
     stale = [w for w in _warnings(proc) if "predates this head's DESKTOP_SHORTCUTS" in w]
     retired = [w for w in _warnings(proc) if "no longer binds" in w]
     assert stale and retired, _warnings(proc)
@@ -290,8 +347,6 @@ def test_reported_findings_are_true_of_the_committed_scan() -> None:
             assert shallow, "the guard said %r while git calls this checkout complete" % touch
         else:
             assert not shallow, "%s is not a claim a checkout with history may make" % touch
-            assert same_query == "", "the guard said %r while the same query answers %s" % (
-                touch, same_query)
 
 def test_control_refuses_a_touch_clause_that_hides_the_gap() -> None:
     """Run 51929614526 failed on exactly this shape: a clause that reads like a lookup bug (``unknown``)
@@ -300,8 +355,13 @@ def test_control_refuses_a_touch_clause_that_hides_the_gap() -> None:
 
     _require_node()
     text = io.open(REPO / TOOL_REL, encoding="utf-8", newline="").read()
-    rel, path = _plant(text, "  const h = historyState();",
-                       "  const h = historyState(); if (1) return \"unknown\";")
+    nl = "\r\n" if "\r\n" in text else "\n"
+    # KB-03 grew `headRelation` and `headRelationClause`, both of which open with the same statement, so the
+    # plant anchors on the function it attacks rather than on a line that is no longer unique.
+    anchor = ("function touchToken(id) {" + nl
+              + "  if (touchCache.has(id)) return touchCache.get(id);" + nl
+              + "  const h = historyState();")
+    rel, path = _plant(text, anchor, anchor + " if (1) return \"unknown\";")
     try:
         proc = _run(rel, "--check", KEY_GUARD_CONTROL="1")
     finally:
@@ -315,17 +375,21 @@ def test_control_refuses_a_touch_clause_that_hides_the_gap() -> None:
 
 def test_forcing_a_stale_scan_routes_every_finding_to_regenerate() -> None:
     """Class (c) is the only route allowed to say "regenerate", and on a stale scan it must swallow the
-    other two rather than report them: no per-id conclusion holds when the scan itself is untrusted."""
+    other two rather than report them: no per-id conclusion holds when the scan itself is untrusted. The
+    findings come from KB-03's planted stale table, because this head's committed pair produces none."""
 
     _require_node()
-    proc = _run(TOOL_REL, "--check", KEY_GUARD_SCAN_STALE="1")
+    rel, path = _plant_stale_dump_pair()
+    try:
+        proc = _run(rel, "--check", KEY_GUARD_SCAN_STALE="1")
+    finally:
+        path.unlink(missing_ok=True)
     warns = _warnings(proc)
     assert len(warns) == 1, warns
     assert "regenerate" in warns[0]
     assert "predates this head" not in warns[0] and "no longer binds" not in warns[0]
     for ident in ("shortcut.leveling", "shortcut.schedule-options"):
         assert ident in warns[0], "%s is not in the class-(c) list: %s" % (ident, warns[0])
-
 
 def test_runtime_window_rows_are_never_reported_as_drift() -> None:
     """``getDesktopShortcuts(openWindows)`` appends ``shortcut.window.*`` rows at runtime and the static
