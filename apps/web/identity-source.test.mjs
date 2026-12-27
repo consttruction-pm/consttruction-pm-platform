@@ -1745,6 +1745,7 @@ const WB_ROUTE_REFUSAL = {
 
 function workbenchRoutes(projectId, {
   registerStatus = 200,
+  registerRows = null,
   selectionStatus = 200,
   risksStatus = 200,
   selectionContract = "cubi-portfolio-selection.v1",
@@ -1752,7 +1753,7 @@ function workbenchRoutes(projectId, {
 } = {}) {
   return {
     "/api/projects": () => answer(registerStatus, registerStatus === 200
-      ? { projects: WB_REGISTER }
+      ? { projects: registerRows || WB_REGISTER }
       : { code: "PROJECTS_UNAVAILABLE", retryable: true }),
     "/api/session/portfolio": () => answer(selectionStatus, selectionStatus === 200
       ? { ...WB_PORTFOLIO, contract_version: selectionContract }
@@ -1962,6 +1963,111 @@ test("the bound workbench paints served values and no prototype copy", async () 
   assert.ok(!/\b(wb|common|ai|ent|scn|state|nav|status)\.[A-Za-z]/.test(fa),
     "no unresolved dictionary key reaches the Persian page");
 });
+
+/* ==================== the register's over-cap branch (map item 18) ======================
+ *
+ * `MAX_WORKBENCH_ROWS = 6` (source.js:56) has never had more than five rows in front of it here: the
+ * runtime answers 5, the served-five census above asserts `registerTruncated === false`, so the
+ * `> MAX_WORKBENCH_ROWS` branch at source.js:2230 was live code with nothing running through it.
+ * These cases plant the over-cap shape on the same `/api/projects` route the screen already reads,
+ * and they leave every served-five assertion above untouched. What this runtime cannot supply — a
+ * *served* over-cap register — stays registered as unproven in item 18 rather than being quietly
+ * upgraded by a green scripted run.
+ */
+
+function capRegister(extra) {
+  /* The planted rows are clones of the fixture's shape, not a second vocabulary: the cap has to cut
+     the route's own rows, so each extra row carries the same nine fields the platform sends. */
+  const rows = WB_REGISTER.slice();
+  for (let i = 0; i < extra; i += 1) {
+    const id = `CUBI-CAP-00${i + 1}`;
+    rows.push({
+      project_id: id,
+      name: `Over Cap Project ${i + 1}`,
+      status: "active",
+      business_domain: "infrastructure",
+      start_date: `2026-0${(i % 9) + 1}-04`,
+      revision: 1,
+      primary_calendar_id: `${id}-CAL-SITE`,
+      date_system: "gregorian",
+      checkout_state: "checked_in",
+    });
+  }
+  return rows;
+}
+
+async function renderRegisterCase(rows, overrides = {}) {
+  /* One load, both languages, the same resolver instance the document reads: the cap is a paint
+     claim as much as a model claim, so the pages are taken from the single re-read. */
+  const src = await import(SOURCE);
+  const screens = await import("./identity/assets/js/screens-core.js");
+  CALLS.length = 0;
+  routes = {
+    ...scriptedRoutes({}),
+    ...assistantRoutes("CUBI-REF-003", {}),
+    ...workbenchRoutes("CUBI-REF-003", { registerRows: rows, ...overrides }),
+  };
+  CONTEXT.projectState = "verified";
+  CONTEXT.projectId = "CUBI-REF-003";
+  await src.loadWorkbench({ force: true });
+  return {
+    view: src.workbenchView(),
+    html: screens.renderWorkbench({ lang: "en" }),
+    fa: screens.renderWorkbench({ lang: "fa" }),
+  };
+}
+
+test("a register over the client cap prints the cap's rows and states the cut", async () => {
+  const eight = capRegister(3);
+  assert.equal(eight.length, 8, "the planted register is over the measured client cap");
+  const { view, html, fa } = await renderRegisterCase(eight);
+  assert.equal(view.register.length, 6, "six rows survive the cap");
+  assert.equal(view.registerCount, 8, "the route's own total is what the note counts");
+  assert.equal(view.registerTruncated, true, "the over-cap branch is taken and stated, not hidden");
+  assert.equal(view.reads.register, 8, "the read census sees eight rows, not the painted six");
+  assert.deepEqual(
+    view.register.map((row) => row.projectId),
+    eight.slice(0, 6).map((row) => row.project_id),
+    "the six painted rows are the route's own first six, in the served order",
+  );
+  assert.equal(
+    (html.match(/data-action="open-live-project"/g) || []).length,
+    6,
+    "the cut is in the document, not only in the model",
+  );
+  assert.ok(html.includes("answers 8 projects"), "the note carries the served total");
+  assert.ok(html.includes("· 6 are printed here"), "and the same sentence carries what it painted");
+  for (const cut of ["CUBI-CAP-002", "CUBI-CAP-003"]) {
+    assert.ok(!html.includes(cut), `a row past the cap is dropped, not relabelled (${cut})`);
+  }
+  /* Persian paints the same cut: the note is localised, the numbers stay the route's. */
+  const faNote = ((fa.match(/<p class="context-note">[\s\S]*?<\/p>/g) || [])
+    .find((note) => note.includes("\u067e\u0627\u0633\u062e \u0645\u06cc\u200c\u062f\u0647\u062f")) || "");
+  assert.ok(faNote.includes("8") && faNote.includes("6"), "the Persian note carries both served numbers");
+  assert.ok(!/answers \d+ projects/.test(faNote), "the Persian note is the dictionary's sentence, not English");
+});
+
+test("the cap is a cap, not a rounding: six rows fit and seven cut", async () => {
+  const six = await renderRegisterCase(capRegister(1));
+  assert.equal(six.view.registerCount, 6);
+  assert.equal(six.view.register.length, 6);
+  assert.equal(six.view.registerTruncated, false, "exactly the cap's worth of rows is not a truncation");
+  assert.ok(/answers 6 projects · 6 are printed here/.test(six.html), "a full register says so");
+  const seven = await renderRegisterCase(capRegister(2));
+  assert.equal(seven.view.registerCount, 7, "the route answered one more than it can paint");
+  assert.equal(seven.view.register.length, 6);
+  assert.equal(seven.view.registerTruncated, true, "one row past the cap is a cut, and is stated");
+});
+
+test("a refused register read states no cut it never saw", async () => {
+  const { view, html } = await renderRegisterCase(null, { registerStatus: 503 });
+  assert.equal(view.register.length, 0, "a refused read paints no rows");
+  assert.equal(view.registerCount, 0, "and counts none");
+  assert.equal(view.registerTruncated, false, "nothing was cut, so nothing may claim it was");
+  assert.ok(!/answers \d+ projects/.test(html), "the truncation note does not print over a refusal");
+  assert.ok(html.includes("PROJECTS_UNAVAILABLE"), "the refusal keeps the server's own code");
+});
+
 
 /* ============================== the shell's actor chip ==============================
  *
