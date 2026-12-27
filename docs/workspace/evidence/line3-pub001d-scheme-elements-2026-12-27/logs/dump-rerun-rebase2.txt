@@ -1,0 +1,31 @@
+=== dump-rule.py / dump-store.py re-run on the second rebase head 5d83bfecd, 2026-12-27T12:42:12+03:30 ===
+== files served: activities.html, activities/A100.html, documents.html, index.html, issues.html, resources.html, roles.html, wbs.html
+== site-name rule: header.splash h1{background:#1b3a5c;font-size:28px;font-weight:700}
+== page-heading rule: main h2{background:#7a2e12;color:#fff3e0;position:relative;left:12px;top:-4px;font-family:Georgia, 'Times New Roman', serif;font-size:16px;font-style:italic}
+== untouched item painted? False
+== page-heading rule on activities.html: main h2{background:#7a2e12;color:#fff3e0;position:relative;left:12px;top:-4px;font-family:Georgia, 'Times New Roman', serif;font-size:16px;font-style:italic}
+== page-heading appears once on activities.html: 1
+== catalogue scheme_tabs: [{'value': 'splash', 'label': 'Splash'}, {'value': 'main', 'label': 'Main Form'}]
+== catalogue element_limits: {'size_min': 6, 'size_max': 96, 'x_min': -200, 'x_max': 1200, 'y_min': -200, 'y_max': 800}
+   element site-name | splash | Web Site Name | ['header.splash h1']
+   element splash-text | splash | Splash Text | ['header.splash p.splash-text']
+   element description | splash | Web Site Description | ['header.splash p.description']
+   element navigation | main | Navigation | ['nav.panes', 'nav.panes a']
+   element page-heading | main | Page Heading | ['main h2']
+   element table-heading | main | Table Heading | ['main th']
+   element body-text | main | Body Text | ['main td']
+== refusal size out of range -> INVALID_WEBSITE_SIZE {'element': 'site-name', 'field': 'size', 'min': 6, 'max': 96}
+== refusal x out of range -> INVALID_WEBSITE_LOCATION {'element': 'site-name', 'field': 'x', 'min': -200, 'max': 1200}
+== refusal font outside the vocabulary -> INVALID_WEBSITE_FONT {'element': 'site-name', 'field': 'font'}
+== refusal unknown field -> INVALID_WEBSITE_ELEMENT_FIELD {'element': 'site-name', 'fields': ['shade']}
+== refusal non-boolean flag -> INVALID_WEBSITE_ELEMENT_FLAG {'element': 'site-name', 'field': 'bold'}
+== refusal unknown element -> INVALID_WEBSITE_SCHEME_ELEMENT {'element': 'ghost'}
+== stored column text: {"page-heading": {"bold": null, "color": null, "font": "serif", "format_color": "#fff3e0", "italic": null, "size": null, "x": 12, "y": -4}, "site-name": {"bold": true, "color": "#1b3a5c", "font": null, "format_color": null, "italic": null, "size": 28, "x": null, "y": null}}
+== read back: {"page-heading": {"bold": null, "color": null, "font": "serif", "format_color": "#fff3e0", "italic": null, "size": null, "x": 12, "y": -4}, "site-name": {"bold": true, "color": "#1b3a5c", "font": null, "format_color": null, "italic": null, "size": 28, "x": null, "y": null}}
+== what step 74 leaves behind: reader={} get_scheme={}
+== unreadable json: reader={} get_scheme={}
+== unknown element: reader={} get_scheme={}
+== element with no field set: reader={} get_scheme={}
+== not an object: reader={} get_scheme={}
+== NULL, defensive: reader={}
+== scheme columns: ['tenant_id', 'scheme_id', 'name', 'splash_text', 'accent_color', 'background_color', 'font_family', 'elements_json', 'is_default', 'revision', 'created_at', 'updated_at', 'contract_version']
