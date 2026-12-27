@@ -2838,6 +2838,89 @@ and #2850 returns nothing, so the number is free on both counts. The row's subst
 old label and no citation in it points at a decision number, so nothing but this heading and the pack's
 pointer moved.
 
+### D-734 — PWRC-21: the witness was rewriting the labels it read, in four harnesses, on purpose nobody chose
+
+PWRC-20's instrument ran and answered the question it was built to answer. Run 52045090589, dispatched on the
+landed `0ff667ab9`, is `status=failed`, `passed 0 / failed 1` in scenario 01 with
+`gitHead=testedCodeSha=0ff667ab96eca914acf00c688c0f9527b44e9a3b`, `capturedAt=2026-12-27T02:35:55.670Z`, empty
+`exceptions`/`consoleErrors`/`apiFailures`, and a payload holding both halves of the contradiction at once:
+`observed="Graphic"` beside `legendHtml="<legend>Graphics</legend>"`, and the two settle reads — `ms` 0 and 200
+— agreeing on `"Graphic"` and `"Report"` while each of them carried the plural markup in the same reply. That is
+D-732's second branch firing on the first run able to fire it: *the read pipeline shortens the value, and the
+harness is the defect*. It also retires the reading D-728's tail and D-732's first paragraph argued around,
+because the product had never been wrong; the witness had been rewriting what it painted.
+
+The mechanism is in `dialogState`, whose page script is built inside a template literal. A template literal
+resolves escapes before the page sees a character. `\s` is not an escape JavaScript defines, so the page receives
+the bare letter `s` and runs `/s+/g` — which deletes the letter, not the whitespace. Measured against the shipped
+text, that turns `Graphics` into `Graphic`, `Reports` into `Report`, and `Risk Register 3 row(s)` into
+`Ri k Regi ter` + newline + `3 row( )`; the newline surviving is the tell, because a collapse that collapses
+nothing is exactly what the pre-repair read was. Five reads in that one template carried the single backslash
+(`apps/web/e2e/project-website-v26.mjs:169`, and the same shape at `:179`, `:187`, `:195`, `:198`), and the two
+reads that `settledDialogState` compares used the same broken script, which is why a settle rule could not catch
+it and why three dispatches looked like a page defect rather than one.
+
+The same shape sat in three other witnesses, and the scans say so rather than the memory of it: `dictionary-codes-v26.mjs:235`
+reached the page as `/maxs*length/i` and `:236` as a pattern delimited by four backspace characters, so scenario
+09's absent-control counts could only ever come out 0 — an absence recorded without looking; `top-down-estimation-v26.mjs:1443`
+lost the class from its gate and could never match `: —`, so the wait returned on its first poll;
+`preview-e2e.mjs:708` rewrote every `s` in the risk row it reads back. All four files are repaired (12 escapes
+across them), and the repaired forms now match the eight the same harness already wrote correctly at
+`project-website-v26.mjs:144`, `:156` and `:161`.
+
+**What ships so this cannot come back quietly.** Nothing about the answers looked broken — they were trimmed
+strings that still read like labels — and no check could have seen it because nothing parsed these files. The new
+block in `apps/web/e2e/harness-selectors.test.mjs` walks a template the way the engine does (escapes, `${}`
+nesting, nested backticks), judges only the segments the page receives verbatim, and convicts a
+regular-expression escape that resolution removes (`s S d D w W p P` lose the backslash outright, `b` survives as
+U+0008 rather than a word boundary, all measured letter by letter). Over the corpus it walks 3,880 evaluated
+templates in 175 harness sources: 12 convictions on `origin/main`, 0 on this tree. Inside `${}` nothing is eaten —
+those characters are Node's own code, where `/\\s+/g` is a regex literal written the ordinary way — so the scan
+does not convict the idiom it exists to protect. The legs under it are behavioural: they resolve the shipped
+template's raw text the way Node does, run it against a fake host on the CDP contract `nav-flyout.test.mjs`
+already uses, and require the pre-repair read to reproduce run 52045090589's mangled values from the bytes in the
+file. A red is reproduced there rather than quoted, and an unmapped selector throws, so a future read cannot pass
+by being ignored.
+
+**Where the Help is silent, with the inference named (rule 3).** Chapter 10 printed p. 3 of 5 says only
+"Click the Graphics tab and specify which activity or tracking layouts to include as graphical reports in the
+Web site." (`docs/reference/help/engineering-v26/pages.txt:22839-22840`, the same block D-732 cites), so the Help
+names the tab and its caption and never a word about how a witness reads one. That leaves the standard entirely as
+our inference: a witness proves a caption by reading the painted label, and a harness that rewrites the label it
+is reading is a defect in the instrument, not a finding about the product. The inference is what makes this unit
+a harness repair rather than a product change — no byte under `apps/web/src` moves here, and
+`workspace-project-website.ts:388` still paints `<legend>Graphics</legend>`.
+
+**What does not move.** Ledger row 86 still books six scenarios: HS-024's rule holds and this artifact is red, so
+the row re-books only off the green witness this fix earns, which is dispatched on the landed sha. Matrix line 129
+keeps `WIRED_WRITE`, section 2.1 gains no row (no requirement row changes status — the same call PWRC-20 made at
+D-732), PUB-001b's owed browser leg stays owed, and `project-website-v26.mjs` still ends with a bare
+`await main();` so the export seam `tests/test_pwrc20_legend_trace.py` rewrites keeps working. The three
+collateral harnesses change their reads and no assertion in them is softened: dictionary-codes still expects
+absent controls to be absent, top-down still waits for a painted value, and preview-e2e still reads the risk row
+back.
+
+**Gates on this tree.** `node --test apps/web/e2e/harness-selectors.test.mjs` 71 tests / 71 pass / 0 fail — five
+legs more than the 66 the landed tree printed; `tests/test_pwrc20_legend_trace.py` 9 passed, unchanged; `node
+--check` clean on all four repaired harnesses; `preflight-witness-hooks.mjs` per file gives the identical stale
+profile on the `origin/main` copy and on the repaired one (project-website 1, preview-e2e 122, dictionary-codes
+1, top-down 4), so no read this unit repaired added a selector and none lost one; `line5-closure-census.mjs`
+GREEN with `LINE5_CENSUS_CONTROL=1` refusing all 9 planted falsifications; `register-run-claims.mjs --check`
+reports `14 claims, 0 rows refusing` with `0 unresolvable` on this tree, and the five e2e node suites besides
+`harness-selectors` give 61 tests / 61 pass. The doc gates this row rides on — evidence citations, run claims,
+Help quote pairing, matrix row shape, src citation coverage — are 54 passed, and the census/boot/coverage trio 46.
+Evidence:
+`docs/workspace/evidence/line3-pwrc21-evaluate-escapes-2026-12-27/witness.md`, which carries the payload quoted
+above, the corpus census, and the fake-host outputs.
+
+**Number, and why it moved.** This row was written as `D-733`. **#2868** — whose head `37ac6010e` moves line 4's
+HS-029 row from its colliding `D-730` to `D-733`, above every number in flight — claimed it while this unit was
+in tests, and `D-731` is already #2850's booking for ADM-004p. Rather than re-letter another line's booking, this
+row yields and takes `D-734`: `git grep -E "D-73[45]"` over `origin/main` (`cd1cf7edc`) and over the diffs of
+#2868, #2850, #2866 and #2862 returns nothing, so the number is free on both counts, and `D-735` is held for
+PUB-001d, the next unit on this line. The substance was measured under the old label and no citation here points
+at a decision number but D-732's, which is cited by its real id.
+
 ---
 
 ## Rules this register keeps for every future unit
