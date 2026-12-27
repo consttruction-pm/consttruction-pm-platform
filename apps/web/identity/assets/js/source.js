@@ -493,7 +493,7 @@ let assistant = {
   status: "idle", view: null, sections: pendingSections(ASSISTANT_SECTION_KEYS), error: null, promise: null,
   asked: null, thread: [], running: false,
 };
-let workbench = { status: "idle", view: null, sections: pendingSections(WORKBENCH_SECTION_KEYS), error: null, promise: null };
+let workbench = { status: "idle", view: null, sections: pendingSections(WORKBENCH_SECTION_KEYS), error: null, promise: null, action: null };
 
 /* Each bound environment owns one load state, and the printed status line describes the
    screen the visitor is on, so the resolver reads the live binding rather than a copy. */
@@ -2049,7 +2049,8 @@ export function clearAssistantThread() {
 /* ============================== workbench binding ============================== */
 
 /* The Workbench is the screen a visitor lands on, so it is bound last and to reads that already
-   exist: nothing here opens a new endpoint, a new table or a new engine. Six measured facts decide
+   exist: nothing here opens a new endpoint, a new table or a new engine, and the one write the
+   screen offers is a verb a bound route already answers. Seven measured facts decide
    what this screen may say.
 
    * `workbench/context` (`cubi-ai-workbench.v1`) is the spine: it names the project, its revision
@@ -2064,6 +2065,11 @@ export function clearAssistantThread() {
      project count, and it states it per portfolio with the `source` that produced it, plus
      `current`, `persisted`, `current_project_count` and `total_project_count`. The pulse cells are
      those served numbers; no band, trend or overrun is computed here.
+   * That same route answers the choice: `selectPortfolioGroup` below posts `{portfolio_key}` to
+     `/api/session/portfolio`, which is the write the platform already dispatches and already
+     refuses with its own literal codes. It is a session-scoped choice, not tenant data — the
+     reason the route is absent from `privilege_gates` — so the screen states it as a preference
+     whose `persisted` member the route itself reports.
    * `/risks` (`p6-risk-api.v1`) is the only read on this environment that states a date something
      is due: `response_due_date`, beside the served `title`, `exposure_level`, `score`, `status`,
      `response_strategy` and `response_owner`. The rows are sorted by that served date, which is an
@@ -2273,6 +2279,9 @@ async function runWorkbench() {
     status: "loading",
     sections: pendingSections(WORKBENCH_SECTION_KEYS),
     error: null,
+    /* A write note belongs to the load it was answered on. Re-entering the document asks the
+       routes again, so the previous answer's verdict is not carried into a new one. */
+    action: null,
   };
   publish("loading", "workbench");
   const gate = projectReadGate();
@@ -2411,6 +2420,59 @@ export function loadIdentityActor({ force = false } = {}) {
   const run = runActor();
   actor = { ...actor, promise: run };
   return run;
+}
+
+/* ============================== the session's group write ==============================
+
+   Choosing a platform group is the one write this environment offers, and it is a write the
+   selection route already documents rather than a new endpoint: the dispatch at
+   src/construction_pm/http/project_lifecycle_routes.py:2096 answers GET, PUT and POST for
+   `/api/session/portfolio` on one handler, and states in its own comment that PUT is canonical
+   while POST answers the identical single-value write "because the client transport guarantees
+   post() and only optionally put()". The identity transport is that client — `postJson` at
+   source.js:127 is the only verb it has — so this screen posts, exactly as the workspace's own
+   `storePortfolioSelection` does when its host has no `put` (apps/web/src/workspace-portfolio.ts).
+   Nothing is added to the server, no table and no second store: the choice persists on the login
+   session under the same `cubi-portfolio-selection.v1` contract the pulse already reads.
+
+   A choice changes what the other reads answer — `/api/projects` narrows through the same
+   selection, which is why the route states `current_project_count` beside
+   `total_project_count` — so a successful write re-asks the four routes instead of re-filtering
+   the rows the page happens to hold. The note the card prints afterwards is the re-read answer's
+   own `current`, never the key that was clicked, and a refusal keeps the literal code the route
+   chose: PORTFOLIO_REQUEST_INVALID, PORTFOLIO_KEY_UNKNOWN, PORTFOLIO_STORE_UNAVAILABLE, or a
+   `PortfolioSelectionError` message, all carried through `send()` untouched. */
+export async function selectPortfolioGroup(portfolioKey) {
+  const requested = String(portfolioKey || "");
+  workbench = {
+    ...workbench,
+    action: { kind: "portfolio", pending: true, ok: null, code: null, retryable: false },
+  };
+  publish("action", "workbench");
+  const result = await postJson("/api/session/portfolio", { portfolio_key: requested });
+  const action = {
+    kind: "portfolio",
+    pending: false,
+    ok: result.ok,
+    code: result.ok ? null : (result.error ? result.error.code : null),
+    retryable: result.ok ? false : Boolean(result.error && result.error.retryable),
+  };
+  if (result.ok) {
+    await loadWorkbench({ force: true });
+    /* The route's own answer is what names the group now in force. If the re-read could not say,
+       the note says so by printing nothing rather than repeating the click as a fact. */
+    const served = workbench.view && workbench.view.portfolio ? workbench.view.portfolio.current : null;
+    action.key = served;
+  } else {
+    action.key = requested;
+  }
+  workbench = { ...workbench, action };
+  publish("action", "workbench");
+  return result;
+}
+
+export function workbenchAction() {
+  return workbench.action;
 }
 
 
