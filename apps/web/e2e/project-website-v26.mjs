@@ -166,7 +166,7 @@ async function dialogState(page) {
         if (!group) return null;
         const tick = group.querySelector('[data-pw-flag="include_graphics"]');
         return {
-          legend: (group.querySelector("legend")?.textContent || "").replace(/\s+/g, " ").trim(),
+          legend: (group.querySelector("legend")?.textContent || "").replace(/\\s+/g, " ").trim(),
           legendHtml: (group.querySelector("legend")?.outerHTML || "").slice(0, 160),
           include: Boolean(tick?.checked),
           tickDisabled: Boolean(tick?.disabled),
@@ -176,7 +176,7 @@ async function dialogState(page) {
             disabled: Boolean(box.disabled),
           })),
           empty: [...group.querySelectorAll("[data-pw-graphics-empty]")].map((node) => node.dataset.pwGraphicsEmpty),
-          note: (group.querySelector("[data-pw-graphics-note]")?.textContent || "").replace(/\s+/g, " ").trim(),
+          note: (group.querySelector("[data-pw-graphics-note]")?.textContent || "").replace(/\\s+/g, " ").trim(),
         };
       })(),
       reports: (() => {
@@ -184,7 +184,7 @@ async function dialogState(page) {
         if (!group) return null;
         const tick = group.querySelector('[data-pw-flag="include_reports"]');
         return {
-          legend: (group.querySelector("legend")?.textContent || "").replace(/\s+/g, " ").trim(),
+          legend: (group.querySelector("legend")?.textContent || "").replace(/\\s+/g, " ").trim(),
           legendHtml: (group.querySelector("legend")?.outerHTML || "").slice(0, 160),
           include: Boolean(tick?.checked),
           tickDisabled: Boolean(tick?.disabled),
@@ -192,10 +192,10 @@ async function dialogState(page) {
             id: box.dataset.pwReport,
             checked: Boolean(box.checked),
             disabled: Boolean(box.disabled),
-            stamp: (box.closest("label")?.textContent || "").replace(/\s+/g, " ").trim(),
+            stamp: (box.closest("label")?.textContent || "").replace(/\\s+/g, " ").trim(),
           })),
           empty: Boolean(group.querySelector("[data-pw-reports-empty]")),
-          note: (group.querySelector("[data-pw-reports-note]")?.textContent || "").replace(/\s+/g, " ").trim(),
+          note: (group.querySelector("[data-pw-reports-note]")?.textContent || "").replace(/\\s+/g, " ").trim(),
         };
       })(),
       publishDisabled: Boolean(dialog.querySelector('[data-pw-action="publish"]')?.disabled),

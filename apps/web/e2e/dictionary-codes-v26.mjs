@@ -232,8 +232,8 @@ async function dialogState(page, name) {
       })),
       // Controls Help draws and this contract cannot store. Their absence is what
       // scenario 09 claims, so the window is searched for them, not assumed clean.
-      maxLengthControls: actives.filter((node) => /max\s*length/i.test((node.name ?? "") + " " + (node.textContent ?? "") + " " + (node.getAttribute("data-help-maxlength") ?? ""))).length,
-      deleteControls: actives.filter((node) => /\bdelete\b|\bremove\b/i.test((node.textContent ?? "") + " " + (node.value ?? ""))).length,
+      maxLengthControls: actives.filter((node) => /max\\s*length/i.test((node.name ?? "") + " " + (node.textContent ?? "") + " " + (node.getAttribute("data-help-maxlength") ?? ""))).length,
+      deleteControls: actives.filter((node) => /\\bdelete\\b|\\bremove\\b/i.test((node.textContent ?? "") + " " + (node.value ?? ""))).length,
       shiftControls: actives.filter((node) => /shift up|shift down/i.test((node.textContent ?? "") + " " + (node.value ?? ""))).length,
       denialText: new RegExp(${JSON.stringify(DENIAL.source)}, "i").test(dialog.textContent ?? ""),
     };
