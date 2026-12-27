@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import sqlite3
+from dataclasses import replace
 from datetime import date, datetime, timezone
 from decimal import Decimal
 
@@ -165,6 +166,10 @@ EXPECTED_TOOLS = {
     "schedule.health_summary",
     "schedule.compare",
     "schedule.calculate",
+    # The two reads of that durable run. They ride the same gate as the write, so a composition
+    # that mounts a register also mounts the way to ask it what happened.
+    "schedule.job_status",
+    "schedule.job_result",
     "baseline.variance",
     "wbs.tree",
     "resource.assignment.create",
@@ -536,6 +541,35 @@ def setup(tmp_path):
             operation="read",
             tool_name="baseline.variance",
         ),
+        # The durable-run family: one write that queues, and the two reads that follow it. Granting
+        # them separately is the point -- a session allowed to poll a run it may not start.
+        AIActionPermissionGrant(
+            subject_id="user-1",
+            tenant_id=TENANT_ID,
+            project_id=PROJECT_ID,
+            project_revision_id=str(REVISION),
+            resource_domain="schedule",
+            operation="create",
+            tool_name="schedule.calculate",
+        ),
+        AIActionPermissionGrant(
+            subject_id="user-1",
+            tenant_id=TENANT_ID,
+            project_id=PROJECT_ID,
+            project_revision_id=str(REVISION),
+            resource_domain="schedule",
+            operation="read",
+            tool_name="schedule.job_status",
+        ),
+        AIActionPermissionGrant(
+            subject_id="user-1",
+            tenant_id=TENANT_ID,
+            project_id=PROJECT_ID,
+            project_revision_id=str(REVISION),
+            resource_domain="schedule",
+            operation="read",
+            tool_name="schedule.job_result",
+        ),
         AIActionPermissionGrant(
             subject_id="user-1",
             tenant_id=TENANT_ID,
@@ -566,6 +600,9 @@ def setup(tmp_path):
         "runtime": runtime,
         "context": context,
         "activity_repository": activity_repository,
+        # The adapter resolves its grants per decision, so a test can revoke one and watch the next
+        # turn see it.
+        "grants": grants,
     }
 
 
@@ -575,7 +612,7 @@ def test_registry_registers_every_stage_1_5_tool(setup) -> None:
 
 def test_registry_carries_reads_and_mutations_apart(setup) -> None:
     tools = setup["runtime"].tools
-    for read in ("evm.summary", "schedule.critical_path", "schedule.health_summary", "schedule.compare", "baseline.variance", "wbs.tree", "resource.capacity", "resource.check_availability", "resource.leveling", "activity.read"):
+    for read in ("evm.summary", "schedule.critical_path", "schedule.health_summary", "schedule.compare", "schedule.job_status", "schedule.job_result", "baseline.variance", "wbs.tree", "resource.capacity", "resource.check_availability", "resource.leveling", "activity.read"):
         assert tools[read].requires_human_approval is False
         assert tools[read].action == "read"
     for mutation in ("activity.create", "activity.delete", "baseline.capture", "resource.assignment.create", "schedule.calculate"):
@@ -721,3 +758,122 @@ def test_assistant_turn_proposes_and_executes_activity_delete(setup) -> None:
     assert executed.status == "executed"
     assert setup["activity_repository"].get(SCOPE, "A1000") is None
     assert setup["activity_repository"].get(SCOPE, "A1010") is not None
+
+
+def test_registry_follows_a_durable_run_it_queued_on_the_same_connection(setup) -> None:
+    """The whole point of the read family, measured on the composed deployment.
+
+    ``schedule.calculate`` ends with a job id and a row that says ``QUEUED``: on a threaded
+    deployment nothing about the calculation has happened yet. One runtime, one session and one
+    register later, the two reads answer that same row -- the state, and the honest reason there is
+    no result document yet. The fixture's context carries no session id, which every durable-run id
+    requires, so this leg brings its own rather than loosening the rule for the test.
+    """
+
+    orchestrator = AIAssistantTurnOrchestrator(action_runtime=setup["runtime"])
+    context = replace(setup["context"], session_id="session-durable")
+
+    submitted = orchestrator.turn(
+        context,
+        user_message='/schedule.calculate {"snapshot_id": "SNAP-1"}',
+        language="en",
+    )
+    assert submitted.kind == "action_proposal"
+    proposal_id = submitted.proposal.proposal.proposal_id
+    setup["runtime"].decide(context, proposal_id, approved=True)
+    queued = dict(setup["runtime"].execute(context, proposal_id).result)
+    assert queued["status"] == "queued"
+    assert queued["job_state"] == "QUEUED"
+    job_id = str(queued["job"]["job_id"])
+
+    status = orchestrator.turn(
+        context, user_message=f'/schedule.job_status {{"job_id": "{job_id}"}}', language="en"
+    )
+    assert status.kind == "answer"
+    state = dict(status.proposal.result)
+    assert state["status"] == "observed"
+    assert state["job_state"] == "QUEUED"
+    assert state["is_terminal"] is False
+    assert state["awaiting_worker"] is True
+    assert state["provenance"]["recalculation_performed"] is False
+    assert state["provenance"]["writes_performed"] == 0
+
+    result = orchestrator.turn(
+        context, user_message=f'/schedule.job_result {{"job_id": "{job_id}"}}', language="en"
+    )
+    assert result.kind == "answer"
+    outcome = dict(result.proposal.result)
+    # The engine refuses a result for every unfinished state alike; the answer still has to say
+    # whether a worker owes this run something.
+    assert outcome["status"] == "pending"
+    assert outcome["result"] is None
+    assert outcome["no_result_yet"] is True
+    assert outcome["waiting"]["will_a_future_ask_change_it"] == "yes"
+    assert outcome["provenance"]["recalculation_performed"] is False
+
+    # Asking twice changed nothing: the same row, the same attempt count, one single-flight key.
+    again = dict(
+        orchestrator.turn(
+            context,
+            user_message=f'/schedule.job_status {{"job_id": "{job_id}"}}',
+            language="en",
+        ).proposal.result
+    )
+    assert again["job"]["job_id"] == job_id
+    assert again["job"]["attempts"] == state["job"]["attempts"]
+    assert again["job"]["revision"] == state["job"]["revision"]
+
+    # A run this project never queued is not found, and the assistant is not handed a hint that it
+    # exists somewhere else.
+    missing = dict(
+        orchestrator.turn(
+            context,
+            user_message='/schedule.job_status {"job_id": "JOB-NEVER-QUEUED"}',
+            language="en",
+        ).proposal.result
+    )
+    assert missing["status"] == "not_found"
+    assert missing["refusal"]["code"] == "SCHEDULING_JOB_NOT_FOUND"
+
+
+def test_registry_gates_the_job_reads_on_grants_of_their_own(setup) -> None:
+    """Revoking the two read grants stops the polls and leaves the queueing write alone.
+
+    Reading a run is not a side effect of writing one: the grants are separate entries, the adapter
+    is consulted on every decision, and a refused read never reaches the register -- so a revoked
+    poll cannot even learn whether the row exists.
+    """
+
+    orchestrator = AIAssistantTurnOrchestrator(action_runtime=setup["runtime"])
+    context = replace(setup["context"], session_id="session-gated")
+    submitted = orchestrator.turn(
+        context,
+        user_message='/schedule.calculate {"snapshot_id": "SNAP-9"}',
+        language="en",
+    )
+    proposal_id = submitted.proposal.proposal.proposal_id
+    setup["runtime"].decide(context, proposal_id, approved=True)
+    job_id = str(dict(setup["runtime"].execute(context, proposal_id).result)["job"]["job_id"])
+
+    poll = f'/schedule.job_status {{"job_id": "{job_id}"}}'
+    assert dict(orchestrator.turn(context, user_message=poll, language="en").proposal.result)[
+        "status"
+    ] == "observed"
+
+    read_ids = {"schedule.job_status", "schedule.job_result"}
+    setup["grants"][:] = [
+        grant for grant in setup["grants"] if grant.tool_name not in read_ids
+    ]
+    for message in (poll, f'/schedule.job_result {{"job_id": "{job_id}"}}'):
+        with pytest.raises(AIActionRuntimeError) as refused:
+            orchestrator.turn(context, user_message=message, language="en")
+        assert str(refused.value) == "AI_TOOL_NOT_PERMITTED", message
+
+    # The write keeps its own grant, so the refusal above is about the reads and not about the
+    # session losing the schedule domain wholesale.
+    again = orchestrator.turn(
+        context,
+        user_message='/schedule.calculate {"snapshot_id": "SNAP-9"}',
+        language="en",
+    )
+    assert again.kind == "action_proposal"

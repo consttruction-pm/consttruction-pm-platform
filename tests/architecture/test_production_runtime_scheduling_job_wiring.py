@@ -9,11 +9,16 @@ instances over one repository would be two authorities disagreeing about whether
 in flight -- so the seam is tested as identity, not as configuration.
 
 The static half reads the shipped source with :mod:`ast`: one construction site, the sink fed the
-route-mounted instance, and the preview and connector passing neither a register nor the id. The
-live half boots the real composition over the durable fixture from
+route-mounted instance, and the preview and connector passing neither a register nor any of the three
+durable-run ids. The live half boots the real composition over the durable fixture from
 ``tests/test_schedule_query_production_composition.py`` and proves the sharing end to end: a job
-the *route* submitted is the job the assistant's holder deduplicates against, and a worker tick
-served to the browser is visible through the holder's own read.
+the *route* submitted is the job the assistant's holder deduplicates against, a worker tick served to
+the browser is visible through the holder's own read, and the two job reads answer the same run with
+the same state word and the same stored document the operator's ``GET`` routes serve.
+
+That last leg is why the reads ride the write's gate instead of getting a builder keyword of their
+own: a surface that cannot queue a run has no run to read, and an id that could only ever answer
+"nothing is mounted" would be a catalogue entry rather than a capability.
 """
 
 from __future__ import annotations
@@ -27,9 +32,12 @@ import pytest
 
 from construction_pm.ai_action_runtime import AIActionRuntimeError
 from construction_pm.ai_action_schedule_tools import (
+    SCHEDULE_JOB_READ_TOOL_NAMES,
     ScheduleCalculateDependencies,
+    ScheduleJobReadDependencies,
     SchedulingJobApiHolder,
     build_schedule_calculate_tool,
+    build_schedule_job_read_tools,
 )
 from construction_pm.http.production_composition import (
     build_project_lifecycle_wsgi_app,
@@ -252,6 +260,9 @@ def test_the_preview_and_connector_compose_no_durable_run_and_carry_no_write_id(
 
     Neither surface hands the builder a job repository or a runner, so no :class:`SchedulingJobAPI`
     exists to adopt; the id is absent from their catalogs, and the registry documents it as a gap.
+    The two job reads ride the same builder keyword as the write, so they are absent for the same
+    reason and are named here too: an id that can only ever answer "nothing is mounted" is not a
+    capability, and neither surface gets one.
     """
 
     for path in (PREVIEW, CONNECTOR):
@@ -262,6 +273,9 @@ def test_the_preview_and_connector_compose_no_durable_run_and_carry_no_write_id(
             "scheduling_job_repository",
             "schedule_calculate",
             "SchedulingJobApiHolder",
+            "ScheduleJobReadDependencies",
+            "build_schedule_job_read_tools",
+            *SCHEDULE_JOB_READ_TOOL_NAMES,
         ):
             assert mention not in text, f"{path.name} mentions {mention}"
         calls = _calls_to(_tree(path), "build_ai_action_tools")
@@ -406,6 +420,90 @@ def test_the_sink_hands_the_assistant_the_object_the_routes_answer_from() -> Non
     assert again["job"]["request_fingerprint"] == served["request_fingerprint"]
 
 
+def test_the_reads_follow_the_run_the_route_queued_and_the_worker_calculated() -> None:
+    """Three surfaces, one register: the route queues, the worker calculates, the assistant reads.
+
+    This is the claim the whole family exists to earn -- that a model can follow its own durable run
+    on the connection that started it -- so the write and the worker go through the real HTTP routes
+    and only the reads go through the holder. The answer is then compared against what the operator's
+    own ``GET`` serves, because an assistant that merely *sounded* finished would be worse than one
+    that admitted it was waiting.
+    """
+
+    holder = SchedulingJobApiHolder()
+    app = _built_app(holder.adopt)
+    status_tool, result_tool = build_schedule_job_read_tools(
+        deps=ScheduleJobReadDependencies(holder=holder),
+        idempotency_store=None,  # type: ignore[arg-type]
+        transaction_manager=None,  # type: ignore[arg-type]
+    )
+
+    status, served = _request(
+        app,
+        "POST",
+        "/api/v1/schedule/projects/P-1/jobs",
+        body=json.dumps({"snapshot_id": "S-PROD"}).encode(),
+        cookie="s1",
+    )
+    assert status == 202, (status, served)
+    job_id = served["job_id"]
+
+    # Before the worker runs: a state, and a wait that says another ask is the right move.
+    before = _tool_answer(status_tool, {"job_id": job_id}, key="read-1")
+    assert before["status"] == "observed", before
+    assert before["job_state"] == "QUEUED"
+    assert before["awaiting_worker"] is True
+    waiting = _tool_answer(result_tool, {"job_id": job_id}, key="read-2")
+    assert waiting["status"] == "pending", waiting
+    assert waiting["result"] is None
+    assert waiting["waiting"]["will_a_future_ask_change_it"] == "yes"
+
+    status, tick = _request(
+        app,
+        "POST",
+        "/api/v1/schedule/worker/tick",
+        body=b"{}",
+        headers={"X-Worker-Token": "wiring-token"},
+    )
+    assert status == 200, (status, tick)
+    assert tick["outcome"]["succeeded"] == 1
+
+    after = _tool_answer(status_tool, {"job_id": job_id}, key="read-3")
+    assert after["job_state"] == "SUCCEEDED", after
+    assert after["is_terminal"] is True
+    assert after["awaiting_worker"] is False
+    done = _tool_answer(result_tool, {"job_id": job_id}, key="read-4")
+    assert done["status"] == "result", done
+
+    # The operator's own two GETs are the reference: same state word, same stored document.
+    route_status, route_state = _request(
+        app, "GET", f"/api/v1/schedule/projects/P-1/jobs/{job_id}", cookie="s1"
+    )
+    assert route_status == 200, (route_status, route_state)
+    assert route_state["state"] == after["job_state"]
+    _, route_doc = _request(
+        app, "GET", f"/api/v1/schedule/projects/P-1/jobs/{job_id}/result", cookie="s1"
+    )
+    assert route_doc["result"]["output_hash"] == done["result"]["output_hash"]
+    # Stated rather than assumed: on this fixture's real calculated document the bound does not bite,
+    # so the whole document travels. If it ever does bite, this fails and says how big it got -- the
+    # unit tests cover the truncated branch, but here the claim is that a live answer fits.
+    assert done["result"]["payload_truncated"] is False, done["result"]["payload_bytes"]
+    assert done["result"]["payload_bytes"] == len(
+        json.dumps(route_doc["result"]["payload"], default=str, sort_keys=True)
+    )
+    assert done["result"]["payload"] == json.loads(
+        json.dumps(route_doc["result"]["payload"], default=str)
+    )
+    # Polling changed nothing: one attempt, taken by the worker's tick above.
+    assert after["job"]["attempts"] == 1
+    for answer in (before, waiting, after, done):
+        assert answer["provenance"]["recalculation_performed"] is False
+        assert answer["provenance"]["writes_performed"] == 0
+        assert answer["provenance"]["worker_token_used"] is False
+        assert answer["provenance"]["service"] == "SchedulingJobAPI"
+
+
 def test_an_unmounted_surface_leaves_the_holder_empty_and_the_tool_refuses() -> None:
     """The composition's ``None`` travels through the sink as ``None``: nothing half-mounted."""
 
@@ -425,7 +523,14 @@ def test_an_unmounted_surface_leaves_the_holder_empty_and_the_tool_refuses() -> 
     assert answer["provenance"]["writes_performed"] == 0
 
 
-def _refused_answer(tool) -> dict:
+def _tool_answer(tool, payload: dict, *, key: str = "key-9") -> dict:
+    """Drive one tool the way the assistant path does: validate, then execute on the session scope.
+
+    The proposal is rebuilt from the tool's own policy rather than handed in, because a tool that
+    could be talked out of ``requires_human_approval`` by its caller would not be a server-side
+    authority.
+    """
+
     from construction_pm.ai_action_boundary import AIActionProposal
     from construction_pm.ai_action_runtime import AIActionRuntimeContext
 
@@ -438,17 +543,21 @@ def _refused_answer(tool) -> dict:
         session_id="wiring-session",
     )
     proposal = AIActionProposal(
-        tenant_id=context.tenant_id,
-        project_id=context.project_id,
-        proposal_id="prop-2",
+        tenant_id="T-1",
+        project_id="P-1",
+        proposal_id=f"prop-{key}",
         tool_name=tool.tool_name,
         action=tool.action,
         requires_human_approval=tool.requires_human_approval,
-        requested_by=context.subject_id,
-        project_revision_id=context.project_revision_id,
+        requested_by="u1",
+        project_revision_id="9",
         resource_domain=tool.resource_domain,
     )
     proposal.validate()
-    payload = tool.validate_payload({"snapshot_id": "S-PROD"})
-    tool.validate_scope(payload, context)
-    return dict(tool.execute(payload, proposal, "key-9", context))
+    validated = tool.validate_payload(payload)
+    tool.validate_scope(validated, context)
+    return dict(tool.execute(validated, proposal, key, context))
+
+
+def _refused_answer(tool) -> dict:
+    return _tool_answer(tool, {"snapshot_id": "S-PROD"})
