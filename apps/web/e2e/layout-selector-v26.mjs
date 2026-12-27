@@ -38,6 +38,15 @@ const apiFailures = [];
 const scenarios = [];
 const screenshots = [];
 const catalogueSettles = [];
+const probeCatalogue = `(() => {
+  const selector = document.querySelector("[data-layout-selector]");
+  const menu = selector?.querySelector("[data-layout-menu]");
+  return {
+    options: selector?.querySelectorAll("[data-layout-option]").length ?? 0,
+    menuHidden: Boolean(menu?.hidden),
+    menuInDom: Boolean(menu),
+  };
+})()`;
 const menuPresses = [];
 
 function log(message) {
@@ -260,22 +269,36 @@ async function openSelector(page) {
 /** The open menu reloads its catalogue once, so wait for either state. */
 async function waitForCatalogue(page) {
   const startedAt = Date.now();
-  await page.waitFor(`(() => {
+  let late = null;
+  try {
+    await page.waitFor(`(() => {
     const selector = document.querySelector("[data-layout-selector]");
     if (!selector) return false;
     const options = selector.querySelectorAll("[data-layout-option]").length;
     const text = selector.querySelector(".cp-layout-menu")?.textContent ?? "";
     return options > 0 || text.includes("No stored layout") || text.includes("could not be read") || text.includes("چیدمانی ذخیره");
-  })()`, "layout catalogue", 60000);
+      })()`, "layout catalogue", 60000);
+  } catch (error) {
+    late = error;
+  }
   const ms = Date.now() - startedAt;
-  const seen = await page.evaluate(`(() => {
-    const selector = document.querySelector("[data-layout-selector]");
-    return {
-      options: selector?.querySelectorAll("[data-layout-option]").length ?? 0,
-      menuHidden: Boolean(selector?.querySelector("[data-layout-menu]")?.hidden),
-    };
-  })()`);
-  catalogueSettles.push({ at: new Date().toISOString(), ms, options: seen.options, menuHidden: seen.menuHidden });
+  const seen = await page.evaluate(probeCatalogue);
+  if (late) {
+    // A budget that expires still has to say what the document held and when it changed: re-probe the
+    // same predicate past the deadline so the red names the latency the product actually cost, which is
+    // the only number that can tell a slow repaint from a menu that never fills. The wait's own error is
+    // rethrown unchanged, so nothing here can turn a red green.
+    let afterMs = null;
+    const deadline = Date.now() + 30000;
+    while (afterMs === null && Date.now() < deadline) {
+      await sleep(1000);
+      if ((await page.evaluate(probeCatalogue)).options > 0) afterMs = Date.now() - startedAt;
+    }
+    catalogueSettles.push({ at: new Date().toISOString(), ms, settled: false, afterMs, options: seen.options, menuHidden: seen.menuHidden, menuInDom: seen.menuInDom });
+    log(`  catalogue NOT settled in ${ms} ms (${seen.options} options, menuHidden=${seen.menuHidden}, menuInDom=${seen.menuInDom}); options returned at ${afterMs ?? "beyond +" + String(30000) + " ms"}`);
+    throw late;
+  }
+  catalogueSettles.push({ at: new Date().toISOString(), ms, settled: true, options: seen.options, menuHidden: seen.menuHidden });
   log(`  catalogue settle ${ms} ms (${seen.options} options, menuHidden=${seen.menuHidden})`);
   await promiseSleep(300);
 }

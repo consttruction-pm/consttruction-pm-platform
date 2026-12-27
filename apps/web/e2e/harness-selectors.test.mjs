@@ -3613,6 +3613,11 @@ test("row 101d settles the two witness reads on what they claim, and the cost is
       ["the press record inside the artifact", "menuPresses.push("],
       ["the catalogue budget the measurement earned", "\"layout catalogue\", 60000);"],
       ["the catalogue record inside the artifact", "catalogueSettles.push("],
+      ["the catalogue timeout is numbered, not swallowed", "catalogueSettles.push({ at: new Date().toISOString(), ms, settled: false, afterMs"],
+      ["the success record says it settled", "settled: true, options: seen.options"],
+      ["the diagnosis re-probes the same predicate", "if ((await page.evaluate(probeCatalogue)).options > 0) afterMs = Date.now() - startedAt;"],
+      ["the diagnosis keeps its own bounded window", "const deadline = Date.now() + 30000;"],
+      ["the numbered red is still raised", "throw late;\n  }\n  catalogueSettles.push({ at: new Date().toISOString(), ms, settled: true"],
       ["the catalogue claim is unchanged", "assert(menu.options.length === 2, `catalogue shows"],
     ],
   };
@@ -3625,6 +3630,7 @@ test("row 101d settles the two witness reads on what they claim, and the cost is
     layout: [
       ["the single-press shape this unit replaced", "assert(opened, \"layout selector trigger is missing\");"],
       ["a menu wait on the harness default budget", "\"layout menu open\");"],
+      ["a catalogue record that drops the settled flag", "catalogueSettles.push({ at: new Date().toISOString(), ms, options: seen.options"],
       ["a catalogue wait on the harness default budget", "\"layout catalogue\");"],
     ],
   };
@@ -3669,6 +3675,14 @@ test("row 101d settles the two witness reads on what they claim, and the cost is
     "layout", "the single-press shape this unit replaced", "menu-shape");
   bitten(layout.replace("\"layout catalogue\", 60000);", "\"layout catalogue\");"),
     "layout", "a catalogue wait on the harness default budget", "catalogue-budget");
+  bitten(layout.replace("const deadline = Date.now() + 30000;", "const deadline = Date.now();"),
+    "layout", "the diagnosis keeps its own bounded window", "diag-window");
+  bitten(layout.replace("if ((await page.evaluate(probeCatalogue)).options > 0) afterMs = Date.now() - startedAt;",
+    "await sleep(1000);"),
+    "layout", "the diagnosis re-probes the same predicate", "diag-probe");
+  bitten(layout.replace("throw late;\n  }\n  catalogueSettles.push({ at: new Date().toISOString(), ms, settled: true",
+    "  }\n  catalogueSettles.push({ at: new Date().toISOString(), ms, settled: true"),
+    "layout", "the numbered red is still raised", "diag-throw");
   bitten(layout.replace("menuPresses.push({ at: new Date().toISOString(), ms, presses, open: seen.open, inDom: seen.inDom, hidden: seen.hidden });",
     "// presses dropped"),
     "layout", "the press record inside the artifact", "press-record");
