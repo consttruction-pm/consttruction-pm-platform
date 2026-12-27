@@ -22,7 +22,7 @@ import {
   scenarioState, loadScenario, createReflection, previewMerge,
   reportsState, reportsView, loadReports, selectReportsPeriod, exportReport,
   assistantState, loadAssistant, askAssistant, assistantView, clearAssistantThread,
-  workbenchState, loadWorkbench,
+  workbenchState, loadWorkbench, selectPortfolioGroup,
   identityActorState, loadIdentityActor,
 } from "./source.js";
 
@@ -3064,6 +3064,11 @@ document.addEventListener("change", (e) => {
     /* Choosing a period is a new measurement, not a filter: the read model states earned
        value only at the date it is given, so the screen asks it again. */
     selectReportsPeriod(el.value || null);
+  } else if (el.matches('[data-action="wb-group"]')) {
+    /* The one write this environment offers, and it is the route the pulse already reads: the
+       resolver posts the key, then re-asks every read, because a group changes what the register
+       answers rather than only what is filtered out of a list the page already holds. */
+    selectPortfolioGroup(el.value || null);
   } else if (el.matches('[data-action="ent-group"]')) {
     /* Pure re-scope: the group and its rows are what the platform already answered,
        so switching it issues no new read and no write. */

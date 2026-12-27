@@ -655,7 +655,9 @@ test("the modal wrapper mounts on body and closes through its own button", async
 test("the dialog paints Help's Graphics tab from the publisher's own layout read", async () => {
   const view = await openWindow();
   const html = view.html();
-  assert.match(html, /<fieldset data-pw-graphics>/);
+  // The browser witness is accused of reading this legend short, so the text is pinned where the panel
+  // makes the markup, not only where the browser paints it.
+  assert.match(html, /<fieldset data-pw-graphics>\s*<legend>Graphics<\/legend>/);
   assert.match(html, /data-pw-flag="include_graphics"/);
   assert.match(html, /data-pw-layout="act:default"/);
   assert.match(html, /data-pw-layout="act:mile"/);
@@ -783,7 +785,7 @@ test("the divergence note stops claiming a gap the product now closes, in both l
 test("the dialog paints Help's Reports tab from the publisher's own report read", async () => {
   const view = await openWindow();
   const html = view.html();
-  assert.match(html, /<fieldset data-pw-reports>/);
+  assert.match(html, /<fieldset data-pw-reports>\s*<legend>Reports<\/legend>/);
   assert.match(html, /data-pw-flag="include_reports"/);
   assert.match(html, /data-pw-report="rep-late"/);
   assert.match(html, /data-pw-report="rep-resource"/);

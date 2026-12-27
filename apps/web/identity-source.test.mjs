@@ -2059,3 +2059,189 @@ test("without a session the chip blocks on the route's code instead of inventing
   assert.deepEqual(CALLS.map((call) => call.path), ["/api/session"],
     "a session that refused is not followed by a catalogue read");
 });
+
+/* ==============================================================================
+   The Workbench's one write: choosing the session's platform group.
+
+   The identity map left this open on purpose (docs/design/
+   CUBI_IDENTITY_DATA_BINDING_MAP_2026-12-23.md item 17): the landing screen proved it
+   could print the session's selection, not change it. These cases drive the write the
+   route already answers — POST /api/session/portfolio, the verb that
+   project_lifecycle_routes.py:2096 dispatches to the same handler as PUT — and pin the
+   part the map said a switching unit "has to bring with it": the route's own refusal codes.
+   ============================================================================== */
+
+/* A successful choice answers with the payload a read answers, moved: `current` is what the
+   handler stored and `persisted` is stated by it rather than inferred
+   (project_lifecycle_routes.py:11959-11963). The group rows and `total_project_count` stay the
+   whole register's, because the route derives them from every project the session can read. */
+function portfolioChosen(key) {
+  const group = WB_PORTFOLIO.portfolios.find((row) => row.key === key);
+  return {
+    ...WB_PORTFOLIO,
+    current: key,
+    persisted: true,
+    current_project_count: group ? group.project_count : 0,
+    total_project_count: WB_PORTFOLIO.total_project_count,
+  };
+}
+
+/* The register answers a choice by narrowing: `_portfolio_visible` filters the same projects
+   the picker derived its rows from, so the list and the pulse cannot disagree. */
+function registerNarrowedTo(key) {
+  const group = WB_PORTFOLIO.portfolios.find((row) => row.key === key);
+  const ids = new Set(group ? group.project_ids : []);
+  return { projects: WB_REGISTER.filter((row) => ids.has(row.project_id)) };
+}
+
+/* The shape ProjectLifecycleRoutes._error builds: `retryable` is stated by the status, the
+   message key is the route's own, and a retryable refusal offers "retry" (:13980-13988). */
+function selectionRefusal(status, code, extra = {}) {
+  return {
+    code,
+    retryable: status >= 500,
+    message_key: extra.message_key || "error.request.invalid",
+    available_actions: status >= 500 ? ["retry"] : [],
+    ...(extra.details ? { details: extra.details } : {}),
+  };
+}
+
+async function groupCase({ write, chosenKey = null }) {
+  CALLS.length = 0;
+  /* One stored key drives both answers, the way the route's store does: the write is what makes
+     the next read answer `current` differently and the register narrower. Each case forces a
+     fresh load, and screens-core.js imports this same resolver instance without a cache-buster,
+     so the state and the paint are witnessed on one document rather than two. */
+  let storedKey = null;
+  routes = {
+    ...scriptedRoutes({}),
+    ...assistantRoutes("CUBI-REF-003", {}),
+    ...workbenchRoutes("CUBI-REF-003", {}),
+    "/api/projects": () => answer(200, storedKey ? registerNarrowedTo(storedKey) : { projects: WB_REGISTER }),
+    "/api/session/portfolio": () => answer(200, storedKey ? portfolioChosen(storedKey) : WB_PORTFOLIO),
+    "/api/session/portfolio:POST": (init) => {
+      const body = init && init.body ? JSON.parse(init.body) : null;
+      if (chosenKey && body && body.portfolio_key === chosenKey) storedKey = chosenKey;
+      return write(body);
+    },
+  };
+  CONTEXT.projectState = "verified";
+  CONTEXT.projectId = "CUBI-REF-003";
+  const mod = await import(SOURCE);
+  await mod.loadWorkbench({ force: true });
+  return { mod, before: [...CALLS] };
+}
+
+test("choosing a group posts the route's own member and repaints from the re-read", async () => {
+  const { mod, before } = await groupCase({
+    chosenKey: "industrial",
+    write: () => answer(200, portfolioChosen("industrial")),
+  });
+  assert.deepEqual(
+    before.filter((call) => call.method === "GET").map((call) => call.path).sort(),
+    ["/api/projects", "/api/projects/CUBI-REF-003/risks", "/api/projects/CUBI-REF-003/workbench/context", "/api/session/portfolio"],
+    "the landing load is four reads and no write",
+  );
+
+  const run = mod.selectPortfolioGroup("industrial");
+  assert.equal(mod.workbenchAction().pending, true, "the choice is visibly in flight, not silently applied");
+  const result = await run;
+  assert.equal(result.ok, true);
+
+  assert.deepEqual(
+    CALLS.filter((call) => call.method !== "GET").map((call) => [call.method, call.path, call.body]),
+    [["POST", "/api/session/portfolio", { portfolio_key: "industrial" }]],
+    "one write, on the route that already answers the read, carrying only its documented member",
+  );
+  const after = CALLS.slice(before.length);
+  assert.equal(after[0].method, "POST", "the write comes first and the re-reads follow it");
+  assert.deepEqual(
+    after.slice(1).map((call) => `${call.method} ${call.path}`).sort(),
+    [
+      "GET /api/projects",
+      "GET /api/projects/CUBI-REF-003/risks",
+      "GET /api/projects/CUBI-REF-003/workbench/context",
+      "GET /api/session/portfolio",
+    ].sort(),
+    "every read is asked again, in the shape the load already used",
+  );
+
+  const view = mod.workbenchView();
+  assert.equal(view.portfolio.current, "industrial", "the pulse prints the re-read's answer");
+  assert.equal(view.portfolio.currentProjectCount, 2);
+  assert.equal(view.portfolio.totalProjectCount, 5, "the whole register stays the denominator the route states");
+  assert.equal(view.registerCount, 2, "the register narrowed, and the screen counts what came back");
+  assert.deepEqual(view.register.map((row) => row.projectId), ["CUBI-REF-003", "preview-nse-02"]);
+  assert.deepEqual(mod.workbenchAction(), {
+    kind: "portfolio", pending: false, ok: true, code: null, retryable: false, key: "industrial",
+  }, "the note is built from what the route answered, never from what was clicked");
+  assert.equal(mod.workbenchState().status, "ready");
+
+  const screens = await import("./identity/assets/js/screens-core.js");
+  const html = screens.renderWorkbench({ lang: "en" });
+  assert.ok(html.includes('data-action="wb-group"'), "the group switch is on the page");
+  assert.ok(html.includes('<option value="industrial" data-served="industrial" title="project.business_domain" selected>'), "the re-read's current is the selected option");
+  assert.ok(html.includes("The route answers industrial for this session."), "the accepted write states the answer it got");
+  assert.ok(!/\b(wb|common|ai|ent|scn|state|nav|status)\.[A-Za-z]/.test(html), "no unresolved dictionary key reaches the page");
+  assert.equal((html.match(/data-wb-section="portfolio"/g) || []).length, 1, "the switch lives in the portfolio section it belongs to");
+});
+
+test("an unknown key keeps the answer the screen has and prints the route's own code", async () => {
+  const known = WB_PORTFOLIO.portfolios.map((row) => row.key);
+  const { mod, before } = await groupCase({
+    write: (body) => answer(400, selectionRefusal(400, "PORTFOLIO_KEY_UNKNOWN", {
+      message_key: "error.portfolio.unknown",
+      details: { portfolio_key: body.portfolio_key, known },
+    })),
+  });
+  const result = await mod.selectPortfolioGroup("a-group-that-was-never-derived");
+  assert.equal(result.ok, false);
+  assert.equal(result.error.code, "PORTFOLIO_KEY_UNKNOWN", "the literal code is carried, not paraphrased");
+  assert.equal(result.error.retryable, false);
+  assert.deepEqual(CALLS.slice(before.length).map((call) => call.method), ["POST"], "a refusal spends no further read");
+  assert.equal(mod.workbenchState().status, "ready", "a refused write does not block the reads that answered");
+  assert.equal(mod.workbenchView().portfolio.current, "all", "the screen stays on the answer it has");
+  assert.deepEqual(mod.workbenchAction(), {
+    kind: "portfolio", pending: false, ok: false, code: "PORTFOLIO_KEY_UNKNOWN", retryable: false,
+    key: "a-group-that-was-never-derived",
+  });
+
+  const screens = await import("./identity/assets/js/screens-core.js");
+  const html = screens.renderWorkbench({ lang: "en" });
+  assert.ok(html.includes("The platform refused the request: PORTFOLIO_KEY_UNKNOWN"), "the refusal prints the code the route chose");
+  const switchMarkup = (html.match(/data-action="wb-group"[\s\S]*?<\/select>/) || [""])[0];
+  assert.deepEqual(
+    switchMarkup.match(/data-served="([a-z_]+)"/g) || [],
+    known.map((key) => `data-served="${key}"`),
+    "the switch offers exactly the keys the route derived, which is the set the refusal's details name",
+  );
+});
+
+test("a store that cannot keep the choice is refused with the server's retryable answer", async () => {
+  const { mod, before } = await groupCase({
+    write: () => answer(503, selectionRefusal(503, "PORTFOLIO_STORE_UNAVAILABLE", { message_key: "error.portfolio.unavailable" })),
+  });
+  const result = await mod.selectPortfolioGroup("industrial");
+  assert.equal(result.error.code, "PORTFOLIO_STORE_UNAVAILABLE");
+  assert.equal(result.error.retryable, true, "the status is what makes it retryable, on the route's own rule");
+  assert.deepEqual(result.error.availableActions, ["retry"], "the route's offered action survives the transport");
+  assert.deepEqual(CALLS.slice(before.length).map((call) => call.method), ["POST"], "a refusal re-asks nothing");
+  assert.equal(mod.workbenchView().portfolio.current, "all");
+  assert.equal(mod.workbenchAction().retryable, true);
+  const screens = await import("./identity/assets/js/screens-core.js");
+  const fa = screens.renderWorkbench({ lang: "fa" });
+  assert.ok(fa.includes("پلتفرم درخواست را رد کرد: PORTFOLIO_STORE_UNAVAILABLE"), "the Persian page refuses in the same literal code");
+});
+
+test("the client posts what the control holds and never substitutes a key of its own", async () => {
+  const { mod, before } = await groupCase({
+    write: () => answer(400, selectionRefusal(400, "PORTFOLIO_REQUEST_INVALID", { message_key: "error.request.invalid" })),
+  });
+  await mod.selectPortfolioGroup(null);
+  assert.deepEqual(
+    CALLS.slice(before.length).map((call) => [call.method, call.path, call.body]),
+    [["POST", "/api/session/portfolio", { portfolio_key: "" }]],
+    "an empty choice travels empty, so the route's own PORTFOLIO_REQUEST_INVALID is what the screen states",
+  );
+  assert.equal(mod.workbenchAction().code, "PORTFOLIO_REQUEST_INVALID");
+});

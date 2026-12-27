@@ -2511,10 +2511,22 @@ scheme customizer (PUB-001d, from the printed "Click Edit Scheme to modify the s
 another scheme"), the publish-directory divergence D-706, and the browser leg are what hold it there.
 `apps/web/e2e/project-website-v26.mjs` gains scenario 07 and moves Close to 08, so the harness runs 8
 scenarios where register row 86 books 6; the row re-books from a witness dispatched on the landed sha, which
-is also the leg PUB-001b owed. That same leg carries the harness's new settle rule: run 51898904977 scored
-`graphics legend is "Graphic"` from a frame painted mid-repaint, so `settledDialogState` answers only when two
-consecutive reads agree — assertions stay as hard as they were, and the witness stops measuring a frame no
-operator saw.
+is also the leg PUB-001b owed. What that leg was said to prove about the harness's settle rule is withdrawn
+here: run 51898904977 (`b68d3eb0d`) and run 51929978959 (this unit's landed sha `e04129086`) scored the identical
+`graphics legend is "Graphic"`, and `settledDialogState` answers only when two reads 200 ms apart agree, so the
+value is not a frame caught mid-repaint and a paint race does not explain a red that reproduces across two
+heads. What is established stays negative, and that is the useful part:
+`apps/web/src/workspace-project-website.ts:388` paints `<legend>Graphics</legend>`,
+`apps/web/src/workspace-project-website.test.ts:658` now pins that legend in the markup the panel makes, the
+group carries the attribute exactly once, no tracked file and no commit in this repository's history carries a
+singular "Graphic" literal, and the workflow builds the bundle from the pinned sha it tests
+(`.github/workflows/line5-browser-witness.yml:305,326`), so the value comes from the served page rather than
+from a string anyone wrote. The witness therefore reports the page instead of theorising about it: on a legend
+mismatch `labelDiagnosis` answers with the group's `outerHTML`, the legend's child-node list, every legend in
+the dialog, and the served `main.bundle.js` counted for `Graphics` against `Graphic(?!s)` — red path only, so a
+green run pays nothing, and no assertion moved. The settle rule stays for what it does prove, and neither
+section 2's line 129 nor ledger row 86 moves on an unexplained red. Booked as PWRC-19, pack
+`docs/workspace/evidence/line3-pwrc19-legend-cause-2026-12-26/witness.md`.
 
 Evidence: `tests/test_project_website_reports_v26.py` (28 legs), `project-website-api.test.ts` +
 `workspace-project-website.test.ts` (45 legs), scenario 07 over PR #2853, and

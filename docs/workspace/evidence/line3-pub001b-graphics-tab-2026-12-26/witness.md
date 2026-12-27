@@ -159,3 +159,15 @@ legend, and the panel writes the whole frame in one `innerHTML` assignment — t
 mid-repaint rather than a state an operator could see. Requiring two consecutive identical reads keeps the
 witness measuring what is painted without softening any assertion, because the settled state is still what the
 following `assert` calls compare against. See D-728.
+
+## Amendment 2 (2026-12-26, PWRC-19)
+
+The reading above of run 51898904977's red — "the read caught a frame mid-repaint rather than a state an
+operator could see" — is withdrawn. The dispatch on PUB-001c's landed sha `e04129086` (run 51929978959) scored
+the same `graphics legend is "Graphic"` through `settledDialogState`, which only answers when two reads 200 ms
+apart agree, so the settle rule neither caused nor cured that value and a paint race is not its explanation. The
+measurements in the paragraph stand: no commit in this repository's history paints a singular "Graphic" legend.
+They now point at the served page rather than at the timing. `apps/web/e2e/project-website-v26.mjs` answers a
+legend mismatch with the group's `outerHTML`, the legend's child nodes, every legend in the dialog and the served
+`main.bundle.js` counted for `Graphics` against `Graphic(?!s)`, and the node suite pins
+`<fieldset data-pw-graphics><legend>Graphics</legend>` in the markup the panel builds. See PWRC-19 and D-728.

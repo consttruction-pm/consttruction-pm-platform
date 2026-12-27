@@ -11,7 +11,7 @@ import {
 import { calendarBook, CAL_SCOPES } from "./calendars.js";
 import { resourceBook, RES_TYPE_LABEL, RATE_TYPES, PROFICIENCY_LEVELS } from "./resources.js";
 import { lineChart, sparkline } from "./charts.js";
-import { workbenchView, workbenchSections } from "./source.js";
+import { workbenchView, workbenchSections, workbenchAction } from "./source.js";
 
 /* One section frame for every data state a bound screen can be in: the read is running, it answered,
    it answered with nothing, or the platform refused it and gave a code. A refusal never silently
@@ -104,6 +104,9 @@ export function renderWorkbench(state) {
   const risksFrame = dataState(L, sections.risks, { emptyKey: "wb.dueEmpty", skeleton: 3 });
   const studiosFrame = dataState(L, sections.studios, { emptyKey: "ai.studiosEmpty", skeleton: 3 });
   const portfolio = view.portfolio;
+  /* The last answer this screen's one write received, if it received one. It is read from the
+     resolver rather than from what was clicked, because the click is not evidence of a choice. */
+  const action = workbenchAction();
   const currentGroup = portfolio
     ? portfolio.portfolios.find((group) => group.key === portfolio.current) || portfolio.portfolios[0]
     : null;
@@ -156,6 +159,31 @@ export function renderWorkbench(state) {
       <div class="pulse__value" data-served="${esc(group.projectCount == null ? "" : String(group.projectCount))}">${esc(fmtNum(L, group.projectCount))}</div>
       <div class="pulse__label">${esc(group.label || group.key || "—")}</div>
     </div>`).join("");
+
+  /* The switch is the selection route's own group list — served keys, served labels, and the
+     route's stated provenance in the title — with the served `current` preselected. The count is
+     deliberately not repeated in the option: the cell above carries that number for the same key,
+     and one value painted twice is two chances to paint it wrong. No option exists that the route
+     did not answer, so an unknown key cannot be chosen from this control. */
+  const groupControl = portfolio ? `
+    <label class="sr-only" for="wb-group">${esc(t(L, "wb.groupLabel"))}</label>
+    <select class="select" id="wb-group" style="width:auto" data-action="wb-group" aria-label="${esc(t(L, "wb.groupLabel"))}" ${action && action.pending ? "disabled" : ""} title="${esc(t(L, "wb.groupHint"))}">
+      ${portfolio.portfolios.map((group) => `<option value="${esc(group.key || "")}" data-served="${esc(group.key || "")}" title="${esc(group.source || "")}" ${group.key && group.key === portfolio.current ? "selected" : ""}>${esc(group.label || group.key || "—")}</option>`).join("")}
+    </select>` : "";
+
+  /* A refusal prints the code the route chose, word for word: PORTFOLIO_REQUEST_INVALID,
+     PORTFOLIO_KEY_UNKNOWN, PORTFOLIO_STORE_UNAVAILABLE, or the store's own message. A success that
+     came back without a re-read naming the group states nothing here either — the section frame
+     below it is what says what the re-read answered. */
+  const groupNote = action && !(action.ok && !action.key)
+    ? `<div class="context-note" style="margin-top:8px">${icon(action.pending ? "clock" : action.ok ? "check" : "alert", "icon-sm")}<span data-served="${esc(action.code || "")}">${esc(
+      action.pending
+        ? t(L, "wb.groupPending")
+        : action.ok
+          ? t(L, "wb.groupOk", { current: action.key })
+          : t(L, "wb.groupRefused", { code: action.code || "REFUSED" }),
+    )}</span></div>`
+    : "";
 
   return `<div class="page">
     <div class="wb-hero">
@@ -257,7 +285,9 @@ export function renderWorkbench(state) {
               persisted: servedFlag(L, portfolio.persisted),
               shown: fmtNum(L, portfolio.currentProjectCount),
               total: fmtNum(L, portfolio.totalProjectCount),
-            }))}</span></p>`}
+            }))}</span></p>
+            ${groupControl}`}
+            ${groupNote}
           </div>
         </section>
       </div>
