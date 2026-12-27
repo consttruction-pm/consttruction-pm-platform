@@ -166,7 +166,8 @@ async function dialogState(page) {
         if (!group) return null;
         const tick = group.querySelector('[data-pw-flag="include_graphics"]');
         return {
-          legend: (group.querySelector("legend")?.textContent || "").replace(/\s+/g, " ").trim(),
+          legend: (group.querySelector("legend")?.textContent || "").replace(/\\s+/g, " ").trim(),
+          legendHtml: (group.querySelector("legend")?.outerHTML || "").slice(0, 160),
           include: Boolean(tick?.checked),
           tickDisabled: Boolean(tick?.disabled),
           boxes: [...group.querySelectorAll("[data-pw-layout]")].map((box) => ({
@@ -175,7 +176,7 @@ async function dialogState(page) {
             disabled: Boolean(box.disabled),
           })),
           empty: [...group.querySelectorAll("[data-pw-graphics-empty]")].map((node) => node.dataset.pwGraphicsEmpty),
-          note: (group.querySelector("[data-pw-graphics-note]")?.textContent || "").replace(/\s+/g, " ").trim(),
+          note: (group.querySelector("[data-pw-graphics-note]")?.textContent || "").replace(/\\s+/g, " ").trim(),
         };
       })(),
       reports: (() => {
@@ -183,17 +184,18 @@ async function dialogState(page) {
         if (!group) return null;
         const tick = group.querySelector('[data-pw-flag="include_reports"]');
         return {
-          legend: (group.querySelector("legend")?.textContent || "").replace(/\s+/g, " ").trim(),
+          legend: (group.querySelector("legend")?.textContent || "").replace(/\\s+/g, " ").trim(),
+          legendHtml: (group.querySelector("legend")?.outerHTML || "").slice(0, 160),
           include: Boolean(tick?.checked),
           tickDisabled: Boolean(tick?.disabled),
           boxes: [...group.querySelectorAll("[data-pw-report]")].map((box) => ({
             id: box.dataset.pwReport,
             checked: Boolean(box.checked),
             disabled: Boolean(box.disabled),
-            stamp: (box.closest("label")?.textContent || "").replace(/\s+/g, " ").trim(),
+            stamp: (box.closest("label")?.textContent || "").replace(/\\s+/g, " ").trim(),
           })),
           empty: Boolean(group.querySelector("[data-pw-reports-empty]")),
-          note: (group.querySelector("[data-pw-reports-note]")?.textContent || "").replace(/\s+/g, " ").trim(),
+          note: (group.querySelector("[data-pw-reports-note]")?.textContent || "").replace(/\\s+/g, " ").trim(),
         };
       })(),
       publishDisabled: Boolean(dialog.querySelector('[data-pw-action="publish"]')?.disabled),
@@ -211,15 +213,37 @@ async function dialogState(page) {
  * both scored `graphics legend is "Graphic"` from settled frames, so that value is not a paint race, and
  * `labelDiagnosis` below is what has to explain it. Nothing here softens an assertion: the settled state
  * is what the following `assert` calls compare against, and an unsettled dialog answers its last read.
+ *
+ * Run 52028346353 (`3a6c6ae13`) settled on `observed="Graphic"` and then painted `<legend>Graphics</legend>`
+ * with one text node and a served bundle carrying zero `Graphic(?!s)`, so the value and the page are both known
+ * and only the distance between them is not. Three dispatches have now failed at this one assertion in this one
+ * scenario, which is not what a race does: a race misses on some runs. PWRC-20 therefore keeps every read the
+ * rule made - its elapsed offset, its legend, and the legend's own markup from the same evaluate - and reports
+ * that timeline beside the mismatch. The trace is attached only after the last comparison, so adding it cannot
+ * change what the rule decides, and scenario 01 books it even when it passes.
  */
 async function settledDialogState(page, { attempts = 10, gapMs = 200 } = {}) {
+  const trace = [];
+  const stamp = (read, ms) =>
+    trace.push({
+      ms,
+      graphics: read?.graphics?.legend ?? null,
+      graphicsHtml: read?.graphics?.legendHtml ?? null,
+      reports: read?.reports?.legend ?? null,
+    });
   let previous = await dialogState(page);
+  stamp(previous, 0);
   for (let step = 0; step < attempts; step += 1) {
     await sleep(gapMs);
     const next = await dialogState(page);
-    if (JSON.stringify(next) === JSON.stringify(previous)) return next;
+    stamp(next, (step + 1) * gapMs);
+    if (JSON.stringify(next) === JSON.stringify(previous)) {
+      next.trace = trace;
+      return next;
+    }
     previous = next;
   }
+  previous.trace = trace;
   return previous;
 }
 
@@ -265,12 +289,13 @@ async function labelDiagnosis(page, groupAttribute) {
   return { painted, served };
 }
 
-async function assertLegend(page, groupAttribute, observed, expected, label) {
+async function assertLegend(page, groupAttribute, observed, expected, label, sameReadHtml = null, trace = null) {
   if (observed === expected) return;
   const why = await labelDiagnosis(page, groupAttribute);
   assert(
     false,
-    `${label} is ${JSON.stringify(observed)}, not ${JSON.stringify(expected)}; painted ${JSON.stringify(why)}`,
+    `${label} is ${JSON.stringify(observed)}, not ${JSON.stringify(expected)}; the same read held ` +
+      `${JSON.stringify(sameReadHtml)}; settle reads ${JSON.stringify(trace)}; painted ${JSON.stringify(why)}`,
   );
 }
 
@@ -404,13 +429,29 @@ async function main() {
       assert(state.divergence.includes("per-element scheme editing is not built"), `divergence note is ${JSON.stringify(state.divergence)}`);
       const openedGraphics = state.graphics;
       assert(openedGraphics, "the publisher dialog carries no Graphics group");
-      await assertLegend(page, "data-pw-graphics", openedGraphics.legend, "Graphics", "graphics legend");
+      await assertLegend(
+        page,
+        "data-pw-graphics",
+        openedGraphics.legend,
+        "Graphics",
+        "graphics legend",
+        openedGraphics.legendHtml,
+        state.trace,
+      );
       assert(openedGraphics.include === false, "the Graphics tab arrived switched on");
       assert(openedGraphics.boxes.length > 0, `no layout was offered to assign: ${JSON.stringify(openedGraphics)}`);
       assert(openedGraphics.boxes.every((box) => box.disabled), "layout boxes are live before the tab is switched on");
       const openedReports = state.reports;
       assert(openedReports, "the publisher dialog carries no Reports group");
-      await assertLegend(page, "data-pw-reports", openedReports.legend, "Reports", "reports legend");
+      await assertLegend(
+        page,
+        "data-pw-reports",
+        openedReports.legend,
+        "Reports",
+        "reports legend",
+        openedReports.legendHtml,
+        state.trace,
+      );
       assert(openedReports.include === false, "the Reports tab arrived switched on");
       // Help printed p. 3 of 5 step 10 is the assignment; the preview project has nothing stored yet, so
       // the tab says so rather than painting a box the operator could tick and the site could not fill.
@@ -428,6 +469,7 @@ async function main() {
         graphicsOffered: openedGraphics.boxes.length,
         reportsOffered: openedReports.boxes.length,
         reportsEmpty: openedReports.empty,
+        legendReads: state.trace,
       };
     });
 
@@ -632,7 +674,15 @@ async function main() {
       assert(before.reports, "the publisher dialog carries no Reports group after the reload");
       const offered = before.reports.boxes.find((box) => box.id === REPORT_ID);
       assert(offered, `the stored report is not offered: ${JSON.stringify(before.reports.boxes)}`);
-      await assertLegend(page, "data-pw-reports", before.reports.legend, "Reports", "reports legend");
+      await assertLegend(
+        page,
+        "data-pw-reports",
+        before.reports.legend,
+        "Reports",
+        "reports legend",
+        before.reports.legendHtml,
+        before.trace,
+      );
       assert(before.reports.include === false, "the reload switched the Reports tab on");
       assert(before.reports.boxes.every((box) => box.disabled), "report boxes are live before the tab is switched on");
       // The tab stamps the run state it read, so the stamp has to be the deployment's fact: a report

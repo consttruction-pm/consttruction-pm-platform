@@ -12008,3 +12008,80 @@ with main: #2854 shifted `preview-e2e.mjs`'s `waitFor(expression, label, timeout
 from `:5291` to `:5391`, so both places this section named it now carry the landed line with the
 witnessed line stated next to it.
 
+## 2026-12-27 — row 101d: the two witness harnesses stop sampling between paints, and every wait says what it cost
+
+**The two rows are booked elsewhere and stay as booked.** `layout-selector-v26` (`15+0-15`) and
+`progress-history-v26` (`8+0-8`) keep their `VERIFIED` rows and their cite to run **51867366648** in
+`docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv`. This unit changes no product behaviour, and the
+tallies below are the same numbers, so the rows were left alone rather than re-cut for appearance; the
+newer witnesses are named here and in D-733 instead.
+
+**What was measured first, before anything was edited.** Both harnesses were run twice each on this
+workstation against the untouched `5f254473c`. Layout failed `2/2` in scenario 03 with
+`WAIT_TIMEOUT: layout catalogue`, 26 s after the wait began, elapsed 102.8 s and 167.3 s; progress
+failed `2/2` in scenario 07 with `ASSERTION_FAILED: activity row A140 is missing`, elapsed 156.7 s and
+159.1 s. Two dispatches of the identical sha on the runner - **52024837400** and **52024847097** - came
+back green, and the downloaded reports read 15/15 and 8/8. Identical bytes agreeing with themselves and
+disagreeing with the host is an instrument-and-environment finding, not a flake, so the unit's opening
+premise ("non-determinism on identical bytes") was narrowed before the repair was written - to "a harness
+that samples between paints cannot tell a slow paint from an absent one" - and the measurement below
+shows why the narrowing was the honest half: the variance reappeared as soon as the sampling stopped.
+
+**The four rounds, each measured rather than argued.**
+
+1. `931be8615` gave the waits explicit budgets and a record: `readProgress(page, expectRows)` settles on
+   the count its caller is about to assert (the panel/document mirror clause kept, so a read can no
+   longer pass on a tree where the rows never attached), `selectActivity` waits for its own row instead
+   of sampling 900 ms after a language switch, `waitForCatalogue` names `60000`, and `openSelector`
+   probes for 8000 ms, re-presses once, then hands the unchanged predicate its full budget. Every cost
+   goes into the artifact (`settles`, `menuPresses`, `catalogueSettles`). Witness **52027395602** on that
+   head: `layout-selector-v26.json verdict=GREEN ... scenarios=15 pass=15 fail=0`,
+   `report.json verdict=GREEN ... scenarios=8 pass=8 fail=0`, with the runner's own settle costs of
+   0-1 ms for a row, 1-2 ms for a catalogue and 9-18 ms for a menu press. Locally the progress pair went
+   `8/8` then `8/8` - the first time this host has run that harness clean - while the layout pair still
+   failed, in *different* scenarios: 03 after 65 s and 14 after 61 s. Different scenario, same family,
+   which is what a real read-to-run variance looks like once the first race is gone. That layout pair ran
+   at head `fa5e2bdbc`; `fa5e2bdbc` differs from `931be8615` only in `harness-selectors.test.mjs`
+   (+98 lines, no harness byte changed), so the two reps did exercise the round-1 instrument. The same
+   round, run before its commit landed, split the progress harness too: `7/8` red at 07 with
+   `ASSERTION_FAILED: fa history 0` (121.2 s), then `2/3` red at 03 with `ASSERTION_FAILED: events` on an
+   empty list (94.6 s) - which is the observation the opening premise had to be narrowed to fit.
+2. `03982462e` made a spent budget speak. `waitForCatalogue` now catches its own timeout, records
+   `{ms, settled: false, afterMs, options, menuHidden, menuInDom}`, keeps probing the same predicate for
+   a bounded 30000 ms past the deadline, and rethrows the original error unchanged. The next pair: rep 1
+   `15/15` green, rep 2 red at scenario 05 with `60045 ms, options=0, menuHidden=true, menuInDom=true`
+   and no options within the extra 30 s. That is the difference between a slow repaint and a menu that
+   is shut - and the record said shut. Witness **52030448587** on the same head stayed green:
+   `scenarios=15 pass=15 fail=0` and `scenarios=8 pass=8 fail=0`, `VERDICT ok artifacts=1 red=0
+   fixtures_skipped=0 expect=03982462e`.
+3. The cause was in the harness, not the product: five scenarios end by clicking the trigger to close
+   the menu and then `await sleep(300)`. The press only fires on a menu it believes is shut
+   (`if (selector.querySelector("[data-layout-menu]")?.hidden) trigger.click()`), so when that
+   un-awaited close lands *after* the next scenario's press, the press sees an open menu and skips, the
+   close then shuts the menu for real, and the following catalogue wait spends its whole budget on a
+   menu the harness itself had just hidden.
+   `closeMenu(page)` now clicks and waits on the product's own closed state under a named `60000`
+   budget, and records each close. Measured on the loaded host: closes of 58, 77, 99, 126 and 255 ms in
+   one rep, 54, 60, 84, 173 and 446 ms in the next. Those reps ran before the close was committed, so the
+   bytes are certified rather than assumed: `git hash-object` on the worktree file during the pair read
+   `ebf5113dc6c0b2b29731da6f6db56dbfa71c276e` and `git ls-tree HEAD apps/web/e2e/layout-selector-v26.mjs`
+   after `9df6dff65` reads the same blob. Same bytes as the runner: witness **52031449466**
+   reads `FILE layout-selector-v26/layout-selector-v26.json verdict=GREEN status=passed scenarios=15
+   pass=15 fail=0 gitHead=9df6dff65 testedCodeSha=9df6dff65` and
+   `FILE progress-history-v26/report.json verdict=GREEN status=passed scenarios=8 pass=8 fail=0`, each
+   with `VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=9df6dff65`. Locally the pair came back
+   `15/15` then `15/15` - the first identical-byte pair this host has run clean on this harness.
+4. The pin test in `apps/web/e2e/harness-selectors.test.mjs` carries the shapes: 39 needles
+   (31 required, 8 forbidden) and 11 plants, each of which has to bite, so dropping
+   a budget, a record, a re-press or a count is a red test that names the clause rather than a red
+   witness weeks later.
+
+**What the record bought locally.** 24 of each rep's 26 press legs settled on one press, between 29 and
+1217 ms; the two legs per rep that needed the bounded re-press cost
+`8357`, `8419`, `9143` and `8317 ms` each across `2 presses` - the re-press firing on this host exactly
+as designed, and still inside its named budget. Catalogue waits ranged 6-668 ms and 23-1072 ms with no
+`settled: false` record in either rep, and the progress harness's row paint ranged from 2 ms to
+`8139 ms` between two identical-byte reps on the same loaded machine (memory 85-91 % used, 0.68-1.17 GB
+free). No assertion moved: `fa history ${n}`
+is still an equality against 2, `catalogue shows ${n} options` is still an equality against 2, and a
+menu that never opens still reads red through `if (late) throw late`.

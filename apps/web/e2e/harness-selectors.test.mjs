@@ -3575,3 +3575,640 @@ test("row 36 dialog walk clicks only commands the served tree binds, or shows th
     throw new Error("a command id no rail row runs still passes this guard");
   }
 });
+
+
+test("row 101d settles the two witness reads on what they claim, and the cost is recorded", () => {
+  const lf = (text) => text.replace(/\r\n/g, "\n");
+  const read = (path) => lf(readFileSync(path, "utf8"));
+  const progress = read(join(webRoot, "e2e", "progress-history-v26.mjs"));
+  const layout = read(join(webRoot, "e2e", "layout-selector-v26.mjs"));
+
+  // Two identical-byte rep pairs on 5f254473c were measured before this test existed: the pair agreed on
+  // the scenario they died in, while two dispatches of the same sha on the runner (52024837400,
+  // 52024847097) came back green - so the variance is host-bound, and a read that samples between paints
+  // is what turns it into a red. Each clause below is the shape that makes the red name a number instead.
+  const REQUIRED = {
+    progress: [
+      ["the settle takes the count the scenario claims", "async function readProgress(page, expectRows = null) {"],
+      ["the panel/document mirror clause survives", "if (inPanel !== total) return false;"],
+      ["the count is asserted, not assumed", "return ${expectRows === null ? \"true\" : `total >= ${expectRows}`};"],
+      ["the settle budget the measurement earned", "event rows`,\n    60000,"],
+      ["the row paint budget the locale leg earned", "activityId} painted`,\n    60000,"],
+      ["the history settle inside the artifact", "settles.push({ at: new Date().toISOString(), role: \"history\""],
+      ["the row settle inside the artifact", "settles.push({ at: new Date().toISOString(), activityId"],
+      ["the first update settles on one event", "await readProgress(page, 1);\n      assert(state.historyEventIds[0]"],
+      ["the second update settles on two events", "await readProgress(page, 2);\n      assert(state.historyEventIds.join(\",\")"],
+      ["the reload read settles on two events", "await readProgress(page, 2);\n      assert(state.historyCount === 2, `history after reload"],
+      ["the viewer read settles on two events", "await readProgress(page, 2);\n      assert(state.historyCount === 2, `viewer history"],
+      ["the Persian read settles on two events", "await readProgress(page, 2);\n      assert(state.historyCount === 2, `fa history"],
+      ["the Persian claim is still an equality", "assert(state.historyCount === 2, `fa history ${state.historyCount}`)"],
+      ["the row assert survived the settle", "assert(clicked, `activity row ${activityId} is missing`)"],
+    ],
+    layout: [
+      ["the probe budget before the re-press", "await page.waitFor(isOpen, \"layout menu open\", 8000);"],
+      ["the full budget on the unchanged predicate", "await page.waitFor(isOpen, \"layout menu open\", 60000);"],
+      ["the press count starts at the one press", "let presses = 1;"],
+      ["a single re-press, not a retry loop", "presses += 1;"],
+      ["the late red is still raised", "if (late) throw late;"],
+      ["the press record inside the artifact", "menuPresses.push("],
+      ["the catalogue budget the measurement earned", "\"layout catalogue\", 60000);"],
+      ["the catalogue record inside the artifact", "catalogueSettles.push("],
+      ["the close is settled on the product's own state", "return !menu || menu.hidden;"],
+      ["the close carries the budget it earned", "\"layout menu closed\", 60000);"],
+      ["the close record inside the artifact", "menuCloses.push({ at: new Date().toISOString(), ms });"],
+      ["the catalogue timeout is numbered, not swallowed", "catalogueSettles.push({ at: new Date().toISOString(), ms, settled: false, afterMs"],
+      ["the success record says it settled", "settled: true, options: seen.options"],
+      ["the diagnosis re-probes the same predicate", "if ((await page.evaluate(probeCatalogue)).options > 0) afterMs = Date.now() - startedAt;"],
+      ["the diagnosis keeps its own bounded window", "const deadline = Date.now() + 30000;"],
+      ["the numbered red is still raised", "throw late;\n  }\n  catalogueSettles.push({ at: new Date().toISOString(), ms, settled: true"],
+      ["the catalogue claim is unchanged", "assert(menu.options.length === 2, `catalogue shows"],
+    ],
+  };
+  const FORBIDDEN = {
+    progress: [
+      ["a settle that passes on whatever is attached", "return panel.querySelectorAll(\"[data-progress-history-row]\").length ==="],
+      ["a count-asserting read taken without its expectation", "await readProgress(page);\n      assert(state.historyCount === 2"],
+      ["a settle budget dropped back to the harness default", "progress history attached to the rebuilt panel\",\n  );"],
+    ],
+    layout: [
+      ["the single-press shape this unit replaced", "assert(opened, \"layout selector trigger is missing\");"],
+      ["a menu wait on the harness default budget", "\"layout menu open\");"],
+      ["a catalogue record that drops the settled flag", "catalogueSettles.push({ at: new Date().toISOString(), ms, options: seen.options"],
+      ["a scenario that ends on a fixed sleep after the trigger click", /data-layout-trigger\]`\)\?\.click\(\)`\);\n\s*await sleep\(300\);/],
+      ["a catalogue wait on the harness default budget", "\"layout catalogue\");"],
+    ],
+  };
+  const hits = (source, needle) => (typeof needle === "string" ? source.includes(needle) : needle.test(source));
+  const scan = (source, side) => [
+    ...REQUIRED[side].filter(([, needle]) => !hits(source, needle)).map(([label]) => `missing ${label}`),
+    ...FORBIDDEN[side].filter(([, needle]) => hits(source, needle)).map(([label]) => `restored ${label}`),
+  ];
+  const NAMES = { progress: "progress-history-v26.mjs", layout: "layout-selector-v26.mjs" };
+
+  for (const side of ["progress", "layout"]) {
+    const problems = scan(side === "progress" ? progress : layout, side);
+    if (problems.length) throw new Error(`${NAMES[side]}: ${problems.join("; ")}`);
+  }
+  // Every expectation the harness now settles on has to be the number the scenario then asserts, so the
+  // wait cannot become a budget for a claim the test no longer makes.
+  const settled = [...progress.matchAll(/readProgress\(page, (\d+)\)/g)].map((match) => Number(match[1]));
+  if (settled.join(",") !== "1,2,2,2,2") {
+    throw new Error(`the settled reads carry the expectation list ${settled.join(",")} instead of 1,2,2,2,2`);
+  }
+
+  const bitten = (plant, side, expected, label) => {
+    const original = side === "progress" ? progress : layout;
+    if (plant === original) throw new Error(`the ${label} plant matched nothing, so ${expected} reads on nothing`);
+    const problems = scan(plant, side).join("; ");
+    if (!problems.includes(expected)) {
+      throw new Error(`the ${side} scan passes a planted ${expected}: ${problems || "clean"}`);
+    }
+  };
+  bitten(progress.replace("return ${expectRows === null ? \"true\" : `total >= ${expectRows}`};", "return true;"),
+    "progress", "the count is asserted, not assumed", "count-clause");
+  bitten(progress.replace("event rows`,\n    60000,", "event rows`,"),
+    "progress", "the settle budget the measurement earned", "history-budget");
+  bitten(progress.replace("await readProgress(page, 2);\n      assert(state.historyCount === 2, `fa history",
+    "await readProgress(page);\n      assert(state.historyCount === 2, `fa history"),
+    "progress", "a count-asserting read taken without its expectation", "fa-expectation");
+  bitten(progress.replace("settles.push({ at: new Date().toISOString(), role: \"history\", ms: Date.now() - startedAt, expectRows });",
+    "// timing dropped"),
+    "progress", "the history settle inside the artifact", "history-record");
+  bitten(layout.replace("await page.waitFor(isOpen, \"layout menu open\", 8000);",
+    "const opened = true;\n  assert(opened, \"layout selector trigger is missing\");\n  await page.waitFor(isOpen, \"layout menu open\");"),
+    "layout", "the single-press shape this unit replaced", "menu-shape");
+  bitten(layout.replace("\"layout catalogue\", 60000);", "\"layout catalogue\");"),
+    "layout", "a catalogue wait on the harness default budget", "catalogue-budget");
+  bitten(layout.replace("const deadline = Date.now() + 30000;", "const deadline = Date.now();"),
+    "layout", "the diagnosis keeps its own bounded window", "diag-window");
+  bitten(layout.replace("if ((await page.evaluate(probeCatalogue)).options > 0) afterMs = Date.now() - startedAt;",
+    "await sleep(1000);"),
+    "layout", "the diagnosis re-probes the same predicate", "diag-probe");
+  bitten(layout.replace("throw late;\n  }\n  catalogueSettles.push({ at: new Date().toISOString(), ms, settled: true",
+    "  }\n  catalogueSettles.push({ at: new Date().toISOString(), ms, settled: true"),
+    "layout", "the numbered red is still raised", "diag-throw");
+  bitten(layout.replace("\"layout menu closed\", 60000);", "\"layout menu closed\");"),
+    "layout", "the close carries the budget it earned", "close-budget");
+  bitten(layout.replace("menuPresses.push({ at: new Date().toISOString(), ms, presses, open: seen.open, inDom: seen.inDom, hidden: seen.hidden });",
+    "// presses dropped"),
+    "layout", "the press record inside the artifact", "press-record");
+});
+/* ------------------------------------------------------------------ *
+ * PWRC-21 - an evaluated template that ate its own backslash.
+ *
+ * `page.evaluate` is handed a string, and here the string is built by a template literal. A template literal
+ * resolves escapes before the page ever sees the text. `\s` is not an escape JavaScript knows, so it collapses
+ * to the bare letter `s`; `\b` is defined, but as a backspace character rather than a word boundary. The file
+ * reads correctly to a human and arrives at the page as something else:
+ *
+ *     await page.evaluate(`(() => "a  b".replace(/\s+/g, " "))()`)   // the page runs /s+/g, not /\s+/g
+ *
+ * Nothing about the answer looks broken. It is a trimmed string, and it still reads like a label. Witness run
+ * 52045090589 (target `0ff667ab9`) scored `ASSERTION_FAILED: graphics legend is "Graphic", not "Graphics"; the
+ * same read held "<legend>Graphics</legend>"` against a page that had painted the plural, because
+ * `dialogState` (e2e/project-website-v26.mjs:169,179,187,195,198) was mangling its own input and its two settle
+ * reads agreed on the mangled value. That is the fourth deterministic red on ledger row 86, and PWRC-19's
+ * `labelDiagnosis` could not explain it because the product had never been wrong: the read was.
+ *
+ * The same shape sat in three other witnesses. `dictionary-codes-v26.mjs:235-236` reached the page as
+ * `/maxs*length/i` and as a pattern delimited by two backspace characters, so scenario 09's absent-control
+ * counts could only ever come out 0 - an absence recorded without looking. `top-down-estimation-v26.mjs:1443`
+ * lost the class in its gate `/:\s*—/`, which then matched the placeholder line never at all, so the wait
+ * returned on its first poll. `preview-e2e.mjs:708` rewrote every `s` in the risk row it reads back.
+ *
+ * No check could have seen this, because nothing parsed these files. The scan below walks a template the way
+ * the engine does - escapes, `${}` nesting and nested backticks honoured, the rules `readTemplateLiteral` was
+ * written for - and convicts a page-side regular-expression escape that resolution removes. Only the segments
+ * the page receives verbatim are judged: inside `${}` the characters are Node's own expression code, where
+ * `/\\s+/g` is a regex literal written the ordinary way and nothing is eaten. The legs under it then *run* the
+ * shipped text against a fake host, so the claim is behavioural and the pre-repair read is reproduced rather
+ * than remembered.
+ */
+
+/** One backslash, spelled once, so the needles below cannot be miscounted through another layer of quoting. */
+const BACKSLASH = "\\";
+const GRAVE = "`";
+
+/** Measured, one letter at a time: `s S d D w W p P` have no JavaScript escape meaning and lose the backslash
+ * outright; `b` is defined, but as U+0008 backspace rather than a word boundary, and `B` collapses to the
+ * letter `B`. Every one of those leaves the page's regular expression meaning something else. Other letters are
+ * deliberately not convicted: `\n` inside an evaluated string is the newline its author asked for, and scoring
+ * it would read half the harnesses as broken with no defect behind it. */
+const EATEN_ESCAPE = /(?<!\\)\\([sSdDwWbBpP])/g;
+
+/** The page-visible segments of the template literal whose content starts at `at`. */
+function templateLiteralParts(source, at) {
+  const parts = [];
+  let depth = 0;
+  let start = at;
+  let i = at;
+  const flush = (end) => {
+    if (depth === 0 && end > start) parts.push({ text: source.slice(start, end), start });
+  };
+  while (i < source.length) {
+    const c = source[i];
+    if (c === BACKSLASH) { i += 2; continue; }
+    if (depth === 0) {
+      if (c === GRAVE) { flush(i); return { parts, end: i }; }
+      if (c === "$" && source[i + 1] === "{") { flush(i); depth = 1; i += 2; start = i; continue; }
+    } else {
+      if (c === "{") {
+        depth += 1;
+      } else if (c === "}") {
+        depth -= 1;
+        start = i + 1;
+      } else if (c === GRAVE) {
+        const inner = templateLiteralParts(source, i + 1);
+        if (inner === null) return null;
+        for (const p of inner.parts) parts.push(p);
+        i = inner.end;
+      }
+    }
+    i += 1;
+  }
+  return null;
+}
+
+/** Every eaten escape in an evaluated template, with the file line it was written on. */
+function eatenEvaluateEscapes(source) {
+  const found = [];
+  const opener = /\.(evaluate|evaluateHandle|waitFor)\(\s*`/g;
+  let hit;
+  while ((hit = opener.exec(source))) {
+    const read = templateLiteralParts(source, hit.index + hit[0].length);
+    if (read === null) continue;
+    for (const part of read.parts) {
+      for (const m of part.text.matchAll(EATEN_ESCAPE)) {
+        found.push({
+          line: source.slice(0, part.start + m.index).split("\n").length,
+          escape: m[0],
+          where: part.text.slice(m.index).split("\n")[0].slice(0, 72),
+        });
+      }
+    }
+    opener.lastIndex = read.end + 1;
+  }
+  return found;
+}
+
+/** Resolve characters exactly as a file writes them through the template-literal rule the engine applies. */
+function pageVisible(raw) {
+  return new Function("return " + GRAVE + raw + GRAVE + ";")();
+}
+
+function countOf(text, needle) {
+  return text.split(needle).length - 1;
+}
+
+test("no witness harness ships an escape its own evaluate template eats", () => {
+  const offenders = [];
+  for (const [name, source] of harnessSources()) {
+    offenders.push(...eatenEvaluateEscapes(source).map((h) => `${name}:${h.line}  ${h.escape}  ${h.where}`));
+  }
+  if (offenders.length !== 0) {
+    throw new Error(
+      `page scripts whose template literal removes a regular-expression escape before the page sees it:\n  ${offenders.join("\n  ")}`,
+    );
+  }
+});
+
+test("the eaten-escape scan is not vacuous: it reads the shape the witnesses shipped", () => {
+  const broken = 'const read = await page.evaluate(' + GRAVE + '(() => (el.textContent || "").replace(/'
+    + BACKSLASH + 's+/g, " ").trim())()' + GRAVE + ');';
+  const fixed = 'const read = await page.evaluate(' + GRAVE + '(() => (el.textContent || "").replace(/'
+    + BACKSLASH + BACKSLASH + 's+/g, " ").trim())()' + GRAVE + ');';
+  if (eatenEvaluateEscapes(broken).length !== 1) throw new Error("the bug shape must be found by the scan");
+  if (eatenEvaluateEscapes(fixed).length !== 0) throw new Error("the repaired shape must read clean");
+
+  // The waitFor half, broken across lines the way `top-down-estimation-v26.mjs` writes it.
+  const waitBroken = 'await page.waitFor(\n  ' + GRAVE + '(() => !/:' + BACKSLASH + 's*\u2014/.test(t))' + GRAVE + ','
+    + '\n  "answer arrives",\n  30000,\n);';
+  if (eatenEvaluateEscapes(waitBroken).length !== 1) {
+    throw new Error("a multi-line waitFor script must be scanned too");
+  }
+  // Inside `${}` the text is Node's own code: a regex literal there is written `/\s/` and compiles correctly,
+  // so convicting it would report a bug in every harness that filters by pattern before it reads.
+  const interpolated = 'await page.evaluate(' + GRAVE + '(() => { const sel = ${JSON.stringify('
+    + 'rows.filter((r) => /^row' + BACKSLASH + 'd+$/.test(r.id)))}; return document.querySelector(sel) !== null; })()'
+    + GRAVE + ');';
+  if (eatenEvaluateEscapes(interpolated).length !== 0) {
+    throw new Error("a Node-side regex inside the interpolation is not a page-side eaten escape");
+  }
+  // An escape that survives as what its author asked for is not this defect.
+  const newline = 'await page.evaluate(' + GRAVE + '(() => "a' + BACKSLASH + 'nb".length())' + GRAVE + ');';
+  if (eatenEvaluateEscapes(newline).length !== 0) {
+    throw new Error("\\n inside an evaluated string is the newline the harness wrote, not an eaten escape");
+  }
+  // A nested template inside the interpolation must not be mistaken for the end of the call.
+  const nested = 'await page.evaluate(' + GRAVE + '(() => { document.querySelector(${JSON.stringify('
+    + GRAVE + '${DIALOG} [data-pw-reports-note]' + GRAVE + ')})?.textContent.trim() ?? ""; })()' + GRAVE + ');';
+  if (eatenEvaluateEscapes(nested).length !== 0) throw new Error("a nested template must read clean");
+  const nestedBroken = 'await page.evaluate(' + GRAVE + '(() => { const sel = ${JSON.stringify('
+    + GRAVE + '${DIALOG} [data-x]' + GRAVE + ')}; return document.querySelector(sel)?.textContent.replace(/'
+    + BACKSLASH + 's+/g, " "); })()' + GRAVE + ');';
+  if (eatenEvaluateEscapes(nestedBroken).length !== 1) {
+    throw new Error("nesting must not hide the bug either");
+  }
+});
+
+test("the scan convicts the text this unit repaired and clears the shipped harnesses", () => {
+  const pw = readFileSync(join(webRoot, "e2e", "project-website-v26.mjs"), "utf8").replace(/\r\n/g, "\n");
+  const goodNeedle = "replace(/" + BACKSLASH + BACKSLASH + "s+/g";
+  const badNeedle = "replace(/" + BACKSLASH + "s+/g";
+  if (countOf(pw, goodNeedle) !== 8) {
+    throw new Error(`expected the eight collapse reads this file ships, found ${countOf(pw, goodNeedle)}`);
+  }
+  if (countOf(pw, badNeedle) !== 0) {
+    throw new Error(`${countOf(pw, badNeedle)} read(s) still hand the page a collapsed character class`);
+  }
+  // Write the same eight reads the way the defect had them and the scan must convict all eight, no more.
+  const relapsed = pw.split(goodNeedle).join(badNeedle);
+  const hits = eatenEvaluateEscapes(relapsed);
+  if (hits.length !== 8) throw new Error(`the relapsed file must convict eight reads, it reported ${hits.length}`);
+  const lines = hits.map((h) => h.line).sort((a, b) => a - b);
+  const wanted = [144, 156, 161, 169, 179, 187, 195, 198];
+  if (lines.join(",") !== wanted.join(",")) {
+    throw new Error(`the relapsed reads are no longer the eight lines this unit touched: ${lines.join(",")}`);
+  }
+});
+
+/* ------------------------------------------------------------------ *
+ * The behavioural half. A scan can say the file changed; only running the shipped text can say the page now
+ * reads the label it was given. `dialogState` is executed here the way a browser executes it: its template
+ * literal is resolved from the shipped source, the resolved string is compiled, and the answer is what the
+ * witness would have asserted on. Every selector the read touches is planted, and an unplanned one is an
+ * error rather than a null, so a read that starts reaching for a new control cannot pass by being ignored.
+ */
+
+class FakeElement {
+  constructor(where, props = {}) {
+    this.where = where;
+    this.textContent = props.textContent ?? "";
+    this.outerHTML = props.outerHTML ?? "<legend>" + this.textContent + "</legend>";
+    this.attrs = props.attrs ?? {};
+    this.dataset = props.dataset ?? {};
+    this.checked = props.checked ?? false;
+    this.disabled = props.disabled ?? false;
+    this.one = props.one ?? null;
+    this.all = props.all ?? null;
+    this.parent = props.parent ?? null;
+  }
+
+  getAttribute(name) {
+    return this.attrs[name] ?? null;
+  }
+
+  querySelector(selector) {
+    if (this.one === null || !(selector in this.one)) {
+      throw new Error("FAKE_HOST_MISSING_SELECTOR: " + this.where + " " + selector);
+    }
+    return this.one[selector];
+  }
+
+  querySelectorAll(selector) {
+    if (this.all === null || !(selector in this.all)) {
+      throw new Error("FAKE_HOST_MISSING_LIST: " + this.where + " " + selector);
+    }
+    return this.all[selector];
+  }
+
+  closest(selector) {
+    if (selector !== "label") throw new Error("FAKE_HOST_MISSING_CLOSEST: " + this.where + " " + selector);
+    return this.parent;
+  }
+}
+
+const INDENT = "\n            ";
+
+/** The publisher dialog as the shipped page paints it: legends indented the way the view writes them and
+ * labels full of the letter this defect was eating. Row 86's witness compares the two group legends and the
+ * report stamp `N row(s)`, so those are the planted values. */
+function fakeWebsiteDialog() {
+  const reportLabel = new FakeElement("report-label", {
+    textContent: "Risk Register" + INDENT + "3 row(s)",
+  });
+  const reportBox = new FakeElement("report-box", {
+    dataset: { pwReport: "risk-register" },
+    checked: true,
+    parent: reportLabel,
+  });
+  const graphics = new FakeElement("graphics", {
+    one: {
+      legend: new FakeElement("graphics-legend", {
+        textContent: "\n              Graphics\n            ",
+        outerHTML: "<legend>Graphics</legend>",
+      }),
+      '[data-pw-flag="include_graphics"]': new FakeElement("graphics-flag", { checked: true }),
+      "[data-pw-graphics-note]": new FakeElement("graphics-note", {
+        textContent: "Graphics are copied" + INDENT + "from the project's layouts.",
+      }),
+    },
+    all: {
+      "[data-pw-layout]": [new FakeElement("layout-box", { dataset: { pwLayout: "activity" } })],
+      "[data-pw-graphics-empty]": [
+        new FakeElement("graphics-empty", { dataset: { pwGraphicsEmpty: "tracking" } }),
+      ],
+    },
+  });
+  const reports = new FakeElement("reports", {
+    one: {
+      legend: new FakeElement("reports-legend", {
+        textContent: "\n            Reports" + INDENT,
+        outerHTML: "<legend>Reports</legend>",
+      }),
+      '[data-pw-flag="include_reports"]': new FakeElement("reports-flag", { checked: true }),
+      "[data-pw-reports-note]": new FakeElement("reports-note", {
+        textContent: "The site carries the project's own reports.",
+      }),
+      "[data-pw-reports-empty]": null,
+    },
+    all: { "[data-pw-report]": [reportBox] },
+  });
+  const siteRow = new FakeElement("site-row", {
+    attrs: { "data-pw-site-row": "row79-witness-site" },
+    one: {
+      "[data-pw-open]": new FakeElement("site-open", { attrs: { href: "/sites/row79-witness-site/" } }),
+    },
+    all: {
+      td: [
+        new FakeElement("site-cell-0", { textContent: "  row79-witness-site" + INDENT }),
+        new FakeElement("site-cell-1", { textContent: "Sites" + INDENT + "(3)" }),
+        new FakeElement("site-cell-2", { textContent: "2026-12-21 09:14" }),
+      ],
+    },
+  });
+  const schemeRow = new FakeElement("scheme-row", {
+    attrs: { "data-pw-scheme-row": "ocean" },
+    one: { "[data-pw-delete-scheme]": new FakeElement("scheme-delete", { disabled: true }) },
+    all: {
+      td: [
+        new FakeElement("scheme-cell-0", { textContent: "Ocean" }),
+        new FakeElement("scheme-cell-1", { textContent: "Welcome to the sites" }),
+        new FakeElement("scheme-cell-2", { textContent: "\u2014" }),
+      ],
+    },
+  });
+  const dialog = new FakeElement("dialog", {
+    one: {
+      "[data-project-website-heading]": new FakeElement("heading", {
+        textContent: "Publish" + INDENT + "this project's web  site",
+      }),
+      "[data-pw-privilege]": new FakeElement("privilege", { textContent: "project_admin" }),
+      "[data-pw-divergence]": new FakeElement("divergence", { textContent: "" }),
+      "[data-pw-notice]": new FakeElement("notice", {
+        textContent: "Stored  schemes" + INDENT + "differ",
+        attrs: { "data-state": "ok" },
+      }),
+      "[data-pw-editing]": new FakeElement("editing", { attrs: { "data-pw-editing": "site-name" } }),
+      "[data-pw-empty]": null,
+      "[data-pw-graphics]": graphics,
+      "[data-pw-reports]": reports,
+      "[data-pw-read-only]": null,
+      '[data-pw-action="publish"]': new FakeElement("publish", {}),
+    },
+    all: {
+      "[data-pw-site-row]": [siteRow],
+      "[data-pw-scheme-row]": [schemeRow],
+    },
+  });
+  return {
+    dialog,
+    querySelector(selector) {
+      if (selector !== "[data-project-website-dialog]") {
+        throw new Error("FAKE_HOST_MISSING_DOCUMENT_SELECTOR: " + selector);
+      }
+      return dialog;
+    },
+  };
+}
+
+/** The resolved page text of the shipped `dialogState` read, taken from the file that runs in the witness. */
+function shippedDialogScript() {
+  const source = readFileSync(join(webRoot, "e2e", "project-website-v26.mjs"), "utf8").replace(/\r\n/g, "\n");
+  const head = source.indexOf("async function dialogState(page) {");
+  if (head < 0) throw new Error("dialogState is no longer the shipped read of the publisher dialog");
+  const opened = source.indexOf(GRAVE, source.indexOf("page.evaluate(", head));
+  const read = templateLiteralParts(source, opened + 1);
+  if (read === null) throw new Error("the dialog read is no longer a template the scan can close");
+  if (read.parts.length !== 1) {
+    throw new Error("the dialog read interpolates now; these legs run one literal template");
+  }
+  return pageVisible(read.parts[0].text);
+}
+
+test("the shipped dialogState hands the page the read the file says, and the labels survive it", () => {
+  const script = shippedDialogScript();
+  const wanted = 'replace(/' + BACKSLASH + 's+/g, " ")';
+  if (countOf(script, wanted) !== 8) {
+    throw new Error(`the resolved read should carry eight collapse calls, it carries ${countOf(script, wanted)}`);
+  }
+  const run = (text) => new Function("document", "return (" + text + ")")(fakeWebsiteDialog());
+  const state = run(script);
+
+  // Row 86's two red legends, read from the text the witness artifact recorded as painted.
+  if (state.graphics.legend !== "Graphics") {
+    throw new Error(`graphics legend read as ${JSON.stringify(state.graphics.legend)} off <legend>Graphics</legend>`);
+  }
+  if (state.reports.legend !== "Reports") {
+    throw new Error(`reports legend read as ${JSON.stringify(state.reports.legend)} off <legend>Reports</legend>`);
+  }
+  // The stamp the ledger row cites, and the collapse the read exists to perform.
+  if (state.reports.boxes[0].stamp !== "Risk Register 3 row(s)") {
+    throw new Error(`the report stamp read as ${JSON.stringify(state.reports.boxes[0].stamp)}`);
+  }
+  if (state.graphics.note !== "Graphics are copied from the project's layouts.") {
+    throw new Error(`the graphics note read as ${JSON.stringify(state.graphics.note)}`);
+  }
+  if (state.reports.note !== "The site carries the project's own reports.") {
+    throw new Error(`the reports note read as ${JSON.stringify(state.reports.note)}`);
+  }
+  if (state.heading !== "Publish this project's web site") {
+    throw new Error(`the heading read as ${JSON.stringify(state.heading)}`);
+  }
+  if (state.notice !== "Stored schemes differ") {
+    throw new Error(`the notice read as ${JSON.stringify(state.notice)}`);
+  }
+  if (state.sites[0].cells[0] !== "row79-witness-site" || state.sites[0].cells[1] !== "Sites (3)") {
+    throw new Error(`the site row cells read as ${JSON.stringify(state.sites[0].cells)}`);
+  }
+  if (state.schemes[0].cells[1] !== "Welcome to the sites") {
+    throw new Error(`the scheme row cells read as ${JSON.stringify(state.schemes[0].cells)}`);
+  }
+  // Nothing else about the record moved: the fix cannot have traded one read for a partial one.
+  const rest = [
+    state.present === true,
+    state.privilege === "project_admin",
+    state.divergence === "",
+    state.noticeState === "ok",
+    state.editing === "site-name",
+    state.empty === false,
+    state.readOnly === false,
+    state.publishDisabled === false,
+    state.graphics.include === true,
+    state.graphics.tickDisabled === false,
+    state.graphics.legendHtml === "<legend>Graphics</legend>",
+    state.graphics.boxes[0].id === "activity",
+    state.graphics.boxes[0].checked === false,
+    state.graphics.empty[0] === "tracking",
+    state.reports.include === true,
+    state.reports.empty === false,
+    state.reports.boxes[0].id === "risk-register",
+    state.reports.boxes[0].checked === true,
+    state.sites[0].id === "row79-witness-site",
+    state.sites[0].openHref === "/sites/row79-witness-site/",
+    state.schemes[0].id === "ocean",
+    state.schemes[0].deleteDisabled === true,
+  ];
+  if (rest.some((ok) => !ok)) {
+    throw new Error(`the rest of the dialog record changed shape: ${JSON.stringify(state)}`);
+  }
+
+  // Mutation control: the same host, the same script, and the escape resolved the way the file used to write
+  // it. The witness red is reproduced here rather than quoted from a run, and the newline that survives the
+  // collapse is what proves the read had stopped collapsing anything at all.
+  const asShipped = script.split(BACKSLASH + "s").join("s");
+  if (asShipped === script) throw new Error("the mutation control no longer finds the escape it restores");
+  const before = run(asShipped);
+  if (before.graphics.legend !== "Graphic" || before.reports.legend !== "Report") {
+    throw new Error(`the pre-repair read no longer reproduces run 52045090589: ${JSON.stringify(
+      [before.graphics.legend, before.reports.legend])}`);
+  }
+  if (before.reports.boxes[0].stamp !== "Ri k Regi ter" + INDENT + "3 row( )") {
+    throw new Error(`the pre-repair stamp read as ${JSON.stringify(before.reports.boxes[0].stamp)}`);
+  }
+  if (before.graphics.note.indexOf("\n") < 0) {
+    throw new Error("the pre-repair read still collapsed whitespace, so it was not the bug being cured");
+  }
+});
+
+test("the other three witnesses now hand the page the pattern their file shows", () => {
+  const codes = readFileSync(join(webRoot, "e2e", "dictionary-codes-v26.mjs"), "utf8").replace(/\r\n/g, "\n");
+  const estimation = readFileSync(
+    join(webRoot, "e2e", "top-down-estimation-v26.mjs"), "utf8").replace(/\r\n/g, "\n");
+  const rows = readFileSync(join(webRoot, "e2e", "preview-e2e.mjs"), "utf8").replace(/\r\n/g, "\n");
+  const B = BACKSLASH;
+
+  // Each repaired literal, in the form the file holds it, once: the scan proves the shape and these pins prove
+  // the line the unit set out to touch is still the line that reads.
+  const maxlenGood = "/max" + B + B + "s*length/i";
+  const deleteGood = "/" + B + B + "bdelete" + B + B + "b|" + B + B + "bremove" + B + B + "b/i";
+  const gateGood = "!/:" + B + B + "s*\u2014/";
+  const collapseGood = "replace(/" + B + B + "s+/g, \" \").trim()";
+  if (countOf(codes, maxlenGood) !== 1 || countOf(codes, deleteGood) !== 1) {
+    throw new Error("the dictionary-codes absence probes are no longer the two repaired literals");
+  }
+  if (countOf(estimation, gateGood) !== 1) throw new Error("the units-answer gate is no longer the repaired literal");
+  const aiwRow = "row: document.querySelector('[data-risk=\"R-AIW-1\"]')?.textContent?." + collapseGood + " ?? null";
+  if (countOf(rows, aiwRow) !== 1) {
+    throw new Error("the AIW row read is no longer the repaired collapse on the line this unit touched");
+  }
+  for (const [name, source, bad] of [["dictionary-codes", codes, "/max" + B + "s*length/i"],
+    ["top-down-estimation", estimation, "!/:" + B + "s*\u2014/"], ["preview-e2e", rows, collapseGood.replace("/" + B + B, "/" + B)]]) {
+    if (countOf(source, bad) !== 0) throw new Error(`${name} still writes the eaten form`);
+  }
+
+  // Scenario 09 counts controls Help draws that this contract cannot store. The count is only worth what the
+  // probe can see, so each probe is compiled from the text the page receives.
+  const maxlen = pageVisible(maxlenGood);
+  if (maxlen !== "/max" + B + "s*length/i") throw new Error(`unexpected resolved probe ${maxlen}`);
+  const maxLength = new Function("return " + maxlen)();
+  if (!maxLength.test("Max Length") || !maxLength.test("maxlength")) {
+    throw new Error(`the repaired max-length probe cannot see either spelling: ${maxlen}`);
+  }
+  const maxlenBefore = new Function("return " + pageVisible("/max" + B + "s*length/i"))();
+  if (maxlenBefore.test("Max Length")) {
+    throw new Error("the pre-repair probe still saw a spaced label, so the count was never narrowed");
+  }
+  if (!maxlenBefore.test("maxlength")) {
+    throw new Error("the pre-repair probe reads as something other than the glued pattern the file said");
+  }
+
+  const deletion = pageVisible(deleteGood);
+  if (deletion !== "/" + B + "bdelete" + B + "b|" + B + "bremove" + B + "b/i") {
+    throw new Error(`unexpected resolved delete probe ${JSON.stringify(deletion)}`);
+  }
+  const del = new Function("return " + deletion)();
+  if (!del.test("Delete selected code") || !del.test("Remove") || del.test("Deleting")) {
+    throw new Error(`the repaired delete probe lost its word boundaries: ${deletion}`);
+  }
+  // Written the way the file had it, `\b` reached the page as U+0008 rather than as a boundary, so no label
+  // of any shape could ever have been counted: scenario 09's zero was vacuous, not observed.
+  const delBefore = new Function("return " + pageVisible("/" + B + "bdelete" + B + "b|" + B + "bremove" + B + "b/i"))();
+  if (delBefore.test("Delete selected code") || delBefore.test("Remove")) {
+    throw new Error("the pre-repair delete probe still matched, so the absence claim was not the defect");
+  }
+  if (delBefore.source.indexOf("\u0008") < 0) {
+    throw new Error(`the pre-repair delete probe reads as ${JSON.stringify(delBefore.source)}, not backspaces`);
+  }
+
+  // The estimation wait runs while the answer still holds its placeholder. A gate that cannot match the
+  // placeholder answers on its first poll, which is the shape a witness passes without ever looking.
+  const gate = pageVisible(gateGood.slice(1));
+  if (gate !== "/:" + B + "s*\u2014/") throw new Error(`unexpected resolved gate ${JSON.stringify(gate)}`);
+  const waiting = new Function("return " + gate)();
+  if (!waiting.test("Estimated Units: \u2014 the product")) {
+    throw new Error(`the repaired gate cannot see an unanswered line: ${gate}`);
+  }
+  if (waiting.test("Estimated Units: 12 — the product")) {
+    throw new Error("the repaired gate reads an answered line as unanswered, so the wait would never end");
+  }
+  const gateBefore = new Function("return " + pageVisible("/:" + B + "s*\u2014/"))();
+  if (gateBefore.test("Estimated Units: \u2014 the product")) {
+    throw new Error("the pre-repair gate still saw the placeholder, so the early return was never the defect");
+  }
+  if (!gateBefore.test("Estimated Units:s\u2014")) {
+    throw new Error(`the pre-repair gate reads as ${JSON.stringify(gateBefore.source)}, not the collapsed pattern`);
+  }
+
+  // The AIW row read collapses the stored row before the assertion compares it.
+  const collapse = pageVisible(collapseGood);
+  const apply = new Function("text", "return text." + collapse + ";");
+  const sample = "R-AIW-1\n      Mitigate  slips\n";
+  if (apply(sample) !== "R-AIW-1 Mitigate slips") {
+    throw new Error(`the repaired row read came back as ${JSON.stringify(apply(sample))}`);
+  }
+  const applyBefore = new Function("text", "return text." + pageVisible(collapseGood.replace(B + B, B)) + ";");
+  if (applyBefore(sample) !== "R-AIW-1\n      Mitigate   lip") {
+    throw new Error(`the pre-repair row read came back as ${JSON.stringify(applyBefore(sample))}`);
+  }
+});

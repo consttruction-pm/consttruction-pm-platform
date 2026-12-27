@@ -210,7 +210,8 @@ const ctxGrid = (probeJson("context/context-grid-focus.json") ?? {}).results ?? 
    then compared against chord probes that do select one - so Cut/Copy/Delete looked
    "declared unavailable" next to a chord that executed. Prefer the selection-aware
    catalogue taken by this run's catalogue phase, fall back to the old dump. */
-const catalogueSelected = readJson(stageFile("catalogue-selected.json").path)
+const catalogueFile = stageFile("catalogue-selected.json");
+const catalogueSelected = readJson(catalogueFile.path)
   ?? readJson(join(EVIDENCE_DIR, STAGE, "catalogue-selected.json"))
   ?? readJson(join(ARTIFACT_ROOT, "context/catalogue-selected.json"))
   ?? null;
@@ -335,6 +336,139 @@ function classifyTouch(token) {
   return "bogus";
 }
 
+/* KB-03 item 3: say which head each dialogue dump was measured on, inside the artefact.
+
+   The stage-33 accident that opened this unit was not that the dump was old - every dump is older
+   than the head that reads it - it was that nothing in the matrix said *which* head it came from. So
+   the register carried "catalogue marks it unavailable: Resource leveling is not available in this
+   workspace yet" on the Spell Check row for 25 days: a 2026-12-02 dialogue dump, in prose that reads
+   as current, describing a binding commit 0186e7a25 had already moved off F7. Item 2 fixed which
+   file may decide availability; this fixes the reader's ability to see what a dump is evidence about.
+
+   probe-v2.mjs has written the answer beside every sweep since stage 23 (runtime.json: gitHead, mode,
+   startedAt, measuredBundle). This reads it back from whichever directory actually supplied the dumps
+   and puts the recorded head into every sentence a dump drives. Two facts only - the head and the
+   stamp - because both are constants of the committed JSON. The *relation* between that head and the
+   audited head is kept out of the artefacts on purpose: it depends on how deep this checkout is, so
+   carrying it would make matrix --check differ between a full local clone and a fetch-depth 1 CI leg,
+   which is the trap KB-02 measured on run 51929614526. The relation goes to the console and to
+   --check's notes, where it can be read as a property of the run rather than of the register.
+
+   Measured on 45d2c2b05 before writing this, and the measurement is why the relation is a label and
+   not a gate: of the 26 committed dump directories that record a head at all, 24 are unreachable from
+   main - a squash-merge lands a PR's content under a fresh sha and leaves the head the browser tested
+   outside the history. "Unreachable" is the normal shape of this register's evidence, so it cannot be
+   the failure condition. What the guard does say out loud is when a dump records no head at all, and
+   what item 2's guards already do is refuse a dump that contradicts the scan.
+*/
+const HEAD_SHA = gitText(["rev-parse", "HEAD"]);
+const shortSha = (v) => String(v ?? "").slice(0, 9);
+
+/** The runtime record that sits beside the dumps this run actually read, from whichever root won. */
+function dumpRuntimeRecord(file) {
+  if (!file || !file.dir) return null;
+  for (const root of [file.root, ARTIFACT_ROOT, EVIDENCE_DIR]) {
+    if (!root) continue;
+    const hit = readJson(join(root, file.dir, "runtime.json"));
+    if (hit) return hit;
+  }
+  return null;
+}
+
+/** this-head | ancestor | divergent | unverifiable | unrecorded - the only shapes a dump head takes. */
+function headRelation(sha) {
+  const v = String(sha ?? "");
+  if (!/^[0-9a-f]{7,40}$/.test(v)) return "unrecorded";
+  const h = historyState();
+  if (!h.gitUsable || !HEAD_SHA) return "unverifiable";
+  if (v === HEAD_SHA || (v.length < 40 && HEAD_SHA.startsWith(v))) return "this-head";
+  const anc = spawnSync("git", ["-C", REPO_ROOT, "merge-base", "--is-ancestor", v, "HEAD"], { encoding: "utf8" });
+  if (anc.status === 0) return "ancestor";
+  const obj = spawnSync("git", ["-C", REPO_ROOT, "cat-file", "-e", v + "^{commit}"], { encoding: "utf8" });
+  return obj.status === 0 ? "divergent" : "unverifiable";
+}
+
+/** One honest clause per relation. Never a bare "unknown", which reads like a lookup bug (KB-02). */
+function headRelationClause(relation) {
+  if (relation === "this-head") return "the audited head itself";
+  if (relation === "ancestor") return "an ancestor of the audited head";
+  if (relation === "divergent") return "not reachable from the audited head - it measures a different line of work";
+  if (relation === "unverifiable") {
+    const h = historyState();
+    return `reachability unverifiable here (${h.shallow
+      ? `shallow checkout, ${h.commits} commit${h.commits === 1 ? "" : "s"} on disk`
+      : "no usable git history for this object"})`;
+  }
+  return "reachability not assessable";
+}
+
+/** The artefact-safe half of the provenance: the head the dump names, and how it was taken. */
+function dumpHeadTag(record) {
+  const sha = String(record?.gitHead ?? "");
+  if (!/^[0-9a-f]{7,40}$/.test(sha)) return "no gitHead recorded";
+  return `gitHead ${shortSha(sha)}, ${String(record?.mode ?? "mode unrecorded")}`;
+}
+
+const catalogueRuntime = catalogueSelected ? dumpRuntimeRecord(catalogueFile) : null;
+const probeRuntime = dumpRuntimeRecord(probesFile);
+const DUMP_HEAD_RELATION = headRelation(catalogueRuntime?.gitHead);
+const PROBE_HEAD_RELATION = headRelation(probeRuntime?.gitHead);
+/** Every dump-derived sentence carries this instead of a bare timestamp, so the head travels with it. */
+const dumpLabel = `${dumpStamp} dialogue dump (${dumpHeadTag(catalogueRuntime)})`;
+const probeStamp = String(probeRuntime?.startedAt ?? "unrecorded").slice(0, 19);
+console.log(`dump provenance: ${catalogueFile.dir}/catalogue-selected.json ${dumpHeadTag(catalogueRuntime)}, at ${dumpStamp}, ${headRelationClause(DUMP_HEAD_RELATION)}`);
+console.log(`dump provenance: ${probesFile.dir}/key-probes.json ${dumpHeadTag(probeRuntime)}, started ${probeStamp}, ${headRelationClause(PROBE_HEAD_RELATION)}`);
+
+/* KB-03 item 3, second half: the pair that started this unit is not in a stage directory. probeJson()
+   reads reach/reach.json and context/context-keys.json from a fixed path under either root, and the
+   context catalogue is what wrote "Unavailable - Resource leveling is not available in this workspace
+   yet" into the Spell Check row's actual cell and left it there for 25 days. So the same head question
+   has to be answered for them too, from the root that actually supplied the dump.
+
+   The heads are collected into one list, and a guard at the end of the run refuses disposition prose
+   that quotes a gitHead none of these dumps records. That is the difference between a provenance
+   comment and a control: a re-stage moves the heads, and without the guard the note quietly becomes the
+   next stale carry. */
+function fixedRuntimeRecord(dataFile) {
+  for (const root of STAGE_ROOTS) {
+    if (!existsSync(join(root, dataFile))) continue;
+    const hit = readJson(join(root, dirname(dataFile), "runtime.json"));
+    if (hit) return hit;
+  }
+  return null;
+}
+const reachRuntime = fixedRuntimeRecord("reach/reach.json");
+const ctxRuntime = fixedRuntimeRecord("context/context-keys.json");
+const cascadeRuntime = dumpRuntimeRecord(cascadesFile);
+console.log(`dump provenance: reach/reach.json ${dumpHeadTag(reachRuntime)}, ${headRelationClause(headRelation(reachRuntime?.gitHead))}`);
+console.log(`dump provenance: context/context-keys.json ${dumpHeadTag(ctxRuntime)}, ${headRelationClause(headRelation(ctxRuntime?.gitHead))}`);
+console.log(`dump provenance: ${cascadesFile.dir}/en-cascades.json ${dumpHeadTag(cascadeRuntime)}, ${headRelationClause(headRelation(cascadeRuntime?.gitHead))}`);
+const KNOWN_DUMP_HEADS = [catalogueRuntime?.gitHead, probeRuntime?.gitHead, reachRuntime?.gitHead,
+  ctxRuntime?.gitHead, cascadeRuntime?.gitHead].filter((v) => /^[0-9a-f]{7,40}$/.test(String(v)));
+
+/* Disposition prose also quotes heads that no dialogue dump carries - the print-letters leg, for
+   instance, says "measured on gitHead 089a315d3", which is the head a github-actions witness ran on.
+   Those are not free-floating either: register-run-claims.json is the committed record of every run
+   this ledger booked, and each entry names its head. So a quoted sha must appear in one of the two, and
+   the guard reads both files instead of trusting a note. */
+const CLAIMED_RUN_HEADS = (() => {
+  const acc = [];
+  const walk = (o) => {
+    if (Array.isArray(o)) { for (const v of o) walk(v); return; }
+    if (o && typeof o === "object") {
+      for (const [k, v] of Object.entries(o)) {
+        if ((k === "head_sha" || k === "gitHead") && typeof v === "string" && /^[0-9a-f]{7,40}$/.test(v)) acc.push(v);
+        else walk(v);
+      }
+    }
+  };
+  walk(readJson(join(HERE, "register-run-claims.json")) ?? {});
+  return [...new Set(acc)];
+})();
+const SOURCED_HEADS = [...new Set([...KNOWN_DUMP_HEADS, ...CLAIMED_RUN_HEADS])];
+/** A short sha is quotable in prose only if a dump this run read, or a booked CI run, records it. */
+const proseHeadKnown = (c) => SOURCED_HEADS.some((k) => k.startsWith(c));
+
 /* KB-03 item 2: which file is allowed to say a declared shortcut cannot be served.
 
    cubi-shortcut-catalogue.tsv is generated from DESKTOP_SHORTCUTS, so its `gating` column is a source
@@ -379,7 +513,7 @@ function availabilityConflict(id, row) {
     : src.state === "serviceable"
       ? `the scan gives it no gate (${SCAN_FILE}, ${SHELL}:${src.line})`
       : `the scan has no row for it (${SCAN_FILE})`;
-  return `CATALOGUE_SOURCE_DISAGREEMENT: the ${dumpStamp} dialogue dump said `
+  return `CATALOGUE_SOURCE_DISAGREEMENT: the ${dumpLabel} said `
     + `"${claim.slice(0, 80)}" while ${why}; the scan decides`;
 }
 
@@ -402,11 +536,11 @@ if (chordDrift.missing.length) {
   console.warn(`WARNING: cubi-shortcut-catalogue.tsv no longer matches DESKTOP_SHORTCUTS and is missing chords the running app declares (${chordDrift.missing.join(", ")}) - regenerate it with scan-shortcut-catalogue.mjs before trusting a KEY_NOT_BOUND verdict, then re-classify.`);
 }
 if (chordDrift.staleDump.length) {
-  console.warn(`WARNING: the ${dumpStamp} stage dump predates this head's DESKTOP_SHORTCUTS (${chordDrift.staleDump.join(", ")}) - the committed scan matches the source, so regenerating it cannot cure this; a KEY_NOT_BOUND or unavailable verdict that joins on those ids measures the dump, not this head.`);
+  console.warn(`WARNING: the ${dumpLabel} predates this head's DESKTOP_SHORTCUTS (${chordDrift.staleDump.join(", ")}) - the committed scan matches the source, so regenerating it cannot cure this; a KEY_NOT_BOUND or unavailable verdict that joins on those ids measures the dump, not this head.`);
 }
 if (chordDrift.retired.length) {
   const named = chordDrift.retired.map((x) => `${x} [last touched ${touchToken(x.split(" ")[0])}]`);
-  console.warn(`WARNING: the ${dumpStamp} stage dump declares ids this head no longer binds (${named.join(", ")}) - rows that join on them are measured against a command that is not in the shell; re-earn them the way CB-69 re-earned ENG-KEY-K046.`);
+  console.warn(`WARNING: the ${dumpLabel} declares ids this head no longer binds (${named.join(", ")}) - rows that join on them are measured against a command that is not in the shell; re-earn them the way CB-69 re-earned ENG-KEY-K046.`);
 }
 
 if (process.env.KEY_GUARD_CONTROL === "1") {
@@ -444,8 +578,17 @@ if (process.env.KEY_GUARD_CONTROL === "1") {
     ["chord_keyed_guard_would_have_missed_class_b", byKeys.has(norm("Shift+F9")) && current.retired.length === 1],
     ["window_and_bound_rows_produce_nothing", all.length === 2
       && !all.some((x) => x.startsWith("shortcut.window.")) && !all.some((x) => x.startsWith("shortcut.undo"))],
+    /* The claim is in the name: with a current scan the guard must not advise regenerating it. The two
+       non-zero counts this check used to require were a property of the stage-33 dialogue dump, not of
+       the guard - once KB-03 re-staged the dumps to stage44 the real pass has nothing left to report,
+       and a control still demanding one stale plus one retired row would fail the run for curing the
+       exact fault it was written against. The planted classes above keep proving the guard buckets
+       both shapes; what this half proves instead is the invariant whose absence let a 2026-12-02 dump
+       speak for a 2026-12-27 head: the committed dialogue dumps agree with the committed scan, so no
+       KEY_NOT_BOUND or unavailable verdict in the register can be the product of a stale join. */
     ["regenerate_advice_silent_on_a_current_scan", chordDrift.missing.length === 0
-      && chordDrift.staleDump.length === 1 && chordDrift.retired.length === 1],
+      && chordDrift.staleDump.length === 0 && chordDrift.retired.length === 0
+      && ctxCatalogue.length > 0],
     /* KB-03 item 2: one plant per availability predicate, plus the half where firing would be the bug.
        They read the committed scan, so a plant that empties because the scan drifted fails the run -
        the same rule the chord classes above follow. */
@@ -467,6 +610,42 @@ if (process.env.KEY_GUARD_CONTROL === "1") {
     ["id_absent_from_the_scan_names_the_scan", availabilityOf("shortcut.spell-check").state === "unlisted"
       && availabilityConflict("shortcut.spell-check", { unavailable: true, reason: "stale claim" })
         .includes("the scan has no row for it")],
+    /* KB-03 item 3: the recorded head is a constant of the committed dump, so it must travel into
+       every dump-derived sentence, and the classifier must never invent a relation it cannot see. */
+    ["recorded_head_travels_into_the_dump_sentence", dumpLabel.includes(dumpStamp)
+      && (!catalogueSelected || String(catalogueSelected.at || "").slice(0, 19) === dumpStamp)
+      && (catalogueRuntime?.gitHead
+        ? (dumpLabel.includes("gitHead " + shortSha(catalogueRuntime.gitHead)) && dumpLabel.includes("LOCAL_RUNTIME"))
+        : dumpLabel.includes("no gitHead recorded"))
+      && availabilityConflict("shortcut.leveling", { unavailable: true, reason: "Unavailable - no activities" })
+        .includes(dumpLabel)],
+    ["unrecorded_head_says_so_instead_of_borrowing_this_head", dumpHeadTag(null) === "no gitHead recorded"
+      && dumpHeadTag({ mode: "LOCAL_RUNTIME" }) === "no gitHead recorded"
+      && !dumpHeadTag(null).includes(shortSha(HEAD_SHA))
+      && dumpHeadTag({ gitHead: "203ea5cfa0d8037577c32d1bee1d18fd0651f650", mode: "LOCAL_RUNTIME" })
+        === "gitHead 203ea5cfa, LOCAL_RUNTIME"],
+    ["relation_classifier_never_guesses", headRelation("0000000000000000000000000000000000000000") === "unverifiable"
+      && headRelation("not-a-sha") === "unrecorded" && headRelation("") === "unrecorded"
+      && (!HEAD_SHA || headRelation(HEAD_SHA) === "this-head")
+      && headRelation(catalogueRuntime?.gitHead) === DUMP_HEAD_RELATION
+      && headRelationClause("divergent").includes("not reachable")
+      && headRelationClause("unverifiable").includes("unverifiable")],
+    ["relation_never_enters_an_artefact_sentence", !dumpLabel.includes("ancestor of")
+      && !dumpLabel.includes("unverifiable") && !dumpLabel.includes("not reachable")],
+    /* KB-03 item 3: a dump outside the stage layout is still a dump, so it reports a head here or the
+       run says it recorded none. Both fixed-path pairs are committed with runtime.json; the reader may
+       not quietly return null for them the way an absent stage directory would. */
+    ["fixed_path_dumps_report_their_heads", KNOWN_DUMP_HEADS.length >= 3
+      && dumpHeadTag(reachRuntime).startsWith("gitHead ") && dumpHeadTag(ctxRuntime).startsWith("gitHead ")
+      && dumpHeadTag(cascadeRuntime).startsWith("gitHead ")
+      && (reachRuntime?.gitHead !== HEAD_SHA || dumpHeadTag(reachRuntime).includes(shortSha(HEAD_SHA)))],
+    /* KB-03 item 3: the head guard is a function, not a wish. Both directions are proved here: a sha no
+       dump and no booked run carries is refused, and one the committed claims register carries is
+       accepted - which is what keeps HS-019's CI citation from being re-classified as a fabrication. */
+    ["prose_head_guard_refuses_an_unsourced_sha", CLAIMED_RUN_HEADS.length > 0
+      && proseHeadKnown("deadbeef1") === false && proseHeadKnown("0000000") === false
+      && proseHeadKnown(String(KNOWN_DUMP_HEADS[0]).slice(0, 9)) === true
+      && proseHeadKnown(CLAIMED_RUN_HEADS[0].slice(0, 9)) === true],
     ["gated_row_cite_names_the_gate_not_a_verdict",
       availabilityCite(availabilityOf("shortcut.leveling"), "conflict")
         .endsWith(", conditional) is why the dialogue dump cannot decide")
@@ -517,14 +696,22 @@ for (const r of oldMenuModel) {
   }
 }
 
-/* which Help command corresponds to which CUBI catalogue id (defended mapping only) */
+/* Which Help command corresponds to which CUBI catalogue id (defended mapping only).
+   KB-03 item 4 measured the holes this table leaves: an entry stays null until a chord is
+   re-measured on the current build, so a row can sit on a mapping that predates the shipped
+   command. "Online Help" was null while commit 9fd321013 had already bound Ctrl+Alt+F1 to
+   shortcut.online-help (shell.ts:2643) and routed it to help.online (shell.ts:3699, :4991),
+   and the stage44 direct-chord probe measured that chord opening the Help registry's Oracle
+   topic on the audited head. The null was therefore a missing join, not a divergence.
+   "Spell Check" and "Hint Help" stay null: shell.ts binds <F7> to nothing, and the Help menu
+   carries its own Local Help destination, so neither command has a counterpart to join to. */
 const HELP_TO_CUBI = {
   "New": "shortcut.new", "Open": "shortcut.open", "Close All": "shortcut.close-window", "Print": "shortcut.print",
   "Undo": "shortcut.undo", "Cut": "shortcut.cut", "Copy": "shortcut.copy", "Paste": "shortcut.paste",
   "Delete": "shortcut.delete", "Add": "shortcut.insert", "Find": "shortcut.find", "Select All": "shortcut.select-all",
   "Refresh Data": "shortcut.refresh", "Schedule": "shortcut.schedule", "Level Resources": "shortcut.leveling",
   "Commit Changes": "shortcut.commit", "Find Next": "shortcut.find-next", "Local Help": "shortcut.help",
-  "Replace": null, "Spell Check": null, "Hint Help": null, "Online Help": null,
+  "Replace": null, "Spell Check": null, "Hint Help": null, "Online Help": "shortcut.online-help",
 };
 
 const cascadeBySeq = new Map();
@@ -993,6 +1180,13 @@ const ROW_DISPOSITIONS = new Map([
     why: "The Administration menu carries Help's Security Profiles row, disabled with its reason, because the profile/privilege dialog is recorded Missing in the committed inventory. The audit does not fake the dialog to make the letter execute.",
     ask: "Schedule the security-profile dialog slice, then bind Alt+A, S.",
   }],
+  /* KB-03 measured, and did not launder: this row is graded on the menu-cascade dump (stage41,
+     gitHead 203ea5cfa, 2026-12-01), which predates 9fd321013. shell.ts:2256-2263 now ships Help's
+     Online Help row with accessKey "o" and command help.online, so "row on O: none" is a reading of
+     an older build rather than the current menu, and the decision text below is the pre-#2271 one.
+     Re-earning this row needs the cascade re-stage (KB-04), not an edit to its prose, because every
+     Alt+H letter on the hot-key half rests on the same dump. Its Ctrl+Alt+F1 twin (K136) is
+     different: the chord row was re-measured by stage44 on the audited head, so it is re-earned here. */
   ["K113", {
     status: "DOCUMENTED DIVERGENCE",
     code: "DIVERGENCE_BY_DECISION",
@@ -1018,32 +1212,34 @@ const ROW_DISPOSITIONS = new Map([
     cite: `${DISPOSITIONS.ledger113} - "Still PARTIAL, not hidden: ... no Hint Help toggle"`,
     why: "Same decision as K053: CUBI ships no hint-help pick mode, so Alt+F1 stays on the shortcut catalogue and Ctrl+F1 on Local Help.",
   }],
-  /* CB-18 decided both F9-family rows, so they are recorded here rather than left to a
-     join against the stage-2 catalogue snapshot. That snapshot
-     (docs/workspace/evidence/v26-keyboard-parity-2026-12-01/cubi-shortcut-catalogue.tsv)
-     still describes the pre-CB-18 shell - it lists shortcut.schedule-options on Shift+F9,
-     shortcut.leveling on F7 and line numbers roughly 370 rows early - so a plain re-join
-     would report K133 as CHORD_CLAIMED_NO_COMMAND and K130 as KEY_NOT_BOUND against a
-     source table that no longer exists. Regenerating it (scan-shortcut-catalogue.mjs)
-     re-baselines all 136 rows against stage-2 probes taken on a different build, which is
-     a separate matrix re-audit, not part of this row; --check reports 26 differing rows against
-     this shell (shortcut.new source line 1672 vs catalogue line 1291, and shortcut.leveling
-     Shift+F9 here vs shortcut.schedule-options Shift+F9 there). */
+  /* CB-18 decided both F9-family rows, and until KB-03 they were recorded here rather than left to a
+     join against the catalogue snapshot, because that snapshot described the pre-CB-18 shell: it listed
+     shortcut.schedule-options on Shift+F9 and shortcut.leveling on F7, with source line numbers roughly
+     370 rows early. A plain re-join then reported K133 as CHORD_CLAIMED_NO_COMMAND and K130 as
+     KEY_NOT_BOUND against a source table that no longer existed.
+
+     That gap is now closed on both halves, which is what this unit was for. The scan is regenerated
+     against the shipped shell (scan-shortcut-catalogue.mjs --check green over 27 rows, shortcut.leveling
+     on Shift+F9 at shell.ts:2627, no schedule-options row), and the dialogue dumps are re-staged as
+     stage44 on gitHead 45d2c2b05, so the 136 rows join the F9 family against the current binding. The
+     remaining stale family is the reach/context pair (gitHead 535a915ab, 2026-12-01) and the menu-cascade
+     evidence (stage41, gitHead 203ea5cfa), both of which predate 9fd321013: item 3 makes the run name the
+     head each dump was taken on, so a stale family is visible in the artefact instead of being carried
+     silently in prose, and the cascade re-stage itself is KB-04. */
   ["K130", {
     status: "BLOCKED",
     code: "BLOCKED_MISSING_SURFACE",
     cite: `Help v26 pages.txt:2092 (Alt-E, S Spell Check), 2251 (<F7> Spell Check), 3045 (Edit Toolbar: "Starts the spelling checker", window column All), 4853-4856 (command table: F7, Edit > Spell Check, "All except Tracking") + ${DISPOSITIONS.inventory} + commit 0186e7a25 (CB-18) deletes the F7 row`,
-    why: "Help's Spell Check starts a spelling checker over the visible data. CUBI ships no spelling surface at all: the workspace inputs are rendered spellcheck=\"false\", and no word list or dictionary asset exists anywhere in the tree, so there is nothing for <F7> to start. CB-18 deliberately leaves <F7> unbound because Help owns it for Spell Check, so the key is no longer answered by the leveling row the stage-2 catalogue recorded. The stage-2 measurement (keydown reaches the page, the shell consumes nothing, no visible effect) still describes the runtime, and apps/web/e2e/k130-k134-read-only-probe.mjs re-measures it on demand.",
+    why: "Help's Spell Check starts a spelling checker over the visible data. CUBI ships no spelling surface at all: the workspace inputs are rendered spellcheck=\"false\", and no word list or dictionary asset exists anywhere in the tree, so there is nothing for <F7> to start. CB-18 deliberately leaves <F7> unbound because Help owns it for Spell Check, so the key is no longer answered by the leveling row that stale snapshot recorded. The reach leg (keydown reaches the page, the shell consumes nothing) is still the only reading of that question, and the run now says it came from gitHead 535a915ab. The direct-chord leg is measured on this head instead of carried: the stage44 probe (gitHead 45d2c2b05) pressed <F7> over a selected activity row and recorded its only delta as dom-structure:15257->15290, with no dialog, no api write and no new tab, which this harness grades as a re-render rather than an execution. So <F7> starts nothing on this build too - but the row says so from a measurement of this head, and it no longer borrows leveling's unavailability sentence, which is the text the stage-33 dump had pasted into its actual cell. apps/web/e2e/k130-k134-read-only-probe.mjs re-measures both legs on demand.",
     ask: "Closing this row needs a spelling source, which is a dependency decision (vendor a word list) or a documented divergence that defers to the browser's own spellchecker in a web build. Until one is taken, <F7> stays unbound rather than wired to a decorative dialog.",
-    basis: "PROBED (this chord, stage-2 reach/context probes; unchanged by CB-18, which only removes the stale catalogue row; k130-k134-read-only-probe.mjs re-run pending in the RAM-gated witness sitting)",
+    basis: "PROBED (this chord twice over, with the head of each leg named: the reach and context dumps on gitHead 535a915ab, and the stage44 direct-chord probe on gitHead 45d2c2b05 - LOCAL_RUNTIME, started 2026-12-27T00:54:42Z, one of 22 rows - whose only <F7> delta is dom-structure:15257->15290 with no api write. The pre-CB-18 stage-2 reading is superseded; k130-k134-read-only-probe.mjs re-measures it on demand)",
   }],
   ["K133", {
     status: "VERIFIED",
     code: "RESOLVED_BY_CB18",
     cite: `${DISPOSITIONS.inventory} row 57 "Level Resources" - Implemented (CB-16); apps/web/e2e/level-resources-v26.mjs scenario S5`,
     why: "CB-18 moved the documented chord from CUBI's invented shortcut.schedule-options to shortcut.leveling -> dialog.level-resources, the dialog CB-16 shipped, so pressing Help's <Shift>+<F9> now raises the Level Resources dialog and reaches its catalogue read.",
-    ask: "None for this row. Separate gap: the stage-2 cubi-shortcut-catalogue.tsv is stale against the current shell, so the matrix needs a full re-baseline (regenerate + re-probe), not a row edit.",
-    basis: "PROBED (this chord, apps/web/e2e/level-resources-v26.mjs scenario S5; the chord ships in 0186e7a25)",
+    note: "CB-18 moved Help's <Shift>+<F9> off CUBI's invented shortcut.schedule-options onto shortcut.leveling -> dialog.level-resources, the dialog CB-16 shipped. The premise that blocked the row was CUBI's own catalogue, not a missing Help reference: the leveling row sat on <F7> marked \"not available yet\" and workspace-dialog-inventory.md row 57 still read \"Missing\". Help v26 (Using Shortcut Keys, PDF p.46 / printed p.17) lists exactly three chords - <F9> Schedule, <Shift>+<F9> Level Resources, <Shift>+<F12> Disable Auto-Reorganization - and gives Schedule options no key at all (docs/reference/help/engineering-v26/pages.txt:2261-2263, corroborated by the Tools toolbar row at :5743), which is why Schedule options keeps its Project menu row (shell.ts:2004) and the schedule window's Options toolbar button (shell.ts:2366) while <F7> stays unclaimed for Help's Spell Check. The leveling row stays gated by caps.hasActivities (shell.ts:2066), which the scan declares conditional, so a grey row in a dialogue dump cannot decide it. Measured twice over: apps/web/e2e/level-resources-v26.mjs scenario S5 on the preview built from c09ad9f27 (GET /p6/level-resources requests 4 -> 5), and the stage44 direct-chord probe on gitHead 45d2c2b05, whose witness is activation dialog + focus-into-control:input[number] with effect EXECUTED_DIALOG, dialogs [] -> [level-resources], shell preventDefault=true and no api write. KB-03 also delivered the re-baseline gap CB-18 parked here: the committed cubi-shortcut-catalogue.tsv is regenerated against this shell (27 rows, scan-shortcut-catalogue.mjs --check green) and the dialogue dumps are re-staged as stage44 on gitHead 45d2c2b05, so the row joins Help's chord to the binding that ships instead of to the pre-CB-18 snapshot.",
   }],
   ["K134", {
     status: "VERIFIED",
@@ -1051,13 +1247,13 @@ const ROW_DISPOSITIONS = new Map([
     cite: `Help v26 engineering pages.txt:2263 (<Shift> + <F12> Disable Auto-Reorganization), :24321 (the Tools menu row), :24323 and :5823-5841 (the Tools toolbar button), :24291-24295 (the switch is per view and returns when the project closes) + apps/web/src/workspace-desktop-shell.ts entry shortcut.auto-reorg + apps/web/src/workspace-auto-reorg.ts`,
     why: "The row stayed BLOCKED while there was no automatic reorganization to disable. TOOLS-002 shipped it: the renderer orders rows through applyAutoReorg at the three organize sites (apps/web/src/workspace-view.ts schedule and Projects-register sites and main.ts visibleActivityIds), tools.auto-reorg flips the active window only, and Help's always-reorganize actions release the held order. The chord is now bound to that command instead of being reserved empty.",
     ask: "None for the chord: it is measured in the shipped shell harness, in renderMainWorkspace's painted table, and against a live full-stack preview where the key is pressed over CDP and the painted row index is read back. Remaining owner-side item: the same probe against the deployed app still needs the test account.",
-    basis: "PROBED (live preview chord press: apps/web/e2e/auto-reorg-v26.mjs run 9 on 06a059e97, 7 scenarios / 7 pass, 0 console errors, 0 exceptions, 0 API failures, 2 activity POSTs, the created row held at painted 15 of 16 where the Activity Name criteria put it at 1 and reorganized back to 0 and 1 by a filter; plus apps/web/src/workspace-auto-reorg-shell.test.ts and workspace-auto-reorg.test.ts)",
+    basis: "PROBED (live preview chord press: apps/web/e2e/auto-reorg-v26.mjs run 9 on 06a059e97, 7 scenarios / 7 pass, 0 console errors, 0 exceptions, 0 API failures, 2 activity POSTs, the created row held at painted 15 of 16 where the Activity Name criteria put it at 1 and reorganized back to 0 and 1 by a filter; plus apps/web/src/workspace-auto-reorg-shell.test.ts and workspace-auto-reorg.test.ts; the stage44 direct-chord probe on gitHead 45d2c2b05 sees the same press only as STATE_CHANGED_UNATTRIBUTED with 0 api writes, which is why the verdict rests on the leg that reads the painted row index rather than on the dialogue dump; run 9's report stays out of the tree per the owner's 2026-12-18 directive, so the harness at apps/web/e2e/auto-reorg-v26.mjs is what a reader re-runs)",
   }],
   ["K136", {
-    status: "DOCUMENTED DIVERGENCE",
-    code: "DIVERGENCE_BY_DECISION",
-    cite: `${DISPOSITIONS.helpMenu} (one documentation row, one destination)`,
-    why: "Ctrl+Alt+F1 would open Oracle's site; CUBI's Help surface is the product's own documentation page, which Local Help reaches.",
+    status: "VERIFIED",
+    code: "RESOLVED_BY_2271",
+    cite: `${DISPOSITIONS.reasons} entry onlineHelpDisabled (:947) + apps/web/src/workspace-desktop-shell.ts:2256-2263 (the Help menu's Online Help row, its shortcut and its preference gate), :1239 (its access key "o"), :2643 (shortcut.online-help), :3632 (openOnlineHelp), :3699 and :4991 (both routes reach it), apps/web/src/help-registry.generated.ts (the per-topic vendor URLs), commit 9fd321013 (#2271); pinned by apps/web/src/workspace-desktop-shell.test.ts:1959-1969, which asserts the row's accessKey "o", its command help.online, its shortcut Ctrl+Alt+F1 and the F1 chord table`,
+    note: "Help's Online Help row is documented as leaving the product for the vendor's site, with the URL held in Admin Preferences (engineering ch.12 printed p.8 of 49, ch.14 printed p.108), and ADM-004b wired precisely that: a stored URL launches and a blank URL disables the row with its stated reason. The stage44 direct-chord probe on gitHead 45d2c2b05 measured the press opening the Oracle topic page for the active window (new-tab:https://docs.oracle.com/cd/G48902_01/client_help/en_US/schedulingprojects.htm, opens 1 -> 2) beside the /documentation/ tab the Ctrl+F1 row had just opened (new-tab:/documentation/, opens 0 -> 1), so CUBI ships both destinations rather than one. The claim this row carried before KB-03 - that CUBI's Help surface is the product's own documentation page only - described the menu that 9fd321013 superseded, and the join that kept it in place was HELP_TO_CUBI leaving \"Online Help\" null.",
   }],
 ]);
 
@@ -1732,6 +1928,8 @@ const md = [
   "",
   `Evidence stage: \`${cascadesFile.dir}\` (probe-v2.mjs with the selection precondition, native-dialog handling and the three-key nested probe).`,
   "",
+  `Dump provenance (KB-03): dialogue catalogue \`${catalogueFile.dir}/catalogue-selected.json\` at ${dumpStamp}, ${dumpHeadTag(catalogueRuntime)}; key probes \`${probesFile.dir}/key-probes.json\` started ${probeStamp}, ${dumpHeadTag(probeRuntime)}; menu cascades \`${cascadesFile.dir}/en-cascades.json\` (${dumpHeadTag(cascadeRuntime)}); reach probe \`reach/reach.json\` ${dumpHeadTag(reachRuntime)}; context re-tests \`context/context-keys.json\` ${dumpHeadTag(ctxRuntime)}. Whether those heads are reachable from the audited head is a property of the checkout, so the run prints it (\`CHECK NOTE dump_head\`) rather than freezing it here - 24 of the 26 committed dump directories that record a head are unreachable from main only because a squash-merge lands the content under a new sha.`,
+  "",
   ...NOTES_BLOCK,
   `Status tally: ${Object.entries(tally).map(([k, v]) => `${k} = ${v}`).join(", ")}`,
   "",
@@ -1779,7 +1977,24 @@ console.log("status:", JSON.stringify(tally, null, 1));
 console.log("divergence:", JSON.stringify(div, null, 1));
 console.log(`coverage: menus ${runtimeMenus.length}, menu items ${runtimeItems.length}, cascades ${cascadeBySeq.size}, reach ${reachDirect.length}, context ${ctxKeys.length + ctxGrid.length}, search rows ${searchRows.length}, runtime catalogue rows ${ctxCatalogue.length}`);
 
+/* KB-03 item 3: the guard behind the provenance block. Every short sha that ROW_DISPOSITIONS prose
+   attributes to "gitHead" must be a head one of the dumps this run read actually records, otherwise a
+   re-stage would turn the decision note into exactly the kind of unlabelled carry this unit removed.
+   Graded against --check because a warning nobody reads is how the stage-33 sentence survived. */
+const PROSE_HEAD_CLAIMS = [...new Set([...[...ROW_DISPOSITIONS.values()]
+  .map((d) => [d.basis, d.why, d.ask, d.note, d.cite].filter(Boolean).join(" "))
+  .join(" ").matchAll(/gitHead ([0-9a-f]{7,40})/g)].map((m) => m[1]))];
+const PROSE_HEAD_UNKNOWN = PROSE_HEAD_CLAIMS.filter((c) => !proseHeadKnown(c));
+if (PROSE_HEAD_UNKNOWN.length) {
+  DRIFT.push(`disposition prose quotes gitHead ${PROSE_HEAD_UNKNOWN.join(", ")}, which neither a dump this run read `
+    + `(heads: ${KNOWN_DUMP_HEADS.map(shortSha).join(", ")}) nor a booked CI run in register-run-claims.json records `
+    + "- re-measure the prose, re-stage the dump, or book the run");
+}
+
 if (CHECK) {
+  console.log(`CHECK NOTE prose_heads quoted=${PROSE_HEAD_CLAIMS.length} unknown=${PROSE_HEAD_UNKNOWN.length} from_dumps=${[...new Set(KNOWN_DUMP_HEADS.map(shortSha))].join(",")} from_ci_runs=${CLAIMED_RUN_HEADS.length}`);
+  /* A property of this checkout, so it is reported and not written into the register. */
+  console.log(`CHECK NOTE dump_head catalogue=${shortSha(catalogueRuntime?.gitHead) || "unrecorded"}:${DUMP_HEAD_RELATION} probes=${shortSha(probeRuntime?.gitHead) || "unrecorded"}:${PROBE_HEAD_RELATION} audited=${shortSha(HEAD_SHA) || "no-git"}`);
   for (const e of EOL_ONLY) console.log("CHECK NOTE eol_only " + e);
   if (DRIFT.length) {
     console.log("CHECK DRIFT " + DRIFT.length + " committed artefact(s) disagree with the generator:");

@@ -705,7 +705,7 @@ async function runAiWorkbenchJourney(page, baseUrl) {
   })()`);
   await page.waitForSelector('[data-risk="R-AIW-1"]', "stored risk row after the write", 30000);
   const written = await page.evaluate(`(() => ({
-    row: document.querySelector('[data-risk="R-AIW-1"]')?.textContent?.replace(/\s+/g, " ").trim() ?? null,
+    row: document.querySelector('[data-risk="R-AIW-1"]')?.textContent?.replace(/\\s+/g, " ").trim() ?? null,
     matrix_marks: document.querySelectorAll(".aiw-matrix-cell.has-risks").length,
     marked_count: Array.from(document.querySelectorAll(".aiw-matrix-cell.has-risks"))
       .map((cell) => cell.querySelector("strong")?.textContent?.trim())

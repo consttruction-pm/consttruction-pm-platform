@@ -2631,6 +2631,329 @@ of the repair, not as its attestation. The parity gap on the four counts is repo
 unit closed the harness's half of row 101b's finding and left the Help's half exactly where row
 101b left it.
 
+### D-730 — PUB-001e: the citations in shipped source get their own gate, and the tree's wrong numbers go with it
+
+D-728 closed by naming what it left behind rather than by claiming it: «HS-018's gate resolves the register's
+citations against the tree, and nothing yet does that for the ones in `src/`, which is why this drift survived
+PUB-001's landing. Booked as PUB-001e.» This unit pays that debt with a gate, not with a cleaner comment.
+
+`docs/qa/tools/v26-help-parity-audit/src-citation-coverage.mjs` walks `src/`, takes every carrier that holds a
+`pages.txt:` line citation — a docstring, a `#` run, or a citation shipped as a string constant, the third shape
+being `HELP_VENDOR_CITATION = "docs/reference/help/engineering-v26/pages.txt:40240-40241"` — and resolves each
+citation the way the corpus is actually numbered. The numbering is the whole difficulty, and it is measured rather
+than assumed: `docs/reference/help/engineering-v26/pages.txt` splits into 43090 lines on LF and 43904 on
+`splitlines()`, a difference of 814 form-feed characters. Every shipped citation was written against one of those
+two counts, so a gate that picks the other one is not strict, it is simply wrong. On the tree this lands the scan
+measures 38 files, 64 carriers, 140 citations, 83 anchored to a printed-page claim or a Help quotation and 57 not,
+and the gate is GREEN only when every anchored citation resolves and the unanchored 57 are exactly the pinned
+multiset in `src-citation-anchors.json`.
+
+Four carriers failed before that green, and each one is a defect in shipped text rather than in the corpus:
+
+- `ai_action_decision_tools.py` cited `(:584)` and `(:617)` for two facts about the approval verbs and the status
+  they write. Those are line numbers of `enterprise_workbench_http.py`; aimed at Help, `:584` is a line containing
+  only a carriage return and `:617` is "Assign an issue to an activity", a step of the issue procedure. Both now
+  name their file: `(enterprise_workbench_http.py:584)`, `(enterprise_workbench_http.py:617)`.
+- `http/project_lifecycle_routes.py` cited `pages.txt:16700-16701` for the step it quotes as "Choose Tools, Issue
+  Navigator". Measured on LF, `:16700` and `:16701` are the two empty lines *under* that step; the step is `:16699`.
+  A citation that lands on empty lines is the exact failure class the LF/form-feed split manufactures, and it is
+  what `cite-lands-on-a-blank-line` exists to refuse.
+- `project_schedule_settings_repository.py` said the Calculations-tab passage is printed p.13 of 79 at
+  `pages.txt:39727-39736`. The block containing `:39727` runs from the footer "Page 13 of 79" at `:39693` to the
+  footer "Page 14 of 79" at `:39748`, so the sentence — "Link Planned or Budget and At Completion for not started
+  activities" — is on printed page 14, and the claim now says 14.
+- `project_website.py` wrote "the Graphics step (`:22839`) and the Reports step (`:22841`) of printed p.3 of 5".
+  A page claim resolves against its nearest citation, so `:22841` was verifiable and `:22839` carried a claim no
+  rule could check. The carrier means both steps to hold the page, and the corpus foots the block that way —
+  "Page 3 of 5" at `:22887` over `:22833-:22887` — so the text now says `(:22839, printed p.3 of 5)` and
+  `(:22841, printed p.3 of 5)`. This is the repair D-728 describes as the difference between a note and a claim.
+
+Two scanner blind spots and one design flaw came out of the same runs, and they are recorded because a gate that
+silently under-reads is worse than no gate: a fenced code block inside a docstring ended the carrier search, so a
+citation written after the sample was never judged, and citations written as constants were not carriers at all.
+Both are fixed, and `tests/test_src_citation_coverage.py` judges a module whose Help numbers are constants,
+demanding `cite-lands-on-a-blank-line` and `cite-out-of-range` when they are aimed wrong. The ratchet's first shape
+pinned a carrier's *address*, which meant an unrelated commit one line above a carrier reported a growth and a
+shrink for a citation nobody touched; ids are citation identities compared as multisets now, which also keeps a
+citation legitimately named twice — three files do that today — from collapsing into one pin.
+
+**Where the Help is silent, with the inference named (rule 3).** The Help has nothing to say about how our own
+comments cite it, so the inference is the gate's: a citation is a claim about a line, and a claim that cannot be
+resolved is a defect even when its prose is right. The 57 unanchored citations are therefore *pinned and reported*,
+not judged — anchoring them is each future carrier's job, and the ratchet makes skipping that job visible.
+
+**What does not move.** No matrix row changes: row 129 stays `WIRED_WRITE` for D-728's reasons — the per-element
+scheme customizer (PUB-001d), the publish-directory divergence D-706, and the browser leg — and this unit touches
+none of them. No witness is booked: every number above is a measurement CI re-runs against the tree, and the 17
+legs are assertions with named findings, not an absence of failure.
+
+---
+
+### D-733 — HS-029: Help v26 is silent on how a witness waits for a paint, so every wait in these two harnesses carries an explicit budget and records its cost
+
+**The question.** `layout-selector-v26` and `progress-history-v26` are booked VERIFIED
+`15+0-15` and `8+0-8` against run **51867366648**, and both were green on the runner again on the
+unmodified `5f254473c` (runs **52024837400** and **52024847097**). On this workstation the same two
+harnesses, byte-identical to that commit, each failed twice in the same scenario: layout at 03 with
+`WAIT_TIMEOUT: layout catalogue` 26 s after the wait began (elapsed 102.8 s and 167.3 s), progress at
+07 with `ASSERTION_FAILED: activity row A140 is missing` (156.7 s and 159.1 s). The unit opened on a
+premise of run-to-run non-determinism and the untouched instrument did not show it: identical bytes
+agreed with themselves and disagreed with the runner. The variance was real, but it lived one edit later
+- the first repaired state, run twice on one worktree, split across scenarios - so the premise was
+narrowed to what the pairs actually proved: a harness that samples between paints cannot tell a slow
+paint from an absent one, and it says nothing at all about which. That narrowed claim, not the original,
+is what decided the repair.
+
+**What Help says.** Nothing about waiting. Measured over
+`docs/reference/help/engineering-v26/pages.txt` (43,090 lines): `layout menu` 0 mentions,
+`stored layout` 0, `progress history` 0, against `Save As` 15 and `out-of-sequence` 9. Ch. 7 documents
+the layout surface at printed pp. 324, 328 and 329 and Ch. 2 the Layout Toolbar at p. 92; no page says
+how long a menu may take to fill, and none describes a progress-history panel's paint order at all. The
+register rule stated at the top of this file therefore governs: say the Help is silent, name the
+inference, continue.
+
+**The inference, and why it is not a verdict.** A budget is the harness's own tolerance for a host, and
+an assertion is the product's promise. Only the second one belongs to Help. So the repair moved the
+first and left the second byte-for-byte alone: `readProgress` now takes the row count its caller is
+about to assert, so the wait cannot pass on an empty tree; `selectActivity` waits for its row instead
+of sampling after a fixed sleep; the layout menu gets one bounded re-press, because a reload rebuilds
+the bar and a press can land before its delegated listener exists; and the scenario tails wait for the
+product's own closed state instead of `sleep(300)`, because a close that lands after the next press is
+what made a catalogue wait unfillable. Each of those costs is written into the artifact, on the rule row
+101c established: a red that names a recorded number is bookable, a bare `WAIT_TIMEOUT` is not.
+
+**The measurement, round by round.** Every number below came from a run, not from a reasoning step.
+
+| instrument state | local identical-byte pair | witness on the runner |
+| --- | --- | --- |
+| `5f254473c` (both) | layout 2/2 red at 03, progress 2/2 red at 07 | green twice: 52024837400, 52024847097 |
+| + budgets, records, count-aware read (`931be8615`) | progress 8/8 then 8/8; layout red at 03 (65 s) then red at 14 (61 s) | run 52027395602: layout `15/15`, progress `8/8` |
+| + catalogue timeout diagnosis (`03982462e`) | layout 15/15 then red at 05 (`60045 ms`, 0 options, `menuHidden=true`) | run 52030448587: layout `15/15`, progress `8/8` |
+| + settled menu close (`9df6dff65`) | layout `15/15` then `15/15` - the first clean identical-byte pair this host has produced for this harness | run 52031449466: layout `15/15`, progress `8/8` |
+
+Where the non-determinism actually appeared was the next state. The round-1 worktree, run twice before
+it was committed as `931be8615`, put progress red at 07 with `ASSERTION_FAILED: fa history 0` (elapsed
+121.2 s) and red at 03 with `ASSERTION_FAILED: events ` (elapsed 94.6 s) - two different scenarios and
+two different messages on one set of bytes - and the committed head then went `8/8` and `8/8`. Same
+instrument, three outcomes: the repairs removed the sampling that hid which paint was missing, and what
+was left was a host that paints at its own speed. Every later local pair in this entry is quoted with
+its scenario number for that reason.
+
+The third row is the one that decided the last repair. The failing record said `options=0,
+menuHidden=true, menuInDom=true` and no options within a further 30000 ms: the menu was not slow, it
+was shut, and the harness had shut it itself with an un-awaited closing click in the previous scenario.
+The runner's own numbers put the same waits at 0-2 ms, and this workstation - 85-91 % memory load,
+0.68-1.17 GB free - put the progress row paint at 8139 ms where the next rep took 108 ms.
+
+**What this unit does not claim.** It does not claim this workstation can carry these two harnesses. The
+final head did go `15/15` then `15/15` locally, but a pair that is clean on one loaded host is not a
+witness for another, so the attestation stays on the runner, and the rows in
+`docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv` keep their existing cite because their tallies are
+unchanged (`15+0-15`, `8+0-8`), not because a newer run was overlooked - the newer runs are named here
+and in the delivery doc instead of churning a row that already reads true. It does not claim the product
+got faster, and it does not weaken one assertion: `apps/web/e2e/harness-selectors.test.mjs` now pins 39
+needles over the two harnesses (31 required, 8 forbidden) with 11
+plants that each have to bite, so a future edit that drops a budget, a record or a count cannot pass
+this file quietly.
+
+**Landing.** Squash-merged into `main` as **e3f4076b0393** (PR **#2864**, single parent
+**45d2c2b05abd**, the tip main had reached when the rollup went green; this line cut its branch at
+**5f254473cdda**, so main itself moved 23 paths underneath this unit). `D:/Temp/row101d/land-proof-2864.py`
+reads the landing and returns **ALL PASS (0 fails)**, on: `parents = 1` and that parent equal to main's tip; the
+squash touching exactly the five booked paths and no other line's file; the three instrument blobs
+byte-identical between the certified head and the landing head (`layout-selector-v26.mjs`
+`ebf5113dc6`, `progress-history-v26.mjs` `b49d898f52`, `harness-selectors.test.mjs` `977f576449`), as is
+the delivery doc (`3b25147c6c`); the register as the only non-equal blob because main had appended its
+own rows to it, which is proved innocent three ways - the whole `### D-730` block is byte-equal to the
+certified one (66 lines), the count composes, `2710 = 2641 + 69` there and `12087 = 12010 + 77` in the
+delivery doc, and all 16 lines main had added to the register are still present; the whole-tree diff
+`certified..landing` equal to exactly main's own 23 moved paths; the marker scan finding no unfilled
+booking token and the line regime CR-free in the blob as this repo stores markdown, the last two with
+planted-marker and planted-CR controls that both bite.
+
+**The certificate had to be retaken, and why.** `apps/web/e2e/preview-e2e.mjs` - imported by both
+harnesses, so inside their boot read set - is one of main's 23 moves. Instrument-blob identity on this
+unit's own three files therefore does not carry the `9df6dff65` witness across the merge; the two
+harnesses were re-dispatched against the landing sha on the throwaway ref `line4/land-confirm-2864`, run
+**52036694496**, which reads `verdict=GREEN status=passed scenarios=15 pass=15 fail=0` for layout-selector-v26 and `scenarios=8 pass=8 fail=0` for progress-history-v26 with `gitHead=testedCodeSha=e3f4076b0393`. Locally, the pin suite on
+the merged tree (`node --test apps/web/e2e/harness-selectors.test.mjs`) reports
+**66 tests, 66 pass, 0 fail**. The `docs/workspace/evidence/{layout-selector-v26,progress-history-v26}-2026-12-27`
+screenshot trees this unit's local pairs produced and the `D:/Temp/row101d` scratch were then removed,
+and the merged branch deleted from the remote; the durable pointers are the run ids booked above, not a
+committed artifact.
+
+**Renumbered, and why.** This row landed in **#2864** as `D-730`, and main later put line 3's own
+row under the same number, so `c709e45a1b73` carried two `### D-730` headings at register lines
+2634 and 2692. The pair is still there on `0ff667ab96ec`, on those same two lines, so a citation by
+number does not resolve. The other row is line 3's `PUB-001e` booking, cited from its own
+`docs/workspace/evidence/line3-pub001e-src-cites-2026-12-27/witness.md:4`; this line does not
+rewrite another line's booking, so this row yields the number.
+
+**Why D-733, not the number this row vacates.** `D-731` is not free: **#2850** registers `ADM-004p`
+as `### D-731` and cites that number on 38 added lines across 18 files, 17 of them outside the
+register and 13 under `src/`, `apps/` or `tests/` - `p6_code_api.py`, `privilege_gates.py`,
+`workspace-code-dictionary.ts`, `test_adm004p_global_codes_wire.py` among them - with its reasons
+numbered `D-731 1` to `D-731 5`. A second row on that number would break another line's shipped
+citations, not just a heading. Line 3 saw the same race and wrote it down: its `D-732` row says it
+yielded `D-731` to this PR *and* to **#2850** at once, which leaves the collision open between two
+other lines instead of solving it. Census on this merge base: main carries 62 `### D-` headings, 61
+distinct, spanning D-401 to D-732 with `D-730` the only duplicate; `git grep D-733` over
+`origin/main` returns nothing; and of the five other recent open PRs (#2869, #2866, #2862, #2850,
+#2783) only **#2850** touches this register and none of them mentions `D-733`. This row therefore
+takes **D-733**, the next number above every claim in flight.
+
+Only this heading and this line's own citation move. `git grep -n D-730` over `origin/main` returns
+six lines - the two headings, the inline marker at register line 2767 inside this row's Landing
+paragraph, `PRODUCTION_VERCEL.md:12017`, line 3's `D-732` note at register line 2833, and line 3's
+own evidence file - so the delivery-doc citation is the only pointer that travels with the number,
+and the `### D-730` phrase at 2767 stays as written because it names the heading the landing proof
+byte-compared rather than the row this number now carries. `git grep` over `tests/`, `tools/` and
+`.github/` for the `### D-` heading shape returns nothing: no gate enforces decision-number
+uniqueness, which is how three lines reached one free number twice in a day. That hole is recorded
+here as an open finding for the next unit, not plugged by a docs-only commit. The blank line
+**#2864**'s booking had eaten in front of the `---` divider - a `---` under a text line renders as
+a level-two heading, not a rule - is blank again on `0ff667ab96ec`, restored by line 3's own
+append, so this commit carries no seam change and touches no other line's bytes.
+
+### D-732 — PWRC-20: the legend witness now reports the read that produced its own value
+
+PWRC-19 said the next artifact would have to describe the red instead of the red being argued about. Run
+52028346353, dispatched on the landed `3a6c6ae13`, is that artifact, and it is the third identical failure —
+51898904977 on `b68d3eb0d`, 51929978959 on `e04129086`, this one on `3a6c6ae13`, each `passed 0 / failed 1` at
+`project-website-v26.mjs:407` through `assertLegend` `:271`. Its payload is measured: `groups: 1`,
+`legendOuter: "<legend>Graphics</legend>"`, `legendNodes: ["3:\"Graphics\""]`,
+`legends: ["General","Topics","Graphics","Reports"]`, and for the served `main.bundle.js` — 6721388 bytes, status
+200 — `graphicsPlural: 10` against `graphicSingular: 0`. The `preview-server.log` figure of `200 1367816` for the
+same URL is the compressed length the handler logs (`src/construction_pm/preview/server.py:494-512`), ratio 4.91,
+so the probe and the page read the same bytes.
+
+That settles one question and forces another. The panel's only producer is
+`apps/web/src/workspace-project-website.ts:388`, `<legend>${esc(say(locale, "Graphics", "نمودارها"))}</legend>`,
+pinned in `workspace-project-website.test.ts:658`; and `grep -P "Graphic(?!s)"` over the tree, excluding the Help
+corpus, returns this harness's own regex and two copies of the brand SVG — `src/` returns nothing. So D-728's tail
+claim that «the value comes from the served page rather than from a string anyone wrote» is withdrawn rather than
+repeated: at diagnosis time the page holds the plural and the bundle holds no singular. What is left unmeasured is
+the distance between the settled read and the value that read returned — and three dispatches failing at one
+assertion in one first scenario is not the shape of a race, which misses on some runs.
+
+PWRC-20 therefore instruments the read instead of the page, and softens nothing. `dialogState` now answers with
+`legendHtml`, the legend's own `outerHTML` taken in the same `evaluate` as its text, for both groups;
+`settledDialogState` keeps every read its rule made as `state.trace` (elapsed offset, legend, legend markup);
+`assertLegend` prints the observed value, the same-read markup, the whole timeline, and the diagnosis, so the next
+artifact chooses between three causes without a fourth dispatch — product paints it, the read shortens it, or
+`settledDialogState` is not a settle rule and every booking that leaned on it is suspect. Scenario 01 books
+`legendReads` in its pass details, so a green run keeps the proof rather than losing it. The comparison is still
+`observed === expected`, the expectation is still `"Graphics"`, and the mismatch is still `assert(false, …)`.
+
+**Where the Help is silent, with the inference named (rule 3).** Chapter 10 printed p. 3 of 5 says only
+"Click the Graphics tab and specify which activity or tracking layouts to include as graphical reports in the
+Web site." (`docs/reference/help/engineering-v26/pages.txt:22839-22840`, inside the block footed "Page 3 of 5" at
+`:22887`) — the Help names the tab, never its caption's grammar, so how our witness should prove a caption is
+entirely our inference: that the observable is the painted label and that the harness must be able to distinguish
+its own read from the page it read.
+
+**What does not move.** Ledger row 86 stays at six scenarios (HS-024: a red artifact books nothing), matrix line 129
+keeps `WIRED_WRITE` for D-728's three reasons, and PUB-001b's owed browser leg stays owed. Evidence:
+`tests/test_pwrc20_legend_trace.py` — 9 legs, `9 passed in 6.89s`, running the module's real rule against a
+scripted page with an export seam, including two planted flaws (`no-record` → 1 read, `instant-settle` → 2 reads)
+that the settle leg must and does refuse; `preflight-witness-hooks.mjs` on this harness reports 24/24 attr names,
+19/20 attr=value — the pre-existing `value="admin"`, painted by `src/construction_pm/preview/server.py:988-990`
+outside the scan root — 1/1 command ids, 3/3 api routes; `line5-closure-census.mjs` GREEN with its control suite
+refusing all 9 planted falsifications. Pack
+`docs/workspace/evidence/line3-pwrc20-legend-read-trace-2026-12-27/witness.md`.
+
+**Number, and why it moved.** This row was written as `D-731` against `a32c03d42`, when main's highest was
+`D-730`. Three open units then reached for the same free number at once: **#2868** renumbers line 4's
+HS-029 row to `D-731`, **#2850** registers ADM-004p as `D-731`, and this row was the third. Rather than
+re-letter another line's booking, this row yields to both and takes `D-732`, the next number above every
+claim now in flight; `git grep -E "D-73[23]"` over `origin/main` and over the diffs of #2868, #2866, #2862
+and #2850 returns nothing, so the number is free on both counts. The row's substance was measured under the
+old label and no citation in it points at a decision number, so nothing but this heading and the pack's
+pointer moved.
+
+### D-734 — PWRC-21: the witness was rewriting the labels it read, in four harnesses, on purpose nobody chose
+
+PWRC-20's instrument ran and answered the question it was built to answer. Run 52045090589, dispatched on the
+landed `0ff667ab9`, is `status=failed`, `passed 0 / failed 1` in scenario 01 with
+`gitHead=testedCodeSha=0ff667ab96eca914acf00c688c0f9527b44e9a3b`, `capturedAt=2026-12-27T02:35:55.670Z`, empty
+`exceptions`/`consoleErrors`/`apiFailures`, and a payload holding both halves of the contradiction at once:
+`observed="Graphic"` beside `legendHtml="<legend>Graphics</legend>"`, and the two settle reads — `ms` 0 and 200
+— agreeing on `"Graphic"` and `"Report"` while each of them carried the plural markup in the same reply. That is
+D-732's second branch firing on the first run able to fire it: *the read pipeline shortens the value, and the
+harness is the defect*. It also retires the reading D-728's tail and D-732's first paragraph argued around,
+because the product had never been wrong; the witness had been rewriting what it painted.
+
+The mechanism is in `dialogState`, whose page script is built inside a template literal. A template literal
+resolves escapes before the page sees a character. `\s` is not an escape JavaScript defines, so the page receives
+the bare letter `s` and runs `/s+/g` — which deletes the letter, not the whitespace. Measured against the shipped
+text, that turns `Graphics` into `Graphic`, `Reports` into `Report`, and `Risk Register 3 row(s)` into
+`Ri k Regi ter` + newline + `3 row( )`; the newline surviving is the tell, because a collapse that collapses
+nothing is exactly what the pre-repair read was. Five reads in that one template carried the single backslash
+(`apps/web/e2e/project-website-v26.mjs:169`, and the same shape at `:179`, `:187`, `:195`, `:198`), and the two
+reads that `settledDialogState` compares used the same broken script, which is why a settle rule could not catch
+it and why three dispatches looked like a page defect rather than one.
+
+The same shape sat in three other witnesses, and the scans say so rather than the memory of it: `dictionary-codes-v26.mjs:235`
+reached the page as `/maxs*length/i` and `:236` as a pattern delimited by four backspace characters, so scenario
+09's absent-control counts could only ever come out 0 — an absence recorded without looking; `top-down-estimation-v26.mjs:1443`
+lost the class from its gate and could never match `: —`, so the wait returned on its first poll;
+`preview-e2e.mjs:708` rewrote every `s` in the risk row it reads back. All four files are repaired (12 escapes
+across them), and the repaired forms now match the eight the same harness already wrote correctly at
+`project-website-v26.mjs:144`, `:156` and `:161`.
+
+**What ships so this cannot come back quietly.** Nothing about the answers looked broken — they were trimmed
+strings that still read like labels — and no check could have seen it because nothing parsed these files. The new
+block in `apps/web/e2e/harness-selectors.test.mjs` walks a template the way the engine does (escapes, `${}`
+nesting, nested backticks), judges only the segments the page receives verbatim, and convicts a
+regular-expression escape that resolution removes (`s S d D w W p P` lose the backslash outright, `b` survives as
+U+0008 rather than a word boundary, all measured letter by letter). Over the corpus it walks 3,880 evaluated
+templates in 175 harness sources: 12 convictions on `origin/main`, 0 on this tree. Inside `${}` nothing is eaten —
+those characters are Node's own code, where `/\\s+/g` is a regex literal written the ordinary way — so the scan
+does not convict the idiom it exists to protect. The legs under it are behavioural: they resolve the shipped
+template's raw text the way Node does, run it against a fake host on the CDP contract `nav-flyout.test.mjs`
+already uses, and require the pre-repair read to reproduce run 52045090589's mangled values from the bytes in the
+file. A red is reproduced there rather than quoted, and an unmapped selector throws, so a future read cannot pass
+by being ignored.
+
+**Where the Help is silent, with the inference named (rule 3).** Chapter 10 printed p. 3 of 5 says only
+"Click the Graphics tab and specify which activity or tracking layouts to include as graphical reports in the
+Web site." (`docs/reference/help/engineering-v26/pages.txt:22839-22840`, the same block D-732 cites), so the Help
+names the tab and its caption and never a word about how a witness reads one. That leaves the standard entirely as
+our inference: a witness proves a caption by reading the painted label, and a harness that rewrites the label it
+is reading is a defect in the instrument, not a finding about the product. The inference is what makes this unit
+a harness repair rather than a product change — no byte under `apps/web/src` moves here, and
+`workspace-project-website.ts:388` still paints `<legend>Graphics</legend>`.
+
+**What does not move.** Ledger row 86 still books six scenarios: HS-024's rule holds and this artifact is red, so
+the row re-books only off the green witness this fix earns, which is dispatched on the landed sha. Matrix line 129
+keeps `WIRED_WRITE`, section 2.1 gains no row (no requirement row changes status — the same call PWRC-20 made at
+D-732), PUB-001b's owed browser leg stays owed, and `project-website-v26.mjs` still ends with a bare
+`await main();` so the export seam `tests/test_pwrc20_legend_trace.py` rewrites keeps working. The three
+collateral harnesses change their reads and no assertion in them is softened: dictionary-codes still expects
+absent controls to be absent, top-down still waits for a painted value, and preview-e2e still reads the risk row
+back.
+
+**Gates on this tree.** `node --test apps/web/e2e/harness-selectors.test.mjs` 71 tests / 71 pass / 0 fail — five
+legs more than the 66 the landed tree printed; `tests/test_pwrc20_legend_trace.py` 9 passed, unchanged; `node
+--check` clean on all four repaired harnesses; `preflight-witness-hooks.mjs` per file gives the identical stale
+profile on the `origin/main` copy and on the repaired one (project-website 1, preview-e2e 122, dictionary-codes
+1, top-down 4), so no read this unit repaired added a selector and none lost one; `line5-closure-census.mjs`
+GREEN with `LINE5_CENSUS_CONTROL=1` refusing all 9 planted falsifications; `register-run-claims.mjs --check`
+reports `14 claims, 0 rows refusing` with `0 unresolvable` on this tree, and the five e2e node suites besides
+`harness-selectors` give 61 tests / 61 pass. The doc gates this row rides on — evidence citations, run claims,
+Help quote pairing, matrix row shape, src citation coverage — are 54 passed, and the census/boot/coverage trio 46.
+Evidence:
+`docs/workspace/evidence/line3-pwrc21-evaluate-escapes-2026-12-27/witness.md`, which carries the payload quoted
+above, the corpus census, and the fake-host outputs.
+
+**Number, and why it moved.** This row was written as `D-733`. **#2868** — whose head `37ac6010e` moves line 4's
+HS-029 row from its colliding `D-730` to `D-733`, above every number in flight — claimed it while this unit was
+in tests, and `D-731` is already #2850's booking for ADM-004p. Rather than re-letter another line's booking, this
+row yields and takes `D-734`: `git grep -E "D-73[45]"` over `origin/main` (`cd1cf7edc`) and over the diffs of
+#2868, #2850, #2866 and #2862 returns nothing, so the number is free on both counts, and `D-735` is held for
+PUB-001d, the next unit on this line. The substance was measured under the old label and no citation here points
+at a decision number but D-732's, which is cited by its real id.
+
 ---
 
 ## Rules this register keeps for every future unit
