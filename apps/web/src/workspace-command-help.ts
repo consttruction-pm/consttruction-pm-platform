@@ -118,6 +118,10 @@ export const COMMAND_HELP_ROWS: Readonly<Record<string, string>> = Object.freeze
   "dict.activity-codes": "ENG-WS-ACTIVITY-CODES",
   "dict.project-codes": "ENG-WS-PROJECTS",
   "dict.resource-codes": "ENG-WS-RESOURCES",
+  // ADM-004p: Help documents the window inside the same activity-code chapter it puts
+  // pp.145-148 in ("Defining Global Activity Codes and Values and Values Colors"), so its F1
+  // lands on the activity-codes topic rather than on a page invented for it.
+  "dict.global-codes": "ENG-WS-ACTIVITY-CODES",
   "tools.formula": "ENG-WS-UDF",
   "tools.options": "ENG-WS-ADMIN",
   "tools.reference": "ENG-WS-ACTIVITY-CODES",

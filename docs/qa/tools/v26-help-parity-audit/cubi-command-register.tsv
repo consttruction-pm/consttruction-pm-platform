@@ -106,6 +106,7 @@ find.next	Find Next	یافتن مورد بعدی	find	command:edit.find-next		no
 dict.activity-codes	Activity Codes	کدهای فعالیت	dictionaries	command:tools.activity-codes	schedule	no	yes	yes
 dict.resource-codes	Resource Codes	کدهای منابع	dictionaries	command:dialog.resource-codes		no	yes	no
 dict.project-codes	Project Codes	کدهای پروژه	dictionaries	command:dialog.project-codes		no	yes	no
+dict.global-codes	Global Activity Codes	کدهای فعالیت سراسری	dictionaries	command:dialog.global-codes		no	yes	no
 publish.pdf	Publish to PDF	انتشار به PDF	publish	command:file.print		no	yes	yes
 publish.excel	Publish to Excel	انتشار به Excel	publish	command:file.print		no	yes	yes
 publish.web	Publish to Web Site	انتشار به وب	publish	command:tools.publish.site		no	yes	no
@@ -127,6 +128,7 @@ tools.global-change	Global Change	تغییر سراسری	tools+schedule	command
 tools.apply-actuals	Apply Actuals	ثبت عملکرد	tools+schedule	command:tools.apply-actuals	schedule	no	yes	yes
 tools.period-performance	Store Period Performance	ذخیرهٔ عملکرد دوره	tools+schedule	command:tools.period-performance		no	yes	no
 tools.job-services	Job Services	سرویس‌های کاری	tools+schedule	command:tools.job-services		no	yes	no
+tools.progress-spotlight	Progress Spotlight	نورافکن پیشرفت	tools+schedule	command:view.toggle-progress-spotlight	schedule	no	yes	yes
 activity.edit	Edit Activity	ویرایش فعالیت	activity	command:project.edit-activity	schedule	no	yes	yes
 activity.predecessors	Predecessors	پیش‌نیازها	activity	command:activity.predecessors	schedule	no	yes	yes
 activity.successors	Successors	پس‌نیازها	activity	command:activity.successors	schedule	no	yes	yes

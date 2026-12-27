@@ -33,6 +33,7 @@ from __future__ import annotations
 import json
 import sqlite3
 import threading
+import time
 from datetime import datetime, timezone
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
@@ -116,6 +117,19 @@ PROJECT_TABLE = "preview_project"
 MEMBER_TABLE = "preview_project_member"
 ACCOUNT_TABLE = "identity_users"
 SNAPSHOT_TABLES = (PROJECT_TABLE, MEMBER_TABLE, ACCOUNT_TABLE)
+
+
+# Leg 10's budgets, named. The leg judges an overlap, and an unbounded sample loop turns a loaded
+# runner into a false refusal: CI run 52061156881 (job ``test (3.13)``, main ``d2f0fc233``) failed
+# with "the reader never saw a row at all" at 1 failed / 13007 passed, while the same leg passes 3/3
+# locally in 32-53 s on that exact sha. The reader used to fire 120 loads back to back the moment the
+# barrier opened, so it could retire before the writers' first commit and report its own earliness as
+# a torn write. These four names are the race's whole cost envelope, and the leg prints what it spent.
+
+LEG10_WRITERS = 8
+LEG10_SAVES = 30
+LEG10_READER_SAMPLES = 2000
+LEG10_READER_WINDOW_S = 10.0
 
 
 def _connect(path: str) -> sqlite3.Connection:
@@ -842,7 +856,9 @@ def test_10_concurrent_selections_settle_on_one_whole_row(world: _World) -> None
     pairs = [(PROJECT_A, "a-0"), (PROJECT_B, "b-1")]
     errors: list[BaseException] = []
     observed: list[tuple[str, str]] = []
-    start = threading.Barrier(9)
+    writers_done: list[int] = []
+    clock: dict[str, float] = {}
+    start = threading.Barrier(LEG10_WRITERS + 1)
 
     def writer(index: int) -> None:
         conn = _connect(world.path)
@@ -850,7 +866,7 @@ def test_10_concurrent_selections_settle_on_one_whole_row(world: _World) -> None
             store = SQLiteMCPProjectSelectionStore(conn)
             start.wait(60)
             project, revision = pairs[index % 2]
-            for _ in range(30):
+            for _ in range(LEG10_SAVES):
                 store.save(
                     ProjectSelection(
                         tenant_id=TENANT,
@@ -864,24 +880,41 @@ def test_10_concurrent_selections_settle_on_one_whole_row(world: _World) -> None
             errors.append(exc)
         finally:
             conn.close()
+            writers_done.append(index)
 
     def reader() -> None:
         conn = _connect(world.path)
         try:
             store = SQLiteMCPProjectSelectionStore(conn)
             start.wait(60)
-            for _ in range(120):
+            t0 = time.monotonic()
+            samples = 0
+            first_hit = -1.0
+            # Sample while the race is still running, and until a row has been seen. The old bound was
+            # a bare count of loads, which let a reader scheduled first retire having proven nothing;
+            # the wall clock is the budget that guarantees the samples overlap the writes.
+            while (
+                len(writers_done) < LEG10_WRITERS or not observed
+            ) and samples < LEG10_READER_SAMPLES and time.monotonic() - t0 < LEG10_READER_WINDOW_S:
+                samples += 1
                 row = store.load(
                     tenant_id=TENANT, user_id=HASAN, grant_id=grant["grant_id"]
                 )
                 if row is not None:
+                    if first_hit < 0:
+                        first_hit = time.monotonic() - t0
                     observed.append((row.project_id, row.revision_id or ""))
+            clock["samples"] = float(samples)
+            clock["window_s"] = time.monotonic() - t0
+            clock["first_hit_s"] = first_hit
         except BaseException as exc:
             errors.append(exc)
         finally:
             conn.close()
 
-    threads = [threading.Thread(target=writer, args=(index,)) for index in range(8)]
+    threads = [
+        threading.Thread(target=writer, args=(index,)) for index in range(LEG10_WRITERS)
+    ]
     threads.append(threading.Thread(target=reader))
     for thread in threads:
         thread.start()
@@ -890,6 +923,20 @@ def test_10_concurrent_selections_settle_on_one_whole_row(world: _World) -> None
         assert not thread.is_alive(), "a racing writer never finished"
 
     assert not errors, errors
+    assert clock, "the reader recorded no wait at all"
+    print(
+        "leg10 measured: reader spanned %.2fs of the %.0fs budget over %d loads, "
+        "first row at %.3fs, %d whole-row observations"
+        % (
+            clock["window_s"],
+            LEG10_READER_WINDOW_S,
+            int(clock["samples"]),
+            clock["first_hit_s"],
+            len(observed),
+        )
+    )
+    assert clock["window_s"] <= LEG10_READER_WINDOW_S + 1.0, clock
+    assert clock["first_hit_s"] >= 0.0, clock
     rows = world.selections()
     assert len(rows) == 1, rows
     assert rows[0][3] in (PROJECT_A, PROJECT_B)
@@ -931,6 +978,30 @@ def test_10_concurrent_selections_settle_on_one_whole_row(world: _World) -> None
         caller.join(60)
     assert not raced, raced
     assert len(world.selections()) == 1, world.selections()
+
+    # Control that bites: the comparison above is not vacuous. A pair no writer ever held, saved and
+    # read back through the same store on a second consent, is reported by the very set difference the
+    # leg relies on - so a pass on ``observed`` means the channel was watching rather than blind.
+    control = world.consent()
+    conn = _connect(world.path)
+    try:
+        store = SQLiteMCPProjectSelectionStore(conn)
+        store.save(
+            ProjectSelection(
+                tenant_id=TENANT,
+                user_id=HASAN,
+                grant_id=control["grant_id"],
+                project_id=PROJECT_A,
+                revision_id="torn-revision",
+            )
+        )
+        seen = store.load(tenant_id=TENANT, user_id=HASAN, grant_id=control["grant_id"])
+    finally:
+        conn.close()
+    assert seen is not None
+    planted = (seen.project_id, seen.revision_id or "")
+    assert planted not in set(pairs), planted
+    assert (set(observed) | {planted}) - set(pairs) == {planted}, "the torn-write comparison is vacuous"
 
 
 # ----------------------------------------------------------------- leg 11

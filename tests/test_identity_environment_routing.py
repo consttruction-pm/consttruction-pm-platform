@@ -1227,3 +1227,134 @@ def test_shell_chip_paints_the_served_actor_and_holds_no_invented_person() -> No
     for invented in ("Sara Ahmadi", "Project Controls Lead", "CUBI EMEA", "NWX-2"):
         assert invented in enterprise, invented
 
+
+def test_scripted_over_cap_register_case_exists_and_both_caps_agree() -> None:
+    """Item 18 is closed by a scripted case, so the case is pinned too: what it plants, what it
+    refuses, and the two caps it leans on. The bounding bites in both directions, because the block
+    is cut at the next section banner and that banner's own code is then refused *inside* the block
+    — a slice that swallowed the chip section would fail rather than certify a wider file.
+    """
+    suite = (ROOT / "apps" / "web" / "identity-source.test.mjs").read_text(encoding="utf-8")
+    resolver = (ROOT / "apps" / "web" / "identity" / "assets" / "js" / "source.js").read_text(encoding="utf-8")
+    witness = (ROOT / "apps" / "web" / "e2e" / "preview-e2e.mjs").read_text(encoding="utf-8")
+    map_doc = (ROOT / "docs" / "design" / "CUBI_IDENTITY_DATA_BINDING_MAP_2026-12-23.md").read_text(
+        encoding="utf-8"
+    )
+    block = suite.split("the register's over-cap branch", 1)[1].split("the shell's actor chip", 1)[0]
+    assert "actorSession(" not in block, "the over-cap block may not swallow the chip section"
+    assert "const WB_REGISTER" in suite, "the served fixture the extra rows are cloned from"
+    # The branch is taken, and the numbers that state it are the route's own.
+    assert "capRegister(3)" in block and "registerCount, 8" in block
+    assert "registerTruncated, true" in block
+    assert block.count("registerTruncated, true") == 2, block.count("registerTruncated, true")
+    assert "the over-cap branch is taken and stated, not hidden" in block, "the primary assert names its reason"
+    assert "seven.view.registerTruncated, true" in block, "the seven-row cut is named separately"
+    assert 'view.register.map((row) => row.projectId)' in block
+    assert 'eight.slice(0, 6).map((row) => row.project_id)' in block
+    assert 'data-action="open-live-project"' in block
+    assert 'for (const cut of ["CUBI-CAP-002", "CUBI-CAP-003"])' in block
+    assert 'faNote.includes("8")' in block and 'faNote.includes("6")' in block
+    # The boundary, both ways: exactly the cap is not a cut, and one row over is.
+    assert "capRegister(1)" in block and "capRegister(2)" in block
+    assert "registerTruncated, false" in block
+    assert "the cap is a cap, not a rounding" in block
+    # A refusal may not borrow the truncation note: it saw nothing to cut.
+    assert "registerStatus: 503" in block
+    assert "PROJECTS_UNAVAILABLE" in block
+    # The planted rows travel the route the screen reads, through the fixture's own knob.
+    assert "registerRows || WB_REGISTER" in suite
+    assert "? { projects: registerRows || WB_REGISTER }" in suite
+    # Both caps are the same measured number, and neither file quietly moves it.
+    assert "const MAX_WORKBENCH_ROWS = 6;" in resolver
+    assert witness.count("const WB_ROW_CAP = 6;") == 2, witness.count("const WB_ROW_CAP = 6;")
+    flat_map = " ".join(map_doc.split())
+    assert "has still never been *witnessed*" in flat_map, "item 18 keeps the served gap open"
+    assert "cannot drift apart" in flat_map
+
+def test_scripted_enterprise_cap_statement_and_the_dictionary_that_shadowed_it() -> None:
+    """Item 19 closes on two halves, so both are pinned: the scripted over-cap cases, and the dictionary the
+    truncation sentence reads from. The collision made that branch unprovable twice over - a cut nobody had
+    reached, and a sentence keyed to a variable no call site sends - so the durable guard here is the census
+    (no key declared twice in either bundle, and every placeholder the sentence asks for supplied by the one
+    call site) rather than a message about one key. The Enterprise block is the suite's last section, and the
+    Workbench note's own token is refused inside it, so a slice that reached back over the register cases
+    would fail instead of certifying a wider file.
+    """
+    suite = (ROOT / "apps" / "web" / "identity-source.test.mjs").read_text(encoding="utf-8")
+    resolver = (ROOT / "apps" / "web" / "identity" / "assets" / "js" / "source.js").read_text(encoding="utf-8")
+    screens = (ROOT / "apps" / "web" / "identity" / "assets" / "js" / "screens-other.js").read_text(encoding="utf-8")
+    i18n = (ROOT / "apps" / "web" / "identity" / "assets" / "js" / "i18n.js").read_text(encoding="utf-8")
+    map_doc = (ROOT / "docs" / "design" / "CUBI_IDENTITY_DATA_BINDING_MAP_2026-12-23.md").read_text(
+        encoding="utf-8"
+    )
+
+    block = suite.split("the Enterprise register's cap statement", 1)[1]
+    assert "wb.registerMore" not in block, "the Enterprise block may not swallow the Workbench cases"
+    assert "MAX_WORKBENCH_ROWS" not in block, "the workbench cap is item 18's business, not this section's"
+    # What is planted, and the two numbers that must differ.
+    assert "const ENT_CAP = 12;" in block, "the suite names the client cap it measures against"
+    assert "entRegisterCase(12)" in block
+    assert "view.reads.register, 14" in block, "register is the route's own size, not the rows kept"
+    assert "view.reads.projects, ENT_CAP" in block
+    assert "view.reads.truncated, true" in block
+    assert "view.rows.length, ENT_CAP" in block
+    assert "view.reads.answered, 1" in block, "the cut says nothing about which rows earned value"
+    # The cut precedes the fan-out, so the dropped rows are unread rather than merely unshown.
+    assert "paths.filter((p) => p.includes(id)).length, 0" in block
+    assert "`/api/projects/${row.project_id}/p6/baselines`" in block, "kept rows are answered, not lost"
+    assert "CUBI-ECAP-11" in block and "CUBI-ECAP-12" in block
+    assert "CUBI-ECAP-01" in block and "CUBI-ECAP-10" in block
+    # The painted table is the route's first twelve, in the served order.
+    assert 'data-action="open-live-project" data-code="' in block
+    assert "rows.slice(0, ENT_CAP).map((r) => r.project_id)" in block
+    # And the printed sentence is the dictionary's own, filled: no brace word reaches the document.
+    assert 'assert.equal(/\\{\\w+\\}/.test(noteEn), false' in block
+    assert 'noteEn.includes("register has 14 projects")' in block
+    assert 'noteEn.includes("the first 12 are read")' in block
+    assert "assert.notEqual(noteEn, noteFa," in block, "the Persian page carries the Persian sentence"
+    # The boundary, both ways: twelve is whole, thirteen is a cut.
+    assert "entRegisterCase(10)" in block and "entRegisterCase(11)" in block
+    assert "at.view.reads.truncated, false" in block
+    assert "over.view.reads.truncated, true" in block
+    assert "at.noteEn.includes" in block, "nothing cut means nothing stated"
+    # A refusal may not borrow the truncation sentence: it saw no register to cut.
+    assert "registerStatus: 503" in block and "state.view, null" in block
+    assert '"PROJECTS_UNAVAILABLE"' in block
+
+    # The resolver keeps the two counts apart on purpose, and the suite's cap is its cap.
+    assert "const MAX_REGISTER_ROWS = 12;" in resolver
+    assert "const rows = allRows.slice(0, MAX_REGISTER_ROWS);" in resolver
+    assert "register: rows.length" in resolver, "register is read from the uncut array"
+    assert "truncated: rows.length > MAX_REGISTER_ROWS" in resolver
+    assert block.count("const ENT_CAP = 12;") == 1
+
+    # One call site, and every placeholder the surviving sentence asks for is what it sends.
+    calls = [line for line in screens.splitlines() if "ent.readsTruncated" in line]
+    assert len(calls) == 1, len(calls)
+    sent = set(re.findall(r"(\w+): view\.reads\.\w+", calls[0]))
+    assert sent == {"register", "projects"}, sorted(sent)
+
+    bundles = i18n.split("export function t(", 1)[0]
+    en_body, fa_body = bundles.split("  fa: {", 1)
+    en_body = en_body.split("  en: {", 1)[1]
+    for name, body in (("en", en_body), ("fa", fa_body)):
+        keys = re.findall(r'^\s+"([^"]+)":', body, re.M)
+        dupes = sorted({key for key in keys if keys.count(key) > 1})
+        assert not dupes, (name, dupes)
+        assert body.count('"ent.readsTruncated"') == 1, name
+        raw = re.search(r'^\s+"ent\.readsTruncated": "([^"]+)"', body, re.M).group(1)
+        asked = set(re.findall(r"\{(\w+)\}", raw))
+        assert asked, name
+        assert asked <= sent, (name, sorted(asked - sent))
+
+    # The map claims are read from item 19's own block: "has still never been *witnessed*" is item 18's
+    # sentence too, so a census over the whole document would certify item 19 from item 18's wording.
+    item = map_doc.split("19. **The Enterprise cap statement", 1)[1].split(
+        "## 5. The data contract the screens bind to", 1
+    )[0]
+    assert "18. **The register's over-cap branch" not in item, "item 19's slice may not reach back into item 18"
+    flat_map = " ".join(item.split())
+    assert "Register capped at {max} projects for this load." in flat_map, "item 19 quotes what the collision printed"
+    assert "counts the whole register" in flat_map, "and keeps the KPI divergence registered rather than repaired"
+    assert "has still never been *witnessed*" in flat_map, "the served half stays open for item 19 too"
+    assert "declared `ent.readsTruncated` twice" in flat_map, "the collision itself is stated, not implied"

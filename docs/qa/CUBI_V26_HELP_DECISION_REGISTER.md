@@ -2434,6 +2434,205 @@ measured as separate grants or as one.
 
 ---
 
+### D-731 — ADM-004p: a code labelled Global was filed with one project, and the window that said "tenant" had never been opened in a served browser
+
+Help states the tenancy as a fact about the product rather than a preference: "You can assign global activity codes and
+values to activities in all projects" (docs/reference/help/engineering-v26/pages.txt:7945-7946, ch. 3, printed p. 144).
+The shipped surface could not honour it. `POST /api/projects/<id>/p6/codes` copied the body's `scope_kind` onto the
+record and left the `BackendScope` the opened project's, so a code named Global in project A was simply absent from
+project B - the label was the whole of the tenancy. Nine parity rows describe that window (127-135, printed pp. 145-148)
+and all nine sat at GAP behind a sentence that was true when written: "No global activity-code register exists". The
+client half had been built for them - the three dialogs, subject areas, scope filter and scope kind at
+`apps/web/src/workspace-code-dictionary.ts:42-69`, the command `dict.global-codes` at
+`apps/web/src/workspace-toolbar-registry.ts:505` inside a family that is off on a first run (:68), the window markup at
+`apps/web/src/workspace-dialogs.ts:3412-3487` - and no served browser had ever opened it.
+
+What ships here is one route branch and one scope helper. `src/construction_pm/http/project_lifecycle_routes.py:11079-11090`
+recognises `GLOBAL_SCOPE_KIND` in the body and rebuilds the definition on `global_catalogue_scope(context.tenant_id)`
+(`src/construction_pm/p6_code_repository.py:32-39`, sentinel and fixed revision at :23-24), passing the opened project
+separately so the ceiling that binds the write stays the project's own (`P6CodeAPI.create_global`,
+`src/construction_pm/p6_code_api.py:220-259`). The repository refuses the two shapes that would lie quietly: a row filed
+at the catalogue key that is not labelled Global, and a labelled row filed at a project key
+(`GLOBAL_CATALOGUE_SCOPE_MISMATCH`, `GLOBAL_CATALOGUE_REVISION_IMMUTABLE`, :48-63). The client names the tenant in the
+body (`workspace-code-dictionary.ts:65`, `:69`, applied at `apps/web/src/main.ts:5489-5556`), and the box the write costs
+is chosen from the record's own fields (`src/construction_pm/privilege_gates.py:807-816`, verb map at :878-883).
+
+The five reasons, numbered because 7 comments under `src/`, `apps/` and `tests/` cite them as `D-731 §N` and the test module promises its legs arrive
+"in the order the decision register states it" (tests/test_adm004p_global_codes_wire.py:9-17):
+
+1. **§1 - the label was the whole of the tenancy.** A body that said `scope_kind: "GLOBAL"` was filed at the opened
+   project's key, so the word described a row instead of addressing one, and
+   `src/construction_pm/http/project_lifecycle_routes.py:11082` is the branch that ends it.
+2. **§2 - the route honours the tenancy for every family, and the box that answers is chosen per family.**
+   `src/construction_pm/privilege_gates.py:807-816` diverts on what the record is rather than on the path it arrived
+   through, so a Global *resource* code keeps its own page's box instead of being refused for an activity-code box its
+   profile cannot hold, and a refusal that does name a box names one the operator can tick.
+3. **§3 - one tenant-wide row on a catalogue key, with no schema change.** The row is an ordinary row at an address
+   nothing else can use: `__global_catalogue__` cannot collide with a project id, `p6_code_definition` is exactly the
+   table it was, and the DTO reports that address as the row's own scope rather than echoing the project that asked
+   (`src/construction_pm/p6_code_api.py:77-97`).
+4. **§4 - the two refusals that exist only because the tenancy does.** CROSS_SCOPE_ACCESS is proven by exempting the
+   sentinel in its own check instead of trusting every caller of `_require_scope`, and
+   `GLOBAL_CATALOGUE_REVISION_IMMUTABLE` is the other half (`src/construction_pm/p6_code_repository.py:48-63`).
+5. **§5 - the per-project ceiling counts what the project actually carries.** A tenant-wide code appears in the opened
+   project's picker, so it is charged against G57535-02 p. 566's "Maximum activity codes per project", the bound stays
+   the opened project's own (`src/construction_pm/p6_code_api.py:256-259`), and D-44's platform-owner exemption still
+   applies to that number unchanged.
+
+The served walk is `apps/web/e2e/adm004p-global-activity-codes-v26.mjs`, and the ledger now rests on it: run 52060071694
+(capturedAt 2026-12-27T05:03:17.000Z, `gitHead == testedCodeSha == 5e4693039`, 6 scenarios / 6 pass / 0 fail, 0
+exceptions, 0 consoleErrors, 0 apiFailures, noise attribution claimed 4 / unclaimed 0 / unusedClaims 0, witness.json
+19,906 bytes and seven screenshots). It is the tenth green walk of this contract rather than the first, and the nine it
+superseded went stale for different reasons: run 51879998311 on `6e1a1ea2d` the harness fix that made a CI witness of this
+contract possible at all; run 51889147029 on `6bc586e7e` followed the renumber that moved this entry from D-724 to D-727
+and is the artifact both cells carried until this write; run 51903491645 on `a6a42c6d4` came out of a merge of main,
+passed 6/6 and was never booked: the host lost power in the middle of that booking and the two ledger cells were reset to
+the last booked head rather than left half-written; run 51933002275 on `c238ea443` was green on the D-727 to D-729
+renumber of the merged tree and went stale before its booking ran, when main moved the harness read set again; run
+51942788296 on `c1818b92d` was green 6/6 on the merge of main at `c1818b92d` and was never booked either: this instrument
+asserted that the Actions run map records the sha the browser booted, which it does not, and the cells were reset to the
+last booked head while that premise was being replaced; run 52031627243 on `0f2532f76` was green 6/6 on the merge of main
+at `0f2532f76`, which took #2857's PWRC-19 witness fix and line-4 row 101c's landing, and went stale for this write
+because main's #2861 then edited `apps/web/e2e/preview-e2e.mjs` - a path inside the read set; run 52036645291 on
+`0ba5e3ad3` was green 6/6 on the merge of main at `0ba5e3ad3`, which took #2860's group switch and #2861's keyboard-matrix
+fix, and went stale twice over: main's #2863 and #2864 then landed commits under `src/construction_pm/` - inside the read
+set - and this unit's own decision id moved off the D-730 those two shared; run 52040488286 on `5a4ebf86c` was green 6/6
+on the renumbered head `5a4ebf86c` and went stale on a reading of this unit's own comment rather than on one of main's:
+PUB-001e's new gate continues a bare `:N` from the nearest `pages.txt` anchor in the same block, so the `:425-427` under
+the `codes` namespace counted as a citation of engineering-v26 pages.txt - 58 unanchored against a pinned 57, and `test
+(3.11)` red on that head for the first time in this contract. Naming the module in `5baab11fb` is the repair main landed
+for the same shape in `ai_action_decision_tools.py`, and the gate now reads 144 cites with 57 unanchored, grown none - an
+edit inside `src/construction_pm/`, which is the read set; run 52043757548 on `f93bcf893` was green 6/6 on the
+citation-repair head `f93bcf893`, carried two further landings of main without moving (both measured to leave the read set
+and the two held tables alone) and went stale on the third: `dfa60977d` (PWRC-21, #2871) fixed the labels the witness was
+rewriting by editing one line of `apps/web/e2e/preview-e2e.mjs`, which is inside this harness's read set, so the
+certificate describes a tree this branch no longer ships. The two dispatches this unit asked for and booked nowhere are
+named here rather than left out of the count: run 51942582323 is completed/cancelled, run 52035731757 is
+completed/failure. All of them were dispatched against `main`, so the `head_sha` Actions records for them is that ref's
+tip and not a commit the browser ever booted - the field this instrument once mistook for the walked sha, which is why the
+claim above rests on the artifact's own pair instead. Run `52035731757` refused before booting a browser, and its own log
+says why: the harness name was passed without its `.mjs` extension, so the plan step's `git cat-file -e` found no such
+file on the target and the job exited non-zero. Five merges of main sit under the head this walk boots, counted back to
+`bdf969aa1` - the oldest of them, which is where main's `### D-730 ` entry filed by `HS-029` and `PUB-001e` reached this
+branch - and each of them is measured rather than remembered: `bdf969aa1` took main's 2 commits - `a32c03d42 line3
+PUB-001e: src's Help citations resolve aga`, `e3f4076b0 line4 row 101d: settle the two witness harnesses` - and 4 read-set
+paths with it (3 under `src/construction_pm/` (ai_action_decision_tools.py, project_schedule_settings_repository.py,
+project_website.py); 1 under `src/construction_pm/http/` (project_lifecycle_routes.py)); the superseded walk that booted
+it is run 52040488286 on `5a4ebf86c`, superseded by the src citation repair that turned test (3.11) green. `362795e8b`
+took main's 1 commit - `c709e45a1 docs(qa): book the D-730 landing of #2864 on e3f` - and no read-set path with it, being
+a landing under docs/ alone; the superseded walk that booted it is run 52043757548 on `f93bcf893`, superseded by main's
+#2871 landing inside preview-e2e.mjs. `4afb5b058` took main's 1 commit - `0ff667ab9 line3 PWRC-20: the legend witness
+reports its ow` - and no read-set path with it, being a landing under docs/ alone. `82faad4df` took main's 1 commit -
+`cd1cf7edc line5 KB-03: dump provenance in the keyboard reg` - and no read-set path with it, being a landing under docs/
+alone. `5e4693039` (the newest merge under the head this walk booted) took main's 1 commit - `dfa60977d line3 PWRC-21: the
+witness was rewriting the lab` - and 1 read-set path with it (1 under `apps/web/e2e/` (preview-e2e.mjs)). So the head the
+browser booted, `5e4693039`, is the newest of them, `5e4693039`, while the branch head this booking is committed onto,
+`7f9cf9614`, is past it by twelve commits: this unit's own five under `docs/` (`7f9cf9614`, `b3aa904e4`, `91c7a2be8`,
+`e6fbcae1d`, `620930ed5`), three merges of main (`f213b1128`, `d6a06238a`, `bdef2ba7f`) carrying four of main's own
+commits (`50d8bfb45`, `eba97bd73`, `d2f0fc233`, `19dfd040b`), and none of it reaches the read set or the two tables this
+unit holds. That oldest merge is also the road main's colliding `### D-730 ` entries reached this branch by: `a32c03d42`
+and `e3f4076b0` through `bdf969aa1`, filed by `HS-029` and `PUB-001e`. A duplicated id cannot be resolved by a reader
+following a shipped section citation, so `renumber_after_hs029.py` moved this unit to D-731 in `d87b377fc` - blame-scoped,
+46 changed lines across 13 files under `src/`, `apps/` and `tests/`, every line that also exists on main left
+byte-for-byte, and the entry's own sentences about the earlier `D-724 to D-727`, `D-727 to D-729` and `D-729 to D-730`
+moves left true - and a renumber rewrites the comments of the very files the harness reads, so the rule that sent the
+dispatch on `6bc586e7e` sent this one too. A landing of main followed the walk, and it is measured rather than argued:
+`git diff --name-only 5e4693039 7f9cf9614` names 16 paths between the head the browser booted and the head this booking is
+committed onto, none of them inside the read set the harness boots or imports or inside the two tables this unit holds.
+Main's tip has moved two commits past the head this entry was booked onto before it - `eba97bd73 test(identity): the register's over-cap
+branch is scripted, not just registered (#2866)` and `50d8bfb45 test(mcp): leg 10's reader gets named budgets; a witness
+must not read absence as failure (#2873)` - and of the six paths those two commits change between them, none are inside
+the harness's read set or the two tables this unit holds: `git rev-list --count e6fbcae1d..50d8bfb45` is 2, measured sha
+against sha rather than against the mutable `origin/main`, `git merge-base --is-ancestor 50d8bfb45 7f9cf9614` holds so
+this branch already carries that tip, and `prove_walked_surface.py HEAD` on the merged tree prints `read-set paths that
+moved: 0` over the 16 paths that do differ between the head the browser booted and `7f9cf9614`, so the artifact still
+describes the product tree this row ships and neither a dispatch nor a re-derivation is owed. The `gitHead ==
+testedCodeSha` pair above is what makes the booked claim checkable rather than asserted. It shows Customize putting the
+Dictionaries family on the rail; one planted PROJECT-scope activity code listed on the wire and deliberately absent from
+the window, so the empty state is the scope filter rather than an unread dictionary; one POST whose own answer names
+`__global_catalogue__` at revision 0; the same row read back by the tenant's other project with zero writes sent from it;
+Help's five controls counted 0 against a planted set of 5; PUT, PATCH and DELETE on the row path answering 404
+ROUTE_NOT_FOUND with the row still listed afterwards; and a viewer session refused by the served gate - 403
+AUTHORIZATION_PERMISSION_DENIED, `privilege_gates.py:807-816` - rendered in the window in the module's own sentence. Suite
+register row 141 is booked VERIFIED 6+0-6 from that artifact, and parity rows 127-129 move GAP → PARTIAL. The six rows
+that stay GAP were rewritten as well, because the clause this unit falsified lives in all of them: rows 130/133 have no
+field to hold a colour (`P6CodeValue` is id, value and description - `p6_code_repository.py:66-70` - while Help p. 146
+prints a Colour column, "Colors assigned to activity code values are used only in Visualizer drawings", pages.txt:8070)
+and rows 131/132/134/135 have no verb, which is the limitation the shipped gate comment already names for ADM-004q
+(`privilege_gates.py:872-883`: only POST has a handler standing on the box).
+
+Three defects this unit's own instrument had to learn, each measured on a red dispatch rather than reasoned about:
+
+1. *A press is a coordinate, not an act.* `realClick` sends raw x/y and does nothing else
+   (`apps/web/e2e/preview-e2e.mjs:5872-5895`), the rail's Customize button sits at y ≈ 806 of a 1440x900 window, and the
+   command row it reveals lands at y ≈ 2456 inside a scroller that is `overflow-y: auto`
+   (`apps/web/public/styles.css:10527-10537`). Run 51876096951 timed out on `WAIT_TIMEOUT: rail customization menu` for
+   exactly that reason. Every rail press in the walk now scrolls the target into view and asks `document.elementFromPoint`
+   whether the button owns its own press point, and that census travels into the artifact (`customizePress`, `menu`), so
+   a press that would miss reports its geometry instead of waiting out a timeout that describes nothing.
+2. *An assertion inside `finally` destroyed the evidence that would have explained it.* The noise-accounting check ran
+   after the legs were recorded but before the witness was serialised, and `apps/web/e2e/witness-boot.mjs:65-69` is
+   explicit: "Call it before serialising on every exit path, green or not." Run 51876096951 therefore shipped a
+   1,964-byte artifact holding two logs and no witness.json - `ASSERTION_FAILED: noise the walk cannot account for:
+   {"claimed":0,"unclaimed":0,"unusedClaims":4}` thrown at harness :1343 - so the red could only be read from the job
+   console. Unaccounted noise now turns the leg that claimed it red with a reason and the artifact always ships: run
+   51877846260 went red and still delivered artifact 17884313388.
+3. *A derived name has to be checked against the module that publishes it.* The harness read
+   `SERVER_CONSTANTS.globalScopeKind` while its IIFE returned the key as `scopeKind`, so run 51877846260 failed an
+   `undefined === "GLOBAL"` comparison and reported a typo in product words. The harness now refuses to boot when any
+   derived key publishes nothing, and
+   `docs/workspace/evidence/adm004p-global-activity-codes-2026-12-26/derived_key_audit.cjs` is the auditor that reads the
+   names the walk uses against the literal it returns. The same class produced a prose trap in scenario 06: the walk first
+   asserted that the rendered refusal contains the served code, but `apps/web/src/workspace-code-dictionary.ts:337-425`
+   writes sentences for AUTHORIZATION_DENIED and PRIVILEGE_DENIED that deliberately do not repeat their code, so the
+   assertion would have reddened correct behaviour. It compares the rendered sentence against the mapped sentence read out
+   of the shipped module, with an OR-guard for the fallback - and the measurement is that the served code is unmapped, so
+   the fallback is what renders.
+
+Two findings this unit records and does not act on. First, the colour rows are not waiting for a window: no stored value
+can hold a colour, so ADM-004q's edit/delete surface and a colour contract are two changes rather than one, and rows
+130/133 will not close as a side effect of rows 131/132. Second, a hole in the line's own tooling, measured here instead
+of assumed: `tests/test_cubi_command_register_check.py` skips every leg on every run (this branch reports `4 skipped`,
+reason `node cannot import the TypeScript registry here`, ERR_MODULE_NOT_FOUND for
+`apps/web/src/toolbar-icon-first-run.generated.js`), because its fixture copies exactly three files into the throwaway
+tree (:60-66 - the tool, `cubi-command-register.tsv`, and `apps/web/src/workspace-toolbar-registry.ts`) while that
+registry imports the generated module at :5, and because it invokes bare `node` (:54), which cannot import TypeScript at
+all. Nothing under `.github/workflows` runs the extractor either. The register is therefore guarded by hand, and on
+this head it is guarded by hand *and* held stale on purpose, because of what the guard found.
+
+The other half of that hole is what this unit's own CI caught, and it is booked here because it changed how this row
+was written. Gate run 51895007813 on head `1e14f35bd` failed three legs of `tests/test_toolbar_icon_first_run.py`, and no
+product file of CB-62c's moved: this unit had to add `dict.global-codes` to the register, so the register was
+regenerated, and the extractor answers `default_visible` from the live registry (`extract-cubi-commands.mjs:58`,
+`command.default_visible === false ? "no" : "yes"`), which since CB-62c computes that field inside `cmd()` as
+`!ICON_FIRST_RUN_HIDDEN_IDS.includes(id)` (`workspace-toolbar-registry.ts:257`). An honest regeneration therefore
+flips eleven cells `yes` -> `no` - `admin.currencies`, `enterprise.security`, `enterprise.users`, `nav.issues`,
+`nav.risks`, `nav.roles`, `nav.thresholds`, `print.page-setup`, `print.print-setup`, `project.set-default`,
+`tools.refresh` - and `help-icon-first-run.mjs` takes its shipped default from exactly
+those cells (:178 `const shipped = cat.default_visible`), so eleven rows of `icon-first-run.tsv` move from
+`disagrees`/`hide` to `agrees`/`already-hidden`. That pair is self-consistent - `--check` on the icon tool stayed
+GREEN through the whole episode - and it is the *tests* that read the table which went red: the plant loses its
+`hide` anchor, `generated [...] vs derived []` reports eleven generated ids against an empty derived set, and the
+`disagrees` booking disappears. The generator shows why main's stale cells are load-bearing rather than merely old:
+its emit path writes `toolbar-icon-first-run.generated.ts` from `derived.filter(x => x.action === "hide")` (:248),
+so re-emitting against the honest register ships an empty hidden list and un-hides the eleven rail icons the
+derivation exists to hide. The loop is closed on itself, and nothing on the line can see it because the register's
+own gate skips.
+
+This unit therefore holds the eleven cells at main's bytes and restores `icon-first-run.tsv` to main's blob
+(`revert_first_run_collateral.py`, with `first-run-hold.json` beside it pinning the eleven held ids and the four
+runnability and derivation results), and keeps the two rows the extractor legitimately added
+(`dict.global-codes`, `tools.progress-spotlight`). The cost is stated rather than hidden, measured on the held tree:
+`extract-cubi-commands.mjs --check` under tsx now exits 1 reporting the held cells - it prints 10 of them, first
+`line 10`, over 135 commands / 24 families - while under bare node the same invocation exits 1 with
+`ERR_MODULE_NOT_FOUND`, which is the skip this entry opened with. The icon tool is green again with 11 `hide`
+rows and dispositions {disagrees:11,unjoinable:23,agrees:17}, `tests/test_toolbar_icon_first_run.py` passes 9 legs
+and `tests/test_cubi_command_register_check.py` reports 4 skipped. The hold's own verification is the gate on the walked head: 13 check runs on 5e4693039 came back completed/success, and the three that failed on `1e14f35bd` - test (3.11), test (3.12), test (3.13) - are among them, which is the first-run suite reading the held table rather than an honest one. Breaking the loop - an emit path that reads the
+derivation instead of a register column, and a fixture whose runner can import TypeScript - is the follow-up unit this
+entry has named twice now; a witness unit does not decide another unit's evidence contract to get its own gate green.
+
+---
+
 ### D-728 — PUB-001c: the Reports section has its own seven steps, and its step 7 says where the pages land
 
 Three printed passages carry the unit, and the sentence that decides the shape is on a page the tab's own
@@ -2954,6 +3153,221 @@ row yields and takes `D-734`: `git grep -E "D-73[45]"` over `origin/main` (`cd1c
 PUB-001d, the next unit on this line. The substance was measured under the old label and no citation here points
 at a decision number but D-732's, which is cited by its real id.
 
+### D-736 — HS-030: a witness that stops sampling before the first write proves nothing, so leg 10's waits are named and its earliness is no longer a refusal
+
+**The trigger, from this line's own landing.** `d2f0fc233` (#2868, two markdown files, no python
+blob moved) went red on main in one job: run **52061156881**, `test (3.13)`, `1 failed, 13007
+passed, 32 skipped, 17 subtests passed in 1435.78 s`, the failure at
+`tests/test_mcp_project_selection_persistence.py:899` reading `AssertionError: the reader never saw
+a row at all` with `assert []`. Its parent `19dfd040b` was green on the same workflow, and
+`PostgreSQL Sync State Integration` plus `Client Typecheck` were green on the landing commit
+itself. So the red named no product defect: it named when the runner happened to schedule nine
+threads.
+
+**What the leg actually measured.** Leg 10 races 8 writers x 30 upserts on one `(tenant, user,
+grant)` and demands one whole row; the anti-tearing evidence is a reader sampling *during* that
+race. The reader was a bare `for _ in range(120): store.load(...)` released by the same barrier as
+the writers, with no dependence on them and no time bound. Measured with the repair in place - it
+now prints its own cost - on this host: the first durable row existed at **0.389 s, 0.579 s, 0.580
+s** in three runs while the reader sustained 622 loads in 2.67 s, 1028 in 1.69 s and 1547 in 3.44
+s, i.e. **233-608 loads/s**. A 120-load burst therefore retires in **0.20-0.52 s**, straddling the
+0.39-0.58 s at which the row first exists: the old loop could only see a row by being slower than
+the write, and the margin on a quiet host is as thin as 70 ms. On a runner executing 13,008 legs it
+went negative. Absence was being read as failure.
+
+**What Help says.** Silent, measured over `docs/reference/help/engineering-v26/pages.txt` (43,090
+lines): `project selection` 0 mentions; `concurren` 4, all of them multi-user project access (lines
+1235, 1270) or Job Service parallelism (23566, 23656); `timeout` 4, all the product's own `Read
+Timeout` query setting (30611, 30632, 30642, 30682). No page says how a witness waits for a write
+it did not issue, so the rule stated at the top of this file governs: say the Help is silent, name
+the inference, continue.
+
+**The inference, and what it does not touch.** A budget belongs to the harness; the product's
+promise is the single whole row. The repair bounds the reader and leaves every assertion alone.
+Four names - `LEG10_WRITERS = 8`, `LEG10_SAVES = 30`, `LEG10_READER_SAMPLES = 2000`,
+`LEG10_READER_WINDOW_S = 10.0` - replace the bare literals, the reader now loops while any writer
+is still running *or* it has seen nothing, capped by both the sample count and the wall clock, and
+it records `window_s`, `samples` and `first_hit_s` and prints them - the rule row 101d set, that a
+red naming a recorded number is bookable and a bare `WAIT_TIMEOUT` is not. Assertions after the
+race are unchanged and still byte-comparable to the shipped ones: `len(rows) == 1`, `rows[0][3] in
+(PROJECT_A, PROJECT_B)`, `rows[0][4] in ("a-0", "b-1")`, `set(observed) <= set(pairs)`, `assert
+observed`, the server reading what settled from a connection that never wrote, and the
+connector-door race settling on one row.
+
+**Controls that bite, both run.** (a) The leg plants a pair no writer ever held - a second
+consent's row `(project-alpha, torn-revision)`, saved and read back through the same store - and
+asserts that the very set difference the leg relies on reports exactly that one. Mutating the plant
+to a colliding legal pair makes the leg fail at `assert planted not in set(pairs)` with
+`AssertionError: ('project-alpha', 'a-0')` (measured at `tests/test_zz_mutcheck_101e.py:1003`); the
+mutant file was run once and deleted, and is not in this commit. (b) `assert clock["window_s"] <=
+LEG10_READER_WINDOW_S + 1.0` fails if the leg's own wait ever outgrows the budget it declares, so
+the recorded cost cannot drift silently.
+
+**The second host-dependent leg, in the same file's neighbourhood.** The full local suite on this
+worktree (`1 failed, 12533 passed, 445 skipped in 3:12:14`) produced one deterministic red that CI
+never sees:
+`tests/test_user_preference_register_v26.py::test_the_email_panel_omits_the_password_control_rather_than_rendering_it_empty`
+died at line 498 with `ValueError: substring not found`. Cause measured: that leg reads
+`apps/web/src/workspace-dialogs.ts` through `path.read_bytes().decode("utf-8")` and searches for
+the LF needle `"\n}\n"`, while this worktree's copy of that file is 5,061 CRLF and 0 bare LF - the
+needle exists as `"\r\n}\r\n"`. The Linux runner checks the same blob out with LF, which is why the
+leg is green there. `_source` now normalises `\r\n` to `\n` at the read, so the leg claims
+something about the file's text instead of about whichever checkout happens to hold it: the same 8
+legs read `1 failed / 7 passed` before and `8 passed` after, on this host. Seven other test files
+share that unnormalised read pattern (`test_admin_consent_notices_v26.py`,
+`test_admin_preferences_limit_pages_v26.py`, `test_ai_action_decision_tools.py`,
+`test_cubi_command_register_check.py`, `test_e2e_harness_register_census.py`,
+`test_expense_help_basis_v26.py`, `test_help_booklet_register.py`); all of them passed in the same
+full local run, so this unit changes none of them and books the census for the next.
+
+**Number, and why D-736.** Census on `eba97bd73`, this unit's base: 63 `### D-` headings, 63
+distinct, D-401..D-734, max `D-734`. `D-735` is not free in the social sense even though it is free
+in the file - line 3's own `D-734` row states at register line 2953 that `D-735` is held for its
+next unit, PUB-001d - and this line does not take a number another line has written down. Of the
+ten most recently updated open PRs, only **#2850** adds `### D-` headings, at `D-728` and `D-731`;
+none mentions `D-736`, and `git grep D-736` over `origin/main` returns nothing. The uniqueness hole
+that caused this week's three collisions is still open: `git grep` over `tests/`, `tools/` and
+`.github/` for the `### D-` heading shape returns nothing, and row 101e's booked gate would have
+caught all three.
+
+**What this unit does not claim.** Nothing in the product moved: `git diff --stat` against the base
+is two test files. The flake is bounded, not removed - a writer that fails to commit inside the
+declared 10 s window still refuses the leg, which is the intended reading now that the window is
+named. The Postgres dialect is judged elsewhere
+(`tests/integration/test_postgres_mcp_project_selection_live.py`, its own job, green on run
+52061156881 while `test (3.13)` was red). The `Landing.` paragraph booked below this row was not in
+that squash: it records the merge after the fact, and the single-parent, file-set,
+blob-identity and byte-equality proofs it names are measured against `50d8bfb450de`.
+
+**Landing.** Squash-merged into `main` as **50d8bfb450de** (PR **#2873**, head `b9878af28d0a`),
+single parent **eba97bd734f4** - the tip main held when this branch was cut and the tip it still
+held when the merge ran, so `git merge-base origin/main b9878af28d0a` equals the parent and the
+proof's section 1e reads `main moved 0 paths since the merged base`.
+`D:/Temp/row101d/land-proof-2873.py` returns **ALL PASS (0 fails)** over **68** checks. Shape:
+`diff --shortstat eba97bd73..50d8bfb450` is `3 files changed, 166 insertions(+), 5 deletions(-)`,
+the landed file set equals `diff(CUT..HEAD)` equals the booked set
+(`docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md`, `tests/test_mcp_project_selection_persistence.py`,
+`tests/test_user_preference_register_v26.py`), and all three blobs are byte-identical
+certified..landing (`a93400997c`, `39a662ac19`, `9d3626851e`). Register: headings **63 to 64**, all
+distinct, max `D-736`, the `### D-736` block byte-identical head..landing at **86 lines**, sitting
+above a divider that keeps its blank line, no double blank inside the row. The five deleted lines
+across the two test files are exactly the ones this branch rewrote - the barrier and loop headers
+of leg 10 and the one-line `_source` read - and the check that says so has a planted extra loss as
+its control. Scope: line 3's `### D-733 `, `### D-730 `, `### D-732 `, `### D-734 ` rows are
+byte-identical pre-merge-main..landing at **10,904 / 5,129 / 4,952 / 7,611 bytes**, with truncation
+and token-swap controls that both bite, and `D-735` survives as prose only - 3 mentions, 0 headings
+- so the number stays line 3's. Gates on `b9878af28d0a`: all seven tracked legs green, `test
+(3.11)` 23m8s, `test (3.12)` 23m53s, `test (3.13)` 26m0s under run 52071093132, `typecheck
+(apps/web)` 1m18s, `(apps/client-sync)` 28s, `(apps/desktop)` 30s, `(apps/mobile)` 26s under run
+52071093136. `test (3.13)` is the leg that was red on run 52061156881 and is green here on the blob
+this row names, which is the whole point of the unit.
+
+**The red this line reports instead of hiding.** All three Vercel status contexts are red on the
+head: `Vercel – cubi-web-preview` carries the description `Deployment rate limited — retry in 24
+hours`, and `Vercel – consttruction-pm-platform-public` and `Vercel –
+consttruction-pm-platform-web` carry `Deployment failed.` with no console URL. Two facts make the
+quota the cause rather than this diff. That first description is the service naming its own reason,
+and `gh pr checks 2870` shows the same two contexts red on a docs-and-tests PR that merged at
+05:00:58Z with `cubi-web-preview` still green - the account's budget, not a build input, decides
+which of the three gets to run. And this diff moves only markdown under `docs/qa/` and two python
+test files, which is the inference rather than a measurement: no TypeScript, no build config,
+nothing a Next.js deployment reads. `gh api
+repos/.../branches/main/protection/required_status_checks` returns **404 Branch not protected**, so
+no required gate was skipped and the merge rests on the seven Actions legs. Clearing a Vercel build
+limit is a billing action on the platform owner's account; this line holds no such session and
+writes nothing there, so the condition is reported here and stays open, and the next line-4 landing
+on this account inherits it until the window passes.
+
+### D-737 — HS-031: three decision numbers were booked twice because nothing in the tree read the register, so the numbers get a gate and the product's own duplicates rule becomes the standard
+
+**The trigger, read off main's own commits.** `git grep` over `tests/`, `tools/` and `.github/` for
+the `^### D-` heading shape returned nothing before this unit: 63 rows, four lines, and no
+instrument in the repository ever opened the file it books into. Each line censused by hand at
+booking time, and a hand census only says what was true the last time someone ran it. Measured with
+the new tool against main's stored blobs: `0ff667ab96ec` and `cd1cf7edc` each carry **62 headings,
+61 distinct**, the duplicate being `D-730`; `eba97bd73` and `50d8bfb45` carry 63 and 64 distinct.
+That is this week's collision class, still sitting in history unrefused, and `D-733` exists only
+because line 3 and this line both saw `D-731` was claimed twice - #2850 registers it and cites it
+on 38 lines across 18 files, 13 of them under `src/`, `apps/` or `tests/`. A collision does not
+bend a heading; it breaks other lines' shipped citations.
+
+**What Help says, and it does say something.**
+`docs/reference/help/engineering-v26/pages.txt:11488-11505` (G57535-02, 9 October 2026), Chapter 5,
+printed page 16 of 68, under *Renumber activity IDs in the Activity Table*: `The Duplicates dialog
+box may appear after clicking OK. If it appears, type new activity IDs, as applicable, and click
+OK.` and the note beneath it, `If you click Cancel in the Duplicates dialog box, no activity IDs
+are renumbered, including activity IDs that are not duplicates.` So the product's own answer to an
+identifier colliding with an identifier is: stop, show the collision, and refuse the whole
+operation rather than silently renumber the rows that did not collide. The gate below copies that
+stance - it names the duplicated number and exits 1; it never picks a free number for the author.
+
+**Where Help is silent, with the inference named (rule 3).** Over `pages.txt` (43,089 lines):
+`decision register` 0 mentions, `decision log` 0, `audit trail` 0, `uniqueness` 0, `booking` 0. The
+Duplicates dialog governs activity IDs inside a project, not this repository's register. Carrying
+its stance onto decision numbers is an inference about how a shared identifier surface should be
+protected, stated here rather than presented as a Help mandate. Nothing in the product changed, so
+no parity matrix row moves.
+
+**The gate.** `docs/qa/tools/v26-help-parity-audit/register-decision-numbers.mjs`, four modes
+(`--check`, `--base=<ref|path>`, `--register=<path>`, `--control`, plus `--json=<out>`) and four
+claims: `decision-number-duplicate` (no two rows book one number), `decision-heading-malformed` (a
+`### D` row heading must read `### D-<digits> ` plus a title), `decision-row-lost-from-base` (every
+row the base ref carries is still present here - a squash that eats a booking is worse than a
+collision), `rules-divider-shape` (one `---` above the rules heading, blank line kept above it). No
+row count is pinned, deliberately: `register-evidence-kinds.json` shows what a pinned census costs,
+a staleness claim and a re-pin on every future landing. The register grows on every unit, so the
+gate judges shape and uniqueness and reports the census instead of flooring it.
+
+**Controls, and the real defect.** `--control` plants one falsification per claim: 4 plants, **0
+not biting**, on the shipped register (measured this session). The duplicate plant inserts a second
+row above the first rather than rewriting it, because rewriting is a renumber and a renumber is
+legal - which is exactly the negative control the python legs run: moving `D-730` to a free number
+passes the gate, duplicating it refuses. Stronger than any plant, the gate run against main's own
+stored blob `0ff667ab96ec` returns `register 62 row headings, 61 distinct, max D-732, 1 duplicated`
++ `DUPLICATE D-730` with exit code **1**. The instrument is proved against the historical defect,
+not only against a fixture.
+
+**The python legs and how they reach CI.** `tests/test_register_decision_numbers.py`, eight legs:
+the landed register passes; `--control` exits 0; a planted twin refuses naming the number; a
+renumber is not a collision; a row deleted against a readable base file refuses; an unreadable base
+prints `NOT RE-MEASURED: decision-row-lost-from-base` and `environment fact, not a verified claim`
+instead of scoring the claim clean; an eaten divider seam refuses; and the gate's heading count
+must equal the python-side count on this CRLF worktree, which is HS-030's host-regime lesson aimed
+back at this gate - a reader that demanded one line regime would pass here and read zero rows on
+the Linux runner. Runtime: **8 passed in 10.22 s**. No workflow edit was needed: `ci.yml:50` runs
+`python -m pytest -q`, which collects `tests/`, so the gate lands on every PR and on main the
+moment this row does. Adjacent censuses re-run clean on the new files -
+`test_e2e_harness_register_census.py`, `test_ai_action_decision_tools.py`,
+`test_register_evidence_citations.py`, `test_cubi_command_register_check.py`: 77 passed, 4 skipped
+in 266.36 s.
+
+**A rule was added to the shared list, and that is disclosed.** The rules section carried three
+entries. This unit appends a fourth, binding every future unit including this one: a decision
+number is booked once, the tool above is the census, and a duplicate refuses the landing. Editing
+the shared rules list is not this line's habit - rows are appended, rules belong to whoever wrote
+them - but the collision class is exactly the kind that costs another line its citations, and the
+rule is machine-enforced rather than a request, so it asks nothing of anyone that CI will not
+already check.
+
+**Number, and why D-737.** Census on this line's base `b2b8b11b6c` (#2875's squash): 64 `### D-`
+headings, 64 distinct, max `D-736`. `git grep D-737` over `origin/main` returns nothing. Over the
+diffs of the six most recently updated open PRs - #2875 (this line's booking), #2874, #2872, #2862,
+#2850, #2783 - `D-737` appears **0** times. #2872 adds one heading, `### D-735`, the number line 3
+wrote down for PUB-001d in its `D-734` row and which this line has never claimed; #2850 adds one
+heading, `### D-731`, which main does not carry - the recent headings on `b2b8b11b6c` are D-726,
+D-728, D-729, D-730, D-733, D-732, D-734, D-736, so D-731, D-735 and D-737 are each free and each
+claimed by exactly one line. `D-737` is therefore free in the file and free in the queue, and the
+gate this row ships is the first instrument that can say so without asking four lines to agree.
+
+**What this unit does not claim.** CI judges one checkout, so two open PRs that both book `D-737`
+are still invisible to each other until one lands - the booking-time census stays each line's duty,
+and `--base` is the closest approximation the tree can offer. On a shallow checkout that base is
+often unreadable, and the leg records which claim it could not re-measure rather than passing it;
+giving the register-reading legs full history stays booked (row 101f's queue item, `fetch-depth:
+0`). The seven other test files that read sources without normalising line endings, the `### D-`
+prose-citation sweep outside the register, and the two directory-only e2e reds are all still open.
+Nothing outside `docs/qa/` and `tests/` moved.
+
 ---
 
 ## Rules this register keeps for every future unit
@@ -2962,3 +3376,6 @@ at a decision number but D-732's, which is cited by its real id.
 2. A decision cites file + printed page and quotes the sentence it rests on.
 3. Where the Help is genuinely silent, the entry says so, names the inference, and work
    continues.
+4. A decision number is booked once.
+   `docs/qa/tools/v26-help-parity-audit/register-decision-numbers.mjs --check` is the census, and a
+   duplicate heading refuses the landing: it is the citations a collision breaks, not the heading.

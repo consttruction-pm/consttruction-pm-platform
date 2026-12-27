@@ -1,9 +1,9 @@
 {
-  "captured_at": "2026-12-26T04:49:52.123Z",
-  "register": "docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv",
-  "rows": 140,
+  "captured_at": "2026-12-27T23:14:51.906Z",
+  "register": "D:\\CUBI\\Documents\\GitHub\\cubi-l2-act015-20261223\\docs\\qa\\CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv",
+  "rows": 141,
   "kinds": {
-    "ci": 116,
+    "ci": 117,
     "phrase-only": 21,
     "resolvable": 3
   },
