@@ -221,11 +221,14 @@ a claim inside this one.
 
 ## Gates on this tree
 
-Main took #2873 (`D-736`) while this unit sat open, so the branch was rebased a second time onto `50d8bfb45` and the
-whole batch re-run there; the one rebase conflict was the two new register headings meeting at D-734's tail, and both
-are kept in numeric order. `logs/gates-rebase2.log` carries both passes, and every figure below is that run's. The
-first pass printed nothing for the python legs because it invoked `python`, which this host's Git Bash PATH does not
-carry; the re-pass used `py -3`, and that is recorded rather than quietly corrected.
+Main took #2873 (`D-736`) while this unit sat open, so the branch was rebased a second time onto `50d8bfb45`; the
+one rebase conflict was the two new register headings meeting at D-734's tail, and both are kept in numeric order.
+Main then took #2874 (an identity cap note) and #2875, which only books D-736's Landing paragraph, so the
+branch was rebased a third time onto `b2b8b11b6` and met no conflict there: #2875 edits the body of D-736 rather
+than the heading boundary D-735 sits at. Every figure below is the third head `5e49d44c9` and comes from
+`logs/gates-rebase3.log`; `logs/gates-rebase2.log` carries the same batch on `50d8bfb45` in two passes, the first
+of which printed nothing for the python legs because it invoked `python`, which this host's Git Bash PATH
+does not carry, and the re-pass of which used `py -3`; that is recorded rather than quietly corrected.
 
 `node --test apps/web/e2e/harness-selectors.test.mjs` 71 tests / 71 pass / 0 fail — widened legs, not new
 ones: the collapse census inside them is 13 now and the fake host paints the panel. `node --check` clean
@@ -236,20 +239,20 @@ suites 61 / 61, twice: in one `node --test` process, and one process per file as
 rebased head measured 60 / 61, and the earlier 61 / 61 on the pre-rebase head is now read as that same leg having won
 its race rather than as evidence. `witness-teardown.test.mjs` also sweeps the profile families in `%TEMP%`, so two
 copies at once produce a false "counted a name it could not classify", which is why this batch runs sequentially. The
-eight project-website pytest suites: 146 passed in 26.55 s, 43 of them the new
+eight project-website pytest suites: 146 passed in 21.53 s, 43 of them the new
 `tests/test_pub001d_scheme_elements.py`; the migration trio this unit's step touches gives 21 passed, 3 skipped in
-8.59 s. `preflight-witness-hooks.mjs`: GREEN on this harness at 33/33
+5.42 s. `preflight-witness-hooks.mjs`: GREEN on this harness at 33/33
 names, 27/27 pairs, 1/1 commands, 3/3 routes, `HOOK_CONTROL=1` ok after the checker learned the preview
 server's own markup (12 references resolved across four harnesses, measured old-checker vs new on the
 same tree). `line5-closure-census.mjs`: GREEN, `register=140 rows`, `LINE5_CENSUS_CONTROL=1` refuses all
 9 planted falsifications. `register-run-claims.mjs --check`: 14 claims, 0 rows refusing, 0 unresolvable.
 `src-citation-coverage.mjs`: GREEN at 149 cites / 92 anchored / 57 unanchored, pinned set unmoved, 0
-broken. `tests/test_pwrc20_legend_trace.py` 9 passed in 21.09 s; the five doc-gate files 45 passed in 220.23 s;
-census/boot/report-contract/key-matrix 69 passed in 106.42 s. A tail-pin sweep on this head finds no assertion left
+broken. `tests/test_pwrc20_legend_trace.py` 9 passed in 11.81 s; the five doc-gate files 45 passed in 164.20 s;
+census/boot/report-contract/key-matrix 69 passed in 46.36 s. A tail-pin sweep on this head finds no assertion left
 behind by step 74: the one file a crude `grep` flags, `tests/integration/test_postgres_mcp_project_selection_live.py`,
-pins step 72 by position at `:166` rather than the tail, which is why its Postgres leg was green on the pushed head.
-Every changed file is CRLF-clean: the bare-LF census over the 63 files in `git diff --name-only origin/main` returns 63 ok,
-0 bare, on that head with this pack staged, against `origin/main` `50d8bfb45`, +3,912/−91. Browser legs are recorded as blocked on this host
+pins step 73 by position, since `_STEP_VERSION = 73` at `:45` is indexed as `_STEP_VERSION - 1` at `:166`, rather than the tail, which is why its Postgres leg was green on the pushed head.
+Every changed file is CRLF-clean: the bare-LF census over the 114 files in `git diff --name-only origin/main` returns 114 ok,
+0 bare, on the head that lands with this pack staged, against `origin/main` `b2b8b11b6`, +4,235/−7,922. The five doc-gate files and the three node audits were re-passed on this text (45 passed in 286.20 s, `docgate_exit=0`), and `tests/test_help_coverage_matrix_check.py` gives 5 passed in 15.29 s because this booking touches a register row the coverage matrix reads. Browser legs are recorded as blocked on this host
 and none of them is booked: CI run 52058346108 is D-734's and is red at scenario 06, and HS-024 holds a
 red or unrun artifact out of ledger row 86.
 
@@ -281,7 +284,9 @@ batch: both node suites, the tsx legs, the four pre-flight profiles, the census 
 `register-run-claims.mjs --check`, the website and doc-gate pytest tallies), `gates-rebase.log` (the same batch
 re-run on the rebased head, which is where the handle-wait leg was caught at 60/61 and where every other figure
 above was re-measured), `gates-rebase2.log` (the same batch a third time on the second rebase head `50d8bfb45`,
-which is where the 61-file diffstat and the final figures in this pack were taken), `doc-gates-final.log` (the five
+where the second-rebase figures were re-measured), `gates-rebase3.log` (the same batch again on the third rebase
+head `5e49d44c9`, which is where every figure in the section above was taken, along with the diffstat and the
+bare-LF census with this pack staged and the tail-pin and register-structure sweeps), `doc-gates-final.log` (the five
 doc-gate files plus `register-run-claims.mjs --check` and `src-citation-coverage.mjs` re-run after the handle
 handshake and the prose edits: 45 passed, 14 claims / 0 rows refusing, 0 broken cites), `teardown-cishape.log` (the six e2e guard files, one `node --test` per file as
 `apps/web/package.json` runs them, on the repaired leg), `node-hs2.log` (the 71 harness
