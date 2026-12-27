@@ -2700,6 +2700,31 @@ needles over the two harnesses (31 required, 8 forbidden) with 11
 plants that each have to bite, so a future edit that drops a budget, a record or a count cannot pass
 this file quietly.
 
+**Landing.** Squash-merged into `main` as **e3f4076b0393** (PR **#2864**, single parent
+**45d2c2b05abd**, the tip main had reached when the rollup went green; this line cut its branch at
+**5f254473cdda**, so main itself moved 23 paths underneath this unit). `D:/Temp/row101d/land-proof-2864.py`
+reads the landing and returns **ALL PASS (0 fails)**, on: `parents = 1` and that parent equal to main's tip; the
+squash touching exactly the five booked paths and no other line's file; the three instrument blobs
+byte-identical between the certified head and the landing head (`layout-selector-v26.mjs`
+`ebf5113dc6`, `progress-history-v26.mjs` `b49d898f52`, `harness-selectors.test.mjs` `977f576449`), as is
+the delivery doc (`3b25147c6c`); the register as the only non-equal blob because main had appended its
+own rows to it, which is proved innocent three ways - the whole `### D-730` block is byte-equal to the
+certified one (66 lines), the count composes, `2710 = 2641 + 69` there and `12087 = 12010 + 77` in the
+delivery doc, and all 16 lines main had added to the register are still present; the whole-tree diff
+`certified..landing` equal to exactly main's own 23 moved paths; the marker scan finding no unfilled
+booking token and the line regime CR-free in the blob as this repo stores markdown, the last two with
+planted-marker and planted-CR controls that both bite.
+
+**The certificate had to be retaken, and why.** `apps/web/e2e/preview-e2e.mjs` - imported by both
+harnesses, so inside their boot read set - is one of main's 23 moves. Instrument-blob identity on this
+unit's own three files therefore does not carry the `9df6dff65` witness across the merge; the two
+harnesses were re-dispatched against the landing sha on the throwaway ref `line4/land-confirm-2864`, run
+**52036694496**, which reads `verdict=GREEN status=passed scenarios=15 pass=15 fail=0` for layout-selector-v26 and `scenarios=8 pass=8 fail=0` for progress-history-v26 with `gitHead=testedCodeSha=e3f4076b0393`. Locally, the pin suite on
+the merged tree (`node --test apps/web/e2e/harness-selectors.test.mjs`) reports
+**66 tests, 66 pass, 0 fail**. The `docs/workspace/evidence/{layout-selector-v26,progress-history-v26}-2026-12-27`
+screenshot trees this unit's local pairs produced and the `D:/Temp/row101d` scratch were then removed,
+and the merged branch deleted from the remote; the durable pointers are the run ids booked above, not a
+committed artifact.
 ---
 
 ## Rules this register keeps for every future unit
