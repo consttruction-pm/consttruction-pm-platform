@@ -8,10 +8,10 @@ evidence a reader can open.
 
 | Field | Value |
 |---|---|
-| Audited tree | `feat/assistant-mcp-full-capability-plugin-2026-12-26`, tip `492e58000`, cut from `origin/main` `5f254473c` |
+| Audited tree | `feat/assistant-mcp-full-capability-plugin-2026-12-26`, tip `492e58000`, cut from `origin/main` `5f254473c`. One row is newer than that base: domain O's durable-run row and the deployed id count below were re-measured on the `schedule.job_status`/`schedule.job_result` family, which lands on `4f8ed77d7`. |
 | Audit date | 2026-12-27 |
 | Scope | the 177 id-shaped §4 items in domains A–N plus the 11 prose items of domain O = **188 items** |
-| Instruments | booted stdio connector catalog (**70** ids), booted preview catalog (**78** ids), their union (**105**), the deployed composition read off its single `build_ai_action_tools(` call by keyword (**42** keywords → **100** ids), and a file-level census of `src/construction_pm` for canonical services and their absent call sites |
+| Instruments | booted stdio connector catalog (**70** ids), booted preview catalog (**78** ids), their union (**105**), the deployed composition read off its single `build_ai_action_tools(` call by keyword (**42** keywords → **102** ids), and a file-level census of `src/construction_pm` for canonical services and their absent call sites |
 | Coordinate convention | bare paths are relative to `src/construction_pm/`; `http/`, `application/`, `deployment/`, `delay_analysis/`, `backend_p0/`, `intelligence/`, `scheduling/` and `importing/` are packages there |
 | Not re-measured today | the live hosted wire (`cubi-gateway-hosted`). Its last figure, **94** tools, is the one `ASSISTANT_TOOL_REGISTRY.md:439` records and it was taken while the row was connected; the row is disconnected in this session, so this file does not derive any per-id wire diff from it. Reconnecting is the owner's action, not this unit's (§12: do not reset, reauthorize or replace the current Hosted MCP connection without cause). |
 
@@ -32,9 +32,9 @@ evidence a reader can open.
 
 ## The surfaces, measured
 
-One registry, three compositions, all through `ai_action_tool_registry.build_ai_action_tools` (44
-parameters; each composition passes a different subset, and that subset is the only thing that decides
-what its catalog holds).
+One registry, three compositions, all through `ai_action_tool_registry.build_ai_action_tools` (45
+keyword-only parameters, read off `inspect.signature` on 2026-12-27; each composition passes a
+different subset, and that subset is the only thing that decides what its catalog holds).
 
 | Surface | Ids | How measured |
 |---|---|---|
@@ -337,7 +337,7 @@ counted below, which is why the rollup carries no GATED_WRITE column.
 | اعلان‌ها (notifications) | NOT_IMPLEMENTED | — | searched `class .*Notification`: zero hits; the only notify path is `p6_issue_api.py:440`, and notifications exist as a generic workbench kind | |
 | Help و Knowledge | WIRED_READ | `knowledge.read` (`ai_action_knowledge_tools.py:455`), `knowledge.search` (`:377`), `knowledge.ask` (`:569`) | `knowledge/api.py:122` | six archived corpora in `docs/reference/help/`, and the language engine answers in thirteen languages over them |
 | Import / Export | NOT_WIRED | — | `/p6/interchange/<fmt>/import\|export` (`http/project_lifecycle_routes.py:2723/:2751`), `p6_xer_codec.py`, `p6_xlsx_codec.py`, `project_xlsx_export.py`, `importing/` (Excel/P6 XER/P6 XML/MS Project fidelity engines) | the largest unwired surface in this file. `CAPABILITY-STATUS.md` carries the workbook round trip at WIRED_WRITE for the *routes*, with the round-trip witness and its 334-of-336 exact field counts; nothing reaches an assistant id |
-| وضعیت عملیات طولانی (long-running job status) | NOT_WIRED | — | `scheduling_job_api.py:127/:263/:267/:282`, worker legs `/api/v1/schedule/worker/status\|tick` | `schedule.calculate` can submit a run; no id can ask what happened to it, which is why `schedule.job_status`/`schedule.job_result` are this line's next family |
+| وضعیت عملیات طولانی (long-running job status) | WIRED_READ | `schedule.job_status` (`ai_action_schedule_tools.py:1218`), `schedule.job_result` (`:1364`) | `scheduling_job_api.py:127/:263/:267/:282` through `SchedulingJobApiHolder`, served at `http/project_lifecycle_routes.py:13872/:13876`; worker legs `/api/v1/schedule/worker/status\|tick` | the pair rides `schedule.calculate`'s own gate (`ai_action_tool_registry.py:822`) rather than a new keyword, so an assistant that can queue a run can ask what became of it and one that cannot gets neither id. Mounted on the deployed composition alone; `tests/test_ai_action_schedule_job_read_tools.py` and `tests/architecture/test_production_runtime_scheduling_job_wiring.py` drive it against the same register the operator's `GET` answers from. The worker lease and tick legs stay unwired on purpose — an assistant that leases a job would be a second worker, and the reads refuse `worker_token` by name |
 | تاریخچه تغییرات (change history) | WIRED_READ | `audit.read`, `change.history.read`, `issue.history`, `document.version` | `central_audit.py` | |
 | پیوست‌ها (attachments) | NOT_WIRED | — | `document_api.py:148` (upload) and the content routes `http/project_lifecycle_routes.py:5548/:5571/:5653` | same size-class objection as `document.download` |
 | جست‌وجوی موجودیت‌ها (entity search) | NOT_IMPLEMENTED | — | no global entity-search service exists; the per-domain reads above are the only search paths | |
@@ -365,10 +365,10 @@ Derived by the command at the end of this file rather than counted by hand.
 | L — کیفیت و صحنه | 11 | — | 1 | — | 5 | 5 |
 | M — تیم و وظایف | 9 | 2 | — | — | 4 | 3 |
 | N — سازمان و حاکمیت | 12 | 3 | — | 1 | 8 | — |
-| O — سطوح مشترک | 11 | 3 | — | 3 | 3 | 2 |
-| **All domains** | **188** | **39** | **21** | **24** | **75** | **29** |
+| O — سطوح مشترک | 11 | 4 | — | 3 | 2 | 2 |
+| **All domains** | **188** | **40** | **21** | **24** | **74** | **29** |
 
-188 of 188 §4 items carry a verdict; 39 WIRED_READ, 21 WIRED_WRITE, 24 PARTIAL, 75 NOT_WIRED, 29 NOT_IMPLEMENTED.
+188 of 188 §4 items carry a verdict; 40 WIRED_READ, 21 WIRED_WRITE, 24 PARTIAL, 74 NOT_WIRED, 29 NOT_IMPLEMENTED.
 <!-- ROLLUP-END -->
 
 ## Gap register — what closes each class of absence
@@ -433,6 +433,12 @@ source for a capability") decides the method, not the domain.
   which this host cannot produce without an owner-side account and a redeploy.
 - A registered id is not a clicked-through capability. Registry gap 7 says this of Table D and it says
   it of every WIRED_* row above.
+- A WIRED_* row is not a *speakable* capability either, and the durable-run row of domain O is the
+  proof: `schedule.job_status` and `schedule.job_result` carry no lexicon row, so nothing a user types
+  resolves to them today — a run question lists them among its candidates, and the bare id does not
+  even do that (`tests/test_intelligence_language_engine.py` pins both outcomes and says why the
+  lexicon change is its own unit). The row is WIRED_READ because the answer is reachable and tested on
+  the deployed composition, not because the sentence reaches it.
 - The counts in the surface table describe a branch that has not merged. PR #2862 is open; nothing here
   was deployed and no project data was touched.
 - Where this file disagrees with `ASSISTANT_TOOL_REGISTRY.md`, the registry's anchored tables win on
@@ -454,9 +460,10 @@ PYTHONPATH=src py -3 -X utf8 tools/assistant_audit_matrix.py
 # backticked id the "Assistant ids" column cites is in one of those two catalogs. The three
 # transport-layer names (cubi/project_context, cubi/project_select, cubi/workspace) are exempt
 # because they are JSON-RPC methods, not capabilities, and the matrix says so on each row that
-# uses one. schedule.calculate is exempt on a different basis — the deployed composition is the
-# only one that passes its builder keyword, and the leg re-proves that from the three call sites
-# rather than trusting this file.
+# uses one. The three ids of the durable-run family (schedule.calculate, schedule.job_status,
+# schedule.job_result) are exempt on a different basis — the deployed composition is the only one
+# that passes their shared builder keyword, and the leg re-proves that from the three call sites and
+# from a greppable tool_name declaration rather than trusting this file.
 PYTHONPATH=src CUBI_AI_ACTIONS_ENABLED=1 py -3 -X utf8 tools/assistant_audit_matrix.py --ids
 
 # Coordinates: resolve every module.py:NN in the file and refuse a missing file, an ambiguous one,
@@ -482,12 +489,12 @@ and nothing under `D:/CUBI` was written. Nine planted faults, nine caught:
 | `project.create` re-stated as `DONE` | structure | `status 'DONE' is not one of the eight, on row` followed by that item |
 | the `milestone.update` row deleted | structure | `domain D carries 18 rows, §4 names 19` and `187 rows parsed, §4 names 188` |
 | the all-domains item count changed from 188 to 187 | rollup | `the embedded rollup block does not match the tables (run with --write)` |
-| `decision.read` → `decision.teleport` in one ids cell | ids | `ids cited by the matrix that neither booted surface registers: ['decision.teleport']`, with `82 ids cited, 81 found` |
+| `decision.read` → `decision.teleport` in one ids cell | ids | `ids cited by the matrix that neither booted surface registers: ['decision.teleport']`, with `84 ids cited, 83 found` |
 | the `issue.create` citation's line number pushed past the end of that module | cites | `ai_action_issue_tools.py` — the file has 1415 lines |
 | the data-date read-tool citation moved onto an empty line | cites | `ai_action_data_date_tools.py` — blank line |
 | the attachment row's three content routes rewritten as bare continuations under the file named just before them | cites | `after document_api.py` — the file has 505 lines |
 | one escaped pipe in domain L un-escaped | structure | `domain L carries 10 rows, §4 names 11` |
-| a preview copy given the `schedule_calculate=` keyword | ids exemption | `schedule.calculate: schedule_calculate= is now passed off deployed too, so the id boots` |
+| a preview copy given the `schedule_calculate=` keyword | ids exemption | one line per exempted id, each ending `schedule_calculate= is now passed off deployed too, so the id boots` — the control demands all three, so a family that stops riding the one keyword cannot keep the exemption by inheriting it from a sibling |
 
 The last control is the one that matters for the deployed-only exemption: the row does not stay
 exempted because this file says so. Mount that family anywhere else and the instrument stops
@@ -500,7 +507,7 @@ matrix row was reached. The instrument does not distinguish a citation from a se
 citation, so an example of a broken coordinate has to be described rather than shown.
 
 Against the shipped file, on the same day: the default run prints `ok — 188 rows, rollup matches`;
-`--ids` prints `connector 70 preview 78 union 105; 82 ids cited, 82 found, ['schedule.calculate']
-exempt as deployed-only`; `--cites` prints `resolved 273 coordinates, 74 of them bare continuations,
-across 101 files`.
+`--ids` prints `connector 70 preview 78 union 105; 84 ids cited, 84 found, ['schedule.calculate',
+'schedule.job_result', 'schedule.job_status'] exempt as deployed-only`; `--cites` prints
+`resolved 278 coordinates, 76 of them bare continuations, across 101 files`.
 

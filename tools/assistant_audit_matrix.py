@@ -232,7 +232,13 @@ def booted_catalogs() -> tuple[set[str], set[str]]:
 # composition can mount, because their builder keyword is passed at that call site alone. The deployed
 # runtime needs a Postgres DSN and cannot be booted here, so ``deployed_only`` re-derives the claim
 # from the three calls instead of trusting the row. Add an entry only with the keyword that gates it.
-DEPLOYED_ONLY = {"schedule.calculate": "schedule_calculate"}
+# The two job reads ride ``schedule_calculate`` deliberately: a surface that cannot queue a run has no
+# run to read, so the family is mounted whole or not at all, and one keyword carries all three ids.
+DEPLOYED_ONLY = {
+    "schedule.calculate": "schedule_calculate",
+    "schedule.job_status": "schedule_calculate",
+    "schedule.job_result": "schedule_calculate",
+}
 
 BUILD_SITES = {
     "connector": SRC / "mcp_server_cli.py",
