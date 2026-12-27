@@ -116,8 +116,10 @@ from .ai_action_scenario_read_tools import (
 from .ai_action_schedule_tools import (
     ScheduleCalculateDependencies,
     ScheduleCompareDependencies,
+    ScheduleJobReadDependencies,
     build_schedule_calculate_tool,
     build_schedule_compare_tool,
+    build_schedule_job_read_tools,
 )
 from .ai_action_data_date_tools import (
     DataDateReadDependencies,
@@ -825,6 +827,20 @@ def build_ai_action_tools(
         tools.append(
             build_schedule_calculate_tool(
                 deps=schedule_calculate,
+                idempotency_store=idempotency_store,
+                transaction_manager=transaction_manager,
+            )
+        )
+        # The two reads of that same run, built over the *one* holder in the bag above: an
+        # assistant that can queue a calculation but cannot ask what became of it leaves the
+        # engineer with "queued" as the last word, which is the failure the durable register exists
+        # to avoid. No new keyword joins the signature here on purpose -- a second bag around the
+        # same holder would be a second name for one authority, and the deployed-only gate is
+        # already the honest boundary: the preview and the connector compose no register, so they
+        # advertise none of these three ids rather than mounting reads that can only refuse.
+        tools.extend(
+            build_schedule_job_read_tools(
+                deps=ScheduleJobReadDependencies(holder=schedule_calculate.holder),
                 idempotency_store=idempotency_store,
                 transaction_manager=transaction_manager,
             )

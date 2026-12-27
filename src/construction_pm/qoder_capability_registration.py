@@ -224,6 +224,14 @@ CANONICAL_CAPABILITY_PERMISSIONS = {
     # (project_lifecycle_routes.py:13474-13476), which is what ``schedule.calculate`` matches.
     "schedule.compare": "project.read",
     "schedule.calculate": "project.write",
+    # The two reads of a durable run carry the grant the operator's own job routes ask for:
+    # ``GET /api/v1/schedule/projects/<id>/jobs/<job_id>`` and its ``/result`` half open the project
+    # through ``_api.open_project`` (project_lifecycle_routes.py:13844) rather than the
+    # ``Permission.PROJECT_WRITE`` that submitting and cancelling ask for (:13840). The register's
+    # own visibility check then refuses a row outside the caller's tenant and project as not found,
+    # so the assistant's grant and the engine's boundary are the same line twice, not a choice.
+    "schedule.job_result": "project.read",
+    "schedule.job_status": "project.read",
     "resource.check_availability": "project.read",
     # The reflection read answers from the stored link, the register's own menu state,
     # the saved difference run and the merge journal; it writes nothing and recomputes
