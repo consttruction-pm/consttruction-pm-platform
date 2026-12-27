@@ -323,6 +323,14 @@ const HARNESS_NAMED = [
   // against the run's head rather than taking on trust - and it is no longer left on the 2026-12-02
   // isolated-runtime transcript it carried.
   "activities-v26-scenarios",
+
+  // ADM-004p (line 1): the tenant's Global Activity Codes window - the rail command, the scope filter that
+  // makes an empty list a claim rather than a silence, the one POST whose body names the tenant, the same row
+  // read from the tenant's other project, and the viewer the served gate refuses. New harness under the
+  // WS-009/WS-010 rule: its register row was created empty in this unit and only this sync may write a status
+  // into it, so VERIFIED is the downloaded artifact's claim. Listing it is also what lets --only find its
+  // report - an unlisted spec is the silent no-op HS-001 built this list to refuse.
+  "adm004p-global-activity-codes-v26",
 ];
 
 // HS-020 - the list above is an annotation log, not the universe of harnesses this register can be scored from.
