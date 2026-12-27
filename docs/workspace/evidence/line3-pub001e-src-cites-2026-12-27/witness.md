@@ -1,4 +1,4 @@
-# PUB-001e — every Help line citation inside `src/` is resolved against the tree; PR #2861
+# PUB-001e — every Help line citation inside `src/` is resolved against the tree; PR #2863
 
 Unit branch `line3/pub001e-cite-coverage`, off main `5f254473c` (merged into the branch as `3500692c7` so the
 gate runs on the tree it lands on), decision register **D-730**, discharging the residue D-728 booked:
