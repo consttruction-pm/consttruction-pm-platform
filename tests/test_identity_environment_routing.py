@@ -560,6 +560,9 @@ def test_workbench_copy_is_translated_in_both_bundles() -> None:
     for key in (
         "wb.liveNote", "wb.due", "wb.dueMore", "wb.dueEmpty", "wb.register", "wb.registerSub",
         "wb.registerMore", "wb.checkout", "wb.portfolioEmpty", "wb.contextEmpty", "wb.pulseNote",
+        # The switch's own five: a control that writes needs its pending, accepted and refused
+        # sentences in both bundles, or a refusal would print a key instead of the route's code.
+        "wb.groupLabel", "wb.groupHint", "wb.groupPending", "wb.groupOk", "wb.groupRefused",
     ):
         assert en.count(f'"{key}"') == 1, key
         assert fa.count(f'"{key}"') == 1, key
@@ -934,7 +937,7 @@ def test_served_witness_reads_the_workbench_sections_it_claims() -> None:
     # A section the resolver does not build may not be claimed by a screen, or witnessed either.
     assert set(re.findall(r'data-wb-section="([a-z]+)"', screen)) == set(sections)
     journey = witness.split("async function runIdentityWorkbenchJourney", 1)[1].split(
-        "async function waitForHttp", 1
+        "async function runIdentityPortfolioGroupJourney", 1
     )[0]
     assert "await runIdentityWorkbenchJourney(identityPage, baseUrl);" in witness
     # The leg is exported beside the other four, because a leg no harness can import is a leg
@@ -1015,6 +1018,89 @@ def test_served_witness_reads_the_workbench_sections_it_claims() -> None:
     assert "identity-sample-set" not in enterprise, "no identity document is unbound in this build"
 
 
+def test_served_witness_switches_the_portfolio_group_it_reads() -> None:
+    """The group leg is the identity family's only write, so it is pinned harder than a read leg.
+
+    The map's open item said a switching unit has to bring the route's own refusal codes with it, so
+    the pins below are about exactly that: the verb and member the leg may send, the reads it owes
+    afterwards, the served values it compares the paint against, the literal code a refusal has to
+    reach the page in, and the fact that it leaves the session holding the group it was found on.
+    """
+    witness = (ROOT / "apps" / "web" / "e2e" / "preview-e2e.mjs").read_text(encoding="utf-8")
+    screen = (ROOT / "apps" / "web" / "identity" / "assets" / "js" / "screens-core.js").read_text(
+        encoding="utf-8"
+    )
+    app = (ROOT / "apps" / "web" / "identity" / "assets" / "js" / "app.js").read_text(
+        encoding="utf-8"
+    )
+    resolver = (ROOT / "apps" / "web" / "identity" / "assets" / "js" / "source.js").read_text(
+        encoding="utf-8"
+    )
+    leg = witness.split("async function runIdentityPortfolioGroupJourney", 1)[1].split(
+        "async function waitForHttp", 1
+    )[0]
+    # Called last in the identity profile, because the legs above must be witnessed against the
+    # selection they find, and exported beside them: an unimported leg is a leg nothing counts.
+    assert "await runIdentityPortfolioGroupJourney(identityPage, baseUrl);" in witness
+    assert "runIdentityPortfolioGroupJourney," in witness
+    # Nothing about the contract is authored here: the key, the counts and the group list are taken
+    # from the answer the selection route gives before the leg writes to it.
+    assert "cubi-portfolio-selection.v1" in leg
+    assert "opened.groups.find" in leg
+    assert "opened.visible.filter" in leg
+    for authored in ("CUBI-REF", "industrial", "infrastructure", '"all"'):
+        assert authored not in leg, authored
+    # One write per choice, on the route the pulse already reads, carrying only its documented member.
+    assert 'JSON.stringify({ portfolio_key: target.key })' in leg
+    assert 'JSON.stringify({ portfolio_key: "" })' in leg
+    assert "portfolio_key: opened.current" in leg
+    assert "writes.length === 1" in leg
+    assert 'chosen[0].method === "POST"' in leg
+    # A successful choice is followed by the whole screen being asked again, never patched locally.
+    assert "rereads.every(isAllowedPath)" in leg
+    assert "/api/projects/${encodeURIComponent(projectId)}/workbench/context" in leg
+    assert "/api/projects/${encodeURIComponent(projectId)}/risks" in leg
+    # The tally needs its own counter, installed before the document and taken back after it: a leg
+    # that lost the injection would still pass every path census above.
+    assert "Page.addScriptToEvaluateOnNewDocument" in leg
+    assert "Page.removeScriptToEvaluateOnNewDocument" in leg
+    assert "loadWrites.length === 0" in leg
+    # The load census splits the shell's people read through the harness helper instead of widening its
+    # own allowlist: a leg that absorbed the chip route would pass the census while proving nothing about
+    # the screen, so the split is required and the route is banned from the leg's own list.
+    assert "screenReadsOnly(loadCalls" in leg, "the load census must split the shell read the harness way"
+    assert "/api/enterprise/users" not in leg, "the group leg may not name the chip route in its own allowlist"
+    assert "legCalls.filter((call) => call.method !== \"GET\").length === 3" in leg
+    # Every comparison is a served value: the register the route answers, the rows the screen prints,
+    # and the pulse cells that must survive the choice for it to stay reversible.
+    assert "served.current === target.key" in leg
+    assert "served.persisted === true" in leg
+    assert "JSON.stringify(served.visible) === JSON.stringify(expected)" in leg
+    assert "after.cards.length === Math.min(served.visible.length, WB_ROW_CAP)" in leg
+    assert "JSON.stringify(after.pulse) === JSON.stringify(before.pulse)" in leg
+    assert "after.cards.length < before.cards.length" in leg
+    # The refusal half of the map's condition: the route's literal code, read off the served
+    # attribute, and a refusal that spends no read and stores nothing.
+    assert 'refusal.action_served === "PORTFOLIO_REQUEST_INVALID"' in leg
+    assert "refusedWindow.length === 1" in leg
+    assert "refusal.select_value === target.key" in leg
+    # Restoring is witnessed by the route and the register, not only by the click.
+    assert "restored.current === opened.current" in leg
+    assert "JSON.stringify(restored.visible) === JSON.stringify(opened.visible)" in leg
+    assert "JSON.stringify(restoredPaint.cards) === JSON.stringify(before.cards)" in leg
+    # The page is still clean: no skeleton, no leaked dictionary key, no console error, no exception.
+    assert "after.skeletons === 0" in leg
+    assert "no unresolved dictionary key reaches the page after the switch" in leg
+    assert "newConsoleErrors.length === 0" in leg
+    assert "the group switch must throw no page exception" in leg
+    # The control the leg drives is the served list, routed to the resolver's own write.
+    assert 'data-action="wb-group"' in screen
+    assert 'selectPortfolioGroup(el.value || null);' in app
+    assert "export async function selectPortfolioGroup" in resolver
+    # A write note belongs to the load it was answered on, so re-entering the document clears it.
+    assert "action: null" in resolver
+
+
 def test_no_existing_document_references_the_identity_family() -> None:
     """Style isolation, proven on the shipped documents.
 
@@ -1088,7 +1174,14 @@ def test_shell_chip_paints_the_served_actor_and_holds_no_invented_person() -> No
     resolver = (ROOT / "apps" / "web" / "identity" / "assets" / "js" / "source.js").read_text(
         encoding="utf-8"
     )
-    block = resolver.split("the shell's actor", 1)[1]
+    # Cut where the section ends, not where the file does: a later unit appends its own section
+    # below the shell's, and a marker-to-EOF slice charges that section's tokens to the chip.
+    tail = resolver.split("============================== the shell's actor", 1)[1]
+    block = re.split(r"\n/\* ={16,} ", tail, maxsplit=1)[0]
+    # The bound has to bite: the write this screen does not make exists in the file and lives
+    # below the boundary. Erasing the section fails the reads above; widening the slice fails here.
+    below = tail[len(block) :]
+    assert "postJson" in below, "the chip census must bound the block, not lose the write"
     flat = " ".join(block.split())
     # Two reads, both already mounted, and neither of them a write.
     assert 'readJson("/api/session")' in flat

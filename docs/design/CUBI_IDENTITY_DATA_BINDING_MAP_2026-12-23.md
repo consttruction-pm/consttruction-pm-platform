@@ -8,10 +8,15 @@ this document used to leave unread — landed in `#2825` →
 `769dcc66f591382b4ad720f992f55c1495b3dd76`, squash-merged and read back at 2026-12-25T04:56:09Z: the branch was cut
 from `42c68a230`, carried onto `424adfa55`, and merged onto `4e31187a0`, which is what `main` named once #2824
 landed while this PR's CI ran. No identity environment reads the labelled sample set, and no environment is left
-unbound in this map.
+unbound in this map. The two follow-ups this line needed after it landed the same way: the approved visual
+identity assets in `#2849` → `cad3ffdfad7c981277aec09ea0db0b277fe1d338`, squash-merged and read back at
+2026-12-26T04:49:01Z, and the shell's actor chip — item 16 below — in `#2854` →
+`42bf4de17f2acd577631919b4468c0ae7b036e1f`, squash-merged on a tree-equality landing proof and read back at
+2026-12-26T10:34:20Z.
 **Date:** 2026-12-23; restamped 2026-12-24 for the stage-4 binding, 2026-12-25 for its carried-head gates,
 2026-12-25 again for #2815's landing and the stage-5 Workbench binding, and 2026-12-25 once more to book #2825's
-own landing
+own landing, 2026-12-26 to book #2849's and #2854's landings, and 2026-12-26 again for the group switch that
+closes item 17
 **Basis:** measured on main at `0aa8d2feb0456b326cc70d23668dde0b5cfeb299` (the tree #2772 landed); the stage-4
 head was carried onto `a3b25caa0` (main after #2809–#2813) and landed as `42c68a230`; the stage-5 head is
 carried onto a later main, and §6 re-checks the protected blobs against each of those bases.
@@ -187,14 +192,16 @@ deployable contract whose *last* mile is a flag and a provider, not a missing HT
   for it.
 * Writes carry a real CSRF contract: `identity_session.py:50-51` defines cookie `cubi_csrf` plus header
   `X-CSRF-Token`, and `csrf_cookie_header()` deliberately omits `HttpOnly` so the browser resolver can read
-  the cookie and echo it. `source.js` sends that header on every non-GET it makes — both scenario writes and
-  both earned-value measures — because `send()` adds it by method rather than by caller.
+  the cookie and echo it. `source.js` sends that header on every non-GET it makes — both scenario writes,
+  both earned-value measures and the session's group write — because `send()` adds it by method rather than
+  by caller, which is why the switch needed no header of its own to be witnessed.
 * The Reports environment is the only bound screen that *measures* rather than lists, and its two measures are
   the platform's own POSTs: `/p6/earned-value` and `/p6/earned-value/periods`. Everything else the printed
   document shows is a GET. The witness therefore fails the leg on any PUT, PATCH or DELETE it counts, and on a
   POST body that carries a field the snapshot contract does not take.
-* The five bound legs are witnessed together in **one** Chrome profile against **one** served runtime, in
-  product order, and a later leg reuses the planner session the identity legs opened instead of signing in again —
+* The six bound legs are witnessed together in **one** Chrome profile against **one** served runtime, in
+  product order — the group switch runs last, so the five environments are witnessed on the selection they
+  find, and a later leg reuses the planner session the identity legs opened instead of signing in again —
   measured, not assumed, because each leg asks `/api/session` first and records which of the two branches it took.
   A bound environment that needed its own sign-in would not be the same product. Stage 4's four legs took 91 s,
   47 s, 55 s and 8 s on its pre-carry tree and **104 s, 27 s, 41 s and 7 s** after that head was carried onto
@@ -376,15 +383,56 @@ deployable contract whose *last* mile is a flag and a provider, not a missing HT
     its own ban — and the split is pinned from both sides in
     `tests/test_identity_environment_routing.py:966-972` and `:1122-1136`, which fail if the split is
     dropped or if `enterprise` ever appears inside the Workbench leg's `readAllowed`.
-17. **The Workbench proves it prints the session's selection, not that it can change it.**
-    `/api/session/portfolio` answers `current`, `persisted`, the two counts and one entry per group with its own
-    `source`, and `wb.pulseNote` prints all of it — on the witnessed load `current all · persisted Yes ·
-    5 of 5 projects`. Nothing on the page selects a group, because selecting is a write and this unit issues none. The
-    refusal is witnessed rather than read off the module: a fetch counter installed before the landing document
-    exists records every `/api/` call it makes with its method, and the leg refuses any non-GET and any path outside
-    the routes it prints — which also refuses `/p6/`, `/scenario/` and `/ai/…`, the other four environments' reads. A later unit that adds group switching has to
-    bring the route's own refusal codes with it; until then the Workbench badge claims a live *read*, which is exactly
-    what was witnessed, and the gap stays open on purpose.
+    The same census class bit again from the other side, this time in the shell's own pin: the chip block was
+    sliced from its banner to end-of-file, so every section a later unit appends below the shell is charged
+    to the chip. The group switch is the first such section, and naming `postJson` in its doc comment failed
+    a chip assertion that neither unit had edited. The block now ends at the next section banner
+    (`tests/test_identity_environment_routing.py:1179-1184`), the write section carries the banner the rest
+    of the module already uses (`source.js:2425`), and the pin also requires `postJson` to exist *below* that
+    boundary — so the repair cannot be bought by deleting the section, and the next unit that appends one
+    is excluded without anyone editing this test again.
+17. **The Workbench can change the group its session reads, and the change is witnessed on a served preview.**
+    The portfolio card prints a `<select data-action="wb-group">` whose options are the served register and
+    nothing else (`apps/web/identity/assets/js/screens-core.js:168-183`, routed at `app.js:3067-3071`), so a
+    group the route did not answer cannot be chosen from it; the scripted cases hold to the same rule on the
+    client side, that the resolver posts what the control holds and substitutes no key of its own
+    (`apps/web/identity-source.test.mjs:2135-2247`), and the leg's own text refuses an authored domain name
+    or a literal `"all"`. The write is the route's own: `selectPortfolioGroup` posts `{ portfolio_key }` to
+    `/api/session/portfolio` (`source.js:2445-2452`) because `postJson` (`source.js:127`) is the only verb
+    the identity transport has, while the dispatch answers GET, PUT and POST on one handler and states PUT
+    as canonical (`construction_pm/http/project_lifecycle_routes.py:2096`) and the workspace's own
+    `storePortfolioSelection` posts when its host has no `put` (`apps/web/src/workspace-portfolio.ts`). No
+    endpoint, table or second store is added: the choice persists on the login session under the same
+    `cubi-portfolio-selection.v1` contract the pulse already reads, and an accepted choice re-asks the screen
+    through `loadWorkbench({ force: true })` instead of re-filtering the rows the page happens to hold, so
+    the note beside the register states the re-read's answer rather than the click.
+    The sixth identity leg (`preview-e2e.mjs:5057`, called last at `:7160` so the five above are witnessed
+    against the selection they find) proves on a live preview: one POST per choice and exactly three non-GET
+    calls in the leg; the served `current` equal to the clicked key with `persisted === true`; the painted
+    register equal to the route's own first `Math.min(visible, WB_ROW_CAP)` rows and strictly shorter than
+    before while `total_project_count` holds and `current_project_count` narrows, with the heading and note
+    carrying the re-read's own total; the pulse note printing `current <key>` and `n of m` out of the answer
+    rather than the click; and every served group keeping its number and provenance, which is what makes the
+    choice reversible — the leg hands the session back the group it was found on and re-witnesses the
+    original paint with no skeleton, no dead control, no dictionary key and no console error left behind.
+    Its writes are counted by an interception installed before the document exists
+    (`Page.addScriptToEvaluateOnNewDocument`) and removed after it, so a leg that lost its counter fails
+    rather than passing quietly.
+    Registered rather than claimed: the refusal this runtime can reach through the served route is the one an
+    empty key draws, and `PORTFOLIO_REQUEST_INVALID` arrives word for word in both the `data-served`
+    attribute and the printed sentence, while the window it spends is that single POST and it changes
+    neither the group the screen holds nor the rows it prints (`preview-e2e.mjs:5357-5384`) — a refusal
+    re-asks nothing. `PORTFOLIO_KEY_UNKNOWN` and `PORTFOLIO_STORE_UNAVAILABLE` are refused in the scripted
+    suite only (`apps/web/identity-source.test.mjs:2189-2211`, `:2220-2233`, both languages printing the
+    literal code): nothing here can make the store answer 503 or name a group the register does not hold, so
+    those two codes are pinned as carried through `send()`, not witnessed as served.
+    The same census class reached this leg on its first served run, and from the third direction: its
+    tallies counted every call the document made, so the shell's actor-chip read of
+    `/api/enterprise/users?limit=200` was charged to the Workbench screen and the load census went red on
+    a route the shell legitimately reads. The leg now splits that read through the harness's own
+    `screenReadsOnly`, the way the other identity censuses do, and its five bound patterns are untouched;
+    the pin requires the split and refuses the chip route anywhere inside the leg, so absorbing a chrome
+    read into a wider allowlist cannot buy the green.
 18. **The register's over-cap branch has never been painted, witnessed or scripted.** `MAX_WORKBENCH_ROWS = 6`
     against a register that answers 5 rows on this runtime, and the scripted unit case plants the same five
     and asserts `registerTruncated === false` (`apps/web/identity-source.test.mjs:1832`). The due cap's true branch is
