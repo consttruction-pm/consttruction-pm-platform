@@ -1568,14 +1568,24 @@ assert rc_cd == 0, "the re-armed audit is not green: %s" % " | ".join(_cd[:8])
 booking3, qa3, ws3 = booking_set()
 print("booking set at the commit: %d paths, docs/qa %d %s, docs/workspace %d %s"
       % (len(booking3), len(qa3), qa3, len(ws3), ws3))
-sub(MD, [("@@NQA@@", word(len(qa3)), 1), ("@@QAS@", "" if len(qa3) == 1 else "s", 1),
-         ("@@NWS@", word(len(ws3)), 1), ("@@WSS@", "" if len(ws3) == 1 else "s", 1),
+# Every sentinel is spelled in its full `@@NAME@@` form here, and the probes below repeat that list rather than a
+# shorter one: a pattern missing its trailing `@` matches the first seven characters of an eight-character sentinel
+# and leaves one behind, and the old probe - looking only for the full form - then reported "sentinels 0" on a row
+# that read `two docs/qa paths@ and one@ docs/workspace path@`. That is what runs 23 and 24 booked; the row is prose,
+# so the surviving character is now convicted directly instead of being inferred from a sentinel census.
+sub(MD, [("@@NQA@@", word(len(qa3)), 1), ("@@QAS@@", "" if len(qa3) == 1 else "s", 1),
+         ("@@NWS@@", word(len(ws3)), 1), ("@@WSS@@", "" if len(ws3) == 1 else "s", 1),
          ("@@QAPATHS@@", "; ".join("`" + p + "`" for p in qa3 + ws3), 1)])
 assert booking_set()[0] == booking3, "counting the booking set changed it"
 
 back = MD.read_bytes().decode("utf-8")
 bl = back.split("\r\n")
 row = next(l for l in bl if l.startswith("| 2026-12-26 | ADM-004p ("))
+# The row is prose, so an `@` that is not doubled has no legitimate way to be in it: it means a sentinel was matched by
+# a pattern one character shorter than the sentinel, which is exactly how runs 23 and 24 booked `two docs/qa paths@ and
+# one@ docs/workspace path@` while the sentinel census below read zero. Judged on the row, not inferred from the list.
+_lone = [m.start() for m in re.finditer(r"(?<![@])@(?![@])", row)]
+assert not _lone, ("a lone @ survives in the booked row: %s" % [row[max(0, i - 45):i + 45] for i in _lone[:3]])
 dl_now = sum(1 for l in bl if l.startswith("| 2026-"))
 print("matrix row at file line:", bl.index(row) + 1, "| fields:", len(row.split("|")) - 2,
       "| cell lengths:", [len(c.strip()) for c in row.split("|")])
