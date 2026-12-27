@@ -809,9 +809,9 @@ def route_privilege(
             # code values" under Enterprise > Activity Codes, and Ch.12 gives that window three
             # boxes of its own (p.63, committed text at pages.txt:26110-26117 under the footer
             # "Page 29 of 49"): Add, Edit and Delete Global Activity Codes. The route stays
-            # project-shaped for the reason written at :425-427, so the record's own fields
-            # decide which family answers the write, and a row that is not a Global *activity*
-            # code keeps project.add_project_activity_codes above untouched.
+            # project-shaped for the reason written at privilege_gates.py:425-427, so the
+            # record's own fields decide which family answers the write, and a row that is not a
+            # Global *activity* code keeps project.add_project_activity_codes above untouched.
             if _requests_global_activity_code(body):
                 key = _GLOBAL_CODE_BOXES[verb]
         if namespace == "global-change-definitions":
