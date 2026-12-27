@@ -1440,7 +1440,7 @@ async function main() {
       await page.waitFor(
         `(() => {
           const node = document.querySelector(${JSON.stringify(`${tdBody} [data-td-units-answer]`)});
-          return Boolean(node) && !/:\s*—/.test(node.textContent ?? "");
+          return Boolean(node) && !/:\\s*—/.test(node.textContent ?? "");
         })()`,
         "the window shows the server's Estimated Units",
         30000,
