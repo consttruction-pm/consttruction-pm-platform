@@ -380,6 +380,7 @@ def test_a_deployment_without_the_register_starts_answering_a_summarize_run() ->
             "project-website-graphics-columns",
             "project-website-report-columns",
             "mcp-project-selection-register",
+            "project-website-scheme-elements",
         ]
         assert not report.failed, [entry["signature"] for entry in report.failed]
         assert report.drift is None, report.drift
