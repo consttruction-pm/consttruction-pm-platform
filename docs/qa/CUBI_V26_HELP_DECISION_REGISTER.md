@@ -3223,7 +3223,8 @@ divergence rather than passing it off as Help's shape. Size is the one line whos
 "Size: Select a size for the selected item" (`:36586`) — so the panel states the accepted range and the emitted
 declaration says `px`; neither claims a typography Help did not specify.
 
-**Two instrument legs this unit had to repair before it could see its own result.** `waitForNotice` returned the
+**Two instrument legs this unit had to repair before it could see its own result, and a third its own batch
+caught.** `waitForNotice` returned the
 first read whose *notice* matched, and the product sets the notice before it re-reads the register
 (`workspace-project-website.ts:798-816` writes `state.notice`, then awaits `load()`) while a refresh keeps the old
 rows on screen (the loading paragraph only paints when nothing has ever loaded, `:219-226`) — so on a fresh
@@ -3259,12 +3260,29 @@ markup: on `preview-e2e` the five persona cards `value="admin|planner|viewer|ent
 this harness, and `value="labor"` on `top-down-estimation-v26`. Twelve moved and nothing else did, so that diff is
 the bound on the rule — it is not a claim that the remaining 113 `preview-e2e` references are correct.
 
+**A third instrument waited on a duration, and the rebase caught it.** Re-running this unit's gate batch on the
+rebased head gave the five e2e guard suites 60/61: `a profile another process is holding open is not reported as
+removed` (`apps/web/e2e/witness-teardown.test.mjs:110-162`) failed with `AssertionError: a held profile must not be counted as
+reclaimed on Windows` while the same file, run alone, gave 14/14. The leg spawns a second node process to hold a
+file inside an aged profile, sleeps a fixed 1 200 ms, then expects the claim rename to answer `EPERM`; polled
+until the veto first appeared, that child took **4 362 ms** to boot and open the file on this host, so the probe
+ran while the profile was still unheld and the rename succeeded. The same fixed-sleep class D-734 landed its guard
+against, in a file this unit otherwise does not touch, and the same cure: the child now announces its `openSync`
+over an IPC channel, the parent waits for that message under `HANDLE_BUDGET_MS = 15_000`, an early exit answers
+`HOLDER_EXITED_BEFORE_OPEN`, running out answers `HOLDER_HANDLE_TIMEOUT`, and the elapsed wait prints as
+`handleWaitMs` (571 and 723 on the two rounds that followed the repair). `apps/web/package.json` invokes each e2e
+file as its own `node --test` process, which is why CI's `web` leg never met the leg red: the failing shape was
+this batch's five files in one command, and the passing shape before the repair was that same race won by chance.
+
 **Gates on this tree.** `node --test apps/web/e2e/harness-selectors.test.mjs` 71 tests / 71 pass / 0 fail
 — the count D-734 booked, because this unit widened two of those legs rather than adding a third: the
 collapse-read census inside them moves 8 → 13 and the fake host grows the Display Properties panel.
 `node --check` clean on the harness, the guard and the pre-flight; `npx tsx --test
 src/workspace-project-website.test.ts src/project-website-api.test.ts` 64 tests / 64 pass; the five e2e
-node suites besides `harness-selectors` 61 tests / 61 pass, run alone — `witness-teardown.test.mjs`
+node suites besides `harness-selectors` 61 tests / 61 pass on the rebased head, twice in one command and once
+per file — that figure is the repaired one, since the same batch measured 60/61 before the handle-wait leg
+above was fixed, and the pre-rebase 61/61 is now read as that race won rather than as evidence. The batch
+still runs sequentially because `witness-teardown.test.mjs`
 sweeps the two profile families in `%TEMP%`, and a second copy of itself in flight makes it report a
 name it cannot classify, which is an instrument collision and not a product red; the same file is green
 on `origin/main` on this host. The eight project-website pytest suites give 146 passed in 45 s, 43 of
@@ -3285,8 +3303,8 @@ web, PostgreSQL-integration and typecheck legs green and all three python lanes 
 `tests/test_migrations_identity_account_columns.py` carried version `74` without this step's name, so a fresh
 deployment reached one step further than the names could say. Naming `project-website-scheme-elements` in each tail
 (`356f3139f`) gives 21 passed / 3 skipped locally for the trio, and the raw excerpt ships as
-`logs/ci-52067609577-python-legs.txt`. Measured on the rebased head with this pack staged, the PR diff is 57 files,
-+3,585/−88 against `origin/main` `eba97bd73`, 0 bare LF. None of that books a browser leg: the last witness on the line is D-734's
+`logs/ci-52067609577-python-legs.txt`. Measured on the rebased head with this pack staged, the PR diff is 60 files, +3,739/−91 against
+`origin/main` `eba97bd73`, and the LF census over those 60 files reads 0 bare LF. None of that books a browser leg: the last witness on the line is D-734's
 run 52058346108, red at scenario 06, and this unit's seven local browser runs are recorded as blocked on this host
 in `docs/workspace/evidence/line3-pub001d-scheme-elements-2026-12-27/witness.md`, per HS-024.
 

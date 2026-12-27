@@ -155,7 +155,7 @@ know, so a stale map cannot paint a selector the renderer does not have.
    (`workspace-project-website.ts:580`) and scenario 08 books it as a divergence rather than passing it off as
    Help's shape.
 
-## Two instrument legs this unit had to repair before it could see its own result
+## Three instrument legs this unit had to repair before it could see its own result
 
 **`waitForNotice` returned a state the page had not finished painting.** The product writes the notice, then
 re-reads the register (`workspace-project-website.ts:798-816`), and a refresh keeps the old rows on screen
@@ -178,8 +178,26 @@ submenu that opens on the frame after the trigger expands and disappears again o
 there (`ASSERTION_FAILED: Tools ▸ Publish ▸ Project Web Site is missing or disabled`). Waiting for the row in a
 *separate* read did not fix it either — run 6 passed the wait and the click immediately after it still found
 nothing — so the check and the click now live inside one read, under HS-029's rule, with an explicit 15 s
-budget and the time spent recorded in scenario 01's details as `menuWaitMs` (`:157-172`). Neither leg softens an
-expectation; both refuse louder than before.
+budget and the time spent recorded in scenario 01's details as `menuWaitMs` (`:157-172`).
+
+**The teardown suite's external-handle leg waited a duration instead of the handle.** Re-running the gate
+batch on the rebased head is what surfaced it: the five e2e suites came back 60/61 with
+`a profile another process is holding open is not reported as removed`
+(`apps/web/e2e/witness-teardown.test.mjs:110-162`) red on
+`AssertionError: a held profile must not be counted as reclaimed on Windows`, and the same file run alone gave
+14/14. The leg spawns a second node process to hold a file inside an aged profile, sleeps a fixed 1 200 ms, and
+then expects the claim rename to answer `EPERM`. Polled until the veto first appeared, that child needed
+**4 362 ms** to boot and open the file on this host, so the probe ran against an unheld profile, the rename
+succeeded, and a teardown that had done nothing wrong was reported as having deleted a live profile. This is the
+same class D-734 landed its guard against — a fixed sleep standing where an observable state belongs — so the
+child now announces its `openSync` over an IPC channel and the parent waits for that message under an explicit
+`HANDLE_BUDGET_MS = 15_000`, with `holder.once("exit")` answering `HOLDER_EXITED_BEFORE_OPEN` and the budget
+answering `HOLDER_HANDLE_TIMEOUT` rather than a pass; the elapsed wait prints in the test's own diagnostics
+(`handleWaitMs=571` and `723` on the two rounds). `witness-teardown.test.mjs` is not a file this unit otherwise
+touches, and `apps/web/package.json` runs each e2e file as its own `node --test` process, which is why CI's
+`web` leg never saw the leg red: the failing shape was this batch's five files in one command.
+
+None of the three legs softens an expectation; all three refuse louder than before.
 
 ## The seven local runs, and what each one proved
 
@@ -206,9 +224,11 @@ a claim inside this one.
 `node --test apps/web/e2e/harness-selectors.test.mjs` 71 tests / 71 pass / 0 fail — widened legs, not new
 ones: the collapse census inside them is 13 now and the fake host paints the panel. `node --check` clean
 on harness, guard and pre-flight. `npx tsx --test src/workspace-project-website.test.ts
-src/project-website-api.test.ts` 64 / 64. The other five e2e node suites 61 / 61 when nothing else is in
-flight — `witness-teardown.test.mjs` sweeps the profile families in `%TEMP%`, so two copies at once
-produce a false "counted a name it could not classify", which is why this batch ran sequentially. The
+src/project-website-api.test.ts` 64 / 64. The other five e2e node suites 61 / 61, twice, in one command and
+once per file — after the handle-wait leg was repaired; before that repair the batch re-run on the rebased head
+measured 60 / 61, and the earlier 61 / 61 on the pre-rebase head is now read as that same leg having won its
+race rather than as evidence. `witness-teardown.test.mjs` also sweeps the profile families in `%TEMP%`, so two
+copies at once produce a false "counted a name it could not classify", which is why this batch runs sequentially. The
 eight project-website pytest suites: 146 passed in 45 s, 43 of them the new
 `tests/test_pub001d_scheme_elements.py`. `preflight-witness-hooks.mjs`: GREEN on this harness at 33/33
 names, 27/27 pairs, 1/1 commands, 3/3 routes, `HOOK_CONTROL=1` ok after the checker learned the preview
@@ -217,8 +237,9 @@ same tree). `line5-closure-census.mjs`: GREEN, `register=140 rows`, `LINE5_CENSU
 9 planted falsifications. `register-run-claims.mjs --check`: 14 claims, 0 rows refusing, 0 unresolvable.
 `src-citation-coverage.mjs`: GREEN at 149 cites / 92 anchored / 57 unanchored, pinned set unmoved, 0
 broken. `tests/test_pwrc20_legend_trace.py` 9 passed; the five doc-gate files 45 passed;
-census/boot/report-contract/key-matrix 69 passed. Every changed file is CRLF-clean (0 bare LF); 57 files,
-+3,585/−88 against `origin/main` `eba97bd73`, measured on the rebased head with this pack staged. Browser legs are recorded as blocked on this host
+census/boot/report-contract/key-matrix 69 passed. Every changed file is CRLF-clean (0 bare LF); 60 files, +3,739/−91
+against `origin/main` `eba97bd73`, measured on the rebased head with this pack staged — the LF census ran over
+all 60 and returned 60 ok, 0 bare. Browser legs are recorded as blocked on this host
 and none of them is booked: CI run 52058346108 is D-734's and is red at scenario 06, and HS-024 holds a
 red or unrun artifact out of ledger row 86.
 
@@ -244,9 +265,12 @@ until a witness runs on this unit's landed sha.
 
 `scripts/dump-rule.py` and `scripts/dump-store.py` produced the two measured blocks above and run from the repo
 root (`py scripts/dump-rule.py`); they import this tree, so they need the checkout they ship in rather than an
-installed package. `logs/` carries the raw tool output behind the gate numbers: `gates-run.log` (the sequential
+installed package. `logs/` carries the raw tool output behind the gate numbers: `gates-run.log` (the first sequential
 batch: both node suites, the tsx legs, the four pre-flight profiles, the census and its control,
-`register-run-claims.mjs --check`, the website and doc-gate pytest tallies), `node-hs2.log` (the 71 harness
+`register-run-claims.mjs --check`, the website and doc-gate pytest tallies), `gates-rebase.log` (the same batch
+re-run on the rebased head, which is where the handle-wait leg was caught at 60/61 and where every other figure
+above was re-measured), `teardown-cishape.log` (the six e2e guard files, one `node --test` per file as
+`apps/web/package.json` runs them, on the repaired leg), `node-hs2.log` (the 71 harness
 guard legs), `tsx-unit.log`, `ci-52067609577-python-legs.txt` (the CI excerpt above), and
 `preflight-old-checker-pairs.txt` / `preflight-new-checker-pairs.txt` with `preflight-old-vs-new.md` beside
 them for the checker repair. Two files record instrument collisions rather than product results and are kept
