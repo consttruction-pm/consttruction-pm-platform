@@ -1,4 +1,4 @@
-# PWRC-20 — the legend witness reports the read that produced its own value; PR #PENDING
+# PWRC-20 — the legend witness reports the read that produced its own value; PR #2865
 
 Unit branch `line3/pwrc20-legend-trace`, off main `45d2c2b05`, decision register **D-731**, the follow-up to
 PWRC-19 (`3a6c6ae13`, PR #2857) whose instrument was measured for the first time on run 52028346353.
