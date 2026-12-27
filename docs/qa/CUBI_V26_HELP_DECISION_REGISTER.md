@@ -3278,10 +3278,17 @@ GREEN at 149 cites / 92 anchored / 57 unanchored, pinned set unmoved, 0 broken;
 `tests/test_pwrc20_legend_trace.py` 9 passed; the doc gates this row rides on — evidence citations, src
 citation coverage, Help quote pairing, matrix row shape, register run claims — 45 passed; the
 census/boot/report-contract/key-matrix quartet 69 passed. Line endings held: 0 bare LF across every
-changed `.md`, `.py`, `.ts`, `.mjs`. Diff against `origin/main` (`eba97bd73`): 49 files, +3,089/−260. No
-CI leg books this row: the last witness on the line is D-734's run 52058346108, red at scenario 06, and
-this unit's seven local browser runs are recorded as blocked on this host in
-`docs/workspace/evidence/line3-pub001d-scheme-elements-2026-12-27/witness.md`, per HS-024.
+changed `.md`, `.py`, `.ts`, `.mjs`. **CI on the pushed head** `fa286ceb9` — run 52067609577 — came back with the
+web, PostgreSQL-integration and typecheck legs green and all three python lanes red on the same three assertions,
+`3 failed, 13050 passed, 32 skipped` in each: the pinned ordered applied-step tails in
+`tests/test_migrations_summary_register.py`, `tests/test_migrations_summary_baseline_register.py` and
+`tests/test_migrations_identity_account_columns.py` carried version `74` without this step's name, so a fresh
+deployment reached one step further than the names could say. Naming `project-website-scheme-elements` in each tail
+(`356f3139f`) gives 21 passed / 3 skipped locally for the trio, and the raw excerpt ships as
+`logs/ci-52067609577-python-legs.txt`. Measured on the rebased head with this pack staged, the PR diff is 57 files,
++3,585/−88 against `origin/main` `eba97bd73`, 0 bare LF. None of that books a browser leg: the last witness on the line is D-734's
+run 52058346108, red at scenario 06, and this unit's seven local browser runs are recorded as blocked on this host
+in `docs/workspace/evidence/line3-pub001d-scheme-elements-2026-12-27/witness.md`, per HS-024.
 
 **What does not move.** Ledger row 86 still books six scenarios: the harness now carries ten (01-07 unchanged in
 intent, the new 08 and 09, and Close renumbered to 10), and HS-024 holds — a red or unrun artifact books

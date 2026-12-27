@@ -217,10 +217,28 @@ same tree). `line5-closure-census.mjs`: GREEN, `register=140 rows`, `LINE5_CENSU
 9 planted falsifications. `register-run-claims.mjs --check`: 14 claims, 0 rows refusing, 0 unresolvable.
 `src-citation-coverage.mjs`: GREEN at 149 cites / 92 anchored / 57 unanchored, pinned set unmoved, 0
 broken. `tests/test_pwrc20_legend_trace.py` 9 passed; the five doc-gate files 45 passed;
-census/boot/report-contract/key-matrix 69 passed. Every changed file is CRLF-clean (0 bare LF); 49
-files, +3,089/−260 against `origin/main` `eba97bd73`. Browser legs are recorded as blocked on this host
+census/boot/report-contract/key-matrix 69 passed. Every changed file is CRLF-clean (0 bare LF); 57 files,
++3,585/−88 against `origin/main` `eba97bd73`, measured on the rebased head with this pack staged. Browser legs are recorded as blocked on this host
 and none of them is booked: CI run 52058346108 is D-734's and is red at scenario 06, and HS-024 holds a
 red or unrun artifact out of ledger row 86.
+
+## The CI leg this unit's pushed head produced, and what it caught
+
+`gh run list --branch line3/pub001d-scheme-elements` on head `fa286ceb9`: web CI, PostgreSQL integration and
+client typecheck succeeded; **run 52067609577** (ConstructionPM CI) failed with the same three assertions in
+each of its python lanes — 3.11, 3.12, 3.13, `3 failed, 13050 passed, 32 skipped` in all three. The failures
+are `test_a_deployment_without_the_register_starts_answering_a_summarize_run`,
+`test_a_deployment_without_the_baseline_register_starts_answering_a_baseline_run` and
+`test_a_production_shaped_database_starts_answering_session_reads`, each an `AssertionError` comparing a
+pinned ordered applied-step list to what the migration chain now reaches.
+
+The cause is this unit's migration step 74: the three files carry an ordered list of applied-step *names*
+beside a list of *versions*, and the branch had added `74` without `project-website-scheme-elements`, so the
+assertion came back as a name mismatch rather than a length one. Naming the step in each tail (`356f3139f`)
+gives 21 passed / 3 skipped locally. The raw excerpt is `logs/ci-52067609577-python-legs.txt`. Nothing here
+softens the standing rule: this is a repaired instrument assertion, not a booked browser leg — CI's last
+witness on the line is still D-734's run 52058346108, red at scenario 06, and ledger row 86 stays unbooked
+until a witness runs on this unit's landed sha.
 
 ## What else is in this pack
 
@@ -229,8 +247,9 @@ root (`py scripts/dump-rule.py`); they import this tree, so they need the checko
 installed package. `logs/` carries the raw tool output behind the gate numbers: `gates-run.log` (the sequential
 batch: both node suites, the tsx legs, the four pre-flight profiles, the census and its control,
 `register-run-claims.mjs --check`, the website and doc-gate pytest tallies), `node-hs2.log` (the 71 harness
-guard legs), `tsx-unit.log`, and `preflight-old-checker-pairs.txt` / `preflight-new-checker-pairs.txt` with
-`preflight-old-vs-new.md` beside them for the checker repair. Two files record instrument collisions rather
-than product results and are kept because they are why the batch runs sequentially: `teardown-unit.log` is
-`witness-teardown.test.mjs` failing its temp-root census while a second copy of the suite was in flight, and
-`teardown-main.log` is the same file green on `origin/main` on this host with nothing else running.
+guard legs), `tsx-unit.log`, `ci-52067609577-python-legs.txt` (the CI excerpt above), and
+`preflight-old-checker-pairs.txt` / `preflight-new-checker-pairs.txt` with `preflight-old-vs-new.md` beside
+them for the checker repair. Two files record instrument collisions rather than product results and are kept
+because they are why the batch runs sequentially: `teardown-unit.log` is `witness-teardown.test.mjs` failing
+its temp-root census while a second copy of the suite was in flight, and `teardown-main.log` is the same file
+green on `origin/main` on this host with nothing else running.
