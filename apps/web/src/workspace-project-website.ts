@@ -31,7 +31,9 @@
  *     p.97 of 187 ``pages.txt:33041-33049``): the Item select, the sample area that answers a click, and the
  *     eight lines the dialog prints for the selected item. The inventory, the tab each item is filed under and
  *     the accepted ranges all come from the publisher's own listing, because the publisher is what paints the
- *     page: an item it cannot show is never offered as a control here.
+ *     page: an item it cannot show is never offered as a control here. The sample area paints each item through
+ *     ``websiteElementDeclarations``, the client's copy of the rule the renderer emits, so the two Color lines
+ *     preview as the published page applies them - the first as the item's background, the second as its text.
  *
  * Disclosed limits, stated on the panel instead of painted as dead controls: Help's Location line is
  * "Specify the location of a graphical element to add to the splash page" (printed p.167 of 187,
@@ -56,6 +58,7 @@ import {
   saveProjectWebsiteScheme,
   updateProjectWebsite,
   websiteDirectoryProblem,
+  websiteElementDeclarations,
   websiteElementDraft,
   websiteFileUrl,
   graphicsSelection,
@@ -66,6 +69,7 @@ import type {
   WebsiteElementDraft,
   WebsiteElementField,
   WebsiteElementLimits,
+  WebsiteElementStyle,
   WebsiteGraphics,
   WebsiteListing,
   WebsiteReportOption,
@@ -162,12 +166,6 @@ function schemeDraftOf(scheme: WebsiteScheme | undefined): WebsiteSchemeDraft {
  * and a preview that pasted raw input into a style attribute would be a page the product never publishes. */
 const ELEMENT_COLOUR = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
 const ELEMENT_INT = /^-?\d{1,5}$/;
-const ELEMENT_FAMILIES: Readonly<Record<string, string>> = Object.freeze({
-  sans: "system-ui, sans-serif",
-  serif: "Georgia, serif",
-  monospace: "ui-monospace, monospace",
-});
-
 function sampleColour(value: string): string | null {
   return ELEMENT_COLOUR.test(value.trim()) ? value.trim() : null;
 }
@@ -332,6 +330,15 @@ export function projectWebsiteMarkup(state: State, options: ProjectWebsitePageOp
       `<option value="${esc(element.value)}"${element.value === selected ? " selected" : ""}>${esc(
         element.label,
       )}</option>`;
+    // Help's Font line ("Specify a font for the selected item", printed p.167 of 187 ``pages.txt:36585``) is
+    // three-state per element: blank means the item keeps the scheme's font, which is what the limits sentence
+    // says in the panel's own words. A select holding only the three families would paint "sans" — the first
+    // option, which is what a select falls back to — for an item whose stored font is unset, i.e. a value the
+    // scheme does not hold and that the operator would save without ever touching the line.
+    const elementFontOptions = (chosen: string): string =>
+      `<option value=""${chosen.trim().length === 0 ? " selected" : ""}>${esc(
+        say(locale, "(the scheme's font)", "(قلمِ طرح)"),
+      )}</option>${fontOptionsFor(chosen)}`;
     const seen = new Set<string>();
     const groups: string[] = [];
     for (const tab of state.schemeTabs) {
@@ -350,29 +357,22 @@ export function projectWebsiteMarkup(state: State, options: ProjectWebsitePageOp
         )}</optgroup>`,
       );
     }
+    // What the sample shows is the declaration list the published page would carry for this element, built by
+    // the client's own copy of that rule: no invented baseline, so an item nobody customized previews as an
+    // ordinary item and a line the server would refuse paints nothing rather than a state no page can hold.
     const sampleStyle = (element: WebsiteSchemeElementOption): string => {
       const row = elementStyleOf(state, element.value);
-      const colour =
-        sampleColour(row.format_color) ??
-        sampleColour(row.color) ??
-        sampleColour(schemeDraft.accent_color) ??
-        "#1f5f8b";
-      const parts = [
-        `color:${colour}`,
-        `font-family:${
-          ELEMENT_FAMILIES[row.font.trim()] ?? ELEMENT_FAMILIES[schemeDraft.font_family] ?? "system-ui, sans-serif"
-        }`,
-      ];
-      const size = sampleNumber(row.size, limits?.size_min ?? Number.MIN_SAFE_INTEGER, limits?.size_max ?? Number.MAX_SAFE_INTEGER);
-      if (size !== null) parts.push(`font-size:${size}px`);
-      if (row.bold) parts.push("font-weight:700");
-      if (row.italic) parts.push("font-style:italic");
-      const x = sampleNumber(row.x, limits?.x_min ?? Number.MIN_SAFE_INTEGER, limits?.x_max ?? Number.MAX_SAFE_INTEGER);
-      const y = sampleNumber(row.y, limits?.y_min ?? Number.MIN_SAFE_INTEGER, limits?.y_max ?? Number.MAX_SAFE_INTEGER);
-      if (x !== null || y !== null) {
-        parts.push("position:relative", `left:${x ?? 0}px`, `top:${y ?? 0}px`);
-      }
-      return parts.join(";");
+      const paintable: WebsiteElementStyle = {
+        color: sampleColour(row.color),
+        format_color: sampleColour(row.format_color),
+        x: sampleNumber(row.x, limits?.x_min ?? Number.MIN_SAFE_INTEGER, limits?.x_max ?? Number.MAX_SAFE_INTEGER),
+        y: sampleNumber(row.y, limits?.y_min ?? Number.MIN_SAFE_INTEGER, limits?.y_max ?? Number.MAX_SAFE_INTEGER),
+        font: row.font.trim().length === 0 ? null : row.font.trim(),
+        size: sampleNumber(row.size, limits?.size_min ?? Number.MIN_SAFE_INTEGER, limits?.size_max ?? Number.MAX_SAFE_INTEGER),
+        bold: row.bold,
+        italic: row.italic,
+      };
+      return websiteElementDeclarations(paintable);
     };
     const textLine = (field: WebsiteElementField, label: string, hint: string, value: string): string =>
       `<label data-pw-element-line="${field}">${esc(label)}${
@@ -409,7 +409,7 @@ export function projectWebsiteMarkup(state: State, options: ProjectWebsitePageOp
             <label>Y<input type="text" data-pw-element-field="y" value="${esc(style.y)}"${disabledAttr}/></label>
           </span>
           <label data-pw-element-line="font">${esc(say(locale, "Font", "قلم"))}
-            <select data-pw-element-field="font"${disabledAttr}>${fontOptionsFor(style.font)}</select></label>
+            <select data-pw-element-field="font"${disabledAttr}>${elementFontOptions(style.font)}</select></label>
           ${textLine(
             "size",
             say(locale, "Size", "اندازه"),

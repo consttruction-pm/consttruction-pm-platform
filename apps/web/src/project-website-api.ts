@@ -460,6 +460,43 @@ export function websiteElementDraft(style: WebsiteElementStyle | undefined): Web
   };
 }
 
+/** The stacks the published page writes for the dialog's Font line, taken from the renderer's own
+ * ``_FONT_STACKS`` (``src/construction_pm/project_website.py:913-917``), and the declaration list below is
+ * ``SchemeElementStyle.css()`` (``:501-518``) as ``_scheme_element_rules`` (``:924-941`` writes it into the
+ * page's style block, one rule per customized element, marked with the element id).
+ *
+ * The dialog's sample area paints through this function instead of through a preview of its own, because Help's
+ * two Color lines are not two text colours: the first ("Specify a color for the selected item",
+ * ``pages.txt:36583``) is the item's background in the published page and the second ("Format the selected
+ * item", ``:36587``) is its text. A preview that painted the first as letters would show the operator a change
+ * the site never makes. A line the server would refuse - an unknown Font, an out-of-range Size - contributes
+ * nothing here rather than a state no page can hold, and the save is still what refuses it by name.
+ */
+export const WEBSITE_ELEMENT_FONT_STACKS: Readonly<Record<string, string>> = Object.freeze({
+  sans: "'Segoe UI', Tahoma, Arial, sans-serif",
+  serif: "Georgia, 'Times New Roman', serif",
+  monospace: "'Cascadia Mono', Consolas, 'Courier New', monospace",
+});
+
+export function websiteElementDeclarations(style: Partial<WebsiteElementStyle>): string {
+  const rules: string[] = [];
+  const background = style.color ?? null;
+  const text = style.format_color ?? null;
+  if (background !== null) rules.push(`background:${background}`);
+  if (text !== null) rules.push(`color:${text}`);
+  const x = style.x ?? null;
+  const y = style.y ?? null;
+  if (x !== null || y !== null) rules.push(`position:relative;left:${x || 0}px;top:${y || 0}px`);
+  const font = style.font ?? null;
+  const stack = font === null ? undefined : WEBSITE_ELEMENT_FONT_STACKS[font];
+  if (stack !== undefined) rules.push(`font-family:${stack}`);
+  const size = style.size ?? null;
+  if (size !== null) rules.push(`font-size:${size}px`);
+  if (style.bold) rules.push("font-weight:700");
+  if (style.italic) rules.push("font-style:italic");
+  return rules.join(";");
+}
+
 /** The Save As body: Help's scheme fields plus the per-element settings the dialog carries. */
 export function websiteSchemeBody(draft: WebsiteSchemeDraft): Record<string, unknown> {
   return {

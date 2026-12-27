@@ -982,6 +982,10 @@ test("choosing an Item moves the eight lines and the sample area to that item's 
   // The lines are blank because the item was never customized, which is the dialog's inherit state.
   assert.match(html, /data-pw-element-field="color" value=""/);
   assert.match(html, /data-pw-element-field="size" value=""/);
+  // Font is the one line a select paints, and a select with no blank option answers its first family: an
+  // untouched item would show "sans" for a scheme that never chose a font, and the operator would save that.
+  assert.match(html, /data-pw-element-field="font"><option value="" selected>/);
+  assert.doesNotMatch(html, /data-pw-element-field="font"><option value="sans" selected>/);
 });
 
 test("clicking the sample area selects the item, Help's second way to choose it", async () => {
@@ -1058,6 +1062,8 @@ test("loading a stored scheme shows what the server kept, line for line", async 
   assert.match(html, /data-pw-element-field="size" value="30"/);
   assert.match(html, /data-pw-element-field="bold"[^>]*checked/);
   assert.match(html, /<option value="monospace" selected>/);
+  // A stored family takes the line over: the blank answer is gone, so nothing can be read as "unset" here.
+  assert.doesNotMatch(html, /data-pw-element-field="font"><option value="" selected>/);
 });
 
 test("the sample area paints a usable line and ignores one the server would refuse", async () => {
@@ -1066,18 +1072,28 @@ test("the sample area paints a usable line and ignores one the server would refu
   await view.type({ dataset: { pwElementField: "size" }, value: "40" });
   await view.type({ dataset: { pwElementField: "y" }, value: "-4" });
   const painted = /data-pw-sample-item="site-name"[^>]*style="([^"]*)"/.exec(view.html())?.[1] ?? "";
-  assert.equal(
-    painted,
-    "color:#ffcc00;font-family:system-ui, sans-serif;font-size:40px;position:relative;left:0px;top:-4px",
+  // The same declarations, in the same order, that _scheme_element_rules writes into the page's style block:
+  // Help's first Color is the item's background and its second its text, so the preview cannot promise a
+  // change the published site never makes.
+  assert.equal(painted, "color:#ffcc00;position:relative;left:0px;top:-4px;font-size:40px");
+  await view.type({ dataset: { pwElementField: "color" }, value: "#102030" });
+  assert.match(
+    /data-pw-sample-item="site-name"[^>]*style="([^"]*)"/.exec(view.html())?.[1] ?? "",
+    /^background:#102030;/,
   );
-  // Garbage stays out of the style attribute: the preview falls back to the scheme's own value.
+  // Garbage contributes nothing rather than a state the server would refuse: no colour, no out-of-range size.
   await view.type({ dataset: { pwElementField: "format_color" }, value: 'red";position:fixed' });
   await view.type({ dataset: { pwElementField: "size" }, value: "9999" });
   const sample = /data-pw-sample-item="site-name"[^>]*style="([^"]*)"/.exec(view.html())?.[1] ?? "";
   assert.doesNotMatch(sample, /red/);
   assert.doesNotMatch(sample, /fixed/);
-  assert.match(sample, /color:#1f5f8b/);
   assert.doesNotMatch(sample, /font-size:9999px/);
+  assert.match(sample, /background:#102030/);
+  assert.equal(
+    /data-pw-sample-item="splash-text"[^>]*style="([^"]*)"/.exec(view.html())?.[1],
+    "",
+    "an item nobody typed previews with no declarations of its own",
+  );
 });
 
 test("a publisher without the inventory is disclosed, not painted as dead controls", async () => {

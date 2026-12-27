@@ -31,6 +31,7 @@ import {
   WEBSITE_ELEMENT_FIELDS,
   blankWebsiteElementDraft,
   schemeElementsSelection,
+  websiteElementDeclarations,
   websiteElementDraft,
   type WebsiteDraft,
   type WebsiteListing,
@@ -760,6 +761,31 @@ test("a stored element reads back into the same eight lines and sends out unchan
     schemeElementsSelection({ ...SCHEME_DRAFT, elements: { "site-name": draft } }).elements["site-name"],
     STORED_STYLE,
   );
+});
+
+test("the sample's declarations are the page's own rule text, in the page's order", () => {
+  // src/construction_pm/project_website.py:501-518 is what one element contributes to the published style block
+  // (_scheme_element_rules, :924-941). The dialog previews through this function, so the same dialog line
+  // cannot come to mean two different things in the preview and on the page.
+  assert.equal(
+    websiteElementDeclarations({
+      color: "#ffcc00",
+      format_color: "#001122",
+      x: 4,
+      y: null,
+      font: "serif",
+      size: 30,
+      bold: true,
+      italic: null,
+    }),
+    "background:#ffcc00;color:#001122;position:relative;left:4px;top:0px;font-family:Georgia, 'Times New Roman', serif;font-size:30px;font-weight:700",
+  );
+  assert.equal(websiteElementDeclarations({ ...blankStoredStyle(), italic: true }), "font-style:italic");
+  assert.equal(websiteElementDeclarations(blankStoredStyle()), "");
+  // A Font the renderer has no stack for paints nothing here; the route refuses it by name on save.
+  assert.equal(websiteElementDeclarations({ ...blankStoredStyle(), font: "comic" }), "");
+  // A zero offset is still an offset the published rule carries.
+  assert.equal(websiteElementDeclarations({ ...blankStoredStyle(), x: 0 }), "position:relative;left:0px;top:0px");
 });
 
 test("the scheme body keeps the element map beside Help's own scheme fields", () => {
