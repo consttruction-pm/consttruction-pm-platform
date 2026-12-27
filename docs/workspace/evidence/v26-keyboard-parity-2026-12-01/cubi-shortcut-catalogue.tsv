@@ -15,11 +15,11 @@ shortcut.find	2605	Ctrl+F	Find in the active window	یافتن در پنجرهٔ
 shortcut.select-all	2606	Ctrl+A	Select all visible activities	انتخاب همهٔ فعالیت‌های نمایان	edit.select-all		REASONS.noActivities	caps.hasActivities
 shortcut.find-next	2607	F3	Find next	یافتن مورد بعدی	edit.find-next			
 shortcut.refresh	2608	F5	Refresh project data	به‌روزرسانی داده‌های پروژه	workspace.refresh			
-shortcut.refresh-ctrl-r	2612	Ctrl+R	Refresh project data (Ctrl+R)	به‌روزرسانی داده‌های پروژه (Ctrl+R)				always-unavailable
+shortcut.refresh-ctrl-r	2612	Ctrl+R	Refresh project data (Ctrl+R)	به‌روزرسانی داده‌های پروژه (Ctrl+R)			REASONS.browserReload	always-unavailable
 shortcut.schedule	2613	F9	Schedule activities	زمان‌بندی فعالیت‌ها	tools.run-schedule			
 shortcut.leveling	2627	Shift+F9	Level Resources	ترازبندی منابع	dialog.level-resources		REASONS.noActivities	caps.hasActivities
 shortcut.auto-reorg	2633	Shift+F12	Disable Auto-Reorganization	غیرفعال‌کردن بازآرایی خودکار	tools.auto-reorg			
-shortcut.commit	2634	F10	Commit changes	ثبت تغییرات				always-unavailable
+shortcut.commit	2634	F10	Commit changes	ثبت تغییرات			REASONS.commit	always-unavailable
 shortcut.expand-all	2635	Ctrl+Num +	Expand all WBS bands	بازکردن همهٔ باندهای WBS	view.expand-all		REASONS.noWbsGroup	caps.hasWbs,caps.groupByWbs
 shortcut.collapse-all	2636	Ctrl+Num -	Collapse all WBS bands	بستن همهٔ باندهای WBS	view.collapse-all		REASONS.noWbsGroup	caps.hasWbs,caps.groupByWbs
 shortcut.help	2637	F1	Help for this window	راهنما برای این پنجره	help.context			

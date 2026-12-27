@@ -49,10 +49,15 @@ function scan() {
     const id = /id:\s*"([^"]+)"/.exec(line)?.[1];
     if (!id) continue;
     const requires = /requires:\s*\{\s*test:\s*\(caps\)\s*=>\s*([^,]+?)\s*,\s*reason:\s*REASONS\.([A-Za-z]+)/.exec(line);
+    /* KB-03 item 2: an entry that is inert in every state is written `unavailable: REASONS.<name>` - a bare
+       token, not the `{ en: "..." }` object the regex below reads. Both forms are a stated reason, and the
+       matrix row has to be able to name it: without this clause shortcut.refresh-ctrl-r and shortcut.commit
+       reached the generator with an empty unavailable_reason, which is the cell the dump was filling in. */
+    const token = requires ? null : /unavailable:\s*REASONS\.([A-Za-z]+)/.exec(line);
     const gating = requires
       ? requires[1].replace(/\s+/g, "").replace(/&&/g, ",")
       : /unavailable:/.test(line) ? "always-unavailable" : "";
-    const reason = requires?.[2] ?? (/unavailable:\s*\{\s*en:\s*"([^"]+)"/.exec(line)?.[1] ?? "");
+    const reason = requires?.[2] ?? token?.[1] ?? (/unavailable:\s*\{\s*en:\s*"([^"]+)"/.exec(line)?.[1] ?? "");
     rows.push({
       id,
       line: String(index + 1),
@@ -61,7 +66,7 @@ function scan() {
       fa: /fa:\s*"([^"]+)"/.exec(line) ? /label:\s*\{\s*en:\s*"[^"]+"\s*,\s*fa:\s*"([^"]+)"/.exec(line)?.[1] ?? "" : "",
       command: /command:\s*"([^"]+)"/.exec(line)?.[1] ?? "",
       window: /window:\s*"([^"]+)"/.exec(line)?.[1] ?? "",
-      unavailable_reason: reason ? (requires ? `REASONS.${reason}` : reason) : "",
+      unavailable_reason: reason ? ((requires || token) ? `REASONS.${reason}` : reason) : "",
       gating,
     });
   }
