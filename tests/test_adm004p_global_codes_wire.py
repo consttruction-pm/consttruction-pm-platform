@@ -435,7 +435,7 @@ def test_another_tenants_catalogue_is_not_reachable_through_the_global_write():
 
 def test_a_catalogue_row_keeps_the_immutability_guard_a_project_row_has():
     """The other half of why this unit's row stayed PARTIAL: a tenant-wide code had no edit window -
-    that is D-739's `update`. Re-stating it with a different name is refused here, and re-saving the
+    that is D-740's `update`. Re-stating it with a different name is refused here, and re-saving the
     same definition is idempotent."""
 
     api, connection = _api()

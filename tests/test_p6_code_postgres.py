@@ -188,7 +188,7 @@ def test_postgres_and_sqlite_list_agree_on_the_same_records():
     assert [v.description for v in postgres_rows[0].values] == ["a task", None]
 
 
-# -------------------------------------------------- scripted legs for the edit verb (D-739)
+# -------------------------------------------------- scripted legs for the edit verb (D-740)
 
 
 def _stored_row(revision=7, name="Activity Type", subject_area="Activity", scope_kind="PROJECT",
