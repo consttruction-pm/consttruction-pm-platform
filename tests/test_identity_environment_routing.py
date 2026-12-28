@@ -1634,7 +1634,8 @@ def test_served_resources_witness_reads_the_routes_and_frames_it_claims() -> Non
     for claim in ("What stays open", "46/46", "38/43", "45/46", "404 `ROUTE_NOT_FOUND`", "still names five",
                   "dataDate: null", "assignmentsWithoutPoolRow", "not a sixth identity environment",
                   "20/20", "5/6 green", "11/12 red", "6/6 green", "second round of reds",
-                  "183 `preview-e2e.mjs:NN` cites", "left to their owners"):
+                  "183 `preview-e2e.mjs:NN` cites", "left to their owners", "bit 9/9",
+                  "3490 tests, 3490 pass, 0 fail"):
         assert claim in item, claim
 
 
