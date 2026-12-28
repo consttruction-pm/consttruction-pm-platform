@@ -28,8 +28,14 @@ What this module builds in CUBI's deployment shape, and what it discloses as div
 * **Schemes.** The built-in ``Default`` scheme stands for Help's default Web site template; Save As
   with the same name replaces it, a new name creates another scheme, and Delete refuses only the
   built-in scheme so a publish always has a template to render with. ``Splash`` and ``Main`` settings
-  are the scheme's splash text, accent/background colours and font family; Help's per-element
-  drag-and-drop customizer (printed p.4 of 5) is not built and the window says so.
+  are the scheme's splash text, accent/background colours and font family, and the Web Site Display
+  Properties dialog edits the site element by element (procedure printed p.4 of 5, dialog printed p.186
+  of 187, Splash tab printed p.167 of 187, Main Form tab printed p.97 of 187): every element this module
+  paints takes a colour, a format colour, two location offsets, a font, a size and B/I, and a scheme
+  that customizes nothing renders as it rendered before the feature existed. What stays unlike Help is
+  the gesture rather than the model: its Location field sets "the location of a graphical element to add
+  to the splash page", and this site has no element the operator adds, so the two offsets move the
+  element the layout already places with ``position:relative`` instead of dragging a new one on.
 * **Navigation.** The published site carries the WBS, Activities (with a page per activity whose
   sections follow the Topics selection), Resources, Roles, Work Products and Documents, Issues and —
   when the Graphics tab is ticked and layouts are assigned — one graphical report page per assigned
@@ -83,6 +89,66 @@ DEFAULT_SCHEME_SPLASH = "Project Web Site"
 DEFAULT_ACCENT = "#1f5f8b"
 DEFAULT_BACKGROUND = "#ffffff"
 DEFAULT_FONT = "sans"
+
+#: The two tabs Help gives the dialog, whose two bullets are the sections the element inventory below is
+#: filed under, are "The Web Site Display Properties dialog box contains two tabs" (printed p.186 of 187,
+#: ``pages.txt:37557-37559``).
+WEBSITE_SCHEME_TABS: tuple[tuple[str, str], ...] = (("splash", "Splash"), ("main", "Main Form"))
+
+#: Every element the dialog's Item field can name, with its tab and its label. Help prints the fields and
+#: the interaction ("Item: Select the item you want to customize, or click the item in the sample area",
+#: printed p.167 of 187 ``pages.txt:36582``; the same eight lines for the Main Form at printed p.97 of 187
+#: ``pages.txt:33041-33049``) and never the inventory, so an element is listed here only when this module's
+#: own renderer paints it: the splash block carries the first three, the page body the last four. An element
+#: nobody can see in the published page would be a dead control.
+WEBSITE_SCHEME_ELEMENTS: tuple[tuple[str, str, str], ...] = (
+    ("site-name", "splash", "Web Site Name"),
+    ("splash-text", "splash", "Splash Text"),
+    ("description", "splash", "Web Site Description"),
+    ("navigation", "main", "Navigation"),
+    ("page-heading", "main", "Page Heading"),
+    ("table-heading", "main", "Table Heading"),
+    ("body-text", "main", "Body Text"),
+)
+
+#: The node each element's customization is written onto, in the order the rules appear in the page. The two
+#: selectors for ``navigation`` are why the element exists at all: the pane links carry their own colour in
+#: the base stylesheet, so an element that styled only the ``nav`` would paint nothing an operator could see
+#: change. Two of these are conditional in the page rather than in the rule: the description paragraph is
+#: only painted for a site that has a description (``:967``) and the table cells only on the pages that hold
+#: a table, so such a customization is inert on a page with nothing to customize rather than an error.
+ELEMENT_SELECTORS: dict[str, tuple[str, ...]] = {
+    "site-name": ("header.splash h1",),
+    "splash-text": ("header.splash p.splash-text",),
+    "description": ("header.splash p.description",),
+    "navigation": ("nav.panes", "nav.panes a"),
+    "page-heading": ("main h2",),
+    "table-heading": ("main th",),
+    "body-text": ("main td",),
+}
+
+ELEMENT_TABS: dict[str, str] = {name: tab for name, tab, _ in WEBSITE_SCHEME_ELEMENTS}
+ELEMENT_LABELS: dict[str, str] = {name: label for name, _, label in WEBSITE_SCHEME_ELEMENTS}
+
+#: The dialog's fields in Help's printed order: Item, Color, Location, Font, Size, Color, B, I
+#: (``pages.txt:36582-36589``). ``color`` is Help's first Color ("Specify a color for the selected item"),
+#: ``format_color`` its second ("Format the selected item").
+ELEMENT_FIELDS: tuple[str, ...] = (
+    "color",
+    "format_color",
+    "x",
+    "y",
+    "font",
+    "size",
+    "bold",
+    "italic",
+)
+
+MIN_ELEMENT_SIZE = 6
+MAX_ELEMENT_SIZE = 96
+MIN_ELEMENT_OFFSET = -200
+MAX_ELEMENT_X = 1200
+MAX_ELEMENT_Y = 800
 
 MAX_WEBSITE_NAME = 120
 MAX_WEBSITE_DESCRIPTION = 500
@@ -150,7 +216,7 @@ UPDATE_FIELDS = frozenset(
     }
 )
 SCHEME_FIELDS = frozenset(
-    {"name", "splash_text", "accent_color", "background_color", "font_family"}
+    {"name", "splash_text", "accent_color", "background_color", "font_family", "elements"}
 )
 
 
@@ -215,6 +281,100 @@ def validate_font(value: Any) -> str:
     if not isinstance(value, str) or value.strip() not in WEBSITE_SCHEME_FONTS:
         raise ProjectWebsiteError("INVALID_WEBSITE_FONT", {"field": "font_family"})
     return value.strip()
+
+
+def _element_number(value: Any, *, element: str, field: str, low: int, high: int, code: str) -> int | None:
+    # One of the dialog's two number fields, or None when the operator left it alone.
+    if value is None or value == "":
+        return None
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise ProjectWebsiteError(code, {"element": element, "field": field})
+    if not low <= value <= high:
+        raise ProjectWebsiteError(code, {"element": element, "field": field, "min": low, "max": high})
+    return value
+
+
+def _element_color(value: Any, *, element: str, field: str) -> str | None:
+    if value is None or (isinstance(value, str) and not value.strip()):
+        return None
+    return validate_color(value, f"elements.{element}.{field}")
+
+
+def _element_font(value: Any, *, element: str) -> str | None:
+    if value is None or (isinstance(value, str) and not value.strip()):
+        return None
+    if not isinstance(value, str) or value.strip() not in WEBSITE_SCHEME_FONTS:
+        raise ProjectWebsiteError("INVALID_WEBSITE_FONT", {"element": element, "field": "font"})
+    return value.strip()
+
+
+def _element_flag(value: Any, *, element: str, field: str) -> bool | None:
+    if value is None:
+        return None
+    if not isinstance(value, bool):
+        raise ProjectWebsiteError("INVALID_WEBSITE_ELEMENT_FLAG", {"element": element, "field": field})
+    return value
+
+
+def normalize_scheme_elements(value: Any) -> dict[str, "SchemeElementStyle"]:
+    """The per-element settings the Web Site Display Properties dialog produced, keyed by element id.
+
+    An unknown id is refused rather than dropped. Help's Item field is a closed list ("Select the item you
+    want to customize, or click the item in the sample area", printed p.167 of 187), and a dropped id would
+    tell the operator the scheme kept a customization no published page can ever show. Absent fields stay
+    ``None`` so the element inherits the scheme, and the result is ordered by ``WEBSITE_SCHEME_ELEMENTS``
+    rather than by the request, so two operators who set the same three fields in the same way store the
+    same bytes.
+    """
+
+    if value is None:
+        return {}
+    if not isinstance(value, Mapping):
+        raise ProjectWebsiteError("INVALID_WEBSITE_SCHEME_ELEMENTS", {"field": "elements"})
+    styles: dict[str, SchemeElementStyle] = {}
+    for raw_name, raw_style in value.items():
+        element = str(raw_name).strip()
+        if element not in ELEMENT_TABS:
+            raise ProjectWebsiteError("INVALID_WEBSITE_SCHEME_ELEMENT", {"element": element})
+        if raw_style is None:
+            continue
+        if not isinstance(raw_style, Mapping):
+            raise ProjectWebsiteError("INVALID_WEBSITE_SCHEME_ELEMENTS", {"element": element})
+        unknown = sorted(str(key) for key in raw_style if str(key) not in ELEMENT_FIELDS)
+        if unknown:
+            raise ProjectWebsiteError("INVALID_WEBSITE_ELEMENT_FIELD", {"element": element, "fields": unknown})
+        styles[element] = SchemeElementStyle(
+            color=_element_color(raw_style.get("color"), element=element, field="color"),
+            format_color=_element_color(raw_style.get("format_color"), element=element, field="format_color"),
+            x=_element_number(
+                raw_style.get("x"),
+                element=element,
+                field="x",
+                low=MIN_ELEMENT_OFFSET,
+                high=MAX_ELEMENT_X,
+                code="INVALID_WEBSITE_LOCATION",
+            ),
+            y=_element_number(
+                raw_style.get("y"),
+                element=element,
+                field="y",
+                low=MIN_ELEMENT_OFFSET,
+                high=MAX_ELEMENT_Y,
+                code="INVALID_WEBSITE_LOCATION",
+            ),
+            font=_element_font(raw_style.get("font"), element=element),
+            size=_element_number(
+                raw_style.get("size"),
+                element=element,
+                field="size",
+                low=MIN_ELEMENT_SIZE,
+                high=MAX_ELEMENT_SIZE,
+                code="INVALID_WEBSITE_SIZE",
+            ),
+            bold=_element_flag(raw_style.get("bold"), element=element, field="bold"),
+            italic=_element_flag(raw_style.get("italic"), element=element, field="italic"),
+        )
+    return {name: styles[name] for name, _, _ in WEBSITE_SCHEME_ELEMENTS if name in styles}
 
 
 def normalize_topics(value: Any) -> tuple[str, ...]:
@@ -313,6 +473,57 @@ def _scheme_slug(name: str) -> str:
 
 
 @dataclass(frozen=True)
+class SchemeElementStyle:
+    """One element of a scheme, as the Web Site Display Properties dialog leaves it.
+
+    Every field is optional and ``None`` means untouched, which is what makes the record a statement about
+    the dialog rather than a second stylesheet: an element nobody selects contributes no rule at all, and a
+    scheme nobody customized renders as it rendered before this existed. The two colours are Help's two
+    Color lines ("Color: Specify a color for the selected item", printed p.167 of 187 ``pages.txt:36583``,
+    then "Color: Format the selected item" at ``:36587`` - Help gives the pair the same label and different
+    sentences); the two offsets are its Location line ("Location: Specify the location of a graphical
+    element to add to the splash page" at ``:36584``); font, size and the two flags are "Font: Specify a
+    font for the selected item" and "Size: Select a size for the selected item" (``:36585-36586``) and "B:
+    Apply bold formatting to the selected item" and "I: Apply italic formatting to the selected item"
+    (``:36588-36589``).
+    """
+
+    color: str | None = None
+    format_color: str | None = None
+    x: int | None = None
+    y: int | None = None
+    font: str | None = None
+    size: int | None = None
+    bold: bool | None = None
+    italic: bool | None = None
+
+    def as_dict(self) -> dict[str, Any]:
+        return {name: getattr(self, name) for name in ELEMENT_FIELDS}
+
+    def is_empty(self) -> bool:
+        return all(getattr(self, name) is None for name in ELEMENT_FIELDS)
+
+    def css(self) -> str:
+        # The declarations this element contributes to the page, in Help's field order.
+        rules: list[str] = []
+        if self.color is not None:
+            rules.append(f"background:{self.color}")
+        if self.format_color is not None:
+            rules.append(f"color:{self.format_color}")
+        if self.x is not None or self.y is not None:
+            rules.append(f"position:relative;left:{self.x or 0}px;top:{self.y or 0}px")
+        if self.font is not None:
+            rules.append(f"font-family:{_FONT_STACKS[self.font]}")
+        if self.size is not None:
+            rules.append(f"font-size:{self.size}px")
+        if self.bold:
+            rules.append("font-weight:700")
+        if self.italic:
+            rules.append("font-style:italic")
+        return ";".join(rules)
+
+
+@dataclass(frozen=True)
 class WebsiteScheme:
     tenant_id: str
     scheme_id: str
@@ -321,6 +532,7 @@ class WebsiteScheme:
     accent_color: str = DEFAULT_ACCENT
     background_color: str = DEFAULT_BACKGROUND
     font_family: str = DEFAULT_FONT
+    elements: Mapping[str, "SchemeElementStyle"] = field(default_factory=dict)
     is_default: bool = False
     revision: int = 1
     created_at: str | None = None
@@ -336,6 +548,7 @@ class WebsiteScheme:
             "accent_color": self.accent_color,
             "background_color": self.background_color,
             "font_family": self.font_family,
+            "elements": {name: style.as_dict() for name, style in self.elements.items()},
             "is_default": self.is_default,
             "revision": self.revision,
             "created_at": self.created_at,
@@ -713,6 +926,26 @@ def _esc(value: Any) -> str:
     return html.escape("" if value is None else str(value), quote=True)
 
 
+def _scheme_element_rules(scheme: WebsiteScheme) -> str:
+    """The per-element CSS the Web Site Display Properties dialog produced, one line per element.
+
+    Appended after the page's own rules so a declaration of equal specificity wins, and marked with the
+    element id so a served page names what it styled instead of leaving a reader - or a witness - to
+    re-derive it from a selector. An element whose every field is untouched contributes nothing.
+    """
+
+    lines: list[str] = []
+    for name, style in scheme.elements.items():
+        if style.is_empty():
+            continue
+        declarations = style.css()
+        if not declarations:
+            continue
+        selectors = ", ".join(ELEMENT_SELECTORS[name])
+        lines.append(f"/* scheme-element {name} */ {selectors}{{{declarations}}}")
+    return "".join(line + "\n" for line in lines)
+
+
 def _activity_slug(activity_id: str, used: set[str]) -> str:
     base = re.sub(r"[^A-Za-z0-9._-]+", "_", activity_id).strip("._-") or "activity"
     candidate = base
@@ -767,7 +1000,8 @@ def _page_shell(
         "dl.detail dt{font-weight:600}"
         ".wbs-list{list-style:none;padding-left:0}"
         ".wbs-list li{margin:4px 0}"
-        "</style>\n</head>\n<body>\n"
+        + _scheme_element_rules(scheme)
+        + "</style>\n</head>\n<body>\n"
         f"{splash}"
         '<nav class="panes" aria-label="Project Web Site">'
         '<a href="index.html">Home</a>'
@@ -1292,6 +1526,25 @@ class ProjectWebsiteService:
                 {"value": subject, "label": label} for subject, label in SUBJECT_LABELS.items()
             ],
             "fonts": list(WEBSITE_SCHEME_FONTS),
+            "scheme_tabs": [{"value": value, "label": label} for value, label in WEBSITE_SCHEME_TABS],
+            "scheme_elements": [
+                {
+                    "value": name,
+                    "tab": tab,
+                    "label": label,
+                    "fields": list(ELEMENT_FIELDS),
+                    "selectors": list(ELEMENT_SELECTORS[name]),
+                }
+                for name, tab, label in WEBSITE_SCHEME_ELEMENTS
+            ],
+            "element_limits": {
+                "size_min": MIN_ELEMENT_SIZE,
+                "size_max": MAX_ELEMENT_SIZE,
+                "x_min": MIN_ELEMENT_OFFSET,
+                "x_max": MAX_ELEMENT_X,
+                "y_min": MIN_ELEMENT_OFFSET,
+                "y_max": MAX_ELEMENT_Y,
+            },
             "schemes": [scheme.as_dict() for scheme in schemes],
             "limits": {
                 "name_max": MAX_WEBSITE_NAME,
@@ -1313,6 +1566,7 @@ class ProjectWebsiteService:
         accent = validate_color(payload.get("accent_color", DEFAULT_ACCENT), "accent_color")
         background = validate_color(payload.get("background_color", DEFAULT_BACKGROUND), "background_color")
         font = validate_font(payload.get("font_family", DEFAULT_FONT))
+        elements = normalize_scheme_elements(payload.get("elements"))
         self.ensure_default_scheme(tenant_id)
         existing = self._register.find_scheme_by_name(tenant_id, name)
         now = _now_iso(self._clock)
@@ -1325,6 +1579,7 @@ class ProjectWebsiteService:
                 accent_color=accent,
                 background_color=background,
                 font_family=font,
+                elements=elements,
                 is_default=existing.is_default,
                 revision=existing.revision + 1,
                 created_at=existing.created_at,
@@ -1346,6 +1601,7 @@ class ProjectWebsiteService:
             accent_color=accent,
             background_color=background,
             font_family=font,
+            elements=elements,
             is_default=False,
             revision=1,
             created_at=now,

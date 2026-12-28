@@ -25,13 +25,13 @@ export const MODE_LIVE = "live-cubi";
    environment at a time in the owner's order (Enterprise, Scenario, Reports,
    Assistant, Workbench); an unbound environment keeps the sample model and says so. With the
    Workbench bound last, no identity *environment* reads the sample set any more.
-   `resources` is different in kind and is named here anyway: it is the first bound
-   surface inside the Engineering environment, whose other tabs (activities, wbs, gantt, costs,
-   progress, baselines, calendars, relationships, reports) are still the prototype's. So for the
-   Resources tab the printed mode is the surface's, not the environment's — see `surfaceMode` and
-   the status line in app.js — and an unbound Engineering tab must never inherit this name's live
-   claim. */
-export const BOUND_ENVIRONMENTS = ["enterprise", "scenario", "reports", "assistant", "workbench", "resources"];
+   `resources` and `activities` are different in kind and are named here anyway: they are the two bound
+   surfaces inside the Engineering environment, whose other tabs (wbs, gantt, costs,
+   progress, baselines, calendars, relationships, reports) are still the prototype's. So for the Resources
+   and Activities tabs the printed mode is the surface's, not the environment's — see `surfaceMode` and
+   the status line in app.js — and an unbound Engineering tab must never inherit either name's live
+   claim. They are data ids and not routed environments: no visitor can ask for `/identity/activities`. */
+export const BOUND_ENVIRONMENTS = ["enterprise", "scenario", "reports", "assistant", "workbench", "resources", "activities"];
 
 const EVM_READ_CONTRACT = "p6-earned-value-read-model.v1";
 const EVM_PERIOD_CONTRACT = "p6-earned-value-period-series.v1";
@@ -575,7 +575,7 @@ export function environmentDataMode(environment) {
    tab now renders the register. The printed line describes the surface under the visitor's eyes, so
    the tab is named here rather than inheriting the environment's answer — and a tab that is not on
    this list keeps the environment's mode, so no other Engineering tab can borrow this claim. */
-const BOUND_TABS = { engineering: ["resources"] };
+const BOUND_TABS = { engineering: ["resources", "activities"] };
 
 export function surfaceMode(environment, tab) {
   if (tab && (BOUND_TABS[environment] || []).includes(tab)) return environmentDataMode(tab);
@@ -2740,6 +2740,378 @@ function pendingResourcesView() {
     usageMessageKey: null,
     carried: { carried: {}, of: 0 },
     reads: { pool: 0, assignments: 0, assignmentsWithoutPoolRow: 0, usageStatus: null },
+  };
+}
+
+/* ============================== the activities schedule (map item 22) ==============================
+
+   The Activities tab is the surface this document has described most often and bound least: it is the
+   tab whose header count `screens-core.js:338` printed as the literal 17, whose rows come from
+   `data.js:102` (seventeen authored activities, each with a float, an EUR cost, a baseline finish and a
+   start date the platform never answers), and whose logic panel is drawn from `data.js:204` links. The
+   platform does keep an activity master, and this runtime answers it. Measured on the composed preview
+   (`construction_pm.preview.runtime.open_preview_runtime`, fresh SQLite, planner session), 2026-12-28:
+
+     · `GET /api/projects/{p}/p6/activities` → 200, envelope `{contract_version, activities}`, row
+       `{contract_version: "p6-activity-master-api.v1", kind: "p6_activity_master", scope, activity}`;
+       the `activity` member carries exactly the 25 keys `_dto` builds
+       (`p6_activity_master_api.py:55-91`), `duration_value` as a decimal string, `percent_complete` as a
+       float, dates as ISO or null, and **no as-of date and no planned start anywhere in it**.
+     · Rows answer per project: the register's `CUBI-REF-*` projects answer 0, and the two preview
+       fixtures answer 14 (`preview-rps-01`) and 6 (`preview-nse-02`) — 20 in the seeded table, which is
+       the figure `apps/web/e2e/preview-e2e.mjs:6266` asserts on. So the tab's census counts what the
+       route answered for the project under the visitor's eyes, and a register project reads as empty.
+     · `GET …/p6/wbs` → 200, `p6-wbs-master-api.v1`, rows `{kind, wbs:{wbs_id, parent_kind, parent_wbs_id,
+       code, name, sequence_number, record_revision, status, percent_complete_technique, percent_complete}}`
+       (`p6_wbs_master_api.py:77-89`, envelope at `http/project_lifecycle_routes.py:4857-4861`). That is
+       the read a served `wbs_id` becomes a code through; the activity answer itself carries the id only.
+     · `GET …/p6/relationships` → **200**, envelope `{contract_version, relationships}` with one row per
+       edge, `{kind: "p6_relationship", scope, relationship:{relationship_id, predecessor_id,
+       successor_id, relationship_type, lag_value, lag_unit, record_revision}}` (`p6_relationship_api.py:39-53`,
+       envelope at `http/project_lifecycle_routes.py:5040-5042`). The handler serves it whenever the
+       composition was handed a relationship repository, and this preview hands it one
+       (`preview/runtime.py:3178`, into the app built at :3151; api at
+       `http/production_composition.py:2238-2246`, kwarg at :2395). Measured on the booted page: 200 with
+       238 rows for `CUBI-REF-003`, `lag_value` a decimal string like the duration. So the edges this tab
+       paints are the platform's, and the arrows the sample drew are gone.
+     · bare `GET …/p6/layouts` → **404 `ROUTE_NOT_FOUND`** as well: the layout family *is* composed here
+       (`preview/runtime.py:3193`), but every layouts route is addressed `/p6/layouts/{scope}/{view_id}`
+       (`http/project_lifecycle_routes.py:10987`), and an activity answer carries no layout id to ask with.
+     · `?limit=3` on the activities read still answers every row — the same ignored parameter item 19 and
+       item 21 measured on the other families — and `GET …/p6/activities/{id}/links` and GET on
+       `…/p6/activity-operations` are 404 too, so there is nothing here for the tab to enumerate.
+     · `POST …/p6/activity-operations` **is** composed (`preview/runtime.py:3163`, handler at
+       `http/project_lifecycle_routes.py:4644`), so unlike the pool this screen's writes are reachable: the
+       bound tab refuses them by choice, and the leg counts the absence of any non-GET in its census.
+
+   Nothing in this block falls back to the sample schedule. A row the platform did not answer is absent;
+   a `wbs_id` the node read did not list is printed as the id it is and counted; an edge whose end the
+   activity read did not list is printed as the id it is and counted; the layout refusal paints the code
+   the route answered; and the counts beside the table are this screen's arithmetic over the served
+   `status` strings, labelled as such. */
+
+const ACTIVITY_MASTER_CONTRACT = "p6-activity-master-api.v1";
+const ACTIVITY_WBS_CONTRACT = "p6-wbs-master-api.v1";
+const ACTIVITY_RELATIONSHIP_CONTRACT = "p6-relationship-api.v1";
+const ACTIVITIES_SECTION_KEYS = ["activities", "wbs", "logic", "layout"];
+
+/* The members `_dto` may answer as null. Counted row by row so a column that is empty because the
+   register is empty is never read as a column that is empty because this unit forgot to fill it. */
+const ACTIVITY_CARRIED_FIELDS = ["name", "short_name", "status_code", "duration_unit", "cost_account_id",
+  "primary_resource_id", "actual_start", "actual_finish", "suspend_date", "resume_date", "wbs_id",
+  "original_duration"];
+
+let activitiesSchedule = {
+  status: "idle", view: null, sections: pendingSections(ACTIVITIES_SECTION_KEYS), error: null, promise: null,
+};
+
+/** The activity row as the route answers it. Keys are the served names; nothing is renamed into a nicer shape. */
+function activityRecord(row) {
+  const a = (row && row.activity) || row || {};
+  const text = (value) => (value == null || value === "" ? null : String(value));
+  return {
+    id: a.activity_id == null ? "" : String(a.activity_id),
+    name: a.name == null ? null : String(a.name),
+    shortName: text(a.short_name),
+    type: text(a.activity_type),
+    status: text(a.status),
+    statusCode: text(a.status_code),
+    /* Carried as the served decimal string. The platform builds it with str(Decimal), so "3.50" is the
+       answer; coercing it here would print 3.5 and claim a figure the register did not send. */
+    duration: a.duration_value == null ? null : String(a.duration_value),
+    durationUnit: text(a.duration_unit),
+    durationType: text(a.duration_type),
+    remaining: a.remaining_duration == null ? null : a.remaining_duration,
+    original: a.original_duration == null ? null : a.original_duration,
+    percent: a.percent_complete == null ? null : a.percent_complete,
+    percentType: text(a.percent_complete_type),
+    wbsId: text(a.wbs_id),
+    resource: text(a.primary_resource_id),
+    costAccount: text(a.cost_account_id),
+    actualStart: text(a.actual_start),
+    actualFinish: text(a.actual_finish),
+    remainingStart: text(a.remaining_start),
+    plannedFinish: text(a.planned_finish),
+    expectedFinish: text(a.expected_finish),
+    suspendDate: text(a.suspend_date),
+    resumeDate: text(a.resume_date),
+    leveling: text(a.leveling_priority),
+    revision: a.record_revision == null ? null : String(a.record_revision),
+  };
+}
+
+/** The WBS node as the route answers it, reduced to what the schedule joins on. */
+function activityNodeRecord(row) {
+  const w = (row && row.wbs) || row || {};
+  const text = (value) => (value == null || value === "" ? null : String(value));
+  return {
+    id: w.wbs_id == null ? "" : String(w.wbs_id),
+    code: text(w.code),
+    name: text(w.name),
+    parent: text(w.parent_wbs_id),
+    parentKind: text(w.parent_kind),
+    status: text(w.status),
+    revision: w.record_revision == null ? null : String(w.record_revision),
+  };
+}
+
+/** The relationship edge as the route answers it: the two ends, the type, the lag, the row's own revision. */
+function activityLinkRecord(row) {
+  const r = (row && row.relationship) || row || {};
+  const text = (value) => (value == null || value === "" ? null : String(value));
+  return {
+    id: r.relationship_id == null ? "" : String(r.relationship_id),
+    predecessor: text(r.predecessor_id),
+    successor: text(r.successor_id),
+    type: text(r.relationship_type),
+    /* Kept as the served decimal string for the same reason the duration is: `_dto` builds it with
+       str(Decimal), so "0" is the answer and 0 would be this screen rewriting it. */
+    lag: r.lag_value == null ? null : String(r.lag_value),
+    lagUnit: text(r.lag_unit),
+    revision: r.record_revision == null ? null : String(r.record_revision),
+  };
+}
+
+function activityCarried(rows) {
+  const carried = {};
+  for (const key of ACTIVITY_CARRIED_FIELDS) {
+    carried[key] = rows.reduce((n, row) => {
+      const v = (row && row.activity ? row.activity : row || {})[key];
+      return v == null || v === "" ? n : n + 1;
+    }, 0);
+  }
+  return { carried, of: rows.length };
+}
+
+/** A refusal as the route answered it: its own code, its own retryability, its own message key. */
+function refusalOf(read) {
+  if (read.ok) return null;
+  const error = read.error || {};
+  return {
+    code: error.code || "SOURCE_UNREACHABLE",
+    retryable: Boolean(error.retryable),
+    messageKey: error.messageKey || null,
+    status: read.status || null,
+  };
+}
+
+function buildActivitiesView({ projectId, scheduleRead, wbsRead, logicRead, layoutRead }) {
+  const activityRows = scheduleRead.ok ? (scheduleRead.payload.activities || []) : [];
+  const nodeRows = wbsRead.ok ? (wbsRead.payload.wbs_nodes || []) : [];
+  const nodes = nodeRows.map(activityNodeRecord);
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  const rows = activityRows.map(activityRecord).map((r) => {
+    const node = r.wbsId ? byId.get(r.wbsId) : null;
+    return {
+      ...r,
+      /* The code and name come from the node read, never from the activity row: the answer carries an id,
+         and printing the id under a heading that says "code" would be this screen's invention. A node the
+         read did not list leaves both null, and the row says so beside its id. */
+      wbsCode: node ? node.code : null,
+      wbsName: node ? node.name : null,
+      nodeMissing: Boolean(r.wbsId) && !node,
+    };
+  });
+  const statusCounts = {};
+  let rowsWithoutStatus = 0;
+  for (const r of rows) {
+    if (r.status == null) { rowsWithoutStatus += 1; continue; }
+    statusCounts[r.status] = (statusCounts[r.status] || 0) + 1;
+  }
+  /* The edges are the relationship read's own, folded onto the ids the activity read answered. An end the
+     schedule did not list is printed as the id it is and counted rather than dropped: a disagreement inside
+     the platform's answer has to stay visible, not become a shorter list this screen invented. */
+  const linkRows = logicRead.ok && !contractMismatch(logicRead.payload && logicRead.payload.contract_version, ACTIVITY_RELATIONSHIP_CONTRACT)
+    ? (logicRead.payload.relationships || []) : [];
+  const activityIds = new Set(rows.map((r) => r.id));
+  const links = linkRows.map(activityLinkRecord).map((l) => ({
+    ...l,
+    predMissing: Boolean(l.predecessor) && !activityIds.has(l.predecessor),
+    succMissing: Boolean(l.successor) && !activityIds.has(l.successor),
+  }));
+  const linkTypes = {};
+  const inCount = new Map();
+  const outCount = new Map();
+  let linksWithoutActivity = 0;
+  let linksWithLag = 0;
+  let linksWithoutLag = 0;
+  for (const l of links) {
+    const kind = l.type || "—";
+    linkTypes[kind] = (linkTypes[kind] || 0) + 1;
+    if (l.predMissing || l.succMissing) linksWithoutActivity += 1;
+    if (l.lag == null) linksWithoutLag += 1;
+    else if (Number(l.lag) !== 0) linksWithLag += 1;
+    if (l.successor) inCount.set(l.successor, (inCount.get(l.successor) || 0) + 1);
+    if (l.predecessor) outCount.set(l.predecessor, (outCount.get(l.predecessor) || 0) + 1);
+  }
+  for (const r of rows) {
+    r.linkIn = inCount.get(r.id) || 0;
+    r.linkOut = outCount.get(r.id) || 0;
+  }
+  const logic = refusalOf(logicRead);
+  const layout = refusalOf(layoutRead);
+  return {
+    synthetic: false,
+    pending: false,
+    projectId,
+    contract: scheduleRead.ok ? scheduleRead.payload.contract_version || null : null,
+    revision: scheduleRead.ok && activityRows[0] && activityRows[0].scope
+      ? activityRows[0].scope.project_revision ?? null : null,
+    /* The activity master answers no data date: `scope` carries a project revision, and the dates in the
+       row are the row's own. The workbench context route does serve a data_date, but borrowing it would
+       date rows this read never dated, so the field reads as nothing. */
+    dataDate: null,
+    rows,
+    nodes,
+    statusCounts,
+    scheduleError: scheduleRead.ok
+      ? (contractMismatch(scheduleRead.payload && scheduleRead.payload.contract_version, ACTIVITY_MASTER_CONTRACT) ? CONTRACT_MISMATCH.code : null)
+      : (scheduleRead.error ? scheduleRead.error.code : null),
+    wbsContract: wbsRead.ok ? wbsRead.payload.contract_version || null : null,
+    wbsError: wbsRead.ok
+      ? (contractMismatch(wbsRead.payload && wbsRead.payload.contract_version, ACTIVITY_WBS_CONTRACT) ? CONTRACT_MISMATCH.code : null)
+      : (wbsRead.error ? wbsRead.error.code : null),
+    refused: { logic, layout },
+    links,
+    linkTypes,
+    linkContract: logicRead.ok ? logicRead.payload.contract_version || null : null,
+    logicError: logicRead.ok
+      ? (contractMismatch(logicRead.payload && logicRead.payload.contract_version, ACTIVITY_RELATIONSHIP_CONTRACT) ? CONTRACT_MISMATCH.code : null)
+      : (logicRead.error ? logicRead.error.code : null),
+    carried: activityCarried(activityRows),
+    reads: {
+      activities: activityRows.length,
+      wbs: nodeRows.length,
+      /* Rows that named a node the WBS read did not list: the answer's own disagreement, stated rather
+         than repaired by inventing a code. */
+      activitiesWithoutWbsNode: rows.filter((r) => r.nodeMissing).length,
+      rowsWithoutStatus,
+      /* The same disagreement stated for the network: an edge that reaches an activity this read did not
+         answer, plus how much lag the answer actually carries. */
+      links: linkRows.length,
+      linksWithoutActivity,
+      linksWithLag,
+      linksWithoutLag,
+      logicStatus: logic ? logic.status : 200,
+      layoutStatus: layout ? layout.status : 200,
+    },
+  };
+}
+
+/* The layout family is addressed `/p6/layouts/{scope}/{view_id}` on this runtime, so the collection read
+   this tab makes answers with a route code and there is no contract for the frame to be checked against.
+   If the address ever starts answering, the screen names that it has nothing bound to paint rather than
+   handing out a ready frame over rows no card reads. */
+const ACTIVITIES_LAYOUT_NOT_BOUND = { code: "LAYOUT_NOT_BOUND", retryable: false };
+
+function buildActivitiesSections({ scheduleRead, wbsRead, logicRead, layoutRead, view }) {
+  const servedFrame = (read, expected, empty) => {
+    if (!read.ok) return assistantBlockedFrame(read.error);
+    if (contractMismatch(read.payload && read.payload.contract_version, expected)) return assistantBlockedFrame(CONTRACT_MISMATCH);
+    return assistantReadyFrame(empty ? "empty" : "ready");
+  };
+  /* Four frames, each stating the answer its own read gave. A read that answered is never framed as a
+     refusal: the first cut of this tab did exactly that, printing SOURCE_UNREACHABLE over the 238 edges the
+     platform had served a moment earlier. */
+  return {
+    activities: servedFrame(scheduleRead, ACTIVITY_MASTER_CONTRACT, view.rows.length === 0),
+    wbs: servedFrame(wbsRead, ACTIVITY_WBS_CONTRACT, view.reads.wbs === 0),
+    logic: servedFrame(logicRead, ACTIVITY_RELATIONSHIP_CONTRACT, view.reads.links === 0),
+    layout: layoutRead.ok
+      ? assistantBlockedFrame(ACTIVITIES_LAYOUT_NOT_BOUND)
+      : assistantBlockedFrame(refusalOf(layoutRead)),
+  };
+}
+
+async function runActivities() {
+  activitiesSchedule = {
+    ...activitiesSchedule, status: "loading", sections: pendingSections(ACTIVITIES_SECTION_KEYS), error: null, view: null,
+  };
+  publish("loading", "activities");
+  const gate = projectReadGate();
+  if (!gate.allowed) return failActivities({ code: gate.reason, retryable: false });
+  const ctx = bridgeContext() || {};
+  const projectId = ctx.projectId || "CUBI-REF-001";
+  const base = `/api/projects/${encoded(projectId)}`;
+  const [scheduleRead, wbsRead, logicRead, layoutRead] = await Promise.all([
+    readJson(`${base}/p6/activities`),
+    readJson(`${base}/p6/wbs`),
+    readJson(`${base}/p6/relationships`),
+    readJson(`${base}/p6/layouts`),
+  ]);
+  /* The schedule is the spine: without it there is no activity for a node to be printed against, and the
+     screen would be inventing the very join this unit exists to remove. */
+  if (!scheduleRead.ok) return failActivities(scheduleRead.error);
+  if (contractMismatch(scheduleRead.payload && scheduleRead.payload.contract_version, ACTIVITY_MASTER_CONTRACT)) {
+    return failActivities(CONTRACT_MISMATCH);
+  }
+  const view = buildActivitiesView({ projectId, scheduleRead, wbsRead, logicRead, layoutRead });
+  activitiesSchedule = {
+    ...activitiesSchedule,
+    status: "ready",
+    view,
+    error: null,
+    sections: buildActivitiesSections({ scheduleRead, wbsRead, logicRead, layoutRead, view }),
+  };
+  publish("ready", "activities");
+  return activitiesSchedule;
+}
+
+function failActivities(error) {
+  const sections = {};
+  for (const key of ACTIVITIES_SECTION_KEYS) sections[key] = assistantBlockedFrame(error);
+  activitiesSchedule = { ...activitiesSchedule, status: "blocked", view: null, sections, error };
+  publish("blocked", "activities");
+  return activitiesSchedule;
+}
+
+export function loadActivities({ force = false } = {}) {
+  if (activitiesSchedule.promise && !force) return activitiesSchedule.promise;
+  const run = runActivities();
+  activitiesSchedule = { ...activitiesSchedule, promise: run };
+  return run;
+}
+
+export function activitiesState() {
+  return activitiesSchedule;
+}
+
+export function activitiesView() {
+  if (activitiesSchedule.view) return activitiesSchedule.view;
+  if (isEnvironmentBound("activities")) return pendingActivitiesView();
+  return null;
+}
+
+export function activitiesSections() {
+  return activitiesSchedule.sections;
+}
+
+/* Empty on purpose: a bound screen shows a frame, not a row, until the platform answers. */
+function pendingActivitiesView() {
+  return {
+    synthetic: false,
+    pending: true,
+    projectId: null,
+    contract: null,
+    revision: null,
+    dataDate: null,
+    rows: [],
+    nodes: [],
+    statusCounts: {},
+    scheduleError: null,
+    wbsContract: null,
+    wbsError: null,
+    refused: { logic: null, layout: null },
+    links: [],
+    linkTypes: {},
+    linkContract: null,
+    logicError: null,
+    carried: { carried: {}, of: 0 },
+    reads: {
+      activities: 0, wbs: 0, activitiesWithoutWbsNode: 0, rowsWithoutStatus: 0,
+      links: 0, linksWithoutActivity: 0, linksWithLag: 0, linksWithoutLag: 0,
+      logicStatus: null, layoutStatus: null,
+    },
   };
 }
 

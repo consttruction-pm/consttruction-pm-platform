@@ -553,7 +553,19 @@ class IdentityService:
         return self._store.revoke_session(hashed, when=_as_utc(self._clock()))
 
     def resolve(self, token: str) -> AuthenticatedSession | None:
-        """Resolve an opaque cookie token, enforcing absolute and idle expiry."""
+        """Resolve an opaque cookie token, enforcing absolute and idle expiry.
+
+        The account row is read here as well as at login. `StoredSession` carries roles and the
+        account type so a project check does not need a second identity read, but a snapshot taken
+        at sign-in is only a convenience while the account is open: Global Administration can
+        deactivate, lock or re-role a person without touching their cookie (`user.update` revokes
+        nothing; only an explicit session revocation or a password change does), and the OAuth
+        bearer path already re-reads `user.active` on every MCP request
+        (`oauth_authorization.resolve_access_token`). Refusing to read it here would leave the
+        browser holding a stronger credential than the connector, so an account that no longer
+        exists, is inactive, is locked, or has passed its expiry loses the session on the request
+        that discovers it.
+        """
         try:
             hashed = token_hash(token)
         except IdentityError:
@@ -568,15 +580,19 @@ class IdentityService:
         if now - stored.last_seen_at >= self._idle_timeout:
             self._store.revoke_session(hashed, when=now)
             return None
+        user = self._store.find_user_by_id(stored.user_id)
+        if user is None or not user.active or not self._account_open(user, now):
+            self._store.revoke_session(hashed, when=now)
+            return None
         if now - stored.last_seen_at >= TOUCH_INTERVAL:
             self._store.touch_session(hashed, when=now)
         return AuthenticatedSession(
             session_id=token,
-            user_id=stored.user_id,
-            tenant_id=stored.tenant_id,
-            roles=stored.roles,
+            user_id=user.user_id,
+            tenant_id=user.tenant_id,
+            roles=user.roles,
             expires_at=stored.expires_at,
-            account_type=stored.account_type,
+            account_type=user.effective_account_type,
         )
 
     def csrf_for(self, token: str) -> str:

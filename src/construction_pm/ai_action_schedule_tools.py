@@ -59,7 +59,7 @@ from .ai_action_runtime import (
 
 if TYPE_CHECKING:
     from .comparisons_api import ComparisonsService
-    from .scheduling_job_api import SchedulingJobAPI
+    from .scheduling_job_api import SchedulingJobAPI, SchedulingJobAPIError, SchedulingJobScope
 
 SCHEDULE_COMPARE_TOOL_NAMES = ("schedule.compare",)
 SCHEDULE_COMPARE_CONTRACT_VERSION = "ai-schedule-compare.v1"
@@ -830,21 +830,627 @@ def build_schedule_calculate_tool(
     )
 
 
+# ---------------------------------------------------------------------------
+# schedule.job_status / schedule.job_result -- the two reads of a durable run
+# ---------------------------------------------------------------------------
+
+SCHEDULE_JOB_STATUS_TOOL_NAME = "schedule.job_status"
+SCHEDULE_JOB_RESULT_TOOL_NAME = "schedule.job_result"
+SCHEDULE_JOB_READ_TOOL_NAMES = (
+    SCHEDULE_JOB_STATUS_TOOL_NAME,
+    SCHEDULE_JOB_RESULT_TOOL_NAME,
+)
+SCHEDULE_JOB_STATUS_CONTRACT_VERSION = "ai-schedule-job-status.v1"
+SCHEDULE_JOB_RESULT_CONTRACT_VERSION = "ai-schedule-job-result.v1"
+
+#: The three states the register treats as final, taken from
+#: :data:`construction_pm.scheduling_job_lifecycle.TERMINAL_JOB_STATES` and spelled here because
+#: the answer must say *terminal*, not *succeeded*: a FAILED run is finished and has no result, and
+#: an assistant that conflates the two reports a broken calculation as a scheduled one.
+#: ``tests/test_ai_action_schedule_job_read_tools.py`` pins this tuple against the engine's own set.
+JOB_TERMINAL_STATES = ("CANCELLED", "FAILED", "SUCCEEDED")
+
+#: What the state answer is waiting on. ``QUEUED`` and ``LEASED`` are the only two, and they are
+#: named apart from refusal because "a worker has not got to it yet" is retryable and
+#: "there is no such run" is not.
+JOB_AWAITING_WORKER_STATES = ("QUEUED", "LEASED")
+
+#: What one status call can produce. Deliberately not the register's five states: ``observed`` is
+#: a fact about this call, ``SUCCEEDED`` is a fact about the run, and collapsing them is how a
+#: read starts pretending it calculated something.
+JOB_STATUS_OUTCOMES = ("observed", "not_found", "refused")
+
+#: What one result call can produce, over the same row. A run can be finished and still have no
+#: result document, and a run can be perfectly healthy with no result *yet*; one word for both
+#: would send a reader to cancel a calculation that was only queued.
+JOB_RESULT_OUTCOMES = ("result", "pending", "unavailable", "not_found", "refused")
+
+#: Bound on the result document this answer carries. The operator's
+#: ``GET /api/v1/schedule/projects/<id>/jobs/<job_id>/result`` route serves the whole document to a
+#: browser that renders it in a table; an assistant answer has no such renderer, and the schedule
+#: family already bounds what a model must carry (``MAX_DIFFERENCE_ROWS``). Beyond the bound the
+#: answer carries the document's *shape* -- key names and measured JSON sizes -- plus the stored
+#: ``output_hash``, which covers content this answer does not repeat. Nothing is cut mid-document.
+MAX_JOB_RESULT_PAYLOAD_BYTES = 20_000
+
+#: The write family's refusals, plus the one code only a result read can meet. Among the codes a
+#: read can actually reach, ``SCHEDULING_JOB_NOT_SUCCEEDED`` is the only retryable one: a queued run
+#: *will* answer later, which is exactly the distinction a model needs before it decides to ask
+#: again, cancel, or report a failure. The inherited retryable contention codes stay in the table
+#: because a code this call site cannot reach should still translate, not pass through silently.
+_JOB_READ_REFUSALS = {
+    **_CALCULATE_REFUSALS,
+    "SCHEDULING_JOB_NOT_SUCCEEDED": ("state", True),
+}
+
+#: Same discipline as ``_CALCULATE_REFUSED_FIELDS``: refused by name, never quietly dropped. The
+#: inherited block already carries the scope the register derives and the worker's ``worker_token``
+#: door; what is added here is what a caller reaches for when it wants this read to be something
+#: else -- a wait, a tick, a by-snapshot lookup, a page of rows.
+#: None of those exist here, and a silently ignored ``wait: true`` reads as "the calculation is
+#: finished" to a model that asked a second later.
+_JOB_READ_REFUSED_FIELDS = _CALCULATE_REFUSED_FIELDS + (
+    "snapshot_id",
+    "state",
+    "job_state",
+    "wait",
+    "timeout",
+    "poll",
+    "until",
+    "run_now",
+    "tick",
+    "worker",
+    "attempt",
+    "limit",
+    "offset",
+    "include_payload",
+    "result",
+)
+
+JOB_READ_SESSION_CODE = "AI_ACTION_SCHEDULE_JOB_READ_SESSION_REQUIRED"
+JOB_READ_SCOPE_CODE = "AI_ACTION_SCHEDULE_JOB_READ_SCOPE_MISMATCH"
+JOB_READ_ID_CODE = "AI_ACTION_SCHEDULE_JOB_READ_ID_REQUIRED"
+JOB_READ_NOT_MOUNTED_CODE = "AI_ACTION_SCHEDULE_JOB_READ_NOT_MOUNTED"
+JOB_READ_REVISION_CODE = "AI_ACTION_SCHEDULE_JOB_READ_REVISION_INVALID"
+#: Raised rather than answered when ``result_payload`` stops nesting the ``result`` block this
+#: module copies across. Silence here would read as "the run produced nothing", which is a different
+#: and much more confident claim than "this answer does not understand the register's shape".
+JOB_READ_RESULT_SHAPE_CODE = "AI_ACTION_SCHEDULE_JOB_READ_RESULT_SHAPE_UNKNOWN"
+
+
+@dataclass(frozen=True)
+class ScheduleJobReadDependencies:
+    """The same holder ``schedule.calculate`` reads, wrapped for the two reads.
+
+    Not a second register: the registry builds this from ``schedule_calculate.holder``, so both
+    names point at the one :class:`SchedulingJobApiHolder` whose ``adopt`` refuses a second
+    authority. A read over a *different* holder could be answered from a register no worker claims,
+    which is the failure the holder exists to prevent.
+    """
+
+    holder: SchedulingJobApiHolder
+
+
+def _job_read_envelope(
+    deps: ScheduleJobReadDependencies,
+    context: AIActionRuntimeContext,
+    *,
+    kind: str,
+    contract_version: str,
+    job_id: str,
+    outcomes: tuple[str, ...],
+    with_result: bool,
+) -> dict[str, Any]:
+    """The frame both reads answer in, so a state is attributable to one bound session."""
+
+    jobs = deps.holder.jobs
+    envelope: dict[str, Any] = {
+        "contract_version": contract_version,
+        "kind": kind,
+        "status": "refused",
+        "job_id": job_id or None,
+        "job": None,
+        "job_state": None,
+        "states": list(CALCULATE_JOB_STATES),
+        "terminal_states": list(JOB_TERMINAL_STATES),
+        "is_terminal": None,
+        # Two questions a reader actually asks about a durable run, answered without making it
+        # re-derive the vocabulary: is this row finished, and can it still move?
+        "awaiting_worker": None,
+        "outcomes": list(outcomes),
+        "refusal": None,
+        "scope": {
+            "tenant_id": context.tenant_id,
+            "project_id": context.project_id,
+            "project_revision_id": context.project_revision_id,
+        },
+        "provenance": {
+            "service": type(jobs).__name__ if jobs is not None else None,
+            "service_contract": None,
+            "actor_id": context.subject_id,
+            "session_id": _session_id(context, code=JOB_READ_SESSION_CODE),
+            "caller_project_revision_id": context.project_revision_id,
+            # Stated because they are the three ways a read can be a lie: calculating the run in
+            # order to have an answer, going through the worker's token door, and writing anything
+            # while looking. ``authority_mount`` names the seam that filled the holder.
+            "recalculation_performed": False,
+            "worker_token_used": False,
+            "writes_performed": 0,
+            "authority_mount": None,
+            "help_contract": (
+                "ENGINEERING_AI_WORKBENCH_HELP_MATRIX row 'Scenario / Controls' (run, recalculate)"
+                " -- project read of the same register"
+            ),
+        },
+    }
+    if with_result:
+        envelope["result"] = None
+        # ``no_result_yet`` is the difference between "this run has no answer" and "this run has no
+        # answer for you *now*", and the register cannot say it: the engine raises one code for
+        # every non-succeeded state.
+        envelope["no_result_yet"] = None
+        envelope["waiting"] = None
+    return envelope
+
+
+@dataclass(frozen=True)
+class _JobReadDoor:
+    """The held register and the operator-shaped scope both reads address it with.
+
+    One object instead of two returns, because the pair is indivisible: a scope without the
+    register's own object would be a second authority, and a register without a scope has no
+    tenant, project or user to be visible inside.
+    """
+
+    jobs: "SchedulingJobAPI"
+    scope: "SchedulingJobScope"
+
+
+def _job_read_guard(
+    deps: ScheduleJobReadDependencies,
+    envelope: dict[str, Any],
+    context: AIActionRuntimeContext,
+) -> tuple[_JobReadDoor | None, dict[str, Any] | None]:
+    """What both reads clear before the register is addressed, in one place.
+
+    Returns the door and no answer, or no door and the refusal to return. The revision rule is
+    the write half's (:data:`JOB_READ_REVISION_CODE`): ``SchedulingJobScope.project_revision`` is
+    the number the operator's routes build their scope from, and a read that could not state it
+    would be reporting a scope the product does not have.
+    """
+
+    jobs = deps.holder.jobs
+    if jobs is None:
+        # Reachable: the preview and the connector hand no job repository, so no register exists
+        # to adopt. Those surfaces advertise no id at all; this branch is an assistant composed on
+        # a deployment whose lifecycle app never mounted.
+        return None, _refused(
+            envelope,
+            "capability",
+            JOB_READ_NOT_MOUNTED_CODE,
+            "no durable scheduling run is composed on this deployment",
+            retryable=False,
+        )
+    from .scheduling_job_api import SchedulingJobScope
+
+    revision_text = str(context.project_revision_id).strip()
+    if not revision_text.isdigit():
+        return None, _refused(
+            envelope,
+            "scope",
+            JOB_READ_REVISION_CODE,
+            f"the session revision {revision_text!r} is not a number, so the register cannot be "
+            "addressed with the operator's own scope",
+            retryable=False,
+        )
+    return (
+        _JobReadDoor(
+            jobs=jobs,
+            scope=SchedulingJobScope(
+                tenant_id=context.tenant_id,
+                project_id=context.project_id,
+                project_revision=int(revision_text),
+                user_id=context.subject_id,
+                roles=frozenset(context.roles),
+            ),
+        ),
+        None,
+    )
+
+
+def _job_read_carried(envelope: dict[str, Any], view_dict: Mapping[str, Any]) -> None:
+    """Copy one register answer across and derive the two facts a reader needs from its state."""
+
+    envelope["job"] = view_dict
+    state = view_dict.get("state")
+    envelope["job_state"] = state
+    envelope["is_terminal"] = state in JOB_TERMINAL_STATES
+    envelope["awaiting_worker"] = state in JOB_AWAITING_WORKER_STATES
+    envelope["provenance"]["service_contract"] = view_dict.get("contract_version")
+    envelope["provenance"]["authority_mount"] = "scheduling_job_api_sink"
+
+
+def _job_result_document(envelope: dict[str, Any], document: Mapping[str, Any]) -> None:
+    """Carry the stored result the way the operator's route serves it, bounded and labelled.
+
+    The register returns one flat document: the job's own fields plus a ``result`` block holding
+    ``output_hash``, ``payload`` and ``persisted_at``. Under ``MAX_JOB_RESULT_PAYLOAD_BYTES`` the
+    payload is repeated verbatim. Above it, nothing is carried: a document cut at a byte boundary
+    is corrupt evidence, so the answer names the keys, measures each one, and points at the hash
+    that covers what it left out.
+    """
+
+    result = document.get("result")
+    if not isinstance(result, Mapping):
+        # The register always nests a result block on this door; a document without one is a shape
+        # this module cannot describe, so the caller meets a refusal rather than an empty answer.
+        raise AIActionRuntimeError(JOB_READ_RESULT_SHAPE_CODE)
+    payload = result.get("payload")
+    carried = json.loads(json.dumps(payload, default=str)) if payload is not None else None
+    mapping = carried if isinstance(carried, Mapping) else None
+    size = len(json.dumps(carried, default=str, sort_keys=True)) if carried is not None else 0
+    block: dict[str, Any] = {
+        "output_hash": result.get("output_hash"),
+        "persisted_at": result.get("persisted_at"),
+        "payload": None,
+        # Measured on the sorted JSON encoding, so the number the answer reports is the number a
+        # reader can reproduce from the same document.
+        "payload_bytes": size if carried is not None else None,
+        "payload_shape": type(carried).__name__ if carried is not None else None,
+        "payload_keys": sorted(str(key) for key in mapping) if mapping is not None else None,
+        "payload_truncated": False,
+    }
+    if carried is not None and size <= MAX_JOB_RESULT_PAYLOAD_BYTES:
+        block["payload"] = carried
+    elif carried is not None:
+        block["payload_truncated"] = True
+        # Measured, not estimated: a reader deciding whether to fetch the document through the
+        # window needs to know what it is declining, key by key.
+        if mapping is not None:
+            block["payload_key_bytes"] = {
+                str(key): len(json.dumps(value, default=str, sort_keys=True))
+                for key, value in sorted(mapping.items(), key=lambda item: str(item[0]))
+            }
+    envelope["result"] = {**block, "engine_contract": document.get("contract_version")}
+    envelope["no_result_yet"] = False
+    envelope["waiting"] = None
+    envelope["provenance"]["payload_carried"] = block["payload"] is not None
+
+
+def _job_read_failure(envelope: dict[str, Any], exc: "SchedulingJobAPIError") -> dict[str, Any]:
+    """One engine refusal, translated through the shared table and never swallowed.
+
+    ``not_found`` is split out from the generic refusal because it is the answer a caller most
+    often misreads: the row is not this project's, and the register says so with the same word it
+    uses for a row that never existed. Either way nothing was written and nothing was calculated.
+    """
+
+    code = str(getattr(exc, "code", exc))
+    if code == "SCHEDULING_JOB_NOT_FOUND":
+        envelope["status"] = "not_found"
+        envelope["refusal"] = {
+            "category": "state",
+            "code": code,
+            "message": str(exc),
+            "retryable": False,
+        }
+        return envelope
+    category, retryable = _JOB_READ_REFUSALS.get(code, ("state", False))
+    return _refused(envelope, category, code, str(exc), retryable=retryable)
+
+
+def build_schedule_job_status_tool(
+    *,
+    deps: ScheduleJobReadDependencies,
+    idempotency_store: AIActionExecutionIdempotencyStore,
+    transaction_manager: object,
+) -> AIActionToolDefinition:
+    """Ask the durable register what state one of *this project's* runs is in."""
+
+    def validate_payload(payload: Mapping[str, object]) -> Mapping[str, object]:
+        if not isinstance(payload, Mapping):
+            raise AIActionRuntimeError("AI_ACTION_SCHEDULE_JOB_READ_PAYLOAD_INVALID")
+        extra = sorted(set(payload) - {"job_id"})
+        if extra:
+            refused = [key for key in extra if key in _JOB_READ_REFUSED_FIELDS]
+            if refused:
+                raise AIActionRuntimeError(
+                    "AI_ACTION_SCHEDULE_JOB_READ_FIELD_NOT_AUTHORITY:" + ",".join(refused)
+                )
+            raise AIActionRuntimeError(
+                "AI_ACTION_SCHEDULE_JOB_READ_FIELD_UNKNOWN:" + ",".join(extra)
+            )
+        return {
+            "job_id": _identifier(payload.get("job_id"), JOB_READ_ID_CODE),
+        }
+
+    def validate_scope(
+        payload: Mapping[str, object], context: AIActionRuntimeContext
+    ) -> None:
+        context.validate()
+        # The scope is what the register keys its visibility on, so a turn without a session has
+        # no project to be inside of.
+        _session_id(context, code=JOB_READ_SESSION_CODE)
+
+    def execute(
+        payload: Mapping[str, object],
+        proposal: AIActionProposal,
+        idempotency_key: str,
+        context: AIActionRuntimeContext,
+    ) -> Mapping[str, object]:
+        context.validate()
+        _checked_execution(proposal, context, code=JOB_READ_SCOPE_CODE)
+        job_id = str(payload["job_id"])
+        envelope = _job_read_envelope(
+            deps,
+            context,
+            kind="schedule_job_status",
+            contract_version=SCHEDULE_JOB_STATUS_CONTRACT_VERSION,
+            job_id=job_id,
+            outcomes=JOB_STATUS_OUTCOMES,
+            with_result=False,
+        )
+        door, refusal = _job_read_guard(deps, envelope, context)
+        if refusal is not None:
+            return refusal
+        from .scheduling_job_api import SchedulingJobAPIError
+
+        try:
+            # ``status`` is the same door ``GET /api/v1/schedule/projects/<id>/jobs/<job_id>``
+            # answers from, including its visibility check: a row in another project is not found,
+            # not described.
+            view = door.jobs.status(door.scope, job_id)
+        except SchedulingJobAPIError as exc:
+            return _job_read_failure(envelope, exc)
+        _job_read_carried(
+            envelope, json.loads(json.dumps(view.as_dict(), default=str))
+        )
+        envelope["status"] = "observed"
+        # ``status`` names what this call achieved and never the run's state, so a QUEUED row
+        # cannot be read as a completed calculation by anything that only looks at the envelope.
+        return envelope
+
+    return AIActionToolDefinition(
+        # Spelled as a literal rather than as ``SCHEDULE_JOB_STATUS_TOOL_NAME``, on the same
+        # discipline every other id in this package follows: ``tools/assistant_audit_matrix.py``
+        # accepts a deployed-only id only while a ``tool_name="<id>"`` declaration is greppable under
+        # this package, and the family tests pin that the literal and the constant agree.
+        tool_name="schedule.job_status",
+        action="read",
+        resource_domain="schedule",
+        requires_human_approval=False,
+        validate_payload=validate_payload,
+        validate_scope=validate_scope,
+        execute=execute,
+        description=(
+            "Read the state of one durable scheduling run from the same job API the operator's "
+            "schedule window uses, addressed by the job id ``schedule.calculate`` returned. The "
+            "row is read inside the caller's own project and tenant; anything else is reported as "
+            "not found. This call calculates nothing, queues nothing, ticks no worker and writes "
+            "nothing: it states which of the five register states the row holds, whether that state "
+            "is terminal, and whether a worker is still expected to move it."
+        ),
+        input_schema={
+            "type": "object",
+            "additionalProperties": False,
+            "properties": {"job_id": {"type": "string", "minLength": 1}},
+            # One field, because the run is addressed by its id: scope, roles and revision come
+            # from the authenticated session, and a caller-supplied copy would be a second
+            # authority over whose row this turn may read.
+            "required": ["job_id"],
+        },
+    )
+
+
+def build_schedule_job_result_tool(
+    *,
+    deps: ScheduleJobReadDependencies,
+    idempotency_store: AIActionExecutionIdempotencyStore,
+    transaction_manager: object,
+) -> AIActionToolDefinition:
+    """Read the stored result of a durable run, or the honest reason it has none yet."""
+
+    def validate_payload(payload: Mapping[str, object]) -> Mapping[str, object]:
+        if not isinstance(payload, Mapping):
+            raise AIActionRuntimeError("AI_ACTION_SCHEDULE_JOB_READ_PAYLOAD_INVALID")
+        extra = sorted(set(payload) - {"job_id"})
+        if extra:
+            refused = [key for key in extra if key in _JOB_READ_REFUSED_FIELDS]
+            if refused:
+                raise AIActionRuntimeError(
+                    "AI_ACTION_SCHEDULE_JOB_READ_FIELD_NOT_AUTHORITY:" + ",".join(refused)
+                )
+            raise AIActionRuntimeError(
+                "AI_ACTION_SCHEDULE_JOB_READ_FIELD_UNKNOWN:" + ",".join(extra)
+            )
+        return {"job_id": _identifier(payload.get("job_id"), JOB_READ_ID_CODE)}
+
+    def validate_scope(
+        payload: Mapping[str, object], context: AIActionRuntimeContext
+    ) -> None:
+        context.validate()
+        _session_id(context, code=JOB_READ_SESSION_CODE)
+
+    def execute(
+        payload: Mapping[str, object],
+        proposal: AIActionProposal,
+        idempotency_key: str,
+        context: AIActionRuntimeContext,
+    ) -> Mapping[str, object]:
+        context.validate()
+        _checked_execution(proposal, context, code=JOB_READ_SCOPE_CODE)
+        job_id = str(payload["job_id"])
+        envelope = _job_read_envelope(
+            deps,
+            context,
+            kind="schedule_job_result",
+            contract_version=SCHEDULE_JOB_RESULT_CONTRACT_VERSION,
+            job_id=job_id,
+            outcomes=JOB_RESULT_OUTCOMES,
+            with_result=True,
+        )
+        door, refusal = _job_read_guard(deps, envelope, context)
+        if refusal is not None:
+            return refusal
+        from .scheduling_job_api import SchedulingJobAPIError
+
+        try:
+            # Two reads of one register, in the order the window answers them: the state first, so
+            # the refusal this door raises for a queued run can be reported as *pending* rather
+            # than as the bare 409 the engine returns for every non-succeeded state alike.
+            seen = door.jobs.status(door.scope, job_id)
+        except SchedulingJobAPIError as exc:
+            return _job_read_failure(envelope, exc)
+        first = json.loads(json.dumps(seen.as_dict(), default=str))
+        _job_read_carried(envelope, dict(first))
+        state_before_result = first.get("state")
+        envelope["provenance"]["state_seen_before_result"] = state_before_result
+        try:
+            document = json.loads(
+                json.dumps(door.jobs.result_payload(door.scope, job_id), default=str)
+            )
+        except SchedulingJobAPIError as exc:
+            code = str(getattr(exc, "code", exc))
+            if code == "SCHEDULING_JOB_NOT_SUCCEEDED":
+                # Not a refusal: the run is healthy and the worker has not finished it (pending)
+                # or never will (terminal). Derived from the register's own state word, because the
+                # engine answers this one code for all four non-succeeded states alike, and the
+                # difference between "ask again later" and "the run is over" is the whole answer.
+                pending = state_before_result in JOB_AWAITING_WORKER_STATES
+                envelope["no_result_yet"] = True
+                envelope["waiting"] = {
+                    "engine_code": code,
+                    "engine_status": int(getattr(exc, "status", 409)),
+                    "register_state": state_before_result,
+                    "reason": (
+                        "a worker has not finished this run"
+                        if pending
+                        else "the run reached a terminal state without a stored result"
+                    ),
+                    "will_a_future_ask_change_it": "yes" if pending else "no",
+                    "last_error": first.get("last_error"),
+                    "attempts": first.get("attempts"),
+                    "max_attempts": first.get("max_attempts"),
+                }
+                envelope["status"] = "pending" if pending else "unavailable"
+                return envelope
+            if code in ("SCHEDULING_JOB_RESULT_MISSING", "SCHEDULING_JOB_RESULT_IDENTITY_MISMATCH"):
+                # The row says SUCCEEDED and the register disagrees. That is a product fault, not a
+                # wait, and it is named as one instead of answered with an empty payload.
+                envelope["no_result_yet"] = False
+                envelope["status"] = "unavailable"
+                envelope["refusal"] = {
+                    "category": "state",
+                    "code": code,
+                    "message": str(exc),
+                    "retryable": False,
+                }
+                return envelope
+            return _job_read_failure(envelope, exc)
+        _job_result_document(envelope, document)
+        # The later read is the one that produced the document, so its state is the answer's; the
+        # first read travels as provenance so a run that moved between the two is visible.
+        envelope["job_state"] = document.get("state", state_before_result)
+        envelope["is_terminal"] = envelope["job_state"] in JOB_TERMINAL_STATES
+        envelope["awaiting_worker"] = envelope["job_state"] in JOB_AWAITING_WORKER_STATES
+        envelope["provenance"]["state_moved_between_reads"] = (
+            envelope["job_state"] != state_before_result
+        )
+        envelope["status"] = "result"
+        return envelope
+
+    return AIActionToolDefinition(
+        # Literal for the same reason as the status declaration above.
+        tool_name="schedule.job_result",
+        action="read",
+        resource_domain="schedule",
+        requires_human_approval=False,
+        validate_payload=validate_payload,
+        validate_scope=validate_scope,
+        execute=execute,
+        description=(
+            "Read the stored result of one durable scheduling run through the same job API the "
+            "operator's result route uses, addressed by the job id ``schedule.calculate`` returned. "
+            "A finished run answers with its output hash, engine version and result document; a run "
+            "no worker has finished answers as pending, and a terminal run with no stored result "
+            "answers as unavailable. Nothing here recalculates, queues, ticks a worker, cancels, or "
+            "uses a worker token."
+        ),
+        input_schema={
+            "type": "object",
+            "additionalProperties": False,
+            "properties": {"job_id": {"type": "string", "minLength": 1}},
+            # ``job_id`` only: the document is the run's own stored evidence, and a caller that
+            # could name a snapshot, a project or a worker token here would be asking for a
+            # different calculation's result.
+            "required": ["job_id"],
+        },
+    )
+
+
+def build_schedule_job_read_tools(
+    *,
+    deps: ScheduleJobReadDependencies,
+    idempotency_store: AIActionExecutionIdempotencyStore,
+    transaction_manager: object,
+) -> tuple[AIActionToolDefinition, AIActionToolDefinition]:
+    """Both reads of one durable run, from one holder, in the order a caller needs them.
+
+    A family builder rather than two registry calls because the pair is the unit: a status id
+    without a result id leaves the assistant able to say "SUCCEEDED" and unable to say what was
+    calculated, and a result id without a status id leaves it unable to tell a queued run from a
+    dead one. Both take the same single argument, so they are mounted and refused together.
+    """
+
+    return (
+        build_schedule_job_status_tool(
+            deps=deps,
+            idempotency_store=idempotency_store,
+            transaction_manager=transaction_manager,
+        ),
+        build_schedule_job_result_tool(
+            deps=deps,
+            idempotency_store=idempotency_store,
+            transaction_manager=transaction_manager,
+        ),
+    )
+
+
 __all__ = [
     "CALCULATE_JOB_STATES",
     "CALCULATE_OUTCOMES",
     "CALCULATE_SCOPE_CODE",
     "CALCULATE_SESSION_CODE",
     "COMPARE_MODES",
+    "JOB_AWAITING_WORKER_STATES",
+    "JOB_READ_ID_CODE",
+    "JOB_READ_NOT_MOUNTED_CODE",
+    "JOB_READ_RESULT_SHAPE_CODE",
+    "JOB_READ_REVISION_CODE",
+    "JOB_READ_SCOPE_CODE",
+    "JOB_READ_SESSION_CODE",
+    "JOB_RESULT_OUTCOMES",
+    "JOB_STATUS_OUTCOMES",
+    "JOB_TERMINAL_STATES",
     "MAX_DIFFERENCE_ROWS",
+    "MAX_JOB_RESULT_PAYLOAD_BYTES",
     "MAX_RUN_ROWS",
     "SCHEDULE_CALCULATE_CONTRACT_VERSION",
     "SCHEDULE_CALCULATE_TOOL_NAMES",
     "SCHEDULE_COMPARE_CONTRACT_VERSION",
     "SCHEDULE_COMPARE_TOOL_NAMES",
+    "SCHEDULE_JOB_READ_TOOL_NAMES",
+    "SCHEDULE_JOB_RESULT_CONTRACT_VERSION",
+    "SCHEDULE_JOB_RESULT_TOOL_NAME",
+    "SCHEDULE_JOB_STATUS_CONTRACT_VERSION",
+    "SCHEDULE_JOB_STATUS_TOOL_NAME",
     "ScheduleCalculateDependencies",
     "ScheduleCompareDependencies",
+    "ScheduleJobReadDependencies",
     "SchedulingJobApiHolder",
     "build_schedule_calculate_tool",
     "build_schedule_compare_tool",
+    "build_schedule_job_read_tools",
+    "build_schedule_job_result_tool",
+    "build_schedule_job_status_tool",
 ]

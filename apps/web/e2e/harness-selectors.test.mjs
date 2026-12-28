@@ -3855,20 +3855,23 @@ test("the scan convicts the text this unit repaired and clears the shipped harne
   const pw = readFileSync(join(webRoot, "e2e", "project-website-v26.mjs"), "utf8").replace(/\r\n/g, "\n");
   const goodNeedle = "replace(/" + BACKSLASH + BACKSLASH + "s+/g";
   const badNeedle = "replace(/" + BACKSLASH + "s+/g";
-  if (countOf(pw, goodNeedle) !== 8) {
-    throw new Error(`expected the eight collapse reads this file ships, found ${countOf(pw, goodNeedle)}`);
+  if (countOf(pw, goodNeedle) !== 13) {
+    throw new Error(`expected the thirteen collapse reads this file ships, found ${countOf(pw, goodNeedle)}`);
   }
   if (countOf(pw, badNeedle) !== 0) {
     throw new Error(`${countOf(pw, badNeedle)} read(s) still hand the page a collapsed character class`);
   }
-  // Write the same eight reads the way the defect had them and the scan must convict all eight, no more.
+  // Write the same thirteen reads the way the defect had them and the scan must convict all thirteen, no more.
+  // PUB-001d moved this pin from eight to thirteen: the Display Properties panel added five collapse reads of
+  // its own to `dialogState`, all written the repaired way, so the corpus scan still reports 0 convictions and
+  // only the file's own count moved.
   const relapsed = pw.split(goodNeedle).join(badNeedle);
   const hits = eatenEvaluateEscapes(relapsed);
-  if (hits.length !== 8) throw new Error(`the relapsed file must convict eight reads, it reported ${hits.length}`);
+  if (hits.length !== 13) throw new Error(`the relapsed file must convict thirteen reads, it reported ${hits.length}`);
   const lines = hits.map((h) => h.line).sort((a, b) => a - b);
-  const wanted = [144, 156, 161, 169, 179, 187, 195, 198];
+  const wanted = [179, 191, 196, 204, 214, 222, 230, 233, 242, 244, 250, 259, 260];
   if (lines.join(",") !== wanted.join(",")) {
-    throw new Error(`the relapsed reads are no longer the eight lines this unit touched: ${lines.join(",")}`);
+    throw new Error(`the relapsed reads are no longer the thirteen lines this file ships: ${lines.join(",")}`);
   }
 });
 
@@ -3892,6 +3895,15 @@ class FakeElement {
     this.one = props.one ?? null;
     this.all = props.all ?? null;
     this.parent = props.parent ?? null;
+    // PUB-001d: the element panel reads controls as controls, not as text, so the host answers tagName/type/
+    // value and a class list. A read that reaches for a property the panel does not set gets undefined, which
+    // the legs below compare against, rather than a silent null.
+    this.tagName = props.tagName ?? null;
+    this.type = props.type ?? null;
+    this.value = props.value ?? null;
+    this.parentElement = props.parentElement ?? null;
+    const classes = props.classes ?? [];
+    this.classList = { contains: (name) => classes.includes(name) };
   }
 
   getAttribute(name) {
@@ -3964,6 +3976,98 @@ function fakeWebsiteDialog() {
     },
     all: { "[data-pw-report]": [reportBox] },
   });
+  // The Display Properties panel as the shipped page paints it for site-name (Help's Item field, the eight
+  // lines in Help's printed order, the limits sentence, the rule, and a clickable sample area of the tab).
+  const splashGroup = new FakeElement("optgroup-splash", { attrs: { label: "Splash screen" } });
+  const mainGroup = new FakeElement("optgroup-main", { attrs: { label: "Main Form" } });
+  const elementOption = (value, label, group) =>
+    new FakeElement("element-option-" + value, { value, textContent: label, parentElement: group });
+  const elementLine = (field) =>
+    new FakeElement("element-line-" + field, { attrs: { "data-pw-element-line": field } });
+  const textControl = (field, answer) =>
+    new FakeElement("element-field-" + field, {
+      dataset: { pwElementField: field },
+      tagName: "INPUT",
+      type: "text",
+      value: answer,
+    });
+  const flagControl = (field, on) =>
+    new FakeElement("element-field-" + field, {
+      dataset: { pwElementField: field },
+      tagName: "INPUT",
+      type: "checkbox",
+      checked: on,
+      value: "on",
+    });
+  const sampleItem = (value, label, selected, style) =>
+    new FakeElement("element-sample-" + value, {
+      dataset: { pwSampleItem: value },
+      classes: selected ? ["cp-website-sample-item", "is-selected"] : ["cp-website-sample-item"],
+      attrs: { style },
+      textContent: label,
+    });
+  const elements = new FakeElement("elements", {
+    attrs: { "data-state": "ready", "data-pw-selected-element": "site-name" },
+    one: {
+      legend: new FakeElement("elements-legend", {
+        textContent: "\n              Display Properties" + INDENT,
+        outerHTML: "<legend>Display Properties</legend>",
+      }),
+      "[data-pw-elements-unavailable]": null,
+      "[data-pw-element-item]": new FakeElement("element-item", {
+        tagName: "SELECT",
+        value: "site-name",
+      }),
+      "[data-pw-element-limits]": new FakeElement("element-limits", {
+        textContent:
+          "The publisher  accepts" + INDENT + "Size 6\u201396 and Location X/Y -200\u20131200 / -200\u2013800. A line left blank keeps the scheme's own value.",
+      }),
+      "[data-pw-element-rule]": new FakeElement("element-rule", {
+        textContent: "Help prints the two Color lines" + INDENT + "in this order, Color then Color, on both tabs.",
+      }),
+      "[data-pw-sample]": new FakeElement("element-sample-area", { attrs: { "data-tab": "splash" } }),
+    },
+    all: {
+      "[data-pw-element-line]": [
+        elementLine("item"),
+        elementLine("color"),
+        elementLine("location"),
+        elementLine("font"),
+        elementLine("size"),
+        elementLine("format_color"),
+        elementLine("bold"),
+        elementLine("italic"),
+      ],
+      "[data-pw-element-item] option": [
+        elementOption("site-name", "Site" + INDENT + "name", splashGroup),
+        elementOption("splash-text", "Splash text", splashGroup),
+        elementOption("description", "Description", splashGroup),
+        elementOption("navigation", "Navigation", mainGroup),
+        elementOption("page-heading", "Page heading", mainGroup),
+        elementOption("table-heading", "Table heading", mainGroup),
+        elementOption("body-text", "Body" + INDENT + "text", mainGroup),
+      ],
+      "[data-pw-element-field]": [
+        textControl("color", "#1B3A5C"),
+        textControl("x", "12"),
+        textControl("y", "-4"),
+        new FakeElement("element-field-font", {
+          dataset: { pwElementField: "font" },
+          tagName: "SELECT",
+          value: "",
+        }),
+        textControl("size", "14"),
+        textControl("format_color", "#FFFFFF"),
+        flagControl("bold", true),
+        flagControl("italic", false),
+      ],
+      "[data-pw-sample-item]": [
+        sampleItem("site-name", "Site name", true, "color: #1B3A5C; font-size: 14pt; font-weight: bold"),
+        sampleItem("splash-text", "Splash text", false, ""),
+        sampleItem("description", "Description", false, ""),
+      ],
+    },
+  });
   const siteRow = new FakeElement("site-row", {
     attrs: { "data-pw-site-row": "row79-witness-site" },
     one: {
@@ -4003,6 +4107,7 @@ function fakeWebsiteDialog() {
       "[data-pw-empty]": null,
       "[data-pw-graphics]": graphics,
       "[data-pw-reports]": reports,
+      "[data-pw-elements]": elements,
       "[data-pw-read-only]": null,
       '[data-pw-action="publish"]': new FakeElement("publish", {}),
     },
@@ -4039,8 +4144,10 @@ function shippedDialogScript() {
 test("the shipped dialogState hands the page the read the file says, and the labels survive it", () => {
   const script = shippedDialogScript();
   const wanted = 'replace(/' + BACKSLASH + 's+/g, " ")';
-  if (countOf(script, wanted) !== 8) {
-    throw new Error(`the resolved read should carry eight collapse calls, it carries ${countOf(script, wanted)}`);
+  if (countOf(script, wanted) !== 13) {
+    // PUB-001d: all thirteen collapse reads live inside dialogState, so this leg and the census above count
+    // the same thirteen; the pin moved from eight with them, not because the rule changed.
+    throw new Error(`the resolved read should carry thirteen collapse calls, it carries ${countOf(script, wanted)}`);
   }
   const run = (text) => new Function("document", "return (" + text + ")")(fakeWebsiteDialog());
   const state = run(script);
@@ -4074,6 +4181,26 @@ test("the shipped dialogState hands the page the read the file says, and the lab
   if (state.schemes[0].cells[1] !== "Welcome to the sites") {
     throw new Error(`the scheme row cells read as ${JSON.stringify(state.schemes[0].cells)}`);
   }
+  // PUB-001d's five new collapse reads: the legend, the limits sentence, the rule, the option label. Same
+  // whitespace, same cure — the panel is written on more lines than the two legends row 86 first caught.
+  if (state.elements.legend !== "Display Properties") {
+    throw new Error(`the element legend read as ${JSON.stringify(state.elements.legend)}`);
+  }
+  if (state.elements.limits !== "The publisher accepts Size 6–96 and Location X/Y -200–1200 / -200–800. A line left blank keeps the scheme's own value.") {
+    throw new Error(`the limits sentence read as ${JSON.stringify(state.elements.limits)}`);
+  }
+  if (state.elements.rule !== "Help prints the two Color lines in this order, Color then Color, on both tabs.") {
+    throw new Error(`the rule sentence read as ${JSON.stringify(state.elements.rule)}`);
+  }
+  if (state.elements.items[0].label !== "Site name" || state.elements.items[6].label !== "Body text") {
+    throw new Error(`the Item options read as ${JSON.stringify(state.elements.items.map((i) => i.label))}`);
+  }
+  if (
+    state.elements.items.filter((i) => i.tab === "Splash screen").length !== 3 ||
+    state.elements.items.filter((i) => i.tab === "Main Form").length !== 4
+  ) {
+    throw new Error(`the Item options lost their tab groups: ${JSON.stringify(state.elements.items)}`);
+  }
   // Nothing else about the record moved: the fix cannot have traded one read for a partial one.
   const rest = [
     state.present === true,
@@ -4098,6 +4225,22 @@ test("the shipped dialogState hands the page the read the file says, and the lab
     state.sites[0].openHref === "/sites/row79-witness-site/",
     state.schemes[0].id === "ocean",
     state.schemes[0].deleteDisabled === true,
+    state.elements.state === "ready",
+    state.elements.selected === "site-name",
+    state.elements.selectValue === "site-name",
+    state.elements.tab === "splash",
+    state.elements.lines.join(",") === "item,color,location,font,size,format_color,bold,italic",
+    state.elements.controls.length === 8,
+    state.elements.controls.find((c) => c.field === "font").answer === "",
+    state.elements.controls.find((c) => c.field === "font").kind === "select",
+    state.elements.controls.find((c) => c.field === "bold").answer === true,
+    state.elements.controls.find((c) => c.field === "italic").answer === false,
+    state.elements.unavailable === "",
+    state.elements.items.length === 7,
+    state.elements.sample.length === 3,
+    state.elements.sample[0].selected === true,
+    state.elements.sample[1].style === "",
+    state.elements.legendHtml === "<legend>Display Properties</legend>",
   ];
   if (rest.some((ok) => !ok)) {
     throw new Error(`the rest of the dialog record changed shape: ${JSON.stringify(state)}`);
@@ -4118,6 +4261,12 @@ test("the shipped dialogState hands the page the read the file says, and the lab
   }
   if (before.graphics.note.indexOf("\n") < 0) {
     throw new Error("the pre-repair read still collapsed whitespace, so it was not the bug being cured");
+  }
+  // The panel PUB-001d added carries the same five reads, so the same relapse must break them the same way:
+  // an eaten 's' where a collapse was meant to run, and the indentation left in the value.
+  if (before.elements.legend !== "Di play Propertie" || before.elements.limits.indexOf("\n") < 0) {
+    throw new Error(`the pre-repair element reads no longer relapse: ${JSON.stringify(
+      [before.elements.legend, before.elements.limits.slice(0, 40)])}`);
   }
 });
 

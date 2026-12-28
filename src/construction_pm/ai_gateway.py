@@ -112,7 +112,9 @@ def _validate_schema(schema: Mapping[str, object], *, code: str) -> None:
     _validate_schema_node(schema, code=code)
 
 
-def _validate_value(value: object, schema: Mapping[str, object], *, code: str) -> None:
+def _validate_value(value: object, schema: Mapping[str, object] | None, *, code: str) -> None:
+    if schema is None:  # no measured contract: neither promised nor enforced
+        return
     expected = schema.get("type")
     if not isinstance(expected, str):
         raise AIGatewayError(code)
@@ -218,7 +220,12 @@ class CapabilityContract:
     idempotent: bool
     revision_required: bool
     input_schema: Mapping[str, object]
-    output_schema: Mapping[str, object]
+    #: What the capability answers with, or ``None`` when nothing has measured it. A contract is
+    #: enforced on every result (``invoke`` validates against this), so a permissive placeholder is
+    #: not a safe default: it promises the caller that any shape is correct. ``None`` is the honest
+    #: state of an unmeasured id - the Gateway neither promises nor enforces, and the registry
+    #: reports it as a gap rather than as a contract.
+    output_schema: Mapping[str, object] | None = None
     supported_hosts: tuple[str, ...] = ("internal",)
     units: Mapping[str, str] | None = None
     date_semantics: str | None = None
@@ -271,7 +278,8 @@ class CapabilityContract:
         if len(set(self.supported_hosts)) != len(self.supported_hosts):
             raise AIGatewayError("GATEWAY_CAPABILITY_HOSTS_INVALID")
         _validate_schema(self.input_schema, code="GATEWAY_INPUT_SCHEMA_INVALID")
-        _validate_schema(self.output_schema, code="GATEWAY_OUTPUT_SCHEMA_INVALID")
+        if self.output_schema is not None:
+            _validate_schema(self.output_schema, code="GATEWAY_OUTPUT_SCHEMA_INVALID")
         if self.units is not None:
             _json_object(self.units, "GATEWAY_UNITS_INVALID")
         if self.date_semantics is not None and (
@@ -298,7 +306,7 @@ class CapabilityContract:
             "idempotent": self.idempotent,
             "revision_required": self.revision_required,
             "input_schema": dict(self.input_schema),
-            "output_schema": dict(self.output_schema),
+            "output_schema": None if self.output_schema is None else dict(self.output_schema),
             "supported_hosts": list(self.supported_hosts),
             "units": None if self.units is None else dict(self.units),
             "date_semantics": self.date_semantics,

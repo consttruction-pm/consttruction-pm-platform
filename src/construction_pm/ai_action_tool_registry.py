@@ -86,6 +86,9 @@ from .ai_action_progress_tools import (
     build_progress_tools,
 )
 from .ai_action_workspace_tools import build_workspace_read_tool
+# The issue register's family: seven tools over the deployment's own ``P6IssueAPI``, which the
+# composition hands over through a holder because the register is built after this catalog runs.
+from .ai_action_issue_tools import IssueToolDependencies, build_issue_tools
 from .backend_p0.workspace_read import WorkspaceControlRoomReadService
 from .ai_action_field_tools import (
     build_log_field_event_tool,
@@ -113,8 +116,10 @@ from .ai_action_scenario_read_tools import (
 from .ai_action_schedule_tools import (
     ScheduleCalculateDependencies,
     ScheduleCompareDependencies,
+    ScheduleJobReadDependencies,
     build_schedule_calculate_tool,
     build_schedule_compare_tool,
+    build_schedule_job_read_tools,
 )
 from .ai_action_data_date_tools import (
     DataDateReadDependencies,
@@ -367,6 +372,12 @@ def build_ai_action_tools(
     # Expenses tab's POST/PUT/DELETE routes are served by. A surface that cannot answer a write with
     # the register's own revision codes gets no expense tools rather than a tool that can only refuse.
     expenses: ExpenseWriteDependencies | None = None,
+    # The project issue register. The deployment composes ``P6IssueAPI`` after this catalog, so it
+    # hands over the holder that the monitoring block fills with the very instance the
+    # ``/api/projects/<id>/p6/issues`` routes serve - the same late-binding shape as
+    # ``schedule_calculate`` above, and for the same reason: a second API over the register would be
+    # a second writer with its own transaction owner.
+    issues: IssueToolDependencies | None = None,
 ) -> tuple[AIActionToolDefinition, ...]:
     """Build every tool whose authoritative boundary this deployment supplies.
 
@@ -820,6 +831,20 @@ def build_ai_action_tools(
                 transaction_manager=transaction_manager,
             )
         )
+        # The two reads of that same run, built over the *one* holder in the bag above: an
+        # assistant that can queue a calculation but cannot ask what became of it leaves the
+        # engineer with "queued" as the last word, which is the failure the durable register exists
+        # to avoid. No new keyword joins the signature here on purpose -- a second bag around the
+        # same holder would be a second name for one authority, and the deployed-only gate is
+        # already the honest boundary: the preview and the connector compose no register, so they
+        # advertise none of these three ids rather than mounting reads that can only refuse.
+        tools.extend(
+            build_schedule_job_read_tools(
+                deps=ScheduleJobReadDependencies(holder=schedule_calculate.holder),
+                idempotency_store=idempotency_store,
+                transaction_manager=transaction_manager,
+            )
+        )
 
     if progress is not None:
         # The two ids are built only over the canonical object this deployment composed:
@@ -859,6 +884,19 @@ def build_ai_action_tools(
             )
         )
 
+    if issues is not None:
+        # Seven tools over the deployment's own issue register: three reads that answer with the
+        # route's contract version, and four mutations that each quote the record revision they were
+        # approved against. The family builds no status logic of its own - the transition table, the
+        # journal and the reference checks are the register's, and the tools pass its codes through.
+        tools.extend(
+            build_issue_tools(
+                dependencies=issues,
+                idempotency_store=idempotency_store,
+                transaction_manager=transaction_manager,
+            )
+        )
+
     if not tools:
         raise AIActionRuntimeError("AI_ACTION_TOOL_REGISTRY_EMPTY")
     converted: list[AIActionToolDefinition] = []
@@ -890,6 +928,7 @@ __all__ = [
     "EarnedValueReadDependencies",
     "ExpenseWriteDependencies",
     "FormToolDependencies",
+    "IssueToolDependencies",
     "KnowledgeToolDependencies",
     "ResourceAssignmentDependencies",
     "ResourceCapacityReadDependencies",

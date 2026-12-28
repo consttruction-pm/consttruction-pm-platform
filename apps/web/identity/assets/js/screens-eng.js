@@ -7,8 +7,9 @@
 import { t, tr, fmtNum, fmtDate, fmtDateShort, money, pct, workingDaysBetween } from "./i18n.js";
 import { project, activities, activityDetails, activityCodeSets, udfDefs, baselines, wbsNodes, calendars } from "./data.js";
 import { buildRows, nodeStats, nodesById, nodePath, metaValue, rowsToActivities, hasActiveFilter, topNodes, nodeChildren } from "./eng-model.js";
-import { esc, icon, statusBadge, renderResources, renderCosts, renderProgress, renderCalendars, renderEngReports, resBook } from "./screens-core.js";
+import { esc, icon, statusBadge, renderResources, renderActivities, renderCosts, renderProgress, renderCalendars, renderEngReports, resBook } from "./screens-core.js";
 import { RES_TYPE_LABEL, RATE_TYPES, RATE_SOURCES } from "./resources.js";
+import { activitiesState, activitiesView } from "./source.js";
 import { lineChart } from "./charts.js";
 import { computeSchedule, logicReport, workdaysBetween } from "./cpm.js";
 import { calendarBook, CAL_SCOPES } from "./calendars.js";
@@ -44,12 +45,16 @@ export function renderEngineering(state, sub = "activities") {
   const L = state.lang;
   const askAi = `<button class="btn btn--sm btn--primary" type="button" data-action="open-assistant">${icon("spark", "icon-xs")}<span>${esc(t(L, "eng.askAi"))}</span></button>`;
   const view = sub === "gantt" ? "gantt" : sub === "wbs" ? "wbs" : state.eng.view;
-  const docked = (sub === "activities" || sub === "gantt") && state.eng.detailsOpen && isDesktop(state);
-  const mobileDetails = state.device !== "desktop" && state.eng.detailsOpen && state.eng.selectedId;
+  /* The dock and the mobile drawer both speak about a sample activity by id, so they belong to the sample
+     workspace only. The bound Activities tab carries its own details card (map item 22); a second panel
+     naming `A100` beside served rows would be the prototype talking over the platform. */
+  const docked = sub === "gantt" && state.eng.detailsOpen && isDesktop(state);
+  const mobileDetails = sub !== "activities" && state.device !== "desktop" && state.eng.detailsOpen && state.eng.selectedId;
 
   let body;
   if (sub === "wbs") body = renderWbsExplorer(state);
-  else if (sub === "activities" || sub === "gantt") body = renderScheduleWorkspace(state, view);
+  else if (sub === "activities") body = renderActivities(state);
+  else if (sub === "gantt") body = renderScheduleWorkspace(state, view);
   else if (sub === "resources") body = `<div class="eng-sub">${legacyBar(state, sub)}${renderResources(state)}</div>`;
   else if (sub === "costs") body = `<div class="eng-sub">${legacyBar(state, sub)}${renderCosts(state)}</div>`;
   else if (sub === "progress") body = `<div class="eng-sub">${legacyBar(state, sub)}${renderProgress(state)}</div>`;
@@ -84,8 +89,14 @@ export function renderEngineering(state, sub = "activities") {
       </div>
       <nav class="eng-nav" aria-label="Engineering workspace">
         ${ENG_TABS.map(([key, label, ic]) => {
+          /* The activities chip counts what the schedule read answered, not what the sample module
+             authored: while the read has not answered, the tab shows no number rather than seventeen. */
+          const actCount = key !== "activities" ? null
+            : activitiesState().status === "ready" ? (((activitiesView() || {}).rows) || []).length : null;
+          const chip = actCount != null ? `<span class="count">${fmtNum(L, actCount)}</span>`
+            : key === "activities" ? "" : key === "relationships" ? `<span class="count">${fmtNum(L, state.eng.links.length)}</span>` : "";
           const href = key === "reports" ? "#/engineering/reports" : `#/engineering/${key}`;
-          return `<a href="${href}" ${sub === key ? 'aria-current="page"' : ""}>${icon(ic, "icon-xs")}${esc(t(L, label))}${key === "activities" ? `<span class="count">${fmtNum(L, activities.length)}</span>` : key === "relationships" ? `<span class="count">${fmtNum(L, state.eng.links.length)}</span>` : ""}</a>`;
+          return `<a href="${href}" ${sub === key ? 'aria-current="page"' : ""}>${icon(ic, "icon-xs")}${esc(t(L, label))}${chip}</a>`;
         }).join("")}
       </nav>
     </header>
@@ -202,8 +213,11 @@ export function cmdbarOrder(state, list) {
 function renderCommandBar(state, sub, view) {
   const L = state.lang;
   const tb = state.eng.toolbars || { command: true, filter: true, view: true };
-  const schedule = ["activities", "gantt", "wbs"].includes(sub);
-  if (!tb.command) return tb.filter && schedule ? renderScheduleToolbar(state) : "";
+  /* The filter strip narrows the authored rows by their sample status, so it belongs to the routes that
+     still paint them: since map item 22 the Activities tab answers from the schedule read and shows none
+     of those rows, and a chip that filters nothing is a control that lies. */
+  const sampleSurface = ["gantt", "wbs"].includes(sub);
+  if (!tb.command) return tb.filter && sampleSurface ? renderScheduleToolbar(state) : "";
   const list = cmdbarOrder(state, cmdbarRegistry(state, sub, view));
   const groups = [];
   for (const c of list) {
@@ -217,7 +231,7 @@ function renderCommandBar(state, sub, view) {
       ${g.items.map((c) => barButton(state, c)).join("")}
     </div>`).join("")}
   </div>
-  ${schedule && tb.filter ? renderScheduleToolbar(state) : ""}`;
+  ${sampleSurface && tb.filter ? renderScheduleToolbar(state) : ""}`;
 }
 
 function renderScheduleToolbar(state) {

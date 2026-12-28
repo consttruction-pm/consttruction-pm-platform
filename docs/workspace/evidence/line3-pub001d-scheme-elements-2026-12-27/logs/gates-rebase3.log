@@ -1,0 +1,128 @@
+=== head 5e49d44c9 on origin/main b2b8b11b6, 2026-12-28T01:58:09+03:30 ===
+=== Z0 diff against origin/main ===
+ 63 files changed, 3926 insertions(+), 91 deletions(-)
+files 63
+=== Z1 bare-LF census over those files in the working copy ===
+census: 63 files, 63 ok, 0 bare, 0 deleted
+=== A1 harness-selectors ===
+ℹ tests 71
+ℹ pass 71
+ℹ fail 0
+=== A2 five e2e suites in one node --test process ===
+ℹ handleWaitMs=1031 budgetMs=15000
+ℹ tests 61
+ℹ pass 61
+ℹ fail 0
+=== A3 same five suites, one process per file, as apps/web/package.json chains them ===
+witness-control | ℹ tests 18 ℹ pass 18 ℹ fail 0 
+witness-boot | ℹ tests 12 ℹ pass 12 ℹ fail 0 
+ram-instrument | ℹ tests 3 ℹ pass 3 ℹ fail 0 
+nav-flyout | ℹ tests 14 ℹ pass 14 ℹ fail 0 
+witness-teardown | ℹ tests 14 ℹ pass 14 ℹ fail 0 
+=== B tsx unit legs, from apps/web where those two files live ===
+ℹ tests 64
+ℹ suites 0
+ℹ pass 64
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5511.6374
+=== B2 node --check ===
+check ok apps/web/e2e/project-website-v26.mjs
+check ok apps/web/e2e/harness-selectors.test.mjs
+check ok apps/web/e2e/witness-teardown.test.mjs
+check ok docs/qa/tools/v26-help-parity-audit/preflight-witness-hooks.mjs
+=== B3 migration trio ===
+......s.........s......s                                                 [100%]
+21 passed, 3 skipped in 5.42s
+=== F website pytest suites (8) ===
+..                                                                       [100%]
+146 passed in 21.53s
+=== H pwrc20 legend trace ===
+.........                                                                [100%]
+9 passed in 11.81s
+=== I census/boot/report-contract/key-matrix quartet ===
+.....................................................................    [100%]
+69 passed in 46.36s
+=== G doc gates (5 files) ===
+.............................................                            [100%]
+45 passed in 164.20s (0:02:44)
+=== C preflight (fixed checker) ===
+project-website-v26 | harness: apps\web\e2e\project-website-v26.mjs web sources: D:\Temp\line3-pub001d-wt\apps\web\src attributes painted through .dataset assignments: 216 attr names: 33/33 resolved attr=value pairs: 27/27 resolved command ids: 1/1 resolved api routes: 3/3 resolved PREFLIGHT GREEN: every asserted hook, command id and route resolves in the merged sources 
+
+preview-e2e | harness: apps\web\e2e\preview-e2e.mjs web sources: D:\Temp\line3-pub001d-wt\apps\web\src attributes painted through .dataset assignments: 216 attr names: 123/129 resolved | STALE: data-ai-section, data-cubi-context, data-rep-section, data-scn-section, data-served, data-wb-section attr=value pairs: 80/186 resolved | STALE: data-action="ai-question", data-action="ai-submit", data-action="assumption", data-action="demo-toast", data-action="open-live-project", data-action="rep-export", data-action="rep-refresh", data-action="scenario-create", data-action="scenario-preview", data-action="scenario-refresh", data-action="source-retry", data-action="wb-group", data-activity-edit="NEW-100", data-activity-id="A130", data-activity-id="A140", data-activity-id="AI-100", data-activity-id="NEW-100", data-activity-id="NEW-400", data-activity-update-form="NEW-100", data-ai-section="head", data-ai-section="plan", data-ai-section="proposals", data-ai-section="studios", data-ai-section="turn", data-gantt-activity-id="A130", data-gantt-activity-id="AI-100", data-nav="enterprise", data-nav="scenario", data-option="maximum_multiple_float_paths", data-option="multiple_float_paths_enabled", data-project-id
+
+dictionary-codes-v26 | harness: apps\web\e2e\dictionary-codes-v26.mjs web sources: D:\Temp\line3-pub001d-wt\apps\web\src attributes painted through .dataset assignments: 216 attr names: 17/17 resolved attr=value pairs: 8/8 resolved command ids: 0/0 resolved api routes: 3/3 resolved PREFLIGHT GREEN: every asserted hook, command id and route resolves in the merged sources 
+
+top-down-estimation-v26 | harness: apps\web\e2e\top-down-estimation-v26.mjs web sources: D:\Temp\line3-pub001d-wt\apps\web\src attributes painted through .dataset assignments: 216 attr names: 79/79 resolved attr=value pairs: 30/33 resolved | STALE: value="function_point", value="material", value="prior_experience" command ids: 1/1 resolved api routes: 3/3 resolved PREFLIGHT RED: 3 stale reference(s) - fix the harness or say so in the PR, do not spend the window 
+
+control: data-activity-context-menu in set=true | fabricated data-activity-context-menu-not-a-hook resolves=no
+control: value="admin" resolves=yes | fabricated value="admin-not-a-role" resolves=NO (correct)
+HOOK-CONTROL ok
+=== D census + control ===
+census toolbar=139 ({"MATCH":84,"ENTERPRISE_SCOPE":6,"PARTIAL":28,"GAP":15,"DOCUMENTED_DIVERGENCE":5,"P6_DESKTOP_ONLY":1}) register=140 rows, line-5 verified=50 partial=1 zero-scenario=0
+GREEN: line 5's four ledgers and its witness rows are in the closed dispositions this census pins
+1
+=== E register run claims + src citation coverage ===
+14 claims, 0 rows refusing
+evidence 25 non-CI rows, 0 relocate, 3 resolve as written, 0 cite a directory, 22 phrase-only against a baseline of 22, 0 unresolvable, 0 ambiguous
+broken cites 0
+GREEN: every anchored src citation resolves, and the unanchored class is exactly the pinned set
+=== J register structure after the third rebase (D-735 kept, D-736 from main) ===
+65
+0
+2874:### D-734 — PWRC-21: the witness was rewriting the la
+2957:### D-735 — PUB-001d: the Display Properties dialog e
+3143:### D-736 — HS-030: a witness that stops sampling bef
+line 2953 starts: #2868, #2850, #2866 and #2862 returns nothing, so the number is free o
+line 2954 starts: PUB-001d, the next unit on this line. The substance was measured under
+D-736 cites register line 2953: True
+D-736 landing paragraph present: True
+=== K migration tail-pin audit ===
+tests/test_ai_action_decision_tools.py:823:    assert len(PRODUCTION_STEPS) == 74
+tests/test_migrations_report_organizations.py:62:    assert len(PRODUCTION_STEPS) == 74
+chain tail 74 project-website-scheme-elements steps 74
+pins step 73 without step 74: tests/integration/test_postgres_mcp_project_selection_live.py
+pins step 73 without step 74: tests/integration/__pycache__/test_postgres_mcp_project_selection_live.cpython-313-pytest-9.2.0.pyc
+=== REBASE-3 batch done 2026-12-28T02:11:33+03:30 ===
+=== D2/E2 full raw output for the two refused-count claims ===
+CONTROL blanked_keyboard_status caught=true findings=2 first=keyboard: status totals {"":1,"VERIFIED":97,"BLOCKED":10,"DOCUMENTED DIVERGENCE":28}
+CONTROL unknown_toolbar_status caught=true findings=2 first=toolbar: status totals {"LOOKS_FINE":1,"MATCH":83,"ENTERPRISE_SCOPE":6,"PARTIAL":28,"GAP":15,"DOCUME
+CONTROL blocked_without_reason caught=true findings=1 first=keyboard ENG-KEY-K005: open row carries no divergence reason
+CONTROL match_without_command caught=true findings=1 first=toolbar Action Toolbar > Import: MATCH with neither a cubi_command nor a reason
+CONTROL line5_row_lost_its_witness caught=true findings=1 first=register toolbar-rails-v26: evidence 'spec re-run (isolated runtime)' is not a CI witness
+CONTROL triple_disagrees_with_counters caught=true findings=1 first=register context-menus-v26: scenario triple '94+0-94' disagrees with its counters
+CONTROL visual_row_loses_a_cell caught=true findings=2 first=register workspace-visual-acceptance-v26: counters 5/0 disagree with the pinned 6/0
+CONTROL row_falls_back_to_a_zero_scenario_booking caught=true findings=3 first=register activity-details-behavior-v26: counters 0/0 disagree with the pinned 10/0
+CONTROL closed_row_reopens_on_the_old_red caught=true findings=3 first=register exchange-v26: status PARTIAL, expected VERIFIED
+CONTROL PASS: all 9 planted falsifications were refused
+control_exit=0
+files 38 carriers 68 cites 149 anchored 92 unanchored 57
+baseline pinned 57 today 57 grown 0 shrunk 0
+broken cites 0
+GREEN: every anchored src citation resolves, and the unanchored class is exactly the pinned set
+=== FINAL doc-gate re-run on the landed text 5e49d44c9+working, 2026-12-28T02:20:26+03:30 ===
+.............................................                            [100%]
+45 passed in 286.20s (0:04:46)
+docgate_exit=0
+14 claims, 0 rows refusing
+evidence 25 non-CI rows, 0 relocate, 3 resolve as written, 0 cite a directory, 22 phrase-only against a baseline of 22, 0 unresolvable, 0 ambiguous
+files 38 carriers 68 cites 149 anchored 92 unanchored 57
+baseline pinned 57 today 57 grown 0 shrunk 0
+broken cites 0
+GREEN: every anchored src citation resolves, and the unanchored class is exactly the pinned set
+GREEN: line 5's four ledgers and its witness rows are in the closed dispositions this census pins
+census_exit=0
+--- landed diff re-measured ---
+warning: in the working copy of 'docs/workspace/evidence/line3-pub001d-scheme-elements-2026-12-27/logs/gates-rebase3.log', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'docs/workspace/evidence/line3-pub001d-scheme-elements-2026-12-27/logs/gates-rebase3.log', LF will be replaced by CRLF the next time Git touches it
+ 64 files changed, 4054 insertions(+), 91 deletions(-)
+64
+BARE docs/workspace/evidence/line3-pub001d-scheme-elements-2026-12-27/logs/gates-rebase3.log 15
+census: 64 files, 63 ok, 1 bare, 0 deleted
+=== FINAL doc-gate re-run done ===
+=== COV coverage-matrix leg, the check this booking must not strand, 2026-12-28T02:28:25+03:30 ===
+.....                                                                    [100%]
+5 passed in 15.29s
+cov_exit=0
