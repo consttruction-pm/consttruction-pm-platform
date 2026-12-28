@@ -484,3 +484,41 @@ this head: matrix 823 lines, 274 section 2.1 table rows
 this branch against origin/main on the matrix: 2	1	docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md (the booked "one line net" is the difference of those two figures)
 log state before this block: 476 CRLF lines, 0 bare LF
 === S12b done 2026-12-28T13:02:54+03:30 ===
+=== S13 the fifteenth replay onto 843c636be (#2890, "docs(register): book the landing of #2888 into row D-740 (HS-034 follo") and why the diffstat needed it, 2026-12-28T13:24:24+03:30 ===
+head before 0502f612a | head after 9c8567ef5 | origin/main 843c636be | merge-base 843c636be | commits replayed off ef4d11c9b: 26
+main moved 1 path(s) between the bases: ['docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md']
+this replay's own reflog window, bounded by "rebase (start): checkout origin/main": 26 `rebase (pick)`, 0 `rebase (continue)` - the register edit #2890 filed lands below D-740, which is under this row, so nothing of this branch's prose collided with it
+branch path set: 66 before the replay, 66 after; 0 dropped; 0 added (none)
+of the 66 paths in both sets, 1 carry a different blob after the replay: ['docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md']
+that one blob is #2890's own 38 register lines arriving under this row: the register is 3794 lines on ef4d11c9b and 3832 on 843c636be, and the working copy reads 4333 CRLF lines
+matrix: blob 4bd75530c at ef4d11c9b, 4bd75530c at 843c636be -> identical across the two bases: True (822 lines on main)
+fence test: blob c92c4aa5d at ef4d11c9b, c92c4aa5d at 843c636be -> identical across the two bases: True (247 lines on main)
+decision-number tool: blob a19156c17 at ef4d11c9b, a19156c17 at 843c636be -> identical across the two bases: True (324 lines on main)
+rdn exceptions: blob 97239abac at ef4d11c9b, 97239abac at 843c636be -> identical across the two bases: True (31 lines on main)
+provenance tool: blob 826c37c87 at ef4d11c9b, 826c37c87 at 843c636be -> identical across the two bases: True (326 lines on main)
+carry TSV: blob f96dfb29c at ef4d11c9b, f96dfb29c at 843c636be -> identical across the two bases: True (65 lines on main)
+run-claim JSON: blob 13ff0b698 at ef4d11c9b, 13ff0b698 at 843c636be -> identical across the two bases: True (1229 lines on main)
+evidence-kind JSON: blob 2cb107cca at ef4d11c9b, 2cb107cca at 843c636be -> identical across the two bases: True (33 lines on main)
+posfix dry-run inside this block: dry: 0 substitution(s); 
+`D-735` on origin/main 843c636be: 843c636be:docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md:6 mention lines, at ['3152', '3224', '3225', '3258', '3355', '3358']; `^### D-735` grep rc=1 output no line - the six-mention census block S12b booked against ef4d11c9b is unchanged because #2890 wrote inside D-740
+rows in the matrix's section 2.1 table: 273 on ef4d11c9b, 273 on 843c636be, 274 on this head (the matrix blob did not move between the bases, so block S12b's 273/274 stands here too)
+why the diffstat moved: with the branch on ef4d11c9b and main at 843c636be, `git diff origin/main HEAD` counted #2890's 38 register lines as this branch's deletions - zfix pass 1 measured +5,434/-126 against a base that was not main's tip, and the same command on the replayed head reads 66 files changed, 5434 insertions(+), 88 deletions(-)
+landed diff against the booked base ef4d11c9b: 66 files changed, 5472 insertions(+), 88 deletions(-); against origin/main 843c636be: 66 files changed, 5434 insertions(+), 88 deletions(-)
+S13 note: #2890 moved one path, this register, below D-740's heading, so the legs that read no document, the harness, the e2e suites, the `node --check` files, the product pytest, the key-matrix file and its provenance tool carry from block F5; the legs that read this register are re-run in block F5c
+=== S13 done 2026-12-28T13:24:55+03:30 ===
+=== F5c the legs that read this register, re-run on the fifteenth head, 2026-12-28T13:24:55+03:30 ===
+head 9c8567ef5 | origin/main 843c636be | working paths dirty against HEAD: none
+docgate_exit=0 | 45 passed in 570.06s (0:09:30)
+cov_exit=0 | 5 passed in 22.18s
+rdn_pytest_exit=0 | 11 passed in 18.90s
+rdn_exit=0 | register 70 row headings, 70 distinct, max D-740, 0 duplicated, 0 malformed, 115 lead-in paragraphs, 0 glued, 69/70 headings separated, 1 flush (1 sheltered, 0 stale), dividers at 4323 | NOT RE-MEASURED: decision-row-lost-from-base
+rdn_control_exit=0 |   decision-number-duplicate: bites (no two rows may book the same `### D-<n>` number) |   decision-heading-malformed: bites (a `### D` row heading must read `### D-<digits> ` plus a title) |   decision-row-lost-from-base: bites (every row the base ref carries must still be present here) |   rules-divider-shape: bites (one `---` divider above the rules heading, with a blank line kept above it) |   row-heading-blank: bites (a `### D-<n>` row heading is separated from what precedes it by a blank line) |   row-heading-
+census_exit=0 | census keyboard=136 ({"VERIFIED":91,"BLOCKED":21,"DOCUMENTED DIVERGENCE":24}) context=193 ({"VERIFIED":180,"BLOCKED":9,"DOCUMENTED DIVERGENCE":4}) search=52 ({"VERIFIED":44,"DOCUMENTED DIVERGENCE":8}) | census toolbar=139 ({"MATCH":84,"ENTERPRISE_SCOPE":6,"PARTIAL":28,"GAP":15,"DOCUMENTED_DIVERGENCE":5,"P6_DESKTOP_ONLY":1}) register=141 rows, line-5 verified=51 partial=1 zero-scenario=0 | GREEN: line 5's four ledgers and its witness rows are in the closed dispositions this census pins
+runclaims_exit=0 | register 141 rows, 158 citations, 136 distinct runs, 21 rows cite no run, 0 cited runs absent from the map | 14 claims, 0 rows refusing | evidence 21 non-CI rows, 0 relocate, 3 resolve as written, 0 cite a directory, 18 phrase-only against a baseline of 18, 0 unresolvable, 0 ambiguous
+srccov_exit=0 | files 38 carriers 70 cites 153 anchored 96 unanchored 57 | baseline pinned 57 today 57 grown 0 shrunk 0 | GREEN: every anchored src citation resolves, and the unanchored class is exactly the pinned set
+F5c audit[report] rc=0 | audited 1046 files, 1 findings: lf-needle-on-raw-read=0, bare-lf-split-on-raw-read=1, crlf-needle-on-read=0 | 3 claims, 0 refusing
+F5c audit[--check --except] rc=0 | audited 1046 files, 0 findings: lf-needle-on-raw-read=0, bare-lf-split-on-raw-read=0, crlf-needle-on-read=0 | before exceptions: 1 findings, 1 suppressed by lf-needle-audit.exceptions
+head_verify_exit=0 | drifted cells: 64 across 15 rows; carried 64, refreshed 0 {"cubi_impl":7,"method":7,"precondition":7,"actual":14,"divergence":13,"evidence":13,"evidence_basis":3} | PROVENANCE REACHABLE 4 named commits, each an ancestor of HEAD, each touching docs/qa/CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.tsv on the date its note states | PROVENANCE VERIFIED docs/qa/tools/v26-help-parity-audit/key-matrix-overrides.tsv - 64 carrie
+log state before this block: 486 CRLF lines, 0 bare LF
+F5c note: the diffstat clause and the bare-LF census are settled by zfix after this block, against origin/main 843c636be, which is now also the merge-base, so the SHA the clause carries and the tree the counts were measured on are the same object again
+=== F5c done 2026-12-28T13:44:13+03:30 ===

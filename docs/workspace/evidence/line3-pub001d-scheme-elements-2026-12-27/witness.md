@@ -304,7 +304,24 @@ exiting 0 on a checkout pinned to `ef4d11c9b` and on this head alike. Block F5b 
 exception contract its own usage line states and books block F5's rc=2 as a script error, and block S12b re-reads the
 two landing-tense conditions the register row states - the `D-735` mention census on main and the section 2.1 row count -
 on the new base rather than carrying them. The e2e suites, the harness, the `node --check` files and the product pytest
-carry from F1 on the printed reason that neither PR touched a file under `apps/` or `src/`; no batch ran on `322631bf6`
+carry from F1 on the printed reason that neither PR touched a file under `apps/` or `src/`. **#2890** then filed
+`D-740`'s landing paragraph - 1 path, this register, 38 lines below that row's own heading - and the branch went a
+fifteenth time onto `843c636be` as `9c8567ef5`, which block S13 measures as 26 commits with 0 `rebase (continue)`
+entries, the set steady at 66 paths and 1 blob differing. That replay is the diffstat's: with the head on
+`ef4d11c9b` and main on `843c636be`, `git diff origin/main HEAD` counted #2890's 38 lines as this pack's deletions, so
+the number the settle was about to book read -126 where the replayed head reads -88, and the base and the tip are one
+object again. Block F5c re-runs the legs that read this register on the head that lands: doc gates 45 passed in 570.06 s
+(0:09:30), the coverage-matrix check 5 passed in 22.18 s, the decision-number pytest 11 passed in 18.90 s,
+`register-decision-numbers.mjs --check` rc=0 at 70 row headings / 70 distinct / max D-740 / 0 duplicated / 0 malformed
+with `--control` biting on all four plants, `line5-closure-census.mjs` rc=0, `register-run-claims.mjs --check` rc=0 at
+141 rows / 158 citations / 136 distinct runs / 0 cited runs absent, `src-citation-coverage.mjs` GREEN at 38 carriers /
+153 cites / 57 unanchored against the pinned 57, `lf-needle-audit.py` rc=0 in both contracts at 1046 files with the one
+bare-LF-split finding present in the report and suppressed under `--check --except`, and
+`key-matrix-drift-provenance.mjs --verify` rc=0 at 64 drifted cells across 15 rows carried and 0 refreshed with the four
+named commits reachable. Block S13's own prints carry the rest: one path moved between the bases, one blob moved between
+the fourteenth and fifteenth heads, and the fence test (`c92c4aa5d`), the carry TSV (`f96dfb29c`) and the provenance
+tool (`826c37c87`) are each one object on both sides, which is why the key-matrix suite, the harness, the e2e suites and
+the `node --check` legs carry from F5 on a measured identity. No batch ran on `322631bf6`
 because #2876 landed before it
 started,
 `logs/gates-rebase3.log` holds the batch on `b2b8b11b6` and `logs/gates-rebase2.log` carries it on
@@ -477,7 +494,8 @@ S12 the fourteenth replay onto `ef4d11c9b` with the 16 stops that landed in this
 compared and the reflog selector it corrects, F5 the legs whose inputs #2886 and #2889 rewrote, re-run on that head
 including the provenance tool against a control pinned to the new base, F5b the fence audit run under its three real
 contracts beside the usage error it replaces, and S12b the two landing-tense conditions this pack's row states re-read on
-the new base rather than carried,
+the new base rather than carried, S13 the fifteenth replay onto `843c636be` with the one path #2890 moved, the blob that
+differed and the diffstat that move made untrue, and F5c the legs that read this register re-run on the head that lands,
 with Z0/Z0b the
 diffstat and the tree-hash argument that the rebase moved no content and Z1 the diffstat this pack books once the
 prose settles; blocks G2 and G3 of `gates-rebase7.log` have no counterpart here because G11 is the settled-text

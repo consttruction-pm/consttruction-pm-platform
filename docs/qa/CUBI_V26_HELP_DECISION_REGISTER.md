@@ -3395,7 +3395,27 @@ fence audit's report contract identical again at 1046 files, 1 finding, 3 claims
 to the leg whose readings fill the provenance paragraph below, re-read there rather than inherited here. S12 prints the
 reason the browser, harness, `node --check` and product-pytest legs carry rather than asserting it: those two PRs moved
 no file under `apps/` or `src/`, and `apps/web/e2e/witness-teardown.test.mjs` still answers rc=0 against main's blob
-with 0 commits touching it between the base and this head.
+with 0 commits touching it between the base and this head. Main then took **#2890** (`843c636be`, D-740's landing
+paragraph: one path, this register, 38 lines filed below `D-740`'s own heading) and the branch went a fifteenth time
+onto it as `9c8567ef5`, which block S13 measures rather than describes: 26 commits replayed with 0 `rebase (continue)`
+entries in the window, the branch's set steady at 66 paths with none dropped or added, and exactly 1 of those 66
+carrying a different blob against the pre-replay head - this register, taking #2890's prose in under this row. That
+replay exists for the diffstat rather than for the prose: while the head sat on `ef4d11c9b`, `git diff origin/main HEAD`
+counted #2890's 38 register lines as this branch's deletions, so the settle was about to book -126 where the replayed
+head reads -88, which is the same shape of error the base-SHA clause above was written to catch, arrived nine hours
+later through the other side of the same gap. Block F5c runs the legs that read this register on the head that lands:
+the doc gates at 45 passed in 570.06 s, the coverage-matrix check at 5 passed in 22.18 s, the decision-number test at 11
+passed in 18.90 s, `register-decision-numbers.mjs --check` and `--control` both rc=0 at 70 row headings, 70 distinct,
+max D-740, 0 duplicated and 0 malformed with the same four plants biting, the run-claim check green at 141 rows, 158
+citations, 136 distinct runs and 0 cited runs absent, src-citation coverage GREEN at 38 carriers and 153 cites with the
+unanchored class at the pinned 57, the fence audit's report contract once more at 1046 files with the one finding its
+exceptions file suppresses, and `key-matrix-drift-provenance.mjs --verify` rc=0 reading the same 64 drifted cells across
+15 rows carried and 0 refreshed. What carries is decided on the same two prints rather than on assumption: S13 measures
+one path moved between `ef4d11c9b` and `843c636be` - this register - and one blob moved between the fourteenth and
+fifteenth heads - the same file - so every leg that reads neither runs on byte-identical inputs, which is the reason
+`tests/test_key_matrix_check.py` keeps F5's 25 passed in 265.35 s and the harness, the e2e suites, the `node --check`
+files and the product pytest keep F5's bookings; the fence pytest and the register-reading legs are run again on the
+settled text in block F5d, after the settle has rewritten this row's own lines.
 `logs/gates-rebase7.log` holds the seventh head's batch and `logs/gates-rebase5.log` the
 sixth's, and either is quoted only where a figure is traced across heads rather than re-measured.
 `node --test apps/web/e2e/harness-selectors.test.mjs` 71 tests / 71 pass / 0 fail
@@ -3552,8 +3572,8 @@ files, that fence test or this register are booked from blocks G11, D11, S8, S8b
 block E, block G8 or block G10, and re-read rather than carried on the twelfth head in block F1. **#2875** edits the body of `D-736`
 rather than a boundary, **#2850** files its row far above this one and **#2876** and **#2877** work below
 `D-736`, so what moved was the numbers a reader cites rather than the merge. The heading census on this head is
-70 `### D-` entries with 0 duplicates — `D-734` at `:3073`, this row at `:3156`, `D-736` at `:3657`, `D-737` at
-`:3782`, `D-738` at `:3899`, `D-739` at `:4018` and **#2889**'s `D-740` filed below it — and that census is the
+70 `### D-` entries with 0 duplicates — `D-734` at `:3073`, this row at `:3156`, `D-736` at `:3694`, `D-737` at
+`:3819`, `D-738` at `:3936`, `D-739` at `:4055` and **#2889**'s `D-740` filed below it — and that census is the
 instrument reading the file rather than a hand count: block F1 runs `register-decision-numbers.mjs --check` on the
 twelfth head at 69 row headings, 69 distinct, max D-739, 0 duplicated, 0 malformed, and `--control` makes all four
 plants bite; block S11 reads the same check on the thirteenth head and the four tallies come back the same, the lead-in
@@ -3561,7 +3581,12 @@ paragraph count being the one figure in the line that moves; block F5 reads it o
 headings, 70 distinct, max D-740, 0 duplicated, 0 malformed, 114 lead-in paragraphs, 0 glued, 69 of 70 headings
 separated with the one flush sheltered and no stale one, the dividers where the settle puts them, and the same four
 plants biting under `--control` - which is what a heading filed below this row does to a census that held at 69 for two
-bases, and the reason this row's own position did not move with it. Block M measured that on the
+bases, and the reason this row's own position did not move with it; block F5c reads the same check once more on the
+fifteenth head at 70 row headings, 70 distinct, max D-740, 0 duplicated and 0 malformed, with `--control` making those
+same four plants bite again - which is what a paragraph filed inside a row below this one does to a census, namely
+nothing to the tallies and 38 lines to the divider positions - and the positions it prints beside that are the ones the
+settle re-pins below, unchanged from block F5's reading, because #2890 wrote under a heading that sits below every row
+this cell cites. Block M measured that on the
 eighth head, whose register blob block S6 proves byte-identical to the ninth's; block G11 reads this file again
 once this prose settles, and prints the register's own line count beside the heading tally. The same tool prints `NOT RE-MEASURED: decision-row-lost-from-base` under `--check`
 on this head, because the worktree has no readable `--base` ref for a row a merge ate, and the pack
@@ -3599,7 +3624,14 @@ F1, because #2885 moved no product source, test file, tool or e2e suite, and S11
 list rather than leaving it to be inferred. Block F5 is that same leg on the fourteenth head, where two PRs did move
 tools and tests: 45 passed in 287.33 s, the coverage-matrix check 5 passed in 13.47 s, the decision-number pytest 11
 passed in 9.21 s, and `tests/test_key_matrix_check.py` green at 25 passed in 265.35 s with no red assertion, which is
-one figure fewer the row has to explain than it carried on the thirteenth head.
+one figure fewer the row has to explain than it carried on the thirteenth head. Block F5c is that batch's register half
+again on the fifteenth head, after #2890 put 38 lines into `D-740`'s row: 45 passed in 570.06 s, the coverage-matrix
+check 5 passed in 22.18 s, the decision-number pytest 11 passed in 18.90 s, `--check` and `--control` both rc=0, and the
+provenance tool's `--verify` reading the same 64 drifted cells across 15 rows carried and 0 refreshed. The key-matrix
+pytest is the one leg of F5's four that does not re-run there, and it is carried on a measurement rather than on a
+hunch: block S13 prints that the only blob differing between the two heads is this register, that main moved one path
+between the two bases, and that the carry TSV (`f96dfb29c`) and the provenance tool (`826c37c87`) are each one object on
+both sides.
 A tail-pin sweep on this head finds no assertion left behind by step 74: block K reads `len(PRODUCTION_STEPS)
 == 74` pinned at `tests/test_ai_action_decision_tools.py:823` and
 `tests/test_migrations_report_organizations.py:62`, the chain tail itself as `74 project-website-scheme-elements
@@ -3618,8 +3650,10 @@ because the settle rewrote the numbers and left the base to be re-typed, and two
 disagreed with the clause rather than with each other - block S10's head line reads `twelfth head e674afa9c on base
 998a6efe1` and block F1's reads `origin/main 998a6efe1 | merge-base 998a6efe1`. The clause now carries the base the
 diff was measured against and the settle owns it next to the counts, so the fourteenth replay moved it instead of
-leaving it behind: block S12's own head line prints `origin/main ef4d11c9b | merge-base ef4d11c9b`, and the clause
-above carries that sha because the settle wrote it there with the counts, not because anyone re-typed it. `logs/gates-rebase5.log` holds the same batch on the sixth head, `logs/gates-rebase3.log` the one on
+leaving it behind, and the fifteenth proved the clause: block S13's own head line prints `origin/main 843c636be |
+merge-base 843c636be`, which is the case the clause was rewritten for - base and tip one object, so the SHA it names and
+the tree the counts were measured on cannot disagree - and the clause above carries that sha because the settle wrote it
+there with the counts, not because anyone re-typed it. `logs/gates-rebase5.log` holds the same batch on the sixth head, `logs/gates-rebase3.log` the one on
 `b2b8b11b6` and `logs/gates-rebase2.log`
 the one on `50d8bfb45` — whose first pass printed nothing for the python legs because it invoked
 `python` where this host's Git Bash PATH carries `py`, and whose re-pass produced them, recorded
@@ -3642,15 +3676,18 @@ the publish-directory divergence D-706 kept. PUB-001b's owed browser leg stays o
 **Number.** `D-735`, the slot D-734's tail held open for this unit ("`D-735` is held for PUB-001d, the next unit
 on this line", `:3152-3153`), with `D-733` already #2868's and `D-734` already #2871's: `git grep -o -E
 "D-73[0-9]"` over `origin/main` (`d2f0fc233`) returns `D-735` exactly once, in that sentence, and no entry under
-it. Main is at `ef4d11c9b` by the time this row lands, and block S12b re-reads the same grep there rather than
-carrying it: `D-735` six times, at lines 3152, 3224, 3225, 3258, 3355 and 3358, owned one by `D-734`'s held-slot
-sentence, three by `D-736`'s row and two by `D-737`'s - the same six mentions this paragraph booked against
-`998a6efe1`, on a base that grew 98 lines under them - while `git grep -c -E '^### D-735'` answers rc=1 with no line on
-main and rc=0 with a count of 1 on this head, where the mention total is 14. So the number is still unbooked where this
-row lands, the six mentions are still prose about the slot, and the eight extra ones are this row's own heading and
-body. That is now the condition a gate holds rather than a hand count: block F5 reads `register-decision-numbers.mjs
---check` green on the head that lands at 70 row headings, 70 distinct, max D-740, 0 duplicated, 0 malformed, with
-`tests/test_register_decision_numbers.py` at 11 passed in 9.21 s in the same block. Evidence: `docs/workspace/evidence/line3-pub001d-scheme-elements-2026-12-27/witness.md`, which carries the
+it. Main is at `843c636be` by the time this row lands, and blocks S12b and S13 re-read the same grep on each base main
+moved past rather than carrying it: `D-735` six times on `ef4d11c9b`, at lines 3152, 3224, 3225, 3258, 3355 and 3358,
+owned one by `D-734`'s held-slot sentence, three by `D-736`'s row and two by `D-737`'s, and the same six on
+`843c636be` at 3152, 3224, 3225, 3258, 3355 and 3358 again - #2890 wrote below every one of them, inside `D-740` - which
+is the same census this paragraph booked against `998a6efe1`, on a base that grew 98 lines and then 38 more under it.
+`git grep -c -E '^### D-735'` answers rc=1 with no line on main and rc=0 with a count of 1 on this head, where the
+mention total is 14. So the number is still unbooked where this row lands, the six mentions are still prose about the
+slot, and the eight extra ones are this row's own heading and body. That is now the condition a gate holds rather than a
+hand count: block F5c reads `register-decision-numbers.mjs --check` green on the head that lands at 70 row headings, 70
+distinct, max D-740, 0 duplicated and 0 malformed, 115 lead-in paragraphs with 0 glued and 69 of 70 headings separated,
+the one flush sheltered and none stale, with `tests/test_register_decision_numbers.py` at 11 passed in 18.90 s in the
+same block. Evidence: `docs/workspace/evidence/line3-pub001d-scheme-elements-2026-12-27/witness.md`, which carries the
 seven local witness runs, the element rule as the served page prints it, the catalogue and refusal payloads read
 off the running server, and the storage round-trip.
 
