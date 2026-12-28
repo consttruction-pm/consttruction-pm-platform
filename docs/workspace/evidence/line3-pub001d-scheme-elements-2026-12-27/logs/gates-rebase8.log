@@ -1,0 +1,104 @@
+=== clean rebuild starts 2026-12-28T05:51:07+03:30 ===
+=== head 009d44e12 on origin/main af6b05089 ===
+ram load 79% avail 1.65 GB
+=== Z0 diff against origin/main (main moved once since the seventh head: #2880, HS-032's line-regime fence, which booked D-738 and appended 88 lines to this register at line 3398) ===
+ 66 files changed, 4599 insertions(+), 91 deletions(-)
+files 66
+=== Z0b the eighth head tree against the merge of the seventh head onto the new base ===
+rebased head tree 8334f4170c5ef8b8442c1b36067a028f62bde422
+staged merge tree 8334f4170c5ef8b8442c1b36067a028f62bde422 (the merge was left uncommitted on purpose; if these two match, the rebase moved no content)
+=== A1 harness-selectors, 2026-12-28T05:51:12+03:30 ===
+ram load 79% avail 1.68 GB
+A1 rc=0 | ℹ tests 71|ℹ pass 71|ℹ fail 0|
+=== A2 five e2e suites in one node --test process (the shape that caught the handle-wait fault) ===
+ram load 82% avail 1.44 GB
+A2 rc=0 | ℹ handleWaitMs=862 budgetMs=15000|ℹ tests 61|ℹ pass 61|ℹ fail 0|
+=== A3 same five suites, one process per file, as apps/web/package.json chains them, 2026-12-28T05:54:55+03:30 ===
+ram load 85% avail 1.15 GB
+A3 witness-control rc=0 | ℹ tests 18|ℹ pass 18|ℹ fail 0|
+A3 witness-boot rc=0 | ℹ tests 12|ℹ pass 12|ℹ fail 0|
+A3 ram-instrument rc=0 | ℹ tests 3|ℹ pass 3|ℹ fail 0|
+A3 nav-flyout rc=0 | ℹ tests 14|ℹ pass 14|ℹ fail 0|
+A3 witness-teardown rc=0 | ℹ tests 14|ℹ pass 14|ℹ fail 0|
+=== B tsx unit legs, from apps/web where those two files live ===
+ram load 86% avail 1.2 GB
+B rc=0 | ℹ tests 64|ℹ pass 64|ℹ fail 0|
+=== B2 node --check, 2026-12-28T05:57:07+03:30 ===
+check ok apps/web/e2e/project-website-v26.mjs
+check ok apps/web/e2e/harness-selectors.test.mjs
+check ok apps/web/e2e/witness-teardown.test.mjs
+check ok docs/qa/tools/v26-help-parity-audit/preflight-witness-hooks.mjs
+=== B3 migration trio ===
+ram load 85% avail 1.24 GB
+B3 rc=0 | 21 passed, 3 skipped in 9.50s|
+=== F website pytest suites (8) ===
+ram load 87% avail 0.92 GB
+F rc=0 | 146 passed in 27.73s|
+=== H pwrc20 legend trace ===
+ram load 78% avail 1.58 GB
+H rc=0 | 9 passed in 20.32s|
+=== L register decision numbers, 2026-12-28T05:58:35+03:30 ===
+ram load 86% avail 1.12 GB
+L rc=0 | 8 passed in 11.80s|
+=== I the three quartet files this row rides on, 2026-12-28T05:59:03+03:30 ===
+ram load 88% avail 0.92 GB
+I rc=0 | 45 passed in 6.75s|
+=== I2 key_matrix_check alone on the eighth head - #2878 touched the carry file and #2880 did not, so the base-side red is re-measured, not assumed ===
+ram load 85% avail 1.19 GB
+I2 rc=1 |         result = subprocess.run(["node", str(PROVENANCE_REL), "--verify"], capture_output=True, text=True,|E         PROVENANCE_DRIFT docs/qa/tools/v26-help-parity-audit/key-matrix-overrides.tsv line 2 is not what the history implies (tracked 66 lines vs derived 66): "ENG-KEY-K013\tcubi_impl\tmenu \"workspace\" opens on Alt+F via apps/web/sr"|1 failed, 23 passed in 97.71s (0:01:37)|
+I2 red leg: FAILED tests/test_key_matrix_check.py::test_the_provenance_tool_verifies_the_committed_carry_file
+=== S the line-regime fence this base adds, run alone over the tests this unit ships, 2026-12-28T06:01:12+03:30 ===
+ram load 87% avail 1.45 GB
+S fence rc=0 | 12 passed in 157.70s (0:02:37)|
+S audit rc=0 | audited 1046 files, 1 findings: lf-needle-on-raw-read=0, bare-lf-split-on-raw-read=1, crlf-needle-on-read=0|  tests/test_project_website_reports_v26.py:880 bare-lf-split-on-raw-read  HELP_PATH.read_bytes(...).decode(...).split("\n")|3 claims, 0 refusing|
+S scope: the fence audits 1046 test files, of which this branch adds 31 and edits 30; the exceptions file names 1 entry
+=== R8 the provenance control pinned to the new base, ancestry the right way round, exit from node, grep rc its own ===
+ram load 93% avail 0.94 GB
+control checkout HEAD 7634bb083 | origin/main af6b05089 | shallow false
+branch head 009d44e12 an ancestor of the control commit? no, as it must be: the control carries none of this branch
+merge-base(7634bb083, 009d44e12) = 7634bb083
+control tree grep -c normalize_scheme_elements: rc=1 hits=
+control tree grep -c project-website-scheme-elements: rc=1 hits=
+control tree grep -c ELEMENT_FIELDS: rc=1 hits=
+control_verify_exit=1 (node direct, no pipe)
+head_verify_exit=1 (node direct, no pipe)
+control output, every line the tool printed: HEAD 7634bb083 regenerated into a temporary directory | drifted cells: 64 across 15 rows; carried 64, refreshed 0 {"cubi_impl":7,"method":7,"precondition":7,"actual":14,"divergence":13,"evidence":13,"eviden | carried prose comes from 4 commits: |   b45b2a3a5 2026-12-09 docs(qa): record CB-17 close-out on the combined head |   e053b6c70 2026-12-26 CB-69 booking: the Progress Spotlight witness, and ENG-KEY-K046 re |   322631bf6 2026-12-28 feat(p6-codes): a code labelled Global is filed once for the tenan |   a405608dd 2026-12-28 line5 KB-04: re-stage the 103 cascade rows on stage47, and fix the | PROVENANCE_DRIFT docs/qa/tools/v26-help-parity-audit/key-matrix-overrides.tsv line 2 is not what the history implies (tracked 66 lines vs derived 66):
+head output, every line the tool printed: HEAD 009d44e12 regenerated into a temporary directory | drifted cells: 64 across 15 rows; carried 64, refreshed 0 {"cubi_impl":7,"method":7,"precondition":7,"actual":14,"divergence":13,"evidence":13,"eviden | carried prose comes from 4 commits: |   b45b2a3a5 2026-12-09 docs(qa): record CB-17 close-out on the combined head |   e053b6c70 2026-12-26 CB-69 booking: the Progress Spotlight witness, and ENG-KEY-K046 re |   322631bf6 2026-12-28 feat(p6-codes): a code labelled Global is filed once for the tenan |   a405608dd 2026-12-28 line5 KB-04: re-stage the 103 cascade rows on stage47, and fix the | PROVENANCE_DRIFT docs/qa/tools/v26-help-parity-audit/key-matrix-overrides.tsv line 2 is not what the history implies (tracked 66 lines vs derived 66):
+drift identical on control and head: True | PROVENANCE lines control 1 head 1
+=== C preflight on the eighth head, 2026-12-28T06:08:01+03:30 ===
+ram load 90% avail 0.74 GB
+project-website-v26 | harness: apps\web\e2e\project-website-v26.mjs web sources: D:\Temp\line3-pub001d-wt\apps\web\src attributes painted through .dataset assignments: 216 attr names: 33/33 resolved attr=value pairs: 27/27 resolved command ids: 1/1 resolved api routes: 3/3 resolved PREFLIGHT GREEN: every asserted hook, command id and route resolves in the merged sources 
+dictionary-codes-v26 | harness: apps\web\e2e\dictionary-codes-v26.mjs web sources: D:\Temp\line3-pub001d-wt\apps\web\src attributes painted through .dataset assignments: 216 attr names: 17/17 resolved attr=value pairs: 8/8 resolved command ids: 0/0 resolved api routes: 3/3 resolved PREFLIGHT GREEN: every asserted hook, command id and route resolves in the merged sources 
+
+hook_control_exit=0 | control: data-activity-context-menu in set=true | fabricated data-activity-context-menu-not-a-hook resolves=no|control: value="admin" resolves=yes | fabricated value="admin-not-a-role" resolves=NO (correct)|HOOK-CONTROL ok|
+=== D census + control ===
+ram load 92% avail 0.85 GB
+D census rc=0 | census keyboard=136 ({"VERIFIED":91,"BLOCKED":21,"DOCUMENTED DIVERGENCE":24}) context=193 ({"VERIFIED":180,"BLOCKED":9,"DOCUMENTED DIVERGENCE":4}) search=52 ({"VERIFIED":44,"DOCUMENTED DIVERGENCE":8})|census toolbar=139 ({"MATCH":84,"ENTERPRISE_SCOPE":6,"PARTIAL":28,"GAP":15,"DOCUMENTED_DIVERGENCE":5,"P6_DESKTOP_ONLY":1}) register=141 rows, line-5 verified=51 partial=1 zero-scenario=0|GREEN: line 5's four ledgers and its witness rows are in the closed disp
+census_control_exit=0 | CONTROL closed_row_reopens_on_the_old_red caught=true findings=3 first=register exchange-v26: status PARTIAL, expected VERIFIED|CONTROL PASS: all 9 planted falsifications were refused|
+=== D8 the census run in a checkout pinned to the new base, so the keyboard split booked here is the base's rather than this unit's, 2026-12-28T06:09:16+03:30 ===
+control checkout HEAD 7634bb083 | shallow false | branch head an ancestor of it? no
+control_census_exit=0 | census keyboard=136 ({"VERIFIED":91,"BLOCKED":21,"DOCUMENTED DIVERGENCE":24}) context=193 ({"VERIFIED":180,"BLOCKED":9,"DOCUMENTED DIVERGENCE":4}) search=52 ({"VERIFIED":44,"DOCUMENTED DIVERGENCE":8})|census toolbar=139 ({"MATCH":84,"ENTERPRISE_SCOPE":6,"PARTIAL":28,"GAP":15,"DOCUMENTED_DIVERGENCE":5,"P6_DESKTOP_ONLY":1}) register=141 rows, line-5 verified=51 partial=1 zero-scenario=0|GREEN: line 5's four ledgers and
+head_census rc=0 | census keyboard=136 ({"VERIFIED":91,"BLOCKED":21,"DOCUMENTED DIVERGENCE":24}) context=193 ({"VERIFIED":180,"BLOCKED":9,"DOCUMENTED DIVERGENCE":4}) search=52 ({"VERIFIED":44,"DOCUMENTED DIVERGENCE":8})|census toolbar=139 ({"MATCH":84,"ENTERPRISE_SCOPE":6,"PARTIAL":28,"GAP":15,"DOCUMENTED_DIVERGENCE":5,"P6_DESKTOP_ONLY":1}) register=141 rows, line-5 verified=51 partial=1 zero-scenario=0|GREEN: line 5's four ledgers and its witness rows are in the closed disp
+D8 note: the control checkout is main at the base this branch lands onto and carries none of this branch, so a keyboard split that matches between the two lines is the base moving, not this unit; the register and matrix the two runs read differ by this unit's rows, which is why the register= tallies are compared separately.
+=== E register run claims + src citation coverage ===
+runclaims rc=0 | register 141 rows, 154 citations, 134 distinct runs, 25 rows cite no run, 0 cited runs absent from the map|14 claims, 0 rows refusing|evidence 25 non-CI rows, 0 relocate, 3 resolve as written, 0 cite a directory, 22 phrase-only against a baseline of 22, 0 unresolvable, 0 ambiguous|
+srccov rc=0 | files 38 carriers 70 cites 153 anchored 96 unanchored 57|baseline pinned 57 today 57 grown 0 shrunk 0|GREEN: every anchored src citation resolves, and the unanchored class is exactly the pinned set|
+=== M register-decision-numbers --check and --control on the eighth head, 2026-12-28T06:10:03+03:30 ===
+rdn rc=0 | register 68 row headings, 68 distinct, max D-738, 0 duplicated, 0 malformed, dividers at 3752|NOT RE-MEASURED: decision-row-lost-from-base|4 claims, 0 refusing|
+rdn_control_exit=0 |   decision-number-duplicate: bites (no two rows may book the same `### D-<n>` number)|  decision-heading-malformed: bites (a `### D` row heading must read `### D-<digits> ` plus a title)|  decision-row-lost-from-base: bites (every row the base ref carries must still be present here)|  rules-divider-shape: bites (one `---` divider above the rules heading, with a blank line kept above it)|control 4 plants, 0 not biting; the unmutated copy refuses 0 ways|
+=== K migration tail-pin audit ===
+tests/test_ai_action_decision_tools.py:823:    assert len(PRODUCTION_STEPS) == 74
+tests/test_migrations_report_organizations.py:62:    assert len(PRODUCTION_STEPS) == 74
+chain tail 74 project-website-scheme-elements steps 74
+pins step 73 without step 74: tests/integration/test_postgres_mcp_project_selection_live.py
+=== N coverage-matrix check alone, 2026-12-28T06:11:15+03:30 ===
+ram load 84% avail 1.21 GB
+N rc=0 | 5 passed in 17.28s|
+=== G doc gates (5 files) on the eighth head, 2026-12-28T06:11:51+03:30 ===
+ram load 82% avail 1.38 GB
+G rc=0 | 45 passed in 488.66s (0:08:08)|
+=== P2 matrix section 2.1 date-led rows: new base vs this tree ===
+working §2.1 date-led rows: 272
+origin/main §2.1 date-led rows: 272
+this row present in working, absent on base: True / True
+=== REBASE-8 batch done 2026-12-28T06:20:22+03:30 ===
