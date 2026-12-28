@@ -763,7 +763,16 @@ for (const c of reachCascades) {
  */
 const assignFile = stageFile("assign-cascade.json");
 const normSeq = (s) => String(s ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
-const assignBySeq = new Map(((readJson(assignFile.path)?.records) ?? []).map((r) => [normSeq(r.sequence), r]));
+const assignRecords = (readJson(assignFile.path)?.records) ?? [];
+const assignBySeq = new Map(assignRecords.map((r) => [normSeq(r.sequence), r]));
+/* KB-05: a nested row whose own letter has no controlled re-run record still has to say what that sweep did
+   cover. stage47/assign-cascade.json pressed the other letters of the same flyout, and that enumeration is the
+   corroborating evidence that THIS letter is unbound rather than merely missed by one pass (K026). The prefix is
+   the parent: "Alt-E, I, R" and "Alt-E, I, L" share "Alt-E, I", so a sibling set is honest scope - and the row
+   must not claim a re-run of its own letter because a neighbour got one. */
+const assignPrefix = (seq) => normSeq(String(seq ?? "").split(",").slice(0, 2).join(","));
+const assignLetter = (seq) => (String(seq ?? "").match(/,\s*([A-Za-z])\s*$/) ?? [])[1]?.toUpperCase() ?? "?";
+const assignFlyout = (seq) => assignRecords.filter((r) => assignPrefix(r.sequence) === assignPrefix(seq));
 
 /**
  * HS-019: a family witness that postdates the stage sweep.
@@ -961,7 +970,10 @@ function helpMatchStrict(row, command) {
 const DISPOSITIONS = {
   inventory: "docs/workspace/architecture/workspace-dialog-inventory.md",
   toolbarInventory: "docs/workspace/architecture/workspace-toolbar-inventory.md",
-  hotKeys: "docs/workspace/evidence/v26-keyboard-parity-2026-12-01/help-key-register.tsv (rows K097/K102, note SEQUENCE_REUSED)",
+  /* KB-05: this constant used to carry "(rows K097/K102, note SEQUENCE_REUSED)" inside the path, so every row
+     that cited the hot-key table inherited another row's reuse pair - K034 and K047 published that parenthetical
+     while their own collision is K022/K034 and K047/K058. The path is the constant; each row names its pair. */
+  hotKeys: "docs/workspace/evidence/v26-keyboard-parity-2026-12-01/help-key-register.tsv",
   mapping: "docs/workspace/architecture/p6-to-cubi-mapping-matrix.md > 'Commands retired from CUBI'",
   checkpoint: "docs/qa/CUBI_V26_EXECUTION_CHECKPOINT.md > 'UTIL-001 Global Change audit — 2026-11-14 (a63c34f8)'",
   ledger113: "docs/governance/PROJECT_STATE_LEDGER.md > 'ACT-021 merge and WS-003 re-audit — 2026-11-13'",
@@ -975,6 +987,28 @@ const DISPOSITIONS = {
   reasons: "apps/web/src/workspace-desktop-shell.ts (REASONS table, shipped as the menu row's disabledReason)",
   inventoryLines: "docs/workspace/architecture/workspace-dialog-inventory.md lines: 16 Print/Page Setup Partial (CB-19 built the paper contract; the printer surface is the open K005 decision), 34 Find / Replace Missing, 42 Assign Resources by Role Missing, 57 Level Resources Implemented (CB-16), 64 Reports runner Missing, 29 Bar Chart Options Partial, 32 Layout Manager Partial",
 };
+/* KB-05: the twelve collision dispositions all rest on the same cascade sweep, and each froze its gitHead in
+   prose - twelve cells that would keep naming 19dfd040b after a re-stage moved the dump out from under them.
+   The head is read from the sweep instead, so a basis and the artifact it names travel together. The publish
+   guard also requires every file a basis names to be a file the row carries, which is why the path here is
+   spelled the way the evidence column spells it. */
+const CASCADE_BASIS = `PROBED (${cascadesFile.dir}/en-cascades.json, ${dumpHeadTag(cascadeRuntime)}: the menu opens, the letter is bound, and the row that answers it is read from the live DOM and corroborated against the model dump)`;
+
+/* KB-05: the same defect on the three shortcut-key rows (K119, K129, K131) whose evidence column carries a
+   reach dump and a direct-chord probe while the basis cell printed bare STATIC. A reader who trusts that cell
+   would grade the verdict on a source scan and never learn that two browsers were driven. Each leg is named
+   with the head it was taken on, read from its own runtime record, so a re-stage moves the basis with the
+   artifact instead of leaving the old head behind; the STATIC half says which leg the verdict turns on. */
+function chordLegs(...middle) {
+  const legs = [`reach/reach.json ${dumpHeadTag(reachRuntime)}: the page sees the keydown and the shell does not preventDefault`,
+    ...middle,
+    `${probesFile.dir}/key-probes.json ${dumpHeadTag(probeRuntime)}: the activation delta the press produced`];
+  return `PROBED (the chord on ${legs.length} runtime ${legs.length === 1 ? "leg" : "legs"}, each named with the head it was taken on - `
+    + legs.join("; ") + `) + STATIC (${SCAN_FILE}, ${DISPOSITIONS.reasons})`
+    + " - the availability read is what the verdict rests on; the runtime legs state what the press actually does";
+}
+const CONTEXT_LEG = `context/context-keys.json ${dumpHeadTag(ctxRuntime)}: the precondition-controlled re-test with the grid focused and a row selected`;
+
 
 const ROW_DISPOSITIONS = new Map([
   ["K004", {
@@ -997,6 +1031,10 @@ const ROW_DISPOSITIONS = new Map([
   ["K010", {
     status: "DOCUMENTED DIVERGENCE",
     code: "DIVERGENCE_BY_DECISION",
+    /* KB-05: this row printed "STATIC" because the disposition said nothing, while its own evidence column
+       carries the runtime dump that measured "row on D: none". The basis now names the leg that measured it
+       and the document that decided it, in the words the row itself carries. */
+    basis: `PROBED (${cascadesFile.dir}/en-cascades.json, ${dumpHeadTag(cascadeRuntime)}: Alt-F opens the workspace menu, no row answers D, and "Send Project" is modelled as file.new on N) + STATIC (${DISPOSITIONS.mapping} row 101)`,
     cite: `${DISPOSITIONS.mapping} row 101 "Send Project (XER email)" - "Retired"`,
     why: "CUBI has no XER mail-out channel; the command was retired by product decision, so the Help shortcut intentionally has no target.",
   }],
@@ -1023,6 +1061,8 @@ const ROW_DISPOSITIONS = new Map([
   ["K014", {
     status: "BLOCKED",
     code: "BLOCKED_WRITE_CONTRACT",
+    // KB-05: measured leg first (the cascade that reads M as unbound), decision second.
+    basis: `PROBED (${cascadesFile.dir}/en-cascades.json, ${dumpHeadTag(cascadeRuntime)}: Alt-F opens the workspace menu and no row answers M) + STATIC (${DISPOSITIONS.ledger113}, ${DISPOSITIONS.reasons} entry commit)`,
     cite: `${DISPOSITIONS.ledger113} - "Still PARTIAL, not hidden: no staged Commit" + ${DISPOSITIONS.reasons} entry commit`,
     why: "Edits write through immediately in CUBI; a Commit key would either be a no-op or invent a staging layer, which §4 forbids.",
     ask: "Decide whether CUBI adopts a staged-write model; until then the row keeps its disabled reason.",
@@ -1038,14 +1078,25 @@ const ROW_DISPOSITIONS = new Map([
   ["K026", {
     status: "BLOCKED",
     code: "BLOCKED_MISSING_SURFACE",
-    basis: "PROBED (this exact three-key sequence, stage47 cascade + assign re-run on gitHead 19dfd040b)",
+    /* KB-05 (owner-directed K026 investigation). This basis used to claim a "stage47 cascade + assign re-run"
+       on a row whose evidence column carried only the cascade dump - and the re-run it leaned on never probed
+       this row's letter at all. The re-run enumerates the Edit > Assign flyout's *sibling* letters (R, O, C, P,
+       S), which is what licenses "L is the only Help letter in that flyout with no row"; it does not license
+       crediting the measured state change to any flyout row. Both artifacts are now named here and attached to
+       the row, and the two limits of the evidence are stated where a reader meets them. No verdict moves: the
+       row was, and stays, BLOCKED_MISSING_SURFACE. */
+    basis: `PROBED (this exact three-key sequence in ${cascadesFile.dir}/en-cascades.json, ${dumpHeadTag(cascadeRuntime)}: flyout open on I, rows_for_nested_key empty for L, key not consumed) + sibling-letter re-run in ${assignFile.dir}/assign-cascade.json (5 records for Alt-E, I on R/O/C/P/S, none for L) + STATIC (${DISPOSITIONS.inventory} row 42)`,
+    extraEvidence: `${assignFile.dir}/assign-cascade.json`,
     cite: `${DISPOSITIONS.inventory} row 42 "Assign Resources by Role" - Missing`,
-    why: "The dialog the shortcut opens does not exist; wiring the key alone would produce a decorative control, which §4 forbids. The stage47 re-stage is what let this verdict show again instead of a VERIFIED carry-over: on gitHead 19dfd040b the Edit > Assign flyout opens with 5 rows and answers R (Resources) and O (Roles), while L is NESTED_LETTER_UNBOUND with rows_for_nested_key empty - the letter is not bound at all, which is the keyboard face of the same Missing row.",
+    why: `The dialog the shortcut opens does not exist; wiring the key alone would produce a decorative control, which §4 forbids. The stage47 re-stage is what let this verdict show again instead of a VERIFIED carry-over: ${cascadesFile.dir}/en-cascades.json ran Alt-E, I, L with the Edit menu open and the Assign flyout painted (flyout_opened_by_second_key=true, popups edit + edit.assign) and the nested letter answered nothing - rows_for_nested_key is empty, nested_key_record says prevented=false, and the only activation channels were the flyout's own opening and the Edit menu switching (submenu-open:edit.assign + menu-switch:edit), which are the parent rows already credited to K024 and no row of the flyout. The re-run in ${assignFile.dir}/assign-cascade.json enumerates the same flyout with 5 rows and binds R, O, C, P and S to edit.assign.resources, roles, activity-codes, predecessors and successors; L is therefore the only letter Help gives this flyout that has no row, which is the keyboard face of the same Missing inventory row. Two limits belong to that evidence rather than being smoothed over: the re-run was swept with the UI in Persian (its own labels read «منابع…» / «نقش‌ها…» where ${cascadesFile.dir}/en-cascades.json's model is English, and stage47/boot-state.json records lang=fa, dir=rtl), so its rows are identified by id and not by label; and this row's L probe held its selection with the Project window active and grid_visible=false, a weaker precondition than a grid-bound assignment command wants, which is why the row is held by an absent surface rather than by a failed press.`,
     ask: "Approve the role-based assignment dialog (needs the role catalogue contract), then letter it inside Edit > Assign.",
   }],
   ["K033", {
     status: "BLOCKED",
     code: "BLOCKED_WRITE_CONTRACT",
+    // KB-05: the cascade sweep measured this row; only its verdict rests on the decision. It printed
+    // "STATIC" before, which is what the row's own evidence column contradicts.
+    basis: `PROBED (${cascadesFile.dir}/en-cascades.json, ${dumpHeadTag(cascadeRuntime)}: Alt-E opens the Edit menu and W answers edit.fill-down, painted disabled with its shipped reason) + STATIC (${DISPOSITIONS.ledger113}, ${DISPOSITIONS.reasons} entry fillDown)`,
     cite: `${DISPOSITIONS.ledger113} - "Fill Down/Dissolve disabled without a bulk-write/dissolve contract" + ${DISPOSITIONS.reasons} entry fillDown`,
     why: "Fill Down is wired but gated: CUBI edits each activity in Activity Details rather than in grid cells, so a cell-fill contract is needed before the key can do the Help behaviour.",
     ask: "Approve the bulk-write contract, then lift the gate in REASONS.fillDown.",
@@ -1132,7 +1183,10 @@ const ROW_DISPOSITIONS = new Map([
   ["K102", {
     status: "DOCUMENTED DIVERGENCE",
     code: "SEQUENCE_REUSED_IN_HELP",
-    cite: `${DISPOSITIONS.hotKeys} "Tools - Alt-T, P is listed for Reports and for Publish"; ${DISPOSITIONS.toolbarInventory} line 97 "Publish | Publish toolbar | ... | Disabled (no backend; local preview read-only)" and line 119 "Publish project web site | Local preview is read-only; no publishing service"`,
+    // KB-05: measured leg (which row actually answers P) plus the two static sources that state the reuse
+    // and the missing service. The row had been printed "STATIC" over both of its runtime dumps.
+    basis: `PROBED (${cascadesFile.dir}/en-cascades.json, ${dumpHeadTag(cascadeRuntime)}: Alt-T opens the Tools menu, P answers tools.reports and the press runs submenu-open:tools.reports + menu-switch:project with 1 row selected) + STATIC (${DISPOSITIONS.hotKeys} rows K097/K102, ${DISPOSITIONS.toolbarInventory} lines 97 and 119)`,
+    cite: `${DISPOSITIONS.hotKeys} (rows K097/K102, note SEQUENCE_REUSED) "Tools - Alt-T, P is listed for Reports and for Publish"; ${DISPOSITIONS.toolbarInventory} line 97 "Publish | Publish toolbar | ... | Disabled (no backend; local preview read-only)" and line 119 "Publish project web site | Local preview is read-only; no publishing service"`,
     why: 'Help itself gives Alt-T, P to two different rows (K097 Reports and K102 Publish), so one letter cannot satisfy both. CUBI binds the letter to Reports, which the probe measured executing, and Publish has no publishing service in the deployment, so a Publish row would be a decorative control.',
     ask: "If Publish is to ship, approve a publishing service and a distinct access letter; the audit will not fake the row.",
   }],
@@ -1192,6 +1246,11 @@ const ROW_DISPOSITIONS = new Map([
   ["K103", {
     status: "DOCUMENTED DIVERGENCE",
     code: "DIVERGENCE_BY_DECISION",
+    /* KB-05: published "STATIC" over the row's own cascade dump. The verdict is a product decision, but it is
+       a decision taken against a measurement - the flyout opens on P, the letter answers tools.reports.window
+       rather than a Project Web Site row, and the third key's activation was read off the live DOM - so both
+       halves belong in the column that tells a reader how much to trust the row. */
+    basis: `${CASCADE_BASIS} + STATIC (${DISPOSITIONS.mapping} row 106, the decision the cite names)`,
     cite: `${DISPOSITIONS.mapping} row 106 "Publish Project Web Site" - "Disabled: local preview is read-only and no publishing service exists"`,
     why: "There is no publishing service in the CUBI deployment, so the command cannot do anything honest.",
   }],
@@ -1241,6 +1300,8 @@ const ROW_DISPOSITIONS = new Map([
   ["K119", {
     status: "BLOCKED",
     code: "BLOCKED_WRITE_CONTRACT",
+    /* KB-05: the row carries two runtime legs in its evidence column and said STATIC in its basis column. */
+    basis: chordLegs(),
     cite: `${DISPOSITIONS.ledger113} - "Still PARTIAL, not hidden: no staged Commit" + ${DISPOSITIONS.reasons} entry commit`,
     why: "F10 is Commit Changes, the second binding of the same staged-write decision as F9 (K014); CUBI has no staging layer to commit.",
     ask: "Same decision as K014.",
@@ -1248,12 +1309,17 @@ const ROW_DISPOSITIONS = new Map([
   ["K129", {
     status: "DOCUMENTED DIVERGENCE",
     code: "DIVERGENCE_BY_DECISION",
+    /* KB-05: three runtime legs here (reach, the grid-focus re-test, the direct-chord probe) under a basis cell
+       that read "STATIC"; the K037 note also points at this row, so the contradiction was citable twice. */
+    basis: chordLegs(CONTEXT_LEG),
     cite: `${DISPOSITIONS.reasons} entry browserReload - "Ctrl+R is reserved by the browser for reload; use F5 or the Refresh command"`,
     why: "The product states the browser reservation in the shipped catalogue instead of shadowing the browser's reload chord; Refresh (F5 / Alt+F, R) is the working path.",
   }],
   ["K131", {
     status: "DOCUMENTED DIVERGENCE",
     code: "DIVERGENCE_BY_DECISION",
+    /* KB-05: same as K119 - the basis cell contradicted its own evidence column. */
+    basis: chordLegs(),
     cite: `${DISPOSITIONS.ledger113} - "Still PARTIAL, not hidden: ... no Hint Help toggle"`,
     why: "Same decision as K053: CUBI ships no hint-help pick mode, so Alt+F1 stays on the shortcut catalogue and Ctrl+F1 on Local Help.",
   }],
@@ -1313,7 +1379,7 @@ const ROW_DISPOSITIONS = new Map([
   ["K009", {
     status: "BLOCKED",
     code: "BLOCKED_LETTER_COLLISION",
-    basis: "PROBED (stage47 cascade on gitHead 19dfd040b: the menu opens, the letter is bound, and the row that answers it is read from the live DOM)",
+    basis: CASCADE_BASIS,
     cite: `${DISPOSITIONS.stage47} + Help v26 pages.txt Hot Keys PDF p.42 / printed p.13 + ${DISPOSITIONS.inventoryLines}`,
     why: "Alt+F, E runs file.settings (\"Project properties…\", command project.settings); the measured activation is the properties dialog (dirty + dom-structure 15143->15325). File's export/import row is file.interchange (\"Import / Export…\", command project.interchange) and it carries Help's I, not E. The row published VERIFIED until KB-04 stopped the intent test from matching a row against its own id; no product change moved it.",
     ask: "Pick the route: move Project properties off E and give E to file.interchange (Help's letter), or accept Alt-F, I and correct Help's Hot Keys table. Re-lettering costs the shipped-letter tests and whichever row loses E.",
@@ -1321,15 +1387,15 @@ const ROW_DISPOSITIONS = new Map([
   ["K034", {
     status: "BLOCKED",
     code: "BLOCKED_LETTER_COLLISION",
-    basis: "PROBED (stage47 cascade on gitHead 19dfd040b: the menu opens, the letter is bound, and the row that answers it is read from the live DOM)",
-    cite: `${DISPOSITIONS.stage47} + Help v26 pages.txt Hot Keys PDF p.43 / printed p.14 + ${DISPOSITIONS.hotKeys}`,
+    basis: CASCADE_BASIS,
+    cite: `${DISPOSITIONS.stage47} + Help v26 pages.txt Hot Keys PDF p.43 / printed p.14 + ${DISPOSITIONS.hotKeys} (rows K022/K034, both marked SEQUENCE_REUSED on Alt-E, L)`,
     why: "Alt+E, L runs edit.delete - a destructive command, measured as native-dialog:confirm with the grid selection the setup had made - because the Edit menu gives L to \"Delete Activity\", which is Help's own \"Delete\" row (K022, label match). Help's Select All is the row on S here (edit.select-all, \"Select All Activities Ctrl+A\"), which is the letter Help gives to Spell Check (K038). The two rows are swapped relative to Help rather than missing. The row published VERIFIED until KB-04 fixed the intent test.",
     ask: "Pick the route: swap L and S in Edit to match Help (cost: both shipped-letter tests and the muscle memory of a delete key moving), or record Alt-E, S as Select All and correct Help's table.",
   }],
   ["K038", {
     status: "BLOCKED",
     code: "BLOCKED_LETTER_COLLISION",
-    basis: "PROBED (stage47 cascade on gitHead 19dfd040b: the menu opens, the letter is bound, and the row that answers it is read from the live DOM)",
+    basis: CASCADE_BASIS,
     cite: `${DISPOSITIONS.stage47} + Help v26 pages.txt:2092 (Alt-E, S Spell Check), 2251 (<F7> Spell Check) + row K130 of this matrix`,
     why: "Alt+E, S runs edit.select-all (\"Select All Activities Ctrl+A\"), measured as a selection change over the grid (selection:A100->A100(15)); no row of the Edit menu carries Spell Check at any letter. The blocker is the same one K130 records for <F7> - CUBI ships no spelling surface - so re-lettering alone cannot release this row. The row published VERIFIED until KB-04 fixed the intent test.",
     ask: "Decide the spelling surface once for K130 and this row together (vendor a word list, or document that the browser's own spellchecker is the product's answer); until then neither the chord nor the menu letter can be bound honestly.",
@@ -1337,7 +1403,7 @@ const ROW_DISPOSITIONS = new Map([
   ["K039", {
     status: "BLOCKED",
     code: "BLOCKED_LETTER_COLLISION",
-    basis: "PROBED (stage47 cascade on gitHead 19dfd040b: the menu opens, the letter is bound, and the row that answers it is read from the live DOM)",
+    basis: CASCADE_BASIS,
     cite: `${DISPOSITIONS.stage47} + Help v26 pages.txt Hot Keys PDF p.43 / printed p.14`,
     why: "Alt+E, U runs edit.undo (\"Undo layout change Ctrl+Z\"). The row Help means does exist in this build - edit.preferences (\"User Preferences…\", command dialog.user-preferences) - but the model gives it no access letter, so no key can reach it today. The row published VERIFIED until KB-04 fixed the intent test.",
     ask: "Approve lettering edit.preferences with U (the collision is with Undo, which carries Help's own Ctrl+Z as well), or record that User Preferences is reachable from the Edit menu without a hot key.",
@@ -1345,7 +1411,7 @@ const ROW_DISPOSITIONS = new Map([
   ["K040", {
     status: "BLOCKED",
     code: "BLOCKED_LETTER_COLLISION",
-    basis: "PROBED (stage47 cascade on gitHead 19dfd040b: the menu opens, the letter is bound, and the row that answers it is read from the live DOM)",
+    basis: CASCADE_BASIS,
     cite: `${DISPOSITIONS.stage47} + Help v26 pages.txt Hot Keys PDF p.43 / printed p.14 + ${DISPOSITIONS.trackingRequest}`,
     why: "Alt+V, O runs view.fields (\"Columns…\", measured opening a dialog with a search input focused). The View menu has no row simply named Layout: the closest shipped rows are view.tracking-layouts on Y (\"Tracking Layouts…\"), the toolbar-layout commands (view.toolbar-layout, view.rail-toolbar-layout, view.rail-toolbar-bottom-layout) which are rail toggles with no letter, and the Page Layout surface under File. Help's single \"Layout\" row therefore does not map onto one CUBI command, which is the same ambiguity the tracking-layout request carries.",
     ask: "Name which CUBI surface Help's View > Layout means (layout manager, tracking layouts, or a page-layout picker); the audit will not bind O against an unnamed target.",
@@ -1353,15 +1419,15 @@ const ROW_DISPOSITIONS = new Map([
   ["K047", {
     status: "BLOCKED",
     code: "BLOCKED_LETTER_COLLISION",
-    basis: "PROBED (stage47 cascade on gitHead 19dfd040b: the menu opens, the letter is bound, and the row that answers it is read from the live DOM)",
+    basis: CASCADE_BASIS,
     cite: `${DISPOSITIONS.stage47} + Help v26 pages.txt Hot Keys PDF p.43 / printed p.14 + ${DISPOSITIONS.inventory}`,
-    why: "Alt+V, T runs view.title-bar (\"✓ Title Bar\"), measured as chrome:chromeTitle:true->false - a chrome toggle, not an attachments surface. No row of the View menu carries Attachments, and workspace-dialog-inventory.md has no Attachments line at all, so this is a missing surface with a collided letter on top. Help itself gives Alt-V, T to two rows (K047 Attachments and K058 Toolbars), recorded on ${DISPOSITIONS.hotKeys}.",
+    why: `Alt+V, T runs view.title-bar ("✓ Title Bar"), measured as chrome:chromeTitle:true->false - a chrome toggle, not an attachments surface. No row of the View menu carries Attachments, and workspace-dialog-inventory.md has no Attachments line at all, so this is a missing surface with a collided letter on top. Help itself gives Alt-V, T to two rows - ${DISPOSITIONS.hotKeys} rows K047 "Attachments" and K058 "Toolbars", each marked SEQUENCE_REUSED - so no single letter in this menu can satisfy both halves of Help's table.`,
     ask: "Decide whether CUBI ships an attachments surface (inventory row + window) at all; if it does not, record it in the mapping matrix as retired and this row becomes a documented divergence rather than a blocked one.",
   }],
   ["K049", {
     status: "BLOCKED",
     code: "BLOCKED_LETTER_COLLISION",
-    basis: "PROBED (stage47 cascade on gitHead 19dfd040b: the menu opens, the letter is bound, and the row that answers it is read from the live DOM)",
+    basis: CASCADE_BASIS,
     cite: `${DISPOSITIONS.stage47} + Help v26 pages.txt Hot Keys PDF p.43 / printed p.14`,
     why: "Alt+V, R runs view.tool-rails (\"✓ Tool Rails\"), measured as chrome:chromeRails:true->false with an api-write - the rail toggle, not a layout command. Neither the View menu nor the shipped surface set carries an \"Arrange Children\" row; the command is a WBS/Gantt arrangement operation CUBI has not built. The row published VERIFIED until KB-04 fixed the intent test.",
     ask: "Confirm Arrange Children is out of scope for the Engineering workspace (mapping matrix), or schedule it with K050 as one arrangement slice - both are Help's View rows with the same shape.",
@@ -1369,7 +1435,7 @@ const ROW_DISPOSITIONS = new Map([
   ["K050", {
     status: "BLOCKED",
     code: "BLOCKED_LETTER_COLLISION",
-    basis: "PROBED (stage47 cascade on gitHead 19dfd040b: the menu opens, the letter is bound, and the row that answers it is read from the live DOM)",
+    basis: CASCADE_BASIS,
     cite: `${DISPOSITIONS.stage47} + Help v26 pages.txt Hot Keys PDF p.44 / printed p.15`,
     why: "Alt+V, L runs view.line-numbers (\"Line Numbers\"), measured as a line-number toggle plus an api-write. No View row carries Align Children, and the alignment operation it names is not shipped in the grid - the same shape as K049, whose letter collision is with Tool Rails. The row published VERIFIED until KB-04 fixed the intent test.",
     ask: "Same decision as K049: retire Align Children in the mapping matrix or schedule both arrangement rows as one slice.",
@@ -1377,7 +1443,7 @@ const ROW_DISPOSITIONS = new Map([
   ["K052", {
     status: "BLOCKED",
     code: "BLOCKED_LETTER_COLLISION",
-    basis: "PROBED (stage47 cascade on gitHead 19dfd040b: the menu opens, the letter is bound, and the row that answers it is read from the live DOM)",
+    basis: CASCADE_BASIS,
     cite: `${DISPOSITIONS.stage47} + Help v26 pages.txt Hot Keys PDF p.44 / printed p.15 + ${DISPOSITIONS.inventory} line 29 \"Bar Chart Options\" - Partial`,
     why: "Alt+V, N runs view.font-row (\"Table Font and Row…\"), which is Help's own \"Table Font and Row\" row K048 (label match, measured opening a dialog with a SELECT focused) - so the same press cannot verify \"Chart Font and Colors\". CUBI's chart formatting surface is view.chart-box (\"Chart Box Template…\", command dialog.chart-box-template) on X, and the inventory records Bar Chart Options as Partial. The row published VERIFIED until KB-04 fixed the intent test.",
     ask: "Confirm Help's Chart Font and Colors maps to the chart-box template on X (then correct the Hot Keys table), or approve a distinct chart font/colour surface on N, which needs the chart options slice.",
@@ -1385,7 +1451,7 @@ const ROW_DISPOSITIONS = new Map([
   ["K058", {
     status: "BLOCKED",
     code: "BLOCKED_LETTER_COLLISION",
-    basis: "PROBED (stage47 cascade on gitHead 19dfd040b: the menu opens, the letter is bound, and the row that answers it is read from the live DOM)",
+    basis: CASCADE_BASIS,
     cite: `${DISPOSITIONS.stage47} + Help v26 pages.txt Hot Keys PDF p.44 / printed p.15 + ${DISPOSITIONS.toolbarInventory}`,
     why: "Alt+V, T runs view.title-bar (\"✓ Title Bar\"), the same measurement that blocks K047, because Help gives Alt-V, T to Attachments and to Toolbars. CUBI's toolbar surface is the View > Toolbars flyout (view.toolbars, a parent row with no letter of its own, whose children were shipped and witnessed by CB-61/CB-62c) plus view.bars (\"Bar Styles…\") on B. So the command exists and is reachable; it simply does not answer T. The row published VERIFIED until KB-04 fixed the intent test.",
     ask: "Pick the letter for the Toolbars flyout with the owner of the toolbar line: T is contested by Attachments in Help's own table, and no CUBI row today holds a toolbar letter at this level.",
@@ -1393,7 +1459,7 @@ const ROW_DISPOSITIONS = new Map([
   ["K086", {
     status: "BLOCKED",
     code: "BLOCKED_LETTER_COLLISION",
-    basis: "PROBED (stage47 cascade on gitHead 19dfd040b: the menu opens, the letter is bound, and the row that answers it is read from the live DOM)",
+    basis: CASCADE_BASIS,
     cite: `${DISPOSITIONS.stage47} + Help v26 pages.txt Hot Keys PDF p.45 / printed p.16 + ${DISPOSITIONS.inventory} line 57 \"Level Resources\" - Implemented (CB-16) + apps/web/e2e/level-resources-v26.mjs S5`,
     why: "Alt+T, L runs tools.language (\"Switch language\", command admin.language). The documented command is shipped and witnessed - tools.level-resources (\"Level Resources… Shift+F9\", command dialog.level-resources) sits on V, the dialog is Implemented per CB-16, and its chord row K133 is VERIFIED - so the only gap is the menu letter: Help says L, this build says V. The row published VERIFIED until KB-04 fixed the intent test.",
     ask: "Approve re-lettering Tools so Level Resources holds Help's L (the collision is with Switch language), or record Alt-T, V and the <Shift>+F9 chord as the shipped path and correct Help's table.",
@@ -1401,8 +1467,8 @@ const ROW_DISPOSITIONS = new Map([
   ["K110", {
     status: "BLOCKED",
     code: "BLOCKED_LETTER_COLLISION",
-    basis: "PROBED (stage47 cascade on gitHead 19dfd040b: the menu opens, the letter is bound, and the row that answers it is read from the live DOM)",
-    cite: `${DISPOSITIONS.stage47} + Help v26 pages.txt Hot Keys PDF p.45 / printed p.16`,
+    basis: CASCADE_BASIS,
+    cite: `${DISPOSITIONS.stage47} + Help v26 pages.txt Hot Keys PDF p.45 / printed p.16 + ${DISPOSITIONS.hotKeys} (rows K109/K110, both marked SEQUENCE_REUSED on Alt-A, C)`,
     why: "Alt+A, C runs admin.categories (\"Categories…\"), which answers Help's \"Admin Categories\" (K109, label match, measured switching the active window to administration with the surface and window strip moving) - one press cannot verify both rows. CUBI's currencies surface is admin.currencies (\"Currencies…\") on Y, so again the command ships and the letter differs. The row published VERIFIED until KB-04 fixed the intent test.",
     ask: "Pick the route: give Currencies a letter that is free (Y is taken by this build's own choice, C by Categories) and correct Help, or re-letter Administration to Help's table and absorb the shipped-letter test changes.",
   }],
@@ -1430,7 +1496,21 @@ function applyDisposition(row) {
   // A disposition may name the basis it rests on. CB-18 needs this: the chord's verdict
   // comes from a runtime witness taken after the stage-2 catalogue snapshot was cut, and
   // labelling that "STATIC" would understate it as strongly as a forced VERIFIED would.
-  row.evidence_basis = decision.basis ?? "STATIC";
+  // KB-05 closes the other half of the same hole: a disposition that stays silent used to print
+  // "STATIC" regardless of what the row's evidence column carried, which is how eight rows came to
+  // be filed STATIC over runtime dumps. Silence is now a defect the publish guard refuses, not a
+  // default that reads like a provenance.
+  row.evidence_basis = decision.basis ?? "BASIS_UNNAMED (this disposition states no evidence basis; author one from the artifact the row cites)";
+  /* A disposition may lean on an artifact beyond the ones the generator attaches by leg. If its basis
+     names a file, that file has to be in the evidence column too - which is exactly the K026 defect:
+     its basis claimed an "assign re-run" while the row cited only en-cascades.json. */
+  if (decision.extraEvidence) {
+    const have = String(row.evidence ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+    for (const f of String(decision.extraEvidence).split(",").map((s) => s.trim()).filter(Boolean)) {
+      if (!have.includes(f)) have.push(f);
+    }
+    row.evidence = have.join(", ");
+  }
   row.divergence = [
     decision.code,
     decision.why,
@@ -1702,13 +1782,25 @@ for (const h of help) {
          credited to K097. Counting it here made K104/K105 VERIFIED, and because a live execution
          outranks a register note it also dropped the BLOCKED_SURFACE_PARTIAL dispositions that say
          what those rows are still waiting on. */
+      /* Builder honesty fix (KB-05): this sentence closed by naming `counterpart` as the surface the
+         measured change "belongs to". counterpart is the parent menu's intent match against the model
+         (helpMatchStrict), not a reading of what the press did, so the row published an attribution no
+         artifact supports - on K026 it pointed at a row the activation never mentioned. The channels the
+         probe recorded are named instead, split into the ones that are the flyout's own opening or the
+         menu switch (which belong to the parent row) and any that are neither. */
+      const channels = nestedActivation.map((a) => String(a));
+      const ownedByParent = channels.filter((a) => a.startsWith(`submenu-open:${modelledRow?.id ?? "?"}`) || a.startsWith("menu-switch:"));
+      const unexplained = channels.filter((a) => !ownedByParent.includes(a));
       nStatus = "FAILED";
-      nDivergence = `NESTED_KEY_EXECUTED_OUTSIDE_THE_FLYOUT: the flyout opened on ${firstKey.toUpperCase()} and a state change was measured (${nestedActivation.slice(0, 2).join(" + ") || "no channel recorded"}), but no row of the ${modelledRow?.id ?? firstKey.toUpperCase()} flyout answers ${nestedKey.toUpperCase()}, so that change belongs to another surface${counterpart ? ` (${counterpart.id})` : ""} and not to "${h.command}"`;
+      nDivergence = `NESTED_KEY_EXECUTED_OUTSIDE_THE_FLYOUT: the flyout opened on ${firstKey.toUpperCase()} and a state change was measured (${channels.slice(0, 3).join(" + ") || "no channel recorded"}), but no row of the ${modelledRow?.id ?? firstKey.toUpperCase()} flyout answers ${nestedKey.toUpperCase()}, so it is not "${h.command}"`
+        + (unexplained.length
+          ? `; ${unexplained.slice(0, 3).join(" + ")} names no row of this flyout, and which surface carried it is not recorded here`
+          : `; every channel recorded (${ownedByParent.slice(0, 3).join(" + ") || "none"}) is the flyout's own opening or the menu switch, which the parent row Alt-${menuKey?.toUpperCase()}, ${firstKey.toUpperCase()} already owns`);
     } else if (nested.command_executed) {
       nStatus = "PARTIAL";
       nDivergence = `NESTED_ROW_MISMATCH: the sequence ran ${nestedRow?.id ?? "an unlisted row"} instead of "${h.command}"`;
     } else if (!nestedRow) {
-      nStatus = counterpart ? "FAILED" : "FAILED";
+      nStatus = "FAILED";
       nDivergence = counterpart
         ? `NESTED_LETTER_UNBOUND: "${counterpart.id}" exists under ${counterpart.menu ?? block.menu} but no flyout row answers ${nestedKey.toUpperCase()}`
         : `COMMAND_NOT_IN_MODEL: no CUBI menu row carries "${h.command}", so the nested key has nothing to run`;
@@ -1732,6 +1824,16 @@ for (const h of help) {
     const rerun = assignBySeq.get(normSeq(h.sequence)) ?? null;
     let rerunNote = "";
     let rerunEvidence = "";
+    /* KB-05: when this letter has no record of its own, say what the sweep did press instead of leaving the
+       row silent about an artifact that speaks to it. stage47/assign-cascade.json re-pressed the other
+       letters under the same flyout with the grid window in front; if the flyout they reached is the flyout
+       this row's probe reached, their row enumeration corroborates an unbound letter. The claim stays scoped
+       to the siblings - a neighbour's re-run is not this letter's re-run. */
+    const siblings = rerun ? [] : assignFlyout(h.sequence);
+    const siblingFlyout = nested?.popups_after_second_key ?? [];
+    const siblingsSameFlyout = siblings.filter((r) => !siblingFlyout.length
+      || (r.flyout_popups ?? []).some((p) => siblingFlyout.includes(p)));
+    const siblingTag = siblingsSameFlyout.map((r) => `${assignLetter(r.sequence)}=${r.row_for_letter?.id ?? "no row"}`).join(", ");
     if (rerun) {
       const rrRow = rerun.row_for_letter ?? null;
       const rrFlyout = (rerun.flyout_popups ?? []).length > 0;
@@ -1762,16 +1864,30 @@ for (const h of help) {
       } else {
         nDivergence = [nDivergence, `confirmed by the controlled re-run: the flyout ${rrFlyout ? `opened but no row answered ${nestedKey.toUpperCase()}` : "did not open"} with the precondition pinned, so the binding is genuinely absent.`].filter(Boolean).join(" — ");
       }
+    } else if (siblingsSameFlyout.length) {
+      nestedBits.push(`flyout sibling sweep (same re-run, other letters): ${siblings.length} record(s) under Alt-${menuKey?.toUpperCase()}, ${firstKey.toUpperCase()}, this letter ${nestedKey.toUpperCase()}: none - ${siblingTag}`);
+      rerunEvidence = `, ${assignFile.dir}/assign-cascade.json`;
+      const rowsSeen = [...new Set(siblingsSameFlyout.flatMap((r) => (r.flyout_rows ?? []).map((x) => `${x.id}=${String(x.access ?? "?").toUpperCase()}`)))];
+      nDivergence = [nDivergence, `the same controlled sweep pressed the flyout's other ${siblingsSameFlyout.length} letter${siblingsSameFlyout.length === 1 ? "" : "s"} with the grid window in front and enumerated its rows as ${rowsSeen.join(", ")} - a set with no ${nestedKey.toUpperCase()} in it${siblings.length > siblingsSameFlyout.length ? `, and ${siblings.length - siblingsSameFlyout.length} record(s) for this parent that reached a different popup set were left out` : ""}, so the absence is the flyout's letter space and not this pass missing the row. No record presses ${nestedKey.toUpperCase()}, so this letter has no re-run of its own.`].filter(Boolean).join(" — ");
     }
+    /* KB-05: the precondition cell described what the harness intends rather than what this press met. The
+       nested probe records the window it ran in and whether the grid was visible, and on K026 that reading is
+       the weaker precondition (active_window=project, grid_visible=false) - a reader has to see it to weigh the
+       sibling sweep, which was taken with the grid window in front. */
+    const nsel = nested?.selection_precondition ?? null;
+    const nwin = nsel?.window_precondition ?? null;
+    const measuredState = nsel
+      ? `, measured precondition: active_window=${nsel.active_window ?? "unrecorded"}${nwin && nwin.grid_visible !== undefined ? `, grid_visible=${nwin.grid_visible}` : ""}${nwin?.already === false ? `, window clicked to ${nwin.clicked ?? "unrecorded"} from ${nwin.before ?? "unrecorded"}` : nwin?.already === true ? ", window already front" : ""}`
+      : "";
     rows.push(applyDisposition({
       ...base,
       cubi_impl: `${SHELL}: renderSubmenuItem publishes data-desktop-submenu-trigger and each row its own data-desktop-item-access; ${block.menu}${reachBlock ? ` > ${modelledRow?.id} (flyout rows: ${reachBlock.items.length})` : ` > no flyout for ${modelledRow?.id ?? firstKey}`}`,
       method: "LOCAL_RUNTIME three-key cascade probe + submenu dump + STATIC shell scan",
-      precondition: `LOCAL_RUNTIME: ${cascade?.persona ?? block.persona} persona, activity row selected where the command needs one${nested?.selection_precondition ? `, selection=${nested.selection_precondition.selected ?? 0}` : ""}${rerun ? `, re-run with the grid window activated (selection=${rerun.selected_id_at_flyout ?? "none"} at flyout)` : ""}`,
+      precondition: `LOCAL_RUNTIME: ${cascade?.persona ?? block.persona} persona, activity row selected where the command needs one${nested?.selection_precondition ? `, selection=${nested.selection_precondition.selected ?? 0}` : ""}${measuredState}${rerun ? `, re-run with the grid window activated (selection=${rerun.selected_id_at_flyout ?? "none"} at flyout)` : siblingsSameFlyout.length ? ` (no re-run of ${nestedKey.toUpperCase()}; the sweep pressed ${siblingsSameFlyout.map((r) => assignLetter(r.sequence)).join("/")} of this flyout)` : ""}`,
       expected: `Alt+${menuKey.toUpperCase()} then ${firstKey.toUpperCase()} opens the submenu, then ${nestedKey.toUpperCase()} executes "${h.command}"`,
       actual: nestedBits.join(" | "),
       status: nStatus,
-      evidence_basis: nested ? `PROBED (this exact three-key sequence)${rerun ? " + precondition-controlled re-run" : ""}` : "MODEL ONLY (submenu dump read, keys not pressed)",
+      evidence_basis: nested ? `PROBED (this exact three-key sequence)${rerun ? " + precondition-controlled re-run" : siblingsSameFlyout.length ? ` + the same sweep's sibling letters (${siblingsSameFlyout.map((r) => assignLetter(r.sequence)).join("/")}), not this one` : ""}` : "MODEL ONLY (submenu dump read, keys not pressed)",
       divergence: nDivergence,
       evidence: `${cascadesFile.dir}/en-cascades.json${rerunEvidence}`,
     }));
@@ -2133,6 +2249,100 @@ const RAW_ONLY = process.env.KEY_MATRIX_NO_OVERRIDES === "1";
 const OVERRIDES = RAW_ONLY ? { cells: 0, rows: 0, list: [] } : loadOverrides();
 if (RAW_ONLY) console.log("overrides: disabled (KEY_MATRIX_NO_OVERRIDES=1) - raw evidence output, nothing carried");
 else applyOverrides(OVERRIDES.list);
+
+/* ------------------------------------------------------------------ *
+ * KB-05: the register may not publish a row whose evidence_basis contradicts the row itself.
+ *
+ * `evidence_basis` is the one column a reader uses to decide how much of a verdict to trust, and it is
+ * the column the generator wrote least carefully: a disposition with no basis printed "STATIC" over
+ * runtime dumps (K010, K014, K033, K102, K103, K119, K129, K131), K026's basis named an "assign re-run"
+ * the row never cited an artifact for, and K047 shipped the literal text `${DISPOSITIONS.hotKeys}` where
+ * a path was meant. None of those move a verdict; all of them misstate what the verdict rests on. The
+ * rules below are therefore publish-time refusals rather than a cleanup pass, and they run after
+ * `applyOverrides` so a carried cell cannot smuggle a contradiction past them.
+ *   BASIS_UNNAMED              the disposition printed the placeholder instead of a basis
+ *   BASIS_STATIC_UNEVIDENCED   basis is bare STATIC while the evidence column names a runtime dump
+ *   BASIS_ARTIFACT_UNCITED     basis names an artifact file the evidence column does not carry
+ *   BASIS_RERUN_UNLOCATABLE    basis claims a re-run (noun) without naming where it is recorded
+ *   CELL_TEMPLATE_LEAK         a published cell still contains a literal "${"
+ *   EVIDENCE_ARTIFACT_ABSENT   the evidence column cites a path that is not in this checkout
+ * ------------------------------------------------------------------ */
+const ARTIFACT_TOKEN_RE = /(?:[A-Za-z0-9._@-]+[\\/])+[A-Za-z0-9._@-]+\.(?:json|tsv|md)\b/g;
+const RUNTIME_TOKEN_RE = /(?:stage\d+|reach|context)[\\/][A-Za-z0-9._-]+\.(?:json|tsv)|-cascades\.json|assign-cascade\.json|key-probes\.json|runtime\.json/;
+const GUARD_CELLS = ["cubi_impl", "method", "precondition", "expected", "actual", "evidence_basis", "divergence", "evidence"];
+
+function basisDefects(row) {
+  const basis = String(row.evidence_basis ?? "");
+  const ev = String(row.evidence ?? "");
+  const div = String(row.divergence ?? "");
+  const out = [];
+  if (/BASIS_UNNAMED/.test(basis)) out.push(`BASIS_UNNAMED - ${basis.slice(0, 60)}`);
+  if (basis.trim() === "STATIC" && RUNTIME_TOKEN_RE.test(ev)) {
+    out.push(`BASIS_STATIC_UNEVIDENCED - filed STATIC while the evidence column names ${RUNTIME_TOKEN_RE.exec(ev)[0]}`);
+  }
+  // A basis that names a file is a promise the reader can collect: the same file has to be reachable from
+  // the row, either as an attached artifact (evidence) or as the cited document (divergence's cite clause).
+  const cited = [...basis.matchAll(ARTIFACT_TOKEN_RE)].map((m) => m[0]);
+  for (const tok of cited) {
+    const base = tok.split(/[\\/]/).pop();
+    if (!ev.includes(base) && !div.includes(base)) {
+      out.push(`BASIS_ARTIFACT_UNCITED - the basis names ${tok}, which the row carries nowhere`);
+    }
+  }
+  /* "re-run" is the noun a reader cannot verify from prose: a controlled re-run is a second sweep, so it
+     has to show up either as a named artifact in the basis or as a second artifact in the evidence column.
+     K025, K027-K030 pass the second way (`assign-cascade.json` travels with the row); K026 did neither.
+     The word "re-runs" - K134 telling a reader what harness to run - is a verb and stays out of this rule. */
+  const evArtifacts = [...ev.matchAll(ARTIFACT_TOKEN_RE)].map((m) => m[0]);
+  if (/\bre-?run\b/i.test(basis) && !cited.length && evArtifacts.length < 2) {
+    out.push(`BASIS_RERUN_UNLOCATABLE - the basis claims a re-run while the row carries ${evArtifacts.length || "no"} artifact${evArtifacts.length === 1 ? "" : "s"}`);
+  }
+  for (const cell of GUARD_CELLS) {
+    const v = String(row[cell] ?? "");
+    if (v.includes("${")) out.push(`CELL_TEMPLATE_LEAK - ${cell} carries ${(/[${][^"]{0,48}/.exec(v) ?? ["${"])[0]}`);
+  }
+  for (const m of ev.matchAll(ARTIFACT_TOKEN_RE)) {
+    const tok = m[0].replace(/^\.\//, "");
+    if (existsSync(join(REPO_ROOT, tok)) || existsSync(join(EVIDENCE_DIR, tok))) continue;
+    out.push(`EVIDENCE_ARTIFACT_ABSENT - ${tok} is not in this checkout`);
+  }
+  return out;
+}
+
+const BASIS_DEFECTS = [];
+for (const r of rows) for (const d of basisDefects(r)) BASIS_DEFECTS.push(`${r.row_id} ${d}`);
+console.log(`basis guard: ${BASIS_DEFECTS.length} contradiction(s) across ${rows.length} rows`);
+if (BASIS_DEFECTS.length) {
+  for (const d of BASIS_DEFECTS.slice(0, 40)) console.error("BASIS_DEFECT " + d);
+  if (BASIS_DEFECTS.length > 40) console.error(`BASIS_DEFECT ... ${BASIS_DEFECTS.length - 40} more`);
+  console.error("BASIS DEFECTS: the register would publish a row whose evidence_basis its own cells refute. Author the basis, cite the artifact, or expand the template - do not soften the verdict.");
+  process.exit(1);
+}
+/* The guard has to be a function, not a wish: KEY_GUARD_PROVE=1 feeds it rows that each carry exactly one
+   of the six shapes above and refuses the run unless all six are caught, plus a clean row that must stay
+   silent. Kept beside the guard rather than in the early control block because it runs on `rows`. */
+if (process.env.KEY_GUARD_PROVE === "1") {
+  const P = "<artifact>";
+  const plants = [
+    ["BASIS_UNNAMED", { row_id: "ENG-KEY-PLANT", evidence_basis: "BASIS_UNNAMED (...)", evidence: `${P}`, divergence: "ok", actual: "ok" }],
+    ["BASIS_STATIC_UNEVIDENCED", { row_id: "ENG-KEY-PLANT", evidence_basis: "STATIC", evidence: "stage47/en-cascades.json", divergence: "ok", actual: "ok" }],
+    ["BASIS_ARTIFACT_UNCITED", { row_id: "ENG-KEY-PLANT", evidence_basis: "PROBED (stage47/en-cascades.json) + re-run in stage47/assign-cascade.json", evidence: "stage47/en-cascades.json", divergence: "ok", actual: "ok" }],
+    ["BASIS_RERUN_UNLOCATABLE", { row_id: "ENG-KEY-PLANT", evidence_basis: "PROBED (cascade) + precondition-controlled re-run", evidence: "stage47/en-cascades.json", divergence: "ok", actual: "ok" }],
+    ["CELL_TEMPLATE_LEAK", { row_id: "ENG-KEY-PLANT", evidence_basis: "PROBED (stage47/en-cascades.json)", evidence: "stage47/en-cascades.json", divergence: "cite: ${DISPOSITIONS.hotKeys}", actual: "ok" }],
+    ["EVIDENCE_ARTIFACT_ABSENT", { row_id: "ENG-KEY-PLANT", evidence_basis: "PROBED (stage47/not-in-this-tree.json)", evidence: "stage47/not-in-this-tree.json", divergence: "ok", actual: "ok" }],
+    ["clean row stays silent", null],
+  ];
+  let bad = 0;
+  for (const [name, row] of plants) {
+    const probe = row ?? { row_id: "ENG-KEY-CLEAN", evidence_basis: "PROBED (stage47/en-cascades.json)", evidence: "stage47/en-cascades.json", divergence: "ok", actual: "ok", method: "ok" };
+    const hits = basisDefects(probe);
+    const ok = name.startsWith("clean") ? hits.length === 0 : hits.some((h) => h.startsWith(name));
+    if (!ok) bad += 1;
+    console.log(`BASIS CONTROL ${name} caught=${ok}${hits.length ? ` (${hits[0].slice(0, 60)})` : ""}`);
+  }
+  console.log(bad ? `BASIS CONTROL FAIL: ${bad} planted basis shapes were not refused` : `BASIS CONTROL PASS: all ${plants.length} planted basis shapes behaved as the guard claims`);
+  process.exit(bad ? 1 : 0);
+}
 
 /** The hand paragraphs of the `.md`, kept beside the tool so the deliverable stays a function of tracked input. */
 function loadNotes() {

@@ -22,6 +22,8 @@ All paths assume they are run from the audit working directory with the reposito
 | `build-key-matrix.mjs` | joins `help-key-register.tsv` (Help side) with `cubi-shortcut-catalogue.tsv` (static side) and every runtime probe, assigns one of the six audit statuses per row, applies the tracked carry file, and emits the keyboard matrix | `matrix-keys.tsv`, `matrix-keys.md`, `CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.{tsv,md}`, `key-audit-v26/search-matrix.tsv` |
 | `key-matrix-overrides.tsv` + `key-matrix-notes.md` | the two hand inputs of the keyboard register: per-cell corrections newer than the committed evidence (each naming the commit that measured it, plus a hash of what the generator produced then) and the paragraphs the `.md` header prints | read by `build-key-matrix.mjs` |
 | `key-matrix-drift-provenance.mjs` | regenerates the register in raw mode into a temp dir, blames the committed rows against the tool's `ROW_DISPOSITIONS` spans on one clock (committer dates), and decides per cell whether to carry the hand text or refresh it from the tree; `--verify` then asks git that every named commit exists, touched the register, and carries its own stated date | `key-matrix-overrides.tsv`, console verdict |
+| `key-collision-claims.tsv` + `key-letter-collision-audit.mjs` | KB-05's half of the keyboard register: one hand-authored row per `BLOCKED_LETTER_COLLISION` stating, in columns, the letter Help really presses, the row that answers it today, where the documented command sits, whether it is reachable lettered elsewhere, which letters the menu leaves free and whether both personas agree - and an auditor that re-derives every one of those facts from `help-key-register.tsv` and the cascade dump the row cites, refusing on 13 collision shapes plus 8 register shapes (pass 2 asks all 136 rows whether their `evidence_basis` describes the evidence the row carries). Knobs: `CUBI_REPO`, `KEY_COLL_REGISTER`, `KEY_COLL_CLAIMS`, `KEY_COLL_OUT_DIR`, `KEY_COLL_EVIDENCE` (moves what is measured, never what is cited), `KEY_COLL_CONTROL=1` (19 plants, 2 of them falsifications that must stay green), `--check` | `key-collision-adjudication.tsv` (tracked), console refusals, exit code |
+| `line5-closure-census.mjs` | counts line 5's four ledgers and its witness rows against the dispositions this census pins, so a row cannot drift out of its recorded state unnoticed; KB-05 added the collision set (the 12 ids, the register/claims/adjudication agreement, and the field-level rules of the decision table) so an unresolved collision republished as VERIFIED is a census failure | console census; `LINE5_CENSUS_CONTROL=1` plants 11 falsifications |
 | `build-search-matrix.mjs` | regenerates the shortcut-search deliverable from the newest `search-<pass>-c<chunk>.json` per pass, pairing each query with its translation (and each chord with its case variant) so a verdict states which stage measured it; the file was hand-maintained before, which is how the pre-fix stage31 numbers survived two later passes | `CUBI_V26_SHORTCUT_SEARCH_MATRIX_2026-12-01.{tsv,md}` |
 | `preflight-witness-hooks.mjs` | static pre-flight for any `apps/web/e2e/*-v26.mjs` witness: extracts the selectors, `data-*` pairs, command ids and API paths the harness asserts and checks each against `apps/web/src/*.ts` and the Python route modules, so a hook that a merge renamed is found before the RAM window rather than as a scenario failure inside it. Interpolated attributes (`data-desktop-menu="${menu.id}"`) are matched on their value token, an attribute painted only by a `dataset` assignment (`body.dataset.applyActualsHost = ""` → `[data-apply-actuals-host]`) is matched through that set, and a branch inside an OR selector is satisfied when any sibling resolves | console tally, exit 0 green / 1 stale / 2 unusable; `HOOK_CONTROL=1` exercises the dataset rule |
 | `print-letters-drift-census.mjs` | register-side drift detector for the two print-letter rows (`ENG-KEY-K004`, `ENG-KEY-K005`): parses the absence sentence out of the committed row, re-measures the shipped Page Setup dialog from `workspace-page-setup.ts` + `workspace-dialogs.ts` + `workspace-desktop-shell.ts`, and requires a merged browser witness whose own scenario title names each control the row calls missing. Refuses to report when its scans collect too little, and calibrates itself in both directions, so it stays a regression guard after the row is corrected | console census; `CB42_ASSERT_RESOLVED=1` exits 1 while the row recites a filled absence |
@@ -53,6 +55,15 @@ KEY_MATRIX_NO_OVERRIDES=1 node build-key-matrix.mjs      # raw evidence output, 
 node key-matrix-drift-provenance.mjs --emit    # rebuild the carry file from HEAD's blame vs a raw regen
 node key-matrix-drift-provenance.mjs --verify  # prove each carried cell names a real register commit
 STAGE_DIR=stage33 node build-key-matrix.mjs    # the pre-CB-65b pin, still honoured for a deliberate re-audit
+
+# KB-05: the twelve BLOCKED_LETTER_COLLISION rows, adjudicated from the dumps they cite
+node key-letter-collision-audit.mjs                    # reads register + help-key-register + stage dumps, 0 refusals
+node key-letter-collision-audit.mjs --check            # proves the tracked key-collision-adjudication.tsv is derived
+KEY_COLL_CONTROL=1 node key-letter-collision-audit.mjs # 19 planted falsifications, 1 must stay green
+KEY_COLL_OUT_DIR=$TMP node key-letter-collision-audit.mjs   # emit the table outside the checkout
+KEY_COLL_EVIDENCE=$DIR node key-letter-collision-audit.mjs  # re-aim at a copy/fresh stage root (controls; citations stay committed)
+KEY_GUARD_CONTROL=1 node build-key-matrix.mjs          # 18 planted shapes on the cascade/label guard
+KEY_GUARD_PROVE=1 node build-key-matrix.mjs            # 7 planted basis contradictions + a clean row that must stay silent
 
 # right-click sweep over the 18 surfaces, then its matrix
 STAGE_DIR=stage33 PHASES=ctxmenu REDO_CTX=all node probe-v2.mjs
@@ -192,6 +203,34 @@ a skip nobody notices. One honest limit stays: a machine that holds a *newer*
 untracked stage under `apps/web/e2e/artifacts` will see the check refuse, because its evidence outranks the committed
 stage41. The fix in that case is to commit the stage JSON the way `docs/workspace/evidence/act008-gantt-pan-zoom-2026-12-23/`
 carries its witness, then re-emit the carry file - not to edit the register by hand.
+
+## KB-05: what the collision rows owe, and three host traps
+
+The twelve `BLOCKED_LETTER_COLLISION` rows ask the owner to spend a letter, so the register has to be
+right about which row holds which letter today. `key-letter-collision-audit.mjs` is that obligation: it
+re-derives the occupant, the target state, the free-letter set and the persona agreement from the same
+`stage47/en-cascades.json` the rows cite, and it never flips a verdict - all twelve stay BLOCKED and out
+of VERIFIED coverage until an owner decides, and shifting a classification to improve the tally is
+refused as a defect rather than accepted as progress. `key-collision-adjudication.tsv` is tracked output:
+`--check` compares it cell for cell, so the table an owner reads is the table the evidence derives.
+
+Three traps this unit measured rather than assumed:
+
+* **A negative control must not edit the thing it attests.** The first version of the `KEY_COLL_CONTROL`
+  evidence plant perturbed the committed cascade dumps in place and corrupted four tracked files
+  (~79k diff lines, restored with `git checkout --`). The rule now holds in the tool: `evidenceCopy()`
+  copies only the audited leaves into a temp root, perturbs that copy, and the unperturbed copy run
+  (`evidence_copied_clean`) must stay green so the refusal is provably the blanked access key.
+* **The builder's third artifact is not this unit's to write.** `build-key-matrix.mjs` emits
+  `key-audit-v26/search-matrix.tsv` under `docs/workspace/evidence/**`, which the ledger unit owns.
+  A rebuild here goes to `KEY_MATRIX_OUT_DIR` and only the two `docs/qa` deliverables are copied back;
+  the third file is compared by `--check`, never rewritten from this side.
+* **`core.autocrlf=true` with no `.gitattributes` makes a clean tree look dirty.** Files committed with
+  LF show as modified the moment a tool rewrites them with CRLF, and the honest reading of such a diff
+  is `git diff --ignore-cr-at-eol` plus the reported `eol_only` count from `--check`. The same trap
+  reaches comparisons inside the tools: a label test written on ASCII ranges passes for the wrong
+  reason, because both locales end their labels with the same `…`. Script is compared by codepoint
+  (`[\u0600-\u06FF\uFB8D\uFEFC\uFEFF]`), not by "is it printable ASCII".
 
 ## Known instrument limits (recorded, not hidden)
 
