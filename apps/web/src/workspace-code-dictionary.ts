@@ -17,7 +17,7 @@
  * `scope_kind: "GLOBAL"` is filed on the tenant catalogue
  * (`GLOBAL_CATALOGUE_PROJECT_ID` at p6_code_repository.py:24) instead of on the
  * opened project, so one write reaches every project in the tenant, and the read
- * merges the catalogue back in (`P6CodeAPI.definitions`, p6_code_api.py:193-218).
+ * merges the catalogue back in (`P6CodeAPI.definitions`, p6_code_api.py:200-225).
  * The activity window lists that catalogue's rows only; the two dictionaries above
  * keep listing their subject area at every scope, which is what they did before.
  *
@@ -49,7 +49,7 @@ export const CODE_DICTIONARY_SUBJECT_AREAS: Record<CodeDictionaryDialogName, str
   "project-codes": "PROJECT",
   // Help pp.145-148 put the Global window in the activity-code family, and the ceiling
   // that binds it is the activity one (`_activity_code_count` folds subject_area
-  // "activity", p6_code_api.py:185-191), so the area is named the same way the service reads it.
+  // "activity", p6_code_api.py:192-198), so the area is named the same way the service reads it.
   "global-codes": "ACTIVITY",
 };
 
@@ -119,8 +119,8 @@ export const CODE_DICTIONARY_WINDOW_WORDS: Record<
       "گفتگوی Activity Code Definitions در Help انتخابگر دامنه با EPS، فیلد Max Length و دکمه‌های Shift Up/Down را هم دارد. واحد ADM-004q پشت ستون Colour یک رنگ ذخیره‌شده و پشت گام Modify یک مسیر سرویس‌شده گذاشت، پس این پنجره کد فعالیت سراسری را از راه POST /p6/codes می‌سازد و نام، مقادیر و رنگ هر مقدار را از راه PUT /p6/codes/<code_id> ویرایش می‌کند، و هیچ کنترلی را که نتواند اجرایی کند نمی‌کشد. کدهای فعالیت EPS، فیلد Max Length و دو رویهٔ حذف هنوز مسیر سرویس‌شده‌ای ندارند، به همان دلیل ردیف‌های حذف این بخش در دفتر برابری باز می‌مانند.",
     ],
     scopeNote: [
-      "A global activity code is stored once for the tenant, not once per project: the row this window writes is read back by every project in the tenant that this session can open, and a project that owns the same code id keeps its own row in the Codes tab. The stored row's project is the catalogue's sentinel, not the project the write was sent from (p6_code_repository.py:24; p6_code_api.py:220-260).",
-      "یک کد فعالیت سراسری یک بار برای کل مشتری ذخیره می‌شود، نه یک بار برای هر پروژه: سطری که این پنجره می‌نویسد در هر پروژه‌ای از همان مشتری که این نشست می‌تواند باز کند خوانده می‌شود، و پروژه‌ای که همان شناسهٔ کد را دارد سطر خودش را در برگهٔ Codes نگه می‌دارد. پروژهٔ سطر ذخیره‌شده همان نشانگر کتابخانهٔ سراسری است، نه پروژه‌ای که نوشتار از آن فرستاده شده (p6_code_repository.py:24؛ p6_code_api.py:220-260).",
+      "A global activity code is stored once for the tenant, not once per project: the row this window writes is read back by every project in the tenant that this session can open, and a project that owns the same code id keeps its own row in the Codes tab. The stored row's project is the catalogue's sentinel, not the project the write was sent from (p6_code_repository.py:24; p6_code_api.py:227-264).",
+      "یک کد فعالیت سراسری یک بار برای کل مشتری ذخیره می‌شود، نه یک بار برای هر پروژه: سطری که این پنجره می‌نویسد در هر پروژه‌ای از همان مشتری که این نشست می‌تواند باز کند خوانده می‌شود، و پروژه‌ای که همان شناسهٔ کد را دارد سطر خودش را در برگهٔ Codes نگه می‌دارد. پروژهٔ سطر ذخیره‌شده همان نشانگر کتابخانهٔ سراسری است، نه پروژه‌ای که نوشتار از آن فرستاده شده (p6_code_repository.py:24؛ p6_code_api.py:227-264).",
     ],
   },
 };
@@ -258,7 +258,7 @@ export function dictionaryRowsForRender(
   const rows = state.dictionary.filter((record) => record.subjectArea.trim().toLowerCase() === area);
   if (!state.scopeFilter) return rows;
   // ADM-004p: the read merges the tenant catalogue into every project's list
-  // (P6CodeAPI.definitions, p6_code_api.py:209-218), so a window that owns one scope has to
+  // (P6CodeAPI.definitions, p6_code_api.py:216-225), so a window that owns one scope has to
   // name it. The comparison folds case the way the service's own tenancy check does
   // (`scope_kind.strip().upper()`, project_lifecycle_routes.py:11079), because a stored row
   // keeps whatever label the write carried.
@@ -439,7 +439,7 @@ export const CODE_DICTIONARY_ERROR_CODES: Record<string, [string, string]> = {
     "The security profile this session holds does not carry the box this write needs. For a global activity code that is Add Global Activity Codes on page 63 of the privilege matrix, which also selects Edit; tick it on the profile, or reload after the change.",
     "پروفایل امنیتی این نشست جعبه‌ای را که این نوشتار لازم دارد ندارد. برای کد فعالیت سراسری آن جعبه «Add Global Activity Codes» در صفحهٔ ۶۳ ماتریس دسترسی‌هاست که «Edit Global Activity Codes» را هم انتخاب می‌کند؛ آن را در پروفایل علامت بزنید یا پس از تغییر، فرهنگ را دوباره بار کنید.",
   ],
-  // The ceiling is the opened project's (D-731 §5, p6_code_api.py:256-259), so the sentence says
+  // The ceiling is the opened project's (D-731 §5, p6_code_api.py:260-263), so the sentence says
   // which project's number bound the tenant-wide row.
   ACTIVITY_CODE_COUNT_LIMIT_REACHED: [
     "Admin Preferences bounds how many activity codes one project may carry, and a global code counts inside that number because it appears in the project's picker. This write passed the ceiling of the project it was sent from; the limit is on the General and Data Limits tabs of Admin Preferences.",

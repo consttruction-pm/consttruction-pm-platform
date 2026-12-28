@@ -890,7 +890,7 @@ function currentReportBatchesState(): ReportBatchesDialogState {
  * Three windows, one stored dictionary: each keeps its own draft and its own "read" flag, and
  * all are dropped when the user or project changes because the read runs on the opened
  * project's context even for the tenant catalogue, whose rows are merged into it
- * (p6_code_api.py:193-218). Host-owned like every other dialog state - the shell never fetches.
+ * (p6_code_api.py:200-225). Host-owned like every other dialog state - the shell never fetches.
  */
 const codeDictionaryStates: Partial<Record<CodeDictionaryDialogName, CodeDictionaryDialogState>> = {};
 let codeDictionaryKey = "";
@@ -5497,7 +5497,7 @@ function renderApp(
       return;
     }
     const current = currentCodeDictionaryState(name);
-    // The same measurement p6_code_api.py:142-148 makes against the ceiling, so the form
+    // The same measurement p6_code_api.py:150-157 makes against the ceiling, so the form
     // refuses the level the project service would refuse - and exempts the one account the
     // service exempts (p6_data_limits.py:413-429). With no preferences row read yet the
     // limits stay empty, so the server's answer is the only one.
