@@ -43,7 +43,7 @@
  *   counts as absent are absent *before a Modify press*: the Color column, the Modify control and the edit
  *   block are counted as present in the same leg, because a witness that kept asserting their absence would
  *   be certifying the product ADM-004p shipped rather than the one on this branch. That is how parity rows
- *   130-133 (Assign color, Edit codes, Edit values, Edit color) leave GAP under D-741, while 134-135 (Delete
+ *   130-133 (Assign color, Edit codes, Edit values, Edit color) leave GAP under D-742, while 134-135 (Delete
  *   codes, Delete values) stay GAP on the re-measured ground this file still measures: no route can remove a
  *   stored row, and the create legs 01-04 stay true because the row this walk writes is still written once.
  *
@@ -1709,7 +1709,7 @@ async function main() {
       assert(reloaded.rows.find((entry) => entry.id === CODE_ID)?.colours[0] === PAINT_COLOUR,
         `the reload paints ${JSON.stringify(reloaded.rows.find((entry) => entry.id === CODE_ID)?.colours)}`);
       assert(reloaded.editBlocks === 0 && reloaded.error === "", "the reload reopened the edit block or kept a refusal up");
-      // The tenant half, which is the sentence D-731 booked and D-741 extends: a colour written through one
+      // The tenant half, which is the sentence D-731 booked and D-742 extends: a colour written through one
       // project is the same tenant fact another project reads, with nothing written from there.
       await closeGlobalWindow(page);
       const editsBeforeOther = rowEdits.length;

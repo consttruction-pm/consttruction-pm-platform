@@ -13,13 +13,13 @@ and the workflow that runs it. If any of those differ between the witnessed head
 the artifact stamps in both `gitHead` and `testedCodeSha`) and the compared rev, the certificate is void and the
 walk has to be re-dispatched on the combined tree.
 
-The booked claim this instrument exists to keep honest is in D-741 and in section 2.1's row for ADM-004q: main
+The booked claim this instrument exists to keep honest is in D-742 and in section 2.1's row for ADM-004q: main
 landed 371ce8b8d (#2885), 38e754924 (#2886), ac69e2149 (#2888) and ef4d11c9b (#2889) after the first walk, and
 `git diff --name-only 8a541ad60 8f1cd1fbd -- src apps/web` names nothing - run 52230245371 was proved to have
 booted the same bundle as the merged tree, over the whole read set and not just those two paths. What that reading
 could not cover is the branch's own later edit: 8ff510ead moved 15 comment lines across 8 paths inside this file's
 read set, because main's #2888 published `### D-740` for HS-034 while this unit's booking was uncommitted and its
-references had to shift to D-741. A comment line is still a byte the walk imports, so the 8a541ad60 certificate
+references had to shift to D-742. A comment line is still a byte the walk imports, so the 8a541ad60 certificate
 stopped describing the tree that lands, the witness was re-dispatched on 8ff510ead as run 52250994738, and
 WITNESSED_HEAD below is that head. The instrument did its job on both sides: it is what said the merge was free,
 and it is what said the renumber was not. Main then landed once more, 843c636be (#2890), a 38-line landing
@@ -49,7 +49,7 @@ sys.stdout.reconfigure(encoding="utf-8")
 
 REPO = r"D:/CUBI/Documents/GitHub/cubi-line1-pub001"
 WITNESSED_HEAD = "8ff510eadd9efbd327c1ab6a562ae7943766e559"   # run 52250994738's own gitHead/testedCodeSha
-# That head is this branch's merge of main's ef4d11c9b (8f1cd1fbd) plus the D-740 -> D-741 comment renumber. The
+# That head is this branch's merge of main's ef4d11c9b (8f1cd1fbd) plus the D-740 -> D-742 comment renumber. The
 # head before it, 8a541ad60, carried a certificate of its own (run 52230245371, 9 scenarios, green) which stayed
 # valid against the merge and was voided by the renumber; it is kept in this directory's notes as the reason the
 # re-dispatch was measured rather than assumed. The earlier dispatch on the same harness, run 52215418973, is the
