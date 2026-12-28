@@ -3703,7 +3703,7 @@ step 73 by position rather than the tail — the sweep is re-run with `--exclude
 first grep returned that file's own `.pyc` beside it — since `_STEP_VERSION = 73` at
 `tests/integration/test_postgres_mcp_project_selection_live.py:45` is used as
 `[_STEP_VERSION - 1] == _STEP_NAME` at `:166`, which is why its Postgres leg stayed green on the pushed
-head. Measured with this pack staged, the PR diff is 66 files, +5,916/−88 against
+head. Measured with this pack staged, the PR diff is 66 files, +5,949/−88 against
 `origin/main` `f42ec8ede`, and the bare-LF census over those 66 working-copy files reads 66 ok,
 0 bare. The SHA that clause carried
 until this sentence was written was stale in a way no measurement had surfaced: it read `f8b044d77`, the base the

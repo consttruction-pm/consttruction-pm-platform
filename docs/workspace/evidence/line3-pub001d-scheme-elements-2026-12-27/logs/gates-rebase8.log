@@ -262,7 +262,7 @@ log state: 254 CRLF lines, 0 bare LF; the Z1 block is the last thing zfix.py set
 G12 note: every exit above comes from the process named. If a tally here differs from the booked block, the booked block is stale and gets re-booked rather than patched quietly.
 === G12 done 2026-12-28T08:03:54+03:30 ===
 === Z1 diffstat and bare-LF census on the staged tree (3 lines, rewritten in place) ===
-zdiffstat f42ec8ede..staged (merge-base with origin/main, tip f42ec8ede): 66 files changed, 5916 insertions(+), 88 deletions(-)
+zdiffstat f42ec8ede..staged (merge-base with origin/main, tip f42ec8ede): 66 files changed, 5949 insertions(+), 88 deletions(-)
 zbareLF: 66 working-copy paths read, 66 ok, 0 bare, 0 deleted before this pass; znote: these are the same numbers the register row, the matrix row and witness.md book
 === G13 the doc gates and the doc-reading tallies on the text this unit commits, 2026-12-28T08:09:10+03:30 ===
 head 2af7e0678 | origin/main f8b044d77 | merge-base f8b044d77 | working paths dirty against HEAD: none
@@ -820,3 +820,36 @@ posfix dry on this text: dry: 0 substitution(s)
 zfix measure: merge-base(origin/main, HEAD) = a6bc9a525 | origin/main tip = f42ec8ede -- main moved past the base this branch sits on ;; pass 1: measured files=0 ins=0 del=0 ok=0 bare=0 deleted=0
 F5j note: the two landings this block measures moved no document this row cites a figure to except the register, the tool README and one ai-action test whose merged copy this block runs, so the e2e, harness, tsx, migration and product legs keep their F5h carry on printed blob identities; the prose this booking adds after the fact moves line counts and diffstat digits only, which is the digit-only settle blocks G12, F5e, F5h and F5i restated for the eighteenth head.
 === F5j done 2026-12-28T23:23:55+03:30 ===
+=== F5k the nineteenth replay onto the settled base and the doc gates on the settled text, 2026-12-28T23:33:27+03:30 ===
+fetch origin --prune rc=0 | 
+head 7d6e652cc | origin/main f42ec8ede | merge-base f42ec8ede | working paths dirty against HEAD: none (this block appends as it runs) | the eighteenth head was 120fdccc7
+tree equality, refs read after the fetch: `HEAD^{tree}` 653fccc9a8023d05d01e2b2c19f6e4aedc459089 | `merge-tree --write-tree origin/main HEAD` rc=0 tree 653fccc9a8023d05d01e2b2c19f6e4aedc459089 | equal=True | merge-base f42ec8ede == origin/main tip f42ec8ede, `--is-ancestor` rc=0 (correction of F5j's head line, which paired `merge-base a6bc9a525 == origin/main a6bc9a525` taken at 22:34 with a merge-tree call made against the tip `f42ec8ede`)
+HEAD reflog window `ea6d391f4 rebase (finish): returning to refs/heads/line3/pub001d-schem` .. `f42ec8ede rebase (start): checkout origin/main`: 37 entries | 35 `rebase (pick)` | 0 `rebase (continue)` | 0 conflict-bearing subjects
+branch path set, re-taken: `git diff --name-only origin/main HEAD` = 66 paths | `rev-list --count origin/main..HEAD` = 36 commits | symmetric difference against the eighteenth head's own set (`a6bc9a525..120fdccc7`, 66 paths): 0 
+correction of F5j: its `branch path set: 123 paths against the new base` line ran `git diff --name-only 9f9a72938 origin/main` - the seventeenth head against main, so it counted #2893's and #2887's work as this branch's - and its `58 of them are inside this branch's set` line is that same comparison read back: a set built head-to-main contains main's moved paths by construction. #2895 moved 11 paths, 0 of them inside the 66 booked here: none
+none of #2895's paths feeds a leg booked to F5h's carry: its 11 paths intersect the input set of the five doc gates, the coverage check, the fence, the census and the audit at nothing; its paths are identity-activities-tab.mjs, identity-resources-pool.mjs, preview-e2e.mjs, identity-source.test.mjs, app.js, i18n.js, screens-core.js, screens-eng.js, source.js, CUBI_IDENTITY_DATA_BINDING_MAP_2026-12-23.md, test_identity_environment_routing.py
+register blob: main `d6e7c753c` -> eighteenth head `6f593f5d3` -> this head `7c5313543` | replay moved it=True
+matrix blob: main `4bd75530c` -> eighteenth head `4c1bc9562` -> this head `f2360ab61` | replay moved it=True
+aidt test blob: main `f646998a6` -> eighteenth head `f42058478` -> this head `f42058478` | replay moved it=False
+that identity is the whole of the carry argument: the nineteenth replay is a rebase of the same 34 commits onto #2895, so every leg whose inputs are these three documents plus the tool directory reads the same objects it read on 120fdccc7; the five doc gates are re-run below anyway because the prose booked in this round edits two of them
+docgate_exit=0 | 45 passed in 297.98s (0:04:57)
+cov_exit=0 | 5 passed in 18.21s
+rdn_pytest_exit=0 | 11 passed in 10.16s
+fence_exit=0 | 12 passed in 176.43s (0:02:56)
+aidt_exit=0 | 34 passed in 60.24s (0:01:00) (the path both lines share, on this head's copy)
+rdn_exit=0 | register 71 row headings, 71 distinct, max D-741, 0 duplicated, 0 malformed, 130 lead-in paragraphs, 0 glued, 70/71 headings separated, 1 flush (1 sheltered, 0 stale), dividers at 4623 | NOT RE-MEASURED: decision-row-lost-from-base
+rdn shape: divider lines [2734, 2889, 4623] | D-735 heading line [3156] | matrix cell line [142] (the settle keeps these where posfix books them)
+rdn_control_exit=0 |   decision-number-duplicate: bites (no two rows may book the same `### D-<n>` number) |   decision-heading-malformed: bites (a `### D` row heading must read `### D-<digits> ` plus a title) |   decision-row-lost-from-base: bites (every row the base ref carries must still be present here) |   rules-divider-shape: bites (one `---` divider above the rules heading, with a blank line kept above it) |   row-heading-blank: bites (a `### D-<n>` row heading is separated from what precedes it by a blank line) |   row-heading-
+census_exit=0 | census keyboard=136 ({"VERIFIED":91,"BLOCKED":21,"DOCUMENTED DIVERGENCE":24}) context=193 ({"VERIFIED":180,"BLOCKED":9,"DOCUMENTED DIVERGENCE":4}) search=52 ({"VERIFIED":44,"DOCUMENTED DIVERGENCE":8}) | census toolbar=139 ({"MATCH":84,"ENTERPRISE_SCOPE":6,"PARTIAL":28,"GAP":15,"DOCUMENTED_DIVERGENCE":5,"P6_DESKTOP_ONLY":1}) register=141 rows, line-5 verified=51 partial=1 zero-scenario=0
+runclaims_exit=0 | register 141 rows, 158 citations, 136 distinct runs, 21 rows cite no run, 0 cited runs absent from the map | 14 claims, 0 rows refusing | evidence 21 non-CI rows, 0 relocate, 3 resolve as written, 0 cite a directory, 18 phrase-only against a baseline of 18, 0 unresolvable, 0 ambiguous
+srccov_exit=0 | files 38 carriers 70 cites 153 anchored 96 unanchored 57 | baseline pinned 57 today 57 grown 0 shrunk 0 | GREEN: every anchored src citation resolves, and the unanchored class is exactly the pinned set
+audit_exit=0 | audited 1056 files, 0 findings: lf-needle-on-raw-read=0, bare-lf-split-on-raw-read=0, crlf-needle-on-read=0 | before exceptions: 1 findings, 1 suppressed by lf-needle-audit.exceptions
+verify_exit=1 | drifted cells: 64 across 15 rows; carried 64, refreshed 0 {"cubi_impl":7,"method":7,"precondition":7,"actual":14,"divergence":13,"evidence":13,"evidence_basis":3} | PROVENANCE_UNREACHABLE_COMMIT docs/qa/tools/v26-help-parity-audit/key-matrix-overrides.tsv names 8f8e0f22b in 15 cells and HEAD cannot reach it - the signature of a squash-merge, where the branch commit the cel (the inherited red, unchanged: #2895 moved no key-matrix cell and the unreachable commit is still `8f8e0f22b`)
+pending CI patch on this head: `git apply --check` rc=0 | workflow blob `9c6800575` (F5h printed `9c6800575`) | patch blob `316043bc7`
+D-741's instrument: rc=2 | usage: pr-merge-ref-drift.mjs --check --landed=<sha> --head=<sha> --base=<sha> [--merge-ref=<sha|ref>] [--repo=<dir>] [--json=<pat
+log state at this line: 849 CRLF, 0 bare LF (this block appends and flushes per line)
+posfix dry on this text: dry: 0 substitution(s)
+zfix measure after staging this block: merge-base(origin/main, HEAD) = f42ec8ede | origin/main tip = f42ec8ede ;; pass 1: measured files=66 ins=5945 del=88 ok=66 bare=0 deleted=0 ;; F5j printed files=0 here because its log lines were written but not staged; the fix pass after this block is the digit-only settle that restates the five booked sentences and the Z1 block to include F5k's own lines
+shortstat against origin/main f42ec8ede at this instant: 66 files changed, 5916 insertions(+), 88 deletions(-)
+F5k note: no leg booked to F5k by the register or the witness is a re-measurement of a product surface - the e2e, harness, tsx, migration and product legs keep their F5h carry on the printed blob identities above, and the legs this block re-runs are exactly the ones whose inputs this round's prose or main's three landings moved.
+=== F5k done 2026-12-28T23:47:35+03:30 ===
