@@ -44,7 +44,7 @@ const ACTION_RUNTIME_CONTRACT = "ai-action-runtime.v1";
    register (which is the only route on this environment that states a date something is due). */
 const PORTFOLIO_SELECTION_CONTRACT = "cubi-portfolio-selection.v1";
 const RISK_REGISTER_CONTRACT = "p6-risk-api.v1";
-/* The turn route's own stated limits (project_lifecycle_routes.py:11180-11335), kept
+/* The turn route's own stated limits (project_lifecycle_routes.py:11208-11335), kept
    here so the client trims to what the server accepts rather than sending a body the
    route answers 400 to. */
 const MAX_TURN_HISTORY = 12;
@@ -711,7 +711,12 @@ function buildPortfolioView({ rows, mapped, factsList, groups, risksRead, decisi
         value: String(rows.filter((r) => r.status === "active").length),
         tone: "neutral",
         series: null,
-        basisKey: "ent.kpiBasisRegister",
+        /* Past the cap this card counts projects the table will never print, because `rows` is the whole
+           register (source.js:659 passes allRows) while the fan-out ran over the slice. The number stays
+           register-scoped, so the claim attached to it has to say which register and how much of it was read.
+           Same comparison as the truncation flag above, carried on both card lines and pinned to three copies. */
+        basisKey: rows.length > MAX_REGISTER_ROWS ? "ent.kpiBasisRegisterTruncated" : "ent.kpiBasisRegister",
+        basisVars: rows.length > MAX_REGISTER_ROWS ? { register: rows.length, projects: mapped.length } : null,
       },
       {
         key: "risk",
@@ -1721,7 +1726,7 @@ function planModel(payload) {
   };
 }
 
-/* A proposal record, from the runtime's own serialisation (project_lifecycle_routes.py:11387 and
+/* A proposal record, from the runtime's own serialisation (project_lifecycle_routes.py:11415 and
    :11305, which are the same field list). Nothing is derived from it: `is_stale` and
    `requires_human_approval` are the runtime's answers, not a client's inference. */
 function proposalRecord(record) {
@@ -1749,7 +1754,7 @@ function proposalRows(payload) {
   return ((payload && payload.proposals) || []).map(proposalRecord).filter(Boolean);
 }
 
-/* The turn route's success shape is read from the route (project_lifecycle_routes.py:11331), not
+/* The turn route's success shape is read from the route (project_lifecycle_routes.py:11359), not
    measured on this preview, because the composed preview keeps the provider off and every turn
    answers 503. `kind` is one of answer|query|action_proposal|clarification and `code` the language
    engine's own reason (NO_MATCH, AMBIGUOUS, MISSING_PARAMETERS, INVALID_PARAMETER,
@@ -1821,7 +1826,7 @@ function buildAssistantSections({ contextRead, proposalsRead, planRead, turnRead
 
 /* The route caps its own request: an integer revision, a message of 1..6000 characters, at most
    twelve history entries of at most 4000 characters each and 12000 characters in all
-   (project_lifecycle_routes.py:11199-11232). Trimming to those limits here keeps a long working
+   (project_lifecycle_routes.py:11227-11232). Trimming to those limits here keeps a long working
    session asking the route something it accepts, and drops from the oldest end so what stays is
    what the visitor last saw. */
 function turnHistory() {

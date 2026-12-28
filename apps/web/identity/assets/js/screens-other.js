@@ -40,7 +40,7 @@ export function renderEnterprise(state) {
     const tone = k.tone === "bad" ? "kpi__delta--bad" : k.tone === "good" ? "kpi__delta--good" : "";
     const shown = k.value == null ? "—" : k.amount ? amountCell(L, Number(k.value), currency) : tr(L, k.value);
     const delta = k.delta ? `<div class="kpi__delta ${tone}">${icon(k.tone === "bad" ? "alert" : "check", "icon-xs")}${esc(tr(L, k.delta))}</div>` : "";
-    return `<div class="card kpi" title="${esc(t(L, k.basisKey))}">
+    return `<div class="card kpi" title="${esc(t(L, k.basisKey, k.basisVars))}">
       <div class="kpi__label">${esc(tr(L, k.label))}</div>
       <div class="kpi__value">${esc(shown)}</div>
       ${delta}
