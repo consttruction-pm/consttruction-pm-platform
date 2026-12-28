@@ -669,3 +669,29 @@ posfix dry on this text: dry: 0 substitution(s)
 zfix measure: merge-base(origin/main, HEAD) = fe23e4fff | origin/main tip = fe23e4fff ;; pass 1: measured files=66 ins=5725 del=88 ok=66 bare=0 deleted=0
 F5g note: this block adds log lines and nothing else, so the digits the row books after it are a digit-only settle of the same prose - the rule block G12 booked for the eleventh head and block F5f restated for the sixteenth.
 === F5g done 2026-12-28T20:31:59+03:30 ===
+=== F5h the pending CI patch this row now cites, on head f9dc1dbe9, 2026-12-28T20:59:29+03:30 ===
+head f9dc1dbe9 | origin/main fe23e4fff | merge-base fe23e4fff | working paths dirty against HEAD: none
+patch committed on this head: rc=0 blob `316043bc79ee` | blob bytes=3525, sha256 8270458f5859 | CRLF lines=0, bare LF=59
+same path in this working copy: 3584 bytes, sha256 5b202e3a19f4 | CR count=59, LF count=59 (the blob is LF-only, so the difference is one CR per line)
+README lines that book the patch: [193, 197] | `line5-key-matrix-repro.pending-2026-12-28.patch` (3,525 bytes, sha256 `8270458f5859…`, `git apply --check` clean on ;; Applying it is one owner action: `git apply docs/qa/tools/v26-help-parity-audit/line5-key-matrix-repro.pending-2026-12-28.patch`.
+README says 3,525 bytes and sha256 8270458f5859…; this block measures blob bytes=3525 and sha256 8270458f5859… | agree=True
+F5h `git apply --check docs/qa/tools/v26-help-parity-audit/line5-key-matrix-repro.pending-2026-12-28.patch`: rc=0 | no output
+what it would change: .github/workflows/line5-key-matrix-repro.yml |   34 ++++++++++++++++++++++++-- ;; 1 file changed, 32 insertions(+), 2 deletions(-)
+the workflow as committed: fetch-depth present=False, --verify present=False | blob 9c6800575b | so the patch adds steps that are not in the file this PR ships
+is the patch path one of this PR's 66 changed files: False
+docgate_exit=0 | 45 passed in 1116.69s (0:18:36)
+cov_exit=0 | 5 passed in 39.42s
+rdn_pytest_exit=0 | 11 passed in 38.83s
+fence_exit=0 | 12 passed in 383.10s (0:06:23)
+rdn_exit=0 | register 71 row headings, 71 distinct, max D-741, 0 duplicated, 0 malformed, 124 lead-in paragraphs, 0 glued, 70/71 headings separated, 1 flush (1 sheltered, 0 stale), dividers at 4550 | NOT RE-MEASURED: decision-row-lost-from-base
+rdn_control_exit=0 |   decision-number-duplicate: bites (no two rows may book the same `### D-<n>` number) |   decision-heading-malformed: bites (a `### D` row heading must read `### D-<digits> ` plus a title) |   decision-row-lost-from-base: bites (every row the base ref carries must still be present here) |   rules-divider-shape: bites (one `---` divider above the rules heading, with a blank line kept above it) |   row-heading-blank: bites (a `### D-<n>` row heading is separated from what precedes it by a blank line) |   row-heading-
+census_exit=0 | census keyboard=136 ({"VERIFIED":91,"BLOCKED":21,"DOCUMENTED DIVERGENCE":24}) context=193 ({"VERIFIED":180,"BLOCKED":9,"DOCUMENTED DIVERGENCE":4}) search=52 ({"VERIFIED":44,"DOCUMENTED DIVERGENCE":8}) | census toolbar=139 ({"MATCH":84,"ENTERPRISE_SCOPE":6,"PARTIAL":28,"GAP":15,"DOCUMENTED_DIVERGENCE":5,"P6_DESKTOP_ONLY":1}) register=141 rows, line-5 verified=51 partial=1 zero-scenario=0
+runclaims_exit=0 | register 141 rows, 158 citations, 136 distinct runs, 21 rows cite no run, 0 cited runs absent from the map | 14 claims, 0 rows refusing | evidence 21 non-CI rows, 0 relocate, 3 resolve as written, 0 cite a directory, 18 phrase-only against a baseline of 18, 0 unresolvable, 0 ambiguous
+srccov_exit=0 | files 38 carriers 70 cites 153 anchored 96 unanchored 57 | baseline pinned 57 today 57 grown 0 shrunk 0 | GREEN: every anchored src citation resolves, and the unanchored class is exactly the pinned set
+audit_exit=0 | audited 1047 files, 0 findings: lf-needle-on-raw-read=0, bare-lf-split-on-raw-read=0, crlf-needle-on-read=0 | before exceptions: 1 findings, 1 suppressed by lf-needle-audit.exceptions
+tree equality on head f9dc1dbe9: `rev-parse HEAD^{tree}` 0bc18e2c2c3557717d85cb02ed10b19514089bbc | `merge-tree --write-tree origin/main HEAD` rc=0 tree 416d852073b253f000212a844bc25e20688c67e2 | equal=False | merge-base fe23e4fff == origin/main fe23e4fff, `--is-ancestor` rc=1
+log state before this block: 671 CRLF lines, 0 bare LF
+posfix dry on this text: dry: 0 substitution(s)
+zfix measure: merge-base(origin/main, HEAD) = fe23e4fff | origin/main tip = cdd1f4806 -- main moved past the base this branch sits on ;; pass 1: measured files=66 ins=5757 del=88 ok=68 bare=0 deleted=0
+F5h note: this block adds log lines and nothing else, so the digits the row books after it are a digit-only settle of the prose committed on f9dc1dbe9 - the rule block G12 booked for the eleventh head and blocks F5e, F5f and F5g restated for the sixteenth; the patch stays unapplied because the scope that would push it is not this host's, which is KEY-CARRY-01's owner action, not this settle's.
+=== F5h done 2026-12-28T21:34:45+03:30 ===
