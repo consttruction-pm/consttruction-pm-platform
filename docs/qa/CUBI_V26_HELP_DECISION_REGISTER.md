@@ -3482,6 +3482,7 @@ that row records all seven as passing and books only the census for the next uni
 sentence about "seven files read sources without normalising" that exists in no row. The counts
 here are the structural ones, which is the same kind of correction HS-031's landing paragraph had
 to make.
+
 **Landing.** Squash-merged into `main` as **7634bb083f32** (PR **#2880**, head `d7aaabe9e4f2`),
 single parent `a405608dd500` = main's tip at merge time, `5 files changed, 790 insertions(+)` and
 no deletions. The rollup that authorised it was 9 green (`test (3.11)`, `(3.12)`, `(3.13)`, four
@@ -3512,6 +3513,130 @@ detached at the landing, and this booking leaves the register at 3527 CRLF lines
 bare LF, row D-738 spanning 3398..3515 (the `Landing.` paragraph at
 3485..3514), the divider at 3516 with its blank line kept above, widest
 body line 99, 67 headings / 67 distinct / max D-738.
+### D-739 — HS-033: a flat wait is not a condition and a missing dependency is not a verdict, so
+the two recorded e2e conditions name what they measured
+
+**Why this row exists.** D-737's row ended by listing what it left open, and one entry on that list
+is this line's own instrument: the two directory-only e2e reds
+(`docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md:3368`), alongside a RAM wrapper this line's queue
+carried as red. None of the three is what its red said. `node --test e2e/witness-teardown.test.mjs`
+at `f8b044d77` gave 14 tests / 13 pass / 1 fail in 1,307 ms, the leg failing with `actual:
+'removed'`; `node --test e2e/witness-control.test.mjs` gave no verdict at all, because an
+`ERR_MODULE_NOT_FOUND` at import time kills every leg in a file before one of them runs. The third
+was never red: the RAM wrapper is 3/3 green in 472.7 s here, and the earlier failure was my own 120
+s wrapper budget cutting a leg that was still measuring - a fact about the harness that ran it, not
+about the instrument. Both files are real CI legs: `apps/web/package.json:17` runs `node --test`
+over `e2e/witness-control.test.mjs` and `e2e/witness-teardown.test.mjs`, and
+`.github/workflows/web.yml` sets `working-directory: apps/web` (:24) and runs `npm install` (:37)
+before `npm test` (:43).
+
+**The teardown leg was a readiness race, measured in both directions.** It spawns a child that
+opens one file inside an aged profile, waits a flat 1,200 ms, then calls `removeTempProfile` and
+requires the reason to start with `held_` on win32 - a duration standing in for a condition.
+`D:/Temp/row103/measure-holder-readiness.mjs` keeps the same fixture, the same holder body and the
+same product module read from the real checkout, and times the child's own sentinel written after
+`openSync` returns. Cold: the open became visible 1,232-1,820 ms after spawn across 5 trials, so
+the wait expired before the handle existed and 5 of 5 same-shape trials answered `removed` - the
+leg asserting the Windows rename-veto branch against nothing. Warm, re-measured here
+(`readiness-warm.log`): 590-1,154 ms, and 1 of 5 same-shape trials still answered `removed`, while
+all 5 marker-awaited trials answered `held_EPERM` and `removed` again once the holder died. 6 of
+the 10 shipped-shape trials lost the hold, which is the intermittency itself: red on a contended
+runner, green here for the wrong reason.
+
+**The repair, and the control that shows it still bites.**
+`apps/web/e2e/witness-teardown.test.mjs:113` now spawns a holder that writes
+`cubi-witness-holder-<name>.ready` *after* its open returns, polls for that marker up to a named
+`READY_BUDGET_MS = 20_000` (:132), and refuses with `the holder never reported its open within
+20000 ms, so nothing was holding the profile` (:138) - so a host where the hold never forms goes
+red out loud instead of passing silently. `t.after` kills the child and removes the marker before
+the profile is disposed. Measured after the change: 14 tests / 14 pass / 0 fail in 7,311.9 ms, the
+repaired leg itself 561.7 ms, and the same file re-run over the final tree scored 14 tests / 14
+pass / 0 fail in 11,983.1 ms - this host's spread, not the leg's. Non-vacuity:
+`control-teardown-mutation.py` copies the shipped file to scratch and plants a holder that writes
+the marker but opens a file *beside* the profile, so the wait is satisfied and nothing holds the
+tree - mutant exit 1 (14 tests, 10 pass, 4 fail) with that leg red on its own words (`a held
+profile must not be counted as reclaimed on Windows`, `actual: 'already_absent'`) and the clean
+copy green on the same leg. Disclosed rather than hidden: two static legs are red in *both* scratch
+copies because they resolve `vercel-preview-workspace.mjs` and the report contract relative to the
+test file, so only the holder leg's verdict is comparable between a scratch copy and the checkout.
+
+**The second condition: a declared dependency this checkout does not resolve.**
+`apps/web/e2e/witness-scan.mjs` imported `typescript` at module scope while neither the repository
+root nor `apps/web` resolves a `node_modules` here, so the import threw at load and thirteen legs
+that need no parser were reported inside one red file. The module now resolves the parser lazily
+(`createRequire(import.meta.url)` at :26 behind `parser()` at :47) and exports
+`TYPESCRIPT_UNAVAILABLE` (:36), its reason and `typescriptAvailable()`;
+`witness-control.test.mjs:42` binds that reason to `{ skip: ... }` on exactly the five legs that
+walk the driver's AST (:128, :160, :174, :184, :192). Measured: 18 tests / 13 pass / 0 fail / 5
+skipped in 1,567.7 ms, and over the final tree the same split (13 pass / 0 fail / 5 skipped) in
+947.9 ms, the runner printing the reason 5 times (`# typescript-unavailable: apps/web declares
+"typescript": "^5.0.0" and this checkout resolves no node_modules, so e2e/witness-scan.mjs has no
+parser to walk the driver with...`), and a direct call to `scanScenarioBodies` or
+`resolveIdentifierKeys` throwing `code=typescript-unavailable` while `typescriptAvailable()` is
+`false`. A skip is a named condition with a subject; the 13 legs that need no parser still have to
+run, and all 18 run on CI, because that runner installs the dependency.
+
+**What repairing the booking turned up, and the gate's fifth claim.** Checking the separator style
+found D-738's `**Landing.**` paragraph glued to the last wrapped line of the paragraph above it: a
+script inserted it at the divider boundary, and a check that no *double* blank appeared cannot see
+a *missing* one, so markdown renders the lead-in as a continuation. `scan-leadins.py` scored the
+whole file rather than the one case - 91 lines open with a bold lead-in and exactly 1 of them glued
+- and `measure-leadins.py` then showed the gate's first bound was too narrow to police most of the
+file: 77 of the 91 fit inside 60 characters and the widest label is 91 characters (line 1385), so
+`LEAD_IN` allows 100. One blank line was inserted (+1/-0) and `paragraph-lead-in-blank` became the
+fifth claim of `register-decision-numbers.mjs` (+33/-1), its plant deleting the blank above the
+first real lead-in. Against main as it stands the claim bites on the shipped file: `91 lead-in
+paragraphs, 1 glued`, `GLUED line 3485: **Landing.** Squash-merged into`, `5 claims, 1 refusing`,
+exit 1. On the branch, after the repair and this row: `--check --base=f8b044d77` -> `68
+row headings, 68 distinct, max D-739, 0 duplicated, 0 malformed, 99 lead-in
+paragraphs, 0 glued, dividers at 3641 / base f8b044d77: 67 headings, 0 lost here / 5
+claims, 0 refusing`, exit 0, and `--control` -> 5 plants, 0 not biting, the unmutated copy refusing
+0 ways, exit 0. The repair alone moved the file from 3,527 to 3,528 CRLF lines and the divider from
+3,516 to 3,517.
+
+**The RAM item, and what running it costs.** No logic changed in
+`apps/web/e2e/ram-instrument.test.mjs` (+12/-0): a header paragraph now names the measured budget
+so a slow host is not mistaken for a hung leg - 472,736.4 ms total, its three legs printing
+198,932.9 ms for the comparison-block proof, 271,874.2 ms for the shell-side controls and both
+single-guard mutants and 69.2 ms for the disclosure scan - with `assertions=17 pass=15 fail=0
+skip=2` (the two skips are the Windows-only host-read pair, because this wrapper asks the
+instrument for no host read), `RAM_CONTROLS verdict=PASS` and `DISCLOSURE_QUOTES quoted=18
+missing=0 control=planted_mismatch_detected(1) logs=27`. Writing that header caught a false
+sentence: the first draft claimed the run plants three control scripts under the bundle's `logs/`
+and leaves them untracked in the checkout. Measured, the wrapper's scratch is
+`mkdtempSync(os.tmpdir(), "cubi-ram-ci-")` (:43, never removed) and the instrument's replays go
+under its own `ram-instr-*` (`tools/ram-instrument.test.mjs:37`, which a completed run removes at
+:342); the leftover `ram-instr-D2T2X1` from the run this line cut short holds eleven of them, the
+twelfth name in the source (`free-fn.sh`) being behind the host-read branch that skipped, so
+nothing lands in the repository and `git status` stays clean while the 473 s runs.
+
+**What Help says.** Measured over `docs/reference/help/engineering-v26/pages.txt` (43,089 lines),
+on word boundaries: `race` 0, `races` 0, `readiness` 0, `precondition` 0, `teardown` 0, `flaky` 0,
+`node_modules` 0, `typescript` 0, `vacuous` 0, `vacuity` 0. The 4 `timeout` hits are a "Read
+Timeout" field in an integration dialog (:30611, :30632, :30642, :30682); the 3 `skip` hits and 1
+`skipped` hit are timesheet, period-store and paste prose (:15268, :24171, :35825, :1910); the 3
+`environment` hits are identity-domain prose (:24608, :24648, :38470). `budget` occurs 157 times
+and every one is financial or planning - 0 lines put `budget` within 20 characters of `test`,
+`leg`, `suite` or `probe`. Nothing in Help says what an instrument may assume about the host it
+runs on, or how it must report a dependency it does not have, so rule 3 at the top of this file
+governs: say the Help is silent, name the inference, continue.
+
+**The inference, and what this row does not touch.** A witness may not substitute a duration for
+the condition it is waiting on: it waits for the effect to become observable, under a budget it
+names, and refuses out loud if the effect never appears. A leg whose dependency is absent names the
+missing dependency as a condition rather than reporting a red file that contains no measurement,
+and the legs that do not need it keep running. This row edits no workflow, installs no dependency,
+adds no `.npmrc`, does not touch `core.autocrlf` or `.gitattributes`, and rewrites no other line's
+instrument - the five `.mjs` files it edits are this line's own harness and gate, and the register
+edit is one blank line plus this row. Gates over the branch: the line-regime fence `1045 files, 0
+findings ... 3 claims, 0 refusing`, exit 0 with 1 finding suppressed by the named exception (3 m
+39.8 s at the base, exit 0 again on the final tree), `py -I -m pytest
+tests/test_register_decision_numbers.py tests/test_line_regime_needles_v26.py -q` -> `20 passed in
+139.04 s` at `f8b044d77` and `20 passed in 172.25 s` over this head, exit 0, and the register gate
+above - and the gate runs again once this row exists, because its own output is the row's subject:
+the file then stands at 3,652 CRLF lines with 0 bare LF, row D-739 spanning 3516..3640,
+the divider at 3641 with its blank kept above, widest body line 99, 68
+headings / 68 distinct / max D-739, 99 lead-in paragraphs and 0 glued.
 
 ---
 
