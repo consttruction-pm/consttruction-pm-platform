@@ -697,8 +697,10 @@ deployable contract whose *last* mile is a flag and a provider, not a missing HT
     route (`http/project_lifecycle_routes.py:11013`) and no activity-usage route at all, so both sentences now say
     that these are reads of their own which this tab spends none of — a statement about the tab, verifiable against
     its own four-address census, instead of a statement about a runtime this unit did not probe.
-    The reads, measured on the served composition at `371ce8b8d` against the preview's own register
-    (`CUBI-REF-001`, logged in `apps/web/e2e/artifacts/identity-activities-tab.json`): `GET …/p6/activities` answers
+    The reads, measured on the served composition at the head this unit's code carries, `96f55059d` (the leg
+    stamps its own `gitHead` and `testedCodeSha` with it), against the preview's register — every figure in this
+    paragraph is read off `apps/web/e2e/artifacts/identity-activities-tab.json`, not transcribed from a screen:
+    `GET …/p6/activities` answers
     200 with **180** rows under `p6-activity-master-api.v1`, naming twenty-five members per row; `GET …/p6/wbs` 200
     with **129** nodes under `p6-wbs-master-api.v1`; `GET …/p6/relationships` 200 with **238** edges whose members
     are exactly `lag_unit, lag_value, predecessor_id, record_revision, relationship_id, relationship_type,
@@ -715,8 +717,8 @@ deployable contract whose *last* mile is a flag and a provider, not a missing HT
     the relationship read answered *and* its contract is the one the fold was written for (`:2924-2925`); an end the
     schedule did not answer is named beside its id and counted (`linksWithoutActivity`, 0) rather than dropped. The
     answer's optional fields are census-counted over twelve names (`ACTIVITY_CARRIED_FIELDS` at `:2800-2802`):
-    `name`, `status_code`, `duration_unit`, `actual_start`, `actual_finish`, `wbs_id` and `original_duration` carry
-    on 180/138/136/180/180/180 rows respectively, and `short_name`, `cost_account_id`, `primary_resource_id`,
+    `name`, `status_code`, `duration_unit`, `wbs_id` and `original_duration` carry on 180 rows each, `actual_start`
+    on 138 and `actual_finish` on 136, while `short_name`, `cost_account_id`, `primary_resource_id`,
     `suspend_date`, `resume_date` carry on **none**, so the screen prints "not carried" rather than a dash a reader
     could mistake for a zero. `dataDate` is published `null` because the activity envelope sends no `data_date`.
     Four frames state four answers (`:3007-3023`): `activities`, `wbs` and `logic` are ready on what arrived, and
@@ -740,7 +742,10 @@ deployable contract whose *last* mile is a flag and a provider, not a missing HT
     served the 200 network the runtime really answers, 80/2 when the copy corrections invalidated two assertions of
     its own, and 82/82 at the head this item describes;
     `tests/test_identity_environment_routing.py` at 39 passed / 1 failed before the served-network pin landed and
-    40 after, twice more red on the copy corrections and 40 again at the head this item describes; and the booted
+    40 after, twice more red on the copy corrections, and 41 at the head this item describes — the extra case being
+    the pin on this leg's own shape, `test_served_activities_witness_reads_the_routes_and_frames_it_claims`, which
+    fails if the witness stops reading the four routes, stops naming the head it read them at, or starts trusting a
+    `dataset` camel-case the screen never paints; and the booted
     leg `apps/web/e2e/identity-activities-tab.mjs` — **99/99 checks over 14 scenarios**, after an aborted first run
     on a worktree with no built `dist` and three measured reds on the way (63/71 `activities-leg-2.log`, 84/88
     `activities-leg-3.log`, 91/97 `activities-leg-4.log`). Every one of those reds was the harness measuring the
@@ -755,7 +760,8 @@ deployable contract whose *last* mile is a flag and a provider, not a missing HT
     `tests/test_identity_environment_routing.py:1451` and two in `identity-source.test.mjs:2373`/`:2376`, all
     re-pointed. In `apps/web/identity-source.test.mjs`: `1972→1976`, `2099→2103`, `2246→2250`, `2300→2304`,
     `2360→2364`, `2511→2515`, and item 21's own block `2613-2862→2617-2869`, whose lower edge moves by seven rather
-    than four because this unit extended a case inside it. `preview-e2e.mjs` grew two lines: the six cites this map
+    than four because this unit extended a case inside it. `preview-e2e.mjs` grew one line net at this head — eleven
+    lines added, ten removed, every hunk inside `runIdentityEnterpriseJourney` at `:2282-2321` — so the six cites this map
     carries inside it move by one (`:5084→5085`, `:5384-5411→5385-5412`, `:4740→4741`, `:5057…5084`, `:6769→6770`,
     `:6736→6737`), as do the seven target numbers item 21 recorded in its own coordinate paragraph and the one cite
     at `source.js:2762` (`:6265→6266`), and all are re-pointed here. A census of every `preview-e2e.mjs:NN` in the
@@ -763,7 +769,17 @@ deployable contract whose *last* mile is a flag and a provider, not a missing HT
     were already false at the head this branch was cut from. The 60 are counted rather than silently rewritten: 30
     in `docs/workspace` evidence and transcripts, which record the head they were written at, 11 in other legs' own
     harness comments, 4 in `docs/audit`, 3 in `docs/deploy`, 3 in `docs/qa`, 2 in `docs/governance`, and the 6 above
-    that this map owns. `source.js` and `screens-core.js` needed no re-point at all (40 and 11 cites, 39 and 11
+    that this map owns. Read again at this head, after the re-point and the rebase onto `fe23e4fff`, the census of the
+    same 185 cites leaves 181 pointing at a line that exists and carries content and 4 that do not. (At this head the
+    driver's two sides are the same commit, so that run measures the coordinates, not the content: the content
+    comparison is the 119/60/6 split just described.) Of the four, one is
+    `apps/web/e2e/admin-currencies-rail-v26.mjs:224` → `preview-e2e.mjs:2190`, a blank line at the cut base, at
+    `fe23e4fff` and here, so it was false before this unit and stays this line's finding to report rather than fix.
+    The other three are the `sc26-blind-cite-anchoring-2026-12-14` outputs → `:9062`, three of the counted 60: that
+    line held the `// Typed calculation options` comment at the cut base and sits at `:9063` now, which is what
+    `drift.py` reported as a move and this unit deliberately leaves unrewritten in evidence that names its own head.
+    Two of the six stale at the cut base (`:4977`, `:8715`) carry content again at this head — main advanced between
+    them, not this unit. `source.js` and `screens-core.js` needed no re-point at all (40 and 11 cites, 39 and 11
     true); the single stale statement into `source.js` was `:578` itself, and it is stale because its *content*
     changed here — the line item 21 quoted as `{ engineering: ["resources"] }` now also names `activities` — which is
     why item 21's sentence is left standing as what that unit shipped and the correction is made here rather than
