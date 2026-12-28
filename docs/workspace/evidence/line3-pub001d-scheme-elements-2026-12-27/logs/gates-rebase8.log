@@ -262,7 +262,7 @@ log state: 254 CRLF lines, 0 bare LF; the Z1 block is the last thing zfix.py set
 G12 note: every exit above comes from the process named. If a tally here differs from the booked block, the booked block is stale and gets re-booked rather than patched quietly.
 === G12 done 2026-12-28T08:03:54+03:30 ===
 === Z1 diffstat and bare-LF census on the staged tree (3 lines, rewritten in place) ===
-zdiffstat fe23e4fff..staged (merge-base with origin/main, tip fe23e4fff): 66 files changed, 5751 insertions(+), 88 deletions(-)
+zdiffstat f42ec8ede..staged (merge-base with origin/main, tip f42ec8ede): 66 files changed, 5916 insertions(+), 88 deletions(-)
 zbareLF: 66 working-copy paths read, 66 ok, 0 bare, 0 deleted before this pass; znote: these are the same numbers the register row, the matrix row and witness.md book
 === G13 the doc gates and the doc-reading tallies on the text this unit commits, 2026-12-28T08:09:10+03:30 ===
 head 2af7e0678 | origin/main f8b044d77 | merge-base f8b044d77 | working paths dirty against HEAD: none

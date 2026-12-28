@@ -425,9 +425,9 @@ and `git merge-tree --write-tree origin/main HEAD` return `1d510568069699f2f5ca9
 `15d753520`, and `git merge-base --is-ancestor origin/main HEAD` returns 0 because `merge-base(origin/main, HEAD)` is
 main's tip `fe23e4fff` - so the squash has no third tree to produce, and the read-back after the merge checks the 66
 blobs against whatever commit the squash produces rather than trusting a verdict line - which is why block F5g
-re-takes the two prints on `c923a875c`, the head its own batch ran on, and the read-back names the landed tree. Every changed file is CRLF-clean: the bare-LF census over the 66 files in `git diff --name-only fe23e4fff`
-returns 66 ok, 0 bare, on the head that lands with this pack staged, against `origin/main` `fe23e4fff`,
-+5,751/−88. The five doc-gate files and every node audit are re-passed on this text in block G11, where
+re-takes the two prints on `c923a875c`, the head its own batch ran on, and the read-back names the landed tree. Main then moved three times inside this settle - **#2893** (`cdd1f4806`) landed while block F5h ran, **#2887** (`a6bc9a525`, 58 paths) while block F5i ran and **#2895** (`f42ec8ede`, 11 identity paths) while block F5j ran - which is why those three blocks print `equal=False` with `--is-ancestor` rc=1 for their own heads rather than the equality above. Blocks S16, F5j and F5k book the seventeenth, eighteenth and nineteenth replays at 33, 34 and 35 `rebase (pick)` entries with 0 `rebase (continue)` and 0 conflict-bearing subjects, this branch's set steady at 66 paths, main's `D-741` row byte-identical across all three at 14,712 characters, and the single overlapping path `tests/test_ai_action_decision_tools.py` rebuilt on main's copy with this branch's step-74 tail on top. The read-back is no longer only a blob comparison: `refs/pull/2872/merge` is fetched and its tree printed before the squash button, and main's `pr-merge-ref-drift.mjs --check` is run against the landed commit after it, with the cut point rather than the declared PR base, because D-741 measures that the merge ref prints nothing once the squash is in. Every changed file is CRLF-clean: the bare-LF census over the 66 files in `git diff --name-only f42ec8ede`
+returns 66 ok, 0 bare, on the head that lands with this pack staged, against `origin/main` `f42ec8ede`,
++5,916/−88. The five doc-gate files and every node audit are re-passed on this text in block G11, where
 `tests/test_help_coverage_matrix_check.py` measures 5 passed again in 10.59 s against the 5 passed in 17.28 s
 that the eighth head's own leg recorded (block N), because this booking
 touches a register row the coverage matrix reads. Browser legs are recorded as blocked on this host
@@ -505,7 +505,15 @@ differed and the diffstat that move made untrue, and F5c the legs that read this
 with its audit leg mis-invoked through `node` and re-read correctly in F5g, which also prints why neither provenance leg
 reaches CI on this PR and what the tree equality says about a squash of this head - and F5g that correction block itself,
 with F5h the identity of that tracked CI patch and the `git apply --check` rc printed on the head that carries
-these bookings,
+these bookings, S16 and F5i the seventeenth replay onto `cdd1f4806` with the legs re-read on it and the two
+prints that block made wrongly (its `[]` register-heading line and its `62 paths for #2893` label, which counts
+two landings), F5j the eighteenth replay onto `a6bc9a525` at 34 picks with 0 `rebase (continue)` plus the
+four-way blob triple of the one path both sides moved - and the three lines of that block that are kept as
+mis-invoked rather than quoted: its head line pairs a 22:34 snapshot of `origin/main` with a `merge-tree` call
+made an hour later against `f42ec8ede`, and its `123 paths` / `57` / `58 inside` lines diff the seventeenth
+head against main instead of main against the head, and F5k the nineteenth replay onto `f42ec8ede` with the
+path-set leg re-taken four ways, the blob identities that license carrying the non-doc legs, and the five doc
+gates and `--verify` re-read on the settled head,
 with Z0/Z0b the
 diffstat and the tree-hash argument that the rebase moved no content and Z1 the diffstat this pack books once the
 prose settles; blocks G2 and G3 of `gates-rebase7.log` have no counterpart here because G11 is the settled-text
