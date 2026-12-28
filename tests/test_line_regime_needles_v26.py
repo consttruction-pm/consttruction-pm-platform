@@ -15,7 +15,8 @@ legs here rather than prose:
   `tests/test_matrix_row_shape.py:97`, `tests/test_register_decision_numbers.py:59` and
   `tests/test_key_matrix_chord_guard.py:197` and `:358` - which asks the host and therefore stops depending on it,
   and 1 was a membership needle whose only newline starts the needle
-  (`tests/test_key_matrix_print_family.py:153`), which CRLF cannot break because the CR sits before the LF. A fence
+  (`tests/test_key_matrix_print_family.py:153`, which line 5's #2878 moved to :171 on main), so CRLF cannot
+  break because the CR sits before the LF. A fence
   that refuses those is over-claiming, so `is_regime_probe` and `demands_a_line_end` clear them, and the probe leg
   and the boundary leg plant the pinned forms to prove they still bite.
 * the taint list was incomplete on the day it shipped. `read_bytes().decode()` is not the only regime-preserving
@@ -178,7 +179,7 @@ def test_an_explicit_newline_read_is_a_taint_source(tmp_path):
 def test_only_a_needle_that_pins_a_line_boundary_is_h1(tmp_path):
     """Both sides of the membership rule, so the refinement is proved and not just asserted.
 
-    `tests/test_key_matrix_print_family.py:153` writes `f"\\n{rid}\\t" not in carried` against a `newline=""`
+    `tests/test_key_matrix_print_family.py:153` (:171 on main after #2878) writes `f"\\n{rid}\\t" not in carried` against a `newline=""`
     read. CRLF puts the CR *before* that LF, so the needle matches on this host exactly as it does on Linux: the
     verdict does not move, and a fence that refused it would be refusing a shape the tree uses on purpose. The
     twin plant pins a character before its newline, which CRLF does break, and must still be caught.
