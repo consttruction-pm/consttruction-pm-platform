@@ -3503,8 +3503,8 @@ files, that fence test or this register are booked from blocks G11, D11, S8, S8b
 block E, block G8 or block G10, and re-read rather than carried on the twelfth head in block F1. **#2875** edits the body of `D-736`
 rather than a boundary, **#2850** files its row far above this one and **#2876** and **#2877** work below
 `D-736`, so what moved was the numbers a reader cites rather than the merge. The heading census on this head is
-69 `### D-` entries with 0 duplicates — `D-734` at `:3073`, this row at `:3156`, `D-736` at `:3581`, `D-737` at
-`:3706`, `D-738` at `:3823`, `D-739` at `:3941` — and that census is the instrument reading the file rather than a
+69 `### D-` entries with 0 duplicates — `D-734` at `:3073`, this row at `:3156`, `D-736` at `:3588`, `D-737` at
+`:3713`, `D-738` at `:3830`, `D-739` at `:3948` — and that census is the instrument reading the file rather than a
 hand count: block F1 runs `register-decision-numbers.mjs --check` on the twelfth head at 69 row headings, 69
 distinct, max D-739, 0 duplicated, 0 malformed, and `--control` makes all four plants bite. Block M measured that on the
 eighth head, whose register blob block S6 proves byte-identical to the ninth's; block G11 reads this file again
@@ -3544,9 +3544,16 @@ step 73 by position rather than the tail — the sweep is re-run with `--exclude
 first grep returned that file's own `.pyc` beside it — since `_STEP_VERSION = 73` at
 `tests/integration/test_postgres_mcp_project_selection_live.py:45` is used as
 `[_STEP_VERSION - 1] == _STEP_NAME` at `:166`, which is why its Postgres leg stayed green on the pushed
-head. Measured with this pack staged, the PR diff is 66 files, +5,218/−88 against
-`origin/main` `f8b044d77`, and the bare-LF census over those 66 working-copy files reads 66 ok,
-0 bare. `logs/gates-rebase5.log` holds the same batch on the sixth head, `logs/gates-rebase3.log` the one on
+head. Measured with this pack staged, the PR diff is 66 files, +5,225/−88 against
+`origin/main` `998a6efe1`, and the bare-LF census over those 66 working-copy files reads 66 ok,
+0 bare. The SHA that clause carried
+until this sentence was written was stale in a way no measurement had surfaced: it read `f8b044d77`, the base the
+tenth replay landed onto, while the counts beside it had been settled against the twelfth. Nothing in the row said so
+because the settle rewrote the numbers and left the base to be re-typed, and two prints in this pack that do name it
+disagreed with the clause rather than with each other - block S10's head line reads `twelfth head e674afa9c on base
+998a6efe1` and block F1's reads `origin/main 998a6efe1 | merge-base 998a6efe1`. The clause now carries the base the
+diff was measured against and the settle owns it next to the counts, so a thirteenth replay moves it rather than
+leaving it behind. `logs/gates-rebase5.log` holds the same batch on the sixth head, `logs/gates-rebase3.log` the one on
 `b2b8b11b6` and `logs/gates-rebase2.log`
 the one on `50d8bfb45` — whose first pass printed nothing for the python legs because it invoked
 `python` where this host's Git Bash PATH carries `py`, and whose re-pass produced them, recorded

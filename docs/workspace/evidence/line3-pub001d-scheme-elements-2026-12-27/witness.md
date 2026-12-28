@@ -375,7 +375,7 @@ behind by step 74: the one file a crude `grep` flags, `tests/integration/test_po
 pins step 73 by position, since `_STEP_VERSION = 73` at `:45` is indexed as `_STEP_VERSION - 1` at `:166`, rather than the tail, which is why its Postgres leg was green on the pushed head.
 Every changed file is CRLF-clean: the bare-LF census over the 66 files in `git diff --name-only origin/main`
 returns 66 ok, 0 bare, on the head that lands with this pack staged, against `origin/main` `998a6efe1`,
-+5,218/−88. The five doc-gate files and every node audit are re-passed on this text in block G11, where
++5,225/−88. The five doc-gate files and every node audit are re-passed on this text in block G11, where
 `tests/test_help_coverage_matrix_check.py` measures 5 passed again in 10.59 s against the 5 passed in 17.28 s
 that the eighth head's own leg recorded (block N), because this booking
 touches a register row the coverage matrix reads. Browser legs are recorded as blocked on this host
