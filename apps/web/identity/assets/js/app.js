@@ -18,11 +18,12 @@ import { calendarBook, CAL_SCOPES, EX_TYPES, exceptionIdOf } from "./calendars.j
 import { RES_TYPE_LABEL, RATE_TYPES, RATE_SOURCES } from "./resources.js";
 import { renderEnterprise, renderScenario, renderReports, renderAssistantDrawer, renderAssistantPage, renderSettings, renderSystem } from "./screens-other.js";
 import {
-  MODE_LIVE, environmentDataMode, enterpriseState, loadEnterprise, onModelChange,
+  MODE_LIVE, environmentDataMode, surfaceMode, enterpriseState, loadEnterprise, onModelChange,
   scenarioState, loadScenario, createReflection, previewMerge,
   reportsState, reportsView, loadReports, selectReportsPeriod, exportReport,
   assistantState, loadAssistant, askAssistant, assistantView, clearAssistantThread,
   workbenchState, loadWorkbench, selectPortfolioGroup,
+  resourcesState, resourcesView, loadResources,
   identityActorState, loadIdentityActor,
 } from "./source.js";
 
@@ -154,7 +155,10 @@ if (storedEng.res && typeof storedEng.res === "object") {
     mode: storedEng.res.mode === "list" ? "list" : "hierarchy",
     tab: RES_TABS.includes(storedEng.res.tab) ? storedEng.res.tab : "details",
     gran: RES_GRANS.includes(storedEng.res.gran) ? storedEng.res.gran : "month",
-    sel: typeof storedEng.res.sel === "string" && resources.some((r) => r.id === storedEng.res.sel) ? storedEng.res.sel : null,
+    /* A stored selection is kept as a string: the sample screens still check it against the shipped
+       pool, and the bound Resources tab checks it against the rows the register answers — which are not
+       known at boot, so dropping an id here would silently un-select a served row. */
+    sel: typeof storedEng.res.sel === "string" ? storedEng.res.sel.slice(0, 60) : null,
     filter: typeof storedEng.res.filter === "string" ? storedEng.res.filter.slice(0, 60) : "",
   };
 }
@@ -276,8 +280,11 @@ function applyShell() {
 
   /* The status line must describe the environment the visitor is actually in. A
      bound screen reads the platform, so it is not labelled synthetic; the carried
-     project id comes from the real workspace key rather than the sample module. */
-  const liveEnvironment = environmentDataMode(state.route.name) === MODE_LIVE;
+     project id comes from the real workspace key rather than the sample module.
+     Engineering is the first environment bound one tab deep: the route's sub-tab
+     is part of the question, so the Resources tab reads live while its siblings
+     stay on the sample (map item 21). */
+  const liveEnvironment = surfaceMode(state.route.name, state.route.sub) === MODE_LIVE;
   const bridgeCtx = typeof window !== "undefined" ? window.__CUBI_IDENTITY__ : null;
   const meta = $("#statusbar-meta");
   if (meta) {
@@ -1835,7 +1842,11 @@ function resSet(patch) {
 }
 
 function resSelectRow(id) {
-  if (!resBook().of(id)) return;
+  /* One click handler serves both the prototype screens and the bound Resources tab, so a selection is
+     accepted when either the sample book or the rows the register answered carry that id. An id in
+     neither is dropped rather than remembered. */
+  const served = (resourcesView() || {}).rows || [];
+  if (!resBook().of(id) && !served.some((r) => r.id === id)) return;
   resSet({ sel: id });
 }
 
@@ -2930,6 +2941,7 @@ document.addEventListener("click", (e) => {
       else if (state.route.name === "reports") loadReports({ force: true });
       else if (state.route.name === "assistant") loadAssistant({ force: true });
       else if (state.route.name === "workbench") loadWorkbench({ force: true });
+      else if (state.route.name === "engineering" && state.route.sub === "resources") loadResources({ force: true });
       else loadEnterprise({ force: true });
       break;
     case "open-reports": navigateTo("#/reports"); break;
@@ -3287,6 +3299,9 @@ function ensureEnvironmentData() {
   if (name === "reports" && reportsState().status === "idle") loadReports();
   if (name === "assistant" && assistantState().status === "idle") loadAssistant();
   if (name === "workbench" && workbenchState().status === "idle") loadWorkbench();
+  /* The Engineering environment is sample; its Resources tab is the one bound surface inside it, so the
+     read starts when that tab is entered and no other Engineering tab spends a request. */
+  if (name === "engineering" && state.route.sub === "resources" && resourcesState().status === "idle") loadResources();
 }
 
 state.route = routeFromHash();

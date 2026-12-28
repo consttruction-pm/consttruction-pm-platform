@@ -2252,6 +2252,12 @@ async function runIdentityEnterpriseJourney(page, baseUrl) {
   // environment states a live read. The served resolver is asked, in that page, for the one list its
   // badges follow, so the sample mode is proven to survive only as what an id no identity route can
   // reach would carry — the module-level half identity-source.test.mjs pins beside this one.
+  //
+  // Item 21 changes the shape of that list without adding a sixth environment: the resource register
+  // contributes a data id beside the five visual ones, and the binding is now a property of a tab
+  // inside an unbound environment. So the same served module is asked the tab question as well, and
+  // Engineering is witnessed holding the sample mode at the environment while its Resources tab alone
+  // answers live. Without that half, widening the list below would silently mean a sixth environment.
   await page.navigate(
     `${baseUrl}/identity/workbench?project=${encodeURIComponent(register[0])}`,
     "[data-cubi-context]",
@@ -2269,8 +2275,12 @@ async function runIdentityEnterpriseJourney(page, baseUrl) {
     const ctx = window.__CUBI_IDENTITY__;
     const line = document.querySelector("[data-cubi-context]");
     const modes = {};
-    for (const id of mod.BOUND_ENVIRONMENTS.concat("portfolio-board")) {
+    for (const id of mod.BOUND_ENVIRONMENTS.concat("portfolio-board", "engineering")) {
       modes[id] = mod.environmentDataMode(id);
+    }
+    const surfaces = {};
+    for (const tab of ["resources", "activities", "summary"]) {
+      surfaces["engineering:" + tab] = mod.surfaceMode("engineering", tab);
     }
     return {
       environment: ctx.environment,
@@ -2279,14 +2289,16 @@ async function runIdentityEnterpriseJourney(page, baseUrl) {
       line: line.textContent.replace(/\\s+/g, " ").trim(),
       bound: mod.BOUND_ENVIRONMENTS,
       modes,
+      surfaces,
       mode_live: mod.MODE_LIVE,
       mode_sample: mod.MODE_SAMPLE,
     };
   })()`, { awaitPromise: true });
   assert(
     JSON.stringify(lastBound.bound)
-      === JSON.stringify(["enterprise", "scenario", "reports", "assistant", "workbench"]),
-    "the browser's own bound list must be the five visual identities: " + JSON.stringify(lastBound.bound),
+      === JSON.stringify(["enterprise", "scenario", "reports", "assistant", "workbench", "resources"]),
+    "the browser's own bound list must be the five visual environments plus the register's data id: "
+      + JSON.stringify(lastBound.bound),
   );
   for (const id of lastBound.bound) {
     assert(
@@ -2294,6 +2306,20 @@ async function runIdentityEnterpriseJourney(page, baseUrl) {
       `${id} must answer the live mode from the served module: ` + JSON.stringify(lastBound.modes),
     );
   }
+  // The sixth id is a register's rather than a studio's, so the list above is only honest if the
+  // environment that renders it still answers the sample set and just one tab inside it does not.
+  // Both halves are read off the served module, which is the only place the tab rule lives.
+  assert(
+    lastBound.modes.engineering === lastBound.mode_sample,
+    "engineering must stay the sample environment after the register is bound: " + JSON.stringify(lastBound.modes),
+  );
+  assert(
+    lastBound.surfaces["engineering:resources"] === lastBound.mode_live
+      && lastBound.surfaces["engineering:activities"] === lastBound.mode_sample
+      && lastBound.surfaces["engineering:summary"] === lastBound.mode_sample,
+    "only the resources tab may claim a live read inside the sample environment: "
+      + JSON.stringify(lastBound.surfaces),
+  );
   assert(
     lastBound.modes["portfolio-board"] === lastBound.mode_sample,
     "the sample mode must still exist for an id no identity route can reach: "
@@ -2312,6 +2338,7 @@ async function runIdentityEnterpriseJourney(page, baseUrl) {
     mode: lastBound.printed_mode,
     bound: lastBound.bound,
     modes: lastBound.modes,
+    surfaces: lastBound.surfaces,
     line: lastBound.line,
   });
 

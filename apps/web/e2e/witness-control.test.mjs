@@ -25,9 +25,21 @@ import {
   HARNESS_RECORD_FIELDS, assertionFailure, collidingFields, isPlantedFailure, ledgerCollisions,
   makeExpect, plantAttribution, plantCoverage, plantMeasurementCoverage, takePlant,
 } from "./witness-control.mjs";
-import { parseModule, registeredScenarioIds, scanScenarioBodies } from "./witness-scan.mjs";
+import {
+  parseModule, registeredScenarioIds, scanScenarioBodies, typescriptAvailable, TYPESCRIPT_UNAVAILABLE_REASON,
+} from "./witness-scan.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
+/**
+ * Five legs below walk the driver's AST; thirteen do not need a parser at all.
+ *
+ * Measured 2026-12-28 on a checkout with no node_modules, this file could not even load: the scan module's
+ * top-level `import ts from "typescript"` threw ERR_MODULE_NOT_FOUND and every leg went unreached, including the
+ * plant and verdict-column rules that need nothing but `witness-control.mjs`. A missing declared dependency is a
+ * condition this file can name, so the five parser legs now skip with `TYPESCRIPT_UNAVAILABLE_REASON` and the
+ * thirteen stay hard. CI installs the dependency and runs all eighteen.
+ */
+const NEEDS_PARSER = typescriptAvailable() ? false : TYPESCRIPT_UNAVAILABLE_REASON;
 // Mutant anchors are multi-line, so a CRLF checkout must not silently turn "anchor not found" into a pass.
 const driverSource = readFileSync(join(here, "assistant-native-witness.mjs"), "utf8").replace(/\r\n/g, "\n");
 
@@ -113,7 +125,7 @@ test("a plant list contradicts every named row and leaves the others alone", () 
   assert.deepEqual(sink.map((record) => record.scenario), ["S2-RACE", "S1-UNKNOWN"]);
 });
 
-test("every scenario body in the driver is scanned, and none owns a harness field", () => {
+test("every scenario body in the driver is scanned, and none owns a harness field", { skip: NEEDS_PARSER }, () => {
   const registered = registeredScenarioIds(driverSource);
   assert.ok(registered.length >= 20, `the driver registers only ${registered.length} scenarios`);
   assert.equal(new Set(registered).size, registered.length, "a scenario id is registered twice");
@@ -145,7 +157,7 @@ function inject(source, anchor, text) {
   return source.slice(0, at) + text + source.slice(at);
 }
 
-test("the scan catches the defect the witness actually hit", () => {
+test("the scan catches the defect the witness actually hit", { skip: NEEDS_PARSER }, () => {
   const registration = 'await scenario(workspaceFallback, "S6-REFUSED"';
   assert.equal(count(driverSource, registration), 1, "the rename anchor is not unique");
   const renamed = driverSource.replace(registration, 'await scenario(workspaceFallback, "S6-MUTANT"');
@@ -159,7 +171,7 @@ test("the scan catches the defect the witness actually hit", () => {
   assert.deepEqual(scanScenarioBodies(driverSource).flatMap((row) => row.offenders), []);
 });
 
-test("a harness field smuggled through a spread is caught too", () => {
+test("a harness field smuggled through a spread is caught too", { skip: NEEDS_PARSER }, () => {
   // S5-FALLBACK publishes `{ sources, turn, ...view }`, where `view` is a page-side object built from a
   // template string: resolving that string is what makes the "all bodies" claim more than a keyword search.
   const injected = inject(driverSource, 'fallback_panel: document.querySelector("#aiw-fallback")?.hidden ?? null,',
@@ -169,7 +181,7 @@ test("a harness field smuggled through a spread is caught too", () => {
   assert.deepEqual(hit.unresolved_spreads, [], "the page-side source stopped resolving");
 });
 
-test("a harness field returned bare is caught too", () => {
+test("a harness field returned bare is caught too", { skip: NEEDS_PARSER }, () => {
   // S2-MOUNT publishes `return view;` with no object literal in the body at all.
   const injected = inject(driverSource, 'actions_panel: Boolean(document.querySelector("#cp-ai-action-panel")),',
     'error: "MUTANT: a bare-returned verdict",\n          ');
@@ -177,7 +189,7 @@ test("a harness field returned bare is caught too", () => {
   assert.ok(hit.offenders.includes("S2-MOUNT:error"), `the bare return hid the collision: ${hit.offenders}`);
 });
 
-test("the driver parses, so the scan cannot silently register fewer bodies", () => {
+test("the driver parses, so the scan cannot silently register fewer bodies", { skip: NEEDS_PARSER }, () => {
   // A body the parser cannot reach simply never appears as a row, which would make "no offenders" true by
   // absence. The parse check is validated against a broken snippet so it can actually fail.
   const diagnostics = parseModule(driverSource).parseDiagnostics;

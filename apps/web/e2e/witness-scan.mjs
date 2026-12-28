@@ -15,14 +15,50 @@
  * reported in `unresolved_spreads` instead of being counted as clean: the ledger's `returned_fields`
  * column covers those rows at run time, and the instrument says which rows it is guessing about.
  */
-import ts from "typescript";
+import { createRequire } from "node:module";
 import { HARNESS_RECORD_FIELDS } from "./witness-control.mjs";
+
+// `typescript` is apps/web's own declared devDependency, and a top-level import of it used to decide this file's
+// fate before any caller could say why: measured 2026-12-28 on a checkout with no node_modules, `node --test
+// e2e/witness-control.test.mjs` died with ERR_MODULE_NOT_FOUND at import time, and every leg in that file - the
+// twelve that do not need a parser included - went unreached. The parser is resolved lazily now, and the
+// condition is a named one the callers can skip on. Anything other than "not found" still propagates.
+const requireFromCheckout = createRequire(import.meta.url);
+const ts = (() => {
+  try {
+    return requireFromCheckout("typescript");
+  } catch (error) {
+    if (error?.code === "MODULE_NOT_FOUND" || error?.code === "ERR_MODULE_NOT_FOUND") return null;
+    throw error;
+  }
+})();
+
+export const TYPESCRIPT_UNAVAILABLE = "typescript-unavailable";
+/** The sentence a skipping leg prints, and the reason `parser()` refuses. Exported so callers quote it verbatim. */
+export const TYPESCRIPT_UNAVAILABLE_REASON =
+  `${TYPESCRIPT_UNAVAILABLE}: apps/web declares "typescript": "^5.0.0" and this checkout resolves no `
+  + "node_modules, so e2e/witness-scan.mjs has no parser to walk the driver with. The legs that parse skip; CI "
+  + "installs the dependency and runs them for real.";
+
+export function typescriptAvailable() {
+  return ts !== null;
+}
+
+function parser() {
+  if (!ts) {
+    const error = new Error(TYPESCRIPT_UNAVAILABLE_REASON);
+    error.code = TYPESCRIPT_UNAVAILABLE;
+    throw error;
+  }
+  return ts;
+}
 
 const FILE_NAME = "assistant-native-witness.mjs";
 const PAGE_NAME = "page-side-source.mjs";
 
 export function parseModule(source, fileName = FILE_NAME) {
-  return ts.createSourceFile(fileName, source, ts.ScriptTarget.ES2022, true, ts.ScriptKind.MJS);
+  const api = parser();
+  return api.createSourceFile(fileName, source, api.ScriptTarget.ES2022, true, api.ScriptKind.MJS);
 }
 
 function isFunctionBoundary(node) {
@@ -170,6 +206,7 @@ function evalKeys(arg, sf) {
  * `page.evaluate` publishes. Returns null when the initializer is not statically visible.
  */
 export function resolveIdentifierKeys(root, name, sf) {
+  parser();
   let found = null;
   const walk = (node) => {
     if (found) return;
@@ -222,6 +259,7 @@ function resolveReturnKeys(fn, sf) {
 
 /** Every `scenario(...)` registration, with the keys its body can publish into the ledger row. */
 export function scanScenarioBodies(source, fields = HARNESS_RECORD_FIELDS, sf = null) {
+  parser(); // an `sf` handed in by a caller that got one before the dependency went missing still cannot walk
   const file = sf ?? parseModule(source);
   const rows = [];
   const visit = (node) => {

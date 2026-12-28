@@ -11,7 +11,7 @@ import {
 import { calendarBook, CAL_SCOPES } from "./calendars.js";
 import { resourceBook, RES_TYPE_LABEL, RATE_TYPES, PROFICIENCY_LEVELS } from "./resources.js";
 import { lineChart, sparkline } from "./charts.js";
-import { workbenchView, workbenchSections, workbenchAction } from "./source.js";
+import { workbenchView, workbenchSections, workbenchAction, resourcesView, resourcesSections } from "./source.js";
 
 /* One section frame for every data state a bound screen can be in: the read is running, it answered,
    it answered with nothing, or the platform refused it and gave a code. A refusal never silently
@@ -832,159 +832,203 @@ export const resBook = (patch = {}) => resourceBook({
   defaultPrice: DEFAULT_RESOURCE_PRICE_PER_UNIT, ...patch,
 });
 
-/** "Choose Enterprise, Resources" (Help p.171) — the pool, its tabs, and its demand curve. */
+/** "Choose Enterprise, Resources" (Help p.171) — bound to the resource register (map item 21).
+ *
+ *  Every row here is a row the platform answered. The Units and Cost columns are sums this screen takes
+ *  over the assignment read and say so in their headers; the roll-up, the dated rates, the proficiency and
+ *  the notes the prototype used to print are either absent or named as absent; and the demand curve card
+ *  paints the code the spread route answered with its own refusal. No branch of this function reads the
+ *  sample pool, which is why `resBook()` above stays exported only for the Engineering screens that are
+ *  still prototype. */
 export function renderResources(state) {
   const L = state.lang;
-  const book = resBook();
-  const view = state.eng.res || (state.eng.res = { mode: "hierarchy", tab: "details", sel: null, gran: "month", filter: "" });
-  const rows = book.view(view.mode, view.filter || "");
-  const sel = (view.sel && book.of(view.sel)) || rows.find((x) => !x.res.node)?.res || rows[0]?.res || null;
-  const selId = sel ? sel.id : "";
-  const roll = sel ? book.rollup(selId) : { units: 0, cost: 0, assignments: 0, activities: [] };
-  const over = sel ? book.overallocations(selId, view.gran) : [];
-  const prof = sel ? book.profile(selId, view.gran) : [];
-  const capCal = sel ? book.effectiveCalendar(sel) : null;
-  const maxNow = sel ? book.limitAt(selId, DEMO_DATA_DATE) || sel.maxPerTime : 0;
-  const priceNow = sel ? book.priceOn({ kind: "resource", ref: selId, rateSource: "resource", rateType: "standard" }, DEMO_DATA_DATE) : null;
-  const unitOf = (r) => (r && r.type === "material" ? (r.uom || "unit") : (r.perTimeUnit || "h/d"));
+  const view = resourcesView();
+  const sections = resourcesSections() || {};
+  const ui = state.eng.res || (state.eng.res = { mode: "hierarchy", tab: "details", sel: null, gran: "month", filter: "" });
+  const rows = (view && view.rows) || [];
+  const ids = new Set(rows.map((r) => r.id));
+  const q = (ui.filter || "").trim().toLowerCase();
+  const matched = q
+    ? rows.filter((r) => `${r.id} ${r.name || ""}`.toLowerCase().includes(q))
+    : rows;
 
-  /* One row per resource: the hierarchy indents children, the list view is flat (p.171–172). */
-  const rowFor = ({ res: r, depth }) => {
-    const ro = book.rollup(r.id);
-    const ov = book.overallocations(r.id, view.gran).length;
-    const lim = book.limitAt(r.id, DEMO_DATA_DATE) || r.maxPerTime;
-    return `<tr class="res-row${sel && r.id === sel.id ? " is-selected" : ""}" data-res data-id="${r.id}" data-node="${r.node}" data-depth="${depth}" data-active="${r.active !== false}"${sel && r.id === sel.id ? ' data-selected="true"' : ""}
-      style="cursor:pointer">
-      <td class="mono" style="padding-inline-start:${8 + depth * 14}px">${icon(r.node ? "grid" : r.type === "material" ? "tool" : "users", "icon-xs")} ${esc(r.id)}</td>
-      <td>${esc(tr(L, r.name))}</td>
-      <td><span class="badge badge--${r.type === "material" ? "neutral" : "info"}">${esc(t(L, RES_TYPE_LABEL[r.type]))}</span></td>
-      <td class="num">${esc(fmtNum(L, lim))}${esc(unitOf(r))}</td>
-      <td class="num">${r.type === "material" ? `<span class="tertiary">—</span>` : esc(fmtNum(L, ro.units))}</td>
-      <td class="num">${esc(money(L, ro.cost, { compact: true }))}</td>
-      <td>${r.calendar && book.calendarOf(r) ? esc(tr(L, book.calendarOf(r).name)) : `<span class="tertiary">${esc(t(L, "eng.resProjectCal"))}</span>`}</td>
-      <td>${r.active === false ? `<span class="badge badge--neutral">${esc(t(L, "eng.resInactive"))}</span>` : ov ? `<span class="badge badge--warning">${esc(t(L, "eng.overallocated"))}</span>` : `<span class="badge badge--success">${esc(t(L, "common.active"))}</span>`}</td>
-    </tr>`;
+  /* The hierarchy is the register's own `parent_resource_id` chain, walked from the rows that no other row
+     names as their parent. A row naming a parent the pool does not list is still shown, flat, and counted:
+     the disagreement belongs to the answer, so the screen states it rather than repairing it. */
+  const poolOrder = () => {
+    if (ui.mode !== "hierarchy" || q) return matched.map((r) => ({ row: r, depth: 0, stray: Boolean(r.parent && !ids.has(r.parent)) }));
+    const kids = new Map();
+    const tops = [];
+    for (const r of matched) {
+      if (r.parent && ids.has(r.parent)) kids.set(r.parent, [...(kids.get(r.parent) || []), r]);
+      else tops.push(r);
+    }
+    const out = [];
+    const walked = new Set();
+    const walk = (r, depth) => {
+      if (walked.has(r.id)) return;
+      walked.add(r.id);
+      out.push({ row: r, depth, stray: Boolean(r.parent && !ids.has(r.parent)) });
+      for (const c of kids.get(r.id) || []) walk(c, depth + 1);
+    };
+    for (const r of tops) walk(r, 0);
+    for (const r of matched) if (!walked.has(r.id)) out.push({ row: r, depth: 0, stray: true });
+    return out;
   };
+  const ordered = poolOrder();
+  const strays = ordered.filter((x) => x.stray).length;
+  const sel = rows.find((r) => r.id === ui.sel) || rows[0] || null;
+  const selId = sel ? sel.id : "";
+  const rollupReady = (sections.assignments || {}).state === "ready";
+  const na = `<span class="tertiary">${esc(t(L, "eng.resServedNoValue"))}</span>`;
+  const unitOf = (r) => (r && r.unit ? ` ${esc(r.unit)}` : "");
 
-  /* Details tab: identity, calendar, and the activities the resource works on (p.174, p.177). */
+  const cell = (value) => (value == null ? na : value);
+  const numCell = (value, unit = "") => (value == null ? `<span class="tertiary">—</span>` : `${esc(fmtNum(L, value))}${unit}`);
+
+  const rowFor = ({ row: r, depth, stray }) => `<tr class="res-row${sel && r.id === sel.id ? " is-selected" : ""}" data-res data-id="${esc(r.id)}" data-depth="${depth}" data-active="${r.active}"${sel && r.id === sel.id ? ' data-selected="true"' : ""}
+    style="cursor:pointer">
+    <td class="mono" style="padding-inline-start:${8 + depth * 14}px">${icon(depth ? "file" : "grid", "icon-xs")} ${esc(r.id)}</td>
+    <td>${cell(r.name == null ? null : esc(r.name))}${stray ? ` <span class="tertiary" style="font-size:10px">${esc(t(L, "eng.resParentAbsent", { parent: r.parent }))}</span>` : ""}</td>
+    <td><span class="badge badge--neutral mono">${esc(r.type || "—")}</span></td>
+    <td class="num">${numCell(r.unitsPerTime == null ? null : Number(r.unitsPerTime), unitOf(r))}</td>
+    <td class="num">${rollupReady ? numCell(r.units) : `<span class="tertiary">—</span>`}</td>
+    <td class="num">${rollupReady ? numCell(r.plannedCost) : `<span class="tertiary">—</span>`}</td>
+    <td>${r.calendar ? `<span class="mono">${esc(r.calendar)}</span>` : `<span class="tertiary">${esc(t(L, "eng.resNoCalId"))}</span>`}</td>
+    <td>${r.active === false ? `<span class="badge badge--neutral">${esc(t(L, "eng.resInactive"))}</span>` : `<span class="badge badge--success"><span class="dot"></span>${esc(t(L, "common.active"))}</span>`}</td>
+  </tr>`;
+
+  /* Details: the fields the pool row carried, then the roll-up this screen computed from the assignment
+     rows that name this id. The counts under each figure are how many rows the sum actually used. */
   const tabDetails = sel ? `<div class="res-grid">
       <div class="res-facts">
         ${[
           ["eng.resIdField", `<span class="mono">${esc(sel.id)}</span>`],
-          ["common.type", esc(t(L, RES_TYPE_LABEL[sel.type]))],
+          ["common.name", cell(sel.name == null ? null : esc(sel.name))],
+          ["common.type", `<span class="mono">${esc(sel.type || "—")}</span>`],
+          ["eng.resParent", sel.parent
+            ? (ids.has(sel.parent)
+              ? `<a href="#" data-action="res-select" data-id="${esc(sel.parent)}" class="mono">${esc(sel.parent)}</a>`
+              : `<span class="mono">${esc(sel.parent)}</span> <span class="tertiary" style="font-size:10px">${esc(t(L, "eng.resParentAbsentShort"))}</span>`)
+            : `<span class="tertiary">${esc(t(L, "eng.resTop"))}</span>`],
+          ["eng.resChildCount", esc(fmtNum(L, sel.children || 0))],
+          ["eng.resCalendar", sel.calendar ? `<span class="mono">${esc(sel.calendar)}</span>` : `<span class="tertiary">${esc(t(L, "eng.resNoCalId"))}</span>`],
+          ["eng.resMaxTime", numCell(sel.unitsPerTime == null ? null : Number(sel.unitsPerTime), unitOf(sel))],
+          ["eng.resUom", cell(sel.unit == null ? null : `<span class="mono">${esc(sel.unit)}</span>`)],
+          ["eng.resEmail", cell(sel.email == null ? null : `<span class="mono">${esc(sel.email)}</span>`)],
           ["common.status", sel.active === false ? esc(t(L, "eng.resInactive")) : esc(t(L, "common.active"))],
-          ["eng.resParent", sel.parent ? `<a href="#" data-action="res-select" data-id="${esc(sel.parent)}" class="mono">${esc(sel.parent)}</a>` : `<span class="tertiary">${esc(t(L, "eng.resTop"))}</span>`],
-          ["eng.resNode", esc(t(L, sel.node ? "common.yes" : "common.no"))],
-          ["eng.resCalendar", sel.calendar ? esc(tr(L, book.calendarOf(sel).name)) : `<span class="tertiary">${esc(t(L, "eng.resProjectCal"))}</span>`],
-          ["eng.resCalScope", capCal ? `${esc(t(L, `eng.calScope_${capCal.scope}`))}${capCal.scope === "resource" ? ` · ${esc(t(L, capCal.shared === false ? "eng.calPersonal" : "eng.calShared"))}` : ""}` : `<span class="tertiary">—</span>`],
-          ["eng.resShift", sel.shift ? esc(tr(L, (resourceShifts.find((s) => s.id === sel.shift) || { name: { en: sel.shift } }).name)) : `<span class="tertiary">—</span>`],
-          ["eng.resMaxTime", `${esc(fmtNum(L, maxNow))} ${esc(unitOf(sel))}`],
-          ["eng.resPriceUnit", priceNow ? `${esc(money(L, priceNow.defaultUsed ? book.defaultPrice() : priceNow.price))}${priceNow.defaultUsed ? "^" : ""}` : "—"],
+          ["eng.resRevision", cell(sel.revision == null ? null : `<span class="mono">${esc(sel.revision)}</span>`)],
         ].map(([k, v]) => `<div class="res-fact"><span class="caps-label">${esc(t(L, k))}</span><span>${v}</span></div>`).join("")}
       </div>
       <div class="res-acts">
-        <div class="card__head"><h3 class="card__title">${icon("users", "icon-sm")}${esc(t(L, "eng.resActivities"))}</h3><span class="caps-label">${esc(fmtNum(L, roll.activities.length))}</span></div>
-        <div class="dt-wrap" style="max-height:220px"><table class="dt">
-          <thead><tr><th>${esc(t(L, "common.activityId"))}</th><th class="num">${esc(t(L, "common.units"))}</th><th class="num">${esc(t(L, "common.cost"))}</th><th></th></tr></thead>
-          <tbody>${book.assignmentsOf(selId).map((x) => `<tr><td class="mono">${esc(x.activity)}</td>
-            <td class="num">${esc(fmtNum(L, book.unitsOf(x)))}</td>
-            <td class="num">${esc(money(L, book.costOf(x), { compact: true }))}</td>
-            <td style="text-align:end"><button class="btn btn--sm" type="button" data-action="res-goto-activity" data-id="${esc(x.activity)}" data-ref="${esc(selId)}">${esc(t(L, "eng.resOpenActivity"))}</button></td></tr>`).join("")
-            || `<tr><td colspan="4" class="tertiary">${esc(t(L, "eng.resNoAssignments"))}</td></tr>`}</tbody>
-        </table></div>
+        <div class="card__head"><h3 class="card__title">${icon("users", "icon-sm")}${esc(t(L, "eng.resAssignmentsField"))}</h3>
+          <span class="caps-label">${esc(fmtNum(L, sel.assignments))}</span></div>
+        <div class="card__body" style="padding-top:0">
+          <div class="res-facts">
+            ${[
+              ["eng.resActivitiesField", esc(fmtNum(L, (sel.activities || []).length))],
+              ["eng.resRoleIdsField", esc(fmtNum(L, (sel.roleIds || []).length))],
+              ["eng.resTotalUnits", `${numCell(sel.units)} <span class="tertiary" style="font-size:10px">${esc(t(L, "eng.resComputedNote", { n: fmtNum(L, sel.unitsAnswered || 0), of: fmtNum(L, sel.assignments) }))}</span>`],
+              ["eng.resColCostCalc", numCell(sel.plannedCost)],
+            ].map(([k, v]) => `<div class="res-fact"><span class="caps-label">${esc(t(L, k))}</span><span>${v}</span></div>`).join("")}
+          </div>
+          <div class="dt-wrap" style="max-height:190px;margin-top:8px"><table class="dt">
+            <thead><tr><th>${esc(t(L, "common.activityId"))}</th><th>${esc(t(L, "eng.resRoleIdsField"))}</th></tr></thead>
+            <tbody>${(sel.activities || []).length || (sel.roleIds || []).length
+              ? `<tr><td class="mono">${(sel.activities || []).map(esc).join(", ") || "—"}</td>
+                  <td class="mono">${(sel.roleIds || []).map(esc).join(", ") || "—"}</td></tr>`
+              : `<tr><td colspan="2" class="tertiary">${esc(t(L, "eng.resNoAssignments"))}</td></tr>`}</tbody>
+          </table></div>
+        </div>
       </div>
     </div>` : "";
 
-  /* Roles tab: the pool's role links, with proficiency and the single primary role (p.183, p.185). */
+  /* Roles: the role ids the assignment read names for this resource. Proficiency and the primary-role
+     mark are not fields of that answer, so this table has two columns where the prototype had four. */
   const tabRoles = sel ? `<div class="dt-wrap" style="max-height:none"><table class="dt">
-      <thead><tr><th>${esc(t(L, "eng.resRole"))}</th><th>${esc(t(L, "eng.resProficiency"))}</th><th>${esc(t(L, "eng.resPrimaryRole"))}</th><th class="num">${esc(t(L, "eng.resRolePool"))}</th></tr></thead>
-      <tbody>${(sel.roles || []).map((x) => {
-        const role = book.role(x.role);
-        return `<tr data-res-role="${esc(x.role)}"><td><span class="mono">${esc(x.role)}</span> ${role ? esc(tr(L, role.name)) : ""}</td>
-          <td>${esc(t(L, `eng.resProf_${x.proficiency || "Skilled"}`))}</td>
-          <td>${x.primary ? `<span class="badge badge--success">${esc(t(L, "eng.resPrimaryRole"))}</span>` : `<span class="tertiary">—</span>`}</td>
-          <td class="num">${esc(fmtNum(L, book.rolePool(x.role).length))}</td></tr>`;
-      }).join("") || `<tr><td colspan="4" class="tertiary">${esc(t(L, "eng.resNoRoles"))}</td></tr>`}</tbody>
+      <thead><tr><th>${esc(t(L, "eng.resRole"))}</th><th class="num">${esc(t(L, "eng.resAssignmentsField"))}</th></tr></thead>
+      <tbody>${(sel.roleIds || []).map((id) => `<tr data-res-role="${esc(id)}"><td><span class="mono">${esc(id)}</span></td>
+        <td class="num">${esc(fmtNum(L, sel.assignments))}</td></tr>`).join("")
+        || `<tr><td colspan="2" class="tertiary">${esc(t(L, "eng.resNoRoles"))}</td></tr>`}</tbody>
     </table></div>
-    <div class="context-note" style="margin-top:10px">${icon("info", "icon-sm")}<span>${esc(t(L, "eng.resRolesNote", { n: fmtNum(L, book.rolePool((sel.roles || [])[0]?.role || "").length) }))}</span></div>` : "";
+    <div class="context-note" style="margin-top:10px">${icon("info", "icon-sm")}<span>${esc(t(L, "eng.resNotRead", { route: "/p6/resources" }))}</span></div>` : "";
 
-  /* Units & Prices tab: dated limits and dated prices — the leveling reference (p.177, p.180, p.299). */
+  const notReadNote = (key) => `<div class="card__body">
+      <div class="context-note">${icon("info", "icon-sm")}<span>${esc(t(L, key))}</span></div>
+      <p class="mono tertiary" style="font-size:10px;margin-top:8px">${esc(t(L, "eng.resNotRead", { route: "—" }))}</p>
+    </div>`;
+
   const tabPrices = sel ? `<div class="ent-grid" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)">
-      <div class="card"><div class="card__head"><h3 class="card__title">${icon("chart", "icon-sm")}${esc(t(L, "eng.resLimits"))}</h3></div>
-        <div class="dt-wrap" style="max-height:none"><table class="dt"><thead><tr><th>${esc(t(L, "eng.resEffectiveDate"))}</th><th class="num">${esc(t(L, "eng.resMaxTime"))}</th></tr></thead>
-        <tbody>${(sel.limits || []).map((x) => `<tr data-res-limit="${esc(x.from)}"><td class="mono">${esc(fmtDate(L, x.from))}</td><td class="num">${esc(fmtNum(L, x.max))} ${esc(unitOf(sel))}</td></tr>`).join("")
-          || `<tr><td class="mono">${esc(fmtDate(L, DEMO_DATA_DATE))}</td><td class="num">${esc(fmtNum(L, sel.maxPerTime))} ${esc(unitOf(sel))}</td></tr>`}</tbody></table></div></div>
-      <div class="card"><div class="card__head"><h3 class="card__title">${icon("coins", "icon-sm")}${esc(t(L, "eng.resRates"))}</h3></div>
-        <div class="dt-wrap" style="max-height:none"><table class="dt"><thead><tr><th>${esc(t(L, "eng.resEffectiveDate"))}</th>${RATE_TYPES.map((k) => `<th class="num">${esc(t(L, `eng.resRate_${k}`))}</th>`).join("")}</tr></thead>
-        <tbody>${(sel.rates || []).map((x) => `<tr data-res-rate="${esc(x.from)}"><td class="mono">${esc(fmtDate(L, x.from))}</td>${RATE_TYPES.map((k) => `<td class="num">${esc(money(L, (x.price || {})[k] || 0))}</td>`).join("")}</tr>`).join("")
-          || `<tr><td colspan="4" class="tertiary">${esc(t(L, "eng.resNoRates"))}</td></tr>`}</tbody></table></div>
-        <div class="card__body" style="padding-top:6px"><span class="tertiary" style="font-size:10px">${esc(t(L, "eng.resRatesNote"))}</span></div></div>
-    </div>
-    <div class="res-window" data-res-window-stats data-res-id="${esc(selId)}" data-gran="${esc(view.gran)}"
-      data-workdays="${prof.reduce((a, p) => a + p.workdays, 0)}" data-demand="${Math.round(prof.reduce((a, p) => a + p.units, 0) * 10) / 10}"
-      data-capacity="${Math.round(prof.reduce((a, p) => a + (p.capacity || 0), 0) * 10) / 10}" data-over-periods="${over.length}"></div>` : "";
+      <div class="card"><div class="card__head"><h3 class="card__title">${icon("chart", "icon-sm")}${esc(t(L, "eng.resLimits"))}</h3></div>${notReadNote("eng.resLimitsAbsent")}</div>
+      <div class="card"><div class="card__head"><h3 class="card__title">${icon("coins", "icon-sm")}${esc(t(L, "eng.resRates"))}</h3></div>${notReadNote("eng.resRatesAbsent")}</div>
+    </div>` : "";
 
-  const tabNotes = sel ? `<label class="field"><span class="field-label">${esc(t(L, "eng.resNotes"))}</span>
-    <textarea class="textarea" rows="5" data-field="resNote" data-res-id="${esc(selId)}" placeholder="${esc(t(L, "eng.resNotesPlaceholder"))}">${esc(tr(L, sel.note || { en: "" }))}</textarea></label>
-    <div class="context-note" style="margin-top:10px">${icon("info", "icon-sm")}<span>${esc(t(L, "eng.resNotesNote"))}</span></div>` : "";
+  const tabNotes = sel ? `<div class="card__body"><div class="context-note">${icon("info", "icon-sm")}<span>${esc(t(L, "eng.resNotesAbsent"))}</span></div></div>` : "";
 
   const tabs = [["details", "eng.tabDetailsShort"], ["roles", "eng.resTabRoles"], ["prices", "eng.resTabPrices"], ["notes", "eng.resTabNotes"]];
-  const monthLabel = (m) => new Intl.DateTimeFormat(L === "fa" ? "fa-IR-u-ca-gregory" : "en-GB", { month: "short", timeZone: "UTC" }).format(new Date(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5, 7)) - 1, 1)));
+  const carriedList = Object.entries((view && view.carried && view.carried.carried) || {})
+    .map(([k, n]) => `${k} ${n}/${((view && view.carried) || {}).of || 0}`).join(" · ");
 
   return `<div class="page" style="max-width:none;padding:14px 16px">
     <div class="page-head">
-      <div><div class="caps-label page-head__eyebrow">${esc(t(L, "eng.tabResources"))}</div><h1 class="page-head__title">${esc(t(L, "eng.resTitle"))}</h1><p class="page-head__sub">${esc(t(L, "eng.resSub"))}</p></div>
+      <div><div class="caps-label page-head__eyebrow">${esc(t(L, "eng.tabResources"))}</div><h1 class="page-head__title">${esc(t(L, "eng.resTitle"))}</h1>
+        <p class="page-head__sub">${esc(t(L, "eng.resBoundSub", { project: view && view.projectId ? view.projectId : "—" }))}</p></div>
       <div class="page-head__actions"><span class="mono tertiary" style="font-size:10px">${esc(t(L, "eng.resHelpRef"))}</span></div>
     </div>
     <div class="row" style="gap:6px;margin:0 0 10px;flex-wrap:wrap">
-      <button class="btn btn--sm btn--primary" type="button" data-action="res-add">${icon("plus", "icon-xs")}${esc(t(L, "eng.resAdd"))}</button>
-      <button class="btn btn--sm" type="button" data-action="res-modify"${sel ? "" : " disabled"}>${icon("edit", "icon-xs")}${esc(t(L, "eng.resModify"))}</button>
-      <button class="btn btn--sm" type="button" data-action="res-delete"${sel ? "" : " disabled"}>${icon("trash", "icon-xs")}${esc(t(L, "eng.resDelete"))}</button>
       <span class="seg" role="group" aria-label="${esc(t(L, "eng.resViewMode"))}">
-        ${["hierarchy", "list"].map((m) => `<button class="btn btn--sm res-mode${view.mode === m ? " is-active" : ""}" type="button" data-action="res-mode" data-mode="${m}" aria-pressed="${view.mode === m}">${esc(t(L, `eng.resView_${m}`))}</button>`).join("")}
+        ${["hierarchy", "list"].map((m) => `<button class="btn btn--sm res-mode${ui.mode === m ? " is-active" : ""}" type="button" data-action="res-mode" data-mode="${m}" aria-pressed="${ui.mode === m}">${esc(t(L, `eng.resView_${m}`))}</button>`).join("")}
       </span>
-      <input class="input res-filter" type="search" data-field="resFilter" value="${esc(view.filter || "")}" placeholder="${esc(t(L, "eng.resFilter"))}" aria-label="${esc(t(L, "eng.resFilter"))}" style="width:180px" />
+      <input class="input res-filter" type="search" data-field="resFilter" value="${esc(ui.filter || "")}" placeholder="${esc(t(L, "eng.resFilter"))}" aria-label="${esc(t(L, "eng.resFilter"))}" style="width:180px" />
+      <button class="btn btn--sm" type="button" data-action="source-retry">${icon("redo", "icon-xs")}${esc(t(L, "state.retry"))}</button>
       <span class="spacer"></span>
-      <button class="btn btn--sm" type="button" data-action="undo">${icon("undo", "icon-xs")}${esc(t(L, "eng.undo"))}</button>
+      <span class="badge badge--neutral">${esc(t(L, "eng.resReadOnly"))}</span>
+      <button class="btn btn--sm" type="button" disabled title="${esc(t(L, "eng.resWritesLocked"))}">${icon("plus", "icon-xs")}${esc(t(L, "eng.resAdd"))}</button>
+      <button class="btn btn--sm" type="button" disabled title="${esc(t(L, "eng.resWritesLocked"))}">${icon("edit", "icon-xs")}${esc(t(L, "eng.resModify"))}</button>
+      <button class="btn btn--sm" type="button" disabled title="${esc(t(L, "eng.resWritesLocked"))}">${icon("trash", "icon-xs")}${esc(t(L, "eng.resDelete"))}</button>
     </div>
     <div class="card">
       <div class="card__head"><h2 class="card__title">${icon("users", "icon-sm")}${esc(t(L, "eng.resPool"))}</h2>
-        <span class="caps-label">${esc(fmtNum(L, rows.length))} · ${esc(t(L, "eng.resOfNodes", { n: fmtNum(L, resources.filter((r) => r.node).length) }))}</span></div>
-      <div class="dt-wrap" style="max-height:280px"><table class="dt res-list">
+        <span class="caps-label">${[
+          esc(fmtNum(L, rows.length)),
+          view && view.contract ? esc(view.contract) : esc(t(L, "eng.resNoContract")),
+          view && view.projectId ? `${esc(t(L, "eng.resProjectLabel"))} ${esc(view.projectId)}` : "",
+          view && view.revision != null ? `${esc(t(L, "eng.resRevision"))} ${esc(String(view.revision))}` : "",
+        ].filter(Boolean).join(" · ")}</span></div>
+      ${dataState(L, sections.pool, { emptyKey: "eng.resPoolEmptyServed", skeleton: 5 }) || `<div class="dt-wrap" style="max-height:300px"><table class="dt res-list">
         <thead><tr><th>${esc(t(L, "eng.resIdField"))}</th><th>${esc(t(L, "common.name"))}</th><th>${esc(t(L, "common.type"))}</th>
-          <th class="num">${esc(t(L, "eng.resMaxTime"))}</th><th class="num">${esc(t(L, "eng.resTotalUnits"))}</th><th class="num">${esc(t(L, "common.cost"))}</th>
-          <th>${esc(t(L, "eng.resCalendar"))}</th><th>${esc(t(L, "common.status"))}</th></tr></thead>
-        <tbody>${rows.map(rowFor).join("")}</tbody>
-      </table></div>
+          <th class="num">${esc(t(L, "eng.resMaxTime"))}</th><th class="num">${esc(t(L, "eng.resColUnitsCalc"))}</th>
+          <th class="num">${esc(t(L, "eng.resColCostCalc"))}</th><th>${esc(t(L, "eng.resColCalId"))}</th><th>${esc(t(L, "common.status"))}</th></tr></thead>
+        <tbody>${ordered.map(rowFor).join("")}</tbody>
+      </table></div>`}
+      ${!rollupReady && rows.length ? dataState(L, sections.assignments, { emptyKey: "eng.resNoAssignments", compact: true }) : ""}
     </div>
-    ${sel ? `<div class="card" style="margin-top:12px" data-res-panel data-res-id="${esc(selId)}" data-active="${sel.active !== false}" data-type="${esc(sel.type)}"
-        data-max="${Math.round(maxNow * 100) / 100}" data-units="${Math.round(roll.units * 10) / 10}" data-cost="${roll.cost}"
-        data-calendar="${esc(sel.calendar || DEFAULT_PROJECT_CALENDAR)}" data-over="${over.length}" data-assignments="${roll.assignments}">
-      <div class="tabs res-tabs" role="tablist">${tabs.map(([key, label]) => `<button type="button" role="tab" class="res-tab" data-action="res-tab" data-tab="${key}" aria-selected="${view.tab === key}">${esc(t(L, label))}</button>`).join("")}</div>
-      <div class="card__body">${view.tab === "roles" ? tabRoles : view.tab === "prices" ? tabPrices : view.tab === "notes" ? tabNotes : tabDetails}</div>
+    ${sel ? `<div class="card" style="margin-top:12px" data-res-panel data-res-id="${esc(selId)}" data-active="${sel.active}" data-type="${esc(sel.type || "")}"
+        data-max="${sel.unitsPerTime == null ? "" : esc(sel.unitsPerTime)}" data-units="${sel.units == null ? "" : esc(sel.units)}"
+        data-cost="${sel.plannedCost == null ? "" : esc(sel.plannedCost)}" data-calendar="${esc(sel.calendar || "")}"
+        data-assignments="${sel.assignments}" data-revision="${esc(sel.revision || "")}">
+      <div class="card__head"><h2 class="card__title">${icon("file", "icon-sm")}${esc(sel.name == null ? sel.id : sel.name)}</h2>
+        <span class="mono tertiary" style="font-size:10px">${esc(selId)}</span></div>
+      <div class="tabs res-tabs" role="tablist">${tabs.map(([key, label]) => `<button type="button" role="tab" class="res-tab" data-action="res-tab" data-tab="${key}" aria-selected="${ui.tab === key}">${esc(t(L, label))}</button>`).join("")}</div>
+      <div class="card__body">${ui.tab === "roles" ? tabRoles : ui.tab === "prices" ? tabPrices : ui.tab === "notes" ? tabNotes : tabDetails}</div>
     </div>` : ""}
-    ${sel ? `<div class="card" style="margin-top:12px" data-res-chart data-res-id="${esc(selId)}">
+    <div class="card" style="margin-top:12px" data-res-usage>
       <div class="card__head"><h2 class="card__title">${icon("chart", "icon-sm")}${esc(t(L, "eng.resCurve"))}</h2>
-        <span class="row" style="gap:6px;align-items:center"><span class="row" style="gap:5px;font-size:10px;color:var(--cubi-text-tertiary)">
-          <span class="legend-item"><span class="legend-swatch" style="background:var(--cubi-chart-1)"></span>${esc(t(L, "eng.demand"))}</span>
-          <span class="legend-item"><span class="legend-swatch" style="background:var(--cubi-chart-3)"></span>${esc(t(L, "eng.capacity"))}</span></span>
-          <span class="seg">${["month", "week"].map((g) => `<button class="btn btn--sm res-gran${view.gran === g ? " is-active" : ""}" type="button" data-action="res-gran" data-gran="${g}" aria-pressed="${view.gran === g}">${esc(t(L, `eng.resGran_${g}`))}</button>`).join("")}</span>
-        </span></div>
+        <span class="caps-label">${esc(t(L, "eng.resUsageNote", { route: "/p6/resource-spreads", status: (view && view.reads && view.reads.usageStatus) || "—" }))}</span></div>
       <div class="card__body">
-        ${lineChart({
-          labels: prof.map((p) => (view.gran === "month" ? monthLabel(p.month) : p.month.slice(5))),
-          series: [
-            { name: t(L, "eng.demand"), data: prof.map((p) => p.units), color: "var(--cubi-chart-1)", area: true },
-            { name: t(L, "eng.capacity"), data: prof.map((p) => p.capacity), color: "var(--cubi-chart-3)", dashed: true, dots: false },
-          ],
-          yMax: Math.max(1, ...prof.map((p) => Math.max(p.units, p.capacity || 0))) * 1.15, unit: "", width: 900, height: 210, padLeft: 44,
-          title: `${tr(L, sel.name)} — ${t(L, "eng.resCurve")}`,
-        })}
-        ${over.length ? `<div class="context-note" style="margin-top:8px">${icon("alert", "icon-sm")}<span>${esc(t(L, "eng.resOverBody", { n: fmtNum(L, over.length), list: over.slice(0, 3).map((p) => `${view.gran === "month" ? monthLabel(p.month) : p.month} +${fmtNum(L, p.over)}`).join(", ") }))}</span></div>`
-          : `<div class="context-note" style="margin-top:8px">${icon("check", "icon-sm")}<span>${esc(t(L, "eng.resNoOver"))}</span></div>`}
+        ${dataState(L, sections.usage, { emptyKey: "eng.resUsageEmpty", skeleton: 2 })}
+        ${view && view.usageMessageKey ? `<p class="mono tertiary" style="font-size:10px;margin-top:8px">${esc(t(L, "eng.resUsageMessage", { key: view.usageMessageKey }))}</p>` : ""}
       </div>
-    </div>` : ""}
-    <div class="context-note" style="margin-top:12px">${icon("info", "icon-sm")}<span>${esc(t(L, "eng.resSessionNote"))}</span></div>
+    </div>
+    <div class="context-note" style="margin-top:12px" data-res-provenance>
+      ${icon("info", "icon-sm")}<span>${esc(t(L, "eng.resReadsNote", {
+        pool: fmtNum(L, (view && view.reads && view.reads.pool) || 0),
+        assign: fmtNum(L, (view && view.reads && view.reads.assignments) || 0),
+        status: (view && view.reads && view.reads.usageStatus) || "—",
+      }))}${view && view.reads && view.reads.assignmentsWithoutPoolRow ? ` · ${esc(t(L, "eng.resOutsidePool", { n: fmtNum(L, view.reads.assignmentsWithoutPoolRow) }))}` : ""}${strays ? ` · ${esc(t(L, "eng.resOrphanNote", { n: fmtNum(L, strays) }))}` : ""}</span>
+      ${carriedList ? `<span class="mono tertiary" style="font-size:10px">${esc(t(L, "eng.resCarriedNote", { list: carriedList }))}</span>` : ""}
+    </div>
+    <div class="context-note" style="margin-top:8px">${icon("alert", "icon-sm")}<span>${esc(t(L, "eng.resOpenNote"))}</span></div>
   </div>`;
 }
 

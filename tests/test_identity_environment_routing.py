@@ -413,11 +413,16 @@ def test_mounted_identity_files_match_the_reviewed_design_deliverable() -> None:
     assert '"live-cubi"' in resolver
     for address in ("/api/session", "/api/projects", "p6/earned-value", "/api/enterprise/"):
         assert address in resolver, address
-    # Stage 5 lands the fifth and last environment, so the pin carries the whole bound list rather
-    # than a count: an environment leaves the sample set only when its own leg is written.
-    assert 'BOUND_ENVIRONMENTS = ["enterprise", "scenario", "reports", "assistant", "workbench"]' in " ".join(
+    # Stage 5 lands the fifth visual environment; map item 21 adds the resources pool, which is bound as a
+    # data id and reached through Engineering's Resources tab. The pin carries the whole bound list rather
+    # than a count: a surface leaves the sample set only when its own leg is written.
+    assert 'BOUND_ENVIRONMENTS = ["enterprise", "scenario", "reports", "assistant", "workbench", "resources"]' in " ".join(
         resolver.split()
     )
+    # Engineering is not in the list above, and cannot be: only one of its tabs is bound, which is what
+    # the per-tab resolver below is for.
+    assert 'BOUND_TABS = { engineering: ["resources"] }' in " ".join(resolver.split())
+    assert 'const BOUND_ENVIRONMENTS = ["enterprise", "scenario", "reports", "assistant", "workbench", "resources"]' in resolver
     # The two lists that must move together: the resolver's and the Workbench card's.
     bridge = (ROOT / "apps" / "web" / "src" / "identity-environments.ts").read_text(
         encoding="utf-8"
@@ -426,6 +431,10 @@ def test_mounted_identity_files_match_the_reviewed_design_deliverable() -> None:
     for environment in ("enterprise", "scenario", "reports", "assistant", "workbench"):
         assert f'"{environment}"' in live, environment
     assert live.count('"') == 10, "the card list carries exactly the five identities, nothing extra"
+    assert '"resources"' not in live, (
+        "the served environment card still names five environments: the sixth bound surface is one tab "
+        "inside Engineering, and relabelling the environment would claim its other nine tabs too"
+    )
     assert "/styles.css" not in resolver
     assert "main.bundle.js" not in resolver
     # The bound side of the seam is empty of the sample module: the file that renders the four
@@ -1012,7 +1021,7 @@ def test_served_witness_reads_the_workbench_sections_it_claims() -> None:
         "async function runIdentityScenarioJourney", 1
     )[0]
     assert 'await import("/identity/assets/js/source.js")' in enterprise
-    assert "the browser's own bound list must be the five visual identities" in enterprise
+    assert "the browser's own bound list must be the five visual environments plus the register's data id" in enterprise
     assert 'lastBound.modes["portfolio-board"] === lastBound.mode_sample' in enterprise
     assert "the fifth identity environment states its live read" in enterprise
     assert "identity-sample-set" not in enterprise, "no identity document is unbound in this build"
@@ -1435,9 +1444,226 @@ def test_the_painted_kpi_basis_states_the_denominator_the_cap_creates() -> None:
     assert "scripted, never served" in item, "and the served half stays open in words"
     assert "90fda1bf0" in map_doc, "the header books #2874's landing, which is what this unit's map edit is for"
     assert "item 19's collision in a different slot" in item, "the class the unit belongs to is named in its own block"
-    for coord in ("source.js:2333-2419", "source.js:2430", "source.js:2450-2457", "source.js:2235",
-                  "source.js:1724", "i18n.js:938", "i18n.js:151", "i18n.js:740",
+    for coord in ("source.js:2352-2438", "source.js:2449", "source.js:2469-2476", "source.js:2254",
+                  "source.js:1743", "i18n.js:976", "i18n.js:151", "i18n.js:778",
                   "project_lifecycle_routes.py:11208", "project_lifecycle_routes.py:11359",
                   "project_lifecycle_routes.py:11415", "project_lifecycle_routes.py:11987"):
         assert coord in map_doc, f"{coord} is a coordinate this unit's insertions moved and re-measured"
     assert "eighteen lines stale" in item, "and the drift the census found stays written down"
+
+
+def test_resources_tab_reads_the_resource_register_and_prints_only_served_values() -> None:
+    """Map item 21: Engineering's Resources tab becomes the first surface bound inside an environment that
+    stays sample, so the pin has to hold two things apart at once. The screen may read only the three
+    routes the register answers, and the live label may reach only the tab that reads them.
+
+    Measured on the composed runtime, for ``CUBI-REF-001``: ``p6/resources`` answers 40 rows under
+    ``p6-resource-api.v1``, ``p6/resource-assignments`` answers 240 rows under
+    ``p6-resource-read-api.v1``, ``p6/resource-spreads`` answers **404 ``ROUTE_NOT_FOUND``**, ``?limit=3``
+    on the pool still answers 40 rows, and an anonymous session is refused with 401 ``SESSION_REQUIRED``
+    while planner and viewer are not - so the tab claims no permission state either.
+    """
+    resolver = (ROOT / "apps" / "web" / "identity" / "assets" / "js" / "source.js").read_text(encoding="utf-8")
+    whole_screen = (ROOT / "apps" / "web" / "identity" / "assets" / "js" / "screens-core.js").read_text(encoding="utf-8")
+    app = (ROOT / "apps" / "web" / "identity" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+
+    # The per-tab mode: one tab of Engineering is bound, and nothing else about that environment changes.
+    assert 'const BOUND_TABS = { engineering: ["resources"] };' in resolver
+    assert "if (tab && (BOUND_TABS[environment] || []).includes(tab)) return environmentDataMode(tab);" in resolver
+    assert "if (environment === \"resources\") return resources;" in resolver
+
+    # The three reads, in the routes' own names, plus the two contracts the screen was written against.
+    for address in ("p6/resources", "p6/resource-assignments", "p6/resource-spreads"):
+        assert address in resolver, address
+    for contract in ('"p6-resource-api.v1"', '"p6-resource-read-api.v1"'):
+        assert contract in resolver, contract
+    flat = " ".join(resolver.split())
+    # The pool is the spine: an answerless pool blocks the screen instead of painting assignments alone.
+    assert "if (!poolRead.ok) return failResources(poolRead.error);" in flat
+    # Nothing is asked for that the route would ignore, and the sums are said to be sums.
+    assert "p6/resources?limit" not in flat
+    assert "assignmentsWithoutPoolRow" in resolver
+    assert "dataDate: null," in resolver
+
+    # The screen slice: renderResources only, bounded below by the Costs screen it hands over to.
+    screen = whole_screen.split("export function renderResources", 1)[1].split("export function renderCosts", 1)[0]
+    printed = re.sub(r"/\*.*?\*/", "", screen, flags=re.S)
+    for frame in ("dataState(L, sections.pool", "dataState(L, sections.assignments", "dataState(L, sections.usage"):
+        assert frame in screen, frame
+    assert "resourcesView()" in screen and "resourcesSections()" in screen
+    assert "eng.resColUnitsCalc" in screen and "eng.resColCostCalc" in screen, "the computed columns name themselves"
+    assert "data-res-usage" in screen, "the refused curve keeps a place on the page"
+    assert "data-res-provenance" in screen, "and the read census is printed rather than held in a comment"
+
+    # The sample pool is not reachable from this screen any more, in the imported names or the helpers.
+    for sample in ("resBook(", "roleDefs", "resourceAssignments", "resourceShifts", "DEMO_DATA_DATE",
+                   "DEFAULT_RESOURCE_PRICE_PER_UNIT", "DEFAULT_PROJECT_CALENDAR", "RES_TYPE_LABEL",
+                   "lineChart(", "money("):
+        assert sample not in printed, f"{sample}: a bound screen cannot read the shipped sample or draw an invented curve"
+    for action in ('data-action="res-add"', 'data-action="res-modify"', 'data-action="res-delete"',
+                   'data-action="undo"', 'data-action="res-gran"', 'data-action="res-goto-activity"'):
+        assert action not in screen, f"{action}: a read surface does not offer this write"
+    assert screen.count("eng.resWritesLocked") == 3, "the three write controls are refused with a reason, not removed"
+
+    # Wiring: the tab loads on entry, retries only itself, and the shell chip follows the tab.
+    assert "surfaceMode(state.route.name, state.route.sub) === MODE_LIVE" in app
+    assert 'if (name === "engineering" && state.route.sub === "resources" && resourcesState().status === "idle") loadResources();' in app
+    assert 'state.route.name === "engineering" && state.route.sub === "resources") loadResources({ force: true })' in app
+    assert 'const served = (resourcesView() || {}).rows || [];' in app, "a selection is accepted only for a row the register answered"
+
+
+def test_the_bound_resources_copy_is_translated_in_both_bundles() -> None:
+    """Every label the bound screen prints exists in both bundles, and no sentence asks for a variable
+    its call site does not send: an unfilled ``{parent}`` reaching the document is the same class of
+    defect as an invented number, and this unit ships six keys that take one."""
+    i18n = (ROOT / "apps" / "web" / "identity" / "assets" / "js" / "i18n.js").read_text(encoding="utf-8")
+    screen = (ROOT / "apps" / "web" / "identity" / "assets" / "js" / "screens-core.js").read_text(encoding="utf-8")
+    en = i18n.split("  en: {", 1)[1].split("  fa: {", 1)[0]
+    fa = i18n.split("  fa: {", 1)[1].split("\n};", 1)[0]
+    slice_ = screen.split("export function renderResources", 1)[1].split("export function renderCosts", 1)[0]
+    keys = sorted(set(re.findall(r'"(eng\.res[A-Za-z0-9_]+|state\.retry)"', slice_)))
+    assert keys, "the bound screen reads its copy from the bundle"
+    for key in keys:
+        assert f'"{key}"' in en, f"{key} missing from the English bundle"
+        assert f'"{key}"' in fa, f"{key} missing from the Persian bundle"
+    for key in keys:
+        raw = re.search(r'"%s": "([^"]*)"' % re.escape(key), en)
+        if not raw:
+            continue
+        asked = set(re.findall(r"\{(\w+)\}", raw.group(1)))
+        if not asked:
+            continue
+        sent = re.findall(r't\(L, "%s", \{([^}]*)\}' % re.escape(key), slice_)
+        assert sent, f'{key} asks for {sorted(asked)} but the screen never passes variables'
+        supplied = set(re.findall(r"(\w+):", " ".join(sent)))
+        assert asked <= supplied, f"{key} asks for {sorted(asked)}, the call site sends {sorted(supplied)}"
+
+
+def test_served_resources_witness_reads_the_routes_and_frames_it_claims() -> None:
+    """Item 21 is the one unit of this line whose central claim can only be witnessed on a served runtime.
+
+    Items 18-20 were proven with scripted transports, which is enough when the claim is about an answer. This
+    claim is about a *refusal* — `p6/resource-spreads` is 404 on this composition — and a fixture can be written
+    to refuse anything, so the proof is a browser leg. An unpinned leg is not evidence: it can stop comparing
+    and still print a green line. This pin reads the leg and refuses that, in both directions — the leg may only
+    address routes the resolver actually reads and frames the screen actually publishes, its target must come
+    from the served register, and the three measurements that each cost a red run on the way to green (the
+    frozen load census, the body-level error code, the tab-boundary selectors) must still be in the file.
+    """
+    witness = (ROOT / "apps" / "web" / "e2e" / "identity-resources-pool.mjs").read_text(encoding="utf-8")
+    resolver = (ROOT / "apps" / "web" / "identity" / "assets" / "js" / "source.js").read_text(encoding="utf-8")
+    screen = (ROOT / "apps" / "web" / "identity" / "assets" / "js" / "screens-core.js").read_text(encoding="utf-8")
+    sample = (ROOT / "apps" / "web" / "identity" / "assets" / "js" / "data.js").read_text(encoding="utf-8")
+
+    # It boots through the shared harness and stamps its report with the head it ran against, so a green leg
+    # can never be quoted as evidence for some other tree.
+    assert 'import { ensurePreview, stampWitnessReport } from "./witness-boot.mjs";' in witness
+    assert 'import { artifactsDir, gitHead, launchChrome, Page } from "./preview-e2e.mjs";' in witness
+    assert "await ensurePreview(baseUrl, log)" in witness
+    assert "stampWitnessReport(report, scenarios)" in witness
+    assert "head = gitHead()" in witness
+    assert 'if (report.status !== "passed") process.exitCode = 1;' in witness, "a red leg must be a red run"
+
+    # Routes: the leg reads exactly what the resolver reads. The set is taken from the leg rather than
+    # searched for one string at a time, because the same route is named twice in it (once to render, once to
+    # probe) and a pin that only needs one copy to exist lets a renamed half of the leg through.
+    for route in ("/p6/resources", "/p6/resource-assignments", "/p6/resource-spreads"):
+        assert f"readJson(`${{base}}{route}`)" in resolver, route
+    legs = set(re.findall(r'"/p6/(resource[a-z-]*)"', witness))
+    assert legs == {"resources", "resource-assignments", "resource-spreads"}, legs
+    assert "RP-READS-three-routes-were-asked" in witness
+    assert "RP-READS-no-extra-pool-route" in witness
+    assert 'const POOL_CONTRACT = "p6-resource-api.v1";' in witness
+    assert 'const ASSIGN_CONTRACT = "p6-resource-read-api.v1";' in witness
+    assert "p6-resource-api.v1" in resolver and "p6-resource-read-api.v1" in resolver
+
+    # Frames: every selector the leg reads is one the bound screen publishes, so a deleted note or a renamed
+    # row class fails here instead of silently shrinking the leg to a fetch test.
+    for selector in ("tr.res-row", "[data-res-usage]", "[data-res-provenance]"):
+        assert selector in witness, selector
+    assert 'class="res-row' in screen and "data-res-usage" in screen and "data-res-provenance" in screen
+
+    # The refusal is compared against the answer's own body. The first served run read the code off the
+    # envelope, was red, and was wrong: `send()` builds `{ok, status, error}` and the platform's code sits on
+    # the JSON body, so the leg has to name `body?.code` to be comparing anything.
+    assert "read.truth.spreads.body?.code" in witness
+    assert "read.truth.spreads.code" not in witness, "the code is on the answer's body, not the envelope"
+    assert "RP-REFUSAL-section-code" in witness
+    assert "RP-REFUSAL-not-sold-as-retryable" in witness
+    assert "RP-REFUSAL-pool-still-painted" in witness
+
+    # The project is picked by probing the served register for a pool that answers rows on the measured
+    # contract, so no id authored in this file can be what the leg agrees with.
+    assert 'fetch("/api/projects"' in witness
+    assert "RP-ENTRY-the-answering-pool-is-on-the-measured-contract" in witness
+    assert "CUBI-REF" not in witness, "the witness may not name a project of its own"
+
+    # The load census is frozen when the document paints. Without the split the harness's own `?limit=3`
+    # probe — the request that proves the route ignores a limit — is counted as one of the screen's reads,
+    # which is the second red run.
+    assert "loadCensus = requests.slice();" in witness
+    assert "RP-READS-the-probe-belongs-to-the-harness" in witness
+    assert "RP-READS-limit-was-not-asked-for" in witness
+
+    # The ban list is the shipped sample pool, checked against the file that authors it: a name nothing writes
+    # anywhere is a check that cannot fail, and so proves nothing about the bound screen.
+    invented = re.findall(r"^const INVENTED = \[([^\]]*)\]", witness, re.M)[0]
+    names = [n.strip().strip('"') for n in invented.split(",") if n.strip()]
+    assert len(names) >= 5, names
+    for name in names:
+        assert name in sample, f"{name} is banned by the witness but authored nowhere, so the ban never bites"
+
+    # The tab boundary is witnessed from both sides, on selectors the activities screen really paints — the
+    # leg first waited on `tr[data-act]` and `.eng-sub`, which that screen does not publish, and timed out.
+    assert '"#/engineering/resources"' in witness and '"#/engineering/activities"' in witness
+    assert 'document.querySelectorAll("tr.row-activity").length > 0 && Boolean(document.querySelector(".eng-viewbar"))' in witness, \
+        "the leg must wait on what the activities screen publishes"
+    assert "tr.row-activity" in witness and "eng-viewbar" in witness
+    assert "RP-CHIP-sibling-tab-holds-no-bound-rows" in witness
+    assert "RP-CHIP-resources-tab-carries-the-served-project" in witness
+
+    # A read unit does not get to write through the platform, and the leg proves the screen offers no write.
+    assert 'method: "POST"' not in witness, "the resources leg may not write through the platform"
+    assert "RP-CLEAN-writes-are-refused-not-offered" in witness
+    assert "RP-CLEAN-provenance-is-on-the-page" in witness
+
+    # Item 21's map block owes two statements a green suite would otherwise imply: that only reads are bound,
+    # and that the served leg was red before it was green. Refusing the softening is the point.
+    map_doc = (ROOT / "docs" / "design" / "CUBI_IDENTITY_DATA_BINDING_MAP_2026-12-23.md").read_text(encoding="utf-8")
+    item = map_doc.split("21. **The Engineering resources tab", 1)[1].split("## 5. The data contract", 1)[0]
+    for claim in ("What stays open", "46/46", "38/43", "45/46", "404 `ROUTE_NOT_FOUND`", "still names five",
+                  "dataDate: null", "assignmentsWithoutPoolRow", "not a sixth identity environment",
+                  "20/20", "5/6 green", "11/12 red", "6/6 green", "second round of reds",
+                  "183 `preview-e2e.mjs:NN` cites", "left to their owners", "bit 9/9",
+                  "3490 tests, 3490 pass, 0 fail"):
+        assert claim in item, claim
+
+
+def test_the_enterprise_leg_follows_the_bound_list_it_compares_against() -> None:
+    """A leg that writes the bound set into an assertion owns a claim about the module, and item 21 moved it.
+
+    ``runIdentityEnterpriseJourney`` imports the served ``source.js`` inside the page and compares the
+    module's own ``BOUND_ENVIRONMENTS`` with a literal. The literal named five ids until this unit added
+    the register's data id, so the leg went red at that comparison before the rest of it could run —
+    measured on a booted preview, not reasoned about: ``LEG RED runIdentityEnterpriseJourney`` with
+    ``ASSERTION_FAILED: the browser's own bound list must be the five visual identities:
+    ["enterprise","scenario","reports","assistant","workbench","resources"]``. Widening the literal is
+    only honest if the leg also asks the served module the tab question, otherwise six ids in a list
+    would be read by the next unit as six environments; both halves are pinned below, and the phrase the
+    leg used to assert is refused so the set cannot be quietly re-narrowed.
+    """
+    legs = (ROOT / "apps" / "web" / "e2e" / "preview-e2e.mjs").read_text(encoding="utf-8")
+    journey = legs.split("async function runIdentityEnterpriseJourney", 1)[1].split(
+        "async function runIdentityScenarioJourney", 1
+    )[0]
+    assert 'JSON.stringify(["enterprise", "scenario", "reports", "assistant", "workbench", "resources"])' in journey
+    assert "five visual identities" not in legs, "the leg still names a set the served module no longer holds"
+    # The tab question is asked of the module, over the tabs a visitor can actually reach.
+    assert 'mod.surfaceMode("engineering", tab)' in journey
+    assert 'surfaces["engineering:" + tab]' in journey
+    assert 'for (const tab of ["resources", "activities", "summary"])' in journey
+    # And the sample half of the rule survives the widening, read rather than assumed.
+    assert "lastBound.modes.engineering === lastBound.mode_sample" in journey
+    assert 'lastBound.surfaces["engineering:resources"] === lastBound.mode_live' in journey
+    assert 'lastBound.surfaces["engineering:activities"] === lastBound.mode_sample' in journey
+    assert '.concat("portfolio-board", "engineering")' in journey, "the environment must be in the census it asserts on"
