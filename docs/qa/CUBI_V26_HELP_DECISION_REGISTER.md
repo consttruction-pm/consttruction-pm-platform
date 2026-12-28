@@ -3710,9 +3710,10 @@ them Oracle trademark boilerplate, and `heading` on 9, all of them product colum
 headings. Help governs what the admin screens do; it says nothing about how a repository file is
 laid out. The inference is therefore made from the register's own conventions rather than from
 Help: a row is a heading plus body paragraphs wrapped at 99 columns, separated by blank lines, with
-a blank line kept above the rules divider, and a heading glued under the paragraph above it is the
-same defect this register already refuses for a lead-in paragraph. That is the standard HS-033 rows
-used and the standard #2885's repair restored.
+a blank line kept above the rules divider, and a heading glued under the same defect this register
+already refuses for a lead-in paragraph. Measured at `371ce8b8d2` that is the shape 67 of the 68
+row headings already have, the one exception being the sheltered foreign row, and it is the shape
+#2885's repair restored for this row.
 
 **What was added.** `register-decision-numbers.mjs` (+94/-7) gains two claims. `row-heading-blank`
 refuses every `### D-<n>` heading whose preceding line is not blank, and
@@ -3769,12 +3770,12 @@ base-vs-head skew HS-033 booked for a CI rollup. The reverse seam is unpoliced o
 `under-heading seam on main at 371ce8b8d: 5 of 68 row headings are followed by a continuation line
 with no blank between, at D-721, D-722, D-727, D-738, D-739` - three of those rows belong to other
 lines and two are this line's own, with the title spilling onto the next line - so a claim that
-refused the shape would rewrite rows it does not own for a convention this line shipped twice. The
-claim is written narrow, above a heading only, and the wider question is recorded here rather than
-settled by force.
+refused the shape would rewrite rows it does not own for a convention this line ships on every row
+whose title runs past one line, this row's own heading included. The claim is written narrow, above
+a heading only, and the wider question is recorded here rather than settled by force.
 
-Booking this row leaves the register at 3,794 CRLF lines with 0 bare LF, row D-740 spanning
-3686..3782, the divider at 3783 with its blank kept above, widest body line
+Booking this row leaves the register at 3,795 CRLF lines with 0 bare LF, row D-740 spanning
+3686..3783, the divider at 3784 with its blank kept above, widest body line
 99, 69 headings / 69 distinct / max D-740, 107 lead-in
 paragraphs and 0 glued, this row's own heading separated by the blank above it, and the
 only row heading still glued at 675 (1 of 69), which is
