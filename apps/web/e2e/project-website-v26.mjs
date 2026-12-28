@@ -19,6 +19,13 @@
  *   why the leg creates and runs one through the product's own report routes rather than seeding the
  *   database: the site publishes what the project stored, so the witness has to store it the way the
  *   project does.
+ * - "Customize a Project Website" (printed p. 4 of 5, :22897-22909) and the two Display Properties tabs
+ *   (Splash :36581-36589, printed p. 167 of 187; Main Form :33040-33049, printed p. 97 of 187): select an
+ *   element by the Item field or by a click in the sample area, set its lines, Save As. Scenario 08 does
+ *   that to two elements and reads the stored map back; scenario 09 publishes the scheme and reads the
+ *   element's rule out of the served page, then has the dialog refuse an out-of-range Size by name.
+ *   Help opens this through an Edit Scheme button on the General tab (:31954); here the eight lines live in
+ *   the publisher dialog itself, which is a shape difference the divergence note states rather than a gap.
  *
  * The unit suites prove the API client and the page state machine
  * (`project-website-api.test.ts`, `workspace-project-website.test.ts`); this file proves the
@@ -61,6 +68,27 @@ const REPORTS_SITE_DIRECTORY = "row86-reports";
 const REPORT_ID = `E2E-PW-RPT-${Date.now().toString(36).toUpperCase()}`;
 const SITE_DIRECTORY = "row79-witness-site";
 const SCHEME_NAME = "Witness Scheme";
+// PUB-001d: the scheme whose element lines this run edits, and the site published with it so the served
+// page - not the dialog - is what answers for the rule.
+const ELEMENT_SCHEME_NAME = "Element Witness Scheme";
+const ELEMENT_SITE_NAME = "Riverside Element Witness";
+const ELEMENT_SITE_DIRECTORY = "row86-elements";
+const ELEMENT_STYLE = { color: "#123456", formatColor: "#abcdef", x: "3", y: "5", font: "serif", size: "22" };
+// Help's Font line offers names; the published page writes a stack. This is the serif stack of the renderer's
+// own table (`src/construction_pm/project_website.py:913-917`), written out here rather than imported so the
+// witness cannot agree with the client about a value the server never paints.
+const SERIF_STACK = "Georgia, 'Times New Roman', serif";
+const ELEMENT_SAMPLE_STYLE = [
+  `background:${ELEMENT_STYLE.color}`,
+  `color:${ELEMENT_STYLE.formatColor}`,
+  `position:relative;left:${ELEMENT_STYLE.x}px;top:${ELEMENT_STYLE.y}px`,
+  `font-family:${SERIF_STACK}`,
+  `font-size:${ELEMENT_STYLE.size}px`,
+  "font-weight:700",
+].join(";");
+// The eight lines, in the order Help prints them for both tabs (Splash `pages.txt:36582-36589`,
+// Main Form `:33041-33049`): Item, Color, Location, Font, Size, Color, B, I.
+const ELEMENT_LINE_ORDER = "item,color,location,font,size,format_color,bold,italic";
 
 const exceptions = [];
 const consoleErrors = [];
@@ -120,21 +148,28 @@ async function openPublisher(page) {
     return true;
   })()`);
   assert(triggerOpened, "Tools ▸ Publish submenu trigger is missing");
-  await sleep(300);
-  const clicked = await page.evaluate(`(() => {
+  // The row this leg clicks is painted by a flyout that opens on the frame after the trigger is expanded, and
+  // it is gone again by the next read. A fixed sleep lost it (3 of the 6 local runs of this unit failed here),
+  // and waiting for it in a *separate* read lost it too: the wait passed and the click that followed it still
+  // found nothing. Check and click therefore happen inside one read, under HS-029's rule — an explicit budget,
+  // and the time spent recorded for the artifact.
+  const waitingAt = Date.now();
+  const clicked = await page.waitFor(`(() => {
     const item = [...document.querySelectorAll('[data-desktop-command="tools.publish.site"]')]
       .find((entry) => entry.getClientRects().length > 0);
     if (!item || item.hasAttribute("disabled")) return false;
     item.click();
     return true;
-  })()`);
-  assert(clicked, "Tools ▸ Publish ▸ Project Web Site is missing or disabled");
+  })()`, "Tools ▸ Publish ▸ Project Web Site painted, enabled and clicked", 15000);
+  const menuWaitMs = Date.now() - waitingAt;
+  assert(clicked === true, "Tools ▸ Publish ▸ Project Web Site was never painted, enabled and clicked");
   await page.waitForSelector("[data-project-website-dialog]", "Project Web Site Publisher dialog", 20000);
   await page.waitFor(`(() => {
     const dialog = document.querySelector("[data-project-website-dialog]");
     return Boolean(dialog && dialog.querySelector("[data-pw-root]") && !dialog.querySelector("[data-pw-loading]"));
   })()`, "publisher listing loaded", 30000);
   await sleep(500);
+  return { menuWaitMs };
 }
 
 async function dialogState(page) {
@@ -196,6 +231,39 @@ async function dialogState(page) {
           })),
           empty: Boolean(group.querySelector("[data-pw-reports-empty]")),
           note: (group.querySelector("[data-pw-reports-note]")?.textContent || "").replace(/\\s+/g, " ").trim(),
+        };
+      })(),
+      elements: (() => {
+        const group = dialog.querySelector("[data-pw-elements]");
+        if (!group) return null;
+        const lineName = (node) => node.getAttribute("data-pw-element-line");
+        return {
+          state: group.getAttribute("data-state"),
+          legend: (group.querySelector("legend")?.textContent || "").replace(/\\s+/g, " ").trim(),
+          legendHtml: (group.querySelector("legend")?.outerHTML || "").slice(0, 160),
+          unavailable: (group.querySelector("[data-pw-elements-unavailable]")?.textContent || "").replace(/\\s+/g, " ").trim(),
+          selected: group.getAttribute("data-pw-selected-element") ?? null,
+          lines: [...group.querySelectorAll("[data-pw-element-line]")].map(lineName),
+          selectValue: group.querySelector("[data-pw-element-item]")?.value ?? null,
+          items: [...group.querySelectorAll("[data-pw-element-item] option")].map((option) => ({
+            value: option.value,
+            label: (option.textContent || "").replace(/\\s+/g, " ").trim(),
+            tab: option.parentElement?.getAttribute("label") ?? null,
+          })),
+          controls: [...group.querySelectorAll("[data-pw-element-field]")].map((node) => ({
+            field: node.dataset.pwElementField,
+            kind: node.tagName === "SELECT" ? "select" : node.type,
+            answer: node.tagName === "INPUT" && node.type === "checkbox" ? node.checked : node.value,
+            disabled: Boolean(node.disabled),
+          })),
+          limits: (group.querySelector("[data-pw-element-limits]")?.textContent || "").replace(/\\s+/g, " ").trim(),
+          rule: (group.querySelector("[data-pw-element-rule]")?.textContent || "").replace(/\\s+/g, " ").trim(),
+          tab: group.querySelector("[data-pw-sample]")?.getAttribute("data-tab") ?? null,
+          sample: [...group.querySelectorAll("[data-pw-sample-item]")].map((button) => ({
+            element: button.dataset.pwSampleItem,
+            selected: button.classList.contains("is-selected"),
+            style: button.getAttribute("style") ?? "",
+          })),
         };
       })(),
       publishDisabled: Boolean(dialog.querySelector('[data-pw-action="publish"]')?.disabled),
@@ -299,12 +367,33 @@ async function assertLegend(page, groupAttribute, observed, expected, label, sam
   );
 }
 
-async function waitForNotice(page, predicate, label, timeoutMs = 20000) {
+/** What the sample area paints for one item, from a dialog read (`dialogState().elements.sample`). */
+function sampleStyleOf(state, element) {
+  return state?.elements?.sample?.find((row) => row.element === element)?.style;
+}
+
+async function waitForNotice(page, predicate, label, timeoutMs = 20000, settleGapMs = 250) {
   const deadline = Date.now() + timeoutMs;
   let last = null;
   while (Date.now() < deadline) {
     last = await dialogState(page);
-    if (last?.notice && predicate(last)) return last;
+    // PWRC-20's settle rule, applied to the notice rather than to a caption. The product writes the notice
+    // before it re-reads the register (`workspace-project-website.ts:800-814` sets `state.notice`, then
+    // awaits `load()`), and a refresh keeps the old rows on screen because the loading paragraph only paints
+    // while nothing has ever loaded (`:221-223`). So a poll can answer "Published" over the pre-publish
+    // listing — which on a fresh database is no rows at all. A state is only returned once two reads
+    // `settleGapMs` apart are identical, and a state that never settles is a TIMEOUT, not a silent retry.
+    if (last?.notice && predicate(last)) {
+      const settled = JSON.stringify(last);
+      const started = Date.now();
+      await sleep(settleGapMs);
+      const again = await dialogState(page);
+      if (JSON.stringify(again) === settled) {
+        again.noticeSettledAfterMs = Date.now() - started;
+        return again;
+      }
+      last = again;
+    }
     await sleep(300);
   }
   throw new Error(`TIMEOUT waiting for ${label}; notice=${JSON.stringify(last?.notice)} state=${last?.noticeState}`);
@@ -323,6 +412,31 @@ async function clickAction(page, selector) {
     return true;
   })()`);
   assert(clicked, `${selector} is missing or disabled`);
+  await sleep(400);
+}
+
+/**
+ * Click one item inside the Display Properties sample area — "Item: Select the item you want to customize, or
+ * click the item in the sample area" (printed p. 167 of 187, ``pages.txt:36582``).
+ *
+ * The item is found by walking `[data-pw-sample-item]` and comparing the dataset, not by a literal
+ * `[data-pw-sample-item="splash-text"]` selector: those ids are the publisher's inventory
+ * (`src/construction_pm/project_website.py:104-112`), never a string the web sources write, so a literal pair
+ * would be a value no source can resolve. The red message names what the sample actually offered, which is the
+ * difference between "the item is gone" and "the click missed".
+ */
+async function clickSampleItem(page, element) {
+  const result = await page.evaluate(`(() => {
+    const dialog = document.querySelector("[data-project-website-dialog]");
+    if (!dialog) return { clicked: false, reason: "no dialog", offered: [] };
+    const rows = [...dialog.querySelectorAll("[data-pw-sample-item]")];
+    const button = rows.find((row) => row.dataset.pwSampleItem === ${JSON.stringify(element)});
+    if (!button) return { clicked: false, reason: "not offered", offered: rows.map((row) => row.dataset.pwSampleItem) };
+    if (button.disabled) return { clicked: false, reason: "disabled", offered: rows.map((row) => row.dataset.pwSampleItem) };
+    button.click();
+    return { clicked: true, reason: null, offered: rows.map((row) => row.dataset.pwSampleItem) };
+  })()`);
+  assert(result.clicked, `the sample area: ${result.reason} for ${JSON.stringify(element)}, offered ${JSON.stringify(result.offered)}`);
   await sleep(400);
 }
 
@@ -396,6 +510,8 @@ async function main() {
   let siteId = null;
   let siteHref = null;
   let schemeId = null;
+  let elementSchemeId = null;
+  let elementSchemeRevision = null;
   try {
     await page.cdp.send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
     await sleep(300);
@@ -416,17 +532,21 @@ async function main() {
     await sleep(2500);
 
     await scenario("01", "Tools ▸ Publish ▸ Project Web Site opens the publisher dialog on p6-project-website.v1 with the Default scheme protected", async () => {
-      await openPublisher(page);
+      const openedMenu = await openPublisher(page);
       const state = await settledDialogState(page);
       assert(state?.present, "the publisher dialog did not open");
       assert(state.heading === "Project Web Site Publisher", `dialog heading is ${JSON.stringify(state.heading)}`);
       assert(state.privilege === "p6-project-website.v1 · project.publish_project_website", `privilege line is ${JSON.stringify(state.privilege)}`);
       // The note may still disclose what is NOT built, but it may not claim a tab this dialog paints:
-      // printed p. 3 of 5 makes Graphics (step 9) and Reports (step 10) part of the procedure, and the
-      // real remaining gap is the per-element scheme customizer of printed p. 4 of 5.
+      // printed p. 3 of 5 makes Graphics (step 9) and Reports (step 10) part of the procedure, and printed
+      // p. 4 of 5 (``pages.txt:22897-22909``) is the element dialog, so all three of those exist here.
       assert(!state.divergence.includes("Graphics and Reports"), `divergence note still claims the Graphics gap: ${JSON.stringify(state.divergence)}`);
       assert(!state.divergence.includes("Reports tab and per-element scheme editing are not built"), `divergence note still claims the Reports gap: ${JSON.stringify(state.divergence)}`);
-      assert(state.divergence.includes("per-element scheme editing is not built"), `divergence note is ${JSON.stringify(state.divergence)}`);
+      // PUB-001d built the last one: printed p. 4 of 5 steps 2-7 (``pages.txt:22897-22909``) are the element
+      // dialog, and the note may no longer disclose a gap the dialog paints controls for. What it must still
+      // say is the shape Help does not have: Location moves the element's own box, it does not add a graphic.
+      assert(!state.divergence.includes("per-element scheme editing is not built"), `divergence note still claims the element gap: ${JSON.stringify(state.divergence)}`);
+      assert(state.divergence.includes("edits a scheme element by element"), `divergence note is ${JSON.stringify(state.divergence)}`);
       const openedGraphics = state.graphics;
       assert(openedGraphics, "the publisher dialog carries no Graphics group");
       await assertLegend(
@@ -458,6 +578,33 @@ async function main() {
       assert(openedReports.boxes.length === 0 && openedReports.empty, `the Reports tab arrived pre-filled: ${JSON.stringify(openedReports)}`);
       assert(state.readOnly === false, "the admin persona is refused the publisher privilege");
       assert(state.publishDisabled === false, "Publish is disabled for the admin persona");
+      // The Display Properties section is the third panel this dialog owes the chapter, so its arrival is
+      // booked here. The legend is compared to the markup from the same read (PWRC-20's rule) but not through
+      // `assertLegend`: that leg's served-bundle counts are the Graphics spellings and would say nothing about
+      // this caption. `labelDiagnosis` belongs to line 3's next witness, not to this unit.
+      const openedElements = state.elements;
+      assert(openedElements, "the publisher dialog carries no Display Properties section");
+      assert(
+        openedElements.legend === "Display Properties",
+        `Display Properties legend is ${JSON.stringify(openedElements.legend)}, not "Display Properties"; ` +
+          `the same read held ${JSON.stringify(openedElements.legendHtml)}; settle reads ${JSON.stringify(state.trace)}`,
+      );
+      assert(
+        openedElements.state === "ready",
+        `the element panel states ${JSON.stringify(openedElements.state)}: ${JSON.stringify(openedElements.unavailable)}`,
+      );
+      assert(
+        openedElements.lines.join(",") === ELEMENT_LINE_ORDER,
+        `the eight lines are ${JSON.stringify(openedElements.lines)}, not Help's printed order ${ELEMENT_LINE_ORDER}`,
+      );
+      assert(
+        openedElements.items.length === 7,
+        `the Item field offers ${JSON.stringify(openedElements.items.map((item) => item.value))}`,
+      );
+      assert(
+        openedElements.controls.every((row) => !row.disabled),
+        `the element controls are dead on arrival: ${JSON.stringify(openedElements.controls)}`,
+      );
       const defaultScheme = state.schemes.find((scheme) => scheme.id === "default");
       assert(defaultScheme, `no Default scheme is listed: ${JSON.stringify(state.schemes.map((s) => s.id))}`);
       assert(defaultScheme.deleteDisabled, "the built-in Default scheme's Delete button is enabled");
@@ -466,9 +613,12 @@ async function main() {
         heading: state.heading,
         privilege: state.privilege,
         schemes: state.schemes.map((s) => s.id),
+        menuWaitMs: openedMenu.menuWaitMs,
         graphicsOffered: openedGraphics.boxes.length,
         reportsOffered: openedReports.boxes.length,
         reportsEmpty: openedReports.empty,
+        elementsOffered: openedElements.items.length,
+        elementLines: openedElements.lines,
         legendReads: state.trace,
       };
     });
@@ -754,7 +904,260 @@ async function main() {
       };
     });
 
-    await scenario("08", "Close dismisses the dialog and the run recorded no page or server faults", async () => {
+    await scenario("08", "Display Properties edits one scheme element at a time and Save As keeps those lines on that element", async () => {
+      // Help's procedure, printed p. 4 of 5: "Click the General tab, then click Edit Scheme" (:22899), "Click a
+      // splash screen element to select it, or choose an element from the item selector … then customize it in
+      // the fields at the top of the dialog box" (:22901-22902), "Click Save As to save the modified scheme"
+      // (:22906). This product carries the eight lines inside the publisher dialog instead of behind an Edit
+      // Scheme button, which the divergence note states; what this leg proves is the behaviour per element.
+      await clickAction(page, '[data-pw-action="new-scheme"]');
+      await setTextField(page, '[data-pw-scheme-field="name"]', ELEMENT_SCHEME_NAME);
+      await setTextField(page, '[data-pw-scheme-field="splash_text"]', "Element witness splash");
+      const fresh = await settledDialogState(page);
+      assert(fresh.elements?.state === "ready", `a new scheme lost the element panel: ${JSON.stringify(fresh.elements)}`);
+      assert(
+        fresh.elements.controls.every((row) => row.answer === "" || row.answer === false),
+        `a new scheme opens with the previous scheme's lines: ${JSON.stringify(fresh.elements.controls)}`,
+      );
+      await page.setSelect('[data-pw-element-item]', "site-name");
+      await sleep(350);
+      const picked = await settledDialogState(page);
+      assert(picked.elements.selected === "site-name", `the Item field left the selection at ${JSON.stringify(picked.elements.selected)}`);
+      assert(picked.elements.tab === "splash", `site-name is filed under ${JSON.stringify(picked.elements.tab)}`);
+      assert(
+        picked.elements.sample.every((row) => row.style === ""),
+        `an untouched item already paints a rule: ${JSON.stringify(picked.elements.sample)}`,
+      );
+      await setTextField(page, '[data-pw-element-field="color"]', ELEMENT_STYLE.color);
+      await setTextField(page, '[data-pw-element-field="format_color"]', ELEMENT_STYLE.formatColor);
+      await setTextField(page, '[data-pw-element-field="x"]', ELEMENT_STYLE.x);
+      await setTextField(page, '[data-pw-element-field="y"]', ELEMENT_STYLE.y);
+      await page.setSelect('[data-pw-element-field="font"]', ELEMENT_STYLE.font);
+      await setTextField(page, '[data-pw-element-field="size"]', ELEMENT_STYLE.size);
+      await clickAction(page, '[data-pw-element-field="bold"]');
+      await sleep(350);
+      const typed = await settledDialogState(page);
+      const answerOf = (field) => typed.elements.controls.find((row) => row.field === field)?.answer;
+      assert(
+        JSON.stringify(typed.elements.controls.map((row) => row.field)) ===
+          JSON.stringify(["color", "x", "y", "font", "size", "format_color", "bold", "italic"]),
+        `the eight lines are painted in a different order than Help prints them: ${JSON.stringify(typed.elements.controls.map((row) => row.field))}`,
+      );
+      for (const field of ["color", "format_color", "x", "y", "font", "size"]) {
+        assert(answerOf(field) === ELEMENT_STYLE[field], `${field} answers ${JSON.stringify(answerOf(field))}, not ${JSON.stringify(ELEMENT_STYLE[field])}`);
+      }
+      assert(answerOf("bold") === true, `B is ${JSON.stringify(answerOf("bold"))}`);
+      assert(answerOf("italic") === false, `I is ${JSON.stringify(answerOf("italic"))}`);
+      // The sample area is where the two Color lines become visible: "Color: Specify a color for the selected
+      // item" (pages.txt:36583) is the published item's background and "Color: Format the selected item"
+      // (:36587) is its text. A preview that painted the first as letters would show the operator a change the
+      // site never makes, so the exact declaration list is what has to appear here.
+      const paintedSiteName = sampleStyleOf(typed, "site-name");
+      assert(
+        paintedSiteName === ELEMENT_SAMPLE_STYLE,
+        `the sample paints ${JSON.stringify(paintedSiteName)}, not ${JSON.stringify(ELEMENT_SAMPLE_STYLE)}`,
+      );
+      assert(
+        typed.elements.sample.filter((row) => row.element !== "site-name").every((row) => row.style === ""),
+        `the edit leaked to a sibling item: ${JSON.stringify(typed.elements.sample)}`,
+      );
+      assert(
+        typed.elements.sample.find((row) => row.element === "site-name")?.selected === true,
+        `the edited item lost its selection: ${JSON.stringify(typed.elements.sample)}`,
+      );
+      // Help's second way to choose the Item: "or click the item in the sample area" (:36582). Clicking a
+      // splash item must move the eight lines and bring its own (empty) values, not keep typing into site-name.
+      await clickSampleItem(page, "splash-text");
+      await sleep(350);
+      const clicked = await settledDialogState(page);
+      assert(
+        clicked.elements.selected === "splash-text" && clicked.elements.selectValue === "splash-text",
+        `a sample-area click left the Item field at ${JSON.stringify(clicked.elements.selectValue)}`,
+      );
+      assert(
+        clicked.elements.controls.every((row) => row.answer === "" || row.answer === false),
+        `the second item opened holding the first item's lines: ${JSON.stringify(clicked.elements.controls)}`,
+      );
+      // The Main Form tab's items are the same eight lines (pages.txt:33041-33049); only one line is set here,
+      // so the stored rule must carry that line and nothing else.
+      await page.setSelect('[data-pw-element-item]', "page-heading");
+      await sleep(350);
+      const moved = await settledDialogState(page);
+      assert(moved.elements.tab === "main", `page-heading is filed under ${JSON.stringify(moved.elements.tab)}`);
+      assert(
+        moved.elements.sample.every((row) => row.style === ""),
+        `the main-tab sample is not blank before editing: ${JSON.stringify(moved.elements.sample)}`,
+      );
+      await setTextField(page, '[data-pw-element-field="color"]', "#0f1f2f");
+      await sleep(350);
+      const second = await settledDialogState(page);
+      assert(
+        sampleStyleOf(second, "page-heading") === "background:#0f1f2f",
+        `page-heading paints ${JSON.stringify(sampleStyleOf(second, "page-heading"))}`,
+      );
+      // The sample area holds only the selected item's tab, so item isolation is checked per tab: nothing
+      // typed for the heading may show on the navigation, the table heading or the body text beside it.
+      assert(
+        second.elements.sample.filter((row) => row.element !== "page-heading").every((row) => row.style === ""),
+        `one item's line leaked onto its tab: ${JSON.stringify(second.elements.sample)}`,
+      );
+      assert(
+        second.elements.limits.includes("Size 6–96"),
+        `the panel does not state the range it enforces: ${JSON.stringify(second.elements.limits)}`,
+      );
+      await clickAction(page, '[data-pw-action="save-scheme"]');
+      const saved = await waitForNotice(page, (state) => state.noticeState === "ok" && state.notice.includes("scheme"), "element scheme notice");
+      const row = saved.schemes.find((entry) => entry.cells[0] === ELEMENT_SCHEME_NAME);
+      assert(row, `the element scheme is not listed: ${JSON.stringify(saved.schemes.map((s) => s.cells[0]))}`);
+      elementSchemeId = row.id;
+      // Read the bytes the server kept, not the panel's copy of them: a line the operator left blank has to be
+      // stored as untouched rather than as an empty style the published page would then apply.
+      const readBack = await listing(page);
+      const stored = (readBack.body?.schemes ?? []).find((entry) => entry.scheme_id === elementSchemeId);
+      assert(stored, `the listing omits scheme ${JSON.stringify(elementSchemeId)}`);
+      elementSchemeRevision = stored.revision;
+      assert(
+        JSON.stringify(stored.elements?.["site-name"]) ===
+          JSON.stringify({ color: ELEMENT_STYLE.color, format_color: ELEMENT_STYLE.formatColor, x: 3, y: 5, font: ELEMENT_STYLE.font, size: 22, bold: true, italic: null }),
+        `the stored site-name style is ${JSON.stringify(stored.elements?.["site-name"])}`,
+      );
+      assert(
+        JSON.stringify(stored.elements?.["page-heading"]) ===
+          JSON.stringify({ color: "#0f1f2f", format_color: null, x: null, y: null, font: null, size: null, bold: null, italic: null }),
+        `the stored page-heading style is ${JSON.stringify(stored.elements?.["page-heading"])}`,
+      );
+      assert(!Object.keys(stored.elements ?? {}).includes("splash-text"), `an item nobody typed into was stored: ${JSON.stringify(Object.keys(stored.elements ?? {}))}`);
+      // And the lines come back from the server: blank the panel, Load the scheme, and the eight answers are
+      // what was kept — Help's "Scheme: Lists the project Web site schemes you defined" (pages.txt:37553).
+      await clickAction(page, '[data-pw-action="new-scheme"]');
+      await clickAction(page, `[data-pw-edit-scheme="${elementSchemeId}"]`);
+      await sleep(400);
+      await page.setSelect('[data-pw-element-item]', "site-name");
+      await sleep(350);
+      const reloaded = await settledDialogState(page);
+      assert(reloaded.elements.selected === "site-name", `Load left the Item field at ${JSON.stringify(reloaded.elements.selected)}`);
+      const keptAnswers = (state) => {
+        const found = {};
+        for (const row2 of state.elements.controls) found[row2.field] = row2.answer;
+        return found;
+      };
+      assert(
+        JSON.stringify(keptAnswers(reloaded)) ===
+          JSON.stringify({ color: ELEMENT_STYLE.color, x: ELEMENT_STYLE.x, y: ELEMENT_STYLE.y, font: ELEMENT_STYLE.font, size: ELEMENT_STYLE.size, format_color: ELEMENT_STYLE.formatColor, bold: true, italic: false }),
+        `Load did not return the eight stored lines: ${JSON.stringify(keptAnswers(reloaded))}`,
+      );
+      assert(
+        sampleStyleOf(reloaded, "site-name") === ELEMENT_SAMPLE_STYLE,
+        `Load painted ${JSON.stringify(sampleStyleOf(reloaded, "site-name"))} for site-name, not ${JSON.stringify(ELEMENT_SAMPLE_STYLE)}`,
+      );
+      // The second item is on the other tab; selecting it has to show its own single line and nothing of the
+      // splash item's, because Load carries the whole map rather than the last edited row.
+      await page.setSelect('[data-pw-element-item]', "page-heading");
+      await sleep(350);
+      const other = await settledDialogState(page);
+      assert(
+        JSON.stringify(keptAnswers(other)) ===
+          JSON.stringify({ color: "#0f1f2f", x: "", y: "", font: "", size: "", format_color: "", bold: false, italic: false }),
+        `the second item came back holding the first item's lines: ${JSON.stringify(keptAnswers(other))}`,
+      );
+      await capture(page, "08-element-lines");
+      return {
+        schemeId: elementSchemeId,
+        revision: elementSchemeRevision,
+        storedElements: Object.keys(stored.elements ?? {}).sort(),
+        sampleStyle: sampleStyleOf(reloaded, "site-name"),
+        lines: typed.elements.controls.map((row2) => row2.field),
+        refusalFreeOf: keptAnswers(other).color,
+      };
+    });
+
+    await scenario("09", "The scheme's Scheme field republishes with the element rule, and an out-of-range Size is refused by name", async () => {
+      assert(elementSchemeId, "scenario 08 stored no element scheme");
+      // "Scheme: The project Web site's scheme" (pages.txt:31953, General tab of the publisher) — choosing it
+      // here is what carries the element edits into the served page.
+      await page.setSelect('[data-pw-field="scheme_id"]', elementSchemeId);
+      await sleep(400);
+      const chosen = await settledDialogState(page);
+      // Choosing the scheme in the General tab's Scheme field is what carries the element map into the site, so
+      // the panel has to answer with the stored lines rather than with the item that happened to be on screen.
+      assert(chosen.elements.selected === "page-heading", `the Item field moved to ${JSON.stringify(chosen.elements.selected)}`);
+      assert(
+        chosen.elements.controls.find((row) => row.field === "color").answer === "#0f1f2f",
+        `selecting the scheme lost the heading's line: ${JSON.stringify(chosen.elements.controls)}`,
+      );
+      await page.setSelect('[data-pw-element-item]', "site-name");
+      await sleep(350);
+      const splash = await settledDialogState(page);
+      assert(
+        sampleStyleOf(splash, "site-name") === ELEMENT_SAMPLE_STYLE,
+        `selecting the scheme painted ${JSON.stringify(sampleStyleOf(splash, "site-name"))}`,
+      );
+      await setTextField(page, '[data-pw-field="name"]', ELEMENT_SITE_NAME);
+      await setTextField(page, '[data-pw-field="description"]', "Element scheme witness site");
+      await setTextField(page, '[data-pw-field="directory"]', ELEMENT_SITE_DIRECTORY);
+      await clickAction(page, '[data-pw-action="publish"]');
+      const notice = await waitForNotice(page, (state) => state.noticeState === "ok" && state.notice.startsWith("Published"), "element scheme publish notice");
+      const site = notice.sites.find((entry) => entry.cells[0] === ELEMENT_SITE_NAME);
+      assert(site, `the element site is not listed: ${JSON.stringify(notice.sites.map((s) => s.cells[0]))}`);
+      assert(site.cells[2] === ELEMENT_SCHEME_NAME, `the listed scheme cell is ${JSON.stringify(site.cells[2])}`);
+      const file = await fetchResource(page, site.openHref);
+      assert(file.status === 200, `the element site answered ${file.status}`);
+      // The renderer writes one marked rule per customized element, onto the selector it paints
+      // (src/construction_pm/project_website.py:924-941 with ELEMENT_SELECTORS at :120-128), so what the dialog
+      // edited is what the served page has to carry — including which of the two Color lines became background.
+      const rule = `/* scheme-element site-name */ header.splash h1{${ELEMENT_SAMPLE_STYLE}}`;
+      assert(file.text.includes(rule), `the served page lacks ${JSON.stringify(rule)}: ${JSON.stringify(file.text.slice(0, 600))}`);
+      assert(
+        file.text.includes("/* scheme-element page-heading */ main h2{background:#0f1f2f}"),
+        "the served page carries no page-heading rule",
+      );
+      assert(!file.text.includes("/* scheme-element splash-text */"), "the served page styles an element nobody edited");
+      const styleBlock = file.text.slice(file.text.indexOf("<style"), file.text.indexOf("</style>"));
+      // `_scheme_element_rules` is appended after the page's own stylesheet (`project_website.py:924-941`, whose
+      // docstring makes that ordering the point), and the base rule for this very selector is
+      // `header.splash h1{margin:0 0 4px;font-size:1.6rem}` at :982 — equal specificity, so order decides.
+      const baseRule = styleBlock.indexOf("header.splash h1{margin:0 0 4px;font-size:1.6rem}");
+      const ownRule = styleBlock.indexOf("/* scheme-element site-name */");
+      assert(baseRule >= 0 && ownRule > baseRule, `the element rule (index ${ownRule}) is not after the page's own (index ${baseRule})`);
+      // The refusal leg: the panel states Size 6-96, so 500 has to come back named rather than clamped, the
+      // bytes already stored have to survive it, and the line must stay as typed rather than be rewritten.
+      await page.setSelect('[data-pw-element-item]', "site-name");
+      await sleep(350);
+      await setTextField(page, '[data-pw-element-field="size"]', "500");
+      await clickAction(page, '[data-pw-action="save-scheme"]');
+      const refused = await waitForNotice(page, (state) => state.noticeState === "error" && state.notice.includes("point size"), "size refusal notice");
+      const stillTyped = await settledDialogState(page);
+      assert(
+        stillTyped.elements.controls.find((row) => row.field === "size").answer === "500",
+        `the refusal rewrote the operator's line to ${JSON.stringify(stillTyped.elements.controls.find((row) => row.field === "size").answer)}`,
+      );
+      const afterRefusal = await listing(page);
+      const kept = (afterRefusal.body?.schemes ?? []).find((entry) => entry.scheme_id === elementSchemeId);
+      assert(kept?.revision === elementSchemeRevision, `the refused write moved the revision ${elementSchemeRevision} -> ${kept?.revision}`);
+      assert(kept?.elements?.["site-name"]?.size === 22, `the refused write stored size ${JSON.stringify(kept?.elements?.["site-name"]?.size)}`);
+      // The same save with a legal size goes through, so the refusal is about the value and not about the field.
+      await setTextField(page, '[data-pw-element-field="size"]', "24");
+      await clickAction(page, '[data-pw-action="save-scheme"]');
+      const resaved = await waitForNotice(page, (state) => state.noticeState === "ok" && state.notice.startsWith("Saved scheme"), "repaired size notice");
+      const repaired = (resaved.schemes.find((entry) => entry.cells[0] === ELEMENT_SCHEME_NAME) ?? {});
+      assert(repaired.id === elementSchemeId, `the repaired save is not the same scheme: ${JSON.stringify(repaired)}`);
+      const finalRead = await listing(page);
+      const finalScheme = (finalRead.body?.schemes ?? []).find((entry) => entry.scheme_id === elementSchemeId);
+      assert(finalScheme?.revision === elementSchemeRevision + 1, `the accepted save kept revision ${JSON.stringify(finalScheme?.revision)}`);
+      assert(finalScheme?.elements?.["site-name"]?.size === 24, `the accepted size is ${JSON.stringify(finalScheme?.elements?.["site-name"]?.size)}`);
+      await capture(page, "09-element-rule");
+      return {
+        schemeId: elementSchemeId,
+        siteId: site.id,
+        pages: Number(site.cells[5]),
+        rule,
+        refusal: refused.notice,
+        refusedRevision: kept?.revision,
+        acceptedRevision: finalScheme?.revision,
+      };
+    });
+
+    await scenario("10", "Close dismisses the dialog and the run recorded no page or server faults", async () => {
       await clickAction(page, '[data-pw-action="close-dialog"]');
       await sleep(600);
       const gone = await page.evaluate(`Boolean(document.querySelector("[data-project-website-dialog]"))`);

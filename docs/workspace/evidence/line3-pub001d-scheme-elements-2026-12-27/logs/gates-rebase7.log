@@ -1,0 +1,191 @@
+ 65 files changed, 4363 insertions(+), 91 deletions(-)
+files 65
+47fda0b6e on origin/main a405608dd ===
+ram load 74% avail 2 GB
+=== Z0 diff against origin/main (main moved twice since the sixth head: #2879 identity KPI denominator, #2878 KB-04 stage47 re-stage) ===
+=== A1 harness-selectors, 2026-12-28T04:37:13+03:30 ===
+ram load 74% avail 1.7 GB
+ℹ tests 71
+ℹ pass 71
+ℹ fail 0
+=== A2 five e2e suites in one node --test process (the shape that caught the handle-wait fault) ===
+ram load 74% avail 2.07 GB
+ℹ handleWaitMs=594 budgetMs=15000
+ℹ tests 61
+ℹ pass 61
+ℹ fail 0
+=== A3 same five suites, one process per file, as apps/web/package.json chains them, 2026-12-28T04:41:05+03:30 ===
+ram load 74% avail 2.05 GB
+witness-control | ℹ tests 18 ℹ pass 18 ℹ fail 0 
+witness-boot | ℹ tests 12 ℹ pass 12 ℹ fail 0 
+ram-instrument | ℹ tests 3 ℹ pass 3 ℹ fail 0 
+nav-flyout | ℹ tests 14 ℹ pass 14 ℹ fail 0 
+witness-teardown | ℹ tests 14 ℹ pass 14 ℹ fail 0 
+=== B tsx unit legs, from apps/web where those two files live ===
+ram load 75% avail 1.94 GB
+ℹ tests 64
+ℹ suites 0
+ℹ pass 64
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 7117.5175
+=== B2 node --check, 2026-12-28T04:43:45+03:30 ===
+check ok apps/web/e2e/project-website-v26.mjs
+check ok apps/web/e2e/harness-selectors.test.mjs
+check ok apps/web/e2e/witness-teardown.test.mjs
+check ok docs/qa/tools/v26-help-parity-audit/preflight-witness-hooks.mjs
+=== B3 migration trio ===
+ram load 83% avail 1.5 GB
+......s.........s......s                                                 [100%]
+21 passed, 3 skipped in 7.86s
+=== F website pytest suites (8) ===
+ram load 79% avail 1.62 GB
+..                                                                       [100%]
+146 passed in 23.03s
+=== H pwrc20 legend trace ===
+ram load 78% avail 1.7 GB
+.........                                                                [100%]
+9 passed in 13.81s
+=== L register decision numbers, 2026-12-28T04:44:57+03:30 ===
+ram load 73% avail 2.09 GB
+........                                                                 [100%]
+8 passed in 5.50s
+=== I the three quartet files this row rides on, 2026-12-28T04:45:13+03:30 ===
+ram load 82% avail 1.54 GB
+.............................................                            [100%]
+45 passed in 7.79s
+=== I2 key_matrix_check alone on the seventh head - #2878 touched the carry file, so the base-side red is re-measured, not assumed ===
+ram load 81% avail 1.55 GB
+tests\test_key_matrix_check.py:475: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_key_matrix_check.py::test_the_provenance_tool_verifies_the_committed_carry_file
+1 failed, 23 passed in 74.85s (0:01:14)
+=== R7 the provenance control on the new base, pinned and named, exit taken from node ===
+ram load 76% avail 1.9 GB
+control checkout HEAD a405608dd | origin/main a405608dd | shallow false
+branch head is an ancestor of the control commit? YES | merge-base a405608dd
+grep -c normalize_scheme_elements in control src:  rc=0
+control_verify_exit=1
+PROVENANCE_DRIFT docs/qa/tools/v26-help-parity-audit/key-matrix-overrides.tsv line 2 is not what the history implies (tracked 66 lines vs derived 66): "ENG-KEY-K013\tcubi_impl\tmenu \"worksp
+head_verify_exit=1
+PROVENANCE_DRIFT docs/qa/tools/v26-help-parity-audit/key-matrix-overrides.tsv line 2 is not what the history implies (tracked 66 lines vs derived 66): "ENG-KEY-K013\tcubi_impl\tmenu \"worksp
+=== C preflight on the seventh head, 2026-12-28T04:47:16+03:30 ===
+ram load 81% avail 1.52 GB
+project-website-v26 | harness: apps\web\e2e\project-website-v26.mjs web sources: D:\Temp\line3-pub001d-wt\apps\web\src attributes painted through .dataset assignments: 216 attr names: 33/33 resolved attr=value pairs: 27/27 resolved command ids: 1/1 resolved api routes: 3/3 resolved PREFLIGHT GREEN: every asserted hook, command id and route resolves in the merged sources 
+dictionary-codes-v26 | harness: apps\web\e2e\dictionary-codes-v26.mjs web sources: D:\Temp\line3-pub001d-wt\apps\web\src attributes painted through .dataset assignments: 216 attr names: 17/17 resolved attr=value pairs: 8/8 resolved command ids: 0/0 resolved api routes: 3/3 resolved PREFLIGHT GREEN: every asserted hook, command id and route resolves in the merged sources 
+control: data-activity-context-menu in set=true | fabricated data-activity-context-menu-not-a-hook resolves=no
+control: value="admin" resolves=yes | fabricated value="admin-not-a-role" resolves=NO (correct)
+HOOK-CONTROL ok
+=== D census + control ===
+ram load 86% avail 1.04 GB
+census keyboard=136 ({"VERIFIED":91,"BLOCKED":21,"DOCUMENTED DIVERGENCE":24}) context=193 ({"VERIFIED":180,"BLOCKED":9,"DOCUMENTED DIVERGENCE":4}) search=52 ({"VERIFIED":44,"DOCUMENTED DIVERGENCE":8})
+census toolbar=139 ({"MATCH":84,"ENTERPRISE_SCOPE":6,"PARTIAL":28,"GAP":15,"DOCUMENTED_DIVERGENCE":5,"P6_DESKTOP_ONLY":1}) register=141 rows, line-5 verified=51 partial=1 zero-scenario=0
+GREEN: line 5's four ledgers and its witness rows are in the closed dispositions this census pins
+CONTROL PASS: all 9 planted falsifications were refused
+=== E register run claims + src citation coverage ===
+14 claims, 0 rows refusing
+evidence 25 non-CI rows, 0 relocate, 3 resolve as written, 0 cite a directory, 22 phrase-only against a baseline of 22, 0 unresolvable, 0 ambiguous
+files 38 carriers 70 cites 153 anchored 96 unanchored 57
+baseline pinned 57 today 57 grown 0 shrunk 0
+GREEN: every anchored src citation resolves, and the unanchored class is exactly the pinned set
+=== M register-decision-numbers --check and --control, 2026-12-28T04:47:46+03:30 ===
+register 67 row headings, 67 distinct, max D-737, 0 duplicated, 0 malformed, dividers at 3640
+NOT RE-MEASURED: decision-row-lost-from-base
+4 claims, 0 refusing
+control 4 plants, 0 not biting; the unmutated copy refuses 0 ways
+=== K migration tail-pin audit ===
+tests/test_ai_action_decision_tools.py:823:    assert len(PRODUCTION_STEPS) == 74
+tests/test_migrations_report_organizations.py:62:    assert len(PRODUCTION_STEPS) == 74
+chain tail 74 project-website-scheme-elements steps 74
+pins step 73 without step 74: tests/integration/test_postgres_mcp_project_selection_live.py
+=== N coverage-matrix check alone, 2026-12-28T04:48:27+03:30 ===
+ram load 85% avail 1.09 GB
+.....                                                                    [100%]
+5 passed in 8.57s
+=== G doc gates (5 files) on the seventh head, 2026-12-28T04:48:43+03:30 ===
+ram load 77% avail 1.81 GB
+.............................................                            [100%]
+45 passed in 81.22s (0:01:21)
+docgate_exit=0
+=== P2 matrix section 2.1 date-led rows: new base vs this tree ===
+working §2.1 date-led rows: 272
+origin/main §2.1 date-led rows: 271
+this row present in working, absent on base: True / True
+=== REBASE-7 batch done 2026-12-28T04:50:11+03:30 ===
+=== R7b the control re-pinned on the new base: ancestry the right way round, exit from the tool itself, 2026-12-28T04:51:19+03:30 ===
+control checkout HEAD a405608dd | origin/main a405608dd | shallow false
+is the branch head 47fda0b6e an ancestor of the control commit? no
+merge-base(47fda0b6e, control HEAD) = a405608dd
+control tree grep -c normalize_scheme_elements: rc=1 hits=none
+control tree grep -c project-website-scheme-elements: rc=1 hits=none
+control tree grep -c ELEMENT_FIELDS: rc=1 hits=none
+control_verify_exit=1 (node direct, no pipe)
+control output, every line the tool printed: HEAD a405608dd regenerated into a temporary directory | drifted cells: 64 across 15 rows; carried 64, refreshed 0 {"cubi_impl":7,"method":7,"precondition":7,"actual":14,"divergence":13,"evidence":13,"eviden | carried prose comes from 4 commits: | b45b2a3a5 2026-12-09 docs(qa): record CB-17 close-out on the combined head | e053b6c70 2026-12-26 CB-69 booking: the Progress Spotlight witness, and ENG-KEY-K046 re | 322631bf6 2026-12-28 feat(p6-codes): a code labelled Global is filed once for the tenan | a405608dd 2026-12-28 line5 KB-04: re-stage the 103 cascade rows on stage47, and fix the | PROVENANCE_DRIFT docs/qa/tools/v26-help-parity-audit/key-matrix-overrides.tsv line 2 is not what the history implies (tracked 66 lines vs derived 66):
+head_verify_exit=1
+head output, every line the tool printed: HEAD 47fda0b6e regenerated into a temporary directory | drifted cells: 64 across 15 rows; carried 64, refreshed 0 {"cubi_impl":7,"method":7,"precondition":7,"actual":14,"divergence":13,"evidence":13,"eviden | carried prose comes from 4 commits: | b45b2a3a5 2026-12-09 docs(qa): record CB-17 close-out on the combined head | e053b6c70 2026-12-26 CB-69 booking: the Progress Spotlight witness, and ENG-KEY-K046 re | 322631bf6 2026-12-28 feat(p6-codes): a code labelled Global is filed once for the tenan | a405608dd 2026-12-28 line5 KB-04: re-stage the 103 cascade rows on stage47, and fix the | PROVENANCE_DRIFT docs/qa/tools/v26-help-parity-audit/key-matrix-overrides.tsv line 2 is not what the history implies (tracked 66 lines vs derived 66):
+drift identical on control and head: True
+R7 note: block R7 printed "branch head is an ancestor of the control commit? YES" from --is-ancestor HEAD 47fda0b6e, which is the reverse of the question the row asks; R7b is the line that supports it. R7 also printed an empty grep with rc=0, which was head's exit, not git grep's.
+=== E2 register-run-claims full output on the seventh head, 2026-12-28T04:52:05+03:30 ===
+runclaims_exit=0
+register 141 rows, 154 citations, 134 distinct runs, 25 rows cite no run, 0 cited runs absent from the map
+disclosed red-run harvests: activities-v26-scenarios, activity-export-assign-v26, activity-group-sort-v26, activity-scope-v26, activity-trace-logic-v26, calendars-v26, documents-binary-v26, gantt-cale
+14 claims, 0 rows refusing
+evidence 25 non-CI rows, 0 relocate, 3 resolve as written, 0 cite a directory, 22 phrase-only against a baseline of 22, 0 unresolvable, 0 ambiguous
+=== D3 the census run in a checkout pinned to the new base, so the keyboard split booked here is the base's rather than this unit's, 2026-12-28T05:06:55+03:30 ===
+control checkout HEAD a405608dd | origin/main a405608dd | shallow false
+branch head 47fda0b6e an ancestor of the control commit? no
+control_census_exit=0 | census keyboard=136 ({"VERIFIED":91,"BLOCKED":21,"DOCUMENTED DIVERGENCE":24}) context=193 ({"VERIFIED":180,"BLOCKED":9,"DOCUMENTED DIVERGENCE":4}) search=52 ({"VERIFIED":44,"DOCUMENTED DIVERGENCE":8}) | census toolbar=139 ({"MATCH":84,"ENTERPRISE_SCOPE":6,"PARTIAL":28,"GAP":15,"DOCUMENTED_DIVERGENCE":5,"P6_DESKTOP_ONLY":1}) register=141 rows, line-5 verified=51 partial=1 zero-scenario=0 | GREEN: line 5's four ledgers
+head_census_exit=0 | census keyboard=136 ({"VERIFIED":91,"BLOCKED":21,"DOCUMENTED DIVERGENCE":24}) context=193 ({"VERIFIED":180,"BLOCKED":9,"DOCUMENTED DIVERGENCE":4}) search=52 ({"VERIFIED":44,"DOCUMENTED DIVERGENCE":8}) | census toolbar=139 ({"MATCH":84,"ENTERPRISE_SCOPE":6,"PARTIAL":28,"GAP":15,"DOCUMENTED_DIVERGENCE":5,"P6_DESKTOP_ONLY":1}) register=141 rows, line-5 verified=51 partial=1 zero-scenario=0 | GREEN: line 5's four ledgers
+D3 note: the control checkout is main at the base this branch lands onto and carries none of this branch, so a keyboard split that matches between the two lines is the base moving, not this unit; the register and matrix the two runs read differ by this unit's rows, which is why the register= tallies are compared separately.
+=== G2 doc gates, coverage check and the doc-reading node audits on the settled text, 2026-12-28T05:08:15+03:30 ===
+head 47fda0b6e dirty (this batch reads the working tree that becomes the next commit) | origin/main a405608dd
+load 81% avail 1.52 GB
+docgate_exit=0 (pytest invoked directly, exit from pytest) | 45 passed in 192.78s (0:03:12)
+cov_exit=0 | 5 passed in 15.75s
+census_exit=0 | census keyboard=136 ({"VERIFIED":91,"BLOCKED":21,"DOCUMENTED DIVERGENCE":24}) context=193 ({"VERIFIED":180,"BLOCKED":9,"DOCUMENTED DIVERGENCE":4}) search=52 ({"VERIFIED":44,"DOCUMENTED DIVERGENCE":8}) | census toolbar=139 ({"MATCH":84,"ENTERPRISE_SCOPE":6,"PARTIAL":28,"GAP":15,"DOCUMENTED_DIVERGENCE":5,"P6_DESKTOP_ONLY":1}) register=141 rows, line-5 verified=51 partial=1 zero-scenario=0 | GREEN: line 5's four ledgers
+census_control_exit=0 | CONTROL PASS: all 9 planted falsifications were refused
+runclaims_exit=0 | register 141 rows, 154 citations, 134 distinct runs, 25 rows cite no run, 0 cited runs absent from the map | 14 claims, 0 rows refusing | evidence 25 non-CI rows, 0 relocate, 3 resolve as written, 0 cite a directory, 22 phrase-only against a baseline of 22, 0 unresolvable, 0 ambiguous
+srccov_exit=0 | files 38 carriers 70 cites 153 anchored 96 unanchored 57 | baseline pinned 57 today 57 grown 0 shrunk 0 | GREEN: every anchored src citation resolves, and the unanchored class is exactly the pinned set
+rdn_exit=0 | register 67 row headings, 67 distinct, max D-737, 0 duplicated, 0 malformed, dividers at 3660 | NOT RE-MEASURED: decision-row-lost-from-base | 4 claims, 0 refusing
+rdn_control_exit=0 | ys
+preflight_exit=0 | eb\src attributes painted through .dataset assignments: 216 attr names: 33/33 resolved attr=value pairs: 27/27 resolved command ids: 1/1 resolved api routes: 3/3 resolved PREFLIGHT GREEN: every asserted hook, command id and route resolves in the merged sources
+hook_control_exit=0 |  ok
+G2 note: every exit above comes from the process named, not from a pipe; the text this batch reads is the restated register, matrix row and witness.md, and the only prose that moves after it is the diffstat digits zfix.py settles to its own fixed point and the two timings booked from this block, which no gate reads.
+=== G2 done 2026-12-28T05:12:27+03:30 ===
+=== G3 doc gates, coverage check and the doc-reading node audits on the settled text, 2026-12-28T05:16:15+03:30 ===
+G3 re-runs the settled-text batch because two prose corrections landed after block G2: the stray "named inside the sentence." fragment the restatement left at the head of the register's gates paragraph is gone, and witness.md's diffstat is back in the +I/−D house shape. Nothing else in the three docs moves between this batch and the commit.
+head 47fda0b6e dirty (this batch reads the working tree that becomes the next commit) | origin/main a405608dd
+load 74% avail 2.03 GB
+docgate_exit=0 (pytest invoked directly, exit from pytest) | 45 passed in 80.08s (0:01:20)
+cov_exit=0 | 5 passed in 8.76s
+census_exit=0 | census keyboard=136 ({"VERIFIED":91,"BLOCKED":21,"DOCUMENTED DIVERGENCE":24}) context=193 ({"VERIFIED":180,"BLOCKED":9,"DOCUMENTED DIVERGENCE":4}) search=52 ({"VERIFIED":44,"DOCUMENTED DIVERGENCE":8}) | census toolbar=139 ({"MATCH":84,"ENTERPRISE_SCOPE":6,"PARTIAL":28,"GAP":15,"DOCUMENTED_DIVERGENCE":5,"P6_DESKTOP_ONLY":1}) register=141 rows, line-5 verified=51 partial=1 zero-scenario=0 | GREEN: line 5's four ledgers
+census_control_exit=0 | CONTROL PASS: all 9 planted falsifications were refused
+runclaims_exit=0 | register 141 rows, 154 citations, 134 distinct runs, 25 rows cite no run, 0 cited runs absent from the map | 14 claims, 0 rows refusing | evidence 25 non-CI rows, 0 relocate, 3 resolve as written, 0 cite a directory, 22 phrase-only against a baseline of 22, 0 unresolvable, 0 ambiguous
+srccov_exit=0 | files 38 carriers 70 cites 153 anchored 96 unanchored 57 | baseline pinned 57 today 57 grown 0 shrunk 0 | GREEN: every anchored src citation resolves, and the unanchored class is exactly the pinned set
+rdn_exit=0 | register 67 row headings, 67 distinct, max D-737, 0 duplicated, 0 malformed, dividers at 3662 | NOT RE-MEASURED: decision-row-lost-from-base | 4 claims, 0 refusing
+rdn_control_exit=0 | decision-number-duplicate: bites (no two rows may book the same `### D-<n>` number) | decision-heading-malformed: bites (a `### D` row heading must read `### D-<digits> ` plus a title) | decision-row-lost-from-base: bites (every row the base ref carries must still be present here) | rules-divider-shape: bites (one `---` divider above the rules heading, with a blank line kept above it) | control 4 plants, 0 not biting; the unmutated copy refuses 0 ways
+preflight_exit=0 | eb\src attributes painted through .dataset assignments: 216 attr names: 33/33 resolved attr=value pairs: 27/27 resolved command ids: 1/1 resolved api routes: 3/3 resolved PREFLIGHT GREEN: every asserted hook, command id and route resolves in the merged sources
+hook_control_exit=0 | HOOK-CONTROL ok
+G3 note: every exit above comes from the process named, not from a pipe; the text this batch reads is the restated register, matrix row and witness.md, and the only prose that moves after it is the diffstat digits zfix.py settles to its own fixed point and the two timings booked from this block, which no gate reads.
+=== G3 done 2026-12-28T05:18:04+03:30 ===
+=== Z1 diffstat and bare-LF census on the staged tree (3 lines, rewritten in place) ===
+zdiffstat origin/main..staged: 66 files changed, 4599 insertions(+), 91 deletions(-)
+zbareLF: 66 working-copy paths read, 66 ok, 0 bare, 0 deleted before this pass; znote: these are the same numbers the register row, the matrix row and witness.md book
+=== G4 doc gates, coverage check and the doc-reading node audits on the settled text, 2026-12-28T05:21:15+03:30 ===
+G4 re-runs the batch a fourth time because the sentence that books it grew a clause after block G3 - the clause naming the three kinds of digit that may still move (diffstat, positional cite, the two timings from this block) is itself prose. This batch reads the paragraph as it lands; only those digits move after it.
+head 47fda0b6e dirty (this batch reads the working tree that becomes the next commit) | origin/main a405608dd
+load 78% avail 1.7 GB
+docgate_exit=0 (pytest invoked directly, exit from pytest) | 45 passed in 102.52s (0:01:42)
+cov_exit=0 | 5 passed in 12.47s
+census_exit=0 | census keyboard=136 ({"VERIFIED":91,"BLOCKED":21,"DOCUMENTED DIVERGENCE":24}) context=193 ({"VERIFIED":180,"BLOCKED":9,"DOCUMENTED DIVERGENCE":4}) search=52 ({"VERIFIED":44,"DOCUMENTED DIVERGENCE":8}) | census toolbar=139 ({"MATCH":84,"ENTERPRISE_SCOPE":6,"PARTIAL":28,"GAP":15,"DOCUMENTED_DIVERGENCE":5,"P6_DESKTOP_ONLY":1}) register=141 rows, line-5 verified=51 partial=1 zero-scenario=0 | GREEN: line 5's four ledgers
+census_control_exit=0 | CONTROL PASS: all 9 planted falsifications were refused
+runclaims_exit=0 | register 141 rows, 154 citations, 134 distinct runs, 25 rows cite no run, 0 cited runs absent from the map | 14 claims, 0 rows refusing | evidence 25 non-CI rows, 0 relocate, 3 resolve as written, 0 cite a directory, 22 phrase-only against a baseline of 22, 0 unresolvable, 0 ambiguous
+srccov_exit=0 | files 38 carriers 70 cites 153 anchored 96 unanchored 57 | baseline pinned 57 today 57 grown 0 shrunk 0 | GREEN: every anchored src citation resolves, and the unanchored class is exactly the pinned set
+rdn_exit=0 | register 67 row headings, 67 distinct, max D-737, 0 duplicated, 0 malformed, dividers at 3664 | NOT RE-MEASURED: decision-row-lost-from-base | 4 claims, 0 refusing
+rdn_control_exit=0 | decision-number-duplicate: bites (no two rows may book the same `### D-<n>` number) | decision-heading-malformed: bites (a `### D` row heading must read `### D-<digits> ` plus a title) | decision-row-lost-from-base: bites (every row the base ref carries must still be present here) | rules-divider-shape: bites (one `---` divider above the rules heading, with a blank line kept above it) | control 4 plants, 0 not biting; the unmutated copy refuses 0 ways
+preflight_exit=0 | eb\src attributes painted through .dataset assignments: 216 attr names: 33/33 resolved attr=value pairs: 27/27 resolved command ids: 1/1 resolved api routes: 3/3 resolved PREFLIGHT GREEN: every asserted hook, command id and route resolves in the merged sources
+hook_control_exit=0 | HOOK-CONTROL ok
+G4 note: every exit above comes from the process named, not from a pipe; the text this batch reads is the restated register, matrix row and witness.md, and the only prose that moves after it is the diffstat digits zfix.py settles to its own fixed point and the two timings booked from this block, which no gate reads.
+=== G4 done 2026-12-28T05:23:34+03:30 ===

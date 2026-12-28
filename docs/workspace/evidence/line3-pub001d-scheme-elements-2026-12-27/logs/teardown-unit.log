@@ -1,0 +1,46 @@
+✔ a profile another process is holding open is not reported as removed (1563.956ms)
+✔ only the two documented families are reclaimable, and the refusal is not a formality (15.0835ms)
+✔ a profile is retired through a claim rename, read-only contents included, and never by path alone (11.6684ms)
+✔ a directory that cannot be claimed is left exactly where it was (48.6841ms)
+✖ staleness is the newest mtime anywhere inside, not the directory entry (9147.7188ms)
+✔ a sweep that cannot rename a live profile leaves it alone (10542.1738ms)
+✔ CUBI_WITNESS_KEEP_TMP=1 keeps every profile for a debugging run (139.8517ms)
+✔ the sweep only ever names what it was authorised to name (20.5928ms)
+✔ stopping a browser means the whole tree, and a dead child is not an error (4150.6883ms)
+✔ vercel-preview-workspace retires its browser and its profile on every exit path (6.3761ms)
+✔ preview-e2e retires its runtime directory without changing what importers read (172.6481ms)
+✔ the teardown rules still fire on the leaks they exist to catch (467.5495ms)
+✔ the module keeps its own promises: no side effects on import, and a direct run reports counts (2.7924ms)
+✔ clearReadOnlyTree reaches a read-only leaf that rmSync refuses (4.5353ms)
+ℹ tests 14
+ℹ suites 0
+ℹ pass 13
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 28131.3411
+
+✖ failing tests:
+
+test at e2e\witness-teardown.test.mjs:218:1
+✖ staleness is the newest mtime anywhere inside, not the directory entry (9147.7188ms)
+  AssertionError [ERR_ASSERTION]: the sweep counted a name it could not classify; families and temp root disagree
+  
+  1 !== 0
+  
+      at TestContext.<anonymous> (file:///D:/Temp/line3-pub001d-wt/apps/web/e2e/witness-teardown.test.mjs:241:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 1,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

@@ -1,0 +1,67 @@
+=== A1 harness-selectors ===
+ℹ tests 71
+ℹ pass 71
+ℹ fail 0
+=== A2 five e2e suites ===
+✖ a profile another process is holding open is not reported as removed (1318.9591ms)
+ℹ tests 61
+ℹ pass 60
+ℹ fail 1
+✖ failing tests:
+✖ a profile another process is holding open is not reported as removed (1318.9591ms)
+=== B tsx unit legs ===
+ℹ tests 64
+ℹ pass 64
+ℹ fail 0
+=== B2 node --check ===
+check ok apps/web/e2e/project-website-v26.mjs
+check ok apps/web/e2e/harness-selectors.test.mjs
+check ok docs/qa/tools/v26-help-parity-audit/preflight-witness-hooks.mjs
+=== B3 migration trio ===
+......s.........s......s                                                 [100%]
+21 passed, 3 skipped in 19.00s
+=== C preflight (fixed checker) ===
+project-website-v26 | attr names: 33/33 resolved attr=value pairs: 27/27 resolved command ids: 1/1 resolved api routes: 3/3 resolved PREFLIGHT GREEN: every asserted hook, command id and route resolves in the merged sources 
+preview-e2e | attr names: 123/129 resolved | STALE: data-ai-section, data-cubi-context, data-rep-section, data-scn-section, data-served, data-wb-section attr=value pairs: 80/186 resolved | STALE: data-action="ai-question", data-action="ai-submit", data-action="assumption", data-action="demo-toast", data-action="open-live-project", data-action="rep-export", data-action="rep-refresh", data-action="scenario-create", data-action="scenario-preview", data-action="scenario-refresh", data-action="source-retry", data-action="wb-group", data-activity-edit="NEW-100", data-activity-id="A130", data-activity-id="A140", data-activity-id="AI-100", data-activity-id="NEW-100", data-activity-id="NEW-400", data-activity-update-form="NEW-100", data-ai-section="head", data-ai-section="plan", data-ai-section="proposals", data-ai-section="studios", data-ai-section="turn", data-gantt-activity-id="A130", data-gantt-activity-id="AI-100", data-nav="enterprise", data-nav="scenario", data-option="maximum_multiple_float_paths", data-option="multiple_float_paths_enabled", data-project-id="CUBI-REF-001", data-project-id="CUBI-REF-002", data-rep-section="catalogue", data-rep-section="definitions", data-rep-section="evm", data-rep-section="meta", data-rep-section="milestones", data-rep-section="rollups", data-rep-section="series", data-risk="R-AIW-1", data-role="ai-input", data-scn-section="create", data-scn-section="divergences", data-scn-section="link", data-scn-section="merge", data-testid="access-grants", data-testid="access-organizations", data-testid="access-policy", data-testid="access-registers", data-testid="access-roles", data-testid="access-teams", data-testid="access-users", data-testid="audit-events", data-testid="audit-table", data-testid="dashboard-portlets", data-testid="directory-form", data-testid="directory-result", data-testid="directory-table", data-testid="engineering-connections", data-testid="knowledge-cards", data-testid="login-preview-signin", data-testid="project-overview", data-testid="project-tab-body", data-testid="projects-count", data-testid="projects-eps", data-testid="projects-filter-status", data-testid="projects-freshness", data-testid="projects-portal", data-testid="projects-refresh", data-testid="projects-register", data-testid="projects-search", data-testid="projects-sort", data-testid="projects-table", data-testid="tab-catalogue-table", data-testid="tab-documents", data-testid="tab-documents-table", data-testid="tab-engineering", data-testid="tab-issues-table", data-testid="tab-overview", data-testid="tab-reports", data-testid="tab-reports-table", data-testid="tab-resources", data-testid="tab-resources-table", data-testid="tab-risk", data-testid="tab-risks-table", data-testid="tasks-create-form", data-testid="tasks-create-toggle", data-testid="tasks-register", data-wb-section="context", data-wb-section="portfolio", data-wb-section="register", data-wb-section="risks", data-wb-section="studios", data-wbs-id="E2E-WBS-DESIGN", href="/cubi/enterprise/projects/", name="calendar_ref", name="date_system", name="decision", name="projectDateSystem", name="projectDescription", name="projectName", name="projectStartDate", name="project_start", name="start_date", placeholder="Person or resource name", placeholder="Task title" command ids: 1/1 resolved api routes: 29/30 resolved | STALE: /api/projects/project-does-not-exist/p6/wbs PREFLIGHT RED: 113 stale reference(s) - fix the harness or say so in the PR, do not spend the window 
+dictionary-codes-v26 | attr names: 17/17 resolved attr=value pairs: 8/8 resolved command ids: 0/0 resolved api routes: 3/3 resolved PREFLIGHT GREEN: every asserted hook, command id and route resolves in the merged sources 
+top-down-estimation-v26 | attr names: 79/79 resolved attr=value pairs: 30/33 resolved | STALE: value="function_point", value="material", value="prior_experience" command ids: 1/1 resolved api routes: 3/3 resolved PREFLIGHT RED: 3 stale reference(s) - fix the harness or say so in the PR, do not spend the window 
+attributes painted through .dataset assignments: 216
+control: data-activity-context-menu in set=true | fabricated data-activity-context-menu-not-a-hook resolves=no
+control: value="admin" resolves=yes | fabricated value="admin-not-a-role" resolves=NO (correct)
+HOOK-CONTROL ok
+hook_control_exit=0
+=== D census + control ===
+census keyboard=136 ({"VERIFIED":98,"BLOCKED":10,"DOCUMENTED DIVERGENCE":28}) context=193 ({"VERIFIED":180,"BLOCKED":9,"DOCUMENTED DIVERGENCE":4}) search=52 ({"VERIFIED":44,"DOCUMENTED DIVERGENCE":8})
+census toolbar=139 ({"MATCH":84,"ENTERPRISE_SCOPE":6,"PARTIAL":28,"GAP":15,"DOCUMENTED_DIVERGENCE":5,"P6_DESKTOP_ONLY":1}) register=140 rows, line-5 verified=50 partial=1 zero-scenario=0
+GREEN: line 5's four ledgers and its witness rows are in the closed dispositions this census pins
+census_exit=0
+CONTROL visual_row_loses_a_cell caught=true findings=2 first=register workspace-visual-acceptance-v26: counters 5/0 disagree with the pinned 6/0
+CONTROL row_falls_back_to_a_zero_scenario_booking caught=true findings=3 first=register activity-details-behavior-v26: counters 0/0 disagree with the pinned 10/0
+CONTROL closed_row_reopens_on_the_old_red caught=true findings=3 first=register exchange-v26: status PARTIAL, expected VERIFIED
+CONTROL PASS: all 9 planted falsifications were refused
+census_control_exit=0
+=== E register run claims ===
+register 140 rows, 153 citations, 133 distinct runs, 25 rows cite no run, 0 cited runs absent from the map
+disclosed red-run harvests: activities-v26-scenarios, activity-export-assign-v26, activity-group-sort-v26, activity-scope-v26, activity-trace-logic-v26, calendars-v26, documents-binary-v26, gantt-calendar-nonworking-toggle-v26, layout-undo-redo-v26, project-register-v26, projects-v26, workspace-shell-v26
+14 claims, 0 rows refusing
+evidence 25 non-CI rows, 0 relocate, 3 resolve as written, 0 cite a directory, 22 phrase-only against a baseline of 22, 0 unresolvable, 0 ambiguous
+run_claims_exit=0
+=== E2 src citation coverage ===
+baseline pinned 57 today 57 grown 0 shrunk 0
+broken cites 0
+GREEN: every anchored src citation resolves, and the unanchored class is exactly the pinned set
+cite_exit=0
+=== F website pytest suites ===
+........................................................................ [ 98%]
+..                                                                       [100%]
+146 passed in 60.00s (0:01:00)
+=== G doc gates ===
+.............................................                            [100%]
+45 passed in 584.37s (0:09:44)
+=== G2 pwrc20 legend trace ===
+.........                                                                [100%]
+9 passed in 27.91s
+=== H census/boot gates ===
+.....................................................................    [100%]
+69 passed in 184.87s (0:03:04)
+=== DONE ===
