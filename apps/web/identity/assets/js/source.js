@@ -24,8 +24,14 @@ export const MODE_LIVE = "live-cubi";
 /* Environments whose screens are bound to server reads. The connection lands one
    environment at a time in the owner's order (Enterprise, Scenario, Reports,
    Assistant, Workbench); an unbound environment keeps the sample model and says so. With the
-   Workbench bound last, no identity environment reads the sample set any more. */
-export const BOUND_ENVIRONMENTS = ["enterprise", "scenario", "reports", "assistant", "workbench"];
+   Workbench bound last, no identity *environment* reads the sample set any more.
+   `resources` is different in kind and is named here anyway: it is the first bound
+   surface inside the Engineering environment, whose other tabs (activities, wbs, gantt, costs,
+   progress, baselines, calendars, relationships, reports) are still the prototype's. So for the
+   Resources tab the printed mode is the surface's, not the environment's — see `surfaceMode` and
+   the status line in app.js — and an unbound Engineering tab must never inherit this name's live
+   claim. */
+export const BOUND_ENVIRONMENTS = ["enterprise", "scenario", "reports", "assistant", "workbench", "resources"];
 
 const EVM_READ_CONTRACT = "p6-earned-value-read-model.v1";
 const EVM_PERIOD_CONTRACT = "p6-earned-value-period-series.v1";
@@ -502,6 +508,7 @@ function stateFor(environment) {
   if (environment === "reports") return reports;
   if (environment === "assistant") return assistant;
   if (environment === "workbench") return workbench;
+  if (environment === "resources") return resources;
   return enterprise;
 }
 
@@ -561,6 +568,18 @@ export function isEnvironmentBound(environment) {
    shows the server's own code (ctx.dataCode), not a fallback. */
 export function environmentDataMode(environment) {
   return isEnvironmentBound(environment) ? MODE_LIVE : MODE_SAMPLE;
+}
+
+/* A tab inside an unbound environment can be bound on its own, which is exactly the state the
+   Resources screen is in: the Engineering environment still renders the prototype, and its Resources
+   tab now renders the register. The printed line describes the surface under the visitor's eyes, so
+   the tab is named here rather than inheriting the environment's answer — and a tab that is not on
+   this list keeps the environment's mode, so no other Engineering tab can borrow this claim. */
+const BOUND_TABS = { engineering: ["resources"] };
+
+export function surfaceMode(environment, tab) {
+  if (tab && (BOUND_TABS[environment] || []).includes(tab)) return environmentDataMode(tab);
+  return environmentDataMode(environment);
 }
 
 /* The shape a bound screen renders before the platform has answered. It carries no
@@ -712,7 +731,7 @@ function buildPortfolioView({ rows, mapped, factsList, groups, risksRead, decisi
         tone: "neutral",
         series: null,
         /* Past the cap this card counts projects the table will never print, because `rows` is the whole
-           register (source.js:659 passes allRows) while the fan-out ran over the slice. The number stays
+           register (source.js:678 passes allRows) while the fan-out ran over the slice. The number stays
            register-scoped, so the claim attached to it has to say which register and how much of it was read.
            Same comparison as the truncation flag above, carried on both card lines and pinned to three copies. */
         basisKey: rows.length > MAX_REGISTER_ROWS ? "ent.kpiBasisRegisterTruncated" : "ent.kpiBasisRegister",
@@ -2435,7 +2454,7 @@ export function loadIdentityActor({ force = false } = {}) {
    `/api/session/portfolio` on one handler, and states in its own comment that PUT is canonical
    while POST answers the identical single-value write "because the client transport guarantees
    post() and only optionally put()". The identity transport is that client — `postJson` at
-   source.js:127 is the only verb it has — so this screen posts, exactly as the workspace's own
+   source.js:133 is the only verb it has — so this screen posts, exactly as the workspace's own
    `storePortfolioSelection` does when its host has no `put` (apps/web/src/workspace-portfolio.ts).
    Nothing is added to the server, no table and no second store: the choice persists on the login
    session under the same `cubi-portfolio-selection.v1` contract the pulse already reads.
@@ -2478,6 +2497,250 @@ export async function selectPortfolioGroup(portfolioKey) {
 
 export function workbenchAction() {
   return workbench.action;
+}
+
+/* ============================== the resources pool (map item 21) ==============================
+
+   Engineering's Resources screen was the last surface this document still let present a pool it
+   shipped itself: `screens-core.js:829` handed `resources.js` fourteen sample crews, six roles and
+   twenty-five assignments, and the screen printed them under the heading "resource pool" as though
+   they belonged to a project. The platform does keep a resource register, and this runtime answers it.
+   Measured on the composed preview (`construction_pm.preview.runtime.open_preview_runtime`, fresh
+   SQLite, admin session), for `CUBI-REF-001`:
+
+     · `GET /api/projects/{p}/p6/resources` → 200, 40 rows, envelope `{contract_version, resources}`,
+       each row `{contract_version: "p6-resource-api.v1", kind: "p6_resource", scope, resource}` and
+       `resource` carrying exactly `resource_id, name, resource_type, parent_resource_id, calendar_id,
+       default_units_per_time, unit_of_measure, email, is_active, record_revision`
+       (http/project_lifecycle_routes.py:3453 matched, :3477-3480 built).
+     · `GET …/p6/resource-assignments` → 200, 240 rows, `p6-resource-read-api.v1`, the roll-up this
+       screen's Units and Cost columns had been inventing.
+     · `GET …/p6/resource-spreads` → **404 `ROUTE_NOT_FOUND`, `retryable: false`,
+       `message_key: "error.route.not_found"`** — the route is composed only when its API kwarg is
+       present (`http/project_lifecycle_routes.py:10277`), and this preview does not pass it. So the
+       usage curve is refused by the server, not by this document: the first refusal in this line that
+       a booted page witnesses rather than a fixture scripts.
+     · `?limit=3` on the pool read still answers 40 rows — the same ignored parameter item 19 measured
+       on `/p6/activities`, so the pool census has to count what arrived, not what was asked for.
+     · anonymous → 401 `SESSION_REQUIRED`, planner and viewer → 200: the register is not role-gated on
+       this composition, so no permission state is claimed here.
+
+   Nothing in this block falls back to the sample pool. A row the platform did not answer is absent
+   from the table; a field the rows did not carry is counted as absent and said so; the curve card
+   paints the route's own code. */
+
+const RESOURCE_POOL_CONTRACT = "p6-resource-api.v1";
+const RESOURCE_ASSIGNMENT_CONTRACT = "p6-resource-read-api.v1";
+const RESOURCES_SECTION_KEYS = ["pool", "assignments", "usage"];
+
+let resources = { status: "idle", view: null, sections: pendingSections(RESOURCES_SECTION_KEYS), error: null, promise: null };
+
+/** The pool row as the route answers it. Keys are the served names; nothing is renamed into a nicer shape. */
+function resourceRecord(row) {
+  const r = (row && row.resource) || row || {};
+  return {
+    id: r.resource_id == null ? "" : String(r.resource_id),
+    name: r.name == null ? null : String(r.name),
+    type: r.resource_type == null ? null : String(r.resource_type),
+    parent: r.parent_resource_id == null || r.parent_resource_id === "" ? null : String(r.parent_resource_id),
+    calendar: r.calendar_id == null || r.calendar_id === "" ? null : String(r.calendar_id),
+    unitsPerTime: r.default_units_per_time == null ? null : String(r.default_units_per_time),
+    unit: r.unit_of_measure == null || r.unit_of_measure === "" ? null : String(r.unit_of_measure),
+    email: r.email == null || r.email === "" ? null : String(r.email),
+    active: r.is_active !== false,
+    revision: r.record_revision == null ? null : String(r.record_revision),
+  };
+}
+
+/* Which fields the answer actually carried, counted over the rows that arrived. The screen prints this
+   census beside the pool so a column that is empty because the platform is empty is never read as a
+   column that is empty because this unit forgot to fill it. */
+function carriedFields(rows) {
+  const names = ["name", "resource_type", "parent_resource_id", "calendar_id", "default_units_per_time",
+    "unit_of_measure", "email", "is_active", "record_revision"];
+  const carried = {};
+  for (const key of names) {
+    carried[key] = rows.reduce((n, row) => {
+      const v = (row && row.resource ? row.resource : row || {})[key];
+      return v == null || v === "" ? n : n + 1;
+    }, 0);
+  }
+  return { carried, of: rows.length };
+}
+
+function decimalSum(values) {
+  /* The register answers money and units as decimal strings. They are added here, in the open, and the
+     column header says the sum is computed by the screen — the platform never sends a roll-up. */
+  let total = 0;
+  let answered = 0;
+  for (const value of values) {
+    if (value == null || value === "") continue;
+    const n = Number(value);
+    if (!Number.isFinite(n)) continue;
+    total += n;
+    answered += 1;
+  }
+  return { total, answered };
+}
+
+function buildResourcesView({ projectId, poolRead, assignmentsRead, usageRead }) {
+  const poolRows = poolRead.ok ? (poolRead.payload.resources || []) : [];
+  const assignmentRows = assignmentsRead.ok ? (assignmentsRead.payload.assignments || []) : [];
+  const roll = new Map();
+  for (const row of assignmentRows) {
+    const a = (row && row.assignment) || row || {};
+    const id = a.resource_id == null ? "" : String(a.resource_id);
+    if (!id) continue;
+    if (!roll.has(id)) roll.set(id, { assignments: 0, activities: new Set(), roles: new Set(), units: [], planned: [], actual: [] });
+    const bucket = roll.get(id);
+    bucket.assignments += 1;
+    if (a.activity_id) bucket.activities.add(String(a.activity_id));
+    if (a.role_id) bucket.roles.add(String(a.role_id));
+    bucket.units.push(a.units);
+    bucket.planned.push(a.planned_cost);
+    bucket.actual.push(a.actual_cost);
+  }
+  const rows = poolRows.map(resourceRecord).map((r) => {
+    const bucket = roll.get(r.id);
+    const units = bucket ? decimalSum(bucket.units) : null;
+    const planned = bucket ? decimalSum(bucket.planned) : null;
+    return {
+      ...r,
+      assignments: bucket ? bucket.assignments : 0,
+      /* The ids the assignment rows name, kept as the strings the register sent so the screen can print
+         them instead of a count; a count would hide which activity or role it came from. */
+      activities: bucket ? [...bucket.activities].sort() : [],
+      roleIds: bucket ? [...bucket.roles].sort() : [],
+      units: units ? units.total : null,
+      unitsAnswered: units ? units.answered : 0,
+      plannedCost: planned ? planned.total : null,
+      costAnswered: planned ? planned.answered : 0,
+    };
+  });
+  const childCounts = new Map();
+  for (const r of rows) if (r.parent) childCounts.set(r.parent, (childCounts.get(r.parent) || 0) + 1);
+  for (const r of rows) r.children = childCounts.get(r.id) || 0;
+  const assignedButAbsent = [...roll.keys()].filter((id) => !rows.some((r) => r.id === id)).length;
+  return {
+    synthetic: false,
+    pending: false,
+    projectId,
+    contract: poolRead.ok ? poolRead.payload.contract_version || null : null,
+    revision: poolRead.ok && poolRead.payload.resources && poolRead.payload.resources[0]
+      && poolRead.payload.resources[0].scope ? poolRead.payload.resources[0].scope.project_revision ?? null : null,
+    /* The register answers no "as of" date for a pool: `record_revision` is per row and the scope
+       carries a project revision, not a data date. The field exists because the printed status line
+       reads it for every environment, and here it reads as nothing rather than as a date invented. */
+    dataDate: null,
+    rows,
+    poolError: poolRead.ok ? (contractMismatch(poolRead.payload && poolRead.payload.contract_version, RESOURCE_POOL_CONTRACT) ? CONTRACT_MISMATCH.code : null) : (poolRead.error ? poolRead.error.code : null),
+    assignmentContract: assignmentsRead.ok ? assignmentsRead.payload.contract_version || null : null,
+    assignmentError: assignmentsRead.ok
+      ? (contractMismatch(assignmentsRead.payload && assignmentsRead.payload.contract_version, RESOURCE_ASSIGNMENT_CONTRACT) ? CONTRACT_MISMATCH.code : null)
+      : (assignmentsRead.error ? assignmentsRead.error.code : null),
+    usageError: usageRead.ok ? null : (usageRead.error ? usageRead.error.code : "SOURCE_UNREACHABLE"),
+    usageRetryable: Boolean(usageRead.error && usageRead.error.retryable),
+    usageMessageKey: usageRead.error && usageRead.error.messageKey ? usageRead.error.messageKey : null,
+    carried: carriedFields(poolRows),
+    reads: {
+      pool: poolRows.length,
+      assignments: assignmentRows.length,
+      /* The rows the assignment register names that the pool does not list: the answer's own
+         disagreement, stated rather than repaired in the browser. */
+      assignmentsWithoutPoolRow: assignedButAbsent,
+      usageStatus: usageRead.ok ? 200 : usageRead.status || null,
+    },
+  };
+}
+
+function buildResourcesSections({ poolRead, assignmentsRead, usageRead, view }) {
+  const servedFrame = (read, expected, empty) => {
+    if (!read.ok) return assistantBlockedFrame(read.error);
+    if (contractMismatch(read.payload && read.payload.contract_version, expected)) return assistantBlockedFrame(CONTRACT_MISMATCH);
+    return assistantReadyFrame(empty ? "empty" : "ready");
+  };
+  return {
+    pool: servedFrame(poolRead, RESOURCE_POOL_CONTRACT, view.rows.length === 0),
+    assignments: servedFrame(assignmentsRead, RESOURCE_ASSIGNMENT_CONTRACT, view.reads.assignments === 0),
+    usage: usageRead.ok
+      ? assistantReadyFrame("ready")
+      : assistantBlockedFrame({ code: usageRead.error ? usageRead.error.code : "SOURCE_UNREACHABLE", retryable: usageRead.error ? usageRead.error.retryable : false, messageKey: usageRead.error ? usageRead.error.messageKey : null }),
+  };
+}
+
+async function runResources() {
+  resources = { ...resources, status: "loading", sections: pendingSections(RESOURCES_SECTION_KEYS), error: null, view: null };
+  publish("loading", "resources");
+  const gate = projectReadGate();
+  if (!gate.allowed) return failResources({ code: gate.reason, retryable: false });
+  const ctx = bridgeContext() || {};
+  const projectId = ctx.projectId || "CUBI-REF-001";
+  const base = `/api/projects/${encoded(projectId)}`;
+  const [poolRead, assignmentsRead, usageRead] = await Promise.all([
+    readJson(`${base}/p6/resources`),
+    readJson(`${base}/p6/resource-assignments`),
+    readJson(`${base}/p6/resource-spreads`),
+  ]);
+  /* The pool is the spine: without it there is no id for an assignment to hang on, and the screen
+     would be inventing the very join this unit exists to remove. */
+  if (!poolRead.ok) return failResources(poolRead.error);
+  if (contractMismatch(poolRead.payload && poolRead.payload.contract_version, RESOURCE_POOL_CONTRACT)) {
+    return failResources(CONTRACT_MISMATCH);
+  }
+  const view = buildResourcesView({ projectId, poolRead, assignmentsRead, usageRead });
+  resources = { ...resources, status: "ready", view, error: null, sections: buildResourcesSections({ poolRead, assignmentsRead, usageRead, view }) };
+  publish("ready", "resources");
+  return resources;
+}
+
+function failResources(error) {
+  const sections = {};
+  for (const key of RESOURCES_SECTION_KEYS) sections[key] = assistantBlockedFrame(error);
+  resources = { ...resources, status: "blocked", view: null, sections, error };
+  publish("blocked", "resources");
+  return resources;
+}
+
+export function loadResources({ force = false } = {}) {
+  if (resources.promise && !force) return resources.promise;
+  const run = runResources();
+  resources = { ...resources, promise: run };
+  return run;
+}
+
+export function resourcesState() {
+  return resources;
+}
+
+export function resourcesView() {
+  if (resources.view) return resources.view;
+  if (isEnvironmentBound("resources")) return pendingResourcesView();
+  return null;
+}
+
+export function resourcesSections() {
+  return resources.sections;
+}
+
+/* Empty on purpose: a bound screen shows a frame, not a row, until the platform answers. */
+function pendingResourcesView() {
+  return {
+    synthetic: false,
+    pending: true,
+    projectId: null,
+    contract: null,
+    revision: null,
+    dataDate: null,
+    rows: [],
+    poolError: null,
+    assignmentContract: null,
+    assignmentError: null,
+    usageError: null,
+    usageRetryable: false,
+    usageMessageKey: null,
+    carried: { carried: {}, of: 0 },
+    reads: { pool: 0, assignments: 0, assignmentsWithoutPoolRow: 0, usageStatus: null },
+  };
 }
 
 
