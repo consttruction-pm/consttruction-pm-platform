@@ -4620,6 +4620,150 @@ is the lesson - the merge ref has to be fetched before the button, not after. Ru
 this booking: its own landing is not booked separately, and the fence's no-flag exit-0 seam stays
 on the record-only list.
 
+### D-742 — KEY-CARRY-01: a carry emitted on a branch head is orphaned by its own squash, so the
+re-emit belongs on main and the CI leg stays an owner action
+
+**Why this row exists.** PUB-001d handed this unit over with two inherited reds and one cause it
+had measured but not repaired: the carry file
+`docs/qa/tools/v26-help-parity-audit/key-matrix-overrides.tsv` on landed main named `8f8e0f22b` -
+the branch commit #2878's squash had rewritten - in 15 of its 64 rows, and every CI leg stayed
+green doing it. Re-emitting on main cleared that shape: the first pass of this unit, on
+`e846835f1`, moved those 15 rows to reachable commits, took `--verify` from rc=1 to rc=0, and
+printed `PROVENANCE VERIFIED ... 64 carried cells across 5 commits` (pack block K1). While that
+battery was still running, **#2896** landed on top of `e846835f1` as `057f49c20` and re-created the
+class three times larger: its own commit body books `key-matrix-overrides.tsv` at `41 62` in the
+squash's numstat, and the file it shipped names `6512b6bbe` in 35 of its 43 rows. That object
+exists (`git cat-file -t` answers `commit`, committed `2026-12-29T00:27:45+03:30`) but
+`git merge-base --is-ancestor 6512b6bbe origin/main` is rc=1, and the only ref that carries it is
+`remotes/origin/line5/kb06-enterprise-absence-2026-12-28`. So a reader of landed main can resolve
+35 carried cells only by opening a branch that main's history no longer contains.
+
+**The cause is a location, not a mistake.** An emit always names the commit that is HEAD when it
+runs, so an emit run on a branch head is guaranteed to be re-orphaned by the squash that lands it:
+`6512b6bbe..origin/main` is exactly 1 commit, and that commit is the squash `057f49c20` which
+replaced it. Nothing about KB-06's adjudication is wrong - it shrank the carry from 64 rows to 43,
+and its own 12 row ids and 3-commit basis are intact - and the instrument that refuses the shape
+(`key-matrix-drift-provenance.mjs --verify`) said so out loud on main within minutes of the
+landing: `PROVENANCE_UNREACHABLE_COMMIT ... names 6512b6bbe in 35 cells`
+`and HEAD cannot reach it - the signature of a squash-merge`. The repair therefore belongs after
+the landing, not before it.
+
+**What Help says (rule 3: named silence, then the inference).** Silent, measured over
+`docs/reference/help/engineering-v26/pages.txt` on this head: 0 hits for any of `squash`,
+`merge ref`, `refs/pull`, `pull request`, `Pull Request`, `status check`, `provenance`,
+`reachable`, `continuous integration`, `CI `, `overrides.tsv` or `drift-provenance` across its
+43,089 records (blob 2,904,274 bytes, LF), and the only 5 lines that contain `carry` are Help's own
+prose - "you can carry on working" four times and "laws can carry heavy penalties" once, at 6592,
+6957, 14615, 15412 and 24630. The only engineering-governance text that touches this class is the
+register's own rule 4 and the standing instruction of 2026-12-22 to decide such matters without
+returning them, so the inference is booked here and the work continues: a derived provenance column
+names the commit that is readable at the time the artefact is cut, which means the artefact is cut
+after the merge.
+
+**The decision.** Re-emit on landed main, and keep the repair to that one derived file. On
+`057f49c20` the pass moves 35 rows - `git diff --numstat` is
+`35 35 docs/qa/tools/v26-help-parity-audit/key-matrix-overrides.tsv`, nothing else in the tree
+changes - and the columns that move are `source_commit` (35) and `source_note` (35) only: `row_id`,
+`field`, `text` and `prior_hash` are byte-identical to main's blob on every one of the 35 rows,
+which is why this unit can say it moved no verdict and no carried sentence. After the emit
+`--verify` is rc=0 with
+`PROVENANCE VERIFIED docs/qa/tools/v26-help-parity-audit/key-matrix-overrides.tsv`
+` - 43 carried cells across 3 commits`, each named to a commit that touched the keyboard register
+on the date its own note states, and the three names are `057f49c20` x35, `2a4ebced6` x6,
+`322631bf6` x2, each with `merge-base --is-ancestor origin/main` rc=0. A second `--emit` writes the
+same 43,949 bytes (sha256 `95a709f394`), which is the idempotence property
+`docs/qa/tools/v26-help-parity-audit/README.md:196` asks for: a reconciled tree emits nothing, so
+the residual diff is now only this unit's own repair. The emit also writes the file back LF -
+43,949 bytes on disk with 0 CRLF and 44 bare LF, which is the shape main's blob has - so the 44
+bytes the working copy lost against the 43,993 bytes `git checkout` had restored are autocrlf's
+carriage returns, not content. Line 5 reached the same repair independently: it appeared on block
+K4's `git fetch origin --prune` as `origin/line5/kb06f-carry-provenance-main-2026-12-29` at
+`eda986232` (committed `2026-12-29T01:52:03+03:30`, seven minutes after block K3 finished,
+merge-base with main still `057f49c20`) and ships `key-matrix-overrides.tsv` byte-identical to this
+unit's emit - both 43,949 bytes, both sha256 `95a709f394`, `git diff` between the two trees over
+that path empty - and its README books the same attribution-only shape. The carry is therefore
+repaired twice and the two repairs agree; what this row adds is the booking, the pack, and the CI
+half measured from this host, and whichever of the two lands first leaves the other's carry diff
+empty rather than conflicting.
+
+**What this unit does not do.** It does not rewrite line 5's instrument.
+`key-matrix-drift-provenance.mjs`, `build-key-matrix.mjs` and `line5-closure-census.mjs` are line
+5's files and the standing rule is that another line's instrument may be called or appended to,
+never rewritten - and they already refuse this shape correctly, in both directions:
+`KEY_PROV_CONTROL=1 node key-matrix-drift-provenance.mjs --verify` on the repaired file exits 0
+with `CONTROL unreachable_commit caught=true PROVENANCE_UNREACHABLE_COMMIT`,
+`CONTROL absent_commit caught=true PROVENANCE_ABSENT_COMMIT`,
+`CONTROL reachable_commit_not_accused caught=true` and
+`PROVENANCE CONTROL PASS: all 3 planted carries were classified correctly`, so the refusals bite on
+the fixed file rather than only on the broken one.
+
+**The CI half is an owner action, and it is measured here, not quoted.**
+`docs/qa/tools/v26-help-parity-audit/README.md:204-208` books
+`line5-key-matrix-repro.pending-2026-12-28.patch` as unapplied because GitHub refuses a push whose
+commits touch `.github/workflows/` from this host's credential, and says applying it is one owner
+action. Read on this host: `gh auth status` prints `Token scopes: 'gist', 'read:org', 'repo'` - no
+`workflow` scope - while `gh api -i /user` returned no scope header at all, so the client-side
+print is the one booked. The patch still applies cleanly to the base this unit cut from:
+`git apply --check` rc=0, workflow blob `9c6800575` (unchanged from the previous base), patch blob
+`316043bc7`. Until it is applied the class is gated only by `tests/test_key_matrix_check.py:482`
+and `:499`, which skip when `git rev-parse --is-shallow-repository` is true - and
+`actions/checkout` defaults to `fetch-depth: 1`, which is precisely how #2878's carry sat green on
+main.
+
+**Gates on the tree this repair leaves.** `node build-key-matrix.mjs --check` exits 0 with
+`CHECK RESULT GREEN written=0` over the re-attributed carry, and its three notes say the
+differences it saw were end-of-line normalisation rather than drift (`committed as LF, checked out
+with 137 CRLF endings`, `... 170 ...`, `... 73 ...`) - so the committed keyboard register still
+equals a clean regeneration from tracked inputs plus this carry file. `line5-closure-census.mjs`
+exits 0 and every pin holds at its booked value: keyboard=136 as
+`{"VERIFIED":91,"BLOCKED":21,"DOCUMENTED DIVERGENCE":24}`, context=193, search=52, toolbar=139,
+register=141 rows, line-5 verified=51 partial=1, with `LINE5_CENSUS_CONTROL=1` still refusing its
+planted falsifications. The suite this unit was opened for:
+`py -3 -I -u -m pytest -q -p no:randomly tests/test_key_matrix_check.py` = rc=0,
+`36 passed in 451.16s`, no `FAILED` line - 36 legs rather than the 31 booked against `e846835f1`,
+because KB-06 added 472 lines to that file. The two legs that were red when PUB-001d landed are in
+that count rather than missing from it: `tests/test_key_matrix_check.py:482` and `:499` skip when
+`git rev-parse --is-shallow-repository` is true (`:486`, `:514`), and a summary carrying no
+`skipped` figure is the print that says they ran.
+
+**Legs named as broken, kept in the log instead of deleted.** The first full run of
+`tests/test_key_matrix_check.py` reported `1 failed, 30 passed in 589.93s` with
+`test_every_collision_refusal_is_proven_to_bite` at `tests/test_key_matrix_check.py:899` showing
+`returncode 143` and no output at all: that was this host's 600-second launcher cap killing node,
+not the tree refusing - the leg's own subprocess timeout is 1800s
+(`tests/test_key_matrix_check.py:869`), and run alone on the same working copy it is
+`1 passed in 119.00s`. Blocks K1 and K1b of `logs/gates-key-carry.log` died on their own tally
+comprehensions (`AttributeError` on `.strip()` over lists, then an `IndexError` reading column 3 of
+a short line) and the script that first compared the carry columns looked for a header named
+`commit`, did not find one, fell back to index 4 and handed `source_note` prose to
+`git merge-base`, printing five `ancestor-of-HEAD rc=128` lines. None of those figures is carried:
+K3 re-took the battery behind guards, and the `rc=0` ancestry lines in this row are K3's. One host
+trap is worth its own sentence: `subprocess.run` enables text mode whenever `errors=` is passed, so
+a `text=False` byte read that also passes `errors='replace'` returns `str` and every
+`.count(b"...")` on it raises - the regime legs now call git with `text=False` and nothing else.
+And the pass that re-seated this row to add the KB-06f paragraph put a second blank line above the
+rules divider, which is the one shape `rules-divider-shape` exists to police: two legs of
+`tests/test_register_decision_numbers.py` said so - `test_an_eaten_divider_seam_refuses` deleted
+the blank above the divider, the gate still exited 0, and
+`test_the_gate_can_refuse_every_claim_it_makes` printed
+`rules-divider-shape: does not bite (refused: none)` with `control 7 plants, 1 not biting`. The
+seam is restored to a single blank line and block K6 re-took the register gates on the bytes this
+commit carries.
+
+**What does not move.** No product code, no `src/` file, no workflow, no exceptions entry, no §2.1
+cell: this is an instrument unit and it is booked the way D-741 was, in the register alone. The
+keyboard register's two artefacts are untouched in the working tree and in the index -
+`git status --porcelain` before this row was written is one modified path, the carry file, plus
+this evidence folder.
+
+**What this row does not claim.** That the class is closed. It is closed for `057f49c20`: the next
+unit that emits a carry on a branch head and lands by squash reproduces it, and nothing in the tree
+can stop that until the pending patch is applied. Nor does `--verify` returning rc=0 prove the
+carried prose is *correct* - it proves each named commit is reachable, touched the register on the
+date its note states, and was not invented; the text of every cell stays as line 5 wrote it.
+
+**Rule 4.** Booked once, here. Its own landing is not booked separately.
+
 ---
 
 ## Rules this register keeps for every future unit

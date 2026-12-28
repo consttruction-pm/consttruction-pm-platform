@@ -1,0 +1,161 @@
+=== K1 the re-emit on landed main, 2026-12-29T01:16:21+03:30 ===
+fetch origin --prune rc=0 | 
+branch line3/key-carry-01-provenance | HEAD e846835f1 | origin/main e846835f1 | merge-base e846835f1 | equal to main tip=True | `merge-base --is-ancestor origin/main HEAD` = 0
+working state at this instant: M docs/qa/tools/v26-help-parity-audit/key-matrix-overrides.tsv
+?? docs/workspace/evidence/line3-key-carry-01-carry-reemit-2026-12-29/
+carry file, both sides: HEAD blob 53002 bytes (CRLF 0, bare LF 65, sha256 2e1af01a5f98) | emitted working copy 53002 bytes (CRLF 0, bare LF 65, sha256 c7018dd8ac7d)
+the blob was already all-LF and the emit wrote all-LF, so no file moved between regimes: True (core.autocrlf=true, `.gitattributes` in the tree: none)
+line 5 books this shape itself, at docs/qa/tools/v26-help-parity-audit/README.md:186-207: `--emit` on a reconciled tree changes nothing, so a non-empty diff after it means the tree moved again - and the diff here is 15 rows, which is what the three landings since the last emit did to the carry.
+provenance --verify rc=0 | drifted cells: 64 across 15 rows; carried 64, refreshed 0 {"cubi_impl":7,"method":7,"precondition":7,"actual":14,"divergence":13,"evidence":13,"evidence_basis":3} | PROVENANCE REACHABLE 5 named commits, each an ancestor of HEAD, each touching docs/qa/CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.tsv on the date its note states | PROVENANCE VERIFIED docs/qa/tools/v26-help-parity-audit/key-matrix-overrides.tsv - 64 carried cells across 5 commits, each named to a commit that touched the register on the date its note states
+   its commit tally: carried prose comes from 5 commits:
+provenance bare table rc=0 | drifted cells: 64 across 15 rows; carried 64, refreshed 0 {"cubi_impl":7,"method":7,"precondition":7,"actual":14,"divergence":13,"evidence":13,"evidence_basis":3} | carried prose comes from 5 commits:
+second --emit rc=0 | drifted cells: 64 across 15 rows; carried 64, refreshed 0 {"cubi_impl":7,"method":7,"precondition":7,"actual":14,"divergence":13,"evidence":13,"evidence_basis":3} | EMITTED docs/qa/tools/v26-help-parity-audit/key-matrix-overrides.tsv with 64 cells
+idempotence: 53002 bytes -> 53002 bytes | byte-identical=True | sha256 c7018dd8ac7d -> c7018dd8ac7d | status after: M docs/qa/tools/v26-help-parity-audit/key-matrix-overrides.tsv
+?? docs/workspace/evidence/line3-key-carry-01-carry-reemit-2026-12-29/
+so the carry is reconciled against this head now: the emit that follows the emit writes nothing. The first emit was the repair; this one is the proof that no further drift is waiting.
+`git diff --numstat`: 15	15	docs/qa/tools/v26-help-parity-audit/key-matrix-overrides.tsv
+warning: in the working copy of 'docs/qa/tools/v26-help-parity-audit/key-matrix-overrides.tsv', LF will be replaced by CRLF the next time Git touches it
+header `row_id / field / text / source_commit / source_note / prior_hash` | 66 lines both sides (65 body rows) | differing lines 15 | columns that moved: {'source_commit': 15, 'source_note': 15}
+columns that did NOT move on any of those 15 rows: ['field', 'prior_hash', 'row_id', 'text'] - which is the whole reason this unit can claim it changed no verdict: `text` and `prior_hash` are the carried cell content and its fingerprint, and both are byte-identical to the committed blob on every changed row.
+the 15 rows are ENG-KEY-K098.actual, ENG-KEY-K098.divergence, ENG-KEY-K098.evidence, ENG-KEY-K099.actual, ENG-KEY-K099.divergence, ENG-KEY-K099.evidence, ENG-KEY-K100.actual, ENG-KEY-K100.divergence, ENG-KEY-K100.evidence, ENG-KEY-K104.actual, ENG-KEY-K104.divergence, ENG-KEY-K104.evidence, ENG-KEY-K105.actual, ENG-KEY-K105.divergence, ENG-KEY-K105.evidence | new naming of `8f8e0f22b`: 0 rows (was 15)
+=== K1b the same battery re-taken after K1 crashed on its own commit tally, 2026-12-29T01:22:00+03:30 ===
+K1 died at line 130 with AttributeError: its list comprehension put `y.split(chr(9))` lists where it then called `.strip()`. Everything K1 printed before that stays in the log as what it measured - the identity, the two-sided byte read, the --verify, the byte-identical second emit, the 15/15 numstat and the column tally - and this block re-takes the whole battery so no figure is carried out of a crashed run.
+fetch origin --prune rc=0 | From https://github.com/consttruction-pm/consttruction-pm-platform / e846835f1..057f49c20  main       -> origin/main
+branch line3/key-carry-01-provenance | HEAD e846835f1 | origin/main 057f49c20 | merge-base e846835f1 | equal to main tip=False | `merge-base --is-ancestor origin/main HEAD` = 1
+working state at this instant: M docs/qa/tools/v26-help-parity-audit/key-matrix-overrides.tsv
+?? docs/workspace/evidence/line3-key-carry-01-carry-reemit-2026-12-29/
+carry file, both sides: HEAD blob 53002 bytes (CRLF 0, bare LF 65, sha256 2e1af01a5f98) | emitted working copy 53002 bytes (CRLF 0, bare LF 65, sha256 c7018dd8ac7d)
+the blob was already all-LF and the emit wrote all-LF, so no file moved between regimes: True (core.autocrlf=true, `.gitattributes` in the tree: none)
+line 5 books this shape itself, at docs/qa/tools/v26-help-parity-audit/README.md:186-207: `--emit` on a reconciled tree changes nothing, so a non-empty diff after it means the tree moved again - and the diff here is 15 rows, which is what the three landings since the last emit did to the carry.
+provenance --verify rc=0 | drifted cells: 64 across 15 rows; carried 64, refreshed 0 {"cubi_impl":7,"method":7,"precondition":7,"actual":14,"divergence":13,"evidence":13,"evidence_basis":3} | PROVENANCE REACHABLE 5 named commits, each an ancestor of HEAD, each touching docs/qa/CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.tsv on the date its note states | PROVENANCE VERIFIED docs/qa/tools/v26-help-parity-audit/key-matrix-overrides.tsv - 64 carried cells across 5 commits, each named to a commit that touched the register on the date its note states
+   its commit tally: carried prose comes from 5 commits:
+provenance bare table rc=0 | drifted cells: 64 across 15 rows; carried 64, refreshed 0 {"cubi_impl":7,"method":7,"precondition":7,"actual":14,"divergence":13,"evidence":13,"evidence_basis":3} | carried prose comes from 5 commits:
+second --emit rc=0 | drifted cells: 64 across 15 rows; carried 64, refreshed 0 {"cubi_impl":7,"method":7,"precondition":7,"actual":14,"divergence":13,"evidence":13,"evidence_basis":3} | EMITTED docs/qa/tools/v26-help-parity-audit/key-matrix-overrides.tsv with 64 cells
+idempotence: 53002 bytes -> 53002 bytes | byte-identical=True | sha256 c7018dd8ac7d -> c7018dd8ac7d | status after: M docs/qa/tools/v26-help-parity-audit/key-matrix-overrides.tsv
+?? docs/workspace/evidence/line3-key-carry-01-carry-reemit-2026-12-29/
+so the carry is reconciled against this head now: the emit that follows the emit writes nothing. The first emit was the repair; this one is the proof that no further drift is waiting.
+`git diff --numstat`: 15	15	docs/qa/tools/v26-help-parity-audit/key-matrix-overrides.tsv
+warning: in the working copy of 'docs/qa/tools/v26-help-parity-audit/key-matrix-overrides.tsv', LF will be replaced by CRLF the next time Git touches it
+header `row_id / field / text / source_commit / source_note / prior_hash` | 66 lines both sides (65 body rows) | differing lines 15 | columns that moved: {'source_commit': 15, 'source_note': 15}
+columns that did NOT move on any of those 15 rows: ['field', 'prior_hash', 'row_id', 'text'] - which is the whole reason this unit can claim it changed no verdict: `text` and `prior_hash` are the carried cell content and its fingerprint, and both are byte-identical to the committed blob on every changed row.
+the 15 rows are ENG-KEY-K098.actual, ENG-KEY-K098.divergence, ENG-KEY-K098.evidence, ENG-KEY-K099.actual, ENG-KEY-K099.divergence, ENG-KEY-K099.evidence, ENG-KEY-K100.actual, ENG-KEY-K100.divergence, ENG-KEY-K100.evidence, ENG-KEY-K104.actual, ENG-KEY-K104.divergence, ENG-KEY-K104.evidence, ENG-KEY-K105.actual, ENG-KEY-K105.divergence, ENG-KEY-K105.evidence | new naming of `8f8e0f22b`: 0 rows (was 15)
+commits the carry names now: 2a4ebced6, 322631bf6, a405608dd, b45b2a3a5, e053b6c70
+=== K3 the carry re-attributed on the base #2896 left, 2026-12-29T01:29:22+03:30 ===
+K1/K1b measured the previous base `e846835f1` and their lines stay in this log; the 15-row `8f8e0f22b` repair they booked was overtaken by #2896, which rewrote the same file, so the figures this unit stands on are the ones below. K1 crashed at its commit tally (a comprehension that put lists where it called .strip()) and K1b crashed at the next one (`x.split(chr(9))[3]` against a short line); both legs are re-taken here behind a guard.
+fetch origin --prune rc=0 | 
+branch line3/key-carry-01-provenance | HEAD 057f49c20 | origin/main 057f49c20 | merge-base 057f49c20 | `merge-base --is-ancestor origin/main HEAD` rc=0 | status ?? docs/workspace/evidence/line3-key-carry-01-carry-reemit-2026-12-29/
+this branch is #2896 itself: `git rev-list --count origin/main..HEAD` = 0 commits, so KEY-CARRY-01 is a single-commit unit on a main that has not moved since it was cut unless another line lands while it runs.
+the commit main blames: `6512b6bbe` object type `commit` (rc=0), committed 2026-12-29T00:27:45+03:30, subject `docs(qa): regenerate the keyboard register from the adjudicated Enterprise family`
+   reachable from main? `merge-base --is-ancestor 6512b6bbe origin/main` rc=1 | refs that contain it: remotes/origin/line5/kb06-enterprise-absence-2026-12-28 | `6512b6bbe..origin/main` = 1 commits
+   the landing that made it unreachable: `057f49c20` is the squash of #2896 (single parent `e846835f1`, `git log -1 --format=%P origin/main` = e846835f1da42de45258d55fc9eef59f02ffd364), and its body books `key-matrix-overrides.tsv` 41 insertions / 62 deletions - the emit KB-06 ran on its own branch head, before the squash rewrote that head into `057f49c20`.
+   read back from the squash commit itself: `41 62 docs/qa/tools/v26-help-parity-audit/key-matrix-overrides.tsv`
+--verify on main's committed carry: rc=1 | drifted cells: 43 across 12 rows; carried 43, refreshed 0 {"cubi_impl":4,"method":4,"precondition":4,"actual":11,"divergence":10,"evidence":10} | PROVENANCE_UNREACHABLE_COMMIT docs/qa/tools/v26-help-parity-audit/key-matrix-overrides.tsv names 6512b6bbe in 35 cells and HEAD cannot reach it - the signature of a squash-merge, where the branch commit the cell was emitted agains
+   this is the state every CI leg passes over: `tests/test_key_matrix_check.py:482` and `:499` skip when `git rev-parse --is-shallow-repository` is true, and the only leg that runs --verify on the real history is the one still sitting in `docs/qa/tools/v26-help-parity-audit/line5-key-matrix-repro.pending-2026-12-28.patch`.
+--emit on this base: rc=0 | drifted cells: 43 across 12 rows; carried 43, refreshed 0 {"cubi_impl":4,"method":4,"precondition":4,"actual":11,"divergence":10,"evidence":10} | EMITTED docs/qa/tools/v26-help-parity-audit/key-matrix-overrides.tsv with 43 cells
+carry file: 43993 bytes / 43 rows -> 43949 bytes / 43 rows | sha256 dd38dcb270 -> 95a709f394
+   naming `6512b6bbe` before/after: 35 rows / 0 rows | header identical=True | columns: ['row_id', 'field', 'text', 'source_commit', 'source_note', 'prior_hash']
+   commits named before: 2a4ebced6 x6, 322631bf6 x2, 6512b6bbe x35 | after: 057f49c20 x35, 2a4ebced6 x6, 322631bf6 x2
+   differing lines 35 | columns that moved {'source_commit': 35, 'source_note': 35} | columns untouched on every changed row ['field', 'prior_hash', 'row_id', 'text']
+   `git diff --numstat` after the emit: 35 35 docs/qa/tools/v26-help-parity-audit/key-matrix-overrides.tsv
+warning: in the working copy of 'docs/qa/tools/v26-help-parity-audit/key-matrix-overrides.tsv', LF will be replaced by CRLF the next time Git touches it
+      057f49c20: ancestor-of-origin/main rc=0 | 35 rows | committed 2026-12-29 | KB-06: adjudicate the 17 Enterprise absences, and hold all 136 keyboard rows to their ba
+      2a4ebced6: ancestor-of-origin/main rc=0 | 6 rows | committed 2026-12-28 | line5 KB-05: twelve letter collisions adjudicated from the dumps, K026's basis repaired 
+      322631bf6: ancestor-of-origin/main rc=0 | 2 rows | committed 2026-12-28 | feat(p6-codes): a code labelled Global is filed once for the tenant, and its window reac
+--verify after the emit: rc=0 | drifted cells: 43 across 12 rows; carried 43, refreshed 0 {"cubi_impl":4,"method":4,"precondition":4,"actual":11,"divergence":10,"evidence":10} | PROVENANCE REACHABLE 3 named commits, each an ancestor of HEAD, each touching docs/qa/CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.tsv on the date its note states | PROVENANCE VERIFIED docs/qa/tools/v26-help-parity-audit/key-matrix-overrides.tsv - 43 carried cells across 3 commits, each named to a commit that touched the register on the date its note states
+second --emit rc=0 | 43949 bytes -> 43949 bytes | byte-identical to the first emit=True | status after: M docs/qa/tools/v26-help-parity-audit/key-matrix-overrides.tsv ;; ?? docs/workspace/evidence/line3-key-carry-01-carry-reemit-2026-12-29/
+KEY_PROV_CONTROL=1 --verify rc=0 | CONTROL unreachable_commit caught=true PROVENANCE_UNREACHABLE_COMMIT | CONTROL absent_commit caught=true PROVENANCE_ABSENT_COMMIT | CONTROL reachable_commit_not_accused caught=true | PROVENANCE CONTROL PASS: all 3 planted carries were classified correctly
+regime: working copy after the emits 43949 bytes (CRLF 0, bare LF 44) | main's blob 43949 bytes (CRLF 0, bare LF 44) | the `git checkout` that reset this file to main wrote it back with 44 CRs, which is autocrlf, not the emit
+   `core.autocrlf` = true, no `.gitattributes` in the tree (0 files matched), and git says so on every status: "LF will be replaced by CRLF the next time Git touches it" - the blob stays LF, which is the shape line 5 books for this file at `docs/qa/CUBI_V26_LINE5_CLOSURE_2026-12-20.md:1335`.
+build-key-matrix.mjs --check rc=0 | CHECK NOTE eol_only docs/qa/CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.tsv - committed as LF, checked out with 137 CRLF endings (357467B on disk vs 357330B committed); normalisation, not drift | CHECK NOTE eol_only docs/qa/CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.md - committed as LF, checked out with 170 CRLF endings (100677B on disk vs 100507B committed); normalisation, not drift | CHECK NOTE eol_only docs/workspace/evidence/v26-keyboard-parity-2026-12-01/key-audit-v26/search-matrix.tsv - committed as LF, checked out with 73 CRLF endings (4524B on disk vs 4451B committed); normalisation, not drift | CHECK RESULT GREEN written=0 
+line5-closure-census.mjs rc=0 | census keyboard=136 ({"VERIFIED":91,"BLOCKED":21,"DOCUMENTED DIVERGENCE":24}) context=193 ({"VERIFIED":180,"BLOCKED":9,"DOCUMENTED DIVERGENCE":4}) search=52 ({"VERIFIED":44,"DOCUMENTED DIVERGENCE":8}) | census toolbar=139 ({"MATCH":84,"ENTERPRISE_SCOPE":6,"PARTIAL":28,"GAP":15,"DOCUMENTED_DIVERGENCE":5,"P6_DESKTOP_ONLY":1}) register=141 rows, line-5 verified=51 partial=1 zero-scenario=0 | GREEN: line 5's four ledgers and its witness rows are in the closed dispositions this census pins
+census control (LINE5_CENSUS_CONTROL=1) rc=0 | CONTROL blanked_keyboard_status caught=true findings=2 first=keyboard: status totals {"":1,"VERIFIED":90,"BLOCKED":21,"DOCUMENTED DIVERGENCE":24} | CONTROL unknown_toolbar_status caught=true findings=2 first=toolbar: status totals {"LOOKS_FINE":1,"MATCH":83,"ENTERPRISE_SCOPE":6,"PARTIAL":28,"GAP":15,"DOCUME | CONTROL blocked_without_reason caught=true findings=1 first=keyboard ENG-KEY-K005: open row carries no divergence reason | CONTROL match_without_command caught=true findings=1 first=toolbar Action Toolbar > Import: MATCH with neither a cubi_command nor a reason | CONTROL line5_row_lost_its_witness caught=true findings=1 first=r
+lf-needle-audit --check rc=0 | audited 1056 files, 0 findings: lf-needle-on-raw-read=0, bare-lf-split-on-raw-read=0, crlf-needle-on-read=0 | before exceptions: 1 findings, 1 suppressed by lf-needle-audit.exceptions
+the tracked CI patch on this base: `git apply --check` rc=0 | workflow blob now `9c6800575` (was `9c6800575` on e846835f1) | patch blob `316043bc7`
+running tests/test_key_matrix_check.py on the repaired carry (KB-06 added 472 lines to this file, so the leg count is not the 31 booked against the old base) - 2026-12-29T01:37:19+03:30
+key-matrix pytest rc=0 | 36 passed in 451.16s (0:07:31)
+   red lines: none
+log state at this line: 69 CRLF, 7 bare LF
+=== K3 done 2026-12-29T01:44:55+03:30 ===
+=== K3b the Help leg, 2026-12-29T01:48:02+03:30 ===
+Help: docs/reference/help/engineering-v26/pages.txt is 43089 records, 2947363 bytes in this checkout with 43089 CR; the HEAD blob is 2904274 bytes (CRLF 0, bare LF 43089) - the working copy is autocrlf-restretched, the blob is LF.
+   squash                      0 hits  
+   merge ref                   0 hits  
+   refs/pull                   0 hits  
+   pull request                0 hits  
+   Pull Request                0 hits  
+   status check                0 hits  
+   provenance                  0 hits  
+   reachable                   0 hits  
+   continuous integration      0 hits  
+   CI                          0 hits  
+   carry                       5 hits  lines 6592, 6957, 14615, 15412, 24630
+   overrides.tsv               0 hits  
+   drift-provenance            0 hits  
+   patterns with zero hits in the whole Help corpus: `squash`, `merge ref`, `refs/pull`, `pull request`, `Pull Request`, `status check`, `provenance`, `reachable`, `continuous integration`, `CI `, `overrides.tsv`, `drift-provenance`
+   the closest anything comes to a CI rule: 0 lines mention CI beside check/green - none
+=== K3b done 2026-12-29T01:48:03+03:30 ===
+=== K4 the row as booked, the Help leg and the doc gates on it, 2026-12-29T02:04:13+03:30 ===
+fetch rc=0 | From https://github.com/consttruction-pm/consttruction-pm-platform / * [new branch]          line5/kb06f-carry-provenance-main-2026-12-29 -> origin/line5/kb06f-carry-provenance-main-2026-12-29
+HEAD 057f49c20 | origin/main 057f49c20 | status M docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md ;;  M docs/qa/tools/v26-help-parity-audit/key-matrix-overrides.tsv ;; ?? docs/workspace/evidence/line3-key-carry-01-carry-reemit-2026-12-29/
+register on this text: 4761 CRLF records, 0 bare LF, widest line 4634 | 72 row headings, D-742 at line [4623] | dividers [2734, 2889, 4751]
+row D-742 spans 4623..4750 (128 lines) | widest inside the row 99 | lines over 99 inside the row: 0 | paragraphs: 12
+witness.md: 138 lines, widest 120, CRLF 137, bare LF 0
+Help: docs/reference/help/engineering-v26/pages.txt is 43089 records, 2947363 bytes in this checkout with 43089 CR, blob 2904274 bytes
+   squash                      0 hits  
+   merge ref                   0 hits  
+   refs/pull                   0 hits  
+   pull request                0 hits  
+   Pull Request                0 hits  
+   status check                0 hits  
+   provenance                  0 hits  
+   reachable                   0 hits  
+   continuous integration      0 hits  
+   CI                          0 hits  
+register-decision-numbers --check rc=0 | register 72 row headings, 72 distinct, max D-742, 0 duplicated, 0 malformed, 141 lead-in paragraphs, 0 glued, 71/72 headings separated, 1 flush (1 sheltered, 0 stale), dividers at 4751 | NOT RE-MEASURED: decision-row-lost-from-base
+   --control rc=0 |   decision-number-duplicate: bites (no two rows may book the same `### D-<n>` number) |   decision-heading-malformed: bites (a `### D` row heading must read `### D-<digits> ` plus a title) |   decision-row-lost-from-base: bites (every row the base ref carries must still be present here) |   rules-divider-shape: bites (one `---` divider above the rules heading, with a blank line kept above it) |   row-heading-blank: bites (a `### D-<n>` row heading is separated from what precedes it by a blank line) |   row-heading-blank-exemption-live: bites (every sheltered heading named in the exceptions file is still glued here) |   paragraph-lea
+register-run-claims --check rc=0 | register 141 rows, 158 citations, 136 distinct runs, 21 rows cite no run, 0 cited runs absent from the map | 14 claims, 0 rows refusing | evidence 21 non-CI rows, 0 relocate, 3 resolve as written, 0 cite a directory, 18 phrase-only against a baseline of 18, 0 unresolvable, 0 ambiguous
+src-citation-coverage rc=0 | files 38 carriers 70 cites 153 anchored 96 unanchored 57 | baseline pinned 57 today 57 grown 0 shrunk 0 | GREEN: every anchored src citation resolves, and the unanchored class is exactly the pinned set
+lf-needle-audit --check rc=0 | audited 1056 files, 0 findings: lf-needle-on-raw-read=0, bare-lf-split-on-raw-read=0, crlf-needle-on-read=0 | before exceptions: 1 findings, 1 suppressed by lf-needle-audit.exceptions
+doc gates (5 files) rc=0 | 45 passed in 268.89s (0:04:28)
+coverage check rc=0 | 5 passed in 21.17s
+decision-number pytest rc=0 | 11 passed in 16.35s
+fence rc=0 | 12 passed in 153.66s (0:02:33)
+aidt rc=0 | 34 passed in 44.16s
+census after the booking rc=0 | census keyboard=136 ({"VERIFIED":91,"BLOCKED":21,"DOCUMENTED DIVERGENCE":24}) context=193 ({"VERIFIED":180,"BLOCKED":9,"DOCUMENTED DIVERGENCE":4}) search=52 ({"VERIFIED":44,"DOCUMENTED DIVERGENCE":8}) | census toolbar=139 ({"MATCH":84,"ENTERPRISE_SCOPE":6,"PARTIAL":28,"GAP":15,"DOCUMENTED_DIVERGENCE":5,"P6_DESKTOP_ONLY":1}) register=141 rows, line-5 verified=51 partial=1 zero-scenario=0 | GREEN: line 5's four ledgers and its witness rows are in the closed dispositions this census pins
+log state: 117 CRLF, 7 bare LF | matrix unchanged: 824 lines, cell at [142]
+=== K4 done 2026-12-29T02:17:16+03:30 ===
+=== K5 the gates on the final booked text, 2026-12-29T02:17:48+03:30 ===
+register: 4770 CRLF records, 0 bare LF, 410764 bytes | 72 headings, D-742 at 4623..4759 (137 lines) | widest in the row 99, over-99 0 | KB-06f paragraph: True
+register-decision-numbers --check rc=0 | register 72 row headings, 72 distinct, max D-742, 0 duplicated, 0 malformed, 141 lead-in paragraphs, 0 glued, 71/72 headings separated, 1 flush (1 sheltered, 0 stale), dividers at 4760 | NOT RE-MEASURED: decision-row-lost-from-base
+   --control rc=1 |   decision-number-duplicate: bites (no two rows may book the same `### D-<n>` number) |   decision-heading-malformed: bites (a `### D` row heading must read `### D-<digits> ` plus a title) |   decision-row-lost-from-base: bites (every row the base ref carries must still be present here) |   row-heading-blank: bites (a `### D-<n>` row heading is separated from what precedes it by a blank line) |   row-heading-blank-exemption-live: bites (every sheltered heading named in the exceptions file is still glued here) |   paragraph-lead-in-blank: bites (a paragraph opened by a bold lead-in is separated from what precedes it by a blank line) 
+register-run-claims --check rc=0 | register 141 rows, 158 citations, 136 distinct runs, 21 rows cite no run, 0 cited runs absent from the map | 14 claims, 0 rows refusing | evidence 21 non-CI rows, 0 relocate, 3 resolve as written, 0 cite a directory, 18 phrase-only against a baseline of 18, 0 unresolvable, 0 ambiguous
+src-citation-coverage rc=0 | files 38 carriers 70 cites 153 anchored 96 unanchored 57 | baseline pinned 57 today 57 grown 0 shrunk 0 | GREEN: every anchored src citation resolves, and the unanchored class is exactly the pinned set
+lf-needle-audit --check rc=0 | audited 1056 files, 0 findings: lf-needle-on-raw-read=0, bare-lf-split-on-raw-read=0, crlf-needle-on-read=0 | before exceptions: 1 findings, 1 suppressed by lf-needle-audit.exceptions
+doc gates (5 files) rc=0 | 45 passed in 239.29s (0:03:59)
+coverage check rc=0 | 5 passed in 10.48s
+decision-number pytest rc=1 | 2 failed, 9 passed in 10.47s
+fence rc=0 | 12 passed in 91.72s (0:01:31)
+aidt rc=0 | 34 passed in 38.43s
+census after the booking rc=0 | census keyboard=136 ({"VERIFIED":91,"BLOCKED":21,"DOCUMENTED DIVERGENCE":24}) context=193 ({"VERIFIED":180,"BLOCKED":9,"DOCUMENTED DIVERGENCE":4}) search=52 ({"VERIFIED":44,"DOCUMENTED DIVERGENCE":8}) | census toolbar=139 ({"MATCH":84,"ENTERPRISE_SCOPE":6,"PARTIAL":28,"GAP":15,"DOCUMENTED_DIVERGENCE":5,"P6_DESKTOP_ONLY":1}) register=141 rows, line-5 verified=51 partial=1 zero-scenario=0 | GREEN: line 5's four ledgers and its witness rows are in the closed dispositions this census pins
+build-key-matrix --check rc=0 | CHECK RESULT GREEN written=0 compared=3 eol_only=3
+status before staging (rc=0):  M docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md ;;  M docs/qa/tools/v26-help-parity-audit/key-matrix-overrides.tsv ;; ?? docs/workspace/evidence/line3-key-carry-01-carry-reemit-2026-12-29/
+log state: 134 CRLF, 7 bare LF
+=== K5 done 2026-12-29T02:27:21+03:30 ===
+=== K6 the gates on the bytes this commit carries, 2026-12-29T02:29:48+03:30 ===
+Why this block exists: K5 caught this row's own re-seat adding a second blank line above the rules divider, so `rules-divider-shape` had nothing to police - register-decision-numbers.mjs --control printed "rules-divider-shape: does not bite (refused: none)", control 7 plants 1 not biting, and tests/test_register_decision_numbers.py was 2 failed, 9 passed (`test_an_eaten_divider_seam_refuses` deleted a blank and the gate still exited 0). The seam is back to one blank line, so every register-reading gate is taken again here. The key-matrix suite is not re-run: the carry file is byte-identical to what block K3 measured.
+register: 4777 CRLF records, 0 bare LF, 411380 bytes | 72 headings, D-742 at 4623..4766 (144 lines) | widest in the row 99, over-99 0 | KB-06f paragraph: True
+register-decision-numbers --check rc=0 | register 72 row headings, 72 distinct, max D-742, 0 duplicated, 0 malformed, 141 lead-in paragraphs, 0 glued, 71/72 headings separated, 1 flush (1 sheltered, 0 stale), dividers at 4767 | NOT RE-MEASURED: decision-row-lost-from-base
+   --control rc=0 |   decision-number-duplicate: bites (no two rows may book the same `### D-<n>` number) |   decision-heading-malformed: bites (a `### D` row heading must read `### D-<digits> ` plus a title) |   decision-row-lost-from-base: bites (every row the base ref carries must still be present here) |   rules-divider-shape: bites (one `---` divider above the rules heading, with a blank line kept above it) |   row-heading-blank: bites (a `### D-<n>` row heading is separated from what precedes it by a blank line) |   row-heading-blank-exemption-live: bites (every sheltered heading named in the exceptions file is still glued here) |   paragraph-lea
+register-run-claims --check rc=0 | register 141 rows, 158 citations, 136 distinct runs, 21 rows cite no run, 0 cited runs absent from the map | 14 claims, 0 rows refusing | evidence 21 non-CI rows, 0 relocate, 3 resolve as written, 0 cite a directory, 18 phrase-only against a baseline of 18, 0 unresolvable, 0 ambiguous
+src-citation-coverage rc=0 | files 38 carriers 70 cites 153 anchored 96 unanchored 57 | baseline pinned 57 today 57 grown 0 shrunk 0 | GREEN: every anchored src citation resolves, and the unanchored class is exactly the pinned set
+lf-needle-audit --check rc=0 | audited 1056 files, 0 findings: lf-needle-on-raw-read=0, bare-lf-split-on-raw-read=0, crlf-needle-on-read=0 | before exceptions: 1 findings, 1 suppressed by lf-needle-audit.exceptions
+doc gates (5 files) rc=0 | 45 passed in 91.37s (0:01:31)
+coverage check rc=0 | 5 passed in 7.16s
+decision-number pytest rc=0 | 11 passed in 5.25s
+fence rc=0 | 12 passed in 85.05s (0:01:25)
+aidt rc=0 | 34 passed in 30.03s
+census after the booking rc=0 | census keyboard=136 ({"VERIFIED":91,"BLOCKED":21,"DOCUMENTED DIVERGENCE":24}) context=193 ({"VERIFIED":180,"BLOCKED":9,"DOCUMENTED DIVERGENCE":4}) search=52 ({"VERIFIED":44,"DOCUMENTED DIVERGENCE":8}) | census toolbar=139 ({"MATCH":84,"ENTERPRISE_SCOPE":6,"PARTIAL":28,"GAP":15,"DOCUMENTED_DIVERGENCE":5,"P6_DESKTOP_ONLY":1}) register=141 rows, line-5 verified=51 partial=1 zero-scenario=0 | GREEN: line 5's four ledgers and its witness rows are in the closed dispositions this census pins
+build-key-matrix --check rc=0 | CHECK RESULT GREEN written=0 compared=3 eol_only=3
+status before staging (rc=0):  M docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md ;;  M docs/qa/tools/v26-help-parity-audit/key-matrix-overrides.tsv ;; ?? docs/workspace/evidence/line3-key-carry-01-carry-reemit-2026-12-29/
+log state: 152 CRLF, 7 bare LF
+=== K6 done 2026-12-29T02:35:13+03:30 ===
