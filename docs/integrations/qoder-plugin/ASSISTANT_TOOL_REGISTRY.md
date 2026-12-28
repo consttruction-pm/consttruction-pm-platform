@@ -1336,7 +1336,11 @@ would hold. Baseline on the merged tree is 34 passed.
    unions them, and `tools/assistant_output_catalog.py` emits
    [ai_action_output_schemas.py](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_output_schemas.py),
    which `tests/architecture/test_ai_action_output_schemas.py` replays both ways: a recorded shape must
-   pass `_validate_value`, and a value that denies a *declared* key must be refused. Keys are typed only
+   pass `_validate_value`, and a value that denies a *declared* key must be refused. That file also pins
+   the join itself — `TestTheChunksUnion` feeds `merge_records` two batches that overlap on one id and
+   reads the committed corpus back for the properties a union has to leave behind (one row per id, ids
+   sorted, no shape listed twice, refusal and error codes sorted and unique), because the union is the
+   step where an id measured in two chunks can silently lose a shape. Keys are typed only
    where every observed shape agreed, no schema carries `enum` or `required`, and an object is described
    one level deep — the gateway validates the result *after* the canonical service committed, so an
    over-confident promise converts a real answer into `GATEWAY_OUTPUT_INVALID`. Nothing is left as a
