@@ -4620,7 +4620,7 @@ is the lesson - the merge ref has to be fetched before the button, not after. Ru
 this booking: its own landing is not booked separately, and the fence's no-flag exit-0 seam stays
 on the record-only list.
 
-### D-742 — KEY-CARRY-01: a carry emitted on a branch head is orphaned by its own squash, so the
+### D-743 — KEY-CARRY-01: a carry emitted on a branch head is orphaned by its own squash, so the
 re-emit belongs on main and the CI leg stays an owner action
 
 **Why this row exists.** PUB-001d handed this unit over with two inherited reds and one cause it
@@ -4686,6 +4686,21 @@ repaired twice and the two repairs agree; what this row adds is the booking, the
 half measured from this host, and whichever of the two lands first leaves the other's carry diff
 empty rather than conflicting.
 
+**The number this row books under is D-743, and that is a collision read from the remote.**
+`### D-742` was free on `057f49c20`, and two branches open against it claim it anyway:
+`origin/line4/row106-fence-refuses-by-default-2026-12-28` at `c018a61c3` (PR #2897) opens
+`### D-742 — HS-036: the fence that refuses host-dependent needles` answered 0 when nobody told it
+to refuse, and `origin/enterprise/adm-004q-code-edit-and-colour` at `1b1c412aa` (PR #2882) opens
+`### D-742 — ADM-004q: one stored code takes an edit verb and its values take a colour`. The
+register gate exists precisely for this shape - `decision-number-duplicate` is one of the seven
+plants `register-decision-numbers.mjs --control` refuses - so a third claim of 742 would red the
+register on whichever pair landed second. This unit therefore takes the next free number and names
+the two claims it read rather than adding a third to them; the collision between #2897 and #2882 is
+theirs to settle and nothing here resolves it. Read off `gh pr view` at the push, #2897 is
+MERGEABLE with checks still running and #2882 is CONFLICTING against main, so the live claim on 742
+is the fence branch. Blocks K7 and K8 of this pack's log are the register readings of this text, K8
+on the bytes that ship.
+
 **What this unit does not do.** It does not rewrite line 5's instrument.
 `key-matrix-drift-provenance.mjs`, `build-key-matrix.mjs` and `line5-closure-census.mjs` are line
 5's files and the standing rule is that another line's instrument may be called or appended to,
@@ -4747,8 +4762,8 @@ rules divider, which is the one shape `rules-divider-shape` exists to police: tw
 the blank above the divider, the gate still exited 0, and
 `test_the_gate_can_refuse_every_claim_it_makes` printed
 `rules-divider-shape: does not bite (refused: none)` with `control 7 plants, 1 not biting`. The
-seam is restored to a single blank line and block K6 re-took the register gates on the bytes this
-commit carries.
+seam is restored to a single blank line; blocks K6 and K7 re-took the register gates on the
+register as it stood, and block K8 took them once more on the text this row ships as.
 
 **What does not move.** No product code, no `src/` file, no workflow, no exceptions entry, no §2.1
 cell: this is an instrument unit and it is booked the way D-741 was, in the register alone. The

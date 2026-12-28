@@ -159,3 +159,38 @@ build-key-matrix --check rc=0 | CHECK RESULT GREEN written=0 compared=3 eol_only
 status before staging (rc=0):  M docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md ;;  M docs/qa/tools/v26-help-parity-audit/key-matrix-overrides.tsv ;; ?? docs/workspace/evidence/line3-key-carry-01-carry-reemit-2026-12-29/
 log state: 152 CRLF, 7 bare LF
 === K6 done 2026-12-29T02:35:13+03:30 ===
+=== K7 the gates after the row moved from D-742 to D-743, 2026-12-29T02:45:24+03:30 ===
+Why: reading the remote showed `### D-742` is claimed by two open branches - PR #2897 (origin/line4/row106-fence-refuses-by-default-2026-12-28 at c018a61c3) and PR #2882 (origin/enterprise/adm-004q-code-edit-and-colour at 1b1c412aa) - and register-decision-numbers.mjs refuses a duplicated row number, so this unit took the next free number and booked the collision inside the row.
+register: 4789 CRLF records, 0 bare LF, 412394 bytes | 72 headings, distinct 72, duplicates none, max D-743 | D-743 at 4623..4778 (156 lines) | widest 99, over-99 0 | collision paragraph: True
+the only changed paths since commit 3755917f9: docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md
+inputs of the carried legs are byte-identical: carry sha256 95a709f394 (booked 95a709f394), tests/test_key_matrix_check.py sha256 b45c577851, and that suite names the decision register 0 times (grep -c DECISION_REGISTER)
+register-decision-numbers --check rc=0 | register 72 row headings, 72 distinct, max D-743, 0 duplicated, 0 malformed, 142 lead-in paragraphs, 0 glued, 71/72 headings separated, 1 flush (1 sheltered, 0 stale), dividers at 4779 | NOT RE-MEASURED: decision-row-lost-from-base
+   --control rc=0 |   decision-number-duplicate: bites (no two rows may book the same `### D-<n>` number) |   decision-heading-malformed: bites (a `### D` row heading must read `### D-<digits> ` plus a title) |   decision-row-lost-from-base: bites (every row the base ref carries must still be present here) |   rules-divider-shape: bites (one `---` divider above the rules heading, with a blank line kept above it) |   row-heading-blank: bites (a `### D-<n>` row heading is separated from what precedes it by a blank line) |   row-heading-blank-exemption-live: bites (every sheltered heading named in the exceptions file is still glued here) |   paragraph-lea
+register-run-claims --check rc=0 | register 141 rows, 158 citations, 136 distinct runs, 21 rows cite no run, 0 cited runs absent from the map | 14 claims, 0 rows refusing | evidence 21 non-CI rows, 0 relocate, 3 resolve as written, 0 cite a directory, 18 phrase-only against a baseline of 18, 0 unresolvable, 0 ambiguous
+src-citation-coverage rc=0 | files 38 carriers 70 cites 153 anchored 96 unanchored 57 | baseline pinned 57 today 57 grown 0 shrunk 0 | GREEN: every anchored src citation resolves, and the unanchored class is exactly the pinned set
+lf-needle-audit --check rc=0 | audited 1056 files, 0 findings: lf-needle-on-raw-read=0, bare-lf-split-on-raw-read=0, crlf-needle-on-read=0 | before exceptions: 1 findings, 1 suppressed by lf-needle-audit.exceptions
+doc gates (5 files) rc=0 | 45 passed in 140.52s (0:02:20)
+coverage check rc=0 | 5 passed in 10.02s
+decision-number pytest rc=0 | 11 passed in 6.71s
+fence rc=0 | 12 passed in 95.08s (0:01:35)
+aidt rc=0 | 34 passed in 41.29s
+census rc=0 | census keyboard=136 ({"VERIFIED":91,"BLOCKED":21,"DOCUMENTED DIVERGENCE":24}) context=193 ({"VERIFIED":180,"BLOCKED":9,"DOCUMENTED DIVERGENCE":4}) search=52 ({"VERIFIED":44,"DOCUMENTED DIVERGENCE":8}) | census toolbar=139 ({"MATCH":84,"ENTERPRISE_SCOPE":6,"PARTIAL":28,"GAP":15,"DOCUMENTED_DIVERGENCE":5,"P6_DESKTOP_ONLY":1}) register=141 rows, line-5 verified=51 partial=1 zero-scenario=0 | GREEN: line 5's four ledgers and its witness rows are in the closed dispositions this census pins
+build-key-matrix --check rc=0 | CHECK RESULT GREEN written=0 compared=3 eol_only=3
+status at the end of K7 (rc=0):  M docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md ;;  M docs/workspace/evidence/line3-key-carry-01-carry-reemit-2026-12-29/logs/gates-key-carry.log
+log state: 172 CRLF, 7 bare LF, 32212 bytes
+=== K7 done 2026-12-29T02:52:38+03:30 ===
+=== K8 the register gates on the row as it ships, 2026-12-29T02:53:10+03:30 ===
+Why: after block K7 one sentence inside the row changed too, so the gates that can read it are taken again here. The census, build-key-matrix, src-citation-coverage, fence and aidt are carried from K7 on the identity printed below: this edit moves the register markdown, and the files those legs read are byte-identical to what block K7 gated.
+paths changed since commit 3755917f9 (git diff --name-only HEAD, rc=0): docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md ;; docs/workspace/evidence/line3-key-carry-01-carry-reemit-2026-12-29/logs/gates-key-carry.log ;; warning: in the working copy of 'docs/workspace/evidence/line3-key-carry-01-carry-reemit-2026-12-29/logs/gates-key-carry.log', LF will be replaced by CRLF the next time Git touches it
+register: 4792 CRLF records, 0 bare LF, 412729 bytes | 72 headings, distinct 72, duplicates none, max D-743 | D-743 at 4623..4781 (159 lines) | widest 99, over-99 0 | K7/K8 sentence: True
+carry file still sha256 95a709f394 | test_key_matrix_check.py still sha256 b45c577851
+register-decision-numbers --check rc=0 | register 72 row headings, 72 distinct, max D-743, 0 duplicated, 0 malformed, 142 lead-in paragraphs, 0 glued, 71/72 headings separated, 1 flush (1 sheltered, 0 stale), dividers at 4782 | NOT RE-MEASURED: decision-row-lost-from-base
+   --control rc=0 |   decision-number-duplicate: bites (no two rows may book the same `### D-<n>` number) |   decision-heading-malformed: bites (a `### D` row heading must read `### D-<digits> ` plus a title) |   decision-row-lost-from-base: bites (every row the base ref carries must still be present here) |   rules-divider-shape: bites (one `---` divider above the rules heading, with a blank line kept above it) |   row-heading-blank: bites (a `### D-<n>` row heading is separated from what precedes it by a blank line) |   row-heading-blank-exemption-live: bites (every sheltered heading named in the exceptions file is still glued here) |   paragraph-lea
+register-run-claims --check rc=0 | register 141 rows, 158 citations, 136 distinct runs, 21 rows cite no run, 0 cited runs absent from the map | 14 claims, 0 rows refusing | evidence 21 non-CI rows, 0 relocate, 3 resolve as written, 0 cite a directory, 18 phrase-only against a baseline of 18, 0 unresolvable, 0 ambiguous
+lf-needle-audit --check rc=0 | audited 1056 files, 0 findings: lf-needle-on-raw-read=0, bare-lf-split-on-raw-read=0, crlf-needle-on-read=0 | before exceptions: 1 findings, 1 suppressed by lf-needle-audit.exceptions
+doc gates (5 files) rc=0 | 45 passed in 62.39s (0:01:02)
+coverage check rc=0 | 5 passed in 7.08s
+decision-number pytest rc=0 | 11 passed in 4.65s
+status at the end of K8 (rc=0):  M docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md ;;  M docs/workspace/evidence/line3-key-carry-01-carry-reemit-2026-12-29/logs/gates-key-carry.log
+log state: 187 CRLF, 7 bare LF, 35200 bytes
+=== K8 done 2026-12-29T02:55:51+03:30 ===
