@@ -281,7 +281,16 @@ doc-reading tallies again on the committed text at `head e5220639c` with nothing
 on 45 passed in 157.88 s, the coverage check 5 passed in 10.11 s, the decision-number pytest 8 passed in 6.63 s and
 the heading census still 69 distinct with a maximum of D-739 - while block F2c corrects the one figure that batch
 printed wrong (its commit-count leg counted the tokens of `git rev-list --count` instead of reading 0, and the
-correction is measured in the log against block S10's rc=0); no batch ran on `322631bf6`
+correction is measured in the log against block S10's rc=0); **#2885** then moved this register a thirteenth time
+before the row could land, and block S11 measures that replay as 24 commits with no conflict stop, this branch's set
+steady at 66 paths, 1 of them carrying a different blob because both sides write this register, the matrix, the fence
+test and the decision-number tool byte-identical across the two bases, and `apps/web/e2e/witness-teardown.test.mjs`
+still main's blob at rc=0 with 0 commits touching it - so block F4 re-ran only the legs that read a document, at
+`docgate_exit=0` on 45 passed in 149.06 s, the coverage check 5 passed in 20.31 s and the decision-number pytest 8
+passed in 7.15 s, with the census, run claims, citation coverage and the fence audit's report contract identical to
+block F1's and the heading census still 69 headings and 69 distinct; the e2e suites, the harness, the `node --check`
+files and the provenance control carry from F1 because #2885 touched none of the files they read, which is a
+difference from the twelfth replay that the log prints rather than the prose asserting; no batch ran on `322631bf6`
 because #2876 landed before it
 started,
 `logs/gates-rebase3.log` holds the batch on `b2b8b11b6` and `logs/gates-rebase2.log` carries it on
@@ -374,8 +383,8 @@ sweep on this head finds no assertion left
 behind by step 74: the one file a crude `grep` flags, `tests/integration/test_postgres_mcp_project_selection_live.py`,
 pins step 73 by position, since `_STEP_VERSION = 73` at `:45` is indexed as `_STEP_VERSION - 1` at `:166`, rather than the tail, which is why its Postgres leg was green on the pushed head.
 Every changed file is CRLF-clean: the bare-LF census over the 66 files in `git diff --name-only origin/main`
-returns 66 ok, 0 bare, on the head that lands with this pack staged, against `origin/main` `998a6efe1`,
-+5,225/−88. The five doc-gate files and every node audit are re-passed on this text in block G11, where
+returns 66 ok, 0 bare, on the head that lands with this pack staged, against `origin/main` `371ce8b8d`,
++5,297/−88. The five doc-gate files and every node audit are re-passed on this text in block G11, where
 `tests/test_help_coverage_matrix_check.py` measures 5 passed again in 10.59 s against the 5 passed in 17.28 s
 that the eighth head's own leg recorded (block N), because this booking
 touches a register row the coverage matrix reads. Browser legs are recorded as blocked on this host
@@ -441,7 +450,9 @@ committed heads, S9 the eleventh replay and its merge-tree identity, S9v the one
 lands from the preview merge, PM the repo-wide legs re-run on that merged tree, S10 the twelfth replay, the path it
 gave up and the register it merged, F1 the batch that re-measured every booked leg whose input #2884 moved on that
 head, in both e2e shapes and against a provenance control at main's own tip, and F2 the confirmation batch that
-re-read the doc tallies on the committed text,
+re-read the doc tallies on the committed text, S11 the thirteenth replay onto `371ce8b8d` (#2885, 45 lines of this
+register and no other file) with the one blob it left differing and the single cite it pushed down, and F4 the legs
+that read a document re-run on that head with the reason the rest carry printed beside them,
 with Z0/Z0b the
 diffstat and the tree-hash argument that the rebase moved no content and Z1 the diffstat this pack books once the
 prose settles; blocks G2 and G3 of `gates-rebase7.log` have no counterpart here because G11 is the settled-text

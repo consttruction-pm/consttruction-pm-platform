@@ -262,7 +262,7 @@ log state: 254 CRLF lines, 0 bare LF; the Z1 block is the last thing zfix.py set
 G12 note: every exit above comes from the process named. If a tally here differs from the booked block, the booked block is stale and gets re-booked rather than patched quietly.
 === G12 done 2026-12-28T08:03:54+03:30 ===
 === Z1 diffstat and bare-LF census on the staged tree (3 lines, rewritten in place) ===
-zdiffstat origin/main..staged: 66 files changed, 5225 insertions(+), 88 deletions(-)
+zdiffstat origin/main..staged: 66 files changed, 5297 insertions(+), 88 deletions(-)
 zbareLF: 66 working-copy paths read, 66 ok, 0 bare, 0 deleted before this pass; znote: these are the same numbers the register row, the matrix row and witness.md book
 === G13 the doc gates and the doc-reading tallies on the text this unit commits, 2026-12-28T08:09:10+03:30 ===
 head 2af7e0678 | origin/main f8b044d77 | merge-base f8b044d77 | working paths dirty against HEAD: none
@@ -393,3 +393,31 @@ teardown still equals main's blob on the landed head: rc=0; commits between orig
 log state before this block: 382 CRLF lines, 0 bare LF
 F3 note: this is the first block measured on a register whose diffstat clause names the base the numbers were measured against (`998a6efe1`); blocks F1 and F2 ran on heads whose clause still carried the tenth replay's `f8b044d77`, which is booked as a stale reading in the row rather than edited out of the log
 === F3 done 2026-12-28T09:45:44+03:30 ===
+=== S11 the thirteenth replay onto 371ce8b8d (#2885, D-739's landing booking) and what it moved, 2026-12-28T09:58:34+03:30 ===
+head before f3d40ec77 | head after 4f8885da2 | origin/main 371ce8b8d | merge-base 371ce8b8d | commits replayed off 998a6efe1: 24
+main moved 1 path(s) between the bases: ['docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md']
+overlap with the 66 paths this branch moves: ['docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md']
+branch path set: 66 before the replay, 66 after; 0 dropped: none; 0 added: none
+of the 66 paths in both sets, 1 carry a different blob after the replay: ['docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md']
+rebase conflicts: 0 `rebase (continue)` reflog entries; no stop, so #2885's 45 lines landed in D-739's row and this row was replayed over them untouched
+register: base 3651 -> 3696 lines on main (this replay +45), branch working copy 4128 CRLF lines, 0 bare LF
+matrix: base 821 -> 821 lines on main (this replay unchanged), branch working copy 822 CRLF lines, 0 bare LF
+fence test: base 247 -> 247 lines on main (this replay unchanged), branch working copy 247 CRLF lines, 0 bare LF
+decision-number tool: base 237 -> 237 lines on main (this replay unchanged), branch working copy 237 CRLF lines, 0 bare LF
+rdn --check on the replayed head: rc=0 | register 69 row headings, 69 distinct, max D-739, 0 duplicated, 0 malformed, 107 lead-in paragraphs, 0 glued, dividers at 4118
+headings on main: 68 `### D-` lines; on this head: 69; D-739 moved :3948 -> :3949 because #2885 added one line above it, every other cite this row books (D-734 :3073, D-735 :3156, D-736 :3588, D-737 :3713, D-738 :3830, held-slot :3152-3153, D-731 :2437 719 lines up) reads the same on the replayed file
+teardown file against the new base: rc=0 (0 = still main's blob), commits touching it between main and HEAD: 0
+S11 note: one path moved and it is a document; no product source, test file, tool or e2e suite changed, so the legs below that read those inputs carry from block F1 rather than being re-run blind
+=== S11 done 2026-12-28T09:58:37+03:30 ===
+=== F4 the register-reading legs re-run on the thirteenth replay, 2026-12-28T09:58:37+03:30 ===
+head 4f8885da2 | origin/main 371ce8b8d | working paths dirty against HEAD: none
+docgate_exit=0 | 45 passed in 149.06s (0:02:29)
+cov_exit=0 | 5 passed in 20.31s
+rdn_pytest_exit=0 | 8 passed in 7.15s
+census_exit=0 | census keyboard=136 ({"VERIFIED":91,"BLOCKED":21,"DOCUMENTED DIVERGENCE":24}) context=193 ({"VERIFIED":180,"BLOCKED":9,"DOCUMENTED DIVERGENCE":4}) search=52 ({"VERIFIED":44,"DOCUMENTED DIVERGENCE":8}) | census toolbar=139 ({"MATCH":84,"ENTERPRISE_SCOPE":6,"PARTIAL":28,"GAP":15,"DOCUMENTED_DIVERGENCE":5,"P6_DESKTOP_ONLY":1}) register=141 rows, line-5 verified=51 partial=1 zero-scenario=0
+runclaims_exit=0 | register 141 rows, 155 citations, 135 distinct runs, 24 rows cite no run, 0 cited runs absent from the map | 14 claims, 0 rows refusing | evidence 24 non-CI rows, 0 relocate, 3 resolve as written, 0 cite a directory, 21 phrase-only against a baseline of 21, 0 unresolvable, 0 ambiguous
+srccov_exit=0 | files 38 carriers 70 cites 153 anchored 96 unanchored 57 | baseline pinned 57 today 57 grown 0 shrunk 0 | GREEN: every anchored src citation resolves, and the unanchored class is exactly the pinned set
+F4 audit[report] rc=0 | audited 1046 files, 1 findings: lf-needle-on-raw-read=0, bare-lf-split-on-raw-read=1, crlf-needle-on-read=0 | 3 claims, 0 refusing
+log state before this block: 395 CRLF lines, 0 bare LF
+F4 note: the fence audit under its three contracts, the provenance tool and its control, the harness's 71 legs, the five e2e suites in both shapes and the four `node --check` files read no file that #2885 moved, so they carry from block F1 on the same product sources; the diffstat and the bare-LF census are booked in the Z1 block, which is settled after this one is appended
+=== F4 done 2026-12-28T10:04:44+03:30 ===

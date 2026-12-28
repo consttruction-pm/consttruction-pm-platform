@@ -3357,7 +3357,19 @@ sentence, the diffstat `zfix.py` settles and the cites `posfix.py` re-pins, none
 is the same digit-only settle blocks G12 and G13 carried. The same block printed one figure wrong: its commit-count
 leg answered 1 where `git rev-list --count` answers 0, because the leg counted the tokens of its own command rather
 than reading the value, and block F2c re-runs the three commands, prints the correction beside their output and
-holds it against what block S10 booked.
+holds it against what block S10 booked. Main then moved a
+thirteenth time before this row could land: **#2885** (`371ce8b8d`) booked D-739's landing and separated that row's
+heading from D-738's, 45 lines in this register and no other file. Block S11 measures the replay instead of
+describing it - 24 commits, no conflict stop and no `rebase (continue)` subject in the reflog, this branch's set
+steady at 66 paths with none dropped and none added, and exactly 1 of those 66 carrying a different blob against the
+pre-replay head because both sides move this register. Of the inputs the booked legs read, only that register
+changed, which S11 reads off the one path `git diff --name-only` prints between the two bases and prints beside the
+line counts of the matrix, the fence test and `register-decision-numbers.mjs` on each of them, and `apps/web/e2e/witness-teardown.test.mjs`
+still answers rc=0 against main's blob with 0 commits between the bases and this head touching it. The one positional
+cite that shifts is `D-739`, which #2885 pushes a single line down and which the settle re-pins; the heading census
+itself holds at 69 row headings, 69 distinct, max D-739, 0 duplicated and 0 malformed, with the lead-in paragraph
+tally the only other thing that moves - 106 to 107, which is #2885's own prose arriving in D-739's row rather than
+anything this row did.
 `logs/gates-rebase7.log` holds the seventh head's batch and `logs/gates-rebase5.log` the
 sixth's, and either is quoted only where a figure is traced across heads rather than re-measured.
 `node --test apps/web/e2e/harness-selectors.test.mjs` 71 tests / 71 pass / 0 fail
@@ -3503,10 +3515,12 @@ files, that fence test or this register are booked from blocks G11, D11, S8, S8b
 block E, block G8 or block G10, and re-read rather than carried on the twelfth head in block F1. **#2875** edits the body of `D-736`
 rather than a boundary, **#2850** files its row far above this one and **#2876** and **#2877** work below
 `D-736`, so what moved was the numbers a reader cites rather than the merge. The heading census on this head is
-69 `### D-` entries with 0 duplicates — `D-734` at `:3073`, this row at `:3156`, `D-736` at `:3588`, `D-737` at
-`:3713`, `D-738` at `:3830`, `D-739` at `:3948` — and that census is the instrument reading the file rather than a
+69 `### D-` entries with 0 duplicates — `D-734` at `:3073`, this row at `:3156`, `D-736` at `:3608`, `D-737` at
+`:3733`, `D-738` at `:3850`, `D-739` at `:3969` — and that census is the instrument reading the file rather than a
 hand count: block F1 runs `register-decision-numbers.mjs --check` on the twelfth head at 69 row headings, 69
-distinct, max D-739, 0 duplicated, 0 malformed, and `--control` makes all four plants bite. Block M measured that on the
+distinct, max D-739, 0 duplicated, 0 malformed, and `--control` makes all four plants bite; block S11 reads the same
+check on the thirteenth head and the four tallies come back the same, the lead-in paragraph count being the one figure
+in the line that moves. Block M measured that on the
 eighth head, whose register blob block S6 proves byte-identical to the ninth's; block G11 reads this file again
 once this prose settles, and prints the register's own line count beside the heading tally. The same tool prints `NOT RE-MEASURED: decision-row-lost-from-base` under `--check`
 on this head, because the worktree has no readable `--base` ref for a row a merge ate, and the pack
@@ -3534,7 +3548,13 @@ citation coverage line-for-line what blocks G11, G12 and G13 booked (141 rows / 
 14 claims / 0 refusing, 38 files / 70 carriers / 153 cites / 96 anchored / 57 unanchored with the pinned set unmoved
 at 57, keyboard 136 rows at 91 VERIFIED / 21 BLOCKED / 24 DOCUMENTED DIVERGENCE). One figure does move, and it is
 the one #2884 was bound to move: the heading census, which the next paragraph books at 69 entries and a maximum of
-`D-739` on the strength of block F1's run rather than block M's.
+`D-739` on the strength of block F1's run rather than block M's. Block F4 then re-runs the legs that read a document on
+the thirteenth head, at `docgate_exit=0` on 45 passed in 149.06 s, the coverage-matrix check 5 passed in 20.31 s and
+the decision-number pytest 8 passed in 7.15 s, with the census, run claims and citation coverage line-for-line what
+blocks G11 through F2 booked, the fence audit's report contract identical again at 1046 files, 1 finding, 3 claims and
+0 refusing, and the heading census at 69 row headings and 69 distinct; the legs that read no document carry from block
+F1, because #2885 moved no product source, test file, tool or e2e suite, and S11 prints that reason beside the path
+list rather than leaving it to be inferred.
 A tail-pin sweep on this head finds no assertion left behind by step 74: block K reads `len(PRODUCTION_STEPS)
 == 74` pinned at `tests/test_ai_action_decision_tools.py:823` and
 `tests/test_migrations_report_organizations.py:62`, the chain tail itself as `74 project-website-scheme-elements
@@ -3544,8 +3564,8 @@ step 73 by position rather than the tail — the sweep is re-run with `--exclude
 first grep returned that file's own `.pyc` beside it — since `_STEP_VERSION = 73` at
 `tests/integration/test_postgres_mcp_project_selection_live.py:45` is used as
 `[_STEP_VERSION - 1] == _STEP_NAME` at `:166`, which is why its Postgres leg stayed green on the pushed
-head. Measured with this pack staged, the PR diff is 66 files, +5,225/−88 against
-`origin/main` `998a6efe1`, and the bare-LF census over those 66 working-copy files reads 66 ok,
+head. Measured with this pack staged, the PR diff is 66 files, +5,297/−88 against
+`origin/main` `371ce8b8d`, and the bare-LF census over those 66 working-copy files reads 66 ok,
 0 bare. The SHA that clause carried
 until this sentence was written was stale in a way no measurement had surfaced: it read `f8b044d77`, the base the
 tenth replay landed onto, while the counts beside it had been settled against the twelfth. Nothing in the row said so
