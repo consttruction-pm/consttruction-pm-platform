@@ -1,0 +1,768 @@
+{
+  "contract": "cubi-layout-trace-v26.v1",
+  "baseUrl": "http://127.0.0.1:40423",
+  "gitHead": "ef4d11c9b7ca466bd803558a8bddefd25d80d648",
+  "testedCodeSha": "ef4d11c9b7ca466bd803558a8bddefd25d80d648",
+  "capturedAt": "2026-12-28T07:53:04.057Z",
+  "scenarios": [
+    {
+      "id": "01",
+      "name": "باز شدن Activities با چیدمان پیش‌فرض جدول + گانت و جزئیات",
+      "status": "pass",
+      "at": "2026-12-28T07:53:08.061Z",
+      "topLayout": "table-gantt",
+      "bottomLayout": "details",
+      "rows": 14,
+      "links": 15
+    },
+    {
+      "id": "02",
+      "name": "منوی View شش فرمان Show on Top و Show on Bottom را با وضعیت واقعی نشان می‌دهد",
+      "status": "pass",
+      "at": "2026-12-28T07:53:08.560Z",
+      "items": [
+        {
+          "command": "view.fields",
+          "text": "Columns…",
+          "disabled": false,
+          "checked": false,
+          "reason": null
+        },
+        {
+          "command": "dialog.filters",
+          "text": "Filters…",
+          "disabled": false,
+          "checked": false,
+          "reason": null
+        },
+        {
+          "command": "dialog.group-sort",
+          "text": "Group and Sort…",
+          "disabled": false,
+          "checked": false,
+          "reason": null
+        },
+        {
+          "command": "dialog.timescale",
+          "text": "Timescale…",
+          "disabled": false,
+          "checked": false,
+          "reason": null
+        },
+        {
+          "command": "view.toggle-progress-spotlight",
+          "text": "Progress Spotlight",
+          "disabled": false,
+          "checked": false,
+          "reason": null
+        },
+        {
+          "command": "dialog.bars",
+          "text": "Bar Styles…",
+          "disabled": false,
+          "checked": false,
+          "reason": null
+        },
+        {
+          "command": "dialog.font-row",
+          "text": "Table Font and Row…",
+          "disabled": false,
+          "checked": false,
+          "reason": null
+        },
+        {
+          "command": "dialog.chart-box-template",
+          "text": "Chart Box Template…",
+          "disabled": false,
+          "checked": false,
+          "reason": null
+        },
+        {
+          "command": "dialog.user-preferences",
+          "text": "User Preferences…",
+          "disabled": false,
+          "checked": false,
+          "reason": null
+        },
+        {
+          "command": "view.line-numbers",
+          "text": "Line Numbers",
+          "disabled": false,
+          "checked": false,
+          "reason": null
+        },
+        {
+          "command": "view.title-bar",
+          "text": "✓\n    \n    Title Bar",
+          "disabled": false,
+          "checked": true,
+          "reason": null
+        },
+        {
+          "command": "view.menu-bar",
+          "text": "✓\n    \n    Menu Bar",
+          "disabled": false,
+          "checked": true,
+          "reason": null
+        },
+        {
+          "command": "view.status-bar",
+          "text": "✓\n    \n    Status Bar",
+          "disabled": false,
+          "checked": true,
+          "reason": null
+        },
+        {
+          "command": "view.tool-rails",
+          "text": "✓\n    \n    Tool Rails",
+          "disabled": false,
+          "checked": true,
+          "reason": null
+        },
+        {
+          "command": "view.expand-all",
+          "text": "Expand All\n    Ctrl+Num +",
+          "disabled": false,
+          "checked": false,
+          "reason": null
+        },
+        {
+          "command": "view.collapse-all",
+          "text": "Collapse All\n    Ctrl+Num -",
+          "disabled": false,
+          "checked": false,
+          "reason": null
+        },
+        {
+          "command": "view.collapse-to",
+          "text": "Collapse To…",
+          "disabled": false,
+          "checked": false,
+          "reason": null
+        },
+        {
+          "command": "view.zoom-in",
+          "text": "Zoom in",
+          "disabled": false,
+          "checked": false,
+          "reason": null
+        },
+        {
+          "command": "view.zoom-out",
+          "text": "Zoom out",
+          "disabled": false,
+          "checked": false,
+          "reason": null
+        },
+        {
+          "command": "view.fit",
+          "text": "Fit to window",
+          "disabled": false,
+          "checked": false,
+          "reason": null
+        },
+        {
+          "command": "view.toggle-wbs",
+          "text": "Show project WBS",
+          "disabled": false,
+          "checked": false,
+          "reason": null
+        },
+        {
+          "command": "view.toggle-gantt",
+          "text": "Show Gantt Chart",
+          "disabled": false,
+          "checked": false,
+          "reason": null
+        },
+        {
+          "command": "view.toggle-details",
+          "text": "✓\n    \n    Hide Details",
+          "disabled": false,
+          "checked": true,
+          "reason": null
+        },
+        {
+          "command": "view.top-table",
+          "text": "Show on Top: Activity Table",
+          "disabled": false,
+          "checked": false,
+          "reason": null
+        },
+        {
+          "command": "view.top-table-gantt",
+          "text": "✓\n    \n    Show on Top: Table + Gantt Chart",
+          "disabled": false,
+          "checked": true,
+          "reason": null
+        },
+        {
+          "command": "view.top-network",
+          "text": "Show on Top: Activity Network",
+          "disabled": false,
+          "checked": false,
+          "reason": null
+        },
+        {
+          "command": "view.top-usage-spreadsheet",
+          "text": "Show on Top: Activity Usage Spreadsheet\n    This project stores no assignment periods to show",
+          "disabled": true,
+          "checked": false,
+          "reason": "This project stores no assignment periods to show"
+        },
+        {
+          "command": "view.network-options",
+          "text": "Activity Network Options…",
+          "disabled": false,
+          "checked": false,
+          "reason": null
+        },
+        {
+          "command": "view.bottom-details",
+          "text": "✓\n    \n    Show on Bottom: Activity Details",
+          "disabled": false,
+          "checked": true,
+          "reason": null
+        },
+        {
+          "command": "view.bottom-trace",
+          "text": "Show on Bottom: Trace Logic\n    Select an activity in the grid first",
+          "disabled": true,
+          "checked": false,
+          "reason": "Select an activity in the grid first"
+        },
+        {
+          "command": "view.bottom-usage-spreadsheet",
+          "text": "Show on Bottom: Activity Usage Spreadsheet\n    This project stores no assignment periods to show",
+          "disabled": true,
+          "checked": false,
+          "reason": "This project stores no assignment periods to show"
+        },
+        {
+          "command": "view.bottom-usage-profile",
+          "text": "Show on Bottom: Activity Usage Profile\n    This project stores no assignment periods to show",
+          "disabled": true,
+          "checked": false,
+          "reason": "This project stores no assignment periods to show"
+        },
+        {
+          "command": "view.bottom-none",
+          "text": "Show on Bottom: None",
+          "disabled": false,
+          "checked": false,
+          "reason": null
+        },
+        {
+          "command": "view.tracking-layouts",
+          "text": "Tracking Layouts…",
+          "disabled": false,
+          "checked": false,
+          "reason": null
+        },
+        {
+          "command": "admin.calendar",
+          "text": "Switch calendar display",
+          "disabled": false,
+          "checked": false,
+          "reason": null
+        },
+        {
+          "command": "view.rail-toolbar-navigation",
+          "text": "✓\n    \n    Navigation",
+          "disabled": false,
+          "checked": true,
+          "reason": null
+        },
+        {
+          "command": "view.rail-toolbar-project",
+          "text": "✓\n    \n    Project",
+          "disabled": false,
+          "checked": true,
+          "reason": null
+        },
+        {
+          "command": "view.rail-toolbar-planning",
+          "text": "✓\n    \n    Planning",
+          "disabled": false,
+          "checked": true,
+          "reason": null
+        },
+        {
+          "command": "view.rail-toolbar-resources-cost",
+          "text": "✓\n    \n    Resources & Cost",
+          "disabled": false,
+          "checked": true,
+          "reason": null
+        },
+        {
+          "command": "view.rail-toolbar-information",
+          "text": "✓\n    \n    Information",
+          "disabled": false,
+          "checked": true,
+          "reason": null
+        },
+        {
+          "command": "view.rail-toolbar-administration",
+          "text": "✓\n    \n    CUBI Administration",
+          "disabled": false,
+          "checked": true,
+          "reason": null
+        },
+        {
+          "command": "view.rail-toolbar-project-tools",
+          "text": "✓\n    \n    Project Tools",
+          "disabled": false,
+          "checked": true,
+          "reason": null
+        },
+        {
+          "command": "view.rail-toolbar-assign",
+          "text": "✓\n    \n    Assign",
+          "disabled": false,
+          "checked": true,
+          "reason": null
+        },
+        {
+          "command": "view.rail-toolbar-edit",
+          "text": "✓\n    \n    Edit",
+          "disabled": false,
+          "checked": true,
+          "reason": null
+        },
+        {
+          "command": "view.rail-toolbar-layout",
+          "text": "✓\n    \n    Layout",
+          "disabled": false,
+          "checked": true,
+          "reason": null
+        },
+        {
+          "command": "view.rail-toolbar-print",
+          "text": "✓\n    \n    Print",
+          "disabled": false,
+          "checked": true,
+          "reason": null
+        },
+        {
+          "command": "view.rail-toolbar-action",
+          "text": "✓\n    \n    Action",
+          "disabled": false,
+          "checked": true,
+          "reason": null
+        },
+        {
+          "command": "view.rail-toolbar-administrator",
+          "text": "Administrator",
+          "disabled": false,
+          "checked": false,
+          "reason": null
+        },
+        {
+          "command": "view.rail-toolbar-bottom-layout",
+          "text": "✓\n    \n    Bottom Layout",
+          "disabled": false,
+          "checked": true,
+          "reason": null
+        },
+        {
+          "command": "view.rail-toolbar-top-layout",
+          "text": "✓\n    \n    Top Layout",
+          "disabled": false,
+          "checked": true,
+          "reason": null
+        },
+        {
+          "command": "view.rail-toolbar-display",
+          "text": "✓\n    \n    Display",
+          "disabled": false,
+          "checked": true,
+          "reason": null
+        },
+        {
+          "command": "view.rail-toolbar-find",
+          "text": "Find",
+          "disabled": false,
+          "checked": false,
+          "reason": null
+        },
+        {
+          "command": "view.rail-toolbar-dictionaries",
+          "text": "Dictionaries",
+          "disabled": false,
+          "checked": false,
+          "reason": null
+        },
+        {
+          "command": "view.rail-toolbar-publish",
+          "text": "Publish",
+          "disabled": false,
+          "checked": false,
+          "reason": null
+        },
+        {
+          "command": "view.rail-toolbar-standard-reports",
+          "text": "Standard Reports",
+          "disabled": false,
+          "checked": false,
+          "reason": null
+        },
+        {
+          "command": "view.rail-toolbar-tools",
+          "text": "✓\n    \n    Tools",
+          "disabled": false,
+          "checked": true,
+          "reason": null
+        },
+        {
+          "command": "view.rail-toolbar-activity",
+          "text": "✓\n    \n    Activity",
+          "disabled": false,
+          "checked": true,
+          "reason": null
+        },
+        {
+          "command": "view.rail-toolbar-critical-check",
+          "text": "✓\n    \n    Critical Check",
+          "disabled": false,
+          "checked": true,
+          "reason": null
+        },
+        {
+          "command": "view.rail-toolbar-schedule",
+          "text": "✓\n    \n    Schedule",
+          "disabled": false,
+          "checked": true,
+          "reason": null
+        },
+        {
+          "command": "view.toolbars-customize",
+          "text": "Customize…",
+          "disabled": false,
+          "checked": false,
+          "reason": null
+        },
+        {
+          "command": "view.reset-all-toolbars",
+          "text": "Reset All Toolbars",
+          "disabled": false,
+          "checked": false,
+          "reason": null
+        },
+        {
+          "command": "view.toolbar-workspace",
+          "text": "✓\n    \n    Main Toolbar: Workspace",
+          "disabled": false,
+          "checked": true,
+          "reason": null
+        },
+        {
+          "command": "view.toolbar-edit",
+          "text": "✓\n    \n    Main Toolbar: Edit",
+          "disabled": false,
+          "checked": true,
+          "reason": null
+        },
+        {
+          "command": "view.toolbar-layout",
+          "text": "✓\n    \n    Main Toolbar: Layout",
+          "disabled": false,
+          "checked": true,
+          "reason": null
+        },
+        {
+          "command": "view.toolbar-view",
+          "text": "✓\n    \n    Main Toolbar: View",
+          "disabled": false,
+          "checked": true,
+          "reason": null
+        },
+        {
+          "command": "view.toolbar-project",
+          "text": "✓\n    \n    Main Toolbar: Project",
+          "disabled": false,
+          "checked": true,
+          "reason": null
+        },
+        {
+          "command": "view.toolbar-activities",
+          "text": "✓\n    \n    Main Toolbar: Activities",
+          "disabled": false,
+          "checked": true,
+          "reason": null
+        },
+        {
+          "command": "view.toolbar-wbs",
+          "text": "✓\n    \n    Main Toolbar: WBS",
+          "disabled": false,
+          "checked": true,
+          "reason": null
+        },
+        {
+          "command": "view.toolbar-gantt",
+          "text": "✓\n    \n    Main Toolbar: Gantt / Charts",
+          "disabled": false,
+          "checked": true,
+          "reason": null
+        },
+        {
+          "command": "view.toolbar-resources",
+          "text": "✓\n    \n    Main Toolbar: Resources",
+          "disabled": false,
+          "checked": true,
+          "reason": null
+        },
+        {
+          "command": "view.toolbar-reports",
+          "text": "✓\n    \n    Main Toolbar: Reports",
+          "disabled": false,
+          "checked": true,
+          "reason": null
+        },
+        {
+          "command": "view.toolbar-tools",
+          "text": "✓\n    \n    Main Toolbar: Tools",
+          "disabled": false,
+          "checked": true,
+          "reason": null
+        },
+        {
+          "command": "view.lock-all-toolbars",
+          "text": "Lock All Toolbars",
+          "disabled": false,
+          "checked": false,
+          "reason": null
+        },
+        {
+          "command": "view.theme-classic",
+          "text": "✓\n    \n    CUBI Classic — Version 26 Reference",
+          "disabled": false,
+          "checked": true,
+          "reason": null
+        },
+        {
+          "command": "view.theme-modern",
+          "text": "CUBI Modern 3D",
+          "disabled": false,
+          "checked": false,
+          "reason": null
+        },
+        {
+          "command": "view.theme-graphite",
+          "text": "CUBI Graphite",
+          "disabled": false,
+          "checked": false,
+          "reason": null
+        },
+        {
+          "command": "view.theme-arctic",
+          "text": "CUBI Arctic",
+          "disabled": false,
+          "checked": false,
+          "reason": null
+        },
+        {
+          "command": "view.theme-copper",
+          "text": "CUBI Copper",
+          "disabled": false,
+          "checked": false,
+          "reason": null
+        },
+        {
+          "command": "view.theme-midnight",
+          "text": "CUBI Midnight",
+          "disabled": false,
+          "checked": false,
+          "reason": null
+        },
+        {
+          "command": "view.tab-group-horizontal",
+          "text": "New Horizontal Tab Group",
+          "disabled": false,
+          "checked": false,
+          "reason": null
+        },
+        {
+          "command": "view.tab-group-vertical",
+          "text": "New Vertical Tab Group",
+          "disabled": false,
+          "checked": false,
+          "reason": null
+        },
+        {
+          "command": "view.tab-group-merge",
+          "text": "Merge all Tab Groups\n    The workspace is not tiled into tab groups",
+          "disabled": true,
+          "checked": false,
+          "reason": "The workspace is not tiled into tab groups"
+        },
+        {
+          "command": "project.close",
+          "text": "Close current window",
+          "disabled": false,
+          "checked": false,
+          "reason": null
+        }
+      ]
+    },
+    {
+      "id": "03",
+      "name": "Show on Top: Activity Table فقط جدول را نشان می‌دهد",
+      "status": "pass",
+      "at": "2026-12-28T07:53:10.102Z",
+      "topLayout": "table-only",
+      "rows": 14,
+      "gantt": false
+    },
+    {
+      "id": "04",
+      "name": "Show on Top: Activity Network شبکه واقعی فعالیت‌ها را از روابط ذخیره‌شده رسم می‌کند",
+      "status": "pass",
+      "at": "2026-12-28T07:53:11.651Z",
+      "topLayout": "activity-network",
+      "nodes": 14,
+      "edges": 15
+    },
+    {
+      "id": "05",
+      "name": "بازگشت به جدول + گانت و انتخاب فعالیت متصل A130",
+      "status": "pass",
+      "at": "2026-12-28T07:53:14.027Z",
+      "topLayout": "table-gantt",
+      "selectedRow": "A130"
+    },
+    {
+      "id": "06",
+      "name": "Show on Bottom: Trace Logic زنجیرهٔ واقعی پیش‌نیاز و پس‌نیاز A130 را نشان می‌دهد",
+      "status": "pass",
+      "at": "2026-12-28T07:53:15.526Z",
+      "selected": "A130",
+      "depth": 2,
+      "predecessors": 2,
+      "successors": 6,
+      "rows": [
+        {
+          "id": "A120",
+          "level": "1",
+          "edge": "FS"
+        },
+        {
+          "id": "A110",
+          "level": "2",
+          "edge": "FS"
+        },
+        {
+          "id": "A140",
+          "level": "1",
+          "edge": "FS"
+        },
+        {
+          "id": "A150",
+          "level": "1",
+          "edge": "FS"
+        },
+        {
+          "id": "A145",
+          "level": "1",
+          "edge": "FS"
+        },
+        {
+          "id": "A155",
+          "level": "2",
+          "edge": "FS"
+        },
+        {
+          "id": "A160",
+          "level": "2",
+          "edge": "FS"
+        },
+        {
+          "id": "A170",
+          "level": "2",
+          "edge": "SS+5d"
+        }
+      ]
+    },
+    {
+      "id": "07",
+      "name": "تغییر عمق ردیابی، زنجیره را به سطح ۱ محدود می‌کند",
+      "status": "pass",
+      "at": "2026-12-28T07:53:16.822Z",
+      "depth": 1,
+      "predecessors": 1,
+      "successors": 3,
+      "stored": {
+        "predecessors": "1",
+        "successors": "1"
+      }
+    },
+    {
+      "id": "08",
+      "name": "پرش از ردیف ردیابی، فعالیت مقصد را در جدول انتخاب می‌کند",
+      "status": "pass",
+      "at": "2026-12-28T07:53:17.873Z",
+      "selectedRow": "A120",
+      "bottomSurface": "trace-logic"
+    },
+    {
+      "id": "09",
+      "name": "Show on Bottom: None ناحیهٔ پایین را می‌بندد و انتخاب را حفظ می‌کند",
+      "status": "pass",
+      "at": "2026-12-28T07:53:19.356Z",
+      "bottomLayout": "none",
+      "collapsed": "true",
+      "selectedRow": "A120"
+    },
+    {
+      "id": "10",
+      "name": "چیدمان انتخابی پس از Refresh پایدار می‌ماند",
+      "status": "pass",
+      "at": "2026-12-28T07:53:22.994Z",
+      "before": {
+        "top": "table-only",
+        "bottom": "none"
+      },
+      "after": {
+        "top": "table-only",
+        "bottom": "none",
+        "collapsed": "true"
+      },
+      "storage": {
+        "cubi:workspace:top-layout:cubi-preview-tenant:preview-rps-01:schedule": "table-only",
+        "cubi:workspace:trace-logic-successor-depth": "1",
+        "cubi:workspace:trace-logic-predecessor-depth": "1",
+        "cubi:workspace:bottom-layout:cubi-preview-tenant:preview-rps-01:schedule": "none"
+      }
+    },
+    {
+      "id": "11",
+      "name": "بازگرداندن چیدمان پیش‌فرض و بررسی نهایی",
+      "status": "pass",
+      "at": "2026-12-28T07:53:26.042Z",
+      "top": "table-gantt",
+      "bottom": "details",
+      "exceptions": 0,
+      "consoleErrors": 0,
+      "apiFailures": 0
+    }
+  ],
+  "screenshots": [
+    "01-default-table-gantt-details.png",
+    "02-view-menu-layout-and-trace.png",
+    "03-top-table-only.png",
+    "04-top-activity-network.png",
+    "05-activity-a130-selected.png",
+    "06-bottom-trace-logic-a130.png",
+    "07-trace-depth-1.png",
+    "08-trace-goto-a120.png",
+    "09-bottom-none.png",
+    "10-layout-persisted-after-reload.png",
+    "11-restored-default-layout.png"
+  ],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": [],
+  "finishedAt": "2026-12-28T07:53:26.143Z",
+  "status": "passed",
+  "passed": 11,
+  "failed": 0
+}

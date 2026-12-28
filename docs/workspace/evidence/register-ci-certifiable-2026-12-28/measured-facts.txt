@@ -1,0 +1,555 @@
+ACT-015 follow-on (register CI-certifiable batch) - what was measured, where, and by which command. Every instrument
+below was executed on this tree in this run.
+
+Prose here is wrapped at 118 columns at its next space under a hanging indent, and that is the only layout this file
+does: no command output was cut, edited, or reordered, and no figure in it was typed. Where a command's own output is
+quoted, it comes from the transcript this folder saves under `tool-*.log`, not from a screen. An instrument line too
+long to sit inside the wrap is kept whole on a line that starts with ` | `, so the marker is a layout notice and never
+an ellipsis.
+
+
+== the dispatched batch, from GitHub's own record ==
+`gh api repos/consttruction-pm/consttruction-pm-platform/actions/runs/52251308951` reads `event=workflow_dispatch`,
+`headBranch=main`, `headSha=ef4d11c9b7ca466bd803558a8bddefd25d80d648`, `status=completed`, `conclusion=failure`,
+`createdAt=2026-12-28T07:51:02Z`, `updatedAt=2026-12-28T08:22:25Z`, `workflow=Line 5 browser witness (full-stack
+preview)`, `https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/52251308951`.
+
+`gh api repos/consttruction-pm/consttruction-pm-platform/actions/runs/52256757505` reads `event=workflow_dispatch`,
+`headBranch=main`, `headSha=843c636bec1b8d6f05abd3f16fa9fe80ddcf123f`, `status=completed`, `conclusion=failure`,
+`createdAt=2026-12-28T08:27:41Z`, `updatedAt=2026-12-28T08:58:40Z`, `workflow=Line 5 browser witness (full-stack
+preview)`, `https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/52256757505`.
+
+Run 52251308951 planned 9 witness legs, one per dispatched harness. Their own records: `activity-add-edit-v26`
+completed|success (2026-12-28T07:52:07Z -> 2026-12-28T07:53:54Z); `activity-grid-keyboard-v26` completed|cancelled
+(2026-12-28T07:52:06Z -> 2026-12-28T08:22:24Z); `backup-v26` completed|success (2026-12-28T07:52:05Z ->
+2026-12-28T07:53:21Z); `budget-v26` completed|success (2026-12-28T07:52:05Z -> 2026-12-28T07:53:35Z);
+`calendars-jalali-v26` completed|success (2026-12-28T07:52:17Z -> 2026-12-28T07:53:44Z); `calendars-usage-v26`
+completed|success (2026-12-28T07:52:06Z -> 2026-12-28T07:53:31Z); `field-chooser-v26` completed|failure
+(2026-12-28T07:52:05Z -> 2026-12-28T07:53:13Z); `issues-v26` completed|success (2026-12-28T07:52:06Z ->
+2026-12-28T07:53:53Z); `layout-trace-v26` completed|success (2026-12-28T07:52:06Z -> 2026-12-28T07:53:38Z).
+
+Run 52256757505 was dispatched after that batch closed, with `sha=ef4d11c9b7` and only the two legs that did not come
+back green, to separate a real failure from a busy runner. Its records: `activity-grid-keyboard-v26`
+completed|cancelled (2026-12-28T08:28:24Z -> 2026-12-28T08:58:39Z); `field-chooser-v26` completed|failure
+(2026-12-28T08:28:23Z -> 2026-12-28T08:29:22Z).
+
+The dispatch resolved to `headSha=843c636bec` in run 52256757505's record, which is not the `sha=` input: the
+workflow's own checkout moves the runner onto the input commit, and both legs' artifacts prove where they actually
+ran, because their `gitHead` and `testedCodeSha` are `ef4d11c9b`. A cancelled or failed leg is a fact about the batch,
+not about the bytes another leg wrote.
+
+
+== the eight legs this unit books, each judged by the workflow's own instrument ==
+`activity-add-edit-v26.mjs` - `ci-witness-verdict.mjs apps/web/e2e/artifacts/activity-add-edit-v26
+--expect=ef4d11c9b7ca466bd803558a8bddefd25d80d648` -> exit 0.
+
+instrument ci-witness-verdict.mjs root=D:\CUBI\Documents\GitHub\cubi-l2-regci4-20261228 files=1
+
+FILE activity-add-edit-v26/activity-add-edit-v26.json verdict=GREEN status=passed scenarios=9 pass=9 fail=0
+gitHead=ef4d11c9b testedCodeSha=ef4d11c9b capturedAt=2026-12-28T07:53:28.017Z
+
+VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=ef4d11c9b
+
+report bytes: 9 scenarios, ids 01,02,03,04,05,06,07,08,09, all `pass`; `passed`=9, `failed`=0, `status`=passed,
+`capturedAt`=2026-12-28T07:53:28.017Z, `finishedAt`=None, `gitHead`=ef4d11c9b7ca466bd803558a8bddefd25d80d648,
+`testedCodeSha`=ef4d11c9b7ca466bd803558a8bddefd25d80d648, `evidenceCommitSha`=None, `screenshots`=9, `exceptions`=0,
+`consoleErrors`=0, `apiFailures`=0, `contract`=cubi-activity-add-edit-v26.v1.
+
+`apps/web/e2e/activity-add-edit-v26.mjs` on this branch is byte-identical to the file that leg witnessed (`git diff
+--name-only ef4d11c9b7..HEAD -- <path>` is empty): True.
+
+
+`activity-grid-keyboard-v26.mjs` - `ci-witness-verdict.mjs apps/web/e2e/artifacts/activity-grid-keyboard-v26
+--expect=ef4d11c9b7ca466bd803558a8bddefd25d80d648` -> exit 0.
+
+instrument ci-witness-verdict.mjs root=D:\CUBI\Documents\GitHub\cubi-l2-regci4-20261228 files=1
+
+FILE activity-grid-keyboard-v26/activity-grid-keyboard-v26.json verdict=GREEN status=passed scenarios=8 pass=8 fail=0
+gitHead=ef4d11c9b testedCodeSha=ef4d11c9b capturedAt=2026-12-28T07:53:15.681Z
+
+VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=ef4d11c9b
+
+report bytes: 8 scenarios, ids 01,02,03,04,05,06,07,08, all `pass`; `passed`=8, `failed`=0, `status`=passed,
+`capturedAt`=2026-12-28T07:53:15.681Z, `finishedAt`=2026-12-28T07:53:32.761Z,
+             `gitHead`=ef4d11c9b7ca466bd803558a8bddefd25d80d648,
+`testedCodeSha`=ef4d11c9b7ca466bd803558a8bddefd25d80d648, `evidenceCommitSha`=None, `screenshots`=6, `exceptions`=0,
+`consoleErrors`=0, `apiFailures`=0, `contract`=cubi-activity-grid-keyboard-v26.v1.
+
+`apps/web/e2e/activity-grid-keyboard-v26.mjs` on this branch is byte-identical to the file that leg witnessed (`git
+diff --name-only ef4d11c9b7..HEAD -- <path>` is empty): True.
+
+What this leg did not do, stated rather than glossed: on BOTH dispatches the harness finished its walk - the runner
+prints `Scenarios: 8 passed, 0 failed` at 2026-12-28T07:53:32Z on run 52251308951 and 2026-12-28T08:29:38Z on run
+52256757505 - and then the `Run activity-grid-keyboard-v26.mjs against the served preview` step did not return, so
+GitHub cut the job at its 30-minute `timeout-minutes` (`2026-12-28T07:52:06Z -> 2026-12-28T08:22:24Z` on run
+52251308951, `2026-12-28T08:28:24Z -> 2026-12-28T08:58:39Z` on run 52256757505). The workflow's own verdict step
+therefore never ran on this leg; the exit code quoted above is `ci-witness-verdict.mjs` executed here over the
+uploaded artifact, which is the same file the workflow invokes. What is NOT claimed: that the runner certified it, or
+that the harness exits cleanly. That is an open finding, named in `witness.md`.
+
+
+`backup-v26.mjs` - `ci-witness-verdict.mjs apps/web/e2e/artifacts/backup-v26
+--expect=ef4d11c9b7ca466bd803558a8bddefd25d80d648` -> exit 0.
+
+instrument ci-witness-verdict.mjs root=D:\CUBI\Documents\GitHub\cubi-l2-regci4-20261228 files=1
+
+FILE backup-v26/backup-v26.json verdict=GREEN status=passed scenarios=7 pass=7 fail=0 gitHead=ef4d11c9b
+testedCodeSha=ef4d11c9b capturedAt=2026-12-28T07:52:45.756Z
+
+VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=ef4d11c9b
+
+report bytes: 7 scenarios, ids 01,02,03,04,05,06,07, all `pass`; `passed`=7, `failed`=0, `status`=passed,
+`capturedAt`=2026-12-28T07:52:45.756Z, `finishedAt`=None, `gitHead`=ef4d11c9b7ca466bd803558a8bddefd25d80d648,
+`testedCodeSha`=ef4d11c9b7ca466bd803558a8bddefd25d80d648, `evidenceCommitSha`=None, `screenshots`=8, `exceptions`=0,
+`consoleErrors`=0, `apiFailures`=0, `contract`=cubi-backup-v26.v1.
+
+`apps/web/e2e/backup-v26.mjs` on this branch is byte-identical to the file that leg witnessed (`git diff --name-only
+ef4d11c9b7..HEAD -- <path>` is empty): True.
+
+
+`budget-v26.mjs` - `ci-witness-verdict.mjs apps/web/e2e/artifacts/budget-v26
+--expect=ef4d11c9b7ca466bd803558a8bddefd25d80d648` -> exit 0.
+
+instrument ci-witness-verdict.mjs root=D:\CUBI\Documents\GitHub\cubi-l2-regci4-20261228 files=1
+
+FILE budget-v26/budget-v26.json verdict=GREEN status=passed scenarios=14 pass=14 fail=0 gitHead=ef4d11c9b
+testedCodeSha=ef4d11c9b capturedAt=2026-12-28T07:52:48.597Z
+
+VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=ef4d11c9b
+
+report bytes: 14 scenarios, ids 01,02,03,04,05,06,07,08,09,10,11,12,13,14, all `pass`; `passed`=14, `failed`=0,
+`status`=passed, `capturedAt`=2026-12-28T07:52:48.597Z, `finishedAt`=2026-12-28T07:53:23.296Z,
+             `gitHead`=ef4d11c9b7ca466bd803558a8bddefd25d80d648,
+`testedCodeSha`=ef4d11c9b7ca466bd803558a8bddefd25d80d648, `evidenceCommitSha`=None, `screenshots`=14, `exceptions`=0,
+`consoleErrors`=0, `apiFailures`=0, `contract`=cubi-budget-v26.v1.
+
+`apps/web/e2e/budget-v26.mjs` on this branch is byte-identical to the file that leg witnessed (`git diff --name-only
+ef4d11c9b7..HEAD -- <path>` is empty): True.
+
+
+`calendars-jalali-v26.mjs` - `ci-witness-verdict.mjs apps/web/e2e/artifacts/calendars-jalali-v26
+--expect=ef4d11c9b7ca466bd803558a8bddefd25d80d648` -> exit 0.
+
+instrument ci-witness-verdict.mjs root=D:\CUBI\Documents\GitHub\cubi-l2-regci4-20261228 files=1
+
+FILE calendars-jalali-v26/calendars-jalali-v26.json verdict=GREEN status=passed scenarios=6 pass=6 fail=0
+gitHead=ef4d11c9b testedCodeSha=ef4d11c9b capturedAt=2026-12-28T07:53:25.130Z
+
+VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=ef4d11c9b
+
+report bytes: 6 scenarios, ids 01,02,03,04,04b,05, all `pass`; `passed`=6, `failed`=0, `status`=passed,
+`capturedAt`=2026-12-28T07:53:25.130Z, `finishedAt`=None, `gitHead`=ef4d11c9b7ca466bd803558a8bddefd25d80d648,
+`testedCodeSha`=ef4d11c9b7ca466bd803558a8bddefd25d80d648, `evidenceCommitSha`=None, `screenshots`=6, `exceptions`=0,
+`consoleErrors`=0, `apiFailures`=0, `contract`=cubi-calendars-jalali-v26.v1.
+
+`apps/web/e2e/calendars-jalali-v26.mjs` on this branch is byte-identical to the file that leg witnessed (`git diff
+--name-only ef4d11c9b7..HEAD -- <path>` is empty): True.
+
+
+`calendars-usage-v26.mjs` - `ci-witness-verdict.mjs apps/web/e2e/artifacts/calendars-usage-v26
+--expect=ef4d11c9b7ca466bd803558a8bddefd25d80d648` -> exit 0.
+
+instrument ci-witness-verdict.mjs root=D:\CUBI\Documents\GitHub\cubi-l2-regci4-20261228 files=1
+
+FILE calendars-usage-v26/calendars-usage-v26.json verdict=GREEN status=passed scenarios=6 pass=6 fail=0
+gitHead=ef4d11c9b testedCodeSha=ef4d11c9b capturedAt=2026-12-28T07:53:00.409Z
+
+VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=ef4d11c9b
+
+report bytes: 6 scenarios, ids 01,02,03,04,05,06, all `pass`; `passed`=6, `failed`=0, `status`=passed,
+`capturedAt`=2026-12-28T07:53:00.409Z, `finishedAt`=2026-12-28T07:53:20.696Z,
+             `gitHead`=ef4d11c9b7ca466bd803558a8bddefd25d80d648,
+`testedCodeSha`=ef4d11c9b7ca466bd803558a8bddefd25d80d648, `evidenceCommitSha`=None, `screenshots`=5, `exceptions`=0,
+`consoleErrors`=0, `apiFailures`=0, `contract`=cubi-calendars-usage-v26.v1.
+
+`apps/web/e2e/calendars-usage-v26.mjs` on this branch is byte-identical to the file that leg witnessed (`git diff
+--name-only ef4d11c9b7..HEAD -- <path>` is empty): True.
+
+
+`issues-v26.mjs` - `ci-witness-verdict.mjs apps/web/e2e/artifacts/issues-v26
+--expect=ef4d11c9b7ca466bd803558a8bddefd25d80d648` -> exit 0.
+
+instrument ci-witness-verdict.mjs root=D:\CUBI\Documents\GitHub\cubi-l2-regci4-20261228 files=1
+
+FILE issues-v26/issues-v26.json verdict=GREEN status=passed scenarios=13 pass=13 fail=0 gitHead=ef4d11c9b
+testedCodeSha=ef4d11c9b capturedAt=2026-12-28T07:53:18.336Z
+
+VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=ef4d11c9b
+
+report bytes: 13 scenarios, ids 01,02,03,04,05,06,07,08,09,10,11,12,13, all `pass`; `passed`=13, `failed`=0,
+`status`=passed, `capturedAt`=2026-12-28T07:53:18.336Z, `finishedAt`=2026-12-28T07:53:39.756Z,
+             `gitHead`=ef4d11c9b7ca466bd803558a8bddefd25d80d648,
+`testedCodeSha`=ef4d11c9b7ca466bd803558a8bddefd25d80d648, `evidenceCommitSha`=None, `screenshots`=12, `exceptions`=0,
+`consoleErrors`=0, `apiFailures`=0, `contract`=cubi-issues-v26.v1.
+
+`apps/web/e2e/issues-v26.mjs` on this branch is byte-identical to the file that leg witnessed (`git diff --name-only
+ef4d11c9b7..HEAD -- <path>` is empty): True.
+
+
+`layout-trace-v26.mjs` - `ci-witness-verdict.mjs apps/web/e2e/artifacts/layout-trace-v26
+--expect=ef4d11c9b7ca466bd803558a8bddefd25d80d648` -> exit 0.
+
+instrument ci-witness-verdict.mjs root=D:\CUBI\Documents\GitHub\cubi-l2-regci4-20261228 files=1
+
+FILE layout-trace-v26/layout-trace-v26.json verdict=GREEN status=passed scenarios=11 pass=11 fail=0 gitHead=ef4d11c9b
+testedCodeSha=ef4d11c9b capturedAt=2026-12-28T07:53:04.057Z
+
+VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=ef4d11c9b
+
+report bytes: 11 scenarios, ids 01,02,03,04,05,06,07,08,09,10,11, all `pass`; `passed`=11, `failed`=0,
+`status`=passed, `capturedAt`=2026-12-28T07:53:04.057Z, `finishedAt`=2026-12-28T07:53:26.143Z,
+             `gitHead`=ef4d11c9b7ca466bd803558a8bddefd25d80d648,
+`testedCodeSha`=ef4d11c9b7ca466bd803558a8bddefd25d80d648, `evidenceCommitSha`=None, `screenshots`=11, `exceptions`=0,
+`consoleErrors`=0, `apiFailures`=0, `contract`=cubi-layout-trace-v26.v1.
+
+`apps/web/e2e/layout-trace-v26.mjs` on this branch is byte-identical to the file that leg witnessed (`git diff
+--name-only ef4d11c9b7..HEAD -- <path>` is empty): True.
+
+
+== the leg this unit books PARTIAL, on both dispatches ==
+Run 52251308951, job 161583406340: `status`=failed, `0 pass / 1 fail`, one scenario recorded (`01`),
+`gitHead`=ef4d11c9b7, `testedCodeSha`=ef4d11c9b7, `capturedAt`=2026-12-28T07:53:02.697Z. Its own error text, verbatim:
+Error: ASSERTION_FAILED: seeded layout still has 4 available fields
+
+Run 52256757505, job 161600922851: `status`=failed, `0 pass / 1 fail`, one scenario recorded (`01`),
+`gitHead`=ef4d11c9b7, `testedCodeSha`=ef4d11c9b7, `capturedAt`=2026-12-28T08:29:12.129Z. Its own error text, verbatim:
+Error: ASSERTION_FAILED: seeded layout still has 4 available fields
+
+The two legs are 68 s and 59 s long, and 8 of run 52251308951's other witness legs share the first one's window
+(activity-add-edit-v26, activity-grid-keyboard-v26, backup-v26, budget-v26, calendars-jalali-v26, calendars-usage-v26,
+issues-v26, layout-trace-v26), so the runner was not saturated when either of them died. Their error texts are the
+same string on both dispatches (`identical: True`), which is what makes this a reproducible walk failure rather than
+contention. The harness declares 4 `await scenario(` bodies; each artifact records 1, because the walk aborts inside
+the first one. The assertion that fails is at `apps/web/e2e/field-chooser-v26.mjs:47` and its own first line reads
+`Error: ASSERTION_FAILED: seeded layout still has 4 available fields`.
+
+
+== the register itself: every cell this unit moved ==
+`docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv` holds 141 data rows and 11 tab columns. The instrument-written
+rebuild of the booking and the file this branch carries are the same bytes after the checkout's CRLF terminators are
+normalised - see `tool-sync-apply-roundtrip.log` - so what follows is the sync's own output, not a hand edit. Rows
+that differ from the register as `ef4d11c9b7` holds it: 9. Columns that differ, over the whole file: 44.
+
+Line 3, `activity-add-edit-v26` - unchanged columns: `spec`, `status`, `passed`, `failed`, `scenarios`, `batch`,
+`isolated`, `root_cause`, `first_failure`. Status VERIFIED -> VERIFIED. Counters 9 / 0 / 9+0-9 -> 9 / 0 / 9+0-9.
+Scenario column `9+0-9` -> `9+0-9`.
+
+evidence_source went from `isolated-log` to `github-actions run 52251308951 (line5-browser-witness)`.
+
+note length 46 -> 734 characters. The sentence the sync added is its own canonical HS-016 disclosure, and it is in the
+transcript `tool-sync-green-propose.log`, not retyped here.
+
+Line 11, `activity-grid-keyboard-v26` - unchanged columns: `spec`, `status`, `passed`, `failed`, `scenarios`, `batch`,
+`root_cause`, `first_failure`. Status VERIFIED -> VERIFIED. Counters 8 / 0 / 8+0-8 -> 8 / 0 / 8+0-8. Scenario column
+`8+0-8` -> `8+0-8`.
+
+evidence_source went from `artifact-json` to `github-actions run 52251308951 (line5-browser-witness)`.
+
+note length 46 -> 741 characters. The sentence the sync added is its own canonical HS-016 disclosure, and it is in the
+transcript `tool-sync-green-propose.log`, not retyped here.
+
+Line 28, `backup-v26` - unchanged columns: `spec`, `status`, `passed`, `failed`, `scenarios`, `batch`, `root_cause`,
+`first_failure`. Status VERIFIED -> VERIFIED. Counters 7 / 0 / 7+0-7 -> 7 / 0 / 7+0-7. Scenario column `7+0-7` ->
+             `7+0-7`.
+
+evidence_source went from `artifact-json` to `github-actions run 52251308951 (line5-browser-witness)`.
+
+note length 46 -> 706 characters. The sentence the sync added is its own canonical HS-016 disclosure, and it is in the
+transcript `tool-sync-green-propose.log`, not retyped here.
+
+Line 29, `budget-v26` - unchanged columns: `spec`, `status`, `failed`, `root_cause`, `first_failure`. Status VERIFIED
+-> VERIFIED. Counters 12 / 0 / 12+0-12 -> 14 / 0 / 14+0-14. Scenario column `12+0-12` -> `14+0-14`.
+
+evidence_source went from `isolated-log` to `github-actions run 52251308951 (line5-browser-witness)`.
+
+note length 47 -> 716 characters. The sentence the sync added is its own canonical HS-016 disclosure, and it is in the
+transcript `tool-sync-green-propose.log`, not retyped here.
+
+Line 30, `calendars-jalali-v26` - unchanged columns: `spec`, `status`, `failed`, `root_cause`. Status VERIFIED ->
+VERIFIED. Counters 4 / 0 / 4+0-4 -> 6 / 0 / 6+0-6. Scenario column `4+0-4` -> `6+0-6`.
+
+evidence_source went from `isolated-log` to `github-actions run 52251308951 (line5-browser-witness)`.
+
+note length 46 -> 724 characters. The sentence the sync added is its own canonical HS-016 disclosure, and it is in the
+transcript `tool-sync-green-propose.log`, not retyped here.
+
+Line 31, `calendars-usage-v26` - unchanged columns: `spec`, `status`, `failed`, `root_cause`. Status VERIFIED ->
+VERIFIED. Counters 1 / 0 / 1+0-1 -> 6 / 0 / 6+0-6. Scenario column `1+0-1` -> `6+0-6`.
+
+evidence_source went from `isolated-log` to `github-actions run 52251308951 (line5-browser-witness)`.
+
+note length 46 -> 721 characters. The sentence the sync added is its own canonical HS-016 disclosure, and it is in the
+transcript `tool-sync-green-propose.log`, not retyped here.
+
+Line 43, `field-chooser-v26` - unchanged columns: `spec`. Status VERIFIED -> PARTIAL. Counters 4 / 0 / 4+0-4 -> 0 / 1
+/ 0+1-1. Scenario column `4+0-4` -> `0+1-1`.
+
+evidence_source went from `isolated-log` to `github-actions run 52251308951 (line5-browser-witness)`.
+
+root_cause went from `verified-isolated` to `test-side:seed-coverage - open, not fixed: the seeded layout leaves 4
+registry fields available on ef4d11c9b7, so the harness precondition that the seed covers the whole registry no longer
+holds (same assertion on runs 52251308951 and 52256757505)`.
+
+note length 46 -> 379 characters. The sentence the sync added is its own canonical HS-016 disclosure, and it is in the
+transcript `tool-sync-green-propose.log`, not retyped here.
+
+Line 51, `issues-v26` - unchanged columns: `spec`, `status`, `passed`, `failed`, `scenarios`, `isolated`,
+`root_cause`, `first_failure`. Status VERIFIED -> VERIFIED. Counters 13 / 0 / 13+0-13 -> 13 / 0 / 13+0-13. Scenario
+column `13+0-13` -> `13+0-13`.
+
+evidence_source went from `isolated-log` to `github-actions run 52251308951 (line5-browser-witness)`.
+
+note length 47 -> 716 characters. The sentence the sync added is its own canonical HS-016 disclosure, and it is in the
+transcript `tool-sync-green-propose.log`, not retyped here.
+
+Line 54, `layout-trace-v26` - unchanged columns: `spec`, `status`, `passed`, `failed`, `scenarios`, `isolated`,
+`root_cause`, `first_failure`. Status VERIFIED -> VERIFIED. Counters 11 / 0 / 11+0-11 -> 11 / 0 / 11+0-11. Scenario
+column `11+0-11` -> `11+0-11`.
+
+evidence_source went from `isolated-log` to `github-actions run 52251308951 (line5-browser-witness)`.
+
+note length 47 -> 728 characters. The sentence the sync added is its own canonical HS-016 disclosure, and it is in the
+transcript `tool-sync-green-propose.log`, not retyped here.
+
+Blob ids, from `git rev-parse` and `git hash-object` on this tree: the register at `ef4d11c9b7` is blob e847fe18e6ab;
+the file this branch holds hashes to 96e416982590 after the checkout's CRLF is folded back to the blob's LF.
+
+
+== the owning instruments, run in the order the booking was made ==
+Each transcript below is copied whole into this folder as `tool-<name>.log`, with the command and its exit code on the
+first lines. The one-line reading quoted here is that file's own last non-empty line, taken as the bytes it is, and
+nothing in this section was run against a register that already carried the result: the scratch copy in `cap` was
+rebuilt from `git show ef4d11c9b7` for every step.
+
+`tool-sync-red-propose.log` -> 0. It scored 1 row in that invocation; its command line, including the `--only` list
+and any `--allow-red`/`--root-cause` text, is the first line of the transcript.
+
+  Its own closing line reads. The quoted line runs past this file's 118-column prose wrap because it is a tool's own
+output, so it is kept whole on a line marked `|`:
+
+  | GREEN: every rewritten row traces to an artifact whose gitHead equals the witnessed head
+`tool-sync-red-apply.log` -> 0. It scored 1 row in that invocation; its command line, including the `--only` list and
+any `--allow-red`/`--root-cause` text, is the first line of the transcript.
+
+  Its own closing line reads. The quoted line runs past this file's 118-column prose wrap because it is a tool's own
+output, so it is kept whole on a line marked `|`:
+
+  | GREEN: every rewritten row traces to an artifact whose gitHead equals the witnessed head
+`tool-sync-green-propose.log` -> 0. It scored 8 rows in that invocation; its command line, including the `--only` list
+and any `--allow-red`/`--root-cause` text, is the first line of the transcript.
+
+  Its own closing line reads. The quoted line runs past this file's 118-column prose wrap because it is a tool's own
+output, so it is kept whole on a line marked `|`:
+
+  | GREEN: every rewritten row traces to an artifact whose gitHead equals the witnessed head
+`tool-sync-green-apply.log` -> 0. It scored 8 rows in that invocation; its command line, including the `--only` list
+and any `--allow-red`/`--root-cause` text, is the first line of the transcript.
+
+  Its own closing line reads. The quoted line runs past this file's 118-column prose wrap because it is a tool's own
+output, so it is kept whole on a line marked `|`:
+
+  | GREEN: every rewritten row traces to an artifact whose gitHead equals the witnessed head
+`tool-sync-control.log` is the instrument turned against itself: run with `CB53_SYNC_CONTROL=1` it plants
+falsifications and requires each one to be refused. Its environment line is `env CB53_SYNC_CONTROL=1`, its exit is 0.
+
+The control's own closing line reads, verbatim: CONTROL PASS: all 19 planted falsifications were refused
+
+`register-evidence-resolve.mjs` is the census that owns the phrase-only baseline. Run over the register as
+`ef4d11c9b7` holds it it prints `rows 141 kinds {"ci":120,"phrase-only":18,"resolvable":3}`; run over the register as
+this branch holds it it prints `rows 141 kinds {"ci":129,"resolvable":3,"phrase-only":9}`. Both exits are 0 and both
+transcripts are in this folder, so the movement from phrase-only to ci is the instrument's count, not this file's
+             arithmetic.
+
+`tool-sync-apply-roundtrip.log` compares the scratch register the sync wrote, in the order above, with the register
+this branch carries: equal after normalising terminators - True - and its `diff --strip-trailing-cr` section is empty.
+
+
+== the failing leg through the workflow's own judge ==
+Run 52251308951, judged with `node docs/qa/tools/v26-help-parity-audit/ci-witness-verdict.mjs <the leg's report
+directory> --expect=ef4d11c9b7ca466bd803558a8bddefd25d80d648` -> exit 1. The instrument's own lines, verbatim and
+whole, are the four lines below; the report it read hashes to 8f519f07481708fd, and the copy the job put under
+`docs/workspace/evidence/` hashes to 8f519f07481708fd, which is how the bundle shows it judged one artifact rather
+than two writes.
+
+instrument ci-witness-verdict.mjs root=D:\CUBI\Documents\GitHub\cubi-l2-regci4-20261228 files=1
+
+FILE field-chooser-v26/field-chooser-v26.json verdict=RED status=failed scenarios=1 pass=0 fail=1 gitHead=ef4d11c9b
+testedCodeSha=ef4d11c9b capturedAt=2026-12-28T07:53:02.697Z problems=[status=failed; scenarios_not_passing fail=1]
+
+VERDICT refused red=1 of 1 reports (fixtures_skipped=0)
+
+report fields: `status`=failed, 0 pass / 1 fail, scenarios 01, `gitHead`=ef4d11c9b7, `testedCodeSha`=ef4d11c9b7,
+`capturedAt`=2026-12-28T07:53:02.697Z, 0 screenshots, 0 exceptions, 0 console errors, 0 API failures.
+
+the scenario's own error text, first line verbatim: Error: ASSERTION_FAILED: seeded layout still has 4 available
+             fields
+
+Run 52256757505, judged with `node docs/qa/tools/v26-help-parity-audit/ci-witness-verdict.mjs <the leg's report
+directory> --expect=ef4d11c9b7ca466bd803558a8bddefd25d80d648` -> exit 1. The instrument's own lines, verbatim and
+whole, are the four lines below; the report it read hashes to d2b79a61688d35df, and the copy the job put under
+`docs/workspace/evidence/` hashes to d2b79a61688d35df, which is how the bundle shows it judged one artifact rather
+than two writes.
+
+instrument ci-witness-verdict.mjs root=D:\CUBI\Documents\GitHub\cubi-l2-regci4-20261228 files=1
+
+FILE field-chooser-v26/field-chooser-v26.json verdict=RED status=failed scenarios=1 pass=0 fail=1 gitHead=ef4d11c9b
+testedCodeSha=ef4d11c9b capturedAt=2026-12-28T08:29:12.129Z problems=[status=failed; scenarios_not_passing fail=1]
+
+VERDICT refused red=1 of 1 reports (fixtures_skipped=0)
+
+report fields: `status`=failed, 0 pass / 1 fail, scenarios 01, `gitHead`=ef4d11c9b7, `testedCodeSha`=ef4d11c9b7,
+`capturedAt`=2026-12-28T08:29:12.129Z, 0 screenshots, 0 exceptions, 0 console errors, 0 API failures.
+
+the scenario's own error text, first line verbatim: Error: ASSERTION_FAILED: seeded layout still has 4 available
+             fields
+
+Both dispatches refuse with the same instrument verdict and the same assertion, and the two identical full error texts
+are in the report JSONs this folder carries (`witness-red-52251308951-field-chooser-v26.json`,
+`witness-red-52256757505-field-chooser-v26.json`), so the claim `same failure twice` is checkable against those bytes.
+
+
+== the gates, as they answered on this tree ==
+`tool-gate-pytest.log` -> exit 0. 5 lines.
+
+Its closing line is quoted below, verbatim: 79 passed in 771.68s (0:12:51)
+
+`tool-gate-claims-check.log` -> exit 0. 7 lines.
+
+Its closing line is quoted below. The quoted line runs past this file's 118-column prose wrap because it is a tool's
+own output, so it is kept whole on a line marked `|`:
+
+  | evidence 12 non-CI rows, 0 relocate, 3 resolve as written, 0 cite a directory, 9 phrase-only against a baseline of 9, 0 unresolvable, 0 ambiguous
+`tool-gate-claims-control.log` -> exit 0. 218 lines.
+
+Its closing line is quoted below, verbatim: }
+
+`tool-gate-closure-census.log` -> exit 0. 5 lines.
+
+Its closing line is quoted below. The quoted line runs past this file's 118-column prose wrap because it is a tool's
+own output, so it is kept whole on a line marked `|`:
+
+  | GREEN: line 5's four ledgers and its witness rows are in the closed dispositions this census pins
+`tool-gate-closure-control.log` -> exit 0. 12 lines.
+
+Its closing line is quoted below, verbatim: CONTROL PASS: all 9 planted falsifications were refused
+
+`tool-gate-json-parse.log` -> exit 0. 4 lines.
+
+Its closing line is quoted below, verbatim: parsed docs/qa/tools/v26-help-parity-audit/register-evidence-kinds.json
+
+`tool-gate-help-matrix.log` -> exit 1. 4 lines.
+
+Its closing line is quoted below. The quoted line runs past this file's 118-column prose wrap because it is a tool's
+own output, so it is kept whole on a line marked `|`:
+
+  | - D:\CUBI\Documents\GitHub\cubi-l2-regci4-20261228\docs\qa\tools\v26-help-parity-audit\help-coverage-matrix.tsv is not what the Help tree and the committed matrices produce - re-run without --check
+`register-run-claims.json` is the map `register-run-claims.mjs --check` reads. Run 52251308951 is recorded in it as
+below, field by field, as this checkout holds the file.
+
+   `conclusion`=failure
+   `created_at`=2026-12-28T07:51:02Z
+   `event`=workflow_dispatch
+   `head_sha`=ef4d11c9b7ca466bd803558a8bddefd25d80d648
+   `html_url`=https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/52251308951
+   `name`=Line 5 browser witness (full-stack preview)
+   `status`=completed
+
+`register-run-claims.json` is the map `register-run-claims.mjs --check` reads. Run 52256757505 is recorded in it as
+below, field by field, as this checkout holds the file.
+
+   `conclusion`=failure
+   `created_at`=2026-12-28T08:27:41Z
+   `event`=workflow_dispatch
+   `head_sha`=843c636bec1b8d6f05abd3f16fa9fe80ddcf123f
+   `html_url`=https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/52256757505
+   `name`=Line 5 browser witness (full-stack preview)
+   `status`=completed
+
+`register-evidence-kinds.json` is the census pin whose baseline that gate compares against. This unit re-pins it; its
+stored fields are:
+
+   `ambiguous`=[]
+   `captured_at`=2026-12-28T09:23:32.337Z
+   `kinds`={"ci": 129, "resolvable": 3, "phrase-only": 9}
+   `phrase_only_specs`=["project-details-v26", "project-status-v26", "project-tabs-v26", "register-context-menus-v26",
+   "reports-v26", "risks-v26", "roles-v26", "tracking-v26", "workspace-canonical-v26"]
+   `register`=docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv
+   `relocatable_rows`=[]
+   `rows`=141
+   `scoped`=[]
+   `unresolvable`=[]
+
+The help-coverage matrix is a derived file, and this unit changes one of its inputs: the register.
+`tool-gate-help-matrix.log` is the first `--check`, and it refused (`exit 1`); its refusal line is quoted whole below.
+`tool-mx-owning-instrument.log` is the builder run without `--check`, which is the instrument that owns the derived
+file, and `tool-mx-check-again.log` is the same check after it, passing (`exit 0`). Measured straight off the
+regenerated file: `git diff --numstat` reads 91 added and 91 removed, the column whose content differs is
+`audit_evidence`, and the changed rows sit under 9 distinct Help sections.
+
+The refusal, in the instrument's own words. The quoted line runs past this file's 118-column prose wrap because it is
+a tool's own output, so it is kept whole on a line marked `|`:
+
+  | - D:\CUBI\Documents\GitHub\cubi-l2-regci4-20261228\docs\qa\tools\v26-help-parity-audit\help-coverage-matrix.tsv is not what the Help tree and the committed matrices produce - re-run without --check
+The passing check, in the instrument's own words, verbatim: coverage ledger matches its inputs: 974 Help topics.
+
+Why the derived matrix had to move at all: `build-help-coverage-matrix.mjs` reads
+`docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv` to credit a Help topic with a witnessed spec, so re-sourcing a
+register row from a local run to a CI run changes the evidence string it copies. The rule this unit follows is that a
+derived file is settled by its owning instrument rather than by hand, which is why the check ran, refused, was
+regenerated, and was run again.
+
+
+== the bundle checked from outside, and the control that proves the check bites ==
+`tool-verify-bundle.log` is `verify-bundle.py` run against this folder after it was written: it re-hashes every file
+against `digests.txt`, re-checks `witness.md`'s byte counts and its coverage of the folder, re-measures
+`blob-carry.txt` against `git ls-tree -r` on the witnessed head, main's tip and this branch, and tests each booked
+register cell against the report JSON copied here and the leg's own transcript. Its closing line is quoted below.
+
+The rule section 12 applies to this transcript is deliberately narrow: a problem the transcript states is tolerated
+only if it belongs to the two clauses that speak about the transcripts themselves, because a folder written before a
+check runs cannot carry that check's result. Any other problem named in it would be a problem about the evidence, and
+the folder would not be published.
+
+The verifier's closing line is quoted below, verbatim: RESULT | 0 problems
+
+`tool-plant-control.log` is `plant.py`: ten copies of this folder, one planted falsification each, each required to be
+named by the same verifier. The untouched copy is the control on the control - if it failed, the refusals below would
+prove nothing. Refused: 9 of 9 planted cases (`digest-flipped`, `witness-size`, `blob-stale`, `report-edited`,
+`leg-removed`, `gitattributes`, `width`, `log-deleted`, `file-added`).
+
+Those ten runs set `CB53_CARRIED_EXEMPT=1`, which says so on the transcript's face and suppresses exactly one clause:
+section 12's judgment of the transcripts a folder carries. A copy taken before the control ran cannot contain the
+transcript the control is about to produce, so that clause is unsatisfiable by construction rather than passed. Every
+other section - digests, sizes, blob ids, report cells, leg records, line-ending guard, widths, missing and added
+files - runs unchanged on each copy, and the run whose transcript is published here was taken without the exemption.
+
+The control's own closing line is quoted below. The quoted line runs past this file's 118-column prose wrap because it
+is a tool's own output, so it is kept whole on a line marked `|`:
+
+  | CONTROL PASS: 9 of 9 planted falsifications refused, clean copy passed
+What those two transcripts can and cannot say: they were taken against this folder as it stood before this section was
+added, so the bytes they judge include every report, transcript and `blob-carry.txt` line published here, and only the
+index files (`measured-facts.txt`, `witness.md`, `digests.txt`) changed afterwards. A manifest cannot record the check
+that follows it, so the same verifier was run again after the final write; its closing line is carried in the pull
+request, and any reader can reproduce both runs with the commands on the first line of each transcript.
+
+
+== the read set the certificates rest on, and whether they still carry ==
+`blob-carry.txt` is that file: it states how the read set was derived (227 files, from the transitive relative-import
+closure of the nine harnesses plus `apps/web/src/main.ts` and `apps/web/index.html`), lists main's delta against the
+witnessed head path by path (14 paths, 0 of them inside the set), and re-hashes every booked harness file at the
+witnessed head, at main's tip and on this branch.
+
+Measured at the moment this folder was written: `git rev-parse --short=10 origin/main` reads fe23e4fff4. Files in the
+closure whose blob id differs between the witnessed head and main's tip: 0. The file's own verdict line is quoted from
+`blob-carry.txt` rather than restated here.
+
+
+How to re-measure anything in this folder, without trusting it: `gh run view 52251308951 -R
+consttruction-pm/consttruction-pm-platform` for the batch, `gh run download 52251308951 -n
+<harness>.mjs-witness-ci-52251308951` for a leg, then `node docs/qa/tools/v26-help-parity-audit/ci-witness-verdict.mjs
+<leg>/apps/web/e2e/artifacts/<harness> --expect=ef4d11c9b7`; `node
+docs/qa/tools/v26-help-parity-audit/register-run-claims.mjs --check` for the claims gate and `--control` for its
+planted falsifications; `node docs/qa/tools/v26-help-parity-audit/scenario-register-row-sync.mjs` with
+`CB53_SYNC_CONTROL=1` for the sync's; `py -I -m pytest -q tests/test_witness_ci_boot_contract.py` for the boot
+contract that makes a leg citable at all.

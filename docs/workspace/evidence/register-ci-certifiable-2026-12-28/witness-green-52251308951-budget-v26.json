@@ -1,0 +1,364 @@
+{
+  "contract": "cubi-budget-v26.v1",
+  "baseUrl": "http://127.0.0.1:41943",
+  "gitHead": "ef4d11c9b7ca466bd803558a8bddefd25d80d648",
+  "testedCodeSha": "ef4d11c9b7ca466bd803558a8bddefd25d80d648",
+  "evidenceCommitSha": null,
+  "capturedAt": "2026-12-28T07:52:48.597Z",
+  "lineId": "E2E-BL-MY6ZC8JN",
+  "changeId": "E2E-BC-MY6ZC8JN",
+  "rejectedId": "E2E-BC-MY6ZC8JN-R",
+  "fundingId": "E2E-FS-MY6ZC8JN",
+  "scenarios": [
+    {
+      "lines": 0,
+      "funding": 0,
+      "summaries": 0,
+      "id": "01",
+      "name": "پنل بودجهٔ خالی، خلاصهٔ ارزی و فرم‌های مجاز برای Planner نمایش داده می‌شود",
+      "status": "pass",
+      "at": "2026-12-28T07:52:53.231Z"
+    },
+    {
+      "row": {
+        "id": "E2E-BL-MY6ZC8JN",
+        "description": "E2E concrete works",
+        "currency": "USD",
+        "original": "1000.00",
+        "costAccount": "CA-1",
+        "revision": "R1",
+        "selected": false
+      },
+      "stored": {
+        "contract_version": "p6-budget-api.v1",
+        "budget_line_id": "E2E-BL-MY6ZC8JN",
+        "description": "E2E concrete works",
+        "currency": "USD",
+        "original_amount": "1000.00",
+        "cost_account_id": "CA-1",
+        "period_id": "2026",
+        "revision": 1
+      },
+      "id": "02",
+      "name": "ایجاد ردیف بودجه از فرم واقعی با نسخهٔ ۱ و مبلغ دو رقم اعشار",
+      "status": "pass",
+      "at": "2026-12-28T07:52:53.814Z"
+    },
+    {
+      "change": {
+        "id": "E2E-BC-MY6ZC8JN",
+        "amount": "-100.00",
+        "reason": "Reduced scope",
+        "status": "pending",
+        "revision": "R1"
+      },
+      "summary": {
+        "currency": "USD",
+        "original": "1000.00",
+        "approved": "0.00",
+        "current": "1000.00",
+        "pending": "-100.00",
+        "funding": "0.00",
+        "balance": "1000.00",
+        "totalSpending": "0.00",
+        "totalBenefit": "0.00",
+        "variance": "1000.00",
+        "tallyColumn": "—"
+      },
+      "id": "03",
+      "name": "ثبت تغییر از فرم، وضعیت pending و خلاصهٔ بودجهٔ جاری بدون تغییر",
+      "status": "pass",
+      "at": "2026-12-28T07:52:54.530Z"
+    },
+    {
+      "code": "BUDGET_APPROVAL_REQUIRES_ADMIN",
+      "current": "1000.00",
+      "id": "04",
+      "name": "تأیید تغییر برای Planner ممنوع است: بدون دکمه و پاسخ مستقیم 403",
+      "status": "pass",
+      "at": "2026-12-28T07:52:54.580Z"
+    },
+    {
+      "summary": {
+        "currency": "USD",
+        "original": "1000.00",
+        "approved": "-100.00",
+        "current": "900.00",
+        "pending": "0.00",
+        "funding": "0.00",
+        "balance": "900.00",
+        "totalSpending": "0.00",
+        "totalBenefit": "0.00",
+        "variance": "900.00",
+        "tallyColumn": "—"
+      },
+      "stored": {
+        "contract_version": "p6-budget-api.v1",
+        "change_id": "E2E-BC-MY6ZC8JN",
+        "budget_line_id": "E2E-BL-MY6ZC8JN",
+        "amount": "-100.00",
+        "reason": "Reduced scope",
+        "status": "approved",
+        "revision": 2
+      },
+      "id": "05",
+      "name": "مدیر پروژه تغییر را تأیید می‌کند و بودجهٔ جاری ۹۰۰٫۰۰ می‌شود",
+      "status": "pass",
+      "at": "2026-12-28T07:52:59.632Z"
+    },
+    {
+      "rejected": {
+        "id": "E2E-BC-MY6ZC8JN-R",
+        "amount": "250.00",
+        "reason": "Rejected extra scope",
+        "status": "rejected",
+        "revision": "R2"
+      },
+      "summary": {
+        "currency": "USD",
+        "original": "1000.00",
+        "approved": "-100.00",
+        "current": "900.00",
+        "pending": "0.00",
+        "funding": "0.00",
+        "balance": "900.00",
+        "totalSpending": "0.00",
+        "totalBenefit": "0.00",
+        "variance": "900.00",
+        "tallyColumn": "—"
+      },
+      "id": "06",
+      "name": "رد تغییر دوم توسط مدیر، بودجهٔ جاری را تغییر نمی‌دهد و در فهرست می‌ماند",
+      "status": "pass",
+      "at": "2026-12-28T07:53:01.107Z"
+    },
+    {
+      "row": {
+        "id": "E2E-FS-MY6ZC8JN",
+        "name": "E2E owner equity",
+        "type": "internal",
+        "currency": "USD",
+        "amount": "400.00",
+        "revision": "R1"
+      },
+      "summary": {
+        "currency": "USD",
+        "original": "1000.00",
+        "approved": "-100.00",
+        "current": "900.00",
+        "pending": "0.00",
+        "funding": "400.00",
+        "balance": "500.00",
+        "totalSpending": "0.00",
+        "totalBenefit": "0.00",
+        "variance": "900.00",
+        "tallyColumn": "—"
+      },
+      "id": "07",
+      "name": "ایجاد منبع تأمین مالی و محاسبهٔ ماندهٔ ۵۰۰٫۰۰ توسط سرور",
+      "status": "pass",
+      "at": "2026-12-28T07:53:01.707Z"
+    },
+    {
+      "row": {
+        "id": "E2E-FS-MY6ZC8JN",
+        "name": "E2E owner equity",
+        "type": "internal",
+        "currency": "USD",
+        "amount": "450.00",
+        "revision": "R2"
+      },
+      "conflict": "BUDGET_REVISION_CONFLICT",
+      "stored": {
+        "contract_version": "p6-budget-api.v1",
+        "funding_id": "E2E-FS-MY6ZC8JN",
+        "name": "E2E owner equity",
+        "source_type": "internal",
+        "currency": "USD",
+        "amount": "450.00",
+        "period_id": "2026",
+        "revision": 2
+      },
+      "id": "08",
+      "name": "ویرایش تأمین مالی با Revision محافظت می‌شود و نوشتن کهنه 409 می‌گیرد",
+      "status": "pass",
+      "at": "2026-12-28T07:53:02.299Z"
+    },
+    {
+      "row": {
+        "id": "E2E-BL-MY6ZC8JN",
+        "description": "E2E concrete works revised",
+        "currency": "USD",
+        "original": "1000.00",
+        "costAccount": "CA-1",
+        "revision": "R2",
+        "selected": true
+      },
+      "conflict": "BUDGET_REVISION_CONFLICT",
+      "stored": {
+        "contract_version": "p6-budget-api.v1",
+        "budget_line_id": "E2E-BL-MY6ZC8JN",
+        "description": "E2E concrete works revised",
+        "currency": "USD",
+        "original_amount": "1000.00",
+        "cost_account_id": "CA-1",
+        "period_id": "2026",
+        "revision": 2
+      },
+      "id": "09",
+      "name": "ویرایش ردیف بودجه نسخهٔ ۲ می‌سازد و نوشتن هم‌زمان کهنه 409 می‌شود",
+      "status": "pass",
+      "at": "2026-12-28T07:53:02.990Z"
+    },
+    {
+      "row": {
+        "id": "E2E-BL-MY6ZC8JN",
+        "description": "E2E concrete works revised",
+        "currency": "USD",
+        "original": "1000.00",
+        "costAccount": "CA-1",
+        "revision": "R2",
+        "selected": false
+      },
+      "funding": {
+        "id": "E2E-FS-MY6ZC8JN",
+        "name": "E2E owner equity",
+        "type": "internal",
+        "currency": "USD",
+        "amount": "450.00",
+        "revision": "R2"
+      },
+      "summary": {
+        "currency": "USD",
+        "original": "1000.00",
+        "approved": "-100.00",
+        "current": "900.00",
+        "pending": "0.00",
+        "funding": "450.00",
+        "balance": "450.00",
+        "totalSpending": "0.00",
+        "totalBenefit": "0.00",
+        "variance": "900.00",
+        "tallyColumn": "—"
+      },
+      "id": "10",
+      "name": "پس از بارگذاری کامل صفحه، بودجه، تغییرات، تأمین مالی و خلاصه حفظ می‌شوند",
+      "status": "pass",
+      "at": "2026-12-28T07:53:06.196Z"
+    },
+    {
+      "createStatus": 403,
+      "fundingStatus": 403,
+      "lines": 1,
+      "id": "11",
+      "name": "نقش Viewer فقط می‌خواند: بدون دکمهٔ نوشتن و پاسخ مستقیم 403",
+      "status": "pass",
+      "at": "2026-12-28T07:53:10.478Z"
+    },
+    {
+      "innerWidth": 1280,
+      "innerHeight": 720,
+      "direction": "rtl",
+      "heading": "بودجهٔ پروژه",
+      "toolbar": {
+        "x": 50,
+        "y": 1575.71875,
+        "width": 1172,
+        "height": 39
+      },
+      "summary": {
+        "x": -256.328125,
+        "y": 1704.21875,
+        "width": 1478.328125,
+        "height": 55.59375
+      },
+      "summaryWrap": {
+        "x": 50,
+        "y": 1704.21875,
+        "width": 1172,
+        "height": 55.59375
+      },
+      "summaryScrolls": {
+        "scrollWidth": 1478,
+        "clientWidth": 1172
+      },
+      "panel": {
+        "x": 50,
+        "y": 1575.71875,
+        "width": 1172,
+        "height": 1962.375
+      },
+      "rows": 1,
+      "fundingRows": 1,
+      "spendingRows": 52,
+      "spendingSection": true,
+      "spendingNotice": null,
+      "spendingCurrency": "USD",
+      "spendingText": "طرح هزینهUSD تاریخ طرح هزینه جمع طرح هزینه انحراف جاری توزیع‌نشده طرح منافع جمع طرح منافع انحراف منافع ویرایش اقدام‌ها 2026-06 — — — — — — R0 — 2026-07 — — — — — — R0 — 2026-08 — —",
+      "id": "12",
+      "name": "پنل بودجه در 1280×720 فارسی، راست‌به‌چپ و بدون بریدگی رندر می‌شود",
+      "status": "pass",
+      "at": "2026-12-28T07:53:12.206Z"
+    },
+    {
+      "typed": {
+        "month": "2026-06",
+        "spending": "1000.00",
+        "benefit": "50.00",
+        "revision": "R1"
+      },
+      "summary": {
+        "currency": "USD",
+        "original": "1000.00",
+        "approved": "-100.00",
+        "current": "900.00",
+        "pending": "0.00",
+        "funding": "450.00",
+        "balance": "450.00",
+        "totalSpending": "1000.00",
+        "totalBenefit": "50.00",
+        "variance": "-100.00",
+        "tallyColumn": "—"
+      },
+      "columns": 52,
+      "stale": "BUDGET_REVISION_CONFLICT",
+      "outside": "SPENDING_PLAN_MONTH_OUTSIDE_HELP_WINDOW",
+      "id": "13",
+      "name": "طرح هزینهٔ ماهانهٔ Help: ثبت یک ماه و پی‌گیری خلاصهٔ بودجه از آن",
+      "status": "pass",
+      "at": "2026-12-28T07:53:18.582Z"
+    },
+    {
+      "columns": 52,
+      "write": 403,
+      "leaked": 0,
+      "id": "14",
+      "name": "بینندهٔ فقط‌خواندنی جدول را می‌بیند ولی نمی‌تواند ماهی ثبت کند",
+      "status": "pass",
+      "at": "2026-12-28T07:53:23.195Z"
+    }
+  ],
+  "screenshots": [
+    "01-empty-budget.png",
+    "02-created-line.png",
+    "03-pending-change.png",
+    "04-planner-denied.png",
+    "05-approved-admin.png",
+    "06-rejected-change.png",
+    "07-funding.png",
+    "08-funding-revision-conflict.png",
+    "09-line-revision-conflict.png",
+    "10-persisted-after-reload.png",
+    "11-viewer-denied.png",
+    "12-budget-1280x720-fa.png",
+    "13-spending-plan-tab.png",
+    "14-spending-plan-viewer.png"
+  ],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": [],
+  "finishedAt": "2026-12-28T07:53:23.296Z",
+  "status": "passed",
+  "passed": 14,
+  "failed": 0
+}

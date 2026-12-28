@@ -1,0 +1,118 @@
+# register CI certifiable batch - witness job log, run 52251308951, job 161583406348 (layout-trace-v26).
+# Taken with: gh api --allow-escape-sequences
+#   repos/consttruction-pm/consttruction-pm-platform/actions/jobs/161583406348/logs
+# ANSI escape sequences stripped; every timestamped line that names this unit's claims is kept,
+# in the runner's own order, with nothing re-worded. Raw log lines: 2678, kept: 113.
+﻿2026-12-28T07:52:07.4441903Z Current runner version: '2.338.2'
+2026-12-28T07:52:07.4481045Z Included Software: https://github.com/actions/runner-images/blob/ubuntu26/20261214.36/images/ubuntu/Ubuntu2604-Readme.md
+2026-12-28T07:52:07.4482660Z Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu26%2F20261214.36
+2026-12-28T07:52:08.3185699Z Download action repository 'actions/upload-artifact@v4' (SHA:ea165f8d65b6e75b540449e92b4886f43607fa02)
+2026-12-28T07:52:08.5251838Z Complete job name: witness (layout-trace-v26.mjs)
+2026-12-28T07:52:08.7245925Z Working directory is '/home/runner/work/consttruction-pm-platform/consttruction-pm-platform'
+2026-12-28T07:52:08.7290154Z Temporarily overriding HOME='/home/runner/work/_temp/ea17fc10-1d73-447c-9cf2-597193253b72' before making global git config changes
+2026-12-28T07:52:08.7296268Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/consttruction-pm-platform/consttruction-pm-platform
+2026-12-28T07:52:08.7382251Z Deleting the contents of '/home/runner/work/consttruction-pm-platform/consttruction-pm-platform'
+2026-12-28T07:52:08.7391334Z [command]/usr/bin/git init /home/runner/work/consttruction-pm-platform/consttruction-pm-platform
+2026-12-28T07:52:08.7537051Z Initialized empty Git repository in /home/runner/work/consttruction-pm-platform/consttruction-pm-platform/.git/
+2026-12-28T07:52:08.8909980Z [command]/usr/bin/git config --file /home/runner/work/_temp/git-credentials-0148d8c4-5107-4599-bcaa-d81b95bbe030.config http.https://github.com/.extraheader AUTHORIZATION: basic ***
+2026-12-28T07:52:08.8950755Z [command]/usr/bin/git config --local includeIf.gitdir:/home/runner/work/consttruction-pm-platform/consttruction-pm-platform/.git.path /home/runner/work/_temp/git-credentials-0148d8c4-5107-4599-bcaa-d81b95bbe030.config
+2026-12-28T07:52:08.9100765Z [command]/usr/bin/git config --local includeIf.gitdir:/home/runner/work/consttruction-pm-platform/consttruction-pm-platform/.git/worktrees/*.path /home/runner/work/_temp/git-credentials-0148d8c4-5107-4599-bcaa-d81b95bbe030.config
+2026-12-28T07:52:08.9134472Z [command]/usr/bin/git config --local includeIf.gitdir:/github/workspace/.git.path /github/runner_temp/git-credentials-0148d8c4-5107-4599-bcaa-d81b95bbe030.config
+2026-12-28T07:52:08.9139190Z [command]/usr/bin/git config --local includeIf.gitdir:/github/workspace/.git/worktrees/*.path /github/runner_temp/git-credentials-0148d8c4-5107-4599-bcaa-d81b95bbe030.config
+2026-12-28T07:52:30.4446806Z  * [new branch]          docs/canonical-origin-witness-2026-12-14 -> origin/docs/canonical-origin-witness-2026-12-14
+2026-12-28T07:52:30.4447737Z  * [new branch]          docs/cb15-final-head-witness -> origin/docs/cb15-final-head-witness
+2026-12-28T07:52:30.4539948Z  * [new branch]          docs/line3-tools006-sch005-witness-2026-12-19 -> origin/docs/line3-tools006-sch005-witness-2026-12-19
+2026-12-28T07:52:30.4540857Z  * [new branch]          docs/line3-witness-reachability-2026-12-16 -> origin/docs/line3-witness-reachability-2026-12-16
+2026-12-28T07:52:30.4544485Z  * [new branch]          docs/line4-env-table-witness -> origin/docs/line4-env-table-witness
+2026-12-28T07:52:30.4546564Z  * [new branch]          docs/line4-option-a-witness -> origin/docs/line4-option-a-witness
+2026-12-28T07:52:30.4547937Z  * [new branch]          docs/line4-production-witness -> origin/docs/line4-production-witness
+2026-12-28T07:52:30.4552674Z  * [new branch]          docs/line4-summarize-witness-divergence -> origin/docs/line4-summarize-witness-divergence
+2026-12-28T07:52:30.4604110Z  * [new branch]          docs/step47-gates-and-witnesses -> origin/docs/step47-gates-and-witnesses
+2026-12-28T07:52:30.4723476Z  * [new branch]          feat/ai-assistant-native-browser-witness -> origin/feat/ai-assistant-native-browser-witness
+2026-12-28T07:52:30.4791321Z  * [new branch]          feat/eng-cb26-runner-layout-scaffold -> origin/feat/eng-cb26-runner-layout-scaffold
+2026-12-28T07:52:30.4843637Z  * [new branch]          feat/line3-hs005-rtl-witness-boot -> origin/feat/line3-hs005-rtl-witness-boot
+2026-12-28T07:52:30.4848611Z  * [new branch]          feat/line3-pub001-witness-ledger -> origin/feat/line3-pub001-witness-ledger
+2026-12-28T07:52:30.5204757Z  * [new branch]          fix/cubi-pages-artifact-ci-2026-10-23 -> origin/fix/cubi-pages-artifact-ci-2026-10-23
+2026-12-28T07:52:30.5365178Z  * [new branch]          fix/line3-tools006-witness-status-2026-12-19 -> origin/fix/line3-tools006-witness-status-2026-12-19
+2026-12-28T07:52:30.5436839Z  * [new branch]          fix/witness-profile-teardown-2026-12-24 -> origin/fix/witness-profile-teardown-2026-12-24
+2026-12-28T07:52:30.5670091Z  * [new branch]          line2/act004-band-levels-witness-2026-12-23 -> origin/line2/act004-band-levels-witness-2026-12-23
+2026-12-28T07:52:30.5673324Z  * [new branch]          line5/act-group-witness-register -> origin/line5/act-group-witness-register
+2026-12-28T07:52:30.5674470Z  * [new branch]          line5/cb20-k013-witness-harness-2026-12-10 -> origin/line5/cb20-k013-witness-harness-2026-12-10
+2026-12-28T07:52:30.5674780Z  * [new branch]          line5/cb20-rewitness-2026-12-11 -> origin/line5/cb20-rewitness-2026-12-11
+2026-12-28T07:52:30.5686194Z  * [new branch]          line5/cb49-certifiable-witness-2026-12-19 -> origin/line5/cb49-certifiable-witness-2026-12-19
+2026-12-28T07:52:30.5686529Z  * [new branch]          line5/cb50-witness-boot-2026-12-19 -> origin/line5/cb50-witness-boot-2026-12-19
+2026-12-28T07:52:30.5687034Z  * [new branch]          line5/cb51-launcher-witness-2026-12-19 -> origin/line5/cb51-launcher-witness-2026-12-19
+2026-12-28T07:52:30.5693512Z  * [new branch]          line5/cb68f-row-selection-witness -> origin/line5/cb68f-row-selection-witness
+2026-12-28T07:52:30.5694522Z  * [new branch]          line5/ci-browser-witness-2026-12-17 -> origin/line5/ci-browser-witness-2026-12-17
+2026-12-28T07:52:30.5694910Z  * [new branch]          line5/ci-witness-plan-pin-fix-2026-12-18 -> origin/line5/ci-witness-plan-pin-fix-2026-12-18
+2026-12-28T07:52:30.5695340Z  * [new branch]          line5/ci-witness-verdict-classify-2026-12-18 -> origin/line5/ci-witness-verdict-classify-2026-12-18
+2026-12-28T07:52:30.5696766Z  * [new branch]          line5/k098-k101-reports-witness-2026-12-10 -> origin/line5/k098-k101-reports-witness-2026-12-10
+2026-12-28T07:52:30.5700239Z  * [new branch]          line5/wb01-witness-instrument-green-2026-12-22 -> origin/line5/wb01-witness-instrument-green-2026-12-22
+2026-12-28T07:52:30.5751814Z  * [new branch]          wip/preserved/docs/line4-postdeploy-witness-437a-20261213 -> origin/wip/preserved/docs/line4-postdeploy-witness-437a-20261213
+2026-12-28T07:52:30.5753915Z  * [new branch]          wip/preserved/docs/line4-tip-e2e-witness-20261213 -> origin/wip/preserved/docs/line4-tip-e2e-witness-20261213
+2026-12-28T07:52:33.7003067Z # Take the judging instrument out of THIS ref before the tree is replaced by the tested commit: the
+2026-12-28T07:52:33.7003800Z # branch under test may not contain the verdict script at all, and a witness must never be judged by a
+2026-12-28T07:52:33.7004843Z mkdir -p "$RUNNER_TEMP"
+2026-12-28T07:52:33.7006661Z # gate step then died on "Cannot find module .../ci-witness-verdict.mjs" instead of rendering a verdict.
+2026-12-28T07:52:33.7007939Z cp docs/qa/tools/v26-help-parity-audit/ci-witness-verdict.mjs "$RUNNER_TEMP/ci-witness-verdict.mjs" 2>/dev/null \
+2026-12-28T07:52:33.7009549Z echo "verdict_instrument=$RUNNER_TEMP/ci-witness-verdict.mjs (from main)"
+2026-12-28T07:52:33.7013557Z # dispatched ref does not already contain it. A runner that cannot reach the sha must refuse rather than
+2026-12-28T07:52:33.7014169Z # silently test the dispatched ref and label the artifact with the head.
+2026-12-28T07:52:33.7015110Z   || git fetch --no-tags --depth=1 origin "+${PIN_SHA}:refs/ci-witness-pin" 2>/dev/null \
+2026-12-28T07:52:33.7018079Z   git fetch --no-tags origin "+refs/heads/${REF_HINT}:refs/ci-witness-hint" 2>/dev/null || true
+2026-12-28T07:52:33.7018906Z git cat-file -e "${PIN_SHA}^{commit}" || { echo "SHA_NOT_REACHABLE_ON_RUNNER: $PIN_SHA"; exit 1; }
+2026-12-28T07:52:33.7191085Z verdict_instrument=/home/runner/work/_temp/ci-witness-verdict.mjs (from main)
+2026-12-28T07:52:34.2004155Z HEAD is now at ef4d11c9b Three register rows leave the phrase-only class on one CI witness run at main's own tip (#2889)
+2026-12-28T07:52:34.9718545Z /home/runner/.npm
+2026-12-28T07:52:53.7064925Z Obtaining file:///home/runner/work/consttruction-pm-platform/consttruction-pm-platform
+2026-12-28T07:52:57.8814169Z echo "NO_BROWSER_FOUND on this runner image"
+2026-12-28T07:52:57.8970593Z # The artifact must name the commit this runner checked out, so gitHead and testedCodeSha can be
+2026-12-28T07:52:57.8972929Z node "e2e/layout-trace-v26.mjs" 2>&1 | tee "$RUNNER_TEMP/layout-trace-v26.mjs.log" || code="${PIPESTATUS[0]}"
+2026-12-28T07:52:57.8974008Z cp "$RUNNER_TEMP/layout-trace-v26.mjs.log" "e2e/artifacts/layout-trace-v26.mjs.log" 2>/dev/null || true
+2026-12-28T07:52:57.9620096Z witness: no CUBI_PREVIEW_URL, booting a managed preview on a free port with its own temp database
+2026-12-28T07:53:03.0537877Z witness: preview ready at http://127.0.0.1:40423 (log /home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/artifacts/preview-server.log)
+2026-12-28T07:53:29.2570902Z Scenarios: 11 passed, 0 failed
+2026-12-28T07:53:34.1775183Z # Judge with the instrument taken from THIS ref before the pin, so a branch that predates the verdict
+2026-12-28T07:53:34.1775929Z # script can still be witnessed honestly instead of dying on a missing file after a green browser run.
+2026-12-28T07:53:34.1776485Z ver="$RUNNER_TEMP/ci-witness-verdict.mjs"
+2026-12-28T07:53:34.1777204Z   ver="docs/qa/tools/v26-help-parity-audit/ci-witness-verdict.mjs"
+2026-12-28T07:53:34.1778500Z   echo "NO_VERDICT_INSTRUMENT: neither the dispatched ref nor the tested commit carries the gate script, so this run cannot certify its own artifact"
+2026-12-28T07:53:34.1780857Z   "apps/web/e2e/artifacts/$base" --expect="$(git -C "$GITHUB_WORKSPACE" rev-parse HEAD)" \
+2026-12-28T07:53:34.1781364Z   | tee "$RUNNER_TEMP/verdict-$base.txt"
+2026-12-28T07:53:34.1782207Z   echo "### layout-trace-v26.mjs verdict"
+2026-12-28T07:53:34.1783016Z   cat "$RUNNER_TEMP/verdict-$base.txt"
+2026-12-28T07:53:34.1784581Z   echo "WITNESS_NOT_ACCEPTABLE: the artifact does not prove a green witness on the checked-out commit"
+2026-12-28T07:53:34.1785529Z echo "WITNESS_ACCEPTABLE"
+2026-12-28T07:53:34.1902491Z judging_with=/home/runner/work/_temp/ci-witness-verdict.mjs
+2026-12-28T07:53:34.2237475Z instrument ci-witness-verdict.mjs root=/ files=1
+2026-12-28T07:53:34.2246971Z VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=ef4d11c9b
+2026-12-28T07:53:34.2316564Z WITNESS_ACCEPTABLE
+2026-12-28T07:53:34.2395455Z   name: layout-trace-v26.mjs-witness-ci-52251308951
+2026-12-28T07:53:34.2395909Z   path: apps/web/e2e/artifacts/
+2026-12-28T07:53:34.4515978Z The least common ancestor is /home/runner/work/consttruction-pm-platform/consttruction-pm-platform. This will be the root directory of the artifact
+2026-12-28T07:53:34.4517797Z With the provided path, there will be 14 files uploaded
+2026-12-28T07:53:34.4523198Z Artifact name is valid!
+2026-12-28T07:53:34.9387011Z Beginning upload of artifact content to blob storage
+2026-12-28T07:53:35.3296875Z Uploaded bytes 2362632
+2026-12-28T07:53:35.3630719Z Finished uploading artifact content to blob storage!
+2026-12-28T07:53:35.3632496Z SHA256 digest of uploaded artifact zip is 212b9c3237a68e2cdc90dee0de5c16bcd592f3aad8806e83884b9a6b548ccf39
+2026-12-28T07:53:35.3634462Z Finalizing artifact upload
+2026-12-28T07:53:35.8225439Z Artifact layout-trace-v26.mjs-witness-ci-52251308951.zip successfully finalized. Artifact ID 18031494308
+2026-12-28T07:53:35.8227672Z Artifact layout-trace-v26.mjs-witness-ci-52251308951 has been successfully uploaded! Final size is 2362632 bytes. Artifact ID is 18031494308
+2026-12-28T07:53:35.8234136Z Artifact download URL: https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/52251308951/artifacts/18031494308
+2026-12-28T07:53:36.2202265Z Temporarily overriding HOME='/home/runner/work/_temp/214db735-d7b8-48d6-b264-d93361fc90e5' before making global git config changes
+2026-12-28T07:53:36.2207661Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/consttruction-pm-platform/consttruction-pm-platform
+2026-12-28T07:53:36.3125227Z includeif.gitdir:/home/runner/work/consttruction-pm-platform/consttruction-pm-platform/.git.path
+2026-12-28T07:53:36.3126596Z includeif.gitdir:/home/runner/work/consttruction-pm-platform/consttruction-pm-platform/.git/worktrees/*.path
+2026-12-28T07:53:36.3134805Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/home/runner/work/consttruction-pm-platform/consttruction-pm-platform/.git.path
+2026-12-28T07:53:36.3160581Z /home/runner/work/_temp/git-credentials-0148d8c4-5107-4599-bcaa-d81b95bbe030.config
+2026-12-28T07:53:36.3170988Z [command]/usr/bin/git config --local --unset includeif.gitdir:/home/runner/work/consttruction-pm-platform/consttruction-pm-platform/.git.path \/home\/runner\/work\/_temp\/git\-credentials\-0148d8c4\-5107\-4599\-bcaa\-d81b95bbe030\.config
+2026-12-28T07:53:36.3212793Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/home/runner/work/consttruction-pm-platform/consttruction-pm-platform/.git/worktrees/*.path
+2026-12-28T07:53:36.3242790Z /home/runner/work/_temp/git-credentials-0148d8c4-5107-4599-bcaa-d81b95bbe030.config
+2026-12-28T07:53:36.3253666Z [command]/usr/bin/git config --local --unset includeif.gitdir:/home/runner/work/consttruction-pm-platform/consttruction-pm-platform/.git/worktrees/*.path \/home\/runner\/work\/_temp\/git\-credentials\-0148d8c4\-5107\-4599\-bcaa\-d81b95bbe030\.config
+2026-12-28T07:53:36.3321167Z /github/runner_temp/git-credentials-0148d8c4-5107-4599-bcaa-d81b95bbe030.config
+2026-12-28T07:53:36.3328888Z [command]/usr/bin/git config --local --unset includeif.gitdir:/github/workspace/.git.path \/github\/runner_temp\/git\-credentials\-0148d8c4\-5107\-4599\-bcaa\-d81b95bbe030\.config
+2026-12-28T07:53:36.3390258Z /github/runner_temp/git-credentials-0148d8c4-5107-4599-bcaa-d81b95bbe030.config
+2026-12-28T07:53:36.3398104Z [command]/usr/bin/git config --local --unset includeif.gitdir:/github/workspace/.git/worktrees/*.path \/github\/runner_temp\/git\-credentials\-0148d8c4\-5107\-4599\-bcaa\-d81b95bbe030\.config
+2026-12-28T07:53:36.3752380Z Removing credentials config '/home/runner/work/_temp/git-credentials-0148d8c4-5107-4599-bcaa-d81b95bbe030.config'
+2026-12-28T07:53:36.4270172Z ##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/upload-artifact@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/

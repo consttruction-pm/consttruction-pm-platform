@@ -1,0 +1,17 @@
+$ py -I plant.py  (SRC = the published bundle folder)
+exit 0
+planted control set | 10 cases against register-ci-certifiable-2026-12-28
+case           expected behaviour                             found  exit refused
+clean          must pass                                          0     0 True
+digest-flipped digest mismatch                                    1     1 True
+witness-size   witness.md size is stale                           2     1 True
+blob-stale     blob-carry.txt blob ids are stale                  2     1 True
+report-edited  register cells disagree with the report            4     1 True
+leg-removed    measured-facts leg record differs                  4     1 True
+gitattributes  not protected against line-ending                  4     1 True
+width          prose line over 118 columns                        3     1 True
+log-deleted    digests.txt names a file that is not in the fo     5     1 True
+file-added     digests.txt has no line for                        2     1 True
+
+carried-transcript clause exempted in these runs (CB53_CARRIED_EXEMPT=1); every other section judged normally
+CONTROL PASS: 9 of 9 planted falsifications refused, clean copy passed

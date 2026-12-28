@@ -1,22 +1,13 @@
 {
-  "captured_at": "2026-12-28T05:31:14.105Z",
+  "captured_at": "2026-12-28T09:23:32.337Z",
   "register": "docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv",
   "rows": 141,
   "kinds": {
-    "ci": 120,
-    "phrase-only": 18,
-    "resolvable": 3
+    "ci": 129,
+    "resolvable": 3,
+    "phrase-only": 9
   },
   "phrase_only_specs": [
-    "activity-add-edit-v26",
-    "activity-grid-keyboard-v26",
-    "backup-v26",
-    "budget-v26",
-    "calendars-jalali-v26",
-    "calendars-usage-v26",
-    "field-chooser-v26",
-    "issues-v26",
-    "layout-trace-v26",
     "project-details-v26",
     "project-status-v26",
     "project-tabs-v26",

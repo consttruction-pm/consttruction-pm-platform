@@ -1,0 +1,71 @@
+The certificate-carry test: does main, as this branch would land on it, still let the run 52251308951 reports stand
+behind the register rows?
+
+
+== the read set, derived rather than remembered ==
+`readset.py` ran `git ls-tree -r ef4d11c9b7` once and `git cat-file --batch` once over that tree, then walked the
+relative-import closure from each CI witness harness named below, plus `apps/web/src/main.ts` and
+`apps/web/index.html` as the served bundle's entry points. It resolved `.js` specifiers to their `.ts` source before
+calling an edge unresolved. Its own record: revision ef4d11c9b7, 11594 tree paths, 9 harnesses, 2 seed entries, 227
+files in the closure, 3 unresolved edges: apps/web <- apps/web/index.html, apps/web/cubi-identity-visual.css <-
+apps/web/index.html, apps/web/cubi-platform-logo-primary.svg <- apps/web/index.html.
+
+Paths the closure rests on, by directory: `apps/web/src` 198, `apps/client-sync/src` 15, `apps/web/e2e` 12, `apps/web`
+             2.
+
+
+== main's own delta from the witnessed head ==
+`git fetch origin` then `git rev-parse --short=10 origin/main` reads fe23e4fff4, committed 2026-12-28T13:42:53+03:30.
+The branch tip is ef4d11c9b7, which is also the merge base (`git merge-base HEAD origin/main`), so this branch is
+strictly behind main and carries no commit of its own beyond the working changes it books.
+
+`git diff --name-only ef4d11c9b7..fe23e4fff4` names 14 paths:
+  outside      docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md
+  outside      docs/qa/CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.md
+  outside      docs/qa/CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.tsv
+  outside      docs/qa/tools/v26-help-parity-audit/README.md
+  outside      docs/qa/tools/v26-help-parity-audit/build-key-matrix.mjs
+  outside      docs/qa/tools/v26-help-parity-audit/key-collision-adjudication.tsv
+  outside      docs/qa/tools/v26-help-parity-audit/key-collision-claims.tsv
+  outside      docs/qa/tools/v26-help-parity-audit/key-letter-collision-audit.mjs
+  outside      docs/qa/tools/v26-help-parity-audit/key-matrix-notes.md
+  outside      docs/qa/tools/v26-help-parity-audit/key-matrix-overrides.tsv
+  outside      docs/qa/tools/v26-help-parity-audit/line5-closure-census.mjs
+  outside      docs/qa/tools/v26-help-parity-audit/pr-merge-ref-drift.mjs
+  outside      tests/test_key_matrix_check.py
+  outside      tests/test_pr_merge_ref_drift.py
+Intersection with the derived read set: 0 paths, so every certificate below still names bytes that main holds
+unchanged; none of the legs has to be re-witnessed for this move..
+
+
+== per booked harness, the blob the runner executed against the blob the landing tree holds ==
+`git rev-parse <rev>:<path>` on each side; equal ids mean the same bytes, not a similar file.
+  apps/web/e2e/activity-add-edit-v26.mjs  (in read set)
+      blob at ef4d11c9b7 f23ede216035 | at main's tip f23ede216035 | on this branch f23ede216035 | identical: True
+  apps/web/e2e/activity-grid-keyboard-v26.mjs  (in read set)
+      blob at ef4d11c9b7 2f49ade312af | at main's tip 2f49ade312af | on this branch 2f49ade312af | identical: True
+  apps/web/e2e/backup-v26.mjs  (in read set)
+      blob at ef4d11c9b7 08b29fa918bb | at main's tip 08b29fa918bb | on this branch 08b29fa918bb | identical: True
+  apps/web/e2e/budget-v26.mjs  (in read set)
+      blob at ef4d11c9b7 b307ecf5356a | at main's tip b307ecf5356a | on this branch b307ecf5356a | identical: True
+  apps/web/e2e/calendars-jalali-v26.mjs  (in read set)
+      blob at ef4d11c9b7 40035ee5a882 | at main's tip 40035ee5a882 | on this branch 40035ee5a882 | identical: True
+  apps/web/e2e/calendars-usage-v26.mjs  (in read set)
+      blob at ef4d11c9b7 3e9e09e9b1e2 | at main's tip 3e9e09e9b1e2 | on this branch 3e9e09e9b1e2 | identical: True
+  apps/web/e2e/field-chooser-v26.mjs  (in read set)
+      blob at ef4d11c9b7 144bf8f67b94 | at main's tip 144bf8f67b94 | on this branch 144bf8f67b94 | identical: True
+  apps/web/e2e/issues-v26.mjs  (in read set)
+      blob at ef4d11c9b7 35219548eeb1 | at main's tip 35219548eeb1 | on this branch 35219548eeb1 | identical: True
+  apps/web/e2e/layout-trace-v26.mjs  (in read set)
+      blob at ef4d11c9b7 66ef63d7dc74 | at main's tip 66ef63d7dc74 | on this branch 66ef63d7dc74 | identical: True
+
+== the same test over the whole closure, not just the harness files ==
+For each of the 227 files the closure rests on, blob id at ef4d11c9b7 against blob id at fe23e4fff4. Files whose blob
+id moved: 0 (none).
+
+Verdict on the carry: PASS - main's delta touches no path in the read set, and every booked harness holds the same
+blob id at the witnessed head, at main's tip and on this branch.
+
+Measured by `carry.py` in this folder, which reads `readset.py`'s derivation and `git` on this tree; no line of it was
+typed from a screen.
+

@@ -1,0 +1,3 @@
+$ node <repo>/docs/qa/tools/v26-help-parity-audit/build-help-coverage-matrix.mjs --check
+exit 0
+coverage ledger matches its inputs: 974 Help topics.
