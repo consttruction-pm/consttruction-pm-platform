@@ -1053,6 +1053,13 @@ class TestTheConnectorServesReportIntelligence:
                 6,
             )
             assert refused is False
+            # ``ReportAPI.export_run`` turns any failure inside the renderer into an error envelope
+            # rather than an MCP refusal, so a missing body is a real answer with a code in it. It
+            # named itself once on Python 3.12 in a full-matrix run and never again, and a
+            # ``KeyError`` in the leg said nothing about which; this says the code instead.
+            assert "body_base64" in exported, {
+                key: value for key, value in exported.items() if key != "rows"
+            }
             body = base64.b64decode(exported["body_base64"])
             assert body.startswith(magic)
             assert len(body) == exported["byte_length"]
