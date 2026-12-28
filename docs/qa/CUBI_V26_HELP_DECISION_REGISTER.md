@@ -3604,7 +3604,7 @@ instrument for no host read), `RAM_CONTROLS verdict=PASS` and `DISCLOSURE_QUOTES
 missing=0 control=planted_mismatch_detected(1) logs=27`. Writing that header caught a false
 sentence: the first draft claimed the run plants three control scripts under the bundle's `logs/`
 and leaves them untracked in the checkout. Measured, the wrapper's scratch is
-`mkdtempSync(os.tmpdir(), "cubi-ram-ci-")` (:42, never removed) and the instrument's replays go
+`mkdtempSync(os.tmpdir(), "cubi-ram-ci-")` (:43, never removed) and the instrument's replays go
 under its own `ram-instr-*` (`tools/ram-instrument.test.mjs:37`, which a completed run removes at
 :342); the leftover `ram-instr-D2T2X1` from the run this line cut short holds eleven of them, the
 twelfth name in the source (`free-fn.sh`) being behind the host-read branch that skipped, so
