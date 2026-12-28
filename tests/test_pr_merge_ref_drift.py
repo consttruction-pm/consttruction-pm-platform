@@ -1,4 +1,4 @@
-"""HS-035: nine legs for the tool that asks whether the tree CI scored is the tree that landed.
+"""HS-035: twelve legs for the tool that asks whether the tree CI scored is the tree that landed.
 
 The fixtures are real git objects in a throwaway clone under tmp_path - `git init`, a branch, a landing built with
 `git merge-tree --write-tree` - because every claim this tool makes is about parentage and blob identity, and a mocked
@@ -8,6 +8,10 @@ than three files.
 The refusals are the plants: a landing that lost a line this branch wrote, an owned path main never touched that
 changed anyway, a merge commit passed off as a squash, a merge ref nobody fetched. Each leg names the claim it expects
 to bite, so a claim that stops being able to fail fails the leg.
+
+The last three legs are the plants the first version of the tool could not see, because it searched the landed blob
+for each line instead of comparing lines: a paragraph re-wrapped around a deleted line, a deleted line that really
+did come back, and an added line that survives only inside somebody else's sentence.
 """
 
 import json
@@ -207,3 +211,78 @@ def test_a_base_that_is_not_an_ancestor_of_the_head_refuses(tmp_path):
     assert "BASE MOVED" in proc.stdout
     assert "ancestor of the head? no" in proc.stdout
     assert "base-is-ancestor" in proc.stdout
+
+
+def wide_repo(tmp_path):
+    """Twelve README lines, so a branch edit in the middle and a main edit at either end stay three hunks apart."""
+    repo = make_repo(tmp_path)
+    body = "".join("line %d\n" % n for n in range(1, 13))
+    write(repo, "README.md", body)
+    write(repo, "other.md", "alpha\nbeta\n")
+    base = commit_all(repo, "base")
+    return repo, base, body
+
+
+def test_a_rewrapped_paragraph_is_not_read_as_a_line_coming_back(tmp_path):
+    """The shape #2892's own landing had: the deleted line survives as the head of a longer one.
+
+    `rather than quietly narrowing coverage.` is gone as a line and still inside the file as characters, which the
+    first version of this tool counted as a line this branch failed to drop. It refused a landing whose tree was
+    byte-for-byte the tree `git merge-tree` had rebuilt for it.
+    """
+    repo, base, body = wide_repo(tmp_path)
+    git(repo, "checkout", "-q", "-b", "br")
+    write(repo, "README.md", body.replace("line 5\n", "line 5 rewritten into one longer sentence\n") + "mine\n")
+    head = commit_all(repo, "branch rewraps a line and adds one")
+    git(repo, "checkout", "-q", "main")
+    write(repo, "README.md", "THEIRS\n" + body)
+    other = commit_all(repo, "another line edits the top of the same file")
+    landed = commit_tree(repo, merge_tree(repo, other, head), [other], "squash onto a moved main")
+    proc = run(repo, landed, head, base, merge_ref_for(repo, base, head), json_path=tmp_path / "verdict.json")
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert "added 2/2 present, dropped 1/1 absent (1 dropped, 0 added present only inside a longer landed line)" \
+        in proc.stdout, proc.stdout
+    assert "every owned path matches the landing" in proc.stdout
+    assert "5 claims, 0 refusing, EXPLAINED" in proc.stdout
+    verdict = json.loads((tmp_path / "verdict.json").read_text(encoding="utf-8"))
+    assert verdict["explained"][0]["wrapped"] == 1 and verdict["explained"][0]["insideOnly"] == 0, verdict["explained"]
+    assert verdict["trialDrift"] == [] and verdict["verdict"] == "EXPLAINED", verdict["verdict"]
+
+
+def test_a_dropped_line_that_really_does_come_back_still_refuses(tmp_path):
+    """The other side of the same test: a whole landed line is evidence, a substring is not."""
+    repo, base, body = wide_repo(tmp_path)
+    git(repo, "checkout", "-q", "-b", "br")
+    write(repo, "README.md", body.replace("line 5\n", "")
+          .replace("line 9\n", "line 9\nmine\n"))
+    head = commit_all(repo, "branch deletes a line and inserts one")
+    git(repo, "checkout", "-q", "main")
+    write(repo, "README.md", body + "line 5\n")
+    other = commit_all(repo, "another line puts the same sentence back at the end")
+    landed = commit_tree(repo, merge_tree(repo, other, head), [other], "squash onto a moved main")
+    proc = run(repo, landed, head, base, merge_ref_for(repo, base, head))
+    assert proc.returncode == 1, proc.stdout
+    assert "TRIAL CONFLICTS" not in proc.stdout, proc.stdout
+    assert "LOST LINES README.md - 0 of 1 added lines absent from the landing, 1 of 1 dropped lines still present" \
+        in proc.stdout, proc.stdout
+    assert "shared-path-line-survival" in proc.stdout
+    assert "REFUSED" in proc.stdout
+
+
+def test_an_added_line_that_survives_only_inside_another_sentence_refuses(tmp_path):
+    """The mask runs both ways: containment would also read a lost line as a landed one."""
+    repo, base, body = wide_repo(tmp_path)
+    git(repo, "checkout", "-q", "-b", "br")
+    write(repo, "README.md", body + "mine\n")
+    head = commit_all(repo, "branch adds a line")
+    git(repo, "checkout", "-q", "main")
+    write(repo, "README.md", body.replace("line 5\n", "line 5 looks mine\n"))
+    other = commit_all(repo, "another line writes a sentence that happens to contain the word")
+    landed = commit_tree(repo, git(repo, "rev-parse", "%s^{tree}" % other), [other], "squash without my line")
+    proc = run(repo, landed, head, base, merge_ref_for(repo, base, head))
+    assert proc.returncode == 1, proc.stdout
+    assert "LOST LINES README.md - 1 of 1 added lines absent from the landing, 0 of 0 dropped lines still present" \
+        in proc.stdout, proc.stdout
+    assert "(0 dropped, 1 added present only inside a longer landed line)" in proc.stdout
+    assert "TRIAL DIFFERS README.md" in proc.stdout
+    assert "shared-path-line-survival" in proc.stdout and "merge-ref-parent" in proc.stdout
