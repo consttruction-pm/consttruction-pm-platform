@@ -41,9 +41,12 @@ All paths assume they are run from the audit working directory with the reposito
 Three of these are not audit-only. `register-decision-numbers.mjs` and `lf-needle-audit.py` run in every
 `test (3.11|3.12|3.13)` job through the two `tests/` files named above, so a regression in either one turns CI red
 rather than quietly narrowing coverage. `pr-merge-ref-drift.mjs` cannot be reached that way: its subject is the PR's
-merge ref, which the platform deletes the moment the PR lands, so CI runs only its nine fixture legs
+merge ref, which the platform deletes the moment the PR lands, so CI runs only its twelve fixture legs
 (`tests/test_pr_merge_ref_drift.py`) to prove the five claims still bite, and the judgement of a real landing belongs
-to whoever is standing at the button.
+to whoever is standing at the button. Three of those legs are the ones the tool could not pass against its own
+landing: survival is counted whole line by whole line, because a re-wrapped paragraph leaves the line it deleted
+inside a longer one, and reading that as a restored line refused a tree that was byte-for-byte the tree the tool had
+rebuilt for it.
 
 ## Reproduce
 
