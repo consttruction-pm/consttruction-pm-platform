@@ -300,7 +300,7 @@ F5 re-runs what those PRs moved: doc gates 45 passed in 287.33 s, coverage check
 pytest 11 passed in 9.21 s, the tool at 70 headings / 70 distinct / max D-740 with its four plants biting, the census,
 run claims and citation coverage unchanged apart from the row count the register grew, the fence audit's report contract
 identical at 1046 files and 1 finding, and the key-matrix file green at 25 passed in 265.35 s with its provenance leg
-exiting 0 on a checkout pinned to `ef4d11c9b` and on this head alike. Block F5b re-runs the fence audit under the
+exiting 0 on a checkout pinned to `ef4d11c9b` and on this head alike - the state block F5d ends on the sixteenth head, where that file reads 2 failed and 29 passed in 266.53 s and the same `--verify` exits 1 on `PROVENANCE_UNREACHABLE_COMMIT`, which block S15 pins to #2891's regenerated carry rather than to this pack. Block F5b re-runs the fence audit under the
 exception contract its own usage line states and books block F5's rc=2 as a script error, and block S12b re-reads the
 two landing-tense conditions the register row states - the `D-735` mention census on main and the section 2.1 row count -
 on the new base rather than carrying them. The e2e suites, the harness, the `node --check` files and the product pytest
@@ -318,10 +318,7 @@ with `--control` biting on all four plants, `line5-closure-census.mjs` rc=0, `re
 153 cites / 57 unanchored against the pinned 57, `lf-needle-audit.py` rc=0 in both contracts at 1046 files with the one
 bare-LF-split finding present in the report and suppressed under `--check --except`, and
 `key-matrix-drift-provenance.mjs --verify` rc=0 at 64 drifted cells across 15 rows carried and 0 refreshed with the four
-named commits reachable. Block S13's own prints carry the rest: one path moved between the bases, one blob moved between
-the fourteenth and fifteenth heads, and the fence test (`c92c4aa5d`), the carry TSV (`f96dfb29c`) and the provenance
-tool (`826c37c87`) are each one object on both sides, which is why the key-matrix suite, the harness, the e2e suites and
-the `node --check` legs carry from F5 on a measured identity. No batch ran on `322631bf6`
+named commits reachable. Block S13's own prints carried the rest for exactly one head: one path moved between the bases, one blob moved between the fourteenth and fifteenth heads, and the fence test (`c92c4aa5d`), the carry TSV (`f96dfb29c`) and the provenance tool (`826c37c87`) were each one object on both sides, which is why the harness, the e2e suites and the `node --check` legs still carry from F5 on that measurement while the key-matrix suite no longer can. **#2891** rewrote that carry TSV to `b0e1430d0`, its test to `3b0912c2a` and its builder to `01a8c534d` and **#2892** filed 117 lines of this register below `D-740`, so the pack went a sixteenth time onto `fe23e4fff` as `fd9055433` - block S14 measuring 27 `rebase (pick)` entries with 0 `rebase (continue)`, the set steady at 66 paths with 2 blobs differing and the matrix one object across the bases - and block F5d re-measured the document-reading legs there, where `tests/test_key_matrix_check.py` reads 2 failed and 29 passed in 266.53 s with both red legs in the provenance class and `key-matrix-drift-provenance.mjs --verify` exits 1 on `PROVENANCE_UNREACHABLE_COMMIT` for `8f8e0f22b`. Block S15 attributes it instead of inheriting it in silence: none of the six files those legs read is among this branch's 66 paths and each carries main's blob on this head, and a detached worktree pinned to `fe23e4fff` - a tree this pack ships nothing to - prints the same refusal over the same 64 drifted cells across 15 rows and the same two legs red at 2 failed and 29 passed in 340.85 s, with `8f8e0f22b` in this object store as a commit unreachable from HEAD, from `origin/main` and from the fifteenth head alike. #2892's four paths leave the carry file alone, so the red is #2891's squash naming a commit its own merge discarded; this pack books that as the state it lands onto and repairs nothing in it. No batch ran on `322631bf6`
 because #2876 landed before it
 started,
 `logs/gates-rebase3.log` holds the batch on `b2b8b11b6` and `logs/gates-rebase2.log` carries it on
@@ -373,7 +370,7 @@ the host; the census/boot/report-contract trio 45 passed in 6.75 s (block I, run
 `tests/test_key_matrix_check.py` alone 1 failed, 23 passed in 97.71 s with the red assertion named as
 `test_the_provenance_tool_verifies_the_committed_carry_file` (block I2, the same 1 failed and 23 passed re-timed at
 68.08 s in block G11), and that one failure is the base's rather than this unit's — #2886 has since taken it out of
-the base, and block F5 reads that file at 25 passed in 265.35 s with no red leg on this head: the same
+the base, and block F5 reads that file at 25 passed in 265.35 s with no red leg on the fourteenth head, which block F5c carries to the fifteenth on one differing blob and block F5d takes back to 2 failed and 29 passed in 266.53 s on the sixteenth for #2891's carry file rather than this pack's: the same
 `--verify` run in a checkout pinned to `f8b044d77` with none of this branch prints the identical (block R9b
 re-pins that control onto the base the tenth replay landed onto, on a checkout this pack proves to sit on
 `f8b044d77`
@@ -419,9 +416,9 @@ bare `--check` at rc=1, which is the flag block S8's own audit line passed). A t
 sweep on this head finds no assertion left
 behind by step 74: the one file a crude `grep` flags, `tests/integration/test_postgres_mcp_project_selection_live.py`,
 pins step 73 by position, since `_STEP_VERSION = 73` at `:45` is indexed as `_STEP_VERSION - 1` at `:166`, rather than the tail, which is why its Postgres leg was green on the pushed head.
-Every changed file is CRLF-clean: the bare-LF census over the 66 files in `git diff --name-only origin/main`
-returns 66 ok, 0 bare, on the head that lands with this pack staged, against `origin/main` `ef4d11c9b`,
-+5,434/−126. The five doc-gate files and every node audit are re-passed on this text in block G11, where
+Every changed file is CRLF-clean: the bare-LF census over the 66 files in `git diff --name-only fe23e4fff`
+returns 66 ok, 0 bare, on the head that lands with this pack staged, against `origin/main` `fe23e4fff`,
++5,654/−88. The five doc-gate files and every node audit are re-passed on this text in block G11, where
 `tests/test_help_coverage_matrix_check.py` measures 5 passed again in 10.59 s against the 5 passed in 17.28 s
 that the eighth head's own leg recorded (block N), because this booking
 touches a register row the coverage matrix reads. Browser legs are recorded as blocked on this host
@@ -495,7 +492,7 @@ compared and the reflog selector it corrects, F5 the legs whose inputs #2886 and
 including the provenance tool against a control pinned to the new base, F5b the fence audit run under its three real
 contracts beside the usage error it replaces, and S12b the two landing-tense conditions this pack's row states re-read on
 the new base rather than carried, S13 the fifteenth replay onto `843c636be` with the one path #2890 moved, the blob that
-differed and the diffstat that move made untrue, and F5c the legs that read this register re-run on the head that lands,
+differed and the diffstat that move made untrue, and F5c the legs that read this register re-run on the head that lands, S14 the sixteenth replay onto `fe23e4fff` with the two PRs that made F5's key-matrix figures uncarriable, the blob table that says which legs cannot carry and the three diffstat readings that settled which base this pack books, F5d the whole document-reading battery re-run on that head including the leg whose sign changes there, and S15 the pinned-checkout and blob-identity runs that name whose red it is,
 with Z0/Z0b the
 diffstat and the tree-hash argument that the rebase moved no content and Z1 the diffstat this pack books once the
 prose settles; blocks G2 and G3 of `gates-rebase7.log` have no counterpart here because G11 is the settled-text

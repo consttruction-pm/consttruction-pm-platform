@@ -262,7 +262,7 @@ log state: 254 CRLF lines, 0 bare LF; the Z1 block is the last thing zfix.py set
 G12 note: every exit above comes from the process named. If a tally here differs from the booked block, the booked block is stale and gets re-booked rather than patched quietly.
 === G12 done 2026-12-28T08:03:54+03:30 ===
 === Z1 diffstat and bare-LF census on the staged tree (3 lines, rewritten in place) ===
-zdiffstat origin/main..staged: 66 files changed, 5434 insertions(+), 126 deletions(-)
+zdiffstat fe23e4fff..staged (merge-base with origin/main, tip fe23e4fff): 66 files changed, 5654 insertions(+), 88 deletions(-)
 zbareLF: 66 working-copy paths read, 66 ok, 0 bare, 0 deleted before this pass; znote: these are the same numbers the register row, the matrix row and witness.md book
 === G13 the doc gates and the doc-reading tallies on the text this unit commits, 2026-12-28T08:09:10+03:30 ===
 head 2af7e0678 | origin/main f8b044d77 | merge-base f8b044d77 | working paths dirty against HEAD: none
@@ -522,3 +522,73 @@ head_verify_exit=0 | drifted cells: 64 across 15 rows; carried 64, refreshed 0 {
 log state before this block: 486 CRLF lines, 0 bare LF
 F5c note: the diffstat clause and the bare-LF census are settled by zfix after this block, against origin/main 843c636be, which is now also the merge-base, so the SHA the clause carries and the tree the counts were measured on are the same object again
 === F5c done 2026-12-28T13:44:13+03:30 ===
+=== S14 the sixteenth replay onto fe23e4fff, and the two PRs that made F5 key-matrix figures uncarriable, 2026-12-28T14:02:18+03:30 ===
+head before 8610ffc67 | head after fd9055433 | origin/main fe23e4fff | merge-base fe23e4fff | commits replayed off 843c636be: 27
+  main commit 2a4ebced6 "line5 KB-05: twelve letter collisions adjudicated from the d": 11 path(s) ['docs/qa/CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.md', 'docs/qa/CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.tsv', 'docs/qa/tools/v26-help-parity-audit/README.md', 'docs/qa/tools/v26-help-parity-audit/build-key-matrix.mjs', 'docs/qa/tools/v26-help-parity-audit/key-collision-adjudication.tsv', 'docs/qa/tools/v26-help-parity-audit/key-collision-claims.tsv', 'docs/qa/tools/v26-help-parity-audit/key-letter-collision-audit.mjs', 'docs/qa/tools/v26-help-parity-audit/key-matrix-notes.md']
+  main commit fe23e4fff "HS-035: a green rollup can certify a tree that never landed ": 4 path(s) ['docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md', 'docs/qa/tools/v26-help-parity-audit/README.md', 'docs/qa/tools/v26-help-parity-audit/pr-merge-ref-drift.mjs', 'tests/test_pr_merge_ref_drift.py']
+main moved 14 path(s) between the two bases: ['docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md', 'docs/qa/CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.md', 'docs/qa/CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.tsv', 'docs/qa/tools/v26-help-parity-audit/README.md', 'docs/qa/tools/v26-help-parity-audit/build-key-matrix.mjs', 'docs/qa/tools/v26-help-parity-audit/key-collision-adjudication.tsv', 'docs/qa/tools/v26-help-parity-audit/key-collision-claims.tsv', 'docs/qa/tools/v26-help-parity-audit/key-letter-collision-audit.mjs', 'docs/qa/tools/v26-help-parity-audit/key-matrix-notes.md', 'docs/qa/tools/v26-help-parity-audit/key-matrix-overrides.tsv', 'docs/qa/tools/v26-help-parity-audit/line5-closure-census.mjs', 'docs/qa/tools/v26-help-parity-audit/pr-merge-ref-drift.mjs', 'tests/test_key_matrix_check.py', 'tests/test_pr_merge_ref_drift.py']
+this replay's own reflog window, bounded by "rebase (start): checkout origin/main": 27 `rebase (pick)`, 0 `rebase (continue)`, 0 conflict-bearing entries - the register work #2892 filed is a new `D-741` row below this one and #2891 touched no document this branch edits, so neither met this branch's prose
+branch path set: 66 before the replay, 66 after; 0 dropped; 0 added (none)
+of the 66 paths in both sets, 2 carry a different blob after the replay: ['docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md', 'docs/qa/tools/v26-help-parity-audit/README.md']
+the register is 3832 lines on 843c636be, 3949 on fe23e4fff and the working copy reads 4487 CRLF lines; `### D-735` sits at line 3156 here and the highest row heading is ### D-741 — HS-035: a green rollup can certify a tree that never landed, and the ref that proves it
+matrix: blob 4bd75530c at 843c636be, 4bd75530c at fe23e4fff -> identical across the two bases: True (822 lines on main)
+keyboard matrix md: blob 6d8a576f2 at 843c636be, a532b46e4 at fe23e4fff -> identical across the two bases: False (170 lines on main)
+keyboard matrix tsv: blob 8b99fe74d at 843c636be, 91e61206c at fe23e4fff -> identical across the two bases: False (137 lines on main)
+fence test: blob c92c4aa5d at 843c636be, c92c4aa5d at fe23e4fff -> identical across the two bases: True (247 lines on main)
+key-matrix test: blob 27a3bca1b at 843c636be, 3b0912c2a at fe23e4fff -> identical across the two bases: False (904 lines on main)
+decision-number tool: blob a19156c17 at 843c636be, a19156c17 at fe23e4fff -> identical across the two bases: True (324 lines on main)
+rdn exceptions: blob 97239abac at 843c636be, 97239abac at fe23e4fff -> identical across the two bases: True (31 lines on main)
+provenance tool: blob 826c37c87 at 843c636be, 826c37c87 at fe23e4fff -> identical across the two bases: True (326 lines on main)
+carry TSV: blob f96dfb29c at 843c636be, b0e1430d0 at fe23e4fff -> identical across the two bases: False (65 lines on main)
+matrix builder: blob fe8be1267 at 843c636be, 01a8c534d at fe23e4fff -> identical across the two bases: False (2473 lines on main)
+run-claim JSON: blob 13ff0b698 at 843c636be, 13ff0b698 at fe23e4fff -> identical across the two bases: True (1229 lines on main)
+evidence-kind JSON: blob 2cb107cca at 843c636be, 2cb107cca at fe23e4fff -> identical across the two bases: True (33 lines on main)
+tool README: blob 37a10f2e1 at 843c636be, 4314a5c81 at fe23e4fff -> identical across the two bases: False (353 lines on main)
+three ways of reading this branch's diff, printed side by side because the last three replays were settled against the wrong one: vs the merge-base fe23e4fff: 66 files changed, 5527 insertions(+), 88 deletions(-) | vs origin/main fe23e4fff: 66 files changed, 5527 insertions(+), 88 deletions(-) | vs the base this branch left, 843c636be: 78 files changed, 7537 insertions(+), 187 deletions(-)
+posfix dry-run inside this block: dry: 0 substitution(s); 
+`D-735` on origin/main fe23e4fff: fe23e4fff:docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md:6 mention lines, at ['3152', '3224', '3225', '3258', '3355', '3358']; `^### D-735` grep rc=1 output no line
+rows in the matrix's section 2.1 table: 273 on 843c636be, 273 on fe23e4fff, 274 on this head
+S14 note: #2891 rewrote the carry TSV, the matrix builder, the keyboard matrix in both shapes and a new collision audit, and #2892 filed D-741 in this register, so the legs that read the key matrix, the census and any document are re-run in block F5d rather than carried from F5; the harness, the e2e suites and the `node --check` files read no path in the list above and carry on that print
+=== S14 done 2026-12-28T14:03:25+03:30 ===
+=== F5d the whole document-reading battery on the sixteenth head, 2026-12-28T14:03:25+03:30 ===
+head fd9055433 | origin/main fe23e4fff | merge-base fe23e4fff | working paths dirty against HEAD: none
+docgate_exit=0 | 45 passed in 236.64s (0:03:56)
+cov_exit=0 | 5 passed in 16.49s
+rdn_pytest_exit=0 | 11 passed in 11.44s
+fence_exit=0 | 12 passed in 143.59s (0:02:23)
+keymatrix_exit=1 | 2 failed, 29 passed in 266.53s (0:04:26) | red: FAILED tests/test_key_matrix_check.py::test_the_provenance_tool_verifies_the_committed_carry_file ;; FAILED tests/test_key_matrix_check.py::test_the_provenance_tool_refuses_a_carry_named_to_a_commit_this_head_cannot_reach
+rdn_exit=0 | register 71 row headings, 71 distinct, max D-741, 0 duplicated, 0 malformed, 124 lead-in paragraphs, 0 glued, 70/71 headings separated, 1 flush (1 sheltered, 0 stale), dividers at 4477 | NOT RE-MEASURED: decision-row-lost-from-base
+rdn_control_exit=0 |   decision-number-duplicate: bites (no two rows may book the same `### D-<n>` number) |   decision-heading-malformed: bites (a `### D` row heading must read `### D-<digits> ` plus a title) |   decision-row-lost-from-base: bites (every row the base ref carries must still be present here) |   rules-divider-shape: bites (one `---` divider above the rules heading, with a blank line kept above it) |   row-heading-blank: bites (a `### D-<n>` row heading is separated from what precedes it by a blank line) |   row-heading-blank-exemption-live: bites (every shelt
+census_exit=0 | census keyboard=136 ({"VERIFIED":91,"BLOCKED":21,"DOCUMENTED DIVERGENCE":24}) context=193 ({"VERIFIED":180,"BLOCKED":9,"DOCUMENTED DIVERGENCE":4}) search=52 ({"VERIFIED":44,"DOCUMENTED DIVERGENCE":8}) | census toolbar=139 ({"MATCH":84,"ENTERPRISE_SCOPE":6,"PARTIAL":28,"GAP":15,"DOCUMENTED_DIVERGENCE":5,"P6_DESKTOP_ONLY":1}) register=141 rows, line-5 verified=51 partial=1 zero-scenario=0 | GREEN: line 5's four ledgers and its witness rows are in the closed dispositions this census pins
+runclaims_exit=0 | register 141 rows, 158 citations, 136 distinct runs, 21 rows cite no run, 0 cited runs absent from the map | 14 claims, 0 rows refusing | evidence 21 non-CI rows, 0 relocate, 3 resolve as written, 0 cite a directory, 18 phrase-only against a baseline of 18, 0 unresolvable, 0 ambiguous
+srccov_exit=0 | files 38 carriers 70 cites 153 anchored 96 unanchored 57 | baseline pinned 57 today 57 grown 0 shrunk 0 | GREEN: every anchored src citation resolves, and the unanchored class is exactly the pinned set
+F5d audit[report] rc=0 | audited 1047 files, 1 findings: lf-needle-on-raw-read=0, bare-lf-split-on-raw-read=1, crlf-needle-on-read=0 | 3 claims, 0 refusing
+F5d audit[--check --except] rc=0 | audited 1047 files, 0 findings: lf-needle-on-raw-read=0, bare-lf-split-on-raw-read=0, crlf-needle-on-read=0 | before exceptions: 1 findings, 1 suppressed by lf-needle-audit.exceptions
+head_verify_exit=1 | drifted cells: 64 across 15 rows; carried 64, refreshed 0 {"cubi_impl":7,"method":7,"precondition":7,"actual":14,"divergence":13,"evidence":13,"evidence_basis":3} | PROVENANCE_UNREACHABLE_COMMIT docs/qa/tools/v26-help-parity-audit/key-matrix-overrides.tsv names 8f8e0f22b in 15 cells and HEAD cannot reach it - the signature of a squash-merge, where the branch comm
+zfix measure on this text (now against the merge-base): merge-base(origin/main, HEAD) = fe23e4fff | origin/main tip = fe23e4fff ;; pass 1: measured files=66 ins=5527 del=88 ok=66 bare=0 deleted=0
+log state before this block: 524 CRLF lines, 0 bare LF
+F5d note: booked after this block the settle rewrites the diffstat against merge-base(origin/main, HEAD) = fe23e4fff, which this replay makes the same object as origin/main's tip, so both readings agree here and the booking no longer depends on main standing still
+=== F5d done 2026-12-28T14:21:29+03:30 ===
+=== S15 whose key-matrix red it is, measured on fd9055433 and in a checkout pinned to fe23e4fff, 2026-12-28T14:24:33+03:30 ===
+this branch ships 66 paths; of the inputs the two red legs read, the ones in that set: none
+  test_key_matrix_check.py: head blob 3b0912c2a | main blob 3b0912c2a | identical: True
+  key-matrix-overrides.tsv: head blob b0e1430d0 | main blob b0e1430d0 | identical: True
+  key-matrix-drift-provenance.mjs: head blob 826c37c87 | main blob 826c37c87 | identical: True
+  build-key-matrix.mjs: head blob 01a8c534d | main blob 01a8c534d | identical: True
+  line5-closure-census.mjs: head blob 906d7ec88 | main blob 906d7ec88 | identical: True
+  CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.tsv: head blob 91e61206c | main blob 91e61206c | identical: True
+merge-base(origin/main, HEAD) = fe23e4fff | origin/main tip = fe23e4fff | main is an ancestor of HEAD: True
+does this object store even hold 8f8e0f22b: commit
+  is 8f8e0f22b reachable: from HEAD rc=1 | from origin/main rc=1 | from the fifteenth head 9c8567ef5 rc=1 (0 means reachable, 1 means not, 128 means the object is absent)
+this head --verify rc=1 | drifted cells: 64 across 15 rows; carried 64, refreshed 0 {"cubi_impl":7,"method":7,"precondition":7,"actual":14,"divergence":13,"evidence":13,"evidence_basis":3} | PROVENANCE_UNREACHABLE_COMMIT docs/qa/tools/v26-help-parity-audit/key-matrix-overrides.tsv names 8f8e0f22b in 15 cells and HEAD cannot reach it - the signature of a squas
+pinned checkout `git worktree add --detach D:\Temp\pin-fe23e4fff fe23e4fff`: rc=0 | HEAD is now at fe23e4fff HS-035: a green rollup can certify a tree that never landed (row 105, D-741) (#2892)
+  of this branch's 66 paths, 44 exist in the pinned tree: ['apps/web/e2e/harness-selectors.test.mjs', 'apps/web/e2e/project-website-v26.mjs', 'apps/web/src/project-website-api.test.ts', 'apps/web/src/project-website-api.ts']
+  pinned --verify rc=1 | drifted cells: 64 across 15 rows; carried 64, refreshed 0 {"cubi_impl":7,"method":7,"precondition":7,"actual":14,"divergence":13,"evidence":13,"evidence_basis":3} | PROVENANCE_UNREACHABLE_COMMIT docs/qa/tools/v26-help-parity-audit/key-matrix-overrides.tsv names 8f8e0f22b in 15 cells and HEAD cannot reach it - the signature of a squas
+  pinned keymatrix -k rc=1 | 2 failed, 29 deselected in 61.34s (0:01:01)
+  pinned red legs: FAILED tests/test_key_matrix_check.py::test_the_provenance_tool_verifies_the_committed_carry_file ;; FAILED tests/test_key_matrix_check.py::test_the_provenance_tool_refuses_a_carry_named_to_a_commit_this_head_cannot_reach
+  pinned assertion: E       AssertionError: d":7,"precondition":7,"actual":14,"divergence":13,"evidence":13,"evidence_basis":3} / tests\test_key_matrix_check.py:492: AssertionError / E       AssertionError: HEAD fe23e4fff regenerated into a temporary directory / tests\test_key_matrix_check.py:522: AssertionError
+  pinned whole file rc=1 | 2 failed, 29 passed in 340.85s (0:05:40)
+  pinned file red legs: FAILED tests/test_key_matrix_check.py::test_the_provenance_tool_verifies_the_committed_carry_file ;; FAILED tests/test_key_matrix_check.py::test_the_provenance_tool_refuses_a_carry_named_to_a_commit_this_head_cannot_reach
+pinned checkout removed: yes
+S15 note: the carry file, the test file and the provenance tool are main's blobs on this head, so what the pinned run prints above is what this row inherits rather than authors; block F5d's 2 failed / 29 passed and --verify rc=1 are booked as the sixteenth head's state with this block naming whose they are
+=== S15 done 2026-12-28T14:33:56+03:30 ===
