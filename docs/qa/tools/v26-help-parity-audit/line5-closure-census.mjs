@@ -212,7 +212,20 @@ const EXPECT = {
       // project with zero writes sent there, the five absent controls counted against a planted set, and the
       // viewer's 403 rendered in the window's own words. A re-run that loses a leg turns this file red instead
       // of leaving the ledger's VERIFIED unguarded.
-      "adm004p-global-activity-codes-v26": "6",
+      // ADM-004q re-walked this same harness rather than writing a second one, and the CI artifact it booked (run
+      // 52250994738 on 8ff510ead, D-741) stamped nine scenarios - 9 pass / 0 fail, editCensus 4 over 07:1, 08:2,
+      // 09:1, 3 code writes, 8 session writes, 0 from the tenant's other project - so the pin moves with the
+      // booking. It is 9 and not the earlier run's 9 because the D-740 -> D-741 renumber rewrote comment lines
+      // inside paths this harness boots, which voided run 52230245371's certificate and made the walk re-dispatch
+      // on the post-renumber head; prove_walked_surface_q.py in
+      // docs/workspace/evidence/adm004q-code-edit-and-colour-2026-12-28 is the instrument that says so. The three
+      // legs the walk added are the ones this unit ships: 07 paints a colour on a stored value through one
+      // accepted PUT and reads it back from the answer, the reload, the wire and the tenant's other project; 08
+      // renames the row for 200 and takes the 409 that refuses a moving identity; 09 refuses twice before the
+      // wire with 0 PUTs sent and then takes the served 403. The six legs above stay inside the nine - 01-06 keep
+      // their names and their assertions - so a re-run that loses any of the nine turns this file red instead of
+      // leaving the ledger's VERIFIED unguarded.
+      "adm004p-global-activity-codes-v26": "9",
       // HS-024 (row 100): the register's last row that carried no scenario triple at all. `workspace-visual-acceptance-v26`
       // sat VERIFIED on `isolated-log` with a "single-scenario spec" note while its walk iterated three viewports
       // times the en/fa pair; the artifact could not have said otherwise because a failing cell unwound the whole
