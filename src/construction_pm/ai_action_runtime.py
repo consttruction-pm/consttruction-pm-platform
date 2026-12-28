@@ -82,6 +82,14 @@ class AIActionToolDefinition:
     execute: ToolExecutor
     description: str = ""
     input_schema: Mapping[str, object] | None = None
+    #: What this handler answers with. The Gateway validates every executor result against the
+    #: advertised ``output_schema`` (``ai_gateway.py``: ``GATEWAY_OUTPUT_INVALID``), so a contract
+    #: without one is a promise nothing enforces. A tool that has not been measured leaves this
+    #: ``None`` and registration refuses it rather than advertising a permissive placeholder:
+    #: ``{"type": "object", "additionalProperties": true}`` accepts every JSON object, which is
+    #: indistinguishable from shipping no schema at all while reading like a contract in
+    #: ``tools/list``. See :mod:`construction_pm.ai_action_output_schemas` for the catalog.
+    output_schema: Mapping[str, object] | None = None
     # Optional authoritative check against the authenticated scope. It runs when
     # the proposal is created and again before the handler can mutate anything,
     # so a reference to a foreign or missing record never becomes a proposal.
@@ -99,10 +107,14 @@ class AIActionToolDefinition:
             raise AIActionRuntimeError("AI_ACTION_TOOL_APPROVAL_POLICY_INVALID")
         if not isinstance(self.description, str) or len(self.description) > 500:
             raise AIActionRuntimeError("AI_ACTION_TOOL_DESCRIPTION_INVALID")
-        if self.input_schema is not None:
-            schema = self.input_schema
+        for schema, code in (
+            (self.input_schema, "AI_ACTION_TOOL_INPUT_SCHEMA_INVALID"),
+            (self.output_schema, "AI_ACTION_TOOL_OUTPUT_SCHEMA_INVALID"),
+        ):
+            if schema is None:
+                continue
             if not isinstance(schema, Mapping) or schema.get("type") != "object":
-                raise AIActionRuntimeError("AI_ACTION_TOOL_INPUT_SCHEMA_INVALID")
+                raise AIActionRuntimeError(code)
             properties = schema.get("properties")
             required = schema.get("required", [])
             if (
@@ -110,11 +122,11 @@ class AIActionToolDefinition:
                 or not isinstance(required, list)
                 or any(not isinstance(key, str) or key not in properties for key in required)
             ):
-                raise AIActionRuntimeError("AI_ACTION_TOOL_INPUT_SCHEMA_INVALID")
+                raise AIActionRuntimeError(code)
             try:
                 json.dumps(dict(schema), ensure_ascii=False, sort_keys=True)
             except (TypeError, ValueError) as exc:
-                raise AIActionRuntimeError("AI_ACTION_TOOL_INPUT_SCHEMA_INVALID") from exc
+                raise AIActionRuntimeError(code) from exc
         if not callable(self.validate_payload) or not callable(self.execute):
             raise AIActionRuntimeError("AI_ACTION_TOOL_HANDLER_REQUIRED")
         if self.validate_scope is not None and not callable(self.validate_scope):

@@ -11,7 +11,7 @@ import {
 import { calendarBook, CAL_SCOPES } from "./calendars.js";
 import { resourceBook, RES_TYPE_LABEL, RATE_TYPES, PROFICIENCY_LEVELS } from "./resources.js";
 import { lineChart, sparkline } from "./charts.js";
-import { workbenchView, workbenchSections, workbenchAction, resourcesView, resourcesSections } from "./source.js";
+import { workbenchView, workbenchSections, workbenchAction, resourcesView, resourcesSections, activitiesView, activitiesSections } from "./source.js";
 
 /* One section frame for every data state a bound screen can be in: the read is running, it answered,
    it answered with nothing, or the platform refused it and gave a code. A refusal never silently
@@ -1029,6 +1029,275 @@ export function renderResources(state) {
       ${carriedList ? `<span class="mono tertiary" style="font-size:10px">${esc(t(L, "eng.resCarriedNote", { list: carriedList }))}</span>` : ""}
     </div>
     <div class="context-note" style="margin-top:8px">${icon("alert", "icon-sm")}<span>${esc(t(L, "eng.resOpenNote"))}</span></div>
+  </div>`;
+}
+
+/** "Engineering ▸ Activities" (Help v26 p.150–168) — bound to the activity master (map item 22).
+ *
+ *  Every row here is a row the platform answered, and the WBS column is the node read's own code rather
+ *  than the sample's "1". The float, the EUR cost and the baseline dates the prototype printed are gone,
+ *  because `p6_activity_master_api.py:55-91` answers no such member; the relationship arrows are gone too,
+ *  because this runtime composes no read for them — which is what the two refusal cards below the table
+ *  say in the server's own codes rather than in this document's. No branch of this function reads
+ *  `data.js`, so the seventeen authored activities stay reachable only from the prototype screens. */
+export function renderActivities(state) {
+  const L = state.lang;
+  const view = activitiesView();
+  const sections = activitiesSections() || {};
+  const ui = state.eng.act || (state.eng.act = { mode: "wbs", tab: "status", sel: null, filter: "" });
+  const rows = (view && view.rows) || [];
+  const nodes = (view && view.nodes) || [];
+  const reads = (view && view.reads) || {};
+  const refused = (view && view.refused) || {};
+  const nodeIds = new Set(nodes.map((n) => n.id));
+  const joined = (r) => Boolean(r.wbsId) && nodeIds.has(r.wbsId);
+  const q = (ui.filter || "").trim().toLowerCase();
+  const matched = q
+    ? rows.filter((r) => `${r.id} ${r.name || ""} ${r.wbsId || ""} ${r.wbsCode || ""}`.toLowerCase().includes(q))
+    : rows;
+
+  /* The grouping is the node read's own tree, walked in the order that read answered it. A node heads the
+     table only when the schedule named rows for it or for a branch below it — an empty branch is the
+     register's shape, not a row to invent — and a row whose node the read did not list is still shown, at
+     the end, with its id and the disagreement named beside it. */
+  const bucket = new Map();
+  const kids = new Map();
+  for (const r of matched) {
+    const key = joined(r) ? r.wbsId : "";
+    bucket.set(key, [...(bucket.get(key) || []), r]);
+  }
+  for (const n of nodes) {
+    const parent = n.parent && nodeIds.has(n.parent) ? n.parent : "";
+    kids.set(parent, [...(kids.get(parent) || []), n]);
+  }
+  const holds = (node) => (bucket.get(node.id) || []).length > 0 || (kids.get(node.id) || []).some(holds);
+  const ordered = [];
+  if (ui.mode === "wbs" && !q) {
+    const seen = new Set();
+    const walk = (node, depth) => {
+      if (seen.has(node.id) || !holds(node)) return;
+      seen.add(node.id);
+      ordered.push({ node, depth });
+      for (const r of bucket.get(node.id) || []) ordered.push({ row: r, depth: depth + 1, stray: false });
+      for (const child of kids.get(node.id) || []) walk(child, depth + 1);
+    };
+    for (const n of nodes) if (!n.parent || !nodeIds.has(n.parent)) walk(n, 0);
+    for (const r of matched) if (!joined(r)) ordered.push({ row: r, depth: 0, stray: Boolean(r.nodeMissing) });
+  } else {
+    for (const r of matched) ordered.push({ row: r, depth: 0, stray: Boolean(r.nodeMissing) });
+  }
+  const strays = ordered.filter((entry) => entry.row && entry.stray).length;
+  const sel = rows.find((r) => r.id === ui.sel) || rows[0] || null;
+  const na = `<span class="tertiary">${esc(t(L, "eng.actNoValue"))}</span>`;
+  const cell = (value) => (value == null || value === "" ? na : `<span class="mono">${esc(value)}</span>`);
+  const numberCell = (value) => (value == null ? na : `<span class="mono">${esc(value)}</span>`);
+  const wbsCell = (r) => {
+    if (joined(r)) return `<span class="mono">${esc(r.wbsCode || r.wbsId)}</span> <span class="tertiary" style="font-size:10px">${esc(r.wbsName || "")}</span>`;
+    if (r.wbsId) {
+      return `<span class="mono">${esc(r.wbsId)}</span> <span class="tertiary" style="font-size:10px">${esc(t(L, "eng.actNodeAbsent"))}</span>`;
+    }
+    return `<span class="tertiary">${esc(t(L, "eng.actNoNodeNamed"))}</span>`;
+  };
+
+  const rowFor = ({ row: r, depth, stray }) => `<tr class="act-row${sel && r.id === sel.id ? " is-selected" : ""}" data-act data-id="${esc(r.id)}" data-depth="${depth}" data-status="${esc(r.status || "")}"${sel && r.id === sel.id ? ' data-selected="true"' : ""} aria-selected="${Boolean(sel && r.id === sel.id)}"
+    style="cursor:pointer">
+    <td class="mono" style="padding-inline-start:${8 + depth * 14}px">${icon("file", "icon-xs")} ${esc(r.id)}</td>
+    <td>${r.name == null ? na : esc(r.name)}${stray ? "" : ""}</td>
+    <td>${wbsCell(r)}</td>
+    <td><span class="badge badge--neutral mono">${esc(r.type || "—")}</span></td>
+    <td><span class="badge badge--neutral mono">${esc(r.status || "—")}</span>${r.statusCode ? ` <span class="mono tertiary" style="font-size:10px">${esc(r.statusCode)}</span>` : ""}</td>
+    <td class="num">${numberCell(r.duration)}${r.durationUnit ? ` <span class="tertiary" style="font-size:10px">${esc(r.durationUnit)}</span>` : ""}</td>
+    <td class="num">${numberCell(r.remaining)}</td>
+    <td class="num">${numberCell(r.percent)}</td>
+    <td>${cell(r.resource)}</td>
+    <td>${cell(r.costAccount)}</td>
+    <td>${cell(r.plannedFinish)}</td>
+    <td>${cell(r.actualFinish)}</td>
+    <td class="num">${cell(r.revision)}</td>
+  </tr>`;
+  const headFor = ({ node, depth }) => `<tr class="act-group" data-act-node="${esc(node.id)}" data-depth="${depth}">
+    <td colspan="13" style="padding-inline-start:${8 + depth * 14}px">${icon("grid", "icon-xs")}
+      <span class="mono">${esc(node.code || node.id)}</span>
+      <span class="tertiary">${esc(node.name == null ? "" : node.name)}</span>
+      <span class="mono tertiary" style="font-size:10px">${esc(node.id)}</span></td></tr>`;
+
+  /* Details: the members this row's answer carried, each either the served value or named as absent. The
+     arithmetic columns of the prototype (float, cost, baseline drift) have no cell here at all. */
+  const facts = (pairs) => `<div class="res-facts">${pairs.map(([key, value]) => `<div class="res-fact"><span class="caps-label">${esc(t(L, key))}</span><span>${value}</span></div>`).join("")}</div>`;
+  const tabStatus = sel ? facts([
+    ["eng.actIdField", `<span class="mono">${esc(sel.id)}</span>`],
+    ["eng.actTypeField", `<span class="mono">${esc(sel.type || "—")}</span>`],
+    ["eng.actStatusField", `<span class="mono">${esc(sel.status || "—")}</span>`],
+    ["eng.actStatusCodeField", sel.statusCode ? `<span class="mono">${esc(sel.statusCode)}</span>` : `<span class="tertiary">${esc(t(L, "eng.actNotCarried"))}</span>`],
+    ["eng.actDurationField", `${numberCell(sel.duration)}${sel.durationUnit ? ` <span class="mono">${esc(sel.durationUnit)}</span>` : ""}`],
+    ["eng.actDurationTypeField", sel.durationType ? `<span class="mono">${esc(sel.durationType)}</span>` : `<span class="tertiary">${esc(t(L, "eng.actNotCarried"))}</span>`],
+    ["eng.actRemainingField", numberCell(sel.remaining)],
+    ["eng.actOriginalField", sel.original == null ? `<span class="tertiary">${esc(t(L, "eng.actNotCarried"))}</span>` : numberCell(sel.original)],
+    ["eng.actPercentField", `${numberCell(sel.percent)}${sel.percentType ? ` <span class="mono tertiary" style="font-size:10px">${esc(sel.percentType)}</span>` : ""}`],
+    ["eng.actLevelingField", sel.leveling ? `<span class="mono">${esc(sel.leveling)}</span>` : `<span class="tertiary">${esc(t(L, "eng.actNotCarried"))}</span>`],
+    ["eng.actResourceField", sel.resource ? `<span class="mono">${esc(sel.resource)}</span>` : `<span class="tertiary">${esc(t(L, "eng.actNotCarried"))}</span>`],
+    ["eng.actCostAccountField", sel.costAccount ? `<span class="mono">${esc(sel.costAccount)}</span>` : `<span class="tertiary">${esc(t(L, "eng.actNotCarried"))}</span>`],
+    ["eng.actShortNameField", sel.shortName ? `<span class="mono">${esc(sel.shortName)}</span>` : `<span class="tertiary">${esc(t(L, "eng.actNotCarried"))}</span>`],
+    ["eng.actRevisionField", sel.revision ? `<span class="mono">${esc(sel.revision)}</span>` : `<span class="tertiary">${esc(t(L, "eng.actNotCarried"))}</span>`],
+  ]) : "";
+  const dateFacts = sel ? facts([
+    ["eng.actActualStartField", cell(sel.actualStart)],
+    ["eng.actActualFinishField", cell(sel.actualFinish)],
+    ["eng.actRemainingStartField", cell(sel.remainingStart)],
+    ["eng.actPlannedFinishField", cell(sel.plannedFinish)],
+    ["eng.actExpectedFinishField", cell(sel.expectedFinish)],
+    ["eng.actSuspendField", cell(sel.suspendDate)],
+    ["eng.actResumeField", cell(sel.resumeDate)],
+  ]) : "";
+  const tabGaps = sel ? `<div class="card__body">
+      ${facts([
+        ["eng.actFloatField", `<span class="tertiary">${esc(t(L, "eng.actNotAnsweredField"))}</span>`],
+        ["eng.actCostField", `<span class="tertiary">${esc(t(L, "eng.actNotAnsweredField"))}</span>`],
+        ["eng.actBaselineFinishField", `<span class="tertiary">${esc(t(L, "eng.actNotAnsweredField"))}</span>`],
+      ])}
+      <div class="context-note" style="margin-top:10px">${icon("info", "icon-sm")}<span>${esc(t(L, "eng.actGapLogic"))}</span></div>
+      <div class="context-note" style="margin-top:6px">${icon("info", "icon-sm")}<span>${esc(t(L, "eng.actGapDates"))}</span></div>
+    </div>` : "";
+
+  const counts = Object.entries((view && view.statusCounts) || {})
+    .map(([status, n]) => `${status} ${fmtNum(L, n)}`).join(" · ");
+  const carriedList = Object.entries((view && view.carried && view.carried.carried) || {})
+    .map(([key, n]) => `${key} ${n}/${((view && view.carried) || {}).of || 0}`).join(" · ");
+  const refusalNote = (refusal) => `<p class="mono tertiary" style="font-size:10px;margin-top:8px">${esc(t(L, "eng.actRefusalNote", {
+    code: refusal && refusal.code ? refusal.code : "—",
+    status: refusal && refusal.status != null ? refusal.status : "—",
+    key: refusal && refusal.messageKey ? refusal.messageKey : "—",
+    retry: refusal ? String(refusal.retryable === true) : "—",
+  }))}</p>`;
+  const refusalCard = (key, cardKey, route) => {
+    const section = sections[key] || {};
+    return `<div class="card" style="margin-top:12px" data-act-${key}>
+      <div class="card__head"><h2 class="card__title">${icon("layers", "icon-sm")}${esc(t(L, cardKey))}</h2>
+        <span class="caps-label">${esc(route)}</span></div>
+      <div class="card__body">
+        ${dataState(L, section, { emptyKey: "eng.actRefusalEmpty", skeleton: 1 })}
+        ${refusalNote(refused[key] || null)}
+      </div>
+    </div>`;
+  };
+
+  /* Logic is a served read on this runtime, so the card prints the edges the route answered for the activity
+     under selection: the other end, the type, the lag as the decimal string that arrived, the edge id, its
+     own revision. Nothing here draws an arrow or infers a dependency the read did not state, and an end the
+     schedule did not answer is named beside the id rather than dropped. The refusal wording is reachable only
+     when the relationship read itself was refused, and then it shows the code the route gave. */
+  const links = (view && view.links) || [];
+  const linkTypes = (view && view.linkTypes) || {};
+  const myLinks = sel ? links.filter((l) => l.predecessor === sel.id || l.successor === sel.id) : [];
+  const linkRow = (l, dir) => {
+    const other = dir === "in" ? l.predecessor : l.successor;
+    const missing = dir === "in" ? l.predMissing : l.succMissing;
+    return `<tr class="act-link" data-act-link="${esc(l.id)}" data-dir="${dir}" data-type="${esc(l.type || "")}"
+      data-end="${esc(other || "")}" data-missing="${missing ? "true" : "false"}">
+      <td class="mono">${esc(t(L, dir === "in" ? "eng.actLinkBefore" : "eng.actLinkAfter"))}</td>
+      <td class="mono">${esc(other || "—")}${missing ? ` <span class="tertiary" style="font-size:10px">${esc(t(L, "eng.actLinkEndAbsent"))}</span>` : ""}</td>
+      <td><span class="badge badge--neutral mono">${esc(l.type || "—")}</span></td>
+      <td class="mono">${l.lag == null ? na : esc(l.lag)}${l.lagUnit ? ` <span class="tertiary" style="font-size:10px">${esc(l.lagUnit)}</span>` : ""}</td>
+      <td class="mono">${esc(l.id)}</td>
+      <td class="num">${esc(l.revision == null ? "—" : l.revision)}</td>
+    </tr>`;
+  };
+  const logicCard = () => {
+    const section = sections.logic || {};
+    const refusal = refused.logic || null;
+    const types = Object.keys(linkTypes).sort().map((k) => `${k} ${fmtNum(L, linkTypes[k])}`).join(" · ");
+    return `<div class="card" style="margin-top:12px" data-act-logic data-act-links="${myLinks.length}"
+        data-act-logic-status="${esc(String(reads.logicStatus == null ? "" : reads.logicStatus))}"
+        data-act-edges="${esc(Object.keys(linkTypes).sort().join(","))}">
+      <div class="card__head"><h2 class="card__title">${icon("network", "icon-sm")}${esc(t(L, "eng.actLogicCard"))}</h2>
+        <span class="caps-label">/p6/relationships${view && view.linkContract ? ` · ${esc(view.linkContract)}` : ""}</span></div>
+      <div class="card__body">
+        ${dataState(L, section, { emptyKey: "eng.actLogicEmpty", skeleton: 1 }) || `<div class="dt-wrap" style="max-height:220px"><table class="dt act-links">
+          <thead><tr><th>${esc(t(L, "eng.actLinkDir"))}</th><th>${esc(t(L, "eng.actLinkEnd"))}</th>
+            <th>${esc(t(L, "eng.actLinkType"))}</th><th>${esc(t(L, "eng.actLinkLag"))}</th>
+            <th>${esc(t(L, "eng.actLinkId"))}</th><th class="num">${esc(t(L, "eng.actRevisionCol"))}</th></tr></thead>
+          <tbody>${sel ? myLinks.map((l) => `${l.successor === sel.id ? linkRow(l, "in") : ""}${l.predecessor === sel.id ? linkRow(l, "out") : ""}`).join("")
+            || `<tr><td colspan="6" class="tertiary">${esc(t(L, "eng.actLogicNoneForActivity", { id: sel.id }))}</td></tr>` : ""}</tbody>
+        </table></div>`}
+        <p class="mono tertiary" style="font-size:10px;margin-top:8px" data-act-logic-census>${esc(t(L, "eng.actLogicCensus", {
+          n: fmtNum(L, reads.links || 0),
+          types: types || "—",
+          lag: fmtNum(L, reads.linksWithLag || 0),
+          noLag: fmtNum(L, reads.linksWithoutLag || 0),
+          dangling: fmtNum(L, reads.linksWithoutActivity || 0),
+        }))}</p>
+        ${refusal ? refusalNote(refusal) : `<p class="mono tertiary" style="font-size:10px;margin-top:6px" data-act-logic-note>${esc(t(L, "eng.actLogicNote", {
+          status: reads.logicStatus == null ? "—" : reads.logicStatus,
+          rows: fmtNum(L, reads.links || 0),
+          shown: fmtNum(L, myLinks.length),
+          activity: sel ? sel.id : "—",
+        }))}</p>`}
+      </div>
+    </div>`;
+  };
+
+  return `<div class="page" style="max-width:none;padding:14px 16px">
+    <div class="page-head">
+      <div><div class="caps-label page-head__eyebrow">${esc(t(L, "eng.tabActivities"))}</div><h1 class="page-head__title">${esc(t(L, "eng.actTitle"))}</h1>
+        <p class="page-head__sub">${esc(t(L, "eng.actBoundSub", { project: view && view.projectId ? view.projectId : "—" }))}</p></div>
+      <div class="page-head__actions"><span class="mono tertiary" style="font-size:10px">${esc(t(L, "eng.actHelpRef"))}</span></div>
+    </div>
+    <div class="row" style="gap:6px;margin:0 0 10px;flex-wrap:wrap">
+      <span class="seg" role="group" aria-label="${esc(t(L, "eng.actViewMode"))}">
+        ${["wbs", "list"].map((m) => `<button class="btn btn--sm act-mode${ui.mode === m ? " is-active" : ""}" type="button" data-action="act-mode" data-mode="${m}" aria-pressed="${ui.mode === m}">${esc(t(L, `eng.actView_${m}`))}</button>`).join("")}
+      </span>
+      <input class="input act-filter" type="search" data-field="actFilter" value="${esc(ui.filter || "")}" placeholder="${esc(t(L, "eng.actFilter"))}" aria-label="${esc(t(L, "eng.actFilter"))}" style="width:180px" />
+      <button class="btn btn--sm" type="button" data-action="source-retry">${icon("redo", "icon-xs")}${esc(t(L, "state.retry"))}</button>
+      <span class="spacer"></span>
+      <span class="badge badge--neutral">${esc(t(L, "eng.actReadOnly"))}</span>
+      <button class="btn btn--sm" type="button" disabled title="${esc(t(L, "eng.actWritesLocked"))}">${icon("plus", "icon-xs")}${esc(t(L, "eng.actInsert"))}</button>
+      <button class="btn btn--sm" type="button" disabled title="${esc(t(L, "eng.actWritesLocked"))}">${icon("edit", "icon-xs")}${esc(t(L, "eng.actSplit"))}</button>
+      <button class="btn btn--sm" type="button" disabled title="${esc(t(L, "eng.actWritesLocked"))}">${icon("trash", "icon-xs")}${esc(t(L, "eng.actDelete"))}</button>
+    </div>
+    <div class="card">
+      <div class="card__head"><h2 class="card__title">${icon("table", "icon-sm")}${esc(t(L, "eng.actSchedule"))}</h2>
+        <span class="caps-label">${[
+          `${fmtNum(L, rows.length)}/${fmtNum(L, reads.activities || 0)}`,
+          view && view.contract ? esc(view.contract) : esc(t(L, "eng.actNoContract")),
+          view && view.projectId ? `${esc(t(L, "eng.actProjectLabel"))} ${esc(view.projectId)}` : "",
+          view && view.revision != null ? `${esc(t(L, "eng.actRevisionField"))} ${esc(String(view.revision))}` : "",
+        ].filter(Boolean).join(" · ")}</span></div>
+      ${dataState(L, sections.activities, { emptyKey: "eng.actScheduleEmpty", skeleton: 5 }) || `<div class="dt-wrap" style="max-height:320px"><table class="dt act-list">
+        <thead><tr><th>${esc(t(L, "eng.actIdField"))}</th><th>${esc(t(L, "common.name"))}</th><th>${esc(t(L, "eng.actWbsColumn"))}</th>
+          <th>${esc(t(L, "eng.actTypeField"))}</th><th>${esc(t(L, "eng.actStatusField"))}</th>
+          <th class="num">${esc(t(L, "eng.actDurationColumn"))}</th><th class="num">${esc(t(L, "eng.actRemainingCol"))}</th>
+          <th class="num">${esc(t(L, "eng.actPercentCol"))}</th><th>${esc(t(L, "eng.actResourceCol"))}</th>
+          <th>${esc(t(L, "eng.actCostAccountCol"))}</th><th>${esc(t(L, "eng.actPlannedFinishCol"))}</th>
+          <th>${esc(t(L, "eng.actActualFinishCol"))}</th><th class="num">${esc(t(L, "eng.actRevisionCol"))}</th></tr></thead>
+        <tbody>${ordered.map((entry) => (entry.row ? rowFor(entry) : headFor(entry))).join("")}</tbody>
+      </table></div>`}
+      ${!nodes.length && rows.length ? dataState(L, sections.wbs, { emptyKey: "eng.actNodesEmpty", compact: true }) : ""}
+    </div>
+    ${sel ? `<div class="card" style="margin-top:12px" data-act-panel data-act-id="${esc(sel.id)}" data-status="${esc(sel.status || "")}" data-wbs="${esc(sel.wbsId || "")}"
+        data-duration="${sel.duration == null ? "" : esc(sel.duration)}" data-percent="${sel.percent == null ? "" : esc(sel.percent)}"
+        data-resource="${esc(sel.resource || "")}" data-revision="${esc(sel.revision || "")}">
+      <div class="card__head"><h2 class="card__title">${icon("file", "icon-sm")}${esc(sel.name == null ? sel.id : sel.name)}</h2>
+        <span class="mono tertiary" style="font-size:10px">${esc(sel.id)}</span></div>
+      <div class="tabs act-tabs" role="tablist">${[["status", "eng.actTabStatus"], ["dates", "eng.actTabDates"], ["gaps", "eng.actTabGaps"]]
+        .map(([key, label]) => `<button type="button" role="tab" class="act-tab" data-action="act-tab" data-tab="${key}" aria-selected="${ui.tab === key}">${esc(t(L, label))}</button>`).join("")}</div>
+      <div class="card__body">${ui.tab === "dates" ? `${dateFacts}<div class="context-note" style="margin-top:10px">${icon("info", "icon-sm")}<span>${esc(t(L, "eng.actNoPlannedStart"))}</span></div>`
+        : ui.tab === "gaps" ? tabGaps : tabStatus}</div>
+    </div>` : ""}
+    ${logicCard()}
+    ${refusalCard("layout", "eng.actLayoutCard", "/p6/layouts")}
+    <div class="context-note" style="margin-top:12px" data-act-provenance>
+      ${icon("info", "icon-sm")}<span>${esc(t(L, "eng.actReadsNote", {
+        activities: fmtNum(L, reads.activities || 0),
+        wbs: fmtNum(L, reads.wbs || 0),
+        logic: reads.logicStatus == null ? "—" : reads.logicStatus,
+        layout: reads.layoutStatus == null ? "—" : reads.layoutStatus,
+      }))}${reads.activitiesWithoutWbsNode ? ` · ${esc(t(L, "eng.actOutsideNodes", { n: fmtNum(L, reads.activitiesWithoutWbsNode) }))}` : ""}${strays ? ` · ${esc(t(L, "eng.actStrayNote", { n: fmtNum(L, strays) }))}` : ""}</span>
+      ${counts ? `<span class="mono tertiary" style="font-size:10px">${esc(t(L, "eng.actCounts", { list: counts }))}</span>` : ""}
+      ${carriedList ? `<span class="mono tertiary" style="font-size:10px">${esc(t(L, "eng.actCarriedNote", { list: carriedList }))}</span>` : ""}
+    </div>
+    <div class="context-note" style="margin-top:8px" data-act-open>
+      ${icon("alert", "icon-sm")}<span>${esc(t(L, "eng.actGapUsage"))}</span>
+    </div>
   </div>`;
 }
 

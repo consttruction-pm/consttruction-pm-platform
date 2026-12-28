@@ -189,37 +189,61 @@ def _nobaseline_bundle():
 # --------------------------------------------------------------------------- contracts
 
 
-def test_the_three_coaching_tools_are_reads_over_the_coaching_domain() -> None:
-    """The classification is a decision, so it is asserted as one.
+#: The two tools that end in ``session_store.append`` are writes; only the read is a read.
+JOURNAL_WRITES = ("coaching.session_start", "coaching.progress_record")
 
-    ``action="create"`` would route the journal append through a human-approval proposal and turn
-    "start a training session" into "propose a training session". These tools change no engineering
-    row, which is why they carry the same permission as ``compliance.run_checks``.
+
+def test_the_coaching_domain_splits_on_whether_a_row_is_written() -> None:
+    """The classification is a decision, so it is asserted as one - against the row, not the intent.
+
+    ``session_start`` and ``progress_record`` each reach ``session_store.append``
+    (``ai_action_coaching_tools.py``), and ``session_read`` selects without writing. What the code
+    persists decides the class, not how light a training session feels: an append is durable state,
+    so it is proposed and approved while the read stays one-turn.
+
+    The permission stays ``project.read`` for all three because that is the grant the coaching store
+    itself checks. The bound on a reader appending rows is the approval step, which is what §6 of the
+    platform rules makes mandatory for a mutation rather than a stricter grant than the served
+    surface asks for.
     """
 
     conn = sqlite3.connect(":memory:")
     by_name, _ = _tools(conn)
     assert set(by_name) == set(COACHING_TOOL_NAMES)
     for tool in by_name.values():
-        assert tool.action == "read"
         assert tool.resource_domain == "coaching"
-        assert tool.requires_human_approval is False
         assert tool.input_schema["additionalProperties"] is False
         assert canonical_permission_for(tool.tool_name) == "project.read"
+        if tool.tool_name in JOURNAL_WRITES:
+            assert tool.action == "create"
+            assert tool.requires_human_approval is True
+        else:
+            assert tool.action == "read"
+            assert tool.requires_human_approval is False
         tool.validate()
 
 
-def test_the_gateway_registers_all_three_as_host_discoverable_reads() -> None:
+def test_the_gateway_registers_the_journal_writes_as_writes() -> None:
     conn = sqlite3.connect(":memory:")
     by_name, _ = _tools(conn)
     for tool in by_name.values():
         contract = register_tools_as_capabilities(CapabilityRegistry(), (tool,))[0]
         assert contract.capability_id == tool.tool_name
-        assert contract.side_effect == "none"
-        assert contract.approval_mode == "none"
-        assert contract.revision_required is False
         assert contract.permission == "project.read"
-        assert contract.service_binding == f"ai_action_runtime.read:{tool.tool_name}"
+        if tool.tool_name in JOURNAL_WRITES:
+            assert contract.side_effect == "write"
+            assert contract.approval_mode == "human"
+            assert contract.revision_required is True
+            assert contract.service_binding == f"ai_action_runtime.propose:{tool.tool_name}"
+            # A write is never advertised as replay-safe on a transport that mints a fresh key per
+            # call (``mcp_server.py``: ``idempotency_key = f"mcp-" + uuid4().hex``).
+            assert contract.idempotent is False
+        else:
+            assert contract.side_effect == "none"
+            assert contract.approval_mode == "none"
+            assert contract.revision_required is False
+            assert contract.service_binding == f"ai_action_runtime.read:{tool.tool_name}"
+            assert contract.idempotent is True
 
 
 def test_the_progress_tool_cannot_append_a_second_start() -> None:
@@ -1323,6 +1347,9 @@ def _assistant(tmp_path, tool_names):
     revision = str(
         runtime.store.get_for_tenant(PREVIEW_TENANT_ID, PREVIEW_PROJECT_ID).revision
     )
+    # Same rule as the compliance fixture: the grant operation is the verb the tool declares, so
+    # journal-appending coaching tools are authorised as the writes they are.
+    actions = {tool.tool_name: tool.action for tool in runtime.ai_action_tools}
     grants = tuple(
         AIActionPermissionGrant(
             subject_id="admin-1",
@@ -1330,7 +1357,7 @@ def _assistant(tmp_path, tool_names):
             project_id=PREVIEW_PROJECT_ID,
             project_revision_id=revision,
             resource_domain=name.split(".")[0],
-            operation="read",
+            operation=actions[name],
             tool_name=name,
         )
         for name in tool_names
@@ -1353,15 +1380,32 @@ def _assistant(tmp_path, tool_names):
     )
     from construction_pm.ai_assistant_orchestration import AIAssistantTurnOrchestrator
 
-    return runtime, AIAssistantTurnOrchestrator(action_runtime=action_runtime), context
+    return (
+        runtime,
+        AIAssistantTurnOrchestrator(action_runtime=action_runtime),
+        context,
+        action_runtime,
+    )
 
 
-def _ask(orchestrator, context, tool_name: str, payload: dict | None = None):
+def _ask(action_runtime, orchestrator, context, tool_name: str, payload: dict | None = None):
+    """Drive one turn to its answer, approving it when the tool's contract asks a human.
+
+    A tool that records something - a coaching journal version, a checker run - comes back as
+    ``action_proposal`` rather than ``answer``, so the fixture has to decide and execute it. Reading
+    the kind instead of assuming it keeps the helper correct on both sides of a reclassification.
+    """
     message = f"/{tool_name} " + json.dumps(payload or {})
     turn = orchestrator.turn(context, user_message=message, language="en")
-    assert turn.kind == "answer", turn
-    assert turn.proposal is not None, turn
-    return dict(turn.proposal.result or {})
+    if turn.kind == "answer":
+        assert turn.proposal is not None, turn
+        return dict(turn.proposal.result or {})
+    assert turn.kind == "action_proposal", turn
+    proposal_id = turn.proposal.proposal.proposal_id
+    assert action_runtime.decide(context, proposal_id, approved=True).status == "approved"
+    executed = action_runtime.execute(context, proposal_id)
+    assert executed.status == "executed", executed
+    return dict(executed.result or {})
 
 
 def _close(runtime) -> None:
@@ -1405,13 +1449,14 @@ def test_the_connector_qoder_launches_discovers_all_three(tmp_path, monkeypatch)
 
 
 def test_an_assistant_turn_opens_a_session_and_records_a_lesson(tmp_path) -> None:
-    runtime, orchestrator, context = _assistant(tmp_path, COACHING_TOOL_NAMES)
+    runtime, orchestrator, context, action_runtime = _assistant(tmp_path, COACHING_TOOL_NAMES)
     try:
-        started = _ask(orchestrator, context, "coaching.session_start",
+        started = _ask(action_runtime, orchestrator, context, "coaching.session_start",
                        {"skill_level": "foundation"})
         assert started["started"] is True
         assert started["session"]["plan"] == list(FOUNDATION_LESSONS)
         progressed = _ask(
+            action_runtime,
             orchestrator,
             context,
             "coaching.progress_record",
@@ -1419,7 +1464,7 @@ def test_an_assistant_turn_opens_a_session_and_records_a_lesson(tmp_path) -> Non
              "lesson_id": FOUNDATION_LESSONS[0]},
         )
         assert progressed["version_after"] == 2
-        read = _ask(orchestrator, context, "coaching.session_read",
+        read = _ask(action_runtime, orchestrator, context, "coaching.session_read",
                     {"session_id": started["session_id"]})
         assert read["sessions"][0]["completed_lessons"] == [FOUNDATION_LESSONS[0]]
         # The assistant's journal lives on the preview connection it was handed, which is the
@@ -1427,6 +1472,67 @@ def test_an_assistant_turn_opens_a_session_and_records_a_lesson(tmp_path) -> Non
         assert SQLiteCoachingSessionStore(runtime.connection).current_version(
             tenant_id=PREVIEW_TENANT_ID, session_id=started["session_id"]
         ) == 2
+    finally:
+        _close(runtime)
+
+
+def test_a_coaching_write_is_gated_by_approval_and_records_one_row(tmp_path) -> None:
+    """§2.D: the journal row is what makes these writes, and the approval is what bounds them.
+
+    Three things are proved on the durable store rather than in a docstring: creating the proposal
+    changes no row, declining it changes no row, and only an approved execution appends exactly one
+    journal version. Under the old ``read`` classification this turn answered in one step and wrote
+    the row with no decision recorded by a human at all.
+    """
+
+    runtime, orchestrator, context, action_runtime = _assistant(tmp_path, COACHING_TOOL_NAMES)
+
+    def rows() -> int:
+        return int(
+            runtime.connection.execute(
+                "SELECT count(*) FROM ai_coaching_session_records"
+            ).fetchone()[0]
+        )
+
+    try:
+        before = rows()
+        turn = orchestrator.turn(
+            context,
+            user_message="/coaching.session_start "
+            + json.dumps({"skill_level": "foundation", "session_id": "cs-gated"}),
+            language="en",
+        )
+        assert turn.kind == "action_proposal", turn
+        proposal_id = turn.proposal.proposal.proposal_id
+        assert rows() == before, "a proposal alone must not append"
+
+        declined = action_runtime.decide(context, proposal_id, approved=False)
+        assert declined.status == "rejected"
+        assert rows() == before, "a declined proposal must not append"
+
+        with pytest.raises(AIActionRuntimeError) as refused:
+            action_runtime.execute(context, proposal_id)
+        assert "AI_ACTION" in str(refused.value) or "NOT_APPROVED" in str(refused.value)
+        assert rows() == before, "an unapproved proposal cannot be executed"
+
+        second = orchestrator.turn(
+            context,
+            user_message="/coaching.session_start "
+            + json.dumps({"skill_level": "foundation", "session_id": "cs-gated-2"}),
+            language="en",
+        )
+        approved_id = second.proposal.proposal.proposal_id
+        assert action_runtime.decide(context, approved_id, approved=True).status == "approved"
+        executed = action_runtime.execute(context, approved_id)
+        assert executed.status == "executed", executed
+        assert rows() == before + 1, "one approved start appends exactly one journal version"
+
+        # §2.A at the layer that actually guards a replay: a second execution of the same approved
+        # proposal is refused by the proposal state machine, so the row does not double.
+        with pytest.raises(AIActionRuntimeError) as replayed:
+            action_runtime.execute(context, approved_id)
+        assert str(replayed.value) == "AI_ACTION_PROPOSAL_NOT_APPROVED"
+        assert rows() == before + 1
     finally:
         _close(runtime)
 

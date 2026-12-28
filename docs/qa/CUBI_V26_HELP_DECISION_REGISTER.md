@@ -3781,6 +3781,234 @@ paragraphs and 0 glued, this row's own heading separated by the blank above it, 
 only row heading still glued at 675 (1 of 69), which is
 the sheltered one.
 
+**Landing.** Squash-merged into `main` as **ac69e21497** (PR **#2888**, head `dee6b879a2`), single
+parent `38e7549242` = main's tip at merge time, `5 files changed, 312 insertions(+), 9
+deletions(-)`, booked numstat per path +98/-0 CUBI_V26_HELP_DECISION_REGISTER.md, +2/-1 README.md,
++31/-0 register-decision-numbers.exceptions, +94/-7 register-decision-numbers.mjs, +87/-1
+test_register_decision_numbers.py. No recorded quota exception was needed for this row: the legs
+green on the head were `test (3.11)` 06:56:05, `test (3.12)` 06:46:51, `test (3.13)` 06:46:11,
+`typecheck (apps/client-sync)` 06:32:52, `typecheck (apps/desktop)` 06:32:55, `typecheck
+(apps/mobile)` 06:33:09, `typecheck (apps/web)` 06:33:52, and the deployment status `Vercel –
+cubi-web-preview` success at `06:33:18`. Main moved under the branch once, by another line: #2886
+landed as `38e7549242` with 7 paths at `06:38:52`, after all eight of this head's check runs had
+started (`06:32:24`-`06:33:19`) and after 5 of them had completed, while GitHub left the PR merge
+ref at `7eb15cb10e`, whose first parent is `371ce8b8d2` - the commit this branch was cut from - so
+the green rollup scored a tree that is not the tree that landed. That gap was measured rather than
+argued: this branch's merge-base with the landing parent is exactly `371ce8b8d2`; four of the five
+paths this PR owns are byte-identical between the head and the landing - register, gate, exceptions
+list, tests - so for the file this row polices what CI tested is what landed; and the fifth, the
+tool README, is the one path both lines edited, landing as +2/-1 against the landing parent, its 2
+added lines present and its 1 dropped line absent. The landing proof is 64 named checks, all pass,
+8 of them planted mutations that each break their own claim: single parent, the five-path file set,
+the numstat above, blob identity per unmoved path, the register grown by 98 lines with 0
+pre-existing lines lost, rows D-613/D-738/D-739/D-731 byte-identical, the rules section untouched,
+every booked phrase of the row re-measurable, the exceptions file naming exactly one row, eleven
+legs in the test file, and `CR=0` in all five stored blobs. The three gates ran again against main
+at the landing: fence `audited 1045 files, 0 findings, 3 claims, 0 refusing, fence exit 0`, `11
+passed in 19.27s, pytest exit 0`, register gate `register 69 row headings, 69 distinct, max D-740,
+0 duplicated, 0 malformed, 107 lead-in paragraphs, 0 glued, 68/69 headings separated, 1 flush (1
+sheltered, 0 stale), dividers at 3784 / base 38e7549242: 68 headings, 0 lost here / 7 claims, 0
+refusing, gate exit 0`. Unlike #2885's follow-up, this landing needed no separator repair: D-740
+went in with its blank line above, which is the shape the new claim refuses without, and the gate
+re-run against the landing prints no `FLUSH HEADING` at all - the one sheltered entry (`D-613, line
+675`) is not counted as a finding. Branch `line4/row104-register-heading-separation-2026-12-28`
+deleted remote and local, and this booking leaves the register at 3,833 CRLF lines with 0
+bare LF, row D-740 spanning 3686..3821 (this paragraph at
+3784..3820), the divider at 3822 with its blank kept above, widest body
+line 99, 69 headings / 69 distinct / max D-740, 108 lead-in
+paragraphs and 0 glued, and the only row heading still glued at 675
+(1 of 69).
+
+### D-741 — HS-035: a green rollup can certify a tree that never landed, and the ref that proves it
+is deleted by the merge
+
+A `pull_request` job scores GitHub's merge ref - the head merged onto the base the PR names - while
+a squash-merge lands the head onto whatever `main` is when the button is pressed. Those two bases
+agree only while nobody else lands in between, and this line's three landings today fall on both
+sides of it: two scored a base `main` had already left behind, one scored the base that landed.
+
+**Why this row exists.** Two of this line's three landings today were cut from a main that had
+moved by the time the button was pressed: #2884's cut is `f8b044d772` and its landing parent
+`1b8ba9c892`, #2888's `371ce8b8d2` and `38e7549242`. For #2888 the clock, not the
+argument, is the evidence: all 8 of its legs started between `06:32:24` and
+`06:33:19` while #2886 joined main at `06:38:52`, after 5 of
+them had completed and three had not, and GitHub left the merge ref at `7eb15cb10e`,
+whose first parent is `371ce8b8d2` - the commit this branch was cut from - so the green rollup
+scored a tree that is not the tree that landed. #2890 is the opposite case: its head was committed
+at `07:25:28` and its legs started at `07:30:09`, after #2889 landed at
+`07:03:19`, so the ref CI scored had `ef4d11c9b7` as its first parent and the rollup did
+describe the landing. Nothing in this repository closes the gap on its own: measured at
+`843c636bec`, 0 of the 10 workflow files name `refs/pull`, `merge-ref` or `CUBI_DECISION_BASE`,
+and the only `CUBI_DECISION_BASE` read in the tree is the gate's own
+`register-decision-numbers.mjs:291`.
+A read no workflow ever sets: run in this full clone without `--base`, the gate prints
+NOT RE-MEASURED: decision-row-lost-from-base
+and still exits 0 - a printed gap rather than a refusal, which is the shape this row
+refuses to inherit. The ref cannot be inspected afterwards either: `refs/pull/2884/merge`,
+`refs/pull/2888/merge` and
+`refs/pull/2890/merge` all read `gone` from the remote once their squashes landed, while
+`refs/pull/<n>/head` still resolves for each.
+
+**What Help says (rule 3: named silence, then the inference).** Silent, measured over
+`docs/reference/help/engineering-v26/pages.txt` at `843c636bec` - 43,090 records, 2,904,274
+bytes in the blob with 0 CR: 0 hits for `pull request`, `Pull Request`, `CI `, `continuous
+integration`, `branch protection`, `status check`, `required check`, `squash`, `merge ref` and
+`refs/pull`. The only near-miss is `rollup`: 7 hits, at lines
+1247, 1274, 6993, 9376, 22608, 22643, 23408.
+Every one of them is the product's own cross-project cost and duration roll-up, not a verdict about
+a hosted check. Help governs what the application does; which tree a green
+rollup vouches for is governed by rule 4 and by the owner's standing instruction of 2026-12-22 to
+decide such matters without returning them, so the inference is stated here and the work continues.
+
+**The decision.** Land nothing before its merge ref has been read, and refuse rather than downgrade
+an unavailable ref to a warning. `docs/qa/tools/v26-help-parity-audit/pr-merge-ref-drift.mjs`
+answers one question from local git objects - `--landed --head --base --merge-ref --check` - and
+carries five claims, each one a thing that can be wrong with a landing:
+`landing-is-squash`, `merge-ref-parent`, `owned-path-blob-identity`,
+`shared-path-line-survival` and `base-is-ancestor`.
+`--base` is the commit the branch was cut from, which the tool verifies with
+`merge-base --is-ancestor`; `pull_request.base.sha` is not it and the difference is not cosmetic -
+asking #2890 against its declared base `ef4d11c9b7` turns 1 owned path into
+16 and turns `SAFE` into `REFUSED`. Three verdicts: `SAFE` when the scored
+base is the landing parent, `EXPLAINED` when the base moved and every owned path is still
+accounted for - by blob identity, or for a shared path by every added line surviving and every
+dropped line being gone, after a local `merge-tree` rebuild of what CI should have scored - and
+`REFUSED` otherwise. An unreadable or absent merge ref refuses, because `NOT RE-MEASURED` with exit
+0 is the shape that lets an unchecked landing through, and this row exists because that shape was
+already standing in the register's own gate.
+
+**Measured with the instrument on the three landings.** #2884: `EXPLAINED` - its merge ref is
+gone from the remote, so the comparison runs against a rebuild:
+`commit-tree 3ce4771109 over parents (f8b044d772, 1336c3b1ca)`.
+Against it the scored base `f8b044d772` is not the landing parent `1b8ba9c892`,
+9 paths moved underneath, 0 owned paths differ between the scored tree and the
+landing, and all 6 of 6 are blob-identical head..landing. #2888: `EXPLAINED` -
+1 of 5 owned paths scored differently from what landed, and it is the
+shared one, `docs/qa/tools/v26-help-parity-audit/README.md`:
+`added 2/2 present, dropped 1/1 absent`: every added line survived
+and every dropped line is gone, which is why this is `EXPLAINED` rather than a refusal, with the
+rebuild `d1a3406a03` matching every owned path against the landing.
+#2890: `SAFE` - its ref was read while the PR was open, as `1cddfab835`, and its parents are
+`ef4d11c9b7` and `1124a83091`, and the landing `843c636bec` is
+`1 file changed, 38 insertions(+)`.
+
+**The instrument's own shape.** `pr-merge-ref-drift.mjs` is 14,682 bytes and 300
+records in the checkout, `tests/test_pr_merge_ref_drift.py` 10,328 bytes and 209
+records; both are all-CRLF, 0 bare LF in the tool and 0 in the test file, and
+the audit README takes +6/-2 for the row and paragraph that document them. The nine
+legs build real git objects in a `git init` under `tmp_path` - a `commit-tree` landing, a
+hand-resolved combination, a merge commit passed off as a squash - a mocked repository would only
+assert the mock, and they skip when `node` is absent.
+
+**Controls that bite.** Of the nine legs, six drive a refusal and five
+of those name the claim they expect to bite, which the tool prints in its `refused:` line - so a
+claim that stops being able to fail fails the leg. The plant that keeps this honest is the fifth
+leg, a combination git cannot build: `git merge-tree --write-tree` exits 1 there while still
+printing the tree oid, so a version of this tool that read stdout and ignored status would have
+certified a resolution nobody scored.
+The fence is unmoved by all of it - 1,046 files audited, 0 findings,
+before exceptions: 1 findings, 1 suppressed by lf-needle-audit.exceptions.
+
+**Gates on this tree.** The register gate ran against the booked file and re-ran identically:
+register 70 row headings, 70 distinct, max D-741, 0 duplicated, 0 malformed,
+117 lead-in paragraphs, 0 glued, 69/70 headings separated, 1 flush (1 sheltered, 0 stale),
+dividers at 3939
+base `843c636bec`: 69 headings, 0 lost here / 7 claims, 0 refusing / `gate exit 0`.
+The control suite: `control 7 plants, 0 not biting; the unmutated copy refuses 0 ways`,
+`control exit 0`; the two pytest files together: `20 passed in 117.20s`, `pytest exit 0`.
+The register stands at 3,950 CRLF records with 3,949 terminators and 0 bare LF,
+70 row headings / 70 distinct / max D-741, 117 lead-in paragraphs
+with 0 glued, the divider at 3939 with its blank
+above, row D-741 spanning 3822..3938, widest line inside the row 99, 880 lines over
+99 columns - the same count as at main, so this row adds none - and the only glued row heading
+still the sheltered foreign one at 675 (1 of 70).
+
+**What does not move.** No workflow file, no product code, no app source: this row's PR is two new
+files under the audit directory and `tests/`, one README table row, and these 117
+register lines. The gate and the fence keep their own census and neither exceptions list is
+touched - the new legs add no finding that needs sheltering. Nothing here re-scores a parity row:
+HS-035 is about how this repository lands commits, and no matrix cell reads it.
+
+**What this row does not claim.** That CI now polices landings. It cannot: the merge ref is deleted
+by the platform the moment the PR lands, so a post-merge job has no subject, and the legs CI does
+run prove the claims bite rather than that any landing was checked. Nor does `EXPLAINED` mean CI
+tested the landed tree - on #2888 it did not - only that the content is accounted for line by
+line. Re-running the legs against the landed tree stays the caller's evidence, and the recorded
+`Vercel – *` deployment quota condition is untouched by any of this.
+
+**Landing.** Squash-merged into `main` as **fe23e4fff4** (PR **#2892**, head `aa9580e3e3`) at
+`2026-12-28T10:12:54Z`, single parent `2a4ebced63` = main's tip at merge time, `4 files changed,
+632 insertions(+), 2 deletions(-)`, booked numstat per path +117/-0 register, +6/-2 README.md,
++300/-0 pr-merge-ref-drift.mjs, +209/-0 test_pr_merge_ref_drift.py. All but the audit README are
+blob-identical head..landing; that fourth path is the one `#2891` also edited, with +39/-0 across
+the `11` paths it moved. Green on the head: `test (3.11)` done 09:59:42, `test (3.12)` 09:59:51,
+`test (3.13)` 09:59:32, four typechecks done between 09:46:09 and 09:47:17, status `Vercel –
+cubi-web-preview` success; the only red statuses were the two recorded non-required deployment legs
+`Vercel – consttruction-pm-platform-public` and `Vercel – consttruction-pm-platform-web`, both
+`Deployment failed.` - the condition the standing auto-land grant names, with no required leg red.
+
+**The row's premise fired on its own landing.** `#2891` became main as `2a4ebced63` at 09:58:41Z,
+while this PR's rollup was still running: all three Python legs completed after it, 09:59:32,
+09:59:42 and 09:59:51. `refs/pull/2892/merge`, read while the PR was open and fetched again once
+main had moved, is `eec05fa9c5` both times, with parents `843c636bec` and `aa9580e3e3` and tree
+`3ec60fbf29` - the head's tree, not a combination of it with the new main. The platform did not
+rebuild the ref, so the rollup that authorised this merge scored a tree that had nothing to do with
+what landed, which is D-741's claim measured on the PR that states it. The landed tree `f0c3c55dce`
+is exactly what `git merge-tree --write-tree 2a4ebced63 aa9580e3e3` writes with exit 0, so the
+content is accounted for even though the scored tree was never the landed one.
+
+**The instrument refused, and the refusal was its own.** Run against that landing, the first
+version printed `refused: shared-path-line-survival, owned-path-blob-identity` and `5 claims, 2
+refusing, REFUSED`, exit 1, over a per-path line that read `added 6/6 present, dropped 1/2 absent`
+for the audit README. One edited line caused both refusals: `rather than quietly narrowing
+coverage.` is absent as a line of the landed README and opens landed line 43 as its first 39
+characters of 116, because this branch re-wrapped its own paragraph - and a test built on
+`String.includes()` reads that as a line the branch failed to delete, which then makes the shared
+blob look unexplained, so the second claim falls with the first. Whole-line accounting on the
+landed blob says otherwise: `6 of 6` added lines present, `0 of 2` dropped lines present, `34 of
+34` of `#2891`'s lines present. The proof run carries both readings, at `76 named checks and 14
+planted mutations, 0 fails`.
+
+**Repaired in this booking.** The shared-path test now builds a set of whole landed lines and asks
+each added and dropped line against that set, and prints how many survive only inside a longer
+line. Three legs cover it: the rewrap, which must pass; a dropped line that really does come back,
+which must refuse; and an added line that lives only inside somebody else's sentence, which must
+refuse. The test file now carries `12` legs. `pr-merge-ref-drift.mjs` stands at 16,037 bytes and
+320 records in the checkout, 15,717 in the blob and `test_pr_merge_ref_drift.py` at 15,177 bytes
+and 288 records in the checkout, 14,889 in the blob; against `fe23e4fff4` those two move +27/-7 and
++80/-1, plus +5/-2 in the audit README for the leg count and this paragraph. With the twelve legs
+run against the tool as it landed, `2` of the three new ones fail (`2 failed, 10 passed`, the
+rewrap and the inside-only plants) while the third passed before the repair because it always
+should. Dogfooded: the repaired instrument, run unchanged against `fe23e4fff4`, prints `combined
+docs/qa/tools/v26-help-parity-audit/README.md: added 6/6 present, dropped 2/2 absent (1 dropped, 0
+added present only inside a longer landed line)` and `5 claims, 0 refusing, EXPLAINED`, exit 0.
+
+**Gates, and the pair that needed naming.** The row above books `20 passed in 117.20s` for the two
+pytest files. Named, that pair is `tests/test_pr_merge_ref_drift.py` with `9` legs at the landing
+and `tests/test_register_decision_numbers.py` with `11`, and a fresh worktree at `fe23e4fff4` gives
+`20 passed in 220.41s (0:03:40)` with exit 0 - so the booked count is the pair's own and not a leg
+out, and only the wall time moves with the machine. With this repair the same pair gives `23 passed
+in 184.33s (0:03:04)`. The fence: `before exceptions: 1 findings, 1 suppressed by
+lf-needle-audit.exceptions`, `3 claims, 0 refusing`, `fence exit 0` - this booking shelters no new
+needle and excepts no new finding. The register gate ran against the booked file and re-ran
+identically: `register 70 row headings, 70 distinct, max D-741, 0 duplicated, 0 malformed, 123
+lead-in paragraphs, 0 glued, 69/70 headings separated, 1 flush (1 sheltered, 0 stale), dividers at
+4012 / base 843c636bec: 69 headings, 0 lost here / 7 claims, 0 refusing, gate exit 0`, and the
+control suite still `control 7 plants, 0 not biting; the unmutated copy refuses 0 ways`, control
+exit 0.
+
+**What this booking leaves.** The register at 4,023 CRLF records with 4,022 terminators and 0 bare
+LF, row D-741 spanning 3822..4011 with these paragraphs at 3939..4010, the divider at 4012 with its
+blank above, 70 headings / 70 distinct / max D-741, 123 lead-in paragraphs with 0 glued, the only
+glued row heading still the sheltered foreign one at 675 (1 of 70), and 880 lines over 99 columns -
+880 at the landing, so this booking adds none - with the widest line inside the row 99.
+`line4/row105-merge-ref-drift-2026-12-28` is gone remote and local, and the squash deleted the
+platform's `refs/pull/2892/merge`: only `.../head` survives there, so the local copy of the merge
+ref is kept on purpose as the one object that shows what CI scored. For the next row that ordering
+is the lesson - the merge ref has to be fetched before the button, not after. Rule 4 applies to
+this booking: its own landing is not booked separately, and the fence's no-flag exit-0 seam stays
+on the record-only list.
+
 ---
 
 ## Rules this register keeps for every future unit

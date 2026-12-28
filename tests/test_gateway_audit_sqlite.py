@@ -286,6 +286,61 @@ class TestRecording:
         events = _read(sink, "form_list", limit=2)
         assert [event["metadata"]["index"] for event in events] == [0, 1]
 
+    def test_events_written_inside_one_clock_tick_come_back_in_the_order_they_were_written(
+        self, sink
+    ):
+        """The tie-break is insertion order, not the random id.
+
+        :meth:`record` stamps ``happened_at`` from a wall clock coarse enough that a journal's
+        ``invocation_started``/``invocation_succeeded``/``invocation_replayed`` trio can share one
+        timestamp, and ``audit_id`` carries a :func:`uuid.uuid4` hex. Ordering a tie by that id made
+        "oldest first" a coin flip that CPython's clock resolution decided: on 3.11 the trio above came
+        back with the replay first, on 3.13 in order. Written ties are planted here so the leg fails on
+        every interpreter if the tie-break ever goes back to ``audit_id``.
+        """
+
+        moments = datetime.now(timezone.utc).isoformat()
+        for audit_id, event_type in (
+            ("gateway-audit-zzz", "invocation_started"),
+            ("gateway-audit-aaa", "invocation_succeeded"),
+            ("gateway-audit-mmm", "invocation_replayed"),
+        ):
+            sink.connection.execute(
+                f"""
+                INSERT INTO {AUDIT_TABLE}
+                    (audit_id,happened_at,tenant_id,organization_id,workspace_id,project_id,
+                     object_id,revision_id,subject_id,capability_id,version,event_type,metadata_json)
+                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
+                """,
+                (
+                    audit_id,
+                    moments,
+                    "tenant-1",
+                    None,
+                    None,
+                    "project-1",
+                    None,
+                    "3",
+                    "user-1",
+                    "form_tied",
+                    "1.0",
+                    event_type,
+                    "{}",
+                ),
+            )
+        sink.connection.commit()
+        assert [event["event_type"] for event in _read(sink, "form_tied")] == [
+            "invocation_started",
+            "invocation_succeeded",
+            "invocation_replayed",
+        ]
+        # A limit cuts from the oldest end of a tie too, which is what makes the trio's first two
+        # rows readable without the third.
+        assert [event["event_type"] for event in _read(sink, "form_tied", limit=2)] == [
+            "invocation_started",
+            "invocation_succeeded",
+        ]
+
 
 class TestRefusals:
     def test_unauthenticated_principal_is_refused(self, sink):

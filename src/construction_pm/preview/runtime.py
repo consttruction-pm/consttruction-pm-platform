@@ -85,6 +85,9 @@ from construction_pm.knowledge.runtime import compose_knowledge_services
 from construction_pm.knowledge.sqlite_store import SqliteKnowledgeStore
 from construction_pm.ai_action_report_intelligence_tools import ReportToolDependencies
 from construction_pm.ai_action_project_plan_tools import build_project_plan_create_tool
+# The issue register's family needs the holder (composed after the tool tuple) and the dependency
+# bag, both of which live in the family module rather than in the registry's import surface.
+from construction_pm.ai_action_issue_tools import IssueApiHolder, IssueToolDependencies
 from construction_pm.ai_action_schedule_tools import ScheduleCompareDependencies
 from construction_pm.ai_action_boundary import AIActionApprovalPolicy
 from construction_pm.ai_action_runtime import (
@@ -2637,6 +2640,11 @@ def open_preview_runtime(
         tracking_resource_repository=repositories.resources,
         general_settings=general_settings_policy,
     )
+    # Late-bound so the assistant's issue tools can be composed with the rest of the tool tuple and
+    # still be served by the single ``P6IssueAPI`` instance built after this block. Declared outside
+    # the assistant gate because that instance is composed outside it: the register exists whether or
+    # not AI actions are switched on, and the holder only becomes live when a tool family adopts it.
+    ai_issue_api_holder = IssueApiHolder()
     if ai_actions_enabled:
         action_store = SQLiteAIActionRuntimeStore(connection)
         idempotency_store = SQLiteAIActionExecutionIdempotencyStore(connection)
@@ -2955,6 +2963,15 @@ def open_preview_runtime(
                     # The same Comparisons service the window below is mounted on, so an answered
                     # difference is one the browser can reopen from the run register.
                     schedule_compare=ai_schedule_compare_dependencies,
+                    # Seven tools over the issue register composed below at line 2976. The holder is
+                    # late-bound for the same reason the scheduling-job holder is: the assistant's
+                    # tool tuple is built before the repositories are handed to P6IssueAPI, and a
+                    # second P6IssueAPI here would be a second engine over repositories.issues.
+                    issues=IssueToolDependencies(
+                        issue_api=ai_issue_api_holder,
+                        authorization_policy=policy,
+                        clock=lambda: datetime.now(timezone.utc),
+                    ),
                 ),
                 project_plan_tool,
             ),
@@ -2980,6 +2997,10 @@ def open_preview_runtime(
         tracking_layout_store=repositories.issue_tracking_layouts,
         user_directory=repositories.user_directory,
     )
+    # Hand the same object to the assistant's issue tools. ``adopt`` refuses a second different
+    # authority, so the register the browser dialog writes through and the register the tools write
+    # through cannot drift apart within one process.
+    ai_issue_api_holder.adopt(issue_api)
 
     def _threshold_issue_writer(issue, *, context, occurred_at):
         issue_api.create(issue, auth_context=context, occurred_at=occurred_at)

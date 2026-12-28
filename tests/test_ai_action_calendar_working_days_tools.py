@@ -25,7 +25,10 @@ from construction_pm.calendar_master_repository import (
     CalendarMaster,
     SQLiteCalendarMasterRepository,
 )
-from construction_pm.p6_calendar_api import P6CalendarAPI
+from construction_pm.p6_calendar_api import (
+    P6_CALENDAR_DEFINITION_VERSION,
+    P6CalendarAPI,
+)
 
 
 TENANT_ID = "tenant-1"
@@ -236,6 +239,201 @@ def test_calendar_working_days_update_validates_payload(
     verdict, _ = tool["validate_payload"]({"calendar_id": "cal-1"})
     assert verdict == "no_changes_specified"
 
+    # The platform cannot seal a definition without a working week, so the tool must not
+    # accept a holidays-only payload and then fail inside the API.
+    verdict, _ = tool["validate_payload"]({"calendar_id": "cal-1", "holidays": ["2026-03-21"]})
+    assert verdict == "working_weekdays_required"
+
+    # A write that names no revision cannot be checked against the stored record.
+    verdict, _ = tool["validate_payload"]({"calendar_id": "cal-1", "working_weekdays": [0, 1, 2, 3, 4]})
+    assert verdict == "expected_revision_required"
+
+    verdict, _ = tool["validate_payload"](
+        {"calendar_id": "cal-1", "working_weekdays": [0, 1, 2, 3, 4], "expected_revision": 1}
+    )
+    assert verdict is None
+
+
+def _update_tool(
+    calendar_api: P6CalendarAPI,
+    transaction_manager: SQLiteTransactionManager,
+    idempotency_store: SQLiteAIActionRuntimeStore,
+):
+    return build_calendar_working_days_update_tool(
+        calendar_working_days_update=CalendarWorkingDaysUpdateDependencies(
+            calendar_api=calendar_api,
+        ),
+        idempotency_store=idempotency_store,
+        transaction_manager=transaction_manager,
+    )
+
+
+def test_the_working_days_write_stores_the_week_the_calendar_reads_back(
+    scope: BackendScope,
+    auth_context: AuthorizationContext,
+    calendar_api: P6CalendarAPI,
+    transaction_manager: SQLiteTransactionManager,
+    idempotency_store: SQLiteAIActionRuntimeStore,
+) -> None:
+    """The tool runs against the real calendar API, not a stand-in.
+
+    Before this test existed the tool had never been executed anywhere: its ``execute`` called
+    ``calendar_api.update_definition``, a method ``P6CalendarAPI`` does not define, so every call
+    would have raised ``AttributeError`` inside a production or preview composition that both mount
+    this id. The assertions below are the contract the tool now keeps with the platform's own
+    definition path.
+    """
+
+    tool = _update_tool(calendar_api, transaction_manager, idempotency_store)
+
+    result = tool["execute"](
+        scope=scope,
+        auth_context=auth_context,
+        payload={
+            "calendar_id": "cal-1",
+            "calendar_version": "1",
+            "expected_revision": 1,
+            "working_weekdays": [0, 1, 2, 3, 5],
+            "holidays": ["2026-03-21"],
+        },
+    )
+
+    assert result["kind"] == "calendar_definition_stored"
+    assert result["contract_version"] == P6_CALENDAR_DEFINITION_VERSION
+    assert result["schedulable"] is True
+    assert result["calendar_id"] == "cal-1"
+    assert result["scope"] == {
+        "tenant_id": TENANT_ID,
+        "project_id": PROJECT_ID,
+        "project_revision": 1,
+    }
+    assert result["definition"]["working_weekdays"] == [0, 1, 2, 3, 5]
+    assert result["definition"]["holidays"] == ["2026-03-21"]
+
+    # Read-back through the same API the web designer uses: the write really landed.
+    stored = calendar_api.get_definition(
+        scope, "cal-1", "1", auth_context=auth_context
+    )
+    assert stored["definition"]["working_weekdays"] == [0, 1, 2, 3, 5]
+    assert stored["schedulable"] is True
+
+
+def test_an_identical_resubmit_changes_nothing_after_the_first_write(
+    scope: BackendScope,
+    auth_context: AuthorizationContext,
+    calendar_api: P6CalendarAPI,
+    transaction_manager: SQLiteTransactionManager,
+    idempotency_store: SQLiteAIActionRuntimeStore,
+) -> None:
+    """Repeat execution (§3): the second call is a no-op, not a second definition.
+
+    The revision the caller must present is the one the first write produced, because
+    ``save_definition`` checks ``expected_revision`` before it compares the payload - so an
+    unchanged resubmit cannot create a row, and the calendar keeps a single stored version.
+    """
+
+    tool = _update_tool(calendar_api, transaction_manager, idempotency_store)
+    payload = {
+        "calendar_id": "cal-1",
+        "calendar_version": "1",
+        "working_weekdays": [0, 1, 2, 3, 4],
+        "holidays": [],
+    }
+
+    first = tool["execute"](scope=scope, auth_context=auth_context, payload={**payload, "expected_revision": 1})
+    after_first = calendar_api.get(scope, "cal-1", "1", auth_context=auth_context)
+    second = tool["execute"](
+        scope=scope,
+        auth_context=auth_context,
+        payload={**payload, "expected_revision": after_first["record_revision"]},
+    )
+    after_second = calendar_api.get(scope, "cal-1", "1", auth_context=auth_context)
+
+    assert second["definition"] == first["definition"]
+    assert second["record_revision"] == after_second["record_revision"]
+    assert after_second["record_revision"] == after_first["record_revision"]
+
+
+def test_a_different_week_on_a_sealed_calendar_is_refused_and_leaves_the_definition(
+    scope: BackendScope,
+    auth_context: AuthorizationContext,
+    calendar_api: P6CalendarAPI,
+    transaction_manager: SQLiteTransactionManager,
+    idempotency_store: SQLiteAIActionRuntimeStore,
+) -> None:
+    """The immutability the platform enforces, now part of the tool's stated contract.
+
+    A definition a schedule snapshot already references cannot be rewritten, so this write is a
+    seal rather than an update. The refusal has to reach the caller as a refusal, and the stored
+    definition has to be the one the first call wrote.
+    """
+
+    from construction_pm.calendar_master_repository import CalendarPersistenceError
+
+    tool = _update_tool(calendar_api, transaction_manager, idempotency_store)
+    tool["execute"](
+        scope=scope,
+        auth_context=auth_context,
+        payload={
+            "calendar_id": "cal-1",
+            "calendar_version": "1",
+            "expected_revision": 1,
+            "working_weekdays": [0, 1, 2, 3, 4],
+        },
+    )
+    revision = calendar_api.get(scope, "cal-1", "1", auth_context=auth_context)["record_revision"]
+
+    with pytest.raises(CalendarPersistenceError) as refused:
+        tool["execute"](
+            scope=scope,
+            auth_context=auth_context,
+            payload={
+                "calendar_id": "cal-1",
+                "calendar_version": "1",
+                "expected_revision": revision,
+                "working_weekdays": [1, 2, 3, 4, 5],
+            },
+        )
+    assert "CALENDAR_DEFINITION_IMMUTABLE" in str(refused.value)
+
+    assert calendar_api.get_definition(
+        scope, "cal-1", "1", auth_context=auth_context
+    )["definition"]["working_weekdays"] == [0, 1, 2, 3, 4]
+
+
+def test_a_stale_revision_is_refused_before_anything_is_stored(
+    scope: BackendScope,
+    auth_context: AuthorizationContext,
+    calendar_api: P6CalendarAPI,
+    transaction_manager: SQLiteTransactionManager,
+    idempotency_store: SQLiteAIActionRuntimeStore,
+) -> None:
+    from construction_pm.calendar_master_repository import CalendarPersistenceError
+
+    tool = _update_tool(calendar_api, transaction_manager, idempotency_store)
+    tool["execute"](
+        scope=scope,
+        auth_context=auth_context,
+        payload={
+            "calendar_id": "cal-1",
+            "calendar_version": "1",
+            "expected_revision": 1,
+            "working_weekdays": [0, 1, 2, 3, 4],
+        },
+    )
+
+    with pytest.raises(CalendarPersistenceError) as refused:
+        tool["execute"](
+            scope=scope,
+            auth_context=auth_context,
+            payload={
+                "calendar_id": "cal-1",
+                "calendar_version": "1",
+                "expected_revision": 1,  # the revision the caller saw, not the current one
+                "working_weekdays": [0, 1, 2, 3, 4],
+            },
+        )
+    assert "REVISION_CONFLICT" in str(refused.value)
 
 def test_calendar_read_does_not_require_approval(
     calendar_api: P6CalendarAPI,

@@ -1,0 +1,13 @@
+row_id	pressed	occupant_id	occupant_label_sub	target_id	target_letter	target_state	target_label_sub	elsewhere	decision
+K009	e	file.settings	Project properties	file.interchange	i	LETTERED	Import / Export	-	re-letter File or correct the Hot Keys row
+K034	l	edit.delete	Delete Activity	edit.select-all	s	LETTERED	Select All Activities	-	swap L and S in Edit or record Alt-E, S
+K038	s	edit.select-all	Select All Activities	-	-	ABSENT	Spell Check	-	decide the spelling surface together with K130
+K039	u	edit.undo	Undo	edit.preferences	-	UNLETTERED	User Preferences	view.preferences:u|tools.preferences:r	letter edit.preferences or record the unlettered row
+K040	o	view.fields	Columns	view.tracking-layouts|view.toolbar-layout|view.rail-toolbar-layout|view.rail-toolbar-bottom-layout|view.rail-toolbar-top-layout	-	AMBIGUOUS	Layout	-	name which surface Help means by View > Layout
+K047	t	view.title-bar	Title Bar	-	-	ABSENT	Attachments	-	decide whether CUBI ships an attachments surface
+K049	r	view.tool-rails	Tool Rails	-	-	ABSENT	Arrange Children	-	retire or schedule Arrange Children with K050
+K050	l	view.line-numbers	Line Numbers	-	-	ABSENT	Align Children	-	retire or schedule Align Children with K049
+K052	n	view.font-row	Table Font and Row	view.chart-box	x	LETTERED	Chart Box Template	-	map Chart Font and Colors to chart-box or build it on N
+K058	t	view.title-bar	Title Bar	view.toolbars	-	UNLETTERED	Toolbars	-	pick a letter for the Toolbars flyout with the toolbar line
+K086	l	tools.language	Switch language	tools.level-resources	v	LETTERED	Level Resources	project.level:v	re-letter Tools or record Alt-T, V
+K110	c	admin.categories	Categories	admin.currencies	y	LETTERED	Currencies	-	give Currencies a free letter or re-letter Administration
