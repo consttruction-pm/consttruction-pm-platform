@@ -773,7 +773,7 @@ deployable contract whose *last* mile is a flag and a provider, not a missing HT
     same 185 cites leaves 181 pointing at a line that exists and carries content and 4 that do not. (At this head the
     driver's two sides are the same commit, so that run measures the coordinates, not the content: the content
     comparison is the 119/60/6 split just described.) Of the four, one is
-    `apps/web/e2e/admin-currencies-rail-v26.mjs:224` → `preview-e2e.mjs:2190`, a blank line at the cut base, at
+    `apps/web/e2e/admin-currencies-rail-v26.mjs:224` → `:2190`, a blank line at the cut base, at
     `fe23e4fff` and here, so it was false before this unit and stays this line's finding to report rather than fix.
     The other three are the `sc26-blind-cite-anchoring-2026-12-14` outputs → `:9062`, three of the counted 60: that
     line held the `// Typed calculation options` comment at the cut base and sits at `:9063` now, which is what
