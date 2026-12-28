@@ -3819,6 +3819,123 @@ line 99, 69 headings / 69 distinct / max D-740, 108 lead-in
 paragraphs and 0 glued, and the only row heading still glued at 675
 (1 of 69).
 
+### D-741 — HS-035: a green rollup can certify a tree that never landed, and the ref that proves it
+is deleted by the merge
+
+A `pull_request` job scores GitHub's merge ref - the head merged onto the base the PR names - while
+a squash-merge lands the head onto whatever `main` is when the button is pressed. Those two bases
+agree only while nobody else lands in between, and this line's three landings today fall on both
+sides of it: two scored a base `main` had already left behind, one scored the base that landed.
+
+**Why this row exists.** Two of this line's three landings today were cut from a main that had
+moved by the time the button was pressed: #2884's cut is `f8b044d772` and its landing parent
+`1b8ba9c892`, #2888's `371ce8b8d2` and `38e7549242`. For #2888 the clock, not the
+argument, is the evidence: all 8 of its legs started between `06:32:24` and
+`06:33:19` while #2886 joined main at `06:38:52`, after 5 of
+them had completed and three had not, and GitHub left the merge ref at `7eb15cb10e`,
+whose first parent is `371ce8b8d2` - the commit this branch was cut from - so the green rollup
+scored a tree that is not the tree that landed. #2890 is the opposite case: its head was committed
+at `07:25:28` and its legs started at `07:30:09`, after #2889 landed at
+`07:03:19`, so the ref CI scored had `ef4d11c9b7` as its first parent and the rollup did
+describe the landing. Nothing in this repository closes the gap on its own: measured at
+`843c636bec`, 0 of the 10 workflow files name `refs/pull`, `merge-ref` or `CUBI_DECISION_BASE`,
+and the only `CUBI_DECISION_BASE` read in the tree is the gate's own
+`register-decision-numbers.mjs:291`.
+A read no workflow ever sets: run in this full clone without `--base`, the gate prints
+NOT RE-MEASURED: decision-row-lost-from-base
+and still exits 0 - a printed gap rather than a refusal, which is the shape this row
+refuses to inherit. The ref cannot be inspected afterwards either: `refs/pull/2884/merge`,
+`refs/pull/2888/merge` and
+`refs/pull/2890/merge` all read `gone` from the remote once their squashes landed, while
+`refs/pull/<n>/head` still resolves for each.
+
+**What Help says (rule 3: named silence, then the inference).** Silent, measured over
+`docs/reference/help/engineering-v26/pages.txt` at `843c636bec` - 43,090 records, 2,904,274
+bytes in the blob with 0 CR: 0 hits for `pull request`, `Pull Request`, `CI `, `continuous
+integration`, `branch protection`, `status check`, `required check`, `squash`, `merge ref` and
+`refs/pull`. The only near-miss is `rollup`: 7 hits, at lines
+1247, 1274, 6993, 9376, 22608, 22643, 23408.
+Every one of them is the product's own cross-project cost and duration roll-up, not a verdict about
+a hosted check. Help governs what the application does; which tree a green
+rollup vouches for is governed by rule 4 and by the owner's standing instruction of 2026-12-22 to
+decide such matters without returning them, so the inference is stated here and the work continues.
+
+**The decision.** Land nothing before its merge ref has been read, and refuse rather than downgrade
+an unavailable ref to a warning. `docs/qa/tools/v26-help-parity-audit/pr-merge-ref-drift.mjs`
+answers one question from local git objects - `--landed --head --base --merge-ref --check` - and
+carries five claims, each one a thing that can be wrong with a landing:
+`landing-is-squash`, `merge-ref-parent`, `owned-path-blob-identity`,
+`shared-path-line-survival` and `base-is-ancestor`.
+`--base` is the commit the branch was cut from, which the tool verifies with
+`merge-base --is-ancestor`; `pull_request.base.sha` is not it and the difference is not cosmetic -
+asking #2890 against its declared base `ef4d11c9b7` turns 1 owned path into
+16 and turns `SAFE` into `REFUSED`. Three verdicts: `SAFE` when the scored
+base is the landing parent, `EXPLAINED` when the base moved and every owned path is still
+accounted for - by blob identity, or for a shared path by every added line surviving and every
+dropped line being gone, after a local `merge-tree` rebuild of what CI should have scored - and
+`REFUSED` otherwise. An unreadable or absent merge ref refuses, because `NOT RE-MEASURED` with exit
+0 is the shape that lets an unchecked landing through, and this row exists because that shape was
+already standing in the register's own gate.
+
+**Measured with the instrument on the three landings.** #2884: `EXPLAINED` - its merge ref is
+gone from the remote, so the comparison runs against a rebuild:
+`commit-tree 3ce4771109 over parents (f8b044d772, 1336c3b1ca)`.
+Against it the scored base `f8b044d772` is not the landing parent `1b8ba9c892`,
+9 paths moved underneath, 0 owned paths differ between the scored tree and the
+landing, and all 6 of 6 are blob-identical head..landing. #2888: `EXPLAINED` -
+1 of 5 owned paths scored differently from what landed, and it is the
+shared one, `docs/qa/tools/v26-help-parity-audit/README.md`:
+`added 2/2 present, dropped 1/1 absent`: every added line survived
+and every dropped line is gone, which is why this is `EXPLAINED` rather than a refusal, with the
+rebuild `d1a3406a03` matching every owned path against the landing.
+#2890: `SAFE` - its ref was read while the PR was open, as `1cddfab835`, and its parents are
+`ef4d11c9b7` and `1124a83091`, and the landing `843c636bec` is
+`1 file changed, 38 insertions(+)`.
+
+**The instrument's own shape.** `pr-merge-ref-drift.mjs` is 14,682 bytes and 300
+records in the checkout, `tests/test_pr_merge_ref_drift.py` 10,328 bytes and 209
+records; both are all-CRLF, 0 bare LF in the tool and 0 in the test file, and
+the audit README takes +6/-2 for the row and paragraph that document them. The nine
+legs build real git objects in a `git init` under `tmp_path` - a `commit-tree` landing, a
+hand-resolved combination, a merge commit passed off as a squash - a mocked repository would only
+assert the mock, and they skip when `node` is absent.
+
+**Controls that bite.** Of the nine legs, six drive a refusal and five
+of those name the claim they expect to bite, which the tool prints in its `refused:` line - so a
+claim that stops being able to fail fails the leg. The plant that keeps this honest is the fifth
+leg, a combination git cannot build: `git merge-tree --write-tree` exits 1 there while still
+printing the tree oid, so a version of this tool that read stdout and ignored status would have
+certified a resolution nobody scored.
+The fence is unmoved by all of it - 1,046 files audited, 0 findings,
+before exceptions: 1 findings, 1 suppressed by lf-needle-audit.exceptions.
+
+**Gates on this tree.** The register gate ran against the booked file and re-ran identically:
+register 70 row headings, 70 distinct, max D-741, 0 duplicated, 0 malformed,
+117 lead-in paragraphs, 0 glued, 69/70 headings separated, 1 flush (1 sheltered, 0 stale),
+dividers at 3939
+base `843c636bec`: 69 headings, 0 lost here / 7 claims, 0 refusing / `gate exit 0`.
+The control suite: `control 7 plants, 0 not biting; the unmutated copy refuses 0 ways`,
+`control exit 0`; the two pytest files together: `20 passed in 117.20s`, `pytest exit 0`.
+The register stands at 3,950 CRLF records with 3,949 terminators and 0 bare LF,
+70 row headings / 70 distinct / max D-741, 117 lead-in paragraphs
+with 0 glued, the divider at 3939 with its blank
+above, row D-741 spanning 3822..3938, widest line inside the row 99, 880 lines over
+99 columns - the same count as at main, so this row adds none - and the only glued row heading
+still the sheltered foreign one at 675 (1 of 70).
+
+**What does not move.** No workflow file, no product code, no app source: this row's PR is two new
+files under the audit directory and `tests/`, one README table row, and these 117
+register lines. The gate and the fence keep their own census and neither exceptions list is
+touched - the new legs add no finding that needs sheltering. Nothing here re-scores a parity row:
+HS-035 is about how this repository lands commits, and no matrix cell reads it.
+
+**What this row does not claim.** That CI now polices landings. It cannot: the merge ref is deleted
+by the platform the moment the PR lands, so a post-merge job has no subject, and the legs CI does
+run prove the claims bite rather than that any landing was checked. Nor does `EXPLAINED` mean CI
+tested the landed tree - on #2888 it did not - only that the content is accounted for line by
+line. Re-running the legs against the landed tree stays the caller's evidence, and the recorded
+`Vercel – *` deployment quota condition is untouched by any of this.
+
 ---
 
 ## Rules this register keeps for every future unit
