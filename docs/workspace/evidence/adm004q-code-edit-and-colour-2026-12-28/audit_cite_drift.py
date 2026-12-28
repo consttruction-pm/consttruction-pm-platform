@@ -21,7 +21,10 @@ rather than from a table, and the two classes get the verdict that fits them:
   the time this unit found it: the record it names is four fields now, and those four lines are elsewhere.
 
 A leg present in both copies but re-pinned (`:23-24` to `:24-25`) is reported as **re-pinned** with both
-numbers, so the correction is auditable rather than invisible.
+numbers, so the correction is auditable rather than invisible. A range that runs backwards (`:260-259`) is
+drift even when both endpoints land on text: an inverted range names no block, and it is exactly what a
+mechanical endpoint rewrite of a moved `:256-259` leaves behind, since the closing `)` of such a block is
+found all over the file.
 
 `--plant` is the negative control on both halves. Plant 1 shifts one new leg onto a blank line in this tree and
 requires the new-leg verdict to fire. Plant 2 judges the *base* copies of the carried surfaces against this
@@ -169,6 +172,12 @@ def judge(out, label, text, base_text, base_ref, plants=()):
                 counts["repinned"] += 1
                 out["repinned"].append((label, rp, sorted({key(x) for x in same_path}), key(m)))
         counts["carried" if carried else "new"] += 1
+        if e and int(e) < s:
+            # `--apply` rewrites each drifted endpoint to the first place its text turned up, and a bare `)`
+            # turns up everywhere; that is how a legal `256-259` can be edited into an inverted `260-259` that
+            # every endpoint check still passes. An inverted range names no block, so it is drift, not a leg.
+            out["drift"].append((label, rp, "%d-%s" % (s, e), "reversed range", [], base_ref, ""))
+            continue
         for n in [s] + ([int(e)] if e else []):
             shifted = (rp, n) in plants
             probe = n + 3 if shifted else n
@@ -287,7 +296,7 @@ def report(out):
     for f in out["missing_file"][:10]:
         print("   ! file absent from the tree: %s (%s)" % (f[1], f[0]))
     moved = [d for d in out["drift"] if d[3] == "moved"]
-    print("summary: carried %d, new %d; moved %d, gone/out-of-range/blank %d"
+    print("summary: carried %d, new %d; moved %d, gone/out-of-range/blank/reversed %d"
           % (out["tot"]["carried"], out["tot"]["new"], len(moved), len(out["drift"]) - len(moved)))
     return moved
 

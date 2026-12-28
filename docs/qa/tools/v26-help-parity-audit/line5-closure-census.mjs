@@ -226,11 +226,12 @@ const EXPECT = {
       // viewer's 403 rendered in the window's own words. A re-run that loses a leg turns this file red instead
       // of leaving the ledger's VERIFIED unguarded.
       // ADM-004q re-walked this same harness rather than writing a second one, and the CI artifact it booked (run
-      // 52250994738 on 8ff510ead, D-742) stamped nine scenarios - 9 pass / 0 fail, editCensus 4 over 07:1, 08:2,
+      // 52276185402 on 17a20f064, D-742) stamped nine scenarios - 9 pass / 0 fail, editCensus 4 over 07:1, 08:2,
       // 09:1, 3 code writes, 8 session writes, 0 from the tenant's other project - so the pin moves with the
-      // booking. It is 9 and not the earlier run's 9 because the D-740 -> D-742 renumber rewrote comment lines
-      // inside paths this harness boots, which voided run 52230245371's certificate and made the walk re-dispatch
-      // on the post-renumber head; prove_walked_surface_q.py in
+      // booking. It names this run and neither of the two before it, because getting out from under the numbers
+      // main took rewrote comment lines inside paths this harness boots: the D-740 -> D-741 renumber voided run
+      // 52230245371 on 8a541ad60 and the D-741 -> D-742 one voided run 52250994738 on 8ff510ead, so a pin left on
+      // either would guard a tree the branch no longer has, and prove_walked_surface_q.py in
       // docs/workspace/evidence/adm004q-code-edit-and-colour-2026-12-28 is the instrument that says so. The three
       // legs the walk added are the ones this unit ships: 07 paints a colour on a stored value through one
       // accepted PUT and reads it back from the answer, the reload, the wire and the tenant's other project; 08

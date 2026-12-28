@@ -1,4 +1,4 @@
-"""Prove the tree that landed still contains the exact surface run 52250994738 booted.
+"""Prove the tree that landed still contains the exact surface run 52276185402 booted.
 
 Carried from `docs/workspace/evidence/adm004p-global-activity-codes-2026-12-26/prove_walked_surface.py` with the
 two things it pins to itself replaced - the witnessed head and the unit's own path names - and its judging legs
@@ -19,13 +19,16 @@ landed 371ce8b8d (#2885), 38e754924 (#2886), ac69e2149 (#2888) and ef4d11c9b (#2
 booted the same bundle as the merged tree, over the whole read set and not just those two paths. What that reading
 could not cover is the branch's own later edit: 8ff510ead moved 15 comment lines across 8 paths inside this file's
 read set, because main's #2888 published `### D-740` for HS-034 while this unit's booking was uncommitted and its
-references had to shift to D-742. A comment line is still a byte the walk imports, so the 8a541ad60 certificate
-stopped describing the tree that lands, the witness was re-dispatched on 8ff510ead as run 52250994738, and
-WITNESSED_HEAD below is that head. The instrument did its job on both sides: it is what said the merge was free,
-and it is what said the renumber was not. Main then landed once more, 843c636be (#2890), a 38-line landing
-paragraph on D-740's own row; this file run against the merge that carries it (bd80a0905) reports one differing
-path - that same register - and no read-set path, which is why the booked run was kept rather than dispatched a
-third time.
+references had to shift to D-741. A comment line is still a byte the walk imports, so the 8a541ad60 certificate
+stopped describing the tree that lands and the witness was re-dispatched on 8ff510ead as run 52250994738. The
+instrument did its job on both sides: it is what said the merge was free, and it is what said the renumber was
+not. Two further main landings then cost the walk nothing - 843c636be (#2890), a 38-line landing paragraph on
+D-740's own row, carried by bd80a0905 as one differing path and no read-set path, and 2a4ebced6 (#2891, KB-05)
+with its 10 documents and one test file, carried by a0bd39c05 and again moving no read-set path. The third
+renumber did. main's fe23e4fff (#2892, HS-035) published `### D-741` for its own row, so 17a20f064 moved this
+unit's 26 remaining references across 14 tracked files to D-742 - the same 8 read-set paths and the same 15 lines
+as the first renumber, because it is the same text moving one more place - which voided run 52250994738 and made
+run 52276185402 the certificate WITNESSED_HEAD below pins.
 
 Prints, for each scope, the paths that differ between the two revs, and refuses on a nonzero count anywhere in
 the read set. Docs, tests, the help corpus and other lines' harnesses are outside it by precedent (ADM-004n,
@@ -38,8 +41,10 @@ Where to point it, because a REFUSE from this tool has two very different meanin
 main it must refuse: the branch's own product work sits inside the read set, so a main that has not taken the
 squash differs from the witnessed head in `src/construction_pm` and `apps/web/src` by design. The two readings
 that matter are `HEAD`, which asks whether anything merged into the branch moved the walked surface (for #2882 the
-main commits do not: the four merged before the renumber brought 26 paths and none of them is in the read set, and
-the fifth brought one path - this register), and the default
+five merges of main do not: `321a08000` took `38e754924` and moved 8 paths, `8f1cd1fbd` took `ef4d11c9b` and moved
+20, `bd80a0905` took `843c636be` and moved 1 - this register - `a0bd39c05` took `2a4ebced6` and moved 11 (ten
+documents and a test file), and `466672a68` took `fe23e4fff` and moved 4 (three documents and the drift test), 44
+differing paths between them and none of them inside the six scopes below), and the default
 `origin/main` after the squash, which asks whether the landed tree still carries what the browser booted.
 """
 import subprocess
@@ -48,12 +53,13 @@ import sys
 sys.stdout.reconfigure(encoding="utf-8")
 
 REPO = r"D:/CUBI/Documents/GitHub/cubi-line1-pub001"
-WITNESSED_HEAD = "8ff510eadd9efbd327c1ab6a562ae7943766e559"   # run 52250994738's own gitHead/testedCodeSha
-# That head is this branch's merge of main's ef4d11c9b (8f1cd1fbd) plus the D-740 -> D-742 comment renumber. The
-# head before it, 8a541ad60, carried a certificate of its own (run 52230245371, 9 scenarios, green) which stayed
-# valid against the merge and was voided by the renumber; it is kept in this directory's notes as the reason the
-# re-dispatch was measured rather than assumed. The earlier dispatch on the same harness, run 52215418973, is the
-# aborted one (verdict RED, 4 pass / 5 fail) and books no certificate.
+WITNESSED_HEAD = "17a20f0644bffcd3c0d5770b52b230ae180be001"   # run 52276185402's own gitHead/testedCodeSha
+# That head is this branch's merge of main's fe23e4fff (466672a68) plus the D-741 -> D-742 comment renumber. Two
+# heads sit behind it with certificates of their own: 8a541ad60 carried run 52230245371 (9 scenarios, green),
+# valid against the merges that preceded it and voided by the first renumber, and 8ff510ead carried run
+# 52250994738, valid against 843c636be and 2a4ebced6 and voided by the second one. They are kept in this
+# directory's notes as the reason each re-dispatch was measured rather than assumed. The earliest dispatch on the
+# same harness, run 52215418973, is the aborted one (verdict RED, 4 pass / 5 fail) and books no certificate.
 READ_SET = [
     "src/construction_pm",
     "apps/web/src",

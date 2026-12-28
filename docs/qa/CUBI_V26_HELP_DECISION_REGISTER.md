@@ -2476,7 +2476,7 @@ The five reasons, numbered because 7 comments under `src/`, `apps/` and `tests/`
    `GLOBAL_CATALOGUE_REVISION_IMMUTABLE` is the other half (`src/construction_pm/p6_code_repository.py:49-64`).
 5. **§5 - the per-project ceiling counts what the project actually carries.** A tenant-wide code appears in the opened
    project's picker, so it is charged against G57535-02 p. 566's "Maximum activity codes per project", the bound stays
-   the opened project's own (`src/construction_pm/p6_code_api.py:256-259`), and D-44's platform-owner exemption still
+   the opened project's own (`src/construction_pm/p6_code_api.py:260-263`), and D-44's platform-owner exemption still
    applies to that number unchanged.
 
 The served walk is `apps/web/e2e/adm004p-global-activity-codes-v26.mjs`, and the ledger now rests on it: run 52060071694
@@ -2630,6 +2630,20 @@ rows and dispositions {disagrees:11,unjoinable:23,agrees:17}, `tests/test_toolba
 and `tests/test_cubi_command_register_check.py` reports 4 skipped. The hold's own verification is the gate on the walked head: 13 check runs on 5e4693039 came back completed/success, and the three that failed on `1e14f35bd` - test (3.11), test (3.12), test (3.13) - are among them, which is the first-run suite reading the held table rather than an honest one. Breaking the loop - an emit path that reads the
 derivation instead of a register column, and a fixture whose runner can import TypeScript - is the follow-up unit this
 entry has named twice now; a witness unit does not decide another unit's evidence contract to get its own gate green.
+
+**Carried forward by ADM-004q.** Two of the grounds this row booked are no longer shipped facts,
+and the correction belongs here rather than in a quiet rewrite of the cells above. `P6CodeValue`
+is id, value, description and colour at `p6_code_repository.py:75-97` (field :94, default :69,
+normalised :109-120), so the leg above at `:74-78` names a record that no longer exists;
+`privilege_gates.py:872-877` now states that POST and PUT have handlers standing on the box and
+that PATCH and DELETE remain gate-level facts proven in pytest, so the closing clause above is
+false on this head; the sentinel pair this row cites at `:23-24` stands at `:24-25` and the
+tenancy refusals at `:48-63` stand at `:49-64`; and the instrument this row booked as six
+scenarios now walks nine, with its fifth screenshot named `05-absent-controls-and-two-404-verbs`
+(run 52276185402 on 17a20f064, suite register row 142 at VERIFIED 9+0-9). What the row does not
+need corrected is its own finding: a code labelled Global was filed with one project, and
+ADM-004q's walk re-witnesses the tenancy half of it unchanged - scenario 04 still lists the same
+row from the tenant's other project with 0 writes sent from there.
 
 ---
 
@@ -3935,6 +3949,178 @@ run prove the claims bite rather than that any landing was checked. Nor does `EX
 tested the landed tree - on #2888 it did not - only that the content is accounted for line by
 line. Re-running the legs against the landed tree stays the caller's evidence, and the recorded
 `Vercel – *` deployment quota condition is untouched by any of this.
+
+### D-742 — ADM-004q: one stored code takes an edit verb and its values take a colour, so four parity
+rows move GAP to PARTIAL, and the walk was dispatched three times because the booking itself
+moved the read set the browser boots
+
+**Why this row exists.** D-731 booked six of the nine activity-code rows as gaps on two shipped
+grounds: there was no field to hold a colour (`P6CodeValue` is id, value and description -
+`p6_code_repository.py:74-78`) and no verb behind the Modify step (`privilege_gates.py:872-883`:
+only POST has a handler standing on the box). Both are false on this head, which is what this
+unit was booked to make true. Help's chapter 3 gives three procedures to one stored row - Edit
+global activity codes, Edit global activity code values, and Edit color of global activity code
+value (docs/reference/help/engineering-v26/pages.txt:8102-8113, :8117-8128, :8132-8159, printed
+p. 147) - and to the create it gives a default and a rule: "The color for each new activity code
+value defaults to blue" (:8092) and the column-disable sentence at :8093-8094. The number this
+row books is D-742 because main took both numbers ahead of it while this booking was still
+uncommitted: `ac69e2149` (#2888, HS-034) published `### D-740` for its own row at line 3686 of
+its copy of this register, and main's tip `fe23e4fff` (#2892, HS-035) published `### D-741` at
+line 3822 of its copy. D-740 had itself arrived from D-739 in a0084fff8, when 998a6efe1 (#2884,
+HS-033) took D-739, and `register-decision-numbers.mjs --check --base=fe23e4fff` is what turned
+each collision into a refusal before the row was filed rather than after it landed. Each escape
+cost the browser a run, because moving a number out of the way is a text edit inside paths the
+harness imports: `8ff510ead` moved 18 references over 11 tracked files to leave D-740 (15 lines
+inside 8 of the paths the walk boots - 4 under `src/construction_pm`, 3 under `apps/web/src`, 1
+in `apps/web/e2e`) and `17a20f064` moved 26 references over 14 files to leave D-741 (15 lines,
+the same 8 paths), the identical shape because it is the same text moving one place further. A
+comment line is still a byte the browser imports, so run 52230245371 died with the first
+renumber and run 52250994738 with the second; run 52276185402 below is the third dispatch,
+booted on `17a20f064`. 6 references to this unit's number in its 2 evidence scripts moved with
+them. 7 main commits have landed since the walk was first booked on `8a541ad60` - `371ce8b8d`
+(#2885), which grew D-739's row and separated its heading; `38e754924` (#2886), which guards a
+key-matrix carry naming an unreadable commit; `ac69e2149` (#2888), which took D-740 for HS-034;
+`ef4d11c9b` (#2889), which re-booked three suite-register rows on a witness at main's own tip;
+`843c636be` (#2890), which books #2888's landing as a follow-up paragraph on D-740's own row;
+`2a4ebced6` (#2891), which adjudicates twelve keyboard letter collisions from the dumps and
+repairs K026's basis in the instrument; `fe23e4fff` (#2892), which took D-741 for HS-035 and so
+moved this unit a second time - and the branch carries them through 5 merges of main:
+`321a08000`, `8f1cd1fbd`, `bd80a0905`, `a0bd39c05`, `466672a68`. None of those merges cost a
+run, and the claim is per merge rather than in aggregate: against its own first parent,
+`321a08000` carried `38e754924` (#2886) and moved 8 paths by +339/-58 lines, 0 of them in the
+read set; `8f1cd1fbd` carried `ef4d11c9b` (#2889) and moved 20 paths by +2068/-19 lines, 0 of
+them in the read set; `bd80a0905` carried `843c636be` (#2890) and moved 1 path by +38/-0 lines,
+0 of them in the read set; `a0bd39c05` carried `2a4ebced6` (#2891) and moved 11 paths by
++1378/-97 lines, 0 of them in the read set; `466672a68` carried `fe23e4fff` (#2892) and moved 4
+paths by +632/-2 lines, 0 of them in the read set. So the read set moved exactly twice on this
+branch and both times the mover was this unit's own numbering, not main's work. Main's newest
+landing `fe23e4fff` moved 4 paths by +632/-2 lines, 3 of them under docs/ and 1 outside it
+(`tests/test_pr_merge_ref_drift.py`), and none of those paths is one the walk boots - which is
+why the third dispatch on `17a20f064` is the certificate this row stands on and the row does not
+ask for a fourth. The instrument that owns that question, `prove_walked_surface_q.py` run
+against the head this booking is measured on, exits PROVEN with 0 paths inside the read set
+differing; its whole-tree count is not quoted here because the booking commit itself changes it,
+while the read-set count is exactly what the certificate depends on. The claim that nothing this
+row cites shifted rests on the citation instrument named below, which re-reads every leg on the
+merged tree rather than on the head the walk booted.
+
+**What the server ships.** `src/construction_pm/p6_code_repository.py`:
+`CODE_VALUE_COLOUR_DEFAULT` at :69 and `CODE_VALUE_COLOUR_REMOVED` at :70; `P6CodeValue` at
+:75-97 with the field at :94 normalised in `__post_init__` (:96-97) through
+`normalise_value_colour` at :109-120 - a named colour refused, a blank answered as Help's blue,
+white kept as a colour because a removal is an operator's answer; the stored payload widened to
+four items at :172-173 and a three-item entry read back as that default at :176-189 instead of
+as an invented absence. The edit guard is one function for both engines (:395-419) because this
+file's history already showed what a rule written twice does - `list()` answered `None` on one
+engine and a tuple on the other - and it refuses by name: subject area, scope kind and scope key
+answer `IMMUTABLE_CODE_IDENTITY` (:416-417) and a stale revision answers `REVISION_CONFLICT`
+(:414-415). `src/construction_pm/p6_code_api.py`: the DTO returns the colour (:100 in
+`p6_code_api.py:79-105`), `update` (:302-341) and `update_global` (:343-373) share the edit
+path, and `_bound_value_depth` (:376-398) measures the tree ceiling on the values an edit writes
+through the same `DataLimits` call a create uses, so D-44's owner exemption covers both.
+`project_lifecycle_routes.py`: one PUT branch at :11100-11162 - its reason in the comment at
+:11101-11108, the Chapter 12 box reached through the same matrix bridge the create uses
+(:11124-11126), the whole-row body read at :11131-11148, and the refusals keeping their own
+names at :11149-11159 (404 `P6_CODE_NOT_FOUND`, 409 `REVISION_CONFLICT` /
+`IMMUTABLE_CODE_IDENTITY` with messageKey `error.p6.code.edit_conflict`, 400 for anything else).
+PATCH stays unimplemented rather than half-implemented and DELETE belongs to the delete unit,
+which is what the shipped gate comment now says (`privilege_gates.py:872-877`, verb-to-box map
+:878-883, permission numbers :295-296).
+
+**What the client ships.** `apps/web/src/workspace-dialogs.ts`: a Color column header (:3433)
+whose cell paints one chip per stored value and names the value it colours (:5075-5081); a
+Modify control naming the row it opens (:5085); the edit block Help's Modify step implies
+(:5117-5126) with one colour input per row, an Add row with its own (:5139-5144), the note that
+states which rule the window is standing on (:5146-5154), the refusal line (:5155) and the
+`update` action (:5157). `apps/web/src/workspace-code-dictionary.ts`: `CodeDictionaryAction`
+:470, `CodeEditValue` :473, `readCodeEditForm` :520-545, `validateCodeEdit` :584-644, and the
+refusal sentences at :349-452. `apps/web/src/main.ts`: `applyCodeDictionary` :5489-5557
+unchanged, `applyCodeDictionaryEdit` :5574-5637 - where `edit` writes nothing and seeds the
+block from the row the read returned, `update` validates, sends one PUT and re-reads before it
+calls anything stored, and a refusal keeps the typed draft so the operator sees what was
+rejected.
+
+**What the served browser measured.** github-actions run 52276185402, dispatched on this
+branch's head with `harness=adm004p-global-activity-codes-v26.mjs` and
+`sha=17a20f0644bffcd3c0d5770b52b230ae180be001`: status passed, 9 scenarios / 9 pass / 0 fail,
+capturedAt 2026-12-28T10:31:31.906Z, finishedAt 2026-12-28T10:32:11.239Z, `gitHead ==
+testedCodeSha == 17a20f0644bffcd3c0d5770b52b230ae180be001`, artifact 13 files / 2,499,038 bytes
+over the run's evidence tree (the witness dir holds 11 of them: 10 screenshots and a
+witness.json of 33,813 bytes). The census the harness signs for its own writes: `editCensus`
+total 4 (byScenario 01:0,02:0,03:0,04:0,05:0,06:0,07:1,08:2,09:1) = 2 accepted + 1 conflict + 1
+denied, 0 unresponded, 0 on another project; `codesWrites` 3 POSTs (scenarios 02,03,06);
+`verbProbes` 2 - PATCH 404 ROUTE_NOT_FOUND; DELETE 404 ROUTE_NOT_FOUND with the row still listed
+(ADM004PGLOB); `sessionWrites` 8; `otherWrites` 0; noise attribution claimed 5 / unclaimed 0 /
+unusedClaims 0 over the 5 raw API failures (404 at 05; 404 at 05; 403 at 06; 409 at 08; 403 at
+09) out of 997 responses; 0 exceptions, 0 console errors, 0 apiFailures. Scenario 05 counts the
+shipped half and the absent half with one instrument: colourChips 1 against rows 1,
+colourControls 1, colorInputs 1, editBlocks 0 before any press, and maxLengthControls 0,
+editControls 0, deleteControls 0, shiftControls 0, scopePicker 0, epsOptions 0 all 0 - the same
+counters each reporting 1 while the plant is up (7 of 7 at 1 over 5 planted nodes,
+`mutant.planted` true in the artifact). Scenario 07 seeds from the read (`#0000ff`, chip
+`#0000FF`), paints `#FF8800`, sends 1 PUT whose body carries the whole row
+(code_id,name,scope_key,scope_kind,values), and four readings agree - the answer, the reload,
+the wire and the tenant's other project, which sent 0 writes to see it; the walk landed on
+`preview-nse-02` from session project `preview-rps-01` and had to reopen (`hadToReopen true`).
+Scenario 08 renames to Adm004q Witness Renamed for 200 and survives a reload, and the
+moving-identity probe (`subject_area` ACTIVITY) is refused 409 `IMMUTABLE_CODE_IDENTITY` while
+the stored colour stays `#FF8800`. Scenario 09 refuses twice before the wire with 0 PUTs sent
+(half-filled Add row (Adm004qHalfRow put=0); duplicate value id (draft kept put=0)) and then
+takes the served 403.
+
+**What the walk had to learn about itself.** Five premises were false on this host and each
+became an assertion rather than a retry. A press is a coordinate: the rehearsal died at scenario
+06 on `the reload control does not own its press point:
+{"ownsPoint":false,"disabled":false,"rect":{"x":410,"y":437,"w":70,"h":32}}`, so a probe now
+records what covers the point and the viewport beside the rect, and the booked walk reports
+`reloadButton` ownsPoint true at x879 y386 w69 h32. The write count was a read count:
+`scenarioWrites(id)` (:903) filters the four write verbs out of the request bucket instead of
+trusting its length. The walk did not know which project it stood on: `activeProject(page)`
+(:900) reads `.cp-workspace`'s dataset, and `reloginAs` returns `chooserLandedOn` and
+`hadToReopen` (:981) - scenario 07 books session project `preview-rps-01`, `chooserLandedOn
+preview-nse-02`, `hadToReopen true` rather than assuming it stayed put. An open window is a
+condition, not a hope: the rail open now refuses while any dialog is still up (:708-709). And
+the planted census aborted the first dispatch, run 52215418973 (verdict RED, 4 pass / 5 fail,
+06-09 unmeasured), because `mutantCount` was inside the every-delta-is-1 set: five controls
+carry five markers against a clean window, so a delta is the wrong unit and the assertion is
+`sighted.mutantCount === planted.nodes`, with the reason named in the harness comment at
+:1500-1506.
+
+**What this row does not claim.** Rows 134 and 135 stay GAP: no verb deletes a code, and a value
+has no address of its own - dropping one is expressible only as a whole-list re-statement,
+proven in pytest (`tests/test_adm004q_code_edit.py:281-297`) and never sent as an accepted write
+on a row the tenant shares. Max Length, the placement arrows and Shift Up/Down are still not
+drawn; no Visualizer exists, so the colour has a stored side and no consumer; and the printed
+rule that the Color column is disabled without the Edit Global Activity Codes box is unreachable
+on this preview, because the client keys it on `PRIVILEGE_DENIED` (`apps/web/src/main.ts:5619`)
+while the served refusal answers `AUTHORIZATION_PERMISSION_DENIED`. That is measured, not
+assumed: scenario 09 reports `colourColumnDisabled: [false]` and `blockedNoteNamesMatrix:
+false`, so the harness asserts the rule as a rule (:1892-1894) and books the gap instead of
+claiming the column went dark. ADM-002 stays WIRED_WRITE; the Dictionaries family is still off
+on a first run.
+
+**Ledger consequence.** 46 rows of `docs/qa/tools/v26-help-parity-audit/help-topic-verdicts.tsv`
+were rewritten on the walked head: 130, 131, 132 and 133 move GAP to PARTIAL; 134 and 135 keep
+GAP on rewritten grounds (no verb deletes, and an edit is not a delete); 127, 128 and 129 keep
+PARTIAL with the clauses this unit falsified removed and their stale legs re-pinned (`:23-24` to
+`:24-25`, `:48-63` to `:49-64`, `:74-78` to the four-field record). The scored table reads
+PARTIAL 98 / GAP 34 / MATCH 58 / DOCUMENTED_DIVERGENCE 2 of 192 rows,
+`build-help-coverage-matrix.mjs` regenerated 46 rows of `help-coverage-matrix.tsv`, and the
+suite register's 141st data row (file line 142) moves from VERIFIED 9+0-9 to VERIFIED 9+0-9 on
+run 52276185402 through `scenario-register-row-sync.mjs --apply` over the downloaded artifact -
+1 row ready, 0 refusals, and the tool's own condition that every rewritten row traces to an
+artifact whose gitHead equals the witnessed head. The ledger that keeps that booking honest is
+`docs/qa/tools/v26-help-parity-audit/line5-closure-census.mjs`, which pins each witnessed
+harness at the scenario count its green artifact stamped: the pin moves 9 -> 9 with this
+re-book, so a re-run that loses one of the nine turns that file red instead of leaving the row's
+VERIFIED unguarded, and the census reads GREEN over the same 141 rows. D-731's row carries a
+carried-forward paragraph naming what this unit falsified, and the copy of that clause inside
+its old evidence script
+(`docs/workspace/evidence/adm004p-global-activity-codes-2026-12-26/insert_decision_entry.py:55`)
+is left as it ran, because an evidence script records a write rather than claiming a fact about
+the product.
+
+**Gates over the branch, and this row's own measurement.** GATEPARA
 
 ---
 
