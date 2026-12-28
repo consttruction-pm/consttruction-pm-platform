@@ -1233,7 +1233,7 @@ const ROW_DISPOSITIONS = new Map([
     cite: `${DISPOSITIONS.toolbarInventory} line 83 "Summarize ... Implemented (dialog + scope CB-17 / ENG-KEY-K089-K091)"; apps/web/e2e/summarize-v26.mjs scenario S3`,
     why: 'CB-17 built the surface Help documents: Alt-T opens Tools, Z executes the tools.summarize fly-out row and opens the Summarize dialog, which reads the project summary register. The earlier blocker - no row answers Z, and the workspace has no multi-project scope - is gone: the row exists, the dialog carries the scope pair, and the letter is answered by the command it names instead of by an unrelated command.',
     ask: "None for this row. Separate gap: the stage-2 cubi-shortcut-catalogue.tsv is stale against the current shell, so the matrix needs the CB-19 re-baseline (regenerate + re-probe), not a row edit.",
-    basis: "PROBED (this chord, apps/web/e2e/summarize-v26.mjs scenario S3; the surface ships in c556d6ebd)",
+    basis: "PROBED (this chord, apps/web/e2e/summarize-v26.mjs scenario S3 on e79f1f220; the surface ships in c556d6ebd)",
   }],
   ["K090", {
     status: "VERIFIED",
@@ -1241,7 +1241,7 @@ const ROW_DISPOSITIONS = new Map([
     cite: `${DISPOSITIONS.toolbarInventory} line 83; apps/web/e2e/summarize-v26.mjs scenarios S1 + S4`,
     why: 'Second binding of the same decision as K089: the fly-out child tools.summarize.open-projects carries data-desktop-item-access=o and command dialog.summarize.open_projects, and with the dialog already open the letter moves the checked scope to open_projects. S4 primes the dialog to All Projects with the pointer first, so the letter has to change something to pass.',
     ask: "Same decision as K089.",
-    basis: "PROBED (this cascade, apps/web/e2e/summarize-v26.mjs scenarios S1 + S4)",
+    basis: "PROBED (this cascade, apps/web/e2e/summarize-v26.mjs scenarios S1 + S4 on e79f1f220)",
   }],
   ["K091", {
     status: "VERIFIED",
@@ -1249,7 +1249,7 @@ const ROW_DISPOSITIONS = new Map([
     cite: `${DISPOSITIONS.toolbarInventory} line 83; apps/web/e2e/summarize-v26.mjs scenarios S1 + S5 + S6`,
     why: 'Third binding of the same decision as K089: the fly-out child tools.summarize.all-projects carries data-desktop-item-access=a, the letter moves the checked scope to all_projects, and a run of that scope writes the register (S6 posts then re-reads it). The earlier FAILED verdict came from the unbound A leaking to another surface; the row now owns the letter.',
     ask: "Same decision as K089.",
-    basis: "PROBED (this cascade, apps/web/e2e/summarize-v26.mjs scenarios S1 + S5)",
+    basis: "PROBED (this cascade, apps/web/e2e/summarize-v26.mjs scenarios S1 + S5 on e79f1f220)",
   }],
   ["K102", {
     status: "DOCUMENTED DIVERGENCE",
