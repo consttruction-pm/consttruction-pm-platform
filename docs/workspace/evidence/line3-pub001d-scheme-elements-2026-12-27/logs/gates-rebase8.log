@@ -249,6 +249,18 @@ head_verify_exit=1 | HEAD 5f859017d regenerated into a temporary directory | dri
 drift identical on control and head: True (control 1 drift line(s), head 1)
 R9b note: block R9 named a control worktree that is not on this host, so its rc=128 greps and its "Cannot find module" prove nothing and are kept in the log as a broken leg rather than booked. This block is the line the register row and the matrix row cite: the control is main at f8b044d77 with none of this branch in it, the three symbols this unit adds are absent from it, and the tool exits 1 there for the same drift line it prints on the branch head.
 === R9b done 2026-12-28T07:51:40+03:30 ===
+=== G12 the doc gates and the doc-reading tallies on the text this unit commits, 2026-12-28T07:56:41+03:30 ===
+head b11aa0048 | origin/main f8b044d77 | merge-base f8b044d77 | working paths dirty against HEAD: none
+docgate_exit=0 | 45 passed in 368.46s (0:06:08)
+cov_exit=0 | 5 passed in 14.10s
+rdn_pytest_exit=0 | 8 passed in 10.71s
+census_exit=0 | census keyboard=136 ({"VERIFIED":91,"BLOCKED":21,"DOCUMENTED DIVERGENCE":24}) context=193 ({"VERIFIED":180,"BLOCKED":9,"DOCUMENTED DIVERGENCE":4}) search=52 ({"VERIFIED":44,"DOCUMENTED DIVERGENCE":8}) | census toolbar=139 ({"MATCH":84,"ENTERPRISE_SCOPE":6,"PARTIAL":28,"GAP":15,"DOCUMENTED_DIVERGENCE":5,"P6_DESKTOP_ONLY":1}) register=141 rows, line-5 verified=51 partial=1 zero-scenario=0
+runclaims_exit=0 | register 141 rows, 155 citations, 135 distinct runs, 24 rows cite no run, 0 cited runs absent from the map | 14 claims, 0 rows refusing | evidence 24 non-CI rows, 0 relocate, 3 resolve as written, 0 cite a directory, 21 phrase-only against a baseline of 21, 0 unresolvable, 0 ambiguous
+srccov_exit=0 | files 38 carriers 70 cites 153 anchored 96 unanchored 57 | baseline pinned 57 today 57 grown 0 shrunk 0 | GREEN: every anchored src citation resolves, and the unanchored class is exactly the pinned set
+rdn_exit=0 | register 68 row headings, 68 distinct, max D-738, 0 duplicated, 0 malformed, dividers at 3851
+log state: 254 CRLF lines, 0 bare LF; the Z1 block is the last thing zfix.py settled
+G12 note: every exit above comes from the process named. If a tally here differs from the booked block, the booked block is stale and gets re-booked rather than patched quietly.
+=== G12 done 2026-12-28T08:03:54+03:30 ===
 === Z1 diffstat and bare-LF census on the staged tree (3 lines, rewritten in place) ===
-zdiffstat origin/main..staged: 67 files changed, 4986 insertions(+), 91 deletions(-)
+zdiffstat origin/main..staged: 67 files changed, 5010 insertions(+), 91 deletions(-)
 zbareLF: 67 working-copy paths read, 67 ok, 0 bare, 0 deleted before this pass; znote: these are the same numbers the register row, the matrix row and witness.md book

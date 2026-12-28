@@ -249,7 +249,9 @@ is named, and every leg that reads this register, that matrix or that fence test
 text in block G11, with the census run again in a checkout pinned to the landing base in block D11, the fence
 re-audited in blocks S8 and S8b and the provenance control re-pinned in block R9b; block G10 ran the same legs on
 this head a quarter of an hour earlier and is kept as a green reading rather than a booking, because this pack's
-prose was still moving under it while it read; no batch ran on `322631bf6` because #2876 landed before it
+prose was still moving under it while it read, and block G12 ran the same legs again on the committed text at
+`head b11aa0048` with nothing dirty in the worktree and read the tallies booked here; no batch ran on `322631bf6`
+because #2876 landed before it
 started,
 `logs/gates-rebase3.log` holds the batch on `b2b8b11b6` and `logs/gates-rebase2.log` carries it on
 `50d8bfb45` in two passes, the first
@@ -330,7 +332,7 @@ behind by step 74: the one file a crude `grep` flags, `tests/integration/test_po
 pins step 73 by position, since `_STEP_VERSION = 73` at `:45` is indexed as `_STEP_VERSION - 1` at `:166`, rather than the tail, which is why its Postgres leg was green on the pushed head.
 Every changed file is CRLF-clean: the bare-LF census over the 67 files in `git diff --name-only origin/main`
 returns 67 ok, 0 bare, on the head that lands with this pack staged, against `origin/main` `f8b044d77`,
-+4,986/−91. The five doc-gate files and every node audit are re-passed on this text in block G11, where
++5,010/−91. The five doc-gate files and every node audit are re-passed on this text in block G11, where
 `tests/test_help_coverage_matrix_check.py` measures 5 passed again in 10.59 s against the 5 passed in 17.28 s
 that the eighth head's own leg recorded (block N), because this booking
 touches a register row the coverage matrix reads. Browser legs are recorded as blocked on this host
@@ -391,6 +393,7 @@ tenth, G10 and D10 a first settled-text batch that read this register while its 
 and is therefore kept as a green reading rather than a booking, and G11, D11, S8, S8b and R9b the batch, the census
 control on the landing base, the fence re-audit under three contracts and the provenance control on a proved
 checkout that this pack books - R9 staying in the log as the leg whose control worktree was not on this host -
+G12 the confirmation batch that re-ran the doc gates and every doc-reading tally on the committed head,
 with Z0/Z0b the
 diffstat and the tree-hash argument that the rebase moved no content and Z1 the diffstat this pack books once the
 prose settles; blocks G2 and G3 of `gates-rebase7.log` have no counterpart here because G11 is the settled-text

@@ -3292,7 +3292,16 @@ register, that matrix or that fence test comes from block G11, D11, S8, S8b or R
 lands; a figure that reads none of them is carried from the leg named, because S7 shows the blobs those legs
 imported are identical across the three heads. Block G10 ran this same batch on this head a quarter of an hour
 earlier and is kept in the log as a green reading rather than a booking, because this row's prose was still moving
-under it while it read. `logs/gates-rebase7.log` holds the seventh head's batch and `logs/gates-rebase5.log` the
+under it while it read. Block G12 ran that batch once more after this text was committed, at `head b11aa0048` with
+nothing dirty in the worktree, and read the tallies booked above: `docgate_exit=0` on 45 passed in 368.46 s, the
+coverage check 5 passed in 14.10 s, the decision-number pytest 8 passed in 10.71 s, and the census, run claims,
+citation coverage and heading census line-for-line as block G11 had them. What moves after G12 is this sentence, the
+diffstat `zfix.py` settles and the line numbers `posfix.py` re-pins, and only the last of those three is something a
+gate reads: `grep` over the five doc-gate files and the two `mjs` tools for `files changed`, `insertions(+)`,
+`PR diff`, `diffstat` and a booked `+4,` matches nothing in any of them, because those instruments read row shape,
+quoted register text, `:NNNN` cites and claim lines rather than a diffstat sentence. A digit-only settle therefore
+carries block G12's exit forward, and a re-pinned cite is carried by the same check `posfix.py` runs it against.
+`logs/gates-rebase7.log` holds the seventh head's batch and `logs/gates-rebase5.log` the
 sixth's, and either is quoted only where a figure is traced across heads rather than re-measured.
 `node --test apps/web/e2e/harness-selectors.test.mjs` 71 tests / 71 pass / 0 fail
 — the count D-734 booked, because this unit widened two of those legs rather than adding a third: the
@@ -3426,8 +3435,8 @@ this register are booked from blocks G11, D11, S8, S8b and R9b rather than from 
 block G10. **#2875** edits the body of `D-736`
 rather than a boundary, **#2850** files its row far above this one and **#2876** and **#2877** work below
 `D-736`, so what moved was the numbers a reader cites rather than the merge. The heading census on this head is
-68 `### D-` entries with 0 duplicates — `D-734` at `:3073`, this row at `:3156`, `D-736` at `:3491`, `D-737` at
-`:3616`, `D-738` at `:3733` — and that census is the instrument reading the file rather than a hand count:
+68 `### D-` entries with 0 duplicates — `D-734` at `:3073`, this row at `:3156`, `D-736` at `:3500`, `D-737` at
+`:3625`, `D-738` at `:3742` — and that census is the instrument reading the file rather than a hand count:
 `register-decision-numbers.mjs --check` answers 68 row headings, 68 distinct, max D-738, 0 duplicated,
 0 malformed, 4 claims and 0 refusing, and `--control` makes all four plants bite. Block M measured that on the
 eighth head, whose register blob block S6 proves byte-identical to the ninth's; block G11 reads this file again
@@ -3459,7 +3468,7 @@ step 73 by position rather than the tail — the sweep is re-run with `--exclude
 first grep returned that file's own `.pyc` beside it — since `_STEP_VERSION = 73` at
 `tests/integration/test_postgres_mcp_project_selection_live.py:45` is used as
 `[_STEP_VERSION - 1] == _STEP_NAME` at `:166`, which is why its Postgres leg stayed green on the pushed
-head. Measured with this pack staged, the PR diff is 67 files, +4,986/−91 against
+head. Measured with this pack staged, the PR diff is 67 files, +5,010/−91 against
 `origin/main` `f8b044d77`, and the bare-LF census over those 67 working-copy files reads 67 ok,
 0 bare. `logs/gates-rebase5.log` holds the same batch on the sixth head, `logs/gates-rebase3.log` the one on
 `b2b8b11b6` and `logs/gates-rebase2.log`
