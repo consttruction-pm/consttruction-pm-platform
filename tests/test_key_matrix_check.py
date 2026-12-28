@@ -902,3 +902,475 @@ def test_every_collision_refusal_is_proven_to_bite() -> None:
     for name in ("persona_unstable", "evidence_copied_clean", "ambiguous_with_one_candidate",
                  "rerun_of_an_unpressed_letter", "rerun_record_count_wrong", "planted_rerun", "reworded_only"):
         assert "CONTROL %s caught=true" % name in out, "plant %s is not reported as caught: %s" % (name, out[-800:])
+
+
+# ------------------------------------------------------- KB-06: the Enterprise absence adjudication
+
+#: The audit that re-derives the seventeen Enterprise cells from the dumps and from git, the hand-authored claims it
+#: reads, the decision table it writes, and the controls that prove each refusal bites. All four are tracked, so a
+#: register that drifts from its own adjudication is drift CI sees rather than a sentence in a note file.
+ENTERPRISE_AUDIT = REPO / AUDIT_DIR_REL / "key-enterprise-absence-audit.mjs"
+ENTERPRISE_CLAIMS = REPO / AUDIT_DIR_REL / "key-enterprise-claims.tsv"
+ENTERPRISE_ADJUDICATION = REPO / AUDIT_DIR_REL / "key-enterprise-adjudication.tsv"
+ENTERPRISE_TOKEN = "MENU_ABSENT_BY_PRODUCT_DECISION"
+SHELL_SRC = REPO / "apps" / "web" / "src" / "workspace-desktop-shell.ts"
+BLUEPRINT_DOC = REPO / "docs" / "workspace" / "architecture" / "p6-to-cubi-mapping-matrix.md"
+CASCADE_DUMP = EVIDENCE_ROOT / "stage47" / "en-cascades.json"
+REACH_DUMP = EVIDENCE_ROOT / "reach" / "reach-cascades.json"
+
+#: The family KB-06 opened: Help's Enterprise menu, seventeen rows, pinned by identity for the same reason KB-05
+#: pinned its twelve - a new row in this class arrives as a decision to adjudicate, not as a verdict to carry.
+ENTERPRISE_IDS = ["ENG-KEY-K0%d" % n for n in range(68, 85)]
+
+#: What the register's basis column has to name for a leg to count as located: an artefact, a CI run, or an e2e
+#: harness on one side, and a head the evidence root actually records on the other.
+ARTIFACT_TOKEN = re.compile(r"(?:[A-Za-z0-9._@-]+[/\\])+[A-Za-z0-9._@-]+\.(?:json|tsv|md|mjs|py|ts)\b"
+                            r"|[A-Za-z0-9_-]+\.(?:json|tsv|md)\b")
+HEAD_TOKEN = re.compile(r"(?:gitHead|testedCodeSha|evidenceCommitSha|commit|head|sha|main)\s+(?:main\s+)?[0-9a-f]{7,40}\b"
+                        r"|\bon\s+(?:main\s+)?[0-9a-f]{7,40}\b|\brun\s+\d{8,}\b", re.I)
+HEAD_VALUE = re.compile(r"(?:gitHead|testedCodeSha|evidenceCommitSha|commit|head|sha|main)\s+(?:main\s+)?([0-9a-f]{7,40})"
+                        r"|\bon\s+(?:main\s+)?([0-9a-f]{7,40})", re.I)
+RUN_TOKEN = re.compile(r"github-actions run \d|apps/web/e2e/[a-z0-9._-]+|e2e S\d|LOCAL_RUNTIME|run \d{8,}", re.I)
+STATIC_DOC_TOKEN = re.compile(r"docs/|apps/|engineering-v26|pages\.txt|cubi-shortcut-catalogue|catalogue|scan|table"
+                              r"|inventory|:\d|\brow \d|\blines? \d", re.I)
+SHORTCUT_HINT = re.compile(r"(?:shift|ctrl|alt|win|cmd)\+[a-z0-9]+", re.I)
+LABEL_PUNCT = re.compile(r"[\",':;!?()\u00b7\u203a\u2039`|>]")
+
+
+def _norm_label(text: str) -> str:
+    """The auditor's own folding, in Python: ellipsis, shortcut hints, quotes and Persian script are not differences.
+
+    Re-implemented rather than imported on purpose - a leg that calls the same function the audited tool calls proves
+    the tool agrees with itself, which is not the question KB-06 was opened for.
+    """
+
+    s = str(text or "").replace("\u22ef", " ")
+    s = SHORTCUT_HINT.sub(" ", s)
+    s = LABEL_PUNCT.sub(" ", s)
+    s = PERSIAN_SCRIPT.sub(" ", s)
+    return re.sub(r"\s+", " ", s).strip().lower()
+
+
+def _stage_dump() -> dict:
+    return json.load(io.open(CASCADE_DUMP, encoding="utf-8"))
+
+
+def _measured_items(dump: dict) -> list[dict]:
+    out = []
+    for block in dump.get("items") or []:
+        for item in block.get("items") or []:
+            if item and item.get("id"):
+                out.append({
+                    "id": item["id"],
+                    "menu": block.get("menu"),
+                    "persona": "planner" if block.get("persona") == "planner" else "admin",
+                    "label": item.get("label") or "",
+                    "access": item.get("access"),
+                    "disabled": bool(item.get("disabled")),
+                    "window": item.get("window"),
+                })
+    return out
+
+
+def _alt_n_records(dump: dict) -> list[dict]:
+    return [c for c in dump.get("cascades") or [] if re.sub(r"[^A-Z0-9]", "", str(c.get("sequence") or "").upper()).startswith("ALTN")]
+
+
+def _heads_recorded() -> set[str]:
+    """Every head any dump under the evidence root states, seven digits as the register writes them."""
+
+    found = set()
+    pattern = re.compile(r'"(?:gitHead|testedCodeSha|evidenceCommitSha|head_sha|codeHead)"\s*:\s*"([0-9a-f]{7,40})"')
+    for path in EVIDENCE_ROOT.rglob("*.json"):
+        found.update(m.group(1)[:7] for m in pattern.finditer(io.open(path, encoding="utf-8", errors="replace").read()))
+    return found
+
+
+def _history_available() -> bool:
+    """Whether this clone can resolve commits older than its own tip.
+
+    ``actions/checkout`` defaults to ``fetch-depth: 1``, so every CI test leg runs on a one-commit clone where
+    ``git cat-file -e <sha>^{commit}`` answers 128 for any pre-merge commit and ``git log -S`` answers with an empty
+    success (KB-02 measured that on run 51929614526). An assertion that needs history is therefore measured where
+    history exists and named as unmeasurable where it does not - the same rule
+    ``test_the_provenance_tool_verifies_the_committed_carry_file`` already applies to the carry leg - never quietly
+    converted into a pass.
+    """
+
+    return subprocess.run(["git", "rev-parse", "--is-shallow-repository"], capture_output=True, text=True,
+                          cwd=str(REPO)).stdout.strip() != "true"
+
+
+def _probed_rows_without_head(register: dict[str, dict[str, str]]) -> list[str]:
+    return sorted(rid for rid, cells in register.items()
+                  if re.search(r"PROBED", cells["evidence_basis"], re.I)
+                  and not HEAD_TOKEN.search(cells["evidence_basis"] + "\t" + cells["evidence"]))
+
+
+def _unlocated_heads(register: dict[str, dict[str, str]], recorded: set[str]) -> list[str]:
+    """Rows that name a head nothing under the evidence root records.
+
+    Two things locate a head, exactly as ``BASIS_HEAD_NOT_RECORDED`` counts them: a dump that carries it, or git
+    resolving it in this checkout - the auditor accepts either, because the refusal is about a measurement nobody
+    can point at rather than about a sha the repository has never seen. A CI run id counts as located too: the
+    runner is the head, and its artifact is the record.
+    """
+
+    out = []
+    resolved: dict[str, bool] = {}
+    for rid, cells in register.items():
+        if not re.search(r"PROBED", cells["evidence_basis"], re.I):
+            continue
+        for m in HEAD_TOKEN.finditer(cells["evidence_basis"] + "\t" + cells["evidence"]):
+            if re.search(r"\brun\s+\d{8,}", m.group(0)):
+                continue
+            value = re.search(r"([0-9a-f]{7,40})", m.group(0))
+            if not value:
+                continue
+            head = value.group(1)[:7]
+            if head in recorded:
+                continue
+            if head not in resolved:
+                resolved[head] = subprocess.run(
+                    ["git", "rev-parse", "--verify", "--quiet", head + "^{commit}"],
+                    cwd=str(REPO), capture_output=True, text=True).returncode == 0
+            if resolved[head]:
+                continue
+            out.append(rid)
+            break
+    return sorted(out)
+
+
+def _reach_orphans(register: dict[str, dict[str, str]], reach: dict) -> list[str]:
+    seqs = {re.sub(r"[^A-Z0-9]", "", str(c.get("sequence") or "").upper()) for c in reach.get("cascades") or []}
+    rows = {str(c.get("row") or "").replace("ENG-KEY-", "") for c in reach.get("cascades") or []}
+    out = []
+    for rid, cells in register.items():
+        if "reach/reach-cascades.json" not in cells["evidence"]:
+            continue
+        key = re.sub(r"[^A-Z0-9]", "", str(cells["help_key"] or "").upper())
+        if key not in seqs and rid.replace("ENG-KEY-", "") not in rows:
+            out.append(rid)
+    return sorted(out)
+
+
+def test_the_seventeen_absences_are_the_seventeen_the_adjudication_holds() -> None:
+    """The class, its claims and its decision table cover each other, and no verdict moved.
+
+    Seventeen rows carried one shared sentence - "no CUBI counterpart on Alt+N" - which was true of the menu and false
+    of the commands. The adjudication now owns those cells, so the same set has to appear in all three places, each row
+    has to stay DOCUMENTED DIVERGENCE, and the negative the class rests on has to be measurable in the dump rather than
+    quotable from the prose: neither persona's menu model may carry access key "n".
+    """
+
+    register = _read_matrix(REPO / MATRIX_TSV)
+    absent = sorted(rid for rid, cells in register.items() if ENTERPRISE_TOKEN in cells["divergence"])
+    assert absent == ENTERPRISE_IDS, absent
+    for rid in absent:
+        assert register[rid]["status"] == "DOCUMENTED DIVERGENCE", "%s is %s and publishes %s" % (
+            rid, ENTERPRISE_TOKEN, register[rid]["status"])
+
+    claims = sorted("ENG-KEY-" + k for k in _read_table(ENTERPRISE_CLAIMS))
+    adjudicated = sorted("ENG-KEY-" + k for k in _read_table(ENTERPRISE_ADJUDICATION))
+    assert claims == absent, "the claims cover %s while the register carries %s on %d rows" % (claims, absent, len(absent))
+    assert adjudicated == absent, "the decision table covers %s while the register carries %s" % (adjudicated, absent)
+
+    dump = _stage_dump()
+    for persona_key in ("menu_model", "menu_model_admin"):
+        letters = "".join(sorted(str(b.get("accesskey") or "") for b in dump.get(persona_key) or []))
+        assert "n" not in letters, "%s exposes Alt+N (%s), which the class sentence denies" % (persona_key, letters)
+        assert "o" in letters, "%s has no Alt+O, so the successor the adjudication names is not the live menu" % persona_key
+    for record in _alt_n_records(dump):
+        assert record["menu_opened_by_first_key"] is False, record["sequence"]
+        assert not (record.get("item_rows_for_second_key") or []), record["sequence"]
+
+    victim = absent[3]
+    planted = {rid: dict(cells) for rid, cells in register.items()}
+    planted[victim]["status"] = "VERIFIED"
+    promoted = [rid for rid, cells in planted.items()
+                if ENTERPRISE_TOKEN in cells["divergence"] and cells["status"] != "DOCUMENTED DIVERGENCE"]
+    assert promoted == [victim], (
+        "the rule above would not notice an absence row promoted into coverage, so it certifies nothing: %s" % promoted)
+
+
+def test_the_adjudication_cells_are_re_derived_from_the_dumps_and_git() -> None:
+    """Every derived column, asked of the evidence that produced it rather than of the table's own prose.
+
+    The table is what the owner decides from, so a cell that reads well and measures nothing is the defect this line
+    keeps meeting. Below, the successor class, reference, chord, label, state, near-miss and persona list are recomputed
+    from ``stage47/en-cascades.json`` with this file's own folding and grouping rules; the shell line numbers are looked
+    up in the tracked source; the blueprint cites are read from the tracked document; and the two decision commits are
+    resolved and diffed through git once, then required to be the same pair on all seventeen rows - a table whose rows
+    cite different commits is a table someone edited.
+    """
+
+    table = _read_table(ENTERPRISE_ADJUDICATION)
+    register = _read_matrix(REPO / MATRIX_TSV)
+    dump = _stage_dump()
+    items = _measured_items(dump)
+    records = {re.sub(r"[^A-Z0-9]", "", str(r.get("sequence") or "").upper()): r for r in _alt_n_records(dump)}
+    block_lines = io.open(SHELL_SRC, encoding="utf-8", newline="").read().replace("\r\n", "\n").split("\n")
+    doc_lines = io.open(BLUEPRINT_DOC, encoding="utf-8", errors="replace").read().replace("\r\n", "\n").split("\n")
+
+    # Groups exactly as the audit builds them: by menu + row id, with the letters, personas, states and labels it sees.
+    groups: dict[str, dict[str, object]] = {}
+    for item in items:
+        ref = "%s.%s" % (item["menu"], item["id"])
+        group = groups.setdefault(ref, {"letters": [], "personas": [], "disabled": [], "labels": [], "windows": []})
+        for key, value in (("letters", item["access"] or "-"), ("personas", item["persona"]),
+                           ("disabled", "Y" if item["disabled"] else "N"), ("labels", item["label"]),
+                           ("windows", item["window"])):
+            if value and value not in group[key]:
+                group[key].append(value)
+    for group in groups.values():
+        group["lettered"] = any(l != "-" for l in group["letters"]) and "N" in group["disabled"]
+
+    def strengths(command: str) -> tuple[list[str], list[str]]:
+        """Refs that answer Help's text at strong and at weak strength, on the same three tests the audit states."""
+
+        target = _norm_label(command)
+        words = [stem_word(w) for w in target.split(" ") if len(w) >= 5]
+        words = [w for w in words if len(w) >= 4]
+        strong: list[str] = []
+        token: list[str] = []
+        for item in items:
+            label = _norm_label(item["label"])
+            if not label:
+                continue
+            ref = "%s.%s" % (item["menu"], item["id"])
+            if label == target or label.startswith(target) or (len(words) >= 2 and all(w in label for w in words)):
+                if ref not in strong:
+                    strong.append(ref)
+            elif any(w in label for w in words):
+                if ref not in token:
+                    token.append(ref)
+        return strong, token
+
+    def class_of(strong: list[str]) -> tuple[str, str]:
+        org = [r for r in strong if r.startswith("organization.")]
+        for ref in org:
+            if groups[ref]["lettered"]:
+                return "ALT_O_LETTERED", ref
+        for ref in org:
+            if not groups[ref]["lettered"]:
+                return "ALT_O_BLOCKED", ref
+        for ref in strong:
+            if not ref.startswith("organization.") and groups[ref]["lettered"]:
+                return "OTHER_MENU_CANDIDATE", ref
+        return "NOT_MODELLED", "-"
+
+    for rid, row in sorted(table.items()):
+        full = "ENG-KEY-" + rid
+        assert row["help_sequence"] == register[full]["help_key"], (rid, row["help_sequence"])
+        record = records.get(re.sub(r"[^A-Z0-9]", "", row["help_sequence"].upper()))
+        assert record is not None, "%s cites %s, which the Alt-N sweep never pressed" % (rid, row["help_sequence"])
+        assert row["probe_record"] == "%s (%s)" % (record["sequence"], record["persona"]), row["probe_record"]
+        assert row["menu_opened_by_first_key"] == str(record["menu_opened_by_first_key"]).lower() == "false", rid
+        assert row["second_key_consumed"] == str(record.get("second_key_consumed")).lower(), rid
+        assert row["probe_verdict"] == record.get("verdict"), rid
+        channels = list((record.get("second_key_order_B_alt_held") or {}).get("activation") or [])
+        channels += list(record.get("activation") or [])
+        switches = [c for c in channels if str(c).startswith("menu-switch:")]
+        assert row["second_key_effect"] == (switches[0] if switches else "no-switch"), (rid, channels)
+
+        strong, token = strengths(row["help_command"])
+        cls, ref = class_of(strong)
+        assert row["successor_class"] == cls, "%s: the dump supports %s, the table publishes %s" % (rid, cls, row["successor_class"])
+        assert row["successor_ref"] == ref, "%s: the strong match is %s, the table names %s" % (rid, ref, row["successor_ref"])
+        if cls == "NOT_MODELLED":
+            assert row["successor_chord"] == row["successor_line"] == row["successor_label"] == "-", rid
+            assert row["successor_state"] == row["measured_personas"] == "-", rid
+            assert row["near_miss"] == (token[0] if token else "-"), (
+                "%s: the near miss the dump offers is %s, the table says %s" % (rid, token[:1], row["near_miss"]))
+        else:
+            group = groups[ref]
+            assert row["measured_personas"] == "+".join(sorted(group["personas"])), rid
+            assert row["successor_label"] == str(group["labels"][0])[:64], (rid, row["successor_label"])
+            assert row["successor_state"] == "%s; window %s" % (
+                "disabled" if "Y" in group["disabled"] else "enabled", (group["windows"] or ["-"])[0]), (
+                rid, row["successor_state"])
+            assert row["near_miss"] == "-", rid
+            # successor_ref is "menu.id" and the shell's item ids already carry their own menu prefix
+            # ("organization" + "org.resources", "view" + "view.tracking-layouts"), so the needle is the
+            # reference without its first segment - not its last, which is what a leaf looks like at a glance.
+            leaf = ref.split(".", 1)[1]
+            line_no = int(row["successor_line"].rsplit(":", 1)[-1])
+            assert 'id: "%s"' % leaf in block_lines[line_no - 1], (
+                "%s puts %s at %s, which reads %r" % (rid, leaf, row["successor_line"], block_lines[line_no - 1][:60]))
+            if cls == "ALT_O_BLOCKED":
+                assert row["successor_chord"] == "-", (rid, row["successor_chord"])
+            else:
+                menu_letter, own_letter = re.match(r"ALT\+([A-Z]), ([A-Z])", row["successor_chord"]).groups()
+                blocks = dump.get("menu_model") or []
+                block = next((b for b in blocks if b.get("id") == ref.split(".")[0]), None) or next(
+                    (b for b in (dump.get("menu_model_admin") or []) if b.get("id") == ref.split(".")[0]), None)
+                assert block and str(block.get("accesskey", "")).lower() == menu_letter.lower(), (
+                    "%s: the chord says Alt+%s, the model puts %s on Alt+%s" % (
+                        rid, menu_letter, ref.split(".")[0], (block or {}).get("accesskey")))
+                assert own_letter.lower() in [str(l).lower() for l in group["letters"]], (
+                    "%s: the model binds %s, the chord says %s" % (rid, group["letters"], own_letter.lower()))
+
+        for kind, marker in (("block", 'id: "organization",'), ("menus", "getDesktopMenus")):
+            field = "shell_%s_line" % kind
+            line_no = int(row[field].rsplit(":", 1)[-1])
+            assert marker in block_lines[line_no - 1], "%s: %s is %r" % (rid, field, block_lines[line_no - 1][:60])
+
+        cites = list(re.finditer(r":(\d+)\s*\(([^)]*)\)", row["blueprint_cite"]))
+        if not cites:
+            assert row["blueprint_cite"].lower().startswith("none"), (rid, row["blueprint_cite"])
+            hits = [n for n, line in enumerate(doc_lines, 1) if _norm_label(row["help_command"]) in _norm_label(line)]
+            assert not hits, "%s claims the blueprint names no counterpart and line %d does" % (rid, hits[0])
+        for m in cites:
+            line = _norm_label(doc_lines[int(m.group(1)) - 1])
+            for field in m.group(2).split("|"):
+                field = _norm_label(re.sub(r"^[A-Za-z][A-Za-z ]*:\s*", "", field.split(" - ")[0].strip()))
+                if len(field) <= 2:
+                    continue
+                assert field in line, "%s cites :%s for %r, which reads %r" % (rid, m.group(1), field, line[:90])
+        assert row["decision_asked"].strip(), "%s asks the owner nothing" % rid
+        assert register[full]["divergence"].count(ENTERPRISE_TOKEN) == 1, rid
+
+    # The pair is required of every row here; resolving what it points at is git's half, in the leg below.
+    removals = {row["decision_removal"] for row in table.values()}
+    restores = {row["decision_restore"] for row in table.values()}
+    assert len(removals) == len(restores) == 1, "the seventeen rows cite different commits: %s / %s" % (removals, restores)
+
+
+def test_the_decision_pair_the_adjudication_cites_is_the_pair_git_resolves() -> None:
+    """The git half of the decision cells: two real commits, ancestors of HEAD, one removing and one restoring.
+
+    Split out of the derivation leg because it is the only part of that leg that needs history: the CI checkout is
+    ``fetch-depth: 1`` (see ``_history_available``), where the same commands answer "no such object" for commits the
+    repository certainly has. Locally, and in the ``fetch-depth: 0`` witness legs, this is where a table that cites a
+    invented pair, a pair in the wrong sign, or a cell whose PR list the commit subject does not carry, gets refused.
+    """
+
+    if not _history_available():
+        pytest.skip("a fetch-depth 1 clone cannot resolve a commit predating its own tip, so this half measures nothing")
+
+    table = _read_table(ENTERPRISE_ADJUDICATION)
+    removals = {row["decision_removal"] for row in table.values()}
+    restores = {row["decision_restore"] for row in table.values()}
+    assert len(removals) == len(restores) == 1, "the seventeen rows cite different commits: %s / %s" % (removals, restores)
+    for field, value, sign in (("decision_removal", removals.pop(), "-"), ("decision_restore", restores.pop(), "+")):
+        sha = value.split(" ")[0]
+        assert re.fullmatch(r"[0-9a-f]{7,40}", sha), (field, sha)
+        assert subprocess.run(["git", "cat-file", "-e", sha + "^{commit}"], cwd=str(REPO)).returncode == 0, (field, sha)
+        assert subprocess.run(["git", "merge-base", "--is-ancestor", sha, "HEAD"], cwd=str(REPO)).returncode == 0, (
+            "%s: %s is not an ancestor of HEAD" % (field, sha))
+        shown = subprocess.run(["git", "show", "--format=", sha, "--", "apps/web/src/workspace-desktop-shell.ts"],
+                               capture_output=True, text=True, encoding="utf-8", errors="replace",
+                               cwd=str(REPO)).stdout
+        moved = [l for l in shown.split("\n") if 'id: "organization",' in l and l[:1] in ("+", "-")]
+        assert moved, "%s: commit %s changes no organization block in the shell" % (field, sha)
+        assert any(l.startswith(sign) for l in moved), (
+            "%s calls %s the %s commit and git shows %s" % (field, sha, field.split("_")[1], sorted({l[0] for l in moved})))
+        subject = subprocess.run(["git", "show", "-s", "--format=%s", sha], capture_output=True, text=True,
+                                 encoding="utf-8", errors="replace", cwd=str(REPO)).stdout.strip()
+        cited = re.findall(r"#(\d+)", value)
+        assert cited or not re.findall(r"#(\d+)", subject), (
+            "%s: the subject names PR %s and the cell cites none of them" % (field, re.findall(r"#\d+", subject)))
+        assert set("#" + c for c in re.findall(r"#(\d+)", subject)[:3]) >= set("#" + c for c in cited), (
+            "%s cites %s, which the commit subject does not carry" % (field, cited))
+
+
+def stem_word(word: str) -> str:
+    """The same suffix rule the auditor applies, so a plural in Help's text is not a mismatch here."""
+
+    if word.endswith("ies"):
+        return word[:-3] + "y"
+    return word[:-2] if word.endswith(("es", "s")) and len(word) > 4 else word
+
+
+def command_in_line(command: str, line: str) -> bool:
+    """Whether Help's command text reads the same as a blueprint row once both are folded."""
+
+    return _norm_label(command) in _norm_label(line)
+
+
+def test_no_probed_row_rests_on_an_unnamed_artifact() -> None:
+    """KB-06c's register-wide rule, read from the dumps rather than from the sentences about them.
+
+    Three shapes were live in the published register before this unit: 79 rows whose basis said PROBED without ever
+    naming the artifact or the head it was measured on, 73 rows citing ``reach/reach-cascades.json`` - a six-record
+    dump - for a sequence that dump never pressed, and carried prose that dropped a leg its own basis still named. All
+    three are computed here from the JSON and the register cells; each detector is planted on one row before it is
+    allowed to report zero, because an empty result and a blind check look identical from here. Whether a named head is
+    locatable at all is the next leg's question, because half of it is git.
+    """
+
+    register = _read_matrix(REPO / MATRIX_TSV)
+    reach = json.load(io.open(REACH_DUMP, encoding="utf-8"))
+
+    cite_reach = sorted(rid for rid, cells in register.items() if "reach/reach-cascades.json" in cells["evidence"])
+    assert _reach_orphans(register, reach) == [], (
+        "these rows cite the reach dump for a sequence its %d records never pressed: %s" % (
+            len(reach.get("cascades") or []), _reach_orphans(register, reach)[:6]))
+    assert len(cite_reach) == len(reach.get("cascades") or []), (
+        "%d rows cite a dump that holds %d records - a citation count that diverges from the dump is how the "
+        "pre-KB-06c register read as evidence" % (len(cite_reach), len(reach.get("cascades") or [])))
+
+    probed = sorted(rid for rid, cells in register.items() if re.search(r"PROBED", cells["evidence_basis"], re.I))
+    assert len(probed) >= 100, "only %d rows file a PROBED basis; check the register is still the staged one" % len(probed)
+    assert _probed_rows_without_head(register) == [], (
+        "PROBED legs with no head anywhere on the row: %s" % _probed_rows_without_head(register)[:6])
+    no_artifact = sorted(rid for rid in probed
+                         if not (ARTIFACT_TOKEN.search(register[rid]["evidence_basis"] + "\t" + register[rid]["evidence"])
+                                 or RUN_TOKEN.search(register[rid]["evidence_basis"] + "\t" + register[rid]["evidence"])))
+    assert no_artifact == [], "PROBED legs that name no artifact, harness or run: %s" % no_artifact[:6]
+    statics = sorted(rid for rid, cells in register.items() if re.search(r"STATIC", cells["evidence_basis"], re.I))
+    assert [rid for rid in statics if not STATIC_DOC_TOKEN.search(register[rid]["evidence_basis"])] == [], (
+        "STATIC legs that name nothing they read: %s"
+        % [rid for rid in statics if not STATIC_DOC_TOKEN.search(register[rid]["evidence_basis"])][:6])
+    # Whether each remaining head is actually locatable is git's half, in the leg below; everything asserted above is
+    # readable from the tracked dumps and the register cells alone.
+
+    # The detectors, planted. A check that reports zero on its own output is only a check if it can report one.
+    victim = probed[0]
+    planted = {rid: dict(cells) for rid, cells in register.items()}
+    planted[victim]["evidence_basis"] = re.sub(
+        r"(gitHead|testedCodeSha|evidenceCommitSha|main)\s+[0-9a-f]{7,40}", r"\1 ", planted[victim]["evidence_basis"])
+    planted[victim]["evidence"] = re.sub(r"run \d{8,}", "run", planted[victim]["evidence"])
+    assert _probed_rows_without_head(planted) == [victim], (
+        "stripping %s's head did not single it out, so the head rule above reads nothing: %s" % (
+            victim, _probed_rows_without_head(planted)[:6]))
+
+    # The plant has to pick a row that does not already cite the dump: on a register whose six citations all match
+    # their sequences, re-citing an existing one is a no-op and proves nothing.
+    other = sorted(set(register) - set(cite_reach))[0]
+    planted = {rid: dict(cells) for rid, cells in register.items()}
+    planted[other]["evidence"] = (planted[other]["evidence"] + ", reach/reach-cascades.json").replace(", ,", ",")
+    orphans = _reach_orphans(planted, reach)
+    assert other in orphans, "citing the reach dump on %s did not register as an orphan: %s" % (other, orphans[:6])
+
+    # And the head locator itself is planted in the leg below, where the clone can actually resolve a commit.
+
+
+def test_a_probed_head_must_be_recorded_by_an_artifact_or_resolved_by_git() -> None:
+    """KB-06c's second locator: a head no dump records and no full clone resolves is a head nobody can point at.
+
+    Twelve rows rest on git alone in the published register - K013, K023, K051, K090, K091, K098-K101, K104, K105 and
+    K134 name a head their evidence sentence carries and no stage dump repeats. That is legal, and it is only legal
+    because history resolves it, so the leg that measures it has to be a leg with history: in a ``fetch-depth: 1``
+    checkout the same call reports all twelve as unlocated, which is a statement about the clone rather than about the
+    register. The stray-head plant lives here for the same reason - it has to be distinguishable from an unfetched
+    commit, and a one-commit clone cannot tell.
+    """
+
+    if not _history_available():
+        pytest.skip("a fetch-depth 1 clone reports every carried head as unlocated, which proves nothing either way")
+
+    register = _read_matrix(REPO / MATRIX_TSV)
+    recorded = _heads_recorded()
+    unlocated = _unlocated_heads(register, recorded)
+    assert unlocated == [], (
+        "heads no dump under the evidence root records and git would have to resolve: %s" % unlocated[:6])
+
+    probed = sorted(rid for rid, cells in register.items() if re.search(r"PROBED", cells["evidence_basis"], re.I))
+    stray = probed[0]
+    planted = {rid: dict(cells) for rid, cells in register.items()}
+    planted[stray]["evidence_basis"] = re.sub(r"[0-9a-f]{7,40}", "0b0b0b0b0b0b0", planted[stray]["evidence_basis"], count=1)
+    assert _unlocated_heads(planted, recorded) == [stray], (
+        "replacing one head on %s with an unknown one did not single it out: %s" % (
+            stray, _unlocated_heads(planted, recorded)[:6]))
+

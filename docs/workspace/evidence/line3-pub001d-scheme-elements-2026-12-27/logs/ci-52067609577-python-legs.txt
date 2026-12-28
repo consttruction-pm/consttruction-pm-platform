@@ -1,0 +1,29 @@
+CI run 52067609577 - ConstructionPM CI, pull_request leg on line3/pub001d-scheme-elements head fa286ceb9
+harvested with: gh run view 52067609577 --log-failed | awk -F'\t' '{print $1"\t"$3}' | grep -E "FAILED |failed, .*passed" | sort -u
+
+Three python lanes, same three assertions, same tally in each lane:
+
+test (3.11)  2026-12-27T06:38:53Z  FAILED tests/test_migrations_identity_account_columns.py::test_a_production_shaped_database_starts_answering_session_reads - AssertionError: assert ['identity-ac...-column', ...] == ['identity-ac...-column', ...]
+test (3.11)  2026-12-27T06:38:53Z  FAILED tests/test_migrations_summary_baseline_register.py::test_a_deployment_without_the_baseline_register_starts_answering_a_baseline_run - AssertionError: assert ['summary-bas...egister', ...] == ['summary-bas...egister', ...]
+test (3.11)  2026-12-27T06:38:53Z  FAILED tests/test_migrations_summary_register.py::test_a_deployment_without_the_register_starts_answering_a_summarize_run - AssertionError: assert ['project-sum...egister', ...] == ['project-sum...egister', ...]
+test (3.11)  2026-12-27T06:38:53Z  3 failed, 13050 passed, 32 skipped, 6 warnings, 17 subtests passed in 1341.38s (0:22:21)
+test (3.12)  2026-12-27T06:32:26Z  FAILED tests/test_migrations_identity_account_columns.py::test_a_production_shaped_database_starts_answering_session_reads - AssertionError: assert ['identity-ac...-column', ...] == ['identity-ac...-column', ...]
+test (3.12)  2026-12-27T06:32:26Z  FAILED tests/test_migrations_summary_baseline_register.py::test_a_deployment_without_the_baseline_register_starts_answering_a_baseline_run - AssertionError: assert ['summary-bas...egister', ...] == ['summary-bas...egister', ...]
+test (3.12)  2026-12-27T06:32:27Z  FAILED tests/test_migrations_summary_register.py::test_a_deployment_without_the_register_starts_answering_a_summarize_run - AssertionError: assert ['project-sum...egister', ...] == ['project-sum...egister', ...]
+test (3.12)  2026-12-27T06:32:27Z  3 failed, 13050 passed, 32 skipped, 38 warnings, 17 subtests passed in 962.47s (0:16:02)
+test (3.13)  2026-12-27T06:38:15Z  FAILED tests/test_migrations_identity_account_columns.py::test_a_production_shaped_database_starts_answering_session_reads - AssertionError: assert ['identity-ac...-column', ...] == ['identity-ac...-column', ...]
+test (3.13)  2026-12-27T06:38:15Z  FAILED tests/test_migrations_summary_baseline_register.py::test_a_deployment_without_the_baseline_register_starts_answering_a_baseline_run - AssertionError: assert ['summary-bas...egister', ...] == ['summary-bas...egister', ...]
+test (3.13)  2026-12-27T06:38:16Z  FAILED tests/test_migrations_summary_register.py::test_a_deployment_without_the_register_starts_answering_a_summarize_run - AssertionError: assert ['project-sum...egister', ...] == ['project-sum...egister', ...]
+test (3.13)  2026-12-27T06:38:16Z  3 failed, 13050 passed, 32 skipped, 38 warnings, 17 subtests passed in 1307.75s (0:21:47)
+
+Each assertion is a name mismatch inside a pinned ordered applied-step list, not a length mismatch: the
+version 74 was already present in every sibling list, so the tail read one step further than the names did.
+
+The same run's other legs on this head, from gh run list --branch line3/pub001d-scheme-elements:
+  52067609551  ConstructionPM Web CI        success  5m22s
+  52067609500  PostgreSQL Integration       success  2m7s
+  52067609634  Client Typecheck             success  1m45s
+  52067609577  ConstructionPM CI            failure  23m23s
+
+Repaired by naming project-website-scheme-elements in each of the three tails (commit 356f3139f), which
+gives 21 passed, 3 skipped in 20.80s locally for the trio.

@@ -416,6 +416,70 @@ def test_scheme_save_replace_and_delete_routes() -> None:
     assert call(routes, "DELETE", BASE + "/schemes/ocean")[0] == 404
 
 
+def test_the_listing_carries_the_display_properties_inventory() -> None:
+    routes, _, _, _ = build()
+    listing = call(routes, "GET", BASE)[2]
+    catalogue = call(routes, "GET", BASE + "/catalogue")[2]
+    assert listing["scheme_tabs"] == catalogue["scheme_tabs"] == [
+        {"value": "splash", "label": "Splash"},
+        {"value": "main", "label": "Main Form"},
+    ]
+    assert [entry["value"] for entry in listing["scheme_elements"]] == [
+        "site-name",
+        "splash-text",
+        "description",
+        "navigation",
+        "page-heading",
+        "table-heading",
+        "body-text",
+    ]
+    assert [entry["tab"] for entry in listing["scheme_elements"]] == [
+        "splash",
+        "splash",
+        "splash",
+        "main",
+        "main",
+        "main",
+        "main",
+    ]
+    assert all(entry["selectors"] for entry in listing["scheme_elements"])
+    assert all(
+        entry["fields"] == ["color", "format_color", "x", "y", "font", "size", "bold", "italic"]
+        for entry in listing["scheme_elements"]
+    )
+    assert listing["element_limits"] == catalogue["element_limits"]
+
+
+def test_elements_survive_the_scheme_route_and_reach_the_served_page() -> None:
+    routes, _, _, _ = build()
+    status, _, saved = call(
+        routes,
+        "POST",
+        BASE + "/schemes",
+        body={
+            "name": "Ocean",
+            "elements": {"page-heading": {"format_color": "#FFCC00", "size": 30}, "site-name": {"x": 8, "y": -2}},
+        },
+    )
+    assert status == 201
+    assert list(saved["scheme"]["elements"]) == ["site-name", "page-heading"]
+    assert saved["scheme"]["elements"]["page-heading"]["format_color"] == "#ffcc00"
+    website = call(routes, "POST", BASE, body=publish_payload(scheme_id="ocean"))[2]["website"]
+    html = call(routes, "GET", f"{BASE}/{website['website_id']}/files/index.html")[2]
+    assert "/* scheme-element page-heading */ main h2{color:#ffcc00;font-size:30px}" in html
+    assert "/* scheme-element site-name */ header.splash h1{position:relative;left:8px;top:-2px}" in html
+    # The write response is not the record; a reload of the schemes route has to answer the same styles.
+    reloaded = call(routes, "GET", BASE + "/schemes")[2]["schemes"]
+    assert [row["scheme_id"] for row in reloaded] == ["default", "ocean"]
+    assert reloaded[1]["elements"]["site-name"] == saved["scheme"]["elements"]["site-name"]
+    status, _, refused = call(
+        routes, "POST", BASE + "/schemes", body={"name": "Bad", "elements": {"logo": {"size": 10}}}
+    )
+    assert status == 400 and refused["code"] == "INVALID_WEBSITE_SCHEME_ELEMENT"
+    assert refused["message_key"] == "error.project_website.scheme_element"
+    assert refused["details"] == {"element": "logo"}
+
+
 def test_refusals_keep_the_contract_envelope_and_codes() -> None:
     routes, _, _, _ = build()
     status, _, body = call(routes, "POST", BASE, body={"name": "", "directory": "x"})

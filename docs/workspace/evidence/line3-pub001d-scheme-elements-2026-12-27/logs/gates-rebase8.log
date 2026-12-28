@@ -1,0 +1,855 @@
+=== clean rebuild starts 2026-12-28T05:51:07+03:30 ===
+=== head 009d44e12 on origin/main af6b05089 ===
+ram load 79% avail 1.65 GB
+=== Z0 diff against origin/main (main moved once since the seventh head: #2880, HS-032's line-regime fence, which booked D-738 and appended 88 lines to this register at line 3398) ===
+ 66 files changed, 4599 insertions(+), 91 deletions(-)
+files 66
+=== Z0b the eighth head tree against the merge of the seventh head onto the new base ===
+rebased head tree 8334f4170c5ef8b8442c1b36067a028f62bde422
+staged merge tree 8334f4170c5ef8b8442c1b36067a028f62bde422 (the merge was left uncommitted on purpose; if these two match, the rebase moved no content)
+=== A1 harness-selectors, 2026-12-28T05:51:12+03:30 ===
+ram load 79% avail 1.68 GB
+A1 rc=0 | ℹ tests 71|ℹ pass 71|ℹ fail 0|
+=== A2 five e2e suites in one node --test process (the shape that caught the handle-wait fault) ===
+ram load 82% avail 1.44 GB
+A2 rc=0 | ℹ handleWaitMs=862 budgetMs=15000|ℹ tests 61|ℹ pass 61|ℹ fail 0|
+=== A3 same five suites, one process per file, as apps/web/package.json chains them, 2026-12-28T05:54:55+03:30 ===
+ram load 85% avail 1.15 GB
+A3 witness-control rc=0 | ℹ tests 18|ℹ pass 18|ℹ fail 0|
+A3 witness-boot rc=0 | ℹ tests 12|ℹ pass 12|ℹ fail 0|
+A3 ram-instrument rc=0 | ℹ tests 3|ℹ pass 3|ℹ fail 0|
+A3 nav-flyout rc=0 | ℹ tests 14|ℹ pass 14|ℹ fail 0|
+A3 witness-teardown rc=0 | ℹ tests 14|ℹ pass 14|ℹ fail 0|
+=== B tsx unit legs, from apps/web where those two files live ===
+ram load 86% avail 1.2 GB
+B rc=0 | ℹ tests 64|ℹ pass 64|ℹ fail 0|
+=== B2 node --check, 2026-12-28T05:57:07+03:30 ===
+check ok apps/web/e2e/project-website-v26.mjs
+check ok apps/web/e2e/harness-selectors.test.mjs
+check ok apps/web/e2e/witness-teardown.test.mjs
+check ok docs/qa/tools/v26-help-parity-audit/preflight-witness-hooks.mjs
+=== B3 migration trio ===
+ram load 85% avail 1.24 GB
+B3 rc=0 | 21 passed, 3 skipped in 9.50s|
+=== F website pytest suites (8) ===
+ram load 87% avail 0.92 GB
+F rc=0 | 146 passed in 27.73s|
+=== H pwrc20 legend trace ===
+ram load 78% avail 1.58 GB
+H rc=0 | 9 passed in 20.32s|
+=== L register decision numbers, 2026-12-28T05:58:35+03:30 ===
+ram load 86% avail 1.12 GB
+L rc=0 | 8 passed in 11.80s|
+=== I the three quartet files this row rides on, 2026-12-28T05:59:03+03:30 ===
+ram load 88% avail 0.92 GB
+I rc=0 | 45 passed in 6.75s|
+=== I2 key_matrix_check alone on the eighth head - #2878 touched the carry file and #2880 did not, so the base-side red is re-measured, not assumed ===
+ram load 85% avail 1.19 GB
+I2 rc=1 |         result = subprocess.run(["node", str(PROVENANCE_REL), "--verify"], capture_output=True, text=True,|E         PROVENANCE_DRIFT docs/qa/tools/v26-help-parity-audit/key-matrix-overrides.tsv line 2 is not what the history implies (tracked 66 lines vs derived 66): "ENG-KEY-K013\tcubi_impl\tmenu \"workspace\" opens on Alt+F via apps/web/sr"|1 failed, 23 passed in 97.71s (0:01:37)|
+I2 red leg: FAILED tests/test_key_matrix_check.py::test_the_provenance_tool_verifies_the_committed_carry_file
+=== S the line-regime fence this base adds, run alone over the tests this unit ships, 2026-12-28T06:01:12+03:30 ===
+ram load 87% avail 1.45 GB
+S fence rc=0 | 12 passed in 157.70s (0:02:37)|
+S audit rc=0 | audited 1046 files, 1 findings: lf-needle-on-raw-read=0, bare-lf-split-on-raw-read=1, crlf-needle-on-read=0|  tests/test_project_website_reports_v26.py:880 bare-lf-split-on-raw-read  HELP_PATH.read_bytes(...).decode(...).split("\n")|3 claims, 0 refusing|
+S scope: the fence audits 1046 test files, of which this branch adds 31 and edits 30; the exceptions file names 1 entry
+=== R8 the provenance control pinned to the new base, ancestry the right way round, exit from node, grep rc its own ===
+ram load 93% avail 0.94 GB
+control checkout HEAD 7634bb083 | origin/main af6b05089 | shallow false
+branch head 009d44e12 an ancestor of the control commit? no, as it must be: the control carries none of this branch
+merge-base(7634bb083, 009d44e12) = 7634bb083
+control tree grep -c normalize_scheme_elements: rc=1 hits=
+control tree grep -c project-website-scheme-elements: rc=1 hits=
+control tree grep -c ELEMENT_FIELDS: rc=1 hits=
+control_verify_exit=1 (node direct, no pipe)
+head_verify_exit=1 (node direct, no pipe)
+control output, every line the tool printed: HEAD 7634bb083 regenerated into a temporary directory | drifted cells: 64 across 15 rows; carried 64, refreshed 0 {"cubi_impl":7,"method":7,"precondition":7,"actual":14,"divergence":13,"evidence":13,"eviden | carried prose comes from 4 commits: |   b45b2a3a5 2026-12-09 docs(qa): record CB-17 close-out on the combined head |   e053b6c70 2026-12-26 CB-69 booking: the Progress Spotlight witness, and ENG-KEY-K046 re |   322631bf6 2026-12-28 feat(p6-codes): a code labelled Global is filed once for the tenan |   a405608dd 2026-12-28 line5 KB-04: re-stage the 103 cascade rows on stage47, and fix the | PROVENANCE_DRIFT docs/qa/tools/v26-help-parity-audit/key-matrix-overrides.tsv line 2 is not what the history implies (tracked 66 lines vs derived 66):
+head output, every line the tool printed: HEAD 009d44e12 regenerated into a temporary directory | drifted cells: 64 across 15 rows; carried 64, refreshed 0 {"cubi_impl":7,"method":7,"precondition":7,"actual":14,"divergence":13,"evidence":13,"eviden | carried prose comes from 4 commits: |   b45b2a3a5 2026-12-09 docs(qa): record CB-17 close-out on the combined head |   e053b6c70 2026-12-26 CB-69 booking: the Progress Spotlight witness, and ENG-KEY-K046 re |   322631bf6 2026-12-28 feat(p6-codes): a code labelled Global is filed once for the tenan |   a405608dd 2026-12-28 line5 KB-04: re-stage the 103 cascade rows on stage47, and fix the | PROVENANCE_DRIFT docs/qa/tools/v26-help-parity-audit/key-matrix-overrides.tsv line 2 is not what the history implies (tracked 66 lines vs derived 66):
+drift identical on control and head: True | PROVENANCE lines control 1 head 1
+=== C preflight on the eighth head, 2026-12-28T06:08:01+03:30 ===
+ram load 90% avail 0.74 GB
+project-website-v26 | harness: apps\web\e2e\project-website-v26.mjs web sources: D:\Temp\line3-pub001d-wt\apps\web\src attributes painted through .dataset assignments: 216 attr names: 33/33 resolved attr=value pairs: 27/27 resolved command ids: 1/1 resolved api routes: 3/3 resolved PREFLIGHT GREEN: every asserted hook, command id and route resolves in the merged sources 
+dictionary-codes-v26 | harness: apps\web\e2e\dictionary-codes-v26.mjs web sources: D:\Temp\line3-pub001d-wt\apps\web\src attributes painted through .dataset assignments: 216 attr names: 17/17 resolved attr=value pairs: 8/8 resolved command ids: 0/0 resolved api routes: 3/3 resolved PREFLIGHT GREEN: every asserted hook, command id and route resolves in the merged sources 
+
+hook_control_exit=0 | control: data-activity-context-menu in set=true | fabricated data-activity-context-menu-not-a-hook resolves=no|control: value="admin" resolves=yes | fabricated value="admin-not-a-role" resolves=NO (correct)|HOOK-CONTROL ok|
+=== D census + control ===
+ram load 92% avail 0.85 GB
+D census rc=0 | census keyboard=136 ({"VERIFIED":91,"BLOCKED":21,"DOCUMENTED DIVERGENCE":24}) context=193 ({"VERIFIED":180,"BLOCKED":9,"DOCUMENTED DIVERGENCE":4}) search=52 ({"VERIFIED":44,"DOCUMENTED DIVERGENCE":8})|census toolbar=139 ({"MATCH":84,"ENTERPRISE_SCOPE":6,"PARTIAL":28,"GAP":15,"DOCUMENTED_DIVERGENCE":5,"P6_DESKTOP_ONLY":1}) register=141 rows, line-5 verified=51 partial=1 zero-scenario=0|GREEN: line 5's four ledgers and its witness rows are in the closed disp
+census_control_exit=0 | CONTROL closed_row_reopens_on_the_old_red caught=true findings=3 first=register exchange-v26: status PARTIAL, expected VERIFIED|CONTROL PASS: all 9 planted falsifications were refused|
+=== D8 the census run in a checkout pinned to the new base, so the keyboard split booked here is the base's rather than this unit's, 2026-12-28T06:09:16+03:30 ===
+control checkout HEAD 7634bb083 | shallow false | branch head an ancestor of it? no
+control_census_exit=0 | census keyboard=136 ({"VERIFIED":91,"BLOCKED":21,"DOCUMENTED DIVERGENCE":24}) context=193 ({"VERIFIED":180,"BLOCKED":9,"DOCUMENTED DIVERGENCE":4}) search=52 ({"VERIFIED":44,"DOCUMENTED DIVERGENCE":8})|census toolbar=139 ({"MATCH":84,"ENTERPRISE_SCOPE":6,"PARTIAL":28,"GAP":15,"DOCUMENTED_DIVERGENCE":5,"P6_DESKTOP_ONLY":1}) register=141 rows, line-5 verified=51 partial=1 zero-scenario=0|GREEN: line 5's four ledgers and
+head_census rc=0 | census keyboard=136 ({"VERIFIED":91,"BLOCKED":21,"DOCUMENTED DIVERGENCE":24}) context=193 ({"VERIFIED":180,"BLOCKED":9,"DOCUMENTED DIVERGENCE":4}) search=52 ({"VERIFIED":44,"DOCUMENTED DIVERGENCE":8})|census toolbar=139 ({"MATCH":84,"ENTERPRISE_SCOPE":6,"PARTIAL":28,"GAP":15,"DOCUMENTED_DIVERGENCE":5,"P6_DESKTOP_ONLY":1}) register=141 rows, line-5 verified=51 partial=1 zero-scenario=0|GREEN: line 5's four ledgers and its witness rows are in the closed disp
+D8 note: the control checkout is main at the base this branch lands onto and carries none of this branch, so a keyboard split that matches between the two lines is the base moving, not this unit; the register and matrix the two runs read differ by this unit's rows, which is why the register= tallies are compared separately.
+=== E register run claims + src citation coverage ===
+runclaims rc=0 | register 141 rows, 154 citations, 134 distinct runs, 25 rows cite no run, 0 cited runs absent from the map|14 claims, 0 rows refusing|evidence 25 non-CI rows, 0 relocate, 3 resolve as written, 0 cite a directory, 22 phrase-only against a baseline of 22, 0 unresolvable, 0 ambiguous|
+srccov rc=0 | files 38 carriers 70 cites 153 anchored 96 unanchored 57|baseline pinned 57 today 57 grown 0 shrunk 0|GREEN: every anchored src citation resolves, and the unanchored class is exactly the pinned set|
+=== M register-decision-numbers --check and --control on the eighth head, 2026-12-28T06:10:03+03:30 ===
+rdn rc=0 | register 68 row headings, 68 distinct, max D-738, 0 duplicated, 0 malformed, dividers at 3752|NOT RE-MEASURED: decision-row-lost-from-base|4 claims, 0 refusing|
+rdn_control_exit=0 |   decision-number-duplicate: bites (no two rows may book the same `### D-<n>` number)|  decision-heading-malformed: bites (a `### D` row heading must read `### D-<digits> ` plus a title)|  decision-row-lost-from-base: bites (every row the base ref carries must still be present here)|  rules-divider-shape: bites (one `---` divider above the rules heading, with a blank line kept above it)|control 4 plants, 0 not biting; the unmutated copy refuses 0 ways|
+=== K migration tail-pin audit ===
+tests/test_ai_action_decision_tools.py:823:    assert len(PRODUCTION_STEPS) == 74
+tests/test_migrations_report_organizations.py:62:    assert len(PRODUCTION_STEPS) == 74
+chain tail 74 project-website-scheme-elements steps 74
+pins step 73 without step 74: tests/integration/test_postgres_mcp_project_selection_live.py
+=== N coverage-matrix check alone, 2026-12-28T06:11:15+03:30 ===
+ram load 84% avail 1.21 GB
+N rc=0 | 5 passed in 17.28s|
+=== G doc gates (5 files) on the eighth head, 2026-12-28T06:11:51+03:30 ===
+ram load 82% avail 1.38 GB
+G rc=0 | 45 passed in 488.66s (0:08:08)|
+=== P2 matrix section 2.1 date-led rows: new base vs this tree ===
+working §2.1 date-led rows: 272
+origin/main §2.1 date-led rows: 272
+this row present in working, absent on base: True / True
+=== REBASE-8 batch done 2026-12-28T06:20:22+03:30 ===
+=== S6 the ninth rebase onto af6b05089 (#2783, line 2 ACT-015) and what it moved, 2026-12-28T06:26:45+03:30 ===
+eighth head ffd6cabc8 on base 7634bb083 | ninth head 9d2648d22 on base af6b05089 | origin/main af6b05089
+this branch moves 67 path(s) on the eighth base and 67 on the ninth; symmetric difference none
+of the 67 paths in both, 1 carry a different blob after the rebase: ['docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md']
+main moved 67 path(s) between the two bases; 1 of them are paths this branch also moves: ['docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md']
+rebase conflicts: none - `git rebase origin/main` replayed 15 commits and reported "Successfully rebased"; the reflog subject reads rebase (finish): returning to refs/heads/line3/pub001d-scheme-elements
+register: base 3497 -> 3497 lines (main +0), branch head sat at 3763 -> 3763; this unit's row now at line 3156
+matrix: base 821 -> 822 lines (main +1), branch head sat at 822 -> 823; this unit's row now at line 141
+tree of the eighth head cb72f5a94357 | ninth head 88f1dc38ee60 (they differ by main's own 66 paths, listed above)
+S6 note: the legs above that do not read a document - A1, A2, A3, B, B2, B3, F, H, L, C, the fence and the tail-pin sweep - ran on 009d44e12, and every blob they read is byte-identical on 9d2648d22 (ffd6cabc8, the commit the comparison measured, adds only this log file to that tree, and the rebase changed exactly one of the 67 paths: the acceptance matrix), so they are carried rather than re-run. The legs that read this register or the acceptance matrix - D, D8, E, M, G, N, I, I2, R8 and P2 - are re-measured in block G8 on the settled text, because #2783 rewrote the matrix requirement row, inserted a section 2.1 row, re-pinned register-run-claims.json and added nine lines to the boot-contract test this row rides.
+=== S6 done 2026-12-28T06:26:51+03:30 ===
+=== G8 doc gates, quartet, fence, coverage check and the doc-reading node audits on the settled text, 2026-12-28T06:46:57+03:30 ===
+head 9d2648d22 dirty (this batch reads the working tree that becomes the next commit) | origin/main f8b044d77
+the base this branch was rebased onto: af6b05089 | the eighth-head batch ran on 9d2648d22
+load 76% avail 1.91 GB
+docgate_exit=0 (pytest invoked directly, exit from pytest) | 45 passed in 434.45s (0:07:14)
+quartet_exit=0 | 45 passed in 44.84s
+fence_exit=0 | 12 passed in 245.48s (0:04:05)
+cov_exit=0 | 5 passed in 28.58s
+keymatrix_exit=1 | 1 failed, 23 passed in 161.78s (0:02:41) | red leg: FAILED tests/test_key_matrix_check.py::test_the_provenance_tool_verifies_the_committed_carry_file
+rowcount rc=0 | working §2.1 date-led rows: 273 | origin/main §2.1 date-led rows: 272 | this row present in working, absent on base: True / True | rows only in the working copy: 1 -> ['| 2026-12-27 | PUB-001d (matrix line 129) - the Web Site Dis'] | register headings: 68, distinct 68, duplicated 0, max D-738
+census_exit=0 | census keyboard=136 ({"VERIFIED":91,"BLOCKED":21,"DOCUMENTED DIVERGENCE":24}) context=193 ({"VERIFIED":180,"BLOCKED":9,"DOCUMENTED DIVERGENCE":4}) search=52 ({"VERIFIED":44,"DOCUMENTED DIVERGENCE":8}) | census toolbar=139 ({"MATCH":84,"ENTERPRISE_SCOPE":6,"PARTIAL":28,"GAP":15,"DOCUMENTED_DIVERGENCE":5,"P6_DESKTOP_ONLY":1}) register=141 rows, line-5 verified=51 partial=1 zero-scenario=0 | GREEN: line 5's four ledgers and its witness rows are in the closed 
+census_control_exit=0 | sagree | CONTROL visual_row_loses_a_cell caught=true findings=2 first=register workspace-visual-acceptance-v26: counters 5/0 disagree with  | CONTROL row_falls_back_to_a_zero_scenario_booking caught=true findings=3 first=register activity-details-behavior-v26: counters 0/ | CONTROL closed_row_reopens_on_the_old_red caught=true findings=3 first=register exchange-v26: status PARTIAL, expected VERIFIED | CONTROL PASS: all 9 planted falsifications were refused
+runclaims_exit=0 | register 141 rows, 155 citations, 135 distinct runs, 24 rows cite no run, 0 cited runs absent from the map | 14 claims, 0 rows refusing | evidence 24 non-CI rows, 0 relocate, 3 resolve as written, 0 cite a directory, 21 phrase-only against a baseline of 21, 0 unresolvable, 0 ambiguous
+srccov_exit=0 | files 38 carriers 70 cites 153 anchored 96 unanchored 57 | baseline pinned 57 today 57 grown 0 shrunk 0 | GREEN: every anchored src citation resolves, and the unanchored class is exactly the pinned set
+rdn_exit=0 | register 68 row headings, 68 distinct, max D-738, 0 duplicated, 0 malformed, dividers at 3785 | NOT RE-MEASURED: decision-row-lost-from-base | 4 claims, 0 refusing
+rdn_control_exit=0 | decision-number-duplicate: bites (no two rows may book the same `### D-<n>` number) | decision-heading-malformed: bites (a `### D` row heading must read `### D-<digits> ` plus a title) | decision-row-lost-from-base: bites (every row the base ref carries must still be present here) | rules-divider-shape: bites (one `---` divider above the rules heading, with a blank line kept above it) | control 4 plants, 0 not biting; the unmutated copy refuses 0 ways
+preflight_exit=0 | eb\src attributes painted through .dataset assignments: 216 attr names: 33/33 resolved attr=value pairs: 27/27 resolved command ids: 1/1 resolved api routes: 3/3 resolved PREFLIGHT GREEN: every asserted hook, command id and route resolves in the merged sources
+hook_control_exit=0 | HOOK-CONTROL ok
+verify_exit=1 | PROVENANCE_DRIFT docs/qa/tools/v26-help-parity-audit/key-matrix-overrides.tsv line 2 is not what the history implies (tracked 66 lines vs derived 66): "ENG-KEY-K013\tcubi_impl\tmenu \"workspace\" open
+G8 note: every exit above comes from the process named, not from a pipe. The text this batch reads is the restated register row, matrix row and witness.md, and the only digits that move after it are the ones zfix.py settles to its own fixed point (the diffstat) and the timings booked from this block, which no gate reads.
+=== G8 done 2026-12-28T07:03:42+03:30 ===
+=== D8 the census in a checkout pinned to the base this branch lands onto, 2026-12-28T07:03:43+03:30 ===
+control checkout HEAD f8b044d77 | worktree origin/main f8b044d77 | branch head 9d2648d22 | shallow false
+branch head 9d2648d22 an ancestor of the control commit? no
+control_census_exit=0 | census keyboard=136 ({"VERIFIED":91,"BLOCKED":21,"DOCUMENTED DIVERGENCE":24}) context=193 ({"VERIFIED":180,"BLOCKED":9,"DOCUMENTED DIVERGENCE":4}) search=52 ({"VERIFIED":44,"DOCUMENTED DIVERGENCE":8}) | census toolbar=139 ({"MATCH":84,"ENTERPRISE_SCOPE":6,"PARTIAL":28,"GAP":15,"DOCUMENTED_DIVERGENCE":5,"P6_DESKTOP_ONLY":1}) register=141 rows, line-5 verified=51 partial=1 zero-scenario=0 | GREEN: line 5's four ledgers and its witness rows are in the closed 
+head_census_exit=0 | census keyboard=136 ({"VERIFIED":91,"BLOCKED":21,"DOCUMENTED DIVERGENCE":24}) context=193 ({"VERIFIED":180,"BLOCKED":9,"DOCUMENTED DIVERGENCE":4}) search=52 ({"VERIFIED":44,"DOCUMENTED DIVERGENCE":8}) | census toolbar=139 ({"MATCH":84,"ENTERPRISE_SCOPE":6,"PARTIAL":28,"GAP":15,"DOCUMENTED_DIVERGENCE":5,"P6_DESKTOP_ONLY":1}) register=141 rows, line-5 verified=51 partial=1 zero-scenario=0 | GREEN: line 5's four ledgers and its witness rows are in the closed 
+D8 note: the control checkout is main at the base this branch lands onto and carries none of this branch, so a keyboard split that matches between the two lines is the base moving, not this unit; the register and matrix the two runs read differ by this unit's rows, which is why the register= tallies are compared separately.
+=== S7 the tenth rebase onto f8b044d77 (#2881, D-738 Landing and a fence-test edit) and what it moved, 2026-12-28T07:09:18+03:30 ===
+ninth head 9d2648d22 on base af6b05089 | tenth head 5f859017d on base f8b044d77 | origin/main f8b044d77
+this branch moves 67 path(s) on the ninth base and 67 on the tenth; symmetric difference none
+of the 67 paths in both, 4 carry a different blob after the rebase: ['docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md', 'docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md', 'docs/workspace/evidence/line3-pub001d-scheme-elements-2026-12-27/logs/gates-rebase8.log', 'docs/workspace/evidence/line3-pub001d-scheme-elements-2026-12-27/witness.md']
+main moved 2 path(s) between the two bases: ['docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md', 'tests/test_line_regime_needles_v26.py']
+1 of those are paths this branch also moves: ['docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md']
+register: base 3497 -> 3527 lines (main +30), branch head 3763 -> 3828; this unit's row now at line 3156
+matrix: base 822 -> 822 lines (main +0), branch head 823 -> 823; this unit's row now at line 141
+fence test: base 247 -> 248 lines (main +1), branch head 247 -> 248; this unit's row now at line 0
+tree of the ninth head 88f1dc38ee60 | tenth head d1d77da1a20e
+rebase conflicts: none - `git rebase origin/main` replayed 16 commits and reported "Successfully rebased"; the reflog subject reads rebase (finish): returning to refs/heads/line3/pub001d-scheme-elements
+S7 note: #2881 rewrote the register blob this branch also rewrites, and edited tests/test_line_regime_needles_v26.py, which block S scored, so every leg that reads a document or that test - D, D8, E, G, I, I2, M, N, R8, the fence and P2/rowcount - is re-measured in block G10 on the settled text, with the census repeated against the landing base in block D10 (this pointer was written before the prose settled: block G10 stays in the log as a green reading and the booking moved to block G11, with blocks G12 and G13 re-reading the same tallies on the committed text; corrected here as a pointer, not as a measurement). The legs that read neither - A1, A2, A3, B, B2, B3, F, H, K - import blobs that are byte-identical between 9d2648d22 and 5f859017d (they are not in the 1-path overlap above), so they carry from the eighth-head batch.
+=== S7 done 2026-12-28T07:09:19+03:30 ===
+=== G10 doc gates, quartet, fence, coverage check and the doc-reading node audits on the settled text, 2026-12-28T07:09:40+03:30 ===
+head 5f859017d dirty (this batch reads the working tree that becomes the next commit) | origin/main f8b044d77
+the base this branch lands onto, merge-base(origin/main, HEAD): f8b044d77 | the batch above ran on 5f859017d
+load 86% avail 1.11 GB
+docgate_exit=0 (pytest invoked directly, exit from pytest) | 45 passed in 215.61s (0:03:35)
+quartet_exit=0 | 45 passed in 26.38s
+fence_exit=0 | 12 passed in 169.85s (0:02:49)
+cov_exit=0 | 5 passed in 23.45s
+keymatrix_exit=1 | 1 failed, 23 passed in 141.14s (0:02:21) | red leg: FAILED tests/test_key_matrix_check.py::test_the_provenance_tool_verifies_the_committed_carry_file
+rowcount rc=0 | merge-base(origin/main, HEAD) = f8b044d77 | origin/main tip = f8b044d77 | working §2.1 date-led rows: 273 | base §2.1 date-led rows: 272 | this row present in working, absent on base: True / True | rows only in the working copy: 1 -> ['| 2026-12-27 | PUB-001d (matrix line 129) - the Web Site Dis'] | register headings: 68, distinct 68, duplicated 0, max D-738
+census_exit=0 | census keyboard=136 ({"VERIFIED":91,"BLOCKED":21,"DOCUMENTED DIVERGENCE":24}) context=193 ({"VERIFIED":180,"BLOCKED":9,"DOCUMENTED DIVERGENCE":4}) search=52 ({"VERIFIED":44,"DOCUMENTED DIVERGENCE":8}) | census toolbar=139 ({"MATCH":84,"ENTERPRISE_SCOPE":6,"PARTIAL":28,"GAP":15,"DOCUMENTED_DIVERGENCE":5,"P6_DESKTOP_ONLY":1}) register=141 rows, line-5 verified=51 partial=1 zero-scenario=0 | GREEN: line 5's four ledgers and its witness rows are in the closed 
+census_control_exit=0 | sagree | CONTROL visual_row_loses_a_cell caught=true findings=2 first=register workspace-visual-acceptance-v26: counters 5/0 disagree with  | CONTROL row_falls_back_to_a_zero_scenario_booking caught=true findings=3 first=register activity-details-behavior-v26: counters 0/ | CONTROL closed_row_reopens_on_the_old_red caught=true findings=3 first=register exchange-v26: status PARTIAL, expected VERIFIED | CONTROL PASS: all 9 planted falsifications were refused
+runclaims_exit=0 | register 141 rows, 155 citations, 135 distinct runs, 24 rows cite no run, 0 cited runs absent from the map | 14 claims, 0 rows refusing | evidence 24 non-CI rows, 0 relocate, 3 resolve as written, 0 cite a directory, 21 phrase-only against a baseline of 21, 0 unresolvable, 0 ambiguous
+srccov_exit=0 | files 38 carriers 70 cites 153 anchored 96 unanchored 57 | baseline pinned 57 today 57 grown 0 shrunk 0 | GREEN: every anchored src citation resolves, and the unanchored class is exactly the pinned set
+rdn_exit=0 | register 68 row headings, 68 distinct, max D-738, 0 duplicated, 0 malformed, dividers at 3826 | NOT RE-MEASURED: decision-row-lost-from-base | 4 claims, 0 refusing
+rdn_control_exit=0 | decision-number-duplicate: bites (no two rows may book the same `### D-<n>` number) | decision-heading-malformed: bites (a `### D` row heading must read `### D-<digits> ` plus a title) | decision-row-lost-from-base: bites (every row the base ref carries must still be present here) | rules-divider-shape: bites (one `---` divider above the rules heading, with a blank line kept above it) | control 4 plants, 0 not biting; the unmutated copy refuses 0 ways
+preflight_exit=0 | eb\src attributes painted through .dataset assignments: 216 attr names: 33/33 resolved attr=value pairs: 27/27 resolved command ids: 1/1 resolved api routes: 3/3 resolved PREFLIGHT GREEN: every asserted hook, command id and route resolves in the merged sources
+hook_control_exit=0 | HOOK-CONTROL ok
+verify_exit=1 | PROVENANCE_DRIFT docs/qa/tools/v26-help-parity-audit/key-matrix-overrides.tsv line 2 is not what the history implies (tracked 66 lines vs derived 66): "ENG-KEY-K013\tcubi_impl\tmenu \"workspace\" open
+G10 note: every exit above comes from the process named, not from a pipe. The text this batch reads is the restated register row, matrix row and witness.md, and the only digits that move after it are the ones zfix.py settles to its own fixed point (the diffstat) and the timings booked from this block, which no gate reads.
+=== G10 done 2026-12-28T07:21:03+03:30 ===
+=== D10 the census in a checkout pinned to the base this branch lands onto, 2026-12-28T07:21:04+03:30 ===
+pinning the control to merge-base(origin/main, HEAD) = f8b044d77, not to main's tip f8b044d77, so the leg measures the tree this branch lands onto even if main moves while the batch runs
+control checkout HEAD f8b044d77 | worktree origin/main f8b044d77 | branch head 5f859017d | shallow false
+branch head 5f859017d an ancestor of the control commit? no
+control_census_exit=0 | census keyboard=136 ({"VERIFIED":91,"BLOCKED":21,"DOCUMENTED DIVERGENCE":24}) context=193 ({"VERIFIED":180,"BLOCKED":9,"DOCUMENTED DIVERGENCE":4}) search=52 ({"VERIFIED":44,"DOCUMENTED DIVERGENCE":8}) | census toolbar=139 ({"MATCH":84,"ENTERPRISE_SCOPE":6,"PARTIAL":28,"GAP":15,"DOCUMENTED_DIVERGENCE":5,"P6_DESKTOP_ONLY":1}) register=141 rows, line-5 verified=51 partial=1 zero-scenario=0 | GREEN: line 5's four ledgers and its witness rows are in the closed 
+head_census_exit=0 | census keyboard=136 ({"VERIFIED":91,"BLOCKED":21,"DOCUMENTED DIVERGENCE":24}) context=193 ({"VERIFIED":180,"BLOCKED":9,"DOCUMENTED DIVERGENCE":4}) search=52 ({"VERIFIED":44,"DOCUMENTED DIVERGENCE":8}) | census toolbar=139 ({"MATCH":84,"ENTERPRISE_SCOPE":6,"PARTIAL":28,"GAP":15,"DOCUMENTED_DIVERGENCE":5,"P6_DESKTOP_ONLY":1}) register=141 rows, line-5 verified=51 partial=1 zero-scenario=0 | GREEN: line 5's four ledgers and its witness rows are in the closed 
+D10 note: the control checkout is main at the base this branch lands onto and carries none of this branch, so a keyboard split that matches between the two lines is the base moving, not this unit; the register and matrix the two runs read differ by this unit's rows, which is why the register= tallies are compared separately. (the d-mode leg wrote this line with block D8's label hard-coded in settled8.py; the label is corrected here, the measurement is the one that block printed)
+=== G11 doc gates, quartet, fence, coverage check and the doc-reading node audits on the settled text, 2026-12-28T07:27:49+03:30 ===
+head 5f859017d dirty (this batch reads the working tree that becomes the next commit) | origin/main f8b044d77
+the base this branch lands onto, merge-base(origin/main, HEAD): f8b044d77 | the batch above ran on 5f859017d
+load 90% avail 0.81 GB
+docgate_exit=0 (pytest invoked directly, exit from pytest) | 45 passed in 186.85s (0:03:06)
+quartet_exit=0 | 45 passed in 13.27s
+fence_exit=0 | 12 passed in 95.22s (0:01:35)
+cov_exit=0 | 5 passed in 10.59s
+keymatrix_exit=1 | 1 failed, 23 passed in 68.08s (0:01:08) | red leg: FAILED tests/test_key_matrix_check.py::test_the_provenance_tool_verifies_the_committed_carry_file
+rowcount rc=0 | merge-base(origin/main, HEAD) = f8b044d77 | origin/main tip = f8b044d77 | working §2.1 date-led rows: 273 | base §2.1 date-led rows: 272 | this row present in working, absent on base: True / True | rows only in the working copy: 1 -> ['| 2026-12-27 | PUB-001d (matrix line 129) - the Web Site Dis'] | register headings: 68, distinct 68, duplicated 0, max D-738
+census_exit=0 | census keyboard=136 ({"VERIFIED":91,"BLOCKED":21,"DOCUMENTED DIVERGENCE":24}) context=193 ({"VERIFIED":180,"BLOCKED":9,"DOCUMENTED DIVERGENCE":4}) search=52 ({"VERIFIED":44,"DOCUMENTED DIVERGENCE":8}) | census toolbar=139 ({"MATCH":84,"ENTERPRISE_SCOPE":6,"PARTIAL":28,"GAP":15,"DOCUMENTED_DIVERGENCE":5,"P6_DESKTOP_ONLY":1}) register=141 rows, line-5 verified=51 partial=1 zero-scenario=0 | GREEN: line 5's four ledgers and its witness rows are in the closed 
+census_control_exit=0 | sagree | CONTROL visual_row_loses_a_cell caught=true findings=2 first=register workspace-visual-acceptance-v26: counters 5/0 disagree with  | CONTROL row_falls_back_to_a_zero_scenario_booking caught=true findings=3 first=register activity-details-behavior-v26: counters 0/ | CONTROL closed_row_reopens_on_the_old_red caught=true findings=3 first=register exchange-v26: status PARTIAL, expected VERIFIED | CONTROL PASS: all 9 planted falsifications were refused
+runclaims_exit=0 | register 141 rows, 155 citations, 135 distinct runs, 24 rows cite no run, 0 cited runs absent from the map | 14 claims, 0 rows refusing | evidence 24 non-CI rows, 0 relocate, 3 resolve as written, 0 cite a directory, 21 phrase-only against a baseline of 21, 0 unresolvable, 0 ambiguous
+srccov_exit=0 | files 38 carriers 70 cites 153 anchored 96 unanchored 57 | baseline pinned 57 today 57 grown 0 shrunk 0 | GREEN: every anchored src citation resolves, and the unanchored class is exactly the pinned set
+rdn_exit=0 | register 68 row headings, 68 distinct, max D-738, 0 duplicated, 0 malformed, dividers at 3836 | NOT RE-MEASURED: decision-row-lost-from-base | 4 claims, 0 refusing
+rdn_control_exit=0 | decision-number-duplicate: bites (no two rows may book the same `### D-<n>` number) | decision-heading-malformed: bites (a `### D` row heading must read `### D-<digits> ` plus a title) | decision-row-lost-from-base: bites (every row the base ref carries must still be present here) | rules-divider-shape: bites (one `---` divider above the rules heading, with a blank line kept above it) | control 4 plants, 0 not biting; the unmutated copy refuses 0 ways
+preflight_exit=0 | eb\src attributes painted through .dataset assignments: 216 attr names: 33/33 resolved attr=value pairs: 27/27 resolved command ids: 1/1 resolved api routes: 3/3 resolved PREFLIGHT GREEN: every asserted hook, command id and route resolves in the merged sources
+hook_control_exit=0 | HOOK-CONTROL ok
+verify_exit=1 | PROVENANCE_DRIFT docs/qa/tools/v26-help-parity-audit/key-matrix-overrides.tsv line 2 is not what the history implies (tracked 66 lines vs derived 66): "ENG-KEY-K013\tcubi_impl\tmenu \"workspace\" open
+G11 note: every exit above comes from the process named, not from a pipe. The text this batch reads is the restated register row, matrix row and witness.md, and the only digits that move after it are the ones zfix.py settles to its own fixed point (the diffstat) and the timings booked from this block, which no gate reads.
+=== G11 done 2026-12-28T07:35:05+03:30 ===
+=== D11 the census in a checkout pinned to the base this branch lands onto, 2026-12-28T07:35:06+03:30 ===
+pinning the control to merge-base(origin/main, HEAD) = f8b044d77, not to main's tip f8b044d77, so the leg measures the tree this branch lands onto even if main moves while the batch runs
+control checkout HEAD f8b044d77 | worktree origin/main f8b044d77 | branch head 5f859017d | shallow false
+branch head 5f859017d an ancestor of the control commit? no
+control_census_exit=0 | census keyboard=136 ({"VERIFIED":91,"BLOCKED":21,"DOCUMENTED DIVERGENCE":24}) context=193 ({"VERIFIED":180,"BLOCKED":9,"DOCUMENTED DIVERGENCE":4}) search=52 ({"VERIFIED":44,"DOCUMENTED DIVERGENCE":8}) | census toolbar=139 ({"MATCH":84,"ENTERPRISE_SCOPE":6,"PARTIAL":28,"GAP":15,"DOCUMENTED_DIVERGENCE":5,"P6_DESKTOP_ONLY":1}) register=141 rows, line-5 verified=51 partial=1 zero-scenario=0 | GREEN: line 5's four ledgers and its witness rows are in the closed 
+head_census_exit=0 | census keyboard=136 ({"VERIFIED":91,"BLOCKED":21,"DOCUMENTED DIVERGENCE":24}) context=193 ({"VERIFIED":180,"BLOCKED":9,"DOCUMENTED DIVERGENCE":4}) search=52 ({"VERIFIED":44,"DOCUMENTED DIVERGENCE":8}) | census toolbar=139 ({"MATCH":84,"ENTERPRISE_SCOPE":6,"PARTIAL":28,"GAP":15,"DOCUMENTED_DIVERGENCE":5,"P6_DESKTOP_ONLY":1}) register=141 rows, line-5 verified=51 partial=1 zero-scenario=0 | GREEN: line 5's four ledgers and its witness rows are in the closed 
+D11 note: the control checkout is main at the base this branch lands onto and carries none of this branch, so a keyboard split that matches between the two lines is the base moving, not this unit; the register and matrix the two runs read differ by this unit's rows, which is why the register= tallies are compared separately. (the d-mode leg wrote this line with block D8's label hard-coded in settled8.py; the label is corrected here, the measurement is the one that block printed)
+=== S8 the fence and its audit re-run on the tenth head 5f859017d (#2881 edited that test), 2026-12-28T07:35:10+03:30 ===
+ram load 81% avail 1.48 GB
+S8 fence rc=0 | 12 passed in 159.44s (0:02:39)
+S8 audit rc=1 | audited 1046 files, 1 findings: lf-needle-on-raw-read=0, bare-lf-split-on-raw-read=1, crlf-needle-on-read=0 | tests/test_project_website_reports_v26.py:880 bare-lf-split-on-raw-read  HELP_PATH.read_bytes(...).decode(...).split("\n")
+S8 scope: the exceptions file names 1 entries on this head (tests/test_project_website_reports_v26.py)
+S8 rdn_pytest rc=0 | 8 passed in 8.23s
+S8 scope2: `test_the_gate_passes_the_register_as_landed` reads the landed register at tests/test_register_decision_numbers.py:27, so its timing is a doc-reading figure and is booked here rather than carried from block L.
+S8 note: block S measured the eighth head and booked 12 passed in 157.70 s and 1046 files for one finding; #2881 rewrote tests/test_line_regime_needles_v26.py, so the register row and the matrix row book this block instead.
+=== S8 done 2026-12-28T07:40:03+03:30 ===
+=== R9 the control re-pinned to the landing base f8b044d77, ancestry right, exit from the tool, 2026-12-28T07:40:04+03:30 ===
+control checkout HEAD  | worktree origin/main f8b044d77 | branch head 5f859017d | shallow 
+merge-base 5f859017d origin/main = f8b044d77 (the branch lands straight onto the control commit)
+is the branch head 5f859017d an ancestor of the control commit? no
+control tree git grep -c normalize_scheme_elements: rc=128 hits=none
+control tree git grep -c project-website-scheme-elements: rc=128 hits=none
+control tree git grep -c ELEMENT_FIELDS: rc=128 hits=none
+control_verify_exit=1 (node direct, no pipe) | node:internal/modules/cjs/loader:1595 | throw err; | ^ | Error: Cannot find module 'D:\Temp\main5wt\docs\qa\tools\v26-help-parity-audit\key-matrix-drift-provenance.mjs' | at Module._resolveFilename (node:internal/modules/cjs/loader:1591:15) | at wrapResolveFilename (node:internal/modules/cjs/loader:1145:27) | at defaultResolveImplForCJSLoading (node:internal/modules/cjs/loader:1169:10) | at resolveForCJSWithHooks (node:internal/modules/cjs/loader:1196:12) | at Module._load (node:internal/modules/cjs/loader:1368:5) | at wrapModuleLoad (node:internal/modules/cjs/loader:261:19) | at Module.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:171:5) | at node:internal/main/run_main_module:33:47 { | code: 'MODULE_NOT_FOUND', | requireStack: [] | } | Node.js v26.10.0
+head_verify_exit=1 | HEAD 5f859017d regenerated into a temporary directory | drifted cells: 64 across 15 rows; carried 64, refreshed 0 {"cubi_impl":7,"method":7,"precondition":7,"actual":14,"divergence":13,"evidence":13,"evidence_basis":3} | carried prose comes from 4 commits: | b45b2a3a5 2026-12-09 docs(qa): record CB-17 close-out on the combined head | e053b6c70 2026-12-26 CB-69 booking: the Progress Spotlight witness, and ENG-KEY-K046 re | 322631bf6 2026-12-28 feat(p6-codes): a code labelled Global is filed once for the tenan | a405608dd 2026-12-28 line5 KB-04: re-stage the 103 cascade rows on stage47, and fix the | PROVENANCE_DRIFT docs/qa/tools/v26-help-parity-audit/key-matrix-overrides.tsv line 2 is not what the history implies (tracked 66 lines vs derived 66): "ENG-KEY-K013\tcubi
+drift identical on control and head: False (control 0 drift line(s), head 1)
+commit list the tool prints on the control: -
+R9 note: block R8 measured the eighth head against base 7634bb083; #2881 moved main to f8b044d77, so this block is the line the row books on the tree that lands. Both sides ran the tool from their own checkout with node's own exit recorded, and no grep exit came from a pipe.
+=== R9 done 2026-12-28T07:40:15+03:30 ===
+=== S8b the audit leg under all three contracts on the tenth head 5f859017d, 2026-12-28T07:44:27+03:30 ===
+S8b audit[report (what block S measured)] rc=0 | audited 1046 files, 1 findings: lf-needle-on-raw-read=0, bare-lf-split-on-raw-read=1, crlf-needle-on-read=0 | 3 claims, 0 refusing
+S8b audit[--check --except] rc=0 | audited 1046 files, 0 findings: lf-needle-on-raw-read=0, bare-lf-split-on-raw-read=0, crlf-needle-on-read=0 | before exceptions: 1 findings, 1 suppressed by lf-needle-audit.exceptions | 3 claims, 0 refusing
+S8b audit[--check, no exceptions file] rc=1 | audited 1046 files, 1 findings: lf-needle-on-raw-read=0, bare-lf-split-on-raw-read=1, crlf-needle-on-read=0 | refusing: 1 instrument(s) can answer differently on a different host
+S8b note: the tool counts 1046 files under tests on this head and finds exactly one bare-LF split, at tests/test_project_website_reports_v26.py:880. It is the sole entry in main's own exceptions file, so the excepted run is the one that lands green; the unsuppressed --check run is red on main too and is not this branch's finding. Block S8's rc=1 was this leg passing --check where block S passed nothing, and it is kept in the log rather than edited, because the tally it printed is the same one.
+=== S8b done 2026-12-28T07:51:03+03:30 ===
+=== R9b the provenance control re-pinned to the landing base f8b044d77 on a proved checkout, 2026-12-28T07:51:05+03:30 ===
+control worktree D:\Temp\merge2880 HEAD f8b044d77 | dirty paths in it: none | worktree origin/main f8b044d77 | branch head 5f859017d
+merge-base 5f859017d origin/main = f8b044d77 (the branch lands straight onto the control commit)
+git -C control merge-base --is-ancestor 5f859017d HEAD: rc=1, so the branch head is an ancestor of the control: no
+control tree git grep -c normalize_scheme_elements: rc=1 hits=none
+control tree git grep -c project-website-scheme-elements: rc=1 hits=none
+control tree git grep -c ELEMENT_FIELDS: rc=1 hits=none
+control_verify_exit=1 (node direct, no pipe) | HEAD f8b044d77 regenerated into a temporary directory | drifted cells: 64 across 15 rows; carried 64, refreshed 0 {"cubi_impl":7,"method":7,"precondition":7,"actual":14,"divergence":13,"evidence":13,"evidence_basis":3} | carried prose comes from 4 commits: | b45b2a3a5 2026-12-09 docs(qa): record CB-17 close-out on the combined head | e053b6c70 2026-12-26 CB-69 booking: the Progress Spotlight witness, and ENG-KEY-K046 re | 322631bf6 2026-12-28 feat(p6-codes): a code labelled Global is filed once for the tenan | a405608dd 2026-12-28 line5 KB-04: re-stage the 103 cascade rows on stage47, and fix the | PROVENANCE_DRIFT docs/qa/tools/v26-help-parity-audit/key-matrix-overrides.tsv line 2 is not wh
+head_verify_exit=1 | HEAD 5f859017d regenerated into a temporary directory | drifted cells: 64 across 15 rows; carried 64, refreshed 0 {"cubi_impl":7,"method":7,"precondition":7,"actual":14,"divergence":13,"evidence":13,"evidence_basis":3} | carried prose comes from 4 commits: | b45b2a3a5 2026-12-09 docs(qa): record CB-17 close-out on the combined head | e053b6c70 2026-12-26 CB-69 booking: the Progress Spotlight witness, and ENG-KEY-K046 re | 322631bf6 2026-12-28 feat(p6-codes): a code labelled Global is filed once for the tenan | a405608dd 2026-12-28 line5 KB-04: re-stage the 103 cascade rows on stage47, and fix the | PROVENANCE_DRIFT docs/qa/tools/v26-help-parity-audit/key-matrix-overrides.tsv line 2 is not wh
+drift identical on control and head: True (control 1 drift line(s), head 1)
+R9b note: block R9 named a control worktree that is not on this host, so its rc=128 greps and its "Cannot find module" prove nothing and are kept in the log as a broken leg rather than booked. This block is the line the register row and the matrix row cite: the control is main at f8b044d77 with none of this branch in it, the three symbols this unit adds are absent from it, and the tool exits 1 there for the same drift line it prints on the branch head.
+=== R9b done 2026-12-28T07:51:40+03:30 ===
+=== G12 the doc gates and the doc-reading tallies on the text this unit commits, 2026-12-28T07:56:41+03:30 ===
+head b11aa0048 | origin/main f8b044d77 | merge-base f8b044d77 | working paths dirty against HEAD: none
+docgate_exit=0 | 45 passed in 368.46s (0:06:08)
+cov_exit=0 | 5 passed in 14.10s
+rdn_pytest_exit=0 | 8 passed in 10.71s
+census_exit=0 | census keyboard=136 ({"VERIFIED":91,"BLOCKED":21,"DOCUMENTED DIVERGENCE":24}) context=193 ({"VERIFIED":180,"BLOCKED":9,"DOCUMENTED DIVERGENCE":4}) search=52 ({"VERIFIED":44,"DOCUMENTED DIVERGENCE":8}) | census toolbar=139 ({"MATCH":84,"ENTERPRISE_SCOPE":6,"PARTIAL":28,"GAP":15,"DOCUMENTED_DIVERGENCE":5,"P6_DESKTOP_ONLY":1}) register=141 rows, line-5 verified=51 partial=1 zero-scenario=0
+runclaims_exit=0 | register 141 rows, 155 citations, 135 distinct runs, 24 rows cite no run, 0 cited runs absent from the map | 14 claims, 0 rows refusing | evidence 24 non-CI rows, 0 relocate, 3 resolve as written, 0 cite a directory, 21 phrase-only against a baseline of 21, 0 unresolvable, 0 ambiguous
+srccov_exit=0 | files 38 carriers 70 cites 153 anchored 96 unanchored 57 | baseline pinned 57 today 57 grown 0 shrunk 0 | GREEN: every anchored src citation resolves, and the unanchored class is exactly the pinned set
+rdn_exit=0 | register 68 row headings, 68 distinct, max D-738, 0 duplicated, 0 malformed, dividers at 3851
+log state: 254 CRLF lines, 0 bare LF; the Z1 block is the last thing zfix.py settled
+G12 note: every exit above comes from the process named. If a tally here differs from the booked block, the booked block is stale and gets re-booked rather than patched quietly.
+=== G12 done 2026-12-28T08:03:54+03:30 ===
+=== Z1 diffstat and bare-LF census on the staged tree (3 lines, rewritten in place) ===
+zdiffstat f42ec8ede..staged (merge-base with origin/main, tip f42ec8ede): 66 files changed, 5949 insertions(+), 88 deletions(-)
+zbareLF: 66 working-copy paths read, 66 ok, 0 bare, 0 deleted before this pass; znote: these are the same numbers the register row, the matrix row and witness.md book
+=== G13 the doc gates and the doc-reading tallies on the text this unit commits, 2026-12-28T08:09:10+03:30 ===
+head 2af7e0678 | origin/main f8b044d77 | merge-base f8b044d77 | working paths dirty against HEAD: none
+docgate_exit=0 | 45 passed in 320.55s (0:05:20)
+cov_exit=0 | 5 passed in 27.72s
+rdn_pytest_exit=0 | 8 passed in 30.12s
+census_exit=0 | census keyboard=136 ({"VERIFIED":91,"BLOCKED":21,"DOCUMENTED DIVERGENCE":24}) context=193 ({"VERIFIED":180,"BLOCKED":9,"DOCUMENTED DIVERGENCE":4}) search=52 ({"VERIFIED":44,"DOCUMENTED DIVERGENCE":8}) | census toolbar=139 ({"MATCH":84,"ENTERPRISE_SCOPE":6,"PARTIAL":28,"GAP":15,"DOCUMENTED_DIVERGENCE":5,"P6_DESKTOP_ONLY":1}) register=141 rows, line-5 verified=51 partial=1 zero-scenario=0
+runclaims_exit=0 | register 141 rows, 155 citations, 135 distinct runs, 24 rows cite no run, 0 cited runs absent from the map | 14 claims, 0 rows refusing | evidence 24 non-CI rows, 0 relocate, 3 resolve as written, 0 cite a directory, 21 phrase-only against a baseline of 21, 0 unresolvable, 0 ambiguous
+srccov_exit=0 | files 38 carriers 70 cites 153 anchored 96 unanchored 57 | baseline pinned 57 today 57 grown 0 shrunk 0 | GREEN: every anchored src citation resolves, and the unanchored class is exactly the pinned set
+rdn_exit=0 | register 68 row headings, 68 distinct, max D-738, 0 duplicated, 0 malformed, dividers at 3860
+log state: 266 CRLF lines, 0 bare LF; the Z1 block is the last thing zfix.py settled
+G13 note: every exit above comes from the process named. If a tally here differs from the booked block, the booked block is stale and gets re-booked rather than patched quietly.
+=== G13 done 2026-12-28T08:16:41+03:30 ===
+=== S9 the eleventh replay onto 1b8ba9c89 (#2883, the identity resources tab) and what it moved, 2026-12-28T08:28:23+03:30 ===
+tenth-line head 88475c97a on base f8b044d77 | eleventh head 6e5a282b8 on base 1b8ba9c89 | origin/main 1b8ba9c89 | 19 commit(s) replayed
+this branch moves 67 path(s) on the tenth base and 67 on the eleventh; symmetric difference none
+of the 67 paths in both, 0 carry a different blob after the replay: none - the replay moved no content of this branch
+main moved 9 path(s) between the two bases: ['apps/web/e2e/identity-resources-pool.mjs', 'apps/web/e2e/preview-e2e.mjs', 'apps/web/identity-source.test.mjs', 'apps/web/identity/assets/js/app.js', 'apps/web/identity/assets/js/i18n.js', 'apps/web/identity/assets/js/screens-core.js', 'apps/web/identity/assets/js/source.js', 'docs/design/CUBI_IDENTITY_DATA_BINDING_MAP_2026-12-23.md', 'tests/test_identity_environment_routing.py']
+0 of those are paths this branch also moves: none
+register: base 3527 -> 3527 lines (main +0), branch head 3871 lines; this unit's row now at line 3156
+matrix: base 822 -> 822 lines (main +0), branch head 823 lines; this unit's row now at line 141
+fence test: base 248 -> 248 lines (main +0), branch head 248 lines; this unit's row now at line 0
+tree of the eleventh head a227381d09e6 | `git merge-tree --write-tree origin/main 88475c97a` a227381d09e6 (none) | block PM's preview merge tree 52512cef86ba
+rebase conflicts: none - `git rebase origin/main` replayed 19 commits clean; the reflog subject reads rebase (finish): returning to refs/heads/line3/pub001d-scheme-elements
+S9 note: #2883 touched none of this branch's 67 paths, so the replay is a content no-op for this unit and the register, matrix, witness and pack blobs are the ones block G13 measured. The legs whose scope is the whole repository - the fence audit's file count, the citation coverage, the run claims, the heading census, the harness, the provenance tool - moved into block PM, which measured them on a preview merge of this branch into 1b8ba9c89 whose tree this line compares against rather than assumes.
+=== S9 done 2026-12-28T08:28:28+03:30 ===
+=== PM the repo-wide legs on the tree this PR lands into, 2026-12-28T08:23:20+03:30 ===
+preview merge 1430cc8f4 = branch head 2af7e0678 + origin/main 1b8ba9c89 | merge-base(origin/main, 2af7e0678) f8b044d77 | dirty paths: none
+paths the preview adds over the branch head: 9 (apps/web/e2e/identity-resources-pool.mjs, apps/web/e2e/preview-e2e.mjs, apps/web/identity-source.test.mjs, apps/web/identity/assets/js/app.js, apps/web/identity/assets/js/i18n.js, apps/web/identity/assets/js/screens-core.js, apps/web/identity/assets/js/source.js, docs/design/CUBI_IDENTITY_DATA_BINDING_MAP_2026-12-23.md, tests/test_identity_environment_routing.py); of those, the ones inside this branch's 67 changed paths: none
+git diff --name-only origin/main in the preview: 67 paths, which are this branch's own, because #2883 is already in the base the preview sits on
+PM audit[report] rc=0 | audited 1046 files, 1 findings: lf-needle-on-raw-read=0, bare-lf-split-on-raw-read=1, crlf-needle-on-read=0 | 3 claims, 0 refusing
+PM audit[--check --except] rc=0 | audited 1046 files, 0 findings: lf-needle-on-raw-read=0, bare-lf-split-on-raw-read=0, crlf-needle-on-read=0 | before exceptions: 1 findings, 1 suppressed by lf-needle-audit.exceptions | 3 claims, 0 refusing
+PM audit[--check bare] rc=1 | audited 1046 files, 1 findings: lf-needle-on-raw-read=0, bare-lf-split-on-raw-read=1, crlf-needle-on-read=0 | refusing: 1 instrument(s) can answer differently on a different host
+census_exit=0 | census keyboard=136 ({"VERIFIED":91,"BLOCKED":21,"DOCUMENTED DIVERGENCE":24}) context=193 ({"VERIFIED":180,"BLOCKED":9,"DOCUMENTED DIVERGENCE":4}) search=52 ({"VERIFIED":44,"DOCUMENTED DIVERGENCE":8}) | census toolbar=139 ({"MATCH":84,"ENTERPRISE_SCOPE":6,"PARTIAL":28,"GAP":15,"DOCUMENTED_DIVERGENCE":5,"P6_DESKTOP_ONLY":1}) register=141 rows, line-5 verified=51 partial=1 zero-scenario=0
+runclaims_exit=0 | register 141 rows, 155 citations, 135 distinct runs, 24 rows cite no run, 0 cited runs absent from the map | 14 claims, 0 rows refusing | evidence 24 non-CI rows, 0 relocate, 3 resolve as written, 0 cite a directory, 21 phrase-only against a baseline of 21, 0 unresolvable, 0 ambiguous
+srccov_exit=0 | files 38 carriers 70 cites 153 anchored 96 unanchored 57 | baseline pinned 57 today 57 grown 0 shrunk 0 | GREEN: every anchored src citation resolves, and the unanchored class is exactly the pinned set
+rdn_exit=0 | register 68 row headings, 68 distinct, max D-738, 0 duplicated, 0 malformed, dividers at 3860
+harness_exit=0 | 
+check apps/web/e2e/project-website-v26.mjs rc=0 
+check apps/web/e2e/harness-selectors.test.mjs rc=0 
+check apps/web/e2e/witness-teardown.test.mjs rc=0 
+check docs/qa/tools/v26-help-parity-audit/preflight-witness-hooks.mjs rc=0 
+preview tree git grep -c normalize_scheme_elements: rc=0 files_with_hits=9
+preview tree git grep -c project-website-scheme-elements: rc=0 files_with_hits=30
+preview tree git grep -c ELEMENT_FIELDS: rc=0 files_with_hits=12
+control checkout D:\Temp\merge2880 moved to origin/main: rc=0, now at 998a6efe1, dirty none
+control_verify_exit=1 | drifted cells: 64 across 15 rows; carried 64, refreshed 0 {"cubi_impl":7,"method":7,"precondition":7,"actual":14,"divergence":13,"evidence":13,"evidence_basis":3} | PROVENANCE_DRIFT docs/qa/tools/v26-help-parity-audit/key-matrix-overrides.tsv line 2 is not what the history implies (tracked 66 lines vs derived 66): "ENG-KEY-K013\tcubi
+preview_verify_exit=1 | drifted cells: 64 across 15 rows; carried 64, refreshed 0 {"cubi_impl":7,"method":7,"precondition":7,"actual":14,"divergence":13,"evidence":13,"evidence_basis":3} | PROVENANCE_DRIFT docs/qa/tools/v26-help-parity-audit/key-matrix-overrides.tsv line 2 is not what the history implies (tracked 66 lines vs derived 66): "ENG-KEY-K013\tcubi
+drift identical on control and preview: True (control 1 drift line(s), preview 1); block R9b printed 1 on each side against the base f8b044d77
+docgate_exit=0 | 45 passed in 458.36s (0:07:38)
+PM note: the preview tree is the content a squash of #2872 into origin/main 998a6efe1 produces, because the 9 paths #2883 changed and this branch's 67 changed paths do not intersect. Legs that read only this branch's blobs are carried from blocks G11, G12, G13, S8, S8b, D11 and R9b; the legs above are the ones whose scope is the whole repository, and they are measured here rather than reasoned about.
+=== PM done 2026-12-28T08:47:04+03:30 ===
+=== S10 the twelfth replay onto 998a6efe1 (#2884 / D-739) and the one path it gave up, 2026-12-28T08:49:00+03:30 ===
+eleventh-line head b210e580f on base 1b8ba9c89 | twelfth head e674afa9c on base 998a6efe1 | origin/main 998a6efe1 | 20 commit(s) replayed
+this branch moves 67 path(s) on the eleventh base and 66 on the twelfth; 1 path(s) dropped from the branch set: ['apps/web/e2e/witness-teardown.test.mjs']; 0 added: none
+of the 66 paths in both, 1 carry a different blob after the replay: ['docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md']
+main moved 6 path(s) between the two bases: ['apps/web/e2e/ram-instrument.test.mjs', 'apps/web/e2e/witness-control.test.mjs', 'apps/web/e2e/witness-scan.mjs', 'apps/web/e2e/witness-teardown.test.mjs', 'docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md', 'docs/qa/tools/v26-help-parity-audit/register-decision-numbers.mjs']
+1 of those are paths this branch also moves: ['docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md']
+conflict: apps/web/e2e/witness-teardown.test.mjs only - `git rebase origin/main` stopped on 20afa6cfb and the resolution took main's blob whole (`git diff --quiet origin/main HEAD -- apps/web/e2e/witness-teardown.test.mjs` answers rc=0), because D-739 books the marker-file handshake with cites at :113, :132 and :138 and a row cannot cite a shape the tree no longer has
+this unit's own variant of the same cure (an IPC `open` announcement under HANDLE_BUDGET_MS=15_000 with a printed handleWaitMs) is therefore dropped, not carried: one leg gets one readiness condition and main landed its version first; the measurements taken on the branch variant stay in this log as the diagnosis that found the race, named as such rather than as the shipped shape
+register: base 3527 -> 3652 lines (main +125), branch head 4009; this unit's row still at line 3156; headings 68 -> 69 (max D-739 on main, D-739 landed) with D-735 counted in the landed figure
+matrix: base 822 -> 822 lines (main +0), branch head 823
+fence test: base 248 -> 248 lines (main +0), branch head 248
+decision-number tool: base 206 -> 238 lines (main +32), branch head 238
+rebase conflicts: one, resolved as above; the reflog subject reads rebase (finish): returning to refs/heads/line3/pub001d-scheme-elements
+S10 note: the legs that read this branch's own product sources - the tsx pair, the eight website pytest suites, the pre-flight over apps/web/src, the harness's 71 legs - have no input among main's 6 moved paths, so they carry from the blocks named in this pack. The legs that read a document, the fence audit's scope, the e2e suite set and the provenance tool do have inputs that moved, and block F1 re-measures exactly those on this head.
+=== S10 done 2026-12-28T08:49:02+03:30 ===
+=== F1 every booked leg re-measured on the twelfth replay onto 998a6efe1 (#2884, D-739), 2026-12-28T08:49:21+03:30 ===
+head e674afa9c | origin/main 998a6efe1 | merge-base 998a6efe1 | dirty paths against HEAD: ocs/workspace/evidence/line3-pub001d-scheme-elements-2026-12-27/logs/gates-rebase8.log
+this branch moves 66 path(s) against main and the diff is 66 files changed, 5020 insertions(+), 88 deletions(-)
+docgate_exit=0 | 45 passed in 251.39s (0:04:11)
+cov_exit=0 | 5 passed in 10.45s
+rdn_pytest_exit=0 | 8 passed in 10.58s
+census_exit=0 | census keyboard=136 ({"VERIFIED":91,"BLOCKED":21,"DOCUMENTED DIVERGENCE":24}) context=193 ({"VERIFIED":180,"BLOCKED":9,"DOCUMENTED DIVERGENCE":4}) search=52 ({"VERIFIED":44,"DOCUMENTED DIVERGENCE":8}) | census toolbar=139 ({"MATCH":84,"ENTERPRISE_SCOPE":6,"PARTIAL":28,"GAP":15,"DOCUMENTED_DIVERGENCE":5,"P6_DESKTOP_ONLY":1}) register=141 rows, line-5 verified=51 partial=1 zero-scenario=0
+runclaims_exit=0 | register 141 rows, 155 citations, 135 distinct runs, 24 rows cite no run, 0 cited runs absent from the map | 14 claims, 0 rows refusing | evidence 24 non-CI rows, 0 relocate, 3 resolve as written, 0 cite a directory, 21 phrase-only against a baseline of 21, 0 unresolvable, 0 ambiguous
+srccov_exit=0 | files 38 carriers 70 cites 153 anchored 96 unanchored 57 | baseline pinned 57 today 57 grown 0 shrunk 0 | GREEN: every anchored src citation resolves, and the unanchored class is exactly the pinned set
+rdn_exit=0 | register 69 row headings, 69 distinct, max D-739, 0 duplicated, 0 malformed, 106 lead-in paragraphs, 0 glued, dividers at 3998 | NOT RE-MEASURED: decision-row-lost-from-base
+F1 audit[report] rc=0 | audited 1046 files, 1 findings: lf-needle-on-raw-read=0, bare-lf-split-on-raw-read=1, crlf-needle-on-read=0 | 3 claims, 0 refusing
+F1 audit[--check --except] rc=0 | audited 1046 files, 0 findings: lf-needle-on-raw-read=0, bare-lf-split-on-raw-read=0, crlf-needle-on-read=0 | before exceptions: 1 findings, 1 suppressed by lf-needle-audit.exceptions | 3 claims, 0 refusing
+F1 audit[--check bare] rc=1 | audited 1046 files, 1 findings: lf-needle-on-raw-read=0, bare-lf-split-on-raw-read=1, crlf-needle-on-read=0 | refusing: 1 instrument(s) can answer differently on a different host
+harness_exit=0 | tests=71 pass=71 fail=0 skipped=0
+F1 witness-control rc=0 | tests=18 pass=18 fail=0 skipped=0
+F1 witness-boot rc=0 | tests=12 pass=12 fail=0 skipped=0
+F1 ram-instrument rc=0 | tests=3 pass=3 fail=0 skipped=0
+F1 nav-flyout rc=0 | tests=14 pass=14 fail=0 skipped=0
+F1 witness-teardown rc=0 | tests=14 pass=14 fail=0 skipped=0
+F1 five-in-one-process rc=0 | tests=61 pass=61 fail=0 skipped=0
+check apps/web/e2e/project-website-v26.mjs rc=0
+check apps/web/e2e/harness-selectors.test.mjs rc=0
+check apps/web/e2e/witness-teardown.test.mjs rc=0
+check docs/qa/tools/v26-help-parity-audit/preflight-witness-hooks.mjs rc=0
+teardown file equals main: yes
+provenance control checkout D:\Temp\merge2880: checkout rc=0, at 998a6efe1, origin/main there is 998a6efe1, dirty none
+control_verify_exit=1 | drifted cells: 64 across 15 rows; carried 64, refreshed 0 {"cubi_impl":7,"method":7,"precondition":7,"actual":14,"divergence":13,"evidence":13,"evidence_basis":3} | PROVENANCE_DRIFT docs/qa/tools/v26-help-parity-audit/key-matrix-overrides.tsv line 2 is not what the history implies (tracked 66 lines vs derived 66): "ENG-KEY-K013\tcubi
+head_verify_exit=1 | drifted cells: 64 across 15 rows; carried 64, refreshed 0 {"cubi_impl":7,"method":7,"precondition":7,"actual":14,"divergence":13,"evidence":13,"evidence_basis":3} | PROVENANCE_DRIFT docs/qa/tools/v26-help-parity-audit/key-matrix-overrides.tsv line 2 is not what the history implies (tracked 66 lines vs derived 66): "ENG-KEY-K013\tcubi
+drift identical on control and head: True (control 1 drift line(s), head 1)
+F1 note: block PM measured the same repo-wide legs on a preview merge into the previous main 1b8ba9c89 and read 1046 files / 1 finding, files 38 carriers 70 cites 153, 141 rows and 68 headings there; #2884 then landed with 125 lines in this register and a repaired e2e suite set, so the numbers above are the ones the row books and PM stays in the log as the leg a landing overtaken.
+=== F1 done 2026-12-28T09:06:24+03:30 ===
+=== F2 the doc gates and the doc-reading tallies on the text committed after #2884, 2026-12-28T09:09:26+03:30 ===
+head e5220639c | origin/main 998a6efe1 | merge-base 998a6efe1 | working paths dirty against HEAD: none
+paths that land against origin/main: 66, +5183/−88; bare-LF census over the working copies reads 66 ok, 0 bare
+apps/web/e2e/witness-teardown.test.mjs in the landed tree equals main's blob: yes; 1 commit(s) between origin/main and HEAD touch it
+docgate_exit=0 | 45 passed in 157.88s (0:02:37)
+cov_exit=0 | 5 passed in 10.11s
+rdn_pytest_exit=0 | 8 passed in 6.63s
+census_exit=0 | census keyboard=136 ({"VERIFIED":91,"BLOCKED":21,"DOCUMENTED DIVERGENCE":24}) context=193 ({"VERIFIED":180,"BLOCKED":9,"DOCUMENTED DIVERGENCE":4}) search=52 ({"VERIFIED":44,"DOCUMENTED DIVERGENCE":8}) | census toolbar=139 ({"MATCH":84,"ENTERPRISE_SCOPE":6,"PARTIAL":28,"GAP":15,"DOCUMENTED_DIVERGENCE":5,"P6_DESKTOP_ONLY":1}) register=141 rows, line-5 verified=51 partial=1 zero-scenario=0
+runclaims_exit=0 | register 141 rows, 155 citations, 135 distinct runs, 24 rows cite no run, 0 cited runs absent from the map | 14 claims, 0 rows refusing | evidence 24 non-CI rows, 0 relocate, 3 resolve as written, 0 cite a directory, 21 phrase-only against a baseline of 21, 0 unresolvable, 0 ambiguous
+srccov_exit=0 | files 38 carriers 70 cites 153 anchored 96 unanchored 57 | baseline pinned 57 today 57 grown 0 shrunk 0 | GREEN: every anchored src citation resolves, and the unanchored class is exactly the pinned set
+rdn_exit=0 | register 69 row headings, 69 distinct, max D-739, 0 duplicated, 0 malformed, 106 lead-in paragraphs, 0 glued, dividers at 4055
+log state: 363 CRLF lines, 0 bare LF
+F2 note: every exit above comes from the process named, and the path in the head line is printed whole because the parser here reads porcelain line by line rather than stripping the joined output, which is what cost block F1's head line its leading "d". If a tally here differs from the booked block, the booked block is stale and gets re-booked rather than patched quietly.
+=== F2 done 2026-12-28T09:12:44+03:30 ===
+=== F2c the one figure block F2 miscounted, corrected by re-running it, 2026-12-28T09:13:28+03:30 ===
+F2's third line printed "1 commit(s) between origin/main and HEAD touch apps/web/e2e/witness-teardown.test.mjs" because the script counted the tokens of `git rev-list --count` rather than its value; the command itself answers rc=0 and 0 commit(s), and `git log --oneline origin/main..HEAD -- apps/web/e2e/witness-teardown.test.mjs` prints nothing on this head, where the same count on the eleventh head (1b8ba9c89..b210e580f) is 1 commit - `20afa6cfb` - exactly as block S10 booked it
+the file still equals main's blob: `git diff --quiet origin/main HEAD -- apps/web/e2e/witness-teardown.test.mjs` answers rc=0 on head e5220639c
+F2c note: nothing else in block F2 is affected - the doc-gate, coverage, decision-number, census, run-claim, citation-coverage and heading tallies, the diffstat and the bare-LF census above it were each read from the process named and are re-quoted as measured
+=== F2c done 2026-12-28T09:13:29+03:30 ===
+=== F3 the booked legs re-run on the text that landed, 2026-12-28T09:42:22+03:30 ===
+head de9e7ff8b | origin/main 371ce8b8d | merge-base 998a6efe1 | working paths dirty against HEAD: none
+docgate_exit=0 | 45 passed in 142.93s (0:02:22)
+cov_exit=0 | 5 passed in 18.84s
+rdn_pytest_exit=0 | 8 passed in 14.53s
+census_exit=0 | census keyboard=136 ({"VERIFIED":91,"BLOCKED":21,"DOCUMENTED DIVERGENCE":24}) context=193 ({"VERIFIED":180,"BLOCKED":9,"DOCUMENTED DIVERGENCE":4}) search=52 ({"VERIFIED":44,"DOCUMENTED DIVERGENCE":8}) | census toolbar=139 ({"MATCH":84,"ENTERPRISE_SCOPE":6,"PARTIAL":28,"GAP":15,"DOCUMENTED_DIVERGENCE":5,"P6_DESKTOP_ONLY":1}) register=141 rows, line-5 verified=51 partial=1 zero-scenario=0
+runclaims_exit=0 | register 141 rows, 155 citations, 135 distinct runs, 24 rows cite no run, 0 cited runs absent from the map | 14 claims, 0 rows refusing | evidence 24 non-CI rows, 0 relocate, 3 resolve as written, 0 cite a directory, 21 phrase-only against a baseline of 21, 0 unresolvable, 0 ambiguous
+srccov_exit=0 | files 38 carriers 70 cites 153 anchored 96 unanchored 57 | baseline pinned 57 today 57 grown 0 shrunk 0 | GREEN: every anchored src citation resolves, and the unanchored class is exactly the pinned set
+rdn_exit=0 | register 69 row headings, 69 distinct, max D-739, 0 duplicated, 0 malformed, 106 lead-in paragraphs, 0 glued, dividers at 4073
+teardown still equals main's blob on the landed head: rc=0; commits between origin/main and HEAD touching it: 0 (read from `git rev-list --count`, whose value this time)
+log state before this block: 382 CRLF lines, 0 bare LF
+F3 note: this is the first block measured on a register whose diffstat clause names the base the numbers were measured against (`998a6efe1`); blocks F1 and F2 ran on heads whose clause still carried the tenth replay's `f8b044d77`, which is booked as a stale reading in the row rather than edited out of the log
+=== F3 done 2026-12-28T09:45:44+03:30 ===
+=== S11 the thirteenth replay onto 371ce8b8d (#2885, D-739's landing booking) and what it moved, 2026-12-28T09:58:34+03:30 ===
+head before f3d40ec77 | head after 4f8885da2 | origin/main 371ce8b8d | merge-base 371ce8b8d | commits replayed off 998a6efe1: 24
+main moved 1 path(s) between the bases: ['docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md']
+overlap with the 66 paths this branch moves: ['docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md']
+branch path set: 66 before the replay, 66 after; 0 dropped: none; 0 added: none
+of the 66 paths in both sets, 1 carry a different blob after the replay: ['docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md']
+rebase conflicts: 0 `rebase (continue)` reflog entries; no stop, so #2885's 45 lines landed in D-739's row and this row was replayed over them untouched
+register: base 3651 -> 3696 lines on main (this replay +45), branch working copy 4128 CRLF lines, 0 bare LF
+matrix: base 821 -> 821 lines on main (this replay unchanged), branch working copy 822 CRLF lines, 0 bare LF
+fence test: base 247 -> 247 lines on main (this replay unchanged), branch working copy 247 CRLF lines, 0 bare LF
+decision-number tool: base 237 -> 237 lines on main (this replay unchanged), branch working copy 237 CRLF lines, 0 bare LF
+rdn --check on the replayed head: rc=0 | register 69 row headings, 69 distinct, max D-739, 0 duplicated, 0 malformed, 107 lead-in paragraphs, 0 glued, dividers at 4118
+headings on main: 68 `### D-` lines; on this head: 69; D-739 moved :3948 -> :3949 because #2885 added one line above it, every other cite this row books (D-734 :3073, D-735 :3156, D-736 :3588, D-737 :3713, D-738 :3830, held-slot :3152-3153, D-731 :2437 719 lines up) reads the same on the replayed file
+teardown file against the new base: rc=0 (0 = still main's blob), commits touching it between main and HEAD: 0
+S11 note: one path moved and it is a document; no product source, test file, tool or e2e suite changed, so the legs below that read those inputs carry from block F1 rather than being re-run blind
+=== S11 done 2026-12-28T09:58:37+03:30 ===
+=== F4 the register-reading legs re-run on the thirteenth replay, 2026-12-28T09:58:37+03:30 ===
+head 4f8885da2 | origin/main 371ce8b8d | working paths dirty against HEAD: none
+docgate_exit=0 | 45 passed in 149.06s (0:02:29)
+cov_exit=0 | 5 passed in 20.31s
+rdn_pytest_exit=0 | 8 passed in 7.15s
+census_exit=0 | census keyboard=136 ({"VERIFIED":91,"BLOCKED":21,"DOCUMENTED DIVERGENCE":24}) context=193 ({"VERIFIED":180,"BLOCKED":9,"DOCUMENTED DIVERGENCE":4}) search=52 ({"VERIFIED":44,"DOCUMENTED DIVERGENCE":8}) | census toolbar=139 ({"MATCH":84,"ENTERPRISE_SCOPE":6,"PARTIAL":28,"GAP":15,"DOCUMENTED_DIVERGENCE":5,"P6_DESKTOP_ONLY":1}) register=141 rows, line-5 verified=51 partial=1 zero-scenario=0
+runclaims_exit=0 | register 141 rows, 155 citations, 135 distinct runs, 24 rows cite no run, 0 cited runs absent from the map | 14 claims, 0 rows refusing | evidence 24 non-CI rows, 0 relocate, 3 resolve as written, 0 cite a directory, 21 phrase-only against a baseline of 21, 0 unresolvable, 0 ambiguous
+srccov_exit=0 | files 38 carriers 70 cites 153 anchored 96 unanchored 57 | baseline pinned 57 today 57 grown 0 shrunk 0 | GREEN: every anchored src citation resolves, and the unanchored class is exactly the pinned set
+F4 audit[report] rc=0 | audited 1046 files, 1 findings: lf-needle-on-raw-read=0, bare-lf-split-on-raw-read=1, crlf-needle-on-read=0 | 3 claims, 0 refusing
+log state before this block: 395 CRLF lines, 0 bare LF
+F4 note: the fence audit under its three contracts, the provenance tool and its control, the harness's 71 legs, the five e2e suites in both shapes and the four `node --check` files read no file that #2885 moved, so they carry from block F1 on the same product sources; the diffstat and the bare-LF census are booked in the Z1 block, which is settled after this one is appended
+=== F4 done 2026-12-28T10:04:44+03:30 ===
+=== S12 the fourteenth replay onto ef4d11c9b (#2886 KB-04b then #2889 line-2 register CI re-booking) and what it moved, 2026-12-28T11:16:22+03:30 ===
+head before ae9037146 | head after 2831b430d | origin/main ef4d11c9b | merge-base ef4d11c9b | commits replayed off 371ce8b8d: 25
+main moved 26 path(s) between the bases; 0 of them under apps/ or src/: none - every moved path is docs/, tests/*.py or a tool file
+overlap with the 66 paths this branch moves: 3 ['docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md', 'docs/qa/tools/v26-help-parity-audit/README.md', 'docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md']
+branch path set: 66 before the replay, 66 after; 0 dropped; 0 added (none)
+of the 66 paths in both sets, 3 carry a different blob after the replay: ['docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md', 'docs/qa/tools/v26-help-parity-audit/README.md', 'docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md']
+rebase stops measured on this replay's own window: 16 `rebase (continue)` entries, 9 `rebase (pick)`, 25 commits in the window, bounded by "rebase (start): checkout origin/main"
+every stop was in docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md and had the same shape: the incoming side carried an earlier copy of this branch's own 2.1 row while HEAD carried #2889's row plus that same earlier copy, so the resolution kept main's row and took the incoming copy of ours whole; no blob was taken whole and no line was reworded by hand
+method correction: blocks S10 and S11 counted stops with `git reflog show --format=%gS`, and this git expands that as the literal string "%gS" - 0 reflog lines start with "rebase" under it, so the figure it can print is 0 for any replay. The working spelling is lower-case %gs. Re-walking the same log with it gives the thirteenth replay 24 picks and 0 continues (head 4f8885da2) and the twelfth 19 picks and 1 continue (head e674afa9c), so the 0 S11 booked is true, but it is measured here rather than by a selector that could not print it
+register: 3696 -> 3794 lines between the bases (+98), `### D-` headings 68 -> 69 -> 70 on this head; the new heading is D-740, filed below D-739, which is why every positional cite this row books reads the same: D-731 :2437, D-734 :3073, D-735 :3156, D-736 :3608, D-737 :3733, D-738 :3850, D-739 :3969, held-slot :3152-3153
+posfix dry-run executed inside this block: dry: 0 substitution(s); ; 
+register: base 3696 -> 3794 lines on main (+98), branch working copy 4246 CRLF lines, 0 bare LF
+matrix: base 821 -> 822 lines on main (+1), branch working copy 823 CRLF lines, 0 bare LF
+fence test: base 247 -> 247 lines on main (+0), branch working copy 247 CRLF lines, 0 bare LF
+decision-number tool: base 237 -> 324 lines on main (+87), branch working copy 324 CRLF lines, 0 bare LF
+rdn exceptions: base 0 -> 31 lines on main (+31), branch working copy 31 CRLF lines, 0 bare LF
+provenance tool: base 217 -> 326 lines on main (+109), branch working copy 326 CRLF lines, 0 bare LF
+carry TSV: base 65 -> 65 lines on main (+0), branch working copy 65 CRLF lines, 0 bare LF
+teardown file against the new base: rc=0 (0 = still main's blob), commits touching it between main and this head: 0
+landed diff against the booked base: 371ce8b8d; against origin/main ef4d11c9b: 66 files changed, 5297 insertions(+), 88 deletions(-)
+S12 note: the two PRs that moved main touched no file under apps/ or src/, so the harness, the five e2e suites, the five-in-one run, the four `node --check` files and the product-side pytest suites carry from block F1; the legs that read a document, the decision-number tool, the key-matrix tool and the run-claim and evidence-kind JSON were re-run in block F5
+=== S12 done 2026-12-28T11:16:49+03:30 ===
+=== F5 the legs whose inputs #2886 and #2889 rewrote, re-run on the fourteenth head, 2026-12-28T11:16:49+03:30 ===
+head 2831b430d | origin/main ef4d11c9b | working paths dirty against HEAD: none
+docgate_exit=0 | 45 passed in 287.33s (0:04:47)
+cov_exit=0 | 5 passed in 13.47s
+rdn_pytest_exit=0 | 11 passed in 9.21s
+rdn_exit=0 | register 70 row headings, 70 distinct, max D-740, 0 duplicated, 0 malformed, 114 lead-in paragraphs, 0 glued, 69/70 headings separated, 1 flush (1 sheltered, 0 stale), dividers at 4236 | NOT RE-MEASURED: decision-row-lost-from-base
+rdn_control_exit=0 |   decision-number-duplicate: bites (no two rows may book the same `### D-<n>` number) |   decision-heading-malformed: bites (a `### D` row heading must read `### D-<digits> ` plus a title) |   decision-row-lost-from-base: bites (every row the base ref carries must still be present here) |   rules-divider-shape: bites (one `---` divider above the rules heading, with a blank line kept above it) |   row-heading-blank: bites (a `### D-<n>` row heading is separated from what precedes it by a blank line) |   row-heading-
+census_exit=0 | census keyboard=136 ({"VERIFIED":91,"BLOCKED":21,"DOCUMENTED DIVERGENCE":24}) context=193 ({"VERIFIED":180,"BLOCKED":9,"DOCUMENTED DIVERGENCE":4}) search=52 ({"VERIFIED":44,"DOCUMENTED DIVERGENCE":8}) | census toolbar=139 ({"MATCH":84,"ENTERPRISE_SCOPE":6,"PARTIAL":28,"GAP":15,"DOCUMENTED_DIVERGENCE":5,"P6_DESKTOP_ONLY":1}) register=141 rows, line-5 verified=51 partial=1 zero-scenario=0 | GREEN: line 5's four ledgers and its witness rows are in the closed dispositions this census pins
+runclaims_exit=0 | register 141 rows, 158 citations, 136 distinct runs, 21 rows cite no run, 0 cited runs absent from the map | 14 claims, 0 rows refusing | evidence 21 non-CI rows, 0 relocate, 3 resolve as written, 0 cite a directory, 18 phrase-only against a baseline of 18, 0 unresolvable, 0 ambiguous
+srccov_exit=0 | files 38 carriers 70 cites 153 anchored 96 unanchored 57 | baseline pinned 57 today 57 grown 0 shrunk 0 | GREEN: every anchored src citation resolves, and the unanchored class is exactly the pinned set
+F5 audit[report] rc=0 | audited 1046 files, 1 findings: lf-needle-on-raw-read=0, bare-lf-split-on-raw-read=1, crlf-needle-on-read=0 | 3 claims, 0 refusing
+F5 audit[--check --except] rc=2 | 
+F5 audit[--check bare] rc=1 | audited 1046 files, 1 findings: lf-needle-on-raw-read=0, bare-lf-split-on-raw-read=1, crlf-needle-on-read=0 | refusing: 1 instrument(s) can answer differently on a different host
+keymatrix_exit=0 | 25 passed in 265.35s (0:04:25) | red leg: NONE - all green
+control checkout D:\Temp\line3-main-check: was d2f0fc233 dirty ; checkout rc=0, now at ef4d11c9b, dirty 
+control_verify_exit=0 | drifted cells: 64 across 15 rows; carried 64, refreshed 0 {"cubi_impl":7,"method":7,"precondition":7,"actual":14,"divergence":13,"evidence":13,"evidence_basis":3} | PROVENANCE REACHABLE 4 named commits, each an ancestor of HEAD, each touching docs/qa/CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.tsv on the date its note states | PROVENANCE VERIFIED docs/qa/tools/v26-help-parity-audit/key-matrix-overrides.tsv - 64 carried cells across 4 commits, each named to a commit that touched the register on the date its note stat
+head_verify_exit=0 | drifted cells: 64 across 15 rows; carried 64, refreshed 0 {"cubi_impl":7,"method":7,"precondition":7,"actual":14,"divergence":13,"evidence":13,"evidence_basis":3} | PROVENANCE REACHABLE 4 named commits, each an ancestor of HEAD, each touching docs/qa/CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.tsv on the date its note states | PROVENANCE VERIFIED docs/qa/tools/v26-help-parity-audit/key-matrix-overrides.tsv - 64 carried cells across 4 commits, each named to a commit that touched the register on the date its note stat
+drift identical on control and head: True (control 2 drift line(s), head 2)
+log state before this block: 423 CRLF lines, 0 bare LF
+F5 note: the diffstat clause and the bare-LF census belong to the Z1 block, which is settled after this one is appended; the browser legs, the harness, the `node --check` files and the product pytest carry from block F1 on the reason S12 prints, not from an assumption
+=== F5 done 2026-12-28T11:34:32+03:30 ===
+=== F5b the fence audit re-run under its three real contracts, 2026-12-28T12:48:25+03:30 ===
+F5[--check --except] rc=2 was a usage error in g15.py, not a gate reading: argparse needs `--except=PATH` (its own usage line says "expected one argument") and the call passed the bare flag, so no file was audited and no summary line was printed
+audit tool blob 1f937eecb at 371ce8b8d, 1f937eecb at origin/main, 1f937eecb at this head - one object, so the interface did not move between the bases
+F5b audit[--check --except=lf-needle-audit.exceptions] rc=0 | audited 1046 files, 0 findings: lf-needle-on-raw-read=0, bare-lf-split-on-raw-read=0, crlf-needle-on-read=0 | before exceptions: 1 findings, 1 suppressed by lf-needle-audit.exceptions
+F5b audit[--check bare] rc=1 | audited 1046 files, 1 findings: lf-needle-on-raw-read=0, bare-lf-split-on-raw-read=1, crlf-needle-on-read=0 | refusing: 1 instrument(s) can answer differently on a different host
+F5b audit[report] rc=0 | audited 1046 files, 1 findings: lf-needle-on-raw-read=0, bare-lf-split-on-raw-read=1, crlf-needle-on-read=0 | 3 claims, 0 refusing
+F5b audit[--control] rc=0 |   lf-needle-on-raw-read: bites (a needle literal containing "\n" is matched against text this checkout reads through the host's line regime) |   bare-lf-split-on-raw-read: bites (text read raw is split on exactly "\n" and its pieces are used whole, so a CRLF worktree hands them a trailing CR) |   crlf-needle-on-read: bites (a literal containing "\r\n" is matched against a read outside a regime probe, pinning the verdict to one host's line regime) | control 3 plants, 0 not bit
+exceptions file: 25 lines at origin/main, 25 lines here; entries naming this unit: none by that name
+log state before this block: 466 CRLF lines, 0 bare LF
+=== F5b done 2026-12-28T12:57:00+03:30 ===
+=== S12b the landing-tense conditions re-read on the fifteenth-move base ef4d11c9b, 2026-12-28T13:02:52+03:30 ===
+`D-735` on origin/main ef4d11c9b: 6 mentions, at lines [3152, 3224, 3225, 3258, 3355, 3358], owned by ['D-734', 'D-736', 'D-736', 'D-736', 'D-737', 'D-737']
+`### D-735` heading grep on origin/main: rc=1, output no line; on this head: rc=0, output ['HEAD:docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md:1']
+`D-735` on this head: 14 mentions, 8 above the 6 origin/main carries - the extra ones are this row's own heading and body
+the booked base: matrix 821 lines, 272 section 2.1 table rows
+origin/main: matrix 822 lines, 273 section 2.1 table rows
+this head: matrix 823 lines, 274 section 2.1 table rows
+this branch against origin/main on the matrix: 2	1	docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md (the booked "one line net" is the difference of those two figures)
+log state before this block: 476 CRLF lines, 0 bare LF
+=== S12b done 2026-12-28T13:02:54+03:30 ===
+=== S13 the fifteenth replay onto 843c636be (#2890, "docs(register): book the landing of #2888 into row D-740 (HS-034 follo") and why the diffstat needed it, 2026-12-28T13:24:24+03:30 ===
+head before 0502f612a | head after 9c8567ef5 | origin/main 843c636be | merge-base 843c636be | commits replayed off ef4d11c9b: 26
+main moved 1 path(s) between the bases: ['docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md']
+this replay's own reflog window, bounded by "rebase (start): checkout origin/main": 26 `rebase (pick)`, 0 `rebase (continue)` - the register edit #2890 filed lands below D-740, which is under this row, so nothing of this branch's prose collided with it
+branch path set: 66 before the replay, 66 after; 0 dropped; 0 added (none)
+of the 66 paths in both sets, 1 carry a different blob after the replay: ['docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md']
+that one blob is #2890's own 38 register lines arriving under this row: the register is 3794 lines on ef4d11c9b and 3832 on 843c636be, and the working copy reads 4333 CRLF lines
+matrix: blob 4bd75530c at ef4d11c9b, 4bd75530c at 843c636be -> identical across the two bases: True (822 lines on main)
+fence test: blob c92c4aa5d at ef4d11c9b, c92c4aa5d at 843c636be -> identical across the two bases: True (247 lines on main)
+decision-number tool: blob a19156c17 at ef4d11c9b, a19156c17 at 843c636be -> identical across the two bases: True (324 lines on main)
+rdn exceptions: blob 97239abac at ef4d11c9b, 97239abac at 843c636be -> identical across the two bases: True (31 lines on main)
+provenance tool: blob 826c37c87 at ef4d11c9b, 826c37c87 at 843c636be -> identical across the two bases: True (326 lines on main)
+carry TSV: blob f96dfb29c at ef4d11c9b, f96dfb29c at 843c636be -> identical across the two bases: True (65 lines on main)
+run-claim JSON: blob 13ff0b698 at ef4d11c9b, 13ff0b698 at 843c636be -> identical across the two bases: True (1229 lines on main)
+evidence-kind JSON: blob 2cb107cca at ef4d11c9b, 2cb107cca at 843c636be -> identical across the two bases: True (33 lines on main)
+posfix dry-run inside this block: dry: 0 substitution(s); 
+`D-735` on origin/main 843c636be: 843c636be:docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md:6 mention lines, at ['3152', '3224', '3225', '3258', '3355', '3358']; `^### D-735` grep rc=1 output no line - the six-mention census block S12b booked against ef4d11c9b is unchanged because #2890 wrote inside D-740
+rows in the matrix's section 2.1 table: 273 on ef4d11c9b, 273 on 843c636be, 274 on this head (the matrix blob did not move between the bases, so block S12b's 273/274 stands here too)
+why the diffstat moved: with the branch on ef4d11c9b and main at 843c636be, `git diff origin/main HEAD` counted #2890's 38 register lines as this branch's deletions - zfix pass 1 measured +5,434/-126 against a base that was not main's tip, and the same command on the replayed head reads 66 files changed, 5434 insertions(+), 88 deletions(-)
+landed diff against the booked base ef4d11c9b: 66 files changed, 5472 insertions(+), 88 deletions(-); against origin/main 843c636be: 66 files changed, 5434 insertions(+), 88 deletions(-)
+S13 note: #2890 moved one path, this register, below D-740's heading, so the legs that read no document, the harness, the e2e suites, the `node --check` files, the product pytest, the key-matrix file and its provenance tool carry from block F5; the legs that read this register are re-run in block F5c
+=== S13 done 2026-12-28T13:24:55+03:30 ===
+=== F5c the legs that read this register, re-run on the fifteenth head, 2026-12-28T13:24:55+03:30 ===
+head 9c8567ef5 | origin/main 843c636be | working paths dirty against HEAD: none
+docgate_exit=0 | 45 passed in 570.06s (0:09:30)
+cov_exit=0 | 5 passed in 22.18s
+rdn_pytest_exit=0 | 11 passed in 18.90s
+rdn_exit=0 | register 70 row headings, 70 distinct, max D-740, 0 duplicated, 0 malformed, 115 lead-in paragraphs, 0 glued, 69/70 headings separated, 1 flush (1 sheltered, 0 stale), dividers at 4323 | NOT RE-MEASURED: decision-row-lost-from-base
+rdn_control_exit=0 |   decision-number-duplicate: bites (no two rows may book the same `### D-<n>` number) |   decision-heading-malformed: bites (a `### D` row heading must read `### D-<digits> ` plus a title) |   decision-row-lost-from-base: bites (every row the base ref carries must still be present here) |   rules-divider-shape: bites (one `---` divider above the rules heading, with a blank line kept above it) |   row-heading-blank: bites (a `### D-<n>` row heading is separated from what precedes it by a blank line) |   row-heading-
+census_exit=0 | census keyboard=136 ({"VERIFIED":91,"BLOCKED":21,"DOCUMENTED DIVERGENCE":24}) context=193 ({"VERIFIED":180,"BLOCKED":9,"DOCUMENTED DIVERGENCE":4}) search=52 ({"VERIFIED":44,"DOCUMENTED DIVERGENCE":8}) | census toolbar=139 ({"MATCH":84,"ENTERPRISE_SCOPE":6,"PARTIAL":28,"GAP":15,"DOCUMENTED_DIVERGENCE":5,"P6_DESKTOP_ONLY":1}) register=141 rows, line-5 verified=51 partial=1 zero-scenario=0 | GREEN: line 5's four ledgers and its witness rows are in the closed dispositions this census pins
+runclaims_exit=0 | register 141 rows, 158 citations, 136 distinct runs, 21 rows cite no run, 0 cited runs absent from the map | 14 claims, 0 rows refusing | evidence 21 non-CI rows, 0 relocate, 3 resolve as written, 0 cite a directory, 18 phrase-only against a baseline of 18, 0 unresolvable, 0 ambiguous
+srccov_exit=0 | files 38 carriers 70 cites 153 anchored 96 unanchored 57 | baseline pinned 57 today 57 grown 0 shrunk 0 | GREEN: every anchored src citation resolves, and the unanchored class is exactly the pinned set
+F5c audit[report] rc=0 | audited 1046 files, 1 findings: lf-needle-on-raw-read=0, bare-lf-split-on-raw-read=1, crlf-needle-on-read=0 | 3 claims, 0 refusing
+F5c audit[--check --except] rc=0 | audited 1046 files, 0 findings: lf-needle-on-raw-read=0, bare-lf-split-on-raw-read=0, crlf-needle-on-read=0 | before exceptions: 1 findings, 1 suppressed by lf-needle-audit.exceptions
+head_verify_exit=0 | drifted cells: 64 across 15 rows; carried 64, refreshed 0 {"cubi_impl":7,"method":7,"precondition":7,"actual":14,"divergence":13,"evidence":13,"evidence_basis":3} | PROVENANCE REACHABLE 4 named commits, each an ancestor of HEAD, each touching docs/qa/CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.tsv on the date its note states | PROVENANCE VERIFIED docs/qa/tools/v26-help-parity-audit/key-matrix-overrides.tsv - 64 carrie
+log state before this block: 486 CRLF lines, 0 bare LF
+F5c note: the diffstat clause and the bare-LF census are settled by zfix after this block, against origin/main 843c636be, which is now also the merge-base, so the SHA the clause carries and the tree the counts were measured on are the same object again
+=== F5c done 2026-12-28T13:44:13+03:30 ===
+=== S14 the sixteenth replay onto fe23e4fff, and the two PRs that made F5 key-matrix figures uncarriable, 2026-12-28T14:02:18+03:30 ===
+head before 8610ffc67 | head after fd9055433 | origin/main fe23e4fff | merge-base fe23e4fff | commits replayed off 843c636be: 27
+  main commit 2a4ebced6 "line5 KB-05: twelve letter collisions adjudicated from the d": 11 path(s) ['docs/qa/CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.md', 'docs/qa/CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.tsv', 'docs/qa/tools/v26-help-parity-audit/README.md', 'docs/qa/tools/v26-help-parity-audit/build-key-matrix.mjs', 'docs/qa/tools/v26-help-parity-audit/key-collision-adjudication.tsv', 'docs/qa/tools/v26-help-parity-audit/key-collision-claims.tsv', 'docs/qa/tools/v26-help-parity-audit/key-letter-collision-audit.mjs', 'docs/qa/tools/v26-help-parity-audit/key-matrix-notes.md']
+  main commit fe23e4fff "HS-035: a green rollup can certify a tree that never landed ": 4 path(s) ['docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md', 'docs/qa/tools/v26-help-parity-audit/README.md', 'docs/qa/tools/v26-help-parity-audit/pr-merge-ref-drift.mjs', 'tests/test_pr_merge_ref_drift.py']
+main moved 14 path(s) between the two bases: ['docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md', 'docs/qa/CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.md', 'docs/qa/CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.tsv', 'docs/qa/tools/v26-help-parity-audit/README.md', 'docs/qa/tools/v26-help-parity-audit/build-key-matrix.mjs', 'docs/qa/tools/v26-help-parity-audit/key-collision-adjudication.tsv', 'docs/qa/tools/v26-help-parity-audit/key-collision-claims.tsv', 'docs/qa/tools/v26-help-parity-audit/key-letter-collision-audit.mjs', 'docs/qa/tools/v26-help-parity-audit/key-matrix-notes.md', 'docs/qa/tools/v26-help-parity-audit/key-matrix-overrides.tsv', 'docs/qa/tools/v26-help-parity-audit/line5-closure-census.mjs', 'docs/qa/tools/v26-help-parity-audit/pr-merge-ref-drift.mjs', 'tests/test_key_matrix_check.py', 'tests/test_pr_merge_ref_drift.py']
+this replay's own reflog window, bounded by "rebase (start): checkout origin/main": 27 `rebase (pick)`, 0 `rebase (continue)`, 0 conflict-bearing entries - the register work #2892 filed is a new `D-741` row below this one and #2891 touched no document this branch edits, so neither met this branch's prose
+branch path set: 66 before the replay, 66 after; 0 dropped; 0 added (none)
+of the 66 paths in both sets, 2 carry a different blob after the replay: ['docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md', 'docs/qa/tools/v26-help-parity-audit/README.md']
+the register is 3832 lines on 843c636be, 3949 on fe23e4fff and the working copy reads 4487 CRLF lines; `### D-735` sits at line 3156 here and the highest row heading is ### D-741 — HS-035: a green rollup can certify a tree that never landed, and the ref that proves it
+matrix: blob 4bd75530c at 843c636be, 4bd75530c at fe23e4fff -> identical across the two bases: True (822 lines on main)
+keyboard matrix md: blob 6d8a576f2 at 843c636be, a532b46e4 at fe23e4fff -> identical across the two bases: False (170 lines on main)
+keyboard matrix tsv: blob 8b99fe74d at 843c636be, 91e61206c at fe23e4fff -> identical across the two bases: False (137 lines on main)
+fence test: blob c92c4aa5d at 843c636be, c92c4aa5d at fe23e4fff -> identical across the two bases: True (247 lines on main)
+key-matrix test: blob 27a3bca1b at 843c636be, 3b0912c2a at fe23e4fff -> identical across the two bases: False (904 lines on main)
+decision-number tool: blob a19156c17 at 843c636be, a19156c17 at fe23e4fff -> identical across the two bases: True (324 lines on main)
+rdn exceptions: blob 97239abac at 843c636be, 97239abac at fe23e4fff -> identical across the two bases: True (31 lines on main)
+provenance tool: blob 826c37c87 at 843c636be, 826c37c87 at fe23e4fff -> identical across the two bases: True (326 lines on main)
+carry TSV: blob f96dfb29c at 843c636be, b0e1430d0 at fe23e4fff -> identical across the two bases: False (65 lines on main)
+matrix builder: blob fe8be1267 at 843c636be, 01a8c534d at fe23e4fff -> identical across the two bases: False (2473 lines on main)
+run-claim JSON: blob 13ff0b698 at 843c636be, 13ff0b698 at fe23e4fff -> identical across the two bases: True (1229 lines on main)
+evidence-kind JSON: blob 2cb107cca at 843c636be, 2cb107cca at fe23e4fff -> identical across the two bases: True (33 lines on main)
+tool README: blob 37a10f2e1 at 843c636be, 4314a5c81 at fe23e4fff -> identical across the two bases: False (353 lines on main)
+three ways of reading this branch's diff, printed side by side because the last three replays were settled against the wrong one: vs the merge-base fe23e4fff: 66 files changed, 5527 insertions(+), 88 deletions(-) | vs origin/main fe23e4fff: 66 files changed, 5527 insertions(+), 88 deletions(-) | vs the base this branch left, 843c636be: 78 files changed, 7537 insertions(+), 187 deletions(-)
+posfix dry-run inside this block: dry: 0 substitution(s); 
+`D-735` on origin/main fe23e4fff: fe23e4fff:docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md:6 mention lines, at ['3152', '3224', '3225', '3258', '3355', '3358']; `^### D-735` grep rc=1 output no line
+rows in the matrix's section 2.1 table: 273 on 843c636be, 273 on fe23e4fff, 274 on this head
+S14 note: #2891 rewrote the carry TSV, the matrix builder, the keyboard matrix in both shapes and a new collision audit, and #2892 filed D-741 in this register, so the legs that read the key matrix, the census and any document are re-run in block F5d rather than carried from F5; the harness, the e2e suites and the `node --check` files read no path in the list above and carry on that print
+=== S14 done 2026-12-28T14:03:25+03:30 ===
+=== F5d the whole document-reading battery on the sixteenth head, 2026-12-28T14:03:25+03:30 ===
+head fd9055433 | origin/main fe23e4fff | merge-base fe23e4fff | working paths dirty against HEAD: none
+docgate_exit=0 | 45 passed in 236.64s (0:03:56)
+cov_exit=0 | 5 passed in 16.49s
+rdn_pytest_exit=0 | 11 passed in 11.44s
+fence_exit=0 | 12 passed in 143.59s (0:02:23)
+keymatrix_exit=1 | 2 failed, 29 passed in 266.53s (0:04:26) | red: FAILED tests/test_key_matrix_check.py::test_the_provenance_tool_verifies_the_committed_carry_file ;; FAILED tests/test_key_matrix_check.py::test_the_provenance_tool_refuses_a_carry_named_to_a_commit_this_head_cannot_reach
+rdn_exit=0 | register 71 row headings, 71 distinct, max D-741, 0 duplicated, 0 malformed, 124 lead-in paragraphs, 0 glued, 70/71 headings separated, 1 flush (1 sheltered, 0 stale), dividers at 4477 | NOT RE-MEASURED: decision-row-lost-from-base
+rdn_control_exit=0 |   decision-number-duplicate: bites (no two rows may book the same `### D-<n>` number) |   decision-heading-malformed: bites (a `### D` row heading must read `### D-<digits> ` plus a title) |   decision-row-lost-from-base: bites (every row the base ref carries must still be present here) |   rules-divider-shape: bites (one `---` divider above the rules heading, with a blank line kept above it) |   row-heading-blank: bites (a `### D-<n>` row heading is separated from what precedes it by a blank line) |   row-heading-blank-exemption-live: bites (every shelt
+census_exit=0 | census keyboard=136 ({"VERIFIED":91,"BLOCKED":21,"DOCUMENTED DIVERGENCE":24}) context=193 ({"VERIFIED":180,"BLOCKED":9,"DOCUMENTED DIVERGENCE":4}) search=52 ({"VERIFIED":44,"DOCUMENTED DIVERGENCE":8}) | census toolbar=139 ({"MATCH":84,"ENTERPRISE_SCOPE":6,"PARTIAL":28,"GAP":15,"DOCUMENTED_DIVERGENCE":5,"P6_DESKTOP_ONLY":1}) register=141 rows, line-5 verified=51 partial=1 zero-scenario=0 | GREEN: line 5's four ledgers and its witness rows are in the closed dispositions this census pins
+runclaims_exit=0 | register 141 rows, 158 citations, 136 distinct runs, 21 rows cite no run, 0 cited runs absent from the map | 14 claims, 0 rows refusing | evidence 21 non-CI rows, 0 relocate, 3 resolve as written, 0 cite a directory, 18 phrase-only against a baseline of 18, 0 unresolvable, 0 ambiguous
+srccov_exit=0 | files 38 carriers 70 cites 153 anchored 96 unanchored 57 | baseline pinned 57 today 57 grown 0 shrunk 0 | GREEN: every anchored src citation resolves, and the unanchored class is exactly the pinned set
+F5d audit[report] rc=0 | audited 1047 files, 1 findings: lf-needle-on-raw-read=0, bare-lf-split-on-raw-read=1, crlf-needle-on-read=0 | 3 claims, 0 refusing
+F5d audit[--check --except] rc=0 | audited 1047 files, 0 findings: lf-needle-on-raw-read=0, bare-lf-split-on-raw-read=0, crlf-needle-on-read=0 | before exceptions: 1 findings, 1 suppressed by lf-needle-audit.exceptions
+head_verify_exit=1 | drifted cells: 64 across 15 rows; carried 64, refreshed 0 {"cubi_impl":7,"method":7,"precondition":7,"actual":14,"divergence":13,"evidence":13,"evidence_basis":3} | PROVENANCE_UNREACHABLE_COMMIT docs/qa/tools/v26-help-parity-audit/key-matrix-overrides.tsv names 8f8e0f22b in 15 cells and HEAD cannot reach it - the signature of a squash-merge, where the branch comm
+zfix measure on this text (now against the merge-base): merge-base(origin/main, HEAD) = fe23e4fff | origin/main tip = fe23e4fff ;; pass 1: measured files=66 ins=5527 del=88 ok=66 bare=0 deleted=0
+log state before this block: 524 CRLF lines, 0 bare LF
+F5d note: booked after this block the settle rewrites the diffstat against merge-base(origin/main, HEAD) = fe23e4fff, which this replay makes the same object as origin/main's tip, so both readings agree here and the booking no longer depends on main standing still
+=== F5d done 2026-12-28T14:21:29+03:30 ===
+=== S15 whose key-matrix red it is, measured on fd9055433 and in a checkout pinned to fe23e4fff, 2026-12-28T14:24:33+03:30 ===
+this branch ships 66 paths; of the inputs the two red legs read, the ones in that set: none
+  test_key_matrix_check.py: head blob 3b0912c2a | main blob 3b0912c2a | identical: True
+  key-matrix-overrides.tsv: head blob b0e1430d0 | main blob b0e1430d0 | identical: True
+  key-matrix-drift-provenance.mjs: head blob 826c37c87 | main blob 826c37c87 | identical: True
+  build-key-matrix.mjs: head blob 01a8c534d | main blob 01a8c534d | identical: True
+  line5-closure-census.mjs: head blob 906d7ec88 | main blob 906d7ec88 | identical: True
+  CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.tsv: head blob 91e61206c | main blob 91e61206c | identical: True
+merge-base(origin/main, HEAD) = fe23e4fff | origin/main tip = fe23e4fff | main is an ancestor of HEAD: True
+does this object store even hold 8f8e0f22b: commit
+  is 8f8e0f22b reachable: from HEAD rc=1 | from origin/main rc=1 | from the fifteenth head 9c8567ef5 rc=1 (0 means reachable, 1 means not, 128 means the object is absent)
+this head --verify rc=1 | drifted cells: 64 across 15 rows; carried 64, refreshed 0 {"cubi_impl":7,"method":7,"precondition":7,"actual":14,"divergence":13,"evidence":13,"evidence_basis":3} | PROVENANCE_UNREACHABLE_COMMIT docs/qa/tools/v26-help-parity-audit/key-matrix-overrides.tsv names 8f8e0f22b in 15 cells and HEAD cannot reach it - the signature of a squas
+pinned checkout `git worktree add --detach D:\Temp\pin-fe23e4fff fe23e4fff`: rc=0 | HEAD is now at fe23e4fff HS-035: a green rollup can certify a tree that never landed (row 105, D-741) (#2892)
+  of this branch's 66 paths, 44 exist in the pinned tree: ['apps/web/e2e/harness-selectors.test.mjs', 'apps/web/e2e/project-website-v26.mjs', 'apps/web/src/project-website-api.test.ts', 'apps/web/src/project-website-api.ts']
+  pinned --verify rc=1 | drifted cells: 64 across 15 rows; carried 64, refreshed 0 {"cubi_impl":7,"method":7,"precondition":7,"actual":14,"divergence":13,"evidence":13,"evidence_basis":3} | PROVENANCE_UNREACHABLE_COMMIT docs/qa/tools/v26-help-parity-audit/key-matrix-overrides.tsv names 8f8e0f22b in 15 cells and HEAD cannot reach it - the signature of a squas
+  pinned keymatrix -k rc=1 | 2 failed, 29 deselected in 61.34s (0:01:01)
+  pinned red legs: FAILED tests/test_key_matrix_check.py::test_the_provenance_tool_verifies_the_committed_carry_file ;; FAILED tests/test_key_matrix_check.py::test_the_provenance_tool_refuses_a_carry_named_to_a_commit_this_head_cannot_reach
+  pinned assertion: E       AssertionError: d":7,"precondition":7,"actual":14,"divergence":13,"evidence":13,"evidence_basis":3} / tests\test_key_matrix_check.py:492: AssertionError / E       AssertionError: HEAD fe23e4fff regenerated into a temporary directory / tests\test_key_matrix_check.py:522: AssertionError
+  pinned whole file rc=1 | 2 failed, 29 passed in 340.85s (0:05:40)
+  pinned file red legs: FAILED tests/test_key_matrix_check.py::test_the_provenance_tool_verifies_the_committed_carry_file ;; FAILED tests/test_key_matrix_check.py::test_the_provenance_tool_refuses_a_carry_named_to_a_commit_this_head_cannot_reach
+pinned checkout removed: yes
+S15 note: the carry file, the test file and the provenance tool are main's blobs on this head, so what the pinned run prints above is what this row inherits rather than authors; block F5d's 2 failed / 29 passed and --verify rc=1 are booked as the sixteenth head's state with this block naming whose they are
+=== S15 done 2026-12-28T14:33:56+03:30 ===
+=== F5e the legs re-read on the settled and committed text, with the prints this round's prose cites, 2026-12-28T14:54:04+03:30 ===
+head 108fe8b5f | origin/main fe23e4fff | merge-base fe23e4fff | working paths dirty against HEAD: none
+leg name "test_the_provenance_tool_verifies_the_committed_carry_file" present at 843c636be rc=0, fe23e4fff rc=0, 108fe8b5f rc=0 (rc=0 means the name is in that blob)
+leg name "test_the_provenance_tool_refuses_a_carry_named_to_a_commit_this_head_cannot_reach" present at 843c636be rc=0, fe23e4fff rc=0, 108fe8b5f rc=0 (rc=0 means the name is in that blob)
+test-file size: 622 lines on 843c636be, 904 on fe23e4fff, 904 on this head - #2891 grew it 283/1, and block F5 read 25 tests on the fourteenth head where F5d counts 31
+git diff --name-status 843c636be fe23e4fff -- tests: ['M\ttests/test_key_matrix_check.py', 'A\ttests/test_pr_merge_ref_drift.py'] (the audit scan block F5d reads at 1047 files where F5c read 1046)
+  key-matrix test: blob 3b0912c2a on F5d's head fd9055433, 3b0912c2a on this head -> identical: True
+  carry TSV: blob b0e1430d0 on F5d's head fd9055433, b0e1430d0 on this head -> identical: True
+  provenance tool: blob 826c37c87 on F5d's head fd9055433, 826c37c87 on this head -> identical: True
+  matrix builder: blob 01a8c534d on F5d's head fd9055433, 01a8c534d on this head -> identical: True
+  closure census: blob 906d7ec88 on F5d's head fd9055433, 906d7ec88 on this head -> identical: True
+  keyboard TSV: blob 91e61206c on F5d's head fd9055433, 91e61206c on this head -> identical: True
+so the 266-second `tests/test_key_matrix_check.py` run at 2 failed and 29 passed carries from block F5d on the six identities above rather than being repeated here; the provenance node leg is cheap and is re-read below, and the fence pytest, whose file this pack does edit, is re-run too
+docgate_exit=0 | 45 passed in 443.43s (0:07:23)
+cov_exit=0 | 5 passed in 9.11s
+rdn_pytest_exit=0 | 11 passed in 10.30s
+fence_exit=0 | 12 passed in 101.61s (0:01:41)
+rdn_exit=0 | register 71 row headings, 71 distinct, max D-741, 0 duplicated, 0 malformed, 124 lead-in paragraphs, 0 glued, 70/71 headings separated, 1 flush (1 sheltered, 0 stale), dividers at 4537 | NOT RE-MEASURED: decision-row-lost-from-base
+rdn_control_exit=0 |   decision-number-duplicate: bites (no two rows may book the same `### D-<n>` number) |   decision-heading-malformed: bites (a `### D` row heading must read `### D-<digits> ` plus a title) |   decision-row-lost-from-base: bites (every row the base ref carries must still be present here) |   rules-divider-shape: bites (one `---` divider above the rules heading, with a blank line kept above it) |   row-heading-blank: bites (a `### D-<n>` row heading is separated from what precedes it by a blank line) |   row-heading-blank-exemption-live: bites (every shelt
+census_exit=0 | census keyboard=136 ({"VERIFIED":91,"BLOCKED":21,"DOCUMENTED DIVERGENCE":24}) context=193 ({"VERIFIED":180,"BLOCKED":9,"DOCUMENTED DIVERGENCE":4}) search=52 ({"VERIFIED":44,"DOCUMENTED DIVERGENCE":8}) | census toolbar=139 ({"MATCH":84,"ENTERPRISE_SCOPE":6,"PARTIAL":28,"GAP":15,"DOCUMENTED_DIVERGENCE":5,"P6_DESKTOP_ONLY":1}) register=141 rows, line-5 verified=51 partial=1 zero-scenario=0 | GREEN: line 5's four ledgers and its witness rows are in the closed dispositions this census pins
+runclaims_exit=0 | register 141 rows, 158 citations, 136 distinct runs, 21 rows cite no run, 0 cited runs absent from the map | 14 claims, 0 rows refusing | evidence 21 non-CI rows, 0 relocate, 3 resolve as written, 0 cite a directory, 18 phrase-only against a baseline of 18, 0 unresolvable, 0 ambiguous
+srccov_exit=0 | files 38 carriers 70 cites 153 anchored 96 unanchored 57 | baseline pinned 57 today 57 grown 0 shrunk 0 | GREEN: every anchored src citation resolves, and the unanchored class is exactly the pinned set
+F5e audit[report] rc=0 | audited 1047 files, 1 findings: lf-needle-on-raw-read=0, bare-lf-split-on-raw-read=1, crlf-needle-on-read=0 | 3 claims, 0 refusing
+F5e audit[--check --except] rc=0 | audited 1047 files, 0 findings: lf-needle-on-raw-read=0, bare-lf-split-on-raw-read=0, crlf-needle-on-read=0 | before exceptions: 1 findings, 1 suppressed by lf-needle-audit.exceptions
+head_verify_exit=1 | drifted cells: 64 across 15 rows; carried 64, refreshed 0 {"cubi_impl":7,"method":7,"precondition":7,"actual":14,"divergence":13,"evidence":13,"evidence_basis":3} | PROVENANCE_UNREACHABLE_COMMIT docs/qa/tools/v26-help-parity-audit/key-matrix-overrides.tsv names 8f8e0f22b in 15 cells and HEAD cannot reach it - the signature of a squash-merge, where the branch comm
+the diffstat this pack books, read off the committed head rather than the index: vs merge-base fe23e4fff: 66 files changed, 5654 insertions(+), 88 deletions(-) | vs origin/main fe23e4fff: 66 files changed, 5654 insertions(+), 88 deletions(-) | vs F5d's head fd9055433: 4 files changed, 162 insertions(+), 35 deletions(-)
+posfix dry-run on the settled text: dry: 0 substitution(s); 
+zfix measure on the committed head: merge-base(origin/main, HEAD) = fe23e4fff | origin/main tip = fe23e4fff ;; pass 1: measured files=66 ins=5654 del=88 ok=66 bare=0 deleted=0
+this head's register: 4547 CRLF lines, `### D-735` at line 3156, row headings from D-730 on: ['D-731:2437', 'D-730:2833', 'D-733:2891', 'D-732:3017', 'D-734:3073', 'D-735:3156', 'D-736:3754', 'D-737:3879', 'D-738:3996', 'D-739:4115', 'D-740:4284', 'D-741:4420']
+rows in the matrix's section 2.1 table on this head: 274
+log state before this block: 594 CRLF lines, 0 bare LF
+F5e note: everything above runs on the committed settled text, so the tallies this round's prose quotes are read off the tree that lands rather than off the tree the batch was drafted on; the only digits that move after this block are the ones the appended log lines add to the pack's own insertions
+=== F5e done 2026-12-28T15:06:40+03:30 ===
+=== F5f the doc gates re-read after the carry-attribution correction, on the committed text, 2026-12-28T19:36:42+03:30 ===
+head 15d753520 | origin/main fe23e4fff | merge-base fe23e4fff | working paths dirty against HEAD: none
+what changed since block F5e: two sentences in this row - the register's and the matrix's - saying that block S14's 14-path list carries the harness, e2e, `node --check` and product-pytest bookings to the sixteenth head and that only the key-matrix legs lost theirs
+docgate_exit=0 | 45 passed in 378.62s (0:06:18)
+cov_exit=0 | 5 passed in 30.96s
+rdn_pytest_exit=0 | 11 passed in 32.78s
+rdn_exit=0 | register 71 row headings, 71 distinct, max D-741, 0 duplicated, 0 malformed, 124 lead-in paragraphs, 0 glued, 70/71 headings separated, 1 flush (1 sheltered, 0 stale), dividers at 4549 | NOT RE-MEASURED: decision-row-lost-from-base
+runclaims_exit=0 | register 141 rows, 158 citations, 136 distinct runs, 21 rows cite no run, 0 cited runs absent from the map | 14 claims, 0 rows refusing | evidence 21 non-CI rows, 0 relocate, 3 resolve as written, 0 cite a directory, 18 phrase-only against a baseline of 18, 0 unresolvable, 0 ambiguous
+srccov_exit=0 | files 38 carriers 70 cites 153 anchored 96 unanchored 57 | baseline pinned 57 today 57 grown 0 shrunk 0 | GREEN: every anchored src citation resolves, and the unanchored class is exactly the pinned set
+F5f audit[--check --except] rc=1 | 
+this row in the matrix: 1 physical line(s), 27523 chars, 5 unescaped pipes (4 columns)
+log state before this block: 627 CRLF lines, 0 bare LF
+posfix dry on this text: dry: 0 substitution(s); 
+zfix measure: merge-base(origin/main, HEAD) = fe23e4fff | origin/main tip = fe23e4fff ;; pass 1: measured files=66 ins=5699 del=88 ok=66 bare=0 deleted=0
+tree equality before merging: HEAD tree 1d510568069699f2f5ca971e86d9f65e1815725d | `git merge-tree --write-tree origin/main HEAD` rc=0 tree 1d510568069699f2f5ca971e86d9f65e1815725d | merge-base(origin/main, HEAD) == origin/main (fe23e4fff) so main is an ancestor of this head: True (rc=0)
+which is the landing proof this row books: a squash of head 15d753520 onto `origin/main` fe23e4fff can only produce this head's own tree, so the merged result needs no resolution and the landed blob of every path in the 66 is this head's blob - the read-back after the merge checks exactly that
+F5f note: appended log lines after this point move only this pack's own insertion count, so the booked diffstat that follows is a digit-only settle of the same tree, which is the same rule block G12 booked for the eleventh head
+=== F5f done 2026-12-28T19:45:22+03:30 ===
+=== F5g the F5f corrections and the CI-visibility prints, on the committed head, 2026-12-28T20:11:55+03:30 ===
+head c923a875c | origin/main fe23e4fff | merge-base fe23e4fff | working paths dirty against HEAD: none
+F5g audit[--check --except] through py -3: rc=0 | audited 1047 files, 0 findings: lf-needle-on-raw-read=0, bare-lf-split-on-raw-read=0, crlf-needle-on-read=0 | before exceptions: 1 findings, 1 suppressed by lf-needle-audit.exceptions
+F5g audit[report] through py -3: rc=0 | audited 1047 files, 0 findings: lf-needle-on-raw-read=0, bare-lf-split-on-raw-read=0, crlf-needle-on-read=0
+why F5f printed rc=1 with no report line: the leg ran `node docs/qa/tools/v26-help-parity-audit/lf-needle-audit.py`, and node parses that file as JavaScript, so it dies on the first Python statement before the audit can count anything.
+ci.yml | `.github/workflows/ci.yml:36`: uses: actions/checkout@v7 | `.github/workflows/ci.yml:50`: run: python -m pytest -q
+the checkout at ci.yml:36 carries no fetch-depth key in its `with:` block: no fetch-depth anywhere in ci.yml
+test_key_matrix_check.py | `tests/test_key_matrix_check.py:488`: if shallow == "true": | `tests/test_key_matrix_check.py:516`: if shallow == "true":
+repro workflow | `.github/workflows/line5-key-matrix-repro.yml:49`: uses: actions/checkout@v7 | `.github/workflows/line5-key-matrix-repro.yml:59`: run: node docs/qa/tools/v26-help-parity-audit/build-key-matrix.mjs --check | `.github/workflows/line5-key-matrix-repro.yml:72`: run: node docs/qa/tools/v26-help-parity-audit/line5-closure-census.mjs
+paths this PR changes that the parity workflow watches: 0 none of the 66 | its steps run build-key-matrix --check, a clean-tree test, line5-closure-census and the census control - no --verify
+this checkout is shallow: false (so the two provenance legs DO run here, which is why they print red locally and skip on a default-depth runner)
+docgate_exit=0 | 45 passed in 429.67s (0:07:09)
+cov_exit=0 | 5 passed in 33.63s
+rdn_pytest_exit=0 | 11 passed in 24.15s
+fence_exit=0 | 12 passed in 195.07s (0:03:15)
+rdn_exit=0 | register 71 row headings, 71 distinct, max D-741, 0 duplicated, 0 malformed, 124 lead-in paragraphs, 0 glued, 70/71 headings separated, 1 flush (1 sheltered, 0 stale), dividers at 4550 | NOT RE-MEASURED: decision-row-lost-from-base
+rdn_control_exit=0 |   decision-number-duplicate: bites (no two rows may book the same `### D-<n>` number) |   decision-heading-malformed: bites (a `### D` row heading must read `### D-<digits> ` plus a title) |   decision-row-lost-from-base: bites (every row the base ref carries must still be present here) |   rules-divider-shape: bites (one `---` divider above the rules heading, with a blank line kept above it) |   row-heading-blank: bites (a `### D-<n>` row heading is separated from what precedes it by a blank line) |   row-heading-
+census_exit=0 | census keyboard=136 ({"VERIFIED":91,"BLOCKED":21,"DOCUMENTED DIVERGENCE":24}) context=193 ({"VERIFIED":180,"BLOCKED":9,"DOCUMENTED DIVERGENCE":4}) search=52 ({"VERIFIED":44,"DOCUMENTED DIVERGENCE":8}) | census toolbar=139 ({"MATCH":84,"ENTERPRISE_SCOPE":6,"PARTIAL":28,"GAP":15,"DOCUMENTED_DIVERGENCE":5,"P6_DESKTOP_ONLY":1}) register=141 rows, line-5 verified=51 partial=1 zero-scenario=0
+runclaims_exit=0 | register 141 rows, 158 citations, 136 distinct runs, 21 rows cite no run, 0 cited runs absent from the map | 14 claims, 0 rows refusing | evidence 21 non-CI rows, 0 relocate, 3 resolve as written, 0 cite a directory, 18 phrase-only against a baseline of 18, 0 unresolvable, 0 ambiguous
+srccov_exit=0 | files 38 carriers 70 cites 153 anchored 96 unanchored 57 | baseline pinned 57 today 57 grown 0 shrunk 0 | GREEN: every anchored src citation resolves, and the unanchored class is exactly the pinned set
+tree equality on head c923a875c: `rev-parse HEAD^{tree}` b4e5bac78de1bfe0c83b7182983a49ae036c3356 | `merge-tree --write-tree origin/main HEAD` rc=0 tree b4e5bac78de1bfe0c83b7182983a49ae036c3356 | equal=True | merge-base fe23e4fff == origin/main fe23e4fff, `--is-ancestor` rc=0
+log state before this block: 645 CRLF lines, 0 bare LF
+posfix dry on this text: dry: 0 substitution(s)
+zfix measure: merge-base(origin/main, HEAD) = fe23e4fff | origin/main tip = fe23e4fff ;; pass 1: measured files=66 ins=5725 del=88 ok=66 bare=0 deleted=0
+F5g note: this block adds log lines and nothing else, so the digits the row books after it are a digit-only settle of the same prose - the rule block G12 booked for the eleventh head and block F5f restated for the sixteenth.
+=== F5g done 2026-12-28T20:31:59+03:30 ===
+=== F5h the pending CI patch this row now cites, on head f9dc1dbe9, 2026-12-28T20:59:29+03:30 ===
+head f9dc1dbe9 | origin/main fe23e4fff | merge-base fe23e4fff | working paths dirty against HEAD: none
+patch committed on this head: rc=0 blob `316043bc79ee` | blob bytes=3525, sha256 8270458f5859 | CRLF lines=0, bare LF=59
+same path in this working copy: 3584 bytes, sha256 5b202e3a19f4 | CR count=59, LF count=59 (the blob is LF-only, so the difference is one CR per line)
+README lines that book the patch: [193, 197] | `line5-key-matrix-repro.pending-2026-12-28.patch` (3,525 bytes, sha256 `8270458f5859…`, `git apply --check` clean on ;; Applying it is one owner action: `git apply docs/qa/tools/v26-help-parity-audit/line5-key-matrix-repro.pending-2026-12-28.patch`.
+README says 3,525 bytes and sha256 8270458f5859…; this block measures blob bytes=3525 and sha256 8270458f5859… | agree=True
+F5h `git apply --check docs/qa/tools/v26-help-parity-audit/line5-key-matrix-repro.pending-2026-12-28.patch`: rc=0 | no output
+what it would change: .github/workflows/line5-key-matrix-repro.yml |   34 ++++++++++++++++++++++++-- ;; 1 file changed, 32 insertions(+), 2 deletions(-)
+the workflow as committed: fetch-depth present=False, --verify present=False | blob 9c6800575b | so the patch adds steps that are not in the file this PR ships
+is the patch path one of this PR's 66 changed files: False
+docgate_exit=0 | 45 passed in 1116.69s (0:18:36)
+cov_exit=0 | 5 passed in 39.42s
+rdn_pytest_exit=0 | 11 passed in 38.83s
+fence_exit=0 | 12 passed in 383.10s (0:06:23)
+rdn_exit=0 | register 71 row headings, 71 distinct, max D-741, 0 duplicated, 0 malformed, 124 lead-in paragraphs, 0 glued, 70/71 headings separated, 1 flush (1 sheltered, 0 stale), dividers at 4550 | NOT RE-MEASURED: decision-row-lost-from-base
+rdn_control_exit=0 |   decision-number-duplicate: bites (no two rows may book the same `### D-<n>` number) |   decision-heading-malformed: bites (a `### D` row heading must read `### D-<digits> ` plus a title) |   decision-row-lost-from-base: bites (every row the base ref carries must still be present here) |   rules-divider-shape: bites (one `---` divider above the rules heading, with a blank line kept above it) |   row-heading-blank: bites (a `### D-<n>` row heading is separated from what precedes it by a blank line) |   row-heading-
+census_exit=0 | census keyboard=136 ({"VERIFIED":91,"BLOCKED":21,"DOCUMENTED DIVERGENCE":24}) context=193 ({"VERIFIED":180,"BLOCKED":9,"DOCUMENTED DIVERGENCE":4}) search=52 ({"VERIFIED":44,"DOCUMENTED DIVERGENCE":8}) | census toolbar=139 ({"MATCH":84,"ENTERPRISE_SCOPE":6,"PARTIAL":28,"GAP":15,"DOCUMENTED_DIVERGENCE":5,"P6_DESKTOP_ONLY":1}) register=141 rows, line-5 verified=51 partial=1 zero-scenario=0
+runclaims_exit=0 | register 141 rows, 158 citations, 136 distinct runs, 21 rows cite no run, 0 cited runs absent from the map | 14 claims, 0 rows refusing | evidence 21 non-CI rows, 0 relocate, 3 resolve as written, 0 cite a directory, 18 phrase-only against a baseline of 18, 0 unresolvable, 0 ambiguous
+srccov_exit=0 | files 38 carriers 70 cites 153 anchored 96 unanchored 57 | baseline pinned 57 today 57 grown 0 shrunk 0 | GREEN: every anchored src citation resolves, and the unanchored class is exactly the pinned set
+audit_exit=0 | audited 1047 files, 0 findings: lf-needle-on-raw-read=0, bare-lf-split-on-raw-read=0, crlf-needle-on-read=0 | before exceptions: 1 findings, 1 suppressed by lf-needle-audit.exceptions
+tree equality on head f9dc1dbe9: `rev-parse HEAD^{tree}` 0bc18e2c2c3557717d85cb02ed10b19514089bbc | `merge-tree --write-tree origin/main HEAD` rc=0 tree 416d852073b253f000212a844bc25e20688c67e2 | equal=False | merge-base fe23e4fff == origin/main fe23e4fff, `--is-ancestor` rc=1
+log state before this block: 671 CRLF lines, 0 bare LF
+posfix dry on this text: dry: 0 substitution(s)
+zfix measure: merge-base(origin/main, HEAD) = fe23e4fff | origin/main tip = cdd1f4806 -- main moved past the base this branch sits on ;; pass 1: measured files=66 ins=5757 del=88 ok=68 bare=0 deleted=0
+F5h note: this block adds log lines and nothing else, so the digits the row books after it are a digit-only settle of the prose committed on f9dc1dbe9 - the rule block G12 booked for the eleventh head and blocks F5e, F5f and F5g restated for the sixteenth; the patch stays unapplied because the scope that would push it is not this host's, which is KEY-CARRY-01's owner action, not this settle's.
+=== F5h done 2026-12-28T21:34:45+03:30 ===
+=== S16 the seventeenth replay, onto a6bc9a525, 2026-12-28T21:43:37+03:30 ===
+HEAD reflog window `9f9a72938 rebase (finish): returning to refs/heads/line3/pub001d-scheme-elemen` to `cdd1f4806 rebase (start): checkout origin/main`: 35 entries | 33 `rebase (pick)` | 0 `rebase (continue)` | 0 conflict-bearing subjects none
+commits replayed: `rev-list --count origin/main..HEAD` = 33 on the new head vs 33 on 959f2b9e3
+head 9f9a72938 (tree d9c99b6de4b3b900988d92a3adfa21162f2affeb) | origin/main a6bc9a525 | merge-base cdd1f4806 | `--is-ancestor origin/main HEAD` rc=1
+branch path set: 66 paths before, 123 after, symmetric difference 57 ['docs/integrations/qoder-plugin/ASSISTANT_TOOL_REGISTRY.md', 'docs/integrations/qoder-plugin/CAPABILITY-AUDIT-MATRIX.md', 'docs/integrations/qoder-plugin/CAPABILITY-STATUS.md', 'docs/integrations/qoder-plugin/INSTALL-AND-VERIFY.md', 'docs/integrations/qoder-plugin/QODER-CONNECTION.md', 'src/construction_pm/ai_action_calendar_working_days_tools.py', 'src/construction_pm/ai_action_coaching_tools.py', 'src/construction_pm/ai_action_compliance_tools.py', 'src/construction_pm/ai_action_form_tools.py', 'src/construction_pm/ai_action_issue_tools.py', 'src/construction_pm/ai_action_output_schemas.py', 'src/construction_pm/ai_action_runtime.py', 'src/construction_pm/ai_action_schedule_tools.py', 'src/construction_pm/ai_action_tool_registry.py', 'src/construction_pm/ai_gateway.py', 'src/construction_pm/ai_gateway_persistence.py', 'src/construction_pm/deployment/production_runtime.py', 'src/construction_pm/deployment/production_web.py', 'src/construction_pm/gateway_audit_sqlite.py', 'src/construction_pm/http/mcp_http_routes.py', 'src/construction_pm/identity_session.py', 'src/construction_pm/mcp_server.py', 'src/construction_pm/mcp_server_cli.py', 'src/construction_pm/preview/runtime.py', 'src/construction_pm/qoder_capability_registration.py', 'src/construction_pm/qoder_hosted_approval.py', 'tests/ai_action_output_witness.py', 'tests/architecture/test_ai_action_output_schemas.py', 'tests/architecture/test_assistant_surface_census.py', 'tests/architecture/test_production_runtime_issue_wiring.py', 'tests/architecture/test_production_runtime_scheduling_job_wiring.py', 'tests/resources/ai_action_answer_shapes.jsonl', 'tests/test_ai_action_calendar_working_days_tools.py', 'tests/test_ai_action_coaching_tools.py', 'tests/test_ai_action_compliance_tools.py', 'tests/test_ai_action_form_tools.py', 'tests/test_ai_action_idempotency_contract.py', 'tests/test_ai_action_issue_tools.py', 'tests/test_ai_action_risk_tools.py', 'tests/test_ai_action_schedule_job_read_tools.py', 'tests/test_ai_action_schedule_tools.py', 'tests/test_ai_action_tool_registry.py', 'tests/test_gateway_audit_sqlite.py', 'tests/test_hosted_write_approval.py', 'tests/test_intelligence_language_engine.py', 'tests/test_mcp_http_production_composition.py', 'tests/test_mcp_http_routes.py', 'tests/test_mcp_server_composition.py', 'tests/test_mcp_server_lazy_composition.py', 'tests/test_plugin_connection_authentication.py', 'tests/test_qoder_plugin_package.py', 'tools/assistant_api_reachability.py', 'tools/assistant_audit_matrix.py', 'tools/assistant_contract_integrity.py', 'tools/assistant_output_catalog.py', 'tools/assistant_output_contract_fixture.py', 'tools/registry_citation_census.py']
+paths whose blob differs between 959f2b9e3 and the replayed head: 22 ['docs/integrations/qoder-plugin/CAPABILITY-AUDIT-MATRIX.md', 'docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md', 'docs/qa/tools/v26-help-parity-audit/README.md', 'src/construction_pm/ai_action_issue_tools.py', 'src/construction_pm/ai_action_output_schemas.py', 'src/construction_pm/qoder_hosted_approval.py', 'tests/ai_action_output_witness.py', 'tests/architecture/test_ai_action_output_schemas.py', 'tests/architecture/test_assistant_surface_census.py', 'tests/architecture/test_production_runtime_issue_wiring.py', 'tests/resources/ai_action_answer_shapes.jsonl', 'tests/test_ai_action_idempotency_contract.py', 'tests/test_ai_action_issue_tools.py', 'tests/test_ai_action_schedule_job_read_tools.py', 'tests/test_hosted_write_approval.py', 'tests/test_plugin_connection_authentication.py', 'tools/assistant_api_reachability.py', 'tools/assistant_audit_matrix.py', 'tools/assistant_contract_integrity.py', 'tools/assistant_output_catalog.py', 'tools/assistant_output_contract_fixture.py', 'tools/registry_citation_census.py']
+main moved 62 paths for #2893 ['docs/integrations/qoder-plugin/ASSISTANT_TOOL_REGISTRY.md', 'docs/integrations/qoder-plugin/CAPABILITY-AUDIT-MATRIX.md', 'docs/integrations/qoder-plugin/CAPABILITY-STATUS.md', 'docs/integrations/qoder-plugin/INSTALL-AND-VERIFY.md', 'docs/integrations/qoder-plugin/QODER-CONNECTION.md', 'docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md', 'docs/qa/tools/v26-help-parity-audit/README.md', 'docs/qa/tools/v26-help-parity-audit/pr-merge-ref-drift.mjs', 'src/construction_pm/ai_action_calendar_working_days_tools.py', 'src/construction_pm/ai_action_coaching_tools.py', 'src/construction_pm/ai_action_compliance_tools.py', 'src/construction_pm/ai_action_form_tools.py', 'src/construction_pm/ai_action_issue_tools.py', 'src/construction_pm/ai_action_output_schemas.py', 'src/construction_pm/ai_action_runtime.py', 'src/construction_pm/ai_action_schedule_tools.py', 'src/construction_pm/ai_action_tool_registry.py', 'src/construction_pm/ai_gateway.py', 'src/construction_pm/ai_gateway_persistence.py', 'src/construction_pm/deployment/production_runtime.py', 'src/construction_pm/deployment/production_web.py', 'src/construction_pm/gateway_audit_sqlite.py', 'src/construction_pm/http/mcp_http_routes.py', 'src/construction_pm/identity_session.py', 'src/construction_pm/mcp_server.py', 'src/construction_pm/mcp_server_cli.py', 'src/construction_pm/preview/runtime.py', 'src/construction_pm/qoder_capability_registration.py', 'src/construction_pm/qoder_hosted_approval.py', 'tests/ai_action_output_witness.py', 'tests/architecture/test_ai_action_output_schemas.py', 'tests/architecture/test_assistant_surface_census.py', 'tests/architecture/test_production_runtime_issue_wiring.py', 'tests/architecture/test_production_runtime_scheduling_job_wiring.py', 'tests/resources/ai_action_answer_shapes.jsonl', 'tests/test_ai_action_calendar_working_days_tools.py', 'tests/test_ai_action_coaching_tools.py', 'tests/test_ai_action_compliance_tools.py', 'tests/test_ai_action_decision_tools.py', 'tests/test_ai_action_form_tools.py', 'tests/test_ai_action_idempotency_contract.py', 'tests/test_ai_action_issue_tools.py', 'tests/test_ai_action_risk_tools.py', 'tests/test_ai_action_schedule_job_read_tools.py', 'tests/test_ai_action_schedule_tools.py', 'tests/test_ai_action_tool_registry.py', 'tests/test_gateway_audit_sqlite.py', 'tests/test_hosted_write_approval.py', 'tests/test_intelligence_language_engine.py', 'tests/test_mcp_http_production_composition.py', 'tests/test_mcp_http_routes.py', 'tests/test_mcp_server_composition.py', 'tests/test_mcp_server_lazy_composition.py', 'tests/test_plugin_connection_authentication.py', 'tests/test_pr_merge_ref_drift.py', 'tests/test_qoder_plugin_package.py', 'tools/assistant_api_reachability.py', 'tools/assistant_audit_matrix.py', 'tools/assistant_contract_integrity.py', 'tools/assistant_output_catalog.py', 'tools/assistant_output_contract_fixture.py', 'tools/registry_citation_census.py'] | inside this branch set: 60 ['docs/integrations/qoder-plugin/ASSISTANT_TOOL_REGISTRY.md', 'docs/integrations/qoder-plugin/CAPABILITY-AUDIT-MATRIX.md', 'docs/integrations/qoder-plugin/CAPABILITY-STATUS.md', 'docs/integrations/qoder-plugin/INSTALL-AND-VERIFY.md', 'docs/integrations/qoder-plugin/QODER-CONNECTION.md', 'docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md', 'docs/qa/tools/v26-help-parity-audit/README.md', 'src/construction_pm/ai_action_calendar_working_days_tools.py', 'src/construction_pm/ai_action_coaching_tools.py', 'src/construction_pm/ai_action_compliance_tools.py', 'src/construction_pm/ai_action_form_tools.py', 'src/construction_pm/ai_action_issue_tools.py', 'src/construction_pm/ai_action_output_schemas.py', 'src/construction_pm/ai_action_runtime.py', 'src/construction_pm/ai_action_schedule_tools.py', 'src/construction_pm/ai_action_tool_registry.py', 'src/construction_pm/ai_gateway.py', 'src/construction_pm/ai_gateway_persistence.py', 'src/construction_pm/deployment/production_runtime.py', 'src/construction_pm/deployment/production_web.py', 'src/construction_pm/gateway_audit_sqlite.py', 'src/construction_pm/http/mcp_http_routes.py', 'src/construction_pm/identity_session.py', 'src/construction_pm/mcp_server.py', 'src/construction_pm/mcp_server_cli.py', 'src/construction_pm/preview/runtime.py', 'src/construction_pm/qoder_capability_registration.py', 'src/construction_pm/qoder_hosted_approval.py', 'tests/ai_action_output_witness.py', 'tests/architecture/test_ai_action_output_schemas.py', 'tests/architecture/test_assistant_surface_census.py', 'tests/architecture/test_production_runtime_issue_wiring.py', 'tests/architecture/test_production_runtime_scheduling_job_wiring.py', 'tests/resources/ai_action_answer_shapes.jsonl', 'tests/test_ai_action_calendar_working_days_tools.py', 'tests/test_ai_action_coaching_tools.py', 'tests/test_ai_action_compliance_tools.py', 'tests/test_ai_action_decision_tools.py', 'tests/test_ai_action_form_tools.py', 'tests/test_ai_action_idempotency_contract.py', 'tests/test_ai_action_issue_tools.py', 'tests/test_ai_action_risk_tools.py', 'tests/test_ai_action_schedule_job_read_tools.py', 'tests/test_ai_action_schedule_tools.py', 'tests/test_ai_action_tool_registry.py', 'tests/test_gateway_audit_sqlite.py', 'tests/test_hosted_write_approval.py', 'tests/test_intelligence_language_engine.py', 'tests/test_mcp_http_production_composition.py', 'tests/test_mcp_http_routes.py', 'tests/test_mcp_server_composition.py', 'tests/test_mcp_server_lazy_composition.py', 'tests/test_plugin_connection_authentication.py', 'tests/test_qoder_plugin_package.py', 'tools/assistant_api_reachability.py', 'tools/assistant_audit_matrix.py', 'tools/assistant_contract_integrity.py', 'tools/assistant_output_catalog.py', 'tools/assistant_output_contract_fixture.py', 'tools/registry_citation_census.py']
+  ASSISTANT_TOOL_REGISTRY.md: base `58884f82e` -> main `a2c67b03d` -> this head `58884f82e`
+  CAPABILITY-AUDIT-MATRIX.md: base `fe23e4fff` -> main `9d455c646` -> this head `HEAD:docs`
+  CAPABILITY-STATUS.md: base `620bd3972` -> main `f64323e99` -> this head `620bd3972`
+  INSTALL-AND-VERIFY.md: base `7b2ae3459` -> main `04de2f0b5` -> this head `7b2ae3459`
+  QODER-CONNECTION.md: base `a3e3ce9b9` -> main `6b588a98e` -> this head `a3e3ce9b9`
+  CUBI_V26_HELP_DECISION_REGISTER.md: base `a7816e191` -> main `d6e7c753c` -> this head `6f593f5d3`
+  README.md: base `4314a5c81` -> main `87107f710` -> this head `a23761dd9`
+  pr-merge-ref-drift.mjs: base `dfb149fa9` -> main `687d68d88` -> this head `687d68d88`
+  ai_action_calendar_working_days_tools.py: base `f0f0c3ea8` -> main `642829cde` -> this head `f0f0c3ea8`
+  ai_action_coaching_tools.py: base `230923957` -> main `ce4971b33` -> this head `230923957`
+  ai_action_compliance_tools.py: base `b6544551a` -> main `2b548b2fe` -> this head `b6544551a`
+  ai_action_form_tools.py: base `e0932c3f8` -> main `612f9b268` -> this head `e0932c3f8`
+  ai_action_issue_tools.py: base `fe23e4fff` -> main `6e6133670` -> this head `HEAD:src/`
+  ai_action_output_schemas.py: base `fe23e4fff` -> main `93955dc62` -> this head `HEAD:src/`
+  ai_action_runtime.py: base `314243c3e` -> main `d7715ce51` -> this head `314243c3e`
+  ai_action_schedule_tools.py: base `e02379716` -> main `df639eb1c` -> this head `e02379716`
+  ai_action_tool_registry.py: base `6327c01b0` -> main `bb01c56bd` -> this head `6327c01b0`
+  ai_gateway.py: base `917af8ddb` -> main `8778122e7` -> this head `917af8ddb`
+  ai_gateway_persistence.py: base `e2ca9dbb6` -> main `f8c91b693` -> this head `e2ca9dbb6`
+  production_runtime.py: base `5b608b05a` -> main `2eccc832a` -> this head `5b608b05a`
+  production_web.py: base `d27368093` -> main `5c46b87d4` -> this head `d27368093`
+  gateway_audit_sqlite.py: base `76f5fcf9d` -> main `5a445795c` -> this head `76f5fcf9d`
+  mcp_http_routes.py: base `6fdb3fa25` -> main `cafa252c6` -> this head `6fdb3fa25`
+  identity_session.py: base `79e86662c` -> main `749d1107b` -> this head `79e86662c`
+  mcp_server.py: base `f03e778a3` -> main `0823a1051` -> this head `f03e778a3`
+  mcp_server_cli.py: base `74b3e9315` -> main `2dceeaef0` -> this head `74b3e9315`
+  runtime.py: base `7fb4c734c` -> main `f29deb0ad` -> this head `7fb4c734c`
+  qoder_capability_registration.py: base `549157cd1` -> main `13dbfea73` -> this head `549157cd1`
+  qoder_hosted_approval.py: base `fe23e4fff` -> main `3e6e32ea5` -> this head `HEAD:src/`
+  ai_action_output_witness.py: base `fe23e4fff` -> main `4c3c597e0` -> this head `HEAD:test`
+  test_ai_action_output_schemas.py: base `fe23e4fff` -> main `84058cb71` -> this head `HEAD:test`
+  test_assistant_surface_census.py: base `fe23e4fff` -> main `2432c7082` -> this head `HEAD:test`
+  test_production_runtime_issue_wiring.py: base `fe23e4fff` -> main `e3c54cf62` -> this head `HEAD:test`
+  test_production_runtime_scheduling_job_wiring.py: base `4bdddb5c1` -> main `02da7f2c5` -> this head `4bdddb5c1`
+  ai_action_answer_shapes.jsonl: base `fe23e4fff` -> main `4251cdb9a` -> this head `HEAD:test`
+  test_ai_action_calendar_working_days_tools.py: base `2cc92cae8` -> main `817de8506` -> this head `2cc92cae8`
+  test_ai_action_coaching_tools.py: base `8a0d7d19b` -> main `35232b8e7` -> this head `8a0d7d19b`
+  test_ai_action_compliance_tools.py: base `2738616db` -> main `682830af1` -> this head `2738616db`
+  test_ai_action_decision_tools.py: base `fd29d55cc` -> main `f646998a6` -> this head `fd9e3ebac`
+  test_ai_action_form_tools.py: base `43e75c729` -> main `c9fca07f3` -> this head `43e75c729`
+  test_ai_action_idempotency_contract.py: base `fe23e4fff` -> main `d6de369cc` -> this head `HEAD:test`
+  test_ai_action_issue_tools.py: base `fe23e4fff` -> main `22ffa6e25` -> this head `HEAD:test`
+  test_ai_action_risk_tools.py: base `439691067` -> main `d39e60127` -> this head `439691067`
+  test_ai_action_schedule_job_read_tools.py: base `fe23e4fff` -> main `d2b676114` -> this head `HEAD:test`
+  test_ai_action_schedule_tools.py: base `b6fea0130` -> main `c87fefb4c` -> this head `b6fea0130`
+  test_ai_action_tool_registry.py: base `308be86de` -> main `947093f33` -> this head `308be86de`
+  test_gateway_audit_sqlite.py: base `fe2e29147` -> main `021bd8a05` -> this head `fe2e29147`
+  test_hosted_write_approval.py: base `fe23e4fff` -> main `823e89381` -> this head `HEAD:test`
+  test_intelligence_language_engine.py: base `60c90af21` -> main `0e46162f7` -> this head `60c90af21`
+  test_mcp_http_production_composition.py: base `7f2b1efc5` -> main `916a27b2d` -> this head `7f2b1efc5`
+  test_mcp_http_routes.py: base `c526fec53` -> main `b1ab74459` -> this head `c526fec53`
+  test_mcp_server_composition.py: base `adeeb123a` -> main `2ff12e391` -> this head `adeeb123a`
+  test_mcp_server_lazy_composition.py: base `e5fdb0d3f` -> main `744972486` -> this head `e5fdb0d3f`
+  test_plugin_connection_authentication.py: base `fe23e4fff` -> main `d092194dc` -> this head `HEAD:test`
+  test_pr_merge_ref_drift.py: base `bd462c683` -> main `4344402c3` -> this head `4344402c3`
+  test_qoder_plugin_package.py: base `493ee2ee7` -> main `e9a2cae09` -> this head `493ee2ee7`
+  assistant_api_reachability.py: base `fe23e4fff` -> main `2b448f783` -> this head `HEAD:tool`
+  assistant_audit_matrix.py: base `fe23e4fff` -> main `e576f67f2` -> this head `HEAD:tool`
+  assistant_contract_integrity.py: base `fe23e4fff` -> main `1c2695447` -> this head `HEAD:tool`
+  assistant_output_catalog.py: base `fe23e4fff` -> main `1081d86d4` -> this head `HEAD:tool`
+  assistant_output_contract_fixture.py: base `fe23e4fff` -> main `d4669366f` -> this head `HEAD:tool`
+  registry_citation_census.py: base `fe23e4fff` -> main `c01896a2e` -> this head `HEAD:tool`
+matrix blob: `4bd75530c` on fe23e4fff, `4bd75530c` on a6bc9a525, `4c1bc9562` here - one object across the bases=True
+register: 3948 lines on fe23e4fff, 4021 on origin/main, 4632 here | D-735 heading at line [] here | `### D-` headings 71
+=== F5i the document-reading legs on the seventeenth head 9f9a72938, 2026-12-28T21:47:23+03:30 ===
+working paths dirty against HEAD before this block: none
+docgate_exit=0 | 45 passed in 889.50s (0:14:49)
+cov_exit=0 | 5 passed in 37.45s
+rdn_pytest_exit=0 | 11 passed in 40.96s
+fence_exit=0 | 12 passed in 305.03s (0:05:05)
+rdn_exit=0 | register 71 row headings, 71 distinct, max D-741, 0 duplicated, 0 malformed, 130 lead-in paragraphs, 0 glued, 70/71 headings separated, 1 flush (1 sheltered, 0 stale), dividers at 4623 | NOT RE-MEASURED: decision-row-lost-from-base
+rdn_control_exit=0 |   decision-number-duplicate: bites (no two rows may book the same `### D-<n>` number) |   decision-heading-malformed: bites (a `### D` row heading must read `### D-<digits> ` plus a title) |   decision-row-lost-from-base: bites (every row the base ref carries must still be present here) |   rules-divider-shape: bites (one `---` divider above the rules heading, with a blank line kept above it) |   row-heading-blank: bites (a `### D-<n>` row heading is separated from what precedes it by a blank line) |   row-heading-
+census_exit=0 | census keyboard=136 ({"VERIFIED":91,"BLOCKED":21,"DOCUMENTED DIVERGENCE":24}) context=193 ({"VERIFIED":180,"BLOCKED":9,"DOCUMENTED DIVERGENCE":4}) search=52 ({"VERIFIED":44,"DOCUMENTED DIVERGENCE":8}) | census toolbar=139 ({"MATCH":84,"ENTERPRISE_SCOPE":6,"PARTIAL":28,"GAP":15,"DOCUMENTED_DIVERGENCE":5,"P6_DESKTOP_ONLY":1}) register=141 rows, line-5 verified=51 partial=1 zero-scenario=0
+runclaims_exit=0 | register 141 rows, 158 citations, 136 distinct runs, 21 rows cite no run, 0 cited runs absent from the map | 14 claims, 0 rows refusing | evidence 21 non-CI rows, 0 relocate, 3 resolve as written, 0 cite a directory, 18 phrase-only against a baseline of 18, 0 unresolvable, 0 ambiguous
+srccov_exit=0 | files 38 carriers 70 cites 153 anchored 96 unanchored 57 | baseline pinned 57 today 57 grown 0 shrunk 0 | GREEN: every anchored src citation resolves, and the unanchored class is exactly the pinned set
+audit_exit=0 | audited 1047 files, 0 findings: lf-needle-on-raw-read=0, bare-lf-split-on-raw-read=0, crlf-needle-on-read=0 | before exceptions: 1 findings, 1 suppressed by lf-needle-audit.exceptions
+verify_exit=1 | drifted cells: 64 across 15 rows; carried 64, refreshed 0 {"cubi_impl":7,"method":7,"precondition":7,"actual":14,"divergence":13,"evidence":13,"evidence_basis":3} | PROVENANCE_UNREACHABLE_COMMIT docs/qa/tools/v26-help-parity-audit/key-matrix-overrides.tsv names 8f8e0f22b in 15 cells and HEAD cannot reach it - the signature of a squash-merge, where the branch commit the cel
+key-matrix leg carries on these blobs (unchanged from block F5d's head): test_key_matrix_check.py=3b0912c2a key-matrix-overrides.tsv=b0e1430d0 build-key-matrix.mjs=01a8c534d key-matrix-drift-provenance.mjs=826c37c87 CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.tsv=91e61206c CUBI_V26_KEYBOARD_PARITY_MATRIX_HELP_V26_2026-12-01.tsv=HEAD:docs
+F5i re-check of the pending CI patch on this head: `git apply --check` rc=0 | workflow blob here `9c6800575`
+tree equality on head 9f9a72938: `rev-parse HEAD^{tree}` d9c99b6de4b3b900988d92a3adfa21162f2affeb | `merge-tree --write-tree origin/main HEAD` rc=0 tree 7453dee825995f7c9c25041ea7caa812347df172 | equal=False | merge-base cdd1f4806 == origin/main a6bc9a525
+shortstat against origin/main a6bc9a525: 123 files changed, 6176 insertions(+), 16066 deletions(-)
+log state before this block: 697 CRLF lines, 0 bare LF
+posfix dry on this text: dry: 0 substitution(s)
+zfix measure: merge-base(origin/main, HEAD) = cdd1f4806 | origin/main tip = a6bc9a525 -- main moved past the base this branch sits on ;; pass 1: measured files=66 ins=5783 del=88 ok=103 bare=0 deleted=20
+S16/F5i note: the replay moved two of this branch's blobs (the register and the tool README, both of which main rewrote) and no path, so the legs that read only the other 64 carry from blocks F5h and F5g; the key-matrix pytest is carried on the six printed blob identities above rather than re-run, and --verify is read again because #2893 landed the drift tool this class is about.
+=== F5i done 2026-12-28T22:16:16+03:30 ===
+=== F5j the eighteenth replay onto a6bc9a525 and the legs re-read on 120fdccc7, 2026-12-28T22:34:23+03:30 ===
+head 120fdccc7 | origin/main a6bc9a525 | merge-base a6bc9a525 | working paths dirty against HEAD: none
+HEAD reflog window `120fdccc7 rebase (finish): returning to refs/heads/line3/pub001d-schem` .. `a6bc9a525 rebase (start): checkout origin/main`: 36 entries | 34 `rebase (pick)` | 0 `rebase (continue)` | 0 conflict-bearing subjects
+commits on this branch: `rev-list --count origin/main..HEAD` = 34 | the seventeenth head was 9f9a72938, this one 120fdccc7
+branch path set: 123 paths against the new base | symmetric difference against the seventeenth head's set: 57
+#2887 moved 58 paths since `cdd1f4806`; 58 of them are inside this branch's set: ['docs/integrations/qoder-plugin/ASSISTANT_TOOL_REGISTRY.md', 'docs/integrations/qoder-plugin/CAPABILITY-AUDIT-MATRIX.md', 'docs/integrations/qoder-plugin/CAPABILITY-STATUS.md', 'docs/integrations/qoder-plugin/INSTALL-AND-VERIFY.md', 'docs/integrations/qoder-plugin/QODER-CONNECTION.md', 'src/construction_pm/ai_action_calendar_working_days_tools.py', 'src/construction_pm/ai_action_coaching_tools.py', 'src/construction_pm/ai_action_compliance_tools.py', 'src/construction_pm/ai_action_form_tools.py', 'src/construction_pm/ai_action_issue_tools.py', 'src/construction_pm/ai_action_output_schemas.py', 'src/construction_pm/ai_action_runtime.py', 'src/construction_pm/ai_action_schedule_tools.py', 'src/construction_pm/ai_action_tool_registry.py', 'src/construction_pm/ai_gateway.py', 'src/construction_pm/ai_gateway_persistence.py', 'src/construction_pm/deployment/production_runtime.py', 'src/construction_pm/deployment/production_web.py', 'src/construction_pm/gateway_audit_sqlite.py', 'src/construction_pm/http/mcp_http_routes.py', 'src/construction_pm/identity_session.py', 'src/construction_pm/mcp_server.py', 'src/construction_pm/mcp_server_cli.py', 'src/construction_pm/preview/runtime.py', 'src/construction_pm/qoder_capability_registration.py', 'src/construction_pm/qoder_hosted_approval.py', 'tests/ai_action_output_witness.py', 'tests/architecture/test_ai_action_output_schemas.py', 'tests/architecture/test_assistant_surface_census.py', 'tests/architecture/test_production_runtime_issue_wiring.py', 'tests/architecture/test_production_runtime_scheduling_job_wiring.py', 'tests/resources/ai_action_answer_shapes.jsonl', 'tests/test_ai_action_calendar_working_days_tools.py', 'tests/test_ai_action_coaching_tools.py', 'tests/test_ai_action_compliance_tools.py', 'tests/test_ai_action_decision_tools.py', 'tests/test_ai_action_form_tools.py', 'tests/test_ai_action_idempotency_contract.py', 'tests/test_ai_action_issue_tools.py', 'tests/test_ai_action_risk_tools.py', 'tests/test_ai_action_schedule_job_read_tools.py', 'tests/test_ai_action_schedule_tools.py', 'tests/test_ai_action_tool_registry.py', 'tests/test_gateway_audit_sqlite.py', 'tests/test_hosted_write_approval.py', 'tests/test_intelligence_language_engine.py', 'tests/test_mcp_http_production_composition.py', 'tests/test_mcp_http_routes.py', 'tests/test_mcp_server_composition.py', 'tests/test_mcp_server_lazy_composition.py', 'tests/test_plugin_connection_authentication.py', 'tests/test_qoder_plugin_package.py', 'tools/assistant_api_reachability.py', 'tools/assistant_audit_matrix.py', 'tools/assistant_contract_integrity.py', 'tools/assistant_output_catalog.py', 'tools/assistant_output_contract_fixture.py', 'tools/registry_citation_census.py']
+that one path's blobs: cut `fd29d55cc` -> main `f646998a6` -> seventeenth head `fd9e3ebac` -> this head `f42058478` | `git diff --numstat origin/main HEAD` = 3	3	tests/test_ai_action_decision_tools.py
+register blob: cut `d6e7c753c` -> main `d6e7c753c` -> this head `6f593f5d3`
+matrix blob: cut `4bd75530c` -> main `4bd75530c` -> this head `4c1bc9562`
+register on this head: 4632 lines, 71 `### D-` headings, D-735 at line [3156], last heading ['### D-741 — HS-035: a green rollup can c']
+#2893's D-741 row survives the two replays byte-identical: main 14712 chars vs this head 14712 chars, equal=True
+docgate_exit=0 | 45 passed in 1624.67s (0:27:04)
+cov_exit=0 | 5 passed in 88.49s (0:01:28)
+rdn_pytest_exit=0 | 11 passed in 93.64s (0:01:33)
+fence_exit=0 | 12 passed in 432.98s (0:07:12)
+aidt_exit=0 | 34 passed in 156.61s (0:02:36) (the one path both sides moved, run on the merged copy)
+rdn_exit=0 | register 71 row headings, 71 distinct, max D-741, 0 duplicated, 0 malformed, 130 lead-in paragraphs, 0 glued, 70/71 headings separated, 1 flush (1 sheltered, 0 stale), dividers at 4623 | NOT RE-MEASURED: decision-row-lost-from-base
+rdn_control_exit=0 |   decision-number-duplicate: bites (no two rows may book the same `### D-<n>` number) |   decision-heading-malformed: bites (a `### D` row heading must read `### D-<digits> ` plus a title) |   decision-row-lost-from-base: bites (every row the base ref carries must still be present here) |   rules-divider-shape: bites (one `---` divider above the rules heading, with a blank line kept above it) |   row-heading-blank: bites (a `### D-<n>` row heading is separated from what precedes it by a blank line) |   row-heading-
+census_exit=0 | census keyboard=136 ({"VERIFIED":91,"BLOCKED":21,"DOCUMENTED DIVERGENCE":24}) context=193 ({"VERIFIED":180,"BLOCKED":9,"DOCUMENTED DIVERGENCE":4}) search=52 ({"VERIFIED":44,"DOCUMENTED DIVERGENCE":8}) | census toolbar=139 ({"MATCH":84,"ENTERPRISE_SCOPE":6,"PARTIAL":28,"GAP":15,"DOCUMENTED_DIVERGENCE":5,"P6_DESKTOP_ONLY":1}) register=141 rows, line-5 verified=51 partial=1 zero-scenario=0
+runclaims_exit=0 | register 141 rows, 158 citations, 136 distinct runs, 21 rows cite no run, 0 cited runs absent from the map | 14 claims, 0 rows refusing | evidence 21 non-CI rows, 0 relocate, 3 resolve as written, 0 cite a directory, 18 phrase-only against a baseline of 18, 0 unresolvable, 0 ambiguous
+srccov_exit=0 | files 38 carriers 70 cites 153 anchored 96 unanchored 57 | baseline pinned 57 today 57 grown 0 shrunk 0 | GREEN: every anchored src citation resolves, and the unanchored class is exactly the pinned set
+audit_exit=0 | audited 1056 files, 0 findings: lf-needle-on-raw-read=0, bare-lf-split-on-raw-read=0, crlf-needle-on-read=0 | before exceptions: 1 findings, 1 suppressed by lf-needle-audit.exceptions
+verify_exit=1 | drifted cells: 64 across 15 rows; carried 64, refreshed 0 {"cubi_impl":7,"method":7,"precondition":7,"actual":14,"divergence":13,"evidence":13,"evidence_basis":3} | PROVENANCE_UNREACHABLE_COMMIT docs/qa/tools/v26-help-parity-audit/key-matrix-overrides.tsv names 8f8e0f22b in 15 cells and HEAD cannot reach it - the signature of a squash-merge, where the branch commit the cel
+pending CI patch on this head: `git apply --check` rc=0 | workflow blob `9c6800575` (unchanged from F5h's `9c6800575`)
+D-741's own instrument is on this head and asks for a landing before it answers: rc=2 | usage: pr-merge-ref-drift.mjs --check --landed=<sha> --head=<sha> --base=<sha> [--merge-ref=<sha|ref>] [--repo=<dir>] [-
+tree equality on head 120fdccc7: `rev-parse HEAD^{tree}` 9bde599c41a4706a4211e95673e5ac15e9b84f4d | `merge-tree --write-tree origin/main HEAD` rc=0 tree 837b490d3c8b67b9ba3cddae76b6e191aa04a6a5 | equal=False | merge-base a6bc9a525 == origin/main a6bc9a525, `--is-ancestor` rc=1
+shortstat against origin/main a6bc9a525: 77 files changed, 5975 insertions(+), 2902 deletions(-)
+log state before this block: 790 CRLF lines, 0 bare LF
+posfix dry on this text: dry: 0 substitution(s)
+zfix measure: merge-base(origin/main, HEAD) = a6bc9a525 | origin/main tip = f42ec8ede -- main moved past the base this branch sits on ;; pass 1: measured files=0 ins=0 del=0 ok=0 bare=0 deleted=0
+F5j note: the two landings this block measures moved no document this row cites a figure to except the register, the tool README and one ai-action test whose merged copy this block runs, so the e2e, harness, tsx, migration and product legs keep their F5h carry on printed blob identities; the prose this booking adds after the fact moves line counts and diffstat digits only, which is the digit-only settle blocks G12, F5e, F5h and F5i restated for the eighteenth head.
+=== F5j done 2026-12-28T23:23:55+03:30 ===
+=== F5k the nineteenth replay onto the settled base and the doc gates on the settled text, 2026-12-28T23:33:27+03:30 ===
+fetch origin --prune rc=0 | 
+head 7d6e652cc | origin/main f42ec8ede | merge-base f42ec8ede | working paths dirty against HEAD: none (this block appends as it runs) | the eighteenth head was 120fdccc7
+tree equality, refs read after the fetch: `HEAD^{tree}` 653fccc9a8023d05d01e2b2c19f6e4aedc459089 | `merge-tree --write-tree origin/main HEAD` rc=0 tree 653fccc9a8023d05d01e2b2c19f6e4aedc459089 | equal=True | merge-base f42ec8ede == origin/main tip f42ec8ede, `--is-ancestor` rc=0 (correction of F5j's head line, which paired `merge-base a6bc9a525 == origin/main a6bc9a525` taken at 22:34 with a merge-tree call made against the tip `f42ec8ede`)
+HEAD reflog window `ea6d391f4 rebase (finish): returning to refs/heads/line3/pub001d-schem` .. `f42ec8ede rebase (start): checkout origin/main`: 37 entries | 35 `rebase (pick)` | 0 `rebase (continue)` | 0 conflict-bearing subjects
+branch path set, re-taken: `git diff --name-only origin/main HEAD` = 66 paths | `rev-list --count origin/main..HEAD` = 36 commits | symmetric difference against the eighteenth head's own set (`a6bc9a525..120fdccc7`, 66 paths): 0 
+correction of F5j: its `branch path set: 123 paths against the new base` line ran `git diff --name-only 9f9a72938 origin/main` - the seventeenth head against main, so it counted #2893's and #2887's work as this branch's - and its `58 of them are inside this branch's set` line is that same comparison read back: a set built head-to-main contains main's moved paths by construction. #2895 moved 11 paths, 0 of them inside the 66 booked here: none
+none of #2895's paths feeds a leg booked to F5h's carry: its 11 paths intersect the input set of the five doc gates, the coverage check, the fence, the census and the audit at nothing; its paths are identity-activities-tab.mjs, identity-resources-pool.mjs, preview-e2e.mjs, identity-source.test.mjs, app.js, i18n.js, screens-core.js, screens-eng.js, source.js, CUBI_IDENTITY_DATA_BINDING_MAP_2026-12-23.md, test_identity_environment_routing.py
+register blob: main `d6e7c753c` -> eighteenth head `6f593f5d3` -> this head `7c5313543` | replay moved it=True
+matrix blob: main `4bd75530c` -> eighteenth head `4c1bc9562` -> this head `f2360ab61` | replay moved it=True
+aidt test blob: main `f646998a6` -> eighteenth head `f42058478` -> this head `f42058478` | replay moved it=False
+that identity is the whole of the carry argument: the nineteenth replay is a rebase of the same 34 commits onto #2895, so every leg whose inputs are these three documents plus the tool directory reads the same objects it read on 120fdccc7; the five doc gates are re-run below anyway because the prose booked in this round edits two of them
+docgate_exit=0 | 45 passed in 297.98s (0:04:57)
+cov_exit=0 | 5 passed in 18.21s
+rdn_pytest_exit=0 | 11 passed in 10.16s
+fence_exit=0 | 12 passed in 176.43s (0:02:56)
+aidt_exit=0 | 34 passed in 60.24s (0:01:00) (the path both lines share, on this head's copy)
+rdn_exit=0 | register 71 row headings, 71 distinct, max D-741, 0 duplicated, 0 malformed, 130 lead-in paragraphs, 0 glued, 70/71 headings separated, 1 flush (1 sheltered, 0 stale), dividers at 4623 | NOT RE-MEASURED: decision-row-lost-from-base
+rdn shape: divider lines [2734, 2889, 4623] | D-735 heading line [3156] | matrix cell line [142] (the settle keeps these where posfix books them)
+rdn_control_exit=0 |   decision-number-duplicate: bites (no two rows may book the same `### D-<n>` number) |   decision-heading-malformed: bites (a `### D` row heading must read `### D-<digits> ` plus a title) |   decision-row-lost-from-base: bites (every row the base ref carries must still be present here) |   rules-divider-shape: bites (one `---` divider above the rules heading, with a blank line kept above it) |   row-heading-blank: bites (a `### D-<n>` row heading is separated from what precedes it by a blank line) |   row-heading-
+census_exit=0 | census keyboard=136 ({"VERIFIED":91,"BLOCKED":21,"DOCUMENTED DIVERGENCE":24}) context=193 ({"VERIFIED":180,"BLOCKED":9,"DOCUMENTED DIVERGENCE":4}) search=52 ({"VERIFIED":44,"DOCUMENTED DIVERGENCE":8}) | census toolbar=139 ({"MATCH":84,"ENTERPRISE_SCOPE":6,"PARTIAL":28,"GAP":15,"DOCUMENTED_DIVERGENCE":5,"P6_DESKTOP_ONLY":1}) register=141 rows, line-5 verified=51 partial=1 zero-scenario=0
+runclaims_exit=0 | register 141 rows, 158 citations, 136 distinct runs, 21 rows cite no run, 0 cited runs absent from the map | 14 claims, 0 rows refusing | evidence 21 non-CI rows, 0 relocate, 3 resolve as written, 0 cite a directory, 18 phrase-only against a baseline of 18, 0 unresolvable, 0 ambiguous
+srccov_exit=0 | files 38 carriers 70 cites 153 anchored 96 unanchored 57 | baseline pinned 57 today 57 grown 0 shrunk 0 | GREEN: every anchored src citation resolves, and the unanchored class is exactly the pinned set
+audit_exit=0 | audited 1056 files, 0 findings: lf-needle-on-raw-read=0, bare-lf-split-on-raw-read=0, crlf-needle-on-read=0 | before exceptions: 1 findings, 1 suppressed by lf-needle-audit.exceptions
+verify_exit=1 | drifted cells: 64 across 15 rows; carried 64, refreshed 0 {"cubi_impl":7,"method":7,"precondition":7,"actual":14,"divergence":13,"evidence":13,"evidence_basis":3} | PROVENANCE_UNREACHABLE_COMMIT docs/qa/tools/v26-help-parity-audit/key-matrix-overrides.tsv names 8f8e0f22b in 15 cells and HEAD cannot reach it - the signature of a squash-merge, where the branch commit the cel (the inherited red, unchanged: #2895 moved no key-matrix cell and the unreachable commit is still `8f8e0f22b`)
+pending CI patch on this head: `git apply --check` rc=0 | workflow blob `9c6800575` (F5h printed `9c6800575`) | patch blob `316043bc7`
+D-741's instrument: rc=2 | usage: pr-merge-ref-drift.mjs --check --landed=<sha> --head=<sha> --base=<sha> [--merge-ref=<sha|ref>] [--repo=<dir>] [--json=<pat
+log state at this line: 849 CRLF, 0 bare LF (this block appends and flushes per line)
+posfix dry on this text: dry: 0 substitution(s)
+zfix measure after staging this block: merge-base(origin/main, HEAD) = f42ec8ede | origin/main tip = f42ec8ede ;; pass 1: measured files=66 ins=5945 del=88 ok=66 bare=0 deleted=0 ;; F5j printed files=0 here because its log lines were written but not staged; the fix pass after this block is the digit-only settle that restates the five booked sentences and the Z1 block to include F5k's own lines
+shortstat against origin/main f42ec8ede at this instant: 66 files changed, 5916 insertions(+), 88 deletions(-)
+F5k note: no leg booked to F5k by the register or the witness is a re-measurement of a product surface - the e2e, harness, tsx, migration and product legs keep their F5h carry on the printed blob identities above, and the legs this block re-runs are exactly the ones whose inputs this round's prose or main's three landings moved.
+=== F5k done 2026-12-28T23:47:35+03:30 ===
