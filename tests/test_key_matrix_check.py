@@ -986,6 +986,21 @@ def _heads_recorded() -> set[str]:
     return found
 
 
+def _history_available() -> bool:
+    """Whether this clone can resolve commits older than its own tip.
+
+    ``actions/checkout`` defaults to ``fetch-depth: 1``, so every CI test leg runs on a one-commit clone where
+    ``git cat-file -e <sha>^{commit}`` answers 128 for any pre-merge commit and ``git log -S`` answers with an empty
+    success (KB-02 measured that on run 51929614526). An assertion that needs history is therefore measured where
+    history exists and named as unmeasurable where it does not - the same rule
+    ``test_the_provenance_tool_verifies_the_committed_carry_file`` already applies to the carry leg - never quietly
+    converted into a pass.
+    """
+
+    return subprocess.run(["git", "rev-parse", "--is-shallow-repository"], capture_output=True, text=True,
+                          cwd=str(REPO)).stdout.strip() != "true"
+
+
 def _probed_rows_without_head(register: dict[str, dict[str, str]]) -> list[str]:
     return sorted(rid for rid, cells in register.items()
                   if re.search(r"PROBED", cells["evidence_basis"], re.I)
@@ -1215,14 +1230,30 @@ def test_the_adjudication_cells_are_re_derived_from_the_dumps_and_git() -> None:
         assert row["decision_asked"].strip(), "%s asks the owner nothing" % rid
         assert register[full]["divergence"].count(ENTERPRISE_TOKEN) == 1, rid
 
-    # The git half, measured once and required of every row.
+    # The pair is required of every row here; resolving what it points at is git's half, in the leg below.
+    removals = {row["decision_removal"] for row in table.values()}
+    restores = {row["decision_restore"] for row in table.values()}
+    assert len(removals) == len(restores) == 1, "the seventeen rows cite different commits: %s / %s" % (removals, restores)
+
+
+def test_the_decision_pair_the_adjudication_cites_is_the_pair_git_resolves() -> None:
+    """The git half of the decision cells: two real commits, ancestors of HEAD, one removing and one restoring.
+
+    Split out of the derivation leg because it is the only part of that leg that needs history: the CI checkout is
+    ``fetch-depth: 1`` (see ``_history_available``), where the same commands answer "no such object" for commits the
+    repository certainly has. Locally, and in the ``fetch-depth: 0`` witness legs, this is where a table that cites a
+    invented pair, a pair in the wrong sign, or a cell whose PR list the commit subject does not carry, gets refused.
+    """
+
+    if not _history_available():
+        pytest.skip("a fetch-depth 1 clone cannot resolve a commit predating its own tip, so this half measures nothing")
+
+    table = _read_table(ENTERPRISE_ADJUDICATION)
     removals = {row["decision_removal"] for row in table.values()}
     restores = {row["decision_restore"] for row in table.values()}
     assert len(removals) == len(restores) == 1, "the seventeen rows cite different commits: %s / %s" % (removals, restores)
     for field, value, sign in (("decision_removal", removals.pop(), "-"), ("decision_restore", restores.pop(), "+")):
         sha = value.split(" ")[0]
-        if sha.startswith("history-unavailable"):
-            continue
         assert re.fullmatch(r"[0-9a-f]{7,40}", sha), (field, sha)
         assert subprocess.run(["git", "cat-file", "-e", sha + "^{commit}"], cwd=str(REPO)).returncode == 0, (field, sha)
         assert subprocess.run(["git", "merge-base", "--is-ancestor", sha, "HEAD"], cwd=str(REPO)).returncode == 0, (
@@ -1257,19 +1288,19 @@ def command_in_line(command: str, line: str) -> bool:
     return _norm_label(command) in _norm_label(line)
 
 
-def test_no_probed_row_rests_on_an_unnamed_artifact_or_an_unlocated_head() -> None:
+def test_no_probed_row_rests_on_an_unnamed_artifact() -> None:
     """KB-06c's register-wide rule, read from the dumps rather than from the sentences about them.
 
     Three shapes were live in the published register before this unit: 79 rows whose basis said PROBED without ever
     naming the artifact or the head it was measured on, 73 rows citing ``reach/reach-cascades.json`` - a six-record
     dump - for a sequence that dump never pressed, and carried prose that dropped a leg its own basis still named. All
     three are computed here from the JSON and the register cells; each detector is planted on one row before it is
-    allowed to report zero, because an empty result and a blind check look identical from here.
+    allowed to report zero, because an empty result and a blind check look identical from here. Whether a named head is
+    locatable at all is the next leg's question, because half of it is git.
     """
 
     register = _read_matrix(REPO / MATRIX_TSV)
     reach = json.load(io.open(REACH_DUMP, encoding="utf-8"))
-    recorded = _heads_recorded()
 
     cite_reach = sorted(rid for rid, cells in register.items() if "reach/reach-cascades.json" in cells["evidence"])
     assert _reach_orphans(register, reach) == [], (
@@ -1291,9 +1322,8 @@ def test_no_probed_row_rests_on_an_unnamed_artifact_or_an_unlocated_head() -> No
     assert [rid for rid in statics if not STATIC_DOC_TOKEN.search(register[rid]["evidence_basis"])] == [], (
         "STATIC legs that name nothing they read: %s"
         % [rid for rid in statics if not STATIC_DOC_TOKEN.search(register[rid]["evidence_basis"])][:6])
-    unrecorded = _unlocated_heads(register, recorded)
-    assert unrecorded == [], (
-        "heads no dump under the evidence root records and git would have to resolve: %s" % unrecorded[:6])
+    # Whether each remaining head is actually locatable is git's half, in the leg below; everything asserted above is
+    # readable from the tracked dumps and the register cells alone.
 
     # The detectors, planted. A check that reports zero on its own output is only a check if it can report one.
     victim = probed[0]
@@ -1313,9 +1343,30 @@ def test_no_probed_row_rests_on_an_unnamed_artifact_or_an_unlocated_head() -> No
     orphans = _reach_orphans(planted, reach)
     assert other in orphans, "citing the reach dump on %s did not register as an orphan: %s" % (other, orphans[:6])
 
-    # And the head locator itself: a row that keeps its head-shaped prose but names a commit nothing measured and
-    # nothing resolves must be the one row this detector reports. Without this plant the zero above could be the
-    # detector seeing a head in every row, or seeing none at all.
+    # And the head locator itself is planted in the leg below, where the clone can actually resolve a commit.
+
+
+def test_a_probed_head_must_be_recorded_by_an_artifact_or_resolved_by_git() -> None:
+    """KB-06c's second locator: a head no dump records and no full clone resolves is a head nobody can point at.
+
+    Twelve rows rest on git alone in the published register - K013, K023, K051, K090, K091, K098-K101, K104, K105 and
+    K134 name a head their evidence sentence carries and no stage dump repeats. That is legal, and it is only legal
+    because history resolves it, so the leg that measures it has to be a leg with history: in a ``fetch-depth: 1``
+    checkout the same call reports all twelve as unlocated, which is a statement about the clone rather than about the
+    register. The stray-head plant lives here for the same reason - it has to be distinguishable from an unfetched
+    commit, and a one-commit clone cannot tell.
+    """
+
+    if not _history_available():
+        pytest.skip("a fetch-depth 1 clone reports every carried head as unlocated, which proves nothing either way")
+
+    register = _read_matrix(REPO / MATRIX_TSV)
+    recorded = _heads_recorded()
+    unlocated = _unlocated_heads(register, recorded)
+    assert unlocated == [], (
+        "heads no dump under the evidence root records and git would have to resolve: %s" % unlocated[:6])
+
+    probed = sorted(rid for rid, cells in register.items() if re.search(r"PROBED", cells["evidence_basis"], re.I))
     stray = probed[0]
     planted = {rid: dict(cells) for rid, cells in register.items()}
     planted[stray]["evidence_basis"] = re.sub(r"[0-9a-f]{7,40}", "0b0b0b0b0b0b0", planted[stray]["evidence_basis"], count=1)

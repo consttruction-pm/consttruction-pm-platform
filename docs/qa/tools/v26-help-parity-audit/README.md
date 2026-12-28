@@ -331,6 +331,16 @@ artifact.
 
 ## Known instrument limits (recorded, not hidden)
 
+* Two halves of KB-06's adjudication legs cannot run in CI at all, and say so instead of passing quietly:
+  `actions/checkout` defaults to `fetch-depth: 1`, where `git cat-file -e 8235b8af2^{commit}` answers 128 and
+  `git log -S` returns an empty success (KB-02 measured that shape on run 51929614526). So
+  `test_the_decision_pair_the_adjudication_cites_is_the_pair_git_resolves` and
+  `test_a_probed_head_must_be_recorded_by_an_artifact_or_resolved_by_git` skip on a shallow clone - the twelve rows
+  whose head only git can locate (K013, K023, K051, K090, K091, K098-K101, K104, K105, K134) would be reported as
+  unlocated there, which is a statement about the clone and not about the register. Both halves are measured in a full
+  clone and in the `fetch-depth: 0` witness legs. The limit is the checkout's, not the artefact's: on run 52372820383
+  the shallow `repro` leg still reproduced the committed register byte for byte, because the builder publishes
+  `no-history: shallow checkout` where a sha is not derivable instead of borrowing one.
 * `preflight-witness-hooks.mjs` proves that a harness talks about things that exist; it proves nothing
   about whether the product behaves the way the row claims. A reference can resolve and the scenario can
   still fail, so a green pre-flight never entitles a matrix row to move — only a witnessed run does. The
