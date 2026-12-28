@@ -1020,7 +1020,7 @@ const PAINTED_RECORDS: readonly P6CodeDefinitionRecord[] = parseP6CodeDefinition
 test("the window paints one colour chip per stored value and never invents a chosen one", () => {
   const markup = codeDictionaryDialogMarkup(options({ "project-codes": dictionaryState("project-codes") }), "project-codes");
   assert.match(markup, /<th>Colour<\/th>/, "Help's Color column is drawn");
-  // DICTIONARY_PAYLOAD is the preview runtime's pre-D-740 answer, so every chip here is the default.
+  // DICTIONARY_PAYLOAD is the preview runtime's pre-D-741 answer, so every chip here is the default.
   assert.equal((markup.match(/class="cp-dialog-code-colour"/g) ?? []).length, 1, "one chip per stored value in this window");
   assert.match(markup, /data-code-colour="EPC" data-code-colour-value="#0000FF"/, "a value with no colour paints blue, not nothing");
   const painted = codeDictionaryDialogMarkup(

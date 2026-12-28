@@ -92,7 +92,7 @@ def _code_dto(definition: P6CodeDefinition) -> dict[str, Any]:
                     "value_id": item.value_id,
                     "value": item.value,
                     "description": item.description,
-                    # D-740: the Color column Help prints for these values (G57535-02 pp. 146-147)
+                    # D-741: the Color column Help prints for these values (G57535-02 pp. 146-147)
                     # has to be painted from something the window can read, and a p. 147 removal is
                     # a stored answer rather than an absence: the record carries the hex the
                     # operator chose, "#FFFFFF" included, and a value written before the field
@@ -169,7 +169,7 @@ class P6CodeAPI:
         settings = general_settings_for(
             self.general_settings, definition.scope.tenant_id, definition.scope.project_id
         )
-        # D-740: the same measurement the create paths make, in one function, so a value list
+        # D-741: the same measurement the create paths make, in one function, so a value list
         # cannot pass the ceiling on one verb and fail it on another.
         _bound_value_depth(definition, limits=limits, settings=settings)
         if subject == "activity" and existing is None:
@@ -385,7 +385,7 @@ def _bound_value_depth(
     platform-owner exemption (D-44) covers an edit exactly as it covers a create. It is one
     function rather than three copies of a loop because this file's own history says what
     duplicating a rule across a class does: the same sentence written twice is two sentences that
-    can disagree, and D-740 found the disagreement in `list()` of the sibling module.
+    can disagree, and D-741 found the disagreement in `list()` of the sibling module.
 
     It sits below the classes because every line range in this file is cited from the parity ledger
     and from the client, and a method inserted among them moves those anchors for no reason.

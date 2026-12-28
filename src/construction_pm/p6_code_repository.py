@@ -76,7 +76,7 @@ class P6CodeValue:
     value_id: str
     value: str
     description: str | None = None
-    # D-740. Help G57535-02 prints a Color column for code values and gives it three rules, each
+    # D-741. Help G57535-02 prints a Color column for code values and gives it three rules, each
     # cited in the book that carries it: "The color for each new activity code value defaults to
     # blue" (engineering-v26 pages.txt:8092), "To remove color from an activity code value, launch
     # the Color dialog box and assign the color white" (engineering-v26 pages.txt:8158-8159), and
@@ -176,7 +176,7 @@ def _payload(definition: P6CodeDefinition) -> tuple[object, ...]:
 def _values_from_json(values_json: object) -> tuple["P6CodeValue", ...]:
     """Read a stored values_json, whether or not it predates the colour field.
 
-    A three-item entry is a value written before D-740. It reads back with Help's default rather
+    A three-item entry is a value written before D-741. It reads back with Help's default rather
     than with an invented absence, because the default is what the window paints for it, and a
     read has to agree with the re-save that follows it.
     """
@@ -397,7 +397,7 @@ def _update_guard(stored: tuple[object, ...], definition: P6CodeDefinition) -> s
 
     The engines already differ in their placeholders and in how they insert; they must not also
     differ in what an edit is allowed to do. Duplicating this rule per class is how the file
-    arrived at a `list()` that answered None on one engine and a tuple on the other (D-740).
+    arrived at a `list()` that answered None on one engine and a tuple on the other (D-741).
 
     upsert() answers IMMUTABLE_CODE_DEFINITION to any difference, which is the right answer to
     the same create arriving twice and is the reason parity rows 131/132 could only read GAP.
@@ -497,7 +497,7 @@ class PostgresP6CodeRepository:
         return _from_row(scope, row)
 
     def list(self, scope: BackendScope, subject_area: str | None = None) -> tuple[P6CodeDefinition, ...]:
-        # D-740: this body ended at the `if` for three months, so the method returned None on
+        # D-741: this body ended at the `if` for three months, so the method returned None on
         # Postgres while the SQLite class above returned a tuple. Nothing caught it because no
         # leg called this method on this engine - the sibling Postgres assignment repository
         # does (tests/test_p6_code_assignment_postgres.py:72,84), and the shape difference was

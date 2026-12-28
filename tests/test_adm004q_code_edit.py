@@ -1,4 +1,4 @@
-"""ADM-004q / D-740: a stored code can be edited, and its values have a colour.
+"""ADM-004q / D-741: a stored code can be edited, and its values have a colour.
 
 G57535-02 pp. 146-147 (the corpus is `docs/reference/help/engineering-v26/pages.txt`, and the
 ledger prints the PDF's own page numbers) gives this unit four rows of the parity table, and all
