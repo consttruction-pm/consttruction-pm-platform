@@ -1,0 +1,31 @@
+# Row headings whose blank-line separation this gate scores but does not refuse, with the measurement that makes
+# the exception honest rather than convenient. tests/test_register_decision_numbers.py re-audits every entry here
+# and refuses if an entry stops sheltering a real finding, so a stale exception cannot quietly shelter a new one.
+#
+# One entry, and it is not this line's to repair (standing rule: another line's instrument may be called or appended
+# to, never rewritten). The claim is `row-heading-blank`: a `### D-<n>` row heading must have a blank line above it.
+# Entries name the row by its number, never by its line, because the register grows at the bottom and a line number
+# would rot on the next landing.
+#
+# row-heading-blank: D-613 - the heading sits flush under the last paragraph line of the row above it. Measured on
+# main at 998a6efe1: 68 row headings, exactly 1 glued, at line 675, and the line above it is a single 909-character
+# paragraph (the file's own body convention is 99 columns, so this line breaks two conventions at once).
+#
+# How it got there, from `git log -S` over docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md on 2026-12-28:
+#   c303e6b3b  #2641 enterprise/adm-004f-earned-value-defaults, merged 2026-12-21T04:47:31Z - created row D-613;
+#              0 glued row headings in the file, and 0 at its parent, so the row was booked clean.
+#   f578b6325  #2748 feat/line3-hs009-adm006-witness,      merged 2026-12-23T03:25:58Z - 2 glued headings appear:
+#              `### D-613` under a 909-character paragraph line and `### D-705` under an 825-character one.
+#   02d48e2e1  #2760 docs/line3-hs010-landing,             merged 2026-12-23T07:15:33Z - `D-705` gets its blank
+#              back; `D-613` does not, and still stands that way.
+#
+# So the sheltered case is a half-finished repair inside line 3's own two PRs, four hours apart, not a defect this
+# line introduced and not one this line was asked to rewrite. The repair that would clear this entry is one blank
+# line (+1/-0) inserted above `### D-613`, which is exactly what #2760 did for `D-705`. Deleting this entry is then
+# that line's commit, not this file's.
+#
+# Why sheltering is narrower than it looks: the exemption names a heading, not a file, not a region, not a line
+# count. A second glued heading anywhere - including a new one in D-613's own row body - still refuses, and the
+# verdict line prints `N glued, M sheltered, K stale` so the sheltered count is visible in every CI run rather
+# than living only in this file.
+row-heading-blank: D-613

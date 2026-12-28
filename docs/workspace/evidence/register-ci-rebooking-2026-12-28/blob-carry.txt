@@ -1,0 +1,50 @@
+ACT-015 follow-on (register CI re-booking) - the read set all three witnesses stand on, taken with `git rev-parse
+             --short=8 <rev>:<path>`.
+A line longer than 118 columns is re-wrapped at its next space under a hanging indent, and that is the only layout
+             this file does: no command output was cut, edited, or reordered, and no figure in it was typed.
+
+  witnessed head  = 1b8ba9c89   one run, three legs: activity-scale-v26 (8/8), gantt-calendar-exceptions-v26 (5/5),
+             relationships-v26 (12/12), gitHead == testedCodeSha == that head
+  that head's role = this branch's tip, with no commit over it, and the tip origin/main resolved to when GitHub
+             received the dispatch: the run record reads `event=workflow_dispatch`, `headBranch=main`,
+             `headSha=1b8ba9c89`, `createdAt=2026-12-28T04:56:52Z`. So no carry sits between the witnesses and the
+             bytes they certify.
+  origin/main where this file is written = 998a6efe1, which is 1 commit and 6 path(s) above the witnessed head
+             (apps/web/e2e/ram-instrument.test.mjs, apps/web/e2e/witness-control.test.mjs,
+             apps/web/e2e/witness-scan.mjs, apps/web/e2e/witness-teardown.test.mjs,
+             docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md,
+             docs/qa/tools/v26-help-parity-audit/register-decision-numbers.mjs); 0 of those paths fall in the 14-path
+             read set printed below, and the third column is main's own blob for each.
+
+  path                                     witnessed   HEAD      origin/main
+  activity-scale-v26.mjs                   a1d6b1f3    a1d6b1f3  a1d6b1f3
+  gantt-calendar-exceptions-v26.mjs        82eda1ce    82eda1ce  82eda1ce
+  relationships-v26.mjs                    d829e5ad    d829e5ad  d829e5ad
+  preview-e2e.mjs                          a57d7156    a57d7156  a57d7156
+  witness-boot.mjs                         5de3d3f5    5de3d3f5  5de3d3f5
+  main.ts                                  1d80edbe    1d80edbe  1d80edbe
+  workspace-view.ts                        0494fbe6    0494fbe6  0494fbe6
+  workspace-activity-usage.ts              dba40c06    dba40c06  dba40c06
+  workspace-usage-spreadsheet-options.ts   37848330    37848330  37848330
+  workspace-desktop-shell.ts               e54185d0    e54185d0  e54185d0
+  workspace-dialogs.ts                     3abed8cb    3abed8cb  3abed8cb
+  workspace-toolbar-registry.ts            a40e35fe    a40e35fe  a40e35fe
+  styles.css                               958428ec    958428ec  958428ec
+  styles.css                               958428ec    958428ec  958428ec
+
+  the content files of this folder as blobs, `blob-carry.txt` and `digests.txt` excepted: this file cannot record its
+             own bytes, and `digests.txt` is written after it, so the file that indexes this one is `digests.txt` and
+             the two index files are named here by size instead of by hash.
+  .gitattributes                                           fa1385d9
+  measured-facts.txt                                       763bd8c3
+  run-52227821188-activity-scale-v26.log                   a55a26de
+  run-52227821188-gantt-calendar-exceptions-v26.log        f42e96c8
+  run-52227821188-relationships-v26.log                    140042ea
+  witness-green-52227821188-activity-scale-v26.json        7996ff43
+  witness-green-52227821188-gantt-calendar-exceptions-v26.json 227f7a47
+  witness-green-52227821188-relationships-v26.json         09912e0f
+  witness.md                                               1fc26466
+
+  `blob-carry.txt` and `digests.txt` carry no hash of themselves or of each other by this construction: digests.txt is
+             written last, so it can name blob-carry.txt's bytes, and blob-carry.txt cannot name the file that will
+             index it.

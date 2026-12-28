@@ -1,0 +1,335 @@
+# register CI re-booking - the witness job's own log, run 52227821188, job 161508718846 (relationships-v26.mjs).
+# Taken with: gh api --allow-escape-sequences
+#   repos/consttruction-pm/consttruction-pm-platform/actions/jobs/161508718846/logs
+# then ANSI escape sequences stripped and the file cut to the steps that carry this unit's claims:
+# the step that detaches the runner onto 1b8ba9c89, the harness's own stdout, and the verdict step.
+2026-12-28T04:58:10.8750585Z ##[group]Run set -uo pipefail
+2026-12-28T04:58:10.8751154Z set -uo pipefail
+2026-12-28T04:58:10.8751674Z # Take the judging instrument out of THIS ref before the tree is replaced by the tested commit: the
+2026-12-28T04:58:10.8752331Z # branch under test may not contain the verdict script at all, and a witness must never be judged by a
+2026-12-28T04:58:10.8752929Z # copy of the tool that happened to ride along in the code being measured.
+2026-12-28T04:58:10.8753352Z mkdir -p "$RUNNER_TEMP"
+2026-12-28T04:58:10.8753844Z # This job's default working-directory is apps/web, so a relative path here looked in
+2026-12-28T04:58:10.8754462Z # apps/web/docs/... and found nothing: run 50184740051 printed NO_INSTRUMENT_ON_DISPATCHED_REF and the
+2026-12-28T04:58:10.8755331Z # gate step then died on "Cannot find module .../ci-witness-verdict.mjs" instead of rendering a verdict.
+2026-12-28T04:58:10.8755938Z cd "$GITHUB_WORKSPACE"
+2026-12-28T04:58:10.8756623Z cp docs/qa/tools/v26-help-parity-audit/ci-witness-verdict.mjs "$RUNNER_TEMP/ci-witness-verdict.mjs" 2>/dev/null \
+2026-12-28T04:58:10.8757304Z   || echo "NO_INSTRUMENT_ON_DISPATCHED_REF (the gate step will refuse rather than guess)"
+2026-12-28T04:58:10.8758038Z echo "verdict_instrument=$RUNNER_TEMP/ci-witness-verdict.mjs (from main)"
+2026-12-28T04:58:10.8758457Z if [ -z "${PIN_SHA:-}" ]; then
+2026-12-28T04:58:10.8758921Z   echo "no sha input: testing the dispatched ref at $(git rev-parse HEAD)"
+2026-12-28T04:58:10.8759337Z   exit 0
+2026-12-28T04:58:10.8759607Z fi
+2026-12-28T04:58:10.8759868Z case "$PIN_SHA" in
+2026-12-28T04:58:10.8760228Z   *[!0-9a-fA-F]*) echo "BAD_SHA_INPUT (expected hex only)"; exit 1 ;;
+2026-12-28T04:58:10.8760634Z esac
+2026-12-28T04:58:10.8761036Z if [ "${#PIN_SHA}" -lt 7 ]; then echo "BAD_SHA_INPUT (too short to be a commit)"; exit 1; fi
+2026-12-28T04:58:10.8761670Z # Fetch the tested commit the same way actions/checkout does: by explicit refspec, and only if the
+2026-12-28T04:58:10.8762297Z # dispatched ref does not already contain it. A runner that cannot reach the sha must refuse rather than
+2026-12-28T04:58:10.8762850Z # silently test the dispatched ref and label the artifact with the head.
+2026-12-28T04:58:10.8763326Z git cat-file -e "${PIN_SHA}^{commit}" 2>/dev/null \
+2026-12-28T04:58:10.8763819Z   || git fetch --no-tags --depth=1 origin "+${PIN_SHA}:refs/ci-witness-pin" 2>/dev/null \
+2026-12-28T04:58:10.8764256Z   || true
+2026-12-28T04:58:10.8764651Z if ! git cat-file -e "${PIN_SHA}^{commit}" 2>/dev/null && [ -n "${REF_HINT:-}" ]; then
+2026-12-28T04:58:10.8765177Z   case "$REF_HINT" in
+2026-12-28T04:58:10.8765659Z     *[!A-Za-z0-9._/-]*|*..*) echo "BAD_REF_HINT (branch name contains an unsafe character)"; exit 1 ;;
+2026-12-28T04:58:10.8766109Z   esac
+2026-12-28T04:58:10.8766450Z   echo "sha fetch refused; trying the ref_hint branch $REF_HINT"
+2026-12-28T04:58:10.8766975Z   git fetch --no-tags origin "+refs/heads/${REF_HINT}:refs/ci-witness-hint" 2>/dev/null || true
+2026-12-28T04:58:10.8767727Z fi
+2026-12-28T04:58:10.8768148Z git cat-file -e "${PIN_SHA}^{commit}" || { echo "SHA_NOT_REACHABLE_ON_RUNNER: $PIN_SHA"; exit 1; }
+2026-12-28T04:58:10.8768680Z git checkout --detach "$PIN_SHA"
+2026-12-28T04:58:10.8769031Z echo "pinned_to=$(git rev-parse HEAD)"
+2026-12-28T04:58:10.8796282Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-28T04:58:10.8796768Z env:
+2026-12-28T04:58:10.8797073Z   PIN_SHA: 1b8ba9c8922242782682df7ddeca46d138fcc426
+2026-12-28T04:58:10.8797419Z   REF_HINT:
+2026-12-28T04:58:10.8797685Z ##[endgroup]
+2026-12-28T04:58:10.8891663Z verdict_instrument=/home/runner/work/_temp/ci-witness-verdict.mjs (from main)
+2026-12-28T04:58:11.3446338Z HEAD is now at 1b8ba9c89 feat(identity): the resources tab reads the register, and only that tab is bound (#2883)
+2026-12-28T04:58:11.3465598Z pinned_to=1b8ba9c8922242782682df7ddeca46d138fcc426
+2026-12-28T04:58:11.3509211Z ##[group]Run echo "checkout_head=$(git rev-parse HEAD)"
+2026-12-28T04:58:11.3509654Z echo "checkout_head=$(git rev-parse HEAD)"
+2026-12-28T04:58:11.3510123Z echo "event=workflow_dispatch trigger_sha=1b8ba9c8922242782682df7ddeca46d138fcc426"
+2026-12-28T04:58:11.3510605Z echo "pr_head=n/a (dispatched)"
+2026-12-28T04:58:11.3660209Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-28T04:58:11.3660566Z ##[endgroup]
+2026-12-28T04:58:11.3715022Z checkout_head=1b8ba9c8922242782682df7ddeca46d138fcc426
+2026-12-28T04:58:11.3715619Z event=workflow_dispatch trigger_sha=1b8ba9c8922242782682df7ddeca46d138fcc426
+2026-12-28T04:58:11.3716320Z pr_head=n/a (dispatched)
+2026-12-28T04:58:11.3787050Z ##[group]Run actions/setup-node@v7
+2026-12-28T04:58:11.3787281Z with:
+2026-12-28T04:58:11.3787586Z   node-version: 22
+2026-12-28T04:58:11.3787783Z   cache: npm
+2026-12-28T04:58:11.3787992Z   cache-dependency-path: apps/web/package.json
+2026-12-28T04:58:11.3788244Z   check-latest: false
+2026-12-28T04:58:11.3788432Z   allow-alpha: false
+2026-12-28T04:58:11.3790558Z   token: ***
+2026-12-28T04:58:11.3790740Z   package-manager-cache: true
+2026-12-28T04:58:11.3790959Z ##[endgroup]
+2026-12-28T04:58:11.4916553Z Found in cache @ /opt/hostedtoolcache/node/22.24.0/x64
+2026-12-28T04:58:11.5571652Z ##[group]Environment details
+2026-12-28T04:58:11.8319548Z node: v22.24.0
+2026-12-28T04:58:11.8319936Z npm: 10.9.9
+2026-12-28T04:58:11.8320303Z yarn: 1.22.22
+2026-12-28T04:58:11.8321125Z ##[endgroup]
+2026-12-28T04:58:11.8335639Z [command]/opt/hostedtoolcache/node/22.24.0/x64/bin/npm config get cache
+2026-12-28T04:58:11.9264870Z /home/runner/.npm
+2026-12-28T04:58:12.0568045Z Cache hit for: node-cache-Linux-x64-npm-45f1d51d2f47a741a6bb304c4bc7d5e364b02850d9c5dd552a7c47550d75992d
+2026-12-28T04:58:12.6953711Z Received 9805100 of 9805100 (100.0%), 20.1 MBs/sec
+2026-12-28T04:58:12.6954208Z Cache Size: ~9 MB (9805100 B)
+2026-12-28T04:58:12.6972621Z [command]/usr/bin/tar -xf /home/runner/work/_temp/1bcdcd22-c26a-4052-8c32-76841e02ee85/cache.tzst -P -C /home/runner/work/consttruction-pm-platform/consttruction-pm-platform --use-compress-program unzstd
+2026-12-28T04:58:12.7118228Z Cache restored successfully
+2026-12-28T04:58:12.7124524Z Cache restored from key: node-cache-Linux-x64-npm-45f1d51d2f47a741a6bb304c4bc7d5e364b02850d9c5dd552a7c47550d75992d
+2026-12-28T04:58:12.7218579Z ##[group]Run npm install
+2026-12-28T04:58:12.7218843Z npm install
+2026-12-28T04:58:12.7246069Z shell: /usr/bin/bash -e {0}
+2026-12-28T04:58:12.7246329Z ##[endgroup]
+2026-12-28T04:58:13.5166940Z
+2026-12-28T04:58:13.5173315Z added 6 packages, and audited 7 packages in 749ms
+2026-12-28T04:58:13.5173774Z
+2026-12-28T04:58:13.5174175Z found 0 vulnerabilities
+2026-12-28T04:58:13.5382614Z ##[group]Run npm run build
+2026-12-28T04:58:13.5382899Z npm run build
+2026-12-28T04:58:13.5403405Z shell: /usr/bin/bash -e {0}
+2026-12-28T04:58:13.5403671Z ##[endgroup]
+2026-12-28T04:58:13.6208601Z
+2026-12-28T04:58:13.6209132Z > @construction-pm/web@0.1.0 build
+2026-12-28T04:58:13.6210850Z > tsc -p tsconfig.build.json && npx --yes esbuild@0.28.2 src/main.ts src/landing-entry.ts src/global-assistant-launcher.ts src/enterprise-entry.ts src/ai-workbench-entry.ts --bundle --format=esm --target=es2022 --outdir=dist/web/src --entry-names=[name].bundle
+2026-12-28T04:58:13.6212000Z
+2026-12-28T04:58:24.1239316Z
+2026-12-28T04:58:24.1246565Z   dist/web/src/main.bundle.js                         6.4mb ⚠️
+2026-12-28T04:58:24.1247166Z   dist/web/src/global-assistant-launcher.bundle.js  581.1kb
+2026-12-28T04:58:24.1247686Z   dist/web/src/ai-workbench-entry.bundle.js         548.6kb
+2026-12-28T04:58:24.1248153Z   dist/web/src/landing-entry.bundle.js              505.3kb
+2026-12-28T04:58:24.1248823Z   dist/web/src/enterprise-entry.bundle.js           488.7kb
+2026-12-28T04:58:24.1249138Z
+2026-12-28T04:58:24.1249347Z ⚡ Done in 213ms
+2026-12-28T04:58:24.1491264Z ##[group]Run actions/setup-python@v7
+2026-12-28T04:58:24.1491521Z with:
+2026-12-28T04:58:24.1491707Z   python-version: 3.12
+2026-12-28T04:58:24.1491905Z   cache: pip
+2026-12-28T04:58:24.1492116Z   cache-dependency-path: pyproject.toml
+2026-12-28T04:58:24.1492357Z   check-latest: false
+2026-12-28T04:58:24.1494457Z   token: ***
+2026-12-28T04:58:24.1494899Z   mirror: https://raw.githubusercontent.com/actions/python-versions/main
+2026-12-28T04:58:24.1495330Z   update-environment: true
+2026-12-28T04:58:24.1495552Z   allow-prereleases: false
+2026-12-28T04:58:24.1495756Z   freethreaded: false
+2026-12-28T04:58:24.1495960Z ##[endgroup]
+2026-12-28T04:58:24.2428725Z ##[group]Installed versions
+2026-12-28T04:58:24.2496649Z Successfully set up CPython (3.12.16)
+2026-12-28T04:58:24.2497217Z ##[endgroup]
+2026-12-28T04:58:24.2793438Z [command]/opt/hostedtoolcache/Python/3.12.16/x64/bin/pip cache dir
+2026-12-28T04:58:24.4885194Z /home/runner/.cache/pip
+2026-12-28T04:58:24.6247820Z Cache hit for: setup-python-Linux-x64-26.04-Ubuntu-python-3.12.16-pip-2e6a4dbe44978374b872c72e146ca74128b5204c8d854377f72bbefb7e621201
+2026-12-28T04:58:25.2777865Z Received 21016725 of 21016725 (100.0%), 40.6 MBs/sec
+2026-12-28T04:58:25.2778474Z Cache Size: ~20 MB (21016725 B)
+2026-12-28T04:58:25.2880917Z [command]/usr/bin/tar -xf /home/runner/work/_temp/ea6f9bc0-6937-4d03-bb14-81b962eed5e2/cache.tzst -P -C /home/runner/work/consttruction-pm-platform/consttruction-pm-platform --use-compress-program unzstd
+2026-12-28T04:58:25.3184445Z Cache restored successfully
+2026-12-28T04:58:25.3194143Z Cache restored from key: setup-python-Linux-x64-26.04-Ubuntu-python-3.12.16-pip-2e6a4dbe44978374b872c72e146ca74128b5204c8d854377f72bbefb7e621201
+2026-12-28T04:58:25.4330942Z ##[group]Run python -m pip install --upgrade pip && python -m pip install -e ../..
+2026-12-28T04:58:25.4331655Z python -m pip install --upgrade pip && python -m pip install -e ../..
+2026-12-28T04:58:25.4356522Z shell: /usr/bin/bash -e {0}
+2026-12-28T04:58:25.4356790Z env:
+2026-12-28T04:58:25.4357048Z   pythonLocation: /opt/hostedtoolcache/Python/3.12.16/x64
+2026-12-28T04:58:25.4357453Z   PKG_CONFIG_PATH: /opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig
+2026-12-28T04:58:25.4357859Z   Python_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+2026-12-28T04:58:25.4358203Z   Python2_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+2026-12-28T04:58:25.4358535Z   Python3_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+2026-12-28T04:58:25.4358887Z   LD_LIBRARY_PATH: /opt/hostedtoolcache/Python/3.12.16/x64/lib
+2026-12-28T04:58:25.4359180Z ##[endgroup]
+2026-12-28T04:58:26.0039114Z Requirement already satisfied: pip in /opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages (26.3.1)
+2026-12-28T04:58:26.5112897Z Obtaining file:///home/runner/work/consttruction-pm-platform/consttruction-pm-platform
+2026-12-28T04:58:26.5124498Z   Installing build dependencies: started
+2026-12-28T04:58:27.1067264Z   Installing build dependencies: finished with status 'done'
+2026-12-28T04:58:27.1071701Z   Checking if build backend supports build_editable: started
+2026-12-28T04:58:27.4167200Z   Checking if build backend supports build_editable: finished with status 'done'
+2026-12-28T04:58:27.4172848Z   Getting requirements to build editable: started
+2026-12-28T04:58:27.7156350Z   Getting requirements to build editable: finished with status 'done'
+2026-12-28T04:58:27.7162966Z   Preparing editable metadata (pyproject.toml): started
+2026-12-28T04:58:27.9104063Z   Preparing editable metadata (pyproject.toml): finished with status 'done'
+2026-12-28T04:58:27.9820397Z Collecting openpyxl>=3.1 (from construction-pm-platform==0.1.0)
+2026-12-28T04:58:27.9830747Z   Using cached openpyxl-3.1.5-py2.py3-none-any.whl.metadata (2.5 kB)
+2026-12-28T04:58:28.0054350Z Collecting xlrd<3,>=2.0 (from construction-pm-platform==0.1.0)
+2026-12-28T04:58:28.0064046Z   Using cached xlrd-2.0.2-py2.py3-none-any.whl.metadata (3.5 kB)
+2026-12-28T04:58:28.0287438Z Collecting xlwt<2,>=1.3 (from construction-pm-platform==0.1.0)
+2026-12-28T04:58:28.0296214Z   Using cached xlwt-1.3.0-py2.py3-none-any.whl.metadata (3.5 kB)
+2026-12-28T04:58:28.1781055Z Collecting reportlab<5,>=4.4 (from construction-pm-platform==0.1.0)
+2026-12-28T04:58:28.1789588Z   Using cached reportlab-4.5.1-py3-none-any.whl.metadata (1.7 kB)
+2026-12-28T04:58:28.2108586Z Collecting arabic-reshaper<4,>=3.0 (from construction-pm-platform==0.1.0)
+2026-12-28T04:58:28.2117596Z   Using cached arabic_reshaper-3.1.0-py3-none-any.whl.metadata (13 kB)
+2026-12-28T04:58:28.3078723Z Collecting python-bidi<0.7,>=0.6 (from construction-pm-platform==0.1.0)
+2026-12-28T04:58:28.3088255Z   Using cached python_bidi-0.6.12-cp312-cp312-manylinux_2_17_x86_64.manylinux2014_x86_64.whl.metadata (5.3 kB)
+2026-12-28T04:58:28.4835112Z Collecting pillow>=9.0.0 (from reportlab<5,>=4.4->construction-pm-platform==0.1.0)
+2026-12-28T04:58:28.4844894Z   Using cached pillow-13.0.0-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl.metadata (9.1 kB)
+2026-12-28T04:58:28.6656812Z Collecting charset-normalizer (from reportlab<5,>=4.4->construction-pm-platform==0.1.0)
+2026-12-28T04:58:28.7252496Z   Downloading charset_normalizer-3.5.3-cp312-cp312-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl.metadata (43 kB)
+2026-12-28T04:58:28.8286236Z Collecting et-xmlfile (from openpyxl>=3.1->construction-pm-platform==0.1.0)
+2026-12-28T04:58:28.8295346Z   Using cached et_xmlfile-2.0.0-py3-none-any.whl.metadata (2.7 kB)
+2026-12-28T04:58:28.8321491Z Using cached arabic_reshaper-3.1.0-py3-none-any.whl (20 kB)
+2026-12-28T04:58:28.8329946Z Using cached python_bidi-0.6.12-cp312-cp312-manylinux_2_17_x86_64.manylinux2014_x86_64.whl (296 kB)
+2026-12-28T04:58:28.8340315Z Using cached reportlab-4.5.1-py3-none-any.whl (2.0 MB)
+2026-12-28T04:58:28.8356322Z Using cached xlrd-2.0.2-py2.py3-none-any.whl (96 kB)
+2026-12-28T04:58:28.8365372Z Using cached xlwt-1.3.0-py2.py3-none-any.whl (99 kB)
+2026-12-28T04:58:28.8373415Z Using cached openpyxl-3.1.5-py2.py3-none-any.whl (250 kB)
+2026-12-28T04:58:28.8383458Z Using cached pillow-13.0.0-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl (7.1 MB)
+2026-12-28T04:58:28.8570325Z Downloading charset_normalizer-3.5.3-cp312-cp312-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl (257 kB)
+2026-12-28T04:58:28.9653997Z Using cached et_xmlfile-2.0.0-py3-none-any.whl (18 kB)
+2026-12-28T04:58:28.9925988Z Building wheels for collected packages: construction-pm-platform
+2026-12-28T04:58:28.9931343Z   Building editable for construction-pm-platform (pyproject.toml): started
+2026-12-28T04:58:29.2733300Z   Building editable for construction-pm-platform (pyproject.toml): finished with status 'done'
+2026-12-28T04:58:29.2737803Z   Created wheel for construction-pm-platform: filename=construction_pm_platform-0.1.0-0.editable-py3-none-any.whl size=1578 sha256=7fefa4b98c0dddd199129783a2a3e1602065202b08b53674df9d2dc5a01b8ba6
+2026-12-28T04:58:29.2739055Z   Stored in directory: /tmp/pip-ephem-wheel-cache-ss1pvfun/wheels/d6/2f/4a/41982a684b15707d0415df904487077fab951f280aab72afa4
+2026-12-28T04:58:29.2750008Z Successfully built construction-pm-platform
+2026-12-28T04:58:29.3017932Z Installing collected packages: xlwt, xlrd, python-bidi, pillow, et-xmlfile, charset-normalizer, arabic-reshaper, reportlab, openpyxl, construction-pm-platform
+2026-12-28T04:58:30.8451324Z
+2026-12-28T04:58:30.8464663Z Successfully installed arabic-reshaper-3.1.0 charset-normalizer-3.5.3 construction-pm-platform-0.1.0 et-xmlfile-2.0.0 openpyxl-3.1.5 pillow-13.0.0 python-bidi-0.6.12 reportlab-4.5.1 xlrd-2.0.2 xlwt-1.3.0
+2026-12-28T04:58:30.9163277Z ##[group]Run set -uo pipefail
+2026-12-28T04:58:30.9163727Z set -uo pipefail
+2026-12-28T04:58:30.9164153Z for c in /usr/bin/chromium /usr/bin/chromium-browser; do
+2026-12-28T04:58:30.9164974Z   if [ -x "$c" ]; then echo "browser=$c (harness default path)"; exit 0; fi
+2026-12-28T04:58:30.9165478Z done
+2026-12-28T04:58:30.9165942Z for b in google-chrome google-chrome-stable chromium chromium-browser; do
+2026-12-28T04:58:30.9166482Z   p="$(command -v "$b" || true)"
+2026-12-28T04:58:30.9167143Z   if [ -n "$p" ]; then echo "CHROME_PATH=$p" >> "$GITHUB_ENV"; echo "browser=$p (exported as CHROME_PATH)"; exit 0; fi
+2026-12-28T04:58:30.9167769Z done
+2026-12-28T04:58:30.9168098Z echo "NO_BROWSER_FOUND on this runner image"
+2026-12-28T04:58:30.9168490Z exit 1
+2026-12-28T04:58:30.9198272Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-28T04:58:30.9198785Z env:
+2026-12-28T04:58:30.9199251Z   pythonLocation: /opt/hostedtoolcache/Python/3.12.16/x64
+2026-12-28T04:58:30.9199850Z   PKG_CONFIG_PATH: /opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig
+2026-12-28T04:58:30.9200451Z   Python_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+2026-12-28T04:58:30.9200965Z   Python2_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+2026-12-28T04:58:30.9201481Z   Python3_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+2026-12-28T04:58:30.9202202Z   LD_LIBRARY_PATH: /opt/hostedtoolcache/Python/3.12.16/x64/lib
+2026-12-28T04:58:30.9202643Z ##[endgroup]
+2026-12-28T04:58:30.9253109Z browser=/usr/bin/chromium (harness default path)
+2026-12-28T04:58:30.9315231Z ##[group]Run set -uo pipefail
+2026-12-28T04:58:30.9315666Z set -uo pipefail
+2026-12-28T04:58:30.9316281Z # The artifact must name the commit this runner checked out, so gitHead and testedCodeSha can be
+2026-12-28T04:58:30.9317067Z # compared for real instead of both falling back to the same default.
+2026-12-28T04:58:30.9317657Z export CUBI_TESTED_CODE_SHA="$(git rev-parse HEAD)"
+2026-12-28T04:58:30.9318185Z echo "CUBI_TESTED_CODE_SHA=$CUBI_TESTED_CODE_SHA"
+2026-12-28T04:58:30.9318613Z code=0
+2026-12-28T04:58:30.9319257Z node "e2e/relationships-v26.mjs" 2>&1 | tee "$RUNNER_TEMP/relationships-v26.mjs.log" || code="${PIPESTATUS[0]}"
+2026-12-28T04:58:30.9320016Z echo "harness_exit=$code"
+2026-12-28T04:58:30.9320665Z cp "$RUNNER_TEMP/relationships-v26.mjs.log" "e2e/artifacts/relationships-v26.mjs.log" 2>/dev/null || true
+2026-12-28T04:58:30.9321309Z exit "$code"
+2026-12-28T04:58:30.9344563Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-28T04:58:30.9345339Z env:
+2026-12-28T04:58:30.9345711Z   pythonLocation: /opt/hostedtoolcache/Python/3.12.16/x64
+2026-12-28T04:58:30.9346316Z   PKG_CONFIG_PATH: /opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig
+2026-12-28T04:58:30.9346895Z   Python_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+2026-12-28T04:58:30.9347408Z   Python2_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+2026-12-28T04:58:30.9347931Z   Python3_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+2026-12-28T04:58:30.9348465Z   LD_LIBRARY_PATH: /opt/hostedtoolcache/Python/3.12.16/x64/lib
+2026-12-28T04:58:30.9348935Z   CUBI_PYTHON: python
+2026-12-28T04:58:30.9349258Z   CUBI_CHROME_NO_SANDBOX: 1
+2026-12-28T04:58:30.9349621Z   CUBI_EVIDENCE_DATE: ci-52227821188
+2026-12-28T04:58:30.9349984Z ##[endgroup]
+2026-12-28T04:58:30.9410411Z CUBI_TESTED_CODE_SHA=1b8ba9c8922242782682df7ddeca46d138fcc426
+2026-12-28T04:58:30.9738406Z witness: no CUBI_PREVIEW_URL, booting a managed preview on a free port with its own temp database
+2026-12-28T04:58:35.2888800Z witness: preview ready at http://127.0.0.1:45797 (log /home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/artifacts/preview-server.log)
+2026-12-28T04:58:39.5683575Z
+2026-12-28T04:58:39.5684472Z [01] the Logic panel lists every persisted relationship with pair, type and lag
+2026-12-28T04:58:39.6512540Z   captured relationships-v26/01-persisted-logic.png
+2026-12-28T04:58:39.6539560Z   PASS 01. the Logic panel lists every persisted relationship with pair, type and lag
+2026-12-28T04:58:39.6540377Z
+2026-12-28T04:58:39.6541272Z [02] submitting one activity twice is reported instead of silently ignored
+2026-12-28T04:58:39.9883385Z   captured relationships-v26/02-self-link-notice.png
+2026-12-28T04:58:39.9885950Z   PASS 02. submitting one activity twice is reported instead of silently ignored
+2026-12-28T04:58:39.9886278Z
+2026-12-28T04:58:39.9886484Z [03] a new relationship is created with its type and lag
+2026-12-28T04:58:40.3192748Z   captured relationships-v26/03-created-ss.png
+2026-12-28T04:58:40.3194814Z   PASS 03. a new relationship is created with its type and lag
+2026-12-28T04:58:40.3195091Z
+2026-12-28T04:58:40.3195270Z [04] the created relationship survives a full reload
+2026-12-28T04:58:43.5503973Z   captured relationships-v26/04-reload-persisted.png
+2026-12-28T04:58:43.5505804Z   PASS 04. the created relationship survives a full reload
+2026-12-28T04:58:43.5506227Z
+2026-12-28T04:58:43.5506670Z [05] editing type and lag in the Logic panel persists
+2026-12-28T04:58:43.9175002Z   captured relationships-v26/05-edited-ff.png
+2026-12-28T04:58:43.9176732Z   PASS 05. editing type and lag in the Logic panel persists
+2026-12-28T04:58:43.9177030Z
+2026-12-28T04:58:43.9177547Z [06] Activity Details shows the pair under Predecessors and Successors
+2026-12-28T04:58:45.6480713Z   captured relationships-v26/06-details-predecessors-successors.png
+2026-12-28T04:58:45.6482183Z   PASS 06. Activity Details shows the pair under Predecessors and Successors
+2026-12-28T04:58:45.6482672Z
+2026-12-28T04:58:45.6483079Z [07] deleting a relationship asks first and only then removes it
+2026-12-28T04:58:47.1106689Z   captured relationships-v26/07-delete-cancel.png
+2026-12-28T04:58:47.4995804Z   captured relationships-v26/07-delete-accept.png
+2026-12-28T04:58:47.5000940Z   PASS 07. deleting a relationship asks first and only then removes it
+2026-12-28T04:58:47.5001416Z
+2026-12-28T04:58:47.5002030Z [08] a duplicate relationship is rejected with a visible notice
+2026-12-28T04:58:47.8399480Z   captured relationships-v26/08-duplicate-notice.png
+2026-12-28T04:58:47.8401922Z   PASS 08. a duplicate relationship is rejected with a visible notice
+2026-12-28T04:58:47.8402249Z
+2026-12-28T04:58:47.8402526Z [09] the deleted relationship stays gone after a reload
+2026-12-28T04:58:51.1220615Z   captured relationships-v26/09-deleted-after-reload.png
+2026-12-28T04:58:51.1223036Z   PASS 09. the deleted relationship stays gone after a reload
+2026-12-28T04:58:51.1223463Z
+2026-12-28T04:58:51.1223693Z [10] a viewer sees the persisted logic but the server rejects a create
+2026-12-28T04:58:54.8031005Z   captured relationships-v26/10-viewer-denied.png
+2026-12-28T04:58:54.8033175Z   PASS 10. a viewer sees the persisted logic but the server rejects a create
+2026-12-28T04:58:54.8033503Z
+2026-12-28T04:58:54.8033782Z [11] only the two intentionally rejected writes logged an error
+2026-12-28T04:58:54.8035685Z   PASS 11. only the two intentionally rejected writes logged an error
+2026-12-28T04:58:54.8036023Z
+2026-12-28T04:58:54.8036581Z [12] the per-relationship lag calendar follows the project by default, persists a chosen override and clears back
+2026-12-28T04:58:59.4296004Z   captured relationships-v26/12-lag-follow-project-default.png
+2026-12-28T04:58:59.7968365Z   captured relationships-v26/12-lag-override-saved.png
+2026-12-28T04:59:03.0697447Z   captured relationships-v26/12-lag-override-reloaded.png
+2026-12-28T04:59:03.3999224Z   captured relationships-v26/12-lag-override-cleared.png
+2026-12-28T04:59:03.4000597Z   PASS 12. the per-relationship lag calendar follows the project by default, persists a chosen override and clears back
+2026-12-28T04:59:03.5012712Z
+2026-12-28T04:59:03.5014179Z Evidence: /home/runner/work/consttruction-pm-platform/consttruction-pm-platform/docs/workspace/evidence/relationships-v26-ci-52227821188/relationships-v26.json
+2026-12-28T04:59:03.5067250Z Screenshots: 15
+2026-12-28T04:59:03.5067592Z Exceptions: 0, console errors: 2, 5xx: 0
+2026-12-28T04:59:03.6074776Z harness_exit=0
+2026-12-28T04:59:03.6120740Z ##[group]Run set -uo pipefail
+2026-12-28T04:59:03.6121062Z set -uo pipefail
+2026-12-28T04:59:03.6121295Z cd "$GITHUB_WORKSPACE"
+2026-12-28T04:59:03.6121542Z base="relationships-v26.mjs"
+2026-12-28T04:59:03.6121819Z base="${base%.mjs}"
+2026-12-28T04:59:03.6122221Z # Judge with the instrument taken from THIS ref before the pin, so a branch that predates the verdict
+2026-12-28T04:59:03.6122816Z # script can still be witnessed honestly instead of dying on a missing file after a green browser run.
+2026-12-28T04:59:03.6123276Z ver="$RUNNER_TEMP/ci-witness-verdict.mjs"
+2026-12-28T04:59:03.6123562Z if [ ! -f "$ver" ]; then
+2026-12-28T04:59:03.6123889Z   ver="docs/qa/tools/v26-help-parity-audit/ci-witness-verdict.mjs"
+2026-12-28T04:59:03.6124222Z fi
+2026-12-28T04:59:03.6124418Z if [ ! -f "$ver" ]; then
+2026-12-28T04:59:03.6125251Z   echo "NO_VERDICT_INSTRUMENT: neither the dispatched ref nor the tested commit carries the gate script, so this run cannot certify its own artifact"
+2026-12-28T04:59:03.6125807Z   exit 1
+2026-12-28T04:59:03.6126006Z fi
+2026-12-28T04:59:03.6126314Z echo "judging_with=$ver"
+2026-12-28T04:59:03.6126547Z node "$ver" \
+2026-12-28T04:59:03.6126919Z   "apps/web/e2e/artifacts/$base" --expect="$(git -C "$GITHUB_WORKSPACE" rev-parse HEAD)" \
+2026-12-28T04:59:03.6127329Z   | tee "$RUNNER_TEMP/verdict-$base.txt"
+2026-12-28T04:59:03.6127609Z code="${PIPESTATUS[0]}"
+2026-12-28T04:59:03.6127835Z {
+2026-12-28T04:59:03.6128057Z   echo "### relationships-v26.mjs verdict"
+2026-12-28T04:59:03.6128329Z   echo ""
+2026-12-28T04:59:03.6128523Z   echo '```'
+2026-12-28T04:59:03.6128749Z   cat "$RUNNER_TEMP/verdict-$base.txt"
+2026-12-28T04:59:03.6129016Z   echo '```'
+2026-12-28T04:59:03.6129229Z } >> "$GITHUB_STEP_SUMMARY"
+2026-12-28T04:59:03.6129475Z if [ "$code" -ne 0 ]; then
+2026-12-28T04:59:03.6129877Z   echo "WITNESS_NOT_ACCEPTABLE: the artifact does not prove a green witness on the checked-out commit"
+2026-12-28T04:59:03.6130288Z   exit 1
+2026-12-28T04:59:03.6130479Z fi
+2026-12-28T04:59:03.6130670Z echo "WITNESS_ACCEPTABLE"
+2026-12-28T04:59:03.6152277Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-28T04:59:03.6152590Z env:
+2026-12-28T04:59:03.6152861Z   pythonLocation: /opt/hostedtoolcache/Python/3.12.16/x64
+2026-12-28T04:59:03.6153244Z   PKG_CONFIG_PATH: /opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig
+2026-12-28T04:59:03.6153629Z   Python_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+2026-12-28T04:59:03.6153962Z   Python2_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+2026-12-28T04:59:03.6154293Z   Python3_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+2026-12-28T04:59:03.6154651Z   LD_LIBRARY_PATH: /opt/hostedtoolcache/Python/3.12.16/x64/lib
+2026-12-28T04:59:03.6155292Z ##[endgroup]
+2026-12-28T04:59:03.6193995Z judging_with=/home/runner/work/_temp/ci-witness-verdict.mjs
+2026-12-28T04:59:03.6446713Z instrument ci-witness-verdict.mjs root=/ files=1
+2026-12-28T04:59:03.6451976Z FILE relationships-v26/relationships-v26.json verdict=GREEN status=passed scenarios=12 pass=12 fail=0 gitHead=1b8ba9c89 testedCodeSha=1b8ba9c89 capturedAt=2026-12-28T04:58:36.073Z
+2026-12-28T04:59:03.6453284Z VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=1b8ba9c89

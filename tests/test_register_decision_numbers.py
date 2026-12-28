@@ -5,10 +5,15 @@ once) all happened because nothing in the tree read the register: `git grep` ove
 for the heading shape returned nothing before this file existed. Each line censused by hand at booking time, and a
 hand census is only as good as the last time someone ran it.
 
-Eight legs. The tool must pass the register as landed, fail a planted twin, pass a renumber (this line's own
+Eleven legs. The tool must pass the register as landed, fail a planted twin, pass a renumber (this line's own
 `D-730 -> D-733` move is legal and must stay legal), refuse a row a merge ate, eat its own dog food on the line
 regime HS-030 found, and - when the base ref is not readable in a shallow checkout - say which claim it could not
 re-measure instead of silently scoring it as clean.
+
+The last three legs are HS-034: a row heading glued under the row above it, which is what two bookings this week
+actually shipped and what the lead-in claim cannot see. They prove the new claim refuses, prove the named exception
+list shelters exactly the one heading it names and no more, and prove that a sheltered heading which stops being
+glued turns the carve-out itself into a failure.
 
 Nothing here pins the row count. The register grows on every landing, and a pinned ceiling would make future units
 re-pin a baseline instead of booking a row, which is how `register-evidence-kinds.json` behaves and why its legs
@@ -156,3 +161,84 @@ def test_the_gate_reads_this_checkout_the_way_this_checkout_looks(tmp_path):
     payload = (tmp_path / "out.json").read_text(encoding="utf-8")
     assert '"headings": %d' % counted in payload, payload[:400]
     assert '"distinct": %d' % counted in payload, payload[:400]
+
+
+# --- HS-034: a row heading's separation is a claim, and the one sheltered case is a named list --------------------
+# The three legs are the claim, the ceiling on the carve-out, and the carve-out's own expiry date.
+
+ANY_HEADING = re.compile(r"^### D(?:-(\d+))?")
+
+
+def flush_headings(text):
+    """Every `### D` heading whose preceding line is not blank, as (line, number) - the tool's own shape."""
+    lines = text.split(eol_of(text))
+    out = []
+    for n, x in enumerate(lines):
+        m = ANY_HEADING.match(x)
+        if m and n > 0 and lines[n - 1] != "":
+            out.append((n + 1, m.group(1)))
+    return out
+
+
+def exceptions_file():
+    return TOOL.parent / "register-decision-numbers.exceptions"
+
+
+def sheltered_numbers():
+    entry = re.compile(r"^row-heading-blank:\s*D-(\d+)\s*$")
+    found = set()
+    for line in exceptions_file().read_text(encoding="utf-8").splitlines():
+        m = entry.match(line.strip())
+        if m:
+            found.add(m.group(1))
+    return found
+
+
+def test_a_glued_row_heading_refuses(tmp_path):
+    """The shape a booking leaves behind: the heading is intact, the blank above it is not."""
+    path, text = copy_of_register(tmp_path)
+    eol = eol_of(text)
+    lines = text.split(eol)
+    sheltered = sheltered_numbers()
+    at = [n for n, x in enumerate(lines) if ANY_HEADING.match(x) and n > 0 and lines[n - 1] == ""
+          and ANY_HEADING.match(x).group(1) not in sheltered][0]
+    del lines[at - 1]
+    path.write_bytes(eol.join(lines).encode("utf-8"))
+    proc = gate("--check", "--register=%s" % path)
+    assert proc.returncode == 1, "a heading glued under the row above must refuse: " + proc.stdout
+    assert "FLUSH HEADING" in proc.stdout, proc.stdout
+    assert "0 stale" in proc.stdout, proc.stdout
+
+
+def test_the_exception_list_shelters_exactly_the_headings_that_are_glued():
+    """The carve-out cannot be wider than the defect it names, and the count is printed, not assumed."""
+    text = register_text()
+    glued = flush_headings(text)
+    sheltered = sheltered_numbers()
+    proc = gate("--check")
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    total = len([x for x in text.split(eol_of(text)) if ANY_HEADING.match(x)])
+    assert "%d/%d headings separated, %d flush (%d sheltered, 0 stale)" % (
+        total - len(glued), total, len(glued), len({n for _, n in glued})) in proc.stdout, proc.stdout
+    assert {n for _, n in glued} == sheltered, (
+        "the exceptions file shelters %s but the register is glued at %s"
+        % (sorted(sheltered), sorted(str(n) for _, n in glued)))
+    for _, number in glued:
+        assert "sheltered: D-%s" % number in proc.stdout, proc.stdout
+
+
+def test_a_repaired_row_makes_its_own_exception_refuse(tmp_path):
+    """A carve-out that outlives its cause is a hole, so the tool refuses the stale entry, not the repair."""
+    path, text = copy_of_register(tmp_path)
+    sheltered = sheltered_numbers()
+    glued = [(n, num) for n, num in flush_headings(text) if num in sheltered]
+    if not glued:
+        pytest.skip("no entry in register-decision-numbers.exceptions shelters anything; delete the entries")
+    eol = eol_of(text)
+    lines = text.split(eol)
+    lines.insert(glued[0][0] - 1, "")
+    path.write_bytes(eol.join(lines).encode("utf-8"))
+    proc = gate("--check", "--register=%s" % path)
+    assert proc.returncode == 1, "a sheltered heading that stopped being glued must be reported: " + proc.stdout
+    assert "STALE EXCEPTION D-%s is not glued here" % glued[0][1] in proc.stdout, proc.stdout
+    assert "0 flush" in proc.stdout, proc.stdout
