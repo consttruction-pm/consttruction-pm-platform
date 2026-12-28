@@ -3781,6 +3781,44 @@ paragraphs and 0 glued, this row's own heading separated by the blank above it, 
 only row heading still glued at 675 (1 of 69), which is
 the sheltered one.
 
+**Landing.** Squash-merged into `main` as **ac69e21497** (PR **#2888**, head `dee6b879a2`), single
+parent `38e7549242` = main's tip at merge time, `5 files changed, 312 insertions(+), 9
+deletions(-)`, booked numstat per path +98/-0 CUBI_V26_HELP_DECISION_REGISTER.md, +2/-1 README.md,
++31/-0 register-decision-numbers.exceptions, +94/-7 register-decision-numbers.mjs, +87/-1
+test_register_decision_numbers.py. No recorded quota exception was needed for this row: the legs
+green on the head were `test (3.11)` 06:56:05, `test (3.12)` 06:46:51, `test (3.13)` 06:46:11,
+`typecheck (apps/client-sync)` 06:32:52, `typecheck (apps/desktop)` 06:32:55, `typecheck
+(apps/mobile)` 06:33:09, `typecheck (apps/web)` 06:33:52, and the deployment status `Vercel –
+cubi-web-preview` success at `06:33:18`. Main moved under the branch once, by another line: #2886
+landed as `38e7549242` with 7 paths at `06:38:52`, after all eight of this head's check runs had
+started (`06:32:24`-`06:33:19`) and after 5 of them had completed, while GitHub left the PR merge
+ref at `7eb15cb10e`, whose first parent is `371ce8b8d2` - the commit this branch was cut from - so
+the green rollup scored a tree that is not the tree that landed. That gap was measured rather than
+argued: this branch's merge-base with the landing parent is exactly `371ce8b8d2`; four of the five
+paths this PR owns are byte-identical between the head and the landing - register, gate, exceptions
+list, tests - so for the file this row polices what CI tested is what landed; and the fifth, the
+tool README, is the one path both lines edited, landing as +2/-1 against the landing parent, its 2
+added lines present and its 1 dropped line absent. The landing proof is 64 named checks, all pass,
+8 of them planted mutations that each break their own claim: single parent, the five-path file set,
+the numstat above, blob identity per unmoved path, the register grown by 98 lines with 0
+pre-existing lines lost, rows D-613/D-738/D-739/D-731 byte-identical, the rules section untouched,
+every booked phrase of the row re-measurable, the exceptions file naming exactly one row, eleven
+legs in the test file, and `CR=0` in all five stored blobs. The three gates ran again against main
+at the landing: fence `audited 1045 files, 0 findings, 3 claims, 0 refusing, fence exit 0`, `11
+passed in 19.27s, pytest exit 0`, register gate `register 69 row headings, 69 distinct, max D-740,
+0 duplicated, 0 malformed, 107 lead-in paragraphs, 0 glued, 68/69 headings separated, 1 flush (1
+sheltered, 0 stale), dividers at 3784 / base 38e7549242: 68 headings, 0 lost here / 7 claims, 0
+refusing, gate exit 0`. Unlike #2885's follow-up, this landing needed no separator repair: D-740
+went in with its blank line above, which is the shape the new claim refuses without, and the gate
+re-run against the landing prints no `FLUSH HEADING` at all - the one sheltered entry (`D-613, line
+675`) is not counted as a finding. Branch `line4/row104-register-heading-separation-2026-12-28`
+deleted remote and local, and this booking leaves the register at 3,833 CRLF lines with 0
+bare LF, row D-740 spanning 3686..3821 (this paragraph at
+3784..3820), the divider at 3822 with its blank kept above, widest body
+line 99, 69 headings / 69 distinct / max D-740, 108 lead-in
+paragraphs and 0 glued, and the only row heading still glued at 675
+(1 of 69).
+
 ---
 
 ## Rules this register keeps for every future unit
