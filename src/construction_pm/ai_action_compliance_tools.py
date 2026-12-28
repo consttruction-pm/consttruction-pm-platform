@@ -482,18 +482,23 @@ def build_check_compliance_tool(
 
     return AIActionToolDefinition(
         tool_name="compliance.run_checks",
-        action="read",
+        # The run is recorded: ``ProjectCheckerApi.run`` inserts the document into the run register
+        # (``project_checker_api.py``: ``summary = self.store.insert(...)``) and the answer carries
+        # that stored ``run_id``. A capability that leaves a row behind is not a read, so it is
+        # proposed and needs a human approval, and a repeat of the same payload appends a second run.
+        action="create",
         resource_domain="compliance",
-        requires_human_approval=False,
+        requires_human_approval=True,
         validate_payload=validate_payload,
         validate_scope=validate_scope,
         execute=execute,
         description=(
-            "Run the mapped Project Checker rule set over the authenticated project: "
+            "Propose running the mapped Project Checker rule set over the authenticated project: "
             "business-rule, foreign-key and unique-key checks, optionally only the priority "
             "severities or only checks with violations. Returns the group-by-severity "
             "overview, per-check counts, a bounded findings excerpt, the report path and a "
-            "stored run id. It reports data integrity, never DCMA, PMBOK or ISO conformity."
+            "stored run id; the run itself is written to the checker register. It reports data "
+            "integrity, never DCMA, PMBOK or ISO conformity. Waits for human approval."
         ),
         input_schema={
             "type": "object",

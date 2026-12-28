@@ -638,6 +638,15 @@ class ProductionWebApp:
         password = payload.get("password")
         if not isinstance(email, str) or not isinstance(password, str):
             return _json(400, {"code": "LOGIN_REQUEST_INVALID"}, cache="no-store")
+        if not email.strip() or not password.strip():
+            # The form marks both fields ``required``, and a form is not a boundary. Read here,
+            # before the identity layer, an empty field is answered as invalid input instead of as
+            # a credential that failed: ``IdentityService.login`` would normalize ``""`` into the
+            # same ``AUTHENTICATION_FAILED`` a wrong password produces, which tells a client less
+            # than it needs to know and blurs the difference this endpoint is supposed to keep.
+            # Nothing about account validity is decided here - the account check stays in
+            # ``IdentityService``, the only writer of session rows.
+            return _json(400, {"code": "LOGIN_FIELDS_REQUIRED"}, cache="no-store")
         ip_hash = hash_client_ip(self._ip_secret, _client_ip(environ))
         try:
             issued = self.identity.login(email, password, ip_hash=ip_hash)

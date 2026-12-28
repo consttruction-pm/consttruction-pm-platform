@@ -53,6 +53,7 @@ from ..ai_action_schedule_tools import (
     ScheduleCompareDependencies,
     SchedulingJobApiHolder,
 )
+from ..ai_action_issue_tools import IssueApiHolder, IssueToolDependencies
 from ..ai_action_data_date_tools import (
     DataDateReadDependencies,
     DataDateUpdateDependencies,
@@ -128,6 +129,7 @@ from ..qoder_capability_registration import (
     register_qoder_agent_capabilities,
     register_tools_as_capabilities,
 )
+from ..qoder_hosted_approval import HostedWriteApprovalGate
 from ..qoder_agent_bridge import QODER_AGENT_TOOL_NAMES, build_qoder_agent_tools
 from ..qoder_cloud_agents import client_from_environment
 from ..free_user_forms import SqlFreeUserFormStore
@@ -1910,6 +1912,11 @@ class ProductionRuntime:
         # so the app hands the very instance it mounts on ``/api/v1/schedule/projects/<id>/jobs``
         # back through this holder -- one object, one job register, one single-flight key.
         ai_scheduling_job_holder = SchedulingJobApiHolder()
+        # Same ordering problem, same answer: the issue register is composed below, with the resource
+        # master, the tracking-layout store and the user directory its reference checks need. The
+        # holder is filled with that one instance, so ``issue.*`` and the browser's issues window
+        # write through one API, one repository and one transaction owner.
+        ai_issue_api_holder = IssueApiHolder()
 
         ai_action_runtime = AIActionRuntime(
             store=ai_action_store,
@@ -1983,6 +1990,15 @@ class ProductionRuntime:
                 # the ``/cost/*`` routes serve rather than from a second engine.
                 cost=ai_cost_dependencies,
                 expenses=ai_expense_dependencies,
+                # The project issue register, late-bound through the holder the monitoring block fills
+                # below. Seven ids appear on the connector and in the native assistant only because the
+                # deployment's own ``P6IssueAPI`` is adopted there - nothing in this family writes an
+                # issue row of its own.
+                issues=IssueToolDependencies(
+                    issue_api=ai_issue_api_holder,
+                    authorization_policy=policy,
+                    clock=lambda: datetime.now(timezone.utc),
+                ),
                 activity_api=activity_api,
                 # ``workspace.read`` answers from the same canonical read model the browser's
                 # control-room route serves (``workspace_read_service`` is composed at line 1465
@@ -2106,6 +2122,7 @@ class ProductionRuntime:
         # in-memory sink would make the connector a parallel access path, which is
         # exactly what the mission forbids.
         capability_registry = CapabilityRegistry()
+        hosted_write_gate = HostedWriteApprovalGate(runtime=ai_action_runtime)
         register_tools_as_capabilities(
             capability_registry,
             tuple(
@@ -2113,11 +2130,17 @@ class ProductionRuntime:
                 for tool in ai_action_runtime.tools.values()
                 if tool.tool_name not in QODER_AGENT_TOOL_NAMES
             ),
+            # The same runtime the browser's assistant drives, so a connector write is a proposal
+            # in ``ai_action_proposals`` that a human approved through
+            # ``PostgresAIPermissionAdapter`` and the distinct-approver policy above - not a
+            # mutation the OAuth caller performed on its own authority. The connector gains a
+            # caller; it does not gain a second approval engine or a weaker grant.
+            approval_gate=hosted_write_gate,
         )
         # The reverse direction is registered separately so it stays internal-only:
         # a Qoder connector must not be able to ask CUBI to drive a Qoder agent.
         register_qoder_agent_capabilities(
-            capability_registry, client=qoder_agent_client
+            capability_registry, client=qoder_agent_client, approval_gate=hosted_write_gate
         )
         gateway_store = PostgresAIGatewayStore(connection)
         mcp_gateway = UniversalCapabilityGateway(
@@ -2276,6 +2299,10 @@ class ProductionRuntime:
             tracking_layout_store=PostgresTrackingLayoutStore(connection),
             user_directory=user_directory_store,
         )
+        # The catalog built above holds this exact instance, so an assistant write and the window's
+        # POST share one register, one set of reference dictionaries and one journal. A second adopt
+        # with a different object raises rather than silently splitting the authority.
+        ai_issue_api_holder.adopt(issue_api)
         # Closing and reopening a project is a durable, audited lifecycle
         # operation with its own revision and append-only event log. It is
         # separate from the V26 status field and gateable only on stored

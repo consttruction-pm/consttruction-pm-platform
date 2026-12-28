@@ -7,7 +7,7 @@ own account, and that stdio and plugin-bundled servers are ineligible. This fami
 the transport that satisfies that contract - HTTPS, JSON-RPC over one endpoint, and
 the credential carried in the ``Authorization`` header the way §9 requires.
 
-Three rules are enforced here because they belong to the transport, not the server:
+Four rules are enforced here because they belong to the transport, not the server:
 
 - the header is the credential. A client-supplied ``_cubi_token`` in the body is
   overwritten, never merged, so one connection cannot name another account's token,
@@ -15,9 +15,13 @@ Three rules are enforced here because they belong to the transport, not the serv
 - ``auth/login`` is refused. The password goes to the secure CUBI page (§9 steps 3-4),
   not into a chat, an MCP request, or this process's environment;
 - each ``Mcp-Session-Id`` gets its own server instance, so a pinned project belongs to
-  one connection instead of leaking to whoever initializes next.
+  one connection instead of leaking to whoever initializes next;
+- a session id belongs to the account that opened it. Every request after the
+  handshake - and the ``DELETE`` that ends it - is resolved against the live grant and
+  compared to that owner, so a dead bearer, a foreign session id or an unauthenticated
+  teardown gets the same answer as a session that was never issued.
 
-A fourth piece belongs to the transport as well: the RFC 9728 protected-resource
+One more piece belongs to the transport as well: the RFC 9728 protected-resource
 document, plus the ``resource_metadata`` pointer in the 401 challenge, so a refused
 connector discovers the authorization server by itself instead of having its endpoints
 typed in. Discovery is what lets Qoder hold the token in its own store.
@@ -194,6 +198,12 @@ class MCPHttpRoutes:
         # what makes «this grant works in project X» survive a rotation, a refresh and a route.
         self._project_selection = project_selection
         self._sessions: dict[str, MCPServer] = {}
+        # ``(tenant_id, user_id)`` for each open session id, recorded from the grant that paid for
+        # the handshake. Keyed on the account rather than the token because a silent refresh
+        # rotates the ``coat_`` bearer underneath a connection that is still the same person; the
+        # identity is what must not change. An entry is missing only for a session this process
+        # never issued, which is answered exactly like an unknown id.
+        self._session_owners: dict[str, tuple[str, str]] = {}
 
     # -- routing ----------------------------------------------------------
     def owns(self, path: str) -> bool:
@@ -266,18 +276,32 @@ class MCPHttpRoutes:
         credential = _bearer(headers.get("authorization", ""))
         if credential is None:
             return _json(401, _UNAUTHORISED, _challenge_for(self._origin))
+        # Resolved once per POST, before any method is read: the transport answers for a live
+        # grant or not at all, which is why `ping`, a notification and a handshake all stop the
+        # moment the account behind them is revoked, and why one resolve cannot be spent twice on
+        # a twenty-part batch.
+        try:
+            identity = self._authenticator.resolve(credential)
+        except MCPAuthenticationError:
+            return _json(401, _UNAUTHORISED, _challenge_for(self._origin))
         try:
             message = json.loads(body.decode("utf-8"))
         except (UnicodeDecodeError, json.JSONDecodeError):
             return _json(400, _rpc_error(None, -32700, "Parse error"))
         if isinstance(message, list):
-            return self._dispatch_many(message, credential, headers, batch=True)
+            return self._dispatch_many(message, credential, identity, headers, batch=True)
         if not isinstance(message, dict):
             return _json(400, _rpc_error(None, JSONRPC_INVALID_REQUEST, "Invalid request"))
-        return self._dispatch_many([message], credential, headers, batch=False)
+        return self._dispatch_many([message], credential, identity, headers, batch=False)
 
     def _dispatch_many(
-        self, messages: list[Any], credential: str, headers: Mapping[str, str], *, batch: bool
+        self,
+        messages: list[Any],
+        credential: str,
+        identity: Any,
+        headers: Mapping[str, str],
+        *,
+        batch: bool,
     ) -> tuple[int, dict, bytes]:
         answers: list[dict[str, Any]] = []
         opened: str | None = None
@@ -285,7 +309,7 @@ class MCPHttpRoutes:
         for message in messages:
             if not isinstance(message, dict):
                 return _json(400, _rpc_error(None, 400, "Invalid request"))
-            outcome = self._one(message, credential, headers)
+            outcome = self._one(message, credential, identity, headers)
             if isinstance(outcome, _Refusal):
                 return _json(outcome.status, outcome.payload, outcome.extra)
             if outcome.response is not None:
@@ -306,7 +330,11 @@ class MCPHttpRoutes:
         return 200, extra, _json_body(payload)
 
     def _one(
-        self, message: dict[str, Any], credential: str, headers: Mapping[str, str]
+        self,
+        message: dict[str, Any],
+        credential: str,
+        identity: Any,
+        headers: Mapping[str, str],
     ) -> _Answer | _Refusal:
         method = message.get("method")
         request_id = message.get("id")
@@ -314,12 +342,9 @@ class MCPHttpRoutes:
             return _Refusal(400, _rpc_error(request_id, -32600, "Invalid request"))
         session_id = headers.get(SESSION_HEADER.lower(), "").strip()
         if method == "initialize":
-            # The handshake opens a server instance that outlives this request, so it
-            # is paid for with a credential the authorization server actually issued.
-            try:
-                self._authenticator.resolve(credential)
-            except MCPAuthenticationError:
-                return _Refusal(401, _UNAUTHORISED, _challenge_for(self._origin))
+            # The handshake opens a server instance that outlives this request. ``_post`` already
+            # refused it unless the bearer is a grant this authorization server issued and can
+            # still resolve, so what is left here is to remember whose instance it is.
             if len(self._sessions) >= MAX_SESSIONS:
                 return _Refusal(
                     503, {"error": "MCP_SESSION_LIMIT", "message": _REFUSAL["MCP_SESSION_LIMIT"]}
@@ -328,6 +353,7 @@ class MCPHttpRoutes:
             response = server.handle_request(message)
             issued = secrets.token_urlsafe(24)
             self._sessions[issued] = server
+            self._session_owners[issued] = _owner_of(identity)
             return _Answer(response=response, session_id=issued, opened=True)
         if method == "auth/login":
             # Refused before any dispatch: this transport never carries a password,
@@ -346,6 +372,12 @@ class MCPHttpRoutes:
             return _Refusal(
                 404, {"error": "MCP_SESSION_NOT_FOUND", "message": _REFUSAL["MCP_SESSION_NOT_FOUND"]}
             )
+        if self._session_owners.get(session_id) != _owner_of(identity):
+            # An id is not a credential. Answer exactly as for a session that was never issued, so
+            # one account cannot learn which ids another one holds.
+            return _Refusal(
+                404, {"error": "MCP_SESSION_NOT_FOUND", "message": _REFUSAL["MCP_SESSION_NOT_FOUND"]}
+            )
         raw = message.get("params")
         params: Any = dict(raw) if isinstance(raw, Mapping) else (raw or {})
         if isinstance(params, dict):
@@ -360,13 +392,27 @@ class MCPHttpRoutes:
 
     def _terminate(self, headers: Mapping[str, str]) -> tuple[int, dict, bytes]:
         session_id = headers.get(SESSION_HEADER.lower(), "").strip()
-        if not session_id or session_id not in self._sessions:
+        credential = _bearer(headers.get("authorization", ""))
+        if credential is None:
+            # Ending a connection is a write on connection state. Before this it was reachable with
+            # nothing but a guessed id, which let anyone empty the deployment's session table.
+            return _json(401, _UNAUTHORISED, _challenge_for(self._origin))
+        try:
+            identity = self._authenticator.resolve(credential)
+        except MCPAuthenticationError:
+            return _json(401, _UNAUTHORISED, _challenge_for(self._origin))
+        if (
+            not session_id
+            or session_id not in self._sessions
+            or self._session_owners.get(session_id) != _owner_of(identity)
+        ):
             return _json(
                 404,
                 {"error": "MCP_SESSION_NOT_FOUND", "message": _REFUSAL["MCP_SESSION_NOT_FOUND"]},
                 {},
             )
         del self._sessions[session_id]
+        self._session_owners.pop(session_id, None)
         return 200, _JSON_HEADERS, b""
 
     def _new_server(self) -> MCPServer:
@@ -390,6 +436,18 @@ class MCPHttpRoutes:
     @property
     def open_sessions(self) -> int:
         return len(self._sessions)
+
+
+def _owner_of(identity: Any) -> tuple[str, str]:
+    """Whose connection an MCP session id belongs to.
+
+    The account, never the token: ``_post`` resolves the live grant on every request, so a
+    rotation that keeps the same person keeps their session, while a different person - or a
+    grant that expired, was revoked, or whose account was deactivated - never reaches the
+    comparison as its owner.
+    """
+
+    return (str(getattr(identity, "tenant_id", "") or ""), str(getattr(identity, "user_id", "") or ""))
 
 
 def _bearer(value: str) -> str | None:

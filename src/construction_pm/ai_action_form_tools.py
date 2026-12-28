@@ -1787,12 +1787,27 @@ form_submission_write = _ToolSpec(
     requires_human_approval=True,
     description=(
         "Create a report against a published form version, or save the draft of "
-        "one under its revision lock. Values are validated by the real engine."
+        "one under its revision lock. Values are validated by the real engine. "
+        "mode=create needs template_id; mode=save needs submission_id and expected_revision."
     ),
     input_schema={
         "type": "object",
         "additionalProperties": False,
         "required": ["mode"],
+        # Which optional key is unavoidable depends on ``mode``, and a flat ``required`` list cannot
+        # say so: the validator above refuses a create without a template and a save without the
+        # submission and its revision lock. The runtime checks no payload against this schema, so the
+        # conditional is what a host sees; ``validate`` is what stands behind it.
+        "allOf": [
+            {
+                "if": {"properties": {"mode": {"const": "create"}}, "required": ["mode"]},
+                "then": {"required": ["template_id"]},
+            },
+            {
+                "if": {"properties": {"mode": {"const": "save"}}, "required": ["mode"]},
+                "then": {"required": ["submission_id", "expected_revision"]},
+            },
+        ],
         "properties": {
             "mode": {"type": "string", "enum": ["create", "save"]},
             "template_id": _TEMPLATE_ID,

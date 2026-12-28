@@ -25,8 +25,18 @@ from construction_pm.activity_master_repository import (
     ActivityMaster,
     SQLiteActivityMasterRepository,
 )
+from construction_pm.ai_action_boundary import (
+    AIActionApprovalPolicy,
+    ReferenceAIToolPermissionAdapter,
+)
 from construction_pm.ai_action_report_intelligence_tools import REPORT_TOOL_NAMES
+from construction_pm.ai_action_runtime import (
+    AIActionRuntime,
+    AIActionRuntimeContext,
+    SQLiteAIActionRuntimeStore,
+)
 from construction_pm.backend_p0.models import BackendScope
+from construction_pm.backend_p0.transactions import SQLiteTransactionManager
 from construction_pm.identity_session import (
     IdentityService,
     IdentityUser,
@@ -47,6 +57,7 @@ from construction_pm.project_collaboration import (
     ACCESS_LEVEL_WRITE,
     SqlProjectAccessStore,
 )
+from construction_pm.qoder_hosted_approval import APPROVAL_META_KEY
 from construction_pm.report_parameters import ReportParameterBinding
 from construction_pm.report_persistence import ReportDefinition, SQLiteReportStore
 from construction_pm.risk_persistence import SQLiteRiskStore
@@ -60,6 +71,9 @@ CLIENT_ID = "qoder-desktop-client"
 REDIRECT_URI = "http://127.0.0.1:53124/callback"
 VERIFIER = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"
 CHALLENGE = "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM"
+#: The second account in this composition. §10/§11 make the connector's write a proposal that only a
+#: subject other than the caller may approve, so a leg that wants a landed row needs this identity.
+HUMAN = "u-review"
 
 
 def _mint_bearer(db_path: str) -> str:
@@ -195,6 +209,73 @@ def _seed_membership(db_path: str, *, project_id: str = "project-cli") -> None:
     conn.close()
 
 
+def _pending(result: dict) -> dict:
+    """A ``tools/call`` answer that stopped at a proposal, as §10/§11 requires a write to stop."""
+
+    assert result.get("isError") is None, result
+    payload = json.loads(result["content"][0]["text"])
+    assert payload["kind"] == "approval_required", payload
+    assert payload["requires_human_approval"] is True, payload
+    assert payload["status"] == "proposed", payload
+    assert payload["proposal_id"], payload
+    return payload
+
+
+def _approve(db_path: str, proposal_id: str, *, tool_name: str, revision: str = "3") -> str:
+    """The human half, over the application's own runtime on the same register.
+
+    The connector's composition deliberately has no ``decide`` path: ``_compose`` builds its gate on
+    a ``GatewayAuthorizerAIActionAdapter`` with no delegate, so a caller on this surface cannot have
+    anything approved for itself even with a proposal id in hand. A deployment's human decides
+    through the application runtime over the same ``ai_action_proposals`` rows, and that is what this
+    function stands in for - the same substitution ``test_mcp_http_production_composition.py`` makes
+    with its ``human_runtime``.
+    """
+
+    conn = sqlite3.connect(db_path)
+    store = SQLiteAIActionRuntimeStore(conn)
+    AIActionRuntime(
+        store=store,
+        audit_sink=store,
+        permission_adapter=ReferenceAIToolPermissionAdapter({tool_name}),
+        tools=(),
+        transaction_manager=SQLiteTransactionManager(conn),
+        approval_policy=AIActionApprovalPolicy(allow_self_approval=False),
+    ).decide(
+        AIActionRuntimeContext(
+            subject_id=HUMAN,
+            tenant_id="t-cli",
+            project_id="project-cli",
+            project_revision_id=revision,
+            roles=frozenset({"planner"}),
+        ),
+        proposal_id,
+        approved=True,
+    )
+    conn.close()
+    return proposal_id
+
+
+def _redeem(
+    server, token: str, name: str, arguments: dict, proposal_id: str, request_id: int
+) -> dict:
+    """The same call a second time, naming the approved proposal in ``params._meta``."""
+
+    return server.handle_request(
+        {
+            "jsonrpc": "2.0",
+            "id": request_id,
+            "method": "tools/call",
+            "params": {
+                "name": name,
+                "arguments": arguments,
+                "_cubi_token": token,
+                "_meta": {APPROVAL_META_KEY: proposal_id},
+            },
+        }
+    )["result"]
+
+
 def _boot(
     db: str,
     monkeypatch,
@@ -318,8 +399,47 @@ class TestComposeTheStdioConnector:
                 },
             }
         )
-        assert called["result"].get("isError") is None, called["result"]
-        payload = json.loads(called["result"]["content"][0]["text"])
+        pending = _pending(called["result"])
+        # §10/§11 turned this leg's "the connector wrote it" into "the connector recorded it and
+        # is waiting". Nothing reached the form library while no human had decided: the only durable
+        # row is the proposal the review surface reads.
+        connection = sqlite3.connect(db)
+        try:
+            assert connection.execute(
+                "SELECT count(*) FROM form_template_head"
+            ).fetchone() == (0,)
+            assert connection.execute(
+                "SELECT status FROM ai_action_proposals"
+            ).fetchall() == [("proposed",)]
+        finally:
+            connection.close()
+        # Repeating the call is a second attempt at the same intent, not a second thing to review.
+        repeated = server.handle_request(
+            {
+                "jsonrpc": "2.0",
+                "id": 4,
+                "method": "tools/call",
+                "params": {
+                    "name": "form_create",
+                    "arguments": {"prompt": "A daily site safety checklist with photos"},
+                    "_cubi_token": token,
+                },
+            }
+        )
+        assert _pending(repeated["result"])["proposal_id"] == pending["proposal_id"], (
+            "an unapproved retry stacked a second proposal for one intent"
+        )
+        _approve(db, pending["proposal_id"], tool_name="form_create")
+        redeemed = _redeem(
+            server,
+            token,
+            "form_create",
+            {"prompt": "A daily site safety checklist with photos"},
+            pending["proposal_id"],
+            5,
+        )
+        assert redeemed.get("isError") is None, redeemed
+        payload = json.loads(redeemed["content"][0]["text"])
         assert payload["kind"] == "form_template"
         # Draft only: the connector cannot publish, approve or touch project data.
         assert payload["status"] == "draft"
@@ -328,11 +448,41 @@ class TestComposeTheStdioConnector:
         assert payload["draft_origin"]["publishes_or_approves"] is False
         connection = sqlite3.connect(db)
         try:
-            claim = connection.execute(
-                "SELECT status FROM ai_gateway_invocation_idempotency"
-                " WHERE capability_id = 'form_create' AND subject_id = 'u-cli'"
+            assert connection.execute(
+                "SELECT count(*) FROM form_template_head"
+            ).fetchone() == (1,), "the approved write left no draft"
+            assert connection.execute(
+                "SELECT status FROM ai_action_proposals"
+            ).fetchall() == [("executed",)]
+        finally:
+            connection.close()
+        # One approval buys one mutation. Consuming the same record twice is refused by name, and
+        # the draft the first redemption wrote stays the only one.
+        spent = _redeem(
+            server,
+            token,
+            "form_create",
+            {"prompt": "A daily site safety checklist with photos"},
+            pending["proposal_id"],
+            6,
+        )
+        assert spent["isError"] is True, spent
+        assert spent["content"][0]["text"] == (
+            "Error: QODER_INVOCATION_FAILED:AI_ACTION_APPROVAL_ALREADY_CONSUMED"
+        ), spent["content"][0]["text"]
+        connection = sqlite3.connect(db)
+        try:
+            assert connection.execute(
+                "SELECT count(*) FROM form_template_head"
+            ).fetchone() == (1,), "a spent approval wrote a second draft"
+            claims = connection.execute(
+                "SELECT status, count(*) FROM ai_gateway_invocation_idempotency"
+                " WHERE capability_id = 'form_create' AND subject_id = 'u-cli' GROUP BY status"
             ).fetchall()
-            assert claim == [("succeeded",)], "the write left no durable replay claim"
+            # Three calls reached an answer (propose, the coalesced retry, the write itself). The
+            # refused reuse opened its invocation journal and never completed, which is what a
+            # spent approval looks like in the register: a row that stopped at started.
+            assert sorted(claims) == [("started", 1), ("succeeded", 3)], claims
         finally:
             connection.close()
         events = captured["gateway"].audit_sink.read_audit(
@@ -345,7 +495,13 @@ class TestComposeTheStdioConnector:
         assert [event["event_type"] for event in events] == [
             "invocation_started",
             "invocation_succeeded",
-        ]
+            "invocation_started",
+            "invocation_succeeded",
+            "invocation_started",
+            "invocation_succeeded",
+            "invocation_started",
+            "invocation_failed",
+        ], [event["event_type"] for event in events]
 
     def test_a_denied_membership_leaves_the_write_unrun(
         self, db, monkeypatch, captured
@@ -564,10 +720,32 @@ class TestTheStdioSessionIsResolvedFromMembership:
                 },
             }
         )
-        assert called["result"].get("isError") is None, called["result"]
-        payload = json.loads(called["result"]["content"][0]["text"])
+        pending = _pending(called["result"])
+        # The gate files the proposal against the session the connector resolved from the membership
+        # row, including the revision that came off it rather than out of the environment.
+        assert pending["tool_name"] == "form_create", pending
+        assert pending["requested_by"] == "u-cli", pending
+        assert pending["project_revision_id"] == "3", pending
+        _approve(db, pending["proposal_id"], tool_name="form_create")
+        redeemed = _redeem(
+            server,
+            token,
+            "form_create",
+            {"prompt": "A weekly lookahead for the paving crew"},
+            pending["proposal_id"],
+            5,
+        )
+        assert redeemed.get("isError") is None, redeemed
+        payload = json.loads(redeemed["content"][0]["text"])
         assert payload["status"] == "draft"
         assert payload["created_by"] == "u-cli"
+        connection = sqlite3.connect(db)
+        try:
+            assert connection.execute(
+                "SELECT count(*) FROM form_template_head"
+            ).fetchone() == (1,)
+        finally:
+            connection.close()
 
     def test_an_unpinned_account_with_no_membership_is_refused_by_name(
         self, db, monkeypatch, captured
@@ -821,14 +999,36 @@ class TestTheConnectorServesReportIntelligence:
         )
         assert [row["report_id"] for row in definitions["reports"]] == ["RPT-WEEKLY"]
 
-        run, refused = self._call(
-            server,
-            token,
-            "report.run",
-            {"report_id": "RPT-WEEKLY", "parameters": {"status": "In Progress"}},
-            4,
+        # §10/§11: running a report appends a project_report_run row, so it is a write on this
+        # surface and it stops at a proposal like every other gated id. Nothing lands in the run
+        # history until a human who is not the caller has decided.
+        report_arguments = {"report_id": "RPT-WEEKLY", "parameters": {"status": "In Progress"}}
+        proposed = server.handle_request(
+            {
+                "jsonrpc": "2.0",
+                "id": 4,
+                "method": "tools/call",
+                "params": {
+                    "name": "report.run",
+                    "arguments": report_arguments,
+                    "_cubi_token": token,
+                },
+            }
+        )["result"]
+        pending = _pending(proposed)
+        connection = sqlite3.connect(db)
+        try:
+            assert connection.execute(
+                "SELECT count(*) FROM project_report_run"
+            ).fetchone() == (0,), "a pending report run was written anyway"
+        finally:
+            connection.close()
+        _approve(db, pending["proposal_id"], tool_name="report.run")
+        answered = _redeem(
+            server, token, "report.run", report_arguments, pending["proposal_id"], 5
         )
-        assert refused is False
+        assert answered.get("isError") is None, answered
+        run = json.loads(answered["content"][0]["text"])
         # Only the in-progress activity is in the project's register, so a report that
         # invented a row would show up here as a count of two.
         assert run["row_count"] == 1
@@ -850,9 +1050,16 @@ class TestTheConnectorServesReportIntelligence:
                 token,
                 "report.export_run",
                 {"report_id": "RPT-WEEKLY", "run_id": run["run_id"], "format": export_format},
-                5,
+                6,
             )
             assert refused is False
+            # ``ReportAPI.export_run`` turns any failure inside the renderer into an error envelope
+            # rather than an MCP refusal, so a missing body is a real answer with a code in it. It
+            # named itself once on Python 3.12 in a full-matrix run and never again, and a
+            # ``KeyError`` in the leg said nothing about which; this says the code instead.
+            assert "body_base64" in exported, {
+                key: value for key, value in exported.items() if key != "rows"
+            }
             body = base64.b64decode(exported["body_base64"])
             assert body.startswith(magic)
             assert len(body) == exported["byte_length"]

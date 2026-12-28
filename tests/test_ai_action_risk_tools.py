@@ -886,6 +886,9 @@ def _assistant(tmp_path, tool_names):
     revision = str(
         runtime.store.get_for_tenant(PREVIEW_TENANT_ID, PREVIEW_PROJECT_ID).revision
     )
+    composed = {
+        tool.tool_name: tool for tool in runtime.ai_action_tools if hasattr(tool, "tool_name")
+    }
     grants = tuple(
         AIActionPermissionGrant(
             subject_id="admin-1",
@@ -893,7 +896,11 @@ def _assistant(tmp_path, tool_names):
             project_id=PREVIEW_PROJECT_ID,
             project_revision_id=revision,
             resource_domain=name.split(".")[0],
-            operation="read",
+            # The grant names the operation the tool actually declares. Hard-coding ``read`` here
+            # was only true while every id in this journey was classified as a read; §2.D moved the
+            # checker run to ``create``, and a grant that does not match the declared verb is a
+            # silent denial rather than a permission.
+            operation=getattr(composed.get(name), "action", "read"),
             tool_name=name,
         )
         for name in tool_names
@@ -916,7 +923,7 @@ def _assistant(tmp_path, tool_names):
     )
     from construction_pm.ai_assistant_orchestration import AIAssistantTurnOrchestrator
 
-    return runtime, AIAssistantTurnOrchestrator(action_runtime=action_runtime), context
+    return runtime, AIAssistantTurnOrchestrator(action_runtime=action_runtime), context, action_runtime
 
 
 def _ask(orchestrator, context, tool_name: str, payload: dict | None = None):
@@ -933,7 +940,7 @@ def _close(runtime) -> None:
 
 
 def test_the_risk_surface_reaches_the_native_assistant_composition(tmp_path) -> None:
-    runtime, _, _ = _assistant(tmp_path, (*RISK_TOOL_NAMES, *COMPLIANCE_TOOL_NAMES))
+    runtime, _, _, _ = _assistant(tmp_path, (*RISK_TOOL_NAMES, *COMPLIANCE_TOOL_NAMES))
     try:
         names = {tool.tool_name for tool in runtime.ai_action_tools}
         assert set(RISK_TOOL_NAMES) <= names, sorted(names)
@@ -942,7 +949,7 @@ def test_the_risk_surface_reaches_the_native_assistant_composition(tmp_path) -> 
 
 
 def test_the_assistant_reads_the_real_register_and_identifies_from_it(tmp_path) -> None:
-    runtime, orchestrator, context = _assistant(
+    runtime, orchestrator, context, action_runtime = _assistant(
         tmp_path, (*RISK_TOOL_NAMES, *COMPLIANCE_TOOL_NAMES)
     )
     try:
@@ -1015,7 +1022,16 @@ def test_the_assistant_reads_the_real_register_and_identifies_from_it(tmp_path) 
         evidence = findings["sources"]["project_checker"]
         assert evidence["status"] in {"not_run", "available", "not_composed", "unreadable"}
         if evidence["status"] == "not_run":
-            _ask(orchestrator, context, "compliance.run_checks", {})
+            # §2.D: a checker run appends a row to the register, so it is proposed, approved and
+            # executed - not answered inline as a read used to be. The citation asserted below only
+            # exists because an *approved* run wrote it.
+            turn = orchestrator.turn(
+                context, user_message="/compliance.run_checks {}", language="en"
+            )
+            assert turn.kind == "action_proposal", turn
+            checker_id = turn.proposal.proposal.proposal_id
+            assert action_runtime.decide(context, checker_id, approved=True).status == "approved"
+            assert action_runtime.execute(context, checker_id).status == "executed"
             again = _ask(
                 orchestrator,
                 context,
@@ -1867,11 +1883,16 @@ def test_an_update_whose_re_read_revision_did_not_move_fails_closed() -> None:
 
 
 def test_the_risk_writes_reach_the_preview_composition(tmp_path) -> None:
-    """Composition only. ``_assistant`` builds every grant with ``operation="read"`` (:887), so an
-    executed write journey needs that grant to follow the tool's action first -- which is the
-    assistant-turn file's work, not this fixture's."""
+    """Composition only.
 
-    runtime, _, _ = _assistant(tmp_path, RISK_TOOL_NAMES)
+    ``_assistant`` used to hand every grant ``operation="read"``, which made an executed write
+    journey unreachable from this fixture; the grants now carry the verb each tool declares, so a
+    write can be proposed and approved here. The end-to-end approved-write journey is exercised
+    where it belongs - in the coaching file's gating test and the checker-run leg below - and this
+    test keeps to proving the three risk writes compose on the preview runtime.
+    """
+
+    runtime, _, _, _ = _assistant(tmp_path, RISK_TOOL_NAMES)
     try:
         names = {tool.tool_name for tool in runtime.ai_action_tools}
         assert {"risk.create", "risk.update", "risk.delete"} <= names, sorted(names)

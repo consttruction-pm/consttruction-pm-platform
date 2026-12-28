@@ -946,10 +946,12 @@ def test_the_connector_qoder_launches_discovers_the_decision_family(tmp_path, mo
     assert {"decision.read", "decision.record"} <= set(contracts), sorted(contracts)
     # The total is a snapshot of the whole catalog rather than of this family, so it moves when a
     # later family mounts over the same entry point: the decision pair took it from 58 to 60 and the
-    # three expense writes take it to 63, because ``mcp_server_cli`` composes that family over the
-    # same CostAPI the /cost routes serve. The family's own claim stays the presence assertion above,
-    # which no later family can satisfy by accident.
-    assert len(contracts) == 63, len(contracts)
+    # three expense writes took it to 63, because ``mcp_server_cli`` composes that family over the
+    # same CostAPI the /cost routes serve. The seven ``issue.*`` ids took it to 70 on the same call,
+    # because the connector composes its own ``P6IssueAPI`` over its own ``conn`` and
+    # ``transaction_manager`` and hands that bag to the builder as ``issues=``. The family's own claim
+    # stays the presence assertion above, which no later family can satisfy by accident.
+    assert len(contracts) == 70, len(contracts)
     assert contracts["decision.read"].side_effect == "none"
     assert contracts["decision.record"].side_effect == "write"
 
