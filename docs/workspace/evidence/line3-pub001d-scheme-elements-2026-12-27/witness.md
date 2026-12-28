@@ -395,7 +395,11 @@ ENG-KEY-K134 64-65 on each base, and the tool's `tracked 66` counts the empty en
 #2850 moved 44 lines of each
 keyboard-matrix file without re-emitting `key-matrix-overrides.tsv`, and #2878 re-emitted 54 of that file's 65
 lines and left the class standing one row over; CI cannot see the class because the checkout is shallow and
-the leg skips on that. #2876's `tests/test_register_decision_numbers.py` gives 8 passed in 11.80 s (block L,
+the leg skips on that - and that half is #2891's own KB-04b booking rather than an unwritten gate: the two
+missing `--verify` steps and the `fetch-depth: 0` they need are tracked beside the tool as
+`line5-key-matrix-repro.pending-2026-12-28.patch` (blob `316043bc79ee`, 3,525 bytes in the object store, 3,584
+here because its 59 lines materialise CRLF), which block F5h prints `git apply --check` clean against the
+committed workflow and which this host cannot push because its credential carries no `workflow` scope. #2876's `tests/test_register_decision_numbers.py` gives 8 passed in 11.80 s (block L,
 re-timed at 8 passed in 8.23 s in block S8 because its `test_the_gate_passes_the_register_as_landed` leg reads
 this register at `:27`)
 and its tool reads 68 headings / 68 distinct / max D-738 / 0 duplicated / 0 malformed with all four control plants
@@ -500,6 +504,8 @@ the new base rather than carried, S13 the fifteenth replay onto `843c636be` with
 differed and the diffstat that move made untrue, and F5c the legs that read this register re-run on the head that lands, S14 the sixteenth replay onto `fe23e4fff` with the two PRs that made F5's key-matrix figures uncarriable, the blob table that says which legs cannot carry and the three diffstat readings that settled which base this pack books, F5d the whole document-reading battery re-run on that head including the leg whose sign changes there, and S15 the pinned-checkout and blob-identity runs that name whose red it is, F5e the same document-reading set re-read on the committed settled text with the two prints this round's prose cites - that both provenance leg names were already on `843c636be`, so neither red is an assertion #2891 added, and that #2892's new `tests/test_pr_merge_ref_drift.py` is the only test-tree addition between the bases - and F5f the doc gates re-read after the row is corrected to say which half of the fifteenth head's carry fell -
 with its audit leg mis-invoked through `node` and re-read correctly in F5g, which also prints why neither provenance leg
 reaches CI on this PR and what the tree equality says about a squash of this head - and F5g that correction block itself,
+with F5h the identity of that tracked CI patch and the `git apply --check` rc printed on the head that carries
+these bookings,
 with Z0/Z0b the
 diffstat and the tree-hash argument that the rebase moved no content and Z1 the diffstat this pack books once the
 prose settles; blocks G2 and G3 of `gates-rebase7.log` have no counterpart here because G11 is the settled-text
