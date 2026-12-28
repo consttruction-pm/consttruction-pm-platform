@@ -1664,7 +1664,15 @@ over the real `gateway.invoke` seam → composed executor → gate → `AIAction
 with the connector's own `_meta` binding and its fresh `mcp-<uuid>` transport key per call),
 `tests/test_mcp_http_production_composition.py` (27+1 legs inside the real WSGI stack: a `form_create`
 `tools/call` leaves `form_template_head` empty until a second account decides, then one row and five
-`succeeded` journal claims), the deployment composition, and the four agent tools that declare
+`succeeded` journal claims), `tests/test_mcp_server_composition.py` — four of its 19 legs exercise the
+same gate through the stdio transport Qoder launches, where `form_create` and `report.run` go
+pending → decided by a second subject → redeemed, the spent approval is refused by name, and the
+`form_template_head` / `project_report_run` counts are read at every step. Control: wiring
+`approval_gate=None` ([mcp_server_cli.py:520](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/mcp_server_cli.py#L520))
+into `_compose` turns all four of those legs red with
+`AI_ACTION_APPROVAL_SURFACE_UNAVAILABLE` and leaves the fifteen read legs green, which is the pair of
+results that makes the legs evidence rather than ceremony. The deployment composition, and the four
+agent tools that declare
 `requires_human_approval=True` and are gated by the same call. `tests/architecture/test_assistant_surface_census.py`
 pins the shape of it: the set of contracts marked `approval_mode = human` is *exactly* the 37
 write-class ids, with no read carrying a gate and no write escaping one.
@@ -1674,7 +1682,13 @@ built it. A deployment that gives the connector a separate `CUBI_MCP_DB` from th
 gate that cannot see a decision made in the window, and that is a configuration the owner has to
 choose — either one shared store or an explicit statement that the connector's writes are
 connector-local. The Postgres legs of the gate are BLOCKED on this host for the same reason as the
-production count above: no `P6_TEST_POSTGRES_DSN`.
+production count above: no `P6_TEST_POSTGRES_DSN`. The second open item is operational, not contractual:
+with `allow_self_approval=False` and no `decide` tool on the MCP surface, a deployment that has one
+CUBI account cannot land a connector write at all — the proposal stays pending forever unless a
+*second* account (or the platform's own review surface) decides it. Solo operators therefore see a
+behaviour change on exactly the 37 write-class ids, and reads are unaffected; that is the price of a
+gate that a model cannot approve, and it is why the three composition legs that used to assert an
+immediate write were rewritten to the propose/decide/redeem flow instead of the gate being loosened.
 9. **A service `ValueError` inside the report API cannot be serialised.** `ReportApplicationService.error_dto`
    maps an unexpected `ValueError` to `persistence_error("REPORT_INTERNAL_ERROR", "")`, and `APIError.validate()`
    rejects the empty message with `INVALID_API_ERROR_MESSAGE`, so the refusal escapes `ReportAPI` as an
