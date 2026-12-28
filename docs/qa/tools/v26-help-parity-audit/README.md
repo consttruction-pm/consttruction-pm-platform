@@ -248,7 +248,7 @@ Three traps this unit measured rather than assumed:
   reason, because both locales end their labels with the same `…`. Script is compared by codepoint
   (`[\u0600-\u06FF\uFB8D\uFEFC\uFEFF]`), not by "is it printable ASCII".
 
-## KB-06: seventeen comfortable absences, a basis rule that reaches 136 rows, and three host traps
+## KB-06: seventeen comfortable absences, a basis rule that reaches 136 rows, and four traps
 
 `MENU_ABSENT_BY_PRODUCT_DECISION` is the least demanding status in the register: a product decision, a commit,
 nothing owed. K068-K084 carried it from one sentence written inside `build-key-matrix.mjs`, and
@@ -285,7 +285,7 @@ rules as legs, `line5-closure-census.mjs` pins the Enterprise id set and the 11/
 mutants (promote an Enterprise row to VERIFIED, give a `NOT_MODELLED` row a chord, splice a row out of the
 adjudication) confirm the pins refuse them: CONTROL PASS 14 of 14.
 
-Three traps this unit measured rather than assumed:
+Four traps this unit measured rather than assumed:
 
 * **A child must not inherit the control switch.** The `--check` leg of `key-enterprise-controls.mjs` spawned the
   auditor with the parent's environment, so it entered `plant()` again instead of checking - the run never ended
@@ -305,14 +305,29 @@ Three traps this unit measured rather than assumed:
   not the rows relabelled to fit the rule - the same instruction that kept the collision rows' `BLOCKED` verdicts
   untouched in KB-05.
 
-Seven carried cells are still owed: K013, K037, K046, K051, K089 twice (evidence and evidence_basis) and K101
-print `OVERRIDE PREMISE_MOVED`, meaning the `prior_hash` in `key-matrix-overrides.tsv` no longer matches what the
-tree derives at that field, so the carry is stale even though it is still applied. `key-matrix-drift-provenance.mjs`
-re-derives them with `--emit` on the landed tree; the register is never hand-edited, and the rebuild goes to
-`KEY_MATRIX_OUT_DIR` with only the two `docs/qa` deliverables copied back - a third file it writes under
-`docs/workspace/evidence/**` belongs to the ledger unit and is compared, not rewritten. One more fact worth
-pinning here: two separate runs of the current builder produced identical bytes for both deliverables, so the
-composed register is reproducible and not a hand-tuned artifact.
+* **A carried cell can hide a generator defect.** With the carries switched off
+  (`KEY_MATRIX_NO_OVERRIDES=1`) the same guard that had gone quiet on the published file refused two rows:
+  `K090` and `K091` led a `PROBED` leg with no head at all, and their carried text from 2026-12-09 was the only
+  place the head appeared. `tests/test_key_matrix_check.py::test_the_committed_carry_file_matches_the_committed_register`
+  then failed for the same reason in the other direction - the register now restores an artifact into the evidence
+  column that the 2026-12-09 carry does not name. Both are instrument bugs, not label problems: the three
+  `summarize-v26` dispositions now say `on e79f1f220` themselves, and the carry file is re-derived rather than
+  patched cell by cell.
+
+Re-deriving the carry file is what closed the unit: `key-matrix-drift-provenance.mjs --emit` against the composed
+register turned 64 drifted cells into 43 carries plus 21 refreshes (K089, K090 and K091 stopped being carried
+prose because the generator's disposition now postdates the artefact and states the same facts with the head
+named), so `overrides: 43 cells across 12 rows (applied 43, already matching 0, premise moved 0)`, and a second
+`--emit` on the same tree emitted the identical file - the fixed point the register has to sit on. `--verify`
+prints `PROVENANCE REACHABLE 3 named commits`, and the fifteen cells that used to name KB-05's branch commit
+`8f8e0f22b` - unreachable on main since its squash, the exact disease KB-04b was written to detect - are gone.
+What a squash still costs is named rather than hidden: 35 of the 43 carries now attribute to this branch's
+register commit, which the merge rewrites, so one `--emit` on main (KB-06f) is what keeps every cell nameable by a
+reader. The register is never hand-edited, and a rebuild goes to `KEY_MATRIX_OUT_DIR` with only the two `docs/qa`
+deliverables copied back - the third file it writes lives under `docs/workspace/evidence/**` and belongs to the
+ledger unit, so it is compared and never rewritten from here. Two separate regenerations of the rebased tree
+produced identical bytes for both deliverables, so the composed register is a derivation and not a hand-tuned
+artifact.
 
 ## Known instrument limits (recorded, not hidden)
 
