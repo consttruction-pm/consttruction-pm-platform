@@ -102,3 +102,41 @@ working §2.1 date-led rows: 272
 origin/main §2.1 date-led rows: 272
 this row present in working, absent on base: True / True
 === REBASE-8 batch done 2026-12-28T06:20:22+03:30 ===
+=== S6 the ninth rebase onto af6b05089 (#2783, line 2 ACT-015) and what it moved, 2026-12-28T06:26:45+03:30 ===
+eighth head ffd6cabc8 on base 7634bb083 | ninth head 9d2648d22 on base af6b05089 | origin/main af6b05089
+this branch moves 67 path(s) on the eighth base and 67 on the ninth; symmetric difference none
+of the 67 paths in both, 1 carry a different blob after the rebase: ['docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md']
+main moved 67 path(s) between the two bases; 1 of them are paths this branch also moves: ['docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md']
+rebase conflicts: none - `git rebase origin/main` replayed 15 commits and reported "Successfully rebased"; the reflog subject reads rebase (finish): returning to refs/heads/line3/pub001d-scheme-elements
+register: base 3497 -> 3497 lines (main +0), branch head sat at 3763 -> 3763; this unit's row now at line 3156
+matrix: base 821 -> 822 lines (main +1), branch head sat at 822 -> 823; this unit's row now at line 141
+tree of the eighth head cb72f5a94357 | ninth head 88f1dc38ee60 (they differ by main's own 66 paths, listed above)
+S6 note: the legs above that do not read a document - A1, A2, A3, B, B2, B3, F, H, L, C, the fence and the tail-pin sweep - ran on 009d44e12, and every blob they read is byte-identical on 9d2648d22 (ffd6cabc8, the commit the comparison measured, adds only this log file to that tree, and the rebase changed exactly one of the 67 paths: the acceptance matrix), so they are carried rather than re-run. The legs that read this register or the acceptance matrix - D, D8, E, M, G, N, I, I2, R8 and P2 - are re-measured in block G8 on the settled text, because #2783 rewrote the matrix requirement row, inserted a section 2.1 row, re-pinned register-run-claims.json and added nine lines to the boot-contract test this row rides.
+=== S6 done 2026-12-28T06:26:51+03:30 ===
+=== G8 doc gates, quartet, fence, coverage check and the doc-reading node audits on the settled text, 2026-12-28T06:46:57+03:30 ===
+head 9d2648d22 dirty (this batch reads the working tree that becomes the next commit) | origin/main f8b044d77
+the base this branch was rebased onto: af6b05089 | the eighth-head batch ran on 9d2648d22
+load 76% avail 1.91 GB
+docgate_exit=0 (pytest invoked directly, exit from pytest) | 45 passed in 434.45s (0:07:14)
+quartet_exit=0 | 45 passed in 44.84s
+fence_exit=0 | 12 passed in 245.48s (0:04:05)
+cov_exit=0 | 5 passed in 28.58s
+keymatrix_exit=1 | 1 failed, 23 passed in 161.78s (0:02:41) | red leg: FAILED tests/test_key_matrix_check.py::test_the_provenance_tool_verifies_the_committed_carry_file
+rowcount rc=0 | working §2.1 date-led rows: 273 | origin/main §2.1 date-led rows: 272 | this row present in working, absent on base: True / True | rows only in the working copy: 1 -> ['| 2026-12-27 | PUB-001d (matrix line 129) - the Web Site Dis'] | register headings: 68, distinct 68, duplicated 0, max D-738
+census_exit=0 | census keyboard=136 ({"VERIFIED":91,"BLOCKED":21,"DOCUMENTED DIVERGENCE":24}) context=193 ({"VERIFIED":180,"BLOCKED":9,"DOCUMENTED DIVERGENCE":4}) search=52 ({"VERIFIED":44,"DOCUMENTED DIVERGENCE":8}) | census toolbar=139 ({"MATCH":84,"ENTERPRISE_SCOPE":6,"PARTIAL":28,"GAP":15,"DOCUMENTED_DIVERGENCE":5,"P6_DESKTOP_ONLY":1}) register=141 rows, line-5 verified=51 partial=1 zero-scenario=0 | GREEN: line 5's four ledgers and its witness rows are in the closed 
+census_control_exit=0 | sagree | CONTROL visual_row_loses_a_cell caught=true findings=2 first=register workspace-visual-acceptance-v26: counters 5/0 disagree with  | CONTROL row_falls_back_to_a_zero_scenario_booking caught=true findings=3 first=register activity-details-behavior-v26: counters 0/ | CONTROL closed_row_reopens_on_the_old_red caught=true findings=3 first=register exchange-v26: status PARTIAL, expected VERIFIED | CONTROL PASS: all 9 planted falsifications were refused
+runclaims_exit=0 | register 141 rows, 155 citations, 135 distinct runs, 24 rows cite no run, 0 cited runs absent from the map | 14 claims, 0 rows refusing | evidence 24 non-CI rows, 0 relocate, 3 resolve as written, 0 cite a directory, 21 phrase-only against a baseline of 21, 0 unresolvable, 0 ambiguous
+srccov_exit=0 | files 38 carriers 70 cites 153 anchored 96 unanchored 57 | baseline pinned 57 today 57 grown 0 shrunk 0 | GREEN: every anchored src citation resolves, and the unanchored class is exactly the pinned set
+rdn_exit=0 | register 68 row headings, 68 distinct, max D-738, 0 duplicated, 0 malformed, dividers at 3785 | NOT RE-MEASURED: decision-row-lost-from-base | 4 claims, 0 refusing
+rdn_control_exit=0 | decision-number-duplicate: bites (no two rows may book the same `### D-<n>` number) | decision-heading-malformed: bites (a `### D` row heading must read `### D-<digits> ` plus a title) | decision-row-lost-from-base: bites (every row the base ref carries must still be present here) | rules-divider-shape: bites (one `---` divider above the rules heading, with a blank line kept above it) | control 4 plants, 0 not biting; the unmutated copy refuses 0 ways
+preflight_exit=0 | eb\src attributes painted through .dataset assignments: 216 attr names: 33/33 resolved attr=value pairs: 27/27 resolved command ids: 1/1 resolved api routes: 3/3 resolved PREFLIGHT GREEN: every asserted hook, command id and route resolves in the merged sources
+hook_control_exit=0 | HOOK-CONTROL ok
+verify_exit=1 | PROVENANCE_DRIFT docs/qa/tools/v26-help-parity-audit/key-matrix-overrides.tsv line 2 is not what the history implies (tracked 66 lines vs derived 66): "ENG-KEY-K013\tcubi_impl\tmenu \"workspace\" open
+G8 note: every exit above comes from the process named, not from a pipe. The text this batch reads is the restated register row, matrix row and witness.md, and the only digits that move after it are the ones zfix.py settles to its own fixed point (the diffstat) and the timings booked from this block, which no gate reads.
+=== G8 done 2026-12-28T07:03:42+03:30 ===
+=== D8 the census in a checkout pinned to the base this branch lands onto, 2026-12-28T07:03:43+03:30 ===
+control checkout HEAD f8b044d77 | worktree origin/main f8b044d77 | branch head 9d2648d22 | shallow false
+branch head 9d2648d22 an ancestor of the control commit? no
+control_census_exit=0 | census keyboard=136 ({"VERIFIED":91,"BLOCKED":21,"DOCUMENTED DIVERGENCE":24}) context=193 ({"VERIFIED":180,"BLOCKED":9,"DOCUMENTED DIVERGENCE":4}) search=52 ({"VERIFIED":44,"DOCUMENTED DIVERGENCE":8}) | census toolbar=139 ({"MATCH":84,"ENTERPRISE_SCOPE":6,"PARTIAL":28,"GAP":15,"DOCUMENTED_DIVERGENCE":5,"P6_DESKTOP_ONLY":1}) register=141 rows, line-5 verified=51 partial=1 zero-scenario=0 | GREEN: line 5's four ledgers and its witness rows are in the closed 
+head_census_exit=0 | census keyboard=136 ({"VERIFIED":91,"BLOCKED":21,"DOCUMENTED DIVERGENCE":24}) context=193 ({"VERIFIED":180,"BLOCKED":9,"DOCUMENTED DIVERGENCE":4}) search=52 ({"VERIFIED":44,"DOCUMENTED DIVERGENCE":8}) | census toolbar=139 ({"MATCH":84,"ENTERPRISE_SCOPE":6,"PARTIAL":28,"GAP":15,"DOCUMENTED_DIVERGENCE":5,"P6_DESKTOP_ONLY":1}) register=141 rows, line-5 verified=51 partial=1 zero-scenario=0 | GREEN: line 5's four ledgers and its witness rows are in the closed 
+D8 note: the control checkout is main at the base this branch lands onto and carries none of this branch, so a keyboard split that matches between the two lines is the base moving, not this unit; the register and matrix the two runs read differ by this unit's rows, which is why the register= tallies are compared separately.

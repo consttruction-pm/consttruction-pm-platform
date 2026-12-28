@@ -3271,71 +3271,93 @@ against, in a file this unit otherwise does not touch, and the same cure: the ch
 over an IPC channel, the parent waits for that message under `HANDLE_BUDGET_MS = 15_000`, an early exit answers
 `HOLDER_EXITED_BEFORE_OPEN`, running out answers `HOLDER_HANDLE_TIMEOUT`, and the elapsed wait prints as
 `handleWaitMs` (571 and 723 on the two rounds that followed the repair, and 1 102 on the sixth rebase head). The leg was
-re-measured on the fifth head at 1 031, on the sixth at 1 102 and on the seventh at 594, all inside the named 15 s
+re-measured on the fifth head at 1 031, on the sixth at 1 102, on the seventh at 594 and on the eighth at 862,
+which is the figure block A2 prints beside the 61/61 as `handleWaitMs=862 budgetMs=15000` — all of them inside
+the named 15 s
 budget. `apps/web/package.json` invokes each e2e
 file as its own `node --test` process, which is why CI's `web` leg never met the leg red: the failing shape was
 this batch's five files in one command, and the passing shape before the repair was that same race won by chance.
 
-**Gates on this tree.** Every figure in this section is the seventh rebase head `47fda0b6e`
-(base `origin/main` `a405608dd`) and comes from `logs/gates-rebase7.log` unless an earlier head is named
-inside the sentence; `logs/gates-rebase5.log` holds the sixth head's batch and is quoted only where a figure
-is traced across heads rather than re-measured.
+**Gates on this tree.** The batch in `logs/gates-rebase8.log` ran on the eighth rebase head `009d44e12`
+(base `origin/main` `7634bb083`), and block S6 measures the ninth rebase that followed it: main took
+**#2783** while that batch was running, so the branch went a ninth time onto `af6b05089` as `9d2648d22`, with
+no conflict across the 15 replayed commits, and the two heads move the same 67 paths with exactly one blob
+differing between them — the acceptance matrix, which #2783 rewrote as well. A figure below that reads this
+register or that matrix comes from block G8 or D8, re-run on this text as it lands; a figure that reads no
+document is carried from the leg named, because S6 shows the blobs those legs imported are identical on both
+heads. `logs/gates-rebase7.log` holds the seventh head's batch and `logs/gates-rebase5.log` the sixth's, and
+either is quoted only where a figure is traced across heads rather than re-measured.
 `node --test apps/web/e2e/harness-selectors.test.mjs` 71 tests / 71 pass / 0 fail
 — the count D-734 booked, because this unit widened two of those legs rather than adding a third: the
 collapse-read census inside them moves 8 → 13 and the fake host grows the Display Properties panel.
 `node --check` clean on the harness, the guard, the repaired teardown leg and the pre-flight; `npx tsx --test
 src/workspace-project-website.test.ts src/project-website-api.test.ts`, run from `apps/web/` where those two files
 live, 64 tests / 64 pass; the five e2e
-node suites besides `harness-selectors` 61 tests / 61 pass on the rebased head, twice — once in one command, which is
-the shape that caught the fault, and once one process per file as `apps/web/package.json` chains them
-(18 + 12 + 3 + 14 + 14). That figure is the repaired one, since the same batch measured 60/61 before the handle-wait leg
+node suites besides `harness-selectors` 61 tests / 61 pass on the eighth head, twice — once in one command, which is
+the shape that caught the fault, block A2, and once one process per file as `apps/web/package.json` chains them
+(18 + 12 + 3 + 14 + 14), block A3. That figure is the repaired one, since the same batch measured 60/61 before the handle-wait leg
 above was fixed, and the pre-rebase 61/61 is now read as that race won rather than as evidence. The batch
 still runs sequentially because `witness-teardown.test.mjs`
 sweeps the two profile families in `%TEMP%`, and a second copy of itself in flight makes it report a
 name it cannot classify, which is an instrument collision and not a product red; the same file is green
-on `origin/main` on this host. The eight project-website pytest suites give 146 passed in 23.03 s on this head
-itself, block F, so the blobs they import are the blobs that land; 43 of them
+on `origin/main` on this host. The eight project-website pytest suites give 146 passed in 27.73 s on the eighth
+head, block F, so the blobs they import are the blobs that land; 43 of them
 new in `tests/test_pub001d_scheme_elements.py`. `preflight-witness-hooks.mjs` on this harness:
-GREEN at 33/33 names, 27/27 pairs, 1/1 commands, 3/3 routes, `HOOK_CONTROL=1` ok.
+GREEN at 33/33 names, 27/27 pairs, 1/1 commands, 3/3 routes, `HOOK_CONTROL=1` ok, and the same tool on
+`dictionary-codes-v26` reads 17/17 names, 8/8 pairs, 0/0 commands, 3/3 routes in the same block C.
 `line5-closure-census.mjs` GREEN at `register=141 rows, line-5 verified=51 partial=1 zero-scenario=0` with
 `LINE5_CENSUS_CONTROL=1` printing `CONTROL PASS: all 9 planted falsifications were refused`; the full
-census line and that control line are in `logs/gates-rebase7.log` blocks D and G4, and the keyboard ledger the
+census line and that control line are in `logs/gates-rebase8.log` block D, and the keyboard ledger the
 census reads is 136 rows at 91 VERIFIED / 21 BLOCKED / 24 DOCUMENTED DIVERGENCE on this head against
-98/10/28 on the sixth, which block D3 shows is the base's own re-stage rather than this unit's doing.
-`register-run-claims.mjs --check` reads 141 rows / 154 citations / 134 distinct runs / 14 claims /
-0 rows refusing / 0 unresolvable, and 25 non-CI evidence rows with phrase-only 22 against its pinned baseline
-of 22, in block E before this restatement and blocks E2 and G4 after it; `src-citation-coverage.mjs` GREEN at
-153 cites / 96 anchored / 57 unanchored, pinned set unmoved, 0 broken;
-`tests/test_pwrc20_legend_trace.py` 9 passed in 13.81 s; `tests/test_register_decision_numbers.py`,
-which arrives with #2876 and is this row's own uniqueness gate, 8 passed in 5.50 s; the doc gates this row
-rides on — evidence citations, src citation coverage, Help quote pairing, matrix row shape, register run
-claims — 45 passed in 81.22 s on this head, and the leg re-passed on the settled text gives 45 passed in
-102.52 s with `docgate_exit=0` (block G4, which reads this paragraph as it lands, with only three kinds of
-digit still to settle after it: the diffstat `zfix.py` iterates to its own fixed point, the positional
-cites `posfix.py` re-pins against `grep -n`, and the two timings booked from this block — none of which any
-of these gates reads. Blocks G2 and G3 ran the same batch on earlier drafts, G2 before two prose corrections
-the log names and G3 before this clause, and their own numbers stay in the log rather than being quoted
-here); the same five files on the sixth head measured 45 passed in 427.14 s, 45
+98/10/28 on the sixth, which block D8 shows is the base's own re-stage rather than this unit's doing.
+`register-run-claims.mjs --check` reads 141 rows / 155 citations / 135 distinct runs / 14 claims /
+0 rows refusing / 0 unresolvable, and 24 non-CI evidence rows with phrase-only 21 against the baseline of 21
+(block G8; block E on the eighth head read 154 / 134 / 14 / 0 / 0 with 25 non-CI rows and phrase-only 22 against
+a baseline of 22, and that one each way is #2783's own re-pin of the suite register and of
+`register-run-claims.json`, not anything this row wrote); `src-citation-coverage.mjs` GREEN at
+153 cites / 96 anchored / 57 unanchored, pinned set unmoved, 0 broken, identical in blocks E and G8;
+`tests/test_pwrc20_legend_trace.py` 9 passed in 20.32 s, block H; `tests/test_register_decision_numbers.py`,
+which arrives with #2876 and is this row's own uniqueness gate, 8 passed in 11.80 s, block L; the doc gates this
+row rides on — evidence citations, src citation coverage, Help quote pairing, matrix row shape, register run
+claims — 45 passed in 488.66 s at `docgate_exit=0` on the eighth head (block G, whose ram line the log prints
+beside it), and that leg re-passed on this settled text at `docgate_exit=0` in block G8, whose own timing is
+booked from that block rather than carried from the seventh head's block G4, which measured 45 passed in
+102.52 s on that draft
+(block G8 reads this paragraph as it lands, with only three kinds of digit still to settle after it:
+the diffstat `zfix.py` iterates to its own fixed point, the positional cites `posfix.py` re-pins against
+`grep -n`, and the two timings booked from this block — none of which any of these gates reads. Block G2 of
+`logs/gates-rebase7.log` ran the same batch on an earlier draft of that paragraph and its own numbers stay in
+that log rather than being quoted here); the same
+five files on the sixth head measured 45 passed in 427.14 s, 45
 again in 577.62 s behind a busy host and 45 in 240.92 s on their settled text, every one at exit 0, so the
 tally is the measurement and the spread is the host; the census/boot/report-contract/key-matrix quartet
-splits: the census, boot and report-contract files are 45 passed in 7.79 s, and
-`tests/test_key_matrix_check.py` run alone is 1 failed, 23 passed in 74.85 s, the red assertion named in the
+splits: the census, boot and report-contract files are 45 passed in 6.75 s on block I, and because #2783 adds
+nine lines to the boot-contract file this row rides, block G8 runs that trio again on this text;
+`tests/test_key_matrix_check.py` run alone is 1 failed, 23 passed in 97.71 s, the red assertion named in the
 log as `test_the_provenance_tool_verifies_the_committed_carry_file` at `tests/test_key_matrix_check.py:475`.
+The fence this base adds scores this unit's own instruments: `tests/test_line_regime_needles_v26.py` alone
+gives 12 passed in 157.70 s, and `lf-needle-audit.py` reads 1046 files for one finding —
+`tests/test_project_website_reports_v26.py:880`, which main's exceptions file already carries for #2855's line
+and which this branch touches only to move that file's applied-step tail from 73 to 74.
 The one red is not this unit's and the log proves it on the base rather than arguing it:
 `key-matrix-drift-provenance.mjs --verify` exits 1 with the identical `PROVENANCE_DRIFT ...
 key-matrix-overrides.tsv line 2 ... (tracked 66 lines vs derived 66)` for ENG-KEY-K013 in a checkout pinned
-to `a405608dd` with none of this branch in it -- block R7b re-runs that control with the ancestry checked in
-the direction that matters (`merge-base --is-ancestor 47fda0b6e HEAD` is false, the merge-base is
-`a405608dd`), with `normalize_scheme_elements`, `project-website-scheme-elements` and `ELEMENT_FIELDS` absent
+to `7634bb083` with none of this branch in it -- block R8 re-runs that control with the ancestry checked in
+the direction that matters (`merge-base --is-ancestor 009d44e12 HEAD` is false, the merge-base is
+`7634bb083`), with `normalize_scheme_elements`, `project-website-scheme-elements` and `ELEMENT_FIELDS` absent
 from that tree, each `git grep -c` answering rc=1, and with the exit taken from `node` itself; the two control
 lines before it each got one part of that wrong, and the log says so -- `main_control_exit=0` in block I2 is
 the exit of the `tail` that ends its subshell, not the tool's, and block R7 asked the ancestry the wrong way
-round and read `git grep`'s exit off `head`. What the tool names has changed shape as well: on the sixth head
+round and read `git grep`'s exit off `head`. Block R8 then prints both sides of the claim rather than one:
+`control_verify_exit=1`, `head_verify_exit=1`, and `drift identical on control and head: True` over the whole
+output the tool wrote on each side. What the tool names has changed shape as well: on the sixth head
 it implicated one commit, and on this base it prints `carried prose comes from 4 commits` -- `b45b2a3a5`,
 `e053b6c70`, `322631bf6` (#2850) and `a405608dd` (#2878) -- over 64 drifted cells across 15 rows, all 64
 carried and none refreshed. That row sits at line 2 here where it read line 64 there, and the carry file did
-not reorder to cause it: it is 65 lines on both bases, ENG-KEY-K013 at 2-7 and ENG-KEY-K134 at 64-65 on each,
-so what moved is what history now implies for those rows. #2850, the commit booked on the sixth head, moved 44
+not reorder to cause it: it is 65 content lines on both bases, ENG-KEY-K013 at 2-7 and ENG-KEY-K134 at 64-65 on
+each, and the `(tracked 66 lines vs derived 66)` the tool prints counts the empty entry after the file's final
+CRLF, so the two figures are the same measurement read two ways. What moved is what history now implies for
+those rows. #2850, the commit booked on the sixth head, moved 44
 lines of `docs/qa/CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.md` and the same 44 of the `.tsv` and re-emitted
 neither the carry file beside them nor a note that it needed re-emitting; #2878 re-emitted 54 of that carry
 file's 65 lines and 95 of the keyboard matrix and left the class standing one row over; CI cannot
@@ -3348,7 +3370,7 @@ web, PostgreSQL-integration and typecheck legs green and all three python lanes 
 `tests/test_migrations_summary_register.py`, `tests/test_migrations_summary_baseline_register.py` and
 `tests/test_migrations_identity_account_columns.py` carried version `74` without this step's name, so a fresh
 deployment reached one step further than the names could say. Naming `project-website-scheme-elements` in each tail
-(`356f3139f`) gives 21 passed, 3 skipped in 7.86 s for the trio on the seventh head, and the raw excerpt ships as
+(`356f3139f`) gives 21 passed, 3 skipped in 9.50 s for the trio on the eighth head, block B3, and the raw excerpt ships as
 `logs/ci-52067609577-python-legs.txt`. Main took **#2873** (its own row `D-736`) while this unit
 sat open, so the branch was rebased a second time onto `50d8bfb45`; the one conflict was the two new headings
 meeting at `D-734`'s tail, and both entries are kept, in numeric order. Main then took **#2874** (an identity cap
@@ -3358,18 +3380,26 @@ this entry sits at. Main then took **#2850** (ADM-004p, 52 paths, its `D-731` ro
 lines above this heading), **#2876** (HS-031: `D-737`, `register-decision-numbers.mjs`,
 `tests/test_register_decision_numbers.py` and a fourth shared rule that a decision number is booked once)
 and **#2877** (31 lines, one file, `D-737`'s own Landing paragraph), so the branch went a fourth time onto
-`322631bf6`, a fifth onto `396046e31`, a sixth onto `81a830f90` and a seventh onto `a405608dd`, and no rebase
-met a conflict. The two PRs main took between the sixth base and this one are measured rather than assumed:
-**#2878** (`a405608dd`, line5 KB-04, 24 paths, 54 of the 65 lines of `key-matrix-overrides.tsv`) and **#2879**
-(`7604a362d`, the identity KPI denominator, 6 paths), and neither touches this register or the acceptance
-matrix, which is why the seventh rebase was clean and why the positional cites here move only with this row's
-own prose. **#2875** edits the body of `D-736` rather than a boundary, **#2850** files its row far above this
-one and **#2876** and **#2877** work below `D-736`, so what moved was the numbers a reader cites rather than
-the merge. The heading census on the seventh head is 67 `### D-` entries with 0 duplicates — `D-734` at
-`:3073`, this row at `:3156`, `D-736` at `:3422`, `D-737` at `:3547` — and that census is the
-instrument reading the file rather than a hand count: `register-decision-numbers.mjs --check` answers 67 row
-headings, 67 distinct, max D-737, 0 duplicated, 0 malformed, 4 claims and 0 refusing, and `--control` makes
-all four plants bite. The same tool prints `NOT RE-MEASURED: decision-row-lost-from-base` under `--check`
+`322631bf6`, a fifth onto `396046e31`, a sixth onto `81a830f90` and a seventh onto `a405608dd`; none of those
+four met a conflict. The four PRs main took between the sixth base and this one are measured rather than
+assumed: **#2878** (`a405608dd`, line5 KB-04, 24 paths, 54 of the 65 lines of `key-matrix-overrides.tsv`),
+**#2879** (`7604a362d`, the identity KPI denominator, 6 paths), **#2880** (`7634bb083`, HS-032's line-regime
+fence: 5 paths, +790/−0, of which 88 are this register, whose `D-738` heading sits at `:3398` there) and
+**#2783** (`af6b05089`, line 2 ACT-015, 67 paths, +20,627/−18). **#2878** and **#2879** touch neither this
+register nor the acceptance matrix, which is why the seventh rebase was clean. **#2880** appends its row below
+this one and ships the fence and its exceptions file; **#2783** does not touch this register at all but moves
+the matrix by one line net — a rewrite of requirement line 56 in place plus a section 2.1 row filed below this
+unit's, leaving this row at matrix line 141 — which is why block S6 finds exactly one of this branch's 67 paths
+carrying a different blob after the ninth rebase, and why the row counts, tallies and citations that read those
+two files are booked from block G8 rather than from block P2 or block E. **#2875** edits the body of `D-736`
+rather than a boundary, **#2850** files its row far above this one and **#2876** and **#2877** work below
+`D-736`, so what moved was the numbers a reader cites rather than the merge. The heading census on this head is
+68 `### D-` entries with 0 duplicates — `D-734` at `:3073`, this row at `:3156`, `D-736` at `:3422`, `D-737` at
+`:3547`, `D-738` at `:3664` — and that census is the instrument reading the file rather than a hand count:
+`register-decision-numbers.mjs --check` answers 68 row headings, 68 distinct, max D-738, 0 duplicated,
+0 malformed, 4 claims and 0 refusing, and `--control` makes all four plants bite. Block M measured that on the
+eighth head, whose register blob block S6 proves byte-identical to this one; block G8 reads the file again once
+this prose settles. The same tool prints `NOT RE-MEASURED: decision-row-lost-from-base` under `--check`
 on this head, because the worktree has no readable `--base` ref for a row a merge ate, and the pack
 records that as an environment fact rather than a passed claim. Two positional citations did drift and
 both are named rather than laundered.
@@ -3378,15 +3408,20 @@ moved that sentence to `:3152-3153`, so 2953 now reads inside `D-733` and the ci
 rather than repaired there, because that row is line 4's and nothing polices a bare register-line
 cite: `tests/test_register_evidence_citations.py` passes on this tree with the miss in it. This row's
 own cite of the same sentence is re-pinned above rather than copied here, because that prose is this unit's.
-Every leg above ran on `47fda0b6e` itself, so no cross-head blob-identity argument is needed for this head:
-the fifth head's `git diff --name-only 56587f7a4 d5d20c6af` returning one file carried the sixth head only,
-and the seventh removes the need for it. The legs that read this file or the matrix — the census and its
-control, the pre-flight, the run claims, the citation coverage, the decision-number tool and the doc gates —
-are booked in `logs/gates-rebase7.log`, whose blocks D, E, E2 and G4 carry the audit output before and after
-the prose settled (the settled re-pass gives 45 passed in 102.52 s with `docgate_exit=0`, the
-coverage-matrix check 5 passed in 12.47 s there and 5 passed in 8.57 s on its own leg before it, block N).
-A tail-pin sweep on this head finds no assertion left behind by step 74: the one file a name-based grep flags
-pins step 73 by position rather than the tail — the sweep is re-run with `--exclude-dir=__pycache__` because the
+Every leg above ran on a head of this branch rather than being carried from an earlier one, and block S6 says
+which head: blocks A through M measure `009d44e12` on base `7634bb083`, and the legs among them that read no
+document carry to `9d2648d22` because every blob they import is byte-identical between those two trees; the
+fifth head's `git diff --name-only 56587f7a4 d5d20c6af` returning one file is the same argument on the older
+pair. The legs that read this file or the matrix — the census and its control, the run claims, the citation
+coverage, the decision-number tool, the coverage-matrix check, the key-matrix red leg, the quartet and the doc
+gates — are re-measured in block G8 on this settled text, with the census run again in a checkout pinned to the
+base in block D8 (block N measured the coverage-matrix check alone on the eighth head at 5 passed in 17.28 s).
+A tail-pin sweep on this head finds no assertion left behind by step 74: block K reads `len(PRODUCTION_STEPS)
+== 74` pinned at `tests/test_ai_action_decision_tools.py:823` and
+`tests/test_migrations_report_organizations.py:62`, the chain tail itself as `74 project-website-scheme-elements
+steps 74`, and of the 31 test files this branch touches — one new, 30 modified — 21 are
+`tests/test_migrations_*.py`, whose applied-step lists step 74 moves. The one file a name-based grep flags pins
+step 73 by position rather than the tail — the sweep is re-run with `--exclude-dir=__pycache__` because the
 first grep returned that file's own `.pyc` beside it — since `_STEP_VERSION = 73` at
 `tests/integration/test_postgres_mcp_project_selection_live.py:45` is used as
 `[_STEP_VERSION - 1] == _STEP_NAME` at `:166`, which is why its Postgres leg stayed green on the pushed
