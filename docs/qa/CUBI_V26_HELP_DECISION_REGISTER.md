@@ -3354,10 +3354,10 @@ headings, 64 distinct, max `D-736`. `git grep D-737` over `origin/main` returns 
 diffs of the six most recently updated open PRs - #2875 (this line's booking), #2874, #2872, #2862,
 #2850, #2783 - `D-737` appears **0** times. #2872 adds one heading, `### D-735`, the number line 3
 wrote down for PUB-001d in its `D-734` row and which this line has never claimed; #2850 adds one
-heading, `### D-731`, which main does not carry - the recent headings on `b2b8b11b6c` are D-726,
-D-728, D-729, D-730, D-733, D-732, D-734, D-736, so D-731, D-735 and D-737 are each free and each
-claimed by exactly one line. `D-737` is therefore free in the file and free in the queue, and the
-gate this row ships is the first instrument that can say so without asking four lines to agree.
+heading, `### D-731`, which `b2b8b11b6c` does not carry - the recent headings on `b2b8b11b6c` are
+D-726, D-728, D-729, D-730, D-733, D-732, D-734, D-736, so D-731, D-735 and D-737 are each free and
+each claimed by exactly one line. `D-737` is therefore free in the file and free in the queue, and
+the gate this row ships is the first instrument that can say so without asking four lines to agree.
 
 **What this unit does not claim.** CI judges one checkout, so two open PRs that both book `D-737`
 are still invisible to each other until one lands - the booking-time census stays each line's duty,
@@ -3367,6 +3367,33 @@ giving the register-reading legs full history stays booked (row 101f's queue ite
 0`). The seven other test files that read sources without normalising line endings, the `### D-`
 prose-citation sweep outside the register, and the two directory-only e2e reds are all still open.
 Nothing outside `docs/qa/` and `tests/` moved.
+
+**Landing.** Squash-merged into `main` as **396046e314a8** (PR **#2876**, head `f72300311305`,
+single parent **322631bf67**), proved by `land-proof-2876.py` at **77 PASS / 0 FAIL**: `3 files
+changed, 456 insertions(+)` - this row 93 lines, the gate 205, the legs 158 - blob identity
+`d006f54787` for `register-decision-numbers.mjs` and `58cd1326f4` for
+`test_register_decision_numbers.py`, and six rows that are not this line's byte-identical
+pre-merge-main..landing (`D-733` 10,904 bytes, `D-730` 12,840, `D-732` 4,952, `D-734` 7,611,
+`D-736` 10,249, `D-731` 21,306). The register's own identity is not a raw blob compare here, and
+saying so is the point: #2850 booked `### D-731` on main while this PR sat in CI, so the landed
+blob `b1c45ec260` is checked against git's own merge of the two heads (merge tree `f52c25e885`,
+path for path) while this row's 89 lines stay byte-identical branch-head..landing.
+
+**The collision the gate met on its first live hour, and the externals.** #2850 landed at
+22:57:09Z, six minutes before this row's squash at 23:03:29Z, and the booking above was written
+while it was still an open PR - the class this row exists for came back inside the hour. The gate
+answered it rather than being told: re-run against the landed register with a readable base it
+prints `register 66 row headings, 66 distinct, max D-737, 0 duplicated, 0 malformed` plus `base
+322631bf6768: 65 headings, 0 lost here`, exit 0 - the fourth claim measured instead of declared,
+which is what `fetch-depth: 0` would hand every runner - and the eight legs pass on the landed tree
+in **7.75 s**. Tracked legs on the pinned head: `test (3.11)`, `test (3.12)`, `test (3.13)` and
+four `typecheck (apps/...)` all SUCCESS, `mergeable MERGEABLE` with `mergeStateStatus UNSTABLE`.
+Externals apart, as they must be: `Vercel - cubi-web-preview` is green on this landing (`Deployment
+has completed`) where D-736's had it rate-limited, while `Vercel - consttruction-pm-platform-web`
+and `Vercel - consttruction-pm-platform-public` still read `Deployment failed.` with no console
+URL. `required_status_checks` still answers 404 `Branch not protected`, so no required gate was
+skipped, and clearing that pair is a billing action on the platform owner's account, which this
+line does not hold.
 
 ---
 
