@@ -168,11 +168,22 @@ class SQLiteGatewayAuditSink(GatewayAuditSink):
     ) -> tuple[dict[str, Any], ...]:
         """Read the recorded events back for one exact scope, oldest first.
 
+        ``rowid`` breaks a timestamp tie because it is the one column that records what actually
+        happened: the table is append-only (the ``_no_update`` and ``_no_delete`` triggers refuse
+        either), so rowid order *is* insertion order, and two events written inside one clock tick come
+        back in the order they were written. ``audit_id`` cannot promise that -- it carries a
+        :func:`uuid.uuid4` hex, so a tie used to be resolved by luck. The tie is not rare: the clock
+        behind :meth:`record` is coarse enough on Windows that a journal's
+        ``invocation_started``/``invocation_succeeded``/``invocation_replayed`` trio can share one
+        ``happened_at``, and a caller reading its own write back then saw the replay first.
+
         The signature and the null-safe scope match
         :meth:`construction_pm.ai_gateway_persistence.PostgresAIGatewayStore.read_audit`,
         so a deployment that moves between the two backends asks the same question
         and gets the same rows. ``organization_id=None`` therefore means "an event
-        recorded outside any organization", not "any organization".
+        recorded outside any organization", not "any organization". The Postgres twin
+        still tie-breaks on ``audit_id``: there is no serial column in that table to
+        order by, and adding one is a migration rather than a contract fix.
         """
 
         for name, value in (
@@ -191,7 +202,7 @@ class SQLiteGatewayAuditSink(GatewayAuditSink):
             WHERE tenant_id=? AND subject_id=? AND capability_id=?
               AND project_id IS NOT DISTINCT FROM ?
               AND organization_id IS NOT DISTINCT FROM ?
-            ORDER BY happened_at, audit_id LIMIT ?
+            ORDER BY happened_at, rowid LIMIT ?
             """,
             (tenant_id, subject_id, capability_id, project_id, organization_id, limit),
         ).fetchall()

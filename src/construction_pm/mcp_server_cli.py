@@ -128,11 +128,14 @@ def _compose(identity: Mapping[str, Any] | None = None) -> dict[str, Any]:
     from .ai_action_knowledge_tools import KnowledgeToolDependencies
     from .ai_action_cost_tools import CostReadDependencies
     from .ai_action_expense_tools import build_expense_dependencies
+    from .ai_action_issue_tools import build_issue_dependencies
     from .knowledge.runtime import compose_knowledge_services
     from .knowledge.sqlite_store import SqliteKnowledgeStore
     from .ai_action_report_intelligence_tools import ReportToolDependencies
     from .ai_action_runtime import AIActionRuntimeError
     from .ai_action_tool_registry import build_ai_action_tools
+    from .ai_action_boundary import AIActionApprovalPolicy
+    from .ai_action_runtime import AIActionRuntime, SQLiteAIActionRuntimeStore
     from .ai_gateway import CapabilityRegistry, UniversalCapabilityGateway
     from .administration_application import AdministrationApplicationService
     from .administration_persistence import SQLiteAdministrationStore
@@ -159,10 +162,18 @@ def _compose(identity: Mapping[str, Any] | None = None) -> dict[str, Any]:
     from .p6_baseline_repository import SQLiteP6BaselineRepository
     from .p6_baseline_update import P6BaselineUpdateService
     from .p6_current_activity_value_repository import SQLiteP6CurrentActivityRepository
+    from .p6_issue_api import P6IssueAPI
+    from .p6_issue_repository import SQLiteP6IssueRepository
     from .p6_resource_master_repository import SQLiteP6ResourceRepository
+    from .tracking_layout_persistence import SQLiteTrackingLayoutStore
+    from .user_directory import UserDirectoryStore
     from .project_collaboration import ProjectAccessService, SqlProjectAccessStore
     from .project_comparison import ProjectComparisonService
     from .qoder_capability_registration import register_tools_as_capabilities
+    from .qoder_hosted_approval import (
+        GatewayAuthorizerAIActionAdapter,
+        HostedWriteApprovalGate,
+    )
     from .report_api import ReportAPI
     from .report_application import (
         AuthoritativeReportDataset,
@@ -420,6 +431,29 @@ def _compose(identity: Mapping[str, Any] | None = None) -> dict[str, Any]:
         authorization_policy=policy,
         project_access=project_access,
     )
+    # The project-issue register, over the connection this connector was pointed at and the same
+    # transaction manager as its expense writes. ``SQLiteP6IssueRepository`` creates its own
+    # relations on construction, so a store that predates the family gains them and an ephemeral one
+    # answers with an empty register rather than an invented issue. The three dictionaries are the
+    # same classes the preview hands :class:`P6IssueAPI`, and they are here for one reason: an issue
+    # that names a resource, a tracking layout or an actor is only refused by the register when the
+    # register can ask those stores whether the id exists. Handing the connector a thinner API would
+    # make an accepted payload on this surface a refusal on the assistant's, which is the disagreement
+    # a single capability must not produce.
+    connector_issue_layouts = SQLiteTrackingLayoutStore(conn)
+    connector_issue_layouts.initialize()
+    connector_issue_api = P6IssueAPI(
+        SQLiteP6IssueRepository(conn),
+        policy,
+        transaction_manager,
+        resource_repository=report_resource_repository,
+        tracking_layout_store=connector_issue_layouts,
+        user_directory=UserDirectoryStore(conn),
+    )
+    connector_issues = build_issue_dependencies(
+        issue_api=connector_issue_api,
+        authorization_policy=policy,
+    )
 
     tools = build_ai_action_tools(
         idempotency_store=idempotency_store,
@@ -456,8 +490,35 @@ def _compose(identity: Mapping[str, Any] | None = None) -> dict[str, Any]:
             authorization_policy=policy,
             project_access=project_access,
         ),
+        # The four mutations of the same register, on the connector Qoder launches, so an approved
+        # issue write lands in the rows the Issues window reads instead of a proposal that can never
+        # be executed on this surface. The transition table, the journal and the reference checks
+        # stay the register's; the tools carry no issue logic of their own.
+        issues=connector_issues,
     )
-    register_tools_as_capabilities(registry, tools)
+    # §10/§11: a write over this connector is a proposal first, not a mutation. The runtime below is
+    # the platform's own ``AIActionRuntime`` - durable ``ai_action_proposals`` rows on this
+    # connection, the same audit-event table the native assistant writes to, and a distinct-approver
+    # policy - so the connector adds a caller that cannot reach ``decide`` at all rather than a
+    # second approval path. ``registry`` is handed to the permission adapter so the grant question is
+    # asked of the same ``EngineeringGatewayAuthorizer`` that admitted the call, and the contracts
+    # were built from are the ones it decides about.
+    hosted_action_store = SQLiteAIActionRuntimeStore(conn)
+    hosted_runtime = AIActionRuntime(
+        store=hosted_action_store,
+        permission_adapter=GatewayAuthorizerAIActionAdapter(
+            registry=registry, authorizer=authorizer
+        ),
+        audit_sink=hosted_action_store,
+        tools=tools,
+        transaction_manager=transaction_manager,
+        approval_policy=AIActionApprovalPolicy(allow_self_approval=False),
+    )
+    register_tools_as_capabilities(
+        registry,
+        tools,
+        approval_gate=HostedWriteApprovalGate(runtime=hosted_runtime),
+    )
 
     # The plugin's own launch ships an empty environment, so an anonymous store is the
     # common case rather than the exception. stdout carries JSON-RPC only, so the fact

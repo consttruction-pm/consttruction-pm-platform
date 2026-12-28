@@ -60,7 +60,11 @@ def _contract_data(contract: CapabilityContract) -> dict[str, object]:
         "idempotent": contract.idempotent,
         "revision_required": contract.revision_required,
         "input_schema": _json_object(contract.input_schema, "GATEWAY_INPUT_SCHEMA_INVALID"),
-        "output_schema": _json_object(contract.output_schema, "GATEWAY_OUTPUT_SCHEMA_INVALID"),
+        "output_schema": (
+            None
+            if contract.output_schema is None
+            else _json_object(contract.output_schema, "GATEWAY_OUTPUT_SCHEMA_INVALID")
+        ),
         "supported_hosts": list(contract.supported_hosts),
         "units": None if contract.units is None else _json_object(contract.units, "GATEWAY_UNITS_INVALID"),
         "date_semantics": contract.date_semantics,

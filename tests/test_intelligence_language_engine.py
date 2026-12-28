@@ -293,7 +293,7 @@ def synthetic_tools() -> dict:
 
 @pytest.fixture(scope="module")
 def live_tools(tmp_path_factory):
-    """The real tool registry — 22 ids as of this slice, counted on 2026-12-22 — built once here."""
+    """The real tool registry — 24 ids as of this slice, counted on 2026-12-27 — built once here."""
     from test_ai_action_tool_registry import setup as registry_setup
 
     # ``setup`` is a fixture in the stage-1 registry test; its body is reused here so the
@@ -1708,7 +1708,8 @@ def test_both_annotations_carry_the_difference_routing(
     live_tools: dict, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     # Neither half of the annotation is decoration here, and the counts differ per language,
-    # which is why both mutants are run rather than one. Measured on this fixture (22 ids):
+    # which is why both mutants are run rather than one. Measured on this fixture (24 ids, the job
+    # reads mounted 2026-12-27 changed none of the figures below):
     #   * hint row gone  -> 9 ids red: eight AMBIGUOUS, Russian NO_MATCH (its phrase is a part
     #     hit only, so the row is what carries it);
     #   * concept gone   -> the same 9 ids red. Three answer a *different family* outright — es/fr/ru
@@ -2517,10 +2518,15 @@ def test_the_turkish_accusative_of_the_head_word_is_still_a_gap(live_tools: dict
     # as an inexact hit; resolver.py:222 keeps the exact hits whenever there are any, and «proje»
     # is exact, so the expense noun is dropped from the request before any tool is scored. Measured
     # on the live registry that costs the read both its concept and its subject -- four points --
-    # and four is wider than ``AMBIGUITY_MARGIN`` (resolver.py:46, applied at :812), so the six
-    # project-bearing reads tie at 19 and ``cost.read`` sits at 15: below the tie line, not on it.
+    # and four is wider than ``AMBIGUITY_MARGIN`` (resolver.py:46, applied at :812), so the
+    # project-bearing reads tie and ``cost.read`` sits below the tie line, not on it. The tie line is
+    # counted rather than assumed because mounting a new read moves it: seven commands tie as of this
+    # slice, the six counted on 2026-12-22 plus ``schedule.job_status``, which joins with no
+    # ``TOOL_HINTS`` row of its own -- ``tool_signature`` falls back to the description, and the
+    # description says project and schedule because that is what the tool reads. An unannotated id
+    # therefore reaches a generic project sentence on its prose alone.
     # The sentence therefore does not offer the expense answer as one candidate among others, it
-    # asks which of six *other* things the engineer meant. «gider» alone has no exact competitor to
+    # asks which of the *other* things the engineer meant. «gider» alone has no exact competitor to
     # lose against and resolves to the read, which is what makes this a gap rather than a design:
     # the noun is known, and the determiner beside it deletes it. The compound with «raporunu» loses
     # the same way for the same reason. Pinned as the weakness it is -- the fix is a peel rule for
@@ -2531,7 +2537,8 @@ def test_the_turkish_accusative_of_the_head_word_is_still_a_gap(live_tools: dict
     assert gap.status == "clarification", gap.status
     assert gap.code == "AMBIGUOUS", gap.code
     assert "cost.read" not in gap.options, gap.options
-    assert len(gap.options) == 6, gap.options
+    assert len(gap.options) == 7, gap.options
+    assert "/schedule.job_status" in gap.options, gap.options
     compound = resolve_request(
         "proje giderleri raporunu göster", tools=live_tools, language="tr", today="2026-12-22"
     )
@@ -3323,3 +3330,74 @@ def test_the_two_read_sentences_the_writes_do_move(live_tools: dict, risk_tools:
     assert earlier.status == "resolved" and earlier.command.command_name == (
         "schedule.health_summary"
     ), earlier.reply
+
+
+def test_the_job_reads_are_offered_long_before_they_are_speakable(live_tools: dict) -> None:
+    # The pair is on the connection and the assistant can be told it exists. What it cannot do yet is
+    # answer a plain question about a run, and this leg is the record of that rather than a passing
+    # grade. Measured on 2026-12-27 against the live
+    # registry: neither id has a ``TOOL_HINTS`` row or a ``TOOL_SUBJECTS`` row, so the only door a
+    # sentence can use is the fallback -- ``tool_signature`` scanning the description and the id
+    # segment (lexicon.py:944, :949). That is why the status read reaches a project sentence at all,
+    # carrying ``project`` out of prose written for the audit and ``critical_path`` out of the
+    # ``schedule`` segment, with nothing verb-like beyond the generic ``read`` and ``analyze``.
+    #
+    # No row was added for this slice on purpose. ``schedule_run`` is the concept a run answer needs,
+    # and it is pinned to ``schedule.calculate`` by measurement above (:1999, :2036, :2376), including
+    # the mutant legs that go red when the exclusivity moves. Hinting the two reads on it is a change
+    # to that routing, with its own sentence tables to re-measure, so it is the next unit of this
+    # line rather than a footnote in this one.
+    from construction_pm.intelligence.language import resolve_request, tool_signature
+    from construction_pm.intelligence.language.lexicon import TOOL_HINTS, TOOL_SUBJECTS
+
+    for name in ("schedule.job_status", "schedule.job_result"):
+        assert name not in TOOL_HINTS, name
+        assert name not in TOOL_SUBJECTS, name
+
+    status = tool_signature(live_tools["schedule.job_status"])
+    result = tool_signature(live_tools["schedule.job_result"])
+    assert status.action == "read" and result.action == "read", (status.action, result.action)
+    assert set(status.concepts) == {"critical_path", "project"}, status.concepts
+    assert set(result.concepts) == {"critical_path", "document"}, result.concepts
+    assert "run" not in " ".join(status.verbs | result.verbs), (status.verbs, result.verbs)
+
+    # A question about whether the work is still going ranks the read first and still refuses to
+    # commit: fourteen candidates, the read at the head, ``AMBIGUITY_MARGIN`` too narrow to call it.
+    running = resolve_request(
+        "is the recalculation still running", tools=live_tools, language="en", today="2026-12-27"
+    )
+    assert running.status == "clarification", running.status
+    assert running.code == "AMBIGUOUS", running.code
+    assert running.options[0] == "/schedule.job_status", running.options
+    assert len(running.options) == 14, running.options
+
+    # A question phrased in job words with no project or schedule noun reaches no candidate at all,
+    # and the honest fallback lists the whole catalog -- both reads included, which is the part that
+    # works today.
+    offered = resolve_request(
+        "what happened to my job", tools=live_tools, language="en", today="2026-12-27"
+    )
+    assert offered.code == "CAPABILITIES", offered.code
+    assert len(offered.options) == len(live_tools) == 24, (offered.options, len(live_tools))
+    assert "/schedule.job_status" in offered.options, offered.options
+    assert "/schedule.job_result" in offered.options, offered.options
+
+    # Typing the id is not a door either: the two appointment tools win that scoring, so the read an
+    # engineer named by name is not among the answers.
+    bare = resolve_request(
+        "schedule.job_status", tools=live_tools, language="en", today="2026-12-27"
+    )
+    assert bare.code == "AMBIGUOUS", bare.code
+    assert set(bare.options) == {"/activity.calendar.assign", "/resource.assignment.create"}, (
+        bare.options
+    )
+
+    # Same story in Turkish, which is where the family will actually be asked about. The ASCII
+    # spelling is what the probe measured; the dotted-i input reaches the same fallback.
+    turkish = resolve_request(
+        "hesapleme isinin durumunu goster", tools=live_tools, language="tr", today="2026-12-27"
+    )
+    assert turkish.code == "AMBIGUOUS", turkish.code
+    assert "/schedule.job_status" in turkish.options, turkish.options
+    assert "/schedule.job_result" in turkish.options, turkish.options
+    assert turkish.status == "clarification", turkish.status
