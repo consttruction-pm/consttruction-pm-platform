@@ -3482,6 +3482,36 @@ that row records all seven as passing and books only the census for the next uni
 sentence about "seven files read sources without normalising" that exists in no row. The counts
 here are the structural ones, which is the same kind of correction HS-031's landing paragraph had
 to make.
+**Landing.** Squash-merged into `main` as **7634bb083f32** (PR **#2880**, head `d7aaabe9e4f2`),
+single parent `a405608dd500` = main's tip at merge time, `5 files changed, 790 insertions(+)` and
+no deletions. The rollup that authorised it was 9 green (`test (3.11)`, `(3.12)`, `(3.13)`, four
+`typecheck`, `Vercel Preview Comments`, `cubi-web-preview`) and two red `Vercel - *` deployment
+legs, which are the platform owner's quota/billing condition recorded as out of this line's scope:
+non-required, and #2879 (`00:57:35Z`) and #2876 (`23:03:29Z`) landed with the identical pair red.
+Main took two other-line PRs while this one waited - #2879 (identity, 6 paths) and #2878 (line 5's
+KB-04, 24 paths) - and this PR's legs had started at `00:52:25Z`, before either landed, so CI never
+scored the combination. It was built and scored here first: main `a405608dd` plus the five paths
+gave the fence `1045 files, 0 findings, before exceptions: 1 findings, 1 suppressed` in 1 m 34 s,
+`20 passed in 95.62 s` for the two leg files, and the gate exit 0. The same three then ran on main
+at the landing: fence `3 claims, 0 refusing` in 170.77 s, `20 passed in 133.63 s`, gate `67 row
+headings, 67 distinct, max D-738, 0 duplicated, 0 malformed, dividers at 3486 / base a405608dd: 66
+headings, 0 lost here / 4 claims, 0 refusing` in 1.91 s. The landing proof is 40 named checks, all
+pass: file set exactly the five, head..landing blob identity for each, all 30 paths main moved
+byte-identical through the squash, D-737/D-736/D-733/D-730/D-732/D-734/D-731 byte-identical, 0
+pre-existing register lines lost, the rules section 526 bytes untouched, 3 claims / 12 legs / 1
+exception shipped, `CR=0` in every stored blob - with 10 planted mutations, each of which breaks
+its own check. One booked citation has already drifted and is named rather than quietly repainted:
+#2878 grew `tests/test_key_matrix_print_family.py` from 11,779 to 15,807 bytes and moved the
+membership needle of P3 from `:153` to `:171`. The fence's verdict on that file did not move (still
+held by `demands_a_line_end()`, still 0 findings), `tests/test_line_regime_needles_v26.py:18` and
+`:181` are corrected to name both numbers in this same commit, and P3 keeps the number it was
+written with. At 7634bb083 the stored register blob is 279,671 bytes with `CR=0` and checks out
+here to 283,167 bytes, 3,496 CRLF, 0 bare LF - HS-032's own regime claim, holding on the file it
+describes. Branch `line4/row102-lf-needle-fence-2026-12-28` deleted remote and local, worktree
+detached at the landing, and this booking leaves the register at 3527 CRLF lines with 0
+bare LF, row D-738 spanning 3398..3515 (the `Landing.` paragraph at
+3485..3514), the divider at 3516 with its blank line kept above, widest
+body line 99, 67 headings / 67 distinct / max D-738.
 
 ---
 
