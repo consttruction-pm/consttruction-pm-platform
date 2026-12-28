@@ -262,7 +262,7 @@ log state: 254 CRLF lines, 0 bare LF; the Z1 block is the last thing zfix.py set
 G12 note: every exit above comes from the process named. If a tally here differs from the booked block, the booked block is stale and gets re-booked rather than patched quietly.
 === G12 done 2026-12-28T08:03:54+03:30 ===
 === Z1 diffstat and bare-LF census on the staged tree (3 lines, rewritten in place) ===
-zdiffstat fe23e4fff..staged (merge-base with origin/main, tip fe23e4fff): 66 files changed, 5699 insertions(+), 88 deletions(-)
+zdiffstat fe23e4fff..staged (merge-base with origin/main, tip fe23e4fff): 66 files changed, 5725 insertions(+), 88 deletions(-)
 zbareLF: 66 working-copy paths read, 66 ok, 0 bare, 0 deleted before this pass; znote: these are the same numbers the register row, the matrix row and witness.md book
 === G13 the doc gates and the doc-reading tallies on the text this unit commits, 2026-12-28T08:09:10+03:30 ===
 head 2af7e0678 | origin/main f8b044d77 | merge-base f8b044d77 | working paths dirty against HEAD: none
@@ -625,3 +625,21 @@ rows in the matrix's section 2.1 table on this head: 274
 log state before this block: 594 CRLF lines, 0 bare LF
 F5e note: everything above runs on the committed settled text, so the tallies this round's prose quotes are read off the tree that lands rather than off the tree the batch was drafted on; the only digits that move after this block are the ones the appended log lines add to the pack's own insertions
 === F5e done 2026-12-28T15:06:40+03:30 ===
+=== F5f the doc gates re-read after the carry-attribution correction, on the committed text, 2026-12-28T19:36:42+03:30 ===
+head 15d753520 | origin/main fe23e4fff | merge-base fe23e4fff | working paths dirty against HEAD: none
+what changed since block F5e: two sentences in this row - the register's and the matrix's - saying that block S14's 14-path list carries the harness, e2e, `node --check` and product-pytest bookings to the sixteenth head and that only the key-matrix legs lost theirs
+docgate_exit=0 | 45 passed in 378.62s (0:06:18)
+cov_exit=0 | 5 passed in 30.96s
+rdn_pytest_exit=0 | 11 passed in 32.78s
+rdn_exit=0 | register 71 row headings, 71 distinct, max D-741, 0 duplicated, 0 malformed, 124 lead-in paragraphs, 0 glued, 70/71 headings separated, 1 flush (1 sheltered, 0 stale), dividers at 4549 | NOT RE-MEASURED: decision-row-lost-from-base
+runclaims_exit=0 | register 141 rows, 158 citations, 136 distinct runs, 21 rows cite no run, 0 cited runs absent from the map | 14 claims, 0 rows refusing | evidence 21 non-CI rows, 0 relocate, 3 resolve as written, 0 cite a directory, 18 phrase-only against a baseline of 18, 0 unresolvable, 0 ambiguous
+srccov_exit=0 | files 38 carriers 70 cites 153 anchored 96 unanchored 57 | baseline pinned 57 today 57 grown 0 shrunk 0 | GREEN: every anchored src citation resolves, and the unanchored class is exactly the pinned set
+F5f audit[--check --except] rc=1 | 
+this row in the matrix: 1 physical line(s), 27523 chars, 5 unescaped pipes (4 columns)
+log state before this block: 627 CRLF lines, 0 bare LF
+posfix dry on this text: dry: 0 substitution(s); 
+zfix measure: merge-base(origin/main, HEAD) = fe23e4fff | origin/main tip = fe23e4fff ;; pass 1: measured files=66 ins=5699 del=88 ok=66 bare=0 deleted=0
+tree equality before merging: HEAD tree 1d510568069699f2f5ca971e86d9f65e1815725d | `git merge-tree --write-tree origin/main HEAD` rc=0 tree 1d510568069699f2f5ca971e86d9f65e1815725d | merge-base(origin/main, HEAD) == origin/main (fe23e4fff) so main is an ancestor of this head: True (rc=0)
+which is the landing proof this row books: a squash of head 15d753520 onto `origin/main` fe23e4fff can only produce this head's own tree, so the merged result needs no resolution and the landed blob of every path in the 66 is this head's blob - the read-back after the merge checks exactly that
+F5f note: appended log lines after this point move only this pack's own insertion count, so the booked diffstat that follows is a digit-only settle of the same tree, which is the same rule block G12 booked for the eleventh head
+=== F5f done 2026-12-28T19:45:22+03:30 ===

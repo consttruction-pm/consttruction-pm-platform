@@ -416,9 +416,14 @@ bare `--check` at rc=1, which is the flag block S8's own audit line passed). A t
 sweep on this head finds no assertion left
 behind by step 74: the one file a crude `grep` flags, `tests/integration/test_postgres_mcp_project_selection_live.py`,
 pins step 73 by position, since `_STEP_VERSION = 73` at `:45` is indexed as `_STEP_VERSION - 1` at `:166`, rather than the tail, which is why its Postgres leg was green on the pushed head.
-Every changed file is CRLF-clean: the bare-LF census over the 66 files in `git diff --name-only fe23e4fff`
+Block F5f prints the equality this landing is booked on rather than asserting it: `git rev-parse HEAD^{tree}`
+and `git merge-tree --write-tree origin/main HEAD` return `1d510568069699f2f5ca971e86d9f65e1815725d` for the same head
+`15d753520`, and `git merge-base --is-ancestor origin/main HEAD` returns 0 because `merge-base(origin/main, HEAD)` is
+main's tip `fe23e4fff` - so the squash has no third tree to produce, and the read-back after the merge checks the 66
+blobs against whichever head this pack pushes rather than trusting a verdict line - which is why block F5g takes the
+same two prints on that head after the log grows. Every changed file is CRLF-clean: the bare-LF census over the 66 files in `git diff --name-only fe23e4fff`
 returns 66 ok, 0 bare, on the head that lands with this pack staged, against `origin/main` `fe23e4fff`,
-+5,699/−88. The five doc-gate files and every node audit are re-passed on this text in block G11, where
++5,725/−88. The five doc-gate files and every node audit are re-passed on this text in block G11, where
 `tests/test_help_coverage_matrix_check.py` measures 5 passed again in 10.59 s against the 5 passed in 17.28 s
 that the eighth head's own leg recorded (block N), because this booking
 touches a register row the coverage matrix reads. Browser legs are recorded as blocked on this host
@@ -492,7 +497,9 @@ compared and the reflog selector it corrects, F5 the legs whose inputs #2886 and
 including the provenance tool against a control pinned to the new base, F5b the fence audit run under its three real
 contracts beside the usage error it replaces, and S12b the two landing-tense conditions this pack's row states re-read on
 the new base rather than carried, S13 the fifteenth replay onto `843c636be` with the one path #2890 moved, the blob that
-differed and the diffstat that move made untrue, and F5c the legs that read this register re-run on the head that lands, S14 the sixteenth replay onto `fe23e4fff` with the two PRs that made F5's key-matrix figures uncarriable, the blob table that says which legs cannot carry and the three diffstat readings that settled which base this pack books, F5d the whole document-reading battery re-run on that head including the leg whose sign changes there, and S15 the pinned-checkout and blob-identity runs that name whose red it is, F5e the same document-reading set re-read on the committed settled text with the two prints this round's prose cites - that both provenance leg names were already on `843c636be`, so neither red is an assertion #2891 added, and that #2892's new `tests/test_pr_merge_ref_drift.py` is the only test-tree addition between the bases - and F5f the doc gates re-read after the row is corrected to say which half of the fifteenth head's carry fell,
+differed and the diffstat that move made untrue, and F5c the legs that read this register re-run on the head that lands, S14 the sixteenth replay onto `fe23e4fff` with the two PRs that made F5's key-matrix figures uncarriable, the blob table that says which legs cannot carry and the three diffstat readings that settled which base this pack books, F5d the whole document-reading battery re-run on that head including the leg whose sign changes there, and S15 the pinned-checkout and blob-identity runs that name whose red it is, F5e the same document-reading set re-read on the committed settled text with the two prints this round's prose cites - that both provenance leg names were already on `843c636be`, so neither red is an assertion #2891 added, and that #2892's new `tests/test_pr_merge_ref_drift.py` is the only test-tree addition between the bases - and F5f the doc gates re-read after the row is corrected to say which half of the fifteenth head's carry fell -
+with its audit leg mis-invoked through `node` and re-read correctly in F5g, which also prints why neither provenance leg
+reaches CI on this PR and what the tree equality says about a squash of this head - and F5g that correction block itself,
 with Z0/Z0b the
 diffstat and the tree-hash argument that the rebase moved no content and Z1 the diffstat this pack books once the
 prose settles; blocks G2 and G3 of `gates-rebase7.log` have no counterpart here because G11 is the settled-text
