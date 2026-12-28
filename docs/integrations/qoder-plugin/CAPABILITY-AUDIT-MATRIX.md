@@ -8,7 +8,7 @@ evidence a reader can open.
 
 | Field | Value |
 |---|---|
-| Audited tree | `feat/assistant-mcp-full-capability-plugin-2026-12-26`, tip `492e58000`, cut from `origin/main` `5f254473c`. One row is newer than that base: domain O's durable-run row and the deployed id count below were re-measured on the `schedule.job_status`/`schedule.job_result` family, which lands on `4f8ed77d7`. |
+| Audited tree | `feat/assistant-mcp-full-capability-plugin-2026-12-26`, tip `492e58000`, cut from `origin/main` `5f254473c`. Two rows are newer than that base: domain O's durable-run row and the deployed id count below were re-measured on the `schedule.job_status`/`schedule.job_result` family, which lands on `4f8ed77d7`; and gap 5 below was re-measured on 2026-12-28 against the contract-integrity working tree over `dcd7a5888`, because every coordinate that paragraph cited moved when §2.A–§2.D landed. |
 | Audit date | 2026-12-27 |
 | Scope | the 177 id-shaped §4 items in domains A–N plus the 11 prose items of domain O = **188 items** |
 | Instruments | booted stdio connector catalog (**70** ids), booted preview catalog (**78** ids), their union (**105**), the deployed composition read off its single `build_ai_action_tools(` call by keyword (**42** keywords → **102** ids), and a file-level census of `src/construction_pm` for canonical services and their absent call sites |
@@ -68,13 +68,13 @@ counted absence.
 |---|---|---|---|---|
 | `project.create` | NOT_WIRED | — | `application/project_lifecycle_api.py:85` (`create_project`), served at `http/project_lifecycle_routes.py:11630`; `tests/test_project_lifecycle_api.py` | creating a project from the assistant would be a new side-effect class on the MCP surface, not a new engine |
 | `project.read` | NOT_WIRED | — | `application/project_lifecycle_api.py:134` (`get_project`), GET `/api/projects/<id>`; `tests/test_project_lifecycle_http_routes.py` | the roadmap's `project.read` stays open for this reason: no canonical *analysis* read service exists, while the record read above does |
-| `project.list` | NOT_WIRED | — | `application/project_lifecycle_api.py:56` (`list_projects`), GET `http/project_lifecycle_routes.py:2085`; shared refs `application/project_lifecycle_api.py:59` → `/api/shared-projects` | `cubi/project_select` and `cubi/workspace` (transport layer, `mcp_server.py:407`) list what the caller may select — they answer from the membership register, not from the project record |
+| `project.list` | NOT_WIRED | — | `application/project_lifecycle_api.py:56` (`list_projects`), GET `http/project_lifecycle_routes.py:2085`; shared refs `application/project_lifecycle_api.py:59` → `/api/shared-projects` | `cubi/project_select` and `cubi/workspace` (transport layer, dispatched at `mcp_server.py:667` and `:900`) list what the caller may select — they answer from the membership register, not from the project record |
 | `project.update` | NOT_WIRED | — | `application/project_lifecycle_api.py:147` (`update_project`), PUT `http/project_lifecycle_routes.py:11678` | |
 | `project.archive` | NOT_IMPLEMENTED | — | searched `def archive`, `archived`, `ARCHIVE` in `application/project_lifecycle*.py`, `postgres_project_lifecycle.py`, `http/` | the only hit outside tests is `privilege_gates.py:159`, which states `/api/projects-archive` is not a route |
 | `project.status` | NOT_WIRED | — | `application/project_lifecycle_api.py:196` (`set_project_status`) and `application/project_lifecycle_api.py:230` (`project_status_history`), served at `http/project_lifecycle_routes.py:11555` and the `*/status-history` legs | two ids, one read and one write, would come from the same service |
 | `project.members` | NOT_WIRED | — | `application/project_lifecycle_api.py:268/:273/:296` (list/invite/revoke), GET `http/project_lifecycle_routes.py:12061`; `tests/test_project_membership_v26.py` | invite and revoke are membership writes — a grant class above `project.write` |
 | `project.settings` | PARTIAL | `project.data_date.read`, `project.data_date.update` | the read/write pair covers `P6ScheduleSnapshotPublicationAPI.save_settings`; the rest of the settings surface is `p6_general_settings.py:296` and `project_schedule_settings_repository.py`, served GET/PUT at `http/project_lifecycle_routes.py:3750` | a row that is two-thirds unwired is still two-thirds wired; the ids are Table D rows |
-| `project.context` | WIRED_READ | transport-layer `cubi/project_context`, `cubi/project_select` | `mcp_project_context.py:210` (`resolve_project_context`), mounted at `mcp_server.py:407` | this is the MCP routing surface, not an AI-action capability, so it carries no `CapabilityContract` and no `side_effect` — see `QODER-CONNECTION.md` Table A |
+| `project.context` | WIRED_READ | transport-layer `cubi/project_context`, `cubi/project_select` | `mcp_project_context.py:210` (`resolve_project_context`), called from the connector at `mcp_server.py:429` | this is the MCP routing surface, not an AI-action capability, so it carries no `CapabilityContract` and no `side_effect` — see `QODER-CONNECTION.md` Table A |
 | `project.data_date` | WIRED_WRITE | `project.data_date.read` (`ai_action_data_date_tools.py:52`), `project.data_date.update` (`:132`), gated on `ai_action_tool_registry.py:611/:620` | both over `P6ScheduleSnapshotPublicationAPI`, one object shared with the window | Table D anchors the exact lines; the update is `project.schedule`-permissioned because the service's own minimum is |
 | `project.dashboard` | PARTIAL | `workspace.read`, `management.report`, `evm.summary` | canonical roll-ups `summarize.py:239` (`rollup_project`) and `enterprise_dashboard.py:301`, POST `/p6/summarize` `http/project_lifecycle_routes.py:1148`; `enterprise_dashboard_application.py:612` | the enterprise dashboard's `portlets`, `portfolio` and `evm` cells answer 503 (`enterprise_workbench_http.py:866`), and the seeded `CUBI-REF-003` Gantt-bar defect in `CAPABILITY-STATUS.md` sits on this same read |
 
@@ -341,7 +341,7 @@ counted below, which is why the rollup carries no GATED_WRITE column.
 | تاریخچه تغییرات (change history) | WIRED_READ | `audit.read`, `change.history.read`, `issue.history`, `document.version` | `central_audit.py` | |
 | پیوست‌ها (attachments) | NOT_WIRED | — | `document_api.py:148` (upload) and the content routes `http/project_lifecycle_routes.py:5548/:5571/:5653` | same size-class objection as `document.download` |
 | جست‌وجوی موجودیت‌ها (entity search) | NOT_IMPLEMENTED | — | no global entity-search service exists; the per-domain reads above are the only search paths | |
-| دریافت Context پروژه (project context) | WIRED_READ | transport layer `cubi/project_context` | `mcp_project_context.py:210`, `mcp_server.py:407` | pinned by `tests/architecture/test_production_runtime_route_wiring.py` that the hosted composition mounts with no config, so the product path always reads membership |
+| دریافت Context پروژه (project context) | WIRED_READ | transport layer `cubi/project_context` | `mcp_project_context.py:210`, `mcp_server.py:429` | pinned by `tests/architecture/test_production_runtime_route_wiring.py` that the hosted composition mounts with no config, so the product path always reads membership |
 | مدیریت خطا و وضعیت سرویس (error handling and service health) | PARTIAL | (standardised error envelope on every id) | `api_errors.py`, `http/operational.py:116` (`/api/health/live`, `/api/health/ready`) | tool refusals are machine-readable codes — the issue family passes `ISSUE_*` through untouched — but no id reports health, and the report API's empty-message bug (registry gap 9) is an open defect on the envelope itself |
 
 ## Rollup
@@ -401,30 +401,42 @@ source for a capability") decides the method, not the domain.
    `design.*`, `feasibility.analyze`, `nonconformance.*`, `corrective.action.*`, `training.*`,
    `competency.*`, `contract.create`, notifications, cross-entity search, `delay.analyze` (logic exists
    as an orphan and needs its seam first). §3's rule "report gaps honestly" is what these rows are for.
-5. **Contract truth rather than capability** (open §10 items on already-registered ids): every contract
-   publishes `idempotent=True` — one literal for the whole surface, at
-   `qoder_capability_registration.py:322` — while only `global_change.execute` exposes an
-   `idempotency_key` input (`ai_action_global_change_tools.py:199`), so the executor's
-   `proposal_id=idempotency_key or str(uuid4())` (`qoder_capability_registration.py:387`) invents a fresh key for every other write and
-   a retry is a second record. `output_schema={"type":"object","additionalProperties":True}`
-   (`qoder_capability_registration.py:325`) is
-   the placeholder every contract answers with, and none of the 26 `form_*` specs in
-   `ai_action_form_tools.py` carries an `output_schema` of its own — the string does not occur in that
-   module (gap 1). Three ids declare `action="read"` and `requires_human_approval=False` while their own
-   modules say they append: `coaching.progress_record` (`ai_action_coaching_tools.py:854`, the
-   append-only journal version at `:842`), `compliance.run_checks`
-   (`ai_action_compliance_tools.py:485`, the idempotent insert keeping a run id at `:425`), and
-   `knowledge.ask` (`ai_action_knowledge_tools.py:570`, the gap path that appends at `:556`).
-   `cubi_project_select`'s description says the choice is "remembered for this credential only, never
-   for the account" (`mcp_server.py:512`) while the store keys it on `(tenant_id, user_id, grant_id)` and
-   reads it back across processes (`mcp_server.py:353`, `:368`, `:390`) — and keeps nothing for a login
-   session that carries no grant (`mcp_server.py:351`). `form_submission_write`'s schema calls
-   `expected_revision` optional
-   (`ai_action_form_tools.py:1816`) while its own validator refuses a call that omits it (`:1771`), so a
-   client that trusts the schema builds a payload the tool rejects; `form_workflow` shows the alternative
-   (`:1877` marks it required, so `:1842` never has to guess).
-   These are the rows a reader would otherwise take as proof that idempotency and output validation
-   exist.
+5. **Contract truth rather than capability** (§10 items on already-registered ids — closed on this head
+   except where this paragraph says otherwise, and re-measured rather than remembered). The register used
+   to publish one literal `idempotent=True` for every contract. It no longer does:
+   `qoder_capability_registration.py:358` derives the promise as `idempotent=side_effect == "none"`, so
+   the 68 reads claim replay safety and the 37 write-class ids (32 writes, 5 destructive) explicitly do
+   not. What is genuinely still open is the key behind that promise: `global_change.execute` remains the
+   only tool that takes an `idempotency_key` from the caller
+   (`ai_action_global_change_tools.py:199`), so `qoder_capability_registration.py:444` still answers an
+   absent key with `proposal_id=idempotency_key or str(uuid4())` — a fresh proposal id per attempt for
+   the other 36 writes, which §2.A's tier census in `ASSISTANT_TOOL_REGISTRY.md` measures per id (14
+   replayed from the store, 14 deduped inside their own application service, 9 with no guard) instead of
+   asserting. The placeholder `output_schema={"type":"object","additionalProperties":True}` is gone
+   because `:339` resolves `tool.output_schema or output_schema_for(capability_id)` against a catalog
+   that types all 105 ids from runtime measurement, and the §2.C census found no handler under `src/`
+   that declares an `output_schema` of its own, so the precedence never overrides a measurement —
+   `tests/architecture/test_ai_action_output_schemas.py` replays the recorded shapes both ways. The three
+   ids that declared a read while their modules appended were reclassified, not defended:
+   `coaching.progress_record` (`ai_action_coaching_tools.py:858` now says `action="create"` for the row
+   named at `:845`) and `compliance.run_checks` (`ai_action_compliance_tools.py:484`, whose durable call
+   is `:436`) became writes that need the human approval, and `knowledge.ask`
+   (`ai_action_knowledge_tools.py:569`) stays a read because what the gap path at `:556` appends is the
+   assistant's own memory and audit journal, never a project row. `cubi_project_select`'s description —
+   "remembered for this credential only, never for the account" (`mcp_server.py:513`) — now matches the
+   store rather than contradicting it: the durable row is keyed on `(tenant_id, user_id, grant_id)`
+   (`:354`) and a login that carries no grant stores nothing at all (`:352`). `form_submission_write` used
+   to call `expected_revision` optional (`ai_action_form_tools.py:1816`) while its own validator refused a
+   save without it (`:1771`); the schema now states the conditional the validator enforces (`:1801-1809`),
+   and `tests/test_ai_action_form_tools.py::test_the_advertised_conditional_is_the_validators_rule_and_no_more`
+   plus `::test_submission_write_refuses_what_its_conditional_schema_promises` pin the two against each
+   other — the first planted-control run, with the guard commented out, turned the second leg red on a
+   leaked `REVISION_CONFLICT` rather than the promised code. `form_workflow` was already honest (`:1880`
+   marks the key required). And no write on any surface executes without a server-side approval record
+   bound to the exact operation, arguments, user and project: `tests/test_hosted_write_approval.py` drives
+   missing, expired, reused and mismatched approvals against the real gate, which is the part of §6 this
+   file is allowed to call closed. What it is not allowed to call closed is gap 2: none of this is
+   `LIVE_VERIFIED` evidence, because no row here was clicked inside a deployed runtime at an exact commit.
 
 ## Hard limits on reading this file
 

@@ -232,9 +232,11 @@ A digest of this file cannot be pinned by this file — the edit that names it m
 carries is that the four readings hold across a run, not the number it printed. Prose coordinates are the other
 half of the split, and this
 slice's own leg found three groups of them stale: `qoder_capability_registration.py`'s `def _make_executor` is
-`:364` on this head and its `AIActionProposal(` construction `:392`, not the `:318`/`:367` gap 8 carried — the
+`:364` on that slice's head and its `AIActionProposal(` construction `:392`, not the `:318`/`:367` gap 8 carried — the
 `def` has moved 322 → 330 → 343 → 356 → 364 across the risk, decision, expense, issue and job-read slices,
-each adding rows to a table above it, with the construction twenty-eight lines behind it at every step — which
+each adding rows to a table above it, with the construction twenty-eight lines behind it at every step. Two more
+tables landed since, so on the tree this file describes today the same pair is `:402` and `:441`, printed from
+the file rather than carried forward — which is also what gap 8 now cites. That record
 also supersedes the "`:308` on the landing tree" that the record above this one printed; the deployed
 control-room service is built at `deployment/production_runtime.py:1501` and handed to the builder at `:2006`,
 with that single call at `:1924` rather than `:1884`, and `:2003` is the comment above the keyword, not the
@@ -245,18 +247,24 @@ from-then-to-now pair inside a dated record, and `QODER-CONNECTION.md#L132` name
 — the census resolves it as a file and a line without reading it as a tool declaration, which is the reason it
 exists. That census now ships at `tools/registry_citation_census.py`. It lived only under `D:/Temp` when the
 sentence above this one first printed its figures, and an instrument nobody else can run is the same defect it
-is meant to catch. Its reading is `checked 133 link coordinates, 12 links without one, 0 text/fragment
-disagreements, 106 bare continuations, bad 0` at exit 0. The twelve are real links that carry no coordinate —
-six test modules across seven links, three document links, and two modules cited by file alone
-(`ai_action_tool_registry.py`, `preview/runtime.py`) — each checked for existence and nothing more. Four
+is meant to catch. Its reading was `checked 133 link coordinates, 12 links without one, 0 text/fragment
+disagreements, 106 bare continuations, bad 0` when that slice landed, and on the tree this file describes
+today it is `checked 138 link coordinates, 15 links without one, 0 text/fragment disagreements, 112 bare
+continuations, bad 0`. Those fifteen carry no coordinate by design — seven test modules across eight links,
+four source modules cited by file alone (`ai_action_output_schemas.py`, `ai_action_tool_registry.py`,
+`preview/runtime.py`, `qoder_hosted_approval.py`) and two documents across three links — each checked for
+existence and nothing more. The four
 planted mutants, each a copy written outside the repository, each caught by the leg meant to catch it:
 `#L99999` prints `bad 2` — `the file has 1456 lines` and a text/fragment disagreement, because bending only the
 fragment desynchronises the pair; a coordinate moved onto a blank line prints `bad 1` naming `blank line`;
 renaming the module prints `bad 1` with `not in this checkout`, so a deleted file is drift rather than silence;
 and bending the visible `:1218` to `:1226` while the fragment stays prints `bad 1` with
-`TEXT [ai_action_schedule_tools.py:1226] — visible :1226 against fragment #L1218`. The five continuation misses
-printed beside that exit are informational by design, one being the `:2170` above: prose splits on the dot
-inside `runtime.py`, so the bare `:NNN` inherits `workspace_read_provider.py` rather than the file it names. |
+`TEXT [ai_action_schedule_tools.py:1226] — visible :1226 against fragment #L1218`. The two continuation misses
+today's exit prints beside that line are informational by design. One is the `:2170` above: prose splits on the dot
+inside `runtime.py`, so the bare `:NNN` inherits `workspace_read_provider.py` rather than the file it names. The
+other is the `:364` a dozen lines above, which is a coordinate on that slice's head on purpose — the sentence
+prints today's pair (`:402`, `:441`) right next to it, so a reader who checks the old one finds a named reason
+rather than a silent drift. |
 
 | Derivation | Contracts read from the built registry (`build_ai_action_tools` → `register_tools_as_capabilities` → `CapabilityRegistry.snapshot()`), not from this file. The connector's registrations were re-measured by calling `mcp_server_cli.main()` in-process with the loop replaced by a stub that resolves the bundle the way `MCPServer._resolve_connector` does (its stderr line prints the same number): 54 across the progress pair, which composes neither service and publishes neither id, and **55** since `cost.read` (2026-12-22), because that read mounts over the `CostAPI` this connector already composes for the risk tools, and **57** since `risk.create` and `risk.update` the same day, because the one `build_risk_tools` call those two reads already come from now answers four ids where it answered two, and **58** since `risk.delete` the next day, when the same call answered five. It boots **60** since the
 decision pair the same day, and that number needed its own mount: the connector composes its dependency
@@ -315,6 +323,8 @@ not here.
 | FORM-08 | `form_publish` | [...:952](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_form_tools.py#L952) | `publish_template` | `form.publish` | `v1.0`, `tenant/project`, `qoder,internal`, `ai_action_runtime.propose:form_publish` | `tools/list`¹ + `tools/call`² |
 | FORM-09 | `form_list` | [...:980](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_form_tools.py#L980) | `list_templates` | `form.read` | `v1.0`, `tenant/project`, `qoder,internal`, `ai_action_runtime.read:form_list` | `tools/list`¹ + `tools/call`² |
 | FORM-10 | `form_library_search` | [...:1067](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_form_tools.py#L1067) | `list_templates` | `form.read` | `v1.0`, `tenant/project`, `qoder,internal`, `ai_action_runtime.read:form_library_search` | `tools/list`¹ + `tools/call`² |
+| FORM-W1 | `form_submission_write` | [...:1784](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_form_tools.py#L1784) | `create_submission`, `save_submission` | `form.fill` | `v1.0`, `tenant/project`, `qoder,internal`, `ai_action_runtime.propose:form_submission_write` | `tools/list`¹ + `tools/call`² |
+| FORM-W2 | `form_workflow` | [...:1854](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_form_tools.py#L1854) | `transition` | `form.review` | `v1.0`, `tenant/project`, `qoder,internal`, `ai_action_runtime.propose:form_workflow` | `tools/list`¹ + `tools/call`² |
 | REPORT-01 | `form_submission_list` | [...:1153](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_form_tools.py#L1153) | `list_submissions` | `form.read` | `v1.0`, `tenant/project`, `qoder,internal`, `ai_action_runtime.read:form_submission_list` | `tools/list`¹ + `tools/call`² |
 | REPORT-02 | `form_submission_read` | [...:1183](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_form_tools.py#L1183) | `get_submission` | `form.read` | `v1.0`, `tenant/project`, `qoder,internal`, `ai_action_runtime.read:form_submission_read` | `tools/list`¹ + `tools/call`² |
 | REPORT-03 | `form_submission_search` | [...:1243](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_form_tools.py#L1243) | `list_submissions` | `form.read` | `v1.0`, `tenant/project`, `qoder,internal`, `ai_action_runtime.read:form_submission_search` | `tools/list`¹ + `tools/call`² |
@@ -325,6 +335,14 @@ not here.
 | REPORT-08 | `form_approval_status` | [...:1592](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_form_tools.py#L1592) | `get_submission`, `overview`, `list_submissions` | `form.read` | `v1.0`, `tenant/project`, `qoder,internal`, `ai_action_runtime.read:form_approval_status` | `tools/list`¹ + `tools/call`² |
 | REPORT-09 | `form_report_export` | [...:1652](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_form_tools.py#L1652) | `export_submission`, `print_submission` | `form.export` | `v1.0`, `tenant/project`, `qoder,internal`, `ai_action_runtime.read:form_report_export` | `tools/list`¹ + `tools/call`² |
 | REPORT-10 | `form_report_provenance` | [...:1727](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_form_tools.py#L1727) | `get_submission` | `form.read` | `v1.0`, `tenant/project`, `qoder,internal`, `ai_action_runtime.read:form_report_provenance` | `tools/list`¹ + `tools/call`² |
+
+`FORM-W1` and `FORM-W2` were missing from this table until the contract-integrity unit: both are
+`_ToolSpec` entries in the same module as the other 24 (`ai_action_form_tools.py:1784`, `:1854`, both
+listed in that module's `__all__`-equivalent tuple at `:1910-1911`), both are registered by
+`build_form_tools`, and both declare `action="write"` with `requires_human_approval=True`, so they
+were shipped and undocumented rather than absent. Their permissions come from the same map the
+gateway reads (`qoder_capability_registration.py:144` and `:148`), not from a name guess. Table B
+carries the same two rows for the same reason.
 
 `MCP Exposure` means the capability is reachable through the connector that Qoder launches
 (`mcp_server_cli.main()` for stdio, `build_mcp_http_routes` for hosted Streamable HTTP). It is not
@@ -354,40 +372,56 @@ returns the immutable snapshot rather than the live draft.
 
 | Tool ID | Side Effect | Approval | Revision Required | Input Schema (properties / required) | Output Schema |
 |---|---|---|---|---|---|
-| FORM-01 | `write` | `human` | yes | `library`, `locale`, `prompt`, `template_id` / **`prompt`** | undeclared (see "Named gaps") |
-| FORM-02 | `none` | none | no | `library`, `template_id` / **`template_id`** | undeclared |
-| FORM-03 | `write` | `human` | yes | `expected_revision`, `library`, `template`, `template_id` / **`expected_revision`, `template`, `template_id`** | undeclared |
-| FORM-04 | `none` | none | no | `for_publish`, `library`, `template`, `template_id` / — | undeclared |
-| FORM-05 | `none` | none | no | `period_start`, `period_end`, `report_date`, `tables`, `template_id`, `template_version`, `values` / **`template_id`** | undeclared |
-| FORM-06 | `write` | `human` | yes | `new_template_id`, `publish`, `source_library`, `target_library`, `template_id`, `version` / **`target_library`, `template_id`** | undeclared |
-| FORM-07 | `none` | none | no | `from_version`, `library`, `template_id`, `to_version` / **`from_version`, `template_id`, `to_version`** | undeclared |
-| FORM-08 | `write` | `human` | yes | `change_reason`, `expected_revision`, `library`, `template_id` / **`expected_revision`, `template_id`** | undeclared |
-| FORM-09 | `none` | none | no | `category`, `library`, `status` / — | undeclared |
-| FORM-10 | `none` | none | no | `category`, `library`, `query`, `status` / **`query`** | undeclared |
-| REPORT-01 | `none` | none | no | `limit`, `status`, `template_id` / — | undeclared |
-| REPORT-02 | `none` | none | no | `submission_id` / **`submission_id`** | undeclared |
-| REPORT-03 | `none` | none | no | `from_date`, `query`, `status`, `template_id`, `to_date` / — | undeclared |
-| REPORT-04 | `none` | none | no | `for_submit`, `submission_id` / **`submission_id`** | undeclared |
-| REPORT-05 | `none` | none | no | `limit`, `status` / — | undeclared |
-| REPORT-06 | `none` | none | no | `approved_only`, `period_start`, `period_end`, `template_id` / **`period_start`, `period_end`, `template_id`** | undeclared |
-| REPORT-07 | `none` | none | no | `approved_only`, `period_start_a`, `period_end_a`, `period_start_b`, `period_end_b`, `template_id` / **the four periods + `template_id`** | undeclared |
-| REPORT-08 | `none` | none | no | `limit`, `submission_id` / — | undeclared |
-| REPORT-09 | `none` | none | no | `format`, `locale`, `submission_id` / **`submission_id`** | undeclared |
-| REPORT-10 | `none` | none | no | `submission_id` / **`submission_id`** | undeclared |
-| FORM-X1 | `none` | none | no | `expression`, `formula_id`, `library`, `result_type`, `sample_values`, `template_id` / **`expression`, `formula_id`, `template_id`** | undeclared |
-| FORM-X2 | `none` | none | no | `library`, `template_id` / **`template_id`** | undeclared |
-| FORM-X3 | `none` | none | no | `library`, `template_id`, `version` / **`template_id`, `version`** | undeclared |
-| FORM-X4 | `none` | none | no | — / — (the project comes from the session) | undeclared |
+| FORM-01 | `write` | `human` | yes | `library`, `locale`, `prompt`, `template_id` / **`prompt`** | 35 keys: `action`, `category`, `chart_count`, `contract_version`, `created_at`, `created_by`, `decided_by`, `default_locale`, `draft_dirty`, `draft_origin`, `expires_at`, `field_count`, `formula_count`, `has_validation_errors`, `intent_digest`, `kind`, `library`, `next_step`, `payload`, `payload_keys`, `project_revision_id`, `proposal_id`, `record_revision`, `requested_by`, `requires_human_approval`, `schema_hash`, `status`, `table_count`, `tags`, `template_id`, `title`, `title_text`, `tool_name`, `updated_at`, `updated_by` — a write answers either its own keys or the pending envelope (14 keys, `proposal_id`, `intent_digest`, `expires_at` among them) |
+| FORM-02 | `none` | none | no | `library`, `template_id` / **`template_id`** | 25 keys: `category`, `chart_count`, `contract_version`, `created_at`, `created_by`, `default_locale`, `draft_dirty`, `field_count`, `formula_count`, `has_validation_errors`, `kind`, `library`, `payload`, `published`, `published_version`, `record_revision`, `schema_hash`, `status`, `table_count`, `tags`, `template_id`, `title`, `title_text`, `updated_at`, `updated_by` |
+| FORM-03 | `write` | `human` | yes | `expected_revision`, `library`, `template`, `template_id` / **`expected_revision`, `template`, `template_id`** | 37 keys: `action`, `category`, `chart_count`, `contract_version`, `created_at`, `created_by`, `decided_by`, `default_locale`, `draft_dirty`, `expires_at`, `field_count`, `formula_count`, `has_validation_errors`, `intent_digest`, `kind`, `library`, `next_step`, `payload`, `payload_keys`, `project_revision_id`, `proposal_id`, `published`, `published_version`, `record_revision`, `requested_by`, `requires_human_approval`, `schema_hash`, `status`, `table_count`, `tags`, `template_id`, `title`, `title_text`, `tool_name`, `updated_at`, `updated_by`, `valid` — a write answers either its own keys or the pending envelope (14 keys, `proposal_id`, `intent_digest`, `expires_at` among them) |
+| FORM-04 | `none` | none | no | `for_publish`, `library`, `template`, `template_id` / — | 5 keys: `contract_version`, `issues`, `kind`, `valid`, `validated_subject` |
+| FORM-05 | `none` | none | no | `period_start`, `period_end`, `report_date`, `tables`, `template_id`, `template_version`, `values` / **`template_id`** | 16 keys: `bindings`, `calculated`, `contract_version`, `engine_version`, `formula_metadata`, `kind`, `persisted`, `table_totals`, `tables`, `template`, `template_id`, `template_library`, `template_version`, `validation`, `value_types`, `values` |
+| FORM-06 | `write` | `human` | yes | `new_template_id`, `publish`, `source_library`, `target_library`, `template_id`, `version` / **`target_library`, `template_id`** | 38 keys: `action`, `category`, `chart_count`, `contract_version`, `created_at`, `created_by`, `decided_by`, `default_locale`, `draft_dirty`, `expires_at`, `field_count`, `formula_count`, `has_validation_errors`, `intent_digest`, `kind`, `library`, `next_step`, `payload`, `payload_keys`, `project_revision_id`, `proposal_id`, `published`, `record_revision`, `requested_by`, `requires_human_approval`, `schema_hash`, `source_template_id`, `source_template_version`, `status`, `table_count`, `tags`, `template_id`, `title`, `title_text`, `tool_name`, `updated_at`, `updated_by`, `valid` — a write answers either its own keys or the pending envelope (14 keys, `proposal_id`, `intent_digest`, `expires_at` among them) |
+| FORM-07 | `none` | none | no | `from_version`, `library`, `template_id`, `to_version` / **`from_version`, `template_id`, `to_version`** | 6 keys: `contract_version`, `diff`, `from_version`, `kind`, `template_id`, `to_version` |
+| FORM-08 | `write` | `human` | yes | `change_reason`, `expected_revision`, `library`, `template_id` / **`expected_revision`, `template_id`** | 40 keys: `action`, `category`, `chart_count`, `contract_version`, `created_at`, `created_by`, `decided_by`, `default_locale`, `draft_dirty`, `expires_at`, `field_count`, `formula_count`, `has_validation_errors`, `intent_digest`, `issues`, `kind`, `library`, `next_step`, `payload`, `payload_keys`, `project_revision_id`, `proposal_id`, `publish_applied`, `published`, `published_version`, `record_revision`, `refusal`, `requested_by`, `requires_human_approval`, `schema_hash`, `status`, `table_count`, `tags`, `template_id`, `title`, `title_text`, `tool_name`, `updated_at`, `updated_by`, `valid` — a write answers either its own keys or the pending envelope (14 keys, `proposal_id`, `intent_digest`, `expires_at` among them) |
+| FORM-09 | `none` | none | no | `category`, `library`, `status` / — | 5 keys: `categories`, `contract_version`, `kind`, `library`, `templates` |
+| FORM-10 | `none` | none | no | `category`, `library`, `query`, `status` / **`query`** | 7 keys: `contract_version`, `kind`, `libraries_searched`, `project_id`, `query`, `result_count`, `templates` |
+| FORM-W1 | `write` | `human` | yes | `assigned_to`, `expected_revision`, `mode`, `period_end`, `period_start`, `report_date`, `submission_id`, `tables`, `template_id`, `template_version`, `title`, `values` / **`mode`** | 34 keys: `action`, `assigned_to`, `author`, `bindings`, `calculated`, `contract_version`, `created_at`, `decided_by`, `editable`, `expires_at`, `intent_digest`, `kind`, `next_step`, `payload_keys`, `project_revision_id`, `proposal_id`, `record_revision`, `report_date`, `requested_by`, `requires_human_approval`, `revisions`, `status`, `submission_id`, `tables`, `template`, `template_id`, `template_library`, `template_version`, `title`, `tool_name`, `updated_at`, `validation`, `value_types`, `values` — a write answers either its own keys or the pending envelope (14 keys, `proposal_id`, `intent_digest`, `expires_at` among them) |
+| FORM-W2 | `write` | `human` | yes | `action`, `expected_revision`, `on_behalf_of`, `reason`, `submission_id` / **`action`, `expected_revision`, `submission_id`** | 37 keys: `action`, `approvals`, `assigned_to`, `author`, `bindings`, `calculated`, `contract_version`, `created_at`, `decided_by`, `editable`, `expires_at`, `intent_digest`, `kind`, `next_step`, `payload_keys`, `project_revision_id`, `proposal_id`, `record_revision`, `report_date`, `requested_by`, `requires_human_approval`, `revisions`, `status`, `submission_id`, `submitted_at`, `tables`, `template`, `template_id`, `template_library`, `template_version`, `title`, `tool_name`, `transition_applied`, `updated_at`, `value_types`, `values`, `workflow` — a write answers either its own keys or the pending envelope (14 keys, `proposal_id`, `intent_digest`, `expires_at` among them) |
+| REPORT-01 | `none` | none | no | `limit`, `status`, `template_id` / — | 4 keys: `contract_version`, `kind`, `project_id`, `submissions` |
+| REPORT-02 | `none` | none | no | `submission_id` / **`submission_id`** | 25 keys: `approvals`, `assigned_to`, `author`, `bindings`, `calculated`, `contract_version`, `created_at`, `decided_at`, `editable`, `kind`, `record_revision`, `report_date`, `revisions`, `status`, `submission_id`, `submitted_at`, `tables`, `template`, `template_id`, `template_library`, `template_version`, `title`, `updated_at`, `value_types`, `values` |
+| REPORT-03 | `none` | none | no | `from_date`, `query`, `status`, `template_id`, `to_date` / — | 10 keys: `contract_version`, `filters`, `indexed`, `kind`, `match_method`, `project_id`, `query`, `result_count`, `scanned`, `submissions` |
+| REPORT-04 | `none` | none | no | `for_submit`, `submission_id` / **`submission_id`** | 14 keys: `bindings`, `blocking`, `calculated`, `contract_version`, `engine_version`, `formula_metadata`, `kind`, `submission_id`, `submission_status`, `table_totals`, `tables`, `validation`, `value_types`, `values` |
+| REPORT-05 | `none` | none | no | `limit`, `status` / — | 7 keys: `contract_version`, `counts`, `engine_stats`, `interpretation_rule`, `kind`, `project_id`, `provenance` |
+| REPORT-06 | `none` | none | no | `approved_only`, `period_start`, `period_end`, `template_id` / **`period_start`, `period_end`, `template_id`** | 8 keys: `contract_version`, `kind`, `period`, `project_id`, `provenance`, `source_template_id`, `value_types`, `values` |
+| REPORT-07 | `none` | none | no | `approved_only`, `period_start_a`, `period_end_a`, `period_start_b`, `period_end_b`, `template_id` / **the four periods + `template_id`** | 12 keys: `aggregation_a`, `aggregation_b`, `approved_only`, `contract_version`, `delta`, `interpretation_rule`, `kind`, `period_a`, `period_b`, `project_id`, `provenance`, `source_template_id` |
+| REPORT-08 | `none` | none | no | `limit`, `submission_id` / — | 11 keys: `approvals`, `awaiting_review`, `awaiting_review_count`, `contract_version`, `kind`, `pending_approval_count`, `project_id`, `record_revision`, `status`, `submission_id`, `template` |
+| REPORT-09 | `none` | none | no | `format`, `locale`, `submission_id` / **`submission_id`** | 10 keys: `body_base64`, `byte_length`, `content_type`, `filename`, `format`, `http_status`, `pdf_note`, `requested_format`, `requested_pdf`, `status` |
+| REPORT-10 | `none` | none | no | `submission_id` / **`submission_id`** | 11 keys: `approval_state`, `bindings`, `contract_version`, `field_provenance`, `form_version`, `kind`, `project_id`, `record_revision`, `reporting_period`, `revisions`, `submission_id` |
+| FORM-X1 | `none` | none | no | `expression`, `formula_id`, `library`, `result_type`, `sample_values`, `template_id` / **`expression`, `formula_id`, `template_id`** | 8 keys: `calculated`, `contract_version`, `engine_version`, `errors`, `expression`, `formula_id`, `kind`, `valid` |
+| FORM-X2 | `none` | none | no | `library`, `template_id` / **`template_id`** | 5 keys: `contract_version`, `kind`, `library`, `template_id`, `versions` |
+| FORM-X3 | `none` | none | no | `library`, `template_id`, `version` / **`template_id`, `version`** | 10 keys: `change_reason`, `contract_version`, `kind`, `library`, `payload`, `published_at`, `published_by`, `schema_hash`, `template_id`, `version` |
+| FORM-X4 | `none` | none | no | — / — (the project comes from the session) | 4 keys: `assignees`, `contract_version`, `kind`, `project_id` |
 
-All 20 contracts are `idempotent = true` and carry `version 1.0`; the four Table A′ contracts are
-built by the same `_tool_to_contract` path and carry the same flags.
+Six of the 26 contracts are writes (`form_create`, `form_update`, `form_clone`, `form_publish`,
+`form_submission_write`, `form_workflow`) and carry `idempotent = false`, `approval_mode = human`,
+`revision_required = true`; the 20 reads carry `idempotent = true`. No contract carries a literal
+replay claim any more — `_tool_to_contract` derives the flag from the classified side effect and
+`tools/assistant_contract_integrity.py:630-639` reports the split for all 105 ids, with
+`tests/test_ai_action_idempotency_contract.py::test_no_capability_with_a_side_effect_advertises_idempotency`
+failing if a write ever advertises otherwise. All 26 carry `version 1.0`; the four Table A′ contracts
+are built by the same `_tool_to_contract` path and carry the same flags.
+
+Every cell in the `Output Schema` column is the key list `ai_action_output_schemas.OUTPUT_SCHEMAS`
+enforces for that id, produced by the runtime witness rather than written by hand, and
+`tests/architecture/test_ai_action_output_schemas.py::TestTheRegistryDocStatesTheCatalog` reads this
+table back and fails if a row drifts from the module, defers to a gap, or drops one of the 26. The
+six write rows additionally list the keys of the pending envelope
+(`qoder_hosted_approval.py:88`) that answers before a human has decided, because the
+gateway validates that answer too; a read row never contains `proposal_id`.
 
 ## Table C — evidence and status
 
 `Unit` = [tests/test_ai_action_form_tools.py](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/tests/test_ai_action_form_tools.py) (31 cases).
-`Stdio` = [tests/test_mcp_server_composition.py](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/tests/test_mcp_server_composition.py) (10 cases).
-`HTTP` = [tests/test_mcp_http_production_composition.py](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/tests/test_mcp_http_production_composition.py) (8 cases).
-`Journal` = [tests/test_gateway_audit_sqlite.py](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/tests/test_gateway_audit_sqlite.py) (56 cases).
+`Stdio` = [tests/test_mcp_server_composition.py](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/tests/test_mcp_server_composition.py) (19 cases).
+`HTTP` = [tests/test_mcp_http_production_composition.py](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/tests/test_mcp_http_production_composition.py) (28 cases).
+`Journal` = [tests/test_gateway_audit_sqlite.py](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/tests/test_gateway_audit_sqlite.py) (57 cases).
 
 | Tool ID | Test IDs | Runtime Evidence | Status |
 |---|---|---|---|
@@ -638,13 +672,29 @@ a SQLite table (`update_progress_persistence.py`, and `compose_update_progress_s
 composes neither service — both measured in gap 6 rather than asserted here. No row claims the
 deployed-browser evidence that would make it `LIVE_VERIFIED`.
 
-Two of the thirteen persist even while declaring no side effect, in the two different senses that
-matter: `coaching.*` appends the coach's own journal rows, which its delivery record names, and
-`compliance.run_checks` writes the cited report into `project_checker_runs` /
-`project_checker_run_projects`, which migration step 63 created on this engine so the deployment has
-a register to write into at all. Neither is project state, which is why both contracts stay
-side-effect-free; both are readable afterwards, and the checker's read-back is verified on a live
-server by `tests/integration/test_postgres_project_checker_live.py`. The three `document.*` tools
+Three of the thirteen persisted while declaring no side effect, and §2.D reclassified all three
+instead of defending the label: `coaching.session_start` and `coaching.progress_record` append the
+coach's own journal rows — the very rows `coaching.session_read` returns, so a second call changes
+what a later read answers — and `compliance.run_checks` writes the cited report into
+`project_checker_runs` / `project_checker_run_projects`, which migration step 63 created on this
+engine so the deployment has a register to write into at all. Each id now declares `action="create"`,
+which `_tool_to_contract` turns into `side_effect="write"`, `approval_mode="human"`,
+`revision_required=True` and `idempotent=False`; the grant stays `project.read` because the registers
+are scoped to the project the caller may already read, and what a host must now supply is the
+approval, not a wider permission. `tests/test_ai_action_coaching_tools.py::test_the_coaching_domain_splits_on_whether_a_row_is_written`,
+`::test_the_gateway_registers_the_journal_writes_as_writes` and
+`tests/test_ai_action_compliance_tools.py::test_the_checker_run_is_a_write_because_it_records_a_row`
+assert the split from the code rather than from the name. The write path is then gated and counted
+end to end: `tests/test_ai_action_coaching_tools.py::test_a_coaching_write_is_gated_by_approval_and_records_one_row`
+runs propose → approve → execute and asserts one journal row, and
+`tests/test_ai_action_risk_tools.py::test_the_assistant_reads_the_real_register_and_identifies_from_it`
+drives `/compliance.run_checks {}` through the same lifecycle on the composed preview surface. All
+three are readable afterwards, and the checker's read-back is
+verified on a live server by `tests/integration/test_postgres_project_checker_live.py`. One silent
+hazard comes with the change: `UserConfiguredAIActionPermissionAdapter` matches a grant on
+`operation == proposal.action`, so a grant written for `read` stops authorising these three ids
+rather than denying them loudly — the journey fixtures in `tests/test_ai_action_risk_tools.py` now
+derive the granted operation from the composed tool instead of hard-coding `read`. The three `document.*` tools
 write nothing at all; `document.search` is the canonical library filter over `document_id` and
 `title` (not full-text content search), `document.read` returns the stored record with its revision
 and `document.version` lists the append-only content versions with their hashes. `audit.read` reads
@@ -662,8 +712,19 @@ review one; `knowledge.ask` answers from published cards with citations carrying
 `source_version`, and says so with `insufficient_knowledge` and a `next_step` when the corpus has no
 answer. Only that gap path persists anything, and only the assistant's own journals: one
 `assistant_memory` row recording the unanswered question and one `knowledge_audit` row, no project
-row -- the same distinction the `coaching.*` rows above draw, which is why the contract stays
-side-effect-free. The refusal codes are measured, not invented: an unknown card passes the tool's own validation and
+row. The distinction holds here for a reason the coaching and compliance rows did not have:
+`SqliteKnowledgeStore.save_memory` is an `INSERT ... ON CONFLICT(user_id, tenant_id, project_id,
+memory_key) DO UPDATE` and the gap path always writes the fixed key `knowledge_gap.last_question`, so
+repeating a question converges on the same single row instead of appending, which is what keeps
+`idempotent = true` honest for an id that does touch a table. What that row changes is disclosed, not
+hidden: `assistant_memory` is one of the three tiers `knowledge.search` ranks, so a recorded gap can
+shape a later answer -- the tool description says so, and the row is per principal, never shared.
+That is why this one id keeps `side_effect = "none"` while the three above do not: the append they
+made was the answer a later read returned, whereas the gap row is the assistant remembering a
+question, converging on replay, and reaching no project table. The instrument that caught the three
+was re-run for this unit and reports `reads with a durable call in their chain: 0`, so the remaining
+disclosed writes are these two rows and nothing else.
+The refusal codes are measured, not invented: an unknown card passes the tool's own validation and
 comes back as the API's `KNOWLEDGE_CARD_NOT_FOUND`, a `card_id` the tool cannot name is
 `KNOWLEDGE_TOOL_CARD_ID_INVALID`, and a `locale` or `language` the publication registry does not
 carry is `KNOWLEDGE_TOOL_LOCALE_INVALID` / `KNOWLEDGE_TOOL_LANGUAGE_INVALID`. That last rule is
@@ -676,15 +737,15 @@ the corpus is a publication-registry decision.
 | Tool ID | Permission | Verb → side effect | Approval | Source module | Status |
 |---|---|---|---|---|---|
 | `compliance.rule_set` | `project.read` | `read` → `none` | none | [ai_action_compliance_tools.py:332](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_compliance_tools.py#L332) | WIRED_READ |
-| `compliance.run_checks` | `project.read` | `read` → `none` | none | [:484](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_compliance_tools.py#L484) | WIRED_READ |
+| `compliance.run_checks` | `project.read` | `create` → `write` | human | [:484](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_compliance_tools.py#L484) | WIRED_WRITE |
 | `risk.register_read` | `project.read` | `read` → `none` | none | [ai_action_risk_tools.py:906](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_risk_tools.py#L906) | WIRED_READ |
 | `risk.identify` | `project.read` | `read` → `none` | none | [:1527](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_risk_tools.py#L1527) | WIRED_READ |
 | `risk.create` | `project.write` | `create` → `write` | human | [ai_action_risk_tools.py:1923](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_risk_tools.py#L1923) | WIRED_WRITE |
 | `risk.update` | `project.write` | `update` → `write` | human | [:2088](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_risk_tools.py#L2088) | WIRED_WRITE |
 | `risk.delete` | `project.write` | `delete` → `destructive` | human | [:2257](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_risk_tools.py#L2257) | WIRED_WRITE |
-| `coaching.session_start` | `project.read` | `read` → `none` | none | [ai_action_coaching_tools.py:619](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_coaching_tools.py#L619) | WIRED_READ |
-| `coaching.progress_record` | `project.read` | `read` → `none` | none | [:853](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_coaching_tools.py#L853) | WIRED_READ |
-| `coaching.session_read` | `project.read` | `read` → `none` | none | [:1035](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_coaching_tools.py#L1035) | WIRED_READ |
+| `coaching.session_start` | `project.read` | `create` → `write` | human | [ai_action_coaching_tools.py:619](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_coaching_tools.py#L619) | WIRED_WRITE |
+| `coaching.progress_record` | `project.read` | `create` → `write` | human | [:856](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_coaching_tools.py#L856) | WIRED_WRITE |
+| `coaching.session_read` | `project.read` | `read` → `none` | none | [:1039](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_coaching_tools.py#L1039) | WIRED_READ |
 | `procurement.bid_read` | `project.read` | `read` → `none` | none | [ai_action_bid_tools.py:795](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_bid_tools.py#L795) | WIRED_READ |
 | `procurement.bid_policy_read` | `project.read` | `read` → `none` | none | [:887](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_bid_tools.py#L887) | WIRED_READ |
 | `procurement.bid_compare` | `project.read` | `read` → `none` | none | [:681](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_bid_tools.py#L681) | WIRED_READ |
@@ -1258,16 +1319,35 @@ would hold. Baseline on the merged tree is 34 passed.
 | Writes need a pinned revision | `GATEWAY_REVISION_REQUIRED` before authorization | `Stdio:test_the_composed_server_answers_the_bearer` (exact refusal string) |
 | Writes are replay-protected and journalled | `ai_gateway_invocation_idempotency` | `Journal:test_a_claim_is_not_visible_until_the_caller_commits`, `Journal:test_a_recorded_result_survives_the_connection`, `Journal:test_a_side_effect_capability_without_a_journal_is_refused`, `Journal:test_the_same_capability_runs_once_and_replays_with_a_journal` |
 | Every call is audited | `ai_gateway_audit_event`, append-only | `Journal:test_read_is_scoped_to_one_principal_and_capability`, `HTTP:test_a_read_tool_answers_from_the_real_library` |
-| Production composition cannot silently drop any of this | AST guards | [tests/architecture/test_production_runtime_route_wiring.py](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/tests/architecture/test_production_runtime_route_wiring.py) (15 cases) |
+| Production composition cannot silently drop any of this | AST guards | [tests/architecture/test_production_runtime_route_wiring.py](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/tests/architecture/test_production_runtime_route_wiring.py) (19 cases) |
 
 ## Named gaps
 
-1. **Output schema is undeclared on all 24 Form Builder contracts.** `CapabilityContract` carries an
-   empty output property list, so a caller cannot validate a response shape before parsing. The
-   response
-   envelope is the canonical `FormBuilderAPI` payload (`contract_version = cubi-form-builder-api.v1`),
-   asserted in tests rather than declared in the registry. Filling this in is contract work, not a
-   new capability.
+1. **Output schema was undeclared on every Form Builder contract — closed 2026-12-27.** The row read
+   "all 24 Form Builder contracts" with an empty output property list, so a caller could not validate a
+   response shape before parsing. On this head all 26 `form_*` ids carry a typed contract, and so does
+   every other id on either surface: 105 ids, 3 to 40 keys each, median 14 — the floor being
+   `report.list_runs`, whose handler answers with `contract_version`, `report_id` and `runs` and nothing
+   else, in both of the two shapes the witness saw. The shapes are not written by
+   hand — `tests/ai_action_output_witness.py` records what each handler actually answered during
+   `tests/test_ai_action_*.py` (three chunks covering 1052 tests, plus a fourth 33-test re-run of
+   `tests/test_ai_action_form_tools.py` so the payload refusals that file's tools raise from
+   `validate_payload` are in the record), `tools/assistant_output_contract_fixture.py::merge_records`
+   unions them, and `tools/assistant_output_catalog.py` emits
+   [ai_action_output_schemas.py](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_output_schemas.py),
+   which `tests/architecture/test_ai_action_output_schemas.py` replays both ways: a recorded shape must
+   pass `_validate_value`, and a value that denies a *declared* key must be refused. Keys are typed only
+   where every observed shape agreed, no schema carries `enum` or `required`, and an object is described
+   one level deep — the gateway validates the result *after* the canonical service committed, so an
+   over-confident promise converts a real answer into `GATEWAY_OUTPUT_INVALID`. Nothing is left as a
+   placeholder: `UNMEASURED` is empty, and the placeholder object `{"type": "object"}` is refused at
+   registration by a test. §2.C also proved no handler states its own `output_schema` anywhere under
+   `src/`, which matters because registration resolves `tool.output_schema or output_schema_for(id)` and
+   a handler declaration would win over the measurement. The same module carries `REFUSAL_CODES` for the
+   33 ids observed refusing during those runs, and that count moved from 30 to 33 only because the witness
+   now watches `validate_payload` beside the executor: the runtime checks no payload against
+   `input_schema`, so `form_list`, `form_list_assignees` and `form_submission_write` had been refusing a
+   bad payload in a channel nothing recorded, which made them look like ids that never refuse.
 2. **Nothing is `LIVE_VERIFIED`.** By the threshold in `CAPABILITY-STATUS.md`, that status needs
    browser evidence on a named deployed runtime and the exact commit. Today's evidence is a real
    process, real store, real authorization and real persistence — on the SQLite composition for
@@ -1475,32 +1555,122 @@ would hold. Baseline on the merged tree is 34 passed.
    moves for one level only — gap 5 of `QODER-CONNECTION.md`.
    Re-measured again on 2026-12-23 after the family's destructive member: the connector boots **58** with all five risk ids present exactly once, and the delete contract reads `permission=project.write`, `side_effect=destructive`, `approval_mode=human`, `revision_required=True`, `service_binding=ai_action_runtime.propose:risk.delete`, `supported_hosts=('qoder', 'internal')` — the destructive class coming from `_SIDE_EFFECT_MAP` (`qoder_capability_registration.py:32-40`) rather than from anything this slice declared, which is why the boot's `side_effect` census is 48 none, 9 write, **1 destructive**: the connector gained a class, not a write. The preview boots **66**, measured by the census leg in `tests/test_ai_action_schedule_tools.py:784` rather than counted here. Production reaches **88** by the same arithmetic as the line above it — the deployed runtime calls the one builder that now answers five ids — and stays arithmetic, not a boot, for the same reason: no `P6_TEST_POSTGRES_DSN` on this host. The discovery pair, read out of `_LEVEL_PERMISSIONS` against the same 58 snapshot instead of off the prose, is **55 of 58** for a write-level member and **48 of 58** for a read-level one: the delete joins `risk.create` and `risk.update` in the read bundle's withheld set, so the denominator moved and the read numerator did not.
 
+   Re-measured on 2026-12-28 for the contract-integrity unit, from one boot of both surfaces over a
+   throwaway SQLite file (`PYTHONPATH=src py -3 tools/assistant_contract_integrity.py`, exit 0): the
+   connector registers **70** — the same number its own stderr prints, `cubi-mcp: 70 capabilities
+   registered over <tmp>/connector.db` — the preview answers **78** in `runtime.ai_action_tools`, and
+   the two surfaces together ship **105** distinct ids, which is the universe every count, table and
+   schema in this document is now measured against. The earlier figures in this item (47/49/73, then
+   51/53/77 up through the 58/66/88 line above) were each true on their own tree and describe no
+   current boot; they stay as history rather than being rewritten, and the sentence above them that
+   counted 47/49/73 ids is superseded by this one. Of the 105, **37** declare a side effect (32
+   `write`, 5 `destructive`); all 37 carry `approval_mode = human` and `revision_required = True` and
+   none advertises `idempotent = True`, which `tests/test_ai_action_idempotency_contract.py` now
+   asserts from the booted contracts instead of from this sentence, and the remaining 68 are reads
+   that carry `idempotent = True` with `approval_mode = none`. The handler-tier split of those 37 is
+   `store` 14, `threaded` 14, `none` 9 — see the `_tool_to_contract` comment for what each tier means
+   and why the connector's fresh key per `tools/call` makes all three unreachable as a replay
+   guarantee. Production's figure is **not** re-measured here and stays arithmetic: the deployed
+   composition needs Postgres-only repositories and no `P6_TEST_POSTGRES_DSN` exists on this host, so
+   the third number remains BLOCKED rather than restated.
+   The arithmetic is no longer only prose. [tests/architecture/test_assistant_surface_census.py](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/tests/architecture/test_assistant_surface_census.py)
+   pins **78 / 70 / 105**, pins *what the differences are made of* — all 27 connector-only ids are
+   `form_*` or `project.comparison`, and no preview-only id is a form id — pins that every advertised
+   contract's `service_binding` names `ai_action_runtime.<verb>:<its own id>`, which is §2's
+   no-parallel-engine rule read off the registry rather than asserted about it, and pins the gated set to
+   be exactly the 37 write-class ids. The schedule family's absence is proved to be composition rather
+   than absence by passing `schedule_calculate=ScheduleCalculateDependencies(holder=...)` to the same
+   builder and watching `schedule.calculate`, `schedule.job_status` and `schedule.job_result` arrive —
+   the three ids the witness recorded and this document names in Table D, and which no bootable surface
+   advertises. The deployed HTTP transport's own set is pinned where it can actually be booted, in
+   `tests/test_mcp_http_production_composition.py`: a real `tools/list` over the WSGI app answers
+   **27** names — 26 of them catalogued ids plus the transport's own `cubi_project_select`, which is not
+   an AI action and has no measured answer shape — of which exactly six are writes
+   (`form_create`, `form_update`, `form_clone`, `form_publish`, `form_submission_write`, `form_workflow`),
+   each `approval_mode = human` and `idempotent = False`, and no read in that set carries a gate.
 7. **Table D rows are Unit-and-registration evidence only.** The schedule tools execute through the
    runtime calling convention in their own test modules; none has been invoked through a connector or
    clicked inside Qoder Desktop, so none can be `LIVE_VERIFIED`. The seven `report.*` rows are the
    exception on the connector leg — they are proven over the transport a Qoder session uses, with
    persistence and read-back — and still carry no browser or deployed-runtime evidence, which is why
    they are `WIRED_READ`/`WIRED_WRITE` rather than `LIVE_VERIFIED`.
-8. **Approval on the connector path is the host's consent, not CUBI's proposal workflow.**
+8. **Approval on the connector path was the host's consent, not CUBI's proposal workflow — closed
+   2026-12-28.**
    `_make_executor` in
-   [qoder_capability_registration.py:392](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/qoder_capability_registration.py#L392)
-   (the `AIActionProposal` construction, which this slice's six lines in the permission map pushed from
-   :340; the `def` itself is :364 on this head, :312 on `26225e172` and :290 on the merge-base, where this
+   [qoder_capability_registration.py:441](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/qoder_capability_registration.py#L441)
+   (the `AIActionProposal` construction, which this unit's §2.B block in `_tool_to_contract` pushed from
+   :392 and whose §10/§11 gate block pushed to :441; the `def` itself was :392 on that head, :312 on `26225e172` and :290 on the merge-base, where this
    citation read 223 and had already drifted. Re-read 2026-12-27 by printing each line: the `def` has moved
-   322 → 330 → 343 → 356 → 364 across the risk, decision, expense, issue and job-read slices — each one
+   322 → 330 → 343 → 356 → 364 across the risk, decision, expense, issue and job-read slices, and to :392
+   in the contract-integrity slice, whose measured-output-contract block added twenty-five lines at :323 and
+   twenty-eight net across the module — each one
    adding rows to a table above it in this module — and the proposal construction rides twenty-eight lines
    behind it at every step, so the `:367` this paragraph carried and the `:318` beside it were true on the
-   tree that wrote them and on no tree since.)
-   builds an `AIActionProposal` from the principal and calls `tool.execute` immediately; the Gateway
-   validates `approval_mode == "human"` at registration time only
-   ([ai_gateway.py:257](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_gateway.py#L257)).
-   Measured consequence: `report.run`, which declares `requires_human_approval=True`, stored its run
+   tree that wrote them and on no tree since. Verified on that SHA by printing both lines: `:392` is
+   `def _make_executor(tool: AIActionToolDefinition) -> CapabilityExecutor:`, `:420` is
+   `proposal = AIActionProposal(`.)
+   built an `AIActionProposal` from the principal and called `tool.execute` immediately. The anchors moved
+   again with this slice's §2.B and §10/§11 blocks, re-read the same way on this head:
+   `:402` is `def _make_executor(`, `:441` is `proposal = AIActionProposal(`, `:459` is
+   `def _gated_executor(` and `:474` is `if approval_gate is None:`. The Gateway
+   validates `approval_mode == "human"` at registration time only — `CapabilityContract.validate`
+   ([ai_gateway.py:262](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_gateway.py#L262))
+   rejects a `destructive` or `write` contract whose approval mode is not `human` (`:263`, `:265`) and
+   demands the `ai_action_runtime.propose:` binding (`:269`); that part is unchanged, and what this slice
+   added is the invoke path that re-reads it.
+   Measured consequence, true until this slice: `report.run`, which declares `requires_human_approval=True`, stored its run
    through `tools/call` with no CUBI approval step, and the same bridge is what executes
-   `global_change.execute` for a Qoder session. Two ways out, both costing more than a line: accept the
-   connector host's own tool-call consent as the human gate and say so in every mutating contract, or
-   make the bridge return the proposal instead of executing it so approval happens in CUBI. Left as an
-   owner decision because it changes the behaviour of every write tool, and the brief forbids rewriting
-   the Gateway for one family.
+   `global_change.execute` for a Qoder session.
+
+**Closed on this head, and the second of the two ways out is what was built.** `register_tools_as_capabilities`
+now takes an `approval_gate`, and a tool that declares `requires_human_approval=True` is bridged through
+[`_gated_executor`](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/qoder_capability_registration.py#L459)
+instead of `_make_executor`, so the write reaches
+[`HostedWriteApprovalGate`](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/qoder_hosted_approval.py)
+rather than the handler. What the gate does is the approval the §10/§11 brief asks for, and none of it is
+a client-side flag:
+
+* The call is turned into a proposal whose **intent digest** binds tenant, project, subject, tool name,
+  action, project revision and the canonical JSON of the validated payload. The digest doubles as the
+  proposal's `idempotency_key`, so an approval names one operation on one revision with one argument
+  set — change any of them and the digest changes, which the connector reports as
+  `AI_ACTION_APPROVAL_MISMATCHED`.
+* The `params._meta["io.cubi/approval"]` a host may send is only a *reference* to a decision record the
+  server holds. Nothing on the MCP surface can record a decision: there is no `decide` tool, and the
+  human route (`POST /api/projects/<pid>/ai/actions/proposals/<id>/decision`) is the only writer. So a
+  model cannot approve what it proposed, and an approval it fabricated resolves to
+  `AI_ACTION_PROPOSAL_NOT_FOUND`.
+* Redemption re-checks on the server: the record must be `approved`, unexpired (`AI_ACTION_APPROVAL_EXPIRED`),
+  unconsumed (`AI_ACTION_APPROVAL_ALREADY_CONSUMED`) and decided by an actor **distinct** from the
+  principal making the call — `AI_ACTION_SELF_APPROVAL_FORBIDDEN` when a composition sets
+  `allow_self_approval=False` and the decider is the proposer, and the connector's own composition is
+  that one ([mcp_server_cli.py:515](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/mcp_server_cli.py#L515));
+  `AI_ACTION_APPROVAL_ACTOR_NOT_DISTINCT` covers a decider who stopped being a distinct member.
+* A write before a decision answers with the pending envelope (`proposal_id`, `status`, `expires_at`,
+  the digest) and **zero** durable effect, and the envelope's keys are part of the advertised contract
+  so the gateway can validate it. Repeating the call while it is pending coalesces onto the same
+  proposal instead of stacking duplicates; replaying a landed write returns the stored result.
+* A composition that registers a write and forgets the gate does not fall back to the old bypass:
+  invoking it raises `AI_ACTION_APPROVAL_SURFACE_UNAVAILABLE`
+  ([qoder_capability_registration.py:474](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/qoder_capability_registration.py#L474)).
+  Reads are untouched — no gate, no proposal, same answers as before this slice.
+
+Proof, all three compositions and the reverse direction: `tests/test_hosted_write_approval.py` (24 legs
+over the real `gateway.invoke` seam → composed executor → gate → `AIActionRuntime` → counting handler,
+with the connector's own `_meta` binding and its fresh `mcp-<uuid>` transport key per call),
+`tests/test_mcp_http_production_composition.py` (27+1 legs inside the real WSGI stack: a `form_create`
+`tools/call` leaves `form_template_head` empty until a second account decides, then one row and five
+`succeeded` journal claims), the deployment composition, and the four agent tools that declare
+`requires_human_approval=True` and are gated by the same call. `tests/architecture/test_assistant_surface_census.py`
+pins the shape of it: the set of contracts marked `approval_mode = human` is *exactly* the 37
+write-class ids, with no read carrying a gate and no write escaping one.
+
+Still open, and named rather than glossed: the gate reads the proposal store of the composition that
+built it. A deployment that gives the connector a separate `CUBI_MCP_DB` from the app's own store has a
+gate that cannot see a decision made in the window, and that is a configuration the owner has to
+choose — either one shared store or an explicit statement that the connector's writes are
+connector-local. The Postgres legs of the gate are BLOCKED on this host for the same reason as the
+production count above: no `P6_TEST_POSTGRES_DSN`.
 9. **A service `ValueError` inside the report API cannot be serialised.** `ReportApplicationService.error_dto`
    maps an unexpected `ValueError` to `persistence_error("REPORT_INTERNAL_ERROR", "")`, and `APIError.validate()`
    rejects the empty message with `INVALID_API_ERROR_MESSAGE`, so the refusal escapes `ReportAPI` as an
