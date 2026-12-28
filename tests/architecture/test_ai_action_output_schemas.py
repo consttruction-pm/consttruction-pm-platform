@@ -20,6 +20,12 @@ Three claims are pinned here, and each one fails if the code or the runtime drif
    itself wins and this module stops being what a host receives. ``TestNoHandlerOverridesTheCatalog``
    pins the precedence in both directions, censuses the booted definitions and the source for such a
    declaration, and proves the integrity instrument reports one that disagrees with the measurement.
+5. The collection is a join rather than a truncation. One pytest process does not finish the whole
+   witnessed set inside a run window on this host, so the witness is collected in chunks and
+   ``tools/assistant_output_contract_fixture.py::merge_records`` unions the raw lines before the
+   shipped-set filter runs. ``TestTheChunksUnion`` feeds that function batches that overlap on purpose
+   and reads the committed corpus back, because a join that dropped an id's later shape would quietly
+   narrow the catalog to whatever the first chunk happened to reach.
 """
 
 from __future__ import annotations
@@ -522,3 +528,128 @@ class TestTheRegistryDocStatesTheCatalog:
         for tool_id, (_promised, keys) in sorted(_behaviour_cells().items()):
             if tool_id not in gated:
                 assert not any(marker in keys for marker in _PENDING_MARKERS), tool_id
+
+
+def _load_reducer():
+    """The witness reducer lives in ``tools/`` beside the census instrument, for the same reason."""
+
+    import importlib.util
+
+    path = Path(__file__).resolve().parents[2] / "tools" / "assistant_output_contract_fixture.py"
+    spec = importlib.util.spec_from_file_location("assistant_output_contract_fixture", path)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def _raw(signature: str, count: int, *keys: str) -> tuple[str, dict]:
+    """One witness line's answer entry: the plugin keys ``answers`` by a JSON signature string."""
+
+    return json.dumps({key: "string" for key in keys} or {"_": signature}), {
+        "count": count,
+        "keys": list(keys),
+    }
+
+
+class TestTheChunksUnion:
+    """The split collection must not cost an id a shape, a refusal code, or a count.
+
+    ``tools/assistant_output_contract_fixture.py`` joins the chunk files before it filters to the
+    shipped set, so this is the one place where an id measured twice can be lost. The synthetic
+    batches below overlap deliberately - same id, one shared signature, one each - and the last leg
+    reads the committed corpus back to prove the shipped record still carries the shape of the join.
+    """
+
+    def test_an_id_seen_in_two_chunks_stays_one_row_holding_every_signature(self) -> None:
+        reducer = _load_reducer()
+        first = [
+            {
+                "tool_name": "shared.tool",
+                "answers": dict([_raw("a", 2, "alpha"), _raw("overlap", 3, "both")]),
+                "refusals": {"CODE_ONE": 1},
+                "errors": {},
+            },
+            {"tool_name": "only.in.first", "answers": dict([_raw("f", 1, "first")])},
+        ]
+        second = [
+            {
+                "tool_name": "shared.tool",
+                "answers": dict([_raw("overlap", 4, "both"), _raw("b", 1, "beta")]),
+                "refusals": {"CODE_ONE": 2, "CODE_TWO": 5},
+                "errors": {"TypeError": 1},
+            },
+            {"tool_name": "only.in.second", "answers": dict([_raw("s", 1, "second")])},
+        ]
+
+        merged = reducer.merge_records([first, second])
+
+        assert [row["tool_name"] for row in merged] == [
+            "only.in.first",
+            "only.in.second",
+            "shared.tool",
+        ], "the join is neither sorted nor one row per id"
+        shared = next(row for row in merged if row["tool_name"] == "shared.tool")
+        assert len(shared["answers"]) == 3, sorted(shared["answers"])
+        assert shared["answers"][json.dumps({"both": "string"})] == {
+            "count": 7,
+            "keys": ["both"],
+        }, "a signature reached in two chunks must sum its observations, not replace them"
+        assert shared["refusals"] == {"CODE_ONE": 3, "CODE_TWO": 5}, shared["refusals"]
+        assert shared["errors"] == {"TypeError": 1}, shared["errors"]
+        for name in ("only.in.first", "only.in.second"):
+            row = next(row for row in merged if row["tool_name"] == name)
+            assert len(row["answers"]) == 1, row
+            assert row["refusals"] == {} and row["errors"] == {}, row
+
+    def test_the_reducer_types_the_union_the_join_produced(self) -> None:
+        """Join then reduce: an id keeps the shapes of both chunks at the top level.
+
+        ``reduce_witness`` maps two deep signatures onto one top-level shape, so the leg feeds a
+        second signature whose nested description differs but whose head types match. That is the
+        documented collapse, and the point is that nothing from the other chunk disappears with it.
+        """
+
+        reducer = _load_reducer()
+        deep_first = json.dumps({"items": {"array": ['{"object": {"a": "string"}}']}, "status": "string"})
+        deep_second = json.dumps({"items": {"array": ['{"object": {"b": "integer"}}']}, "total": "integer"})
+        merged = reducer.merge_records(
+            [
+                [{"tool_name": "form_x", "answers": {deep_first: {"count": 1, "keys": ["items", "status"]}}}],
+                [{"tool_name": "form_x", "answers": {deep_second: {"count": 2, "keys": ["items", "total"]}}}],
+            ]
+        )
+        rows, skipped = reducer.reduce_witness(merged, {"form_x"})
+
+        assert skipped == []
+        assert len(rows) == 1, rows
+        assert rows[0]["shapes"] == [
+            {"items": "array", "status": "string"},
+            {"items": "array", "total": "integer"},
+        ], rows[0]["shapes"]
+
+    def test_the_committed_corpus_is_the_shape_a_join_leaves_behind(self) -> None:
+        """Read the shipped evidence: no id twice, no id unordered, no duplicate top-level shape.
+
+        These are the properties the four-chunk collection had to preserve. A corpus that carried an
+        id twice would make :func:`_recorded` silently drop a row, and a row holding the same shape
+        twice would make the replay legs below count one contract twice - neither is detectable from
+        the catalog alone.
+        """
+
+        with MEASUREMENTS.open(encoding="utf-8") as handle:
+            rows = [json.loads(raw) for raw in handle.read().splitlines() if raw.strip()]
+
+        names = [row["tool_name"] for row in rows]
+        assert len(names) == len(set(names)), [n for n in names if names.count(n) > 1]
+        assert names == sorted(names), "the reducer sorts the join; a hand-edited corpus does not"
+        for row in rows:
+            encoded = [json.dumps(shape, sort_keys=True) for shape in row["shapes"]]
+            assert len(encoded) == len(set(encoded)), row["tool_name"]
+            for bucket in ("refusals", "errors"):
+                codes = row[bucket]
+                assert codes == sorted(codes) and len(codes) == len(set(codes)), (
+                    row["tool_name"],
+                    bucket,
+                    codes,
+                )
