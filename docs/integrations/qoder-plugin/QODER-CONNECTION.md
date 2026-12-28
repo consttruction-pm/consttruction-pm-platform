@@ -249,9 +249,12 @@ the Identity and lets the last per-call token expire on its own. Write capabilit
    environment, or
    `cubi/project_select` with `revision_id`); without it the refusal is
    `GATEWAY_REVISION_REQUIRED`, which is correct behaviour but is a usability cliff for the plugin.
-5. **What Qoder discovers is the connector's surface, not the assistant's.** The connector now
-   registers 63 capabilities, a figure its own composition line prints rather than one counted off a
-   table (item 8 below says when that line arrives):
+5. **What Qoder discovers is the connector's surface, not the assistant's.** The connector registers
+   **70** capabilities on the tree this unit documents; it registered **63** when this item was written, and
+   the seven `issue.*` ids mounted 2026-12-26 are the difference — `de5986b49` put them on this surface and
+   item 16 names the census that pins the figure. Both are figures its own composition line prints rather
+   than one counted off a table (item 8 below says when that line arrives). The enumeration below is the 63;
+   the re-measurement later in this item carries the 70:
    the 26 `form_*` tools, `project.comparison`, the seven `report.*` ids added when the report family
    was composed into `mcp_server_cli.main()`, the 16 capability-family ids of
    [ASSISTANT_TOOL_REGISTRY.md Table E](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/docs/integrations/qoder-plugin/ASSISTANT_TOOL_REGISTRY.md)
@@ -648,7 +651,8 @@ the Identity and lets the last per-call token expire on its own. Write capabilit
     (`oauth_routes.py:359`, fed by `CUBI_OAUTH_DYNAMIC_REGISTRATION` at `production_composition.py:2290`) and
     not the browser gate. The decision on 2026-12-24 is to keep registration closed on a public host.
 
-    Still unclaimed: the 63 ids listed through a hosted row, and therefore every `WIRED_*` row in the registry.
+    Still unclaimed: the 63 ids listed through a hosted row — the connector's catalog on that date, **70**
+    today (item 16) — and therefore every `WIRED_*` row in the registry.
     What stands between the two is an operator-registered client that the host can carry. The metadata honesty
     unit that used to be on that list - the one that stops advertising `registration_endpoint` while the switch
     is off - landed on 2026-12-24 and is item 14, and the client it asked for is item 15: the route exists, so
