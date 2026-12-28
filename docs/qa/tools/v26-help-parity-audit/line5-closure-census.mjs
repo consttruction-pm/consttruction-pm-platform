@@ -18,9 +18,11 @@
 //
 //   node line5-closure-census.mjs          # census the checkout this file lives in
 //   LINE5_CENSUS_CONTROL=1 node line5-closure-census.mjs
-//       # self-test: six planted falsifications (a blanked status, an unknown status, a BLOCKED row that lost
+//       # self-test: eleven planted falsifications (a blanked status, an unknown status, a BLOCKED row that lost
 //       # its reason, a MATCH toolbar row with no command, a line-5 register row that lost its CI evidence, a
-//       # register row whose scenario triple disagrees with its counters) and requires every one to be refused.
+//       # register row whose scenario triple disagrees with its counters, a visual row that drops a cell, a row that
+//       # falls back to a zero-scenario booking, a closed row re-typed to its own old red, a blocked collision
+//       # promoted to VERIFIED, and a decision sheet that loses one of the twelve) and requires every one to be refused.
 //
 // Exit: 0 = census green; 1 = at least one finding; 2 = an input is unusable.
 
@@ -38,6 +40,11 @@ const FILES = {
   search: "docs/qa/CUBI_V26_SHORTCUT_SEARCH_MATRIX_2026-12-01.tsv",
   toolbar: "docs/qa/tools/v26-help-parity-audit/toolbar-verdicts.tsv",
   register: "docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv",
+  // KB-05: the two halves of the collision adjudication - the hand-authored claims and the table the audit
+  // derives from the dumps. The census pins the set they cover, because a collision row that quietly leaves
+  // the adjudication leaves the register asking the owner for a decision nobody costed.
+  collisionClaims: "docs/qa/tools/v26-help-parity-audit/key-collision-claims.tsv",
+  collisionAdjudication: "docs/qa/tools/v26-help-parity-audit/key-collision-adjudication.tsv",
 };
 
 // Pinned at the CB-56 tree and re-derived by CB-65b, which found the same numbers. A count is not
@@ -78,6 +85,12 @@ const EXPECT = {
     // twelve names, in its own cell, the letter that really answers and where the documented command lives;
     // re-lettering them toward Help is KB-05, so they stay open here rather than keeping a verdict the row's own
     // measurement contradicts.
+    // KB-05 does not resolve them either: it adjudicates them, which means re-deriving each cell from stage47 and
+    // writing the owner's decision sheet (key-collision-adjudication.tsv). The set is pinned here because the
+    // register is what makes it - a thirteenth collision appears the moment a re-stage binds a letter to a second
+    // row, and a fourteenth leaving it without its verdict moving is a register that stopped matching its evidence.
+    collisions: ["ENG-KEY-K009", "ENG-KEY-K034", "ENG-KEY-K038", "ENG-KEY-K039", "ENG-KEY-K040", "ENG-KEY-K047",
+      "ENG-KEY-K049", "ENG-KEY-K050", "ENG-KEY-K052", "ENG-KEY-K058", "ENG-KEY-K086", "ENG-KEY-K110"],
   },
   context: {
     rows: 193,
@@ -346,6 +359,36 @@ function census(t) {
       if ((r[s] === "BLOCKED" || r[s] === "DOCUMENTED DIVERGENCE") && (r[div] ?? "").length < 20) out.push("keyboard " + r[0] + ": open row carries no divergence reason");
       if (r[s] === "VERIFIED" && !(r[ev] ?? "").trim()) out.push("keyboard " + r[0] + ": VERIFIED with no evidence");
     }
+    // KB-05: the collision set, the two tables that hold it, and what each adjudicated row is allowed to say.
+    {
+      const collisions = rows.filter((r) => (r[div] ?? "").includes("BLOCKED_LETTER_COLLISION")).map((r) => r[0]);
+      if (sorted(collisions) !== sorted(EXPECT.keyboard.collisions)) {
+        out.push("keyboard: collision set drifted: " + (collisions.join(",") || "none")
+          + " against the pinned " + EXPECT.keyboard.collisions.join(","));
+      }
+      const idOf = (t2) => t2.rows.map((r) => "ENG-KEY-" + r[t2.header.indexOf("row_id")]);
+      const claims = idOf(t.collisionClaims);
+      const adjud = idOf(t.collisionAdjudication);
+      if (sorted(claims) !== sorted(collisions)) out.push("keyboard: claims adjudicate " + claims.length + " rows while the register carries " + collisions.length + " collisions");
+      if (sorted(adjud) !== sorted(collisions)) out.push("keyboard: the adjudication table covers " + adjud.length + " rows while the register carries " + collisions.length + " collisions");
+      for (const rid of collisions) {
+        const r = rows.find((x) => x[0] === rid);
+        if (r[s] !== "BLOCKED") out.push("keyboard " + rid + ": BLOCKED_LETTER_COLLISION published as " + r[s] + ", so an unresolved collision entered VERIFIED coverage");
+      }
+      const ah = t.collisionAdjudication.header;
+      const cell = (r, c) => (r[ah.indexOf(c)] ?? "").trim();
+      for (const ar of t.collisionAdjudication.rows) {
+        const blank = ["pressed", "occupant_id", "target_state", "free_letters_count", "personas_agree", "decision", "dump"].filter((c) => !cell(ar, c));
+        if (blank.length) out.push("adjudication " + ar[0] + ": states no " + blank.join(", "));
+        if (cell(ar, "status") !== "BLOCKED") out.push("adjudication " + ar[0] + ": status " + (cell(ar, "status") || "blank"));
+        const free = cell(ar, "free_letters");
+        if (String(free.length) !== cell(ar, "free_letters_count")) out.push("adjudication " + ar[0] + ": free_letters_count " + cell(ar, "free_letters_count") + " disagrees with the " + free.length + " letters listed");
+        if (free.includes(cell(ar, "pressed"))) out.push("adjudication " + ar[0] + ": offers " + cell(ar, "pressed").toUpperCase() + " as a free letter while that is the blocked one");
+        if (!["yes", "n/a"].includes(cell(ar, "personas_agree"))) out.push("adjudication " + ar[0] + ": personas_agree '" + cell(ar, "personas_agree") + "' is not a settled cross-persona read");
+        const dump = cell(ar, "dump");
+        if (dump && !existsSync(path.join(repo, "docs", "workspace", "evidence", "v26-keyboard-parity-2026-12-01", dump))) out.push("adjudication " + ar[0] + ": cites " + dump + ", which is not in the checkout");
+      }
+    }
   }
 
   // Context-menu matrix: Help's right-click surfaces.
@@ -488,6 +531,19 @@ if (CONTROL) {
       r[3] = "2";
       r[4] = "0+2-2";
       r[5] = "github-actions run 51858102549 (line5-browser-witness)";
+    }],
+    ["collision_row_reverified", (t) => {
+      // KB-05: the shape the owner refused - a blocked collision promoted to VERIFIED because the letter reads as
+      // bound. Both the tally and the collision rule refuse it, so this plant proves the set pin is not decoration.
+      const r = t.keyboard.rows.find((x) => (x[t.keyboard.header.indexOf("divergence")] ?? "").includes("BLOCKED_LETTER_COLLISION"));
+      r[t.keyboard.header.indexOf("status")] = "VERIFIED";
+    }],
+    ["adjudication_loses_a_collision", (t) => {
+      // And its mirror: the register keeps twelve collisions, the decision sheet silently drops one, so the owner
+      // is handed a table that reads complete.
+      const at = t.collisionAdjudication.rows.findIndex((x) => x[0] === "K040");
+      if (at < 0) throw new Error("CENSUS_CONTROL_SETUP the adjudication table has no K040 to drop");
+      t.collisionAdjudication.rows.splice(at, 1);
     }],
   ];
   let caught = 0;
