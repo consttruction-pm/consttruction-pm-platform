@@ -748,6 +748,23 @@ for (const c of reachCascades) {
   if (c.row) cascadeByRow.set(c.row, { ...(cascadeByRow.get(c.row) ?? {}), reach: c });
 }
 
+/* KB-06c: reach/reach-cascades.json holds six records, not one per hot-key row, yet the templates appended it
+   to the evidence column of every row of the family. Seventy-three published cells therefore claimed a witness
+   the dump does not contain - the shape the register-level auditor refuses as
+   REGISTER_REACH_CITE_WITHOUT_RECORD, and the shape a reader cannot check because the file answers "no such
+   row". The lookup is by the sequence the record carries or by the register id it names, and every citation of
+   that dump is built from it, so a row can only claim a reach leg it actually has. */
+const reachKey = (s) => String(s ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+const reachRecBySeq = new Map(reachCascades.map((c) => [reachKey(c.sequence), c]));
+const reachRecByRow = new Map(reachCascades.map((c) => [reachKey(c.row), c]).filter(([k]) => k));
+function reachRecordFor(sequence, rowId) {
+  return reachRecBySeq.get(reachKey(sequence)) ?? reachRecByRow.get(reachKey(rowId)) ?? null;
+}
+/** The evidence-column phrase for the reach cascade dump: empty when this row has no record in it. */
+function reachCiteFor(sequence, rowId) {
+  return reachRecordFor(sequence, rowId) ? ", reach/reach-cascades.json" : "";
+}
+
 /**
  * Harness fix (STATE_GATED_DISABLED judged against a lost precondition): the single-pass
  * cascade sweeps every letter of a menu in one browser session, and a probe whose command
@@ -1000,14 +1017,68 @@ const CASCADE_BASIS = `PROBED (${cascadesFile.dir}/en-cascades.json, ${dumpHeadT
    with the head it was taken on, read from its own runtime record, so a re-stage moves the basis with the
    artifact instead of leaving the old head behind; the STATIC half says which leg the verdict turns on. */
 function chordLegs(...middle) {
-  const legs = [`reach/reach.json ${dumpHeadTag(reachRuntime)}: the page sees the keydown and the shell does not preventDefault`,
-    ...middle,
-    `${probesFile.dir}/key-probes.json ${dumpHeadTag(probeRuntime)}: the activation delta the press produced`];
-  return `PROBED (the chord on ${legs.length} runtime ${legs.length === 1 ? "leg" : "legs"}, each named with the head it was taken on - `
-    + legs.join("; ") + `) + STATIC (${SCAN_FILE}, ${DISPOSITIONS.reasons})`
-    + " - the availability read is what the verdict rests on; the runtime legs state what the press actually does";
+  const legs = [REACH_LEG, ...middle, PROBES_LEG];
+  return chordBasis(legs);
+}
+/* KB-06c: the leg phrases above were built for one hand-written disposition each; the shortcut template at the
+   row loop needs the same wording assembled from the records this row actually has, so a row with a reach leg
+   and no direct-chord probe claims two legs and not three. `chordBasis` is the sentence, extracted from
+   `chordLegs` so both shapes publish identical prose. */
+const REACH_LEG = `reach/reach.json ${dumpHeadTag(reachRuntime)}: the page sees the keydown and the shell does not preventDefault`;
+const PROBES_LEG = `${probesFile.dir}/key-probes.json ${dumpHeadTag(probeRuntime)}: the activation delta the press produced`;
+function chordBasis(legs, { scan = true } = {}) {
+  const head = `PROBED (the chord on ${legs.length} runtime ${legs.length === 1 ? "leg" : "legs"}, each named with the head it was taken on - `
+    + legs.join("; ") + `)`;
+  return head + (scan
+    ? ` + STATIC (${SCAN_FILE}, ${DISPOSITIONS.reasons})`
+      + " - the availability read is what the verdict rests on; the runtime legs state what the press actually does"
+    : "");
 }
 const CONTEXT_LEG = `context/context-keys.json ${dumpHeadTag(ctxRuntime)}: the precondition-controlled re-test with the grid focused and a row selected`;
+
+/* The cascade leg, composed from the record the verdict is read on instead of from a sentence that could not
+   be wrong because it said nothing. Head from that dump's own runtime record, outcome from its own fields: a
+   row whose press did not open the popup cannot inherit the wording of one that did. */
+function cascadeLeg(c, { openKey, pressKey, rowId, what = "this exact letter pair, activated in the runtime" } = {}) {
+  const head = `${cascadesFile.dir}/en-cascades.json, ${dumpHeadTag(cascadeRuntime)}`;
+  if (!c) return `PROBED (${head}: no cascade record was read for this sequence)`;
+  const bits = [what];
+  const opened = c.menu_opened_by_first_key ?? c.flyout_opened_by_second_key;
+  if (typeof opened === "boolean") {
+    bits.push(`${openKey ? `Alt+${String(openKey).toUpperCase()}` : "the press"} ${opened ? "opened the popup" : "did not open the popup"}`);
+  }
+  const rows = c.item_rows_for_second_key ?? c.rows_for_nested_key ?? [];
+  const L = String(pressKey ?? "").toUpperCase();
+  /* The count and the id are what the record holds; a row that answers nothing says so in the same voice, so a
+     reader can tell "no row" from "row not read". "command_executed" is quoted as the field it is, because on a
+     letter no row answers the flag can still be set by a change the flyout's parent owns - asserting "the press
+     executed the row" there would say more than the dump does. */
+  bits.push(rows.length
+    ? `${rows.length} row${rows.length === 1 ? "" : "s"} answered ${L || "the key"}${rows[0]?.id ? ` (${rows[0].id}${rows[0].disabled ? ", shown disabled" : ""})` : ""}`
+    : `no row answered ${L || "the key"}`);
+  if (c.command_executed) bits.push("the record logs command_executed for the press");
+  if (c.row && rowId && String(c.row) !== String(rowId)) bits.push(`the record is the one written for ${c.row}, matched on the sequence`);
+  return `PROBED (${head}: ${bits.join("; ")})`;
+}
+/* The controlled re-run leg of the nested rows: same rule, its own stage directory and runtime record. */
+const assignRuntime = dumpRuntimeRecord(assignFile);
+const ASSIGN_LEG_PHRASE = () => `${assignFile.dir}/assign-cascade.json ${dumpHeadTag(assignRuntime)}`;
+
+/* KB-06c: the shortcut-key template printed "PROBED (this chord)" on seventeen rows - a verdict that names no
+   dump and no head, while the same tool already refuses that shape on a hand-written disposition. The legs are
+   read from the records this row has, so a chord measured twice claims two, and a chord with no runtime leg at
+   all is filed STATIC against the documents the scan is made of. */
+function shortcutBasis({ reach, ctx, probe, scan, rowId }) {
+  const legs = [];
+  if (reach) legs.push(`reach/reach.json ${dumpHeadTag(reachRuntime)}: the page saw the keydown=${reach.page_saw_keydown}, the shell's preventDefault=${reach.shell_prevented_default}, effect ${reach.effect ?? "unrecorded"}`);
+  if (ctx) legs.push(`${CONTEXT_LEG} (precondition "${ctx.precondition ?? "unrecorded"}")`);
+  if (probe) legs.push(`${probesFile.dir}/key-probes.json ${dumpHeadTag(probeRuntime)}: ${(probe.activation ?? []).length} activation ${(probe.activation ?? []).length === 1 ? "channel" : "channels"} and ${(probe.api_writes ?? []).length} API write${(probe.api_writes ?? []).length === 1 ? "" : "s"} recorded for the press`);
+  if (!legs.length) {
+    return `STATIC (${[SCAN_FILE, `${SHELL}:${CATALOGUE_RANGE}`, DISPOSITIONS.reasons].filter(Boolean).join(", ")})`
+      + ` - no runtime leg was recorded for ${rowId}, so the scan and the source range are the whole basis`;
+  }
+  return chordBasis(legs, { scan: Boolean(scan) });
+}
 
 
 const ROW_DISPOSITIONS = new Map([
@@ -1534,13 +1605,100 @@ const STATIC_ONLY_MENUS = { a: { id: "administration", accessKey: "a", lines: "6
 /* Access keys whose Help menu CUBI used to expose and removed on purpose. The row stays
    registered against Help (Help drives coverage) but the divergence is a product decision with a
    commit and an issue, not an unimplemented key. Found while triaging the stage 1 red rows:
-   toolbar-rails-v26 fails on the same removed family. */
-const REMOVED_BY_DECISION = {
-  n: {
-    id: "organization",
-    cite: "commit 8235b8a (2026-11-26, #2138 through #2168) removed the organization/Enterprise menu and the enterprise rail family by design: Engineering and Enterprise are independent environments and the selector lives in the Personal Workbench",
-  },
-};
+   toolbar-rails-v26 fails on the same removed family.
+
+   KB-06: this map now says only which menu the key used to be. What the decision was, which commits moved
+   it, and what the family became are read from `key-enterprise-adjudication.tsv`, which
+   `key-enterprise-absence-audit.mjs` derives from git and the stage dumps. The sentence that used to live
+   here claimed the menu was "removed ... by design" for seventeen rows and the tree contradicted it: the
+   same id was re-added two days later on another key, six of the seventeen commands have a measured row
+   today, and the basis this template emitted named no artifact, no head and no document. */
+const REMOVED_BY_DECISION = { n: { id: "organization" } };
+
+/* ------------------------------------------------------------------ KB-06 */
+/**
+ * The seventeen Enterprise rows are composed from the adjudicated table rather than from a template, so a
+ * published cell cannot drift from the evidence that decided it. The table is the auditor's output
+ * (`key-enterprise-absence-audit.mjs`, re-derived and refused by `--check`); it carries, per row, the probe
+ * record the verdict rests on, what the chord degenerates into, the successor the model holds or the
+ * absence the model proves, the two commits that moved the block, and the lines the claims cite.
+ *
+ * The load is strict in both directions on purpose: a MENU_ABSENT row with no adjudication, or an
+ * adjudication for a row that no longer takes this branch, means the register and the instrument disagree
+ * about which family is decided - and the second shape is how a stale table would quietly keep publishing.
+ */
+const ENT_TABLE_FILE = join(AUDIT_DIR, "key-enterprise-adjudication.tsv");
+/* `label()` below reads OUT_DIR, which is not initialised when this table is loaded. */
+const entTableLabel = ENT_TABLE_FILE.replace(/\\/g, "/").slice(REPO_ROOT.replace(/\\/g, "/").length + 1);
+const ENT_ADJ = readTsv(ENT_TABLE_FILE);
+const entById = new Map(ENT_ADJ.map((r) => [r.row_id, r]));
+const MAP_DOC = "docs/workspace/architecture/p6-to-cubi-mapping-matrix.md";
+/* Which sweep records pressed a given menu letter: `normSeq` folds case, so the prefix is written lowercase. */
+const famCascades = (letter) => (enCascades.cascades ?? []).filter((c) => normSeq(String(c.sequence ?? "")).startsWith(`alt${String(letter ?? "").toLowerCase()}`));
+const altNCascades = famCascades("n");
+const entProblems = [];
+const entTaken = new Set();
+
+/** The sentence a reader needs: what answers this command today, in the words the class can support. */
+function successorSentence(ent) {
+  /* The dump records the row's rendered text, which for a disabled row is its label plus the reason the
+     shell ships beside it, capped by the harness - so the quote is cut at the label's own ellipsis and the
+     remainder is named as what it is rather than passed off as the label. */
+  const raw = String(ent.successor_label ?? "");
+  const head = raw.includes("…") ? raw.slice(0, raw.indexOf("…") + 1) : raw;
+  const tail = raw.slice(head.length).trim();
+  const label = head ? ` labelled "${head}"${tail ? `, with reason text beginning "${tail}" on the same row` : ""}` : "";
+  const where = `${ent.successor_ref} at ${ent.successor_line}`;
+  if (ent.successor_class === "ALT_O_LETTERED") {
+    return `the command has a measured row on that block: ${where}${label}, reached ${ent.successor_chord} (${ent.successor_state})`;
+  }
+  if (ent.successor_class === "ALT_O_BLOCKED") {
+    return `the block carries the row - ${where}${label} - but it is ${ent.successor_state} and binds no letter, so no chord reaches it`;
+  }
+  if (ent.successor_class === "OTHER_MENU_CANDIDATE") {
+    return `the closest measured row is in another menu: ${where}${label} on ${ent.successor_chord}; the labels differ, so this register records a candidate rather than a successor`;
+  }
+  const near = ent.near_miss === "-" ? "the sweep finds no label within a stem of it" : `the nearest measured label is ${ent.near_miss}`;
+  return `no measured menu row answers it - ${near}`;
+}
+
+function enterpriseCells(h, menuKey, firstKey, base) {
+  const ent = entById.get(h.row_id) ?? null;
+  if (!ent) { entProblems.push(`${h.row_id} takes the MENU_ABSENT branch on Alt+${(menuKey ?? "?").toUpperCase()} with no row in ${entTableLabel}`); return null; }
+  entTaken.add(h.row_id);
+  const menuList = runtimeMenus.map((m) => `${m.id}=Alt+${(m.access_key ?? "-").toUpperCase()}`).join(", ");
+  const familyId = REMOVED_BY_DECISION[menuKey]?.id ?? "organization";
+  const liveMenu = runtimeMenus.find((m) => m.id === familyId) ?? null;
+  const liveKey = liveMenu ? `Alt+${String(liveMenu.access_key ?? "?").toUpperCase()}` : "no live menu";
+  const commit = (v) => (/^[0-9a-f]{7,40}\b/.test(String(v ?? "")) ? `commit ${v}` : String(v ?? ""));
+  const cite = String(ent.blueprint_cite ?? "").replace(/p6-to-cubi-mapping-matrix\.md/g, MAP_DOC);
+  const citeClause = /^none\b/i.test(cite)
+    ? `${MAP_DOC} names no counterpart for "${h.command}" (${cite.replace(/^none\s*-\s*/i, "")})`
+    : `its blueprint rows are ${cite}`;
+  const siblings = (helpByNormSeq.get(normSeq(h.sequence)) ?? []).map((x) => x.row_id).filter((id) => id !== h.row_id);
+  const reachHere = reachCascades.find((c) => normSeq(String(c.sequence ?? "")) === normSeq(h.sequence)) ?? null;
+  const fam = famCascades(menuKey);
+  const famOpened = fam.filter((c) => c.menu_opened_by_first_key === true).length;
+  const chord = firstKey ? `${firstKey.toUpperCase()} ` : "";
+  const actual = `no runtime menu block for Alt+${(menuKey ?? "?").toUpperCase()} in either persona: of the ${fam.length} ${cascadesFile.dir}/en-cascades.json records that press it (gitHead ${shortSha(String(cascadeRuntime?.gitHead ?? ""))}), ${famOpened} opened a menu and ${fam.filter((c) => (c.item_rows_for_second_key ?? []).length).length} showed a row for the second key. ${ent.probe_record} has menu_opened_by_first_key=${ent.menu_opened_by_first_key}, item_rows_for_second_key=${JSON.stringify((enCascades.cascades ?? []).find((c) => normSeq(String(c.sequence ?? "")) === normSeq(h.sequence))?.item_rows_for_second_key ?? null)}, verdict ${ent.probe_verdict}, second_key_consumed=${ent.second_key_consumed}; with Alt held into ${chord}the letter is read as its own accelerator (${ent.second_key_effect}). ${siblings.length ? `One record decides this row and ${siblings.map((s) => `ENG-KEY-${s}`).join(", ")} - the sequence is Help's, not one row's.` : "This sequence has one register row."}${reachHere ? ` reach/reach-cascades.json carries a record for it: alt_menu_seen_by_page=${reachHere.alt_menu_seen_by_page}, prevented_on_item_letter=${reachHere.prevented_on_item_letter}.` : ""}`;
+  const impl = `no CUBI top-level menu exposes Alt+${(menuKey ?? "?").toUpperCase()} (live menus: ${menuList}); the family is mounted today as the "${familyId}" block at ${ent.shell_block_line} on ${liveKey} (built by ${ent.shell_menus_line}), and ${successorSentence(ent)}`;
+  const basis = `PROBED (${cascadesFile.dir}/en-cascades.json, ${dumpHeadTag(cascadeRuntime)}: ${fam.length} records that press Alt+${(menuKey ?? "?").toUpperCase()}, ${famOpened} of them opened by the first key, and the record this row is judged on, ${ent.probe_record}${reachHere ? `, with reach/reach-cascades.json for the same sequence` : ""}) + STATIC (${ent.shell_block_line} is the block the re-add shipped, ${ent.shell_menus_line} is the function that builds it, ${citeClause}) - the STATIC half names the documents the verdict turns on, the PROBED half what the sweep measured`;
+  const rename = familyId === "organization" ? ` ${MAP_DOC}:14 records "| Enterprise | Organization |" as the rename;` : "";
+  const divergence = `MENU_ABSENT_BY_PRODUCT_DECISION: Help's ${h.menu} menu has no CUBI block on Alt+${(menuKey ?? "?").toUpperCase()} - ${commit(ent.decision_removal)} dropped the menu id and ${commit(ent.decision_restore)} re-added it as ${ent.shell_block_line} on ${liveKey}, so the family is live under a different letter rather than gone, and ${successorSentence(ent)}.${rename} the row stays registered against Help and no unimplemented-key defect is filed for the chord itself. Owner call: ${String(ent.decision_asked).replace(/\.*\s*$/, ".")}${siblings.length ? ` Shared record with ${siblings.map((s) => `ENG-KEY-${s}`).join(", ")}.` : ""}`.replace(/\s+/g, " ").trim();
+  const flat = (s) => String(s).replace(/\s+/g, " ").trim();
+  return {
+    ...base,
+    cubi_impl: flat(impl),
+    method: `LOCAL_RUNTIME menu model per persona + LOCAL_RUNTIME Alt+${(menuKey ?? "?").toUpperCase()} cascade probe (second key with Alt held) + STATIC getDesktopMenus scan + STATIC blueprint mapping`,
+    precondition: `LOCAL_RUNTIME: English locale, menu-bar focus, both personas read from the same sweep (${ent.measured_personas === "-" ? "planner+admin" : ent.measured_personas}); the second key probed with Alt still held`,
+    expected: `Help: Alt+${(menuKey ?? "?").toUpperCase()} opens the ${h.menu} menu; ${firstKey ? `then ${firstKey.toUpperCase()} runs "${h.command}"` : ""}`,
+    actual: flat(actual),
+    status: "DOCUMENTED DIVERGENCE",
+    evidence_basis: flat(basis),
+    divergence,
+    evidence: `${cascadesFile.dir}/en-cascades.json${reachHere ? ", reach/reach-cascades.json" : ""}, ${MAP_DOC}, ${SHELL}`,
+  };
+}
 
 /* Builder fix (KB-04): Help reuses a sequence. The register's own note on the hot-key row says
    "Tools - Alt-T, P is listed for Reports and for Publish", and stage47 measures Alt-T, P opening
@@ -1650,7 +1808,7 @@ for (const h of help) {
       expected: `pressing ${h.sequence} performs "${h.command}" (Help ${h.menu} menu)`,
       actual: actualBits.length ? actualBits.join(" | ") : "not probed in this pass",
       status,
-      evidence_basis: reach || ctx || probe ? "PROBED (this chord)" : "STATIC catalogue scan only",
+      evidence_basis: shortcutBasis({ reach, ctx, probe, scan: Boolean(hit), rowId: h.row_id }),
       divergence,
       evidence: [reach ? "reach/reach.json" : null, ctx ? "context/context-keys.json" : null,
         probe ? `${probesFile.dir}/key-probes.json` : null,
@@ -1677,19 +1835,31 @@ for (const h of help) {
   if (!block) {
     const gated = STATIC_ONLY_MENUS[(menuKey ?? "").toLowerCase()] ?? null;
     const removed = REMOVED_BY_DECISION[(menuKey ?? "").toLowerCase()] ?? null;
+    /* KB-06: a decided family is composed from the adjudicated table, never from a sentence here. When the
+       table has no row for it the run is refused at the end of the pass, so every uncovered row in the
+       family is reported at once rather than the first one only. */
+    if (removed) {
+      const cells = enterpriseCells(h, menuKey, firstKey, base);
+      if (cells) rows.push(applyDisposition(cells));
+      continue;
+    }
     rows.push(applyDisposition({
       ...base,
       cubi_impl: gated
         ? `${SHELL}:164-172 and ${gated.lines} declare the "${gated.id}" menu on Alt+${gated.accessKey.toUpperCase()}; the runtime dump for the tested persona does not render it (runtime menus: ${runtimeMenus.map((m) => `${m.id}=Alt+${(m.access_key ?? "-").toUpperCase()}`).join(", ")})`
-        : `no CUBI top-level menu exposes Alt+${(menuKey ?? "?").toUpperCase()}${removed ? ` - CUBI previously shipped an ${removed.id} menu and removed it (see divergence)` : ""} (runtime menus: ${runtimeMenus.map((m) => `${m.id}=Alt+${(m.access_key ?? "-").toUpperCase()}`).join(", ")})`,
+        : `no CUBI top-level menu exposes Alt+${(menuKey ?? "?").toUpperCase()} (runtime menus: ${runtimeMenus.map((m) => `${m.id}=Alt+${(m.access_key ?? "-").toUpperCase()}`).join(", ")})`,
       method: "LOCAL_RUNTIME menu model + STATIC getDesktopMenus scan",
       precondition: gated ? "LOCAL_RUNTIME: persona under test does not carry the administration role" : "LOCAL_RUNTIME: Planner persona, menu-bar focus",
       expected: `Help: Alt+${(menuKey ?? "?").toUpperCase()} opens the ${h.menu} menu; ${firstKey ? `then ${firstKey.toUpperCase()} runs "${h.command}"` : ""}`,
       actual: cascade?.menu_opened_by_first_key === true ? "the menu letter did open a popup, but not one this persona can use for the row" : "no runtime menu block for this access key and persona",
-      status: removed ? "DOCUMENTED DIVERGENCE" : gated ? "BLOCKED" : "FAILED",
-      evidence_basis: removed || gated ? "PROBED menu model per persona + STATIC menu definition" : "PROBED (menu model dump: this access key is not exposed)",
-      divergence: gated ? `${MENU_GATED}: Help's ${h.menu} menu exists in CUBI as ${gated.id} but the tested persona cannot render it; re-test under project_admin before any defect verdict` : removed ? `MENU_ABSENT_BY_PRODUCT_DECISION: Help's ${h.menu} menu has no CUBI counterpart on Alt+${(menuKey ?? "?").toUpperCase()} - ${removed.cite}; the row stays registered against Help and no unimplemented-key defect is filed` : `MENU_NOT_RENDERED: Help's ${h.menu} menu has no CUBI counterpart on Alt+${(menuKey ?? "?").toUpperCase()} and no product decision covers it`,
-      evidence: `${cascadesFile.dir}/en-cascades.json, reach/reach-cascades.json`,
+      status: gated ? "BLOCKED" : "FAILED",
+      evidence_basis: gated
+        ? `PROBED (${cascadesFile.dir}/en-cascades.json, ${dumpHeadTag(cascadeRuntime)}: the menu model dump for the tested persona) + STATIC (${SHELL}:164-172 and ${gated.lines}: the declaration the verdict turns on)`
+        : cascade
+          ? cascadeLeg(cascade, { openKey: menuKey, pressKey: firstKey, rowId: h.row_id, what: "this access key, pressed in the runtime" })
+          : `MODEL ONLY (${cascadesFile.dir}/en-cascades.json, ${dumpHeadTag(cascadeRuntime)}: the persona's menu model was read and no popup was rendered for this access key; the sweep left no cascade record to press)`,
+      divergence: gated ? `${MENU_GATED}: Help's ${h.menu} menu exists in CUBI as ${gated.id} but the tested persona cannot render it; re-test under project_admin before any defect verdict` : `MENU_NOT_RENDERED: Help's ${h.menu} menu has no CUBI counterpart on Alt+${(menuKey ?? "?").toUpperCase()} and no product decision covers it`,
+      evidence: `${cascadesFile.dir}/en-cascades.json${reachCiteFor(h.sequence, h.row_id)}`,
     }));
     continue;
   }
@@ -1887,7 +2057,15 @@ for (const h of help) {
       expected: `Alt+${menuKey.toUpperCase()} then ${firstKey.toUpperCase()} opens the submenu, then ${nestedKey.toUpperCase()} executes "${h.command}"`,
       actual: nestedBits.join(" | "),
       status: nStatus,
-      evidence_basis: nested ? `PROBED (this exact three-key sequence)${rerun ? " + precondition-controlled re-run" : siblingsSameFlyout.length ? ` + the same sweep's sibling letters (${siblingsSameFlyout.map((r) => assignLetter(r.sequence)).join("/")}), not this one` : ""}` : "MODEL ONLY (submenu dump read, keys not pressed)",
+      evidence_basis: nested
+        /* KB-06c: "PROBED (this exact three-key sequence)" named nothing. The leg is composed from the nested
+           record the verdict is read on, with the dump's own head, and the re-run half names the file it lives
+           in - which is the same rule the sibling sweep already follows for what it claims. */
+        ? `${cascadeLeg(nested, { openKey: `${menuKey}, ${firstKey}`, pressKey: nestedKey, rowId: h.row_id, what: "this exact three-key sequence, pressed with the flyout open" })}${
+            rerun ? ` + precondition-controlled re-run in ${ASSIGN_LEG_PHRASE()}: ${rerun.selected_id_at_flyout ?? "no"} row selected while the flyout was open`
+            : siblingsSameFlyout.length ? ` + the same sweep's sibling letters in ${ASSIGN_LEG_PHRASE()}: ${siblingsSameFlyout.map((r) => assignLetter(r.sequence)).join("/")} of this flyout were pressed, this one was not`
+            : ""}`
+        : `MODEL ONLY (${cascadesFile.dir}/en-cascades.json, ${dumpHeadTag(cascadeRuntime)}: submenu dump read, keys not pressed)`,
       divergence: nDivergence,
       evidence: `${cascadesFile.dir}/en-cascades.json${rerunEvidence}`,
     }));
@@ -2075,11 +2253,33 @@ for (const h of help) {
     expected: firstKey ? `Alt+${(menuKey ?? "").toUpperCase()} then ${firstKey.toUpperCase()} executes "${h.command}"` : `Alt+${(menuKey ?? "").toUpperCase()} opens the ${h.menu} menu`,
     actual: fam ? familyActual(fam, actualBits.join(" | ")) : (actualBits.length ? actualBits.join(" | ") : "no probe captured for this letter pair"),
     status,
-    evidence_basis: fam ? `PROBED (github-actions run ${fam.run}, apps/web/e2e/print-letters-v26.mjs ${fam.scenarios}, gitHead ${shortHead(fam.gitHead)}, bundle ${fam.bundleFingerprint})` : (cascade ? "PROBED (this exact letter pair, activated in the runtime)" : "NOT PROBED"),
+    evidence_basis: fam
+      ? `PROBED (github-actions run ${fam.run}, apps/web/e2e/print-letters-v26.mjs ${fam.scenarios}, gitHead ${shortHead(fam.gitHead)}, bundle ${fam.bundleFingerprint})`
+      /* KB-06c: the fifty-seven rows that fell here published "PROBED (this exact letter pair, activated in the
+         runtime)" - a basis with no dump and no head, which is the shape this tool refuses on a hand-written
+         disposition. The leg is now read from the record the verdict is read on, and the reach cascade leg is
+         named only when that dump holds this sequence. */
+      : cascade
+        ? `${cascadeLeg(cascade, { openKey: menuKey, pressKey: firstKey, rowId: h.row_id })}${reachC ? ` + reach/reach-cascades.json ${dumpHeadTag(reachRuntime)}: the keydown leg for this sequence (page saw the menu key=${reachC.alt_menu_seen_by_page}, item letter=${reachC.item_letter_seen_by_page})` : ""}`
+        : `MODEL ONLY (${cascadesFile.dir}/en-cascades.json, ${dumpHeadTag(cascadeRuntime)}: the sweep left no cascade record for this access key and letter, so the menu model dump and the shell scan are what the row carries)`,
     divergence,
-    evidence: `${cascadesFile.dir}/en-cascades.json, reach/reach-cascades.json${fam ? `, ${PRINT_EVIDENCE_PATH} (github-actions run ${fam.run})` : ""}`,
+    evidence: `${cascadesFile.dir}/en-cascades.json${reachC || reachRecordFor(h.sequence, h.row_id) ? ", reach/reach-cascades.json" : ""}${fam ? `, ${PRINT_EVIDENCE_PATH} (github-actions run ${fam.run})` : ""}`,
   }));
 }
+
+/* KB-06: the decided family is only as trustworthy as the table behind it. A missing table, an adjudicated
+   row that no longer takes the branch, or a row that takes the branch with no adjudication all mean the
+   register would publish a product decision the instrument has not re-read, so the pass is refused instead
+   of falling back to prose. Reported together: one run has to name every row the table fails to cover. */
+if (!ENT_ADJ.length) entProblems.push(`${entTableLabel} is absent or empty - regenerate it with key-enterprise-absence-audit.mjs`);
+const entUnused = ENT_ADJ.map((r) => r.row_id).filter((id) => id && !entTaken.has(id));
+if (entUnused.length) entProblems.push(`${entUnused.length} adjudicated row(s) no longer take the MENU_ABSENT branch: ${entUnused.join(", ")}`);
+if (entProblems.length) {
+  for (const p of entProblems) console.error("ENTERPRISE_ADJUDICATION " + p);
+  console.error("ENTERPRISE ADJUDICATION MISSING: the decided family cannot be composed from a table that does not cover it exactly. Re-run key-enterprise-absence-audit.mjs - do not let a template speak for the evidence.");
+  process.exit(1);
+}
+console.log(`enterprise composition: ${entTaken.size} rows read from ${entTableLabel} (${ENT_ADJ.length} adjudicated, ${altNCascades.length} Alt-N records of which ${altNCascades.filter((c) => c.menu_opened_by_first_key === true).length} opened the menu)`);
 
 /* ------------------------------------------------------------------- outputs */
 /**
@@ -2247,6 +2447,10 @@ function applyOverrides(list) {
  * (CB-65b): without it the carried cells hide the very comparison that justified them. */
 const RAW_ONLY = process.env.KEY_MATRIX_NO_OVERRIDES === "1";
 const OVERRIDES = RAW_ONLY ? { cells: 0, rows: 0, list: [] } : loadOverrides();
+/* KB-06c: snapshot the evidence column as the evidence itself produced it, before any carried cell replaces
+   it. The reconciliation below needs to know which artifacts this row was actually read on, so a basis can be
+   made consistent with a carried cell without ever inventing an artifact the generator never used. */
+const GENERATED_EVIDENCE = new Map(rows.map((r) => [r.row_id, String(r.evidence ?? "")]));
 if (RAW_ONLY) console.log("overrides: disabled (KEY_MATRIX_NO_OVERRIDES=1) - raw evidence output, nothing carried");
 else applyOverrides(OVERRIDES.list);
 
@@ -2262,6 +2466,9 @@ else applyOverrides(OVERRIDES.list);
  * `applyOverrides` so a carried cell cannot smuggle a contradiction past them.
  *   BASIS_UNNAMED              the disposition printed the placeholder instead of a basis
  *   BASIS_STATIC_UNEVIDENCED   basis is bare STATIC while the evidence column names a runtime dump
+ *   BASIS_PROBED_WITHOUT_ARTIFACT  a PROBED row names no dump, harness path, or CI run anywhere in its cells
+ *   BASIS_PROBED_WITHOUT_HEAD      a PROBED row names an artifact but never says what it was measured on
+ *   BASIS_STATIC_WITHOUT_DOCUMENT  a STATIC basis names no document, path or line to read the claim against
  *   BASIS_ARTIFACT_UNCITED     basis names an artifact file the evidence column does not carry
  *   BASIS_RERUN_UNLOCATABLE    basis claims a re-run (noun) without naming where it is recorded
  *   CELL_TEMPLATE_LEAK         a published cell still contains a literal "${"
@@ -2269,6 +2476,14 @@ else applyOverrides(OVERRIDES.list);
  * ------------------------------------------------------------------ */
 const ARTIFACT_TOKEN_RE = /(?:[A-Za-z0-9._@-]+[\\/])+[A-Za-z0-9._@-]+\.(?:json|tsv|md)\b/g;
 const RUNTIME_TOKEN_RE = /(?:stage\d+|reach|context)[\\/][A-Za-z0-9._-]+\.(?:json|tsv)|-cascades\.json|assign-cascade\.json|key-probes\.json|runtime\.json/;
+/* KB-06c: what counts as "something a reader can collect" for a PROBED claim, and what counts as naming where
+   it was measured. Both are deliberately wider than ARTIFACT_TOKEN_RE, which only demands that a file named in
+   the basis is carried by the row: an e2e harness path and a github-actions run id are evidence too, and a
+   seven-digit abbreviation is a head. Same shapes the register-level auditor matches on, so the two
+   instruments refuse and accept the same cells. */
+const ARTIFACTISH_RE = /(?:[A-Za-z0-9._@-]+[\\/])+[A-Za-z0-9._@-]+\.(?:json|tsv|md|mjs|py|ts)\b|[A-Za-z0-9_-]+\.(?:json|tsv|md)\b|\bgithub-actions run \d{8,}\b/i;
+const BASIS_HEAD_RE = /(?:(?:gitHead|testedCodeSha|evidenceCommitSha|commit|head|sha|main)\s+(?:main\s+)?[0-9a-f]{7,40}\b|\bon\s+(?:main\s+)?[0-9a-f]{7,40}\b|\brun\s+\d{8,}\b)/i;
+const DOC_TOKEN_RE = /\.(?:md|tsv|json|py|mjs)\b|docs\/|apps\/|:\d{2,}/;
 const GUARD_CELLS = ["cubi_impl", "method", "precondition", "expected", "actual", "evidence_basis", "divergence", "evidence"];
 
 function basisDefects(row) {
@@ -2279,6 +2494,22 @@ function basisDefects(row) {
   if (/BASIS_UNNAMED/.test(basis)) out.push(`BASIS_UNNAMED - ${basis.slice(0, 60)}`);
   if (basis.trim() === "STATIC" && RUNTIME_TOKEN_RE.test(ev)) {
     out.push(`BASIS_STATIC_UNEVIDENCED - filed STATIC while the evidence column names ${RUNTIME_TOKEN_RE.exec(ev)[0]}`);
+  }
+  /* KB-06c: the two shapes the templates themselves shipped. Seventy-nine cells said PROBED and named nothing
+     that says what tree the runtime ran on; the count is register-wide because the hole was in the shared
+     template, not in an author's prose. A row may satisfy either half from any of its cells - the artifact can
+     ride in the evidence column, the head can ride in the basis - but the row as published has to carry both,
+     or the verdict is not reproducible. */
+  const rowText = `${basis} ${ev} ${div}`;
+  const namesArtifact = ARTIFACTISH_RE.test(rowText);
+  if (/\bPROBED\b/i.test(basis) && !namesArtifact) {
+    out.push(`BASIS_PROBED_WITHOUT_ARTIFACT - the row claims a runtime press and names no dump, harness path or CI run: ${basis.slice(0, 60)}`);
+  }
+  if (/\bPROBED\b/i.test(basis) && namesArtifact && !BASIS_HEAD_RE.test(rowText)) {
+    out.push(`BASIS_PROBED_WITHOUT_HEAD - the row names ${ARTIFACTISH_RE.exec(rowText)[0]} without saying what it was measured on: ${basis.slice(0, 60)}`);
+  }
+  if (/\bSTATIC\b/i.test(basis) && !DOC_TOKEN_RE.test(basis)) {
+    out.push(`BASIS_STATIC_WITHOUT_DOCUMENT - the basis says STATIC while naming no document, path or line: ${basis.slice(0, 60)}`);
   }
   // A basis that names a file is a promise the reader can collect: the same file has to be reachable from
   // the row, either as an attached artifact (evidence) or as the cited document (divergence's cite clause).
@@ -2309,6 +2540,43 @@ function basisDefects(row) {
   return out;
 }
 
+/* KB-06c: six rows (K013, K051, K098-K101) carry an evidence cell that names only the dedicated e2e witness
+   which re-earned their verdict, while their `method` and `actual` cells still report the stage sweep this
+   generator read. A basis that names the sweep is therefore true of the row and unspeakable from the carried
+   cell - so the artifact is appended back, from the pre-override snapshot, and only for the files this row was
+   actually generated on. A basis that claims an artifact the generator never read still fails the guard below
+   with nothing appended, which is the K026 shape the rule exists to catch. */
+/* The same rule runs the other way first, on carried prose: K046's cell says the CB-69 witness supersedes
+   "stage41/en-cascades.json and reach/reach-cascades.json for this chord", and only the first of those two was
+   ever a leg of this row. reach/reach-cascades.json holds six records and none is Alt-V, P; the clause named it
+   because the template at booking time cited that dump on every hot-key row, which is the hole KB-06c closes.
+   A citation the file cannot answer is dropped, whatever cell it sits in, so every published row cites only
+   dumps a reader can open and find the row in. */
+let carryCitationsRepaired = 0;
+for (const row of rows) {
+  const ev = String(row.evidence ?? "");
+  if (!/reach\/reach-cascades\.json/i.test(ev)) continue;
+  if (reachRecordFor(row.help_key, String(row.row_id).replace(/^ENG-KEY-/, ""))) continue;
+  const fixed = ev.replace(/(?:,\s*|\s+and\s+|\s+)reach\/reach-cascades\.json/gi, "").replace(/\s{2,}/g, " ").trim();
+  if (fixed === ev) continue;
+  row.evidence = fixed;
+  carryCitationsRepaired += 1;
+  console.log(`carry citation dropped: ${row.row_id} cited reach/reach-cascades.json, which holds no record for ${row.help_key}`);
+}
+let carriedArtifacts = 0;
+for (const row of rows) {
+  const basis = String(row.evidence_basis ?? "");
+  const ev = String(row.evidence ?? "");
+  const had = GENERATED_EVIDENCE.get(row.row_id) ?? "";
+  const missing = [...basis.matchAll(ARTIFACT_TOKEN_RE)].map((m) => m[0])
+    .filter((tok) => !ev.includes(tok.split(/[\\/]/).pop()) && had.includes(tok));
+  if (!missing.length) continue;
+  row.evidence = [...new Set([ev, ...missing].filter(Boolean).map((s) => s.trim()).filter(Boolean))].join(", ");
+  carriedArtifacts += 1;
+  console.log(`evidence reconciled: ${row.row_id} carries ${missing.join(", ")} again - the carried cell dropped the leg its own basis names`);
+}
+
+console.log(`carry reconciliation: ${carryCitationsRepaired} citation(s) dropped that no dump answers, ${carriedArtifacts} artifact(s) the basis names restored to the evidence column`);
 const BASIS_DEFECTS = [];
 for (const r of rows) for (const d of basisDefects(r)) BASIS_DEFECTS.push(`${r.row_id} ${d}`);
 console.log(`basis guard: ${BASIS_DEFECTS.length} contradiction(s) across ${rows.length} rows`);
@@ -2319,22 +2587,27 @@ if (BASIS_DEFECTS.length) {
   process.exit(1);
 }
 /* The guard has to be a function, not a wish: KEY_GUARD_PROVE=1 feeds it rows that each carry exactly one
-   of the six shapes above and refuses the run unless all six are caught, plus a clean row that must stay
-   silent. Kept beside the guard rather than in the early control block because it runs on `rows`. */
+   of the shapes above and refuses the run unless every one is caught, plus a clean row that must stay
+   silent. Kept beside the guard rather than in the early control block because it runs on `rows`.
+   KB-06c adds the three shapes the generator's own templates produced: the plants are those cells, copied from
+   what the register published, so a plant cannot pass by accident of phrasing. */
 if (process.env.KEY_GUARD_PROVE === "1") {
   const P = "<artifact>";
   const plants = [
     ["BASIS_UNNAMED", { row_id: "ENG-KEY-PLANT", evidence_basis: "BASIS_UNNAMED (...)", evidence: `${P}`, divergence: "ok", actual: "ok" }],
     ["BASIS_STATIC_UNEVIDENCED", { row_id: "ENG-KEY-PLANT", evidence_basis: "STATIC", evidence: "stage47/en-cascades.json", divergence: "ok", actual: "ok" }],
+    ["BASIS_PROBED_WITHOUT_ARTIFACT", { row_id: "ENG-KEY-PLANT", evidence_basis: "PROBED (this exact letter pair, activated in the runtime)", evidence: "the menu model of the tested persona", divergence: "ok", actual: "ok" }],
+    ["BASIS_PROBED_WITHOUT_HEAD", { row_id: "ENG-KEY-PLANT", evidence_basis: "PROBED (this chord)", evidence: "stage47/en-cascades.json", divergence: "ok", actual: "ok" }],
+    ["BASIS_STATIC_WITHOUT_DOCUMENT", { row_id: "ENG-KEY-PLANT", evidence_basis: "STATIC catalogue scan only", evidence: "stage47/en-cascades.json", divergence: "ok", actual: "ok" }],
     ["BASIS_ARTIFACT_UNCITED", { row_id: "ENG-KEY-PLANT", evidence_basis: "PROBED (stage47/en-cascades.json) + re-run in stage47/assign-cascade.json", evidence: "stage47/en-cascades.json", divergence: "ok", actual: "ok" }],
     ["BASIS_RERUN_UNLOCATABLE", { row_id: "ENG-KEY-PLANT", evidence_basis: "PROBED (cascade) + precondition-controlled re-run", evidence: "stage47/en-cascades.json", divergence: "ok", actual: "ok" }],
-    ["CELL_TEMPLATE_LEAK", { row_id: "ENG-KEY-PLANT", evidence_basis: "PROBED (stage47/en-cascades.json)", evidence: "stage47/en-cascades.json", divergence: "cite: ${DISPOSITIONS.hotKeys}", actual: "ok" }],
+    ["CELL_TEMPLATE_LEAK", { row_id: "ENG-KEY-PLANT", evidence_basis: "PROBED (stage47/en-cascades.json, gitHead 19dfd040b)", evidence: "stage47/en-cascades.json", divergence: "cite: ${DISPOSITIONS.hotKeys}", actual: "ok" }],
     ["EVIDENCE_ARTIFACT_ABSENT", { row_id: "ENG-KEY-PLANT", evidence_basis: "PROBED (stage47/not-in-this-tree.json)", evidence: "stage47/not-in-this-tree.json", divergence: "ok", actual: "ok" }],
     ["clean row stays silent", null],
   ];
   let bad = 0;
   for (const [name, row] of plants) {
-    const probe = row ?? { row_id: "ENG-KEY-CLEAN", evidence_basis: "PROBED (stage47/en-cascades.json)", evidence: "stage47/en-cascades.json", divergence: "ok", actual: "ok", method: "ok" };
+    const probe = row ?? { row_id: "ENG-KEY-CLEAN", evidence_basis: "PROBED (stage47/en-cascades.json, gitHead 19dfd040b: this exact letter pair, activated in the runtime)", evidence: "stage47/en-cascades.json", divergence: "ok", actual: "ok", method: "ok" };
     const hits = basisDefects(probe);
     const ok = name.startsWith("clean") ? hits.length === 0 : hits.some((h) => h.startsWith(name));
     if (!ok) bad += 1;
