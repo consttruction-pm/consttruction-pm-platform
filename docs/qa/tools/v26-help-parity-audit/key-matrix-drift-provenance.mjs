@@ -44,6 +44,15 @@ if (ARGS.includes("--emit") && ARGS.includes("--verify")) {
 
 const git = (args) => execFileSync("git", ["-C", REPO, ...args],
   { encoding: "utf8", maxBuffer: 64 << 20 });
+// A probe that asks whether something is true must not print the reason it is false. `execFileSync` sends a child's
+// stderr to this process unless told otherwise, so a plain `git cat-file -e` on a planted sha leaks
+// `fatal: Not a valid object name …` into the audit's own report, where a reader cannot tell it from the tool failing.
+const gitQuiet = (args) => {
+  try {
+    execFileSync("git", ["-C", REPO, ...args], { stdio: ["ignore", "ignore", "ignore"], maxBuffer: 64 << 20 });
+    return true;
+  } catch { return false; }
+};
 const plain = (p) => readFileSync(p, "utf8").replace(/\r\n/g, "\n");
 const short = (s) => createHash("sha1").update(s).digest("hex").slice(0, 12);
 const fail = (msg) => { console.error(msg); process.exit(1); };
@@ -189,8 +198,59 @@ try {
     writeFileSync(join(REPO, OUT), derived, "utf8");
     console.log("EMITTED " + OUT + " with " + (lines.length - 1) + " cells");
   } else if (ARGS.includes("--verify")) {
-    if (!existsSync(join(REPO, OUT))) fail("PROVENANCE_ERROR missing " + OUT);
-    const tracked = plain(join(REPO, OUT));
+    // The audits below run against the file the reader actually has, not against the derivation, so a cell that
+    // cites a commit main never received is named for what it is. KEY_PROV_OVERRIDES points at a copy outside the
+    // checkout; it exists for the planted control at the bottom of this block.
+    const carryPath = process.env.KEY_PROV_OVERRIDES ? resolve(process.env.KEY_PROV_OVERRIDES) : join(REPO, OUT);
+    if (!existsSync(carryPath)) fail("PROVENANCE_ERROR missing " + carryPath);
+    const tracked = plain(carryPath);
+    const cells = tracked.split("\n").slice(1).filter((l) => l.startsWith("ENG-KEY-"));
+
+    // A carried cell is only as honest as the commit it names, and the first property a named commit has to have
+    // is that a reader can reach it from this head. KB-04 is why this is checked separately: the carry file was
+    // emitted on the branch, 36 of its cells named `31c3a145e`, and the squash-merge that landed the register as
+    // `a405608dd` left that commit on no branch. `--verify` saw only "line 2 is not what the history implies",
+    // which is true and unhelpful - it reads like drifted prose when the drift is the whole story.
+    const shallow = git(["rev-parse", "--is-shallow-repository"]).trim() === "true";
+    const named = new Map();
+    for (const l of cells) {
+      const f = l.split("\t");
+      const sha = (f[3] ?? "").trim();
+      const note = (f[4] ?? "").trim();
+      if (sha && !named.has(sha)) named.set(sha, { n: 0, date: (/^(\d{4}-\d{2}-\d{2})/.exec(note) ?? [])[1] ?? "" });
+      if (sha) named.get(sha).n += 1;
+    }
+    if (shallow) {
+      console.log("PROVENANCE NOTE shallow clone (" + git(["rev-list", "--count", "HEAD"]).trim()
+        + " commits on disk) - reachability of the " + named.size + " named commits is not checkable here");
+    } else {
+      for (const [sha, info] of named) {
+        let exists = true;
+        try { git(["cat-file", "-e", sha + "^{commit}"]); } catch { exists = false; }
+        if (!exists) {
+          fail("PROVENANCE_ABSENT_COMMIT " + OUT + " names " + sha + " in " + info.n
+            + " cells and this clone has no such object, so no reader can open the measurement the cell cites");
+        }
+        let ancestor = true;
+        try { git(["merge-base", "--is-ancestor", sha, "HEAD"]); } catch { ancestor = false; }
+        if (!ancestor) {
+          fail("PROVENANCE_UNREACHABLE_COMMIT " + OUT + " names " + sha + " in " + info.n
+            + " cells and HEAD cannot reach it - the signature of a squash-merge, where the branch commit the"
+            + " cell was emitted against was rewritten on main. Re-run --emit on main so every cell names a"
+            + " commit the register's own history contains.");
+        }
+        // Existence and ancestry are not enough: the commit has to be one that actually touched the register, and
+        // the date its note states has to be its own. Eleven commits today, so one git call each is cheap.
+        const real = git(["log", "-1", "--format=%H%x09%ad", "--date=short", sha, "--", MATRIX]).trim();
+        if (!real) fail("PROVENANCE_ERROR source_not_a_matrix_commit " + sha + " - no such commit touched " + MATRIX);
+        const when = real.split("\t")[1];
+        if (info.date && when !== info.date) {
+          fail("PROVENANCE_ERROR note_date_mismatch " + sha + " is " + when + ", the note says " + info.date);
+        }
+      }
+      console.log("PROVENANCE REACHABLE " + named.size + " named commits, each an ancestor of HEAD, each touching "
+        + MATRIX + " on the date its note states");
+    }
     if (tracked !== derived) {
       const ta = tracked.split("\n");
       const tb = derived.split("\n");
@@ -199,18 +259,67 @@ try {
       fail("PROVENANCE_DRIFT " + OUT + " line " + (i + 1) + " is not what the history implies (tracked "
         + ta.length + " lines vs derived " + tb.length + "): " + JSON.stringify((ta[i] ?? "").slice(0, 70)));
     }
-    // A carried cell is only as honest as the commit it names: that commit has to exist, have touched the
-    // register, and carry the date its own note states. Eleven commits today, so one git call each is cheap.
-    const named = new Map();
-    for (const r of carry) if (!named.has(r.blame.sha)) named.set(r.blame.sha, r.blame.date);
-    for (const [sha, date] of named) {
-      const real = git(["log", "-1", "--format=%H%x09%ad", "--date=short", sha, "--", MATRIX]).trim();
-      if (!real) fail("PROVENANCE_ERROR source_not_a_matrix_commit " + sha + " - no such commit touched " + MATRIX);
-      const when = real.split("\t")[1];
-      if (when !== date) fail("PROVENANCE_ERROR note_date_mismatch " + sha + " is " + when + ", the note says " + date);
-    }
     console.log("PROVENANCE VERIFIED " + OUT + " - " + (lines.length - 1) + " carried cells across " + named.size
       + " commits, each named to a commit that touched the register on the date its note states");
+
+    // The new refusals have to be shown to bite, in the same shape LINE5_CENSUS_CONTROL and KEY_GUARD_CONTROL
+    // prove for the census and the chord guard: a guard nobody planted against is a guard nobody has read.
+    if (process.env.KEY_PROV_CONTROL === "1") {
+      const trackedLines = tracked.split("\n");
+      // One unreferenced object, no ref and no worktree change: `commit-tree` with no parent is the cheapest way
+      // to build a commit that exists in this clone yet is not an ancestor of HEAD, which is the exact shape of
+      // a branch commit that a squash-merge rewrote. `git gc` prunes it again.
+      const orphan = git(["commit-tree", git(["rev-parse", "HEAD^{tree}"]).trim(),
+        "-m", "provenance control plant: a carry commit no branch holds"]).trim();
+      const plant = (tag, sha) => {
+        const at = trackedLines.findIndex((l) => l.startsWith("ENG-KEY-"));
+        const f = trackedLines[at].split("\t");
+        f[3] = sha;
+        const copy = trackedLines.slice();
+        copy[at] = f.join("\t");
+        const p = join(tmp, "plant-" + tag + ".tsv");
+        writeFileSync(p, copy.join("\n"), "utf8");
+        return p;
+      };
+      const run = (p) => {
+        let out = "";
+        let code = 0;
+        try {
+          // `pipe` on both streams, not the default: a child that inherits stderr writes its own report into the
+          // middle of this one, and an operator reading `CONTROL absent_commit caught=true` two lines below a
+          // `PROVENANCE VERIFIED` cannot tell which run said what. The verdict line is what is quoted below.
+          out = execFileSync(process.execPath, [fileURLToPath(import.meta.url), "--verify"],
+            { cwd: REPO, encoding: "utf8", maxBuffer: 64 << 20, stdio: ["ignore", "pipe", "pipe"],
+              env: { ...process.env, KEY_PROV_CONTROL: "", KEY_PROV_OVERRIDES: p } });
+        } catch (e) {
+          out = (e.stdout ?? "") + (e.stderr ?? "");
+          code = e.status ?? 1;
+        }
+        return { out, code };
+      };
+      const plants = [
+        // Nine characters, the shape every real cell carries: an abbreviation of an object this clone holds has to
+        // be classified the same way its full sha is, or the audit is only reading length.
+        ["unreachable_commit", plant("unreachable", orphan.slice(0, 9)), "PROVENANCE_UNREACHABLE_COMMIT"],
+        ["absent_commit", plant("absent", "000000000"), "PROVENANCE_ABSENT_COMMIT"],
+      ];
+      let escaped = 0;
+      for (const [tag, p, want] of plants) {
+        const r = run(p);
+        const caught = r.code !== 0 && r.out.includes(want);
+        if (!caught) escaped += 1;
+        console.log("CONTROL " + tag + " caught=" + caught + " " + (r.out.match(/PROVENANCE_[A-Z_]+/) ?? ["-"])[0]);
+      }
+      // The negative plant: a cell whose commit is reachable must not draw either complaint, even though its text
+      // still disagrees with the derivation. Without this the two refusals above could be firing on any drift.
+      const neg = run(plant("reachable", git(["log", "-1", "--format=%H", "HEAD", "--", MATRIX]).trim().slice(0, 9)));
+      const stillFine = !neg.out.includes("PROVENANCE_UNREACHABLE_COMMIT") && !neg.out.includes("PROVENANCE_ABSENT_COMMIT");
+      if (!stillFine) escaped += 1;
+      console.log("CONTROL reachable_commit_not_accused caught=" + stillFine);
+      if (escaped) fail("PROVENANCE CONTROL FAIL " + escaped + " of " + (plants.length + 1)
+        + " planted carries did not produce the named refusal");
+      console.log("PROVENANCE CONTROL PASS: all " + (plants.length + 1) + " planted carries were classified correctly");
+    }
   }
 } finally {
   rmSync(tmp, { recursive: true, force: true });
