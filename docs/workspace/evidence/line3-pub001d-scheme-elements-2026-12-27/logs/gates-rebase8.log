@@ -262,7 +262,7 @@ log state: 254 CRLF lines, 0 bare LF; the Z1 block is the last thing zfix.py set
 G12 note: every exit above comes from the process named. If a tally here differs from the booked block, the booked block is stale and gets re-booked rather than patched quietly.
 === G12 done 2026-12-28T08:03:54+03:30 ===
 === Z1 diffstat and bare-LF census on the staged tree (3 lines, rewritten in place) ===
-zdiffstat fe23e4fff..staged (merge-base with origin/main, tip fe23e4fff): 66 files changed, 5654 insertions(+), 88 deletions(-)
+zdiffstat fe23e4fff..staged (merge-base with origin/main, tip fe23e4fff): 66 files changed, 5699 insertions(+), 88 deletions(-)
 zbareLF: 66 working-copy paths read, 66 ok, 0 bare, 0 deleted before this pass; znote: these are the same numbers the register row, the matrix row and witness.md book
 === G13 the doc gates and the doc-reading tallies on the text this unit commits, 2026-12-28T08:09:10+03:30 ===
 head 2af7e0678 | origin/main f8b044d77 | merge-base f8b044d77 | working paths dirty against HEAD: none
@@ -592,3 +592,36 @@ pinned checkout `git worktree add --detach D:\Temp\pin-fe23e4fff fe23e4fff`: rc=
 pinned checkout removed: yes
 S15 note: the carry file, the test file and the provenance tool are main's blobs on this head, so what the pinned run prints above is what this row inherits rather than authors; block F5d's 2 failed / 29 passed and --verify rc=1 are booked as the sixteenth head's state with this block naming whose they are
 === S15 done 2026-12-28T14:33:56+03:30 ===
+=== F5e the legs re-read on the settled and committed text, with the prints this round's prose cites, 2026-12-28T14:54:04+03:30 ===
+head 108fe8b5f | origin/main fe23e4fff | merge-base fe23e4fff | working paths dirty against HEAD: none
+leg name "test_the_provenance_tool_verifies_the_committed_carry_file" present at 843c636be rc=0, fe23e4fff rc=0, 108fe8b5f rc=0 (rc=0 means the name is in that blob)
+leg name "test_the_provenance_tool_refuses_a_carry_named_to_a_commit_this_head_cannot_reach" present at 843c636be rc=0, fe23e4fff rc=0, 108fe8b5f rc=0 (rc=0 means the name is in that blob)
+test-file size: 622 lines on 843c636be, 904 on fe23e4fff, 904 on this head - #2891 grew it 283/1, and block F5 read 25 tests on the fourteenth head where F5d counts 31
+git diff --name-status 843c636be fe23e4fff -- tests: ['M\ttests/test_key_matrix_check.py', 'A\ttests/test_pr_merge_ref_drift.py'] (the audit scan block F5d reads at 1047 files where F5c read 1046)
+  key-matrix test: blob 3b0912c2a on F5d's head fd9055433, 3b0912c2a on this head -> identical: True
+  carry TSV: blob b0e1430d0 on F5d's head fd9055433, b0e1430d0 on this head -> identical: True
+  provenance tool: blob 826c37c87 on F5d's head fd9055433, 826c37c87 on this head -> identical: True
+  matrix builder: blob 01a8c534d on F5d's head fd9055433, 01a8c534d on this head -> identical: True
+  closure census: blob 906d7ec88 on F5d's head fd9055433, 906d7ec88 on this head -> identical: True
+  keyboard TSV: blob 91e61206c on F5d's head fd9055433, 91e61206c on this head -> identical: True
+so the 266-second `tests/test_key_matrix_check.py` run at 2 failed and 29 passed carries from block F5d on the six identities above rather than being repeated here; the provenance node leg is cheap and is re-read below, and the fence pytest, whose file this pack does edit, is re-run too
+docgate_exit=0 | 45 passed in 443.43s (0:07:23)
+cov_exit=0 | 5 passed in 9.11s
+rdn_pytest_exit=0 | 11 passed in 10.30s
+fence_exit=0 | 12 passed in 101.61s (0:01:41)
+rdn_exit=0 | register 71 row headings, 71 distinct, max D-741, 0 duplicated, 0 malformed, 124 lead-in paragraphs, 0 glued, 70/71 headings separated, 1 flush (1 sheltered, 0 stale), dividers at 4537 | NOT RE-MEASURED: decision-row-lost-from-base
+rdn_control_exit=0 |   decision-number-duplicate: bites (no two rows may book the same `### D-<n>` number) |   decision-heading-malformed: bites (a `### D` row heading must read `### D-<digits> ` plus a title) |   decision-row-lost-from-base: bites (every row the base ref carries must still be present here) |   rules-divider-shape: bites (one `---` divider above the rules heading, with a blank line kept above it) |   row-heading-blank: bites (a `### D-<n>` row heading is separated from what precedes it by a blank line) |   row-heading-blank-exemption-live: bites (every shelt
+census_exit=0 | census keyboard=136 ({"VERIFIED":91,"BLOCKED":21,"DOCUMENTED DIVERGENCE":24}) context=193 ({"VERIFIED":180,"BLOCKED":9,"DOCUMENTED DIVERGENCE":4}) search=52 ({"VERIFIED":44,"DOCUMENTED DIVERGENCE":8}) | census toolbar=139 ({"MATCH":84,"ENTERPRISE_SCOPE":6,"PARTIAL":28,"GAP":15,"DOCUMENTED_DIVERGENCE":5,"P6_DESKTOP_ONLY":1}) register=141 rows, line-5 verified=51 partial=1 zero-scenario=0 | GREEN: line 5's four ledgers and its witness rows are in the closed dispositions this census pins
+runclaims_exit=0 | register 141 rows, 158 citations, 136 distinct runs, 21 rows cite no run, 0 cited runs absent from the map | 14 claims, 0 rows refusing | evidence 21 non-CI rows, 0 relocate, 3 resolve as written, 0 cite a directory, 18 phrase-only against a baseline of 18, 0 unresolvable, 0 ambiguous
+srccov_exit=0 | files 38 carriers 70 cites 153 anchored 96 unanchored 57 | baseline pinned 57 today 57 grown 0 shrunk 0 | GREEN: every anchored src citation resolves, and the unanchored class is exactly the pinned set
+F5e audit[report] rc=0 | audited 1047 files, 1 findings: lf-needle-on-raw-read=0, bare-lf-split-on-raw-read=1, crlf-needle-on-read=0 | 3 claims, 0 refusing
+F5e audit[--check --except] rc=0 | audited 1047 files, 0 findings: lf-needle-on-raw-read=0, bare-lf-split-on-raw-read=0, crlf-needle-on-read=0 | before exceptions: 1 findings, 1 suppressed by lf-needle-audit.exceptions
+head_verify_exit=1 | drifted cells: 64 across 15 rows; carried 64, refreshed 0 {"cubi_impl":7,"method":7,"precondition":7,"actual":14,"divergence":13,"evidence":13,"evidence_basis":3} | PROVENANCE_UNREACHABLE_COMMIT docs/qa/tools/v26-help-parity-audit/key-matrix-overrides.tsv names 8f8e0f22b in 15 cells and HEAD cannot reach it - the signature of a squash-merge, where the branch comm
+the diffstat this pack books, read off the committed head rather than the index: vs merge-base fe23e4fff: 66 files changed, 5654 insertions(+), 88 deletions(-) | vs origin/main fe23e4fff: 66 files changed, 5654 insertions(+), 88 deletions(-) | vs F5d's head fd9055433: 4 files changed, 162 insertions(+), 35 deletions(-)
+posfix dry-run on the settled text: dry: 0 substitution(s); 
+zfix measure on the committed head: merge-base(origin/main, HEAD) = fe23e4fff | origin/main tip = fe23e4fff ;; pass 1: measured files=66 ins=5654 del=88 ok=66 bare=0 deleted=0
+this head's register: 4547 CRLF lines, `### D-735` at line 3156, row headings from D-730 on: ['D-731:2437', 'D-730:2833', 'D-733:2891', 'D-732:3017', 'D-734:3073', 'D-735:3156', 'D-736:3754', 'D-737:3879', 'D-738:3996', 'D-739:4115', 'D-740:4284', 'D-741:4420']
+rows in the matrix's section 2.1 table on this head: 274
+log state before this block: 594 CRLF lines, 0 bare LF
+F5e note: everything above runs on the committed settled text, so the tallies this round's prose quotes are read off the tree that lands rather than off the tree the batch was drafted on; the only digits that move after this block are the ones the appended log lines add to the pack's own insertions
+=== F5e done 2026-12-28T15:06:40+03:30 ===

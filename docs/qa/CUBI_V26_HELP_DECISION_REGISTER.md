@@ -3413,8 +3413,10 @@ exceptions file suppresses, and `key-matrix-drift-provenance.mjs --verify` rc=0 
 15 rows carried and 0 refreshed. What carries is decided on the same two prints rather than on assumption: S13 measures
 one path moved between `ef4d11c9b` and `843c636be` - this register - and one blob moved between the fourteenth and
 fifteenth heads - the same file - so every leg that reads neither runs on byte-identical inputs, which is the reason the harness, the e2e suites, the
-`node --check` files and the product pytest keep F5's bookings on the fifteenth head. That carry did not outlive it:
-**#2891** (`2a4ebced6`, line5 KB-05 - 11 paths, rewriting `key-matrix-overrides.tsv` 17/17, `build-key-matrix.mjs`
+`node --check` files and the product pytest keep F5's bookings on the fifteenth head. Block S14's 14-path list is what decides
+whether they survive it, and it says they do: none of the paths main moved between `843c636be` and `fe23e4fff` is one those
+legs read, so they carry to the sixteenth head on that print. The key-matrix half of the carry is the one that died,
+because **#2891** (`2a4ebced6`, line5 KB-05 - 11 paths, rewriting `key-matrix-overrides.tsv` 17/17, `build-key-matrix.mjs`
 235/25, `line5-closure-census.mjs` 58/2, both shapes of the keyboard matrix, and `tests/test_key_matrix_check.py`
 itself by 283/1) and **#2892** (`fe23e4fff`, HS-035's `D-741` row - 4 paths, 117 lines filed in this register below
 `D-740`) landed while block F5c was running, so the branch went a sixteenth time onto `fe23e4fff` as `fd9055433`. Block
@@ -3435,7 +3437,13 @@ every plant biting, the closure census rc=0 at keyboard 136 / context 193 / sear
 runs / 0 cited runs absent and 14 claims refusing 0 rows, citation coverage rc=0 at 38 files / 70 carriers / 153 cites /
 96 anchored / 57 unanchored against a pinned 57 with nothing grown or shrunk, and the audit at rc=0 both ways over 1047
 files, the extra one being #2892's new `tests/test_pr_merge_ref_drift.py`, which block F5e counts the only test-tree
-addition between the two bases. One leg changes sign there, and this row says so instead of quoting F5: the key-matrix file
+addition between the two bases. Block F5e then re-reads the whole set on the committed settled text, head
+`108fe8b5f` with nothing dirty in the worktree - doc gates 45 passed in 443.43 s, coverage check 5 passed in 9.11 s,
+decision-number pytest 11 passed in 10.30 s, fence pytest 12 passed in 101.61 s, the census, run claims and citation
+coverage unchanged at keyboard 136 / context 193 / search 52 / toolbar 139, register 141 rows, 158 citations and 153 cites
+over 38 carriers, both audit contracts at the same 1047 files with the one finding suppressed, `--verify` still rc=1 over
+the same 64 drifted cells across 15 rows - and reads the diffstat off the commit rather than the index as 66 paths at
++5,654/−88, which is the tree the figures in this row describe. One leg changes sign there, and this row says so instead of quoting F5: the key-matrix file
 reads 2 failed and 29 passed at rc=1 in 266.53 s, 31 tests where block F5 read 25, both red legs in the provenance class
 - `test_the_provenance_tool_verifies_the_committed_carry_file`, which this cell has called the base's red since block
 I2, and `test_the_provenance_tool_refuses_a_carry_named_to_a_commit_this_head_cannot_reach`, which block F5e's
@@ -3614,8 +3622,8 @@ files, that fence test or this register are booked from blocks G11, D11, S8, S8b
 block E, block G8 or block G10, and re-read rather than carried on the twelfth head in block F1. **#2875** edits the body of `D-736`
 rather than a boundary, **#2850** files its row far above this one and **#2876** and **#2877** work below
 `D-736`, so what moved was the numbers a reader cites rather than the merge. The heading census on this head is
-71 `### D-` entries with 0 duplicates — `D-734` at `:3073`, this row at `:3156`, `D-736` at `:3754`, `D-737` at
-`:3879`, `D-738` at `:3996`, `D-739` at `:4115` and **#2889**'s `D-740` and **#2892**'s `D-741` filed below it — and that census is the
+71 `### D-` entries with 0 duplicates — `D-734` at `:3073`, this row at `:3156`, `D-736` at `:3766`, `D-737` at
+`:3891`, `D-738` at `:4008`, `D-739` at `:4127` and **#2889**'s `D-740` and **#2892**'s `D-741` filed below it — and that census is the
 instrument reading the file rather than a hand count: block F1 runs `register-decision-numbers.mjs --check` on the
 twelfth head at 69 row headings, 69 distinct, max D-739, 0 duplicated, 0 malformed, and `--control` makes all four
 plants bite; block S11 reads the same check on the thirteenth head and the four tallies come back the same, the lead-in
@@ -3631,7 +3639,9 @@ settle re-pins below, unchanged from block F5's reading, because #2890 wrote und
 this cell cites; block F5d reads the same check a fourth time on the sixteenth head at 71 row headings, 71 distinct, max
 D-741, 0 duplicated and 0 malformed, 124 lead-in paragraphs, 0 glued, 70 of 71 headings separated with the one flush
 sheltered and none stale, the dividers at 4477, and `--control` making the same four plants bite - the tallies moved
-because #2892 filed a row below this one and not because anything this unit wrote collided with it. Block M measured that on the
+because #2892 filed a row below this one and not because anything this unit wrote collided with it. Block F5e re-reads the
+same two contracts on the settled text with every tally unchanged and the divider sitting at 4537 instead, the 60-line
+difference being this row's own prose grown above it rather than a register edit. Block M measured that on the
 eighth head, whose register blob block S6 proves byte-identical to the ninth's; block G11 reads this file again
 once this prose settles, and prints the register's own line count beside the heading tally. The same tool prints `NOT RE-MEASURED: decision-row-lost-from-base` under `--check`
 on this head, because the worktree has no readable `--base` ref for a row a merge ate, and the pack
@@ -3693,7 +3703,7 @@ step 73 by position rather than the tail — the sweep is re-run with `--exclude
 first grep returned that file's own `.pyc` beside it — since `_STEP_VERSION = 73` at
 `tests/integration/test_postgres_mcp_project_selection_live.py:45` is used as
 `[_STEP_VERSION - 1] == _STEP_NAME` at `:166`, which is why its Postgres leg stayed green on the pushed
-head. Measured with this pack staged, the PR diff is 66 files, +5,654/−88 against
+head. Measured with this pack staged, the PR diff is 66 files, +5,699/−88 against
 `origin/main` `fe23e4fff`, and the bare-LF census over those 66 working-copy files reads 66 ok,
 0 bare. The SHA that clause carried
 until this sentence was written was stale in a way no measurement had surfaced: it read `f8b044d77`, the base the
@@ -3744,10 +3754,12 @@ more under it; block S14 re-reads the grep on `fe23e4fff` and prints the same si
 `git grep -c -E '^### D-735'` answers rc=1 with no line on main and rc=0 with a count of 1 on this head, where the
 mention total is 14. So the number is still unbooked where this row lands, the six mentions are still prose about the
 slot, and the eight extra ones are this row's own heading and body. That is now the condition a gate holds rather than a
-hand count: block F5d reads `register-decision-numbers.mjs --check` green on the head that lands at 71 row headings,
+hand count: block F5d reads `register-decision-numbers.mjs --check` green on the sixteenth head at 71 row headings,
 71 distinct, max D-741, 0 duplicated and 0 malformed, 124 lead-in paragraphs with 0 glued and 70 of 71 headings
 separated, the one flush sheltered and none stale, with `tests/test_register_decision_numbers.py` at 11 passed in 11.44 s
-and the four plants biting under `--control` in the same block. Evidence: `docs/workspace/evidence/line3-pub001d-scheme-elements-2026-12-27/witness.md`, which carries the
+and the four plants biting under `--control` in the same block, and block F5e re-reads both on the committed settled
+text at the same 71 headings, the same maximum and the same one sheltered flush with `tests/test_register_decision_numbers.py`
+at 11 passed in 10.30 s - which is the reading this landing-tense condition rests on. Evidence: `docs/workspace/evidence/line3-pub001d-scheme-elements-2026-12-27/witness.md`, which carries the
 seven local witness runs, the element rule as the served page prints it, the catalogue and refusal payloads read
 off the running server, and the storage round-trip.
 
