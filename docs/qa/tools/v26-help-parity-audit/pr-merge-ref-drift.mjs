@@ -32,6 +32,11 @@
  * (`git merge-tree --write-tree <main tip> <head>`) and asks whether that tree is the tree that landed, path by
  * path. `EXPLAINED` then means the content is accounted for; it does not mean CI tested it, and the line says so.
  *
+ * Line survival is counted whole line by whole line, never by substring. A branch that re-wraps a paragraph leaves the
+ * line it deleted as the leading part of a longer one, and `String.includes()` reads that as the line coming back. The
+ * first version of this tool refused its own landing, #2892, on exactly that reading: `rather than quietly narrowing
+ * coverage.` is gone as a line and present as the leading characters of line 43 of the landed `README.md`.
+ *
  * An unreadable or absent merge ref is a refusal, not a pass. `NOT RE-MEASURED` with exit 0 is exactly the shape that
  * lets an unchecked landing through, so here the safe direction is the hard one, even though HS-032 and HS-016 chose
  * a printed `not_re_measured` for their environment gaps: those claims re-runs in a full clone, this one has an
@@ -48,8 +53,8 @@ const PROBLEMS = {
   "merge-ref-parent": "the tree CI scored is the tree that landed for every path this branch owns",
   "owned-path-blob-identity": "every path this branch owns is byte-identical between the head and the landing, or "
     + "the difference is accounted for by an edit main made to that same path",
-  "shared-path-line-survival": "for a path both sides edited, every line this branch added survived and every line "
-    + "it dropped is gone",
+  "shared-path-line-survival": "for a path both sides edited, every line this branch added is a whole line of the "
+    + "landing and no line it dropped is one",
   "base-is-ancestor": "the commit named as the cut point is an ancestor of the head, so the owned path set is this "
     + "branch's own work and not somebody else's landing",
 };
@@ -114,6 +119,16 @@ function changedLines(git, base, head, path, sign) {
     .filter((x) => x.startsWith(sign) && !x.startsWith(sign.repeat(3)))
     .map((x) => x.slice(1))
     .filter((x) => x.trim());
+}
+
+/**
+ * The landed blob as a set of whole lines, blank ones dropped. Split rather than searched: containment would let a
+ * re-wrapped paragraph masquerade as a restored line, in both directions - a deleted line whose text now opens a
+ * longer one, and an added line that only survives because somebody else's text grew around it.
+ */
+function landedLines(git, landed, path) {
+  const text = git(["show", `${landed}:${path}`], true) || "";
+  return { text, set: new Set(text.split("\n").filter((x) => x.trim())) };
 }
 
 function judge({ git, landed, head, base, mergeRef }) {
@@ -196,17 +211,20 @@ function judge({ git, landed, head, base, mergeRef }) {
     }
     const added = changedLines(git, base, head, path, "+");
     const dropped = changedLines(git, base, head, path, "-");
-    const landedText = git(["show", `${landed}:${path}`], true) || "";
-    const missing = added.filter((x) => !landedText.includes(x));
-    const back = dropped.filter((x) => landedText.includes(x));
+    const here = landedLines(git, landed, path);
+    const missing = added.filter((x) => !here.set.has(x));
+    const back = dropped.filter((x) => here.set.has(x));
+    const wrapped = dropped.filter((x) => !here.set.has(x) && here.text.includes(x)).length;
+    const insideOnly = missing.filter((x) => here.text.includes(x)).length;
     explained.push({
       path, added: added.length, dropped: dropped.length,
       kept: added.length - missing.length, gone: dropped.length - back.length,
+      wrapped, insideOnly,
     });
     if (missing.length || back.length) {
       unjustified.push(path);
       problems.push(`LOST LINES ${path} - ${missing.length} of ${added.length} added lines absent from the landing, `
-        + `${back.length} of ${dropped.length} dropped lines still present`);
+        + `${back.length} of ${dropped.length} dropped lines still present, counted as whole lines`);
       refused.add("shared-path-line-survival");
     }
   }
@@ -284,7 +302,9 @@ function main() {
     + `scored differently from what landed, ${v.headDrift.length} changed head..landing\n`);
   for (const e of v.explained) {
     process.stdout.write(`  combined ${e.path}: added ${e.kept}/${e.added} present, dropped ${e.gone}/${e.dropped} `
-      + "absent\n");
+      + "absent"
+      + (e.wrapped || e.insideOnly
+        ? ` (${e.wrapped} dropped, ${e.insideOnly} added present only inside a longer landed line)` : "") + "\n");
   }
   if (v.trialNote) process.stdout.write(`  ${v.trialNote}\n`);
   for (const p of v.problems) process.stdout.write(`  ${p}\n`);
