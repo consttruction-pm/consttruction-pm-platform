@@ -179,8 +179,8 @@ files 38 carriers 70 cites 153 anchored 96 unanchored 57
 baseline pinned 57 today 57 grown 0 shrunk 0
 harness: apps\web\e2e\project-website-v26.mjs web sources: D:\Temp\line3-pub001d-wt\apps\web\src attributes painted through .dataset assignments: 216 attr names: 33/33 resolved attr=value pairs: 27/27 resolved command ids: 1/1 resolved api routes: 3/3 resolved PREFLIGHT GREEN: every asserted hook, command id and route resolves in the merged sources 
 === Z1 diffstat and bare-LF census on the staged tree (3 lines, rewritten in place) ===
-zdiffstat origin/main..staged: 65 files changed, 4333 insertions(+), 91 deletions(-)
-zbareLF: 65 working-copy paths read, 65 ok, 0 bare, 0 deleted before this pass; znote: these are the same numbers the register row, the matrix row and witness.md book
+zdiffstat origin/main..staged: 71 files changed, 4397 insertions(+), 379 deletions(-)
+zbareLF: 71 working-copy paths read, 71 ok, 0 bare, 0 deleted before this pass; znote: these are the same numbers the register row, the matrix row and witness.md book
 
 === P1 positional settle: the register lines this row cites, read back with grep -n ===
 2437:### D-731 — ADM-004p: a code labelled Global was filed with one project, and the window t
@@ -200,3 +200,25 @@ origin/main §2.1 date-led rows: 271
 this row present in working, absent on base: True / True
 === REBASE-5 batch done 2026-12-28T04:21:38+03:30 ===
 ram load 81% avail 1.47 GB
+=== R2 the key-matrix control re-pinned: ancestry in the right direction, exit captured direct, 2026-12-28T04:25:53+03:30 ===
+control checkout HEAD 81a830f90 | origin/main 81a830f90 | shallow false
+branch head 6f1bc4ad2 is an ancestor of the control commit? no
+merge-base(control, 6f1bc4ad2) = 81a830f90
+grep -c normalize_scheme_elements in the control tree: rc=1 out=''
+grep -c project-website-scheme-elements in control src: rc=1 out=''
+control_verify_exit=1 (node invoked directly, no pipe)
+control drift line: PROVENANCE_DRIFT docs/qa/tools/v26-help-parity-audit/key-matrix-overrides.tsv line 64 is not what the history implies (tracked 66 lines vs derived 66)
+head_verify_exit=1 | head drift line: PROVENANCE_DRIFT docs/qa/tools/v26-help-parity-audit/key-matrix-overrides.tsv line 64 is not what the history implies (tracked 66 lines vs derived 66)
+identical drift text on control and head: True
+note: block I2 printed main_control_exit=0 from $? after a subshell ending in tail -2, i.e. tail's exit; R is the first re-run and this block is the pinned one.
+=== O3 doc gates, coverage check and the doc-reading node audits on the settled text after R2, 2026-12-28T04:29:43+03:30 ===
+ram load 78% avail 1.78 GB
+docgate_o3_exit=0 | 45 passed in 194.15s (0:03:14)
+cov_o3_exit=0 | 5 passed in 14.38s
+rdn_check_exit=0 | register 67 row headings, 67 distinct, max D-737, 0 duplicated, 0 malformed, dividers at 3637
+census_control_exit=0 | CONTROL closed_row_reopens_on_the_old_red caught=true findings=3 first=register exchange-v26: status PARTIAL, expected VERIFIED CONTROL PASS: all 9 planted falsifications were refused 
+runclaims_exit=0 | 14 claims, 0 rows refusing|evidence 25 non-CI rows, 0 relocate, 3 resolve as written, 0 cite a directory, 22 phrase-only against a baseline of 22, 0 unresolvable, 0 ambiguous|
+srccov_exit=0 | files 38 carriers 70 cites 153 anchored 96 unanchored 57|baseline pinned 57 today 57 grown 0 shrunk 0|GREEN: every anchored src citation resolves, and the unanchored class is exactly the pinned set|
+preflight_o3_exit=0 | PREFLIGHT GREEN: every asserted hook, command id and route resolves in the merged sources
+O3 note: these legs read the settled doc text; what moves after them is only the diffstat digits the Z block and the five booked sentences carry, which zfix.py settles to its own fixed point and no gate reads.
+=== O3 done 2026-12-28T04:33:47+03:30 ===

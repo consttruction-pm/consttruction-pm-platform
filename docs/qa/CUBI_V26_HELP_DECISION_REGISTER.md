@@ -3304,15 +3304,20 @@ census line and that control line are in `logs/gates-rebase5.log` blocks D2 and 
 0 broken;
 `tests/test_pwrc20_legend_trace.py` 9 passed in 19.34 s; `tests/test_register_decision_numbers.py`,
 which arrives with #2876 and is this row's own uniqueness gate, 8 passed in 20.54 s; the doc gates this row rides on — evidence citations, src
-citation coverage, Help quote pairing, matrix row shape, register run claims — 45 passed in 135.88 s, and the same leg re-dispatched behind a busy host
-gives 45 again in 577.62 s, both at `docgate_exit=0`, so the tally is the measurement and the cost is
-the host; the
+citation coverage, Help quote pairing, matrix row shape, register run claims — 45 passed in 427.14 s, the same leg re-dispatched behind a busy host gives 45 again in
+577.62 s, and the leg re-passed on the settled text gives 45 in 240.92 s, every one at exit 0, so the
+tally is the measurement and the spread is the host; the
 census/boot/report-contract/key-matrix quartet splits: the census, boot and report-contract files are
 45 passed in 16.18 s, and `tests/test_key_matrix_check.py` run alone is 1 failed, 23 passed in 137.29 s. The one red is not
 this unit's and the log proves it on the base rather than arguing it: `key-matrix-drift-provenance.mjs
 --verify` exits 1 with the identical `PROVENANCE_DRIFT ... key-matrix-overrides.tsv line 64 ...
 (tracked 66 lines vs derived 66)` for ENG-KEY-K134 in a checkout pinned to `81a830f90` with none of
-this branch in it, and the commit that tool names as the last to touch that row is `322631bf6` (#2850),
+this branch in it -- block R2 re-runs that control with the ancestry checked in the direction that matters
+(`merge-base --is-ancestor 6f1bc4ad2 HEAD` is false, the merge-base is `81a830f90`), with `normalize_scheme_elements`
+and `project-website-scheme-elements` absent from that tree, and with the exit taken from `node` itself; the first
+control line got that last part wrong, and says so -- `main_control_exit=0` in block I2 is the exit of the `tail`
+that ends its subshell, not the tool's -- and the commit that tool names as the last to touch that row is
+`322631bf6` (#2850),
 which moved 44 lines of `docs/qa/CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.md` and the same 44 of the
 `.tsv` and re-emitted neither the carry file beside them nor a note that it needed re-emitting; CI cannot
 see the class at all, because `.github/workflows/ci.yml:36` checks out without a `fetch-depth`, the clone
@@ -3338,10 +3343,13 @@ onto `322631bf6`, a fifth onto `396046e31` and a sixth onto `81a830f90`, and no 
 **#2875** edits the body of `D-736` rather than a boundary, **#2850** files its row far above this one and
 **#2876** and **#2877** work below `D-736`, so what moved was the numbers a reader cites rather than the
 merge. The heading census on the sixth head is 67 `### D-` entries with 0 duplicates — `D-734` at
-`:3073`, this row at `:3156`, `D-736` at `:3390`, `D-737` at `:3515` — and that census is the
+`:3073`, this row at `:3156`, `D-736` at `:3398`, `D-737` at `:3523` — and that census is the
 instrument reading the file rather than a hand count: `register-decision-numbers.mjs --check` answers 67 row
 headings, 67 distinct, max D-737, 0 duplicated, 0 malformed, 4 claims and 0 refusing, and `--control` makes
-all four plants bite. Two positional citations did drift and both are named rather than laundered.
+all four plants bite. The same tool prints `NOT RE-MEASURED: decision-row-lost-from-base` under `--check`
+on this head, because the worktree has no readable `--base` ref for a row a merge ate, and the pack
+records that as an environment fact rather than a passed claim. Two positional citations did drift and
+both are named rather than laundered.
 `D-736` cites "register line 2953" for `D-734`'s sentence holding `D-735` open for this unit; #2850
 moved that sentence to `:3152-3153`, so 2953 now reads inside `D-733` and the cite misses — recorded here
 rather than repaired there, because that row is line 4's and nothing polices a bare register-line
@@ -3359,8 +3367,8 @@ pins step 73 by position rather than the tail — the sweep is re-run with `--ex
 first grep returned that file's own `.pyc` beside it — since `_STEP_VERSION = 73` at
 `tests/integration/test_postgres_mcp_project_selection_live.py:45` is used as
 `[_STEP_VERSION - 1] == _STEP_NAME` at `:166`, which is why its Postgres leg stayed green on the pushed
-head. Measured with this pack staged, the PR diff is 65 files, +4,333/−91 against
-`origin/main` `81a830f90`, and the bare-LF census over those 65 working-copy files reads 65 ok,
+head. Measured with this pack staged, the PR diff is 71 files, +4,397/−379 against
+`origin/main` `81a830f90`, and the bare-LF census over those 71 working-copy files reads 71 ok,
 0 bare. The earlier `logs/gates-rebase3.log` holds the same batch on `b2b8b11b6` and `logs/gates-rebase2.log`
 the one on `50d8bfb45` — whose first pass printed nothing for the python legs because it invoked
 `python` where this host's Git Bash PATH carries `py`, and whose re-pass produced them, recorded

@@ -256,20 +256,20 @@ same tree). `line5-closure-census.mjs`: GREEN exit 0 at `register=141 rows, line
 partial=1 zero-scenario=0`, and `LINE5_CENSUS_CONTROL=1` prints `CONTROL PASS: all 9 planted
 falsifications were refused`. `register-run-claims.mjs --check`: 141 rows / 154 citations / 134
 distinct runs / 14 claims / 0 rows refusing / 0 unresolvable. `src-citation-coverage.mjs`: GREEN at
-153 cites / 96 anchored / 57 unanchored, pinned set unmoved, 0 broken. `tests/test_pwrc20_legend_trace.py` 9 passed in 19.34 s; the five doc-gate files 45 passed in 135.88 s, and
-the same leg re-dispatched behind a busy host gives 45 again in 577.62 s, both at `docgate_exit=0`, so the
-tally is the measurement and the cost is the host; the
+153 cites / 96 anchored / 57 unanchored, pinned set unmoved, 0 broken. `tests/test_pwrc20_legend_trace.py` 9 passed in 19.34 s; the five doc-gate files 45 passed in 427.14 s, the same leg re-dispatched
+behind a busy host gives 45 again in 577.62 s, and the leg re-passed on the settled text gives 45 in
+240.92 s, every one at exit 0, so the tally is the measurement and the spread is the host; the
 census/boot/report-contract trio 45 passed in 16.18 s; `tests/test_key_matrix_check.py` alone 1 failed,
 23 passed in 137.29 s, and that one failure is the base's rather than this unit's: the same `--verify`
-run in a checkout pinned to `81a830f90` with none of this branch prints the identical `PROVENANCE_DRIFT ...
+run in a checkout pinned to `81a830f90` with none of this branch prints the identical (block R2 re-pins that control, proves the ancestry and takes the exit from `node`; the `main_control_exit=0` printed under block I2 was the exit of the `tail` that ended its subshell, not the tool's) `PROVENANCE_DRIFT ...
 line 64` and names `322631bf6` (#2850) as the last commit to touch that row, and #2850 moved 44 lines of
 each keyboard-matrix file without re-emitting `key-matrix-overrides.tsv`; CI cannot see the class because
 the checkout is shallow and the leg skips on that. #2876's `tests/test_register_decision_numbers.py`
 gives 8 passed in 20.54 s. A tail-pin sweep on this head finds no assertion left
 behind by step 74: the one file a crude `grep` flags, `tests/integration/test_postgres_mcp_project_selection_live.py`,
 pins step 73 by position, since `_STEP_VERSION = 73` at `:45` is indexed as `_STEP_VERSION - 1` at `:166`, rather than the tail, which is why its Postgres leg was green on the pushed head.
-Every changed file is CRLF-clean: the bare-LF census over the 65 files in `git diff --name-only origin/main` returns 65 ok,
-0 bare, on the head that lands with this pack staged, against `origin/main` `81a830f90`, +4,333/−91. The five
+Every changed file is CRLF-clean: the bare-LF census over the 71 files in `git diff --name-only origin/main` returns 71 ok,
+0 bare, on the head that lands with this pack staged, against `origin/main` `81a830f90`, +4,397/−379. The five
 doc-gate files and the node audits were re-passed on this text (45 passed in 240.92 s, `docgate_final_exit=0`), and
 `tests/test_help_coverage_matrix_check.py` gives 5 passed in 10.82 s because this booking touches a register row the coverage matrix reads. Browser legs are recorded as blocked on this host
 and none of them is booked: CI run 52058346108 is D-734's and is red at scenario 06, and HS-024 holds a
