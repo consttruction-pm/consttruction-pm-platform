@@ -3667,14 +3667,18 @@ distinct, max D-739, 0 duplicated, 0 malformed, 99 lead-in paragraphs, 0 glued, 
 base f8b044d7728157aeb89d9af0d6cc8b205c8a0a58: 67 headings, 0 lost here / 5 claims, 0 refusing,
 gate exit 0`. Booking the row above had left its own defect, repaired in this commit: `### D-739`
 went in where the blank above the divider had been, so the heading sat glued under D-738's last
-body line. Measured at the landing there were 2 glued row headings - line 675 (`D-613`, booked by
-another line in #2641 on 2026-12-21, left exactly as it stands) and line 3516 (this row's own,
-mine) - and one blank line was inserted above the second (+1/-0). The gate's fifth claim polices
-bold lead-in paragraphs, not `### D-` headings, so neither case moved its verdict: that coverage
-gap is named here and carried as a follow-up rather than quietly closed. Branch
+body line. Measured at the landing there were 2 glued row headings - line 3516 (this row's own,
+mine) and line 675, which was left exactly as it stands - and one blank line was inserted above the
+first (+1/-0). The foreign one was not booked glued and is not this line's to repair: 0 glued
+headings at `c303e6b3b` (#2641, the PR that created row D-613 on 2026-12-21) and at its parent, 2
+at `f578b6325` (#2748, line 3, merged `03:25:58Z` 2026-12-23), which put `D-613` under a
+909-character paragraph line and `D-705` under an 825-character one, and `02d48e2e1` (#2760, line
+3, merged `07:15:33Z` the same day) separated `D-705` and left `D-613` glued. The gate's fifth
+claim polices bold lead-in paragraphs, not `### D-` headings, so neither case moved its verdict:
+that coverage gap is named here and carried as a follow-up rather than quietly closed. Branch
 `line4/row103-e2e-host-conditions-2026-12-28` deleted remote and local, and this booking leaves the
-register at 3,693 CRLF lines with 0 bare LF, row D-739 spanning 3517..3681
-(this paragraph at 3642..3680), the divider at 3682 with its blank kept
+register at 3,697 CRLF lines with 0 bare LF, row D-739 spanning 3517..3685
+(this paragraph at 3642..3684), the divider at 3686 with its blank kept
 above, widest body line 99, 68 headings / 68 distinct / max D-739,
 100 lead-in paragraphs and 0 glued, and the only row heading still glued is at
 675 (1 of 68).
