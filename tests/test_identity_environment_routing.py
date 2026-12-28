@@ -413,16 +413,17 @@ def test_mounted_identity_files_match_the_reviewed_design_deliverable() -> None:
     assert '"live-cubi"' in resolver
     for address in ("/api/session", "/api/projects", "p6/earned-value", "/api/enterprise/"):
         assert address in resolver, address
-    # Stage 5 lands the fifth visual environment; map item 21 adds the resources pool, which is bound as a
-    # data id and reached through Engineering's Resources tab. The pin carries the whole bound list rather
-    # than a count: a surface leaves the sample set only when its own leg is written.
-    assert 'BOUND_ENVIRONMENTS = ["enterprise", "scenario", "reports", "assistant", "workbench", "resources"]' in " ".join(
+    # Stage 5 lands the fifth visual environment; map item 21 adds the resources pool and map item 22 the
+    # activity schedule, each bound as a data id and reached through a tab of Engineering. The pin carries
+    # the whole bound list rather than a count: a surface leaves the sample set only when its own leg is
+    # written.
+    assert 'BOUND_ENVIRONMENTS = ["enterprise", "scenario", "reports", "assistant", "workbench", "resources", "activities"]' in " ".join(
         resolver.split()
     )
-    # Engineering is not in the list above, and cannot be: only one of its tabs is bound, which is what
+    # Engineering is not in the list above, and cannot be: only two of its tabs are bound, which is what
     # the per-tab resolver below is for.
-    assert 'BOUND_TABS = { engineering: ["resources"] }' in " ".join(resolver.split())
-    assert 'const BOUND_ENVIRONMENTS = ["enterprise", "scenario", "reports", "assistant", "workbench", "resources"]' in resolver
+    assert 'BOUND_TABS = { engineering: ["resources", "activities"] }' in " ".join(resolver.split())
+    assert 'const BOUND_ENVIRONMENTS = ["enterprise", "scenario", "reports", "assistant", "workbench", "resources", "activities"]' in resolver
     # The two lists that must move together: the resolver's and the Workbench card's.
     bridge = (ROOT / "apps" / "web" / "src" / "identity-environments.ts").read_text(
         encoding="utf-8"
@@ -1021,7 +1022,9 @@ def test_served_witness_reads_the_workbench_sections_it_claims() -> None:
         "async function runIdentityScenarioJourney", 1
     )[0]
     assert 'await import("/identity/assets/js/source.js")' in enterprise
-    assert "the browser's own bound list must be the five visual environments plus the register's data id" in enterprise
+    assert ("the browser's own bound list must be the five visual environments plus the two tab ids the register and "
+            in enterprise), "map item 22 widens the bound list this leg asserts on, and its sentence has to say so"
+    assert '"the schedule add: "' in enterprise, "the message must name both reads it now counts, not one"
     assert 'lastBound.modes["portfolio-board"] === lastBound.mode_sample' in enterprise
     assert "the fifth identity environment states its live read" in enterprise
     assert "identity-sample-set" not in enterprise, "no identity document is unbound in this build"
@@ -1445,7 +1448,7 @@ def test_the_painted_kpi_basis_states_the_denominator_the_cap_creates() -> None:
     assert "90fda1bf0" in map_doc, "the header books #2874's landing, which is what this unit's map edit is for"
     assert "item 19's collision in a different slot" in item, "the class the unit belongs to is named in its own block"
     for coord in ("source.js:2352-2438", "source.js:2449", "source.js:2469-2476", "source.js:2254",
-                  "source.js:1743", "i18n.js:976", "i18n.js:151", "i18n.js:778",
+                  "source.js:1743", "i18n.js:1074", "i18n.js:151", "i18n.js:876",
                   "project_lifecycle_routes.py:11208", "project_lifecycle_routes.py:11359",
                   "project_lifecycle_routes.py:11415", "project_lifecycle_routes.py:11987"):
         assert coord in map_doc, f"{coord} is a coordinate this unit's insertions moved and re-measured"
@@ -1467,8 +1470,10 @@ def test_resources_tab_reads_the_resource_register_and_prints_only_served_values
     whole_screen = (ROOT / "apps" / "web" / "identity" / "assets" / "js" / "screens-core.js").read_text(encoding="utf-8")
     app = (ROOT / "apps" / "web" / "identity" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
 
-    # The per-tab mode: one tab of Engineering is bound, and nothing else about that environment changes.
-    assert 'const BOUND_TABS = { engineering: ["resources"] };' in resolver
+    # The per-tab mode: two tabs of Engineering are bound - the register (item 21) and the schedule (item
+    # 22) - and nothing else about that environment changes. The list is carried whole so a third tab can
+    # only join it by rewriting this pin.
+    assert 'const BOUND_TABS = { engineering: ["resources", "activities"] };' in resolver
     assert "if (tab && (BOUND_TABS[environment] || []).includes(tab)) return environmentDataMode(tab);" in resolver
     assert "if (environment === \"resources\") return resources;" in resolver
 
@@ -1613,9 +1618,13 @@ def test_served_resources_witness_reads_the_routes_and_frames_it_claims() -> Non
     for name in names:
         assert name in sample, f"{name} is banned by the witness but authored nowhere, so the ban never bites"
 
-    # The tab boundary is witnessed from both sides, on selectors the activities screen really paints — the
+    # The tab boundary is witnessed from both sides, on selectors the sample schedule really paints — the
     # leg first waited on `tr[data-act]` and `.eng-sub`, which that screen does not publish, and timed out.
-    assert '"#/engineering/resources"' in witness and '"#/engineering/activities"' in witness
+    # Map item 22 bound the activities tab, so the sample sibling this leg compares against is the gantt
+    # route; an activities check here would be asking a bound screen to prove it is sample.
+    assert '"#/engineering/resources"' in witness and '"#/engineering/gantt"' in witness
+    assert '"#/engineering/activities"' not in witness, \
+        "the resources leg no longer has an activities tab to call sample"
     assert 'document.querySelectorAll("tr.row-activity").length > 0 && Boolean(document.querySelector(".eng-viewbar"))' in witness, \
         "the leg must wait on what the activities screen publishes"
     assert "tr.row-activity" in witness and "eng-viewbar" in witness
@@ -1630,7 +1639,9 @@ def test_served_resources_witness_reads_the_routes_and_frames_it_claims() -> Non
     # Item 21's map block owes two statements a green suite would otherwise imply: that only reads are bound,
     # and that the served leg was red before it was green. Refusing the softening is the point.
     map_doc = (ROOT / "docs" / "design" / "CUBI_IDENTITY_DATA_BINDING_MAP_2026-12-23.md").read_text(encoding="utf-8")
-    item = map_doc.split("21. **The Engineering resources tab", 1)[1].split("## 5. The data contract", 1)[0]
+    item = map_doc.split("21. **The Engineering resources tab", 1)[1].split(
+        "22. **The Engineering activities tab", 1
+    )[0]
     for claim in ("What stays open", "46/46", "38/43", "45/46", "404 `ROUTE_NOT_FOUND`", "still names five",
                   "dataDate: null", "assignmentsWithoutPoolRow", "not a sixth identity environment",
                   "20/20", "5/6 green", "11/12 red", "6/6 green", "second round of reds",
@@ -1648,22 +1659,331 @@ def test_the_enterprise_leg_follows_the_bound_list_it_compares_against() -> None
     measured on a booted preview, not reasoned about: ``LEG RED runIdentityEnterpriseJourney`` with
     ``ASSERTION_FAILED: the browser's own bound list must be the five visual identities:
     ["enterprise","scenario","reports","assistant","workbench","resources"]``. Widening the literal is
-    only honest if the leg also asks the served module the tab question, otherwise six ids in a list
-    would be read by the next unit as six environments; both halves are pinned below, and the phrase the
+    only honest if the leg also asks the served module the tab question, otherwise seven ids in a list
+    would be read by the next unit as seven environments; both halves are pinned below, and the phrase the
     leg used to assert is refused so the set cannot be quietly re-narrowed.
+
+    Map item 22 moved the same literal a second time, and with it the tab half: the activities tab is live
+    now, so the sample proof of the boundary moved to ``engineering:gantt``. A pin that only counted ids
+    would have stayed green through a screen that began claiming a read it does not make.
     """
     legs = (ROOT / "apps" / "web" / "e2e" / "preview-e2e.mjs").read_text(encoding="utf-8")
     journey = legs.split("async function runIdentityEnterpriseJourney", 1)[1].split(
         "async function runIdentityScenarioJourney", 1
     )[0]
-    assert 'JSON.stringify(["enterprise", "scenario", "reports", "assistant", "workbench", "resources"])' in journey
+    assert 'JSON.stringify(["enterprise", "scenario", "reports", "assistant", "workbench", "resources", "activities"])' in journey
     assert "five visual identities" not in legs, "the leg still names a set the served module no longer holds"
     # The tab question is asked of the module, over the tabs a visitor can actually reach.
     assert 'mod.surfaceMode("engineering", tab)' in journey
     assert 'surfaces["engineering:" + tab]' in journey
-    assert 'for (const tab of ["resources", "activities", "summary"])' in journey
+    assert 'for (const tab of ["resources", "activities", "gantt", "summary"])' in journey
     # And the sample half of the rule survives the widening, read rather than assumed.
     assert "lastBound.modes.engineering === lastBound.mode_sample" in journey
     assert 'lastBound.surfaces["engineering:resources"] === lastBound.mode_live' in journey
-    assert 'lastBound.surfaces["engineering:activities"] === lastBound.mode_sample' in journey
+    assert 'lastBound.surfaces["engineering:activities"] === lastBound.mode_live' in journey, \
+        "map item 22 binds the activities tab, and the leg that owns the bound list says so"
+    assert 'lastBound.surfaces["engineering:gantt"] === lastBound.mode_sample' in journey
+    assert 'lastBound.surfaces["engineering:summary"] === lastBound.mode_sample' in journey
     assert '.concat("portfolio-board", "engineering")' in journey, "the environment must be in the census it asserts on"
+
+
+def test_activities_tab_reads_the_served_schedule_and_prints_only_served_values() -> None:
+    """Map item 22: the second tab bound inside an environment that stays sample.
+
+    The pin holds the reads apart from the page, because a screen that reads four routes can still lie about
+    which of them answered. ``p6/activities`` and ``p6/wbs`` are the two rows are painted from,
+    ``p6/relationships`` is the network the logic card folds, and ``p6/layouts`` is the one address this tab
+    shows as refused. Measured on the composed runtime: ``p6/activities`` answers 200 rows under
+    ``p6-activity-master-api.v1`` and ``p6/wbs`` 200 under ``p6-wbs-master-api.v1``; ``p6/relationships``
+    answers **200** under ``p6-relationship-api.v1`` — the route is composed whenever the runtime is handed a
+    relationship repository (`http/production_composition.py:2238-2246`, kwarg at :2395) and the preview hands
+    it one (`preview/runtime.py:3178`), so the first cut of this tab, which framed that read as a refusal and
+    printed ``SOURCE_UNREACHABLE`` over the 238 edges it had just served, was wrong about its own runtime. The
+    bare ``p6/layouts`` collection address does 404 ``ROUTE_NOT_FOUND``, because the composed route is
+    ``/p6/layouts/{scope}/{view_id}`` and an activity answer carries no view id to ask with.
+    """
+    resolver = (ROOT / "apps" / "web" / "identity" / "assets" / "js" / "source.js").read_text(encoding="utf-8")
+    whole_screen = (ROOT / "apps" / "web" / "identity" / "assets" / "js" / "screens-core.js").read_text(encoding="utf-8")
+    app = (ROOT / "apps" / "web" / "identity" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+    shell = (ROOT / "apps" / "web" / "identity" / "assets" / "js" / "screens-eng.js").read_text(encoding="utf-8")
+
+    # The schedule family, in the routes' own names, and the three contracts the screen was written against.
+    flat = " ".join(resolver.split())
+    for address in ("p6/activities", "p6/wbs", "p6/relationships", "p6/layouts"):
+        assert address in resolver, address
+    for contract in ('"p6-activity-master-api.v1"', '"p6-wbs-master-api.v1"', '"p6-relationship-api.v1"'):
+        assert contract in resolver, contract
+    # The schedule is the spine: its refusal blocks the screen, the node read's only narrows the codes.
+    assert "if (!scheduleRead.ok) return failActivities(scheduleRead.error);" in flat
+    assert "assignmentsWithoutPoolRow" in resolver and "activitiesWithoutWbsNode" in resolver
+    assert "ACTIVITY_CARRIED_FIELDS" in resolver, "the census of carried optional fields is a read, not a guess"
+    assert "dataDate: null," in resolver.split("async function runActivities", 1)[1], (
+        "the activity envelope sends no data date, so the bound view publishes none")
+    assert "p6/activities?limit" not in flat, "the screen asks for nothing the route would ignore"
+    # The reads, enumerated out of the read body instead of asserted one at a time: the three routes the tab
+    # binds and the one it shows as refused are present by address, no fifth address can be added quietly,
+    # and the doc comment elsewhere in the module that discusses a write route can neither satisfy nor defeat it.
+    read = resolver.split("async function runActivities", 1)[1].split("export function loadActivities", 1)[0]
+    assert re.findall(r"readJson\(`\$\{base\}([^`]*)`\)", read) == [
+        "/p6/activities", "/p6/wbs", "/p6/relationships", "/p6/layouts"], (
+        "the tab asks exactly four reads of the composed runtime, in the order it lists them")
+    for write in ("activity-operations", "progress-history", "period-actuals", "POST"):
+        assert write not in read, f"{write} is a route this read must not touch"
+
+    # The screen slice: renderActivities only, bounded below by the Costs screen it hands over to.
+    screen = whole_screen.split("export function renderActivities", 1)[1].split("export function renderCosts", 1)[0]
+    printed = re.sub(r"/\*.*?\*/", "", screen, flags=re.S)
+    assert "activitiesView()" in printed and "activitiesSections()" in printed
+    assert "resBook" not in printed, "the sample resource book is unreachable from this renderer"
+    assert 'data-act-provenance' in printed, "the read census belongs on the page"
+    # Each refusal card carries a hook built from its own section key, so a witness finds it by name instead
+    # of by the order the cards happen to print in. The literal below is the template, not a guessed id.
+    assert 'data-act-${key}' in printed, "a refusal card has to be addressable by the read it reports"
+    assert 'refusalCard("layout", "eng.actLayoutCard", "/p6/layouts")' in printed, (
+        "a refusal that names no address is indistinguishable from an empty card")
+    # The network is served here, so it is a card that reads the fold: its own hooks, its own census, and no
+    # branch that could frame an answered read as a refusal.
+    assert "${logicCard()}" in printed, "the edges the relationship read answered are printed by a served card"
+    assert 'data-act-logic data-act-links=' in printed, "a witness counts the printed edges off a hook, not off prose"
+    assert 'data-act-logic-status=' in printed, "and reads the status the route answered off the same card"
+    assert 'data-act-logic-census' in printed, "the whole-read census belongs on the page"
+    assert 'data-act-link="' in printed, "each printed edge is addressable by the id the read sent"
+    assert "SOURCE_UNREACHABLE" not in printed, (
+        "item 22's shipped defect was a card inventing a refusal code for a read the route answered")
+    assert "ACTIVITY_RELATIONSHIP_CONTRACT" in resolver, "the fold is written against one contract, named"
+    assert printed.count('disabled title="${esc(t(L, "eng.actWritesLocked"))}"') == 3, (
+        "the three write controls are refused with a reason, not removed and not offered")
+    for invented in ("Site survey and geotechnical investigation", "A100", "M700", "€ "):
+        assert invented not in printed, f"{invented} is an authored row, and it has no place in the bound screen"
+    assert "17" not in re.sub(r"\bdata-\w+", "", printed).replace("1033", ""), (
+        "the sample activity count is not printed by the bound screen")
+
+    # The application half: a bound tab is only bound if the document reads for it, repaints on it, and
+    # refuses writes on it. Each of these four lines was added by this unit; each is the only place it runs.
+    assert 'if (name === "engineering" && state.route.sub === "activities" && activitiesState().status === "idle") loadActivities();' in app
+    assert 'else if (state.route.name === "engineering" && state.route.sub === "activities") loadActivities({ force: true });' in app
+    assert 'const actRow = e.target.closest("tr[data-act]");' in app, "a served row is selectable by clicking it"
+    assert 'e.target.closest("tr[data-res]")' in app, (
+        "map item 21 shipped the pool rows with cursor:pointer and no handler; the whole-row hit is here now")
+    assert '"#/engineering/gantt"' in app, "the authored schedule moved off the bound tab"
+
+    # The shell hands the tab over and stops counting sample rows on it.
+    assert 'else if (sub === "activities") body = renderActivities(state);' in shell
+    nav = shell.split('<nav class="eng-nav"', 1)[1].split("</nav>", 1)[0]
+    assert "activities.length" not in nav, "the chip counts the read, not the sample module"
+    assert 'activitiesState().status === "ready"' in nav, "and it shows no number before the read answers"
+
+
+def test_the_bound_activities_copy_is_translated_in_both_bundles() -> None:
+    """Every label the bound schedule prints exists in both bundles, and no sentence asks for a variable its
+    call site does not send. Item 21 wrote this rule for the pool; the same defect class is what a second
+    screen would ship by accident, so the check is re-run over the new keys rather than trusted."""
+    i18n = (ROOT / "apps" / "web" / "identity" / "assets" / "js" / "i18n.js").read_text(encoding="utf-8")
+    screen = (ROOT / "apps" / "web" / "identity" / "assets" / "js" / "screens-core.js").read_text(encoding="utf-8")
+    en = i18n.split("  en: {", 1)[1].split("  fa: {", 1)[0]
+    fa = i18n.split("  fa: {", 1)[1].split("\n};", 1)[0]
+    slice_ = screen.split("export function renderActivities", 1)[1].split("export function renderCosts", 1)[0]
+    keys = sorted(set(re.findall(r'"(eng\.act[A-Za-z0-9_]+|state\.retry|common\.name)"', slice_)))
+    assert len(keys) >= 30, f"the bound screen reads its copy from the bundle, found {len(keys)}"
+    for key in keys:
+        assert f'"{key}"' in en, f"{key} missing from the English bundle"
+        assert f'"{key}"' in fa, f"{key} missing from the Persian bundle"
+    for key in keys:
+        raw = re.search(r'"%s": "([^"]*)"' % re.escape(key), en)
+        if not raw:
+            continue
+        asked = set(re.findall(r"\{(\w+)\}", raw.group(1)))
+        if not asked:
+            continue
+        sent = re.findall(r't\(L, "%s", \{([^}]*)\}' % re.escape(key), slice_)
+        assert sent, f"{key} asks for {sorted(asked)} but the screen never passes variables"
+        supplied = set(re.findall(r"(\w+):", " ".join(sent)))
+        assert asked <= supplied, f"{key} asks for {sorted(asked)}, the call site sends {sorted(supplied)}"
+    # The Persian gaps sentence is the one the paint test reads, so the pin reads it here as well.
+    assert "پیوندهای روابط" in re.search(r'"eng\.actGapLogic": "([^"]*)"', fa).group(1)
+    # A sentence about the runtime is a claim about it, in both bundles. The first cut of the write-lock reason
+    # said the preview *composes* `/p6/activity-operations`; nothing on this tab ever establishes that — the leg
+    # measures a GET to the address being refused by name (AT-ROUTES-activity-operations-refused-to-a-get), which
+    # says nothing about the POST — so the pin refuses the composition claim. And the reason is printed while the
+    # schedule read has not answered yet, so it may not quote a status code either: identity-source.test.mjs holds
+    # the same rule for the pending paint ("a read that has not run yet has no code to print").
+    for bundle, text in (("en", en), ("fa", fa)):
+        locked = re.search(r'"eng\.actWritesLocked": "([^"]*)"', text).group(1)
+        assert "/p6/activity-operations" in locked, f"{bundle} refuses a write without naming the address"
+        assert "this preview composes" not in locked and "ترکیب می\u200cکند" not in locked, (
+            f"{bundle} claims a composition this tab never measured: {locked[:120]}")
+        assert "404" not in locked and "ROUTE_NOT_FOUND" not in locked, (
+            f"{bundle} prints a status code on a surface that has not read: {locked[:120]}")
+
+
+def test_served_activities_witness_reads_the_routes_and_frames_it_claims() -> None:
+    """Item 22's claim is that a route answered 200 and the screen had been calling it a refusal, which only a
+    served runtime can decide.
+
+    A fixture can be written to answer anything, including the 238-edge network that this tab first framed as
+    ``SOURCE_UNREACHABLE``, so the unit's evidence is a browser leg — and a leg is only evidence while something
+    reads it. Every line below refuses a way the leg could go soft: addressing a route the resolver never reads
+    (so a green network check means nothing), reading an attribute the screen never paints (so the check passes
+    on an empty hook list), counting its own probes among the screen's loads, naming a project instead of taking
+    one from the register, steering the reload finding around instead of measuring it, or stamping a report
+    without the head it ran against. The three measurements that each cost a red run — the frozen load census,
+    the body-level code, and the plain ``data-dir`` edge attributes — are pinned by name.
+    """
+    witness = (ROOT / "apps" / "web" / "e2e" / "identity-activities-tab.mjs").read_text(encoding="utf-8")
+    resolver = (ROOT / "apps" / "web" / "identity" / "assets" / "js" / "source.js").read_text(encoding="utf-8")
+    screen = (ROOT / "apps" / "web" / "identity" / "assets" / "js" / "screens-core.js").read_text(encoding="utf-8")
+    sample = (ROOT / "apps" / "web" / "identity" / "assets" / "js" / "data.js").read_text(encoding="utf-8")
+
+    # Shared harness, and a report that says which tree it witnessed: `witness-boot.test.mjs` enforces the shape,
+    # these lines enforce that this leg joined it.
+    assert 'import { ensurePreview, stampWitnessReport } from "./witness-boot.mjs";' in witness
+    assert 'import { artifactsDir, gitHead, launchChrome, Page } from "./preview-e2e.mjs";' in witness
+    assert "await ensurePreview(baseUrl, log)" in witness
+    assert "stampWitnessReport(report, scenarios)" in witness
+    assert "head = gitHead()" in witness
+    assert "gitHead: head," in witness and "testedCodeSha: process.env.CUBI_TESTED_CODE_SHA ?? head," in witness
+    assert 'if (witness) await witness.stop();' in witness
+    assert 'writeFileSync(join(outDir, "identity-activities-tab.json")' in witness
+    assert 'if (report.status !== "passed") process.exitCode = 1;' in witness, "a red leg must be a red run"
+
+    # Routes: the leg asks the runtime the same six questions twice, in resolver order, and the four it claims as
+    # the screen's reads are exactly the four the resolver makes. Enumerated rather than searched one at a time:
+    # an added fifth address has to be refused here, not merely be absent from a list nobody reads.
+    grabs = re.findall(r'grab\(base \+ "(/p6/[a-z?=_0-9.-]*)"', witness)
+    assert len(grabs) == 12, f"the schedule probe and the route probe must ask the same six questions: {grabs}"
+    assert grabs[:6] == grabs[6:], "the two blocks drifted apart, so one of them is not measuring the other"
+    read_block = resolver.split("async function runActivities", 1)[1].split("export function loadActivities", 1)[0]
+    assert re.findall(r"readJson\(`\$\{base\}([^`]*)`\)", read_block) == [
+        "/p6/activities", "/p6/wbs", "/p6/relationships", "/p6/layouts"], "the resolver's reads moved"
+    assert grabs[:4] == re.findall(r"readJson\(`\$\{base\}([^`]*)`\)", read_block), (
+        "the leg probes four addresses the bound screen does not read, so its agreement proves nothing")
+    assert set(re.findall(r'"/p6/([a-z-]+)"', witness)) == {
+        "activities", "wbs", "relationships", "layouts", "activity-operations"}, "a route was added to the leg"
+
+    # The refused set is a claim about this composition. The relationship read is not in it: that is the defect
+    # this unit fixed, and a leg that still expected a 4xx there could not fail for it.
+    claimed = re.findall(r"^const CLAIMED = \[(.*)\]", witness, re.M)[0]
+    assert "/p6/relationships" not in claimed, "the network read is bound; a 4xx against it is a fault, not an expected no"
+    assert "/p6/layouts" in claimed and "/p6/activity-operations" in claimed, claimed
+    assert 'const SCHEDULE_CONTRACT = "p6-activity-master-api.v1";' in witness
+    assert 'const NODES_CONTRACT = "p6-wbs-master-api.v1";' in witness
+    assert 'const REL_CONTRACT = "p6-relationship-api.v1";' in witness
+    for contract in ("p6-activity-master-api.v1", "p6-wbs-master-api.v1", "p6-relationship-api.v1"):
+        assert contract in resolver, contract
+    for probe in ("AT-ROUTES-relationships-answer-edges", "AT-ROUTES-a-relationship-row-is-the-dto-the-resolver-folds",
+                  "AT-ROUTES-bare-layouts-refused", "AT-ROUTES-activity-operations-refused-to-a-get",
+                  "AT-ROUTES-limit-is-ignored-by-the-route"):
+        assert probe in witness, probe
+
+    # Frames: every selector and dataset key the leg reads is one the bound screen publishes, so a renamed hook
+    # fails the pin instead of quietly shrinking the leg to a fetch test.
+    for selector in ('tr[data-act]', "tr.act-group", "[data-act-panel]", "[data-act-provenance]",
+                     "[data-act-logic]", "[data-act-layout]", "[data-act-open]", "tr.row-activity",
+                     ".eng-viewbar", ".statusbar__demo", '[data-field="actFilter"]'):
+        assert selector in witness, selector
+    assert 'data-act-link="' in screen and "data-act-logic data-act-links=" in screen
+    assert 'data-dir="${dir}"' in screen and 'data-end="' in screen and 'data-missing="' in screen
+    for key in ("tr.dataset.actLink", "tr.dataset.dir", "tr.dataset.type", "tr.dataset.end", "tr.dataset.missing",
+                "card.dataset.actLinks", "card.dataset.actLogicStatus", "card.dataset.actEdges"):
+        assert key in witness, key
+    assert "dataset.actDir" not in witness and "dataset.actType" not in witness, \
+        "the edge rows carry plain attributes; a dataset guess reads undefined and passes on an empty list"
+
+    # The refusal is compared against the answer's own body, and the answered read against its own absence.
+    assert "read.truth.layouts.body?.code" in witness
+    assert "read.truth.layouts.code" not in witness, "`send()` puts the code on the JSON body, not the envelope"
+    assert "AT-REFUSAL-the-answered-network-is-not-framed-as-a-refusal" in witness
+    assert 'record("AT-REFUSAL-no-invented-code-reaches-the-logic-card",\n        !read.dom.logicText.includes("SOURCE_UNREACHABLE")' in witness
+    assert 'read.resolver.refused?.logic === null' in witness
+
+    # The load census is frozen at paint, so the harness's own `?limit=3` and write probes cannot be charged to
+    # the screen, and the screen's four addresses cannot be counted from prose.
+    assert "loadCensus = requests.slice();" in witness
+    assert '"/p6/activities,/p6/layouts,/p6/relationships,/p6/wbs"' in witness
+    assert "AT-CLEAN-the-load-asked-no-limit" in witness
+    assert 'method: "POST"' not in witness, "the activities leg may not write through the platform"
+    assert "AT-CLEAN-no-write-was-ever-sent" in witness and "AT-CLEAN-writes-are-refused-not-offered" in witness
+
+    # The cell probe is the check that a printed column came from the row the route sent for that id. Without
+    # awaitPromise the evaluate returns a Promise and every cell compares against undefined, so the promise flag
+    # is pinned inside that one block rather than anywhere in the file.
+    assert "awaitPromise: true" in witness
+    assert """'tr[data-act][data-id="' + CSS.escape(id) + '"]'""" in witness
+    cell_probe = witness.split("const cellsById = await page.evaluate", 1)[1].split("observed.printed_cells", 1)[0]
+    assert "awaitPromise: true" in cell_probe, "the cell read is the one place an unresolved Promise paints nothing"
+    assert "AT-PAINT-the-name-column-is-the-served-name" in witness
+    assert "AT-PAINT-codes-come-from-the-node-read" in witness
+    assert "AT-PAINT-no-code-is-borrowed-from-the-activity-row" in witness
+    assert "AT-PAINT-no-data-date-is-published" in witness
+
+    # The project comes from the served register, probed for a schedule that answers rows on the measured
+    # contract, so no id authored in this file can be what the leg agrees with.
+    assert 'fetch("/api/projects"' in witness
+    assert "AT-ENTRY-the-answering-schedule-is-on-the-measured-contract" in witness
+    assert "CUBI-REF" not in witness, "the witness may not name a project of its own"
+
+    # The ban list is the shipped sample schedule, checked against the file that authors it: a name nothing
+    # writes anywhere is a check that cannot fail.
+    invented = re.findall(r"^const INVENTED = \[([^\]]*)\]", witness, re.M)[0]
+    names = [n.strip().strip('"') for n in invented.split(",") if n.strip()]
+    assert len(names) >= 5, names
+    for name in names:
+        assert name in sample, f"{name} is banned by the witness but authored nowhere, so the ban never bites"
+
+    # The reload finding is measured, not steered around: the CDP reload of the address the visitor is on, its
+    # cause named from the document that causes it, and the deep-link half run separately on the address where
+    # the fragment survives. `page.evaluate(`location.reload()`)` is refused because that is the mechanism whose
+    # result the leg first mistook for a browser quirk.
+    assert 'page.cdp.send("Page.reload", { ignoreCache: false })' in witness
+    assert "page.evaluate(`location.reload()" not in witness
+    assert "identity/bridge.js:161 writes the hash from the path" in witness
+    assert "AT-RELOAD-a-path-shaped-address-returns-its-own-environment" in witness
+    assert '`${baseUrl}/identity/?project=${encodeURIComponent(target)}#/engineering/activities`' in witness
+    assert 'page.cdp.send("Page.navigate", { url: deepHref })' in witness
+    assert 'restored.hash === "#/engineering/activities"' in witness
+    assert "AT-RELOAD-the-panel-comes-back-with-the-same-activity" in witness
+
+    # The tab boundary is witnessed from both sides, and the sample side is the gantt route: map item 22 bound
+    # activities, so asking this leg to find a sample activities tab would ask a bound screen to prove it is not.
+    assert '"#/engineering/activities"' in witness and '"#/engineering/gantt"' in witness
+    assert "AT-CHIP-sibling-tab-is-labelled-sample" in witness
+    assert "AT-CHIP-sibling-tab-holds-no-bound-rows" in witness
+    assert "AT-CHIP-returning-restores-the-live-label" in witness
+    assert witness.count('await scenario("AT-') >= 12, "the leg collapsed to fewer served scenarios than it shipped with"
+
+    # Item 22's map block owes the statements a green suite would otherwise imply: that the refusal it prints is
+    # the only one this runtime gives, that the code was caught inventing one, and that the leg went red on the
+    # way to green. Refusing the softening is the point.
+    map_doc = (ROOT / "docs" / "design" / "CUBI_IDENTITY_DATA_BINDING_MAP_2026-12-23.md").read_text(encoding="utf-8")
+    item = map_doc.split("22. **The Engineering activities tab", 1)[1].split(
+        "## 5. The data contract the screens bind to", 1
+    )[0]
+    for claim in ("What was wrong here before this unit changed anything.", "What stays open",
+                  "SOURCE_UNREACHABLE", "238 edges", "404 `ROUTE_NOT_FOUND`", "?limit=3",
+                  "`dataDate` is published `null`", "activitiesWithoutWbsNode", "LAYOUT_NOT_BOUND",
+                  "identity/bridge.js:153-163", "identity-activities-tab.mjs",
+                  "77/2", "80/2", "82/82", "99/99"):
+        assert claim in item, claim
+
+
+def test_app_boot_reads_its_stored_view_after_the_vocabularies_it_needs() -> None:
+    """A stored Engineering view is restored while the module is still evaluating, so every vocabulary that
+    restore reads has to be declared above it.
+
+    ``RES_TABS`` sat two thousand lines below the restore when item 21 landed: opening the Resources tab,
+    reloading the document, and nothing else was enough to hit the temporal dead zone, because the saved
+    payload exists by then and the ``const`` does not. The identity document threw during module evaluation
+    and never booted. The pin is textual because the failure is a load order, and the browser leg in
+    ``identity-activities-tab.mjs`` is what shows the reload case running instead.
+    """
+    app = (ROOT / "apps" / "web" / "identity" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+    restore = app.index("const storedEng = readEngView();")
+    assert restore > 0
+    for name in ("RES_TABS", "RES_GRANS", "ACT_TABS", "ACT_MODES"):
+        declared = app.index(f"const {name} =")
+        assert declared < restore, f"{name} is read by the restore at {restore} and declared at {declared}"
+        used = app.index(f"{name}.includes(storedEng")
+        assert declared < used, f"{name} is used at {used} before it is declared at {declared}"
+    # Both bound tabs' view state round-trips, and neither stores a selection the reads did not answer.
+    assert "res: state.eng.res," in app and "act: state.eng.act," in app
+    assert 'typeof storedEng.act.sel === "string" ? storedEng.act.sel.slice(0, 60) : null' in app
