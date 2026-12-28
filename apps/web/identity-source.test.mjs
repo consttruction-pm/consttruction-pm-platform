@@ -379,18 +379,22 @@ test("every visual identity is bound, and the sample mode only exists for an id 
   const mod = await loadResolver("sample", {});
   assert.deepEqual(
     mod.BOUND_ENVIRONMENTS,
-    ["enterprise", "scenario", "reports", "assistant", "workbench", "resources"],
-    "stage 5 reaches the fifth visual identity; map item 21 adds the resources pool, and no other id",
+    ["enterprise", "scenario", "reports", "assistant", "workbench", "resources", "activities"],
+    "stage 5 reaches the fifth visual identity, map item 21 adds the resources pool and map item 22 the activity schedule, and no other id",
   );
   for (const id of mod.BOUND_ENVIRONMENTS) {
     assert.equal(mod.isEnvironmentBound(id), true, `${id} reads the platform`);
     assert.equal(mod.environmentDataMode(id), mod.MODE_LIVE, `${id} never shows the sample set`);
   }
-  /* `resources` is bound as a data id and not as a routed environment: Engineering itself is still
-     the sample, and only its Resources tab is live. That split is what surfaceMode guards. */
-  assert.equal(mod.environmentDataMode("engineering"), mod.MODE_SAMPLE, "the environment that carries the bound tab stays sample");
+  /* `resources` and `activities` are bound as data ids and not as routed environments: Engineering itself
+     is still the sample, and only those two tabs are live. That split is what surfaceMode guards. */
+  assert.equal(mod.environmentDataMode("engineering"), mod.MODE_SAMPLE, "the environment that carries the bound tabs stays sample");
   assert.equal(mod.surfaceMode("engineering", "resources"), mod.MODE_LIVE);
-  assert.equal(mod.surfaceMode("engineering", "activities"), mod.MODE_SAMPLE);
+  assert.equal(mod.surfaceMode("engineering", "activities"), mod.MODE_LIVE, "map item 22 binds the activities tab");
+  for (const sibling of ["gantt", "wbs", "costs", "progress", "baselines", "calendars", "relationships", "reports"]) {
+    assert.equal(mod.surfaceMode("engineering", sibling), mod.MODE_SAMPLE, `the ${sibling} tab beside the two bound ones stays sample`);
+  }
+  assert.equal(mod.surfaceMode("engineering"), mod.MODE_SAMPLE, "asking the environment, not a tab, is still the sample answer");
   /* The sample label survives only as the mode an unbound id would carry, which is no id the
      document can route to: it is kept so the fallback stays visible in code, not reachable. */
   assert.equal(mod.isEnvironmentBound("portfolio-board"), false);
@@ -2366,10 +2370,10 @@ test("the client posts what the control holds and never substitutes a key of its
  * rows in front of it — this runtime answers 5 register rows and the Enterprise fixture answers 2 — and the
  * sentence was unreachable for a second, quieter reason: `i18n.js` declared `ent.readsTruncated` twice in
  * each language, and a lookup answers the last declaration - the sentence keyed to `{max}`, which the call
- * site never passes and `t()` (i18n.js:976) fills only with what it is handed. Measured before the delete,
+ * site never passes and `t()` (i18n.js:1074) fills only with what it is handed. Measured before the delete,
  * `t("en","ent.readsTruncated",{register:14,projects:12})` answered "Register capped at {max} projects for
  * this load." This unit deletes the two shadowing declarations; the sentences that survive name both
- * numbers the call site holds (i18n.js:151 en, i18n.js:778 fa).
+ * numbers the call site holds (i18n.js:151 en, i18n.js:876 fa).
  *
  * These cases plant the over-cap shape on the route the Enterprise screen already reads and take the
  * served rows from that route rather than restating them, so the cap cuts the platform's own rows. What
@@ -2676,18 +2680,21 @@ function resourceRoutes({ pool = null, assignments = null, spreads = null } = {}
   };
 }
 
-test("only the resources tab of engineering is bound, and the tabs beside it are not", async () => {
+test("the resources and activities tabs of engineering are bound, and the tabs beside them are not", async () => {
   const mod = await import(SOURCE);
-  assert.equal(mod.surfaceMode("engineering", "resources"), mod.MODE_LIVE, "the bound tab reads the platform");
-  for (const sibling of ["activities", "wbs", "gantt", "costs", "progress", "baselines", "calendars", "relationships", "reports", null]) {
+  for (const tab of ["resources", "activities"]) {
+    assert.equal(mod.surfaceMode("engineering", tab), mod.MODE_LIVE, `the bound ${tab} tab reads the platform`);
+    assert.ok(mod.BOUND_ENVIRONMENTS.includes(tab), `${tab} is a data id in the bound set, or surfaceMode would answer sample`);
+    assert.equal(mod.isEnvironmentBound(tab), true, `${tab} is bound as a data id, which is what the tab ask reads`);
+  }
+  for (const sibling of ["wbs", "gantt", "costs", "progress", "baselines", "calendars", "relationships", "reports", null]) {
     assert.equal(mod.surfaceMode("engineering", sibling), mod.MODE_SAMPLE, `engineering/${sibling} stays on the labelled sample`);
   }
   assert.equal(mod.environmentDataMode("engineering"), mod.MODE_SAMPLE, "the environment itself is not claimed as live");
-  for (const id of ["enterprise", "scenario", "reports", "assistant", "workbench", "resources"]) {
+  for (const id of ["enterprise", "scenario", "reports", "assistant", "workbench", "resources", "activities"]) {
     assert.equal(mod.surfaceMode(id, null), mod.MODE_LIVE, `${id} is bound as a whole environment`);
   }
   assert.equal(mod.surfaceMode("portfolio-board", null), mod.MODE_SAMPLE);
-  assert.ok(mod.BOUND_ENVIRONMENTS.includes("resources"), "the resources pool is in the bound set");
 });
 
 test("the pool spends three reads and no write", async () => {
@@ -2859,4 +2866,452 @@ test("the list mode keeps every served row visible even when the parent chain is
   const filtered = screens.renderResources({ lang: "en", eng: { res: { mode: "hierarchy", tab: "notes", sel: null, filter: "serv-2" } } });
   assert.equal((filtered.match(/<tr class="res-row/g) || []).length, 1, "the filter narrows the answered rows");
   assert.ok(filtered.includes("The pool read carries no note field"), "and the notes tab still says what the read did not carry");
+});
+
+/* ============================== the activities schedule (map item 22) ==============================
+ *
+ * The Activities tab is the surface this document has cited most and bound least: it is the tab whose
+ * count `screens-core.js:338` printed as a literal 17, and whose rows `data.js:102` ships as seventeen
+ * authored activities with a float, a cost in EUR and a baseline finish on every one of them. The
+ * platform does keep an activity master, and this runtime answers it, so the same rule item 21 set for
+ * the pool now applies to the schedule: rows as answered, joins as answered, gaps named.
+ *
+ * The fixtures below are the shapes the composed preview was measured answering, field for field, from
+ * `p6_activity_master_api.py:55-91` (`_dto`) and `p6_wbs_master_api.py:77-89`, including the two things
+ * that answer does NOT carry: an as-of date, and any planned start. The layouts route is scripted to
+ * the refusal the booted page was shown to answer (`ROUTE_NOT_FOUND`, not mounted on this composition).
+ */
+
+const ACT_CONTRACT = "p6-activity-master-api.v1";
+const WBS_CONTRACT = "p6-wbs-master-api.v1";
+const REL_CONTRACT = "p6-relationship-api.v1";
+const ACT_ROUTES = {
+  activities: "/api/projects/CUBI-REF-003/p6/activities",
+  wbs: "/api/projects/CUBI-REF-003/p6/wbs",
+  relationships: "/api/projects/CUBI-REF-003/p6/relationships",
+  layouts: "/api/projects/CUBI-REF-003/p6/layouts",
+};
+const REFUSED = () => answer(404, {
+  code: "ROUTE_NOT_FOUND", retryable: false, message_key: "error.route.not_found",
+});
+
+/* The edge exactly as `_dto` builds it (`p6_relationship_api.py:39-53`): the type from an enum, the lag as
+   the string of a Decimal, and the row's own revision. Nothing here is a shape this file wished for; the
+   booted page was asked and answered 200 with 238 of these. */
+function relationshipRow(id, pred, succ, extra = {}) {
+  return {
+    contract_version: REL_CONTRACT, kind: "p6_relationship",
+    scope: { tenant_id: "preview", project_id: "CUBI-REF-003", project_revision: 7 },
+    relationship: {
+      relationship_id: id, predecessor_id: pred, successor_id: succ,
+      relationship_type: "FS", lag_value: "0", lag_unit: "working-day", record_revision: 1, ...extra,
+    },
+  };
+}
+
+function activityRelationships() {
+  return answer(200, {
+    contract_version: REL_CONTRACT,
+    relationships: [
+      relationshipRow("REL-SERV-1", "ACT-SERV-1", "ACT-SERV-2"),
+      relationshipRow("REL-SERV-2", "ACT-SERV-1", "ACT-SERV-3", { relationship_type: "SS", lag_value: "2.50" }),
+      /* A row the platform spelled with no lag member at all, so the census separates "zero" from "absent". */
+      relationshipRow("REL-SERV-3", "ACT-SERV-2", "ACT-SERV-4", { relationship_type: "FF", lag_value: null, lag_unit: null }),
+      /* An edge whose predecessor the activity read does not list — the answer's own disagreement, kept. */
+      relationshipRow("REL-SERV-4", "ACT-GHOST", "ACT-SERV-3", { relationship_type: "SF", lag_value: "-1.00", record_revision: 4 }),
+    ],
+  });
+}
+
+/* Every key the served dto carries, and only those. `duration_value` is a decimal string because the
+   platform builds it with str(Decimal); `percent_complete` is a float; the dates are ISO or null. */
+function activityRow(id, extra = {}) {
+  return {
+    contract_version: ACT_CONTRACT, kind: "p6_activity_master",
+    scope: { tenant_id: "preview", project_id: "CUBI-REF-003", project_revision: 7 },
+    activity: {
+      activity_id: id, name: `Served Activity ${id}`, short_name: `SH-${id}`,
+      activity_type: "task", status: "notstarted", status_code: "NT",
+      duration_value: "5.00", duration_unit: "d", duration_type: "fixed_duration",
+      cost_account_id: null, primary_resource_id: null,
+      actual_start: null, actual_finish: null, remaining_duration: 5, remaining_start: null,
+      percent_complete: 0, percent_complete_type: "duration",
+      expected_finish: null, planned_finish: "2026-10-05", suspend_date: null, resume_date: null,
+      leveling_priority: "normal", original_duration: 5, wbs_id: "WBS-01", record_revision: 2, ...extra,
+    },
+  };
+}
+
+function wbsNode(id, extra = {}) {
+  return {
+    contract_version: WBS_CONTRACT, kind: "p6_wbs_master",
+    scope: { tenant_id: "preview", project_id: "CUBI-REF-003", project_revision: 7 },
+    wbs: {
+      wbs_id: id, parent_kind: "wbs", parent_wbs_id: "WBS-ROOT", code: `C-${id}`,
+      name: `Node ${id}`, sequence_number: 1, record_revision: 1, status: "notstarted",
+      percent_complete_technique: "Physical", percent_complete: "0.0", ...extra,
+    },
+    milestones: [],
+  };
+}
+
+function activityRoutes({ activities = null, wbs = null, relationships = null, layouts = null } = {}) {
+  return {
+    [ACT_ROUTES.activities]: () => activities || answer(200, {
+      contract_version: ACT_CONTRACT,
+      activities: [
+        activityRow("ACT-SERV-1"),
+        /* A milestone the platform spelled in Persian, with no WBS node named at all. */
+        activityRow("ACT-SERV-2", {
+          name: "نصب ریل", short_name: null, activity_type: "milestone", status: "in_progress",
+          status_code: "IP", duration_value: "0.00", remaining_duration: 0, percent_complete: 100,
+          actual_start: "2026-11-04", wbs_id: null, record_revision: 9,
+        }),
+        /* A row that names a node the WBS read does not list — the answer's own disagreement. */
+        activityRow("ACT-SERV-3", {
+          wbs_id: "WBS-GHOST", duration_value: "3.50", suspend_date: "2026-11-09",
+          resume_date: "2026-11-16", leveling_priority: "high", status: "completed", status_code: "CM",
+          percent_complete: 100, actual_finish: "2026-11-20", expected_finish: "2026-11-18",
+        }),
+        /* A row whose optional fields are absent rather than zero. */
+        activityRow("ACT-SERV-4", {
+          name: null, status_code: null, primary_resource_id: "RES-SERV-9", cost_account_id: "CA-EAST",
+          duration_value: "12.00", duration_unit: null, original_duration: null,
+        }),
+      ],
+    }),
+    [ACT_ROUTES.wbs]: () => wbs || answer(200, {
+      contract_version: WBS_CONTRACT,
+      wbs_nodes: [
+        wbsNode("WBS-ROOT", { parent_kind: "project", parent_wbs_id: null, code: "0", name: "Served Root Node" }),
+        wbsNode("WBS-01", { code: "1", name: "Civil works" }),
+        wbsNode("WBS-02", { code: "2", name: "Track" }),
+        /* A node whose parent the read did not list: the tree is the answer's, disagreement included. */
+        wbsNode("WBS-ORPHAN", { code: "9", parent_wbs_id: "WBS-GONE" }),
+      ],
+    }),
+    [ACT_ROUTES.relationships]: () => relationships || activityRelationships(),
+    [ACT_ROUTES.layouts]: () => layouts || REFUSED(),
+  };
+}
+
+test("the activities tab is bound as a data id, and the tabs beside it are not", async () => {
+  const mod = await import(SOURCE);
+  assert.ok(mod.BOUND_ENVIRONMENTS.includes("activities"), "map item 22 adds the activity schedule as a bound data id");
+  assert.equal(mod.environmentDataMode("activities"), mod.MODE_LIVE);
+  assert.equal(mod.surfaceMode("engineering", "activities"), mod.MODE_LIVE, "the tab a visitor reaches is the bound surface");
+  /* The tab count is what the bound screen prints, so it comes from the read and not from the sample. */
+  for (const sibling of ["wbs", "gantt", "costs", "progress", "baselines", "calendars", "relationships", "reports", null]) {
+    assert.equal(mod.surfaceMode("engineering", sibling), mod.MODE_SAMPLE, `engineering/${sibling} stays on the labelled sample`);
+  }
+  assert.equal(mod.surfaceMode("engineering", "resources"), mod.MODE_LIVE, "item 21's bound tab stays bound");
+  assert.equal(mod.environmentDataMode("engineering"), mod.MODE_SAMPLE, "and the environment that carries both is still sample");
+});
+
+test("the schedule spends four reads on the activity family and no write", async () => {
+  CALLS.length = 0;
+  routes = { ...scriptedRoutes({}), ...activityRoutes() };
+  CONTEXT.projectState = "verified";
+  CONTEXT.projectId = "CUBI-REF-003";
+  const mod = await import(`${SOURCE}?case=activities-calls`);
+  await mod.loadActivities();
+  assert.deepEqual(CALLS.map((c) => `${c.method} ${c.path}`), [
+    `GET ${ACT_ROUTES.activities}`, `GET ${ACT_ROUTES.wbs}`,
+    `GET ${ACT_ROUTES.relationships}`, `GET ${ACT_ROUTES.layouts}`,
+  ], "the schedule, the node read it joins to, the network read it folds, and the layout address it refuses — nothing else");
+  assert.deepEqual([...new Set(CALLS.map((c) => c.method))], ["GET"], "a bound read surface sends no write");
+  for (const call of CALLS) assert.equal(call.query, "", `no query is asked of ${call.path}: the routes ignore it`);
+  /* progress-history and activity-period-actuals are composed routes this unit deliberately does not read;
+     if the resolver ever spends them, this census is where the claim breaks. */
+  assert.ok(!CALLS.some((c) => /progress-history|period-actuals/.test(c.path)), CALLS.map((c) => c.path));
+});
+
+test("the join turns a served wbs_id into the served code, and counts the rows it cannot", async () => {
+  CALLS.length = 0;
+  routes = { ...scriptedRoutes({}), ...activityRoutes() };
+  CONTEXT.projectState = "verified";
+  CONTEXT.projectId = "CUBI-REF-003";
+  const mod = await import(`${SOURCE}?case=activities-join`);
+  await mod.loadActivities();
+  const view = mod.activitiesView();
+  assert.equal(view.synthetic, false);
+  assert.equal(view.pending, false);
+  assert.equal(view.contract, ACT_CONTRACT);
+  assert.equal(view.revision, 7, "the scope's project revision, which is the only revision the answer carries");
+  assert.equal(view.dataDate, null, "the activity master answers no as-of date, and the screen prints none");
+  assert.equal(view.rows.length, 4);
+  const first = view.rows.find((r) => r.id === "ACT-SERV-1");
+  assert.equal(first.duration, "5.00", "a decimal string is carried as the platform spelled it, not coerced");
+  assert.equal(first.durationUnit, "d");
+  assert.equal(first.percent, 0);
+  assert.equal(first.wbsId, "WBS-01");
+  assert.equal(first.wbsCode, "1", "the code comes from the node read, not from the activity row");
+  assert.equal(first.wbsName, "Civil works");
+  assert.equal(first.plannedFinish, "2026-10-05");
+  assert.equal(first.revision, "2");
+  const milestone = view.rows.find((r) => r.id === "ACT-SERV-2");
+  assert.equal(milestone.name, "نصب ریل", "the served name is printed as the platform spelled it");
+  assert.equal(milestone.type, "milestone", "the served activity_type, not the sample's kind");
+  assert.equal(milestone.wbsId, null, "a row with no node named is kept, not dropped");
+  assert.equal(milestone.actualStart, "2026-11-04");
+  const ghost = view.rows.find((r) => r.id === "ACT-SERV-3");
+  assert.equal(ghost.wbsId, "WBS-GHOST");
+  assert.equal(ghost.wbsCode, null, "no code is invented for a node the read did not list");
+  assert.equal(ghost.suspendDate, "2026-11-09");
+  assert.equal(ghost.resumeDate, "2026-11-16");
+  assert.equal(view.rows.find((r) => r.id === "ACT-SERV-4").name, null);
+  assert.equal(view.reads.activities, 4);
+  assert.equal(view.reads.wbs, 4);
+  assert.equal(view.reads.activitiesWithoutWbsNode, 1, "the answer's own disagreement is counted");
+  assert.equal(view.reads.rowsWithoutStatus, 0);
+  assert.equal(view.reads.logicStatus, 200, "the relationship route is composed on this runtime, so the read answers");
+  assert.equal(view.reads.layoutStatus, 404);
+  assert.equal(view.reads.links, 4);
+  assert.equal(view.reads.linksWithoutActivity, 1, "an edge reaching an activity the schedule did not answer is counted, not hidden");
+  assert.equal(view.reads.linksWithLag, 2, "non-zero lag, counted over the served decimal strings");
+  assert.equal(view.reads.linksWithoutLag, 1, "an absent lag member is not the same answer as a zero one");
+  assert.deepEqual(view.linkTypes, { FS: 1, SS: 1, FF: 1, SF: 1 }, "the types are the served enum spellings");
+  assert.equal(view.linkContract, REL_CONTRACT);
+  assert.equal(view.logicError, null);
+  assert.deepEqual(view.links.map((l) => l.id), ["REL-SERV-1", "REL-SERV-2", "REL-SERV-3", "REL-SERV-4"]);
+  assert.equal(view.links[0].lag, "0", "a lag is carried as the platform spelled it, not coerced to a number");
+  assert.equal(view.links[2].lag, null, "and its absence is kept as an absence");
+  assert.equal(view.links[3].predMissing, true, "the edge whose predecessor the schedule never listed stays in the list, marked");
+  assert.equal(view.links[3].revision, "4");
+  assert.equal(view.rows.find((r) => r.id === "ACT-SERV-1").linkOut, 2, "the degree is this screen's arithmetic over the served ends");
+  assert.equal(view.rows.find((r) => r.id === "ACT-SERV-1").linkIn, 0);
+  assert.equal(view.rows.find((r) => r.id === "ACT-SERV-3").linkIn, 2, "including the edge that reaches it from an unanswered activity");
+  assert.equal(view.rows.find((r) => r.id === "ACT-SERV-4").linkIn, 1);
+  assert.deepEqual(view.statusCounts, { notstarted: 2, in_progress: 1, completed: 1 }, "counts taken here over the served status strings");
+  assert.equal(view.carried.of, 4);
+  assert.equal(view.carried.carried.name, 3);
+  assert.equal(view.carried.carried.short_name, 3);
+  assert.equal(view.carried.carried.status_code, 3);
+  assert.equal(view.carried.carried.cost_account_id, 1);
+  assert.equal(view.carried.carried.primary_resource_id, 1);
+  assert.equal(view.carried.carried.actual_start, 1);
+  assert.equal(view.carried.carried.suspend_date, 1);
+  assert.equal(view.carried.carried.wbs_id, 3);
+  /* The node list is the read's own, in the order it answered, so the grouping is the platform's tree. */
+  assert.deepEqual(view.nodes.map((n) => n.id), ["WBS-ROOT", "WBS-01", "WBS-02", "WBS-ORPHAN"]);
+  assert.equal(view.nodes[1].code, "1");
+});
+
+test("each frame states the answer its own read gave, and a refusal never blocks the schedule", async () => {
+  routes = { ...scriptedRoutes({}), ...activityRoutes() };
+  CONTEXT.projectState = "verified";
+  CONTEXT.projectId = "CUBI-REF-003";
+  const mod = await import(`${SOURCE}?case=activities-refusal`);
+  await mod.loadActivities();
+  const sections = mod.activitiesSections();
+  assert.equal(Object.keys(sections).sort().join(","), "activities,layout,logic,wbs");
+  assert.equal(sections.activities.state, "ready");
+  assert.equal(sections.wbs.state, "ready");
+  /* The defect this unit's booted leg measured: the relationship read answered 200 with 238 edges and the
+     frame printed a refusal code for it. An answered read gets an answered frame. */
+  assert.equal(sections.logic.state, "ready", "the relationship route is composed here, so the screen says it answered");
+  assert.equal(sections.logic.code, null, "and invents no code of its own");
+  assert.equal(sections.layout.state, "blocked", "the layout route is refused by the platform, and the screen says so");
+  assert.equal(sections.layout.code, "ROUTE_NOT_FOUND");
+  assert.equal(sections.layout.retryable, false, "a missing route is not a transient one");
+  assert.equal(sections.layout.messageKey, "error.route.not_found");
+  const view = mod.activitiesView();
+  assert.equal(view.refused.logic, null, "there is nothing to refuse about a read that answered");
+  assert.equal(view.reads.logicStatus, 200);
+  assert.equal(view.refused.layout.code, "ROUTE_NOT_FOUND");
+  assert.equal(view.refused.layout.status, 404);
+  assert.equal(view.scheduleError, null);
+  assert.equal(view.wbsError, null);
+  assert.equal(mod.activitiesState().status, "ready", "a refused read beside the table does not block it");
+});
+
+test("a refused relationship read is printed as the refusal the route answered", async () => {
+  routes = { ...scriptedRoutes({}), ...activityRoutes({ relationships: REFUSED() }) };
+  CONTEXT.projectState = "verified";
+  CONTEXT.projectId = "CUBI-REF-003";
+  const mod = await import(`${SOURCE}?case=activities-logic-refused`);
+  await mod.loadActivities();
+  const sections = mod.activitiesSections();
+  const view = mod.activitiesView();
+  assert.equal(sections.logic.state, "blocked");
+  assert.equal(sections.logic.code, "ROUTE_NOT_FOUND", "the code is the platform's, not one this screen fabricated");
+  assert.equal(sections.logic.messageKey, "error.route.not_found");
+  assert.equal(view.refused.logic.code, "ROUTE_NOT_FOUND");
+  assert.equal(view.refused.logic.retryable, false);
+  assert.equal(view.refused.logic.status, 404);
+  assert.equal(view.logicError, "ROUTE_NOT_FOUND");
+  assert.equal(view.reads.links, 0, "no edge is invented to fill a read that refused");
+  assert.equal(view.links.length, 0);
+  assert.equal(view.rows.find((r) => r.id === "ACT-SERV-1").linkOut, 0, "and no degree is printed beside a row the network never reached");
+  assert.equal(sections.activities.state, "ready", "the table survives its neighbour");
+});
+
+test("an empty relationship register is an empty frame, never a refusal", async () => {
+  routes = { ...scriptedRoutes({}), ...activityRoutes({ relationships: answer(200, { contract_version: REL_CONTRACT, relationships: [] }) }) };
+  CONTEXT.projectState = "verified";
+  CONTEXT.projectId = "CUBI-REF-003";
+  const mod = await import(`${SOURCE}?case=activities-logic-empty`);
+  await mod.loadActivities();
+  const view = mod.activitiesView();
+  assert.equal(mod.activitiesSections().logic.state, "empty", "the register is empty; the frame says that and nothing more");
+  assert.equal(mod.activitiesSections().logic.code, null);
+  assert.equal(view.refused.logic, null);
+  assert.equal(view.links.length, 0);
+  assert.equal(view.reads.links, 0);
+  assert.equal(view.reads.logicStatus, 200, "an empty answer is still the status the route gave");
+});
+
+test("a relationship answer on a contract this screen was not written for is stated, not painted", async () => {
+  routes = { ...scriptedRoutes({}), ...activityRoutes({
+    relationships: answer(200, { contract_version: "p6-relationship-api.v2", relationships: [relationshipRow("REL-FUTURE", "ACT-SERV-1", "ACT-SERV-2")] }),
+  }) };
+  CONTEXT.projectState = "verified";
+  CONTEXT.projectId = "CUBI-REF-003";
+  const mod = await import(`${SOURCE}?case=activities-logic-contract`);
+  await mod.loadActivities();
+  const sections = mod.activitiesSections();
+  const view = mod.activitiesView();
+  assert.equal(sections.logic.state, "blocked");
+  assert.equal(sections.logic.code, "CONTRACT_MISMATCH", "the client's own observation, named as such");
+  assert.equal(view.links.length, 0, "members of an unknown contract are not read as edges");
+  assert.equal(view.linkContract, "p6-relationship-api.v2", "and the contract that did answer is the one printed");
+  assert.equal(view.logicError, "CONTRACT_MISMATCH");
+  assert.equal(view.rows.length, 4, "the schedule keeps its rows: a foreign network is no reason to lose the table");
+  assert.equal(sections.activities.state, "ready");
+});
+
+test("the WBS read is a join, not a spine: its refusal narrows the codes and keeps the rows", async () => {
+  routes = { ...scriptedRoutes({}), ...activityRoutes({ wbs: answer(503, { code: "WBS_MASTER_UNAVAILABLE", retryable: true }) }) };
+  CONTEXT.projectState = "verified";
+  CONTEXT.projectId = "CUBI-REF-003";
+  const mod = await import(`${SOURCE}?case=activities-wbs-refused`);
+  await mod.loadActivities();
+  const view = mod.activitiesView();
+  assert.equal(view.rows.length, 4, "the schedule is the answer's, and a missing join does not delete it");
+  assert.equal(view.wbsError, "WBS_MASTER_UNAVAILABLE");
+  assert.equal(view.reads.wbs, 0);
+  assert.equal(view.reads.activitiesWithoutWbsNode, 3, "every row that named a node now names one the screen was not given");
+  assert.equal(view.nodes.length, 0);
+  assert.equal(mod.activitiesSections().wbs.state, "blocked");
+  assert.equal(mod.activitiesSections().activities.state, "ready");
+});
+
+test("an empty schedule is empty, not the seventeen sample activities", async () => {
+  routes = { ...scriptedRoutes({}), ...activityRoutes({ activities: answer(200, { contract_version: ACT_CONTRACT, activities: [] }) }) };
+  CONTEXT.projectState = "verified";
+  CONTEXT.projectId = "CUBI-REF-003";
+  const mod = await import(`${SOURCE}?case=activities-empty`);
+  await mod.loadActivities();
+  assert.equal(mod.activitiesView().rows.length, 0);
+  assert.deepEqual(mod.activitiesView().statusCounts, {});
+  assert.equal(mod.activitiesSections().activities.state, "empty", "the register answered no rows; the frame says that and nothing more");
+});
+
+test("a schedule on a contract this screen was not written for is stated, not painted", async () => {
+  routes = { ...scriptedRoutes({}), ...activityRoutes({ activities: answer(200, { contract_version: "p6-activity-master-api.v2", activities: [activityRow("ACT-FUTURE")] }) }) };
+  CONTEXT.projectState = "verified";
+  CONTEXT.projectId = "CUBI-REF-003";
+  const mod = await import(`${SOURCE}?case=activities-contract`);
+  await mod.loadActivities();
+  assert.equal(mod.activitiesState().status, "blocked");
+  assert.equal(mod.activitiesView().rows.length, 0, "an unexpected shape is not read for rows");
+  for (const key of ["activities", "wbs", "logic", "layout"]) {
+    assert.equal(mod.activitiesSections()[key].code, "CONTRACT_MISMATCH", `${key} carries the client's own observation`);
+  }
+});
+
+test("before the register answers, the bound schedule paints frames and no row", async () => {
+  const mod = await import(SOURCE);
+  const screens = await import("./identity/assets/js/screens-core.js");
+  const pending = mod.activitiesView();
+  assert.equal(pending.pending, true);
+  assert.equal(pending.rows.length, 0, "a bound screen shows a frame, not a row, until the platform answers");
+  for (const section of Object.values(mod.activitiesSections())) assert.equal(section.state, "loading");
+  const html = screens.renderActivities({ lang: "en", eng: {} });
+  assert.ok(html.includes('aria-busy="true"'), "the schedule area is a skeleton");
+  assert.ok(!/<tr class="act-row/.test(html), "no activity row is painted before the answer");
+  assert.ok(!html.includes("ROUTE_NOT_FOUND"), "a read that has not run yet has no code to print");
+  assert.ok(!html.includes("Site survey and geotechnical investigation"), "and no authored row stands in for it");
+});
+
+test("the bound activities screen paints served rows, its own counts, and the platform's refusal", async () => {
+  const src = await import(SOURCE);
+  const screens = await import("./identity/assets/js/screens-core.js");
+  CALLS.length = 0;
+  routes = { ...scriptedRoutes({}), ...activityRoutes() };
+  CONTEXT.projectState = "verified";
+  CONTEXT.projectId = "CUBI-REF-003";
+  await src.loadActivities({ force: true });
+  const html = screens.renderActivities({ lang: "en", eng: { act: { mode: "wbs", tab: "status", sel: null, filter: "" } } });
+  const fa = screens.renderActivities({ lang: "fa", eng: { act: { mode: "list", tab: "gaps", sel: "ACT-SERV-3", filter: "" } } });
+
+  for (const served of ["ACT-SERV-1", "ACT-SERV-2", "ACT-SERV-3", "ACT-SERV-4", "نصب ریل",
+    "5.00", "3.50", "2026-10-05", "2026-11-20", "RES-SERV-9", "CA-EAST", "WBS-GHOST",
+    "p6-activity-master-api.v1", "ROUTE_NOT_FOUND", "error.route.not_found", "notstarted", "milestone",
+    "REL-SERV-2", "2.50", "working-day", "p6-relationship-api.v1"]) {
+    assert.ok(html.includes(served), `the served value ${served} is printed`);
+    assert.ok(fa.includes(served), `${served} is served, so it is printed in Persian as well`);
+  }
+  /* The node codes only appear where the join reached the document: the English render groups on the
+     WBS tree, the Persian one is in list mode with the gaps tab open. */
+  for (const joined of ["Civil works", "WBS-ROOT"]) {
+    assert.ok(html.includes(joined), `the joined node ${joined} is printed`);
+  }
+  assert.ok(html.includes('data-act-provenance'), "the census of what the reads carried is on the page");
+  assert.ok(html.includes("4/4"), "the roll-up states how many rows it read");
+  assert.ok(/counted on this screen/i.test(html), "a computed figure says it was computed here");
+  assert.ok(html.includes('data-act-layout'), "the layout card is a place on the page even though it is refused");
+  assert.ok(/WBS-GHOST/.test(html), "the missing node is shown as the id the answer carried");
+  assert.ok(html.includes("names a node the WBS read did not list"), "and stated as absent from the join");
+  assert.ok(html.includes("not carried"), "a field the rows did not carry is labelled, not filled");
+  assert.ok(fa.includes("پیوندهای روابط"), "the gaps tab states the missing routes in the visitor's language");
+
+  /* The logic card. Both renders select an activity with exactly two edges on the read — the English one
+     ACT-SERV-1 (REL-SERV-1, REL-SERV-2), the Persian one ACT-SERV-3 (REL-SERV-2, REL-SERV-4) — so the hook
+     is the fold's own count, and the rows are the edges that touch the selected row and no others. */
+  assert.ok(html.includes('data-act-logic data-act-links="2"'), "the card counts the edges of the selected activity");
+  assert.ok(fa.includes('data-act-logic data-act-links="2"'), "and counts them the same way in the other language");
+  assert.ok(html.includes('data-act-logic-status="200"'), "the status the route answered is on the card, not a guessed one");
+  assert.ok(html.includes('data-act-logic-census'), "the whole-read census is a place on the page");
+  assert.ok(html.includes("edges read here: 4"), "four edges on the read, counted from the payload");
+  assert.ok(fa.includes("یال‌های خوانده‌شده"), "and stated in the visitor's language too");
+  assert.ok(/data-act-link="REL-SERV-1"[^>]*data-dir="out"/.test(html), "the edge is printed with the direction the answer states");
+  assert.ok(!html.includes('data-act-link="REL-SERV-4"'), "an edge that does not touch the selected activity is not printed as if it did");
+  assert.ok(fa.includes('data-act-link="REL-SERV-4"'), "and the other selection reaches the other edges");
+  assert.ok(fa.includes("ACT-GHOST"), "a dangling end is printed as the id the answer carried");
+  assert.ok(fa.includes("فعالیتی که خواندن پاسخ نداد"), "and named as an activity the schedule read did not answer");
+  assert.ok(!html.includes("SOURCE_UNREACHABLE") && !fa.includes("SOURCE_UNREACHABLE"), (
+    "a read that answered has no invented code to print — the defect the booted leg measured"));
+  assert.ok(!html.includes("act-arrow") && !html.includes("Critical path"), "no arrow or path is drawn for a network this screen only lists");
+
+  /* Nothing the prototype authored survives: the 17 sample rows, their float, their EUR costs, their
+     baseline dates, and the layout chip whose route this screen just watched be refused. */
+  for (const invented of ["Site survey and geotechnical investigation", "Mobilization", "Substantial completion",
+    "Piling and foundations", "A100", "A220", "M700", "CW-221", "PM-100", "Northwind Rail",
+    "€ ", "2026-11-22", "as of 2026-11", "baselineFinish", "Critical path: 6 activities"]) {
+    assert.ok(!html.includes(invented), `the invented value ${invented} never reaches the bound screen`);
+  }
+  for (const gone of ['data-action="act-insert"', 'data-action="act-split"', 'data-action="act-delete"', 'data-action="act-undo"']) {
+    assert.ok(!html.includes(gone), `${gone} is not offered by a read surface`);
+  }
+  assert.equal((html.match(/disabled title="Bound read surface/g) || []).length, 3, "the three write controls are present and refused with a reason");
+  assert.ok(html.includes("reads only"), "and the toolbar says what the screen is");
+  assert.ok(!/\{\w+\}/.test(html) && !/\{\w+\}/.test(fa), "no unfilled placeholder reaches the document");
+});
+
+test("a schedule selection the register did not answer for cannot survive the paint", async () => {
+  const screens = await import("./identity/assets/js/screens-core.js");
+  const html = screens.renderActivities({ lang: "en", eng: { act: { mode: "wbs", tab: "status", sel: "A100", filter: "" } } });
+  assert.ok(html.includes('data-act-panel data-act-id="ACT-SERV-1"'), "the panel falls to a row the answer carried");
+  assert.ok(!html.includes('data-act-panel data-act-id="A100"'));
+});
+
+test("the grouped view keeps every served row even when its node is missing", async () => {
+  const screens = await import("./identity/assets/js/screens-core.js");
+  const grouped = screens.renderActivities({ lang: "en", eng: { act: { mode: "wbs", tab: "dates", sel: null, filter: "" } } });
+  assert.equal((grouped.match(/<tr class="act-row/g) || []).length, 4, "four rows answered, four rows painted");
+  assert.ok(grouped.includes("the node read did not list"), "and the gap the grouping hit is said out loud");
+  const filtered = screens.renderActivities({ lang: "en", eng: { act: { mode: "list", tab: "status", sel: null, filter: "serv-3" } } });
+  assert.equal((filtered.match(/<tr class="act-row/g) || []).length, 1, "the filter narrows the answered rows");
+  assert.ok(filtered.includes("Progress history and calendar usage"), "and the gaps tab still names what this screen cannot show");
 });

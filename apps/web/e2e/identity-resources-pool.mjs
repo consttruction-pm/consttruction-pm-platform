@@ -404,17 +404,20 @@ async function main() {
       observed.chip_resources = live;
       record("RP-CHIP-resources-tab-is-labelled-live", !/demo|sample|نمونه/i.test(live.chip), live.chip);
       record("RP-CHIP-resources-tab-carries-the-served-project", live.meta.includes(target), live.meta);
-      await page.evaluate(`location.hash = "#/engineering/activities"`);
+      /* The sample sibling used to be the activities tab. Since map item 22 binds that tab too, the tab
+         that still proves the boundary is the gantt route, which renders the authored schedule workspace
+         and nothing from the reads; the bound activities screen has its own leg. */
+      await page.evaluate(`location.hash = "#/engineering/gantt"`);
       await page.waitFor(
         `(() => document.querySelectorAll("tr.row-activity").length > 0 && Boolean(document.querySelector(".eng-viewbar")))()`,
-        "the activities tab paints its own sample schedule", PAINT_WAIT,
+        "the gantt route paints its own sample schedule", PAINT_WAIT,
       );
       const sibling = await page.evaluate(`(() => ({
         chip: (document.querySelector(".statusbar__demo") || {}).textContent || "",
         rows: document.querySelectorAll("tr.res-row").length,
         activities: document.querySelectorAll("tr.row-activity").length,
       }))()`);
-      observed.chip_activities = sibling;
+      observed.chip_gantt = sibling;
       record("RP-CHIP-sibling-tab-is-labelled-sample", /demo|sample|نمونه/i.test(sibling.chip), sibling.chip);
       record("RP-CHIP-sibling-tab-holds-no-bound-rows", sibling.rows === 0 && sibling.activities > 0, sibling);
       await page.evaluate(`location.hash = "#/engineering/resources"`);
@@ -468,7 +471,7 @@ async function main() {
     entered: observed.entered,
     paint: observed.paint,
     outside_pool: observed.outside,
-    chip: { resources: observed.chip_resources, activities: observed.chip_activities },
+    chip: { resources: observed.chip_resources, gantt: observed.chip_gantt },
     api_requests: observed.api_requests,
     family_requests: observed.family_requests,
     exceptions,
