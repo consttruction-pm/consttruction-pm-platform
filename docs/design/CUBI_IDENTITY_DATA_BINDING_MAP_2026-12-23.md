@@ -422,7 +422,7 @@ deployable contract whose *last* mile is a flag and a provider, not a missing HT
     `cubi-portfolio-selection.v1` contract the pulse already reads, and an accepted choice re-asks the screen
     through `loadWorkbench({ force: true })` instead of re-filtering the rows the page happens to hold, so
     the note beside the register states the re-read's answer rather than the click.
-    The sixth identity leg (`preview-e2e.mjs:5057`, called last at `:7160` so the five above are witnessed
+    The sixth identity leg (`preview-e2e.mjs:5084`, called last at `:7187` so the five above are witnessed
     against the selection they find) proves on a live preview: one POST per choice and exactly three non-GET
     calls in the leg; the served `current` equal to the clicked key with `persisted === true`; the painted
     register equal to the route's own first `Math.min(visible, WB_ROW_CAP)` rows and strictly shorter than
@@ -437,7 +437,7 @@ deployable contract whose *last* mile is a flag and a provider, not a missing HT
     Registered rather than claimed: the refusal this runtime can reach through the served route is the one an
     empty key draws, and `PORTFOLIO_REQUEST_INVALID` arrives word for word in both the `data-served`
     attribute and the printed sentence, while the window it spends is that single POST and it changes
-    neither the group the screen holds nor the rows it prints (`preview-e2e.mjs:5357-5384`) — a refusal
+    neither the group the screen holds nor the rows it prints (`preview-e2e.mjs:5384-5411`) — a refusal
     re-asks nothing. `PORTFOLIO_KEY_UNKNOWN` and `PORTFOLIO_STORE_UNAVAILABLE` are refused in the scripted
     suite only (`apps/web/identity-source.test.mjs:2300-2322`, `:2326-2339`, both languages printing the
     literal code): nothing here can make the store answer 503 or name a group the register does not hold, so
@@ -461,7 +461,7 @@ deployable contract whose *last* mile is a flag and a provider, not a missing HT
     slice dropped — so the green is measured rather than assumed.
     What stays open is the served half: this runtime answers 5 register rows, so `registerTruncated: true` has
     still never been *witnessed* in a painted document, and item 17's leg can only assert the served-five
-    shape it was shown. The witness's own `WB_ROW_CAP = 6` (`apps/web/e2e/preview-e2e.mjs:4713`, `:5096`) is
+    shape it was shown. The witness's own `WB_ROW_CAP = 6` (`apps/web/e2e/preview-e2e.mjs:4740`, `:5123`) is
     pinned against the client's cap by `tests/test_identity_environment_routing.py`, so the two constants
     cannot drift apart while the branch stays unexercised on a served page.
 
@@ -585,23 +585,39 @@ deployable contract whose *last* mile is a flag and a provider, not a missing HT
     Gates. Ten cases in `apps/web/identity-source.test.mjs:2613-2862`, red before the implementation (58 pass / 10
     fail at the cut) and 68/68 after; `tests/test_identity_environment_routing.py` at 36 passed, its enterprise /
     scenario / production-session siblings at 6, 5 and 26 passed and the command-register check at 4 skipped; a
-    fourteen-defect control battery over the three new python pins (`D:/Temp/u21/controls-py.py`) bit 14/14 with the
-    files restored byte-for-byte and all three pins green again after every plant. Three of those plants did not
+    twenty-defect control battery over the four new python pins (`D:/Temp/u21/controls-py.py`) bit 20/20 with the
+    files restored byte-for-byte and every pin green again after every plant. Three of those plants did not
     bite on the first run of the battery and the battery was reported red rather than the plants dropped: the pin
     checked a string that the leg writes twice, so renaming one copy left the other to satisfy it. The leg now has
     its route set taken as a set, its phantom-envelope read refused by name, and its activities wait pinned to the
     whole predicate — which is the same lesson item 20 recorded, in a new place. Then the part items 18-20 could not
     do: this unit's central claim is a *refusal*, and a fixture can be written to refuse anything, so
     `apps/web/e2e/identity-resources-pool.mjs` witnessed it on a booted preview — **46/46 checks over 10 scenarios**
-    at head `7604a362d`, three GETs and no write in the tab's own load census, route JSON / resolver state / painted
+    at head `7604a362d` with this unit's diff in the working tree, which is what the leg's own `gitHead` stamps —
+    three GETs and no write in the tab's own load census, route JSON / resolver state / painted
     DOM shown to be the same 40 rows, the 404 painted rather than drawn as an empty curve, and no authored row from
     the sample pool anywhere in the document. It aborted first (a fresh worktree has no web build, and the managed
-    preview exits 2 rather than serving a stale one) and was red twice on the way: 38/43, where the harness read the refusal
-    code off the envelope instead of the body, expected a `resource_id` entry in a census that tracks the nine
+    preview exits 2 rather than serving a stale one) and was red twice on the way: 38/43, where the harness read the
+    refusal code off the envelope instead of the body, expected a `resource_id` entry in a census that tracks the nine
     optional fields, counted its own `?limit=3` probe as one of the document's reads, and waited on `tr[data-act]` /
     `.eng-sub` — selectors the activities tab does not paint (`tr.row-activity` / `.eng-viewbar` do); then 45/46 on
     a probe check that matched the word "limit" and so caught the shell's `/api/enterprise/users?limit=200`. Every
     red was the harness measuring the wrong thing, and every fix is a check the leg now actually runs.
+    A second round of reds came from the unit's own harnesses, and both were measured before either was edited.
+    `npm test` at `36ef612c8` ran seven stages green (3262+16+12+68+71+18, zero failures) and then went **11/12 red**
+    in `e2e/witness-boot.test.mjs`: the new leg serialised its report through a local, so no JSON reached
+    `apps/web/e2e/artifacts/identity-resources-pool` and the CI gate would have had no artifact to read — the write
+    line was fixed, the rule was not. The same change then invalidated a claim the *older* legs carry:
+    `runIdentityEnterpriseJourney` compares the served `BOUND_ENVIRONMENTS` against a literal that named five ids, so
+    on a booted preview the six legs came back **5/6 green** with
+    `ASSERTION_FAILED: the browser's own bound list must be the five visual identities:
+    ["enterprise","scenario","reports","assistant","workbench","resources"]` (`D:/Temp/u21/legs-red.log`, while the
+    other five legs stayed green — the red belonged to that one claim). The leg now reads the six-id set *and* asks
+    the served module the tab question — `surfaceMode` for `engineering:resources`, `:activities`, `:summary`, plus
+    the environment's own mode — so six ids cannot be mistaken for six environments; re-run **6/6 green**
+    (`D:/Temp/u21/legs-green.log`), and the routing file grew a pin for both halves (37 passed) that refuses the
+    phrase the leg retired.
+
     Coordinates: this unit inserts lines above most of the map's cites, so the 34 claimed coordinates in the map, the
     suite banners, the python pins and `source.js`'s own comments were re-measured against HEAD and re-pointed
     (`D:/Temp/u21/drift.py`, `drift2.py`, `repoint.py`, checked both-ends by `verify_repoint.py`); one span was
@@ -612,7 +628,14 @@ deployable contract whose *last* mile is a flag and a provider, not a missing HT
     `3193-3206→3205-3218`, `3319→3326`, and the six suite ranges in §4, each shifted by five lines. `i18n.js:144`,
     `i18n.js:145`, `i18n.js:151`, `screens-core.js:20`, `screens-core.js:261`, `screens-other.js:43`,
     `screens-other.js:61`, `screens-other.js:737`, `data.js:311`, `app.js:11` and `source.js:19` were re-checked and
-    did not move.
+    did not move. The leg correction then inserted 27 lines into `preview-e2e.mjs`, so the 7 coordinates this map
+    cites inside that file were re-measured the same way (`preview-e2e.mjs:5057→5084`, `:7160→7187`,
+    `:5357-5384→5384-5411`, `:4713→4740`, `:5096→5123`, `:6709→6736`, `:6742→6769`) and each verified at both ends.
+    `D:/Temp/u21/drift3.py` read all 183 `preview-e2e.mjs:NN` cites in the repository against HEAD for the same
+    question: 109 still resolve, 71 move with this unit, 3 were already false at the head this branch was cut from.
+    The other 66 are left to their owners and counted here rather than silently rewritten — 42 in
+    `docs/workspace/` evidence and audit records, which are transcripts of the head they were written at, 11 in other
+    lines' `apps/web/e2e` harness comments, and 13 in `docs/qa`, `docs/audit`, `docs/governance`, `docs/deploy`.
     What stays open. Only reads: `p6/resources` carries no rates, no capacities and no notes on this composition, the
     spread route is not mounted, so demand-vs-capacity over time cannot be shown at all and this unit ships the
     refusal instead of a curve. Nothing writes; the resource write family (`POST …/p6/resources`, the modify and
@@ -805,7 +828,7 @@ this diff. Each stage's diff against `main` is that stage's work and nothing els
 
 No new harness file is added under `apps/web/e2e/`, because the register census belongs to another line. The fifth
 leg is a function appended to the harness that already exists — `runIdentityWorkbenchJourney`, called at
-`apps/web/e2e/preview-e2e.mjs:6742` from the same identity Chrome profile as the other four and exported beside them —
+`apps/web/e2e/preview-e2e.mjs:6769` from the same identity Chrome profile as the other four and exported beside them —
 and `tests/test_identity_environment_routing.py` pins both halves of that contract, the call site and the export
 line, because a leg no harness can import is a leg nothing counts. The same test pins the leg's two read censuses —
 the path allowlist and the injected method counter — because a leg that silently lost its injection would still
@@ -841,7 +864,7 @@ against 248 and 44 at #2815's landing, the whole delta being this module's 23 �
 witness gives the five spans §3 records.
 
 One local fact is reported rather than edited away. `main()` runs the pre-existing `runEnterpriseJourney` at
-`apps/web/e2e/preview-e2e.mjs:6709`, twenty-one lines before the identity block, and that leg asserts English
+`apps/web/e2e/preview-e2e.mjs:6736`, twenty-one lines before the identity block, and that leg asserts English
 register copy at `:1385`. This host's Chrome answers Persian: a fresh profile started by the harness's own
 `launchChrome()` — which the carried file still gives no `--lang` flag — with no earlier scenario and
 `localStorage["cubi:workspace-locale"]` null, reports `navigator.language === "fa"` (languages `fa, en-US, en`) and

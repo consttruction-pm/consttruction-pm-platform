@@ -479,9 +479,8 @@ async function main() {
   report.total_checks = checks.length;
   report.passed_checks = checks.filter((row) => row.status === "pass").length;
   const json = JSON.stringify(report, null, 2);
-  const file = join(outDir, "identity-resources-pool.json");
-  writeFileSync(file, `${json}\n`);
-  log(`report: ${file} (${report.passed_checks}/${report.total_checks} checks, verdict ${report.status})`);
+  writeFileSync(join(outDir, "identity-resources-pool.json"), `${json}\n`);
+  log(`report: ${join(outDir, "identity-resources-pool.json")} (${report.passed_checks}/${report.total_checks} checks, verdict ${report.status})`);
   console.log(`RESOURCES_POOL_WITNESS ${report.status} checks=${report.passed_checks}/${report.total_checks} scenarios=${scenarios.length}`);
   if (report.status !== "passed") process.exitCode = 1;
 }

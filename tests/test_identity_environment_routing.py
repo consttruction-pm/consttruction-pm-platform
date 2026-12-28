@@ -1021,7 +1021,7 @@ def test_served_witness_reads_the_workbench_sections_it_claims() -> None:
         "async function runIdentityScenarioJourney", 1
     )[0]
     assert 'await import("/identity/assets/js/source.js")' in enterprise
-    assert "the browser's own bound list must be the five visual identities" in enterprise
+    assert "the browser's own bound list must be the five visual environments plus the register's data id" in enterprise
     assert 'lastBound.modes["portfolio-board"] === lastBound.mode_sample' in enterprise
     assert "the fifth identity environment states its live read" in enterprise
     assert "identity-sample-set" not in enterprise, "no identity document is unbound in this build"
@@ -1632,5 +1632,37 @@ def test_served_resources_witness_reads_the_routes_and_frames_it_claims() -> Non
     map_doc = (ROOT / "docs" / "design" / "CUBI_IDENTITY_DATA_BINDING_MAP_2026-12-23.md").read_text(encoding="utf-8")
     item = map_doc.split("21. **The Engineering resources tab", 1)[1].split("## 5. The data contract", 1)[0]
     for claim in ("What stays open", "46/46", "38/43", "45/46", "404 `ROUTE_NOT_FOUND`", "still names five",
-                  "dataDate: null", "assignmentsWithoutPoolRow", "not a sixth identity environment"):
+                  "dataDate: null", "assignmentsWithoutPoolRow", "not a sixth identity environment",
+                  "20/20", "5/6 green", "11/12 red", "6/6 green", "second round of reds",
+                  "183 `preview-e2e.mjs:NN` cites", "left to their owners"):
         assert claim in item, claim
+
+
+def test_the_enterprise_leg_follows_the_bound_list_it_compares_against() -> None:
+    """A leg that writes the bound set into an assertion owns a claim about the module, and item 21 moved it.
+
+    ``runIdentityEnterpriseJourney`` imports the served ``source.js`` inside the page and compares the
+    module's own ``BOUND_ENVIRONMENTS`` with a literal. The literal named five ids until this unit added
+    the register's data id, so the leg went red at that comparison before the rest of it could run —
+    measured on a booted preview, not reasoned about: ``LEG RED runIdentityEnterpriseJourney`` with
+    ``ASSERTION_FAILED: the browser's own bound list must be the five visual identities:
+    ["enterprise","scenario","reports","assistant","workbench","resources"]``. Widening the literal is
+    only honest if the leg also asks the served module the tab question, otherwise six ids in a list
+    would be read by the next unit as six environments; both halves are pinned below, and the phrase the
+    leg used to assert is refused so the set cannot be quietly re-narrowed.
+    """
+    legs = (ROOT / "apps" / "web" / "e2e" / "preview-e2e.mjs").read_text(encoding="utf-8")
+    journey = legs.split("async function runIdentityEnterpriseJourney", 1)[1].split(
+        "async function runIdentityScenarioJourney", 1
+    )[0]
+    assert 'JSON.stringify(["enterprise", "scenario", "reports", "assistant", "workbench", "resources"])' in journey
+    assert "five visual identities" not in legs, "the leg still names a set the served module no longer holds"
+    # The tab question is asked of the module, over the tabs a visitor can actually reach.
+    assert 'mod.surfaceMode("engineering", tab)' in journey
+    assert 'surfaces["engineering:" + tab]' in journey
+    assert 'for (const tab of ["resources", "activities", "summary"])' in journey
+    # And the sample half of the rule survives the widening, read rather than assumed.
+    assert "lastBound.modes.engineering === lastBound.mode_sample" in journey
+    assert 'lastBound.surfaces["engineering:resources"] === lastBound.mode_live' in journey
+    assert 'lastBound.surfaces["engineering:activities"] === lastBound.mode_sample' in journey
+    assert '.concat("portfolio-board", "engineering")' in journey, "the environment must be in the census it asserts on"
