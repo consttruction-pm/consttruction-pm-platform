@@ -18,6 +18,18 @@
  *   --register=<path>     the file to judge, for a fixture copy
  *   --control             plant one falsification per claim and refuse if any claim cannot fail
  *
+ * HS-034 - the same census has to see a row heading that lost its blank line, because a booking is exactly what
+ * takes that blank away. A landing paragraph is appended to the end of a row; when the append consumes the blank
+ * above the divider or above the next row instead of adding its own, the next `### D-<n>` heading sits flush under
+ * the previous row's last body line. Measured 2026-12-28 with `git log -S` over the register: this line did that to
+ * its own `D-739` at 998a6efe1 (line 3516), and one commit `f578b6325` (#2748, line 3) did it twice at once -
+ * `D-613` under a 909-character paragraph line and `D-705` under an 825-character one - of which #2760 four hours
+ * later repaired one. Nothing above catches any of it: a row heading is not a bold lead-in, so
+ * `paragraph-lead-in-blank` reads all three cases as clean. `row-heading-blank` is the claim that reads them, and it
+ * scores a glued heading belonging to another line through `register-decision-numbers.exceptions` (read next to this
+ * tool) instead of rewriting that line's row - which is rule 4's other half: a number is booked once and a row is
+ * edited by the line that owns it.
+ *
  * The claims are in `PROBLEMS`. A base ref this checkout cannot read is not a pass: it lands in
  * `not_re_measured` and the tool prints that it could not re-measure, on the rule HS-016's shallow-checkout leg set.
  * Nothing here pins the row count, because the register grows on every landing and a pinned count would make every
@@ -38,6 +50,10 @@ const HEADING = /^### D-(\d+) /;
 const FIRST_HEADING = /^### D-(\d+) /m;
 const LOOKS_LIKE = /^### D/;
 const RULES_HEADING = "## Rules this register keeps";
+const EXCEPTIONS = resolve(HERE, "register-decision-numbers.exceptions");
+// One sheltered heading per line, named by row number and not by line number: the register grows at the bottom, so
+// a pinned line would rot on the next landing and quietly stop sheltering the case it was written for.
+const EXEMPT_ENTRY = /^row-heading-blank:\s*D-(\d+)\s*$/;
 
 /** Every claim this tool makes. `--control` plants one falsification for each of these five. */
 const PROBLEMS = {
@@ -46,6 +62,8 @@ const PROBLEMS = {
   "decision-row-lost-from-base": "every row the base ref carries must still be present here",
   "rules-divider-shape": "one `---` divider above the rules heading, with a blank line kept above it",
   "paragraph-lead-in-blank": "a paragraph opened by a bold lead-in is separated from what precedes it by a blank line",
+  "row-heading-blank": "a `### D-<n>` row heading is separated from what precedes it by a blank line",
+  "row-heading-blank-exemption-live": "every sheltered heading named in the exceptions file is still glued here",
 };
 
 /**
@@ -59,6 +77,14 @@ const PROBLEMS = {
  * checks "no double blank appeared" cannot see a missing blank, so the shape is a claim here.
  */
 const LEAD_IN = /^\*\*[^*]{2,100}\.\*\*/;
+
+const NOT_RE_MEASURED = {
+  "decision-row-lost-from-base": "no readable --base ref here, so a row a merge ate has no subject to diff "
+    + "against - an environment fact, not a verified claim. Re-run with --base=<pre-merge main>, or in a full clone.",
+  "row-heading-blank-exemption-live": "register-decision-numbers.exceptions is not readable here, so a glued row "
+    + "heading has no named list to score against - an environment fact, not a verified claim. Re-run where the "
+    + "exceptions file sits next to the gate.",
+};
 
 function arg(name, fallback = null) {
   const exact = process.argv.find((x) => x.startsWith(`--${name}=`));
@@ -77,7 +103,22 @@ function rows(text) {
   return { lines, heads };
 }
 
-function judge(text, baseHeads) {
+/** The sheltered row numbers, or null when the list itself is unreadable in this checkout. */
+function readExemptions() {
+  if (!existsSync(EXCEPTIONS)) return null;
+  try {
+    const rows = new Set();
+    for (const line of readFileSync(EXCEPTIONS, "utf8").split(/\r?\n/)) {
+      const m = EXEMPT_ENTRY.exec(line.trim());
+      if (m) rows.add(m[1]);
+    }
+    return rows;
+  } catch {
+    return null;
+  }
+}
+
+function judge(text, baseHeads, exempt = readExemptions()) {
   const { lines, heads } = rows(text);
   const numbers = heads.map((h) => h.number).filter((x) => x !== null);
   const seen = new Map();
@@ -101,14 +142,28 @@ function judge(text, baseHeads) {
     if (LEAD_IN.test(lines[n]) && lines[n - 1] !== "") glued.push(`line ${n + 1}: ${lines[n].slice(0, 44)}`);
   }
 
+  const notReMeasured = [];
+  const flush = heads.filter((h) => h.line > 1 && lines[h.line - 2] !== "");
+  const sheltered = exempt === null ? [] : flush.filter((h) => exempt.has(h.number));
+  const freshGlue = flush.filter((h) => !sheltered.includes(h));
+  const stale = exempt === null ? [] : [...exempt].filter((n) => !flush.some((h) => h.number === n));
+
   const problems = [];
   const refused = new Set();
   if (duplicates.length) { problems.push(`DUPLICATE ${duplicates.join(", ")}`); refused.add("decision-number-duplicate"); }
   if (malformed.length) { problems.push(`MALFORMED ${malformed.join(" | ")}`); refused.add("decision-heading-malformed"); }
   if (dividerProblems.length) { problems.push(`DIVIDER ${dividerProblems.join(" | ")}`); refused.add("rules-divider-shape"); }
   if (glued.length) { problems.push(`GLUED ${glued.join(" | ")}`); refused.add("paragraph-lead-in-blank"); }
+  if (freshGlue.length) {
+    problems.push(`FLUSH HEADING ${freshGlue.map((h) => `line ${h.line}: ${h.text.slice(0, 44)}`).join(" | ")}`);
+    refused.add("row-heading-blank");
+  }
+  if (stale.length) {
+    problems.push(`STALE EXCEPTION ${stale.map((n) => `D-${n} is not glued here`).join(", ")}`);
+    refused.add("row-heading-blank-exemption-live");
+  }
+  if (exempt === null) notReMeasured.push("row-heading-blank-exemption-live");
 
-  const notReMeasured = [];
   let lost = [];
   if (baseHeads === null) {
     notReMeasured.push("decision-row-lost-from-base");
@@ -128,10 +183,16 @@ function judge(text, baseHeads) {
     dividerLines: dividers.map((d) => d + 1),
     leadIns: lines.filter((x) => LEAD_IN.test(x)).length,
     glued: glued.length,
+    headingsSeparated: heads.length - flush.length,
+    flushHeadings: flush.length,
+    sheltered: sheltered.map((h) => `D-${h.number} at line ${h.line}`),
+    staleExemptions: stale.map((n) => `D-${n}`),
+    exemptionsReadable: exempt !== null,
     refused: [...refused],
     problems,
     notReMeasured: notReMeasured,
     unguarded: Object.keys(PROBLEMS).filter((p) => !refused.has(p) && !notReMeasured.includes(p)),
+    claims: Object.keys(PROBLEMS).length,
   };
 }
 
@@ -155,6 +216,8 @@ function control() {
   const original = readFileSync(resolve(repo, REGISTER), "utf8");
   const baseHeads = rows(original).heads;
   const first = baseHeads[0];
+  const exempt = readExemptions();
+  const sheltered = (line) => exempt !== null && exempt.has((HEADING.exec(line) || [])[1]);
   const plant = {
     "decision-number-duplicate": (t) => {
       // Inserted above the first real row, not written over it: replacing the heading would move the number,
@@ -170,6 +233,26 @@ function control() {
       const L = t.split(eol);
       const at = L.findIndex((x, n) => x === "---" && L[n + 2] && L[n + 2].startsWith(RULES_HEADING));
       L.splice(at - 1, 1);
+      return L.join(eol);
+    },
+    "row-heading-blank": (t) => {
+      // The blank above the first separated heading that no exception names is deleted. That is the shape #2748
+      // shipped twice and the shape this line's own D-739 booking shipped once.
+      const eol = t.includes("\r\n") ? "\r\n" : "\n";
+      const L = t.split(eol);
+      const at = L.findIndex((x, n) => n > 0 && HEADING.test(x) && L[n - 1] === "" && !sheltered(x));
+      if (at < 0) return t;
+      L.splice(at - 1, 1);
+      return L.join(eol);
+    },
+    "row-heading-blank-exemption-live": (t) => {
+      // The sheltered heading gets its blank back, which is what the owning line's repair looks like. The entry then
+      // shelters nothing, and the claim refuses rather than letting a carve-out outlive its cause.
+      const eol = t.includes("\r\n") ? "\r\n" : "\n";
+      const L = t.split(eol);
+      const at = L.findIndex((x, n) => n > 0 && HEADING.test(x) && L[n - 1] !== "" && sheltered(x));
+      if (at < 0) return t;
+      L.splice(at, 0, "");
       return L.join(eol);
     },
     "paragraph-lead-in-blank": (t) => {
@@ -213,17 +296,21 @@ function main() {
     `register ${verdict.headings} row headings, ${verdict.distinct} distinct, max D-${verdict.max}, `
     + `${verdict.duplicates.length} duplicated, ${verdict.malformed.length} malformed, `
     + `${verdict.leadIns} lead-in paragraphs, ${verdict.glued} glued, `
+    + `${verdict.headingsSeparated}/${verdict.headings} headings separated, ${verdict.flushHeadings} flush `
+    + `(${verdict.sheltered.length} sheltered, ${verdict.staleExemptions.length} stale), `
     + `dividers at ${verdict.dividerLines.join(",") || "none"}\n`,
   );
   if (baseRef) {
     process.stdout.write(`base ${baseRef}: ${baseHeads ? `${baseHeads.length} headings, ${verdict.lost.length} lost here` : "unreadable in this checkout"}\n`);
   }
+  for (const s of verdict.sheltered) {
+    process.stdout.write(`  sheltered: ${s} - named in register-decision-numbers.exceptions, not rewritten here\n`);
+  }
   if (verdict.notReMeasured.length) {
-    process.stdout.write(
-      `NOT RE-MEASURED: ${verdict.notReMeasured.join(", ")}\n`
-      + `  reason: no readable --base ref here, so a row a merge ate has no subject to diff against - an `
-      + `environment fact, not a verified claim. Re-run with --base=<pre-merge main>, or in a full clone.\n`,
-    );
+    process.stdout.write(`NOT RE-MEASURED: ${verdict.notReMeasured.join(", ")}\n`);
+    for (const claim of verdict.notReMeasured) {
+      process.stdout.write(`  reason: ${NOT_RE_MEASURED[claim]}\n`);
+    }
   }
   for (const problem of verdict.problems) process.stdout.write(`  ${problem}\n`);
   process.stdout.write(`${Object.keys(PROBLEMS).length} claims, ${verdict.problems.length} refusing\n`);
