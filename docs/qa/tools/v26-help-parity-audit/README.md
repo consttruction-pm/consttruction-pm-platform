@@ -340,7 +340,12 @@ artifact.
   unlocated there, which is a statement about the clone and not about the register. Both halves are measured in a full
   clone and in the `fetch-depth: 0` witness legs. The limit is the checkout's, not the artefact's: on run 52372820383
   the shallow `repro` leg still reproduced the committed register byte for byte, because the builder publishes
-  `no-history: shallow checkout` where a sha is not derivable instead of borrowing one.
+  `no-history: shallow checkout` where a sha is not derivable instead of borrowing one. Measured the same way in a
+  `--depth 1` clone of `0b55342bc`: `build-key-matrix.mjs --check` GREEN with `written=0 compared=3 eol_only=3`, the
+  census GREEN, and `test_key_matrix_check.py` **32 passed, 4 skipped** with each skip naming its reason (two provenance
+  legs, the two new history legs). `key-enterprise-absence-audit.mjs --check` is a full-clone leg too - at fetch-depth 1
+  it exits 1 with 34 `ENTERPRISE_DECISION_COMMIT_UNREACHABLE` plus one grouped `BASIS_HEAD_NOT_RECORDED` over the same
+  twelve rows, refusing rather than passing, which is why no CI leg runs it on a shallow checkout.
 * `preflight-witness-hooks.mjs` proves that a harness talks about things that exist; it proves nothing
   about whether the product behaves the way the row claims. A reference can resolve and the scenario can
   still fail, so a green pre-flight never entitles a matrix row to move — only a witnessed run does. The
