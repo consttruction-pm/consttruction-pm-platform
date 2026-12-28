@@ -379,13 +379,18 @@ test("every visual identity is bound, and the sample mode only exists for an id 
   const mod = await loadResolver("sample", {});
   assert.deepEqual(
     mod.BOUND_ENVIRONMENTS,
-    ["enterprise", "scenario", "reports", "assistant", "workbench"],
-    "stage 5 reaches the fifth visual identity, and no others",
+    ["enterprise", "scenario", "reports", "assistant", "workbench", "resources"],
+    "stage 5 reaches the fifth visual identity; map item 21 adds the resources pool, and no other id",
   );
   for (const id of mod.BOUND_ENVIRONMENTS) {
     assert.equal(mod.isEnvironmentBound(id), true, `${id} reads the platform`);
     assert.equal(mod.environmentDataMode(id), mod.MODE_LIVE, `${id} never shows the sample set`);
   }
+  /* `resources` is bound as a data id and not as a routed environment: Engineering itself is still
+     the sample, and only its Resources tab is live. That split is what surfaceMode guards. */
+  assert.equal(mod.environmentDataMode("engineering"), mod.MODE_SAMPLE, "the environment that carries the bound tab stays sample");
+  assert.equal(mod.surfaceMode("engineering", "resources"), mod.MODE_LIVE);
+  assert.equal(mod.surfaceMode("engineering", "activities"), mod.MODE_SAMPLE);
   /* The sample label survives only as the mode an unbound id would carry, which is no id the
      document can route to: it is kept so the fallback stays visible in code, not reachable. */
   assert.equal(mod.isEnvironmentBound("portfolio-board"), false);
@@ -1966,9 +1971,9 @@ test("the bound workbench paints served values and no prototype copy", async () 
 
 /* ==================== the register's over-cap branch (map item 18) ======================
  *
- * `MAX_WORKBENCH_ROWS = 6` (source.js:56) has never had more than five rows in front of it here: the
+ * `MAX_WORKBENCH_ROWS = 6` (source.js:62) has never had more than five rows in front of it here: the
  * runtime answers 5, the served-five census above asserts `registerTruncated === false`, so the
- * `> MAX_WORKBENCH_ROWS` branch at source.js:2235 was live code with nothing running through it.
+ * `> MAX_WORKBENCH_ROWS` branch at source.js:2254 was live code with nothing running through it.
  * These cases plant the over-cap shape on the same `/api/projects` route the screen already reads,
  * and they leave every served-five assertion above untouched. What this runtime cannot supply — a
  * *served* over-cap register — stays registered as unproven in item 18 rather than being quietly
@@ -2354,17 +2359,17 @@ test("the client posts what the control holds and never substitutes a key of its
 
 /* ==================== the Enterprise register's cap statement (map item 19) ======================
  *
- * `MAX_REGISTER_ROWS = 12` (source.js:53) cuts the register at source.js:635, and the load deliberately
- * keeps two different numbers (source.js:706): `reads.register` comes from the uncut array, so it is the
+ * `MAX_REGISTER_ROWS = 12` (source.js:59) cuts the register at source.js:654, and the load deliberately
+ * keeps two different numbers (source.js:725): `reads.register` comes from the uncut array, so it is the
  * route's own size, while `reads.projects` is what the load read. `screens-other.js:61` prints
  * `ent.readsTruncated` when and only when the load reports a cut. Nothing had ever put more than twelve
  * rows in front of it — this runtime answers 5 register rows and the Enterprise fixture answers 2 — and the
  * sentence was unreachable for a second, quieter reason: `i18n.js` declared `ent.readsTruncated` twice in
  * each language, and a lookup answers the last declaration - the sentence keyed to `{max}`, which the call
- * site never passes and `t()` (i18n.js:938) fills only with what it is handed. Measured before the delete,
+ * site never passes and `t()` (i18n.js:976) fills only with what it is handed. Measured before the delete,
  * `t("en","ent.readsTruncated",{register:14,projects:12})` answered "Register capped at {max} projects for
  * this load." This unit deletes the two shadowing declarations; the sentences that survive name both
- * numbers the call site holds (i18n.js:151 en, i18n.js:740 fa).
+ * numbers the call site holds (i18n.js:151 en, i18n.js:778 fa).
  *
  * These cases plant the over-cap shape on the route the Enterprise screen already reads and take the
  * served rows from that route rather than restating them, so the cap cuts the platform's own rows. What
@@ -2506,8 +2511,8 @@ test("a refused Enterprise register claims no cut", async () => {
 /* ==================== the KPI card's own denominator (map item 20) ======================
  *
  * Item 19 registered, rather than repaired, the divergence its own note had made visible: past
- * MAX_REGISTER_ROWS the "Active projects" card counts the whole register (source.js:711 filters `rows`,
- * which buildPortfolioView receives as `allRows` at source.js:659) while the table prints the twelve rows
+ * MAX_REGISTER_ROWS the "Active projects" card counts the whole register (source.js:730 filters `rows`,
+ * which buildPortfolioView receives as `allRows` at source.js:678) while the table prints the twelve rows
  * the load read. Moving the card onto the read rows would have been the quiet repair - it would change the
  * number the card has always claimed while its basis line (`i18n.js:144`, "From your project register") goes
  * on pointing at the register. So this unit keeps the count and fixes the claim: the card carries a basis
@@ -2603,4 +2608,255 @@ test("a KPI basis never asks for a variable its call site does not send", async 
     assert.equal(/\{\w+\}/.test(titles[i].title), false, `${key} reaches the document filled`);
   }
   assert.equal(rows.length <= 12, true, "the served register stays inside the cap, which is what this case is");
+});
+
+/* ============================== the resources pool (map item 21) ==============================
+ *
+ * Engineering's Resources tab is the first surface bound *inside* an environment that stays sample,
+ * so these cases hold two claims at once: the resolver reads only the register, and the live label
+ * never leaks onto the tabs beside the bound one. The fixtures are the shapes the composed preview
+ * was measured answering (the census is written into source.js above the resolver), including the
+ * spread route's 404 — which this unit refuses to draw as an empty curve.
+ */
+
+const POOL_CONTRACT = "p6-resource-api.v1";
+const ASSIGN_CONTRACT = "p6-resource-read-api.v1";
+const RES_ROUTES = {
+  pool: "/api/projects/CUBI-REF-003/p6/resources",
+  assignments: "/api/projects/CUBI-REF-003/p6/resource-assignments",
+  spreads: "/api/projects/CUBI-REF-003/p6/resource-spreads",
+};
+
+function poolRow(id, extra = {}) {
+  return {
+    contract_version: POOL_CONTRACT, kind: "p6_resource",
+    scope: { project_id: "CUBI-REF-003", project_revision: 7 },
+    resource: {
+      resource_id: id, name: `Served Resource ${id}`, resource_type: "labor",
+      parent_resource_id: null, calendar_id: "CAL-SITE-A", default_units_per_time: "8.00",
+      unit_of_measure: "h/d", email: null, is_active: true, record_revision: 3, ...extra,
+    },
+  };
+}
+
+function assignRow(id, extra = {}) {
+  return {
+    contract_version: ASSIGN_CONTRACT, kind: "p6_resource_assignment",
+    assignment: {
+      assignment_id: `ASN-${id}`, resource_id: id, activity_id: "A1", role_id: "ROLE-CARP",
+      units: "10.00", planned_cost: "100.00", actual_cost: "80.00", ...extra,
+    },
+  };
+}
+
+function resourceRoutes({ pool = null, assignments = null, spreads = null } = {}) {
+  return {
+    [RES_ROUTES.pool]: () => answer(200, pool || {
+      contract_version: POOL_CONTRACT,
+      resources: [
+        poolRow("RES-SERV-1", { name: "Piling Crew North", email: "crew.north@example.invalid" }),
+        poolRow("RES-SERV-2", { name: "تیم پیلسازی جنوب", parent_resource_id: "RES-SERV-1", resource_type: "material", unit_of_measure: "m3" }),
+        poolRow("RES-SERV-3", { parent_resource_id: "RES-GHOST", is_active: false, calendar_id: null }),
+        poolRow("RES-SERV-4", { name: null, default_units_per_time: null, unit_of_measure: null }),
+      ],
+    }),
+    [RES_ROUTES.assignments]: () => answer(200, assignments || {
+      contract_version: ASSIGN_CONTRACT,
+      assignments: [
+        assignRow("RES-SERV-1", { activity_id: "A1", role_id: "ROLE-CARP", units: "12.50", planned_cost: "125.00", actual_cost: "100.00" }),
+        assignRow("RES-SERV-1", { activity_id: "A2", role_id: "ROLE-CARP", units: null, planned_cost: "10.00" }),
+        assignRow("RES-SERV-1", { activity_id: "A3", role_id: "ROLE-FORE", units: "2.50", planned_cost: "50.00" }),
+        /* The answer's own disagreement: a row that names a resource the pool does not list. */
+        assignRow("RES-SERV-9", { activity_id: "A4", role_id: "ROLE-PUR" }),
+      ],
+    }),
+    [RES_ROUTES.spreads]: () => spreads || answer(404, {
+      code: "ROUTE_NOT_FOUND", retryable: false, message_key: "error.route.not_found",
+    }),
+  };
+}
+
+test("only the resources tab of engineering is bound, and the tabs beside it are not", async () => {
+  const mod = await import(SOURCE);
+  assert.equal(mod.surfaceMode("engineering", "resources"), mod.MODE_LIVE, "the bound tab reads the platform");
+  for (const sibling of ["activities", "wbs", "gantt", "costs", "progress", "baselines", "calendars", "relationships", "reports", null]) {
+    assert.equal(mod.surfaceMode("engineering", sibling), mod.MODE_SAMPLE, `engineering/${sibling} stays on the labelled sample`);
+  }
+  assert.equal(mod.environmentDataMode("engineering"), mod.MODE_SAMPLE, "the environment itself is not claimed as live");
+  for (const id of ["enterprise", "scenario", "reports", "assistant", "workbench", "resources"]) {
+    assert.equal(mod.surfaceMode(id, null), mod.MODE_LIVE, `${id} is bound as a whole environment`);
+  }
+  assert.equal(mod.surfaceMode("portfolio-board", null), mod.MODE_SAMPLE);
+  assert.ok(mod.BOUND_ENVIRONMENTS.includes("resources"), "the resources pool is in the bound set");
+});
+
+test("the pool spends three reads and no write", async () => {
+  CALLS.length = 0;
+  routes = { ...scriptedRoutes({}), ...resourceRoutes() };
+  CONTEXT.projectState = "verified";
+  CONTEXT.projectId = "CUBI-REF-003";
+  const mod = await import(`${SOURCE}?case=resources-calls`);
+  await mod.loadResources();
+  assert.deepEqual(CALLS.map((c) => `${c.method} ${c.path}`), [
+    `GET ${RES_ROUTES.pool}`, `GET ${RES_ROUTES.assignments}`, `GET ${RES_ROUTES.spreads}`,
+  ], "the pool, its assignments, and the curve — nothing else");
+  assert.deepEqual([...new Set(CALLS.map((c) => c.method))], ["GET"], "a bound read surface sends no write");
+  assert.equal(CALLS[0].query, "", "no limit is asked for: the route ignores it, so the screen counts what arrived");
+});
+
+test("the roll-up is this screen's sum over the rows that arrived", async () => {
+  CALLS.length = 0;
+  routes = { ...scriptedRoutes({}), ...resourceRoutes() };
+  CONTEXT.projectState = "verified";
+  CONTEXT.projectId = "CUBI-REF-003";
+  const mod = await import(`${SOURCE}?case=resources-sum`);
+  await mod.loadResources();
+  const view = mod.resourcesView();
+  assert.equal(view.synthetic, false);
+  assert.equal(view.pending, false);
+  assert.equal(view.contract, POOL_CONTRACT);
+  assert.equal(view.revision, 7, "the scope's project revision, which is the only revision the answer carries");
+  assert.equal(view.dataDate, null, "a pool has no data date, and the screen prints none instead of borrowing the sample's");
+  assert.equal(view.rows.length, 4);
+  const first = view.rows.find((r) => r.id === "RES-SERV-1");
+  assert.equal(first.name, "Piling Crew North");
+  assert.equal(first.units, 15, "12.50 + 2.50; the null row is not read as a zero");
+  assert.equal(first.unitsAnswered, 2, "of three assignment rows, two carried a units value");
+  assert.equal(first.plannedCost, 185);
+  assert.equal(first.assignments, 3);
+  assert.deepEqual(first.activities, ["A1", "A2", "A3"], "the ids the read named, sorted, not a count");
+  assert.deepEqual(first.roleIds, ["ROLE-CARP", "ROLE-FORE"]);
+  assert.equal(first.children, 1);
+  const material = view.rows.find((r) => r.id === "RES-SERV-2");
+  assert.equal(material.name, "تیم پیلسازی جنوب", "the served name is printed as the platform spelled it");
+  assert.equal(material.parent, "RES-SERV-1");
+  assert.equal(view.rows.find((r) => r.id === "RES-SERV-3").parent, "RES-GHOST", "a parent the pool does not list is carried, not repaired");
+  assert.equal(view.rows.find((r) => r.id === "RES-SERV-4").name, null);
+  assert.equal(view.reads.pool, 4);
+  assert.equal(view.reads.assignments, 4);
+  assert.equal(view.reads.assignmentsWithoutPoolRow, 1, "the answer's own disagreement is counted");
+  assert.equal(view.reads.usageStatus, 404);
+  assert.equal(view.carried.of, 4);
+  assert.equal(view.carried.carried.name, 3, "four rows arrived, three carried a name");
+  assert.equal(view.carried.carried.email, 1);
+  assert.equal(view.carried.carried.calendar_id, 3);
+});
+
+test("the refused curve keeps the route's own code and never blocks the pool", async () => {
+  routes = { ...scriptedRoutes({}), ...resourceRoutes() };
+  CONTEXT.projectState = "verified";
+  CONTEXT.projectId = "CUBI-REF-003";
+  const mod = await import(`${SOURCE}?case=resources-refusal`);
+  await mod.loadResources();
+  const sections = mod.resourcesSections();
+  assert.equal(Object.keys(sections).sort().join(","), "assignments,pool,usage");
+  assert.equal(sections.pool.state, "ready");
+  assert.equal(sections.assignments.state, "ready");
+  assert.equal(sections.usage.state, "blocked", "the curve is refused by the platform, and the screen says so");
+  assert.equal(sections.usage.code, "ROUTE_NOT_FOUND");
+  assert.equal(sections.usage.retryable, false, "a missing route is not a transient one");
+  assert.equal(sections.usage.messageKey, "error.route.not_found");
+  const view = mod.resourcesView();
+  assert.equal(view.usageError, "ROUTE_NOT_FOUND");
+  assert.equal(view.poolError, null);
+});
+
+test("an empty answer is empty, not a sample row", async () => {
+  routes = { ...scriptedRoutes({}), ...resourceRoutes({ pool: { contract_version: POOL_CONTRACT, resources: [] } }) };
+  CONTEXT.projectState = "verified";
+  CONTEXT.projectId = "CUBI-REF-003";
+  const mod = await import(`${SOURCE}?case=resources-empty`);
+  await mod.loadResources();
+  assert.equal(mod.resourcesView().rows.length, 0);
+  assert.equal(mod.resourcesSections().pool.state, "empty", "the register answered no rows; the frame says that and nothing more");
+});
+
+test("a pool on a contract this screen was not written for is stated, not painted", async () => {
+  routes = { ...scriptedRoutes({}), ...resourceRoutes({ pool: { contract_version: "p6-resource-api.v2", resources: [poolRow("RES-FUTURE")] } }) };
+  CONTEXT.projectState = "verified";
+  CONTEXT.projectId = "CUBI-REF-003";
+  const mod = await import(`${SOURCE}?case=resources-contract`);
+  await mod.loadResources();
+  assert.equal(mod.resourcesState().status, "blocked");
+  assert.equal(mod.resourcesView().rows.length, 0, "an unexpected shape is not read for rows");
+  for (const key of ["pool", "assignments", "usage"]) {
+    assert.equal(mod.resourcesSections()[key].code, "CONTRACT_MISMATCH", `${key} carries the client's own observation`);
+  }
+});
+
+test("before the register answers, the bound screen paints frames and no row", async () => {
+  const mod = await import(SOURCE);
+  const screens = await import("./identity/assets/js/screens-core.js");
+  const pending = mod.resourcesView();
+  assert.equal(pending.pending, true);
+  assert.equal(pending.rows.length, 0, "a bound screen shows a frame, not a row, until the platform answers");
+  for (const section of Object.values(mod.resourcesSections())) assert.equal(section.state, "loading");
+  const html = screens.renderResources({ lang: "en", eng: {} });
+  assert.ok(html.includes('aria-busy="true"'), "the pool area is a skeleton");
+  assert.ok(!/<tr class="res-row/.test(html), "no pool row is painted before the answer");
+  assert.ok(!html.includes("ROUTE_NOT_FOUND"), "a read that has not run yet has no code to print");
+});
+
+test("the bound resources screen paints served rows, its own sums, and the platform's refusal", async () => {
+  const src = await import(SOURCE);
+  const screens = await import("./identity/assets/js/screens-core.js");
+  CALLS.length = 0;
+  routes = { ...scriptedRoutes({}), ...resourceRoutes() };
+  CONTEXT.projectState = "verified";
+  CONTEXT.projectId = "CUBI-REF-003";
+  await src.loadResources({ force: true });
+  const html = screens.renderResources({ lang: "en", eng: { res: { mode: "hierarchy", tab: "details", sel: null, filter: "" } } });
+  const fa = screens.renderResources({ lang: "fa", eng: { res: { mode: "list", tab: "roles", sel: "RES-SERV-2", filter: "" } } });
+
+  /* Values the pool table carries in either language. */
+  for (const served of ["RES-SERV-1", "RES-SERV-2", "RES-SERV-3", "تیم پیلسازی جنوب",
+    "CAL-SITE-A", "p6-resource-api.v1", "ROUTE_NOT_FOUND", "error.route.not_found", "labor", "material"]) {
+    assert.ok(html.includes(served), `the served value ${served} is printed`);
+    assert.ok(fa.includes(served), `${served} is served, so it is printed in Persian as well`);
+  }
+  /* Values the English render opens because its selection carries them. The Persian render opens the
+     roles tab of a row the assignment read named no role for, so those strings are absent there by
+     design: the frame says "no role is linked" rather than borrowing a role from another row. */
+  for (const served of ["Piling Crew North", "ROLE-CARP", "ROLE-FORE", "A1", "crew.north@example.invalid"]) {
+    assert.ok(html.includes(served), `the served value ${served} is printed`);
+  }
+  assert.ok(fa.includes("نقشی به این منبع متصل نیست"), "an empty role list is stated in the visitor's language");
+  assert.ok(html.includes('data-res-provenance'), "the census of what the reads carried is on the page");
+  assert.ok(html.includes("4/4"), "the roll-up states how many rows it read");
+  assert.ok(/Units assigned \(summed here\)/.test(html), "a computed column says it was computed here");
+  assert.ok(/Planned cost \(summed here\)/.test(html));
+  assert.ok(html.includes('data-res-usage'), "the curve card is a place on the page even though it is refused");
+  assert.ok(/RES-GHOST/.test(html), "the missing parent is shown as the id the answer carried");
+  assert.ok(html.includes("names a parent the pool does not list"), "and stated as absent from the pool");
+  assert.ok(html.includes("not carried"), "a field the rows did not carry is labelled, not filled");
+
+  /* Nothing the prototype authored survives, and no control offers to edit what this screen only reads. */
+  for (const invented of ["Piling Crew A", "RES-CIV", "crew.a@northwind.example", "Northwind", "Sara Ahmadi",
+    "€ ", "% capacity", "Max Units/Time at the Data Date", "2026-11-22", "as of 2026-11"]) {
+    assert.ok(!html.includes(invented), `the invented value ${invented} never reaches the bound screen`);
+  }
+  for (const gone of ['data-action="res-add"', 'data-action="res-modify"', 'data-action="res-delete"',
+    'data-action="res-goto-activity"', 'data-action="undo"', 'data-action="res-gran"']) {
+    assert.ok(!html.includes(gone), `${gone} is not offered by a read surface`);
+  }
+  assert.equal((html.match(/disabled title="Bound read surface/g) || []).length, 3, "the three write controls are present and refused with a reason");
+  assert.ok(html.includes("reads only"), "and the toolbar says what the screen is");
+  assert.ok(!/\{\w+\}/.test(html) && !/\{\w+\}/.test(fa), "no unfilled placeholder reaches the document");
+});
+
+test("a selection the register did not answer for cannot survive the paint", async () => {
+  const screens = await import("./identity/assets/js/screens-core.js");
+  const html = screens.renderResources({ lang: "en", eng: { res: { mode: "hierarchy", tab: "details", sel: "RES-GHOST", filter: "" } } });
+  assert.ok(html.includes('data-res-panel data-res-id="RES-SERV-1"'), "the panel falls to a row the answer carried");
+  assert.ok(!html.includes('data-res-panel data-res-id="RES-GHOST"'));
+});
+
+test("the list mode keeps every served row visible even when the parent chain is broken", async () => {
+  const screens = await import("./identity/assets/js/screens-core.js");
+  const html = screens.renderResources({ lang: "en", eng: { res: { mode: "list", tab: "prices", sel: "RES-SERV-3", filter: "" } } });
+  assert.equal((html.match(/<tr class="res-row/g) || []).length, 4, "four rows answered, four rows painted");
+  assert.ok(html.includes("Dated capacity limits are a field of the sample pool"), "the prices tab names the gap it has");
+  const filtered = screens.renderResources({ lang: "en", eng: { res: { mode: "hierarchy", tab: "notes", sel: null, filter: "serv-2" } } });
+  assert.equal((filtered.match(/<tr class="res-row/g) || []).length, 1, "the filter narrows the answered rows");
+  assert.ok(filtered.includes("The pool read carries no note field"), "and the notes tab still says what the read did not carry");
 });
