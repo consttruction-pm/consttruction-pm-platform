@@ -380,3 +380,16 @@ F2's third line printed "1 commit(s) between origin/main and HEAD touch apps/web
 the file still equals main's blob: `git diff --quiet origin/main HEAD -- apps/web/e2e/witness-teardown.test.mjs` answers rc=0 on head e5220639c
 F2c note: nothing else in block F2 is affected - the doc-gate, coverage, decision-number, census, run-claim, citation-coverage and heading tallies, the diffstat and the bare-LF census above it were each read from the process named and are re-quoted as measured
 === F2c done 2026-12-28T09:13:29+03:30 ===
+=== F3 the booked legs re-run on the text that landed, 2026-12-28T09:42:22+03:30 ===
+head de9e7ff8b | origin/main 371ce8b8d | merge-base 998a6efe1 | working paths dirty against HEAD: none
+docgate_exit=0 | 45 passed in 142.93s (0:02:22)
+cov_exit=0 | 5 passed in 18.84s
+rdn_pytest_exit=0 | 8 passed in 14.53s
+census_exit=0 | census keyboard=136 ({"VERIFIED":91,"BLOCKED":21,"DOCUMENTED DIVERGENCE":24}) context=193 ({"VERIFIED":180,"BLOCKED":9,"DOCUMENTED DIVERGENCE":4}) search=52 ({"VERIFIED":44,"DOCUMENTED DIVERGENCE":8}) | census toolbar=139 ({"MATCH":84,"ENTERPRISE_SCOPE":6,"PARTIAL":28,"GAP":15,"DOCUMENTED_DIVERGENCE":5,"P6_DESKTOP_ONLY":1}) register=141 rows, line-5 verified=51 partial=1 zero-scenario=0
+runclaims_exit=0 | register 141 rows, 155 citations, 135 distinct runs, 24 rows cite no run, 0 cited runs absent from the map | 14 claims, 0 rows refusing | evidence 24 non-CI rows, 0 relocate, 3 resolve as written, 0 cite a directory, 21 phrase-only against a baseline of 21, 0 unresolvable, 0 ambiguous
+srccov_exit=0 | files 38 carriers 70 cites 153 anchored 96 unanchored 57 | baseline pinned 57 today 57 grown 0 shrunk 0 | GREEN: every anchored src citation resolves, and the unanchored class is exactly the pinned set
+rdn_exit=0 | register 69 row headings, 69 distinct, max D-739, 0 duplicated, 0 malformed, 106 lead-in paragraphs, 0 glued, dividers at 4073
+teardown still equals main's blob on the landed head: rc=0; commits between origin/main and HEAD touching it: 0 (read from `git rev-list --count`, whose value this time)
+log state before this block: 382 CRLF lines, 0 bare LF
+F3 note: this is the first block measured on a register whose diffstat clause names the base the numbers were measured against (`998a6efe1`); blocks F1 and F2 ran on heads whose clause still carried the tenth replay's `f8b044d77`, which is booked as a stale reading in the row rather than edited out of the log
+=== F3 done 2026-12-28T09:45:44+03:30 ===
