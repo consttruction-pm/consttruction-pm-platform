@@ -3395,6 +3395,94 @@ URL. `required_status_checks` still answers 404 `Branch not protected`, so no re
 skipped, and clearing that pair is a billing action on the platform owner's account, which this
 line does not hold.
 
+### D-738 — HS-032: an instrument that reads a file through the host's line regime is refused, and
+the fence reads the AST because a grep could not see HS-030's own defect
+
+**Why this row exists.** `core.autocrlf` is set to `true` at *system* scope on this host
+(`file:C:/Program Files/Git/etc/gitconfig`, with `--local` and `--worktree` unset), the repository
+carries no `.gitattributes`, and `git check-attr text autocrlf` answers `unspecified` for the
+register itself - so the line regime of a working file is decided by the machine, not by the tree:
+CRLF in this checkout, LF on the GitHub runners, LF in the stored blobs. An instrument that reads a
+file without normalising and then looks for a line boundary therefore answers a different question
+depending on where it runs, and HS-030 had already paid for one:
+`tests/test_user_preference_register_v26.py` before `50d8bfb45` read
+`path.read_bytes().decode("utf-8")` in `_source()` and four lines later searched it with
+`dialogs.index("\n}\n", start)`.
+
+**Why a reader and not a census.** The read and the needle in that defect sit in different scopes,
+two lines apart at the shortest, so the line-shaped scan behind D-736's "Seven other test files
+share that unnormalised read pattern" cannot see the hazard - and cannot score it away either.
+`docs/qa/tools/v26-help-parity-audit/lf-needle-audit.py` resolves the hop by AST: it collects the
+regime-preserving reads structurally over `tests/` - 36 `X.read_bytes().decode(...)` call sites in
+17 files, and 30 open-family reads that pass an explicit `newline=` (28 `newline=""`, 2
+`newline="\n"`, both of which disable universal-newline translation) - 66 sources across 31 files,
+against 401 `read_text()` calls that translate on their own. It then follows every name they bind
+through helper calls, slices, joins and format to a fixpoint (28 bindings in 16 files: 18 names and
+10 functions returning raw text; 58 tainted names carried), and reports three claims -
+`lf-needle-on-raw-read`, `bare-lf-split-on-raw-read`, `crlf-needle-on-read`. `--check` refuses,
+`--json` records, `--except` reads a named list, and `--control` plants one falsification per claim
+and exits non-zero if any plant cannot bite (this run: `3 plants, 0 not biting`).
+`.github/workflows/ci.yml:50` runs `python -m pytest -q`, so
+`tests/test_line_regime_needles_v26.py` reaches all three python legs without a workflow edit.
+
+**What the first run scored, and what it taught.** 1045 files under `tests/`, 6 findings - and five
+of the six were not hazards, which is the part worth booking. Four are the *probe* shape,
+`raw.split("\r\n" if "\r\n" in raw else "\n")`, at `tests/test_matrix_row_shape.py:97`,
+`tests/test_register_decision_numbers.py:59` and `tests/test_key_matrix_chord_guard.py:197` and
+`:358`: that read asks the host which separator to use, so its verdict stops depending on the host,
+and refusing it would make the fence over-claim. One is a membership needle whose newline *starts*
+the needle (`tests/test_key_matrix_print_family.py:153`, `f"\n{rid}\t" not in carried`): CRLF is a
+CR *before* the LF, so the needle matches on either host and nothing moves. `is_regime_probe()` and
+`demands_a_line_end()` encode both rules, and the legs plant each side so a rule cannot rot into an
+excuse - dropping the probe (`split("\r\n")`) still refuses, and a needle that pins what precedes a
+newline (`"keeps\n\n1."`) still refuses.
+
+**The one real finding, and why this line did not rewrite it.**
+`tests/test_project_website_reports_v26.py:880` - `_help_line()` =
+`HELP_PATH.read_bytes().decode("utf-8", errors="replace").split("\n")[number - 1]`, which is
+HS-030's shape exactly: this checkout holds `pages.txt` with CRLF endings (43,089 lines, 0 bare LF,
+and the blob is 43,089 bytes smaller - one CR per line), so every piece keeps a trailing CR here
+and none does on Linux. Why the verdict does not move today is measured, not assumed: its 31 call
+sites take the piece whole - `.strip()`, `.lstrip()`, a membership test, or one of four
+`"".join(...)` ranges at :896, :899, :919, :943 - and each needle matched against a joined range
+was matched twice, against the CRLF-joined and the normalised text: True/True at :896 and :899, and
+False/False at :919, whose phrase genuinely sits at lines 22869 and 22894 rather than inside the
+cited 22874..22881, so a CR is not what makes that assertion hold. The file splits on LF on purpose
+so the numbering matches `grep -n`. The file is not this line's - `git log -3` on `81a830f906`
+names #2855 (`feat/assistant-mcp-full-capability-plugin`) and #2853 (line 3's PUB-001c) - so the
+standing rule decides: recorded in `lf-needle-audit.exceptions` with the one-line repair
+(`.rstrip("\r")` on the returned piece) named for its owner, never rewritten here. The fence keeps
+scoring it, and a leg refuses any exception entry that no longer suppresses a real finding, so the
+list cannot quietly become a permanent exemption.
+
+**Dual-regime evidence, measured rather than assumed.** The 17 suites the earlier grep flagged were
+run twice on `4e5b93964718`: once in an LF twin (`git worktree add --detach`, then `config
+--worktree core.autocrlf false`, delete tracked files and `git checkout -- .`; verified `CR=0` in
+the twin's register, 0 dirty paths) and once in this CRLF worktree. Both answered **308 passed, 4
+skipped** - 700.15 s in the twin, 777.61 s here - and the diff of the two FAILED/ERROR sets is
+empty, so no verdict moved between the two line regimes. That is the score *today*: the class is
+dormant in this tree, not absent from it, which is why the fence ships instead of a one-off fix.
+
+**What Help says.** Silent, measured over `docs/reference/help/engineering-v26/pages.txt` (43,089
+lines): `line ending` 0, `end-of-line` 0, `CRLF` 0, `normali` 0, `checkout` 0, `worktree` 0,
+`autocrlf` 0, and the 10 hits for `CI` are all inside the word `ASCII`. No page says which line
+regime an instrument may assume, so the rule at the top of this file governs: say the Help is
+silent, name the inference, continue.
+
+**The inference, and what it does not touch.** A witness may not read a file through the host's
+line regime when its verdict turns on a line boundary; it normalises at the read, or asks the host
+with a probe, and one of those two is now machine-checked. This row deliberately does not change
+the platform's `core.autocrlf`, does not add a `.gitattributes` - that would decide the checkout of
+every other line's files from this one, which is a shared-instrument change this line will not make
+unilaterally - and does not rewrite another line's instrument. Three phrasings were wrong in this
+row's first draft and are corrected above: a "47 reads" figure that counted `grep` lines instead of
+nodes (`grep` answers 44 lines for `read_bytes().decode` and 67 for `newline=` in `tests/`, the AST
+answers 36 and 32), D-736's seven-file list paraphrased as a booking of unnormalised hazards when
+that row records all seven as passing and books only the census for the next unit, and a quoted
+sentence about "seven files read sources without normalising" that exists in no row. The counts
+here are the structural ones, which is the same kind of correction HS-031's landing paragraph had
+to make.
+
 ---
 
 ## Rules this register keeps for every future unit
