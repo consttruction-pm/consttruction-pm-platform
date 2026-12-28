@@ -22,8 +22,9 @@
 // `RAM_CONTROLS verdict=PASS`, `DISCLOSURE_QUOTES quoted=18 missing=0 control=planted_mismatch_detected(1) logs=27`.
 // Nothing in this file sets a timeout, so `node --test` waits as long as the host needs; a wrapper that cuts the
 // run at two minutes stops a leg that was still measuring, which is the only way this file was ever red here.
-// Running it costs 473 s of a 2-core host, and it writes three planted control scripts under the evidence bundle's
-// `logs/` while it runs, removing them on exit - a mid-run `git status` in this checkout will show them untracked.
+// Running it costs 473 s of a 2-core host and writes nothing into this checkout. The scratch is in the OS temp
+// dir: `mkdtempSync(os.tmpdir(), "cubi-ram-ci-")` here (:42, not removed) and eleven `.sh` replays under the
+// instrument's own `ram-instr-*` (tools/ram-instrument.test.mjs:37, which a completed run removes at :342).
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";

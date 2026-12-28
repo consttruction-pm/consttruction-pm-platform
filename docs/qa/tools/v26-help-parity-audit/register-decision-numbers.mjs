@@ -49,14 +49,16 @@ const PROBLEMS = {
 };
 
 /**
- * A paragraph lead-in: a line opening `**Something.**` inside 60 characters.
+ * A paragraph lead-in: a line opening `**Something.**`, with the label up to 100 characters wide.
  *
- * Measured over the register on 2026-12-28: 77 such lines, and the file's own separator style is unanimous -
- * every one of them has a blank line above, except the `**Landing.**` paragraph a booking script had just
- * inserted, which landed glued to the previous paragraph's last wrapped line and renders as its continuation. A
- * booking that checks "no double blank appeared" cannot see a missing blank, so the shape is a claim here.
+ * Measured over the register on 2026-12-28 (`D:/Temp/row103/measure-leadins.py`): 91 such lines at that width, 77
+ * at 60, and 14 of the 91 have a label longer than 60 characters - the house titles its paragraphs with whole
+ * sentences, the widest being 91 characters at line 1385 - so a 60-wide bound would leave most of the file
+ * unpoliced. Either width finds the same single exception: the `**Landing.**` paragraph a booking script had just
+ * inserted, glued to the previous paragraph's last wrapped line, which renders as its continuation. A booking that
+ * checks "no double blank appeared" cannot see a missing blank, so the shape is a claim here.
  */
-const LEAD_IN = /^\*\*[^*]{2,60}\.\*\*/;
+const LEAD_IN = /^\*\*[^*]{2,100}\.\*\*/;
 
 function arg(name, fallback = null) {
   const exact = process.argv.find((x) => x.startsWith(`--${name}=`));

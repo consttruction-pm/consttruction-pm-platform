@@ -3579,26 +3579,35 @@ dependency.
 found D-738's `**Landing.**` paragraph glued to the last wrapped line of the paragraph above it: a
 script inserted it at the divider boundary, and a check that no *double* blank appeared cannot see
 a *missing* one, so markdown renders the lead-in as a continuation. `scan-leadins.py` scored the
-whole file instead of the one case - 77 lines open with a bold lead-in and exactly 1 of them glued
-- so the separator is house style and that row was the exception. One blank line was inserted
-(+1/-0), and `paragraph-lead-in-blank` became the fifth claim of `register-decision-numbers.mjs`
-(+31/-1), with a plant that deletes the blank above the first real lead-in. The repair moved the
-file from 3,527 to 3,528 CRLF lines and the divider from 3,516 to 3,517. Scored on the branch
-before this row was inserted: `--check --base=f8b044d77` -> `67 row headings, 67 distinct, max
-D-738, 0 duplicated, 0 malformed, 77 lead-in paragraphs, 0 glued, dividers at 3517 / base
-f8b044d77: 67 headings, 0 lost here / 5 claims, 0 refusing`, exit 0, and `--control` -> 5 plants, 0
-not biting, the unmutated copy refusing 0 ways, exit 0.
+whole file rather than the one case - 91 lines open with a bold lead-in and exactly 1 of them glued
+- and `measure-leadins.py` then showed the gate's first bound was too narrow to police most of the
+file: 77 of the 91 fit inside 60 characters and the widest label is 91 characters (line 1385), so
+`LEAD_IN` allows 100. One blank line was inserted (+1/-0) and `paragraph-lead-in-blank` became the
+fifth claim of `register-decision-numbers.mjs` (+33/-1), its plant deleting the blank above the
+first real lead-in. Against main as it stands the claim bites on the shipped file: `91 lead-in
+paragraphs, 1 glued`, `GLUED line 3485: **Landing.** Squash-merged into`, `5 claims, 1 refusing`,
+exit 1. On the branch, after the repair and this row: `--check --base=f8b044d77` -> `68
+row headings, 68 distinct, max D-739, 0 duplicated, 0 malformed, 99 lead-in
+paragraphs, 0 glued, dividers at 3640 / base f8b044d77: 67 headings, 0 lost here / 5
+claims, 0 refusing`, exit 0, and `--control` -> 5 plants, 0 not biting, the unmutated copy refusing
+0 ways, exit 0. The repair alone moved the file from 3,527 to 3,528 CRLF lines and the divider from
+3,516 to 3,517.
 
 **The RAM item, and what running it costs.** No logic changed in
-`apps/web/e2e/ram-instrument.test.mjs` (+11/-0): a header paragraph now names the measured budget
-so a slow host is not mistaken for a hung leg - 472,736.4 ms (198,932.9 ms the comparison-block
-proof, 271,874.2 ms the shell controls and both single-guard mutants, 69.2 ms the disclosure scan),
-printing `assertions=17 pass=15 fail=0 skip=2` - the two skips are the Windows-only host-read pair,
-because this wrapper asks the instrument for no host read - plus `RAM_CONTROLS verdict=PASS` and
-`DISCLOSURE_QUOTES quoted=18 missing=0 control=planted_mismatch_detected(1) logs=27`. It writes
-three planted control scripts under the bundle's `logs/` while it runs and removes them on exit, so
-a mid-run `git status` in this checkout shows three untracked `ram-sens-*.sh`; the header says so
-now.
+`apps/web/e2e/ram-instrument.test.mjs` (+12/-0): a header paragraph now names the measured budget
+so a slow host is not mistaken for a hung leg - 472,736.4 ms total, its three legs printing
+198,932.9 ms for the comparison-block proof, 271,874.2 ms for the shell-side controls and both
+single-guard mutants and 69.2 ms for the disclosure scan - with `assertions=17 pass=15 fail=0
+skip=2` (the two skips are the Windows-only host-read pair, because this wrapper asks the
+instrument for no host read), `RAM_CONTROLS verdict=PASS` and `DISCLOSURE_QUOTES quoted=18
+missing=0 control=planted_mismatch_detected(1) logs=27`. Writing that header caught a false
+sentence: the first draft claimed the run plants three control scripts under the bundle's `logs/`
+and leaves them untracked in the checkout. Measured, the wrapper's scratch is
+`mkdtempSync(os.tmpdir(), "cubi-ram-ci-")` (:42, never removed) and the instrument's replays go
+under its own `ram-instr-*` (`tools/ram-instrument.test.mjs:37`, which a completed run removes at
+:342); the leftover `ram-instr-D2T2X1` from the run this line cut short holds eleven of them, the
+twelfth name in the source (`free-fn.sh`) being behind the host-read branch that skipped, so
+nothing lands in the repository and `git status` stays clean while the 473 s runs.
 
 **What Help says.** Measured over `docs/reference/help/engineering-v26/pages.txt` (43,089 lines),
 on word boundaries: `race` 0, `races` 0, `readiness` 0, `precondition` 0, `teardown` 0, `flaky` 0,
@@ -3618,14 +3627,15 @@ missing dependency as a condition rather than reporting a red file that contains
 and the legs that do not need it keep running. This row edits no workflow, installs no dependency,
 adds no `.npmrc`, does not touch `core.autocrlf` or `.gitattributes`, and rewrites no other line's
 instrument - the five `.mjs` files it edits are this line's own harness and gate, and the register
-edit is one blank line plus this row. Gates over the branch: the line-regime fence 0 refusing`
-(exit 0, 3 m 39.8 s, 1 finding suppressed by the named exception), `py -I -m pytest
-tests/test_register_decision_numbers.py tests/test_line_regime_needles_v26.py -q` -> `20 passed in
-139.04 s`, and the register gate above - and the gate runs again once this row exists, because its
-own output is the row's subject: the file then stands at 3,641 CRLF lines with 0 bare LF,
-row D-739 spanning 3516..3629, the divider at 3630 with its blank kept above, widest body
-line 99, 68 headings / 68 distinct / max D-739, 82 lead-in
-paragraphs and 0 glued.
+edit is one blank line plus this row. Gates over the branch: the line-regime fence `1045 files, 0
+findings ... 3 claims, 0 refusing`, exit 0, 1 finding suppressed by the named exception (3 m 39.8 s
+at the base, 1 m 56.6 s over the branch), `py -I -m pytest tests/test_register_decision_numbers.py
+tests/test_line_regime_needles_v26.py -q` -> `20 passed in 139.04 s` at `f8b044d77` and `20
+passed`, exit 0, over the branch (181.68 s with the widened claim), and the register gate above -
+and the gate runs again once this row exists, because its own output is the row's subject: the file
+then stands at 3,651 CRLF lines with 0 bare LF, row D-739 spanning 3516..3639, the
+divider at 3640 with its blank kept above, widest body line 99, 68
+headings / 68 distinct / max D-739, 99 lead-in paragraphs and 0 glued.
 
 ---
 
