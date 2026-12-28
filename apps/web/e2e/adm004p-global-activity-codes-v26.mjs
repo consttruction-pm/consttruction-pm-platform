@@ -10,9 +10,9 @@
  *   global activity code values". The menu path is Enterprise > Activity Codes, and the dialog it opens -
  *   Activity Code Definitions - carries a Scope picker whose values include the enterprise, a Max Length
  *   field, a Colour column for the values, and Shift Up/Down and Delete. Those five controls are what parity
- *   register rows 127-135 are written against; this deployment stores a code as id, name, subject area,
- *   scope and values and refuses to change or remove a stored row, so three of those rows can move and six
- *   cannot, and this walk is what shows the difference rather than asserts it.
+ *   register rows 127-135 are written against. ADM-004p shipped the tenancy; ADM-004q shipped the colour column
+ *   and the edit verb, so seven of those rows can move now and the two delete rows cannot - no route answers a
+ *   delete on a stored code - and this walk is what shows the difference rather than asserts it.
  *   G57530-01 p. 63 and G57535-02 p. 483 are the privilege matrix pages carrying Add / Edit / Delete Global
  *   Activity Codes; only "sp-project-manager" is seeded with the edit box (security_profiles.py:325), and
  *   add implies edit and edit implies delete in the catalogue itself (security_privileges.py:247-267).
@@ -20,10 +20,10 @@
  * What the unit changed, and which layer each claim belongs to:
  *   src/construction_pm/http/project_lifecycle_routes.py:11079-11090 - a body that says GLOBAL is now filed
  *   at `global_catalogue_scope(context.tenant_id)` instead of the opened project's scope; the sentinel is
- *   `GLOBAL_CATALOGUE_PROJECT_ID` at src/construction_pm/p6_code_repository.py:23-24 and the merged read is
+ *   `GLOBAL_CATALOGUE_PROJECT_ID` at src/construction_pm/p6_code_repository.py:24-25 and the merged read is
  *   `P6CodeAPI.definitions`. src/construction_pm/privilege_gates.py:807-816, :878 divert a Global write to
  *   the Chapter 8 box. Client side: apps/web/src/workspace-code-dictionary.ts owns the three windows' words,
- *   scope filter and validator; workspace-dialogs.ts:3411 paints the window; main.ts:5489-5556 sends the
+ *   scope filter and validator; workspace-dialogs.ts:3411 paints the window; main.ts:5489-5557 sends the
  *   write and re-reads before it reports a stored row.
  *   Those layers are already proven below the browser: tests/test_adm004p_global_codes_wire.py drives the
  *   served route (accepted GLOBAL write, cross-project read, the profile refusal PRIVILEGE_DENIED), and
@@ -43,7 +43,7 @@
  *   counts as absent are absent *before a Modify press*: the Color column, the Modify control and the edit
  *   block are counted as present in the same leg, because a witness that kept asserting their absence would
  *   be certifying the product ADM-004p shipped rather than the one on this branch. That is how parity rows
- *   130-133 (Assign color, Edit codes, Edit values, Edit color) leave GAP under D-739, while 134-135 (Delete
+ *   130-133 (Assign color, Edit codes, Edit values, Edit color) leave GAP under D-740, while 134-135 (Delete
  *   codes, Delete values) stay GAP on the re-measured ground this file still measures: no route can remove a
  *   stored row, and the create legs 01-04 stay true because the row this walk writes is still written once.
  *
@@ -105,7 +105,7 @@ const readSource = (rel) => readFileSync(join(repoRoot, rel), "utf8").replace(/\
 /**
  * The catalogue's identity, read out of the module that defines it rather than repeated here.
  *
- * p6_code_repository.py:23-25 is the only place these three values are allowed to be spelled: the comment
+ * p6_code_repository.py:24-25, :30 is the only place these three values are allowed to be spelled: the comment
  * above it says a second spelling of the same project id is how one shared catalogue becomes two. A witness
  * that typed "__global_catalogue__" itself would keep passing after a rename that broke every reader, so the
  * walk reads the constant and then demands that the served response agree with it.
@@ -418,6 +418,23 @@ async function windowState(page) {
   })()`);
 }
 
+/** The four answer bands, trimmed to what a press is expected to move. */
+function bands(state) {
+  return {
+    notice: state.notice.slice(0, 160),
+    refusal: state.refusal.slice(0, 160),
+    error: state.error.slice(0, 160),
+    editRefusal: state.editRefusal.slice(0, 160),
+    busy: state.busy,
+    editBlocks: state.editBlocks,
+  };
+}
+
+/** One string per band set, so a press is witnessed by the window saying something it had not said. */
+function bandKey(state) {
+  return [state.notice, state.refusal, state.error, state.editRefusal].join(" ");
+}
+
 /**
  * The sentence the shipped module paints for one served dictionary code.
  *
@@ -558,7 +575,7 @@ async function railCensus(page) {
  */
 async function showFamily(page, familyId) {
   const before = await page.evaluate(`Boolean(document.querySelector('[data-tool-family="' + ${JSON.stringify(familyId)} + '"]'))`);
-  if (before) return { family: familyId, alreadyOnRail: true, ticked: false, menu: null };
+  if (before) return { family: familyId, alreadyOnRail: true, ticked: false, menu: null, presses: [] };
   await page.evaluate(`(() => { document.querySelectorAll(".cp-tool-menu").forEach((menu) => menu.remove()); return true; })()`);
   // The Customize button is the last child of the rail's own scroller (workspace-toolbar-view.ts:179-182), so
   // with the toolbars the walk has already revealed it sits below the fold on the runner's viewport. realClick
@@ -582,13 +599,61 @@ async function showFamily(page, familyId) {
   })()`);
   assert(menu.present, "the right rail exposes no Customize button");
   assert(menu.ownsPoint, `the rail's Customize button does not own its press point: ${JSON.stringify(menu)}`);
-  await page.realClick(button);
+  // Retried, and the retry is measured rather than assumed away, for the reason openGlobalWindow below spells
+  // out for the rail row: the rail is replaced wholesale by every renderApp pass, and scenario 04 calls this
+  // straight after a project switch, so a press that lands while the workspace is still settling belongs to a
+  // node the next render throws away. The local rehearsal lost that press at 04 (WAIT_TIMEOUT: rail
+  // customization menu) where the CI runner's landed, and an unretried press turns the race into a red walk
+  // with five scenarios unmeasured. The attempt list rides into the artifact, so a green run that needed a
+  // retry stays distinguishable from one that did not - the same rule dictionary-codes-v26.mjs:341-388 and
+  // openGlobalWindow follow.
   // Scoped to the menu element the press is meant to open (it is appended to document.body,
   // workspace-toolbar-view.ts:563-572), so a leftover node from an earlier leg cannot satisfy the wait.
-  await page.waitFor(`Boolean(document.querySelector('.cp-tool-menu [data-tool-menu-action="open-customize"]'))`, "rail customization menu", 6000);
+  const menuUp = `Boolean(document.querySelector('.cp-tool-menu [data-tool-menu-action="open-customize"]'))`;
+  const railProbe = `(() => {
+    const nodes = [...document.querySelectorAll(${JSON.stringify(button)})];
+    const menus = [...document.querySelectorAll(".cp-tool-menu")];
+    return {
+      rails: document.querySelectorAll('[data-tool-rail="right"]').length,
+      buttons: nodes.length,
+      connected: nodes.map((b) => b.isConnected),
+      expanded: nodes.map((b) => b.getAttribute("aria-expanded") ?? null),
+      menus: menus.map((m) => ({ items: m.querySelectorAll("[data-tool-menu-action]").length,
+        customize: Boolean(m.querySelector('[data-tool-menu-action="open-customize"]')) })),
+      openDialogs: [...document.querySelectorAll("dialog[open]")].map((d) => d.dataset.desktopDialog ?? "?"),
+      viewport: { w: window.innerWidth, h: window.innerHeight },
+    };
+  })()`;
+  // Three coordinate presses, then one programmatic click recorded as what it is. The fourth leg exists to
+  // separate the two failures this walk can confuse: a press that never reaches the delegated handler (a node
+  // the next render throws away) and a handler that is not bound where the press lands. showFamily is a
+  // preparation helper, not an assertion, so the artifact naming the method that worked is the honest form of
+  // the distinction - and the booked witness is the CI artifact, where only "real" appears.
+  const methods = ["real", "real", "real", "dom"];
+  const presses = [];
+  for (const method of methods) {
+    if (presses.at(-1)?.menuUp) break;
+    if (method === "real") await page.realClick(button);
+    else await page.click(button);
+    let up = false;
+    try {
+      await page.waitFor(menuUp, "rail customization menu", 6000);
+      up = true;
+    } catch {
+      await page.evaluate(`(() => { document.querySelectorAll(".cp-tool-menu").forEach((menu) => menu.remove()); return true; })()`);
+      await sleep(700);
+    }
+    presses.push({ step: "rail-menu", attempt: presses.length + 1, method, pressPoint: menu.rect, menuUp: up,
+      ...(up ? {} : await page.evaluate(railProbe)) });
+  }
+  assert(presses.at(-1).menuUp, `four presses on the rail's Customize button never opened its menu: ${JSON.stringify(presses)}`);
   await page.evaluate(`(() => { const b = document.querySelector('[data-tool-menu-action="open-customize"]'); b?.scrollIntoView({ block: "center" }); return true; })()`);
   await page.realClick('[data-tool-menu-action="open-customize"]');
   await page.waitForSelector("dialog[data-tool-customize-dialog]", "Customize dialog", 8000);
+  presses.push({
+    step: "open-customize", attempt: 1,
+    dialogUp: await page.evaluate(`Boolean(document.querySelector("dialog[data-tool-customize-dialog]"))`),
+  });
   const row = `[data-tool-customize-family="${familyId}"] .cp-tool-customize-check`;
   await page.evaluate(`(() => { document.querySelector(${JSON.stringify(`[data-tool-customize-family="${familyId}"]`)})?.scrollIntoView({ block: "center" }); return true; })()`);
   const checked = await page.evaluate(`document.querySelector(${JSON.stringify(row)})?.getAttribute("aria-checked") ?? null`);
@@ -597,7 +662,7 @@ async function showFamily(page, familyId) {
   await page.waitFor(`Boolean(document.querySelector('[data-tool-family="${familyId}"]'))`, `${familyId} toolbar back on the rail`, 8000);
   await page.evaluate(`(() => { document.querySelector("dialog[data-tool-customize-dialog] [data-tool-customize-close]")?.click(); return true; })()`);
   await sleep(400);
-  return { family: familyId, alreadyOnRail: false, ticked: true, menu };
+  return { family: familyId, alreadyOnRail: false, ticked: true, menu, presses };
 }
 
 /** Scroll a rail row into its own scroller and report whether it owns its press point. */
@@ -613,6 +678,12 @@ async function probeRailRow(page) {
       ownsPoint: hit === button || button.contains(hit),
       disabled: button.dataset.toolDisabled === "true",
       rect: { x: Math.round(rect.left), y: Math.round(rect.top), w: Math.round(rect.width), h: Math.round(rect.height) },
+      // Named rather than inferred: a covered point is a fact about what is standing there, and the walk has
+      // to be able to say it after the run.
+      covering: hit === button || button.contains(hit) ? null
+        : (hit ? hit.tagName.toLowerCase() + "." + String(hit.className).slice(0, 60) + (hit.dataset?.desktopDialog ? "#dialog=" + hit.dataset.desktopDialog : "") : "nothing at that point"),
+      openDialogs: [...document.querySelectorAll("dialog[open]")].map((d) => d.dataset.desktopDialog ?? "?"),
+      viewport: { w: window.innerWidth, h: window.innerHeight },
     };
   })()`);
 }
@@ -628,6 +699,14 @@ async function probeRailRow(page) {
 async function openGlobalWindow(page) {
   const selector = `[data-tool-family="${FAMILY}"] [data-tool-command-id="${COMMAND}"]`;
   const isOpen = `(() => { const d = document.querySelector(${JSON.stringify(DIALOG)}); return Boolean(d && d.open); })()`;
+  // A window the previous scenario left open is a modal over the rail: the rail row stops owning its press
+  // point because the dialog is standing on it, not because the product moved. Say which dialog, before the
+  // settle loop spends six seconds proving the cover does not lift.
+  const dialogsUp = `(() => [...document.querySelectorAll("dialog[open]")].map((d) => d.dataset.desktopDialog ?? "?"))()`;
+  const noDialogs = await page.evaluate(`document.querySelectorAll("dialog[open]").length === 0`).catch(() => false);
+  if (!noDialogs) await sleep(1500);
+  const stillUp = await page.evaluate(dialogsUp);
+  assert(stillUp.length === 0, `${NAME} was asked to open from the rail while these dialogs are still open: ${JSON.stringify(stillUp)}`);
   const attempts = [];
   let opened = false;
   for (let attempt = 0; attempt < 3 && !opened; attempt += 1) {
@@ -726,30 +805,63 @@ async function typeInto(page, fieldName, value) {
 /** Press one of the window's two dictionary actions and wait for the window to answer. */
 async function pressAction(page, action) {
   const selector = `dialog[data-desktop-dialog="${NAME}"] button[name="codeDictionaryAction"][value="${action}"]`;
+  // The scroll-and-hit-test rule the rest of this walk follows (openGlobalWindow, pressModify). The window's
+  // action row sits at the foot of a dialog that grows when it has something to say: on the local rehearsal the
+  // viewer's refusal band pushed the reload control out from under its own fold, elementFromPoint named a
+  // different node, and the press would have gone to that node instead. Centering first makes the geometry the
+  // measurement rather than an assumption, and `covering` says who owned the point when it still does not.
   const point = await page.evaluate(`(() => {
     const b = document.querySelector(${JSON.stringify(selector)});
     if (!b) return null;
+    b.scrollIntoView({ block: "center", inline: "nearest" });
     const r = b.getBoundingClientRect();
     const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    const owns = hit === b || b.contains(hit);
     return {
-      ownsPoint: hit === b || b.contains(hit),
+      ownsPoint: owns,
       disabled: b.disabled === true,
       rect: { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) },
+      covering: owns ? null : (hit ? hit.tagName.toLowerCase() + "." + String(hit.className).slice(0, 60) : "nothing at that point"),
+      viewport: { w: window.innerWidth, h: window.innerHeight },
     };
   })()`);
   assert(point, `the window has no ${action} control`);
   assert(!point.disabled, `the ${action} control is disabled at press time (the window is still busy): ${JSON.stringify(point)}`);
   assert(point.ownsPoint, `the ${action} control does not own its press point: ${JSON.stringify(point)}`);
+  const before = await windowState(page);
+  const wasSaid = bandKey(before);
   await page.realClick(selector);
-  await page.waitFor(`(() => {
-    const d = document.querySelector(${JSON.stringify(DIALOG)});
-    if (!d) return false;
-    if (d.querySelector("[data-code-dictionary-busy]")) return false;
-    if (${JSON.stringify(action)} === "reload") return true;
-    return Boolean(d.querySelector("[data-code-dictionary-notice],[data-code-dictionary-refusal],[data-code-dictionary-error]"));
-  })()`, `${NAME} window answered the ${action} press`, 30000);
+  let answered = false;
+  let waitedMs = 0;
+  if (action === "reload") {
+    // The reload's answer is a read rather than a sentence, so the window settling is the whole test - the
+    // leg's own assert counts the GET it owed, and ADM-004p booked this wait at these words.
+    await page.waitFor(`(() => {
+      const d = document.querySelector(${JSON.stringify(DIALOG)});
+      return Boolean(d) && !d.querySelector("[data-code-dictionary-busy]");
+    })()`, `${NAME} window settled after the reload press`, 30000);
+    answered = true;
+  } else {
+    // Measured as a change, not as a presence. Asking only "is there a band" answers a press that never
+    // landed as soon as the window is holding a sentence from the leg before it, and the rehearsal found the
+    // edit leg reading zero PUTs against a window that had nothing new to say. Sixty half-second samples is
+    // the same 30s budget the page-side wait carried, stated where the band is read (HS-029: a wait names
+    // its own budget, and HS-030: a witness must not read absence as its verdict).
+    for (let tick = 0; tick < 60; tick += 1) {
+      const now = await windowState(page);
+      if (!now.busy && bandKey(now) !== wasSaid) {
+        answered = true;
+        break;
+      }
+      waitedMs += 500;
+      await sleep(500);
+    }
+  }
+  const painted = await windowState(page);
   await settleResponses();
-  return { selector, point };
+  const after = await windowState(page);
+  assert(answered, `the ${NAME} window said nothing new to the ${action} press within 30000ms: ${JSON.stringify(bands(painted))}`);
+  return { selector, point, waitedMs, before: bands(before), after: bands(after) };
 }
 
 /**
@@ -783,6 +895,14 @@ async function pressModify(page, codeId) {
   })()`, `${NAME} edit block for ${codeId}`, 15000);
   return { selector, point };
 }
+
+/** The project the served workspace says it is on - read, because the edit legs write to a row path under it. */
+const activeProject = (page) => page.evaluate(`document.querySelector(".cp-workspace")?.dataset.project ?? null`);
+
+/** Every mutating request one scenario put on the wire, as the walk recorded it. */
+const scenarioWrites = (id) => apiRequests
+  .filter((entry) => entry.scenario === id && ["POST", "PUT", "PATCH", "DELETE"].includes(entry.method))
+  .map((entry) => `${entry.method} ${pathOf(entry)} ${entry.response?.status ?? entry.status ?? "?"}`);
 
 /** Switch the workspace to another project through the Project menu. */
 async function openProject(page, projectId) {
@@ -846,7 +966,19 @@ async function reloginAs(page, origin, persona) {
   await pinWorkspaceLanguage(page, "en");
   await page.waitFor(`Boolean(document.querySelector("#cp-activity-grid tbody tr[data-activity-id]"))`, `${persona} repainted grid`, 60000);
   await settleResponses(9000);
-  return { chooser };
+  // The chooser click above is this walk's only claim to be standing on PROJECT. Read the served
+  // workspace rather than trusting the click: a session the preview reopened on the tenant's other project
+  // would send the edit legs' PUTs to the other row path, and the write census would book its own edit as a
+  // verb probe on another project. Repairing it is the walk's business, not the product's - the row is the
+  // tenant's either way - so the recovery is recorded and the fact is asserted.
+  const landedOn = await activeProject(page);
+  let project = landedOn;
+  if (project !== PROJECT) {
+    await openProject(page, PROJECT);
+    project = await activeProject(page);
+  }
+  assert(project === PROJECT, `after signing in as ${persona} the served workspace is on ${JSON.stringify(project)}, not ${PROJECT}`);
+  return { chooser, project, chooserLandedOn: landedOn, hadToReopen: landedOn !== PROJECT };
 }
 
 /**
@@ -1362,10 +1494,14 @@ async function main() {
         scopePicker: sighted.scopePicker - clean.scopePicker,
         colorInputs: sighted.colorInputs - clean.colorInputs,
         epsOptions: sighted.epsOptions - clean.epsOptions,
-        mutantCount: sighted.mutantCount,
       };
       assert(Object.values(deltas).every((count) => count === 1),
         `the census cannot see a planted control set: ${JSON.stringify(deltas)}`);
+      // The planted-marker count is not a delta: five controls carry five markers, so it reads 5 against a
+      // clean window. It sat inside the every-===-1 set above on the first draft of this leg, which is what
+      // aborted the walk at 05 on run 52215418973 (verdict RED, 4 pass / 5 fail) and left 06-09 unmeasured.
+      assert(sighted.mutantCount === planted.nodes,
+        `the census missed the planted markers: ${sighted.mutantCount} against ${planted.nodes}`);
       const removed = await removeMutantControls(page);
       assert(removed === 0, `the mutant survived its own removal: ${removed}`);
       const after = await windowState(page);
@@ -1443,7 +1579,7 @@ async function main() {
       const after = await windowState(page);
       // The window's refusal is the shipped module's own sentence for this exact served code, compared in full.
       // A substring test would pass on any error paragraph, and demanding the raw code would fail for the two
-      // mapped denial sentences, which name the fix rather than the code (workspace-code-dictionary.ts:397, :404).
+      // mapped denial sentences, which name the fix rather than the code (workspace-code-dictionary.ts:431, :438).
       const mapped = mappedDictionaryError(servedCode);
       assert(after.error === mapped,
         `the window's ${servedCode} sentence is not the module's: ${JSON.stringify({ rendered: after.error.slice(0, 160), expected: mapped.slice(0, 160) })}`);
@@ -1506,7 +1642,7 @@ async function main() {
     await scenario("07", "the Color column paints the stored hex, one press sends one PUT, and four readings agree", async () => {
       // The walk returns to the project it created the row on, as the admin: ADM-004p's scenarios ended in a
       // viewer session, and q's edit is a write the viewer cannot make.
-      await reloginAs(page, origin, "admin");
+      const relogin = await reloginAs(page, origin, "admin");
       const shown = await showFamily(page, FAMILY);
       const opened = await openGlobalWindow(page);
       const before = await windowState(page);
@@ -1539,10 +1675,12 @@ async function main() {
       await page.setInput(`${DIALOG} input[name="editColour__${encodeURIComponent(VALUE_ID)}"]`, PAINT_COLOUR_LOWER);
       const putsBefore = rowEdits.length;
       const readsBefore = requestsTo(CODES_PATH_A, "GET").length;
-      await pressAction(page, "update");
+      const store = await pressAction(page, "update");
       const putsAfter = rowEdits.length;
+      if (putsAfter !== putsBefore + 1) await capture(page, "07-store-press-refused-before-the-wire");
       assert(putsAfter === putsBefore + 1,
-        `one Store changes press issued ${putsAfter - putsBefore} PUTs; the unit claims exactly one`);
+        `one Store changes press issued ${putsAfter - putsBefore} PUTs; the unit claims exactly one: `
+        + `${JSON.stringify({ ...store, onProject: relogin.project, chooserLandedOn: relogin.chooserLandedOn, writes: scenarioWrites("07") })}`);
       const put = rowEdits.at(-1);
       const sent = JSON.parse(put.body || "{}");
       assert(sent.code_id === CODE_ID && sent.name === CODE_NAME && sent.subject_area === "ACTIVITY"
@@ -1571,7 +1709,7 @@ async function main() {
       assert(reloaded.rows.find((entry) => entry.id === CODE_ID)?.colours[0] === PAINT_COLOUR,
         `the reload paints ${JSON.stringify(reloaded.rows.find((entry) => entry.id === CODE_ID)?.colours)}`);
       assert(reloaded.editBlocks === 0 && reloaded.error === "", "the reload reopened the edit block or kept a refusal up");
-      // The tenant half, which is the sentence D-731 booked and D-739 extends: a colour written through one
+      // The tenant half, which is the sentence D-731 booked and D-740 extends: a colour written through one
       // project is the same tenant fact another project reads, with nothing written from there.
       await closeGlobalWindow(page);
       const editsBeforeOther = rowEdits.length;
@@ -1587,8 +1725,14 @@ async function main() {
         `${OTHER}'s wire read disagrees with its own swatch: ${JSON.stringify(wireOther.codes.find((entry) => entry.id === CODE_ID)?.codeValues)}`);
       assert(rowEdits.length === editsBeforeOther, `reading the colour from ${OTHER} wrote to it`);
       await capture(page, "07b-painted-colour-from-the-other-project");
+      // The window this scenario opened on the other project closes here. Handing an open modal to the next
+      // scenario is what made 08's rail press look like a covered control: the dialog was the cover.
+      await closeGlobalWindow(page);
       return {
         familyOnAdminSession: shown,
+        sessionProject: relogin.project,
+        chooserLandedOn: relogin.chooserLandedOn,
+        hadToReopen: relogin.hadToReopen,
         pressesToOpen: opened.attempts,
         modifyPress: press.point,
         seededFromRead: seeded,
@@ -1620,9 +1764,11 @@ async function main() {
       assert(block.editName === CODE_NAME, `the block seeded ${JSON.stringify(block.editName)} after the reload`);
       await typeInto(page, "editName", EDITED_NAME);
       const putsBefore = rowEdits.length;
-      await pressAction(page, "update");
+      const rename = await pressAction(page, "update");
+      if (rowEdits.length !== putsBefore + 1) await capture(page, "08-rename-press-refused-before-the-wire");
       assert(rowEdits.length === putsBefore + 1,
-        `one rename press issued ${rowEdits.length - putsBefore} PUTs, not the one the window owes`);
+        `one rename press issued ${rowEdits.length - putsBefore} PUTs, not the one the window owes: `
+        + JSON.stringify({ ...rename, writes: scenarioWrites("08") }));
       const put = rowEdits.at(-1);
       const sent = JSON.parse(put.body || "{}");
       assert(put.response?.status === 200, `the rename answered ${put.response?.status}: ${JSON.stringify(put.response?.json).slice(0, 220)}`);
@@ -1720,9 +1866,11 @@ async function main() {
       await typeInto(page, "newValue", "");
       await page.setInput(`${DIALOG} input[name="editColour__${encodeURIComponent(VALUE_ID)}"]`, "#00ff00");
       const putsBefore = rowEdits.length;
-      await pressAction(page, "update");
+      const viewerPress = await pressAction(page, "update");
+      if (rowEdits.length !== putsBefore + 1) await capture(page, "09-viewer-press-refused-before-the-wire");
       assert(rowEdits.length === putsBefore + 1,
-        `the viewer's Store changes press issued ${rowEdits.length - putsBefore} PUTs, not the one the window owes`);
+        "the viewer's Store changes press issued " + (rowEdits.length - putsBefore)
+        + " PUTs, not the one the window owes: " + JSON.stringify({ ...viewerPress, writes: scenarioWrites("09") }));
       const put = rowEdits.at(-1);
       const answer = put.response ?? null;
       assert(answer?.status === 403, `the served answer was ${answer?.status}, not 403: ${JSON.stringify(answer).slice(0, 220)}`);
@@ -1829,7 +1977,7 @@ async function main() {
       `the row edits are not the four this walk can name: ${JSON.stringify(editCensus)}`);
     assert(rowEdits.every((entry) => ["07", "08", "09"].includes(entry.scenario)),
       `a row edit came from a scenario that does not edit rows: ${JSON.stringify(rowEdits.map((entry) => entry.scenario))}`);
-    await capture(page, "06b-final-workspace-state");
+    await capture(page, "09b-final-workspace-state");
 
     report.scope = scope;
     report.codesWrites = codesPosts();
@@ -1857,8 +2005,9 @@ async function main() {
     if (report) {
       // A leg that threw never records itself, and stampWitnessReport would certify the surviving legs as
       // passed. The CI verdict step reads that as GREEN, so an aborted run is recorded as its missing legs
-      // failing instead - the contract is six named scenarios, spelled with the two statuses the register sync
-      // accepts (scenario-register-row-sync.mjs:436) so even a red artifact stays readable by it.
+      // failing instead - the contract is nine named scenarios, six that ADM-004p booked and three that
+      // ADM-004q added, spelled with the two statuses the register sync accepts
+      // (scenario-register-row-sync.mjs:580) so even a red artifact stays readable by it.
       for (const id of SCENARIO_IDS) {
         if (scenarios.some((entry) => entry.id === id)) continue;
         scenarios.push({
