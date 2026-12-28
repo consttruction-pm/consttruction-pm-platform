@@ -290,7 +290,21 @@ still main's blob at rc=0 with 0 commits touching it - so block F4 re-ran only t
 passed in 7.15 s, with the census, run claims, citation coverage and the fence audit's report contract identical to
 block F1's and the heading census still 69 headings and 69 distinct; the e2e suites, the harness, the `node --check`
 files and the provenance control carry from F1 because #2885 touched none of the files they read, which is a
-difference from the twelfth replay that the log prints rather than the prose asserting; no batch ran on `322631bf6`
+difference from the twelfth replay that the log prints rather than the prose asserting. **#2886** and **#2889** then
+moved main a fourteenth time and that replay stopped sixteen times, all sixteen in the acceptance matrix's section 2.1
+row; block S12 measures it - 25 commits, 16 `rebase (continue)` and 9 picks, head `2831b430d`, 26 paths moved between
+the bases with 0 under `apps/` or `src/`, the branch set steady at 66 paths with 3 blobs differing - and corrects the
+selector the two earlier stop counts used, because `git reflog show --format=%gS` expands as the literal `%gS` on this
+git and can only print 0, while the working `%gs` gives 16 stops here, 0 on the thirteenth and 1 on the twelfth. Block
+F5 re-runs what those PRs moved: doc gates 45 passed in 287.33 s, coverage check 5 passed in 13.47 s, decision-number
+pytest 11 passed in 9.21 s, the tool at 70 headings / 70 distinct / max D-740 with its four plants biting, the census,
+run claims and citation coverage unchanged apart from the row count the register grew, the fence audit's report contract
+identical at 1046 files and 1 finding, and the key-matrix file green at 25 passed in 265.35 s with its provenance leg
+exiting 0 on a checkout pinned to `ef4d11c9b` and on this head alike. Block F5b re-runs the fence audit under the
+exception contract its own usage line states and books block F5's rc=2 as a script error, and block S12b re-reads the
+two landing-tense conditions the register row states - the `D-735` mention census on main and the section 2.1 row count -
+on the new base rather than carrying them. The e2e suites, the harness, the `node --check` files and the product pytest
+carry from F1 on the printed reason that neither PR touched a file under `apps/` or `src/`; no batch ran on `322631bf6`
 because #2876 landed before it
 started,
 `logs/gates-rebase3.log` holds the batch on `b2b8b11b6` and `logs/gates-rebase2.log` carries it on
@@ -341,7 +355,8 @@ the host; the census/boot/report-contract trio 45 passed in 6.75 s (block I, run
 13.27 s because #2783 adds nine lines to the boot-contract file this row rides);
 `tests/test_key_matrix_check.py` alone 1 failed, 23 passed in 97.71 s with the red assertion named as
 `test_the_provenance_tool_verifies_the_committed_carry_file` (block I2, the same 1 failed and 23 passed re-timed at
-68.08 s in block G11), and that one failure is the base's rather than this unit's: the same
+68.08 s in block G11), and that one failure is the base's rather than this unit's — #2886 has since taken it out of
+the base, and block F5 reads that file at 25 passed in 265.35 s with no red leg on this head: the same
 `--verify` run in a checkout pinned to `f8b044d77` with none of this branch prints the identical (block R9b
 re-pins that control onto the base the tenth replay landed onto, on a checkout this pack proves to sit on
 `f8b044d77`
@@ -354,7 +369,10 @@ takes both exits from `node` and prints both sides: `control_verify_exit=1`, `he
 identical on control and head: True` — and block F1 re-pins that same control onto `998a6efe1`, the base the
 twelfth replay lands onto, on a checkout the log prints clean at that sha, reading `control_verify_exit=1`,
 `head_verify_exit=1` and `drift identical on control and head: True` over 64 drifted cells across 15 rows on both
-sides there too, which is the base's red re-pinned rather than inherited; block R asked the ancestry backwards and read `git grep`'s exit off `head`,
+sides there too, which is the base's red re-pinned rather than inherited; block F5 runs the same control on `ef4d11c9b` after #2886
+rewrote the tool and reads `control_verify_exit=0` and `head_verify_exit=0` with `PROVENANCE VERIFIED` over the same 64
+drifted cells across 15 rows on both sides, so the rc=1 readings above are what the older bases showed rather than what
+the landing base shows; block R asked the ancestry backwards and read `git grep`'s exit off `head`,
 and the seventh head's block I2 read the `tail`'s, and the log says so) `PROVENANCE_DRIFT ... line 2` and prints
 `carried prose comes from 4 commits` — `b45b2a3a5`, `e053b6c70`, `322631bf6` (#2850) and
 `a405608dd` (#2878) — where the sixth head named one, on a row that sits at line 2 here and read line 64
@@ -370,7 +388,9 @@ and its tool reads 68 headings / 68 distinct / max D-738 / 0 duplicated / 0 malf
 biting (block M on the eighth head, whose register blob block S6 proves byte-identical to the ninth's, and block
 G11 on the settled text); #2884's D-739 row is the one figure in this pack a base change was always going to move,
 and block F1 reads the same tool on the twelfth head at 69 headings / 69 distinct / max D-739 / 0 duplicated /
-0 malformed, which is the census the booking above quotes from there on. The fence #2880
+0 malformed, which is the census the booking above quotes from there on, and block F5 reads it on the fourteenth head at 70
+headings / 70 distinct / max D-740 / 0 duplicated / 0 malformed with the same four plants biting, its pytest leg re-timed
+at 11 passed in 9.21 s because #2889 grew that test file rather than this pack doing so. The fence #2880
 ships scores this pack's own instruments: `tests/test_line_regime_needles_v26.py` alone 12 passed in 159.44 s and
 `lf-needle-audit.py` audits 1046 test files - 31 added and 30 edited by this branch among them, against an
 exceptions file that names one entry - for that single finding, `tests/test_project_website_reports_v26.py:880`,
@@ -383,8 +403,8 @@ sweep on this head finds no assertion left
 behind by step 74: the one file a crude `grep` flags, `tests/integration/test_postgres_mcp_project_selection_live.py`,
 pins step 73 by position, since `_STEP_VERSION = 73` at `:45` is indexed as `_STEP_VERSION - 1` at `:166`, rather than the tail, which is why its Postgres leg was green on the pushed head.
 Every changed file is CRLF-clean: the bare-LF census over the 66 files in `git diff --name-only origin/main`
-returns 66 ok, 0 bare, on the head that lands with this pack staged, against `origin/main` `371ce8b8d`,
-+5,297/−88. The five doc-gate files and every node audit are re-passed on this text in block G11, where
+returns 66 ok, 0 bare, on the head that lands with this pack staged, against `origin/main` `ef4d11c9b`,
++5,434/−126. The five doc-gate files and every node audit are re-passed on this text in block G11, where
 `tests/test_help_coverage_matrix_check.py` measures 5 passed again in 10.59 s against the 5 passed in 17.28 s
 that the eighth head's own leg recorded (block N), because this booking
 touches a register row the coverage matrix reads. Browser legs are recorded as blocked on this host
@@ -453,6 +473,11 @@ head, in both e2e shapes and against a provenance control at main's own tip, and
 re-read the doc tallies on the committed text, S11 the thirteenth replay onto `371ce8b8d` (#2885, 45 lines of this
 register and no other file) with the one blob it left differing and the single cite it pushed down, and F4 the legs
 that read a document re-run on that head with the reason the rest carry printed beside them,
+S12 the fourteenth replay onto `ef4d11c9b` with the 16 stops that landed in this pack's own matrix row, the path sets it
+compared and the reflog selector it corrects, F5 the legs whose inputs #2886 and #2889 rewrote, re-run on that head
+including the provenance tool against a control pinned to the new base, F5b the fence audit run under its three real
+contracts beside the usage error it replaces, and S12b the two landing-tense conditions this pack's row states re-read on
+the new base rather than carried,
 with Z0/Z0b the
 diffstat and the tree-hash argument that the rebase moved no content and Z1 the diffstat this pack books once the
 prose settles; blocks G2 and G3 of `gates-rebase7.log` have no counterpart here because G11 is the settled-text

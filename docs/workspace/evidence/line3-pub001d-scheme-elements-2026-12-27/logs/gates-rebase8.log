@@ -262,7 +262,7 @@ log state: 254 CRLF lines, 0 bare LF; the Z1 block is the last thing zfix.py set
 G12 note: every exit above comes from the process named. If a tally here differs from the booked block, the booked block is stale and gets re-booked rather than patched quietly.
 === G12 done 2026-12-28T08:03:54+03:30 ===
 === Z1 diffstat and bare-LF census on the staged tree (3 lines, rewritten in place) ===
-zdiffstat origin/main..staged: 66 files changed, 5297 insertions(+), 88 deletions(-)
+zdiffstat origin/main..staged: 66 files changed, 5434 insertions(+), 126 deletions(-)
 zbareLF: 66 working-copy paths read, 66 ok, 0 bare, 0 deleted before this pass; znote: these are the same numbers the register row, the matrix row and witness.md book
 === G13 the doc gates and the doc-reading tallies on the text this unit commits, 2026-12-28T08:09:10+03:30 ===
 head 2af7e0678 | origin/main f8b044d77 | merge-base f8b044d77 | working paths dirty against HEAD: none
@@ -421,3 +421,66 @@ F4 audit[report] rc=0 | audited 1046 files, 1 findings: lf-needle-on-raw-read=0,
 log state before this block: 395 CRLF lines, 0 bare LF
 F4 note: the fence audit under its three contracts, the provenance tool and its control, the harness's 71 legs, the five e2e suites in both shapes and the four `node --check` files read no file that #2885 moved, so they carry from block F1 on the same product sources; the diffstat and the bare-LF census are booked in the Z1 block, which is settled after this one is appended
 === F4 done 2026-12-28T10:04:44+03:30 ===
+=== S12 the fourteenth replay onto ef4d11c9b (#2886 KB-04b then #2889 line-2 register CI re-booking) and what it moved, 2026-12-28T11:16:22+03:30 ===
+head before ae9037146 | head after 2831b430d | origin/main ef4d11c9b | merge-base ef4d11c9b | commits replayed off 371ce8b8d: 25
+main moved 26 path(s) between the bases; 0 of them under apps/ or src/: none - every moved path is docs/, tests/*.py or a tool file
+overlap with the 66 paths this branch moves: 3 ['docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md', 'docs/qa/tools/v26-help-parity-audit/README.md', 'docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md']
+branch path set: 66 before the replay, 66 after; 0 dropped; 0 added (none)
+of the 66 paths in both sets, 3 carry a different blob after the replay: ['docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md', 'docs/qa/tools/v26-help-parity-audit/README.md', 'docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md']
+rebase stops measured on this replay's own window: 16 `rebase (continue)` entries, 9 `rebase (pick)`, 25 commits in the window, bounded by "rebase (start): checkout origin/main"
+every stop was in docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md and had the same shape: the incoming side carried an earlier copy of this branch's own 2.1 row while HEAD carried #2889's row plus that same earlier copy, so the resolution kept main's row and took the incoming copy of ours whole; no blob was taken whole and no line was reworded by hand
+method correction: blocks S10 and S11 counted stops with `git reflog show --format=%gS`, and this git expands that as the literal string "%gS" - 0 reflog lines start with "rebase" under it, so the figure it can print is 0 for any replay. The working spelling is lower-case %gs. Re-walking the same log with it gives the thirteenth replay 24 picks and 0 continues (head 4f8885da2) and the twelfth 19 picks and 1 continue (head e674afa9c), so the 0 S11 booked is true, but it is measured here rather than by a selector that could not print it
+register: 3696 -> 3794 lines between the bases (+98), `### D-` headings 68 -> 69 -> 70 on this head; the new heading is D-740, filed below D-739, which is why every positional cite this row books reads the same: D-731 :2437, D-734 :3073, D-735 :3156, D-736 :3608, D-737 :3733, D-738 :3850, D-739 :3969, held-slot :3152-3153
+posfix dry-run executed inside this block: dry: 0 substitution(s); ; 
+register: base 3696 -> 3794 lines on main (+98), branch working copy 4246 CRLF lines, 0 bare LF
+matrix: base 821 -> 822 lines on main (+1), branch working copy 823 CRLF lines, 0 bare LF
+fence test: base 247 -> 247 lines on main (+0), branch working copy 247 CRLF lines, 0 bare LF
+decision-number tool: base 237 -> 324 lines on main (+87), branch working copy 324 CRLF lines, 0 bare LF
+rdn exceptions: base 0 -> 31 lines on main (+31), branch working copy 31 CRLF lines, 0 bare LF
+provenance tool: base 217 -> 326 lines on main (+109), branch working copy 326 CRLF lines, 0 bare LF
+carry TSV: base 65 -> 65 lines on main (+0), branch working copy 65 CRLF lines, 0 bare LF
+teardown file against the new base: rc=0 (0 = still main's blob), commits touching it between main and this head: 0
+landed diff against the booked base: 371ce8b8d; against origin/main ef4d11c9b: 66 files changed, 5297 insertions(+), 88 deletions(-)
+S12 note: the two PRs that moved main touched no file under apps/ or src/, so the harness, the five e2e suites, the five-in-one run, the four `node --check` files and the product-side pytest suites carry from block F1; the legs that read a document, the decision-number tool, the key-matrix tool and the run-claim and evidence-kind JSON were re-run in block F5
+=== S12 done 2026-12-28T11:16:49+03:30 ===
+=== F5 the legs whose inputs #2886 and #2889 rewrote, re-run on the fourteenth head, 2026-12-28T11:16:49+03:30 ===
+head 2831b430d | origin/main ef4d11c9b | working paths dirty against HEAD: none
+docgate_exit=0 | 45 passed in 287.33s (0:04:47)
+cov_exit=0 | 5 passed in 13.47s
+rdn_pytest_exit=0 | 11 passed in 9.21s
+rdn_exit=0 | register 70 row headings, 70 distinct, max D-740, 0 duplicated, 0 malformed, 114 lead-in paragraphs, 0 glued, 69/70 headings separated, 1 flush (1 sheltered, 0 stale), dividers at 4236 | NOT RE-MEASURED: decision-row-lost-from-base
+rdn_control_exit=0 |   decision-number-duplicate: bites (no two rows may book the same `### D-<n>` number) |   decision-heading-malformed: bites (a `### D` row heading must read `### D-<digits> ` plus a title) |   decision-row-lost-from-base: bites (every row the base ref carries must still be present here) |   rules-divider-shape: bites (one `---` divider above the rules heading, with a blank line kept above it) |   row-heading-blank: bites (a `### D-<n>` row heading is separated from what precedes it by a blank line) |   row-heading-
+census_exit=0 | census keyboard=136 ({"VERIFIED":91,"BLOCKED":21,"DOCUMENTED DIVERGENCE":24}) context=193 ({"VERIFIED":180,"BLOCKED":9,"DOCUMENTED DIVERGENCE":4}) search=52 ({"VERIFIED":44,"DOCUMENTED DIVERGENCE":8}) | census toolbar=139 ({"MATCH":84,"ENTERPRISE_SCOPE":6,"PARTIAL":28,"GAP":15,"DOCUMENTED_DIVERGENCE":5,"P6_DESKTOP_ONLY":1}) register=141 rows, line-5 verified=51 partial=1 zero-scenario=0 | GREEN: line 5's four ledgers and its witness rows are in the closed dispositions this census pins
+runclaims_exit=0 | register 141 rows, 158 citations, 136 distinct runs, 21 rows cite no run, 0 cited runs absent from the map | 14 claims, 0 rows refusing | evidence 21 non-CI rows, 0 relocate, 3 resolve as written, 0 cite a directory, 18 phrase-only against a baseline of 18, 0 unresolvable, 0 ambiguous
+srccov_exit=0 | files 38 carriers 70 cites 153 anchored 96 unanchored 57 | baseline pinned 57 today 57 grown 0 shrunk 0 | GREEN: every anchored src citation resolves, and the unanchored class is exactly the pinned set
+F5 audit[report] rc=0 | audited 1046 files, 1 findings: lf-needle-on-raw-read=0, bare-lf-split-on-raw-read=1, crlf-needle-on-read=0 | 3 claims, 0 refusing
+F5 audit[--check --except] rc=2 | 
+F5 audit[--check bare] rc=1 | audited 1046 files, 1 findings: lf-needle-on-raw-read=0, bare-lf-split-on-raw-read=1, crlf-needle-on-read=0 | refusing: 1 instrument(s) can answer differently on a different host
+keymatrix_exit=0 | 25 passed in 265.35s (0:04:25) | red leg: NONE - all green
+control checkout D:\Temp\line3-main-check: was d2f0fc233 dirty ; checkout rc=0, now at ef4d11c9b, dirty 
+control_verify_exit=0 | drifted cells: 64 across 15 rows; carried 64, refreshed 0 {"cubi_impl":7,"method":7,"precondition":7,"actual":14,"divergence":13,"evidence":13,"evidence_basis":3} | PROVENANCE REACHABLE 4 named commits, each an ancestor of HEAD, each touching docs/qa/CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.tsv on the date its note states | PROVENANCE VERIFIED docs/qa/tools/v26-help-parity-audit/key-matrix-overrides.tsv - 64 carried cells across 4 commits, each named to a commit that touched the register on the date its note stat
+head_verify_exit=0 | drifted cells: 64 across 15 rows; carried 64, refreshed 0 {"cubi_impl":7,"method":7,"precondition":7,"actual":14,"divergence":13,"evidence":13,"evidence_basis":3} | PROVENANCE REACHABLE 4 named commits, each an ancestor of HEAD, each touching docs/qa/CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.tsv on the date its note states | PROVENANCE VERIFIED docs/qa/tools/v26-help-parity-audit/key-matrix-overrides.tsv - 64 carried cells across 4 commits, each named to a commit that touched the register on the date its note stat
+drift identical on control and head: True (control 2 drift line(s), head 2)
+log state before this block: 423 CRLF lines, 0 bare LF
+F5 note: the diffstat clause and the bare-LF census belong to the Z1 block, which is settled after this one is appended; the browser legs, the harness, the `node --check` files and the product pytest carry from block F1 on the reason S12 prints, not from an assumption
+=== F5 done 2026-12-28T11:34:32+03:30 ===
+=== F5b the fence audit re-run under its three real contracts, 2026-12-28T12:48:25+03:30 ===
+F5[--check --except] rc=2 was a usage error in g15.py, not a gate reading: argparse needs `--except=PATH` (its own usage line says "expected one argument") and the call passed the bare flag, so no file was audited and no summary line was printed
+audit tool blob 1f937eecb at 371ce8b8d, 1f937eecb at origin/main, 1f937eecb at this head - one object, so the interface did not move between the bases
+F5b audit[--check --except=lf-needle-audit.exceptions] rc=0 | audited 1046 files, 0 findings: lf-needle-on-raw-read=0, bare-lf-split-on-raw-read=0, crlf-needle-on-read=0 | before exceptions: 1 findings, 1 suppressed by lf-needle-audit.exceptions
+F5b audit[--check bare] rc=1 | audited 1046 files, 1 findings: lf-needle-on-raw-read=0, bare-lf-split-on-raw-read=1, crlf-needle-on-read=0 | refusing: 1 instrument(s) can answer differently on a different host
+F5b audit[report] rc=0 | audited 1046 files, 1 findings: lf-needle-on-raw-read=0, bare-lf-split-on-raw-read=1, crlf-needle-on-read=0 | 3 claims, 0 refusing
+F5b audit[--control] rc=0 |   lf-needle-on-raw-read: bites (a needle literal containing "\n" is matched against text this checkout reads through the host's line regime) |   bare-lf-split-on-raw-read: bites (text read raw is split on exactly "\n" and its pieces are used whole, so a CRLF worktree hands them a trailing CR) |   crlf-needle-on-read: bites (a literal containing "\r\n" is matched against a read outside a regime probe, pinning the verdict to one host's line regime) | control 3 plants, 0 not bit
+exceptions file: 25 lines at origin/main, 25 lines here; entries naming this unit: none by that name
+log state before this block: 466 CRLF lines, 0 bare LF
+=== F5b done 2026-12-28T12:57:00+03:30 ===
+=== S12b the landing-tense conditions re-read on the fifteenth-move base ef4d11c9b, 2026-12-28T13:02:52+03:30 ===
+`D-735` on origin/main ef4d11c9b: 6 mentions, at lines [3152, 3224, 3225, 3258, 3355, 3358], owned by ['D-734', 'D-736', 'D-736', 'D-736', 'D-737', 'D-737']
+`### D-735` heading grep on origin/main: rc=1, output no line; on this head: rc=0, output ['HEAD:docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md:1']
+`D-735` on this head: 14 mentions, 8 above the 6 origin/main carries - the extra ones are this row's own heading and body
+the booked base: matrix 821 lines, 272 section 2.1 table rows
+origin/main: matrix 822 lines, 273 section 2.1 table rows
+this head: matrix 823 lines, 274 section 2.1 table rows
+this branch against origin/main on the matrix: 2	1	docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md (the booked "one line net" is the difference of those two figures)
+log state before this block: 476 CRLF lines, 0 bare LF
+=== S12b done 2026-12-28T13:02:54+03:30 ===
