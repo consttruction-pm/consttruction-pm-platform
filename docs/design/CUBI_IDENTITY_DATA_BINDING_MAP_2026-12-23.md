@@ -16,12 +16,17 @@ identity assets in `#2849` → `cad3ffdfad7c981277aec09ea0db0b277fe1d338`, squas
 `8122f289772fdb18400f565f5e313ecf8439be4d`, squash-merged on the same class of tree-equality proof (7 clauses,
 3 controls biting) and read back at 2026-12-27T00:32:45Z. The over-cap register branch that unit 18 scripted is
 `#2866` → `eba97bd734f467e991864e726997cc2c4e5103ff`, squash-merged against its gated head with an 8-clause
-proof and the same 3 controls biting, read back at 2026-12-27T06:17:21Z.
+proof and the same 3 controls biting, read back at 2026-12-27T06:17:21Z. The shadowed Enterprise cap note that
+unit 19 deleted is `#2874` → `90fda1bf0a1b517d8bfc000f8bc2b3becddcf215`, squash-merged against its gated head with
+an 8-clause proof and 5 controls biting — main had moved by `#2873`'s three disjoint paths while its gates ran, so
+the landing clause is ancestry plus zero path overlap rather than tree identity with the cut base — read back at
+2026-12-27T22:25:09Z and re-run on the landed tree at 87 passed and 54/54.
 **Date:** 2026-12-23; restamped 2026-12-24 for the stage-4 binding, 2026-12-25 for its carried-head gates,
 2026-12-25 again for #2815's landing and the stage-5 Workbench binding, and 2026-12-25 once more to book #2825's
 own landing, 2026-12-26 to book #2849's and #2854's landings, and 2026-12-26 again for the group switch that
 closes item 17, and 2026-12-27 for the register's over-cap unit that closes item 18, and 2026-12-27 again
-for the Enterprise cap statement that closes item 19.
+for the Enterprise cap statement that closes item 19, and 2026-12-28 for the register-counting KPI card that takes
+that divergence up as item 20.
 **Basis:** measured on main at `0aa8d2feb0456b326cc70d23668dde0b5cfeb299` (the tree #2772 landed); the stage-4
 head was carried onto `a3b25caa0` (main after #2809–#2813) and landed as `42c68a230`; the stage-5 head is
 carried onto a later main, and §6 re-checks the protected blobs against each of those bases.
@@ -132,7 +137,8 @@ not configured", and it does not pretend to.
 
 Nothing in this family needed a new mount either: `AIWorkbenchHttpMiddleware` is composed in
 `deployment/production_runtime.py:2628` and the turn and ledger routes live in
-`http/project_lifecycle_routes.py:11180` and `:11342`, which the production router serves. Unlike Scenario (§4 item 2), the assistant binding is therefore a
+`http/project_lifecycle_routes.py:11208` and `:11370` (re-measured on this unit's rebase: `#2850` grew the file by
+28 lines above both), which the production router serves. Unlike Scenario (§4 item 2), the assistant binding is therefore a
 deployable contract whose *last* mile is a flag and a provider, not a missing HTTP layer.
 
 ## 2. Real reads, measured
@@ -340,7 +346,7 @@ deployable contract whose *last* mile is a flag and a provider, not a missing HT
     a row printing the sample module's project id, and a role row printing `ai.role`, the CUBI AI
     assistant's own role string worn as a human's (that key is deleted from both bundles; `ai.rolesCol`
     is a different key and stays). The chip is filled by `paintActorChip` (`app.js:3193-3206`, called at
-    `app.js:3319`) from `identityActorState()`, and the read is `source.js:2328-2414`: the two GETs the
+    `app.js:3319`) from `identityActorState()`, and the read is `source.js:2333-2419`: the two GETs the
     environments already mount, the platform's own `display_name or user_id` fallback rather than a name
     composed in the browser (`enterprise_workbench_http.py:264-266`, seeded through
     `preview/runtime.py:3417-3428`), initials derived only from a stored name because a `user_id` is a
@@ -393,7 +399,7 @@ deployable contract whose *last* mile is a flag and a provider, not a missing HT
     to the chip. The group switch is the first such section, and naming `postJson` in its doc comment failed
     a chip assertion that neither unit had edited. The block now ends at the next section banner
     (`tests/test_identity_environment_routing.py:1179-1184`), the write section carries the banner the rest
-    of the module already uses (`source.js:2425`), and the pin also requires `postJson` to exist *below* that
+    of the module already uses (`source.js:2430`), and the pin also requires `postJson` to exist *below* that
     boundary — so the repair cannot be bought by deleting the section, and the next unit that appends one
     is excluded without anyone editing this test again.
 17. **The Workbench can change the group its session reads, and the change is witnessed on a served preview.**
@@ -403,7 +409,7 @@ deployable contract whose *last* mile is a flag and a provider, not a missing HT
     client side, that the resolver posts what the control holds and substitutes no key of its own
     (`apps/web/identity-source.test.mjs:2241-2353`), and the leg's own text refuses an authored domain name
     or a literal `"all"`. The write is the route's own: `selectPortfolioGroup` posts `{ portfolio_key }` to
-    `/api/session/portfolio` (`source.js:2445-2452`) because `postJson` (`source.js:127`) is the only verb
+    `/api/session/portfolio` (`source.js:2450-2457`) because `postJson` (`source.js:127`) is the only verb
     the identity transport has, while the dispatch answers GET, PUT and POST on one handler and states PUT
     as canonical (`construction_pm/http/project_lifecycle_routes.py:2096`) and the workspace's own
     `storePortfolioSelection` posts when its host has no `put` (`apps/web/src/workspace-portfolio.ts`). No
@@ -439,7 +445,7 @@ deployable contract whose *last* mile is a flag and a provider, not a missing HT
     the pin requires the split and refuses the chip route anywhere inside the leg, so absorbing a chrome
     read into a wider allowlist cannot buy the green.
 18. **The register's over-cap branch is scripted, and its served shape stays registered.**
-    `MAX_WORKBENCH_ROWS = 6` (`apps/web/identity/assets/js/source.js:56`) cuts the register at `source.js:2230`
+    `MAX_WORKBENCH_ROWS = 6` (`apps/web/identity/assets/js/source.js:56`) cuts the register at `source.js:2235`
     and states the cut at `screens-core.js:261`. Three scripted cases on the route the screen already reads
     take that branch: eight planted rows paint six with `registerCount` 8 and `registerTruncated` true, the six
     painted ids are the route's own first six in the served order, the document carries six openable rows and
@@ -462,10 +468,10 @@ deployable contract whose *last* mile is a flag and a provider, not a missing HT
     runtime answers 5 register rows and the Enterprise fixture answers 2 — and the print site was unreachable a
     second, quieter time: `i18n.js` declared `ent.readsTruncated` twice in each language, a lookup answers the last
     declaration, and the last one was keyed to `{max}`, a variable that call site never sends and `t()`
-    (`i18n.js:936`) fills only with what it is handed. Measured before the delete, the note an over-cap load
+    (`i18n.js:938`) fills only with what it is handed. Measured before the delete, the note an over-cap load
     painted was `Register capped at {max} projects for this load.` — a brace word where both numbers belong —
     and of 438 `en` and 439 `fa` declarations that pair was the only collision in the file. This unit deletes the
-    two shadowing entries (`i18n.js:150` en and `i18n.js:738` fa survive) and scripts the branch on the route the
+    two shadowing entries (`i18n.js:151` en and `i18n.js:740` fa survive) and scripts the branch on the route the
     screen already reads (`apps/web/identity-source.test.mjs:2355-2504`): fourteen planted rows read twelve, report
     `register` 14 against `projects` 12 with `truncated` true, print the dictionary's own sentence with both numbers
     in English and in Persian, carry exactly twelve openable rows in the served order, name the two dropped ids
@@ -482,7 +488,63 @@ deployable contract whose *last* mile is a flag and a provider, not a missing HT
     green suite imply a served proof. And past the cap the Enterprise screen's "Active projects" card counts the
     whole register (`source.js:711` reads the uncut array; measured as 14 against a twelve-row table) while the
     table prints what was read — inert at twelve rows or fewer, so this unit registers that divergence instead of
-    quietly moving a KPI off the basis it states (`i18n.js:144`, "From your project register").
+    quietly moving a KPI off the basis it states (`i18n.js:144`, "From your project register"). Item 20 takes that
+    divergence up: it keeps the count and makes the card state the denominator.
+    A third registration came out of this unit's own gate 4, and it belongs to the harness rather than to the
+    screen. `apps/web/e2e/witness-teardown.test.mjs:96` waits a fixed 1200 ms (`:115`), asserts the holder process
+    is alive (`:116`), and then requires `held_` (`:121`). Unit 18 read that assertion's red as load; on this head
+    the direction is reversed and the theory is measured wrong — three solo runs of the suite came back 13/14 while
+    the full `npm test` on the same tree came back 14/14, and a fixed sleep cannot become more reliable under load.
+    A scratch driver outside the repo imported the real `removeTempProfile` and separated "the process started" from
+    "the handle is open" by writing a sentinel file only after `openSync` returned: with the handle *verified* open
+    the module answered `removed=false reason=held_EPERM`, the directory survived, and after the holder was killed
+    the same profile reported `removed` — the held-detection is sound and the property the test claims is real. With
+    the shipped fixed 1200 ms wait the sentinel had not appeared at all, so the child was alive but had not reached
+    `openSync`, and `removed` was the *correct* answer for a profile nobody was holding. The defect is the wall
+    clock: node startup on this host lands near 1200 ms, so whether a handle exists when the sweep runs is a race
+    that nine suites' worth of process-cache warmth happens to win. The instrument needs to wait on the handle and
+    then assert; that is a unit of its own, deliberately not patched inside a PR whose landing proof is a four-path
+    file-set clause.
+
+20. **The register-counting KPI card states the denominator the cap creates, in a slot the design already owns.**
+    Item 19 left the count where it was and this unit leaves it there: `source.js:711` still filters the uncut
+    register, because the card's own claim is register-scoped (`i18n.js:144`). What was wrong is that the card said
+    nothing about the twelve rows the load actually read while the table under it printed exactly twelve, and that
+    the one place holding the explanation — `screens-other.js:43` — built the tooltip with `t(L, k.basisKey)`, no
+    variables. That is item 19's collision in a different slot: a dictionary sentence with a brace word meets a call
+    site that sends nothing, and `t()` (`i18n.js:938`) fills only what it is handed. So the unit adds one dictionary
+    pair (`i18n.js:145` en, `i18n.js:734` fa: `ent.kpiBasisRegisterTruncated`, both numbers named), switches the
+    `active` card onto it under the same comparison that sets the truncation flag (`source.js:706`, repeated at
+    `source.js:718` and `source.js:719` and pinned to three copies in the file so note and card cannot drift),
+    hands `basisVars` to the render, and passes them through at the slot.
+    `apps/web/identity-source.test.mjs:2506-2606` paints four
+    cases over that seam: fourteen planted rows keep the card's value at `14` while its basis reads "14 projects,
+    12 read", the three other cards keep their plain bases, twelve rows leave the basis exactly as the dictionary
+    always had it, thirteen switch it, the Persian page carries the Persian sentence, and no unfilled `\{\w+\}`
+    reaches either document. A fifth case is the *class* rather than this key: every basis the Enterprise cards can
+    pick is walked from the served model and its placeholders are compared against the variables the card actually
+    sends, which is the check that would have caught item 19's `{max}` without being told about it.
+    Two halves stay open, and this item states them instead of letting a green suite imply them. The truncated
+    basis is scripted, never served: the register this runtime answers is two rows, so no page booted here can put
+    the card in the state where the switch fires — the same gap item 18 and item 19 carry, and the pin refuses the
+    sentence being softened. And the basis lives in a `title` attribute, which is hover-only: not keyboard-reachable,
+    not visible on touch, so the disclosure this unit adds is precise but quiet. Making the denominator part of the
+    painted card — a visible slot for a KPI basis in `app.css:688`, where today only `.kpi__delta` carries small
+    text and its two variants mean good/bad — is a design decision rather than a data-binding one, and it is
+    registered here as the follow-up instead of being invented inside a binding unit.
+    Inserting above line 715 moved every later coordinate in that file, so the six cites this unit's own edits
+    invalidated were re-measured rather than carried: the actor read is `source.js:2333-2419`, the write banner
+    `source.js:2430`, the group post `source.js:2450-2457`, the Workbench cut `source.js:2235` in the map and in
+    item 18's suite banner, and the resolver's `correlationId` is `source.js:1724`. The last one is the finding
+    worth keeping: on the head this unit branched from, that token sat at 1719, so the cite written by item 16 was
+    already eighteen lines stale before this unit touched the file — a coordinate inherited from an earlier
+    landing proof rather than re-measured. Landing on a fresh main moved a second family: `#2850` grew
+    `http/project_lifecycle_routes.py` by 28 lines above the assistant routes, so the turn handler is
+    `project_lifecycle_routes.py:11208`, the turn response `project_lifecycle_routes.py:11359`, the proposal append
+    `project_lifecycle_routes.py:11415` and the action ledger `project_lifecycle_routes.py:11987`, in the map and in
+    the comments that cite them; `project_lifecycle_routes.py:1988` and `project_lifecycle_routes.py:2096` were
+    checked and did not move. All seventeen coordinates into that file were re-verified on the rebased tree, and the
+    pin requires the re-pinned strings to be present, so the next unit inherits measurements instead of assumptions.
 
 ## 5. The data contract the screens bind to
 
@@ -629,7 +691,7 @@ list rather than a count of nodes:
 * The correlation id is a request token. The client generates one that matches the route's own pattern, and what the
   document paints comes from the parsed answer: `assistantPlanCard` prints `plan.correlationId`
   (`screens-other.js:737`) and the exchange list prints `exchange.plan.correlationId` (`:972`), both fed by
-  `correlationId: payload.correlation_id || null` in the resolver (`source.js:1701`). The locally generated token is
+  `correlationId: payload.correlation_id || null` in the resolver (`source.js:1724`). The locally generated token is
   kept on the exchange for the next request, never for the screen — the routing test refuses the expression that
   would paint it.
 * The turn frame is the refusal or the answer, never a paraphrase: `code`, `language` and `contract` are printed

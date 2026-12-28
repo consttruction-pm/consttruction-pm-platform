@@ -118,6 +118,15 @@ CI_CERTIFIABLE = [
     # keeps covering it, and paired with the order rule this unit added to apps/web/e2e/harness-selectors.test.mjs:
     # a harness may not wait on a guarded route before it authenticates.
     "edit-replace-v26",
+    # ACT-015: register row `activity-usage-spreadsheet-top-v26` was VERIFIED from a local artifact (run
+    # 50937579468 on `2b0be91fb`), and nothing in this file held that harness to the boot path, so an edit
+    # that dropped `ensurePreview` could have left the row standing on a witness the runner could no longer
+    # reproduce. Both rows this unit books now name a CI run whose artifact stamps the tested head:
+    # `activity-usage-v26` from run 51479835911 and this harness from run 51479857234, both at `cdb53c0c9`.
+    # Its sibling `activity-usage-v26` has been listed since batch 1, so the pair line 56 describes is now
+    # both held to the boot path.
+    "activity-usage-spreadsheet-top-v26",
+
     # ADM-004o (line 1): the user-tier walk whose register row is booked from a CI artifact. The four rules
     # are what make that artifact certifiable rather than decorative: the harness boots its own preview
     # through witness-boot.mjs, stamps the field the verdict step reads, and writes its report under its own

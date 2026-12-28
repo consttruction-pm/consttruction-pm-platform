@@ -1,17 +1,16 @@
 {
-  "captured_at": "2026-12-26T05:17:05.357Z",
-  "register": "D:\\CUBI\\Documents\\GitHub\\cubi-line1-pub001\\docs\\qa\\CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv",
+  "captured_at": "2026-12-28T00:53:22.990Z",
+  "register": "docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv",
   "rows": 141,
   "kinds": {
-    "ci": 116,
-    "phrase-only": 22,
+    "ci": 117,
+    "phrase-only": 21,
     "resolvable": 3
   },
   "phrase_only_specs": [
     "activity-add-edit-v26",
     "activity-grid-keyboard-v26",
     "activity-scale-v26",
-    "activity-usage-v26",
     "backup-v26",
     "budget-v26",
     "calendars-jalali-v26",

@@ -900,7 +900,7 @@ test("milestone rows appear only when the WBS master states them", async () => {
  * CUBI_AI_ENABLED.
  *
  * One shape here was not read: the turn's 200 body, which no state of this preview has ever
- * produced. It is transcribed from the route (project_lifecycle_routes.py:11331-11344) so the model
+ * produced. It is transcribed from the route (project_lifecycle_routes.py:11359-11372) so the model
  * can be tested without inventing fields, and no test treats it as a live capability.
  */
 const OBJECTIVE_QUESTION = {
@@ -1968,7 +1968,7 @@ test("the bound workbench paints served values and no prototype copy", async () 
  *
  * `MAX_WORKBENCH_ROWS = 6` (source.js:56) has never had more than five rows in front of it here: the
  * runtime answers 5, the served-five census above asserts `registerTruncated === false`, so the
- * `> MAX_WORKBENCH_ROWS` branch at source.js:2230 was live code with nothing running through it.
+ * `> MAX_WORKBENCH_ROWS` branch at source.js:2235 was live code with nothing running through it.
  * These cases plant the over-cap shape on the same `/api/projects` route the screen already reads,
  * and they leave every served-five assertion above untouched. What this runtime cannot supply — a
  * *served* over-cap register — stays registered as unproven in item 18 rather than being quietly
@@ -2179,7 +2179,7 @@ test("without a session the chip blocks on the route's code instead of inventing
 
 /* A successful choice answers with the payload a read answers, moved: `current` is what the
    handler stored and `persisted` is stated by it rather than inferred
-   (project_lifecycle_routes.py:11959-11963). The group rows and `total_project_count` stay the
+   (project_lifecycle_routes.py:11987-11991). The group rows and `total_project_count` stay the
    whole register's, because the route derives them from every project the session can read. */
 function portfolioChosen(key) {
   const group = WB_PORTFOLIO.portfolios.find((row) => row.key === key);
@@ -2361,10 +2361,10 @@ test("the client posts what the control holds and never substitutes a key of its
  * rows in front of it — this runtime answers 5 register rows and the Enterprise fixture answers 2 — and the
  * sentence was unreachable for a second, quieter reason: `i18n.js` declared `ent.readsTruncated` twice in
  * each language, and a lookup answers the last declaration - the sentence keyed to `{max}`, which the call
- * site never passes and `t()` (i18n.js:936) fills only with what it is handed. Measured before the delete,
+ * site never passes and `t()` (i18n.js:938) fills only with what it is handed. Measured before the delete,
  * `t("en","ent.readsTruncated",{register:14,projects:12})` answered "Register capped at {max} projects for
  * this load." This unit deletes the two shadowing declarations; the sentences that survive name both
- * numbers the call site holds (i18n.js:150 en, i18n.js:738 fa).
+ * numbers the call site holds (i18n.js:151 en, i18n.js:740 fa).
  *
  * These cases plant the over-cap shape on the route the Enterprise screen already reads and take the
  * served rows from that route rather than restating them, so the cap cuts the platform's own rows. What
@@ -2501,4 +2501,106 @@ test("a refused Enterprise register claims no cut", async () => {
   assert.equal(state.view, null, "a load that read nothing reports no numbers");
   assert.equal(en.includes("register has"), false, "and the screen states no truncation it did not measure");
   assert.ok(en.includes("PROJECTS_UNAVAILABLE"), "the refusal is printed, not smoothed over");
+});
+
+/* ==================== the KPI card's own denominator (map item 20) ======================
+ *
+ * Item 19 registered, rather than repaired, the divergence its own note had made visible: past
+ * MAX_REGISTER_ROWS the "Active projects" card counts the whole register (source.js:711 filters `rows`,
+ * which buildPortfolioView receives as `allRows` at source.js:659) while the table prints the twelve rows
+ * the load read. Moving the card onto the read rows would have been the quiet repair - it would change the
+ * number the card has always claimed while its basis line (`i18n.js:144`, "From your project register") goes
+ * on pointing at the register. So this unit keeps the count and fixes the claim: the card carries a basis
+ * that states both denominators, built from the same comparison the truncation note already uses, and the
+ * tooltip is filled rather than left literal - screens-other.js:43 called t() with no variables, exactly the
+ * shape that made item 19's sentence print "{max}".
+ *
+ * What this runtime can never supply stays open: the register here answers two rows, so a truncated basis is
+ * scripted, not served, and the basis lives in a `title` attribute - hover-only, which item 20 registers as
+ * its own follow-up instead of calling a tooltip a disclosure.
+ */
+
+function entKpiTitles(html) {
+  /* The cards in document order, each with the tooltip the render gave it. Parsed from the painted page, not
+     from the model, because the defect is a call site dropping the variables the dictionary asked for. */
+  return [...String(html || "").matchAll(/<div class="card kpi" title="([^"]*)">\s*<div class="kpi__label">([^<]*)</g)]
+    .map((m) => ({ title: m[1], label: m[2] }));
+}
+
+test("the register-basis sentence declares the numbers the card holds", async () => {
+  const { STR } = await import("./identity/assets/js/i18n.js");
+  for (const lang of ["en", "fa"]) {
+    const bundle = STR[lang];
+    const raw = bundle["ent.kpiBasisRegisterTruncated"];
+    assert.ok(typeof raw === "string" && raw.length > 0, `${lang} carries a truncated basis`);
+    assert.ok(raw.includes("{register}"), `${lang} states the register the card counted`);
+    assert.ok(raw.includes("{projects}"), `${lang} states the rows the load read`);
+    assert.equal(/\{max\}/.test(raw), false, `${lang} cannot be asked to print a cap it was never sent`);
+    assert.ok(bundle["ent.kpiBasisRegister"].includes("{") === false, `${lang} keeps the whole-register basis plain`);
+  }
+});
+
+test("over the cap the Active-projects card states its own denominator", async () => {
+  const { view, en, fa } = await entRegisterCase(12);
+  const active = view.kpis[0];
+  assert.equal(active.key, "active", "the first card is the register's count");
+  assert.equal(active.value, "14", "the unit does not move the number, only the claim attached to it");
+  assert.equal(active.basisKey, "ent.kpiBasisRegisterTruncated", "a cut register changes the basis it can honestly print");
+  assert.deepEqual(active.basisVars, { register: 14, projects: 12 }, "both denominators come from the load itself");
+
+  const titles = entKpiTitles(en);
+  assert.equal(titles.length, 4, "the live page paints four cards");
+  assert.ok(titles[0].title.includes("14 projects"), "the English tooltip names the register counted");
+  assert.ok(titles[0].title.includes("12 read"), "and the rows the table prints");
+  assert.equal(/\{\w+\}/.test(titles.map((c) => c.title).join(" ")), false, "no placeholder reaches the English document unfilled");
+  for (const card of titles.slice(1)) {
+    assert.equal(card.title.includes("From your project register"), false, "only the register-basis card changes its claim");
+  }
+  const faTitles = entKpiTitles(fa);
+  assert.notEqual(faTitles[0].title, titles[0].title, "the Persian page carries the Persian basis");
+  assert.ok(faTitles[0].title.includes("14") && faTitles[0].title.includes("12"), "with the same two numbers");
+  assert.equal(/\{\w+\}/.test(faTitles.map((c) => c.title).join(" ")), false, "and no unfilled placeholder either");
+});
+
+test("a register inside the cap keeps the plain basis and gains no numbers", async () => {
+  const at = await entRegisterCase(10);
+  assert.equal(at.view.reads.truncated, false, "twelve rows against a cap of twelve is whole");
+  assert.equal(at.view.kpis[0].basisKey, "ent.kpiBasisRegister", "so the card claims only what it always claimed");
+  assert.equal(at.view.kpis[0].basisVars ?? null, null, "and sends nothing to fill");
+  const titles = entKpiTitles(at.en);
+  assert.equal(titles[0].title, "From your project register", "the painted tooltip is the unchanged sentence");
+  assert.equal(/\{\w+\}/.test(titles.map((c) => c.title).join(" ")), false);
+  const over = await entRegisterCase(11);
+  assert.equal(over.view.kpis[0].basisKey, "ent.kpiBasisRegisterTruncated", "one row past the cap switches it");
+  assert.deepEqual(over.view.kpis[0].basisVars, { register: 13, projects: 12 });
+});
+
+test("a KPI basis never asks for a variable its call site does not send", async () => {
+  /* The class, not the case: item 19's sentence died because a dictionary entry keyed to {max} met a call
+     site passing {register,projects}, and a tooltip is the same trap one slot over. Every basis key the
+     Enterprise cards can pick is filled from the model, or it is not a placeholder at all. */
+  const { STR } = await import("./identity/assets/js/i18n.js");
+  const src = await import(SOURCE);
+  const screens = await import("./identity/assets/js/screens-other.js");
+  const base = scriptedRoutes({});
+  const rows = ((await base["/api/projects"]().json()).projects) || [];
+  CALLS.length = 0;
+  routes = { ...base };
+  CONTEXT.projectState = "verified";
+  CONTEXT.projectId = "CUBI-REF-003";
+  const state = await src.loadEnterprise({ force: true });
+  const painted = screens.renderEnterprise({ lang: "en", enterprise: {} });
+  const titles = entKpiTitles(painted);
+  assert.equal(titles.length, 4, "the served two-row register paints the same four cards");
+  const keys = state.view.kpis.map((k) => k.basisKey);
+  assert.deepEqual(keys, ["ent.kpiBasisRegister", "ent.kpiBasisHealth", "ent.kpiBasisEvm", "ent.kpiBasisEvm"]);
+  for (const [i, key] of keys.entries()) {
+    const raw = STR.en[key];
+    assert.ok(typeof raw === "string", `${key} resolves in the English bundle`);
+    const asked = [...raw.matchAll(/\{(\w+)\}/g)].map((m) => m[1]);
+    const sent = Object.keys(state.view.kpis[i].basisVars || {});
+    assert.deepEqual(asked.filter((a) => !sent.includes(a)), [], `${key} asks for ${asked} but the card sends ${sent}`);
+    assert.equal(/\{\w+\}/.test(titles[i].title), false, `${key} reaches the document filled`);
+  }
+  assert.equal(rows.length <= 12, true, "the served register stays inside the cap, which is what this case is");
 });
