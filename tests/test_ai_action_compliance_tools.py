@@ -72,15 +72,26 @@ def _context(
     )
 
 
-def test_both_compliance_tools_are_reads_over_the_compliance_domain() -> None:
+def test_the_checker_run_is_a_write_because_it_records_a_row() -> None:
+    """``compliance.rule_set`` reads; ``compliance.run_checks`` writes the run it reports.
+
+    ``ProjectCheckerApi.run`` ends in ``self.store.insert(document, ...)`` - the stored ``run_id``
+    the answer carries is that row. Introducing the tool as a read put a persisting operation behind
+    a no-approval, no-revision contract, which is the mismatch §2.D exists to close.
+    """
+
     conn = sqlite3.connect(":memory:")
     by_name, _ = _tools(conn)
     assert set(by_name) == set(COMPLIANCE_TOOL_NAMES)
     for tool in by_name.values():
-        assert tool.action == "read"
         assert tool.resource_domain == "compliance"
-        assert tool.requires_human_approval is False
         assert canonical_permission_for(tool.tool_name) == "project.read"
+        if tool.tool_name == "compliance.run_checks":
+            assert tool.action == "create"
+            assert tool.requires_human_approval is True
+        else:
+            assert tool.action == "read"
+            assert tool.requires_human_approval is False
         tool.validate()
 
 
@@ -250,16 +261,24 @@ def test_scope_is_taken_from_the_session_and_the_permission_from_the_policy() ->
     assert str(refused.value) == "COMPLIANCE_PROJECT_REVISION_INVALID"
 
 
-def test_the_gateway_registers_both_as_host_discoverable_reads() -> None:
+def test_the_gateway_registers_each_compliance_tool_on_its_own_class() -> None:
     conn = sqlite3.connect(":memory:")
     by_name, _ = _tools(conn)
     for tool in by_name.values():
         registered = register_tools_as_capabilities(CapabilityRegistry(), (tool,))
         contract = registered[0]
-        assert contract.side_effect == "none"
-        assert contract.approval_mode == "none"
-        assert contract.revision_required is False
-        assert contract.service_binding == f"ai_action_runtime.read:{tool.tool_name}"
+        if tool.tool_name == "compliance.run_checks":
+            assert contract.side_effect == "write"
+            assert contract.approval_mode == "human"
+            assert contract.revision_required is True
+            assert contract.idempotent is False
+            assert contract.service_binding == f"ai_action_runtime.propose:{tool.tool_name}"
+        else:
+            assert contract.side_effect == "none"
+            assert contract.approval_mode == "none"
+            assert contract.revision_required is False
+            assert contract.idempotent is True
+            assert contract.service_binding == f"ai_action_runtime.read:{tool.tool_name}"
 
 
 def test_the_connector_qoder_launches_discovers_both(tmp_path, monkeypatch) -> None:
@@ -296,6 +315,10 @@ def _assistant(tmp_path, checker_clock=None):
     runtime = open_preview_runtime(str(tmp_path / "preview.sqlite3"), reset=True)
     admin = runtime.sessions.create(DEMO_USERS_BY_ROLE["admin"])
     revision = str(runtime.store.get_for_tenant(TENANT_ID, PROJECT_ID).revision)
+    # The grant carries the operation the tool's own contract declares. A checker run is recorded,
+    # so ``compliance.run_checks`` asks for ``create`` here; hard-coding ``read`` would have the
+    # fixture approve a classification the tool no longer claims.
+    actions = {tool.tool_name: tool.action for tool in runtime.ai_action_tools}
     grants = tuple(
         AIActionPermissionGrant(
             subject_id="admin-1",
@@ -303,7 +326,7 @@ def _assistant(tmp_path, checker_clock=None):
             project_id=PROJECT_ID,
             project_revision_id=revision,
             resource_domain="compliance",
-            operation="read",
+            operation=actions[name],
             tool_name=name,
         )
         for name in COMPLIANCE_TOOL_NAMES
@@ -347,19 +370,36 @@ def _assistant(tmp_path, checker_clock=None):
     )
     from construction_pm.ai_assistant_orchestration import AIAssistantTurnOrchestrator
 
-    return runtime, AIAssistantTurnOrchestrator(action_runtime=action_runtime), context
+    return (
+        runtime,
+        AIAssistantTurnOrchestrator(action_runtime=action_runtime),
+        context,
+        action_runtime,
+    )
 
 
-def _ask(orchestrator, context, tool_name: str, payload: dict | None = None):
+def _ask(action_runtime, orchestrator, context, tool_name: str, payload: dict | None = None):
+    """Drive one turn to its answer, approving it when the tool's contract asks a human.
+
+    A tool that records something - a coaching journal version, a checker run - comes back as
+    ``action_proposal`` rather than ``answer``, so the fixture has to decide and execute it. Reading
+    the kind instead of assuming it keeps the helper correct on both sides of a reclassification.
+    """
     message = f"/{tool_name} " + json.dumps(payload or {})
     turn = orchestrator.turn(context, user_message=message, language="en")
-    assert turn.kind == "answer", turn
-    assert turn.proposal is not None, turn
-    return dict(turn.proposal.result or {})
+    if turn.kind == "answer":
+        assert turn.proposal is not None, turn
+        return dict(turn.proposal.result or {})
+    assert turn.kind == "action_proposal", turn
+    proposal_id = turn.proposal.proposal.proposal_id
+    assert action_runtime.decide(context, proposal_id, approved=True).status == "approved"
+    executed = action_runtime.execute(context, proposal_id)
+    assert executed.status == "executed", executed
+    return dict(executed.result or {})
 
 
 def test_the_compliance_surface_reaches_the_native_assistant_composition(tmp_path) -> None:
-    runtime, _, _ = _assistant(tmp_path)
+    runtime, _, _, _ = _assistant(tmp_path)
     try:
         names = {tool.tool_name for tool in runtime.ai_action_tools}
         assert set(COMPLIANCE_TOOL_NAMES) <= names, sorted(names)
@@ -371,9 +411,9 @@ def test_the_compliance_surface_reaches_the_native_assistant_composition(tmp_pat
 
 
 def test_the_assistant_reads_the_rule_set_and_names_the_unmapped_standards(tmp_path) -> None:
-    runtime, orchestrator, context = _assistant(tmp_path)
+    runtime, orchestrator, context, action_runtime = _assistant(tmp_path)
     try:
-        result = _ask(orchestrator, context, "compliance.rule_set")
+        result = _ask(action_runtime, orchestrator, context, "compliance.rule_set")
         assert result["contract_version"] == "ai-compliance-rule-set.v1"
         assert result["requested_rule_set"]["id"] == CONTRACT_VERSION
         assert result["requested_rule_set"]["standard_mapping"] == "none"
@@ -395,7 +435,7 @@ def test_the_assistant_reads_the_rule_set_and_names_the_unmapped_standards(tmp_p
         # The refusal vocabulary is published before anyone has to be refused.
         assert "dcma-14-point" in result["unmapped_standards"]
         assert result["open_decision_topics"]
-        full = _ask(orchestrator, context, "compliance.rule_set", {"detail": "full"})
+        full = _ask(action_runtime, orchestrator, context, "compliance.rule_set", {"detail": "full"})
         assert all(check["sql"].strip() for check in full["checks"])
         assert isinstance(full["open_decision_topics"][0], dict)
     finally:
@@ -418,7 +458,7 @@ def test_a_standard_question_is_refused_instead_of_answered_with_integrity_count
     from construction_pm.application.authorization import default_project_policy
     from construction_pm.backend_p0.models import BackendScope
 
-    runtime, orchestrator, context = _assistant(tmp_path)
+    runtime, orchestrator, context, action_runtime = _assistant(tmp_path)
     try:
         with pytest.raises(AIActionRuntimeError) as refused:
             orchestrator.turn(
@@ -442,9 +482,9 @@ def test_the_run_answers_from_the_register_and_is_reproducible(tmp_path) -> None
 
     # One pinned second for the assistant's runs, five minutes back for the seeded row.
     moment = datetime(2026, 12, 16, 9, 0, tzinfo=timezone.utc)
-    runtime, orchestrator, context = _assistant(tmp_path, checker_clock=lambda: moment)
+    runtime, orchestrator, context, action_runtime = _assistant(tmp_path, checker_clock=lambda: moment)
     try:
-        first = _ask(orchestrator, context, "compliance.run_checks")
+        first = _ask(action_runtime, orchestrator, context, "compliance.run_checks")
         assert first["contract_version"] == "ai-compliance-check.v1"
         assert first["rule_set"]["id"] == CONTRACT_VERSION
         assert first["project_id"] == PROJECT_ID
@@ -492,7 +532,7 @@ def test_the_run_answers_from_the_register_and_is_reproducible(tmp_path) -> None
 
         # A retry inside the same second meets the register's idempotent insert, so the
         # assistant cites the report it already stored instead of presenting a copy of it.
-        second = _ask(orchestrator, context, "compliance.run_checks")
+        second = _ask(action_runtime, orchestrator, context, "compliance.run_checks")
         assert second["digest"] == first["digest"]
         assert second["run_id"] == first["run_id"]
         assert second["prior_run_with_same_findings"] is None
@@ -510,7 +550,7 @@ def test_the_run_answers_from_the_register_and_is_reproducible(tmp_path) -> None
         seeded = earlier.run(scope, RunRequest(project_ids=(PROJECT_ID,)), actor_user_id="admin-1")
         assert seeded["digest"] == first["digest"]
         assert seeded["run_id"] != first["run_id"]
-        third = _ask(orchestrator, context, "compliance.run_checks")
+        third = _ask(action_runtime, orchestrator, context, "compliance.run_checks")
         assert third["digest"] == first["digest"]
         assert third["run_id"] == first["run_id"]
         assert third["prior_run_with_same_findings"] == seeded["run_id"]
@@ -525,9 +565,9 @@ def test_the_run_answers_from_the_register_and_is_reproducible(tmp_path) -> None
 
 
 def test_group_selection_narrows_the_report_not_the_vocabulary(tmp_path) -> None:
-    runtime, orchestrator, context = _assistant(tmp_path)
+    runtime, orchestrator, context, action_runtime = _assistant(tmp_path)
     try:
-        only_fk = _ask(orchestrator, context, "compliance.run_checks", {"groups": ["foreign_key"]})
+        only_fk = _ask(action_runtime, orchestrator, context, "compliance.run_checks", {"groups": ["foreign_key"]})
         assert only_fk["options"]["groups"] == ["foreign_key"]
         assert {check["group"] for check in only_fk["checks"]} == {"foreign_key"}
         assert only_fk["totals"]["checks_selected"] == len(
@@ -535,8 +575,8 @@ def test_group_selection_narrows_the_report_not_the_vocabulary(tmp_path) -> None
         )
         # "Priority Checks Only" is the checker's own published threshold, and the tool
         # narrows the report while still describing the whole vocabulary.
-        threshold = _ask(orchestrator, context, "compliance.rule_set")["priority_threshold"]
-        priority = _ask(orchestrator, context, "compliance.run_checks", {"priority_only": True})
+        threshold = _ask(action_runtime, orchestrator, context, "compliance.rule_set")["priority_threshold"]
+        priority = _ask(action_runtime, orchestrator, context, "compliance.run_checks", {"priority_only": True})
         assert priority["options"]["priority_only"] is True
         assert all(check["severity"] < threshold for check in priority["checks"])
         assert priority["totals"]["checks_skipped"] == len(

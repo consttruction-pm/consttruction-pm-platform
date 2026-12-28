@@ -134,6 +134,8 @@ def _compose(identity: Mapping[str, Any] | None = None) -> dict[str, Any]:
     from .ai_action_report_intelligence_tools import ReportToolDependencies
     from .ai_action_runtime import AIActionRuntimeError
     from .ai_action_tool_registry import build_ai_action_tools
+    from .ai_action_boundary import AIActionApprovalPolicy
+    from .ai_action_runtime import AIActionRuntime, SQLiteAIActionRuntimeStore
     from .ai_gateway import CapabilityRegistry, UniversalCapabilityGateway
     from .administration_application import AdministrationApplicationService
     from .administration_persistence import SQLiteAdministrationStore
@@ -168,6 +170,10 @@ def _compose(identity: Mapping[str, Any] | None = None) -> dict[str, Any]:
     from .project_collaboration import ProjectAccessService, SqlProjectAccessStore
     from .project_comparison import ProjectComparisonService
     from .qoder_capability_registration import register_tools_as_capabilities
+    from .qoder_hosted_approval import (
+        GatewayAuthorizerAIActionAdapter,
+        HostedWriteApprovalGate,
+    )
     from .report_api import ReportAPI
     from .report_application import (
         AuthoritativeReportDataset,
@@ -490,7 +496,29 @@ def _compose(identity: Mapping[str, Any] | None = None) -> dict[str, Any]:
         # stay the register's; the tools carry no issue logic of their own.
         issues=connector_issues,
     )
-    register_tools_as_capabilities(registry, tools)
+    # §10/§11: a write over this connector is a proposal first, not a mutation. The runtime below is
+    # the platform's own ``AIActionRuntime`` - durable ``ai_action_proposals`` rows on this
+    # connection, the same audit-event table the native assistant writes to, and a distinct-approver
+    # policy - so the connector adds a caller that cannot reach ``decide`` at all rather than a
+    # second approval path. ``registry`` is handed to the permission adapter so the grant question is
+    # asked of the same ``EngineeringGatewayAuthorizer`` that admitted the call, and the contracts
+    # were built from are the ones it decides about.
+    hosted_action_store = SQLiteAIActionRuntimeStore(conn)
+    hosted_runtime = AIActionRuntime(
+        store=hosted_action_store,
+        permission_adapter=GatewayAuthorizerAIActionAdapter(
+            registry=registry, authorizer=authorizer
+        ),
+        audit_sink=hosted_action_store,
+        tools=tools,
+        transaction_manager=transaction_manager,
+        approval_policy=AIActionApprovalPolicy(allow_self_approval=False),
+    )
+    register_tools_as_capabilities(
+        registry,
+        tools,
+        approval_gate=HostedWriteApprovalGate(runtime=hosted_runtime),
+    )
 
     # The plugin's own launch ships an empty environment, so an anonymous store is the
     # common case rather than the exception. stdout carries JSON-RPC only, so the fact

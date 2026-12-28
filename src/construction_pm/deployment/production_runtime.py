@@ -129,6 +129,7 @@ from ..qoder_capability_registration import (
     register_qoder_agent_capabilities,
     register_tools_as_capabilities,
 )
+from ..qoder_hosted_approval import HostedWriteApprovalGate
 from ..qoder_agent_bridge import QODER_AGENT_TOOL_NAMES, build_qoder_agent_tools
 from ..qoder_cloud_agents import client_from_environment
 from ..free_user_forms import SqlFreeUserFormStore
@@ -2121,6 +2122,7 @@ class ProductionRuntime:
         # in-memory sink would make the connector a parallel access path, which is
         # exactly what the mission forbids.
         capability_registry = CapabilityRegistry()
+        hosted_write_gate = HostedWriteApprovalGate(runtime=ai_action_runtime)
         register_tools_as_capabilities(
             capability_registry,
             tuple(
@@ -2128,11 +2130,17 @@ class ProductionRuntime:
                 for tool in ai_action_runtime.tools.values()
                 if tool.tool_name not in QODER_AGENT_TOOL_NAMES
             ),
+            # The same runtime the browser's assistant drives, so a connector write is a proposal
+            # in ``ai_action_proposals`` that a human approved through
+            # ``PostgresAIPermissionAdapter`` and the distinct-approver policy above - not a
+            # mutation the OAuth caller performed on its own authority. The connector gains a
+            # caller; it does not gain a second approval engine or a weaker grant.
+            approval_gate=hosted_write_gate,
         )
         # The reverse direction is registered separately so it stays internal-only:
         # a Qoder connector must not be able to ask CUBI to drive a Qoder agent.
         register_qoder_agent_capabilities(
-            capability_registry, client=qoder_agent_client
+            capability_registry, client=qoder_agent_client, approval_gate=hosted_write_gate
         )
         gateway_store = PostgresAIGatewayStore(connection)
         mcp_gateway = UniversalCapabilityGateway(

@@ -58,6 +58,7 @@ from .mcp_project_selection import (
     ProjectSelection,
 )
 from .oauth_authorization import ACCESS_TOKEN_PREFIX
+from .qoder_hosted_approval import APPROVAL_META_KEY, hosted_approval_reference
 from .qoder_host_adapter import QODER_HOST_ID, QoderHostAdapter, QoderSession
 
 
@@ -921,14 +922,25 @@ class MCPServer:
 
         idempotency_key = f"mcp-{uuid.uuid4().hex}"
 
+        # ``_meta`` is JSON-RPC/MCP call metadata, not a tool argument, so no ``input_schema`` grew a
+        # field a model could set. It carries only the *name* of a proposal the caller wants redeemed;
+        # whether that proposal authorizes anything is decided from its stored ``status``,
+        # ``decided_by`` and the digest of the exact call, in ``qoder_hosted_approval``. Absent,
+        # malformed or invented, the write is not executed.
+        meta = params.get("_meta")
+        if meta is not None and not isinstance(meta, Mapping):
+            raise MCPError(INVALID_PARAMS, "_meta must be an object")
+        reference = None if meta is None else meta.get(APPROVAL_META_KEY)
+
         try:
-            result = adapter.invoke(
-                session,
-                capability_id=name,
-                version="1.0",
-                payload=arguments,
-                idempotency_key=idempotency_key,
-            )
+            with hosted_approval_reference(reference):
+                result = adapter.invoke(
+                    session,
+                    capability_id=name,
+                    version="1.0",
+                    payload=arguments,
+                    idempotency_key=idempotency_key,
+                )
         except Exception as exc:
             error_msg = str(exc)
             return {

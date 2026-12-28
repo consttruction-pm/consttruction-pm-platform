@@ -19,6 +19,7 @@ import pytest
 from construction_pm.ai_action_boundary import AIActionProposal
 from construction_pm.ai_action_form_tools import (
     FORM_TOOL_NAMES,
+    FORM_TOOL_SPECS,
     FormToolDependencies,
     build_form_tools,
 )
@@ -654,6 +655,85 @@ def test_submission_write_creates_then_saves_under_revision_lock(env):
         },
     )
     assert saved["values"]["weather"] == "clear"
+
+
+def test_submission_write_refuses_what_its_conditional_schema_promises(env):
+    """Every key the advertised conditional names is one the validator really refuses on.
+
+    The runtime checks no payload against ``input_schema``, so the flat ``required`` list used to
+    advertise a save call with no revision lock as legal and the tool then refused it. The schema
+    now states the rule per ``mode``; these legs prove the rule is enforced, not just written down,
+    and that a legal payload of each shape still goes through.
+    """
+
+    head = publish_daily(env, "daily-conditional")
+    created = invoke(
+        env["tools"], "form_submission_write",
+        {
+            "mode": "create",
+            "template_id": head["template_id"],
+            "report_date": "2026-10-30",
+            "values": {"weather": "rain"},
+        },
+    )
+    assert created["status"] == "draft"
+
+    with pytest.raises(AIActionRuntimeError, match="FORM_TOOL_TEMPLATE_ID_REQUIRED"):
+        invoke(env["tools"], "form_submission_write", {"mode": "create", "values": {}})
+    with pytest.raises(AIActionRuntimeError, match="FORM_TOOL_SUBMISSION_ID_REQUIRED"):
+        invoke(
+            env["tools"], "form_submission_write",
+            {"mode": "save", "expected_revision": 1, "values": {}},
+        )
+    with pytest.raises(AIActionRuntimeError, match="FORM_TOOL_EXPECTED_REVISION_REQUIRED"):
+        invoke(
+            env["tools"], "form_submission_write",
+            {"mode": "save", "submission_id": created["submission_id"], "values": {}},
+        )
+
+    saved = invoke(
+        env["tools"], "form_submission_write",
+        {
+            "mode": "save",
+            "submission_id": created["submission_id"],
+            "expected_revision": int(created["record_revision"]),
+            "values": {"weather": "clear"},
+        },
+    )
+    assert saved["values"]["weather"] == "clear"
+
+
+def test_the_advertised_conditional_is_the_validators_rule_and_no_more():
+    """Read the schema and the refusal codes out of the shipped spec, so the pair cannot drift.
+
+    ``allOf`` is what a host sees and nothing here enforces; the enforcement lives in the
+    validator, in the same module, refusing exactly these keys. A leg that only checked the schema
+    would pass on a wish, so each promised key is asserted against the mode that needs it and
+    against the unconditional list it must not have been moved into.
+    """
+
+    spec = next(item for item in FORM_TOOL_SPECS if item.tool_name == "form_submission_write")
+    schema = spec.input_schema
+    conditional = {
+        clause["if"]["properties"]["mode"]["const"]: list(clause["then"]["required"])
+        for clause in schema["allOf"]
+    }
+    assert conditional == {"create": ["template_id"], "save": ["submission_id", "expected_revision"]}
+    assert schema["required"] == ["mode"], "the conditional keys were also made unconditional"
+    for keys in conditional.values():
+        for key in keys:
+            assert key in schema["properties"], key
+            assert key not in schema["required"], key
+    # The rule is in the prose a model reads too, and the definition refuses a description over 500
+    # characters, so the sentence has to be checked rather than assumed to fit.
+    assert "mode=create needs template_id" in spec.description
+    assert "mode=save needs submission_id and expected_revision" in spec.description
+    assert len(spec.description) <= 500, len(spec.description)
+    # ``form_workflow`` has no conditional: its revision lock is unconditional, which is the shape
+    # this tool could not use because one of its two modes does not take a revision at all.
+    workflow = next(item for item in FORM_TOOL_SPECS if item.tool_name == "form_workflow")
+    assert "allOf" not in workflow.input_schema
+    assert "expected_revision" in workflow.input_schema["required"]
 
 
 def test_workflow_transition_moves_a_report_to_approved(env):

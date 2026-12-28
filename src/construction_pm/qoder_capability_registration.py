@@ -12,6 +12,7 @@ from __future__ import annotations
 from typing import Mapping
 from uuid import uuid4
 
+from .ai_action_output_schemas import output_schema_for
 from .ai_action_runtime import AIActionToolDefinition
 from .ai_action_tool_registry import build_ai_action_tools
 from .ai_gateway import (
@@ -72,15 +73,17 @@ CANONICAL_CAPABILITY_PERMISSIONS = {
     "change.history.read": "project.read",
     # The coaching tools measure the immutable reference bundle and append only the coach's own
     # session journal, which the roadmap keeps separate from project data on purpose ("session
-    # progress may be persisted separately", AI_ASSISTANT_V1_CAPABILITY_ROADMAP.md:44). They
-    # therefore answer on the read grant the pre-flight itself needs rather than a project write
-    # that would imply changing a schedule to teach from it.
+    # progress may be persisted separately", AI_ASSISTANT_V1_CAPABILITY_ROADMAP.md:44). The grant
+    # therefore stays the read the pre-flight itself needs - the coaching store is not the project
+    # register - but the capability is not a read: ``session_store.append`` writes a journal version
+    # per answer, so the tool declares ``create``, and the mutation is bounded by the human approval
+    # a write requires rather than by a project-write permission the served surface never asks for.
     "coaching.progress_record": "project.read",
     "coaching.session_read": "project.read",
     "coaching.session_start": "project.read",
-    # The compliance surface reads stored data and appends only the checker's own
-    # immutable report row, so it answers on the same grant the Project Checker
-    # dialog uses (project.read) rather than a write the tool never performs.
+    # The compliance surface reads stored data and appends the checker's own immutable run row, so
+    # the grant matches the Project Checker dialog's own check (project.read) while the classification
+    # follows the row: ``compliance.run_checks`` is proposed and approved because it stores a run.
     "compliance.rule_set": "project.read",
     "compliance.run_checks": "project.read",
     # ``cost.read`` goes through the canonical CostAPI, whose list/read methods check PROJECT_READ
@@ -317,6 +320,31 @@ def _tool_to_contract(
     # must see in ``tools/list`` exactly the id the Registry documents.
     capability_id = tool.tool_name
 
+    # ``idempotent`` is a claim about replay, not about intent, and the claim was measured tool by
+    # tool (``tools/assistant_contract_integrity.py``). Two facts decide it:
+    #
+    # * A mutation whose handler chain reaches ``AIActionExecutionIdempotencyStore.execute`` or
+    #   ``_idempotent_write`` answers a same-key replay from the stored envelope: 14 ids. Another 14
+    #   thread the key into their own application service, which dedupes on that key. The remaining
+    #   nine of the 37 write-class ids mutate with no replay guard at all.
+    # * The connector cannot supply the key that makes any of that reachable.
+    #   ``mcp_server.py`` builds ``idempotency_key = f"mcp-{uuid.uuid4().hex}"`` per ``tools/call``,
+    #   so every repeated host request arrives with a fresh key and the guard never sees a replay.
+    #
+    # So a write is advertised as replay-safe only when a caller can actually prove it is, and on
+    # this transport no write can. Reads answer the same question twice because nothing is written.
+    # A tool that measures its own answer passes it on the definition; the rest take the schema the
+    # runtime witness recorded for that id. Either way an advertised contract is one something
+    # enforced, never the permissive ``{"additionalProperties": true}`` that stood in for all 105.
+    output_schema = tool.output_schema or output_schema_for(capability_id)
+    if output_schema is not None and not (output_schema.get("properties") or {}):
+        # A schema with no properties enforces nothing: ``{"type": "object"}`` and
+        # ``{"type": "object", "additionalProperties": true}`` both accept every JSON object, which
+        # is what every one of the 105 ids carried until §2.B measured them. Refusing it here keeps
+        # a placeholder from returning disguised as a contract - the honest state of an unmeasured
+        # id is ``None``, which the gateway neither promises nor enforces.
+        raise ValueError(f"CUBI_CAPABILITY_OUTPUT_SCHEMA_PLACEHOLDER:{capability_id}")
+
     return CapabilityContract(
         capability_id=capability_id,
         version=version,
@@ -327,10 +355,10 @@ def _tool_to_contract(
         service_binding=service_binding,
         side_effect=side_effect,
         approval_mode=approval_mode,
-        idempotent=True,
+        idempotent=side_effect == "none",
         revision_required=revision_required,
         input_schema=tool.input_schema,
-        output_schema={"type": "object", "additionalProperties": True},
+        output_schema=output_schema,
         supported_hosts=resolved_hosts,
     )
 
@@ -342,6 +370,7 @@ def register_tools_as_capabilities(
     version: str = "1.0",
     executor_factory=None,
     hosts: tuple[str, ...] | None = None,
+    approval_gate=None,
 ) -> tuple[CapabilityContract, ...]:
     """Register AI action tools as Gateway capabilities.
 
@@ -349,20 +378,40 @@ def register_tools_as_capabilities(
     The executor_factory creates a Callable that bridges Gateway invocations
     to the AI action tool's execute method. If not provided, a passthrough
     executor is used that returns the tool's output schema.
+
+    ``approval_gate`` is what a write is bridged *through*: see
+    :func:`_gated_executor`. ``executor_factory`` still wins when a caller supplies one, which is
+    how a test composes its own seam.
     """
     contracts: list[CapabilityContract] = []
 
     for tool in tools:
         contract = _tool_to_contract(tool, version=version, hosts=hosts)
-        executor = _make_executor(tool) if executor_factory is None else executor_factory(tool)
+        if executor_factory is not None:
+            executor = executor_factory(tool)
+        elif tool.requires_human_approval:
+            executor = _gated_executor(tool, contract, approval_gate)
+        else:
+            executor = _make_executor(tool, contract, approval_gate)
         registry.register(contract, executor)
         contracts.append(contract)
 
     return tuple(contracts)
 
 
-def _make_executor(tool: AIActionToolDefinition) -> CapabilityExecutor:
-    """Create a Gateway executor that delegates to the AI action tool."""
+def _make_executor(
+    tool: AIActionToolDefinition,
+    contract: CapabilityContract | None = None,
+    approval_gate=None,
+) -> CapabilityExecutor:
+    """Create a Gateway executor that delegates to the AI action tool.
+
+    Reads only. A ``side_effect == "none"`` tool answers from the handler because nothing it can
+    return needs a human's consent, and its grant was already decided by the Gateway authorizer at
+    ``ai_gateway.py:605``. A tool that requires approval does not come through here: the contract's
+    own ``service_binding`` says ``ai_action_runtime.propose:<id>``, and
+    :func:`_gated_executor` is what makes that binding the code path instead of a caption.
+    """
 
     def execute(
         contract: CapabilityContract,
@@ -407,10 +456,31 @@ def _make_executor(tool: AIActionToolDefinition) -> CapabilityExecutor:
     return execute
 
 
+def _gated_executor(
+    tool: AIActionToolDefinition,
+    contract: CapabilityContract,
+    approval_gate,
+) -> CapabilityExecutor:
+    """The write path: the proposal/approval runtime decides whether the handler ever runs.
+
+    ``approval_gate`` is a :class:`~.qoder_hosted_approval.HostedWriteApprovalGate`. When a
+    composition registers a write with no gate, invoking it raises
+    ``AI_ACTION_APPROVAL_SURFACE_UNAVAILABLE`` rather than mutating - the bypass this unit exists to
+    remove must not survive as a default.
+    """
+
+    from .qoder_hosted_approval import unapproved_write_executor
+
+    if approval_gate is None:
+        return unapproved_write_executor(tool, contract)
+    return approval_gate.executor(tool, contract)
+
+
 def register_all_tools_for_qoder(
     registry: CapabilityRegistry,
     *,
     version: str = "1.0",
+    approval_gate=None,
     **tool_dependencies,
 ) -> tuple[CapabilityContract, ...]:
     """Build all AI action tools and register them for the Qoder host.
@@ -422,7 +492,9 @@ def register_all_tools_for_qoder(
     from .backend_p0.transactions import SQLiteTransactionManager
 
     tools = build_ai_action_tools(**tool_dependencies)
-    return register_tools_as_capabilities(registry, tools, version=version)
+    return register_tools_as_capabilities(
+        registry, tools, version=version, approval_gate=approval_gate
+    )
 
 
 def register_qoder_agent_capabilities(
@@ -430,6 +502,7 @@ def register_qoder_agent_capabilities(
     *,
     client: object | None,
     version: str = "1.0",
+    approval_gate=None,
 ) -> tuple[CapabilityContract, ...]:
     """Register the reverse direction, and only when a credential is deployed.
 
@@ -437,6 +510,10 @@ def register_qoder_agent_capabilities(
     is nothing to discover, nothing to invoke, and no path to the platform. The
     contracts are internal-only, so a Qoder connector can never use CUBI to
     drive another Qoder agent.
+
+    The four agent tools declare ``requires_human_approval=True``, so they are gated exactly like
+    the CUBI-side writes: ``approval_gate`` carries the same ``AIActionRuntime`` the platform's own
+    approval surfaces use, and a composition that omits it can register them but not run them.
     """
 
     if client is None:
@@ -445,7 +522,7 @@ def register_qoder_agent_capabilities(
 
     tools = build_qoder_agent_tools(client)
     return register_tools_as_capabilities(
-        registry, tools, version=version, hosts=("internal",)
+        registry, tools, version=version, hosts=("internal",), approval_gate=approval_gate
     )
 
 

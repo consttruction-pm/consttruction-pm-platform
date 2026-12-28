@@ -617,18 +617,21 @@ def build_coaching_session_start_tool(
 
     return AIActionToolDefinition(
         tool_name="coaching.session_start",
-        action="read",
+        # Not a read: the answer is durable. ``session_store.append`` writes the session's first
+        # journal version, so the contract says create and a human approves the exact payload
+        # before the row exists. The pre-flight it runs is read-only; the recording is not.
+        action="create",
         resource_domain="coaching",
-        requires_human_approval=False,
+        requires_human_approval=True,
         validate_payload=validate_payload,
         validate_scope=validate_scope,
         execute=execute,
         description=(
-            "Start a guided coaching session on an approved reference project. Runs the "
-            "read-only pre-flight for the chosen skill level, freezes the lesson plan that "
-            "answer supports, and records the session's first journal version with the "
-            "readiness it was approved against. A blocked pre-flight returns its diagnostics and "
-            "records nothing; the reference project itself is never modified."
+            "Propose starting a guided coaching session on an approved reference project. Runs "
+            "the read-only pre-flight for the chosen skill level, freezes the lesson plan that "
+            "answer supports, and records the session's first journal version with the readiness "
+            "it was approved against. A blocked pre-flight returns its diagnostics and records "
+            "nothing; the reference project itself is never modified. Waits for human approval."
         ),
         input_schema={
             "type": "object",
@@ -851,18 +854,19 @@ def build_coaching_progress_record_tool(
 
     return AIActionToolDefinition(
         tool_name="coaching.progress_record",
-        action="read",
+        # Same reason as the session start: one append-only journal version is written per answer.
+        action="create",
         resource_domain="coaching",
-        requires_human_approval=False,
+        requires_human_approval=True,
         validate_payload=validate_payload,
         validate_scope=validate_scope,
         execute=execute,
         description=(
-            "Record coaching progress: a completed lesson from the session's frozen plan, a "
-            "status change, or a note. Appends the next journal version for the signed-in "
-            "actor, refuses a lesson outside the plan or a writer that read a stale version, "
-            "and carries the session's original readiness answer forward instead of re-deciding "
-            "it. Engineering data is never modified."
+            "Propose recording coaching progress: a completed lesson from the session's frozen "
+            "plan, a status change, or a note. Appends the next journal version for the signed-in "
+            "actor, refuses a lesson outside the plan or a writer that read a stale version, and "
+            "carries the session's original readiness answer forward instead of re-deciding it. "
+            "Engineering data is never modified. Waits for human approval."
         ),
         input_schema={
             "type": "object",

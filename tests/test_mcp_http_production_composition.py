@@ -10,8 +10,10 @@ Two gaps this closes. The Qoder desktop plugin's stdio connector can never be sy
 to Qoder Cloud Agents, so the hosted endpoint has to exist in the composed app; and a
 form tool must be reached through the same ``FormBuilderAPI`` the window calls, or the
 connector would be a parallel access path. The write case is included because it is
-the honest one: a ``form_create`` over MCP yields a proposal awaiting approval, never
-a silent row.
+the honest one: ``_world`` composes the same ``HostedWriteApprovalGate`` as
+``mcp_server_cli._compose``, so a ``form_create`` over MCP yields a proposal awaiting a
+distinct human decision, never a silent row - and the draft it eventually creates is
+still one a human has to publish.
 
 The stores here are SQLite, so what this proves is the composition, not a deployed
 PostgreSQL Preview. That distinction is carried into the mission report.
@@ -29,7 +31,16 @@ from urllib.parse import parse_qs, urlsplit
 import pytest
 
 from construction_pm.ai_action_activity_tools import SQLiteAIActionExecutionIdempotencyStore
+from construction_pm.ai_action_boundary import (
+    AIActionApprovalPolicy,
+    ReferenceAIToolPermissionAdapter,
+)
 from construction_pm.ai_action_form_tools import FormToolDependencies
+from construction_pm.ai_action_runtime import (
+    AIActionRuntime,
+    AIActionRuntimeContext,
+    SQLiteAIActionRuntimeStore,
+)
 from construction_pm.ai_action_tool_registry import build_ai_action_tools
 from construction_pm.application.authorization import default_project_policy
 from construction_pm.application.project_lifecycle import (
@@ -69,6 +80,10 @@ from construction_pm.project_collaboration import (
     ProjectAccessGrant,
 )
 from construction_pm.qoder_capability_registration import register_tools_as_capabilities
+from construction_pm.qoder_hosted_approval import (
+    GatewayAuthorizerAIActionAdapter,
+    HostedWriteApprovalGate,
+)
 from construction_pm.schedule_calculation_context_repository import (
     SQLiteCalculationContextRepository,
 )
@@ -240,19 +255,49 @@ def _world(
     audit = SQLiteGatewayAuditSink(conn)
     audit.initialize()
     registry = CapabilityRegistry()
+    transaction_manager = SQLiteTransactionManager(conn)
     tools = build_ai_action_tools(
         idempotency_store=SQLiteAIActionExecutionIdempotencyStore(conn),
-        transaction_manager=SQLiteTransactionManager(conn),
+        transaction_manager=transaction_manager,
         form_tools=FormToolDependencies(
             form_api=FormBuilderAPI(SQLiteFormBuilderRepository(conn), policy),
             authorization_policy=policy,
             project_access=access,
         ),
     )
-    register_tools_as_capabilities(registry, tools)
+    authorizer = EngineeringGatewayAuthorizer(policy=policy, grants=access)
+    # §10/§11: the hosted write path is the connector's own composition, so this app registers the
+    # tools behind ``HostedWriteApprovalGate`` exactly as ``mcp_server_cli._compose`` does. Two
+    # runtimes share one register here because that is what the deployment is: the connector proposes
+    # and executes through the Gateway authorizer, while the human decision belongs to the
+    # application's own runtime over the same ``ai_action_proposals`` table.
+    action_store = SQLiteAIActionRuntimeStore(conn)
+    hosted_runtime = AIActionRuntime(
+        store=action_store,
+        permission_adapter=GatewayAuthorizerAIActionAdapter(
+            registry=registry, authorizer=authorizer
+        ),
+        audit_sink=action_store,
+        tools=tools,
+        transaction_manager=transaction_manager,
+        approval_policy=AIActionApprovalPolicy(allow_self_approval=False),
+    )
+    human_runtime = AIActionRuntime(
+        store=action_store,
+        permission_adapter=ReferenceAIToolPermissionAdapter({t.tool_name for t in tools}),
+        audit_sink=action_store,
+        tools=tools,
+        transaction_manager=transaction_manager,
+        approval_policy=AIActionApprovalPolicy(allow_self_approval=False),
+    )
+    register_tools_as_capabilities(
+        registry,
+        tools,
+        approval_gate=HostedWriteApprovalGate(runtime=hosted_runtime),
+    )
     gateway = UniversalCapabilityGateway(
         registry,
-        authorizer=EngineeringGatewayAuthorizer(policy=policy, grants=access),
+        authorizer=authorizer,
         audit_sink=audit,
         invocation_journal=audit,
     )
@@ -286,7 +331,61 @@ def _world(
         "gateway": gateway,
         "conn": conn,
         "tools": tools,
+        "hosted_runtime": hosted_runtime,
+        "human_runtime": human_runtime,
+        "registry": registry,
     }
+
+
+def _propose(world, session: str, name: str, arguments: dict, *, request_id: int = 2):
+    """One hosted ``tools/call`` of a write, returned as the pending envelope it must be."""
+
+    status, _, answer = _tool(world, session, name, arguments, request_id=request_id)
+    assert status == 200, answer
+    payload = _payload(answer)
+    assert payload["kind"] == "approval_required", payload
+    assert payload["requires_human_approval"] is True
+    return payload
+
+
+def _approve(
+    world, proposal_id: str, *, revision: str = "3", project: str = PROJECT, subject: str = OTHER_USER
+) -> str:
+    """The human half: a distinct subject decides on the application's own runtime.
+
+    ``OTHER_USER`` is the second identity in this composition. Deciding as ``USER`` would be the
+    model approving its own request, which the connector's policy forbids - the leg
+    :func:`test_a_write_needs_a_human_this_composition_does_not_have` shows that refusal.
+    """
+
+    world["human_runtime"].decide(
+        AIActionRuntimeContext(
+            subject_id=subject,
+            tenant_id=TENANT,
+            project_id=project,
+            project_revision_id=revision,
+            roles=frozenset({"planner"}),
+            session_id="s-human",
+        ),
+        proposal_id,
+        approved=True,
+    )
+    return proposal_id
+
+
+def _proposal_rows(world) -> list[tuple]:
+    return world["conn"].execute(
+        "SELECT proposal_id, status, json_extract(proposal_json, '$.tool_name'), "
+        "project_revision_id, idempotency_key FROM ai_action_proposals ORDER BY rowid"
+    ).fetchall()
+
+
+def _drafts(world) -> list[tuple]:
+    """What the real form library holds, read straight from the store the window uses."""
+
+    return world["conn"].execute(
+        "SELECT template_id, status FROM form_template_head ORDER BY rowid"
+    ).fetchall()
 
 
 class _EmptyRegistry:
@@ -548,6 +647,50 @@ class TestTheHostedConnectorWalksTheWholePath:
         # permission filters' answer, not a knob.
         assert {tool["name"] for tool in listed["result"]["tools"]} == names
 
+    def test_the_hosted_set_is_counted_on_its_own_and_only_writes_are_gated(self, world_fixture):
+        """§4/§6: the deployed composition's own numbers, read off a real ``tools/list``.
+
+        A tool existing in ``build_ai_action_tools`` says nothing about this transport: the world above
+        composes the stores and the form bag this app has, and nothing else, so 27 ids are discoverable
+        where the preview assistant boots 78 and the stdio connector registers 70
+        (``tests/architecture/test_assistant_surface_census.py``). What has to hold for *this* surface is
+        that every id is one the catalog measured, and that the gated set is exactly the write half.
+        """
+
+        session = _open(world_fixture)
+        names = _names(_list(world_fixture, session)[1])
+        from construction_pm.ai_action_output_schemas import OUTPUT_SCHEMAS
+
+        assert len(names) == 27, sorted(names)
+        # ``cubi_project_select`` is the transport's own tool: it picks a project, so it has no AI
+        # action runtime call and no measured answer shape. Everything else is catalogued.
+        assert names - set(OUTPUT_SCHEMAS) == {"cubi_project_select"}, sorted(
+            names - set(OUTPUT_SCHEMAS)
+        )
+        contracts = {c.capability_id: c for c in world_fixture["registry"].snapshot()}
+        gated = sorted(name for name in names if name in contracts
+                       and contracts[name].side_effect != "none")
+        assert gated == [
+            "form_clone",
+            "form_create",
+            "form_publish",
+            "form_submission_write",
+            "form_update",
+            "form_workflow",
+        ], gated
+        for name in gated:
+            assert contracts[name].approval_mode == "human", name
+            assert contracts[name].idempotent is False, name
+        assert not [
+            name
+            for name in names
+            if name in contracts and contracts[name].side_effect == "none"
+            and contracts[name].approval_mode == "human"
+        ], "a read on the hosted surface carries an approval gate"
+        for tool in _list(world_fixture, session)[1]["result"]["tools"]:
+            assert tool["description"]
+            assert tool["inputSchema"]["type"] == "object"
+
     def test_a_read_tool_answers_from_the_real_library(self, world_fixture):
         session = _open(world_fixture)
         _pin(world_fixture, session)
@@ -566,16 +709,35 @@ class TestTheHostedConnectorWalksTheWholePath:
         assert world_fixture["access"].lookups.count(PROJECT) >= 1
 
     def test_a_write_tool_creates_a_draft_it_cannot_publish(self, world_fixture):
-        # FORM-01 is a real write on the real form library, and the boundary the
-        # mission demands is that the write stops at a draft an authorized human
-        # has to review: no published version, no approval, no project data.
+        # FORM-01 is a real write on the real form library, and the boundary the mission demands is
+        # twice over: the hosted call may not mutate anything until a human has approved *this*
+        # proposal (§10/§11), and the write itself stops at a draft an authorized human still has to
+        # review - no published version, no approval, no project data.
         session = _open(world_fixture)
         _pin(world_fixture, session)
+        pending = _propose(
+            world_fixture,
+            session,
+            "form_create",
+            {"prompt": "A daily site safety checklist with photos"},
+            request_id=2,
+        )
+        assert pending["status"] == "proposed"
+        assert pending["tool_name"] == "form_create"
+        assert pending["payload_keys"] == sorted(
+            {"library", "locale", "prompt", "template_id"}
+        ), "the answer must name the arguments it is about, and only their keys"
+        assert "A daily site safety checklist with photos" not in json.dumps(pending)
+        assert _drafts(world_fixture) == [], "the hosted call mutated the library on its own authority"
+        assert [row[1] for row in _proposal_rows(world_fixture)] == ["proposed"]
+
+        _approve(world_fixture, pending["proposal_id"])
         status, _, answer = _tool(
             world_fixture,
             session,
             "form_create",
             {"prompt": "A daily site safety checklist with photos"},
+            request_id=3,
         )
         assert status == 200
         payload = _payload(answer)
@@ -585,19 +747,183 @@ class TestTheHostedConnectorWalksTheWholePath:
         assert payload["created_by"] == USER
         assert payload["draft_origin"]["publishes_or_approves"] is False
         assert payload["draft_origin"]["external_provider"] is False
-        _, _, listed = _tool(world_fixture, session, "form_list", {}, request_id=3)
+        _, _, listed = _tool(world_fixture, session, "form_list", {}, request_id=4)
         assert payload["template_id"] in {
             template["template_id"] for template in _payload(listed)["templates"]
         }
         assert _audit(world_fixture, "form_create") == [
             "invocation_started",
             "invocation_succeeded",
+            "invocation_started",
+            "invocation_succeeded",
         ]
+        assert [row[1] for row in _proposal_rows(world_fixture)] == ["executed"]
         rows = world_fixture["conn"].execute(
             "SELECT status, response_json IS NOT NULL FROM ai_gateway_invocation_idempotency"
             " WHERE capability_id = 'form_create'"
         ).fetchall()
-        assert rows == [("succeeded", 1)], "the write left no durable replay claim"
+        assert rows == [("succeeded", 1), ("succeeded", 1)], "a write left no durable replay claim"
+
+    def test_a_repeated_write_over_mcp_is_one_intent_not_a_second_attempt_to_mutate(
+        self, world_fixture
+    ):
+        """§2.A and §10 together: the transport never replays, the approval record is what coalesces.
+
+        ``UniversalCapabilityGateway`` answers a retry from the journal only when
+        ``invocation_journal.begin_invocation`` recognises the key, and those rules are real
+        (``tests/test_gateway_audit_sqlite.py::TestWriteJournal``). What defeats them sits one layer
+        above this stack: ``mcp_server.MCPServer._handle_tools_call`` builds
+        ``idempotency_key = f"mcp-{uuid.uuid4().hex}"`` per request, so an identical resend arrives
+        with a key nobody has claimed - the two distinct claims below are that fact, and both
+        attempts really did reach the executor. What they reached is the approval gate, which keys
+        its proposal by a digest of the exact operation, so the second attempt answers the same open
+        intent instead of stacking a second one, and the library still holds nothing.
+
+        Only after a distinct human decides does an attempt mutate, and once it has, a resend of the
+        same intent replays that stored answer rather than trying the write a second time. Each call
+        is recorded by the Gateway as ``invocation_succeeded`` because the *call* did succeed: what
+        distinguishes them is not the transport status but whether the handler ran, which the
+        ``_drafts`` census below reads off the real form library.
+        """
+
+        session = _open(world_fixture)
+        _pin(world_fixture, session)
+        arguments = {"prompt": "Weekly formwork inspection card"}
+        first = _propose(world_fixture, session, "form_create", arguments, request_id=2)
+        resend = _propose(world_fixture, session, "form_create", arguments, request_id=3)
+
+        assert first["proposal_id"] == resend["proposal_id"], "an unapproved retry stacked intents"
+        assert _drafts(world_fixture) == []
+        claims = world_fixture["conn"].execute(
+            "SELECT idempotency_key, status FROM ai_gateway_invocation_idempotency"
+            " WHERE capability_id = 'form_create' ORDER BY rowid"
+        ).fetchall()
+        assert [status for _key, status in claims] == ["succeeded", "succeeded"], claims
+        keys = {key for key, _status in claims}
+        assert len(keys) == 2, claims
+        assert all(key.startswith("mcp-") for key in keys), keys
+
+        _approve(world_fixture, first["proposal_id"])
+        created = _payload(
+            _tool(world_fixture, session, "form_create", arguments, request_id=4)[2]
+        )
+        assert created["kind"] == "form_template"
+        assert created["status"] == "draft"
+        landed = _drafts(world_fixture)
+        assert len(landed) == 1 and landed[0][0] == created["template_id"]
+
+        again = _payload(_tool(world_fixture, session, "form_create", arguments, request_id=5)[2])
+        assert again == created, "a resend of a landed write must answer from the proposal, not re-run"
+        assert _drafts(world_fixture) == landed, "the retry created a second template"
+        assert [row[1] for row in _proposal_rows(world_fixture)] == ["executed"]
+        assert _audit(world_fixture, "form_create") == [
+            "invocation_started",
+            "invocation_succeeded",
+        ] * 4
+
+        contract = world_fixture["gateway"].registry.get("form_create", "1.0")
+        assert contract.side_effect == "write"
+        assert contract.idempotent is False, (
+            "the dedup above is the approval record's, not a property of the capability"
+        )
+
+    def test_a_write_whose_arguments_changed_needs_its_own_approval(self, world_fixture):
+        """§6 on the hosted surface: the confirmation is bound to the exact parameters."""
+
+        session = _open(world_fixture)
+        _pin(world_fixture, session)
+        approved_for = _propose(
+            world_fixture,
+            session,
+            "form_create",
+            {"prompt": "Weekly formwork inspection card"},
+            request_id=2,
+        )
+        _approve(world_fixture, approved_for["proposal_id"])
+
+        changed = _propose(
+            world_fixture,
+            session,
+            "form_create",
+            {"prompt": "Weekly formwork inspection card and photos"},
+            request_id=3,
+        )
+
+        assert changed["proposal_id"] != approved_for["proposal_id"]
+        assert changed["status"] == "proposed"
+        assert _drafts(world_fixture) == [], "an approval for one argument set executed another"
+        assert [row[1] for row in _proposal_rows(world_fixture)] == ["approved", "proposed"]
+
+    def test_two_distinct_writes_over_mcp_leave_two_answers_not_one(self, world_fixture):
+        """The other half of the same measurement: two intents are two approvals and two effects.
+
+        Two prompts, sent one after the other, are two digests, so the gate that coalesces a retry
+        must not merge them; each needs its own human decision, and approving one does not carry the
+        other. A transport that reused the first key would have answered the second call from the
+        journal - which is what a host would read as idempotency, and what the contract refuses to
+        claim.
+        """
+
+        session = _open(world_fixture)
+        _pin(world_fixture, session)
+        one_intent = _propose(
+            world_fixture, session, "form_create", {"prompt": "Concrete pour continuity card"}
+        )
+        two_intent = _propose(
+            world_fixture,
+            session,
+            "form_create",
+            {"prompt": "Rebar cover sign-off card"},
+            request_id=3,
+        )
+        assert one_intent["proposal_id"] != two_intent["proposal_id"]
+        assert _drafts(world_fixture) == []
+        # One approval is not a licence for the intent it was not about.
+        _approve(world_fixture, one_intent["proposal_id"])
+        still_waiting = _propose(
+            world_fixture,
+            session,
+            "form_create",
+            {"prompt": "Rebar cover sign-off card"},
+            request_id=4,
+        )
+        assert still_waiting["proposal_id"] == two_intent["proposal_id"]
+        assert _drafts(world_fixture) == []
+
+        _approve(world_fixture, two_intent["proposal_id"])
+        one = _payload(
+            _tool(
+                world_fixture,
+                session,
+                "form_create",
+                {"prompt": "Concrete pour continuity card"},
+                request_id=5,
+            )[2]
+        )
+        two = _payload(
+            _tool(
+                world_fixture,
+                session,
+                "form_create",
+                {"prompt": "Rebar cover sign-off card"},
+                request_id=6,
+            )[2]
+        )
+
+        assert one["kind"] == two["kind"] == "form_template"
+        assert one["template_id"] != two["template_id"]
+        assert one["title"] != two["title"]
+
+        _, _, listed = _tool(world_fixture, session, "form_list", {}, request_id=7)
+        titles = {template["template_id"]: template["title"] for template in _payload(listed)["templates"]}
+        assert {one["template_id"], two["template_id"]} <= set(titles)
+
+        claims = world_fixture["conn"].execute(
+            "SELECT idempotency_key, status FROM ai_gateway_invocation_idempotency"
+            " WHERE capability_id = 'form_create'"
+        ).fetchall()
+        assert [status for _key, status in claims] == ["succeeded"] * 5
+        assert len({key for key, _status in claims}) == 5
 
     def test_revoking_the_bearer_ends_the_connection_immediately(self, world_fixture):
         session = _open(world_fixture)
@@ -918,26 +1244,70 @@ class TestTheHostedProjectContextIsResolved:
         assert status == 200
         assert _payload(read)["kind"] == "form_template_list"
 
-        status, _, created = _tool(
+        pending = _propose(
             world_fixture,
             session,
             "form_create",
             {"prompt": "A weekly plant inspection sheet"},
             request_id=3,
         )
+        # A write is refused outright without a revision (GATEWAY_REVISION_REQUIRED), so reaching the
+        # point where an intent is registered at all - and registered at the revision the membership
+        # row carries, not a default - is what proves the unpinned session resolved one.
+        assert pending["project_revision_id"] == "3"
+        assert "GATEWAY_REVISION_REQUIRED" not in json.dumps(pending)
+        _approve(world_fixture, pending["proposal_id"], revision="3")
+        status, _, created = _tool(
+            world_fixture,
+            session,
+            "form_create",
+            {"prompt": "A weekly plant inspection sheet"},
+            request_id=4,
+        )
         assert status == 200
         payload = _payload(created)
         assert payload["kind"] == "form_template"
         assert payload["status"] == "draft"
         assert payload["created_by"] == USER
-        # A write tool is refused outright without a revision (GATEWAY_REVISION_REQUIRED), so
-        # reaching a durable draft over an unpinned HTTP session is what proves the revision came
-        # from the membership row rather than from a default.
-        assert "GATEWAY_REVISION_REQUIRED" not in json.dumps(payload)
         assert _audit(world_fixture, "form_create") == [
             "invocation_started",
             "invocation_succeeded",
+            "invocation_started",
+            "invocation_succeeded",
         ]
+
+    def test_a_write_needs_a_human_this_composition_does_not_have(self, world_fixture):
+        """§6: with no second approver, the hosted write stays a proposal forever.
+
+        The caller is the only identity that asked for the change, and the connector composes
+        ``AIActionApprovalPolicy(allow_self_approval=False)`` (:file:`mcp_server_cli.py:515`), so the
+        decision the model could obtain for itself is refused and nothing reaches the form library.
+        """
+
+        session = _open(world_fixture)
+        _pin(world_fixture, session)
+        pending = _propose(
+            world_fixture,
+            session,
+            "form_create",
+            {"prompt": "A checklist nobody reviewed"},
+            request_id=2,
+        )
+        from construction_pm.ai_action_runtime import AIActionRuntimeError
+
+        with pytest.raises(AIActionRuntimeError) as refused:
+            _approve(world_fixture, pending["proposal_id"], subject=USER)
+
+        assert str(refused.value) == "AI_ACTION_SELF_APPROVAL_FORBIDDEN"
+        answer = _payload(_tool(
+            world_fixture,
+            session,
+            "form_create",
+            {"prompt": "A checklist nobody reviewed"},
+            request_id=3,
+        )[2])
+        assert answer["kind"] == "approval_required"
+        assert _drafts(world_fixture) == [], "the caller approved its own write and it ran"
 
     def test_four_a_non_member_sees_no_tool_and_runs_no_tool(self, world_fixture):
         """4: another account in the same tenancy gets neither the catalog nor the data."""
@@ -1126,10 +1496,18 @@ class TestTheHostedProjectContextIsResolved:
         try:
             session = _open(world)
             assert _select(world, session, PROJECT, revision="3")[2]["result"]["selected"] is True
-            _, _, drafted = _tool(
+            intent = _propose(
                 world, session, "form_create", {"prompt": "Concrete pour continuity card"}
             )
-            template_id = _payload(drafted)["template_id"]
+            assert intent["project_revision_id"] == "3"
+            _approve(world, intent["proposal_id"], revision="3", project=PROJECT)
+            drafted = _payload(
+                _tool(
+                    world, session, "form_create", {"prompt": "Concrete pour continuity card"},
+                    request_id=3,
+                )[2]
+            )
+            template_id = drafted["template_id"]
             _, _, in_one = _tool(world, session, "form_list", {}, request_id=4)
             assert template_id in {
                 row["template_id"] for row in _payload(in_one)["templates"]
