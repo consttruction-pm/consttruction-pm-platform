@@ -113,11 +113,13 @@ The correction it forced was procedural: apply a keyboard correction twice, by c
 
 CB-65b replaced that procedure with three tracked inputs and one instrument:
 
-* **Stage discovery reads what is committed.** The cascade JSON for stages 23-42 is tracked under
-  `docs/workspace/evidence/v26-keyboard-parity-2026-12-01/` (203 files), so `stageCandidates()` scans that root as well
+* **Stage discovery reads what is committed.** The cascade JSON for stages 23-47 is tracked under
+  `docs/workspace/evidence/v26-keyboard-parity-2026-12-01/` (217 files on `a405608dd`, 193 of them JSON), so
+  `stageCandidates()` scans that root as well
   as `apps/web/e2e/artifacts` and ranks by stage number (`stageRank`) instead of by what the machine happens to keep;
-  a clean checkout announces `evidence stage: stage41 from docs/workspace/evidence/v26-keyboard-parity-2026-12-01
-  (highest-numbered stage with cascade evidence)`, 203 cascades. `stageFile()` then falls back through the
+  a clean checkout announces `evidence stage: stage47 from docs/workspace/evidence/v26-keyboard-parity-2026-12-01
+  (highest-numbered stage with cascade evidence)`, 203 cascades - stage47 being KB-04's re-stage of the 103 hot-key
+  rows on a `19dfd040b` build. `stageFile()` then falls back through the
   older stages per file, which is how the search passes recorded in stage34 (52 rows) join stage23b's 20 instead of
   vanishing behind the chosen stage.
 * **Hand text is an input, not a second write.** `key-matrix-overrides.tsv` carries, one row per cell, the register
@@ -150,8 +152,16 @@ CB-65b replaced that procedure with three tracked inputs and one instrument:
   nobody built (`ENG-KEY-K107`) must not be flippable by re-running the generator - and
   `::test_a_verified_row_cannot_cite_an_artifact_that_is_not_in_the_tree` refuses any VERIFIED row whose witness artifact
   is absent from the tree, with a planted missing directory as its negative control.
-  `--verify` keeps the carry file honest afterwards: every named commit must exist, must have touched the register, and
-  must carry the date its own note states.
+  `--verify` keeps the carry file honest afterwards: every named commit must exist, must be reachable from HEAD, must
+  have touched the register, and must carry the date its own note states. **KB-04b (2026-12-28) added the reachability
+  half, because "exists" and "is what the history implies" were not the same question.** #2878 squash-landed KB-04 as
+  `a405608dd`, which rewrote the branch commit `31c3a145e` that 36 carried cells had been emitted against; the file
+  verified against its own derivation on the branch and named a commit main had never received. `--verify` now says so
+  by name - `PROVENANCE_ABSENT_COMMIT` when this clone has no such object, `PROVENANCE_UNREACHABLE_COMMIT` when it has
+  one HEAD cannot reach, the squash signature - and on a shallow clone it prints `PROVENANCE NOTE shallow clone` instead
+  of quietly skipping. `KEY_PROV_CONTROL=1` plants all three shapes against the committed file (unreachable, absent,
+  reachable-and-must-stay-silent) through `KEY_PROV_OVERRIDES`, which points the tool at a copy outside the checkout so
+  a falsification run cannot dirty the tree it attests.
 * **The reconciliation is idempotent.** Run the same `--emit` after CB-65b's own commit lands on a tree merged with
   main, and the split collapses to **77 drifted cells across 17 rows, carried 77, refreshed 0**, with the carry file
   rewritten byte-for-byte (`git status --porcelain` on it is empty). The 22 refreshed cells were the tree catching up
@@ -159,9 +169,26 @@ CB-65b replaced that procedure with three tracked inputs and one instrument:
   the property a later unit can lean on: `--emit` on a reconciled tree changes nothing, so a non-empty diff after it
   means the tree moved again rather than that the instrument remembered differently.
 
-The register is therefore a function of tracked input again, and `line5-key-matrix-repro.yml` gates it:
-`node build-key-matrix.mjs --check` compares three artefacts, writes nothing, and here reports
-`CHECK RESULT GREEN written=0 compared=3 eol_only=0`. One honest limit stays: a machine that holds a *newer*
+The register is therefore a function of tracked input again, and `line5-key-matrix-repro.yml` gates it. CB-65b wrote that
+leg with `--check`, a dirty-worktree guard behind it and the census plus its planted-falsification step - three
+instruments, one of them the carry file only indirectly - and it did not run `--verify`, which is the only thing in the
+repository that reads the carried commits against history. KB-04b wrote the two missing steps (`--verify`, then the
+same run under `KEY_PROV_CONTROL=1`) and the `fetch-depth: 0` both of them need, and they are tracked at
+`line5-key-matrix-repro.pending-2026-12-28.patch` (3,525 bytes, sha256 `8270458f5859…`, `git apply --check` clean on
+the committed workflow) rather than applied, because GitHub refuses to accept a push whose commits touch
+`.github/workflows/` from this host's credential - an OAuth token scoped `gist, read:org, repo`, no `workflow` scope.
+That is the same limit that left KB-02's and KB-03's prepared steps sitting in session scratch instead of on the leg.
+Applying it is one owner action: `git apply docs/qa/tools/v26-help-parity-audit/line5-key-matrix-repro.pending-2026-12-28.patch`.
+Until then the leg runs: `node
+build-key-matrix.mjs --check`, which compares three artefacts, writes nothing, and here reports
+`CHECK RESULT GREEN written=0 compared=3 eol_only=0`; `line5-closure-census.mjs`
+once on the register and once under `LINE5_CENSUS_CONTROL=1`; and `--verify` is exercised only by
+`tests/test_key_matrix_check.py`, on a host that has the history. The pytest skips on a shallow clone - which is what
+`actions/checkout` produces by default, and precisely how a carry citing an unreachable commit stayed green on main
+after #2878 - so the class is gated locally and by this unit's control run, not by CI, until the patch is applied.
+Once it is, the leg refuses both ways: `PROVENANCE_NOT_VERIFIED` if a passing run never says it verified, and
+`PROVENANCE_LEG_IS_SHALLOW` if the fetch depth stops taking effect, so the history-dependent half cannot decay back into
+a skip nobody notices. One honest limit stays: a machine that holds a *newer*
 untracked stage under `apps/web/e2e/artifacts` will see the check refuse, because its evidence outranks the committed
 stage41. The fix in that case is to commit the stage JSON the way `docs/workspace/evidence/act008-gantt-pan-zoom-2026-12-23/`
 carries its witness, then re-emit the carry file - not to edit the register by hand.

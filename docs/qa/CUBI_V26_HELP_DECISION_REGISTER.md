@@ -3513,6 +3513,7 @@ detached at the landing, and this booking leaves the register at 3527 CRLF lines
 bare LF, row D-738 spanning 3398..3515 (the `Landing.` paragraph at
 3485..3514), the divider at 3516 with its blank line kept above, widest
 body line 99, 67 headings / 67 distinct / max D-738.
+
 ### D-739 — HS-033: a flat wait is not a condition and a missing dependency is not a verdict, so
 the two recorded e2e conditions name what they measured
 
@@ -3637,6 +3638,50 @@ above - and the gate runs again once this row exists, because its own output is 
 the file then stands at 3,652 CRLF lines with 0 bare LF, row D-739 spanning 3516..3640,
 the divider at 3641 with its blank kept above, widest body line 99, 68
 headings / 68 distinct / max D-739, 99 lead-in paragraphs and 0 glued.
+
+**Landing.** Squash-merged into `main` as **998a6efe1cca** (PR **#2884**, head `1336c3b1ca64`),
+single parent `1b8ba9c89222` = main's tip at merge time, `6 files changed, 253 insertions(+), 11
+deletions(-)`, and the booked numstat per path: +125/-0 register, +25/-2 teardown, +40/-2 scan,
++18/-6 control, +12/-0 RAM, +33/-1 gate. None of the recorded quota exception was needed for this
+row - every leg was green: `test (3.11)` completed `04:46:19Z`, `test (3.13)` `04:54:19Z`, `test
+(3.12)` `04:55:36Z`, four `typecheck` legs by `04:32:01Z`, `web` `04:36:08Z`, `Vercel Preview
+Comments`, and the `Vercel - cubi-web-preview` deployment status `success` at `04:31:58Z`. Main
+moved under the branch once, by another line: #2883 (identity resources, 9 paths) merged at
+`04:34:40Z`, after all nine of this head's check runs had started at `04:30:49Z-04:31:01Z`, so CI
+scored the head over `f8b044d77` while the squash landed on `1b8ba9c89`. That gap was measured
+rather than argued: the branch's merge-base with the landing parent is exactly `f8b044d77`; main's
+nine moved paths share none of the six this PR owns; all six of this row's blobs are byte-identical
+between the cut and the landing parent, so for every path this line wrote, what CI tested is what
+landed; and main's nine foreign blobs are byte-identical across the squash, so the landing carried
+nothing of theirs backwards. The landing proof is 110 named checks, all pass, 18 of them planted
+mutations that each break their own claim: single parent, the six-path file set, head..landing blob
+identity per path, the numstat above, D-738's body intact but for its one blank line,
+D-737/D-736/D-733/D-730/D-732/D-734/D-731 byte-identical, 0 pre-existing register lines lost, the
+rules section 526 bytes untouched, every booked phrase of the row above present with the retracted
+scratch claim absent, the teardown leg's kill -> marker-removal -> dispose order, five skips out of
+eighteen legs, the RAM file comment-only with its self-citation on the line it names, the gate's
+five claims at the widened 100-character bound, and `CR=0` in all six stored blobs. The three gates
+ran again against main at the landing: fence `audited 1045 files, 0 findings, 3 claims, 0 refusing,
+fence exit 0`, `20 passed in 185.51s, pytest exit 0`, register gate `register 68 row headings, 68
+distinct, max D-739, 0 duplicated, 0 malformed, 99 lead-in paragraphs, 0 glued, dividers at 3641 /
+base f8b044d7728157aeb89d9af0d6cc8b205c8a0a58: 67 headings, 0 lost here / 5 claims, 0 refusing,
+gate exit 0`. Booking the row above had left its own defect, repaired in this commit: `### D-739`
+went in where the blank above the divider had been, so the heading sat glued under D-738's last
+body line. Measured at the landing there were 2 glued row headings - line 3516 (this row's own,
+mine) and line 675, which was left exactly as it stands - and one blank line was inserted above the
+first (+1/-0). The foreign one was not booked glued and is not this line's to repair: 0 glued
+headings at `c303e6b3b` (#2641, the PR that created row D-613 on 2026-12-21) and at its parent, 2
+at `f578b6325` (#2748, line 3, merged `03:25:58Z` 2026-12-23), which put `D-613` under a
+909-character paragraph line and `D-705` under an 825-character one, and `02d48e2e1` (#2760, line
+3, merged `07:15:33Z` the same day) separated `D-705` and left `D-613` glued. The gate's fifth
+claim polices bold lead-in paragraphs, not `### D-` headings, so neither case moved its verdict:
+that coverage gap is named here and carried as a follow-up rather than quietly closed. Branch
+`line4/row103-e2e-host-conditions-2026-12-28` deleted remote and local, and this booking leaves the
+register at 3,697 CRLF lines with 0 bare LF, row D-739 spanning 3517..3685
+(this paragraph at 3642..3684), the divider at 3686 with its blank kept
+above, widest body line 99, 68 headings / 68 distinct / max D-739,
+100 lead-in paragraphs and 0 glued, and the only row heading still glued is at
+675 (1 of 68).
 
 ---
 
