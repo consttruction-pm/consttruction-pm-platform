@@ -900,7 +900,7 @@ test("milestone rows appear only when the WBS master states them", async () => {
  * CUBI_AI_ENABLED.
  *
  * One shape here was not read: the turn's 200 body, which no state of this preview has ever
- * produced. It is transcribed from the route (project_lifecycle_routes.py:11331-11344) so the model
+ * produced. It is transcribed from the route (project_lifecycle_routes.py:11359-11372) so the model
  * can be tested without inventing fields, and no test treats it as a live capability.
  */
 const OBJECTIVE_QUESTION = {
@@ -2179,7 +2179,7 @@ test("without a session the chip blocks on the route's code instead of inventing
 
 /* A successful choice answers with the payload a read answers, moved: `current` is what the
    handler stored and `persisted` is stated by it rather than inferred
-   (project_lifecycle_routes.py:11959-11963). The group rows and `total_project_count` stay the
+   (project_lifecycle_routes.py:11987-11991). The group rows and `total_project_count` stay the
    whole register's, because the route derives them from every project the session can read. */
 function portfolioChosen(key) {
   const group = WB_PORTFOLIO.portfolios.find((row) => row.key === key);

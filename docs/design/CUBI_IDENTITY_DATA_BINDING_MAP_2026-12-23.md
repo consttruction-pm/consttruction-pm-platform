@@ -137,7 +137,8 @@ not configured", and it does not pretend to.
 
 Nothing in this family needed a new mount either: `AIWorkbenchHttpMiddleware` is composed in
 `deployment/production_runtime.py:2628` and the turn and ledger routes live in
-`http/project_lifecycle_routes.py:11180` and `:11342`, which the production router serves. Unlike Scenario (§4 item 2), the assistant binding is therefore a
+`http/project_lifecycle_routes.py:11208` and `:11370` (re-measured on this unit's rebase: `#2850` grew the file by
+28 lines above both), which the production router serves. Unlike Scenario (§4 item 2), the assistant binding is therefore a
 deployable contract whose *last* mile is a flag and a provider, not a missing HTTP layer.
 
 ## 2. Real reads, measured
@@ -537,8 +538,13 @@ deployable contract whose *last* mile is a flag and a provider, not a missing HT
     item 18's suite banner, and the resolver's `correlationId` is `source.js:1724`. The last one is the finding
     worth keeping: on the head this unit branched from, that token sat at 1719, so the cite written by item 16 was
     already eighteen lines stale before this unit touched the file — a coordinate inherited from an earlier
-    landing proof rather than re-measured. An insertion-heavy unit is exactly when that shows up, which is why the
-    census ran over every `path:line` the touched documents contain instead of only the ones this unit edited.
+    landing proof rather than re-measured. Landing on a fresh main moved a second family: `#2850` grew
+    `http/project_lifecycle_routes.py` by 28 lines above the assistant routes, so the turn handler is
+    `project_lifecycle_routes.py:11208`, the turn response `project_lifecycle_routes.py:11359`, the proposal append
+    `project_lifecycle_routes.py:11415` and the action ledger `project_lifecycle_routes.py:11987`, in the map and in
+    the comments that cite them; `project_lifecycle_routes.py:1988` and `project_lifecycle_routes.py:2096` were
+    checked and did not move. All seventeen coordinates into that file were re-verified on the rebased tree, and the
+    pin requires the re-pinned strings to be present, so the next unit inherits measurements instead of assumptions.
 
 ## 5. The data contract the screens bind to
 

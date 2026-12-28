@@ -1436,6 +1436,8 @@ def test_the_painted_kpi_basis_states_the_denominator_the_cap_creates() -> None:
     assert "90fda1bf0" in map_doc, "the header books #2874's landing, which is what this unit's map edit is for"
     assert "item 19's collision in a different slot" in item, "the class the unit belongs to is named in its own block"
     for coord in ("source.js:2333-2419", "source.js:2430", "source.js:2450-2457", "source.js:2235",
-                  "source.js:1724", "i18n.js:938", "i18n.js:151", "i18n.js:740"):
+                  "source.js:1724", "i18n.js:938", "i18n.js:151", "i18n.js:740",
+                  "project_lifecycle_routes.py:11208", "project_lifecycle_routes.py:11359",
+                  "project_lifecycle_routes.py:11415", "project_lifecycle_routes.py:11987"):
         assert coord in map_doc, f"{coord} is a coordinate this unit's insertions moved and re-measured"
     assert "eighteen lines stale" in item, "and the drift the census found stays written down"
