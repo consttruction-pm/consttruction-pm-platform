@@ -3676,8 +3676,8 @@ gap is named here and carried as a follow-up rather than quietly closed. Branch
 register at 3,693 CRLF lines with 0 bare LF, row D-739 spanning 3517..3681
 (this paragraph at 3642..3680), the divider at 3682 with its blank kept
 above, widest body line 99, 68 headings / 68 distinct / max D-739,
-100 lead-in paragraphs and 0 glued, 1 glued row headings left at
-675.
+100 lead-in paragraphs and 0 glued, and the only row heading still glued is at
+675 (1 of 68).
 
 ---
 
