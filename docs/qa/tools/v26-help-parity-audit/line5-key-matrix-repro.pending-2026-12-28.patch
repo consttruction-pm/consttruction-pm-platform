@@ -1,0 +1,59 @@
+diff --git a/.github/workflows/line5-key-matrix-repro.yml b/.github/workflows/line5-key-matrix-repro.yml
+index 9c6800575..9c11fa7fa 100644
+--- a/.github/workflows/line5-key-matrix-repro.yml
++++ b/.github/workflows/line5-key-matrix-repro.yml
+@@ -4,8 +4,10 @@ name: Line 5 keyboard matrix reproducibility
+ # accept an argument that rewrote it (CB-65a's `--check` fell through to the generate path and exited 0
+ # while shrinking the file by 36 kB), and the drift it hid - 100 cells on d85a360f6 - accumulated for
+ # eleven units. This leg is the gate that keeps that from recurring: the committed artefacts must equal a
+-# clean regeneration from tracked inputs, the checkout must still be clean afterwards, and the closure
+-# census must still agree with the register's own shape.
++# clean regeneration from tracked inputs, the checkout must still be clean afterwards, the carried prose in
++# `key-matrix-overrides.tsv` must name commits this head can actually read, and the closure census must
++# still agree with the register's own shape - with a planted-falsification step behind each of the three
++# instruments so none of them can pass by having stopped checking.
+ 
+ permissions:
+   contents: read
+@@ -47,6 +49,12 @@ jobs:
+     steps:
+       - name: Checkout
+         uses: actions/checkout@v7
++        # KB-04b: the default fetch-depth 1 makes the provenance leg unrunnable rather than passing - the tool
++        # asks git whether each commit a carried cell names exists and is an ancestor of HEAD, and a one-commit
++        # clone cannot answer. That is how #2878's carry file sat on main citing a branch commit the squash had
++        # rewritten while every leg stayed green. The full history is what turns that check into a gate.
++        with:
++          fetch-depth: 0
+ 
+       - name: Set up Node
+         uses: actions/setup-node@v7
+@@ -68,6 +76,28 @@ jobs:
+           fi
+           echo "MATRIX_CHECK_CLEAN: written=0 is corroborated by an unchanged worktree"
+ 
++      # The carried prose is a hand input that only history can vouch for: each cell must name a commit this head
++      # reaches, that touched the register, and whose own date matches the note in the cell.
++      - name: Every carried cell must name a commit this head can read
++        run: |
++          node docs/qa/tools/v26-help-parity-audit/key-matrix-drift-provenance.mjs --verify 2>&1 \
++            | tee "$RUNNER_TEMP/provenance.txt"
++          grep -q "^PROVENANCE VERIFIED" "$RUNNER_TEMP/provenance.txt" \
++            || { echo "PROVENANCE_NOT_VERIFIED: --verify exited 0 without saying it verified"; exit 1; }
++          grep -qE "PROVENANCE NOTE shallow clone" "$RUNNER_TEMP/provenance.txt" \
++            && { echo "PROVENANCE_LEG_IS_SHALLOW: fetch-depth 0 did not take effect, so reachability was skipped"; exit 1; }
++          exit 0
++
++      - name: And the provenance refusals must still be able to bite
++        env:
++          KEY_PROV_CONTROL: "1"
++        run: |
++          node docs/qa/tools/v26-help-parity-audit/key-matrix-drift-provenance.mjs --verify 2>&1 \
++            | tee "$RUNNER_TEMP/prov-control.txt"
++          grep -qE "PROVENANCE CONTROL PASS: all [0-9]+ planted carries were classified correctly" \
++            "$RUNNER_TEMP/prov-control.txt" \
++            || { echo "PROVENANCE_CONTROLS_NOT_REFUSED: a planted carry escaped the tool"; exit 1; }
++
+       - name: The register must still carry the shape the census pins
+         run: node docs/qa/tools/v26-help-parity-audit/line5-closure-census.mjs
+ 

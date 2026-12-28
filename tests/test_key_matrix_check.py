@@ -30,7 +30,9 @@ Twelve things are pinned:
 - ``KEY_MATRIX_NO_OVERRIDES=1`` emits what the evidence alone says, which is what keeps a carried cell
   auditable instead of permanent;
 - the committed carry file and the committed register agree cell-for-cell without running anything, and
-  ``key-matrix-drift-provenance.mjs --verify`` re-proves each carried cell against the commit it names;
+  ``key-matrix-drift-provenance.mjs --verify`` re-proves each carried cell against the commit it names - and names
+  the two ways that proof can be hollow (a commit this clone lacks, a commit it cannot reach), which KB-04b planted
+  twice to show the refusals still bite on a carry file that otherwise verifies;
 - a row held open for want of an operational witness stays held, in the tool and in the artefact, so no future
   regeneration can publish a VERIFIED that nobody probed (``ENG-KEY-K037``, the rule the inventory states for the queue).
 
@@ -475,6 +477,42 @@ def test_the_provenance_tool_verifies_the_committed_carry_file() -> None:
     assert result.returncode == 0, (result.stdout + result.stderr)[-900:]
     assert "PROVENANCE VERIFIED" in result.stdout, result.stdout[-700:]
     assert "carried cells across" in result.stdout, result.stdout[-700:]
+    # The sentence that made the leg worth running: a build that says VERIFIED without naming what it proved.
+    assert "PROVENANCE REACHABLE" in result.stdout, result.stdout[-700:]
+
+
+def test_the_provenance_tool_refuses_a_carry_named_to_a_commit_this_head_cannot_reach() -> None:
+    """KB-04b's two new refusals are planted against, in this checkout, on the real carry file.
+
+    Why the class needed a gate at all: #2878 squash-landed KB-04 as ``a405608dd``, which rewrote the branch commit
+    ``31c3a145e`` that 36 carried cells had been emitted against. Those cells were published on main naming a commit
+    no reader could open, and every CI leg stayed green doing it - the repro leg ran no ``--verify`` at all, and the
+    leg that does skip on a shallow clone. The tool now refuses that shape by name, and ``KEY_PROV_CONTROL=1``
+    builds the shape twice (an unreachable object, an absent one) plus a reachable control that must stay silent, so
+    a later edit that deletes the audit cannot turn this file into a passing test.
+
+    The plants are written outside the checkout and passed in through ``KEY_PROV_OVERRIDES``, which is what keeps a
+    falsification run from dirtying the tree the register is attested on.
+    """
+
+    _require_node()
+    shallow = subprocess.run(["git", "rev-parse", "--is-shallow-repository"], capture_output=True, text=True,
+                             cwd=str(REPO)).stdout.strip()
+    if shallow == "true":
+        pytest.skip("a one-commit clone cannot distinguish an unreachable carry from an unfetched one")
+    env = dict(os.environ, KEY_PROV_CONTROL="1")
+    result = subprocess.run(["node", str(PROVENANCE_REL), "--verify"], capture_output=True, text=True,
+                            encoding="utf-8", errors="replace", cwd=str(REPO), env=env, timeout=3600)
+    out = result.stdout + result.stderr
+    assert result.returncode == 0, out[-1200:]
+    assert "PROVENANCE CONTROL PASS" in out, out[-1200:]
+    for line in out.splitlines():
+        if line.startswith("CONTROL "):
+            assert "caught=true" in line, "a planted carry escaped the tool: " + line
+    # Names, not counts: a plant that got renamed while the count stayed at three would still pass a count-only pin.
+    assert "CONTROL unreachable_commit caught=true" in out, out[-1200:]
+    assert "CONTROL absent_commit caught=true" in out, out[-1200:]
+    assert "CONTROL reachable_commit_not_accused caught=true" in out, out[-1200:]
 
 
 EVIDENCE_PATH = re.compile(r"docs/workspace/evidence/[A-Za-z0-9._/\-]+")
