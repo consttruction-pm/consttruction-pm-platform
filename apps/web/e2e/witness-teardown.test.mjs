@@ -92,6 +92,13 @@ function ageMs(path, ms) {
  * that process exits, the same directory is removed. POSIX gives a rename no such veto, so the platform that
  * this host is on is what the hard assertion is for, and every platform gets the honesty check that the
  * reported outcome matches whether the bytes are really gone.
+ *
+ * Re-measured on the same host on 2026-12-28 at `f8b044d77`, because this leg had gone red: the child's
+ * `openSync` became visible 1,232-1,820 ms after spawn across 5 trials (`D:/Temp/row103/measure-holder-readiness.mjs`,
+ * a marker file written by the child after the open returns), while this leg waited a flat 1,200 ms. Every one
+ * of those 5 trials then answered `removed`, and the same 5 answered `held_EPERM` once the marker was waited for.
+ * So the reclaim path was never wrong here; the leg was grading a window in which nothing was yet holding
+ * anything. The wait is now on the child's own readiness marker, and the assertions are unchanged.
  */
 test("a profile another process is holding open is not reported as removed", async (t) => {
   const mine = makeProfile();
@@ -99,9 +106,16 @@ test("a profile another process is holding open is not reported as removed", asy
     ageMs(part, DEFAULT_MAX_AGE_MS + HOUR);
   }
   const leaf = join(mine.path, "Default", "Preferences");
+  // Deliberately outside both reclaim families: a marker the sweep could mistake for a profile would make this
+  // leg's own fixture a leak candidate.
+  const marker = join(dirname(mine.path), `cubi-witness-holder-${mine.name}.ready`);
+  rmSync(marker, { force: true });
   const holder = spawn(
     process.execPath,
-    ["-e", `require("node:fs").openSync(${JSON.stringify(leaf)}, "r"); setTimeout(() => {}, 30000);`],
+    ["-e", `const fs = require("node:fs");`
+      + `fs.openSync(${JSON.stringify(leaf)}, "r");`
+      + `fs.writeFileSync(${JSON.stringify(marker)}, String(process.pid));`
+      + `setTimeout(() => {}, 30000);`],
     { stdio: "ignore" },
   );
   t.after(() => {
@@ -110,9 +124,18 @@ test("a profile another process is holding open is not reported as removed", asy
     } catch {
       // gone
     }
+    rmSync(marker, { force: true });
     disposeProfile(mine.path);
   });
-  await new Promise((done) => setTimeout(done, 1200));
+  // The budget is named, not implied: cold `node -e` on this host reached its open in 1,232-1,820 ms measured,
+  // so a wait tuned to any number below that is a race that quietly grades the wrong window.
+  const READY_BUDGET_MS = 20_000;
+  const readyBy = Date.now() + READY_BUDGET_MS;
+  while (!existsSync(marker) && Date.now() < readyBy) {
+    await new Promise((done) => setTimeout(done, 50));
+  }
+  assert.ok(existsSync(marker),
+    `the holder never reported its open within ${READY_BUDGET_MS} ms, so nothing was holding the profile`);
   assert.equal(holder.exitCode, null, "the holder process died before the probe ran");
 
   const result = removeTempProfile(mine.path, { log: () => {} });

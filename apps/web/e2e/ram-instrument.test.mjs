@@ -13,6 +13,17 @@
 // A third test reads the bundle's threshold disclosure and requires every quoted block to appear in the archived
 // logs. That is the one check this file owns rather than delegates, and it is why a runner that never saw the host
 // can still catch a quote that was written rather than measured.
+//
+// Named budget, so a slow host is not mistaken for a hung leg: measured 2026-12-28 at `f8b044d77` on the 2-core
+// Windows development host, `node --test e2e/ram-instrument.test.mjs` finished 3/3 green in 472.7 s - 198.9 s for
+// the comparison-block proof, 271.9 s for the shell-side controls and both single-guard mutants, 69 ms for the
+// disclosure scan - printing `assertions=17 pass=15 fail=0 skip=2` (the two skips are the host-read pair named
+// above: this wrapper asks the instrument for no host read, so it takes its `host read not requested` branch) and
+// `RAM_CONTROLS verdict=PASS`, `DISCLOSURE_QUOTES quoted=18 missing=0 control=planted_mismatch_detected(1) logs=27`.
+// Nothing in this file sets a timeout, so `node --test` waits as long as the host needs; a wrapper that cuts the
+// run at two minutes stops a leg that was still measuring, which is the only way this file was ever red here.
+// Running it costs 473 s of a 2-core host, and it writes three planted control scripts under the evidence bundle's
+// `logs/` while it runs, removing them on exit - a mid-run `git status` in this checkout will show them untracked.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";

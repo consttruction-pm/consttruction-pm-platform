@@ -39,13 +39,24 @@ const FIRST_HEADING = /^### D-(\d+) /m;
 const LOOKS_LIKE = /^### D/;
 const RULES_HEADING = "## Rules this register keeps";
 
-/** Every claim this tool makes. `--control` plants one falsification for each of these four. */
+/** Every claim this tool makes. `--control` plants one falsification for each of these five. */
 const PROBLEMS = {
   "decision-number-duplicate": "no two rows may book the same `### D-<n>` number",
   "decision-heading-malformed": "a `### D` row heading must read `### D-<digits> ` plus a title",
   "decision-row-lost-from-base": "every row the base ref carries must still be present here",
   "rules-divider-shape": "one `---` divider above the rules heading, with a blank line kept above it",
+  "paragraph-lead-in-blank": "a paragraph opened by a bold lead-in is separated from what precedes it by a blank line",
 };
+
+/**
+ * A paragraph lead-in: a line opening `**Something.**` inside 60 characters.
+ *
+ * Measured over the register on 2026-12-28: 77 such lines, and the file's own separator style is unanimous -
+ * every one of them has a blank line above, except the `**Landing.**` paragraph a booking script had just
+ * inserted, which landed glued to the previous paragraph's last wrapped line and renders as its continuation. A
+ * booking that checks "no double blank appeared" cannot see a missing blank, so the shape is a claim here.
+ */
+const LEAD_IN = /^\*\*[^*]{2,60}\.\*\*/;
 
 function arg(name, fallback = null) {
   const exact = process.argv.find((x) => x.startsWith(`--${name}=`));
@@ -83,11 +94,17 @@ function judge(text, baseHeads) {
     if (lines[d + 1] !== "") dividerProblems.push(`divider line ${d + 1} has no blank line below it`);
   }
 
+  const glued = [];
+  for (let n = 1; n < lines.length; n += 1) {
+    if (LEAD_IN.test(lines[n]) && lines[n - 1] !== "") glued.push(`line ${n + 1}: ${lines[n].slice(0, 44)}`);
+  }
+
   const problems = [];
   const refused = new Set();
   if (duplicates.length) { problems.push(`DUPLICATE ${duplicates.join(", ")}`); refused.add("decision-number-duplicate"); }
   if (malformed.length) { problems.push(`MALFORMED ${malformed.join(" | ")}`); refused.add("decision-heading-malformed"); }
   if (dividerProblems.length) { problems.push(`DIVIDER ${dividerProblems.join(" | ")}`); refused.add("rules-divider-shape"); }
+  if (glued.length) { problems.push(`GLUED ${glued.join(" | ")}`); refused.add("paragraph-lead-in-blank"); }
 
   const notReMeasured = [];
   let lost = [];
@@ -107,6 +124,8 @@ function judge(text, baseHeads) {
     malformed,
     lost,
     dividerLines: dividers.map((d) => d + 1),
+    leadIns: lines.filter((x) => LEAD_IN.test(x)).length,
+    glued: glued.length,
     refused: [...refused],
     problems,
     notReMeasured: notReMeasured,
@@ -151,6 +170,16 @@ function control() {
       L.splice(at - 1, 1);
       return L.join(eol);
     },
+    "paragraph-lead-in-blank": (t) => {
+      // The blank above the first real lead-in is deleted, which is the shape the booking script got wrong: the
+      // paragraph itself is intact, only its separation is gone.
+      const eol = t.includes("\r\n") ? "\r\n" : "\n";
+      const L = t.split(eol);
+      const glue = L.findIndex((x, n) => n > 0 && LEAD_IN.test(x) && L[n - 1] === "");
+      if (glue < 0) return t;
+      L.splice(glue - 1, 1);
+      return L.join(eol);
+    },
   };
   for (const [claim, mutate] of Object.entries(plant)) {
     const mutated = mutate(original);
@@ -181,6 +210,7 @@ function main() {
   process.stdout.write(
     `register ${verdict.headings} row headings, ${verdict.distinct} distinct, max D-${verdict.max}, `
     + `${verdict.duplicates.length} duplicated, ${verdict.malformed.length} malformed, `
+    + `${verdict.leadIns} lead-in paragraphs, ${verdict.glued} glued, `
     + `dividers at ${verdict.dividerLines.join(",") || "none"}\n`,
   );
   if (baseRef) {
