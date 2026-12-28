@@ -262,7 +262,7 @@ log state: 254 CRLF lines, 0 bare LF; the Z1 block is the last thing zfix.py set
 G12 note: every exit above comes from the process named. If a tally here differs from the booked block, the booked block is stale and gets re-booked rather than patched quietly.
 === G12 done 2026-12-28T08:03:54+03:30 ===
 === Z1 diffstat and bare-LF census on the staged tree (3 lines, rewritten in place) ===
-zdiffstat origin/main..staged: 66 files changed, 5183 insertions(+), 88 deletions(-)
+zdiffstat origin/main..staged: 66 files changed, 5218 insertions(+), 88 deletions(-)
 zbareLF: 66 working-copy paths read, 66 ok, 0 bare, 0 deleted before this pass; znote: these are the same numbers the register row, the matrix row and witness.md book
 === G13 the doc gates and the doc-reading tallies on the text this unit commits, 2026-12-28T08:09:10+03:30 ===
 head 2af7e0678 | origin/main f8b044d77 | merge-base f8b044d77 | working paths dirty against HEAD: none
@@ -361,3 +361,22 @@ head_verify_exit=1 | drifted cells: 64 across 15 rows; carried 64, refreshed 0 {
 drift identical on control and head: True (control 1 drift line(s), head 1)
 F1 note: block PM measured the same repo-wide legs on a preview merge into the previous main 1b8ba9c89 and read 1046 files / 1 finding, files 38 carriers 70 cites 153, 141 rows and 68 headings there; #2884 then landed with 125 lines in this register and a repaired e2e suite set, so the numbers above are the ones the row books and PM stays in the log as the leg a landing overtaken.
 === F1 done 2026-12-28T09:06:24+03:30 ===
+=== F2 the doc gates and the doc-reading tallies on the text committed after #2884, 2026-12-28T09:09:26+03:30 ===
+head e5220639c | origin/main 998a6efe1 | merge-base 998a6efe1 | working paths dirty against HEAD: none
+paths that land against origin/main: 66, +5183/−88; bare-LF census over the working copies reads 66 ok, 0 bare
+apps/web/e2e/witness-teardown.test.mjs in the landed tree equals main's blob: yes; 1 commit(s) between origin/main and HEAD touch it
+docgate_exit=0 | 45 passed in 157.88s (0:02:37)
+cov_exit=0 | 5 passed in 10.11s
+rdn_pytest_exit=0 | 8 passed in 6.63s
+census_exit=0 | census keyboard=136 ({"VERIFIED":91,"BLOCKED":21,"DOCUMENTED DIVERGENCE":24}) context=193 ({"VERIFIED":180,"BLOCKED":9,"DOCUMENTED DIVERGENCE":4}) search=52 ({"VERIFIED":44,"DOCUMENTED DIVERGENCE":8}) | census toolbar=139 ({"MATCH":84,"ENTERPRISE_SCOPE":6,"PARTIAL":28,"GAP":15,"DOCUMENTED_DIVERGENCE":5,"P6_DESKTOP_ONLY":1}) register=141 rows, line-5 verified=51 partial=1 zero-scenario=0
+runclaims_exit=0 | register 141 rows, 155 citations, 135 distinct runs, 24 rows cite no run, 0 cited runs absent from the map | 14 claims, 0 rows refusing | evidence 24 non-CI rows, 0 relocate, 3 resolve as written, 0 cite a directory, 21 phrase-only against a baseline of 21, 0 unresolvable, 0 ambiguous
+srccov_exit=0 | files 38 carriers 70 cites 153 anchored 96 unanchored 57 | baseline pinned 57 today 57 grown 0 shrunk 0 | GREEN: every anchored src citation resolves, and the unanchored class is exactly the pinned set
+rdn_exit=0 | register 69 row headings, 69 distinct, max D-739, 0 duplicated, 0 malformed, 106 lead-in paragraphs, 0 glued, dividers at 4055
+log state: 363 CRLF lines, 0 bare LF
+F2 note: every exit above comes from the process named, and the path in the head line is printed whole because the parser here reads porcelain line by line rather than stripping the joined output, which is what cost block F1's head line its leading "d". If a tally here differs from the booked block, the booked block is stale and gets re-booked rather than patched quietly.
+=== F2 done 2026-12-28T09:12:44+03:30 ===
+=== F2c the one figure block F2 miscounted, corrected by re-running it, 2026-12-28T09:13:28+03:30 ===
+F2's third line printed "1 commit(s) between origin/main and HEAD touch apps/web/e2e/witness-teardown.test.mjs" because the script counted the tokens of `git rev-list --count` rather than its value; the command itself answers rc=0 and 0 commit(s), and `git log --oneline origin/main..HEAD -- apps/web/e2e/witness-teardown.test.mjs` prints nothing on this head, where the same count on the eleventh head (1b8ba9c89..b210e580f) is 1 commit - `20afa6cfb` - exactly as block S10 booked it
+the file still equals main's blob: `git diff --quiet origin/main HEAD -- apps/web/e2e/witness-teardown.test.mjs` answers rc=0 on head e5220639c
+F2c note: nothing else in block F2 is affected - the doc-gate, coverage, decision-number, census, run-claim, citation-coverage and heading tallies, the diffstat and the bare-LF census above it were each read from the process named and are re-quoted as measured
+=== F2c done 2026-12-28T09:13:29+03:30 ===

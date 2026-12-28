@@ -3346,7 +3346,18 @@ doc-gate files, the coverage check, the decision-number tool and its pytest, the
 the citation coverage, the fence audit under all three contracts, the harness, the five e2e suites in both shapes,
 the four `node --check` files and the provenance tool against a control at main's own tip — while the legs that
 read only this unit's own product sources carry from the blocks named above, which S10 makes checkable by printing
-main's moved set next to the branch's.
+main's moved set next to the branch's. Block F2 then re-read the doc-reading legs on the committed text at head
+`e5220639c` with nothing dirty in the worktree - `docgate_exit=0` on 45 passed in 157.88 s, the coverage check 5
+passed in 10.11 s, the decision-number pytest 8 passed in 6.63 s, and the census, run claims and citation coverage word
+for word what block F1 read - the heading census likewise, at 69 headings, 69 distinct, a maximum of D-739, nothing
+duplicated and nothing malformed, apart from the single figure in it that is this row's own length, the line the last
+divider sits on, which is lower here purely because the register has grown since F1 read it - with the landed diff, the bare-LF census that Z1 books and
+`apps/web/e2e/witness-teardown.test.mjs` equal to main's blob all unchanged - so what moves after F2 is this
+sentence, the diffstat `zfix.py` settles and the cites `posfix.py` re-pins, none of which those five files read. That
+is the same digit-only settle blocks G12 and G13 carried. The same block printed one figure wrong: its commit-count
+leg answered 1 where `git rev-list --count` answers 0, because the leg counted the tokens of its own command rather
+than reading the value, and block F2c re-runs the three commands, prints the correction beside their output and
+holds it against what block S10 booked.
 `logs/gates-rebase7.log` holds the seventh head's batch and `logs/gates-rebase5.log` the
 sixth's, and either is quoted only where a figure is traced across heads rather than re-measured.
 `node --test apps/web/e2e/harness-selectors.test.mjs` 71 tests / 71 pass / 0 fail
@@ -3492,8 +3503,8 @@ files, that fence test or this register are booked from blocks G11, D11, S8, S8b
 block E, block G8 or block G10, and re-read rather than carried on the twelfth head in block F1. **#2875** edits the body of `D-736`
 rather than a boundary, **#2850** files its row far above this one and **#2876** and **#2877** work below
 `D-736`, so what moved was the numbers a reader cites rather than the merge. The heading census on this head is
-69 `### D-` entries with 0 duplicates — `D-734` at `:3073`, this row at `:3156`, `D-736` at `:3570`, `D-737` at
-`:3695`, `D-738` at `:3812`, `D-739` at `:3930` — and that census is the instrument reading the file rather than a
+69 `### D-` entries with 0 duplicates — `D-734` at `:3073`, this row at `:3156`, `D-736` at `:3581`, `D-737` at
+`:3706`, `D-738` at `:3823`, `D-739` at `:3941` — and that census is the instrument reading the file rather than a
 hand count: block F1 runs `register-decision-numbers.mjs --check` on the twelfth head at 69 row headings, 69
 distinct, max D-739, 0 duplicated, 0 malformed, and `--control` makes all four plants bite. Block M measured that on the
 eighth head, whose register blob block S6 proves byte-identical to the ninth's; block G11 reads this file again
@@ -3533,7 +3544,7 @@ step 73 by position rather than the tail — the sweep is re-run with `--exclude
 first grep returned that file's own `.pyc` beside it — since `_STEP_VERSION = 73` at
 `tests/integration/test_postgres_mcp_project_selection_live.py:45` is used as
 `[_STEP_VERSION - 1] == _STEP_NAME` at `:166`, which is why its Postgres leg stayed green on the pushed
-head. Measured with this pack staged, the PR diff is 66 files, +5,183/−88 against
+head. Measured with this pack staged, the PR diff is 66 files, +5,218/−88 against
 `origin/main` `f8b044d77`, and the bare-LF census over those 66 working-copy files reads 66 ok,
 0 bare. `logs/gates-rebase5.log` holds the same batch on the sixth head, `logs/gates-rebase3.log` the one on
 `b2b8b11b6` and `logs/gates-rebase2.log`

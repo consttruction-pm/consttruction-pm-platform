@@ -276,7 +276,12 @@ which grew 3,527 → 3,652 lines, and #2884 also rewrote the teardown leg this p
 twelfth replay as `e674afa9c` is the first of the twelve that stopped on a conflict and the first that gave a path
 up: block S10 measures it at 20 replayed commits, the branch set going 67 → 66 paths, one blob differing against the
 eleventh head (this register) and this unit's row still at register line 3,156, and block F1 re-measures on that
-head every booked leg whose input moved rather than carrying it; no batch ran on `322631bf6`
+head every booked leg whose input moved rather than carrying it, and block F2 read the doc gates and the
+doc-reading tallies again on the committed text at `head e5220639c` with nothing dirty in the worktree - `docgate_exit=0`
+on 45 passed in 157.88 s, the coverage check 5 passed in 10.11 s, the decision-number pytest 8 passed in 6.63 s and
+the heading census still 69 distinct with a maximum of D-739 - while block F2c corrects the one figure that batch
+printed wrong (its commit-count leg counted the tokens of `git rev-list --count` instead of reading 0, and the
+correction is measured in the log against block S10's rc=0); no batch ran on `322631bf6`
 because #2876 landed before it
 started,
 `logs/gates-rebase3.log` holds the batch on `b2b8b11b6` and `logs/gates-rebase2.log` carries it on
@@ -370,7 +375,7 @@ behind by step 74: the one file a crude `grep` flags, `tests/integration/test_po
 pins step 73 by position, since `_STEP_VERSION = 73` at `:45` is indexed as `_STEP_VERSION - 1` at `:166`, rather than the tail, which is why its Postgres leg was green on the pushed head.
 Every changed file is CRLF-clean: the bare-LF census over the 66 files in `git diff --name-only origin/main`
 returns 66 ok, 0 bare, on the head that lands with this pack staged, against `origin/main` `998a6efe1`,
-+5,183/−88. The five doc-gate files and every node audit are re-passed on this text in block G11, where
++5,218/−88. The five doc-gate files and every node audit are re-passed on this text in block G11, where
 `tests/test_help_coverage_matrix_check.py` measures 5 passed again in 10.59 s against the 5 passed in 17.28 s
 that the eighth head's own leg recorded (block N), because this booking
 touches a register row the coverage matrix reads. Browser legs are recorded as blocked on this host
