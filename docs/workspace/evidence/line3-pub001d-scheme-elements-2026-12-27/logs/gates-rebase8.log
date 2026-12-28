@@ -151,7 +151,7 @@ matrix: base 822 -> 822 lines (main +0), branch head 823 -> 823; this unit's row
 fence test: base 247 -> 248 lines (main +1), branch head 247 -> 248; this unit's row now at line 0
 tree of the ninth head 88f1dc38ee60 | tenth head d1d77da1a20e
 rebase conflicts: none - `git rebase origin/main` replayed 16 commits and reported "Successfully rebased"; the reflog subject reads rebase (finish): returning to refs/heads/line3/pub001d-scheme-elements
-S7 note: #2881 rewrote the register blob this branch also rewrites, and edited tests/test_line_regime_needles_v26.py, which block S scored, so every leg that reads a document or that test - D, D8, E, G, I, I2, M, N, R8, the fence and P2/rowcount - is re-measured in block G10 on the settled text, with the census repeated against the landing base in block D10. The legs that read neither - A1, A2, A3, B, B2, B3, F, H, K - import blobs that are byte-identical between 9d2648d22 and 5f859017d (they are not in the 1-path overlap above), so they carry from the eighth-head batch.
+S7 note: #2881 rewrote the register blob this branch also rewrites, and edited tests/test_line_regime_needles_v26.py, which block S scored, so every leg that reads a document or that test - D, D8, E, G, I, I2, M, N, R8, the fence and P2/rowcount - is re-measured in block G10 on the settled text, with the census repeated against the landing base in block D10 (this pointer was written before the prose settled: block G10 stays in the log as a green reading and the booking moved to block G11, with blocks G12 and G13 re-reading the same tallies on the committed text; corrected here as a pointer, not as a measurement). The legs that read neither - A1, A2, A3, B, B2, B3, F, H, K - import blobs that are byte-identical between 9d2648d22 and 5f859017d (they are not in the 1-path overlap above), so they carry from the eighth-head batch.
 === S7 done 2026-12-28T07:09:19+03:30 ===
 === G10 doc gates, quartet, fence, coverage check and the doc-reading node audits on the settled text, 2026-12-28T07:09:40+03:30 ===
 head 5f859017d dirty (this batch reads the working tree that becomes the next commit) | origin/main f8b044d77
@@ -264,3 +264,15 @@ G12 note: every exit above comes from the process named. If a tally here differs
 === Z1 diffstat and bare-LF census on the staged tree (3 lines, rewritten in place) ===
 zdiffstat origin/main..staged: 67 files changed, 5010 insertions(+), 91 deletions(-)
 zbareLF: 67 working-copy paths read, 67 ok, 0 bare, 0 deleted before this pass; znote: these are the same numbers the register row, the matrix row and witness.md book
+=== G13 the doc gates and the doc-reading tallies on the text this unit commits, 2026-12-28T08:09:10+03:30 ===
+head 2af7e0678 | origin/main f8b044d77 | merge-base f8b044d77 | working paths dirty against HEAD: none
+docgate_exit=0 | 45 passed in 320.55s (0:05:20)
+cov_exit=0 | 5 passed in 27.72s
+rdn_pytest_exit=0 | 8 passed in 30.12s
+census_exit=0 | census keyboard=136 ({"VERIFIED":91,"BLOCKED":21,"DOCUMENTED DIVERGENCE":24}) context=193 ({"VERIFIED":180,"BLOCKED":9,"DOCUMENTED DIVERGENCE":4}) search=52 ({"VERIFIED":44,"DOCUMENTED DIVERGENCE":8}) | census toolbar=139 ({"MATCH":84,"ENTERPRISE_SCOPE":6,"PARTIAL":28,"GAP":15,"DOCUMENTED_DIVERGENCE":5,"P6_DESKTOP_ONLY":1}) register=141 rows, line-5 verified=51 partial=1 zero-scenario=0
+runclaims_exit=0 | register 141 rows, 155 citations, 135 distinct runs, 24 rows cite no run, 0 cited runs absent from the map | 14 claims, 0 rows refusing | evidence 24 non-CI rows, 0 relocate, 3 resolve as written, 0 cite a directory, 21 phrase-only against a baseline of 21, 0 unresolvable, 0 ambiguous
+srccov_exit=0 | files 38 carriers 70 cites 153 anchored 96 unanchored 57 | baseline pinned 57 today 57 grown 0 shrunk 0 | GREEN: every anchored src citation resolves, and the unanchored class is exactly the pinned set
+rdn_exit=0 | register 68 row headings, 68 distinct, max D-738, 0 duplicated, 0 malformed, dividers at 3860
+log state: 266 CRLF lines, 0 bare LF; the Z1 block is the last thing zfix.py settled
+G13 note: every exit above comes from the process named. If a tally here differs from the booked block, the booked block is stale and gets re-booked rather than patched quietly.
+=== G13 done 2026-12-28T08:16:41+03:30 ===
