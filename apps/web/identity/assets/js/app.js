@@ -24,6 +24,7 @@ import {
   assistantState, loadAssistant, askAssistant, assistantView, clearAssistantThread,
   workbenchState, loadWorkbench, selectPortfolioGroup,
   resourcesState, resourcesView, loadResources,
+  activitiesState, activitiesView, loadActivities,
   identityActorState, loadIdentityActor,
 } from "./source.js";
 
@@ -120,6 +121,14 @@ const ENG_VIEW_KEY = "cubi-design-proto:eng-view:v1";
 function readEngView() {
   try { return JSON.parse(sessionStorage.getItem(ENG_VIEW_KEY) || "{}"); } catch { return {}; }
 }
+/* The tab and mode vocabularies are declared above every reader of them, because a stored view is restored
+   at module evaluation and a `const` below this point is still in its temporal dead zone there: with a
+   saved Resources window in session storage, the reference threw and the identity document never booted.
+   The Activities vocabulary joins it for the same reason (map item 22). */
+const RES_TABS = ["details", "roles", "prices", "notes"];
+const RES_GRANS = ["month", "week"];
+const ACT_TABS = ["status", "dates", "gaps"];
+const ACT_MODES = ["wbs", "list"];
 const storedEng = readEngView();
 for (const key of ["collapsed", "groupCollapsed", "labels", "checked"]) {
   if (storedEng[key] && typeof storedEng[key] === "object" && !Array.isArray(storedEng[key]) && key !== "checked") state.eng[key] = storedEng[key];
@@ -162,6 +171,17 @@ if (storedEng.res && typeof storedEng.res === "object") {
     filter: typeof storedEng.res.filter === "string" ? storedEng.res.filter.slice(0, 60) : "",
   };
 }
+/* The bound Activities tab (map item 22) keeps the same kind of view state, and the same rule about a
+   stored selection: the schedule read is not in at boot, so an id is carried as text and the renderer
+   decides whether the answer still names it. */
+if (storedEng.act && typeof storedEng.act === "object") {
+  state.eng.act = {
+    mode: ACT_MODES.includes(storedEng.act.mode) ? storedEng.act.mode : "wbs",
+    tab: ACT_TABS.includes(storedEng.act.tab) ? storedEng.act.tab : "status",
+    sel: typeof storedEng.act.sel === "string" ? storedEng.act.sel.slice(0, 60) : null,
+    filter: typeof storedEng.act.filter === "string" ? storedEng.act.filter.slice(0, 60) : "",
+  };
+}
 if (storedEng.toolbars && typeof storedEng.toolbars === "object") {
   state.eng.toolbars = { command: storedEng.toolbars.command !== false, filter: storedEng.toolbars.filter !== false, view: storedEng.toolbars.view !== false };
 }
@@ -179,6 +199,7 @@ function saveEngView() {
       selectedId: state.eng.selectedId,
       cal: state.eng.cal,
       res: state.eng.res,
+      act: state.eng.act,
       toolbars: state.eng.toolbars,
     }));
   } catch { /* session storage can be unavailable; view still works in-memory */ }
@@ -225,10 +246,15 @@ function routeFromHash() {
   return { name: "workbench", sub: null };
 }
 
+/* The Gantt route is the sample schedule workspace, and its own view switcher can be reached from a bound
+   tab (map item 22): the switcher sets this flag so arriving on `#/engineering/gantt` keeps the view the
+   visitor just chose instead of snapping it back to bars. */
+let keepEngView = false;
 function syncViewForRoute() {
   if (state.route.name !== "engineering") return;
-  if (state.route.sub === "gantt") state.eng.view = "gantt";
-  else if (state.route.sub === "wbs") state.eng.view = "table";
+  if (state.route.sub === "gantt") {
+    if (keepEngView) { keepEngView = false; } else state.eng.view = "gantt";
+  } else if (state.route.sub === "wbs") state.eng.view = "table";
   else if (state.route.sub === "activities" && !state.eng.view) state.eng.view = "split";
 }
 
@@ -337,7 +363,7 @@ function afterRender() {
   bindDetailsResize();
   bindGanttTimescaleDrag();
   if (restoreFocus) {
-    const input = $('[data-role="eng-search"]') || $('[data-field="resFilter"]');
+    const input = $('[data-role="eng-search"]') || $('[data-field="resFilter"]') || $('[data-field="actFilter"]');
     if (input) {
       input.focus();
       const len = input.value.length;
@@ -1805,8 +1831,7 @@ const CAL_ERROR_KEYS = {
 const calBook = () => calendarBook(calendars, activities, resources);
 
 /* ---- Resources window (Help v26 p.170–186) -------------------------------- */
-const RES_TABS = ["details", "roles", "prices", "notes"];
-const RES_GRANS = ["month", "week"];
+/* RES_TABS and RES_GRANS are declared above the stored-view restore, which reads them. */
 const RES_ERROR_KEYS = {
   resId: "eng.resErrId", name: "eng.resErrName", duplicate: "eng.resErrDuplicate",
   type: "eng.resErrType", max: "eng.resErrMax", uom: "eng.resErrUom", perTimeUnit: "eng.resErrPerTimeUnit",
@@ -1850,6 +1875,25 @@ function resSelectRow(id) {
   resSet({ sel: id });
 }
 
+/* ---- The bound Activities tab (map item 22) --------------------------------
+   The screen keeps its own view state: the schedule read answers ids this browser has never seen, so a
+   selection is a string that the renderer re-checks against the answer on every paint. */
+function actView() {
+  return state.eng.act || (state.eng.act = { mode: "wbs", tab: "status", sel: null, filter: "" });
+}
+
+function actSet(patch) {
+  Object.assign(actView(), patch);
+  saveEngView();
+  render();
+}
+
+function actSelectRow(id) {
+  const rows = ((activitiesView() || {}).rows) || [];
+  if (!rows.some((r) => r.id === id)) return;
+  actSet({ sel: id });
+}
+
 /** Command-bar and toolbar jump: open the activity's Details on its Resources tab (p.172, p.219). */
 function resGotoActivity(id, ref) {
   const L = state.lang;
@@ -1857,7 +1901,10 @@ function resGotoActivity(id, ref) {
   const view = resView();
   if (ref) view.sel = ref;
   saveEngView();
-  navigateTo("#/engineering/activities");
+  /* The sample details panel now lives on the Gantt route: since map item 22, `#/engineering/activities`
+     is the bound schedule and shows no authored activity, so a jump to a sample row goes to the sample
+     workspace instead of landing on a screen that refuses to name it. */
+  navigateTo("#/engineering/gantt");
   state.eng.detailTab = "resources";
   openActivity(id);
 }
@@ -2322,7 +2369,7 @@ function calShiftMonth(dir) {
 function calGotoActivity(id) {
   const L = state.lang;
   if (!actById(id)) { toast(t(L, "eng.calAssignments"), t(L, "eng.activityMissing"), "warning"); return; }
-  navigateTo("#/engineering/activities");
+  navigateTo("#/engineering/gantt");
   openActivity(id);
 }
 
@@ -2649,7 +2696,7 @@ document.addEventListener("click", (e) => {
       if (item.action === "toggle") toggleWbsBranch(meta.id);
       else if (item.action === "expandAll") setAllBranches(false);
       else if (item.action === "collapseAll") setAllBranches(true);
-      else if (item.action === "activities") navigateTo("#/engineering/activities");
+      else if (item.action === "activities") navigateTo("#/engineering/gantt");
       else if (item.action === "wbs-add") wbsDialog(null, meta.id);
       else if (item.action === "wbs-edit") wbsDialog(nodesById.get(meta.id));
       else if (item.action === "wbs-delete") deleteWbsNode(meta.id);
@@ -2662,10 +2709,19 @@ document.addEventListener("click", (e) => {
   if (paletteActivity) { closeDialog(); openActivity(paletteActivity.dataset.paletteActivity); return; }
 
   const el = e.target.closest("[data-action]");
-  /* A calendar row is selectable as a whole; its row buttons carry their own data-action. */
+  /* Three tables select a row by clicking anywhere in it, and none of their rows carry a data-action of
+     its own, so the whole-row hit is resolved here: a calendar row, then the two bound platform tables
+     whose rows are marked `data-res` (map item 21) and `data-act` (map item 22). A row button that does
+     carry its own data-action wins, because `el` is set before this runs. */
   if (!el) {
     const calRow = e.target.closest("[data-cal]");
-    if (calRow) calSelectRow(calRow.dataset.id);
+    if (calRow) { calSelectRow(calRow.dataset.id); return; }
+    const resRow = e.target.closest("tr[data-res]");
+    if (resRow) resSelectRow(resRow.dataset.id);
+    else {
+      const actRow = e.target.closest("tr[data-act]");
+      if (actRow) actSelectRow(actRow.dataset.id);
+    }
     return;
   }
   const action = el.dataset.action;
@@ -2693,11 +2749,20 @@ document.addEventListener("click", (e) => {
     }
     case "expand-all": setAllBranches(false); break;
     case "collapse-all": setAllBranches(true); break;
-    case "show-activities": navigateTo("#/engineering/activities"); break;
-    case "back-schedule": state.eng.view = "split"; navigateTo("#/engineering/activities"); break;
+    /* Both of these ask for the authored activity grid, which since map item 22 lives on the Gantt route;
+       the Activities tab itself is the bound schedule and answers only with rows the platform served. */
+    case "show-activities": navigateTo("#/engineering/gantt"); break;
+    case "back-schedule": state.eng.view = "split"; navigateTo("#/engineering/gantt"); break;
     case "toggle-details": {
       state.eng.detailsOpen = !state.eng.detailsOpen;
       if (state.eng.detailsOpen) ensureDetailsSelection();
+      /* The dock is the sample activity's details panel, and it is only mounted on the Gantt route;
+         pressing the command from a bound tab therefore goes to the workspace it speaks about rather
+         than toggling state that paints nothing (map item 22). */
+      if (state.eng.detailsOpen && state.route.name === "engineering" && state.route.sub !== "gantt") {
+        navigateTo("#/engineering/gantt");
+        break;
+      }
       render();
       if (state.eng.detailsOpen) focusDetailsToggle();
       break;
@@ -2749,6 +2814,9 @@ document.addEventListener("click", (e) => {
     case "res-select": resSelectRow(el.dataset.id); break;
     case "res-mode": if (["hierarchy", "list"].includes(el.dataset.mode)) resSet({ mode: el.dataset.mode }); break;
     case "res-tab": if (RES_TABS.includes(el.dataset.tab)) resSet({ tab: el.dataset.tab }); break;
+    /* Bound Activities tab: grouping, details tab. Selection is handled with the whole-row hit above. */
+    case "act-mode": if (ACT_MODES.includes(el.dataset.mode)) actSet({ mode: el.dataset.mode }); break;
+    case "act-tab": if (ACT_TABS.includes(el.dataset.tab)) actSet({ tab: el.dataset.tab }); break;
     case "res-gran": if (RES_GRANS.includes(el.dataset.gran)) resSet({ gran: el.dataset.gran }); break;
     case "res-add": resDialog("add"); break;
     case "res-modify": resDialog("edit", el.dataset.id); break;
@@ -2875,8 +2943,12 @@ document.addEventListener("click", (e) => {
     case "eng-view": {
       pushUndo();
       state.eng.view = el.dataset.view;
-      if (state.route.name === "engineering" && state.route.sub && state.route.sub !== "activities") {
-        navigateTo("#/engineering/activities");
+      /* The authored table and bars live on the Gantt route now that the Activities tab is the bound
+         schedule (map item 22), so a view switch pulls the visitor onto that route from any other
+         Engineering tab and repaints in place once they are on it. */
+      if (state.route.name === "engineering" && state.route.sub !== "gantt") {
+        keepEngView = true;
+        navigateTo("#/engineering/gantt");
       } else {
         render();
       }
@@ -2942,6 +3014,7 @@ document.addEventListener("click", (e) => {
       else if (state.route.name === "assistant") loadAssistant({ force: true });
       else if (state.route.name === "workbench") loadWorkbench({ force: true });
       else if (state.route.name === "engineering" && state.route.sub === "resources") loadResources({ force: true });
+      else if (state.route.name === "engineering" && state.route.sub === "activities") loadActivities({ force: true });
       else loadEnterprise({ force: true });
       break;
     case "open-reports": navigateTo("#/reports"); break;
@@ -3113,6 +3186,12 @@ document.addEventListener("input", (e) => {
   } else if (el.matches('[data-field="resFilter"]')) {
     /* Pool filter (Help p.172): match on ID or name, hierarchy kept around the hits. */
     resView().filter = el.value;
+    saveEngView();
+    restoreFocus = true;
+    render();
+  } else if (el.matches('[data-field="actFilter"]')) {
+    /* Schedule filter (map item 22): narrows the rows the read answered, and asks the server nothing. */
+    actView().filter = el.value;
     saveEngView();
     restoreFocus = true;
     render();
@@ -3299,9 +3378,11 @@ function ensureEnvironmentData() {
   if (name === "reports" && reportsState().status === "idle") loadReports();
   if (name === "assistant" && assistantState().status === "idle") loadAssistant();
   if (name === "workbench" && workbenchState().status === "idle") loadWorkbench();
-  /* The Engineering environment is sample; its Resources tab is the one bound surface inside it, so the
-     read starts when that tab is entered and no other Engineering tab spends a request. */
+  /* The Engineering environment is sample; its Resources and Activities tabs are the two bound surfaces
+     inside it (map items 21 and 22), so a read starts when one of those tabs is entered and no other
+     Engineering tab spends a request. The Activities tab spends four GETs on the schedule family. */
   if (name === "engineering" && state.route.sub === "resources" && resourcesState().status === "idle") loadResources();
+  if (name === "engineering" && state.route.sub === "activities" && activitiesState().status === "idle") loadActivities();
 }
 
 state.route = routeFromHash();
