@@ -18,11 +18,13 @@
 //
 //   node line5-closure-census.mjs          # census the checkout this file lives in
 //   LINE5_CENSUS_CONTROL=1 node line5-closure-census.mjs
-//       # self-test: eleven planted falsifications (a blanked status, an unknown status, a BLOCKED row that lost
+//       # self-test: fourteen planted falsifications (a blanked status, an unknown status, a BLOCKED row that lost
 //       # its reason, a MATCH toolbar row with no command, a line-5 register row that lost its CI evidence, a
 //       # register row whose scenario triple disagrees with its counters, a visual row that drops a cell, a row that
 //       # falls back to a zero-scenario booking, a closed row re-typed to its own old red, a blocked collision
-//       # promoted to VERIFIED, and a decision sheet that loses one of the twelve) and requires every one to be refused.
+//       # promoted to VERIFIED, a decision sheet that loses one of the twelve, an Enterprise absence promoted to
+//       # VERIFIED, an Enterprise adjudication that invents a chord the evidence never measured, and the same table
+//       # losing one of the seventeen) and requires every one to be refused.
 //
 // Exit: 0 = census green; 1 = at least one finding; 2 = an input is unusable.
 
@@ -45,6 +47,11 @@ const FILES = {
   // the adjudication leaves the register asking the owner for a decision nobody costed.
   collisionClaims: "docs/qa/tools/v26-help-parity-audit/key-collision-claims.tsv",
   collisionAdjudication: "docs/qa/tools/v26-help-parity-audit/key-collision-adjudication.tsv",
+  // KB-06: the Enterprise absence class and the table the audit derives for it. Same reason as the collisions:
+  // the register is what makes the set, and an absence row that leaves its adjudication keeps a "no counterpart"
+  // sentence that its own cascade dump contradicts.
+  enterpriseClaims: "docs/qa/tools/v26-help-parity-audit/key-enterprise-claims.tsv",
+  enterpriseAdjudication: "docs/qa/tools/v26-help-parity-audit/key-enterprise-adjudication.tsv",
 };
 
 // Pinned at the CB-56 tree and re-derived by CB-65b, which found the same numbers. A count is not
@@ -91,6 +98,16 @@ const EXPECT = {
     // row, and a fourteenth leaving it without its verdict moving is a register that stopped matching its evidence.
     collisions: ["ENG-KEY-K009", "ENG-KEY-K034", "ENG-KEY-K038", "ENG-KEY-K039", "ENG-KEY-K040", "ENG-KEY-K047",
       "ENG-KEY-K049", "ENG-KEY-K050", "ENG-KEY-K052", "ENG-KEY-K058", "ENG-KEY-K086", "ENG-KEY-K110"],
+    // KB-06: the seventeen Help commands that reach Enterprise through Alt+N. The class token is what the builder
+    // writes when the menu is genuinely unmounted by a product decision, so the set is derived from the register
+    // rather than typed here - and it is pinned because the register is the only thing that makes it. An eighteenth
+    // appears the moment a re-stage stops opening a menu the audit had counted; a sixteenth leaving it without its
+    // verdict moving is a register that stopped matching its dump. Each row is graded DOCUMENTED DIVERGENCE and
+    // adjudicated in key-enterprise-claims.tsv + key-enterprise-adjudication.tsv, which the block below cross-reads.
+    enterprise: ["ENG-KEY-K068", "ENG-KEY-K069", "ENG-KEY-K070", "ENG-KEY-K071", "ENG-KEY-K072", "ENG-KEY-K073",
+      "ENG-KEY-K074", "ENG-KEY-K075", "ENG-KEY-K076", "ENG-KEY-K077", "ENG-KEY-K078", "ENG-KEY-K079",
+      "ENG-KEY-K080", "ENG-KEY-K081", "ENG-KEY-K082", "ENG-KEY-K083", "ENG-KEY-K084"],
+    enterpriseClasses: { NOT_MODELLED: 11, OTHER_MENU_CANDIDATE: 2, ALT_O_LETTERED: 3, ALT_O_BLOCKED: 1 },
   },
   context: {
     rows: 193,
@@ -354,6 +371,25 @@ const countBy = (rows, idx) => rows.reduce((m, r) => ((m[r[idx]] = (m[r[idx]] ??
 // total that did not move never reads as drift.
 const stable = (o) => JSON.stringify(Object.fromEntries(Object.entries(o).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))));
 
+/* Cited lines are checked against the file, not against the citation. Read once per path per run. */
+const FILE_LINES = new Map();
+function fileLines(rel) {
+  const key = rel.replace(/\\/g, "/");
+  if (!FILE_LINES.has(key)) {
+    try { FILE_LINES.set(key, readFileSync(path.join(repo, key), "utf8").replace(/\r\n/g, "\n").split("\n")); }
+    catch { FILE_LINES.set(key, null); }
+  }
+  return FILE_LINES.get(key);
+}
+function lineText(spec) {
+  const m = /^(.*):(\d+)$/.exec(String(spec ?? "").trim());
+  if (!m) return null;
+  const lines = fileLines(m[1]);
+  if (!lines) return null;
+  const at = Number(m[2]) - 1;
+  return at >= 0 && at < lines.length ? lines[at].trim() : null;
+}
+
 function census(t) {
   const out = [];
 
@@ -401,6 +437,118 @@ function census(t) {
         if (!["yes", "n/a"].includes(cell(ar, "personas_agree"))) out.push("adjudication " + ar[0] + ": personas_agree '" + cell(ar, "personas_agree") + "' is not a settled cross-persona read");
         const dump = cell(ar, "dump");
         if (dump && !existsSync(path.join(repo, "docs", "workspace", "evidence", "v26-keyboard-parity-2026-12-01", dump))) out.push("adjudication " + ar[0] + ": cites " + dump + ", which is not in the checkout");
+      }
+    }
+    // KB-06: the Enterprise absence class. Seventeen Help commands reach an Enterprise menu CUBI unmounted from
+    // Alt+N by product decision (8235b8af2, #2138/#2168) and re-shipped two days later on Alt+O (ee90abf89,
+    // #2175), so the absence is real and the counterpart usually is too - which is exactly the pair of claims a
+    // row can get wrong in either direction. Pinned as a set and as a class split because the register is what
+    // makes both: an eighteenth row enters the moment a re-stage stops opening a menu these dumps measured, and a
+    // row that leaves the class without its verdict moving is a register that stopped matching its own dump.
+    {
+      const ent = rows.filter((r) => (r[div] ?? "").includes("MENU_ABSENT_BY_PRODUCT_DECISION")).map((r) => r[0]);
+      if (sorted(ent) !== sorted(EXPECT.keyboard.enterprise)) {
+        out.push("keyboard: enterprise-absence set drifted: " + (ent.join(",") || "none")
+          + " against the pinned " + EXPECT.keyboard.enterprise.join(","));
+      }
+      const entIds = (t2) => t2.rows.map((r) => "ENG-KEY-" + String(r[t2.header.indexOf("row_id")] ?? "").trim());
+      const entClaims = entIds(t.enterpriseClaims);
+      const entAdj = entIds(t.enterpriseAdjudication);
+      if (sorted(entClaims) !== sorted(ent)) out.push("keyboard: the enterprise claims table covers " + entClaims.length + " rows while the register carries " + ent.length + " MENU_ABSENT_BY_PRODUCT_DECISION rows");
+      if (sorted(entAdj) !== sorted(ent)) out.push("keyboard: the enterprise adjudication covers " + entAdj.length + " rows while the register carries " + ent.length + " MENU_ABSENT_BY_PRODUCT_DECISION rows");
+      for (const rid of ent) {
+        const r = rows.find((x) => x[0] === rid);
+        if (r[s] !== "DOCUMENTED DIVERGENCE") out.push("keyboard " + rid + ": MENU_ABSENT_BY_PRODUCT_DECISION published as " + r[s] + ", so a row whose successor was never costed entered " + r[s] + " coverage");
+      }
+      // A claim is about the chord the register's row carries, or it adjudicates a different row.
+      const ch = t.enterpriseClaims.header;
+      const flat = (v) => String(v ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+      for (const cr of t.enterpriseClaims.rows) {
+        const rr = rows.find((x) => x[0] === "ENG-KEY-" + String(cr[ch.indexOf("row_id")] ?? "").trim());
+        if (!rr) continue;
+        if (flat(cr[ch.indexOf("help_sequence")]) !== flat(rr[header.indexOf("help_key")])) {
+          out.push("enterprise claims " + cr[ch.indexOf("row_id")] + ": presses " + cr[ch.indexOf("help_sequence")]
+            + " while the register row carries " + rr[header.indexOf("help_key")]);
+        }
+      }
+      const eh = t.enterpriseAdjudication.header;
+      const cell = (r, c) => String(r[eh.indexOf(c)] ?? "").trim();
+      const REQUIRED = ["help_command", "help_sequence", "probe_record", "menu_opened_by_first_key", "probe_verdict",
+        "second_key_consumed", "second_key_effect", "successor_class", "successor_ref", "successor_chord",
+        "successor_line", "successor_state", "near_miss", "measured_personas", "claimed_personas", "blueprint_cite",
+        "decision_removal", "decision_restore", "shell_block_line", "shell_menus_line", "decision_asked"];
+      const classTally = {};
+      for (const ar of t.enterpriseAdjudication.rows) {
+        const blank = REQUIRED.filter((c) => !cell(ar, c));
+        if (blank.length) out.push("enterprise adjudication " + ar[0] + ": states no " + blank.join(", "));
+        const cls = cell(ar, "successor_class");
+        classTally[cls] = (classTally[cls] ?? 0) + 1;
+        /* The class is a claim about the dump, and the dump is the one thing none of the cells can talk past:
+           every Alt-N record in stage47 has menu_opened_by_first_key=false, so a table that says otherwise has
+           stopped describing the sweep it cites. */
+        if (cell(ar, "menu_opened_by_first_key") !== "false") out.push("enterprise adjudication " + ar[0] + ": menu_opened_by_first_key " + cell(ar, "menu_opened_by_first_key") + " - the whole class rests on the first key never opening a menu");
+        if (!Object.keys(EXPECT.keyboard.enterpriseClasses).includes(cls)) out.push("enterprise adjudication " + ar[0] + ": successor_class '" + cls + "' is not one the auditor derives");
+        const chord = cell(ar, "successor_chord");
+        const ref = cell(ar, "successor_ref");
+        const state = cell(ar, "successor_state");
+        const near = cell(ar, "near_miss");
+        const personas = cell(ar, "measured_personas");
+        if (cls === "NOT_MODELLED") {
+          const named = [["successor_ref", ref], ["successor_chord", chord], ["successor_line", cell(ar, "successor_line")], ["successor_state", state]].filter(([, v]) => v !== "-");
+          if (named.length) out.push("enterprise adjudication " + ar[0] + ": NOT_MODELLED still names " + named.map(([c, v]) => c + " " + v).join(", "));
+          if (personas !== "-") out.push("enterprise adjudication " + ar[0] + ": NOT_MODELLED reports measured personas " + personas + " for a row the model does not answer");
+          if (near !== "-" && !near.includes(".")) out.push("enterprise adjudication " + ar[0] + ": near_miss '" + near + "' is not a menu reference");
+        } else {
+          const missing = [["successor_ref", ref], ["successor_line", cell(ar, "successor_line")], ["successor_state", state]].filter(([, v]) => !v || v === "-");
+          if (missing.length) out.push("enterprise adjudication " + ar[0] + ": " + cls + " names no " + missing.map(([c]) => c).join(" or "));
+          if (personas === "-") out.push("enterprise adjudication " + ar[0] + ": " + cls + " rests on no measured persona, so the successor is not a read");
+          if (near !== "-") out.push("enterprise adjudication " + ar[0] + ": " + cls + " also carries near_miss " + near + ", which the class says the row does not rest on");
+          if (cls === "ALT_O_BLOCKED") {
+            if (chord !== "-") out.push("enterprise adjudication " + ar[0] + ": ALT_O_BLOCKED presses " + chord + ", and a blocked row has no chord to record");
+            if (!state.startsWith("disabled")) out.push("enterprise adjudication " + ar[0] + ": ALT_O_BLOCKED on a row the model reports as " + state);
+          } else {
+            if (!/^ALT\+[A-Z], [A-Z]$/.test(chord)) out.push("enterprise adjudication " + ar[0] + ": successor_chord '" + chord + "' is not a chord a reader can press");
+            if ((cls === "ALT_O_LETTERED") !== chord.startsWith("ALT+O, ")) out.push("enterprise adjudication " + ar[0] + ": " + cls + " and the chord " + chord + " name different menus");
+            if (cls === "ALT_O_LETTERED" && !state.startsWith("enabled")) out.push("enterprise adjudication " + ar[0] + ": ALT_O_LETTERED on a row the model reports as " + state);
+          }
+        }
+        for (const c of ["decision_removal", "decision_restore"]) {
+          if (!/^[0-9a-f]{7,40} \(\d{4}-\d\d-\d\d/.test(cell(ar, c))) out.push("enterprise adjudication " + ar[0] + ": " + c + " '" + cell(ar, c).slice(0, 40) + "' is not a dated commit the class can lean on");
+        }
+        for (const c of ["shell_block_line", "shell_menus_line", "successor_line"]) {
+          const v = cell(ar, c);
+          if (!v || v === "-") {
+            if (c !== "successor_line") out.push("enterprise adjudication " + ar[0] + ": " + c + " names no line of the shell");
+            continue;
+          }
+          const src = lineText(v);
+          if (src === null) out.push("enterprise adjudication " + ar[0] + ": " + c + " " + v + " does not resolve in this checkout");
+          else if (!src) out.push("enterprise adjudication " + ar[0] + ": " + c + " " + v + " is a blank line");
+          else if (c === "shell_block_line" && !src.includes('id: "organization"')) out.push("enterprise adjudication " + ar[0] + ": " + v + ' does not carry id: "organization", so it is not the block the decision moved');
+          else if (c === "shell_menus_line" && !src.includes("getDesktopMenus")) out.push("enterprise adjudication " + ar[0] + ": " + v + " is not the function that builds the menu bar");
+          else if (c === "successor_line" && !src.includes('id: "' + ref.split(".").slice(1).join(".") + '"')) out.push("enterprise adjudication " + ar[0] + ": " + v + " does not carry " + ref);
+        }
+        const cite = cell(ar, "blueprint_cite");
+        if (!/^p6-to-cubi-mapping-matrix\.md:\d+/.test(cite) && !/^none - .{10,}/.test(cite)) out.push("enterprise adjudication " + ar[0] + ": blueprint_cite '" + cite.slice(0, 40) + "' is neither a mapping-matrix line nor a stated absence");
+        const doc = fileLines("docs/workspace/architecture/p6-to-cubi-mapping-matrix.md");
+        for (const m of cite.matchAll(/:(\d+)/g)) {
+          if (!doc) { out.push("enterprise adjudication " + ar[0] + ": the mapping matrix is not in this checkout"); break; }
+          if (Number(m[1]) > doc.length) out.push("enterprise adjudication " + ar[0] + ": cites matrix line " + m[1] + " of " + doc.length);
+        }
+        if (cell(ar, "decision_asked").length < 20) out.push("enterprise adjudication " + ar[0] + ": decision_asked is not a question the owner can answer");
+        // What the table derived has to be what the row says. A register that hides its successor is the defect
+        // this class was created to publish, so the coherence runs in both directions.
+        const rr = rows.find((x) => x[0] === "ENG-KEY-" + ar[0]);
+        if (rr) {
+          const prose = [(rr[div] ?? ""), (rr[header.indexOf("cubi_impl")] ?? ""), (rr[header.indexOf("actual")] ?? "")].join(" ");
+          if (chord !== "-" && !prose.includes(chord)) out.push("keyboard " + ar[0] + ": the adjudication reaches " + chord + " and the row's own cells never name it");
+          if (ref !== "-" && !prose.includes(ref)) out.push("keyboard " + ar[0] + ": the adjudication names the successor " + ref + " and the row's cells never do");
+          if (!(rr[ev] ?? "").includes("stage47/en-cascades.json")) out.push("keyboard " + ar[0] + ": the class is measured on stage47/en-cascades.json and the evidence column does not cite it");
+          if (!/8235b8af2/.test(rr[div] ?? "")) out.push("keyboard " + ar[0] + ": the class leans on the removal commit and the divergence no longer names it");
+        }
+      }
+      if (stable(classTally) !== stable(EXPECT.keyboard.enterpriseClasses)) {
+        out.push("keyboard: enterprise successor classes " + JSON.stringify(classTally) + " against the pinned " + JSON.stringify(EXPECT.keyboard.enterpriseClasses));
       }
     }
   }
@@ -558,6 +706,26 @@ if (CONTROL) {
       const at = t.collisionAdjudication.rows.findIndex((x) => x[0] === "K040");
       if (at < 0) throw new Error("CENSUS_CONTROL_SETUP the adjudication table has no K040 to drop");
       t.collisionAdjudication.rows.splice(at, 1);
+    }],
+    ["enterprise_row_reverified", (t) => {
+      // KB-06: the shape the absence class exists to refuse. Six of the seventeen have a measured successor, so a
+      // row promoted to VERIFIED reads as parity while the chord a user would press is still Alt+O, not Alt+N.
+      // Both the pinned tally and the class rule refuse it.
+      const r = t.keyboard.rows.find((x) => (x[t.keyboard.header.indexOf("divergence")] ?? "").includes("MENU_ABSENT_BY_PRODUCT_DECISION"));
+      r[t.keyboard.header.indexOf("status")] = "VERIFIED";
+    }],
+    ["enterprise_adjudication_invents_a_chord", (t) => {
+      // The other direction: the evidence finds nothing for eleven rows, and the table is given a successor anyway
+      // with the class left alone, so nothing but the coherence rule between the two columns can see it.
+      const ah = t.enterpriseAdjudication.header;
+      const ar = t.enterpriseAdjudication.rows.find((x) => x[ah.indexOf("successor_class")] === "NOT_MODELLED");
+      ar[ah.indexOf("successor_chord")] = "ALT+O, Z";
+    }],
+    ["enterprise_adjudication_loses_a_row", (t) => {
+      // Seventeen rows in the register, sixteen in the sheet the owner is asked to decide from.
+      const at = t.enterpriseAdjudication.rows.findIndex((x) => x[0] === "K081");
+      if (at < 0) throw new Error("CENSUS_CONTROL_SETUP the enterprise adjudication has no K081 to drop");
+      t.enterpriseAdjudication.rows.splice(at, 1);
     }],
   ];
   let caught = 0;

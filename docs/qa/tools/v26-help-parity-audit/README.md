@@ -73,6 +73,14 @@ KEY_COLL_EVIDENCE=$DIR node key-letter-collision-audit.mjs  # re-aim at a copy/f
 KEY_GUARD_CONTROL=1 node build-key-matrix.mjs          # 18 planted shapes on the cascade/label guard
 KEY_GUARD_PROVE=1 node build-key-matrix.mjs            # 7 planted basis contradictions + a clean row that must stay silent
 
+# KB-06: the seventeen MENU_ABSENT_BY_PRODUCT_DECISION rows, and the basis rules for all 136
+node key-enterprise-absence-audit.mjs                  # reads register + claims + stage dumps + git, 0 refusals
+node key-enterprise-absence-audit.mjs --check          # proves the tracked key-enterprise-adjudication.tsv is derived
+KEY_ENT_CONTROL=1 node key-enterprise-absence-audit.mjs  # 29 planted falsifications, 3 must stay green
+KEY_ENT_REGISTER=$F node key-enterprise-absence-audit.mjs --check   # a candidate register, e.g. under KEY_MATRIX_OUT_DIR
+KEY_ENT_OUT_DIR=$TMP node key-enterprise-absence-audit.mjs         # emit the table outside the checkout
+KEY_ENT_EVIDENCE=$DIR node key-enterprise-absence-audit.mjs        # re-aim at a byte copy of the stage root (controls)
+
 # right-click sweep over the 18 surfaces, then its matrix
 STAGE_DIR=stage33 PHASES=ctxmenu REDO_CTX=all node probe-v2.mjs
 STAGE_DIR=stage33 node build-context-matrix.mjs   # writes CUBI_V26_CONTEXT_MENU_MATRIX_2026-12-01.{tsv,md}
@@ -240,8 +248,104 @@ Three traps this unit measured rather than assumed:
   reason, because both locales end their labels with the same `…`. Script is compared by codepoint
   (`[\u0600-\u06FF\uFB8D\uFEFC\uFEFF]`), not by "is it printable ASCII".
 
+## KB-06: seventeen comfortable absences, a basis rule that reaches 136 rows, and four traps
+
+`MENU_ABSENT_BY_PRODUCT_DECISION` is the least demanding status in the register: a product decision, a commit,
+nothing owed. K068-K084 carried it from one sentence written inside `build-key-matrix.mjs`, and
+`key-enterprise-absence-audit.mjs` is the instrument that reads that sentence against git and against the stage
+dumps the rows cite. The sentence did not survive it. The menu id was dropped at `8235b8af2` (2026-11-26, #2138
+through #2168) and re-added two days later at `ee90abf89` (2026-11-28, #2175) as the `organization` block at
+`apps/web/src/workspace-desktop-shell.ts:2030`, built by `getDesktopMenus` at `:1303` - so the family is live
+under another letter, not gone - and four of the seventeen commands have a measured row on that block while two
+more have a nearest label in a different menu. The adjudication therefore splits the family four ways instead of
+one: 11 `NOT_MODELLED` (no measured label, not even one within a stem of it), 2 `OTHER_MENU_CANDIDATE` (the
+nearest label lives on `view.view.tracking-layouts` and `workspace.file.select-portfolio`, so the register records
+a candidate and refuses to call it a successor), 3 `ALT_O_LETTERED` (resources, roles and calendars answer
+`ALT+O, R`, `ALT+O, O` and `ALT+O, C`), and 1 `ALT_O_BLOCKED` where the row is on the block and `disabled`, which
+is why its chord cell says a dash. Twelve `stage47/en-cascades.json` records press Alt-N and all twelve have
+`menu_opened_by_first_key=false`; that is the runtime half of every sentence, and `--check` proves the tracked
+`key-enterprise-adjudication.tsv` (17 rows x 23 derived columns) is byte-for-byte that derivation. No verdict
+moved: the rows stay `DOCUMENTED DIVERGENCE` and the register is still 136 = 91 VERIFIED / 21 BLOCKED /
+24 DOCUMENTED DIVERGENCE. What changed is what the cells assert.
+
+Auditing the seventeen found the same hole under rows nobody was auditing, and the instrument says so in numbers:
+run against the KB-05 register it refuses 18 groups - 89 rows cite `reach/reach-cascades.json` for a sequence its
+6 records never pressed, 96 rows carry a `PROBED` leg that ties no artifact to the head it was taken on, all 17
+Enterprise rows have a `STATIC` leg naming no document, 6 publish a measured successor none of their cells names,
+and 9 are judged on an Alt-N record they share with a sibling without saying so. `PROBED (this chord)` was the
+shortcut template's whole basis on seventeen rows: a claim naming no artifact, no head, no document, while the same
+tool already refused that shape on a hand-written disposition. That dump holds six reach records (K001, K040,
+K068, K085, K086, K106) and was being appended to the evidence column of every row of a family, so the published
+cells claimed a witness the file cannot answer for. The basis templates now compose from the records a row
+actually has, and the register rules apply to all 136 rows: a `PROBED` leg names an artifact and the head it was
+taken on, a `STATIC` leg names the document the verdict turns on, a head has to be recorded by some dump or
+resolvable in this checkout, a cited artifact has to be tracked, and a reach citation needs a reach record.
+`tests/test_key_matrix_check.py` runs those
+rules as legs, `line5-closure-census.mjs` pins the Enterprise id set and the 11/2/3/1 class split, and three new
+mutants (promote an Enterprise row to VERIFIED, give a `NOT_MODELLED` row a chord, splice a row out of the
+adjudication) confirm the pins refuse them: CONTROL PASS 14 of 14.
+
+Four traps this unit measured rather than assumed:
+
+* **A child must not inherit the control switch.** The `--check` leg of `key-enterprise-controls.mjs` spawned the
+  auditor with the parent's environment, so it entered `plant()` again instead of checking - the run never ended
+  (killed at the 30-minute cap, `rc null`, and its captured output was the controls module's own baseline line).
+  The child env now strips all six `KEY_ENT_*` knobs; one deliberate child leg stays, so CLI wiring is still
+  covered while the 29 plants run in-process.
+* **A module-level path constant makes every plant judge the same file.** With the plants in-process, `const
+  MATRIX = resolve(process.env.…)` is evaluated once, at import, and the 29 falsifications all hit the first
+  register - the failure looked like a missing code (`the auditor does not pass the register it is being handed`).
+  Every input path is resolved where it is used, and the git and disk sweeps are memoized in `SCAN`/`HISTORY`,
+  which is also what took the controls from over thirty minutes to one pass.
+* **A pin written from the prose rather than the data fires on true rows.** The first census rules failed on
+  legitimate cells: chords are uppercase (`ALT+O, R`), `ALT_O_BLOCKED` correctly carries "-" for a chord, five
+  blueprint cites read `none - <reason>` instead of a line number, `measured_personas` is "-" exactly for
+  `NOT_MODELLED`, and shell item ids carry their menu prefix (`{ id: "org.resources" }`), so a needle built from
+  `ref.split(".").pop()` searches for a string the source never contains. Each rule was rewritten from the rows,
+  not the rows relabelled to fit the rule - the same instruction that kept the collision rows' `BLOCKED` verdicts
+  untouched in KB-05.
+
+* **A carried cell can hide a generator defect.** With the carries switched off
+  (`KEY_MATRIX_NO_OVERRIDES=1`) the same guard that had gone quiet on the published file refused two rows:
+  `K090` and `K091` led a `PROBED` leg with no head at all, and their carried text from 2026-12-09 was the only
+  place the head appeared. `tests/test_key_matrix_check.py::test_the_committed_carry_file_matches_the_committed_register`
+  then failed for the same reason in the other direction - the register now restores an artifact into the evidence
+  column that the 2026-12-09 carry does not name. Both are instrument bugs, not label problems: the three
+  `summarize-v26` dispositions now say `on e79f1f220` themselves, and the carry file is re-derived rather than
+  patched cell by cell.
+
+Re-deriving the carry file is what closed the unit: `key-matrix-drift-provenance.mjs --emit` against the composed
+register turned 64 drifted cells into 43 carries plus 21 refreshes (K089, K090 and K091 stopped being carried
+prose because the generator's disposition now postdates the artefact and states the same facts with the head
+named), so `overrides: 43 cells across 12 rows (applied 43, already matching 0, premise moved 0)`, and a second
+`--emit` on the same tree emitted the identical file - the fixed point the register has to sit on. `--verify`
+prints `PROVENANCE REACHABLE 3 named commits`, and the fifteen cells that used to name KB-05's branch commit
+`8f8e0f22b` - unreachable on main since its squash, the exact disease KB-04b was written to detect - are gone.
+What a squash still costs is named rather than hidden: 35 of the 43 carries now attribute to this branch's
+register commit, which the merge rewrites, so one `--emit` on main (KB-06f) is what keeps every cell nameable by a
+reader. The register is never hand-edited, and a rebuild goes to `KEY_MATRIX_OUT_DIR` with only the two `docs/qa`
+deliverables copied back - the third file it writes lives under `docs/workspace/evidence/**` and belongs to the
+ledger unit, so it is compared and never rewritten from here. Two separate regenerations of the rebased tree
+produced identical bytes for both deliverables, so the composed register is a derivation and not a hand-tuned
+artifact.
+
 ## Known instrument limits (recorded, not hidden)
 
+* Two halves of KB-06's adjudication legs cannot run in CI at all, and say so instead of passing quietly:
+  `actions/checkout` defaults to `fetch-depth: 1`, where `git cat-file -e 8235b8af2^{commit}` answers 128 and
+  `git log -S` returns an empty success (KB-02 measured that shape on run 51929614526). So
+  `test_the_decision_pair_the_adjudication_cites_is_the_pair_git_resolves` and
+  `test_a_probed_head_must_be_recorded_by_an_artifact_or_resolved_by_git` skip on a shallow clone - the twelve rows
+  whose head only git can locate (K013, K023, K051, K090, K091, K098-K101, K104, K105, K134) would be reported as
+  unlocated there, which is a statement about the clone and not about the register. Both halves are measured in a full
+  clone and in the `fetch-depth: 0` witness legs. The limit is the checkout's, not the artefact's: on run 52372820383
+  the shallow `repro` leg still reproduced the committed register byte for byte, because the builder publishes
+  `no-history: shallow checkout` where a sha is not derivable instead of borrowing one. Measured the same way in a
+  `--depth 1` clone of `0b55342bc`: `build-key-matrix.mjs --check` GREEN with `written=0 compared=3 eol_only=3`, the
+  census GREEN, and `test_key_matrix_check.py` **32 passed, 4 skipped** with each skip naming its reason (two provenance
+  legs, the two new history legs). `key-enterprise-absence-audit.mjs --check` is a full-clone leg too - at fetch-depth 1
+  it exits 1 with 34 `ENTERPRISE_DECISION_COMMIT_UNREACHABLE` plus one grouped `BASIS_HEAD_NOT_RECORDED` over the same
+  twelve rows, refusing rather than passing, which is why no CI leg runs it on a shallow checkout.
 * `preflight-witness-hooks.mjs` proves that a harness talks about things that exist; it proves nothing
   about whether the product behaves the way the row claims. A reference can resolve and the scenario can
   still fail, so a green pre-flight never entitles a matrix row to move — only a witnessed run does. The
