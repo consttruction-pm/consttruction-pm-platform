@@ -1,0 +1,384 @@
+{
+  "contract": "cubi-activity-usage-v26.v1",
+  "baseUrl": "http://127.0.0.1:46719",
+  "gitHead": "bdfe25cf934bf9d2edf59e09dddda3cfa90fc1a2",
+  "testedCodeSha": "bdfe25cf934bf9d2edf59e09dddda3cfa90fc1a2",
+  "evidenceCommitSha": null,
+  "capturedAt": "2026-12-25T02:08:44.372Z",
+  "seededAssignments": [
+    "AS-USE-A130-1",
+    "AS-USE-A130-2",
+    "AS-USE-A160",
+    "AS-USE-A170"
+  ],
+  "seededPeriods": [
+    [
+      "A130",
+      "2026-10-01",
+      "5",
+      "500"
+    ],
+    [
+      "A130",
+      "2026-11-01",
+      "3",
+      "300"
+    ],
+    [
+      "A130",
+      "2026-10-01",
+      "2",
+      "200.25"
+    ],
+    [
+      "A160",
+      "2026-10-01",
+      "4",
+      "400"
+    ],
+    [
+      "A160",
+      "2026-12-01",
+      "6",
+      "640.50"
+    ],
+    [
+      "A170",
+      "2026-11-01",
+      "1",
+      "90"
+    ]
+  ],
+  "scenarios": [
+    {
+      "spreadsheet": {
+        "present": true,
+        "disabled": true
+      },
+      "profile": {
+        "present": true,
+        "disabled": true
+      },
+      "trace": {
+        "present": true,
+        "disabled": true
+      },
+      "value": "details",
+      "id": "01",
+      "name": "A project without stored periods keeps both Activity Usage bottom views disabled",
+      "status": "pass",
+      "at": "2026-12-25T02:08:49.333Z"
+    },
+    {
+      "seedResults": [
+        [
+          "resource-assignments",
+          200
+        ],
+        [
+          "resource-assignments",
+          200
+        ],
+        [
+          "resource-assignments",
+          200
+        ],
+        [
+          "resource-assignments",
+          200
+        ],
+        [
+          "resource-assignment-periods",
+          200
+        ],
+        [
+          "resource-assignment-periods",
+          200
+        ],
+        [
+          "resource-assignment-periods",
+          200
+        ],
+        [
+          "resource-assignment-periods",
+          200
+        ],
+        [
+          "resource-assignment-periods",
+          200
+        ],
+        [
+          "resource-assignment-periods",
+          200
+        ]
+      ],
+      "options": {
+        "spreadsheet": {
+          "present": true,
+          "disabled": false
+        },
+        "profile": {
+          "present": true,
+          "disabled": false
+        },
+        "trace": {
+          "present": true,
+          "disabled": true
+        },
+        "value": "details"
+      },
+      "id": "02",
+      "name": "Stored assignments and periods arrive from the resource API and enable both usage views",
+      "status": "pass",
+      "at": "2026-12-25T02:08:51.501Z"
+    },
+    {
+      "fields": [
+        "budgeted_units",
+        "budgeted_cost"
+      ],
+      "totals": [
+        {
+          "field": "budgeted_units",
+          "grandTotal": "21"
+        },
+        {
+          "field": "budgeted_cost",
+          "grandTotal": "2130.75"
+        }
+      ],
+      "summary": "Fields: Budgeted or Planned Units, Budgeted or Planned Cost",
+      "id": "03",
+      "name": "The Activity Usage Spreadsheet shows each stored activity once per default field with exact totals",
+      "status": "pass",
+      "at": "2026-12-25T02:08:52.101Z"
+    },
+    {
+      "storedFields": [
+        "budgeted_cost",
+        "budgeted_units"
+      ],
+      "totals": [
+        {
+          "field": "budgeted_cost",
+          "grandTotal": "2130.75"
+        },
+        {
+          "field": "budgeted_units",
+          "grandTotal": "21"
+        }
+      ],
+      "id": "04",
+      "name": "Spreadsheet Fields reorders the Selected Options, Apply repaints without closing, and OK persists the choice through a reload",
+      "status": "pass",
+      "at": "2026-12-25T02:08:58.017Z"
+    },
+    {
+      "rows": [
+        "A160/budgeted_cost",
+        "A160/budgeted_units"
+      ],
+      "columns": [
+        "2026-10-01",
+        "2026-12-01"
+      ],
+      "id": "05",
+      "name": "Selected scope keeps only the selected activity and still shows one row per chosen field",
+      "status": "pass",
+      "at": "2026-12-25T02:08:58.752Z"
+    },
+    {
+      "bars": [
+        {
+          "period": "2026-10-01",
+          "value": "1100.25",
+          "height": "100%"
+        },
+        {
+          "period": "2026-11-01",
+          "value": "390",
+          "height": "35%"
+        },
+        {
+          "period": "2026-12-01",
+          "value": "640.5",
+          "height": "58%"
+        }
+      ],
+      "summary": "Cost: total 2130.75 \u00b7 peak 1100.25 over 3 period(s)",
+      "chooserProbe": {
+        "rows": 1,
+        "reachable": 0,
+        "inLayoutDialog": true
+      },
+      "id": "06",
+      "name": "The Activity Usage Profile draws one labelled bar per stored period and keeps its Units/Cost choice across a reload",
+      "status": "pass",
+      "at": "2026-12-25T02:09:01.803Z"
+    },
+    {
+      "columns": [
+        "2026-10-01",
+        "2026-11-01",
+        "2026-12-01",
+        "2027-01-01"
+      ],
+      "totals": [
+        {
+          "field": "budgeted_cost",
+          "grandTotal": "2150.75"
+        },
+        {
+          "field": "budgeted_units",
+          "grandTotal": "23"
+        }
+      ],
+      "apiPeriods": 7,
+      "id": "07",
+      "name": "Refresh reads a newly stored period without writing anything else",
+      "status": "pass",
+      "at": "2026-12-25T02:09:03.016Z"
+    },
+    {
+      "scopeEmpty": "No stored assignment period belongs to the selected activities.",
+      "id": "08",
+      "name": "Selecting an activity with no stored period yields an explicit scope-empty state",
+      "status": "pass",
+      "at": "2026-12-25T02:09:03.688Z"
+    },
+    {
+      "dir": "rtl",
+      "heading": "\u0646\u06cc\u0645\u200c\u0631\u062e \u0645\u0635\u0631\u0641 \u0641\u0639\u0627\u0644\u06cc\u062a",
+      "box": {
+        "x": 40,
+        "y": 510.6875,
+        "width": 1192,
+        "height": 149.3125,
+        "scrollWidth": 1192,
+        "clientWidth": 1192
+      },
+      "id": "09",
+      "name": "Persian RTL at 1280x720 renders the profile from the same stored facts",
+      "status": "pass",
+      "at": "2026-12-25T02:09:06.065Z"
+    },
+    {
+      "viewport": "1920x1080",
+      "columns": 4,
+      "id": "10",
+      "name": "English at 1920x1080 renders the profile and spreadsheet without overflow",
+      "status": "pass",
+      "at": "2026-12-25T02:09:08.551Z"
+    },
+    {
+      "interactionWrites": 0,
+      "finalStoredPeriods": 7,
+      "id": "11",
+      "name": "Using both usage views issued no schedule, activity or relationship write",
+      "status": "pass",
+      "at": "2026-12-25T02:09:08.555Z"
+    }
+  ],
+  "screenshots": [
+    "01-usage-disabled-empty-project.png",
+    "02-usage-enabled-after-read.png",
+    "03-spreadsheet-default-fields.png",
+    "04-spreadsheet-fields-dialog.png",
+    "04b-spreadsheet-fields-restored.png",
+    "05-spreadsheet-selected-scope.png",
+    "06-profile-units.png",
+    "06b-profile-cost.png",
+    "07-spreadsheet-refreshed.png",
+    "08-spreadsheet-scope-empty.png",
+    "09-profile-fa-rtl-1280x720.png",
+    "10-profile-en-1920x1080.png",
+    "10b-spreadsheet-en-1920x1080.png"
+  ],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": [],
+  "interactionWrites": [],
+  "finalApiPeriods": [
+    {
+      "assignment_id": "AS-USE-A130-1",
+      "activity_id": "A130",
+      "resource_id": "RPS-CIVIL-CREW",
+      "period_start": "2026-10-01",
+      "units": "5",
+      "cost": "500",
+      "remaining_units": null,
+      "remaining_cost": null,
+      "origin": "IMPORTED"
+    },
+    {
+      "assignment_id": "AS-USE-A130-2",
+      "activity_id": "A130",
+      "resource_id": "RPS-CIVIL-CREW",
+      "period_start": "2026-10-01",
+      "units": "2",
+      "cost": "200.25",
+      "remaining_units": null,
+      "remaining_cost": null,
+      "origin": "IMPORTED"
+    },
+    {
+      "assignment_id": "AS-USE-A160",
+      "activity_id": "A160",
+      "resource_id": "RPS-CIVIL-CREW",
+      "period_start": "2026-10-01",
+      "units": "4",
+      "cost": "400",
+      "remaining_units": null,
+      "remaining_cost": null,
+      "origin": "IMPORTED"
+    },
+    {
+      "assignment_id": "AS-USE-A130-1",
+      "activity_id": "A130",
+      "resource_id": "RPS-CIVIL-CREW",
+      "period_start": "2026-11-01",
+      "units": "3",
+      "cost": "300",
+      "remaining_units": null,
+      "remaining_cost": null,
+      "origin": "IMPORTED"
+    },
+    {
+      "assignment_id": "AS-USE-A170",
+      "activity_id": "A170",
+      "resource_id": "RPS-CIVIL-CREW",
+      "period_start": "2026-11-01",
+      "units": "1",
+      "cost": "90",
+      "remaining_units": null,
+      "remaining_cost": null,
+      "origin": "IMPORTED"
+    },
+    {
+      "assignment_id": "AS-USE-A160",
+      "activity_id": "A160",
+      "resource_id": "RPS-CIVIL-CREW",
+      "period_start": "2026-12-01",
+      "units": "6",
+      "cost": "640.50",
+      "remaining_units": null,
+      "remaining_cost": null,
+      "origin": "IMPORTED"
+    },
+    {
+      "assignment_id": "AS-USE-A170",
+      "activity_id": "A170",
+      "resource_id": "RPS-CIVIL-CREW",
+      "period_start": "2027-01-01",
+      "units": "2",
+      "cost": "20",
+      "remaining_units": null,
+      "remaining_cost": null,
+      "origin": "IMPORTED"
+    }
+  ],
+  "finishedAt": "2026-12-25T02:09:08.660Z",
+  "status": "passed",
+  "passed": 11,
+  "failed": 0
+}
