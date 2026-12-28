@@ -29,9 +29,24 @@ PACKAGE_GLOBS = (".qoder-plugin/plugin.json", ".mcp.json", *[f"{d}/**/*" for d i
 # measures; shipping the repository tree would carry source the plugin never reads.
 PACKAGE_LIMIT_BYTES = 20 * 1024 * 1024
 
+from construction_pm.oauth_authorization import (
+    ACCESS_TOKEN_PREFIX,
+    CLIENT_SECRET_PREFIX,
+    CODE_PREFIX,
+    REFRESH_TOKEN_PREFIX,
+)
+
+# Every CUBI credential is recognisable by its prefix alone - that is what makes
+# ``_bearer`` in the transport refuse a session cookie as a bearer - so the package check reads
+# the prefixes from the module that issues them. They used to be written out by hand as
+# ``cp_``/``car_``, which are not CUBI shapes at all (``cp_session`` is a cookie *name*), so this
+# suite had been grepping for strings no credential has while the real ones would have shipped
+# unnoticed.
 _SECRET_SHAPES = (
-    re.compile(r"\bcp_[A-Za-z0-9_-]{8,}"),  # a CUBI OAuth access token
-    re.compile(r"\bcar_[A-Za-z0-9_-]{8,}"),  # a CUBI OAuth authorization code
+    *(
+        re.compile(rf"\b{re.escape(prefix)}[A-Za-z0-9_-]{{8,}}")
+        for prefix in (CODE_PREFIX, ACCESS_TOKEN_PREFIX, REFRESH_TOKEN_PREFIX, CLIENT_SECRET_PREFIX)
+    ),
     re.compile(r"\bBearer\s+[A-Za-z0-9._~+/-]{8,}"),
     re.compile(r"\b(pat|ghp|gho|xox[bap])_[A-Za-z0-9_-]{8,}"),
     re.compile(r"\bsk-[A-Za-z0-9_-]{8,}"),
