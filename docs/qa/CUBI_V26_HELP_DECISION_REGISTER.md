@@ -3550,14 +3550,15 @@ runner, green here for the wrong reason.
 20000 ms, so nothing was holding the profile` (:138) - so a host where the hold never forms goes
 red out loud instead of passing silently. `t.after` kills the child and removes the marker before
 the profile is disposed. Measured after the change: 14 tests / 14 pass / 0 fail in 7,311.9 ms, the
-repaired leg itself 561.7 ms. Non-vacuity: `control-teardown-mutation.py` copies the shipped file
-to scratch and plants a holder that writes the marker but opens a file *beside* the profile, so the
-wait is satisfied and nothing holds the tree - mutant exit 1 (14 tests, 10 pass, 4 fail) with that
-leg red on its own words (`a held profile must not be counted as reclaimed on Windows`, `actual:
-'already_absent'`) and the clean copy green on the same leg. Disclosed rather than hidden: two
-static legs are red in *both* scratch copies because they resolve `vercel-preview-workspace.mjs`
-and the report contract relative to the test file, so only the holder leg's verdict is comparable
-between a scratch copy and the checkout.
+repaired leg itself 561.7 ms, and the same file re-run over the final tree scored 14 tests / 14
+pass / 0 fail in 11,983.1 ms - this host's spread, not the leg's. Non-vacuity:
+`control-teardown-mutation.py` copies the shipped file to scratch and plants a holder that writes
+the marker but opens a file *beside* the profile, so the wait is satisfied and nothing holds the
+tree - mutant exit 1 (14 tests, 10 pass, 4 fail) with that leg red on its own words (`a held
+profile must not be counted as reclaimed on Windows`, `actual: 'already_absent'`) and the clean
+copy green on the same leg. Disclosed rather than hidden: two static legs are red in *both* scratch
+copies because they resolve `vercel-preview-workspace.mjs` and the report contract relative to the
+test file, so only the holder leg's verdict is comparable between a scratch copy and the checkout.
 
 **The second condition: a declared dependency this checkout does not resolve.**
 `apps/web/e2e/witness-scan.mjs` imported `typescript` at module scope while neither the repository
@@ -3567,13 +3568,13 @@ that need no parser were reported inside one red file. The module now resolves t
 `TYPESCRIPT_UNAVAILABLE` (:36), its reason and `typescriptAvailable()`;
 `witness-control.test.mjs:42` binds that reason to `{ skip: ... }` on exactly the five legs that
 walk the driver's AST (:128, :160, :174, :184, :192). Measured: 18 tests / 13 pass / 0 fail / 5
-skipped in 1,567.7 ms, with the runner printing the reason 5 times (`# typescript-unavailable:
-apps/web declares "typescript": "^5.0.0" and this checkout resolves no node_modules, so
-e2e/witness-scan.mjs has no parser to walk the driver with...`), and a direct call to
-`scanScenarioBodies` or `resolveIdentifierKeys` throwing `code=typescript-unavailable` while
-`typescriptAvailable()` is `false`. A skip is a named condition with a subject; the 13 legs that
-need no parser still have to run, and all 18 run on CI, because that runner installs the
-dependency.
+skipped in 1,567.7 ms, and over the final tree the same split (13 pass / 0 fail / 5 skipped) in
+947.9 ms, the runner printing the reason 5 times (`# typescript-unavailable: apps/web declares
+"typescript": "^5.0.0" and this checkout resolves no node_modules, so e2e/witness-scan.mjs has no
+parser to walk the driver with...`), and a direct call to `scanScenarioBodies` or
+`resolveIdentifierKeys` throwing `code=typescript-unavailable` while `typescriptAvailable()` is
+`false`. A skip is a named condition with a subject; the 13 legs that need no parser still have to
+run, and all 18 run on CI, because that runner installs the dependency.
 
 **What repairing the booking turned up, and the gate's fifth claim.** Checking the separator style
 found D-738's `**Landing.**` paragraph glued to the last wrapped line of the paragraph above it: a
@@ -3588,7 +3589,7 @@ first real lead-in. Against main as it stands the claim bites on the shipped fil
 paragraphs, 1 glued`, `GLUED line 3485: **Landing.** Squash-merged into`, `5 claims, 1 refusing`,
 exit 1. On the branch, after the repair and this row: `--check --base=f8b044d77` -> `68
 row headings, 68 distinct, max D-739, 0 duplicated, 0 malformed, 99 lead-in
-paragraphs, 0 glued, dividers at 3640 / base f8b044d77: 67 headings, 0 lost here / 5
+paragraphs, 0 glued, dividers at 3641 / base f8b044d77: 67 headings, 0 lost here / 5
 claims, 0 refusing`, exit 0, and `--control` -> 5 plants, 0 not biting, the unmutated copy refusing
 0 ways, exit 0. The repair alone moved the file from 3,527 to 3,528 CRLF lines and the divider from
 3,516 to 3,517.
@@ -3628,13 +3629,13 @@ and the legs that do not need it keep running. This row edits no workflow, insta
 adds no `.npmrc`, does not touch `core.autocrlf` or `.gitattributes`, and rewrites no other line's
 instrument - the five `.mjs` files it edits are this line's own harness and gate, and the register
 edit is one blank line plus this row. Gates over the branch: the line-regime fence `1045 files, 0
-findings ... 3 claims, 0 refusing`, exit 0, 1 finding suppressed by the named exception (3 m 39.8 s
-at the base, 1 m 56.6 s over the branch), `py -I -m pytest tests/test_register_decision_numbers.py
-tests/test_line_regime_needles_v26.py -q` -> `20 passed in 139.04 s` at `f8b044d77` and `20
-passed`, exit 0, over the branch (181.68 s with the widened claim), and the register gate above -
-and the gate runs again once this row exists, because its own output is the row's subject: the file
-then stands at 3,651 CRLF lines with 0 bare LF, row D-739 spanning 3516..3639, the
-divider at 3640 with its blank kept above, widest body line 99, 68
+findings ... 3 claims, 0 refusing`, exit 0 with 1 finding suppressed by the named exception (3 m
+39.8 s at the base, exit 0 again on the final tree), `py -I -m pytest
+tests/test_register_decision_numbers.py tests/test_line_regime_needles_v26.py -q` -> `20 passed in
+139.04 s` at `f8b044d77` and `20 passed in 172.25 s` over this head, exit 0, and the register gate
+above - and the gate runs again once this row exists, because its own output is the row's subject:
+the file then stands at 3,652 CRLF lines with 0 bare LF, row D-739 spanning 3516..3640,
+the divider at 3641 with its blank kept above, widest body line 99, 68
 headings / 68 distinct / max D-739, 99 lead-in paragraphs and 0 glued.
 
 ---
