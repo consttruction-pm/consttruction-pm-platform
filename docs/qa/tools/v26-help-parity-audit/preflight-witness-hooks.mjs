@@ -109,6 +109,16 @@ const quotedSelectors = [...text.matchAll(/querySelector(?:All)?\(\s*'([^']+)'|q
   (m) => m[1] ?? m[2]
 );
 const valueTokenExists = (v) => corpus.includes(`"${v}"`) || corpus.includes(`'${v}'`);
+// The same two shapes exist on the Python side, and one harness family depends on them: the persona login
+// page is served markup, not a TypeScript component. `preview/server.py:988-993` emits
+// `<button type="submit" name="role" value="{role}">` from a f-string, so no literal `value="admin"` exists
+// in apps/web/src, and the pre-flight called a working login leg stale. Mirror the interpolated-attribute
+// rule over the Python corpus: the attribute has to be emitted interpolated there AND the value token has to
+// exist as a quoted literal there, so a renamed role still reads stale rather than matching prose.
+// Built by concatenation, not a template literal: `${` inside a template is an interpolation, which is the
+// exact defect PWRC-21 landed a guard against (D-734) and this rule would have repeated.
+const pyInterpolated = (n) => serverCorpus.includes(n + '="{') || serverCorpus.includes(n + "='${");
+const pyValueTokenExists = (v) => serverCorpus.includes(`"${v}"`) || serverCorpus.includes(`'${v}'`);
 // A source paints a hook in two shapes: a literal attribute inside markup, or a dataset assignment -
 // `body.dataset.applyActualsHost = ""` renders as `[data-apply-actuals-host]`, and no literal of that name exists
 // anywhere in the tree. Measured on the CB-41 head: 190 attributes are painted only through `.dataset.`, so a name
@@ -127,6 +137,8 @@ const classifyPair = (pair) => {
   const name = pair.slice(0, cut);
   const value = pair.slice(cut + 2, -1);
   if (name.startsWith("data-") && corpus.includes(`${name}="\${`) && valueTokenExists(value)) return null;
+  if (serverCorpus.includes(pair)) return null;
+  if (pyInterpolated(name) && pyValueTokenExists(value)) return null;
   // Inside an OR selector ("[a], [b]") one branch that resolves is enough to keep the step alive; the
   // never-matching siblings are dead fallbacks worth reporting, but they cannot fail a scenario.
   const covered = quotedSelectors.some((sel) => {
@@ -156,8 +168,14 @@ if (process.env.HOOK_CONTROL === "1") {
   const fake = sample ? `${sample}-not-a-hook` : "data-not-a-hook";
   const verdict = Boolean(sample) && datasetPainted.has(sample) && !nameResolved(fake);
   console.log(`control: ${sample} in set=${datasetPainted.has(sample)} | fabricated ${fake} resolves=${nameResolved(fake) ? "YES - TOO LOOSE" : "no"}`);
-  console.log(verdict ? "HOOK-CONTROL ok" : "HOOK-CONTROL RED");
-  process.exit(verdict ? 0 : 1);
+  // The Python-served markup rule has the same shape and needs the same proof: the persona value the
+  // harness asserts has to resolve, and a role the server never issues must not.
+  const pyHeld = classifyPair('value="admin"') === null;
+  const pyRefused = classifyPair('value="admin-not-a-role"');
+  console.log(`control: value="admin" resolves=${pyHeld ? "yes" : "NO - TOO TIGHT"} | fabricated value="admin-not-a-role" resolves=${pyRefused === "stale" ? "NO (correct)" : "YES - TOO LOOSE"}`);
+  const ok = verdict && pyHeld && pyRefused === "stale";
+  console.log(ok ? "HOOK-CONTROL ok" : "HOOK-CONTROL RED");
+  process.exit(ok ? 0 : 1);
 }
 report("attr names", attrNames, attrNames.filter((n) => !nameResolved(n)));
 const pairClasses = attrValues.map((p) => [p, classifyPair(p)]);

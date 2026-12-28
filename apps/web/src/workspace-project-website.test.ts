@@ -15,6 +15,7 @@ import {
   type WebsiteReportOption,
   type WebsiteReports,
   type WebsiteScheme,
+  type WebsiteSchemeElementOption,
   type WebsiteSummary,
 } from "./project-website-api.js";
 import {
@@ -35,6 +36,25 @@ const TOPICS = [
 ];
 const FONTS = ["sans", "serif", "monospace"];
 const LIMITS = { name_max: 120, description_max: 500, scheme_name_max: 60, splash_text_max: 200, directory_max: 64 };
+/** The dialog's two tabs, in Help's printed order (printed p.186 of 187, ``pages.txt:37557-37559``). */
+const SCHEME_TABS = [
+  { value: "splash", label: "Splash" },
+  { value: "main", label: "Main Form" },
+];
+const ELEMENT_FIELDS = ["color", "format_color", "x", "y", "font", "size", "bold", "italic"] as const;
+/** ``GET /p6/project-websites`` answers the element inventory because its renderer is what paints the page
+ * (PUB-001d): an item the publisher cannot show is never offered, so the panel must not invent one either.
+ * ``tests/test_pub001d_scheme_elements.py`` pins this same list against the server's own catalogue. */
+const SCHEME_ELEMENTS: WebsiteSchemeElementOption[] = [
+  { value: "site-name", tab: "splash", label: "Web Site Name", fields: [...ELEMENT_FIELDS], selectors: ["header.splash h1"] },
+  { value: "splash-text", tab: "splash", label: "Splash Text", fields: [...ELEMENT_FIELDS], selectors: ["header.splash p.splash-text"] },
+  { value: "description", tab: "splash", label: "Web Site Description", fields: [...ELEMENT_FIELDS], selectors: ["header.splash p.description"] },
+  { value: "navigation", tab: "main", label: "Navigation", fields: [...ELEMENT_FIELDS], selectors: ["nav.panes", "nav.panes a"] },
+  { value: "page-heading", tab: "main", label: "Page Heading", fields: [...ELEMENT_FIELDS], selectors: ["main h2"] },
+  { value: "table-heading", tab: "main", label: "Table Heading", fields: [...ELEMENT_FIELDS], selectors: ["main th"] },
+  { value: "body-text", tab: "main", label: "Body Text", fields: [...ELEMENT_FIELDS], selectors: ["main td"] },
+];
+const ELEMENT_LIMITS = { size_min: 6, size_max: 96, x_min: -200, x_max: 1200, y_min: -200, y_max: 800 };
 /** ``GET /p6/project-websites/graphics``: what the publisher can offer this caller, Help printed p.3 of 5. */
 const GRAPHICS_READ: WebsiteGraphics = {
   contract_version: CONTRACT,
@@ -127,11 +147,18 @@ function site(overrides: Partial<WebsiteSummary> = {}): WebsiteSummary {
 }
 
 function fixtureServer(
-  options: { conflict?: boolean; existing?: WebsiteSummary[]; noGraphics?: boolean; noReports?: boolean } = {},
+  options: {
+    conflict?: boolean;
+    existing?: WebsiteSummary[];
+    noGraphics?: boolean;
+    noReports?: boolean;
+    noElements?: boolean;
+    storedElements?: WebsiteScheme["elements"];
+  } = {},
 ) {
   const calls: Call[] = [];
   let sites: WebsiteSummary[] = options.existing ? [...options.existing] : [];
-  let schemes: WebsiteScheme[] = [{ ...DEFAULT_SCHEME }];
+  let schemes: WebsiteScheme[] = [{ ...DEFAULT_SCHEME, elements: options.storedElements ?? {} }];
   const error = (code: string): ApiResult<never> => ({
     ok: false,
     error: {
@@ -156,13 +183,25 @@ function fixtureServer(
           limits: LIMITS,
           graphics: options.noGraphics ? undefined : GRAPHICS_READ,
           reports: options.noReports ? undefined : REPORTS_READ,
+          // PUB-001d: the Display Properties inventory rides the listing so the dialog opens without a
+          // second round trip. Absent stands for a deployment predating migration step 74.
+          scheme_tabs: options.noElements ? undefined : SCHEME_TABS,
+          scheme_elements: options.noElements ? undefined : SCHEME_ELEMENTS,
+          element_limits: options.noElements ? undefined : ELEMENT_LIMITS,
         },
       };
     },
     post: async (path: string, body: unknown): Promise<ApiResult<unknown>> => {
       calls.push({ body, method: "POST", path });
       if (path === `${BASE}/schemes`) {
-        const input = body as Record<string, string>;
+        const input = body as {
+          accent_color: string;
+          background_color: string;
+          elements?: WebsiteScheme["elements"];
+          font_family: string;
+          name: string;
+          splash_text: string;
+        };
         const existing = schemes.find((row) => row.name.toLowerCase() === input.name.toLowerCase());
         const created = !existing;
         const saved: WebsiteScheme = {
@@ -173,6 +212,9 @@ function fixtureServer(
           accent_color: input.accent_color,
           background_color: input.background_color,
           font_family: input.font_family,
+          // The real route replaces the whole element map, which is why the panel carries every stored
+          // element it never showed rather than only the one on screen.
+          elements: input.elements ?? {},
           is_default: existing?.is_default ?? false,
           revision: (existing?.revision ?? 0) + 1,
         };
@@ -422,6 +464,8 @@ async function openWindow(
     locale?: string;
     noGraphics?: boolean;
     noReports?: boolean;
+    noElements?: boolean;
+    storedElements?: WebsiteScheme["elements"];
   } = {},
 ) {
   const server = fixtureServer({
@@ -429,6 +473,8 @@ async function openWindow(
     existing: options.existing,
     noGraphics: options.noGraphics,
     noReports: options.noReports,
+    noElements: options.noElements,
+    storedElements: options.storedElements,
   });
   const mounted = mountHost();
   const opened: string[] = [];
@@ -558,6 +604,9 @@ test("Save Scheme posts the editor draft; same name replaces, new name creates",
     accent_color: "#004466",
     background_color: "#ffffff",
     font_family: "serif",
+    // Nothing was typed in the element half, and an untouched half sends an empty map rather than eight
+    // blank lines: a blank line means "inherit", which is not the same claim as "no element was set".
+    elements: {},
   });
   assert.match(view.html(), /data-pw-scheme-row="ocean"/);
   assert.deepEqual(view.schemes().map((row) => row.scheme_id), ["default", "ocean"]);
@@ -763,20 +812,23 @@ test("editing a published site restores the assignment its own row carries", asy
 });
 
 test("the divergence note stops claiming a gap the product now closes, in both locales", async () => {
-  // PUB-001b closed the Graphics gap and PUB-001c closed the Reports one, so the note may keep neither
-  // promise; the per-element scheme customizer (Help "Customize a Project Website", printed p. 4 of 5)
-  // is the gap that is still real, and the note must still name it.
+  // PUB-001b closed the Graphics gap, PUB-001c closed the Reports one and PUB-001d built the per-element
+  // dialog, so the note may keep none of those three promises. What stays true, and what it must still say,
+  // is that a Location offsets the item's own box rather than dropping a graphic onto a canvas.
   const view = await openWindow();
   const html = view.html();
   assert.doesNotMatch(html, /Graphics and Reports/);
   assert.doesNotMatch(html, /Reports tab and per-element scheme editing are not built/);
+  assert.doesNotMatch(html, /per-element scheme editing is not built/);
   assert.doesNotMatch(html, /زبانهٔ Reports راهنما/);
   assert.match(html, /Reports tab publishes the assigned reports/);
-  assert.match(html, /per-element scheme editing is not built/);
+  assert.match(html, /edits a scheme element by element/);
+  assert.match(html, /rather than dropping a graphic onto a canvas/);
   const fa = await openWindow({ locale: "fa-IR" });
   assert.match(fa.html(), /نمودارها/);
   assert.match(fa.html(), /گزارش‌های انتخاب‌شده/);
-  assert.match(fa.html(), /ویرایش عنصربه‌عنصرِ طرح در این نسخه ساخته نشده است/);
+  assert.doesNotMatch(fa.html(), /ویرایش عنصربه‌عنصرِ طرح در این نسخه ساخته نشده است/);
+  assert.match(fa.html(), /بخش Display Properties هر عنصر طرح را جدا ویرایش می‌کند/);
 });
 
 
@@ -871,4 +923,200 @@ test("editing a published site restores the report assignment its own row carrie
   assert.ok(patch, "PATCH was made");
   assert.deepEqual(bodyOf(patch).report_ids, ["rep-resource"]);
   assert.equal(bodyOf(patch).include_reports, true);
+});
+
+// ------------------------------------------------------------------- Display Properties (PUB-001d)
+
+test("the dialog paints Help's Item field and eight lines from the publisher's own inventory", async () => {
+  // Item, Color, Location, Font, Size, Color, B, I is the printed order of the Splash tab
+  // (pages.txt:36582-36589) and of the Main Form tab (pages.txt:33041-33049). The panel may reorder nothing
+  // and invent nothing: the seven items are the ones the renderer can actually paint.
+  const view = await openWindow();
+  const html = view.html();
+  assert.match(
+    html,
+    /<fieldset data-pw-elements data-state="ready" data-pw-selected-element="site-name">\s*<legend>Display Properties<\/legend>/,
+  );
+  const order = ["item", "color", "location", "font", "size", "format_color", "bold", "italic"];
+  const marks = order.map((line) => html.indexOf(`data-pw-element-line="${line}"`));
+  assert.deepEqual(marks.filter((at) => at < 0), [], "every Help line is painted");
+  assert.deepEqual([...marks].sort((a, b) => a - b), marks, "the lines appear in Help's order");
+  assert.deepEqual(
+    [...html.matchAll(/data-pw-sample-item="([\w-]+)"/g)].map((match) => match[1]),
+    ["site-name", "splash-text", "description"],
+    "the sample area holds the items of the selected item's tab",
+  );
+  assert.match(html, /<optgroup label="Splash"><option value="site-name" selected>/);
+  assert.match(html, /<optgroup label="Main Form">/);
+  const offered = [
+    "site-name",
+    "splash-text",
+    "description",
+    "navigation",
+    "page-heading",
+    "table-heading",
+    "body-text",
+  ];
+  assert.deepEqual(
+    [...html.matchAll(/<option value="([\w:-]+)"/g)]
+      .map((match) => match[1])
+      .filter((value) => offered.includes(value)),
+    offered,
+    "the Item select keeps the read's order, splash tab first",
+  );
+  assert.match(html, /data-pw-element-limits>[^<]*Size 6–96[^<]*-200–1200 \/ -200–800/);
+  assert.match(html, /data-pw-element-rule>[^<]*Help prints the two Color lines in this order/);
+});
+
+test("choosing an Item moves the eight lines and the sample area to that item's tab", async () => {
+  const view = await openWindow();
+  await view.type({ dataset: { pwElementItem: "page-heading" }, value: "page-heading" });
+  const html = view.html();
+  assert.match(html, /data-pw-selected-element="page-heading"/);
+  assert.match(html, /data-pw-sample data-tab="main"/);
+  assert.deepEqual(
+    [...html.matchAll(/data-pw-sample-item="([\w-]+)"/g)].map((match) => match[1]),
+    ["navigation", "page-heading", "table-heading", "body-text"],
+  );
+  assert.doesNotMatch(html, /data-pw-sample-item="site-name"/);
+  // The lines are blank because the item was never customized, which is the dialog's inherit state.
+  assert.match(html, /data-pw-element-field="color" value=""/);
+  assert.match(html, /data-pw-element-field="size" value=""/);
+  // Font is the one line a select paints, and a select with no blank option answers its first family: an
+  // untouched item would show "sans" for a scheme that never chose a font, and the operator would save that.
+  assert.match(html, /data-pw-element-field="font"><option value="" selected>/);
+  assert.doesNotMatch(html, /data-pw-element-field="font"><option value="sans" selected>/);
+});
+
+test("clicking the sample area selects the item, Help's second way to choose it", async () => {
+  const view = await openWindow();
+  await view.tap({ dataset: { pwSampleItem: "table-heading" } });
+  assert.match(view.html(), /data-pw-selected-element="table-heading"/);
+  // An item the publisher never offered cannot be selected through the sample either.
+  await view.tap({ dataset: { pwSampleItem: "logo" } });
+  assert.match(view.html(), /data-pw-selected-element="table-heading"/);
+});
+
+test("typing one line sends that element alone, blanks as inherit and flags as booleans", async () => {
+  const view = await openWindow();
+  await view.type({ dataset: { pwElementItem: "page-heading" }, value: "page-heading" });
+  await view.type({ dataset: { pwElementField: "color" }, value: "#ffcc00" });
+  await view.type({ dataset: { pwElementField: "size" }, value: "30" });
+  await view.type({ dataset: { pwElementField: "bold" }, value: "", checked: true });
+  await view.tap({ dataset: { pwAction: "save-scheme" } });
+  const post = writes(view.calls).find((call) => call.method === "POST" && call.path === `${BASE}/schemes`);
+  assert.ok(post, "scheme POST was made");
+  assert.deepEqual(bodyOf(post).elements, {
+    "page-heading": {
+      color: "#ffcc00",
+      format_color: null,
+      x: null,
+      y: null,
+      font: null,
+      size: 30,
+      bold: true,
+      // The flag nobody toggled stays unset: a scheme that never said bold is not one that said not-bold.
+      italic: null,
+    },
+  });
+});
+
+test("the scheme keeps the elements the panel never showed", async () => {
+  // The route replaces the whole map, so an untouched-but-stored item has to ride out again or editing the
+  // heading would silently wipe a splash the operator came to look at.
+  const view = await openWindow({
+    storedElements: {
+      "site-name": { color: "#123456", format_color: null, x: 8, y: -2, font: null, size: null, bold: null, italic: null },
+      "body-text": { color: null, format_color: null, x: null, y: null, font: "serif", size: 12, bold: false, italic: true },
+    },
+  });
+  await view.type({ dataset: { pwElementItem: "page-heading" }, value: "page-heading" });
+  await view.type({ dataset: { pwElementField: "color" }, value: "#aa0000" });
+  await view.tap({ dataset: { pwAction: "save-scheme" } });
+  const post = writes(view.calls).filter((call) => call.path === `${BASE}/schemes`).pop();
+  assert.ok(post, "scheme POST was made");
+  const sent = bodyOf(post).elements as Record<string, Record<string, unknown>>;
+  assert.deepEqual(Object.keys(sent).sort(), ["body-text", "page-heading", "site-name"]);
+  assert.deepEqual(sent["site-name"], {
+    color: "#123456",
+    format_color: null,
+    x: 8,
+    y: -2,
+    font: null,
+    size: null,
+    bold: null,
+    italic: null,
+  });
+  assert.equal(sent["body-text"]?.size, 12);
+});
+
+test("loading a stored scheme shows what the server kept, line for line", async () => {
+  const view = await openWindow({
+    storedElements: {
+      "page-heading": { color: null, format_color: "#ffcc00", x: null, y: null, font: "monospace", size: 30, bold: true, italic: false },
+    },
+  });
+  await view.type({ dataset: { pwElementItem: "page-heading" }, value: "page-heading" });
+  const html = view.html();
+  assert.match(html, /data-pw-element-field="format_color" value="#ffcc00"/);
+  assert.match(html, /data-pw-element-field="size" value="30"/);
+  assert.match(html, /data-pw-element-field="bold"[^>]*checked/);
+  assert.match(html, /<option value="monospace" selected>/);
+  // A stored family takes the line over: the blank answer is gone, so nothing can be read as "unset" here.
+  assert.doesNotMatch(html, /data-pw-element-field="font"><option value="" selected>/);
+});
+
+test("the sample area paints a usable line and ignores one the server would refuse", async () => {
+  const view = await openWindow();
+  await view.type({ dataset: { pwElementField: "format_color" }, value: "#ffcc00" });
+  await view.type({ dataset: { pwElementField: "size" }, value: "40" });
+  await view.type({ dataset: { pwElementField: "y" }, value: "-4" });
+  const painted = /data-pw-sample-item="site-name"[^>]*style="([^"]*)"/.exec(view.html())?.[1] ?? "";
+  // The same declarations, in the same order, that _scheme_element_rules writes into the page's style block:
+  // Help's first Color is the item's background and its second its text, so the preview cannot promise a
+  // change the published site never makes.
+  assert.equal(painted, "color:#ffcc00;position:relative;left:0px;top:-4px;font-size:40px");
+  await view.type({ dataset: { pwElementField: "color" }, value: "#102030" });
+  assert.match(
+    /data-pw-sample-item="site-name"[^>]*style="([^"]*)"/.exec(view.html())?.[1] ?? "",
+    /^background:#102030;/,
+  );
+  // Garbage contributes nothing rather than a state the server would refuse: no colour, no out-of-range size.
+  await view.type({ dataset: { pwElementField: "format_color" }, value: 'red";position:fixed' });
+  await view.type({ dataset: { pwElementField: "size" }, value: "9999" });
+  const sample = /data-pw-sample-item="site-name"[^>]*style="([^"]*)"/.exec(view.html())?.[1] ?? "";
+  assert.doesNotMatch(sample, /red/);
+  assert.doesNotMatch(sample, /fixed/);
+  assert.doesNotMatch(sample, /font-size:9999px/);
+  assert.match(sample, /background:#102030/);
+  assert.equal(
+    /data-pw-sample-item="splash-text"[^>]*style="([^"]*)"/.exec(view.html())?.[1],
+    "",
+    "an item nobody typed previews with no declarations of its own",
+  );
+});
+
+test("a publisher without the inventory is disclosed, not painted as dead controls", async () => {
+  const view = await openWindow({ noElements: true });
+  const html = view.html();
+  assert.match(html, /<fieldset data-pw-elements data-state="absent">/);
+  assert.match(html, /data-pw-elements-unavailable/);
+  assert.doesNotMatch(html, /data-pw-element-field=/);
+  assert.doesNotMatch(html, /data-pw-sample-item=/);
+});
+
+test("a profile without the box sees the element dialog disabled", async () => {
+  const view = await openWindow({ canPublish: false });
+  const html = view.html();
+  assert.match(html, /<select data-pw-element-item disabled>/);
+  assert.match(html, /data-pw-element-field="color" value="" disabled/);
+  assert.match(html, /disabled data-pw-sample-item="site-name"/);
+});
+
+test("the element dialog speaks Persian where the window does", async () => {
+  const view = await openWindow({ locale: "fa-IR" });
+  const html = view.html();
+  assert.match(html, /<legend>ویژگی‌های نمایش<\/legend>/);
+  assert.match(html, /ناحیهٔ نمونه — برای ویرایش روی یک عنصر کلیک کنید/);
+  assert.match(html, />عنصر\s*</);
 });

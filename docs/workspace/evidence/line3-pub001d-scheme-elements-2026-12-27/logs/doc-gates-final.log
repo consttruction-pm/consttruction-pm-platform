@@ -1,0 +1,8 @@
+=== doc gates + run claims + src citations, re-run after the handle handshake and the prose edits ===
+=== head 08a407b07 + working tree, host D:\Temp, 2026-12-27 ===
+.............................................                            [100%]
+45 passed in 358.08s (0:05:58)
+14 claims, 0 rows refusing
+evidence 25 non-CI rows, 0 relocate, 3 resolve as written, 0 cite a directory, 22 phrase-only against a baseline of 22, 0 unresolvable, 0 ambiguous
+broken cites 0
+GREEN: every anchored src citation resolves, and the unanchored class is exactly the pinned set

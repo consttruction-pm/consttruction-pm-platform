@@ -1,0 +1,8 @@
+=== five e2e suites in the shape apps/web/package.json test runs them (one node --test per file, && chained) ===
+=== head 08a407b07 + the witness-teardown handle handshake, host D:\Temp, 2026-12-27 ===
+harness-selectors | ℹ tests 71 ℹ pass 71 ℹ fail 0 
+witness-control | ℹ tests 18 ℹ pass 18 ℹ fail 0 
+witness-boot | ℹ tests 12 ℹ pass 12 ℹ fail 0 
+ram-instrument | ℹ tests 3 ℹ pass 3 ℹ fail 0 
+nav-flyout | ℹ tests 14 ℹ pass 14 ℹ fail 0 
+witness-teardown | ℹ tests 14 ℹ pass 14 ℹ fail 0 

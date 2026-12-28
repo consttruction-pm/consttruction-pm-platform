@@ -1,0 +1,22 @@
+✔ a profile another process is holding open is not reported as removed (1469.6796ms)
+✔ only the two documented families are reclaimable, and the refusal is not a formality (15.0069ms)
+✔ a profile is retired through a claim rename, read-only contents included, and never by path alone (13.3384ms)
+✔ a directory that cannot be claimed is left exactly where it was (7.6565ms)
+✔ staleness is the newest mtime anywhere inside, not the directory entry (6989.972ms)
+✔ a sweep that cannot rename a live profile leaves it alone (6299.2262ms)
+✔ CUBI_WITNESS_KEEP_TMP=1 keeps every profile for a debugging run (4.8996ms)
+✔ the sweep only ever names what it was authorised to name (20.7187ms)
+✔ stopping a browser means the whole tree, and a dead child is not an error (2795.0123ms)
+✔ vercel-preview-workspace retires its browser and its profile on every exit path (92.1301ms)
+✔ preview-e2e retires its runtime directory without changing what importers read (116.1104ms)
+✔ the teardown rules still fire on the leaks they exist to catch (568.327ms)
+✔ the module keeps its own promises: no side effects on import, and a direct run reports counts (94.9205ms)
+✔ clearReadOnlyTree reaches a read-only leaf that rmSync refuses (4.477ms)
+ℹ tests 14
+ℹ suites 0
+ℹ pass 14
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 19710.2174

@@ -18,7 +18,11 @@ import sqlite3
 from typing import Any, Sequence
 
 from .project_website import (
+    ELEMENT_FIELDS,
+    ELEMENT_TABS,
     P6_PROJECT_WEBSITE_CONTRACT,
+    SchemeElementStyle,
+    WEBSITE_SCHEME_ELEMENTS,
     ProjectWebsiteError,
     PublishedWebsite,
     WebsiteScheme,
@@ -60,6 +64,7 @@ SCHEME_COLUMNS: tuple[str, ...] = (
     "accent_color",
     "background_color",
     "font_family",
+    "elements_json",
     "is_default",
     "revision",
     "created_at",
@@ -103,6 +108,7 @@ _SCHEME_DDL = """CREATE TABLE IF NOT EXISTS p6_project_website_scheme (
     accent_color TEXT NOT NULL DEFAULT '#1f5f8b',
     background_color TEXT NOT NULL DEFAULT '#ffffff',
     font_family TEXT NOT NULL DEFAULT 'sans',
+    elements_json TEXT NOT NULL DEFAULT '{}',
     is_default INTEGER NOT NULL DEFAULT 0,
     revision INTEGER NOT NULL DEFAULT 1,
     created_at TEXT,
@@ -206,12 +212,42 @@ def _scheme_values(scheme: WebsiteScheme) -> tuple[Any, ...]:
         scheme.accent_color,
         scheme.background_color,
         scheme.font_family,
+        json.dumps(
+            {name: style.as_dict() for name, style in scheme.elements.items()},
+            ensure_ascii=False,
+            sort_keys=True,
+        ),
         1 if scheme.is_default else 0,
         scheme.revision,
         scheme.created_at,
         scheme.updated_at,
         P6_PROJECT_WEBSITE_CONTRACT,
     )
+
+
+def _scheme_elements_from_row(value: Any) -> dict[str, SchemeElementStyle]:
+    """The element map a stored row carries, empty for a row written before migration step 74.
+
+    A row whose JSON has gone unreadable is not a licence to invent styles: the scheme renders as though
+    nobody customized anything, which is what the row's own columns say.
+    """
+
+    if value in (None, ""):
+        return {}
+    try:
+        raw = json.loads(value) if isinstance(value, str) else value
+    except (TypeError, ValueError):
+        return {}
+    if not isinstance(raw, dict):
+        return {}
+    styles: dict[str, SchemeElementStyle] = {}
+    for name, entry in raw.items():
+        if name not in ELEMENT_TABS or not isinstance(entry, dict):
+            continue
+        fields = {key: entry.get(key) for key in ELEMENT_FIELDS}
+        if any(item is not None for item in fields.values()):
+            styles[name] = SchemeElementStyle(**fields)
+    return {name: styles[name] for name, _, _ in WEBSITE_SCHEME_ELEMENTS if name in styles}
 
 
 def _scheme_from_row(row: Sequence[Any]) -> WebsiteScheme:
@@ -224,6 +260,7 @@ def _scheme_from_row(row: Sequence[Any]) -> WebsiteScheme:
         accent_color=str(data["accent_color"]),
         background_color=str(data["background_color"]),
         font_family=str(data["font_family"]),
+        elements=_scheme_elements_from_row(data.get("elements_json")),
         is_default=str(data["is_default"]).strip().lower() in {"1", "true", "yes"},
         revision=int(data["revision"]),
         created_at=None if data["created_at"] in (None, "") else str(data["created_at"]),
