@@ -276,3 +276,16 @@ rdn_exit=0 | register 68 row headings, 68 distinct, max D-738, 0 duplicated, 0 m
 log state: 266 CRLF lines, 0 bare LF; the Z1 block is the last thing zfix.py settled
 G13 note: every exit above comes from the process named. If a tally here differs from the booked block, the booked block is stale and gets re-booked rather than patched quietly.
 === G13 done 2026-12-28T08:16:41+03:30 ===
+=== S9 the eleventh replay onto 1b8ba9c89 (#2883, the identity resources tab) and what it moved, 2026-12-28T08:28:23+03:30 ===
+tenth-line head 88475c97a on base f8b044d77 | eleventh head 6e5a282b8 on base 1b8ba9c89 | origin/main 1b8ba9c89 | 19 commit(s) replayed
+this branch moves 67 path(s) on the tenth base and 67 on the eleventh; symmetric difference none
+of the 67 paths in both, 0 carry a different blob after the replay: none - the replay moved no content of this branch
+main moved 9 path(s) between the two bases: ['apps/web/e2e/identity-resources-pool.mjs', 'apps/web/e2e/preview-e2e.mjs', 'apps/web/identity-source.test.mjs', 'apps/web/identity/assets/js/app.js', 'apps/web/identity/assets/js/i18n.js', 'apps/web/identity/assets/js/screens-core.js', 'apps/web/identity/assets/js/source.js', 'docs/design/CUBI_IDENTITY_DATA_BINDING_MAP_2026-12-23.md', 'tests/test_identity_environment_routing.py']
+0 of those are paths this branch also moves: none
+register: base 3527 -> 3527 lines (main +0), branch head 3871 lines; this unit's row now at line 3156
+matrix: base 822 -> 822 lines (main +0), branch head 823 lines; this unit's row now at line 141
+fence test: base 248 -> 248 lines (main +0), branch head 248 lines; this unit's row now at line 0
+tree of the eleventh head a227381d09e6 | `git merge-tree --write-tree origin/main 88475c97a` a227381d09e6 (none) | block PM's preview merge tree 52512cef86ba
+rebase conflicts: none - `git rebase origin/main` replayed 19 commits clean; the reflog subject reads rebase (finish): returning to refs/heads/line3/pub001d-scheme-elements
+S9 note: #2883 touched none of this branch's 67 paths, so the replay is a content no-op for this unit and the register, matrix, witness and pack blobs are the ones block G13 measured. The legs whose scope is the whole repository - the fence audit's file count, the citation coverage, the run claims, the heading census, the harness, the provenance tool - moved into block PM, which measured them on a preview merge of this branch into 1b8ba9c89 whose tree this line compares against rather than assumes.
+=== S9 done 2026-12-28T08:28:28+03:30 ===

@@ -3298,9 +3298,22 @@ coverage check 5 passed in 14.10 s, the decision-number pytest 8 passed in 10.71
 citation coverage and heading census line-for-line as block G11 had them. What moves after G12 is this sentence, the
 diffstat `zfix.py` settles and the line numbers `posfix.py` re-pins, and only the last of those three is something a
 gate reads: `grep` over the five doc-gate files and the two `mjs` tools for `files changed`, `insertions(+)`,
-`PR diff`, `diffstat` and a booked `+4,` matches nothing in any of them, because those instruments read row shape,
+`PR diff`, `diffstat`, `+4,` and `+5,` matches nothing in any of those seven files, because those instruments read
+row shape,
 quoted register text, `:NNNN` cites and claim lines rather than a diffstat sentence. A digit-only settle therefore
 carries block G12's exit forward, and a re-pinned cite is carried by the same check `posfix.py` runs it against.
+Main then took **#2883** (`1b8ba9c89`, the identity resources tab: 9 paths, one of them a new e2e pool file) while
+block G13 ran, so the branch went an eleventh time onto it as `6e5a282b8`. Block S9 measures that replay rather than
+describing it: 19 commits, no conflict, the same 67 paths on either side with an empty symmetric difference, 0 of the
+67 carrying a different blob, 0 of main's 9 paths inside this branch's set, and a `git merge-tree --write-tree
+origin/main` tree equal to the replayed head's own tree. Block S9v then names the one path that separates the tree
+block PM scored from the tree that lands: this pack's own log, which no leg above reads a figure out of apart from
+the census's line-regime check over the 67 paths, and the log has read 0 bare LF in every block since Z0. #2883
+moved neither this register (3,527 lines on both bases) nor the matrix nor `tests/test_line_regime_needles_v26.py`,
+so the positions every cite above was pinned against did not shift, and block G13 re-read the doc-reading legs on
+the committed text at head `2af7e0678` with nothing dirty in the worktree: `docgate_exit=0` on 45 passed in 320.55 s,
+the coverage check 5 passed in 27.72 s, the decision-number pytest 8 passed in 30.12 s, and the census, run claims,
+citation coverage and heading census again line-for-line as blocks G11 and G12 had them.
 `logs/gates-rebase7.log` holds the seventh head's batch and `logs/gates-rebase5.log` the
 sixth's, and either is quoted only where a figure is traced across heads rather than re-measured.
 `node --test apps/web/e2e/harness-selectors.test.mjs` 71 tests / 71 pass / 0 fail
@@ -3435,8 +3448,8 @@ this register are booked from blocks G11, D11, S8, S8b and R9b rather than from 
 block G10. **#2875** edits the body of `D-736`
 rather than a boundary, **#2850** files its row far above this one and **#2876** and **#2877** work below
 `D-736`, so what moved was the numbers a reader cites rather than the merge. The heading census on this head is
-68 `### D-` entries with 0 duplicates — `D-734` at `:3073`, this row at `:3156`, `D-736` at `:3500`, `D-737` at
-`:3625`, `D-738` at `:3742` — and that census is the instrument reading the file rather than a hand count:
+68 `### D-` entries with 0 duplicates — `D-734` at `:3073`, this row at `:3156`, `D-736` at `:3513`, `D-737` at
+`:3638`, `D-738` at `:3755` — and that census is the instrument reading the file rather than a hand count:
 `register-decision-numbers.mjs --check` answers 68 row headings, 68 distinct, max D-738, 0 duplicated,
 0 malformed, 4 claims and 0 refusing, and `--control` makes all four plants bite. Block M measured that on the
 eighth head, whose register blob block S6 proves byte-identical to the ninth's; block G11 reads this file again

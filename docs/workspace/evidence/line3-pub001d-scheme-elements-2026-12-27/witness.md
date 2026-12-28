@@ -249,8 +249,14 @@ is named, and every leg that reads this register, that matrix or that fence test
 text in block G11, with the census run again in a checkout pinned to the landing base in block D11, the fence
 re-audited in blocks S8 and S8b and the provenance control re-pinned in block R9b; block G10 ran the same legs on
 this head a quarter of an hour earlier and is kept as a green reading rather than a booking, because this pack's
-prose was still moving under it while it read, and block G12 ran the same legs again on the committed text at
-`head b11aa0048` with nothing dirty in the worktree and read the tallies booked here; no batch ran on `322631bf6`
+prose was still moving under it while it read, block G12 ran the same legs again on the committed text at
+`head b11aa0048` with nothing dirty in the worktree and read the tallies booked here, and block G13 read them a third
+time on the commit that carries G12's prose (`head 2af7e0678`, `docgate_exit=0` on 45 passed in 320.55 s, the
+coverage check 5 passed in 27.72 s and the decision-number pytest 8 passed in 30.12 s) with the same result; main
+took #2883 as `1b8ba9c89` while that leg ran and the branch went an eleventh time onto it as `6e5a282b8`, which
+block S9 measures at 19 replayed commits with 0 of the 67 paths carrying a different blob and 0 of main's 9 paths
+inside this branch's set, so the legs that read this branch's own blobs carry across the base change while the
+legs whose scope is the whole repository re-ran on the merged tree in block PM; no batch ran on `322631bf6`
 because #2876 landed before it
 started,
 `logs/gates-rebase3.log` holds the batch on `b2b8b11b6` and `logs/gates-rebase2.log` carries it on
@@ -297,7 +303,8 @@ the host; the census/boot/report-contract trio 45 passed in 6.75 s (block I, run
 `test_the_provenance_tool_verifies_the_committed_carry_file` (block I2, the same 1 failed and 23 passed re-timed at
 68.08 s in block G11), and that one failure is the base's rather than this unit's: the same
 `--verify` run in a checkout pinned to `f8b044d77` with none of this branch prints the identical (block R9b
-re-pins that control onto the base this branch lands onto on a checkout this pack proves to sit on `f8b044d77`
+re-pins that control onto the base the tenth replay landed onto, on a checkout this pack proves to sit on
+`f8b044d77`
 with nothing dirty in it — where block R8 had pinned `7634bb083`, main at the eighth rebase, and block R9 named a
 worktree this host does not have, leaving rc=128 greps and a missing-module node run in the log as a broken leg —
 proves the ancestry in the direction that matters, `merge-base --is-ancestor 5f859017d HEAD` answering rc=1 with
@@ -393,7 +400,9 @@ tenth, G10 and D10 a first settled-text batch that read this register while its 
 and is therefore kept as a green reading rather than a booking, and G11, D11, S8, S8b and R9b the batch, the census
 control on the landing base, the fence re-audit under three contracts and the provenance control on a proved
 checkout that this pack books - R9 staying in the log as the leg whose control worktree was not on this host -
-G12 the confirmation batch that re-ran the doc gates and every doc-reading tally on the committed head,
+G12 and G13 the confirmation batches that re-ran the doc gates and every doc-reading tally on the two
+committed heads, S9 the eleventh replay and its merge-tree identity, S9v the one path that separates the tree that
+lands from the preview merge, and PM the repo-wide legs re-run on that merged tree,
 with Z0/Z0b the
 diffstat and the tree-hash argument that the rebase moved no content and Z1 the diffstat this pack books once the
 prose settles; blocks G2 and G3 of `gates-rebase7.log` have no counterpart here because G11 is the settled-text
