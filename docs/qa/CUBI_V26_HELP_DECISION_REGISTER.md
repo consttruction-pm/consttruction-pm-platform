@@ -3683,6 +3683,104 @@ above, widest body line 99, 68 headings / 68 distinct / max D-739,
 100 lead-in paragraphs and 0 glued, and the only row heading still glued is at
 675 (1 of 68).
 
+### D-740 — HS-034: a row heading a booking glues is a shape the register gate could not see, and
+now refuses
+
+two claims, an exceptions list keyed by row number, and the shipped tool catching this line's own
+defect
+
+**Why this row exists.** #2884 booked row D-739 and its landing commit repaired one separator at a
+time, because the register gate had five claims and not one of them could see the defect: the fifth
+polices bold lead-in paragraphs, and a `### D-<n>` row heading is not a lead-in paragraph. Measured
+on main at `998a6efe1cca` the file carried 2 glued row headings, one of them this line's own (`###
+D-739`, line 3516, under D-738's last body line) and one of them line 3's (`### D-613`, line 675).
+Both #2884's landing proof and #2885's booking proof printed `0 glued` in their lead-in census and
+meant it: the census they ran was the lead-in census. A gate that scores what a row looks like and
+misses whether the row is separated from its neighbour leaves the separation to whoever remembers
+to look: #2748 shipped two glued headings on 2026-12-23 and #2760 repaired one of them, both before
+this gate was in the tree (#2876 landed `2026-12-27T23:03:29Z`), while #2884 shipped one on
+2026-12-28 with the gate running and printing a clean verdict, because the shape sat outside
+everything it measured.
+
+**What Help says (rule 3: named silence, then the inference).** Silent, measured over
+`docs/reference/help/engineering-v26/pages.txt` at `998a6efe1cca` - 43,089 lines, 0 CR in the blob
+and 43,089 CR in the checkout - which returns `decision log` 0, `decision register` 0, `blank line`
+0, `Markdown` 0, `pull request` 0, `line ending` 0. The word `register` appears on 4 lines, all of
+them Oracle trademark boilerplate, and `heading` on 9, all of them product column or dialog
+headings. Help governs what the admin screens do; it says nothing about how a repository file is
+laid out. The inference is therefore made from the register's own conventions rather than from
+Help: a row is a heading plus body paragraphs wrapped at 99 columns, separated by blank lines, with
+a blank line kept above the rules divider, and a heading glued under the same defect this register
+already refuses for a lead-in paragraph. Measured at `371ce8b8d2` that is the shape 67 of the 68
+row headings already have, the one exception being the sheltered foreign row, and it is the shape
+#2885's repair restored for this row.
+
+**What was added.** `register-decision-numbers.mjs` (+94/-7) gains two claims. `row-heading-blank`
+refuses every `### D-<n>` heading whose preceding line is not blank, and
+`row-heading-blank-exemption-live` refuses an exception entry that no longer shelters a real
+finding, so the carve-out cannot outlive its cause and quietly shelter the next one. The new list,
+`register-decision-numbers.exceptions` (+31/-0), is read relative to the tool's own directory and
+is keyed by row number rather than line number, because the register grows at the bottom and a line
+number would rot on the next landing; an unreadable list puts `row-heading-blank-exemption-live`
+into `not_re_measured` rather than letting a missing file read as all-clear, which is HS-032's safe
+direction. The verdict line now prints the census `N/M headings separated, K flush (S sheltered, T
+stale)` and one `sheltered:` line per live entry, so the exception is visible in every CI run
+instead of only in the list file. Three legs (+87/-1) take
+`tests/test_register_decision_numbers.py` from eight to eleven: the claim refuses a glued heading,
+the exception list shelters exactly the headings that are glued and no wider - comparing the
+printed census against a Python-side recount of the same file - and repairing a sheltered row turns
+the entry itself into a failure. The gate row in `docs/qa/tools/v26-help-parity-audit/README.md`
+(+2/-1) names both claims and the exceptions file, and the tool's table gains a row for the file
+itself. Two `--control` plants were added with them, one per claim, so the census cannot pass on a
+mutation that no longer bites.
+
+**The claim bites on the very defect this line shipped.** Run against main at `998a6efe1cca` -
+before #2885's repair - the tool added here prints `68 row headings, 68 distinct, max D-739, 0
+duplicated, 0 malformed, 99 lead-in paragraphs, 0 glued, 66/68 headings separated, 2 flush (1
+sheltered, 0 stale), dividers at 3641` and `FLUSH HEADING line 3516: ### D-739 — HS-033: a flat
+wait is not a con`, 7 claims, 1 refusing, exit 1. That is the same file #2884 landed and the same
+heading this line booked, refused by the instrument written here, while the foreign heading is
+named and sheltered rather than rewritten. Against the branch that follows #2885 the same census
+reads `67/68 headings separated, 1 flush (1 sheltered, 0 stale)`, `7 claims, 0 refusing`.
+
+**Cross-line discipline.** The one glued heading still on main belongs to line 3 and stays exactly
+as it stands. The exceptions file carries the attribution that makes the exception honest rather
+than convenient: 0 glued headings at `c303e6b3b` (#2641, which created row D-613 on 2026-12-21) and
+at its parent; 2 at `f578b6325` (#2748, merged `03:25:58Z` 2026-12-23), which put `D-613` under a
+909-character paragraph line and `D-705` under an 825-character one; `02d48e2e1` (#2760, merged
+`07:15:33Z` the same day) separated `D-705` and left `D-613` glued. Clearing the entry is one blank
+line (+1/-0) in line 3's own commit. This row changes no byte of D-613.
+
+**Proved on this branch.** register gate `register 68 row headings, 68 distinct, max D-739, 0
+duplicated, 0 malformed, 100 lead-in paragraphs, 0 glued, 67/68 headings separated, 1 flush (1
+sheltered, 0 stale), dividers at 3686 / base 371ce8b8d2: 68 headings, 0 lost here / 7 claims, 0
+refusing, gate exit 0`; `--control` `7 plants, 0 not biting; the unmutated copy refuses 0 ways,
+control exit 0`; fence `audited 1045 files, 0 findings, 3 claims, 0 refusing, fence exit 0`; `11
+passed in 14.01s, pytest exit 0` over `tests/test_register_decision_numbers.py`. The branch is cut
+from the commit that follows #2885 on purpose. Run against `998a6efe1cca` in this checkout the same
+file gives `7 failed, 4 passed in 18.37s`, and the seven failures are all scored on one refusal -
+the glued `### D-739` this claim exists for - while the four that pass are exactly the legs that
+plant their own defect and assert a non-zero exit, which is why they move with nothing in the file.
+
+**Left open.** The 909-character paragraph line inside D-613's body still breaks the 99-column
+convention, and nothing in this tree polices paragraph width in another line's row - recorded, not
+repaired here. An exception entry is only as live as this run's file: a heading that is glued on
+one branch and clean on another moves the stale/refusing verdict between them, which is the same
+base-vs-head skew HS-033 booked for a CI rollup. The reverse seam is unpoliced on purpose:
+`under-heading seam on main at 371ce8b8d: 5 of 68 row headings are followed by a continuation line
+with no blank between, at D-721, D-722, D-727, D-738, D-739` - three of those rows belong to other
+lines and two are this line's own, with the title spilling onto the next line - so a claim that
+refused the shape would rewrite rows it does not own for a convention this line ships on every row
+whose title runs past one line, this row's own heading included. The claim is written narrow, above
+a heading only, and the wider question is recorded here rather than settled by force.
+
+Booking this row leaves the register at 3,795 CRLF lines with 0 bare LF, row D-740 spanning
+3686..3783, the divider at 3784 with its blank kept above, widest body line
+99, 69 headings / 69 distinct / max D-740, 107 lead-in
+paragraphs and 0 glued, this row's own heading separated by the blank above it, and the
+only row heading still glued at 675 (1 of 69), which is
+the sheltered one.
+
 ---
 
 ## Rules this register keeps for every future unit
