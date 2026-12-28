@@ -681,7 +681,15 @@ class MCPServer:
             raise MCPError(INVALID_PARAMS, "Params must be an object")
         username = params.get("username")
         password = params.get("password")
-        if not isinstance(username, str) or not isinstance(password, str):
+        if (
+            not isinstance(username, str)
+            or not isinstance(password, str)
+            or not username.strip()
+            or not password.strip()
+        ):
+            # Blank is as absent as ``null`` here: an empty string is not a credential attempt, and
+            # handing it to ``IdentityService`` would spend a throttle slot on an account the caller
+            # never named. Validation lives on this side of the wire, not in whoever renders a form.
             raise MCPError(INVALID_PARAMS, "Username and password are required")
         client_ip = params.get("client_ip", "")
         try:

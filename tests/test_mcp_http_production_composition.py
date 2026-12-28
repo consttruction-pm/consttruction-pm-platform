@@ -931,13 +931,27 @@ class TestTheHostedConnectorWalksTheWholePath:
         assert world_fixture["oauth"].revoke_own_token(world_fixture["token"]) == {
             "revoked": True
         }
-        _, _, after = _rpc(
+        status, headers, after = _rpc(
             world_fixture["app"],
             {"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}},
             token=world_fixture["token"],
             session=session,
         )
-        assert after["error"]["message"] == "MCP_AUTHENTICATION_INVALID_TOKEN"
+        # Refused at the transport, on the composed application, before the session is read: the
+        # grant behind the header no longer resolves, so the connection has no more rights than an
+        # anonymous POST on the same path. The 401 still carries the RFC 9728 pointer, which is how
+        # a connector learns to reauthorize rather than retry.
+        assert status == 401
+        assert after["error"] == "invalid_token"
+        assert headers["www-authenticate"].startswith("Bearer")
+        assert "resource_metadata=" in headers["www-authenticate"]
+        # Even a method that needs no identity is gone with it.
+        assert _rpc(
+            world_fixture["app"],
+            {"jsonrpc": "2.0", "id": 3, "method": "ping", "params": {}},
+            token=world_fixture["token"],
+            session=session,
+        )[0] == 401
 
 
 @pytest.fixture(name="world_fixture")

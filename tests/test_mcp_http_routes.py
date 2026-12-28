@@ -137,11 +137,11 @@ def _world():
     conn.close()
 
 
-def _bearer(world) -> str:
+def _bearer(world, *, username: str = "hasan") -> str:
     """Walk §9 steps 2-6 for real and return the access token Qoder would hold."""
 
     outcome = world["service"].authorize(
-        session_token=world["identity"].login("hasan", PASSWORD).token,
+        session_token=world["identity"].login(username, PASSWORD).token,
         client_id=CLIENT_ID,
         redirect_uri=REDIRECT_URI,
         response_type="code",
@@ -159,6 +159,27 @@ def _bearer(world) -> str:
         redirect_uri=REDIRECT_URI,
         code_verifier=VERIFIER,
     ).access_token
+
+
+def _add_account(world, *, user_id: str, username: str, email: str) -> None:
+    """A second real CUBI account in the same tenancy, for every cross-account leg.
+
+    Written through the identity store the fixture already uses, because a refusal that only
+    appears when the other person exists in the directory is the refusal worth testing.
+    """
+
+    world["identity"].store.upsert_user(
+        IdentityUser(
+            user_id=user_id,
+            tenant_id="t-1",
+            email=email,
+            display_name=username.title(),
+            roles=frozenset({"viewer"}),
+            password_hash=hash_password(PASSWORD),
+            username=username,
+            account_type="pro_user",
+        )
+    )
 
 
 def _routes(
@@ -209,6 +230,18 @@ def _get(transport, path: str, *, method: str = "GET"):
         return None
     status, headers, raw = answer
     return status, headers, (json.loads(raw.decode("utf-8")) if raw else None)
+
+
+def _delete(transport, *, session: str | None = None, token: str | None = None):
+    """One ``DELETE /api/mcp`` with the body decoded, so a refusal can be read not squatted on."""
+
+    headers: dict[str, str] = {}
+    if session is not None:
+        headers[SESSION_HEADER] = session
+    if token is not None:
+        headers["Authorization"] = f"Bearer {token}"
+    status, response_headers, raw = transport.handle("DELETE", MCP_ENDPOINT, headers=headers)
+    return status, response_headers, (json.loads(raw.decode("utf-8")) if raw else None)
 
 
 def _rpc(method: str, *, request_id: int = 1, **params: Any) -> dict[str, Any]:
@@ -311,12 +344,42 @@ class TestTheHeaderIsTheCredential:
         session = _open_session(world, transport)
         assert _post(transport, _rpc("tools/list"), token=token, session=session)[0] == 200
         assert world["service"].revoke_own_token(token) == {"revoked": True}
-        status, _, body = _post(transport, _rpc("tools/list"), token=token, session=session)
-        # The transport accepted the framing; the credential behind it is dead.
-        assert status == 200
-        assert body["error"]["message"] == "MCP_AUTHENTICATION_INVALID_TOKEN"
+        status, headers, body = _post(transport, _rpc("tools/list"), token=token, session=session)
+        # The transport answers this one itself. It used to dispatch the message into the session
+        # and let ``MCPServer`` refuse it, which meant a dead bearer could still learn which
+        # methods a live session answers; now the grant is resolved before any method is read, so
+        # the connection ends where the account does - with the discovery challenge attached.
+        assert status == 401
+        assert body["error"] == "invalid_token"
+        assert headers["WWW-Authenticate"].startswith("Bearer")
         assert bundle["authorizer"].principals[-1].subject_id == "u-1"
         assert len(bundle["authorizer"].principals) == 1
+
+    def test_a_session_id_is_not_a_credential_for_another_account(self, world):
+        """One account cannot ride another account's open session, nor end it."""
+
+        _add_account(world, user_id="u-2", username="mara", email="mara@cubi.test")
+        transport = _routes(world)["transport"]
+        mine = _open_session(world, transport)
+        theirs = _bearer(world, username="mara")
+        for method, params in (
+            ("tools/list", {}),
+            ("ping", {}),
+            ("cubi/project_select", {"project_id": "project-x"}),
+        ):
+            status, _, body = _post(
+                transport, _rpc(method, **params), token=theirs, session=mine
+            )
+            assert status == 404, method
+            assert body["error"] == "MCP_SESSION_NOT_FOUND", method
+        # The owner still gets an answer, and the intruder's own handshake still works: the refusal
+        # is about whose session it is, not a block on the second account.
+        assert _post(transport, _rpc("tools/list"), token=_bearer(world), session=mine)[0] == 200
+        own = _post(
+            transport, _rpc("initialize", request_id=0), token=theirs
+        )
+        assert own[0] == 200
+        assert own[1][SESSION_HEADER] != mine
 
 
 class TestOneSessionOneServer:
@@ -376,11 +439,48 @@ class TestOneSessionOneServer:
         token = _bearer(world)
         session = _open_session(world, transport)
         assert transport.open_sessions == 1
-        status, _, _ = transport.handle("DELETE", MCP_ENDPOINT, headers={SESSION_HEADER: session})
+        status, _, _ = transport.handle(
+            "DELETE",
+            MCP_ENDPOINT,
+            headers={SESSION_HEADER: session, "Authorization": f"Bearer {token}"},
+        )
         assert status == 200
         assert transport.open_sessions == 0
         assert _post(transport, _rpc("tools/list"), token=token, session=session)[0] == 404
-        assert transport.handle("DELETE", MCP_ENDPOINT, headers={})[0] == 404
+        assert (
+            transport.handle(
+                "DELETE",
+                MCP_ENDPOINT,
+                headers={"Authorization": f"Bearer {token}"},
+            )[0]
+            == 404
+        )
+
+    def test_ending_a_connection_needs_the_account_that_opened_it(self, world):
+        """``DELETE`` was reachable with nothing but a guessed id. That was a defect."""
+
+        _add_account(world, user_id="u-2", username="mara", email="mara@cubi.test")
+        transport = _routes(world)["transport"]
+        token = _bearer(world)
+        session = _open_session(world, transport)
+        # No credential at all: refused with the same challenge a read gets.
+        status, headers, body = _delete(transport, session=session)
+        assert status == 401
+        assert body["error"] == "invalid_token"
+        assert headers["WWW-Authenticate"].startswith("Bearer")
+        assert transport.open_sessions == 1
+        # A well-formed bearer nobody issued: also refused, and still nothing was ended.
+        assert _delete(transport, session=session, token=FAKE_BEARER)[0] == 401
+        assert transport.open_sessions == 1
+        # A live bearer belonging to another account: answered exactly as an id this process
+        # never issued, so the probe cannot tell the two apart, and the session survives it.
+        status, _, body = _delete(
+            transport, session=session, token=_bearer(world, username="mara")
+        )
+        assert status == 404
+        assert body["error"] == "MCP_SESSION_NOT_FOUND"
+        assert transport.open_sessions == 1
+        assert _post(transport, _rpc("tools/list"), token=token, session=session)[0] == 200
 
     def test_a_deployment_with_too_many_open_sessions_says_no(self, world, monkeypatch):
         monkeypatch.setattr("construction_pm.http.mcp_http_routes.MAX_SESSIONS", 1)
