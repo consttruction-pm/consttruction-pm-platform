@@ -420,10 +420,10 @@ Block F5f prints the equality this landing is booked on rather than asserting it
 and `git merge-tree --write-tree origin/main HEAD` return `1d510568069699f2f5ca971e86d9f65e1815725d` for the same head
 `15d753520`, and `git merge-base --is-ancestor origin/main HEAD` returns 0 because `merge-base(origin/main, HEAD)` is
 main's tip `fe23e4fff` - so the squash has no third tree to produce, and the read-back after the merge checks the 66
-blobs against whichever head this pack pushes rather than trusting a verdict line - which is why block F5g takes the
-same two prints on that head after the log grows. Every changed file is CRLF-clean: the bare-LF census over the 66 files in `git diff --name-only fe23e4fff`
+blobs against whatever commit the squash produces rather than trusting a verdict line - which is why block F5g
+re-takes the two prints on `c923a875c`, the head its own batch ran on, and the read-back names the landed tree. Every changed file is CRLF-clean: the bare-LF census over the 66 files in `git diff --name-only fe23e4fff`
 returns 66 ok, 0 bare, on the head that lands with this pack staged, against `origin/main` `fe23e4fff`,
-+5,725/−88. The five doc-gate files and every node audit are re-passed on this text in block G11, where
++5,751/−88. The five doc-gate files and every node audit are re-passed on this text in block G11, where
 `tests/test_help_coverage_matrix_check.py` measures 5 passed again in 10.59 s against the 5 passed in 17.28 s
 that the eighth head's own leg recorded (block N), because this booking
 touches a register row the coverage matrix reads. Browser legs are recorded as blocked on this host
