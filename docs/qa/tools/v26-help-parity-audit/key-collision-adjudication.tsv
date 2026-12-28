@@ -1,0 +1,13 @@
+row_id	status	help_menu	menu	persona	help_command	sequence	pressed	occupant_id	occupant_command	target	target_state	reachable_elsewhere	free_letters	free_letters_count	personas_agree	dump	decision
+K009	BLOCKED	File	workspace	planner	Export	Alt-F, E	e	file.settings	project.settings	file.interchange:i	LETTERED	-	bdfgmqz	7	yes	stage47/en-cascades.json	re-letter File or correct the Hot Keys row
+K034	BLOCKED	Edit	edit	planner	Select All	Alt-E, L	l	edit.delete	edit.delete	edit.select-all:s	LETTERED	-	bhjmqxyz	8	yes	stage47/en-cascades.json	swap L and S in Edit or record Alt-E, S
+K038	BLOCKED	Edit	edit	planner	Spell Check	Alt-E, S	s	edit.select-all	edit.select-all	-	ABSENT	-	bhjmqxyz	8	yes	stage47/en-cascades.json	decide the spelling surface together with K130
+K039	BLOCKED	Edit	edit	planner	User Preferences	Alt-E, U	u	edit.undo	edit.undo	edit.preferences:-	UNLETTERED	view.preferences:u|tools.preferences:r	bhjmqxyz	8	yes	stage47/en-cascades.json	letter edit.preferences or record the unlettered row
+K040	BLOCKED	View	view	planner	Layout	Alt-V, O	o	view.fields	view.fields	view.tracking-layouts:y|view.toolbar-layout:-|view.rail-toolbar-layout:-|view.rail-toolbar-bottom-layout:-|view.rail-toolbar-top-layout:-	AMBIGUOUS	-	q	1	yes	stage47/en-cascades.json	name which surface Help means by View > Layout
+K047	BLOCKED	View	view	planner	Attachments	Alt-V, T	t	view.title-bar	view.title-bar	-	ABSENT	-	q	1	yes	stage47/en-cascades.json	decide whether CUBI ships an attachments surface
+K049	BLOCKED	View	view	planner	Arrange Children	Alt-V, R	r	view.tool-rails	view.tool-rails	-	ABSENT	-	q	1	yes	stage47/en-cascades.json	retire or schedule Arrange Children with K050
+K050	BLOCKED	View	view	planner	Align Children	Alt-V, L	l	view.line-numbers	view.line-numbers	-	ABSENT	-	q	1	yes	stage47/en-cascades.json	retire or schedule Align Children with K049
+K052	BLOCKED	View	view	planner	Chart Font and Colors	Alt-V, N	n	view.font-row	dialog.font-row	view.chart-box:x	LETTERED	-	q	1	yes	stage47/en-cascades.json	map Chart Font and Colors to chart-box or build it on N
+K058	BLOCKED	View	view	planner	Toolbars	Alt-V, T	t	view.title-bar	view.title-bar	view.toolbars:-	UNLETTERED	-	q	1	yes	stage47/en-cascades.json	pick a letter for the Toolbars flyout with the toolbar line
+K086	BLOCKED	Tools	tools	planner	Level Resources	Alt-T, L	l	tools.language	admin.language	tools.level-resources:v	LETTERED	project.level:v	qy	2	yes	stage47/en-cascades.json	re-letter Tools or record Alt-T, V
+K110	BLOCKED	Admin	administration	project_administrator	Currencies	Alt-A, C	c	admin.categories	admin.categories	admin.currencies:y	LETTERED	-	bghijknoqtwxz	13	n/a	stage47/en-cascades.json	give Currencies a free letter or re-letter Administration

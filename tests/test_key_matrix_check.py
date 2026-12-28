@@ -8,7 +8,7 @@ the one instrument that could have reported keyboard-matrix drift reported succe
 and it dirtied the checkout it was meant to audit. ``tests/test_toolbar_parity_check.py`` booked exactly
 this class for the sibling tool; the trap was still open here.
 
-Twelve things are pinned:
+Sixteen things are pinned:
 
 - an argument the tool does not know exits 2 before any input is read or any row is classified;
 - a ``KEY_MATRIX_OUT_DIR`` that does not exist is refused the same way, instead of failing later mid-write;
@@ -36,6 +36,20 @@ Twelve things are pinned:
 - a row held open for want of an operational witness stays held, in the tool and in the artefact, so no future
   regeneration can publish a VERIFIED that nobody probed (``ENG-KEY-K037``, the rule the inventory states for the queue).
 
+KB-05 adds the four legs the collision work needs, because a register whose verdicts are right can still be a register
+whose sentences are wrong:
+
+- the twelve ``BLOCKED_LETTER_COLLISION`` rows are exactly the rows the claims file and the committed adjudication
+  table cover, every one of them BLOCKED, and a planted promotion of one to VERIFIED is what proves that pin bites
+  rather than reading as a description of today's file;
+- no row publishes a bare ``STATIC`` basis while its own evidence column names a runtime dump, with the same
+  plant-then-refuse proof that the rule is not certifying an empty set;
+- ``ENG-KEY-K026``'s cells are re-derived from the two dumps it cites - the flyout read, the sibling sweep, the
+  measured precondition and the Persian locale it warns about - rather than asserted from the published prose, which
+  is the defect class KB-05 was opened for;
+- ``key-letter-collision-audit.mjs --check`` is green on the committed artefact and ``KEY_COLL_CONTROL=1`` catches
+  all 19 of its planted shapes, so the refusal list above is an instrument and not a comment.
+
 The in-place check is GREEN on this head: CB-65b reconciled the drift it used to report, so the register
 regenerates from the committed stage-41 evidence plus the tracked carry file. The leg still pins the
 *invariant* - no writes - and accepts either verdict, so a later unit that moves the register cannot turn
@@ -45,6 +59,7 @@ bytes in a ``finally``.
 
 import hashlib
 import io
+import json
 import os
 import pathlib
 import re
@@ -580,6 +595,10 @@ def test_a_row_held_for_a_witness_is_held_by_the_tool_and_the_artefact(tmp_path)
     admin-privilege-v26 booked VERIFIED - so the held row is now Edit > Assign > Resources by Role: the stage47
     flyout opens with 5 rows, answers R and O, and reads L as NESTED_LETTER_UNBOUND against inventory row 42 still
     Missing. A regeneration that could flip that row would show the tool publishing a verdict it cannot evidence.
+    KB-05 left that verdict alone and repaired the sentences under it, which were the ones the guard could not see:
+    the row was filed ``STATIC`` while naming two runtime dumps, and it claimed a precondition-controlled re-run whose
+    artifact holds five records for *other* letters and none for L. The cells are now re-derived from those dumps in
+    ``test_k026_states_what_the_dumps_it_cites_actually_hold`` rather than asserted here.
     """
 
     _require_node()
@@ -620,3 +639,266 @@ def test_a_row_held_for_a_witness_is_held_by_the_tool_and_the_artefact(tmp_path)
     # BLOCKED_LETTER_COLLISION because KB-04 found that helpMatch() rule 3 matched a row's command against
     # itself whenever the row carried no command. Same figure as line5-closure-census.mjs pins.
     assert statuses == {"VERIFIED": 91, "BLOCKED": 21, "DOCUMENTED DIVERGENCE": 24}, statuses
+
+
+# ------------------------------------------------------------------------------ KB-05: the collision adjudication
+
+#: The audit that re-derives the twelve collision cells from the dumps, the hand-authored claims it reads, and the
+#: decision table it writes. All three are tracked, so a register drifting from its own adjudication is drift CI sees.
+AUDIT_DIR_REL = pathlib.Path("docs") / "qa" / "tools" / "v26-help-parity-audit"
+COLLISION_AUDIT = REPO / AUDIT_DIR_REL / "key-letter-collision-audit.mjs"
+COLLISION_CLAIMS = REPO / AUDIT_DIR_REL / "key-collision-claims.tsv"
+COLLISION_ARTIFACT = REPO / AUDIT_DIR_REL / "key-collision-adjudication.tsv"
+EVIDENCE_ROOT = REPO / "docs" / "workspace" / "evidence" / "v26-keyboard-parity-2026-12-01"
+COLLISION_TOKEN = "BLOCKED_LETTER_COLLISION"
+
+#: A runtime artifact, named the way the register's evidence column names it. A browser produced it, so a row that
+#: files its basis as bare STATIC over it is describing a reading nobody took.
+RUNTIME_CITED = re.compile(r"(?:stage\d+|reach|context)/[A-Za-z0-9._-]+\.json")
+
+#: Arabic-block codepoints (Persian sits inside them). The register states a locale limit on one row's re-run, and a
+#: character-range test is what turns that sentence back into a measurement; "non-ASCII" would be wrong, because the
+#: English model labels carry a trailing ellipsis too.
+PERSIAN_SCRIPT = re.compile(r"[\u0600-\u06FF\uFB8D\uFEFC\uFEFF]")
+
+#: The set KB-04 opened and KB-05 adjudicated - pinned by identity rather than by count, because the register's own
+#: cells make it. A thirteenth collision arrives the moment a re-stage binds one letter to two rows, and it has to
+#: arrive as a decision rather than as a silent VERIFIED.
+COLLISION_IDS = ["ENG-KEY-K009", "ENG-KEY-K034", "ENG-KEY-K038", "ENG-KEY-K039", "ENG-KEY-K040", "ENG-KEY-K047",
+                 "ENG-KEY-K049", "ENG-KEY-K050", "ENG-KEY-K052", "ENG-KEY-K058", "ENG-KEY-K086", "ENG-KEY-K110"]
+
+
+def _read_table(path: pathlib.Path) -> dict[str, dict[str, str]]:
+    """Any tracked TSV keyed by its first column, so a leg can ask for a cell by name instead of by offset."""
+
+    lines = io.open(path, encoding="utf-8", newline="").read().replace("\r\n", "\n").strip().split("\n")
+    cols = lines[0].split("\t")
+    return {parts[0]: dict(zip(cols, parts)) for parts in (l.split("\t") for l in lines[1:]) if parts[0]}
+
+
+def _collision_ids(register: dict[str, dict[str, str]]) -> list[str]:
+    return sorted(rid for rid, cells in register.items() if COLLISION_TOKEN in cells["divergence"])
+
+
+def _static_over_runtime(register: dict[str, dict[str, str]]) -> list[str]:
+    return sorted(rid for rid, cells in register.items()
+                  if cells["evidence_basis"].strip() == "STATIC" and RUNTIME_CITED.search(cells["evidence"]))
+
+
+def test_the_twelve_collisions_are_the_twelve_the_adjudication_holds() -> None:
+    """Coverage exclusion in both directions, plus the plant that shows the pin is not decoration.
+
+    The instruction for KB-05 was that an unresolved collision stays out of VERIFIED coverage. That is a sentence
+    until something refuses a register that breaks it, so the set is pinned three ways: the register's own cells, the
+    claims the audit refuses to run without, and the table the audit derives from the stage dump.
+    """
+
+    register = _read_matrix(REPO / MATRIX_TSV)
+    collision = _collision_ids(register)
+    assert collision == COLLISION_IDS, collision
+    for rid in collision:
+        assert register[rid]["status"] == "BLOCKED", "%s carries %s and publishes %s" % (
+            rid, COLLISION_TOKEN, register[rid]["status"])
+
+    claims = sorted("ENG-KEY-" + k for k in _read_table(COLLISION_CLAIMS))
+    adjudicated = sorted("ENG-KEY-" + k for k in _read_table(COLLISION_ARTIFACT))
+    assert claims == collision, "the claims cover %s while the register is blocked on %s" % (claims, collision)
+    assert adjudicated == collision, "the decision table covers %s while the register is blocked on %s" % (
+        adjudicated, collision)
+
+    victim = collision[0]
+    planted = {rid: dict(cells) for rid, cells in register.items()}
+    planted[victim]["status"] = "VERIFIED"
+    promoted = [rid for rid, cells in planted.items()
+                if COLLISION_TOKEN in cells["divergence"] and cells["status"] != "BLOCKED"]
+    assert promoted == [victim], (
+        "the rule above would not notice a collision promoted out of BLOCKED, so it certifies nothing: %s" % promoted
+    )
+
+
+def test_the_decision_table_answers_the_question_the_register_asks() -> None:
+    """Every adjudicated row carries its blocked letter, the row that holds it, the free letters and the persona read.
+
+    The table is what the owner decides from, so a blank cell is not a gap in a report - it is an unresolved decision
+    presented as a settled one, which is the shape this line keeps meeting.
+    """
+
+    register = _read_matrix(REPO / MATRIX_TSV)
+    table = _read_table(COLLISION_ARTIFACT)
+    assert sorted("ENG-KEY-" + k for k in table) == COLLISION_IDS, sorted(table)
+    for rid, row in sorted(table.items()):
+        full = "ENG-KEY-" + rid
+        assert row["status"] == register[full]["status"] == "BLOCKED", rid
+        assert row["pressed"] and row["pressed"] not in row["free_letters"], (
+            "%s offers %s as a free letter while that is the blocked one" % (rid, row["pressed"]))
+        assert len(row["free_letters"]) == int(row["free_letters_count"]), rid
+        assert row["personas_agree"] in ("yes", "n/a"), "%s personas_agree=%r is not a settled read" % (
+            rid, row["personas_agree"])
+        assert row["occupant_id"] in register[full]["divergence"], (
+            "%s is blocked on %s holding the letter and the register cell never names it" % (rid, row["occupant_id"]))
+        assert (EVIDENCE_ROOT / row["dump"]).is_file(), "%s cites %s, which is not in the checkout" % (
+            rid, row["dump"])
+        for field in ("help_command", "sequence", "target_state", "decision"):
+            assert row[field].strip(), "%s states no %s" % (rid, field)
+        assert row["sequence"].rstrip().upper().endswith(row["pressed"].upper()), (
+            "%s: the table says %s is blocked on %s, Help's sequence says otherwise" % (rid, row["sequence"], row["pressed"]))
+
+
+def test_no_row_publishes_a_bare_static_basis_over_runtime_evidence() -> None:
+    """KB-04 left eight rows (K026 among them) filed STATIC while citing cascade, reach and probe dumps.
+
+    The generator now derives the basis from the artifacts a row carries and the publish guard refuses the
+    contradiction, so the register is not allowed to state a kind of evidence its own row refutes.
+    """
+
+    register = _read_matrix(REPO / MATRIX_TSV)
+    contradicting = _static_over_runtime(register)
+    assert contradicting == [], (
+        "these rows name a runtime dump in `evidence` while filing `evidence_basis` as bare STATIC: %s"
+        % contradicting[:6])
+
+    runtime_rows = sorted(rid for rid, cells in register.items() if RUNTIME_CITED.search(cells["evidence"]))
+    assert len(runtime_rows) >= 60, (
+        "only %d rows cite a runtime dump, so the rule above is close to vacuous - check that the register still "
+        "carries the staged evidence" % len(runtime_rows))
+
+    victim = runtime_rows[0]
+    planted = {rid: dict(cells) for rid, cells in register.items()}
+    planted[victim]["evidence_basis"] = "STATIC"
+    assert _static_over_runtime(planted) == [victim], (
+        "planting a bare STATIC basis over %s's runtime evidence did not single it out, so the check above is "
+        "reading nothing: %s" % (victim, _static_over_runtime(planted)[:4]))
+
+
+def test_k026_states_what_the_dumps_it_cites_actually_hold() -> None:
+    """The independent look the owner asked for: this row's cells against its own measured evidence.
+
+    KB-05 found four defects in K026 and fixed them in the generator rather than in the artefact. The basis was filed
+    STATIC over two runtime dumps; it claimed a precondition-controlled re-run that the re-run sweep has no record of
+    for L; it credited the flyout's own opening channels to a parent row without checking that row exists on that
+    sequence; and it described a precondition the probe never measured. Reading the JSON here rather than the prose is
+    the point of the leg - an assertion copied from the published cell passed on all four.
+    """
+
+    register = _read_matrix(REPO / MATRIX_TSV)
+    row = register["ENG-KEY-K026"]
+    cited = [p.strip() for p in row["evidence"].split(",") if p.strip().endswith(".json")]
+    assert len(cited) == 2, cited
+    dumps = {rel: json.load(io.open(EVIDENCE_ROOT / rel, encoding="utf-8")) for rel in cited}
+    cascade_rel = next(rel for rel in cited if "cascades" in rel)
+    assign_rel = next(rel for rel in cited if "assign" in rel)
+
+    entries = [e for e in dumps[cascade_rel]["cascades_by_letter"] if e["row"] in ("K026", "ENG-KEY-K026")]
+    assert len(entries) == 1, [e["row"] for e in entries]
+    entry = entries[0]
+    probe = entry["nested_probe"]
+    assert probe["sequence"] == row["help_key"], (probe["sequence"], row["help_key"])
+    assert probe["flyout_opened_by_second_key"] is True, "the cell says the flyout opened; the dump decides"
+    assert probe["rows_for_nested_key"] == [], probe["rows_for_nested_key"]
+    assert probe["nested_key_record"][0]["prevented"] is False, probe["nested_key_record"]
+    assert probe["activation"], "the press recorded no channel, so the cell's channels are not measured"
+    for channel in probe["activation"]:
+        assert channel in row["divergence"], "%s was measured and the cell never names it" % channel
+
+    # The channels are credited to a row: that row has to exist and hold the parent sequence.
+    credited = re.search(r"already credited to (K\d+)", row["divergence"])
+    assert credited, "the cell credits the parent channels to a row it does not name"
+    parent_id = "ENG-KEY-" + credited.group(1)
+    assert parent_id in register, "%s is not a row of the register" % parent_id
+    assert register[parent_id]["help_key"] == entry["sequence"], (
+        "%s is credited with the channels of %s but holds %s" % (parent_id, entry["sequence"],
+                                                                 register[parent_id]["help_key"]))
+
+    parent_seq = ", ".join(p.strip() for p in entry["sequence"].split(","))
+    records = [r for r in dumps[assign_rel]["records"]
+               if ", ".join(p.strip() for p in r["sequence"].split(",")[:2]) == parent_seq]
+    assert records, "no record of the sweep shares this row's parent sequence %r" % parent_seq
+    letters = sorted(r["sequence"].rsplit(",", 1)[-1].strip().upper() for r in records)
+    assert letters == ["C", "O", "P", "R", "S"], letters
+    assert "L" not in letters, "the sweep pressed this row's own letter, so the row is not blocked on an absent one"
+    assert "%d record(s)" % len(records) in row["actual"], row["actual"][-200:]
+    assert "(%d records for %s on R/O/C/P/S, none for L)" % (len(records), entry["sequence"]) in row["evidence_basis"], (
+        "the basis states a record count or letter set the dump disagrees with: " + row["evidence_basis"][:220])
+    assert row["evidence_basis"].startswith("PROBED"), row["evidence_basis"][:80]
+    for rel in (cascade_rel, assign_rel):
+        assert rel in row["evidence_basis"], "the basis claims %s without naming it" % rel
+
+    # What the sweep says each letter answers, letter by letter, against the published cell.
+    for rec in records:
+        letter = rec["sequence"].rsplit(",", 1)[-1].strip().upper()
+        held = rec["row_for_letter"]["id"]
+        assert "%s=%s" % (letter, held) in row["actual"], "%s: the dump answers %s with %s, the cell does not say so" % (
+            letter, held, letter)
+
+    # The locale limit the cell states is a measurement, not a hedge: the sweep ran in Persian, the model is English.
+    boot = json.load(io.open(EVIDENCE_ROOT / pathlib.Path(cascade_rel).parent / "boot-state.json", encoding="utf-8"))
+    assert (boot["lang"], boot["dir"]) == ("fa", "rtl"), boot
+    model_labels: dict[str, str] = {}
+    for blk in dumps[cascade_rel].get("items") or []:
+        for sub in blk.get("submenus") or []:
+            for r in sub.get("items") or []:
+                if r and r.get("id"):
+                    model_labels.setdefault(r["id"], r.get("label") or "")
+    for rec in records:
+        held = rec["row_for_letter"]["id"]
+        assert held in model_labels, "%s is in the sweep and not in the model dump" % held
+        # Script, not ASCII: both label sets carry a trailing ellipsis, which is not the difference the cell states.
+        assert not PERSIAN_SCRIPT.search(model_labels[held]), "%s is not English in the model dump" % held
+        assert PERSIAN_SCRIPT.search(rec["row_for_letter"]["label"]), (
+            "the cell warns the re-run swept Persian labels; %s came back without them, so that limit is stale" % held)
+
+    win = probe["selection_precondition"]["window_precondition"]
+    assert win["already"] is False and win["clicked"] == "project" and win["before"] == "assignments", win
+    assert win["grid_visible"] is False, win
+    for token in ("active_window=project", "grid_visible=false", "window clicked to project from assignments"):
+        assert token in row["precondition"], "the probe measured %r and the precondition cell does not state it" % token
+
+
+def _run_collision_audit(*args: str, **env_extra: str) -> subprocess.CompletedProcess:
+    env = dict(os.environ)
+    for key, value in env_extra.items():
+        env[key.upper()] = str(value)
+    return subprocess.run(
+        ["node", str(COLLISION_AUDIT), *args],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        cwd=str(REPO),
+        env=env,
+        timeout=1800,
+    )
+
+
+def test_the_committed_decision_table_is_what_the_evidence_derives() -> None:
+    """The table the owner decides from is a derived artefact, so it is gated like one.
+
+    Without this leg a hand edit to key-collision-adjudication.tsv would read as a fresh measurement: the file is
+    tracked, the claims are hand-authored, and nothing else in CI opens the pair together.
+    """
+
+    _require_node()
+    result = _run_collision_audit("--check")
+    assert result.returncode == 0, (result.stdout + result.stderr)[-900:]
+    assert "COLLISION AUDIT GREEN" in result.stdout, result.stdout[-600:]
+    assert "12 adjudicated rows" in result.stdout, result.stdout[-600:]
+
+
+def test_every_collision_refusal_is_proven_to_bite() -> None:
+    """``KEY_COLL_CONTROL=1`` breaks one fact per plant and demands the refusal that covers it.
+
+    The two plants worth naming here are the ones KB-05 had to build machinery for: ``persona_unstable`` measures the
+    dump rather than prose, so the control copies the evidence root and blanks an access key in the other persona's
+    blocks, and ``evidence_copied_clean`` runs the same copy untouched and must stay green, which is what makes the
+    first one a proof instead of a coincidence.
+    """
+
+    _require_node()
+    result = _run_collision_audit(KEY_COLL_CONTROL="1")
+    out = result.stdout + result.stderr
+    assert result.returncode == 0, out[-1200:]
+    assert "COLLISION CONTROL PASS" in out, out[-1200:]
+    assert "0 refusals" in out, "the unmodified claims and register do not pass, so a plant catching anything proves nothing"
+    for name in ("persona_unstable", "evidence_copied_clean", "ambiguous_with_one_candidate",
+                 "rerun_of_an_unpressed_letter", "rerun_record_count_wrong", "planted_rerun", "reworded_only"):
+        assert "CONTROL %s caught=true" % name in out, "plant %s is not reported as caught: %s" % (name, out[-800:])
