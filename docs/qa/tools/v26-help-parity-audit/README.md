@@ -34,10 +34,14 @@ All paths assume they are run from the audit working directory with the reposito
 | `register-decision-numbers.exceptions` | the named list of row headings the gate scores but does not refuse - one `row-heading-blank: D-<n>` entry per glued heading another line owns, each with the commits that made it and the repair that would clear it. Named by row number, never by line, because the register grows at the bottom. A leg refuses an entry whose heading is no longer glued, so a carve-out cannot outlive the defect it names | input to the `row-heading-blank` claim |
 | `lf-needle-audit.py` | the host line-regime fence (D-738): reads `tests/` by AST, follows a regime-preserving read (`read_bytes().decode()`, or any `open(..., newline=<str>)`) through the names it binds to a fixpoint, and refuses three claims - a `\n` needle that pins a line boundary, a bare `split("\n")` whose pieces keep a trailing CR, and a `\r\n` needle outside a regime probe. `--control` plants one falsification per claim. Reached by CI through `tests/test_line_regime_needles_v26.py` | console findings, `--json=<out>`, exit code |
 | `lf-needle-audit.exceptions` | the named list of files the fence scores but does not refuse, each with the measurement that makes the exception honest and the owning PR; a leg refuses an entry that no longer suppresses a real finding | input to `--except=` |
+| `pr-merge-ref-drift.mjs` | the landing-window check (D-741): `--landed=<sha> --head=<sha> --base=<sha> --merge-ref=<sha|ref> --check` asks, per path this branch owns, whether the tree the `pull_request` rollup scored is the tree that landed. Five claims - `landing-is-squash`, `merge-ref-parent`, `owned-path-blob-identity`, `shared-path-line-survival`, `base-is-ancestor` - and three verdicts: `SAFE`, `EXPLAINED` where a moved base is accounted for line by line, `REFUSED` where it is not. `--base` is the commit the branch was cut from, never `pull_request.base.sha`, and an unreadable merge ref refuses rather than passing. It must run before the merge button, because the platform deletes `refs/pull/<n>/merge` when the PR lands | console verdict, `--json=<path>`, exit code |
 
-Two of these are not audit-only. `register-decision-numbers.mjs` and `lf-needle-audit.py` run in every
+Three of these are not audit-only. `register-decision-numbers.mjs` and `lf-needle-audit.py` run in every
 `test (3.11|3.12|3.13)` job through the two `tests/` files named above, so a regression in either one turns CI red
-rather than quietly narrowing coverage.
+rather than quietly narrowing coverage. `pr-merge-ref-drift.mjs` cannot be reached that way: its subject is the PR's
+merge ref, which the platform deletes the moment the PR lands, so CI runs only its nine fixture legs
+(`tests/test_pr_merge_ref_drift.py`) to prove the five claims still bite, and the judgement of a real landing belongs
+to whoever is standing at the button.
 
 ## Reproduce
 
