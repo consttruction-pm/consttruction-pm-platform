@@ -11,6 +11,10 @@ to one box's short-name temp; and 1 in `ci-gate-reading.mjs`, which HS-014 conve
 transcripts too (`*.log`, `*.out`) the same grep reports 518 occurrences in 174 files - those are records of runs
 that really happened on that machine, and the suffix rule keeps them that way.
 
+The 15 in that sentence is a dated measurement, not a ceiling. KB-04 added a sixteenth driver,
+`run-stage47-serial.sh`, written in the converted shape from the start, and the count below moves to match it - which
+it is only allowed to do because the same test executes every driver it counts rather than grepping for them.
+
 Those paths are not cosmetic and not merely historical: a driver that cannot run off the machine that wrote it
 cannot re-attest the row it produced, which is exactly what a witness register is for. The fix is to resolve the
 same values from where the file itself sits (`HERE`, then the checkout above it), with the environment still
@@ -147,7 +151,10 @@ def test_the_converted_drivers_resolve_the_real_checkout_root():
             probe.unlink()
         checked += 1
         assert out.stdout.strip() == "ROOT_OK", "%s: %s" % (script.name, out.stdout.strip() or out.stderr[-200:])
-    assert checked == 15, "expected the 15 converted drivers, saw %d" % checked
+    # 15 drivers as HS-015 counted them + run-stage47-serial.sh (KB-04). Each one was just executed by the probe
+    # above and reported ROOT_OK, so this counts proof rather than filenames: a driver that only parses, or one
+    # whose `REPO` resolves to a directory that is not this checkout, fails before the pin is ever reached.
+    assert checked == 16, "expected the 16 converted drivers, saw %d" % checked
 
 
 # Standalone node tools: the roots whose `.mjs` files this unit rewrote. `apps/web/e2e` is deliberately not here -

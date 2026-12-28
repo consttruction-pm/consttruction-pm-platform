@@ -1,0 +1,721 @@
+=== 08:42:56 en:full-sweep busy=0 ===
+Help register: 136 rows, 22 direct combos, 114 hot keys, Alt menu letters: f,e,v,p,n,t,a,h
+  building apps/web (tsc + esbuild) ...
+(node:18580) [DEP0190] DeprecationWarning: Passing args to a child process with shell option true can lead to security vulnerabilities, as the arguments are not escaped, only concatenated.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+  build ok in 415s, bundle 6721684 bytes, markers: edit.assign,tools.monitor-thresholds,project.thresholds
+starting isolated preview runtime (fresh SQLite, own port) ...
+FATAL PREVIEW_DID_NOT_START: fetch failed
+=== 09:29:38 en:full-sweep busy=0 SKIP_BUILD=1 ===
+Help register: 136 rows, 22 direct combos, 114 hot keys, Alt menu letters: f,e,v,p,n,t,a,h
+  SKIP_BUILD=1 -> measuring the existing bundle (not a fresh-product run)
+starting isolated preview runtime (fresh SQLite, own port) ...
+runtime http://127.0.0.1:56390
+  booted: locale=fa/rtl rows=14
+--- phase en ---
+  locale pinned: en -> doc en/ltr
+  top-level menus: workspace(f) edit(e) view(v) project(p) organization(o) tools(t) help(h)
+  menu items read: 156 across 7 menus, 52 submenu rows
+  K001 Alt-F, N (New) -> EXECUTED_ACTIVEWINDOW
+  K002 Alt-F, O (Open) -> EXECUTED_ACTIVEWINDOW
+  K003 Alt-F, C (Close All) -> EXECUTED_ACTIVEWINDOW
+  K004 Alt-F, U (Page Setup) -> EXECUTED_DIALOG
+  K005 Alt-F, S (Print Setup) -> EXECUTED_PRINTCALL
+  K006 Alt-F, V (Print Preview) -> EXECUTED_PRINTCALL
+  K007 Alt-F, P (Print) -> EXECUTED_PRINTCALL
+  K008 Alt-F, I (Import) -> EXECUTED_ACTIVEWINDOW
+  K009 Alt-F, E (Export) -> EXECUTED_DIRTY
+  K010 Alt-F, D (Send Project) -> MENU_ONLY_NO_EXECUTION
+  K011 Alt-F, H (Check In) -> EXECUTED_DIALOG
+  K012 Alt-F, K (Check Out) -> EXECUTED_DIALOG
+  K013 Alt-F, L (Select Project Portfolio) -> EXECUTED_DIALOG
+  K014 Alt-F, M (Commit Change) -> MENU_ONLY_NO_EXECUTION
+  K015 Alt-F, R (Refresh Data) -> EXECUTED_DOMSTRUCTURE
+  K016 Alt-F, J (Lists the last four projects that were opened and opens) -> EXECUTED_SUBMENUOPENFILERECENT
+  K017 Alt-F, X (Exit) -> EXECUTED_ACTIVEWINDOW
+  K018 Alt-E, T (Cut) -> EXECUTED_RAILLABELSPROGRESPOTLIGHTMEAPROGRESPOTLIGHTMEA
+  K019 Alt-E, C (Copy) -> EXECUTED_OPERATIONNOTICE
+  K020 Alt-E, P (Paste) -> EXECUTED_DOMSTRUCTURE
+  K021 Alt-E, A (Add) -> EXECUTED_SUBMENUOPENEDITADD
+  K022 Alt-E, L (Delete) -> EXECUTED_NATIVEDIALOGCONFIRM
+  K023 Alt-E, O (Dissolve) -> MENU_ONLY_NO_EXECUTION
+  K024 Alt-E, I (Assign) -> EXECUTED_SUBMENUOPENEDITASSIGN
+  K025 Alt-E, I, R (Resources) -> EXECUTED_SUBMENUOPENEDITASSIGN nested=NESTED_BOUND_DISABLED/EXECUTED_ACTIVE-WINDOW
+  K026 Alt-E, I, L (Resources by Role) -> EXECUTED_SUBMENUOPENEDITASSIGN nested=NESTED_LETTER_UNBOUND/EXECUTED_NATIVE-DIALOG:CONFIRM
+  K027 Alt-E, I, O (Roles) -> EXECUTED_SUBMENUOPENEDITASSIGN nested=NESTED_BOUND/EXECUTED_ACTIVE-WINDOW
+  K028 Alt-E, I, C (Activity Codes) -> EXECUTED_SUBMENUOPENEDITASSIGN nested=NESTED_BOUND_DISABLED/FLYOUT_ONLY_NO_EXECUTION
+  K029 Alt-E, I, P (Predecessors) -> EXECUTED_SUBMENUOPENEDITASSIGN nested=NESTED_BOUND_DISABLED/EXECUTED_DRAWER-OPEN:TOOLS
+  K030 Alt-E, I, S (Successors) -> EXECUTED_SUBMENUOPENEDITASSIGN nested=NESTED_BOUND_DISABLED/EXECUTED_DRAWER-OPEN:TOOLS
+  K031 Alt-E, K (Link Activities) -> EXECUTED_DRAWEROPENTOOLS
+  K032 Alt-E, V (Unlink Activities) -> EXECUTED_NATIVEDIALOGCONFIRM
+  K033 Alt-E, W (Fill Down) -> MENU_ONLY_NO_EXECUTION
+  K034 Alt-E, L (Select All) -> EXECUTED_NATIVEDIALOGCONFIRM
+  K035 Alt-E, F (Find) -> EXECUTED_DIALOG
+  K036 Alt-E, N (Find Next) -> EXECUTED_DIALOG
+  K037 Alt-E, R (Replace) -> EXECUTED_DIALOG
+  K038 Alt-E, S (Spell Check) -> EXECUTED_SELECTIONAA
+  K039 Alt-E, U (User Preferences) -> EXECUTED_RAILLABELSSELECTATLEATTWOAC
+  K040 Alt-V, O (Layout) -> EXECUTED_DIALOG
+  K041 Alt-V, W (Show on Top) -> EXECUTED_DOMSTRUCTURE
+  K042 Alt-V, H (Show on Bottom) -> EXECUTED_DOMSTRUCTURE
+  K043 Alt-V, M (Timescale) -> EXECUTED_DIALOG
+  K044 Alt-V, F (Filter By) -> EXECUTED_DIALOG
+  K045 Alt-V, G (Group and Sort By) -> EXECUTED_DIALOG
+  K046 Alt-V, P (Progress Spotlight) -> MENU_ONLY_NO_EXECUTION
+  K047 Alt-V, T (Attachments) -> EXECUTED_CHROMECHROMETITLETRUEFALSE
+  K048 Alt-V, N (Table Font and Row) -> EXECUTED_DIALOG
+  K049 Alt-V, R (Arrange Children) -> EXECUTED_RAILLABELSPROGRESPOTLIGHTMEAPROGRESPOTLIGHTMEA
+  K050 Alt-V, L (Align Children) -> EXECUTED_RAILLABELSPROGRESPOTLIGHTMEAPROGRESPOTLIGHTMEA
+  K051 Alt-V, X (Chart Box Template) -> EXECUTED_DIALOG
+  K052 Alt-V, N (Chart Font and Colors) -> EXECUTED_DIALOG
+  K053 Alt-V, H (Hint Help) -> EXECUTED_DOMSTRUCTURE
+  K054 Alt-V, S (Status Bar) -> EXECUTED_RAILLABELSPROGRESPOTLIGHTMEAPROGRESPOTLIGHTMEA
+  K055 Alt-V, Z (Zoom) -> EXECUTED_RAILLABELSSELECTANACTIVITYINSELECTANACTIVITYINSELECTANACTIVITYINSELECTANACTIVITYINSELECTANACTIVITYINSELECTANACTIVITYINSELECTANACTIVITYINHELPDIOLVEDELETE
+  K056 Alt-V, E (Expand All) -> EXECUTED_DOMSTRUCTURE
+  K057 Alt-V, C (Collapse All) -> EXECUTED_ROWVISIBILITY
+  K058 Alt-V, T (Toolbars) -> EXECUTED_CHROMECHROMETITLETRUEFALSE
+  K059 Alt-P, A (Activities) -> EXECUTED_ACTIVEWINDOW
+  K060 Alt-P, S (Resource Assignments) -> EXECUTED_ACTIVEWINDOW
+  K061 Alt-P, W (WBS) -> EXECUTED_ACTIVEWINDOW
+  K062 Alt-P, E (Expenses) -> EXECUTED_ACTIVEWINDOW
+  K063 Alt-P, D (Work Products and Documents) -> EXECUTED_ACTIVEWINDOW
+  K064 Alt-P, T (Thresholds) -> EXECUTED_ACTIVEWINDOW
+  K065 Alt-P, I (Issues) -> EXECUTED_ACTIVEWINDOW
+  K066 Alt-P, R (Risks) -> EXECUTED_ACTIVEWINDOW
+  K067 Alt-P, P (Set Default Project) -> EXECUTED_DOMSTRUCTURE
+  K068 Alt-N, P (Projects) -> EXECUTED_DOMSTRUCTURE
+  K069 Alt-N, E (Enterprise Project Structure) -> EXECUTED_DOMSTRUCTURE
+  K070 Alt-N, C (Tracking) -> EXECUTED_DOMSTRUCTURE
+  K071 Alt-N, F (Project Portfolios) -> EXECUTED_DOMSTRUCTURE
+  K072 Alt-N, R (Resources) -> EXECUTED_DOMSTRUCTURE
+  K073 Alt-N, O (Roles) -> EXECUTED_DOMSTRUCTURE
+  K074 Alt-N, O (OBS) -> EXECUTED_DOMSTRUCTURE
+  K075 Alt-N, S (Resource Codes) -> EXECUTED_DOMSTRUCTURE
+  K076 Alt-N, J (Project Codes) -> EXECUTED_DOMSTRUCTURE
+  K077 Alt-N, C (Activity Codes) -> EXECUTED_DOMSTRUCTURE
+  K078 Alt-N, C (Calendars) -> EXECUTED_DOMSTRUCTURE
+  K079 Alt-N, E (Resource Shifts) -> EXECUTED_DOMSTRUCTURE
+  K080 Alt-N, V (Activity Step Templates) -> EXECUTED_DOMSTRUCTURE
+  K081 Alt-N, A (Cost Accounts) -> EXECUTED_DOMSTRUCTURE
+  K082 Alt-N, F (Funding Sources) -> EXECUTED_DOMSTRUCTURE
+  K083 Alt-N, U (Resource Curves) -> EXECUTED_DOMSTRUCTURE
+  K084 Alt-N, N (External Applications) -> EXECUTED_DOMSTRUCTURE
+  K085 Alt-T, S (Schedule) -> EXECUTED_DRAWEROPENTOOLS
+  K086 Alt-T, L (Level Resources) -> EXECUTED_RAILLABELSREQUIRETHEPROJECTACUBIKEEPONECANONICNOLAYOUTCHANGETORESELECTATLEATTWOACFILLDOWNNEEDEDITABHELPDIOLVEDELETECUBIDIOLVEHELP
+  K087 Alt-T, A (Apply Actuals) -> EXECUTED_DIALOG
+  K088 Alt-T, U (Update Progress) -> EXECUTED_DIALOG
+  K089 Alt-T, Z (Summarize) -> EXECUTED_DIALOG
+  K090 Alt-T, Z, O (Open Projects) -> EXECUTED_DIALOG nested=NESTED_BOUND/EXECUTED_DIALOG
+  K091 Alt-T, Z, A (All Projects) -> EXECUTED_DIALOG nested=NESTED_BOUND/EXECUTED_DIALOG
+  K092 Alt-T, J (Job Services) -> EXECUTED_DIALOG
+  K093 Alt-T, O (Store Period Performance) -> EXECUTED_ACTIVEWINDOW
+  K094 Alt-T, G (Global Change) -> EXECUTED_DIALOG
+  K095 Alt-T, M (Monitor Thresholds) -> EXECUTED_DIALOG
+  K096 Alt-T, I (Issue Navigation) -> EXECUTED_DIALOG
+  K097 Alt-T, P (Reports) -> EXECUTED_SUBMENUOPENTOOLSREPORTS
+  K098 Alt-T, P, P (Reports) -> EXECUTED_SUBMENUOPENTOOLSREPORTS nested=NESTED_BOUND/EXECUTED_ACTIVE-WINDOW
+  K099 Alt-T, P, G (Report Groups) -> EXECUTED_SUBMENUOPENTOOLSREPORTS nested=NESTED_BOUND/EXECUTED_DIALOG
+  K100 Alt-T, P, B (Batch Reports) -> EXECUTED_SUBMENUOPENTOOLSREPORTS nested=NESTED_BOUND/EXECUTED_DIALOG
+  K101 Alt-T, W (Report Wizard) -> EXECUTED_DIALOG
+  K102 Alt-T, P (Publish) -> EXECUTED_SUBMENUOPENTOOLSREPORTS
+  K103 Alt-T, P, P (Project Web Site) -> EXECUTED_SUBMENUOPENTOOLSREPORTS nested=NESTED_BOUND/EXECUTED_ACTIVE-WINDOW
+  K104 Alt-T, P, A (Activity Layouts) -> EXECUTED_SUBMENUOPENTOOLSREPORTS nested=NESTED_LETTER_UNBOUND/EXECUTED_SUBMENU-OPEN:TOOLSREPORTS
+  K105 Alt-T, P, T (Tracking Layouts) -> EXECUTED_SUBMENUOPENTOOLSREPORTS nested=NESTED_LETTER_UNBOUND/EXECUTED_SUBMENU-OPEN:TOOLSREPORTS
+  K112 Alt-H, L (Local Help) -> EXECUTED_NEWTABDEDOCUMENTATION
+  K113 Alt-H, O (Online Help) -> EXECUTED_NEWTABHTTPSDOCSORACLECOMCDGCLIENTHELPENUSSCHEDULINGPROJECTSHTM
+  K114 Alt-H, A (About Primavera P6 Professional) -> EXECUTED_DIALOG
+  administrator locale re-pinned: en -> en/ltr
+  project administrator menus: workspace(f) edit(e) view(v) project(p) organization(o) tools(t) administration(a) help(h)
+  K106 Alt-A, U (Users) -> EXECUTED_ACTIVEWINDOW
+  K107 Alt-A, S (Security Profiles) -> EXECUTED_ACTIVEWINDOW
+  K108 Alt-A, P (Admin Preferences) -> EXECUTED_ACTIVEWINDOW
+  K109 Alt-A, C (Admin Categories) -> EXECUTED_ACTIVEWINDOW
+  K110 Alt-A, C (Currencies) -> EXECUTED_ACTIVEWINDOW
+  K111 Alt-A, F (Financial Period Calendars) -> EXECUTED_ACTIVEWINDOW
+  en phase: menus 15, sequences 89, rows 114/114
+done -> D:\CUBI\AppData\Local\cubi-l5-kb04\apps\web\e2e\artifacts\stage47
+    en:full-sweep exit=0
+=== 10:00:25 FINISHED ===
+boot-state.json
+build.json
+en-DONE.json
+en-cascades.json
+runtime.json
+summary.json
+=== 10:12:48 en,assign:full-sweep busy= SKIP_BUILD=1 ===
+Help register: 136 rows, 22 direct combos, 114 hot keys, Alt menu letters: f,e,v,p,n,t,a,h
+  SKIP_BUILD=1 -> measuring the existing bundle (not a fresh-product run)
+starting isolated preview runtime (fresh SQLite, own port) ...
+runtime http://127.0.0.1:51692
+  booted: locale=fa/rtl rows=14
+--- phase en ---
+  locale pinned: en -> doc en/ltr
+  top-level menus: workspace(f) edit(e) view(v) project(p) organization(o) tools(t) help(h)
+  menu items read: 156 across 7 menus, 53 submenu rows
+  K001 Alt-F, N (New) -> EXECUTED_ACTIVEWINDOW
+    en,assign:full-sweep exit=127
+=== 10:14:44 FINISHED ===
+boot-state.json
+build.json
+en-cascades.json
+runtime.json
+=== 10:15:41 en,assign:full-sweep busy=0 SKIP_BUILD=1 ===
+Help register: 136 rows, 22 direct combos, 114 hot keys, Alt menu letters: f,e,v,p,n,t,a,h
+  SKIP_BUILD=1 -> measuring the existing bundle (not a fresh-product run)
+starting isolated preview runtime (fresh SQLite, own port) ...
+runtime http://127.0.0.1:52472
+  booted: locale=fa/rtl rows=14
+--- phase en ---
+  locale pinned: en -> doc en/ltr
+  top-level menus: workspace(f) edit(e) view(v) project(p) organization(o) tools(t) help(h)
+  menu items read: 156 across 7 menus, 53 submenu rows
+  K001 Alt-F, N (New) -> EXECUTED_ACTIVEWINDOW
+  K002 Alt-F, O (Open) -> EXECUTED_ACTIVEWINDOW
+    en,assign:full-sweep exit=127
+=== 10:18:35 FINISHED ===
+boot-state.json
+build.json
+en-cascades.json
+=== 10:18:52 en,assign:full-sweep busy=0 SKIP_BUILD=1 ===
+Help register: 136 rows, 22 direct combos, 114 hot keys, Alt menu letters: f,e,v,p,n,t,a,h
+  SKIP_BUILD=1 -> measuring the existing bundle (not a fresh-product run)
+starting isolated preview runtime (fresh SQLite, own port) ...
+runtime http://127.0.0.1:52974
+  booted: locale=fa/rtl rows=14
+--- phase en ---
+  locale pinned: en -> doc en/ltr
+  top-level menus: workspace(f) edit(e) view(v) project(p) organization(o) tools(t) help(h)
+  menu items read: 156 across 7 menus, 53 submenu rows
+  K003 Alt-F, C (Close All) -> EXECUTED_ACTIVEWINDOW
+  K004 Alt-F, U (Page Setup) -> EXECUTED_DIALOG
+  K005 Alt-F, S (Print Setup) -> EXECUTED_PRINTCALL
+  K006 Alt-F, V (Print Preview) -> EXECUTED_PRINTCALL
+  K007 Alt-F, P (Print) -> EXECUTED_PRINTCALL
+  K008 Alt-F, I (Import) -> EXECUTED_ACTIVEWINDOW
+  K009 Alt-F, E (Export) -> EXECUTED_DIRTY
+  K010 Alt-F, D (Send Project) -> MENU_ONLY_NO_EXECUTION
+  K011 Alt-F, H (Check In) -> EXECUTED_DIALOG
+  K012 Alt-F, K (Check Out) -> EXECUTED_DIALOG
+  K013 Alt-F, L (Select Project Portfolio) -> EXECUTED_DIALOG
+  K014 Alt-F, M (Commit Change) -> MENU_ONLY_NO_EXECUTION
+  K015 Alt-F, R (Refresh Data) -> EXECUTED_DOMSTRUCTURE
+  K016 Alt-F, J (Lists the last four projects that were opened and opens) -> EXECUTED_SUBMENUOPENFILERECENT
+  K017 Alt-F, X (Exit) -> EXECUTED_ACTIVEWINDOW
+  K018 Alt-E, T (Cut) -> MENU_ONLY_NO_EXECUTION
+  K019 Alt-E, C (Copy) -> EXECUTED_OPERATIONNOTICE
+  K020 Alt-E, P (Paste) -> EXECUTED_DOMSTRUCTURE
+  K021 Alt-E, A (Add) -> EXECUTED_SUBMENUOPENEDITADD
+  K022 Alt-E, L (Delete) -> EXECUTED_NATIVEDIALOGCONFIRM
+  K023 Alt-E, O (Dissolve) -> MENU_ONLY_NO_EXECUTION
+  K024 Alt-E, I (Assign) -> EXECUTED_SUBMENUOPENEDITASSIGN
+  K025 Alt-E, I, R (Resources) -> EXECUTED_SUBMENUOPENEDITASSIGN nested=NESTED_BOUND_DISABLED/EXECUTED_ACTIVE-WINDOW
+  K026 Alt-E, I, L (Resources by Role) -> EXECUTED_SUBMENUOPENEDITASSIGN nested=NESTED_LETTER_UNBOUND/EXECUTED_NATIVE-DIALOG:CONFIRM
+  K027 Alt-E, I, O (Roles) -> EXECUTED_SUBMENUOPENEDITASSIGN nested=NESTED_BOUND/EXECUTED_ACTIVE-WINDOW
+  K028 Alt-E, I, C (Activity Codes) -> EXECUTED_SUBMENUOPENEDITASSIGN nested=NESTED_BOUND_DISABLED/FLYOUT_ONLY_NO_EXECUTION
+  K029 Alt-E, I, P (Predecessors) -> EXECUTED_SUBMENUOPENEDITASSIGN nested=NESTED_BOUND_DISABLED/MENU_SWITCH_ONLY
+  K030 Alt-E, I, S (Successors) -> EXECUTED_SUBMENUOPENEDITASSIGN nested=NESTED_BOUND_DISABLED/EXECUTED_DRAWER-OPEN:TOOLS
+  K031 Alt-E, K (Link Activities) -> EXECUTED_DRAWEROPENTOOLS
+  K032 Alt-E, V (Unlink Activities) -> EXECUTED_NATIVEDIALOGCONFIRM
+  K033 Alt-E, W (Fill Down) -> MENU_ONLY_NO_EXECUTION
+  K034 Alt-E, L (Select All) -> EXECUTED_NATIVEDIALOGCONFIRM
+  K035 Alt-E, F (Find) -> EXECUTED_DIALOG
+  K036 Alt-E, N (Find Next) -> EXECUTED_DIALOG
+  K037 Alt-E, R (Replace) -> EXECUTED_DIALOG
+  K038 Alt-E, S (Spell Check) -> EXECUTED_SELECTIONAA
+  K039 Alt-E, U (User Preferences) -> EXECUTED_RAILLABELSSELECTATLEATTWOAC
+  K040 Alt-V, O (Layout) -> EXECUTED_DIALOG
+  K041 Alt-V, W (Show on Top) -> EXECUTED_DOMSTRUCTURE
+  K042 Alt-V, H (Show on Bottom) -> EXECUTED_DOMSTRUCTURE
+  K043 Alt-V, M (Timescale) -> EXECUTED_DIALOG
+  K044 Alt-V, F (Filter By) -> EXECUTED_DIALOG
+  K045 Alt-V, G (Group and Sort By) -> EXECUTED_DIALOG
+  K046 Alt-V, P (Progress Spotlight) -> EXECUTED_RAILLABELSPROGRESPOTLIGHTMEAPROGRESPOTLIGHTMEA
+  K047 Alt-V, T (Attachments) -> EXECUTED_RAILLABELSPROGRESPOTLIGHTMEAPROGRESPOTLIGHTMEA
+  K048 Alt-V, N (Table Font and Row) -> EXECUTED_DIALOG
+  K049 Alt-V, R (Arrange Children) -> EXECUTED_RAILLABELSPROGRESPOTLIGHTMEAPROGRESPOTLIGHTMEA
+  K050 Alt-V, L (Align Children) -> EXECUTED_RAILLABELSPROGRESPOTLIGHTMEAPROGRESPOTLIGHTMEA
+  K051 Alt-V, X (Chart Box Template) -> EXECUTED_DIALOG
+  K052 Alt-V, N (Chart Font and Colors) -> EXECUTED_DIALOG
+  K053 Alt-V, H (Hint Help) -> EXECUTED_DOMSTRUCTURE
+  K054 Alt-V, S (Status Bar) -> EXECUTED_RAILLABELSPROGRESPOTLIGHTMEAPROGRESPOTLIGHTMEA
+  K055 Alt-V, Z (Zoom) -> EXECUTED_RAILLABELSSELECTANACTIVITYINSELECTANACTIVITYINSELECTANACTIVITYINSELECTANACTIVITYINSELECTANACTIVITYINSELECTANACTIVITYINSELECTANACTIVITYINHELPDIOLVEDELETE
+  K056 Alt-V, E (Expand All) -> MENU_ONLY_NO_EXECUTION
+  K057 Alt-V, C (Collapse All) -> EXECUTED_ROWVISIBILITY
+  K058 Alt-V, T (Toolbars) -> EXECUTED_RAILLABELSPROGRESPOTLIGHTMEAPROGRESPOTLIGHTMEA
+  K059 Alt-P, A (Activities) -> EXECUTED_ACTIVEWINDOW
+  K060 Alt-P, S (Resource Assignments) -> EXECUTED_ACTIVEWINDOW
+  K061 Alt-P, W (WBS) -> EXECUTED_ACTIVEWINDOW
+  K062 Alt-P, E (Expenses) -> EXECUTED_ACTIVEWINDOW
+  K063 Alt-P, D (Work Products and Documents) -> EXECUTED_ACTIVEWINDOW
+  K064 Alt-P, T (Thresholds) -> EXECUTED_ACTIVEWINDOW
+  K065 Alt-P, I (Issues) -> EXECUTED_ACTIVEWINDOW
+  K066 Alt-P, R (Risks) -> EXECUTED_ACTIVEWINDOW
+    en,assign:full-sweep exit=127
+=== 10:36:44 FINISHED ===
+boot-state.json
+build.json
+en-cascades.json
+runtime.json
+=== 10:39:15 en,assign:full-sweep busy=0 SKIP_BUILD=1 ===
+Help register: 136 rows, 22 direct combos, 114 hot keys, Alt menu letters: f,e,v,p,n,t,a,h
+  SKIP_BUILD=1 -> measuring the existing bundle (not a fresh-product run)
+starting isolated preview runtime (fresh SQLite, own port) ...
+runtime http://127.0.0.1:60035
+  booted: locale=fa/rtl rows=14
+--- phase en ---
+  locale pinned: en -> doc en/ltr
+  top-level menus: workspace(f) edit(e) view(v) project(p) organization(o) tools(t) help(h)
+  menu items read: 156 across 7 menus, 53 submenu rows
+  K001 Alt-F, N (New) -> EXECUTED_ACTIVEWINDOW
+  K002 Alt-F, O (Open) -> EXECUTED_ACTIVEWINDOW
+  K003 Alt-F, C (Close All) -> EXECUTED_ACTIVEWINDOW
+  K004 Alt-F, U (Page Setup) -> EXECUTED_DIALOG
+  K005 Alt-F, S (Print Setup) -> EXECUTED_PRINTCALL
+  K006 Alt-F, V (Print Preview) -> EXECUTED_PRINTCALL
+  K007 Alt-F, P (Print) -> EXECUTED_PRINTCALL
+  K008 Alt-F, I (Import) -> EXECUTED_ACTIVEWINDOW
+  K009 Alt-F, E (Export) -> EXECUTED_DIRTY
+  K010 Alt-F, D (Send Project) -> MENU_ONLY_NO_EXECUTION
+  K011 Alt-F, H (Check In) -> EXECUTED_DIALOG
+  K012 Alt-F, K (Check Out) -> EXECUTED_DIALOG
+  K013 Alt-F, L (Select Project Portfolio) -> EXECUTED_DIALOG
+  K014 Alt-F, M (Commit Change) -> MENU_ONLY_NO_EXECUTION
+  K015 Alt-F, R (Refresh Data) -> EXECUTED_DOMSTRUCTURE
+  K016 Alt-F, J (Lists the last four projects that were opened and opens) -> EXECUTED_SUBMENUOPENFILERECENT
+  K017 Alt-F, X (Exit) -> EXECUTED_ACTIVEWINDOW
+  K018 Alt-E, T (Cut) -> EXECUTED_OPERATIONNOTICE
+  K019 Alt-E, C (Copy) -> EXECUTED_OPERATIONNOTICE
+  K020 Alt-E, P (Paste) -> EXECUTED_MENUSWITCHPROJECT
+  K021 Alt-E, A (Add) -> EXECUTED_SUBMENUOPENEDITADD
+  K022 Alt-E, L (Delete) -> EXECUTED_NATIVEDIALOGCONFIRM
+  K023 Alt-E, O (Dissolve) -> MENU_ONLY_NO_EXECUTION
+  K024 Alt-E, I (Assign) -> EXECUTED_SUBMENUOPENEDITASSIGN
+  K025 Alt-E, I, R (Resources) -> EXECUTED_SUBMENUOPENEDITASSIGN nested=NESTED_BOUND_DISABLED/EXECUTED_ACTIVE-WINDOW
+  K026 Alt-E, I, L (Resources by Role) -> EXECUTED_SUBMENUOPENEDITASSIGN nested=NESTED_LETTER_UNBOUND/EXECUTED_SUBMENU-OPEN:EDITASSIGN
+  K027 Alt-E, I, O (Roles) -> EXECUTED_SUBMENUOPENEDITASSIGN nested=NESTED_BOUND/EXECUTED_ACTIVE-WINDOW
+  K028 Alt-E, I, C (Activity Codes) -> EXECUTED_SUBMENUOPENEDITASSIGN nested=NESTED_BOUND_DISABLED/FLYOUT_ONLY_NO_EXECUTION
+  K029 Alt-E, I, P (Predecessors) -> EXECUTED_SUBMENUOPENEDITASSIGN nested=NESTED_BOUND_DISABLED/EXECUTED_DRAWER-OPEN:TOOLS
+  K030 Alt-E, I, S (Successors) -> EXECUTED_SUBMENUOPENEDITASSIGN nested=NESTED_BOUND_DISABLED/EXECUTED_DRAWER-OPEN:TOOLS
+  K031 Alt-E, K (Link Activities) -> EXECUTED_DRAWEROPENTOOLS
+  K032 Alt-E, V (Unlink Activities) -> EXECUTED_NATIVEDIALOGCONFIRM
+  K033 Alt-E, W (Fill Down) -> MENU_ONLY_NO_EXECUTION
+  K034 Alt-E, L (Select All) -> EXECUTED_NATIVEDIALOGCONFIRM
+  K035 Alt-E, F (Find) -> EXECUTED_DIALOG
+  K036 Alt-E, N (Find Next) -> EXECUTED_DIALOG
+  K037 Alt-E, R (Replace) -> EXECUTED_DIALOG
+  K038 Alt-E, S (Spell Check) -> EXECUTED_SELECTIONAA
+  K039 Alt-E, U (User Preferences) -> EXECUTED_RAILLABELSSELECTATLEATTWOAC
+  K040 Alt-V, O (Layout) -> EXECUTED_DIALOG
+  K041 Alt-V, W (Show on Top) -> EXECUTED_DOMSTRUCTURE
+  K042 Alt-V, H (Show on Bottom) -> EXECUTED_DOMSTRUCTURE
+  K043 Alt-V, M (Timescale) -> EXECUTED_DIALOG
+  K044 Alt-V, F (Filter By) -> EXECUTED_DIALOG
+  K045 Alt-V, G (Group and Sort By) -> EXECUTED_DIALOG
+  K046 Alt-V, P (Progress Spotlight) -> EXECUTED_RAILLABELSPROGRESPOTLIGHTMEAPROGRESPOTLIGHTMEA
+  K047 Alt-V, T (Attachments) -> EXECUTED_RAILLABELSPROGRESPOTLIGHTMEAPROGRESPOTLIGHTMEA
+  K048 Alt-V, N (Table Font and Row) -> EXECUTED_DIALOG
+  K049 Alt-V, R (Arrange Children) -> EXECUTED_CHROMECHROMERAILSTRUEFALSE
+  K050 Alt-V, L (Align Children) -> EXECUTED_RAILLABELSPROGRESPOTLIGHTMEAPROGRESPOTLIGHTMEA
+  K051 Alt-V, X (Chart Box Template) -> EXECUTED_DIALOG
+  K052 Alt-V, N (Chart Font and Colors) -> EXECUTED_DIALOG
+  K053 Alt-V, H (Hint Help) -> EXECUTED_DOMSTRUCTURE
+  K054 Alt-V, S (Status Bar) -> EXECUTED_RAILLABELSPROGRESPOTLIGHTMEAPROGRESPOTLIGHTMEA
+  K055 Alt-V, Z (Zoom) -> EXECUTED_DOMSTRUCTURE
+  K056 Alt-V, E (Expand All) -> MENU_ONLY_NO_EXECUTION
+  K057 Alt-V, C (Collapse All) -> EXECUTED_ROWVISIBILITY
+  K058 Alt-V, T (Toolbars) -> EXECUTED_RAILLABELSPROGRESPOTLIGHTMEAPROGRESPOTLIGHTMEA
+  K059 Alt-P, A (Activities) -> MENU_ONLY_NO_EXECUTION
+  K060 Alt-P, S (Resource Assignments) -> EXECUTED_ACTIVEWINDOW
+  K061 Alt-P, W (WBS) -> EXECUTED_ACTIVEWINDOW
+  K062 Alt-P, E (Expenses) -> EXECUTED_ACTIVEWINDOW
+  K063 Alt-P, D (Work Products and Documents) -> EXECUTED_ACTIVEWINDOW
+  K064 Alt-P, T (Thresholds) -> EXECUTED_ACTIVEWINDOW
+  K065 Alt-P, I (Issues) -> EXECUTED_ACTIVEWINDOW
+  K066 Alt-P, R (Risks) -> EXECUTED_ACTIVEWINDOW
+  K067 Alt-P, P (Set Default Project) -> EXECUTED_RAILLABELSPROGRESPOTLIGHTMEAPROGRESPOTLIGHTMEA
+  K068 Alt-N, P (Projects) -> NO_EFFECT
+  K069 Alt-N, E (Enterprise Project Structure) -> NO_EFFECT
+  K070 Alt-N, C (Tracking) -> NO_EFFECT
+  K071 Alt-N, F (Project Portfolios) -> STATE_CHANGED_UNATTRIBUTED
+  K072 Alt-N, R (Resources) -> STATE_CHANGED_UNATTRIBUTED
+  K073 Alt-N, O (Roles) -> STATE_CHANGED_UNATTRIBUTED
+  K074 Alt-N, O (OBS) -> STATE_CHANGED_UNATTRIBUTED
+  K075 Alt-N, S (Resource Codes) -> STATE_CHANGED_UNATTRIBUTED
+  K076 Alt-N, J (Project Codes) -> STATE_CHANGED_UNATTRIBUTED
+  K077 Alt-N, C (Activity Codes) -> NO_EFFECT
+  K078 Alt-N, C (Calendars) -> NO_EFFECT
+  K079 Alt-N, E (Resource Shifts) -> NO_EFFECT
+  K080 Alt-N, V (Activity Step Templates) -> STATE_CHANGED_UNATTRIBUTED
+  K081 Alt-N, A (Cost Accounts) -> STATE_CHANGED_UNATTRIBUTED
+  K082 Alt-N, F (Funding Sources) -> STATE_CHANGED_UNATTRIBUTED
+  K083 Alt-N, U (Resource Curves) -> STATE_CHANGED_UNATTRIBUTED
+  K084 Alt-N, N (External Applications) -> STATE_CHANGED_UNATTRIBUTED
+  K085 Alt-T, S (Schedule) -> EXECUTED_DRAWEROPENTOOLS
+  K086 Alt-T, L (Level Resources) -> EXECUTED_RAILLABELSREQUIRETHEPROJECTACUBIKEEPONECANONICNOLAYOUTCHANGETORESELECTATLEATTWOACFILLDOWNNEEDEDITABHELPDIOLVEDELETECUBIDIOLVEHELP
+  K087 Alt-T, A (Apply Actuals) -> EXECUTED_DIALOG
+  K088 Alt-T, U (Update Progress) -> EXECUTED_DIALOG
+  K089 Alt-T, Z (Summarize) -> EXECUTED_DIALOG
+  K090 Alt-T, Z, O (Open Projects) -> EXECUTED_DIALOG nested=NESTED_BOUND/EXECUTED_DIALOG
+  K091 Alt-T, Z, A (All Projects) -> EXECUTED_DIALOG nested=NESTED_BOUND/EXECUTED_DIALOG
+  K092 Alt-T, J (Job Services) -> EXECUTED_DIALOG
+  K093 Alt-T, O (Store Period Performance) -> EXECUTED_ACTIVEWINDOW
+  K094 Alt-T, G (Global Change) -> EXECUTED_DIALOG
+  K095 Alt-T, M (Monitor Thresholds) -> EXECUTED_DIALOG
+  K096 Alt-T, I (Issue Navigation) -> EXECUTED_DIALOG
+  K097 Alt-T, P (Reports) -> EXECUTED_SUBMENUOPENTOOLSREPORTS
+  K098 Alt-T, P, P (Reports) -> EXECUTED_SUBMENUOPENTOOLSREPORTS nested=NESTED_BOUND/EXECUTED_ACTIVE-WINDOW
+  K099 Alt-T, P, G (Report Groups) -> EXECUTED_SUBMENUOPENTOOLSREPORTS nested=NESTED_BOUND/EXECUTED_DIALOG
+  K100 Alt-T, P, B (Batch Reports) -> EXECUTED_SUBMENUOPENTOOLSREPORTS nested=NESTED_BOUND/EXECUTED_DIALOG
+  K101 Alt-T, W (Report Wizard) -> EXECUTED_DIALOG
+  K102 Alt-T, P (Publish) -> EXECUTED_SUBMENUOPENTOOLSREPORTS
+  K103 Alt-T, P, P (Project Web Site) -> EXECUTED_SUBMENUOPENTOOLSREPORTS nested=NESTED_BOUND/EXECUTED_ACTIVE-WINDOW
+  K104 Alt-T, P, A (Activity Layouts) -> EXECUTED_SUBMENUOPENTOOLSREPORTS nested=NESTED_LETTER_UNBOUND/EXECUTED_SUBMENU-OPEN:TOOLSREPORTS
+  K105 Alt-T, P, T (Tracking Layouts) -> EXECUTED_SUBMENUOPENTOOLSREPORTS nested=NESTED_LETTER_UNBOUND/EXECUTED_SUBMENU-OPEN:TOOLSREPORTS
+  K112 Alt-H, L (Local Help) -> EXECUTED_NEWTABDEDOCUMENTATION
+  K113 Alt-H, O (Online Help) -> EXECUTED_NEWTABHTTPSDOCSORACLECOMCDGCLIENTHELPENUSSCHEDULINGPROJECTSHTM
+  K114 Alt-H, A (About Primavera P6 Professional) -> EXECUTED_DIALOG
+  administrator locale re-pinned: en -> en/ltr
+  project administrator menus: workspace(f) edit(e) view(v) project(p) organization(o) tools(t) administration(a) help(h)
+  K106 Alt-A, U (Users) -> EXECUTED_ACTIVEWINDOW
+  K107 Alt-A, S (Security Profiles) -> EXECUTED_ACTIVEWINDOW
+  K108 Alt-A, P (Admin Preferences) -> EXECUTED_ACTIVEWINDOW
+  K109 Alt-A, C (Admin Categories) -> EXECUTED_ACTIVEWINDOW
+  K110 Alt-A, C (Currencies) -> EXECUTED_ACTIVEWINDOW
+  K111 Alt-A, F (Financial Period Calendars) -> EXECUTED_ACTIVEWINDOW
+  en phase: menus 15, sequences 89, rows 114/114
+--- phase assign ---
+  Alt-E, I, R: flyout=false rows=0 this=none ran=dialog+focus-into-control:input[text]
+  Alt-E, I, O: flyout=true rows=5 this=edit.assign.roles ran=active-window+surface+window-strip+rail-captions:-display:display.fullscreen=Full Screen +display:display.fullscreen=Enter full  creen+layout:detailsHidden:false->true,detailsCollapsed:false->true
+  Alt-E, I, C: flyout=true rows=5 this=edit.assign.activity-codes ran=nothing
+  Alt-E, I, P: flyout=true rows=5 this=edit.assign.predecessors ran=drawer-open:tools+rail-labels:-Switch to the Activiti/Switch to the Activiti/Switch to the Activiti/Switch to the Activiti/Switch to the Activiti/Switch to the Activiti/Switch to the Activiti/Switch to the Activiti/Switch to the Activiti/Switch to the Activiti/Switch to the Activiti/Switch to the Activiti/Switch to the Activiti/Switch to the Activiti/Switch to the Activiti/Switch to the Activiti/Switch to the Activiti/Switch to the Activiti/Switch to the Activiti/Switch to the Activiti/Switch to the Activiti/Switch to the Activiti/Switch to the Activiti/Switch to the Activiti/Switch to the Activiti/Switch to the Activiti/Switch to the Activiti/Switch to the Activiti/Switch to the Activiti/Switch to the Activiti/Switch to the Activiti/Switch to the Activiti/Switch to the Activiti/Switch to the Activiti/Switch to the Activiti/Switch to the Activiti/Switch to the Activiti/Switch to the Activiti/Switch to the Activiti/Switch to the Activiti/Switch to the Activiti/Switch to the Activiti/Switch to the Activiti/Switch to the Activiti/Switch to the Activiti/Switch to the Activiti/Switch to the Activiti/Switch to the Activiti/Switch to the Activiti/Switch to the Activiti/Switch to the Activiti/Switch to the Activiti/Switch to the Activiti/Switch to the Activiti/Switch to the Activiti/Switch to the Activiti +Select at lea t two ac/Help'  Di olve delete +rail-captions:-display:display.fullscreen=Enter full  creen +display:display.fullscreen=Full Screen
+  Alt-E, I, S: flyout=true rows=5 this=edit.assign.successors ran=drawer-open:tools
+done -> D:\CUBI\AppData\Local\cubi-l5-kb04\apps\web\e2e\artifacts\stage47
+    en,assign:full-sweep exit=0
+=== 11:14:09 FINISHED ===
+assign-cascade.json
+boot-state.json
+build.json
+en-DONE.json
+en-cascades.json
+runtime.json
+summary.json
+=== 11:54:11 en:full-sweep busy=0 SKIP_BUILD=1 ===
+Help register: 136 rows, 22 direct combos, 114 hot keys, Alt menu letters: f,e,v,p,n,t,a,h
+  SKIP_BUILD=1 -> measuring the existing bundle (not a fresh-product run)
+starting isolated preview runtime (fresh SQLite, own port) ...
+runtime http://127.0.0.1:61723
+  booted: locale=fa/rtl rows=14
+--- phase en ---
+  locale pinned: en -> doc en/ltr
+  forced redo (K042,K053,K055,K056,K059) -> planner item dumps re-read, 7 dropped of 15 kept 8
+  top-level menus: workspace(f) edit(e) view(v) project(p) organization(o) tools(t) help(h)
+  menu items read: 325 across 15 menus, 113 submenu rows
+  K042 Alt-V, H (Show on Bottom) -> EXECUTED_DOMSTRUCTURE
+  K053 Alt-V, H (Hint Help) -> MENU_ONLY_NO_EXECUTION
+  K055 Alt-V, Z (Zoom) -> EXECUTED_DOMSTRUCTURE
+PHASE_ERROR en: Error: WAIT_TIMEOUT: baseline reset
+done -> D:\CUBI\AppData\Local\cubi-l5-kb04\apps\web\e2e\artifacts\stage47
+FAILED_PHASES: en(Error: WAIT_TIMEOUT: baseline reset |     at Page.waitFor (file:///D:/CUBI/AppData/Local/c)
+    en:full-sweep exit=1
+=== 12:01:35 FINISHED ===
+assign-cascade.json
+boot-state.json
+build.json
+en-DONE.json
+en-cascades.json
+fatal-en.txt
+runtime.json
+summary.json
+=== 12:15:30 en:full-sweep busy=0 SKIP_BUILD=1 ===
+Help register: 136 rows, 22 direct combos, 114 hot keys, Alt menu letters: f,e,v,p,n,t,a,h
+  SKIP_BUILD=1 -> measuring the existing bundle (not a fresh-product run)
+starting isolated preview runtime (fresh SQLite, own port) ...
+runtime http://127.0.0.1:65007
+FATAL PAGE_EVALUATION_FAILED: SyntaxError: missing ) after argument list
+(() => {
+    const a = document.activeElement;
+    const label = (el) => {
+      if (!el) return "";
+      const inner = el.querySelector ? el.querySelector(".cp-menubar-item-label") : null;
+      return ((inner ? inner.textContent : el.textContent) || "").trim().slice(0, 60);
+    };
+    return JSON.stringify({
+      lang: document.documentElement.lang || "(none)",
+      dir: document.documentElement.dir || "(none)",
+      focus: a ? a.tagName + "|" + (a.dataset.desktopCommand ?? a.dataset.desktopMenu ?? a.dataset.desktopMenuItem ?? a.dataset.shortcutId ?? a.id ?? "") + "|" + label(a) : null,
+      // Harness fix: Help rows such as Edit > Find activate by moving the caret
+      // into a filter field, which produces no dialog and no layout change, so
+      // the earlier snapshot scored them as inert.
+      focusEditable: a ? ["INPUT", "TEXTAREA", "SELECT"].includes(a.tagName) || a.isContentEditable === true : false,
+      focusTarget: (!a ? null : (a.dataset.activityFilter !== undefined ? "[data-activity-filter]"
+        : a.dataset.filterId !== undefined ? "[data-filter-id]"
+        : a.getAttribute("role") === "searchbox" ? "[role=searchbox]"
+        : a.tagName === "INPUT" ? "input[" + (a.type ?? "text") + "]" : a.tagName)),
+      dialogs: [...document.querySelectorAll("dialog[open]")].map((d) => d.dataset.desktopDialog ?? "dialog"),
+      popups: [...document.querySelectorAll("[data-desktop-popup],[data-desktop-submenu-popup]")].filter((p) => !p.hidden).map((p) => p.dataset.desktopPopup ?? p.dataset.desktopSubmenuPopup),
+      // Harness fix: a window row activates a workspace window, not a dialog, so
+      // a probe that only watched dialogs called working commands inert.
+      activeWindow: document.querySelector(".cp-workspace")?.dataset.activeMenu ?? null,
+      openWindows: [...document.querySelectorAll("[data-window-tab]")].map((t) => t.dataset.windowTab + (t.getAttribute("aria-selected") === "true" ? "*" : "")),
+      adminTab: document.querySelector("[data-admin-body]")?.dataset.adminActiveTab ?? null,
+      /* Harness fix (KB-04, measured on gitHead 19dfd040b): the Activity Details pane switches
+         tabs in place, and no channel read which one was showing. Edit > Assign > Activity Codes
+         (K028, Alt-E, I, C) runs main.ts:3945-3955, whose whole effect is
+         container.querySelector('[data-detail-tab="codes"]').click() - a tab switch and a focus
+         move, so it cannot produce a dialog, a window, a drawer or a layout delta. The row's fresh
+         record proved the instrument, not the product: the flyout opened, the live row read
+         {id: "edit.assign.activity-codes", command: "tools.activity-codes", disabled: false}, the
+         key recorder read [{key: "c", prevented: true}] - the shell took the key - and activation
+         was empty, which the verdict rule can only report as FLYOUT_ONLY_NO_EXECUTION. The tab
+         strip is now read the same way the admin tab is: the selected one, plus whether the
+         documented target exists at all, which is the fact that separates "already there" from
+         "the pane never renders that tab". */
+      detailTab: document.querySelector("[data-detail-tab][aria-selected="true"]")?.dataset.detailTab ?? null,
+      detailTabs: [...document.querySelectorAll("[data-detail-tab]")].map((t) => t.dataset.detailTab),
+      surfaces: [...document.querySelectorAll("[data-reports-page],[data-exchange-page],[data-administration-page],[data-backup-page],[data-roles-page],[data-resources-page],[data-assignments-page],[data-documents-page],[data-expenses-page],[data-cost-page],[data-issues-page],[data-risks-page],[data-thresholds-page],[data-calendar-page],[data-progress-page],[data-tracking-page],[data-fb-page],[data-settings-page]")].map((p) => [...p.attributes].find((n) => /^data-.*-page$/.test(n.name))?.name ?? "page"),
+      visibleRows: document.querySelectorAll("#cp-activity-grid tbody tr[data-activity-id]:not([hidden])").length,
+      // Harness fix: Undo/Redo act on the persisted column layout, which the earlier
+      // snapshot could only see through a generic element-count delta. The visible
+      // column count is the fact the layout history changes.
+      columnCount: document.querySelectorAll("#cp-activity-grid thead th[data-column-id]").length,
+      // Harness fix: several File/Tools commands (Print, Interchange, Schedule,
+      // Formula, Reference) reveal a tool drawer rather than opening a dialog or
+      // switching a window. With no drawer channel the probe could not see them.
+      // The label is the drawer's own identity: the earlier version appended the
+      // first heading inside it, which read as a false command name ("Add
+      // activity") when the Schedule drawer was opened.
+      drawers: [...document.querySelectorAll("[data-tools-drawer],[data-wbs-drawer],[data-nav-flyout]")].filter((d) => !d.hidden).map((d) => (d.hasAttribute("data-tools-drawer") ? "tools" : d.hasAttribute("data-wbs-drawer") ? "wbs" : d.hasAttribute("data-nav-flyout") ? "nav" : (d.id || "drawer"))),
+      // Harness fix: Help > Local Help (and any future row that hands the user a
+      // separate document) shows nothing in this page's DOM. The stub installed
+      // at boot records the URL the command asked the browser to open, so the row
+      // is measured on its real effect instead of scoring as inert.
+      opens: [...(window.__cubiOpenCalls ?? [])],
+      // Harness fix: Cut/Copy/Paste/Delete report themselves through the
+      // activity-operation notice, which the earlier snapshot could not see, so
+      // executed commands were scored as inert.
+      opNotice: (document.querySelector("[data-activity-operation-notice]")?.textContent || "").trim().slice(0, 90) + "|" + (document.querySelector("[data-activity-operation-notice]")?.dataset.state ?? ""),
+      // Harness fix: Help's Edit rows are documented on a selected activity, so
+      // the probe has to know whether a selection is actually in place.
+      selectedRows: document.querySelectorAll('#cp-activity-grid tbody tr[data-activity-id][aria-selected="true"]').length,
+      selectedId: document.querySelector('#cp-activity-grid tbody tr[data-activity-id][aria-selected="true"]')?.dataset.activityId ?? null,
+      // Harness fix: a command can also show itself by moving the caret into a
+      // grid row (Find Next focuses the row it selected), which the earlier
+      // editable-control channel could not see.
+      focusRowId: a?.closest?.('#cp-activity-grid tbody tr[data-activity-id]')?.dataset.activityId ?? null,
+      notice: (document.querySelector(".cp-notice, [data-desktop-notice], .cp-status-line")?.textContent || "").trim().slice(0, 90),
+      dirty: (document.querySelector("[data-unsaved], .is-dirty")?.textContent || "").trim().slice(0, 60),
+      // Harness fix: Ctrl+P reaches window.print(), which leaves no trace a
+      // snapshot can see, so the call is counted through a stub installed once
+      // after boot instead of scoring a working command as inert.
+      printCalls: window.__cubiPrintCalls ?? 0,
+      // Harness fix: the View rows Help documents change layout, scale, chrome
+      // visibility and WBS expansion rather than opening a dialog, and none of
+      // those channels were read, so executed commands scored as inert.
+      layout: {
+        // Harness fix: the unscoped [data-top-layout] / [data-bottom-layout] selectors
+        // also match the two empty-valued <select> controls inside
+        // renderLayoutOptionsDialog, and that dialog comes earlier in document order,
+        // so every layout reading was "" and a View row that really changed the pane
+        // (Alt+V, H -> Show on Bottom) scored as an inert chord. Read the applied
+        // layout off the surfaces that carry it: main.cp-main and section.cp-p6-split.
+        top: document.querySelector("section.cp-p6-split[data-top-layout]")?.dataset.topLayout ?? null,
+        bottom: document.querySelector("main.cp-main[data-bottom-layout]")?.dataset.bottomLayout ?? null,
+        layoutDialog: {
+          top: document.querySelector(".cp-layout-options-dialog [data-top-layout]")?.value ?? null,
+          bottom: document.querySelector(".cp-layout-options-dialog [data-bottom-layout]")?.value ?? null,
+        },
+        detailsHidden: document.querySelector("#cp-details")?.hasAttribute("hidden") ?? null,
+        detailsCollapsed: document.querySelector("[data-details-collapsed]")?.dataset.detailsCollapsed ?? null,
+        timescale: (() => { const ax = document.querySelector(".cp-gantt-axis"); return ax ? [ax.dataset.timescaleLines, ax.dataset.timescaleFormat, ax.dataset.timescaleInterval, ax.dataset.timescaleType].join(",") : null })(),
+        ticks: document.querySelectorAll("[data-gantt-tick]").length,
+        collapsedBranches: document.querySelectorAll('[data-wbs-toggle][aria-expanded="false"]').length,
+        ganttHidden: document.querySelector("#cp-gantt")?.hasAttribute("hidden") ?? null,
+        chrome: { ...document.documentElement.dataset },
+        lineNumbers: document.querySelectorAll("[data-line-number], .cp-p6-row-number").length,
+        // Harness fix (toolbar rows scored inert): the toolbar menus reorder buttons,
+        // restyle a family, add a group separator or hide a button. None of those show
+        // up as an innerHTML length delta - moving "Refresh" between "Baselines" and
+        // "Import / Export" rewrites the same characters - so the rail's own model is
+        // read instead: which families are shown, in which order, with which style.
+        rail: {
+          families: [...document.querySelectorAll("[data-tool-family]")].map((f) => f.dataset.toolFamilyId ?? f.dataset.toolFamily ?? "?").join(","),
+          buttons: [...document.querySelectorAll("[data-tool-rail-button]")].map((b) => (b.dataset.toolFamilyId ?? "?") + ":" + (b.dataset.toolCommandId ?? "?")).join(","),
+          styles: [...document.querySelectorAll("[data-tool-rail-button]")].map((b) => b.dataset.toolStyle ?? "?").join(","),
+          // Harness fix (rename rows scored inert): a renamed button keeps its command id,
+          // family and style, so none of the channels above move when the label changes -
+          // the only thing the user sees change is the caption. The rail's own text is read
+          // here so Rename/Reset have an observable result.
+          labels: [...document.querySelectorAll("[data-tool-rail-button]")].map((b) => (b.textContent || "").trim().replace(/[,，]/g, " ").replace(/s+/g, " ").slice(0, 22)).join(","),
+          // Harness fix (rename still scored inert after the channel above): a rail family in
+          // "icon" style renders no text node at all - workspace-toolbar-view.ts:104 emits the
+          // caption span only when family.style !== "icon", and line 105 carries the same
+          // string in aria-label. So textContent is empty for an icon rail and a rename cannot
+          // move it. aria-label is the caption the accessibility tree and the tooltip show,
+          // which is what a user actually perceives, so the keyed caption is measured too.
+          captions: [...document.querySelectorAll("[data-tool-rail-button]")].map((b) => (b.dataset.toolFamilyId ?? "?") + ":" + (b.dataset.toolCommandId ?? "?") + "=" + ((b.getAttribute("aria-label") || b.textContent || "").trim().replace(/[,，]/g, " ").replace(/s+/g, " ").slice(0, 22))).join(","),
+          hidden: document.querySelectorAll("[data-tool-rail-button][data-tool-hidden], .cp-tool-btn[style*='display: none']").length,
+          separators: document.querySelectorAll("[data-tool-separator], .cp-tool-separator").length,
+          locked: document.querySelector("[data-tool-rail]")?.dataset.toolbarsLocked ?? null,
+          // Harness fix (toggle-lock scored inert): no element carries a lock dataset
+          // attribute, so the channel above can never move. The product exposes the
+          // locked state by swapping the rail menu's own icon - workspace-toolbar-view.ts:158
+          // renders workspaceIcon(locked ? "lock" : "settings") inside
+          // [data-tool-rail-menu] - which is what a user sees, so that is what is measured.
+          lock_icon: document.querySelector("[data-tool-rail-menu] [data-cp-icon]")?.dataset?.cpIcon ?? null,
+        },
+        elementCount: document.querySelectorAll("*").length
+      }
+    });
+  })()
+    en:full-sweep exit=1
+=== 12:17:02 FINISHED ===
+assign-cascade.json
+boot-state.json
+build.json
+en-DONE.json
+en-cascades.json
+fatal-en.txt
+fatal.txt
+runtime.json
+summary.json
+=== 12:22:26 en:full-sweep busy=0 SKIP_BUILD=1 ===
+Help register: 136 rows, 22 direct combos, 114 hot keys, Alt menu letters: f,e,v,p,n,t,a,h
+  SKIP_BUILD=1 -> measuring the existing bundle (not a fresh-product run)
+starting isolated preview runtime (fresh SQLite, own port) ...
+runtime http://127.0.0.1:49496
+  booted: locale=fa/rtl rows=14
+--- phase en ---
+  locale pinned: en -> doc en/ltr
+  forced redo (K028,K053,K056,K059) -> planner item dumps re-read, 7 dropped of 15 kept 8
+  top-level menus: workspace(f) edit(e) view(v) project(p) organization(o) tools(t) help(h)
+  menu items read: 325 across 15 menus, 113 submenu rows
+  K028 Alt-E, I, C (Activity Codes) -> EXECUTED_SUBMENUOPENEDITASSIGN nested=NESTED_BOUND_DISABLED/EXECUTED_DETAIL-TAB:GENERAL-CODES
+  K053 Alt-V, H (Hint Help) -> EXECUTED_DETAILTABNONECODES
+PHASE_ERROR en: Error: WAIT_TIMEOUT: baseline reset (page={"ready":"complete","href":"http://127.0.0.1:49496/app?view=live&project=preview-rps-01","grid":true,"rows":0,"trs":7,"tabs":["project","schedule*"],"active":"schedule","top":"table-gantt","bottom":"details","dialogs":[]} window={"already":false,"clicked":"schedule","before":"project","after":"schedule","grid_visible":false})
+done -> D:\CUBI\AppData\Local\cubi-l5-kb04\apps\web\e2e\artifacts\stage47
+FAILED_PHASES: en(Error: WAIT_TIMEOUT: baseline reset (page={"ready":"complete","href":"http://127.0.0.1:494)
+    en:full-sweep exit=127
+=== 12:29:46 FINISHED ===
+assign-cascade.json
+boot-state.json
+build.json
+en-DONE.json
+en-cascades.json
+fatal-en.txt
+fatal.txt
+runtime.json
+summary.json
+=== 12:35:29 en:full-sweep busy=0 SKIP_BUILD=1 ===
+Help register: 136 rows, 22 direct combos, 114 hot keys, Alt menu letters: f,e,v,p,n,t,a,h
+  SKIP_BUILD=1 -> measuring the existing bundle (not a fresh-product run)
+starting isolated preview runtime (fresh SQLite, own port) ...
+runtime http://127.0.0.1:51258
+  booted: locale=fa/rtl rows=14
+--- phase en ---
+  locale pinned: en -> doc en/ltr
+  forced redo (K056,K059) -> planner item dumps re-read, 7 dropped of 15 kept 8
+  top-level menus: workspace(f) edit(e) view(v) project(p) organization(o) tools(t) help(h)
+  menu items read: 325 across 15 menus, 113 submenu rows
+PHASE_ERROR en: Error: WAIT_TIMEOUT: baseline reset (page={"ready":"complete","href":"http://127.0.0.1:51258/app?view=live&project=preview-rps-01","grid":true,"rows":0,"trs":7,"tabs":["project","schedule*"],"active":"schedule","top":"table-gantt","bottom":"details","dialogs":[]} window={"already":false,"clicked":"schedule","before":"project","after":"schedule","grid_visible":false} diag={"row_attrs":["role=row data-wbs-row=WBS-RPS-ROOT data-band-key=WBS-RPS-ROOT data-wbs-level=1 data-wbs-depth=0 data-wbs-collapsed=false tabindex=0 aria-label=1 Riverside Pump Station U aria-expanded=true class=cp-p6-wbs-band cp-p6-tree- style=--cp-wbs-level:#0000ff;--c","role=row data-wbs-row=WBS-RPS-PM data-band-key=WBS-RPS-PM data-wbs-level=2 data-wbs-depth=1 data-wbs-collapsed=true tabindex=0 aria-label=1 Project management aria-expanded=false class=cp-p6-wbs-band cp-p6-tree- style=--cp-wbs-level:#80ff80;--c","role=row data-wbs-row=WBS-RPS-CIVIL data-band-key=WBS-RPS-CIVIL data-wbs-level=2 data-wbs-depth=1 data-wbs-collapsed=true tabindex=0 aria-label=2 Civil works aria-expanded=false class=cp-p6-wbs-band cp-p6-tree- style=--cp-wbs-level:#80ff80;--c"],"row_cells":["−1|Riverside Pump Stati|","+1|Project management|","+2|Civil works|"],"tables":[],"grid_visible":true,"grid_text":"Activity Grid\n                    \n                      \n                      \n                      \n                ","activity_ids_anywhere":0,"window_tabs":["project","schedule*"]})
+done -> D:\CUBI\AppData\Local\cubi-l5-kb04\apps\web\e2e\artifacts\stage47
+FAILED_PHASES: en(Error: WAIT_TIMEOUT: baseline reset (page={"ready":"complete","href":"http://127.0.0.1:512)
+    en:full-sweep exit=1
+=== 12:39:12 FINISHED ===
+assign-cascade.json
+boot-state.json
+build.json
+en-DONE.json
+en-cascades.json
+fatal-en.txt
+fatal.txt
+runtime.json
+summary.json
+=== 12:42:51 en:full-sweep busy=0 SKIP_BUILD=1 ===
+Help register: 136 rows, 22 direct combos, 114 hot keys, Alt menu letters: f,e,v,p,n,t,a,h
+  SKIP_BUILD=1 -> measuring the existing bundle (not a fresh-product run)
+starting isolated preview runtime (fresh SQLite, own port) ...
+runtime http://127.0.0.1:52288
+  booted: locale=fa/rtl rows=14
+--- phase en ---
+  locale pinned: en -> doc en/ltr
+  forced redo (K056,K059) -> planner item dumps re-read, 7 dropped of 15 kept 8
+  top-level menus: workspace(f) edit(e) view(v) project(p) organization(o) tools(t) help(h)
+  menu items read: 325 across 15 menus, 113 submenu rows
+  K056 Alt-V, E (Expand All) -> EXECUTED_ROWVISIBILITY
+  K059 Alt-P, A (Activities) -> EXECUTED_ACTIVEWINDOW
+  en phase: menus 15, sequences 89, rows 114/114
+done -> D:\CUBI\AppData\Local\cubi-l5-kb04\apps\web\e2e\artifacts\stage47
+    en:full-sweep exit=127
+=== 12:46:32 FINISHED ===
+assign-cascade.json
+boot-state.json
+build.json
+en-DONE.json
+en-cascades.json
+fatal-en.txt
+fatal.txt
+runtime.json
+summary.json
+=== 12:57:45 assign:full-sweep busy=0 SKIP_BUILD=1 ===
+Help register: 136 rows, 22 direct combos, 114 hot keys, Alt menu letters: f,e,v,p,n,t,a,h
+  SKIP_BUILD=1 -> measuring the existing bundle (not a fresh-product run)
+starting isolated preview runtime (fresh SQLite, own port) ...
+runtime http://127.0.0.1:54314
+  booted: locale=fa/rtl rows=14
+--- phase assign ---
+  Alt-E, I, R: flyout=false rows=0 this=none ran=dialog+focus-into-control:input[text]
+  Alt-E, I, O: flyout=true rows=5 this=edit.assign.roles ran=active-window+detail-tab:general->none+surface+window-strip+rail-captions:-display:display.fullscreen=تمام‌صفحه +display:display.fullscreen=ورود به تمام‌صفحه+layout:detailsHidden:false->true,detailsCollapsed:false->true
+  Alt-E, I, C: flyout=true rows=5 this=edit.assign.activity-codes ran=nothing
+  Alt-E, I, P: flyout=true rows=5 this=edit.assign.predecessors ran=drawer-open:tools
+  Alt-E, I, S: flyout=true rows=5 this=edit.assign.successors ran=drawer-open:tools
+done -> D:\CUBI\AppData\Local\cubi-l5-kb04\apps\web\e2e\artifacts\stage47
+    assign:full-sweep exit=0
+=== 13:01:58 FINISHED ===
+assign-cascade.json
+boot-state.json
+build.json
+en-DONE.json
+en-cascades.json
+fatal-en.txt
+fatal.txt
+runtime.json
+summary.json
+=== 02:13:17 assign:full-sweep busy=0 SKIP_BUILD=1 ===
+Help register: 136 rows, 22 direct combos, 114 hot keys, Alt menu letters: f,e,v,p,n,t,a,h
+  SKIP_BUILD=1 -> measuring the existing bundle (not a fresh-product run)
+starting isolated preview runtime (fresh SQLite, own port) ...
+    assign:full-sweep exit=127
+=== 02:13:34 FINISHED ===
+assign-cascade.json
+boot-state.json
+build.json
+en-DONE.json
+en-cascades.json
+fatal-en.txt
+fatal.txt
+runtime.json
+summary.json
+=== 02:14:06 assign:full-sweep busy=0 SKIP_BUILD=1 ===
+Help register: 136 rows, 22 direct combos, 114 hot keys, Alt menu letters: f,e,v,p,n,t,a,h
+  SKIP_BUILD=1 -> measuring the existing bundle (not a fresh-product run)
+starting isolated preview runtime (fresh SQLite, own port) ...
+runtime http://127.0.0.1:59648
+  booted: locale=fa/rtl rows=14
+--- phase assign ---
+  Alt-E, I, R: flyout=true rows=5 this=edit.assign.resources tab=- ran=active-window+surface+window-strip
+  Alt-E, I, O: flyout=true rows=5 this=edit.assign.roles tab=- ran=active-window+surface+window-strip+rail-captions:-display:display.fullscreen=تمام‌صفحه +display:display.fullscreen=ورود به تمام‌صفحه+layout:detailsHidden:false->true,detailsCollapsed:false->true
+  Alt-E, I, C: flyout=true rows=5 this=edit.assign.activity-codes tab=null->general ran=nothing
+  Alt-E, I, P: flyout=true rows=5 this=edit.assign.predecessors tab=- ran=drawer-open:tools
+  Alt-E, I, S: flyout=true rows=5 this=edit.assign.successors tab=- ran=drawer-open:tools
+done -> D:\CUBI\AppData\Local\cubi-l5-kb04\apps\web\e2e\artifacts\stage47
+    assign:full-sweep exit=0
+=== 02:16:23 FINISHED ===
+assign-cascade.json
+boot-state.json
+build.json
+en-DONE.json
+en-cascades.json
+fatal-en.txt
+fatal.txt
+runtime.json
+summary.json
