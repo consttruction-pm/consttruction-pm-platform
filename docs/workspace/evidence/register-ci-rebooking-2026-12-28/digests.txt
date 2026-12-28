@@ -1,0 +1,22 @@
+sha256  file
+
+This folder carries `.gitattributes` with `* -text`, so git stores every file here byte-for-byte and a plain checkout
+             reproduces exactly the bytes hashed below: `git check-attr text --
+             docs/workspace/evidence/register-ci-rebooking-2026-12-28/digests.txt` reads `unset`, and the landed
+             bundle of the closed ACT-015 unit reads `unset` the same way. Hashing mode: sha256 over the working file,
+             no newline translation.
+Each manifest line is `sha256`, two spaces, the file name. This is the one place in the folder a line runs past 118
+             columns: a digest wrapped across two lines is a digest nobody can re-check, and the longest name here is
+             `witness-green-52227821188-gantt-calendar-exceptions-v26.json` at 60 characters, so the longest line is
+             126.
+
+705fd4d6451a31d36b3df7de96f83f30ac976c9b4a6d1e51671d8e2f33e2d0da  .gitattributes
+92268defac348514c997d0ba0ba3caf84516b3b2cb45ec628a81cc381e74dcd9  blob-carry.txt
+1d53c0a1f75d4398b9d849b08eae44e6f2170fc9540aa0dc85e7f5a6ca6ac892  measured-facts.txt
+09bd66e5f02bdeb495b58f998a64d2ee5433446a87ecfd5b44a0c0191c68cd1f  run-52227821188-activity-scale-v26.log
+d2eeca6de730a695ed33ef0739fa341ab2e5d13c9324357fe48743390a763266  run-52227821188-gantt-calendar-exceptions-v26.log
+86343bdb32c9976c9fa86cc34b8b9b67eb12af3798e55ec0556c623e7693e3aa  run-52227821188-relationships-v26.log
+c6273bc193ab848c45e3263f5c055331e1c25eb63f065910e3a0119ca75a7556  witness-green-52227821188-activity-scale-v26.json
+f167a2a79ae04c68d6279c68346e02d434f443b8638a3df9895c948eb1200a34  witness-green-52227821188-gantt-calendar-exceptions-v26.json
+6b61385b5ed8fc1a9170a3c40e018261161926b3668a7bec695b0c61a75fef6e  witness-green-52227821188-relationships-v26.json
+609d946f8e9c742794ebaf549628301311896a68c46d5ec5faa6473361143ae3  witness.md
