@@ -59,10 +59,11 @@ import {
 } from "./workspace-report-organizations.js";
 import {
   isCodeDictionaryDialog,
-  readCodeDraft,
+  readCodeDraft, readCodeEditForm,
+  type CodeDictionaryAction,
   type CodeDictionaryDialogName,
   type CodeDictionaryDialogState,
-  type NewCodeDraft,
+  type CodeEditDraft, type NewCodeDraft,
 } from "./workspace-code-dictionary.js";
 import {
   readLevelResourcesForm,
@@ -840,12 +841,13 @@ export type DesktopShellHandlers = {
    */
   onReportBatches?: (action: ReportBatchesAction, draft: ReportBatchesDraft, batchId?: string) => void;
   /**
-   * CB-36 dictionary submit for one of the two code windows. `action` is "create"
-   * (store `draft` as a code in this window's subject area) or "reload" (re-read
-   * the dictionary). The shell names neither a write nor a fetch as done; the host
-   * reports what the project service answered.
+   * CB-36 dictionary submit for one of the three code windows. `action` is "create" (store
+   * `draft`), "reload" (re-read the dictionary), "edit" (open the Modify block over a row the
+   * read returned - nothing is sent) or "update" (PUT the edited row, named by `edit`). The
+   * shell names neither a write nor a fetch as done; the host reports what the project
+   * service answered, including the refusal that disables the window's Colour column.
    */
-  onCodeDictionary?: (name: CodeDictionaryDialogName, action: "create" | "reload", draft: NewCodeDraft) => void;
+  onCodeDictionary?: (name: CodeDictionaryDialogName, action: CodeDictionaryAction, draft: NewCodeDraft, edit?: CodeEditDraft | null) => void;
   /**
    * Level Resources submit or editor action. "reload" re-reads the catalogue,
    * "run" writes the draft through the settings CAS then executes the leveled
@@ -4803,8 +4805,8 @@ function bindHost(host: HTMLElement): void {
       const pressed = data.get("codeDictionaryAction");
       runtime?.handlers.onCodeDictionary?.(
         dialogName,
-        pressed === "create" ? "create" : "reload",
-        readCodeDraft(data, previous?.draft),
+        pressed === "create" ? "create" : pressed === "update" ? "update" : pressed === "reload" ? "reload" : data.get("editCodeId") ? "edit" : "reload",
+        readCodeDraft(data, previous?.draft), readCodeEditForm(data, previous?.edit ?? null),
       );
       return;
     }

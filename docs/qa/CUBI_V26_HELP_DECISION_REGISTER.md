@@ -1997,7 +1997,7 @@ is the part worth keeping.
    and `the organization's Save drops the one key its row cannot carry` reads the payload instead
    of the reply; P7 removes the delete and reddens exactly that leg.
 2. *A rebuild that spends the tab twice.* A preferences write queues two independent background
-   reads — `loadActiveActivityDurationDefault` (apps/web/src/main.ts:8621) and
+   reads — `loadActiveActivityDurationDefault` (apps/web/src/main.ts:8702) and
    `loadActiveOnlineHelpPreference` (:8695) — because `onPreferencesSaved` nulls the caches they
    would otherwise answer from, and each repaints the workspace through
    `renderAppPreservingDrafts` (:2535), which rebuilds the window node (`workspace-view.ts:5763`)
@@ -2076,7 +2076,7 @@ a fact about the tree instead of reading it off the tree, and the tree disagreed
 2. *A wire census stated as an emptiness nobody had measured.* The header promised that
    scenarios 01-04 issue no request. An accepted personal-preference OK does issue one: the
    route stores the register and does not return, falling through to the layout patch the same
-   dialog owns (`onUserPreferences` at workspace-desktop-shell.ts:4571, `onLayoutOptions` at
+   dialog owns (`onUserPreferences` at workspace-desktop-shell.ts:4573, `onLayoutOptions` at
    :4762), the dialog carries the Time Units tab, a submitted `formats.*` key marks the
    presentation changed (workspace-dialogs.ts:4840-4842), and the save appends a layout
    revision and posts `/p6/layouts/project/activity` (main.ts:5060-5083). That is the
@@ -2095,7 +2095,7 @@ a fact about the tree instead of reading it off the tree, and the tree disagreed
 3. *A tab reached for instead of a window opened.* Run 51710082632 cleared the create and then
    died on `click target not found: [data-window-tab="resources"]` - the first time that line
    had ever executed. A window strip paints one tab per window the persisted set already holds
-   (workspace-desktop-shell.ts:2500) and paints nothing at all while the workspace is tiled
+   (workspace-desktop-shell.ts:2502) and paints nothing at all while the workspace is tiled
    (:2495), so `[data-window-tab="resources"]` is a claim about state rather than a control.
    `openResourcesWindow` performs the act instead: the rail tab when it is painted, the
    Organization > Resources menu row when it is not, then the shell's own active-window marker
@@ -2443,18 +2443,18 @@ record and left the `BackendScope` the opened project's, so a code named Global 
 project B - the label was the whole of the tenancy. Nine parity rows describe that window (127-135, printed pp. 145-148)
 and all nine sat at GAP behind a sentence that was true when written: "No global activity-code register exists". The
 client half had been built for them - the three dialogs, subject areas, scope filter and scope kind at
-`apps/web/src/workspace-code-dictionary.ts:42-69`, the command `dict.global-codes` at
+`apps/web/src/workspace-code-dictionary.ts:43-70`, the command `dict.global-codes` at
 `apps/web/src/workspace-toolbar-registry.ts:505` inside a family that is off on a first run (:68), the window markup at
 `apps/web/src/workspace-dialogs.ts:3412-3487` - and no served browser had ever opened it.
 
 What ships here is one route branch and one scope helper. `src/construction_pm/http/project_lifecycle_routes.py:11079-11090`
 recognises `GLOBAL_SCOPE_KIND` in the body and rebuilds the definition on `global_catalogue_scope(context.tenant_id)`
-(`src/construction_pm/p6_code_repository.py:32-39`, sentinel and fixed revision at :23-24), passing the opened project
+(`src/construction_pm/p6_code_repository.py:33-40`, sentinel and fixed revision at :23-24), passing the opened project
 separately so the ceiling that binds the write stays the project's own (`P6CodeAPI.create_global`,
-`src/construction_pm/p6_code_api.py:220-259`). The repository refuses the two shapes that would lie quietly: a row filed
+`src/construction_pm/p6_code_api.py:227-264`). The repository refuses the two shapes that would lie quietly: a row filed
 at the catalogue key that is not labelled Global, and a labelled row filed at a project key
 (`GLOBAL_CATALOGUE_SCOPE_MISMATCH`, `GLOBAL_CATALOGUE_REVISION_IMMUTABLE`, :48-63). The client names the tenant in the
-body (`workspace-code-dictionary.ts:65`, `:69`, applied at `apps/web/src/main.ts:5489-5556`), and the box the write costs
+body (`workspace-code-dictionary.ts:66`, `:69`, applied at `apps/web/src/main.ts:5489-5557`), and the box the write costs
 is chosen from the record's own fields (`src/construction_pm/privilege_gates.py:807-816`, verb map at :878-883).
 
 The five reasons, numbered because 7 comments under `src/`, `apps/` and `tests/` cite them as `D-731 §N` and the test module promises its legs arrive
@@ -2470,10 +2470,10 @@ The five reasons, numbered because 7 comments under `src/`, `apps/` and `tests/`
 3. **§3 - one tenant-wide row on a catalogue key, with no schema change.** The row is an ordinary row at an address
    nothing else can use: `__global_catalogue__` cannot collide with a project id, `p6_code_definition` is exactly the
    table it was, and the DTO reports that address as the row's own scope rather than echoing the project that asked
-   (`src/construction_pm/p6_code_api.py:77-97`).
+   (`src/construction_pm/p6_code_api.py:79-105`).
 4. **§4 - the two refusals that exist only because the tenancy does.** CROSS_SCOPE_ACCESS is proven by exempting the
    sentinel in its own check instead of trusting every caller of `_require_scope`, and
-   `GLOBAL_CATALOGUE_REVISION_IMMUTABLE` is the other half (`src/construction_pm/p6_code_repository.py:48-63`).
+   `GLOBAL_CATALOGUE_REVISION_IMMUTABLE` is the other half (`src/construction_pm/p6_code_repository.py:49-64`).
 5. **§5 - the per-project ceiling counts what the project actually carries.** A tenant-wide code appears in the opened
    project's picker, so it is charged against G57535-02 p. 566's "Maximum activity codes per project", the bound stays
    the opened project's own (`src/construction_pm/p6_code_api.py:256-259`), and D-44's platform-owner exemption still
@@ -2556,7 +2556,7 @@ ROUTE_NOT_FOUND with the row still listed afterwards; and a viewer session refus
 AUTHORIZATION_PERMISSION_DENIED, `privilege_gates.py:807-816` - rendered in the window in the module's own sentence. Suite
 register row 141 is booked VERIFIED 6+0-6 from that artifact, and parity rows 127-129 move GAP → PARTIAL. The six rows
 that stay GAP were rewritten as well, because the clause this unit falsified lives in all of them: rows 130/133 have no
-field to hold a colour (`P6CodeValue` is id, value and description - `p6_code_repository.py:66-70` - while Help p. 146
+field to hold a colour (`P6CodeValue` is id, value and description - `p6_code_repository.py:74-78` - while Help p. 146
 prints a Colour column, "Colors assigned to activity code values are used only in Visualizer drawings", pages.txt:8070)
 and rows 131/132/134/135 have no verb, which is the limitation the shipped gate comment already names for ADM-004q
 (`privilege_gates.py:872-883`: only POST has a handler standing on the box).
@@ -2583,7 +2583,7 @@ Three defects this unit's own instrument had to learn, each measured on a red di
    derived key publishes nothing, and
    `docs/workspace/evidence/adm004p-global-activity-codes-2026-12-26/derived_key_audit.cjs` is the auditor that reads the
    names the walk uses against the literal it returns. The same class produced a prose trap in scenario 06: the walk first
-   asserted that the rendered refusal contains the served code, but `apps/web/src/workspace-code-dictionary.ts:337-425`
+   asserted that the rendered refusal contains the served code, but `apps/web/src/workspace-code-dictionary.ts:349-459`
    writes sentences for AUTHORIZATION_DENIED and PRIVILEGE_DENIED that deliberately do not repeat their code, so the
    assertion would have reddened correct behaviour. It compares the rendered sentence against the mapped sentence read out
    of the shipped module, with an OR-guard for the fallback - and the measurement is that the served code is unmapped, so
@@ -2790,7 +2790,7 @@ tab strips only after their own reads land: 13667 ms for the Administrator's nin
 eleven to twenty-nine seconds for the Viewer's, while `/preferences`, `/permission-matrix`,
 `/dictionaries` and `/history` already answer 200 (`reloadAll` awaits thirteen reads together,
 `workspace-administration.ts:5122-5153`), and saving the preferences row remounts the window
-through `main.ts:8399-8433`, whose loading branch paints no `[data-admin-body]` at all
+through `main.ts:8480-8514`, whose loading branch paints no `[data-admin-body]` at all
 (`workspace-administration.ts:7501-7503`). No printed page describes either latency, so nothing
 here is a parity call: the harnesses now wait on a stated budget and write the timings (`tabSettle`,
 `windowSettle`) into their artifacts, and the question whether an operator should see a blank panel
@@ -2799,7 +2799,7 @@ same legs settled the sub-question of *how fast* a preview repaints: the CI witn
 for a strip that cost 13667 ms locally and a 126 ms window read against a local 4513-5115 ms, and
 its one red (`WAIT_TIMEOUT: preference save notice` at `administration-v26.mjs:312` on run 51913281749, head `23094f210897`) is a second
 measurement of what HS-009's ADM-006 witness already booked — the confirmation line lives under one
-frame because the save remounts the window (`main.ts:8399-8433`,
+frame because the save remounts the window (`main.ts:8480-8514`,
 `docs/workspace/evidence/line3-hs009-adm006-witness-2026-12-23/witness.md:25-26`), so a node poll is
 a coin toss on machine speed. The harness adopts that witness's own observer shape and keeps the
 disappearance as data; no Help page is involved either way.

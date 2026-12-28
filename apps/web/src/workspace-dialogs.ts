@@ -132,11 +132,11 @@ import {
   CODE_DICTIONARY_SUBJECT_AREAS,
   CODE_DICTIONARY_WINDOW_WORDS,
   dictionaryRowsForRender,
-  describeCodeDictionaryError,
+  describeCodeDictionaryError, type CodeEditDraft,
   type CodeDictionaryDialogName,
   type CodeDictionaryDialogState,
 } from "./workspace-code-dictionary.js";
-import { codeHierarchy, type P6CodeDefinitionRecord } from "./workspace-codes.js";
+import { codeHierarchy, codeValueColour, type P6CodeDefinitionRecord } from "./workspace-codes.js";
 import {
   SCHEDULE_CHECK_TABS,
   SCHEDULE_CHECK_TARGET_MAX_PERCENT,
@@ -3394,12 +3394,12 @@ export function reportBatchesDialogMarkup(optionsInput: DialogOptions): string {
  *
  * Both rows are the same stored dictionary addressed by its `subject_area`
  * column, so one builder renders both and only the area, the title and the
- * citation differ. Everything the dialog shows was read from GET /p6/codes and
- * everything it writes goes through POST /p6/codes, which is why the form offers
- * exactly the fields the contract persists: Help's Max Length, Shift Up/Down and
- * Delete have no column or route behind them (p6_code_repository.py:79-83,
- * :99-100), so the dialog names that limit instead of drawing controls that
- * could not store anything.
+ * citation differ. Everything the dialog shows was read from GET /p6/codes and every-
+ * thing it writes goes through POST or PUT /p6/codes, which is why the form offers exactly the
+ * fields the contract persists: a row is created, renamed, given values and given colours, while
+ * Help's Max Length, Shift Up/Down and Delete have no column or route behind them (the stored
+ * columns are p6_code_repository.py:217-224, the verbs are project_lifecycle_routes.py:11045-11099
+ * and :11100-11162), so the dialog names that limit instead of drawing controls that store nothing.
  *
  * The hierarchy note cites ch. 14 printed p. 72 in both of its halves - the footer-named page
  * whose "Code Separator:" entry defines the field - because that is the page the Admin Preferences
@@ -3417,7 +3417,7 @@ export function codeDictionaryDialogMarkup(optionsInput: DialogOptions, name: Co
   const words = CODE_DICTIONARY_WINDOW_WORDS[name];
   const [kindEn, kindFa] = words.kind;
   const subjectArea = state?.subjectArea ?? CODE_DICTIONARY_SUBJECT_AREAS[name];
-  const draft = state?.draft ?? { codeId: "", name: "", valueId: "", value: "", description: "" };
+  const draft = state?.draft ?? { codeId: "", name: "", valueId: "", value: "", description: "", colour: "" };
   const rows = state ? dictionaryRowsForRender(state) : [];
   const windowLabel = t(locale, words.title[0], words.title[1]);
   const valueCell = (record: P6CodeDefinitionRecord): string => record.values.length
@@ -3430,12 +3430,12 @@ export function codeDictionaryDialogMarkup(optionsInput: DialogOptions, name: Co
         <th>${esc(t(locale, "Code ID", "شناسهٔ کد"))}</th>
         <th>${esc(t(locale, "Name", "نام"))}</th>
         <th>${esc(t(locale, "Scope", "دامنه"))}</th>
-        <th>${esc(t(locale, "Values", "مقادیر"))}</th>
+        <th>${esc(t(locale, "Values", "مقادیر"))}</th><th>${esc(t(locale, "Colour", "رنگ"))}</th><th></th>
       </tr></thead><tbody>${rows.map((record) => `<tr data-code-row="${esc(record.codeId)}">
         <td>${esc(record.codeId)}</td>
         <td>${esc(record.name)}</td>
         <td>${esc(record.subjectArea || "—")} / ${esc(record.scopeKind || "—")}</td>
-        <td>${valueCell(record)}</td>
+        <td>${valueCell(record)}</td><td>${codeColourCell(locale, record)}</td><td>${codeModifyCell(locale, record, state?.busy === true)}</td>
       </tr>`).join("")}</tbody></table>`
     : `<p class="cp-dialog-note" data-code-dictionary-empty>${esc(state?.read
       ? t(
@@ -3480,7 +3480,7 @@ export function codeDictionaryDialogMarkup(optionsInput: DialogOptions, name: Co
           <input type="text" name="value" value="${esc(draft.value)}" placeholder="${esc(t(locale, "Civil works", "کارهای عمرانی"))}" autocomplete="off">
         </label>
         <label class="cp-dialog-row"><span>${esc(t(locale, "Value description (optional)", "توضیح مقدار (اختیاری)"))}</span>
-          <input type="text" name="description" value="${esc(draft.description)}" autocomplete="off">
+          <input type="text" name="description" value="${esc(draft.description)}" autocomplete="off"></label><label class="cp-dialog-row"><span>${esc(t(locale, "Colour", "رنگ"))}</span><input type="color" name="colour" value="${codeValueColour(draft.colour)}" autocomplete="off">
         </label>
         <div class="cp-dialog-buttons" data-dialog-apply>
           <button type="submit" class="cp-dialog-primary" name="codeDictionaryAction" value="create"${state?.busy ? " disabled" : ""}>${esc(t(locale, "Add", "افزودن"))}</button>
@@ -3506,7 +3506,7 @@ export function codeDictionaryDialogMarkup(optionsInput: DialogOptions, name: Co
       ${words.scopeNote ? `<p class="cp-dialog-note" data-code-dictionary-scope>${esc(t(
         locale, words.scopeNote[0], words.scopeNote[1],
       ))}</p>` : ""}
-      ${state?.busy ? `<p class="cp-dialog-note" data-code-dictionary-busy>${esc(t(locale, "Working…", "در حال کار…"))}</p>` : ""}`,
+      ${state?.busy ? `<p class="cp-dialog-note" data-code-dictionary-busy>${esc(t(locale, "Working…", "در حال کار…"))}</p>` : ""} ${state?.edit ? codeDictionaryEditMarkup(locale, name, state.edit, state) : ""}`,
   );
 }
 
@@ -5063,4 +5063,99 @@ export function defaultLayoutPatch(): DesktopLayoutPatch {
     bars: DEFAULT_PRESENTATION.bars,
     presentation: DEFAULT_PRESENTATION,
   };
+}
+
+/**
+ * ADM-004q - Help's Color column, read-only. One chip per stored value, in the value's own order,
+ * because the dictionary holds a colour per value and the row that shows it has to say which value
+ * it belongs to (`data-code-colour`). A row the read returned no colour for is painted Help's blue,
+ * which is what `_values_from_json` at src/construction_pm/p6_code_repository.py:176-189 stores for
+ * a value written before the field existed - absence is not a colour an operator chose.
+ */
+function codeColourCell(locale: DialogOptions["locale"], record: P6CodeDefinitionRecord): string {
+  if (!record.values.length) return `<span class="cp-dialog-note">${esc(t(locale, "no values stored", "هیچ مقداری ذخیره نشده است"))}</span>`;
+  return record.values.map((value) => {
+    const colour = codeValueColour(value.colour);
+    return `<span class="cp-dialog-code-colour" data-code-colour="${esc(value.valueId)}" data-code-colour-value="${colour}" style="background:${colour}" title="${colour}"></span>`;
+  }).join("");
+}
+
+/** The Modify control, which names the row it opens by its own submitted value. */
+function codeModifyCell(locale: DialogOptions["locale"], record: P6CodeDefinitionRecord, busy: boolean): string {
+  return `<button type="submit" name="editCodeId" value="${esc(record.codeId)}" data-code-modify="${esc(record.codeId)}"${busy ? " disabled" : ""}>${esc(t(locale, "Modify", "تغییر"))}</button>`;
+}
+
+/**
+ * ADM-004q - the edit block Help's Modify procedures open (G57535-02 p. 147: "Edit global activity
+ * codes", "Edit global activity code values" and "Edit color of global activity code value",
+ * engineering-v26 pages.txt:8102-8113, :8117-8128, :8132-8159).
+ *
+ * The grid is one row per stored value carrying the three columns that dialog prints - value,
+ * description, colour - because those are the three things a value holds here. The code's id,
+ * subject area and scope are not inputs: the row cannot move between windows or lose the assignments
+ * that point at it, so the id travels in a hidden field, the area and scope come back from the read,
+ * and an edit that tries to change one is refused by name (IMMUTABLE_CODE_IDENTITY,
+ * p6_code_repository.py:413-417).
+ *
+ * The colour inputs are disabled on `editBlocked`, which is the served matrix's refusal rather than
+ * a privilege read: "The Color column is disabled in both boxes if you do not have the 'Edit Global
+ * Activity Codes' global privilege" (pp. 146-147, pages.txt:8093-8094, :8154-8155). No served
+ * endpoint answers what this session may do, so the window learns it the way an operator does - by
+ * sending the write once and reading the refusal back - and the note says so instead of pretending
+ * to know. A disabled input submits nothing, and `readCodeEditForm` keeps that row's stored colour,
+ * so a session without the box cannot even accidentally rewrite a colour it was refused.
+ */
+function codeDictionaryEditMarkup(
+  locale: DialogOptions["locale"],
+  name: CodeDictionaryDialogName,
+  edit: CodeEditDraft,
+  state: CodeDictionaryDialogState,
+): string {
+  const [kindEn, kindFa] = CODE_DICTIONARY_WINDOW_WORDS[name].kind;
+  const blocked = state.editBlocked === true;
+  const [refusalEn, refusalFa] = state.refusal ? describeCodeDictionaryError(state.refusal.code) : ["", ""];
+  const rows = edit.values.map((value) => {
+    const key = encodeURIComponent(value.valueId);
+    const colour = codeValueColour(value.colour);
+    return `<tr data-code-edit-row="${esc(value.valueId)}">
+        <td><input type="hidden" name="editRow" value="${key}"><code>${esc(value.valueId)}</code></td>
+        <td><input type="text" name="editValue__${key}" value="${esc(value.value)}" autocomplete="off"></td>
+        <td><input type="text" name="editDesc__${key}" value="${esc(value.description)}" autocomplete="off"></td>
+        <td><span class="cp-dialog-code-colour" data-code-colour="${esc(value.valueId)}" data-code-colour-value="${colour}" style="background:${colour}"></span><input type="color" name="editColour__${key}" value="${colour}"${blocked ? " disabled" : ""}></td>
+      </tr>`;
+  }).join("");
+  return `<fieldset class="cp-dialog-group" data-code-dictionary-edit data-code-edit-target="${esc(edit.codeId)}">
+    <legend>${esc(t(locale, `Edit ${kindEn} code`, `ویرایش کد ${kindFa}`))}</legend>
+    <input type="hidden" name="editCodeId" value="${esc(edit.codeId)}">
+    <label class="cp-dialog-row"><span>${esc(t(locale, "Name", "نام"))}</span>
+      <input type="text" name="editName" value="${esc(edit.name)}" autocomplete="off">
+    </label>
+    <table class="cp-dialog-table" data-code-edit-grid><thead><tr>
+      <th>${esc(t(locale, "Value ID", "شناسهٔ مقدار"))}</th>
+      <th>${esc(t(locale, "Value", "مقدار"))}</th>
+      <th>${esc(t(locale, "Description", "توضیح"))}</th>
+      <th>${esc(t(locale, "Colour", "رنگ"))}</th>
+    </tr></thead><tbody>${rows}</tbody></table>
+    <div class="cp-dialog-row" data-code-edit-add>
+      <span>${esc(t(locale, "Add value", "افزودن مقدار"))}</span>
+      <input type="text" name="newValueId" value="${esc(edit.pending?.valueId ?? "")}" placeholder="CW" autocomplete="off"${blocked ? " disabled" : ""}>
+      <input type="text" name="newValue" value="${esc(edit.pending?.value ?? "")}" placeholder="${esc(t(locale, "Civil works", "کارهای عمرانی"))}" autocomplete="off"${blocked ? " disabled" : ""}>
+      <input type="text" name="newDescription" value="${esc(edit.pending?.description ?? "")}" autocomplete="off"${blocked ? " disabled" : ""}>
+      <input type="color" name="newColour" value="${codeValueColour(edit.pending?.colour)}"${blocked ? " disabled" : ""}>
+    </div>
+    <p class="cp-dialog-note" data-code-colour-note>${esc(t(
+      locale,
+      blocked
+        ? "The Color column is disabled: the profile this session holds refused the Edit Global Activity Codes box on the write above, and P6 disables the column rather than accepting a colour it will not store (G57535-02 pp. 146-147; privilege matrix G57530-01 p. 63). Reload after the profile changes."
+        : `Each value carries the colour the dictionary stores for it and a new value starts at blue (G57535-02 p. 146); white removes it (p. 147). P6 paints these colours in Visualizer drawings only, which this deployment does not serve, so the swatch here is the stored fact and not a promise about a drawing.`,
+      blocked
+        ? "ستون Colour از کار افتاده است: پروفایلی که این نشست دارد جعبهٔ Edit Global Activity Codes را در نوشتار بالا رد کرد، و P6 به‌جای پذیرفتن رنگی که ذخیره نمی‌کند، ستون را غیرفعال می‌کند (G57535-02 صص ۱۴۶-۱۴۷؛ ماتریس دسترسی‌ها G57530-01 ص ۶۳). پس از تغییر پروفایل دوباره بار کنید."
+        : "هر مقدار رنگی را که فرهنگ ذخیره می‌کند نگه می‌دارد و یک مقدار تازه با آبی آغاز می‌شود (G57535-02 ص ۱۴۶)؛ سفید رنگ را برمی‌دارد (ص ۱۴۷). P6 این رنگ‌ها را تنها در نقشه‌های Visualizer می‌کشد که این استقرار آن را سرویس نمی‌کند، پس نمونهٔ رنگ اینجا همان حقیقت ذخیره‌شده است، نه قولِ یک نقشه.",
+    ))}</p>
+    ${state.refusal ? `<p class="cp-dialog-error" data-code-edit-refusal role="alert">${esc(t(locale, refusalEn, refusalFa))}</p>` : ""}
+    <div class="cp-dialog-buttons" data-code-edit-apply>
+      <button type="submit" class="cp-dialog-primary" name="codeDictionaryAction" value="update"${state.busy || (!edit.values.length && !edit.pending) ? " disabled" : ""}>${esc(t(locale, "Store changes", "ذخیرهٔ تغییرات"))}</button>
+      <button type="submit" name="codeDictionaryAction" value="reload"${state.busy ? " disabled" : ""}>${esc(t(locale, "Cancel", "انصراف"))}</button>
+    </div>
+  </fieldset>`;
 }

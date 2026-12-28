@@ -869,12 +869,12 @@ def _exchange_field(body: bytes, field: str) -> str:
     return str(payload.get(field) or "").strip().lower()
 
 
-# The verb a Global Activity Codes window uses, mapped to the box Ch.12 gives it. Only POST
-# has a handler standing on it today - /p6/codes creates a definition - so the PUT/PATCH and
-# DELETE entries are gate-level facts proven in pytest, not doors a client can walk through:
-# the global edit/delete windows are ADM-004q's work, and rows 131/132/134/135 stay GAP until
-# then. The mapping is a dict rather than an inline branch so that limitation is one list a
-# reader can see, not four conditions.
+# The verb a Global Activity Codes window uses, mapped to the box Ch.12 gives it. POST and PUT
+# have handlers standing on them now - /p6/codes creates a definition and PUT /p6/codes/<id>
+# edits one (D-739) - while PATCH and DELETE stay gate-level facts proven in pytest: no route
+# answers them, and Help's "Delete global activity codes" procedures (rows 134/135) belong to
+# the delete unit. The mapping is a dict rather than an inline branch so that difference is one
+# list a reader can see, not four conditions.
 _GLOBAL_CODE_BOXES = {
     "POST": "global.add_global_activity_codes",
     "PUT": "global.edit_global_activity_codes",

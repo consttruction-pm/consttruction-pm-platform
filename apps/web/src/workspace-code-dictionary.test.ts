@@ -17,10 +17,10 @@
  *
  * Every assertion below is over the stored contract that the deployment really
  * has: `p6_code_definition.subject_area` is a free-text column (`subject_area: str`
- * at p6_code_repository.py:33, stored NOT NULL at :78), POST /p6/codes forwards the
+ * at p6_code_repository.py:136, stored NOT NULL at :219), POST /p6/codes forwards the
  * area and scope the client names (project_lifecycle_routes.py:11089), and the primary
  * key is (tenant_id, project_id, code_id) - per code, not per area
- * (p6_code_repository.py:76-81, PRIMARY KEY at :80).
+ * (p6_code_repository.py:217-224, PRIMARY KEY at :221).
  */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -31,6 +31,7 @@ import {
   CODE_DICTIONARY_SCOPE_FILTERS,
   CODE_DICTIONARY_SCOPE_KIND,
   CODE_DICTIONARY_SUBJECT_AREAS,
+  codeEditDraftFromRecord,
   defaultCodeDictionaryState,
   defaultNewCodeDraft,
   describeCodeDictionaryError,
@@ -38,7 +39,11 @@ import {
   dictionaryRowsForRender,
   isCodeDictionaryDialog,
   readCodeDraft,
+  readCodeEditForm,
+  readCodeEditNewValue,
+  validateCodeEdit,
   validateNewCode,
+  type CodeEditValue,
   type NewCodeDraft,
 } from "./workspace-code-dictionary.js";
 import {
@@ -48,6 +53,7 @@ import {
   codeSubjectAreaMatches,
   createCodeDefinition,
   filterCodesBySubjectArea,
+  P6_CODE_VALUE_COLOUR_DEFAULT,
   parseP6CodeDefinitions,
   type P6CodeDefinitionRecord,
 } from "./workspace-codes.js";
@@ -169,7 +175,9 @@ test("default state separates 'not read yet' from 'read and empty'", () => {
   assert.equal(resource.error, null);
   assert.equal(resource.refusal, null);
   assert.equal(resource.storedCodeId, null);
-  assert.deepEqual(resource.draft, { codeId: "", name: "", valueId: "", value: "", description: "" });
+  assert.deepEqual(resource.draft, { codeId: "", name: "", valueId: "", value: "", description: "", colour: "" });
+  assert.equal(resource.edit ?? null, null, "no edit block is open until Modify names a row");
+  assert.equal(resource.editBlocked, false, "the colour column starts enabled; only a refusal disables it");
   assert.equal(defaultCodeDictionaryState("project-codes").subjectArea, "PROJECT");
 });
 
@@ -236,7 +244,7 @@ test("validateNewCode points at the field it refuses", () => {
   const sameArea = validateNewCode(draft({ codeId: "resp_dept" }), dictionary, "RESOURCE");
   assert.ok(!sameArea.ok && sameArea.code === "CODE_ID_TAKEN_IN_AREA");
   // Same id, other area: the primary key is per code, not per area
-  // (p6_code_repository.py:80), so this is a collision too.
+  // (p6_code_repository.py:221), so this is a collision too.
   const otherArea = validateNewCode(draft({ codeId: "discipline" }), dictionary, "PROJECT");
   assert.ok(!otherArea.ok && otherArea.code === "CODE_ID_TAKEN_IN_OTHER_AREA");
   // The service keys a value by value_id and prints `value`; a pair that differs
@@ -274,13 +282,14 @@ test("an accepted draft posts the enterprise row Help's menu describes", async (
     subject_area: "RESOURCE",
     scope_kind: "GLOBAL",
     scope_key: "tenant-1",
-    values: [{ value_id: "STR", value: "Structures", description: "Bridges" }],
+    // ADM-004q: a create that names no colour sends null and the server files Help's blue.
+    values: [{ value_id: "STR", value: "Structures", description: "Bridges", colour: null }],
   });
 });
 
 test("the client refuses what the repository would reject, without writing", async () => {
   // P6CodeDefinition.validate rejects a blank SUBJECT_AREA and a repeated value id
-  // or value (p6_code_repository.py:43-56).
+  // or value (p6_code_repository.py:141-160).
   const noArea = postTransport({});
   const blank = await createCodeDefinition(noArea as never, { project_id: "p1" } as never, {
     codeId: "X", name: "X", subjectArea: "   ", values: [{ valueId: "A", value: "a" }],
@@ -374,7 +383,7 @@ test("a refusal, a transport error and Help's un-persistable controls are each s
     "project-codes",
   );
   assert.match(failed, /data-code-dictionary-error/);
-  assert.match(failed, /cannot be changed after it exists/);
+  assert.match(failed, /already stores a code with that definition/);
   // Help draws Max Length, Shift Up/Down and Delete; this contract stores none of
   // that, so the window names the gap instead of drawing controls that lie.
   for (const markup of [refused, failed]) {
@@ -418,7 +427,7 @@ test("every error the deployed routes answer has its own sentence", () => {
  * repeated as the dialog's own field note at G57535-02 ch. 14 printed p. 72, and ch. 14
  * printed pp. 44-45 state the five *Code tree maximum levels* ceilings. The corpus leg at
  * the end of this file reads both pages back from the archived text. The server applies that pair at
- * src/construction_pm/p6_code_api.py:142-148 over GeneralSettings.code_segments
+ * src/construction_pm/p6_code_api.py:143-149 over GeneralSettings.code_segments
  * (p6_general_settings.py), so the legs below measure the same value the same way and
  * prove the window cannot state a rule the write path contradicts. The five tests are
  * the client half of tests/test_p6_code_separator_v26.py, which drives the HTTP routes.
@@ -744,7 +753,7 @@ test("the separator page each half of the note prints is the page whose footer n
 /**
  * ADM-004p's two extra rows. RISK_TYPE is the activity family at the tenant scope, written
  * with lowercase labels - which is what a stored row keeps, because the repository stores the
- * `scope_kind` and `subject_area` the write carried (p6_code_repository.py:132) and only the
+ * `scope_kind` and `subject_area` the write carried (p6_code_repository.py:136-137) and only the
  * route folds them for its own decision (project_lifecycle_routes.py:11079). SHIFT is the
  * other family at project scope, so it belongs to the resource window even though that window
  * does not filter by scope at all.
@@ -790,7 +799,7 @@ test("the tenant window is one subject area of the dictionary at one scope", () 
   assert.equal(defaultCodeDictionaryState("project-codes").scopeFilter ?? null, null);
 
   // The filter is derived from the window, so a read cannot leave a stale state behind that
-  // lists the whole merged dictionary: p6_code_api.py:212-218 shadows a catalogue row whose
+  // lists the whole merged dictionary: p6_code_api.py:219-224 shadows a catalogue row whose
   // code_id the project already owns, but every other project's rows arrive alongside.
   const lostFilter = { ...fresh, scopeFilter: null };
   const after = dictionaryReadResult("global-codes", lostFilter, { ok: true, dictionary: MERGED_ROWS });
@@ -834,10 +843,12 @@ test("the tenant window names its caption, its scope, and what it cannot do", ()
   assert.doesNotMatch(markup, /data-code-row="RESP_DEPT"/, "another family stays out even at global scope");
   assert.match(markup, /data-code-dictionary-scope/);
   assert.match(markup, /stored once for the tenant/);
-  assert.match(markup, /p6_code_repository\.py:23/);
+  assert.match(markup, /p6_code_repository\.py:24/);
   assert.match(markup, /Add global activity code/);
-  // Help's window has a Scope picker, Max Length, a Colour column and reordering/delete;
-  // the stored contract has none of those, so the window says so instead of drawing them.
+  // Help's window has a Scope picker, Max Length, Shift Up/Down and Delete; the stored
+  // contract has no Scope picker, no length column and no delete verb, so the window names
+  // those instead of drawing controls for them. The Colour column is no longer one of them -
+  // ADM-004q put a stored colour behind it, which the legs at the end of this file pin.
   assert.match(markup, /a Scope picker with EPS/);
   assert.match(markup, /Max Length field/);
   assert.match(markup, /Colour column/);
@@ -951,4 +962,215 @@ test("the nine global activity code rows cite pages that really carry their head
   const privilege = flat(pages[482] ?? "");
   assert.match(privilege, /Add Global Activity Codes option Determines whether the profile will enable users to create global activity codes and code values data/);
   assert.match(privilege, /Delete Global Activity Codes option Determines whether the profile will enable users to remove global activity codes and code values data/);
+});
+
+/**
+ * ADM-004q - Help's Modify step, its Colour column, and the PUT behind them.
+ *
+ * Three procedures on one printed page decide the four parity rows this unit moves
+ * (G57535-02 p. 147, engineering-v26 pages.txt:8102-8113, :8117-8128, :8132-8159): "Edit global
+ * activity codes", "Edit global activity code values" and "Edit color of global activity code
+ * value". One verb carries all three - PUT /p6/codes/<code_id> (project_lifecycle_routes.py:11100-11162) -
+ * because the stored thing is one row. A row that tries to move between areas or scopes answers
+ * IMMUTABLE_CODE_IDENTITY (p6_code_repository.py:413-417), a colour is a hex triplet that defaults
+ * to blue (`colour` at :94, normalise_value_colour at :109-128), and the privilege that would have
+ * disabled the column outright is the box at G57530-01 printed p. 63. These legs are the client
+ * half of tests/test_adm004q_code_edit.py, which drives the same contract through the routes.
+ */
+
+/** A submit with repeated control names, because the edit grid is one set of names per row. */
+function editForm(entries: readonly (readonly [string, string])[]): FormData {
+  const data = new FormData();
+  for (const [key, value] of entries) data.append(key, value);
+  return data;
+}
+
+/** The same window shape the shipped tests build, with one dictionary state pinned to it. */
+function dictionaryState(name: "resource-codes" | "project-codes" | "global-codes", patch: Record<string, unknown> = {}) {
+  return { ...defaultCodeDictionaryState(name), dictionary: RECORDS, read: true, ...patch };
+}
+
+/**
+ * A read from a runtime that stores colours. The three shapes are the three the server can answer
+ * after ADM-004q: a chosen colour, white (which p. 147 makes a decision rather than an absence),
+ * and an empty string (which normalise_value_colour at p6_code_repository.py:123-125 folds to blue).
+ */
+const PAINTED_RECORDS: readonly P6CodeDefinitionRecord[] = parseP6CodeDefinitions({
+  contract_version: "p6-code-api.v1",
+  codes: [
+    {
+      contract_version: "p6-code-api.v1",
+      kind: "p6_code",
+      code: {
+        code_id: "PROJ_TYPE",
+        name: "Project Type",
+        subject_area: "PROJECT",
+        scope_kind: "PROJECT",
+        scope_key: "preview-rps-01",
+        values: [
+          { value_id: "EPC", value: "EPC", description: "Turnkey", colour: "#00FF00" },
+          { value_id: "DB", value: "Design-bid", description: "", colour: "#FFFFFF" },
+          { value_id: "OM", value: "O and M", description: "", colour: "" },
+        ],
+      },
+    },
+  ],
+});
+
+test("the window paints one colour chip per stored value and never invents a chosen one", () => {
+  const markup = codeDictionaryDialogMarkup(options({ "project-codes": dictionaryState("project-codes") }), "project-codes");
+  assert.match(markup, /<th>Colour<\/th>/, "Help's Color column is drawn");
+  // DICTIONARY_PAYLOAD is the preview runtime's pre-D-739 answer, so every chip here is the default.
+  assert.equal((markup.match(/class="cp-dialog-code-colour"/g) ?? []).length, 1, "one chip per stored value in this window");
+  assert.match(markup, /data-code-colour="EPC" data-code-colour-value="#0000FF"/, "a value with no colour paints blue, not nothing");
+  const painted = codeDictionaryDialogMarkup(
+    options({ "project-codes": dictionaryState("project-codes", { dictionary: PAINTED_RECORDS }) }),
+    "project-codes",
+  );
+  assert.match(painted, /data-code-colour="EPC" data-code-colour-value="#00FF00" style="background:#00FF00" title="#00FF00"/);
+  assert.match(painted, /data-code-colour="DB" data-code-colour-value="#FFFFFF"/, "a removed colour stays white after a reload");
+  assert.match(painted, /data-code-colour="OM" data-code-colour-value="#0000FF"/, "an empty answer is the default, not a chosen colour");
+  // The Modify control sits beside each stored row and is the row's own submitted name, so one
+  // window can offer the step for ten codes without the shell guessing which one was pressed.
+  assert.match(painted, /name="editCodeId" value="PROJ_TYPE" data-code-modify="PROJ_TYPE"/);
+  const busy = codeDictionaryDialogMarkup(
+    options({ "project-codes": dictionaryState("project-codes", { dictionary: PAINTED_RECORDS, busy: true }) }),
+    "project-codes",
+  );
+  assert.match(busy, /data-code-modify="PROJ_TYPE" disabled/, "a write in flight does not open a second block");
+});
+
+test("Modify opens the edit block over the row the read returned, with the three columns Help edits", () => {
+  const edit = codeEditDraftFromRecord(RECORDS[1]!);
+  assert.deepEqual(edit.values.map((value) => value.valueId), ["ENG", "PROC"]);
+  assert.equal(edit.values[0].colour, P6_CODE_VALUE_COLOUR_DEFAULT, "a legacy row seeds the grid with blue");
+  assert.equal(edit.pending, null, "the Add row starts empty");
+  const markup = codeDictionaryDialogMarkup(
+    options({ "resource-codes": dictionaryState("resource-codes", { edit }) }),
+    "resource-codes",
+  );
+  assert.match(markup, /data-code-dictionary-edit data-code-edit-target="RESP_DEPT"/, "the block is its own fieldset, not the create editor");
+  assert.match(markup, /data-code-edit-target="RESP_DEPT"/);
+  assert.match(markup, /<legend>Edit resource code<\/legend>/);
+  assert.match(markup, /type="hidden" name="editCodeId" value="RESP_DEPT"/);
+  assert.match(markup, /name="editName" value="Responsible Department"/);
+  assert.match(markup, /data-code-edit-grid/);
+  assert.match(markup, /data-code-edit-row="PROC"/, "every stored value is its own row");
+  assert.match(markup, /name="editValue__ENG"/);
+  assert.match(markup, /name="editDesc__ENG"/);
+  assert.match(markup, /name="editColour__ENG"/);
+  assert.match(markup, /data-code-edit-add/);
+  assert.match(markup, /name="newValueId"/);
+  assert.match(markup, /name="codeDictionaryAction" value="update"/);
+  // The identity columns are not inputs: p6_code_repository.py:413-417 refuses a row that moves,
+  // so drawing a control that could ask for it would be drawing a control that can only fail.
+  assert.doesNotMatch(markup, /name="editSubjectArea"/);
+  assert.doesNotMatch(markup, /name="editScopeKind"/);
+  assert.doesNotMatch(markup, /name="editScopeKey"/);
+  const plain = codeDictionaryDialogMarkup(options({ "resource-codes": dictionaryState("resource-codes") }), "resource-codes");
+  assert.doesNotMatch(plain, /data-code-dictionary-edit[ >]/, "the create editor's fieldset is not this block");
+});
+
+test("a refusal that names the privilege matrix disables the colour inputs and cites the box", () => {
+  const edit = codeEditDraftFromRecord(RECORDS[1]!);
+  const blocked = codeDictionaryDialogMarkup(
+    options({ "resource-codes": dictionaryState("resource-codes", { edit, editBlocked: true, error: "PRIVILEGE_DENIED" }) }),
+    "resource-codes",
+  );
+  assert.equal((blocked.match(/name="editColour__[^"]*"[^>]*disabled/g) ?? []).length, 2, "one per stored value");
+  assert.match(blocked, /name="newValueId"[^>]*disabled/, "and the pending row cannot slip a colour in either");
+  assert.match(blocked, /data-code-colour-note/);
+  assert.match(blocked, /The Color column is disabled/);
+  assert.match(blocked, /G57530-01 p\. 63/, "the rule is cited to the matrix, not asserted");
+  const allowed = codeDictionaryDialogMarkup(
+    options({ "resource-codes": dictionaryState("resource-codes", { edit }) }),
+    "resource-codes",
+  );
+  assert.doesNotMatch(allowed, /name="editColour__[^"]*"[^>]*disabled/, "nothing is disabled before a refusal says why");
+  assert.match(allowed, /Visualizer/, "and the note keeps Help's limit on what the colour paints");
+});
+
+test("a read closes the open block; a refusal keeps what was typed in it", () => {
+  const stale = dictionaryState("resource-codes", {
+    edit: codeEditDraftFromRecord(RECORDS[1]!),
+    editBlocked: true,
+    refusal: { field: "valueId" as const, code: "DUPLICATE_CODE_VALUE" },
+    storedCodeId: "RESP_DEPT",
+  });
+  // Cancel submits reload, which is a read: the rows on screen are about to be replaced, so the
+  // block that edits them goes with them.
+  const after = dictionaryReadResult("resource-codes", stale, { ok: true, dictionary: RECORDS });
+  assert.equal(after.edit, null, "a reopened window has no edit block over rows it re-read");
+  assert.equal(after.refusal, null);
+  assert.equal(after.storedCodeId, null);
+  assert.equal(after.editBlocked, true, "the matrix answer is not a per-submit fact, so a read keeps it");
+});
+
+test("readCodeEditForm keeps the grid order, the unsubmitted colours and the Add row", () => {
+  const previous = codeEditDraftFromRecord(RECORDS[1]!);
+  const submitted = editForm([
+    ["codeDictionaryAction", "update"],
+    ["editCodeId", "RESP_DEPT"],
+    ["editName", " Responsible Office "],
+    ["editRow", "ENG"],
+    ["editRow", "PROC"],
+    ["editValue__ENG", "Engineering"],
+    ["editDesc__ENG", "  "],
+    ["editColour__ENG", "#ff0000"],
+    ["editValue__PROC", "Procurement"],
+    ["newValueId", "QS"],
+    ["newValue", "Quantity surveying"],
+    ["newColour", "#ffffff"],
+  ]);
+  const draft = readCodeEditForm(submitted, previous);
+  assert.deepEqual(draft?.values.map((value) => value.valueId), ["ENG", "PROC"], "the grid's own order, not getAll's");
+  assert.equal(draft?.name, "Responsible Office");
+  assert.equal(draft?.values[0].colour, "#FF0000", "the picker's lowercase answer is stored uppercased");
+  assert.equal(draft?.values[0].description, "", "a description cleared on screen stays cleared");
+  // PROC's colour control was not submitted at all, which is what a disabled input does
+  // (`blocked` above). The row keeps the colour it had rather than losing it to the omission.
+  assert.equal(draft?.values[1].colour, P6_CODE_VALUE_COLOUR_DEFAULT);
+  assert.deepEqual(draft?.pending, { valueId: "QS", value: "Quantity surveying", description: "", colour: "#FFFFFF" });
+  // A submit that names no row - Reload, Cancel, Close - keeps the block the operator was typing in.
+  assert.deepEqual(readCodeEditForm(form({ codeDictionaryAction: "reload" }), previous), previous);
+  assert.equal(readCodeEditForm(form({ codeDictionaryAction: "reload" }), null), null);
+  // An empty Add row is nothing typed, not a half-row the validation would have to refuse.
+  assert.equal(readCodeEditNewValue(form({ newValueId: "", newValue: "  " })), null);
+});
+
+test("validateCodeEdit refuses the edit the route would refuse, and never drops a stored row", () => {
+  const base = codeEditDraftFromRecord(RECORDS[1]!);
+  const pending = (over: Partial<CodeEditValue> = {}): CodeEditValue => ({
+    valueId: "QS", value: "Quantity surveying", description: "", colour: "", ...over,
+  });
+  assert.ok(validateCodeEdit(base, RECORDS, null).ok, "the row as the read returned it is a valid edit");
+  const gone = validateCodeEdit({ ...base, codeId: "NOT_HERE" }, RECORDS, null);
+  assert.ok(!gone.ok && gone.field === "codeId" && gone.code === "P6_CODE_NOT_FOUND");
+  const unnamed = validateCodeEdit({ ...base, name: "  " }, RECORDS, null);
+  assert.ok(!unnamed.ok && unnamed.field === "name" && unnamed.code === "FIELD_REQUIRED");
+  // A PUT replaces the value list whole, so a row the client quietly discarded would be a stored
+  // value deleted. Both halves of a row are demanded by name instead.
+  const noId = validateCodeEdit(base, RECORDS, pending({ valueId: "" }));
+  assert.ok(!noId.ok && noId.field === "valueId" && noId.code === "FIELD_REQUIRED");
+  const noText = validateCodeEdit(base, RECORDS, pending({ value: "" }));
+  assert.ok(!noText.ok && noText.field === "value" && noText.code === "FIELD_REQUIRED");
+  const dupe = validateCodeEdit(base, RECORDS, pending({ valueId: "PROC" }));
+  assert.ok(!dupe.ok && dupe.code === "DUPLICATE_CODE_VALUE");
+  const dupeText = validateCodeEdit(base, RECORDS, pending({ valueId: "QS2", value: "Engineering" }));
+  assert.ok(!dupeText.ok && dupeText.code === "DUPLICATE_CODE_VALUE");
+  const junk = validateCodeEdit(base, RECORDS, pending({ colour: "red" }));
+  assert.ok(!junk.ok && junk.code === "INVALID_CODE_VALUE_COLOUR", "a named colour is not a stored one");
+  const tooDeep = validateCodeEdit(base, RECORDS, pending({ value: "A.B.C" }), { separator: ".", ceiling: 2, ownerExempt: false });
+  assert.ok(!tooDeep.ok && tooDeep.code === "CODE_VALUE_LEVEL_LIMIT_REACHED");
+  const owner = validateCodeEdit(base, RECORDS, pending({ value: "A.B.C" }), { separator: ".", ceiling: 2, ownerExempt: true });
+  assert.ok(owner.ok, "the one account the service exempts is exempt here too (p6_data_limits.py:413-429)");
+  const accepted = validateCodeEdit({ ...base, codeId: " resp_dept " }, RECORDS, pending({ colour: "#abcdef" }));
+  assert.ok(accepted.ok, "an id that differs from the stored row only by case still finds it");
+  // The identity travels from the read, never from the form, so no client bug can move a row.
+  assert.equal(accepted.payload.codeId, "RESP_DEPT");
+  assert.equal(accepted.payload.subjectArea, "resource");
+  assert.equal(accepted.payload.scopeKind, "GLOBAL");
+  assert.equal(accepted.payload.scopeKey, "t");
+  assert.deepEqual(accepted.payload.values.map((value) => value.valueId), ["ENG", "PROC", "QS"]);
+  assert.equal(accepted.payload.values[2].colour, "#ABCDEF");
 });

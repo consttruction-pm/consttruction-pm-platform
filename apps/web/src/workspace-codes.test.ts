@@ -5,12 +5,16 @@ import { readLayoutPatch } from "./workspace-dialogs.js";
 import { DEFAULT_PRESENTATION, DEFAULT_FORMATS, CODE_DISPLAYS, normalizeFormats } from "./workspace-presentation.js";
 import {
   codeCellText,
+  codeValueColour,
   createActivityCodeDefinition,
   joinActivityCodes,
   loadActivityCodes,
+  P6_CODE_VALUE_COLOUR_DEFAULT,
+  P6_CODE_VALUE_COLOUR_REMOVED,
   parseP6CodeAssignments,
   parseP6CodeDefinitions,
   removeActivityCode,
+  updateCodeDefinition,
 } from "./workspace-codes.js";
 import { renderActivityDetailsPanel } from "./workspace-activity-details.js";
 import type { WorkspaceActivityRow } from "./workspace-model.js";
@@ -136,7 +140,9 @@ test("the code dictionary keeps value and description as separate stored facts",
   const status = definitions[0];
   assert.equal(status?.name, "Activity Status");
   assert.equal(status?.values.length, 3);
-  assert.deepEqual(status?.values[1], { valueId: "IP", value: "IP", description: "In Progress" });
+  // The fixture is the preview runtime's own answer, recorded before ADM-004q, so every value
+  // it carries reads back with no colour at all - which is the absence the swatch rule covers.
+  assert.deepEqual(status?.values[1], { valueId: "IP", value: "IP", description: "In Progress", colour: "" });
   assert.throws(() => parseP6CodeDefinitions({ contract_version: "p6-code-api.v2", codes: [] }), /INVALID_P6_CODE_LIST/);
 });
 
@@ -246,7 +252,7 @@ test("createActivityCodeDefinition posts one project-scoped code and refuses inc
     subject_area: "ACTIVITY",
     scope_kind: "PROJECT",
     scope_key: "preview-rps-01",
-    values: [{ value_id: "CW", value: "Civil works", description: "Site civil works" }],
+    values: [{ value_id: "CW", value: "Civil works", description: "Site civil works", colour: null }],
   });
 
   const incomplete = postTransport(response);
@@ -401,4 +407,128 @@ test("the Codes pane puts a removal control on each assigned row only for a writ
   const readOnly = render(false, "value");
   assert.doesNotMatch(readOnly, /data-code-delete=/);
   assert.match(readOnly, /data-details-refresh="codes"/);
+});
+
+/**
+ * ADM-004q - the colour on the read, and the edit verb on the write.
+ *
+ * Help gives the column three rules (G57535-02 pp. 146-147): a new value's colour "defaults to
+ * blue", white "remove[s] color from an activity code value", and the colours are used "only in
+ * Visualizer drawings". The server stores the hex triplet inside values_json (`colour` at
+ * src/construction_pm/p6_code_repository.py:94, normalise_value_colour at :109-128) and prints it on
+ * every DTO (p6_code_api.py:95-100), so the shapes below are the served ones rather than invented
+ * ones; tests/test_adm004q_code_edit.py drives the same fields through the routes.
+ */
+function putTransport(response: unknown) {
+  const writes: { method: string; path: string; body: unknown }[] = [];
+  return {
+    writes,
+    async put<T>(path: string, body: unknown): Promise<{ ok: true; data: T }> {
+      writes.push({ method: "PUT", path, body });
+      return { ok: true, data: response as T };
+    },
+  };
+}
+
+test("a stored value keeps the colour the read served and an absent one reads back as blue", () => {
+  const [row] = parseP6CodeDefinitions({
+    contract_version: "p6-code-api.v1",
+    codes: [
+      {
+        contract_version: "p6-code-api.v1",
+        kind: "p6_code",
+        code: {
+          code_id: "DISCIPLINE",
+          name: "Discipline",
+          subject_area: "ACTIVITY",
+          scope_kind: "PROJECT",
+          scope_key: "preview-rps-01",
+          values: [
+            { value_id: "CW", value: "CW", description: "Civil works", colour: "#00FF00" },
+            { value_id: "ST", value: "ST", description: "Structures", colour: "#FFFFFF" },
+            { value_id: "XX", value: "XX", description: "", colour: "" },
+          ],
+        },
+      },
+    ],
+  });
+  assert.deepEqual(row?.values.map((value) => value.colour), ["#00FF00", "#FFFFFF", ""], "the read is not normalised away");
+  assert.equal(codeValueColour(row?.values[0].colour), "#00FF00");
+  assert.equal(codeValueColour(row?.values[1].colour), P6_CODE_VALUE_COLOUR_REMOVED, "white is a decision, not an absence");
+  assert.equal(codeValueColour(row?.values[2].colour), P6_CODE_VALUE_COLOUR_DEFAULT);
+  assert.equal(codeValueColour(undefined), P6_CODE_VALUE_COLOUR_DEFAULT);
+  // The pre-D-739 answer above has no colour key at all, and it paints the same blue.
+  assert.equal(codeValueColour(parseP6CodeDefinitions(CODES_PAYLOAD)[0]?.values[0].colour), P6_CODE_VALUE_COLOUR_DEFAULT);
+});
+
+test("updateCodeDefinition sends one PUT that names the whole row", async () => {
+  const writer = putTransport({ contract_version: "p6-code-api.v1", kind: "p6_code" });
+  const edited = await updateCodeDefinition(
+    writer as never,
+    { project_id: "preview-rps-01", tenant_id: "t" } as never,
+    {
+      codeId: " DISCIPLINE ",
+      name: " Discipline ",
+      subjectArea: "ACTIVITY",
+      scopeKind: "PROJECT",
+      scopeKey: "preview-rps-01",
+      values: [
+        { valueId: "CW", value: "Civil works", description: " Site ", colour: " #00ff00 " },
+        { valueId: "RM", value: "Removed", colour: "" },
+      ],
+    },
+  );
+  assert.ok(edited.ok);
+  assert.deepEqual(writer.writes.map((write) => [write.method, write.path]), [
+    ["PUT", "/api/projects/preview-rps-01/p6/codes/DISCIPLINE"],
+  ], "the id in the path is the trimmed row the window was holding");
+  assert.deepEqual(writer.writes[0]?.body, {
+    code_id: "DISCIPLINE",
+    name: "Discipline",
+    subject_area: "ACTIVITY",
+    scope_kind: "PROJECT",
+    scope_key: "preview-rps-01",
+    values: [
+      { value_id: "CW", value: "Civil works", description: "Site", colour: "#00FF00" },
+      { value_id: "RM", value: "Removed", description: null, colour: null },
+    ],
+  }, "values are replaced whole, and an empty colour is the server's default rather than a client guess");
+});
+
+test("the edit verb refuses locally what costs a round trip to learn", async () => {
+  const noVerb = { ...putTransport({}) };
+  const unsupported = await updateCodeDefinition(
+    { post: async () => ({ ok: true as const, data: {} }) } as never,
+    { project_id: "p1" } as never,
+    {
+      codeId: "D", name: "Discipline", subjectArea: "ACTIVITY", scopeKind: "PROJECT", scopeKey: "p1",
+      values: [{ valueId: "CW", value: "Civil works" }],
+    },
+  );
+  assert.ok(!unsupported.ok && unsupported.error.code === "TRANSPORT_PUT_UNSUPPORTED");
+  assert.deepEqual(noVerb.writes, [], "a runtime without the verb is reported, not worked around with a POST");
+
+  const junk = putTransport({});
+  const badColour = await updateCodeDefinition(junk as never, { project_id: "p1" } as never, {
+    codeId: "D", name: "Discipline", subjectArea: "ACTIVITY", scopeKind: "PROJECT", scopeKey: "p1",
+    values: [{ valueId: "CW", value: "Civil works", colour: "blue" }],
+  });
+  assert.ok(!badColour.ok && badColour.error.code === "INVALID_CODE_VALUE_COLOUR");
+  assert.deepEqual(junk.writes, [], "normalise_value_colour at p6_code_repository.py:126-128 would refuse it anyway");
+
+  const repeated = putTransport({});
+  const dupe = await updateCodeDefinition(repeated as never, { project_id: "p1" } as never, {
+    codeId: "D", name: "Discipline", subjectArea: "ACTIVITY", scopeKind: "PROJECT", scopeKey: "p1",
+    values: [{ valueId: "CW", value: "one" }, { valueId: "ST", value: "one" }],
+  });
+  assert.ok(!dupe.ok && dupe.error.code === "DUPLICATE_CODE_VALUE");
+  assert.deepEqual(repeated.writes, []);
+
+  const unnamed = putTransport({});
+  const blank = await updateCodeDefinition(unnamed as never, { project_id: "p1" } as never, {
+    codeId: "D", name: " ", subjectArea: "ACTIVITY", scopeKind: "PROJECT", scopeKey: "p1",
+    values: [{ valueId: "CW", value: "Civil works" }],
+  });
+  assert.ok(!blank.ok && blank.error.code === "P6_CODE_DEFINITION_FIELDS_REQUIRED");
+  assert.deepEqual(unnamed.writes, []);
 });

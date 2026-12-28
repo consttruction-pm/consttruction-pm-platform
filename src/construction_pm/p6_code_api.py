@@ -18,10 +18,12 @@ from .p6_code_repository import (
     is_global_catalogue_scope,
 )
 from .p6_data_limits import (
+    DataLimits,
     P6DataLimitPolicy,
     limits_or_defaults as data_limits_for,
 )
 from .p6_general_settings import (
+    GeneralSettings,
     P6GeneralSettingsPolicy,
     settings_or_defaults as general_settings_for,
 )
@@ -90,6 +92,12 @@ def _code_dto(definition: P6CodeDefinition) -> dict[str, Any]:
                     "value_id": item.value_id,
                     "value": item.value,
                     "description": item.description,
+                    # D-739: the Color column Help prints for these values (G57535-02 pp. 146-147)
+                    # has to be painted from something the window can read, and a p. 147 removal is
+                    # a stored answer rather than an absence: the record carries the hex the
+                    # operator chose, "#FFFFFF" included, and a value written before the field
+                    # existed arrives here as the default the field declares.
+                    "colour": item.colour,
                 }
                 for item in definition.values
             ],
@@ -161,10 +169,9 @@ class P6CodeAPI:
         settings = general_settings_for(
             self.general_settings, definition.scope.tenant_id, definition.scope.project_id
         )
-        ceiling = settings.ceiling_kind_for_subject_area(definition.subject_area)
-        if ceiling is not None:
-            for item in definition.values:
-                limits.check_depth(ceiling, settings.code_depth(item.value))
+        # D-739: the same measurement the create paths make, in one function, so a value list
+        # cannot pass the ceiling on one verb and fail it on another.
+        _bound_value_depth(definition, limits=limits, settings=settings)
         if subject == "activity" and existing is None:
             total = 1 + self._activity_code_count(definition.scope)
             limits.check_count("activity_codes_per_project", total)
@@ -229,11 +236,11 @@ class P6CodeAPI:
         Three things differ from create(), and together they are this unit. The scope is the
         catalogue's, so the tenant check replaces the project check. The row keeps the
         immutability guard it would have as a project row - re-saving it with a different name
-        or value list still answers IMMUTABLE_CODE_DEFINITION, which is why rows 131/132/134
-        and 135 stay GAP and this unit's own row stays PARTIAL. And the per-project ceiling is
-        measured against the project the request came from, because that is the project whose
-        picker gains a code; ``project_scope`` is a named argument precisely so the answer
-        cannot be guessed from the definition's own sentinel scope.
+        or value list still answers IMMUTABLE_CODE_DEFINITION, which is why ADM-004q added an edit
+        verb beside this one rather than relaxing it, and left 134/135 for the delete unit. The
+        per-project ceiling is measured against the project the request came from, because that is
+        the project whose picker gains a code; ``project_scope`` is a named argument precisely so
+        the answer cannot be guessed from the definition's own sentinel scope.
         """
 
         if definition.scope_kind != GLOBAL_SCOPE_KIND or not is_global_catalogue_scope(definition.scope):
@@ -249,10 +256,7 @@ class P6CodeAPI:
             actor_roles=auth_context.roles,
         )
         settings = general_settings_for(self.general_settings, tenant_id, project_scope.project_id)
-        ceiling = settings.ceiling_kind_for_subject_area(definition.subject_area)
-        if ceiling is not None:
-            for item in definition.values:
-                limits.check_depth(ceiling, settings.code_depth(item.value))
+        _bound_value_depth(definition, limits=limits, settings=settings)
         if definition.subject_area.strip().lower() == "activity" and existing is None:
             limits.check_count(
                 "activity_codes_per_project", 1 + self._activity_code_count(project_scope)
@@ -294,6 +298,104 @@ class P6CodeAPI:
                 scope, subject_area=subject_area, include_global=include_global
             )
         )
+
+    def update(
+        self,
+        definition: P6CodeDefinition,
+        *,
+        auth_context: AuthorizationContext,
+    ) -> dict[str, Any]:
+        """Modify a stored definition: Enterprise > Activity Codes > Modify (Help p. 147).
+
+        Help's three Modify procedures - "Edit global activity codes" (engineering-v26
+        pages.txt:8102-8113), "Edit global activity code values" (engineering-v26
+        pages.txt:8117-8128) and "Edit color of global activity code value" (engineering-v26
+        pages.txt:8132-8159) - each rewrite one stored row, so they need one verb here rather
+        than three. create() cannot serve them: a re-saved row that differs answers
+        IMMUTABLE_CODE_DEFINITION (p6_code_repository.py:_update_guard), which is the right
+        refusal for the same code arriving twice and the wrong one for an edit, and it is why
+        parity rows 131/132/133 could only read GAP.
+
+        Two of create()'s checks carry over unchanged and one does not. PROJECT_WRITE and the
+        scope check are the same, because an edit is a write to the same record. The depth
+        bound is re-measured on the values being written rather than skipped because the row
+        already exists: a stored code whose value list grows past the ceiling is the same
+        ceiling the Data Limits tab states (G57530-01 pp. 44-45). The per-project count check
+        is absent on purpose - editing a code that exists adds no code, which is what create()'s
+        own subject-area comment (lines 146-147 above) already says in the same words.
+        """
+
+        _require_scope(definition.scope, auth_context)
+        _require_permission(self.authorization_policy, auth_context, Permission.PROJECT_WRITE)
+        stored = self.service.read(definition.scope, definition.code_id)
+        if stored is None:
+            raise P6CodePersistenceError("CODE_DEFINITION_NOT_FOUND")
+        limits = data_limits_for(
+            self.data_limits, definition.scope.tenant_id, definition.scope.project_id,
+            actor_roles=auth_context.roles,
+        )
+        settings = general_settings_for(
+            self.general_settings, definition.scope.tenant_id, definition.scope.project_id
+        )
+        _bound_value_depth(definition, limits=limits, settings=settings)
+        return _code_dto(self.service.edit(definition))
+
+    def update_global(
+        self,
+        definition: P6CodeDefinition,
+        *,
+        project_scope: BackendScope,
+        auth_context: AuthorizationContext,
+    ) -> dict[str, Any]:
+        """Modify a tenant-catalogue definition, measured against the opened project's limits.
+
+        The same three differences create_global() lists (:236-243) apply here: the scope is
+        the catalogue's, so tenant equality replaces the project check; the row keeps the
+        identity guard, so subject area, scope kind and scope key still refuse by name; and
+        the depth bound is the opened project's, because that is the project whose Data Limits
+        tab was read. ``project_scope`` is named for the same reason - a catalogue row's own
+        sentinel scope says nothing about which project asked.
+        """
+
+        if definition.scope_kind != GLOBAL_SCOPE_KIND or not is_global_catalogue_scope(definition.scope):
+            raise P6CodePersistenceError("GLOBAL_CATALOGUE_SCOPE_MISMATCH")
+        _require_tenant_scope(definition.scope, auth_context)
+        _require_permission(self.authorization_policy, auth_context, Permission.PROJECT_WRITE)
+        tenant_id = definition.scope.tenant_id
+        stored = self.service.read_global(tenant_id, definition.code_id)
+        if stored is None:
+            raise P6CodePersistenceError("CODE_DEFINITION_NOT_FOUND")
+        limits = data_limits_for(
+            self.data_limits, tenant_id, project_scope.project_id, actor_roles=auth_context.roles
+        )
+        settings = general_settings_for(self.general_settings, tenant_id, project_scope.project_id)
+        _bound_value_depth(definition, limits=limits, settings=settings)
+        return _code_dto(self.service.edit(definition))
+
+
+def _bound_value_depth(
+    definition: P6CodeDefinition,
+    *,
+    limits: DataLimits,
+    settings: GeneralSettings,
+) -> None:
+    """Refuse a value that reaches past the *Code tree maximum levels* field for its area.
+
+    The check runs through the same DataLimits call all three write paths use, so the
+    platform-owner exemption (D-44) covers an edit exactly as it covers a create. It is one
+    function rather than three copies of a loop because this file's own history says what
+    duplicating a rule across a class does: the same sentence written twice is two sentences that
+    can disagree, and D-739 found the disagreement in `list()` of the sibling module.
+
+    It sits below the classes because every line range in this file is cited from the parity ledger
+    and from the client, and a method inserted among them moves those anchors for no reason.
+    """
+
+    ceiling = settings.ceiling_kind_for_subject_area(definition.subject_area)
+    if ceiling is None:
+        return
+    for item in definition.values:
+        limits.check_depth(ceiling, settings.code_depth(item.value))
 
 
 @dataclass(frozen=True)
