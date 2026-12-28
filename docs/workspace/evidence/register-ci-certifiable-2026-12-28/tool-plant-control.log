@@ -10,7 +10,7 @@ report-edited  register cells disagree with the report            4     1 True
 leg-removed    measured-facts leg record differs                  4     1 True
 gitattributes  not protected against line-ending                  4     1 True
 width          prose line over 118 columns                        3     1 True
-log-deleted    digests.txt names a file that is not in the fo     5     1 True
+log-deleted    digests.txt names a file that is not in the fo     4     1 True
 file-added     digests.txt has no line for                        2     1 True
 
 carried-transcript clause exempted in these runs (CB53_CARRIED_EXEMPT=1); every other section judged normally

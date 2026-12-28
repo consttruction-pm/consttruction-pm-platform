@@ -69,8 +69,8 @@ GitHub retains, off GitHub's own record of the runs, or off `git` in this checko
 ## Files in this folder
 
 - `.gitattributes` (8 bytes)
-- `blob-carry.txt` (4769 bytes)
-- `measured-facts.txt` (35410 bytes)
+- `blob-carry.txt` (8188 bytes)
+- `measured-facts.txt` (35430 bytes)
 - `run-52251308951-activity-add-edit-v26.log` (15656 bytes)
 - `run-52251308951-activity-grid-keyboard-v26.log` (15752 bytes)
 - `run-52251308951-backup-v26.log` (15536 bytes)
@@ -100,7 +100,7 @@ GitHub retains, off GitHub's own record of the runs, or off `git` in this checko
 - `tool-sync-green-propose.log` (9242 bytes)
 - `tool-sync-red-apply.log` (2260 bytes)
 - `tool-sync-red-propose.log` (2217 bytes)
-- `tool-verify-bundle.log` (5308 bytes)
+- `tool-verify-bundle.log` (5450 bytes)
 - `witness-green-52251308951-activity-add-edit-v26.json` (4703 bytes)
 - `witness-green-52251308951-activity-grid-keyboard-v26.json` (2693 bytes)
 - `witness-green-52251308951-backup-v26.json` (3263 bytes)

@@ -311,7 +311,7 @@ evidence_source went from `isolated-log` to `github-actions run 52251308951 (lin
 note length 47 -> 728 characters. The sentence the sync added is its own canonical HS-016 disclosure, and it is in the
 transcript `tool-sync-green-propose.log`, not retyped here.
 
-Blob ids, from `git rev-parse` and `git hash-object` on this tree: the register at `ef4d11c9b7` is blob e847fe18e6ab;
+Blob ids, from `git rev-parse` and `git hash-object` on this tree: the register at `ef4d11c9b7` is blob 21019cbf9168;
 the file this branch holds hashes to 96e416982590 after the checkout's CRLF is folded back to the blob's LF.
 
 
@@ -483,8 +483,8 @@ The help-coverage matrix is a derived file, and this unit changes one of its inp
 `tool-gate-help-matrix.log` is the first `--check`, and it refused (`exit 1`); its refusal line is quoted whole below.
 `tool-mx-owning-instrument.log` is the builder run without `--check`, which is the instrument that owns the derived
 file, and `tool-mx-check-again.log` is the same check after it, passing (`exit 0`). Measured straight off the
-regenerated file: `git diff --numstat` reads 91 added and 91 removed, the column whose content differs is
-`audit_evidence`, and the changed rows sit under 9 distinct Help sections.
+committed change (`git diff --numstat HEAD~1 HEAD -- <matrix>`): 91 added and 91 removed, the column whose content
+differs is `audit_evidence`, and the changed rows sit under 9 distinct Help sections.
 
 The refusal, in the instrument's own words. The quoted line runs past this file's 118-column prose wrap because it is
 a tool's own output, so it is kept whole on a line marked `|`:
@@ -537,10 +537,10 @@ request, and any reader can reproduce both runs with the commands on the first l
 == the read set the certificates rest on, and whether they still carry ==
 `blob-carry.txt` is that file: it states how the read set was derived (227 files, from the transitive relative-import
 closure of the nine harnesses plus `apps/web/src/main.ts` and `apps/web/index.html`), lists main's delta against the
-witnessed head path by path (14 paths, 0 of them inside the set), and re-hashes every booked harness file at the
+witnessed head path by path (72 paths, 0 of them inside the set), and re-hashes every booked harness file at the
 witnessed head, at main's tip and on this branch.
 
-Measured at the moment this folder was written: `git rev-parse --short=10 origin/main` reads fe23e4fff4. Files in the
+Measured at the moment this folder was written: `git rev-parse --short=10 origin/main` reads a6bc9a5254. Files in the
 closure whose blob id differs between the witnessed head and main's tip: 0. The file's own verdict line is quoted from
 `blob-carry.txt` rather than restated here.
 

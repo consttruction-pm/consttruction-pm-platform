@@ -6,10 +6,10 @@ by design - 64 hex digits plus a name is what makes a line re-checkable, and bre
 
 705fd4d6451a31d36b3df7de96f83f30ac976c9b4a6d1e51671d8e2f33e2d0da  .gitattributes
     8 bytes | written by `bundle.py` in this run from the readings above
-dff9d81ad818b186f0d95ad66ebb624fd4721da6b8be04a80ffdbd703e6aef46  blob-carry.txt
-    4769 bytes | written by `bundle.py` in this run from the readings above
-c6b8cbd45b8d672493c8ffa516765d327920001d523c13b7210b3071ed7adb89  measured-facts.txt
-    35410 bytes | written by `bundle.py` in this run from the readings above
+9a3a6b11a06c4e01bb7266f1efed069dd0c1764ccfef5f7b85fc90c50fbca0b4  blob-carry.txt
+    8188 bytes | written by `bundle.py` in this run from the readings above
+78553243b19fc515a65a9ad3dd57d4bdd077d841056bf04ea1ad0c82fa5f4d76  measured-facts.txt
+    35430 bytes | written by `bundle.py` in this run from the readings above
 9c327adab5d1147e3b77611c24530f15d564fc574afddda6e16ec2f31f76086e  run-52251308951-activity-add-edit-v26.log
     15656 bytes | `gh api --allow-escape-sequences repos/consttruction-pm/consttruction-pm-
     platform/actions/jobs/161583406395/logs` for run 52251308951, harness activity-add-edit-v26
@@ -65,7 +65,7 @@ d80e4ddbf4c0675293e466f720d7692c00e356587b64975c69641a23d135cb4b  tool-mx-check-
     149 bytes | executed in this checkout on 2026-12-28; command on the transcript's first line
 bd32e664bb34b01a7eaa2de7d2ab2c41f1f6cc5b54893719e955c6421951e586  tool-mx-owning-instrument.log
     385 bytes | executed in this checkout on 2026-12-28; command on the transcript's first line
-d035ef23a195f83dfc1ca2f3bbe772daf67b0c9c1bb3e780eeca5b4e08d9f568  tool-plant-control.log
+761a8c4698b57b1295224c0163d197a97062be76dbd6d36cfb3c760d8c4403a0  tool-plant-control.log
     1189 bytes | executed in this checkout on 2026-12-28; command on the transcript's first line
 6b7e6a965b4b50f51b6e7459aea07382377b429fc5c92609eb2c1a6afa701895  tool-sync-apply-roundtrip.log
     1054 bytes | executed in this checkout on 2026-12-28; command on the transcript's first line
@@ -79,8 +79,8 @@ d035ef23a195f83dfc1ca2f3bbe772daf67b0c9c1bb3e780eeca5b4e08d9f568  tool-plant-con
     2260 bytes | executed in this checkout on 2026-12-28; command on the transcript's first line
 7e05a49c04610e4ab3c1e074acf4c4466b6035262d04d6bf9d403e9b7980f0db  tool-sync-red-propose.log
     2217 bytes | executed in this checkout on 2026-12-28; command on the transcript's first line
-60e85cbd665b759a9dc98b3d4dc5a13ac0777b1b3fbfcd5af95862a016beffa6  tool-verify-bundle.log
-    5308 bytes | executed in this checkout on 2026-12-28; command on the transcript's first line
+e235318fb87181d737f26b10d793406d640baf87304887b163ff2c8af7db842d  tool-verify-bundle.log
+    5450 bytes | executed in this checkout on 2026-12-28; command on the transcript's first line
 a3dfd9020c393285b391ecf8dca10105413ed7291a20e83b611812aeae0fe1dc  witness-green-52251308951-activity-add-edit-v26.json
     4703 bytes | artifact `activity-add-edit-v26.mjs-witness-ci-52251308951` of run 52251308951, path
     `apps/web/e2e/artifacts/activity-add-edit-v26/activity-add-edit-v26.json`
@@ -111,5 +111,5 @@ ca1f42d1cbaa378b8549f23da3977f8232f5a499db0e7c76a1bd32921ba65921  witness-green-
 d2b79a61688d35df3b59923374af2b427e958af26449d2039ffe6250f681e6a5  witness-red-52256757505-field-chooser-v26.json
     1341 bytes | artifact `field-chooser-v26.mjs-witness-ci-52256757505` of run 52256757505, path
     `apps/web/e2e/artifacts/field-chooser-v26/field-chooser-v26.json`
-251b9b5a057b941045d89ad5f262562203693ece6f5b31ece48bdfa2f0bdc59a  witness.md
+3a59388007e2b946bdf555c488703adcc4936c686dfbd6a4b27ae9f8cff8d8c0  witness.md
     6989 bytes | written by `bundle.py` in this run from the readings above

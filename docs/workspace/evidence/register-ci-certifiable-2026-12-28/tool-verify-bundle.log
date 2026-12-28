@@ -1,7 +1,7 @@
 $ py -I verify-bundle.py D:/CUBI/Documents/GitHub/cubi-l2-regci4-20261228/docs/workspace/evidence/register-ci-certifiable-2026-12-28
 exit 0
 folder | D:\CUBI\Documents\GitHub\cubi-l2-regci4-20261228\docs\workspace\evidence\register-ci-certifiable-2026-12-28
-folder | 45 files, 330917 bytes
+folder | 45 files, 334333 bytes
 
 == checks ==
   digests.txt | 44 hash lines, 44 folder files covered, self-reference absent: True
@@ -11,7 +11,8 @@ folder | 45 files, 330917 bytes
   name check | measured-facts.txt cites 25 file-like names, 0 of them neither in the folder nor tracked in the repo
   name check | blob-carry.txt cites 0 file-like names, 0 of them neither in the folder nor tracked in the repo
   widths | witness.md, measured-facts.txt, blob-carry.txt, digests.txt -> 0 unmarked over-118 lines
-  blob-carry.txt | re-measured from three `git ls-tree -r` reads: main's tip fe23e4fff4, 14 delta paths, 0 inside the derived read set of 227, 0 closure blobs moved, 9 harness blocks checked
+  main-tip ancestry | blob-carry.txt records main a6bc9a5254; live main is a6bc9a5254 and a6bc9a5254 is its ancestor
+  blob-carry.txt | re-measured from three `git ls-tree -r` reads: recorded main a6bc9a5254, live main a6bc9a5254, 72 delta paths, 0 inside the derived read set of 227, 0 closure blobs moved, 9 harness blocks checked
   row activity-add-edit-v26      line   3 | VERIFIED | 9+0-9 vs report 9+0-9 | run 52251308951
   log agrees activity-add-edit-v26    2026-12-28T07:53:46 -> 9 pass/0 fail of 9 (17 s after the note's time)
   verdict line  activity-add-edit-v26    found in run-52251308951-activity-add-edit-v26.log
@@ -48,6 +49,6 @@ folder | 45 files, 330917 bytes
   ledgers | register 141 rows, CI-sourced 129, kinds map {'ci': 129, 'resolvable': 3, 'phrase-only': 9}, phrase-only left 9, both runs in the claims map: True
   .gitattributes | `* -text`, so a checkout reproduces these bytes
   report copies | 10 of 10 witness reports re-hashed against the artifact sha the harvest recorded
-  carried checks | the folder holds both transcripts: a verifier run whose only stated problems, if any, come from the two self-referential clauses a folder cannot satisfy about itself, and a control table of 10 rows - a clean copy that passed plus 9 planted falsifications, each with the number of problems it provoked (`clean` 0, `digest-flipped` 1, `witness-size` 2, `blob-stale` 2, `report-edited` 4, `leg-removed` 4, `gitattributes` 4, `width` 3, `log-deleted` 5, `file-added` 2).
+  carried checks | the folder holds both transcripts: a verifier run whose only stated problems, if any, come from the two self-referential clauses a folder cannot satisfy about itself, and a control table of 10 rows - a clean copy that passed plus 9 planted falsifications, each with the number of problems it provoked (`clean` 0, `digest-flipped` 1, `witness-size` 2, `blob-stale` 2, `report-edited` 4, `leg-removed` 4, `gitattributes` 4, `width` 3, `log-deleted` 4, `file-added` 2).
 
 RESULT | 0 problems

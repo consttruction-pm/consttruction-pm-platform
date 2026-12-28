@@ -15,11 +15,16 @@ Paths the closure rests on, by directory: `apps/web/src` 198, `apps/client-sync/
 
 
 == main's own delta from the witnessed head ==
-`git fetch origin` then `git rev-parse --short=10 origin/main` reads fe23e4fff4, committed 2026-12-28T13:42:53+03:30.
+`git fetch origin` then `git rev-parse --short=10 origin/main` reads a6bc9a5254, committed 2026-12-28T21:39:40+03:30.
 The branch tip is ef4d11c9b7, which is also the merge base (`git merge-base HEAD origin/main`), so this branch is
 strictly behind main and carries no commit of its own beyond the working changes it books.
 
-`git diff --name-only ef4d11c9b7..fe23e4fff4` names 14 paths:
+`git diff --name-only ef4d11c9b7..a6bc9a5254` names 72 paths:
+  outside      docs/integrations/qoder-plugin/ASSISTANT_TOOL_REGISTRY.md
+  outside      docs/integrations/qoder-plugin/CAPABILITY-AUDIT-MATRIX.md
+  outside      docs/integrations/qoder-plugin/CAPABILITY-STATUS.md
+  outside      docs/integrations/qoder-plugin/INSTALL-AND-VERIFY.md
+  outside      docs/integrations/qoder-plugin/QODER-CONNECTION.md
   outside      docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md
   outside      docs/qa/CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.md
   outside      docs/qa/CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.tsv
@@ -32,8 +37,61 @@ strictly behind main and carries no commit of its own beyond the working changes
   outside      docs/qa/tools/v26-help-parity-audit/key-matrix-overrides.tsv
   outside      docs/qa/tools/v26-help-parity-audit/line5-closure-census.mjs
   outside      docs/qa/tools/v26-help-parity-audit/pr-merge-ref-drift.mjs
+  outside      src/construction_pm/ai_action_calendar_working_days_tools.py
+  outside      src/construction_pm/ai_action_coaching_tools.py
+  outside      src/construction_pm/ai_action_compliance_tools.py
+  outside      src/construction_pm/ai_action_form_tools.py
+  outside      src/construction_pm/ai_action_issue_tools.py
+  outside      src/construction_pm/ai_action_output_schemas.py
+  outside      src/construction_pm/ai_action_runtime.py
+  outside      src/construction_pm/ai_action_schedule_tools.py
+  outside      src/construction_pm/ai_action_tool_registry.py
+  outside      src/construction_pm/ai_gateway.py
+  outside      src/construction_pm/ai_gateway_persistence.py
+  outside      src/construction_pm/deployment/production_runtime.py
+  outside      src/construction_pm/deployment/production_web.py
+  outside      src/construction_pm/gateway_audit_sqlite.py
+  outside      src/construction_pm/http/mcp_http_routes.py
+  outside      src/construction_pm/identity_session.py
+  outside      src/construction_pm/mcp_server.py
+  outside      src/construction_pm/mcp_server_cli.py
+  outside      src/construction_pm/preview/runtime.py
+  outside      src/construction_pm/qoder_capability_registration.py
+  outside      src/construction_pm/qoder_hosted_approval.py
+  outside      tests/ai_action_output_witness.py
+  outside      tests/architecture/test_ai_action_output_schemas.py
+  outside      tests/architecture/test_assistant_surface_census.py
+  outside      tests/architecture/test_production_runtime_issue_wiring.py
+  outside      tests/architecture/test_production_runtime_scheduling_job_wiring.py
+  outside      tests/resources/ai_action_answer_shapes.jsonl
+  outside      tests/test_ai_action_calendar_working_days_tools.py
+  outside      tests/test_ai_action_coaching_tools.py
+  outside      tests/test_ai_action_compliance_tools.py
+  outside      tests/test_ai_action_decision_tools.py
+  outside      tests/test_ai_action_form_tools.py
+  outside      tests/test_ai_action_idempotency_contract.py
+  outside      tests/test_ai_action_issue_tools.py
+  outside      tests/test_ai_action_risk_tools.py
+  outside      tests/test_ai_action_schedule_job_read_tools.py
+  outside      tests/test_ai_action_schedule_tools.py
+  outside      tests/test_ai_action_tool_registry.py
+  outside      tests/test_gateway_audit_sqlite.py
+  outside      tests/test_hosted_write_approval.py
+  outside      tests/test_intelligence_language_engine.py
   outside      tests/test_key_matrix_check.py
+  outside      tests/test_mcp_http_production_composition.py
+  outside      tests/test_mcp_http_routes.py
+  outside      tests/test_mcp_server_composition.py
+  outside      tests/test_mcp_server_lazy_composition.py
+  outside      tests/test_plugin_connection_authentication.py
   outside      tests/test_pr_merge_ref_drift.py
+  outside      tests/test_qoder_plugin_package.py
+  outside      tools/assistant_api_reachability.py
+  outside      tools/assistant_audit_matrix.py
+  outside      tools/assistant_contract_integrity.py
+  outside      tools/assistant_output_catalog.py
+  outside      tools/assistant_output_contract_fixture.py
+  outside      tools/registry_citation_census.py
 Intersection with the derived read set: 0 paths, so every certificate below still names bytes that main holds
 unchanged; none of the legs has to be re-witnessed for this move..
 
@@ -60,7 +118,7 @@ unchanged; none of the legs has to be re-witnessed for this move..
       blob at ef4d11c9b7 66ef63d7dc74 | at main's tip 66ef63d7dc74 | on this branch 66ef63d7dc74 | identical: True
 
 == the same test over the whole closure, not just the harness files ==
-For each of the 227 files the closure rests on, blob id at ef4d11c9b7 against blob id at fe23e4fff4. Files whose blob
+For each of the 227 files the closure rests on, blob id at ef4d11c9b7 against blob id at a6bc9a5254. Files whose blob
 id moved: 0 (none).
 
 Verdict on the carry: PASS - main's delta touches no path in the read set, and every booked harness holds the same
