@@ -1,0 +1,220 @@
+ACT-015 follow-on (register CI re-booking) - what was measured, where, and by which command. Every instrument below
+             was executed on this tree in this run.
+A line longer than 118 columns is re-wrapped at its next space under a hanging indent, and that is the only layout
+             this file does: no command output was cut, edited, or reordered, and no figure in it was typed. The one
+             block that quotes an earlier reading is the branch-shape block at the end, and it is labelled as the
+             opening read next to the live reading taken where this file is written.
+
+== the three CI witnesses, all taken at the same head, in one dispatched run ==
+  GitHub's own record of run 52227821188, read with `gh run view 52227821188 --json
+             databaseId,headSha,headBranch,event,status,conclusion,createdAt,updatedAt,displayTitle,url,workflowName`:
+             `event=workflow_dispatch`, `headBranch=main`, `headSha=1b8ba9c8922242782682df7ddeca46d138fcc426`,
+             `status=completed`, `conclusion=success`, `createdAt=2026-12-28T04:56:52Z`,
+             `updatedAt=2026-12-28T04:59:28Z`
+node docs/qa/tools/v26-help-parity-audit/register-run-claims.mjs and the workflow's own verdict step both judge the
+             artifact; this is the same instrument run here over each downloaded report directory, with the dispatched
+             sha as the expectation:
+  node docs/qa/tools/v26-help-parity-audit/ci-witness-verdict.mjs <extracted report dir for activity-scale-v26>
+             --expect=1b8ba9c8922242782682df7ddeca46d138fcc426
+    -> exit 0
+    instrument ci-witness-verdict.mjs root=D:\CUBI\Documents\GitHub\cubi-l2-regci3-20261228 files=1
+    FILE activity-scale-v26/activity-scale-v26.json verdict=GREEN status=passed scenarios=8 pass=8 fail=0
+             gitHead=1b8ba9c89 testedCodeSha=1b8ba9c89 capturedAt=2026-12-28T04:58:29.105Z
+    VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=1b8ba9c89
+  node docs/qa/tools/v26-help-parity-audit/ci-witness-verdict.mjs <extracted report dir for
+             gantt-calendar-exceptions-v26> --expect=1b8ba9c8922242782682df7ddeca46d138fcc426
+    -> exit 0
+    instrument ci-witness-verdict.mjs root=D:\CUBI\Documents\GitHub\cubi-l2-regci3-20261228 files=1
+    FILE gantt-calendar-exceptions-v26/report.json verdict=GREEN status=passed scenarios=5 pass=5 fail=0
+             gitHead=1b8ba9c89 testedCodeSha=1b8ba9c89 capturedAt=2026-12-28T04:59:05.516Z
+    VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=1b8ba9c89
+  node docs/qa/tools/v26-help-parity-audit/ci-witness-verdict.mjs <extracted report dir for relationships-v26>
+             --expect=1b8ba9c8922242782682df7ddeca46d138fcc426
+    -> exit 0
+    instrument ci-witness-verdict.mjs root=D:\CUBI\Documents\GitHub\cubi-l2-regci3-20261228 files=1
+    FILE relationships-v26/relationships-v26.json verdict=GREEN status=passed scenarios=12 pass=12 fail=0
+             gitHead=1b8ba9c89 testedCodeSha=1b8ba9c89 capturedAt=2026-12-28T04:58:36.073Z
+    VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=1b8ba9c89
+
+== the register rows, before and after, and the write that made them ==
+  activity-scale-v26 (file line 16): evidence_source isolated-log -> github-actions run 52227821188; scenarios 8+0-8
+             -> 8+0-8
+  gantt-calendar-exceptions-v26 (file line 46): evidence_source artifact-json -> github-actions run 52227821188;
+             scenarios 5+0-5 -> 5+0-5
+  relationships-v26 (file line 64): evidence_source batch-log -> github-actions run 52227821188; scenarios 1+0-1 ->
+             12+0-12
+  register blob: HEAD carries 613ab658, this working file is e847fe18
+  git diff --unified=0 -- docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv ->
+    @@ -16 +16 @@ activity-relationships-v26	VERIFIED	11	0	11+0-11	github-actions run 51548641410
+    -activity-scale-v26 VERIFIED        8       0       8+0-8   isolated-log    2/3     8/8     verified-isolated
+             8 scenarios passed on a fresh --reset database
+    +activity-scale-v26 VERIFIED        8       0       8+0-8   github-actions run 52227821188 (line5-browser-witness)
+             8/8     8/8     verified-isolated       Scenario conversion witnessed in CI on 1b8ba9c89: 8 scenarios, 8
+             pass / 0 fail (2026-12-28T04:58:49.612Z); ids 01,02,03,04,05,06,07,08. Previously: 8 scenarios passed on
+             a fresh --reset database
+    @@ -46 +46 @@ gantt-bar-styles-v26	VERIFIED	9	0	9+0-9	github-actions run 51300543832 (line5-br
+    -gantt-calendar-exceptions-v26      VERIFIED        5       0       5+0-5   artifact-json   3/4     -
+             verified-isolated       5 scenarios passed on a fresh --reset database
+    +gantt-calendar-exceptions-v26      VERIFIED        5       0       5+0-5   github-actions run 52227821188
+             (line5-browser-witness)  5/5     5/5     verified-isolated       Scenario conversion witnessed in CI on
+             1b8ba9c89: 5 scenarios, 5 pass / 0 fail (2026-12-28T04:59:05.516Z); ids 01,02,03,04,05. Previously: 5
+             scenarios passed on a fresh --reset database
+    @@ -64 +64 @@ register-context-menus-v26	VERIFIED	9	0	9+0-9	artifact-json	0/0	0/0	verified-iso
+    -relationships-v26  VERIFIED        1       0       1+0-1   batch-log       1/1     -       verified-isolated
+             1 scenarios passed on a fresh --reset database  E2E FAILED: Error: ASSERTION_FAILED: logic drawer did not
+             open
+    +relationships-v26  VERIFIED        12      0       12+0-12 github-actions run 52227821188 (line5-browser-witness)
+             12/12   12/12   verified-isolated       Scenario conversion witnessed in CI on 1b8ba9c89: 12 scenarios,
+             12 pass / 0 fail (2026-12-28T04:59:03.500Z); ids 01,02,03,04,05,06,07,08,+4. Previously: 1 scenarios
+             passed on a fresh --reset database
+  git diff --stat -- docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv -> 1 file changed, 3 insertions(+), 3
+             deletions(-)
+
+== the sync instrument, asked the same questions in the order that makes the write one write ==
+  node docs/qa/tools/v26-help-parity-audit/scenario-register-row-sync.mjs --artifacts=<staged reports>
+             --register=docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv --head=1b8ba9c89 --run=52227821188
+             --only=<the three specs> -> exit 0
+    UNIVERSE named=85 tree=142 union=144 dir=apps/web/e2e
+    ROW activity-scale-v26 line=16 status=VERIFIED scenarios=8+0-8 evidence=github-actions run 52227821188
+             (line5-browser-witness) source=activity-scale-v26.json
+        activity-scale-v26      VERIFIED        8       0       8+0-8   github-actions run 52227821188
+             (line5-browser-witness)  8/8     8/8     verified-isolated       Scenario conversion witnessed in CI on
+             1b8ba9c89: 8 scenarios, 8 pass / 0 fail (2026-12-28T04:58:49.612Z); ids 01,02,03,04,05,06,07,08.
+             Previously: 8 scenarios passed on a fresh --reset database
+    ROW gantt-calendar-exceptions-v26 line=46 status=VERIFIED scenarios=5+0-5 evidence=github-actions run 52227821188
+             (line5-browser-witness) source=gantt-calendar-exceptions-v26.json
+        gantt-calendar-exceptions-v26   VERIFIED        5       0       5+0-5   github-actions run 52227821188
+             (line5-browser-witness)  5/5     5/5     verified-isolated       Scenario conversion witnessed in CI on
+             1b8ba9c89: 5 scenarios, 5 pass / 0 fail (2026-12-28T04:59:05.516Z); ids 01,02,03,04,05. Previously: 5
+             scenarios passed on a fresh --reset database
+    ROW relationships-v26 line=64 status=VERIFIED scenarios=12+0-12 evidence=github-actions run 52227821188
+             (line5-browser-witness) source=relationships-v26.json
+        relationships-v26       VERIFIED        12      0       12+0-12 github-actions run 52227821188
+             (line5-browser-witness)  12/12   12/12   verified-isolated       Scenario conversion witnessed in CI on
+             1b8ba9c89: 12 scenarios, 12 pass / 0 fail (2026-12-28T04:59:03.500Z); ids 01,02,03,04,05,06,07,08,+4.
+             Previously: 1 scenarios passed on a fresh --reset database
+    harnesses=3 (only) rows_ready=3 refusals=0 register=docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv
+             head=1b8ba9c89 run=52227821188
+    PROPOSED only - pass --apply to write 3 rows
+    GREEN: every rewritten row traces to an artifact whose gitHead equals the witnessed head
+  CB53_SYNC_CONTROL=1 ... --only=activity-scale-v26 -> exit 0 | CONTROL PASS: all 19 planted falsifications were
+             refused
+  CB53_SYNC_CONTROL=1 ... --only=gantt-calendar-exceptions-v26 -> exit 0 | CONTROL PASS: all 19 planted falsifications
+             were refused
+  CB53_SYNC_CONTROL=1 ... --only=relationships-v26 -> exit 0 | CONTROL PASS: all 19 planted falsifications were
+             refused
+
+== the claims map over every run the register cites ==
+  node docs/qa/tools/v26-help-parity-audit/register-run-claims.mjs --check
+             --register=docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv
+             --map=docs/qa/tools/v26-help-parity-audit/register-run-claims.json -> exit 0
+    register 141 rows, 158 citations, 136 distinct runs, 21 rows cite no run, 0 cited runs absent from the map
+    disclosed red-run harvests: activities-v26-scenarios, activity-export-assign-v26, activity-group-sort-v26,
+             activity-scope-v26, activity-trace-logic-v26, calendars-v26, documents-binary-v26,
+             gantt-calendar-nonworking-toggle-v26, layout-undo-redo-v26, project-register-v26, projects-v26,
+             workspace-shell-v26
+    14 claims, 0 rows refusing
+    evidence 21 non-CI rows, 0 relocate, 3 resolve as written, 0 cite a directory, 18 phrase-only against a baseline
+             of 18, 0 unresolvable, 0 ambiguous
+  node docs/qa/tools/v26-help-parity-audit/register-run-claims.mjs --control
+             --register=docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv -> exit 0
+          "seen": [],
+          "flipped": true
+        }
+      ],
+      "claims": 14
+    }
+  map holds 136 runs | the booked run: {"name": "Line 5 browser witness (full-stack preview)", "status": "completed",
+             "conclusion": "success", "head_sha": "1b8ba9c8922242782682df7ddeca46d138fcc426", "event":
+             "workflow_dispatch", "created_at": "2026-12-28T04:56:52Z", "html_url":
+             "https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/52227821188"}
+  captured_at 2026-12-28T05:31:01.922Z | rows citing a run: 120 | register rows: 141
+
+== the census the gate consumes ==
+  node docs/qa/tools/v26-help-parity-audit/register-evidence-resolve.mjs
+             --register=docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv --json= (propose) -> exit 0
+    rows 141 kinds {"ci":120,"phrase-only":18,"resolvable":3} relocatable_rows 0 unresolvable 0 ambiguous 0
+             phrase_only 18
+    PROPOSED only - 0 rows would change citation columns
+    GREEN: every named citation resolves to exactly one tracked file
+  committed pin here: rows 141 | kinds {"ci":120,"phrase-only":18,"resolvable":3} | captured 2026-12-28T05:31:14.105Z
+             | register key docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv
+  main's pin at 998a6efe1: kinds {"ci":117,"phrase-only":21,"resolvable":3} | captured 2026-12-28T00:53:22.990Z | the
+             specs that differ: activity-scale-v26, gantt-calendar-exceptions-v26, relationships-v26
+
+== gates run on this tree ==
+  pytest tests/test_e2e_harness_register_census.py -> exit 0
+    -> 37 passed in 10.80s
+  pytest tests/test_witness_ci_boot_contract.py -> exit 0
+    -> 4 passed in 3.48s
+  pytest tests/test_witness_plan_refusal_contract.py -> exit 0
+    -> 25 passed in 221.00s (0:03:40)
+  pytest tests/test_matrix_row_shape.py -> exit 0
+    -> 7 passed in 3.03s
+  pytest tests/test_register_evidence_citations.py -> exit 0
+    -> 6 passed in 164.13s (0:02:44)
+  node --check docs/qa/tools/v26-help-parity-audit/scenario-register-row-sync.mjs -> exit 0
+    -> (no output)
+  node docs/qa/tools/v26-help-parity-audit/register-run-claims.mjs --check
+             --register=docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv
+             --map=docs/qa/tools/v26-help-parity-audit/register-run-claims.json -> exit 0
+    -> evidence 21 non-CI rows, 0 relocate, 3 resolve as written, 0 cite a directory, 18 phrase-only against a
+             baseline of 18, 0 unresolvable, 0 ambiguous
+  node docs/qa/tools/v26-help-parity-audit/build-help-coverage-matrix.mjs --check -> exit 0
+    -> coverage ledger matches its inputs: 974 Help topics.
+
+== the batch this run replaces, and the measured fact that voided it ==
+  run 52211325378 was dispatched against main and GitHub's record of it reads `headBranch=main`, `headSha=af6b05089`,
+             `createdAt=2026-12-28T02:41:24Z`, i.e. the tip origin/main resolved to at that moment; it ended green on
+             the same three harnesses. It is not booked here. The range af6b05089e..1b8ba9c892 is 2 commits whose
+             paths are `apps/web/e2e/identity-resources-pool.mjs`, `apps/web/e2e/preview-e2e.mjs`,
+             `apps/web/identity-source.test.mjs`, `apps/web/identity/assets/js/app.js`,
+             `apps/web/identity/assets/js/i18n.js`, `apps/web/identity/assets/js/screens-core.js`,
+             `apps/web/identity/assets/js/source.js`, `docs/design/CUBI_IDENTITY_DATA_BINDING_MAP_2026-12-23.md`,
+             `docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md`, `tests/test_identity_environment_routing.py`,
+             `tests/test_line_regime_needles_v26.py`, and this unit's 14-path read set holds 1 of them:
+             `apps/web/e2e/preview-e2e.mjs`.
+  the blob of `apps/web/e2e/preview-e2e.mjs` moved `d435eb95` -> `a57d7156` over that range, which is the recorded
+             pair and not a memory of it. `git diff --unified=0` prints these 7 hunk headers for it, and the text
+             after each `@@` is git's own function context - all 7 name the same function, `async function
+             runIdentityEnterpriseJourney(page, baseUrl) {`:
+    @@ -2254,0 +2255,6 @@ async function runIdentityEnterpriseJourney(page, baseUrl) {
+    @@ -2272 +2278 @@ async function runIdentityEnterpriseJourney(page, baseUrl) {
+    @@ -2274,0 +2281,4 @@ async function runIdentityEnterpriseJourney(page, baseUrl) {
+    @@ -2281,0 +2292 @@ async function runIdentityEnterpriseJourney(page, baseUrl) {
+    @@ -2288,2 +2299,3 @@ async function runIdentityEnterpriseJourney(page, baseUrl) {
+    @@ -2296,0 +2309,14 @@ async function runIdentityEnterpriseJourney(page, baseUrl) {
+    @@ -2314,0 +2341 @@ async function runIdentityEnterpriseJourney(page, baseUrl) {
+  Independently of git's label, every hunk's new-side range falls between line 1893 and the top-level `}` at line 2400
+             of the copy at this head, and the three harnesses plus `witness-boot.mjs` name that symbol 0 times in
+             total (`git show HEAD:<path>` counted here). So nothing the three witnesses exercise changed in substance
+             - and the certificate was re-dispatched anyway, because the rule a booking stands on is not a symbol
+             reading: a booked witness is good only while main's delta over the witnessed head names zero paths in the
+             read set, and the discarded range names 1 while the booked one names 0.
+  The 10 files that run produced were moved out of the repository to `D:/Temp/regci3/superseded-bundle/` rather than
+             published, and the four tracked documents were reset with `git checkout --` to the bytes at this head, so
+             nothing on this branch cites a run whose head main has walked past.
+
+== the branch shape, measured against origin/main where it was read ==
+  at the opening read: head = 1b8ba9c89
+  at the opening read: origin_main = 998a6efe1
+  at the opening read: base = 1b8ba9c89
+  origin/main where this file is written: 998a6efe1acca06747f2677f0eca0c7bfe2da8c0 | commits over the witnessed head 1
+             | paths it moved 6 (apps/web/e2e/ram-instrument.test.mjs, apps/web/e2e/witness-control.test.mjs,
+             apps/web/e2e/witness-scan.mjs, apps/web/e2e/witness-teardown.test.mjs,
+             docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md,
+             docs/qa/tools/v26-help-parity-audit/register-decision-numbers.mjs)
+  read-set paths among main's moves: 0 of 14 | control: with one of main's own paths planted into the read-set list
+             the same detector reports 1, so the zero is a measurement and not an empty comparison
+  git merge-tree --write-tree HEAD origin/main as of this file: exit 0, tree 72ca1d2fb3, CONFLICT lines 0
+  from the opening read, kept for the record:
+  head = 1b8ba9c89
+  origin_main = 998a6efe1
+  base = 1b8ba9c89
+  the read set is 14 paths: the three harnesses this unit witnesses, the two e2e helpers all three import (measured
+             from their own import lines: activity-scale-v26.mjs, gantt-calendar-exceptions-v26.mjs, preview-e2e.mjs,
+             relationships-v26.mjs, witness-boot.mjs), and the 9 boot paths the closed ACT-015 unit published.
+  paths of the read set that differ between HEAD and origin/main: 0 | commits between the witnessed head and HEAD
+             touching them: 0
+  git merge-tree --write-tree HEAD origin/main -> exit 0, tree 72ca1d2fb3c88b8e8c7ade7234a652a1e7c60ee6, CONFLICT
+             lines 0

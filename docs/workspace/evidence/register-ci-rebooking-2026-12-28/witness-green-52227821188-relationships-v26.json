@@ -1,0 +1,262 @@
+{
+  "contract": "cubi-relationships-v26.v1",
+  "baseUrl": "http://127.0.0.1:45797",
+  "project": "preview-rps-01",
+  "gitHead": "1b8ba9c8922242782682df7ddeca46d138fcc426",
+  "testedCodeSha": "1b8ba9c8922242782682df7ddeca46d138fcc426",
+  "capturedAt": "2026-12-28T04:58:36.073Z",
+  "scenarios": [
+    {
+      "count": 15,
+      "sample": [
+        {
+          "id": "REL-RPS-100",
+          "pair": "A100 → A110",
+          "type": "FS",
+          "lag": "0 Working day",
+          "revision": 1,
+          "lagOption": "",
+          "lagOptions": [
+            "",
+            "SUCCESSOR_ACTIVITY_CALENDAR",
+            "PREDECESSOR_ACTIVITY_CALENDAR",
+            "24_HOUR_CALENDAR",
+            "PROJECT_DEFAULT_CALENDAR"
+          ]
+        },
+        {
+          "id": "REL-RPS-110",
+          "pair": "A110 → A120",
+          "type": "FS",
+          "lag": "0 Working day",
+          "revision": 1,
+          "lagOption": "",
+          "lagOptions": [
+            "",
+            "SUCCESSOR_ACTIVITY_CALENDAR",
+            "PREDECESSOR_ACTIVITY_CALENDAR",
+            "24_HOUR_CALENDAR",
+            "PROJECT_DEFAULT_CALENDAR"
+          ]
+        },
+        {
+          "id": "REL-RPS-120",
+          "pair": "A120 → A130",
+          "type": "FS",
+          "lag": "0 Working day",
+          "revision": 1,
+          "lagOption": "",
+          "lagOptions": [
+            "",
+            "SUCCESSOR_ACTIVITY_CALENDAR",
+            "PREDECESSOR_ACTIVITY_CALENDAR",
+            "24_HOUR_CALENDAR",
+            "PROJECT_DEFAULT_CALENDAR"
+          ]
+        }
+      ],
+      "id": "01",
+      "name": "the Logic panel lists every persisted relationship with pair, type and lag",
+      "status": "pass",
+      "at": "2026-12-28T04:58:39.651Z"
+    },
+    {
+      "notice": "A relationship needs two different activities.",
+      "id": "02",
+      "name": "submitting one activity twice is reported instead of silently ignored",
+      "status": "pass",
+      "at": "2026-12-28T04:58:39.988Z"
+    },
+    {
+      "relationship": {
+        "id": "REL-MY6T4DTK-AEM7BA",
+        "pair": "A100 → A120",
+        "type": "SS",
+        "lag": "2 Working day",
+        "revision": 1,
+        "lagOption": "",
+        "lagOptions": [
+          "",
+          "SUCCESSOR_ACTIVITY_CALENDAR",
+          "PREDECESSOR_ACTIVITY_CALENDAR",
+          "24_HOUR_CALENDAR",
+          "PROJECT_DEFAULT_CALENDAR"
+        ],
+        "predecessor": "A100",
+        "successor": "A120"
+      },
+      "id": "03",
+      "name": "a new relationship is created with its type and lag",
+      "status": "pass",
+      "at": "2026-12-28T04:58:40.319Z"
+    },
+    {
+      "id": "04",
+      "type": "SS",
+      "name": "the created relationship survives a full reload",
+      "status": "pass",
+      "at": "2026-12-28T04:58:43.550Z"
+    },
+    {
+      "id": "05",
+      "type": "FF",
+      "lag": "3 Working day",
+      "revision": 2,
+      "name": "editing type and lag in the Logic panel persists",
+      "status": "pass",
+      "at": "2026-12-28T04:58:43.917Z"
+    },
+    {
+      "successorView": true,
+      "predecessorView": true,
+      "id": "06",
+      "name": "Activity Details shows the pair under Predecessors and Successors",
+      "status": "pass",
+      "at": "2026-12-28T04:58:45.648Z"
+    },
+    {
+      "confirmCalls": 2,
+      "remaining": 15,
+      "id": "07",
+      "name": "deleting a relationship asks first and only then removes it",
+      "status": "pass",
+      "at": "2026-12-28T04:58:47.499Z"
+    },
+    {
+      "notice": "P6_RELATIONSHIP_REQUEST_INVALID",
+      "id": "08",
+      "name": "a duplicate relationship is rejected with a visible notice",
+      "status": "pass",
+      "at": "2026-12-28T04:58:47.840Z"
+    },
+    {
+      "remaining": 15,
+      "id": "09",
+      "name": "the deleted relationship stays gone after a reload",
+      "status": "pass",
+      "at": "2026-12-28T04:58:51.122Z"
+    },
+    {
+      "notice": "AUTHORIZATION_PERMISSION_DENIED",
+      "id": "10",
+      "name": "a viewer sees the persisted logic but the server rejects a create",
+      "status": "pass",
+      "at": "2026-12-28T04:58:54.803Z"
+    },
+    {
+      "rejectedWrites": 2,
+      "id": "11",
+      "name": "only the two intentionally rejected writes logged an error",
+      "status": "pass",
+      "at": "2026-12-28T04:58:54.803Z"
+    },
+    {
+      "id": "12",
+      "default": "follow project",
+      "saved": "24_HOUR_CALENDAR",
+      "cleared": true,
+      "name": "the per-relationship lag calendar follows the project by default, persists a chosen override and clears back",
+      "status": "pass",
+      "at": "2026-12-28T04:59:03.399Z"
+    }
+  ],
+  "screenshots": [
+    "01-persisted-logic.png",
+    "02-self-link-notice.png",
+    "03-created-ss.png",
+    "04-reload-persisted.png",
+    "05-edited-ff.png",
+    "06-details-predecessors-successors.png",
+    "07-delete-cancel.png",
+    "07-delete-accept.png",
+    "08-duplicate-notice.png",
+    "09-deleted-after-reload.png",
+    "10-viewer-denied.png",
+    "12-lag-follow-project-default.png",
+    "12-lag-override-saved.png",
+    "12-lag-override-reloaded.png",
+    "12-lag-override-cleared.png"
+  ],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": [],
+  "writes": [
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:45797/api/projects/preview-rps-01/open"
+    },
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:45797/api/projects/preview-rps-01/p6/relationships"
+    },
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:45797/api/projects/preview-rps-01/open"
+    },
+    {
+      "method": "PATCH",
+      "url": "http://127.0.0.1:45797/api/projects/preview-rps-01/p6/relationships/REL-MY6T4DTK-AEM7BA"
+    },
+    {
+      "method": "DELETE",
+      "url": "http://127.0.0.1:45797/api/projects/preview-rps-01/p6/relationships/REL-MY6T4DTK-AEM7BA"
+    },
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:45797/api/projects/preview-rps-01/p6/relationships"
+    },
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:45797/api/projects/preview-rps-01/open"
+    },
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:45797/api/projects/preview-rps-01/open"
+    },
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:45797/api/projects/preview-rps-01/p6/relationships"
+    },
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:45797/api/projects/preview-rps-01/open"
+    },
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:45797/api/projects/preview-rps-01/p6/relationships"
+    },
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:45797/api/projects/preview-rps-01/p6/relationships/REL-MY6T4SKB-5R8LDN/lag-calendar"
+    },
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:45797/api/projects/preview-rps-01/open"
+    },
+    {
+      "method": "DELETE",
+      "url": "http://127.0.0.1:45797/api/projects/preview-rps-01/p6/relationships/REL-MY6T4SKB-5R8LDN/lag-calendar"
+    }
+  ],
+  "finishedAt": "2026-12-28T04:59:03.500Z",
+  "rawConsoleErrors": [
+    "Relationship mutation failed Error: P6_RELATIONSHIP_REQUEST_INVALID\n    at Object.onRelationshipCreate (http://127.0.0.1:45797/dist/main.bundle.js:106775:33)",
+    "Relationship mutation failed Error: AUTHORIZATION_PERMISSION_DENIED\n    at Object.onRelationshipCreate (http://127.0.0.1:45797/dist/main.bundle.js:106775:33)"
+  ],
+  "claimedConsoleErrors": [
+    {
+      "entry": "Relationship mutation failed Error: P6_RELATIONSHIP_REQUEST_INVALID\n    at Object.onRelationshipCreate (http://127.0.0.1:45797/dist/main.bundle.js:106775:33)",
+      "scenario": null,
+      "claimedBy": "duplicate/self-link relationship mutation refused and asserted by scenario 11"
+    },
+    {
+      "entry": "Relationship mutation failed Error: AUTHORIZATION_PERMISSION_DENIED\n    at Object.onRelationshipCreate (http://127.0.0.1:45797/dist/main.bundle.js:106775:33)",
+      "scenario": null,
+      "claimedBy": "duplicate/self-link relationship mutation refused and asserted by scenario 11"
+    }
+  ],
+  "unclaimedConsoleErrors": [],
+  "status": "passed",
+  "passed": 12,
+  "failed": 0
+}
