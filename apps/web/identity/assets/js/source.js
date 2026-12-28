@@ -711,7 +711,12 @@ function buildPortfolioView({ rows, mapped, factsList, groups, risksRead, decisi
         value: String(rows.filter((r) => r.status === "active").length),
         tone: "neutral",
         series: null,
-        basisKey: "ent.kpiBasisRegister",
+        /* Past the cap this card counts projects the table will never print, because `rows` is the whole
+           register (source.js:659 passes allRows) while the fan-out ran over the slice. The number stays
+           register-scoped, so the claim attached to it has to say which register and how much of it was read.
+           Same comparison as the truncation flag above, carried on both card lines and pinned to three copies. */
+        basisKey: rows.length > MAX_REGISTER_ROWS ? "ent.kpiBasisRegisterTruncated" : "ent.kpiBasisRegister",
+        basisVars: rows.length > MAX_REGISTER_ROWS ? { register: rows.length, projects: mapped.length } : null,
       },
       {
         key: "risk",

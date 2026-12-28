@@ -1276,9 +1276,10 @@ def test_scripted_enterprise_cap_statement_and_the_dictionary_that_shadowed_it()
     truncation sentence reads from. The collision made that branch unprovable twice over - a cut nobody had
     reached, and a sentence keyed to a variable no call site sends - so the durable guard here is the census
     (no key declared twice in either bundle, and every placeholder the sentence asks for supplied by the one
-    call site) rather than a message about one key. The Enterprise block is the suite's last section, and the
-    Workbench note's own token is refused inside it, so a slice that reached back over the register cases
-    would fail instead of certifying a wider file.
+    call site) rather than a message about one key. Item 20 was appended after this section, so both the suite
+    slice and the map slice are bounded on their lower end as well: a census that runs to the end of the file
+    would certify item 19 from item 20's wording, which is the same scoping failure item 19's own control
+    caught against item 18.
     """
     suite = (ROOT / "apps" / "web" / "identity-source.test.mjs").read_text(encoding="utf-8")
     resolver = (ROOT / "apps" / "web" / "identity" / "assets" / "js" / "source.js").read_text(encoding="utf-8")
@@ -1288,7 +1289,10 @@ def test_scripted_enterprise_cap_statement_and_the_dictionary_that_shadowed_it()
         encoding="utf-8"
     )
 
-    block = suite.split("the Enterprise register's cap statement", 1)[1]
+    block = suite.split("the Enterprise register's cap statement", 1)[1].split(
+        "the KPI card's own denominator", 1
+    )[0]
+    assert "the KPI card's own denominator" not in block, "item 19's suite slice stops at item 20's banner"
     assert "wb.registerMore" not in block, "the Enterprise block may not swallow the Workbench cases"
     assert "MAX_WORKBENCH_ROWS" not in block, "the workbench cap is item 18's business, not this section's"
     # What is planted, and the two numbers that must differ.
@@ -1348,13 +1352,90 @@ def test_scripted_enterprise_cap_statement_and_the_dictionary_that_shadowed_it()
         assert asked <= sent, (name, sorted(asked - sent))
 
     # The map claims are read from item 19's own block: "has still never been *witnessed*" is item 18's
-    # sentence too, so a census over the whole document would certify item 19 from item 18's wording.
-    item = map_doc.split("19. **The Enterprise cap statement", 1)[1].split(
+    # sentence too, and item 20 repeats it for its own card, so a census over the whole document - or even over
+    # everything below item 19's title - would certify item 19 from somebody else's wording.
+    tail = map_doc.split("19. **The Enterprise cap statement", 1)[1]
+    assert "20. **The register-counting KPI card" in tail, "item 19's lower boundary has to exist to be cut at"
+    item = " ".join(tail.split("20. **The register-counting KPI card", 1)[0].split())
+    assert "18. **The register's over-cap branch" not in item, "item 19's slice may not reach back into item 18"
+    assert "20. **The register-counting KPI card" not in item, "nor forward into item 20"
+    assert "Register capped at {max} projects for this load." in item, "item 19 quotes what the collision printed"
+    assert "counts the whole register" in item, "and keeps the KPI divergence registered rather than repaired"
+    assert "has still never been *witnessed*" in item, "the served half stays open for item 19 too"
+
+
+def test_the_painted_kpi_basis_states_the_denominator_the_cap_creates() -> None:
+    """Item 20's product change is one comparison in one card and one tooltip argument. That is small enough to
+    get right by accident, so the pin refuses the accident from four directions: the dictionary pair exists in
+    both bundles and is declared once each; the call site actually hands t() the variables the sentence asks
+    for; the basis switch and the truncation flag are the *same* comparison, so a future edit cannot move one
+    without the other going red; and item 20's own map block still says the two halves it owes - that the
+    basis is scripted rather than served, and that a `title` is hover-only rather than a disclosure.
+    """
+    suite = (ROOT / "apps" / "web" / "identity-source.test.mjs").read_text(encoding="utf-8")
+    resolver = (ROOT / "apps" / "web" / "identity" / "assets" / "js" / "source.js").read_text(encoding="utf-8")
+    screens = (ROOT / "apps" / "web" / "identity" / "assets" / "js" / "screens-other.js").read_text(encoding="utf-8")
+    i18n = (ROOT / "apps" / "web" / "identity" / "assets" / "js" / "i18n.js").read_text(encoding="utf-8")
+    map_doc = (ROOT / "docs" / "design" / "CUBI_IDENTITY_DATA_BINDING_MAP_2026-12-23.md").read_text(
+        encoding="utf-8"
+    )
+
+    # The suite slice: item 20's own block, bounded below by nothing (it is the last section) and above by the
+    # item-19 banner, so the cases counted here cannot be item 19's.
+    block = suite.split("the KPI card's own denominator", 1)[1]
+    assert "the Enterprise register's cap statement" not in block, "item 20's slice may not swallow item 19"
+    assert "entRegisterCase(12)" in block and "entRegisterCase(10)" in block and "entRegisterCase(11)" in block
+    assert 'active.value, "14"' in block, "the unit keeps the card's number and changes only its claim"
+    assert 'basisVars, { register: 14, projects: 12 }' in block
+    assert 'titles[0].title.includes("12 read")' in block
+    assert 'assert.notEqual(faTitles[0].title, titles[0].title' in block
+    assert 'titles[0].title, "From your project register"' in block, "inert inside the cap is asserted, not assumed"
+
+    # One basis slot in the whole surface, and it sends what the sentence asks for. Measured across every file
+    # that paints a KPI card, because item 20's claim is about the surface rather than one module: three sites
+    # print `class="card kpi"`, one of them carries a tooltip, and a slot that silently gained a second author
+    # would let the basis be filled in one place and left literal in another.
+    core = (ROOT / "apps" / "web" / "identity" / "assets" / "js" / "screens-core.js").read_text(encoding="utf-8")
+    slots = [line for line in screens.splitlines() if 'class="card kpi"' in line]
+    titled = [line for line in screens.splitlines() if 'class="card kpi" title=' in line]
+    assert len(slots) == 2, len(slots)
+    assert len(titled) == 1, len(titled)
+    assert 'class="card kpi"' in core and 'class="card kpi" title=' not in core, "the Workbench cards state no basis"
+    assert "t(L, k.basisKey, k.basisVars)" in titled[0], "a tooltip built without the vars prints its own braces"
+
+    # Both bundles declare the pair exactly once, ask for the same two variables, and keep the plain basis plain.
+    bundles = i18n.split("export function t(", 1)[0]
+    en_body, fa_body = bundles.split("  fa: {", 1)
+    en_body = en_body.split("  en: {", 1)[1]
+    for name, body in (("en", en_body), ("fa", fa_body)):
+        keys = re.findall(r'^\s+"([^"]+)":', body, re.M)
+        dupes = sorted({key for key in keys if keys.count(key) > 1})
+        assert not dupes, (name, dupes)
+        assert body.count('"ent.kpiBasisRegisterTruncated"') == 1, name
+        assert body.count('"ent.kpiBasisRegister"') == 1, name
+        raw = re.search(r'^\s+"ent\.kpiBasisRegisterTruncated": "([^"]+)"', body, re.M).group(1)
+        assert set(re.findall(r"\{(\w+)\}", raw)) == {"register", "projects"}, (name, raw)
+        plain = re.search(r'^\s+"ent\.kpiBasisRegister": "([^"]+)"', body, re.M).group(1)
+        assert "{" not in plain, (name, plain)
+
+    # The switch and the flag are one decision written three times over two objects; pin the count, not just the
+    # presence, because a fourth copy is how a card and a note start disagreeing.
+    assert resolver.count("rows.length > MAX_REGISTER_ROWS") == 3, resolver.count("rows.length > MAX_REGISTER_ROWS")
+    assert 'basisKey: rows.length > MAX_REGISTER_ROWS ? "ent.kpiBasisRegisterTruncated" : "ent.kpiBasisRegister"' in resolver
+    assert "basisVars: rows.length > MAX_REGISTER_ROWS ? { register: rows.length, projects: mapped.length } : null" in resolver
+    assert "truncated: rows.length > MAX_REGISTER_ROWS" in resolver, "item 19's flag keeps its own literal"
+
+    # Item 20's map block, bounded: the title above and the section boundary below.
+    tail = map_doc.split("20. **The register-counting KPI card", 1)[1].split(
         "## 5. The data contract the screens bind to", 1
     )[0]
-    assert "18. **The register's over-cap branch" not in item, "item 19's slice may not reach back into item 18"
-    flat_map = " ".join(item.split())
-    assert "Register capped at {max} projects for this load." in flat_map, "item 19 quotes what the collision printed"
-    assert "counts the whole register" in flat_map, "and keeps the KPI divergence registered rather than repaired"
-    assert "has still never been *witnessed*" in flat_map, "the served half stays open for item 19 too"
-    assert "declared `ent.readsTruncated` twice" in flat_map, "the collision itself is stated, not implied"
+    assert "19. **The Enterprise cap statement" not in tail, "item 20's slice may not reach back into item 19"
+    item = " ".join(tail.split())
+    assert "hover-only" in item, "the tooltip is not sold as a visible disclosure"
+    assert "scripted, never served" in item, "and the served half stays open in words"
+    assert "90fda1bf0" in map_doc, "the header books #2874's landing, which is what this unit's map edit is for"
+    assert "item 19's collision in a different slot" in item, "the class the unit belongs to is named in its own block"
+    for coord in ("source.js:2333-2419", "source.js:2430", "source.js:2450-2457", "source.js:2235",
+                  "source.js:1724", "i18n.js:938", "i18n.js:151", "i18n.js:740"):
+        assert coord in map_doc, f"{coord} is a coordinate this unit's insertions moved and re-measured"
+    assert "eighteen lines stale" in item, "and the drift the census found stays written down"
