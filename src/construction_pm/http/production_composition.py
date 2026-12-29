@@ -1998,6 +1998,11 @@ def build_project_lifecycle_wsgi_app(
     # provider flag on but no ledger injected, composition falls back to the
     # process-local InMemoryUsageLedger so accounting is never silently off.
     ai_usage_ledger: object | None = None,
+    # Mission 83419 WP-B: the AI-spending gate, separate from the engineering
+    # PROJECT_READ/WRITE licenses (63844 G3). None = today's behaviour, named
+    # (DefaultAllowAIUsage); a production operator installs a real policy by
+    # passing its own resolver here.
+    ai_usage_entitlements: object | None = None,
     ai_action_permission_adapter: AIToolPermissionAdapter | None = None,
     ai_action_transaction_manager: AIActionTransactionManager | None = None,
     leveling_input_resolver: Callable[[ScheduleInputSnapshot, CalculationContext, CalendarResolverRegistry, AuthorizationContext], SchedulerLevelingInput | None] | None = None,
@@ -2501,6 +2506,7 @@ def build_project_lifecycle_wsgi_app(
         ai_action_runtime=ai_action_runtime,
         ai_assistant_orchestrator=ai_assistant_orchestrator,
         ai_provider_service=ai_provider_service,
+        ai_usage_entitlements=ai_usage_entitlements,
         form_builder_api=form_builder_api,
         project_summary_store=project_summary_store,
         # ENG-KEY-K013: File > Select Project Portfolio narrows GET /api/projects through the
