@@ -1726,27 +1726,7 @@ immediate write were rewritten to the propose/decide/redeem flow instead of the 
     detector labels Persian, so the answer arrives in Persian
     (`DIFFERENCE_ANSWER_LANGUAGE` in the language suite records it as measured behaviour).
 
-12. **An agglutinative accusative on the head word is not the head word.** `proje giderlerini göster`
-    ("show the project's expenses") answers `AMBIGUOUS`, not `cost.read`. The reason is measured rather than
-    assumed, and it is not a scoring loss: `resolver.py:222` keeps the exact concept hits whenever there are
-    any, «proje» is exact, so the inexact expense noun is dropped from the understood request before any tool
-    is scored. `cost.read` then loses both its concept (+4) and its subject (+6) and scores 15 against seven
-    commands tied at 19 — the six project-bearing reads counted on 2026-12-22, plus this slice's
-    `schedule.job_status`, which joins them carrying no `TOOL_HINTS` row and reaches that score on its
-    description alone (`('verb:read', 'lead-verb', 'concept:project')`, printed off the live registry the day
-    this row mounted); a score sits below the tie line set by `AMBIGUITY_MARGIN` (`resolver.py:46`, applied
-    at `:812`), so it is not even offered as an option. `giderlerini göster` — the same two suffixes with no
-    exact noun to displace — resolves to `cost.read` at 22, and `proje giderleri raporunu göster` loses
-    identically. The remedy is a peel rule for agglutinative languages, not another alias: an alias cannot
-    reach a token that was discarded before scoring. Pinned by
-    `test_the_turkish_accusative_of_the_head_word_is_still_a_gap`, which counts the tie rather than trusting a
-    score — seven options, `cost.read` among none of them, `/schedule.job_status` among all of them — because
-    mounting a read that never asked to be routed moves that line, which is the gap's own mechanism
-    demonstrated on the gap itself. A related gap of the same kind is smaller: a category named in prose
-    ("travel expenses") is not bound into `category`, so the answer is the unfiltered page —
-    `test_a_category_named_in_prose_is_not_bound_as_a_filter` records it as behaviour, and the tool's own
-    `category_vocabulary` field is what lets a caller see that a typo'd category matched nothing rather than
-    that the project holds no such cost.
+12. **An agglutinative accusative on the head word is peeled since 2026-12-30; the prose category is still open.** `proje giderlerini göster` ("show the project's expenses") answers `cost.read`. It did not until this mission's U1 slice: `resolver.py:222` kept the exact concept hits whenever there were any, «proje» is exact, so the inexact expense noun was dropped from the understood request before any tool was scored — the read lost both its concept (+4) and its subject (+6) and sat below the tie line rather than on it. The remedy is the one the pinned gap named: `ConceptHit.peeled` marks a hit whose written word lands on an indexed head word once real inflectional suffixes are removed, and the resolver keeps that tier beside the exact one. A compound half (the German stopword «des» naming half a term) and a fuzzy edit are not peels, so they keep yielding exactly as before — measured, not assumed: every de/es/fa winner is byte-identical across the mutant legs of `test_all_three_annotations_carry_the_expense_routing`, which now also record the two ways the hypothetical annotation-removals moved: with `TOOL_SUBJECTS` or the concept gone, Turkish answers `schedule.health_summary` — the peeled «rapor» concept survives the removal and the description claims it — where it used to tie at `AMBIGUOUS`. `test_the_turkish_accusative_of_the_head_word_routes` pins the released behaviour: accusative alone, accusative beside «proje», and the compound with «raporunu» all reach the read. What remains open in this gap is the smaller half: a category named in prose ("travel expenses") is not bound into `category`, so the answer is the unfiltered page — `test_a_category_named_in_prose_is_not_bound_as_a_filter` records it as behaviour, and the tool's own `category_vocabulary` field is what lets a caller see that a typo'd category matched nothing rather than that the project holds no such cost.
 
 13. **The risk writes reach the register in six languages and lose the tie in three.** Mounting
     `risk.create` changes what the engine can answer, and the family's tests pin the split as measured

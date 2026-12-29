@@ -875,11 +875,21 @@ def concept_hits(
     for phrase in phrases:
         whole = phrase in _TERM_ENTRIES
         found = _TERM_ENTRIES.get(phrase, ()) if whole else term_matches(phrase)
+        forms = () if whole else _suffix_forms(phrase)
         for concept_id, language, _exact in found:
             previous = hits.get(concept_id)
             if previous is not None and previous.exact:
                 continue
-            hits[concept_id] = ConceptHit(concept_id, language, phrase, whole)
+            # A peel only counts when it lands on a whole indexed spelling — the
+            # recovered head word — never on a compound half or a fuzzy edit.
+            peeled = any(
+                entry[0] == concept_id
+                for form in forms
+                for entry in _TERM_ENTRIES.get(form, ())
+            )
+            if previous is not None and previous.peeled and not peeled:
+                continue
+            hits[concept_id] = ConceptHit(concept_id, language, phrase, whole, peeled)
     if not fuzzy:
         return tuple(hits.values())
     alphabet = _ALPHABET_BY_LANGUAGE.get(language or "") or _FUZZY_ALPHABET

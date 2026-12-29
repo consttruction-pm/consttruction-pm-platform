@@ -219,7 +219,13 @@ def _understood_request(text: str, *, language: str | None, today: date | None) 
         lead_verbs = frozenset()
         top_verbs = frozenset()
         allowed = frozenset({"read", "write"})
-    concepts = tuple(hit.concept_id for hit in hits if hit.exact) or tuple(
+    # Three reliability tiers, not two. A written word whose inflectional peel lands
+    # on an indexed head word (Turkish ``giderlerini`` -> «gider») names its concept as
+    # surely as the published spelling, and deleting it because another word matched
+    # exactly is what made agglutinative sentences lose their noun — the gap mission
+    # 84216 U1 measured here. Compound halves and fuzzy corrections are not peeled, so
+    # they stay a guess that yields to the exact tier, exactly as before this rule.
+    concepts = tuple(hit.concept_id for hit in hits if hit.exact or hit.peeled) or tuple(
         hit.concept_id for hit in hits
     )
     if delay_requested(text, request_language) and "schedule_delay" not in concepts:

@@ -1083,6 +1083,12 @@ class ConceptHit:
     language: str
     matched_term: str
     exact: bool
+    # True when the written word is not itself an indexed spelling but a real
+    # inflectional suffix peel recovers one (Turkish ``giderlerini`` -> ``gider``).
+    # Mission 83419 U1: the resolver keeps these beside the exact tier, because an
+    # agglutinative sentence names its noun that way. Compound halves (a stopword
+    # matching half a multi-word term) and fuzzy corrections are NOT peeled.
+    peeled: bool = False
 
 
 def _concept_by_id() -> dict[str, EngineeringConcept]:

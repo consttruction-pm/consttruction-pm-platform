@@ -2388,8 +2388,9 @@ def test_the_run_is_annotated_as_a_write_on_its_own_subject_words(live_tools: di
 
 # One ask per language, each printed by the engine over the shipped 22-id registry before it was
 # written here, and each answering ``/cost.read {"mode":"expenses"}``. The Turkish row is the report
-# phrasing rather than the bare noun because the accusative of the head word is a measured gap,
-# pinned by ``test_the_turkish_accusative_of_the_head_word_is_still_a_gap`` below.
+# phrasing kept from the pre-peel-rule days, when the bare accusative was a pinned gap
+# (``test_the_turkish_accusative_of_the_head_word_routes``; released by mission 83419 U1 once
+# ``ConceptHit.peeled`` landed -- both phrasings now answer the same read).
 COST_SENTENCES: dict[str, str] = {
     "en": "what are the project expenses?",
     "fa": "مصروفات پروژه را نشان بده",
@@ -2512,47 +2513,27 @@ def test_a_category_named_in_prose_is_not_bound_as_a_filter(live_tools: dict) ->
     assert payload == COST_PAYLOAD, payload
 
 
-def test_the_turkish_accusative_of_the_head_word_is_still_a_gap(live_tools: dict) -> None:
-    # «giderlerini» is two suffixes past the published head word, and Turkish is the one language
-    # where a sentence nearly always carries them. ``concept_hits`` does reach the concept from it,
-    # as an inexact hit; resolver.py:222 keeps the exact hits whenever there are any, and «proje»
-    # is exact, so the expense noun is dropped from the request before any tool is scored. Measured
-    # on the live registry that costs the read both its concept and its subject -- four points --
-    # and four is wider than ``AMBIGUITY_MARGIN`` (resolver.py:46, applied at :812), so the
-    # project-bearing reads tie and ``cost.read`` sits below the tie line, not on it. The tie line is
-    # counted rather than assumed because mounting a new read moves it: seven commands tie as of this
-    # slice, the six counted on 2026-12-22 plus ``schedule.job_status``, which joins with no
-    # ``TOOL_HINTS`` row of its own -- ``tool_signature`` falls back to the description, and the
-    # description says project and schedule because that is what the tool reads. An unannotated id
-    # therefore reaches a generic project sentence on its prose alone.
-    # The sentence therefore does not offer the expense answer as one candidate among others, it
-    # asks which of the *other* things the engineer meant. «gider» alone has no exact competitor to
-    # lose against and resolves to the read, which is what makes this a gap rather than a design:
-    # the noun is known, and the determiner beside it deletes it. The compound with «raporunu» loses
-    # the same way for the same reason. Pinned as the weakness it is -- the fix is a peel rule for
-    # agglutinative languages, not another alias.
-    gap = resolve_request(
-        "proje giderlerini göster", tools=live_tools, language="tr", today="2026-12-22"
-    )
-    assert gap.status == "clarification", gap.status
-    assert gap.code == "AMBIGUOUS", gap.code
-    assert "cost.read" not in gap.options, gap.options
-    assert len(gap.options) == 7, gap.options
-    assert "/schedule.job_status" in gap.options, gap.options
-    compound = resolve_request(
-        "proje giderleri raporunu göster", tools=live_tools, language="tr", today="2026-12-22"
-    )
-    assert compound.code == "AMBIGUOUS", compound.code
-    assert "cost.read" not in compound.options, compound.options
-    alone = resolve_request(
-        "giderlerini göster", tools=live_tools, language="tr", today="2026-12-22"
-    )
-    assert alone.status == "resolved", (alone.code, alone.reply)
-    assert alone.command.command_name == "cost.read", alone.command
+def test_the_turkish_accusative_of_the_head_word_routes(live_tools: dict) -> None:
+    # Released on 2026-12-30 (mission 83419 U1). This sentence used to end AMBIGUOUS with
+    # seven options and ``cost.read`` among the losers: «giderlerini» is two suffixes past
+    # the published head word, ``concept_hits`` reached the concept from it as an inexact
+    # hit, and resolver.py:222 kept the exact hits whenever there were any -- «proje» is
+    # exact, so the expense noun was deleted before any tool was scored. The fix is the
+    # peel rule it asked for: ``ConceptHit.peeled`` marks a hit whose written word lands
+    # on an indexed head word once real inflectional suffixes are removed, and the
+    # resolver keeps that tier beside the exact one. Compound halves (the German stopword
+    # «des» naming half a term is NOT a peel) and fuzzy edits keep yielding, which is why
+    # de/es/fa in test_all_three_annotations_carry_the_expense_routing measure unchanged.
+    # Measured after the rule, all three phrasings answer the expense read: the accusative
+    # alone, the accusative beside «proje», and the compound with «raporunu».
+    for sentence in ("proje giderlerini göster", "giderlerini göster", "proje giderleri raporunu göster"):
+        outcome = resolve_request(sentence, tools=live_tools, language="tr", today="2026-12-22")
+        assert outcome.status == "resolved", (sentence, outcome.code, outcome.reply)
+        assert outcome.command.command_name == "cost.read", (sentence, outcome.command)
     hits = concept_hits(tokens("proje giderlerini"), language="tr")
     assert [
-        (hit.concept_id, hit.exact) for hit in hits if hit.concept_id == "expense"
-    ] == [("expense", False)], [(hit.concept_id, hit.exact) for hit in hits]
+        (hit.concept_id, hit.exact, hit.peeled) for hit in hits if hit.concept_id == "expense"
+    ] == [("expense", False, True)], [(hit.concept_id, hit.exact, hit.peeled) for hit in hits]
 
 
 def test_the_expense_read_is_annotated_on_its_own_subject_words(live_tools: dict) -> None:
@@ -2640,18 +2621,21 @@ def test_all_three_annotations_carry_the_expense_routing(
     live_tools: dict, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     # Each of the three rows was added for a reason, and the reason is measured here rather than
-    # claimed. Printed over this fixture (the shipped 22-id registry):
+    # claimed. Printed over this fixture (the shipped 22-id registry), and re-measured on
+    # 2026-12-30 after the mission 83419 U1 peel rule moved the Turkish row off the tie line:
     #   * the TOOL_HINTS row gone  -> all ten still resolve. The tool's own description names the
     #     surface, and a description word reaches the same alias index by another path. The row is
     #     redundancy kept for the day that description is shortened, exactly as the progress pair
     #     documents it. No id goes red.
-    #   * the TOOL_SUBJECTS row gone -> eight ids red: en/fa/tr/fr/es/ru/zh/hi answer AMBIGUOUS,
+    #   * the TOOL_SUBJECTS row gone -> seven ids red: en/fa/fr/es/ru/zh/hi answer AMBIGUOUS,
     #     because ``activity.read``, ``resource.capacity``, ``schedule.compare`` and
     #     ``schedule.health_summary`` each reach cost.read's score from the near-universal word
     #     "project" plus the read verb. Arabic and German survive: their sentences state no concept
-    #     those rivals claim, so the plain +4 for the concept already decided them.
-    #   * the concept gone -> the same eight AMBIGUOUS, Arabic becomes CAPABILITIES (nothing left in
-    #     the sentence names any concept, so the registry lists itself), and German answers
+    #     those rivals claim, so the plain +4 for the concept already decided them. Turkish goes
+    #     red differently -- a strict wrong answer -- for the reason pinned on the leg below.
+    #   * the concept gone -> the same seven AMBIGUOUS, Arabic becomes CAPABILITIES (nothing left in
+    #     the sentence names any concept, so the registry lists itself), Turkish answers
+    #     ``schedule.health_summary`` (only the peeled «rapor» concept survives), and German answers
     #     ``evm.summary`` -- asking for a ``baseline_id``, a ``currency`` and a ``data_date`` nobody
     #     mentioned. A wrong command, which is the outcome the alias set exists to prevent.
     #   * concept plus either row, or all three -> identical to the concept alone. The concept is the
@@ -2668,9 +2652,18 @@ def test_all_three_annotations_carry_the_expense_routing(
     assert [c for c, w in without_subject.items() if w == "cost.read"] == ["ar", "de"], (
         without_subject
     )
-    assert {without_subject[c] for c in ("en", "fa", "tr", "fr", "es", "ru", "zh", "hi")} == {
+    assert {without_subject[c] for c in ("en", "fa", "fr", "es", "ru", "zh", "hi")} == {
         "AMBIGUOUS"
     }, without_subject
+    # Re-measured on 2026-12-30 (mission 83419 U1): the peel rule moved tr from this tie
+    # to a wrong command in the hypothetical. «gider» is exact and «raporunu» now peels
+    # to the indexed head word «rapor», so the report concept survives beside the project
+    # concept even without TOOL_SUBJECTS -- and ``schedule.health_summary`` claims
+    # ``report`` from its description while the subject-less cost.read cannot. An eight-red
+    # mutation became a seven-red plus one misroute; it stays loud in this table because
+    # the annotation removal is what makes the wrong command strict. Nothing ships changed:
+    # the published leg above still answers cost.read in all ten.
+    assert without_subject["tr"] == "schedule.health_summary", without_subject
     monkeypatch.undo()
 
     _unpublish_expense(monkeypatch, concept=True, hint=False, subject=False)
@@ -2681,7 +2674,11 @@ def test_all_three_annotations_carry_the_expense_routing(
     )
     assert german.code == "MISSING_PARAMETERS", german.code
     assert "evm.summary" in german.reply, german.reply
-    assert {without_concept[c] for c in ("en", "fa", "tr", "fr", "es", "ru", "zh", "hi")} == {
+    # tr left this set with the peel rule too (same mechanism as the subject mutant above,
+    # and stronger here: «gider» loses its concept with the spellings, but «raporunu» still
+    # peels to «rapor», so the report concept alone lifts ``schedule.health_summary``).
+    assert without_concept["tr"] == "schedule.health_summary", without_concept
+    assert {without_concept[c] for c in ("en", "fa", "fr", "es", "ru", "zh", "hi")} == {
         "AMBIGUOUS"
     }, without_concept
     monkeypatch.undo()
