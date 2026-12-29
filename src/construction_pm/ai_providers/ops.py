@@ -122,5 +122,27 @@ def read_balance(transport, base_url: str, api_key: str, auth_style: AuthStyle =
             result["fields"][name] = str(payload[name])
             result["recognized"] = True
     if not result["recognized"]:
-        result["raw_keys"] = sorted(str(k) for k in payload.keys())[:20]
+        # Live shape witnessed 2026-12-29 on api.xiaomimimo.com (GET-only):
+        # {"object":"balance","is_available":bool,"balance_infos":[{currency,
+        # cash_balance,gift_balance,frozen_balance,credit_limit,
+        # credit_available,total_available}, …]} — amounts are decimal strings.
+        infos = payload.get("balance_infos")
+        if isinstance(infos, list):
+            rows: List[Dict[str, object]] = []
+            for row in infos:
+                if not isinstance(row, Mapping):
+                    continue
+                entry = {"currency": str(row.get("currency", ""))}
+                for name in ("cash_balance", "gift_balance", "frozen_balance", "credit_limit", "credit_available", "total_available"):
+                    if name in row:
+                        entry[name] = str(row[name])
+                        result["recognized"] = True
+                rows.append(entry)
+            if result["recognized"]:
+                result["fields"]["balance_infos"] = rows
+                result["fields"]["is_available"] = bool(payload.get("is_available"))
+            else:
+                result["raw_keys"] = sorted(str(k) for k in payload.keys())[:20]
+        else:
+            result["raw_keys"] = sorted(str(k) for k in payload.keys())[:20]
     return result

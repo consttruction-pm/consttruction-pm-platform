@@ -155,6 +155,32 @@ def test_read_balance_recognizes_amount_and_currency():
     assert t.gets[0]["url"] == "https://api.xiaomimimo.com/v1/platform/balance"
 
 
+def test_read_balance_recognizes_live_balance_infos_shape():
+    # Shape witnessed live 2026-12-29 via GET /v1/platform/balance (GET-only).
+    t = FakeTransport([_http(200, {
+        "object": "balance",
+        "is_available": False,
+        "balance_infos": [{
+            "currency": "USD", "cash_balance": "0.00", "gift_balance": "0.00",
+            "frozen_balance": "0.00", "credit_limit": "0.00",
+            "credit_available": "0.00", "total_available": "0.00",
+        }],
+    })])
+    out = ops.read_balance(t, "https://api.xiaomimimo.com/v1", SECRET)
+    assert out["recognized"] is True
+    row = out["fields"]["balance_infos"][0]
+    assert row["currency"] == "USD" and row["total_available"] == "0.00"
+    assert out["fields"]["is_available"] is False
+    assert SECRET not in json.dumps(out, default=str)
+
+
+def test_read_balance_empty_balance_infos_stays_unrecognized():
+    t = FakeTransport([_http(200, {"object": "balance", "is_available": False, "balance_infos": []})])
+    out = ops.read_balance(t, "https://api.xiaomimimo.com/v1", SECRET)
+    assert out["recognized"] is False
+    assert out["raw_keys"] == ["balance_infos", "is_available", "object"]
+
+
 def test_read_balance_unrecognized_shape_reports_key_names_only():
     t = FakeTransport([_http(200, {"quota": {"inner": "x"}, "plan_state": "expired"})])
     out = ops.read_balance(t, "https://api.xiaomimimo.com/v1", SECRET)
