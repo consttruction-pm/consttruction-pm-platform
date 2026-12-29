@@ -4634,6 +4634,532 @@ is the lesson - the merge ref has to be fetched before the button, not after. Ru
 this booking: its own landing is not booked separately, and the fence's no-flag exit-0 seam stays
 on the record-only list.
 
+### D-742 — HS-036: the fence that refuses host-dependent needles answered 0 when nobody told it to
+refuse
+
+**The seam.** `lf-needle-audit.py` gated its refusal behind `--check`: `main()` wrote the findings
+it had just collected, then exited 1 only `if a.check and findings`. So the bare run its own usage
+line invites could name a hazard it had just measured and answer green. The tree-scale pair is
+taken where the seam still exists - the tree this row was cut from, `cdd1f4806d`, 1046 files under
+the default targets, one hazard in it (`audited 1046 files, 1 findings: lf-needle-on-raw-read=0,
+bare-lf-split-on-raw-read=1, crlf-needle-on-read=0`): the two blobs print the same
+`tests/test_project_website_reports_v26.py:880 bare-lf-split-on-raw-read 
+HELP_PATH.read_bytes(...).decode(...).split("\n")`, `3 claims, 0 refusing`, exit 0 where the
+repaired run exits 1 on identical bytes and an identical walk differing only in which object they
+were asked to run, and the repaired walk adds `refusing: 1 instrument(s) can answer differently on
+a different host` where the pre-repair one prints nothing of the kind. Main moved seven times
+before this row could land. `#2901` (PUB-001f, D-744) took that hazard out at its source - its
+reader now normalises at `:887` with `.replace("\r\n", "\n")` before its `.split("\n")` - so the
+tree this row books into can no longer show the seam on the default targets at all: `audited 1064
+files, 0 findings: lf-needle-on-raw-read=0, bare-lf-split-on-raw-read=0, crlf-needle-on-read=0`, `3
+claims, 0 refusing`, exit `0`/`0`, 2 lines and the same stdout from both blobs. `#2902` (KB-07)
+moved 9 files of that tree afterwards and changed the answer no further: one of them ends `.py`, it
+was already inside the walked set, and both blobs read it as `audited 1 files, 0 findings:
+lf-needle-on-raw-read=0, bare-lf-split-on-raw-read=0, crlf-needle-on-read=0`. `#2900` (the ai
+provider router) moved 31 files after that, 21 of them ending `.py` and 8 new under `tests/` - a
+bigger walk, and both blobs read those new files as `audited 8 files, 0 findings:
+lf-needle-on-raw-read=0, bare-lf-split-on-raw-read=0, crlf-needle-on-read=0`, so the count moved
+and the answer did not. A walk that does find something still shows the seam, and that pair is
+taken on the tree this row lands: `--all` prints `audited 2259 files, 88 findings:
+lf-needle-on-raw-read=11, bare-lf-split-on-raw-read=12, crlf-needle-on-read=65`, and where the
+pre-repair blob prints the same 88 findings with `3 claims, 0 refusing` and exits 0, the repaired
+one prints `refusing: 88 instrument(s) can answer differently on a different host`, `3 claims, 88
+refusing` and exits 1. A fence whose whole subject was an instrument whose verdict moves with the
+host (HS-030) had shipped a verdict that moves with an argument.
+
+**Repaired in this booking.** A walk now refuses on what it found, without being told to. The
+planted single-file walk says the same thing at one file's scale, where the pre-repair tool printed
+3 claims, 0 refusing, exit 0 and the repaired one prints 3 claims, 1 refusing, exit 1.
+`--report-only` is the explicit opt-out for an audit walk that is not a gate, and it marks its own
+last line so a log cannot be read as a verdict it did not give (`3 claims, 0 refusing
+(report-only)`, exit 0). `--check` is still accepted and now means nothing, so the legs that spell
+the gate that way keep working and any caller that already passes it keeps its answer: on the
+planted walk and on this tree's walk the whole stdout of the `--check` run equals the flagless
+run's, with the same exit each time (planted `1`/`1`, tree `0`/`0`). The listed walk keeps its exit
+too: on the cut tree, where a list existed, the repaired tool prints `before exceptions: 1
+findings, 1 suppressed by lf-needle-audit.exceptions` and `listed exceptions sheltering nothing:
+none` and the pre-repair tool prints the same `before exceptions: 1 findings, 1 suppressed by
+lf-needle-audit.exceptions` with no sheltering line at all (exit 0 over 3 lines against the
+repaired run's exit 0 over 4) - what moved is who has to ask for silence, not the answer on a tree
+that has something to say. Nothing in the tree drives this tool, so no in-repo caller had an answer
+to lose: `git grep -l lf-needle-audit` names 12 files here - the register row, the README row, the
+tool, its test file, and `v26-window-traceability-and-acceptance-matrix.md`,
+`logs/gates-key-carry.log`, `line3-key-carry-01-carry-reemit-2026-12-29/witness.md`,
+`logs/gates-rebase8.log`, `line3-pub001d-scheme-elements-2026-12-27/witness.md`,
+`logs/gates-lf-regime.log`, `line3-pubs-001f-lf-regime-2026-12-29/witness.md`,
+`test_project_website_reports_v26.py` - and of those 12 only 3 are code (`lf-needle-audit`,
+`test_line_regime_needles_v26`, `test_project_website_reports_v26`), so every other name is a row
+of prose or a committed log line quoting what the fence printed; no workflow spells it either (0
+files under `.github/`), and `ci.yml:50` runs `python -m pytest -q`, which is how the legs get to
+CI. Of the 3, one is the fence and one is this row's own legs; the third is `#2901`'s reader test,
+which spells the tool only in the docstring that names the `bare-lf-split-on-raw-read` claim
+`lf-needle-audit.py` was written for - a citation, not a caller. Two committed gate logs from other
+lines measure the seam independently of the runs above: `gates-rebase8.log`'s `S audit rc=0` on
+`audited 1046 files, 1 findings` for the run its own author labelled a report, `audit[--check bare]
+rc=1` on the same tree for the run that passed the flag, `audit[--check --except] rc=0` where the
+hazard is listed; and `gates-key-carry.log`, which the fourth merge brought, spells the fence only
+the checked way over a clean tree - 6 identical records of `audited 1056 files, 0 findings:
+lf-needle-on-raw-read=0, bare-lf-split-on-raw-read=0, crlf-needle-on-read=0`, exit 0 - which is the
+shape this row leaves at the same exit. Those carried records walked their authors' trees, not this
+one: 1056 files for the two newest of them, 1046 for the oldest, where this head walks 1064 - the 8
+between 1056 and here are `#2900`'s new files under `tests/`. A third record arrived with the
+fifth: `gates-lf-regime.log` is another line's 558-line HS-036 witness, 55 `===` records of its own
+gates, and its `fence single-file probe (pre-repair) | rc=0` prints `audited 1 files, 1 findings:
+lf-needle-on-raw-read=0, bare-lf-split-on-raw-read=1, crlf-needle-on-read=0`,
+`tests/test_project_website_reports_v26.py:880 bare-lf-split-on-raw-read 
+HELP_PATH.read_bytes(...).decode(...).split("\n")` and `3 claims, 0 refusing` at rc=0 - the
+flagless walk with a finding that answers green, measured by the line that neither wrote this fence
+nor read this row.
+
+**The second seam, one layer out.** `--except=LIST` suppressed whatever it named and never asked
+whether the name still sheltered anything. A carve-out that outlived the defect it was written for
+- which is what an exception becomes the day someone repairs the file it names - moved the score
+and not the exit, and the only thing that noticed was a leg in this fence's own test file quoting
+the walk as a literal (`before exceptions: 1 findings, 1 suppressed by
+lf-needle-audit.exceptions`): true the day HS-032 shipped, red the day anyone changes a finding for
+reasons that have nothing to do with the claim that leg scores. `#2901` was exactly that day, and
+this row leaves the tool stating the carve-out and refusing on it. On the cut tree the sentence
+reads `listed exceptions sheltering nothing: none`; on a plant whose only listed file is clean it
+was exit 0 and no such line at all (`3 claims, 0 refusing`) before and exit 1: `listed exceptions
+sheltering nothing: planted_clean.py`, `refusing: 1 listed exception(s) the walk covered and
+sheltered nothing` after. A name outside the walked set is not stale (`listed exceptions sheltering
+nothing: none` and exit 0), so narrowing a walk cannot manufacture a refusal, and the two reasons
+add rather than mask: `3 claims, 2 refusing`, exit 1. The leg that used to quote the literal
+derives both numbers instead - the suppressed count has to equal the listed files that produce a
+finding when audited directly, and the raw count has to equal the suppressed one, which is the same
+sentence as nothing surviving. The list itself is gone: `9bc27b2ee3` was 25 lines with 1 entry,
+`#2901` deleted the whole object, and the ratchet stays because a future entry still has to
+suppress a real finding before it can shelter anything.
+
+**Gates, and the contrast that proves the seam.** 12 legs became 18:
+`test_a_flagless_walk_refuses_on_a_finding`,
+`test_report_only_is_the_explicit_opt_out_and_says_so`,
+`test_check_is_still_accepted_and_changes_nothing`,
+`test_a_listed_exception_that_shelters_nothing_refuses_the_walk`,
+`test_an_exception_outside_the_walked_set_is_not_read_as_stale`,
+`test_the_two_refusal_reasons_are_counted_separately` went in and the tree-scoring leg was
+rewritten (`test_the_tree_carries_none_of_the_three_claims_outside_named_exceptions` retitled to
+`test_the_tree_carries_none_of_the_three_claims`). The file passes whole against the repaired fence
+(`18 passed in 546.35s (0:09:06)` on this head, with a foreign whole-suite `pytest -q` in flight
+across the whole of its window, against `18 passed in 156.66s (0:02:36)` for the same file on the
+tree before main's seventh move with the machine given to the run); the same file laid over a tree
+checked out at `cdd1f4806d`, where `run_tool` therefore reaches the pre-repair blob, reads `7
+failed, 11 deselected in 472.71s (0:07:52)`, and the legs that fail are
+`test_a_flagless_walk_refuses_on_a_finding`,
+`test_a_listed_exception_that_shelters_nothing_refuses_the_walk`,
+`test_an_exception_outside_the_walked_set_is_not_read_as_stale`,
+`test_check_is_still_accepted_and_changes_nothing`,
+`test_report_only_is_the_explicit_opt_out_and_says_so`,
+`test_the_tree_carries_none_of_the_three_claims_outside_named_exceptions`,
+`test_the_two_refusal_reasons_are_counted_separately` - every one of them a leg this row added or
+rewrote, which is the measurement behind the claim that a seam was closed here rather than prose
+tidied. That contrast is a logged local run, not a CI leg: the test jobs check out with the default
+depth of 1 (`ci.yml:36` spells no `fetch-depth:`), so a leg that `git show`ed the pre-repair blob
+would go red on a runner and pass only here, and that is booked to the row that gives those jobs
+history (101f). `4 files changed, 342 insertions(+), 11 deletions(-)` overall: fence +45/-10, test
+file +79/-0, README +1/-1, register +217/-0. On the booked tree: register 74 row headings, 74
+distinct, max D-744, 0 duplicated, 0 malformed, 160 lead-in paragraphs, 0 glued, 73/74 headings
+separated, 1 flush (1 sheltered, 0 stale); the fence in CI's own spelling reads `audited 1064
+files, 0 findings: lf-needle-on-raw-read=0, bare-lf-split-on-raw-read=0, crlf-needle-on-read=0`; `3
+claims, 0 refusing`; its control plants still bite (`control 3 plants, 0 not biting`), which is
+also what the same command answers on this head (`control 3 plants, 0 not biting`). Main moved
+seven times while this row was being written: `#2872` landed D-735 and moved the register this row
+books into (+612/-105), `#2896` added +104/-0 to this tool's own README and 4 new instruments - two
+`.mjs`, two `.tsv` - `#2898` rewrote 35 rows of `key-matrix-overrides.tsv` (+35/-35) and 4 lines of
+that README (+4/-1), whose first changed line is 326 of that file against the 37 this row edits -
+289 lines apart, so the two hunks cannot have touched each other - `#2899` added only lines
+(+159/-0) across 3 files: another line's row `### D-743` in this register, which this row books
+above and leaves byte for byte as main wrote it (158 lines), plus `logs/gates-key-carry.log`,
+`line3-key-carry-01-carry-reemit-2026-12-29/witness.md`; `#2901`, the move that bit this row, took
++150/-0 in the register (149 lines of its own D-744) and `logs/gates-lf-regime.log`,
+`line3-pubs-001f-lf-regime-2026-12-29/witness.md` as its evidence, +9/-2 in its own reader test,
+deleted the exception list and rewrote +23/-24 of the legs in this fence's own test file, two of
+them while this row was rewriting the same file; and `#2902`, which took +96/-4 of that same walked
+test file, +59/-2 of this tool's README in hunks past the 37 this row edits, and 2 new files, none
+of them ending `.py` (the 9 it moved run one `.md`, four `.mjs`, one `.py`, three `.tsv`); and
+`#2900`, which took +6264/-32 across 31 files - 21 of them ending `.py`, 19 new, 8 of them landing
+inside `tests/` - and no line of this register, this tool, its README or this row's test file
+(`apps/`, `docs/`, `src/`, `tests/`). Five of the seven could have moved something this row books
+and two could not: `#2872` grew the walked set by 10 files under `tests/` and `#2900` by 8 more,
+which is why this head walks 1064 where the cut `cdd1f4806d` walked 1046; `#2896` (+472/-0) and
+`#2902` (+96/-4) each appended to `tests/test_key_matrix_check.py`, new text under a name already
+inside the walked set; and `#2901` rewrote two files already inside it
+(`tests/test_line_regime_needles_v26.py` and `tests/test_project_website_reports_v26.py`) without
+adding or removing a name, which is why the walked count stayed 1064 across the three merges that
+changed content under it. `#2898` and `#2899` brought no `.py` at all, because the collector keeps
+only names ending `.py` (`lf-needle-audit.py:345`), so none of the 2 files `#2898` moved (one
+`.md`, one `.tsv`) and none of the 3 `#2899` moved (one `.log`, two `.md`) ends `.py`, and what the
+collector ignores cannot change how many files the fence opens. The branch takes all seven, so the
+walk was repeated over the tree they leave instead of assumed: main at `94b776b569` reads `audited
+1064 files, 0 findings: lf-needle-on-raw-read=0, bare-lf-split-on-raw-read=0,
+crlf-needle-on-read=0` (1064 files) under the repaired fence, `3 claims, 0 refusing`, exit 0 under
+the repaired blob and 0 under the pre-repair one, and `--all` over this head still reads `audited
+2259 files, 88 findings: lf-needle-on-raw-read=11, bare-lf-split-on-raw-read=12,
+crlf-needle-on-read=65` - the 2259 `.py` files the repository holds. Their own gates on the tree
+they shipped agree with the numbers above rather than with the ones this row first booked:
+`register 73 row headings, 73 distinct, max D-744, 0 duplicated, 0 malformed, 155 lead-in
+paragraphs, 0 glued, 72/73 headings separated, 1 flush (1 sheltered, 0 stale), dividers at 4905`,
+23 tracked legs passing, and `audited 1056 files, 0 findings: lf-needle-on-raw-read=0,
+bare-lf-split-on-raw-read=0, crlf-needle-on-read=0` on the 1056 files their own walk opened - 8
+fewer than the 1064 this head walks, the difference being `#2900`'s new files under `tests/`.
+
+**What this row leaves.** Four things, all measured rather than assumed. First, `--except` naming a
+path that cannot be read still degrades to no carve-outs at all: on a clean plant the unreadable
+list and a readable empty one print `before exceptions: 0 findings, 0 suppressed by
+no-such-list.list`, exit 0; `before exceptions: 0 findings, 0 suppressed by empty-list.list`, exit
+0, line for line apart from the basename, so a log cannot tell a list that was read and empty from
+a list that was never opened. It is not a false green on a hazard - an unreadable list leaves the
+finding unsuppressed and the flagless walk refuses it (`before exceptions: 1 findings, 0 suppressed
+by no-such-list.list`, exit 1) - it is a silent answer about the list itself, and the staleness
+refusal above can only run on a list the tool could read. `#2901` moved that from a plant to the
+tree: with the list deleted, the same spelling now prints `before exceptions: 0 findings, 0
+suppressed by lf-needle-audit.exceptions` (the repaired blob adds `listed exceptions sheltering
+nothing: none` and the pre-repair one prints no such line), exit 0 and 0 under the two blobs - an
+audit report about a file that is not there. Making that loud means a third exit reason on an
+argument CI never passes, so this row records it and the next one takes it. Second, the new default
+moves the whole-repo walk: `--all` over this worktree prints `audited 2259 files, 88 findings:
+lf-needle-on-raw-read=11, bare-lf-split-on-raw-read=12, crlf-needle-on-read=65`; 86 of those 88 sit
+under `docs/workspace/evidence/` - one-off scripts belonging to other lines, across 9 directories
+and 39 files, which this line appends to and never rewrites - with `tools/help_booklets.py`
+carrying the remaining 2, and none of them is a file this row changes (none of
+`docs/qa/tools/v26-help-parity-audit/lf-needle-audit.py`, `tests/test_line_regime_needles_v26.py`,
+`docs/qa/tools/v26-help-parity-audit/README.md` or the register). That is the cost side of the
+repair and the reason `--report-only` exists. Third, the repair moves the fence's blob from
+`1f937eecb3` - the object `gates-rebase8.log` pins as `1f937eecb` across three bases - to
+`0eb784530f`, so whoever re-runs a harness that pinned it reads a different object, and
+`gates-lf-regime.log`'s report-shaped records (`fence single-file probe (pre-repair) | rc=0` at
+rc=0, 5 walks of a clean tree) move with it; the object `gates-lf-regime.log` pins for this fence's
+test file, `c92c4aa5d7`, is the copy the tree this row was cut from carried (`cdd1f4806d`), and
+`#2901` is the unit that moved it - its own record shows `+23/-24` on this path - so that pinned
+object is neither main's now (`229769f0a9`) nor the one this row lands (`31e75ac54c`). This line
+names that consequence and leaves the instrument where it lives. Fourth, three drifts the last two
+merges produced are booked rather than smoothed, because all three are text this line does not get
+to rewrite. `gates-lf-regime.log` probes this row's own branch against its tree and scores `rc=1 (1
+= one conflicted hunk) | <<<<<<< markers: 1` on +115/-0 of the register - the conflict this row
+then resolved by hand, on the record of the line that found it. `#2882` (enterprise ADM-004q) books
+the same number: `### D-742 — ADM-004q: one stored code takes an edit ve`, +247/-14 over its base,
+which their probe read `would auto-merge; rows in the result: 74, distinct 74, max D-744 | divider
+still at 5165` only because it ran against a main that did not yet carry this row; once this row
+lands the duplicate-number claim of the register gate refuses theirs and their row renumbers, which
+is the gate doing the job D-737 booked it for. And `#2901` left 7 files naming
+`lf-needle-audit.exceptions` after the object was deleted (51 lines, 13 of them in this register).
+8 of those register lines belong to rows this line does not edit (D-738 (1 line), D-741 (2 lines),
+D-744 (5 lines)), and the ones that still speak of the list as live are D-738 (1 line), D-741 (2
+lines) - D-738 says at register line 4064 that the hazard is `recorded in` it, while D-744 records
+the deletion itself at line 5078 and this tool's README row at line 38 says the list `is no longer
+in the tree`. Those older rows are measurements of the day they were taken, so they stay, and this
+row books the gap instead of editing history: the parity matrix's claim that a named exception
+shelters a real finding now has no list behind it, which is what the ratchet leg asserts instead.
+
+### D-743 — KEY-CARRY-01: a carry emitted on a branch head is orphaned by its own squash, so the
+re-emit belongs on main and the CI leg stays an owner action
+
+**Why this row exists.** PUB-001d handed this unit over with two inherited reds and one cause it
+had measured but not repaired: the carry file
+`docs/qa/tools/v26-help-parity-audit/key-matrix-overrides.tsv` on landed main named `8f8e0f22b` -
+the branch commit #2878's squash had rewritten - in 15 of its 64 rows, and every CI leg stayed
+green doing it. Re-emitting on main cleared that shape: the first pass of this unit, on
+`e846835f1`, moved those 15 rows to reachable commits, took `--verify` from rc=1 to rc=0, and
+printed `PROVENANCE VERIFIED ... 64 carried cells across 5 commits` (pack block K1). While that
+battery was still running, **#2896** landed on top of `e846835f1` as `057f49c20` and re-created the
+class three times larger: its own commit body books `key-matrix-overrides.tsv` at `41 62` in the
+squash's numstat, and the file it shipped names `6512b6bbe` in 35 of its 43 rows. That object
+exists (`git cat-file -t` answers `commit`, committed `2026-12-29T00:27:45+03:30`) but
+`git merge-base --is-ancestor 6512b6bbe origin/main` is rc=1, and the only ref that carries it is
+`remotes/origin/line5/kb06-enterprise-absence-2026-12-28`. So a reader of landed main can resolve
+35 carried cells only by opening a branch that main's history no longer contains.
+
+**The cause is a location, not a mistake.** An emit always names the commit that is HEAD when it
+runs, so an emit run on a branch head is guaranteed to be re-orphaned by the squash that lands it:
+`6512b6bbe..origin/main` is exactly 1 commit, and that commit is the squash `057f49c20` which
+replaced it. Nothing about KB-06's adjudication is wrong - it shrank the carry from 64 rows to 43,
+and its own 12 row ids and 3-commit basis are intact - and the instrument that refuses the shape
+(`key-matrix-drift-provenance.mjs --verify`) said so out loud on main within minutes of the
+landing: `PROVENANCE_UNREACHABLE_COMMIT ... names 6512b6bbe in 35 cells`
+`and HEAD cannot reach it - the signature of a squash-merge`. The repair therefore belongs after
+the landing, not before it.
+
+**What Help says (rule 3: named silence, then the inference).** Silent, measured over
+`docs/reference/help/engineering-v26/pages.txt` on this head: 0 hits for any of `squash`,
+`merge ref`, `refs/pull`, `pull request`, `Pull Request`, `status check`, `provenance`,
+`reachable`, `continuous integration`, `CI `, `overrides.tsv` or `drift-provenance` across its
+43,089 records (blob 2,904,274 bytes, LF), and the only 5 lines that contain `carry` are Help's own
+prose - "you can carry on working" four times and "laws can carry heavy penalties" once, at 6592,
+6957, 14615, 15412 and 24630. The only engineering-governance text that touches this class is the
+register's own rule 4 and the standing instruction of 2026-12-22 to decide such matters without
+returning them, so the inference is booked here and the work continues: a derived provenance column
+names the commit that is readable at the time the artefact is cut, which means the artefact is cut
+after the merge.
+
+**The decision.** Re-emit on landed main, and keep the repair to that one derived file. On
+`057f49c20` the pass moves 35 rows - `git diff --numstat` is
+`35 35 docs/qa/tools/v26-help-parity-audit/key-matrix-overrides.tsv`, nothing else in the tree
+changes - and the columns that move are `source_commit` (35) and `source_note` (35) only: `row_id`,
+`field`, `text` and `prior_hash` are byte-identical to main's blob on every one of the 35 rows,
+which is why this unit can say it moved no verdict and no carried sentence. After the emit
+`--verify` is rc=0 with
+`PROVENANCE VERIFIED docs/qa/tools/v26-help-parity-audit/key-matrix-overrides.tsv`
+` - 43 carried cells across 3 commits`, each named to a commit that touched the keyboard register
+on the date its own note states, and the three names are `057f49c20` x35, `2a4ebced6` x6,
+`322631bf6` x2, each with `merge-base --is-ancestor origin/main` rc=0. A second `--emit` writes the
+same 43,949 bytes (sha256 `95a709f394`), which is the idempotence property
+`docs/qa/tools/v26-help-parity-audit/README.md:196` asks for: a reconciled tree emits nothing, so
+the residual diff is now only this unit's own repair. The emit also writes the file back LF -
+43,949 bytes on disk with 0 CRLF and 44 bare LF, which is the shape main's blob has - so the 44
+bytes the working copy lost against the 43,993 bytes `git checkout` had restored are autocrlf's
+carriage returns, not content. Line 5 reached the same repair independently: it appeared on block
+K4's `git fetch origin --prune` as `origin/line5/kb06f-carry-provenance-main-2026-12-29` at
+`eda986232` (committed `2026-12-29T01:52:03+03:30`, seven minutes after block K3 finished,
+merge-base with main still `057f49c20`) and ships `key-matrix-overrides.tsv` byte-identical to this
+unit's emit - both 43,949 bytes, both sha256 `95a709f394`, `git diff` between the two trees over
+that path empty - and its README books the same attribution-only shape. The carry is therefore
+repaired twice and the two repairs agree; what this row adds is the booking, the pack, and the CI
+half measured from this host, and whichever of the two lands first leaves the other's carry diff
+empty rather than conflicting.
+
+**The number this row books under is D-743, and that is a collision read from the remote.**
+`### D-742` was free on `057f49c20`, and two branches open against it claim it anyway:
+`origin/line4/row106-fence-refuses-by-default-2026-12-28` at `c018a61c3` (PR #2897) opens
+`### D-742 — HS-036: the fence that refuses host-dependent needles` answered 0 when nobody told it
+to refuse, and `origin/enterprise/adm-004q-code-edit-and-colour` at `1b1c412aa` (PR #2882) opens
+`### D-742 — ADM-004q: one stored code takes an edit verb and its values take a colour`. The
+register gate exists precisely for this shape - `decision-number-duplicate` is one of the seven
+plants `register-decision-numbers.mjs --control` refuses - so a third claim of 742 would red the
+register on whichever pair landed second. This unit therefore takes the next free number and names
+the two claims it read rather than adding a third to them; the collision between #2897 and #2882 is
+theirs to settle and nothing here resolves it. Read off `gh pr view` at the push, #2897 is
+MERGEABLE with checks still running and #2882 is CONFLICTING against main, so the live claim on 742
+is the fence branch. Blocks K7 and K8 of this pack's log are the register readings of this text, K8
+on the bytes that ship.
+
+**What this unit does not do.** It does not rewrite line 5's instrument.
+`key-matrix-drift-provenance.mjs`, `build-key-matrix.mjs` and `line5-closure-census.mjs` are line
+5's files and the standing rule is that another line's instrument may be called or appended to,
+never rewritten - and they already refuse this shape correctly, in both directions:
+`KEY_PROV_CONTROL=1 node key-matrix-drift-provenance.mjs --verify` on the repaired file exits 0
+with `CONTROL unreachable_commit caught=true PROVENANCE_UNREACHABLE_COMMIT`,
+`CONTROL absent_commit caught=true PROVENANCE_ABSENT_COMMIT`,
+`CONTROL reachable_commit_not_accused caught=true` and
+`PROVENANCE CONTROL PASS: all 3 planted carries were classified correctly`, so the refusals bite on
+the fixed file rather than only on the broken one.
+
+**The CI half is an owner action, and it is measured here, not quoted.**
+`docs/qa/tools/v26-help-parity-audit/README.md:204-208` books
+`line5-key-matrix-repro.pending-2026-12-28.patch` as unapplied because GitHub refuses a push whose
+commits touch `.github/workflows/` from this host's credential, and says applying it is one owner
+action. Read on this host: `gh auth status` prints `Token scopes: 'gist', 'read:org', 'repo'` - no
+`workflow` scope - while `gh api -i /user` returned no scope header at all, so the client-side
+print is the one booked. The patch still applies cleanly to the base this unit cut from:
+`git apply --check` rc=0, workflow blob `9c6800575` (unchanged from the previous base), patch blob
+`316043bc7`. Until it is applied the class is gated only by `tests/test_key_matrix_check.py:482`
+and `:499`, which skip when `git rev-parse --is-shallow-repository` is true - and
+`actions/checkout` defaults to `fetch-depth: 1`, which is precisely how #2878's carry sat green on
+main.
+
+**Gates on the tree this repair leaves.** `node build-key-matrix.mjs --check` exits 0 with
+`CHECK RESULT GREEN written=0` over the re-attributed carry, and its three notes say the
+differences it saw were end-of-line normalisation rather than drift (`committed as LF, checked out
+with 137 CRLF endings`, `... 170 ...`, `... 73 ...`) - so the committed keyboard register still
+equals a clean regeneration from tracked inputs plus this carry file. `line5-closure-census.mjs`
+exits 0 and every pin holds at its booked value: keyboard=136 as
+`{"VERIFIED":91,"BLOCKED":21,"DOCUMENTED DIVERGENCE":24}`, context=193, search=52, toolbar=139,
+register=141 rows, line-5 verified=51 partial=1, with `LINE5_CENSUS_CONTROL=1` still refusing its
+planted falsifications. The suite this unit was opened for:
+`py -3 -I -u -m pytest -q -p no:randomly tests/test_key_matrix_check.py` = rc=0,
+`36 passed in 451.16s`, no `FAILED` line - 36 legs rather than the 31 booked against `e846835f1`,
+because KB-06 added 472 lines to that file. The two legs that were red when PUB-001d landed are in
+that count rather than missing from it: `tests/test_key_matrix_check.py:482` and `:499` skip when
+`git rev-parse --is-shallow-repository` is true (`:486`, `:514`), and a summary carrying no
+`skipped` figure is the print that says they ran.
+
+**Legs named as broken, kept in the log instead of deleted.** The first full run of
+`tests/test_key_matrix_check.py` reported `1 failed, 30 passed in 589.93s` with
+`test_every_collision_refusal_is_proven_to_bite` at `tests/test_key_matrix_check.py:899` showing
+`returncode 143` and no output at all: that was this host's 600-second launcher cap killing node,
+not the tree refusing - the leg's own subprocess timeout is 1800s
+(`tests/test_key_matrix_check.py:869`), and run alone on the same working copy it is
+`1 passed in 119.00s`. Blocks K1 and K1b of `logs/gates-key-carry.log` died on their own tally
+comprehensions (`AttributeError` on `.strip()` over lists, then an `IndexError` reading column 3 of
+a short line) and the script that first compared the carry columns looked for a header named
+`commit`, did not find one, fell back to index 4 and handed `source_note` prose to
+`git merge-base`, printing five `ancestor-of-HEAD rc=128` lines. None of those figures is carried:
+K3 re-took the battery behind guards, and the `rc=0` ancestry lines in this row are K3's. One host
+trap is worth its own sentence: `subprocess.run` enables text mode whenever `errors=` is passed, so
+a `text=False` byte read that also passes `errors='replace'` returns `str` and every
+`.count(b"...")` on it raises - the regime legs now call git with `text=False` and nothing else.
+And the pass that re-seated this row to add the KB-06f paragraph put a second blank line above the
+rules divider, which is the one shape `rules-divider-shape` exists to police: two legs of
+`tests/test_register_decision_numbers.py` said so - `test_an_eaten_divider_seam_refuses` deleted
+the blank above the divider, the gate still exited 0, and
+`test_the_gate_can_refuse_every_claim_it_makes` printed
+`rules-divider-shape: does not bite (refused: none)` with `control 7 plants, 1 not biting`. The
+seam is restored to a single blank line; blocks K6 and K7 re-took the register gates on the
+register as it stood, and block K8 took them once more on the text this row ships as.
+
+**What does not move.** No product code, no `src/` file, no workflow, no exceptions entry, no §2.1
+cell: this is an instrument unit and it is booked the way D-741 was, in the register alone. The
+keyboard register's two artefacts are untouched in the working tree and in the index -
+`git status --porcelain` before this row was written is one modified path, the carry file, plus
+this evidence folder.
+
+**What this row does not claim.** That the class is closed. It is closed for `057f49c20`: the next
+unit that emits a carry on a branch head and lands by squash reproduces it, and nothing in the tree
+can stop that until the pending patch is applied. Nor does `--verify` returning rc=0 prove the
+carried prose is *correct* - it proves each named commit is reachable, touched the register on the
+date its note states, and was not invented; the text of every cell stays as line 5 wrote it.
+
+**Rule 4.** Booked once, here. Its own landing is not booked separately.
+
+### D-744 — PUB-001f: the reports witness's Help reader normalises its own read, and the
+line-regime fence is left with no exception to name
+
+**Why this row exists.** HS-032 (#2880, D-738) shipped `lf-needle-audit.py`, an AST fence that
+refuses an instrument whose verdict moves with the checkout's line endings, and the first pass
+found exactly one genuine hazard in a file it did not own:
+`tests/test_project_website_reports_v26.py:880`, where `_help_line()` returned
+`HELP_PATH.read_bytes().decode("utf-8", errors="replace").split("\n")[number - 1]`. `core.autocrlf`
+is true at system scope on this host and the repo carries no `.gitattributes`, so the Help file
+that helper reads is 2,904,274 LF bytes in git and 2,947,363 bytes / 43,089 CRLF records / 0 bare
+LF in this working copy: every piece the reader handed back kept a trailing CR here and none on the
+runners. HS-032 recorded the finding in `lf-needle-audit.exceptions` instead of rewriting another
+unit's file, measured that its verdict did not move that day, and named a one-line repair. This row
+is the repair, taken by the line that owns the file, and it takes a different one.
+
+**The repair, and why this shape.** `tests/test_project_website_reports_v26.py:887` now normalises
+before it splits: the same read, then `.replace("\r\n", "\n")`, then `.split("\n")`, with the
+docstring saying why. Two shapes clear the fence - the regime probe
+`raw.split("\r\n" if "\r\n" in raw else "\n")` that `tests/test_matrix_row_shape.py:97` and
+`tests/test_register_decision_numbers.py:59` both use, and the `replace("\r\n", "\n")`
+normalisation its own `is_norm_call` recognises. The probe asks the host which separator to use;
+the normalisation removes the question. The second was chosen because this helper's promise is grep
+fidelity - its docstring says "the file split on LF only" - and under the probe the split key
+differs per host while the sentence still claims LF. Measured on the file:
+`--all --file=tests/test_project_website_reports_v26.py` printed `audited 1 files, 1 findings`
+naming `bare-lf-split-on-raw-read` at `:880` on the cut and `audited 1 files, 0 findings` on the
+repaired tree.
+
+**The repair the exception list named would not have cleared the fence.**
+`lf-needle-audit.exceptions` offered `.rstrip("\r")` on the returned piece. Put through
+`audit_file()` as a temp module, that shape still returns `[('bare-lf-split-on-raw-read', 6)]` and
+the command line agrees with it - `rc=1`, `1 findings` - because the claim is about the split, not
+about what happens to one caller's return value. Of the four shapes scored (pack block L2b) the
+cut's bare split and the `rstrip` variant are refused; the normalised split and the regime probe
+both score `[]` with `rc=0`, and `--control` on the repaired tree still prints
+`control 3 plants, 0 not biting` naming all three claims as biting. So the fence kept its teeth by
+losing its only exception, and the repair had to be the shape the fence recognises.
+
+**Between hosts, measured on the pieces.** The blob text and the checkout text were split three
+ways (pack block L4b): 43,090 pieces on every path. The cut's reader, run on this host, differs
+from an LF read on 43,089 of them and every difference is exactly one trailing CR; the repaired
+reader differs on 0. Sampled byte for byte at the lines the reports legs cite - 22872, 22841, 34716
+- the repaired piece and the runner piece are identical, where the cut's piece carried `\r`.
+Numbering, which is the whole point of the helper, does not move: the first line naming
+`Project Website` is 942 and 12 lines name it, on the cut read, the repaired read and the runner
+read alike.
+
+**What Help says (rule 3: named silence, then the inference).** Silent, and it is the right file to
+ask: the reader reads `docs/reference/help/engineering-v26/pages.txt`, and over its 43,089 CRLF
+records (2,947,363 bytes, sha256 5cd68317b6 in this checkout; blob 2,904,274 bytes, LF)
+`carriage return`, `line ending`, `end-of-line`, `CRLF`, `autocrlf`, `.gitattributes`, `newline=`,
+`read_bytes`, `grep -n`, `line regime`, `working copy` and `checkout` all score 0 hits. `Windows`
+appears on 5 lines - 1306, 1633, 1673, 16865, 39060 - and four of them mean the product's own
+windows and dialog boxes. The blob is clean UTF-8: 9,679 non-ascii bytes, 0 replacement characters,
+so the helper's `errors="replace"` is inert here and the CR was the only thing this reader answered
+differently by host. Help governs what a screen says; the tree governs how a test reads it, and a
+leg that cites Help has to be citing the same text on every host.
+
+**The fence's own test, re-pinned rather than left to rot.**
+`tests/test_line_regime_needles_v26.py` hard-coded the exception in three places: the intro
+sentence at:28, the leg `test_the_tree_carries_none_of_the_three_claims_outside_named_exceptions`
+asserting the literal `before exceptions: 1 findings, 1 suppressed by lf-needle-audit.exceptions`,
+and the ratchet leg `test_an_exception_that_stops_biting_is_itself_a_refusal`, whose own failure
+message reads `exception list is empty; drop the file and the leg that reads it`. A zero-exception
+tree makes all three wrong at once, so this unit edited another line's instrument - booked here
+because the standing rule is that an instrument may be called or appended to, not rewritten. The
+edit is 7 hunks, +23 -10 lines: the intro now names the repair, the score leg is
+`test_the_tree_carries_none_of_the_three_claims` and runs the tool with no `--except` in front of
+it, and the ratchet keeps its guard for any list that returns while asserting the empty state
+today. Counted on `def test_` boundaries the file has 13 legs before and after, 11 of them
+byte-identical, one renamed and one changed; 21 top-level defs before and after. The reports file
+is 2 hunks, +9 -2 lines, both inside `_help_line` at:878 and:880: its 28 legs carry the same names
+and 27 byte-identical bodies, the 28th differing only because the helper it is scored against sits
+between it and the next def.
+
+**What moved.** Five paths, and this row in the register.
+`tests/test_project_website_reports_v26.py` +9 -2 over 2 hunks, both inside `_help_line`;
+`tests/test_line_regime_needles_v26.py` +23 -10 over 7 hunks;
+`docs/qa/tools/v26-help-parity-audit/README.md` 1 line for 1;
+`docs/qa/tools/v26-help-parity-audit/lf-needle-audit.exceptions` deleted - blob `9bc27b2ee3`, 2,041
+bytes, 25 lines, sha256 `4afa26c970`, one entry naming the reports file; and this pack under
+`docs/workspace/evidence/line3-pubs-001f-lf-regime-2026-12-29/`. `lf-needle-audit.py` is not in the
+diff, and no `src/` file, workflow or §2.1 cell is.
+
+**Verdicts that did not move, measured four ways.** The two suites that could notice -
+`tests/test_project_website_reports_v26.py` and `tests/test_line_regime_needles_v26.py` - were run
+four times, on the cut and on the repaired tree, each with `pages.txt` as this host checks it out
+and as the blob holds it (pack block L5, invoked the way CI invokes it: `py -3 -u -m pytest -q`
+from the root). Cut on the CRLF read: `40 passed in 170.99s`, rc=0. Cut on the LF read:
+`40 passed in 216.68s`, rc=0. Repaired on the CRLF read: `40 passed in 320.38s`, rc=0. Repaired on
+the LF read: `40 passed in 378.81s`, rc=0. The two materialised states are the ones the claims are
+about: 2,947,363 bytes / 43,089 CRLF / 0 bare LF / sha256 5cd68317b6 for the checkout, 2,904,274
+bytes / 0 CRLF / 43,089 bare LF / sha256 6977137f4b for the blob, and `pages.txt` was restored
+byte-identical to the host copy after each excursion. Same 40 legs, same verdict, before and after:
+the repair buys an invariant, not a fix to a red.
+
+**Gates on the tree this repair leaves.** `lf-needle-audit.py --check` with no `--except` in front
+of it prints `audited 1056 files, 0 findings` and `3 claims, 0 refusing`, and `--control` prints
+`control 3 plants, 0 not biting` with all three claims named as biting.
+`register-decision-numbers.mjs --check --base=317b54142` prints
+`73 row headings, 73 distinct, max D-744`,
+`0 duplicated, 0 malformed, 155 lead-in paragraphs, 0 glued`, and
+`72/73 headings separated, 1 flush (1 sheltered, 0 stale)` - the sheltered one is D-613 at 675,
+named in that tool's own exceptions file and untouched here - closing with `7 claims, 0 refusing`
+and `base 317b54142…: 72 headings, 0 lost here`, and its `--control` prints
+`control 7 plants, 0 not biting; the unmutated copy refuses 0 ways`. The two tracked legs that
+could notice, `tests/test_register_decision_numbers.py` and
+`tests/test_line_regime_needles_v26.py`, run together as `23 passed in 278.18s`, rc=0.
+`build-key-matrix.mjs --check` prints `CHECK RESULT GREEN written=0 compared=3 eol_only=3`, and
+`line5-closure-census.mjs` still prints `keyboard=136` over 91/21/24, `context=193`, `search=52`,
+`toolbar=139`, `register=141 rows, line-5 verified=51 partial=1`. The repaired helper reads
+`bare-LF split without a preceding normalisation in this file: 0`. The row number is free on every
+open register line - #2897 tops out at D-742, #2882 carries main's D-743 beside its own D-742,
+#2894 does not touch the file - and a three-way merge of this row against #2897 conflicts once, at
+the seam where both insert above the same divider, which is whichever-lands-second's to re-seat
+(pack block L6).
+
+**Legs named as broken, kept in the log instead of deleted.** Two attempts at the pytest matrix
+died at collection with `ModuleNotFoundError: No module named 'tests'` - `py -3 -I` implies `-E`,
+which ignores `PYTHONPATH`, so the `tests` package was unreachable; the fix was to invoke the legs
+the way CI does: `python -m pytest -q` from the repository root, which resolves `src` through the
+`pythonpath = ["src"]` entry in `pyproject.toml`. The first attempt at the hazard probe imported
+the test module outside pytest and pulled `construction_pm` from this host's editable install at
+`D:\CUBI\Documents\GitHub\cubi-served-main` rather than from this worktree, failing with
+`ImportError: cannot import name '_ComposedWebsiteReports' from …production_composition`; the CR
+claim needs no application code, so it is measured on the bytes. Block L4 also printed a line whose
+label overstated its own expression -
+`pieces where the repaired reader differs from a Linux LF read: 43089` scores the cut pieces
+against the repaired ones - so L4b re-measures the claim between hosts and the figure booked above
+is L4b's. No figure from a mislabelled reading is carried.
+
+**What does not move.** No product code, no `src/` file, no workflow, no §2.1 matrix cell, and
+nothing the reports legs assert: the repair is inside the reader they all call, and their names and
+bodies are untouched. The fence's three claims, its plant set, its detector legs and its
+dual-regime leg are byte-identical; `lf-needle-audit.py` itself is not in this unit's diff at all.
+D-738 and D-741 still print `before exceptions: 1 findings, 1 suppressed` for the trees they
+measured, and this row leaves those rows as written - the numbers were true of their own base,
+which is the point of naming the base. Outside this register, four paths still name
+`lf-needle-audit.exceptions`: the README row this unit rewrote, the fence test's rewritten intro,
+and the logs of two earlier packs (`gates-key-carry.log`, `gates-rebase8.log`). They are history
+and they stay.
+
+**What this row does not claim.** That the CR ever changed a verdict: HS-032 measured 31 call sites
+taking the piece whole and matched every joined-range needle on both regimes, and this unit's
+four-way run agrees. What changed is that the verdict no longer *can* move, which is the only claim
+the fence makes. It also does not claim the exception file was wrong to exist: it was the honest
+way for a fence to hold a hazard it did not own, and the unit that owned it took it out.
+
+**Rule 4.** Booked once, here. Its own landing is not booked separately.
+
 ### D-745 — ADM-004q: one stored code takes an edit verb and its values take a colour, so four
 parity rows move GAP to PARTIAL, and the walk was dispatched seven times because the read set
 the browser boots moved under it six times
@@ -4946,315 +5472,6 @@ docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md as 
 this booking. Neither ledger's numbers came out of an earlier run: the pair was rewritten until
 two consecutive passes wrote byte-identical files, because the sentence you are reading changes
 the counts it reports.
-
-### D-743 — KEY-CARRY-01: a carry emitted on a branch head is orphaned by its own squash, so the
-re-emit belongs on main and the CI leg stays an owner action
-
-**Why this row exists.** PUB-001d handed this unit over with two inherited reds and one cause it
-had measured but not repaired: the carry file
-`docs/qa/tools/v26-help-parity-audit/key-matrix-overrides.tsv` on landed main named `8f8e0f22b` -
-the branch commit #2878's squash had rewritten - in 15 of its 64 rows, and every CI leg stayed
-green doing it. Re-emitting on main cleared that shape: the first pass of this unit, on
-`e846835f1`, moved those 15 rows to reachable commits, took `--verify` from rc=1 to rc=0, and
-printed `PROVENANCE VERIFIED ... 64 carried cells across 5 commits` (pack block K1). While that
-battery was still running, **#2896** landed on top of `e846835f1` as `057f49c20` and re-created the
-class three times larger: its own commit body books `key-matrix-overrides.tsv` at `41 62` in the
-squash's numstat, and the file it shipped names `6512b6bbe` in 35 of its 43 rows. That object
-exists (`git cat-file -t` answers `commit`, committed `2026-12-29T00:27:45+03:30`) but
-`git merge-base --is-ancestor 6512b6bbe origin/main` is rc=1, and the only ref that carries it is
-`remotes/origin/line5/kb06-enterprise-absence-2026-12-28`. So a reader of landed main can resolve
-35 carried cells only by opening a branch that main's history no longer contains.
-
-**The cause is a location, not a mistake.** An emit always names the commit that is HEAD when it
-runs, so an emit run on a branch head is guaranteed to be re-orphaned by the squash that lands it:
-`6512b6bbe..origin/main` is exactly 1 commit, and that commit is the squash `057f49c20` which
-replaced it. Nothing about KB-06's adjudication is wrong - it shrank the carry from 64 rows to 43,
-and its own 12 row ids and 3-commit basis are intact - and the instrument that refuses the shape
-(`key-matrix-drift-provenance.mjs --verify`) said so out loud on main within minutes of the
-landing: `PROVENANCE_UNREACHABLE_COMMIT ... names 6512b6bbe in 35 cells`
-`and HEAD cannot reach it - the signature of a squash-merge`. The repair therefore belongs after
-the landing, not before it.
-
-**What Help says (rule 3: named silence, then the inference).** Silent, measured over
-`docs/reference/help/engineering-v26/pages.txt` on this head: 0 hits for any of `squash`,
-`merge ref`, `refs/pull`, `pull request`, `Pull Request`, `status check`, `provenance`,
-`reachable`, `continuous integration`, `CI `, `overrides.tsv` or `drift-provenance` across its
-43,089 records (blob 2,904,274 bytes, LF), and the only 5 lines that contain `carry` are Help's own
-prose - "you can carry on working" four times and "laws can carry heavy penalties" once, at 6592,
-6957, 14615, 15412 and 24630. The only engineering-governance text that touches this class is the
-register's own rule 4 and the standing instruction of 2026-12-22 to decide such matters without
-returning them, so the inference is booked here and the work continues: a derived provenance column
-names the commit that is readable at the time the artefact is cut, which means the artefact is cut
-after the merge.
-
-**The decision.** Re-emit on landed main, and keep the repair to that one derived file. On
-`057f49c20` the pass moves 35 rows - `git diff --numstat` is
-`35 35 docs/qa/tools/v26-help-parity-audit/key-matrix-overrides.tsv`, nothing else in the tree
-changes - and the columns that move are `source_commit` (35) and `source_note` (35) only: `row_id`,
-`field`, `text` and `prior_hash` are byte-identical to main's blob on every one of the 35 rows,
-which is why this unit can say it moved no verdict and no carried sentence. After the emit
-`--verify` is rc=0 with
-`PROVENANCE VERIFIED docs/qa/tools/v26-help-parity-audit/key-matrix-overrides.tsv`
-` - 43 carried cells across 3 commits`, each named to a commit that touched the keyboard register
-on the date its own note states, and the three names are `057f49c20` x35, `2a4ebced6` x6,
-`322631bf6` x2, each with `merge-base --is-ancestor origin/main` rc=0. A second `--emit` writes the
-same 43,949 bytes (sha256 `95a709f394`), which is the idempotence property
-`docs/qa/tools/v26-help-parity-audit/README.md:196` asks for: a reconciled tree emits nothing, so
-the residual diff is now only this unit's own repair. The emit also writes the file back LF -
-43,949 bytes on disk with 0 CRLF and 44 bare LF, which is the shape main's blob has - so the 44
-bytes the working copy lost against the 43,993 bytes `git checkout` had restored are autocrlf's
-carriage returns, not content. Line 5 reached the same repair independently: it appeared on block
-K4's `git fetch origin --prune` as `origin/line5/kb06f-carry-provenance-main-2026-12-29` at
-`eda986232` (committed `2026-12-29T01:52:03+03:30`, seven minutes after block K3 finished,
-merge-base with main still `057f49c20`) and ships `key-matrix-overrides.tsv` byte-identical to this
-unit's emit - both 43,949 bytes, both sha256 `95a709f394`, `git diff` between the two trees over
-that path empty - and its README books the same attribution-only shape. The carry is therefore
-repaired twice and the two repairs agree; what this row adds is the booking, the pack, and the CI
-half measured from this host, and whichever of the two lands first leaves the other's carry diff
-empty rather than conflicting.
-
-**The number this row books under is D-743, and that is a collision read from the remote.**
-`### D-742` was free on `057f49c20`, and two branches open against it claim it anyway:
-`origin/line4/row106-fence-refuses-by-default-2026-12-28` at `c018a61c3` (PR #2897) opens
-`### D-742 — HS-036: the fence that refuses host-dependent needles` answered 0 when nobody told it
-to refuse, and `origin/enterprise/adm-004q-code-edit-and-colour` at `1b1c412aa` (PR #2882) opens
-`### D-742 — ADM-004q: one stored code takes an edit verb and its values take a colour`. The
-register gate exists precisely for this shape - `decision-number-duplicate` is one of the seven
-plants `register-decision-numbers.mjs --control` refuses - so a third claim of 742 would red the
-register on whichever pair landed second. This unit therefore takes the next free number and names
-the two claims it read rather than adding a third to them; the collision between #2897 and #2882 is
-theirs to settle and nothing here resolves it. Read off `gh pr view` at the push, #2897 is
-MERGEABLE with checks still running and #2882 is CONFLICTING against main, so the live claim on 742
-is the fence branch. Blocks K7 and K8 of this pack's log are the register readings of this text, K8
-on the bytes that ship.
-
-**What this unit does not do.** It does not rewrite line 5's instrument.
-`key-matrix-drift-provenance.mjs`, `build-key-matrix.mjs` and `line5-closure-census.mjs` are line
-5's files and the standing rule is that another line's instrument may be called or appended to,
-never rewritten - and they already refuse this shape correctly, in both directions:
-`KEY_PROV_CONTROL=1 node key-matrix-drift-provenance.mjs --verify` on the repaired file exits 0
-with `CONTROL unreachable_commit caught=true PROVENANCE_UNREACHABLE_COMMIT`,
-`CONTROL absent_commit caught=true PROVENANCE_ABSENT_COMMIT`,
-`CONTROL reachable_commit_not_accused caught=true` and
-`PROVENANCE CONTROL PASS: all 3 planted carries were classified correctly`, so the refusals bite on
-the fixed file rather than only on the broken one.
-
-**The CI half is an owner action, and it is measured here, not quoted.**
-`docs/qa/tools/v26-help-parity-audit/README.md:204-208` books
-`line5-key-matrix-repro.pending-2026-12-28.patch` as unapplied because GitHub refuses a push whose
-commits touch `.github/workflows/` from this host's credential, and says applying it is one owner
-action. Read on this host: `gh auth status` prints `Token scopes: 'gist', 'read:org', 'repo'` - no
-`workflow` scope - while `gh api -i /user` returned no scope header at all, so the client-side
-print is the one booked. The patch still applies cleanly to the base this unit cut from:
-`git apply --check` rc=0, workflow blob `9c6800575` (unchanged from the previous base), patch blob
-`316043bc7`. Until it is applied the class is gated only by `tests/test_key_matrix_check.py:482`
-and `:499`, which skip when `git rev-parse --is-shallow-repository` is true - and
-`actions/checkout` defaults to `fetch-depth: 1`, which is precisely how #2878's carry sat green on
-main.
-
-**Gates on the tree this repair leaves.** `node build-key-matrix.mjs --check` exits 0 with
-`CHECK RESULT GREEN written=0` over the re-attributed carry, and its three notes say the
-differences it saw were end-of-line normalisation rather than drift (`committed as LF, checked out
-with 137 CRLF endings`, `... 170 ...`, `... 73 ...`) - so the committed keyboard register still
-equals a clean regeneration from tracked inputs plus this carry file. `line5-closure-census.mjs`
-exits 0 and every pin holds at its booked value: keyboard=136 as
-`{"VERIFIED":91,"BLOCKED":21,"DOCUMENTED DIVERGENCE":24}`, context=193, search=52, toolbar=139,
-register=141 rows, line-5 verified=51 partial=1, with `LINE5_CENSUS_CONTROL=1` still refusing its
-planted falsifications. The suite this unit was opened for:
-`py -3 -I -u -m pytest -q -p no:randomly tests/test_key_matrix_check.py` = rc=0,
-`36 passed in 451.16s`, no `FAILED` line - 36 legs rather than the 31 booked against `e846835f1`,
-because KB-06 added 472 lines to that file. The two legs that were red when PUB-001d landed are in
-that count rather than missing from it: `tests/test_key_matrix_check.py:482` and `:499` skip when
-`git rev-parse --is-shallow-repository` is true (`:486`, `:514`), and a summary carrying no
-`skipped` figure is the print that says they ran.
-
-**Legs named as broken, kept in the log instead of deleted.** The first full run of
-`tests/test_key_matrix_check.py` reported `1 failed, 30 passed in 589.93s` with
-`test_every_collision_refusal_is_proven_to_bite` at `tests/test_key_matrix_check.py:899` showing
-`returncode 143` and no output at all: that was this host's 600-second launcher cap killing node,
-not the tree refusing - the leg's own subprocess timeout is 1800s
-(`tests/test_key_matrix_check.py:869`), and run alone on the same working copy it is
-`1 passed in 119.00s`. Blocks K1 and K1b of `logs/gates-key-carry.log` died on their own tally
-comprehensions (`AttributeError` on `.strip()` over lists, then an `IndexError` reading column 3 of
-a short line) and the script that first compared the carry columns looked for a header named
-`commit`, did not find one, fell back to index 4 and handed `source_note` prose to
-`git merge-base`, printing five `ancestor-of-HEAD rc=128` lines. None of those figures is carried:
-K3 re-took the battery behind guards, and the `rc=0` ancestry lines in this row are K3's. One host
-trap is worth its own sentence: `subprocess.run` enables text mode whenever `errors=` is passed, so
-a `text=False` byte read that also passes `errors='replace'` returns `str` and every
-`.count(b"...")` on it raises - the regime legs now call git with `text=False` and nothing else.
-And the pass that re-seated this row to add the KB-06f paragraph put a second blank line above the
-rules divider, which is the one shape `rules-divider-shape` exists to police: two legs of
-`tests/test_register_decision_numbers.py` said so - `test_an_eaten_divider_seam_refuses` deleted
-the blank above the divider, the gate still exited 0, and
-`test_the_gate_can_refuse_every_claim_it_makes` printed
-`rules-divider-shape: does not bite (refused: none)` with `control 7 plants, 1 not biting`. The
-seam is restored to a single blank line; blocks K6 and K7 re-took the register gates on the
-register as it stood, and block K8 took them once more on the text this row ships as.
-
-**What does not move.** No product code, no `src/` file, no workflow, no exceptions entry, no §2.1
-cell: this is an instrument unit and it is booked the way D-741 was, in the register alone. The
-keyboard register's two artefacts are untouched in the working tree and in the index -
-`git status --porcelain` before this row was written is one modified path, the carry file, plus
-this evidence folder.
-
-**What this row does not claim.** That the class is closed. It is closed for `057f49c20`: the next
-unit that emits a carry on a branch head and lands by squash reproduces it, and nothing in the tree
-can stop that until the pending patch is applied. Nor does `--verify` returning rc=0 prove the
-carried prose is *correct* - it proves each named commit is reachable, touched the register on the
-date its note states, and was not invented; the text of every cell stays as line 5 wrote it.
-
-**Rule 4.** Booked once, here. Its own landing is not booked separately.
-
-### D-744 — PUB-001f: the reports witness's Help reader normalises its own read, and the
-line-regime fence is left with no exception to name
-
-**Why this row exists.** HS-032 (#2880, D-738) shipped `lf-needle-audit.py`, an AST fence that
-refuses an instrument whose verdict moves with the checkout's line endings, and the first pass
-found exactly one genuine hazard in a file it did not own:
-`tests/test_project_website_reports_v26.py:880`, where `_help_line()` returned
-`HELP_PATH.read_bytes().decode("utf-8", errors="replace").split("\n")[number - 1]`. `core.autocrlf`
-is true at system scope on this host and the repo carries no `.gitattributes`, so the Help file
-that helper reads is 2,904,274 LF bytes in git and 2,947,363 bytes / 43,089 CRLF records / 0 bare
-LF in this working copy: every piece the reader handed back kept a trailing CR here and none on the
-runners. HS-032 recorded the finding in `lf-needle-audit.exceptions` instead of rewriting another
-unit's file, measured that its verdict did not move that day, and named a one-line repair. This row
-is the repair, taken by the line that owns the file, and it takes a different one.
-
-**The repair, and why this shape.** `tests/test_project_website_reports_v26.py:887` now normalises
-before it splits: the same read, then `.replace("\r\n", "\n")`, then `.split("\n")`, with the
-docstring saying why. Two shapes clear the fence - the regime probe
-`raw.split("\r\n" if "\r\n" in raw else "\n")` that `tests/test_matrix_row_shape.py:97` and
-`tests/test_register_decision_numbers.py:59` both use, and the `replace("\r\n", "\n")`
-normalisation its own `is_norm_call` recognises. The probe asks the host which separator to use;
-the normalisation removes the question. The second was chosen because this helper's promise is grep
-fidelity - its docstring says "the file split on LF only" - and under the probe the split key
-differs per host while the sentence still claims LF. Measured on the file:
-`--all --file=tests/test_project_website_reports_v26.py` printed `audited 1 files, 1 findings`
-naming `bare-lf-split-on-raw-read` at `:880` on the cut and `audited 1 files, 0 findings` on the
-repaired tree.
-
-**The repair the exception list named would not have cleared the fence.**
-`lf-needle-audit.exceptions` offered `.rstrip("\r")` on the returned piece. Put through
-`audit_file()` as a temp module, that shape still returns `[('bare-lf-split-on-raw-read', 6)]` and
-the command line agrees with it - `rc=1`, `1 findings` - because the claim is about the split, not
-about what happens to one caller's return value. Of the four shapes scored (pack block L2b) the
-cut's bare split and the `rstrip` variant are refused; the normalised split and the regime probe
-both score `[]` with `rc=0`, and `--control` on the repaired tree still prints
-`control 3 plants, 0 not biting` naming all three claims as biting. So the fence kept its teeth by
-losing its only exception, and the repair had to be the shape the fence recognises.
-
-**Between hosts, measured on the pieces.** The blob text and the checkout text were split three
-ways (pack block L4b): 43,090 pieces on every path. The cut's reader, run on this host, differs
-from an LF read on 43,089 of them and every difference is exactly one trailing CR; the repaired
-reader differs on 0. Sampled byte for byte at the lines the reports legs cite - 22872, 22841, 34716
-- the repaired piece and the runner piece are identical, where the cut's piece carried `\r`.
-Numbering, which is the whole point of the helper, does not move: the first line naming
-`Project Website` is 942 and 12 lines name it, on the cut read, the repaired read and the runner
-read alike.
-
-**What Help says (rule 3: named silence, then the inference).** Silent, and it is the right file to
-ask: the reader reads `docs/reference/help/engineering-v26/pages.txt`, and over its 43,089 CRLF
-records (2,947,363 bytes, sha256 5cd68317b6 in this checkout; blob 2,904,274 bytes, LF)
-`carriage return`, `line ending`, `end-of-line`, `CRLF`, `autocrlf`, `.gitattributes`, `newline=`,
-`read_bytes`, `grep -n`, `line regime`, `working copy` and `checkout` all score 0 hits. `Windows`
-appears on 5 lines - 1306, 1633, 1673, 16865, 39060 - and four of them mean the product's own
-windows and dialog boxes. The blob is clean UTF-8: 9,679 non-ascii bytes, 0 replacement characters,
-so the helper's `errors="replace"` is inert here and the CR was the only thing this reader answered
-differently by host. Help governs what a screen says; the tree governs how a test reads it, and a
-leg that cites Help has to be citing the same text on every host.
-
-**The fence's own test, re-pinned rather than left to rot.**
-`tests/test_line_regime_needles_v26.py` hard-coded the exception in three places: the intro
-sentence at:28, the leg `test_the_tree_carries_none_of_the_three_claims_outside_named_exceptions`
-asserting the literal `before exceptions: 1 findings, 1 suppressed by lf-needle-audit.exceptions`,
-and the ratchet leg `test_an_exception_that_stops_biting_is_itself_a_refusal`, whose own failure
-message reads `exception list is empty; drop the file and the leg that reads it`. A zero-exception
-tree makes all three wrong at once, so this unit edited another line's instrument - booked here
-because the standing rule is that an instrument may be called or appended to, not rewritten. The
-edit is 7 hunks, +23 -10 lines: the intro now names the repair, the score leg is
-`test_the_tree_carries_none_of_the_three_claims` and runs the tool with no `--except` in front of
-it, and the ratchet keeps its guard for any list that returns while asserting the empty state
-today. Counted on `def test_` boundaries the file has 13 legs before and after, 11 of them
-byte-identical, one renamed and one changed; 21 top-level defs before and after. The reports file
-is 2 hunks, +9 -2 lines, both inside `_help_line` at:878 and:880: its 28 legs carry the same names
-and 27 byte-identical bodies, the 28th differing only because the helper it is scored against sits
-between it and the next def.
-
-**What moved.** Five paths, and this row in the register.
-`tests/test_project_website_reports_v26.py` +9 -2 over 2 hunks, both inside `_help_line`;
-`tests/test_line_regime_needles_v26.py` +23 -10 over 7 hunks;
-`docs/qa/tools/v26-help-parity-audit/README.md` 1 line for 1;
-`docs/qa/tools/v26-help-parity-audit/lf-needle-audit.exceptions` deleted - blob `9bc27b2ee3`, 2,041
-bytes, 25 lines, sha256 `4afa26c970`, one entry naming the reports file; and this pack under
-`docs/workspace/evidence/line3-pubs-001f-lf-regime-2026-12-29/`. `lf-needle-audit.py` is not in the
-diff, and no `src/` file, workflow or §2.1 cell is.
-
-**Verdicts that did not move, measured four ways.** The two suites that could notice -
-`tests/test_project_website_reports_v26.py` and `tests/test_line_regime_needles_v26.py` - were run
-four times, on the cut and on the repaired tree, each with `pages.txt` as this host checks it out
-and as the blob holds it (pack block L5, invoked the way CI invokes it: `py -3 -u -m pytest -q`
-from the root). Cut on the CRLF read: `40 passed in 170.99s`, rc=0. Cut on the LF read:
-`40 passed in 216.68s`, rc=0. Repaired on the CRLF read: `40 passed in 320.38s`, rc=0. Repaired on
-the LF read: `40 passed in 378.81s`, rc=0. The two materialised states are the ones the claims are
-about: 2,947,363 bytes / 43,089 CRLF / 0 bare LF / sha256 5cd68317b6 for the checkout, 2,904,274
-bytes / 0 CRLF / 43,089 bare LF / sha256 6977137f4b for the blob, and `pages.txt` was restored
-byte-identical to the host copy after each excursion. Same 40 legs, same verdict, before and after:
-the repair buys an invariant, not a fix to a red.
-
-**Gates on the tree this repair leaves.** `lf-needle-audit.py --check` with no `--except` in front
-of it prints `audited 1056 files, 0 findings` and `3 claims, 0 refusing`, and `--control` prints
-`control 3 plants, 0 not biting` with all three claims named as biting.
-`register-decision-numbers.mjs --check --base=317b54142` prints
-`73 row headings, 73 distinct, max D-744`,
-`0 duplicated, 0 malformed, 155 lead-in paragraphs, 0 glued`, and
-`72/73 headings separated, 1 flush (1 sheltered, 0 stale)` - the sheltered one is D-613 at 675,
-named in that tool's own exceptions file and untouched here - closing with `7 claims, 0 refusing`
-and `base 317b54142…: 72 headings, 0 lost here`, and its `--control` prints
-`control 7 plants, 0 not biting; the unmutated copy refuses 0 ways`. The two tracked legs that
-could notice, `tests/test_register_decision_numbers.py` and
-`tests/test_line_regime_needles_v26.py`, run together as `23 passed in 278.18s`, rc=0.
-`build-key-matrix.mjs --check` prints `CHECK RESULT GREEN written=0 compared=3 eol_only=3`, and
-`line5-closure-census.mjs` still prints `keyboard=136` over 91/21/24, `context=193`, `search=52`,
-`toolbar=139`, `register=141 rows, line-5 verified=51 partial=1`. The repaired helper reads
-`bare-LF split without a preceding normalisation in this file: 0`. The row number is free on every
-open register line - #2897 tops out at D-742, #2882 carries main's D-743 beside its own D-742,
-#2894 does not touch the file - and a three-way merge of this row against #2897 conflicts once, at
-the seam where both insert above the same divider, which is whichever-lands-second's to re-seat
-(pack block L6).
-
-**Legs named as broken, kept in the log instead of deleted.** Two attempts at the pytest matrix
-died at collection with `ModuleNotFoundError: No module named 'tests'` - `py -3 -I` implies `-E`,
-which ignores `PYTHONPATH`, so the `tests` package was unreachable; the fix was to invoke the legs
-the way CI does: `python -m pytest -q` from the repository root, which resolves `src` through the
-`pythonpath = ["src"]` entry in `pyproject.toml`. The first attempt at the hazard probe imported
-the test module outside pytest and pulled `construction_pm` from this host's editable install at
-`D:\CUBI\Documents\GitHub\cubi-served-main` rather than from this worktree, failing with
-`ImportError: cannot import name '_ComposedWebsiteReports' from …production_composition`; the CR
-claim needs no application code, so it is measured on the bytes. Block L4 also printed a line whose
-label overstated its own expression -
-`pieces where the repaired reader differs from a Linux LF read: 43089` scores the cut pieces
-against the repaired ones - so L4b re-measures the claim between hosts and the figure booked above
-is L4b's. No figure from a mislabelled reading is carried.
-
-**What does not move.** No product code, no `src/` file, no workflow, no §2.1 matrix cell, and
-nothing the reports legs assert: the repair is inside the reader they all call, and their names and
-bodies are untouched. The fence's three claims, its plant set, its detector legs and its
-dual-regime leg are byte-identical; `lf-needle-audit.py` itself is not in this unit's diff at all.
-D-738 and D-741 still print `before exceptions: 1 findings, 1 suppressed` for the trees they
-measured, and this row leaves those rows as written - the numbers were true of their own base,
-which is the point of naming the base. Outside this register, four paths still name
-`lf-needle-audit.exceptions`: the README row this unit rewrote, the fence test's rewritten intro,
-and the logs of two earlier packs (`gates-key-carry.log`, `gates-rebase8.log`). They are history
-and they stay.
-
-**What this row does not claim.** That the CR ever changed a verdict: HS-032 measured 31 call sites
-taking the piece whole and matched every joined-range needle on both regimes, and this unit's
-four-way run agrees. What changed is that the verdict no longer *can* move, which is the only claim
-the fence makes. It also does not claim the exception file was wrong to exist: it was the honest
-way for a fence to hold a hazard it did not own, and the unit that owned it took it out.
-
-**Rule 4.** Booked once, here. Its own landing is not booked separately.
 
 ---
 

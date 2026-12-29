@@ -34,10 +34,18 @@ name and is gone; the ratchet leg stays so that any future entry has to earn its
 The dual-regime leg is the fence's own HS-030: the same source bytes, written with LF and with CRLF endings, must
 give the same findings, or the instrument is the very defect it reports.
 
+HS-036 closed two seams this fence carried. A flagless walk printed its finding and exited 0, so the run the usage
+line invites answered green on a hazard it had just named; it refuses now, with `--report-only` as the explicit
+opt-out and `--check` accepted and meaningless. And an `--except` entry whose file the walk covered but produced no
+finding was a carve-out that outlived its defect, visible only to the leg below - the tool states it now and refuses
+on it. That leg stopped trusting a printed count too: with a list it re-audits every named file, and with the list
+gone - which is what PUB-001f left - it scores the tree unqualified.
+
 """
 
 import importlib.util
 import pathlib
+import re
 import subprocess
 import sys
 
@@ -257,4 +265,75 @@ def test_an_exception_that_stops_biting_is_itself_a_refusal():
         assert (REPO / rel).is_file(), "exception names a file that is not in the tree: %s" % rel
         hits = load_tool().audit_file(str(REPO / rel))
         assert hits, "%s no longer carries a finding, so its exception must go" % rel
+
+
+def test_a_flagless_walk_refuses_on_a_finding(tmp_path):
+    """HS-036's seam, planted rather than asserted from the diff.
+
+    The usage line invites a bare run, and a bare run of the fence as shipped by HS-032 printed its finding and
+    exited 0: the verdict depended on an argument, which is the same defect the fence exists to refuse.
+    """
+    audit_src(tmp_path, HS030_PREFIX)
+    proc = run_tool("--repo=%s" % str(tmp_path), "--file=fixture_under_test.py")
+    assert proc.returncode == 1, proc.stdout + proc.stderr
+    assert "refusing: 1 instrument(s) can answer differently on a different host" in proc.stdout, proc.stdout
+    assert proc.stdout.rstrip().endswith("3 claims, 1 refusing"), proc.stdout
+
+
+def test_report_only_is_the_explicit_opt_out_and_says_so(tmp_path):
+    """The audit use stays available - a walk that is not a gate - but only when asked for, on its own line."""
+    audit_src(tmp_path, HS030_PREFIX)
+    proc = run_tool("--repo=%s" % str(tmp_path), "--file=fixture_under_test.py", "--report-only")
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert "fixture_under_test.py:9 lf-needle-on-raw-read" in proc.stdout, proc.stdout
+    assert proc.stdout.rstrip().endswith("3 claims, 0 refusing (report-only)"), proc.stdout
+
+
+def test_check_is_still_accepted_and_changes_nothing(tmp_path):
+    """CI's leg spells the gate `--check`; keeping that spelling alive is what stops the repair being a rename."""
+    audit_src(tmp_path, HS030_PREFIX)
+    bare = run_tool("--repo=%s" % str(tmp_path), "--file=fixture_under_test.py")
+    flagged = run_tool("--repo=%s" % str(tmp_path), "--file=fixture_under_test.py", "--check")
+    assert (bare.returncode, flagged.returncode) == (1, 1), (bare.returncode, flagged.returncode)
+    assert bare.stdout == flagged.stdout, (bare.stdout, flagged.stdout)
+
+
+def test_a_listed_exception_that_shelters_nothing_refuses_the_walk(tmp_path):
+    """The ratchet that lived only in one leg now lives in the tool, so it bites wherever the fence runs."""
+    (tmp_path / "clean.py").write_text('src = (R / "a.ts").read_text(encoding="utf-8")\n',
+                                       encoding="utf-8", newline="\n")
+    exc = tmp_path / "stale.exceptions"
+    exc.write_text("clean.py\n", encoding="utf-8", newline="\n")
+    proc = run_tool("--repo=%s" % str(tmp_path), "--file=clean.py", "--except=%s" % str(exc))
+    assert proc.returncode == 1, proc.stdout + proc.stderr
+    assert "listed exceptions sheltering nothing: clean.py" in proc.stdout, proc.stdout
+    assert "refusing: 1 listed exception(s) the walk covered and sheltered nothing" in proc.stdout, proc.stdout
+    assert "can answer differently" not in proc.stdout, proc.stdout
+    assert proc.stdout.rstrip().endswith("3 claims, 1 refusing"), proc.stdout
+
+
+def test_an_exception_outside_the_walked_set_is_not_read_as_stale(tmp_path):
+    """Naming a file this walk does not cover is a narrower question than naming one it covered and cleared."""
+    (tmp_path / "clean.py").write_text('src = (R / "a.ts").read_text(encoding="utf-8")\n',
+                                       encoding="utf-8", newline="\n")
+    exc = tmp_path / "elsewhere.exceptions"
+    exc.write_text("not_in_this_walk.py\n", encoding="utf-8", newline="\n")
+    proc = run_tool("--repo=%s" % str(tmp_path), "--file=clean.py", "--except=%s" % str(exc))
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert "listed exceptions sheltering nothing: none" in proc.stdout, proc.stdout
+
+
+def test_the_two_refusal_reasons_are_counted_separately(tmp_path):
+    """A surviving finding and an exception that shelters nothing in one walk add up rather than mask each other."""
+    (tmp_path / "clean.py").write_text('src = (R / "a.ts").read_text(encoding="utf-8")\n',
+                                       encoding="utf-8", newline="\n")
+    exc = tmp_path / "both.exceptions"
+    exc.write_text("clean.py\n", encoding="utf-8", newline="\n")
+    audit_src(tmp_path, HS030_PREFIX)
+    proc = run_tool("--repo=%s" % str(tmp_path), "--file=clean.py", "--file=fixture_under_test.py",
+                    "--except=%s" % str(exc))
+    assert proc.returncode == 1, proc.stdout + proc.stderr
+    assert "refusing: 1 instrument(s)" in proc.stdout and "sheltered nothing" in proc.stdout, proc.stdout
+    assert proc.stdout.rstrip().endswith("3 claims, 2 refusing"), proc.stdout
+
 
