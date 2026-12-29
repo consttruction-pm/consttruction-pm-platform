@@ -12794,6 +12794,21 @@ async function main() {
       }
       return /\/ai\/assistant\/turn$/.test(path) && /AI_ASSISTANT_NOT_CONFIGURED/.test(item.body ?? "");
     };
+    // Mission 63841: the assistant screen reads /ai/provider/status on load. When the
+    // deployment composes no provider service the route's contract answer is exactly 503
+    // AI_PROVIDERS_NOT_CONFIGURED (retryable), and the card renders it as the disabled
+    // channel note — proven by tests/test_ai_providers_http.py. That is the honest state,
+    // not an unexpected server fault; any other 5xx on this route still fails the run.
+    const allowedProviderStatus503 = (item) => {
+      if (item.status !== 503) return false;
+      let path = "";
+      try {
+        path = new URL(item.url).pathname;
+      } catch {
+        return false;
+      }
+      return /\/ai\/provider\/status$/.test(path) && /AI_PROVIDERS_NOT_CONFIGURED/.test(item.body ?? "");
+    };
     // Enterprise portfolio portlets answer 503 with a named code while the
     // Engineering source is not connected. That is the product's honest state,
     // and the dashboard renders it; it is not an unexpected server fault.
@@ -12831,6 +12846,7 @@ async function main() {
     };
     const allowed = (item) =>
       allowedAssistant503(item) ||
+      allowedProviderStatus503(item) ||
       allowedEngineeringSource503(item) ||
       allowedAdministrationNotMounted503(item);
     const unexpectedFailures = API_FAILURES.filter((item) => !allowed(item));
