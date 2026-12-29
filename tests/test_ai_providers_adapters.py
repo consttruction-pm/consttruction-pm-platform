@@ -444,6 +444,34 @@ def test_stream_deltas_are_per_chunk_and_never_replay_stale_text():
     assert final.tool_calls[0].name == "activity-read"
 
 
+def test_completion_tool_calls_without_ids_get_synthesised_stable_ids():
+    # §3 item 6: some providers omit the call id. The gateway still needs a
+    # unique handle to pair the tool result message, so ids are synthesised in
+    # order and the real name/arguments survive untouched.
+    payload = completion_payload(extra_message={"tool_calls": [
+        {"function": {"name": "activity-read", "arguments": '{"activity_id":"a-1"}'}},
+        {"function": {"name": "activity-read", "arguments": '{"activity_id":"a-2"}'}},
+    ]}, finish="tool_calls")
+    transport = RecordingTransport(payload=payload)
+    adapter = minimax_adapter(transport)
+    outcome = adapter.complete(ChatRequest(messages=(ChatMessage(role="user", content="go"),)), "MiniMax-M4")
+    assert [c.call_id for c in outcome.tool_calls] == ["call_0", "call_1"]
+    assert [c.arguments for c in outcome.tool_calls] == ['{"activity_id":"a-1"}', '{"activity_id":"a-2"}']
+
+
+def test_stream_tool_call_without_id_gets_index_based_id():
+    chunks = [
+        json.dumps({"choices": [{"delta": {"tool_calls": [
+            {"index": 2, "function": {"name": "activity-read", "arguments": "{}"}}]}}]}),
+        "[DONE]",
+    ]
+    transport = RecordingTransport(stream_chunks=chunks)
+    adapter = minimax_adapter(transport)
+    events = list(adapter.stream(ChatRequest(messages=(ChatMessage(role="user", content="go"),)), "MiniMax-M4"))
+    final = events[-1].outcome
+    assert final.tool_calls[0].call_id == "call_2"
+
+
 def test_stream_malformed_chunk_raises_invalid_response():
     transport = RecordingTransport(stream_chunks=["not-json"])
     adapter = minimax_adapter(transport)
