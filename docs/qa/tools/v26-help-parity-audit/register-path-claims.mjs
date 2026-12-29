@@ -240,7 +240,16 @@ function main() {
     const b = d.body.split(NL);
     let firstDiff = -1;
     for (let i = 0; i < Math.max(a.length, b.length); i++) if (a[i] !== b[i]) { firstDiff = i; break; }
-    say(`PATHCHECK STALE ${TABLE}: line ${firstDiff + 1} differs - committed "${(a[firstDiff] || "").slice(0, 80)}" derived "${(b[firstDiff] || "").slice(0, 80)}"`);
+    // A row here is wider than any useful one-line quote, so the message names the FIELD that moved and quotes each
+    // side of it. Capping the whole row hid the first real hit: a cite whose file shifted under a merge differs only
+    // in the published line text, the tenth column, and both 80-character prefixes printed identical.
+    const head = (a[0] || b[0] || "").split("\t");
+    const fa = (a[firstDiff] || "").split("\t");
+    const fb = (b[firstDiff] || "").split("\t");
+    let field = -1;
+    for (let i = 0; i < Math.max(fa.length, fb.length); i++) if (fa[i] !== fb[i]) { field = i; break; }
+    const name = head[field] || `column ${field + 1}`;
+    say(`PATHCHECK STALE ${TABLE}: line ${firstDiff + 1} differs in "${name}" (fields ${fa.length} vs ${fb.length}, table ${a.length} lines vs ${b.length}) - committed "${(fa[field] || "").slice(0, 140)}" derived "${(fb[field] || "").slice(0, 140)}"`);
     say("PATHCHECK STALE: re-run with --emit and commit the table");
     return 1;
   }

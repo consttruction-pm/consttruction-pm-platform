@@ -444,6 +444,19 @@ artifact.
   does print one the leg is not red for the wrong reason. And the tool cannot judge whether a cite supports the
   sentence next to it; it judges only whether a reader can get there. Every repair here was confirmed by reading the
   cited line.
+* The published line text is what caught the first merge. Carrying main's `04e2cc63f` (#2904) shifted
+  `apps/web/e2e/preview-e2e.mjs` by two lines and `--check` came back `PATHCHECK STALE` - not a refusal, because
+  `:5358` still holds text, but not the text the register had quoted. Reading the sentence found the worse defect
+  underneath, the class no resolver can see: the "dispatched without scrolling" leg is `press()`'s `realClick` at
+  `apps/web/e2e/global-change-v26.mjs:496`, and the row had named a different harness that never carried that code.
+  Repaired in the source cell (`toolbar-verdicts.tsv` row 124, which now also names `clickVisible` at `:508-512` and
+  the two report-toolbar presses at `:2133` and `:2205`), then re-emitted through `help-toolbar-parity.tsv`,
+  `register-path-claims.tsv` and the coverage artefacts. The counts did not move - 396 cites, 305/48/43 - which is the
+  point: a repair invisible to a count is only pinned by the text, so the pytest leg asserts the repaired cite
+  publishes and the exact mis-pointed one stays gone. The `STALE` message was fixed in the same pass: it quoted the
+  row's first 80 characters, and every column inside that cap was equal, so a difference in the tenth field printed
+  two identical strings. It now names the field and quotes each side of it (mutation-proved on `kind` and `detail`,
+  rc 1 then 0).
 
 ## Known instrument limits (recorded, not hidden)
 

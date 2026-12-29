@@ -337,7 +337,7 @@ toolbar	Standard Toolbar	116	5	apps/web/src/main.ts:3125	full-path	apps/web/src/
 toolbar	Standard Toolbar	115	5	apps/web/src/workspace-desktop-shell.ts:2106	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	// :23560-23561 predicts for an installation without the component (see
 toolbar	Tools Toolbar	125	5	apply_actuals_routes.py:327-350	basename-unique	src/construction_pm/http/apply_actuals_routes.py	server	1	route = route_privilege(verb, path, body, project_id=auth.project_id)
 toolbar	Tools Toolbar	125	5	apply-actuals-api.ts:39	basename-unique	apps/web/src/apply-actuals-api.ts	web	1	export type ApplyActualsRecalculateMode = "by_duration_type" | "always";
-toolbar	Tools Toolbar	124	5	apps/web/e2e/preview-e2e.mjs:5358	full-path	apps/web/e2e/preview-e2e.mjs	web	1	&& after.register_note.includes(String(after.cards.length)),
+toolbar	Tools Toolbar	124	5	apps/web/e2e/global-change-v26.mjs:496	full-path	apps/web/e2e/global-change-v26.mjs	web	1	await page.realClick(`${DIALOG} ${target}`);
 toolbar	Tools Toolbar	135	5	apps/web/src/enterprise/pages/reports.ts:196-214	full-path	apps/web/src/enterprise/pages/reports.ts	web	1	}
 toolbar	Tools Toolbar	131	5	apps/web/src/main.ts:4101	full-path	apps/web/src/main.ts	web	1	activityOperationMessage(
 toolbar	Tools Toolbar	130	5	apps/web/src/main.ts:4368	full-path	apps/web/src/main.ts	web	1	case "calendar.create":

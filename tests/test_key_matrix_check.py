@@ -1551,6 +1551,15 @@ def test_the_path_claims_table_matches_the_committed_register() -> None:
     js = cell[("toolbar", "Tools Toolbar", "src/construction_pm/http/job_services_routes.py:553")]
     assert js[5] == "full-path" and "_parse_scope" in js[9], js
     assert not [r for r in rows if r[4].endswith("job_services_routes.py:175")], "the blank-line cite is back"
+    # A cite can stay resolvable and still name the wrong file. The toolbar register's row 124 said
+    # ``preview-e2e.mjs:5358`` dispatched a press without scrolling; the dispatch is ``press()``'s ``realClick`` in the
+    # global-change harness, and main's #2904 moving that other file is what made the difference visible. The repaired
+    # cite has to publish and the mis-pointed one has to stay gone - the exact form, so a correct cite of that same
+    # harness remains legal.
+    gc = cell[("toolbar", "Tools Toolbar", "apps/web/e2e/global-change-v26.mjs:496")]
+    assert gc[5] == "full-path" and "realClick" in gc[9], gc
+    assert not [r for r in rows if r[4] == "apps/web/e2e/preview-e2e.mjs:5358"], \
+        "the row 124 cite that named the wrong harness is published again"
 
 
 def test_the_path_guard_refuses_a_file_the_reader_cannot_open() -> None:
