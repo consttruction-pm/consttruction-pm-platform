@@ -5012,6 +5012,156 @@ date its note states, and was not invented; the text of every cell stays as line
 
 **Rule 4.** Booked once, here. Its own landing is not booked separately.
 
+### D-744 — PUB-001f: the reports witness's Help reader normalises its own read, and the
+line-regime fence is left with no exception to name
+
+**Why this row exists.** HS-032 (#2880, D-738) shipped `lf-needle-audit.py`, an AST fence that
+refuses an instrument whose verdict moves with the checkout's line endings, and the first pass
+found exactly one genuine hazard in a file it did not own:
+`tests/test_project_website_reports_v26.py:880`, where `_help_line()` returned
+`HELP_PATH.read_bytes().decode("utf-8", errors="replace").split("\n")[number - 1]`. `core.autocrlf`
+is true at system scope on this host and the repo carries no `.gitattributes`, so the Help file
+that helper reads is 2,904,274 LF bytes in git and 2,947,363 bytes / 43,089 CRLF records / 0 bare
+LF in this working copy: every piece the reader handed back kept a trailing CR here and none on the
+runners. HS-032 recorded the finding in `lf-needle-audit.exceptions` instead of rewriting another
+unit's file, measured that its verdict did not move that day, and named a one-line repair. This row
+is the repair, taken by the line that owns the file, and it takes a different one.
+
+**The repair, and why this shape.** `tests/test_project_website_reports_v26.py:887` now normalises
+before it splits: the same read, then `.replace("\r\n", "\n")`, then `.split("\n")`, with the
+docstring saying why. Two shapes clear the fence - the regime probe
+`raw.split("\r\n" if "\r\n" in raw else "\n")` that `tests/test_matrix_row_shape.py:97` and
+`tests/test_register_decision_numbers.py:59` both use, and the `replace("\r\n", "\n")`
+normalisation its own `is_norm_call` recognises. The probe asks the host which separator to use;
+the normalisation removes the question. The second was chosen because this helper's promise is grep
+fidelity - its docstring says "the file split on LF only" - and under the probe the split key
+differs per host while the sentence still claims LF. Measured on the file:
+`--all --file=tests/test_project_website_reports_v26.py` printed `audited 1 files, 1 findings`
+naming `bare-lf-split-on-raw-read` at `:880` on the cut and `audited 1 files, 0 findings` on the
+repaired tree.
+
+**The repair the exception list named would not have cleared the fence.**
+`lf-needle-audit.exceptions` offered `.rstrip("\r")` on the returned piece. Put through
+`audit_file()` as a temp module, that shape still returns `[('bare-lf-split-on-raw-read', 6)]` and
+the command line agrees with it - `rc=1`, `1 findings` - because the claim is about the split, not
+about what happens to one caller's return value. Of the four shapes scored (pack block L2b) the
+cut's bare split and the `rstrip` variant are refused; the normalised split and the regime probe
+both score `[]` with `rc=0`, and `--control` on the repaired tree still prints
+`control 3 plants, 0 not biting` naming all three claims as biting. So the fence kept its teeth by
+losing its only exception, and the repair had to be the shape the fence recognises.
+
+**Between hosts, measured on the pieces.** The blob text and the checkout text were split three
+ways (pack block L4b): 43,090 pieces on every path. The cut's reader, run on this host, differs
+from an LF read on 43,089 of them and every difference is exactly one trailing CR; the repaired
+reader differs on 0. Sampled byte for byte at the lines the reports legs cite - 22872, 22841, 34716
+- the repaired piece and the runner piece are identical, where the cut's piece carried `\r`.
+Numbering, which is the whole point of the helper, does not move: the first line naming
+`Project Website` is 942 and 12 lines name it, on the cut read, the repaired read and the runner
+read alike.
+
+**What Help says (rule 3: named silence, then the inference).** Silent, and it is the right file to
+ask: the reader reads `docs/reference/help/engineering-v26/pages.txt`, and over its 43,089 CRLF
+records (2,947,363 bytes, sha256 5cd68317b6 in this checkout; blob 2,904,274 bytes, LF)
+`carriage return`, `line ending`, `end-of-line`, `CRLF`, `autocrlf`, `.gitattributes`, `newline=`,
+`read_bytes`, `grep -n`, `line regime`, `working copy` and `checkout` all score 0 hits. `Windows`
+appears on 5 lines - 1306, 1633, 1673, 16865, 39060 - and four of them mean the product's own
+windows and dialog boxes. The blob is clean UTF-8: 9,679 non-ascii bytes, 0 replacement characters,
+so the helper's `errors="replace"` is inert here and the CR was the only thing this reader answered
+differently by host. Help governs what a screen says; the tree governs how a test reads it, and a
+leg that cites Help has to be citing the same text on every host.
+
+**The fence's own test, re-pinned rather than left to rot.**
+`tests/test_line_regime_needles_v26.py` hard-coded the exception in three places: the intro
+sentence at:28, the leg `test_the_tree_carries_none_of_the_three_claims_outside_named_exceptions`
+asserting the literal `before exceptions: 1 findings, 1 suppressed by lf-needle-audit.exceptions`,
+and the ratchet leg `test_an_exception_that_stops_biting_is_itself_a_refusal`, whose own failure
+message reads `exception list is empty; drop the file and the leg that reads it`. A zero-exception
+tree makes all three wrong at once, so this unit edited another line's instrument - booked here
+because the standing rule is that an instrument may be called or appended to, not rewritten. The
+edit is 7 hunks, +23 -10 lines: the intro now names the repair, the score leg is
+`test_the_tree_carries_none_of_the_three_claims` and runs the tool with no `--except` in front of
+it, and the ratchet keeps its guard for any list that returns while asserting the empty state
+today. Counted on `def test_` boundaries the file has 13 legs before and after, 11 of them
+byte-identical, one renamed and one changed; 21 top-level defs before and after. The reports file
+is 2 hunks, +9 -2 lines, both inside `_help_line` at:878 and:880: its 28 legs carry the same names
+and 27 byte-identical bodies, the 28th differing only because the helper it is scored against sits
+between it and the next def.
+
+**What moved.** Five paths, and this row in the register.
+`tests/test_project_website_reports_v26.py` +9 -2 over 2 hunks, both inside `_help_line`;
+`tests/test_line_regime_needles_v26.py` +23 -10 over 7 hunks;
+`docs/qa/tools/v26-help-parity-audit/README.md` 1 line for 1;
+`docs/qa/tools/v26-help-parity-audit/lf-needle-audit.exceptions` deleted - blob `9bc27b2ee3`, 2,041
+bytes, 25 lines, sha256 `4afa26c970`, one entry naming the reports file; and this pack under
+`docs/workspace/evidence/line3-pubs-001f-lf-regime-2026-12-29/`. `lf-needle-audit.py` is not in the
+diff, and no `src/` file, workflow or §2.1 cell is.
+
+**Verdicts that did not move, measured four ways.** The two suites that could notice -
+`tests/test_project_website_reports_v26.py` and `tests/test_line_regime_needles_v26.py` - were run
+four times, on the cut and on the repaired tree, each with `pages.txt` as this host checks it out
+and as the blob holds it (pack block L5, invoked the way CI invokes it: `py -3 -u -m pytest -q`
+from the root). Cut on the CRLF read: `40 passed in 170.99s`, rc=0. Cut on the LF read:
+`40 passed in 216.68s`, rc=0. Repaired on the CRLF read: `40 passed in 320.38s`, rc=0. Repaired on
+the LF read: `40 passed in 378.81s`, rc=0. The two materialised states are the ones the claims are
+about: 2,947,363 bytes / 43,089 CRLF / 0 bare LF / sha256 5cd68317b6 for the checkout, 2,904,274
+bytes / 0 CRLF / 43,089 bare LF / sha256 6977137f4b for the blob, and `pages.txt` was restored
+byte-identical to the host copy after each excursion. Same 40 legs, same verdict, before and after:
+the repair buys an invariant, not a fix to a red.
+
+**Gates on the tree this repair leaves.** `lf-needle-audit.py --check` with no `--except` in front
+of it prints `audited 1056 files, 0 findings` and `3 claims, 0 refusing`, and `--control` prints
+`control 3 plants, 0 not biting` with all three claims named as biting.
+`register-decision-numbers.mjs --check --base=317b54142` prints
+`73 row headings, 73 distinct, max D-744`,
+`0 duplicated, 0 malformed, 155 lead-in paragraphs, 0 glued`, and
+`72/73 headings separated, 1 flush (1 sheltered, 0 stale)` - the sheltered one is D-613 at 675,
+named in that tool's own exceptions file and untouched here - closing with `7 claims, 0 refusing`
+and `base 317b54142…: 72 headings, 0 lost here`, and its `--control` prints
+`control 7 plants, 0 not biting; the unmutated copy refuses 0 ways`. The two tracked legs that
+could notice, `tests/test_register_decision_numbers.py` and
+`tests/test_line_regime_needles_v26.py`, run together as `23 passed in 278.18s`, rc=0.
+`build-key-matrix.mjs --check` prints `CHECK RESULT GREEN written=0 compared=3 eol_only=3`, and
+`line5-closure-census.mjs` still prints `keyboard=136` over 91/21/24, `context=193`, `search=52`,
+`toolbar=139`, `register=141 rows, line-5 verified=51 partial=1`. The repaired helper reads
+`bare-LF split without a preceding normalisation in this file: 0`. The row number is free on every
+open register line - #2897 tops out at D-742, #2882 carries main's D-743 beside its own D-742,
+#2894 does not touch the file - and a three-way merge of this row against #2897 conflicts once, at
+the seam where both insert above the same divider, which is whichever-lands-second's to re-seat
+(pack block L6).
+
+**Legs named as broken, kept in the log instead of deleted.** Two attempts at the pytest matrix
+died at collection with `ModuleNotFoundError: No module named 'tests'` - `py -3 -I` implies `-E`,
+which ignores `PYTHONPATH`, so the `tests` package was unreachable; the fix was to invoke the legs
+the way CI does: `python -m pytest -q` from the repository root, which resolves `src` through the
+`pythonpath = ["src"]` entry in `pyproject.toml`. The first attempt at the hazard probe imported
+the test module outside pytest and pulled `construction_pm` from this host's editable install at
+`D:\CUBI\Documents\GitHub\cubi-served-main` rather than from this worktree, failing with
+`ImportError: cannot import name '_ComposedWebsiteReports' from …production_composition`; the CR
+claim needs no application code, so it is measured on the bytes. Block L4 also printed a line whose
+label overstated its own expression -
+`pieces where the repaired reader differs from a Linux LF read: 43089` scores the cut pieces
+against the repaired ones - so L4b re-measures the claim between hosts and the figure booked above
+is L4b's. No figure from a mislabelled reading is carried.
+
+**What does not move.** No product code, no `src/` file, no workflow, no §2.1 matrix cell, and
+nothing the reports legs assert: the repair is inside the reader they all call, and their names and
+bodies are untouched. The fence's three claims, its plant set, its detector legs and its
+dual-regime leg are byte-identical; `lf-needle-audit.py` itself is not in this unit's diff at all.
+D-738 and D-741 still print `before exceptions: 1 findings, 1 suppressed` for the trees they
+measured, and this row leaves those rows as written - the numbers were true of their own base,
+which is the point of naming the base. Outside this register, four paths still name
+`lf-needle-audit.exceptions`: the README row this unit rewrote, the fence test's rewritten intro,
+and the logs of two earlier packs (`gates-key-carry.log`, `gates-rebase8.log`). They are history
+and they stay.
+
+**What this row does not claim.** That the CR ever changed a verdict: HS-032 measured 31 call sites
+taking the piece whole and matched every joined-range needle on both regimes, and this unit's
+four-way run agrees. What changed is that the verdict no longer *can* move, which is the only claim
+the fence makes. It also does not claim the exception file was wrong to exist: it was the honest
+way for a fence to hold a hazard it did not own, and the unit that owned it took it out.
+
+**Rule 4.** Booked once, here. Its own landing is not booked separately.
+
 ---
 
 ## Rules this register keeps for every future unit
