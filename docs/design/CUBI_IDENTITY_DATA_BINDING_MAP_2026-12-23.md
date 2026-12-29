@@ -1043,6 +1043,62 @@ deployable contract whose *last* mile is a flag and a provider, not a missing HT
     place uniquely. One cite lands nowhere: item 21 ends a range on line 3050 of `source.js`, blank there as blank at
     `:2749` before the carry, and stays a registered limitation rather than a nudge onto a neighbouring line.
 
+24. **A fixture coincidence in the Reports rollup test is closed, so the assertion names one derivation.**
+    `identity-source.test.mjs:230` built the `/p6/wbs` answer whose root node was named `"Northwind Rail"`, while
+    `data.js:11` and `:269` name the sample project "Northwind Rail Extension — Phase 2" — a title
+    `source.js:19` imports into the very module this test drives. The expectation there, at
+    `identity-source.test.mjs:812`, was correct but not exclusive: it held because the join reads the master
+    node, and it would have kept holding if a later join labelled rollups from the project the register
+    describes, since that label starts with the same words.
+    The product is not at fault and was not touched — `source.js:1273` takes the label off
+    `index.get(row.wbs_id)`, the master read's own map — so this unit moves the fixture: the served root is now
+    `"Corridor master package"`, a string `git grep` finds on no line anywhere at `94b776b56` nor at `04e2cc63f`;
+    The test follows it at `identity-source.test.mjs:812`, and `:814` names the title the rollup must not wear.
+    Five readings, all re-measured on the rebased tree by `D:/Temp/u25/witness-2905.py`, one node process at a time,
+    each leg asking for a free host before it starts. Baseline `rb-base.log`: **96 tests / 96 pass / 0 fail** on
+    main's own file (3762 lines, working sha256 `865139745230a851…`). Plant, the fixture line only, `rb-plant.log`:
+    **96 / 95 / 1** — the one case is *rollup rows are named by the WBS master, and unnamed ones stay identifiers*,
+    with `actual: 'Corridor master package'`, `expected: 'Northwind Rail'`, `operator: 'strictEqual'`, which is the
+    premise measured rather than argued. Fix `rb-fix.log`: **96 / 96 / 0**. The suite is fourteen cases larger than
+    the 82 this unit first counted because `04e2cc63f` brought #2904's tests with it, not because this unit added any;
+    the four figures above move together and the ratio does not. The control runs the other way
+    (`rb-c1-derivation.log`): rewriting `source.js:1273` to `SAMPLE_PROJECT.name.en` — the derivation the new
+    negative refuses — turns that same case red at **96 / 95 / 1**, and the restore gives the file back byte for
+    byte (sha256 `2cf2a6c5c836960e…`, equal to the stamp taken before the control) with **96 / 96 / 0** again at
+    `rb-c1-restored.log`. A negative assertion can be vacuous, so `control-title.mjs` imports the live `data.js` and
+    compares its title to the string the test carries: **CONTROL_TITLE_OK**, a hand-built project-title label trips
+    both assertions and the master-read label passes both. Gates at this head, every figure copied from the log's
+    own summary line: routing **44 passed in 30.78s** (`rb-g1-routing.log` — 41 became 44 when #2904 landed, so the
+    sentence that explained 41 as main's count against a branch still open is removed, not re-numbered),
+    `identity-source.test.mjs` **96 tests / 96 pass / 0 fail in 8.49s** (`rb-g2-identity-source.log`),
+    `e2e/witness-boot.test.mjs` **12 tests / 12 pass / 0 fail in 23.41s** (`rb-g3-witness-boot.log`), `node --check`
+    clean on both modules, `git diff --check` clean, and one code file in the diff — `identity-source.test.mjs` +5 /
+    −2, 3762 lines to 3765, the fixture string this unit introduces standing on 2 lines of HEAD's blob and on none
+    of main's, while `Northwind Rail` drops from 5 lines to 4. Two instrument faults are recorded rather than
+    hidden. The plant script first replaced the whole matched *line* instead of the span inside it, truncated the
+    object literal, and died at module load at `tests 1 / fail 1` (`plant-2-identity-source.log`): a harness fault,
+    not a measurement, so the file went back to the baseline sha and the sha was read to prove it, and every write
+    since runs `node --check` and restores the bytes if it fails — which is what the rebased plant leg above did.
+    The fix stage then seeded three lone LF into a CRLF file (`CRLF kept 3317 of 3320`, the cut tree's file),
+    normalised by `D:/Temp/u25/eol.py`; on this tree the object stores the file LF throughout (3765 newlines, 0 CRLF
+    in the blob, sha `291a348837fc731c…`) and after the whole re-measurement `git status` came back clean apart from
+    this document. PR #2904 landed as `04e2cc63f` after the first readings were taken at `94b776b56`, the tree this
+    unit was cut from, so the rebase this item forecast has happened and the numbers moved with it: the joined-label
+    assertion that was at `identity-source.test.mjs:811 → :812`, and the derivation `source.js:1271 → :1273`, while
+    `data.js:11` and `:269`, `source.js:19` and `identity-source.test.mjs:230` held where they were. The re-point is
+    measured by anchor and not by offset (`D:/Temp/u25/repoint-2905.py`): each cite is re-derived from the text it
+    names, and the run refuses an anchor that more than one line can answer — the same standard this unit applied to
+    the fixture name, and the reason the script's first version, whose anchors matched two and three lines each, is
+    not the evidence here. One claim needed more than a re-point: `source.js:578 → :580`, because two live tabs at
+    the cut tree are three on the landed one, `wbs` having joined with unit 23, so the closing non-claim below is
+    re-worded rather than re-numbered.
+    The coordinates are walked, not trusted: `cites.py` resolves all twenty (20) against this tree and
+    `control-cites.py` plants two dead ones in a copy — one on a line `source.js` leaves blank, one past its end —
+    and refuses unless both come back flagged: **CONTROL_BIT**: 22 coordinates on the copy with 1 blank and 1 past
+    EOF, 20 clean on the document itself. What this unit does not claim: no boot, no browser, no served read —
+    the transport is scripted — and no change to which surfaces are bound, which on this tree is `resources`,
+    `activities` and `wbs` at `source.js:580`.
+
 ## 5. The data contract the screens bind to
 
 `apps/web/identity/assets/js/screens-other.js:10-16` is the seam for four of the five environments, and

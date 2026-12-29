@@ -227,7 +227,7 @@ function reportsRoutes(projectId, {
     { wbs_id: "WBS-UNLISTED", activity_count: 3, planned_value: "40000.00", earned_value: "0.00", actual_cost: "1500.00", budget_at_completion: "80000.00", currency: "USD" },
   ].slice(0, rollupCount);
   const wbsNodes = [
-    { kind: "p6_wbs_master", wbs: { wbs_id: "WBS-ROOT", code: "0", name: "Northwind Rail", status: "notstarted", percent_complete: "62.5", percent_complete_technique: "Physical", parent_kind: "project" }, ...(milestoneEntries ? { milestones: [{ milestone: { milestone_id: "MS-1", name: "Substantial completion", wbs_id: "WBS-ROOT", status: "predicted", forecast_end_date: "2027-06-30", baseline_end_date: "2027-06-25" } }] } : {}) },
+    { kind: "p6_wbs_master", wbs: { wbs_id: "WBS-ROOT", code: "0", name: "Corridor master package", status: "notstarted", percent_complete: "62.5", percent_complete_technique: "Physical", parent_kind: "project" }, ...(milestoneEntries ? { milestones: [{ milestone: { milestone_id: "MS-1", name: "Substantial completion", wbs_id: "WBS-ROOT", status: "predicted", forecast_end_date: "2027-06-30", baseline_end_date: "2027-06-25" } }] } : {}) },
     { kind: "p6_wbs_master", wbs: { wbs_id: "WBS-01", code: "1", name: "Civil works", status: "inprogress", parent_wbs_id: "WBS-ROOT" } },
   ];
   const snapshot = {
@@ -809,7 +809,10 @@ test("rollup rows are named by the WBS master, and unnamed ones stay identifiers
   await mod.loadReports();
   assert.equal(view.rollups[0].wbsId, "WBS-ROOT");
   assert.equal(view.rollups[0].code, "0", "the code comes from the master read, not from the rollup");
-  assert.equal(view.rollups[0].name, "Northwind Rail");
+  assert.equal(view.rollups[0].name, "Corridor master package",
+    "the joined label is the master read's own node name");
+  assert.notEqual(view.rollups[0].name, "Northwind Rail Extension \u2014 Phase 2",
+    "and not the sample project title, which source.js:19 imports and the old fixture name was a prefix of");
   assert.equal(view.rollups[1].code, null, "a rollup the master does not state is not given a label");
   assert.equal(view.rollupNames, 1);
   assert.equal(view.milestoneCount, 0);
