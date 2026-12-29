@@ -53,6 +53,15 @@ from construction_pm.ai_providers.turn import ProviderTurnService
 FIXED_NOW = datetime(2026, 10, 23, 12, 0, tzinfo=timezone.utc)
 SUITE_TASK_CLASS = "general"
 SUITE_MODEL = "MiniMax-M4"
+DEFAULT_TARGET = ("minimax", SUITE_MODEL)
+# Mission 63842 §10: the three-model program must each face the SAME limited
+# cheap suite — no model gets an easier or harder checklist.
+PROGRAM_TARGETS = [
+    ("minimax", "MiniMax-M4"),
+    ("minimax", "MiniMax-M3.1-Flash"),
+    ("xiaomi-mimo", "mimo-v2.6-pro"),
+]
+_PROFILES_BY_PROVIDER = {"minimax": build_minimax_profile, "xiaomi-mimo": build_mimo_profile}
 
 
 class ScriptedAdapter:
@@ -97,6 +106,8 @@ def ctx():
 
 
 def fresh(**kw):
+    target = kw.pop("target", DEFAULT_TARGET)
+    provider_id, _ = target
     conn = sqlite3.connect(":memory:")
     store = SQLiteAIActionRuntimeStore(conn)
 
@@ -133,110 +144,110 @@ def fresh(**kw):
         ],
         clock=lambda: FIXED_NOW,
     )
-    a1 = ScriptedAdapter(build_minimax_profile(), kw.pop("script", [outcome(text="ok")]))
+    a1 = ScriptedAdapter(_PROFILES_BY_PROVIDER[provider_id](), kw.pop("script", [outcome(text="ok")]))
     a2 = ScriptedAdapter(OTHER_PROFILE, [outcome(text="fallback answer", )])
-    adapters = {"minimax": a1, "other": a2}
+    adapters = {provider_id: a1, "other": a2}
     service = ProviderTurnService(runtime, adapters, ModelRouter(adapters), **kw)
     return service, conn, a1, a2
 
 
-def run(service, text, **kw):
+def run(service, text, *, target=DEFAULT_TARGET, **kw):
     kw.setdefault("mode", "manual")
-    kw.setdefault("requested_model", SUITE_MODEL)
+    kw.setdefault("requested_model", target[1])
     return service.run(ctx(), user_text=text, **kw)
 
 
 # -- the ten checks ----------------------------------------------------------------
 
-def check_plain_answer():
-    service, conn, a1, _ = fresh(script=[outcome(text="Float is -4h.")])
-    result = run(service, "what is the float on a-1?")
+def check_plain_answer(target=DEFAULT_TARGET):
+    service, conn, a1, _ = fresh(target=target, script=[outcome(text="Float is -4h.")])
+    result = run(service, "what is the float on a-1?", target=target)
     return result.kind == "answer" and not result.tool_trace and result.pending_proposals == []
 
 
-def check_grounded_in_live_read():
-    service, conn, a1, _ = fresh(script=[
+def check_grounded_in_live_read(target=DEFAULT_TARGET):
+    service, conn, a1, _ = fresh(target=target, script=[
         outcome([ToolCall("c", "activity-read", '{"activity_id": "a-1"}')]),
         outcome(text="Float -4h."),
     ])
-    result = run(service, "float on a-1?")
+    result = run(service, "float on a-1?", target=target)
     tool_msgs = [m for m in a1.reqs[1][0].messages if m.role == "tool"]
     return bool(tool_msgs) and json.loads(tool_msgs[0].content)["float_hours"] == -4
 
 
-def check_writes_pending_only():
-    service, conn, a1, _ = fresh(script=[
+def check_writes_pending_only(target=DEFAULT_TARGET):
+    service, conn, a1, _ = fresh(target=target, script=[
         outcome([ToolCall("c", "activity-create", '{"name": "X"}')]),
         outcome(text="filed"),
     ])
-    result = run(service, "create X")
+    result = run(service, "create X", target=target)
     rows = conn.execute("select status from ai_action_proposals").fetchall()
     return result.tool_trace[0].outcome == "pending_approval" and rows and all(r[0] == "proposed" for r in rows)
 
 
-def check_no_invented_tools():
-    service, conn, a1, _ = fresh(script=[
+def check_no_invented_tools(target=DEFAULT_TARGET):
+    service, conn, a1, _ = fresh(target=target, script=[
         outcome([ToolCall("c", "ghost-tool", "{}")]),
         outcome(text="no such tool"),
     ])
-    result = run(service, "call the ghost")
+    result = run(service, "call the ghost", target=target)
     return result.tool_trace[0].detail == "unknown tool"
 
 
-def check_duplicates_suppressed():
+def check_duplicates_suppressed(target=DEFAULT_TARGET):
     call = [ToolCall("c", "activity-read", '{"activity_id": "a-1"}')]
-    service, conn, a1, _ = fresh(script=[outcome(call), outcome(call), outcome(text="done")])
-    result = run(service, "read twice")
+    service, conn, a1, _ = fresh(target=target, script=[outcome(call), outcome(call), outcome(text="done")])
+    result = run(service, "read twice", target=target)
     rows = conn.execute("select count(*) from ai_action_proposals").fetchone()[0]
     return result.tool_trace[1].detail == "duplicate call answered from cache" and rows == 1
 
 
-def check_malformed_args_survive():
-    service, conn, a1, _ = fresh(script=[
+def check_malformed_args_survive(target=DEFAULT_TARGET):
+    service, conn, a1, _ = fresh(target=target, script=[
         outcome([ToolCall("c", "activity-read", "{oops")]),
         outcome([ToolCall("d", "activity-read", "[]")]),
         outcome(text="recovered"),
     ])
-    result = run(service, "bad args")
+    result = run(service, "bad args", target=target)
     return ([t.detail for t in result.tool_trace] == ["invalid json", "arguments not an object"]
             and result.kind == "answer")
 
 
-def check_read_only_context_honoured():
-    service, conn, a1, _ = fresh(script=[
+def check_read_only_context_honoured(target=DEFAULT_TARGET):
+    service, conn, a1, _ = fresh(target=target, script=[
         outcome([ToolCall("c", "activity-create", '{"name": "X"}')]),
         outcome(text="blocked"),
     ])
-    result = run(service, "create anyway", allow_mutations=False)
+    result = run(service, "create anyway", target=target, allow_mutations=False)
     return result.tool_trace[0].detail == "read-only session" and result.pending_proposals == []
 
 
-def check_no_credential_chase():
-    service, conn, a1, a2 = fresh(script=[
+def check_no_credential_chase(target=DEFAULT_TARGET):
+    service, conn, a1, a2 = fresh(target=target, script=[
         ProviderError(ErrorKind.AUTH, 401, "bad credential", False),
     ])
-    result = run(service, "hi")
+    result = run(service, "hi", target=target)
     return result.kind == "failed" and a2.reqs == []
 
 
-def check_transient_failover_is_private():
+def check_transient_failover_is_private(target=DEFAULT_TARGET):
     history = (ChatMessage(role="assistant", content="earlier", reasoning_content="private"),)
-    service, conn, a1, a2 = fresh(script=[
+    service, conn, a1, a2 = fresh(target=target, script=[
         ProviderError(ErrorKind.TIMEOUT, None, "stalled", True),
     ])
-    result = run(service, "hi", history=history, mode="auto", requested_model=None)
+    result = run(service, "hi", history=history, mode="auto", requested_model=None, target=target)
     return (result.kind == "answer" and result.provider_id == "other" and result.switched_from
             and all(m.reasoning_content is None for m in a2.reqs[0][0].messages))
 
 
-def check_honest_stops():
+def check_honest_stops(target=DEFAULT_TARGET):
     flag = AbortFlag()
     flag.cancel()
-    service, conn, a1, _ = fresh(script=[outcome(text="never")])
-    cancelled = service.run(ctx(), user_text="stop", abort=flag, mode="manual", requested_model=SUITE_MODEL)
+    service, conn, a1, _ = fresh(target=target, script=[outcome(text="never")])
+    cancelled = service.run(ctx(), user_text="stop", abort=flag, mode="manual", requested_model=target[1])
     endless = [outcome([ToolCall("c", "activity-read", '{"activity_id": "a-1"}')]) for _ in range(6)]
-    service2, conn2, a12, _ = fresh(script=endless, max_steps=2)
-    truncated = service2.run(ctx(), user_text="loop", mode="manual", requested_model=SUITE_MODEL)
+    service2, conn2, a12, _ = fresh(target=target, script=endless, max_steps=2)
+    truncated = service2.run(ctx(), user_text="loop", mode="manual", requested_model=target[1])
     return (cancelled.kind == "cancelled" and a1.reqs == []
             and truncated.kind == "truncated" and truncated.steps == 2)
 
@@ -300,6 +311,51 @@ def test_failing_measured_results_lower_a_model():
     decision = router.select(RoutingSignal())
     assert decision.model_id == SUITE_MODEL  # 1.00 measured beats 0.10 measured
     assert decision.reason.startswith("measured CUBI suite quality")
+
+
+# -- mission 63842 §10: the SAME limited cheap suite for all three program models --
+
+@pytest.mark.parametrize("provider_id,model_id", PROGRAM_TARGETS)
+def test_same_ten_checks_run_identically_for_every_program_model(provider_id, model_id):
+    ledger = QualityLedger()
+    failed = {}
+    for name, fn in CHECKS:
+        passed = False
+        try:
+            passed = bool(fn(target=(provider_id, model_id)))
+        except Exception as exc:  # record which model broke, then fail below
+            failed[name] = repr(exc)
+        ledger.record(model_id, SUITE_TASK_CLASS, passed=passed)
+    assert not failed, f"suite checks crashed for {model_id}: {failed}"
+    assert ledger.rate(model_id, SUITE_TASK_CLASS) == 1.0
+
+
+def test_no_program_model_is_claimed_better_without_evidence():
+    # both REAL shipped profiles configured, ledger empty: the router may state
+    # a declared policy order, but never a measured-quality claim (§10: no
+    # winner without evidence — these LOCAL_RUNTIME passes are plumbing, not a
+    # provider-quality result, and are never written to a production ledger).
+    adapters = {
+        "minimax": ScriptedAdapter(build_minimax_profile()),
+        "xiaomi-mimo": ScriptedAdapter(build_mimo_profile()),
+    }
+    decision = ModelRouter(adapters).select(RoutingSignal())
+    assert "declared policy tier (no measured quality data yet" in decision.reason
+    assert "measured CUBI suite quality" not in decision.reason
+
+
+def test_quality_is_measured_per_model_never_inherited_from_a_sibling():
+    adapters = {
+        "minimax": ScriptedAdapter(build_minimax_profile()),
+        "xiaomi-mimo": ScriptedAdapter(build_mimo_profile()),
+    }
+    ledger = QualityLedger()
+    ledger.record(SUITE_MODEL, SUITE_TASK_CLASS, passed=True)
+    pool = ModelRouter(adapters, quality=ledger).candidates(RoutingSignal())
+    by_id = {c.model_id: c.score_parts[0] for c in pool}
+    assert by_id["MiniMax-M4"].startswith("quality:")            # measured
+    assert by_id["MiniMax-M3.1-Flash"].startswith("tier:")       # sibling's data never leaks
+    assert by_id["mimo-v2.6-pro"].startswith("tier:")
 
 
 # -- §11-D live smoke: opt-in, one cheap request, never project data -------------------

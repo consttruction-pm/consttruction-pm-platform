@@ -137,6 +137,25 @@ CUBI_AI_PROVIDERS_ENABLED, CUBI_MIMO_API_KEY` — and no rung above
 NOT_CONFIGURED is recorded for either provider until the ten live steps
 actually pass on a bound project.
 
+## Three-model quality suite (mission 63842 §10)
+
+The SAME ten limited cheap checks run identically against every program model —
+`MiniMax-M4`, `MiniMax-M3.1-Flash` and `mimo-v2.6-pro`
+(`test_same_ten_checks_run_identically_for_every_program_model`, parametrized so
+no model gets an easier list). Honesty boundaries, pinned in the same file:
+
+- These passes are LOCAL_RUNTIME plumbing parity, never a quality claim: with
+  an empty ledger the router must say «declared policy tier (no measured
+  quality data yet…» and must never print "measured CUBI suite quality"
+  (`test_no_program_model_is_claimed_better_without_evidence`).
+- Quality is measured per model id; a sibling's perfect score never leaks into
+  another model's candidate line
+  (`test_quality_is_measured_per_model_never_inherited_from_a_sibling`).
+- A live run of this suite records into `QualityLedger` only through the §8
+  protocol on a credentialed, project-bound deployment. Today's GAP (§8 log)
+  still holds: **no live winner exists for the three-model program**, and none
+  may be declared without those rows.
+
 ## Write policy hold — verified (mission 63842 §9)
 
 Nothing about the provider channel weakens the approval model, and this is now
