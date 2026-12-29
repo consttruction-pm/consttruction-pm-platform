@@ -73,14 +73,14 @@ const SCHEME_NAME = "Witness Scheme";
 const ELEMENT_SCHEME_NAME = "Element Witness Scheme";
 const ELEMENT_SITE_NAME = "Riverside Element Witness";
 const ELEMENT_SITE_DIRECTORY = "row86-elements";
-const ELEMENT_STYLE = { color: "#123456", formatColor: "#abcdef", x: "3", y: "5", font: "serif", size: "22" };
+const ELEMENT_STYLE = { color: "#123456", format_color: "#abcdef", x: "3", y: "5", font: "serif", size: "22" };
 // Help's Font line offers names; the published page writes a stack. This is the serif stack of the renderer's
 // own table (`src/construction_pm/project_website.py:913-917`), written out here rather than imported so the
 // witness cannot agree with the client about a value the server never paints.
 const SERIF_STACK = "Georgia, 'Times New Roman', serif";
 const ELEMENT_SAMPLE_STYLE = [
   `background:${ELEMENT_STYLE.color}`,
-  `color:${ELEMENT_STYLE.formatColor}`,
+  `color:${ELEMENT_STYLE.format_color}`,
   `position:relative;left:${ELEMENT_STYLE.x}px;top:${ELEMENT_STYLE.y}px`,
   `font-family:${SERIF_STACK}`,
   `font-size:${ELEMENT_STYLE.size}px`,
@@ -938,7 +938,7 @@ async function main() {
         `an untouched item already paints a rule: ${JSON.stringify(picked.elements.sample)}`,
       );
       await setTextField(page, '[data-pw-element-field="color"]', ELEMENT_STYLE.color);
-      await setTextField(page, '[data-pw-element-field="format_color"]', ELEMENT_STYLE.formatColor);
+      await setTextField(page, '[data-pw-element-field="format_color"]', ELEMENT_STYLE.format_color);
       await setTextField(page, '[data-pw-element-field="x"]', ELEMENT_STYLE.x);
       await setTextField(page, '[data-pw-element-field="y"]', ELEMENT_STYLE.y);
       await page.setSelect('[data-pw-element-field="font"]', ELEMENT_STYLE.font);
@@ -953,6 +953,7 @@ async function main() {
         `the eight lines are painted in a different order than Help prints them: ${JSON.stringify(typed.elements.controls.map((row) => row.field))}`,
       );
       for (const field of ["color", "format_color", "x", "y", "font", "size"]) {
+        assert(field in ELEMENT_STYLE, `${field} is not a key of this run's ELEMENT_STYLE fixture, so the comparison below could only fail by luck`);
         assert(answerOf(field) === ELEMENT_STYLE[field], `${field} answers ${JSON.stringify(answerOf(field))}, not ${JSON.stringify(ELEMENT_STYLE[field])}`);
       }
       assert(answerOf("bold") === true, `B is ${JSON.stringify(answerOf("bold"))}`);
@@ -1027,7 +1028,7 @@ async function main() {
       elementSchemeRevision = stored.revision;
       assert(
         JSON.stringify(stored.elements?.["site-name"]) ===
-          JSON.stringify({ color: ELEMENT_STYLE.color, format_color: ELEMENT_STYLE.formatColor, x: 3, y: 5, font: ELEMENT_STYLE.font, size: 22, bold: true, italic: null }),
+          JSON.stringify({ color: ELEMENT_STYLE.color, format_color: ELEMENT_STYLE.format_color, x: 3, y: 5, font: ELEMENT_STYLE.font, size: 22, bold: true, italic: null }),
         `the stored site-name style is ${JSON.stringify(stored.elements?.["site-name"])}`,
       );
       assert(
@@ -1052,7 +1053,7 @@ async function main() {
       };
       assert(
         JSON.stringify(keptAnswers(reloaded)) ===
-          JSON.stringify({ color: ELEMENT_STYLE.color, x: ELEMENT_STYLE.x, y: ELEMENT_STYLE.y, font: ELEMENT_STYLE.font, size: ELEMENT_STYLE.size, format_color: ELEMENT_STYLE.formatColor, bold: true, italic: false }),
+          JSON.stringify({ color: ELEMENT_STYLE.color, x: ELEMENT_STYLE.x, y: ELEMENT_STYLE.y, font: ELEMENT_STYLE.font, size: ELEMENT_STYLE.size, format_color: ELEMENT_STYLE.format_color, bold: true, italic: false }),
         `Load did not return the eight stored lines: ${JSON.stringify(keptAnswers(reloaded))}`,
       );
       assert(

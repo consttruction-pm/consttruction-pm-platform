@@ -1,0 +1,17 @@
+# scenario 08 of the landed apps/web/e2e/project-website-v26.mjs, read from the blob CI ran (0f35b08af1).
+# block: line 916 ("await scenario("08", "Display Properties edits one scheme el") to line 1083, i.e. 167 lines before scenario 09 opens at 1083.
+# the read-back loop that failed: line 955.
+
+assert() sites between the block opening and the loop: 6
+   :926  assert(fresh.elements?.state === "ready", `a new scheme lost the element panel: ${JSON.stringify(fresh.elements)}`);
+   :927  assert(fresh.elements.controls.every((row) => row.answer === "" || row.answer === false), …
+   :934  assert(picked.elements.selected === "site-name", `the Item field left the selection at ${JSON.stringify(picked.elements.selected)}`);
+   :935  assert(picked.elements.tab === "splash", `site-name is filed under ${JSON.stringify(picked.elements.tab)}`);
+   :936  assert(picked.elements.sample.every((row) => row.style === ""), …
+   :950  assert(JSON.stringify(typed.elements.controls.map((row) => row.field)) === …
+
+the last of them compares the panel's own line order to Help's printed order, at line 952:
+   JSON.stringify(["color", "x", "y", "font", "size", "format_color", "bold", "italic"]),
+
+so the panel answers eight lines in that order, format_color sixth, and the loop asks for six of them; the run
+reached the loop, which means all six above passed on this artifact's page.
