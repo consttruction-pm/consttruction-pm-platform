@@ -22,6 +22,7 @@ import {
   scenarioState, loadScenario, createReflection, previewMerge,
   reportsState, reportsView, loadReports, selectReportsPeriod, exportReport,
   assistantState, loadAssistant, askAssistant, assistantView, clearAssistantThread,
+  providerState, loadProviderStatus, askProvider, setProviderMode, setProviderModel,
   workbenchState, loadWorkbench, selectPortfolioGroup,
   resourcesState, resourcesView, loadResources,
   activitiesState, activitiesView, loadActivities,
@@ -3016,6 +3017,9 @@ document.addEventListener("click", (e) => {
       else if (state.route.name === "engineering" && state.route.sub === "resources") loadResources({ force: true });
       else if (state.route.name === "engineering" && state.route.sub === "activities") loadActivities({ force: true });
       else loadEnterprise({ force: true });
+      /* The provider card is its own read on the assistant screen; a retry re-asks the status
+         route so a gateway that was refused, and a gateway merely offline, print their own truth. */
+      if (state.route.name === "assistant") loadProviderStatus({ force: true });
       break;
     case "open-reports": navigateTo("#/reports"); break;
     case "open-resources": navigateTo("#/engineering/resources"); break;
@@ -3036,6 +3040,8 @@ document.addEventListener("click", (e) => {
       break;
     }
     case "ai-clear": clearAssistantThread(); break;
+    case "provider-mode": setProviderMode(el.dataset.mode); break;
+    case "provider-reload": loadProviderStatus({ force: true }); break;
     case "export": toastFor("export"); break;
     case "demo-toast": toastFor(el.dataset.msg || "preference"); break;
     case "demo-dialog": {
@@ -3154,6 +3160,9 @@ document.addEventListener("change", (e) => {
        resolver posts the key, then re-asks every read, because a group changes what the register
        answers rather than only what is filtered out of a list the page already holds. */
     selectPortfolioGroup(el.value || null);
+  } else if (el.matches('[data-action="provider-model"]')) {
+    /* The choice travels with the next sentence; the route remembers it then. */
+    setProviderModel(el.value || "");
   } else if (el.matches('[data-action="ent-group"]')) {
     /* Pure re-scope: the group and its rows are what the platform already answered,
        so switching it issues no new read and no write. */
@@ -3215,6 +3224,19 @@ document.addEventListener("submit", (e) => {
      resolver's own publish, so the screen never shows an answer it has not received. */
   askAssistant(value, { lang: state.lang });
   setTimeout(() => { const th = $("#ai-thread"); if (th) th.scrollTop = 0; }, 30);
+});
+
+/* The model composer submits to the provider gateway alone — the native assistant keeps its own
+   composer above, and one sentence is never sent to two intelligence channels at once. */
+document.addEventListener("submit", (e) => {
+  const form = e.target.closest('[data-action="provider-submit"]');
+  if (!form) return;
+  e.preventDefault();
+  const input = $('[data-role="provider-input"]');
+  const value = input?.value.trim();
+  if (!value) { input?.focus(); return; }
+  input.value = "";
+  askProvider(value, { lang: state.lang });
 });
 
 document.addEventListener("contextmenu", (e) => {
@@ -3377,6 +3399,7 @@ function ensureEnvironmentData() {
   if (name === "scenario" && scenarioState().status === "idle") loadScenario();
   if (name === "reports" && reportsState().status === "idle") loadReports();
   if (name === "assistant" && assistantState().status === "idle") loadAssistant();
+  if (name === "assistant" && providerState().status === "idle") loadProviderStatus();
   if (name === "workbench" && workbenchState().status === "idle") loadWorkbench();
   /* The Engineering environment is sample; its Resources and Activities tabs are the two bound surfaces
      inside it (map items 21 and 22), so a read starts when one of those tabs is entered and no other

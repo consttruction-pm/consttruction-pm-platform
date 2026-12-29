@@ -26,6 +26,8 @@ This matrix tracks documentation coverage without claiming unsupported runtime b
 | Import/Export | Typed exchange | P6/API workstream | Verify before publishing |
 | Documents | Document controls | Product backlog/contracts | Planned |
 | AI | Smart Guide/AI | AI contracts/backlog | Planned/integration verify |
+| AI | Native assistant (provider-free channel) | `ai_assistant_orchestration.py` + guard tests | Contract/Implemented — help topic must state: deterministic, no provider |
+| AI | Remote provider channel (mission 63841) | `/ai/provider/*` routes + `tests/test_ai_providers_*` (125 tests) | Implemented/Tested, not live — help copy must carry the «آماده‌سازی فنی» honesty rule until a credential is verified |
 | Security | Users/permissions/audit | Backend contracts | Verify before publishing |
 | Localization | Persian/English | Language contracts | Verify current-head evidence |
 | Troubleshooting | Error catalog | Cross-module | Planned |

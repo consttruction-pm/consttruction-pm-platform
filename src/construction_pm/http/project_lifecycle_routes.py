@@ -47,6 +47,10 @@ from ..ai_assistant_orchestration import (
     AIAssistantTurnOrchestrator,
     is_valid_language_tag,
 )
+# The provider chat surface (mission 63841). Importing the value object here
+# is harmless to the native assistant: the turn route above this branch and
+# the deterministic parser it calls never touch ai_providers code.
+from ..ai_providers.contracts import ChatMessage as AIProviderChatMessage
 from ..backend_p0.api import BackendP0API
 from ..backend_p0.errors import BackendApplicationError
 from ..backend_p0.workspace_read import WorkspaceControlRoomReadService
@@ -612,6 +616,7 @@ class ProjectLifecycleHttpRoutes:
         scheduling_job_api: SchedulingJobAPI | None = None,
         ai_action_runtime: AIActionRuntime | None = None,
         ai_assistant_orchestrator: AIAssistantTurnOrchestrator | None = None,
+        ai_provider_service: object | None = None,
         form_builder_api: object | None = None,
         project_summary_store: object | None = None,
         portfolio_store: object | None = None,
@@ -700,6 +705,7 @@ class ProjectLifecycleHttpRoutes:
         self._scheduling_job_api = scheduling_job_api
         self._ai_action_runtime = ai_action_runtime
         self._ai_assistant_orchestrator = ai_assistant_orchestrator
+        self._ai_provider_service = ai_provider_service
         self._form_builder_routes = (
             FormBuilderHttpRoutes(form_builder_api)  # type: ignore[arg-type]
             if form_builder_api is not None
@@ -11205,6 +11211,201 @@ class ProjectLifecycleHttpRoutes:
                 if not result.get("removed"):
                     return self._error(404, "P6_CODE_ASSIGNMENT_NOT_FOUND", "error.p6_code_assignment.not_found")
                 return self._json(200, result)
+            # Remote-provider chat (mission 63841). Deliberately a SEPARATE
+            # route from /ai/assistant/turn: the native assistant stays
+            # deterministic and provider-free, and nothing here changes what
+            # that route answers. Every tool the model requests still runs
+            # through AIActionRuntime propose/execute - reads execute, writes
+            # only ever become proposals awaiting human approval.
+            if path.startswith("/api/projects/") and "/ai/provider/" in path:
+                parts = path[len("/api/projects/"):].split("/")
+                if (
+                    len(parts) != 4
+                    or not parts[0]
+                    or parts[1:3] != ["ai", "provider"]
+                    or parts[3] not in {"chat", "status"}
+                ):
+                    return self._error(404, "ROUTE_NOT_FOUND", "error.route.not_found")
+                if self._ai_provider_service is None or self._ai_action_runtime is None:
+                    return self._error(503, "AI_PROVIDERS_NOT_CONFIGURED", "error.ai_providers.not_configured")
+                project_id = parts[0]
+                if parts[3] == "status":
+                    if method != "GET":
+                        return self._error(404, "ROUTE_NOT_FOUND", "error.route.not_found")
+                    try:
+                        authorized = self._api.authorize_project(
+                            session_id, project_id, Permission.PROJECT_READ, now=now
+                        )
+                        session = self._api.get_session(session_id, now=now)
+                    except ProjectLifecycleError as exc:
+                        if str(exc) == "PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED":
+                            return self._error(403, _stable_error_code(exc, "AUTHORIZATION_DENIED"), "error.authorization.denied")
+                        raise
+                    status_context = AIActionRuntimeContext(
+                        subject_id=session.user_id,
+                        tenant_id=authorized.context.tenant_id,
+                        project_id=authorized.context.project_id,
+                        project_revision_id=str(authorized.context.revision),
+                        roles=session.roles,
+                        session_id=session.session_id,
+                    )
+                    return self._json(200, {
+                        "contract_version": "ai-provider-status.v1",
+                        "enabled": True,
+                        **self._ai_provider_service.status_view(),
+                        "selection": dict(self._ai_provider_service.selection_for(status_context)),
+                    })
+                if method != "POST":
+                    return self._error(404, "ROUTE_NOT_FOUND", "error.route.not_found")
+                if len(body) > 128_000:
+                    return self._error(400, "AI_PROVIDER_REQUEST_INVALID", "error.request.invalid")
+                try:
+                    payload = json.loads(body.decode("utf-8") or "{}")
+                except (UnicodeDecodeError, json.JSONDecodeError):
+                    return self._error(400, "AI_PROVIDER_REQUEST_INVALID", "error.request.invalid")
+                if not isinstance(payload, dict) or set(payload).difference(
+                    {"expected_revision", "message", "language", "mode", "model", "history"}
+                ):
+                    return self._error(400, "AI_PROVIDER_REQUEST_INVALID", "error.request.invalid")
+                expected_revision = payload.get("expected_revision")
+                message = payload.get("message")
+                language = payload.get("language")
+                mode = payload.get("mode", "auto")
+                requested_model = payload.get("model")
+                history_raw = payload.get("history", [])
+                if (
+                    isinstance(expected_revision, bool)
+                    or not isinstance(expected_revision, int)
+                    or expected_revision < 0
+                    or not isinstance(message, str)
+                    or not 1 <= len(message.strip()) <= 6000
+                    or mode not in {"auto", "manual"}
+                    or not (
+                        requested_model is None
+                        or (isinstance(requested_model, str) and 1 <= len(requested_model) <= 64)
+                    )
+                    or not (
+                        language is None
+                        or (
+                            isinstance(language, str)
+                            and is_valid_language_tag(language)
+                            and len(language) <= 64
+                        )
+                    )
+                    or not isinstance(history_raw, list)
+                    or len(history_raw) > 12
+                ):
+                    return self._error(400, "AI_PROVIDER_REQUEST_INVALID", "error.request.invalid")
+                provider_history = []
+                history_chars = 0
+                for entry in history_raw:
+                    # Only plain user/assistant text is accepted from the
+                    # client: tool results and reasoning are server-owned and
+                    # can never be injected through this seam.
+                    if (
+                        not isinstance(entry, dict)
+                        or set(entry) != {"role", "content"}
+                        or entry.get("role") not in {"user", "assistant"}
+                        or not isinstance(entry.get("content"), str)
+                        or not entry["content"].strip()
+                        or len(entry["content"]) > 4000
+                    ):
+                        return self._error(400, "AI_PROVIDER_REQUEST_INVALID", "error.request.invalid")
+                    history_chars += len(entry["content"])
+                    if history_chars > 12000:
+                        return self._error(400, "AI_PROVIDER_REQUEST_INVALID", "error.request.invalid")
+                    provider_history.append(
+                        AIProviderChatMessage(role=entry["role"], content=entry["content"].strip())
+                    )
+                try:
+                    authorized = self._api.authorize_project(
+                        session_id, project_id, Permission.PROJECT_READ, now=now
+                    )
+                    session = self._api.get_session(session_id, now=now)
+                except ProjectLifecycleError as exc:
+                    if str(exc) == "PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED":
+                        return self._error(403, _stable_error_code(exc, "AUTHORIZATION_DENIED"), "error.authorization.denied")
+                    raise
+                context = authorized.context
+                can_propose = True
+                try:
+                    self._api.authorize_project(
+                        session_id, project_id, Permission.PROJECT_WRITE, now=now
+                    )
+                except AuthorizationError:
+                    can_propose = False
+                except ProjectLifecycleError as exc:
+                    if str(exc) == "PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED":
+                        return self._error(403, _stable_error_code(exc, "AUTHORIZATION_DENIED"), "error.authorization.denied")
+                    raise
+                runtime_context = AIActionRuntimeContext(
+                    subject_id=session.user_id,
+                    tenant_id=context.tenant_id,
+                    project_id=context.project_id,
+                    project_revision_id=str(context.revision),
+                    roles=session.roles,
+                    session_id=session.session_id,
+                )
+                if expected_revision != context.revision:
+                    self._ai_action_runtime.record_request_event(
+                        runtime_context,
+                        "provider_turn_stale_revision",
+                        metadata={
+                            "expected_revision": expected_revision,
+                            "current_revision": context.revision,
+                        },
+                    )
+                    return self._error(
+                        409, "AI_ASSISTANT_STALE_REVISION", "error.conflict.stale_revision"
+                    )
+                # Audit metadata only; the prompt text is never stored as an
+                # audit event, same as the native assistant route.
+                self._ai_action_runtime.record_request_event(
+                    runtime_context,
+                    "provider_turn_requested",
+                    metadata={
+                        "mode": mode,
+                        "requested_model": requested_model or "",
+                        "message_length": len(message.strip()),
+                        "can_propose": can_propose,
+                    },
+                )
+                self._ai_provider_service.remember_selection(
+                    runtime_context, mode, requested_model if mode == "manual" else None
+                )
+                turn_result = self._ai_provider_service.run(
+                    runtime_context,
+                    user_text=message.strip(),
+                    history=tuple(provider_history),
+                    mode=mode,
+                    requested_model=requested_model,
+                    allow_mutations=can_propose,
+                )
+                self._ai_action_runtime.record_request_event(
+                    runtime_context,
+                    "provider_turn_answered" if turn_result.kind in {"answer", "truncated"} else "provider_turn_failed",
+                    metadata={
+                        "kind": turn_result.kind,
+                        "provider_id": turn_result.provider_id,
+                        "model_id": turn_result.model_id,
+                        "steps": turn_result.steps,
+                        "tool_calls": len(turn_result.tool_trace),
+                        "proposals_created": len(turn_result.pending_proposals),
+                        "switched_provider": bool(turn_result.switched_from),
+                        "total_tokens": turn_result.usage.total_tokens,
+                    },
+                )
+                http_status = 200
+                if turn_result.kind == "unavailable":
+                    http_status = 503
+                elif turn_result.kind == "failed":
+                    http_status = 502
+                return self._json(http_status, {
+                    "contract_version": "ai-provider-chat.v1",
+                    "language": language.strip() if isinstance(language, str) else None,
+                    "selection": dict(self._ai_provider_service.selection_for(runtime_context)),
+                    **turn_result.as_dict(),
+                })
             if path.startswith("/api/projects/") and "/ai/assistant/turn" in path:
                 parts = path[len("/api/projects/"):].split("/")
                 if len(parts) != 4 or not parts[0] or parts[1:] != ["ai", "assistant", "turn"]:

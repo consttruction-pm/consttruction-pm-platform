@@ -605,6 +605,36 @@ User PC
 
 ---
 
+## Gate 1.9 — Remote Provider Channel (Mission 63841)
+
+**وضعیت:** IMPLEMENTED + TESTED — روی PR متوقف می‌شود؛ **LIVE VERIFIED نیست**  
+**Branch:** `feat/cubi-ai-provider-router-2026-12-29` (worktree اختصاصی `cubi-wt-ai-provider`)  
+**Policy:** Merge به main مستقیماً production را deploy می‌کند (اثبات‌شده در S4) → تا اعتبارسنجی واقعی اتصال (خصوصاً Xiaomi) merge نمی‌شود.
+
+**پیاده‌سازی شده (IMPLEMENTED):**
+- ✅ بسته `src/construction_pm/ai_providers/` — سازنده‌های سازگار با MiniMax و Xiaomi MiMo به‌عنوان dialectهای جدا (OpenAI-compat ≠ full compat)، transport با timeout/abort، registry با وضعیت presence-only، روتر امتیازی، سرویس turn
+- ✅ مسیرهای `GET /ai/provider/status` و `POST /ai/provider/chat` با قرارداد `ai-provider-status.v1` / `ai-provider-chat.v1` روی همان مرز احراز هویت/revision
+- ✅ یک Tool Gateway واحد: `Provider → Adapter → AI Gateway → Tool Registry → CUBI Core API`؛ مدل فقط پیشنهاد می‌دهد، بک‌اند تصمیم می‌گیرد؛ نوشتن‌ها فقط `proposed`
+- ✅ انتخاب Auto/Manual با مدل فعال قابل‌مشاهده و دلیل روتینگ؛ حافظه انتخاب per-subject
+- ✅ Failover فقط auto و فقط خطای transient و فقط پیش از اجرای tool؛ AUTH هرگز سراغ credential دیگر نمی‌رود؛ تغییر provider اعلام می‌شود؛ `reasoning_content` بین providerها حذف می‌شود
+- ✅ UX کارکردی در صفحه CUBI AI (بدون دکمه تزئینی)؛ برچسب صادقانه «آماده‌سازی فنی — زنده نیست»
+- ✅ Xiaomi: فقط آماده‌سازی فنی — هیچ credential مستقلی وجود ندارد و هیچ اتصال زنده‌ای ادعا نمی‌شود
+
+**تست‌شده (TESTED):** `py -3 -I -m pytest` روی ۶ سوئیت جدید = **125 تست** (adapters 41 / router 29 / turn 28 / http 15 / quality 3 + 2 skip صادقانه / asset-pins 9) + رگرسیون ترکیبی **175 passed, 2 skipped** (خط پایه 50 تست بدون تغییر سبز). یک باگ واقعی در همین مرحله پیدا و رفع شد: `turn.py` پروپرتی `abort.aborted` را می‌خواند که روی `AbortFlag` وجود ندارد (`cancelled`).
+
+**لایه D (smoke زنده):** فقط با اپ‌ین `CUBI_AI_PROVIDER_SMOKE=1` و presence کلید واقعی؛ روی این هاست هیچ کلیدی نیست → دو تست با برچسب «آماده‌سازی فنی» skip می‌شوند. هیچ ادعای LIVE VERIFIED ثبت نشده است.
+
+**فایل‌های کلیدی:**
+- `src/construction_pm/ai_providers/{contracts,base,transport,registry,router,turn,minimax,mimo}.py`
+- `src/construction_pm/http/project_lifecycle_routes.py` (+۲۰۱ خط)، `production_composition.py`
+- `apps/web/identity/assets/js/{source,app,screens-other,i18n}.js`
+- `tests/test_ai_providers_{adapters,router,turn,http,quality,identity_assets}.py`
+- `docs/architecture/AI_ASSISTANT_PROVIDER_CONFIGURATION.md` (بازنویسی)، `PRODUCT_PRINCIPLES.md` (یادداشت دامنه اصل ۱۳)
+
+**اقدام بعدی:** بررسی PR و CI سبز؛ فعال‌سازی فقط با چک‌لیست deployment خصوصی و پس از اعتبارسنجی واقعی اتصال.
+
+---
+
 ## ماتریس جامع وضعیت
 
 | Product / Domain | Feature | Issue | Status | Evidence | Priority |
@@ -612,6 +642,7 @@ User PC
 | Native Assistant | Provider-Free Architecture | — | VERIFIED | SHA `0254c6b7d`, 41 tests | DONE |
 | Native Assistant | Security & Permissions | #2309 | COMPLETE | 12/12 | HIGH |
 | Native Assistant | Product Capabilities | — | NOT STARTED | — | HIGH |
+| AI Provider Router (63841) | Adapters/Router/Gateway/UX | #2900 OPEN | IMPLEMENTED + TESTED — نه LIVE | 125 تست جدید، 175 passed / 2 skipped | HIGH |
 | AI Gateway | Core Architecture | #2201, #2202 | NOT AUDITED | PR #2202 OPEN | MEDIUM |
 | AI Gateway | Qoder Plugin | #2197-2199 | NOT AUDITED | PR #2198, #2199 OPEN | HIGH |
 | AI Gateway | ChatGPT Plugin | #2200 | NOT AUDITED | — | LOW |
