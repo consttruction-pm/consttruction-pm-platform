@@ -1,0 +1,72 @@
+# PWRC-23: this unit's own rollup went red on all three pytest legs, and this file is what it printed.
+#
+# Source: run https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/52609705716, head
+# d00a4c662ad79c261fa7def18b9a6ecd363d1517, event pull_request, fetched per job with
+#     gh run view --log-failed --job <job id>
+# and trimmed to the lines that carry the failure. The timestamps GitHub prefixes each line with are stripped;
+# the text after them is byte-for-byte what the runner wrote. Kept here because the register row's
+# Verification paragraph cites the tallies, and a figure with no printed source is not evidence.
+
+=== the rollup, as pwrc_rollup.py printed it when the legs settled (2026-12-29, after 10 reads)
+#  head checks: 12 rows | actions-like 8 | Vercel externals 4
+#     Vercel Preview Comments              pass      SUCCESS      report-only
+#     Vercel – consttruction-pm-platform-public fail      FAILURE      report-only
+#     Vercel – consttruction-pm-platform-web fail      FAILURE      report-only
+#     Vercel – cubi-web-preview            pass      SUCCESS      report-only
+#     test (3.11)                          fail      FAILURE      gating
+#     test (3.12)                          fail      FAILURE      gating
+#     test (3.13)                          fail      FAILURE      gating
+#     typecheck (apps/client-sync)         pass      SUCCESS      gating
+#     typecheck (apps/desktop)             pass      SUCCESS      gating
+#     typecheck (apps/mobile)              pass      SUCCESS      gating
+#     typecheck (apps/web)                 pass      SUCCESS      gating
+#     web                                  pass      SUCCESS      gating
+#  ACTIONS pending=0 failing=3 pending=[] failing=[test (3.11), test (3.12), test (3.13)]
+#  VERDICT: settled RED on a gating leg - do not land without reading it
+
+=== the three legs, each failing in the same place with the same tallies
+--- test (3.11) (job 162796479210): 6 line(s) kept of 255
+    test (3.11)	Run test suite	2026-12-29T21:07:38.6533501Z E       assert 128 == 0
+    test (3.11)	Run test suite	2026-12-29T21:07:38.6534456Z E        +  where 128 = CompletedProcess(args=['git', 'show', '-s', '--format=%cI', 'e846835f1'], returncode=128, stdout='', stderr="fatal: am...orking tree.\nUse '--' to separate paths from revisions, like this:\n'git <command> [<revision>...] -- [<file>...]'\n").returncode
+    test (3.11)	Run test suite	2026-12-29T21:07:38.6535611Z tests/test_pwrc23_element_style_key_map.py:496: AssertionError
+    test (3.11)	Run test suite	2026-12-29T21:07:38.6555230Z FAILED tests/test_pwrc23_element_style_key_map.py::test_scenario_08_existed_for_twelve_hours_before_anything_ran_it - AssertionError: the commit that wrote the loop is not in this checkout
+    test (3.11)	Run test suite	2026-12-29T21:07:38.6555963Z assert 128 == 0
+    test (3.11)	Run test suite	2026-12-29T21:07:38.6556836Z  +  where 128 = CompletedProcess(args=['git', 'show', '-s', '--format=%cI', 'e846835f1'], returncode=128, stdout='', stderr="fatal: am...orking tree.\nUse '--' to separate paths from revisions, like this:\n'git <command> [<revision>...] -- [<file>...]'\n").returncode
+--- test (3.12) (job 162796478647): 6 line(s) kept of 270
+    test (3.12)	Run test suite	2026-12-29T21:05:01.4052035Z E       assert 128 == 0
+    test (3.12)	Run test suite	2026-12-29T21:05:01.4052780Z E        +  where 128 = CompletedProcess(args=['git', 'show', '-s', '--format=%cI', 'e846835f1'], returncode=128, stdout='', stderr="fatal: am...orking tree.\nUse '--' to separate paths from revisions, like this:\n'git <command> [<revision>...] -- [<file>...]'\n").returncode
+    test (3.12)	Run test suite	2026-12-29T21:05:01.4054039Z tests/test_pwrc23_element_style_key_map.py:496: AssertionError
+    test (3.12)	Run test suite	2026-12-29T21:05:01.4090624Z FAILED tests/test_pwrc23_element_style_key_map.py::test_scenario_08_existed_for_twelve_hours_before_anything_ran_it - AssertionError: the commit that wrote the loop is not in this checkout
+    test (3.12)	Run test suite	2026-12-29T21:05:01.4091465Z assert 128 == 0
+    test (3.12)	Run test suite	2026-12-29T21:05:01.4092438Z  +  where 128 = CompletedProcess(args=['git', 'show', '-s', '--format=%cI', 'e846835f1'], returncode=128, stdout='', stderr="fatal: am...orking tree.\nUse '--' to separate paths from revisions, like this:\n'git <command> [<revision>...] -- [<file>...]'\n").returncode
+--- test (3.13) (job 162796479144): 6 line(s) kept of 270
+    test (3.13)	Run test suite	2026-12-29T21:00:32.4085156Z E       assert 128 == 0
+    test (3.13)	Run test suite	2026-12-29T21:00:32.4085692Z E        +  where 128 = CompletedProcess(args=['git', 'show', '-s', '--format=%cI', 'e846835f1'], returncode=128, stdout='', stderr="fatal: am...orking tree.\nUse '--' to separate paths from revisions, like this:\n'git <command> [<revision>...] -- [<file>...]'\n").returncode
+    test (3.13)	Run test suite	2026-12-29T21:00:32.4086722Z tests/test_pwrc23_element_style_key_map.py:496: AssertionError
+    test (3.13)	Run test suite	2026-12-29T21:00:32.4110623Z FAILED tests/test_pwrc23_element_style_key_map.py::test_scenario_08_existed_for_twelve_hours_before_anything_ran_it - AssertionError: the commit that wrote the loop is not in this checkout
+    test (3.13)	Run test suite	2026-12-29T21:00:32.4111261Z assert 128 == 0
+    test (3.13)	Run test suite	2026-12-29T21:00:32.4112137Z  +  where 128 = CompletedProcess(args=['git', 'show', '-s', '--format=%cI', 'e846835f1'], returncode=128, stdout='', stderr="fatal: am...orking tree.\nUse '--' to separate paths from revisions, like this:\n'git <command> [<revision>...] -- [<file>...]'\n").returncode
+
+=== why the runner could not read that commit, in its own workflow file
+    ci.yml:32   python-version: ["3.11", "3.12", "3.13"]
+    ci.yml:36   uses: actions/checkout@v7
+    ci.yml:41   python-version: ${{ matrix.python-version }}
+    ci.yml:50   run: python -m pytest -q
+    fetch-depth appears in ci.yml 0 time(s), so actions/checkout@v7 runs at its default of 1: the checkout holds
+    one commit, and `git show -s --format=%cI e846835f1` answers rc=128 there. That is the whole red.
+
+=== the house precedent this unit follows instead of inventing a regime
+    tests/test_key_matrix_check.py:493  shallow = subprocess.run(["git", "rev-parse", "--is-shallow-repository"], capture_output=True, text=True,
+    tests/test_key_matrix_check.py:494  cwd=str(REPO)).stdout.strip()
+    tests/test_key_matrix_check.py:495  if shallow == "true":
+    tests/test_key_matrix_check.py:496  pytest.skip("actions/checkout defaults to fetch-depth 1, and provenance needs the register's history")
+    tests/test_key_matrix_check.py:497  result = subprocess.run(["node", str(PROVENANCE_REL), "--verify"], capture_output=True, text=True,
+    (tests/test_key_matrix_chord_guard.py:132 makes the same distinction with a named kind: no-history: is
+     recorded as "shallow", not as a passing leg.)
+
+=== this clone, read the same way the leg now reads it
+    git rev-parse --is-shallow-repository -> false
+    git rev-parse --show-toplevel -> D:/Temp/line3-pub001d-wt
+    git show -s --format=%cI e846835f1 -> rc=0 | 2026-12-29T00:16:29+03:30
+    so the provenance clause runs here and steps aside on the runner; the leg that builds a one-commit clone
+    (test_a_one_commit_checkout_genuinely_cannot_date_the_loop) is the control that the detector tells them apart.

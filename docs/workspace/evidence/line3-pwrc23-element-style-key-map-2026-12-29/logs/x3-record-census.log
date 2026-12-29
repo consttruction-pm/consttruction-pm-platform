@@ -1,0 +1,15 @@
+json evidence files tracked: 1088
+shipped file declares 10 scenarios: 01, 02, 03, 04, 05, 06, 07, 08, 09, 10
+
+=== witness records belonging to project-website-v26.mjs, oldest first ===
+  docs/workspace/evidence/project-website-v26-ci-51871587624/witness.json
+    captured 2026-12-26T00:36:09.963Z | head e1c1cac1e4 | status passed | passed 6 failed 0 | ids 01,02,03,04,05,06
+  docs/workspace/evidence/line3-pwrc22-plain-page-count-2026-12-29/witness.json
+    captured 2026-12-29T03:08:19.322Z | head 19a0d31c39 | status failed | passed 5 failed 1 | ids 01,02,03,04,05,06
+    scenario 06 error: Error: ASSERTION_FAILED: the graphics-free republish served 21 pages
+
+=== verdict ===
+  records read: 2
+  scenario ids ever recorded anywhere in the tree: 01, 02, 03, 04, 05, 06
+  declared but never recorded in any committed artifact: 07, 08, 09, 10
+  the newest record stops at scenario: 06

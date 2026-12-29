@@ -1,0 +1,81 @@
+# PWRC-23 row-number survey. `py -3 -I -u /d/Temp/pwrc_num3.py <offered>` twice against live main:
+# once on the drafted number, once after the seat moved. The instrument fetches, reads origin/main, reads
+# every origin ref with a commit in the last 21 days, and reads the open pulls GitHub lists; a head it
+# cannot resolve is fetched into FETCH_HEAD (no ref written) only if the pull moved within a week.
+
+# ---- first read - the drafted heading D-746, offered against live main (refused: a parallel branch books it)
+=== X6a live fetch first, so "main" means the remote main and not a remembered one
+    git fetch --prune origin -> rc=0 |  * [new branch]          feat/cubi-wbs-root-name-2026-12-29 -> origin/feat/cubi-wbs-root-name-2026-12-29
+    origin/main 0f35b08af1 | this head 0f35b08af1 | this branch 0 commit(s) above main
+    main tip: 0f35b08af 2026-12-29T16:11Z test(v26-e2e): compare page counts to what the run measured (PWRC-22) (#2903)
+
+=== X6b main's register, read from the live remote ref
+    headings on origin/main: 75 | distinct: 75 | max: D-745
+    duplicated on main itself: none
+    the top of the range: D-735, D-736, D-737, D-738, D-739, D-740, D-741, D-742, D-743, D-744, D-745
+    is D-746 among main's headings: False
+
+=== X6c this branch's register, and what it adds over main
+    (this leg reads the working file rather than HEAD: the seat is written but not yet committed)
+    headings on this seat: 76 | distinct: 76 | added over main: D-746
+    exactly one new heading, and it is the offered one: True
+
+=== X6d branches that moved recently, read for the same range
+    origin refs this clone can see: 2100 | moved within 21 days: 295 | older, not read: 1804
+    headings at or above D-740 that a recent branch holds and main does not: 1
+      D-746   x1  origin/enterprise/adm-004q-code-edit-and-colour
+    this unit's own branch books 0 heading(s) main lacks; excluded as not a competing claim: origin/line3/pwrc23-element-style-key-map-2026-12-29
+
+=== X6e open pull heads GitHub lists right now (a branch without a PR is in X6d; a PR head is here too)
+    open PRs against main: 138
+    heads read: 8 (0 of them pulled from refs/pull/<n>/head into FETCH_HEAD, no ref written)
+    open PRs older than 7 days whose head this clone still cannot read: 130
+      D-746   x1  #2882 enterprise/adm-004q-code-edit-and-colour
+    this unit's own open pull, excluded because it is the pull being landed: not in the open list
+
+=== X6f the verdict the rule asks for
+    offered heading D-746 | on live main: False | claimed by a branch or open PR not in main: #2882 enterprise/adm-004q-code-edit-and-colour, origin/enterprise/adm-004q-code-edit-and-colour
+    REFUSING THE VERDICT: D-746 is claimed by a ref outside main - #2882 enterprise/adm-004q-code-edit-and-colour, origin/enterprise/adm-004q-code-edit-and-colour - so it is not a heading to land on top of.
+
+# ---- second read - the seat moved to D-747, same instrument, same live fetch
+=== X6a live fetch first, so "main" means the remote main and not a remembered one
+    git fetch --prune origin -> rc=0 | no output
+    origin/main 0f35b08af1 | this head 0f35b08af1 | this branch 0 commit(s) above main
+    main tip: 0f35b08af 2026-12-29T16:11Z test(v26-e2e): compare page counts to what the run measured (PWRC-22) (#2903)
+
+=== X6b main's register, read from the live remote ref
+    headings on origin/main: 75 | distinct: 75 | max: D-745
+    duplicated on main itself: none
+    the top of the range: D-735, D-736, D-737, D-738, D-739, D-740, D-741, D-742, D-743, D-744, D-745
+    is D-747 among main's headings: False
+
+=== X6c this branch's register, and what it adds over main
+    (this leg reads the working file rather than HEAD: the seat is written but not yet committed)
+    headings on this seat: 76 | distinct: 76 | added over main: D-747
+    exactly one new heading, and it is the offered one: True
+
+=== X6d branches that moved recently, read for the same range
+    origin refs this clone can see: 2100 | moved within 21 days: 295 | older, not read: 1804
+    headings at or above D-740 that a recent branch holds and main does not: 1
+      D-746   x1  origin/enterprise/adm-004q-code-edit-and-colour
+    this unit's own branch books 0 heading(s) main lacks; excluded as not a competing claim: origin/line3/pwrc23-element-style-key-map-2026-12-29
+
+=== X6e open pull heads GitHub lists right now (a branch without a PR is in X6d; a PR head is here too)
+    open PRs against main: 138
+    heads read: 8 (0 of them pulled from refs/pull/<n>/head into FETCH_HEAD, no ref written)
+    open PRs older than 7 days whose head this clone still cannot read: 130
+      D-746   x1  #2882 enterprise/adm-004q-code-edit-and-colour
+    this unit's own open pull, excluded because it is the pull being landed: not in the open list
+
+=== X6f the verdict the rule asks for
+    offered heading D-747 | on live main: False | claimed by a branch or open PR not in main: no
+    first free number from 747 upward, counting main and every claim read above: D-747
+    the offered number is the first free one, and it is not claimed: True
+    KEEP THE NUMBER, land as seated: True
+    (the refusal is not the end of the rule: it asks for the first free number, so this run keeps going)
+      D-747  OFFERED   on main: False  claimed outside main: no
+      D-748  free      on main: False  claimed outside main: no
+      D-749  free      on main: False  claimed outside main: no
+      D-750  free      on main: False  claimed outside main: no
+      D-751  free      on main: False  claimed outside main: no
+    the seat must move to D-747, and every register leg re-measured there.
