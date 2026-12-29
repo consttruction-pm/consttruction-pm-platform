@@ -3952,13 +3952,17 @@ async function runIdentityAssistantJourney(page, baseUrl) {
   assert(painted.head_frame === null, "the answered surface block must not be a state frame: " + painted.head_frame);
   assert(painted.composer_input, "the bound assistant must still offer the composer the routes answer");
 
-  /* Reads stay inside the workbench family plus the bridge's own session and register reads. */
+  /* Reads stay inside the workbench family plus the bridge's own session and register reads.
+     Mission 63841 extended the assistant screen with the provider channel, so its two exact
+     routes join the family by name; every other path still fails this gate. */
   const readAllowed = [
     /^\/api\/session$/,
     /^\/api\/projects$/,
     /^\/api\/projects\/[^/]+\/workbench\/(context|command)$/,
     /^\/api\/projects\/[^/]+\/ai\/assistant\/turn$/,
     /^\/api\/projects\/[^/]+\/ai\/actions\/proposals$/,
+    /^\/api\/projects\/[^/]+\/ai\/provider\/status$/,
+    /^\/api\/projects\/[^/]+\/ai\/provider\/chat$/,
   ];
   const outside = screenReadsOnly(painted.api_reads).filter((path) => {
     const clean = path.split("?")[0];
