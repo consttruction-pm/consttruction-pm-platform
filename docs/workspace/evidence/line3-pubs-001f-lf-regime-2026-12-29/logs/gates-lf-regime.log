@@ -1,0 +1,557 @@
+PUB-001f gate log - reports witness Help reader normalises its read; the fence's last exception is taken out
+working branch line3/pubs-001f-lf-regime-2026-12-29 at 317b541420bf0665ca23b78a6c0d90a7694d9080, cut from landed main 317b541420bf0665ca23b78a6c0d90a7694d9080
+host: Windows 10.0.17763, Git Bash, core.autocrlf=true at system scope, no .gitattributes in the tree
+scripts: /d/Temp/kf_base.py (L0+L1), kf_legs.py (L2), kf_plant.py (L2b), kf_after.py (L3), kf_l4.py (L4), kf_cr.py (L4b), kf_pytest.py (L5), kf_seam.py (L6), kf_final.py (L7), kf_shape.py (L8), kf_row_measure.py (L8b); every figure below was printed by the script named for its block
+
+====================================================================================================
+BLOCK L0+L1 - pre-repair baseline on the cut, plus the same suites with pages.txt materialised as the LF blob
+====================================================================================================
+branch = line3/pubs-001f-lf-regime-2026-12-29 | head = 317b54142
+status = ''
+
+BEFORE (as checked out) pages.txt: 2947363 bytes | 43089 CRLF | bare LF 0 | sha256 5cd68317b6
+backup written: D:\Temp\pages.crlf.bak | 2947363 bytes
+=== fence --check --except (pre-repair, as CI runs it) | rc=0
+    audited 1056 files, 0 findings: lf-needle-on-raw-read=0, bare-lf-split-on-raw-read=0, crlf-needle-on-read=0
+    before exceptions: 1 findings, 1 suppressed by lf-needle-audit.exceptions
+    3 claims, 0 refusing
+
+=== fence --control (pre-repair) | rc=0
+      lf-needle-on-raw-read: bites (a needle literal containing "\n" is matched against text this checkout reads through the host's line regime)
+      bare-lf-split-on-raw-read: bites (text read raw is split on exactly "\n" and its pieces are used whole, so a CRLF worktree hands them a trailing CR)
+      crlf-needle-on-read: bites (a literal containing "\r\n" is matched against a read outside a regime probe, pinning the verdict to one host's line regime)
+    control 3 plants, 0 not biting
+
+=== fence single-file probe (pre-repair) | rc=0
+    audited 1 files, 1 findings: lf-needle-on-raw-read=0, bare-lf-split-on-raw-read=1, crlf-needle-on-read=0
+      tests/test_project_website_reports_v26.py:880 bare-lf-split-on-raw-read  HELP_PATH.read_bytes(...).decode(...).split("\n")
+    3 claims, 0 refusing
+
+=== pytest reports+fence legs, CRLF host (pre-repair) | rc=2
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    tests\test_project_website_reports_v26.py:52: in <module>
+        from tests.test_project_website import SNAPSHOT, Context, publish_payload
+    E   ModuleNotFoundError: No module named 'tests'
+    =========================== short test summary info ===========================
+    ERROR tests/test_project_website_reports_v26.py
+    !!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!
+    1 error in 15.11s
+
+LF TWIN written pages.txt: 2904274 bytes | 0 CRLF | bare LF 43089 | sha256 6977137f4b
+=== pytest reports+fence legs, LF read (pre-repair) | rc=2
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    tests\test_project_website_reports_v26.py:52: in <module>
+        from tests.test_project_website import SNAPSHOT, Context, publish_payload
+    E   ModuleNotFoundError: No module named 'tests'
+    =========================== short test summary info ===========================
+    ERROR tests/test_project_website_reports_v26.py
+    !!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!
+    1 error in 52.95s
+
+RESTORED pages.txt: 2947363 bytes | 43089 CRLF | bare LF 0 | sha256 5cd68317b6
+restore identical to backup: True
+git status after restore = ''
+
+====================================================================================================
+BLOCK L2 - what the repair changes inside the two test files, counted on def boundaries
+====================================================================================================
+=== tests/test_line_regime_needles_v26.py
+    cut 11889 bytes / 0 CRLF -> shipped 12633 bytes / 260 CRLF
+    test legs 13 -> 13 | byte-identical bodies 11 | changed ['test_an_exception_that_stops_biting_is_itself_a_refusal'] | gone ['test_the_tree_carries_none_of_the_three_claims_outside_named_exceptions'] | new ['test_the_tree_carries_none_of_the_three_claims']
+    top-level defs 21 -> 21 | identical set False
+    git diff vs HEAD: 7 hunks | +23 -10 lines
+      @@ -28,3 +28,5 @@ legs here rather than prose:
+      @@ -223 +225 @@ EXCEPTIONS = TOOL.with_suffix(".exceptions")
+      @@ -226,3 +228,4 @@ def test_the_tree_carries_none_of_the_three_claims_outside_named_exceptions():
+      @@ -230 +233 @@ def test_the_tree_carries_none_of_the_three_claims_outside_named_exceptions():
+      @@ -231,0 +235 @@ def test_the_tree_carries_none_of_the_three_claims_outside_named_exceptions():
+      @@ -233 +236,0 @@ def test_the_tree_carries_none_of_the_three_claims_outside_named_exceptions():
+      @@ -239 +242,11 @@ def test_an_exception_that_stops_biting_is_itself_a_refusal():
+      -That leaves exactly one genuine finding in the tree, `tests/test_project_website_reports_v26.py:880`, in a file
+      -this line does not own (last touched by #2855 and #2853). It is recorded in `lf-needle-audit.exceptions` rather
+      -than rewritten, and the ratchet leg refuses an exception that no longer suppresses a real finding.
+      +That leaves zero findings in the tree. The one genuine hazard the first pass did not own -
+      +`tests/test_project_website_reports_v26.py:880`, a Help reader whose pieces kept a trailing CR on a CRLF
+      +checkout, in a file last touched by #2855 and #2853 - was recorded in `lf-needle-audit.exceptions` rather than
+      +rewritten, and PUB-001f (D-744) repaired it at the source by normalising that read. The list has nothing left to
+      +name and is gone; the ratchet leg stays so that any future entry has to earn its place the way the first did.
+      -def test_the_tree_carries_none_of_the_three_claims_outside_named_exceptions():
+      +def test_the_tree_carries_none_of_the_three_claims():
+      -    One walk reports both sides of the exception list (`before exceptions: N findings, M suppressed`), which is
+      -    measured to be the whole difference: 1 finding, 1 suppressed, 0 refusing. Asserting the suppressed count in the
+      -    same breath as the clean score is what stops the list from silently covering nothing.
+      +    The walk used to report both sides of an exception list (`before exceptions: N findings, M suppressed`) because
+      +    one genuine finding sat in a file this line does not own. PUB-001f (D-744) repaired that file at the source and
+      +    took the list out, so the honest assertion is the unqualified one: 0 findings, scored with no `--except` in
+      +    front of it. A list that ever returns is guarded by the leg below, not sheltered by this one.
+      -    proc = run_tool("--check", "--repo=%s" % str(REPO), "--except=%s" % str(EXCEPTIONS))
+      +    proc = run_tool("--check", "--repo=%s" % str(REPO))
+      +    assert "0 findings" in proc.stdout, proc.stdout
+      -    assert "before exceptions: 1 findings, 1 suppressed by lf-needle-audit.exceptions" in proc.stdout, proc.stdout
+      -    budget turns into a permanent exemption."""
+      +    budget turns into a permanent exemption.
+      +
+      +    PUB-001f (D-744) removed the last entry, so today there is no list and the leg asserts the state its removal
+      +    was meant to produce: the tree scores 0 findings with nothing named. The ratchet itself stays, because a
+      +    future entry has to suppress a real finding before it can shelter anything.
+      +    """
+      +    if not EXCEPTIONS.exists():
+      +        proc = run_tool("--check", "--repo=%s" % str(REPO))
+      +        assert proc.returncode == 0, proc.stdout + proc.stderr
+      +        assert "0 findings" in proc.stdout, proc.stdout
+      +        return
+    new leg test_the_tree_carries_none_of_the_three_claims: 12 lines
+
+=== tests/test_project_website_reports_v26.py
+    cut 43800 bytes / 0 CRLF -> shipped 44356 bytes / 959 CRLF
+    test legs 28 -> 28 | byte-identical bodies 27 | changed ['test_a_site_with_both_tabs_publishes_both_groups_over_the_same_snapshot'] | gone none | new none
+    top-level defs 35 -> 35 | identical set True
+    git diff vs HEAD: 2 hunks | +9 -2 lines
+      @@ -878 +878 @@ def _help_line(number: int) -> str:
+      @@ -880 +880,8 @@ def _help_line(number: int) -> str:
+      -    """The line ``grep -n`` would answer for a ``:NNNNN`` citation: the file split on LF only."""
+      +    """The line ``grep -n`` would answer for a ``:NNNNN`` citation: the file split on LF only.
+      -    return HELP_PATH.read_bytes().decode("utf-8", errors="replace").split("\n")[number - 1]
+      +    The read is normalised before that split. `core.autocrlf` is true at system scope on a Windows host
+      +    and the repo ships no `.gitattributes`, so `pages.txt` reaches this checkout with CRLF endings and the
+      +    runners with LF. Without the normalisation every piece returned here keeps a trailing CR on one host
+      +    and not on the other, which is the `bare-lf-split-on-raw-read` claim `lf-needle-audit.py` was written
+      +    for (PUB-001f, D-744). Splitting on LF after it keeps the numbering equal to `grep -n` on both hosts.
+      +    """
+      +
+      +    return HELP_PATH.read_bytes().decode("utf-8", errors="replace").replace("\r\n", "\n").split("\n")[number - 1]
+
+=== the deleted exception list, as it stood at the cut
+    blob 9bc27b2ee3 | 2041 bytes | 0 CRLF | sha256 4afa26c970
+      # Files whose regime-dependent read this fence scores but does not refuse, with the measurement that makes the
+      # exception honest rather than convenient. tests/test_line_regime_needles_v26.py re-audits every entry here and
+      # refuses if an entry stops suppressing a real finding, so a stale exception cannot quietly shelter a new hazard.
+      #
+      # One entry. Owned by another line, so recorded and not rewritten (standing rule: another line's instrument may be
+      # called or appended to, never rewritten). Repairs belong to that line; this fence only scores and reports.
+      #
+      # tests/test_project_website_reports_v26.py:880 - `_help_line()` = HELP_PATH.read_bytes().decode(...).split("\n"),
+      # which is the HS-030 shape. On this host every piece keeps a trailing CR: pages.txt is CRLF in this checkout
+      # (43,089 lines, 0 bare LF) and the blob is 43,089 bytes smaller, one CR per line. On Linux no piece does.
+      #
+      # Why its verdict does not move today, measured rather than assumed. 31 call sites take the piece whole: through
+      # .strip(), .lstrip(), a membership test, or one of four "".join(...) ranges at :896, :899, :919, :943. Every
+      # needle matched against a joined range was matched twice, against the joined CRLF text and against the joined
+      # LF-normalised text: True/True at :896 and :899, False/False at :919 - and that one is `not in`, with the phrase
+      # genuinely sitting at lines 22869 and 22894, outside the cited 22874..22881, so a CR is not what makes it pass.
+      # The file splits on LF on purpose so its numbering matches `grep -n`.
+      #
+      # The 17 flagged suites also ran twice on 4e5b93964718: 308 passed / 4 skipped in the LF twin, 308 passed /
+      # 4 skipped in this CRLF worktree, no verdict moving.
+      #
+      # Owning PRs, from `git log -3 -- tests/test_project_website_reports_v26.py` on 81a830f906: #2855
+      # (feat/assistant-mcp-full-capability-plugin) and #2853 (line3 PUB-001c). The one-line repair that would make it
+      # regime-proof without changing its grep fidelity is `.rstrip("\r")` on the returned piece.
+      tests/test_project_website_reports_v26.py
+    files still naming it (any path): ['docs/qa/tools/v26-help-parity-audit/README.md', 'docs/workspace/evidence/line3-key-carry-01-carry-reemit-2026-12-29/logs/gates-key-carry.log', 'docs/workspace/evidence/line3-pub001d-scheme-elements-2026-12-27/logs/gates-rebase8.log', 'tests/test_line_regime_needles_v26.py']
+
+====================================================================================================
+BLOCK L2b - four reader shapes scored through audit_file() and through --file=, including the repair the exception list named
+====================================================================================================
+tool: D:\Temp\line3-pub001d-wt\docs\qa\tools\v26-help-parity-audit\lf-needle-audit.py
+=== cut: bare split on a raw read
+    file plant_1.py | rc=0 -> [('bare-lf-split-on-raw-read', 6)]
+=== PUB-001f: normalised then split on LF
+    file plant_2.py | rc=0 -> []
+=== the repair the exception list named: rstrip the returned piece
+    file plant_3.py | rc=0 -> [('bare-lf-split-on-raw-read', 6)]
+=== the other clearing shape: a regime probe at the split
+    file plant_4.py | rc=0 -> []
+
+=== the same four shapes through the command line, as --file= scores them
+=== cut: bare split on a raw read | rc=1
+    audited 1 files, 1 findings: lf-needle-on-raw-read=0, bare-lf-split-on-raw-read=1, crlf-needle-on-read=0
+      ../plants/plant_1.py:6 bare-lf-split-on-raw-read  HELP.read_bytes(...).decode(...).split("\n")
+    refusing: 1 instrument(s) can answer differently on a different host
+=== PUB-001f: normalised then split on LF | rc=0
+    audited 1 files, 0 findings: lf-needle-on-raw-read=0, bare-lf-split-on-raw-read=0, crlf-needle-on-read=0
+    3 claims, 0 refusing
+=== the repair the exception list named: rstrip the returned piece | rc=1
+    audited 1 files, 1 findings: lf-needle-on-raw-read=0, bare-lf-split-on-raw-read=1, crlf-needle-on-read=0
+      ../plants/plant_3.py:6 bare-lf-split-on-raw-read  HELP.read_bytes(...).decode(...).split("\n")
+    refusing: 1 instrument(s) can answer differently on a different host
+=== the other clearing shape: a regime probe at the split | rc=0
+    audited 1 files, 0 findings: lf-needle-on-raw-read=0, bare-lf-split-on-raw-read=0, crlf-needle-on-read=0
+    3 claims, 0 refusing
+
+====================================================================================================
+BLOCK L3 - the repaired tree: fence legs, the plant probe, both suites on CRLF and LF reads
+====================================================================================================
+AFTER, as checked out pages.txt: 2947363 bytes | 43089 CRLF | bare LF 0 | sha256 5cd68317b6
+=== module import probe failed: ImportError: cannot import name '_ComposedWebsiteReports' from 'construction_pm.http.production_composition' (D:\CUBI\Documents\GitHub\cubi-served-main\src\construction_pm\http\production_composition.py)
+
+=== fence --check, no --except (repaired tree) | rc=0
+    audited 1056 files, 0 findings: lf-needle-on-raw-read=0, bare-lf-split-on-raw-read=0, crlf-needle-on-read=0
+    3 claims, 0 refusing
+
+=== fence --control (repaired tree) | rc=0
+      lf-needle-on-raw-read: bites (a needle literal containing "\n" is matched against text this checkout reads through the host's line regime)
+      bare-lf-split-on-raw-read: bites (text read raw is split on exactly "\n" and its pieces are used whole, so a CRLF worktree hands them a trailing CR)
+      crlf-needle-on-read: bites (a literal containing "\r\n" is matched against a read outside a regime probe, pinning the verdict to one host's line regime)
+    control 3 plants, 0 not biting
+
+=== fence single-file probe, reports (repaired) | rc=0
+    audited 1 files, 0 findings: lf-needle-on-raw-read=0, bare-lf-split-on-raw-read=0, crlf-needle-on-read=0
+    3 claims, 0 refusing
+
+=== fence --check --dir=tests (repaired) | rc=0
+    audited 1056 files, 0 findings: lf-needle-on-raw-read=0, bare-lf-split-on-raw-read=0, crlf-needle-on-read=0
+    3 claims, 0 refusing
+
+=== plant probe through the tool file API
+    pre-repair shape   -> [('bare-lf-split-on-raw-read', 6)]
+    repaired shape     -> []
+    temp dir: D:\Temp\pub001f-rquuvg3_
+
+=== pytest reports+fence legs, CRLF host (repaired) | rc=2
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    tests\test_project_website_reports_v26.py:52: in <module>
+        from tests.test_project_website import SNAPSHOT, Context, publish_payload
+    E   ModuleNotFoundError: No module named 'tests'
+    =========================== short test summary info ===========================
+    ERROR tests/test_project_website_reports_v26.py
+    !!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!
+    1 error in 17.08s
+
+LF TWIN written (repaired) pages.txt: 2904274 bytes | 0 CRLF | bare LF 43089 | sha256 6977137f4b
+=== pytest reports+fence legs, LF read (repaired) | rc=2
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    tests\test_project_website_reports_v26.py:52: in <module>
+        from tests.test_project_website import SNAPSHOT, Context, publish_payload
+    E   ModuleNotFoundError: No module named 'tests'
+    =========================== short test summary info ===========================
+    ERROR tests/test_project_website_reports_v26.py
+    !!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!
+    1 error in 21.10s
+
+RESTORED pages.txt: 2947363 bytes | 43089 CRLF | bare LF 0 | sha256 5cd68317b6
+restore identical to backup: True
+git status after restore:
+     M docs/qa/tools/v26-help-parity-audit/README.md
+    D  docs/qa/tools/v26-help-parity-audit/lf-needle-audit.exceptions
+     M tests/test_line_regime_needles_v26.py
+     M tests/test_project_website_reports_v26.py
+
+====================================================================================================
+BLOCK L4 - first pass at the hazard on the bytes, with no application import, and the tree state at that point
+====================================================================================================
+pages.txt on this host: 2947363 bytes | 43089 CRLF | bare LF 0 | sha256 5cd68317b6
+pieces: old 43090 | new 43090 | equal count True
+pieces ending in CR: old 43089 | new 0
+pieces where the repaired reader differs from a Linux LF read: 43089
+  line 22872 old='a Project Website\r'  new=' a Project Website'
+  line 22841 old=' in the Web site.\r'  new='e in the Web site.'
+  line 34716 old='b Site dialog box\r'  new='eb Site dialog box'
+
+=== what this unit has moved so far
+--- diff --numstat vs HEAD
+    1	1	docs/qa/tools/v26-help-parity-audit/README.md
+    0	25	docs/qa/tools/v26-help-parity-audit/lf-needle-audit.exceptions
+    23	10	tests/test_line_regime_needles_v26.py
+    9	2	tests/test_project_website_reports_v26.py
+--- status
+    M docs/qa/tools/v26-help-parity-audit/README.md
+    D  docs/qa/tools/v26-help-parity-audit/lf-needle-audit.exceptions
+     M tests/test_line_regime_needles_v26.py
+     M tests/test_project_website_reports_v26.py
+deleted exceptions blob: 9bc27b2ee3 (2041 bytes, sha256 4afa26c970)
+
+====================================================================================================
+BLOCK L4b - the hazard and the repair measured against an actual LF read (L4's labelled figure is corrected here)
+====================================================================================================
+host read : 2947363 bytes | 43089 CRLF | bare LF 0 | sha256 5cd68317b6
+git blob  : 2904274 bytes | 0 CRLF | bare LF 43089 | sha256 6977137f4b
+
+piece counts: cut 43090 | repaired 43090 | runner 43090 | all equal True
+cut       vs an LF read: 43089 of 43090 pieces differ | differing by exactly a trailing CR: 43089
+           first: line 1 | this host ' Professional\r' | runner '6 Professional'
+repaired  vs an LF read: 0 of 43090 pieces differ | differing by exactly a trailing CR: 0
+
+what each reader hands a caller, byte for byte, on three cited lines:
+  line 22872  cut='ts on a Project Website\r'
+            repaired='rts on a Project Website'  runner='rts on a Project Website'  identical to the runner read: True
+  line 22841  cut='nclude in the Web site.\r'
+            repaired='include in the Web site.'  runner='include in the Web site.'  identical to the runner read: True
+  line 34716  cut='ect Web Site dialog box\r'
+            repaired='ject Web Site dialog box'  runner='ject Web Site dialog box'  identical to the runner read: True
+
+numbering is what grep -n answers, so it must not move:
+  cut       first line naming 'Project Website' = 942 | lines naming it = 12
+  repaired  first line naming 'Project Website' = 942 | lines naming it = 12
+  runner    first line naming 'Project Website' = 942 | lines naming it = 12
+
+====================================================================================================
+BLOCK L5 - the four pytest readings: reports+fence legs, before and after the repair, CRLF read and LF read
+====================================================================================================
+repaired copies saved:
+    7cc69fad77      45315  test_project_website_reports_v26.py
+    f50a8e9761      12893  test_line_regime_needles_v26.py
+    b13a03d5ef      53429  README.md
+branch = line3/pubs-001f-lf-regime-2026-12-29 | head = 317b54142
+
+status after restoring the cut: ''
+exceptions file back: True | sha cc288413b6
+
+=== PRE-REPAIR, CRLF read (this host) | rc=0
+    ........................................                                 [100%]
+    40 passed in 170.99s (0:02:50)
+    [PRE-REPAIR, CRLF read (this host)] pages.txt 2947363 bytes | 43089 CRLF | bare LF 0 | sha256 5cd68317b6
+
+=== PRE-REPAIR, LF read (runner-shaped) | rc=0
+    ........................................                                 [100%]
+    40 passed in 216.68s (0:03:36)
+    [PRE-REPAIR, LF read (runner-shaped)] pages.txt 2904274 bytes | 0 CRLF | bare LF 43089 | sha256 6977137f4b
+
+kf_fix rc=0
+    re-applied 7cc69fad77 vs saved 7cc69fad77 same=True  test_project_website_reports_v26.py
+    re-applied f50a8e9761 vs saved f50a8e9761 same=True  test_line_regime_needles_v26.py
+    re-applied b13a03d5ef vs saved b13a03d5ef same=True  README.md
+    exceptions removed: True
+    status: M docs/qa/tools/v26-help-parity-audit/README.md | D  docs/qa/tools/v26-help-parity-audit/lf-needle-audit.exceptions |  M tests/test_line_regime_needles_v26.py |  M tests/test_project_website_reports_v26.py
+
+=== POST-REPAIR, CRLF read (this host) | rc=0
+    ........................................                                 [100%]
+    40 passed in 320.38s (0:05:20)
+    [POST-REPAIR, CRLF read (this host)] pages.txt 2947363 bytes | 43089 CRLF | bare LF 0 | sha256 5cd68317b6
+
+=== POST-REPAIR, LF read (runner-shaped) | rc=0
+    ........................................                                 [100%]
+    40 passed in 378.81s (0:06:18)
+    [POST-REPAIR, LF read (runner-shaped)] pages.txt 2904274 bytes | 0 CRLF | bare LF 43089 | sha256 6977137f4b
+
+final pages.txt identical to the host copy: True
+final status:
+    M docs/qa/tools/v26-help-parity-audit/README.md
+    D  docs/qa/tools/v26-help-parity-audit/lf-needle-audit.exceptions
+     M tests/test_line_regime_needles_v26.py
+     M tests/test_project_website_reports_v26.py
+
+====================================================================================================
+BLOCK L6 - the register seam against the three open register branches, assembled with git merge-file
+====================================================================================================
+origin/main = 317b54142 | my branch = line3/pubs-001f-lf-regime-2026-12-29 at 317b54142
+main register: rows 72, distinct 72, max D-743 | rules divider at line 4782
+mine (the worktree file): 424766 bytes as checked out (CRLF) | rows 73, distinct 73, max D-744 | divider at 4932
+mine adds over main: ["### D-744 — PUB-001f: the reports witness's Help reader norm"]
+
+=== line4/row106-fence-refuses-by-default-2026-12-28 (#2897) @ 658cb0359 | merge-base with main: 057f49c20
+    register: rows 72, distinct 72, max D-742 | divider at line 4738
+    rows it adds over its own base: ['### D-742 — HS-036: the fence that refuses host-depend']
+    rows it takes away: none
+    numstat vs merge-base: 115	0	docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md
+    merge-file mine/base/branch -> rc=1 (1 = one conflicted hunk) | <<<<<<< markers: 1
+      <<<<<<< mine
+      =======
+      >>>>>>> #2897
+        | on the record-only list.
+        |
+        | <<<<<<< mine
+        | ### D-743 â€” KEY-CARRY-01: a carry emitted on a branch head is orphaned by its own squash, so the
+        | re-emit belongs on main and the CI leg stays an owner action
+        |
+
+=== enterprise/adm-004q-code-edit-and-colour (#2882) @ b2df20226 | merge-base with main: 317b54142
+    register: rows 73, distinct 73, max D-743 | divider at line 5015
+    rows it adds over its own base: ['### D-742 — ADM-004q: one stored code takes an edit ve']
+    rows it takes away: none
+    numstat vs merge-base: 247	14	docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md
+    merge-file mine/base/branch -> rc=0 (1 = one conflicted hunk) | <<<<<<< markers: 0
+    would auto-merge; rows in the result: 74, distinct 74, max D-744 | divider still at 5165
+
+=== line2/register-ci-certifiable-2026-12-28 (#2894) @ 59ed4b933 | merge-base with main: 057f49c20
+    register: rows 71, distinct 71, max D-741 | divider at line 4623
+    rows it adds over its own base: none in this file
+    rows it takes away: none
+    numstat vs merge-base: (file untouched)
+    merge-file mine/base/branch -> rc=0 (1 = one conflicted hunk) | <<<<<<< markers: 0
+    would auto-merge; rows in the result: 73, distinct 73, max D-744 | divider still at 4932
+
+temp texts kept in D:\Temp\seam
+
+====================================================================================================
+BLOCK L7 - the gates on the tree this unit ships, taken after D-744 and the pack are in it
+====================================================================================================
+branch line3/pubs-001f-lf-regime-2026-12-29 | HEAD 317b54142 | origin/main 317b54142 | cut 317b54142
+status --porcelain:
+    M docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md
+     M docs/qa/tools/v26-help-parity-audit/README.md
+    D  docs/qa/tools/v26-help-parity-audit/lf-needle-audit.exceptions
+     M tests/test_line_regime_needles_v26.py
+     M tests/test_project_website_reports_v26.py
+
+=== A1 fence --check, no --except (shipped tree) | rc=0
+    audited 1056 files, 0 findings: lf-needle-on-raw-read=0, bare-lf-split-on-raw-read=0, crlf-needle-on-read=0
+    3 claims, 0 refusing
+
+=== A2 fence --control (shipped tree) | rc=0
+    control 3 plants, 0 not biting
+      lf-needle-on-raw-read: bites (a needle literal containing "\n" is matched against text this checkout reads through the host's line regime)
+      bare-lf-split-on-raw-read: bites (text read raw is split on exactly "\n" and its pieces are used whole, so a CRLF worktree hands them a trailing CR)
+      crlf-needle-on-read: bites (a literal containing "\r\n" is matched against a read outside a regime probe, pinning the verdict to one host's line regime)
+
+=== A3 register-decision-numbers --check --base=<cut> | rc=0
+    register 73 row headings, 73 distinct, max D-744, 0 duplicated, 0 malformed, 155 lead-in paragraphs, 0 glued, 72/73 headings separated, 1 flush (1 sheltered, 0 stale), dividers at 4905
+    base 317b541420bf0665ca23b78a6c0d90a7694d9080: 72 headings, 0 lost here
+      sheltered: D-613 at line 675 - named in register-decision-numbers.exceptions, not rewritten here
+    7 claims, 0 refusing
+
+=== A4 register-decision-numbers --control | rc=0
+      decision-number-duplicate: bites (no two rows may book the same `### D-<n>` number)
+      decision-heading-malformed: bites (a `### D` row heading must read `### D-<digits> ` plus a title)
+      decision-row-lost-from-base: bites (every row the base ref carries must still be present here)
+      rules-divider-shape: bites (one `---` divider above the rules heading, with a blank line kept above it)
+      row-heading-blank: bites (a `### D-<n>` row heading is separated from what precedes it by a blank line)
+      row-heading-blank-exemption-live: bites (every sheltered heading named in the exceptions file is still glued here)
+      paragraph-lead-in-blank: bites (a paragraph opened by a bold lead-in is separated from what precedes it by a blank line)
+    control 7 plants, 0 not biting; the unmutated copy refuses 0 ways
+
+=== A5 build-key-matrix --check (pins that must not move) | rc=0
+    CHECK RESULT GREEN written=0 compared=3 eol_only=3
+
+=== A6 line5-closure-census (verified/partial pins) | rc=0
+    census keyboard=136 ({"VERIFIED":91,"BLOCKED":21,"DOCUMENTED DIVERGENCE":24}) context=193 ({"VERIFIED":180,"BLOCKED":9,"DOCUMENTED DIVERGENCE":4}) search=52 ({"VERIFIED":44,"DOCUMENTED DIVERGENCE":8})
+    census toolbar=139 ({"MATCH":84,"ENTERPRISE_SCOPE":6,"PARTIAL":28,"GAP":15,"DOCUMENTED_DIVERGENCE":5,"P6_DESKTOP_ONLY":1}) register=141 rows, line-5 verified=51 partial=1 zero-scenario=0
+    GREEN: line 5's four ledgers and its witness rows are in the closed dispositions this census pins
+
+=== A7 tracked legs: register-number gate + the fence test itself | rc=0
+    .......................                                                  [100%]
+    23 passed in 278.18s (0:04:38)
+
+=== A8 register census on the shipped text
+    422474 bytes | 4915 CRLF records | bare LF 0 | widest line 4634 | over-99 1408
+    row headings 73 | distinct 73 | max D-744 | duplicated 0 | D-744 at [4782]
+    rules dividers 23 at [2734, 2889, 4905] | blank above/below True | lead-ins 155 glued 0 | glued row headings 1
+    sha256 4f9bfe5692
+
+=== A9 what this unit moves, per path
+    123	0	docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md
+    1	1	docs/qa/tools/v26-help-parity-audit/README.md
+    0	25	docs/qa/tools/v26-help-parity-audit/lf-needle-audit.exceptions
+    23	10	tests/test_line_regime_needles_v26.py
+    9	2	tests/test_project_website_reports_v26.py
+    M docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md
+     M docs/qa/tools/v26-help-parity-audit/README.md
+    D  docs/qa/tools/v26-help-parity-audit/lf-needle-audit.exceptions
+     M tests/test_line_regime_needles_v26.py
+     M tests/test_project_website_reports_v26.py
+    tests/test_project_website_reports_v26.py                        HEAD blob 12bbbe8835 | 43800 bytes | 0 CRLF
+                                                                     work sha256 7cc69fad77 | 45315 bytes | 959 CRLF | bare LF 0
+    tests/test_line_regime_needles_v26.py                            HEAD blob c92c4aa5d7 | 11889 bytes | 0 CRLF
+                                                                     work sha256 f50a8e9761 | 12893 bytes | 260 CRLF | bare LF 0
+    docs/qa/tools/v26-help-parity-audit/README.md                    HEAD blob 2dfaab5b73 | 52745 bytes | 0 CRLF
+                                                                     work sha256 b13a03d5ef | 53429 bytes | 473 CRLF | bare LF 0
+    docs/qa/tools/v26-help-parity-audit/lf-needle-audit.exceptions   HEAD blob 9bc27b2ee3 | 2041 bytes | 0 CRLF
+                                                                     deleted from the worktree and the index
+
+=== A10 the one line this unit repairs, as it now reads
+    :887  return HELP_PATH.read_bytes().decode("utf-8", errors="replace").replace("\r\n", "\n").split("\n")[number - 1]
+    bare-LF split without a preceding normalisation in this file: 0
+
+=== A11 the Help authority this reader reads, censused again on the shipped tree
+    2947363 bytes | 43089 CRLF | bare LF 0 | records 43090 | sha256 5cd68317b6
+    non-ascii bytes 9679 | replacement characters 0
+    hits: carriage return=0, line ending=0, end-of-line=0, CRLF=0, autocrlf=0, .gitattributes=0, newline==0, read_bytes=0, grep -n=0, line regime=0, working copy=0, checkout=0
+    lines containing `Windows`: 5 at [1306, 1633, 1673, 16865, 39060]
+
+====================================================================================================
+BLOCK L8 - the same shape gates re-taken on the register text after the last marker was substituted
+====================================================================================================
+=== B1 register-decision-numbers --check --base=<cut> | rc=0
+    register 73 row headings, 73 distinct, max D-744, 0 duplicated, 0 malformed, 155 lead-in paragraphs, 0 glued, 72/73 headings separated, 1 flush (1 sheltered, 0 stale), dividers at 4932
+    base 317b541420bf0665ca23b78a6c0d90a7694d9080: 72 headings, 0 lost here
+      sheltered: D-613 at line 675 - named in register-decision-numbers.exceptions, not rewritten here
+    7 claims, 0 refusing
+
+=== B2 register-decision-numbers --control | rc=0
+      decision-number-duplicate: bites (no two rows may book the same `### D-<n>` number)
+      decision-heading-malformed: bites (a `### D` row heading must read `### D-<digits> ` plus a title)
+      decision-row-lost-from-base: bites (every row the base ref carries must still be present here)
+      rules-divider-shape: bites (one `---` divider above the rules heading, with a blank line kept above it)
+      row-heading-blank: bites (a `### D-<n>` row heading is separated from what precedes it by a blank line)
+      row-heading-blank-exemption-live: bites (every sheltered heading named in the exceptions file is still glued here)
+      paragraph-lead-in-blank: bites (a paragraph opened by a bold lead-in is separated from what precedes it by a blank line)
+    control 7 plants, 0 not biting; the unmutated copy refuses 0 ways
+
+=== B3 fence --check, no --except | rc=0
+    audited 1056 files, 0 findings: lf-needle-on-raw-read=0, bare-lf-split-on-raw-read=0, crlf-needle-on-read=0
+    3 claims, 0 refusing
+
+=== B4 tracked leg: the register number gate itself | rc=0
+    ...........                                                              [100%]
+    11 passed in 23.51s
+
+=== B5 register census on the shipped text
+    424766 bytes | 4942 CRLF records | bare LF 0 | sha256 1883862a55
+    records 4942 | row headings 73 | distinct 73 | max D-744 | duplicated 0
+    D-744 heading at [4782] | lead-in paragraphs 155, glued 0 | glued row headings 1
+    `---` lines 23 | rules divider at [4932] | blank above True | blank below True | heading two below True
+    row block: widest 4634 | lines over 99 in the whole file 1408
+    markers left in the row: []
+
+=== B6 the unit as it stands, per path
+M docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md
+     M docs/qa/tools/v26-help-parity-audit/README.md
+    D  docs/qa/tools/v26-help-parity-audit/lf-needle-audit.exceptions
+     M tests/test_line_regime_needles_v26.py
+     M tests/test_project_website_reports_v26.py
+
+    150	0	docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md
+    1	1	docs/qa/tools/v26-help-parity-audit/README.md
+    0	25	docs/qa/tools/v26-help-parity-audit/lf-needle-audit.exceptions
+    23	10	tests/test_line_regime_needles_v26.py
+    9	2	tests/test_project_website_reports_v26.py
+
+====================================================================================================
+BLOCK L8b - the row-scoped census on the shipped text - block span, width, numbering, the four surviving byte censuses, and the deleted blob - with L8's mislabelled widest-line figure corrected
+====================================================================================================
+=== C1 the D-744 block as it ships
+    file 424766 bytes | 4942 CRLF records | bare LF 0 | sha256 1883862a55
+    the cut text splits into 4793 pieces | 4781 shipped lines precede the block | 12 pieces from the divider on
+    block occupies file lines 4782..4931 (1-based) | block lines 150
+    block widest 99 | block lines over 99 0 | block bytes (LF-normalised) 11878
+    block+divider region as bytes: 12096 | CRLF inside it 153 | bare LF inside it 0 | found verbatim in the file: True
+    heading: ### D-744 — PUB-001f: the reports witness's Help reader normalises its own read, and the
+    block ends on '', then '---', then ''
+    last block line before the divider is blank: True | divider at 4932 | blank after it: True | rules heading: '## Rules this register keeps for every future unit'
+
+=== C2 the over-99 census, cut versus shipped
+    cut 317b54142: 4792 lines | 1408 over 99 | widest 4634
+    shipped: 4942 lines | 1408 over 99 | widest 4634 (whole file)
+    contributed by this row: 0 (expected 0) | delta over-99 0
+    lines added by the row: 150 | file lines 4792 -> 4942
+
+=== C3 numbering, this file only
+    row headings 73 | distinct 73 | duplicated 0 | min D-401 | max D-744
+    cut had 72 headings, max D-743 | this row adds 1 and collides with none: True
+    cut headings absent from the shipped file: [] (expected empty)
+    order monotonic: False | places where the number drops: 5 here, 5 on the cut (unchanged by this row)
+    drop pairs here: [(615, 501), (510, 401), (727, 726), (731, 728), (733, 732)]
+    this row is the last row in the file: True (last heading is D-744) | the rules divider is the last `---` in the file: True | `---` lines total 23
+
+=== C4 the row keeps its own promises
+    lead-ins present: 12 of 12
+    lead-ins glued to the previous line: 0
+    blank-separated paragraphs inside the row: 13
+    forbidden markers left in the row: []
+    ascii-only inside the row: False
+    non-ascii characters used: ['§', '—', '…']
+
+=== C5 the other four paths, each one byte census
+    test_project_website_reports_v26.py: 45315 bytes | 959 CRLF | bare LF 0 | sha256 7cc69fad77
+    test_line_regime_needles_v26.py: 12893 bytes | 260 CRLF | bare LF 0 | sha256 f50a8e9761
+    README.md: 53429 bytes | 473 CRLF | bare LF 0 | sha256 b13a03d5ef
+    lf-needle-audit.exceptions on disk: False
+    its blob at the cut: object 9bc27b2ee3 | 2041 bytes | 25 LF records | bare CRLF 0 | sha256 4afa26c970
+    entries it named (non-comment, non-blank lines): ['tests/test_project_website_reports_v26.py']
+    git status for the deletion: D  docs/qa/tools/v26-help-parity-audit/lf-needle-audit.exceptions
+    grep for the deleted filename across the tracked tree:
+      docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md
+      docs/qa/tools/v26-help-parity-audit/README.md
+      docs/workspace/evidence/line3-key-carry-01-carry-reemit-2026-12-29/logs/gates-key-carry.log
+      docs/workspace/evidence/line3-pub001d-scheme-elements-2026-12-27/logs/gates-rebase8.log
+      tests/test_line_regime_needles_v26.py
