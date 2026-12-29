@@ -1,0 +1,17 @@
+=== P10 the number, re-derived live
+    asked at 2026-12-29T08:46:33+0330
+    fetch branches rc=0 (no change)
+    fetch pull heads rc=0 From https://github.com/consttruction-pm/consttruction-pm-platform
+   294b45dc4..51bbef8d3  refs/pull/2563/head -> pr/25
+    origin/main e0a8bde6b4 | 73 headings | max D-744
+    this branch line3/pwrc22-row86-green-witness-2026-12-29 | 74 headings | claims D-745 | added above main: ['D-745']
+    refs scanned: 2099 remote branches, 2576 pull heads
+    refs without the register path: 3752
+    refs that book a heading main does not carry: 4
+    refs booking D-745 besides this branch: 0
+
+=== P10b the numbers every in-flight branch adds above main
+      D-742 -> 4 ref(s): origin/enterprise/adm-004q-code-edit-and, origin/line4/row106-fence-refuses-by-def, pr/2882, pr/2897
+      highest number claimed anywhere: D-744 | first free above main: D-745 | first free overall from 740: D-745
+      is D-745 free across main and every fetched ref: True
+      is D-745 free across main AND every in-flight branch: True

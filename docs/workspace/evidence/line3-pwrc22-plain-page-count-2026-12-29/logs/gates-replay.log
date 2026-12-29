@@ -1,0 +1,204 @@
+=== P12a what the replay brought in (asked 2026-12-29T09:34:41Z)
+    branch head 4cd20eaf84 | origin/main e0a8bde6b4 | commits above main 1
+    CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.tsv main blob 358244 B 05d0651a79 | head blob 358244 B 05d0651a79 | same blob: True
+    key-head-claims.tsv                            main blob   5271 B d4eb3316e6 | head blob   5271 B d4eb3316e6 | same blob: True
+    CUBI_V26_HELP_DECISION_REGISTER.md             main blob 419824 B 5afd6bd52f | head blob 426796 B fb1eeb75bb | same blob: False
+    project-website-v26.mjs                        main blob  73422 B 865ac3e3ff | head blob  74315 B 8d023aeac5 | same blob: False
+    these are object hashes (`git cat-file blob`), so they are what a checkout elsewhere sees. The table is
+    5271 bytes as a blob and 5325 bytes on disk here: core.autocrlf=true re-flows it at checkout.
+    this unit moves 12 paths, +1114 -4
+      +13   -4    apps/web/e2e/project-website-v26.mjs
+      +79   -0    docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md
+      +60   -0    docs/workspace/evidence/line3-pwrc22-plain-page-count-2026-12-29/logs/gates.log
+      +28   -0    docs/workspace/evidence/line3-pwrc22-plain-page-count-2026-12-29/logs/project-website-v26.mjs.lo
+      +14   -0    docs/workspace/evidence/line3-pwrc22-plain-page-count-2026-12-29/logs/register-row.log
+      +107  -0    docs/workspace/evidence/line3-pwrc22-plain-page-count-2026-12-29/logs/repair.log
+      +25   -0    docs/workspace/evidence/line3-pwrc22-plain-page-count-2026-12-29/logs/seam-survey.log
+      +59   -0    docs/workspace/evidence/line3-pwrc22-plain-page-count-2026-12-29/logs/validation.log
+      +88   -0    docs/workspace/evidence/line3-pwrc22-plain-page-count-2026-12-29/logs/witness-run.log
+      +106  -0    docs/workspace/evidence/line3-pwrc22-plain-page-count-2026-12-29/witness.json
+      +147  -0    docs/workspace/evidence/line3-pwrc22-plain-page-count-2026-12-29/witness.md
+      +388  -0    tests/test_pwrc22_plain_page_count.py
+    the keyboard matrix is a path this unit does not move: True
+
+=== P12b the line-regime fence, --check
+    rc=0 | 2 non-empty line(s)
+      audited 1057 files, 0 findings: lf-needle-on-raw-read=0, bare-lf-split-on-raw-read=0, crlf-needle-on-read=0
+      3 claims, 0 refusing
+
+=== P12c the line-regime fence, --control
+    rc=0 | 4 non-empty line(s)
+      control 3 plants, 0 not biting
+
+=== P12d register-decision-numbers --check --base=<new main>
+    rc=0 | 4 non-empty line(s)
+      register 74 row headings, 74 distinct, max D-745, 0 duplicated, 0 malformed, 164 lead-in paragraphs, 0 glued, 73/74 headings separated, 1 flush (1 sheltered, 0 stale), dividers
+      base e0a8bde6b439af4282b8fb762b6be2e936fd7b62: 73 headings, 0 lost here
+      sheltered: D-613 at line 675 - named in register-decision-numbers.exceptions, not rewritten here
+      7 claims, 0 refusing
+
+=== P12e register-decision-numbers --control
+    rc=0 | 8 non-empty line(s)
+      decision-number-duplicate: bites (no two rows may book the same `### D-<n>` number)
+      decision-heading-malformed: bites (a `### D` row heading must read `### D-<digits> ` plus a title)
+      decision-row-lost-from-base: bites (every row the base ref carries must still be present here)
+      rules-divider-shape: bites (one `---` divider above the rules heading, with a blank line kept above it)
+      row-heading-blank: bites (a `### D-<n>` row heading is separated from what precedes it by a blank line)
+      row-heading-blank-exemption-live: bites (every sheltered heading named in the exceptions file is still glued here)
+      paragraph-lead-in-blank: bites (a paragraph opened by a bold lead-in is separated from what precedes it by a blank line)
+      control 7 plants, 0 not biting; the unmutated copy refuses 0 ways
+
+=== P12f line5-closure-census
+    rc=0 | 3 non-empty line(s)
+      census keyboard=136 ({"VERIFIED":91,"BLOCKED":21,"DOCUMENTED DIVERGENCE":24}) context=193 ({"VERIFIED":180,"BLOCKED":9,"DOCUMENTED DIVERGENCE":4}) search=52 ({"VERIFIED":44,"DO
+      census toolbar=139 ({"MATCH":84,"ENTERPRISE_SCOPE":6,"PARTIAL":28,"GAP":15,"DOCUMENTED_DIVERGENCE":5,"P6_DESKTOP_ONLY":1}) register=141 rows, line-5 verified=51 partial=1 zero-
+      GREEN: line 5's four ledgers and its witness rows are in the closed dispositions this census pins
+
+=== P12g build-key-matrix --check
+    rc=0 | 78 non-empty line(s)
+      CHECK NOTE prose_heads quoted=4 unknown=0 from_dumps=45d2c2b05,535a915ab,19dfd040b from_ci_runs=95
+      CHECK NOTE dump_head catalogue=45d2c2b05:ancestor probes=45d2c2b05:ancestor audited=4cd20eaf8
+      CHECK NOTE eol_only docs/qa/CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.tsv - committed as LF, checked out with 137 CRLF endings (358381B on disk vs 358244B committed); normalis
+      CHECK NOTE eol_only docs/qa/CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.md - committed as LF, checked out with 170 CRLF endings (100677B on disk vs 100507B committed); normalisa
+      CHECK NOTE eol_only docs/workspace/evidence/v26-keyboard-parity-2026-12-01/key-audit-v26/search-matrix.tsv - committed as LF, checked out with 73 CRLF endings (4524B on disk vs
+      CHECK RESULT GREEN written=0 compared=3 eol_only=3
+
+=== P12h KB-07 key-head-claims, six readings of one gate
+===   1. --check as the gate runs it
+    rc=1 | 88 non-empty line(s)
+      HEADCHECK TABLE_STALE line 4
+      HEADCHECK TABLE_STALE line 5
+      HEADCHECK TABLE_STALE line 6
+      HEADCHECK TABLE_STALE line 7
+      HEADCHECK TABLE_STALE line 8
+      HEADCHECK TABLE_STALE line 9
+      … 24 more matching line(s)
+
+      every objection reading 1 raised, counted by name: {'TABLE_STALE': 30}
+===   2. KEY_HEAD_CONTROL=1 --check (plants outside the checkout)
+    rc=0 | 14 non-empty line(s)
+      CONTROL main-authority want=no-refusal caught=true findings=0 no line for this plant
+      CONTROL branch-witness want=no-refusal caught=true findings=0 no line for this plant
+      CONTROL booked-head-plain want=no-refusal caught=true findings=0 no line for this plant
+      CONTROL lifeline-stated want=no-refusal caught=true findings=0 no line for this plant
+      CONTROL fingerprint-mention want=no-refusal caught=true findings=0 no line for this plant
+      HEADCHECK CONTROL child rc=1 lines=9
+      HEADCHECK CONTROL PASS: all 12 plants behaved as the guard claims (7 refusals fired, 5 controls not accused)
+
+  3. --emit redirected: rc=0 | HEADCHECK HEAD:docs/qa/CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.tsv -> 53 tokens {"commit":31,"fingerprint":3,"not-an-object":5,"run-id":14}; commit states {"main":20,"
+     the checkout was not written: the table on disk here is still 12cd82827b (working copy, CRLF re-flowed; its blob
+     is main's, see P14e3) | git status on that path: "clean"
+  4. derived 54 rows vs committed 54 rows | header same: True | only in derived 11 | only in committed 11
+      + 06a059e97 | commit | witness-head | origin-branch | 2 | origin/tools/tools-002-aut | - | - | 2 | ENG-KEY-K134 | ACCEPTED
+      + 089a315d3 | commit | witness-head | origin-branch | 1 | pr/2793 | 51490654980 | - | 8 | ENG-KEY-K004,ENG-KEY-K005 | ACCEPTED
+      + 0fd7cbd03 | commit | witness-head | origin-branch | 2 | origin/line5/k104-k105-pub | - | - | 2 | ENG-KEY-K104,ENG-KEY-K105 | ACCEPTED
+      + 25eedc3e9 | commit | witness-head | origin-branch | 2 | origin/feat/eng-cb24-route | - | - | 1 | ENG-KEY-K023 | ACCEPTED
+      + 4a37680e4 | commit | witness-head | origin-branch | 1 | pr/2775 | - | - | 1 | ENG-KEY-K037 | ACCEPTED
+      + 535a915ab | commit | witness-head | origin-branch | 2 | origin/docs/official-previ | - | - | 28 | ENG-KEY-K001,ENG-KEY-K085, | ACCEPTED
+      + 5c9439c76 | commit | witness-head | origin-branch | 2 | origin/line5/cb22-chart-bo | - | - | 2 | ENG-KEY-K051 | ACCEPTED
+      + 6d7f1d91a | commit | witness-head | origin-branch | 2 | origin/line5/k098-k101-reg | - | - | 4 | ENG-KEY-K098,ENG-KEY-K099, | ACCEPTED
+      - 06a059e97 | commit | witness-head | origin-branch | 1 | origin/tools/tools-002-aut | - | - | 2 | ENG-KEY-K134 | ACCEPTED
+      - 089a315d3 | commit-ref | witness-head | run-booked | - | - | 51490654980 | apps/web/e2e/print-letters | 8 | ENG-KEY-K004,ENG-KEY-K005 | ACCEPTED
+      - 0fd7cbd03 | commit | witness-head | origin-branch | 1 | origin/line5/k104-k105-pub | - | - | 2 | ENG-KEY-K104,ENG-KEY-K105 | ACCEPTED
+      - 25eedc3e9 | commit | witness-head | origin-branch | 1 | origin/feat/eng-cb24-route | - | - | 1 | ENG-KEY-K023 | ACCEPTED
+      - 4a37680e4 | commit | witness-head | run-ancestor | - | - | 51322411837 | apps/web/e2e/edit-replace- | 1 | ENG-KEY-K037 | ACCEPTED
+      - 535a915ab | commit | witness-head | origin-branch | 1 | origin/docs/official-previ | - | - | 28 | ENG-KEY-K001,ENG-KEY-K085, | ACCEPTED
+      - 5c9439c76 | commit | witness-head | origin-branch | 1 | origin/line5/cb22-chart-bo | - | - | 2 | ENG-KEY-K051 | ACCEPTED
+      - 6d7f1d91a | commit | witness-head | origin-branch | 1 | origin/line5/k098-k101-reg | - | - | 4 | ENG-KEY-K098,ENG-KEY-K099, | ACCEPTED
+===   5. --check with the matrix planted from origin/main (identical bytes: this unit does not move it)
+    rc=1 | 88 non-empty line(s)
+      HEADCHECK TABLE_STALE line 4
+      HEADCHECK TABLE_STALE line 5
+      HEADCHECK TABLE_STALE line 6
+      HEADCHECK TABLE_STALE line 7
+      … 26 more matching line(s)
+
+===   6. MIS-INVOKED: KEY_HEAD_MATRIX pointed at the help decision register, not the keyboard matrix
+    rc=1 | 138 non-empty line(s)
+      HEAD_AUTHORITY_NOT_ON_MAIN (no row id).# CUBI v26 — Help Decision Register states what the product does by naming 73d9ec43b (reads "…constants comment added in `73d9ec43b…"), b
+      HEAD_AUTHORITY_NOT_ON_MAIN (no row id).# CUBI v26 — Help Decision Register states what the product does by naming be65569c2 (reads "…(`be65569c2…"), but that commit is held onl
+      HEAD_AUTHORITY_NOT_ON_MAIN (no row id).# CUBI v26 — Help Decision Register states what the product does by naming 4b24e8f85 (reads "…work as `4b24e8f85…"), but that commit is h
+      HEAD_AUTHORITY_NOT_ON_MAIN (no row id).# CUBI v26 — Help Decision Register states what the product does by naming be65569c2 (reads "…-01-administration-audit` (`be65569c2…"), b
+      … 134 more matching line(s)
+
+     why reading 6 means nothing: the tool's register constant is CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.tsv, so "no row id" is the keyboard row_id
+     column 0 of a markdown row is a sentence, not an ENG-KEY-* id. Kept as diagnosis, not as a verdict.
+     reading 1 rc=1 | reading 5 rc=1 | same verdict on main's own bytes: True
+     TABLE_STALE lines: reading 1 30, reading 5 30
+
+=== P12i the tokens that diverge, and why they are clone facts
+    06a059e97 | commit | 4 ref(s): local:tools/tools-002-auto-reorg, origin/tools/tools-002-auto-reorg, pr/2541, refs/tmp/2541h
+      ancestor of origin/main: no
+    089a315d3 | commit | 2 ref(s): local:feat/line3-hs017-print-letters-s3, pr/2793
+      ancestor of origin/main: no
+    0fd7cbd03 | commit | 2 ref(s): origin/line5/k104-k105-publish-layouts-2026-12-11, pr/2403
+      ancestor of origin/main: no
+    25eedc3e9 | commit | 2 ref(s): origin/feat/eng-cb24-route-mount, pr/2355
+      ancestor of origin/main: no
+    4a37680e4 | commit | 1 ref(s): pr/2775
+      ancestor of origin/main: no
+    535a915ab | commit | 3 ref(s): local:rb2213, origin/docs/official-preview-url-owner-decision, pr/2213
+      ancestor of origin/main: no
+    pull-head refs in this clone now: 2576 (fetched by block P10 for the number survey)
+    this clone is shallow: false | the tool's NOTE-and-return-0 path is for fetch-depth 1 checkouts, not this one
+
+=== P12j is the new gate inside a tracked leg, and on what checkout
+    ci.yml: 0 relevant line(s)
+    line5-key-matrix-repro.yml: 0 relevant line(s)
+    line5-browser-witness.yml: 2 relevant line(s)
+      fetch-depth: 0
+      fetch-depth: 0
+    tests/test_key_matrix_check.py: 22 def/skip line(s)
+      single byte is written, because a silently skipped carry reads to a reviewer as a repaired register;
+      pytest.skip("node is not on PATH, so the generator cannot be exercised here")
+      def test_unknown_argument_is_refused_before_any_work_is_done(tmp_path) -> None:
+      def test_a_missing_redirect_directory_is_refused(tmp_path) -> None:
+      def test_the_verdict_is_derived_from_the_comparison(generated) -> None:
+      def test_line_ending_normalisation_is_not_drift(generated) -> None:
+      def test_dry_writes_nothing(tmp_path) -> None:
+      def test_in_place_check_cannot_write_the_matrix_it_audits() -> None:
+      def test_a_malformed_carry_file_stops_the_generator_before_it_writes(
+      """A carry that cannot be honoured must abort: a skipped row would leave the register looking repaired."""
+      def test_a_carried_cell_is_applied_once_and_says_what_it_overwrote(tmp_path) -> None:
+      def test_a_carry_that_matches_the_evidence_is_counted_not_double_applied(tmp_path) -> None:
+      def test_raw_mode_drops_every_carry_and_says_so(tmp_path, generated) -> None:
+      "raw mode printed the header describing the carries it skipped"
+      def test_a_missing_carry_file_is_reported_rather_than_invented(tmp_path) -> None:
+      def test_the_committed_carry_file_matches_the_committed_register() -> None:
+      def test_the_register_hand_paragraphs_are_tracked() -> None:
+      def test_the_provenance_tool_verifies_the_committed_carry_file() -> None:
+      verification that quietly skipped a commit would under-report here even while it printed VERIFIED.
+      pytest.skip("actions/checkout defaults to fetch-depth 1, and provenance needs the register's history")
+      def test_the_provenance_tool_refuses_a_carry_named_to_a_commit_this_head_cannot_reach() -> None:
+      leg that does skip on a shallow clone. The tool now refuses that shape by name, and ``KEY_PROV_CONTROL=1``
+
+=== P12k the tracked pytest legs that read what this unit moves, plus KB-07's own file
+    rc=1 | 48 non-empty line(s)
+      instrument did, green in a control run that always passed the knob and broken in exactly this leg.
+      encoding="utf-8", errors="replace", cwd=str(REPO), timeout=1800)
+      >       assert result.returncode == 0, out[-1400:]
+      E         HEADCHECK TABLE_STALE line 29
+      E         HEADCHECK TABLE_STALE line 30
+      E         HEADCHECK TABLE_STALE line 31
+      E         HEADCHECK TABLE_STALE line 32
+      E         HEADCHECK TABLE_STALE docs/qa/tools/v26-help-parity-audit/key-head-claims.tsv is not what HEAD:docs/qa/CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.tsv derives
+      E       assert 1 == 0
+      1 failed, 67 passed in 790.65s (0:13:10)
+      last 8 line(s), whatever they match:
+        | E         HEADCHECK TABLE_STALE docs/qa/tools/v26-help-parity-audit/key-head-claims.tsv is not what HEAD:docs/qa/CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.tsv derives
+        | E
+        | E       assert 1 == 0
+        | E        +  where 1 = CompletedProcess(args=['node', 'docs\\qa\\tools\\v26-help-parity-audit\\key-head-claims.mjs', '--check'], returncode=1...udit/key-head-claims.tsv is not w
+        | tests\test_key_matrix_check.py:1428: AssertionError
+        | =========================== short test summary info ===========================
+        | FAILED tests/test_key_matrix_check.py::test_the_head_claims_table_matches_the_committed_register
+        | 1 failed, 67 passed in 790.65s (0:13:10)
+
+=== P12l this unit's own test file, on the replayed tree
+    rc=0 | 2 non-empty line(s)
+      11 passed in 5.45s
+      last 4 line(s), whatever they match:
+        | ...........                                                              [100%]
+        | 11 passed in 5.45s
+
+=== P12 done in 1293 s
