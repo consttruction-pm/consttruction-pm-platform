@@ -420,6 +420,30 @@ def test_stream_assembles_split_tool_call_and_final_outcome():
     assert final.usage.total_tokens == 7
 
 
+def test_stream_deltas_are_per_chunk_and_never_replay_stale_text():
+    # A chunk that carries only tool arguments (or only reasoning) must yield
+    # empty deltas. Re-emitting the last text fragment would duplicate words in
+    # any consumer that appends streamed deltas.
+    chunks = [
+        json.dumps({"choices": [{"delta": {"content": "A"}}]}),
+        json.dumps({"choices": [{"delta": {"tool_calls": [
+            {"index": 0, "id": "c1", "function": {"name": "activity-read", "arguments": "{}"}}]}}]}),
+        json.dumps({"choices": [{"delta": {"reasoning_content": "R"}}]}),
+        json.dumps({"choices": [{"delta": {"content": "B"}, "finish_reason": "tool_calls"}]}),
+        "[DONE]",
+    ]
+    transport = RecordingTransport(stream_chunks=chunks)
+    adapter = minimax_adapter(transport)
+    events = list(adapter.stream(ChatRequest(messages=(ChatMessage(role="user", content="go"),)), "MiniMax-M4"))
+    assert [(e.text_delta, e.reasoning_delta) for e in events[:-1]] == [
+        ("A", ""), ("", ""), ("", "R"), ("B", ""),
+    ]
+    final = events[-1].outcome
+    assert final is not None
+    assert final.text == "AB" and final.reasoning_content == "R"
+    assert final.tool_calls[0].name == "activity-read"
+
+
 def test_stream_malformed_chunk_raises_invalid_response():
     transport = RecordingTransport(stream_chunks=["not-json"])
     adapter = minimax_adapter(transport)

@@ -241,6 +241,8 @@ class OpenAICompatibleAdapter:
                 raise ProviderError(ErrorKind.INVALID_RESPONSE, None, "the provider stream produced a malformed chunk", False)
             if isinstance(parsed.get("usage"), Mapping):
                 usage = usage_from_payload(parsed)
+            chunk_text = ""
+            chunk_reasoning = ""
             for choice in parsed.get("choices") or ():
                 if not isinstance(choice, Mapping):
                     continue
@@ -251,8 +253,10 @@ class OpenAICompatibleAdapter:
                 delta_text = str(delta.get("content") or "")
                 delta_reasoning = str(delta.get("reasoning_content") or "")
                 if delta_text:
+                    chunk_text += delta_text
                     text_parts.append(delta_text)
                 if delta_reasoning:
+                    chunk_reasoning += delta_reasoning
                     reasoning_parts.append(delta_reasoning)
                 for raw in delta.get("tool_calls") or ():
                     if not isinstance(raw, Mapping):
@@ -267,10 +271,9 @@ class OpenAICompatibleAdapter:
                         slot["name"] = str(function["name"])
                     if function.get("arguments"):
                         slot["arguments"] += str(function["arguments"])
-            yield StreamEvent(
-                text_delta="".join(t for t in text_parts[-1:] if t),
-                reasoning_delta="".join(r for r in reasoning_parts[-1:] if r),
-            )
+            # Emit exactly this chunk's deltas: an empty delta means "nothing new"
+            # and must never replay the previous chunk's text to consumers.
+            yield StreamEvent(text_delta=chunk_text, reasoning_delta=chunk_reasoning)
         outcome = ChatOutcome(
             text="".join(text_parts),
             tool_calls=tuple(
