@@ -413,17 +413,17 @@ def test_mounted_identity_files_match_the_reviewed_design_deliverable() -> None:
     assert '"live-cubi"' in resolver
     for address in ("/api/session", "/api/projects", "p6/earned-value", "/api/enterprise/"):
         assert address in resolver, address
-    # Stage 5 lands the fifth visual environment; map item 21 adds the resources pool and map item 22 the
-    # activity schedule, each bound as a data id and reached through a tab of Engineering. The pin carries
-    # the whole bound list rather than a count: a surface leaves the sample set only when its own leg is
-    # written.
-    assert 'BOUND_ENVIRONMENTS = ["enterprise", "scenario", "reports", "assistant", "workbench", "resources", "activities"]' in " ".join(
+    # Stage 5 lands the fifth visual environment; map item 21 adds the resources pool, map item 22 the
+    # activity schedule and map item 23 the WBS hierarchy, each bound as a data id and reached through a tab
+    # of Engineering. The pin carries the whole bound list rather than a count: a surface leaves the sample
+    # set only when its own leg is written.
+    assert 'BOUND_ENVIRONMENTS = ["enterprise", "scenario", "reports", "assistant", "workbench", "resources", "activities", "wbs"]' in " ".join(
         resolver.split()
     )
-    # Engineering is not in the list above, and cannot be: only two of its tabs are bound, which is what
+    # Engineering is not in the list above, and cannot be: only three of its tabs are bound, which is what
     # the per-tab resolver below is for.
-    assert 'BOUND_TABS = { engineering: ["resources", "activities"] }' in " ".join(resolver.split())
-    assert 'const BOUND_ENVIRONMENTS = ["enterprise", "scenario", "reports", "assistant", "workbench", "resources", "activities"]' in resolver
+    assert 'BOUND_TABS = { engineering: ["resources", "activities", "wbs"] }' in " ".join(resolver.split())
+    assert 'const BOUND_ENVIRONMENTS = ["enterprise", "scenario", "reports", "assistant", "workbench", "resources", "activities", "wbs"]' in resolver
     # The two lists that must move together: the resolver's and the Workbench card's.
     bridge = (ROOT / "apps" / "web" / "src" / "identity-environments.ts").read_text(
         encoding="utf-8"
@@ -1022,9 +1022,9 @@ def test_served_witness_reads_the_workbench_sections_it_claims() -> None:
         "async function runIdentityScenarioJourney", 1
     )[0]
     assert 'await import("/identity/assets/js/source.js")' in enterprise
-    assert ("the browser's own bound list must be the five visual environments plus the two tab ids the register and "
-            in enterprise), "map item 22 widens the bound list this leg asserts on, and its sentence has to say so"
-    assert '"the schedule add: "' in enterprise, "the message must name both reads it now counts, not one"
+    assert ("the browser's own bound list must be the five visual environments plus the three tab ids the register, "
+            in enterprise), "map item 23 widens the bound list this leg asserts on, and its sentence has to say so"
+    assert '"the schedule and the hierarchy add: "' in enterprise, "the message must name all three reads it now counts"
     assert 'lastBound.modes["portfolio-board"] === lastBound.mode_sample' in enterprise
     assert "the fifth identity environment states its live read" in enterprise
     assert "identity-sample-set" not in enterprise, "no identity document is unbound in this build"
@@ -1447,8 +1447,13 @@ def test_the_painted_kpi_basis_states_the_denominator_the_cap_creates() -> None:
     assert "scripted, never served" in item, "and the served half stays open in words"
     assert "90fda1bf0" in map_doc, "the header books #2874's landing, which is what this unit's map edit is for"
     assert "item 19's collision in a different slot" in item, "the class the unit belongs to is named in its own block"
-    for coord in ("source.js:2352-2438", "source.js:2449", "source.js:2469-2476", "source.js:2254",
-                  "source.js:1743", "i18n.js:1074", "i18n.js:151", "i18n.js:876",
+    # Every source.js and i18n.js coordinate here carries this unit's insertions: item 23 appended a resolver to
+    # source.js and 138 lines to i18n.js, and each number was read back at the position it moved to rather than
+    # shifted blind (HEAD's content at 2352 is the tree's at 2354, 2449/2451, 2469/2471, 2254/2256, 1743/1745,
+    # and the dictionary key `i18n.js:876` fa is the tree's `i18n.js:1014`). The route coordinates are in a file
+    # this unit never opened, so they keep their numbers.
+    for coord in ("source.js:2354-2440", "source.js:2451", "source.js:2471-2478", "source.js:2256",
+                  "source.js:1745", "i18n.js:1212", "i18n.js:151", "i18n.js:1014",
                   "project_lifecycle_routes.py:11208", "project_lifecycle_routes.py:11359",
                   "project_lifecycle_routes.py:11415", "project_lifecycle_routes.py:11987"):
         assert coord in map_doc, f"{coord} is a coordinate this unit's insertions moved and re-measured"
@@ -1470,10 +1475,10 @@ def test_resources_tab_reads_the_resource_register_and_prints_only_served_values
     whole_screen = (ROOT / "apps" / "web" / "identity" / "assets" / "js" / "screens-core.js").read_text(encoding="utf-8")
     app = (ROOT / "apps" / "web" / "identity" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
 
-    # The per-tab mode: two tabs of Engineering are bound - the register (item 21) and the schedule (item
-    # 22) - and nothing else about that environment changes. The list is carried whole so a third tab can
-    # only join it by rewriting this pin.
-    assert 'const BOUND_TABS = { engineering: ["resources", "activities"] };' in resolver
+    # The per-tab mode: three tabs of Engineering are bound - the register (item 21), the schedule (item
+    # 22) and the hierarchy (item 23) - and nothing else about that environment changes. The list is carried
+    # whole so a fourth tab can only join it by rewriting this pin.
+    assert 'const BOUND_TABS = { engineering: ["resources", "activities", "wbs"] };' in resolver
     assert "if (tab && (BOUND_TABS[environment] || []).includes(tab)) return environmentDataMode(tab);" in resolver
     assert "if (environment === \"resources\") return resources;" in resolver
 
@@ -1666,22 +1671,36 @@ def test_the_enterprise_leg_follows_the_bound_list_it_compares_against() -> None
     Map item 22 moved the same literal a second time, and with it the tab half: the activities tab is live
     now, so the sample proof of the boundary moved to ``engineering:gantt``. A pin that only counted ids
     would have stayed green through a screen that began claiming a read it does not make.
+
+    Map item 23 moves it a third time — the WBS hierarchy is the eighth id, and the third live tab — so the
+    literal below is now checked twice: against the set this unit measures on the served runtime, and against
+    the register as ``source.js`` actually ships it. The second comparison is the one a browser run cannot
+    make cheaply: the leg and the module are two files, and nothing but this line says they still name the
+    same eight ids.
     """
     legs = (ROOT / "apps" / "web" / "e2e" / "preview-e2e.mjs").read_text(encoding="utf-8")
+    resolver = (ROOT / "apps" / "web" / "identity" / "assets" / "js" / "source.js").read_text(encoding="utf-8")
     journey = legs.split("async function runIdentityEnterpriseJourney", 1)[1].split(
         "async function runIdentityScenarioJourney", 1
     )[0]
-    assert 'JSON.stringify(["enterprise", "scenario", "reports", "assistant", "workbench", "resources", "activities"])' in journey
+    assert 'JSON.stringify(["enterprise", "scenario", "reports", "assistant", "workbench", "resources", "activities", "wbs"])' in journey
+    shipped = re.search(r"const BOUND_ENVIRONMENTS = \[[^\]]*\]", " ".join(resolver.split())).group(0)
+    shipped_ids = shipped[len("const BOUND_ENVIRONMENTS = ["):].rstrip("]")
+    assert f"JSON.stringify([{shipped_ids}])" in " ".join(journey.split()), (
+        "the leg's literal and the shipped register moved apart, so the served comparison the leg performs "
+        "is between the module and a list nobody maintains")
     assert "five visual identities" not in legs, "the leg still names a set the served module no longer holds"
     # The tab question is asked of the module, over the tabs a visitor can actually reach.
     assert 'mod.surfaceMode("engineering", tab)' in journey
     assert 'surfaces["engineering:" + tab]' in journey
-    assert 'for (const tab of ["resources", "activities", "gantt", "summary"])' in journey
+    assert 'for (const tab of ["resources", "activities", "wbs", "gantt", "summary"])' in journey
     # And the sample half of the rule survives the widening, read rather than assumed.
     assert "lastBound.modes.engineering === lastBound.mode_sample" in journey
     assert 'lastBound.surfaces["engineering:resources"] === lastBound.mode_live' in journey
     assert 'lastBound.surfaces["engineering:activities"] === lastBound.mode_live' in journey, \
         "map item 22 binds the activities tab, and the leg that owns the bound list says so"
+    assert 'lastBound.surfaces["engineering:wbs"] === lastBound.mode_live' in journey, \
+        "map item 23 binds the wbs tab, and the leg that owns the bound list says so"
     assert 'lastBound.surfaces["engineering:gantt"] === lastBound.mode_sample' in journey
     assert 'lastBound.surfaces["engineering:summary"] === lastBound.mode_sample' in journey
     assert '.concat("portfolio-board", "engineering")' in journey, "the environment must be in the census it asserts on"
@@ -1956,13 +1975,357 @@ def test_served_activities_witness_reads_the_routes_and_frames_it_claims() -> No
     # way to green. Refusing the softening is the point.
     map_doc = (ROOT / "docs" / "design" / "CUBI_IDENTITY_DATA_BINDING_MAP_2026-12-23.md").read_text(encoding="utf-8")
     item = map_doc.split("22. **The Engineering activities tab", 1)[1].split(
-        "## 5. The data contract the screens bind to", 1
+        "23. **The Engineering wbs tab", 1
     )[0]
     for claim in ("What was wrong here before this unit changed anything.", "What stays open",
                   "SOURCE_UNREACHABLE", "238 edges", "404 `ROUTE_NOT_FOUND`", "?limit=3",
                   "`dataDate` is published `null`", "activitiesWithoutWbsNode", "LAYOUT_NOT_BOUND",
                   "identity/bridge.js:153-163", "identity-activities-tab.mjs",
                   "77/2", "80/2", "82/82", "99/99"):
+        assert claim in item, claim
+
+
+def test_wbs_tab_reads_the_served_hierarchy_and_prints_only_served_values() -> None:
+    """Map item 23: the third tab bound inside an environment that stays sample.
+
+    The pin keeps the two reads apart from each other and from the page, because a screen that folds a
+    hierarchy can still invent one. Measured on the composed runtime over every project the register answers
+    (``D:/Temp/u23/probe-live.log``): ``p6/wbs`` answers 200 with the nodes under
+    ``p6-wbs-master-api.v1`` - 145 rows for ``CUBI-REF-003``, 129 for ``CUBI-REF-001``, 7 for
+    ``cubi-preview-rps-01``, 3 for ``cubi-preview-nse-02`` - and ``p6/activities`` answers 200 with the
+    schedule under ``p6-activity-master-api.v1`` (180, 180, 14 and 6 rows). Every node answer carries
+    ``percent_complete`` null, because the technique is ``activities`` everywhere and never ``milestones``,
+    and every node answer carries the ``milestones`` member itself as an empty list, so an empty milestone
+    column is a served fact here rather than a missing field. The write family composes on this runtime
+    (``POST /p6/wbs`` answers 201, ``http/project_lifecycle_routes.py:4862-4870``), so the card says the
+    screen chose not to use it instead of claiming the address is absent.
+    """
+    resolver = (ROOT / "apps" / "web" / "identity" / "assets" / "js" / "source.js").read_text(encoding="utf-8")
+    whole_screen = (ROOT / "apps" / "web" / "identity" / "assets" / "js" / "screens-core.js").read_text(encoding="utf-8")
+    app = (ROOT / "apps" / "web" / "identity" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+    shell = (ROOT / "apps" / "web" / "identity" / "assets" / "js" / "screens-eng.js").read_text(encoding="utf-8")
+
+    # The hierarchy family, in the routes' own names, with the two contracts the fold was written against.
+    view_block = resolver.split("function buildWbsView", 1)[1].split("function buildWbsSections", 1)[0]
+    for address in ("p6/wbs", "p6/activities"):
+        assert address in resolver, address
+    for contract in ('"p6-wbs-master-api.v1"', '"p6-activity-master-api.v1"'):
+        assert contract in resolver, contract
+    # Exactly two reads, enumerated out of the read body: a third address cannot join quietly, and the routes
+    # the activities tab binds are not this tab's business.
+    read = resolver.split("async function runWbs", 1)[1].split("function failWbs", 1)[0]
+    assert re.findall(r"readJson\(`\$\{base\}([^`]*)`\)", read) == ["/p6/wbs", "/p6/activities"], (
+        "the tab asks exactly two reads of the composed runtime, in the order it lists them")
+    for other in ("POST", "milestones", "relationships", "layouts", "resource", "?limit"):
+        assert other not in read, f"{other} is an address or a verb this read must not touch"
+
+    # The node read is the spine: its refusal blocks the tab, the schedule refusal only removes the counts.
+    assert "if (!nodesRead.ok) return failWbs(nodesRead.error);" in read
+    assert "const scheduleRows = scheduleRead.ok ? (scheduleRead.payload.activities || []) : null;" in resolver
+    assert "countsAnswered: scheduleRows !== null," in resolver
+    assert "for (const n of nodes) n.activityCount = under.has(n.id) ? under.get(n.id) : (scheduleRows ? 0 : null);" in resolver, (
+        "a node with no activity under it is a served zero, and an unanswered schedule is a stated absence")
+
+    # The tree is the answer's parent links, not a code split: `1.COM` and `1.CON` are siblings whose prefix
+    # means nothing to the platform, and a project with duplicate codes would merge them into one branch.
+    assert 'const roots = nodes.filter((n) => n.parentKind === "project" || !n.parent || !byId.has(n.parent));' in view_block
+    assert ".split(\".\")" not in view_block and "code.slice" not in view_block and "code.indexOf" not in view_block, (
+        "the hierarchy is never rebuilt from a code prefix")
+    assert "const kids = new Map();" in view_block, "children are grouped by the parent id the answer named"
+    assert "n.parentMissing = Boolean(n.parent) && !known;" in view_block, (
+        "an answered parent that is not in the list is counted, not quietly made a root")
+
+    # A parent chain that loops cannot recurse forever, and a node the roots cannot reach is printed anyway.
+    assert "const walk = (node, depth, seen) => {" in resolver
+    assert "const next = new Set(seen);" in resolver and "if (next.has(child.id)) continue;" in resolver
+    assert "const detachedNodes = unreachable.size;" in resolver
+    assert "{ node: n, depth: 0, detached: true }" in resolver
+    assert "duplicateIds: nodes.length - byId.size," in resolver, "a repeated wbs_id is a census, not a silent Map overwrite"
+
+    # A null percentage stays null, and an empty member stays distinguishable from an absent one.
+    assert "percent: w.percent_complete === undefined ? null : w.percent_complete," in resolver
+    assert "const carried = Array.isArray(row && row.milestones) ? row.milestones.length : null;" in resolver
+    assert "milestonesCarried: nodes.every((n) => n.milestoneRows !== null) && nodes.length > 0," in resolver
+
+    # The write family is stated, never used: the route the unit measured and an explicit attempt flag.
+    assert 'writes: { composed: true, attempted: false, route: "POST \u2026/p6/wbs \u2192 201 (project_lifecycle_routes.py:4862-4870)" },' in resolver
+    assert 'writes: { composed: true, attempted: false, route: "POST \u2026/p6/wbs" },' in resolver.split("function pendingWbsView", 1)[1]
+
+    # The screen slice: renderWbs only, bounded below by the Costs screen it hands over to.
+    screen = whole_screen.split("export function renderWbs", 1)[1].split("export function renderCosts", 1)[0]
+    printed = re.sub(r"/\*.*?\*/", "", screen, flags=re.S)
+    assert "wbsView()" in printed and "wbsSections()" in printed
+    assert "wbsNodes" not in printed and "wbsGridRow" not in printed, (
+        "the sample hierarchy this tab used to render is authored in data.js; the bound screen may not reach it")
+    # Every hook a witness needs is published as an address, not as prose a substring test would hope to find.
+    for hook in ("data-wbs-tree", 'data-wbs-nodes="', 'data-wbs-roots="', 'data-wbs-depth="', 'data-wbs-mode="',
+                 "data-wbs-shape", "data-wbs-panel", "data-wbs-counts", "data-wbs-count-census", "data-wbs-tally",
+                 "data-wbs-gaps", "data-wbs-writes", "data-wbs-provenance", "data-wbs-open",
+                 'data-wbs data-id="${esc(node.id)}"', 'data-depth="${depth}"', 'data-detached="true"',
+                 'data-orphan="true"', 'data-field="wbsFilter"', 'data-action="wbs-mode"'):
+        assert hook in printed, hook
+    # The count a card declares is the read's own, and it is declared even where it is zero or null.
+    assert 'data-wbs-answered="${view && view.countsAnswered ? "true" : "false"}"' in printed
+    # A percentage the answer did not compute is worded as an absence; a zero would be this document claiming
+    # a completion the platform declined.
+    assert "node.percent == null ? na :" in " ".join(printed.split()), "percentCell must branch on null, not on a default"
+    assert "percent || 0" not in printed and "percent ?? 0" not in printed
+    assert 'const na = `<span class="tertiary">${esc(t(L, "eng.wbsNoValue"))}</span>`;' in printed
+    # An empty milestones member prints as a number; only a member the answer omitted prints as an absence.
+    assert "node.milestoneRows == null" in printed and "milestoneCell" in printed
+    # The milestone address is named with its path parameter, the form the route answers, not a filled-in id.
+    assert "GET \u2026/p6/wbs/:wbs_id/milestones" in printed
+    assert "{wbs_id}" not in printed, "a template placeholder must not reach the page"
+    assert printed.count('disabled title="${esc(t(L, "eng.wbsWritesLocked"))}"') == 3, (
+        "the three write controls are refused with a reason, not removed and not offered")
+    # The header is the eleven columns the answer fills; the four undelivered fields are a card, not a column.
+    head = re.search(r"<thead>.*?</thead>", printed, re.S).group(0)
+    columns = head.count("<th>") + head.count('<th class')
+    assert columns == 11, f"the bound table prints {columns} columns"
+    for undelivered in ("Start", "Finish", "Cost", "Baseline", "Rollup", "Roll-up"):
+        assert undelivered not in head, f"{undelivered} is not answered by /p6/wbs and has no column"
+    for invented in ("PM-100", "CW-221", "SY-620", "Project management", "Civil works", "Superstructure"):
+        assert invented not in printed, f"{invented} is an authored node, and it has no place in the bound screen"
+
+    # The application half: the tab reads for itself, repaints on reload, and persists its own window.
+    assert 'if (name === "engineering" && state.route.sub === "wbs" && wbsState().status === "idle") loadWbs();' in app
+    assert 'else if (state.route.name === "engineering" && state.route.sub === "wbs") loadWbs({ force: true });' in app
+    assert 'const wbsRow = e.target.closest("tr[data-wbs]");' in app, "a served row is selectable by clicking it"
+    assert 'case "wbs-mode": if (WBS_MODES.includes(el.dataset.mode)) wbsSet({ mode: el.dataset.mode }); break;' in app
+    assert 'el.matches(\'[data-field="wbsFilter"]\')' in app, "the filter is a typed input, not a re-read"
+    assert "wbs: state.eng.wbs," in app and 'const WBS_MODES = ["tree", "list"];' in app
+    assert 'typeof storedEng.wbs.sel === "string" ? storedEng.wbs.sel.slice(0, 60) : null' in app, (
+        "a stored selection is capped and typed before it reaches the page")
+
+    # The shell hands the tab over and counts the read, not the sample module.
+    assert 'if (sub === "wbs") body = renderWbs(state);' in shell
+    nav = shell.split('<nav class="eng-nav"', 1)[1].split("</nav>", 1)[0]
+    assert "wbsNodes.length" not in nav and "activities.length" not in nav, "the chip counts the read, not the sample module"
+    assert 'key === "wbs" && wbsState().status === "ready"' in nav, "and it shows no number before the read answers"
+    assert '(((wbsView() || {}).nodes) || []).length' in nav
+
+
+def test_the_bound_wbs_copy_is_translated_in_both_bundles() -> None:
+    """Item 23 ships a third screen. Item 21 wrote this rule for the pool and item 22 re-ran it for the
+    schedule, because the defect class - a label that reaches the page as its own key, or a sentence asking
+    for a variable its call site never sends - is one a new screen reproduces by accident rather than on
+    purpose.
+    """
+    i18n = (ROOT / "apps" / "web" / "identity" / "assets" / "js" / "i18n.js").read_text(encoding="utf-8")
+    screen = (ROOT / "apps" / "web" / "identity" / "assets" / "js" / "screens-core.js").read_text(encoding="utf-8")
+    en = i18n.split("  en: {", 1)[1].split("  fa: {", 1)[0]
+    fa = i18n.split("  fa: {", 1)[1].split("\n};", 1)[0]
+    slice_ = screen.split("export function renderWbs", 1)[1].split("export function renderCosts", 1)[0]
+    keys = sorted(set(re.findall(r'"(eng\.wbs[A-Za-z0-9_]+|state\.retry|common\.status)"', slice_)))
+    assert len(keys) >= 60, f"the bound screen reads its copy from the bundle, found {len(keys)}"
+    for key in keys:
+        assert f'"{key}"' in en, f"{key} missing from the English bundle"
+        assert f'"{key}"' in fa, f"{key} missing from the Persian bundle"
+    for key in keys:
+        raw = re.search(r'"%s": "([^"]*)"' % re.escape(key), en)
+        if not raw:
+            continue
+        asked = set(re.findall(r"\{(\w+)\}", raw.group(1)))
+        if not asked:
+            continue
+        sent = re.findall(r't\(L, "%s", \{([^}]*)\}' % re.escape(key), slice_)
+        assert sent, f"{key} asks for {sorted(asked)} but the screen never passes variables"
+        supplied = set(re.findall(r"(\w+):", " ".join(sent)))
+        assert asked <= supplied, f"{key} asks for {sorted(asked)}, the call site sends {sorted(supplied)}"
+    # The two sentences that make claims about the runtime are pinned as sentences, in both bundles: the
+    # milestone gap has to say which address does answer, and the write card has to count what this screen
+    # sent rather than what the platform is capable of.
+    for bundle, text in (("en", en), ("fa", fa)):
+        gap = re.search(r'"eng\.wbsGapMilestones": "([^"]*)"', text).group(1)
+        assert "{route}" in gap and "200" in gap, f"{bundle} states the milestone gap without the address that answers"
+        sent = re.search(r'"eng\.wbsWritesSent": "([^"]*)"', text).group(1)
+        assert "{n}" in sent, f"{bundle} states a write count the screen cannot compute"
+        locked = re.search(r'"eng\.wbsWritesLocked": "([^"]*)"', text).group(1)
+        assert "read" in locked.lower() or "\u062e\u0648\u0627\u0646\u062f\u0646" in locked, (
+            f"{bundle} refuses the write without saying what this surface does send")
+        route = re.search(r'"eng\.wbsWritesRoute": "([^"]*)"', text).group(1)
+        assert "{route}" in route and "201" in route, f"{bundle} states a write route without its measured answer"
+    # The absence has a word of its own in both bundles; a screen that prints "-" for a field the platform
+    # never sent would leave a reader to guess whether zero and unanswered are the same thing here.
+    for bundle, text_ in (("en", en), ("fa", fa)):
+        assert re.search(r'"eng\.wbsNoValue": "([^"]*)"', text_).group(1).strip(), f"{bundle} has no word for an unanswered field"
+        assert re.search(r'"eng\.wbsMemberAbsent": "([^"]*)"', text_).group(1).strip(), f"{bundle} cannot tell an empty member from a missing one"
+        assert re.search(r'"eng\.wbsCountsUnavailable": "([^"]*)"', text_).group(1).strip(), f"{bundle} has no wording for an unanswered count"
+
+
+def test_served_wbs_witness_reads_the_routes_and_frames_it_claims() -> None:
+    """Item 23's distinguishing claim is that ``GET /p6/wbs/{id}/milestones`` answers 200 with the kind
+    ``p6_wbs_milestones`` while the collection carries an empty ``milestones`` member for every node.
+
+    A fixture can be written to answer anything, including an address the composed runtime does not have, so
+    the unit's evidence is a browser leg - and a leg is only evidence while something reads it. Every line
+    below refuses a way this leg could go soft: probing one address but claiming the tree came from it,
+    reading a dataset key the screen never publishes (a check that passes on an empty hook list), counting its
+    own per-node probes among the screen's loads, accepting an authored hierarchy as the answer, naming a
+    project instead of taking one from the register, or stamping a report that does not say which tree it ran
+    against. The three measurements that each cost a red run in this unit - the frozen load census, the
+    exact code span, and the null-guarded panel fact - are pinned by name.
+    """
+    witness = (ROOT / "apps" / "web" / "e2e" / "identity-wbs-tree.mjs").read_text(encoding="utf-8")
+    resolver = (ROOT / "apps" / "web" / "identity" / "assets" / "js" / "source.js").read_text(encoding="utf-8")
+    screen = (ROOT / "apps" / "web" / "identity" / "assets" / "js" / "screens-core.js").read_text(encoding="utf-8")
+    sample = (ROOT / "apps" / "web" / "identity" / "assets" / "js" / "data.js").read_text(encoding="utf-8")
+
+    # Shared harness, and a report that says which tree it witnessed: witness-boot.test.mjs enforces the
+    # shape, these lines enforce that this leg joined it.
+    assert 'import { ensurePreview, stampWitnessReport } from "./witness-boot.mjs";' in witness
+    assert 'import { artifactsDir, gitHead, launchChrome, Page } from "./preview-e2e.mjs";' in witness
+    assert "await ensurePreview(baseUrl, log)" in witness
+    assert "stampWitnessReport(report, scenarios)" in witness
+    assert "head = gitHead()" in witness
+    assert "gitHead: head," in witness and "testedCodeSha: process.env.CUBI_TESTED_CODE_SHA ?? head," in witness
+    assert "if (witness) await witness.stop();" in witness
+    assert 'writeFileSync(join(outDir, "identity-wbs-tree.json")' in witness
+    assert 'if (report.status !== "passed") process.exitCode = 1;' in witness, "a red leg must be a red run"
+
+    # Routes: the leg asks the runtime the same two questions twice, in the resolver's own order, and the two
+    # it claims as the screen's reads are exactly the two the resolver makes. The per-node pair is built from
+    # an id the answer sent, so it cannot be the source of the tree it is checking.
+    grabs = re.findall(r'grab\(base \+ "(/p6/[a-z?=_0-9.-]*)"', witness)
+    assert len(grabs) == 4, f"the schedule probe and the route probe must ask the same two questions: {grabs}"
+    assert grabs[:2] == grabs[2:], "the two blocks drifted apart, so one of them is not measuring the other"
+    read_block = resolver.split("async function runWbs", 1)[1].split("function failWbs", 1)[0]
+    assert re.findall(r"readJson\(`\$\{base\}([^`]*)`\)", read_block) == ["/p6/wbs", "/p6/activities"], (
+        "the resolver's reads moved")
+    assert grabs[:2] == ["/p6/wbs", "/p6/activities"], (
+        "the leg probes addresses the bound screen does not read, so its agreement proves nothing")
+    assert witness.count('grab(base + "/p6/wbs/" + encodeURIComponent(firstId))') == 2, (
+        "the per-node probe is built from an id the answer sent, and it is asked in both blocks")
+    assert witness.count('encodeURIComponent(firstId) + "/milestones"') == 2
+    assert set(re.findall(r'"(/p6/[a-z/_-]+)"', witness)) == {"/p6/activities", "/p6/wbs", "/p6/wbs/"}, (
+        "a route address was added to the leg")
+    assert 'const NODES_CONTRACT = "p6-wbs-master-api.v1";' in witness
+    assert 'const SCHEDULE_CONTRACT = "p6-activity-master-api.v1";' in witness
+    for contract in ("p6-wbs-master-api.v1", "p6-activity-master-api.v1"):
+        assert contract in resolver, contract
+
+    # The vocabularies are the enumerated ones the unit measured, carried as lists so an added member is a
+    # red pin and not a quietly widening check.
+    assert 'const PARENT_KINDS = ["project", "wbs"];' in witness
+    assert 'const STATUSES = ["planned", "active", "inactive", "what_if"];' in witness
+    assert 'const TECHNIQUES = ["activities", "milestones"];' in witness
+    for probe in ("WB-ROUTES-status-vocabulary-is-the-enumerated-one",
+                  "WB-ROUTES-technique-vocabulary-is-the-enumerated-one",
+                  "WB-ROUTES-percent-is-null-unless-the-technique-computes-one",
+                  "WB-ROUTES-the-milestones-member-is-carried-on-every-node",
+                  "WB-ROUTES-the-collection-has-only-its-two-top-members"):
+        assert probe in witness, probe
+    # The one claim only a served runtime can decide, and the refusal to accept it from the collection.
+    assert "WB-ROUTES-the-milestone-address-answers-200" in witness
+    assert "WB-ROUTES-the-milestone-answer-is-the-address-it-was-asked-for" in witness
+    assert "WB-MILESTONES-the-milestone-address-answered-this-very-session" in witness
+    assert "p6_wbs_milestones" in witness, "the leg must check the kind the address answers, not just a 200"
+    assert "WB-MILESTONES-the-address-is-named-with-its-parameter" in witness
+    assert "WB-MILESTONES-no-unfilled-placeholder-reaches-the-page" in witness
+    # Nothing is expected to be refused on this tab, so an empty refusal set is the claim, and a fixture
+    # that started answering 4xx would fail the leg rather than pass it.
+    assert re.findall(r"^const CLAIMED = \[(.*)\]", witness, re.M) == [""], (
+        "both reads on this tab answer; a 4xx expectation here is a softening, not a guard")
+    assert "WB-REFUSAL-the-answered-schedule-is-not-refused" in witness
+    assert "WB-REFUSAL-no-invented-fault-code-is-on-the-page" in witness
+
+    # Frames: every selector and dataset key the leg reads is one the bound screen publishes, so a renamed
+    # hook fails the pin instead of quietly shrinking the leg to a fetch test.
+    for selector in ("tr.wbs-row", "[data-wbs-tree]", "[data-wbs-panel]", "[data-wbs-counts]",
+                     "[data-wbs-count-census]", "[data-wbs-tally]", "[data-wbs-shape]", "[data-wbs-gaps]",
+                     "[data-wbs-writes]", "[data-wbs-provenance]", "[data-wbs-open]", ".pkg-code",
+                     '[data-action="wbs-mode"]', '[data-field="wbsFilter"]', '.eng-nav a[href='):
+        assert selector in witness, selector
+    for hook in ("data-wbs-tree", "data-wbs-nodes", "data-wbs-id", "data-detached", "data-orphan",
+                 "data-selected", "data-wbs-answered", 'data-field="wbsFilter"', 'data-action="wbs-mode"'):
+        assert hook in screen, hook
+    # The rows carry plain attributes; `dataset.wbsDepth` belongs to the table, `dataset.depth` to the row.
+    assert "row.dataset.depth" in witness and "row.dataset.parentKind" in witness
+    assert "table.dataset.wbsDepth" in witness or "t.dataset.wbsDepth" in witness
+    assert "panel.dataset.wbsId" in witness
+    assert "row.dataset.wbsDepth" not in witness and "row.dataset.wbsNodes" not in witness, (
+        "a dataset guess on the wrong element reads undefined and passes on an empty list")
+    # The code column is compared as its own span, so a null code must leave it empty rather than print the
+    # word null, and a code that prefixes another node's cannot borrow that row's text.
+    assert "codeSpan" in witness and "WB-PAINT-the-code-column-is-the-served-code" in witness
+    assert "factPrinted" in witness and "WB-VIEW-the-panel-facts-are-the-answer-s-own" in witness
+
+    # The recomputation is the harness's own fold, not a call into the shipped module, so the two can disagree.
+    for own in ("function foldNodes", "function recompute", "unreachableCount", "activitiesWithoutNode",
+                "duplicateCodes", "milestonesCarried"):
+        assert own in witness, own
+    assert "WB-PAINT-the-order-is-the-answers-own-walk" in witness
+    assert "WB-PAINT-every-parent-precedes-its-child" in witness
+    assert "WB-PAINT-no-node-is-printed-twice" in witness
+
+    # The load census is frozen at paint, so the harness's own per-node probes cannot be charged to the
+    # screen, and the screen's two addresses cannot be counted from prose.
+    assert "loadCensus = requests.slice();" in witness
+    assert '"/p6/activities,/p6/wbs"' in witness
+    assert "WB-CLEAN-the-load-never-went-down-a-node-path" in witness
+    assert "WB-CLEAN-the-load-asked-no-query" in witness
+    assert "WB-CLEAN-the-card-does-not-count-its-own-probes" in witness
+    assert 'method: "POST"' not in witness, "the wbs leg may not write through the platform"
+    assert "WB-ROUTES-the-leg-never-sent-a-write" in witness and "WB-CLEAN-no-write-was-ever-sent" in witness
+    assert "WB-CLEAN-writes-are-refused-not-offered" in witness
+
+    # The project comes from the served register, probed for a hierarchy that answers on the measured
+    # contract, so no id authored in this file can be what the leg agrees with.
+    assert 'fetch("/api/projects"' in witness
+    assert "WB-ENTRY-the-target-is-the-richest-hierarchy-in-the-register" in witness
+    assert "WB-ENTRY-the-answering-read-is-on-the-measured-contract" in witness
+    assert "CUBI-REF" not in witness, "the witness may not name a project of its own"
+
+    # The ban list is the shipped sample hierarchy, checked against the file that authors it: a name nothing
+    # writes anywhere is a check that cannot fail.
+    invented = re.findall(r"^const INVENTED = \[([^\]]*)\]", witness, re.M)[0]
+    names = [n.strip().strip('"') for n in invented.split(",") if n.strip()]
+    assert len(names) >= 5, names
+    for name in names:
+        assert name in sample, f"{name} is banned by the witness but authored nowhere, so the ban never bites"
+
+    # The reload finding is measured, not steered around: the CDP reload of the address the visitor is on,
+    # its cause named from the document that causes it, and the deep-link half run separately on the address
+    # where the fragment survives.
+    assert 'page.cdp.send("Page.reload", { ignoreCache: false })' in witness
+    assert "page.evaluate(`location.reload()" not in witness
+    assert "identity/bridge.js" in witness
+    assert "WB-RELOAD-a-path-shaped-address-returns-its-own-environment" in witness
+    assert '`${baseUrl}/identity/?project=${encodeURIComponent(target)}#/engineering/wbs`' in witness
+    assert 'page.cdp.send("Page.navigate", { url: deepHref })' in witness
+    assert 'restored.hash === "#/engineering/wbs"' in witness
+    assert "WB-RELOAD-the-stored-window-is-the-one-persisted" in witness, (
+        "the window the leg seeds has to be the one the module writes back")
+
+    # The tab boundary is witnessed from both sides, and the sample side is the gantt route: map item 23
+    # bound wbs, so asking this leg to find a sample wbs tab would ask a bound screen to prove it is not.
+    assert '"#/engineering/wbs"' in witness and '"#/engineering/gantt"' in witness
+    assert "WB-CHIP-sibling-tab-is-labelled-sample" in witness
+    assert "WB-CHIP-sibling-tab-holds-no-bound-rows" in witness
+    assert "WB-CHIP-returning-restores-the-live-label" in witness
+    assert witness.count('await scenario("WB-') >= 14, "the leg collapsed to fewer served scenarios than it shipped with"
+    assert len(re.findall(r'record\("WB-', witness)) >= 120, "checks were dropped from the leg, not only renamed"
+
+    # Item 23's own sentences are pinned the way item 22's are. A claim that leaves the document is a claim this
+    # unit stopped proving, and the served figures are the ones a reader would otherwise take from a fixture: the
+    # red chain, the battery count, the two contracts, the route that answers empty, the coordinate the map had
+    # to re-read for this unit's own insertions, and the honest state of the booted leg.
+    map_doc = (ROOT / "docs" / "design" / "CUBI_IDENTITY_DATA_BINDING_MAP_2026-12-23.md").read_text(encoding="utf-8")
+    item = map_doc.split("23. **The Engineering wbs tab", 1)[1].split(
+        "## 5. The data contract the screens bind to", 1
+    )[0]
+    for claim in (
+        "What was wrong here before this unit changed anything.", "What stays open", "Coordinates:",
+        "p6-wbs-master-api.v1", "p6-activity-master-api.v1", "p6_wbs_milestones", "WBS-CUBI-REF-003",
+        "renderWbsExplorer", "countsAnswered: scheduleRows !== null", "detachedNodes", "duplicateIds",
+        "milestonesCarried", "percent_complete_technique", "preview-rps-01", "4862-4870", "data-wbs-tree",
+        "82 cases, 79 pass / 3 fail", "96 pass / 0 fail in 4431 ms", "7 defects, 7 caught",
+        "39 passed / 2 failed", "1 failed / 43 passed", "routing-6-i18nstale.log", "125 checks over 14",
+        "identity-wbs-tree.mjs", "The booted WBS leg has not run at this head", "Seven Engineering tabs remain",
+        "eng.wbsSummary", "no sender anywhere in the", "149** resolvable coordinates", "**68** resolve where they",
+        "7 plants, 7 caught", "src/construction_pm/http/project_lifecycle_routes.py", "source.js:580", ":582-585",
+        "test_identity_environment_routing.py:1455",
+    ):
         assert claim in item, claim
 
 

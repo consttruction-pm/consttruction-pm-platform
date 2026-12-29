@@ -26,6 +26,7 @@ import {
   workbenchState, loadWorkbench, selectPortfolioGroup,
   resourcesState, resourcesView, loadResources,
   activitiesState, activitiesView, loadActivities,
+  wbsState, wbsView, loadWbs,
   identityActorState, loadIdentityActor,
 } from "./source.js";
 
@@ -130,6 +131,10 @@ const RES_TABS = ["details", "roles", "prices", "notes"];
 const RES_GRANS = ["month", "week"];
 const ACT_TABS = ["status", "dates", "gaps"];
 const ACT_MODES = ["wbs", "list"];
+/* The bound WBS tab (map item 23) has its own two modes — the hierarchy the answer builds, or a flat list of
+   the nodes it named — and the same boot rule as the others: the stored view is restored below, so the
+   vocabulary it is checked against has to be declared before that. */
+const WBS_MODES = ["tree", "list"];
 const storedEng = readEngView();
 for (const key of ["collapsed", "groupCollapsed", "labels", "checked"]) {
   if (storedEng[key] && typeof storedEng[key] === "object" && !Array.isArray(storedEng[key]) && key !== "checked") state.eng[key] = storedEng[key];
@@ -183,6 +188,16 @@ if (storedEng.act && typeof storedEng.act === "object") {
     filter: typeof storedEng.act.filter === "string" ? storedEng.act.filter.slice(0, 60) : "",
   };
 }
+/* The bound WBS tab (map item 23) stores the same three things, and a stored node id is carried as text for
+   the same reason as above: `/p6/wbs` has not answered at boot, so only the renderer can say whether the
+   register still names that node. */
+if (storedEng.wbs && typeof storedEng.wbs === "object") {
+  state.eng.wbs = {
+    mode: WBS_MODES.includes(storedEng.wbs.mode) ? storedEng.wbs.mode : "tree",
+    sel: typeof storedEng.wbs.sel === "string" ? storedEng.wbs.sel.slice(0, 60) : null,
+    filter: typeof storedEng.wbs.filter === "string" ? storedEng.wbs.filter.slice(0, 60) : "",
+  };
+}
 if (storedEng.toolbars && typeof storedEng.toolbars === "object") {
   state.eng.toolbars = { command: storedEng.toolbars.command !== false, filter: storedEng.toolbars.filter !== false, view: storedEng.toolbars.view !== false };
 }
@@ -201,6 +216,7 @@ function saveEngView() {
       cal: state.eng.cal,
       res: state.eng.res,
       act: state.eng.act,
+      wbs: state.eng.wbs,
       toolbars: state.eng.toolbars,
     }));
   } catch { /* session storage can be unavailable; view still works in-memory */ }
@@ -308,9 +324,9 @@ function applyShell() {
   /* The status line must describe the environment the visitor is actually in. A
      bound screen reads the platform, so it is not labelled synthetic; the carried
      project id comes from the real workspace key rather than the sample module.
-     Engineering is the first environment bound one tab deep: the route's sub-tab
-     is part of the question, so the Resources tab reads live while its siblings
-     stay on the sample (map item 21). */
+     Engineering is the environment bound one tab deep: the route's sub-tab is part of the question, so the
+     Resources, Activities and WBS tabs read live while the other seven stay on the sample (map items 21,
+     22 and 23). */
   const liveEnvironment = surfaceMode(state.route.name, state.route.sub) === MODE_LIVE;
   const bridgeCtx = typeof window !== "undefined" ? window.__CUBI_IDENTITY__ : null;
   const meta = $("#statusbar-meta");
@@ -364,7 +380,7 @@ function afterRender() {
   bindDetailsResize();
   bindGanttTimescaleDrag();
   if (restoreFocus) {
-    const input = $('[data-role="eng-search"]') || $('[data-field="resFilter"]') || $('[data-field="actFilter"]');
+    const input = $('[data-role="eng-search"]') || $('[data-field="resFilter"]') || $('[data-field="actFilter"]') || $('[data-field="wbsFilter"]');
     if (input) {
       input.focus();
       const len = input.value.length;
@@ -1895,6 +1911,25 @@ function actSelectRow(id) {
   actSet({ sel: id });
 }
 
+/* The bound WBS tab (map item 23) keeps its own window state, and the selection is checked against the
+   nodes the read answered: a node the register did not list cannot be selected, so a stale stored id simply
+   falls back to the first served node in the renderer. */
+function wbsUi() {
+  return state.eng.wbs || (state.eng.wbs = { mode: "tree", sel: null, filter: "" });
+}
+
+function wbsSet(patch) {
+  Object.assign(wbsUi(), patch);
+  saveEngView();
+  render();
+}
+
+function wbsSelectNode(id) {
+  const nodes = ((wbsView() || {}).nodes) || [];
+  if (!nodes.some((n) => n.id === id)) return;
+  wbsSet({ sel: id });
+}
+
 /** Command-bar and toolbar jump: open the activity's Details on its Resources tab (p.172, p.219). */
 function resGotoActivity(id, ref) {
   const L = state.lang;
@@ -2710,10 +2745,10 @@ document.addEventListener("click", (e) => {
   if (paletteActivity) { closeDialog(); openActivity(paletteActivity.dataset.paletteActivity); return; }
 
   const el = e.target.closest("[data-action]");
-  /* Three tables select a row by clicking anywhere in it, and none of their rows carry a data-action of
-     its own, so the whole-row hit is resolved here: a calendar row, then the two bound platform tables
-     whose rows are marked `data-res` (map item 21) and `data-act` (map item 22). A row button that does
-     carry its own data-action wins, because `el` is set before this runs. */
+  /* Four tables select a row by clicking anywhere in it, and none of their rows carry a data-action of
+     its own, so the whole-row hit is resolved here: a calendar row, then the three bound platform tables
+     whose rows are marked `data-res` (map item 21), `data-act` (map item 22) and `data-wbs` (map item 23).
+     A row button that does carry its own data-action wins, because `el` is set before this runs. */
   if (!el) {
     const calRow = e.target.closest("[data-cal]");
     if (calRow) { calSelectRow(calRow.dataset.id); return; }
@@ -2722,6 +2757,10 @@ document.addEventListener("click", (e) => {
     else {
       const actRow = e.target.closest("tr[data-act]");
       if (actRow) actSelectRow(actRow.dataset.id);
+      else {
+        const wbsRow = e.target.closest("tr[data-wbs]");
+        if (wbsRow) wbsSelectNode(wbsRow.dataset.id);
+      }
     }
     return;
   }
@@ -2818,6 +2857,8 @@ document.addEventListener("click", (e) => {
     /* Bound Activities tab: grouping, details tab. Selection is handled with the whole-row hit above. */
     case "act-mode": if (ACT_MODES.includes(el.dataset.mode)) actSet({ mode: el.dataset.mode }); break;
     case "act-tab": if (ACT_TABS.includes(el.dataset.tab)) actSet({ tab: el.dataset.tab }); break;
+    /* Bound WBS tab: hierarchy or flat list. Node selection rides the whole-row hit above. */
+    case "wbs-mode": if (WBS_MODES.includes(el.dataset.mode)) wbsSet({ mode: el.dataset.mode }); break;
     case "res-gran": if (RES_GRANS.includes(el.dataset.gran)) resSet({ gran: el.dataset.gran }); break;
     case "res-add": resDialog("add"); break;
     case "res-modify": resDialog("edit", el.dataset.id); break;
@@ -3016,6 +3057,7 @@ document.addEventListener("click", (e) => {
       else if (state.route.name === "workbench") loadWorkbench({ force: true });
       else if (state.route.name === "engineering" && state.route.sub === "resources") loadResources({ force: true });
       else if (state.route.name === "engineering" && state.route.sub === "activities") loadActivities({ force: true });
+      else if (state.route.name === "engineering" && state.route.sub === "wbs") loadWbs({ force: true });
       else loadEnterprise({ force: true });
       /* The provider card is its own read on the assistant screen; a retry re-asks the status
          route so a gateway that was refused, and a gateway merely offline, print their own truth. */
@@ -3201,6 +3243,13 @@ document.addEventListener("input", (e) => {
   } else if (el.matches('[data-field="actFilter"]')) {
     /* Schedule filter (map item 22): narrows the rows the read answered, and asks the server nothing. */
     actView().filter = el.value;
+    saveEngView();
+    restoreFocus = true;
+    render();
+  } else if (el.matches('[data-field="wbsFilter"]')) {
+    /* Hierarchy filter (map item 23): narrows the nodes the read answered, in the order it answered them,
+       and asks the server nothing. */
+    wbsUi().filter = el.value;
     saveEngView();
     restoreFocus = true;
     render();
@@ -3401,11 +3450,13 @@ function ensureEnvironmentData() {
   if (name === "assistant" && assistantState().status === "idle") loadAssistant();
   if (name === "assistant" && providerState().status === "idle") loadProviderStatus();
   if (name === "workbench" && workbenchState().status === "idle") loadWorkbench();
-  /* The Engineering environment is sample; its Resources and Activities tabs are the two bound surfaces
-     inside it (map items 21 and 22), so a read starts when one of those tabs is entered and no other
-     Engineering tab spends a request. The Activities tab spends four GETs on the schedule family. */
+  /* The Engineering environment is sample; its Resources, Activities and WBS tabs are the three bound
+     surfaces inside it (map items 21, 22 and 23), so a read starts when one of those tabs is entered and no
+     other Engineering tab spends a request. The Activities tab spends four GETs on the schedule family and
+     the WBS tab two on the hierarchy and its activity counts. */
   if (name === "engineering" && state.route.sub === "resources" && resourcesState().status === "idle") loadResources();
   if (name === "engineering" && state.route.sub === "activities" && activitiesState().status === "idle") loadActivities();
+  if (name === "engineering" && state.route.sub === "wbs" && wbsState().status === "idle") loadWbs();
 }
 
 state.route = routeFromHash();

@@ -379,20 +379,21 @@ test("every visual identity is bound, and the sample mode only exists for an id 
   const mod = await loadResolver("sample", {});
   assert.deepEqual(
     mod.BOUND_ENVIRONMENTS,
-    ["enterprise", "scenario", "reports", "assistant", "workbench", "resources", "activities"],
-    "stage 5 reaches the fifth visual identity, map item 21 adds the resources pool and map item 22 the activity schedule, and no other id",
+    ["enterprise", "scenario", "reports", "assistant", "workbench", "resources", "activities", "wbs"],
+    "stage 5 reaches the fifth visual identity, map item 21 adds the resources pool, map item 22 the activity schedule and map item 23 the WBS hierarchy, and no other id",
   );
   for (const id of mod.BOUND_ENVIRONMENTS) {
     assert.equal(mod.isEnvironmentBound(id), true, `${id} reads the platform`);
     assert.equal(mod.environmentDataMode(id), mod.MODE_LIVE, `${id} never shows the sample set`);
   }
-  /* `resources` and `activities` are bound as data ids and not as routed environments: Engineering itself
-     is still the sample, and only those two tabs are live. That split is what surfaceMode guards. */
+  /* `resources`, `activities` and `wbs` are bound as data ids and not as routed environments: Engineering
+     itself is still the sample, and only those three tabs are live. That split is what surfaceMode guards. */
   assert.equal(mod.environmentDataMode("engineering"), mod.MODE_SAMPLE, "the environment that carries the bound tabs stays sample");
   assert.equal(mod.surfaceMode("engineering", "resources"), mod.MODE_LIVE);
   assert.equal(mod.surfaceMode("engineering", "activities"), mod.MODE_LIVE, "map item 22 binds the activities tab");
-  for (const sibling of ["gantt", "wbs", "costs", "progress", "baselines", "calendars", "relationships", "reports"]) {
-    assert.equal(mod.surfaceMode("engineering", sibling), mod.MODE_SAMPLE, `the ${sibling} tab beside the two bound ones stays sample`);
+  assert.equal(mod.surfaceMode("engineering", "wbs"), mod.MODE_LIVE, "map item 23 binds the wbs tab");
+  for (const sibling of ["gantt", "costs", "progress", "baselines", "calendars", "relationships", "reports"]) {
+    assert.equal(mod.surfaceMode("engineering", sibling), mod.MODE_SAMPLE, `the ${sibling} tab beside the three bound ones stays sample`);
   }
   assert.equal(mod.surfaceMode("engineering"), mod.MODE_SAMPLE, "asking the environment, not a tab, is still the sample answer");
   /* The sample label survives only as the mode an unbound id would carry, which is no id the
@@ -1977,7 +1978,7 @@ test("the bound workbench paints served values and no prototype copy", async () 
  *
  * `MAX_WORKBENCH_ROWS = 6` (source.js:62) has never had more than five rows in front of it here: the
  * runtime answers 5, the served-five census above asserts `registerTruncated === false`, so the
- * `> MAX_WORKBENCH_ROWS` branch at source.js:2254 was live code with nothing running through it.
+ * `> MAX_WORKBENCH_ROWS` branch at source.js:2256 was live code with nothing running through it.
  * These cases plant the over-cap shape on the same `/api/projects` route the screen already reads,
  * and they leave every served-five assertion above untouched. What this runtime cannot supply — a
  * *served* over-cap register — stays registered as unproven in item 18 rather than being quietly
@@ -2363,17 +2364,17 @@ test("the client posts what the control holds and never substitutes a key of its
 
 /* ==================== the Enterprise register's cap statement (map item 19) ======================
  *
- * `MAX_REGISTER_ROWS = 12` (source.js:59) cuts the register at source.js:654, and the load deliberately
- * keeps two different numbers (source.js:725): `reads.register` comes from the uncut array, so it is the
+ * `MAX_REGISTER_ROWS = 12` (source.js:59) cuts the register at source.js:656, and the load deliberately
+ * keeps two different numbers (source.js:727): `reads.register` comes from the uncut array, so it is the
  * route's own size, while `reads.projects` is what the load read. `screens-other.js:61` prints
  * `ent.readsTruncated` when and only when the load reports a cut. Nothing had ever put more than twelve
  * rows in front of it — this runtime answers 5 register rows and the Enterprise fixture answers 2 — and the
  * sentence was unreachable for a second, quieter reason: `i18n.js` declared `ent.readsTruncated` twice in
  * each language, and a lookup answers the last declaration - the sentence keyed to `{max}`, which the call
- * site never passes and `t()` (i18n.js:1074) fills only with what it is handed. Measured before the delete,
+ * site never passes and `t()` (i18n.js:1212) fills only with what it is handed. Measured before the delete,
  * `t("en","ent.readsTruncated",{register:14,projects:12})` answered "Register capped at {max} projects for
  * this load." This unit deletes the two shadowing declarations; the sentences that survive name both
- * numbers the call site holds (i18n.js:151 en, i18n.js:876 fa).
+ * numbers the call site holds (i18n.js:151 en, i18n.js:1014 fa).
  *
  * These cases plant the over-cap shape on the route the Enterprise screen already reads and take the
  * served rows from that route rather than restating them, so the cap cuts the platform's own rows. What
@@ -2515,8 +2516,8 @@ test("a refused Enterprise register claims no cut", async () => {
 /* ==================== the KPI card's own denominator (map item 20) ======================
  *
  * Item 19 registered, rather than repaired, the divergence its own note had made visible: past
- * MAX_REGISTER_ROWS the "Active projects" card counts the whole register (source.js:730 filters `rows`,
- * which buildPortfolioView receives as `allRows` at source.js:678) while the table prints the twelve rows
+ * MAX_REGISTER_ROWS the "Active projects" card counts the whole register (source.js:732 filters `rows`,
+ * which buildPortfolioView receives as `allRows` at source.js:680) while the table prints the twelve rows
  * the load read. Moving the card onto the read rows would have been the quiet repair - it would change the
  * number the card has always claimed while its basis line (`i18n.js:144`, "From your project register") goes
  * on pointing at the register. So this unit keeps the count and fixes the claim: the card carries a basis
@@ -2680,19 +2681,19 @@ function resourceRoutes({ pool = null, assignments = null, spreads = null } = {}
   };
 }
 
-test("the resources and activities tabs of engineering are bound, and the tabs beside them are not", async () => {
+test("the resources, activities and wbs tabs of engineering are bound, and the tabs beside them are not", async () => {
   const mod = await import(SOURCE);
-  for (const tab of ["resources", "activities"]) {
+  for (const tab of ["resources", "activities", "wbs"]) {
     assert.equal(mod.surfaceMode("engineering", tab), mod.MODE_LIVE, `the bound ${tab} tab reads the platform`);
     assert.ok(mod.BOUND_ENVIRONMENTS.includes(tab), `${tab} is a data id in the bound set, or surfaceMode would answer sample`);
     assert.equal(mod.isEnvironmentBound(tab), true, `${tab} is bound as a data id, which is what the tab ask reads`);
   }
-  for (const sibling of ["wbs", "gantt", "costs", "progress", "baselines", "calendars", "relationships", "reports", null]) {
+  for (const sibling of ["gantt", "costs", "progress", "baselines", "calendars", "relationships", "reports", null]) {
     assert.equal(mod.surfaceMode("engineering", sibling), mod.MODE_SAMPLE, `engineering/${sibling} stays on the labelled sample`);
   }
   assert.equal(mod.environmentDataMode("engineering"), mod.MODE_SAMPLE, "the environment itself is not claimed as live");
-  for (const id of ["enterprise", "scenario", "reports", "assistant", "workbench", "resources", "activities"]) {
-    assert.equal(mod.surfaceMode(id, null), mod.MODE_LIVE, `${id} is bound as a whole environment`);
+  for (const id of ["enterprise", "scenario", "reports", "assistant", "workbench", "resources", "activities", "wbs"]) {
+    assert.equal(mod.surfaceMode(id, null), mod.MODE_LIVE, `${id} is in the bound set, so the id asked alone answers live`);
   }
   assert.equal(mod.surfaceMode("portfolio-board", null), mod.MODE_SAMPLE);
 });
@@ -3001,11 +3002,12 @@ test("the activities tab is bound as a data id, and the tabs beside it are not",
   assert.equal(mod.environmentDataMode("activities"), mod.MODE_LIVE);
   assert.equal(mod.surfaceMode("engineering", "activities"), mod.MODE_LIVE, "the tab a visitor reaches is the bound surface");
   /* The tab count is what the bound screen prints, so it comes from the read and not from the sample. */
-  for (const sibling of ["wbs", "gantt", "costs", "progress", "baselines", "calendars", "relationships", "reports", null]) {
+  for (const sibling of ["gantt", "costs", "progress", "baselines", "calendars", "relationships", "reports", null]) {
     assert.equal(mod.surfaceMode("engineering", sibling), mod.MODE_SAMPLE, `engineering/${sibling} stays on the labelled sample`);
   }
   assert.equal(mod.surfaceMode("engineering", "resources"), mod.MODE_LIVE, "item 21's bound tab stays bound");
-  assert.equal(mod.environmentDataMode("engineering"), mod.MODE_SAMPLE, "and the environment that carries both is still sample");
+  assert.equal(mod.surfaceMode("engineering", "wbs"), mod.MODE_LIVE, "item 23's bound tab is bound");
+  assert.equal(mod.environmentDataMode("engineering"), mod.MODE_SAMPLE, "and the environment that carries them is still sample");
 });
 
 test("the schedule spends four reads on the activity family and no write", async () => {
@@ -3314,4 +3316,447 @@ test("the grouped view keeps every served row even when its node is missing", as
   const filtered = screens.renderActivities({ lang: "en", eng: { act: { mode: "list", tab: "status", sel: null, filter: "serv-3" } } });
   assert.equal((filtered.match(/<tr class="act-row/g) || []).length, 1, "the filter narrows the answered rows");
   assert.ok(filtered.includes("Progress history and calendar usage"), "and the gaps tab still names what this screen cannot show");
+});
+
+/* --------------------------------------------------------------------------
+ * Unit 23 — the Engineering WBS tab bound to GET /p6/wbs (map item 23)
+ *
+ * The fixtures below are the shape `p6_wbs_master_api.py:64-90` (`_dto`) answers, member for member: the
+ * envelope is `{contract_version, wbs_nodes:[{contract_version, kind, scope, wbs, milestones}]}`, the
+ * vocabularies are enumerated in `wbs_master_repository.py:24-42` (`parent_kind` ∈ project|wbs, `status` ∈
+ * planned|active|inactive|what_if, `percent_complete_technique` ∈ activities|milestones), and
+ * `percent_complete` is null unless the technique is `milestones` (`p6_wbs_master_api.py:70-75`).
+ *
+ * They deliberately do NOT reuse this file's older `wbsNode()` helper, which predates the measurement and
+ * spells values the platform never answers (`status: "notstarted"`, `percent_complete_technique: "Physical"`,
+ * `percent_complete: "0.0"` as a string). Unit 22's join tests are pinned to that helper, so it stays where it
+ * is and the divergence is recorded in the map: a fixture that invents a vocabulary is how a bound screen ends
+ * up asserting a shape nobody serves.
+ *
+ * The tests split by module: a resolver claim runs on its own `?case=` instance, a claim about the painted
+ * document runs on the plain instance, because screens-core.js imports source.js by its own URL and renders
+ * that one. Each rendering test loads what it needs immediately before it renders.
+ * -------------------------------------------------------------------------- */
+
+const WBS_ROUTES = {
+  nodes: "/api/projects/CUBI-REF-003/p6/wbs",
+  schedule: "/api/projects/CUBI-REF-003/p6/activities",
+};
+
+function servedWbsNode(id, extra = {}, top = {}) {
+  return {
+    contract_version: WBS_CONTRACT, kind: "p6_wbs_master",
+    scope: { tenant_id: "preview", project_id: "CUBI-REF-003", project_revision: 7 },
+    wbs: {
+      wbs_id: id, parent_kind: "wbs", parent_wbs_id: "WBS-ROOT", code: `N-${id}`,
+      name: `Served Node ${id}`, sequence_number: 1, record_revision: 1, status: "planned",
+      percent_complete_technique: "activities", percent_complete: null, ...extra,
+    },
+    milestones: [],
+    /* `milestones` sits beside `wbs` in the dto, not inside it, so a row that carries any passes it here. */
+    ...top,
+  };
+}
+
+/** The nine nodes of a register that answers everything this unit claims about it. */
+function servedWbsNodes() {
+  return [
+    servedWbsNode("WBS-ROOT", { parent_kind: "project", parent_wbs_id: null, code: "0", name: "Served Root Node", record_revision: 3 }),
+    servedWbsNode("WBS-01", { code: "1", name: "Civil works", sequence_number: 10 }),
+    /* The same code answered twice, once in Latin digits and once in Persian, as preview-nse-02 does. */
+    servedWbsNode("WBS-02", { code: "۱", name: "نصب ریل", sequence_number: 20, record_revision: 2, status: "active" }),
+    servedWbsNode("WBS-03", { parent_wbs_id: "WBS-01", code: "1", name: "Second node coded 1" }),
+    /* A milestones node: the only case on this route where _dto computes a percentage at all. */
+    servedWbsNode("WBS-04", {
+      parent_wbs_id: "WBS-03", code: "1.1", name: "Earthworks",
+      percent_complete_technique: "milestones", percent_complete: 33.33,
+    }, {
+      milestones: [{ milestone_id: "MS-1", name: "Excavation complete" }, { milestone_id: "MS-2", name: "Backfill complete" }],
+    }),
+    /* A milestones node whose milestone list is empty, so the platform's own arithmetic answers zero. */
+    servedWbsNode("WBS-05", {
+      parent_wbs_id: "WBS-01", code: "۱", name: "Depot", percent_complete_technique: "milestones", percent_complete: 0,
+    }),
+    /* A node that names a parent this read did not list. */
+    servedWbsNode("WBS-ORPHAN", { parent_wbs_id: "WBS-GONE", code: "9", name: "Parent not listed here" }),
+    /* Two nodes that are each the other's parent: no root reaches either of them. */
+    servedWbsNode("WBS-LOOP-A", { parent_wbs_id: "WBS-LOOP-B", code: "8", name: "Loop head" }),
+    servedWbsNode("WBS-LOOP-B", { parent_wbs_id: "WBS-LOOP-A", code: "88", name: "Loop tail" }),
+  ];
+}
+
+function servedScheduleRows() {
+  return [
+    activityRow("ACT-WBS-1", { wbs_id: "WBS-01" }),
+    activityRow("ACT-WBS-2", { wbs_id: "WBS-01" }),
+    activityRow("ACT-WBS-3", { wbs_id: "WBS-03" }),
+    /* A row naming a node the WBS read does not list, and one naming no node at all. */
+    activityRow("ACT-WBS-4", { wbs_id: "WBS-GHOST" }),
+    activityRow("ACT-WBS-5", { wbs_id: null }),
+  ];
+}
+
+function wbsRoutes({ nodes = null, schedule = null } = {}) {
+  return {
+    [WBS_ROUTES.nodes]: () => nodes || answer(200, { contract_version: WBS_CONTRACT, wbs_nodes: servedWbsNodes() }),
+    [WBS_ROUTES.schedule]: () => schedule || answer(200, { contract_version: ACT_CONTRACT, activities: servedScheduleRows() }),
+  };
+}
+
+function wbsScenario(options = {}) {
+  CALLS.length = 0;
+  routes = { ...scriptedRoutes({}), ...wbsRoutes(options) };
+  CONTEXT.projectState = "verified";
+  CONTEXT.projectId = "CUBI-REF-003";
+}
+
+/** A resolver claim: its own module instance, so nothing about the painted document depends on test order. */
+async function loadWbsCase(name, options = {}) {
+  wbsScenario(options);
+  const mod = await import(`${SOURCE}?case=${name}`);
+  await mod.loadWbs();
+  return mod;
+}
+
+/** A document claim: the instance screens-core.js renders against, loaded with what the test states. */
+async function loadWbsPlain(options = {}) {
+  wbsScenario(options);
+  const mod = await import(SOURCE);
+  await mod.loadWbs({ force: true });
+  return mod;
+}
+
+test("the WBS tab spends two reads on the node family and no write", async () => {
+  const mod = await loadWbsCase("wbs-calls");
+  assert.equal(mod.wbsState().status, "ready");
+  assert.deepEqual(CALLS.map((c) => `${c.method} ${c.path}`), [
+    `GET ${WBS_ROUTES.nodes}`, `GET ${WBS_ROUTES.schedule}`,
+  ], "the node read and the schedule read it folds counts from — nothing else");
+  assert.deepEqual([...new Set(CALLS.map((c) => c.method))], ["GET"], "a bound read surface sends no write");
+  for (const call of CALLS) assert.equal(call.query, "", `no query is asked of ${call.path}: the routes ignore it`);
+  /* The routes the activities tab does read are composed here too; spending them from the WBS tab would turn
+     a two-read screen into a four-read one with no member of the answer requiring it. */
+  assert.ok(!CALLS.some((c) => /relationships|layouts|baselines|progress-history/.test(c.path)), CALLS.map((c) => c.path));
+  assert.equal(mod.wbsView().writes.attempted, false, "the write family exists on this runtime and the tab did not touch it");
+});
+
+test("before the register answers, the bound WBS tab paints frames and no row", async () => {
+  const mod = await import(SOURCE);
+  const screens = await import("./identity/assets/js/screens-core.js");
+  const pending = mod.wbsView();
+  assert.equal(mod.wbsState().status, "idle");
+  assert.equal(pending.pending, true);
+  assert.equal(pending.rows.length, 0, "a bound screen shows a frame, not a hierarchy, until the platform answers");
+  /* The pending census carries the same members the answered one does, so the renderer never reads a field
+     that exists only after the answer — that is the difference between a frame and a crash. */
+  const loaded = await loadWbsCase("wbs-pending-keys");
+  assert.deepEqual(Object.keys(pending.reads).sort(), Object.keys(loaded.wbsView().reads).sort());
+  assert.deepEqual(Object.keys(pending).sort(), Object.keys(loaded.wbsView()).sort());
+  for (const section of Object.values(mod.wbsSections())) assert.equal(section.state, "loading");
+  const html = screens.renderWbs({ lang: "en", eng: {} });
+  assert.ok(html.includes('aria-busy="true"'), "the hierarchy area is a skeleton");
+  assert.ok(!/<tr class="wbs-row/.test(html), "no node row is painted before the answer");
+  assert.ok(!html.includes("Served Root Node") && !html.includes("PM-100"), "and no authored node stands in for it");
+  assert.ok(!html.includes("CONTRACT_MISMATCH"), "a read that has not run yet has no code to print");
+});
+
+test("the hierarchy is the answer's own parent links, in the answered order", async () => {
+  const mod = await loadWbsCase("wbs-tree");
+  const view = mod.wbsView();
+  assert.equal(view.synthetic, false);
+  assert.equal(view.pending, false);
+  assert.equal(view.contract, WBS_CONTRACT, "the contract the route answered under");
+  assert.equal(view.scopeRevision, "7", "the scope's project revision, which is the only revision the answer carries");
+  assert.equal(view.projectId, "CUBI-REF-003");
+  assert.deepEqual(view.nodes.map((n) => n.id), servedWbsNodes().map((r) => r.wbs.wbs_id), "the node list is the read's, in the answered order");
+  assert.deepEqual(view.rows.map((r) => `${r.node.id}@${r.depth}`), [
+    "WBS-ROOT@0", "WBS-01@1", "WBS-03@2", "WBS-04@3", "WBS-05@2", "WBS-02@1",
+    "WBS-ORPHAN@0", "WBS-LOOP-A@0", "WBS-LOOP-B@1",
+  ], "children follow the order the read answered them, not a sort on the code string");
+  assert.equal(view.reads.nodes, 9);
+  assert.equal(view.reads.rows, 9, "every node the read answered is printed exactly once");
+  assert.equal(view.reads.roots, 2, "one by parent_kind and one whose parent the read did not list");
+  assert.equal(view.reads.rootsByParentKind, 1);
+  assert.equal(view.reads.maxDepth, 3);
+  assert.equal(view.reads.detachedNodes, 2, "the loop pair is unreachable from any root");
+  assert.equal(view.reads.parentMissing, 1);
+  assert.equal(view.reads.duplicateIds, 0);
+  assert.deepEqual(view.statuses, { planned: 8, active: 1 }, "the status column is the served enum spelling");
+  assert.deepEqual(view.techniques, { activities: 7, milestones: 2 });
+  /* The code prefix means nothing to the platform: 1.1 hangs under the node parent_wbs_id names, and two
+     nodes coded 1 are a parent and a child of each other only because the link says so. */
+  assert.equal(view.rows.find((r) => r.node.id === "WBS-04").node.parent, "WBS-03");
+  assert.notEqual(view.rows.find((r) => r.node.id === "WBS-04").node.parent, "WBS-01",
+    "the other node coded 1 is its uncle, not its parent, whatever a code split would have made of it");
+  assert.equal(view.rows.find((r) => r.node.id === "WBS-04").depth, 3, "three links deep, counted from the links");
+  assert.equal(view.rows.find((r) => r.node.id === "WBS-05").node.parent, "WBS-01");
+  assert.equal(view.rows.find((r) => r.node.id === "WBS-03").node.parent, "WBS-01");
+});
+
+test("a parent chain that loops prints every node once and says no root reaches it", async () => {
+  const mod = await loadWbsCase("wbs-loop");
+  const view = mod.wbsView();
+  const loop = view.rows.filter((r) => r.node.id.startsWith("WBS-LOOP"));
+  assert.equal(loop.length, 2, "both nodes of the pair are printed");
+  assert.equal(new Set(view.rows.map((r) => r.node.id)).size, view.nodes.length, "and no id is emitted twice");
+  assert.equal(loop[0].node.detached, undefined, "the flag sits on the row entry, not on the node record");
+  assert.equal(view.rows.filter((r) => r.detached).length, 1, "one detached chain head");
+  assert.equal(view.reads.detachedNodes, 2, "two nodes unreachable from a root");
+  assert.equal(loop[1].depth, 1, "the other half of the pair prints under it, at the depth the link states");
+});
+
+test("codes are not unique, so the tree keys on wbs_id and prints the code as answered", async () => {
+  const mod = await loadWbsCase("wbs-codes");
+  const view = mod.wbsView();
+  assert.equal(view.reads.duplicateCodeValues, 2, "the code 1 and the code ۱ are each answered for two nodes");
+  assert.deepEqual(view.reads.duplicateCodeExamples, ["1×2", "۱×2"]);
+  assert.equal(view.reads.maxCodeLength, 3, "the longest code the read answered, kept at its own length");
+  const coded = view.nodes.filter((n) => n.code === "1");
+  assert.equal(coded.length, 2);
+  assert.deepEqual(coded.map((n) => n.id), ["WBS-01", "WBS-03"], "two nodes, so two rows keyed apart by id");
+  const persian = view.nodes.filter((n) => n.code === "۱");
+  assert.equal(persian.length, 2, "Persian digits are a distinct code value from the Latin one");
+  assert.ok(view.nodes.every((n) => n.code !== "N-WBS-01"), "no code is composed from the id either");
+});
+
+test("a percentage is printed only where the answer computed one", async () => {
+  const mod = await loadWbsCase("wbs-percent");
+  const view = mod.wbsView();
+  assert.equal(view.reads.percentCarried, 2, "two milestones-technique nodes arrived with a percentage");
+  const activities = view.nodes.find((n) => n.id === "WBS-01");
+  assert.equal(activities.technique, "activities");
+  assert.equal(activities.percent, null, "the dto computes nothing for this technique, and the record keeps that null");
+  assert.equal(activities.percentCarried, false);
+  const weighted = view.nodes.find((n) => n.id === "WBS-04");
+  assert.equal(weighted.percent, 33.33, "the float the platform rounded is carried without being re-rounded here");
+  const zero = view.nodes.find((n) => n.id === "WBS-05");
+  assert.equal(zero.percent, 0, "an answered zero is not the same fact as an unanswered null");
+  assert.equal(zero.percentCarried, true);
+  assert.equal(view.reads.milestoneRows, 2, "the milestone members the read carried, counted");
+  assert.equal(view.reads.milestoneNodes, 1);
+  assert.equal(view.reads.milestonesCarried, true, "every row carried the member, so its emptiness is the answer's");
+});
+
+test("the schedule read is a join, not a spine: its refusal narrows the counts and keeps the tree", async () => {
+  const mod = await loadWbsCase("wbs-join");
+  const view = mod.wbsView();
+  assert.equal(view.reads.activities, 5);
+  assert.equal(view.reads.activitiesCarryingNode, 4, "one row named no node at all");
+  assert.equal(view.reads.nodesWithActivities, 2);
+  assert.equal(view.reads.nodesWithoutActivities, 7, "a served node with nothing under it is the register's shape, kept");
+  assert.equal(view.reads.activitiesWithoutNode, 1, "and a row naming a node this read never listed is counted, not hidden");
+  assert.equal(view.nodes.find((n) => n.id === "WBS-01").activityCount, 2, "the count is this screen's fold over served ids");
+  assert.equal(view.nodes.find((n) => n.id === "WBS-ROOT").activityCount, 0);
+  assert.equal(view.countsAnswered, true);
+  assert.equal(view.refused.activities, null, "a read that answered has no refusal to print");
+  const sections = mod.wbsSections();
+  assert.deepEqual(Object.keys(sections).sort(), ["activities", "wbs"]);
+  assert.equal(sections.wbs.state, "ready");
+  assert.equal(sections.activities.state, "ready");
+
+  const refused = await loadWbsCase("wbs-join-refused", {
+    schedule: answer(503, { code: "ACTIVITY_MASTER_UNAVAILABLE", retryable: true, message_key: "error.activity.master" }),
+  });
+  const degraded = refused.wbsView();
+  assert.equal(refused.wbsState().status, "ready", "the tree the platform answered is still the platform's tree");
+  assert.equal(degraded.rows.length, 9);
+  assert.equal(degraded.countsAnswered, false);
+  assert.equal(degraded.reads.activities, null, "an unread count is reported as unread, never as zero");
+  assert.equal(degraded.reads.nodesWithActivities, null);
+  assert.equal(degraded.reads.nodesWithoutActivities, null);
+  assert.equal(degraded.nodes.every((n) => n.activityCount === null), true);
+  assert.deepEqual(degraded.refused.activities, {
+    code: "ACTIVITY_MASTER_UNAVAILABLE", retryable: true, messageKey: "error.activity.master", status: 503,
+  }, "the refusal is the route's own answer, field for field");
+  assert.equal(refused.wbsSections().wbs.state, "ready");
+  assert.equal(refused.wbsSections().activities.state, "blocked");
+  assert.equal(refused.wbsSections().activities.code, "ACTIVITY_MASTER_UNAVAILABLE");
+});
+
+test("an empty register is an empty frame, never the nineteen sample nodes", async () => {
+  const mod = await loadWbsCase("wbs-empty", {
+    nodes: answer(200, { contract_version: WBS_CONTRACT, wbs_nodes: [] }),
+    schedule: answer(200, { contract_version: ACT_CONTRACT, activities: [] }),
+  });
+  const view = mod.wbsView();
+  assert.equal(view.rows.length, 0, "no node is drawn that the read did not answer");
+  assert.equal(view.reads.nodes, 0);
+  assert.equal(view.reads.activities, 0, "an empty schedule is an answer, so the counts are zero and not unread");
+  assert.equal(view.countsAnswered, true);
+  assert.equal(view.reads.milestonesCarried, false, "no row carried anything, so there is no member to be empty in");
+  assert.equal(mod.wbsSections().wbs.state, "empty");
+  assert.equal(mod.wbsSections().activities.state, "empty");
+  const screens = await import("./identity/assets/js/screens-core.js");
+  await loadWbsPlain({
+    nodes: answer(200, { contract_version: WBS_CONTRACT, wbs_nodes: [] }),
+    schedule: answer(200, { contract_version: ACT_CONTRACT, activities: [] }),
+  });
+  const html = screens.renderWbs({ lang: "en", eng: { wbs: { mode: "tree", sel: null, filter: "" } } });
+  assert.ok(html.includes("the WBS read answered with no node row"), "the empty state is the screen's own sentence");
+  assert.ok(!/<tr class="wbs-row/.test(html), "and it paints no hierarchy");
+  assert.ok(!html.includes("PM-100") && !html.includes("MEP installation"), "the prototype's tree does not fill it in");
+});
+
+test("a node read on a contract this screen was not written for is stated, not painted", async () => {
+  const mod = await loadWbsCase("wbs-contract", {
+    nodes: answer(200, { contract_version: "p6-wbs-master-api.v2", wbs_nodes: [servedWbsNode("WBS-FUTURE")] }),
+  });
+  assert.equal(mod.wbsState().status, "blocked");
+  assert.equal(mod.wbsView().pending, true, "an unexpected shape is not read for a hierarchy");
+  assert.equal(mod.wbsView().rows.length, 0);
+  for (const section of Object.values(mod.wbsSections())) {
+    assert.equal(section.state, "blocked");
+    assert.equal(section.code, "CONTRACT_MISMATCH");
+    assert.equal(section.retryable, false, "a contract this client does not know is not a transient failure");
+  }
+});
+
+test("a refused node read keeps the route's own code and blocks the tab", async () => {
+  const screens = await import("./identity/assets/js/screens-core.js");
+  const mod = await loadWbsPlain({
+    nodes: answer(503, { code: "WBS_MASTER_UNAVAILABLE", retryable: true, message_key: "error.wbs.master" }),
+  });
+  assert.equal(mod.wbsState().status, "blocked");
+  assert.equal(mod.wbsState().error.code, "WBS_MASTER_UNAVAILABLE", "the screen's code is the platform's, not SOURCE_UNREACHABLE");
+  assert.equal(mod.wbsView().rows.length, 0);
+  const html = screens.renderWbs({ lang: "en", eng: { wbs: { mode: "tree", sel: null, filter: "" } } });
+  assert.ok(html.includes("WBS_MASTER_UNAVAILABLE"), "the refusal is printed as the read answered it");
+  assert.ok(!html.includes("SOURCE_UNREACHABLE"), "and no code this screen invented stands in for it");
+  assert.ok(!/<tr class="wbs-row/.test(html), "a refused read paints no hierarchy");
+});
+
+test("the bound WBS screen paints served rows, its own counts, and the platform's refusal", async () => {
+  const screens = await import("./identity/assets/js/screens-core.js");
+  await loadWbsPlain({
+    schedule: answer(503, { code: "ACTIVITY_MASTER_UNAVAILABLE", retryable: true, message_key: "error.activity.master" }),
+  });
+  const html = screens.renderWbs({ lang: "en", eng: { wbs: { mode: "tree", sel: null, filter: "" } } });
+  const fa = screens.renderWbs({ lang: "fa", eng: { wbs: { mode: "list", sel: "WBS-04", filter: "" } } });
+
+  for (const served of ["WBS-ROOT", "Served Root Node", "نصب ریل", "Second node coded 1", "1.1", "۱", "8", "88",
+    "WBS-ORPHAN", "WBS-GONE", "Loop head", "Loop tail", "p6-wbs-master-api.v1", "planned", "active", "milestones",
+    "activities", "33.33", "Parent not listed here", "/p6/activities", "p6-activity-master-api.v1",
+    "ACTIVITY_MASTER_UNAVAILABLE", "error.activity.master"]) {
+    assert.ok(html.includes(served), `the served value ${served} is printed`);
+    assert.ok(fa.includes(served), `${served} is served, so it is printed in Persian as well`);
+  }
+  assert.ok(html.includes('data-wbs-tree data-wbs-mode="tree"'), "the table says which view it is drawing");
+  assert.ok(/data-wbs-nodes="9"\s+data-wbs-roots="2"\s+data-wbs-depth="3"/.test(html), "the shape figures come from the read's census");
+  assert.equal((html.match(/<tr class="wbs-row/g) || []).length, 9, "nine nodes answered, nine rows painted");
+  assert.ok(/<tr class="wbs-row[^>]*data-wbs data-id="WBS-ROOT" data-depth="0"/.test(html));
+  assert.ok(/data-id="WBS-ORPHAN"[^>]*data-parent-kind="wbs"[^>]*data-status="planned"[^>]*data-orphan="true"/.test(html),
+    "the node with an unanswered parent is labelled as one");
+  assert.ok(/data-id="WBS-LOOP-A"[^>]*data-detached="true"/.test(html), "and the loop head is labelled as unreachable");
+  assert.ok(/<tr class="wbs-row is-selected"[^>]*data-selected="true"/.test(html), "one row carries the selection");
+  assert.ok(html.includes('data-wbs-panel data-wbs-id="WBS-ROOT"'), "with no stored selection the panel opens on the first answered node");
+  assert.ok(/data-wbs-panel data-wbs-id="WBS-04"\s+data-status="planned"\s+data-percent="33\.33"\s+data-technique="milestones"\s+data-milestones="2"/.test(fa),
+    "the panel prints the percentage the platform computed and the milestone rows it carried");
+  /* The same claim at the level of the cell: an unanswered percentage holds no figure at all. */
+  const nullPane = screens.renderWbs({ lang: "en", eng: { wbs: { mode: "tree", sel: "WBS-01", filter: "" } } });
+  assert.ok(/data-wbs-panel data-wbs-id="WBS-01"\s+data-status="planned"\s+data-percent=""\s+data-technique="activities"/.test(nullPane),
+    "a node the dto computed no percentage for prints none");
+  assert.ok(/data-wbs-panel data-wbs-id="WBS-05"\s+data-status="planned"\s+data-percent="0"\s+data-technique="milestones"\s+data-milestones="0"/
+    .test(screens.renderWbs({ lang: "en", eng: { wbs: { mode: "tree", sel: "WBS-05", filter: "" } } })),
+    "and the platform's own zero prints as the zero it answered");
+  assert.ok(nullPane.includes("2 of 9 nodes arrived with a percent_complete"), "the gap card says how many percentages the read carried");
+  assert.ok(html.includes("2 roots (1 by parent_kind) · deepest chain 3 · 9 rows printed · 2 unreachable from a root · 1 naming a parent this read did not list"),
+    "the shape note states its own figures in words");
+  assert.ok(html.includes("chain loops"), "the row tag for a detached chain");
+  assert.ok(html.includes("parent not listed"), "and the row tag for an orphan");
+  assert.ok(html.includes('data-wbs-provenance'), "the census of what the two reads carried is on the page");
+  assert.ok(html.includes("2 code value is used by more than one node (1×2, ۱×2)"), "the duplicate codes are named, not merged");
+  assert.ok(html.includes("/p6/wbs read 9 nodes (status 200)"), "the provenance note states both reads by their own status");
+  assert.ok(html.includes("non-GET requests this screen sent: 0"), "and the write census it measured");
+
+  /* The counts card under a refused schedule read: the tree survives, the counts say they were not read. */
+  assert.ok(html.includes('data-wbs-counts data-wbs-answered="false"'), "the card states that the counts were not answered");
+  assert.ok(html.includes("code ACTIVITY_MASTER_UNAVAILABLE · status 503 · message_key error.activity.master · retryable true"),
+    "the refusal as the route answered it, field for field");
+  assert.ok(!html.includes("SOURCE_UNREACHABLE"), "and no fallback code either");
+  assert.ok(html.includes("not answered"), "a null percentage is labelled, not filled");
+  assert.ok(html.includes("counts not read"), "an unread figure is labelled as unread");
+
+  /* Nothing the prototype authored survives the binding. */
+  for (const invented of ["PM-100", "CW-200", "SY-610", "Project management", "MEP installation",
+    "Signalling and testing", "Superstructure", "Track and switch", "toggle-wbs", "wbs-caret", "€ "]) {
+    assert.ok(!html.includes(invented), `the invented value ${invented} never reaches the bound WBS screen`);
+  }
+  for (const gone of ['data-action="wbs-insert"', 'data-action="wbs-rename"', 'data-action="wbs-delete"']) {
+    assert.ok(!html.includes(gone), `${gone} is not offered by a read surface`);
+  }
+  assert.ok(!html.includes("eng.wbs") && !fa.includes("eng.wbs"), "no dictionary key reaches the document unparsed");
+  assert.ok(!/\{\w+\}/.test(html) && !/\{\w+\}/.test(fa), "no unfilled placeholder reaches the document");
+  const locked = 'disabled title="This surface sends reads; the write route exists on the runtime and is not used here"';
+  assert.equal((html.split(locked).length - 1), 3, "the three write controls are present and refused with the reason");
+  assert.ok(html.includes("reads only"), "and the toolbar says what the screen is");
+  /* The gap card is the column list this tab gave up: eleven headers, none of them a date or a cost. */
+  const headers = [...html.matchAll(/<th[^>]*>(?:<[^>]+>)*([^<]+)/g)].map((m) => m[1].trim()).filter(Boolean);
+  assert.equal(headers.length, 11, headers.join("|"));
+  for (const absent of ["Start", "Finish", "Cost", "Baseline", "Rollup"]) {
+    assert.ok(!headers.some((h) => h.toLowerCase().includes(absent.toLowerCase())), `no ${absent} column survives on a read surface`);
+  }
+  assert.ok(html.includes("The prototype computed a start, a finish and a cost for every node"), "and the gap says why they went");
+  assert.ok(html.includes("GET …/p6/wbs/:wbs_id/milestones"), "the milestone emptiness is blamed on this register, not on a missing route");
+});
+
+test("a WBS selection the register did not answer for cannot survive the paint", async () => {
+  const screens = await import("./identity/assets/js/screens-core.js");
+  const html = screens.renderWbs({ lang: "en", eng: { wbs: { mode: "tree", sel: "W2", filter: "" } } });
+  assert.ok(html.includes('data-wbs-panel data-wbs-id="WBS-ROOT"'), "the panel falls to a node the answer carried");
+  assert.ok(!html.includes('data-wbs-id="W2"'), "and the sample id does not");
+});
+
+test("the list mode and the filter read the answered rows, not the sample ones", async () => {
+  const screens = await import("./identity/assets/js/screens-core.js");
+  const list = screens.renderWbs({ lang: "en", eng: { wbs: { mode: "list", sel: null, filter: "" } } });
+  assert.ok(list.includes('data-wbs-tree data-wbs-mode="list"'));
+  assert.equal((list.match(/<tr class="wbs-row/g) || []).length, 9, "list mode still prints every answered node");
+  assert.ok(list.includes('padding-inline-start:8px"'), "with no indent, because the depth column carries the shape");
+  assert.ok(!list.includes("padding-inline-start:36px"), "and no tree indentation left behind in the markup");
+  const filtered = screens.renderWbs({ lang: "en", eng: { wbs: { mode: "tree", sel: null, filter: "loop" } } });
+  assert.equal((filtered.match(/<tr class="wbs-row/g) || []).length, 2, "the filter narrows the answered rows");
+  assert.ok(filtered.includes("the filter shows 2 of 9 nodes"), "and says how many it hid");
+  assert.ok(filtered.includes("data-wbs-open"), "the note about what the sibling tabs still draw survives a filter");
+});
+
+test("the WBS tab's sentences exist in both languages, and the deleted sample table's do not", async () => {
+  const fs = await import("node:fs");
+  const { STR } = await import("./identity/assets/js/i18n.js");
+  const read = (rel) => fs.readFileSync(new URL(rel, import.meta.url), "utf8");
+  const core = read("./identity/assets/js/screens-core.js");
+  const eng = read("./identity/assets/js/screens-eng.js");
+  const app = read("./identity/assets/js/app.js");
+  const start = core.indexOf("export function renderWbs(");
+  const body = core.slice(start, core.indexOf("export function renderCosts("));
+  assert.ok(start > 0 && body.length > 2000, "the bound renderer sits between the activities screen and the sample costs screen");
+  const keys = new Set();
+  for (const m of body.matchAll(/t\(L,\s*"([^"]+)"/g)) keys.add(m[1]);
+  for (const m of body.matchAll(/emptyKey:\s*"([^"]+)"/g)) keys.add(m[1]);
+  if (body.includes("eng.wbsView_${m}")) { keys.add("eng.wbsView_tree"); keys.add("eng.wbsView_list"); }
+  assert.ok(keys.size >= 40, `the renderer asks for ${keys.size} sentences`);
+  const ph = (value) => (value.match(/\{\w+\}/g) || []).sort().join(",");
+  for (const key of keys) {
+    assert.ok(typeof STR.en[key] === "string" && STR.en[key].length > 0, `${key} is declared in en`);
+    assert.ok(typeof STR.fa[key] === "string" && STR.fa[key].length > 0, `${key} is declared in fa`);
+    assert.equal(ph(STR.fa[key]), ph(STR.en[key]), `${key} asks the same placeholders in both languages`);
+  }
+  /* The sample explorer is deleted, not unreachable: its function, its row builder and its sentences are gone. */
+  assert.ok(!eng.includes("function renderWbsExplorer"), "the sample explorer function is gone from screens-eng.js");
+  assert.ok(!eng.includes("function wbsNodeRow"), "and its row builder with it");
+  assert.ok(!core.includes("function renderWbsExplorer"), "the bound renderer is the only WBS table left in the document");
+  assert.ok(eng.includes('sub === "wbs"') && eng.includes("renderWbs(state)"), "the tab dispatches to the bound renderer");
+  assert.ok(eng.includes('const sampleSurface = sub === "gantt"'), "and the bound tab is not counted as a sample surface");
+  for (const gone of ["eng.wbsExplorer", "eng.wbsExplorerSub", "eng.wbsNode"]) {
+    for (const [label, text] of [["screens-core.js", core], ["screens-eng.js", eng], ["app.js", app]]) {
+      assert.ok(!text.includes(`"${gone}"`), `${gone} has no consumer left in ${label}`);
+    }
+    assert.ok(!STR.en[gone] && !STR.fa[gone], `${gone} is out of the dictionary with its table`);
+  }
+  /* Every sentence the tab asks for is one it can reach, and the only WBS key left without a consumer is the
+     one this unit did not orphan (eng.wbsSummary was already without one at 317b54142; the map records it). */
+  const orphans = Object.keys(STR.en).filter((k) => k.startsWith("eng.wbs") && !k.startsWith("eng.wbsView_")
+    && !core.includes(`"${k}"`) && !eng.includes(`"${k}"`) && !app.includes(`"${k}"`));
+  assert.deepEqual(orphans, ["eng.wbsSummary"], orphans.join(","));
+  const holes = [...keys].filter((k) => !STR.en[k] || !STR.fa[k]);
+  assert.deepEqual(holes, [], "no renderer asks the dictionary for a sentence it does not hold");
 });
