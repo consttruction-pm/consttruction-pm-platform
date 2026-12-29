@@ -3225,3 +3225,22 @@ machine file carrying them.
   Spent on this record: **≈ 0.35 working days** (≈ 0.15 attribution and instruments, ≈ 0.2 the unit and its
   legs). **Line total after this record: ≈ 1.30 working days.** No engineering item is left on the line; the
   hosted owner-session witness (**≈ 0.15 working days**) waits on an account, not on code.
+
+## Citation drift note — 63841-S3 audit (2026-12-29)
+
+- The S3 audit of the CUBI AI surface re-checked this register's live line citations against
+  `main` at `f42ec8ede` and found three drifted ones in `http/project_lifecycle_routes.py`.
+  They are historical coordinates of earlier trees; the facts they argued still hold, the
+  numbers do not. Recorded rather than silently rewritten, per the register's own convention:
+  - the schedule-register entry citing "`:11131` on the turn door": at this head 11131 sits
+    inside the p6 code-assignment POST handler; the turn door's `str`-revision refusal is at
+    **11252-11254** (handler opens 11208).
+  - the same entry citing "`:11319` on the execute door": 11319 at this head falls inside the
+    **turn** handler; the `/ai/actions/` dispatch opens at **11370**.
+  - the risk entry citing "`_risk_reply` (`http/project_lifecycle_routes.py:6775-6786`)": the
+    def is at **6809** at this head (+34 drift).
+- Forward warning for the provider-router PR on this branch: it inserts the
+  `/ai/provider/status` + `/ai/provider/chat` handlers at ~11214 of the same file
+  (+201 lines, verified by `git diff --stat`), so every coordinate at or after the turn door
+  shifts again on the merge base. Prefer function-name anchors (`_risk_reply`, the
+  `/ai/assistant/turn` path check) over bare line numbers in new records.

@@ -110,6 +110,14 @@ from construction_pm.ai_action_runtime import (
 from construction_pm.ai_assistant_orchestration import (
     AIAssistantTurnOrchestrator,
 )
+from construction_pm.ai_providers.registry import (
+    build_adapters as build_ai_provider_adapters,
+    default_provider_id_for as ai_provider_default_id,
+    provider_environment_status,
+    rate_windows_for as ai_provider_rate_windows,
+)
+from construction_pm.ai_providers.router import ModelRouter as AIProviderModelRouter
+from construction_pm.ai_providers.turn import ProviderTurnService as AIProviderTurnService
 from construction_pm.http.wsgi import ProjectLifecycleWsgiApp
 from construction_pm.http.operational import OperationalMiddleware
 from construction_pm.metrics_export import MetricsExportService, MetricsExportSettings
@@ -2189,6 +2197,34 @@ def build_project_lifecycle_wsgi_app(
             action_runtime=ai_action_runtime,
         )
 
+    # Remote-provider chat (mission 63841) is a separate opt-in and a separate
+    # route; it never alters what the native assistant composes above. Credential
+    # VALUES are read here once, from the server environment, and handed straight
+    # to the adapters - composition stores nothing and echoes nothing. With the
+    # flag on but no keys, the service still composes so the status route can
+    # report "not configured" honestly instead of 404ing.
+    ai_provider_service = None
+    providers_enabled = resolved_environment.get(
+        "CUBI_AI_PROVIDERS_ENABLED", ""
+    ).strip().lower() in {"1", "true", "yes"}
+    if providers_enabled:
+        if ai_action_runtime is None:
+            raise AIActionRuntimeError("AI_PROVIDERS_ACTION_RUNTIME_REQUIRED")
+        provider_adapters = build_ai_provider_adapters(resolved_environment)
+        # §6: optional operator default provider — validated here, used by the
+        # router strictly as a full-tie preference, never as a quality claim.
+        provider_default_id = ai_provider_default_id(resolved_environment, provider_adapters)
+        ai_provider_service = AIProviderTurnService(
+            ai_action_runtime,
+            provider_adapters,
+            AIProviderModelRouter(
+                provider_adapters,
+                default_provider_id=provider_default_id,
+                rate_windows=ai_provider_rate_windows(provider_adapters),
+            ),
+            environment_status=provider_environment_status(resolved_environment),
+        )
+
     activity_master_api = (
         None
         if activity_master_repository is None
@@ -2457,6 +2493,7 @@ def build_project_lifecycle_wsgi_app(
         scheduling_job_api=scheduling_job_api,
         ai_action_runtime=ai_action_runtime,
         ai_assistant_orchestrator=ai_assistant_orchestrator,
+        ai_provider_service=ai_provider_service,
         form_builder_api=form_builder_api,
         project_summary_store=project_summary_store,
         # ENG-KEY-K013: File > Select Project Portfolio narrows GET /api/projects through the
