@@ -1,4 +1,4 @@
-"""Prove the tree that landed still contains the exact surface run 52372959365 booted.
+"""Prove the tree that landed still contains the exact surface run 52386537841 booted.
 
 Carried from `docs/workspace/evidence/adm004p-global-activity-codes-2026-12-26/prove_walked_surface.py` with the
 two things it pins to itself replaced - the witnessed head and the unit's own path names - and its judging legs
@@ -33,7 +33,13 @@ unit's numbering had nothing to do with: a6bc9a525 (#2887, the assistant's outpu
 `src/construction_pm` and was carried in by f5662d170, which voided 52276185402 and made 52359691177 the fourth
 dispatch; and f42ec8ede (#2895, the activities tab reading the schedule it is served) moved 11 paths of which one -
 `apps/web/e2e/preview-e2e.mjs` - is a scope this file names, carried in by 33f6c1806, which voided 52359691177 and
-made 52372959365 the fifth.
+made 52372959365 the fifth. The third landing that cost a run was nobody's numbering either: e846835f1 (#2872, line3
+PUB-001d) moved 66 paths by +5,949/-88 lines, 25 of them documents, and 8 of them inside this read set - 4 under
+`src/construction_pm` (deployment/migrations.py, http/project_website_routes.py, project_website.py,
+project_website_persistence.py) and 4 under `apps/web/src` (the project-website api and workspace pair) - carried in
+by 1b1c412aa, which voided 52372959365 and made 52386537841 the sixth and booked. main's next landing 057f49c20
+(#2896, KB-06) is the other kind: 12 paths by +339/-58 lines, 11 of them documents and one test file, and no path
+inside these six scopes, which is why the branch merged it in 52f89fa3f without owing the walk a seventh run.
 
 Prints, for each scope, the paths that differ between the two revs, and refuses on a nonzero count anywhere in
 the read set. Docs, tests, the help corpus and other lines' harnesses are outside it by precedent (ADM-004n,
@@ -46,12 +52,14 @@ Where to point it, because a REFUSE from this tool has two very different meanin
 main it must refuse: the branch's own product work sits inside the read set, so a main that has not taken the
 squash differs from the witnessed head in `src/construction_pm` and `apps/web/src` by design. The two readings
 that matter are `HEAD`, which asks whether anything merged into the branch moved the walked surface (for #2882 the
-eight merges of main move it twice: `321a08000` took `38e754924` and moved 8 paths, `8f1cd1fbd` took `ef4d11c9b`
-and moved 20, `bd80a0905` took `843c636be` and moved 1 - this register - `a0bd39c05` took `2a4ebced6` and moved 11
-(ten documents and a test file), `466672a68` took `fe23e4fff` and moved 4, and `61c741b87` took `cdd1f4806` and
-moved 4, all six of them with nothing inside the six scopes; `f5662d170` took `a6bc9a525` and moved 58 paths with
-21 inside the read set, and `33f6c1806` took `f42ec8ede` and moved 11 paths with 1 inside it), and the default
-`origin/main` after the squash, which asks whether the landed tree still carries what the browser booted.
+ten merges of main move it three times: `321a08000` took `38e754924` and moved 8 paths, `8f1cd1fbd` took
+`ef4d11c9b` and moved 20, `bd80a0905` took `843c636be` and moved 1 - this register - `a0bd39c05` took `2a4ebced6`
+and moved 11 (ten documents and a test file), `466672a68` took `fe23e4fff` and moved 4, and `61c741b87` took
+`cdd1f4806` and moved 4, six of them with nothing inside the six scopes; `f5662d170` took `a6bc9a525` and moved 58
+paths with 21 inside the read set, `33f6c1806` took `f42ec8ede` and moved 11 paths with 1 inside it, and
+`1b1c412aa` took `e846835f1` and moved 66 paths with 8 inside it; and `52f89fa3f` took `057f49c20` and moved 12
+paths with none inside it), and the default `origin/main` after the squash, which asks whether the landed tree still
+carries what the browser booted.
 """
 import subprocess
 import sys
@@ -59,19 +67,20 @@ import sys
 sys.stdout.reconfigure(encoding="utf-8")
 
 REPO = r"D:/CUBI/Documents/GitHub/cubi-line1-pub001"
-WITNESSED_HEAD = "33f6c18063fbf86d3abb99b4d03c62de39d996de"   # run 52372959365's own gitHead/testedCodeSha
-# That head is this branch's merge of main's f42ec8ede (#2895). Four heads sit behind it with certificates of their
+WITNESSED_HEAD = "1b1c412aa0dfb45e707a0225af6460eea84b7955"   # run 52386537841's own gitHead/testedCodeSha
+# That head is this branch's merge of main's e846835f1 (#2872). Five heads sit behind it with certificates of their
 # own, each voided by the first commit that moved a path inside the six scopes below: 8a541ad60 carried run
 # 52230245371 (9 scenarios, green) and died at 8ff510ead, the D-740 renumber, which moved 8 read-set paths (4 under
 # src/construction_pm, 3 under apps/web/src, 1 in the harness); 8ff510ead carried run 52250994738 and died at
 # 17a20f064, the D-741 renumber, with the identical 8-path shape because it is the same text moving one place
 # further; 17a20f064 carried run 52276185402 and died at f5662d170, the merge that carried main's a6bc9a525 (#2887),
-# which moved 21 paths under src/construction_pm and none under apps/web/src; and f5662d170 carried run 52359691177
+# which moved 21 paths under src/construction_pm and none under apps/web/src; f5662d170 carried run 52359691177
 # and died at 33f6c1806, the merge that carried main's f42ec8ede (#2895), whose single read-set path is
-# apps/web/e2e/preview-e2e.mjs - a module the preview page boots, so the count is 1 and not 0. The first two voiders
-# are this unit's own commits, the last two are main's, and the instrument treats them the same way. The earliest
-# dispatch on the same harness, run 52215418973, is the aborted one (verdict RED, 4 pass / 5 fail) and books no
-# certificate.
+# apps/web/e2e/preview-e2e.mjs - a module the preview page boots, so the count is 1 and not 0; and 33f6c1806 carried
+# run 52372959365 and died at 1b1c412aa, the merge that carried main's e846835f1 (#2872), whose 8 read-set paths are
+# 4 under src/construction_pm and 4 under apps/web/src. The first two voiders are this unit's own commits, the last
+# three are main's, and the instrument treats them the same way. The earliest dispatch on the same harness, run
+# 52215418973, is the aborted one (verdict RED, 4 pass / 5 fail) and books no certificate.
 READ_SET = [
     "src/construction_pm",
     "apps/web/src",

@@ -4634,9 +4634,9 @@ is the lesson - the merge ref has to be fetched before the button, not after. Ru
 this booking: its own landing is not booked separately, and the fence's no-flag exit-0 seam stays
 on the record-only list.
 
-### D-742 — ADM-004q: one stored code takes an edit verb and its values take a colour, so four parity
-rows move GAP to PARTIAL, and the walk was dispatched five times because the read set the
-browser boots moved under it four times
+### D-742 — ADM-004q: one stored code takes an edit verb and its values take a colour, so four
+parity rows move GAP to PARTIAL, and the walk was dispatched six times because the read set the
+browser boots moved under it five times
 
 **Why this row exists.** D-731 booked six of the nine activity-code rows as gaps on two shipped
 grounds: there was no field to hold a colour (`P6CodeValue` is id, value and description -
@@ -4651,7 +4651,7 @@ row books is D-742 because main took both numbers ahead of it while this booking
 uncommitted: `ac69e2149` (#2888, HS-034) published `### D-740` for its own row at line 3686 of
 its copy of this register, and main's tip `fe23e4fff` (#2892, HS-035) published `### D-741` at
 line 3822 of its copy. D-740 had itself arrived from D-739 in a0084fff8, when 998a6efe1 (#2884,
-HS-033) took D-739, and `register-decision-numbers.mjs --check --base=f42ec8ede` is what turned
+HS-033) took D-739, and `register-decision-numbers.mjs --check --base=057f49c20` is what turned
 each collision into a refusal before the row was filed rather than after it landed. Each escape
 cost the browser a run, because moving a number out of the way is a text edit inside paths the
 harness imports: `8ff510ead` moved 18 references over 11 tracked files to leave D-740 (15 lines
@@ -4664,46 +4664,62 @@ renumber and run 52250994738 with the second. Run 52276185402 was the third disp
 (#2887), whose 58 paths put 21 of them under `src/construction_pm`, carried in by `f5662d170`.
 Run 52359691177 was the fourth, booted on `f5662d170`, and main's `f42ec8ede` (#2895) took that
 certificate the same way with a single path - `apps/web/e2e/preview-e2e.mjs`, which the preview
-page imports - carried in by `33f6c1806`. Run 52372959365 below is the fifth dispatch, booted on
-`33f6c1806`. 6 references to this unit's number in its 2 evidence scripts moved with the
-renumbers. 10 main commits have landed since the walk was first booked on `8a541ad60` -
-`371ce8b8d` (#2885), which grew D-739's row and separated its heading; `38e754924` (#2886), which guards a
-key-matrix carry naming an unreadable commit; `ac69e2149` (#2888), which took D-740 for HS-034;
-`ef4d11c9b` (#2889), which re-booked three suite-register rows on a witness at main's own tip;
-`843c636be` (#2890), which books #2888's landing as a follow-up paragraph on D-740's own row;
-`2a4ebced6` (#2891), which adjudicates twelve keyboard letter collisions from the dumps and
-repairs K026's basis in the instrument; `fe23e4fff` (#2892), which took D-741 for HS-035 and so
-moved this unit a second time; `cdd1f4806` (#2893), which counts the drift tool's landed lines
-whole and books D-741's own landing; `a6bc9a525` (#2887), which ships the assistant's output
-contracts; and `f42ec8ede` (#2895), which makes the activities tab read the schedule it is
-served - and the branch carries them through 8 merges of main: `321a08000`, `8f1cd1fbd`,
-`bd80a0905`, `a0bd39c05`, `466672a68`, `61c741b87`, `f5662d170`, `33f6c1806`. Six of those
-merges cost no run and two did, and the claim is per merge rather than in aggregate: against its
-own first parent, `321a08000` carried `38e754924` (#2886) and moved 8 paths by +339/-58 lines, 0
-of them in the read set; `8f1cd1fbd` carried `ef4d11c9b` (#2889) and moved 20 paths by
-+2,068/-19 lines, 0 of them in the read set; `bd80a0905` carried `843c636be` (#2890) and moved 1
-path by +38/-0 lines, 0 of them in the read set; `a0bd39c05` carried `2a4ebced6` (#2891) and
-moved 11 paths by +1,378/-97 lines, 0 of them in the read set; `466672a68` carried `fe23e4fff`
-(#2892) and moved 4 paths by +632/-2 lines, 0 of them in the read set; `61c741b87` carried
-`cdd1f4806` (#2893) and moved 4 paths by +185/-10 lines, 0 of them in the read set; `f5662d170`
-carried `a6bc9a525` (#2887) and moved 58 paths by +15,978/-393 lines, 21 of them in the read set
-and every one of those 21 under `src/construction_pm`; and `33f6c1806` carried `f42ec8ede`
-(#2895) and moved 11 paths by +2,814/-99 lines, 1 of them in the read set - the e2e module the
-preview page boots, `apps/web/e2e/preview-e2e.mjs`. So the read set moved four times on this
-branch: twice by this unit's own numbering, which is text this unit wrote and can point at line
-by line, and twice by main's server work, which is text this unit never touched. Main's newest
-landing `f42ec8ede` (#2895) is not a docs landing and main's one before it `a6bc9a525` (#2887)
-is not either, which is why this row stands on a fifth dispatch instead of the third it booked
-and the fourth it paid for. What did not move across either merge is the part a reader might
-expect to matter most: the harness itself, the shared `witness-boot.mjs` and the workflow that
-runs them stayed byte-identical, so the two re-dispatches are priced by the server the preview
-imports and by one module of its boot path, not by a guess about whether assistant contracts
-could affect a code dictionary. The instrument that owns that question, `prove_walked_surface_q.py` run
-against the head this booking is measured on, exits PROVEN with 0 paths inside the read set
-differing; its whole-tree count is not quoted here because the booking commit itself changes it,
-while the read-set count is exactly what the certificate depends on. The claim that nothing this
-row cites shifted rests on the citation instrument named below, which re-reads every leg on the
-merged tree rather than on the head the walk booted.
+page imports - carried in by `33f6c1806`. Run 52372959365 was the fifth, booted on `33f6c1806`.
+Main's landing `e846835f1` (#2872) then took that certificate the same way the others did: 66
+paths of its own by +5,949/-88 lines, of which 25 are documents and 8 fall inside the six scopes
+this walk boots - 4 under `src/construction_pm` and 4 under `apps/web/src`, the project-website
+persistence and routes on one side and its client pair on the other - carried in by `1b1c412aa`.
+Run 52386537841 below is the sixth dispatch, booted on `1b1c412aa`. 6 references to this unit's
+number in its 2 evidence scripts moved with the renumbers. 12 main commits have landed since the
+walk was first booked on `8a541ad60` - `371ce8b8d` (#2885), which grew D-739's row and separated
+its heading; `38e754924` (#2886), which guards a key-matrix carry naming an unreadable commit;
+`ac69e2149` (#2888), which took D-740 for HS-034; `ef4d11c9b` (#2889), which re-booked three
+suite-register rows on a witness at main's own tip; `843c636be` (#2890), which books #2888's
+landing as a follow-up paragraph on D-740's own row; `2a4ebced6` (#2891), which adjudicates
+twelve keyboard letter collisions from the dumps and repairs K026's basis in the instrument;
+`fe23e4fff` (#2892), which took D-741 for HS-035 and so moved this unit a second time;
+`cdd1f4806` (#2893), which counts the drift tool's landed lines whole and books D-741's own
+landing; `a6bc9a525` (#2887), which ships the assistant's output contracts; `f42ec8ede` (#2895),
+which makes the activities tab read the schedule it is served; `e846835f1` (#2872), which lets
+line3's Display Properties dialog edit one scheme element at a time; and `057f49c20` (#2896),
+which adjudicates the keyboard matrix's 17 Enterprise absences and holds all 136 keyboard rows
+to their basis - and the branch carries them through 10 merges of main: `321a08000`,
+`8f1cd1fbd`, `bd80a0905`, `a0bd39c05`, `466672a68`, `61c741b87`, `f5662d170`, `33f6c1806`,
+`1b1c412aa`, `52f89fa3f`. Seven of those merges cost no run and three did, and the claim is per
+merge rather than in aggregate: against its own first parent, `321a08000` carried `38e754924`
+(#2886) and moved 8 paths by +339/-58 lines, 0 of them in the read set; `8f1cd1fbd` carried
+`ef4d11c9b` (#2889) and moved 20 paths by +2,068/-19 lines, 0 of them in the read set;
+`bd80a0905` carried `843c636be` (#2890) and moved 1 path by +38/-0 lines, 0 of them in the read
+set; `a0bd39c05` carried `2a4ebced6` (#2891) and moved 11 paths by +1,378/-97 lines, 0 of them
+in the read set; `466672a68` carried `fe23e4fff` (#2892) and moved 4 paths by +632/-2 lines, 0
+of them in the read set; `61c741b87` carried `cdd1f4806` (#2893) and moved 4 paths by +185/-10
+lines, 0 of them in the read set; `f5662d170` carried `a6bc9a525` (#2887) and moved 58 paths by
++15,978/-393 lines, 21 of them in the read set and every one of those 21 under
+`src/construction_pm`; `33f6c1806` carried `f42ec8ede` (#2895) and moved 11 paths by +2,814/-99
+lines, 1 of them in the read set - the e2e module the preview page boots,
+`apps/web/e2e/preview-e2e.mjs`; `1b1c412aa` carried `e846835f1` (#2872) and moved 66 paths by
++5,949/-88 lines, 8 of them in the read set - 4 under `src/construction_pm`
+(deployment/migrations.py, http/project_website_routes.py, project_website.py,
+project_website_persistence.py) and 4 under `apps/web/src` (project-website-api.test.ts,
+project-website-api.ts, workspace-project-website.test.ts, workspace-project-website.ts); and
+`52f89fa3f` carried `057f49c20` (#2896) and moved 12 paths by +2,572/-328 lines, 0 of them in
+the read set. So the read set moved five times on this branch: twice by this unit's own
+numbering, which is text this unit wrote and can point at line by line, and three times by
+main's own work, which is text this unit never touched. Main's newest landing that cost this
+walk a run, `e846835f1` (#2872), is not a docs landing either - 25 of its 66 paths are documents
+and the other 41 are not - which is why this row stands on a sixth dispatch instead of the third
+it booked and the fourth and fifth it paid for. What did not move across any of the three merges
+that cost a run is the part a reader might expect to matter most: the harness itself, the shared
+`witness-boot.mjs` and the workflow that runs them are byte-identical between each of those
+merges and its own first parent, so the three re-dispatches are priced by the server the preview
+imports, by one module of its boot path, and by the project-website pair the walk's own panel
+calls, not by a guess about whether assistant contracts could affect a code dictionary. The
+instrument that owns that question, `prove_walked_surface_q.py` run against the head this
+booking is measured on, exits PROVEN with 0 paths inside the read set differing; its whole-tree
+count is not quoted here because the booking commit itself changes it, while the read-set count
+is exactly what the certificate depends on. The claim that nothing this row cites shifted rests
+on the citation instrument named below, which re-reads every leg on the merged tree rather than
+on the head the walk booted.
 
 **What the server ships.** `src/construction_pm/p6_code_repository.py`:
 `CODE_VALUE_COLOUR_DEFAULT` at :69 and `CODE_VALUE_COLOUR_REMOVED` at :70; `P6CodeValue` at
@@ -4741,11 +4757,11 @@ block from the row the read returned, `update` validates, sends one PUT and re-r
 calls anything stored, and a refusal keeps the typed draft so the operator sees what was
 rejected.
 
-**What the served browser measured.** github-actions run 52372959365, dispatched on this
+**What the served browser measured.** github-actions run 52386537841, dispatched on this
 branch's merged head with `harness=adm004p-global-activity-codes-v26.mjs` and
-`sha=33f6c18063fbf86d3abb99b4d03c62de39d996de`: status passed, 9 scenarios / 9 pass / 0 fail,
-capturedAt 2026-12-28T19:54:33.754Z, finishedAt 2026-12-28T19:55:12.520Z, `gitHead ==
-testedCodeSha == 33f6c18063fbf86d3abb99b4d03c62de39d996de`, artifact 13 files / 2,499,222 bytes
+`sha=1b1c412aa0dfb45e707a0225af6460eea84b7955`: status passed, 9 scenarios / 9 pass / 0 fail,
+capturedAt 2026-12-28T21:15:09.172Z, finishedAt 2026-12-28T21:15:47.122Z, `gitHead ==
+testedCodeSha == 1b1c412aa0dfb45e707a0225af6460eea84b7955`, artifact 13 files / 2,498,946 bytes
 over the run's evidence tree (the witness dir holds 11 of them: 10 screenshots and a
 witness.json of 33,813 bytes). The census the harness signs for its own writes: `editCensus`
 total 4 (byScenario 01:0,02:0,03:0,04:0,05:0,06:0,07:1,08:2,09:1) = 2 accepted + 1 conflict + 1
@@ -4753,7 +4769,7 @@ denied, 0 unresponded, 0 on another project; `codesWrites` 3 POSTs (scenarios 02
 `verbProbes` 2 - PATCH 404 ROUTE_NOT_FOUND; DELETE 404 ROUTE_NOT_FOUND with the row still listed
 (ADM004PGLOB); `sessionWrites` 8; `otherWrites` 0; noise attribution claimed 5 / unclaimed 0 /
 unusedClaims 0 over the 5 raw API failures (404 at 05; 404 at 05; 403 at 06; 409 at 08; 403 at
-09) out of 999 responses; 0 exceptions, 0 console errors, 0 apiFailures. Scenario 05 counts the
+09) out of 996 responses; 0 exceptions, 0 console errors, 0 apiFailures. Scenario 05 counts the
 shipped half and the absent half with one instrument: colourChips 1 against rows 1,
 colourControls 1, colorInputs 1, editBlocks 0 before any press, and maxLengthControls 0,
 editControls 0, deleteControls 0, shiftControls 0, scopePicker 0, epsOptions 0 all 0 - the same
@@ -4767,13 +4783,17 @@ Scenario 08 renames to Adm004q Witness Renamed for 200 and survives a reload, an
 moving-identity probe (`subject_area` ACTIVITY) is refused 409 `IMMUTABLE_CODE_IDENTITY` while
 the stored colour stays `#FF8800`. Scenario 09 refuses twice before the wire with 0 PUTs sent
 (half-filled Add row (Adm004qHalfRow put=0); duplicate value id (draft kept put=0)) and then
-takes the served 403. The head this run booted is the merge that carried main's `f42ec8ede` in,
-which is the whole reason the fifth dispatch exists, and the write census is unchanged across the
-three live heads - 4 edits (`editCensus` total, 2 accepted + 1 conflict + 1 denied) over 996, 997
-and 999 responses for runs 52359691177, 52276185402 and this one, with the same `byScenario`
-string `01:0,02:0,03:0,04:0,05:0,06:0,07:1,08:2,09:1` and the same three `codesWrites` POSTs
-(02,03,06) - so nothing in what this row claims rests on a difference the two merges made, and
-nothing rests on ignoring them either.
+takes the served 403. The head this run booted is the merge that carried main's `e846835f1` in,
+which is the whole reason the sixth dispatch exists, and the write census is unchanged across
+the four certificates this unit booked after a merge of main - 4 edits (`editCensus` total, 2
+accepted + 1 conflict + 1 denied) over 997, 996, 999 and 996 responses for runs 52276185402,
+52359691177, 52372959365 and 52386537841, with the same `byScenario` string
+`01:0,02:0,03:0,04:0,05:0,06:0,07:1,08:2,09:1` and the same three `codesWrites` POSTs
+(02,03,06). The new artifact differs from the one it replaced in 32 of 698 signed leaves, and
+every one of them is the run's own port, timestamp, stamped head or response count; the other
+666 leaves, which hold the planted census, the verb probes, the per-scenario counters and the
+write ledgers, are byte-identical - so nothing in what this row claims rests on a difference the
+three merges made, and nothing rests on ignoring them either.
 
 **What the walk had to learn about itself.** Five premises were false on this host and each
 became an assertion rather than a retry. A press is a coordinate: the rehearsal died at scenario
@@ -4815,16 +4835,15 @@ PARTIAL 98 / GAP 34 / MATCH 58 / DOCUMENTED_DIVERGENCE 2 of 192 rows,
 `build-help-coverage-matrix.mjs` regenerated 46 rows of `help-coverage-matrix.tsv`, and the
 suite register's 141st data row (file line 142) moves from main's VERIFIED 6+0-6 (cited
 `github-actions run 52060071694 (line5-browser-witness)`, the six-scenario walk ADM-004p booked)
-to VERIFIED 9+0-9 on run 52372959365 through `scenario-register-row-sync.mjs --apply` over the
-downloaded artifact -
-1 row ready, 0 refusals, and the tool's own condition that every rewritten row traces to an
-artifact whose gitHead equals the witnessed head. The ledger that keeps that booking honest is
-`docs/qa/tools/v26-help-parity-audit/line5-closure-census.mjs`, which pins each witnessed
-harness at the scenario count its green artifact stamped: the pin moves 9 -> 9 with this
-re-book, so a re-run that loses one of the nine turns that file red instead of leaving the row's
-VERIFIED unguarded, and the census reads GREEN over the same 141 rows. D-731's row carries a
-carried-forward paragraph naming what this unit falsified, and the copy of that clause inside
-its old evidence script
+to VERIFIED 9+0-9 on run 52386537841 through `scenario-register-row-sync.mjs --apply` over the
+downloaded artifact - 1 row ready, 0 refusals, and the tool's own condition that every rewritten
+row traces to an artifact whose gitHead equals the witnessed head. The ledger that keeps that
+booking honest is `docs/qa/tools/v26-help-parity-audit/line5-closure-census.mjs`, which pins
+each witnessed harness at the scenario count its green artifact stamped: the pin moves 9 -> 9
+with this re-book, so a re-run that loses one of the nine turns that file red instead of leaving
+the row's VERIFIED unguarded, and the census reads GREEN over the same 141 rows. D-731's row
+carries a carried-forward paragraph naming what this unit falsified, and the copy of that clause
+inside its old evidence script
 (`docs/workspace/evidence/adm004p-global-activity-codes-2026-12-26/insert_decision_entry.py:55`)
 is left as it ran, because an evidence script records a write rather than claiming a fact about
 the product.
