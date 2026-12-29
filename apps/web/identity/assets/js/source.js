@@ -2070,6 +2070,305 @@ export function clearAssistantThread() {
   publish("cleared", "assistant");
 }
 
+/* ============================== provider gateway ============================== */
+
+/* One unified provider gateway answers two routes on the same project base. The status read lists
+   every SHIPPED provider with its environment-presence state, and the chat route runs one model turn
+   through the gateway (Provider -> adapter -> AI Gateway -> Tool Registry -> CUBI Core API). The two
+   contracts were measured on `src/construction_pm/http/project_lifecycle_routes.py` (status at
+   :11253, chat at :11404). Credentials never reach this document: the status read carries the NAME
+   of an environment variable and a presence boolean, and nothing else exists to print. When the
+   composition is not wired the route itself answers 503 AI_PROVIDERS_NOT_CONFIGURED, which the card
+   prints verbatim — the gateway's absence is a served state, not an invented one, and the native
+   assistant above is unaffected by it. */
+
+const PROVIDER_STATUS_CONTRACT = "ai-provider-status.v1";
+const PROVIDER_CHAT_CONTRACT = "ai-provider-chat.v1";
+/* The document keeps its recent model exchanges for context and for the screen; the route caps
+   history itself, so this is a display bound, not a second validation layer. */
+const MAX_PROVIDER_TURNS = 8;
+
+let provider = {
+  status: "idle",
+  view: null,
+  error: null,
+  turns: [],
+  running: false,
+  draft: { mode: "auto", model: "" },
+  draftTouched: false,
+  promise: null,
+};
+
+export function providerState() {
+  return provider;
+}
+
+/* A provider answer repaints the screen through the shared listeners, but it does not touch the
+   printed context line: that line belongs to the environment read it describes, and a model turn
+   refusing must not rewrite what the assistant's own reads reported. */
+function publishProvider(reason) {
+  if (typeof window !== "undefined" && typeof window.dispatchEvent === "function" && typeof CustomEvent === "function") {
+    window.dispatchEvent(new CustomEvent("cubi-identity:data", { detail: { reason } }));
+  }
+  for (const listener of [...listeners]) {
+    try {
+      listener();
+    } catch {
+      /* one failing subscriber must not stop the others */
+    }
+  }
+}
+
+function providerBase() {
+  const ctx = bridgeContext() || {};
+  const projectId = (assistant.view && assistant.view.projectId) || ctx.projectId || "CUBI-REF-001";
+  return `/api/projects/${encoded(projectId)}`;
+}
+
+function providerStatusModel(payload) {
+  return {
+    contract: payload.contract_version || null,
+    enabled: Boolean(payload.enabled),
+    advertisedTools: Number.isFinite(payload.advertised_tools) ? payload.advertised_tools : null,
+    selection: {
+      mode: payload.selection && payload.selection.mode === "manual" ? "manual" : "auto",
+      model: String((payload.selection && payload.selection.model) || ""),
+    },
+    providers: (payload.providers || []).map((entry) => ({
+      providerId: entry.provider_id || null,
+      displayName: entry.display_name || entry.provider_id || "—",
+      configured: Boolean(entry.configured),
+      health: (entry.health && entry.health.state) || null,
+      models: (entry.models || []).map((model) => ({
+        modelId: model.model_id || null,
+        displayName: model.display_name || model.model_id || "—",
+        providerId: entry.provider_id || null,
+        toolCalling: Boolean(model.tool_calling),
+        reasoning: Boolean(model.reasoning),
+      })),
+    })),
+  };
+}
+
+async function runProviderStatus() {
+  provider = { ...provider, status: "loading", error: null };
+  publishProvider("provider-loading");
+  const gate = projectReadGate();
+  if (!gate.allowed) return failProvider({ code: gate.reason, retryable: false });
+  const read = await readJson(`${providerBase()}/ai/provider/status`);
+  if (!read.ok) return failProvider(read.error);
+  if (contractMismatch(read.payload.contract_version, PROVIDER_STATUS_CONTRACT)) return failProvider(CONTRACT_MISMATCH);
+  const view = providerStatusModel(read.payload);
+  provider = {
+    ...provider,
+    status: "ready",
+    view,
+    error: null,
+    /* Until the visitor chooses, the draft mirrors the selection the server remembers; after a
+       reload that memory is empty again, and Auto is the honest default it falls back to. */
+    draft: provider.draftTouched ? provider.draft : { mode: view.selection.mode, model: view.selection.model },
+  };
+  publishProvider("provider-ready");
+  return provider;
+}
+
+function failProvider(error) {
+  provider = { ...provider, status: "blocked", view: null, error };
+  publishProvider("provider-blocked");
+  return provider;
+}
+
+export function loadProviderStatus({ force = false } = {}) {
+  if (provider.promise && !force) return provider.promise;
+  const run = runProviderStatus();
+  provider = { ...provider, promise: run };
+  return run;
+}
+
+/* The two controls below are the whole selection surface: Auto lets the router choose per message,
+   Manual pins one model id and the route refuses — with its own code — when that model's provider
+   has no credential. Neither control writes anything by itself; the choice travels with the next
+   sentence, which is where the server remembers it. */
+export function setProviderMode(mode) {
+  const next = mode === "manual" ? "manual" : "auto";
+  provider = {
+    ...provider,
+    draftTouched: true,
+    draft: next === "auto" ? { mode: "auto", model: "" } : provider.draft,
+  };
+  publishProvider("provider-mode");
+}
+
+export function setProviderModel(model) {
+  const value = String(model || "").slice(0, 64);
+  provider = { ...provider, draftTouched: true, draft: { mode: "manual", model: value } };
+  publishProvider("provider-model");
+}
+
+function providerResultModel(payload) {
+  const routing = payload.routing || {};
+  const usage = payload.usage || {};
+  return {
+    contract: payload.contract_version || null,
+    kind: payload.kind || null,
+    text: String(payload.text || ""),
+    providerId: payload.provider_id || null,
+    modelId: payload.model_id || null,
+    steps: Number.isFinite(payload.steps) ? payload.steps : null,
+    switchedFrom: payload.switched_from || null,
+    mode: routing.mode || null,
+    reason: routing.reason || null,
+    considered: Array.isArray(routing.considered) ? routing.considered.length : null,
+    tools: (payload.tools || []).map((tool) => ({
+      tool: tool.tool || null,
+      outcome: tool.outcome || null,
+      proposalId: tool.proposal_id || null,
+      detail: tool.detail || null,
+    })),
+    pendingProposals: (payload.pending_proposals || []).map(String),
+    usage: {
+      prompt: Number.isFinite(usage.prompt_tokens) ? usage.prompt_tokens : null,
+      completion: Number.isFinite(usage.completion_tokens) ? usage.completion_tokens : null,
+      total: Number.isFinite(usage.total_tokens) ? usage.total_tokens : null,
+    },
+    error: payload.error && payload.error.code
+      ? { code: String(payload.error.code), message: String(payload.error.message || ""), retryable: Boolean(payload.error.retryable) }
+      : null,
+  };
+}
+
+/* Only plain user/assistant text replays, and only real answers: a truncated or refused turn's
+   partial words are not handed back as if the model had finished. The route re-caps history —
+   tool results and reasoning are server-owned and cannot be injected through this seam. */
+function providerHistory() {
+  const flat = [];
+  for (const exchange of provider.turns) {
+    if (exchange.asked) flat.push({ role: "user", content: exchange.asked });
+    const answer = exchange.result && exchange.result.kind === "answer" ? exchange.result.text : "";
+    if (answer) flat.push({ role: "assistant", content: answer });
+  }
+  const kept = [];
+  let chars = 0;
+  for (let i = flat.length - 1; i >= 0 && kept.length < MAX_TURN_HISTORY; i -= 1) {
+    const content = String(flat[i].content).slice(0, 4000).trim();
+    if (!content || chars + content.length > MAX_TURN_HISTORY_CHARS) break;
+    chars += content.length;
+    kept.unshift({ role: flat[i].role, content });
+  }
+  return kept;
+}
+
+/* A refused or failed provider turn still answers under the chat contract (503 unavailable,
+   502 failed), and the refusal's own code is the honest content of the card. `send` would drop a
+   non-2xx payload and report only HTTP_x, so this seam keeps the payload beside the status. */
+async function postProviderChat(path, body) {
+  const headers = { Accept: "application/json", "Content-Type": "application/json" };
+  const token = csrfToken();
+  if (token) headers[CSRF_HEADER] = token;
+  let response;
+  try {
+    response = await fetch(path, {
+      method: "POST",
+      credentials: "same-origin",
+      cache: "no-store",
+      headers,
+      body: JSON.stringify(body),
+    });
+  } catch {
+    return { ok: false, status: 0, payload: null, error: { code: "NETWORK_UNREACHABLE", retryable: true } };
+  }
+  let payload = null;
+  try {
+    payload = await response.json();
+  } catch {
+    payload = null;
+  }
+  return {
+    ok: response.ok,
+    status: response.status,
+    payload,
+    error: response.ok
+      ? null
+      : {
+        code: (payload && ((payload.error && payload.error.code) || payload.code)) || `HTTP_${response.status}`,
+        retryable: Boolean(payload && payload.error && payload.error.retryable),
+      },
+  };
+}
+
+export async function askProvider(text, { lang = "en" } = {}) {
+  const command = String(text || "").trim();
+  if (!command) return null;
+  const revision = assistant.view ? assistant.view.projectRevision : null;
+  const base = providerBase();
+  const locale = localeFor(lang);
+  const mode = provider.draft.mode === "manual" ? "manual" : "auto";
+  const model = mode === "manual" ? provider.draft.model : "";
+  provider = { ...provider, running: true };
+  publishProvider("provider-ask");
+  const read = typeof revision === "number"
+    ? await postProviderChat(`${base}/ai/provider/chat`, {
+      expected_revision: revision,
+      message: command.slice(0, MAX_TURN_MESSAGE),
+      language: locale,
+      mode,
+      ...(model ? { model } : {}),
+      history: providerHistory(),
+    })
+    /* The chat route wants the revision as an integer and the workbench context is what names it.
+       With no context there is nothing honest to send, so the card states the client's own
+       observation instead of asking a route it knows will refuse. */
+    : { ok: false, status: 0, payload: null, error: { code: "NO_PROJECT_REVISION", retryable: true } };
+  const served = Boolean(read.payload && read.payload.contract_version === PROVIDER_CHAT_CONTRACT);
+  const exchange = {
+    asked: command,
+    locale,
+    result: served ? providerResultModel(read.payload) : null,
+    error: served ? null : (read.ok ? CONTRACT_MISMATCH : read.error),
+  };
+  provider = {
+    ...provider,
+    running: false,
+    turns: [...provider.turns, exchange].slice(-MAX_PROVIDER_TURNS),
+    draft: served && read.payload.selection
+      ? {
+        mode: read.payload.selection.mode === "manual" ? "manual" : "auto",
+        model: String(read.payload.selection.model || ""),
+      }
+      : provider.draft,
+  };
+  /* A turn that filed proposals changed the ledger, so the list is re-read rather than assumed;
+     a turn that was refused or answered without proposals leaves the frame alone. */
+  if (served && (read.payload.pending_proposals || []).length) {
+    const proposalsRead = await readJson(`${base}/ai/actions/proposals`);
+    const ledgerServed = proposalsRead.ok
+      && !contractMismatch(proposalsRead.payload && proposalsRead.payload.contract_version, ACTION_RUNTIME_CONTRACT);
+    assistant = {
+      ...assistant,
+      sections: {
+        ...assistant.sections,
+        proposals: ledgerServed
+          ? assistantReadyFrame(proposalRows(proposalsRead.payload).length ? "ready" : "empty")
+          : assistantBlockedFrame(proposalsRead.ok ? CONTRACT_MISMATCH : proposalsRead.error),
+      },
+      view: assistant.view
+        ? {
+          ...assistant.view,
+          ...(ledgerServed
+            ? {
+              proposals: proposalRows(proposalsRead.payload),
+              proposalsError: null,
+              runtimeContract: proposalsRead.payload.contract_version || null,
+            }
+            : { proposalsError: proposalsRead.ok ? CONTRACT_MISMATCH.code : proposalsRead.error.code }),
+        }
+        : assistant.view,
+    };
+  }
+  publishProvider("provider-asked");
+  return exchange;
+}
+
 /* ============================== workbench binding ============================== */
 
 /* The Workbench is the screen a visitor lands on, so it is bound last and to reads that already

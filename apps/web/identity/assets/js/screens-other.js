@@ -10,7 +10,7 @@
 import { t, tr, fmtNum, fmtDate, pct } from "./i18n.js";
 import {
   portfolioView, portfolioSectionsFor, scenarioView, scenarioSections, scenarioAction,
-  reportsView, reportsSections, reportsAction, assistantView, assistantSections,
+  reportsView, reportsSections, reportsAction, assistantView, assistantSections, providerState,
 } from "./source.js";
 import { lineChart, groupedBar, sparkline, stackedStatusBar } from "./charts.js";
 import { esc, icon, statusBadge, healthBadge, dataState } from "./screens-core.js";
@@ -902,6 +902,103 @@ function assistantSurface(L, view, frame) {
   </section>`;
 }
 
+/* ============================== provider gateway ============================== */
+
+/* The card prints two served reads and nothing else: the status row's own booleans (a provider
+   without a credential is stated as `configured: false` with the technical-preparation label,
+   never as a live connection), and each model turn's own answer, routing reason, tool trace,
+   proposal ids and token counts. Every figure is the number the route echoed; none is computed
+   here. */
+function providerTurnCard(L, exchange) {
+  const result = exchange.result;
+  if (!result) {
+    return `<div class="msg msg--ai">
+      <div class="msg__meta"><span class="ai-mark" style="width:16px;height:16px;border-radius:4px;font-size:8px">M</span>${esc(t(L, "ai.providerTurn"))}</div>
+      <div class="msg__bubble">
+        <p class="mono" title="${esc((exchange.error && exchange.error.code) || "SOURCE_UNREACHABLE")}">${esc((exchange.error && exchange.error.code) || "SOURCE_UNREACHABLE")}</p>
+      </div>
+    </div>`;
+  }
+  const kindTone = result.kind === "answer" ? "badge--success" : "badge--warning";
+  return `<div class="msg msg--ai">
+    <div class="msg__meta"><span class="ai-mark" style="width:16px;height:16px;border-radius:4px;font-size:8px">M</span>${esc(t(L, "ai.providerTurn"))} · <span class="mono">${esc(result.modelId || "—")}</span></div>
+    <div class="msg__bubble">
+      ${result.text ? `<p title="${esc(result.text)}">${esc(result.text)}</p>` : ""}
+      <div class="row row--wrap" style="gap:6px">
+        <span class="badge ${kindTone} mono" data-served="${esc(result.kind || "")}">${esc(result.kind || "—")}</span>
+        <span class="badge badge--outline mono" data-served="${esc(result.mode || "")}">${esc(result.mode || "—")}</span>
+        ${result.switchedFrom ? `<span class="badge badge--warning mono" title="${esc(result.switchedFrom)}">${esc(t(L, "ai.providerSwitched"))}: ${esc(result.switchedFrom)}</span>` : ""}
+      </div>
+      ${result.reason ? `<div class="answer-section"><div class="answer-section__label">${esc(t(L, "ai.providerReason"))}</div><p title="${esc(result.reason)}">${esc(result.reason)}</p></div>` : ""}
+      ${result.error ? `<div class="answer-section"><div class="answer-section__label">${esc(t(L, "ai.refusal"))}</div><p class="mono" title="${esc(result.error.message || "")}">${esc(result.error.code)}${result.error.message ? ` · ${esc(result.error.message)}` : ""}</p></div>` : ""}
+      ${result.tools.length ? `<div class="answer-section"><div class="answer-section__label">${esc(t(L, "ai.providerToolTrace"))}</div>${result.tools.map((tool) => `<div class="tool-trace"><span class="tool-trace__item mono" title="${esc(tool.tool || "")}">${esc(tool.tool || "—")} · ${esc(tool.outcome || "—")}${tool.proposalId ? ` · ${esc(tool.proposalId)}` : ""}</span></div>`).join("")}</div>` : ""}
+      ${result.pendingProposals.length ? `<div class="answer-section"><div class="answer-section__label">${esc(t(L, "ai.providerPending"))}</div><p class="mono">${result.pendingProposals.map((id) => esc(id)).join(" · ")}</p></div>` : ""}
+      <div class="tool-trace">
+        ${aiPair(L, t(L, "ai.providerUsage"), `${String(result.usage.prompt ?? "—")} / ${String(result.usage.completion ?? "—")} / ${String(result.usage.total ?? "—")}`)}
+        ${aiPair(L, t(L, "ai.providerSteps"), String(result.steps ?? "—"))}
+        ${aiPair(L, t(L, "ai.providerConsidered"), String(result.considered ?? "—"))}
+      </div>
+    </div>
+  </div>`;
+}
+
+function providerBody(L, p) {
+  if (p.status === "blocked") {
+    const code = (p.error && p.error.code) || "SOURCE_UNREACHABLE";
+    return `<p class="mono">${esc(code)}</p>
+      <p class="tertiary" style="font-size:11px">${esc(t(L, code === "AI_PROVIDERS_NOT_CONFIGURED" ? "ai.providerBlockedNote" : "ai.providerRetryNote"))}</p>
+      <button class="btn btn--sm" type="button" data-action="provider-reload" style="margin-top:6px">${icon("redo", "icon-xs")}${esc(t(L, "ai.reload"))}</button>`;
+  }
+  const view = p.view;
+  if (!view) return `<p class="tertiary" style="font-size:11px">${esc(t(L, "state.loading"))}</p>`;
+  const draft = p.draft;
+  const models = view.providers.flatMap((entry) => entry.models.map((model) => ({ ...model, configured: entry.configured })));
+  return `
+    ${view.providers.map((entry) => `<div class="row row--wrap" style="gap:6px;align-items:center;margin-bottom:4px">
+      <span class="t" title="${esc(entry.providerId || "")}">${esc(entry.displayName)}</span>
+      <span class="badge ${entry.configured ? "badge--success" : "badge--neutral"} mono">${esc(t(L, entry.configured ? "ai.providerConfigured" : "ai.providerPrepared"))}</span>
+      ${entry.health ? `<span class="badge badge--outline mono" data-served="${esc(entry.health)}">${esc(entry.health)}</span>` : ""}
+      <span class="tertiary mono">${String(entry.models.length)} ${esc(t(L, "ai.providerModels"))}</span>
+    </div>`).join("")}
+    <p class="tertiary mono" style="font-size:11px;margin:6px 0">${String(view.advertisedTools ?? "—")} ${esc(t(L, "ai.providerToolsAdvertised"))}</p>
+    <div class="segmented" role="group" style="margin-top:2px">
+      <button type="button" data-action="provider-mode" data-mode="auto" aria-pressed="${draft.mode === "auto"}">${esc(t(L, "ai.providerAuto"))}</button>
+      <button type="button" data-action="provider-mode" data-mode="manual" aria-pressed="${draft.mode === "manual"}">${esc(t(L, "ai.providerManual"))}</button>
+    </div>
+    ${draft.mode === "manual"
+      ? `<label class="sr-only" for="provider-model">${esc(t(L, "ai.providerPickModel"))}</label>
+        <select id="provider-model" data-action="provider-model" style="margin-top:6px;width:100%">
+          <option value="" ${draft.model ? "" : "selected"}>${esc(t(L, "ai.providerPickModel"))}</option>
+          ${models.map((model) => `<option value="${esc(model.modelId || "")}" ${model.modelId && model.modelId === draft.model ? "selected" : ""}>${esc(model.displayName)}${model.configured ? "" : ` — ${esc(t(L, "ai.providerPrepared"))}`}</option>`).join("")}
+        </select>`
+      : `<p class="tertiary" style="font-size:11px;margin-top:6px">${esc(t(L, "ai.providerAutoNote"))}</p>`}
+    <form data-action="provider-submit" style="margin-top:8px">
+      <div class="composer__box">
+        <label class="sr-only" for="provider-input">${esc(t(L, "ai.providerAsk"))}</label>
+        <textarea id="provider-input" data-role="provider-input" placeholder="${esc(t(L, "ai.providerAsk"))}" aria-label="${esc(t(L, "ai.providerAsk"))}"></textarea>
+        <div class="composer__bar">
+          <span class="composer__hint">${esc(p.running ? t(L, "ai.providerRunning") : t(L, "ai.providerDisclaimer"))}</span>
+          <button class="btn btn--sm btn--primary" type="submit" style="height:26px" ${p.running ? "disabled" : ""}>${icon("send", "icon-xs")}${esc(t(L, "ai.send"))}</button>
+        </div>
+      </div>
+    </form>
+    ${p.turns.length
+      ? `<div class="assistant-thread" style="margin-top:8px">${p.turns.map((exchange) => `<div class="msg msg--user"><div class="msg__bubble">${esc(exchange.asked)}</div></div>${providerTurnCard(L, exchange)}`).join("")}</div>`
+      : `<p class="tertiary" style="font-size:11px;margin-top:8px">${esc(t(L, "ai.providerNoTurns"))}</p>`}`;
+}
+
+function providerCard(L) {
+  const p = providerState();
+  const served = p.view && p.view.contract ? p.view.contract : (p.status === "blocked" && p.error && p.error.code) || "—";
+  return `<section class="card" data-provider-gateway>
+    <div class="card__head">
+      <h2 class="card__title">${icon("spark", "icon-sm")}${esc(t(L, "ai.provider"))}</h2>
+      <span class="caps-label mono" title="${esc(served)}">${esc(served)}</span>
+    </div>
+    <div class="card__body">${providerBody(L, p)}</div>
+  </section>`;
+}
+
 export function renderAssistantDrawer(state) {
   const L = state.lang;
   const view = assistantView();
@@ -957,6 +1054,7 @@ export function renderAssistantPage(state) {
 
       <aside class="ai-side" aria-label="${esc(t(L, "ai.surface"))}">
         ${assistantSurface(L, view, headFrame)}
+        ${providerCard(L)}
         ${assistantStudios(L, view, studiosFrame)}
         ${assistantLedger(L, view, ledgerFrame)}
       </aside>
