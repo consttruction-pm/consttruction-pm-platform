@@ -209,6 +209,33 @@ Invariants, each with a repo test in `tests/test_ai_providers_*.py`:
   field name, thinking config, auth style, tool_choice, stream usage options) are
   adapter-pinned.
 
+## Status ladder — formal record (mission 63842 §11)
+
+`construction_pm/ai_providers/status_ladder.py` defines the seven rungs
+(`NOT_CONFIGURED → CONFIGURED → CONNECTION_TESTED → TOOL_CALL_TESTED →
+MULTI_TURN_TESTED → CUBI_READ_VERIFIED → LIVE_VERIFIED`) and the six
+cumulative evidence tokens that advance them, with a hard no-skip rule:
+never record higher without passing prior. A partial chain is clamped to the
+highest fully-passed rung and the clamp is reported with the exact missing
+tokens (`test_validated_record_clamps_and_names_every_missing_token`).
+Mock suites and LOCAL_RUNTIME quality runs mint no tokens, and the
+unauthenticated reachability probes above mint none either — a rung moves only
+on recorded execution evidence.
+
+| Program model | Recorded rung (2026-12-29) | Basis |
+| --- | --- | --- |
+| `MiniMax-M4` | NOT_CONFIGURED | credential census zero (§4/§5 record below); no `connection` token |
+| `MiniMax-M3.1-Flash` | NOT_CONFIGURED | same — key presence is the first token and it is absent |
+| `mimo-v2.6-pro` | NOT_CONFIGURED | no independent key (§5); no tokens of any kind |
+
+**Help reconciliation:** the documentation corpus (`docs/Jalal_Help`, assistant
+screen copy) was inspected on 2026-12-29 and contains no MiniMax/MiMo
+provider-status claims to correct; the UI keeps its honest §6 three-state
+display (`configured` / `enabled` / fingerprint — never a rung word). This
+table is therefore the single formal record, pinned by
+`tests/test_ai_providers_status_ladder.py` — advancing any row requires the
+ladder's missing tokens first, test updated with the evidence, never before.
+
 ## Wire-contract re-validation — 2026-12-29 (owner mission 63842 §4/§5)
 
 Both providers' official docs were re-read on the target environment the same day.
