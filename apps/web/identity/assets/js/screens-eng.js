@@ -7,9 +7,9 @@
 import { t, tr, fmtNum, fmtDate, fmtDateShort, money, pct, workingDaysBetween } from "./i18n.js";
 import { project, activities, activityDetails, activityCodeSets, udfDefs, baselines, wbsNodes, calendars } from "./data.js";
 import { buildRows, nodeStats, nodesById, nodePath, metaValue, rowsToActivities, hasActiveFilter, topNodes, nodeChildren } from "./eng-model.js";
-import { esc, icon, statusBadge, renderResources, renderActivities, renderCosts, renderProgress, renderCalendars, renderEngReports, resBook } from "./screens-core.js";
+import { esc, icon, statusBadge, renderResources, renderActivities, renderWbs, renderCosts, renderProgress, renderCalendars, renderEngReports, resBook } from "./screens-core.js";
 import { RES_TYPE_LABEL, RATE_TYPES, RATE_SOURCES } from "./resources.js";
-import { activitiesState, activitiesView } from "./source.js";
+import { activitiesState, activitiesView, wbsState, wbsView } from "./source.js";
 import { lineChart } from "./charts.js";
 import { computeSchedule, logicReport, workdaysBetween } from "./cpm.js";
 import { calendarBook, CAL_SCOPES } from "./calendars.js";
@@ -49,10 +49,12 @@ export function renderEngineering(state, sub = "activities") {
      workspace only. The bound Activities tab carries its own details card (map item 22); a second panel
      naming `A100` beside served rows would be the prototype talking over the platform. */
   const docked = sub === "gantt" && state.eng.detailsOpen && isDesktop(state);
-  const mobileDetails = sub !== "activities" && state.device !== "desktop" && state.eng.detailsOpen && state.eng.selectedId;
+  const mobileDetails = sub !== "activities" && sub !== "wbs" && state.device !== "desktop" && state.eng.detailsOpen && state.eng.selectedId;
 
   let body;
-  if (sub === "wbs") body = renderWbsExplorer(state);
+  /* Both bound tabs return their own `.page`, so neither is wrapped in `eng-sub`: the sample shell's
+     width rule would fight the bound screen's own grid. */
+  if (sub === "wbs") body = renderWbs(state);
   else if (sub === "activities") body = renderActivities(state);
   else if (sub === "gantt") body = renderScheduleWorkspace(state, view);
   else if (sub === "resources") body = `<div class="eng-sub">${legacyBar(state, sub)}${renderResources(state)}</div>`;
@@ -89,12 +91,17 @@ export function renderEngineering(state, sub = "activities") {
       </div>
       <nav class="eng-nav" aria-label="Engineering workspace">
         ${ENG_TABS.map(([key, label, ic]) => {
-          /* The activities chip counts what the schedule read answered, not what the sample module
-             authored: while the read has not answered, the tab shows no number rather than seventeen. */
-          const actCount = key !== "activities" ? null
-            : activitiesState().status === "ready" ? (((activitiesView() || {}).rows) || []).length : null;
-          const chip = actCount != null ? `<span class="count">${fmtNum(L, actCount)}</span>`
-            : key === "activities" ? "" : key === "relationships" ? `<span class="count">${fmtNum(L, state.eng.links.length)}</span>` : "";
+          /* A bound tab counts what its own read answered, not what the sample module authored: while the
+             read has not answered, the tab shows no number rather than seventeen activities or a
+             hand-authored hierarchy. The two counts come from different reads, so they are taken from the
+             two states (`wbsState`, `activitiesState`) rather than from a shared figure. */
+          const boundCount = key === "activities" && activitiesState().status === "ready"
+            ? (((activitiesView() || {}).rows) || []).length
+            : key === "wbs" && wbsState().status === "ready"
+              ? (((wbsView() || {}).nodes) || []).length
+              : null;
+          const chip = boundCount != null ? `<span class="count">${fmtNum(L, boundCount)}</span>`
+            : key === "activities" || key === "wbs" ? "" : key === "relationships" ? `<span class="count">${fmtNum(L, state.eng.links.length)}</span>` : "";
           const href = key === "reports" ? "#/engineering/reports" : `#/engineering/${key}`;
           return `<a href="${href}" ${sub === key ? 'aria-current="page"' : ""}>${icon(ic, "icon-xs")}${esc(t(L, label))}${chip}</a>`;
         }).join("")}
@@ -215,8 +222,9 @@ function renderCommandBar(state, sub, view) {
   const tb = state.eng.toolbars || { command: true, filter: true, view: true };
   /* The filter strip narrows the authored rows by their sample status, so it belongs to the routes that
      still paint them: since map item 22 the Activities tab answers from the schedule read and shows none
-     of those rows, and a chip that filters nothing is a control that lies. */
-  const sampleSurface = ["gantt", "wbs"].includes(sub);
+     of those rows, and since map item 23 neither does the WBS tab. A chip that filters nothing is a
+     control that lies. */
+  const sampleSurface = sub === "gantt";
   if (!tb.command) return tb.filter && sampleSurface ? renderScheduleToolbar(state) : "";
   const list = cmdbarOrder(state, cmdbarRegistry(state, sub, view));
   const groups = [];
@@ -270,69 +278,16 @@ function renderScheduleToolbar(state) {
   </div>`;
 }
 
-/* ============================== WBS explorer ============================== */
+/* ============================== WBS tab: bound (map item 23) ==============================
 
-function renderWbsExplorer(state) {
-  const L = state.lang;
-  const local = { ...state, eng: { ...state.eng, groupLevels: ["wbs"] } };
-  const { rows } = buildRows(local);
-  const wbsRows = rows.filter((r) => r.type === "wbs");
-  /* Same card as the Activities workspace: the explorer is the WBS half of that model, so a phone
-     gets the identical hierarchy card instead of an 820px table squeezed into 430px. */
-  const mobile = state.device === "mobile";
-  return `<div class="eng-wbs-page">
-    <div class="eng-wbs-head">
-      <div>
-        <div class="caps-label page-head__eyebrow">${esc(t(L, "eng.tabWbs"))}</div>
-        <h2 class="eng-wbs-title">${esc(t(L, "eng.wbsExplorer"))}</h2>
-        <p class="eng-wbs-sub">${esc(t(L, "eng.wbsExplorerSub"))}</p>
-      </div>
-      <div class="row">
-        <button class="btn btn--sm" type="button" data-action="expand-all">${icon("expand", "icon-xs")}${esc(t(L, "eng.expandAll"))}</button>
-        <button class="btn btn--sm" type="button" data-action="collapse-all">${icon("collapse", "icon-xs")}${esc(t(L, "eng.collapseAll"))}</button>
-        <button class="btn btn--sm" type="button" data-action="add-wbs">${icon("branch", "icon-xs")}${esc(t(L, "eng.addWbs"))}</button>
-        <button class="btn btn--sm btn--primary" type="button" data-action="show-activities">${icon("table", "icon-xs")}${esc(t(L, "eng.tabActivities"))}</button>
-      </div>
-    </div>
-    ${mobile
-      ? `<div class="m-act-list wbs-cards">${wbsRows.map((r) => wbsCard(state, r)).join("")}</div>`
-      : `<div class="dt-wrap wbs-wrap">
-      <table class="dt wbs-table" aria-label="${esc(t(L, "eng.wbsExplorer"))}">
-        <caption class="sr-only">${esc(t(L, "eng.demoTitle"))} — WBS</caption>
-        <thead><tr>
-          <th style="width:34px"></th>
-          <th>${esc(t(L, "eng.wbsCode"))}</th>
-          <th>${esc(t(L, "eng.wbsNode"))}</th>
-          <th class="num">${esc(t(L, "common.activities"))}</th>
-          <th class="num">${esc(t(L, "common.start"))}</th>
-          <th class="num">${esc(t(L, "common.finish"))}</th>
-          <th class="num">${esc(t(L, "common.pctComplete"))}</th>
-          <th class="num">${esc(t(L, "common.cost"))}</th>
-          <th>${esc(t(L, "common.status"))}</th>
-        </tr></thead>
-        <tbody>${wbsRows.map((r) => wbsNodeRow(state, r, false)).join("")}</tbody>
-      </table>
-    </div>`}
-    <div class="context-note" style="margin:10px 14px">${icon("info", "icon-sm")}<span>${esc(t(L, "eng.demoData"))} · ${esc(t(L, "eng.hierarchy"))}</span></div>
-  </div>`;
-}
-
-function wbsNodeRow(state, r, compact) {
-  const L = state.lang;
-  const node = r.node;
-  const stats = r.stats;
-  return `<tr class="row-wbs wbs-level-${Math.min(r.level, 2)} ${r.collapsed ? "is-collapsed" : ""}" data-action="toggle-wbs" data-node="${node.id}" data-ctx-node="${node.id}" aria-expanded="${!r.collapsed}">
-    <td class="wbs-caret-cell"><button class="wbs-caret" type="button" data-action="toggle-wbs" data-node="${node.id}" aria-label="${esc(r.collapsed ? t(L, "eng.expand") : t(L, "eng.collapse"))} ${esc(tr(L, node.name))}" aria-expanded="${!r.collapsed}">${icon(r.collapsed ? "chevron-right" : "chevron-down", "icon-xs icon-directional")}</button></td>
-    <td><span class="pkg-code">${esc(node.code)}</span></td>
-    <td><span class="wbs-name" style="padding-inline-start:${r.level * 16}px">${esc(tr(L, node.name))}</span> <span class="badge badge--outline">${fmtNum(L, r.count)}</span></td>
-    <td class="num">${fmtNum(L, stats.count)}</td>
-    <td class="num">${stats.start ? esc(fmtDateShort(L, stats.start)) : "—"}</td>
-    <td class="num">${stats.finish ? esc(fmtDateShort(L, stats.finish)) : "—"}</td>
-    <td class="num"><span class="pct-cell"><span>${pct(L, stats.pct)}</span><span class="mini-bar"><span style="width:${stats.pct}%"></span></span></span></td>
-    <td class="num">${esc(money(L, stats.cost, { compact: true }))}</td>
-    <td>${statusBadge(L, stats.status)}</td>
-  </tr>`;
-}
+   The sample explorer that lived here drew four columns the platform never answers - start, finish, cost
+   and a percentage rolled up from the authored rows by eng-model nodeStats - over a hierarchy built by
+   splitting the code string on a dot. The bound tab (screens-core.js renderWbs) prints the served parent
+   links, the served code, the served status, and the counts this screen folded from the schedule read,
+   and it has no date, cost or rollup column at all. It is deleted rather than left unreachable: a second
+   WBS table one function away is a table a later reader can mistake for the live one. wbsCard below still
+   serves the sample grid on the Gantt tab, which this unit does not bind.
+*/
 
 /* ============================== Schedule workspace ============================== */
 
