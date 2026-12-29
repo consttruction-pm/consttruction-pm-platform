@@ -4846,31 +4846,31 @@ the rollup scored, on tree `605d6d29be`. Green on that head, all of them complet
 Comments, test (3.11), test (3.12), test (3.13), typecheck (apps/client-sync), typecheck
 (apps/desktop), typecheck (apps/mobile), typecheck (apps/web) - the three `test` legs done
 12:06:19, 12:07:28, 12:09:40 and the four `typecheck` legs between 11:43:01 and 11:43:51 Z - and
-the external statuses are `Vercel – cubi-web-preview`=success, so unlike every earlier unit of this
-line no non-required leg was red at the button. The merge-ref instrument read the ref while it
-still existed (refs/tmp/pr2897-merge5 = `73d0543808`, parents 94b776b569 0cf15bca23, scored base ==
-landing parent? yes) and printed `5 claims, 0 refusing, SAFE` at exit 0: 183 owned paths, 182 paths
-main moved underneath, 182 shared, 0 owned paths scored differently from what landed, 0 changed
-head..landing. Re-run on the landed tree, the fence answers exactly the booked way: flagless
-audited 1064 files, 0 findings: lf-needle-on-raw-read=0, bare-lf-split-on-raw-read=0,
-crlf-needle-on-read=0, 3 claims, 0 refusing, exit 0; `--all` prints audited 2259 files, 88
-findings: lf-needle-on-raw-read=11, bare-lf-split-on-raw-read=12, crlf-needle-on-read=65 with
-refusing: 88 instrument(s) can answer differently on a different host, 3 claims, 88 refusing, exit
-1; `--report-only --all` declines and marks its own last line 3 claims, 0 refusing (report-only) at
-exit 0; and `--control` still prints control 3 plants, 0 not biting. The register gate over the
-same tree reads register 74 row headings, 74 distinct, max D-744, 0 duplicated, 0 malformed, 160
-lead-in paragraphs, 0 glued, 73/74 headings separated, 1 flush (1 sheltered, 0 stale), dividers at
-5149 with 7 claims, 0 refusing, and its control mode control 7 plants, 0 not biting. The landing
-proof over the landed commit scores PROOFS ALL PASS (0 fails, 91 checks, 20 controls). 2 commit
-landed on main after this one - 04e2cc63f (#2904); 0f35b08af (#2903), 30 paths, of which exactly 1
-is one of this row's four: the shared register every row of this line is written into. The other 3
-are byte-identical to what landed and that commit did not edit this row's own 217 lines, so the
-register on today's tip reads 75 row headings, 75 distinct, max D-745, 0 duplicated, and D-742 is
-still the only row carrying the number. `#2882` booked this same number while #2897 was open; after
-this landing it re-derived and took D-746 instead (head `df6dc7bdfe`, which carries this row and
-adds exactly one heading of its own), and the gate over its register reads register 76 row
-headings, 76 distinct, max D-746, 0 duplicated, 75 headings, 0 lost here - the numbering rule
-closing that collision on their side, with nothing in this row edited by anyone but its author.
+the external statuses are `Vercel – cubi-web-preview`=success, so no non-required leg was red at
+the button. The merge-ref instrument read the ref while it still existed (refs/tmp/pr2897-merge5 =
+`73d0543808`, parents 94b776b569 0cf15bca23, scored base == landing parent? yes) and printed `5
+claims, 0 refusing, SAFE` at exit 0: 183 owned paths, 182 paths main moved underneath, 182 shared,
+0 owned paths scored differently from what landed, 0 changed head..landing. Re-run on the landed
+tree, the fence answers exactly the booked way: flagless audited 1064 files, 0 findings:
+lf-needle-on-raw-read=0, bare-lf-split-on-raw-read=0, crlf-needle-on-read=0, 3 claims, 0 refusing,
+exit 0; `--all` prints audited 2259 files, 88 findings: lf-needle-on-raw-read=11,
+bare-lf-split-on-raw-read=12, crlf-needle-on-read=65 with refusing: 88 instrument(s) can answer
+differently on a different host, 3 claims, 88 refusing, exit 1; `--report-only --all` declines and
+marks its own last line 3 claims, 0 refusing (report-only) at exit 0; and `--control` still prints
+control 3 plants, 0 not biting. The register gate over the same tree reads register 74 row
+headings, 74 distinct, max D-744, 0 duplicated, 0 malformed, 160 lead-in paragraphs, 0 glued, 73/74
+headings separated, 1 flush (1 sheltered, 0 stale), dividers at 5149 with 7 claims, 0 refusing, and
+its control mode control 7 plants, 0 not biting. The landing proof over the landed commit scores
+PROOFS ALL PASS (0 fails, 91 checks, 20 controls). 2 commit landed on main after this one -
+04e2cc63f (#2904); 0f35b08af (#2903), 30 paths, of which exactly 1 is one of this row's four: the
+shared register every row of this line is written into. The other 3 are byte-identical to what
+landed and that commit did not edit this row's own 217 lines, so the register on today's tip reads
+75 row headings, 75 distinct, max D-745, 0 duplicated, and D-742 is still the only row carrying the
+number. `#2882` booked this same number while #2897 was open; after this landing it re-derived and
+took D-746 instead (head `df6dc7bdfe`, which carries this row and adds exactly one heading of its
+own), and the gate over its register reads register 76 row headings, 76 distinct, max D-746, 0
+duplicated, 75 headings, 0 lost here - the numbering rule closing that collision on their side,
+with nothing in this row edited by anyone but its author.
 
 ### D-743 — KEY-CARRY-01: a carry emitted on a branch head is orphaned by its own squash, so the
 re-emit belongs on main and the CI leg stays an owner action
