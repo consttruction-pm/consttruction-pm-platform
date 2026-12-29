@@ -5160,6 +5160,85 @@ way for a fence to hold a hazard it did not own, and the unit that owned it took
 
 **Rule 4.** Booked once, here. Its own landing is not booked separately.
 
+### D-745 — PWRC-22: a witness that compares a page count to a number it never measured is refused, and the
+comparison becomes the run's own
+
+**Why this row exists.** PWRC-19 (#2894, D-734) left the legend question open in CI on one condition: the fix
+would have to earn its green witness, and the dispatch would then run the scenarios behind it. Run 52435443388 -
+`line5-browser-witness.yml`, dispatched with `harness=project-website-v26.mjs` and `sha=19a0d31c39` on the default
+ref, created 2026-12-29T02:44:43Z and finished 03:08:46Z - did both. The plan job succeeded, scenario 01 passed,
+and the suite reached scenario 06 and stopped there with
+`ASSERTION_FAILED: the graphics-free republish served 21 pages` at
+`apps/web/e2e/project-website-v26.mjs:791`. The job failed at 'Run project-website-v26.mjs against the served
+preview' and at 'Gate the artifact on the tested commit'. The report holds `gitHead == testedCodeSha ==
+19a0d31c39…`, `status: failed`, `passed: 5`, `failed: 1`, ids 01 through 06, and zero exceptions, console errors
+or API failures.
+
+**What closed on the way.** Scenario 01's own `legendReads` are
+`{"ms":0,"graphics":"Graphics","graphicsHtml":"<legend>Graphics</legend>"}` and the same at `ms:200`. Three
+dispatches had reported the label as "Graphic" while the markup beside it read "Graphics" (D-732); PWRC-21's
+template-literal escape is now proven in CI, and the question PWRC-19 booked as open is answered by the artifact
+rather than by this row's reading of it.
+
+**The diagnosis, and what ruled the product out.** Line 791 compared the graphics-free republish to the literal
+`8`. The same run measured the plain site at 21 pages in its own scenario 02 (`pages: 21`,
+`directory: row79-witness-site`), and `src/construction_pm/project_website.py` computes `page_count=len(files)`
+(:1727, :1753, :1893) with the graphics pages added into that same `files` dict (`graphics/index.html`,
+`graphics/<index>.html`) - so clearing the assignment returns exactly the plain set, and 21 is the product being
+right. `git log -S` puts the literals in `b68d3eb0d` (PUB-001b, #2848, authored 2026-12-26T08:18:08+03:30) and
+their copy into the reports scenarios in `e04129086` (PUB-001c, #2853). They were never a measurement either: the
+pack ledger row 86 cites - `docs/workspace/evidence/project-website-v26-ci-51871587624/witness.json`, run
+51871587624 on `e1c1cac1e`, `status: passed`, 6 scenarios - recorded scenario 02 at **21 pages** at
+2026-12-26T00:36:09.963Z, four hours before `b68d3eb0d` wrote the `8`, and its scenario 06 is still 'Close
+dismisses the dialog', so no CI run has ever executed the graphics or reports comparisons. Where the 8 came from
+is not recoverable from the evidence in the tree, and this row does not pretend otherwise.
+
+**The repair.** Scenario 02 stores what it measured (`plainPages = pages;`, after its own floor), and scenarios 06
+and 07 compare against it: a graphics site publishes `pages > plainPages`, a graphics-free republish serves
+`Number(savedRow.cells[5]) === plainPages`, and the reports pair repeats both. Each comparison is preceded by
+`assert(plainPages > 0, "scenario 02 never measured the plain page set")`, because an unset zero would otherwise
+satisfy an equality vacuously. The message text now names the number it compared to. 13 added, 4 removed across
+six hunks; `apps/web/e2e/project-website-v26.mjs` went 74,616 B / 1,194 CRLF / sha256 `744312666e` to 75,518 B /
+1,203 CRLF / 0 bare LF / `b5a2fc6ee7`, with `git diff --check` clean and the file's CRLF regime preserved.
+
+**The guard, and the mistake it caught in its own first draft.**
+`tests/test_pwrc22_plain_page_count.py` books eleven legs: no page-count comparison anywhere in the harness
+against a numeric literal; four planted controls that put each retired line back and require a conviction; a
+`> 0` floor planted outside the measuring scenario, which is a pin and refuses; the wiring of `plainPages` from
+declaration to store to both readers; the shipped and retired predicates executed by node against the numbers the
+committed report carries; the report's own identity and tallies; and the arithmetic that keeps row 86 un-booked.
+The first version of the pattern was `(cells\[5\]|\bpages)\s*(op)\s*(\d+)`, which walks straight past
+`Number(savedRow.cells[5]) === 8` because the closing paren sits between the operand and the comparison - and it
+was the planted controls, not the author, that said so. The shipped pattern carries the paren.
+
+**Alternatives refused.** Deleting the two comparisons: they are what PUB-001b and PUB-001c claim, and a witness
+that stops asserting the publish directory is weaker, not honest. Recomputing the expected count from the
+builder's page kinds inside the harness: that re-implements the product in the instrument that is supposed to be
+fooled by it. Pinning `21`: the same defect with a fresher number, and the reason this unit exists.
+
+**Verification, all of it printed into this unit's pack.** `node --check` rc=0. The shared selector suite
+`apps/web/e2e/harness-selectors.test.mjs` 71 tests, 71 pass, 0 fail - including the leg that no witness ships an
+escape its own evaluate template eats. `preflight-witness-hooks.mjs` on the landed head's copy and on the repaired
+file: `attr names 33/33`, `attr=value pairs 27/27`, `command ids 1/1`, `api routes 3/3`, `PREFLIGHT GREEN`, and the
+two profiles identical on all seven lines once the line that names the audited file is excluded (sha256
+`29151f0f60`). `tests/test_pwrc20_legend_trace.py`, `tests/test_e2e_harness_register_census.py` and the new file
+together: 57 passed in 89.62s. One reading in the log is superseded rather than deleted: the first artifact fetch
+asked `repos/…/actions/runs/<run>/artifacts/<id>/zip` and got 404; the endpoint that works is
+`repos/{owner}/{repo}/actions/artifacts/{id}/zip`, and `logs/witness-run.log` keeps both attempts.
+
+**What this row does not claim.** That ledger row 86 is re-booked. It is not: a VERIFIED row may only cite a run
+on a main-reachable head, and this artifact is a failure that reached six of the ten scenarios the shipped file
+declares. Row 86 keeps its own citation until the green ten-scenario witness runs on the sha this repair lands at,
+which is PWRC-23 and is the two-step sequence D-734 set. Nor does it claim the growth comparisons
+(`pages > plainPages`) have run in CI: the equality is what the red proved, and the strict inequality is what the
+product's `len(files)` construction says must hold. It leaves the §2 PUB-001 row of the traceability matrix
+untouched, and PUB-001b's owed browser leg (task #26) owed. Nor does this unit re-emit `key-head-claims.tsv`: that table derives from the keyboard parity matrix, which is not a path this row moves, and its derivation reads the ref inventory of whatever clone runs it, so re-emitting here would publish this laptop's fetch state rather than a fact about main (`logs/kb07-readings.log`). No product code, no `src/`, no workflow, no §2.1 cell
+moved.
+
+**Rule 4.** Booked once, here. D-745 was taken above every number in flight: landed main carries 73 headings and
+a max of D-744, and the survey in `logs/seam-survey.log` prints #2897 (max 743), #2894 (no register change among
+its 51 paths) and #2882 (max 744) before this row was written. The survey was then re-run live after main moved to `e0a8bde6b4` (KB-07, #2902), across every ref this clone can see - 2,099 remote branches and 2,576 pull heads, 4 of which book a heading main does not carry and all 4 of those are D-742 - and none of them books D-745, so the number stands (`logs/number-recheck.log`). A duplicated heading is what `register-decision-numbers.mjs --check` refuses, and the #2897/#2882 pair is that refusal waiting to happen; this row neither renumbers them nor joins them.
+
 ### D-746 — ADM-004q: one stored code takes an edit verb and its values take a colour, so four
 parity rows move GAP to PARTIAL, and the walk was dispatched seven times because the read set
 the browser boots moved under it six times

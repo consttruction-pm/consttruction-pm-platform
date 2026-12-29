@@ -1,0 +1,59 @@
+=== P4 the harness parses
+    node --check rc=0 
+
+=== P4b the shared selector suite
+    rc=0
+      âœ” row 101d settles the two witness reads on what they claim, and the cost is recorded (179.0776ms)
+      âœ” no witness harness ships an escape its own evaluate template eats (6101.2878ms)
+      âœ” the eaten-escape scan is not vacuous: it reads the shape the witnesses shipped (0.7739ms)
+      âœ” the scan convicts the text this unit repaired and clears the shipped harnesses (45.2914ms)
+      âœ” the shipped dialogState hands the page the read the file says, and the labels survive it (78.0195ms)
+      âœ” the other three witnesses now hand the page the pattern their file shows (67.6458ms)
+      â„¹ tests 71
+      â„¹ suites 0
+      â„¹ pass 71
+      â„¹ fail 0
+      â„¹ cancelled 0
+      â„¹ skipped 0
+      â„¹ todo 0
+      â„¹ duration_ms 209484.7601
+
+=== P4c the static witness profile, landed head against repaired file
+    --- head (rc=0)
+      harness: ..\pwrc22-head\project-website-v26.mjs
+      web sources: D:\Temp\line3-pub001d-wt\apps\web\src
+      attributes painted through .dataset assignments: 216
+      attr names: 33/33 resolved
+      attr=value pairs: 27/27 resolved
+      command ids: 1/1 resolved
+      api routes: 3/3 resolved
+      PREFLIGHT GREEN: every asserted hook, command id and route resolves in the merged sources
+    --- repaired (rc=0)
+      harness: apps\web\e2e\project-website-v26.mjs
+      web sources: D:\Temp\line3-pub001d-wt\apps\web\src
+      attributes painted through .dataset assignments: 216
+      attr names: 33/33 resolved
+      attr=value pairs: 27/27 resolved
+      command ids: 1/1 resolved
+      api routes: 3/3 resolved
+      PREFLIGHT GREEN: every asserted hook, command id and route resolves in the merged sources
+
+=== P4c2 the two profiles compared
+    head profile sha256 3d0bc5514c | repaired profile sha256 74c8f1e909 | byte-identical: False | identical once paths are masked: False
+      line 1: head 'harness: ..\\pwrc22-head\\project-website-v26.mjs\r' != repaired 'harness: apps\\web\\e2e\\project-website-v26.mjs\r'
+
+=== P4d the tracked legs that could notice this harness
+    rc=0
+      .........................................................                [100%]
+      57 passed in 89.62s (0:01:29)
+
+=== P4e the profile identity, excluding the line that names the file under audit
+    lines kept: head 7, repaired 7 | identical: True
+    profile sha256 (paths excluded): 29151f0f60
+      web sources: D:\Temp\line3-pub001d-wt\apps\web\src
+      attributes painted through .dataset assignments: 216
+      attr names: 33/33 resolved
+      attr=value pairs: 27/27 resolved
+      command ids: 1/1 resolved
+      api routes: 3/3 resolved
+      PREFLIGHT GREEN: every asserted hook, command id and route resolves in the merged sources

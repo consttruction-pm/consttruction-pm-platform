@@ -1,0 +1,41 @@
+=== P5 the register as it stands
+    424766 bytes | 4942 CRLF | 0 bare LF | sha256 1883862a55
+    line regime: CRLF
+    anchor occurrences: 1
+
+=== P5b after
+    431817 bytes | 5021 CRLF | 0 bare LF | sha256 883a6ae9c4
+    heading at line 4932 | headings now: 74
+    blank line above the heading: ''
+    the row runs lines 4932..5009, then 'its 51 paths) and #2882 (max 744) before this row was written.', then the divider at 5010, then ''
+    last three lines of the row:
+      **Rule 4.** Booked once, here. D-745 was taken above every number in flight: landed main carries 73 headings and
+      a max of D-744, and the survey in `logs/seam-survey.log` prints #2897 (max 743), #2894 (no register change among
+      its 51 paths) and #2882 (max 744) before this row was written.
+
+=== P13b the register on disk, after the two sentences
+    file: 432649 bytes | sha256 f209ad7599 | 5021 CRLF | 0 bare LF
+    headings: 74 | distinct: 74 | max: 745 | D-745 heading at line 4932
+    heading text, first 150 chars: ### D-745 — PWRC-22: a witness that compares a page count to a number it never measured is refused, and the
+
+=== P13b1 the same file at HEAD, blob for bytes, compared in one regime
+    committed blob: 426796 bytes | 5021 LF records | sha256 fb1eeb75bb
+    that blob in this checkout's CRLF regime: 431817 bytes
+    on disk now:      432649 bytes | 5021 CRLF | sha256 f209ad7599
+    the two sentences add +832 bytes to the working copy (426796 + 5021 CR stays as +832 in the blob)
+
+=== P13b2 the two sentences, read out of the bytes on disk
+    The survey was then re-run live after main moved to `e0a8bde6b4`                             present: True (x1)
+    2,099 remote branches and 2,576 pull heads                                                   present: True (x1)
+    all 4 of those are D-742                                                                     present: True (x1)
+    none of them books D-745, so the number stands (`logs/number-recheck.log`)                   present: True (x1)
+    A duplicated heading is what `register-decision-numbers.mjs --check` refuses                 present: True (x1)
+    Nor does this unit re-emit `key-head-claims.tsv`                                             present: True (x1)
+    would publish this laptop's fetch state rather than a fact about main (`logs/kb07-readings.l present: True (x1)
+
+=== P13b3 which row each figure belongs to (the D-745 row alone)
+    D-745 row: 8355 chars | 90 lines | 0 table rows
+    row mentions number-recheck:  True
+    row mentions kb07-readings:   True
+    row mentions 2,099:           True
+    mentions outside this row: none - every probe sits in D-745

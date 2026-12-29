@@ -1,0 +1,30 @@
+=== P21a the change this unit contributes, before and after the reseat
+    old head 4cd20eaf84 on e0a8bde6b4 -> patch-id c01cb64288656057250f4550ba2c2be9967993dc
+    new head 8e00f04e20 on 94b776b569 -> patch-id c01cb64288656057250f4550ba2c2be9967993dc
+    same patch: True | 1236 text lines each
+    both diffs are 12 files changed, 1114 insertions(+), 4 deletions(-), 12 files changed, 1114 insertions(+), 4 deletions(-)
+    this head is exactly one commit above live main: True
+    merge-base HEAD origin/main: 94b776b569
+
+=== P21b the files this unit owns are the same objects at both heads
+    project-website-v26.mjs                        b78a405b99 | unchanged across the move: True
+    CUBI_V26_HELP_DECISION_REGISTER.md             4483a410f9 | unchanged across the move: True
+    test_pwrc22_plain_page_count.py                6d622c0dde | unchanged across the move: True
+    the working copy holds changes of its own, both expected: M docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md
+
+=== P21c what the new head adds over the old one is main, not this unit
+    paths differing between the two heads: 31 | of them this unit's: 0
+    the same set as #2900 moved: True
+      apps/web/e2e/preview-e2e.mjs
+      apps/web/identity/assets/js/app.js
+      apps/web/identity/assets/js/i18n.js
+      apps/web/identity/assets/js/screens-other.js
+      apps/web/identity/assets/js/source.js
+      docs/ai-workbench/AI_ASSISTANT_V1_CAPABILITY_ROADMAP.md
+    ... 25 more, all of them #2900's
+
+=== P21d the register heading census at every base this unit has stood on
+    cut                    19a0d31c39 | 73 headings | distinct 73 | max D-744 | D-745 present: False
+    replay 1               e0a8bde6b4 | 73 headings | distinct 73 | max D-744 | D-745 present: False
+    replay 2 / live main   94b776b569 | 73 headings | distinct 73 | max D-744 | D-745 present: False
+    this head              8e00f04e20 | 74 headings | distinct 74 | max D-745 | D-745 present: True
