@@ -73,21 +73,22 @@ Where to point it, because a REFUSE from this tool has two very different meanin
 un-landed main it must refuse: the branch's own product work sits inside the read set, so a main
 that has not taken the squash differs from the witnessed head in `src/construction_pm` and
 `apps/web/src` by design. The two readings that matter are `HEAD`, which asks whether anything
-merged into the branch moved the walked surface (for #2882 the seventeen merges of main move the
+merged into the branch moved the walked surface (for #2882 the twenty merges of main move the
 walked surface five times - `f5662d170` took `a6bc9a525` and moved 58 paths with 21 inside the read
 set; `33f6c1806` took `f42ec8ede` and moved 11 paths with 1 inside the read set; `1b1c412aa` took
 `e846835f1` and moved 66 paths with 8 inside the read set; `fbb8b1cff` took `94b776b56` and moved
 31 paths with 14 inside the read set; `df6dc7bdf` took `04e2cc63f` and moved 10 paths with 1 inside
 the read set - and this unit's four renumber commits move it four more, each of them the same 15
 comment lines across the same 8 paths (`8ff510ead`, `17a20f064`, `ff01f05aa`, `7ad59808e`); the
-other twelve merges moved between 1 and 20 paths with nothing inside the six scopes (`321a08000`
+other fifteen merges moved between 1 and 20 paths with nothing inside the six scopes (`321a08000`
 took `38e754924` over 8 paths, `8f1cd1fbd` took `ef4d11c9b` over 20 paths, `bd80a0905` took
 `843c636be` over 1 path, `a0bd39c05` took `2a4ebced6` over 11 paths, `466672a68` took `fe23e4fff`
 over 4 paths, `61c741b87` took `cdd1f4806` over 4 paths, `52f89fa3f` took `057f49c20` over 12
 paths, `ad1c63b79` took `317b54142` over 5 paths, `4b681178f` took `19a0d31c3` over 7 paths,
 `9d1635c5b` took `e0a8bde6b` over 9 paths, `985eed7fd` took `e7ba5f940` over 4 paths, `76041e1a4`
-took `0f35b08af` over 20 paths)), and the default `origin/main` after the squash, which asks
-whether the landed tree still carries what the browser booted. """
+took `0f35b08af` over 20 paths, `5648d7d88` took `2c27d98cf` over 15 paths, `eb1c9fdf1` took
+`4ba52e7c5` over 2 paths, `1eb35758f` took `54baf1537` over 1 path)), and the default `origin/main`
+after the squash, which asks whether the landed tree still carries what the browser booted. """
 import subprocess
 import sys
 
@@ -96,27 +97,31 @@ sys.stdout.reconfigure(encoding="utf-8")
 REPO = r"D:/CUBI/Documents/GitHub/cubi-line1-pub001"
 WITNESSED_HEAD = "df6dc7bdfe3978807d77b31707955ae73c4ffd9f"   # run 52606381358's own gitHead/testedCodeSha
 # That head is this branch's merge of main's `04e2cc63f` (#2904), and it is the head the booked run
-# stamped in both gitHead and testedCodeSha. Nine heads sit behind it with certificates of their
-# own, each voided by the first later commit that moved a path inside the six scopes below:
-# `8ff510ead`, this unit's D-740 -> D-741 renumber, voided run 52230245371 on `8a541ad60` by
-# rewriting 15 comment lines across 8 paths inside the six scopes; `17a20f064`, this unit's D-741
-# -> D-742 renumber, voided run 52250994738 on `8ff510ead` by rewriting 15 comment lines across 8
-# paths inside the six scopes; main's `a6bc9a525` (#2887) carried in by the merge `f5662d170`
-# voided run 52276185402 on `17a20f064`, moving 21 of the 58 paths it brought in from main; main's
-# `f42ec8ede` (#2895) carried in by the merge `33f6c1806` voided run 52359691177 on `f5662d170`,
-# moving 1 of the 11 paths it brought in from main; main's `e846835f1` (#2872) carried in by the
-# merge `1b1c412aa` voided run 52372959365 on `33f6c1806`, moving 8 of the 66 paths it brought in
-# from main; main's `94b776b56` (#2900) carried in by the merge `fbb8b1cff` voided run 52386537841
-# on `1b1c412aa`, moving 14 of the 31 paths it brought in from main; `ff01f05aa`, this unit's D-742
-# -> D-745 renumber, voided run 52495153123 on `fbb8b1cff` by rewriting 15 comment lines across 8
-# paths inside the six scopes; `7ad59808e`, this unit's D-745 -> D-746 renumber, voided run
-# 52523564562 on `985eed7fd` by rewriting 15 comment lines across 8 paths inside the six scopes;
-# main's `04e2cc63f` (#2904) carried in by the merge `df6dc7bdf` voided run 52589342182 on
-# `76041e1a4`, moving 1 of the 10 paths it brought in from main. Four of the voiders are this
-# unit's own renumber commits and five are merges of a main landing, and the instrument treats them
-# the same way - a comment line is a byte the walk imports, and so is a harness module. The
-# earliest dispatch on the same harness, run 52215418973, is the aborted one (verdict RED, 4 pass /
-# 5 fail) and books no certificate.
+# stamped in both gitHead and testedCodeSha. It is not the branch's tip: three later merges of main
+# sit above it (`5648d7d88` took `2c27d98cf` (#2907), `eb1c9fdf1` took `4ba52e7c5` (#2905),
+# `1eb35758f` took `54baf1537` (#2908)), each of them moving paths with nothing inside the six
+# scopes, so the head pinned below is still the newest commit on this branch that changed what the
+# walk imports. Nine heads sit behind it with certificates of their own, each voided by the first
+# later commit that moved a path inside the six scopes below: `8ff510ead`, this unit's D-740 ->
+# D-741 renumber, voided run 52230245371 on `8a541ad60` by rewriting 15 comment lines across 8
+# paths inside the six scopes; `17a20f064`, this unit's D-741 -> D-742 renumber, voided run
+# 52250994738 on `8ff510ead` by rewriting 15 comment lines across 8 paths inside the six scopes;
+# main's `a6bc9a525` (#2887) carried in by the merge `f5662d170` voided run 52276185402 on
+# `17a20f064`, moving 21 of the 58 paths it brought in from main; main's `f42ec8ede` (#2895)
+# carried in by the merge `33f6c1806` voided run 52359691177 on `f5662d170`, moving 1 of the 11
+# paths it brought in from main; main's `e846835f1` (#2872) carried in by the merge `1b1c412aa`
+# voided run 52372959365 on `33f6c1806`, moving 8 of the 66 paths it brought in from main; main's
+# `94b776b56` (#2900) carried in by the merge `fbb8b1cff` voided run 52386537841 on `1b1c412aa`,
+# moving 14 of the 31 paths it brought in from main; `ff01f05aa`, this unit's D-742 -> D-745
+# renumber, voided run 52495153123 on `fbb8b1cff` by rewriting 15 comment lines across 8 paths
+# inside the six scopes; `7ad59808e`, this unit's D-745 -> D-746 renumber, voided run 52523564562
+# on `985eed7fd` by rewriting 15 comment lines across 8 paths inside the six scopes; main's
+# `04e2cc63f` (#2904) carried in by the merge `df6dc7bdf` voided run 52589342182 on `76041e1a4`,
+# moving 1 of the 10 paths it brought in from main. Four of the voiders are this unit's own
+# renumber commits and five are merges of a main landing, and the instrument treats them the same
+# way - a comment line is a byte the walk imports, and so is a harness module. The earliest
+# dispatch on the same harness, run 52215418973, is the aborted one (verdict RED, 4 pass / 5 fail)
+# and books no certificate.
 READ_SET = [
     "src/construction_pm",
     "apps/web/src",
