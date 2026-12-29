@@ -3062,7 +3062,7 @@ function pendingResourcesView() {
        float, dates as ISO or null, and **no as-of date and no planned start anywhere in it**.
      · Rows answer per project: the register's `CUBI-REF-*` projects answer 0, and the two preview
        fixtures answer 14 (`preview-rps-01`) and 6 (`preview-nse-02`) — 20 in the seeded table, which is
-       the figure `apps/web/e2e/preview-e2e.mjs:6268` asserts on. So the tab's census counts what the
+       the figure `apps/web/e2e/preview-e2e.mjs:6272` asserts on. So the tab's census counts what the
        route answered for the project under the visitor's eyes, and a register project reads as empty.
      · `GET …/p6/wbs` → 200, `p6-wbs-master-api.v1`, rows `{kind, wbs:{wbs_id, parent_kind, parent_wbs_id,
        code, name, sequence_number, record_revision, status, percent_complete_technique, percent_complete}}`
@@ -3427,7 +3427,7 @@ function pendingActivitiesView() {
        node shaped `{contract_version, kind: "p6_wbs_master", scope, wbs, milestones}` with `wbs` carrying
        exactly the ten members `_dto` builds — `wbs_id, parent_kind, parent_wbs_id, code, name,
        sequence_number, record_revision, status, percent_complete_technique, percent_complete`
-       (`p6_wbs_master_api.py:66-92`, envelope at `http/project_lifecycle_routes.py:4857-4861`). The answer
+       (`p6_wbs_master_api.py:66-92`, envelope at `http/project_lifecycle_routes.py:4863-4867`). The answer
        carries **no dates and no cost anywhere**: the sample explorer this unit replaced printed a start, a
        finish, a percentage and a cost per node (`renderWbsExplorer`/`wbsNodeRow` at `317b54142`, computed over
        `eng-model.js nodeStats`), and this read does not answer them.
@@ -3455,7 +3455,7 @@ function pendingActivitiesView() {
        `CUBI-REF-003`'s 145, and no row names a node the read did not list. So most served nodes have no
        activity under them, and the tab says which, rather than drawing a tree of only the populated branch.
      · `POST …/p6/wbs` **is** composed on this runtime and answers 201 with the created row
-       (`http/project_lifecycle_routes.py:4862-4870`) — the opposite of the resource pool, where the write
+       (`http/project_lifecycle_routes.py:4868-4876`) — the opposite of the resource pool, where the write
        family is absent. The tab still sends nothing: the unit binds reads, and the leg counts the absence of
        any non-GET the way item 21 and item 22 count it.
 
@@ -3582,7 +3582,7 @@ function buildWbsView({ projectId, nodesRead, scheduleRead }) {
     nodes,
     /* The write family exists on this runtime; the tab's choice not to use it is stated, not implied by a
        missing route. The card prints `refused: null` and the reason next to the disabled control. */
-    writes: { composed: true, attempted: false, route: "POST …/p6/wbs → 201 (project_lifecycle_routes.py:4862-4870)" },
+    writes: { composed: true, attempted: false, route: "POST …/p6/wbs → 201 (project_lifecycle_routes.py:4868-4876)" },
     nodeError: nodesRead.ok
       ? (contractMismatch(nodesRead.payload && nodesRead.payload.contract_version, WBS_NODE_CONTRACT) ? CONTRACT_MISMATCH.code : null)
       : (nodesRead.error ? nodesRead.error.code : null),

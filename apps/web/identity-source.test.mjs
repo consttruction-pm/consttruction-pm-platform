@@ -1978,7 +1978,7 @@ test("the bound workbench paints served values and no prototype copy", async () 
  *
  * `MAX_WORKBENCH_ROWS = 6` (source.js:62) has never had more than five rows in front of it here: the
  * runtime answers 5, the served-five census above asserts `registerTruncated === false`, so the
- * `> MAX_WORKBENCH_ROWS` branch at source.js:2256 was live code with nothing running through it.
+ * `> MAX_WORKBENCH_ROWS` branch at source.js:2557 was live code with nothing running through it.
  * These cases plant the over-cap shape on the same `/api/projects` route the screen already reads,
  * and they leave every served-five assertion above untouched. What this runtime cannot supply — a
  * *served* over-cap register — stays registered as unproven in item 18 rather than being quietly
@@ -2371,10 +2371,10 @@ test("the client posts what the control holds and never substitutes a key of its
  * rows in front of it — this runtime answers 5 register rows and the Enterprise fixture answers 2 — and the
  * sentence was unreachable for a second, quieter reason: `i18n.js` declared `ent.readsTruncated` twice in
  * each language, and a lookup answers the last declaration - the sentence keyed to `{max}`, which the call
- * site never passes and `t()` (i18n.js:1212) fills only with what it is handed. Measured before the delete,
+ * site never passes and `t()` (i18n.js:1246) fills only with what it is handed. Measured before the delete,
  * `t("en","ent.readsTruncated",{register:14,projects:12})` answered "Register capped at {max} projects for
  * this load." This unit deletes the two shadowing declarations; the sentences that survive name both
- * numbers the call site holds (i18n.js:151 en, i18n.js:1014 fa).
+ * numbers the call site holds (i18n.js:151 en, i18n.js:1031 fa).
  *
  * These cases plant the over-cap shape on the route the Enterprise screen already reads and take the
  * served rows from that route rather than restating them, so the cap cuts the platform's own rows. What

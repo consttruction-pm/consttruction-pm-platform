@@ -1449,13 +1449,13 @@ def test_the_painted_kpi_basis_states_the_denominator_the_cap_creates() -> None:
     assert "item 19's collision in a different slot" in item, "the class the unit belongs to is named in its own block"
     # Every source.js and i18n.js coordinate here carries this unit's insertions: item 23 appended a resolver to
     # source.js and 138 lines to i18n.js, and each number was read back at the position it moved to rather than
-    # shifted blind (HEAD's content at 2352 is the tree's at 2354, 2449/2451, 2469/2471, 2254/2256, 1743/1745,
-    # and the dictionary key `i18n.js:876` fa is the tree's `i18n.js:1014`). The route coordinates are in a file
+    # shifted blind (the pre-rebase head's content at 2352 is that tree's at 2354, 2449/2451, 2469/2471, 2254/2256, 1743/1745,
+    # and the dictionary key `i18n.js:893` fa is the tree's `i18n.js:1031`). The route coordinates are in a file
     # this unit never opened, so they keep their numbers.
-    for coord in ("source.js:2354-2440", "source.js:2451", "source.js:2471-2478", "source.js:2256",
-                  "source.js:1745", "i18n.js:1212", "i18n.js:151", "i18n.js:1014",
-                  "project_lifecycle_routes.py:11208", "project_lifecycle_routes.py:11359",
-                  "project_lifecycle_routes.py:11415", "project_lifecycle_routes.py:11987"):
+    for coord in ("source.js:2655-2741", "source.js:2752", "source.js:2772-2779", "source.js:2557",
+                  "source.js:1745", "i18n.js:1246", "i18n.js:151", "i18n.js:1031",
+                  "project_lifecycle_routes.py:11409", "project_lifecycle_routes.py:11560",
+                  "project_lifecycle_routes.py:11616", "project_lifecycle_routes.py:12188"):
         assert coord in map_doc, f"{coord} is a coordinate this unit's insertions moved and re-measured"
     assert "eighteen lines stale" in item, "and the drift the census found stays written down"
 
@@ -1997,7 +1997,7 @@ def test_wbs_tab_reads_the_served_hierarchy_and_prints_only_served_values() -> N
     ``percent_complete`` null, because the technique is ``activities`` everywhere and never ``milestones``,
     and every node answer carries the ``milestones`` member itself as an empty list, so an empty milestone
     column is a served fact here rather than a missing field. The write family composes on this runtime
-    (``POST /p6/wbs`` answers 201, ``http/project_lifecycle_routes.py:4862-4870``), so the card says the
+    (``POST /p6/wbs`` answers 201, ``http/project_lifecycle_routes.py:4868-4876``), so the card says the
     screen chose not to use it instead of claiming the address is absent.
     """
     resolver = (ROOT / "apps" / "web" / "identity" / "assets" / "js" / "source.js").read_text(encoding="utf-8")
@@ -2048,7 +2048,7 @@ def test_wbs_tab_reads_the_served_hierarchy_and_prints_only_served_values() -> N
     assert "milestonesCarried: nodes.every((n) => n.milestoneRows !== null) && nodes.length > 0," in resolver
 
     # The write family is stated, never used: the route the unit measured and an explicit attempt flag.
-    assert 'writes: { composed: true, attempted: false, route: "POST \u2026/p6/wbs \u2192 201 (project_lifecycle_routes.py:4862-4870)" },' in resolver
+    assert 'writes: { composed: true, attempted: false, route: "POST \u2026/p6/wbs \u2192 201 (project_lifecycle_routes.py:4868-4876)" },' in resolver
     assert 'writes: { composed: true, attempted: false, route: "POST \u2026/p6/wbs" },' in resolver.split("function pendingWbsView", 1)[1]
 
     # The screen slice: renderWbs only, bounded below by the Costs screen it hands over to.
@@ -2318,7 +2318,7 @@ def test_served_wbs_witness_reads_the_routes_and_frames_it_claims() -> None:
         "What was wrong here before this unit changed anything.", "What stays open", "Coordinates:",
         "p6-wbs-master-api.v1", "p6-activity-master-api.v1", "p6_wbs_milestones", "WBS-CUBI-REF-003",
         "renderWbsExplorer", "countsAnswered: scheduleRows !== null", "detachedNodes", "duplicateIds",
-        "milestonesCarried", "percent_complete_technique", "preview-rps-01", "4862-4870", "data-wbs-tree",
+        "milestonesCarried", "percent_complete_technique", "preview-rps-01", "4868-4876", "data-wbs-tree",
         "82 cases, 79 pass / 3 fail", "96 pass / 0 fail in 4431 ms", "7 defects, 7 caught",
         "39 passed / 2 failed", "1 failed / 43 passed", "routing-6-i18nstale.log", "125 checks over 14",
         "identity-wbs-tree.mjs", "The booted WBS leg has not run at this head", "Seven Engineering tabs remain",

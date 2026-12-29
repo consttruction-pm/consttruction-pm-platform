@@ -54,7 +54,7 @@ const SCHEDULE_CONTRACT = "p6-activity-master-api.v1";
 const PARENT_KINDS = ["project", "wbs"];
 const STATUSES = ["planned", "active", "inactive", "what_if"];
 const TECHNIQUES = ["activities", "milestones"];
-/** Node members the resolver reads; source.js:3180-3197, restated so the harness can disagree with it. */
+/** Node members the resolver reads; source.js:3481-3498, restated so the harness can disagree with it. */
 const NODE_MEMBERS = ["wbs_id", "parent_wbs_id", "parent_kind", "code", "name", "sequence_number",
   "record_revision", "status", "percent_complete", "percent_complete_technique"];
 /** The four columns the WBS read answers none of, which the gaps card has to say instead of drawing. */
