@@ -642,7 +642,7 @@ User PC
 | Native Assistant | Provider-Free Architecture | — | VERIFIED | SHA `0254c6b7d`, 41 tests | DONE |
 | Native Assistant | Security & Permissions | #2309 | COMPLETE | 12/12 | HIGH |
 | Native Assistant | Product Capabilities | — | NOT STARTED | — | HIGH |
-| AI Provider Router (63841) | Adapters/Router/Gateway/UX | PR OPEN (شاخه `feat/cubi-ai-provider-router-2026-12-29`) | IMPLEMENTED + TESTED — نه LIVE | 125 تست جدید، 175 passed / 2 skipped | HIGH |
+| AI Provider Router (63841) | Adapters/Router/Gateway/UX | #2900 OPEN | IMPLEMENTED + TESTED — نه LIVE | 125 تست جدید، 175 passed / 2 skipped | HIGH |
 | AI Gateway | Core Architecture | #2201, #2202 | NOT AUDITED | PR #2202 OPEN | MEDIUM |
 | AI Gateway | Qoder Plugin | #2197-2199 | NOT AUDITED | PR #2198, #2199 OPEN | HIGH |
 | AI Gateway | ChatGPT Plugin | #2200 | NOT AUDITED | — | LOW |
