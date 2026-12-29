@@ -4627,7 +4627,8 @@ refuse
 it had just collected, then exited 1 only `if a.check and findings`. So the bare run its own usage
 line invites could name a hazard it had just measured and answer green. The tree-scale pair is
 taken where the seam still exists - the tree this row was cut from, `cdd1f4806d`, 1046 files under
-the default targets, one hazard in it: the two blobs print the same
+the default targets, one hazard in it (`audited 1046 files, 1 findings: lf-needle-on-raw-read=0,
+bare-lf-split-on-raw-read=1, crlf-needle-on-read=0`): the two blobs print the same
 `tests/test_project_website_reports_v26.py:880 bare-lf-split-on-raw-read 
 HELP_PATH.read_bytes(...).decode(...).split("\n")`, `3 claims, 0 refusing`, exit 0 where the
 repaired run exits 1 on identical bytes and an identical walk differing only in which object they
@@ -4741,8 +4742,8 @@ rewrote, which is the measurement behind the claim that a seam was closed here r
 tidied. That contrast is a logged local run, not a CI leg: the test jobs check out with the default
 depth of 1 (`ci.yml:36` spells no `fetch-depth:`), so a leg that `git show`ed the pre-repair blob
 would go red on a runner and pass only here, and that is booked to the row that gives those jobs
-history (101f). `4 files changed, 341 insertions(+), 11 deletions(-)` overall: fence +45/-10, test
-file +79/-0, README +1/-1, register +216/-0. On the booked tree: register 74 row headings, 74
+history (101f). `4 files changed, 342 insertions(+), 11 deletions(-)` overall: fence +45/-10, test
+file +79/-0, README +1/-1, register +217/-0. On the booked tree: register 74 row headings, 74
 distinct, max D-744, 0 duplicated, 0 malformed, 160 lead-in paragraphs, 0 glued, 73/74 headings
 separated, 1 flush (1 sheltered, 0 stale); the fence in CI's own spelling reads `audited 1064
 files, 0 findings: lf-needle-on-raw-read=0, bare-lf-split-on-raw-read=0, crlf-needle-on-read=0`; `3
@@ -4831,7 +4832,7 @@ is the gate doing the job D-737 booked it for. And `#2901` left 7 files naming
 8 of those register lines belong to rows this line does not edit (D-738 (1 line), D-741 (2 lines),
 D-744 (5 lines)), and the ones that still speak of the list as live are D-738 (1 line), D-741 (2
 lines) - D-738 says at register line 4064 that the hazard is `recorded in` it, while D-744 records
-the deletion itself at line 5077 and this tool's README row at line 38 says the list `is no longer
+the deletion itself at line 5078 and this tool's README row at line 38 says the list `is no longer
 in the tree`. Those older rows are measurements of the day they were taken, so they stay, and this
 row books the gap instead of editing history: the parity matrix's claim that a named exception
 shelters a real finding now has no list behind it, which is what the ratchet leg asserts instead.
