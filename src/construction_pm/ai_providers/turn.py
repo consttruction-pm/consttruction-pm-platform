@@ -273,10 +273,15 @@ class ProviderTurnService:
         abort: Optional[AbortFlag] = None,
     ) -> ProviderTurnResult:
         turn_id = str(uuid4())
+        estimated = (len(user_text) + sum(len(m.content or "") for m in history)) // 3
         signal = RoutingSignal(
             needs_tools=bool(self._specs),
             task_class=task_class,
-            estimated_tokens=(len(user_text) + sum(len(m.content or "") for m in history)) // 3,
+            estimated_tokens=estimated,
+            # §7: on token-heavy requests the declared list price joins as a
+            # tie preference — it never outranks quality, health or quota.
+            # 10k estimated tokens is reachable within the route's history caps.
+            prefers_cost=estimated >= 10_000,
         )
         try:
             decision = self.router.select(signal, mode=mode, requested_model=requested_model)

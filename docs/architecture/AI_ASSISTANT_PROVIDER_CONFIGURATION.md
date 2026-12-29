@@ -72,6 +72,41 @@ switch state and a 12-hex SHA-256 **fingerprint** of the credential — never th
 a key changes the fingerprint visibly while no response, log, audit event or browser storage
 ever carries the secret itself.
 
+## Auto routing policy (mission 63842 §7)
+
+The Auto rank is a five-component tuple, best-first: **measured quality** (the
+CUBI-suite pass rate when the ledger has data, otherwise the declared tier —
+labelled as such in the reason), then **speed** (only when the request prefers
+speed), then **cost** (only when the request is token-heavy), then the §6
+**operator default provider** (only when the first three genuinely tie across
+providers), then a deterministic **model-id fallback** that states no quality
+claim. Model-id alphabetical order is never a quality criterion; the reason
+string always says which basis decided. `rank_key` is shared by Auto selection
+and by failover candidate ordering, so the same honesty rules apply mid-turn.
+
+- **Cost** compares declared list prices in USD per 1M tokens (input+output,
+  non-cached, pay-as-you-go), re-read from each provider's own pricing page on
+  2026-12-29: [MiniMax overview](https://platform.minimax.io/docs/pricing/overview)
+  (M4 $0.80/$3.10, M4-Highspeed $1.60/$6.20, M3.1-Flash $0.15/$0.60) and
+  [MiMo pay-as-you-go](https://mimo.mi.com/docs/zh-CN/price/pay-as-you-go),
+  overseas table (pro $0.435/$0.87, flash $0.14/$0.28, ultraspeed $4.35/$8.70).
+  These are marketing list prices, not measured CUBI spend. The signal fires
+  only above ~10k estimated tokens (message+history length ÷ 3) and only AFTER
+  quality — a cheaper model is never assumed worse, and a higher-tier model
+  always beats a cheaper one. A model with no published price is treated as the
+  DEAREST known candidate, never as the cheapest
+  (`test_undeclared_price_never_masquerades_as_cheapest`).
+- **Quota** protection uses a sliding `RateWindow` consumed conservatively per
+  candidate scan. Windows are built only from DOCUMENTED account caps: MiMo
+  publishes RPM 100 (`rate_windows_for`), so it gets one. MiniMax publishes no
+  flat per-tier RPM on the validated pages, so it is deliberately left
+  unmanaged — the runtime rate-error path (1002) handles that provider instead
+  of an invented number (`test_rate_windows_exist_only_for_documented_caps`).
+
+Pinned by `test_cost_preference_breaks_same_tier_ties_toward_list_price`,
+`test_cost_never_demotes_a_higher_quality_tier` and
+`test_operator_default_never_outranks_measured_quality`.
+
 Routes (same authenticated, revision-checked boundary as everything else):
 
 - `GET  /api/projects/{project_id}/ai/provider/status` → `ai-provider-status.v1`: every

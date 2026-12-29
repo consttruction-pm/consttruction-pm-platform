@@ -58,6 +58,21 @@ def default_provider_id_for(environ: Mapping[str, str], adapters: Mapping[str, o
     return raw
 
 
+def rate_windows_for(adapters: Mapping[str, object]) -> Dict[str, object]:
+    """§7 quota protection from DOCUMENTED account caps only. MiMo publishes
+    RPM 100 (model page, re-checked 2026-12-29); MiniMax publishes no flat
+    per-tier RPM on the pages we validated, so it is deliberately left
+    unmanaged rather than given an invented number — the 1002 rate-error path
+    handles that provider at runtime instead."""
+    from .mimo import MIMO_RPM_LIMIT
+    from .router import RateWindow
+
+    windows: Dict[str, object] = {}
+    if "xiaomi-mimo" in adapters:
+        windows["xiaomi-mimo"] = RateWindow(max_per_minute=MIMO_RPM_LIMIT)
+    return windows
+
+
 def _auth_style_for(profile: ProviderProfile, environ: Mapping[str, str]) -> AuthStyle:
     name = _AUTH_STYLE_ENV.get(profile.provider_id, "")
     raw = (environ.get(name) or "").strip().lower()

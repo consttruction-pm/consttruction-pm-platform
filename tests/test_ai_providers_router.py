@@ -320,3 +320,54 @@ def test_operator_default_never_outranks_measured_quality():
     decision = router.select(RoutingSignal())
     assert decision.provider_id == "zeta"  # measured 1.00 beats the defaulted tie preference
     assert "default provider" not in decision.reason
+
+# -- mission 63842 §7: declared cost as a tie preference, never a quality claim --
+# Prices are marketing list prices from each provider's own pricing page
+# (re-read 2026-12-29). The cost component sits AFTER quality and speed in the
+# rank, fires only on token-heavy requests, and an undeclared price is treated
+# as the dearest known model so "no published price" never reads as "cheapest".
+
+def test_cost_preference_breaks_same_tier_ties_toward_list_price():
+    router = router_with(minimax=build_minimax_profile())
+    plain = router.select(RoutingSignal())
+    assert plain.model_id == "MiniMax-M4-Highspeed"  # tier tie decided by the id fallback only
+    costed = router.select(RoutingSignal(prefers_cost=True))
+    assert costed.model_id == "MiniMax-M4"  # $3.90/M beats $7.80/M at the identical tier
+    assert "cost preference on (declared list prices, tie-break only)" in costed.reason
+
+
+def test_cost_never_demotes_a_higher_quality_tier():
+    router = router_with(minimax=build_minimax_profile())
+    decision = router.select(RoutingSignal(prefers_cost=True))
+    # MiniMax-M3.1-Flash is by far the cheapest ($0.75/M) but sits one declared
+    # tier below the flagships; the quality component leads and it must lose.
+    assert decision.model_id != "MiniMax-M3.1-Flash"
+    assert decision.model_id == "MiniMax-M4"
+
+
+def test_undeclared_price_never_masquerades_as_cheapest():
+    ledger = QualityLedger()
+    ledger.record("mimo-v2.6-pro", "general", passed=True)  # measured 1.00, price $1.305
+    ledger.record("unpriced-model", "general", passed=True)  # measured 1.00, no published price
+    router = ModelRouter(
+        {
+            "known": StubAdapter(tiny_profile("known", "mimo-v2.6-pro")),
+            "unk": StubAdapter(tiny_profile("unk", "unpriced-model")),
+        },
+        quality=ledger,
+    )
+    plain = router.select(RoutingSignal())
+    assert plain.model_id == "unpriced-model"  # pure id fallback, price not consulted
+    costed = router.select(RoutingSignal(prefers_cost=True))
+    assert costed.model_id == "mimo-v2.6-pro"  # undeclared ranks behind every declared price
+    assert "cost preference on" in costed.reason
+
+
+def test_cost_component_is_scored_only_when_the_signal_prefers_it():
+    router = router_with(minimax=build_minimax_profile())
+    neutral = {c.model_id: c.score_parts for c in router.candidates(RoutingSignal())}
+    assert neutral["MiniMax-M4"][2] == "cost:neutral"
+    costed = {c.model_id: c.score_parts for c in router.candidates(RoutingSignal(prefers_cost=True))}
+    assert costed["MiniMax-M4"][2] == "cost:3.90"  # 0.80 input + 3.10 output per 1M
+    assert costed["MiniMax-M3.1-Flash"][2] == "cost:0.75"
+    assert costed["MiniMax-M4-Highspeed"][2] == "cost:7.80"

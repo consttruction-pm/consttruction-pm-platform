@@ -114,6 +114,7 @@ from construction_pm.ai_providers.registry import (
     build_adapters as build_ai_provider_adapters,
     default_provider_id_for as ai_provider_default_id,
     provider_environment_status,
+    rate_windows_for as ai_provider_rate_windows,
 )
 from construction_pm.ai_providers.router import ModelRouter as AIProviderModelRouter
 from construction_pm.ai_providers.turn import ProviderTurnService as AIProviderTurnService
@@ -2216,7 +2217,11 @@ def build_project_lifecycle_wsgi_app(
         ai_provider_service = AIProviderTurnService(
             ai_action_runtime,
             provider_adapters,
-            AIProviderModelRouter(provider_adapters, default_provider_id=provider_default_id),
+            AIProviderModelRouter(
+                provider_adapters,
+                default_provider_id=provider_default_id,
+                rate_windows=ai_provider_rate_windows(provider_adapters),
+            ),
             environment_status=provider_environment_status(resolved_environment),
         )
 

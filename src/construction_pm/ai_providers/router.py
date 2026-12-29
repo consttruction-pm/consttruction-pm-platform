@@ -31,6 +31,7 @@ class RoutingSignal:
     needs_long_context: bool = False
     needs_multimodal: bool = False
     prefers_speed: bool = False
+    prefers_cost: bool = False
     estimated_tokens: int = 0
     task_class: str = "general"  # matches the CUBI model-quality suite
 
@@ -184,7 +185,34 @@ _QUALITY_TIER = {
     "mimo-v2.6-pro": 2,
     "mimo-v2.6-pro-ultraspeed": 2,
     "mimo-v2.6-flash": 1,
+
 }
+
+# Declared list price in USD per 1M tokens (input+output, non-cached, pay-as-
+# you-go), re-read from each provider's own pricing page on 2026-12-29:
+#   MiniMax https://platform.minimax.io/docs/pricing/overview
+#   MiMo    https://mimo.mi.com/docs/zh-CN/price/pay-as-you-go (overseas table)
+# These are marketing list prices, NOT a measured spend and NOT a quality claim
+# — a cheaper model is never assumed worse. The cost signal only breaks a tie
+# between same-quality candidates when the request is token-heavy, so it saves
+# money without ever demoting a better model. Undeclared ids score 0 (neutral).
+_DECLARE_PRICE_PER_1M = {
+    "MiniMax-M4": 0.80 + 3.10,
+    "MiniMax-M4-Highspeed": 1.60 + 6.20,
+    "MiniMax-M3.1-Flash": 0.15 + 0.60,
+    "mimo-v2.6-pro": 0.435 + 0.87,
+    "mimo-v2.6-pro-ultraspeed": 4.35 + 8.7,
+    "mimo-v2.6-flash": 0.14 + 0.28,
+}
+
+
+def declared_cost(model_id: str) -> Optional[float]:
+    return _DECLARE_PRICE_PER_1M.get(model_id)
+
+
+# An undeclared list price is NOT a free pass: it is treated as the dearest
+# declared model, so "no published price" can never masquerade as "cheapest".
+_UNDECLARED_COST = -(max(_DECLARE_PRICE_PER_1M.values()) + 1.0)
 
 
 class ModelRouter:
@@ -240,9 +268,12 @@ class ModelRouter:
                     dropped = "provider rate budget exhausted"
                 if not dropped:
                     quality_rate = self.quality.rate(model.model_id, signal.task_class)
+                    price = declared_cost(model.model_id)
+                    cost_part = f"cost:{price:.2f}" if price is not None else "cost:undeclared"
                     score_parts = (
                         f"quality:{quality_rate:.2f}" if quality_rate is not None else f"tier:{_QUALITY_TIER.get(model.model_id, 0)}",
                         f"speed:{_SPEED_ORDER.get(model.model_id, 0)}" if signal.prefers_speed else "speed:neutral",
+                        cost_part if signal.prefers_cost else "cost:neutral",
                     )
                 out.append(Candidate(provider_id, model.model_id, model.display_name, dropped, score_parts))
         return tuple(out)
@@ -252,11 +283,12 @@ class ModelRouter:
         better, pairs with ``reverse=True``).
 
         Quality leads: the measured suite rate when the ledger has data,
-        otherwise the declared tier — never the model id. The third component
-        is the §6 operator default-provider preference, active only when the
-        first two components tie; the trailing model_id is a deterministic
-        fallback tie-break that states no quality claim and must not become
-        the primary ordering anywhere.
+        otherwise the declared tier — never the model id. Cost (declared list
+        price, cheaper first) joins only when the signal prefers it, and only
+        after quality and speed. The third-tier components are the §6 operator
+        default-provider preference, active only when the quality/speed/cost
+        components tie, then the deterministic model_id fallback which states
+        no quality claim and must not become the primary ordering anywhere.
         """
         has_quality = bool(candidate.score_parts) and candidate.score_parts[0].startswith("quality:")
         qval = float(candidate.score_parts[0].split(":", 1)[1]) if has_quality else _QUALITY_TIER.get(candidate.model_id, 0) / 2.0
@@ -264,8 +296,15 @@ class ModelRouter:
         if signal.prefers_speed and len(candidate.score_parts) > 1 and candidate.score_parts[1].startswith("speed:"):
             token = candidate.score_parts[1].split(":", 1)[1]
             sval = int(token) if token.isdigit() else 0
+        cval = 0.0
+        if signal.prefers_cost and len(candidate.score_parts) > 2 and candidate.score_parts[2].startswith("cost:"):
+            token = candidate.score_parts[2].split(":", 1)[1]
+            if token == "undeclared":
+                cval = _UNDECLARED_COST  # no published price ≠ cheapest
+            elif token.replace(".", "", 1).isdigit():
+                cval = -float(token)  # cheaper list price ranks higher
         dval = 1 if self.default_provider_id and candidate.provider_id == self.default_provider_id else 0
-        return (qval, sval, dval, candidate.model_id)
+        return (qval, sval, cval, dval, candidate.model_id)
 
     def select(self, signal: RoutingSignal, *, mode: str = "auto", requested_model: Optional[str] = None) -> RoutingDecision:
         pool = self.candidates(signal)
@@ -288,15 +327,20 @@ class ModelRouter:
         best = sorted(eligible, key=lambda c: self.rank_key(c, signal), reverse=True)[0]
         measured = any(part.startswith("quality:") for part in best.score_parts)
         basis = "measured CUBI suite quality" if measured else "declared policy tier (no measured quality data yet — see model test suite)"
+        if signal.prefers_cost:
+            basis += "; cost preference on (declared list prices, tie-break only)"
         if self.default_provider_id and any(
-            c is not best and self.rank_key(c, signal)[:2] == self.rank_key(best, signal)[:2]
+            c is not best and self.rank_key(c, signal)[:3] == self.rank_key(best, signal)[:3]
             and c.provider_id != best.provider_id
             for c in eligible
         ):
             # Honest basis string (§7): state when the operator default, not a
             # quality signal, decided a genuine tie.
             basis += f"; full rank tie broken by operator default provider {self.default_provider_id}"
-        return RoutingDecision(best.provider_id, best.model_id, "auto", f"{basis}; speed preference {'on' if signal.prefers_speed else 'off'}", pool)
+        return RoutingDecision(
+            best.provider_id, best.model_id, "auto",
+            f"{basis}; speed preference {'on' if signal.prefers_speed else 'off'}", pool,
+        )
 
     def failover_allowed(self, *, mode: str, error_kind: ErrorKind, executed_tools_this_turn: bool) -> bool:
         if mode != "auto":

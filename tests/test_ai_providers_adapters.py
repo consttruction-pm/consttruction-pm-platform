@@ -42,6 +42,7 @@ from construction_pm.ai_providers.registry import (
     configured_profiles,
     default_provider_id_for,
     provider_environment_status,
+    rate_windows_for,
 )
 from construction_pm.ai_providers.transport import HttpResponse
 
@@ -588,6 +589,17 @@ def test_default_provider_must_be_a_configured_provider():
         default_provider_id_for({"CUBI_AI_DEFAULT_PROVIDER": "xiaomi-mimo"}, adapters)
     with pytest.raises(ValueError, match="DEFAULT_PROVIDER_UNKNOWN"):
         default_provider_id_for({"CUBI_AI_DEFAULT_PROVIDER": "no-such-provider"}, adapters)
+
+
+def test_rate_windows_exist_only_for_documented_caps():
+    # §7: MiMo publishes an account RPM of 100, so it gets a protective window.
+    # MiniMax publishes no flat per-tier RPM on the validated pages, so it is
+    # deliberately left unmanaged — inventing a number would be dishonest.
+    assert rate_windows_for({}) == {}
+    assert rate_windows_for({"minimax": object()}) == {}
+    windows = rate_windows_for({"minimax": object(), "xiaomi-mimo": object()})
+    assert set(windows) == {"xiaomi-mimo"}
+    assert windows["xiaomi-mimo"].max_per_minute == 100
 
 
 def test_base_url_override_must_stay_https():
