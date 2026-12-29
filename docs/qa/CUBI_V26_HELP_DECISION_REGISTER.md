@@ -4663,9 +4663,10 @@ the flag, `audit[--check --except] rc=0` where the hazard is listed. A third rec
 the fourth merge: the log `#2899` landed spells the fence only the checked way over a clean tree -
 6 identical records of `audited 1056 files, 0 findings: lf-needle-on-raw-read=0,
 bare-lf-split-on-raw-read=0, crlf-needle-on-read=0`, exit 0 - which is the shape this row leaves at
-the same exit. Only a no-flag run of the pre-repair blob prints a finding and exits 0, which is the
-shape that log records; the repair keeps the listed walk's exit and moves the unlisted one's, which
-is the whole point.
+the same exit. The two logs are not the same shape: only a no-flag run of the pre-repair blob
+prints a finding and exits 0, which is what `gates-rebase8.log`'s `S audit rc=0` line records,
+while `gates-key-carry.log` spells no flagless walk at all. The repair keeps the listed walk's exit
+and moves the unlisted one's, which is the whole point.
 
 **The second seam, one layer out.** `--except=LIST` suppressed whatever it named and never asked
 whether the name still sheltered anything. A carve-out that outlived the defect it was written for
@@ -4705,8 +4706,8 @@ rewrote, which is the measurement behind the claim that a seam was closed here r
 tidied. That contrast is a logged local run, not a CI leg: the test jobs check out with the default
 depth of 1 (`ci.yml:36` spells no `fetch-depth:`), so a leg that `git show`ed the pre-repair blob
 would go red on a runner and pass only here, and that is booked to the row that gives those jobs
-history (101f). `4 files changed, 279 insertions(+), 17 deletions(-)` overall: fence +45/-10, test
-file +97/-5, README +2/-2, register +135/-0. On the booked tree: register 73 row headings, 73
+history (101f). `4 files changed, 280 insertions(+), 17 deletions(-)` overall: fence +45/-10, test
+file +97/-5, README +2/-2, register +136/-0. On the booked tree: register 73 row headings, 73
 distinct, max D-743, 0 duplicated, 0 malformed, 147 lead-in paragraphs, 0 glued, 72/73 headings
 separated, 1 flush (1 sheltered, 0 stale); the fence in CI's own spelling reads `audited 1056
 files, 0 findings: lf-needle-on-raw-read=0, bare-lf-split-on-raw-read=0, crlf-needle-on-read=0`; `3
