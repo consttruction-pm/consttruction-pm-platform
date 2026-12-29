@@ -2138,6 +2138,8 @@ function providerStatusModel(payload) {
       providerId: entry.provider_id || null,
       displayName: entry.display_name || entry.provider_id || "—",
       configured: Boolean(entry.configured),
+      // §6 operator switch; absent (older server) counts as enabled.
+      enabled: entry.enabled !== false,
       health: (entry.health && entry.health.state) || null,
       models: (entry.models || []).map((model) => ({
         modelId: model.model_id || null,

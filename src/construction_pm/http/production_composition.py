@@ -112,6 +112,7 @@ from construction_pm.ai_assistant_orchestration import (
 )
 from construction_pm.ai_providers.registry import (
     build_adapters as build_ai_provider_adapters,
+    default_provider_id_for as ai_provider_default_id,
     provider_environment_status,
 )
 from construction_pm.ai_providers.router import ModelRouter as AIProviderModelRouter
@@ -2209,10 +2210,13 @@ def build_project_lifecycle_wsgi_app(
         if ai_action_runtime is None:
             raise AIActionRuntimeError("AI_PROVIDERS_ACTION_RUNTIME_REQUIRED")
         provider_adapters = build_ai_provider_adapters(resolved_environment)
+        # §6: optional operator default provider — validated here, used by the
+        # router strictly as a full-tie preference, never as a quality claim.
+        provider_default_id = ai_provider_default_id(resolved_environment, provider_adapters)
         ai_provider_service = AIProviderTurnService(
             ai_action_runtime,
             provider_adapters,
-            AIProviderModelRouter(provider_adapters),
+            AIProviderModelRouter(provider_adapters, default_provider_id=provider_default_id),
             environment_status=provider_environment_status(resolved_environment),
         )
 

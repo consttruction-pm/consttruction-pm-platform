@@ -115,7 +115,7 @@ def outcome(tool_calls=(), text="", model_id="MiniMax-M4"):
 
 
 def build(script=(), *, session="session-admin", extra_adapters=None, no_service=False,
-          no_adapters=False, env_keys=None):
+          no_adapters=False, env_keys=None, default_provider=None):
     api = ProjectLifecycleAPI(ProjectLifecycleService(Sessions(session), Projects(), default_project_policy()))
     conn = sqlite3.connect(":memory:")
     store = SQLiteAIActionRuntimeStore(conn)
@@ -174,7 +174,7 @@ def build(script=(), *, session="session-admin", extra_adapters=None, no_service
     service = None
     if not no_service:
         service = ProviderTurnService(
-            runtime, adapters, ModelRouter(adapters),
+            runtime, adapters, ModelRouter(adapters, default_provider_id=default_provider),
             environment_status=provider_environment_status(
                 env_keys if env_keys is not None else {"CUBI_MINIMAX_API_KEY": "x", "CUBI_MIMO_API_KEY": ""}
             ),
@@ -245,6 +245,35 @@ def test_proof2_status_lists_every_shipped_provider_honestly():
     dumped = json.dumps(doc)
     # the env var NAME may appear; a credential VALUE never does
     assert "CUBI_MINIMAX_API_KEY" in dumped and '"x"' not in dumped and '"api_key":' not in dumped
+
+
+def test_six_status_reports_switch_and_fingerprint_never_the_value():
+    routes, *_ = build(env_keys={
+        "CUBI_MINIMAX_API_KEY": "live-key-value",
+        "CUBI_MINIMAX_ENABLED": "off",
+        "CUBI_MIMO_API_KEY": "",
+    })
+    status, _, body = call(routes, "/api/projects/p1/ai/provider/status", None, "GET")
+    doc = jdoc(body)
+    assert status == 200
+    by_id = {p["provider_id"]: p for p in doc["providers"]}
+    assert by_id["minimax"]["configured"] is True and by_id["minimax"]["enabled"] is False
+    assert by_id["minimax"]["health"]["state"] == "disabled"
+    fp = by_id["minimax"]["credential_fingerprint"]
+    assert fp is not None and len(fp) == 12 and all(c in "0123456789abcdef" for c in fp)
+    assert by_id["xiaomi-mimo"]["credential_fingerprint"] is None
+    dumped = json.dumps(doc)
+    # auditable change marker present, secret absent — the §6 audit bargain
+    assert fp in dumped and "live-key-value" not in dumped
+
+
+def test_six_default_provider_is_visible_on_the_status_surface():
+    routes, *_ = build(default_provider="minimax")
+    _, _, body = call(routes, "/api/projects/p1/ai/provider/status", None, "GET")
+    assert jdoc(body)["default_provider"] == "minimax"
+    routes_plain, *_ = build()
+    _, _, body2 = call(routes_plain, "/api/projects/p1/ai/provider/status", None, "GET")
+    assert jdoc(body2)["default_provider"] is None
 
 
 def test_proof3_request_hygiene():

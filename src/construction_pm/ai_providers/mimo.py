@@ -64,6 +64,7 @@ def build_mimo_profile() -> ProviderProfile:
         default_auth_style=AuthStyle.API_KEY_HEADER,
         api_key_env="CUBI_MIMO_API_KEY",
         base_url_env="CUBI_MIMO_BASE_URL",
+        enabled_env="CUBI_MIMO_ENABLED",
         timeout_seconds=60.0,
         models=(
             ModelProfile(

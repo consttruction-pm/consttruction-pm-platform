@@ -234,12 +234,21 @@ class ProviderTurnService:
                     "configured": bool(entry.get("configured")),
                     "health": health.get(
                         entry["provider_id"],
-                        {"state": "unconfigured" if not entry.get("configured") else "unknown"},
+                        {
+                            "state": (
+                                "disabled"
+                                if not entry.get("enabled", True)
+                                else ("unconfigured" if not entry.get("configured") else "unknown")
+                            )
+                        },
                     ),
                 }
                 for entry in self._environment_status
             ],
             "advertised_tools": len(self._specs or ()),
+            # §6 management surface: the operator default (tie-break only) and
+            # the caller's remembered mode ship with every status read.
+            "default_provider": self.router.default_provider_id,
         }
 
     def _emit(self, event: str, metadata: Mapping[str, object]) -> None:

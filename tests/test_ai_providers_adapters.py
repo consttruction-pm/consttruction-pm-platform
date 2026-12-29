@@ -40,6 +40,7 @@ from construction_pm.ai_providers.registry import (
     base_url_for,
     build_adapters,
     configured_profiles,
+    default_provider_id_for,
     provider_environment_status,
 )
 from construction_pm.ai_providers.transport import HttpResponse
@@ -544,6 +545,49 @@ def test_configured_profiles_fail_closed_without_keys():
     assert configured_profiles({}) == ()
     profiles = configured_profiles({"CUBI_MINIMAX_API_KEY": TEST_KEY})
     assert [p.provider_id for p in profiles] == ["minimax"]
+
+
+# -- mission 63842 §6: operator switch, change fingerprint, default provider ---------
+
+def test_operator_switch_disables_provider_even_with_valid_key():
+    env = {"CUBI_MINIMAX_API_KEY": TEST_KEY, "CUBI_MINIMAX_ENABLED": "off"}
+    assert configured_profiles(env) == ()
+    assert build_adapters(env) == {}
+    by_id = {e["provider_id"]: e for e in provider_environment_status(env)}
+    # honest split: the credential exists, the operator has switched it out
+    assert by_id["minimax"]["configured"] is True and by_id["minimax"]["enabled"] is False
+    truthy = {"CUBI_MINIMAX_API_KEY": TEST_KEY, "CUBI_MINIMAX_ENABLED": "true"}
+    assert [p.provider_id for p in configured_profiles(truthy)] == ["minimax"]
+    # unset keeps older deployments active unchanged
+    assert all(e["enabled"] is True for e in provider_environment_status({"CUBI_MINIMAX_API_KEY": TEST_KEY}))
+
+
+def test_credential_fingerprint_tracks_changes_without_exposing_value():
+    def fp(env):
+        return {e["provider_id"]: e for e in provider_environment_status(env)}["minimax"]["credential_fingerprint"]
+
+    alpha, beta, alpha_again = (
+        fp({"CUBI_MINIMAX_API_KEY": "key-alpha-value"}),
+        fp({"CUBI_MINIMAX_API_KEY": "key-beta-value"}),
+        fp({"CUBI_MINIMAX_API_KEY": "key-alpha-value"}),
+    )
+    assert alpha == alpha_again and alpha != beta and len(alpha) == 12
+    assert all(c in "0123456789abcdef" for c in alpha)
+    assert fp({}) is None  # absent key has no marker to audit
+    # the whole status surface is serialisable with the raw value never inside
+    dumped = json.dumps(provider_environment_status({"CUBI_MINIMAX_API_KEY": "key-alpha-value"}), default=str)
+    assert "key-alpha-value" not in dumped and alpha in dumped
+
+
+def test_default_provider_must_be_a_configured_provider():
+    adapters = build_adapters({"CUBI_MINIMAX_API_KEY": TEST_KEY})
+    assert default_provider_id_for({}, adapters) is None
+    assert default_provider_id_for({"CUBI_AI_DEFAULT_PROVIDER": "minimax"}, adapters) == "minimax"
+    # shipped-but-unconfigured and unknown ids fail loudly at composition
+    with pytest.raises(ValueError, match="DEFAULT_PROVIDER_UNKNOWN"):
+        default_provider_id_for({"CUBI_AI_DEFAULT_PROVIDER": "xiaomi-mimo"}, adapters)
+    with pytest.raises(ValueError, match="DEFAULT_PROVIDER_UNKNOWN"):
+        default_provider_id_for({"CUBI_AI_DEFAULT_PROVIDER": "no-such-provider"}, adapters)
 
 
 def test_base_url_override_must_stay_https():

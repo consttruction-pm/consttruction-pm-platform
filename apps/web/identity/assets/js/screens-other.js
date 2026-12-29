@@ -952,11 +952,11 @@ function providerBody(L, p) {
   const view = p.view;
   if (!view) return `<p class="tertiary" style="font-size:11px">${esc(t(L, "state.loading"))}</p>`;
   const draft = p.draft;
-  const models = view.providers.flatMap((entry) => entry.models.map((model) => ({ ...model, configured: entry.configured })));
+  const models = view.providers.flatMap((entry) => entry.models.map((model) => ({ ...model, configured: entry.configured, enabled: entry.enabled !== false })));
   return `
     ${view.providers.map((entry) => `<div class="row row--wrap" style="gap:6px;align-items:center;margin-bottom:4px">
       <span class="t" title="${esc(entry.providerId || "")}">${esc(entry.displayName)}</span>
-      <span class="badge ${entry.configured ? "badge--success" : "badge--neutral"} mono">${esc(t(L, entry.configured ? "ai.providerConfigured" : "ai.providerPrepared"))}</span>
+      <span class="badge ${entry.enabled === false ? "badge--warning" : entry.configured ? "badge--success" : "badge--neutral"} mono">${esc(t(L, entry.enabled === false ? "ai.providerDisabled" : entry.configured ? "ai.providerConfigured" : "ai.providerPrepared"))}</span>
       ${entry.health ? `<span class="badge badge--outline mono" data-served="${esc(entry.health)}">${esc(entry.health)}</span>` : ""}
       <span class="tertiary mono">${String(entry.models.length)} ${esc(t(L, "ai.providerModels"))}</span>
     </div>`).join("")}
@@ -969,7 +969,7 @@ function providerBody(L, p) {
       ? `<label class="sr-only" for="provider-model">${esc(t(L, "ai.providerPickModel"))}</label>
         <select id="provider-model" data-action="provider-model" style="margin-top:6px;width:100%">
           <option value="" ${draft.model ? "" : "selected"}>${esc(t(L, "ai.providerPickModel"))}</option>
-          ${models.map((model) => `<option value="${esc(model.modelId || "")}" ${model.modelId && model.modelId === draft.model ? "selected" : ""}>${esc(model.displayName)}${model.configured ? "" : ` — ${esc(t(L, "ai.providerPrepared"))}`}</option>`).join("")}
+          ${models.map((model) => `<option value="${esc(model.modelId || "")}" ${model.modelId && model.modelId === draft.model ? "selected" : ""}>${esc(model.displayName)}${model.enabled === false ? ` — ${esc(t(L, "ai.providerDisabled"))}` : model.configured ? "" : ` — ${esc(t(L, "ai.providerPrepared"))}`}</option>`).join("")}
         </select>`
       : `<p class="tertiary" style="font-size:11px;margin-top:6px">${esc(t(L, "ai.providerAutoNote"))}</p>`}
     <form data-action="provider-submit" style="margin-top:8px">

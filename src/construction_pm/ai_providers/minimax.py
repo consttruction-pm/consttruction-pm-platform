@@ -67,6 +67,7 @@ def build_minimax_profile() -> ProviderProfile:
         default_auth_style=AuthStyle.BEARER,
         api_key_env="CUBI_MINIMAX_API_KEY",
         base_url_env="CUBI_MINIMAX_BASE_URL",
+        enabled_env="CUBI_MINIMAX_ENABLED",
         timeout_seconds=60.0,
         models=(
             ModelProfile(

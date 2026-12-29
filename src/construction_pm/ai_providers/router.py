@@ -196,11 +196,15 @@ class ModelRouter:
         quality: Optional[QualityLedger] = None,
         rate_windows: Optional[Dict[str, RateWindow]] = None,
         now=None,
+        default_provider_id: Optional[str] = None,
     ) -> None:
         self.adapters = dict(adapters)
         self.health = health or HealthBoard()
         self.quality = quality or QualityLedger()
         self.rate_windows = rate_windows if rate_windows is not None else {}
+        # §6 operator default: a stated policy preference used ONLY to break a
+        # full rank tie; it never outranks measured quality or speed.
+        self.default_provider_id = default_provider_id or None
         self._now = now or time.time
 
     # -- capability mask -----------------------------------------------------
@@ -243,14 +247,16 @@ class ModelRouter:
                 out.append(Candidate(provider_id, model.model_id, model.display_name, dropped, score_parts))
         return tuple(out)
 
-    def rank_key(self, candidate: Candidate, signal: RoutingSignal) -> Tuple[float, int, str]:
+    def rank_key(self, candidate: Candidate, signal: RoutingSignal) -> Tuple[float, int, int, str]:
         """Shared ordering key for Auto selection AND failover (higher is
         better, pairs with ``reverse=True``).
 
         Quality leads: the measured suite rate when the ledger has data,
-        otherwise the declared tier — never the model id. The trailing
-        model_id component is a deterministic tie-break only; it states no
-        quality claim and must not become the primary ordering anywhere.
+        otherwise the declared tier — never the model id. The third component
+        is the §6 operator default-provider preference, active only when the
+        first two components tie; the trailing model_id is a deterministic
+        fallback tie-break that states no quality claim and must not become
+        the primary ordering anywhere.
         """
         has_quality = bool(candidate.score_parts) and candidate.score_parts[0].startswith("quality:")
         qval = float(candidate.score_parts[0].split(":", 1)[1]) if has_quality else _QUALITY_TIER.get(candidate.model_id, 0) / 2.0
@@ -258,7 +264,8 @@ class ModelRouter:
         if signal.prefers_speed and len(candidate.score_parts) > 1 and candidate.score_parts[1].startswith("speed:"):
             token = candidate.score_parts[1].split(":", 1)[1]
             sval = int(token) if token.isdigit() else 0
-        return (qval, sval, candidate.model_id)
+        dval = 1 if self.default_provider_id and candidate.provider_id == self.default_provider_id else 0
+        return (qval, sval, dval, candidate.model_id)
 
     def select(self, signal: RoutingSignal, *, mode: str = "auto", requested_model: Optional[str] = None) -> RoutingDecision:
         pool = self.candidates(signal)
@@ -281,6 +288,14 @@ class ModelRouter:
         best = sorted(eligible, key=lambda c: self.rank_key(c, signal), reverse=True)[0]
         measured = any(part.startswith("quality:") for part in best.score_parts)
         basis = "measured CUBI suite quality" if measured else "declared policy tier (no measured quality data yet — see model test suite)"
+        if self.default_provider_id and any(
+            c is not best and self.rank_key(c, signal)[:2] == self.rank_key(best, signal)[:2]
+            and c.provider_id != best.provider_id
+            for c in eligible
+        ):
+            # Honest basis string (§7): state when the operator default, not a
+            # quality signal, decided a genuine tie.
+            basis += f"; full rank tie broken by operator default provider {self.default_provider_id}"
         return RoutingDecision(best.provider_id, best.model_id, "auto", f"{basis}; speed preference {'on' if signal.prefers_speed else 'off'}", pool)
 
     def failover_allowed(self, *, mode: str, error_kind: ErrorKind, executed_tools_this_turn: bool) -> bool:

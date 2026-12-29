@@ -10,6 +10,7 @@ adapter constructor; nothing downstream may re-read the environment.
 
 from __future__ import annotations
 
+import hashlib
 from typing import Dict, Mapping, Optional, Sequence, Tuple
 
 from .contracts import AuthStyle, ProviderProfile
@@ -22,6 +23,39 @@ PROFILES: Tuple[ProviderProfile, ...] = (build_minimax_profile(), build_mimo_pro
 # selects one by environment NAME-mapped value ("api-key" | "bearer").
 _AUTH_STYLE_ENV = {"xiaomi-mimo": "CUBI_MIMO_AUTH_STYLE"}
 _STYLE_VALUES = {"api-key": AuthStyle.API_KEY_HEADER, "bearer": AuthStyle.BEARER}
+
+# §6 operator enable/disable: an explicit falsy value on the declared switch
+# environment name disables a provider even when its key is present; unset or
+# truthy keeps it active, so deployments predating the switch are unchanged.
+_DISABLED_TOKENS = {"0", "false", "no", "off", "disabled"}
+
+
+def operator_enabled(profile: ProviderProfile, environ: Mapping[str, str]) -> bool:
+    name = profile.enabled_env
+    if not name:
+        return True
+    return (environ.get(name) or "").strip().lower() not in _DISABLED_TOKENS
+
+
+def credential_fingerprint(api_key: str) -> str:
+    """Change-audit marker that is NOT the credential: a 12-hex SHA-256
+    prefix of the key. Provider keys are long high-entropy random strings, so
+    the prefix is not dictionary-invertible; it lets an operator see
+    "the key changed" across reads while the value itself is never returned,
+    stored or logged anywhere (mission 63842 §6)."""
+    return hashlib.sha256(api_key.encode("utf-8")).hexdigest()[:12]
+
+
+def default_provider_id_for(environ: Mapping[str, str], adapters: Mapping[str, object]) -> Optional[str]:
+    """Validated operator default (tie-break preference in the router only —
+    it never outranks measured quality). An unknown id is a loud composition
+    error, not a silent ignore."""
+    raw = (environ.get("CUBI_AI_DEFAULT_PROVIDER") or "").strip()
+    if not raw:
+        return None
+    if raw not in adapters:
+        raise ValueError("AI_PROVIDERS_DEFAULT_PROVIDER_UNKNOWN")
+    return raw
 
 
 def _auth_style_for(profile: ProviderProfile, environ: Mapping[str, str]) -> AuthStyle:
@@ -45,10 +79,13 @@ def base_url_for(profile: ProviderProfile, environ: Mapping[str, str]) -> str:
 
 
 def configured_profiles(environ: Mapping[str, str]) -> Tuple[ProviderProfile, ...]:
-    """Providers whose API key exists and is non-empty (env presence only —
-    the key itself is never returned or logged)."""
+    """Providers whose API key exists and is non-empty AND that the operator
+    has not disabled by switch (env presence only — the key itself is never
+    returned or logged)."""
     out = []
     for profile in PROFILES:
+        if not operator_enabled(profile, environ):
+            continue
         if (environ.get(profile.api_key_env) or "").strip():
             resolved = ProviderProfile(
                 provider_id=profile.provider_id,
@@ -68,11 +105,13 @@ def configured_profiles(environ: Mapping[str, str]) -> Tuple[ProviderProfile, ..
 
 def provider_environment_status(environ: Mapping[str, str]) -> Tuple[Dict[str, object], ...]:
     """Honest surface status for every SHIPPED profile: configured means the
-    credential environment variable exists and is non-empty. No value is ever
-    read out of the environment here — only presence."""
+    credential environment variable exists and is non-empty; enabled is the
+    §6 operator-switch state. The key VALUE is read here only to compute the
+    non-reversible fingerprint below — it is never returned or logged."""
     out: list = []
     for profile in PROFILES:
-        configured = bool((environ.get(profile.api_key_env) or "").strip())
+        api_key = (environ.get(profile.api_key_env) or "").strip()
+        configured = bool(api_key)
         out.append(
             {
                 "provider_id": profile.provider_id,
@@ -80,6 +119,8 @@ def provider_environment_status(environ: Mapping[str, str]) -> Tuple[Dict[str, o
                 "base_url": profile.base_url,
                 "api_key_env": profile.api_key_env,
                 "configured": configured,
+                "enabled": operator_enabled(profile, environ),
+                "credential_fingerprint": credential_fingerprint(api_key) if configured else None,
                 "auth_styles": tuple(style.value for style in profile.auth_styles),
                 "default_auth_style": profile.default_auth_style.value,
                 "models": tuple(

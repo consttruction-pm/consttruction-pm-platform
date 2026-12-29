@@ -291,3 +291,32 @@ def test_candidates_are_scanned_in_provider_order_and_never_invent_providers():
     order = list(dict.fromkeys(providers))  # dedup keeping first-seen order
     assert order == sorted(set(providers))  # deterministic provider scan order
     assert set(providers) == {"alpha", "zeta"}
+
+# -- mission 63842 §6/§7: operator default provider -------------------------------
+# A stated policy preference used ONLY when quality and speed fully tie; it must
+# never outrank measured quality and must always announce itself in the reason.
+
+def test_operator_default_provider_breaks_full_ties_and_says_so():
+    adapters = {
+        "alpha": StubAdapter(tiny_profile("alpha", "a-model")),
+        "zeta": StubAdapter(tiny_profile("zeta", "z-model")),
+    }
+    plain = ModelRouter(dict(adapters))
+    assert plain.select(RoutingSignal()).provider_id == "zeta"  # deterministic id fallback, no quality claim
+    defaulted = ModelRouter(dict(adapters), default_provider_id="alpha")
+    decision = defaulted.select(RoutingSignal())
+    assert decision.provider_id == "alpha" and decision.model_id == "a-model"
+    assert "full rank tie broken by operator default provider alpha" in decision.reason
+
+
+def test_operator_default_never_outranks_measured_quality():
+    adapters = {
+        "alpha": StubAdapter(tiny_profile("alpha", "a-model")),
+        "zeta": StubAdapter(tiny_profile("zeta", "z-model")),
+    }
+    ledger = QualityLedger()
+    ledger.record("z-model", "general", passed=True)
+    router = ModelRouter(adapters, quality=ledger, default_provider_id="alpha")
+    decision = router.select(RoutingSignal())
+    assert decision.provider_id == "zeta"  # measured 1.00 beats the defaulted tie preference
+    assert "default provider" not in decision.reason

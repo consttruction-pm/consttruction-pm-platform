@@ -53,8 +53,24 @@ Environment (server-side only):
   «آماده‌سازی فنی» in the UI.
 - `CUBI_MIMO_BASE_URL` — optional HTTPS override, default `https://api.xiaomimimo.com/v1`.
 - `CUBI_MIMO_AUTH_STYLE` — optional `api-key` (default) or `bearer`.
+- `CUBI_MINIMAX_ENABLED` / `CUBI_MIMO_ENABLED` — §6 operator switches: an explicit
+  falsy value (`0/false/no/off/disabled`) disables that provider even while its key
+  remains set; unset or truthy keeps it active. Disabled providers show as
+  `configured: true, enabled: false, health.state: "disabled"` and drop out of Auto
+  rotation and Manual availability.
+- `CUBI_AI_DEFAULT_PROVIDER` — optional provider id used ONLY as the router's
+  full-tie preference (equal measured quality and speed); it never outranks quality,
+  unknown ids fail composition with `AI_PROVIDERS_DEFAULT_PROVIDER_UNKNOWN`, and the
+  decision reason states the tie-break when it applies.
 - `CUBI_AI_PROVIDER_SMOKE=1` — test-gate only: permits the one cheap live health probe
   per provider in §11-D. Never a runtime flag.
+
+Credential change audit (§6, pinned by `test_credential_fingerprint_tracks_changes_without_exposing_value`
+and `test_six_status_reports_switch_and_fingerprint_never_the_value`): every authenticated
+status read reports, per shipped provider, the env-var NAME, `configured` presence, `enabled`
+switch state and a 12-hex SHA-256 **fingerprint** of the credential — never the value. Rotating
+a key changes the fingerprint visibly while no response, log, audit event or browser storage
+ever carries the secret itself.
 
 Routes (same authenticated, revision-checked boundary as everything else):
 
