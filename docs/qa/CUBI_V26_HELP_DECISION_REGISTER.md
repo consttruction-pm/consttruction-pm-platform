@@ -5160,7 +5160,7 @@ way for a fence to hold a hazard it did not own, and the unit that owned it took
 
 **Rule 4.** Booked once, here. Its own landing is not booked separately.
 
-### D-745 — ADM-004q: one stored code takes an edit verb and its values take a colour, so four
+### D-746 — ADM-004q: one stored code takes an edit verb and its values take a colour, so four
 parity rows move GAP to PARTIAL, and the walk was dispatched seven times because the read set
 the browser boots moved under it six times
 
@@ -5173,7 +5173,7 @@ global activity codes, Edit global activity code values, and Edit color of globa
 value (docs/reference/help/engineering-v26/pages.txt:8102-8113, :8117-8128, :8132-8159, printed
 p. 147) - and to the create it gives a default and a rule: "The color for each new activity code
 value defaults to blue" (:8092) and the column-disable sentence at :8093-8094. The number this
-row books is D-745 because main took both numbers ahead of it while this booking was still
+row books is D-746 because main took both numbers ahead of it while this booking was still
 uncommitted: `ac69e2149` (#2888, HS-034) published `### D-740` for its own row at line 3686 of
 its copy of this register, and main's tip `fe23e4fff` (#2892, HS-035) published `### D-741` at
 line 3822 of its copy. D-740 had itself arrived from D-739 in a0084fff8, when 998a6efe1 (#2884,

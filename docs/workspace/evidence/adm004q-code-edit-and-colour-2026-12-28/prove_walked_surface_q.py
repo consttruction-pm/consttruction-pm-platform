@@ -13,7 +13,7 @@ and the workflow that runs it. If any of those differ between the witnessed head
 the artifact stamps in both `gitHead` and `testedCodeSha`) and the compared rev, the certificate is void and the
 walk has to be re-dispatched on the combined tree.
 
-The booked claim this instrument exists to keep honest is in D-745 and in section 2.1's row for ADM-004q: main landed
+The booked claim this instrument exists to keep honest is in D-746 and in section 2.1's row for ADM-004q: main landed
 371ce8b8d (#2885), 38e754924 (#2886), ac69e2149 (#2888) and ef4d11c9b (#2889) after the first walk, and `git diff
 --name-only 8a541ad60 8f1cd1fbd -- src apps/web` names nothing - run 52230245371 was proved to have booted the same
 bundle as the merged tree, over the whole read set and not just those two paths. What that reading could not cover is
@@ -26,7 +26,7 @@ cost the walk nothing - 843c636be (#2890), a 38-line landing paragraph on D-740'
 one differing path and no read-set path, and 2a4ebced6 (#2891, KB-05) with its 10 documents and one test file,
 carried by a0bd39c05 and again moving no read-set path. The third renumber did. main's fe23e4fff (#2892, HS-035)
 published `### D-741` for its own row, so 17a20f064 moved this unit's 26 remaining references across 14 tracked files
-to D-745 - the same 8 read-set paths and the same 15 lines as the first renumber, because it is the same text moving
+to D-746 - the same 8 read-set paths and the same 15 lines as the first renumber, because it is the same text moving
 one more place - which voided run 52250994738 and made run 52276185402 the third dispatch. Two of main's own landings
 then cost runs that this unit's numbering had nothing to do with: a6bc9a525 (#2887, the assistant's output contracts)
 moved 21 paths under `src/construction_pm` and was carried in by f5662d170, which voided 52276185402 and made

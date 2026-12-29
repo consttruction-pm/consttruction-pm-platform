@@ -871,7 +871,7 @@ def _exchange_field(body: bytes, field: str) -> str:
 
 # The verb a Global Activity Codes window uses, mapped to the box Ch.12 gives it. POST and PUT
 # have handlers standing on them now - /p6/codes creates a definition and PUT /p6/codes/<id>
-# edits one (D-745) - while PATCH and DELETE stay gate-level facts proven in pytest: no route
+# edits one (D-746) - while PATCH and DELETE stay gate-level facts proven in pytest: no route
 # answers them, and Help's "Delete global activity codes" procedures (rows 134/135) belong to
 # the delete unit. The mapping is a dict rather than an inline branch so that difference is one
 # list a reader can see, not four conditions.

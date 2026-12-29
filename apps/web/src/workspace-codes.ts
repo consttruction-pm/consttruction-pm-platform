@@ -21,7 +21,7 @@ export type P6CodeDefinitionRecord = {
   /** GLOBAL / PROJECT / EPS, the three scopes P6CodeDefinition.validate accepts. */
   scopeKind: string;
   scopeKey: string;
-  /** D-745: absent only on a runtime that predates the colour, which paints Help's blue. */
+  /** D-746: absent only on a runtime that predates the colour, which paints Help's blue. */
   values: readonly { valueId: string; value: string; description: string; colour?: string }[];
 };
 
@@ -448,7 +448,7 @@ export function codeHierarchy(
  * engineering-v26 pages.txt:8092), and white is a decision rather than an absence: "To remove
  * color from an activity code value, launch the Color dialog box and assign the color white"
  * (p. 147, :8158-8159). The server holds the same two values (CODE_VALUE_COLOUR_DEFAULT and
- * CODE_VALUE_COLOUR_REMOVED at p6_code_repository.py:69-70), and a value stored before D-745
+ * CODE_VALUE_COLOUR_REMOVED at p6_code_repository.py:69-70), and a value stored before D-746
  * reads back with the default rather than with nothing (_values_from_json at :176-189), so a
  * window that reads a legacy row paints what the row means. A runtime whose server predates the
  * field answers no `colour` at all, which is the only case this constant covers on the client.

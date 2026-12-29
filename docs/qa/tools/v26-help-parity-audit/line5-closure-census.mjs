@@ -243,11 +243,11 @@ const EXPECT = {
       // viewer's 403 rendered in the window's own words. A re-run that loses a leg turns this file red instead
       // of leaving the ledger's VERIFIED unguarded.
       // ADM-004q re-walked this same harness rather than writing a second one, and the CI artifact it booked (run
-      // 52495153123 on fbb8b1cff, D-745) stamped nine scenarios - 9 pass / 0 fail, editCensus 4 over 07:1, 08:2,
+      // 52495153123 on fbb8b1cff, D-746) stamped nine scenarios - 9 pass / 0 fail, editCensus 4 over 07:1, 08:2,
       // 09:1, 3 code writes, 8 session writes, 0 from the tenant's other project - so the pin moves with the
       // booking. It names this run and none of the six before it, because getting out from under the numbers
       // main took rewrote comment lines inside paths this harness boots: the D-740 -> D-741 renumber voided run
-      // 52230245371 on 8a541ad60 and the D-741 -> D-745 one voided run 52250994738 on 8ff510ead; main's own
+      // 52230245371 on 8a541ad60 and the D-741 -> D-746 one voided run 52250994738 on 8ff510ead; main's own
       // landings then cost three more - a6bc9a525 (#2887) carried by f5662d170 voided 52276185402 on 17a20f064,
       // f42ec8ede (#2895) carried by 33f6c1806 voided 52359691177 on f5662d170, and e846835f1 (#2872) carried by
       // 1b1c412aa voided 52372959365 on 33f6c1806, and main's 94b776b56 (#2900) carried by fbb8b1cff voided

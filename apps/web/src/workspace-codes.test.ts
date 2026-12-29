@@ -457,7 +457,7 @@ test("a stored value keeps the colour the read served and an absent one reads ba
   assert.equal(codeValueColour(row?.values[1].colour), P6_CODE_VALUE_COLOUR_REMOVED, "white is a decision, not an absence");
   assert.equal(codeValueColour(row?.values[2].colour), P6_CODE_VALUE_COLOUR_DEFAULT);
   assert.equal(codeValueColour(undefined), P6_CODE_VALUE_COLOUR_DEFAULT);
-  // The pre-D-745 answer above has no colour key at all, and it paints the same blue.
+  // The pre-D-746 answer above has no colour key at all, and it paints the same blue.
   assert.equal(codeValueColour(parseP6CodeDefinitions(CODES_PAYLOAD)[0]?.values[0].colour), P6_CODE_VALUE_COLOUR_DEFAULT);
 });
 
