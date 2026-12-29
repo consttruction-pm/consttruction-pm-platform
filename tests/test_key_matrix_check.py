@@ -1374,3 +1374,63 @@ def test_a_probed_head_must_be_recorded_by_an_artifact_or_resolved_by_git() -> N
         "replacing one head on %s with an unknown one did not single it out: %s" % (
             stray, _unlocated_heads(planted, recorded)[:6]))
 
+
+
+HEADCLAIMS_REL = pathlib.Path("docs") / "qa" / "tools" / "v26-help-parity-audit" / "key-head-claims.mjs"
+HEADTABLE_REL = pathlib.Path("docs") / "qa" / "tools" / "v26-help-parity-audit" / "key-head-claims.tsv"
+
+
+def test_the_head_claims_table_matches_the_committed_register() -> None:
+    """KB-07: every commit the register names is one a reader can open, and the derived table says how.
+
+    ``--check`` re-derives ``key-head-claims.tsv`` from ``HEAD:`` the register, the booked-run map and git, and
+    refuses two things at once: a table that has drifted from that derivation, and any cite whose commit cannot be
+    reached from main, from a ref, or from a booked run that the same cell names. The class is the one that has
+    cost this line four landings (``#2775`` right here), so the register's own prose is now measured, not assumed.
+    """
+
+    _require_node()
+    if not _history_available():
+        pytest.skip("a fetch-depth 1 clone holds neither the objects nor the remote refs a head cite is judged on")
+    result = subprocess.run(["node", str(HEADCLAIMS_REL), "--check"], capture_output=True, text=True,
+                            encoding="utf-8", errors="replace", cwd=str(REPO), timeout=1800)
+    out = result.stdout + result.stderr
+    assert result.returncode == 0, out[-1400:]
+    assert "HEADCHECK GREEN" in out, out[-700:]
+    assert "REFUSED" not in out, out[-700:]
+    # The repair itself, read out of the table the leg just attested: the landed commit carries the product claim.
+    rows = {l.split("\t")[0]: l for l in io.open(REPO / HEADTABLE_REL, encoding="utf-8").read().splitlines()[1:]}
+    assert rows["155118944"].split("\t")[3] == "main", "the commit K037 now rests its authority on is not main's"
+    assert rows["155118944"].split("\t")[-1] == "ACCEPTED", rows["155118944"]
+    # 4a37680e4 stays published, but only because the cell names the booked run that carries it.
+    assert rows["4a37680e4"].split("\t")[3] == "run-ancestor", rows["4a37680e4"]
+    assert "51322411837" in rows["4a37680e4"], rows["4a37680e4"]
+
+
+def test_the_head_guard_refuses_a_cite_the_reader_cannot_open() -> None:
+    """``KEY_HEAD_CONTROL=1`` plants all twelve shapes in one register written outside the checkout.
+
+    Seven plants must be accused by name - a blob printed as ``testedCodeSha``, an absent object, a witness head on
+    no ref, an authority head main does not carry, a run-only head whose cell names no run, a head tied to a run the
+    map books elsewhere, and a row resting its verdict on a moved harness. Five must stay silent: a landed main
+    commit, a branch head named as a measurement head, a booked head tied to its own run, a lifeline the cell does
+    state, and a bundle fingerprint with its run ids. Reading them back by tag is what stops the leg passing on a
+    count after somebody renames a plant.
+    """
+
+    _require_node()
+    if not _history_available():
+        pytest.skip("the plants hang commits off HEAD's tree, which a one-commit clone cannot see either way")
+    env = dict(os.environ, KEY_HEAD_CONTROL="1")
+    result = subprocess.run(["node", str(HEADCLAIMS_REL), "--check"], capture_output=True, text=True,
+                            encoding="utf-8", errors="replace", cwd=str(REPO), env=env, timeout=3600)
+    out = result.stdout + result.stderr
+    assert result.returncode == 0, out[-1400:]
+    assert "HEADCHECK CONTROL PASS" in out, out[-1400:]
+    for line in out.splitlines():
+        if line.startswith("CONTROL "):
+            assert "caught=true" in line, "a planted cite escaped the guard: " + line
+    for tag in ("blob-as-head", "absent-as-head", "witness-unlocatable", "authority-off-main", "lifeline-unstated",
+                "tie-disagrees", "harness-moved", "main-authority", "branch-witness", "booked-head-plain",
+                "lifeline-stated", "fingerprint-mention"):
+        assert "CONTROL %s caught=true" % tag in out, "no verdict line for the %s plant" % tag
