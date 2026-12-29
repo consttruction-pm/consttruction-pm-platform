@@ -53,7 +53,16 @@ Environment (server-side only):
   «آماده‌سازی فنی» in the UI.
 - `CUBI_MIMO_BASE_URL` — optional HTTPS override, default `https://api.xiaomimimo.com/v1`.
 - `CUBI_MIMO_AUTH_STYLE` — optional `api-key` (default) or `bearer`.
-- `CUBI_MINIMAX_ENABLED` / `CUBI_MIMO_ENABLED` — §6 operator switches: an explicit
+- `CUBI_QWEN_API_KEY` — Qwen (Alibaba Cloud Model Studio) credential, added as a shipped
+  profile by mission 83419 WP-C. Keys are REGION-BOUND sk- credentials; none exists in any
+  CUBI target, so the qwen profile reports `configured: false` and is labelled
+  «آماده‌سازی فنی» like the others.
+- `CUBI_QWEN_BASE_URL` — optional HTTPS override, default the legacy international host
+  `https://dashscope-intl.aliyuncs.com/compatible-mode/v1` (Singapore). Set it to the
+  workspace-scoped `https://{WorkspaceId}.<region>.maas.aliyuncs.com/compatible-mode/v1`
+  host when one is issued; the key's region and the host's region must match or every
+  call answers 401 `invalid_api_key`.
+- `CUBI_MINIMAX_ENABLED` / `CUBI_MIMO_ENABLED` / `CUBI_QWEN_ENABLED` — §6 operator switches: an explicit
   falsy value (`0/false/no/off/disabled`) disables that provider even while its key
   remains set; unset or truthy keeps it active. Disabled providers show as
   `configured: true, enabled: false, health.state: "disabled"` and drop out of Auto
@@ -102,6 +111,10 @@ and by failover candidate ordering, so the same honesty rules apply mid-turn.
   flat per-tier RPM on the validated pages, so it is deliberately left
   unmanaged — the runtime rate-error path (1002) handles that provider instead
   of an invented number (`test_rate_windows_exist_only_for_documented_caps`).
+  Qwen likewise documents its rate limits as per-model quotas behind the
+  console, not a flat account RPM on the validated pages, so it gets no window
+  either — the 429 `RATE_LIMIT` path covers it
+  (`test_no_invented_rate_window_for_qwen`).
 
 Pinned by `test_cost_preference_breaks_same_tier_ties_toward_list_price`,
 `test_cost_never_demotes_a_higher_quality_tier` and
@@ -130,11 +143,12 @@ protocol. Invariants, each pinned by `tests/test_ai_providers_live_reads.py`:
   model. Prompts run with `allow_mutations=False`, so the protocol itself
   cannot even leave proposal records on the project it reads.
 
-**GAP log as of 2026-12-29 (LOCAL_RUNTIME host):** no qualifying model exists;
+**GAP log as of 2026-12-30 (LOCAL_RUNTIME host):** no qualifying model exists;
 `gap_report` states the exact missing settings by NAME — `minimax: missing
 CUBI_AI_PROVIDERS_ENABLED, CUBI_MINIMAX_API_KEY`; `xiaomi-mimo: missing
-CUBI_AI_PROVIDERS_ENABLED, CUBI_MIMO_API_KEY` — and no rung above
-NOT_CONFIGURED is recorded for either provider until the ten live steps
+CUBI_AI_PROVIDERS_ENABLED, CUBI_MIMO_API_KEY`; `qwen: missing
+CUBI_AI_PROVIDERS_ENABLED, CUBI_QWEN_API_KEY` — and no rung above
+NOT_CONFIGURED is recorded for any provider until the ten live steps
 actually pass on a bound project.
 
 ## Three-model quality suite (mission 63842 §10)
@@ -222,14 +236,17 @@ Mock suites and LOCAL_RUNTIME quality runs mint no tokens, and the
 unauthenticated reachability probes above mint none either — a rung moves only
 on recorded execution evidence.
 
-| Program model | Recorded rung (2026-12-29) | Basis |
+| Program model | Recorded rung (2026-12-30) | Basis |
 | --- | --- | --- |
 | `MiniMax-M4` | NOT_CONFIGURED | credential census zero (§4/§5 record below); no `connection` token |
 | `MiniMax-M3.1-Flash` | NOT_CONFIGURED | same — key presence is the first token and it is absent |
 | `mimo-v2.6-pro` | NOT_CONFIGURED | no independent key (§5); no tokens of any kind |
+| `qwen4-max` | NOT_CONFIGURED | 83419 WP-C shipped the profile on 2026-12-30; no key in any target; ids/limits are 2026-12 documentation evidence only |
+| `qwen3.7-plus` | NOT_CONFIGURED | same — mock suites mint nothing |
+| `qwen3.8-flash` | NOT_CONFIGURED | same — no live call was ever made against Model Studio |
 
 **Help reconciliation:** the documentation corpus (`docs/Jalal_Help`, assistant
-screen copy) was inspected on 2026-12-29 and contains no MiniMax/MiMo
+screen copy) was inspected on 2026-12-29 and contains no MiniMax/MiMo/Qwen
 provider-status claims to correct; the UI keeps its honest §6 three-state
 display (`configured` / `enabled` / fingerprint — never a rung word). This
 table is therefore the single formal record, pinned by
@@ -238,7 +255,8 @@ ladder's missing tokens first, test updated with the evidence, never before.
 
 ## Wire-contract re-validation — 2026-12-29 (owner mission 63842 §4/§5)
 
-Both providers' official docs were re-read on the target environment the same day.
+The MiniMax and MiMo official docs were re-read on the target environment the same day;
+the Qwen entry below was added later (mission 83419 WP-C) and carries its own doc dates.
 A credential-shaped header value was never printed, stored or copied during this work.
 
 - **MiniMax** ([text-openai-api](https://platform.minimax.io/docs/api-reference/text-openai-api),
@@ -260,6 +278,22 @@ A credential-shaped header value was never printed, stored or copied during this
   carry `usage` regardless). `tool_choice` only defines `auto`; in thinking mode the
   server forces `temperature 1.0` / `top_p 0.95` (the adapter strips them);
   `repetition_truncation` is a real finish reason and stays a stop condition.
+- **Qwen / Model Studio** (mission 83419 WP-C, official English docs read
+  2026-12-29: "Compatibility of OpenAI with Dashscope" upd. 2026-12-28, "OpenAI-compatible
+  Chat" parameter reference upd. 2026-12-18, "Deep thinking" upd. 2026-12-28, "Select Model"
+  upd. 2026-12-22, "Text generation and visual understanding" upd. 2026-12-15):
+  Bearer-only auth against the legacy intl compatibility host; `max_tokens` is documented as
+  deprecated in favour of `max_completion_tokens` (accepted by all three profiled ids). All
+  three are hybrid thinking models, ON by default, toggled by top-level `enable_thinking`;
+  `reasoning_effort` is documented for `qwen4-max` (default high) and the Qwen3.8 series
+  (default xhigh) but NOT for `qwen3.7-plus` — effort there is a loud CONFIGURATION refusal,
+  never a silent drop. `thinking_budget` and `preserve_thinking` are never sent (no invented
+  cost choices; preserve defaults to true and reasoning echoes bill as input).
+  `stream_options.include_usage` is documented, so it is sent; usage carries
+  `completion_tokens_details.reasoning_tokens` / `prompt_tokens_details.cached_tokens`.
+  Non-streaming calls past ~300 s return PARTIAL content instead of erroring — the reason the
+  router's streaming path matters for this provider. This is documentation evidence only:
+  nothing was live-verified because no credential exists and none may be spent under 83419.
 
 ### Minimum settings to move a provider off NOT_CONFIGURED
 
@@ -273,15 +307,20 @@ Nothing else — no other variable, no browser-side value, no repo file:
 3. MiMo: an independent Xiaomi MiMo open-platform key → `CUBI_MIMO_API_KEY`, optionally
    `CUBI_MIMO_AUTH_STYLE=bearer` and `CUBI_MIMO_BASE_URL`. Credentials from another
    program's channel must not be reused here without the owner's explicit authorization.
+4. Qwen: an API key from the Alibaba Cloud Model Studio console → `CUBI_QWEN_API_KEY`, with
+   `CUBI_QWEN_BASE_URL` set ONLY when the key's issuing region differs from the shipped
+   intl default (region mismatch answers 401). Exact context-token figures for the three
+   ids must be confirmed at activation (GET `/models` + console model card); the shipped
+   `1_000_000` is the documented "1M" floor, not measured precision.
 
 After setting them, run the activation checklist below in order; only then may the
 status ladder be advanced one rung at a time, never by assertion.
 
-### Target-environment status as of 2026-12-29 (honest ladder assessment)
+### Target-environment status as of 2026-12-30 (honest ladder assessment)
 
 - Credential census across every reachable target (local environment variables, Vercel
   production/preview — names only, Qoder BYOK settings, filesystem sweep): **zero**
-  MiniMax or MiMo credentials exist anywhere. Both profiles therefore answer
+  MiniMax, MiMo or Qwen credentials exist anywhere. All three profiles therefore answer
   `configured: false` and the chat route returns 503 `NO_PROVIDER_CONFIGURED`.
 - Unauthenticated reachability probes from the local dev box (LOCAL_RUNTIME evidence,
   no credential sent, no tokens consumed): `POST https://api.minimax.io/v1/__reachability__`
@@ -295,6 +334,12 @@ status ladder be advanced one rung at a time, never by assertion.
   health probe, contract+mock tests, this activation doc). No independent key exists;
   no mock is presented as live, and the model stays out of Auto rotation until its
   rung is honestly passed.
+- **qwen4-max / qwen3.7-plus / qwen3.8-flash: NOT_CONFIGURED** — profile shipped by
+  mission 83419 WP-C on documentation evidence alone (2026-12 Model Studio pages). No
+  `CUBI_QWEN_API_KEY` exists in any target, so `build_adapters` composes nothing and no
+  request has ever been made to the Model Studio endpoints. The 28 offline pins in
+  `tests/test_ai_providers_qwen.py` prove wire shape against a recording fake only —
+  LOCAL verification, never CONNECTION_TESTED.
 
 ## Activation checklist (private deployment only)
 

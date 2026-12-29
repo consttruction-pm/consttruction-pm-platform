@@ -16,10 +16,14 @@ from typing import Dict, Mapping, Optional, Sequence, Tuple
 from .contracts import AuthStyle, ProviderProfile
 from .minimax import MiniMaxAdapter, build_minimax_profile
 from .mimo import MiMoAdapter, build_mimo_profile
+from .qwen import QwenAdapter, build_qwen_profile
 from .ops import key_type as ops_key_type
 from .ops import mimo_pairing_error
 
-PROFILES: Tuple[ProviderProfile, ...] = (build_minimax_profile(), build_mimo_profile())
+# Mission 83419 WP-C: qwen is SHIPPED but ships NOT_CONFIGURED like the others —
+# no credential exists in any target and the ids/limits are documentation
+# evidence (2026-12 docs), not live-verified yet. Composition stays fail-closed.
+PROFILES: Tuple[ProviderProfile, ...] = (build_minimax_profile(), build_mimo_profile(), build_qwen_profile())
 
 # Where a provider documents more than one official auth form, the operator
 # selects one by environment NAME-mapped value ("api-key" | "bearer").
@@ -65,7 +69,9 @@ def rate_windows_for(adapters: Mapping[str, object]) -> Dict[str, object]:
     RPM 100 (model page, re-checked 2026-12-29); MiniMax publishes no flat
     per-tier RPM on the pages we validated, so it is deliberately left
     unmanaged rather than given an invented number — the 1002 rate-error path
-    handles that provider at runtime instead."""
+    handles that provider at runtime instead. Qwen likewise publishes per-model
+    rate quotas behind the console, not a flat account RPM on the validated
+    doc pages, so its 429 path handles it instead of an invented window."""
     from .mimo import MIMO_RPM_LIMIT
     from .router import RateWindow
 
@@ -175,6 +181,9 @@ def provider_environment_status(environ: Mapping[str, str]) -> Tuple[Dict[str, o
     return tuple(out)
 
 
+_ADAPTER_BY_ID = {"minimax": MiniMaxAdapter, "xiaomi-mimo": MiMoAdapter, "qwen": QwenAdapter}
+
+
 def build_adapters(
     environ: Mapping[str, str],
     *,
@@ -189,7 +198,7 @@ def build_adapters(
         api_key = (environ.get(profile.api_key_env) or "").strip()
         if not api_key:
             continue
-        cls = MiniMaxAdapter if profile.provider_id == "minimax" else MiMoAdapter if profile.provider_id == "xiaomi-mimo" else None
+        cls = _ADAPTER_BY_ID.get(profile.provider_id)
         if cls is None:  # pragma: no cover - guarded by PROFILES content
             continue
         adapters[profile.provider_id] = cls(profile, api_key=api_key, transport=transport)
