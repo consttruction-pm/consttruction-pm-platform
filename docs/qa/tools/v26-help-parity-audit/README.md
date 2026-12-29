@@ -60,8 +60,8 @@ node build-key-matrix.mjs                      # writes the keyboard matrix + th
 node build-key-matrix.mjs --check              # compares those against a clean regeneration, writes nothing
 KEY_MATRIX_OUT_DIR=$TMP node build-key-matrix.mjs        # same bytes, redirected outside the checkout
 KEY_MATRIX_NO_OVERRIDES=1 node build-key-matrix.mjs      # raw evidence output, nothing carried
-node key-matrix-drift-provenance.mjs --emit    # rebuild the carry file from HEAD's blame vs a raw regen
-node key-matrix-drift-provenance.mjs --verify  # prove each carried cell names a real register commit
+node key-matrix-drift-provenance.mjs --emit    # rebuild the carry file from each cell's introducing commit vs a raw regen
+node key-matrix-drift-provenance.mjs --verify  # prove each carried cell names the commit that wrote its text
 STAGE_DIR=stage33 node build-key-matrix.mjs    # the pre-CB-65b pin, still honoured for a deliberate re-audit
 
 # KB-05: the twelve BLOCKED_LETTER_COLLISION rows, adjudicated from the dumps they cite
@@ -80,6 +80,12 @@ KEY_ENT_CONTROL=1 node key-enterprise-absence-audit.mjs  # 29 planted falsificat
 KEY_ENT_REGISTER=$F node key-enterprise-absence-audit.mjs --check   # a candidate register, e.g. under KEY_MATRIX_OUT_DIR
 KEY_ENT_OUT_DIR=$TMP node key-enterprise-absence-audit.mjs         # emit the table outside the checkout
 KEY_ENT_EVIDENCE=$DIR node key-enterprise-absence-audit.mjs        # re-aim at a byte copy of the stage root (controls)
+
+# KB-07: whether a reader can open each commit the register names
+node key-head-claims.mjs --emit                # derive key-head-claims.tsv from the register, the run map and git
+node key-head-claims.mjs --check               # the table matches, and no published cite is a dead commit
+KEY_HEAD_CONTROL=1 node key-head-claims.mjs --check    # 12 planted cites in one register, written outside the checkout
+KEY_HEAD_MATRIX=$F node key-head-claims.mjs --check    # judge a candidate register (e.g. under KEY_MATRIX_OUT_DIR)
 
 # right-click sweep over the 18 surfaces, then its matrix
 STAGE_DIR=stage33 PHASES=ctxmenu REDO_CTX=all node probe-v2.mjs
@@ -332,8 +338,59 @@ ledger unit, so it is compared and never rewritten from here. Two separate regen
 produced identical bytes for both deliverables, so the composed register is a derivation and not a hand-tuned
 artifact.
 
+## KB-07: what a cite has to be, and the one sentence that was not
+
+* The rule the unit settled, from the register's own practice rather than a preference: a commit named as the head a
+  measurement ran on may be a branch tip or a pre-merge head - the cell reports where it measured, not what main
+  contains - provided the cell states the lifeline, a ref a reader can resolve or a booked run whose checkout head
+  carries it. A commit named as *authority* for shipped behaviour has to be one main carries. `key-head-claims.mjs`
+  grades that from the words around the token (`gitHead`/`testedCodeSha`/`head`/`commit`/`on` = witness, anything
+  else = authority) and publishes the git fact behind every token in `key-head-claims.tsv`: kind, role, state
+  (`main`, `origin-branch`, `run-booked`, `run-ancestor`, `no-ref`, `absent`, blob), the refs holding it, the runs
+  booked on it, and any harness drift between it and main.
+* Exactly one cite failed it, and it was a real defect, not a label: ENG-KEY-K037's authority trail read "the product
+  half is `4a37680e4` - `apps/web/src/workspace-replace.ts` `replacePreviewBody` posts the pair as value", but that
+  commit is on no ref, is not an ancestor of main, and opens only as an ancestor of the booked run head
+  `e6338947e`. The repair follows the code, not the number: `155118944` (#2775) is the commit main carries whose
+  `workspace-replace.ts` (`b8ca0e1ed`) and `workspace-replace.test.ts` (`f9691cb68`) are byte-identical to the ones
+  the witness ran, and it is the last main touch of both, so it is named as the product half while `4a37680e4` stays
+  published as the dispatch head it was - labelled, not deleted. `155118944` is also the reason the harness sentence
+  is safe: the measured head's `edit-replace-v26.mjs` (`d351da963`) differs from main's (`b37e8cc06`) by one
+  `//` line inside a comment, all 499 executable lines identical, and the dispatch head's copy (`0e26d3a01`) does
+  differ executably, which is what the cell now says. No verdict moved: K037 stays VERIFIED, 136 rows still
+  91/21/24, and `scenario-register-row-sync.mjs`'s narrative comment got the same one-clause label.
+* Cost, because the obvious implementation was not runnable: classifying each of the register's ~400 hex
+  occurrences with its own git calls took 200 s+ per pass, and an eleven-plant control pass did not finish in ten
+  minutes. Batching to one `cat-file --batch-check` over the published tokens, one `rev-list HEAD`, and one
+  `rev-list --parents --not HEAD` over the booked heads (the `--not HEAD` alone was 40 s of output nobody reads)
+  brings `--check` to 13 s and all twelve plants in a single child to 41 s.
+* The rule then caught the instrument that publishes it. Re-deriving `key-matrix-overrides.tsv` after the K037
+  repair moved five cells' `source_commit` from `057f49c20` to `0fe667a9f` - cells whose text KB-07 never touched -
+  and `--verify` called the result correct. The cause was in the tool since CB-65b: attribution ran per *row line*
+  (`body === cells.join(TAB)` over `git log -- MATRIX` patches), so a commit that rewrote one cell of a row was
+  credited with all fifteen columns of it. That is the mechanical reason a re-emit followed every register landing
+  from #2775 on (CB-66d, KB-04b, CB-69g, KB-06f): the squash destroys the branch commit, and untouched cells die with
+  it. So `source_commit` now means what its name claims - the commit that introduced *this* cell's text, found as the
+  oldest writer of the newest run that still carries it - while the carry/refresh decision keeps the row-level answer
+  it legitimately needs. `--verify` gained `PROVENANCE_NOT_INTRODUCED` for the two ways the claim can be false (the
+  named commit's register does not hold the text; its parent already did), and `KEY_PROV_CONTROL=1` plants the second
+  shape from this repository's own history rather than an invented commit: 4 plants, 3 refusals fire, the tracked
+  attribution stays silent. Measured on this branch: 43 cells across 9 introducing commits instead of 3 blame
+  commits, `text` and `prior_hash` byte-identical on every line, 0 pairs added or removed, 36 attributions moved
+  backwards to the commit that wrote them, and no cell naming `0fe667a9f` - which is what makes this the last landing
+  of its class rather than the fifth, because there is no branch commit left for the squash to destroy.
+
 ## Known instrument limits (recorded, not hidden)
 
+* Two halves of KB-07's head legs cannot run in CI either, and skip by name: head states are git facts, so on a
+  `fetch-depth: 1` checkout `key-head-claims.mjs` prints `HEADCHECK NOTE this clone is shallow` and returns 0
+  instead of accusing 19 reachable commits of being absent, and `test_the_head_claims_table_matches_the_committed_register`
+  plus `test_the_head_guard_refuses_a_cite_the_reader_cannot_open` skip on the helper
+  `test_a_probed_head_must_be_recorded_by_an_artifact_or_resolved_by_git` already uses. The plants need history too:
+  they hang commits off HEAD's tree, which a one-commit clone cannot see either way. Both legs are measured in a full
+  clone (`--check` 13 s, `KEY_HEAD_CONTROL=1` 41 s, 12/12 plants as claimed). `origin-branch` is also only as
+  durable as the branch that holds it - `ref_names` is published for that reason, and a force-push or delete on e.g.
+  `origin/line5/k098-k101-register-2026-12-11` turns those cells' cites red rather than silently re-labelling them.
 * Two halves of KB-06's adjudication legs cannot run in CI at all, and say so instead of passing quietly:
   `actions/checkout` defaults to `fetch-depth: 1`, where `git cat-file -e 8235b8af2^{commit}` answers 128 and
   `git log -S` returns an empty success (KB-02 measured that shape on run 51929614526). So
