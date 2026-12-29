@@ -2564,7 +2564,7 @@ and rows 131/132/134/135 have no verb, which is the limitation the shipped gate 
 Three defects this unit's own instrument had to learn, each measured on a red dispatch rather than reasoned about:
 
 1. *A press is a coordinate, not an act.* `realClick` sends raw x/y and does nothing else
-   (`apps/web/e2e/preview-e2e.mjs:5872-5895`), the rail's Customize button sits at y ≈ 806 of a 1440x900 window, and the
+   (`apps/web/e2e/preview-e2e.mjs:5900-5923`), the rail's Customize button sits at y ≈ 806 of a 1440x900 window, and the
    command row it reveals lands at y ≈ 2456 inside a scroller that is `overflow-y: auto`
    (`apps/web/public/styles.css:10527-10537`). Run 51876096951 timed out on `WAIT_TIMEOUT: rail customization menu` for
    exactly that reason. Every rail press in the walk now scrolls the target into view and asks `document.elementFromPoint`
