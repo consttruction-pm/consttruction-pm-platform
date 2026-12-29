@@ -339,8 +339,15 @@ class ProviderTurnService:
                 result.provider_id = replacement.provider_id
                 result.model_id = replacement.model_id
                 result.switched_from = switched_from
-                # Provider-private fields (reasoning_content) must not cross
-                # providers; strip them and keep the conversation valid.
+                # Safe documented transformation (mission 63842 §3): both
+                # shipped providers treat reasoning_content as a PRIVATE
+                # per-provider field — MiniMax requires it back only on its own
+                # API, Xiaomi MiMo likewise — so carrying it to another provider
+                # is contract-invalid and could leak one vendor's chain of
+                # thought to another. The conversion keeps every user-visible
+                # part of the conversation (role, content, tool_calls,
+                # tool_call_id) so the continuation stays valid, and drops only
+                # the private reasoning. Pinned by scenario9 below.
                 messages = [
                     ChatMessage(
                         role=m.role, content=m.content, tool_calls=m.tool_calls,
@@ -492,7 +499,9 @@ class ProviderTurnService:
         eligible = [c for c in pool if not c.dropped and c.model_id not in tried and c.provider_id != current.provider_id]
         if not eligible:
             return None
-        best = sorted(eligible, key=lambda c: c.model_id)[0]
+        # Same rank the Auto selector uses: measured quality / declared tier
+        # first. Alphabetical order would silently demote a better model.
+        best = sorted(eligible, key=lambda c: self.router.rank_key(c, signal), reverse=True)[0]
         return RoutingDecision(best.provider_id, best.model_id, current.mode, f"failover from {current.model_id}", pool, switched_from=current.model_id)
 
 

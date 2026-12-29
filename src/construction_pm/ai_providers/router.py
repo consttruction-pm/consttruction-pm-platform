@@ -243,6 +243,23 @@ class ModelRouter:
                 out.append(Candidate(provider_id, model.model_id, model.display_name, dropped, score_parts))
         return tuple(out)
 
+    def rank_key(self, candidate: Candidate, signal: RoutingSignal) -> Tuple[float, int, str]:
+        """Shared ordering key for Auto selection AND failover (higher is
+        better, pairs with ``reverse=True``).
+
+        Quality leads: the measured suite rate when the ledger has data,
+        otherwise the declared tier — never the model id. The trailing
+        model_id component is a deterministic tie-break only; it states no
+        quality claim and must not become the primary ordering anywhere.
+        """
+        has_quality = bool(candidate.score_parts) and candidate.score_parts[0].startswith("quality:")
+        qval = float(candidate.score_parts[0].split(":", 1)[1]) if has_quality else _QUALITY_TIER.get(candidate.model_id, 0) / 2.0
+        sval = 0
+        if signal.prefers_speed and len(candidate.score_parts) > 1 and candidate.score_parts[1].startswith("speed:"):
+            token = candidate.score_parts[1].split(":", 1)[1]
+            sval = int(token) if token.isdigit() else 0
+        return (qval, sval, candidate.model_id)
+
     def select(self, signal: RoutingSignal, *, mode: str = "auto", requested_model: Optional[str] = None) -> RoutingDecision:
         pool = self.candidates(signal)
         if not pool:
@@ -261,16 +278,7 @@ class ModelRouter:
             reasons = "; ".join(f"{c.model_id}: {c.dropped}" for c in pool[:4])
             raise RoutingRefusal("ALL_PROVIDERS_UNAVAILABLE", f"every candidate was dropped ({reasons})")
 
-        def rank(c: Candidate):
-            has_quality = c.score_parts and c.score_parts[0].startswith("quality:")
-            qval = float(c.score_parts[0].split(":", 1)[1]) if has_quality else _QUALITY_TIER.get(c.model_id, 0) / 2.0
-            sval = 0
-            if signal.prefers_speed and len(c.score_parts) > 1 and c.score_parts[1].startswith("speed:"):
-                token = c.score_parts[1].split(":", 1)[1]
-                sval = int(token) if token.isdigit() else 0
-            return (qval, sval, c.model_id)
-
-        best = sorted(eligible, key=rank, reverse=True)[0]
+        best = sorted(eligible, key=lambda c: self.rank_key(c, signal), reverse=True)[0]
         measured = any(part.startswith("quality:") for part in best.score_parts)
         basis = "measured CUBI suite quality" if measured else "declared policy tier (no measured quality data yet — see model test suite)"
         return RoutingDecision(best.provider_id, best.model_id, "auto", f"{basis}; speed preference {'on' if signal.prefers_speed else 'off'}", pool)

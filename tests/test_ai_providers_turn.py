@@ -42,7 +42,7 @@ from construction_pm.ai_providers.contracts import (
 from construction_pm.ai_providers.minimax import build_minimax_profile
 from construction_pm.ai_providers.mimo import build_mimo_profile
 from construction_pm.ai_providers.registry import provider_environment_status
-from construction_pm.ai_providers.router import ModelRouter
+from construction_pm.ai_providers.router import ModelRouter, QualityLedger
 from construction_pm.ai_providers.transport import AbortFlag
 from construction_pm.ai_providers.turn import ProviderTurnService, wire_tool_names
 
@@ -333,6 +333,75 @@ def test_scenario9_timeout_failover_switches_announces_and_keeps_privacy(profile
     assert all(m.reasoning_content is None for m in a2.reqs[0][0].messages)
     # and the switch is announced on the audit seam the routes surface
     assert events == ["provider_call_failed", "provider_failover", "provider_turn_completed"]
+
+
+# -- failover candidate ranking (mission 63842 §3 item 9 / §7) -------------------------
+
+RANKED_OTHER_PROFILE = ProviderProfile(
+    provider_id="other", display_name="Other", base_url="https://api.other.example/v1",
+    auth_styles=(AuthStyle.BEARER,), default_auth_style=AuthStyle.BEARER,
+    api_key_env="CUBI_OTHER_KEY", base_url_env="CUBI_OTHER_URL",
+    models=(
+        # Real ids from the declared tier table (2 vs 1); what matters is the
+        # relative rank, and that alphabetical order would invert it here.
+        ModelProfile(model_id="MiniMax-M3.1-Flash", display_name="Flash", context_limit=32_000,
+                     output_limit=4096, capabilities=ModelCapabilities(tool_calling=True)),
+        ModelProfile(model_id="MiniMax-M4-Highspeed", display_name="Highspeed", context_limit=32_000,
+                     output_limit=4096, capabilities=ModelCapabilities(tool_calling=True)),
+    ),
+)
+
+
+def build_failover_service(primary_profile, other_profile, other_script, *, quality=None):
+    runtime, conn = make_runtime()
+    a1 = ScriptedAdapter(primary_profile, [
+        ProviderError(ErrorKind.TIMEOUT, None, "primary stalled", True),
+    ])
+    a2 = ScriptedAdapter(other_profile, other_script)
+    adapters = {a1.profile.provider_id: a1, a2.profile.provider_id: a2}
+    router = ModelRouter(adapters, quality=quality)
+    service = ProviderTurnService(runtime, adapters, router)
+    return service, conn, a1, a2
+
+
+def test_failover_replacement_follows_quality_rank_not_alphabet():
+    # A plain alphabetical pick would land on "MiniMax-M3.1-Flash" because it
+    # sorts before "MiniMax-M4-Highspeed"; the declared tier says the opposite.
+    service, conn, a1, a2 = build_failover_service(
+        build_mimo_profile(), RANKED_OTHER_PROFILE, [outcome(text="fallback answer")],
+    )
+    result = service.run(admin_context(), user_text="stall then switch")
+    assert result.kind == "answer" and result.text == "fallback answer"
+    assert result.provider_id == "other"
+    assert result.model_id == "MiniMax-M4-Highspeed"
+    assert a2.reqs[0][1] == "MiniMax-M4-Highspeed"
+    assert result.switched_from and result.switched_from.startswith("mimo-")
+
+
+def test_failover_follows_measured_quality_even_for_unknown_models():
+    # Both ids are outside the declared tier table: only the measured ledger
+    # separates them. Alphabetical order here coincides with the wrong pick.
+    ledger = QualityLedger()
+    ledger.record("Alpha-weak", "general", passed=False)
+    ledger.record("Zeta-strong", "general", passed=True)
+    ledger.record("Zeta-strong", "general", passed=False)  # rate 0.5: above Alpha, below the tier-2 primary
+    ranked = ProviderProfile(
+        provider_id="other", display_name="Other", base_url="https://api.other.example/v1",
+        auth_styles=(AuthStyle.BEARER,), default_auth_style=AuthStyle.BEARER,
+        api_key_env="CUBI_OTHER_KEY", base_url_env="CUBI_OTHER_URL",
+        models=(
+            ModelProfile(model_id="Alpha-weak", display_name="Alpha", context_limit=32_000,
+                         output_limit=4096, capabilities=ModelCapabilities(tool_calling=True)),
+            ModelProfile(model_id="Zeta-strong", display_name="Zeta", context_limit=32_000,
+                         output_limit=4096, capabilities=ModelCapabilities(tool_calling=True)),
+        ),
+    )
+    service, conn, a1, a2 = build_failover_service(
+        build_minimax_profile(), ranked, [outcome(text="fallback answer")], quality=ledger,
+    )
+    result = service.run(admin_context(), user_text="stall then switch")
+    assert result.kind == "answer"
+    assert result.model_id == "Zeta-strong"  # measured rate 1.0 beats Alpha's 0.0
 
 
 # -- gateway-level turn rules ----------------------------------------------------------
