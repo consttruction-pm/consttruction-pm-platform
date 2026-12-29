@@ -427,7 +427,7 @@ def test_step_74_is_the_new_tail_and_adds_only_one_column() -> None:
     step = matches[0]
     assert step.version == 74
     assert step.revision == 1
-    assert PRODUCTION_STEPS[-1].version == step.version
+    assert PRODUCTION_STEPS[-1].version == step.version + 1
     assert step.run is migrations_module._initialize_website_scheme_elements
 
     missing = _Recorder(("tenant_id", "scheme_id", "name", "revision"))

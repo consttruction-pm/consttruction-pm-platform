@@ -255,6 +255,7 @@ def test_a_database_recorded_through_the_baseline_step_applies_the_columns() -> 
         72,
         73,
         74,
+        75,
     ]
     assert report.drift is None, report.drift
     assert sorted(report.already_applied) == list(range(1, 47))
@@ -369,6 +370,7 @@ def test_a_production_shaped_database_starts_answering_session_reads() -> None:
             72,
             73,
             74,
+            75,
         ]
         assert [step["name"] for step in report.applied] == [
             _STEP_NAME,
@@ -402,6 +404,7 @@ def test_a_production_shaped_database_starts_answering_session_reads() -> None:
             "project-website-report-columns",
             "mcp-project-selection-register",
             "project-website-scheme-elements",
+            "ai-usage-ledger",
         ]
         assert report.drift is None, report.drift
         columns = {

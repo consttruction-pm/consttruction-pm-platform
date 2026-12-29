@@ -794,6 +794,21 @@ def _initialize_ai_gateway(connection: Any) -> None:
     )
 
 
+def _initialize_ai_usage_ledger(connection: Any) -> None:
+    """Create the append-only AI usage ledger (mission 83419, closes 63844 G1).
+
+    One immutable row per provider turn; the primary key IS the idempotency
+    anchor a future billing engine replays against. No pricing policy lives in
+    this schema — the internal-credit column is CHECK-forced NULL until the
+    owner decides tariffs. The store must not commit here: the migration
+    runner owns the transaction.
+    """
+    from ..ai_usage_ledger import PostgresUsageLedger
+
+    PostgresUsageLedger(connection).initialize()
+    _harden_tables(connection, ("ai_usage_ledger",))
+
+
 def _initialize_activity_operations(connection: Any) -> None:
     """Create the Cut/Copy/Paste/Delete idempotency journal and audit log.
 
@@ -2414,6 +2429,12 @@ PRODUCTION_STEPS: tuple[MigrationStep, ...] = (
         "project-website-scheme-elements",
         1,
         _initialize_website_scheme_elements,
+    ),
+    MigrationStep(
+        75,
+        "ai-usage-ledger",
+        1,
+        _initialize_ai_usage_ledger,
     ),
 )
 
