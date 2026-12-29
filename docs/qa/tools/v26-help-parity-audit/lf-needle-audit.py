@@ -2,8 +2,8 @@
 """HS-032: find instruments whose verdict depends on the host's line regime, by AST, not by grep.
 
 usage: python docs/qa/tools/v26-help-parity-audit/lf-needle-audit.py
-          [--check] [--all] [--file=PATH]... [--dir=PATH] [--repo=PATH] [--json=OUT] [--control]
-          [--except=LIST]
+          [--report-only] [--check] [--all] [--file=PATH]... [--dir=PATH] [--repo=PATH] [--json=OUT]
+          [--control] [--except=LIST]
 
 Why a reader and not a grep: HS-030's real defect (tests/test_user_preference_register_v26.py before 50d8bfb45)
 was `dialogs.index("\\n}\\n", start)` where `dialogs` came from `_source("workspace-dialogs.ts")`, and `_source`
@@ -35,6 +35,21 @@ absent from SPLIT_METHODS because it breaks on CRLF too, so its pieces never car
 `--control` plants one falsification per claim in a temp dir and exits non-zero if any plant cannot bite; the
 legs in tests/test_line_regime_needles_v26.py call the same code paths with a byte-exact copy of HS-030's own
 pre-fix defect, which is the only proof that a fence added after the bug actually catches the bug.
+
+HS-036 closed a seam this fence carried against itself. With no flag it printed its findings and exited 0, so the
+walk the usage line invites - `python docs/qa/tools/v26-help-parity-audit/lf-needle-audit.py`, nothing after it -
+answered green on a tree that had just named a hazard. That is the shape of the defect the fence reports: the verdict
+depended on an argument rather than on the finding. A walk now refuses on any surviving finding, `--report-only` is
+the explicit opt-out for the audit use, and `--check` is accepted and means nothing so the leg in
+tests/test_line_regime_needles_v26.py that spells the gate `--check` keeps its spelling. No workflow calls this file:
+`git grep -l lf-needle-audit` returns the register row, the tool's README row, the tool, and that test file, and
+ci.yml reaches it through `python -m pytest -q`.
+
+The exception list had the same seam one layer out. `--except=LIST` accepted an entry that sheltered nothing: a
+listed file the walk covered but no longer finds is a carve-out that outlived the defect it named, and the only thing
+that noticed was one leg in tests/test_line_regime_needles_v26.py quoting the suppressed count as a literal. The tool
+now prints `listed exceptions sheltering nothing: ...` for a listed file it did walk and did not find, and refuses on
+it, so the ratchet bites wherever the fence runs and not only under pytest.
 """
 import argparse
 import ast
@@ -367,7 +382,10 @@ def control():
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--check", action="store_true")
+    ap.add_argument("--check", action="store_true",
+                    help="accepted and unused: the fence has refused on findings since HS-036")
+    ap.add_argument("--report-only", action="store_true",
+                    help="print the findings and exit 0 anyway, for an audit walk that is not a gate")
     ap.add_argument("--all", action="store_true")
     ap.add_argument("--file", action="append", default=[])
     ap.add_argument("--dir", default=None)
@@ -396,28 +414,45 @@ def main():
     for t in targets:
         findings += audit_file(t)
     raw_count = len(findings)
+
+    def relp(p):
+        return os.path.relpath(p, repo).replace("\\", "/")
+
+    walked = {relp(t) for t in targets}
+    sheltering = {relp(f["file"]) for f in findings}
+    stale = sorted(x for x in exceptions if x in walked and x not in sheltering) if a.except_ else []
     if a.except_:
-        findings = [f for f in findings if os.path.relpath(f["file"], repo).replace("\\", "/") not in exceptions]
+        findings = [f for f in findings if relp(f["file"]) not in exceptions]
     by_claim = {c: [f for f in findings if f["claim"] == c] for c in CLAIMS}
+    refusing = 0 if a.report_only else len(findings) + len(stale)
     if a.json:
         with open(a.json, "w", encoding="utf-8") as fh:
             json.dump({"files": len(targets), "claims": list(CLAIMS), "by_claim": {k: len(v) for k, v in
                                                                                      by_claim.items()},
-                       "findings": findings}, fh, indent=2)
+                       "stale_exceptions": stale, "refusing": refusing, "findings": findings}, fh, indent=2)
     sys.stdout.write("audited %d files, %d findings: %s\n" % (
         len(targets), len(findings), ", ".join("%s=%d" % (c, len(by_claim[c])) for c in CLAIMS)))
     if a.except_:
         # one walk reports both sides, so a leg can assert the list suppressed something without paying for a
-        # second pass over 1045 files
+        # second pass over the whole tree (the count of files a walk covers moves with main, so it is never quoted
+        # here as a constant)
         sys.stdout.write("before exceptions: %d findings, %d suppressed by %s\n" % (
             raw_count, raw_count - len(findings), os.path.basename(a.except_)))
+        sys.stdout.write("listed exceptions sheltering nothing: %s\n" % (", ".join(stale) if stale else "none"))
     for f in findings:
         sys.stdout.write("  %s:%d %s  %s\n" % (
-            os.path.relpath(f["file"], repo).replace("\\", "/"), f["line"], f["claim"], f["detail"][:90]))
-    if a.check and findings:
-        sys.stdout.write("refusing: %d instrument(s) can answer differently on a different host\n" % len(findings))
+            relp(f["file"]), f["line"], f["claim"], f["detail"][:90]))
+    if refusing:
+        if findings:
+            sys.stdout.write("refusing: %d instrument(s) can answer differently on a different host\n"
+                             % len(findings))
+        if stale:
+            sys.stdout.write("refusing: %d listed exception(s) the walk covered and sheltered nothing\n"
+                             % len(stale))
+    sys.stdout.write("%d claims, %d refusing%s\n" % (
+        len(CLAIMS), refusing, " (report-only)" if a.report_only and (findings or stale) else ""))
+    if refusing:
         sys.exit(1)
-    sys.stdout.write("%d claims, %d refusing\n" % (len(CLAIMS), 1 if (a.check and findings) else 0))
 
 
 if __name__ == "__main__":
