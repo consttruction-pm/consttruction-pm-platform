@@ -255,7 +255,7 @@ nothing owed. K068-K084 carried it from one sentence written inside `build-key-m
 `key-enterprise-absence-audit.mjs` is the instrument that reads that sentence against git and against the stage
 dumps the rows cite. The sentence did not survive it. The menu id was dropped at `8235b8af2` (2026-11-26, #2138
 through #2168) and re-added two days later at `ee90abf89` (2026-11-28, #2175) as the `organization` block at
-`apps/web/src/workspace-desktop-shell.ts:2030`, built by `getDesktopMenus` at `:1303` - so the family is live
+`apps/web/src/workspace-desktop-shell.ts:2032`, built by `getDesktopMenus` at `:1305` - so the family is live
 under another letter, not gone - and four of the seventeen commands have a measured row on that block while two
 more have a nearest label in a different menu. The adjudication therefore splits the family four ways instead of
 one: 11 `NOT_MODELLED` (no measured label, not even one within a stem of it), 2 `OTHER_MENU_CANDIDATE` (the
