@@ -5240,8 +5240,8 @@ a max of D-744, and the survey in `logs/seam-survey.log` prints #2897 (max 743),
 its 51 paths) and #2882 (max 744) before this row was written. The survey was then re-run live after main moved to `e0a8bde6b4` (KB-07, #2902), across every ref this clone can see - 2,099 remote branches and 2,576 pull heads, 4 of which book a heading main does not carry and all 4 of those are D-742 - and none of them books D-745, so the number stands (`logs/number-recheck.log`). A duplicated heading is what `register-decision-numbers.mjs --check` refuses, and the #2897/#2882 pair is that refusal waiting to happen; this row neither renumbers them nor joins them.
 
 ### D-746 — ADM-004q: one stored code takes an edit verb and its values take a colour, so four
-parity rows move GAP to PARTIAL, and the walk was dispatched seven times because the read set
-the browser boots moved under it six times
+parity rows move GAP to PARTIAL, and the walk was dispatched ten times because the read set the
+browser boots moved under it nine times
 
 **Why this row exists.** D-731 booked six of the nine activity-code rows as gaps on two shipped
 grounds: there was no field to hold a colour (`P6CodeValue` is id, value and description -
@@ -5252,69 +5252,90 @@ global activity codes, Edit global activity code values, and Edit color of globa
 value (docs/reference/help/engineering-v26/pages.txt:8102-8113, :8117-8128, :8132-8159, printed
 p. 147) - and to the create it gives a default and a rule: "The color for each new activity code
 value defaults to blue" (:8092) and the column-disable sentence at :8093-8094. The number this
-row books is D-746 because main took both numbers ahead of it while this booking was still
+row books is D-746 because main took every number this row reached while the booking was still
 uncommitted: `ac69e2149` (#2888, HS-034) published `### D-740` for its own row at line 3686 of
-its copy of this register, and main's tip `fe23e4fff` (#2892, HS-035) published `### D-741` at
-line 3822 of its copy. D-740 had itself arrived from D-739 in a0084fff8, when 998a6efe1 (#2884,
-HS-033) took D-739, and `register-decision-numbers.mjs --check --base=94b776b56` is what turned
-each collision into a refusal before the row was filed rather than after it landed. Each escape
-cost the browser a run, because moving a number out of the way is a text edit inside paths the
-harness imports: `8ff510ead` moved 18 references over 11 tracked files to leave D-740 (15 lines
-inside 8 of the paths the walk boots - 4 under `src/construction_pm`, 3 under `apps/web/src`, 1
-in `apps/web/e2e`) and `17a20f064` moved 26 references over 14 files to leave D-741 (15 lines,
-the same 8 paths), the identical shape because it is the same text moving one place further. A
-comment line is still a byte the browser imports, so run 52230245371 died with the first
-renumber and run 52250994738 with the second. Run 52276185402 was the third dispatch, booted on
-`17a20f064`, and it died too - not from this unit's numbering but from main's `a6bc9a525`
-(#2887), whose 58 paths put 21 of them under `src/construction_pm`, carried in by `f5662d170`.
-Run 52359691177 was the fourth, booted on `f5662d170`, and main's `f42ec8ede` (#2895) took that
-certificate the same way with a single path - `apps/web/e2e/preview-e2e.mjs`, which the preview
-page imports - carried in by `33f6c1806`. Run 52372959365 was the fifth, booted on `33f6c1806`.
-Main's landing `e846835f1` (#2872) then took that certificate the same way the others did: 66
-paths of its own by +5,949/-88 lines, of which 25 are documents and 8 fall inside the six scopes
-this walk boots - 4 under `src/construction_pm` and 4 under `apps/web/src`, the project-website
-persistence and routes on one side and its client pair on the other - carried in by `1b1c412aa`.
-Run 52386537841 was the sixth, booted on `1b1c412aa`. Main's landing `94b776b56` (#2900) then
-took that certificate the same way the others did: 31 paths of its own by +6,264/-32 lines, of
-which 5 are documents and 14 fall inside the six scopes this walk boots - 13 under
-`src/construction_pm` (11 of them the new `ai_providers` package, plus
-`http/production_composition.py` and `http/project_lifecycle_routes.py`) and the walk's own boot
-module `apps/web/e2e/preview-e2e.mjs` - carried in by `fbb8b1cff`. Run 52495153123 below is the
-seventh dispatch, booted on `fbb8b1cff`. 6 references to this unit's number in its 2 evidence
-scripts moved with the renumbers. 17 main commits have landed since the walk was first booked on
-`8a541ad60` - `371ce8b8d` (#2885), which grew D-739's row and separated its heading; `38e754924`
-(#2886), which guards a key-matrix carry naming an unreadable commit; `ac69e2149` (#2888), which
-took D-740 for HS-034; `ef4d11c9b` (#2889), which re-booked three suite-register rows on a
-witness at main's own tip; `843c636be` (#2890), which books #2888's landing as a follow-up
-paragraph on D-740's own row; `2a4ebced6` (#2891), which adjudicates twelve keyboard letter
-collisions from the dumps and repairs K026's basis in the instrument; `fe23e4fff` (#2892), which
-took D-741 for HS-035 and so moved this unit a second time; `cdd1f4806` (#2893), which counts
-the drift tool's landed lines whole and books D-741's own landing; `a6bc9a525` (#2887), which
-ships the assistant's output contracts; `f42ec8ede` (#2895), which makes the activities tab read
-the schedule it is served; `e846835f1` (#2872), which lets line3's Display Properties dialog
-edit one scheme element at a time; `057f49c20` (#2896), which adjudicates the keyboard matrix's
-17 Enterprise absences and holds all 136 keyboard rows to their basis; `0e048ea02` (#2898),
-which re-derives the carry provenance on main after #2896's squash, attribution only;
-`317b54142` (#2899), which re-emits the key-matrix carry on landed main so its provenance names
-reachable commits; `19a0d31c3` (#2901), which normalises the reports Help read so the LF fence
-keeps no exception, and deletes the needle audit's exception list with it; `e0a8bde6b` (#2902),
-which derives the keyboard register's head claims from git so every commit it names is one a
-reader can open, and repairs the cell that rested its authority on a head no ref holds; and
-`94b776b56` (#2900), which ships the unified provider router channel and its activation
-validation - and the branch carries them through 14 merges of main: `321a08000`, `8f1cd1fbd`,
-`bd80a0905`, `a0bd39c05`, `466672a68`, `61c741b87`, `f5662d170`, `33f6c1806`, `1b1c412aa`,
-`52f89fa3f`, `ad1c63b79`, `4b681178f`, `9d1635c5b`, `fbb8b1cff`. Ten of those merges cost no run
-and four did, and the claim is per merge rather than in aggregate: against its own first parent,
-`321a08000` carried `38e754924` (#2886) and moved 8 paths by +339/-58 lines, 0 of them in the
-read set; `8f1cd1fbd` carried `ef4d11c9b` (#2889) and moved 20 paths by +2,068/-19 lines, 0 of
-them in the read set; `bd80a0905` carried `843c636be` (#2890) and moved 1 path by +38/-0 lines,
-0 of them in the read set; `a0bd39c05` carried `2a4ebced6` (#2891) and moved 11 paths by
-+1,378/-97 lines, 0 of them in the read set; `466672a68` carried `fe23e4fff` (#2892) and moved 4
-paths by +632/-2 lines, 0 of them in the read set; `61c741b87` carried `cdd1f4806` (#2893) and
-moved 4 paths by +185/-10 lines, 0 of them in the read set; `f5662d170` carried `a6bc9a525`
-(#2887) and moved 58 paths by +15,978/-393 lines, 21 of them in the read set and every one of
-those 21 under `src/construction_pm`; `33f6c1806` carried `f42ec8ede` (#2895) and moved 11 paths
-by +2,814/-99 lines, 1 of them in the read set - the e2e module the preview page boots,
+its copy of this register; `fe23e4fff` (#2892, HS-035) published `### D-741` for its own row at
+line 3822 of its copy of this register; `e7ba5f940` (#2897, HS-036) published `### D-742` for
+its own row at line 4623 of its copy of this register; and `0f35b08af` (#2903, PWRC-22)
+published `### D-745` for its own row at line 5149 of its copy of this register. D-740 had
+itself arrived from D-739 in a0084fff8, when 998a6efe1 (#2884, HS-033) took D-739, and
+`register-decision-numbers.mjs --check --base=04e2cc63f` is what turned each collision into a
+refusal before the row was filed rather than after it landed. Each escape cost the browser a
+run, because moving a number out of the way is a text edit inside paths the harness imports:
+`8ff510ead` moved 18 references over 11 tracked files to leave D-740, `17a20f064` moved 26
+references over 14 tracked files to leave D-741, `ff01f05aa` moved 34 references over 16 tracked
+files of the 20 its commit touched to leave D-742 and `7ad59808e` moved 34 references over 16
+tracked files to leave D-745 - the identical read-set shape every time, 15 references inside 8
+of the paths the walk boots (4 under `src/construction_pm`, 3 under `apps/web/src`, 1 the
+harness itself), because it is the same text moving one place further. A comment line is still a
+byte the browser imports, so run 52230245371 died with the first renumber, run 52250994738 with
+the second, run 52495153123 with the third and run 52523564562 with the fourth. Run 52276185402
+was the third dispatch, booted on `17a20f064`, and it died too - not from this unit's numbering
+but from main's `a6bc9a525` (#2887), whose 58 paths put 21 of them under `src/construction_pm`,
+carried in by `f5662d170`. Run 52359691177 was the fourth, booted on `f5662d170`, and main's
+`f42ec8ede` (#2895) took that certificate the same way with a single path -
+`apps/web/e2e/preview-e2e.mjs`, which the preview page imports - carried in by `33f6c1806`. Run
+52372959365 was the fifth, booted on `33f6c1806`. Main's landing `e846835f1` (#2872) then took
+that certificate the same way the others did: 66 paths of its own by +5,949/-88 lines, of which
+25 are documents and 8 fall inside the six scopes this walk boots - 4 under
+`src/construction_pm` and 4 under `apps/web/src`, the project-website persistence and routes on
+one side and its client pair on the other - carried in by `1b1c412aa`. Run 52386537841 was the
+sixth, booted on `1b1c412aa`. Main's landing `94b776b56` (#2900) then took that certificate the
+same way the others did: 31 paths of its own by +6,264/-32 lines, of which 5 are documents and
+14 fall inside the six scopes this walk boots - 13 under `src/construction_pm` (11 of them the
+new `ai_providers` package, plus `http/production_composition.py` and
+`http/project_lifecycle_routes.py`) and the walk's own boot module
+`apps/web/e2e/preview-e2e.mjs` - carried in by `fbb8b1cff`. Run 52495153123, the seventh
+dispatch booted on `fbb8b1cff`, died under this unit's own numbering: `ff01f05aa` moved this
+row's 34 references from D-742 to D-745 over 16 files, 8 of them inside the six scopes the walk
+boots (15 comment lines, the same shape as every earlier renumber), and run 52523564562 replaced
+it as the eighth; Run 52523564562, the eighth dispatch booted on `985eed7fd`, died under this
+unit's own numbering: `7ad59808e` moved this row's 34 references from D-745 to D-746 over 16
+files, 8 of them inside the six scopes the walk boots (15 comment lines, the same shape as every
+earlier renumber), and run 52589342182 replaced it as the ninth; Run 52589342182, the ninth
+dispatch booted on `76041e1a4`, died under main rather than under this unit's numbering: its
+`04e2cc63f` (#2904) came in through the merge `df6dc7bdf`, which moved 10 paths with 1 inside
+the six scopes (the boot module `apps/web/e2e/preview-e2e.mjs`), and run 52606381358 replaced it
+as the tenth. Run 52606381358 below is the tenth dispatch, booted on `df6dc7bdf`. 5 references
+to this unit's number in its 2 evidence scripts moved with each renumber. 20 main commits have
+landed since the walk was first booked on `8a541ad60` - `371ce8b8d` (#2885), which grew D-739's
+row and separated its heading; `38e754924` (#2886), which guards a key-matrix carry naming an
+unreadable commit; `ac69e2149` (#2888), which took D-740 for HS-034; `ef4d11c9b` (#2889), which
+re-booked three suite-register rows on a witness at main's own tip; `843c636be` (#2890), which
+books #2888's landing as a follow-up paragraph on D-740's own row; `2a4ebced6` (#2891), which
+adjudicates twelve keyboard letter collisions from the dumps and repairs K026's basis in the
+instrument; `fe23e4fff` (#2892), which took D-741 for HS-035 and so moved this unit a second
+time; `cdd1f4806` (#2893), which counts the drift tool's landed lines whole and books D-741's
+own landing; `a6bc9a525` (#2887), which ships the assistant's output contracts; `f42ec8ede`
+(#2895), which makes the activities tab read the schedule it is served; `e846835f1` (#2872),
+which lets line3's Display Properties dialog edit one scheme element at a time; `057f49c20`
+(#2896), which adjudicates the keyboard matrix's 17 Enterprise absences and holds all 136
+keyboard rows to their basis; `0e048ea02` (#2898), which re-derives the carry provenance on main
+after #2896's squash, attribution only; `317b54142` (#2899), which re-emits the key-matrix carry
+on landed main so its provenance names reachable commits; `19a0d31c3` (#2901), which normalises
+the reports Help read so the LF fence keeps no exception, and deletes the needle audit's
+exception list with it; `e0a8bde6b` (#2902), which derives the keyboard register's head claims
+from git so every commit it names is one a reader can open, and repairs the cell that rested its
+authority on a head no ref holds; `94b776b56` (#2900), which ships the unified provider router
+channel and its activation validation; `e7ba5f940` (#2897), which refuses host-dependent needles
+from the fence without being told to, and filed its row as `### D-742`; `0f35b08af` (#2903),
+which compares the reports witness's page counts to what the run measured, and filed its row as
+`### D-745`; and `04e2cc63f` (#2904), which binds the Engineering wbs tab to served P6 reads and
+files no decision row of its own - and the branch carries them through 17 merges of main:
+`321a08000`, `8f1cd1fbd`, `bd80a0905`, `a0bd39c05`, `466672a68`, `61c741b87`, `f5662d170`,
+`33f6c1806`, `1b1c412aa`, `52f89fa3f`, `ad1c63b79`, `4b681178f`, `9d1635c5b`, `fbb8b1cff`,
+`985eed7fd`, `76041e1a4`, `df6dc7bdf`. Twelve of those merges cost no run and five did, and the
+claim is per merge rather than in aggregate: against its own first parent, `321a08000` carried
+`38e754924` (#2886) and moved 8 paths by +339/-58 lines, 0 of them in the read set; `8f1cd1fbd`
+carried `ef4d11c9b` (#2889) and moved 20 paths by +2,068/-19 lines, 0 of them in the read set;
+`bd80a0905` carried `843c636be` (#2890) and moved 1 path by +38/-0 lines, 0 of them in the read
+set; `a0bd39c05` carried `2a4ebced6` (#2891) and moved 11 paths by +1,378/-97 lines, 0 of them
+in the read set; `466672a68` carried `fe23e4fff` (#2892) and moved 4 paths by +632/-2 lines, 0
+of them in the read set; `61c741b87` carried `cdd1f4806` (#2893) and moved 4 paths by +185/-10
+lines, 0 of them in the read set; `f5662d170` carried `a6bc9a525` (#2887) and moved 58 paths by
++15,978/-393 lines, 21 of them in the read set and every one of those 21 under
+`src/construction_pm`; `33f6c1806` carried `f42ec8ede` (#2895) and moved 11 paths by +2,814/-99
+lines, 1 of them in the read set - the e2e module the preview page boots,
 `apps/web/e2e/preview-e2e.mjs`; `1b1c412aa` carried `e846835f1` (#2872) and moved 66 paths by
 +5,949/-88 lines, 8 of them in the read set - 4 under `src/construction_pm`
 (deployment/migrations.py, http/project_website_routes.py, project_website.py,
@@ -5324,25 +5345,38 @@ project-website-api.ts, workspace-project-website.test.ts, workspace-project-web
 the read set; `ad1c63b79` carried `317b54142` (#2899) and moved 5 paths by +578/-36 lines, 0 of
 them in the read set; `4b681178f` carried `19a0d31c3` (#2901) and moved 7 paths by +881/-38
 lines, 0 of them in the read set; `9d1635c5b` carried `e0a8bde6b` (#2902) and moved 9 paths by
-+897/-68 lines, 0 of them in the read set; and `fbb8b1cff` carried `94b776b56` (#2900) and moved
-31 paths by +6,264/-32 lines, 14 of them in the read set - 13 under `src/construction_pm`
++897/-68 lines, 0 of them in the read set; `fbb8b1cff` carried `94b776b56` (#2900) and moved 31
+paths by +6,264/-32 lines, 14 of them in the read set - 13 under `src/construction_pm`
 (ai_providers/__init__.py, ai_providers/base.py, ai_providers/contracts.py,
 ai_providers/live_reads.py, ai_providers/mimo.py, ai_providers/minimax.py,
 ai_providers/registry.py, ai_providers/router.py, ai_providers/status_ladder.py,
 ai_providers/transport.py, ai_providers/turn.py, http/production_composition.py,
-http/project_lifecycle_routes.py) and the boot module `apps/web/e2e/preview-e2e.mjs`. So the
-read set moved six times on this branch: twice by this unit's own numbering, which is text this
-unit wrote and can point at line by line, and four times by main's own work, which is text this
-unit never touched. Main's newest landing that cost this walk a run, `94b776b56` (#2900), is not
-a docs landing either - 5 of its 31 paths are documents and the other 26 are not - which is why
-this row stands on a seventh dispatch instead of the third it booked and the fourth, fifth and
-sixth it paid for. What did not move across any of the four merges that cost a run is the part a
+http/project_lifecycle_routes.py) and the boot module `apps/web/e2e/preview-e2e.mjs`;
+`985eed7fd` carried `e7ba5f940` (#2897) and moved 4 paths by +714/-383 lines, 0 of them in the
+read set; `76041e1a4` carried `0f35b08af` (#2903) and moved 20 paths by +2,215/-4 lines, 0 of
+them in the read set; and `df6dc7bdf` carried `04e2cc63f` (#2904) and moved 10 paths by
++3,116/-224 lines, 1 of them in the read set - the e2e module the preview page boots,
+`apps/web/e2e/preview-e2e.mjs`. So the read set moved nine times on this branch: four times by
+this unit's own numbering, which is text this unit wrote and can point at line by line, and five
+times by main's own work, which is text this unit never touched. The newest voider is main's own
+work rather than this unit's text: `04e2cc63f` (#2904) came in through the merge `df6dc7bdf`,
+which moved 10 paths by +3,116/-224 lines with 1 of them inside the six scopes -
+`apps/web/e2e/preview-e2e.mjs`, the module the preview page boots - and that merge is the head
+this certificate booted, so the commit that killed the last run and the head the new one stands
+on are one commit. The renumbers before it were priced differently, and the last two say so:
+`ff01f05aa` voided run 52495153123 to move this row out of the way of `e7ba5f940` (#2897), which
+came in through `985eed7fd` over 4 paths with 0 inside the six scopes and `7ad59808e` voided run
+52523564562 to move this row out of the way of `0f35b08af` (#2903), which came in through
+`76041e1a4` over 20 paths with 0 inside the six scopes. That is why this row stands on a tenth
+dispatch instead of the third it booked and the fourth, fifth, sixth, seventh, eighth and ninth
+it paid for. What did not move across any of the five merges that cost a run is the part a
 reader might expect to matter most: the harness itself, the shared `witness-boot.mjs` and the
 workflow that runs them are byte-identical between each of those merges and its own first
-parent, so the four re-dispatches are priced only by what the served page actually boots -
+parent, so the five re-dispatches are priced only by what the served page actually boots -
 `f5662d170` (#2887): 21 under `src/construction_pm`; `33f6c1806` (#2895): the boot module
 `apps/web/e2e/preview-e2e.mjs`; `1b1c412aa` (#2872): 4 under `src/construction_pm` and 4 under
-`apps/web/src`; and `fbb8b1cff` (#2900): 13 under `src/construction_pm` and the boot module
+`apps/web/src`; `fbb8b1cff` (#2900): 13 under `src/construction_pm` and the boot module
+`apps/web/e2e/preview-e2e.mjs`; and `df6dc7bdf` (#2904): the boot module
 `apps/web/e2e/preview-e2e.mjs` - not by a guess about whether assistant contracts or a provider
 router could affect a code dictionary. The instrument that owns that question,
 `prove_walked_surface_q.py` run against the head this booking is measured on, exits PROVEN with
@@ -5387,11 +5421,11 @@ block from the row the read returned, `update` validates, sends one PUT and re-r
 calls anything stored, and a refusal keeps the typed draft so the operator sees what was
 rejected.
 
-**What the served browser measured.** github-actions run 52495153123, dispatched on this
+**What the served browser measured.** github-actions run 52606381358, dispatched on this
 branch's merged head with `harness=adm004p-global-activity-codes-v26.mjs` and
-`sha=fbb8b1cff87667517ac2f0c1c548d96af38ac728`: status passed, 9 scenarios / 9 pass / 0 fail,
-capturedAt 2026-12-29T09:53:48.496Z, finishedAt 2026-12-29T09:54:30.151Z, `gitHead ==
-testedCodeSha == fbb8b1cff87667517ac2f0c1c548d96af38ac728`, artifact 13 files / 2,499,222 bytes
+`sha=df6dc7bdfe3978807d77b31707955ae73c4ffd9f`: status passed, 9 scenarios / 9 pass / 0 fail,
+capturedAt 2026-12-29T20:25:42.855Z, finishedAt 2026-12-29T20:26:25.081Z, `gitHead ==
+testedCodeSha == df6dc7bdfe3978807d77b31707955ae73c4ffd9f`, artifact 13 files / 2,499,222 bytes
 over the run's evidence tree (the witness dir holds 11 of them: 10 screenshots and a
 witness.json of 33,813 bytes). The census the harness signs for its own writes: `editCensus`
 total 4 (byScenario 01:0,02:0,03:0,04:0,05:0,06:0,07:1,08:2,09:1) = 2 accepted + 1 conflict + 1
@@ -5413,17 +5447,21 @@ Scenario 08 renames to Adm004q Witness Renamed for 200 and survives a reload, an
 moving-identity probe (`subject_area` ACTIVITY) is refused 409 `IMMUTABLE_CODE_IDENTITY` while
 the stored colour stays `#FF8800`. Scenario 09 refuses twice before the wire with 0 PUTs sent
 (half-filled Add row (Adm004qHalfRow put=0); duplicate value id (draft kept put=0)) and then
-takes the served 403. The head this run booted is the merge that carried main's `94b776b56` in,
-which is the whole reason the seventh dispatch exists, and the write census is unchanged across
-the five certificates this unit booked after a merge of main - 4 edits (`editCensus` total, 2
-accepted + 1 conflict + 1 denied) over 997, 996, 999, 996 and 999 responses for runs
-52276185402, 52359691177, 52372959365, 52386537841 and 52495153123, with the same `byScenario`
-string `01:0,02:0,03:0,04:0,05:0,06:0,07:1,08:2,09:1` and the same three `codesWrites` POSTs
-(02,03,06). The new artifact differs from the one it replaced in 32 of 698 signed leaves, and
-every one of them is the run's own port, timestamp, stamped head or response count; the other
-666 leaves, which hold the planted census, the verb probes, the per-scenario counters and the
-write ledgers, are byte-identical - so nothing in what this row claims rests on a difference the
-four merges made, and nothing rests on ignoring them either.
+takes the served 403. The head this run booted is the merge that carried main's `04e2cc63f` in,
+and it is also the merge that cost the walk its ninth certificate: 10 paths by +3,116/-224
+lines, 1 of them inside the six scopes, and that one is the preview page's own boot module
+`apps/web/e2e/preview-e2e.mjs` - so this dispatch was priced by a file main landed, while the
+renumber `7ad59808e` priced the eighth dispatch by moving 34 references with 15 of them inside
+those same scopes. The write census is unchanged across all ten certificates this unit booked -
+4 edits (`editCensus` total, 2 accepted + 1 conflict + 1 denied) over 999, 1,000, 997, 996, 999,
+996, 999, 997, 997 and 999 responses for runs 52230245371, 52250994738, 52276185402,
+52359691177, 52372959365, 52386537841, 52495153123, 52523564562, 52589342182 and 52606381358,
+with the same `byScenario` string `01:0,02:0,03:0,04:0,05:0,06:0,07:1,08:2,09:1` and the same
+three `codesWrites` POSTs (02,03,06). The new artifact differs from the one it replaced in 32 of
+698 signed leaves, and every one of them is the run's own port, timestamp, stamped head or
+response count; the other 666 leaves, which hold the planted census, the verb probes, the
+per-scenario counters and the write ledgers, are byte-identical - so nothing in what this row
+claims rests on a difference the five merges made, and nothing rests on ignoring them either.
 
 **What the walk had to learn about itself.** Five premises were false on this host and each
 became an assertion rather than a retry. A press is a coordinate: the rehearsal died at scenario
@@ -5465,7 +5503,7 @@ PARTIAL 98 / GAP 34 / MATCH 58 / DOCUMENTED_DIVERGENCE 2 of 192 rows,
 `build-help-coverage-matrix.mjs` regenerated 46 rows of `help-coverage-matrix.tsv`, and the
 suite register's 141st data row (file line 142) moves from main's VERIFIED 6+0-6 (cited
 `github-actions run 52060071694 (line5-browser-witness)`, the six-scenario walk ADM-004p booked)
-to VERIFIED 9+0-9 on run 52495153123 through `scenario-register-row-sync.mjs --apply` over the
+to VERIFIED 9+0-9 on run 52606381358 through `scenario-register-row-sync.mjs --apply` over the
 downloaded artifact - 1 row ready, 0 refusals, and the tool's own condition that every rewritten
 row traces to an artifact whose gitHead equals the witnessed head. The ledger that keeps that
 booking honest is `docs/qa/tools/v26-help-parity-audit/line5-closure-census.mjs`, which pins
@@ -5480,8 +5518,8 @@ the product.
 
 **Gates over the branch, and this row's own measurement.** py -3 -I -m pytest over
 tests/test_adm004q_code_edit.py plus the seven ledger files reads 95 passed, 0 skipped, 0 failed
-in 262.96 s, exit 0, and the branch's new tests/test_p6_code_postgres.py - the only file of this
-unit carrying live legs - reads 7 passed, 3 skipped, 0 failed in 2.00 s, exit 0, with all three
+in 621.30 s, exit 0, and the branch's new tests/test_p6_code_postgres.py - the only file of this
+unit carrying live legs - reads 7 passed, 3 skipped, 0 failed in 3.98 s, exit 0, with all three
 @pytest.mark.postgres legs skipping on the reason the file prints at
 tests/test_p6_code_postgres.py:125 (`P6_TEST_POSTGRES_DSN is not configured`) rather than being
 booked as passes. 3 unknown-marker warnings ride along because the postgres mark is not
@@ -5508,46 +5546,53 @@ reading of the same instrument this paragraph books from the tree. register-run-
 --check reads 141 rows, 158 citations, 136 distinct runs, 21 rows citing no run, 0 cited runs
 absent from the map and 0 rows refusing over 14 disclosed claims; --control exits 0 with "ok":
 true, 14 claims and 21 planted scenarios, every one flipped. register-decision-numbers.mjs
---check --base=94b776b56 reads 74 row headings, 74 distinct, max D-744, 0 duplicated, 0
-malformed, 164 lead-in paragraphs, 0 glued, 73/74 headings separated, 1 flush (1 sheltered, 0
-stale), dividers at 5255, against base 94b776b56 73 headings, 0 lost here, 7 claims, 0 refusing
-- the instrument that owns the numbering this row had to move twice, when main published `###
-D-740` for HS-034 in `ac69e2149` and `### D-741` for HS-035 in `fe23e4fff`, and the same one
-that refuses a rules divider with no blank line above it. audit_cite_drift.py in this directory,
-over the verdict rows, both matrix rows and both register entries, resolves 223 legs with 0
-drifted, 0 unplaceable names and 0 files missing, 25 carried and 105 new, 49 re-pinned by this
-unit, 5 rewritten in place by this branch and 0 moved, and writes nothing; its --plant control
-prints `CONTROL PASS: both halves of the instrument can fail` on 2 convictions, the second
-naming 36 legs of the base copies of ADM-004p's cell and D-731's entry that no longer land where
-they were written. prove_walked_surface_q.py here asks the same question over the whole read set
-rather than the paths the matrix names: run against HEAD it reports 0 of the 0 paths differing
-from the witnessed head falling inside the six scopes the walk boots, because `fbb8b1cff` -
-stamped in both gitHead and testedCodeSha of run 52495153123 - is that head. Nothing has landed
-on this branch behind that certificate except this booking's own ledger text: the run booted on
-`fbb8b1cff`, the merge that took main's `94b776b56` in, and that merge moved 14 of the six
-scopes behind it - which is the move the seventh dispatch prices. The same scopes price the six
-moves that certificate has had: `8ff510ead` rewrote 15 comment lines across 8 of them and voided
-run 52230245371 on `8a541ad60`, and `17a20f064` rewrote the same 15 across the same 8 and voided
-run 52250994738 - the identical shape both times, because it is the same text moving one place
-further. Main's own landings cost the other four: the merge `f5662d170` carrying `a6bc9a525
-#2887` moved 21 paths of the six scopes behind it (21 under `src/construction_pm`) to void run
-52276185402, the merge `33f6c1806` carrying `f42ec8ede #2895` moved 1 path of the six scopes
-behind it (1 under `apps/web/e2e`) - `apps/web/e2e/preview-e2e.mjs`, a module the preview page
-boots - to void run 52359691177, the merge `1b1c412aa` carrying `e846835f1 #2872` moved 8 paths
-of the six scopes behind it (4 under `src/construction_pm`, 4 under `apps/web/src`) to void run
-52372959365 and the merge `fbb8b1cff` carrying `94b776b56 #2900` moved 14 paths of the six
+--check --base=04e2cc63f reads 76 row headings, 76 distinct, max D-746, 0 duplicated, 0
+malformed, 178 lead-in paragraphs, 0 glued, 75/76 headings separated, 1 flush (1 sheltered, 0
+stale), dividers at 5600, against base 04e2cc63f 75 headings, 0 lost here, 7 claims, 0 refusing
+- the instrument that owns the numbering this row had to move four times, when main published
+`### D-740` for HS-034 in `ac69e2149 #2888`, main published `### D-741` for HS-035 in `fe23e4fff
+#2892`, main published `### D-742` for HS-036 in `e7ba5f940 #2897` and main published `###
+D-745` for PWRC-22 in `0f35b08af #2903`, and the same one that refuses a rules divider with no
+blank line above it. audit_cite_drift.py in this directory, over the verdict rows, both matrix
+rows and both register entries, resolves 223 legs with 0 drifted, 0 unplaceable names and 0
+files missing, 25 carried and 105 new, 49 re-pinned by this unit, 5 rewritten in place by this
+branch and 0 moved, and writes nothing; its --plant control prints `CONTROL PASS: both halves of
+the instrument can fail` on 2 convictions, the second naming 34 legs of the base copies of
+ADM-004p's cell and D-731's entry that no longer land where they were written.
+prove_walked_surface_q.py here asks the same question over the whole read set rather than the
+paths the matrix names: run against HEAD it reports 0 of the 0 paths differing from the
+witnessed head falling inside the six scopes the walk boots, because `df6dc7bdf` - stamped in
+both gitHead and testedCodeSha of run 52606381358 - is that head. Nothing has landed on this
+branch behind that certificate except this booking's own ledger text: the run booted on
+`df6dc7bdf`, the merge that took main's `04e2cc63f` in, and that merge moved 1 of the six scopes
+behind it, so the move that priced the tenth dispatch is this unit's own renumber `7ad59808e`,
+which rewrote 15 comment lines across 8 of them to leave `D-745` for `D-746`. The same scopes
+price the nine moves that certificate has had: `8ff510ead` rewrote 15 comment lines across 8 of
+them and voided run 52230245371 on `8a541ad60`, `17a20f064` rewrote the same 15 across the same
+8 and voided run 52250994738, `ff01f05aa` moved the same 15 lines across the same 8 paths and
+voided run 52495153123 and `7ad59808e` moved the same 15 lines across the same 8 paths and
+voided run 52523564562 - the identical shape all four times, because it is the same text moving
+one place further. Main's own landings cost the other five: the merge `f5662d170` carrying
+`a6bc9a525 #2887` moved 21 paths of the six scopes behind it (21 under `src/construction_pm`) to
+void run 52276185402, the merge `33f6c1806` carrying `f42ec8ede #2895` moved 1 path of the six
+scopes behind it (1 under `apps/web/e2e`) - `apps/web/e2e/preview-e2e.mjs`, a module the preview
+page boots - to void run 52359691177, the merge `1b1c412aa` carrying `e846835f1 #2872` moved 8
+paths of the six scopes behind it (4 under `src/construction_pm`, 4 under `apps/web/src`) to
+void run 52372959365, the merge `fbb8b1cff` carrying `94b776b56 #2900` moved 14 paths of the six
 scopes behind it (13 under `src/construction_pm`, 1 under `apps/web/e2e`) to void run
-52386537841. Six voids on one harness is why there is a seventh dispatch: each was a measurement
-of a moved byte inside the read set rather than a judgement about whether the move mattered.
-After the squash the instrument runs again with main's tip as the compared rev, which is the
-reading that says the landed tree still carries what the browser booted. This entry's own shape,
-measured after the write it describes rather than before it: 5266 split-lines and 453410 bytes,
-the heading at 4637, the body ending at 4944, the rules divider now at 5255, 164 lead-in
-paragraphs, 618 lines between the heading and the divider, and a widest body line of 96
-characters against the 99 the wrap regime holds - headings are exempt and this one runs to 94.
-The matrix row for this unit sits at line 141 of
+52386537841 and the merge `df6dc7bdf` carrying `04e2cc63f #2904` moved 1 path of the six scopes
+behind it (1 under `apps/web/e2e`) - `apps/web/e2e/preview-e2e.mjs`, a module the preview page
+boots - to void run 52589342182. Nine voids on one harness is why there is a tenth dispatch:
+each was a measurement of a moved byte inside the read set rather than a judgement about whether
+the move mattered. After the squash the instrument runs again with main's tip as the compared
+rev, which is the reading that says the landed tree still carries what the browser booted. This
+entry's own shape, measured after the write it describes rather than before it: 5611 split-lines
+and 485425 bytes, the heading at 5242, the body ending at 5598, the rules divider now at 5600,
+178 lead-in paragraphs, 358 lines between the heading and the divider, and a widest body line of
+96 characters against the 99 the wrap regime holds - headings are exempt and this one runs to
+94. The matrix row for this unit sits at line 141 of
 docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md as one line of
-17903 characters and 4 cells, in a section 2.1 that reads 275 date-led rows on HEAD and 275 with
+17996 characters and 4 cells, in a section 2.1 that reads 275 date-led rows on HEAD and 275 with
 this booking. Neither ledger's numbers came out of an earlier run: the pair was rewritten until
 two consecutive passes wrote byte-identical files, because the sentence you are reading changes
 the counts it reports.
