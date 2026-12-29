@@ -875,9 +875,16 @@ HELP_PATH = pathlib.Path(__file__).resolve().parents[1] / "docs" / "reference" /
 
 
 def _help_line(number: int) -> str:
-    """The line ``grep -n`` would answer for a ``:NNNNN`` citation: the file split on LF only."""
+    """The line ``grep -n`` would answer for a ``:NNNNN`` citation: the file split on LF only.
 
-    return HELP_PATH.read_bytes().decode("utf-8", errors="replace").split("\n")[number - 1]
+    The read is normalised before that split. `core.autocrlf` is true at system scope on a Windows host
+    and the repo ships no `.gitattributes`, so `pages.txt` reaches this checkout with CRLF endings and the
+    runners with LF. Without the normalisation every piece returned here keeps a trailing CR on one host
+    and not on the other, which is the `bare-lf-split-on-raw-read` claim `lf-needle-audit.py` was written
+    for (PUB-001f, D-744). Splitting on LF after it keeps the numbering equal to `grep -n` on both hosts.
+    """
+
+    return HELP_PATH.read_bytes().decode("utf-8", errors="replace").replace("\r\n", "\n").split("\n")[number - 1]
 
 
 def test_every_help_line_the_reports_legs_cite_says_the_sentence_they_quote() -> None:
