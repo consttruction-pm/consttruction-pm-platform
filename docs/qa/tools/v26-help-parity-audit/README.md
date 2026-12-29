@@ -323,7 +323,10 @@ prints `PROVENANCE REACHABLE 3 named commits`, and the fifteen cells that used t
 `8f8e0f22b` - unreachable on main since its squash, the exact disease KB-04b was written to detect - are gone.
 What a squash still costs is named rather than hidden: 35 of the 43 carries now attribute to this branch's
 register commit, which the merge rewrites, so one `--emit` on main (KB-06f) is what keeps every cell nameable by a
-reader. The register is never hand-edited, and a rebuild goes to `KEY_MATRIX_OUT_DIR` with only the two `docs/qa`
+reader. KB-06f ran it on `057f49c20` and the diff is attribution only: 43 cells before and after, 0 row+field pairs
+added or dropped, 0 texts and 0 `prior_hash` values moved, 35 `source_commit` and the same 35 `source_note` columns
+rewritten from `6512b6bbe` to `057f49c20`, the other 8 cells (`2a4ebced6` x6, `322631bf6` x2) untouched, and
+`--verify` green on main with all three plants still firing. The register is never hand-edited, and a rebuild goes to `KEY_MATRIX_OUT_DIR` with only the two `docs/qa`
 deliverables copied back - the third file it writes lives under `docs/workspace/evidence/**` and belongs to the
 ledger unit, so it is compared and never rewritten from here. Two separate regenerations of the rebased tree
 produced identical bytes for both deliverables, so the composed register is a derivation and not a hand-tuned
