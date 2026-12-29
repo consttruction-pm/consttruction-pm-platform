@@ -16,6 +16,8 @@ from typing import Dict, Mapping, Optional, Sequence, Tuple
 from .contracts import AuthStyle, ProviderProfile
 from .minimax import MiniMaxAdapter, build_minimax_profile
 from .mimo import MiMoAdapter, build_mimo_profile
+from .ops import key_type as ops_key_type
+from .ops import mimo_pairing_error
 
 PROFILES: Tuple[ProviderProfile, ...] = (build_minimax_profile(), build_mimo_profile())
 
@@ -101,11 +103,22 @@ def configured_profiles(environ: Mapping[str, str]) -> Tuple[ProviderProfile, ..
     for profile in PROFILES:
         if not operator_enabled(profile, environ):
             continue
-        if (environ.get(profile.api_key_env) or "").strip():
+        api_key = (environ.get(profile.api_key_env) or "").strip()
+        if not api_key:
+            continue
+        resolved_base = base_url_for(profile, environ)
+        if profile.provider_id == "xiaomi-mimo":
+            # Mission 63844 stage 1/6: the official docs prove sk- and tp-
+            # credentials are independent and host-scoped; a mixed pair fails
+            # later as an opaque 401, so composition refuses it loudly.
+            mismatch = mimo_pairing_error(api_key, resolved_base)
+            if mismatch:
+                raise ValueError(mismatch)
+        if api_key:
             resolved = ProviderProfile(
                 provider_id=profile.provider_id,
                 display_name=profile.display_name,
-                base_url=base_url_for(profile, environ),
+                base_url=resolved_base,
                 auth_styles=profile.auth_styles,
                 default_auth_style=_auth_style_for(profile, environ),
                 api_key_env=profile.api_key_env,
@@ -127,6 +140,8 @@ def provider_environment_status(environ: Mapping[str, str]) -> Tuple[Dict[str, o
     for profile in PROFILES:
         api_key = (environ.get(profile.api_key_env) or "").strip()
         configured = bool(api_key)
+        effective_base = (environ.get(profile.base_url_env) or "").strip() or profile.base_url
+        pairing_error = mimo_pairing_error(api_key, effective_base) if (configured and profile.provider_id == "xiaomi-mimo") else None
         out.append(
             {
                 "provider_id": profile.provider_id,
@@ -134,6 +149,8 @@ def provider_environment_status(environ: Mapping[str, str]) -> Tuple[Dict[str, o
                 "base_url": profile.base_url,
                 "api_key_env": profile.api_key_env,
                 "configured": configured,
+                "key_type": ops_key_type(api_key) if configured else None,
+                "config_error": pairing_error,
                 "enabled": operator_enabled(profile, environ),
                 "credential_fingerprint": credential_fingerprint(api_key) if configured else None,
                 "auth_styles": tuple(style.value for style in profile.auth_styles),
