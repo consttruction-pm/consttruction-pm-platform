@@ -151,6 +151,8 @@ This principle is an explicit owner-approved correction to prior assistant archi
 
 Existing proposal, authorization, approval, audit, idempotency, revision and Shared Core foundations must be reused where valid. Existing provider-backed orchestration and chat UI are legacy paths to retire or replace through tested changes; their presence in the current tree is not permission to retain them as a supported option. No documentation-only change counts as implementation completion. Every capability requires code-path evidence, tests and end-to-end verification.
 
+Scope note (owner mission 63841, 2026-12-29): the absolute constraint above governs the native Engineering Command Assistant channel — deterministic parsing, no provider of any kind — and it is machine-enforced: `tests/knowledge/test_architecture.py` keeps every `ai_assistant*`, `ai_action*` and `ai_gateway*` module free of provider tokens, credentials and network clients. The same owner directed a separate, clearly-labelled remote-provider channel (unified provider router: `construction_pm/ai_providers/`, routes `/ai/provider/status` and `/ai/provider/chat`) built on those reused proposal/authorization/audit foundations. That channel is a distinct product surface, not a mode of the native assistant: the native route and UI remain provider-free and provider-invisible, the new surface declares its provider and model on every answer, and its configuration and invariants are recorded in [AI_ASSISTANT_PROVIDER_CONFIGURATION.md](AI_ASSISTANT_PROVIDER_CONFIGURATION.md). Where a provider credential is absent, the channel reports technical preparation («آماده‌سازی فنی»), never a live connection.
+
 ## Release Gate
 
 Every release candidate must pass two sequential product gates:
