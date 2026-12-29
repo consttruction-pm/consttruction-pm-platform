@@ -4648,7 +4648,7 @@ lf-needle-on-raw-read=0, bare-lf-split-on-raw-read=0, crlf-needle-on-read=0`, so
 and the answer did not. A walk that does find something still shows the seam, and that pair is
 taken on the tree this row lands: `--all` prints `audited 2259 files, 88 findings:
 lf-needle-on-raw-read=11, bare-lf-split-on-raw-read=12, crlf-needle-on-read=65`, and where the
-pre-repair blob prints the 88 same findings with `3 claims, 0 refusing` and exits 0, the repaired
+pre-repair blob prints the same 88 findings with `3 claims, 0 refusing` and exits 0, the repaired
 one prints `refusing: 88 instrument(s) can answer differently on a different host`, `3 claims, 88
 refusing` and exits 1. A fence whose whole subject was an instrument whose verdict moves with the
 host (HS-030) had shipped a verdict that moves with an argument.
