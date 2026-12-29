@@ -39,7 +39,10 @@ PUB-001d) moved 66 paths by +5,949/-88 lines, 25 of them documents, and 8 of the
 project_website_persistence.py) and 4 under `apps/web/src` (the project-website api and workspace pair) - carried in
 by 1b1c412aa, which voided 52372959365 and made 52386537841 the sixth and booked. main's next landing 057f49c20
 (#2896, KB-06) is the other kind: 12 paths by +339/-58 lines, 11 of them documents and one test file, and no path
-inside these six scopes, which is why the branch merged it in 52f89fa3f without owing the walk a seventh run.
+inside these six scopes, which is why the branch merged it in 52f89fa3f without owing the walk a seventh run. The
+two landings after it are that kind too - 0e048ea02 (#2898, line5 KB-06f) re-derives the carry provenance on main
+over 2 paths and 317b54142 (#2899) re-emits the key-matrix carry over 3, none of them inside these six scopes, and
+the branch took both in ad1c63b79, which moved 5 paths with 0 read-set paths and so still owes no seventh run.
 
 Prints, for each scope, the paths that differ between the two revs, and refuses on a nonzero count anywhere in
 the read set. Docs, tests, the help corpus and other lines' harnesses are outside it by precedent (ADM-004n,
@@ -52,14 +55,14 @@ Where to point it, because a REFUSE from this tool has two very different meanin
 main it must refuse: the branch's own product work sits inside the read set, so a main that has not taken the
 squash differs from the witnessed head in `src/construction_pm` and `apps/web/src` by design. The two readings
 that matter are `HEAD`, which asks whether anything merged into the branch moved the walked surface (for #2882 the
-ten merges of main move it three times: `321a08000` took `38e754924` and moved 8 paths, `8f1cd1fbd` took
+eleven merges of main move it three times: `321a08000` took `38e754924` and moved 8 paths, `8f1cd1fbd` took
 `ef4d11c9b` and moved 20, `bd80a0905` took `843c636be` and moved 1 - this register - `a0bd39c05` took `2a4ebced6`
-and moved 11 (ten documents and a test file), `466672a68` took `fe23e4fff` and moved 4, and `61c741b87` took
-`cdd1f4806` and moved 4, six of them with nothing inside the six scopes; `f5662d170` took `a6bc9a525` and moved 58
-paths with 21 inside the read set, `33f6c1806` took `f42ec8ede` and moved 11 paths with 1 inside it, and
-`1b1c412aa` took `e846835f1` and moved 66 paths with 8 inside it; and `52f89fa3f` took `057f49c20` and moved 12
-paths with none inside it), and the default `origin/main` after the squash, which asks whether the landed tree still
-carries what the browser booted.
+and moved 11 (ten documents and a test file), `466672a68` took `fe23e4fff` and moved 4, `61c741b87` took
+`cdd1f4806` and moved 4, `52f89fa3f` took `057f49c20` and moved 12, and `ad1c63b79` took `317b54142` and moved 5 -
+eight of them with nothing inside the six scopes; while `f5662d170` took `a6bc9a525` and moved 58 paths with 21
+inside the read set, `33f6c1806` took `f42ec8ede` and moved 11 paths with 1 inside it, and `1b1c412aa` took
+`e846835f1` and moved 66 paths with 8 inside it), and the default `origin/main` after the squash, which asks
+whether the landed tree still carries what the browser booted.
 """
 import subprocess
 import sys

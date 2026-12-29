@@ -4651,7 +4651,7 @@ row books is D-742 because main took both numbers ahead of it while this booking
 uncommitted: `ac69e2149` (#2888, HS-034) published `### D-740` for its own row at line 3686 of
 its copy of this register, and main's tip `fe23e4fff` (#2892, HS-035) published `### D-741` at
 line 3822 of its copy. D-740 had itself arrived from D-739 in a0084fff8, when 998a6efe1 (#2884,
-HS-033) took D-739, and `register-decision-numbers.mjs --check --base=057f49c20` is what turned
+HS-033) took D-739, and `register-decision-numbers.mjs --check --base=317b54142` is what turned
 each collision into a refusal before the row was filed rather than after it landed. Each escape
 cost the browser a run, because moving a number out of the way is a text edit inside paths the
 harness imports: `8ff510ead` moved 18 references over 11 tracked files to leave D-740 (15 lines
@@ -4670,7 +4670,7 @@ paths of its own by +5,949/-88 lines, of which 25 are documents and 8 fall insid
 this walk boots - 4 under `src/construction_pm` and 4 under `apps/web/src`, the project-website
 persistence and routes on one side and its client pair on the other - carried in by `1b1c412aa`.
 Run 52386537841 below is the sixth dispatch, booted on `1b1c412aa`. 6 references to this unit's
-number in its 2 evidence scripts moved with the renumbers. 12 main commits have landed since the
+number in its 2 evidence scripts moved with the renumbers. 14 main commits have landed since the
 walk was first booked on `8a541ad60` - `371ce8b8d` (#2885), which grew D-739's row and separated
 its heading; `38e754924` (#2886), which guards a key-matrix carry naming an unreadable commit;
 `ac69e2149` (#2888), which took D-740 for HS-034; `ef4d11c9b` (#2889), which re-booked three
@@ -4681,30 +4681,33 @@ twelve keyboard letter collisions from the dumps and repairs K026's basis in the
 `cdd1f4806` (#2893), which counts the drift tool's landed lines whole and books D-741's own
 landing; `a6bc9a525` (#2887), which ships the assistant's output contracts; `f42ec8ede` (#2895),
 which makes the activities tab read the schedule it is served; `e846835f1` (#2872), which lets
-line3's Display Properties dialog edit one scheme element at a time; and `057f49c20` (#2896),
-which adjudicates the keyboard matrix's 17 Enterprise absences and holds all 136 keyboard rows
-to their basis - and the branch carries them through 10 merges of main: `321a08000`,
-`8f1cd1fbd`, `bd80a0905`, `a0bd39c05`, `466672a68`, `61c741b87`, `f5662d170`, `33f6c1806`,
-`1b1c412aa`, `52f89fa3f`. Seven of those merges cost no run and three did, and the claim is per
-merge rather than in aggregate: against its own first parent, `321a08000` carried `38e754924`
-(#2886) and moved 8 paths by +339/-58 lines, 0 of them in the read set; `8f1cd1fbd` carried
-`ef4d11c9b` (#2889) and moved 20 paths by +2,068/-19 lines, 0 of them in the read set;
-`bd80a0905` carried `843c636be` (#2890) and moved 1 path by +38/-0 lines, 0 of them in the read
-set; `a0bd39c05` carried `2a4ebced6` (#2891) and moved 11 paths by +1,378/-97 lines, 0 of them
-in the read set; `466672a68` carried `fe23e4fff` (#2892) and moved 4 paths by +632/-2 lines, 0
-of them in the read set; `61c741b87` carried `cdd1f4806` (#2893) and moved 4 paths by +185/-10
-lines, 0 of them in the read set; `f5662d170` carried `a6bc9a525` (#2887) and moved 58 paths by
-+15,978/-393 lines, 21 of them in the read set and every one of those 21 under
-`src/construction_pm`; `33f6c1806` carried `f42ec8ede` (#2895) and moved 11 paths by +2,814/-99
-lines, 1 of them in the read set - the e2e module the preview page boots,
+line3's Display Properties dialog edit one scheme element at a time; `057f49c20` (#2896), which
+adjudicates the keyboard matrix's 17 Enterprise absences and holds all 136 keyboard rows to
+their basis; `0e048ea02` (#2898), which re-derives the carry provenance on main after #2896's
+squash, attribution only; and `317b54142` (#2899), which re-emits the key-matrix carry on landed
+main so its provenance names reachable commits - and the branch carries them through 11 merges
+of main: `321a08000`, `8f1cd1fbd`, `bd80a0905`, `a0bd39c05`, `466672a68`, `61c741b87`,
+`f5662d170`, `33f6c1806`, `1b1c412aa`, `52f89fa3f`, `ad1c63b79`. Eight of those merges cost no
+run and three did, and the claim is per merge rather than in aggregate: against its own first
+parent, `321a08000` carried `38e754924` (#2886) and moved 8 paths by +339/-58 lines, 0 of them
+in the read set; `8f1cd1fbd` carried `ef4d11c9b` (#2889) and moved 20 paths by +2,068/-19 lines,
+0 of them in the read set; `bd80a0905` carried `843c636be` (#2890) and moved 1 path by +38/-0
+lines, 0 of them in the read set; `a0bd39c05` carried `2a4ebced6` (#2891) and moved 11 paths by
++1,378/-97 lines, 0 of them in the read set; `466672a68` carried `fe23e4fff` (#2892) and moved 4
+paths by +632/-2 lines, 0 of them in the read set; `61c741b87` carried `cdd1f4806` (#2893) and
+moved 4 paths by +185/-10 lines, 0 of them in the read set; `f5662d170` carried `a6bc9a525`
+(#2887) and moved 58 paths by +15,978/-393 lines, 21 of them in the read set and every one of
+those 21 under `src/construction_pm`; `33f6c1806` carried `f42ec8ede` (#2895) and moved 11 paths
+by +2,814/-99 lines, 1 of them in the read set - the e2e module the preview page boots,
 `apps/web/e2e/preview-e2e.mjs`; `1b1c412aa` carried `e846835f1` (#2872) and moved 66 paths by
 +5,949/-88 lines, 8 of them in the read set - 4 under `src/construction_pm`
 (deployment/migrations.py, http/project_website_routes.py, project_website.py,
 project_website_persistence.py) and 4 under `apps/web/src` (project-website-api.test.ts,
-project-website-api.ts, workspace-project-website.test.ts, workspace-project-website.ts); and
+project-website-api.ts, workspace-project-website.test.ts, workspace-project-website.ts);
 `52f89fa3f` carried `057f49c20` (#2896) and moved 12 paths by +2,572/-328 lines, 0 of them in
-the read set. So the read set moved five times on this branch: twice by this unit's own
-numbering, which is text this unit wrote and can point at line by line, and three times by
+the read set; and `ad1c63b79` carried `317b54142` (#2899) and moved 5 paths by +578/-36 lines, 0
+of them in the read set. So the read set moved five times on this branch: twice by this unit's
+own numbering, which is text this unit wrote and can point at line by line, and three times by
 main's own work, which is text this unit never touched. Main's newest landing that cost this
 walk a run, `e846835f1` (#2872), is not a docs landing either - 25 of its 66 paths are documents
 and the other 41 are not - which is why this row stands on a sixth dispatch instead of the third
