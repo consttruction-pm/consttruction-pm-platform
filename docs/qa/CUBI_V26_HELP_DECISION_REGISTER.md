@@ -2640,7 +2640,7 @@ that PATCH and DELETE remain gate-level facts proven in pytest, so the closing c
 false on this head; the sentinel pair this row cites at `:23-24` stands at `:24-25` and the
 tenancy refusals at `:48-63` stand at `:49-64`; and the instrument this row booked as six
 scenarios now walks nine, with its fifth screenshot named `05-absent-controls-and-two-404-verbs`
-(run 52276185402 on 17a20f064, suite register row 142 at VERIFIED 9+0-9). What the row does not
+(run 52386537841 on 1b1c412aa, suite register row 142 at VERIFIED 9+0-9). What the row does not
 need corrected is its own finding: a code labelled Global was filed with one project, and
 ADM-004q's walk re-witnesses the tenancy half of it unchanged - scenario 04 still lists the same
 row from the tenant's other project with 0 writes sent from there.
