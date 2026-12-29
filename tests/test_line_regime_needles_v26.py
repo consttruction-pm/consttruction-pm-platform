@@ -38,7 +38,8 @@ HS-036 closed two seams this fence carried. A flagless walk printed its finding 
 line invites answered green on a hazard it had just named; it refuses now, with `--report-only` as the explicit
 opt-out and `--check` accepted and meaningless. And an `--except` entry whose file the walk covered but produced no
 finding was a carve-out that outlived its defect, visible only to the leg below - the tool states it now and refuses
-on it. That leg also stopped quoting `1 findings, 1 suppressed` as a literal and derives both numbers from the list.
+on it. That leg stopped trusting a printed count too: with a list it re-audits every named file, and with the list
+gone - which is what PUB-001f left - it scores the tree unqualified.
 
 """
 
