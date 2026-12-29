@@ -1,7 +1,7 @@
 """Do the line cites ADM-004q's booking rests on still land where the booking says they land?
 
 Six ledger surfaces carry this unit's legs: the nine Help-topic verdict rows it rewrote, the ADM-004q row it
-prepended to `v26-window-traceability-and-acceptance-matrix.md` section 2.1, the D-742 entry of
+prepended to `v26-window-traceability-and-acceptance-matrix.md` section 2.1, the D-745 entry of
 `CUBI_V26_HELP_DECISION_REGISTER.md`, and two older surfaces it corrected rather than rewrote - ADM-004p's row
 and D-731's row, including the carried-forward paragraph this unit appended there.
 
@@ -131,7 +131,7 @@ def surfaces(base_md, base_reg, base_ver):
          row(base_md, "| 2026-12-26 | ADM-004p (").split("|")[3], BASE_CARRIED),
         ("ADM-004p matrix row cell 4", row(md, "| 2026-12-26 | ADM-004p (").split("|")[4],
          row(base_md, "| 2026-12-26 | ADM-004p (").split("|")[4], BASE_CARRIED),
-        ("D-742 entry", entry(reg, "### D-742 "), None, "HEAD"),
+        ("D-745 entry", entry(reg, "### D-745 "), None, "HEAD"),
         ("D-731 entry as booked", d731[:d731.index(lead)],
          entry(base_reg.split("\n"), "### D-731 "), BASE_CARRIED),
         ("D-731 carried-forward paragraph", d731[d731.index(lead):], None, "HEAD"),

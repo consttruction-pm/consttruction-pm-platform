@@ -11104,7 +11104,7 @@ class ProjectLifecycleHttpRoutes:
                 except (TypeError, ValueError): return self._error(400, "P6_CODE_REQUEST_INVALID", "error.request.invalid")
                 return self._json(200, result)
             if method == "PUT" and path.startswith("/api/projects/") and "/p6/codes/" in path:
-                # D-742: Help G57535-02 p.147 gives three procedures to one stored row - "Edit
+                # D-745: Help G57535-02 p.147 gives three procedures to one stored row - "Edit
                 # global activity codes" (engineering-v26 pages.txt:8102-8113), "Edit global
                 # activity code values" (:8117-8128) and "Edit color of global activity code
                 # value" (:8132-8159) - and the row had no verb for any of them: ADM-004p's walk
