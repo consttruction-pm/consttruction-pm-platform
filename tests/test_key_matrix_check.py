@@ -480,7 +480,14 @@ def test_the_register_hand_paragraphs_are_tracked() -> None:
 
 
 def test_the_provenance_tool_verifies_the_committed_carry_file() -> None:
-    """--verify asks git whether each named commit exists, touched the register, and carries its own date."""
+    """--verify asks git whether each named commit exists, touched the register, introduced the cell, and dated itself.
+
+    KB-07 made the third of those per cell. Row-level blame used to credit every cell on a TSV line to whichever
+    commit last rewrote any of them, which is why a re-emit followed each of the five register landings from #2775
+    on: a squash rewrites the branch commit, and thirty-odd untouched cells end up naming it. So this leg also reads
+    the file it is attesting, and requires the tool to have looked at every commit the cells actually name - a
+    verification that quietly skipped a commit would under-report here even while it printed VERIFIED.
+    """
 
     _require_node()
     shallow = subprocess.run(["git", "rev-parse", "--is-shallow-repository"], capture_output=True, text=True,
@@ -494,17 +501,34 @@ def test_the_provenance_tool_verifies_the_committed_carry_file() -> None:
     assert "carried cells across" in result.stdout, result.stdout[-700:]
     # The sentence that made the leg worth running: a build that says VERIFIED without naming what it proved.
     assert "PROVENANCE REACHABLE" in result.stdout, result.stdout[-700:]
+    cells = [l.split("\t") for l in io.open(REPO / CARRY_REL, encoding="utf-8").read().splitlines()
+             if l.startswith("ENG-KEY-")]
+    commits = {f[3].strip() for f in cells if len(f) > 3 and f[3].strip()}
+    m = re.search(r"PROVENANCE REACHABLE (\d+) named commits", result.stdout)
+    assert m and int(m.group(1)) == len(commits), (
+        "the tool audited %s commits but the carry file names %d: %s"
+        % (m and m.group(1), len(commits), sorted(commits)))
+    assert "PROVENANCE_NOT_INTRODUCED" not in result.stdout + result.stderr, "the committed carry is not its own proof"
+    assert len(commits) > 1, "every cell naming the same commit means attribution collapsed back onto the row line"
 
 
 def test_the_provenance_tool_refuses_a_carry_named_to_a_commit_this_head_cannot_reach() -> None:
-    """KB-04b's two new refusals are planted against, in this checkout, on the real carry file.
+    """KB-04b's reachability refusals and KB-07's introducer refusal, planted against on the real carry file.
 
     Why the class needed a gate at all: #2878 squash-landed KB-04 as ``a405608dd``, which rewrote the branch commit
     ``31c3a145e`` that 36 carried cells had been emitted against. Those cells were published on main naming a commit
     no reader could open, and every CI leg stayed green doing it - the repro leg ran no ``--verify`` at all, and the
     leg that does skip on a shallow clone. The tool now refuses that shape by name, and ``KEY_PROV_CONTROL=1``
-    builds the shape twice (an unreachable object, an absent one) plus a reachable control that must stay silent, so
+    builds the shape twice (an unreachable object, an absent one) plus a control that must stay silent, so
     a later edit that deletes the audit cannot turn this file into a passing test.
+
+    KB-07 added the third plant because reachability was not the whole lie. Attribution used to be computed per row
+    line, so repairing one cell of ENG-KEY-K037 re-credited that row's five untouched cells to the branch head, and a
+    file built that way passed every check above. ``not_the_introducer`` plants exactly that shape - a commit whose
+    parent already carries the cell's text - using this repository's own history rather than an invented commit, and
+    the refusal has to name the parent clause, which is the clause the old emit violated. The silent control is the
+    tracked file's own attribution: after this unit that value is the introducer, and before it the same plant would
+    be refused.
 
     The plants are written outside the checkout and passed in through ``KEY_PROV_OVERRIDES``, which is what keeps a
     falsification run from dirtying the tree the register is attested on.
@@ -527,7 +551,8 @@ def test_the_provenance_tool_refuses_a_carry_named_to_a_commit_this_head_cannot_
     # Names, not counts: a plant that got renamed while the count stayed at three would still pass a count-only pin.
     assert "CONTROL unreachable_commit caught=true" in out, out[-1200:]
     assert "CONTROL absent_commit caught=true" in out, out[-1200:]
-    assert "CONTROL reachable_commit_not_accused caught=true" in out, out[-1200:]
+    assert "CONTROL not_the_introducer caught=true PROVENANCE_NOT_INTRODUCED parent-carries" in out, out[-1200:]
+    assert "CONTROL tracked_introducer_not_accused caught=true" in out, out[-1200:]
 
 
 EVIDENCE_PATH = re.compile(r"docs/workspace/evidence/[A-Za-z0-9._/\-]+")
@@ -1387,6 +1412,11 @@ def test_the_head_claims_table_matches_the_committed_register() -> None:
     refuses two things at once: a table that has drifted from that derivation, and any cite whose commit cannot be
     reached from main, from a ref, or from a booked run that the same cell names. The class is the one that has
     cost this line four landings (``#2775`` right here), so the register's own prose is now measured, not assumed.
+
+    The leg deliberately does not set ``KEY_HEAD_REPO``. That omission is half the test: every path the tool reads is
+    joined onto that root, so a default that resolves three levels above ``docs/qa/tools/v26-help-parity-audit``
+    looks for the register under ``<repo>/docs`` and dies on ENOENT - which is what the first version of the
+    instrument did, green in a control run that always passed the knob and broken in exactly this leg.
     """
 
     _require_node()
@@ -1433,4 +1463,6 @@ def test_the_head_guard_refuses_a_cite_the_reader_cannot_open() -> None:
     for tag in ("blob-as-head", "absent-as-head", "witness-unlocatable", "authority-off-main", "lifeline-unstated",
                 "tie-disagrees", "harness-moved", "main-authority", "branch-witness", "booked-head-plain",
                 "lifeline-stated", "fingerprint-mention"):
-        assert "CONTROL %s caught=true" % tag in out, "no verdict line for the %s plant" % tag
+        line = re.search(r"^CONTROL %s want=(\S+) caught=(\w+)" % re.escape(tag), out, re.M)
+        assert line, "no verdict line for the %s plant" % tag
+        assert line.group(2) == "true", "the %s plant escaped the guard: %s" % (tag, line.group(0))

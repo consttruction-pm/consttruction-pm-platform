@@ -67,7 +67,11 @@ import { fileURLToPath } from "node:url";
 import { execFileSync, spawnSync } from "node:child_process";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const REPO = process.env.KEY_HEAD_REPO ? resolve(process.env.KEY_HEAD_REPO) : resolve(HERE, "../../..");
+// HERE is docs/qa/tools/v26-help-parity-audit, four levels below the repository root. Getting this wrong is not
+// loud: every path below is joined onto REPO, so a three-level default resolves the register and the run map under
+// <repo>/docs and the tool reports ENOENT instead of a verdict. KEY_HEAD_REPO exists for the temporary-matrix
+// control plants, which point it at the real checkout.
+const REPO = process.env.KEY_HEAD_REPO ? resolve(process.env.KEY_HEAD_REPO) : resolve(HERE, "..", "..", "..", "..");
 const TOOL = "docs/qa/tools/v26-help-parity-audit/key-head-claims.mjs";
 const MATRIX = "docs/qa/CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.tsv";
 const RUNMAP = "docs/qa/tools/v26-help-parity-audit/register-run-claims.json";
@@ -501,7 +505,9 @@ function control() {
     if (hit) caught += 1;
     say(`CONTROL ${p.tag} want=${p.want || "no-refusal"} caught=${hit} findings=${mine.length} ${(mine[0] ?? (out ? "no line for this plant" : "child printed nothing")).slice(0, 118)}`);
   }
-  say("CONTROL child rc=" + res.status + " lines=" + lines.length);
+  // Not "CONTROL …": the pytest leg asserts that every line in that namespace names a plant and reports it caught,
+  // and a child-exit diagnostic wearing the same prefix makes an honest guard look like it let something through.
+  say("HEADCHECK CONTROL child rc=" + res.status + " lines=" + lines.length);
   rmSync(tmp, { recursive: true, force: true });
   const wanted = plants.filter((x) => x.want).length;
   say(caught === plants.length

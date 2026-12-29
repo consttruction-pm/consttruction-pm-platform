@@ -60,8 +60,8 @@ node build-key-matrix.mjs                      # writes the keyboard matrix + th
 node build-key-matrix.mjs --check              # compares those against a clean regeneration, writes nothing
 KEY_MATRIX_OUT_DIR=$TMP node build-key-matrix.mjs        # same bytes, redirected outside the checkout
 KEY_MATRIX_NO_OVERRIDES=1 node build-key-matrix.mjs      # raw evidence output, nothing carried
-node key-matrix-drift-provenance.mjs --emit    # rebuild the carry file from HEAD's blame vs a raw regen
-node key-matrix-drift-provenance.mjs --verify  # prove each carried cell names a real register commit
+node key-matrix-drift-provenance.mjs --emit    # rebuild the carry file from each cell's introducing commit vs a raw regen
+node key-matrix-drift-provenance.mjs --verify  # prove each carried cell names the commit that wrote its text
 STAGE_DIR=stage33 node build-key-matrix.mjs    # the pre-CB-65b pin, still honoured for a deliberate re-audit
 
 # KB-05: the twelve BLOCKED_LETTER_COLLISION rows, adjudicated from the dumps they cite
@@ -364,6 +364,21 @@ artifact.
   minutes. Batching to one `cat-file --batch-check` over the published tokens, one `rev-list HEAD`, and one
   `rev-list --parents --not HEAD` over the booked heads (the `--not HEAD` alone was 40 s of output nobody reads)
   brings `--check` to 13 s and all twelve plants in a single child to 41 s.
+* The rule then caught the instrument that publishes it. Re-deriving `key-matrix-overrides.tsv` after the K037
+  repair moved five cells' `source_commit` from `057f49c20` to `0fe667a9f` - cells whose text KB-07 never touched -
+  and `--verify` called the result correct. The cause was in the tool since CB-65b: attribution ran per *row line*
+  (`body === cells.join(TAB)` over `git log -- MATRIX` patches), so a commit that rewrote one cell of a row was
+  credited with all fifteen columns of it. That is the mechanical reason a re-emit followed every register landing
+  from #2775 on (CB-66d, KB-04b, CB-69g, KB-06f): the squash destroys the branch commit, and untouched cells die with
+  it. So `source_commit` now means what its name claims - the commit that introduced *this* cell's text, found as the
+  oldest writer of the newest run that still carries it - while the carry/refresh decision keeps the row-level answer
+  it legitimately needs. `--verify` gained `PROVENANCE_NOT_INTRODUCED` for the two ways the claim can be false (the
+  named commit's register does not hold the text; its parent already did), and `KEY_PROV_CONTROL=1` plants the second
+  shape from this repository's own history rather than an invented commit: 4 plants, 3 refusals fire, the tracked
+  attribution stays silent. Measured on this branch: 43 cells across 9 introducing commits instead of 3 blame
+  commits, `text` and `prior_hash` byte-identical on every line, 0 pairs added or removed, 36 attributions moved
+  backwards to the commit that wrote them, and no cell naming `0fe667a9f` - which is what makes this the last landing
+  of its class rather than the fifth, because there is no branch commit left for the squash to destroy.
 
 ## Known instrument limits (recorded, not hidden)
 
