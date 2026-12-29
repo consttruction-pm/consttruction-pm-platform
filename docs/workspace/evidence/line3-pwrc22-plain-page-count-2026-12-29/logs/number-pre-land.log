@@ -1,0 +1,31 @@
+=== P18a live fetch first, so "main" means the remote main and not a remembered one
+    git fetch --prune origin -> rc=0 | no output
+    origin/main 94b776b569 | this head 8e00f04e20 | this branch 1 commit(s) above main
+    main tip: 94b776b56 2026-12-29T13:04Z feat(ai): unified provider router channel + activation validation (63841/63842) (#2900)
+
+=== P18b main's register, read from the live remote ref
+    headings on origin/main: 73 | distinct: 73 | max: D-744
+    duplicated on main itself: none
+    the top of the range: D-735, D-736, D-737, D-738, D-739, D-740, D-741, D-743, D-744
+    is D-745 among main's headings: False
+
+=== P18c this branch's register, and what it adds over main
+    headings on this head: 74 | distinct: 74 | added over main: D-745
+    exactly one new heading, and it is the offered one: True
+
+=== P18d branches that moved recently, read for the same range
+    origin refs this clone can see: 2100 | moved within 21 days: 298 | older, not read: 1801
+    headings at or above D-740 that a recent branch holds and main does not: 1
+      D-742   x2  origin/enterprise/adm-004q-code-edit-and-colour, origin/line4/row106-fence-refuses-by-default-2026-12-28
+
+=== P18e open pull heads GitHub lists right now (a branch without a PR is in P18d; a PR head is here too)
+    open PRs against main: 137
+    heads read: 7 (0 of them pulled from refs/pull/<n>/head into FETCH_HEAD, no ref written)
+    open PRs older than 7 days whose head this clone still cannot read: 130
+      D-742   x2  #2897 line4/row106-fence-refuses-by-default-2026-12-28; #2882 enterprise/adm-004q-code-edit-and-colour
+
+=== P18f the verdict the rule asks for
+    offered heading D-745 | on live main: False | claimed by a branch or open PR not in main: no
+    first free number from 745 upward, counting main and every claim read above: D-745
+    KEEP THE NUMBER, land as seated: True
+    If that is False this unit must be re-seated onto D-745 and the gates re-taken there before landing.

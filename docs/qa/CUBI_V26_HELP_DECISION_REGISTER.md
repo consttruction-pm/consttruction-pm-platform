@@ -5001,12 +5001,12 @@ declares. Row 86 keeps its own citation until the green ten-scenario witness run
 which is PWRC-23 and is the two-step sequence D-734 set. Nor does it claim the growth comparisons
 (`pages > plainPages`) have run in CI: the equality is what the red proved, and the strict inequality is what the
 product's `len(files)` construction says must hold. It leaves the §2 PUB-001 row of the traceability matrix
-untouched, and PUB-001b's owed browser leg (task #26) owed. No product code, no `src/`, no workflow, no §2.1 cell
+untouched, and PUB-001b's owed browser leg (task #26) owed. Nor does this unit re-emit `key-head-claims.tsv`: that table derives from the keyboard parity matrix, which is not a path this row moves, and its derivation reads the ref inventory of whatever clone runs it, so re-emitting here would publish this laptop's fetch state rather than a fact about main (`logs/kb07-readings.log`). No product code, no `src/`, no workflow, no §2.1 cell
 moved.
 
 **Rule 4.** Booked once, here. D-745 was taken above every number in flight: landed main carries 73 headings and
 a max of D-744, and the survey in `logs/seam-survey.log` prints #2897 (max 743), #2894 (no register change among
-its 51 paths) and #2882 (max 744) before this row was written.
+its 51 paths) and #2882 (max 744) before this row was written. The survey was then re-run live after main moved to `e0a8bde6b4` (KB-07, #2902), across every ref this clone can see - 2,099 remote branches and 2,576 pull heads, 4 of which book a heading main does not carry and all 4 of those are D-742 - and none of them books D-745, so the number stands (`logs/number-recheck.log`). A duplicated heading is what `register-decision-numbers.mjs --check` refuses, and the #2897/#2882 pair is that refusal waiting to happen; this row neither renumbers them nor joins them.
 
 ---
 
