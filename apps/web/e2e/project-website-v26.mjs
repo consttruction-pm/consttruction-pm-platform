@@ -512,6 +512,7 @@ async function main() {
   let schemeId = null;
   let elementSchemeId = null;
   let elementSchemeRevision = null;
+  let plainPages = 0;
   try {
     await page.cdp.send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
     await sleep(300);
@@ -652,6 +653,12 @@ async function main() {
       assert(site.openHref && site.openHref.includes(`/p6/project-websites/`) && site.openHref.endsWith(`/files/index.html`),
         `Open link is ${JSON.stringify(site.openHref)}`);
       siteId = site.id;
+      // PWRC-22: the plain file set is measured here so scenarios 06 and 07 can compare a graphics-
+      // free republish against a number this run produced. The literals they used before ("> 8",
+      // "=== 8") were never a measurement. Run 51871587624 had printed 21 plain pages on e1c1cac1e
+      // hours before b68d3eb0d wrote them, and every dispatch that carried them stopped at
+      // scenario 01 on the legend read PWRC-21 repaired, so CI never reached the comparison.
+      plainPages = pages;
       siteHref = site.openHref;
       const file = await fetchResource(page, siteHref);
       assert(file.status === 200, `published index.html answered ${file.status}`);
@@ -756,7 +763,8 @@ async function main() {
       const row = notice.sites.find((entry) => entry.cells[0] === GRAPHICS_SITE_NAME);
       assert(row, `the graphics site is not listed: ${JSON.stringify(notice.sites)}`);
       const pages = Number(row.cells[5]);
-      assert(Number.isFinite(pages) && pages > 8, `a graphics site published ${row.cells[5]} pages, the plain count`);
+      assert(plainPages > 0, "scenario 02 never measured the plain page set");
+      assert(Number.isFinite(pages) && pages > plainPages, `a graphics site published ${row.cells[5]} pages, not more than the plain set of ${plainPages}`);
       assert(row.openHref, "the graphics site has no Open link");
 
       const group = await fetchResource(page, row.openHref.replace("index.html", "graphics/index.html"));
@@ -788,7 +796,7 @@ async function main() {
       await clickAction(page, '[data-pw-action="save-edit"]');
       const saved = await waitForNotice(page, (state) => state.noticeState === "ok" && state.notice.startsWith("Saved"), "graphics-off republish notice");
       const savedRow = saved.sites.find((entry) => entry.id === row.id);
-      assert(savedRow && Number(savedRow.cells[5]) === 8, `the graphics-free republish served ${savedRow?.cells[5]} pages`);
+      assert(savedRow && Number(savedRow.cells[5]) === plainPages, `the graphics-free republish served ${savedRow?.cells[5]} pages, not the plain set of ${plainPages} this run measured`);
       const gone = await fetchResource(page, row.openHref.replace("index.html", "graphics/index.html"));
       assert(gone.status === 404, `the removed graphics index still answers ${gone.status}`);
       await capture(page, "06-graphics-tab");
@@ -855,7 +863,8 @@ async function main() {
       const row = notice.sites.find((entry) => entry.cells[0] === REPORTS_SITE_NAME);
       assert(row, `the reports site is not listed: ${JSON.stringify(notice.sites)}`);
       const pages = Number(row.cells[5]);
-      assert(pages > 8, `a reports site published ${row.cells[5]} pages, the plain count`);
+      assert(plainPages > 0, "scenario 02 never measured the plain page set");
+      assert(pages > plainPages, `a reports site published ${row.cells[5]} pages, not more than the plain set of ${plainPages}`);
       assert(row.openHref, "the reports site has no Open link");
 
       const group = await fetchResource(page, row.openHref.replace("index.html", "reports/index.html"));
@@ -889,7 +898,7 @@ async function main() {
       await clickAction(page, '[data-pw-action="save-edit"]');
       const saved = await waitForNotice(page, (state) => state.noticeState === "ok" && state.notice.startsWith("Saved"), "reports-off republish notice");
       const savedRow = saved.sites.find((entry) => entry.id === row.id);
-      assert(savedRow && Number(savedRow.cells[5]) === 8, `the reports-free republish served ${savedRow?.cells[5]} pages`);
+      assert(savedRow && Number(savedRow.cells[5]) === plainPages, `the reports-free republish served ${savedRow?.cells[5]} pages, not the plain set of ${plainPages} this run measured`);
       const gone = await fetchResource(page, row.openHref.replace("index.html", "reports/index.html"));
       assert(gone.status === 404, `the removed reports index still answers ${gone.status}`);
       await capture(page, "07-reports-tab");

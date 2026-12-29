@@ -1,0 +1,25 @@
+PWRC-22 block P0 - the register-number claim survey, read-only.
+
+Which open PRs carry a register row, and which numbers they claim, so the number this unit takes
+is above all of them. Each PR head is fetched to a local ref (refs/local/seam-prN) and asked for
+`### D-<n>` headings on its own blob and on its diff against its merge-base with landed main.
+
+=== P0 the register-number claim survey
+    landed main 19a0d31c39 | its max row: 744
+    main row headings: 73, distinct 73
+
+    open PRs fetched: 145 (2 pages) | at or above #2870: 4
+#2900  feat(ai): unified provider router as a separ   head ca0a87fefb fetch=0
+     register on head: True (70 headings, max 741) | added above its base f42ec8ede1: none
+     paths this PR moves: 27, register among them: False
+#2897  HS-036: the fence refuses host-dependent nee   head f534a63b22 fetch=0
+     register on head: True (73 headings, max 743) | added above its base 317b541420: [742]
+     paths this PR moves: 4, register among them: True
+#2894  Nine phrase-only register rows re-source on    head 71cf79f794 fetch=0
+     register on head: True (73 headings, max 744) | added above its base 19a0d31c39: none
+     paths this PR moves: 51, register among them: False
+#2882  ADM-004q: the edit verb and the colour colum   head 5f3d1cfa96 fetch=0
+     register on head: True (74 headings, max 744) | added above its base 19a0d31c39: [742]
+     paths this PR moves: 33, register among them: True
+
+    rows #2901 (PUB-001f) booked: D-744, landed in 19a0d31c39

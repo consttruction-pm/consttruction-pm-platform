@@ -1,0 +1,14 @@
+=== P5 the register as it stands
+    424766 bytes | 4942 CRLF | 0 bare LF | sha256 1883862a55
+    line regime: CRLF
+    anchor occurrences: 1
+
+=== P5b after
+    431817 bytes | 5021 CRLF | 0 bare LF | sha256 883a6ae9c4
+    heading at line 4932 | headings now: 74
+    blank line above the heading: ''
+    the row runs lines 4932..5009, then 'its 51 paths) and #2882 (max 744) before this row was written.', then the divider at 5010, then ''
+    last three lines of the row:
+      **Rule 4.** Booked once, here. D-745 was taken above every number in flight: landed main carries 73 headings and
+      a max of D-744, and the survey in `logs/seam-survey.log` prints #2897 (max 743), #2894 (no register change among
+      its 51 paths) and #2882 (max 744) before this row was written.
