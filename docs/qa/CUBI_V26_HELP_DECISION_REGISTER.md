@@ -4649,17 +4649,23 @@ by lf-needle-audit.exceptions`, `listed exceptions sheltering nothing: none`, ex
 pre-repair tool on the same tree gave exit 0, 3 lines, no sheltering sentence at all (`3 claims, 0
 refusing`) and its two shared lines matched the repaired run's line for line - so what changed is
 who has to ask for silence, not the answer on the tree this row books. Nothing in the tree drives
-this tool, so no in-repo caller had an answer to lose: `git grep -l lf-needle-audit` names 7 files
+this tool, so no in-repo caller had an answer to lose: `git grep -l lf-needle-audit` names 9 files
 here - the register row, the README row, the tool, its test file, and
-`v26-window-traceability-and-acceptance-matrix.md`, `logs/gates-rebase8.log`,
-`line3-pub001d-scheme-elements-2026-12-27/witness.md`, which record what the fence printed rather
-than run it - and no workflow spells it; `ci.yml:50` runs `python -m pytest -q`, which is how the
-legs get to CI. That other line's committed gate log is a second, independent measurement of the
-same seam: `S audit rc=0` on `audited 1046 files, 1 findings` for the run it labelled a report,
-`audit[--check bare] rc=1` on the same tree for the run that passed the flag, `audit[--check
---except] rc=0` where the hazard is listed. Only a no-flag run of the pre-repair blob prints a
-finding and exits 0, which is the shape that log records; the repair keeps the listed walk's exit
-and moves the unlisted one's, which is the whole point.
+`v26-window-traceability-and-acceptance-matrix.md`, `logs/gates-key-carry.log`,
+`line3-key-carry-01-carry-reemit-2026-12-29/witness.md`, `logs/gates-rebase8.log`,
+`line3-pub001d-scheme-elements-2026-12-27/witness.md` - and of those 9 only `lf-needle-audit` and
+`test_line_regime_needles_v26` are code, so every other name is a row of prose or a committed log
+line quoting what the fence printed; no workflow spells it either, and `ci.yml:50` runs `python -m
+pytest -q`, which is how the legs get to CI. That other line's committed gate log is a second,
+independent measurement of the same seam: `S audit rc=0` on `audited 1046 files, 1 findings` for
+the run it labelled a report, `audit[--check bare] rc=1` on the same tree for the run that passed
+the flag, `audit[--check --except] rc=0` where the hazard is listed. A third record arrived with
+the fourth merge: the log `#2899` landed spells the fence only the checked way over a clean tree -
+6 identical records of `audited 1056 files, 0 findings: lf-needle-on-raw-read=0,
+bare-lf-split-on-raw-read=0, crlf-needle-on-read=0`, exit 0 - which is the shape this row leaves at
+the same exit. Only a no-flag run of the pre-repair blob prints a finding and exits 0, which is the
+shape that log records; the repair keeps the listed walk's exit and moves the unlisted one's, which
+is the whole point.
 
 **The second seam, one layer out.** `--except=LIST` suppressed whatever it named and never asked
 whether the name still sheltered anything. A carve-out that outlived the defect it was written for
@@ -4685,7 +4691,7 @@ the suppressed one, which is the same sentence as nothing surviving.
 `test_a_listed_exception_that_shelters_nothing_refuses_the_walk`,
 `test_an_exception_outside_the_walked_set_is_not_read_as_stale`,
 `test_the_two_refusal_reasons_are_counted_separately` went in and the tree-scoring leg was
-rewritten. The file passes whole against the repaired fence (`18 passed in 93.48s (0:01:33)`); the
+rewritten. The file passes whole against the repaired fence (`18 passed in 156.66s (0:02:36)`); the
 same file laid over a tree checked out at `cdd1f4806d`, where `run_tool` therefore reaches the
 pre-repair blob, reads `7 failed, 11 deselected in 472.71s (0:07:52)`, and the legs that fail are
 `test_a_flagless_walk_refuses_on_a_finding`,
@@ -4699,18 +4705,32 @@ rewrote, which is the measurement behind the claim that a seam was closed here r
 tidied. That contrast is a logged local run, not a CI leg: the test jobs check out with the default
 depth of 1 (`ci.yml:36` spells no `fetch-depth:`), so a leg that `git show`ed the pre-repair blob
 would go red on a runner and pass only here, and that is booked to the row that gives those jobs
-history (101f). `4 files changed, 259 insertions(+), 17 deletions(-)` overall: fence +45/-10, test
-file +97/-5, README +2/-2, register +115/-0. On the booked tree: register 72 row headings, 72
-distinct, max D-742, 0 duplicated, 0 malformed, 135 lead-in paragraphs, 0 glued, 71/72 headings
+history (101f). `4 files changed, 279 insertions(+), 17 deletions(-)` overall: fence +45/-10, test
+file +97/-5, README +2/-2, register +135/-0. On the booked tree: register 73 row headings, 73
+distinct, max D-743, 0 duplicated, 0 malformed, 147 lead-in paragraphs, 0 glued, 72/73 headings
 separated, 1 flush (1 sheltered, 0 stale); the fence in CI's own spelling reads `audited 1056
 files, 0 findings: lf-needle-on-raw-read=0, bare-lf-split-on-raw-read=0, crlf-needle-on-read=0`; `3
 claims, 0 refusing`; its control plants still bite (`control 3 plants, 0 not biting`). Main moved
-twice while this row was being written (`#2872` landed D-735 into the register, `#2896` landed 104
-new lines in this tool's own README and four new instruments - two `.mjs`, two `.tsv`) and the
-branch takes both merges, so the walk was repeated over the base it lands on: main at `057f49c208`
-reads `audited 1056 files, 0 findings: lf-needle-on-raw-read=0, bare-lf-split-on-raw-read=0,
-crlf-needle-on-read=0` under the repaired fence, `3 claims, 0 refusing` - it walks 1056 files
-against this head's 1056, and refuses nothing beyond the one finding this row leaves listed.
+four times while this row was being written: `#2872` landed D-735 and moved the register this row
+books into (+612/-105), `#2896` added +104/-0 to this tool's own README and 4 new instruments - two
+`.mjs`, two `.tsv` - `#2898` rewrote 35 rows of `key-matrix-overrides.tsv` (+35/-35) and 4 lines of
+that README (+4/-1), whose first changed line is 326 of that file against the 37 this row edits -
+289 lines apart, so the two hunks cannot have touched each other - and `#2899` added only lines
+(+159/-0) across 3 files: another line's row `### D-743` in this register, which this row books
+above and leaves byte for byte as main wrote it (158 lines), plus `logs/gates-key-carry.log`,
+`line3-key-carry-01-carry-reemit-2026-12-29/witness.md`. Two of the four could have moved something
+this row books and two could not: `#2872` grew the walked set by 10 files under `tests/`, which is
+why this head walks 1056 where the cut `cdd1f4806d` walked 1046, and `#2896` appended +472/-0 to
+`tests/test_key_matrix_check.py` - new text under a name inside the walked set. `#2898` and `#2899`
+brought no `.py` at all, because the collector keeps only names ending `.py`
+(`lf-needle-audit.py:345`), so their two `.mjs`, two `.tsv` instruments and `.log`, `.md` files
+cannot change how many files the fence opens. The branch takes all four, so the walk was repeated
+over the tree they leave instead of assumed: main at `317b541420` reads `audited 1056 files, 0
+findings: lf-needle-on-raw-read=0, bare-lf-split-on-raw-read=0, crlf-needle-on-read=0` under the
+repaired fence, `3 claims, 0 refusing`, and `--all` over this head still reads `audited 2240 files,
+89 findings: lf-needle-on-raw-read=11, bare-lf-split-on-raw-read=13, crlf-needle-on-read=65` - the
+2240 `.py` files the repository holds - refusing nothing beyond the one finding this row leaves
+listed.
 
 **What this row leaves.** Three things, all measured rather than assumed. First, `--except` naming
 a path that cannot be read still degrades to no carve-outs at all: on a clean plant the unreadable
