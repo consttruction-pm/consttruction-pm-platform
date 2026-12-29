@@ -115,7 +115,7 @@ def outcome(tool_calls=(), text="", model_id="MiniMax-M4"):
 
 
 def build(script=(), *, session="session-admin", extra_adapters=None, no_service=False,
-          no_adapters=False, env_keys=None, default_provider=None):
+          no_adapters=False, env_keys=None, default_provider=None, write_executor=None):
     api = ProjectLifecycleAPI(ProjectLifecycleService(Sessions(session), Projects(), default_project_policy()))
     conn = sqlite3.connect(":memory:")
     store = SQLiteAIActionRuntimeStore(conn)
@@ -134,6 +134,11 @@ def build(script=(), *, session="session-admin", extra_adapters=None, no_service
         return {"name": payload["name"].strip()}
 
     def write_execute(payload, proposal, idem, context):
+        # §9: only a HUMAN-approved execution may reach the writer. Every
+        # other test keeps the trap: the provider turn itself executing a
+        # write is an instant failure.
+        if write_executor is not None:
+            return write_executor(payload)
         raise AssertionError("the provider path must never execute an approval-required tool")
 
     grants = tuple(
@@ -443,3 +448,61 @@ def test_audit_stays_metadata_only_prompt_never_stored():
     for event, blob in rows:
         assert secret_prompt not in blob, event
         assert "CONFIDENTIAL-PROMPT-MARKER" not in blob
+
+# -- mission 63842 §9: provider proposals hold until the EXISTING human flow -----------
+
+def test_nine_provider_proposal_holds_before_approval_and_executes_once_after():
+    calls = {"ran": 0}
+
+    def human_gated_write(payload):
+        calls["ran"] += 1
+        return {"created": payload["name"]}
+
+    script = [
+        outcome([ToolCall("w1", "activity-create", '{"name": "Hold test"}')]),
+        outcome(text="filed as a proposal, nothing has changed yet"),
+    ]
+    routes, conn, store, a1, runtime, _ = build(script, write_executor=human_gated_write)
+    _, _, body = call(routes, "/api/projects/p1/ai/provider/chat", {
+        "expected_revision": 2, "message": "create the Hold test activity", "language": "en",
+    })
+    doc = jdoc(body)
+    proposal_id = doc["pending_proposals"][0]
+    assert doc["tools"][0]["outcome"] == "pending_approval"
+    assert calls["ran"] == 0  # the provider turn created a RECORD, not a change
+
+    # execution attempted before any human decision is refused, writer untouched
+    status, _, err = call(routes, f"/api/projects/p1/ai/actions/proposals/{proposal_id}/execute", {"expected_revision": 2}, "POST")
+    assert status != 200 and calls["ran"] == 0
+    assert "NOT_APPROVED" in jdoc(err).get("code", "").upper() or status in (400, 403, 409)
+
+    # the EXISTING approval flow governs this proposal — no provider bypass
+    status, _, dec = call(routes, f"/api/projects/p1/ai/actions/proposals/{proposal_id}/decision",
+                          {"approved": True, "expected_revision": 2}, "POST")
+    assert status == 200 and jdoc(dec)["status"] == "approved"
+    status, _, ex = call(routes, f"/api/projects/p1/ai/actions/proposals/{proposal_id}/execute", {"expected_revision": 2}, "POST")
+    assert status == 200 and jdoc(ex)["status"] == "executed" and calls["ran"] == 1
+
+    # provenance survives: the executed record still names the provider turn
+    row = conn.execute(
+        "select proposal_json from ai_action_proposals where proposal_id=?", (proposal_id,)
+    ).fetchone()[0]
+    assert "ai-provider:minimax:MiniMax-M4" in row and calls["ran"] == 1  # never re-executed
+
+
+def test_nine_rejected_provider_proposal_never_reaches_the_writer():
+    calls = {"ran": 0}
+    script = [
+        outcome([ToolCall("w1", "activity-create", '{"name": "Doomed"}')]),
+        outcome(text="awaiting a human decision"),
+    ]
+    routes, conn, store, a1, runtime, _ = build(script, write_executor=lambda p: calls.__setitem__("ran", calls["ran"] + 1) or {"created": p["name"]})
+    _, _, body = call(routes, "/api/projects/p1/ai/provider/chat", {
+        "expected_revision": 2, "message": "create Doomed", "language": "en",
+    })
+    proposal_id = jdoc(body)["pending_proposals"][0]
+    status, _, _ = call(routes, f"/api/projects/p1/ai/actions/proposals/{proposal_id}/decision",
+                        {"approved": False, "expected_revision": 2}, "POST")
+    assert status == 200
+    status, _, _ = call(routes, f"/api/projects/p1/ai/actions/proposals/{proposal_id}/execute", {"expected_revision": 2}, "POST")
+    assert status != 200 and calls["ran"] == 0

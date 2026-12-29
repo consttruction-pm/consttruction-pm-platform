@@ -137,6 +137,24 @@ CUBI_AI_PROVIDERS_ENABLED, CUBI_MIMO_API_KEY` — and no rung above
 NOT_CONFIGURED is recorded for either provider until the ten live steps
 actually pass on a bound project.
 
+## Write policy hold — verified (mission 63842 §9)
+
+Nothing about the provider channel weakens the approval model, and this is now
+proven over real HTTP rather than asserted: a provider-proposed write stays
+`proposed` (no executor call), an execution attempt before any human decision
+is refused with the writer untouched, the EXISTING decision/execute endpoints
+govern the proposal with no provider bypass, and after a human approval the
+writer runs exactly once with the `ai-provider:{provider}:{model}` provenance
+still embedded in the record (`test_nine_provider_proposal_holds_before_approval_and_executes_once_after`,
+`test_nine_rejected_provider_proposal_never_reaches_the_writer`).
+
+**No-production-change statement:** across the whole activation work of
+missions 63841/63842 no authenticated call was ever made against production
+data — no credentials existed to make one (credential census: zero), every
+write-path test above runs on in-memory SQLite fixtures, and the only
+production-facing observations were unauthenticated reachability probes and
+names-only environment listings.
+
 Routes (same authenticated, revision-checked boundary as everything else):
 
 - `GET  /api/projects/{project_id}/ai/provider/status` → `ai-provider-status.v1`: every
