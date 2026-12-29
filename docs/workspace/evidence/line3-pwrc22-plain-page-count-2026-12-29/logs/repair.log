@@ -1,0 +1,107 @@
+PWRC-22 blocks P2 and P3 - the harness repair, applied on bytes and printed.
+
+P2 is the six-hunk repair: the plain page set is measured in scenario 02 and scenarios 06 and 07
+compare against it. P3 corrects the comment P2 shipped with, because the committed pre-PUB-001b
+pack (run 51871587624 on e1c1cac1e) had already recorded the plain set at 21 pages four hours
+before b68d3eb0d wrote the literals - so they were never a measurement of anything.
+
+---------- P2 the repair ----------
+
+=== P2 the repair, applied on bytes
+    before                     74616 bytes |  1194 CRLF |   0 bare LF |   1194 lines | sha256 ab5c8456c2
+
+    state                      ok | first changed line ~514
+        +   let elementSchemeRevision = null;
+        +   let plainPages = 0;
+    measure in 02              ok | first changed line ~655
+        +       siteId = site.id;
+        +       // PWRC-22: the plain file set is measured here so scenarios 06 and 07 can compare a graphics-
+        +       // free republish against a number this run produced. The literals they used before ("> 8",
+        +       // "=== 8") were the plain count as of b68d3eb0d and never ran in CI, because every dispatch
+        +       // died at scenario 01 on the legend read PWRC-21 repaired.
+        +       plainPages = pages;
+    06 guard                   ok | first changed line ~764
+        +       const pages = Number(row.cells[5]);
+        +       assert(plainPages > 0, "scenario 02 never measured the plain page set");
+        +       assert(Number.isFinite(pages) && pages > plainPages, `a graphics site published ${row.cells[5]} pages, not more than the plain set of ${plainPages}`);
+    06 returns to plain        ok | first changed line ~798
+        +       assert(savedRow && Number(savedRow.cells[5]) === plainPages, `the graphics-free republish served ${savedRow?.cells[5]} pages, not the plain set of ${pla
+    07 publishes above plain   ok | first changed line ~864
+        +       const pages = Number(row.cells[5]);
+        +       assert(plainPages > 0, "scenario 02 never measured the plain page set");
+        +       assert(pages > plainPages, `a reports site published ${row.cells[5]} pages, not more than the plain set of ${plainPages}`);
+    07 returns to plain        ok | first changed line ~900
+        +       assert(savedRow && Number(savedRow.cells[5]) === plainPages, `the reports-free republish served ${savedRow?.cells[5]} pages, not the plain set of ${plai
+
+    after                      75396 bytes |  1202 CRLF |   0 bare LF |   1202 lines | sha256 744312666e
+
+=== P2b the file as it stands on disk after the write
+    re-read                    75396 bytes |  1202 CRLF |   0 bare LF |   1202 lines | sha256 744312666e
+    bytes equal to the intended buffer: True
+      515   let plainPages = 0;
+      651       assert(Number.isFinite(pages) && pages > 0, `page count cell is ${JSON.stringify(site.cells[5])}`);
+      660       plainPages = pages;
+      765       assert(plainPages > 0, "scenario 02 never measured the plain page set");
+      766       assert(Number.isFinite(pages) && pages > plainPages, `a graphics site published ${row.cells[5]} pages, not more than the plain set of ${plainPages}`);
+      798       assert(savedRow && Number(savedRow.cells[5]) === plainPages, `the graphics-free republish served ${savedRow?.cells[5]} pages, not the plain set of ${plainPages
+      865       assert(plainPages > 0, "scenario 02 never measured the plain page set");
+      866       assert(pages > plainPages, `a reports site published ${row.cells[5]} pages, not more than the plain set of ${plainPages}`);
+      900       assert(savedRow && Number(savedRow.cells[5]) === plainPages, `the reports-free republish served ${savedRow?.cells[5]} pages, not the plain set of ${plainPages}
+
+=== P2c git diff of the repair
+    numstat: 12	4	apps/web/e2e/project-website-v26.mjs
+    diff --check: ''
+    hunks: 6
+      --- a/apps/web/e2e/project-website-v26.mjs
+      +++ b/apps/web/e2e/project-website-v26.mjs
+      @@ -513,4 +513,5 @@ async function main() {
+      +  let plainPages = 0;
+      @@ -653,4 +654,9 @@ async function main() {
+      +      // PWRC-22: the plain file set is measured here so scenarios 06 and 07 can compare a graphics-
+      +      // free republish against a number this run produced. The literals they used before ("> 8",
+      +      // "=== 8") were the plain count as of b68d3eb0d and never ran in CI, because every dispatch
+      +      // died at scenario 01 on the legend read PWRC-21 repaired.
+      +      plainPages = pages;
+      @@ -757,5 +763,6 @@ async function main() {
+      -      assert(Number.isFinite(pages) && pages > 8, `a graphics site published ${row.cells[5]} pages, the plain count`);
+      +      assert(plainPages > 0, "scenario 02 never measured the plain page set");
+      +      assert(Number.isFinite(pages) && pages > plainPages, `a graphics site published ${row.cells[5]} pages, not more than the plain set of ${plainPages}`);
+      @@ -789,5 +796,5 @@ async function main() {
+      -      assert(savedRow && Number(savedRow.cells[5]) === 8, `the graphics-free republish served ${savedRow?.cells[5]} pages`);
+      +      assert(savedRow && Number(savedRow.cells[5]) === plainPages, `the graphics-free republish served ${savedRow?.cells[5]} pages, not the plain set of ${plainPage
+      @@ -856,5 +863,6 @@ async function main() {
+      -      assert(pages > 8, `a reports site published ${row.cells[5]} pages, the plain count`);
+      +      assert(plainPages > 0, "scenario 02 never measured the plain page set");
+      +      assert(pages > plainPages, `a reports site published ${row.cells[5]} pages, not more than the plain set of ${plainPages}`);
+      @@ -890,5 +898,5 @@ async function main() {
+      -      assert(savedRow && Number(savedRow.cells[5]) === 8, `the reports-free republish served ${savedRow?.cells[5]} pages`);
+      +      assert(savedRow && Number(savedRow.cells[5]) === plainPages, `the reports-free republish served ${savedRow?.cells[5]} pages, not the plain set of ${plainPages
+
+---------- P3 the comment, corrected against the evidence ----------
+
+=== P3 the comment as P2 shipped it, and as the evidence makes it say
+    before                 75396 bytes |  1202 CRLF |   0 bare LF |   1202 lines | sha256 744312666e
+    anchor occurrences: 1
+    after                  75518 bytes |  1203 CRLF |   0 bare LF |   1203 lines | sha256 b5a2fc6ee7
+
+=== P3b the comment as it now reads, at its own line numbers
+      656       // PWRC-22: the plain file set is measured here so scenarios 06 and 07 can compare a graphics-
+      657       // free republish against a number this run produced. The literals they used before ("> 8",
+      658       // "=== 8") were never a measurement. Run 51871587624 had printed 21 plain pages on e1c1cac1e
+      659       // hours before b68d3eb0d wrote them, and every dispatch that carried them stopped at
+      660       // scenario 01 on the legend read PWRC-21 repaired, so CI never reached the comparison.
+
+=== P3c the state line and the store, still in place
+      515   let plainPages = 0;
+      661       plainPages = pages;
+      766       assert(plainPages > 0, "scenario 02 never measured the plain page set");
+      767       assert(Number.isFinite(pages) && pages > plainPages, `a graphics site published ${row.cells[5]} pages, not more than the plain set of ${plainPages}`);
+      799       assert(savedRow && Number(savedRow.cells[5]) === plainPages, `the graphics-free republish served ${savedRow?.cells[5]} pages, not the plain set of ${plain
+      866       assert(plainPages > 0, "scenario 02 never measured the plain page set");
+      867       assert(pages > plainPages, `a reports site published ${row.cells[5]} pages, not more than the plain set of ${plainPages}`);
+      901       assert(savedRow && Number(savedRow.cells[5]) === plainPages, `the reports-free republish served ${savedRow?.cells[5]} pages, not the plain set of ${plainP
+
+=== P3d git diff of the harness against the landed head, whole unit
+    numstat: 13	4	apps/web/e2e/project-website-v26.mjs
+    diff --check: ''
+    hunks: 6

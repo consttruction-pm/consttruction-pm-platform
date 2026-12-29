@@ -1,0 +1,88 @@
+PWRC-22 block P1 - the witness run as the platform states it, and the artifact harvest.
+
+Two readings are kept. The first (P1) asked the wrong endpoint for the artifact zip and got 404;
+that attempt is retained below as the mis-invoked reading. The corrected endpoint is
+repos/{owner}/{repo}/actions/artifacts/{id}/zip, printed as P1b, and it is the one this pack
+is built from. The downloaded archive was only ever read, never executed, and every python run
+here is `py -3 -I` from outside the extracted directory.
+
+---------- P1 (mis-invoked endpoint, kept as diagnosis) ----------
+
+=== P1 the witness run, as the platform states it
+    id 52435443388 | workflow Line 5 browser witness (full-stack preview) | status completed | conclusion failure
+    event workflow_dispatch | display_title 'Line 5 browser witness (full-stack preview)' | head_sha 19a0d31c3946b005910833ebffb514c7b836ae85 | head_branch main
+    created 2026-12-29T02:44:43Z | updated 2026-12-29T03:08:46Z | run_started 2026-12-29T02:44:43Z | url https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/52435443388
+    attempt 1 | jobs None | artifacts None
+    inputs: {}
+    head_sha == the landed sha this unit books against: True
+    branch the dispatch ran on: 'main' (dispatch was --ref default)
+
+=== P1b jobs | ok
+    plan                                           completed/success  started=2026-12-29T03:06:03Z completed=2026-12-29T03:06:28Z
+    witness (project-website-v26.mjs)              completed/failure  started=2026-12-29T03:06:51Z completed=2026-12-29T03:08:46Z
+        step 'Run project-website-v26.mjs against the served preview' -> failure
+        step 'Gate the artifact on the tested commit' -> failure
+
+=== P1c artifacts | ok
+    1 artifact(s)
+    name 'project-website-v26.mjs-witness-ci-52435443388' | id 18110545809 | size 1391592 | expired False | state None
+        DOWNLOAD_FAILED rc=1 b'gh: Not Found (HTTP 404)\n'
+
+=== P1d the witness report itself
+
+    dest: D:\Temp\pwrc19-artifacts-52435443388
+
+---------- P1b (the reading this pack is built from) ----------
+
+=== P1 the witness run, as the platform states it
+    id 52435443388 | workflow Line 5 browser witness (full-stack preview) | status completed | conclusion failure
+    event workflow_dispatch | display_title 'Line 5 browser witness (full-stack preview)' | head_sha 19a0d31c3946b005910833ebffb514c7b836ae85 | head_branch main
+    created 2026-12-29T02:44:43Z | updated 2026-12-29T03:08:46Z | run_started 2026-12-29T02:44:43Z | url https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/52435443388
+    attempt 1 | jobs None | artifacts None
+    inputs: {}
+    head_sha == the landed sha this unit books against: True
+    branch the dispatch ran on: 'main' (dispatch was --ref default)
+
+=== P1b jobs | ok
+    plan                                           completed/success  started=2026-12-29T03:06:03Z completed=2026-12-29T03:06:28Z
+    witness (project-website-v26.mjs)              completed/failure  started=2026-12-29T03:06:51Z completed=2026-12-29T03:08:46Z
+        step 'Run project-website-v26.mjs against the served preview' -> failure
+        step 'Gate the artifact on the tested commit' -> failure
+
+=== P1c artifacts | ok
+    1 artifact(s)
+    name 'project-website-v26.mjs-witness-ci-52435443388' | id 18110545809 | size 1391592 | expired False | state None
+        zip 1391592 bytes sha256 6744151f38 -> extracted to D:\Temp\pwrc19-artifacts-52435443388\a18110545809
+        apps/web/e2e/artifacts/preview-server.log                     14034 bytes sha256 f63eb2b5c2
+        apps/web/e2e/artifacts/project-website-v26/02-site-publish   276608 bytes sha256 8ca6510e51
+        apps/web/e2e/artifacts/project-website-v26/01-publisher-di   284596 bytes sha256 321d1f7be1
+        apps/web/e2e/artifacts/project-website-v26/03-site-edited.   281926 bytes sha256 48ee7ea6e9
+        apps/web/e2e/artifacts/project-website-v26/04-scheme-lifec   282231 bytes sha256 600b0ed73f
+        apps/web/e2e/artifacts/project-website-v26/05-site-deleted   289700 bytes sha256 2bba43f3f3
+        apps/web/e2e/artifacts/project-website-v26/witness.json        3784 bytes sha256 6882720306
+        apps/web/e2e/artifacts/project-website-v26.mjs.log             1817 bytes sha256 0f7dd255af
+
+=== P1d the witness report itself
+    --- <dest>\a18110545809\apps\web\e2e\artifacts\project-website-v26\witness.json
+        gitHead        "19a0d31c3946b005910833ebffb514c7b836ae85"
+        testedCodeSha  "19a0d31c3946b005910833ebffb514c7b836ae85"
+        status         "failed"
+        capturedAt     "2026-12-29T03:08:19.322Z"
+        passed         5
+        failed         1
+        exceptions     0 entries []
+        consoleErrors  0 entries []
+        apiFailures    0 entries []
+        scenarios: 6, ids ['01', '02', '03', '04', '05', '06']
+          01 Tools ▸ Publish ▸ Project Web Site opens the publisher dialog on p6-proj pass
+              legendReads = [{"ms": 0, "graphics": "Graphics", "graphicsHtml": "<legend>Graphics</legend>", "reports": "Reports"}, {"ms": 200, "graphics": "Graphics", "graphicsHtml": "<legend>Graphics</legend>", "reports": "Reports"}]
+          02 Publish renders a static site that is listed and fetched back from its o pass
+          03 Witness Site Edited                                                      pass
+          04 Save Scheme adds a named scheme and Delete Scheme removes only that sche pass
+          05 Delete removes only that published site and its files                    pass
+          06 Graphics tab assigns the project's layouts and the site serves their rep fail
+
+    dest: D:\Temp\pwrc19-artifacts-52435443388
+
+=== P1e the job log, so the red is quoted rather than described
+    logs zip rc=1 bytes=0
