@@ -200,3 +200,55 @@ rc=0
 ................................................                         [100%]
 48 passed in 55.66s
 rc=0
+
+=== X15 the rollup this head earned went red on this gate's own provenance leg; the repair and every figure after it
+    asked 2026-12-29T21:47:59Z, on branch line3/pwrc23-element-style-key-map-2026-12-29, base commit d00a4c662a
+
+--- the red, as the runner wrote it (logs/ci-313-red.log carries the per-job lines and the checkout stanza)
+    run 52609705716 | head d00a4c662a | test (3.11), test (3.12), test (3.13) each: 1 failed, 13523 passed, 40 skipped
+    tests/test_pwrc23_element_style_key_map.py:496: AssertionError / assert 128 == 0 / git show -s --format=%cI e846835f1
+    the four typecheck legs and web were green on the same head, so nothing else this unit moves was implicated
+
+--- the ground the leg now reads instead of assuming
+    git rev-parse --is-shallow-repository -> false   (this clone; the runner's answer is true)
+    .github/workflows/ci.yml:36 uses: actions/checkout@v7
+    fetch-depth appears in ci.yml 0 time(s)
+
+--- the repaired gate, alone, on the final text
+...............                                                          [100%]
+15 passed in 9.06s
+rc=0
+
+--- the seven files with the row seated (figures measured on that tree, quoted in the row)
+    started 2026-12-29T21:38:00Z on the tree with the revised row seated (markers still open)
+    ........................................................................ [ 66%]
+    ....................................                                     [100%]
+    108 passed in 399.93s (0:06:39)
+    rc=0
+    finished 2026-12-29T21:44:52Z
+
+--- register-decision-numbers --check --base=<live main 04e2cc63f>
+register 76 row headings, 76 distinct, max D-747, 0 duplicated, 0 malformed, 178 lead-in paragraphs, 0 glued, 75/76 headings separated, 1 flush (1 sheltered, 0 stale), dividers at 5248
+base D:/Temp/pwrc-main-register2.md: 75 headings, 0 lost here
+  sheltered: D-613 at line 675 - named in register-decision-numbers.exceptions, not rewritten here
+7 claims, 0 refusing
+rc=0
+--- register-decision-numbers --control
+  paragraph-lead-in-blank: bites (a paragraph opened by a bold lead-in is separated from what precedes it by a blank line)
+control 7 plants, 0 not biting; the unmutated copy refuses 0 ways
+rc=0
+--- lf-needle-audit --check
+audited 1066 files, 0 findings: lf-needle-on-raw-read=0, bare-lf-split-on-raw-read=0, crlf-needle-on-read=0
+3 claims, 0 refusing
+rc=0
+--- git diff --check (whitespace fence on this commit's own diff)
+warning: in the working copy of 'tests/test_pwrc23_element_style_key_map.py', LF will be replaced by CRLF the next time Git touches it
+rc=0
+
+--- the two register-reading test files, on the final marker-filled text
+................................................                         [100%]
+48 passed in 17.42s
+rc=0
+
+--- what this commit adds to the pack
+    logs/ci-313-red.log: 7465 B, 72 lines, the 12th file in the pack

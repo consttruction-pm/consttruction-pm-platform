@@ -20,7 +20,7 @@ keyed by the names the panel publishes, and a definedness guard sits in front of
 D-745 put `plainPages > 0` in front of the page-count equalities, so the next mismatch prints its own cause instead of
 an `undefined`.
 
-Six legs, in the shape this family uses:
+Seven leg groups, in the shape this family uses:
 
   L1 the sweep: no name a loop can produce is missing from the fixture it indexes, and every such index is preceded
      inside its loop by an `assert(<name> in <fixture>)` guard;
@@ -36,7 +36,11 @@ Six legs, in the shape this family uses:
   L5 the committed `witness.json` is that run: identical `gitHead` and `testedCodeSha`, 8 of 10 scenarios, 7 passed /
      1 failed, the failure at the comparison line, and a plain set of 21 pages measured by scenario 02;
   L6 the limit: scenario 08 has one record in this tree and 09 and 10 have none, so ledger row 86 keeps its own
-     citation until a green witness runs on a landed sha — the second half of the two-step sequence D-734 set.
+     citation until a green witness runs on a landed sha — the second half of the two-step sequence D-734 set;
+  L7 the regime: the provenance half of L5 needs history, and this repo's CI does not have any (.github/workflows/
+     ci.yml:36 checks out with actions/checkout@v7 and no fetch-depth), so that clause steps aside on a shallow
+     checkout with its reason printed. A leg that builds the one-commit checkout proves the detector bites rather
+     than trusting the prose - PR #2907's run 52609705716 is what this clause was written for.
 """
 
 import json
@@ -482,7 +486,9 @@ def test_the_committed_report_is_the_run_this_unit_is_cut_for():
 
 def test_scenario_08_existed_for_twelve_hours_before_anything_ran_it():
     """The provenance, made executable. The loop's own block has not changed since the commit that wrote it, and no
-    witness record in this tree reached it before the run booked here."""
+    witness record in this tree reached it before the run booked here. The committed half of that runs everywhere; the
+    half that reads a commit date steps aside on a shallow checkout, which is how this line's other provenance legs
+    (tests/test_key_matrix_check.py:493) already behave."""
     report = _report()
     old = json.loads(PREVIOUS_PACK.read_text(encoding="utf-8"))
     assert old["gitHead"] == old["testedCodeSha"] == "19a0d31c3946b005910833ebffb514c7b836ae85"
@@ -491,10 +497,65 @@ def test_scenario_08_existed_for_twelve_hours_before_anything_ran_it():
     )
     assert _scenario(old, "06")["error"].startswith("Error: ASSERTION_FAILED: the graphics-free republish served 21")
     assert report["capturedAt"] > old["capturedAt"]
+    # What this leg may read depends on the checkout, and that is a fact CI measured rather than one assumed here:
+    # run 52609705716 on this branch's own head answered 1 failed, 13523 passed, 40 skipped, the single failure this
+    # `git show` of e846835f1 - actions/checkout@v7 defaults to fetch-depth 1, so the runner holds one commit and the
+    # object that dates the loop is not in its history (logs/ci-313-red.log carries the lines). Everything above and
+    # below this clause is committed bytes and still runs on CI; only the twelve-hour arithmetic needs history, so
+    # that is what steps aside, with the reason printed instead of a silent pass.
+    shallow = subprocess.run(["git", "rev-parse", "--is-shallow-repository"], capture_output=True, text=True,
+                             cwd=str(REPO)).stdout.strip()
+    assert shallow in ("true", "false"), f"`git rev-parse --is-shallow-repository` answered {shallow!r}"
+    if shallow == "true":
+        pytest.skip("this checkout holds one commit (actions/checkout defaults to fetch-depth 1), so the date the "
+                    "loop landed is not readable here; the pack's logs/ci-313-red.log carries it")
     started = subprocess.run(["git", "show", "-s", "--format=%cI", LOOP_INTRODUCED],
                              capture_output=True, cwd=str(REPO), text=True, encoding="utf-8")
     assert started.returncode == 0, "the commit that wrote the loop is not in this checkout"
     assert started.stdout.strip().startswith("2026-12-29"), f"the loop landed on {started.stdout.strip()}"
+
+
+def test_a_one_commit_checkout_genuinely_cannot_date_the_loop(tmp_path):
+    """The clause above is worth nothing if a shallow checkout still answers the git call, so this builds the shape the
+    runner has instead of quoting it: two commits, then a clone with --depth 1 over file:// - the local-clone shortcut
+    ignores --depth, so the URL is what makes the checkout shallow at all - exactly what actions/checkout@v7 leaves
+    behind when a workflow asks for no fetch-depth (.github/workflows/ci.yml:36). The full clone of the same two
+    commits must date the first one, so the detector is shown to distinguish the shapes and not to always say true.
+    """
+
+    def run(cwd, *a):
+        p = subprocess.run(["git"] + list(a), cwd=str(cwd), capture_output=True, text=True, encoding="utf-8")
+        return p.returncode, (p.stdout or "").strip(), (p.stderr or "").strip()
+
+    def commit(repo, name, message):
+        (repo / name).write_text("%s\n" % name, encoding="utf-8")
+        assert run(repo, "add", name)[0] == 0, "git add failed in the fixture repo"
+        rc, out, err = run(repo, "-c", "user.email=gate@example.invalid", "-c", "user.name=gate",
+                           "commit", "-q", "-m", message)
+        assert rc == 0, err
+        return run(repo, "rev-parse", "HEAD")[1]
+
+    origin = tmp_path / "origin"
+    origin.mkdir()
+    assert run(origin, "init", "-q", "--initial-branch=main")[0] == 0
+    first = commit(origin, "one.txt", "the loop was written here")
+    second = commit(origin, "two.txt", "and the repair lands here")
+    assert first != second
+
+    deep = tmp_path / "deep"
+    assert run(tmp_path, "clone", "-q", origin.as_uri(), str(deep))[0] == 0
+    assert run(deep, "rev-parse", "--is-shallow-repository")[1] == "false"
+    assert run(deep, "show", "-s", "--format=%cI", first)[0] == 0, "a full clone cannot date the first commit"
+
+    shallow_dir = tmp_path / "shallow"
+    assert run(tmp_path, "clone", "-q", "--depth", "1", origin.as_uri(), str(shallow_dir))[0] == 0
+    assert run(shallow_dir, "rev-parse", "--is-shallow-repository")[1] == "true", (
+        "--depth 1 did not produce a shallow checkout, so this control proves nothing about CI"
+    )
+    assert run(shallow_dir, "rev-parse", "HEAD")[1] == second
+    rc, out, err = run(shallow_dir, "show", "-s", "--format=%cI", first)
+    assert rc != 0, "the one-commit checkout could still read the older commit, so the skip clause protects nothing"
+    assert "unknown revision" in err or "bad object" in err, err[:200]
 
 
 def test_scenarios_nine_and_ten_are_still_unexecuted():
