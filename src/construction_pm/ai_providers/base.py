@@ -174,11 +174,17 @@ class OpenAICompatibleAdapter:
 
     def output_budget_field(self) -> str:
         """Which token-budget field this provider's endpoint actually reads.
-        NOT uniform across "OpenAI-compatible" vendors: the observed working
-        MiniMax integration sends ``max_tokens`` (``max_completion_tokens`` is
-        reserved for api.openai.com), while MiMo documents
-        ``max_completion_tokens``."""
+        Both shipped providers were re-checked against their official schemas
+        on 2026-12-29: MiniMax marks ``max_tokens`` deprecated and directs new
+        integrations to ``max_completion_tokens``; MiMo documents
+        ``max_completion_tokens`` too — so the base default is correct for
+        both unless a provider's docs prove otherwise."""
         return MAX_COMPLETION_TOKENS_FIELD
+
+    def stream_requests_usage(self) -> bool:  # pragma: no cover - hook
+        """Whether ``stream_options.include_usage`` is documented for this
+        provider; only then is it sent (unknown fields risk hard errors)."""
+        return False
 
     def preserve_reasoning_in_history(self) -> bool:
         return True
@@ -227,6 +233,8 @@ class OpenAICompatibleAdapter:
         model = self.model_profile(model_id)
         body = self.build_body(request, model)
         body["stream"] = True
+        if self.stream_requests_usage():
+            body["stream_options"] = {"include_usage": True}
         text_parts: List[str] = []
         reasoning_parts: List[str] = []
         calls: dict = {}

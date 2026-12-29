@@ -1,11 +1,18 @@
 """Xiaomi MiMo adapter (model mimo-v2.6-pro and siblings).
 
-Source of truth: mimo.mi.com/docs/en-US/api/chat/openai-api-post and
-mimo.mi.com/models/en-US/mimo-v2.6-pro as read on 2026-12-29:
+Source of truth: mimo.mi.com/docs/zh-CN/api/chat/openai-api-post (official API
+reference; re-fetched and re-checked 2026-12-29 for mission 63842 §5) and
+mimo.mi.com/models/en-US/mimo-v2.6-pro:
 
 * Endpoint ``https://api.xiaomimimo.com/v1/chat/completions``. BOTH auth
   forms are official: header ``api-key: $MIMO_API_KEY`` or
   ``Authorization: Bearer $MIMO_API_KEY`` — configurable, api-key by default.
+* ``max_completion_tokens`` is the ONLY documented output-budget field
+  (range 1–131,072; default 131,072 for all three models). ``max_tokens``
+  appears nowhere in the schema, so the base default is already correct.
+* ``stream_options`` appears nowhere in the request schema — never sent to
+  this provider. Chunk objects do carry a ``usage`` field, and the stream
+  parser picks it up whenever present, so nothing is lost by omitting it.
 * ``thinking.type`` is ``enabled`` (default) or ``disabled``; in enabled
   mode the server FORCES temperature/top_p, so the adapter strips them
   instead of shipping values that would silently be overridden.
@@ -113,6 +120,9 @@ class MiMoAdapter(OpenAICompatibleAdapter):
 
     def apply_default_output_budget(self, body: dict, model: ModelProfile) -> None:
         return None
+
+    def stream_requests_usage(self) -> bool:
+        return False  # documented negative: the MiMo request schema has no stream_options.
 
     def parse_completion(self, payload: dict, model: ModelProfile):
         outcome = super().parse_completion(payload, model)

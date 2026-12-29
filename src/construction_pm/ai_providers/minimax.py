@@ -1,17 +1,26 @@
-"""MiniMax adapter (models MiniMax-M4, MiniMax-M3.1-Flash).
+"""MiniMax adapter (models MiniMax-M4, MiniMax-M4-Highspeed, MiniMax-M3.1-Flash).
 
-Source of truth: platform.minimax.io/docs/guides/text-generation as read on
-2026-12-29:
+Source of truth: platform.minimax.io/docs/api-reference/text-openai-api and
+.../text-chat-openai (official OpenAPI schema), re-read 2026-12-29 for
+mission 63842 §4:
 
-* OpenAI-compatible endpoint ``https://api.minimax.io/v1`` (+ US hosting via
-  ``https://api-us.minimax.io/v1``); Bearer authentication.
-* Chat-protocol thinking field is ``reasoning_effort``; thinking content
-  returns on ``reasoning_content``.
-* On M4 / M3.1-Flash thinking is ON BY DEFAULT AND CANNOT BE DISABLED
-  (sending a disable form returns 400); lowering effort is the only knob.
+* OpenAI-compatible endpoint ``https://api.minimax.io/v1`` (+ optional US
+  hosting via ``https://api-us.minimax.io/v1``, pay-as-you-go keys only);
+  Bearer authentication (``bearerAuth`` in the schema).
+* ``max_tokens`` is DEPRECATED in the official schema; new integrations send
+  ``max_completion_tokens``. (An intermediary integration observed during
+  mission 63841 used the legacy field — that is not the official contract and
+  was not copied here.)
+* Thinking: on M4 / M4-Highspeed / M3.1-Flash thinking is ON BY DEFAULT, the
+  disable form returns parameter error 2013, and ``reasoning_effort`` accepts
+  ``low/medium/high/xhigh/max`` (default ``max``).
+* Tool calling: supported; full ``tool_choice`` strategies and JSON mode are
+  MiniMax-M4-only and excluded on US hosting; responses pair tool results by
+  the returned ``id``.
 * Multi-turn tool calling requires appending the FULL response message —
   including ``reasoning_content`` (when present; it may be absent for simple
   calls) and ``tool_calls`` — before the matching ``role=tool`` messages.
+* Streaming supports ``stream_options.include_usage`` (final usage chunk).
 """
 
 from __future__ import annotations
@@ -30,17 +39,25 @@ from .contracts import (
 MINIMAX_CHAT_BASE_URL = "https://api.minimax.io/v1"
 MINIMAX_US_CHAT_BASE_URL = "https://api-us.minimax.io/v1"
 
-_EFFORT_LEVELS = ("low", "medium", "high", "max")
+_EFFORT_LEVELS = ("low", "medium", "high", "xhigh", "max")
 
 
 def build_minimax_profile() -> ProviderProfile:
     m4_caps = ModelCapabilities(
         streaming=True,
         tool_calling=True,
-        structured_output=False,  # JSON mode is not confirmed in the docs snapshot; not relied on.
+        structured_output=True,  # json_object confirmed for MiniMax-M4 (non-US hosting).
         reasoning=True,
-        reasoning_toggleable=False,  # disabling thinking returns 400 on M4 / M3.1-Flash.
+        reasoning_toggleable=False,  # disabling thinking returns 2013 on M4 / M3.1-Flash.
         multimodal_input=True,  # M4 is natively multimodal.
+    )
+    m4_highspeed_caps = ModelCapabilities(
+        streaming=True,
+        tool_calling=True,
+        structured_output=False,  # JSON mode is documented for MiniMax-M4 only.
+        reasoning=True,
+        reasoning_toggleable=False,
+        multimodal_input=True,
     )
     return ProviderProfile(
         provider_id="minimax",
@@ -66,7 +83,7 @@ def build_minimax_profile() -> ProviderProfile:
                 display_name="MiniMax-M4 Highspeed",
                 context_limit=1_000_000,
                 output_limit=131_072,
-                capabilities=m4_caps,
+                capabilities=m4_highspeed_caps,
                 supports_reasoning_effort=True,
                 notes="same quality, ~2-3x output speed, pay-as-you-go only",
             ),
@@ -78,7 +95,7 @@ def build_minimax_profile() -> ProviderProfile:
                 capabilities=ModelCapabilities(
                     streaming=True,
                     tool_calling=True,
-                    structured_output=False,
+                    structured_output=False,  # JSON mode is documented for MiniMax-M4 only.
                     reasoning=True,
                     reasoning_toggleable=False,
                     multimodal_input=True,
@@ -115,10 +132,8 @@ class MiniMaxAdapter(OpenAICompatibleAdapter):
     def apply_default_output_budget(self, body: dict, model: ModelProfile) -> None:
         return None  # MiniMax defaults are acceptable; do not clip unasked.
 
-    def output_budget_field(self) -> str:
-        # The observed working MiniMax integration sends max_tokens;
-        # max_completion_tokens is an api.openai.com-only convention there.
-        return "max_tokens"
+    def stream_requests_usage(self) -> bool:
+        return True  # documented: stream_options.include_usage final chunk.
 
 
 def is_minimax_profile(profile: ProviderProfile) -> bool:

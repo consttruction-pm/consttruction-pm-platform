@@ -87,8 +87,69 @@ Invariants, each with a repo test in `tests/test_ai_providers_*.py`:
   stored events (`test_audit_stays_metadata_only_prompt_never_stored`).
 - Credential values never appear in status payloads, responses, logs or browser storage.
   The browser sees presence booleans and model facts only. The OpenAI-compatible wire shape
-  is shared; compatibility is not assumed — per-provider field dialects (max_tokens vs
-  max_completion_tokens, thinking config, auth style, tool_choice) are adapter-pinned.
+  is shared; compatibility is not assumed — per-provider field dialects (output-budget
+  field name, thinking config, auth style, tool_choice, stream usage options) are
+  adapter-pinned.
+
+## Wire-contract re-validation — 2026-12-29 (owner mission 63842 §4/§5)
+
+Both providers' official docs were re-read on the target environment the same day.
+A credential-shaped header value was never printed, stored or copied during this work.
+
+- **MiniMax** ([text-openai-api](https://platform.minimax.io/docs/api-reference/text-openai-api),
+  [text-chat-openai](https://platform.minimax.io/docs/api-reference/text-chat-openai)):
+  `max_tokens` is deprecated in the official schema — new integrations send
+  `max_completion_tokens` (the adapter was switched accordingly). `reasoning_effort`
+  accepts `low/medium/high/xhigh/max` (default `max`); JSON mode and the full
+  `tool_choice` strategies are MiniMax-M4-only and excluded on US hosting
+  (`api-us.minimax.io`, pay-as-you-go keys only); `stream_options.include_usage` is
+  documented, so it is sent for MiniMax only. An intermediary integration observed in
+  mission 63841 still sent the legacy `max_tokens` — that is not the official contract
+  and was deliberately not copied.
+- **Xiaomi MiMo** ([openai-api-post](https://mimo.mi.com/docs/zh-CN/api/chat/openai-api-post)):
+  both auth forms are official (`api-key` default, `Authorization: Bearer` alternative,
+  selectable via `CUBI_MIMO_AUTH_STYLE`). `max_completion_tokens` is the only documented
+  budget field (range 1–131,072, default 131,072 for all three model ids
+  `mimo-v2.6-pro`, `mimo-v2.6-pro-ultraspeed`, `mimo-v2.6-flash`). `stream_options`
+  appears nowhere in the request schema, so CUBI never sends it to MiMo (chunk objects
+  carry `usage` regardless). `tool_choice` only defines `auto`; in thinking mode the
+  server forces `temperature 1.0` / `top_p 0.95` (the adapter strips them);
+  `repetition_truncation` is a real finish reason and stays a stop condition.
+
+### Minimum settings to move a provider off NOT_CONFIGURED
+
+Nothing else — no other variable, no browser-side value, no repo file:
+
+1. `CUBI_AI_PROVIDERS_ENABLED=true` (server secret store only; Vercel env for the
+   deployment, never `.env` committed, never the browser).
+2. MiniMax: an API key issued from the MiniMax platform console → `CUBI_MINIMAX_API_KEY`.
+   Optional `CUBI_MINIMAX_BASE_URL` only to move to US hosting, with the capability
+   reductions above taken into account.
+3. MiMo: an independent Xiaomi MiMo open-platform key → `CUBI_MIMO_API_KEY`, optionally
+   `CUBI_MIMO_AUTH_STYLE=bearer` and `CUBI_MIMO_BASE_URL`. Credentials from another
+   program's channel must not be reused here without the owner's explicit authorization.
+
+After setting them, run the activation checklist below in order; only then may the
+status ladder be advanced one rung at a time, never by assertion.
+
+### Target-environment status as of 2026-12-29 (honest ladder assessment)
+
+- Credential census across every reachable target (local environment variables, Vercel
+  production/preview — names only, Qoder BYOK settings, filesystem sweep): **zero**
+  MiniMax or MiMo credentials exist anywhere. Both profiles therefore answer
+  `configured: false` and the chat route returns 503 `NO_PROVIDER_CONFIGURED`.
+- Unauthenticated reachability probes from the local dev box (LOCAL_RUNTIME evidence,
+  no credential sent, no tokens consumed): `POST https://api.minimax.io/v1/__reachability__`
+  → HTTP 404 in ~2.6 s and `GET /v1/models` without auth → HTTP 401 — the official
+  endpoint surface is live and network-reachable. This is network-path evidence only;
+  per §11 of the mission it does **not** earn CONNECTION_TESTED, which requires an
+  authenticated completion.
+- **MiniMax-M4 / MiniMax-M3.1-Flash / MiniMax-M4-Highspeed: NOT_CONFIGURED** —
+  adapter, contract tests and mock suites ready; a valid key is the only missing input.
+- **MiMo-V2.6-Pro: NOT_CONFIGURED**, fully technically prepared (dual-auth adapter,
+  health probe, contract+mock tests, this activation doc). No independent key exists;
+  no mock is presented as live, and the model stays out of Auto rotation until its
+  rung is honestly passed.
 
 ## Activation checklist (private deployment only)
 

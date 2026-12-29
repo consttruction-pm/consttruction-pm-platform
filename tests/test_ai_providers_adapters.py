@@ -173,13 +173,15 @@ def test_usage_from_payload_reads_nested_detail_counters():
 
 # -- MiniMax specific wire behaviour ----------------------------------------------
 
-def test_minimax_sends_max_tokens_not_max_completion_tokens():
+def test_minimax_sends_max_completion_tokens_per_official_schema():
+    # Official docs (re-read 2026-12-29) deprecate max_tokens; new
+    # integrations must send max_completion_tokens.
     adapter = minimax_adapter()
     model = adapter.model_profile("MiniMax-M4")
     request = ChatRequest(messages=(ChatMessage(role="user", content="go"),), max_output_tokens=1000)
     body = adapter.build_body(request, model)
-    assert body["max_tokens"] == 1000
-    assert "max_completion_tokens" not in body
+    assert body["max_completion_tokens"] == 1000
+    assert "max_tokens" not in body
 
 
 def test_minimax_output_budget_is_clipped_to_model_limit():
@@ -188,7 +190,7 @@ def test_minimax_output_budget_is_clipped_to_model_limit():
         ChatRequest(messages=(ChatMessage(role="user", content="go"),), max_output_tokens=200_000),
         adapter.model_profile("MiniMax-M4"),
     )
-    assert body["max_tokens"] == 131_072
+    assert body["max_completion_tokens"] == 131_072
 
 
 def test_minimax_thinking_cannot_be_disabled():
@@ -206,7 +208,7 @@ def test_minimax_thinking_cannot_be_disabled():
 def test_minimax_effort_levels_pass_through_and_unknown_is_refused():
     adapter = minimax_adapter()
     model = adapter.model_profile("MiniMax-M4")
-    for effort in ("low", "medium", "high", "max"):
+    for effort in ("low", "medium", "high", "xhigh", "max"):
         body = adapter.build_body(
             ChatRequest(messages=(ChatMessage(role="user", content="go"),), thinking=ThinkingSpec(effort=effort)),
             model,
@@ -228,14 +230,23 @@ def test_minimax_unset_effort_keeps_provider_default():
     assert "reasoning_effort" not in body  # do not invent a level the operator did not choose
 
 
-def test_minimax_json_mode_refused_because_not_advertised():
+def test_minimax_json_mode_allowed_on_m4_and_refused_on_the_others():
+    # Official docs: response_format json_object is supported only by
+    # MiniMax-M4 (and not on US hosting). The adapter must advertise and gate
+    # exactly that — no covert capability on the sibling models.
     adapter = minimax_adapter()
-    with pytest.raises(ProviderError) as excinfo:
-        adapter.build_body(
-            ChatRequest(messages=(ChatMessage(role="user", content="go"),), response_json=True),
-            adapter.model_profile("MiniMax-M4"),
-        )
-    assert excinfo.value.kind is ErrorKind.CONFIGURATION
+    body = adapter.build_body(
+        ChatRequest(messages=(ChatMessage(role="user", content="go"),), response_json=True),
+        adapter.model_profile("MiniMax-M4"),
+    )
+    assert body["response_format"] == {"type": "json_object"}
+    for model_id in ("MiniMax-M4-Highspeed", "MiniMax-M3.1-Flash"):
+        with pytest.raises(ProviderError) as excinfo:
+            adapter.build_body(
+                ChatRequest(messages=(ChatMessage(role="user", content="go"),), response_json=True),
+                adapter.model_profile(model_id),
+            )
+        assert excinfo.value.kind is ErrorKind.CONFIGURATION
 
 
 def test_minimax_uses_bearer_only():
@@ -472,6 +483,17 @@ def test_stream_tool_call_without_id_gets_index_based_id():
     assert final.tool_calls[0].call_id == "call_2"
 
 
+def test_stream_requests_usage_only_where_documented():
+    # MiniMax documents stream_options.include_usage; MiMo's public docs have
+    # not been observed confirming it, so the field is never sent there.
+    transport = RecordingTransport(stream_chunks=["[DONE]"])
+    list(minimax_adapter(transport).stream(ChatRequest(messages=(ChatMessage(role="user", content="go"),)), "MiniMax-M4"))
+    assert transport.stream_calls[0]["payload"]["stream_options"] == {"include_usage": True}
+    mimo_transport = RecordingTransport(stream_chunks=["[DONE]"])
+    list(mimo_adapter(mimo_transport).stream(ChatRequest(messages=(ChatMessage(role="user", content="go"),)), "mimo-v2.6-pro"))
+    assert "stream_options" not in mimo_transport.stream_calls[0]["payload"]
+
+
 def test_stream_malformed_chunk_raises_invalid_response():
     transport = RecordingTransport(stream_chunks=["not-json"])
     adapter = minimax_adapter(transport)
@@ -503,7 +525,7 @@ def test_health_check_live_one_shot_completion():
     ok, note = adapter.health_check(live=True)
     assert ok is True and "MiniMax-M4" in note
     live_body = transport.calls[-1]["payload"]
-    assert live_body["messages"][-1]["content"] == "ping" and live_body["max_tokens"] == 8
+    assert live_body["messages"][-1]["content"] == "ping" and live_body["max_completion_tokens"] == 8
 
 
 # -- registry composition (presence-only, fail-closed) -----------------------------------
