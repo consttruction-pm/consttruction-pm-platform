@@ -11,7 +11,7 @@ import {
 import { calendarBook, CAL_SCOPES } from "./calendars.js";
 import { resourceBook, RES_TYPE_LABEL, RATE_TYPES, PROFICIENCY_LEVELS } from "./resources.js";
 import { lineChart, sparkline } from "./charts.js";
-import { workbenchView, workbenchSections, workbenchAction, resourcesView, resourcesSections, activitiesView, activitiesSections } from "./source.js";
+import { workbenchView, workbenchSections, workbenchAction, resourcesView, resourcesSections, activitiesView, activitiesSections, wbsView, wbsSections } from "./source.js";
 
 /* One section frame for every data state a bound screen can be in: the read is running, it answered,
    it answered with nothing, or the platform refused it and gave a code. A refusal never silently
@@ -1297,6 +1297,202 @@ export function renderActivities(state) {
     </div>
     <div class="context-note" style="margin-top:8px" data-act-open>
       ${icon("alert", "icon-sm")}<span>${esc(t(L, "eng.actGapUsage"))}</span>
+    </div>
+  </div>`;
+}
+
+/* ============================== Engineering · WBS tab, bound (map item 23) ==============================
+
+   The hierarchy is `GET …/p6/wbs`: one row per served node, ordered by the answer's own parent links,
+   printed with the code the platform spelled (Persian digits included), the status it named, and the
+   percentage it chose to compute. The sample explorer beside this tab drew start, finish, % complete and
+   cost for every node out of `eng-model.js nodeStats`; the read answers none of those four, so this screen
+   has no column for them and a gap card that says so. Activity counts are the schedule read's, folded onto
+   the served `wbs_id`s, and the rollup beside each node is this screen's arithmetic — labelled as such. */
+const WBS_SCHEDULE_ROUTE = "/p6/activities";
+const WBS_SCHEDULE_CONTRACT = "p6-activity-master-api.v1";
+
+export function renderWbs(state) {
+  const L = state.lang;
+  const view = wbsView();
+  const sections = wbsSections() || {};
+  const ui = state.eng.wbs || (state.eng.wbs = { mode: "tree", sel: null, filter: "" });
+  const rows = (view && view.rows) || [];
+  const nodes = (view && view.nodes) || [];
+  const reads = (view && view.reads) || {};
+  const na = `<span class="tertiary">${esc(t(L, "eng.wbsNoValue"))}</span>`;
+  const mono = (value) => (value == null || value === "" ? na : `<span class="mono">${esc(value)}</span>`);
+  const numCell = (value) => (value == null ? na : `<span class="mono">${esc(fmtNum(L, value))}</span>`);
+  /* A percentage is printed only when the answer carried one. `_dto` returns null for every node whose
+     technique is not `milestones`, and printing that null as `0%` would be this document claiming a
+     completion the platform declined to compute. */
+  const percentCell = (node) => (node.percent == null
+    ? na
+    : `<span class="mono">${esc(node.percent)}</span>${node.technique ? ` <span class="mono tertiary" style="font-size:10px">${esc(node.technique)}</span>` : ""}`);
+  const milestoneCell = (node) => (node.milestoneRows == null
+    ? `<span class="tertiary">${esc(t(L, "eng.wbsMemberAbsent"))}</span>`
+    : `<span class="mono">${esc(fmtNum(L, node.milestoneRows))}</span>`);
+
+  const q = (ui.filter || "").trim().toLowerCase();
+  const matched = q
+    ? rows.filter((entry) => `${entry.node.id} ${entry.node.code || ""} ${entry.node.name || ""}`.toLowerCase().includes(q))
+    : rows;
+  const sel = nodes.find((n) => n.id === ui.sel) || (rows[0] && rows[0].node) || null;
+  const dupCodes = (reads.duplicateCodeExamples || []).join(", ");
+
+  const rowFor = ({ node, depth, detached }) => `<tr class="wbs-row${sel && node.id === sel.id ? " is-selected" : ""}" data-wbs data-id="${esc(node.id)}" data-depth="${depth}"
+      data-parent-kind="${esc(node.parentKind || "")}" data-status="${esc(node.status || "")}"${detached ? ' data-detached="true"' : ""}${node.parentMissing ? ' data-orphan="true"' : ""}
+      ${sel && node.id === sel.id ? ' data-selected="true"' : ""} aria-selected="${Boolean(sel && node.id === sel.id)}" style="cursor:pointer">
+    <td style="padding-inline-start:${8 + (ui.mode === "list" ? 0 : depth * 14)}px">${icon(node.parentKind === "project" ? "grid" : "branch", "icon-xs")} <span class="pkg-code">${node.code == null ? "" : esc(node.code)}</span>${detached ? ` <span class="tertiary" style="font-size:10px">${esc(t(L, "eng.wbsDetachedTag"))}</span>` : ""}${node.parentMissing ? ` <span class="tertiary" style="font-size:10px">${esc(t(L, "eng.wbsOrphanTag"))}</span>` : ""}</td>
+    <td>${node.name == null ? na : esc(node.name)}</td>
+    <td class="mono tertiary" style="font-size:10px">${esc(node.id)}</td>
+    <td class="num">${node.activityCount == null ? `<span class="tertiary">${esc(t(L, "eng.wbsCountsUnavailable"))}</span>` : `<span class="badge badge--outline">${fmtNum(L, node.activityCount)}</span>`}</td>
+    <td class="num">${numCell(depth)}</td>
+    <td class="mono" style="font-size:10px">${node.parent ? esc(node.parent) : `<span class="tertiary">${esc(t(L, "eng.wbsNoParent"))}</span>`}</td>
+    <td class="num">${mono(node.sequence)}</td>
+    <td class="num">${mono(node.revision)}</td>
+    <td><span class="badge badge--neutral mono">${esc(node.status || "—")}</span></td>
+    <td class="num">${percentCell(node)}</td>
+    <td class="num">${milestoneCell(node)}</td>
+  </tr>`;
+
+  const facts = (pairs) => `<div class="res-facts">${pairs.map(([key, value]) => `<div class="res-fact"><span class="caps-label">${esc(t(L, key))}</span><span>${value}</span></div>`).join("")}</div>`;
+  const detailFacts = sel ? facts([
+    ["eng.wbsCodeField", sel.code == null ? na : `<span class="mono">${esc(sel.code)}</span>`],
+    ["eng.wbsIdField", `<span class="mono">${esc(sel.id)}</span>`],
+    ["eng.wbsParentField", sel.parent ? `<span class="mono">${esc(sel.parent)}</span>` : `<span class="tertiary">${esc(t(L, "eng.wbsNoParent"))}</span>`],
+    ["eng.wbsParentKindField", `<span class="mono">${esc(sel.parentKind || "—")}</span>`],
+    ["eng.wbsStatusField", `<span class="mono">${esc(sel.status || "—")}</span>`],
+    ["eng.wbsSequenceField", mono(sel.sequence)],
+    ["eng.wbsRevisionField", mono(sel.revision)],
+    ["eng.wbsScopeRevisionField", mono(sel.scopeRevision)],
+    ["eng.wbsTechField", `<span class="mono">${esc(sel.technique || "—")}</span>`],
+    ["eng.wbsPercentField", percentCell(sel)],
+    ["eng.wbsMilestoneField", milestoneCell(sel)],
+    ["eng.wbsActivitiesField", sel.activityCount == null ? `<span class="tertiary">${esc(t(L, "eng.wbsCountsUnavailable"))}</span>` : `<span class="mono">${esc(fmtNum(L, sel.activityCount))}</span>`],
+  ]) : "";
+
+  const statusTally = Object.entries((view && view.statuses) || {}).map(([k, n]) => `${k} ${fmtNum(L, n)}`).join(" · ");
+  const techniqueTally = Object.entries((view && view.techniques) || {}).map(([k, n]) => `${k} ${fmtNum(L, n)}`).join(" · ");
+  const scheduleRefusal = (view && view.refused && view.refused.activities) || null;
+  const refusalNote = (refusal) => `<p class="mono tertiary" style="font-size:10px;margin-top:8px">${esc(t(L, "eng.wbsRefusalNote", {
+    code: refusal && refusal.code ? refusal.code : "—",
+    status: refusal && refusal.status != null ? refusal.status : "—",
+    key: refusal && refusal.messageKey ? refusal.messageKey : "—",
+    retry: refusal ? String(refusal.retryable === true) : "—",
+  }))}</p>`;
+
+  return `<div class="page" style="max-width:none;padding:14px 16px">
+    <div class="page-head">
+      <div><div class="caps-label page-head__eyebrow">${esc(t(L, "eng.tabWbs"))}</div><h1 class="page-head__title">${esc(t(L, "eng.wbsTitle"))}</h1>
+        <p class="page-head__sub">${esc(t(L, "eng.wbsBoundSub", { project: view && view.projectId ? view.projectId : "—" }))}</p></div>
+      <div class="page-head__actions"><span class="mono tertiary" style="font-size:10px">${esc(t(L, "eng.wbsHelpRef"))}</span></div>
+    </div>
+    <div class="row" style="gap:6px;margin:0 0 10px;flex-wrap:wrap">
+      <span class="seg" role="group" aria-label="${esc(t(L, "eng.wbsViewMode"))}">
+        ${["tree", "list"].map((m) => `<button class="btn btn--sm wbs-mode${ui.mode === m ? " is-active" : ""}" type="button" data-action="wbs-mode" data-mode="${m}" aria-pressed="${ui.mode === m}">${esc(t(L, `eng.wbsView_${m}`))}</button>`).join("")}
+      </span>
+      <input class="input wbs-filter" type="search" data-field="wbsFilter" value="${esc(ui.filter || "")}" placeholder="${esc(t(L, "eng.wbsFilter"))}" aria-label="${esc(t(L, "eng.wbsFilter"))}" style="width:180px" />
+      <button class="btn btn--sm" type="button" data-action="source-retry">${icon("redo", "icon-xs")}${esc(t(L, "state.retry"))}</button>
+      <span class="spacer"></span>
+      <span class="badge badge--neutral">${esc(t(L, "eng.wbsReadOnly"))}</span>
+      <button class="btn btn--sm" type="button" disabled title="${esc(t(L, "eng.wbsWritesLocked"))}">${icon("plus", "icon-xs")}${esc(t(L, "eng.wbsAdd"))}</button>
+      <button class="btn btn--sm" type="button" disabled title="${esc(t(L, "eng.wbsWritesLocked"))}">${icon("edit", "icon-xs")}${esc(t(L, "eng.wbsEdit"))}</button>
+      <button class="btn btn--sm" type="button" disabled title="${esc(t(L, "eng.wbsWritesLocked"))}">${icon("trash", "icon-xs")}${esc(t(L, "eng.wbsDelete"))}</button>
+    </div>
+    <div class="card">
+      <div class="card__head"><h2 class="card__title">${icon("layers", "icon-sm")}${esc(t(L, "eng.wbsHierarchy"))}</h2>
+        <span class="caps-label">${[
+          `${fmtNum(L, matched.length)}/${fmtNum(L, reads.nodes || 0)}`,
+          view && view.contract ? esc(view.contract) : esc(t(L, "eng.wbsNoContract")),
+          view && view.projectId ? `${esc(t(L, "eng.wbsProjectLabel"))} ${esc(view.projectId)}` : "",
+          view && view.scopeRevision != null ? `${esc(t(L, "eng.wbsScopeRevisionField"))} ${esc(String(view.scopeRevision))}` : "",
+        ].filter(Boolean).join(" · ")}</span></div>
+      ${dataState(L, sections.wbs, { emptyKey: "eng.wbsTreeEmpty", skeleton: 5 }) || `<div class="dt-wrap" style="max-height:360px"><table class="dt wbs-tree" data-wbs-tree data-wbs-mode="${esc(ui.mode)}"
+          data-wbs-nodes="${esc(String(reads.nodes == null ? "" : reads.nodes))}" data-wbs-roots="${esc(String(reads.roots == null ? "" : reads.roots))}"
+          data-wbs-depth="${esc(String(reads.maxDepth == null ? "" : reads.maxDepth))}">
+        <thead><tr><th>${esc(t(L, "eng.wbsCodeCol"))}</th><th>${esc(t(L, "eng.wbsNodeCol"))}</th><th>${esc(t(L, "eng.wbsIdCol"))}</th>
+          <th class="num">${esc(t(L, "eng.wbsActivitiesCol"))}</th><th class="num">${esc(t(L, "eng.wbsDepthCol"))}</th>
+          <th>${esc(t(L, "eng.wbsParentCol"))}</th><th class="num">${esc(t(L, "eng.wbsSeqCol"))}</th>
+          <th class="num">${esc(t(L, "eng.wbsRevCol"))}</th><th>${esc(t(L, "common.status"))}</th>
+          <th class="num">${esc(t(L, "eng.wbsPercentCol"))}</th><th class="num">${esc(t(L, "eng.wbsMilestoneCol"))}</th></tr></thead>
+        <tbody>${matched.map(rowFor).join("")}</tbody>
+      </table></div>`}
+      <p class="mono tertiary" style="font-size:10px;margin:8px 14px 12px" data-wbs-shape>${esc(t(L, "eng.wbsShapeNote", {
+        rows: fmtNum(L, reads.rows == null ? 0 : reads.rows),
+        roots: fmtNum(L, reads.roots || 0),
+        byLink: fmtNum(L, reads.rootsByParentKind || 0),
+        depth: fmtNum(L, reads.maxDepth || 0),
+        detached: fmtNum(L, reads.detachedNodes || 0),
+        orphans: fmtNum(L, reads.parentMissing || 0),
+      }))}${reads.detachedNodes ? ` · ${esc(t(L, "eng.wbsDetachedNote", { n: fmtNum(L, reads.detachedNodes) }))}` : ""}${reads.parentMissing ? ` · ${esc(t(L, "eng.wbsOrphanNote", { n: fmtNum(L, reads.parentMissing) }))}` : ""}</p>
+    </div>
+    ${sel ? `<div class="card" style="margin-top:12px" data-wbs-panel data-wbs-id="${esc(sel.id)}" data-status="${esc(sel.status || "")}"
+        data-percent="${sel.percent == null ? "" : esc(sel.percent)}" data-technique="${esc(sel.technique || "")}"
+        data-milestones="${sel.milestoneRows == null ? "" : esc(sel.milestoneRows)}" data-activities="${sel.activityCount == null ? "" : esc(sel.activityCount)}">
+      <div class="card__head"><h2 class="card__title">${icon("branch", "icon-sm")}${esc(sel.name == null ? sel.id : sel.name)}</h2>
+        <span class="mono tertiary" style="font-size:10px">${esc(sel.id)}</span></div>
+      <div class="card__body">${detailFacts}</div>
+    </div>` : ""}
+    <div class="card" style="margin-top:12px" data-wbs-counts data-wbs-answered="${view && view.countsAnswered ? "true" : "false"}">
+      <div class="card__head"><h2 class="card__title">${icon("table", "icon-sm")}${esc(t(L, "eng.wbsCountsCard"))}</h2>
+        <span class="caps-label">${esc(WBS_SCHEDULE_ROUTE)} · ${esc(WBS_SCHEDULE_CONTRACT)}</span></div>
+      <div class="card__body">
+        ${dataState(L, sections.activities, { emptyKey: "eng.wbsCountsEmpty", skeleton: 2, compact: true }) || `<p class="mono tertiary" style="font-size:11px" data-wbs-count-census>${esc(t(L, "eng.wbsCountCensus", {
+          activities: fmtNum(L, reads.activities || 0),
+          carrying: fmtNum(L, reads.activitiesCarryingNode || 0),
+          nodesWith: fmtNum(L, reads.nodesWithActivities || 0),
+          nodesWithout: fmtNum(L, reads.nodesWithoutActivities || 0),
+          outside: fmtNum(L, reads.activitiesWithoutNode || 0),
+          total: fmtNum(L, reads.nodes || 0),
+        }))}</p>`}
+        ${scheduleRefusal ? refusalNote(scheduleRefusal) : `<p class="mono tertiary" style="font-size:10px;margin-top:6px">${esc(t(L, "eng.wbsCountHere", {
+          nodes: fmtNum(L, nodes.filter((n) => (n.activityCount || 0) > 0).length),
+        }))}</p>`}
+        ${statusTally || techniqueTally ? `<p class="mono tertiary" style="font-size:10px;margin-top:6px" data-wbs-tally>${esc(t(L, "eng.wbsTallyNote", {
+          statuses: statusTally || "—", techniques: techniqueTally || "—",
+        }))}</p>` : ""}
+      </div>
+    </div>
+    <div class="card" style="margin-top:12px" data-wbs-gaps>
+      <div class="card__head"><h2 class="card__title">${icon("alert", "icon-sm")}${esc(t(L, "eng.wbsGapsCard"))}</h2></div>
+      <div class="card__body">
+        ${facts([
+          ["eng.wbsStartDateField", `<span class="tertiary">${esc(t(L, "eng.wbsNotAnswered"))}</span>`],
+          ["eng.wbsFinishDateField", `<span class="tertiary">${esc(t(L, "eng.wbsNotAnswered"))}</span>`],
+          ["eng.wbsCostField", `<span class="tertiary">${esc(t(L, "eng.wbsNotAnswered"))}</span>`],
+          ["eng.wbsRollupField", `<span class="tertiary">${esc(t(L, "eng.wbsNotAnswered"))}</span>`],
+        ])}
+        <div class="context-note" style="margin-top:10px">${icon("info", "icon-sm")}<span>${esc(t(L, "eng.wbsGapDates"))}</span></div>
+        <div class="context-note" style="margin-top:6px">${icon("info", "icon-sm")}<span>${esc(t(L, "eng.wbsGapPercent", {
+          carried: fmtNum(L, reads.percentCarried || 0), total: fmtNum(L, reads.nodes || 0),
+        }))}</span></div>
+        <div class="context-note" style="margin-top:6px">${icon("info", "icon-sm")}<span>${esc(t(L, "eng.wbsGapMilestones", {
+          rows: fmtNum(L, reads.milestoneRows || 0), nodes: fmtNum(L, reads.milestoneNodes || 0),
+          route: "GET …/p6/wbs/:wbs_id/milestones",
+        }))}</span></div>
+      </div>
+    </div>
+    <div class="card" style="margin-top:12px" data-wbs-writes>
+      <div class="card__head"><h2 class="card__title">${icon("lock", "icon-sm")}${esc(t(L, "eng.wbsWritesCard"))}</h2>
+        <span class="caps-label">${esc(t(L, "eng.wbsWritesReadsOnly"))}</span></div>
+      <div class="card__body">
+        <p class="mono tertiary" style="font-size:11px">${esc(t(L, "eng.wbsWritesRoute", { route: (view && view.writes && view.writes.route) || "—" }))}</p>
+        <p class="mono tertiary" style="font-size:10px;margin-top:6px">${esc(t(L, "eng.wbsWritesSent", { n: view && view.writes && view.writes.attempted ? "?" : "0" }))}</p>
+      </div>
+    </div>
+    <div class="context-note" style="margin-top:12px" data-wbs-provenance>
+      ${icon("info", "icon-sm")}<span>${esc(t(L, "eng.wbsReadsNote", {
+        nodes: fmtNum(L, reads.nodes || 0),
+        activities: reads.activities == null ? "—" : fmtNum(L, reads.activities),
+        nodesStatus: reads.nodesReadStatus == null ? "—" : reads.nodesReadStatus,
+        scheduleStatus: reads.scheduleStatus == null ? "—" : reads.scheduleStatus,
+      }))}${dupCodes ? ` · ${esc(t(L, "eng.wbsDupCodes", { n: fmtNum(L, reads.duplicateCodeValues || 0), list: dupCodes }))}` : ""}${reads.duplicateIds ? ` · ${esc(t(L, "eng.wbsDupIds", { n: fmtNum(L, reads.duplicateIds) }))}` : ""}</span>
+      ${q ? `<span class="mono tertiary" style="font-size:10px">${esc(t(L, "eng.wbsFilterNote", { shown: fmtNum(L, matched.length), total: fmtNum(L, reads.nodes || 0) }))}</span>` : ""}
+      ${reads.milestonesCarried === false && reads.nodes ? `<span class="mono tertiary" style="font-size:10px">${esc(t(L, "eng.wbsMemberAbsent"))}</span>` : ""}
+    </div>
+    <div class="context-note" style="margin-top:8px" data-wbs-open>
+      ${icon("alert", "icon-sm")}<span>${esc(t(L, "eng.wbsUsageNote"))}</span>
     </div>
   </div>`;
 }

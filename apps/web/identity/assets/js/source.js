@@ -25,13 +25,13 @@ export const MODE_LIVE = "live-cubi";
    environment at a time in the owner's order (Enterprise, Scenario, Reports,
    Assistant, Workbench); an unbound environment keeps the sample model and says so. With the
    Workbench bound last, no identity *environment* reads the sample set any more.
-   `resources` and `activities` are different in kind and are named here anyway: they are the two bound
-   surfaces inside the Engineering environment, whose other tabs (wbs, gantt, costs,
-   progress, baselines, calendars, relationships, reports) are still the prototype's. So for the Resources
-   and Activities tabs the printed mode is the surface's, not the environment's — see `surfaceMode` and
-   the status line in app.js — and an unbound Engineering tab must never inherit either name's live
+   `resources`, `activities` and `wbs` are different in kind and are named here anyway: they are the three
+   bound surfaces inside the Engineering environment, whose other tabs (gantt, costs,
+   progress, baselines, calendars, relationships, reports) are still the prototype's. So for the Resources,
+   Activities and WBS tabs the printed mode is the surface's, not the environment's — see `surfaceMode` and
+   the status line in app.js — and an unbound Engineering tab must never inherit any bound name's live
    claim. They are data ids and not routed environments: no visitor can ask for `/identity/activities`. */
-export const BOUND_ENVIRONMENTS = ["enterprise", "scenario", "reports", "assistant", "workbench", "resources", "activities"];
+export const BOUND_ENVIRONMENTS = ["enterprise", "scenario", "reports", "assistant", "workbench", "resources", "activities", "wbs"];
 
 const EVM_READ_CONTRACT = "p6-earned-value-read-model.v1";
 const EVM_PERIOD_CONTRACT = "p6-earned-value-period-series.v1";
@@ -574,8 +574,10 @@ export function environmentDataMode(environment) {
    Resources screen is in: the Engineering environment still renders the prototype, and its Resources
    tab now renders the register. The printed line describes the surface under the visitor's eyes, so
    the tab is named here rather than inheriting the environment's answer — and a tab that is not on
-   this list keeps the environment's mode, so no other Engineering tab can borrow this claim. */
-const BOUND_TABS = { engineering: ["resources", "activities"] };
+   this list keeps the environment's mode, so no other Engineering tab can borrow this claim.
+   `wbs` joins with unit 23: the hierarchy the tab draws is the served `p6/wbs` read, so the sample
+   explorer's invented dates, cost and milestone rollup no longer stand under a live label. */
+const BOUND_TABS = { engineering: ["resources", "activities", "wbs"] };
 
 export function surfaceMode(environment, tab) {
   if (tab && (BOUND_TABS[environment] || []).includes(tab)) return environmentDataMode(tab);
@@ -731,7 +733,7 @@ function buildPortfolioView({ rows, mapped, factsList, groups, risksRead, decisi
         tone: "neutral",
         series: null,
         /* Past the cap this card counts projects the table will never print, because `rows` is the whole
-           register (source.js:678 passes allRows) while the fan-out ran over the slice. The number stays
+           register (source.js:680 passes allRows) while the fan-out ran over the slice. The number stays
            register-scoped, so the claim attached to it has to say which register and how much of it was read.
            Same comparison as the truncation flag above, carried on both card lines and pinned to three copies. */
         basisKey: rows.length > MAX_REGISTER_ROWS ? "ent.kpiBasisRegisterTruncated" : "ent.kpiBasisRegister",
@@ -3060,7 +3062,7 @@ function pendingResourcesView() {
        float, dates as ISO or null, and **no as-of date and no planned start anywhere in it**.
      · Rows answer per project: the register's `CUBI-REF-*` projects answer 0, and the two preview
        fixtures answer 14 (`preview-rps-01`) and 6 (`preview-nse-02`) — 20 in the seeded table, which is
-       the figure `apps/web/e2e/preview-e2e.mjs:6266` asserts on. So the tab's census counts what the
+       the figure `apps/web/e2e/preview-e2e.mjs:6272` asserts on. So the tab's census counts what the
        route answered for the project under the visitor's eyes, and a register project reads as empty.
      · `GET …/p6/wbs` → 200, `p6-wbs-master-api.v1`, rows `{kind, wbs:{wbs_id, parent_kind, parent_wbs_id,
        code, name, sequence_number, record_revision, status, percent_complete_technique, percent_complete}}`
@@ -3412,6 +3414,308 @@ function pendingActivitiesView() {
       activities: 0, wbs: 0, activitiesWithoutWbsNode: 0, rowsWithoutStatus: 0,
       links: 0, linksWithoutActivity: 0, linksWithLag: 0, linksWithoutLag: 0,
       logicStatus: null, layoutStatus: null,
+    },
+  };
+}
+
+/* ============================== Engineering · WBS tab (map item 23) ==============================
+
+   What the platform answers here, measured on the booted preview rather than read off the handler
+   (`D:/Temp/u23/probe-live.log`, `D:/Temp/u23/probe-live.mjs`, against the runtime this branch is cut from):
+
+     · `GET …/p6/wbs` → **200**, envelope `{contract_version: "p6-wbs-master-api.v1", wbs_nodes}`, one row per
+       node shaped `{contract_version, kind: "p6_wbs_master", scope, wbs, milestones}` with `wbs` carrying
+       exactly the ten members `_dto` builds — `wbs_id, parent_kind, parent_wbs_id, code, name,
+       sequence_number, record_revision, status, percent_complete_technique, percent_complete`
+       (`p6_wbs_master_api.py:66-92`, envelope at `http/project_lifecycle_routes.py:4863-4867`). The answer
+       carries **no dates and no cost anywhere**: the sample explorer this unit replaced printed a start, a
+       finish, a percentage and a cost per node (`renderWbsExplorer`/`wbsNodeRow` at `317b54142`, computed over
+       `eng-model.js nodeStats`), and this read does not answer them.
+     · Node counts on this register: 129 for `CUBI-REF-001` (the resolver's default project, and the figure
+       map item 22 printed beside 180 activities), 145 for `CUBI-REF-003`, 7 for `preview-rps-01`, 3 for
+       `preview-nse-02`. Exactly one root per project (`parent_kind: "project"`), deepest chain 3 for the two
+       reference projects and 1 for the fixtures, and **no node names a parent the read did not list** —
+       `_visible_wbs_ids` (`p6_wbs_master_api.py:104+`) can in principle narrow a caller's set, so the
+       orphan-parent case is still counted and printed rather than assumed away.
+     · `percent_complete` is **null on every row of every project probed**, because the technique the register
+       answers is `activities` everywhere and `_dto` computes a percentage only for the `MILESTONES`
+       technique (`p6_wbs_master_api.py:70-75`). The screen therefore prints no completion figure at all —
+       a zero here would be this document doing arithmetic the platform declined to do.
+     · `milestones` is present on every row and **empty on every row** of this register, so the tab states the
+       count it was given (0) instead of the milestone rollup the sample drew. `GET …/p6/wbs/{id}/milestones`
+       does answer 200 with `kind: "p6_wbs_milestones"` for the same node, which is why the absence is
+       reported as the answer's, not as a route that does not exist.
+     · Codes are **not unique**. `preview-rps-01` answers the code `1` for two different nodes and
+       `preview-nse-02` answers `1`, `۱`, `۲` — Latin and Persian digits side by side. Everything below keys
+       on `wbs_id`; the code is printed exactly as answered, with its length and its duplicates counted.
+     · `status` answers `planned` on all 404 rows probed across the four projects, so the status column here
+       is the platform's answer and not the sample's four-tone badge.
+     · The activity counts come from `GET …/p6/activities` (`p6-activity-master-api.v1`, the read map item 22
+       bound): 180 rows name 48 distinct `wbs_id`s inside `CUBI-REF-001`'s 129 nodes and 54 inside
+       `CUBI-REF-003`'s 145, and no row names a node the read did not list. So most served nodes have no
+       activity under them, and the tab says which, rather than drawing a tree of only the populated branch.
+     · `POST …/p6/wbs` **is** composed on this runtime and answers 201 with the created row
+       (`http/project_lifecycle_routes.py:4868-4876`) — the opposite of the resource pool, where the write
+       family is absent. The tab still sends nothing: the unit binds reads, and the leg counts the absence of
+       any non-GET the way item 21 and item 22 count it.
+
+   Nothing in this block falls back to `data.js wbsNodes`. A node the read did not answer is absent, a
+   percentage the read left null is printed as null, and the counts beside the tree are this screen's
+   arithmetic over the served `wbs_id`s, labelled as such. */
+
+const WBS_NODE_CONTRACT = "p6-wbs-master-api.v1";
+const WBS_SCHEDULE_CONTRACT = "p6-activity-master-api.v1";
+const WBS_SECTION_KEYS = ["wbs", "activities"];
+
+let wbsTree = {
+  status: "idle", view: null, sections: pendingSections(WBS_SECTION_KEYS), error: null, promise: null,
+};
+
+/** The node as `/p6/wbs` answers it. Served names in, no renames into a friendlier shape. */
+function wbsNodeRecord(row) {
+  const w = (row && row.wbs) || row || {};
+  const text = (value) => (value == null || value === "" ? null : String(value));
+  /* `milestones` distinguishes "the answer carried the member and it was empty" from "the answer carried no
+     such member": the first is this register's fact, the second would be a contract change. */
+  const carried = Array.isArray(row && row.milestones) ? row.milestones.length : null;
+  return {
+    id: w.wbs_id == null ? "" : String(w.wbs_id),
+    code: text(w.code),
+    name: text(w.name),
+    parent: text(w.parent_wbs_id),
+    parentKind: text(w.parent_kind),
+    status: text(w.status),
+    technique: text(w.percent_complete_technique),
+    /* Kept as the answered value, `null` included. `_dto` returns a float only for the milestones
+       technique; coercing null to 0 would print a completion this read refused to compute. */
+    percent: w.percent_complete === undefined ? null : w.percent_complete,
+    percentCarried: w.percent_complete != null,
+    sequence: w.sequence_number == null ? null : String(w.sequence_number),
+    revision: w.record_revision == null ? null : String(w.record_revision),
+    milestoneRows: carried,
+    scopeRevision: row && row.scope && row.scope.project_revision != null
+      ? String(row.scope.project_revision) : null,
+  };
+}
+
+function buildWbsView({ projectId, nodesRead, scheduleRead }) {
+  const nodeRows = nodesRead.ok ? (nodesRead.payload.wbs_nodes || []) : [];
+  const nodes = nodeRows.map(wbsNodeRecord);
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  /* The tree is the answer's own parent links, not a code split: `1.COM` and `1.CON` are siblings whose
+     prefix means nothing to the platform, and the duplicate codes in `preview-rps-01` would merge them. */
+  const kids = new Map();
+  let parentMissing = 0;
+  for (const n of nodes) {
+    const known = Boolean(n.parent) && byId.has(n.parent);
+    n.parentMissing = Boolean(n.parent) && !known;
+    if (n.parentMissing) parentMissing += 1;
+    const key = known ? n.parent : "";
+    kids.set(key, [...(kids.get(key) || []), n]);
+  }
+  const order = new Map(nodes.map((n, i) => [n.id, i]));
+  for (const list of kids.values()) list.sort((a, b) => order.get(a.id) - order.get(b.id));
+  const roots = nodes.filter((n) => n.parentKind === "project" || !n.parent || !byId.has(n.parent));
+  const rootsByLink = nodes.filter((n) => n.parentKind === "project").length;
+  /* Depth is walked with a seen-set, because a parent chain that loops is a register the screen has to
+     print rather than recurse into. A node the roots cannot reach is not dropped: it is appended at the top
+     of the list, flagged `detached`, and counted, so the tab prints the node it was given and says the
+     chain never reaches a project. The count is of every unreachable node, while the push emits each id
+     once — a two-node loop is two unreachable nodes and one detached chain head, not two rows per node. */
+  const walk = (node, depth, seen) => {
+    const next = new Set(seen);
+    next.add(node.id);
+    const out = [];
+    for (const child of kids.get(node.id) || []) {
+      if (next.has(child.id)) continue;
+      out.push({ node: child, depth: depth + 1 }, ...walk(child, depth + 1, next));
+    }
+    return out;
+  };
+  const tree = [];
+  for (const root of roots) tree.push({ node: root, depth: 0 }, ...walk(root, 0, new Set()));
+  const unreachable = new Set(nodes.map((n) => n.id));
+  for (const entry of tree) unreachable.delete(entry.node.id);
+  const detachedNodes = unreachable.size;
+  for (const n of nodes) {
+    if (!unreachable.has(n.id)) continue;
+    const chain = [{ node: n, depth: 0, detached: true }, ...walk(n, 0, new Set())];
+    for (const entry of chain) unreachable.delete(entry.node.id);
+    tree.push(...chain);
+  }
+  const maxDepth = tree.reduce((n, entry) => Math.max(n, entry.depth), 0);
+
+  /* The counts are the schedule read's, folded onto the ids this read listed. A node with no activity under
+     it is a real shape of the register, so it is kept and counted rather than filtered out of the tree. */
+  const scheduleRows = scheduleRead.ok ? (scheduleRead.payload.activities || []) : null;
+  const under = new Map();
+  let activitiesWithoutNode = 0;
+  let rowsCarryingNode = 0;
+  if (scheduleRows) {
+    for (const row of scheduleRows) {
+      const a = (row && row.activity) || row || {};
+      const id = a.wbs_id == null || a.wbs_id === "" ? null : String(a.wbs_id);
+      if (!id) continue;
+      rowsCarryingNode += 1;
+      if (!byId.has(id)) { activitiesWithoutNode += 1; continue; }
+      under.set(id, (under.get(id) || 0) + 1);
+    }
+  }
+  for (const n of nodes) n.activityCount = under.has(n.id) ? under.get(n.id) : (scheduleRows ? 0 : null);
+
+  const codeSeen = new Map();
+  for (const n of nodes) codeSeen.set(n.code, (codeSeen.get(n.code) || 0) + 1);
+  const duplicateCodes = [...codeSeen.entries()].filter(([code, n]) => code !== null && n > 1);
+  const statuses = {};
+  const techniques = {};
+  for (const n of nodes) {
+    statuses[n.status || "—"] = (statuses[n.status || "—"] || 0) + 1;
+    techniques[n.technique || "—"] = (techniques[n.technique || "—"] || 0) + 1;
+  }
+  return {
+    synthetic: false,
+    pending: false,
+    projectId,
+    contract: nodesRead.ok ? nodesRead.payload.contract_version || null : null,
+    scopeRevision: nodes.length ? nodes[0].scopeRevision : null,
+    rows: tree,
+    nodes,
+    /* The write family exists on this runtime; the tab's choice not to use it is stated, not implied by a
+       missing route. The card prints `refused: null` and the reason next to the disabled control. */
+    writes: { composed: true, attempted: false, route: "POST …/p6/wbs → 201 (project_lifecycle_routes.py:4868-4876)" },
+    nodeError: nodesRead.ok
+      ? (contractMismatch(nodesRead.payload && nodesRead.payload.contract_version, WBS_NODE_CONTRACT) ? CONTRACT_MISMATCH.code : null)
+      : (nodesRead.error ? nodesRead.error.code : null),
+    scheduleError: scheduleRead.ok
+      ? (contractMismatch(scheduleRead.payload && scheduleRead.payload.contract_version, WBS_SCHEDULE_CONTRACT) ? CONTRACT_MISMATCH.code : null)
+      : (scheduleRead.error ? scheduleRead.error.code : null),
+    countsAnswered: scheduleRows !== null,
+    refused: { activities: refusalOf(scheduleRead) },
+    statuses,
+    techniques,
+    reads: {
+      nodes: nodes.length,
+      rows: tree.length,
+      roots: roots.length,
+      rootsByParentKind: rootsByLink,
+      maxDepth,
+      detachedNodes,
+      duplicateIds: nodes.length - byId.size,
+      parentMissing,
+      percentCarried: nodes.filter((n) => n.percentCarried).length,
+      milestoneRows: nodes.reduce((sum, n) => sum + (n.milestoneRows || 0), 0),
+      milestoneNodes: nodes.filter((n) => (n.milestoneRows || 0) > 0).length,
+      milestonesCarried: nodes.every((n) => n.milestoneRows !== null) && nodes.length > 0,
+      duplicateCodeValues: duplicateCodes.length,
+      duplicateCodeExamples: duplicateCodes.slice(0, 3).map(([code, n]) => `${code}×${n}`),
+      maxCodeLength: nodes.reduce((n, node) => Math.max(n, node.code ? node.code.length : 0), 0),
+      activities: scheduleRows ? scheduleRows.length : null,
+      activitiesCarryingNode: scheduleRows ? rowsCarryingNode : null,
+      activitiesWithoutNode,
+      nodesWithActivities: scheduleRows ? nodes.filter((n) => (n.activityCount || 0) > 0).length : null,
+      nodesWithoutActivities: scheduleRows ? nodes.filter((n) => n.activityCount === 0).length : null,
+      nodesReadStatus: nodesRead.status || null,
+      scheduleStatus: scheduleRead.status || null,
+    },
+  };
+}
+
+function buildWbsSections({ nodesRead, scheduleRead, view }) {
+  const frame = (read, expected, empty) => {
+    if (!read.ok) return assistantBlockedFrame(read.error);
+    if (contractMismatch(read.payload && read.payload.contract_version, expected)) return assistantBlockedFrame(CONTRACT_MISMATCH);
+    return assistantReadyFrame(empty ? "empty" : "ready");
+  };
+  /* Two frames. The node read is the spine; the schedule read only feeds the counts, so a schedule refusal
+     becomes a stated absence beside the tree (`countsAnswered: false`) rather than a blocked tab — the tree
+     the platform answered is still the platform's tree. */
+  return {
+    wbs: frame(nodesRead, WBS_NODE_CONTRACT, view.reads.nodes === 0),
+    activities: frame(scheduleRead, WBS_SCHEDULE_CONTRACT, view.reads.activities === 0),
+  };
+}
+
+async function runWbs() {
+  wbsTree = { ...wbsTree, status: "loading", sections: pendingSections(WBS_SECTION_KEYS), error: null, view: null };
+  publish("loading", "wbs");
+  const gate = projectReadGate();
+  if (!gate.allowed) return failWbs({ code: gate.reason, retryable: false });
+  const ctx = bridgeContext() || {};
+  const projectId = ctx.projectId || "CUBI-REF-001";
+  const base = `/api/projects/${encoded(projectId)}`;
+  const [nodesRead, scheduleRead] = await Promise.all([
+    readJson(`${base}/p6/wbs`),
+    readJson(`${base}/p6/activities`),
+  ]);
+  if (!nodesRead.ok) return failWbs(nodesRead.error);
+  if (contractMismatch(nodesRead.payload && nodesRead.payload.contract_version, WBS_NODE_CONTRACT)) {
+    return failWbs(CONTRACT_MISMATCH);
+  }
+  const view = buildWbsView({ projectId, nodesRead, scheduleRead });
+  wbsTree = {
+    ...wbsTree,
+    status: "ready",
+    view,
+    error: null,
+    sections: buildWbsSections({ nodesRead, scheduleRead, view }),
+  };
+  publish("ready", "wbs");
+  return wbsTree;
+}
+
+function failWbs(error) {
+  const sections = {};
+  for (const key of WBS_SECTION_KEYS) sections[key] = assistantBlockedFrame(error);
+  wbsTree = { ...wbsTree, status: "blocked", view: null, sections, error };
+  publish("blocked", "wbs");
+  return wbsTree;
+}
+
+export function loadWbs({ force = false } = {}) {
+  if (wbsTree.promise && !force) return wbsTree.promise;
+  const run = runWbs();
+  wbsTree = { ...wbsTree, promise: run };
+  return run;
+}
+
+export function wbsState() {
+  return wbsTree;
+}
+
+export function wbsView() {
+  if (wbsTree.view) return wbsTree.view;
+  if (isEnvironmentBound("wbs")) return pendingWbsView();
+  return null;
+}
+
+export function wbsSections() {
+  return wbsTree.sections;
+}
+
+/* Empty on purpose: a bound screen shows a frame, not a hierarchy, until the platform answers. */
+function pendingWbsView() {
+  return {
+    synthetic: false,
+    pending: true,
+    projectId: null,
+    contract: null,
+    scopeRevision: null,
+    rows: [],
+    nodes: [],
+    writes: { composed: true, attempted: false, route: "POST …/p6/wbs" },
+    nodeError: null,
+    scheduleError: null,
+    countsAnswered: false,
+    refused: { activities: null },
+    statuses: {},
+    techniques: {},
+    reads: {
+      nodes: 0, rows: 0, roots: 0, rootsByParentKind: 0, maxDepth: 0, detachedNodes: 0, duplicateIds: 0,
+      parentMissing: 0, percentCarried: 0, milestoneRows: 0, milestoneNodes: 0, milestonesCarried: false,
+      duplicateCodeValues: 0, duplicateCodeExamples: [], maxCodeLength: 0,
+      activities: null, activitiesCarryingNode: null, activitiesWithoutNode: 0,
+      nodesWithActivities: null, nodesWithoutActivities: null,
+      nodesReadStatus: null, scheduleStatus: null,
     },
   };
 }
