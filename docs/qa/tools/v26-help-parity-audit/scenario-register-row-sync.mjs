@@ -300,7 +300,8 @@ const HARNESS_NAMED = [
   // the shipped dialog posted the find/replace pair in a sibling key where the engine validates it as `value`
   // (src/construction_pm/global_change_api.py:532-534 into _validate_replacement :352-363), so every Replace
   // preview answered 400. The unit repaired the boot order, the popup, the unpinned locale, the invented needle and
-  // the sleep, put the pair on `value` in 4a37680e4, and run 51322411837 on e6338947e came back 8 scenarios / 8
+  // the sleep, put the pair on `value` in 4a37680e4 - a branch head no ref carries, which a reader opens only through the booked
+  // head e6338947e below, and whose landed form is 155118944 (#2775) - and run 51322411837 on e6338947e came back 8 scenarios / 8
   // pass / 0 fail with 5 frames, 0 apiFailures and 0 unclaimed noise. Listed so this row is written from that
   // downloaded artifact: the local served runs were rehearsals, and a row scored from one would be the typed
   // VERIFIED CB-65b refused to leave in the register.

@@ -14,6 +14,17 @@
  * not what the history implies, so the carried prose stays derived from evidence instead of becoming a fourth
  * hand-maintained copy of the register.
  *
+ * KB-07 made the attribution per cell, because the row was the wrong unit. A register row is one TSV line, so
+ * blaming the line credits every cell on it to whichever commit last rewrote any of them: repairing one sentence
+ * in ENG-KEY-K037's `divergence` re-labelled that row's five never-edited cells from `057f49c20` to the branch
+ * head, and `--verify` called the file correct. That false attribution is why every register landing on this line
+ * since `#2775` needed a follow-up re-emit (CB-66d, KB-04b, CB-69g, KB-06f): a squash-merge rewrites the branch
+ * commit, and thirty-odd cells end up naming a commit main never received through no fault of their own. So
+ * `source_commit` now answers "which commit put this text here" - the oldest writer of the newest run that still
+ * carries it - while the carry/refresh decision keeps asking "which commit last rewrote this line", because it
+ * weighs the artefact against the tool's disposition for that row. Those were always different questions; only
+ * the second was ever row-shaped. `--verify` checks the first one too, as PROVENANCE_NOT_INTRODUCED.
+ *
  *   node key-matrix-drift-provenance.mjs            # the decision table on stdout
  *   node key-matrix-drift-provenance.mjs --emit     # rewrite key-matrix-overrides.tsv from history
  *   node key-matrix-drift-provenance.mjs --verify   # exit 1 when the tracked file disagrees
@@ -95,24 +106,43 @@ try {
     }
   }
 
-  // 2. which commit wrote each drifted row's current text (blame-scoped, never assumed).
-  const wanted = new Set(drift.map((d) => d.id));
-  const blame = new Map();
+  // 2. Two questions over one walk. `rowTouched` is the newest commit whose patch rewrote the whole committed line
+  // - the row-level fact the carry/refresh decision needs, unchanged from CB-65b. `cellIntro` is per cell: the
+  // oldest writer in the newest run that still carries the committed text, which is the commit that introduced it.
+  // A commit that touches the row with different text ends that cell's walk, so the cell is credited to a commit
+  // whose own patch proves it wrote that text, and not to a neighbour's edit on the same line.
+  const rowTouched = new Map();
+  const cellIntro = new Map();
+  const states = drift.map((d) => ({ ...d, j: cols.indexOf(d.col), candidate: null, done: false }));
+  const undecided = new Map();
+  for (const st of states) undecided.set(st.id, (undecided.get(st.id) ?? 0) + 1);
   for (const c of git(["log", "--format=%H%x09%ad%x09%s", "--date=short", "--", MATRIX]).trim().split("\n")) {
-    if (!wanted.size) break;
+    if (!undecided.size) break;
     const [sha, date, subject] = c.split("\t");
+    const rec = { sha: sha.slice(0, 9), date, subject };
     for (const line of git(["show", "--pretty=format:", "--unified=0", sha, "--", MATRIX]).split("\n")) {
       if (!line.startsWith("+")) continue;
       const body = line.slice(1).replace(/\r$/, "");
-      const id = body.split("\t")[0];
+      const f = body.split("\t");
+      const id = f[0];
       const cells = committed.get(id);
-      if (wanted.has(id) && cells && body === cells.join(TAB)) {
-        blame.set(id, { sha: sha.slice(0, 9), date, subject });
-        wanted.delete(id);
+      if (!cells || f.length !== cols.length || !undecided.has(id)) continue;
+      if (!rowTouched.has(id) && body === cells.join(TAB)) rowTouched.set(id, rec);
+      for (const st of states) {
+        if (st.id !== id || st.done) continue;
+        if (f[st.j] === st.committed) st.candidate = rec;
+        else {
+          st.done = true;
+          undecided.set(id, undecided.get(id) - 1);
+          if (!undecided.get(id)) undecided.delete(id);
+        }
       }
     }
   }
-  for (const id of wanted) console.log("note: " + id + " is not in any patch - its committed text is the generator's own output");
+  for (const st of states) cellIntro.set(st.id + "|" + st.col, st.candidate ?? rowTouched.get(st.id) ?? null);
+  for (const id of new Set(drift.map((d) => d.id))) if (!rowTouched.has(id)) {
+    console.log("note: " + id + " is not in any patch - its committed text is the generator's own output");
+  }
 
   // 3. when was that row's disposition last written in the committed tool blob?
   // HEAD's blob, not the worktree's: the spans below index into `git blame HEAD`, and the two files differ by
@@ -151,7 +181,7 @@ try {
   const canon = (s) => s.replace(LINE_RE, ":N");
   const rows = drift.map((d) => {
     const key = d.id.replace(/^ENG-KEY-/, "");
-    const b = blame.get(d.id);
+    const b = rowTouched.get(d.id);
     const t = toolSide.get(key);
     let decision;
     let why;
@@ -171,7 +201,7 @@ try {
       decision = "carry";
       why = "hand correction " + b.sha + " " + b.date + " is not older than the tool's " + t.sha + " " + t.date;
     }
-    return { ...d, blame: b, tool: t, decision, why };
+    return { ...d, blame: b, intro: cellIntro.get(d.id + "|" + d.col), tool: t, decision, why };
   });
   const carry = rows.filter((r) => r.decision === "carry");
   const refresh = rows.filter((r) => r.decision === "refresh");
@@ -181,7 +211,10 @@ try {
     + " rows; carried " + carry.length + ", refreshed " + refresh.length + " " + JSON.stringify(byCol));
   for (const r of refresh) console.log("  refresh " + r.id + "." + r.col + " - " + r.why);
   const commits = new Map();
-  for (const r of carry) if (!commits.has(r.blame.sha)) commits.set(r.blame.sha, r.blame.date + " " + r.blame.subject.slice(0, 66));
+  for (const r of carry) {
+    const src = r.intro ?? r.blame;
+    if (!commits.has(src.sha)) commits.set(src.sha, src.date + " " + src.subject.slice(0, 66));
+  }
   console.log("carried prose comes from " + commits.size + " commits:");
   for (const [sha, what] of [...commits].sort((a, b) => (a[1] < b[1] ? -1 : 1))) console.log("  " + sha + " " + what);
 
@@ -190,8 +223,9 @@ try {
   const lines = ["row_id\tfield\ttext\tsource_commit\tsource_note\tprior_hash"];
   for (const r of [...carry].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1
     : order.get(a.id + "." + a.col) - order.get(b.id + "." + b.col)))) {
-    const note = (r.blame.date + " " + r.blame.subject.replace(/\s+/g, " ").trim()).slice(0, 88);
-    lines.push([r.id, r.col, r.committed, r.blame.sha, note, "sha1:" + short(r.generated)].join("\t"));
+    const src = r.intro ?? r.blame;
+    const note = (src.date + " " + src.subject.replace(/\s+/g, " ").trim()).slice(0, 88);
+    lines.push([r.id, r.col, r.committed, src.sha, note, "sha1:" + short(r.generated)].join("\t"));
   }
   const derived = lines.join("\n") + "\n";
   if (ARGS.includes("--emit")) {
@@ -217,9 +251,29 @@ try {
       const f = l.split("\t");
       const sha = (f[3] ?? "").trim();
       const note = (f[4] ?? "").trim();
-      if (sha && !named.has(sha)) named.set(sha, { n: 0, date: (/^(\d{4}-\d{2}-\d{2})/.exec(note) ?? [])[1] ?? "" });
-      if (sha) named.get(sha).n += 1;
+      if (sha && !named.has(sha)) named.set(sha, { n: 0, keys: new Set(), date: (/^(\d{4}-\d{2}-\d{2})/.exec(note) ?? [])[1] ?? "" });
+      if (sha) { named.get(sha).n += 1; named.get(sha).keys.add((f[0] ?? "") + "|" + (f[1] ?? "")); }
     }
+    /* The register as each named commit holds it, read once per commit and cached: the introduction check below
+       needs both the commit and its parent, and a cell's claim is only true of one of them. Rows are keyed by
+       row_id so a re-added row still compares on its own text. */
+    const cellCache = new Map();
+    const cellsOf = (rev) => {
+      if (!cellCache.has(rev)) {
+        const map = new Map();
+        let text = null;
+        try { text = git(["show", rev + ":" + MATRIX]); } catch { text = null; }
+        if (text !== null) {
+          for (const line of text.replace(/\r\n/g, "\n").split("\n")) {
+            if (line.startsWith("ENG-KEY-")) { const f = line.split("\t"); map.set(f[0], f); }
+          }
+        }
+        cellCache.set(rev, map);
+      }
+      return cellCache.get(rev);
+    };
+    const trackedText = new Map();
+    for (const l of cells) { const f = l.split("\t"); trackedText.set((f[0] ?? "") + "|" + (f[1] ?? ""), f[2] ?? ""); }
     if (shallow) {
       console.log("PROVENANCE NOTE shallow clone (" + git(["rev-list", "--count", "HEAD"]).trim()
         + " commits on disk) - reachability of the " + named.size + " named commits is not checkable here");
@@ -247,6 +301,27 @@ try {
         if (info.date && when !== info.date) {
           fail("PROVENANCE_ERROR note_date_mismatch " + sha + " is " + when + ", the note says " + info.date);
         }
+        /* Reachable, real, and correctly dated still does not make the claim true. The column says this commit is
+           where the cell's text came from, so the commit's own register has to carry that text and its parent must
+           not already have carried it. Row-level blame broke this silently: one edited cell attributed its whole
+           row, which is the false provenance KB-07 removes. */
+        for (const key of info.keys) {
+          const [id, col] = key.split("|");
+          const j = cols.indexOf(col);
+          const at = cellsOf(sha).get(id)?.[j] ?? "";
+          const before = cellsOf(sha + "^1").get(id)?.[j] ?? "";
+          const want = trackedText.get(key) ?? "";
+          if (at !== want) {
+            fail("PROVENANCE_NOT_INTRODUCED " + OUT + " attributes " + id + "." + col + " to " + sha
+              + ", but that commit's register does not hold the cell text the carry file stores there");
+          }
+          if (before === at) {
+            fail("PROVENANCE_NOT_INTRODUCED " + OUT + " attributes " + id + "." + col + " to " + sha
+              + ", whose parent already carries the same text - the cell was written earlier, and naming a later"
+              + " commit that only rewrote a neighbour on the same row is the false attribution that made a re-emit"
+              + " necessary after every squash");
+          }
+        }
       }
       console.log("PROVENANCE REACHABLE " + named.size + " named commits, each an ancestor of HEAD, each touching "
         + MATRIX + " on the date its note states");
@@ -271,10 +346,11 @@ try {
       // a branch commit that a squash-merge rewrote. `git gc` prunes it again.
       const orphan = git(["commit-tree", git(["rev-parse", "HEAD^{tree}"]).trim(),
         "-m", "provenance control plant: a carry commit no branch holds"]).trim();
-      const plant = (tag, sha) => {
+      const plant = (tag, sha, note) => {
         const at = trackedLines.findIndex((l) => l.startsWith("ENG-KEY-"));
         const f = trackedLines[at].split("\t");
         f[3] = sha;
+        if (note) f[4] = note;
         const copy = trackedLines.slice();
         copy[at] = f.join("\t");
         const p = join(tmp, "plant-" + tag + ".tsv");
@@ -297,25 +373,55 @@ try {
         }
         return { out, code };
       };
+      const first = trackedLines.find((l) => l.startsWith("ENG-KEY-")).split("\t");
+      /* A commit that rewrote a cell's NEIGHBOUR while its own text sat unchanged is the false attribution KB-07
+         removed, and this clone's history is full of them: every squash-merged register landing credits the whole
+         row to one commit. So the plant is found rather than invented - a commit where the first tracked cell reads
+         the same in the commit and in its parent, which means that commit did not introduce it. */
+      const j0 = cols.indexOf(first[1]);
+      let late = "";
+      let lateNote = "";
+      for (const c of git(["log", "--format=%H%x09%ad%x09%s", "--date=short", "--", MATRIX]).trim().split("\n")) {
+        const [sha, date, subject] = c.split("\t");
+        const at = cellsOf(sha).get(first[0])?.[j0] ?? "";
+        const before = cellsOf(sha + "^1").get(first[0])?.[j0] ?? "";
+        if (at && at === first[2] && before === at) {
+          late = sha.slice(0, 9);
+          lateNote = (date + " " + subject.replace(/\s+/g, " ").trim()).slice(0, 88);
+          break;
+        }
+      }
       const plants = [
         // Nine characters, the shape every real cell carries: an abbreviation of an object this clone holds has to
         // be classified the same way its full sha is, or the audit is only reading length.
         ["unreachable_commit", plant("unreachable", orphan.slice(0, 9)), "PROVENANCE_UNREACHABLE_COMMIT"],
         ["absent_commit", plant("absent", "000000000"), "PROVENANCE_ABSENT_COMMIT"],
       ];
+      if (late) plants.push(["not_the_introducer", plant("late", late, lateNote), "PROVENANCE_NOT_INTRODUCED"]);
+      else console.log("CONTROL note not_the_introducer skipped - no commit in this history leaves the first tracked cell unchanged");
       let escaped = 0;
       for (const [tag, p, want] of plants) {
         const r = run(p);
         const caught = r.code !== 0 && r.out.includes(want);
         if (!caught) escaped += 1;
-        console.log("CONTROL " + tag + " caught=" + caught + " " + (r.out.match(/PROVENANCE_[A-Z_]+/) ?? ["-"])[0]);
+        // Which clause of a shared code fired matters: PROVENANCE_NOT_INTRODUCED has two shapes, and a plant that
+        // tripped "that commit does not hold the text" would not show the parent rule - the one row blame violated
+        // - to be load-bearing.
+        const clause = r.out.includes("parent already carries") ? " parent-carries"
+          : r.out.includes("does not hold the cell text") ? " text-absent" : "";
+        console.log("CONTROL " + tag + " caught=" + caught + " "
+          + (r.out.match(/PROVENANCE_[A-Z_]+/) ?? ["-"])[0] + clause);
       }
-      // The negative plant: a cell whose commit is reachable must not draw either complaint, even though its text
-      // still disagrees with the derivation. Without this the two refusals above could be firing on any drift.
-      const neg = run(plant("reachable", git(["log", "-1", "--format=%H", "HEAD", "--", MATRIX]).trim().slice(0, 9)));
-      const stillFine = !neg.out.includes("PROVENANCE_UNREACHABLE_COMMIT") && !neg.out.includes("PROVENANCE_ABSENT_COMMIT");
+      // The negative plant: a cell holding the attribution the derivation just chose must draw none of the three
+      // complaints, even though its text still disagrees with the regeneration. Without this the refusals above
+      // could be firing on any drift. Before this unit the value below was the row-level blame commit, which is
+      // precisely what PROVENANCE_NOT_INTRODUCED now rejects; the plant only passes because the column changed
+      // meaning from "who touched this line" to "who wrote this cell".
+      const neg = run(plant("reachable", first[3], first[4]));
+      const stillFine = !neg.out.includes("PROVENANCE_UNREACHABLE_COMMIT") && !neg.out.includes("PROVENANCE_ABSENT_COMMIT")
+        && !neg.out.includes("PROVENANCE_NOT_INTRODUCED");
       if (!stillFine) escaped += 1;
-      console.log("CONTROL reachable_commit_not_accused caught=" + stillFine);
+      console.log("CONTROL tracked_introducer_not_accused caught=" + stillFine);
       if (escaped) fail("PROVENANCE CONTROL FAIL " + escaped + " of " + (plants.length + 1)
         + " planted carries did not produce the named refusal");
       console.log("PROVENANCE CONTROL PASS: all " + (plants.length + 1) + " planted carries were classified correctly");
