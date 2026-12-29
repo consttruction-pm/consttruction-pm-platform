@@ -25,9 +25,11 @@ legs here rather than prose:
   `read_bytes().decode()` sites - and an explicit newline string disables universal-newline translation just as
   surely. The newline-kwarg leg plants that shape so the second source cannot rot back in.
 
-That leaves exactly one genuine finding in the tree, `tests/test_project_website_reports_v26.py:880`, in a file
-this line does not own (last touched by #2855 and #2853). It is recorded in `lf-needle-audit.exceptions` rather
-than rewritten, and the ratchet leg refuses an exception that no longer suppresses a real finding.
+That leaves zero findings in the tree. The one genuine hazard the first pass did not own -
+`tests/test_project_website_reports_v26.py:880`, a Help reader whose pieces kept a trailing CR on a CRLF
+checkout, in a file last touched by #2855 and #2853 - was recorded in `lf-needle-audit.exceptions` rather than
+rewritten, and PUB-001f (D-744) repaired it at the source by normalising that read. The list has nothing left to
+name and is gone; the ratchet leg stays so that any future entry has to earn its place the way the first did.
 
 The dual-regime leg is the fence's own HS-030: the same source bytes, written with LF and with CRLF endings, must
 give the same findings, or the instrument is the very defect it reports.
@@ -220,23 +222,34 @@ def test_the_detector_is_clean_on_itself(tmp_path):
 EXCEPTIONS = TOOL.with_suffix(".exceptions")
 
 
-def test_the_tree_carries_none_of_the_three_claims_outside_named_exceptions():
+def test_the_tree_carries_none_of_the_three_claims():
     """Scores `tests/` as CI will. A new refusal here means someone added a regime-dependent leg after this row.
 
-    One walk reports both sides of the exception list (`before exceptions: N findings, M suppressed`), which is
-    measured to be the whole difference: 1 finding, 1 suppressed, 0 refusing. Asserting the suppressed count in the
-    same breath as the clean score is what stops the list from silently covering nothing.
+    The walk used to report both sides of an exception list (`before exceptions: N findings, M suppressed`) because
+    one genuine finding sat in a file this line does not own. PUB-001f (D-744) repaired that file at the source and
+    took the list out, so the honest assertion is the unqualified one: 0 findings, scored with no `--except` in
+    front of it. A list that ever returns is guarded by the leg below, not sheltered by this one.
     """
-    proc = run_tool("--check", "--repo=%s" % str(REPO), "--except=%s" % str(EXCEPTIONS))
+    proc = run_tool("--check", "--repo=%s" % str(REPO))
     assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert "0 findings" in proc.stdout, proc.stdout
     assert "0 refusing" in proc.stdout, proc.stdout
-    assert "before exceptions: 1 findings, 1 suppressed by lf-needle-audit.exceptions" in proc.stdout, proc.stdout
 
 
 def test_an_exception_that_stops_biting_is_itself_a_refusal():
     """The ratchet on the ratchet: every listed file has to still produce a finding, or the exception is a
     shelter for whatever comes next. Re-pinning an exception to a file that no longer needs it is how a named
-    budget turns into a permanent exemption."""
+    budget turns into a permanent exemption.
+
+    PUB-001f (D-744) removed the last entry, so today there is no list and the leg asserts the state its removal
+    was meant to produce: the tree scores 0 findings with nothing named. The ratchet itself stays, because a
+    future entry has to suppress a real finding before it can shelter anything.
+    """
+    if not EXCEPTIONS.exists():
+        proc = run_tool("--check", "--repo=%s" % str(REPO))
+        assert proc.returncode == 0, proc.stdout + proc.stderr
+        assert "0 findings" in proc.stdout, proc.stdout
+        return
     listed = [ln.strip() for ln in EXCEPTIONS.read_text(encoding="utf-8").splitlines()
               if ln.strip() and not ln.startswith("#")]
     assert listed, "exception list is empty; drop the file and the leg that reads it"
