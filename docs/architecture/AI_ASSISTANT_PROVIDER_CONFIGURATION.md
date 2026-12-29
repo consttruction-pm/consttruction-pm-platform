@@ -107,6 +107,36 @@ Pinned by `test_cost_preference_breaks_same_tier_ties_toward_list_price`,
 `test_cost_never_demotes_a_higher_quality_tier` and
 `test_operator_default_never_outranks_measured_quality`.
 
+## Live CUBI-reads protocol (mission 63842 §8)
+
+`construction_pm/ai_providers/live_reads.py` is the canonical ten-step live-read
+protocol. Invariants, each pinned by `tests/test_ai_providers_live_reads.py`:
+
+- Every step addresses a DISTINCT canonical tool id registered as
+  `action="read"` in the source registry (`wbs.tree`, `activity.read`,
+  `schedule.health_summary`, `schedule.critical_path`, `progress.read`,
+  `tracking.read`, `evm.summary`, `baseline.variance`, `resource.capacity`,
+  `resource.leveling`); the runner executes through
+  Provider → Adapter → ProviderTurnService → AIActionRuntime only — no step
+  touches a repository or bespoke route.
+- A gateway that does not currently register all ten step tools raises
+  `CANONICAL_GATEWAY_INCOMPLETE`; the suite never silently shrinks to nine.
+- «Never Mock as Live» is structural: an adapter carrying a `script` attribute
+  (the test doubles) raises `MOCK_NOT_LIVE`, and a text answer that produced no
+  `read_executed` trace records as FAILED quality credit, not passed
+  (`test_grounded_read_rows_pass_and_silent_answers_are_recorded_as_failures`).
+- The live run is triple-gated: `CUBI_AI_LIVE_READS=1` (explicit opt-in), a
+  real composed adapter, and an operator-bound runtime factory / provider /
+  model. Prompts run with `allow_mutations=False`, so the protocol itself
+  cannot even leave proposal records on the project it reads.
+
+**GAP log as of 2026-12-29 (LOCAL_RUNTIME host):** no qualifying model exists;
+`gap_report` states the exact missing settings by NAME — `minimax: missing
+CUBI_AI_PROVIDERS_ENABLED, CUBI_MINIMAX_API_KEY`; `xiaomi-mimo: missing
+CUBI_AI_PROVIDERS_ENABLED, CUBI_MIMO_API_KEY` — and no rung above
+NOT_CONFIGURED is recorded for either provider until the ten live steps
+actually pass on a bound project.
+
 Routes (same authenticated, revision-checked boundary as everything else):
 
 - `GET  /api/projects/{project_id}/ai/provider/status` → `ai-provider-status.v1`: every
