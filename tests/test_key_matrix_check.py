@@ -50,6 +50,21 @@ whose sentences are wrong:
 - ``key-letter-collision-audit.mjs --check`` is green on the committed artefact and ``KEY_COLL_CONTROL=1`` catches
   all 19 of its planted shapes, so the refusal list above is an instrument and not a comment.
 
+COV-04 adds the two legs the file-cite guard needs - the twin of KB-07's commit-cite guard, one level further down the
+same sentence, because a cell can name a commit a reader can open and still point at a file that does not exist:
+
+- ``register-path-claims.mjs --check`` is green on the committed table, and the repairs it attests are read back out of
+  that table rather than quoted from this file: the keyboard row that cited ``shell.ts:2004`` - a file the repository
+  has never carried, three lines from where its menu row actually sits - resolves to
+  ``apps/web/src/workspace-desktop-shell.ts:2007``, the ``Tools Toolbar`` route cite moved off the blank line it was
+  resting on and onto ``_parse_scope``, and every keyboard cite that abbreviated ``pages.txt`` is ``cell-qualified`` to
+  a corpus the same cell names;
+- ``KEY_PATH_CONTROL=1`` plants all four refusals plus four negative controls outside the checkout, so a plant that
+  stops biting shows up as its own tag rather than as a green line count;
+- and this pair deliberately carries no ``fetch-depth`` skip, unlike every head leg in this file. The guard reads the
+  working tree, so it scores the same on a one-commit clone as on a full history. That is the difference between the
+  two instruments and the reason a register needs both.
+
 The in-place check is GREEN on this head: CB-65b reconciled the drift it used to report, so the register
 regenerates from the committed stage-41 evidence plus the tracked carry file. The leg still pins the
 *invariant* - no writes - and accepts either verdict, so a later unit that moves the register cannot turn
@@ -1466,3 +1481,112 @@ def test_the_head_guard_refuses_a_cite_the_reader_cannot_open() -> None:
         line = re.search(r"^CONTROL %s want=(\S+) caught=(\w+)" % re.escape(tag), out, re.M)
         assert line, "no verdict line for the %s plant" % tag
         assert line.group(2) == "true", "the %s plant escaped the guard: %s" % (tag, line.group(0))
+
+
+PATHCLAIMS_REL = pathlib.Path("docs") / "qa" / "tools" / "v26-help-parity-audit" / "register-path-claims.mjs"
+PATHTABLE_REL = pathlib.Path("docs") / "qa" / "tools" / "v26-help-parity-audit" / "register-path-claims.tsv"
+PATH_ACCEPTED = ("full-path", "suffix-unique", "basename-unique", "cell-qualified")
+PATH_REFUSALS = ("PATH_NOT_TRACKED", "PATH_AMBIGUOUS", "LINE_OUT_OF_RANGE", "LINE_BLANK")
+
+
+def _path_claims() -> list[list[str]]:
+    """The committed derived table, as rows of its ten columns. Read back, never recomputed here."""
+
+    return [l.split("\t") for l in io.open(REPO / PATHTABLE_REL, encoding="utf-8").read().splitlines()[1:]]
+
+
+def test_the_path_claims_table_matches_the_committed_register() -> None:
+    """COV-04: every file a ledger names is one a reader can open, and the table says how it was settled.
+
+    ``--check`` re-scans the five source ledgers cell by cell, resolves each of the 396 cites the published registers
+    print against ``git ls-files``, and refuses two things at once: a table that has drifted from that derivation, and
+    any cite in a state outside full-path / suffix-unique / basename-unique / cell-qualified. Before this unit the
+    measurement was 22 refuses - 18 bare ``pages.txt`` cites in cells that name none of the six corpora that file is
+    named in, 3 cites of a ``shell.ts`` the repository has never carried, and 1 landing on a blank line.
+
+    No ``_history_available()`` guard appears in this leg, and that is the point rather than an oversight. KB-07's
+    legs skip on a ``fetch-depth: 1`` checkout because reachability is a statement about a clone; this one needs only
+    the working tree, so a one-commit CI checkout runs it for real. Skipping here would be the leg lying about itself.
+
+    The leg also refuses to pass on an empty scan. A guard whose input list silently goes quiet reads as green, so the
+    ledgers that name files today, the number of cites found, and the three areas those cites reach are all pinned -
+    the same anti-vacuity the census legs give the register's shape.
+    """
+
+    _require_node()
+    result = subprocess.run(["node", str(PATHCLAIMS_REL), "--check"], capture_output=True, text=True,
+                            encoding="utf-8", errors="replace", cwd=str(REPO), timeout=1800)
+    out = result.stdout + result.stderr
+    assert result.returncode == 0, out[-1400:]
+    assert "PATHCHECK GREEN" in out, out[-700:]
+    assert "REFUSED" not in out, out[-700:]
+
+    rows = _path_claims()
+    assert len(rows) >= 390, "the scan found %d cites; it printed GREEN, so either the regex or the ledger list moved" % len(rows)
+    by_ledger = {}
+    for r in rows:
+        by_ledger[r[0]] = by_ledger.get(r[0], 0) + 1
+    assert set(by_ledger) <= {"keyboard", "context", "search", "toolbar", "register"}, sorted(by_ledger)
+    for tag in ("keyboard", "toolbar", "register", "context"):
+        assert by_ledger.get(tag), "ledger %s contributed no cite at all - the scan stopped reading it" % tag
+    assert {r[7] for r in rows} >= {"web", "help", "server"}, sorted({r[7] for r in rows})
+    assert all(r[5] in PATH_ACCEPTED for r in rows), [r[5] for r in rows if r[5] not in PATH_ACCEPTED][:6]
+    assert all(r[5] not in PATH_REFUSALS for r in rows), [r for r in rows if r[5] in PATH_REFUSALS][:3]
+
+    cell = {(r[0], r[1], r[4]): r for r in rows}
+    # K133's three cites named a file that has never existed, and were three lines short besides.
+    for cite, needle in (("apps/web/src/workspace-desktop-shell.ts:2007", "project.schedule-options"),
+                         ("apps/web/src/workspace-desktop-shell.ts:2069", "tools.level-resources"),
+                         ("apps/web/src/workspace-desktop-shell.ts:2369", "toolbar.schedule-options")):
+        row = cell[("keyboard", "ENG-KEY-K133", cite)]
+        assert row[5] == "full-path", row
+        assert needle in row[9], "the cite resolves but not to the row it claims: %s" % row[-1]
+    assert not [r for r in rows if re.search(r"(^|/)shell\.ts:", r[4])], "a bare shell.ts cite is published again"
+    # The shared basename is allowed only where the same cell says which corpus it means.
+    k023 = [r for r in rows if r[1] == "ENG-KEY-K023" and r[4].startswith("pages.txt:")]
+    assert k023, "the dissolve row's help cites left the table entirely"
+    assert all(r[5] == "cell-qualified" and r[6] == "docs/reference/help/engineering-v26/pages.txt" for r in k023), k023
+    assert "Alt-E, O" in cell[("keyboard", "ENG-KEY-K023", "pages.txt:2077")][9]
+    # The route cite that landed on a blank line now lands on the function that decides the path.
+    js = cell[("toolbar", "Tools Toolbar", "src/construction_pm/http/job_services_routes.py:553")]
+    assert js[5] == "full-path" and "_parse_scope" in js[9], js
+    assert not [r for r in rows if r[4].endswith("job_services_routes.py:175")], "the blank-line cite is back"
+    # A cite can stay resolvable and still name the wrong file. The toolbar register's row 124 said
+    # ``preview-e2e.mjs:5358`` dispatched a press without scrolling; the dispatch is ``press()``'s ``realClick`` in the
+    # global-change harness, and main's #2904 moving that other file is what made the difference visible. The repaired
+    # cite has to publish and the mis-pointed one has to stay gone - the exact form, so a correct cite of that same
+    # harness remains legal.
+    gc = cell[("toolbar", "Tools Toolbar", "apps/web/e2e/global-change-v26.mjs:496")]
+    assert gc[5] == "full-path" and "realClick" in gc[9], gc
+    assert not [r for r in rows if r[4] == "apps/web/e2e/preview-e2e.mjs:5358"], \
+        "the row 124 cite that named the wrong harness is published again"
+
+
+def test_the_path_guard_refuses_a_file_the_reader_cannot_open() -> None:
+    """``KEY_PATH_CONTROL=1`` plants four refusals and four controls in a ledger copy written outside the checkout.
+
+    Each plant is judged by the findings attributed to its own row id, so the published ledgers can neither mask a
+    plant nor condemn one. The negative plants - a full tracked path, the same path abbreviated under the cell's own
+    corpus name, the bare corpus token, and a range that starts on a blank and ends on the field - are pre-checked
+    against the real tree before the child runs, which is what makes their silence mean the rule works rather than
+    that the target line happens to be blank today.
+    """
+
+    _require_node()
+    env = dict(os.environ, KEY_PATH_CONTROL="1")
+    result = subprocess.run(["node", str(PATHCLAIMS_REL), "--check"], capture_output=True, text=True,
+                            encoding="utf-8", errors="replace", cwd=str(REPO), env=env, timeout=3600)
+    out = result.stdout + result.stderr
+    assert result.returncode == 0, out[-1400:]
+    assert "PATHCHECK CONTROL PASS" in out, out[-1400:]
+    for line in out.splitlines():
+        if line.startswith("CONTROL "):
+            assert "caught=true" in line, "a planted cite escaped the guard: " + line
+    wanted = {"no-such-file": "PATH_NOT_TRACKED", "bare-corpus": "PATH_AMBIGUOUS",
+              "line-past-end": "LINE_OUT_OF_RANGE", "blank-line": "LINE_BLANK", "full-path": "no-refusal",
+              "cell-qualified": "no-refusal", "corpus-token": "no-refusal", "range-over-blank": "no-refusal"}
+    for tag, want in wanted.items():
+        verdict = re.search(r"^CONTROL %s want=(\S+) caught=(\w+)" % re.escape(tag), out, re.M)
+        assert verdict, "no verdict line for the %s plant" % tag
+        assert verdict.group(1) == want, "plant %s now expects %s, not %s" % (tag, verdict.group(1), want)
+        assert verdict.group(2) == "true", "the %s plant escaped the guard: %s" % (tag, verdict.group(0))
