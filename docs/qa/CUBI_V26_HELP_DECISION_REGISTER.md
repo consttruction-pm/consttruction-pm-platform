@@ -5481,6 +5481,24 @@ every pass now prints `PATHCHECK MEASURED head=<sha> scopes=... files=... differ
 flag or a doubled scope flag at exit 2 - an ignored `--claims-out` redirect is how a check silently reads the
 committed paths while the operator believes otherwise, and `--md --claims` used to measure only the claims scope.
 
+**COV-06h: the same trap fired one instrument over.** `key-matrix-drift-provenance.mjs --verify` refused this branch
+while the unit sat uncommitted: `drifted cells: 44 across 12 rows`, then `PROVENANCE_DRIFT
+docs/qa/tools/v26-help-parity-audit/key-matrix-overrides.tsv line 13 is not what the history implies (tracked 45 lines
+vs derived 46)`, naming `ENG-KEY-K037 evidence`, exit 1 - and it took both provenance legs of
+`tests/test_key_matrix_check.py` down with it. The carry file was not behind. Step 1 of that tool runs
+`build-key-matrix.mjs` out of the working tree, step 2 blames it against
+`HEAD:docs/qa/CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.tsv`, and this unit is exactly an edit to the generator
+sentence that composes K037's evidence cell: the derivation saw a matrix carrying `317-328` while the artefact it was
+compared to still carried `307-318`, so it demanded a 44th carry row that only a mid-flight tree would need. That
+split is the tool's own protection - blame HEAD's artefact or credit a unit with prose it merely moved - and it stays;
+what was missing was attribution. The run now prints `PROVENANCE STALE NOTE` naming the generator it ran whenever it
+is not the copy HEAD carries, which turns "the register needs a re-emit" into "commit, then re-verify". Recorded
+rather than planted, and stated as a limit: a CI checkout is clean by construction, so no runner can print the note and
+no leg can assert it away, so the proof is the pair - drift with the note on `31044a5c10` plus uncommitted edits
+(`D:/Temp/cov06/prov-dirty.log`, exit 1), then `PROVENANCE VERIFIED docs/qa/tools/v26-help-parity-audit/key-matrix-overrides.tsv
+- 43 carried cells across 9 commits, each named to a commit that touched the register on the date its note states` on
+the committed tree `7b40b9746` (`D:/Temp/cov06/prov-clean.log`, exit 0, note absent).
+
 **Gates, and the counts that prove the instrument is not quiet.** Two legs added to `tests/test_key_matrix_check.py`:
 `test_the_quoted_claims_register_holds_the_sentences_the_documents_quote` (re-derives, pins 24 rows over at least
 eight documents across `.md`, `.tsv` and `.py`, requires every `basis` to state a reason, re-reads each cited window
