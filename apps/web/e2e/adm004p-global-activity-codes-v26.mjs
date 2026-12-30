@@ -10,9 +10,9 @@
  *   global activity code values". The menu path is Enterprise > Activity Codes, and the dialog it opens -
  *   Activity Code Definitions - carries a Scope picker whose values include the enterprise, a Max Length
  *   field, a Colour column for the values, and Shift Up/Down and Delete. Those five controls are what parity
- *   register rows 127-135 are written against; this deployment stores a code as id, name, subject area,
- *   scope and values and refuses to change or remove a stored row, so three of those rows can move and six
- *   cannot, and this walk is what shows the difference rather than asserts it.
+ *   register rows 127-135 are written against. ADM-004p shipped the tenancy; ADM-004q shipped the colour column
+ *   and the edit verb, so seven of those rows can move now and the two delete rows cannot - no route answers a
+ *   delete on a stored code - and this walk is what shows the difference rather than asserts it.
  *   G57530-01 p. 63 and G57535-02 p. 483 are the privilege matrix pages carrying Add / Edit / Delete Global
  *   Activity Codes; only "sp-project-manager" is seeded with the edit box (security_profiles.py:325), and
  *   add implies edit and edit implies delete in the catalogue itself (security_privileges.py:247-267).
@@ -20,10 +20,10 @@
  * What the unit changed, and which layer each claim belongs to:
  *   src/construction_pm/http/project_lifecycle_routes.py:11079-11090 - a body that says GLOBAL is now filed
  *   at `global_catalogue_scope(context.tenant_id)` instead of the opened project's scope; the sentinel is
- *   `GLOBAL_CATALOGUE_PROJECT_ID` at src/construction_pm/p6_code_repository.py:23-24 and the merged read is
+ *   `GLOBAL_CATALOGUE_PROJECT_ID` at src/construction_pm/p6_code_repository.py:24-25 and the merged read is
  *   `P6CodeAPI.definitions`. src/construction_pm/privilege_gates.py:807-816, :878 divert a Global write to
  *   the Chapter 8 box. Client side: apps/web/src/workspace-code-dictionary.ts owns the three windows' words,
- *   scope filter and validator; workspace-dialogs.ts:3411 paints the window; main.ts:5489-5556 sends the
+ *   scope filter and validator; workspace-dialogs.ts:3411 paints the window; main.ts:5489-5557 sends the
  *   write and re-reads before it reports a stored row.
  *   Those layers are already proven below the browser: tests/test_adm004p_global_codes_wire.py drives the
  *   served route (accepted GLOBAL write, cross-project read, the profile refusal PRIVILEGE_DENIED), and
@@ -36,12 +36,18 @@
  * The boundary this unit was given, and which decides what stays red here: a colour, an edit or a delete is
  * not witnessed by the window being quiet about them. Scenario 05 therefore proves the absence twice - the
  * control census finds nothing, then a control planted in the DOM by the walk is found by the same census -
- * and then asks the served route itself: PUT, PATCH and DELETE on the row path answer 404 ROUTE_NOT_FOUND.
- * That is why rows 130-135 (Assign color, Edit codes, Edit values, Edit color, Delete codes, Delete values)
- * stay GAP after this unit, and why rows 127-129 move to PARTIAL and no further: the create is witnessed,
- * the colour column is not a contract.
+ * and then asks the served route itself for the verbs it has no handler for.
+ *   ADM-004q rewrote that last half-sentence, so this file moved with it. PUT on the row path now has a
+ *   route (src/construction_pm/http/project_lifecycle_routes.py:11100-11162), which is what scenarios 07-09
+ *   walk, and the row path answers 404 ROUTE_NOT_FOUND for PATCH and DELETE only. The controls scenario 05
+ *   counts as absent are absent *before a Modify press*: the Color column, the Modify control and the edit
+ *   block are counted as present in the same leg, because a witness that kept asserting their absence would
+ *   be certifying the product ADM-004p shipped rather than the one on this branch. That is how parity rows
+ *   130-133 (Assign color, Edit codes, Edit values, Edit color) leave GAP under D-746, while 134-135 (Delete
+ *   codes, Delete values) stay GAP on the re-measured ground this file still measures: no route can remove a
+ *   stored row, and the create legs 01-04 stay true because the row this walk writes is still written once.
  *
- * Six scenarios, all of them required:
+ * Nine scenarios, all of them required - six that ADM-004p booked, three that ADM-004q added:
  *   01 the Dictionaries rail section is off a first-run rail, the product's own Customize brings it back,
  *      and dict.global-codes opens a window that says what it stores and where.
  *   02 the empty state is a scope filter over rows that exist: one project-scope activity code is planted on
@@ -50,10 +56,21 @@
  *      sentinel project and revision 0; the row appears only after the re-read returns it.
  *   04 the tenant claim: the same row is listed by the same window on preview-nse-02, with no write of any
  *      kind sent from that project, and the row's own scope still names the sentinel, not either project.
- *   05 the five Help controls this contract cannot store are absent, a planted mutant proves the census can
- *      see one, and PUT/PATCH/DELETE on the row path are refused by the route, not by the client.
+ *   05 the controls this contract still cannot store are absent before any Modify press, ADM-004q's two
+ *      ships are counted as present in the same census, a planted mutant proves the census can see a control
+ *      it adds, and PATCH and DELETE on the row path are refused by the route, not by the client.
  *   06 a viewer session presses the same Add: the served gate refuses, the window renders the served code in
  *      the operator's own language instead of a fake success, and a reload proves nothing was stored.
+ *   07 the Color column: the hex the read returned is the hex the swatch paints, one Store changes press
+ *      issues exactly one PUT whose body is the whole row, and the re-read, an explicit Reload, the wire and
+ *      the tenant's other project all report the painted colour back.
+ *   08 the code's name is editable and its identity is not: the window renames the row it can see, the edit
+ *      block offers no field for an identity column, and a hand-made PUT that moves the row between windows
+ *      answers 409 IMMUTABLE_CODE_IDENTITY and changes nothing the reload can see.
+ *   09 a viewer session edits the same row: what the client can predict it refuses without a wire call, what
+ *      only the route knows comes back 403, and the served refusal is what disables the colour column - the
+ *      rule Help states as a disabled column, asserted as the shipped client's rule rather than as a
+ *      remembered answer, with the stored colour and name read back untouched afterwards.
  */
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -88,7 +105,7 @@ const readSource = (rel) => readFileSync(join(repoRoot, rel), "utf8").replace(/\
 /**
  * The catalogue's identity, read out of the module that defines it rather than repeated here.
  *
- * p6_code_repository.py:23-25 is the only place these three values are allowed to be spelled: the comment
+ * p6_code_repository.py:24-25, :30 is the only place these three values are allowed to be spelled: the comment
  * above it says a second spelling of the same project id is how one shared catalogue becomes two. A witness
  * that typed "__global_catalogue__" itself would keep passing after a rename that broke every reader, so the
  * walk reads the constant and then demands that the served response agree with it.
@@ -176,16 +193,32 @@ const VALUE_TEXT = "WitnessValue";
 const PLANT_ID = "ADM004PPLNT";
 const REFUSED_ID = "ADM004PVIEW";
 
+/**
+ * ADM-004q's markers. The colour a value without one paints is read out of the module that declares it, for
+ * the same reason the sentinel is: a walk that retyped "#0000FF" would keep passing after a rename that left
+ * every swatch in the product painting something else. PAINT_COLOUR is the colour this walk chooses - not the
+ * default, not white, so a write that stored either of those by accident is caught by the read-back.
+ */
+const CODE_DEFAULT_COLOUR = (() => {
+  const match = /export const P6_CODE_VALUE_COLOUR_DEFAULT = "([^"]+)"/.exec(readSource("apps/web/src/workspace-codes.ts"));
+  if (!match) throw new Error("workspace-codes.ts no longer publishes the colour a value without one paints");
+  return match[1];
+})();
+const PAINT_COLOUR = "#FF8800";
+const PAINT_COLOUR_LOWER = PAINT_COLOUR.toLowerCase();
+const EDITED_NAME = "Adm004q Witness Renamed";
+
 const FAMILY = "dictionaries";
 const COMMAND = "dict.global-codes";
 const NAME = "global-codes";
 const DIALOG = 'dialog[data-desktop-dialog="global-codes"]';
 const CODES_PATH_A = `/api/projects/${PROJECT}/p6/codes`;
 const CODES_PATH_B = `/api/projects/${OTHER}/p6/codes`;
+const ROW_PATH_A = `${CODES_PATH_A}/${CODE_ID}`;
 const ROW_PATH_B = `${CODES_PATH_B}/${CODE_ID}`;
-const DICTIONARY_PATHS = [CODES_PATH_A, CODES_PATH_B, ROW_PATH_B];
+const DICTIONARY_PATHS = [CODES_PATH_A, CODES_PATH_B, ROW_PATH_A, ROW_PATH_B];
 const SESSION_WRITE = /\/api\/projects\/[^/]+\/(open|close)$/;
-const SCENARIO_IDS = ["01", "02", "03", "04", "05", "06"];
+const SCENARIO_IDS = ["01", "02", "03", "04", "05", "06", "07", "08", "09"];
 
 const exceptions = [];
 const consoleErrors = [];
@@ -193,6 +226,7 @@ const apiFailures = [];
 const apiRequests = [];
 const responses = [];
 const codesWrites = [];
+const rowEdits = [];
 const verbProbes = [];
 const sessionWrites = [];
 const authRequests = [];
@@ -280,6 +314,18 @@ function codesPosts() {
   }));
 }
 
+/** The PUTs to the one stored row this walk edits: what was sent, what answered, and which leg sent it. */
+function rowEditRecords() {
+  return rowEdits.map((entry) => ({
+    method: entry.method,
+    path: pathOf(entry),
+    scenario: entry.scenario,
+    sent: (() => { try { return JSON.parse(entry.body || "null"); } catch { return null; } })(),
+    status: entry.response?.status ?? null,
+    answer: entry.response?.json ?? null,
+  }));
+}
+
 /**
  * Everything the window shows, read off the served DOM, including the controls Help draws and this contract
  * does not. The census is deliberately wide (every button, input and select in the dialog) so a colour picker
@@ -307,6 +353,12 @@ async function windowState(page) {
         id: row.dataset.codeRow ?? "",
         cells: [...row.querySelectorAll("td")].map((cell) => text(cell)),
         values: [...row.querySelectorAll("[data-code-value]")].map((cell) => cell.dataset.codeValue ?? ""),
+        // ADM-004q, row by row: a chip has to name the value it colours and a Modify has to name the row it
+        // opens, or a count that adds up proves nothing about which row carries which colour.
+        colours: [...row.querySelectorAll("[data-code-colour]")].map((chip) => chip.dataset.codeColourValue ?? ""),
+        colourFor: [...row.querySelectorAll("[data-code-colour]")].map((chip) => chip.dataset.codeColour ?? ""),
+        modifyFor: row.querySelector('button[name="editCodeId"]')?.value ?? null,
+        modifyDisabled: row.querySelector('button[name="editCodeId"]')?.disabled === true,
       })),
       listTable: Boolean(dialog.querySelector("[data-code-dictionary-list]")),
       empty: notes("[data-code-dictionary-empty]"),
@@ -334,20 +386,65 @@ async function windowState(page) {
       // admitting that no EPS scope can be stored, so a text search there would report a picker that is not drawn.
       epsOptions: [...dialog.querySelectorAll("option")].filter((node) => /\\bEPS\\b/i.test(node.textContent ?? "")).length,
       colorInputs: dialog.querySelectorAll('input[type="color"]').length,
+      // ADM-004q's two ships, counted with the same instrument Help's five are counted with, so "absent" and
+      // "present" in this artifact come from one query rather than from two standards.
+      colourChips: dialog.querySelectorAll("[data-code-colour]").length,
+      modifyControls: dialog.querySelectorAll('button[name="editCodeId"]').length,
+      editBlocks: dialog.querySelectorAll("[data-code-dictionary-edit]").length,
+      editTarget: dialog.querySelector("[data-code-dictionary-edit]")?.dataset.codeEditTarget ?? null,
+      editName: dialog.querySelector('input[name="editName"]')?.value ?? null,
+      editGridRows: [...dialog.querySelectorAll("[data-code-edit-row]")].map((row) => ({
+        valueId: row.dataset.codeEditRow ?? "",
+        colour: row.querySelector('input[type="color"]')?.value ?? null,
+        colourDisabled: row.querySelector('input[type="color"]')?.disabled === true,
+        chip: row.querySelector("[data-code-colour]")?.dataset.codeColourValue ?? null,
+        value: row.querySelector('input[name^="editValue__"]')?.value ?? null,
+      })),
+      // The Add row is the draft's own half: a refused edit is expected to show what was typed in it.
+      addRow: ["newValueId", "newValue", "newDescription"].map((key) => (
+        dialog.querySelector('input[name="' + key + '"]')?.value ?? null
+      )),
+      addRowDisabled: dialog.querySelector('input[name="newValue"]')?.disabled === true,
+      colourNote: text(dialog.querySelector("[data-code-colour-note]")),
+      editRefusal: text(dialog.querySelector("[data-code-edit-refusal]")),
+      // The identity columns are not inputs, and this says so by counting them: a field named editScopeKey
+      // would let a window move a row between subject areas, which is the thing the route refuses 409.
+      identityFields: [...dialog.querySelectorAll("input, select")].filter((node) => (
+        /^(editSubjectArea|editScopeKind|editScopeKey|subjectArea|scopeKind|scopeKey)$/i.test(node.name ?? "")
+      )).length,
       // The walk's own mutant, so an absence census that cannot see a planted control is worthless.
       mutantCount: dialog.querySelectorAll("[data-adm004p-mutant]").length,
     };
   })()`);
 }
 
+/** The four answer bands, trimmed to what a press is expected to move. */
+function bands(state) {
+  return {
+    notice: state.notice.slice(0, 160),
+    refusal: state.refusal.slice(0, 160),
+    error: state.error.slice(0, 160),
+    editRefusal: state.editRefusal.slice(0, 160),
+    busy: state.busy,
+    editBlocks: state.editBlocks,
+  };
+}
+
+/** One string per band set, so a press is witnessed by the window saying something it had not said. */
+function bandKey(state) {
+  return [state.notice, state.refusal, state.error, state.editRefusal].join(" ");
+}
+
 /**
  * The sentence the shipped module paints for one served dictionary code.
  *
  * Read out of workspace-code-dictionary.ts, not retyped: CODE_DICTIONARY_ERROR_CODES maps a code to
- * `[english, persian]` (:337 onward) and describeCodeDictionaryError falls back to a sentence that does name the
- * raw code (:420-425). Scenario 06 needs the distinction because the mapped sentences for AUTHORIZATION_DENIED
- * (:397) and PRIVILEGE_DENIED (:404) contain no code at all - demanding the code there would assert prose this
- * unit does not own, and would fail on a product that is behaving exactly as shipped.
+ * `[english, persian]` (:349 onward) and describeCodeDictionaryError falls back to a sentence that does name the
+ * raw code (:454-459). Scenarios 06 and 09 need the distinction because the mapped sentences for
+ * AUTHORIZATION_DENIED (:431) and PRIVILEGE_DENIED (:438) contain no code at all - demanding the code there
+ * would assert prose this unit does not own, and would fail on a product that is behaving exactly as shipped.
+ * The four numbers moved once in this branch and nowhere else: ADM-004q added rows above them to the same map
+ * (the edit verb's own refusals), so a walk that kept citing the old lines would be citing blank space.
  */
 function mappedDictionaryError(code) {
   const source = readSource("apps/web/src/workspace-code-dictionary.ts");
@@ -380,6 +477,11 @@ function mappedDictionaryError(code) {
         rowTenant: entry?.scope?.tenant_id ?? "",
         rowRevision: entry?.scope?.project_revision ?? null,
         values: (entry?.code?.values ?? []).map((item) => item.value_id ?? ""),
+        // ADM-004q: the same list with the three columns the edit contract carries, so a colour claim can be
+        // checked against the route rather than against the swatch that is supposed to agree with it.
+        codeValues: (entry?.code?.values ?? []).map((item) => ({
+          valueId: item?.value_id ?? "", value: item?.value ?? "", colour: item?.colour ?? null,
+        })),
       })) : null,
     };
   })()`, { awaitPromise: true });
@@ -388,8 +490,9 @@ function mappedDictionaryError(code) {
 /**
  * The walk's own write instrument: the same route, the same session, the same headers the client sends.
  *
- * Two legs need a request the window cannot make - a project-scope control row in 02, and the three verbs
- * that have no route in 05 - and both have to be honest about who sent them. The CSRF token is read from the
+ * Three legs need a request the window cannot make - a project-scope control row in 02, the two verbs that
+ * still have no route in 05, and the identity-moving PUT in 08 that the edit block refuses to draw a field for
+ * - and each has to be honest about who sent it. The CSRF token is read from the
  * readable cookie exactly as apps/web/src/csrf.ts:30-42 does, and the three context headers are the ones
  * client.ts:197-203 sends, taken from the served /open response rather than typed.
  */
@@ -426,7 +529,7 @@ async function inPageRequest(page, method, path, body) {
  * while answering itself. This scans for the walk's own identifiers rather than trusting the read to be a read.
  */
 async function storageScan(page) {
-  const needles = [CODE_ID, PLANT_ID, REFUSED_ID, CODE_NAME, VALUE_TEXT];
+  const needles = [CODE_ID, PLANT_ID, REFUSED_ID, CODE_NAME, VALUE_TEXT, EDITED_NAME, PAINT_COLOUR];
   return page.evaluate(`(() => {
     const buckets = [];
     for (const kind of ["localStorage", "sessionStorage"]) {
@@ -472,7 +575,7 @@ async function railCensus(page) {
  */
 async function showFamily(page, familyId) {
   const before = await page.evaluate(`Boolean(document.querySelector('[data-tool-family="' + ${JSON.stringify(familyId)} + '"]'))`);
-  if (before) return { family: familyId, alreadyOnRail: true, ticked: false, menu: null };
+  if (before) return { family: familyId, alreadyOnRail: true, ticked: false, menu: null, presses: [] };
   await page.evaluate(`(() => { document.querySelectorAll(".cp-tool-menu").forEach((menu) => menu.remove()); return true; })()`);
   // The Customize button is the last child of the rail's own scroller (workspace-toolbar-view.ts:179-182), so
   // with the toolbars the walk has already revealed it sits below the fold on the runner's viewport. realClick
@@ -496,13 +599,61 @@ async function showFamily(page, familyId) {
   })()`);
   assert(menu.present, "the right rail exposes no Customize button");
   assert(menu.ownsPoint, `the rail's Customize button does not own its press point: ${JSON.stringify(menu)}`);
-  await page.realClick(button);
+  // Retried, and the retry is measured rather than assumed away, for the reason openGlobalWindow below spells
+  // out for the rail row: the rail is replaced wholesale by every renderApp pass, and scenario 04 calls this
+  // straight after a project switch, so a press that lands while the workspace is still settling belongs to a
+  // node the next render throws away. The local rehearsal lost that press at 04 (WAIT_TIMEOUT: rail
+  // customization menu) where the CI runner's landed, and an unretried press turns the race into a red walk
+  // with five scenarios unmeasured. The attempt list rides into the artifact, so a green run that needed a
+  // retry stays distinguishable from one that did not - the same rule dictionary-codes-v26.mjs:341-388 and
+  // openGlobalWindow follow.
   // Scoped to the menu element the press is meant to open (it is appended to document.body,
   // workspace-toolbar-view.ts:563-572), so a leftover node from an earlier leg cannot satisfy the wait.
-  await page.waitFor(`Boolean(document.querySelector('.cp-tool-menu [data-tool-menu-action="open-customize"]'))`, "rail customization menu", 6000);
+  const menuUp = `Boolean(document.querySelector('.cp-tool-menu [data-tool-menu-action="open-customize"]'))`;
+  const railProbe = `(() => {
+    const nodes = [...document.querySelectorAll(${JSON.stringify(button)})];
+    const menus = [...document.querySelectorAll(".cp-tool-menu")];
+    return {
+      rails: document.querySelectorAll('[data-tool-rail="right"]').length,
+      buttons: nodes.length,
+      connected: nodes.map((b) => b.isConnected),
+      expanded: nodes.map((b) => b.getAttribute("aria-expanded") ?? null),
+      menus: menus.map((m) => ({ items: m.querySelectorAll("[data-tool-menu-action]").length,
+        customize: Boolean(m.querySelector('[data-tool-menu-action="open-customize"]')) })),
+      openDialogs: [...document.querySelectorAll("dialog[open]")].map((d) => d.dataset.desktopDialog ?? "?"),
+      viewport: { w: window.innerWidth, h: window.innerHeight },
+    };
+  })()`;
+  // Three coordinate presses, then one programmatic click recorded as what it is. The fourth leg exists to
+  // separate the two failures this walk can confuse: a press that never reaches the delegated handler (a node
+  // the next render throws away) and a handler that is not bound where the press lands. showFamily is a
+  // preparation helper, not an assertion, so the artifact naming the method that worked is the honest form of
+  // the distinction - and the booked witness is the CI artifact, where only "real" appears.
+  const methods = ["real", "real", "real", "dom"];
+  const presses = [];
+  for (const method of methods) {
+    if (presses.at(-1)?.menuUp) break;
+    if (method === "real") await page.realClick(button);
+    else await page.click(button);
+    let up = false;
+    try {
+      await page.waitFor(menuUp, "rail customization menu", 6000);
+      up = true;
+    } catch {
+      await page.evaluate(`(() => { document.querySelectorAll(".cp-tool-menu").forEach((menu) => menu.remove()); return true; })()`);
+      await sleep(700);
+    }
+    presses.push({ step: "rail-menu", attempt: presses.length + 1, method, pressPoint: menu.rect, menuUp: up,
+      ...(up ? {} : await page.evaluate(railProbe)) });
+  }
+  assert(presses.at(-1).menuUp, `four presses on the rail's Customize button never opened its menu: ${JSON.stringify(presses)}`);
   await page.evaluate(`(() => { const b = document.querySelector('[data-tool-menu-action="open-customize"]'); b?.scrollIntoView({ block: "center" }); return true; })()`);
   await page.realClick('[data-tool-menu-action="open-customize"]');
   await page.waitForSelector("dialog[data-tool-customize-dialog]", "Customize dialog", 8000);
+  presses.push({
+    step: "open-customize", attempt: 1,
+    dialogUp: await page.evaluate(`Boolean(document.querySelector("dialog[data-tool-customize-dialog]"))`),
+  });
   const row = `[data-tool-customize-family="${familyId}"] .cp-tool-customize-check`;
   await page.evaluate(`(() => { document.querySelector(${JSON.stringify(`[data-tool-customize-family="${familyId}"]`)})?.scrollIntoView({ block: "center" }); return true; })()`);
   const checked = await page.evaluate(`document.querySelector(${JSON.stringify(row)})?.getAttribute("aria-checked") ?? null`);
@@ -511,7 +662,7 @@ async function showFamily(page, familyId) {
   await page.waitFor(`Boolean(document.querySelector('[data-tool-family="${familyId}"]'))`, `${familyId} toolbar back on the rail`, 8000);
   await page.evaluate(`(() => { document.querySelector("dialog[data-tool-customize-dialog] [data-tool-customize-close]")?.click(); return true; })()`);
   await sleep(400);
-  return { family: familyId, alreadyOnRail: false, ticked: true, menu };
+  return { family: familyId, alreadyOnRail: false, ticked: true, menu, presses };
 }
 
 /** Scroll a rail row into its own scroller and report whether it owns its press point. */
@@ -527,6 +678,12 @@ async function probeRailRow(page) {
       ownsPoint: hit === button || button.contains(hit),
       disabled: button.dataset.toolDisabled === "true",
       rect: { x: Math.round(rect.left), y: Math.round(rect.top), w: Math.round(rect.width), h: Math.round(rect.height) },
+      // Named rather than inferred: a covered point is a fact about what is standing there, and the walk has
+      // to be able to say it after the run.
+      covering: hit === button || button.contains(hit) ? null
+        : (hit ? hit.tagName.toLowerCase() + "." + String(hit.className).slice(0, 60) + (hit.dataset?.desktopDialog ? "#dialog=" + hit.dataset.desktopDialog : "") : "nothing at that point"),
+      openDialogs: [...document.querySelectorAll("dialog[open]")].map((d) => d.dataset.desktopDialog ?? "?"),
+      viewport: { w: window.innerWidth, h: window.innerHeight },
     };
   })()`);
 }
@@ -542,6 +699,14 @@ async function probeRailRow(page) {
 async function openGlobalWindow(page) {
   const selector = `[data-tool-family="${FAMILY}"] [data-tool-command-id="${COMMAND}"]`;
   const isOpen = `(() => { const d = document.querySelector(${JSON.stringify(DIALOG)}); return Boolean(d && d.open); })()`;
+  // A window the previous scenario left open is a modal over the rail: the rail row stops owning its press
+  // point because the dialog is standing on it, not because the product moved. Say which dialog, before the
+  // settle loop spends six seconds proving the cover does not lift.
+  const dialogsUp = `(() => [...document.querySelectorAll("dialog[open]")].map((d) => d.dataset.desktopDialog ?? "?"))()`;
+  const noDialogs = await page.evaluate(`document.querySelectorAll("dialog[open]").length === 0`).catch(() => false);
+  if (!noDialogs) await sleep(1500);
+  const stillUp = await page.evaluate(dialogsUp);
+  assert(stillUp.length === 0, `${NAME} was asked to open from the rail while these dialogs are still open: ${JSON.stringify(stillUp)}`);
   const attempts = [];
   let opened = false;
   for (let attempt = 0; attempt < 3 && !opened; attempt += 1) {
@@ -640,31 +805,104 @@ async function typeInto(page, fieldName, value) {
 /** Press one of the window's two dictionary actions and wait for the window to answer. */
 async function pressAction(page, action) {
   const selector = `dialog[data-desktop-dialog="${NAME}"] button[name="codeDictionaryAction"][value="${action}"]`;
+  // The scroll-and-hit-test rule the rest of this walk follows (openGlobalWindow, pressModify). The window's
+  // action row sits at the foot of a dialog that grows when it has something to say: on the local rehearsal the
+  // viewer's refusal band pushed the reload control out from under its own fold, elementFromPoint named a
+  // different node, and the press would have gone to that node instead. Centering first makes the geometry the
+  // measurement rather than an assumption, and `covering` says who owned the point when it still does not.
   const point = await page.evaluate(`(() => {
     const b = document.querySelector(${JSON.stringify(selector)});
     if (!b) return null;
+    b.scrollIntoView({ block: "center", inline: "nearest" });
     const r = b.getBoundingClientRect();
     const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    const owns = hit === b || b.contains(hit);
     return {
-      ownsPoint: hit === b || b.contains(hit),
+      ownsPoint: owns,
       disabled: b.disabled === true,
       rect: { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) },
+      covering: owns ? null : (hit ? hit.tagName.toLowerCase() + "." + String(hit.className).slice(0, 60) : "nothing at that point"),
+      viewport: { w: window.innerWidth, h: window.innerHeight },
     };
   })()`);
   assert(point, `the window has no ${action} control`);
   assert(!point.disabled, `the ${action} control is disabled at press time (the window is still busy): ${JSON.stringify(point)}`);
   assert(point.ownsPoint, `the ${action} control does not own its press point: ${JSON.stringify(point)}`);
+  const before = await windowState(page);
+  const wasSaid = bandKey(before);
+  await page.realClick(selector);
+  let answered = false;
+  let waitedMs = 0;
+  if (action === "reload") {
+    // The reload's answer is a read rather than a sentence, so the window settling is the whole test - the
+    // leg's own assert counts the GET it owed, and ADM-004p booked this wait at these words.
+    await page.waitFor(`(() => {
+      const d = document.querySelector(${JSON.stringify(DIALOG)});
+      return Boolean(d) && !d.querySelector("[data-code-dictionary-busy]");
+    })()`, `${NAME} window settled after the reload press`, 30000);
+    answered = true;
+  } else {
+    // Measured as a change, not as a presence. Asking only "is there a band" answers a press that never
+    // landed as soon as the window is holding a sentence from the leg before it, and the rehearsal found the
+    // edit leg reading zero PUTs against a window that had nothing new to say. Sixty half-second samples is
+    // the same 30s budget the page-side wait carried, stated where the band is read (HS-029: a wait names
+    // its own budget, and HS-030: a witness must not read absence as its verdict).
+    for (let tick = 0; tick < 60; tick += 1) {
+      const now = await windowState(page);
+      if (!now.busy && bandKey(now) !== wasSaid) {
+        answered = true;
+        break;
+      }
+      waitedMs += 500;
+      await sleep(500);
+    }
+  }
+  const painted = await windowState(page);
+  await settleResponses();
+  const after = await windowState(page);
+  assert(answered, `the ${NAME} window said nothing new to the ${action} press within 30000ms: ${JSON.stringify(bands(painted))}`);
+  return { selector, point, waitedMs, before: bands(before), after: bands(after) };
+}
+
+/**
+ * Press one row's Modify control and wait for the edit block that names that row.
+ *
+ * Same scroll-and-hit-test rule closeGlobalWindow follows: the control sits in a table that can run below the
+ * runner's fold, and a coordinate press that lands on nothing reads as a window that refused to open.
+ */
+async function pressModify(page, codeId) {
+  const selector = `${DIALOG} button[data-code-modify="${codeId}"]`;
+  const point = await page.evaluate(`(() => {
+    const b = document.querySelector(${JSON.stringify(selector)});
+    if (!b) return null;
+    b.scrollIntoView({ block: "center", inline: "nearest" });
+    const r = b.getBoundingClientRect();
+    const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    return {
+      present: true,
+      ownsPoint: Boolean(hit && (hit === b || b.contains(hit))),
+      disabled: b.disabled === true,
+      rect: { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) },
+    };
+  })()`);
+  assert(point?.present, `the window lists no Modify control for ${codeId}`);
+  assert(!point.disabled, "the Modify control is disabled at press time (the window is still busy)");
+  assert(point.ownsPoint, `the Modify control does not own its press point: ${JSON.stringify(point)}`);
   await page.realClick(selector);
   await page.waitFor(`(() => {
-    const d = document.querySelector(${JSON.stringify(DIALOG)});
-    if (!d) return false;
-    if (d.querySelector("[data-code-dictionary-busy]")) return false;
-    if (${JSON.stringify(action)} === "reload") return true;
-    return Boolean(d.querySelector("[data-code-dictionary-notice],[data-code-dictionary-refusal],[data-code-dictionary-error]"));
-  })()`, `${NAME} window answered the ${action} press`, 30000);
-  await settleResponses();
+    const block = document.querySelector(${JSON.stringify(DIALOG)} + " [data-code-dictionary-edit]");
+    return Boolean(block && block.dataset.codeEditTarget === ${JSON.stringify(codeId)});
+  })()`, `${NAME} edit block for ${codeId}`, 15000);
   return { selector, point };
 }
+
+/** The project the served workspace says it is on - read, because the edit legs write to a row path under it. */
+const activeProject = (page) => page.evaluate(`document.querySelector(".cp-workspace")?.dataset.project ?? null`);
+
+/** Every mutating request one scenario put on the wire, as the walk recorded it. */
+const scenarioWrites = (id) => apiRequests
+  .filter((entry) => entry.scenario === id && ["POST", "PUT", "PATCH", "DELETE"].includes(entry.method))
+  .map((entry) => `${entry.method} ${pathOf(entry)} ${entry.response?.status ?? entry.status ?? "?"}`);
 
 /** Switch the workspace to another project through the Project menu. */
 async function openProject(page, projectId) {
@@ -728,7 +966,19 @@ async function reloginAs(page, origin, persona) {
   await pinWorkspaceLanguage(page, "en");
   await page.waitFor(`Boolean(document.querySelector("#cp-activity-grid tbody tr[data-activity-id]"))`, `${persona} repainted grid`, 60000);
   await settleResponses(9000);
-  return { chooser };
+  // The chooser click above is this walk's only claim to be standing on PROJECT. Read the served
+  // workspace rather than trusting the click: a session the preview reopened on the tenant's other project
+  // would send the edit legs' PUTs to the other row path, and the write census would book its own edit as a
+  // verb probe on another project. Repairing it is the walk's business, not the product's - the row is the
+  // tenant's either way - so the recovery is recorded and the fact is asserted.
+  const landedOn = await activeProject(page);
+  let project = landedOn;
+  if (project !== PROJECT) {
+    await openProject(page, PROJECT);
+    project = await activeProject(page);
+  }
+  assert(project === PROJECT, `after signing in as ${persona} the served workspace is on ${JSON.stringify(project)}, not ${PROJECT}`);
+  return { chooser, project, chooserLandedOn: landedOn, hadToReopen: landedOn !== PROJECT };
 }
 
 /**
@@ -822,6 +1072,8 @@ async function main() {
         sessionWrites.push({ method, url: target, scenario: active });
       } else if (path === CODES_PATH_A || path === CODES_PATH_B) {
         codesWrites.push(entry);
+      } else if (path === ROW_PATH_A) {
+        rowEdits.push(entry);
       } else if (path === ROW_PATH_B) {
         verbProbes.push({ method, url: target, scenario: active });
       } else {
@@ -877,14 +1129,17 @@ async function main() {
       gitHead: gitHead(),
       testedCodeSha,
       capturedAt: new Date().toISOString(),
-      row: "parity register rows 127-135 - the nine Global Activity Code procedures of Help v26 ch. 3 (printed pp. 145-148) that had a wire contract and a client window but no served-browser witness: three become PARTIAL because the create is now witnessed end to end, six stay GAP because this deployment has no colour contract and no edit or delete verb at all",
+      row: "parity register rows 127-135 - the nine Global Activity Code procedures of Help v26 ch. 3 (printed pp. 145-148). ADM-004p booked 127-129 PARTIAL off the create and six GAPs, on a harness with no edit verb and no colour field; ADM-004q put a stored colour behind the Color column and a PUT behind the Modify step, so this nine-scenario walk books 130-133 PARTIAL off the edit it now witnesses and leaves 134-135 GAP on the two verbs the route still has no handler for",
       clauses: [
         "the Dictionaries section is off a first-run rail, the product's own Customize brings it back, and dict.global-codes opens a window that names its caption, its tenant-wide store and the controls it does not draw",
         "the window's empty state is a scope filter over rows that exist: a project-scope activity code planted on the same route is listed by the wire and not by the window",
         "Add issues exactly one POST whose body carries the tenant key and GLOBAL, and whose answer names the catalogue's sentinel project at the catalogue's fixed revision",
         "the same window on the tenant's other preview project lists that row with no write sent from there, and the row's own scope still names neither project",
-        "Colour, Max Length, Scope/EPS, Shift Up/Down and Delete are absent from the served window - a planted set of the same five is counted by the same census - and PUT, PATCH and DELETE on the row path are refused by the route with 404 ROUTE_NOT_FOUND",
+        "before any Modify press the window draws no Max Length, no Scope picker, no EPS option, no Shift Up/Down and no Delete - a planted set of the same five controls is counted by the same census, and the planted colour input is counted as a delta because ADM-004q shipped one of its own - while PATCH and DELETE on the row path are refused by the route with 404 ROUTE_NOT_FOUND",
         "a viewer session pressing the same Add is refused by the served gate, the window renders the served code instead of a success notice, and a reload proves the refused row was never stored",
+        "the Color column paints the hex the route holds, one Store changes press sends exactly one PUT carrying the whole row, and the re-read, a Reload, the wire and the tenant's other project all report the painted colour",
+        "the edit block offers no field for a subject area or a scope, the name comes back renamed, and a PUT that moves the row between windows answers 409 IMMUTABLE_CODE_IDENTITY and changes nothing on the reload",
+        "a viewer's edit is refused where the client can predict it (a half-filled Add row, a repeated value id) without reaching the wire, and 403 where only the route knows; the served privilege refusal is what disables the colour inputs and turns the note into the matrix sentence",
       ],
       projects: { primary: PROJECT, other: OTHER },
       command: { family: FAMILY, id: COMMAND, action: "dialog.global-codes" },
@@ -903,9 +1158,13 @@ async function main() {
       paths: {
         codesPrimary: CODES_PATH_A,
         codesOther: CODES_PATH_B,
+        rowEdit: ROW_PATH_A,
         rowProbe: ROW_PATH_B,
       },
-      markers: { codeId: CODE_ID, codeName: CODE_NAME, valueId: VALUE_ID, valueText: VALUE_TEXT, plantId: PLANT_ID, refusedId: REFUSED_ID },
+      markers: {
+        codeId: CODE_ID, codeName: CODE_NAME, valueId: VALUE_ID, valueText: VALUE_TEXT, plantId: PLANT_ID,
+        refusedId: REFUSED_ID, editedName: EDITED_NAME, paintColour: PAINT_COLOUR, defaultColour: CODE_DEFAULT_COLOUR,
+      },
       scenarios,
       screenshots,
       exceptions,
@@ -916,6 +1175,7 @@ async function main() {
         body: entry.body ? String(entry.body).slice(0, 400) : "",
       })),
       codesWrites: codesPosts(),
+      rowEdits: rowEditRecords(),
       verbProbes: [],
       sessionWrites,
       authRequests,
@@ -992,9 +1252,13 @@ async function main() {
         `the scope sentence is missing or rewritten: ${JSON.stringify(state.scopeNote.slice(0, 160))}`);
       assert(state.scopeNote.includes("sentinel"), "the scope sentence no longer points at the catalogue's sentinel");
       assert(state.limits.includes("Colour column") && state.limits.includes("Max Length")
-        && state.limits.includes("Shift Up/Down") && state.limits.includes("Delete"),
+        && state.limits.includes("Shift Up/Down") && state.limits.includes("delete procedures"),
         `the limits sentence stops naming Help's controls: ${JSON.stringify(state.limits.slice(0, 200))}`);
-      assert(state.limits.includes("stay open rows"),
+      // ADM-004q rewrote this sentence to name the verb it shipped, so the window's own words are now part of
+      // what the walk pins: a PUT the product would not honour must not be advertised in its caption block.
+      assert(state.limits.includes("PUT /p6/codes/<code_id>"),
+        `the limits sentence no longer names the edit verb this unit ships: ${JSON.stringify(state.limits.slice(0, 240))}`);
+      assert(state.limits.includes("stay open in the parity register"),
         `the limits sentence no longer books the open rows this walk exists to measure: ${JSON.stringify(state.limits.slice(-160))}`);
       assert(state.hierarchy.includes("Help p. 72"),
         `the hierarchy note no longer cites the separator page: ${JSON.stringify(state.hierarchy.slice(0, 120))}`);
@@ -1180,58 +1444,95 @@ async function main() {
       };
     });
 
-    await scenario("05", "Help's five absent controls, a planted set the census can see, and three verbs with no route", async () => {
+    await scenario("05", "what this contract still cannot store, a planted set the census can see, and the two verbs with no route", async () => {
       const clean = await windowState(page);
+      // The controls with neither a column nor a route behind them. ADM-004p's version of this list also named
+      // the colour controls and any edit affordance, and q made both of those false: the create form carries a
+      // Colour input, the list carries a Color column, and a Modify press opens the edit block. They are
+      // measured below as *present* instead, because an absence census that quietly keeps reporting a control
+      // the product now ships is the failure mode this harness was built to avoid.
       const absent = {
-        colourControls: clean.colourControls,
         maxLengthControls: clean.maxLengthControls,
         editControls: clean.editControls,
         deleteControls: clean.deleteControls,
         shiftControls: clean.shiftControls,
         scopePicker: clean.scopePicker,
         epsOptions: clean.epsOptions,
-        colorInputs: clean.colorInputs,
       };
       assert(Object.values(absent).every((count) => count === 0),
         `the window draws a control this contract cannot store: ${JSON.stringify(absent)}`);
+      // q's two ships, counted in the same leg that says nothing is drawn before Modify is pressed. The edit
+      // block is the one control that must NOT be here yet: it opens on a press, as Help's Modify step does.
+      const shipped = {
+        colourChips: clean.colourChips,
+        modifyControls: clean.modifyControls,
+        editBlocks: clean.editBlocks,
+        colourControls: clean.colourControls,
+        colorInputs: clean.colorInputs,
+        rows: clean.rows.length,
+      };
+      assert(shipped.editBlocks === 0, `an edit block is open before any Modify press: ${JSON.stringify(shipped)}`);
+      assert(shipped.colourChips === shipped.rows && shipped.modifyControls === shipped.rows && shipped.rows >= 1,
+        `the Color column and the Modify control are not one per stored row: ${JSON.stringify(shipped)}`);
+      assert(shipped.colourControls >= 1 && shipped.colorInputs >= 1,
+        `the create form no longer offers the colour this contract stores: ${JSON.stringify(shipped)}`);
+      assert(clean.rows.every((row) => row.modifyFor === row.id && row.colourFor.length === row.values.length
+        && row.colours.every((hex) => /^#[0-9A-F]{6}$/.test(hex))),
+        `a chip or a Modify control names the wrong row: ${JSON.stringify(clean.rows)}`);
       assert(clean.mutantCount === 0, "a planted mutant from an earlier leg is still in the served window");
-      // The same instrument, aimed at a control the product does not ship. Without this half the census above
-      // is a probe that cannot see anything, and an absence claim from it is worth nothing.
+      // The same instrument, aimed at controls the product does not ship. Without this half the census above
+      // is a probe that cannot see anything, and an absence claim from it is worth nothing. Counted as deltas
+      // because ADM-004q moved the baseline the planted colour input used to be compared against.
       const planted = await plantMutantControls(page);
       assert(planted.planted && planted.nodes === 5, `the mutant did not plant five controls: ${JSON.stringify(planted)}`);
       const sighted = await windowState(page);
-      assert(sighted.colourControls >= 1 && sighted.maxLengthControls >= 1 && sighted.deleteControls >= 1
-        && sighted.shiftControls >= 1 && sighted.scopePicker >= 1 && sighted.colorInputs === 1
-        && sighted.epsOptions === 1 && sighted.mutantCount === 5,
-        `the census cannot see a planted control set: ${JSON.stringify({
-          colourControls: sighted.colourControls, maxLengthControls: sighted.maxLengthControls,
-          deleteControls: sighted.deleteControls, shiftControls: sighted.shiftControls,
-          scopePicker: sighted.scopePicker, colorInputs: sighted.colorInputs,
-          epsOptions: sighted.epsOptions, mutantCount: sighted.mutantCount,
-        })}`);
+      const deltas = {
+        colourControls: sighted.colourControls - clean.colourControls,
+        maxLengthControls: sighted.maxLengthControls - clean.maxLengthControls,
+        deleteControls: sighted.deleteControls - clean.deleteControls,
+        shiftControls: sighted.shiftControls - clean.shiftControls,
+        scopePicker: sighted.scopePicker - clean.scopePicker,
+        colorInputs: sighted.colorInputs - clean.colorInputs,
+        epsOptions: sighted.epsOptions - clean.epsOptions,
+      };
+      assert(Object.values(deltas).every((count) => count === 1),
+        `the census cannot see a planted control set: ${JSON.stringify(deltas)}`);
+      // The planted-marker count is not a delta: five controls carry five markers, so it reads 5 against a
+      // clean window. It sat inside the every-===-1 set above on the first draft of this leg, which is what
+      // aborted the walk at 05 on run 52215418973 (verdict RED, 4 pass / 5 fail) and left 06-09 unmeasured.
+      assert(sighted.mutantCount === planted.nodes,
+        `the census missed the planted markers: ${sighted.mutantCount} against ${planted.nodes}`);
       const removed = await removeMutantControls(page);
       assert(removed === 0, `the mutant survived its own removal: ${removed}`);
       const after = await windowState(page);
-      assert(after.mutantCount === 0 && after.deleteControls === 0,
-        `the window still carries the planted controls: ${JSON.stringify({ mutant: after.mutantCount, delete: after.deleteControls })}`);
-      // The verbs Help's procedures use, asked of the route directly. Three refusals, claimed at the end.
+      assert(after.mutantCount === 0 && after.deleteControls === 0 && after.colorInputs === clean.colorInputs
+        && after.colourChips === clean.colourChips,
+        `the window still carries the planted controls: ${JSON.stringify({
+          mutant: after.mutantCount, delete: after.deleteControls, colorInputs: after.colorInputs,
+          painted: clean.colorInputs, chips: after.colourChips, chipsBefore: clean.colourChips,
+        })}`);
+      // The two verbs Help's delete procedures use, asked of the route directly. Two refusals, claimed at the
+      // end. PUT is no longer one of them: ADM-004q put a handler behind it, and a probe here would edit the
+      // shared catalogue to prove a sentence scenarios 07-09 already witness through the window.
       const verbs = [];
-      for (const method of ["PUT", "PATCH", "DELETE"]) {
-        const answer = await inPageRequest(page, method, ROW_PATH_B, { name: "Adm004p Verb Probe" });
+      for (const method of ["PATCH", "DELETE"]) {
+        const answer = await inPageRequest(page, method, ROW_PATH_B, { name: "Adm004q Verb Probe" });
         verbs.push({ method, status: answer.status, code: answer.code });
         assert(answer.status === 404, `the served route answered ${method} on the row path with ${answer.status}: ${JSON.stringify(answer).slice(0, 200)}`);
         assert(answer.code === "ROUTE_NOT_FOUND",
-          `${method} ${ROW_PATH_B} answered ${JSON.stringify(answer.code)}; rows 130-135 stay GAP only while no route exists`);
+          `${method} ${ROW_PATH_B} answered ${JSON.stringify(answer.code)}; rows 134-135 stay GAP only while no route exists`);
       }
-      assert(verbProbes.length === 3, `the walk counts ${verbProbes.length} row-verb probes, not three`);
+      assert(verbProbes.length === 2, `the walk counts ${verbProbes.length} row-verb probes, not the two it can name`);
       assert(verbProbes.every((entry) => entry.scenario === "05"), "a row-verb probe was issued outside this scenario");
       const stillThere = await windowState(page);
       assert(stillThere.rows.some((entry) => entry.id === CODE_ID),
         "the DELETE probe removed the row: the catalogue is not read-only after all");
-      await capture(page, "05-absent-controls-and-three-404-verbs");
+      await capture(page, "05-absent-controls-and-two-404-verbs");
       return {
         absentControls: absent,
-        mutant: { ...planted, counted: { colourControls: sighted.colourControls, deleteControls: sighted.deleteControls, shiftControls: sighted.shiftControls, maxLengthControls: sighted.maxLengthControls, scopePicker: sighted.scopePicker, colorInputs: sighted.colorInputs } },
+        shippedByQ: shipped,
+        rowAttribution: clean.rows.map((row) => `${row.id}:${row.colourFor.join("+")}=${row.colours.join(",")}:modify=${row.modifyFor}`),
+        mutant: { ...planted, counted: deltas },
         verbs,
         rowStillListed: stillThere.rows.map((entry) => entry.id),
       };
@@ -1278,7 +1579,7 @@ async function main() {
       const after = await windowState(page);
       // The window's refusal is the shipped module's own sentence for this exact served code, compared in full.
       // A substring test would pass on any error paragraph, and demanding the raw code would fail for the two
-      // mapped denial sentences, which name the fix rather than the code (workspace-code-dictionary.ts:397, :404).
+      // mapped denial sentences, which name the fix rather than the code (workspace-code-dictionary.ts:431, :438).
       const mapped = mappedDictionaryError(servedCode);
       assert(after.error === mapped,
         `the window's ${servedCode} sentence is not the module's: ${JSON.stringify({ rendered: after.error.slice(0, 160), expected: mapped.slice(0, 160) })}`);
@@ -1338,8 +1639,307 @@ async function main() {
       };
     });
 
-    // Nothing this walk does is allowed to write outside three places: the dictionary routes it is about, the
-    // row path it probes for a missing verb, and the project open/close the preview needs to change pages.
+    await scenario("07", "the Color column paints the stored hex, one press sends one PUT, and four readings agree", async () => {
+      // The walk returns to the project it created the row on, as the admin: ADM-004p's scenarios ended in a
+      // viewer session, and q's edit is a write the viewer cannot make.
+      const relogin = await reloginAs(page, origin, "admin");
+      const shown = await showFamily(page, FAMILY);
+      const opened = await openGlobalWindow(page);
+      const before = await windowState(page);
+      const row = before.rows.find((entry) => entry.id === CODE_ID);
+      assert(row, `the admin's window on ${PROJECT} lost the tenant row: ${JSON.stringify(before.rows.map((entry) => entry.id))}`);
+      // What the route holds, read rather than remembered. Scenario 03 sent no colour, so the stored value
+      // carries the default the field declares - the value the walk read out of workspace-codes.ts.
+      const wireBefore = await codesReader(page, CODES_PATH_A);
+      const storedRow = wireBefore.codes.find((entry) => entry.id === CODE_ID);
+      assert(storedRow?.codeValues?.[0]?.valueId === VALUE_ID && storedRow?.codeValues?.[0]?.colour === CODE_DEFAULT_COLOUR,
+        `the stored value does not answer the default the field declares: ${JSON.stringify(storedRow?.codeValues)}`);
+      assert(row.colours[0] === CODE_DEFAULT_COLOUR && row.colourFor[0] === VALUE_ID,
+        `the swatch paints ${JSON.stringify(row)} where the wire says ${CODE_DEFAULT_COLOUR} for ${VALUE_ID}`);
+      const press = await pressModify(page, CODE_ID);
+      const block = await windowState(page);
+      assert(block.editBlocks === 1 && block.editTarget === CODE_ID,
+        `Modify did not open exactly one block for ${CODE_ID}: ${JSON.stringify({ blocks: block.editBlocks, target: block.editTarget })}`);
+      assert(block.identityFields === 0, "the edit block offers a field for an identity column, which the route refuses to change");
+      assert(block.editName === CODE_NAME, `the block seeded the name ${JSON.stringify(block.editName)}, not the stored ${JSON.stringify(CODE_NAME)}`);
+      assert(block.editGridRows.length === 1 && block.editGridRows[0].valueId === VALUE_ID,
+        `the grid is not the one stored value: ${JSON.stringify(block.editGridRows)}`);
+      const seeded = block.editGridRows[0];
+      assert(seeded.chip === CODE_DEFAULT_COLOUR, `the grid's chip left the stored colour: ${JSON.stringify(seeded)}`);
+      // Chrome normalises a colour input's value to lowercase while the chip and the contract keep the
+      // uppercase the service writes (normalise_value_colour). The walk says which half is which rather than
+      // pretending the two are the same string.
+      assert((seeded.colour ?? "").toLowerCase() === CODE_DEFAULT_COLOUR.toLowerCase(),
+        `the picker opens on ${JSON.stringify(seeded.colour)} rather than the stored ${CODE_DEFAULT_COLOUR}`);
+      assert(seeded.colourDisabled === false, "an admin's colour input opens disabled, so the refusal leg below would prove nothing");
+      await page.setInput(`${DIALOG} input[name="editColour__${encodeURIComponent(VALUE_ID)}"]`, PAINT_COLOUR_LOWER);
+      const putsBefore = rowEdits.length;
+      const readsBefore = requestsTo(CODES_PATH_A, "GET").length;
+      const store = await pressAction(page, "update");
+      const putsAfter = rowEdits.length;
+      if (putsAfter !== putsBefore + 1) await capture(page, "07-store-press-refused-before-the-wire");
+      assert(putsAfter === putsBefore + 1,
+        `one Store changes press issued ${putsAfter - putsBefore} PUTs; the unit claims exactly one: `
+        + `${JSON.stringify({ ...store, onProject: relogin.project, chooserLandedOn: relogin.chooserLandedOn, writes: scenarioWrites("07") })}`);
+      const put = rowEdits.at(-1);
+      const sent = JSON.parse(put.body || "{}");
+      assert(sent.code_id === CODE_ID && sent.name === CODE_NAME && sent.subject_area === "ACTIVITY"
+        && sent.scope_kind === SERVER_CONSTANTS.globalScopeKind && sent.scope_key === scope.tenantId,
+        `the PUT body does not carry the row's own identity back: ${JSON.stringify(sent).slice(0, 240)}`);
+      assert(Array.isArray(sent.values) && sent.values.length === 1 && sent.values[0]?.value_id === VALUE_ID
+        && sent.values[0]?.value === VALUE_TEXT && sent.values[0]?.colour === PAINT_COLOUR,
+        `the PUT lost or rewrote a value it was not about: ${JSON.stringify(sent.values)}`);
+      assert(put.response?.status === 200, `the served PUT answered ${put.response?.status}: ${JSON.stringify(put.response?.json).slice(0, 220)}`);
+      assert(put.response?.json?.code?.values?.[0]?.colour === PAINT_COLOUR,
+        `the answer did not echo the colour it accepted: ${JSON.stringify(put.response?.json?.code?.values)}`);
+      assert(requestsTo(CODES_PATH_A, "GET").length === readsBefore + 1,
+        `the accepted PUT was followed by ${requestsTo(CODES_PATH_A, "GET").length - readsBefore} dictionary reads, not the one re-read`);
+      const stored = await windowState(page);
+      assert(stored.editBlocks === 0, "the edit block stayed open over a write the route accepted");
+      assert(stored.notice.includes(CODE_ID), `the window does not report the stored id: ${JSON.stringify(stored.notice.slice(0, 160))}`);
+      assert(stored.error === "" && stored.refusal === "" && stored.editRefusal === "",
+        `the accepted edit also reported a problem: ${JSON.stringify({ error: stored.error.slice(0, 120), refusal: stored.refusal.slice(0, 120), editRefusal: stored.editRefusal.slice(0, 120) })}`);
+      assert(stored.rows.find((entry) => entry.id === CODE_ID)?.colours[0] === PAINT_COLOUR,
+        `the re-read paints ${JSON.stringify(stored.rows.find((entry) => entry.id === CODE_ID)?.colours)}`);
+      await capture(page, "07-colour-put-accepted-and-read-back");
+      // An explicit Reload, so the hex on screen is one the route served after the write rather than the row the
+      // client left in place when it closed the block.
+      await pressAction(page, "reload");
+      const reloaded = await windowState(page);
+      assert(reloaded.rows.find((entry) => entry.id === CODE_ID)?.colours[0] === PAINT_COLOUR,
+        `the reload paints ${JSON.stringify(reloaded.rows.find((entry) => entry.id === CODE_ID)?.colours)}`);
+      assert(reloaded.editBlocks === 0 && reloaded.error === "", "the reload reopened the edit block or kept a refusal up");
+      // The tenant half, which is the sentence D-731 booked and D-746 extends: a colour written through one
+      // project is the same tenant fact another project reads, with nothing written from there.
+      await closeGlobalWindow(page);
+      const editsBeforeOther = rowEdits.length;
+      await openProject(page, OTHER);
+      await showFamily(page, FAMILY);
+      await openGlobalWindow(page);
+      const other = await windowState(page);
+      const otherRow = other.rows.find((entry) => entry.id === CODE_ID);
+      assert(otherRow?.colours[0] === PAINT_COLOUR,
+        `${OTHER} reads the colour ${JSON.stringify(otherRow?.colours)} after ${PROJECT} painted it`);
+      const wireOther = await codesReader(page, CODES_PATH_B);
+      assert(wireOther.codes.find((entry) => entry.id === CODE_ID)?.codeValues?.[0]?.colour === PAINT_COLOUR,
+        `${OTHER}'s wire read disagrees with its own swatch: ${JSON.stringify(wireOther.codes.find((entry) => entry.id === CODE_ID)?.codeValues)}`);
+      assert(rowEdits.length === editsBeforeOther, `reading the colour from ${OTHER} wrote to it`);
+      await capture(page, "07b-painted-colour-from-the-other-project");
+      // The window this scenario opened on the other project closes here. Handing an open modal to the next
+      // scenario is what made 08's rail press look like a covered control: the dialog was the cover.
+      await closeGlobalWindow(page);
+      return {
+        familyOnAdminSession: shown,
+        sessionProject: relogin.project,
+        chooserLandedOn: relogin.chooserLandedOn,
+        hadToReopen: relogin.hadToReopen,
+        pressesToOpen: opened.attempts,
+        modifyPress: press.point,
+        seededFromRead: seeded,
+        defaultColour: CODE_DEFAULT_COLOUR,
+        painted: PAINT_COLOUR,
+        puts: putsAfter - putsBefore,
+        sentBody: { code_id: sent.code_id, name: sent.name, scope_kind: sent.scope_kind, scope_key: sent.scope_key, values: sent.values },
+        answeredStatus: put.response?.status,
+        answeredColour: put.response?.json?.code?.values?.[0]?.colour ?? null,
+        reloadedColour: reloaded.rows.find((entry) => entry.id === CODE_ID)?.colours?.[0] ?? null,
+        otherProjectColour: otherRow?.colours?.[0] ?? null,
+        otherProjectWire: wireOther.codes.find((entry) => entry.id === CODE_ID)?.codeValues?.[0] ?? null,
+        writesFromOther: 0,
+      };
+    });
+
+    await scenario("08", "the name is editable and the identity is not: the window renames, a moving PUT is refused 409", async () => {
+      // Back to the project the row was written from, so the client's own PUT lands on the path this walk names.
+      await openProject(page, PROJECT);
+      await showFamily(page, FAMILY);
+      await openGlobalWindow(page);
+      const before = await windowState(page);
+      const row = before.rows.find((entry) => entry.id === CODE_ID);
+      assert(row?.colours[0] === PAINT_COLOUR,
+        `the colour 07 painted is not on the row 08 starts from: ${JSON.stringify(row?.colours)}`);
+      const press = await pressModify(page, CODE_ID);
+      const block = await windowState(page);
+      assert(block.identityFields === 0, "an identity field appeared in the edit block between scenarios");
+      assert(block.editName === CODE_NAME, `the block seeded ${JSON.stringify(block.editName)} after the reload`);
+      await typeInto(page, "editName", EDITED_NAME);
+      const putsBefore = rowEdits.length;
+      const rename = await pressAction(page, "update");
+      if (rowEdits.length !== putsBefore + 1) await capture(page, "08-rename-press-refused-before-the-wire");
+      assert(rowEdits.length === putsBefore + 1,
+        `one rename press issued ${rowEdits.length - putsBefore} PUTs, not the one the window owes: `
+        + JSON.stringify({ ...rename, writes: scenarioWrites("08") }));
+      const put = rowEdits.at(-1);
+      const sent = JSON.parse(put.body || "{}");
+      assert(put.response?.status === 200, `the rename answered ${put.response?.status}: ${JSON.stringify(put.response?.json).slice(0, 220)}`);
+      assert(sent.name === EDITED_NAME && sent.code_id === CODE_ID && sent.subject_area === "ACTIVITY"
+        && sent.scope_kind === SERVER_CONSTANTS.globalScopeKind && sent.scope_key === scope.tenantId,
+        `the rename PUT is not the stored row with one column changed: ${JSON.stringify(sent).slice(0, 240)}`);
+      assert(sent.values?.[0]?.colour === PAINT_COLOUR,
+        `the rename dropped the colour 07 stored: ${JSON.stringify(sent.values)}`);
+      const renamed = await windowState(page);
+      assert(renamed.editBlocks === 0 && renamed.notice.includes(CODE_ID),
+        `the window did not close the block over an accepted rename: ${JSON.stringify({ blocks: renamed.editBlocks, notice: renamed.notice.slice(0, 160) })}`);
+      assert(renamed.rows.find((entry) => entry.id === CODE_ID)?.cells.join(" |").includes(EDITED_NAME),
+        `the read-back does not list the new name: ${JSON.stringify(renamed.rows.find((entry) => entry.id === CODE_ID)?.cells)}`);
+      // The row the window cannot draw: the same code id, the same tenant scope, a different subject area. The
+      // edit block offers no field for it (identityFields above), so this PUT is the walk's own, and the answer
+      // it earns is the reason the field does not exist.
+      const probe = await inPageRequest(page, "PUT", ROW_PATH_A, {
+        code_id: CODE_ID,
+        name: EDITED_NAME,
+        subject_area: "RSRC",
+        scope_kind: SERVER_CONSTANTS.globalScopeKind,
+        scope_key: scope.tenantId,
+        values: [{ value_id: VALUE_ID, value: VALUE_TEXT, description: null, colour: PAINT_COLOUR }],
+      });
+      assert(probe.status === 409, `an edit that moves the row answered ${probe.status}, not the 409 the repository raises: ${JSON.stringify(probe).slice(0, 220)}`);
+      assert(probe.code === "IMMUTABLE_CODE_IDENTITY",
+        `the refusal is not the named identity rule: ${JSON.stringify(probe.json).slice(0, 220)}`);
+      const after = await windowState(page);
+      await pressAction(page, "reload");
+      const reloaded = await windowState(page);
+      const stillRow = reloaded.rows.find((entry) => entry.id === CODE_ID);
+      assert(reloaded.editBlocks === 0 && reloaded.error === "",
+        `the refused probe left a block open or a sentence up: ${JSON.stringify({ blocks: reloaded.editBlocks, error: reloaded.error.slice(0, 160) })}`);
+      assert(stillRow && stillRow.cells.join(" |").includes(EDITED_NAME) && stillRow.colours[0] === PAINT_COLOUR,
+        `the refused probe changed the row after all: ${JSON.stringify(stillRow?.cells)} ${JSON.stringify(stillRow?.colours)}`);
+      assert(!reloaded.rows.some((entry) => entry.cells.join(" |").includes("RSRC")),
+        "a refused identity move left the row listing the area it was refused");
+      const wire = await codesReader(page, CODES_PATH_A);
+      const stored = wire.codes.find((entry) => entry.id === CODE_ID);
+      assert(stored?.area === "ACTIVITY" && stored?.name === EDITED_NAME && stored?.codeValues?.[0]?.colour === PAINT_COLOUR,
+        `the wire disagrees with the window about what survived: ${JSON.stringify({ area: stored?.area, name: stored?.name, values: stored?.codeValues })}`);
+      assert(rowEdits.filter((entry) => entry.scenario === "08" && entry.response?.status === 200).length === 1,
+        `scenario 08 issued ${rowEdits.filter((entry) => entry.scenario === "08").length} row PUTs; one accepted, one refused is the claim`);
+      await capture(page, "08-renamed-and-identity-refused");
+      return {
+        modifyPress: press.point,
+        sentBody: { name: sent.name, subject_area: sent.subject_area, scope_key: sent.scope_key },
+        renameStatus: put.response?.status,
+        identityProbe: { status: probe.status, code: probe.code, messageKey: probe.json?.message_key ?? null },
+        rowAfterReload: stillRow?.cells ?? null,
+        colourAfterProbe: stillRow?.colours?.[0] ?? null,
+        wireRow: { id: stored?.id, name: stored?.name, area: stored?.area, values: stored?.codeValues },
+        stateCarriedByWindow: after.rows.length,
+      };
+    });
+
+    await scenario("09", "a viewer's edit is refused where it can be predicted, and the served refusal is what disables the colour column", async () => {
+      const relogin = await reloginAs(page, origin, "viewer");
+      await showFamily(page, FAMILY);
+      await openGlobalWindow(page);
+      const before = await windowState(page);
+      const row = before.rows.find((entry) => entry.id === CODE_ID);
+      assert(row?.colours[0] === PAINT_COLOUR && row?.modifyFor === CODE_ID,
+        `the viewer's read does not carry what the admin wrote: ${JSON.stringify(row)}`);
+      // Help states the disabled column as a fact about the dialog; nothing served answers "what may this
+      // session do", so the window learns it by being refused. Asserting the remembered answer here would
+      // prove the walk once and nothing after a gate change - so the leg asserts the client's *rule*
+      // (main.ts: editBlocked = code === "PRIVILEGE_DENIED") and lets the served code decide the branch.
+      const press = await pressModify(page, CODE_ID);
+      const open = await windowState(page);
+      assert(open.editBlocks === 1, `a viewer cannot open the edit block: ${JSON.stringify({ blocks: open.editBlocks, error: open.error.slice(0, 160) })}`);
+      assert(open.editGridRows.every((entry) => entry.colourDisabled === false),
+        `the colour inputs were disabled before any refusal: ${JSON.stringify(open.editGridRows)}`);
+      // First the refusals the client owes without a wire call, so the disable below cannot be blamed for a
+      // field the walk never got to submit. A half-filled Add row, then a value id the row already holds.
+      await typeInto(page, "newValue", "Adm004qHalfRow");
+      const putsBeforeLocal = rowEdits.length;
+      await pressAction(page, "update");
+      const halfRow = await windowState(page);
+      assert(rowEdits.length === putsBeforeLocal, "a half-filled Add row reached the wire; the client is supposed to refuse it first");
+      assert(halfRow.editRefusal === mappedDictionaryError("FIELD_REQUIRED"),
+        `the half-row refusal is not the module's FIELD_REQUIRED sentence: ${JSON.stringify(halfRow.editRefusal.slice(0, 160))}`);
+      assert(halfRow.addRow[1] === "Adm004qHalfRow",
+        `the refused Add row did not keep what was typed: ${JSON.stringify(halfRow.addRow)}`);
+      await typeInto(page, "newValueId", VALUE_ID);
+      await pressAction(page, "update");
+      const duplicate = await windowState(page);
+      assert(rowEdits.length === putsBeforeLocal, "a duplicate value id reached the wire; the client is supposed to refuse it first");
+      assert(duplicate.editRefusal === mappedDictionaryError("DUPLICATE_CODE_VALUE"),
+        `the duplicate refusal is not the module's sentence: ${JSON.stringify(duplicate.editRefusal.slice(0, 160))}`);
+      assert(duplicate.addRow[0] === VALUE_ID && duplicate.addRow[1] === "Adm004qHalfRow",
+        `the second refusal dropped the draft the first one kept: ${JSON.stringify(duplicate.addRow)}`);
+      // Now the write the route has to answer. Clear the Add row first so the PUT carries only the stored row.
+      await typeInto(page, "newValueId", "");
+      await typeInto(page, "newValue", "");
+      await page.setInput(`${DIALOG} input[name="editColour__${encodeURIComponent(VALUE_ID)}"]`, "#00ff00");
+      const putsBefore = rowEdits.length;
+      const viewerPress = await pressAction(page, "update");
+      if (rowEdits.length !== putsBefore + 1) await capture(page, "09-viewer-press-refused-before-the-wire");
+      assert(rowEdits.length === putsBefore + 1,
+        "the viewer's Store changes press issued " + (rowEdits.length - putsBefore)
+        + " PUTs, not the one the window owes: " + JSON.stringify({ ...viewerPress, writes: scenarioWrites("09") }));
+      const put = rowEdits.at(-1);
+      const answer = put.response ?? null;
+      assert(answer?.status === 403, `the served answer was ${answer?.status}, not 403: ${JSON.stringify(answer).slice(0, 220)}`);
+      const servedCode = String(answer.json?.code ?? "");
+      assert(/AUTHORIZATION|PRIVILEGE/.test(servedCode),
+        `the edit refusal does not name an authorization code: ${JSON.stringify(answer.json).slice(0, 220)}`);
+      report.viewerEditRefusal = {
+        status: answer.status,
+        code: servedCode,
+        messageKey: answer.json?.message_key ?? null,
+        privilege: answer.json?.details?.privilege ?? null,
+        helpPage: answer.json?.details?.help_page ?? null,
+      };
+      const after = await windowState(page);
+      assert(after.error === mappedDictionaryError(servedCode),
+        `the window's ${servedCode} sentence is not the module's: ${JSON.stringify({ rendered: after.error.slice(0, 160), expected: mappedDictionaryError(servedCode).slice(0, 160) })}`);
+      // The rule, stated as a rule: the column goes dark on the privilege refusal and stays lit on any other.
+      const colourDisabledForViewer = after.editGridRows.every((entry) => entry.colourDisabled === true);
+      assert(colourDisabledForViewer === (servedCode === "PRIVILEGE_DENIED"),
+        `the client's disable rule no longer matches the refusal it got: ${JSON.stringify({ code: servedCode, colourInputsDisabled: colourDisabledForViewer, rows: after.editGridRows })}`);
+      if (servedCode === "PRIVILEGE_DENIED") {
+        assert(after.editGridRows.every((entry) => entry.colourDisabled === true) && after.addRowDisabled === true,
+          `the privilege refusal did not disable the column: ${JSON.stringify(after.editGridRows)}`);
+        assert(after.colourNote.includes("G57530-01 p. 63"),
+          `the blocked note no longer cites the privilege matrix page: ${JSON.stringify(after.colourNote.slice(0, 200))}`);
+      } else {
+        assert(after.editGridRows.every((entry) => entry.colourDisabled === false),
+          `a non-privilege refusal disabled the column, which the shipped rule says it must not: ${JSON.stringify(after.editGridRows)}`);
+        assert(!after.colourNote.includes("G57530-01 p. 63"), "the blocked note painted without a privilege refusal");
+      }
+      assert(after.editBlocks === 1, "a refused edit closed the block, which would throw away what the operator typed");
+      // And the read-back that settles it: 07's colour and 08's name are the row the viewer was refused to change.
+      await pressAction(page, "reload");
+      const reloaded = await windowState(page);
+      const survivor = reloaded.rows.find((entry) => entry.id === CODE_ID);
+      assert(reloaded.editBlocks === 0 && reloaded.error === "",
+        `the reload kept the refused block or the refusal sentence up: ${JSON.stringify({ blocks: reloaded.editBlocks, error: reloaded.error.slice(0, 160) })}`);
+      assert(survivor?.cells.join(" |").includes(EDITED_NAME) && survivor?.colours[0] === PAINT_COLOUR,
+        `the refused edit changed the row after all: ${JSON.stringify(survivor?.cells)} ${JSON.stringify(survivor?.colours)}`);
+      const wire = await codesReader(page, CODES_PATH_A);
+      const stored = wire.codes.find((entry) => entry.id === CODE_ID);
+      assert(stored?.name === EDITED_NAME && stored?.codeValues?.[0]?.colour === PAINT_COLOUR,
+        `the wire shows a colour or name the refused viewer write wrote: ${JSON.stringify({ name: stored?.name, values: stored?.codeValues })}`);
+      const storage = await storageScan(page);
+      assert(storage.markerHits.length === 0,
+        `the viewer's session cached the edit markers: ${JSON.stringify(storage.markerHits.map((entry) => `${entry.kind}/${entry.key}`))}`);
+      await closeGlobalWindow(page);
+      return {
+        relogin,
+        modifyPress: press.point,
+        localRefusals: [
+          { step: "half-filled Add row", put: 0, sentence: halfRow.editRefusal.slice(0, 120), typedRowKept: halfRow.addRow[1] },
+          { step: "duplicate value id", put: 0, sentence: duplicate.editRefusal.slice(0, 120), draftKept: duplicate.addRow },
+        ],
+        servedStatus: answer.status,
+        servedCode,
+        colourColumnDisabled: after.editGridRows.map((entry) => entry.colourDisabled),
+        addRowDisabled: after.addRowDisabled,
+        blockedNoteNamesMatrix: after.colourNote.includes("G57530-01 p. 63"),
+        rowsAfterRefusal: after.rows.map((entry) => `${entry.id}=${entry.colours.join(",")}`),
+        rowsReloaded: reloaded.rows.map((entry) => `${entry.id}=${entry.colours.join(",")}`),
+        wireRowAfterRefusal: { name: stored?.name, values: stored?.codeValues },
+        storageMarkerHits: storage.markerHits.length,
+      };
+    });
+
+    // Nothing this walk does is allowed to write outside four places: the two dictionary collections it creates
+    // on, the one row it edits, the row path it probes for a missing verb, and the project open/close the
+    // preview needs to change pages.
     assert(otherWrites.length === 0,
       `writes this walk cannot name: ${JSON.stringify(otherWrites.map((entry) => `${entry.method} ${pathOf(entry)} @${entry.scenario}`))}`);
     assert(sessionWrites.every((entry) => SESSION_WRITE.test(pathOf(entry))),
@@ -1347,7 +1947,7 @@ async function main() {
     assert(authRequests.every((entry) => /\/preview\/(login|logout)$/.test(pathOf(entry))),
       `auth bucket drifted: ${JSON.stringify(authRequests.map((entry) => pathOf(entry)))}`);
     // The blast radius: the walk's own identifiers leave the dictionary routes and go nowhere else.
-    const needles = [CODE_ID, PLANT_ID, REFUSED_ID, CODE_NAME, VALUE_TEXT];
+    const needles = [CODE_ID, PLANT_ID, REFUSED_ID, CODE_NAME, VALUE_TEXT, EDITED_NAME, PAINT_COLOUR];
     const strays = [];
     for (const entry of apiRequests) {
       if (DICTIONARY_PATHS.includes(pathOf(entry))) continue;
@@ -1359,7 +1959,25 @@ async function main() {
     assert(stringExceptions.length === 0, `page exceptions: ${JSON.stringify(stringExceptions).slice(0, 400)}`);
     assert(consoleErrors.length === 0, `console errors: ${JSON.stringify(consoleErrors).slice(0, 400)}`);
     assert(report.derived.sentinel === SERVER_CONSTANTS.sentinel, "the artifact stopped carrying the sentinel it measured against");
-    await capture(page, "06b-final-workspace-state");
+    // q's own write census, in the same spirit as the POST count scenario 06 signs for: the walk PUTs the row
+    // path four times (admin colour, admin rename, the refused identity probe, the refused viewer edit), two
+    // of which the route accepted, one it refused 409 and one 403 - and every one of them is a leg that
+    // asserts its own answer, so a fifth PUT is an unaccounted write rather than a passing count.
+    const editCensus = {
+      total: rowEdits.length,
+      byScenario: SCENARIO_IDS.map((id) => `${id}:${rowEdits.filter((entry) => entry.scenario === id).length}`).join(","),
+      accepted: rowEdits.filter((entry) => entry.response?.status === 200).length,
+      conflict: rowEdits.filter((entry) => entry.response?.status === 409).length,
+      denied: rowEdits.filter((entry) => entry.response?.status === 403).length,
+      unresponded: rowEdits.filter((entry) => !entry.response).length,
+      onOtherProject: rowEdits.filter((entry) => pathOf(entry) === ROW_PATH_B).length,
+    };
+    assert(editCensus.total === 4 && editCensus.accepted === 2 && editCensus.conflict === 1
+      && editCensus.denied === 1 && editCensus.unresponded === 0 && editCensus.onOtherProject === 0,
+      `the row edits are not the four this walk can name: ${JSON.stringify(editCensus)}`);
+    assert(rowEdits.every((entry) => ["07", "08", "09"].includes(entry.scenario)),
+      `a row edit came from a scenario that does not edit rows: ${JSON.stringify(rowEdits.map((entry) => entry.scenario))}`);
+    await capture(page, "09b-final-workspace-state");
 
     report.scope = scope;
     report.codesWrites = codesPosts();
@@ -1367,6 +1985,8 @@ async function main() {
       method: entry.method, path: pathOf(entry), scenario: entry.scenario,
       status: entry.response?.status ?? null, code: entry.response?.json?.code ?? null,
     }));
+    report.rowEdits = rowEditRecords();
+    report.editCensus = editCensus;
     report.responseCount = responses.length;
     report.unaccountedWrites = otherWrites.length;
     report.strayMarkerRequests = strays.length;
@@ -1385,8 +2005,9 @@ async function main() {
     if (report) {
       // A leg that threw never records itself, and stampWitnessReport would certify the surviving legs as
       // passed. The CI verdict step reads that as GREEN, so an aborted run is recorded as its missing legs
-      // failing instead - the contract is six named scenarios, spelled with the two statuses the register sync
-      // accepts (scenario-register-row-sync.mjs:436) so even a red artifact stays readable by it.
+      // failing instead - the contract is nine named scenarios, six that ADM-004p booked and three that
+      // ADM-004q added, spelled with the two statuses the register sync accepts
+      // (scenario-register-row-sync.mjs:580) so even a red artifact stays readable by it.
       for (const id of SCENARIO_IDS) {
         if (scenarios.some((entry) => entry.id === id)) continue;
         scenarios.push({
@@ -1398,19 +2019,14 @@ async function main() {
         });
       }
       if (threw) log(`first failure: ${String(threw?.stack ?? threw).slice(0, 1500)}`);
-      // Every 4xx this walk wants is a refusal it asserted: three verbs with no route (scenario 05) and the
-      // viewer's create (scenario 06). Anything else stays unexplained and reddens the attribution.
+      // Every 4xx this walk wants is a refusal it asserted: the two verbs with no route (scenario 05), the
+      // viewer's create (scenario 06), the identity move (08) and the viewer's edit (09). ADM-004p booked a
+      // third 404 here for PUT; q put a handler behind that verb, so claiming it would be claiming a refusal
+      // the tree no longer serves. Anything unexplained stays unattributed and reddens the attribution.
       const claims = [
         {
           scenario: "05",
-          reason: "PUT on the catalogue row path has no route (404 ROUTE_NOT_FOUND), which is why parity rows 131-133 stay GAP",
-          urlPath: ROW_PATH_B,
-          status: 404,
-          count: 1,
-        },
-        {
-          scenario: "05",
-          reason: "PATCH on the catalogue row path has no route (404 ROUTE_NOT_FOUND), which is why parity rows 131-133 stay GAP",
+          reason: "PATCH on the catalogue row path has no route (404 ROUTE_NOT_FOUND), which is why parity rows 134-135 stay GAP",
           urlPath: ROW_PATH_B,
           status: 404,
           count: 1,
@@ -1420,6 +2036,22 @@ async function main() {
           reason: "DELETE on the catalogue row path has no route (404 ROUTE_NOT_FOUND), which is why parity rows 134-135 stay GAP",
           urlPath: ROW_PATH_B,
           status: 404,
+          count: 1,
+        },
+        {
+          scenario: "08",
+          reason: "a PUT that moves the stored row to another subject area is refused 409 IMMUTABLE_CODE_IDENTITY, which is why the edit block draws no field for it",
+          urlPath: ROW_PATH_A,
+          status: 409,
+          count: 1,
+        },
+        {
+          scenario: "09",
+          reason: report.viewerEditRefusal
+            ? `the viewer persona's tenant-wide edit is refused by the served gate as ${report.viewerEditRefusal.code}${report.viewerEditRefusal.privilege ? ` (box ${report.viewerEditRefusal.privilege})` : ""}, which is what disabled the colour column`
+            : "the viewer persona's tenant-wide edit is refused by the served gate on the row path",
+          urlPath: ROW_PATH_A,
+          status: 403,
           count: 1,
         },
         {

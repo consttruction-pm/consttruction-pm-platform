@@ -2014,7 +2014,7 @@ is the part worth keeping.
    and `the organization's Save drops the one key its row cannot carry` reads the payload instead
    of the reply; P7 removes the delete and reddens exactly that leg.
 2. *A rebuild that spends the tab twice.* A preferences write queues two independent background
-   reads — `loadActiveActivityDurationDefault` (apps/web/src/main.ts:8621) and
+   reads — `loadActiveActivityDurationDefault` (apps/web/src/main.ts:8702) and
    `loadActiveOnlineHelpPreference` (:8695) — because `onPreferencesSaved` nulls the caches they
    would otherwise answer from, and each repaints the workspace through
    `renderAppPreservingDrafts` (:2535), which rebuilds the window node (`workspace-view.ts:5763`)
@@ -2093,7 +2093,7 @@ a fact about the tree instead of reading it off the tree, and the tree disagreed
 2. *A wire census stated as an emptiness nobody had measured.* The header promised that
    scenarios 01-04 issue no request. An accepted personal-preference OK does issue one: the
    route stores the register and does not return, falling through to the layout patch the same
-   dialog owns (`onUserPreferences` at workspace-desktop-shell.ts:4571, `onLayoutOptions` at
+   dialog owns (`onUserPreferences` at workspace-desktop-shell.ts:4573, `onLayoutOptions` at
    :4762), the dialog carries the Time Units tab, a submitted `formats.*` key marks the
    presentation changed (workspace-dialogs.ts:4840-4842), and the save appends a layout
    revision and posts `/p6/layouts/project/activity` (main.ts:5060-5083). That is the
@@ -2112,7 +2112,7 @@ a fact about the tree instead of reading it off the tree, and the tree disagreed
 3. *A tab reached for instead of a window opened.* Run 51710082632 cleared the create and then
    died on `click target not found: [data-window-tab="resources"]` - the first time that line
    had ever executed. A window strip paints one tab per window the persisted set already holds
-   (workspace-desktop-shell.ts:2500) and paints nothing at all while the workspace is tiled
+   (workspace-desktop-shell.ts:2502) and paints nothing at all while the workspace is tiled
    (:2495), so `[data-window-tab="resources"]` is a claim about state rather than a control.
    `openResourcesWindow` performs the act instead: the rail tab when it is painted, the
    Organization > Resources menu row when it is not, then the shell's own active-window marker
@@ -2460,18 +2460,18 @@ record and left the `BackendScope` the opened project's, so a code named Global 
 project B - the label was the whole of the tenancy. Nine parity rows describe that window (127-135, printed pp. 145-148)
 and all nine sat at GAP behind a sentence that was true when written: "No global activity-code register exists". The
 client half had been built for them - the three dialogs, subject areas, scope filter and scope kind at
-`apps/web/src/workspace-code-dictionary.ts:42-69`, the command `dict.global-codes` at
+`apps/web/src/workspace-code-dictionary.ts:43-70`, the command `dict.global-codes` at
 `apps/web/src/workspace-toolbar-registry.ts:505` inside a family that is off on a first run (:68), the window markup at
 `apps/web/src/workspace-dialogs.ts:3412-3487` - and no served browser had ever opened it.
 
-What ships here is one route branch and one scope helper. `src/construction_pm/http/project_lifecycle_routes.py:11079-11090`
+What ships here is one route branch and one scope helper. `src/construction_pm/http/project_lifecycle_routes.py:11085-11090`
 recognises `GLOBAL_SCOPE_KIND` in the body and rebuilds the definition on `global_catalogue_scope(context.tenant_id)`
-(`src/construction_pm/p6_code_repository.py:32-39`, sentinel and fixed revision at :23-24), passing the opened project
+(`src/construction_pm/p6_code_repository.py:33-40`, sentinel and fixed revision at :23-24), passing the opened project
 separately so the ceiling that binds the write stays the project's own (`P6CodeAPI.create_global`,
-`src/construction_pm/p6_code_api.py:220-259`). The repository refuses the two shapes that would lie quietly: a row filed
+`src/construction_pm/p6_code_api.py:227-264`). The repository refuses the two shapes that would lie quietly: a row filed
 at the catalogue key that is not labelled Global, and a labelled row filed at a project key
 (`GLOBAL_CATALOGUE_SCOPE_MISMATCH`, `GLOBAL_CATALOGUE_REVISION_IMMUTABLE`, :48-63). The client names the tenant in the
-body (`workspace-code-dictionary.ts:65`, `:69`, applied at `apps/web/src/main.ts:5489-5556`), and the box the write costs
+body (`workspace-code-dictionary.ts:66`, `:69`, applied at `apps/web/src/main.ts:5489-5557`), and the box the write costs
 is chosen from the record's own fields (`src/construction_pm/privilege_gates.py:807-816`, verb map at :878-883).
 
 The five reasons, numbered because 7 comments under `src/`, `apps/` and `tests/` cite them as `D-731 §N` and the test module promises its legs arrive
@@ -2479,7 +2479,7 @@ The five reasons, numbered because 7 comments under `src/`, `apps/` and `tests/`
 
 1. **§1 - the label was the whole of the tenancy.** A body that said `scope_kind: "GLOBAL"` was filed at the opened
    project's key, so the word described a row instead of addressing one, and
-   `src/construction_pm/http/project_lifecycle_routes.py:11082` is the branch that ends it.
+   `src/construction_pm/http/project_lifecycle_routes.py:11088` is the branch that ends it.
 2. **§2 - the route honours the tenancy for every family, and the box that answers is chosen per family.**
    `src/construction_pm/privilege_gates.py:807-816` diverts on what the record is rather than on the path it arrived
    through, so a Global *resource* code keeps its own page's box instead of being refused for an activity-code box its
@@ -2487,13 +2487,13 @@ The five reasons, numbered because 7 comments under `src/`, `apps/` and `tests/`
 3. **§3 - one tenant-wide row on a catalogue key, with no schema change.** The row is an ordinary row at an address
    nothing else can use: `__global_catalogue__` cannot collide with a project id, `p6_code_definition` is exactly the
    table it was, and the DTO reports that address as the row's own scope rather than echoing the project that asked
-   (`src/construction_pm/p6_code_api.py:77-97`).
+   (`src/construction_pm/p6_code_api.py:79-105`).
 4. **§4 - the two refusals that exist only because the tenancy does.** CROSS_SCOPE_ACCESS is proven by exempting the
    sentinel in its own check instead of trusting every caller of `_require_scope`, and
-   `GLOBAL_CATALOGUE_REVISION_IMMUTABLE` is the other half (`src/construction_pm/p6_code_repository.py:48-63`).
+   `GLOBAL_CATALOGUE_REVISION_IMMUTABLE` is the other half (`src/construction_pm/p6_code_repository.py:49-64`).
 5. **§5 - the per-project ceiling counts what the project actually carries.** A tenant-wide code appears in the opened
    project's picker, so it is charged against G57535-02 p. 566's "Maximum activity codes per project", the bound stays
-   the opened project's own (`src/construction_pm/p6_code_api.py:256-259`), and D-44's platform-owner exemption still
+   the opened project's own (`src/construction_pm/p6_code_api.py:260-263`), and D-44's platform-owner exemption still
    applies to that number unchanged.
 
 The served walk is `apps/web/e2e/adm004p-global-activity-codes-v26.mjs`, and the ledger now rests on it: run 52060071694
@@ -2573,7 +2573,7 @@ ROUTE_NOT_FOUND with the row still listed afterwards; and a viewer session refus
 AUTHORIZATION_PERMISSION_DENIED, `privilege_gates.py:807-816` - rendered in the window in the module's own sentence. Suite
 register row 141 is booked VERIFIED 6+0-6 from that artifact, and parity rows 127-129 move GAP → PARTIAL. The six rows
 that stay GAP were rewritten as well, because the clause this unit falsified lives in all of them: rows 130/133 have no
-field to hold a colour (`P6CodeValue` is id, value and description - `p6_code_repository.py:66-70` - while Help p. 146
+field to hold a colour (`P6CodeValue` is id, value and description - `p6_code_repository.py:74-78` - while Help p. 146
 prints a Colour column, "Colors assigned to activity code values are used only in Visualizer drawings", pages.txt:8070)
 and rows 131/132/134/135 have no verb, which is the limitation the shipped gate comment already names for ADM-004q
 (`privilege_gates.py:872-883`: only POST has a handler standing on the box).
@@ -2581,7 +2581,7 @@ and rows 131/132/134/135 have no verb, which is the limitation the shipped gate 
 Three defects this unit's own instrument had to learn, each measured on a red dispatch rather than reasoned about:
 
 1. *A press is a coordinate, not an act.* `realClick` sends raw x/y and does nothing else
-   (`apps/web/e2e/preview-e2e.mjs:5872-5895`), the rail's Customize button sits at y ≈ 806 of a 1440x900 window, and the
+   (`apps/web/e2e/preview-e2e.mjs:5900-5923`), the rail's Customize button sits at y ≈ 806 of a 1440x900 window, and the
    command row it reveals lands at y ≈ 2456 inside a scroller that is `overflow-y: auto`
    (`apps/web/public/styles.css:10527-10537`). Run 51876096951 timed out on `WAIT_TIMEOUT: rail customization menu` for
    exactly that reason. Every rail press in the walk now scrolls the target into view and asks `document.elementFromPoint`
@@ -2600,7 +2600,7 @@ Three defects this unit's own instrument had to learn, each measured on a red di
    derived key publishes nothing, and
    `docs/workspace/evidence/adm004p-global-activity-codes-2026-12-26/derived_key_audit.cjs` is the auditor that reads the
    names the walk uses against the literal it returns. The same class produced a prose trap in scenario 06: the walk first
-   asserted that the rendered refusal contains the served code, but `apps/web/src/workspace-code-dictionary.ts:337-425`
+   asserted that the rendered refusal contains the served code, but `apps/web/src/workspace-code-dictionary.ts:349-459`
    writes sentences for AUTHORIZATION_DENIED and PRIVILEGE_DENIED that deliberately do not repeat their code, so the
    assertion would have reddened correct behaviour. It compares the rendered sentence against the mapped sentence read out
    of the shipped module, with an OR-guard for the fallback - and the measurement is that the served code is unmapped, so
@@ -2647,6 +2647,20 @@ rows and dispositions {disagrees:11,unjoinable:23,agrees:17}, `tests/test_toolba
 and `tests/test_cubi_command_register_check.py` reports 4 skipped. The hold's own verification is the gate on the walked head: 13 check runs on 5e4693039 came back completed/success, and the three that failed on `1e14f35bd` - test (3.11), test (3.12), test (3.13) - are among them, which is the first-run suite reading the held table rather than an honest one. Breaking the loop - an emit path that reads the
 derivation instead of a register column, and a fixture whose runner can import TypeScript - is the follow-up unit this
 entry has named twice now; a witness unit does not decide another unit's evidence contract to get its own gate green.
+
+**Carried forward by ADM-004q.** Two of the grounds this row booked are no longer shipped facts,
+and the correction belongs here rather than in a quiet rewrite of the cells above. `P6CodeValue`
+is id, value, description and colour at `p6_code_repository.py:75-97` (field :94, default :69,
+normalised :109-120), so the leg above at `:74-78` names a record that no longer exists;
+`privilege_gates.py:872-877` now states that POST and PUT have handlers standing on the box and
+that PATCH and DELETE remain gate-level facts proven in pytest, so the closing clause above is
+false on this head; the sentinel pair this row cites at `:23-24` stands at `:24-25` and the
+tenancy refusals at `:48-63` stand at `:49-64`; and the instrument this row booked as six
+scenarios now walks nine, with its fifth screenshot named `05-absent-controls-and-two-404-verbs`
+(run 52495153123 on fbb8b1cff, suite register row 142 at VERIFIED 9+0-9). What the row does not
+need corrected is its own finding: a code labelled Global was filed with one project, and
+ADM-004q's walk re-witnesses the tenancy half of it unchanged - scenario 04 still lists the same
+row from the tenant's other project with 0 writes sent from there.
 
 ---
 
@@ -2807,7 +2821,7 @@ tab strips only after their own reads land: 13667 ms for the Administrator's nin
 eleven to twenty-nine seconds for the Viewer's, while `/preferences`, `/permission-matrix`,
 `/dictionaries` and `/history` already answer 200 (`reloadAll` awaits thirteen reads together,
 `workspace-administration.ts:5122-5153`), and saving the preferences row remounts the window
-through `main.ts:8399-8433`, whose loading branch paints no `[data-admin-body]` at all
+through `main.ts:8480-8514`, whose loading branch paints no `[data-admin-body]` at all
 (`workspace-administration.ts:7501-7503`). No printed page describes either latency, so nothing
 here is a parity call: the harnesses now wait on a stated budget and write the timings (`tabSettle`,
 `windowSettle`) into their artifacts, and the question whether an operator should see a blank panel
@@ -2816,7 +2830,7 @@ same legs settled the sub-question of *how fast* a preview repaints: the CI witn
 for a strip that cost 13667 ms locally and a 126 ms window read against a local 4513-5115 ms, and
 its one red (`WAIT_TIMEOUT: preference save notice` at `administration-v26.mjs:312` on run 51913281749, head `23094f210897`) is a second
 measurement of what HS-009's ADM-006 witness already booked — the confirmation line lives under one
-frame because the save remounts the window (`main.ts:8399-8433`,
+frame because the save remounts the window (`main.ts:8480-8514`,
 `docs/workspace/evidence/line3-hs009-adm006-witness-2026-12-23/witness.md:25-26`), so a node poll is
 a coin toss on machine speed. The harness adopts that witness's own observer shape and keeps the
 disappearance as data; no Help page is involved either way.
@@ -3484,7 +3498,7 @@ the tool's own message calls the unreachability the signature of a squash-merge.
 does not repair it: regenerating a carry file whose provenance this unit has no claim on is #2891's call, not one this
 settle can make from the side, and S15 was run to attribute the two legs rather than to diagnose which assertion each one
 fires. What the row does owe is the fact that **#2892**'s squash landed on main over this same red, so a green rollup on
-this PR neither certifies nor condemns it - and block F5g prints why the rollup cannot see it either: `.github/workflows/ci.yml` runs `python -m pytest -q` (line 50) from an `actions/checkout@v7` step with no `fetch-depth` (line 36), so both provenance legs take the shallow early return written at `tests/test_key_matrix_check.py:488` and `:516` and are skipped rather than asserted, while the one workflow that runs the parity tools - `.github/workflows/line5-key-matrix-repro.yml` - is path-filtered to keyboard-parity inputs that none of this PR's 66 paths is (block F5g's `git diff --name-only fe23e4fff HEAD` grep returns no match) and calls `build-key-matrix.mjs --check` and the census without ever invoking `key-matrix-drift-provenance.mjs --verify` - and the blindness is not an unwritten gate: **#2891**'s KB-04b tracked the two missing steps and the `fetch-depth: 0` they need as `docs/qa/tools/v26-help-parity-audit/line5-key-matrix-repro.pending-2026-12-28.patch`, a 3,525-byte blob (`316043bc79ee`, sha256 `8270458f5859…`, materialising as 3,584 bytes in a CRLF working copy because its 59 lines gain a CR each) which block F5h prints `git apply --check` clean against the committed workflow, and left unapplied because this host's credential carries no `workflow` scope - the limit its own README section names. The cause of the two reds is therefore **#2891**'s squash naming `8f8e0f22b`, and the blindness to them is CI's shape rather than this row's; the decision is block M's, unchanged and now two steps: re-emit the carry on landed main under KEY-CARRY-01, where `--emit` has a history to derive attribution from and not inside a settle whose only claim on that file is that it read it, and take the CI half by applying that tracked patch rather than by writing a third instrument nobody asked for.
+this PR neither certifies nor condemns it - and block F5g prints why the rollup cannot see it either: `.github/workflows/ci.yml` runs `python -m pytest -q` (line 50) from an `actions/checkout@v7` step with no `fetch-depth` (line 36), so both provenance legs take the shallow early return written at `tests/test_key_matrix_check.py:490` and `:518` and are skipped rather than asserted, while the one workflow that runs the parity tools - `.github/workflows/line5-key-matrix-repro.yml` - is path-filtered to keyboard-parity inputs that none of this PR's 66 paths is (block F5g's `git diff --name-only fe23e4fff HEAD` grep returns no match) and calls `build-key-matrix.mjs --check` and the census without ever invoking `key-matrix-drift-provenance.mjs --verify` - and the blindness is not an unwritten gate: **#2891**'s KB-04b tracked the two missing steps and the `fetch-depth: 0` they need as `docs/qa/tools/v26-help-parity-audit/line5-key-matrix-repro.pending-2026-12-28.patch`, a 3,525-byte blob (`316043bc79ee`, sha256 `8270458f5859…`, materialising as 3,584 bytes in a CRLF working copy because its 59 lines gain a CR each) which block F5h prints `git apply --check` clean against the committed workflow, and left unapplied because this host's credential carries no `workflow` scope - the limit its own README section names. The cause of the two reds is therefore **#2891**'s squash naming `8f8e0f22b`, and the blindness to them is CI's shape rather than this row's; the decision is block M's, unchanged and now two steps: re-emit the carry on landed main under KEY-CARRY-01, where `--emit` has a history to derive attribution from and not inside a settle whose only claim on that file is that it read it, and take the CI half by applying that tracked patch rather than by writing a third instrument nobody asked for.
 `logs/gates-rebase7.log` holds the seventh head's batch and `logs/gates-rebase5.log` the
 sixth's, and either is quoted only where a figure is traced across heads rather than re-measured.
 `node --test apps/web/e2e/harness-selectors.test.mjs` 71 tests / 71 pass / 0 fail
@@ -5024,7 +5038,7 @@ that count rather than missing from it: `tests/test_key_matrix_check.py:508-511`
 
 **Legs named as broken, kept in the log instead of deleted.** The first full run of
 `tests/test_key_matrix_check.py` reported `1 failed, 30 passed in 589.93s` with
-`test_every_collision_refusal_is_proven_to_bite` at `tests/test_key_matrix_check.py:927` showing
+`test_every_collision_refusal_is_proven_to_bite` at `tests/test_key_matrix_check.py:929` showing
 `returncode 143` and no output at all: that was this host's 600-second launcher cap killing node,
 not the tree refusing - the leg's own subprocess timeout is 1800s
 (`tests/test_key_matrix_check.py:909`), and run alone on the same working copy it is
@@ -5288,6 +5302,410 @@ moved.
 **Rule 4.** Booked once, here. D-745 was taken above every number in flight: landed main carries 73 headings and
 a max of D-744, and the survey in `logs/seam-survey.log` prints #2897 (max 743), #2894 (no register change among
 its 51 paths) and #2882 (max 744) before this row was written. The survey was then re-run live after main moved to `e0a8bde6b4` (KB-07, #2902), across every ref this clone can see - 2,099 remote branches and 2,576 pull heads, 4 of which book a heading main does not carry and all 4 of those are D-742 - and none of them books D-745, so the number stands (`logs/number-recheck.log`). A duplicated heading is what `register-decision-numbers.mjs --check` refuses, and the #2897/#2882 pair is that refusal waiting to happen; this row neither renumbers them nor joins them.
+
+### D-746 — ADM-004q: one stored code takes an edit verb and its values take a colour, so four
+parity rows move GAP to PARTIAL, and the walk was dispatched ten times because the read set the
+browser boots moved under it nine times
+
+**Why this row exists.** D-731 booked six of the nine activity-code rows as gaps on two shipped
+grounds: there was no field to hold a colour (`P6CodeValue` is id, value and description -
+`p6_code_repository.py:74-78`) and no verb behind the Modify step (`privilege_gates.py:872-883`:
+only POST has a handler standing on the box). Both are false on this head, which is what this
+unit was booked to make true. Help's chapter 3 gives three procedures to one stored row - Edit
+global activity codes, Edit global activity code values, and Edit color of global activity code
+value (docs/reference/help/engineering-v26/pages.txt:8102-8113, :8117-8128, :8132-8159, printed
+p. 147) - and to the create it gives a default and a rule: "The color for each new activity code
+value defaults to blue" (:8092) and the column-disable sentence at :8093-8094. The number this
+row books is D-746 because main took every number this row reached while the booking was still
+uncommitted: `ac69e2149` (#2888, HS-034) published `### D-740` for its own row at line 3686 of
+its copy of this register; `fe23e4fff` (#2892, HS-035) published `### D-741` for its own row at
+line 3822 of its copy of this register; `e7ba5f940` (#2897, HS-036) published `### D-742` for
+its own row at line 4623 of its copy of this register; and `0f35b08af` (#2903, PWRC-22)
+published `### D-745` for its own row at line 5149 of its copy of this register. D-740 had
+itself arrived from D-739 in a0084fff8, when 998a6efe1 (#2884, HS-033) took D-739, and
+`register-decision-numbers.mjs --check --base=4e74a0cc4` is what turned each collision into a
+refusal before the row was filed rather than after it landed. Each escape cost the browser a
+run, because moving a number out of the way is a text edit inside paths the harness imports:
+`8ff510ead` moved 18 references over 11 tracked files to leave D-740, `17a20f064` moved 26
+references over 14 tracked files to leave D-741, `ff01f05aa` moved 34 references over 16 tracked
+files of the 20 its commit touched to leave D-742 and `7ad59808e` moved 34 references over 16
+tracked files to leave D-745 - the identical read-set shape every time, 15 references inside 8
+of the paths the walk boots (4 under `src/construction_pm`, 3 under `apps/web/src`, 1 the
+harness itself), because it is the same text moving one place further. A comment line is still a
+byte the browser imports, so run 52230245371 died with the first renumber, run 52250994738 with
+the second, run 52495153123 with the third and run 52523564562 with the fourth. Run 52276185402
+was the third dispatch, booted on `17a20f064`, and it died too - not from this unit's numbering
+but from main's `a6bc9a525` (#2887), whose 58 paths put 21 of them under `src/construction_pm`,
+carried in by `f5662d170`. Run 52359691177 was the fourth, booted on `f5662d170`, and main's
+`f42ec8ede` (#2895) took that certificate the same way with a single path -
+`apps/web/e2e/preview-e2e.mjs`, which the preview page imports - carried in by `33f6c1806`. Run
+52372959365 was the fifth, booted on `33f6c1806`. Main's landing `e846835f1` (#2872) then took
+that certificate the same way the others did: 66 paths of its own by +5,949/-88 lines, of which
+25 are documents and 8 fall inside the six scopes this walk boots - 4 under
+`src/construction_pm` and 4 under `apps/web/src`, the project-website persistence and routes on
+one side and its client pair on the other - carried in by `1b1c412aa`. Run 52386537841 was the
+sixth, booted on `1b1c412aa`. Main's landing `94b776b56` (#2900) then took that certificate the
+same way the others did: 31 paths of its own by +6,264/-32 lines, of which 5 are documents and
+14 fall inside the six scopes this walk boots - 13 under `src/construction_pm` (11 of them the
+new `ai_providers` package, plus `http/production_composition.py` and
+`http/project_lifecycle_routes.py`) and the walk's own boot module
+`apps/web/e2e/preview-e2e.mjs` - carried in by `fbb8b1cff`. Run 52495153123, the seventh
+dispatch booted on `fbb8b1cff`, died under this unit's own numbering: `ff01f05aa` moved this
+row's 34 references from D-742 to D-745 over 16 files, 8 of them inside the six scopes the walk
+boots (15 comment lines, the same shape as every earlier renumber), and run 52523564562 replaced
+it as the eighth; Run 52523564562, the eighth dispatch booted on `985eed7fd`, died under this
+unit's own numbering: `7ad59808e` moved this row's 34 references from D-745 to D-746 over 16
+files, 8 of them inside the six scopes the walk boots (15 comment lines, the same shape as every
+earlier renumber), and run 52589342182 replaced it as the ninth; Run 52589342182, the ninth
+dispatch booted on `76041e1a4`, died under main rather than under this unit's numbering: its
+`04e2cc63f` (#2904) came in through the merge `df6dc7bdf`, which moved 10 paths with 1 inside
+the six scopes (the boot module `apps/web/e2e/preview-e2e.mjs`), and run 52606381358 replaced it
+as the tenth. Run 52606381358 below is the tenth dispatch, booted on `df6dc7bdf`. 6 references
+to this unit's number in its 2 evidence scripts moved with each renumber. 26 main commits have
+landed since the walk was first booked on `8a541ad60` - `371ce8b8d` (#2885), which grew D-739's
+row and separated its heading; `38e754924` (#2886), which guards a key-matrix carry naming an
+unreadable commit; `ac69e2149` (#2888), which took D-740 for HS-034; `ef4d11c9b` (#2889), which
+re-booked three suite-register rows on a witness at main's own tip; `843c636be` (#2890), which
+books #2888's landing as a follow-up paragraph on D-740's own row; `2a4ebced6` (#2891), which
+adjudicates twelve keyboard letter collisions from the dumps and repairs K026's basis in the
+instrument; `fe23e4fff` (#2892), which took D-741 for HS-035 and so moved this unit a second
+time; `cdd1f4806` (#2893), which counts the drift tool's landed lines whole and books D-741's
+own landing; `a6bc9a525` (#2887), which ships the assistant's output contracts; `f42ec8ede`
+(#2895), which makes the activities tab read the schedule it is served; `e846835f1` (#2872),
+which lets line3's Display Properties dialog edit one scheme element at a time; `057f49c20`
+(#2896), which adjudicates the keyboard matrix's 17 Enterprise absences and holds all 136
+keyboard rows to their basis; `0e048ea02` (#2898), which re-derives the carry provenance on main
+after #2896's squash, attribution only; `317b54142` (#2899), which re-emits the key-matrix carry
+on landed main so its provenance names reachable commits; `19a0d31c3` (#2901), which normalises
+the reports Help read so the LF fence keeps no exception, and deletes the needle audit's
+exception list with it; `e0a8bde6b` (#2902), which derives the keyboard register's head claims
+from git so every commit it names is one a reader can open, and repairs the cell that rested its
+authority on a head no ref holds; `94b776b56` (#2900), which ships the unified provider router
+channel and its activation validation; `e7ba5f940` (#2897), which refuses host-dependent needles
+from the fence without being told to, and filed its row as `### D-742`; `0f35b08af` (#2903),
+which compares the reports witness's page counts to what the run measured, and filed its row as
+`### D-745`; `04e2cc63f` (#2904), which binds the Engineering wbs tab to served P6 reads and
+files no decision row of its own; `2c27d98cf` (#2907), which keys the element fixture by the
+names the panel publishes and filed its row as `### D-747`; `4ba52e7c5` (#2905), which gives the
+Reports rollup fixture a name no other string can answer with and files no decision row of its
+own; `54baf1537` (#2908), which restates the landing its own row booked as measured after the
+squash and files no decision row of its own; `4974122b9` (#2906), which makes every file a
+ledger names one a reader can open, and files no decision row of its own; `11244cb0e` (#2910),
+which re-derives the carry provenance so main can read it after the squash that moved it, and
+files no decision row of its own; and `4e74a0cc4` (#2909), which refuses a fence `--except` list
+it cannot read instead of walking over it, and filed its row as `### D-748` - and the branch
+carries them through 23 merges of main: `321a08000`, `8f1cd1fbd`, `bd80a0905`, `a0bd39c05`,
+`466672a68`, `61c741b87`, `f5662d170`, `33f6c1806`, `1b1c412aa`, `52f89fa3f`, `ad1c63b79`,
+`4b681178f`, `9d1635c5b`, `fbb8b1cff`, `985eed7fd`, `76041e1a4`, `df6dc7bdf`, `5648d7d88`,
+`eb1c9fdf1`, `1eb35758f`, `2501c75db`, `a654e8e04`, `0bc723276`. Eighteen of those merges cost
+no run and five did, and the claim is per merge rather than in aggregate: against its own first
+parent, `321a08000` carried `38e754924` (#2886) and moved 8 paths by +339/-58 lines, 0 of them
+in the read set; `8f1cd1fbd` carried `ef4d11c9b` (#2889) and moved 20 paths by +2,068/-19 lines,
+0 of them in the read set; `bd80a0905` carried `843c636be` (#2890) and moved 1 path by +38/-0
+lines, 0 of them in the read set; `a0bd39c05` carried `2a4ebced6` (#2891) and moved 11 paths by
++1,378/-97 lines, 0 of them in the read set; `466672a68` carried `fe23e4fff` (#2892) and moved 4
+paths by +632/-2 lines, 0 of them in the read set; `61c741b87` carried `cdd1f4806` (#2893) and
+moved 4 paths by +185/-10 lines, 0 of them in the read set; `f5662d170` carried `a6bc9a525`
+(#2887) and moved 58 paths by +15,978/-393 lines, 21 of them in the read set and every one of
+those 21 under `src/construction_pm`; `33f6c1806` carried `f42ec8ede` (#2895) and moved 11 paths
+by +2,814/-99 lines, 1 of them in the read set - the e2e module the preview page boots,
+`apps/web/e2e/preview-e2e.mjs`; `1b1c412aa` carried `e846835f1` (#2872) and moved 66 paths by
++5,949/-88 lines, 8 of them in the read set - 4 under `src/construction_pm`
+(deployment/migrations.py, http/project_website_routes.py, project_website.py,
+project_website_persistence.py) and 4 under `apps/web/src` (project-website-api.test.ts,
+project-website-api.ts, workspace-project-website.test.ts, workspace-project-website.ts);
+`52f89fa3f` carried `057f49c20` (#2896) and moved 12 paths by +2,572/-328 lines, 0 of them in
+the read set; `ad1c63b79` carried `317b54142` (#2899) and moved 5 paths by +578/-36 lines, 0 of
+them in the read set; `4b681178f` carried `19a0d31c3` (#2901) and moved 7 paths by +881/-38
+lines, 0 of them in the read set; `9d1635c5b` carried `e0a8bde6b` (#2902) and moved 9 paths by
++897/-68 lines, 0 of them in the read set; `fbb8b1cff` carried `94b776b56` (#2900) and moved 31
+paths by +6,264/-32 lines, 14 of them in the read set - 13 under `src/construction_pm`
+(ai_providers/__init__.py, ai_providers/base.py, ai_providers/contracts.py,
+ai_providers/live_reads.py, ai_providers/mimo.py, ai_providers/minimax.py,
+ai_providers/registry.py, ai_providers/router.py, ai_providers/status_ladder.py,
+ai_providers/transport.py, ai_providers/turn.py, http/production_composition.py,
+http/project_lifecycle_routes.py) and the boot module `apps/web/e2e/preview-e2e.mjs`;
+`985eed7fd` carried `e7ba5f940` (#2897) and moved 4 paths by +714/-383 lines, 0 of them in the
+read set; `76041e1a4` carried `0f35b08af` (#2903) and moved 20 paths by +2,215/-4 lines, 0 of
+them in the read set; `df6dc7bdf` carried `04e2cc63f` (#2904) and moved 10 paths by +3,116/-224
+lines, 1 of them in the read set - the e2e module the preview page boots,
+`apps/web/e2e/preview-e2e.mjs`; `5648d7d88` carried `2c27d98cf` (#2907) and moved 15 paths by
++1,468/-5 lines, 0 of them in the read set; `eb1c9fdf1` carried `4ba52e7c5` (#2905) and moved 2
+paths by +61/-2 lines, 0 of them in the read set; `1eb35758f` carried `54baf1537` (#2908) and
+moved 1 path by +35/-0 lines, 0 of them in the read set; `2501c75db` carried `4974122b9` (#2906)
+and moved 11 paths by +1,044/-43 lines, 0 of them in the read set; `a654e8e04` carried
+`11244cb0e` (#2910) and moved 4 paths by +23/-5 lines, 0 of them in the read set; and
+`0bc723276` carried `4e74a0cc4` (#2909) and moved 4 paths by +299/-13 lines, 0 of them in the
+read set. So the read set moved nine times on this branch: four times by this unit's own
+numbering, which is text this unit wrote and can point at line by line, and five times by main's
+own work, which is text this unit never touched. The newest voider is main's own work rather
+than this unit's text: `04e2cc63f` (#2904) came in through the merge `df6dc7bdf`, which moved 10
+paths by +3,116/-224 lines with 1 of them inside the six scopes -
+`apps/web/e2e/preview-e2e.mjs`, the module the preview page boots - and that merge is the head
+this certificate booted, so the commit that killed the last run and the head the new one stands
+on are one commit. The renumbers before it were priced differently, and the last two say so:
+`ff01f05aa` voided run 52495153123 to move this row out of the way of `e7ba5f940` (#2897), which
+came in through `985eed7fd` over 4 paths with 0 inside the six scopes and `7ad59808e` voided run
+52523564562 to move this row out of the way of `0f35b08af` (#2903), which came in through
+`76041e1a4` over 20 paths with 0 inside the six scopes. That is why this row stands on a tenth
+dispatch instead of the third it booked and the fourth, fifth, sixth, seventh, eighth and ninth
+it paid for. What did not move across any of the five merges that cost a run is the part a
+reader might expect to matter most: the harness itself, the shared `witness-boot.mjs` and the
+workflow that runs them are byte-identical between each of those merges and its own first
+parent, so the five re-dispatches are priced only by what the served page actually boots -
+`f5662d170` (#2887): 21 under `src/construction_pm`; `33f6c1806` (#2895): the boot module
+`apps/web/e2e/preview-e2e.mjs`; `1b1c412aa` (#2872): 4 under `src/construction_pm` and 4 under
+`apps/web/src`; `fbb8b1cff` (#2900): 13 under `src/construction_pm` and the boot module
+`apps/web/e2e/preview-e2e.mjs`; and `df6dc7bdf` (#2904): the boot module
+`apps/web/e2e/preview-e2e.mjs` - not by a guess about whether assistant contracts or a provider
+router could affect a code dictionary. The instrument that owns that question,
+`prove_walked_surface_q.py` run against the head this booking is measured on, exits PROVEN with
+0 paths inside the read set differing; its whole-tree count is not quoted here because the
+booking commit itself changes it, while the read-set count is exactly what the certificate
+depends on. The claim that nothing this row cites shifted rests on the citation instrument named
+below, which re-reads every leg on the merged tree rather than on the head the walk booted.
+
+**What the server ships.** `src/construction_pm/p6_code_repository.py`:
+`CODE_VALUE_COLOUR_DEFAULT` at :69 and `CODE_VALUE_COLOUR_REMOVED` at :70; `P6CodeValue` at
+:75-97 with the field at :94 normalised in `__post_init__` (:96-97) through
+`normalise_value_colour` at :109-120 - a named colour refused, a blank answered as Help's blue,
+white kept as a colour because a removal is an operator's answer; the stored payload widened to
+four items at :172-173 and a three-item entry read back as that default at :176-189 instead of
+as an invented absence. The edit guard is one function for both engines (:395-419) because this
+file's history already showed what a rule written twice does - `list()` answered `None` on one
+engine and a tuple on the other - and it refuses by name: subject area, scope kind and scope key
+answer `IMMUTABLE_CODE_IDENTITY` (:416-417) and a stale revision answers `REVISION_CONFLICT`
+(:414-415). `src/construction_pm/p6_code_api.py`: the DTO returns the colour (:100 in
+`p6_code_api.py:79-105`), `update` (:302-341) and `update_global` (:343-373) share the edit
+path, and `_bound_value_depth` (:376-398) measures the tree ceiling on the values an edit writes
+through the same `DataLimits` call a create uses, so D-44's owner exemption covers both.
+`project_lifecycle_routes.py`: one PUT branch at :11100-11162 - its reason in the comment at
+:11101-11108, the Chapter 12 box reached through the same matrix bridge the create uses
+(:11124-11126), the whole-row body read at :11131-11148, and the refusals keeping their own
+names at :11149-11159 (404 `P6_CODE_NOT_FOUND`, 409 `REVISION_CONFLICT` /
+`IMMUTABLE_CODE_IDENTITY` with messageKey `error.p6.code.edit_conflict`, 400 for anything else).
+PATCH stays unimplemented rather than half-implemented and DELETE belongs to the delete unit,
+which is what the shipped gate comment now says (`privilege_gates.py:872-877`, verb-to-box map
+:878-883, permission numbers :295-296).
+
+**What the client ships.** `apps/web/src/workspace-dialogs.ts`: a Color column header (:3433)
+whose cell paints one chip per stored value and names the value it colours (:5075-5081); a
+Modify control naming the row it opens (:5085); the edit block Help's Modify step implies
+(:5117-5126) with one colour input per row, an Add row with its own (:5139-5144), the note that
+states which rule the window is standing on (:5146-5154), the refusal line (:5155) and the
+`update` action (:5157). `apps/web/src/workspace-code-dictionary.ts`: `CodeDictionaryAction`
+:470, `CodeEditValue` :473, `readCodeEditForm` :520-545, `validateCodeEdit` :584-644, and the
+refusal sentences at :349-452. `apps/web/src/main.ts`: `applyCodeDictionary` :5489-5557
+unchanged, `applyCodeDictionaryEdit` :5574-5637 - where `edit` writes nothing and seeds the
+block from the row the read returned, `update` validates, sends one PUT and re-reads before it
+calls anything stored, and a refusal keeps the typed draft so the operator sees what was
+rejected.
+
+**What the served browser measured.** github-actions run 52606381358, dispatched on this
+branch's merged head with `harness=adm004p-global-activity-codes-v26.mjs` and
+`sha=df6dc7bdfe3978807d77b31707955ae73c4ffd9f`: status passed, 9 scenarios / 9 pass / 0 fail,
+capturedAt 2026-12-29T20:25:42.855Z, finishedAt 2026-12-29T20:26:25.081Z, `gitHead ==
+testedCodeSha == df6dc7bdfe3978807d77b31707955ae73c4ffd9f`, artifact 13 files / 2,499,222 bytes
+over the run's evidence tree (the witness dir holds 11 of them: 10 screenshots and a
+witness.json of 33,813 bytes). The census the harness signs for its own writes: `editCensus`
+total 4 (byScenario 01:0,02:0,03:0,04:0,05:0,06:0,07:1,08:2,09:1) = 2 accepted + 1 conflict + 1
+denied, 0 unresponded, 0 on another project; `codesWrites` 3 POSTs (scenarios 02,03,06);
+`verbProbes` 2 - PATCH 404 ROUTE_NOT_FOUND; DELETE 404 ROUTE_NOT_FOUND with the row still listed
+(ADM004PGLOB); `sessionWrites` 8; `otherWrites` 0; noise attribution claimed 5 / unclaimed 0 /
+unusedClaims 0 over the 5 raw API failures (404 at 05; 404 at 05; 403 at 06; 409 at 08; 403 at
+09) out of 999 responses; 0 exceptions, 0 console errors, 0 apiFailures. Scenario 05 counts the
+shipped half and the absent half with one instrument: colourChips 1 against rows 1,
+colourControls 1, colorInputs 1, editBlocks 0 before any press, and maxLengthControls 0,
+editControls 0, deleteControls 0, shiftControls 0, scopePicker 0, epsOptions 0 all 0 - the same
+counters each reporting 1 while the plant is up (7 of 7 at 1 over 5 planted nodes,
+`mutant.planted` true in the artifact). Scenario 07 seeds from the read (`#0000ff`, chip
+`#0000FF`), paints `#FF8800`, sends 1 PUT whose body carries the whole row
+(code_id,name,scope_key,scope_kind,values), and four readings agree - the answer, the reload,
+the wire and the tenant's other project, which sent 0 writes to see it; the walk landed on
+`preview-nse-02` from session project `preview-rps-01` and had to reopen (`hadToReopen true`).
+Scenario 08 renames to Adm004q Witness Renamed for 200 and survives a reload, and the
+moving-identity probe (`subject_area` ACTIVITY) is refused 409 `IMMUTABLE_CODE_IDENTITY` while
+the stored colour stays `#FF8800`. Scenario 09 refuses twice before the wire with 0 PUTs sent
+(half-filled Add row (Adm004qHalfRow put=0); duplicate value id (draft kept put=0)) and then
+takes the served 403. The head this run booted is the merge that carried main's `04e2cc63f` in,
+and it is also the merge that cost the walk its ninth certificate: 10 paths by +3,116/-224
+lines, 1 of them inside the six scopes, and that one is the preview page's own boot module
+`apps/web/e2e/preview-e2e.mjs` - so this dispatch was priced by a file main landed, while the
+renumber `7ad59808e` priced the eighth dispatch by moving 34 references with 15 of them inside
+those same scopes. The write census is unchanged across all ten certificates this unit booked -
+4 edits (`editCensus` total, 2 accepted + 1 conflict + 1 denied) over 999, 1,000, 997, 996, 999,
+996, 999, 997, 997 and 999 responses for runs 52230245371, 52250994738, 52276185402,
+52359691177, 52372959365, 52386537841, 52495153123, 52523564562, 52589342182 and 52606381358,
+with the same `byScenario` string `01:0,02:0,03:0,04:0,05:0,06:0,07:1,08:2,09:1` and the same
+three `codesWrites` POSTs (02,03,06). The new artifact differs from the one it replaced in 32 of
+698 signed leaves, and every one of them is the run's own port, timestamp, stamped head or
+response count; the other 666 leaves, which hold the planted census, the verb probes, the
+per-scenario counters and the write ledgers, are byte-identical - so nothing in what this row
+claims rests on a difference the five merges made, and nothing rests on ignoring them either.
+
+**What the walk had to learn about itself.** Five premises were false on this host and each
+became an assertion rather than a retry. A press is a coordinate: the rehearsal died at scenario
+06 on `the reload control does not own its press point:
+{"ownsPoint":false,"disabled":false,"rect":{"x":410,"y":437,"w":70,"h":32}}`, so a probe now
+records what covers the point and the viewport beside the rect, and the booked walk reports
+`reloadButton` ownsPoint true at x879 y386 w69 h32. The write count was a read count:
+`scenarioWrites(id)` (:903) filters the four write verbs out of the request bucket instead of
+trusting its length. The walk did not know which project it stood on: `activeProject(page)`
+(:900) reads `.cp-workspace`'s dataset, and `reloginAs` returns `chooserLandedOn` and
+`hadToReopen` (:981) - scenario 07 books session project `preview-rps-01`, `chooserLandedOn
+preview-nse-02`, `hadToReopen true` rather than assuming it stayed put. An open window is a
+condition, not a hope: the rail open now refuses while any dialog is still up (:708-709). And
+the planted census aborted the first dispatch, run 52215418973 (verdict RED, 4 pass / 5 fail,
+06-09 unmeasured), because `mutantCount` was inside the every-delta-is-1 set: five controls
+carry five markers against a clean window, so a delta is the wrong unit and the assertion is
+`sighted.mutantCount === planted.nodes`, with the reason named in the harness comment at
+:1500-1506.
+
+**What this row does not claim.** Rows 134 and 135 stay GAP: no verb deletes a code, and a value
+has no address of its own - dropping one is expressible only as a whole-list re-statement,
+proven in pytest (`tests/test_adm004q_code_edit.py:281-297`) and never sent as an accepted write
+on a row the tenant shares. Max Length, the placement arrows and Shift Up/Down are still not
+drawn; no Visualizer exists, so the colour has a stored side and no consumer; and the printed
+rule that the Color column is disabled without the Edit Global Activity Codes box is unreachable
+on this preview, because the client keys it on `PRIVILEGE_DENIED` (`apps/web/src/main.ts:5619`)
+while the served refusal answers `AUTHORIZATION_PERMISSION_DENIED`. That is measured, not
+assumed: scenario 09 reports `colourColumnDisabled: [false]` and `blockedNoteNamesMatrix:
+false`, so the harness asserts the rule as a rule (:1892-1894) and books the gap instead of
+claiming the column went dark. ADM-002 stays WIRED_WRITE; the Dictionaries family is still off
+on a first run.
+
+**Ledger consequence.** 46 rows of `docs/qa/tools/v26-help-parity-audit/help-topic-verdicts.tsv`
+were rewritten on the walked head: 130, 131, 132 and 133 move GAP to PARTIAL; 134 and 135 keep
+GAP on rewritten grounds (no verb deletes, and an edit is not a delete); 127, 128 and 129 keep
+PARTIAL with the clauses this unit falsified removed and their stale legs re-pinned (`:23-24` to
+`:24-25`, `:48-63` to `:49-64`, `:74-78` to the four-field record). The scored table reads
+PARTIAL 98 / GAP 34 / MATCH 58 / DOCUMENTED_DIVERGENCE 2 of 192 rows,
+`build-help-coverage-matrix.mjs` regenerated 46 rows of `help-coverage-matrix.tsv`, and the
+suite register's 141st data row (file line 142) moves from main's VERIFIED 6+0-6 (cited
+`github-actions run 52060071694 (line5-browser-witness)`, the six-scenario walk ADM-004p booked)
+to VERIFIED 9+0-9 on run 52606381358 through `scenario-register-row-sync.mjs --apply` over the
+downloaded artifact - 1 row ready, 0 refusals, and the tool's own condition that every rewritten
+row traces to an artifact whose gitHead equals the witnessed head. The ledger that keeps that
+booking honest is `docs/qa/tools/v26-help-parity-audit/line5-closure-census.mjs`, which pins
+each witnessed harness at the scenario count its green artifact stamped: the pin moves 9 -> 9
+with this re-book, so a re-run that loses one of the nine turns that file red instead of leaving
+the row's VERIFIED unguarded, and the census reads GREEN over the same 141 rows. D-731's row
+carries a carried-forward paragraph naming what this unit falsified, and the copy of that clause
+inside its old evidence script
+(`docs/workspace/evidence/adm004p-global-activity-codes-2026-12-26/insert_decision_entry.py:55`)
+is left as it ran, because an evidence script records a write rather than claiming a fact about
+the product.
+
+**Gates over the branch, and this row's own measurement.** py -3 -I -m pytest over
+tests/test_adm004q_code_edit.py plus the seven ledger files reads 95 passed, 0 skipped, 0 failed
+in 954.62 s, exit 0, and the branch's new tests/test_p6_code_postgres.py - the only file of this
+unit carrying live legs - reads 7 passed, 3 skipped, 0 failed in 5.55 s, exit 0, with all three
+@pytest.mark.postgres legs skipping on the reason the file prints at
+tests/test_p6_code_postgres.py:125 (`P6_TEST_POSTGRES_DSN is not configured`) rather than being
+booked as passes. 3 unknown-marker warnings ride along because the postgres mark is not
+registered in pyproject.toml, which this branch inherits rather than introduces: of the 7 test
+files outside docs that carry the mark, 6 are main's and this branch adds
+tests/test_p6_code_postgres.py. The six apps/web/e2e suites read 6 suites, 132 top-level legs, 0
+failures (harness-selectors 71/71; nav-flyout 14/14; ram-instrument 3/3; witness-boot 12/12;
+witness-control 18/18; witness-teardown 14/14); tsc -p tsconfig.test.json exits 0 and the src
+tests read 3255 legs over 232 files with 0 failures. build-key-matrix.mjs --check GREEN
+written=0 compared=3 eol_only=0; scan-shortcut-catalogue.mjs --check OK at 27 shortcut rows
+matching DESKTOP_SHORTCUTS; line5-closure-census.mjs reads GREEN over 141 register rows (toolbar
+139: MATCH 84, ENTERPRISE_SCOPE 6, PARTIAL 28, GAP 15, DOCUMENTED_DIVERGENCE 5; line-5 verified
+51, partial 1, zero-scenario 0) and with LINE5_CENSUS_CONTROL=1 refuses 14 planted
+falsifications - the pin this unit moved 6 -> 9 is what makes the re-book guarded rather than
+merely recorded, and the row-shape test reads 7 passed, 0 skipped, 0 failed, whose seconds this
+row does not book because they measure the host. The keyboard ledger's 17 adjudication rows are
+re-derived in `b2df20226` rather than re-typed, because this unit's own edit to
+apps/web/src/workspace-desktop-shell.ts is what moved the blocks they pin: `b2df20226^` and
+`b2df20226` differ in 40 cells of key-enterprise-adjudication.tsv (shell block line 17, shell
+menus line 17, successor line 6) and in nothing else, each shift being +2 lines in 40, and the
+same 40 are what `line5-closure-census.mjs` refused - run 52421949841 on `14a174888` printed
+`LINE5 CLOSURE FAIL red=40` and run 52424755734 on `b2df20226` passes the leg, which is the CI
+reading of the same instrument this paragraph books from the tree. Two legs of the same battery
+read committed blobs and ledgers this pass never writes, so their figures come from the log
+rather than from a re-run here: `register-path-claims.mjs --check` prints PATHCHECK GREEN over
+396 ledger cites resolving to full-path:305,cell-qualified:43,basename-unique:48 states across
+web:235,help:82,server:46,doc:30,test:3 kinds and 790 prose cites resolving to
+full-path:433,basename-unique:327,suffix-unique:22,cell-qualified:8 states across
+web:412,server:234,test:46,help:66,doc:16,other:11,evidence:5 kinds - the second scope being the
+markdown gate main brought in with #2911, which reads this branch's own prose cites for openable
+files at openable lines, and `build-toolbar-parity.mjs --check` matches the toolbar register at
+139 Help rows against 139 verdicts. `key-matrix-drift-provenance.mjs --verify` reaches 11 named
+commits and proves 43 carried cells across 11 of them in
+`docs/qa/tools/v26-help-parity-audit/key-matrix-overrides.tsv`, and with KEY_PROV_CONTROL=1 the
+same run catches all 4 planted cells and prints PROVENANCE CONTROL PASS - the GREEN is bounded
+by a RED this tree produces on purpose. Whether taking main's rows back cost the keyboard ledger
+a decision is a different question, and no other leg answers it: `q_kmrecheck.py` reads the two
+ledgers and the generated matrix cell by cell against main's `31044a5c1`. 10 coordinates sit at
+different numbers here (+1 in 2, +2 in 8), each accepted only where main's own source text lands
+exactly once at the booked number and both ends of a range separately; 101 held and 10 belong to
+this branch alone. Over the matrix the same reading finds 136 rows against main's 136, 86 cells
+differing and 0 of them shorter than main's. Against the superseded tree the instrument convicts
+the failure it was written for: `b1981749f` holds `ENG-KEY-K134.actual` at 239 characters where
+main has 794; `a654e8e04` is the commit that took it back, and on the tree that lands that cell
+runs 794 characters and is byte-identical to main's. The row's only remaining difference from
+main's copy is the citation `workspace-desktop-shell.ts:2636 -> :2638` in
+`apps/web/src/workspace-desktop-shell.ts`, whose anchor this pass re-reads from main's source
+and finds alone at the booked line. register-run-claims.mjs --check reads 141 rows, 158
+citations, 136 distinct runs, 21 rows citing no run, 0 cited runs absent from the map and 0 rows
+refusing over 14 disclosed claims; --control exits 0 with "ok": true, 14 claims and 21 planted
+scenarios, every one flipped. register-decision-numbers.mjs --check --base=31044a5c1 reads 78
+row headings, 78 distinct, max D-748, 0 duplicated, 0 malformed, 196 lead-in paragraphs, 0
+glued, 77/78 headings separated, 1 flush (1 sheltered, 0 stale), dividers at 5825, against base
+31044a5c1 77 headings, 0 lost here, 7 claims, 0 refusing - the instrument that owns the
+numbering this row had to move four times, when main published `### D-740` for HS-034 in
+`ac69e2149 #2888`, main published `### D-741` for HS-035 in `fe23e4fff #2892`, main published
+`### D-742` for HS-036 in `e7ba5f940 #2897` and main published `### D-745` for PWRC-22 in
+`0f35b08af #2903`, and the same one that refuses a rules divider with no blank line above it.
+audit_cite_drift.py in this directory, over the verdict rows, both matrix rows and both register
+entries, resolves 224 legs with 0 drifted, 0 unplaceable names and 0 files missing, 25 carried
+and 106 new, 49 re-pinned by this unit, 5 rewritten in place by this branch and 0 moved, and
+writes nothing; its --plant control prints `CONTROL PASS: both halves of the instrument can
+fail` on 2 convictions, the second naming 34 legs of the base copies of ADM-004p's cell and
+D-731's entry that no longer land where they were written. prove_walked_surface_q.py here asks
+the same question over the whole read set rather than the paths the matrix names: run against
+HEAD it reports 0 of the 45 paths differing from the witnessed head falling inside the six
+scopes the walk boots, because `df6dc7bdf` - stamped in both gitHead and testedCodeSha of run
+52606381358 - is that head. What has landed on this branch since is `5648d7d88` took main's
+`2c27d98cf` in and moved 0 of the six scopes behind it, `eb1c9fdf1` took main's `4ba52e7c5` in
+and moved 0 of the six scopes behind it, `1eb35758f` took main's `54baf1537` in and moved 0 of
+the six scopes behind it, `2501c75db` took main's `4974122b9` in and moved 0 of the six scopes
+behind it, `a654e8e04` took main's `11244cb0e` in and moved 0 of the six scopes behind it,
+`0bc723276` took main's `4e74a0cc4` in and moved 0 of the six scopes behind it and `a70300c95`
+took main's `31044a5c1` in and moved 0 of the six scopes behind it, so the certificate survives
+all of them and none of them owes a further dispatch, plus this booking's own ledger text. The
+same scopes price the nine moves that certificate has had: `8ff510ead` rewrote 15 comment lines
+across 8 of them and voided run 52230245371 on `8a541ad60`, `17a20f064` rewrote the same 15
+across the same 8 and voided run 52250994738, `ff01f05aa` moved the same 15 lines across the
+same 8 paths and voided run 52495153123 and `7ad59808e` moved the same 15 lines across the same
+8 paths and voided run 52523564562 - the identical shape all four times, because it is the same
+text moving one place further. Main's own landings cost the other five: the merge `f5662d170`
+carrying `a6bc9a525 #2887` moved 21 paths of the six scopes behind it (21 under
+`src/construction_pm`) to void run 52276185402, the merge `33f6c1806` carrying `f42ec8ede #2895`
+moved 1 path of the six scopes behind it (1 under `apps/web/e2e`) -
+`apps/web/e2e/preview-e2e.mjs`, a module the preview page boots - to void run 52359691177, the
+merge `1b1c412aa` carrying `e846835f1 #2872` moved 8 paths of the six scopes behind it (4 under
+`src/construction_pm`, 4 under `apps/web/src`) to void run 52372959365, the merge `fbb8b1cff`
+carrying `94b776b56 #2900` moved 14 paths of the six scopes behind it (13 under
+`src/construction_pm`, 1 under `apps/web/e2e`) to void run 52386537841 and the merge `df6dc7bdf`
+carrying `04e2cc63f #2904` moved 1 path of the six scopes behind it (1 under `apps/web/e2e`) -
+`apps/web/e2e/preview-e2e.mjs`, a module the preview page boots - to void run 52589342182. Nine
+voids on one harness is why there is a tenth dispatch: each was a measurement of a moved byte
+inside the read set rather than a judgement about whether the move mattered. After the squash
+the instrument runs again with main's tip as the compared rev, which is the reading that says
+the landed tree still carries what the browser booted. This entry's own shape, measured after
+the write it describes rather than before it: 5836 split-lines and 516884 bytes, the heading at
+5306, the body ending at 5706, the rules divider now at 5825, 196 lead-in paragraphs, 519 lines
+between the heading and the divider, and a widest body line of 96 characters against the 99 the
+wrap regime holds - headings are exempt and this one runs to 94. The matrix row for this unit
+sits at line 141 of docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md
+as one line of 18057 characters and 4 cells, in a section 2.1 that reads 275 date-led rows on
+HEAD and 275 with this booking. Neither ledger's numbers came out of an earlier run: the pair
+was rewritten until two consecutive passes wrote byte-identical files, because the sentence you
+are reading changes the counts it reports.
+
+Carrying main's `31044a5c1` (#2911) moved coordinates this register itself cites, because that landing turned line 5's prose cites into a gate: `register-path-claims.mjs --check` now compares a second scope - the markdown documents' own prose - and on the merged tree it refused five cites, every one of them drifted by this branch's edits rather than by main's. The measured deltas are the cause: `apps/web/src/main.ts` carries +95/-14 over 11 hunks (largest at 5557, net +81 below it), `apps/web/src/workspace-desktop-shell.ts` +11/-9, and `tests/test_key_matrix_check.py` +11/-5 (net +2 above main's 488). So D-735's two cites into `tests/test_key_matrix_check.py` are re-read at :490 and :518 where main's copy held 488 and 516, D-743's moved to `tests/test_key_matrix_check.py:929` where main reads 927 and `def test_every_collision_refusal_is_proven_to_bite` sits, `CUBI_V26_USER_PREFERENCES_PARITY_2026-12-03.md` names `apps/web/src/workspace-desktop-shell.ts:2462` for main's 2460, and that document's `apps/web/src/main.ts:8402` is where main's 8321 reads - `updateWorkspaceResourcesPage(resourcesPage, {` unchanged as the needle, and the pin in `tests/test_key_matrix_check.py` carrying that row moved with it for the same reason. Old numbers are deliberately written without a colon here: #2911's gate resolves every prose cite against the tree that lands, so a coordinate main held and this tree does not is a refusal, not a citation - which is the same reason the five moved in the first place. Each move was booked only where the line at the new number is not blank and its bytes equal main's bytes at the old one, and the re-pin instrument refuses a move that fails either reading; neither derived table was edited by hand - `--emit` re-derived them and `--check` prints PATHCHECK GREEN across both scopes, after which the two legs the merge had turned red pass. The drift class is the one this row already books for its own shell edit; what #2911 changed is that prose is now gated, so a coordinate that moves is a refusal at the gate rather than a sentence that quietly stops opening.
 
 ### D-747 — PWRC-23: a witness that indexes its fixture by a key it never wrote is refused, and the read-back names the missing side
 

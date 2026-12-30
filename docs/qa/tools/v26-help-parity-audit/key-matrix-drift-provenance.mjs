@@ -25,6 +25,17 @@
  * weighs the artefact against the tool's disposition for that row. Those were always different questions; only
  * the second was ever row-shaped. `--verify` checks the first one too, as PROVENANCE_NOT_INTRODUCED.
  *
+ * ADM-004q found the case where the row-shaped question has no answer at all. A branch that carries main's register
+ * by merging it column-wise leaves rows no single patch prints - main wrote some of their columns, the branch others,
+ * and the merge commit shows no patch under `git show`. "Which commit last rewrote this line" then returns nothing,
+ * and the old rule read that silence as the generator's own text, so `--emit` dropped two of ENG-KEY-K134's cells and
+ * the register would have landed with main's adjudication replaced by an older reading of the same row. Where the row
+ * has no writer the decision now asks the cell question instead, and carries the artefact: the newer-side rule that
+ * still governs a row with a writer cannot be run here, because the only row-shaped evidence a merge leaves is the
+ * disposition block, and a block is not a cell - the edit that re-dated K134's block rewrote its `cite:` line while
+ * the cell the rule dropped was main's 794-character `actual` witness, so one cell's staleness was being read as
+ * seven cells' re-earning. A cell no patch wrote either still refreshes, which is what the clause replaced.
+ *
  *   node key-matrix-drift-provenance.mjs            # the decision table on stdout
  *   node key-matrix-drift-provenance.mjs --emit     # rewrite key-matrix-overrides.tsv from history
  *   node key-matrix-drift-provenance.mjs --verify   # exit 1 when the tracked file disagrees
@@ -120,7 +131,8 @@ try {
     if (!undecided.size) break;
     const [sha, date, subject] = c.split("\t");
     const rec = { sha: sha.slice(0, 9), date, subject };
-    for (const line of git(["show", "--pretty=format:", "--unified=0", sha, "--", MATRIX]).split("\n")) {
+    for (const line of git(["show", "-m", "--first-parent", "--pretty=format:", "--unified=0", sha, "--", MATRIX])
+      .split("\n")) {
       if (!line.startsWith("+")) continue;
       const body = line.slice(1).replace(/\r$/, "");
       const f = body.split("\t");
@@ -141,7 +153,8 @@ try {
   }
   for (const st of states) cellIntro.set(st.id + "|" + st.col, st.candidate ?? rowTouched.get(st.id) ?? null);
   for (const id of new Set(drift.map((d) => d.id))) if (!rowTouched.has(id)) {
-    console.log("note: " + id + " is not in any patch - its committed text is the generator's own output");
+    console.log("note: " + id + " is not in any patch line as committed - its columns arrived from different sides "
+      + "of a merge, so the row-level walk has no writer to name; the per-cell introducer decides those cells");
   }
 
   // 3. when was that row's disposition last written in the committed tool blob?
@@ -182,15 +195,36 @@ try {
   const rows = drift.map((d) => {
     const key = d.id.replace(/^ENG-KEY-/, "");
     const b = rowTouched.get(d.id);
+    const ic = cellIntro.get(d.id + "|" + d.col);
     const t = toolSide.get(key);
     let decision;
     let why;
     if (canon(d.committed) === canon(d.generated)) {
       decision = "refresh";
       why = "only a source line number differs, which " + TOOL + " reads out of the current tree";
-    } else if (!b) {
+    } else if (!b && !ic) {
       decision = "refresh";
       why = "no patch wrote this row, so the committed text is the generator's own and the tree moved since";
+    } else if (!b) {
+      /* ADM-004q measured the shape this clause exists for, twice. A branch that carries main's register by merging
+         it column-wise leaves rows whose committed line no single patch prints - main wrote some of its columns, the
+         branch others, and `git show` on a merge prints a combined diff whose added lines start "++", which no row
+         of the artefact ever equals. Row-level blame then finds nothing. That absence is the merge destroying the
+         evidence, not the evidence being negative, and a refresh is a positive claim: it says the generator has
+         since re-earned the cell. Nothing on a merge-shaped row proves that. `t` is the newest commit blamed for
+         any line of the row's disposition block, and measuring it proved the block is not a cell: K134's block
+         spans status/code/cite/why/ask/basis, and the commit that set its date (4974122b9, 2026-12-30) rewrote
+         only the `cite:` line - while the cell the old rule then dropped, `actual`, is main's 794-character CDP
+         witness from 341cc0896 (2026-12-18), which no edit since has contradicted. A carry is the conservative
+         reading and it is still an audited one: `--verify` below refuses a source_commit that is unreachable, that
+         never touched the artefact, whose note date is not its own, whose tree lacks the text, or whose first
+         parent already holds it (KB-07). A refresh is the claim with nothing behind it, so on this shape the
+         artefact stands. The clause above (`!b && !ic`) still refreshes, because there no patch ever printed the
+         committed cell text at all, which does prove it is the generator's own. */
+      decision = "carry";
+      why = "the row is merge-shaped and no patch prints it; the cell's own writer is " + ic.sha + " " + ic.date
+        + ", and the disposition block's newest edit " + (t ? t.sha + " " + t.date : "none")
+        + " is not evidence about this cell";
     } else if (!t) {
       decision = "carry";
       why = "the tool has no disposition for " + key + "; hand correction " + b.sha + " " + b.date;

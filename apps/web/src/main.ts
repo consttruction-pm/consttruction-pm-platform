@@ -321,18 +321,18 @@ import {
   CODE_DICTIONARY_DIALOGS,
   CODE_DICTIONARY_SCOPE_KIND,
   defaultCodeDictionaryState,
-  defaultNewCodeDraft,
+  codeEditDraftFromRecord, defaultCodeEditDraft, defaultNewCodeDraft,
   dictionaryReadResult,
   isCodeDictionaryDialog,
-  validateNewCode,
-  type CodeDictionaryDialogName,
+  validateCodeEdit, validateNewCode,
+  type CodeDictionaryAction, type CodeDictionaryDialogName,
   type CodeDictionaryDialogState,
-  type NewCodeDraft,
+  type CodeEditDraft, type NewCodeDraft,
 } from "./workspace-code-dictionary.js";
 import {
   codeCeilingValue,
   createCodeDefinition,
-  loadCodeDictionary,
+  loadCodeDictionary, updateCodeDefinition,
 } from "./workspace-codes.js";
 import { mountWorkspaceExpensesPage } from "./workspace-expenses.js";
 import { mountWorkspaceRisksPage } from "./workspace-risks.js";
@@ -890,7 +890,7 @@ function currentReportBatchesState(): ReportBatchesDialogState {
  * Three windows, one stored dictionary: each keeps its own draft and its own "read" flag, and
  * all are dropped when the user or project changes because the read runs on the opened
  * project's context even for the tenant catalogue, whose rows are merged into it
- * (p6_code_api.py:193-218). Host-owned like every other dialog state - the shell never fetches.
+ * (p6_code_api.py:200-225). Host-owned like every other dialog state - the shell never fetches.
  */
 const codeDictionaryStates: Partial<Record<CodeDictionaryDialogName, CodeDictionaryDialogState>> = {};
 let codeDictionaryKey = "";
@@ -5488,15 +5488,16 @@ function renderApp(
   };
   const applyCodeDictionary = async (
     name: CodeDictionaryDialogName,
-    action: "create" | "reload",
-    draft: NewCodeDraft,
+    action: CodeDictionaryAction,
+    draft: NewCodeDraft, edit?: CodeEditDraft | null,
   ): Promise<void> => {
-    if (action === "reload") {
-      await openCodeDictionary(name);
+    if (action !== "create") {
+      if (action === "reload") { await openCodeDictionary(name); return; }
+      await applyCodeDictionaryEdit(name, action, edit ?? null);
       return;
     }
     const current = currentCodeDictionaryState(name);
-    // The same measurement p6_code_api.py:142-148 makes against the ceiling, so the form
+    // The same measurement p6_code_api.py:150-157 makes against the ceiling, so the form
     // refuses the level the project service would refuse - and exempts the one account the
     // service exempts (p6_data_limits.py:413-429). With no preferences row read yet the
     // limits stay empty, so the server's answer is the only one.
@@ -5528,7 +5529,7 @@ function renderApp(
       // An enterprise dictionary row is named by the enterprise it belongs to. The route
       // honours that: a GLOBAL write is rebuilt on the catalogue's own scope and stored
       // against its sentinel project, not the opened one (project_lifecycle_routes.py:11079-11090,
-      // GLOBAL_CATALOGUE_PROJECT_ID at p6_code_repository.py:23), which is what makes this
+      // GLOBAL_CATALOGUE_PROJECT_ID at p6_code_repository.py:24), which is what makes this
       // window's row readable from every other project in the tenant.
       scopeKey: state.context.tenant_id,
       values: verdict.payload.values,
@@ -5552,6 +5553,86 @@ function renderApp(
           storedCodeId: verdict.payload.codeId,
         }
       : { busy: false, error: loaded.error.code, storedCodeId: verdict.payload.codeId });
+    codeDictionaryReopen(name);
+  };
+
+  /**
+   * ADM-004q host half: Help's Modify step, and the PUT behind it (G57535-02 p. 147,
+   * engineering-v26 pages.txt:8102-8113, :8117-8128, :8132-8159).
+   *
+   * "edit" writes nothing. It seeds the block from the row the read returned, which is the same
+   * rule the create form follows: the window may only offer to change what the project service
+   * has already shown it, and a Modify pressed on a row that is no longer in the list is refused
+   * locally with P6_CODE_NOT_FOUND instead of discovering it on the wire.
+   *
+   * "update" validates, sends one PUT, and then re-reads before it reports anything - the row is
+   * named stored only once the dictionary read returns it, exactly as a create is. A refusal keeps
+   * the typed draft so the operator sees what was rejected, and a refusal that names the privilege
+   * matrix sets `editBlocked`, because that is the only way this window can learn the rule Help
+   * states as a disabled column (pp. 146-147; no served endpoint answers what a session holds).
+   */
+  const applyCodeDictionaryEdit = async (
+    name: CodeDictionaryDialogName,
+    action: CodeDictionaryAction,
+    form: CodeEditDraft | null,
+  ): Promise<void> => {
+    const current = currentCodeDictionaryState(name);
+    if (action === "edit") {
+      const wanted = (form?.codeId ?? "").trim().toUpperCase();
+      const record = current.dictionary.find((item) => item.codeId.trim().toUpperCase() === wanted);
+      if (!record) {
+        storeCodeDictionary(name, { edit: null, refusal: { field: "codeId", code: "P6_CODE_NOT_FOUND" }, busy: false });
+        codeDictionaryReopen(name);
+        return;
+      }
+      storeCodeDictionary(name, { edit: codeEditDraftFromRecord(record), refusal: null, error: null, storedCodeId: null });
+      codeDictionaryReopen(name);
+      return;
+    }
+    const draft = form ?? current.edit ?? defaultCodeEditDraft();
+    const verdict = validateCodeEdit(draft, current.dictionary, draft.pending, {
+      separator: current.separator ?? activeCodeSeparator,
+      ceiling: current.levelCeiling ?? null,
+      ownerExempt: isPlatformOwner(activeWorkspaceRoles),
+    });
+    if (!verdict.ok) {
+      storeCodeDictionary(name, {
+        edit: draft,
+        refusal: { field: verdict.field, code: verdict.code },
+        storedCodeId: null,
+        busy: false,
+        error: null,
+      });
+      codeDictionaryReopen(name);
+      return;
+    }
+    storeCodeDictionary(name, { edit: draft, refusal: null, busy: true, error: null });
+    codeDictionaryReopen(name);
+    const edited = await updateCodeDefinition(aiTransport, state.context, verdict.payload);
+    if (!edited.ok) {
+      // Nothing was written, so the rows on screen stay the last read's own and the notice that
+      // says why rides on the block rather than replacing the list.
+      storeCodeDictionary(name, {
+        busy: false,
+        error: edited.error.code,
+        storedCodeId: null,
+        editBlocked: edited.error.code === "PRIVILEGE_DENIED" || current.editBlocked === true,
+      });
+      codeDictionaryReopen(name);
+      return;
+    }
+    const loaded = await loadCodeDictionary(aiTransport, state.context);
+    storeCodeDictionary(name, loaded.ok
+      ? {
+          dictionary: loaded.data,
+          read: true,
+          busy: false,
+          error: null,
+          storedCodeId: verdict.payload.codeId,
+          edit: null,
+          editBlocked: false,
+        }
+      : { busy: false, error: loaded.error.code, storedCodeId: verdict.payload.codeId, edit: null });
     codeDictionaryReopen(name);
   };
 
@@ -6623,8 +6704,8 @@ function renderApp(
         if (isCodeDictionaryDialog(name)) void openCodeDictionary(name);
         // publish-announcement is static: the announcement dialog has no fetch.
       },
-      onCodeDictionary: (name, action, draft) => {
-        void applyCodeDictionary(name, action, draft);
+      onCodeDictionary: (name, action, draft, edit) => {
+        void applyCodeDictionary(name, action, draft, edit);
       },
       onReportWizard: (action, payload) => {
         void applyReportWizard(action, payload);

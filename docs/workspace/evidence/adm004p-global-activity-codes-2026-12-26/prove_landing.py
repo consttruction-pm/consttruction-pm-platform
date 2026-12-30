@@ -1,15 +1,17 @@
 """Prove ADM-004p's squash landing the way ADM-004o's #2832 and #2838 proved theirs.
 
 The claim under test is not "the PR merged" but: the tree GitHub wrote on main is the tree this branch was
-gated on, combined with main's tip - no third thing. Three legs, from two tree scans (never per-file
+gated on, combined with main's tip - no third thing. Four legs, from tree scans (never per-file
 `git rev-parse`, which is minutes over a tree this size):
 
-  1. every blob this branch owns (`merge-base..branch-head`, the pinned delta) is present on landed main
-     with the branch's own bytes;
-  2. every blob main owned at the moment of landing is present with main's bytes, so the squash did not
-     quietly revert another line;
-  3. the landed tree equals the `merge-tree` prediction taken *before* the merge, and the squash's only
-     parent is the main head the prediction was made against.
+  1. every blob this branch owns (`merge-base..branch-head`, the pinned delta) and main did not also change is
+     present on landed main with the branch's own bytes;
+  2. every blob main owned at the moment of landing and this branch did not also change is present with main's
+     bytes, so the squash did not quietly revert another line;
+  3. the landed tree equals the `merge-tree` prediction taken *before* the merge, and the landing sits on the
+     main head the prediction was made against (plus the branch head, if the landing carried it as a merge);
+  4. every path BOTH sides changed over the merge base lands as the prediction's blob for that path, since neither
+     side's own blob is a true expectation for a merged file.
 
 Earlier versions of this instrument carried the five pre-merge figures as constants pasted from
 `D:/Temp/landing_constants.py`. That made the proof one commit stale by construction: re-pinning the file is
@@ -28,6 +30,23 @@ is empty and an instrument that has nothing to compare reports success for free;
 what it is measured to be, and when it is empty the leg falls back to judging every path in main's whole
 tree, while `--selftest` plants its second falsification against a path main owns outside the branch delta.
 Exit: 0 = landed tree proven (or selftest passed); 1 = a conviction, a mismatch or a stale pin fired.
+
+Repaired on the landing it judged (#2850, squash `322631bf6`). The first version refused a correct landing: it
+tested `merge-base --is-ancestor <pinned branch head> origin/main` before anything else, which is a premise about a
+*merge* landing, while `ok_parents` beneath it is a premise about a *squash* - so the two together refuse every
+landing this repository actually does. The form is now measured and printed, not assumed: a branch head that is an
+ancestor is a merge and must sit on main-before and that head, a branch head that is not is a squash and must sit on
+main-before alone. What is judged is unchanged and is the only thing that was ever sufficient - the landed tree equals
+the pre-merge `merge-tree` prediction, every blob the branch owns survives with the branch's bytes, and every blob
+main owns survives with main's bytes.
+
+The same run then convicted the second half of the instrument. `docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md` is
+changed by this branch and by main's `b2b8b11b6` over the same merge base, so the landed blob matches *neither* side
+- correctly, because a three-way merge of two appended entries has to hold both - and legs 1 and 2 refused a landing
+whose tree was byte-for-byte the gated prediction. A path both sides own over the merge base is now separated out:
+legs 1 and 2 skip it, and a fourth leg judges it against the prediction's own blob, which is the only claim that can
+be true for a merged file. The refusal was therefore an instrument bug about expectations, not about the tree; the
+tree leg (`landed tree == prediction`) had already passed before any of it ran.
 """
 import json
 import pathlib
@@ -191,10 +210,13 @@ def main():
     if landed == pin["main_before"]:
         print("REFUSE: origin/main is still the head the pin was taken against, so nothing has landed yet")
         return 1
-    if not is_ancestor(pin["head"], landed):
-        print("REFUSE: the landed main does not carry the pinned branch head %s" % pin["head"][:9])
-        return 1
     head, main_before, base, pred = pin["head"], pin["main_before"], pin["merge_base"], pin["prediction"]
+    carried = is_ancestor(head, landed)
+    parents = git("rev-list", "--parents", "-n", "1", landed).split()
+    print("landing form measured: %s (%d parent(s): %s)"
+          % ("the landed main carries the pinned branch head, so this landed as a merge or a rebase" if carried
+             else "the pinned branch head is not an ancestor of main, so this landed as a squash of its own content",
+             len(parents) - 1, [p[:9] for p in parents[1:]]))
     main_map = tree_map(main_before)
     branch_map = tree_map(head)
     landed_map = tree_map(landed)
@@ -212,8 +234,7 @@ def main():
     print("main delta at landing: %d path(s)%s" % (len(main_delta),
           " (the branch carried main's tip, so leg 2 judges main's whole tree: %d paths)" % len(main_map)
           if not main_delta else ""))
-    parents = git("rev-list", "--parents", "-n", "1", landed).split()
-    print("parents of the squash: %s (expected just %s)" % (parents[1:], main_before[:9]))
+    print("parents of the landing: %s (a squash expects just %s)" % (parents[1:], main_before[:9]))
     tree = full_sha("%s^{tree}" % landed)
     print("landed tree      = %s" % tree)
     print("pre-merge prediction = %s  -> %s" % (pred[:9], "EQUAL" if tree == pred else "DIFFERENT"))
@@ -222,12 +243,33 @@ def main():
         print("REFUSE: the landed tree is not the tree that was gated; %d path(s) differ: %s"
               % (len(d), ", ".join(d[:10])))
         return 1
-    if not ok_parents(parents, main_before):
+    if carried:
+        if parents[1:] != [main_before, head]:
+            print("REFUSE: the landed merge does not sit on the measured main head and the pinned branch head (%s)"
+                  % [p[:9] for p in parents[1:]])
+            return 1
+        print("parent check: the merge sits on main %s and the branch head %s" % (main_before[:9], head[:9]))
+    elif not ok_parents(parents, main_before):
         return 1
-    if not check(landed_map, main_map, branch_map, unit_paths, main_delta or sorted(main_map)):
+    both = sorted(set(unit_paths) & set(main_delta))
+    if both:
+        print("paths BOTH sides changed over the merge base: %d - %s" % (len(both), ", ".join(both)))
+        print("  for these the branch blob and main's blob are both wrong expectations; the pre-merge prediction is "
+              "the authority, so leg 1 and leg 2 skip them and leg 4 judges them against `%s`" % pred[:9])
+    pred_map = tree_map(pred)
+    bad_merge = [p for p in both if landed_map.get(p) != pred_map.get(p)]
+    for p in bad_merge[:10]:
+        print("  MERGE LOST %s landed=%s predicted=%s" % (p, landed_map.get(p), pred_map.get(p)))
+    if bad_merge:
+        print("REFUSE: %d jointly-edited path(s) did not land as the prediction said" % len(bad_merge))
         return 1
-    print("PROVEN: landed tree == the pre-merge merge-tree prediction; all %d branch blobs and %d main blobs "
-          "survive the squash." % (len(unit_paths), len(main_delta) or len(main_map)))
+    if not check(landed_map, main_map, branch_map, [p for p in unit_paths if p not in both],
+                 [p for p in (main_delta or sorted(main_map)) if p not in both]):
+        return 1
+    print("PROVEN: landed tree == the pre-merge merge-tree prediction; all %d branch-only blobs and %d main-only "
+          "blobs survive the squash, and the %d jointly-edited path(s) land exactly as predicted%s."
+          % (len(unit_paths) - len(both), len(main_delta) or len(main_map), len(both),
+             "" if both else " (none here)"))
     return 0
 
 

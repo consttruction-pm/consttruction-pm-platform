@@ -43,6 +43,7 @@ from construction_pm.exchange_application import (
 )
 from construction_pm.p6_activity_master_api import P6ActivityMasterAPI
 from construction_pm.p6_code_repository import (
+    CODE_VALUE_COLOUR_DEFAULT,
     GLOBAL_CATALOGUE_PROJECT_ID,
     GLOBAL_CATALOGUE_REVISION,
 )
@@ -1029,13 +1030,21 @@ def test_workbook_round_trip_between_projects_preserves_every_field(
         # A code is one record holding an ordered value list, so the sheet cannot
         # prove itself: read the register and require the order, the case, the NULL
         # description and the GLOBAL/PROJECT split exactly as the source stored them.
-        assert json.loads(_register(runtime, "code_definitions", DST, "DISC")[
-            "values_json"
-        ]) == [
-            ["VAL-A", "Structural", "Load-bearing scope"],
-            ["VAL-B", "Electrical", None],
-            ["VAL-C", "-Earth works", "Escapes the formula guard"],
+        # ADM-004q added a fourth item to each stored value: _payload writes
+        # (value_id, value, description, colour) at src/construction_pm/p6_code_repository.py:172,
+        # and a value seeded without one carries the default the field declares (:69, applied by
+        # normalise_value_colour :109-128). The sheet has to preserve that column, so the round trip
+        # is read against the source register as well as against the literal - a fourth column the
+        # import invented would agree with the literal and disagree with nothing else.
+        disc = json.loads(_register(runtime, "code_definitions", DST, "DISC")["values_json"])
+        assert disc == [
+            ["VAL-A", "Structural", "Load-bearing scope", CODE_VALUE_COLOUR_DEFAULT],
+            ["VAL-B", "Electrical", None, CODE_VALUE_COLOUR_DEFAULT],
+            ["VAL-C", "-Earth works", "Escapes the formula guard", CODE_VALUE_COLOUR_DEFAULT],
         ]
+        assert disc == json.loads(
+            _register(runtime, "code_definitions", SRC, "DISC")["values_json"]
+        ), "the workbook changed a stored value's colour on the way between projects"
         # ADM-004p moved a GLOBAL dictionary off the project key: it is one tenant-wide row,
         # stored at the catalogue's sentinel project id with the fixed catalogue revision, which
         # is what lets the destination project's own read find it at all. Before this unit the
@@ -1044,8 +1053,8 @@ def test_workbook_round_trip_between_projects_preserves_every_field(
         # description are still required exactly as the source stored them.
         zone = _register(runtime, "code_definitions", GLOBAL_CATALOGUE_PROJECT_ID, "ZONE")
         assert json.loads(zone["values_json"]) == [
-            ["Z-2", "South", None],
-            ["Z-1", "North", "Northern site"],
+            ["Z-2", "South", None, CODE_VALUE_COLOUR_DEFAULT],
+            ["Z-1", "North", "Northern site", CODE_VALUE_COLOUR_DEFAULT],
         ]
         assert (zone["scope_kind"], zone["scope_key"], zone["subject_area"]) == (
             "GLOBAL", "GLOBAL", "activity",

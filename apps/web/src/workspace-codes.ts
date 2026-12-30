@@ -21,7 +21,8 @@ export type P6CodeDefinitionRecord = {
   /** GLOBAL / PROJECT / EPS, the three scopes P6CodeDefinition.validate accepts. */
   scopeKind: string;
   scopeKey: string;
-  values: readonly { valueId: string; value: string; description: string }[];
+  /** D-746: absent only on a runtime that predates the colour, which paints Help's blue. */
+  values: readonly { valueId: string; value: string; description: string; colour?: string }[];
 };
 
 /** One code value attached to one owner. */
@@ -87,7 +88,7 @@ export function parseP6CodeDefinitions(value: unknown): readonly P6CodeDefinitio
       return {
         valueId,
         value: text(entry.value) || valueId,
-        description: text(entry.description),
+        description: text(entry.description), colour: text(entry.colour),
       };
     });
     return {
@@ -242,20 +243,20 @@ export async function createCodeDefinition(
     subjectArea: string;
     scopeKind?: "GLOBAL" | "PROJECT" | "EPS";
     scopeKey?: string;
-    values: readonly { valueId: string; value: string; description?: string }[];
+    values: readonly { valueId: string; value: string; description?: string; colour?: string }[];
   },
 ): Promise<ApiResult<unknown>> {
   const codeId = input.codeId.trim();
   const name = input.name.trim();
   const subjectArea = input.subjectArea.trim();
-  // P6CodeDefinition.validate rejects a blank SUBJECT_AREA (p6_code_repository.py:43-46),
+  // P6CodeDefinition.validate rejects a blank SUBJECT_AREA (p6_code_repository.py:145-150),
   // so an empty area is refused here with a client code instead of a 400 round-trip.
   if (!codeId || !name || !subjectArea) return localError("P6_CODE_DEFINITION_FIELDS_REQUIRED");
   const values = input.values
     .map((entry) => ({
       valueId: entry.valueId.trim(),
       value: entry.value.trim(),
-      description: (entry.description ?? "").trim(),
+      description: (entry.description ?? "").trim(), colour: text(entry.colour).trim().toUpperCase(),
     }))
     .filter((entry) => entry.valueId !== "" && entry.value !== "");
   if (!values.length) return localError("P6_CODE_DEFINITION_FIELDS_REQUIRED");
@@ -263,7 +264,7 @@ export async function createCodeDefinition(
   const seenValues = new Set<string>();
   for (const entry of values) {
     // The service raises DUPLICATE_CODE_VALUE for a repeated id or a repeated
-    // value inside one definition (p6_code_repository.py:51-56); the dialog
+    // value inside one definition (p6_code_repository.py:153-160); the dialog
     // refuses the same pair before it sends it, so the operator sees which row
     // collided instead of a server code.
     if (seenIds.has(entry.valueId) || seenValues.has(entry.value)) return localError("DUPLICATE_CODE_VALUE");
@@ -283,7 +284,7 @@ export async function createCodeDefinition(
       values: values.map((entry) => ({
         value_id: entry.valueId,
         value: entry.value,
-        description: entry.description || null,
+        description: entry.description || null, colour: entry.colour || null,
       })),
     },
     context,
@@ -438,4 +439,103 @@ export function codeHierarchy(
   if (!separator) return { segments: [text], depth: 1 };
   const segments = text.split(separator);
   return { segments, depth: Math.max(1, segments.length) };
+}
+
+/**
+ * The colour a code value shows when nothing was chosen for it.
+ *
+ * "The color for each new activity code value defaults to blue" (G57535-02 p. 146,
+ * engineering-v26 pages.txt:8092), and white is a decision rather than an absence: "To remove
+ * color from an activity code value, launch the Color dialog box and assign the color white"
+ * (p. 147, :8158-8159). The server holds the same two values (CODE_VALUE_COLOUR_DEFAULT and
+ * CODE_VALUE_COLOUR_REMOVED at p6_code_repository.py:69-70), and a value stored before D-746
+ * reads back with the default rather than with nothing (_values_from_json at :176-189), so a
+ * window that reads a legacy row paints what the row means. A runtime whose server predates the
+ * field answers no `colour` at all, which is the only case this constant covers on the client.
+ */
+export const P6_CODE_VALUE_COLOUR_DEFAULT = "#0000FF";
+export const P6_CODE_VALUE_COLOUR_REMOVED = "#FFFFFF";
+
+/** A colour the swatch may be painted with, or the default when the read carried none. */
+export function codeValueColour(colour: string | undefined): string {
+  const given = (colour ?? "").trim().toUpperCase();
+  return /^#[0-9A-F]{6}$/.test(given) ? given : P6_CODE_VALUE_COLOUR_DEFAULT;
+}
+
+/**
+ * Edits a stored code definition (Help G57535-02 p. 147: "Edit global activity codes",
+ * "Edit global activity code values" and "Edit color of global activity code value",
+ * engineering-v26 pages.txt:8102-8113, :8117-8128, :8132-8159).
+ *
+ * One call covers all three because the stored thing is one row: PUT /p6/codes/<code_id> carries
+ * the definition the window wants the row to become, and the route answers with the same DTO a
+ * create does (project_lifecycle_routes.py:11100-11162). The id rides in the path and in the body
+ * because the service keys on the former and the record on the latter; naming a different row in
+ * the body is refused on both sides rather than resolved by preference.
+ *
+ * The three identity columns are sent as the read returned them. They are not editable - a code
+ * that moved between subject areas or scopes would orphan every assignment that points at it - so
+ * an edit that changes one answers IMMUTABLE_CODE_IDENTITY by name (p6_code_repository.py:413-417)
+ * and the window says which one. Values, in contrast, are replaced whole: Help's own procedure is
+ * to add a row in the grid or change one, and the dictionary stores the list, not a diff.
+ */
+export async function updateCodeDefinition(
+  transport: ApiTransport,
+  context: ProjectContext,
+  input: {
+    codeId: string;
+    name: string;
+    subjectArea: string;
+    scopeKind: "GLOBAL" | "PROJECT" | "EPS";
+    scopeKey: string;
+    values: readonly { valueId: string; value: string; description?: string; colour?: string }[];
+  },
+): Promise<ApiResult<unknown>> {
+  const codeId = input.codeId.trim();
+  const name = input.name.trim();
+  const subjectArea = input.subjectArea.trim();
+  if (!codeId || !name || !subjectArea) return localError("P6_CODE_DEFINITION_FIELDS_REQUIRED");
+  const values = input.values
+    .map((entry) => ({
+      valueId: entry.valueId.trim(), value: entry.value.trim(),
+      description: (entry.description ?? "").trim(), colour: (entry.colour ?? "").trim().toUpperCase(),
+    }))
+    .filter((entry) => entry.valueId !== "" && entry.value !== "");
+  if (!values.length) return localError("P6_CODE_DEFINITION_FIELDS_REQUIRED");
+  const seenIds = new Set<string>();
+  const seenValues = new Set<string>();
+  for (const entry of values) {
+    // The same pair rule createCodeDefinition applies, because the service raises
+    // DUPLICATE_CODE_VALUE for either half (p6_code_repository.py:153-160).
+    if (seenIds.has(entry.valueId) || seenValues.has(entry.value)) return localError("DUPLICATE_CODE_VALUE");
+    seenIds.add(entry.valueId);
+    seenValues.add(entry.value);
+  }
+  // A colour is a six-digit hex or nothing at all. The service refuses anything else with
+  // INVALID_COLOUR (normalise_value_colour at p6_code_repository.py:109-128); naming it here keeps
+  // a hand-edited field from costing a round trip, and "" stays "" so the server applies its own
+  // default rather than the client guessing one.
+  if (values.some((entry) => entry.colour !== "" && !/^#[0-9A-F]{6}$/.test(entry.colour))) {
+    return localError("INVALID_CODE_VALUE_COLOUR");
+  }
+  if (!transport.put) return localError("TRANSPORT_PUT_UNSUPPORTED");
+  const result = await transport.put<Record<string, unknown>, unknown>(
+    `${codesPath(context)}/${encodeURIComponent(codeId)}`,
+    {
+      code_id: codeId,
+      name,
+      subject_area: subjectArea,
+      scope_kind: input.scopeKind,
+      scope_key: input.scopeKey,
+      values: values.map((entry) => ({
+        value_id: entry.valueId,
+        value: entry.value,
+        description: entry.description || null,
+        colour: entry.colour || null,
+      })),
+    },
+    context,
+  );
+  if (!result.ok) return result;
+  return { ok: true, data: result.data };
 }

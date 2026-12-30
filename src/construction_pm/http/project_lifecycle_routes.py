@@ -386,7 +386,7 @@ from ..p6_code_api import (
     P6_CODE_API_VERSION,
     P6_CODE_ASSIGNMENT_API_VERSION,
 )
-from ..p6_code_repository import GLOBAL_SCOPE_KIND, P6CodeDefinition, P6CodeValue, global_catalogue_scope
+from ..p6_code_repository import GLOBAL_SCOPE_KIND, P6CodeDefinition, P6CodePersistenceError, P6CodeValue, global_catalogue_scope
 from ..p6_code_assignment_repository import P6CodeAssignment, P6CodeAssignmentPersistenceError
 from ..p6_mapping_registry import P6MappingDefinition, P6MappingFormat, P6MappingStatus, PersistedP6Mapping
 from ..p6_layout_definition_api import P6LayoutDefinitionAPI, P6_LAYOUT_DEFINITION_API_VERSION
@@ -11075,7 +11075,7 @@ class ProjectLifecycleHttpRoutes:
                     if not isinstance(payload, dict): raise ValueError
                     raw_values = payload.get("values", [])
                     if not isinstance(raw_values, list): raise ValueError
-                    values = tuple(P6CodeValue(value_id=item.get("value_id", ""), value=item.get("value", ""), description=item.get("description")) for item in raw_values if isinstance(item, dict))
+                    values = tuple(P6CodeValue(value_id=item.get("value_id", ""), value=item.get("value", ""), description=item.get("description"), colour=item.get("colour")) for item in raw_values if isinstance(item, dict))
                     if len(values) != len(raw_values): raise ValueError
                     project_scope = BackendScope(context.tenant_id, context.project_id, context.revision)
                     # The record keeps the body's own label; the only thing asked of it here is
@@ -11100,6 +11100,69 @@ class ProjectLifecycleHttpRoutes:
                 # G57530-01 §4 p. 39: "Maximum activity codes per project ... Valid
                 # values are 0-500" (G57535-02 p. 566). A documented administrative
                 # ceiling is not a malformed form, so it keeps its own code.
+                except P6DataLimitError as exc: return self._error(400, exc.code, "error.request.invalid", {"kind": exc.kind, "limit": exc.limit, "value": exc.value})
+                except (TypeError, ValueError): return self._error(400, "P6_CODE_REQUEST_INVALID", "error.request.invalid")
+                return self._json(200, result)
+            if method == "PUT" and path.startswith("/api/projects/") and "/p6/codes/" in path:
+                # D-746: Help G57535-02 p.147 gives three procedures to one stored row - "Edit
+                # global activity codes" (engineering-v26 pages.txt:8102-8113), "Edit global
+                # activity code values" (:8117-8128) and "Edit color of global activity code
+                # value" (:8132-8159) - and the row had no verb for any of them: ADM-004p's walk
+                # sent PUT, PATCH and DELETE to this path and got 404 ROUTE_NOT_FOUND three times
+                # (rows 131/132/133). One branch serves all three because the record is one row;
+                # PATCH stays unimplemented rather than half-implemented, and DELETE belongs to
+                # the delete unit (rows 134/135 still read GAP).
+                if self._p6_code_api is None:
+                    return self._error(404, "ROUTE_NOT_FOUND", "error.route.not_found")
+                prefix, code_id = path.split("/p6/codes/", 1)
+                project_id = prefix[len("/api/projects/"):]
+                if not project_id or not code_id or "/" in code_id:
+                    return self._error(400, "P6_CODE_REQUEST_INVALID", "error.request.invalid")
+                try:
+                    context = self._api.open_project(session_id, project_id, now=now).context
+                except ProjectLifecycleError as exc:
+                    if str(exc) == "PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED": return self._error(403, _stable_error_code(exc, "AUTHORIZATION_DENIED"), "error.authorization.denied")
+                    raise
+                session = self._api.get_session(session_id, now=now)
+                # The same matrix bridge the create above uses, because the box Ch.12 names for
+                # this verb is "Edit Global Activity Codes" (privilege_gates.py:_GLOBAL_CODE_BOXES)
+                # and the coarse role alone would lose it for a profile that holds the box.
+                auth = self._matrix_authorized_context(
+                    context, session, method=method, path=path, body=body
+                )
+                try:
+                    payload = json.loads(body.decode("utf-8") or "{}")
+                    if not isinstance(payload, dict): raise ValueError
+                    # The path already named the row. A body that names a different one is a
+                    # client bug, and choosing between two answers is how a write lands on a
+                    # record the caller did not mean to touch.
+                    body_code = payload.get("code_id")
+                    if body_code is not None and body_code != code_id: raise ValueError
+                    raw_values = payload.get("values", [])
+                    if not isinstance(raw_values, list): raise ValueError
+                    values = tuple(P6CodeValue(value_id=item.get("value_id", ""), value=item.get("value", ""), description=item.get("description"), colour=item.get("colour")) for item in raw_values if isinstance(item, dict))
+                    if len(values) != len(raw_values): raise ValueError
+                    project_scope = BackendScope(context.tenant_id, context.project_id, context.revision)
+                    scope_kind = payload.get("scope_kind", "")
+                    if isinstance(scope_kind, str) and scope_kind.strip().upper() == GLOBAL_SCOPE_KIND:
+                        scope_kind = GLOBAL_SCOPE_KIND
+                    if scope_kind == GLOBAL_SCOPE_KIND:
+                        definition = P6CodeDefinition(global_catalogue_scope(context.tenant_id), code_id, payload.get("name", ""), payload.get("subject_area", ""), scope_kind, payload.get("scope_key", ""), values)
+                        result = self._p6_code_api.update_global(definition, project_scope=project_scope, auth_context=auth)
+                        return self._json(200, result)
+                    definition = P6CodeDefinition(project_scope, code_id, payload.get("name", ""), payload.get("subject_area", ""), scope_kind, payload.get("scope_key", ""), values)
+                    result = self._p6_code_api.update(definition, auth_context=auth)
+                except P6CodePersistenceError as exc:
+                    # The refusal keeps its own name. The row being edited by another session, and
+                    # an edit that moves a code between subject areas, are different answers to a
+                    # user, and a window that reads "invalid request" for both cannot say which one
+                    # happened; the client already maps named code refusals to text.
+                    refusal = str(exc)
+                    if refusal == "CODE_DEFINITION_NOT_FOUND":
+                        return self._error(404, "P6_CODE_NOT_FOUND", "error.p6.code.not_found")
+                    if refusal in {"REVISION_CONFLICT", "IMMUTABLE_CODE_IDENTITY"}:
+                        return self._error(409, refusal, "error.p6.code.edit_conflict", {"reason": refusal})
+                    return self._error(400, refusal, "error.request.invalid", {"reason": refusal})
                 except P6DataLimitError as exc: return self._error(400, exc.code, "error.request.invalid", {"kind": exc.kind, "limit": exc.limit, "value": exc.value})
                 except (TypeError, ValueError): return self._error(400, "P6_CODE_REQUEST_INVALID", "error.request.invalid")
                 return self._json(200, result)
