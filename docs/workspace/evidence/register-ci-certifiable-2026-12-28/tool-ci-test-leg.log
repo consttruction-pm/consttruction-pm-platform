@@ -1,0 +1,34 @@
+$ gh api repos/:owner/:repo/actions/runs?head_sha=ed4f44bb74508132066457ad7dec551898e6c9c9
+head under test: ed4f44bb74508132066457ad7dec551898e6c9c9 (read from `git rev-parse HEAD` in cubi-l2-regci4-20261228 on 2026-12-30T06:34:53+03:30)
+
+run 52668657271 | ConstructionPM CI | completed / success | attempt 1 | https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/52668657271
+  jobs GitHub reports for this run: test (3.11)=success, test (3.12)=success, test (3.13)=success
+
+$ gh api repos/:owner/:repo/actions/jobs/162994278180/logs   (job 162994278180, run 52668657271, name test (3.11))
+  843 log lines, 5 kept by the checkout/summary filter:
+  | 2026-12-30T03:10:22.2653111Z   fetch-depth: 1
+  | 2026-12-30T03:10:22.5005942Z ##[group]Fetching the repository
+  | 2026-12-30T03:10:32.0766260Z HEAD is now at 50832d1 Merge ed4f44bb74508132066457ad7dec551898e6c9c9 into 11244cb0e4ce1239382bfb5598d432011017f206
+  | 2026-12-30T03:10:32.2228149Z Successfully set up CPython (3.11.18)
+  | 2026-12-30T03:41:54.6517150Z 13526 passed, 41 skipped, 6 warnings, 17 subtests passed in 1871.64s (0:31:11)
+  test (3.11) | completed / success | checkout: fetch-depth: 1 | tested tree: HEAD is now at 50832d1 Merge ed4f44bb74508132066457ad7dec551898e6c9c9 into 11244cb0e4ce1239382bfb5598d432011017f206 | pytest tail: 13526 passed, 41 skipped, 6 warnings, 17 subtests passed in 1871.64s (0:31:11)
+
+$ gh api repos/:owner/:repo/actions/jobs/162994278559/logs   (job 162994278559, run 52668657271, name test (3.12))
+  855 log lines, 5 kept by the checkout/summary filter:
+  | 2026-12-30T03:10:21.1940522Z   fetch-depth: 1
+  | 2026-12-30T03:10:21.4164821Z ##[group]Fetching the repository
+  | 2026-12-30T03:10:30.1296788Z HEAD is now at 50832d1 Merge ed4f44bb74508132066457ad7dec551898e6c9c9 into 11244cb0e4ce1239382bfb5598d432011017f206
+  | 2026-12-30T03:10:30.2619366Z Successfully set up CPython (3.12.16)
+  | 2026-12-30T03:28:04.0908553Z 13526 passed, 41 skipped, 38 warnings, 17 subtests passed in 1045.71s (0:17:25)
+  test (3.12) | completed / success | checkout: fetch-depth: 1 | tested tree: HEAD is now at 50832d1 Merge ed4f44bb74508132066457ad7dec551898e6c9c9 into 11244cb0e4ce1239382bfb5598d432011017f206 | pytest tail: 13526 passed, 41 skipped, 38 warnings, 17 subtests passed in 1045.71s (0:17:25)
+
+$ gh api repos/:owner/:repo/actions/jobs/162994278594/logs   (job 162994278594, run 52668657271, name test (3.13))
+  856 log lines, 5 kept by the checkout/summary filter:
+  | 2026-12-30T03:10:33.8430684Z   fetch-depth: 1
+  | 2026-12-30T03:10:34.3928112Z ##[group]Fetching the repository
+  | 2026-12-30T03:10:52.1060645Z HEAD is now at 50832d1 Merge ed4f44bb74508132066457ad7dec551898e6c9c9 into 11244cb0e4ce1239382bfb5598d432011017f206
+  | 2026-12-30T03:10:52.5319189Z Successfully set up CPython (3.13.18)
+  | 2026-12-30T03:24:17.1330602Z 13526 passed, 41 skipped, 38 warnings, 17 subtests passed in 789.63s (0:13:09)
+  test (3.13) | completed / success | checkout: fetch-depth: 1 | tested tree: HEAD is now at 50832d1 Merge ed4f44bb74508132066457ad7dec551898e6c9c9 into 11244cb0e4ce1239382bfb5598d432011017f206 | pytest tail: 13526 passed, 41 skipped, 38 warnings, 17 subtests passed in 789.63s (0:13:09)
+
+GitHub's own fields above; this script only filtered lines, it did not judge them.
