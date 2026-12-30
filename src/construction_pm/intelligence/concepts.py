@@ -674,6 +674,31 @@ ENGINEERING_CONCEPTS: Final[tuple[EngineeringConcept, ...]] = (
         ("问题",),
         ("मुद्दा", "समस्या"),
     ),
+    # Cycle 7 (mission 83419 U1): the issue register keeps a journal of ``issue.comment`` notes, and
+    # prose that says "comment on issue ENG-12" had no cue the write could answer -- the bare word
+    # fell into the three-way read tie. This concept gives ``issue.comment`` the one subject its
+    # siblings lack, so the sentence lands on the write's own MISSING_PARAMETERS question rather than
+    # a guessed command. The non-English spellings are deliberately specific (``کامنت``/``تعليق``/
+    # ``yorum``/``commentaire``) because a generic multi-word alias would publish its component words
+    # into the fuzzy alphabet and move other families -- the leak the catalogue documents. The English
+    # pair is the bare word plus its plural. Whole mount is probe-checked against the stability grid.
+    _concept(
+        "comment",
+        "risk",
+        "comment",
+        "A note appended to an issue's journal, kept on record beside its status changes.",
+        ("کامنت", "یادداشت"),
+        ("تعليق",),
+        ("yorum",),
+        ("commentaire",),
+        ("kommentar",),
+        ("comentario",),
+        ("комментарий",),
+        ("评论",),
+        ("टिप्पणी",),
+        en=("comment", "comments"),
+        related_records=("term/issue", "term/approval"),
+    ),
     _concept(
         "decision",
         "governance",

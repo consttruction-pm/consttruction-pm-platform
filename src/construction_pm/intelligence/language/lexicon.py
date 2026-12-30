@@ -104,19 +104,26 @@ ACTION_TERMS: Final[Mapping[str, Mapping[str, tuple[str, ...]]]] = {
         # clean NO_MATCH into a four-way ambiguity among the writes that never settles on risk.update,
         # so it remains the one documented miss. Deleting a single cue is the mutant the released
         # RISK_UPDATE_OUTCOMES legs assert against.
-        "fa": ("ویرایش", "تغییر", "به‌روزرسانی", "بروزرسانی", "اصلاح", "تنظیم", "جابجا", "تأخیر", "تعویق", "ببند"),
+        # "comment" is the issue register append verb. Cycle 6 opened the close family with a bare cue;
+        # comment takes two levers -- this ACTION_TERMS cue plus a fresh concept (concepts.py) -- because
+        # unlike risk, issue.comment had no subject edge to score on. The cue opens the update gate at
+        # _understood_request and the concept rides issue.comment own id segment alone (issue.update,
+        # issue.read, issue.history fold elsewhere; lookup_term is exact) so the concept edge points it
+        # at the write rather than the three-way read tie. The per-language spelling matches the concept,
+        # so one typed word both opens the gate and scores; deleting it is the mutant the new leg asserts.
+        "fa": ("ویرایش", "تغییر", "به‌روزرسانی", "بروزرسانی", "اصلاح", "تنظیم", "جابجا", "تأخیر", "تعویق", "ببند", "کامنت"),
         "en": (
             "update", "change", "modify", "edit", "set", "adjust", "shift", "reschedule",
-            "delay", "postpone", "close",
+            "delay", "postpone", "close", "comment",
         ),
-        "ar": ("حدّث", "تحديث", "عدّل", "تعديل", "غيّر", "ضبط", "تأجيل", "أخر", "تأخير"),
-        "tr": ("güncelle", "değiştir", "düzenle", "ayarla", "ertele", "kaydır", "kapat"),
-        "fr": ("modifier", "mettre", "actualiser", "changer", "régler", "retarder", "décaler", "clôture"),
-        "de": ("ändern", "aktualisieren", "bearbeiten", "einstellen", "verschieben", "verzögern", "schließen"),
-        "es": ("actualizar", "modificar", "cambiar", "ajustar", "editar", "retrasar", "aplazar", "cierra"),
-        "ru": ("обновить", "обнови", "изменить", "измени", "поправить", "настроить", "отложить", "задать", "задай", "закрой"),
-        "zh": ("更新", "修改", "更改", "调整", "延期", "推迟", "设置", "设定", "关闭"),
-        "hi": ("अद्यतन", "बदलें", "संशोधित", "अपडेट", "टालें", "स्थगित", "देरी", "देर", "बंद"),
+        "ar": ("حدّث", "تحديث", "عدّل", "تعديل", "غيّر", "ضبط", "تأجيل", "أخر", "تأخير", "تعليق"),
+        "tr": ("güncelle", "değiştir", "düzenle", "ayarla", "ertele", "kaydır", "kapat", "yorum"),
+        "fr": ("modifier", "mettre", "actualiser", "changer", "régler", "retarder", "décaler", "clôture", "commentaire"),
+        "de": ("ändern", "aktualisieren", "bearbeiten", "einstellen", "verschieben", "verzögern", "schließen", "kommentar"),
+        "es": ("actualizar", "modificar", "cambiar", "ajustar", "editar", "retrasar", "aplazar", "cierra", "comentario"),
+        "ru": ("обновить", "обнови", "изменить", "измени", "поправить", "настроить", "отложить", "задать", "задай", "закрой", "комментарий"),
+        "zh": ("更新", "修改", "更改", "调整", "延期", "推迟", "设置", "设定", "关闭", "评论"),
+        "hi": ("अद्यतन", "बदलें", "संशोधित", "अपडेट", "टालें", "स्थगित", "देरी", "देर", "बंद", "टिप्पणी"),
     },
     "delete": {
         "fa": ("حذف", "پاک", "بردار", "لغو", "بردن"),

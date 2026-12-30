@@ -1613,8 +1613,8 @@ def _difference_winners(live_tools: dict) -> dict[str, str]:
 def _rebuild_lexicon_caches(monkeypatch: pytest.MonkeyPatch) -> None:
     """Re-derive every index the lexicon builds from the concept table at import time.
 
-    ``lexicon._TERM_ENTRIES`` (:641), ``_TERM_PARTS`` (:662), ``_HAN_TERMS`` (:668),
-    ``_FUZZY_ALPHABET`` (:694) and ``_ALPHABET_BY_LANGUAGE`` (:715) are module-level and
+    ``lexicon._TERM_ENTRIES`` (:648), ``_TERM_PARTS`` (:669), ``_HAN_TERMS`` (:675),
+    ``_FUZZY_ALPHABET`` (:701) and ``_ALPHABET_BY_LANGUAGE`` (:722) are module-level and
     frozen: patching the concept table without them changes nothing the resolver reads, and
     a mutant that changes nothing is a mutant that lies.
 
@@ -2462,7 +2462,7 @@ COST_MODE_SENTENCES = [
 # answer silently. Adding the ``overallocated`` spellings to the ``resource_availability`` concept
 # released the sentence but kept the silent winner -- both availability reads scored 29 -- until
 # ``TOOL_SUBJECTS`` named ``resource_availability`` as ``resource.check_availability``'s own subject
-# (lexicon.py:367-378), the read whose output is the only one that carries the ``overallocated``
+# (lexicon.py:374-385), the read whose output is the only one that carries the ``overallocated``
 # field. It now leads alone at 35 and asks for its own two dates. Deleting that row is the mutant
 # this leg asserts against: measured, the sentence goes back to ``resolved resource.capacity``.
 COST_NEIGHBOURS = [
@@ -3220,15 +3220,15 @@ def test_the_writes_carry_their_verbs_from_the_registry_action(
     risk_tools: dict,
 ) -> None:
     # Measured, and it is the reason no vocabulary row was added for this slice: ``tool_signature``
-    # appends ``_VERB_OF_REGISTRY_ACTION[action]`` to every signature (lexicon.py:999), and the risk
+    # appends ``_VERB_OF_REGISTRY_ACTION[action]`` to every signature (lexicon.py:1006), and the risk
     # tools' own registry actions are ``create``, ``update`` and ``delete``. The ``risk`` concept
-    # arrives twice over as well -- through ``SEGMENT_CONCEPTS`` on the id segment (:994) and through
+    # arrives twice over as well -- through ``SEGMENT_CONCEPTS`` on the id segment (:1001) and through
     # the subject bonus, which ``_subject_concepts`` derives from the tool NAME (resolver.py:259-265),
     # not from ``TOOL_HINTS`` or ``TOOL_SUBJECTS`` at all.
     #
     # The delete member is the one worth reading this rule against. ``update`` shares its verb with a
     # dozen other tools, so a missing row would hide; ``delete`` enters the engine through
-    # ``_VERB_OF_REGISTRY_ACTION`` alone (:999), which is the same door ``approve`` and ``reject``
+    # ``_VERB_OF_REGISTRY_ACTION`` alone (:1006), which is the same door ``approve`` and ``reject``
     # will use for the decision family. If that mapping stops carrying ``delete``, this leg goes red
     # before any sentence table needs a new expectation.
     from construction_pm.intelligence.language import tool_signature
@@ -3531,7 +3531,7 @@ def test_the_written_cue_is_what_moves_the_persian_leg(
     # ``ACTION_TERMS["update"]`` and «ریسک ... را ببند» falls back to the read tie it pinned before
     # cycle 6. The verb vocabulary is rebuilt by hand because ``_rebuild_lexicon_caches`` refreshes the
     # concept tables only -- ``_ACTION_VOCABULARY`` and its two derived views are built from
-    # ``ACTION_TERMS`` at import (lexicon.py:679-696) and no cache clear touches them.
+    # ``ACTION_TERMS`` at import (lexicon.py:686-703) and no cache clear touches them.
     from construction_pm.intelligence.language import lexicon
     from construction_pm.intelligence.language import resolver
 
@@ -3707,13 +3707,177 @@ def test_the_two_read_sentences_the_writes_do_move(live_tools: dict, risk_tools:
     ), earlier.reply
 
 
+ISSUE_COMMENT_SENTENCES: dict[str, str] = {
+    "fa": "روی مسئله ENG-12 کامنت بگذار که درست شد",
+    "en": "comment on issue ENG-12 that it is fixed",
+    "ar": "أضف تعليق على المشكلة ENG-12",
+    "tr": "sorun ENG-12 için yorum ekle",
+    "fr": "ajouter un commentaire au problème ENG-12",
+    "de": "Kommentar zu Problem ENG-12 hinzufügen",
+    "es": "agrega un comentario al problema ENG-12",
+    "ru": "добавь комментарий к проблеме ENG-12",
+    "zh": "给问题 ENG-12 添加评论说已修复",
+    "hi": "समस्या ENG-12 पर टिप्पणी जोड़ें कि यह ठीक हो गई",
+}
+
+# (code, sentence, status, code-or-command, options). Since the comment mount (cycle 7, 2026-12-30) every
+# one of the ten phrases reaches ``issue.comment``'s own ``MISSING_PARAMETERS`` question -- the write asks
+# for ``comment`` and ``expected_revision`` and offers no options, so ``/issue.comment`` never appears in
+# ``options`` even as the sentence lands on it. Unlike the close row, Arabic releases too: the ``comment``
+# concept this write alone carries (its ``comment`` id segment; ``issue.update``/``issue.read``/
+# ``issue.history`` fold to their own segments and ``lookup_term`` is exact), so it beats the
+# ``create`` cue "add" also lends and the four-way write ambiguity that kept ``ar`` off the close table
+# never forms here. Deleting the fa cue is the mutant the leg asserts against.
+ISSUE_COMMENT_OUTCOMES: list[tuple[str, str, str, str, tuple[str, ...]]] = [
+    (code, ISSUE_COMMENT_SENTENCES[code], "clarification", "MISSING_PARAMETERS", ())
+    for code in ("en", "fa", "ar", "tr", "fr", "de", "es", "ru", "zh", "hi")
+]
+
+
+@pytest.fixture(scope="module")
+def issue_tools() -> dict:
+    """The seven real issue tools, composed by the same call every issue surface uses."""
+
+    import sqlite3
+
+    from construction_pm.ai_action_activity_tools import (
+        SQLiteAIActionExecutionIdempotencyStore,
+    )
+    from construction_pm.ai_action_issue_tools import (
+        IssueApiHolder,
+        build_issue_dependencies,
+        build_issue_tools,
+    )
+    from construction_pm.application.authorization import default_project_policy
+    from construction_pm.backend_p0.transactions import SQLiteTransactionManager
+
+    connection = sqlite3.connect(":memory:")
+    tools = build_issue_tools(
+        dependencies=build_issue_dependencies(
+            issue_api=IssueApiHolder(),
+            authorization_policy=default_project_policy(),
+        ),
+        idempotency_store=SQLiteAIActionExecutionIdempotencyStore(connection),
+        transaction_manager=SQLiteTransactionManager(connection),
+    )
+    try:
+        yield {tool.tool_name: tool for tool in tools}
+    finally:
+        connection.close()
+
+
+@pytest.mark.parametrize(
+    ("code", "sentence", "status", "winner", "options"),
+    ISSUE_COMMENT_OUTCOMES,
+    ids=lambda value: str(value)[:34],
+)
+def test_the_comment_family_reaches_the_write_own_question(
+    code: str, sentence: str, status: str, winner: str, options: tuple[str, ...],
+    live_tools: dict, issue_tools: dict,
+) -> None:
+    registry = {**live_tools, **issue_tools}
+    resolution = resolve_request(sentence, tools=registry, language=code, today="2026-12-22")
+    assert resolution.status == status, (code, resolution.status, resolution.reply)
+    got = (
+        resolution.command.command_name if resolution.command is not None else resolution.code
+    )
+    assert got == winner, (code, got, resolution.options, resolution.reply)
+    assert tuple(resolution.options or ()) == options, (code, resolution.options)
+    # The single-winner proof: the write is asked for its own ``comment`` text slot.
+    assert "comment" in (resolution.missing or ()), (code, resolution.missing)
+
+
+def test_the_word_comment_now_opens_the_issue_write(live_tools: dict, issue_tools: dict) -> None:
+    # The gap this cycle closed. Every phrase named "comment" in its own language and no lexicon row
+    # mapped *comment* to ``update``, so the write was unreachable and each sentence fell into the
+    # three-way issue read tie; cycle 7 (2026-12-30) mounted the cue on the update row for ten languages
+    # and each now reaches ``issue.comment``'s own ``MISSING_PARAMETERS`` question. The write asks for
+    # ``comment`` and ``expected_revision`` and offers no options, so ``/issue.comment`` stays out of
+    # ``options`` even as the sentence lands on it. All ten answered -- Arabic included, because the
+    # ``comment`` concept this write alone carries resolves the write ambiguity that kept ``ar`` off the
+    # close table. The count is stated so a later vocabulary move has to answer for it.
+    registry = {**live_tools, **issue_tools}
+    reached: dict[str, str] = {}
+    for code, sentence in ISSUE_COMMENT_SENTENCES.items():
+        resolution = resolve_request(sentence, tools=registry, language=code, today="2026-12-22")
+        reached[code] = (
+            resolution.command.command_name if resolution.command is not None else resolution.code
+        )
+        assert "/issue.comment" not in (resolution.options or ()), (code, resolution.options)
+        assert "comment" in (resolution.missing or ()), (code, resolution.missing)
+    assert all(win == "MISSING_PARAMETERS" for win in reached.values()), reached
+    assert len(reached) == 10, reached
+
+
+def test_the_comment_cue_is_what_moves_the_persian_leg(
+    live_tools: dict, issue_tools: dict, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The released leg is cue-dependent, not a wording accident. Strip the fa ``کامنت`` imperative from
+    # ``ACTION_TERMS["update"]`` and «روی مسئله ... کامنت بگذار» stops reaching ``issue.comment``: the
+    # ``comment`` slot it had asked for vanishes and the sentence's one stray ``delete`` cue sends it to
+    # ``issue.delete``, a write that needs no comment text. The verb vocabulary is rebuilt by hand because
+    # ``_rebuild_lexicon_caches`` refreshes the concept tables only -- ``_ACTION_VOCABULARY`` and its two
+    # derived views come from ``ACTION_TERMS`` at import (lexicon.py:686-703) and no cache clear touches
+    # them.
+    from construction_pm.intelligence.language import lexicon as lx
+    from construction_pm.intelligence.language import resolver as rs
+
+    registry = {**live_tools, **issue_tools}
+    sentence = ISSUE_COMMENT_SENTENCES["fa"]
+    reached = resolve_request(sentence, tools=registry, language="fa", today="2026-12-22")
+    assert "comment" in (reached.missing or ()), (reached.code, reached.missing)
+
+    fa_without_comment = tuple(t for t in lx.ACTION_TERMS["update"]["fa"] if t != "کامنت")
+    patched = {
+        **lx.ACTION_TERMS,
+        "update": {**lx.ACTION_TERMS["update"], "fa": fa_without_comment},
+    }
+    monkeypatch.setattr(lx, "ACTION_TERMS", patched, raising=False)
+    monkeypatch.setattr(
+        lx,
+        "_ACTION_VOCABULARY",
+        {
+            action: {
+                language: frozenset(t for t in lx._folded_terms(terms) if " " not in t)
+                for language, terms in by_language.items()
+            }
+            for action, by_language in patched.items()
+        },
+        raising=False,
+    )
+    monkeypatch.setattr(
+        lx,
+        "_ALL_ACTION_TERMS",
+        frozenset(
+            t
+            for by_language in lx._ACTION_VOCABULARY.values()
+            for terms in by_language.values()
+            for t in terms
+        ),
+        raising=False,
+    )
+    monkeypatch.setattr(
+        lx,
+        "_FUZZY_ALPHABET",
+        tuple(sorted({*lx._TERM_ENTRIES, *lx._TERM_PARTS, *lx._ALL_ACTION_TERMS})),
+        raising=False,
+    )
+    monkeypatch.setattr(rs, "_SUBJECT_CACHE", {}, raising=False)
+    _rebuild_lexicon_caches(monkeypatch)
+
+    regressed = resolve_request(sentence, tools=registry, language="fa", today="2026-12-22")
+    assert regressed.code == "MISSING_PARAMETERS", (regressed.code, regressed.reply)
+    assert "comment" not in (regressed.missing or ()), regressed.missing
+    assert tuple(regressed.missing or ()) == ("expected_revision",), regressed.missing
+
+
 def test_the_job_reads_are_offered_long_before_they_are_speakable(live_tools: dict) -> None:
     # The pair is on the connection and the assistant can be told it exists. What it cannot do yet is
     # answer a plain question about a run, and this leg is the record of that rather than a passing
     # grade. Measured on 2026-12-27 against the live
     # registry: neither id has a ``TOOL_HINTS`` row or a ``TOOL_SUBJECTS`` row, so the only door a
     # sentence can use is the fallback -- ``tool_signature`` scanning the description and the id
-    # segment (lexicon.py:969, :972). That is why the status read reaches a project sentence at all,
+    # segment (lexicon.py:976, :979). That is why the status read reaches a project sentence at all,
     # carrying ``project`` out of prose written for the audit and ``critical_path`` out of the
     # ``schedule`` segment, with nothing verb-like beyond the generic ``read`` and ``analyze``.
     #
