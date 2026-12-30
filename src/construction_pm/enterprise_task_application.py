@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 from datetime import datetime, timezone
-from typing import Mapping
+from typing import Mapping, Protocol
 from uuid import uuid4
 
 from .application.authorization import (
@@ -40,17 +40,56 @@ class EnterpriseTaskAuthorizationError(PermissionError):
     """The authenticated actor is outside the task's authorized scope."""
 
 
+class EnterpriseTeamMembershipResolver(Protocol):
+    """The tenant's own team register, asked whether a team may hold work.
+
+    Two compositions answer it: the Enterprise record store behind the preview
+    workbench, and the organization-access repository in production. A service
+    built without one refuses team assignment rather than guessing it, so an
+    unwired composition cannot silently accept a team id it never checked.
+    """
+
+    def team_is_active(self, tenant_id: str, team_id: str) -> bool: ...
+
+    def user_is_active_member(self, tenant_id: str, team_id: str, user_id: str) -> bool: ...
+
+
 class EnterpriseTaskApplicationService:
     """Authenticated application boundary for personal and project tasks.
 
-    Team assignment and Engineering object references remain closed until the
-    organization-membership and cross-environment authorization adapters exist.
+    Team assignment is open: a team may hold a task when the caller's tenant has
+    that team active and the caller is an active member of it. Engineering object
+    references remain closed until the cross-environment authorization adapter exists.
     """
 
-    def __init__(self, repository: PostgresEnterpriseTaskRepository, lifecycle_api: object, *, clock=None) -> None:
+    def __init__(
+        self,
+        repository: PostgresEnterpriseTaskRepository,
+        lifecycle_api: object,
+        *,
+        clock=None,
+        team_resolver: EnterpriseTeamMembershipResolver | None = None,
+    ) -> None:
         self._repository = repository
         self._lifecycle = lifecycle_api
         self._clock = clock or (lambda: datetime.now(timezone.utc))
+        self._teams = team_resolver
+
+    def _require_team_membership(self, session, team_id: str) -> None:
+        """Judge a team hand-off against the caller's tenant, never against the request.
+
+        The team is read under the session's tenant, so an id copied from another
+        tenant resolves as "no such team" rather than as a permission the caller
+        happens to hold elsewhere; and the caller must be an active member, so no
+        account can push work onto a team it is not in. Neither fact grants project
+        access - ``project_id`` is authorized on its own, before this runs.
+        """
+        if self._teams is None:
+            raise EnterpriseTaskError("ENTERPRISE_TASK_TEAM_ASSIGNMENT_NOT_AVAILABLE")
+        if not self._teams.team_is_active(session.tenant_id, team_id):
+            raise EnterpriseTaskError("ENTERPRISE_TASK_TEAM_NOT_AVAILABLE")
+        if not self._teams.user_is_active_member(session.tenant_id, team_id, session.user_id):
+            raise EnterpriseTaskAuthorizationError("ENTERPRISE_TASK_TEAM_MEMBERSHIP_REQUIRED")
 
     def list_tasks(
         self,
@@ -103,12 +142,16 @@ class EnterpriseTaskApplicationService:
             self._authorize_project(session_id, session.tenant_id, project_id, Permission.PROJECT_WRITE)
         assigned_team_id = self._optional_text(payload.get("assigned_team_id"), "ASSIGNED_TEAM_ID")
         if assigned_team_id is not None:
-            raise EnterpriseTaskError("ENTERPRISE_TASK_TEAM_ASSIGNMENT_NOT_AVAILABLE")
+            self._require_team_membership(session, assigned_team_id)
         assigned_user_id = self._optional_text(payload.get("assigned_user_id"), "ASSIGNED_USER_ID")
+        if assigned_team_id is not None and assigned_user_id is not None:
+            # One holder per task: a team-held task has no individual assignee.
+            raise EnterpriseTaskError("ENTERPRISE_TASK_MULTIPLE_ASSIGNEES")
         if project_id is None:
             if assigned_user_id not in (None, session.user_id):
                 raise EnterpriseTaskAuthorizationError("PERSONAL_TASK_ASSIGNMENT_DENIED")
-            assigned_user_id = session.user_id
+            if assigned_team_id is None:
+                assigned_user_id = session.user_id
         elif assigned_user_id not in (None, session.user_id):
             raise EnterpriseTaskAuthorizationError("PROJECT_TASK_ASSIGNMENT_DENIED")
         related_refs = payload.get("related_refs", ())
@@ -126,6 +169,7 @@ class EnterpriseTaskApplicationService:
             status=EnterpriseTaskStatus.OPEN,
             priority=self._priority(payload.get("priority", EnterpriseTaskPriority.NORMAL.value)),
             assigned_user_id=assigned_user_id,
+            assigned_team_id=assigned_team_id,
             project_id=project_id,
             due_at=self._datetime(payload.get("due_at"), "DUE_AT"),
             dependency_ids=dependencies,
