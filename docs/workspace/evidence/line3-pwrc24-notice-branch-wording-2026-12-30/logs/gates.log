@@ -795,3 +795,215 @@ true
     .......................................................................  [100%]
     71 passed in 83.26s (0:01:23)
     rc=0
+
+# --- the legs the second move onto 3710a2512 re-took ----------------------------------------------------------
+#
+# #2894 (line2/register-ci-certifiable) landed on 3710a2512 while this pack was being closed, so the branch was
+# rebased a second time across a main that had grown again. The second leg below is what says the sections above
+# are not stale by luck: this pull's twelve files and the seventy files that pull wrote share no path, and main's
+# copy of the decision register is the same blob the --base file above was read from, so the register legs read the
+# same objects on either side of the move. What #2894 did rewrite is the ledgers, and three instruments here read
+# them - line5-closure-census, build-key-matrix and the plant legs of tests/test_key_matrix_check.py - so each of
+# those is taken again rather than carried, along with the branch state, the four blobs, the harness across the
+# tips including 3710a2512, both path-claim tables and their numstat against the new main, the selector suite,
+# preflight, both legs of the line-regime fence, node --check, the new gate alone, the whole-pull whitespace fence,
+# the family, and the register-reading pair with this unit's guard alongside. Taken by D:/Temp/pwrc_y50.py
+# at 2026-12-30T17:03:39Z.
+#
+# One leg below still exits 2 and it is the same reading as before: `git diff --check` names one added row of
+# markdown-path-claims.tsv whose last column is the emitter's truncation of a source line ending mid-whitespace.
+
+=== the branch and live main, after the second rebase, fetched inside the leg
+    $ git fetch --prune origin 2>&1 | tail -2; echo "main: $(git log -1 --format='%h %ad %s' --date=format:%Y-%m-%dT%H:%MZ origin/main)"; echo "main headings: $(git show origin/main:docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md | grep -c '^### D-')"; echo "D-749 on main: $(git show origin/main:docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md | grep -c '^### D-749')"; echo "this tip: $(git log -1 --format='%h %s' HEAD)"; echo "merge-base: $(git merge-base HEAD origin/main)"; echo "commits above main: $(git rev-list --count origin/main..HEAD)"; echo "behind main: $(git rev-list --count HEAD..origin/main)"
+    main: 3710a2512 2026-12-30T17:39Z Nine phrase-only register rows re-source on one CI witness batch (#2894)
+    main headings: 77
+    D-749 on main: 0
+    this tip: a3bb38fe9 docs(v26-register): say which tree the fence graded and which section prints what
+    merge-base: 3710a25126a58849ec39bb6c3d949c32bd3d26c7
+    commits above main: 9
+    behind main: 0
+    rc=0
+
+=== which paths this pull writes, which paths #2894 wrote since 31044a5c1, and their intersection
+    $ git diff --name-only origin/main HEAD | sort > /tmp/pwrc24-y50-here.txt; git diff --name-only 31044a5c1 origin/main | sort > /tmp/pwrc24-y50-main.txt; echo "this pull writes: $(wc -l < /tmp/pwrc24-y50-here.txt) files"; echo "main moved since 31044a5c1: $(wc -l < /tmp/pwrc24-y50-main.txt) files"; echo "paths in both: $(comm -12 /tmp/pwrc24-y50-here.txt /tmp/pwrc24-y50-main.txt | wc -l)"; comm -12 /tmp/pwrc24-y50-here.txt /tmp/pwrc24-y50-main.txt; echo "this pull's files:"; cat /tmp/pwrc24-y50-here.txt
+    this pull writes: 12 files
+    main moved since 31044a5c1: 70 files
+    paths in both: 0
+    this pull's files:
+    apps/web/e2e/project-website-v26.mjs
+    docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md
+    docs/qa/tools/v26-help-parity-audit/markdown-path-claims.tsv
+    docs/workspace/evidence/line3-pwrc23-element-style-key-map-2026-12-29/logs/gates.log
+    docs/workspace/evidence/line3-pwrc24-notice-branch-wording-2026-12-30/logs/gates.log
+    docs/workspace/evidence/line3-pwrc24-notice-branch-wording-2026-12-30/logs/notice-census.log
+    docs/workspace/evidence/line3-pwrc24-notice-branch-wording-2026-12-30/logs/number-survey.log
+    docs/workspace/evidence/line3-pwrc24-notice-branch-wording-2026-12-30/logs/project-website-v26.mjs.log
+    docs/workspace/evidence/line3-pwrc24-notice-branch-wording-2026-12-30/logs/verdict.log
+    docs/workspace/evidence/line3-pwrc24-notice-branch-wording-2026-12-30/witness.json
+    docs/workspace/evidence/line3-pwrc24-notice-branch-wording-2026-12-30/witness.md
+    tests/test_pwrc24_notice_branch_wording.py
+    rc=0
+
+=== the blobs this pull's legs read, at main and at HEAD
+    $ for f in apps/web/e2e/project-website-v26.mjs docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md docs/qa/tools/v26-help-parity-audit/register-path-claims.tsv docs/qa/tools/v26-help-parity-audit/markdown-path-claims.tsv; do printf "%-62s main %s  here %s  same:%s\n" "$f" "$(git rev-parse origin/main:$f | cut -c1-12)" "$(git rev-parse HEAD:$f | cut -c1-12)" "$([ "$(git rev-parse origin/main:$f)" = "$(git rev-parse HEAD:$f)" ] && echo yes || echo no)"; done; echo "base file pwrc-main-register8.md: $(git hash-object "D:\Temp\pwrc-main-register8.md" | cut -c1-12)"
+    apps/web/e2e/project-website-v26.mjs                           main 31efe8aaede7  here b3623d236e16  same:no
+    docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md                     main 41f1e69dab9f  here 727571f04dea  same:no
+    docs/qa/tools/v26-help-parity-audit/register-path-claims.tsv   main 067957d496c1  here 067957d496c1  same:yes
+    docs/qa/tools/v26-help-parity-audit/markdown-path-claims.tsv   main 5e9e7b1b8352  here dcfccfe5f07e  same:no
+    base file pwrc-main-register8.md: 41f1e69dab9f
+    rc=0
+
+=== the harness blob across the tips this pull names, and the shipped bytes
+    $ for s in 2c27d98cf4 54baf1537 4974122b9 11244cb0e 4e74a0cc4 31044a5c1 3710a2512 origin/main HEAD; do printf "%-14s %s\n" "$s" "$(git rev-parse $s:apps/web/e2e/project-website-v26.mjs 2>/dev/null | cut -c1-12)"; done; echo "bytes at HEAD: $(git cat-file -s HEAD:apps/web/e2e/project-website-v26.mjs)"; echo "newlines at HEAD: $(git cat-file -p HEAD:apps/web/e2e/project-website-v26.mjs | tr -d "\r" | wc -l)"
+    2c27d98cf4     31efe8aaede7
+    54baf1537      31efe8aaede7
+    4974122b9      31efe8aaede7
+    11244cb0e      31efe8aaede7
+    4e74a0cc4      31efe8aaede7
+    31044a5c1      31efe8aaede7
+    3710a2512      31efe8aaede7
+    origin/main    31efe8aaede7
+    HEAD           b3623d236e16
+    bytes at HEAD: 75298
+    newlines at HEAD: 1209
+    rc=0
+
+=== register-decision-numbers --check, base main at 3710a2512
+    $ node docs/qa/tools/v26-help-parity-audit/register-decision-numbers.mjs --check --base="D:\Temp\pwrc-main-register8.md"
+    register 78 row headings, 78 distinct, max D-749, 0 duplicated, 0 malformed, 196 lead-in paragraphs, 0 glued, 77/78 headings separated, 1 flush (1 sheltered, 0 stale), dividers at 5429
+    base D:\Temp\pwrc-main-register8.md: 77 headings, 0 lost here
+      sheltered: D-613 at line 675 - named in register-decision-numbers.exceptions, not rewritten here
+    7 claims, 0 refusing
+    rc=0
+
+=== register-decision-numbers --control
+    $ node docs/qa/tools/v26-help-parity-audit/register-decision-numbers.mjs --control
+      decision-number-duplicate: bites (no two rows may book the same `### D-<n>` number)
+      decision-heading-malformed: bites (a `### D` row heading must read `### D-<digits> ` plus a title)
+      decision-row-lost-from-base: bites (every row the base ref carries must still be present here)
+      rules-divider-shape: bites (one `---` divider above the rules heading, with a blank line kept above it)
+      row-heading-blank: bites (a `### D-<n>` row heading is separated from what precedes it by a blank line)
+      row-heading-blank-exemption-live: bites (every sheltered heading named in the exceptions file is still glued here)
+      paragraph-lead-in-blank: bites (a paragraph opened by a bold lead-in is separated from what precedes it by a blank line)
+    control 7 plants, 0 not biting; the unmutated copy refuses 0 ways
+    rc=0
+
+=== register-path-claims --check on the twice-rebased tree
+    $ node docs/qa/tools/v26-help-parity-audit/register-path-claims.mjs --check
+    PATHCHECK GREEN ledgers table matches the derivation -> 396 cites {"full-path":305,"cell-qualified":43,"basename-unique":48} kinds {"web":235,"help":82,"server":46,"doc":30,"test":3} | prose table matches the derivation -> 783 cites {"full-path":432,"basename-unique":321,"suffix-unique":22,"cell-qualified":8} kinds {"web":412,"server":228,"test":47,"help":65,"doc":16,"other":11,"evidence":4}
+    rc=0
+
+=== what this pull moves in the two derived tables, against the new main
+    $ git diff --numstat origin/main -- docs/qa/tools/v26-help-parity-audit/register-path-claims.tsv docs/qa/tools/v26-help-parity-audit/markdown-path-claims.tsv | grep -v warning
+    5	0	docs/qa/tools/v26-help-parity-audit/markdown-path-claims.tsv
+    rc=0
+
+=== which register rows the added cites belong to
+    $ git diff origin/main -- docs/qa/tools/v26-help-parity-audit/markdown-path-claims.tsv | grep "^+docs" | cut -f1,2,3 | sort | uniq -c
+          3 +docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md	5302	D-747 — PWRC-23: a witness t
+          1 +docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md	5411	D-749 — PWRC-24: a witness t
+          1 +docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md	5413	D-749 — PWRC-24: a witness t
+    rc=0
+
+=== trailing-whitespace lines in the two derived tables, main against this branch
+    $ for f in register-path-claims markdown-path-claims; do printf "%-24s main %3s  here %3s\n" "$f" "$(git show origin/main:docs/qa/tools/v26-help-parity-audit/$f.tsv | grep -cE '[ \t]+$')" "$(grep -cE '[ \t]+$' docs/qa/tools/v26-help-parity-audit/$f.tsv)"; done
+    register-path-claims     main  27  here  27
+    markdown-path-claims     main  41  here  42
+    rc=0
+
+=== the plant legs of the tracked gate, on the new base
+    $ py -3 -I -m pytest tests/test_key_matrix_check.py -q -k "path_claims or path_guard or markdown_path" 2>&1 | tail -4
+    ...                                                                      [100%]
+    3 passed, 38 deselected in 296.11s (0:04:56)
+    rc=0
+
+=== line5-closure-census on the twice-rebased tree
+    $ node docs/qa/tools/v26-help-parity-audit/line5-closure-census.mjs | tail -3
+    census keyboard=136 ({"VERIFIED":91,"BLOCKED":21,"DOCUMENTED DIVERGENCE":24}) context=193 ({"VERIFIED":180,"BLOCKED":9,"DOCUMENTED DIVERGENCE":4}) search=52 ({"VERIFIED":44,"DOCUMENTED DIVERGENCE":8})
+    census toolbar=139 ({"MATCH":84,"ENTERPRISE_SCOPE":6,"PARTIAL":28,"GAP":15,"DOCUMENTED_DIVERGENCE":5,"P6_DESKTOP_ONLY":1}) register=141 rows, line-5 verified=51 partial=1 zero-scenario=0
+    GREEN: line 5's four ledgers and its witness rows are in the closed dispositions this census pins
+    rc=0
+
+=== build-key-matrix --check on the twice-rebased tree
+    $ node docs/qa/tools/v26-help-parity-audit/build-key-matrix.mjs --check | tail -6
+    CHECK NOTE prose_heads quoted=4 unknown=0 from_dumps=45d2c2b05,535a915ab,19dfd040b from_ci_runs=98
+    CHECK NOTE dump_head catalogue=45d2c2b05:ancestor probes=45d2c2b05:ancestor audited=a3bb38fe9
+    CHECK NOTE eol_only docs/qa/CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.tsv - committed as LF, checked out with 137 CRLF endings (358590B on disk vs 358453B committed); normalisation, not drift
+    CHECK NOTE eol_only docs/qa/CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.md - committed as LF, checked out with 170 CRLF endings (101687B on disk vs 101517B committed); normalisation, not drift
+    CHECK NOTE eol_only docs/workspace/evidence/v26-keyboard-parity-2026-12-01/key-audit-v26/search-matrix.tsv - committed as LF, checked out with 73 CRLF endings (4524B on disk vs 4451B committed); normalisation, not drift
+    CHECK RESULT GREEN written=0 compared=3 eol_only=3
+    rc=0
+
+=== the shared selector suite
+    $ node apps/web/e2e/harness-selectors.test.mjs | tail -3
+    ℹ skipped 0
+    ℹ todo 0
+    ℹ duration_ms 98594.793
+    rc=0
+
+=== preflight on the shipped harness against apps/web/src
+    $ node docs/qa/tools/v26-help-parity-audit/preflight-witness-hooks.mjs apps/web/e2e/project-website-v26.mjs apps/web/src | tail -2
+    api routes: 3/3 resolved
+    PREFLIGHT GREEN: every asserted hook, command id and route resolves in the merged sources
+    rc=0
+
+=== the line-regime fence, --check
+    $ py -3 -I docs/qa/tools/v26-help-parity-audit/lf-needle-audit.py --check | tail -3
+    audited 1067 files, 0 findings: lf-needle-on-raw-read=0, bare-lf-split-on-raw-read=0, crlf-needle-on-read=0
+    3 claims, 0 refusing
+    rc=0
+
+=== the line-regime fence, --control
+    $ py -3 -I docs/qa/tools/v26-help-parity-audit/lf-needle-audit.py --control | tail -2
+      exception-list-read: bites
+    control 7 plants, 0 not biting
+    rc=0
+
+=== node --check the shipped harness
+    $ node --check apps/web/e2e/project-website-v26.mjs
+
+    rc=0
+
+=== the new gate, alone
+    $ py -3 -I -m pytest tests/test_pwrc24_notice_branch_wording.py -q 2>&1 | tail -2
+    .......................                                                  [100%]
+    23 passed in 30.11s
+    rc=0
+
+=== git diff --check (the whitespace fence over the whole pull)
+    $ git diff --check origin/main HEAD
+    docs/qa/tools/v26-help-parity-audit/markdown-path-claims.tsv:448: trailing whitespace.
+    +docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md	5411	D-749 — PWRC-24: a witness t	apps/web/e2e/project-website-v26.mjs:1151	full-path	apps/web/e2e/project-website-v26.mjs	web	1	const resaved = await waitForNotice(page, (state) => state.noticeState === "ok"
+    rc=2
+
+=== the family this unit's repair touches (7 neighbours + this gate), on the twice-rebased tree
+    $ py -3 -I -m pytest tests/test_pwrc24_notice_branch_wording.py tests/test_pwrc22_plain_page_count.py tests/test_pwrc23_element_style_key_map.py tests/test_pwrc20_legend_trace.py tests/test_e2e_harness_register_census.py tests/test_register_decision_numbers.py tests/test_line_regime_needles_v26.py tests/test_matrix_row_shape.py -q 2>&1 | tail -4
+    ........................................................................ [ 52%]
+    .................................................................        [100%]
+    137 passed in 1509.60s (0:25:09)
+    rc=0
+
+=== the two register-reading gates after the second rebase
+    $ py -3 -I -m pytest tests/test_register_decision_numbers.py tests/test_e2e_harness_register_census.py -q 2>&1 | tail -3
+    ................................................                         [100%]
+    48 passed in 197.25s (0:03:17)
+    rc=0
+
+=== the same pair with this unit's gate (48 + 23)
+    $ py -3 -I -m pytest tests/test_register_decision_numbers.py tests/test_e2e_harness_register_census.py tests/test_pwrc24_notice_branch_wording.py -q 2>&1 | tail -3
+    .......................................................................  [100%]
+    71 passed in 162.73s (0:02:42)
+    rc=0
+
+=== end-of-line whitespace across the artifacts, on the text this second section writes
+    $ python: lines matching /[ \t]+$/ per artifact, each file read with its newlines unified; gates.log
+      is counted on the legs as merged, before these census lines and the block under them exist, so it is
+      short of the shipped file by what follows. number-survey.log is counted on the text it ships.
+    gates.log, the legs of this section merged in    996 lines   0 padded []
+    number-survey.log, with its fourth pass          208 lines   0 padded []
+    logs/notice-census.log                           133 lines   0 padded []
+    logs/project-website-v26.mjs.log                  41 lines   0 padded []
+    logs/verdict.log                                  11 lines   0 padded []
+    witness.md                                       194 lines   0 padded []
+    witness.json                                     161 lines   0 padded []
+    CUBI_V26_HELP_DECISION_REGISTER.md              5440 lines   2 padded [4651, 4714]
