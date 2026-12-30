@@ -1042,7 +1042,9 @@ def test_the_family_is_reachable_from_the_lexicon_it_already_ships(tmp_path) -> 
     as ``create``, ``update`` and ``analyze``, plus both -- moved no winner in any arm: the family
     reaches the engine through the ``approval`` and ``decision`` concepts the table already carries.
     A row that changes no routing outcome is dead weight in a table whose length is pinned, so the
-    table stays at 50 and the reachability below is what has to keep being true instead.
+    decision mount added no row and the reachability below is what has to keep being true instead.
+    (The pin reads 53, not the 50 of the original measurement: three expense-write rows were mounted
+    2026-12-30; no ``decision.`` row is among them, and the line below keeps that provable.)
 
     The write verb is the honest gap this leaves: ``approve this timesheet`` resolves to another
     tool's missing parameters in every arm, so routing the archived *Approve* button onto
@@ -1053,7 +1055,7 @@ def test_the_family_is_reachable_from_the_lexicon_it_already_ships(tmp_path) -> 
     from construction_pm.intelligence.language import resolve_request
     from construction_pm.intelligence.language import lexicon
 
-    assert len(lexicon.TOOL_HINTS) == 50, sorted(lexicon.TOOL_HINTS)
+    assert len(lexicon.TOOL_HINTS) == 53, sorted(lexicon.TOOL_HINTS)
     assert not [name for name in lexicon.TOOL_HINTS if name.startswith("decision.")], (
         sorted(name for name in lexicon.TOOL_HINTS if name.startswith("decision."))
     )
@@ -1082,8 +1084,16 @@ def test_the_family_is_reachable_from_the_lexicon_it_already_ships(tmp_path) -> 
                 today="2026-12-22",
             )
             assert ambiguous.command is None, ambiguous.command
-            candidates = set(re.findall(r"/(decision\.[a-z_]+)", ambiguous.reply))
-            assert candidates == {"decision.read", "decision.record"}, ambiguous.reply
+            # Re-pinned 2026-12-30 by the write-verb lean: this read-cue sentence used to answer with
+            # an option list naming both ids, because ``decision.record``'s own description lent it the
+            # verb the sentence carried. With approval-gated tools no longer lending prose verbs, the
+            # tie is gone and the sentence gets the single answer it asked for — a clarification of
+            # ``decision.read`` for the one slot the store keys on, and no durable write is offered.
+            # Same rule as the expense family's mixed-cue pin in
+            # ``tests/test_intelligence_language_engine.py``.
+            assert "decision.read" in ambiguous.message, ambiguous.message
+            assert ambiguous.missing == ("approval_id",), ambiguous.missing
+            assert not re.findall(r"/decision\.[a-z_]+", ambiguous.reply), ambiguous.reply
             english = resolve_request(
                 "what decisions were recorded on this approval?",
                 tools=tools,
@@ -1092,8 +1102,9 @@ def test_the_family_is_reachable_from_the_lexicon_it_already_ships(tmp_path) -> 
             )
             assert "decision.read" in english.reply, english.reply
             # The recorded gap, printed rather than described: the archived Approve button lands on
-            # another tool's clarification in every arm, so ``decision.record`` is reachable only
-            # through ``/decision.record`` or the ambiguity above, never from the verb alone.
+            # another tool's clarification in every arm, and since the 2026-12-30 write-verb lean not
+            # even the read-cue ambiguity above offers the write any more — ``decision.record`` is
+            # reachable only through ``/decision.record``, never from the verb alone.
             for sentence, language in (
                 ("approve this timesheet", "en"),
                 ("این کارت ساعت را تأیید کن", "fa"),

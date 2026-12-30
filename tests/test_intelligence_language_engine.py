@@ -1713,8 +1713,9 @@ def test_both_annotations_carry_the_difference_routing(
     #   * hint row gone  -> 9 ids red: eight AMBIGUOUS, Russian NO_MATCH (its phrase is a part
     #     hit only, so the row is what carries it);
     #   * concept gone   -> the same 9 ids red. Three answer a *different family* outright — es/fr/ru
-    #     resolve activity.read from the shared window noun — and two ask a different family for a
-    #     field (fa/ar, pinned on the line below); the remaining four ask which command. A silently
+    #     resolve activity.read from the shared window noun — and three ask a different family for a
+    #     field (fa/ar/en, pinned on the line below; en since the 2026-12-30 re-measurement); the
+    #     remaining three ask which command. A silently
     #     wrong answer is the reason the spellings are exact. (The comment is reprinted 2026-12-23; it
     #     said eight ids answered a different family, which was a count of the ids off target rather
     #     than of the ones that answered.) English went AMBIGUOUS when ``schedule_run`` was published,
@@ -1746,10 +1747,14 @@ def test_both_annotations_carry_the_difference_routing(
     # read at 25/22 and holds the one required slot these two phrases fill (a date), so the engine now
     # asks for ``currency`` and ``data_date`` instead of answering a wrong command. Same mutant, same
     # redness count, and the shape the rule is allowed to take: a question, never a run.
-    assert [without_concept[c] for c in ("fa", "ar")] == ["MISSING_PARAMETERS"] * 2, (
+    # Re-measured 2026-12-30 with the write-verb lean (approval-gated tools no longer lend verbs
+    # from their own descriptions): the English sentence joined the pair here too, asking
+    # ``evm.summary`` for the same ``currency``/``data_date`` pair. The ask is what this leg has
+    # always recorded — a named command with its own slots, never a run — so the set, not a
+    # per-language quote, is what the line below pins.
+    assert [without_concept[c] for c in ("fa", "ar", "en")] == ["MISSING_PARAMETERS"] * 3, (
         without_concept
     )
-    assert without_concept["en"] == "AMBIGUOUS", without_concept
     assert [without_concept[c] for c in ("fr", "es", "ru")] == ["activity.read"] * 3, (
         without_concept
     )
@@ -2700,13 +2705,17 @@ def test_all_three_annotations_carry_the_expense_routing(
     assert "expense" in tool_signature(live_tools["cost.read"]).concepts
 
 
-def test_the_expense_concept_claims_nineteen_words_and_shares_none_of_them() -> None:
-    # Every spelling this concept publishes is a single word in one of the ten supported languages,
-    # and none of the nineteen belongs to another concept. The second clause is the expensive one:
-    # ``_build_part_index`` hands every word of a multi-word alias to the whole lexicon, which is how
-    # an English «nonresource cost» would have published the bare ``cost`` -- the concept five money
-    # tools already hint -- into this one. The set is named rather than counted so the next alias is a
-    # decision: a new word moves the literal below, and a word another concept owns moves the share.
+def test_the_expense_concept_claims_twenty_three_words_and_one_named_share() -> None:
+    # Every spelling this concept publishes is a single word in one of the ten supported languages.
+    # The second clause used to be "and none of them belongs to another concept"; mission 83419 U1
+    # turned it into a named list, because the everyday Persian noun «هزینه» genuinely names both the
+    # shared money concept and the Expenses surface, and the family's own writes proved it: without
+    # the share, a Persian create sentence tied ``expense.create`` with ``baseline.capture`` on the
+    # ``cost`` concept alone. The cpi entry on the folded form is the part-index mechanism this
+    # concept's own header warns about: «شاخص عملکرد هزینه» is a multi-word cpi alias, and
+    # ``_build_part_index`` publishes its «هزینه» part to every concept that owns the whole. The set
+    # is named rather than counted so the next alias is a decision: a new word moves the literal, and
+    # a word another concept owns moves the share.
     from construction_pm.intelligence.language import lexicon
 
     claimed: dict[str, set[str]] = {}
@@ -2720,19 +2729,23 @@ def test_the_expense_concept_claims_nineteen_words_and_shares_none_of_them() -> 
     # lexicon and indexed as their lowercase forms. The literal states the index, not the alias.
     assert mine == {
         "expense", "expenses",                                              # en
-        "مصروفات", "مصروف", "المصروفات",                                    # fa, ar
+        "مصروفات", "مصروف", "هزينه", "هزينهها",                              # fa
+        "المصروفات", "مصروفات", "المصروف",                                  # ar
         "gider", "masraf",                                                  # tr
         "frais", "dépenses",                                                # fr
         "auslagen", "fremdkosten",                                          # de
-        "gastos", "viáticos",                                               # es
+        "gastos", "gasto", "viáticos",                                      # es
         "расходы", "затраты",                                               # ru
         "费用", "开支",                                                      # zh
         "व्यय", "खर्च",                                                     # hi
     }, sorted(mine)
-    assert len(mine) == 19, len(mine)
+    assert len(mine) == 23, len(mine)
     assert not [spelling for spelling in mine if " " in spelling], sorted(mine)
-    shared = sorted(spelling for spelling in mine if claimed[spelling] != {"expense"})
-    assert shared == [], {spelling: sorted(claimed[spelling]) for spelling in shared}
+    shared = {spelling: sorted(claimed[spelling]) for spelling in mine if claimed[spelling] != {"expense"}}
+    assert shared == {
+        "هزينه": ["cost", "cpi", "expense"],
+        "هزينهها": ["cost", "expense"],
+    }, shared
 
 
 @pytest.mark.parametrize(
@@ -2773,6 +2786,254 @@ def test_the_cpi_question_keeps_the_read_that_computes_the_index(live_tools: dic
     )
     assert abbreviated.code == "MISSING_PARAMETERS", abbreviated.code
     assert "evm.summary" in abbreviated.reply, abbreviated.reply
+
+
+# ---------------------------------------------------------------------------
+# The write half of the Expenses surface. ``build_expense_tools`` composes the three ids over the
+# deployment's own cost register, and the preview composition already mounts them -- but no sentence
+# in this file reached them until mission 83419 U1 mounted the family here. Measuring the mount
+# exposed the defect the same cycle fixed: each write describes itself with the words "reads back",
+# and ``tool_signature`` let description tokens lend verbs to every tool, so with the writes in the
+# pool a Persian ``نشان بده`` sentence about showing the register answered ``expense.create`` (29)
+# instead of ``cost.read`` (25) -- a documentation word had turned a read verb into a durable run.
+# ``lends_verbs_from_prose`` in lexicon.py closes that door for approval-gated tools: a write keeps
+# the verbs of its hint row, its own id segments and its registry action, never its prose. The other
+# half of the mount is vocabulary: Persian «هزینه» and Spanish «gasto» now belong to the expense
+# concept beside ``cost``/``gastos`` (named in the concept test above), because a sentence that names
+# the noun the write is ``about`` has to reach the write that owns it, and not a money tool sharing
+# the generic word. Every figure below was printed over the merged registry (24 stage-1 ids + 3).
+# ---------------------------------------------------------------------------
+
+EXPENSE_WRITE_SENTENCES: dict[str, tuple[str, str, str]] = {
+    # (create, update, delete), each sentence in the language it is pinned for.
+    "en": ("create an expense", "update the expense", "delete the expense"),
+    "fa": (
+        "یک هزینه جدید ثبت کن",
+        f"هزینه را به{ZWNJ}روزرسانی کن",
+        "هزینه را حذف کن",
+    ),
+    "ar": ("إنشاء مصروف", "تعديل المصروف", "حذف المصروف"),
+    "tr": ("gider oluştur", "gideri güncelle", "gideri sil"),
+    "fr": ("créer une dépense", "modifier la dépense", "supprimer la dépense"),
+    "de": ("eine Auslage anlegen", "die Auslage aktualisieren", "die Auslage löschen"),
+    "es": ("crear un gasto", "actualizar el gasto", "eliminar el gasto"),
+    "ru": ("создать расход", "изменить расход", "удалить расход"),
+    "zh": ("创建一笔费用", "更新费用", "删除费用"),
+    "hi": ("व्यय बनाएँ", "व्यय बदलें", "व्यय हटाएँ"),
+}
+
+# What each write asks for when the sentence names no row: the create demands its whole ledger row,
+# the update and the delete share the two demands that make a mutation addressable. Printed from the
+# tools' own schemas, not from the resolver.
+EXPENSE_WRITE_SLOTS: dict[str, tuple[str, ...]] = {
+    "create": ("activity_id", "category", "currency", "expense_id", "name"),
+    "update": ("expected_revision", "expense_id"),
+    "delete": ("expected_revision", "expense_id"),
+}
+
+
+def _expense_write_winners(live_tools: dict, expense_write_tools: dict) -> dict[str, str]:
+    """What each family sentence reaches over the merged pool: a command, or what it was asked for."""
+
+    registry = {**live_tools, **expense_write_tools}
+    winners: dict[str, str] = {}
+    for code, sentences in EXPENSE_WRITE_SENTENCES.items():
+        for verb, sentence in zip(("create", "update", "delete"), sentences):
+            resolution = resolve_request(
+                sentence, tools=registry, language=code, today="2026-12-22"
+            )
+            named = next(
+                (
+                    f"expense.{other}"
+                    for other in ("create", "update", "delete")
+                    if f"expense.{other}" in (resolution.reply or "")
+                ),
+                "-",
+            )
+            winners[f"{code}/{verb}"] = f"{resolution.code}|{named}|{','.join(resolution.missing)}"
+    return winners
+
+
+@pytest.fixture(scope="module")
+def expense_write_tools() -> dict:
+    """The three real writes, composed over the same SQLite cost stack the contract suite uses."""
+
+    import sqlite3
+    from datetime import datetime, timezone
+
+    from construction_pm.ai_action_activity_tools import (
+        SQLiteAIActionExecutionIdempotencyStore,
+    )
+    from construction_pm.ai_action_expense_tools import (
+        build_expense_dependencies,
+        build_expense_tools,
+    )
+    from construction_pm.application.authorization import default_project_policy
+    from construction_pm.backend_p0.transactions import SQLiteTransactionManager
+    from construction_pm.cost_api import CostAPI
+    from construction_pm.cost_application import CostApplicationService
+    from construction_pm.cost_persistence import SQLiteCostStore
+
+    connection = sqlite3.connect(":memory:")
+    store = SQLiteCostStore(connection)
+    store.initialize()
+    transaction_manager = SQLiteTransactionManager(connection)
+    tools = build_expense_tools(
+        dependencies=build_expense_dependencies(
+            cost_api=CostAPI(
+                CostApplicationService(store, default_project_policy(), transaction_manager)
+            ),
+            authorization_policy=default_project_policy(),
+            clock=lambda: datetime(2026, 12, 23, 12, 0, tzinfo=timezone.utc),
+        ),
+        idempotency_store=SQLiteAIActionExecutionIdempotencyStore(connection),
+        transaction_manager=transaction_manager,
+    )
+    try:
+        yield {tool.tool_name: tool for tool in tools}
+    finally:
+        connection.close()
+
+
+def test_the_expense_writes_are_invisible_until_the_one_call_composes_it(
+    live_tools: dict, expense_write_tools: dict
+) -> None:
+    assert [name for name in live_tools if name.startswith("expense.")] == [], sorted(live_tools)
+    assert sorted(expense_write_tools) == ["expense.create", "expense.delete", "expense.update"]
+    assert len({**live_tools, **expense_write_tools}) == len(live_tools) + 3
+    for name in ("expense.create", "expense.delete", "expense.update"):
+        assert expense_write_tools[name].requires_human_approval is True, name
+    # The verbs a write keeps are the contract's own -- hint row, id segment, registry action -- and
+    # the leak this cycle closed is visible from the other side: none of them answers a read verb.
+    from construction_pm.intelligence.language import tool_signature
+
+    for verb in ("create", "update", "delete"):
+        signature = tool_signature(expense_write_tools[f"expense.{verb}"])
+        assert signature.verbs == {verb}, (verb, sorted(signature.verbs))
+        assert "expense" in signature.concepts, signature.concepts
+    assert expense_write_tools["expense.create"].input_schema["required"] == [
+        "expense_id", "name", "category", "currency", "activity_id",
+    ], expense_write_tools["expense.create"].input_schema["required"]
+    assert expense_write_tools["expense.update"].input_schema["required"] == [
+        "expense_id", "expected_revision",
+    ], expense_write_tools["expense.update"].input_schema["required"]
+    assert expense_write_tools["expense.delete"].input_schema["required"] == [
+        "expense_id", "expected_revision",
+    ], expense_write_tools["expense.delete"].input_schema["required"]
+
+
+@pytest.mark.parametrize(
+    ("code", "verb"),
+    [
+        (code, verb)
+        for code in EXPENSE_WRITE_SENTENCES
+        for verb in ("create", "update", "delete")
+    ],
+    ids=lambda value: str(value)[:34],
+)
+def test_an_expense_write_sentence_names_the_write_and_asks_for_its_own_slots(
+    code: str, verb: str, live_tools: dict, expense_write_tools: dict
+) -> None:
+    sentence = EXPENSE_WRITE_SENTENCES[code][("create", "update", "delete").index(verb)]
+    resolution = resolve_request(
+        sentence, tools={**live_tools, **expense_write_tools}, language=code, today="2026-12-22"
+    )
+    assert resolution.status == "clarification", (code, sentence, resolution.status)
+    # A durable write is never resolved silently: the engine names the command it would propose and
+    # asks for the slots the row needs. Naming the right command is the whole parity claim -- the
+    # reply line is what an engineer reads to correct a misroute.
+    assert resolution.code == "MISSING_PARAMETERS", (code, sentence, resolution.code)
+    assert resolution.missing == EXPENSE_WRITE_SLOTS[verb], (code, sentence, resolution.missing)
+    assert f"expense.{verb}" in resolution.reply, (code, sentence, resolution.reply)
+    for other in ("create", "update", "delete"):
+        if other != verb:
+            assert f"expense.{other}" not in resolution.reply, (code, sentence, other)
+    assert "cost.read" not in resolution.reply, (code, sentence, resolution.reply)
+
+
+def test_mounting_the_writes_leaves_every_expense_read_on_the_read(
+    live_tools: dict, expense_write_tools: dict
+) -> None:
+    # The mutant in the other direction: if a write could borrow a read verb again, the first leg
+    # below is the Persian ``نشان بده`` sentence that measured at 29 for ``expense.create`` against
+    # 25 for ``cost.read`` before lexicon.py closed the door -- with the required slots missing, the
+    # engine would have asked to run a mutation nobody proposed. Every published read sentence, the
+    # second spellings this family pins, and the share words all stay on ``cost.read``.
+    registry = {**live_tools, **expense_write_tools}
+    for code, sentence in COST_SENTENCES.items():
+        resolution = resolve_request(sentence, tools=registry, language=code, today="2026-12-22")
+        assert resolution.status == "resolved", (code, sentence, resolution.code, resolution.reply)
+        assert resolution.command.command_name == "cost.read", (
+            code,
+            sentence,
+            resolution.command.command_name,
+        )
+    for code, sentence in COST_SECOND_SPELLING:
+        resolution = resolve_request(sentence, tools=registry, language=code, today="2026-12-22")
+        winner = (
+            resolution.command.command_name if resolution.command is not None else resolution.code
+        )
+        assert winner == "cost.read", (code, sentence, winner, resolution.reply)
+
+
+def test_a_mixed_cue_sentence_resolves_to_the_read_and_never_proposes_the_write(
+    live_tools: dict, expense_write_tools: dict
+) -> None:
+    # The other side of the door this cycle closed, measured rather than assumed. A sentence that
+    # carries both a write cue and a read cue still reaches the tie-break, and the tie-break keeps
+    # its shipped asymmetry: the write demands its whole row, the read demands nothing, so the
+    # runnable candidate answers. Before the lean-verb rule the same sentence could land on
+    # ``expense.create`` asking for five parameters (29 against 25, printed on the merged pool
+    # during mission 83419 U1) -- the engine naming a durable mutation nobody led with. Both the
+    # tied-cue leg and the pure-read leg answer the read, and no write is even offered.
+    registry = {**live_tools, **expense_write_tools}
+    for code, sentence in (
+        ("fa", "یک هزینه جدید ثبت کن و نشان بده"),
+        ("fa", f"هزینه را به{ZWNJ}روزرسانی کن و نشان بده"),
+        ("en", "show the expenses"),
+    ):
+        resolution = resolve_request(sentence, tools=registry, language=code, today="2026-12-22")
+        assert resolution.status == "resolved", (code, sentence, resolution.status, resolution.reply)
+        assert resolution.command.command_name == "cost.read", (
+            code,
+            sentence,
+            resolution.command.command_name,
+        )
+        assert not [option for option in resolution.options or () if option.startswith("/expense.")], (
+            code,
+            sentence,
+            resolution.options,
+        )
+
+
+def test_the_expense_write_hint_rows_are_declarative_not_load_bearing(
+    live_tools: dict, expense_write_tools: dict, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The mutant this section owes its own rule, and the inverse claim of the cost.read row above:
+    # the three hint rows state what the ids already are -- their verb is the registry action, their
+    # noun is the segment their names spell -- so deleting them must move no figure. That is a
+    # measurement, not a style note: it is what separates this family's rows from ``cost.read``'s
+    # (mounted by ``test_all_three_annotations_carry_the_expense_routing``) and it tells a future
+    # reader the hints may be pruned without a vocabulary decision. ``_rebuild_lexicon_caches`` runs
+    # for the same hygiene reason the risk mutant gives: no figure below may be a warm cache.
+    from construction_pm.intelligence.language import lexicon
+
+    assert all(f"expense.{verb}" in lexicon.TOOL_HINTS for verb in ("create", "update", "delete"))
+    published = _expense_write_winners(live_tools, expense_write_tools)
+    assert len(published) == 30, published
+    assert all(winner.startswith("MISSING_PARAMETERS|expense.") for winner in published.values()), published
+
+    monkeypatch.setattr(
+        lexicon,
+        "TOOL_HINTS",
+        {name: row for name, row in lexicon.TOOL_HINTS.items() if not name.startswith("expense.")},
+    )
+    _rebuild_lexicon_caches(monkeypatch)
+    without_hints = _expense_write_winners(live_tools, expense_write_tools)
+    monkeypatch.undo()
+    _rebuild_lexicon_caches(monkeypatch)
+    assert without_hints == published
+    assert _expense_write_winners(live_tools, expense_write_tools) == published
 
 
 # ---------------------------------------------------------------------------
@@ -3006,10 +3267,13 @@ def test_a_hint_row_for_the_writes_would_change_nothing(
         },
     )
     _rebuild_lexicon_caches(monkeypatch)
-    assert len(lexicon.TOOL_HINTS) == 53, len(lexicon.TOOL_HINTS)
+    # 56 = the table's 50 original rows, the three expense-write rows mounted 2026-12-30, and the
+    # three risk rows this mutant adds. The invariant is the delta and the identical grid, not
+    # either number alone.
+    assert len(lexicon.TOOL_HINTS) == 56, len(lexicon.TOOL_HINTS)
     assert _risk_winners(risk_tools, live_tools) == published
     monkeypatch.undo()
-    assert len(lexicon.TOOL_HINTS) == 50, len(lexicon.TOOL_HINTS)
+    assert len(lexicon.TOOL_HINTS) == 53, len(lexicon.TOOL_HINTS)
     assert _risk_winners(risk_tools, live_tools) == published
 
 

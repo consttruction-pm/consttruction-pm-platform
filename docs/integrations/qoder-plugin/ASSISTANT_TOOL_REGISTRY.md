@@ -1092,6 +1092,8 @@ reason the family needs it, and `tests/test_expense_help_basis_v26.py` reads eve
 token off the archives instead of off this paragraph. `tests/test_ai_action_expense_tools.py` carries **23**
 ids over the real `CostAPI`, including the four mount legs that re-measure the connector boot, the preview
 composition, the registry's `expenses=` bag and the Gateway contracts; the help-basis module carries **12**.
+What the language engine does with the three ids — the measured 30-cell clarification grid, the read
+preservation, and the write-verb lean the mount uncovered — is the section after this one.
 
 `tests/test_ai_action_cost_tools.py` carries **28** ids over the real `CostAPI` on a seeded SQLite store and
 the built registry; `tests/architecture/test_production_runtime_cost_wiring.py` carries **17** ids over
@@ -1099,28 +1101,31 @@ the three compositions, the gateway grant, and the one-object claim, including t
 `test_the_mutation_that_would_break_the_family_is_caught`. Every figure in this section was re-measured on
 the tree that merges current `origin/main`: unit **28**, wiring **17**, registry **8**, plugin package **22**,
 MCP composition **22**, and the merged run of cost unit + language engine + registry + `tests/architecture`
-**592** passed (the language module alone is 452, of which the selector below picks 49).
+**711** passed on 2026-12-30 at the write-family mount (the language module is 523 ids, of which the
+selector below picks 83).
 
 ```bash
 PYTHONPATH=src CUBI_AI_ACTIONS_ENABLED=1 py -3 -m pytest tests/test_intelligence_language_engine.py -k "expense or turkish_accusative or cpi_question" -q
 ```
 
-Routing runs over the **49** ids that selector picks out of the language module's 452, and the selector is
+Routing runs over the **83** ids that selector picks out of the language module's 523, and the selector is
 deliberately wider than the family: it carries
 `test_the_cpi_question_keeps_the_read_that_computes_the_index`, because that question moved onto this read's
-concept when the id was mounted and stayed with `evm.summary` only after the subject row was added. Nineteen
-words in ten languages come from one concept entry (`concepts.py:566-583`) and two annotation rows
-(`lexicon.py:226` and `:331`), and the first five mutants below are what separates the three. The nineteen are
-the distinct forms the index publishes: the entry carries twenty alias slots, and the Persian and Arabic rows
-share one spelling, which is why the test names a set rather than a count.
+concept when the id was mounted and stayed with `evm.summary` only after the subject row was added. Twenty-three
+words in ten languages come from one concept entry (`concepts.py:573-590`) and two annotation rows
+(`lexicon.py:226` and `:342`), and the first five mutants below are what separates the three. The twenty-three
+are the distinct folded forms the index publishes: the entry's Persian row now shares «هزینه» with the money
+concept (and, through the folded multi-word alias «شاخص عملکرد هزینه», with `cpi`), and the Spanish and Arabic
+rows carry the singular heads users actually write, so the vocabulary test names the two shared spellings
+instead of claiming a clean set.
 
 | Mutant | Result | What it proves |
 |---|---|---|
-| `TOOL_HINTS` row for `cost.read` dropped (`lexicon.py:226`) | **1** of the 49 ids red — only `test_the_expense_read_is_annotated_on_its_own_subject_words` | the hint row is not what routes this family on its own: the concept and the subject row carry it, and this test is what stops the annotation decaying unnoticed |
-| `TOOL_SUBJECTS` row dropped (`lexicon.py:331`) | **20** red, including eight of the ten primary sentences | the subject row is the difference between 26 and 20 points on a sentence whose only noun is "project"; without it the read ties with four other reads and the engine asks |
-| `expense` concept id renamed in `concepts.py` (all five derived caches rebuilt at import) | **21** red — the 20 above plus the concept's own vocabulary test | the concept is what carries the ten-language grid, and `test_the_expense_concept_claims_nineteen_words_and_shares_none_of_them` is the 21st |
-| hint dropped **and** subject dropped | **20**, the identical id set to the subject alone (compared name by name, not by count) | the two annotations do overlap here, so a mutant that removes both proves nothing extra — recorded because a count alone would read as if it did |
-| `evm.summary` subject row dropped (`lexicon.py:339`) | **2** red: `test_the_cpi_question_keeps_the_read_that_computes_the_index` and the annotation test | mounting this read gave the shared `cost` concept a subject owner for the first time, which would have stolen the CPI question from the read that computes it; the row is a repair, and it is tested as one |
+| `TOOL_HINTS` row for `cost.read` dropped (`lexicon.py:226`) | **1** of the 83 ids red — only `test_the_expense_read_is_annotated_on_its_own_subject_words` | the hint row is not what routes this family on its own: the concept and the subject row carry it, and this test is what stops the annotation decaying unnoticed |
+| `TOOL_SUBJECTS` row dropped (`lexicon.py:342`) | **23** red, including eight of the ten primary sentences | the subject row is the difference between 26 and 20 points on a sentence whose only noun is "project"; without it the read ties with four other reads and the engine asks |
+| `expense` concept id renamed in `concepts.py` (all five derived caches rebuilt at import) | **23** red — 22 of the subject mutant's ids plus the concept's own vocabulary test, and the annotation test survives here where it was red above | the concept is what carries the ten-language grid; the row-declaration test survives a concept rename because it asserts the annotation exists, and `test_the_expense_concept_claims_twenty_three_words_and_one_named_share` is the id that dies instead |
+| hint dropped **and** subject dropped | **23**, the identical id set to the subject alone (compared name by name, not by count) | the two annotations do overlap here, so a mutant that removes both proves nothing extra — recorded because a count alone would read as if it did |
+| `evm.summary` subject row dropped (`lexicon.py:350`) | **2** red: `test_the_cpi_question_keeps_the_read_that_computes_the_index` and `test_all_three_annotations_carry_the_expense_routing` | mounting this read gave the shared `cost` concept a subject owner for the first time, which would have stolen the CPI question from the read that computes it; the row is a repair, and it is tested as one |
 | write-field refusal removed (`ai_action_cost_tools.py:193-195`) | **5** of the 28 unit ids red, all five `test_a_write_shaped_request_is_refused_by_name` parametrised fields | the refusal is the product, not the docstring: a dropped raise turns `post_cost` into a quiet read |
 | whole-project filter guard removed (`:308-309`) | **1** of 28 (`test_mode_and_limit_are_validated_rather_than_defaulted_silently`) | `summary` and `accounts` refuse the filters their service does not take, so the tool cannot advertise a narrowing the store lacks |
 | connector `cost` bag removed (`mcp_server_cli.py:433`) | **2** of 47 red across the wiring, registry and plugin-package suites: `test_the_assistant_bag_and_the_tools_read_the_same_cost_object[connector-…]` and `test_the_connector_shares_its_risk_cost_api_with_the_assistant` | the connector figure is read from the built registry, and the family's one-object claim is read from the same boot rather than from prose |
@@ -1131,6 +1136,43 @@ whole alias of the parent concept, owned by `baseline.capture`, `baseline.varian
 `procurement.bid_compare` and `project.comparison` — into this concept's fuzzy alphabet. That is the same
 collision the Comparisons section records, avoided here rather than repaired. The second rule belongs to the
 engine and is gap 12 below.
+
+### The expense writes at the language layer
+
+Since 2026-12-30 the three ids are also *routable*, and what the engine promises them is measured, not
+assumed. Over a grid of ten languages × create/update/delete (30 sentences) every one lands on a
+`MISSING_PARAMETERS` clarification that names its own command — `expense.create` asks for the register's five
+required fields, `expense.update` and `expense.delete` for `expense_id` and `expected_revision` — and no
+sentence ever resolves straight into a durable write. The published read matrix is untouched by the mount:
+every primary sentence and every second spelling still reach `cost.read` on the merged pool, the Turkish
+accusative leg keeps reaching it on the stage-1 pool it was pinned on, and a cue sentence that wants both
+("record it and show me") resolves to the *read*, because the
+runnable-rule asymmetry (a read needs nothing, a write needs everything) is exactly what keeps an
+approval-gated command from being proposed off an ambiguous verb. All four behaviors are pinned by
+`test_the_expense_writes_are_invisible_until_the_one_call_composes_it`,
+`test_an_expense_write_sentence_names_the_write_and_asks_for_its_own_slots`,
+`test_mounting_the_writes_leaves_every_expense_read_on_the_read` and
+`test_a_mixed_cue_sentence_resolves_to_the_read_and_never_proposes_the_write`.
+
+The three hint rows the mount added (`lexicon.py:239-241`) are declarative rather than load-bearing: the
+verb is the registry action and the noun is spelled by the id's own segments, so
+`test_the_expense_write_hint_rows_are_declarative_not_load_bearing` drops all three, rebuilds every derived
+cache, and asserts the 30-cell grid comes back identical — the deliberate inverse of the `cost.read`
+mutants above, where the same removal changes everything.
+
+One resolver defect came out of composing the family, and it was live before this slice: a *read* sentence
+could win a route *onto a write*. With the three writes mounted as the preview composition mounts them, the
+Persian cost question scored `expense.create` 29 against `cost.read` 25, because `tool_signature` let tokens
+from a tool's own description lend verbs to every candidate — and an approval-gated write's description
+talks about creating. The repair is the write-verb lean: description and domain tokens may lend verbs only
+to tools that do not carry `requires_human_approval`; the hint row, the id's own segments, and the registry
+action remain for every tool, because both are the contract and not the prose. A global lean-for-all was
+measured and rejected first: it moved fourteen tools' verb sets, including deliberate read-tool lendings the
+routing depends on (`cost.read` lending `analyze`, `schedule.job_*` lending `analyze`), so the rule is
+scoped to the approval boundary rather than to taste. Across the whole 523-id module the lean moved no
+published routing; the one shape it did move is recorded honestly where it lives — the difference family's
+concept-gone mutant leg, where English now asks `evm.summary` for `currency`/`data_date` exactly as Persian
+and Arabic already did, a question instead of a guess, never a run.
 
 ### The risk register's two writes
 

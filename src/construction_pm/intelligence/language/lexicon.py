@@ -228,6 +228,17 @@ TOOL_HINTS: Final[Mapping[str, tuple[str, tuple[str, ...]]]] = {
     "document.search": ("read", ("document",)),
     "document.version": ("read", ("document",)),
     "evm.summary": ("analyze", ("earned_value", "cpi", "spi", "cost", "data_date")),
+    # The write half of the Expenses surface, beside ``cost.read``'s read half. The verb is each
+    # tool's own registry action, so the hint cannot promise a sentence the approval layer would
+    # refuse -- the same rule ``schedule.calculate`` states. The noun is ``expense``, the subject
+    # the ids already spell in their names, stated here so the family reads as annotated rather
+    # than as an accident of the segment fallback. What a sentence still has to survive is the
+    # required slots: these ids answer with a clarification that names the command and asks for
+    # ``expense_id``/``expected_revision`` (create also ``name``/``category``/``currency``), which
+    # is the honest durable-write route, and the family's routing test pins exactly that.
+    "expense.create": ("create", ("expense",)),
+    "expense.delete": ("delete", ("expense",)),
+    "expense.update": ("update", ("expense",)),
     "field.log_event": ("create", ("progress", "issue")),
     # Three siblings on one subject, exactly the document library above: a sentence that
     # only names the knowledge base is answered with the deliberate three-way clarification
@@ -939,9 +950,18 @@ def tool_signature(definition: object) -> ToolSignature:
     if hint is not None:
         verbs.add(hint[0])
         concepts.update(hint[1])
+    # A sentence the assistant proposes as a durable run must answer a verb the tool actually
+    # performs, not one its documentation happens to use. ``expense.create`` describes itself as
+    # writing a row ``and reading it back``; those words were lending the write a ``read`` verb, so
+    # a Persian ``نشان بده`` sentence that only asks to show the register reached the write tool
+    # anyway -- measured on the preview composition, where the expense writes are mounted, on
+    # 2026-12-30. Description and domain words still lend concepts and scoring tokens to every
+    # tool; for a tool behind human approval they no longer lend verbs. The id's own segments and
+    # the registry action remain, because both are the contract, not the prose.
+    lends_verbs_from_prose = not bool(getattr(definition, "requires_human_approval", False))
     for segment in segments + sorted(tokens):
         verb = SEGMENT_VERBS.get(segment)
-        if verb:
+        if verb and (lends_verbs_from_prose or segment in segments):
             verbs.add(verb)
         concept = SEGMENT_CONCEPTS.get(segment)
         if concept:

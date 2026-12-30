@@ -563,18 +563,25 @@ ENGINEERING_CONCEPTS: Final[tuple[EngineeringConcept, ...]] = (
     # shape of the collision that moved a Comparisons leg last slice. The single-word heads are the
     # P6 noun in each language; the corpus this line cites is English, so the non-English spellings
     # are authored here and their routing effect is what the language tests pin.
+    #
+    # Two spellings are shared, and both are facts of the language rather than aliases: the everyday
+    # Persian «هزینه» names the shared money concept and the Expenses surface at once (the formal
+    # «مصروفات» is the surface's own word, and the concept test now lists the share), and the Spanish
+    # singular «gasto» is the same noun as the plural head a user actually writes. Their measured job
+    # is the expense-write family: a Persian create or update sentence that names «هزینه» has to land
+    # on the write that owns the noun, not tie with the money tools that share it.
     _concept(
         "expense",
         "cost",
         "expense",
         "A project's nonresource expenditures: materials, facilities, travel, overhead and training, "
         "each with a budgeted or planned cost, an actual cost and an estimated remaining cost.",
-        ("مصروفات", "مصروف"),
-        ("المصروفات", "مصروفات"),
+        ("مصروفات", "مصروف", "هزینه", "هزینه‌ها"),
+        ("المصروفات", "مصروفات", "المصروف"),
         ("gider", "masraf"),
         ("frais", "dépenses"),
         ("Auslagen", "Fremdkosten"),
-        ("gastos", "viáticos"),
+        ("gastos", "gasto", "viáticos"),
         ("расходы", "затраты"),
         ("费用", "开支"),
         ("व्यय", "खर्च"),
