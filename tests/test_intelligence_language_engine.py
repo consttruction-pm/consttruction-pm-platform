@@ -1613,8 +1613,8 @@ def _difference_winners(live_tools: dict) -> dict[str, str]:
 def _rebuild_lexicon_caches(monkeypatch: pytest.MonkeyPatch) -> None:
     """Re-derive every index the lexicon builds from the concept table at import time.
 
-    ``lexicon._TERM_ENTRIES`` (:633), ``_TERM_PARTS`` (:654), ``_HAN_TERMS`` (:660),
-    ``_FUZZY_ALPHABET`` (:686) and ``_ALPHABET_BY_LANGUAGE`` (:707) are module-level and
+    ``lexicon._TERM_ENTRIES`` (:641), ``_TERM_PARTS`` (:662), ``_HAN_TERMS`` (:668),
+    ``_FUZZY_ALPHABET`` (:694) and ``_ALPHABET_BY_LANGUAGE`` (:715) are module-level and
     frozen: patching the concept table without them changes nothing the resolver reads, and
     a mutant that changes nothing is a mutant that lies.
 
@@ -1776,7 +1776,7 @@ def test_both_annotations_carry_the_difference_routing(
 
 def test_the_difference_concept_shares_no_phrase_with_another_concept() -> None:
     # The parts index is where an alias reaches sentences nobody wrote: every word of a
-    # multi-word spelling is indexed beside the phrase (``lexicon._build_part_index``, :636).
+    # multi-word spelling is indexed beside the phrase (``lexicon._build_part_index``, :644).
     # So a *phrase* of this concept must belong to this concept alone, and the words it shares
     # have to be the generic window nouns the other table-shaped concepts already live on — the
     # set is named, not counted, so the next shared word is a decision and not a surprise.
@@ -2462,7 +2462,7 @@ COST_MODE_SENTENCES = [
 # answer silently. Adding the ``overallocated`` spellings to the ``resource_availability`` concept
 # released the sentence but kept the silent winner -- both availability reads scored 29 -- until
 # ``TOOL_SUBJECTS`` named ``resource_availability`` as ``resource.check_availability``'s own subject
-# (lexicon.py:359-370), the read whose output is the only one that carries the ``overallocated``
+# (lexicon.py:367-378), the read whose output is the only one that carries the ``overallocated``
 # field. It now leads alone at 35 and asks for its own two dates. Deleting that row is the mutant
 # this leg asserts against: measured, the sentence goes back to ``resolved resource.capacity``.
 COST_NEIGHBOURS = [
@@ -3117,30 +3117,27 @@ RISK_UPDATE_SENTENCES: dict[str, str] = {
 }
 
 # (code, sentence, status, code-or-command, the options it is offered, in that language or not).
-# Only English puts ``/risk.update`` on the table. It did so as a tie against its own read until
-# 2026-12-30: the named-field claim (cycle 4) lands the sentence's own «4» on the ``impact`` it
-# names, which leaves the write short of the ``expected_revision`` nobody stated, so English now
-# asks the write's own question instead of offering both commands.
+# Since the close-cue mount (cycle 6, 2026-12-30) every update phrase but Arabic reaches the write's
+# own ``MISSING_PARAMETERS`` question: the six that state the verb alone lead ``risk.update`` past the
+# reads, French and Hindi tie it with ``risk.identify`` and the supplied-slot rule points the question
+# at the write, and English got there first -- the named-field claim (cycle 4) lands its «4» on the
+# ``impact`` it names, leaving ``expected_revision`` the one gap the sentence never filled. Options
+# stay empty throughout: the write asks for the slot nobody stated instead of offering commands.
 RISK_UPDATE_OUTCOMES: list[tuple[str, str, str, str, tuple[str, ...]]] = [
     ("en", "update risk RK-CRANE impact to 4", "clarification", "MISSING_PARAMETERS", ()),
-    ("fa", RISK_UPDATE_SENTENCES["fa"], "clarification", "AMBIGUOUS",
-     ("/risk.identify", "/risk.register_read")),
-    ("tr", RISK_UPDATE_SENTENCES["tr"], "clarification", "AMBIGUOUS",
-     ("/risk.identify", "/risk.register_read")),
-    ("de", RISK_UPDATE_SENTENCES["de"], "clarification", "AMBIGUOUS",
-     ("/risk.identify", "/risk.register_read")),
-    ("es", RISK_UPDATE_SENTENCES["es"], "clarification", "AMBIGUOUS",
-     ("/risk.identify", "/risk.register_read")),
-    ("ru", RISK_UPDATE_SENTENCES["ru"], "clarification", "AMBIGUOUS",
-     ("/risk.identify", "/risk.register_read")),
-    ("zh", RISK_UPDATE_SENTENCES["zh"], "clarification", "AMBIGUOUS",
-     ("/risk.identify", "/risk.register_read")),
-    ("fr", RISK_UPDATE_SENTENCES["fr"], "resolved", "risk.identify", ()),
-    ("hi", RISK_UPDATE_SENTENCES["hi"], "resolved", "risk.identify", ()),
+    ("fa", RISK_UPDATE_SENTENCES["fa"], "clarification", "MISSING_PARAMETERS", ()),
+    ("tr", RISK_UPDATE_SENTENCES["tr"], "clarification", "MISSING_PARAMETERS", ()),
+    ("de", RISK_UPDATE_SENTENCES["de"], "clarification", "MISSING_PARAMETERS", ()),
+    ("es", RISK_UPDATE_SENTENCES["es"], "clarification", "MISSING_PARAMETERS", ()),
+    ("ru", RISK_UPDATE_SENTENCES["ru"], "clarification", "MISSING_PARAMETERS", ()),
+    ("zh", RISK_UPDATE_SENTENCES["zh"], "clarification", "MISSING_PARAMETERS", ()),
+    ("fr", RISK_UPDATE_SENTENCES["fr"], "clarification", "MISSING_PARAMETERS", ()),
+    ("hi", RISK_UPDATE_SENTENCES["hi"], "clarification", "MISSING_PARAMETERS", ()),
     # The Arabic phrase is not read as Arabic: the request comes back tagged ``fa`` and nothing in it
-    # matches any registered command. Identical over the 22-id registry, so the writes did not cause
-    # it, and it is filed here rather than in the gap list because a routing claim about ``ar`` that
-    # never reaches an ``ar`` profile is worth one assertion.
+    # matched any registered command before this cycle, and it still does not -- Arabic is the one
+    # language the release left out. Mounting «أغلق» on the update row was measured (cycle 6) to turn
+    # this honest NO_MATCH into a four-way ambiguity among the writes that never settles on
+    # ``risk.update``, so the cue stays off the table and ``ar`` keeps a single routing assertion.
     ("ar", RISK_UPDATE_SENTENCES["ar"], "clarification", "NO_MATCH", ()),
 ]
 
@@ -3223,15 +3220,15 @@ def test_the_writes_carry_their_verbs_from_the_registry_action(
     risk_tools: dict,
 ) -> None:
     # Measured, and it is the reason no vocabulary row was added for this slice: ``tool_signature``
-    # appends ``_VERB_OF_REGISTRY_ACTION[action]`` to every signature (lexicon.py:991), and the risk
+    # appends ``_VERB_OF_REGISTRY_ACTION[action]`` to every signature (lexicon.py:999), and the risk
     # tools' own registry actions are ``create``, ``update`` and ``delete``. The ``risk`` concept
-    # arrives twice over as well -- through ``SEGMENT_CONCEPTS`` on the id segment (:986) and through
+    # arrives twice over as well -- through ``SEGMENT_CONCEPTS`` on the id segment (:994) and through
     # the subject bonus, which ``_subject_concepts`` derives from the tool NAME (resolver.py:259-265),
     # not from ``TOOL_HINTS`` or ``TOOL_SUBJECTS`` at all.
     #
     # The delete member is the one worth reading this rule against. ``update`` shares its verb with a
     # dozen other tools, so a missing row would hide; ``delete`` enters the engine through
-    # ``_VERB_OF_REGISTRY_ACTION`` alone (:991), which is the same door ``approve`` and ``reject``
+    # ``_VERB_OF_REGISTRY_ACTION`` alone (:999), which is the same door ``approve`` and ``reject``
     # will use for the decision family. If that mapping stops carrying ``delete``, this leg goes red
     # before any sentence table needs a new expectation.
     from construction_pm.intelligence.language import tool_signature
@@ -3480,7 +3477,7 @@ def test_a_tie_the_slots_cannot_settle_is_never_answered_with_a_mutation(
     RISK_UPDATE_OUTCOMES,
     ids=lambda value: str(value)[:34],
 )
-def test_the_update_write_is_offered_only_where_the_sentence_names_a_field(
+def test_the_update_family_reaches_the_write_own_question(
     code: str, sentence: str, status: str, winner: str, options: tuple[str, ...],
     live_tools: dict, risk_tools: dict,
 ) -> None:
@@ -3494,11 +3491,14 @@ def test_the_update_write_is_offered_only_where_the_sentence_names_a_field(
     assert tuple(resolution.options or ()) == options, (code, resolution.options)
 
 
-def test_the_word_close_belongs_to_the_family_no_yet(live_tools: dict, risk_tools: dict) -> None:
-    # Nine of the ten update phrases say "close", and ``close`` is not an ``update`` cue anywhere in
-    # the lexicon, so ``risk.update`` is not offered for it in any language. English, French and Hindi
-    # resolve to the analyze read; the other six ask between the two reads. Recorded as the family's
-    # own gap, with the count stated so a later vocabulary change has to move it.
+def test_the_word_close_now_opens_the_update_write(live_tools: dict, risk_tools: dict) -> None:
+    # The gap this file used to pin. Nine of the ten update phrases said "close" and no lexicon row
+    # mapped *close* to ``update``, so the write was unreachable; cycle 6 (2026-12-30) mounted the
+    # typed cue on the update row for nine languages and each now reaches ``risk.update``'s own
+    # ``MISSING_PARAMETERS`` question. The write asks for ``expected_revision`` and offers no options,
+    # so ``/risk.update`` is still absent from ``options`` even as the sentence lands on it. The count
+    # is stated so a later vocabulary move has to answer for it, and Arabic is the one language left
+    # out -- mounting «أغلق» turns its NO_MATCH into an unsettled write ambiguity (see the table).
     registry = {**live_tools, **risk_tools}
     answered = {}
     for code, sentence in RISK_UPDATE_SENTENCES.items():
@@ -3510,14 +3510,77 @@ def test_the_word_close_belongs_to_the_family_no_yet(live_tools: dict, risk_tool
         )
         assert "/risk.update" not in (resolution.options or ()), (code, resolution.options)
     assert answered == {
-        "fa": "AMBIGUOUS", "ar": "NO_MATCH", "tr": "AMBIGUOUS", "fr": "risk.identify",
-        "de": "AMBIGUOUS", "es": "AMBIGUOUS", "ru": "AMBIGUOUS", "zh": "AMBIGUOUS",
-        "hi": "risk.identify",
+        "fa": "MISSING_PARAMETERS", "ar": "NO_MATCH", "tr": "MISSING_PARAMETERS",
+        "fr": "MISSING_PARAMETERS", "de": "MISSING_PARAMETERS", "es": "MISSING_PARAMETERS",
+        "ru": "MISSING_PARAMETERS", "zh": "MISSING_PARAMETERS", "hi": "MISSING_PARAMETERS",
     }, answered
+    # English is the flip the release turns on the family's own fieldless wording: the plain phrase,
+    # which used to resolve to ``risk.identify``, now reaches the write's question too.
     plain = resolve_request(
         "close risk RK-CRANE", tools=registry, language="en", today="2026-12-22"
     )
-    assert plain.command is not None and plain.command.command_name == "risk.identify", plain.reply
+    assert plain.command is None and plain.code == "MISSING_PARAMETERS", plain.reply
+    assert tuple(plain.missing or ()) == ("expected_revision",), plain.missing
+    assert tuple(plain.options or ()) == (), plain.options
+
+
+def test_the_written_cue_is_what_moves_the_persian_leg(
+    live_tools: dict, risk_tools: dict, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The released legs are cue-dependent, not a wording accident. Strip the single fa imperative from
+    # ``ACTION_TERMS["update"]`` and «ریسک ... را ببند» falls back to the read tie it pinned before
+    # cycle 6. The verb vocabulary is rebuilt by hand because ``_rebuild_lexicon_caches`` refreshes the
+    # concept tables only -- ``_ACTION_VOCABULARY`` and its two derived views are built from
+    # ``ACTION_TERMS`` at import (lexicon.py:679-696) and no cache clear touches them.
+    from construction_pm.intelligence.language import lexicon
+    from construction_pm.intelligence.language import resolver
+
+    registry = {**live_tools, **risk_tools}
+    sentence = RISK_UPDATE_SENTENCES["fa"]
+    reached = resolve_request(sentence, tools=registry, language="fa", today="2026-12-22")
+    assert reached.code == "MISSING_PARAMETERS", (reached.code, reached.reply)
+
+    fa_without_close = tuple(t for t in lexicon.ACTION_TERMS["update"]["fa"] if t != "ببند")
+    patched = {
+        **lexicon.ACTION_TERMS,
+        "update": {**lexicon.ACTION_TERMS["update"], "fa": fa_without_close},
+    }
+    monkeypatch.setattr(lexicon, "ACTION_TERMS", patched, raising=False)
+    monkeypatch.setattr(
+        lexicon,
+        "_ACTION_VOCABULARY",
+        {
+            action: {
+                language: frozenset(t for t in lexicon._folded_terms(terms) if " " not in t)
+                for language, terms in by_language.items()
+            }
+            for action, by_language in patched.items()
+        },
+        raising=False,
+    )
+    monkeypatch.setattr(
+        lexicon,
+        "_ALL_ACTION_TERMS",
+        frozenset(
+            t
+            for by_language in lexicon._ACTION_VOCABULARY.values()
+            for terms in by_language.values()
+            for t in terms
+        ),
+        raising=False,
+    )
+    monkeypatch.setattr(
+        lexicon,
+        "_FUZZY_ALPHABET",
+        tuple(sorted({*lexicon._TERM_ENTRIES, *lexicon._TERM_PARTS, *lexicon._ALL_ACTION_TERMS})),
+        raising=False,
+    )
+    monkeypatch.setattr(resolver, "_SUBJECT_CACHE", {}, raising=False)
+    _rebuild_lexicon_caches(monkeypatch)
+
+    regressed = resolve_request(sentence, tools=registry, language="fa", today="2026-12-22")
+    assert regressed.code == "AMBIGUOUS", (regressed.code, regressed.reply)
+    assert tuple(regressed.options) == ("/risk.identify", "/risk.register_read"), regressed.options
 
 
 def test_a_caller_that_refuses_mutations_is_never_offered_the_write(
@@ -3650,7 +3713,7 @@ def test_the_job_reads_are_offered_long_before_they_are_speakable(live_tools: di
     # grade. Measured on 2026-12-27 against the live
     # registry: neither id has a ``TOOL_HINTS`` row or a ``TOOL_SUBJECTS`` row, so the only door a
     # sentence can use is the fallback -- ``tool_signature`` scanning the description and the id
-    # segment (lexicon.py:961, :964). That is why the status read reaches a project sentence at all,
+    # segment (lexicon.py:969, :972). That is why the status read reaches a project sentence at all,
     # carrying ``project`` out of prose written for the audit and ``critical_path`` out of the
     # ``schedule`` segment, with nothing verb-like beyond the generic ``read`` and ``analyze``.
     #

@@ -96,19 +96,27 @@ ACTION_TERMS: Final[Mapping[str, Mapping[str, tuple[str, ...]]]] = {
     "update": {
         # A delay is the single most common schedule edit, and in every one of these
         # languages it is stated with the same word used as a verb ("delay A-100").
-        "fa": ("ویرایش", "تغییر", "به‌روزرسانی", "بروزرسانی", "اصلاح", "تنظیم", "جابجا", "تأخیر", "تعویق"),
+        # "close" is the risk lifecycle edit verb. Mission 83419 U1 cycle 6 measured the family's
+        # ten update phrases: nine reach ``risk.update``'s own MISSING_PARAMETERS question once the
+        # cue is present -- the six that state the verb alone lead past the reads, French and Hindi
+        # tie it with ``risk.identify`` and the supplied-slot rule points the question at the write,
+        # and English was already there. Arabic «أغلق» stays absent on purpose: mounting it turns the
+        # clean NO_MATCH into a four-way ambiguity among the writes that never settles on risk.update,
+        # so it remains the one documented miss. Deleting a single cue is the mutant the released
+        # RISK_UPDATE_OUTCOMES legs assert against.
+        "fa": ("ویرایش", "تغییر", "به‌روزرسانی", "بروزرسانی", "اصلاح", "تنظیم", "جابجا", "تأخیر", "تعویق", "ببند"),
         "en": (
             "update", "change", "modify", "edit", "set", "adjust", "shift", "reschedule",
-            "delay", "postpone",
+            "delay", "postpone", "close",
         ),
         "ar": ("حدّث", "تحديث", "عدّل", "تعديل", "غيّر", "ضبط", "تأجيل", "أخر", "تأخير"),
-        "tr": ("güncelle", "değiştir", "düzenle", "ayarla", "ertele", "kaydır"),
-        "fr": ("modifier", "mettre", "actualiser", "changer", "régler", "retarder", "décaler"),
-        "de": ("ändern", "aktualisieren", "bearbeiten", "einstellen", "verschieben", "verzögern"),
-        "es": ("actualizar", "modificar", "cambiar", "ajustar", "editar", "retrasar", "aplazar"),
-        "ru": ("обновить", "обнови", "изменить", "измени", "поправить", "настроить", "отложить", "задать", "задай"),
-        "zh": ("更新", "修改", "更改", "调整", "延期", "推迟", "设置", "设定"),
-        "hi": ("अद्यतन", "बदलें", "संशोधित", "अपडेट", "टालें", "स्थगित", "देरी", "देर"),
+        "tr": ("güncelle", "değiştir", "düzenle", "ayarla", "ertele", "kaydır", "kapat"),
+        "fr": ("modifier", "mettre", "actualiser", "changer", "régler", "retarder", "décaler", "clôture"),
+        "de": ("ändern", "aktualisieren", "bearbeiten", "einstellen", "verschieben", "verzögern", "schließen"),
+        "es": ("actualizar", "modificar", "cambiar", "ajustar", "editar", "retrasar", "aplazar", "cierra"),
+        "ru": ("обновить", "обнови", "изменить", "измени", "поправить", "настроить", "отложить", "задать", "задай", "закрой"),
+        "zh": ("更新", "修改", "更改", "调整", "延期", "推迟", "设置", "设定", "关闭"),
+        "hi": ("अद्यतन", "बदलें", "संशोधित", "अपडेट", "टालें", "स्थगित", "देरी", "देर", "बंद"),
     },
     "delete": {
         "fa": ("حذف", "پاک", "بردار", "لغو", "بردن"),

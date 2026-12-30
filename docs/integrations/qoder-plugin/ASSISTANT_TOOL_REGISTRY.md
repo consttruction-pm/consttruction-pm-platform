@@ -1130,7 +1130,7 @@ deliberately wider than the family: it carries
 `test_the_cpi_question_keeps_the_read_that_computes_the_index`, because that question moved onto this read's
 concept when the id was mounted and stayed with `evm.summary` only after the subject row was added. Twenty-three
 words in ten languages come from one concept entry (`concepts.py:576-593`) and two annotation rows
-(`lexicon.py:234` and `:350`), and the first five mutants below are what separates the three. The twenty-three
+(`lexicon.py:242` and `:358`), and the first five mutants below are what separates the three. The twenty-three
 are the distinct folded forms the index publishes: the entry's Persian row now shares «هزینه» with the money
 concept (and, through the folded multi-word alias «شاخص عملکرد هزینه», with `cpi`), and the Spanish and Arabic
 rows carry the singular heads users actually write, so the vocabulary test names the two shared spellings
@@ -1138,12 +1138,12 @@ instead of claiming a clean set.
 
 | Mutant | Result | What it proves |
 |---|---|---|
-| `TOOL_HINTS` row for `cost.read` dropped (`lexicon.py:234`) | **1** of the 83 ids red — only `test_the_expense_read_is_annotated_on_its_own_subject_words` | the hint row is not what routes this family on its own: the concept and the subject row carry it, and this test is what stops the annotation decaying unnoticed |
-| `TOOL_SUBJECTS` row dropped (`lexicon.py:350`) | **23** red, including eight of the ten primary sentences | the subject row is the difference between 26 and 20 points on a sentence whose only noun is "project"; without it the read ties with four other reads and the engine asks |
+| `TOOL_HINTS` row for `cost.read` dropped (`lexicon.py:242`) | **1** of the 83 ids red — only `test_the_expense_read_is_annotated_on_its_own_subject_words` | the hint row is not what routes this family on its own: the concept and the subject row carry it, and this test is what stops the annotation decaying unnoticed |
+| `TOOL_SUBJECTS` row dropped (`lexicon.py:358`) | **23** red, including eight of the ten primary sentences | the subject row is the difference between 26 and 20 points on a sentence whose only noun is "project"; without it the read ties with four other reads and the engine asks |
 | `expense` concept id renamed in `concepts.py` (all five derived caches rebuilt at import) | **23** red — 22 of the subject mutant's ids plus the concept's own vocabulary test, and the annotation test survives here where it was red above | the concept is what carries the ten-language grid; the row-declaration test survives a concept rename because it asserts the annotation exists, and `test_the_expense_concept_claims_twenty_three_words_and_one_named_share` is the id that dies instead |
 | hint dropped **and** subject dropped | **23**, the identical id set to the subject alone (compared name by name, not by count) | the two annotations do overlap here, so a mutant that removes both proves nothing extra — recorded because a count alone would read as if it did |
-| `evm.summary` subject row dropped (`lexicon.py:358`) | **2** red: `test_the_cpi_question_keeps_the_read_that_computes_the_index` and `test_all_three_annotations_carry_the_expense_routing` | mounting this read gave the shared `cost` concept a subject owner for the first time, which would have stolen the CPI question from the read that computes it; the row is a repair, and it is tested as one |
-| `resource.check_availability` subject row dropped (`lexicon.py:370`) | **1** red: the `which resources are overallocated?` leg of `test_the_expense_read_leaves_other_questions_with_their_own_tools` | measured on 2026-12-30 (mission 83419 U1 cycle 5): without the row the two availability reads tie at 29 and runnable-unique silently runs the capacity profile, which is the defect this row closes — the read that computes the `overallocated` field has to own the answer |
+| `evm.summary` subject row dropped (`lexicon.py:366`) | **2** red: `test_the_cpi_question_keeps_the_read_that_computes_the_index` and `test_all_three_annotations_carry_the_expense_routing` | mounting this read gave the shared `cost` concept a subject owner for the first time, which would have stolen the CPI question from the read that computes it; the row is a repair, and it is tested as one |
+| `resource.check_availability` subject row dropped (`lexicon.py:378`) | **1** red: the `which resources are overallocated?` leg of `test_the_expense_read_leaves_other_questions_with_their_own_tools` | measured on 2026-12-30 (mission 83419 U1 cycle 5): without the row the two availability reads tie at 29 and runnable-unique silently runs the capacity profile, which is the defect this row closes — the read that computes the `overallocated` field has to own the answer |
 | write-field refusal removed (`ai_action_cost_tools.py:193-195`) | **5** of the 28 unit ids red, all five `test_a_write_shaped_request_is_refused_by_name` parametrised fields | the refusal is the product, not the docstring: a dropped raise turns `post_cost` into a quiet read |
 | whole-project filter guard removed (`:308-309`) | **1** of 28 (`test_mode_and_limit_are_validated_rather_than_defaulted_silently`) | `summary` and `accounts` refuse the filters their service does not take, so the tool cannot advertise a narrowing the store lacks |
 | connector `cost` bag removed (`mcp_server_cli.py:433`) | **2** of 47 red across the wiring, registry and plugin-package suites: `test_the_assistant_bag_and_the_tools_read_the_same_cost_object[connector-…]` and `test_the_connector_shares_its_risk_cost_api_with_the_assistant` | the connector figure is read from the built registry, and the family's one-object claim is read from the same boot rather than from prose |
@@ -1172,7 +1172,7 @@ approval-gated command from being proposed off an ambiguous verb. All four behav
 `test_mounting_the_writes_leaves_every_expense_read_on_the_read` and
 `test_a_mixed_cue_sentence_resolves_to_the_read_and_never_proposes_the_write`.
 
-The three hint rows the mount added (`lexicon.py:247-249`) are declarative rather than load-bearing: the
+The three hint rows the mount added (`lexicon.py:255-257`) are declarative rather than load-bearing: the
 verb is the registry action and the noun is spelled by the id's own segments, so
 `test_the_expense_write_hint_rows_are_declarative_not_load_bearing` drops all three, rebuilds every derived
 cache, and asserts the 30-cell grid comes back identical — the deliberate inverse of the `cost.read`
@@ -1824,26 +1824,36 @@ immediate write were rewritten to the propose/decide/redeem flow instead of the 
     What stays open is the rest of the family's own cause. Turkish, French and Hindi say *add a risk*
     with no id, so there is no supplied slot to count and the runnability rule (`resolver.py:915-925`)
     hands their tie back to `risk.identify`; the lever there is the `risk`-as-`analyze` cue in
-    `ACTION_TERMS`, not a slot count. The update half moved on 2026-12-30. Nine of
-    the ten update sentences say *close*, and no vocabulary in this engine maps *close* to `update`, so
-    that half of the gap stands. The tenth — the English sentence that names a field ("update risk
-    RK-CRANE impact to 4") — no longer ties at 27, and it turned out the tie was the symptom: measured
-    before the fix, the sentence's «4» landed on `expected_revision` (a slot with no concept of its own,
+    `ACTION_TERMS`, not a slot count. The update half moved on 2026-12-30, in two steps. English went
+    first: the one update sentence that names a field ("update risk RK-CRANE impact to 4") no longer ties
+    at 27, and it turned out the tie was the symptom: measured before the fix, the sentence's «4» landed on `expected_revision` (a slot with no concept of its own,
     walking before `impact` in schema order) while `impact` stayed unset, so the write looked runnable
     with a revision nobody stated. The named-field pass in `_payload_for` (`resolver.py:687-744`) gives a
     number written after a named numeric field to that field first; the write now keeps exactly the one
     gap the sentence never filled and English reaches `/risk.update`'s own `MISSING_PARAMETERS` question.
+    The *close* half — nine of the ten update sentences say *close*, and until cycle 6 no row in
+    `ACTION_TERMS` mapped *close* to `update` — closed on 2026-12-30: mounting the typed close cue on the
+    `update` row (en `close`, fa `ببند`, tr `kapat`, fr `clôture`, de `schließen`, es `cierra`, ru `закрой`,
+    zh `关闭`, hi `बंद`) sends nine of the ten update sentences to `/risk.update`'s own `MISSING_PARAMETERS`
+    question too. The six that state the verb alone lead past the reads; French and Hindi tie it with
+    `risk.identify` and the supplied-slot rule points the question at the write. Arabic is left out on
+    purpose: mounting `أغلق` turns the clean `NO_MATCH` into a four-way ambiguity among the writes that
+    never settles on `risk.update`, so it stays the one documented miss. The mount is load-bearing —
+    deleting a single cue is the mutant `test_the_written_cue_is_what_moves_the_persian_leg` runs, and it
+    drops Persian back to the read tie it pinned before this cycle. Only the create tie in Turkish, French
+    and Hindi still stands open in this gap, and its lever is the `risk`-as-`analyze` cue, not a close word.
     Fully-filled ties are untouched and still refuse mutation: "…impact to 4 revision 2" lands 4 and 2
     where the sentence put them — no transposition — and still answers `AMBIGUOUS`. Pinned by
-    `test_a_create_sentence_that_names_no_id_still_answers_the_analyze_read`, `test_the_word_close_belongs_to_the_family_no_yet`,
+    `test_a_create_sentence_that_names_no_id_still_answers_the_analyze_read`,
+    `test_the_word_close_now_opens_the_update_write`, `test_the_written_cue_is_what_moves_the_persian_leg`,
     `test_the_english_field_sentence_reaches_the_writes_own_question` and
     `test_a_tie_the_slots_cannot_settle_is_never_answered_with_a_mutation`, which now also asserts the
     extraction directly through `_payload_for`. One measured limit, recorded in the pass's own comment:
     when two named fields could claim the same number, schema order decides, not proximity.
 14. **A `TOOL_HINTS` row for the two writes was mounted, measured and removed.** The verbs are already
     in the signature: `tool_signature` appends `_VERB_OF_REGISTRY_ACTION.get(action, "read")` for every
-    tool (`lexicon.py:953`), the registry actions are `create` and `update`, the `risk` concept arrives
-    through the `SEGMENT_CONCEPTS` fallback (`:936`), and the +6 subject bonus is derived from the tool's
+    tool (`lexicon.py:999`), the registry actions are `create` and `update`, the `risk` concept arrives
+    through the `SEGMENT_CONCEPTS` fallback (`:994`), and the +6 subject bonus is derived from the tool's
     own name in `_subject_concepts` (`resolver.py:259-265`) rather than from either annotation table.
     Measured: adding
     both rows changed no status, code, command or payload across the twenty family sentences, so
@@ -1892,7 +1902,7 @@ immediate write were rewritten to the propose/decide/redeem flow instead of the 
     whose output carries the `overallocated` field (`ai_action_read_tools.py:1400`). Two annotations
     close it. The two English spellings joined the `resource_availability` concept
     (`concepts.py:519-537`), and `TOOL_SUBJECTS` named `resource_availability` as
-    `resource.check_availability`'s own subject (`lexicon.py:359-370`). Measured between those two
+    `resource.check_availability`'s own subject (`lexicon.py:367-378`). Measured between those two
     states, and it is why both are needed: with the spellings alone the two availability reads tie at 29
     — `resource.capacity` reaches the concept through its own `TOOL_HINTS` row — and
     the runnable-unique rule (`resolver.py:915-925`) runs the gap-free capacity profile silently, a
