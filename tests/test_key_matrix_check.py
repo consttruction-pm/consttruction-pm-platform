@@ -1712,11 +1712,31 @@ def test_the_markdown_path_claims_table_matches_the_committed_prose() -> None:
     # What merging 4e74a0cc4 exposed: a landing that rewrites a file moves every coordinate the prose below it names,
     # and it moves them quietly, because the displaced line still holds code. Each superseded form stays refused here,
     # and each repaired one reads back with the sentence the register quotes at it.
-    for gone in ("lf-needle-audit.py:345", "docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md:3368",
+    for gone in ("docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md:3368",
                  "docs/qa/tools/v26-help-parity-audit/README.md:196",
                  "docs/qa/tools/v26-help-parity-audit/README.md:204-208",
                  "tests/test_key_matrix_check.py:469-472"):
         assert not [r for r in rows if r[3].endswith(gone)], "the drifted cite %s is published again" % gone
+    # `lf-needle-audit.py:345` is the one superseded form a row has to keep printing: D-750's whole subject is that a
+    # moved coordinate stays openable, and that sentence cannot be written without naming where the cite used to point.
+    # So the ban becomes a carrier list plus a pairing rule, which is stricter than the silence it replaces. The stale
+    # form lives in exactly three files - the register row that narrates the drift, the table derived from that row,
+    # and this pin - and every register line that prints it must print the repaired `:358` within the same paragraph,
+    # so a row can never cite the wrong window again without also publishing the right one beside it.
+    stale = [r for r in rows if r[3].endswith("lf-needle-audit.py:345")]
+    assert {r[0] for r in stale} == {"docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md"}, \
+        "a document beside the register publishes the superseded fence cite: %s" % [[r[0], r[1]] for r in stale]
+    carriers = subprocess.run(["git", "grep", "-l", "-F", "lf-needle-audit.py:345"], capture_output=True,
+                              text=True, encoding="utf-8", errors="replace", cwd=str(REPO), timeout=600)
+    assert sorted(carriers.stdout.split()) == [
+        "docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md",
+        "docs/qa/tools/v26-help-parity-audit/markdown-path-claims.tsv",
+        "tests/test_key_matrix_check.py",
+    ], carriers.stdout
+    for r in stale:
+        assert [x for x in rows if x[0] == r[0] and abs(int(x[1]) - int(r[1])) <= 8
+                and x[3].endswith("lf-needle-audit.py:358")], \
+            "register line %s names the drifted fence cite without the repaired one beside it" % r[1]
     needle = cell[("docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md", "lf-needle-audit.py:358")]
     assert needle[4] == "basename-unique", needle
     assert "endswith" in needle[8], "the fence's .py filter is no longer the line D-742 names, so that row needs re-measuring"

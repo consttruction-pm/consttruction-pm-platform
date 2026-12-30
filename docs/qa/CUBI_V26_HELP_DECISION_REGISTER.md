@@ -5506,7 +5506,12 @@ from the file rather than trusting the table's 90-character window column, and p
 including a `git grep` that allows `global-change-contract.ts:307-318` to survive in exactly seven files, and only as
 history (the fix-log entry that first mis-read the window, the landed CI summary, this row, the README's blank-start
 range example, the guard that plants it, the table derived from those documents, and the test itself), so no shipped
-source, published ledger or generator prints it any more) and
+source, published ledger or generator prints it any more; and the superseded
+`docs/qa/tools/v26-help-parity-audit/lf-needle-audit.py:345`, which this row's own seam cannot avoid naming, is bounded
+rather than banned - it may live in exactly three carriers (this register, the prose table derived from it, and the pin
+that reads that table), in no document beside the register, and every line that prints it must also print the repaired
+`docs/qa/tools/v26-help-parity-audit/lf-needle-audit.py:358` within eight lines, so a row that names the wrong window is
+forced to publish the right one beside it) and
 `test_the_claims_guard_refuses_a_quotation_the_coordinate_no_longer_holds` (five planted refusals - a dead document, a
 dead path, a coordinate no longer printed, a sentence four lines out of its window, a sentence nowhere in the file -
 plus one control that must stay silent, all in a register written outside the checkout). The control pass went from

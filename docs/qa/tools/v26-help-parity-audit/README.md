@@ -625,6 +625,15 @@ artifact.
   reads as commit-then-re-verify instead of the register needing a re-emit. It is a diagnostic, not a leg - a CI
   checkout is clean by construction, so nothing there can print it - and what stands behind it is the pair of runs
   recorded in D-750: the note with the drift on the uncommitted tree, neither of them on the committed one.
+* COV-06i: a superseded coordinate a row must keep naming is bounded, not silenced. COV-05's blanket ban on stale
+  cites held until D-750 tried to book the very drift it describes: the seam sentence cannot say "the filter used to be
+  at line 345, it is at 358 now" without printing the wrong one, so the leg failed on its own register. Banning the
+  string would have meant deleting the finding, which is the failure mode this whole line exists to refuse. The pin is
+  now a carrier list plus a pairing rule: the stale form may exist in the register, in the table derived from it, and in
+  the pin itself - nowhere else - and every register line that prints it must print the repaired coordinate within eight
+  lines, so naming the old window forces the new one onto the same page. Falsified by planting a fourth carrier in the
+  derived table (refused: "a document beside the register publishes the superseded fence cite"), and by a register line
+  printing the old form alone (refused: "names the drifted fence cite without the repaired one beside it").
 * Measured on this branch, at clean `31044a5c10` plus this unit's edits: `--claims --check` 24 cites across 10
   documents, all `held`, zero refusals; the two positional tables re-emitted unchanged in shape at 396 ledger cites
   and 798 prose cites; the 27-plant `KEY_PATH_CONTROL=1` pass green (17 refusals fired, 10 controls not accused), of
