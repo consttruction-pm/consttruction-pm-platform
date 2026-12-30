@@ -1570,8 +1570,8 @@ def test_the_path_claims_table_matches_the_committed_register() -> None:
 
 
 def test_the_path_guard_refuses_a_file_the_reader_cannot_open() -> None:
-    """``KEY_PATH_CONTROL=1`` plants four refusals and four controls in a ledger copy, plus five refusals and four
-    controls in a markdown copy, all written outside the checkout.
+    """``KEY_PATH_CONTROL=1`` plants four refusals and four controls in a ledger copy, five refusals and four
+    controls in a markdown copy, and seven refusals and three controls in a claims register written outside the checkout.
 
     Each plant is judged by the findings attributed to its own row id (ledgers) or its own ``doc:line cite`` (prose), so
     the published sources can neither mask a plant nor condemn one. The negative plants - a full tracked path, the same
@@ -1580,6 +1580,11 @@ def test_the_path_guard_refuses_a_file_the_reader_cannot_open() -> None:
     real tree before the child runs, which is what makes their silence mean the rule works rather than that the target
     line happens to be blank today. The prose set is where COV-05's unit rules get their proof: a ledger plant cannot
     show that a bullet boundary ends a corpus's authority, or that a table cell cannot borrow its neighbour's.
+
+    COV-06 adds the claims set, and its three controls are chosen from things this repository publishes on purpose.
+    ``claim-range-blank-inside`` is the tools README's own worked example of a window that crosses a blank line, so an
+    over-accusing classifier trips on a cite that is correct; ``claim-window-after-blank`` is the repaired
+    ``assignmentDocument`` window quoted above the function it names; ``claim-held`` is the coordinate D-742 quotes.
     """
 
     _require_node()
@@ -1599,13 +1604,33 @@ def test_the_path_guard_refuses_a_file_the_reader_cannot_open() -> None:
               "md-past-end": "LINE_OUT_OF_RANGE", "md-blank-line": "LINE_BLANK",
               "md-cell-alone": "PATH_AMBIGUOUS", "md-bullet-split": "PATH_AMBIGUOUS",
               "md-full-path": "no-refusal", "md-corpus-token": "no-refusal",
-              "md-heading-vouches": "no-refusal"}
+              "md-heading-vouches": "no-refusal",
+              "claim-dead-doc": "DOC_NOT_TRACKED", "claim-not-printed": "CITE_NOT_IN_DOC",
+              "claim-no-line": "CITE_NOT_IN_DOC", "claim-ambiguous": "PATH_AMBIGUOUS",
+              "claim-blank": "LINE_BLANK", "claim-moved": "LITERAL_MOVED", "claim-absent": "LITERAL_ABSENT",
+              "claim-held": "no-refusal", "claim-range-blank-inside": "no-refusal",
+              "claim-window-after-blank": "no-refusal"}
     for tag, want in wanted.items():
         verdict = re.search(r"^CONTROL %s want=(\S+) caught=(\w+)" % re.escape(tag), out, re.M)
         assert verdict, "no verdict line for the %s plant" % tag
         assert verdict.group(1) == want, "plant %s now expects %s, not %s" % (tag, verdict.group(1), want)
         assert verdict.group(2) == "true", "the %s plant escaped the guard: %s" % (tag, verdict.group(0))
-    assert "all 17 plants behaved as the guard claims" in out, out[-700:]
+    assert "all 27 plants behaved as the guard claims" in out, out[-700:]
+    # COV-06g: an unknown flag used to be ignored, which silently redirected a check at the default paths.
+    stray = subprocess.run(["node", str(PATHCLAIMS_REL), "--check", "--claims-out=x.tsv"],
+                           capture_output=True, text=True, encoding="utf-8", errors="replace",
+                           cwd=str(REPO), timeout=600)
+    stray_out = stray.stdout + stray.stderr
+    assert stray.returncode == 2, stray_out[-700:]
+    assert "PATHCHECK ARGS refuses unknown flag" in stray_out, stray_out[-700:]
+    # And two scope flags, which used to be legal and quietly measured only the last one.
+    two = subprocess.run(["node", str(PATHCLAIMS_REL), "--check", "--md", "--claims"],
+                         capture_output=True, text=True, encoding="utf-8", errors="replace",
+                         cwd=str(REPO), timeout=600)
+    two_out = two.stdout + two.stderr
+    assert two.returncode == 2, two_out[-700:]
+    assert "PATHCHECK ARGS refuses 2 scope flags" in two_out, two_out[-700:]
+
 
 
 def test_the_markdown_path_claims_table_matches_the_committed_prose() -> None:
@@ -1697,3 +1722,182 @@ def test_the_markdown_path_claims_table_matches_the_committed_prose() -> None:
     assert "endswith" in needle[8], "the fence's .py filter is no longer the line D-742 names, so that row needs re-measuring"
     idem = cell[("docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md", "docs/qa/tools/v26-help-parity-audit/README.md:208-213")]
     assert "idempotent" in idem[8], idem
+
+
+QUOTEDAUTH_REL = pathlib.Path("docs") / "qa" / "tools" / "v26-help-parity-audit" / "quoted-claims.tsv"
+QUOTEDLIVE_REL = pathlib.Path("docs") / "qa" / "tools" / "v26-help-parity-audit" / "quoted-claims-live.tsv"
+CLAIM_REFUSALS = ("DOC_NOT_TRACKED", "CITE_NOT_IN_DOC", "LITERAL_MOVED", "LITERAL_ABSENT")
+
+
+def _quoted_claims() -> list[list[str]]:
+    """COV-06's derived claims table, as rows of its eight columns. Read back, never recomputed here."""
+
+    return [l.split("\t") for l in io.open(REPO / QUOTEDLIVE_REL, encoding="utf-8").read().splitlines()[1:]]
+
+
+def _claim_holds(row: list[str]) -> bool:
+    """Re-read the cited window from the resolved file and look for the literal, independently of the table.
+
+    The derived ``window`` column is capped at 90 characters, so a leg that judged containment there would fail on a
+    correct row whose sentence starts late - which is exactly what JOBSERV-ROUTE is. This reads the file instead.
+    """
+
+    span = re.search(r":(\d+)(?:-(\d+))?$", row[2])
+    if not span or not row[5]:
+        return False
+    a, b = int(span.group(1)), int(span.group(2) or span.group(1))
+    lines = io.open(REPO / row[5], encoding="utf-8", errors="replace").read().replace("\r\n", "\n").split("\n")
+    window = " ".join(" ".join(lines[a - 1:b]).split())
+    return " ".join(row[3].split()) in window
+
+
+
+def test_the_quoted_claims_register_holds_the_sentences_the_documents_quote() -> None:
+    """COV-06: the cite that opens and aims elsewhere, which no positional scan can see.
+
+    ``--claims --check`` re-reads ``quoted-claims.tsv`` - the rows line 5 wrote down, each naming a document, the
+    coordinate that document prints, and the sentence it quotes from it - and for every row resolves the path, checks
+    the coordinate is really in that document, and looks for the sentence inside the cited window. A row can therefore
+    fail four ways: ``DOC_NOT_TRACKED``, ``CITE_NOT_IN_DOC``, ``LITERAL_MOVED`` (the sentence exists in the file but not
+    at those lines) and ``LITERAL_ABSENT``. Today 24 rows across 10 documents all read ``held``, and the leg refuses a
+    table that has drifted from that derivation.
+
+    The register exists because the automatic version of this test measured unusable. Sweeping every cite in every
+    ledger for its own surrounding text produced 57 dead coordinates in four tables, but the pilot also flagged rows
+    that are correct: a register cell that quotes a whole procedure spanning six lines, a closure that names a page
+    range rather than a literal, a corpus step whose sentence is paraphrased in the cell that cites it. An always-on
+    gate that cries wolf gets switched off, so containment is asserted only where a human wrote down the exact
+    sentence - which is also what makes each row readable as a claim rather than as a line number.
+
+    Anti-vacuity, in the same spirit as the two tables above: the number of rows, the number of documents, the fact
+    that the two summarize corpora and the code surfaces are all represented, and that every row carries a reason.
+    Then the repairs this unit made are read back rather than restated - the ``assignmentDocument`` window that three
+    documents published six lines high, the route coordinate that landed on a blank, the summarize docstring that
+    quoted page 6 text under a page 5 label - and each superseded form is pinned absent, including with a repository
+    grep, because a drifted cite stays openable and so stays green in the two positional tables forever.
+    """
+
+    _require_node()
+    result = subprocess.run(["node", str(PATHCLAIMS_REL), "--claims", "--check"], capture_output=True, text=True,
+                            encoding="utf-8", errors="replace", cwd=str(REPO), timeout=1800)
+    out = result.stdout + result.stderr
+    assert result.returncode == 0, out[-1400:]
+    assert "PATHCHECK GREEN claims table" in out, out[-700:]
+    assert "PATHCLAIM" not in out, out[-700:]
+    # COV-06g: the run has to say which tree it measured, because a lagging checkout reports what a stale table reports.
+    assert re.search(r"PATHCHECK MEASURED head=[0-9a-f]{10} scopes=claims", out), out[-700:]
+
+    rows = _quoted_claims()
+    authored = [l.split("\t") for l in io.open(REPO / QUOTEDAUTH_REL, encoding="utf-8").read().splitlines()[1:]]
+    assert len(rows) >= 20, "the claims scope resolved %d rows; it printed GREEN, so the register or the loader moved" % len(rows)
+    assert len(rows) == len(authored), (len(rows), len(authored))
+    assert {r[0] for r in rows} == {a[0] for a in authored}, "derived ids and authored ids disagree"
+    assert all(len(a) == 5 for a in authored), [a[:2] for a in authored if len(a) != 5]
+    assert all(len(a[4]) > 40 for a in authored), [a[0] for a in authored if len(a[4]) <= 40]
+    assert all(r[4] == "held" for r in rows), [(r[0], r[4]) for r in rows if r[4] != "held"]
+    assert not [r for r in rows if r[4] in CLAIM_REFUSALS], [r[:6] for r in rows if r[4] in CLAIM_REFUSALS][:3]
+    by_doc = {}
+    for r in rows:
+        assert (REPO / r[5]).exists(), r[:6]
+        by_doc[r[1]] = by_doc.get(r[1], 0) + 1
+    assert len(by_doc) >= 8, sorted(by_doc.items(), key=lambda kv: -kv[1])
+    assert len([d for d in by_doc if d.endswith(".md")]) >= 4, sorted(by_doc)
+    assert len([d for d in by_doc if d.endswith(".tsv")]) >= 2, sorted(by_doc)
+    assert len([d for d in by_doc if d.endswith(".py")]) >= 1, sorted(by_doc)
+    # A single-line literal has to name its line; a multi-line one may not, and that is the row, not a bug.
+    for r in rows:
+        assert r[6] == "" or r[6].isdigit(), r[:7]
+        if r[6]:
+            span = re.search(r":(\d+)(?:-(\d+))?$", r[2])
+            assert span, r[2]
+            assert int(span.group(1)) <= int(r[6]) <= int(span.group(2) or span.group(1)), r[:7]
+        assert _claim_holds(r), "the table says held, the file says otherwise: %s" % r[:4]
+
+    by_id = {r[0]: r for r in rows}
+    needle = by_id["HS037-PY-FILTER"]
+    assert needle[5] == "docs/qa/tools/v26-help-parity-audit/lf-needle-audit.py", needle
+    assert needle[6] == "358" and "endswith" in needle[7], needle
+    assert by_id["HS037-PY-FILTER-README"][6] == "358", by_id["HS037-PY-FILTER-README"]
+    assert "idempotent" in by_id["IDEMPOTENT-CLAIM"][7], by_id["IDEMPOTENT-CLAIM"][7][:90]
+    js = by_id["JOBSERV-ROUTE"]
+    assert js[5] == "src/construction_pm/http/job_services_routes.py" and js[6] == "554", js
+    assert js[7].startswith("def _parse_scope") and _claim_holds(js), js[7][:90]
+    # The window CB-66's K037 cell quotes. It published :307-318, which is a blank plus conditionDocument, and the
+    # positional tables accepted that for three units because both ranges open.
+    for tag in ("ASSIGNMENT-PAIR-LEDGER", "ASSIGNMENT-PAIR-CLOSURE"):
+        row = by_id[tag]
+        assert row[5] == "apps/web/src/global-change-contract.ts", row
+        assert row[6] == "324" and row[7].startswith("export function assignmentDocument"), row[7][:90]
+        assert _claim_holds(row), row[:4]
+    # The superseded coordinate survives only where a reader is being told about it, not where one is being
+    # instructed: two append-only records (the fix-log entry that first mis-read the window, and the CI evidence
+    # summary as landed), the register row that names it superseded, the tools README's worked example of a range
+    # that opens on a blank, the guard that plants it, the table derived from those two documents, and this test.
+    hits = subprocess.run(["git", "grep", "-l", "-F", "global-change-contract.ts:307-318"], capture_output=True,
+                          text=True, encoding="utf-8", errors="replace", cwd=str(REPO), timeout=600)
+    assert sorted(l.strip() for l in hits.stdout.splitlines() if l.strip()) == [
+        "docs/audit/fix-log-commandbar.md",
+        "docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md",
+        "docs/qa/tools/v26-help-parity-audit/README.md",
+        "docs/qa/tools/v26-help-parity-audit/markdown-path-claims.tsv",
+        "docs/qa/tools/v26-help-parity-audit/register-path-claims.mjs",
+        "docs/workspace/evidence/edit-replace-v26-ci-51322411837/summary.md",
+        "tests/test_key_matrix_check.py",
+    ], hits.stdout
+    # The summarize docstring's five superseded windows, and the blank route cite, stay out of the tree.
+    src = io.open(REPO / "tests" / "test_summarize_spread_removal_v26.py", encoding="utf-8").read()
+    for gone in (":2115-2135", ":2158-2168", "pages.txt:23899-23906", "pages.txt:25434-25441",
+                 "pages.txt:34224-34239", "job_services_routes.py:175"):
+        assert gone not in src, "the superseded summarize cite %s is back in the docstring" % gone
+    for r in rows:
+        assert not r[2].endswith("job_services_routes.py:175"), "the blank-line route cite is claimed again: %s" % r[0]
+        assert "global-change-contract.ts:307" not in r[2], "the mis-aimed assignmentDocument cite is back: %s" % r[0]
+
+
+def test_the_claims_guard_refuses_a_quotation_the_coordinate_no_longer_holds(tmp_path) -> None:
+    """The claims scope bites on each of its refusals, and leaves a correct quotation alone.
+
+    Rows are planted in a register written outside the checkout, so the committed table can neither mask them nor be
+    accused by them. ``PLANT-held`` is a sentence this repository really quotes at the real lines; if it were accused
+    the scope would be over-accusing, which is exactly how the automatic sweep measured in COV-06 behaved and why it
+    was dropped. ``PLANT-moved`` re-uses the route window this unit repaired: the sentence is in the file, four lines
+    up, so only containment notices that K037's authority drifted. ``PLANT-dead-path`` is a cite a published ledger
+    still prints - one of the two ``config.ts`` coordinates booked for COV-07 - so the plant rests on a real dead
+    surface rather than on an invented one.
+    """
+
+    _require_node()
+    header = "id\tdoc\tprinted\tliteral\tbasis"
+    rows = [header,
+            "\t".join(["PLANT-dead-doc", "docs/qa/tools/v26-help-parity-audit/quoted-claims-ghost.tsv",
+                       "apps/web/src/main.ts:1", "function main", "control"]),
+            "\t".join(["PLANT-dead-path", "docs/qa/tools/v26-help-parity-audit/help-topic-verdicts.tsv",
+                       "config.ts:455", "function main", "control"]),
+            "\t".join(["PLANT-not-printed", "docs/qa/CUBI_V26_LINE5_CLOSURE_2026-12-20.md",
+                       "apps/web/src/main.ts:9999999", "function main", "control"]),
+            "\t".join(["PLANT-moved", "docs/qa/tools/v26-help-parity-audit/help-topic-verdicts.tsv",
+                       "src/construction_pm/http/job_services_routes.py:553-554", "def owns(self, path: str)",
+                       "control"]),
+            "\t".join(["PLANT-absent", "docs/qa/tools/v26-help-parity-audit/help-topic-verdicts.tsv",
+                       "src/construction_pm/http/job_services_routes.py:553-554",
+                       "no checkout carries this sentence anywhere", "control"]),
+            "\t".join(["PLANT-held", "docs/qa/CUBI_V26_LINE5_CLOSURE_2026-12-20.md",
+                       "apps/web/src/global-change-contract.ts:317-328",
+                       'value: assignment.replacement ?? { find: "", replace: "" }', "control"])]
+    claims = tmp_path / "quoted-claims.tsv"
+    claims.write_text("\n".join(rows) + "\n", encoding="utf-8")
+    env = dict(os.environ, KEY_PATH_CLAIMS=str(claims), KEY_PATH_CLAIMS_OUT=str(tmp_path / "out.tsv"))
+    result = subprocess.run(["node", str(PATHCLAIMS_REL), "--claims", "--check"], capture_output=True, text=True,
+                            encoding="utf-8", errors="replace", cwd=str(REPO), env=env, timeout=1800)
+    out = result.stdout + result.stderr
+    assert result.returncode == 1, out[-1400:]
+    for tag, want in (("PLANT-dead-doc", "DOC_NOT_TRACKED"), ("PLANT-dead-path", "PATH_NOT_TRACKED"),
+                      ("PLANT-not-printed", "CITE_NOT_IN_DOC"), ("PLANT-moved", "LITERAL_MOVED"),
+                      ("PLANT-absent", "LITERAL_ABSENT")):
+        hit = [l for l in out.splitlines() if l.startswith("PATHCLAIM " + want) and tag in l]
+        assert hit, "plant %s escaped the %s refusal:\n%s" % (tag, want, out[-900:])
+
+    assert not [l for l in out.splitlines() if "PLANT-held" in l], \
+        "the claims scope accused a quotation that holds: " + "\n".join(
+            l for l in out.splitlines() if "PLANT-held" in l)[:400]
+

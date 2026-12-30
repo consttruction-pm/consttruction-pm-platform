@@ -1312,7 +1312,7 @@ from `UNREGISTERED_BASELINE` and the stale "newest witness is RED" bullet became
 
 **What this does not claim.** The definitions window's own `replace_text` round trip, booked as CB-66c - and
 booked as unmeasured, not as known-broken. This unit first read it as posting the sibling-key shape the engine
-refuses, and that reading was wrong: `assignmentDocument` (`apps/web/src/global-change-contract.ts:307-318`) puts the
+refuses, and that reading was wrong: `assignmentDocument` (`apps/web/src/global-change-contract.ts:317-328`) puts the
 pair on `value`, which is where `src/construction_pm/global_change_api.py:254-257` reads it, and no `replace_text`
 plan body in `src/construction_pm` carries a `replacement` key at all. What is actually open is which shape the wire
 carries after a round trip: the window sends `step.preview.body` from the server's plan (`parsePlannedStep` at

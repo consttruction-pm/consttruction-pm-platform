@@ -5406,6 +5406,116 @@ accident rather than by contract, and no walk reaches it because the directory w
 `.py` (line 358 of the fence). The register at this cut is 463134 bytes, and this row moves
 `lf-needle-audit.py` 79/10, `test_line_regime_needles_v26.py` 114/2, `README.md` 1/1.
 
+### D-750 — COV-06: a cite that opens and still aims elsewhere is invisible to both positional tables, so the quoted
+sentences are written down and re-derived on every build
+
+**The seam, one layer past D-743's.** D-743 proved a published coordinate opens and lands on a non-blank line, and it
+proved that on 396 ledger cites and 778 prose cites. Neither number says anything about what the line *says*. The
+demonstration is this register's own row: D-742 names the fence's `.py` filter at
+`docs/qa/tools/v26-help-parity-audit/lf-needle-audit.py:345`, #2909 landed thirteen lines of the fence above that
+filter, the coordinate moved to `docs/qa/tools/v26-help-parity-audit/lf-needle-audit.py:358` on its own, and
+`--check` stayed green the whole way because line 345 still holds another statement of the same function. COV-05
+repaired seventeen rows like that by reading them. This row gives the class an instrument.
+
+**The automatic version measured unusable, so the claim is written down instead.** Four containment sweeps over the
+same prose - infer from the citing sentence what the target line should hold, then check - accused a third to two
+thirds of clean prose: per-cite containment 475 of 618, per-unit union 471 of 207 plus a 1191-row cross-product,
+attach-verb 77 of 82, definition-owner 222 of 279, tightest same-clause 113 of 163. Prose names a symbol as a word it
+discusses, as a key defined elsewhere, as a call site rather than a definition, and no scan recovers the intended
+relation from the sentence. A gate that cries wolf at 60% gets switched off inside a week, which would leave this
+class with no gate at all. So a claim is now an artefact: `docs/qa/tools/v26-help-parity-audit/quoted-claims.tsv`
+carries `id`, the document that prints the coordinate, the coordinate as printed, the literal, and a `basis` that
+states why the sentence is worth pinning; `register-path-claims.mjs --claims --emit` re-derives it against the
+checkout into `docs/qa/tools/v26-help-parity-audit/quoted-claims-live.tsv` with `state`, `resolved_path`,
+`literal_line` and the flattened window. 24 rows across 10 documents seed this unit and every one reads `held`, zero
+refusing. A row can fail six ways - `DOC_NOT_TRACKED`, `CITE_NOT_IN_DOC`, the COV-04 classifier's `PATH_*`/`LINE_*`
+(judged with the same unit or cell as its vouching text, so this scope cannot be greener than the two above it),
+`LITERAL_MOVED` with the finding naming the lines the sentence lives on now, and `LITERAL_ABSENT` - and each refusal
+is a different repair, which is the point of splitting them.
+
+**Three repairs, and the one the plant-writing found.** First, row 40 of
+`docs/qa/tools/v26-help-parity-audit/help-topic-verdicts.tsv` published a route coordinate resting on a blank line
+while the route literal sits at `src/construction_pm/http/job_services_routes.py:553-554`; that ledger feeds
+`docs/qa/tools/v26-help-parity-audit/help-coverage-matrix.tsv` verbatim, so the dead cite was republishing in a table
+the guard never reads. Re-aimed, then both derived artefacts rebuilt with their own `--check` at exit 0 - one changed
+line in the tsv, the markdown content-identical. Second, `tests/test_summarize_spread_removal_v26.py`'s docstring
+quoted administration G57530-01's procedure at a window holding the *next* printed page's text, and named four more
+windows that carried neither page they were said to. Every one is re-aimed to the page the sentence is actually on -
+administration `docs/reference/help/administration-v26/pages.txt:2076-2092` for the procedure and
+`docs/reference/help/administration-v26/pages.txt:2118-2128` for the removal sentence, engineering
+`docs/reference/help/engineering-v26/pages.txt:23424-23433` and
+`docs/reference/help/engineering-v26/pages.txt:23467-23474` for ch. 11,
+`docs/reference/help/engineering-v26/pages.txt:24930-24946` and
+`docs/reference/help/engineering-v26/pages.txt:24973-24978` for ch. 12,
+`docs/reference/help/engineering-v26/pages.txt:33596-33608` for the ch. 14 field list - measured by reading the
+corpus' own page footers rather than by counting lines, and pinned by seven claims rows, one per window, so the
+docstring cannot
+drift a page again behind a passing test. Third: `assignmentDocument` was published as a window that is one blank
+line plus `conditionDocument` in eight places - row `ENG-KEY-K037` of
+`docs/qa/CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.tsv`, line 142 of
+`docs/qa/CUBI_V26_BLOCKED_AND_DIVERGENCE_INVENTORY_2026-12-09.md`, line 1315 of
+`docs/qa/CUBI_V26_LINE5_CLOSURE_2026-12-20.md`, the sentence in `docs/qa/tools/v26-help-parity-audit/build-key-matrix.mjs`
+that composes that matrix row, and four shipped comments (`apps/web/src/workspace-global-changes.ts:176`, `:251`,
+`apps/web/e2e/global-change-v26.mjs:277`, `:1877`) - while the function is
+`apps/web/src/global-change-contract.ts:317-328` and the `value:` line those sentences quote is `:324`. It surfaced
+because a control plant refused to be written: the pre-check demands that a negative plant's document really print
+its coordinate, and the candidate cite did not exist. Editing the matrix row alone then turned
+`build-key-matrix.mjs --check` RED, which is the finding rather than an obstacle: the row is generated text, so the
+repair went into the generator and the artefact was re-derived from it, which is also what keeps the coordinate from
+drifting back on the next regeneration. Two claims rows now pin the window, one on the ledger and one on the
+closure, because the position guard cannot tell a window six lines high from a correct one.
+
+**COV-06g, booked from the report that was not a defect.** Line 4 reported that `--check` exits 1 on main's tip
+`31044a5c10`: that `markdown-path-claims.tsv` does not re-derive there, that row 430's
+`docs/qa/tools/v26-help-parity-audit/README.md:208-213` lands on the idempotence prose instead of the `if
+fn.endswith('.py'):` string D-743 quotes. Measured on a clean checkout of exactly that commit: exit 0, 396 ledger
+cites and 778 prose cites, both path legs of `tests/test_key_matrix_check.py` passing (`2 passed, 39 deselected in
+121.45s`), line 208 of that README genuinely beginning *The reconciliation is idempotent*, and the `.py` filter
+belonging to row 429's `docs/qa/tools/v26-help-parity-audit/lf-needle-audit.py:358`, which reads back at 358. The
+report reproduces on a tree carrying #2911's table with a README still at #2909's shape - #2911's hunks insert three
+lines above that bullet, and `markdown-path-claims.tsv` does not exist at `4e74a0cc4` at all. So the instrument was
+right and the tree was behind: `linesOf()` reads the working tree, and a lagging checkout and a stale table report
+the identical difference. Nothing was repaired because nothing was broken; what was missing was attribution, and
+every pass now prints `PATHCHECK MEASURED head=<sha> scopes=... files=... differs_from_head=<n> (<paths>)`, adds a
+`PATHCHECK STALE NOTE` naming the files that differ from HEAD when a mismatch is reported, and refuses an unknown
+flag or a doubled scope flag at exit 2 - an ignored `--claims-out` redirect is how a check silently reads the
+committed paths while the operator believes otherwise, and `--md --claims` used to measure only the claims scope.
+
+**Gates, and the counts that prove the instrument is not quiet.** Two legs added to `tests/test_key_matrix_check.py`:
+`test_the_quoted_claims_register_holds_the_sentences_the_documents_quote` (re-derives, pins 24 rows over at least
+eight documents across `.md`, `.tsv` and `.py`, requires every `basis` to state a reason, re-reads each cited window
+from the file rather than trusting the table's 90-character window column, and pins the superseded forms absent -
+including a `git grep` that allows `global-change-contract.ts:307-318` to survive in exactly seven files, and only as
+history (the fix-log entry that first mis-read the window, the landed CI summary, this row, the README's blank-start
+range example, the guard that plants it, the table derived from those documents, and the test itself), so no shipped
+source, published ledger or generator prints it any more) and
+`test_the_claims_guard_refuses_a_quotation_the_coordinate_no_longer_holds` (five planted refusals - a dead document, a
+dead path, a coordinate no longer printed, a sentence four lines out of its window, a sentence nowhere in the file -
+plus one control that must stay silent, all in a register written outside the checkout). The control pass went from
+17 plants to 27: eight ledger, nine prose, ten claims, and it prints `PATHCHECK CONTROL PASS: all 27 plants behaved
+as the guard claims (17 refusals fired, 10 controls not accused)`. Re-emitted tables at this cut: 396 cites across 5
+ledgers, 798 cites across 14 prose documents (778 at COV-05's landing, +4 from the README's COV-06 section, +16 here),
+24 cites across 10 documents in the claims register, and the all-scope `--check` at exit 0.
+
+**Numbering, re-derived live from the register this row lands onto.** main is `31044a5c10` at the read this row books
+from and its register carries 77 `### D-` headings, 77 distinct, max D-748, 5419 lines;
+`register-decision-numbers.mjs --check` ends `7 claims, 0 refusing` on it. Open PR #2912 books D-749 onto that same
+main, so the first free number here is D-750, re-taken immediately before the squash from live main plus every open
+PR that carries the register, with any further shift reported in the PR rather than absorbed.
+
+**What this row leaves.** Four things, all measured. The four ledgers the guard still does not read -
+`help-topic-verdicts.tsv`, `help-toolbar-parity.tsv`, `key-matrix-overrides.tsv`, `topic-coordinate-open.tsv` - hold
+890 further cites of which 57 are dead on this checkout: 38 `PATH_AMBIGUOUS` (bare `pages.txt` with nothing in the
+same cell to say which of six corpora), 17 `LINE_BLANK`, and 2 `PATH_NOT_TRACKED` on a `config.ts` that the checkout
+does not carry at all (lines 455 and 549). That is COV-07, booked rather than folded in, because widening the scope
+and adding a new one in the same landing makes neither result readable. The claims register is curated, not exhaustive: 24 pinned sentences
+against 1218 cites the three scopes read, and every unpinned cite is still only proven openable. Containment proves
+the literal sits inside the window, not that the paraphrase around it summarises it faithfully - the last word there
+stays a reader's. And `tests/test_key_matrix_check.py`'s module docstring was deliberately not extended to name the
+two new legs: line 508 of that file is a coordinate this register quotes, so a paragraph inserted above it would
+move a cite this unit is meant to be protecting, and the honest fix is a re-aim in the same PR rather than a shift
+discovered after the landing.
+
 ---
 
 ## Rules this register keeps for every future unit

@@ -24,7 +24,7 @@ keyboard	ENG-KEY-K023	24	13	src/construction_pm/http/production_composition.py:1
 keyboard	ENG-KEY-K023	24	13	src/construction_pm/http/wsgi.py:163-171	full-path	src/construction_pm/http/wsgi.py	server	1	method, path, cookies=cookie_values, body=body, headers=request_headers
 keyboard	ENG-KEY-K037	38	13	apps/web/e2e/edit-replace-v26.mjs:459-601	full-path	apps/web/e2e/edit-replace-v26.mjs	web	1	await scenario("01", "Edit > Replace reaches the menu and the Find toolbar", asy
 keyboard	ENG-KEY-K037	38	13	apps/web/src/global-change-api.ts:598	full-path	apps/web/src/global-change-api.ts	web	1	});
-keyboard	ENG-KEY-K037	38	13	apps/web/src/global-change-contract.ts:307-318	full-path	apps/web/src/global-change-contract.ts	web	1	
+keyboard	ENG-KEY-K037	38	13	apps/web/src/global-change-contract.ts:317-328	full-path	apps/web/src/global-change-contract.ts	web	1	export function assignmentDocument(assignment: GlobalChangeAssignment): Record<s
 keyboard	ENG-KEY-K037	38	13	apps/web/src/workspace-desktop-shell.ts:1514	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	shortcut: "Ctrl+Y",
 keyboard	ENG-KEY-K037	38	6	apps/web/src/workspace-desktop-shell.ts:2360-2361	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "toolbar.thresholds-window", label: { en: "Thresholds", fa: "آستانه‌ها" },
 keyboard	ENG-KEY-K037	38	13	apps/web/src/workspace-global-changes.ts:335-336	full-path	apps/web/src/workspace-global-changes.ts	web	1	// A pair row is not a scalar, so the test below cannot see it. It is refused wi

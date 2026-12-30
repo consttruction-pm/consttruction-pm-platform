@@ -2,12 +2,16 @@
 
 Authority, quoted from the Help v26 corpus archived in this repository. G57530-01 "Set global
 summarization options (P6 Professional Only)" runs over printed "Page 5 of 7" (the procedure and its
-four controls, ``docs/reference/help/administration-v26/pages.txt:2115-2135``) and printed "Page 6 of
-7" (its Note, ``docs/reference/help/administration-v26/pages.txt:2158-2168``). The same procedure and
-the same Note are G57535-02 ch. 11 printed pp. 9-10 of 31 (``pages.txt:23899-23906``) and ch. 12
-printed pp. 7-8 of 49 (``pages.txt:25434-25441``), and the field list the boxes come from is ch. 14
-printed p. 108 of 187 (``pages.txt:34224-34239``). The last test in this file reads every one of
-those pages back from the chunk whose own footer names it:
+four controls, ``docs/reference/help/administration-v26/pages.txt:2076-2092``) and printed "Page 6 of
+7" (its Note, ``docs/reference/help/administration-v26/pages.txt:2118-2128``). G57535-02 carries the
+same text twice: ch. 11 prints the procedure on p. 9 of 31
+(``docs/reference/help/engineering-v26/pages.txt:23424-23433``) and its notes on p. 10 of 31
+(``docs/reference/help/engineering-v26/pages.txt:23467-23474``); ch. 12 splits the same procedure
+over pp. 7-8 of 49 (``docs/reference/help/engineering-v26/pages.txt:24930-24946``) and prints the
+notes on its p. 8 (``docs/reference/help/engineering-v26/pages.txt:24973-24978``). The field list the
+boxes come from is ch. 14 printed p. 108 of 187
+(``docs/reference/help/engineering-v26/pages.txt:33596-33608``). The last test in this file reads
+every one of those pages back from the chunk whose own footer names it:
 
 * "If you summarize projects with the 'By calendar' option selected, then clear the checkbox and
   summarize projects again, the previously existing summary activity and resource spreads are not

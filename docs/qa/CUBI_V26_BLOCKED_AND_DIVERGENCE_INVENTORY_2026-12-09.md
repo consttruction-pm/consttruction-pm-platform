@@ -139,7 +139,7 @@ answered above: there is a surface, it is tested on both sides of the wire, the 
 `/p6/global-changes/preview` into `/p6/global-changes`, and no owner approval was outstanding.
 
 What the row does not claim stays named. The definitions window's own `replace_text` round trip is CB-66c, and
-it is open as a question rather than as a defect: `assignmentDocument` (`apps/web/src/global-change-contract.ts:307-318`)
+it is open as a question rather than as a defect: `assignmentDocument` (`apps/web/src/global-change-contract.ts:317-328`)
 puts the pair on `value`, where `src/construction_pm/global_change_api.py:254-257` reads it, while `driveStepBody`
 (`apps/web/src/workspace-global-changes.ts:335-336`) forwards the server's own `step.preview.body` unchanged and
 `assignmentFromDocument` at `:546-559` reads a stored document back as `{value: "", replacement: pair}`. Which of the

@@ -173,7 +173,7 @@ function assignmentToDraft(assignment: GlobalChangeAssignment): AssignmentDraft 
   // dropped, so a stored replace_text statement reopened with a blank value cell and its next Save
   // posted a scalar - the statement silently changed kind. Both operands Help states
   // (pages.txt:33196-33197, named at :34505-34507) now live in the draft. `replacement` is the key the
-  // contract reads back (apps/web/src/global-change-contract.ts:63 and :307-318) and `value` is where
+  // contract reads back (apps/web/src/global-change-contract.ts:63 and :317-328) and `value` is where
   // a stored document carries it (src/construction_pm/global_change_api.py:254-257), so either reader
   // lands on the same pair.
   const carried = assignment.replacement ?? assignment.value;
@@ -248,7 +248,7 @@ function conditionFromDraft(draft: ConditionDraft): GlobalChangeCondition {
 function assignmentFromDraft(draft: AssignmentDraft): GlobalChangeAssignment {
   if (takesPair(draft.operator)) {
     // The pair goes out as a pair, not as a stringified object: `assignmentDocument` posts
-    // `replacement` on the wire `value` (apps/web/src/global-change-contract.ts:307-318), which is the
+    // `replacement` on the wire `value` (apps/web/src/global-change-contract.ts:317-328), which is the
     // key src/construction_pm/global_change_api.py:254-257 takes the operand from. Both keys are set so
     // any reader of the draft - the wire builder or the contract's own type - sees the same pair.
     const pair = { find: draft.value, replace: draft.replace };
