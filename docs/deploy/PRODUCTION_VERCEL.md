@@ -12090,3 +12090,150 @@ as designed, and still inside its named budget. Catalogue waits ranged 6-668 ms 
 free). No assertion moved: `fa history ${n}`
 is still an equality against 2, `catalogue shows ${n} options` is still an equality against 2, and a
 menu that never opens still reads red through `if (late) throw late`.
+
+## 2026-12-31 — rows 125 and 127 are re-walked on a directory that lists people, and both Users witnesses go green on it
+
+**What this section books.** Admin > Users (G57530-01 pp. 73-76) listed nobody in the served preview: the route
+answered 200 with `users: []`, both module counts at zero and no row for the account the window itself names as
+`current_user_id`, and the absence was booked four times over - `d4174035c`'s own wording - which is why every leg
+that needed an account had to mint one first. The product half of that is committed and booked
+already: `d4174035c` adds `src/construction_pm/preview/identity_accounts.py`, which projects the six personas
+`storage.DEMO_USERS` already defines into the directory from `seed_database` and `open_preview_runtime`,
+idempotently and per tenant, and that commit carries its own measurements (87 passed in 2375.87s over the seed,
+the four Users suites and the three resource-master suites; 41 passed in 481.33s over the suites that read this
+register). What was left is the page half: neither Chromium witness for this tab could pass on a directory that
+now lists people, because both instruments had written the *empty* store up as the product's contract. This
+section books the three measured reds, the shipped-code reading each repair was written against, the v2 pair,
+and the one leg v2 leaves open.
+
+**The three reds, each read before it was argued with.** All three are leg 01, and all three came from the
+served page rather than from a guess:
+
+1. `users-edit-run-a.txt` - `users-edit-save-v26.mjs` fails `ASSERTION_FAILED: the served directory already
+   lists ["preview-admin","preview-enterprise","preview-free","preview-newcomer","preview-planner",
+   "preview-viewer"]` at `apps/web/e2e/users-edit-save-v26.mjs:550`, called from `scenario` at `:109`;
+   `witness.json` written with the leg stamped red, exit 1.
+2. `users-profile-run-b.txt` - `users-profile-assign-v26.mjs` fails `ASSERTION_FAILED: the Delete button is
+   armed with no selection:` followed by the panel dump the harness prints with the failure: 6 listed rows with
+   `current: true` on `preview-admin`, `deleteId: "preview-admin"`, `deleteDisabled: true`, `cancel: false`,
+   `submitText: "Save user"`, `loginValue: "preview-admin"` with `loginReadonly: true`, and the Count strips
+   `Engineering: 5 - preview-admin, preview-enterprise, preview-newcomer, preview-planner, preview-viewer` and
+   `Enterprise: 1 - preview-enterprise`.
+3. `users-profile-run-c.txt` - with leg 01 re-stated on that reading, the next clause goes red on
+   `ASSERTION_FAILED: Delete is disabled for ["preview-admin",null]` - the `null` being the harness's, not the
+   page's.
+
+Reds 1 and 2 are one mistake in two files: v1 could only ever see an empty directory, and it recorded what an
+empty directory looks like - no rows, a blank draft, an idle Delete, a `": 0"` on every Count strip. Red 3 was a
+gap in the instrument's own reading of the shipped self-delete rule, and it is the one that had to be settled by
+reading the sources rather than by re-pressing the button.
+
+**The shipped contract the repairs were written against.** `selectUserFromList()` falls back to
+`state.users?.users[0]` when nothing has been chosen yet (`apps/web/src/workspace-administration.ts:5771-5780`)
+and the render repeats that fallback when it paints the form (`:6955`), so a directory with rows in it opens on a
+row: the login field filled and readonly, the submit labelled "Save user", and no create-mode Cancel. v1 read
+that same `cancel === false` as "the tab starts in create mode", which is what it was the only shape an empty
+store could take. The Delete button's rule is `editable && selected && selected.userId !== view.currentUserId`
+(`:7156`), so on the seeded set it is armed with the first persona row and disabled exactly when that row is the
+operator's own - and the preview session *is* `preview-admin`, which the route itself says:
+`src/construction_pm/administration_api.py:1748` answers `current_user_id` beside the rows. Red 3 therefore
+was not the product contradicting itself: the harness's `rest()` helper returns a *projection*, and a field that
+projection never carried was invisible to every assert that asked for it. `current_user_id`, `counts` and
+`can_edit_users` were added to that projection, and leg 09's owner-login literal went with it.
+
+**What v2 states where v1 stated absence.**
+
+1. `users-profile-assign-v26.mjs:502-559` - exact-set equality between the panel's rows and the persona set the
+   route answered (:506-511); exactly one row painted as selected, and it is the first (:519-521); the form's
+   login agrees with that row's and is readonly (:522-524); the submit reads "Save user" (:525); Delete is armed
+   with the selected row (:530-531) and disabled exactly when that row is the session's own (:532-533); the
+   "you" badge set equals `opening.current_user_id` (:536-538); no owner badge on any row the route reports
+   `protected: false` (:539-541); and the access half is waited out of "Reading project access" under a named
+   30000 ms budget to the p. 78 reading (:545-550).
+2. `users-profile-assign-v26.mjs` leg 03 - the two Count strips are unchanged by an account that was added with
+   no module ticked, and neither strip names this walk's login. v1 expected `": 0"` on both lines, which only an
+   empty directory can show.
+3. `users-edit-save-v26.mjs:565-583` - the persona set is read off the served panel before anything is minted,
+   and the protection claim off the route the page answered (`(opening.users ?? []).length === seededLogins.length
+   && every row protected === false`), which is what keeps this walk's delete of its own account a
+   `USER_DELETE_SELF` refusal rather than a protected-row guard. Its seeded-holder Count-strip leg is at :698-701
+   and the cleanup set equality at :949.
+
+**The v2 pair, both green, on the head this section rides on.** Both harnesses boot through
+`witness-boot.ensurePreview` with no `CUBI_PREVIEW_URL`, so each got its own free port and temp database, and
+both numbers below are the artifact's own fields rather than a transcription of a console.
+
+- `users-profile-assign-v26` (`users-profile-run-d.txt`, `apps/web/e2e/artifacts/users-profile-assign-v26/witness.json`):
+   `9/9 scenarios passed`, exit 0, contract `cubi-users-profile-assign-v26.v2`, `status: "passed"`, passed 9,
+   failed 0, `gitHead` and `testedCodeSha` both `fd3781582f4f98c073916791d2da647a85d6fec4`, capturedAt
+   2026-12-30T22:32:19.070Z, finishedAt 22:34:02.405Z (103 s) on port 63919. Scenario 01 records
+   `{listed: 6, selectedRow: "preview-admin", selectedLogin: "preview-admin", deleteArmed: "preview-admin",
+   deleteDisabled: true, youBadge: ["preview-admin"], submitText: "Save user", addDisabled: false, resourceMode:
+   "all", accessSummary: "Without a project profile this account cannot access project information. (p. 78)"}`,
+   and its screenshot is `01-users-tab-opens-on-the-shipped-directory.png`. 10 tracked reads, 13 panel writes,
+   9 screenshots, 1 refused call claimed in the noise ledger (the 403 on the Superuser Add), 0 unclaimed
+   apiFailures, exceptions or consoleErrors, and the directory the run opened on is the six-row set with both
+   Count strips served as `openingCounts` (Engineering 5, Enterprise 1).
+- `users-edit-save-v26` (`users-edit-run-b.txt`, `apps/web/e2e/artifacts/users-edit-save-v26/witness.json`):
+   `9/9 scenarios passed`, exit 0, contract `cubi-users-edit-save-v26.v2`, `status: "passed"`, passed 9,
+   failed 0, `gitHead` and `testedCodeSha` both `fd3781582...`, capturedAt 2026-12-30T22:36:14.186Z, finishedAt
+   22:38:11.461Z (117 s) on port 64727. Scenario 01 mints `usr-6bd3a8ce21b3a694` through the panel, lands
+   `Revision 1` with `loginReadonly: true` and the seeded Count strips, and reports `addNotice`
+   "User row94.myapqtv7 added.". 19 wire writes read off CDP with the harness's own probes tagged out by the
+   `X-CUBI-Witness` header, 0 `Page.javascriptDialogOpening` records (p. 76's "Click Yes" is still absent),
+   3 refused calls claimed one for one (the 403 on `/profiles`, and both 409 `USER_REVISION_CONFLICT` answers),
+   0 unclaimed noise.
+
+**Guards on the same tree, run twice and unedited.** `node --test` over
+`apps/web/e2e/harness-selectors.test.mjs` (71 tests), `apps/web/e2e/witness-control.test.mjs` (18) and
+`apps/web/e2e/witness-boot.test.mjs` (12) answers 101 pass / 0 fail on both readings - `users-guards.txt`
+before the green pair and `users-guards-v2.txt` after it (duration_ms 174680.79), with rows 93's and 94's own
+guard legs ("row 93's assign witness only selects attributes the served Users tab assigns", "row 94's edit
+witness only selects attributes the served Users tab paints", and the two "measured findings still belong to the
+sources that decide them" legs) passing on the rewritten files. No needle, plant or pinned count in that set was
+moved for this unit, which is the evidence that reds 1-3 were instruments rather than a relaxed harness.
+
+**The layer under them, re-run rather than inherited.** `py -3 -m pytest tests/test_users_profile_assign_v26.py
+tests/test_users_edit_save_v26.py -q` on the tree these two files ship on answers **28 passed in 590.27s**
+(`users-py-suites-v2.txt`, exit 0) - the fourteen legs each witness had before, on the seeded baseline that
+`d4174035c` wrote into them. The `.mjs` repairs are browser-side only, so this run is a confirmation that the
+lower layer still answers for the same claims, not the certificate for the v2 clauses.
+
+**The register's own gates, read twice because the first reading was the host.** The booking pair was first
+scored inside a five-file selection (`test_e2e_harness_register_census`, `test_register_run_claim_gate`,
+`test_register_evidence_citations`, and the two deployment-contract suites): 2 failed / 77 passed in 952.62s,
+with the refusal lists naming eleven rows and then three rows in two invocations of the same tool, all labelled
+`harvest-claim-unreadable, primary-run-not-green`, none of them a row this unit touches - and `git` itself died
+on `Out of memory, malloc failed` minutes later on the same tree. The same two tests re-run alone answer
+**2 passed in 158.67s** (`register-gates-isolated.txt`), and `node docs/qa/tools/v26-help-parity-audit/register-run-claims.mjs --check`
+prints `14 claims, 0 rows refusing` with exit 0 against both the worktree register and `git show HEAD:` copy of it
+(`gate-work.txt`, `gate-head.txt`), so the register's verdict on these edits is green and the earlier reading is
+booked as an environment artifact rather than a finding. That distinction is task #47's subject; here it is
+recorded because the row text depends on it.
+
+**No assertion moved to reach green.** Every clause v1 owned is still owned: the four client-side refusals still
+expect no request on the wire, the Assign panel still pre-arms `sp-project-read-only` before any choice, the
+sixth resource node is still refused against the served 0/5 counter, the refused Admin-Superuser Add still books
+its leftover active row, and a Save refused on its revision still reports that its account half landed. What
+changed is the starting state those legs sit on - from "no rows" to "the six shipped personas" - and the new
+clauses are equalities (row set, selected row, badge set, Count strips), not widenings.
+
+**Limits.** 1. The CI certificates rows 125 and 127 cite pin the *v1* instrument blobs - `489f2962b` at
+`389be61df` (run 51224030822) and `e9326c438` at `855b46829` (run 51246699730). The bytes these two walks ran
+are `bac958301` (profile) and `c2688e485` (edit), so the v2 certificate is local until a
+`.github/workflows/line5-browser-witness.yml` dispatch scores the head this unit ships, which is the open leg
+both rows now say so in their own `evidence_source`. 2. Both runs executed worktree bytes: at run time
+`git status --porcelain -- apps/web` named exactly these two harnesses, so the reports' `gitHead` /
+`testedCodeSha` describe the product under test while the blob hashes above describe the instrument, and this
+booking commit is what turns the run bytes into the shipped bytes. `git rev-parse` on the staged files returns
+those two blobs exactly; the worktree copies carry LF while `core.autocrlf=true` normalizes a checkout to CRLF,
+so the blobs name the normalized bytes, not one host's line endings. 3. What the seed *is* - derivation fidelity,
+resource reach, privilege neutrality, credential absence, reopen stability, tenant-scoped projection - is booked
+by `d4174035c` and `tests/test_preview_identity_seed.py`, not here; this section's claim is narrower: the served
+page paints that directory, and both Users witnesses now assert it instead of its absence. 4. The directory is
+still not a source of an Admin Superuser or an owner row, so `GLOBAL_ADMIN_PROTECTED` keeps no served witness and
+rows 93's legs 9 and 10 keep their owner-minted holders; the seed commit re-read that clause rather than
+retiring it. 5. This unit re-walks two harnesses and one tab. The absence clauses `d4174035c` re-read sit in this file at
+:11078-11086 (row 93's leg 14) and :11175-11181 (its *Limits*), and the rows whose booking text still says a
+persona has no directory row were not re-walked here, so their notes keep the wording of the head they were
+witnessed on.
