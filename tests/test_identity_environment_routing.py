@@ -2349,7 +2349,7 @@ def test_served_wbs_witness_reads_the_routes_and_frames_it_claims() -> None:
         "milestonesCarried", "percent_complete_technique", "preview-rps-01", "4868-4876", "data-wbs-tree",
         "82 cases, 79 pass / 3 fail", "96 pass / 0 fail in 4431 ms", "7 defects, 7 caught",
         "39 passed / 2 failed", "1 failed / 43 passed", "routing-6-i18nstale.log", "125 checks over 14",
-        "identity-wbs-tree.mjs", "The booted WBS leg has not run at this head", "Seven Engineering tabs remain",
+        "identity-wbs-tree.mjs", "The booted WBS leg ran at head 190c357cf", "Seven Engineering tabs remain",
         "eng.wbsSummary", "no sender anywhere in the", "149** resolvable coordinates", "**68** resolve where they",
         "7 plants, 7 caught", "src/construction_pm/http/project_lifecycle_routes.py", "source.js:580", ":586-589",
         "test_identity_environment_routing.py:1459",

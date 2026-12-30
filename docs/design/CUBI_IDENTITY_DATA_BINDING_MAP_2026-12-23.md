@@ -926,10 +926,14 @@ deployable contract whose *last* mile is a flag and a provider, not a missing HT
     The leg itself is `apps/web/e2e/identity-wbs-tree.mjs` — **125 checks over 14 `WB-*` scenarios**, its
     in-page code statically measured at 27 evaluated blocks, all parsing, none carrying a collapsed escape
     (`D:/Temp/u23/leg-eval-syntax.mjs`), and it recomputes the fold out of the route JSON instead of calling
-    `buildWbsView`, so the harness is allowed to disagree with the screen. Its served run is owed at this head:
-    a booted preview plus Chrome does not fit in the 1.8 GB this host had free while these gates ran, and a
-    contention-induced red enters the ledger as a product failure, so the number is measured on a quiet window
-    and written here and on the PR rather than guessed at from the static pass.
+    `buildWbsView`, so the harness is allowed to disagree with the screen. Its served run was owed at that head —
+    a booted preview plus Chrome did not fit in the 1.8 GB this host had free while those gates ran, and a
+    contention-induced red enters the ledger as a product failure, so the number had to be measured on a quiet
+    window rather than guessed at from the static pass. Item 25 collected it at head 190c357cf, after four of this
+    leg's checks were found unfalsifiable and repaired: `apps/web/e2e/artifacts/identity-wbs-tree.json` answers
+    **125/125 over the same 14 `WB-*` scenarios** with `gitHead`, `head` and `testedCodeSha` all
+    `190c357cfdaac7de8cf64f1151fdfa192ea8e2fe` (`started_at` 16:48:43Z, `D:/Temp/u26/boot-legs-25b.log`). The 121/125
+    the first booted run answered was a finding about the harness, not about the runtime.
     Coordinates: this unit moves lines in seven of the files the older items point into — `source.js` +304,
     `screens-core.js` +196, `screens-eng.js` −45, `app.js` +51, `i18n.js` +138, `identity-source.test.mjs` +445,
     the routing suite +363, and `preview-e2e.mjs` +2 across six hunks all inside `runIdentityEnterpriseJourney`
@@ -978,11 +982,13 @@ deployable contract whose *last* mile is a flag and a provider, not a missing HT
     while fourteen go in around the enterprise leg at `:1674`–`:1703` and 344 land from `:1988` onward — the served
     WBS cases and the claims loop that reads this item back. `app.js:2632` is the coordinate that is correct and dead: it points
     where `add-wbs` is still handled, and nothing sends it any more.
-    What stays open. **The booted WBS leg has not run at this head**, and until it does every served claim in
-    the two paragraphs above rests on `probe-live.log` and the scripted fixtures rather than on a painted page —
-    the distinction item 22's leg exists to make. Seven Engineering tabs remain the prototype's (`costs`,
+    What stays open. **The booted WBS leg ran at head 190c357cf**, so the served claims in the two paragraphs
+    above rest on a painted page rather than on `probe-live.log` and the scripted fixtures — the distinction item
+    22's leg exists to make — and they rest there only after four of the leg's own checks were repaired, which is
+    item 25's record. Seven Engineering tabs remain the prototype's at that head (`costs`,
     `progress`, `baselines`, `calendars`, `relationships`, `reports`, `gantt`), and the environment chip still
-    says *design prototype* because three bound tabs do not add up to a bound environment. The `…/milestones`
+    says *design prototype* because three bound tabs did not add up to a bound environment then, and the four tabs
+    the record stands at after item 25 do not add up to one now. The `…/milestones`
     answer is read and its kind is checked, but the tab does not enumerate per-node milestone rows: the
     register answers an empty list for every node, so there is nothing to print and a screen built to print it
     would be a screen no served project can falsify. `percent_complete` is null on every node this runtime
@@ -1195,6 +1201,36 @@ deployable contract whose *last* mile is a flag and a provider, not a missing HT
     chosen) — and **192/192** once the sweep ran before the boot (`boot-leg-5.log`). Re-run after the commit, on a
     tree whose only difference from it is this document, the leg answers **192/192** again and the artifact it writes
     stamps `gitHead` `58d88db12` (`boot-leg-6.log`).
+    Then main moved under this item. `origin/main` went from `4ba52e7c5` to `3710a2512` while the PR was open — six
+    merges, 95 paths — and **none of the 95 is a path this branch touches**, while 0 of them sit under `src/`, so the
+    served runtime these legs boot is byte-identical at both ends; the three `tests/` files among them are
+    `test_key_matrix_check.py`, `test_line_regime_needles_v26.py` and `test_witness_ci_boot_contract.py`, none of
+    them this unit's suite. The branch was rebased, so the certified heads are `e3c4f481e` (the binding) and
+    `71619befb` (the four wbs repairs and this item's corrections), and the head both legs re-ran at is `190c357cf`.
+    The rebase brought `31044a5c1`'s cite gate with it, and that gate went red on this branch for a reason worth
+    keeping: the unit's edit to `runIdentityEnterpriseJourney` had added one line net, which pushed the two spans
+    the decision register cites into `apps/web/e2e/preview-e2e.mjs` one line off the code they quote, and
+    `register-path-claims.mjs --md --check` read `PATHCHECK STALE` on exactly those two rows. Re-emitting the table
+    would have made the gate pass while pointing one line away from another line's evidence, so the fix went into
+    this unit's own edit instead: the two surface assertions now sit one line each side of the summary check,
+    eleven lines added and eleven removed against the cut base, the file its own length again, and the gate answers
+    **`PATHCHECK GREEN` over 778 cites with `markdown-path-claims.tsv` unchanged at 780 lines**. Both served legs then
+    ran in one boot at `190c357cf` (`D:/Temp/u26/boot-legs-25b.log`): `identity-gantt-served.mjs` again **192/192
+    over 14 scenarios** (`started_at` 16:41:15Z) and `identity-wbs-tree.mjs`, with the four repairs above in the
+    tree, **125/125 over its 14 `WB-*` scenarios** (`started_at` 16:48:43Z) — the figure item 23 was owed. Both
+    artifacts stamp `gitHead`, `head` and `testedCodeSha` as `190c357cfdaac7de8cf64f1151fdfa192ea8e2fe`, and the
+    port was swept by pid rather than guessed at (`listener 17856 still up at sweep 1`, `LEFT=0`). The journey this
+    unit edited needed three boots in the same window: two died on a document-load wait
+    (`WAIT_TIMEOUT: identity Enterprise in Persian document` at 116.5 s, then
+    `WAIT_TIMEOUT: the live portfolio is re-read before the exit` at 264.4 s — `D:/Temp/u26/legs-25c.log`,
+    `legs-25d.log`) with the host measured at 85–91 % load and 0.70–0.87 GB free, and the third answers
+    **green in 170.7 s** over eleven `ok` lines ending `identity Enterprise exits to /app carrying the chosen
+    register row` (`legs-25e.log`). No budget was raised to get that pass: both waits already carry the enlarged
+    figures an earlier unit wrote for exactly this host's slowness (90 s beside "46.4 s, 53.2 s, 59.0 s on this
+    host's served runtime", 60 s beside "measured 15.5 s to the first painted row on the CI-class host"), and the
+    assertion is the one that shipped. A sweep of the 48 orphaned shells the machine was holding was tried and
+    abandoned: `taskkill /PID … /F` did not return inside five seconds, which is the contention itself rather than a
+    finding about a tab.
     Coordinates: this unit inserts above most of the cites the older items carry, so each was settled by content and
     not by offset. `repoint-final-25.py` moved **34** numbers — a cite moves only when the line the cut base carries
     under the old number is the line this tree carries under the new one — `patch-map-25.py` rewrote **15** sentences
@@ -1202,7 +1238,8 @@ deployable contract whose *last* mile is a flag and a provider, not a missing HT
     22's six `app.js` offsets, item 23's forced read and filter at `:2729` and `:2913` with its register range at
     `:380-399`, and item 24's mobile-details pointer, which is `screens-eng.js:52` there and `:44` here. Arrow pairs
     and history-labelled quotations are left alone on purpose: they name a head, not a position. At this tree
-    `resolve-25.py` reads **290 located / 290 resolving on text / 7 ambiguous** and **0 coordinates do not resolve**;
+    `resolve-25.py` reads **294 located / 294 resolving on text / 7 ambiguous** and **0 coordinates do not resolve**
+    (290 before this item's own re-measurements added four cites);
     the seven are basenames this document uses for two files at once, registered where item 23 registered them.
     What stays open. **No GET on this composition answers a computed CPM result or a baseline delta**, so the two
     refused reads are made in order to be printed and nothing else consumes them; a card that turned a future 200
