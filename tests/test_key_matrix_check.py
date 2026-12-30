@@ -56,7 +56,9 @@ same sentence, because a cell can name a commit a reader can open and still poin
 - ``register-path-claims.mjs --check`` is green on the committed table, and the repairs it attests are read back out of
   that table rather than quoted from this file: the keyboard row that cited ``shell.ts:2004`` - a file the repository
   has never carried, three lines from where its menu row actually sits - resolves to
-  ``apps/web/src/workspace-desktop-shell.ts:2007``, the ``Tools Toolbar`` route cite moved off the blank line it was
+  ``apps/web/src/workspace-desktop-shell.ts:2068`` on this head (the number moves with every landing above it, which
+  is why the leg below pins each cite by the statement it must land on), the ``Tools Toolbar`` route cite moved off
+  the blank line it was
   resting on and onto ``_parse_scope``, and every keyboard cite that abbreviated ``pages.txt`` is ``cell-qualified`` to
   a corpus the same cell names;
 - ``KEY_PATH_CONTROL=1`` plants all four refusals plus four negative controls outside the checkout, so a plant that
@@ -1541,10 +1543,11 @@ def test_the_path_claims_table_matches_the_committed_register() -> None:
     assert all(r[5] not in PATH_REFUSALS for r in rows), [r for r in rows if r[5] in PATH_REFUSALS][:3]
 
     cell = {(r[0], r[1], r[4]): r for r in rows}
-    # K133's three cites named a file that has never existed, and were three lines short besides.
-    for cite, needle in (("apps/web/src/workspace-desktop-shell.ts:2007", "project.schedule-options"),
-                         ("apps/web/src/workspace-desktop-shell.ts:2069", "tools.level-resources"),
-                         ("apps/web/src/workspace-desktop-shell.ts:2369", "toolbar.schedule-options")):
+    # K133's three cites named a file that has never existed, and were three lines short besides. They are
+    # pinned by the statement each must land on, because every landing above them moves the numbers.
+    for cite, needle in (("apps/web/src/workspace-desktop-shell.ts:2068", "project.schedule-options"),
+                         ("apps/web/src/workspace-desktop-shell.ts:2130", "tools.level-resources"),
+                         ("apps/web/src/workspace-desktop-shell.ts:2433", "toolbar.schedule-options")):
         row = cell[("keyboard", "ENG-KEY-K133", cite)]
         assert row[5] == "full-path", row
         assert needle in row[9], "the cite resolves but not to the row it claims: %s" % row[-1]
@@ -1677,7 +1680,7 @@ def test_the_markdown_path_claims_table_matches_the_committed_prose() -> None:
         "the dissolve cite that rested on a drifted line is back"
     reset = cell[("docs/qa/CUBI_V26_LINE5_CLOSURE_2026-12-20.md", "apps/web/src/workspace-toolbar-view.ts:744-749")]
     assert reset[4] == "full-path" and "reset-rename" in reset[8], reset
-    main = cell[("docs/qa/CUBI_V26_USER_PREFERENCES_PARITY_2026-12-03.md", "apps/web/src/main.ts:8321")]
+    main = cell[("docs/qa/CUBI_V26_USER_PREFERENCES_PARITY_2026-12-03.md", "apps/web/src/main.ts:8434")]
     assert main[4] == "full-path" and "updateWorkspaceResourcesPage" in main[8], main
     # Forms that were refused, not merely moved: a clipped path and a cite resting on whitespace.
     assert not [r for r in rows if re.search(r"(^|/)shell\.ts:", r[3])], "a clipped shell.ts cite is published again"

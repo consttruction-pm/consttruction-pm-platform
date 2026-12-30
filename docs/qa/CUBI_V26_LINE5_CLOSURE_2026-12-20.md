@@ -353,7 +353,7 @@ because its buttons reposition rows and CUBI reorders through the stored WBS mov
 Nothing in this batch is a witness that did not already exist. Each evidence cell is derived from the committed leaf
 verdicts for that toolbar in `help-toolbar-parity.tsv` - the roster is quoted into the cell, so a reader can see which
 button carries which status - plus the rail family and command ids read from
-`apps/web/src/workspace-toolbar-registry.ts:26-57`, plus the two CI witnesses that actually exercised these rails:
+`apps/web/src/workspace-toolbar-registry.ts:29-60`, plus the two CI witnesses that actually exercised these rails:
 `toolbars-v26` (15 scenarios, Actions run 50956978313) and `toolbar-rails-v26` (28 observations, run 50962330828),
 both GREEN on `58bc5f3a6` and both main-reachable after CB-59. The PARTIAL cells name the missing half rather than
 rounding up: for Tools that is nine MATCH of nineteen leaves with Visualizer, Progress Spotlight, Progress Line,
@@ -606,9 +606,9 @@ grips kept painting while it was set. p.50's icon menu is the other half of the 
 Text Only, Image and Text, Begin a Group, Reset, Delete (`:2485-2518`), none of which had ever been a browser
 observation.
 
-The command now exists end to end: the id `view.lock-all-toolbars` (`apps/web/src/workspace-desktop-shell.ts:431`),
+The command now exists end to end: the id `view.lock-all-toolbars` (`apps/web/src/workspace-desktop-shell.ts:437`),
 the state field `toolbarsLocked` (:586), the View row placed after the family toggles and before the theme block
-with `checked: Boolean(state.toolbarsLocked)` (:1682-1687), read and toggled in `apps/web/src/main.ts:3603-3613`,
+with `checked: Boolean(state.toolbarsLocked)` (:1682-1687), read and toggled in `apps/web/src/main.ts:3611-3621`,
 and the row exempted from the View lettering that the Hot Keys table claims
 (`workspace-desktop-shell.ts:1146-1149`) so the keyboard matrix does not move. `docs/workspace/evidence/v26-keyboard-parity-2026-12-01/cubi-shortcut-catalogue.tsv`
 was re-scanned from the shipped menus by `scan-shortcut-catalogue.mjs` rather than hand-edited. The rail menu
@@ -689,7 +689,7 @@ returned a hard-coded `visible: true` (that file's :85 before this unit), so the
 PARTIAL was recording a real disagreement between the product and its manual, not a citation gap.
 
 The corpus decides the default now. `ToolbarFamilyDefinition` gained `defaultVisible?: boolean`
-(`apps/web/src/workspace-toolbar-registry.ts:30`), whose doc comment states the eighteen-section split and points at
+(`apps/web/src/workspace-toolbar-registry.ts:33`), whose doc comment states the eighteen-section split and points at
 the test that re-measures it; five families carry `defaultVisible: false` with their pages.txt cite on the line
 (:59, :65, :66, :67, :68); and `defaultFamilyState` reads the definition
 (`apps/web/src/workspace-toolbar-config.ts:80-92`, the value at :88) instead of a constant, so the rails, the
@@ -905,11 +905,11 @@ recorded that as placement; CB-64 fixes it.
 
 What ships is one read model and three entrances. `toolbarFamilyRows` (apps/web/src/workspace-toolbar-config.ts:561-585)
 maps the v2 document to `{id, en, fa, visible, rail, custom}` in rail order, and main.ts:6181 feeds it into the shell
-state (:6223) as `railToolbars` (typed at apps/web/src/workspace-desktop-shell.ts:618). The View menu builds
-`view.toolbars` with a submenu of exactly those rows (apps/web/src/workspace-desktop-shell.ts:1715-1743) - labelled
+state (:6223) as `railToolbars` (typed at apps/web/src/workspace-desktop-shell.ts:634). The View menu builds
+`view.toolbars` with a submenu of exactly those rows (apps/web/src/workspace-desktop-shell.ts:1776-1804) - labelled
 after the toolbar itself in both interface languages, `checked: family.visible`, no invented list - then a separator
 and `view.toolbars-customize`. `view.reset-all-toolbars` sits beside it (:1744-1751). All three commands are handled
-against the stored document (apps/web/src/main.ts:3613-3624, :3626-3629, :3632-3639), through the same
+against the stored document (apps/web/src/main.ts:3621-3632, :3626-3629, :3632-3639), through the same
 `setFamilyVisible` and `resetAllToolbars` the rail menu calls, so hiding a toolbar from the menu and hiding it from
 the rail are one write and CB-62a's rule about what a reset may touch holds on either path. Customize does not open a
 second dialog: `openToolbarCustomizeFromMenu` (apps/web/src/workspace-toolbar-view.ts:1298-1311) asks the rail module
@@ -1149,7 +1149,7 @@ the shipped dialog sent answered **400**. `4a37680e4` puts the pair on `value`, 
 `GlobalChangeAssignmentValue` to say the pair belongs in that domain, and pins both halves in
 `apps/web/src/workspace-replace.test.ts`, which had previously asserted the deviant shape and so proved nothing about
 the wire. Two more served-run findings were harness bugs with product-shaped causes: the boot took its locale from
-`navigator.language` (`apps/web/src/main.ts:9565`), so the walk witnessed Persian captions on this desktop and English
+`navigator.language` (`apps/web/src/main.ts:9678`), so the walk witnessed Persian captions on this desktop and English
 in CI until it pinned the locale after login; and scenarios 03-05 searched for the literal "activity", which is the
 *field's* name, so the engine's correct **404 `GLOBAL_CHANGE_NO_MATCHES`** was being read as a failure - the needle
 now comes off the first painted row, and scenario 04 additionally asserts a non-zero *changed* count, the half that
@@ -1232,7 +1232,7 @@ keeps line 1's comment and name before this unit's. That is why the register tot
 `zero-scenario=2`, keyboard 136 = 97 VERIFIED / 10 BLOCKED / 29 DOCUMENTED DIVERGENCE, context 193, search 52,
 toolbar 139 all identical before and after. HS-015's host-path gate re-ran green on the merged tree (`6 passed`), and
 the battery re-ran with it: 19 gates as wanted, the three ledger tests `61 passed`, the gate contracts `21 passed`.
-One cite genuinely moved: line 1's commit pushed `navigator.language` from `apps/web/src/main.ts:9547` to `:9565`, and
+One cite genuinely moved: line 1's commit pushed `navigator.language` from `apps/web/src/main.ts:9660` to `:9565`, and
 this section's cite was re-pinned to the line the merged tree actually has rather than left quoting a comment
 delimiter.
 
@@ -1320,7 +1320,7 @@ carries after a round trip: the window sends `step.preview.body` from the server
 `apps/web/src/workspace-global-changes.ts:335-336`), and `assignmentFromDocument` at `:546-559` reads a stored
 document back as `{value: "", replacement: pair}`. No witness drives a `replace_text` statement through that window.
 Neither does it claim `Ctrl+R` opens Replace: the Edit row prints that chord
-(`apps/web/src/workspace-desktop-shell.ts:1514`) while the shortcut catalogue gives the same chord to the
+(`apps/web/src/workspace-desktop-shell.ts:1570`) while the shortcut catalogue gives the same chord to the
 browser-reserved refresh substitute (`:2487`), a conflict this walk surfaced for the first time and booked against
 `ENG-KEY-K129`'s own row. Help keeps Replace with Find over the search results (docs/reference/help/engineering-v26/pages.txt:3030-3032, 5074-5076), which
 the row records as a field-scope divergence rather than parity. The walk pins English for scenarios 01-07 and Persian
@@ -1348,8 +1348,8 @@ re-derivation unit of its own, not a paragraph to smooth over in a Replace witne
 ## CB-69 (2026-12-26): the spotlight band ships, one Tools leaf leaves GAP, and K046 is re-verified on a witnessed chord
 
 PR #2843 landed as `82dd1d3c0c2992bd08d02ff4a2246d620f5545bf`. It put Help's Progress Spotlight on both surfaces the
-Chapter 2 tables name: `tools.progress-spotlight` on the Tools rail (`apps/web/src/workspace-toolbar-registry.ts:593`)
-and the View row that answers Alt-V, P (`apps/web/src/workspace-desktop-shell.ts:1124`, which moves the CUBI-only
+Chapter 2 tables name: `tools.progress-spotlight` on the Tools rail (`apps/web/src/workspace-toolbar-registry.ts:612`)
+and the View row that answers Alt-V, P (`apps/web/src/workspace-desktop-shell.ts:1176`, which moves the CUBI-only
 `view.collapse-to` to `k` at :1142), with the band's window computed in `apps/web/src/workspace-model.ts:770` and
 painted in `apps/web/src/workspace-view.ts:2910-2935`.
 

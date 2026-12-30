@@ -283,7 +283,7 @@ nothing owed. K068-K084 carried it from one sentence written inside `build-key-m
 `key-enterprise-absence-audit.mjs` is the instrument that reads that sentence against git and against the stage
 dumps the rows cite. The sentence did not survive it. The menu id was dropped at `8235b8af2` (2026-11-26, #2138
 through #2168) and re-added two days later at `ee90abf89` (2026-11-28, #2175) as the `organization` block at
-`apps/web/src/workspace-desktop-shell.ts:2030`, built by `getDesktopMenus` at `:1303` - so the family is live
+`apps/web/src/workspace-desktop-shell.ts:2091`, built by `getDesktopMenus` at `:1303` - so the family is live
 under another letter, not gone - and four of the seventeen commands have a measured row on that block while two
 more have a nearest label in a different menu. The adjudication therefore splits the family four ways instead of
 one: 11 `NOT_MODELLED` (no measured label, not even one within a stem of it), 2 `OTHER_MENU_CANDIDATE` (the
@@ -537,9 +537,9 @@ artifact.
   `src/construction_pm/deployment/migrations.py:1717`, the
   persistence defaults at `src/construction_pm/administration_persistence.py:735`, `renderUsers` at
   `apps/web/src/workspace-administration.ts:6944`, `set_modules` at `src/construction_pm/user_directory.py:1072`, the
-  unit-label pair at `apps/web/src/workspace-formats.ts:127-130` and `apps/web/src/workspace-view.ts:7712`, the composer
-  at `src/construction_pm/importing/reference_persistence.py:1304`, and the dissolve sentence at
-  `apps/web/src/workspace-view.ts:7207`. The pytest leg pins the superseded forms at zero, so one cannot come back
+  unit-label pair at `apps/web/src/workspace-formats.ts:127-130` and `apps/web/src/workspace-view.ts:7727`, the composer
+  at `src/construction_pm/importing/reference_persistence.py:1304`, and the dissolve sentences at
+  `apps/web/src/workspace-view.ts:7224-7225` (the server-cause sentence this cite carried was deleted as untrue by the Dissolve unit). The pytest leg pins the superseded forms at zero, so one cannot come back
   behind a passing count. The residue is booked as COV-06: a quoted-literal containment gate that asks whether the text
   a sentence claims is on that line actually is, with the rows already measured for it - `help-topic-verdicts.tsv`
   rows 31/36, `tests/test_summarize_spread_removal_v26.py`'s docstring, and the user preferences note's cites that

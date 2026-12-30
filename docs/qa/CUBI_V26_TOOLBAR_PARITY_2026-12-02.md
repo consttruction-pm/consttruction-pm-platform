@@ -68,7 +68,7 @@ pre-implementation state.
 
 | row | before | after | evidence |
 | --- | --- | --- | --- |
-| Assign Toolbar > Activity Codes | GAP | **MATCH** | `dict.activity-codes` runs `tools.activity-codes` (`apps/web/src/main.ts:2366`), which selects the Codes tab; the tab reads `GET /p6/codes` and writes `POST`/`DELETE /p6/code-assignments`. E2E scene 08 at `9a1e2f6`: assign `ACTIVITY_STATUS::IP`, remove the same pair, table rendered by value and by description (`docs/workspace/evidence/table-layout-line-numbers-prefs-v26-audit-2026-12-03-qoder-mainv7/`) |
+| Assign Toolbar > Activity Codes | GAP | **MATCH** | `dict.activity-codes` runs `tools.activity-codes` (`apps/web/src/main.ts:2374`), which selects the Codes tab; the tab reads `GET /p6/codes` and writes `POST`/`DELETE /p6/code-assignments`. E2E scene 08 at `9a1e2f6`: assign `ACTIVITY_STATUS::IP`, remove the same pair, table rendered by value and by description (`docs/workspace/evidence/table-layout-line-numbers-prefs-v26-audit-2026-12-03-qoder-mainv7/`) |
 | Dictionaries Toolbar > Activity Codes | GAP | **PARTIAL** | Same command opens the Codes tab, but no workspace editor calls `POST /api/projects/<id>/p6/codes` (`project_lifecycle_routes.py:6847`), so the dictionary itself cannot be maintained from the UI |
 
 The rebuild is mechanical: `node docs/qa/tools/v26-help-parity-audit/build-toolbar-parity.mjs`
@@ -111,9 +111,9 @@ CB-34's head rather than recalled: 124 commands / 23 families, 51 carrying a dis
 carry `disabledReason: always(...)`. The figures this file carried (125 commands, 54 with a reason, 9
 `always(...)`) were already stale before this unit: at CB-32's head the same register measured 125 commands,
 52 with a reason and 8 `always(...)`, because `edit.dissolve` left the unconditional list when CB-32 replaced
-its claim with the measured context sentence - today `apps/web/src/workspace-view.ts:7207`, the dissolve
-reason string the context item at `:3397` attaches, where CB-32's head had it at line 5448 of a file that has
-grown since - and CB-34 removes `enterprise.currencies` (fix-log CB-34).
+its claim with the measured context sentence - today `apps/web/src/workspace-view.ts:7237`, the rule whose
+two half-name sentences at `:7224` the context item at `:3404` attaches, where CB-32's head had it at line 5448
+of a file that has grown since, and whose server-cause half the Dissolve unit deleted as untrue - and CB-34 removes `enterprise.currencies` (fix-log CB-34).
 
 **2026-12-22 correction (HS-004).** The tallies above are CB-34's and are kept as what they
 measured. On `c2667181f` the same instrument reports **133 commands in 24 families**, all 133 placed
@@ -201,7 +201,7 @@ Each entry follows the audit chain: expected from Help, BEFORE, root cause, fix,
 - **BEFORE**: the rail rendered `data-desktop-window` on the button, the button looked enabled, and clicking it did
   nothing.
 - **Root cause**: the tool rails render into `#workspace`, which is a sibling of `.cp-desktop-host`, so the shell's
-  click router (`apps/web/src/workspace-desktop-shell.ts:2327`) never sees them. `apps/web/src/workspace-view.ts`
+  click router (`apps/web/src/workspace-desktop-shell.ts:2391`) never sees them. `apps/web/src/workspace-view.ts`
   delegated `[data-desktop-command]` but not `[data-desktop-window]`, and no other listener read that attribute.
   This was found by executing the click in a real browser, not by reading code.
 - **Fix**: `[data-desktop-window]` added to the workspace-view delegation selector and routed through a new
@@ -257,7 +257,7 @@ Each entry follows the audit chain: expected from Help, BEFORE, root cause, fix,
 Help defines Edit > Dissolve as deleting the activity and joining its predecessor to its successor with a
 finish-to-start relationship (`docs/reference/help/engineering-v26/pages.txt:4784`). CUBI's Dissolve rows model the WBS-band operation instead, so the
 rail button said "no server contract" for a capability that has nothing to do with the Help row. The registry reason
-(`apps/web/src/workspace-toolbar-registry.ts:133`) now states both facts; the row is reclassified GAP because no
+(`apps/web/src/workspace-toolbar-registry.ts:144`) now states both facts; the row is reclassified GAP because no
 command performs delete-and-join.
 
 ## Inactive commands, all determined (§3)
@@ -274,7 +274,7 @@ Those split into:
 | conditional (`whenWindow(...)`, capability callbacks, `adminOnly` role gate) | the remaining 48, of which 46 state `whenWindow(...)` | correct by design; a test asserts a window-scoped command states its reason outside its windows ("a command shown outside the window it can act on explains why") and another asserts an administrator command is refused for a non-administrator |
 
 The 4 commands that still carry `disabledReason: always(...)` - read out of the registry rather than
-recalled, at `apps/web/src/workspace-toolbar-registry.ts:279, 308, 460, 461` - and their
+recalled, at `apps/web/src/workspace-toolbar-registry.ts:288, 308, 460, 461` - and their
 disposition: `project.additional-activities` (DIVERGENCE: one canonical Activities window, window
 tabs), `edit.fill-down` (DIVERGENCE: per-record editing in Activity Details), `publish.pdf` and
 `publish.excel` (ENTERPRISE_SCOPE, both on `R.publish`). Three rows this file listed as
@@ -288,8 +288,8 @@ measured; whether those three surfaces behave as Help describes is their owning 
 Eight rows this file counted as permanently disabled no longer carry `disabledReason: always(...)`:
 `enterprise.users` (command:admin.users), `enterprise.audit` (command:admin.audit), `enterprise.udfs` (command:admin.udfs), `dict.activity-codes` (command:tools.activity-codes), `print.page-setup` (command:dialog.page-setup), `reports.wizard` (command:dialog.report-wizard) - each dispositioned by its own verdict row
 in `toolbar-verdicts.tsv` instead - plus `edit.dissolve`, whose reason CB-32 turned into the conditional
-`whenWindow(scheduleOnly, ...)` sentence that states Help's both-halves precondition and the measured route
-defect (`apps/web/src/workspace-toolbar-registry.ts:352`, `apps/web/src/workspace-view.ts:7207`, `:7220`), and `enterprise.currencies`, which CB-34
+`whenWindow(scheduleOnly, ...)` sentence that states Help's both-halves precondition and the route defect measured
+then (`apps/web/src/workspace-toolbar-registry.ts:363`, `apps/web/src/workspace-view.ts:7237`; the route half is gone - the Dissolve unit composed `dissolve_routes.py` and the rule now names only the missing link), and `enterprise.currencies`, which CB-34
 removed rather than dispositioned: Help v26 has one Currencies command, Admin > Currencies (docs/reference/help/engineering-v26/pages.txt:30247-30249,
 Action Toolbar :4148, Alt-A, C at :2204), the dictionary ships (`administration_api.py:462-582`,
 `tests/test_admin_currencies_v26.py`), and the removed row's own `run()` target was `command:admin.language`. An

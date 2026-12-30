@@ -78,7 +78,7 @@ reads of the committed TSVs.
 
 The Administration window's privilege grid is called **Permission Matrix** in CUBI
 (`apps/web/src/workspace-administration.ts:4624` `["matrix", "Permission Matrix",
-"ماتریس دسترسی"]`, `apps/web/src/workspace-toolbar-registry.ts:335`
+"ماتریس دسترسی"]`, `apps/web/src/workspace-toolbar-registry.ts:344`
 `cmd("admin.permissions", …)`, `apps/web/src/workspace-navigation.ts:42`). That name is
 ours, and the word does not exist in the v26 authority corpus: `matrix` has **zero**
 matches in `docs/reference/help/administration-v26/pages.txt` and **zero** in
@@ -831,7 +831,7 @@ untouched (`src/construction_pm/http/project_lifecycle_routes.py:1243-1254`) —
 because this command deletes, it takes no default and infers no intent.
 
 **The privilege is the box the page already needs.**
-`src/construction_pm/privilege_gates.py:586-591` maps every write method under
+`src/construction_pm/privilege_gates.py:599-604` maps every write method under
 `/p6/summarize`, DELETE included, to `project.summarize_projects` — the
 "Summarize Projects option" whose G57535-02 page is 488 (`:307`, quoted at
 `:581-585`) — so the removal rides the privilege the operator already needs to
@@ -897,7 +897,7 @@ the two store twins (`src/construction_pm/summarize_persistence.py:446-465`,
 `:468`, `:1006`; `src/construction_pm/summarize_postgres.py:500`), and the
 dialog's removal table (`apps/web/src/workspace-summarize.ts:977`, `:997`,
 `:1219`; `apps/web/src/workspace-dialogs.ts:2803-2839`, `:2999`;
-`apps/web/src/main.ts:5771-5826`) are this unit's. Witnesses:
+`apps/web/src/main.ts:5880-5935`) are this unit's. Witnesses:
 `tests/test_summarize_spread_removal_v26.py` (new, 18 legs, including the
 four-stage walk that runs with both boxes marked, clears `By calendar`, runs
 again, sees the calendar-era rows stand, removes them by name and reads the
@@ -1215,7 +1215,7 @@ truth the record holds.
 Decision: **Print is the window, not a write.** D-507 ruled Print has no endpoint and
 this unit kept it: the button hands the table the tab already painted to the host's own
 print dialog (`options.print`, else `window.print` - the two places CUBI prints today,
-apps/web/src/enterprise/pages/records.ts:240 and apps/web/src/main.ts:3635), and a
+apps/web/src/enterprise/pages/records.ts:240 and apps/web/src/main.ts:3643), and a
 runtime with neither repaints with "This window cannot open a print dialog."
 (apps/web/src/workspace-administration.ts:738, :7076, :7655-7685). A dead button is the
 one answer the operator cannot act on.
@@ -1366,7 +1366,7 @@ topics, by double clicking on the website and selecting Launch." ch.14 printed p
 (`:31250`) adds "Checkbox: Marked websites are launchable by users." Help names the observable
 result — the marked site becomes openable — and says nothing about a process being spawned. A
 browser-served deployment satisfies that sentence with the shell's own navigation call
-(`window.open(url, "_blank", "noopener,noreferrer")`, the same call `apps/web/src/main.ts:3616`
+(`window.open(url, "_blank", "noopener,noreferrer")`, the same call `apps/web/src/main.ts:3624`
 uses for Help itself). **D1 is closed by Help.** The coupling this row recorded to TOOLS-003's row
 113 is dropped: that row launches an administrator-defined *executable* ("Tools > Launch
 Application"), which a web application cannot start without a native handler; the two rows share
@@ -1429,7 +1429,7 @@ booked as a privilege-granularity residual on ADM-005b, not quietly widened or n
 Item (2) closed 2026-12-23 by **ADM-005c**: the editable notebook row body now carries `data-website-field`
 (`apps/web/src/workspace-activity-details.ts:1007`), which is the only selector `websiteTargetAt` consults on the
 edit half (`apps/web/src/workspace-website-launch.ts:387-395`) and the attribute the single app-root bind listens
-for (`apps/web/src/main.ts:2644`, whose comment already named "notebook notes in the Details pane"). A URL typed
+for (`apps/web/src/main.ts:2652`, whose comment already named "notebook notes in the Details pane"). A URL typed
 into a notebook row therefore answers a right-click with Launch and Copy before any save, exactly as a UDF text
 field does; a double-click there stays inert by the same convention (`websiteTargetAt` returns the field only for
 the right-click half, and the bind's double-click path skips edit fields on purpose). Two comparisons guard the
@@ -2014,7 +2014,7 @@ is the part worth keeping.
    and `the organization's Save drops the one key its row cannot carry` reads the payload instead
    of the reply; P7 removes the delete and reddens exactly that leg.
 2. *A rebuild that spends the tab twice.* A preferences write queues two independent background
-   reads — `loadActiveActivityDurationDefault` (apps/web/src/main.ts:8621) and
+   reads — `loadActiveActivityDurationDefault` (apps/web/src/main.ts:8734) and
    `loadActiveOnlineHelpPreference` (:8695) — because `onPreferencesSaved` nulls the caches they
    would otherwise answer from, and each repaints the workspace through
    `renderAppPreservingDrafts` (:2535), which rebuilds the window node (`workspace-view.ts:5763`)
@@ -2461,7 +2461,7 @@ project B - the label was the whole of the tenancy. Nine parity rows describe th
 and all nine sat at GAP behind a sentence that was true when written: "No global activity-code register exists". The
 client half had been built for them - the three dialogs, subject areas, scope filter and scope kind at
 `apps/web/src/workspace-code-dictionary.ts:42-69`, the command `dict.global-codes` at
-`apps/web/src/workspace-toolbar-registry.ts:505` inside a family that is off on a first run (:68), the window markup at
+`apps/web/src/workspace-toolbar-registry.ts:524` inside a family that is off on a first run (:68), the window markup at
 `apps/web/src/workspace-dialogs.ts:3412-3487` - and no served browser had ever opened it.
 
 What ships here is one route branch and one scope helper. `src/construction_pm/http/project_lifecycle_routes.py:11079-11090`
@@ -2471,8 +2471,8 @@ separately so the ceiling that binds the write stays the project's own (`P6CodeA
 `src/construction_pm/p6_code_api.py:220-259`). The repository refuses the two shapes that would lie quietly: a row filed
 at the catalogue key that is not labelled Global, and a labelled row filed at a project key
 (`GLOBAL_CATALOGUE_SCOPE_MISMATCH`, `GLOBAL_CATALOGUE_REVISION_IMMUTABLE`, :48-63). The client names the tenant in the
-body (`workspace-code-dictionary.ts:65`, `:69`, applied at `apps/web/src/main.ts:5489-5556`), and the box the write costs
-is chosen from the record's own fields (`src/construction_pm/privilege_gates.py:807-816`, verb map at :878-883).
+body (`workspace-code-dictionary.ts:65`, `:69`, applied at `apps/web/src/main.ts:5598-5665`), and the box the write costs
+is chosen from the record's own fields (`src/construction_pm/privilege_gates.py:820-829`, verb map at :878-883).
 
 The five reasons, numbered because 7 comments under `src/`, `apps/` and `tests/` cite them as `D-731 §N` and the test module promises its legs arrive
 "in the order the decision register states it" (tests/test_adm004p_global_codes_wire.py:9-17):
@@ -2481,7 +2481,7 @@ The five reasons, numbered because 7 comments under `src/`, `apps/` and `tests/`
    project's key, so the word described a row instead of addressing one, and
    `src/construction_pm/http/project_lifecycle_routes.py:11082` is the branch that ends it.
 2. **§2 - the route honours the tenancy for every family, and the box that answers is chosen per family.**
-   `src/construction_pm/privilege_gates.py:807-816` diverts on what the record is rather than on the path it arrived
+   `src/construction_pm/privilege_gates.py:820-829` diverts on what the record is rather than on the path it arrived
    through, so a Global *resource* code keeps its own page's box instead of being refused for an activity-code box its
    profile cannot hold, and a refusal that does name a box names one the operator can tick.
 3. **§3 - one tenant-wide row on a catalogue key, with no schema change.** The row is an ordinary row at an address
@@ -2775,7 +2775,7 @@ asserts nine of those flags, and `permission_matrix()` builds its list from the 
 `src/construction_pm/application/authorization.py:25-54`), which holds twenty-one values because
 `project.members.manage` and `project.settings.manage` shipped as owner-delegable grants
 (`authorization.py:34-35`). The window's nineteen tabs are `ADMIN_TAB_KEYS`
-(`apps/web/src/main.ts:916-943`), each of which is already justified there against ch. 12 printed
+(`apps/web/src/main.ts:924-951`), each of which is already justified there against ch. 12 printed
 pp. 3 and 6-7. So the sets are not drift to be re-frozen; they are the contract, and the harnesses
 were asserting a photograph of them.
 
