@@ -3210,3 +3210,96 @@ above, and the reflection flow's page evidence remains SC-12's harness (closed 2
 `verdict=GREEN scenarios=5 pass=5 fail=0` at `2527aed38`) and SC-42's S17. Nothing in the Help parity matrix
 moves for this unit: a new assistant capability is not a Help clause, and no row is raised without a witness of it.
 
+### SC-44 — the register journey was structurally unpassable since SC-41, and v9 re-states it on the shipped menu (e2e, 2026-12-31)
+
+**What this unit is.** The owner asked for one real page-level run of the difference-report witness
+(**S13/S14**) and the fix of whatever that run proved broken, rather than another audit cycle. The run
+happened, and what it proved was not a difference-report defect: it proved that
+`apps/web/e2e/projects-scenario-e2e.mjs` — the instrument DEC-017's page witness, DEC-015's **S17** and the
+2026-12-21 Copy Baselines walk in `docs/deploy/PRODUCTION_VERCEL.md` are all booked on — had been unable to
+finish since the day SC-41 landed.
+
+**The proven defect, measured before any edit.** First run of the series, worktree clean under `apps/web`
+(`dirty 0`), contract still `cubi-scenario-register-mount.v8`:
+
+```
+[S1] a normal project row's context menu offers Create Reflection
+  FAIL S1. a normal project row's context menu offers Create Reflection
+status failed pass 0 nonpass 1 skipped 0 exceptions 0 consoleErrors 0 apiFailures 0 expected 0 dirty 0
+E2E FAILED: ASSERTION_FAILED: unexpected menu items: [{"command":"scenario.create-reflection","text":"Create
+Reflection","disabled":false,"reason":null},{"command":"project.delete","text":"Delete","disabled":false,
+"reason":null}]
+```
+
+The journey aborts at its first leg, so S13/S14 were never reached at all — and the failure names the page's
+answer precisely: the served row menu carries Help p.24's **Delete** next to the scenario command, enabled, with
+no reason. That is the shipped product, not a regression: SC-41's `001d260accd9e66c5039aa825af84e3b4fc4eb62`
+("the Projects register's Delete is routed, painted and witnessed in a served preview (SC-41, row 89)", PR #2708,
+authored and committed 2026-12-22T16:35:46+03:30) is the commit that added `deleteItems` to every shape
+`projectRowMenuItems` returns (`apps/web/src/workspace-view.ts:3596-3655`). This harness was last walked on
+2026-12-21 at `2527aed38` (SC-42, PR #2632), and the last green artifacts of it are older than the landing that
+voided them: CI `50717655411` at `32262b5d1` (`scenarios=21 pass=21`, 2026-12-21) and CI `50937593848` at
+`2b0be91fb` (`status=passed scenarios=21 pass=21 fail=0`, `capturedAt=2026-12-22T00:46:59.977Z` — about twelve
+and a half hours before SC-41 landed). Nine days of a witness that reads green in the registers above it and
+cannot run.
+
+**The fix.** `93f3cbf10` — `test(e2e): re-state the scenario witness's row-menu legs on the shipped menu (v9)`.
+S1 now pins the two items a personal row actually answers (command, text, `disabled === false`, `reason === null`
+for each), S3 pins the reflection row's three — Compare with Source, Preview Changes to Project, Delete — under
+the same per-item discipline, and the contract moves v8 → v9 in both the report and the harness-error fallback.
+No expectation was loosened to reach green: the only numbers that changed are two menu-item counts, and they
+changed to what the merged code says. Both legs got stronger than they were, because the bare
+`menu.items.length === N` rule they replaced asserted nothing about which command sat in which slot, while the
+two menus' distinguishing first commands (`scenario.create-reflection` versus
+`scenario.compare-with-source`) are now named — which is the anti-swap guarantee the comments had always claimed.
+The read-only shape stays witnessed where it was: **S7** holds the shared-reference row whose Delete arrives
+disabled with p.24's reason, so nothing about SC-41's guard went unasserted to buy this green.
+
+**Instrument gate, measured.** `node --test e2e/harness-selectors.test.mjs e2e/witness-boot.test.mjs
+e2e/witness-control.test.mjs` → **101 tests, 101 passed, 0 failed, 0 skipped** (`duration_ms 232979`, exit 0),
+run against the edited harness before it was committed. `node --check` is clean on the file.
+
+**Page witness — the artifact this row books.** Re-run on a worktree with nothing dirty under `apps/web`, so the
+commit credited is the commit served. `docs/workspace/evidence/scenario-register-mount-2026-12-08/projects-scenario-evidence.json`:
+
+```
+contract cubi-scenario-register-mount.v9  status passed  gitHead 93f3cbf10  testedCodeSha 93f3cbf10
+capturedAt 2026-12-30T21:12:05.008Z  passed 21  failed 0  skipped 0
+exceptions 0  consoleErrors 0  apiFailures 0  expected 2  dirty 0
+```
+
+`status passed pass 21 nonpass 0 skipped 0 exceptions 0 consoleErrors 0 apiFailures 0 expected 2 dirty 0`, probe
+exit 0, 29 screenshots. The two expected refusals are the ones the harness has tagged since SC-09/DEC-008: S9's
+409 `SCENARIO_ALREADY_MERGED` on the preview route and S7's 403 on a shared reference's reflections. Pass records
+run S1, S2, S2b, S3, S4, S4b, S5, S5b, S8, S8b, S9, S10, S11, S12, S13, S14, S15, S6, S7, S16, S17.
+
+**What S13 and S14 say now (DEC-017's own legs, green for the first time since CI `50937593848` on 2026-12-22).** S13 (21:16:46.262Z) opens
+the Display menu over the live grid of `preview-rps-01-R7`: the seven commands it offers are
+`copy, select-all, find, find-next, print-preview, expand-all, collapse-all`, Find answers `1 of 1` inside the
+`A100` band, and Copy reports `1 row copied.` against a one-line capture. S14 (21:16:56.679Z) collapses the node
+holding `A100` and reads the print document inside the frame: paper `size: A4 landscape; margin: 10mm 10mm 10mm
+10mm;` from `paperSource: application rule`, `printedRows 1` against `visibleRows 1`, `mergeMarks 1` surviving the
+collapse, the note `Collapsed node: 1 difference (1 marked for merge) are not printed.`, the HTML command writing
+`difference-report-preview-rps-01-R7-diff-cubi-preview-tenant-preview-rps-01-R7-99fd1859cfde5a00.html` at **2818
+bytes**, and `printPassCalls 1` — one print pass on one sheet, with no page-stepping control to click, which is
+the divergence DEC-017 records rather than a gap the operator discovers. `reportContract` is
+`cubi-scenario-difference-report.v1`. The byte count and reflection id differ from DEC-017's original row (2538
+bytes on `-R6`) because this is a fresh journey on a current tree, not a restatement of that one; every claim that
+row made is re-measured here, and none of it moved the conclusion.
+
+**Register prose that this run made stale, corrected rather than left to rot.**
+`docs/architecture/SCENARIO_SERVICE_DECISION_REGISTER.md:56-58` still said the S13/S14 page witness "is queued
+behind this host's resource gate and is recorded in the fix log when it runs, not before", written earlier on the
+same day its own DEC-017 **Page-level witness (executed)** paragraph — `:950-961` before this unit, `:962-973`
+after the header refresh that names it — declared that witness executed. The header refresh paragraph now records
+the v9 walk and points at this row, so the file's two halves agree about what happened and when, and
+DEC-017's executed block keeps its `v7`/`fb60749c1` numbers as the artifact they were.
+
+**Limits.** This is a local witness on a branch head (`93f3cbf10`), which is exactly what the bundle's
+`dirty 0`/`testedCodeSha` pair exists to say honestly; it is not a CI artifact, and no merge or deployment is
+implied by it. The 21-leg journey and the 101-test instrument gate were run on the tree above, and
+`docs/deploy/PRODUCTION_VERCEL.md` row 84's capacity note still holds for this host: a run of this size does not
+overlap another line's gate, which is why the series here was serial. What this row does not re-litigate: the six
+scenario capabilities themselves, which the owner ruled closed to further audit — the only product claim it makes
+is that the page witness works again and that DEC-017's S13/S14 legs are green on the current tree.
+
