@@ -6,40 +6,42 @@
 # line's own rule says a number already claimed outside main is not a heading to land on, and the first seat
 # this unit took, D-748, turned out to be one: open pull #2909, branch line4/row107-except-list-loud-2026-12-29,
 # books it. The row moved to D-749, the first free number the same survey names, and every register leg in
-# logs/gates.log was re-measured there. Section one is the print taken on the tree this unit ships; section
-# two is the earlier print, carried whole because it is the witness that the collision was seen rather than
-# assumed.
+# logs/gates.log was re-measured there. #2909 then merged and took D-748 for itself, so the seat was re-derived
+# rather than kept by habit: section one is that re-derivation, on a main whose maximum heading is now D-748 and
+# whose first free number is still D-749, taken on the commit this unit ships (2026-12-30T06:23Z). Section two is the earlier
+# print, carried whole because it is the witness that the collision was seen rather than assumed.
+# Neither print is the landing check. The rule asks for the number to be re-derived from live main immediately
+# before the squash, so if main moves again between this file and the merge, the PR's final comment carries the
+# newer print and this pack keeps these two.
 
 
 === X6a live fetch first, so "main" means the remote main and not a remembered one
-    git fetch --prune origin -> rc=0 | no output
-    origin/main 11244cb0e4 | this head 11244cb0e4 | this branch 0 commit(s) above main
-    main tip: 11244cb0e 2026-12-30T05:48Z COV-04f: re-derive the carry provenance main can read after #2906 (#2910)
+    git fetch --prune origin -> rc=0 |  * [new branch]          line5/cov05-markdown-path-claims-2026-12-30 -> origin/line5/cov05-markdown-path-claims-2026-12-
+    origin/main 4e74a0cc48 | this head d4e1000c9f | this branch 2 commit(s) above main
+    main tip: 4e74a0cc4 2026-12-30T07:22Z HS-037: the fence reports an unreadable --except list instead of walking over it (#2909)
 
 === X6b main's register, read from the live remote ref
-    headings on origin/main: 76 | distinct: 76 | max: D-747
+    headings on origin/main: 77 | distinct: 77 | max: D-748
     duplicated on main itself: none
-    the top of the range: D-735, D-736, D-737, D-738, D-739, D-740, D-741, D-742, D-743, D-744, D-745, D-747
+    the top of the range: D-735, D-736, D-737, D-738, D-739, D-740, D-741, D-742, D-743, D-744, D-745, D-747, D-748
     is D-749 among main's headings: False
 
 === X6c this branch's register, and what it adds over main
-    (this leg reads the working file rather than HEAD: the seat is written but not yet committed)
-    headings on this seat: 77 | distinct: 77 | added over main: D-749
+    (this leg reads the working file. HEAD is d4e1000c9 and `git diff --quiet HEAD -- docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md` returned rc=0, so HEAD holds the same bytes as the file this leg counts: the seat is committed.)
+    headings on this seat: 78 | distinct: 78 | added over main: D-749
     exactly one new heading, and it is the offered one: True
 
 === X6d branches that moved recently, read for the same range
-    origin refs this clone can see: 2101 | moved within 21 days: 285 | older, not read: 1815
-    headings at or above D-740 that a recent branch holds and main does not: 2
+    origin refs this clone can see: 2102 | moved within 21 days: 283 | older, not read: 1818
+    headings at or above D-740 that a recent branch holds and main does not: 1
       D-746   x1  origin/enterprise/adm-004q-code-edit-and-colour
-      D-748   x1  origin/line4/row107-except-list-loud-2026-12-29
     this unit's own branch books 0 heading(s) main lacks; excluded as not a competing claim: origin/line3/pwrc23-element-style-key-map-2026-12-29
 
 === X6e open pull heads GitHub lists right now (a branch without a PR is in X6d; a PR head is here too)
-    open PRs against main: 137
-    heads read: 7 (0 of them pulled from refs/pull/<n>/head into FETCH_HEAD, no ref written)
+    open PRs against main: 136
+    heads read: 6 (0 of them pulled from refs/pull/<n>/head into FETCH_HEAD, no ref written)
     open PRs older than 7 days whose head this clone still cannot read: 130
       D-746   x1  #2882 enterprise/adm-004q-code-edit-and-colour
-      D-748   x1  #2909 line4/row107-except-list-loud-2026-12-29
     this unit's own open pull, excluded because it is the pull being landed: not in the open list
 
 === X6f the verdict the rule asks for
