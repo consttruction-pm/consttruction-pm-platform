@@ -1004,15 +1004,26 @@ ENGINEERING_CONCEPTS: Final[tuple[EngineeringConcept, ...]] = (
         "Schedule recalculation run",
         "The durable run the recalculate control queues: one job over a published schedule "
         "snapshot, held in the job register through queued, leased, succeeded, failed and "
-        "cancelled, and calculated by a worker rather than inside the request.",
+        "cancelled, and calculated by a worker rather than inside the request. Mission 83419 U1 "
+        "cycle 3 added one full token each to the Russian and Chinese rows — «пересчитай» and "
+        "«重新计算进度» — after measuring that the ACTION_TERMS create cue alone could not land "
+        "these sentences: Russian tied the run with every other create tool because no word of "
+        "«пересчитай расписание» names this concept, and Chinese never reaches a four-character "
+        "term through the bigram index, so the compound as typed is the only spelling that can "
+        "hit. The noun phrase «пересчёт расписания» was measured and rejected here, because its "
+        "parts would publish the generic schedule noun onto this concept and pull a baseline "
+        "request off its own command.",
         ("صف دوباره‌محاسبه زمان‌بندی", "دوباره‌محاسبه زمان‌بندی"),
         ("صف الحساب", "إعادة حساب الجدولة"),
         ("yeniden hesaplama kuyruğu", "yeniden hesaplama koşusu"),
         ("file de calcul", "recalcul de planning"),
         ("Berechnungswarteschlange", "Neuberechnungslauf"),
         ("cola de recálculo", "recálculo del plan"),
-        ("очередь расчёта", "пересчёт плана"),
-        ("计算队列", "重新计算任务"),
+        ("очередь расчёта", "пересчёт плана", "пересчитай"),
+        # The third zh token is the recalculate-progress compound users type as one word;
+        # «重新计算任务» is the published alias the UI states, and the bigram index cannot
+        # bridge a four-character term to the fused token, so the compound itself is indexed.
+        ("计算队列", "重新计算任务", "重新计算进度"),
         ("गणना कतार", "पुनर्गणना रन"),
         en=("recalculation queue", "recalculate schedule"),
     ),

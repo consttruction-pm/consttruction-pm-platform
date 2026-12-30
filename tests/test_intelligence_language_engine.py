@@ -2213,9 +2213,13 @@ CALC_PROSE: list[tuple[str, str, str]] = [
     ("es", "recalcula el plan", "MISSING_PARAMETERS"),
     ("en", "recalculate the schedule now", "AMBIGUOUS"),
     ("en", "queue a calculation for S-PROD", "NO_MATCH"),
+    # The bare verb stays an analysis — «محاسبه» asks to see the number the grid already has,
+    # «بازمحاسبه» asks for a new one — and the two recompute imperatives below joined the write
+    # side on 2026-12-30 with the cue plus concept-token pair mission 83419 U1 cycle 3 measured.
     ("fa", f"زمان{ZWNJ}بندی را محاسبه کن", "schedule.health_summary"),
-    ("ru", "пересчитай расписание", "schedule.health_summary"),
-    ("zh", "重新计算进度", "schedule.health_summary"),
+    ("fa", f"زمان{ZWNJ}بندی را بازمحاسبه کن", "MISSING_PARAMETERS"),
+    ("ru", "пересчитай расписание", "MISSING_PARAMETERS"),
+    ("zh", "重新计算进度", "MISSING_PARAMETERS"),
     ("hi", "शेड्यूल की पुनर्गणना करें", "NO_MATCH"),
 ]
 
@@ -2355,17 +2359,26 @@ def test_the_run_leaves_the_grids_own_row_number_with_the_grid(live_tools: dict)
             assert resolution.command.payload["reflection_project_id"] == "RPS-01", sentence
 
 
-def test_a_prose_recalculate_imperative_is_still_a_gap_in_three_languages(
+def test_the_prose_recompute_imperatives_reach_the_write_where_served(
     live_tools: dict,
 ) -> None:
-    # Measured, not smoothed over. The run vocabulary is phrase-shaped, so an imperative built from
-    # the plain verb («пересчитай расписание», «زمان‌بندی را محاسبه کن», «重新计算进度») still answers
-    # a read, and that read is exactly the surface whose numbers the imperative wants refreshed.
-    # Six of the ten reach this write: four ask for the snapshot the sentence never named, and two
-    # answer it as a question. Closing the remaining three needs a per-language "recompute" verb cue
-    # in ``lexicon.ACTION_TERMS``, which is a resolver change and not this row's business; pinning
-    # the state here is what stops the next person from reading the ten green ids above as ten
-    # languages fully served.
+    # Released from gap-pinning by mission 83419 U1 cycle 3 on 2026-12-30. What this test used to
+    # pin — that an imperative built from the plain verb still answered a read in fa, ru and zh —
+    # measured as three different problems, and the fix is three different shapes: Persian
+    # «زمان‌بندی را بازمحاسبه کن» needed only the create cue «بازمحاسبه», because its subject word
+    # already singles the schedule family out; Russian «пересчитай расписание» with the cue alone
+    # tied all five create tools, since no word of the sentence names the run, and needed the verb
+    # «пересчитай» itself claimed by the run row — the plausible noun phrase «пересчёт
+    # расписания» was measured and rejected, because its parts index pulled «сохрани расписание
+    # как новую базу» off its own ambiguity and onto the run; Chinese fuses verb and object into
+    # one token that the bigram index cannot bridge to a four-character term, so «重新计算进度» as
+    # typed is indexed in both tables. The legs this cycle released ask the run itself for the
+    # snapshot the sentence never names (``snapshot_id``); the four legs that always passed reach
+    # the comparison grid's clarification for ``reflection_project_id`` through their phrase
+    # aliases, which is the measured shape, not a smoothing. The bare Persian «محاسبه» stays a
+    # read on purpose — to compute is to be shown, to re-compute is to start the job — English
+    # stays two answers (the near-synonym pair that asks which command, the queue phrase that
+    # refuses), and Hindi's NO_MATCH stands until its locale work in A-04.
     for code, sentence, wanted in CALC_PROSE:
         resolution = resolve_request(
             sentence, tools=live_tools, language=code, today="2026-12-22"
@@ -2376,6 +2389,10 @@ def test_a_prose_recalculate_imperative_is_still_a_gap_in_three_languages(
             else resolution.code
         )
         assert winner == wanted, (code, sentence, winner, resolution.reply)
+        if sentence in {
+            f"زمان{ZWNJ}بندی را بازمحاسبه کن", "пересчитай расписание", "重新计算进度"
+        }:
+            assert resolution.missing == ("snapshot_id",), (code, sentence, resolution.missing)
 
 
 def test_the_run_is_annotated_as_a_write_on_its_own_subject_words(live_tools: dict) -> None:

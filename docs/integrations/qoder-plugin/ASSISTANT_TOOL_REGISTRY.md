@@ -965,7 +965,7 @@ section was written, the tenth being `test_the_reads_follow_the_run_the_route_qu
 which this family added — selected by:
 
 ```bash
-PYTHONPATH=src CUBI_AI_ACTIONS_ENABLED=1 py -3 -m pytest tests/test_intelligence_language_engine.py -k "recalculation_request or second_spelling or calculate_answer_survives or both_annotations or run_concept or english_routes or question_about_a_calculation or run_vocabulary or bare_calculation or read_only_session or run_leaves or prose_recalculate or run_is_annotated" -q
+PYTHONPATH=src CUBI_AI_ACTIONS_ENABLED=1 py -3 -m pytest tests/test_intelligence_language_engine.py -k "recalculation_request or second_spelling or calculate_answer_survives or both_annotations or run_concept or english_routes or question_about_a_calculation or run_vocabulary or bare_calculation or read_only_session or run_leaves or recompute_imperatives or run_is_annotated" -q
 PYTHONPATH=src py -3 -m pytest tests/test_ai_action_schedule_calculate_tools.py -q
 PYTHONPATH=src py -3 -m pytest tests/architecture/test_production_runtime_scheduling_job_wiring.py -q
 ```
@@ -1002,6 +1002,23 @@ the concept alone until `tool_signature` stops claiming `schedule_run` — so Ar
 Spanish, French and Russian route on either annotation while Turkish routes only on its published spelling
 (`yeniden hesaplama koşusu`) and the other three only on the hint's verb. `test_both_annotations_carry_the_run_routing`
 asserts that split per language.
+
+Mission 83419 U1 cycle 3 (2026-12-30) released the prose gap this section
+pinned. The sentence set `CALC_PROSE` used to answer a read in Persian, Russian and Chinese; it now reaches
+the run's own `snapshot_id` clarification in all three, through three different measured shapes. Persian
+`زمان‌بندی را بازمحاسبه کن` needed only the new create cue `بازمحاسبه` — the bare `محاسبه` deliberately
+stays on the analyze row, because to compute is to be shown and to re-compute is to start the job, and the
+old leg stays pinned as a read beside the new one. Russian `пересчитай расписание` with the cue alone tied
+all five create tools within the margin, because no word of the sentence names the run concept; the release
+therefore claims the verb `пересчитай` on the concept row too. The plausible noun phrase `пересчёт
+расписания` was measured and rejected for that slot: its parts index publishes the generic schedule noun
+onto the run, and with it the baseline request `сохрани расписание как новую базу` left its own ambiguity
+and landed on `schedule.calculate`. Chinese fuses verb and object into one token (`重新计算进度`) that the
+bigram index cannot bridge to a four-character term, so the compound as typed is indexed in both tables —
+the earlier attempts at the `ACTION_TERMS`-only fix left the leg on the read because `计算` is already this
+language's analyze word. The Hindi leg stays `NO_MATCH` until its locale work (A-04), and the English pair
+stands as measured. The released legs and the bare-Persian leg are pinned, slot named, in
+`test_the_prose_recompute_imperatives_reach_the_write_where_served`.
 
 ### The two reads of that run
 
@@ -1917,7 +1934,7 @@ PYTHONPATH=src py -3 -m pytest tests/architecture/test_production_runtime_schedu
 # lifecycle sink removed (1 of 9 then, 1 of 10 on 2026-12-27 with this family's tenth leg green — it adopts its
 # own holder, so only the leg that reads the deployed call site can fail). Each restores its file byte-for-byte, hash-pinned before and after, and the
 # tree is clean of mutant residue afterwards.
-PYTHONPATH=src CUBI_AI_ACTIONS_ENABLED=1 py -3 -m pytest tests/test_intelligence_language_engine.py -k "recalculation_request or second_spelling or calculate_answer_survives or both_annotations or run_concept or english_routes or question_about_a_calculation or run_vocabulary or bare_calculation or read_only_session or run_leaves or prose_recalculate or run_is_annotated" -q
+PYTHONPATH=src CUBI_AI_ACTIONS_ENABLED=1 py -3 -m pytest tests/test_intelligence_language_engine.py -k "recalculation_request or second_spelling or calculate_answer_survives or both_annotations or run_concept or english_routes or question_about_a_calculation or run_vocabulary or bare_calculation or read_only_session or run_leaves or recompute_imperatives or run_is_annotated" -q
 PYTHONPATH=src py -3 -m pytest tests/test_ai_action_schedule_calculate_tools.py tests/architecture/test_production_runtime_scheduling_job_wiring.py -q
 PYTHONPATH=src py -3 -m pytest tests/architecture/test_ai_action_tool_contracts.py tests/test_ai_action_tool_registry.py -q
 

@@ -57,7 +57,11 @@ REGISTRY_ACTIONS: Final[Mapping[str, frozenset[str]]] = {
 
 ACTION_TERMS: Final[Mapping[str, Mapping[str, tuple[str, ...]]]] = {
     "create": {
-        "fa": ("بساز", "ساخت", "ایجاد", "ثبت", "اضافه", "افزودن", "بگیر"),
+        # «بازمحاسبه» (recompute) is the imperative mission 83419 U1 cycle 3 measured landing
+        # «زمان‌بندی را بازمحاسبه کن» on the run's own missing-slot clarification. The bare
+        # «محاسبه» stays on the analyze row on purpose: asking to *calculate* is asking to see,
+        # asking to *re-calculate* is starting the job.
+        "fa": ("بساز", "ساخت", "ایجاد", "ثبت", "اضافه", "افزودن", "بگیر", "بازمحاسبه"),
         "en": ("create", "add", "new", "register", "make", "insert"),
         "ar": ("أنشئ", "انشاء", "أضف", "تسجيل", "اعمل"),
         "tr": ("oluştur", "olustur", "ekle", "yarat"),
@@ -67,8 +71,12 @@ ACTION_TERMS: Final[Mapping[str, Mapping[str, tuple[str, ...]]]] = {
         "fr": ("créer", "creer", "crée", "cree", "ajouter", "ajoute", "nouveau"),
         "de": ("anlegen", "erstellen", "erzeuge", "erzeugen", "hinzufügen", "neue", "neuen"),
         "es": ("crear", "crea", "añadir", "añade", "agregar", "agrega", "nuevo"),
-        "ru": ("создать", "создай", "добавить", "новый"),
-        "zh": ("创建", "建立", "新增", "添加"),
+        # The recompute imperatives join as the typed verb forms (Russian) and the typed
+        # compound (Chinese): measured on this table alone, «пересчитай расписание» tied
+        # every create tool within the margin, and «计算» is already this language's analyze
+        # word, so the release needed these cues *and* the concept tokens cycle 3 published.
+        "ru": ("создать", "создай", "добавить", "новый", "пересчитай"),
+        "zh": ("创建", "建立", "新增", "添加", "重新计算进度"),
         "hi": ("बनाएं", "बनाओ", "बनाएँ", "जोड़ें", "नया"),
     },
     "read": {
