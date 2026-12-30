@@ -1,0 +1,5 @@
+$ node <repo>/docs/qa/tools/v26-help-parity-audit/register-evidence-resolve.mjs --register=<the register as this branch's worktree holds it>
+exit 0
+rows 141 kinds {"ci":129,"resolvable":3,"phrase-only":9} relocatable_rows 0 unresolvable 0 ambiguous 0 phrase_only 9
+PROPOSED only - 0 rows would change citation columns
+GREEN: every named citation resolves to exactly one tracked file

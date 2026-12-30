@@ -138,6 +138,33 @@ CI_CERTIFIABLE = [
     # try/catch and the recorded status, the six viewport/locale pairs are the scenario list the verdict step
     # reads, and the row can be booked off a CI artifact rather than an isolated exit code.
     "workspace-visual-acceptance-v26",
+
+    # REG-CI-4 (line 2, witness governance): eight register rows carried a VERIFIED status whose evidence column
+    # named a local run rather than a CI witness - register lines 3, 11, 28, 29, 30, 31, 51 and 54 at
+    # `ef4d11c9b`, all reading `isolated-log` or `artifact-json`. The census pin
+    # `docs/qa/tools/v26-help-parity-audit/register-evidence-kinds.json` calls that bucket phrase-only: the
+    # text mentions a run but no downloadable artifact was cited. Listing a harness here is what makes the CI
+    # leg citable at all, because the witness verdict step only certifies a harness the boot contract covers.
+    # Measured before listing, not assumed: violations() returns [] for all nine (they all call
+    # ensurePreview through witness-boot.mjs and stamp the report the verdict step reads), the batch run
+    # 52251308951 was dispatched at main's own tip `ef4d11c9b7`, and `ci-witness-verdict.mjs
+    # --expect=ef4d11c9b7...` exits 0 on each downloaded artifact with gitHead == testedCodeSha == that head.
+    # The scenario counts those artifacts publish - 9, 8, 7, 14, 6, 6, 13, 11 - are what the register rows now
+    # carry, and three of them correct the row: budget-v26 had 12 where the harness declares 14
+    # `await scenario(` bodies, calendars-jalali-v26 had 4 against 6, calendars-usage-v26 had 1 against 6.
+    # `activity-grid-keyboard-v26` is the one listing here that a green verdict step does not stand behind: its
+    # harness finished 8 pass / 0 fail on two dispatches and stamped both reports, but its node process never
+    # exited, so GitHub cut each job at the workflow's 30-minute timeout before the verdict step ran. The
+    # boot contract above is what this list actually asserts; the teardown defect is an open finding, recorded
+    # in `docs/workspace/evidence/register-ci-certifiable-2026-12-28/witness.md` rather than hidden here.
+    "activity-add-edit-v26",
+    "activity-grid-keyboard-v26",
+    "backup-v26",
+    "budget-v26",
+    "calendars-jalali-v26",
+    "calendars-usage-v26",
+    "issues-v26",
+    "layout-trace-v26",
 ]
 
 OWN_PREVIEW = re.compile(r"ensurePreview\(|startManagedRuntime")
