@@ -2318,8 +2318,7 @@ async function runIdentityEnterpriseJourney(page, baseUrl) {
     lastBound.surfaces["engineering:resources"] === lastBound.mode_live
       && lastBound.surfaces["engineering:activities"] === lastBound.mode_live
       && lastBound.surfaces["engineering:wbs"] === lastBound.mode_live
-      && lastBound.surfaces["engineering:gantt"] === lastBound.mode_live
-      && lastBound.surfaces["engineering:costs"] === lastBound.mode_sample
+      && lastBound.surfaces["engineering:gantt"] === lastBound.mode_live && lastBound.surfaces["engineering:costs"] === lastBound.mode_sample
       && lastBound.surfaces["engineering:summary"] === lastBound.mode_sample,
     "only the four bound tabs may claim a live read inside the sample environment, and costs may not: "
       + JSON.stringify(lastBound.surfaces),
