@@ -192,6 +192,10 @@ class PostgresSessionRepository(SessionRepository):
         roles = json.loads(row[3])
         if not isinstance(roles, list):
             raise ValueError("INVALID_SESSION_ROLES_JSON")
+        # The session row cannot say whether the account registered itself, so the
+        # personal-space fact stays absent here and the account is judged by the
+        # profile stored on its session. Only the identity resolver, which reads the
+        # authoritative user row, can establish it.
         return AuthenticatedSession(
             session_id=row[0],
             user_id=row[1],
