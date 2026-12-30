@@ -11075,10 +11075,15 @@ with the same code the Admin Superuser grant draws. 12. Six resource nodes are r
 stops the cap being an off-by-one reading of the field (`RESOURCE_NODE_MAX = 5`, `user_directory.py:93`). 13.
 A `viewer` is answered 403 `ADMIN_PERMISSION_DENIED` with `details: null` and `message_key:
 error.authorization.denied`, so unlike row 92's project-privilege refusals this one names no box and no page —
-booked as a divergence beside *Limits*. 14. `GLOBAL_ADMIN_PROTECTED` is unreachable from the served directory:
-the route answers 404 `USER_NOT_FOUND` for the owner's login name, because the identity store's persona-shaped
-and owner-shaped accounts have no directory rows at all — rows 90-92's asymmetry measured from the fourth
-side, and the reason leg 10 had to be written with an owner-minted target.
+booked as a divergence beside *Limits*. 14. `GLOBAL_ADMIN_PROTECTED` is still unreachable from the served
+directory, and the reason for that moved with the identity seed (`src/construction_pm/preview/identity_accounts.py`,
+booked by the section that adds it): the shipped personas are directory rows now, so `preview-admin` answers
+the verbs that used to 404 — the Global Access half applies `sp-portfolio-manager` (200), the Project Access tab
+opens (200), an account PUT carrying no account field is 400 `USER_NO_UPDATES`, and the Delete is 409
+`USER_DELETE_SELF` because the owner-shaped session shares that very identity — while every listed row is
+`protected: false` with `roles: ["project_admin"]`. The guard has no served target because no shipped account
+holds the owner token, not because the directory is empty; legs 9 and 10 keep their owner-minted holders for the
+refusal itself.
 
 **Static instruments.** `py -3 -m pytest tests/test_users_profile_assign_v26.py -q` → **14 passed** on every
 tree this row was measured on: 120.52 s as authored on `51e316c5f`, then 165.56 s, 139.90 s, 156.12 s and
@@ -11168,10 +11173,10 @@ the sealed preview project `preview-rps-01` and deletes both accounts it mints; 
 accounts in a throwaway file under pytest's `tmp_path`. Five readings stay open, and each is booked rather
 than argued: the seeded composition cannot reach an EPS subtree through an element, because `governs_projects`
 and `responsible_manager` are structurally empty in the preview seed (leg 2); the owner case of the
-Admin-Superuser maintenance guard is unreachable from the served directory at all (leg 14), so
-`GLOBAL_ADMIN_PROTECTED` remains a code path with no served witness; a preview persona has no directory row,
-which is why legs 9 and 10 need an owner-minted target and why the served tab's own field and the served list
-disagree about a refused account; the Assign panel arms a project profile without being asked, so this row
+Admin-Superuser maintenance guard is unreachable from the served directory (leg 14 re-read under the identity
+seed), so `GLOBAL_ADMIN_PROTECTED` remains a code path with no served witness; no shipped persona carries the
+Admin Superuser profile, which is why legs 9 and 10 need an owner-minted target and why the served tab's own
+field and the served list disagree about a refused account; the Assign panel arms a project profile without being asked, so this row
 cannot say what the panel would paint had the operator been forced to choose; and the leftover row of the
 refused Add appears in the list only after Refresh, so the panel's own refresh discipline — not Help — decides
 whether an operator ever sees the account the refusal created. The register's divergences (the p. 58 rules
