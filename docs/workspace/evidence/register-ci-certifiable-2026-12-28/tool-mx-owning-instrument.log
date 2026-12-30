@@ -1,4 +1,4 @@
-$ node <repo>/docs/qa/tools/v26-help-parity-audit/build-help-coverage-matrix.mjs
+$ node docs/qa/tools/v26-help-parity-audit/build-help-coverage-matrix.mjs
 exit 0
 wrote D:\CUBI\Documents\GitHub\cubi-l2-regci4-20261228\docs\qa\tools\v26-help-parity-audit\help-coverage-matrix.tsv and D:\CUBI\Documents\GitHub\cubi-l2-regci4-20261228\docs\qa\CUBI_V26_HELP_COVERAGE_MATRIX_2026-12-02.md: 974 Help topics
   AREA_REVIEWED: 655

@@ -1,0 +1,4 @@
+$ node docs/qa/tools/v26-help-parity-audit/key-head-claims.mjs --emit
+exit 0
+EMITTED docs/qa/tools/v26-help-parity-audit/key-head-claims.tsv with 53 tokens
+HEADCHECK HEAD:docs/qa/CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.tsv -> 53 tokens {"commit":31,"fingerprint":3,"not-an-object":5,"run-id":14}; commit states {"main":20,"origin-branch":8,"run-booked":2,"run-ancestor":1}; verdicts {"ACCEPTED":53}; refused=0

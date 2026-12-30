@@ -1,17 +1,28 @@
-$ py -I plant.py  (SRC = the published bundle folder)
+$ py -I plant7.py  (SRC = the published bundle folder, verify7 under CB53_CARRIED_EXEMPT=1)
 exit 0
-planted control set | 10 cases against register-ci-certifiable-2026-12-28
+targets read out of the published bytes, not typed:
+  digest of .gitattributes   705fd4d6451a31d3... -> 705fd4d6451a31d3...
+  job citation   actions/jobs/162844957839/logs -> actions/jobs/162844957831/logs
+  size line      - `.gitattributes` (8 bytes) -> - `.gitattributes` (9 bytes)
+  blob id        f23ede216035 -> f23ede216031
+  report cell    witness-green-52623691329-activity-add-edit-v26.json: "passed": 9 -> "passed": 8
+  leg record     `backup-v26` completed|success -> `backup-v26` completed|failure
+  transcript     run-52623691329-activity-add-edit-v26.log (deleted)
+planted control set | 11 cases against register-ci-certifiable-2026-12-28
 case           expected behaviour                             found  exit refused
 clean          must pass                                          0     0 True
 digest-flipped digest mismatch                                    1     1 True
+job-citation   digests.txt cites the wrong job                    1     1 True
 witness-size   witness.md size is stale                           2     1 True
 blob-stale     blob-carry.txt blob ids are stale                  2     1 True
 report-edited  register cells disagree with the report            4     1 True
-leg-removed    measured-facts leg record differs                  4     1 True
+leg-altered    measured-facts leg record differs                  2     1 True
 gitattributes  not protected against line-ending                  4     1 True
 width          prose line over 118 columns                        3     1 True
-log-deleted    digests.txt names a file that is not in the fo     4     1 True
+log-deleted    digests.txt names a file that is not in the fo     5     1 True
 file-added     digests.txt has no line for                        2     1 True
 
 carried-transcript clause exempted in these runs (CB53_CARRIED_EXEMPT=1); every other section judged normally
-CONTROL PASS: 9 of 9 planted falsifications refused, clean copy passed
+every target above was found by parsing the published folder, so a bundle that changes shape makes this script
+refuse to plant rather than letting it plant nothing and report a pass
+CONTROL PASS: 10 of 10 planted falsifications refused, clean copy passed

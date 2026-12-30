@@ -1,4 +1,3 @@
 $ node docs/qa/tools/v26-help-parity-audit/build-help-coverage-matrix.mjs --check
-exit 1
-CHECK FAILED:
-- D:\CUBI\Documents\GitHub\cubi-l2-regci4-20261228\docs\qa\tools\v26-help-parity-audit\help-coverage-matrix.tsv is not what the Help tree and the committed matrices produce - re-run without --check
+exit 0
+coverage ledger matches its inputs: 974 Help topics.

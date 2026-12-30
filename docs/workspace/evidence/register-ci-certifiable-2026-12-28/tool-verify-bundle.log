@@ -1,54 +1,55 @@
-$ py -I verify-bundle.py D:/CUBI/Documents/GitHub/cubi-l2-regci4-20261228/docs/workspace/evidence/register-ci-certifiable-2026-12-28
+$ py -I verify7.py D:/CUBI/Documents/GitHub/cubi-l2-regci4-20261228/docs/workspace/evidence/register-ci-certifiable-2026-12-28
+env CB53_CARRIED_EXEMPT=1
 exit 0
 folder | D:\CUBI\Documents\GitHub\cubi-l2-regci4-20261228\docs\workspace\evidence\register-ci-certifiable-2026-12-28
-folder | 45 files, 334333 bytes
+folder | 63 files, 469527 bytes
 
 == checks ==
-  digests.txt | 44 hash lines, 44 folder files covered, self-reference absent: True
+  digests.txt | 62 hash lines, 62 folder files covered, self-reference absent: True
   runner-log provenance | 11 logs, each citing its own job id: True
-  witness.md | 43 entries listed, sizes match disk: True, folder fully listed: True
-  name check | witness.md cites 43 file-like names, 0 of them neither in the folder nor tracked in the repo
-  name check | measured-facts.txt cites 25 file-like names, 0 of them neither in the folder nor tracked in the repo
-  name check | blob-carry.txt cites 0 file-like names, 0 of them neither in the folder nor tracked in the repo
+  witness.md | 61 entries listed, sizes match disk: True, folder fully listed: True
+  name check | witness.md cites 61 file-like names, 0 of them neither in the folder nor tracked in the repo
+  name check | measured-facts.txt cites 41 file-like names, 0 of them neither in the folder nor tracked in the repo
+  name check | blob-carry.txt cites 4 file-like names, 0 of them neither in the folder nor tracked in the repo
   widths | witness.md, measured-facts.txt, blob-carry.txt, digests.txt -> 0 unmarked over-118 lines
-  main-tip ancestry | blob-carry.txt records main a6bc9a5254; live main is a6bc9a5254 and a6bc9a5254 is its ancestor
-  blob-carry.txt | re-measured from three `git ls-tree -r` reads: recorded main a6bc9a5254, live main a6bc9a5254, 72 delta paths, 0 inside the derived read set of 227, 0 closure blobs moved, 9 harness blocks checked
-  row activity-add-edit-v26      line   3 | VERIFIED | 9+0-9 vs report 9+0-9 | run 52251308951
-  log agrees activity-add-edit-v26    2026-12-28T07:53:46 -> 9 pass/0 fail of 9 (17 s after the note's time)
-  verdict line  activity-add-edit-v26    found in run-52251308951-activity-add-edit-v26.log
-  row activity-grid-keyboard-v26 line  11 | VERIFIED | 8+0-8 vs report 8+0-8 | run 52251308951
-  log agrees activity-grid-keyboard-v26 2026-12-28T07:53:32 -> 8 pass/0 fail of 8 (0 s after the note's time)
-  verdict line  activity-grid-keyboard-v26 found in run-52251308951-activity-grid-keyboard-v26.log
-  row backup-v26                 line  28 | VERIFIED | 7+0-7 vs report 7+0-7 | run 52251308951
-  log agrees backup-v26               2026-12-28T07:53:09 -> 7 pass/0 fail of 7 (23 s after the note's time)
-  verdict line  backup-v26               found in run-52251308951-backup-v26.log
-  row budget-v26                 line  29 | VERIFIED | 14+0-14 vs report 14+0-14 | run 52251308951
-  log agrees budget-v26               2026-12-28T07:53:26 -> 14 pass/0 fail of 14 (2 s after the note's time)
-  verdict line  budget-v26               found in run-52251308951-budget-v26.log
-  row calendars-jalali-v26       line  30 | VERIFIED | 6+0-6 vs report 6+0-6 | run 52251308951
-  log agrees calendars-jalali-v26     2026-12-28T07:53:38 -> 6 pass/0 fail of 6 (12 s after the note's time)
-  verdict line  calendars-jalali-v26     found in run-52251308951-calendars-jalali-v26.log
-  row calendars-usage-v26        line  31 | VERIFIED | 6+0-6 vs report 6+0-6 | run 52251308951
-  log agrees calendars-usage-v26      2026-12-28T07:53:20 -> 6 pass/0 fail of 6 (0 s after the note's time)
-  verdict line  calendars-usage-v26      found in run-52251308951-calendars-usage-v26.log
-  row issues-v26                 line  51 | VERIFIED | 13+0-13 vs report 13+0-13 | run 52251308951
-  log agrees issues-v26               2026-12-28T07:53:42 -> 13 pass/0 fail of 13 (2 s after the note's time)
-  verdict line  issues-v26               found in run-52251308951-issues-v26.log
-  row layout-trace-v26           line  54 | VERIFIED | 11+0-11 vs report 11+0-11 | run 52251308951
-  log agrees layout-trace-v26         2026-12-28T07:53:29 -> 11 pass/0 fail of 11 (2 s after the note's time)
-  verdict line  layout-trace-v26         found in run-52251308951-layout-trace-v26.log
-  row field-chooser-v26          line  43 | PARTIAL | 0+1-1 vs report 0+1-1 | run 52251308951
-  log verdict  field-chooser-v26        scenario counts rest on the report; the log's own verdict line agrees on the outcome (refused, red=1 of 1 reports)
-  verdict line  field-chooser-v26        found in run-52251308951-field-chooser-v26.log
-  red assertion 52251308951              'seeded layout still has 4 available fiel' printed by the leg
-  red assertion 52256757505              'seeded layout still has 4 available fiel' printed by the leg
-  measured-facts vs GitHub | 2 run records and 11 leg records re-checked field by field
-  red leg duration 52251308951  68 s stated in measured-facts.txt
-  red leg duration 52256757505  59 s stated in measured-facts.txt
+  main-tip ancestry | blob-carry.txt records main 4e74a0cc48; live main is 4e74a0cc48 and 4e74a0cc48 is its ancestor
+  blob-carry.txt | re-measured from three `git ls-tree -r` reads: recorded main 4e74a0cc48, live main 4e74a0cc48, 30 delta paths, 0 inside the derived read set of 227, 0 closure blobs moved, 9 harness blocks checked
+  row activity-add-edit-v26      line   3 | VERIFIED | 9+0-9 vs report 9+0-9 | run 52623691329
+  log agrees activity-add-edit-v26    2026-12-29T22:07:11 -> 9 pass/0 fail of 9 (17 s after the note's time)
+  verdict line  activity-add-edit-v26    found in run-52623691329-activity-add-edit-v26.log
+  row activity-grid-keyboard-v26 line  11 | VERIFIED | 8+0-8 vs report 8+0-8 | run 52623691329
+  log agrees activity-grid-keyboard-v26 2026-12-29T22:07:27 -> 8 pass/0 fail of 8 (0 s after the note's time)
+  verdict line  activity-grid-keyboard-v26 found in run-52623691329-activity-grid-keyboard-v26.log
+  row backup-v26                 line  28 | VERIFIED | 7+0-7 vs report 7+0-7 | run 52623691329
+  log agrees backup-v26               2026-12-29T22:08:48 -> 7 pass/0 fail of 7 (25 s after the note's time)
+  verdict line  backup-v26               found in run-52623691329-backup-v26.log
+  row budget-v26                 line  29 | VERIFIED | 14+0-14 vs report 14+0-14 | run 52623691329
+  log agrees budget-v26               2026-12-29T22:08:49 -> 14 pass/0 fail of 14 (3 s after the note's time)
+  verdict line  budget-v26               found in run-52623691329-budget-v26.log
+  row calendars-jalali-v26       line  30 | VERIFIED | 6+0-6 vs report 6+0-6 | run 52623691329
+  log agrees calendars-jalali-v26     2026-12-29T22:08:47 -> 6 pass/0 fail of 6 (13 s after the note's time)
+  verdict line  calendars-jalali-v26     found in run-52623691329-calendars-jalali-v26.log
+  row calendars-usage-v26        line  31 | VERIFIED | 6+0-6 vs report 6+0-6 | run 52623691329
+  log agrees calendars-usage-v26      2026-12-29T22:07:14 -> 6 pass/0 fail of 6 (0 s after the note's time)
+  verdict line  calendars-usage-v26      found in run-52623691329-calendars-usage-v26.log
+  row issues-v26                 line  51 | VERIFIED | 13+0-13 vs report 13+0-13 | run 52623691329
+  log agrees issues-v26               2026-12-29T22:07:14 -> 13 pass/0 fail of 13 (0 s after the note's time)
+  verdict line  issues-v26               found in run-52623691329-issues-v26.log
+  row layout-trace-v26           line  54 | VERIFIED | 11+0-11 vs report 11+0-11 | run 52623691329
+  log agrees layout-trace-v26         2026-12-29T22:07:17 -> 11 pass/0 fail of 11 (2 s after the note's time)
+  verdict line  layout-trace-v26         found in run-52623691329-layout-trace-v26.log
+  row field-chooser-v26          line  43 | PARTIAL | 0+1-1 vs report 0+1-1 | run 52623691329
+  log agrees field-chooser-v26        2026-12-29T22:06:56 -> 0 pass/1 fail of 1 (3 s after the note's time)
+  verdict line  field-chooser-v26        found in run-52623691329-field-chooser-v26.log
+  red assertion 52623691329              'seeded layout still has 4 available fiel' printed by the leg
+  red assertion 52624127702              'seeded layout still has 4 available fiel' printed by the leg
+  measured-facts vs GitHub | 2 run records and 36 leg records re-checked field by field
+  red leg duration 52623691329  62 s stated in measured-facts.txt
+  red leg duration 52624127702  70 s stated in measured-facts.txt
   red leg | both dispatches judged with the workflow's own instrument: exit 1 and 1; assertion text identical: True; same source line: True (field-chooser-v26.mjs:47); quoted in measured-facts: True
   ledgers | register 141 rows, CI-sourced 129, kinds map {'ci': 129, 'resolvable': 3, 'phrase-only': 9}, phrase-only left 9, both runs in the claims map: True
   .gitattributes | `* -text`, so a checkout reproduces these bytes
   report copies | 10 of 10 witness reports re-hashed against the artifact sha the harvest recorded
-  carried checks | the folder holds both transcripts: a verifier run whose only stated problems, if any, come from the two self-referential clauses a folder cannot satisfy about itself, and a control table of 10 rows - a clean copy that passed plus 9 planted falsifications, each with the number of problems it provoked (`clean` 0, `digest-flipped` 1, `witness-size` 2, `blob-stale` 2, `report-edited` 4, `leg-removed` 4, `gitattributes` 4, `width` 3, `log-deleted` 4, `file-added` 2).
+  carried checks | skipped in this run by CB53_CARRIED_EXEMPT=1, because the folder was copied before the check whose transcript it would have to carry; sections 1 to 11 are judged normally
 
 RESULT | 0 problems

@@ -1,8 +1,8 @@
-Rebuilding the booking from `git show ef4d11c9b7:docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv` with the steps above, in that order, and comparing the result with the register this branch carries.
-instrument-written register      sha256 96e416982590d00db4be7cb6be82c4c28ad6e2dedb73fd92c5e4cba55d107f91  137751 bytes, 142 LF terminators
-worktree register (as checked)   sha256 5e24fc7cd30f6357da51b408c50ed83fcfb4b2af24905ed0734b626f039545ed  137893 bytes, 142 CRLF + 142 LF terminators
-worktree register, CRLF->LF      sha256 96e416982590d00db4be7cb6be82c4c28ad6e2dedb73fd92c5e4cba55d107f91  137751 bytes
-byte-identical to the instrument output, as stored: False
+Rebuilding the booking from `git show 04e2cc63f0:docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv` with the steps above, in that order, and comparing the result with the register this branch carries.
+instrument-written register      sha256 9f6fb7005b523715abcd1b4f76601ea57c51144b0b6780818d9ee32bed3ce94d  137895 bytes, 142 LF terminators
+worktree register (as checked)   sha256 9f6fb7005b523715abcd1b4f76601ea57c51144b0b6780818d9ee32bed3ce94d  137895 bytes, 0 CRLF + 142 LF terminators
+worktree register, CRLF->LF      sha256 9f6fb7005b523715abcd1b4f76601ea57c51144b0b6780818d9ee32bed3ce94d  137895 bytes
+byte-identical to the instrument output, as stored: True
 byte-identical after normalising the checkout's CRLF terminators back to the blob's LF: True
 Split on LF terminators, the instrument file is 143 lines and every one of them equals the matching line of the normalised worktree copy.
 `diff --strip-trailing-cr <instrument-written> <worktree>` output, verbatim; empty means the only differences are the checkout's CR terminators:

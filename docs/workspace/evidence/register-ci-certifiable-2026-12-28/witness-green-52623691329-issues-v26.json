@@ -1,18 +1,18 @@
 {
   "contract": "cubi-issues-v26.v1",
-  "baseUrl": "http://127.0.0.1:46143",
-  "gitHead": "ef4d11c9b7ca466bd803558a8bddefd25d80d648",
-  "testedCodeSha": "ef4d11c9b7ca466bd803558a8bddefd25d80d648",
+  "baseUrl": "http://127.0.0.1:37241",
+  "gitHead": "04e2cc63f02deeb50a1482eb8c8741e79c8dea45",
+  "testedCodeSha": "04e2cc63f02deeb50a1482eb8c8741e79c8dea45",
   "evidenceCommitSha": null,
-  "capturedAt": "2026-12-28T07:53:18.336Z",
-  "issueA": "E2E-ISS-MY6ZCM0G-A",
-  "issueB": "E2E-ISS-MY6ZCM0G-B",
+  "capturedAt": "2026-12-29T22:06:52.361Z",
+  "issueA": "E2E-ISS-MY99ADR3-A",
+  "issueB": "E2E-ISS-MY99ADR3-B",
   "scenarios": [
     {
       "id": "01",
       "name": "پنجرهٔ Issues فهرست خالی، پالایه‌های واقعی و جزئیات بدون انتخاب نشان می‌دهد",
       "status": "pass",
-      "at": "2026-12-28T07:53:23.128Z",
+      "at": "2026-12-29T22:06:57.184Z",
       "rows": 0,
       "empty": "No project issues are stored for this project."
     },
@@ -20,9 +20,9 @@
       "id": "02",
       "name": "ایجاد مسئله از فرم واقعی، ذخیره در سرور و نمایش با نسخهٔ ۱",
       "status": "pass",
-      "at": "2026-12-28T07:53:23.930Z",
+      "at": "2026-12-29T22:06:57.886Z",
       "row": {
-        "id": "E2E-ISS-MY6ZCM0G-A",
+        "id": "E2E-ISS-MY99ADR3-A",
         "title": "E2E foundation pour hold",
         "type": "quality",
         "status": "open",
@@ -33,7 +33,7 @@
         "selected": true
       },
       "stored": {
-        "issue_id": "E2E-ISS-MY6ZCM0G-A",
+        "issue_id": "E2E-ISS-MY99ADR3-A",
         "title": "E2E foundation pour hold",
         "description": "Concrete pour held pending cube results.",
         "issue_type": "quality",
@@ -53,15 +53,15 @@
         ],
         "resolution_note": null,
         "record_revision": 1,
-        "created_at": "2026-12-28T07:53:23.244180+00:00",
-        "updated_at": "2026-12-28T07:53:23.244180+00:00"
+        "created_at": "2026-12-29T22:06:57.267255+00:00",
+        "updated_at": "2026-12-29T22:06:57.267255+00:00"
       }
     },
     {
       "id": "03",
       "name": "ویرایش با Revision: عنوان و اولویت ذخیره می‌شود و نسخه به ۲ می‌رسد",
       "status": "pass",
-      "at": "2026-12-28T07:53:24.847Z",
+      "at": "2026-12-29T22:06:58.821Z",
       "revision": 2,
       "history": [
         "created",
@@ -72,7 +72,7 @@
       "id": "04",
       "name": "نوشتن همزمان بیرونی: ارسال فرم کهنه 409 می‌دهد و رکورد معتبر حفظ می‌شود",
       "status": "pass",
-      "at": "2026-12-28T07:53:25.647Z",
+      "at": "2026-12-29T22:06:59.653Z",
       "conflictNotice": "Issue was not saved (ISSUE_REVISION_CONFLICT)",
       "authoritative": {
         "title": "E2E competing edit",
@@ -83,14 +83,14 @@
       "id": "05",
       "name": "حل مسئله بدون یادداشت حل رد می‌شود و نسخه تغییر نمی‌کند",
       "status": "pass",
-      "at": "2026-12-28T07:53:26.202Z",
+      "at": "2026-12-29T22:07:00.211Z",
       "notice": "Issue was not saved (ISSUE_RESOLUTION_NOTE_REQUIRED)"
     },
     {
       "id": "06",
       "name": "حل با یادداشت، سپس بازگشایی: گذار وضعیت مجاز در تاریخچه ثبت می‌شود",
       "status": "pass",
-      "at": "2026-12-28T07:53:27.720Z",
+      "at": "2026-12-29T22:07:01.739Z",
       "transitions": [
         {
           "fields": [
@@ -115,7 +115,7 @@
       "id": "07",
       "name": "یادداشت جدید پس از بازگشایی ثبت و با متن پیراسته در تاریخچه نمایش داده می‌شود",
       "status": "pass",
-      "at": "2026-12-28T07:53:28.432Z",
+      "at": "2026-12-29T22:07:02.456Z",
       "revision": 6,
       "comment": "Inspecting foundation pour"
     },
@@ -123,7 +123,7 @@
       "id": "08",
       "name": "بستن مسئله نهایی است: ویرایش غیرفعال و فرم یادداشت برداشته می‌شود",
       "status": "pass",
-      "at": "2026-12-28T07:53:29.166Z",
+      "at": "2026-12-29T22:07:03.205Z",
       "revision": 7,
       "finalNote": true
     },
@@ -131,18 +131,18 @@
       "id": "09",
       "name": "پالایه‌ها و جستجوی سمت سرور فقط رکورد مطابق را برمی‌گردانند",
       "status": "pass",
-      "at": "2026-12-28T07:53:30.445Z",
+      "at": "2026-12-29T22:07:04.554Z",
       "closedRows": 1,
-      "searched": "E2E-ISS-MY6ZCM0G-B",
+      "searched": "E2E-ISS-MY99ADR3-B",
       "serverFiltered": 1
     },
     {
       "id": "10",
       "name": "حذف با Revision: رکورد و ردیف برداشته می‌شود و مسیر GET آن 404 است",
       "status": "pass",
-      "at": "2026-12-28T07:53:31.243Z",
+      "at": "2026-12-29T22:07:05.367Z",
       "remaining": [
-        "E2E-ISS-MY6ZCM0G-B"
+        "E2E-ISS-MY99ADR3-B"
       ],
       "historyStatus": 404
     },
@@ -150,15 +150,15 @@
       "id": "11",
       "name": "پس از بارگذاری کامل صفحه، مسئلهٔ باقی‌مانده و حذف‌شده همان وضعیت سرور را دارند",
       "status": "pass",
-      "at": "2026-12-28T07:53:34.359Z",
+      "at": "2026-12-29T22:07:08.682Z",
       "rows": 1,
-      "surviving": "E2E-ISS-MY6ZCM0G-B"
+      "surviving": "E2E-ISS-MY99ADR3-B"
     },
     {
       "id": "12",
       "name": "نقش Viewer فقط می‌خواند: ایجاد مسئله با 403 رد می‌شود و رکورد جدیدی ذخیره نمی‌شود",
       "status": "pass",
-      "at": "2026-12-28T07:53:38.997Z",
+      "at": "2026-12-29T22:07:13.420Z",
       "notice": "Issue was not created (AUTHORIZATION_PERMISSION_DENIED)",
       "directStatus": 403
     },
@@ -166,7 +166,7 @@
       "id": "13",
       "name": "پنجرهٔ Issues در 1280×720 بدون بریدگی چیدمان رندر می‌شود",
       "status": "pass",
-      "at": "2026-12-28T07:53:39.656Z",
+      "at": "2026-12-29T22:07:14.076Z",
       "innerWidth": 1280,
       "innerHeight": 720,
       "toolbar": {
@@ -215,7 +215,7 @@
   "exceptions": [],
   "consoleErrors": [],
   "apiFailures": [],
-  "finishedAt": "2026-12-28T07:53:39.756Z",
+  "finishedAt": "2026-12-29T22:07:14.177Z",
   "status": "passed",
   "passed": 13,
   "failed": 0

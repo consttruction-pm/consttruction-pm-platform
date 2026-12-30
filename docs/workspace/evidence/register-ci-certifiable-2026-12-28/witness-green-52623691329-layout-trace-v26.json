@@ -1,15 +1,15 @@
 {
   "contract": "cubi-layout-trace-v26.v1",
-  "baseUrl": "http://127.0.0.1:40423",
-  "gitHead": "ef4d11c9b7ca466bd803558a8bddefd25d80d648",
-  "testedCodeSha": "ef4d11c9b7ca466bd803558a8bddefd25d80d648",
-  "capturedAt": "2026-12-28T07:53:04.057Z",
+  "baseUrl": "http://127.0.0.1:41099",
+  "gitHead": "04e2cc63f02deeb50a1482eb8c8741e79c8dea45",
+  "testedCodeSha": "04e2cc63f02deeb50a1482eb8c8741e79c8dea45",
+  "capturedAt": "2026-12-29T22:06:52.828Z",
   "scenarios": [
     {
       "id": "01",
       "name": "باز شدن Activities با چیدمان پیش‌فرض جدول + گانت و جزئیات",
       "status": "pass",
-      "at": "2026-12-28T07:53:08.061Z",
+      "at": "2026-12-29T22:06:57.027Z",
       "topLayout": "table-gantt",
       "bottomLayout": "details",
       "rows": 14,
@@ -19,7 +19,7 @@
       "id": "02",
       "name": "منوی View شش فرمان Show on Top و Show on Bottom را با وضعیت واقعی نشان می‌دهد",
       "status": "pass",
-      "at": "2026-12-28T07:53:08.560Z",
+      "at": "2026-12-29T22:06:57.500Z",
       "items": [
         {
           "command": "view.fields",
@@ -608,7 +608,7 @@
       "id": "03",
       "name": "Show on Top: Activity Table فقط جدول را نشان می‌دهد",
       "status": "pass",
-      "at": "2026-12-28T07:53:10.102Z",
+      "at": "2026-12-29T22:06:58.961Z",
       "topLayout": "table-only",
       "rows": 14,
       "gantt": false
@@ -617,7 +617,7 @@
       "id": "04",
       "name": "Show on Top: Activity Network شبکه واقعی فعالیت‌ها را از روابط ذخیره‌شده رسم می‌کند",
       "status": "pass",
-      "at": "2026-12-28T07:53:11.651Z",
+      "at": "2026-12-29T22:07:00.428Z",
       "topLayout": "activity-network",
       "nodes": 14,
       "edges": 15
@@ -626,7 +626,7 @@
       "id": "05",
       "name": "بازگشت به جدول + گانت و انتخاب فعالیت متصل A130",
       "status": "pass",
-      "at": "2026-12-28T07:53:14.027Z",
+      "at": "2026-12-29T22:07:02.817Z",
       "topLayout": "table-gantt",
       "selectedRow": "A130"
     },
@@ -634,7 +634,7 @@
       "id": "06",
       "name": "Show on Bottom: Trace Logic زنجیرهٔ واقعی پیش‌نیاز و پس‌نیاز A130 را نشان می‌دهد",
       "status": "pass",
-      "at": "2026-12-28T07:53:15.526Z",
+      "at": "2026-12-29T22:07:04.266Z",
       "selected": "A130",
       "depth": 2,
       "predecessors": 2,
@@ -686,7 +686,7 @@
       "id": "07",
       "name": "تغییر عمق ردیابی، زنجیره را به سطح ۱ محدود می‌کند",
       "status": "pass",
-      "at": "2026-12-28T07:53:16.822Z",
+      "at": "2026-12-29T22:07:05.530Z",
       "depth": 1,
       "predecessors": 1,
       "successors": 3,
@@ -699,7 +699,7 @@
       "id": "08",
       "name": "پرش از ردیف ردیابی، فعالیت مقصد را در جدول انتخاب می‌کند",
       "status": "pass",
-      "at": "2026-12-28T07:53:17.873Z",
+      "at": "2026-12-29T22:07:06.530Z",
       "selectedRow": "A120",
       "bottomSurface": "trace-logic"
     },
@@ -707,7 +707,7 @@
       "id": "09",
       "name": "Show on Bottom: None ناحیهٔ پایین را می‌بندد و انتخاب را حفظ می‌کند",
       "status": "pass",
-      "at": "2026-12-28T07:53:19.356Z",
+      "at": "2026-12-29T22:07:07.980Z",
       "bottomLayout": "none",
       "collapsed": "true",
       "selectedRow": "A120"
@@ -716,7 +716,7 @@
       "id": "10",
       "name": "چیدمان انتخابی پس از Refresh پایدار می‌ماند",
       "status": "pass",
-      "at": "2026-12-28T07:53:22.994Z",
+      "at": "2026-12-29T22:07:11.405Z",
       "before": {
         "top": "table-only",
         "bottom": "none"
@@ -737,7 +737,7 @@
       "id": "11",
       "name": "بازگرداندن چیدمان پیش‌فرض و بررسی نهایی",
       "status": "pass",
-      "at": "2026-12-28T07:53:26.042Z",
+      "at": "2026-12-29T22:07:14.284Z",
       "top": "table-gantt",
       "bottom": "details",
       "exceptions": 0,
@@ -761,7 +761,7 @@
   "exceptions": [],
   "consoleErrors": [],
   "apiFailures": [],
-  "finishedAt": "2026-12-28T07:53:26.143Z",
+  "finishedAt": "2026-12-29T22:07:14.385Z",
   "status": "passed",
   "passed": 11,
   "failed": 0

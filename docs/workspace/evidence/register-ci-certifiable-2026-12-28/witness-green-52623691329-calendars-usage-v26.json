@@ -1,18 +1,18 @@
 {
   "contract": "cubi-calendars-usage-v26.v1",
-  "baseUrl": "http://127.0.0.1:42173",
-  "gitHead": "ef4d11c9b7ca466bd803558a8bddefd25d80d648",
-  "testedCodeSha": "ef4d11c9b7ca466bd803558a8bddefd25d80d648",
+  "baseUrl": "http://127.0.0.1:35871",
+  "gitHead": "04e2cc63f02deeb50a1482eb8c8741e79c8dea45",
+  "testedCodeSha": "04e2cc63f02deeb50a1482eb8c8741e79c8dea45",
   "evidenceCommitSha": null,
-  "capturedAt": "2026-12-28T07:53:00.409Z",
+  "capturedAt": "2026-12-29T22:06:55.234Z",
   "calendarId": "CUBI-RPS-CAL",
-  "assignmentId": "RPS-E2E-CAL-MY6ZCF5P",
+  "assignmentId": "RPS-E2E-CAL-MY99AFDJ",
   "scenarios": [
     {
       "id": "01",
       "name": "فهرست استفاده‌کنندگان تقویم، منبع ذخیره‌شده را نشان می‌دهد",
       "status": "pass",
-      "at": "2026-12-28T07:53:05.934Z",
+      "at": "2026-12-29T22:07:00.385Z",
       "total": 1,
       "counts": {
         "resource_calendar_assignment": 1
@@ -22,15 +22,15 @@
       "id": "02",
       "name": "تخصیص منبع با مرجع تقویم ذخیره می‌شود",
       "status": "pass",
-      "at": "2026-12-28T07:53:07.665Z",
-      "assignmentId": "RPS-E2E-CAL-MY6ZCF5P",
+      "at": "2026-12-29T22:07:02.056Z",
+      "assignmentId": "RPS-E2E-CAL-MY99AFDJ",
       "calendarId": "CUBI-RPS-CAL"
     },
     {
       "id": "03",
       "name": "استفاده‌کنندگان تقویم پس از تخصیص دو مرجع را می‌شمارند",
       "status": "pass",
-      "at": "2026-12-28T07:53:09.027Z",
+      "at": "2026-12-29T22:07:03.333Z",
       "total": 2,
       "kinds": [
         "resource_assignment_calendar",
@@ -41,7 +41,7 @@
       "id": "04",
       "name": "تقویم ناشناخته و نسخهٔ ناشناخته ۴۰۴ می‌دهند",
       "status": "pass",
-      "at": "2026-12-28T07:53:09.038Z",
+      "at": "2026-12-29T22:07:03.341Z",
       "missing": 404,
       "staleVersion": 404
     },
@@ -49,7 +49,7 @@
       "id": "05",
       "name": "نقش Viewer فهرست استفاده را می‌خواند اما تخصیص نمی‌سازد",
       "status": "pass",
-      "at": "2026-12-28T07:53:14.309Z",
+      "at": "2026-12-29T22:07:08.612Z",
       "readTotal": "2",
       "createStatus": 403
     },
@@ -57,7 +57,7 @@
       "id": "06",
       "name": "زبانهٔ استفاده‌کنندگان در 1280×720 فارسی راست‌به‌چپ بدون بریدگی رندر می‌شود",
       "status": "pass",
-      "at": "2026-12-28T07:53:20.595Z",
+      "at": "2026-12-29T22:07:14.836Z",
       "innerWidth": 1280,
       "direction": "rtl",
       "heading": "جزئیات تقویم",
@@ -86,7 +86,7 @@
   "exceptions": [],
   "consoleErrors": [],
   "apiFailures": [],
-  "finishedAt": "2026-12-28T07:53:20.696Z",
+  "finishedAt": "2026-12-29T22:07:14.938Z",
   "status": "passed",
   "passed": 6,
   "failed": 0

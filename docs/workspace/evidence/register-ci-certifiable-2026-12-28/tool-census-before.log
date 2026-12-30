@@ -1,4 +1,4 @@
-$ node <repo>/docs/qa/tools/v26-help-parity-audit/register-evidence-resolve.mjs --register=<the register exactly as ef4d11c9b7 holds it>
+$ node <repo>/docs/qa/tools/v26-help-parity-audit/register-evidence-resolve.mjs --register=<the register exactly as 04e2cc63f0 holds it>
 exit 0
 rows 141 kinds {"ci":120,"phrase-only":18,"resolvable":3} relocatable_rows 0 unresolvable 0 ambiguous 0 phrase_only 18
 PROPOSED only - 0 rows would change citation columns

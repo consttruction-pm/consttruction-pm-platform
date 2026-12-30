@@ -1,0 +1,238 @@
+$ node docs/qa/tools/v26-help-parity-audit/key-head-claims.mjs --check
+env register-run-claims.json swapped to HEAD's committed blob (55022 bytes, captured 2026-12-28T09:19:20.084Z, 138 runs) for the first run below and back to the booked blob (55818 bytes, captured 2026-12-30T00:52:44.495Z, 140 runs) for the second
+cwd D:/CUBI/Documents/GitHub/cubi-l2-regci4-20261228
+git status --porcelain -- docs/qa/tools/v26-help-parity-audit/key-head-claims.tsv before and after: (clean)
+
+=== run 1: HEAD's committed map | exit 1 | 85 output lines | 28 stale table rows ===
+HEADCHECK TABLE_STALE line 5
+  committed: 0fd7cbd03	commit	witness-head	origin-branch	1	origin/line5/k104-k105-publish-layouts-2026-12-11	-	-	2	ENG-KEY-K104,ENG-KEY-K105	ACCEPTED
+  derived:   089a315d3	commit	witness-head	run-booked	-	-	51490654980	apps/web/e2e/print-letters-v26.mjs=same	8	ENG-KEY-K004,ENG-KEY-K005	ACCEPTED
+
+HEADCHECK TABLE_STALE line 6
+  committed: 155118944	commit	authority	main	-	-	51504215755	-	1	ENG-KEY-K037	ACCEPTED
+  derived:   0fd7cbd03	commit	witness-head	origin-branch	1	origin/line5/k104-k105-publish-layouts-2026-12-11	-	-	2	ENG-KEY-K104,ENG-KEY-K105	ACCEPTED
+
+HEADCHECK TABLE_STALE line 7
+  committed: 18f32bd14	commit	authority	main	-	-	-	-	1	ENG-KEY-K037	ACCEPTED
+  derived:   155118944	commit	authority	main	-	-	51504215755	-	1	ENG-KEY-K037	ACCEPTED
+
+HEADCHECK TABLE_STALE line 8
+  committed: 19dfd040b	commit	witness-head	main	-	-	-	-	145	ENG-KEY-K001,ENG-KEY-K002,ENG-KEY-K003,ENG-KEY-K006+103	ACCEPTED
+  derived:   18f32bd14	commit	authority	main	-	-	-	-	1	ENG-KEY-K037	ACCEPTED
+
+HEADCHECK TABLE_STALE line 9
+  committed: 20822fcde	commit	witness-head	main	-	-	-	-	1	ENG-KEY-K023	ACCEPTED
+  derived:   19dfd040b	commit	witness-head	main	-	-	-	-	145	ENG-KEY-K001,ENG-KEY-K002,ENG-KEY-K003,ENG-KEY-K006+103	ACCEPTED
+
+HEADCHECK TABLE_STALE line 10
+  committed: 2188ba077	commit	witness-head	main	-	-	-	-	1	ENG-KEY-K134	ACCEPTED
+  derived:   20822fcde	commit	witness-head	main	-	-	-	-	1	ENG-KEY-K023	ACCEPTED
+
+HEADCHECK TABLE_STALE line 11
+  committed: 25eedc3e9	commit	witness-head	origin-branch	1	origin/feat/eng-cb24-route-mount	-	-	1	ENG-KEY-K023	ACCEPTED
+  derived:   2188ba077	commit	witness-head	main	-	-	-	-	1	ENG-KEY-K134	ACCEPTED
+
+HEADCHECK TABLE_STALE line 12
+  committed: 304449405	commit	authority,witness-head	main	-	-	-	-	1	ENG-KEY-K107	ACCEPTED
+  derived:   25eedc3e9	commit	witness-head	origin-branch	1	origin/feat/eng-cb24-route-mount	-	-	1	ENG-KEY-K023	ACCEPTED
+
+HEADCHECK TABLE_STALE line 13
+  committed: 36cb5372b	commit	authority,witness-head	main	-	-	-	-	1	ENG-KEY-K094	ACCEPTED
+  derived:   304449405	commit	authority,witness-head	main	-	-	-	-	1	ENG-KEY-K107	ACCEPTED
+
+HEADCHECK TABLE_STALE line 14
+  committed: 4223ae865	commit	authority,witness-head	main	-	-	-	-	2	ENG-KEY-K011,ENG-KEY-K012	ACCEPTED
+  derived:   36cb5372b	commit	authority,witness-head	main	-	-	-	-	1	ENG-KEY-K094	ACCEPTED
+
+HEADCHECK TABLE_STALE line 15
+  committed: 45d2c2b05	commit	witness-head	main	-	-	-	-	25	ENG-KEY-K115,ENG-KEY-K116,ENG-KEY-K117,ENG-KEY-K118+18	ACCEPTED
+  derived:   4223ae865	commit	authority,witness-head	main	-	-	-	-	2	ENG-KEY-K011,ENG-KEY-K012	ACCEPTED
+
+HEADCHECK TABLE_STALE line 16
+  committed: 4a37680e4	commit	witness-head	run-ancestor	-	-	51322411837	apps/web/e2e/edit-replace-v26.mjs=executable-moved	1	ENG-KEY-K037	ACCEPTED
+  derived:   45d2c2b05	commit	witness-head	main	-	-	-	-	25	ENG-KEY-K115,ENG-KEY-K116,ENG-KEY-K117,ENG-KEY-K118+18	ACCEPTED
+
+HEADCHECK TABLE_STALE line 17
+  committed: 535a915ab	commit	witness-head	origin-branch	1	origin/docs/official-preview-url-owner-decision	-	-	28	ENG-KEY-K001,ENG-KEY-K085,ENG-KEY-K106,ENG-KEY-K1
+  derived:   4a37680e4	commit	witness-head	run-ancestor	-	-	51322411837	apps/web/e2e/edit-replace-v26.mjs=executable-moved	1	ENG-KEY-K037	ACCEPTED
+
+HEADCHECK TABLE_STALE line 18
+  committed: 5c9439c76	commit	witness-head	origin-branch	1	origin/line5/cb22-chart-box-template-2026-12-11	-	-	2	ENG-KEY-K051	ACCEPTED
+  derived:   535a915ab	commit	witness-head	origin-branch	1	origin/docs/official-preview-url-owner-decision	-	-	28	ENG-KEY-K001,ENG-KEY-K085,ENG-KEY-K106,ENG-KEY-K1
+
+HEADCHECK TABLE_STALE line 19
+  committed: 6d7f1d91a	commit	witness-head	origin-branch	1	origin/line5/k098-k101-register-2026-12-11	-	-	4	ENG-KEY-K098,ENG-KEY-K099,ENG-KEY-K100,ENG-KEY-K101	ACC
+  derived:   5c9439c76	commit	witness-head	origin-branch	1	origin/line5/cb22-chart-box-template-2026-12-11	-	-	2	ENG-KEY-K051	ACCEPTED
+
+HEADCHECK TABLE_STALE line 20
+  committed: 8235b8af2	commit	witness-head	main	-	-	-	-	17	ENG-KEY-K068,ENG-KEY-K069,ENG-KEY-K070,ENG-KEY-K071+13	ACCEPTED
+  derived:   6d7f1d91a	commit	witness-head	origin-branch	1	origin/line5/k098-k101-register-2026-12-11	-	-	4	ENG-KEY-K098,ENG-KEY-K099,ENG-KEY-K100,ENG-KEY-K101	ACC
+
+HEADCHECK TABLE_STALE line 21
+  committed: 82dd1d3c0	commit	authority	main	-	-	51866600734,51867366648,51871587624	-	1	ENG-KEY-K046	ACCEPTED
+  derived:   8235b8af2	commit	witness-head	main	-	-	-	-	17	ENG-KEY-K068,ENG-KEY-K069,ENG-KEY-K070,ENG-KEY-K071+13	ACCEPTED
+
+HEADCHECK TABLE_STALE line 22
+  committed: 82dd1d3c0c2992bd08d02ff4a2246d620f5545bf	commit	authority	main	-	-	51866600734,51867366648,51871587624	-	2	ENG-KEY-K046	ACCEPTED
+  derived:   82dd1d3c0	commit	authority	main	-	-	51866600734,51867366648,51871587624	-	1	ENG-KEY-K046	ACCEPTED
+
+HEADCHECK TABLE_STALE line 23
+  committed: 9fd321013	commit	authority,witness-head	main	-	-	-	-	2	ENG-KEY-K113,ENG-KEY-K136	ACCEPTED
+  derived:   82dd1d3c0c2992bd08d02ff4a2246d620f5545bf	commit	authority	main	-	-	51866600734,51867366648,51871587624	-	2	ENG-KEY-K046	ACCEPTED
+
+HEADCHECK TABLE_STALE line 24
+  committed: c09ad9f27	commit	authority	main	-	-	-	-	1	ENG-KEY-K133	ACCEPTED
+  derived:   9fd321013	commit	authority,witness-head	main	-	-	-	-	2	ENG-KEY-K113,ENG-KEY-K136	ACCEPTED
+
+HEADCHECK TABLE_STALE line 25
+  committed: c12761b40	commit	witness-head	origin-branch	1	origin/line5/cb20-rewitness-2026-12-11	-	-	2	ENG-KEY-K013	ACCEPTED
+  derived:   c09ad9f27	commit	authority	main	-	-	-	-	1	ENG-KEY-K133	ACCEPTED
+
+HEADCHECK TABLE_STALE line 26
+  committed: d42b7341f	commit	authority	main	-	-	-	-	1	ENG-KEY-K023	ACCEPTED
+  derived:   c12761b40	commit	witness-head	origin-branch	1	origin/line5/cb20-rewitness-2026-12-11	-	-	2	ENG-KEY-K013	ACCEPTED
+
+HEADCHECK TABLE_STALE line 27
+  committed: e6338947e	commit	witness-head	run-booked	-	-	51322411837	apps/web/e2e/edit-replace-v26.mjs=comment-only	3	ENG-KEY-K037	ACCEPTED
+  derived:   d42b7341f	commit	authority	main	-	-	-	-	1	ENG-KEY-K023	ACCEPTED
+
+HEADCHECK TABLE_STALE line 28
+  committed: e79f1f220	commit	witness-head	main	-	-	-	-	2	ENG-KEY-K090,ENG-KEY-K091	ACCEPTED
+  derived:   e6338947e	commit	witness-head	run-booked	-	-	51322411837	apps/web/e2e/edit-replace-v26.mjs=comment-only	3	ENG-KEY-K037	ACCEPTED
+
+HEADCHECK TABLE_STALE line 29
+  committed: edcd33637	commit	witness-head	origin-branch	1	origin/line5/cb19-print-letters-2026-12-11	-	-	2	ENG-KEY-K004,ENG-KEY-K005	ACCEPTED
+  derived:   e79f1f220	commit	witness-head	main	-	-	-	-	2	ENG-KEY-K090,ENG-KEY-K091	ACCEPTED
+
+HEADCHECK TABLE_STALE line 30
+  committed: ee90abf89	commit	witness-head	main	-	-	-	-	17	ENG-KEY-K068,ENG-KEY-K069,ENG-KEY-K070,ENG-KEY-K071+13	ACCEPTED
+  derived:   edcd33637	commit	witness-head	origin-branch	1	origin/line5/cb19-print-letters-2026-12-11	-	-	2	ENG-KEY-K004,ENG-KEY-K005	ACCEPTED
+
+HEADCHECK TABLE_STALE line 31
+  committed: fd5588c5f	commit	authority,witness-head	main	-	-	-	-	1	ENG-KEY-K092	ACCEPTED
+  derived:   ee90abf89	commit	witness-head	main	-	-	-	-	17	ENG-KEY-K068,ENG-KEY-K069,ENG-KEY-K070,ENG-KEY-K071+13	ACCEPTED
+
+HEADCHECK TABLE_STALE line 32
+  committed: 089a315d3	commit-ref	witness-head	run-booked	-	-	51490654980	apps/web/e2e/print-letters-v26.mjs=unknown-absent	8	ENG-KEY-K004,ENG-KEY-K005	ACCEPTED
+  derived:   fd5588c5f	commit	authority,witness-head	main	-	-	-	-	1	ENG-KEY-K092	ACCEPTED
+
+HEADCHECK TABLE_STALE docs/qa/tools/v26-help-parity-audit/key-head-claims.tsv is not what HEAD:docs/qa/CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.tsv derives
+
+=== run 2: the booked map (the tree this bundle publishes) | exit 1 | 85 output lines | 28 stale table rows ===
+HEADCHECK TABLE_STALE line 5
+  committed: 0fd7cbd03	commit	witness-head	origin-branch	1	origin/line5/k104-k105-publish-layouts-2026-12-11	-	-	2	ENG-KEY-K104,ENG-KEY-K105	ACCEPTED
+  derived:   089a315d3	commit	witness-head	run-booked	-	-	51490654980	apps/web/e2e/print-letters-v26.mjs=same	8	ENG-KEY-K004,ENG-KEY-K005	ACCEPTED
+
+HEADCHECK TABLE_STALE line 6
+  committed: 155118944	commit	authority	main	-	-	51504215755	-	1	ENG-KEY-K037	ACCEPTED
+  derived:   0fd7cbd03	commit	witness-head	origin-branch	1	origin/line5/k104-k105-publish-layouts-2026-12-11	-	-	2	ENG-KEY-K104,ENG-KEY-K105	ACCEPTED
+
+HEADCHECK TABLE_STALE line 7
+  committed: 18f32bd14	commit	authority	main	-	-	-	-	1	ENG-KEY-K037	ACCEPTED
+  derived:   155118944	commit	authority	main	-	-	51504215755	-	1	ENG-KEY-K037	ACCEPTED
+
+HEADCHECK TABLE_STALE line 8
+  committed: 19dfd040b	commit	witness-head	main	-	-	-	-	145	ENG-KEY-K001,ENG-KEY-K002,ENG-KEY-K003,ENG-KEY-K006+103	ACCEPTED
+  derived:   18f32bd14	commit	authority	main	-	-	-	-	1	ENG-KEY-K037	ACCEPTED
+
+HEADCHECK TABLE_STALE line 9
+  committed: 20822fcde	commit	witness-head	main	-	-	-	-	1	ENG-KEY-K023	ACCEPTED
+  derived:   19dfd040b	commit	witness-head	main	-	-	-	-	145	ENG-KEY-K001,ENG-KEY-K002,ENG-KEY-K003,ENG-KEY-K006+103	ACCEPTED
+
+HEADCHECK TABLE_STALE line 10
+  committed: 2188ba077	commit	witness-head	main	-	-	-	-	1	ENG-KEY-K134	ACCEPTED
+  derived:   20822fcde	commit	witness-head	main	-	-	-	-	1	ENG-KEY-K023	ACCEPTED
+
+HEADCHECK TABLE_STALE line 11
+  committed: 25eedc3e9	commit	witness-head	origin-branch	1	origin/feat/eng-cb24-route-mount	-	-	1	ENG-KEY-K023	ACCEPTED
+  derived:   2188ba077	commit	witness-head	main	-	-	-	-	1	ENG-KEY-K134	ACCEPTED
+
+HEADCHECK TABLE_STALE line 12
+  committed: 304449405	commit	authority,witness-head	main	-	-	-	-	1	ENG-KEY-K107	ACCEPTED
+  derived:   25eedc3e9	commit	witness-head	origin-branch	1	origin/feat/eng-cb24-route-mount	-	-	1	ENG-KEY-K023	ACCEPTED
+
+HEADCHECK TABLE_STALE line 13
+  committed: 36cb5372b	commit	authority,witness-head	main	-	-	-	-	1	ENG-KEY-K094	ACCEPTED
+  derived:   304449405	commit	authority,witness-head	main	-	-	-	-	1	ENG-KEY-K107	ACCEPTED
+
+HEADCHECK TABLE_STALE line 14
+  committed: 4223ae865	commit	authority,witness-head	main	-	-	-	-	2	ENG-KEY-K011,ENG-KEY-K012	ACCEPTED
+  derived:   36cb5372b	commit	authority,witness-head	main	-	-	-	-	1	ENG-KEY-K094	ACCEPTED
+
+HEADCHECK TABLE_STALE line 15
+  committed: 45d2c2b05	commit	witness-head	main	-	-	-	-	25	ENG-KEY-K115,ENG-KEY-K116,ENG-KEY-K117,ENG-KEY-K118+18	ACCEPTED
+  derived:   4223ae865	commit	authority,witness-head	main	-	-	-	-	2	ENG-KEY-K011,ENG-KEY-K012	ACCEPTED
+
+HEADCHECK TABLE_STALE line 16
+  committed: 4a37680e4	commit	witness-head	run-ancestor	-	-	51322411837	apps/web/e2e/edit-replace-v26.mjs=executable-moved	1	ENG-KEY-K037	ACCEPTED
+  derived:   45d2c2b05	commit	witness-head	main	-	-	-	-	25	ENG-KEY-K115,ENG-KEY-K116,ENG-KEY-K117,ENG-KEY-K118+18	ACCEPTED
+
+HEADCHECK TABLE_STALE line 17
+  committed: 535a915ab	commit	witness-head	origin-branch	1	origin/docs/official-preview-url-owner-decision	-	-	28	ENG-KEY-K001,ENG-KEY-K085,ENG-KEY-K106,ENG-KEY-K1
+  derived:   4a37680e4	commit	witness-head	run-ancestor	-	-	51322411837	apps/web/e2e/edit-replace-v26.mjs=executable-moved	1	ENG-KEY-K037	ACCEPTED
+
+HEADCHECK TABLE_STALE line 18
+  committed: 5c9439c76	commit	witness-head	origin-branch	1	origin/line5/cb22-chart-box-template-2026-12-11	-	-	2	ENG-KEY-K051	ACCEPTED
+  derived:   535a915ab	commit	witness-head	origin-branch	1	origin/docs/official-preview-url-owner-decision	-	-	28	ENG-KEY-K001,ENG-KEY-K085,ENG-KEY-K106,ENG-KEY-K1
+
+HEADCHECK TABLE_STALE line 19
+  committed: 6d7f1d91a	commit	witness-head	origin-branch	1	origin/line5/k098-k101-register-2026-12-11	-	-	4	ENG-KEY-K098,ENG-KEY-K099,ENG-KEY-K100,ENG-KEY-K101	ACC
+  derived:   5c9439c76	commit	witness-head	origin-branch	1	origin/line5/cb22-chart-box-template-2026-12-11	-	-	2	ENG-KEY-K051	ACCEPTED
+
+HEADCHECK TABLE_STALE line 20
+  committed: 8235b8af2	commit	witness-head	main	-	-	-	-	17	ENG-KEY-K068,ENG-KEY-K069,ENG-KEY-K070,ENG-KEY-K071+13	ACCEPTED
+  derived:   6d7f1d91a	commit	witness-head	origin-branch	1	origin/line5/k098-k101-register-2026-12-11	-	-	4	ENG-KEY-K098,ENG-KEY-K099,ENG-KEY-K100,ENG-KEY-K101	ACC
+
+HEADCHECK TABLE_STALE line 21
+  committed: 82dd1d3c0	commit	authority	main	-	-	51866600734,51867366648,51871587624	-	1	ENG-KEY-K046	ACCEPTED
+  derived:   8235b8af2	commit	witness-head	main	-	-	-	-	17	ENG-KEY-K068,ENG-KEY-K069,ENG-KEY-K070,ENG-KEY-K071+13	ACCEPTED
+
+HEADCHECK TABLE_STALE line 22
+  committed: 82dd1d3c0c2992bd08d02ff4a2246d620f5545bf	commit	authority	main	-	-	51866600734,51867366648,51871587624	-	2	ENG-KEY-K046	ACCEPTED
+  derived:   82dd1d3c0	commit	authority	main	-	-	51866600734,51867366648,51871587624	-	1	ENG-KEY-K046	ACCEPTED
+
+HEADCHECK TABLE_STALE line 23
+  committed: 9fd321013	commit	authority,witness-head	main	-	-	-	-	2	ENG-KEY-K113,ENG-KEY-K136	ACCEPTED
+  derived:   82dd1d3c0c2992bd08d02ff4a2246d620f5545bf	commit	authority	main	-	-	51866600734,51867366648,51871587624	-	2	ENG-KEY-K046	ACCEPTED
+
+HEADCHECK TABLE_STALE line 24
+  committed: c09ad9f27	commit	authority	main	-	-	-	-	1	ENG-KEY-K133	ACCEPTED
+  derived:   9fd321013	commit	authority,witness-head	main	-	-	-	-	2	ENG-KEY-K113,ENG-KEY-K136	ACCEPTED
+
+HEADCHECK TABLE_STALE line 25
+  committed: c12761b40	commit	witness-head	origin-branch	1	origin/line5/cb20-rewitness-2026-12-11	-	-	2	ENG-KEY-K013	ACCEPTED
+  derived:   c09ad9f27	commit	authority	main	-	-	-	-	1	ENG-KEY-K133	ACCEPTED
+
+HEADCHECK TABLE_STALE line 26
+  committed: d42b7341f	commit	authority	main	-	-	-	-	1	ENG-KEY-K023	ACCEPTED
+  derived:   c12761b40	commit	witness-head	origin-branch	1	origin/line5/cb20-rewitness-2026-12-11	-	-	2	ENG-KEY-K013	ACCEPTED
+
+HEADCHECK TABLE_STALE line 27
+  committed: e6338947e	commit	witness-head	run-booked	-	-	51322411837	apps/web/e2e/edit-replace-v26.mjs=comment-only	3	ENG-KEY-K037	ACCEPTED
+  derived:   d42b7341f	commit	authority	main	-	-	-	-	1	ENG-KEY-K023	ACCEPTED
+
+HEADCHECK TABLE_STALE line 28
+  committed: e79f1f220	commit	witness-head	main	-	-	-	-	2	ENG-KEY-K090,ENG-KEY-K091	ACCEPTED
+  derived:   e6338947e	commit	witness-head	run-booked	-	-	51322411837	apps/web/e2e/edit-replace-v26.mjs=comment-only	3	ENG-KEY-K037	ACCEPTED
+
+HEADCHECK TABLE_STALE line 29
+  committed: edcd33637	commit	witness-head	origin-branch	1	origin/line5/cb19-print-letters-2026-12-11	-	-	2	ENG-KEY-K004,ENG-KEY-K005	ACCEPTED
+  derived:   e79f1f220	commit	witness-head	main	-	-	-	-	2	ENG-KEY-K090,ENG-KEY-K091	ACCEPTED
+
+HEADCHECK TABLE_STALE line 30
+  committed: ee90abf89	commit	witness-head	main	-	-	-	-	17	ENG-KEY-K068,ENG-KEY-K069,ENG-KEY-K070,ENG-KEY-K071+13	ACCEPTED
+  derived:   edcd33637	commit	witness-head	origin-branch	1	origin/line5/cb19-print-letters-2026-12-11	-	-	2	ENG-KEY-K004,ENG-KEY-K005	ACCEPTED
+
+HEADCHECK TABLE_STALE line 31
+  committed: fd5588c5f	commit	authority,witness-head	main	-	-	-	-	1	ENG-KEY-K092	ACCEPTED
+  derived:   ee90abf89	commit	witness-head	main	-	-	-	-	17	ENG-KEY-K068,ENG-KEY-K069,ENG-KEY-K070,ENG-KEY-K071+13	ACCEPTED
+
+HEADCHECK TABLE_STALE line 32
+  committed: 089a315d3	commit-ref	witness-head	run-booked	-	-	51490654980	apps/web/e2e/print-letters-v26.mjs=unknown-absent	8	ENG-KEY-K004,ENG-KEY-K005	ACCEPTED
+  derived:   fd5588c5f	commit	authority,witness-head	main	-	-	-	-	1	ENG-KEY-K092	ACCEPTED
+
+HEADCHECK TABLE_STALE docs/qa/tools/v26-help-parity-audit/key-head-claims.tsv is not what HEAD:docs/qa/CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.tsv derives
+
+map sha256 booked 738ffc7de5f1b4d6 | HEAD 77593fc97de38aa4 | after restore 738ffc7de5f1b4d6
+exit 0
+SAME ANSWER with and without this unit's map: exit 1 vs 1, 28 stale rows vs 28, first stale row at table line 5 vs 5 - so the head-claims gate reads this clone's object store, not this booking

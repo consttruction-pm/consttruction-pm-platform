@@ -1,6 +1,6 @@
 $ node docs/qa/tools/v26-help-parity-audit/register-run-claims.mjs --check
 exit 0
-register 141 rows, 168 citations, 138 distinct runs, 12 rows cite no run, 0 cited runs absent from the map
+register 141 rows, 170 citations, 140 distinct runs, 12 rows cite no run, 0 cited runs absent from the map
 disclosed red-run harvests: activities-v26-scenarios, activity-add-edit-v26, activity-export-assign-v26, activity-grid-keyboard-v26, activity-group-sort-v26, activity-scope-v26, activity-trace-logic-v26, backup-v26, budget-v26, calendars-jalali-v26, calendars-usage-v26, calendars-v26, documents-binary-v26, gantt-calendar-nonworking-toggle-v26, issues-v26, layout-trace-v26, layout-undo-redo-v26, project-register-v26, projects-v26, workspace-shell-v26
 booked PARTIAL on a red run: field-chooser-v26
 14 claims, 0 rows refusing

@@ -1,8 +1,8 @@
-$ node <repo>/docs/qa/tools/v26-help-parity-audit/scenario-register-row-sync.mjs --artifacts=<the downloaded artifacts of run 52251308951> --register=<the register exactly as ef4d11c9b7 holds it> --head=ef4d11c9b7ca466bd803558a8bddefd25d80d648 --run=52251308951 --only=activity-add-edit-v26
+$ node <repo>/docs/qa/tools/v26-help-parity-audit/scenario-register-row-sync.mjs --artifacts=<the downloaded artifacts of run 52623691329> --register=<the register exactly as 04e2cc63f0 holds it> --head=04e2cc63f02deeb50a1482eb8c8741e79c8dea45 --run=52623691329 --only=activity-add-edit-v26
 env CB53_SYNC_CONTROL=1
 exit 0
 UNIVERSE named=85 tree=142 union=144 dir=apps/web/e2e
-CONTROL foreign_gitHead caught=true problems=1 first=gitHead 111111111111 is not the witnessed head ef4d11c9b7ca
+CONTROL foreign_gitHead caught=true problems=1 first=gitHead 111111111111 is not the witnessed head 04e2cc63f02d
 CONTROL hidden_failed_scenario caught=true problems=3 first=declared passed=9 disagrees with the scenario list (8)
 CONTROL zero_scenarios caught=true problems=1 first=the artifact records zero scenarios, which is the shape this unit clos
 CONTROL clean_runtime_broken caught=true problems=1 first=exceptions carries 1 entries

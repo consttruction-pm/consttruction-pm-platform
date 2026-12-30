@@ -1,10 +1,10 @@
 {
   "contract": "cubi-activity-grid-keyboard-v26.v1",
-  "baseUrl": "http://127.0.0.1:43731",
-  "gitHead": "ef4d11c9b7ca466bd803558a8bddefd25d80d648",
-  "testedCodeSha": "ef4d11c9b7ca466bd803558a8bddefd25d80d648",
+  "baseUrl": "http://127.0.0.1:46009",
+  "gitHead": "04e2cc63f02deeb50a1482eb8c8741e79c8dea45",
+  "testedCodeSha": "04e2cc63f02deeb50a1482eb8c8741e79c8dea45",
   "evidenceCommitSha": null,
-  "capturedAt": "2026-12-28T07:53:15.681Z",
+  "capturedAt": "2026-12-29T22:07:09.844Z",
   "expected": {
     "total": 14
   },
@@ -13,7 +13,7 @@
       "id": "01",
       "name": "A click selects one row, focuses it and moves the single tab stop",
       "status": "pass",
-      "at": "2026-12-28T07:53:20.667Z",
+      "at": "2026-12-29T22:07:14.855Z",
       "anchor": "A100",
       "second": "A100",
       "tabStops": [
@@ -24,7 +24,7 @@
       "id": "02",
       "name": "ArrowDown and ArrowUp walk the displayed order and keep selection, focus and tab stop together",
       "status": "pass",
-      "at": "2026-12-28T07:53:22.091Z",
+      "at": "2026-12-29T22:07:16.298Z",
       "startIndex": 2,
       "downIndex": 3,
       "upIndex": 2,
@@ -34,7 +34,7 @@
       "id": "03",
       "name": "Shift+Arrow extends from the anchor while Ctrl+Arrow only moves focus",
       "status": "pass",
-      "at": "2026-12-28T07:53:23.324Z",
+      "at": "2026-12-29T22:07:17.528Z",
       "shifted": 2,
       "counter": 2,
       "ctrlFocus": 4
@@ -43,7 +43,7 @@
       "id": "04",
       "name": "Home, End and PageDown land on the computed row and select only activity targets",
       "status": "pass",
-      "at": "2026-12-28T07:53:25.774Z",
+      "at": "2026-12-29T22:07:19.979Z",
       "end": 20,
       "home": 0,
       "pageDown": 12,
@@ -53,7 +53,7 @@
       "id": "05",
       "name": "Collapsed branches leave the arrow sequence entirely",
       "status": "pass",
-      "at": "2026-12-28T07:53:28.044Z",
+      "at": "2026-12-29T22:07:22.305Z",
       "band": "WBS-RPS-PM",
       "remainingRows": 11,
       "remainingBands": 7,
@@ -64,7 +64,7 @@
       "id": "06",
       "name": "Enter on the focused row selects it and the details pane follows",
       "status": "pass",
-      "at": "2026-12-28T07:53:29.291Z",
+      "at": "2026-12-29T22:07:23.591Z",
       "activity": "A110",
       "details": true
     },
@@ -72,7 +72,7 @@
       "id": "07",
       "name": "Persian RTL keeps the same vertical order",
       "status": "pass",
-      "at": "2026-12-28T07:53:32.650Z",
+      "at": "2026-12-29T22:07:27.119Z",
       "from": 2,
       "down": 3,
       "up": 2
@@ -81,7 +81,7 @@
       "id": "08",
       "name": "Grid navigation never touches schedule input",
       "status": "pass",
-      "at": "2026-12-28T07:53:32.660Z",
+      "at": "2026-12-29T22:07:27.132Z",
       "activities": 14,
       "writes": 0
     }
@@ -98,7 +98,7 @@
   "exceptions": [],
   "consoleErrors": [],
   "apiFailures": [],
-  "finishedAt": "2026-12-28T07:53:32.761Z",
+  "finishedAt": "2026-12-29T22:07:27.232Z",
   "status": "passed",
   "passed": 8,
   "failed": 0

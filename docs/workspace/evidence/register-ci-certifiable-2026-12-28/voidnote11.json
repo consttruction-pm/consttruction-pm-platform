@@ -1,0 +1,177 @@
+{
+ "cause": {
+  "commits": "3",
+  "delta_paths": 33,
+  "inside": {
+   "union": [
+    "apps/web/e2e/preview-e2e.mjs"
+   ],
+   "unit4": [
+    "apps/web/e2e/preview-e2e.mjs"
+   ],
+   "unit5": [
+    "apps/web/e2e/preview-e2e.mjs"
+   ]
+  },
+  "landing": {
+   "committed": "2026-12-29T23:34:24+03:30",
+   "files": [
+    "apps/web/e2e/identity-wbs-tree.mjs",
+    "apps/web/e2e/preview-e2e.mjs",
+    "apps/web/identity-source.test.mjs",
+    "apps/web/identity/assets/js/app.js",
+    "apps/web/identity/assets/js/i18n.js",
+    "apps/web/identity/assets/js/screens-core.js",
+    "apps/web/identity/assets/js/screens-eng.js",
+    "apps/web/identity/assets/js/source.js",
+    "docs/design/CUBI_IDENTITY_DATA_BINDING_MAP_2026-12-23.md",
+    "tests/test_identity_environment_routing.py"
+   ],
+   "pr": "2904",
+   "sha": "04e2cc63f02deeb50a1482eb8c8741e79c8dea45",
+   "short": "04e2cc63f0",
+   "subject": "identity: bind the Engineering wbs tab to served P6 reads (#2904)"
+  },
+  "moved": [
+   {
+    "blame": [
+     "04e2cc63f identity: bind the Engineering wbs tab to served P6 reads (#2904)"
+    ],
+    "blame_landing": true,
+    "blob_head": "4c77af863f9f029e1952bf9d95bf0b81fa82a990",
+    "blob_main": "a2d9f0bc389afb04e418e0fbe9f1d15df0671831",
+    "blob_pin": "4c77af863f9f029e1952bf9d95bf0b81fa82a990",
+    "head_matches_pin": true,
+    "moved": true,
+    "path": "apps/web/e2e/preview-e2e.mjs"
+   }
+  ],
+  "rule": "a certificate carries only while main's delta names zero paths inside the derived closure; 1 path(s) do, so the batch is void for landing"
+ },
+ "closures": {
+  "at_main": {
+   "union": {
+    "blob_moved": [
+     "apps/web/e2e/preview-e2e.mjs"
+    ],
+    "files": 236,
+    "only_at_main": [],
+    "only_at_pin": [],
+    "preview_in_set": true
+   },
+   "unit4": {
+    "blob_moved": [
+     "apps/web/e2e/preview-e2e.mjs"
+    ],
+    "files": 227,
+    "only_at_main": [],
+    "only_at_pin": [],
+    "preview_in_set": true
+   },
+   "unit5": {
+    "blob_moved": [
+     "apps/web/e2e/preview-e2e.mjs"
+    ],
+    "files": 227,
+    "only_at_main": [],
+    "only_at_pin": [],
+    "preview_in_set": true
+   }
+  },
+  "at_pin": {
+   "union": 236,
+   "unit4": 227,
+   "unit5": 227
+  },
+  "rev_at_main": "04e2cc63f0"
+ },
+ "dropped_booking": {
+  "head_cites_void_run": false,
+  "message": "On line2/register-ci-certifiable-2026-12-28: void batch 52503958786: main 04e2cc63f0 moved apps/web/e2e/preview-e2e.mjs inside the read set",
+  "note": "the void batch was never committed, so main and this branch's tip name no row of it; the booking and its bundle live in the stash named here",
+  "stash": "stash@{0}",
+  "tracked": [
+   "docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv",
+   "docs/qa/tools/v26-help-parity-audit/register-evidence-kinds.json",
+   "docs/qa/tools/v26-help-parity-audit/register-run-claims.json",
+   "docs/workspace/evidence/register-ci-certifiable-2026-12-28/blob-carry.txt",
+   "docs/workspace/evidence/register-ci-certifiable-2026-12-28/digests.txt",
+   "docs/workspace/evidence/register-ci-certifiable-2026-12-28/measured-facts.txt",
+   "docs/workspace/evidence/register-ci-certifiable-2026-12-28/run-52251308951-activity-add-edit-v26.log",
+   "docs/workspace/evidence/register-ci-certifiable-2026-12-28/run-52251308951-activity-grid-keyboard-v26.log",
+   "docs/workspace/evidence/register-ci-certifiable-2026-12-28/run-52251308951-backup-v26.log",
+   "docs/workspace/evidence/register-ci-certifiable-2026-12-28/run-52251308951-budget-v26.log",
+   "docs/workspace/evidence/register-ci-certifiable-2026-12-28/run-52251308951-calendars-jalali-v26.log",
+   "docs/workspace/evidence/register-ci-certifiable-2026-12-28/run-52251308951-calendars-usage-v26.log",
+   "docs/workspace/evidence/register-ci-certifiable-2026-12-28/run-52251308951-field-chooser-v26.log",
+   "docs/workspace/evidence/register-ci-certifiable-2026-12-28/run-52251308951-issues-v26.log",
+   "docs/workspace/evidence/register-ci-certifiable-2026-12-28/run-52251308951-layout-trace-v26.log",
+   "docs/workspace/evidence/register-ci-certifiable-2026-12-28/run-52256757505-activity-grid-keyboard-v26.log",
+   "docs/workspace/evidence/register-ci-certifiable-2026-12-28/run-52256757505-field-chooser-v26.log",
+   "docs/workspace/evidence/register-ci-certifiable-2026-12-28/tool-census-before.log",
+   "docs/workspace/evidence/register-ci-certifiable-2026-12-28/tool-gate-claims-check.log",
+   "docs/workspace/evidence/register-ci-certifiable-2026-12-28/tool-gate-closure-control.log",
+   "docs/workspace/evidence/register-ci-certifiable-2026-12-28/tool-gate-help-matrix.log",
+   "docs/workspace/evidence/register-ci-certifiable-2026-12-28/tool-gate-pytest.log",
+   "docs/workspace/evidence/register-ci-certifiable-2026-12-28/tool-mx-check-again.log",
+   "docs/workspace/evidence/register-ci-certifiable-2026-12-28/tool-mx-owning-instrument.log",
+   "docs/workspace/evidence/register-ci-certifiable-2026-12-28/tool-plant-control.log",
+   "docs/workspace/evidence/register-ci-certifiable-2026-12-28/tool-sync-apply-roundtrip.log",
+   "docs/workspace/evidence/register-ci-certifiable-2026-12-28/tool-sync-control.log",
+   "docs/workspace/evidence/register-ci-certifiable-2026-12-28/tool-sync-green-apply.log",
+   "docs/workspace/evidence/register-ci-certifiable-2026-12-28/tool-sync-green-propose.log",
+   "docs/workspace/evidence/register-ci-certifiable-2026-12-28/tool-sync-red-apply.log",
+   "docs/workspace/evidence/register-ci-certifiable-2026-12-28/tool-sync-red-propose.log",
+   "docs/workspace/evidence/register-ci-certifiable-2026-12-28/tool-verify-bundle.log",
+   "docs/workspace/evidence/register-ci-certifiable-2026-12-28/witness-green-52251308951-activity-add-edit-v26.json",
+   "docs/workspace/evidence/register-ci-certifiable-2026-12-28/witness-green-52251308951-activity-grid-keyboard-v26.json",
+   "docs/workspace/evidence/register-ci-certifiable-2026-12-28/witness-green-52251308951-backup-v26.json",
+   "docs/workspace/evidence/register-ci-certifiable-2026-12-28/witness-green-52251308951-budget-v26.json",
+   "docs/workspace/evidence/register-ci-certifiable-2026-12-28/witness-green-52251308951-calendars-jalali-v26.json",
+   "docs/workspace/evidence/register-ci-certifiable-2026-12-28/witness-green-52251308951-calendars-usage-v26.json",
+   "docs/workspace/evidence/register-ci-certifiable-2026-12-28/witness-green-52251308951-issues-v26.json",
+   "docs/workspace/evidence/register-ci-certifiable-2026-12-28/witness-green-52251308951-layout-trace-v26.json",
+   "docs/workspace/evidence/register-ci-certifiable-2026-12-28/witness-red-52251308951-field-chooser-v26.json",
+   "docs/workspace/evidence/register-ci-certifiable-2026-12-28/witness-red-52256757505-field-chooser-v26.json",
+   "docs/workspace/evidence/register-ci-certifiable-2026-12-28/witness.md"
+  ],
+  "untracked_count": 30,
+  "untracked_sample": [
+   "docs/workspace/evidence/register-ci-certifiable-2026-12-28/run-52503958786-activity-add-edit-v26.log",
+   "docs/workspace/evidence/register-ci-certifiable-2026-12-28/run-52503958786-activity-grid-keyboard-v26.log",
+   "docs/workspace/evidence/register-ci-certifiable-2026-12-28/run-52503958786-backup-v26.log",
+   "docs/workspace/evidence/register-ci-certifiable-2026-12-28/run-52503958786-budget-v26.log",
+   "docs/workspace/evidence/register-ci-certifiable-2026-12-28/run-52503958786-calendars-jalali-v26.log"
+  ]
+ },
+ "measured_by": "void11.py, reading git and the two closure derivations; no line typed from a screen",
+ "voided": {
+  "corroboration": "52505720270",
+  "legs": 18,
+  "pin": "94b776b569442cfbca13e9b5b804014749f3564b",
+  "pin_short": "94b776b569",
+  "run": "52503958786",
+  "unit4": [
+   "activity-add-edit-v26",
+   "activity-grid-keyboard-v26",
+   "backup-v26",
+   "budget-v26",
+   "calendars-jalali-v26",
+   "calendars-usage-v26",
+   "field-chooser-v26",
+   "issues-v26",
+   "layout-trace-v26"
+  ],
+  "unit5": [
+   "project-details-v26",
+   "project-status-v26",
+   "project-tabs-v26",
+   "register-context-menus-v26",
+   "reports-v26",
+   "risks-v26",
+   "roles-v26",
+   "tracking-v26",
+   "workspace-canonical-v26"
+  ]
+ }
+}

@@ -1,4 +1,5 @@
 $ node docs/qa/tools/v26-help-parity-audit/line5-closure-census.mjs
+env LINE5_CENSUS_CONTROL=1
 exit 0
 CONTROL blanked_keyboard_status caught=true findings=2 first=keyboard: status totals {"":1,"VERIFIED":90,"BLOCKED":21,"DOCUMENTED DIVERGENCE":24}
 CONTROL unknown_toolbar_status caught=true findings=2 first=toolbar: status totals {"LOOKS_FINE":1,"MATCH":83,"ENTERPRISE_SCOPE":6,"PARTIAL":28,"GAP":15,"DOCUME
@@ -9,4 +10,9 @@ CONTROL triple_disagrees_with_counters caught=true findings=1 first=register con
 CONTROL visual_row_loses_a_cell caught=true findings=2 first=register workspace-visual-acceptance-v26: counters 5/0 disagree with the pinned 6/0
 CONTROL row_falls_back_to_a_zero_scenario_booking caught=true findings=3 first=register activity-details-behavior-v26: counters 0/0 disagree with the pinned 10/0
 CONTROL closed_row_reopens_on_the_old_red caught=true findings=3 first=register exchange-v26: status PARTIAL, expected VERIFIED
-CONTROL PASS: all 9 planted falsifications were refused
+CONTROL collision_row_reverified caught=true findings=3 first=keyboard: status totals {"VERIFIED":92,"BLOCKED":20,"DOCUMENTED DIVERGENCE":24}
+CONTROL adjudication_loses_a_collision caught=true findings=1 first=keyboard: the adjudication table covers 11 rows while the register carries 12 collisions
+CONTROL enterprise_row_reverified caught=true findings=2 first=keyboard: status totals {"VERIFIED":92,"BLOCKED":21,"DOCUMENTED DIVERGENCE":23}
+CONTROL enterprise_adjudication_invents_a_chord caught=true findings=2 first=enterprise adjudication K068: NOT_MODELLED still names successor_chord ALT+O, Z
+CONTROL enterprise_adjudication_loses_a_row caught=true findings=2 first=keyboard: the enterprise adjudication covers 16 rows while the register carries 17 MENU_ABSENT_BY_PR
+CONTROL PASS: all 14 planted falsifications were refused

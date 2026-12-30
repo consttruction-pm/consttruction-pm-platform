@@ -5,111 +5,178 @@ by design - 64 hex digits plus a name is what makes a line re-checkable, and bre
 
 
 705fd4d6451a31d36b3df7de96f83f30ac976c9b4a6d1e51671d8e2f33e2d0da  .gitattributes
-    8 bytes | written by `bundle.py` in this run from the readings above
-9a3a6b11a06c4e01bb7266f1efed069dd0c1764ccfef5f7b85fc90c50fbca0b4  blob-carry.txt
-    8188 bytes | written by `bundle.py` in this run from the readings above
-78553243b19fc515a65a9ad3dd57d4bdd077d841056bf04ea1ad0c82fa5f4d76  measured-facts.txt
-    35430 bytes | written by `bundle.py` in this run from the readings above
-9c327adab5d1147e3b77611c24530f15d564fc574afddda6e16ec2f31f76086e  run-52251308951-activity-add-edit-v26.log
+    8 bytes | written by `bundle7.py` in this run from the readings above
+06ec2c60203f283abd1f803d74ab20bd3dcde5be163eb8384c4269c279698379  blob-carry.txt
+    12403 bytes | written by `bundle7.py` in this run from the readings above
+82f39dcd7c47aeca10f105bd405143fc0d7354b0094e42b5e5e69ab328601ff9  dispatch12.json
+    2932 bytes | copied from this machine's scratch `D:/Temp/regci6/dispatch12.json`, 2931 bytes published as 2932 -
+    the one added byte is the closing line break this folder requires of every file it writes. a dispatch record: the
+    `sha` this machine sent, the run GitHub opened, the `head_sha` GitHub recorded for it, and the batch and cause it
+    lists under `replaces`. It is published for reading: every figure the prose quotes out of it is re-derived
+    elsewhere in this folder from `git` or from GitHub's own records, so the copy is never the only source for a claim
+917ac843bbb4a46cb040f267f983b5a10514e1287133755fc478d598f6fa16e7  dispatch14.json
+    2827 bytes | copied from this machine's scratch `D:/Temp/regci6/dispatch14.json`, 2826 bytes published as 2827 -
+    the one added byte is the closing line break this folder requires of every file it writes. a dispatch record: the
+    `sha` this machine sent, the run GitHub opened, the `head_sha` GitHub recorded for it, and the batch and cause it
+    lists under `replaces`. It is published for reading: every figure the prose quotes out of it is re-derived
+    elsewhere in this folder from `git` or from GitHub's own records, so the copy is never the only source for a claim
+5a8955e666fceff11425249027ffb0a61435ad7085bfbfa5e119b5732dd2b675  dispatch15.json
+    3499 bytes | copied from this machine's scratch `D:/Temp/regci6/dispatch15.json`, 3498 bytes published as 3499 -
+    the one added byte is the closing line break this folder requires of every file it writes. a dispatch record: the
+    `sha` this machine sent, the run GitHub opened, the `head_sha` GitHub recorded for it, and the batch and cause it
+    lists under `replaces`. It is published for reading: every figure the prose quotes out of it is re-derived
+    elsewhere in this folder from `git` or from GitHub's own records, so the copy is never the only source for a claim
+3bba1af1a563d2b43a19ae52a68fba7da6a642b06091c4d42b13a04b6f54ab63  dispatch7.json
+    1866 bytes | copied from this machine's scratch `D:/Temp/regci6/dispatch7.json`, 1865 bytes published as 1866 -
+    the one added byte is the closing line break this folder requires of every file it writes. a dispatch record: the
+    `sha` this machine sent, the run GitHub opened, the `head_sha` GitHub recorded for it, and the batch and cause it
+    lists under `replaces`. It is published for reading: every figure the prose quotes out of it is re-derived
+    elsewhere in this folder from `git` or from GitHub's own records, so the copy is never the only source for a claim
+3f52b2aaa8f49e66f5194d2dded4e4536cfc3d93812e5cef13c297477410acc4  dispatch9.json
+    2647 bytes | copied from this machine's scratch `D:/Temp/regci6/dispatch9.json`, 2646 bytes published as 2647 -
+    the one added byte is the closing line break this folder requires of every file it writes. a dispatch record: the
+    `sha` this machine sent, the run GitHub opened, the `head_sha` GitHub recorded for it, and the batch and cause it
+    lists under `replaces`. It is published for reading: every figure the prose quotes out of it is re-derived
+    elsewhere in this folder from `git` or from GitHub's own records, so the copy is never the only source for a claim
+7123e7c2eed6d2e48042b9644bebf8deaa089ae2716345ed8640120d8b091182  measured-facts.txt
+    57062 bytes | written by `bundle7.py` in this run from the readings above
+77ca2fa2ea0d11f6d6519244050d0b321131a380a7ea75c689128ec664df5383  run-52623691329-activity-add-edit-v26.log
+    15550 bytes | `gh api --allow-escape-sequences repos/consttruction-pm/consttruction-pm-
+    platform/actions/jobs/162844957839/logs` for run 52623691329, harness activity-add-edit-v26
+e81be52e0390a999c980d3d37331932e0f22e4d2e143a8c8afc3ab935aacdcf5  run-52623691329-activity-grid-keyboard-v26.log
     15656 bytes | `gh api --allow-escape-sequences repos/consttruction-pm/consttruction-pm-
-    platform/actions/jobs/161583406395/logs` for run 52251308951, harness activity-add-edit-v26
-2b6ce2d9dad53f70c1a42ca462eb286f8d25ce39b4cc03a85618e13595a96135  run-52251308951-activity-grid-keyboard-v26.log
-    15752 bytes | `gh api --allow-escape-sequences repos/consttruction-pm/consttruction-pm-
-    platform/actions/jobs/161583406337/logs` for run 52251308951, harness activity-grid-keyboard-v26
-89ba810d17d6dd698875890c5cf00915c0dd7ff3c7ff1a51de3b1c510ad5bbd0  run-52251308951-backup-v26.log
-    15536 bytes | `gh api --allow-escape-sequences repos/consttruction-pm/consttruction-pm-
-    platform/actions/jobs/161583406285/logs` for run 52251308951, harness backup-v26
-9a9189242e248fcc8f48975ab0a4d1da73ced077ad575af4473c82291ad16ae3  run-52251308951-budget-v26.log
-    15386 bytes | `gh api --allow-escape-sequences repos/consttruction-pm/consttruction-pm-
-    platform/actions/jobs/161583406335/logs` for run 52251308951, harness budget-v26
-98564d458ae7837cf0b1ad1291464db2cf4d735e09a5af45542474d5b9736f48  run-52251308951-calendars-jalali-v26.log
-    15485 bytes | `gh api --allow-escape-sequences repos/consttruction-pm/consttruction-pm-
-    platform/actions/jobs/161583406349/logs` for run 52251308951, harness calendars-jalali-v26
-a9c1d7bc56dfb16463ce2322bf7e7af63d21283519842eee1be479c570bd3be3  run-52251308951-calendars-usage-v26.log
-    15475 bytes | `gh api --allow-escape-sequences repos/consttruction-pm/consttruction-pm-
-    platform/actions/jobs/161583406308/logs` for run 52251308951, harness calendars-usage-v26
-4d9c864b9e8d1ba7f66e1fd387135755d4d8d15986c3313b14894247fcd49708  run-52251308951-field-chooser-v26.log
-    16221 bytes | `gh api --allow-escape-sequences repos/consttruction-pm/consttruction-pm-
-    platform/actions/jobs/161583406340/logs` for run 52251308951, harness field-chooser-v26
-558ce258dcb2228b38097d664108a46d91481d0d25b30228d482f9872ec46ea6  run-52251308951-issues-v26.log
-    15386 bytes | `gh api --allow-escape-sequences repos/consttruction-pm/consttruction-pm-
-    platform/actions/jobs/161583406316/logs` for run 52251308951, harness issues-v26
-ee92ffb2fae9b74dd3098c1d828e212c54e0536cc66f2c1953de596c911ba883  run-52251308951-layout-trace-v26.log
-    15446 bytes | `gh api --allow-escape-sequences repos/consttruction-pm/consttruction-pm-
-    platform/actions/jobs/161583406348/logs` for run 52251308951, harness layout-trace-v26
-dc7cc90342d7ed04683657cbfdfdce8fa36d6902a41537cfc1baaa486fcbecae  run-52256757505-activity-grid-keyboard-v26.log
-    15752 bytes | `gh api --allow-escape-sequences repos/consttruction-pm/consttruction-pm-
-    platform/actions/jobs/161600922834/logs` for run 52256757505, harness activity-grid-keyboard-v26
-333c5c26fde24c32231177899a6afb6e6ec0452c8eae5e1ec7b8c962883ad2bd  run-52256757505-field-chooser-v26.log
-    16221 bytes | `gh api --allow-escape-sequences repos/consttruction-pm/consttruction-pm-
-    platform/actions/jobs/161600922851/logs` for run 52256757505, harness field-chooser-v26
+    platform/actions/jobs/162844957906/logs` for run 52623691329, harness activity-grid-keyboard-v26
+a23dad4eb0dcfc4849ef516cb2b86d659da233ea19585cf7cec879ee57704785  run-52623691329-backup-v26.log
+    15408 bytes | `gh api --allow-escape-sequences repos/consttruction-pm/consttruction-pm-
+    platform/actions/jobs/162844957732/logs` for run 52623691329, harness backup-v26
+885672ca063b189384abd54536b09815a8b47f2d1586a92679e1954811845e2d  run-52623691329-budget-v26.log
+    15260 bytes | `gh api --allow-escape-sequences repos/consttruction-pm/consttruction-pm-
+    platform/actions/jobs/162844958088/logs` for run 52623691329, harness budget-v26
+1052a5e83e52b1d852123027bd4b000fa8aeb182f94c6f3efb17dd047b450308  run-52623691329-calendars-jalali-v26.log
+    15377 bytes | `gh api --allow-escape-sequences repos/consttruction-pm/consttruction-pm-
+    platform/actions/jobs/162844958520/logs` for run 52623691329, harness calendars-jalali-v26
+990d9c12a1d01f86611f25de06f4eefb0a7f42e875d3615866bcd0c9fe3f78d2  run-52623691329-calendars-usage-v26.log
+    15365 bytes | `gh api --allow-escape-sequences repos/consttruction-pm/consttruction-pm-
+    platform/actions/jobs/162844957835/logs` for run 52623691329, harness calendars-usage-v26
+d618a02ed11f0821ac35b4d0999190f809e5321de8a7de36f66c5d86e99e9d9a  run-52623691329-field-chooser-v26.log
+    16160 bytes | `gh api --allow-escape-sequences repos/consttruction-pm/consttruction-pm-
+    platform/actions/jobs/162844957816/logs` for run 52623691329, harness field-chooser-v26
+c771f8760942ba17363c006c8782a9841b39503f457824d790ed61161d2b58b4  run-52623691329-issues-v26.log
+    15260 bytes | `gh api --allow-escape-sequences repos/consttruction-pm/consttruction-pm-
+    platform/actions/jobs/162844957875/logs` for run 52623691329, harness issues-v26
+b454943e6a6a9af9ecd3d34260b49c2fce7ccf048871898216d839e332404f49  run-52623691329-layout-trace-v26.log
+    15332 bytes | `gh api --allow-escape-sequences repos/consttruction-pm/consttruction-pm-
+    platform/actions/jobs/162844957867/logs` for run 52623691329, harness layout-trace-v26
+248963f3923fd33572c8021e75b53263fa2655d6c1d574accc42b91c7fe07c20  run-52624127702-activity-grid-keyboard-v26.log
+    15656 bytes | `gh api --allow-escape-sequences repos/consttruction-pm/consttruction-pm-
+    platform/actions/jobs/162867807058/logs` for run 52624127702, harness activity-grid-keyboard-v26
+5fd4e26d7fd2166fce30c73e031a16f86f73f85c2326eaaefe21e259d3d59df8  run-52624127702-field-chooser-v26.log
+    16160 bytes | `gh api --allow-escape-sequences repos/consttruction-pm/consttruction-pm-
+    platform/actions/jobs/162867807126/logs` for run 52624127702, harness field-chooser-v26
+67a226afd35ebfff4492564b52e2cc42512631c948701deec2e8c824daa20261  third-void-booking-blobs.txt
+    2174 bytes | measured in this pass: `git cat-file`, `git log --all --find-object` and `os.path.exists` over the
+    copies under `D:/Temp/regci6/superseded-19a0d31c39/`; the ids and numstat come from `voidnote.json`
 1fd25318906bd6c9916f4671e5aa9a6794b1b5ad186799ba20323fc3a7d56edd  tool-census-after.log
-    383 bytes | executed in this checkout on 2026-12-28; command on the transcript's first line
-09b2290e0adfb1280c7d1c5d01a0cd85a908c7d8e4b48ff58bde4a1e9f9823f1  tool-census-before.log
-    381 bytes | executed in this checkout on 2026-12-28; command on the transcript's first line
-cf4d34a239bf6908595d77818b26bff3243a2ed1b1e03d0d6f1c2d3e21addca8  tool-gate-claims-check.log
-    863 bytes | executed in this checkout on 2026-12-28; command on the transcript's first line
+    383 bytes | executed in this checkout on 2026-12-30; command on the transcript's first line
+6bd0825f946ee8f6539f6532941f0b78789542171c400b95ac713d023bc14c40  tool-census-before.log
+    381 bytes | executed in this checkout on 2026-12-30; command on the transcript's first line
+d80ce1fb490350bdc7f77c290340e81bddb2c055f3459d86e20b79555308d412  tool-ci-test-leg.log
+    3306 bytes | executed in this checkout on 2026-12-30; command on the transcript's first line
+1ae8d349f3cfed421aa8ade179c9875c5e9c074862e0ec1aa395ae6426f03519  tool-gate-claims-check.log
+    863 bytes | executed in this checkout on 2026-12-30; command on the transcript's first line
 1295e37fd33192635005739933c3dc0cff37f87c05000869e1899df3202a1a5e  tool-gate-claims-control.log
-    4487 bytes | executed in this checkout on 2026-12-28; command on the transcript's first line
+    4487 bytes | executed in this checkout on 2026-12-30; command on the transcript's first line
 f423e747c3c753801c571465a7bde297aef78349ffec7262079601140db1d38d  tool-gate-closure-census.log
-    561 bytes | executed in this checkout on 2026-12-28; command on the transcript's first line
-19f129f4b37dc82090033a18a15e702b52db4cbaad2b6c45d5c46675e1cfd3a7  tool-gate-closure-control.log
-    1437 bytes | executed in this checkout on 2026-12-28; command on the transcript's first line
-8f2fde95adbc23e2f28878d3f930244f0ec754386db18e319e2beae4720ddfa3  tool-gate-help-matrix.log
-    301 bytes | executed in this checkout on 2026-12-28; command on the transcript's first line
+    561 bytes | executed in this checkout on 2026-12-30; command on the transcript's first line
+5a360c2fd73204fdc209fc658169c19f18f4b46b1bbab3168027a99cbc0ec369  tool-gate-closure-control.log
+    2238 bytes | executed in this checkout on 2026-12-30; command on the transcript's first line
+6d4e80202be1ee9a7aab9cbd764dc80f68f469759befce2e3c3b672f17b8bdbb  tool-gate-help-matrix.log
+    142 bytes | executed in this checkout on 2026-12-30; command on the transcript's first line
 ebb1d093e270542e0103ff3f8ff5d314a7d650b25e1659bef7983f9ed75834f2  tool-gate-json-parse.log
-    382 bytes | executed in this checkout on 2026-12-28; command on the transcript's first line
-5f9bd00d225322cc394adef65f5d90d9c9464d1c77f6bbe2a9a8ae986d681dd0  tool-gate-pytest.log
-    417 bytes | executed in this checkout on 2026-12-28; command on the transcript's first line
-d80e4ddbf4c0675293e466f720d7692c00e356587b64975c69641a23d135cb4b  tool-mx-check-again.log
-    149 bytes | executed in this checkout on 2026-12-28; command on the transcript's first line
-bd32e664bb34b01a7eaa2de7d2ab2c41f1f6cc5b54893719e955c6421951e586  tool-mx-owning-instrument.log
-    385 bytes | executed in this checkout on 2026-12-28; command on the transcript's first line
-761a8c4698b57b1295224c0163d197a97062be76dbd6d36cfb3c760d8c4403a0  tool-plant-control.log
-    1189 bytes | executed in this checkout on 2026-12-28; command on the transcript's first line
-6b7e6a965b4b50f51b6e7459aea07382377b429fc5c92609eb2c1a6afa701895  tool-sync-apply-roundtrip.log
-    1054 bytes | executed in this checkout on 2026-12-28; command on the transcript's first line
-57b1d56dcfd0b2201928b14a9392a890de032c17e709f5afa93afb5507c64af8  tool-sync-control.log
-    2204 bytes | executed in this checkout on 2026-12-28; command on the transcript's first line
-3fdb542c9c2994e52521735edf7a68d39539ab480525090c339e370bae3f1774  tool-sync-green-apply.log
-    9273 bytes | executed in this checkout on 2026-12-28; command on the transcript's first line
-501815ee48a0f27d9be5df173a9d8fda838ddc6a29d07b89d4bde699401f6058  tool-sync-green-propose.log
-    9242 bytes | executed in this checkout on 2026-12-28; command on the transcript's first line
-49f8db637668c25ec9562936d329bb5157b6a8fcb43fb95954a882a588a64e89  tool-sync-red-apply.log
-    2260 bytes | executed in this checkout on 2026-12-28; command on the transcript's first line
-7e05a49c04610e4ab3c1e074acf4c4466b6035262d04d6bf9d403e9b7980f0db  tool-sync-red-propose.log
-    2217 bytes | executed in this checkout on 2026-12-28; command on the transcript's first line
-e235318fb87181d737f26b10d793406d640baf87304887b163ff2c8af7db842d  tool-verify-bundle.log
-    5450 bytes | executed in this checkout on 2026-12-28; command on the transcript's first line
-a3dfd9020c393285b391ecf8dca10105413ed7291a20e83b611812aeae0fe1dc  witness-green-52251308951-activity-add-edit-v26.json
-    4703 bytes | artifact `activity-add-edit-v26.mjs-witness-ci-52251308951` of run 52251308951, path
+    382 bytes | executed in this checkout on 2026-12-30; command on the transcript's first line
+edfb5d8c41747de47e0a8bbe81949a90bf10e8d5a123be1886edc74a32a81e81  tool-gate-key-head-at-committed-map.log
+    15965 bytes | executed in this checkout on 2026-12-30; command on the transcript's first line
+f2be8fa1e6637d60dd19318f238ac954557f98f85ec4a70d9e93fe3cc890201b  tool-gate-key-head-check.log
+    7575 bytes | executed in this checkout on 2026-12-30; command on the transcript's first line
+6a37233eed2c21f7f7adece1cb6da8b4c9fe02362cda207e133b09b3e26ffd06  tool-gate-key-head-control.log
+    2047 bytes | executed in this checkout on 2026-12-30; command on the transcript's first line
+5386acdbfc961837e66ff59db4f224f0c044df9a1ac5ca878f0f4cdd4fad5d4c  tool-gate-key-matrix-check.log
+    15098 bytes | executed in this checkout on 2026-12-30; command on the transcript's first line
+fb25234da6ba555230900b2c9445082b33ecb08987a1c07a309d5847775e7658  tool-gate-pytest.log
+    4392 bytes | executed in this checkout on 2026-12-30; command on the transcript's first line
+eb5200005ba2b265e34adf3878d4f04f2ae297bb828c897497deeaf29c3aa8db  tool-kh-cause.log
+    1332 bytes | executed in this checkout on 2026-12-30; command on the transcript's first line
+f2be8fa1e6637d60dd19318f238ac954557f98f85ec4a70d9e93fe3cc890201b  tool-kh-check-again.log
+    7575 bytes | executed in this checkout on 2026-12-30; command on the transcript's first line
+f2be8fa1e6637d60dd19318f238ac954557f98f85ec4a70d9e93fe3cc890201b  tool-kh-check-before.log
+    7575 bytes | executed in this checkout on 2026-12-30; command on the transcript's first line
+de0dcd4af6cfb7f98a7dd81c77336e1e69fbe4a1dda367e10ad269538f0ff179  tool-kh-owning-instrument.log
+    413 bytes | executed in this checkout on 2026-12-30; command on the transcript's first line
+6d4e80202be1ee9a7aab9cbd764dc80f68f469759befce2e3c3b672f17b8bdbb  tool-mx-check-again.log
+    142 bytes | executed in this checkout on 2026-12-30; command on the transcript's first line
+ed37a4b1ec526ab761262f2e754aef14e13f460c7eb613deec9b8f50a78636f8  tool-mx-owning-instrument.log
+    378 bytes | executed in this checkout on 2026-12-30; command on the transcript's first line
+d31d601fedb95200988e5556fcf52edcd1d12d700d21d2568ce0804cf85156ec  tool-plant-control.log
+    2069 bytes | executed in this checkout on 2026-12-30; command on the transcript's first line
+ab61ca9175aa463ffe9f4c8881183a9b46455647a264cab594a6e72d99a69ceb  tool-sync-apply-roundtrip.log
+    1051 bytes | executed in this checkout on 2026-12-30; command on the transcript's first line
+36ccbb4f50185ea0a25480988b9cc4fd4840ddc8baced7f0fedcfe7dbf15d131  tool-sync-control.log
+    2204 bytes | executed in this checkout on 2026-12-30; command on the transcript's first line
+189e71b50caada275b5e4b9c1c1bd60155549baa66a7964597474aaccfc9bef9  tool-sync-green-apply.log
+    9616 bytes | executed in this checkout on 2026-12-30; command on the transcript's first line
+6ccf8dbacb51ff29643858dc65ae2d920c74ff4e8e6c359212b8f203237fbf2e  tool-sync-green-propose.log
+    9583 bytes | executed in this checkout on 2026-12-30; command on the transcript's first line
+587946c7250090a75337c287336ff0d1ccac7982181ed7d8eb7a0b29579c3674  tool-sync-red-apply.log
+    2671 bytes | executed in this checkout on 2026-12-30; command on the transcript's first line
+5a1d6645b852aea5ddbe9b192ed00236c9317f8868482586ff7a70fe4b58b409  tool-sync-red-propose.log
+    2626 bytes | executed in this checkout on 2026-12-30; command on the transcript's first line
+439e5abd75cb98b1687f102d1201c3f4deef5115f05c6929b5739da100ce2216  tool-timed-out-leg.log
+    6784 bytes | written by `timed7.py` in this run from `gh api` job and step records for the 7 dispatches of
+    `activity-grid-keyboard-v26`; one block per run, so this file's first line is its own heading rather than a
+    command line, and the step names and durations in it are GitHub's fields, not this script's
+00914877553c4b9bd8958aa5d33f7b89294948a34e0e7d951a51dc3c4d790637  tool-verify-bundle.log
+    5127 bytes | executed in this checkout on 2026-12-30; command on the transcript's first line
+f9450045578c7285f29d955b3dd253fa085faf798a33b65ba9def56e57dd6ed8  voidnote.json
+    2742 bytes | copied from this machine's scratch `D:/Temp/regci6/voidnote.json`, 2741 bytes published as 2742 - the
+    one added byte is the closing line break this folder requires of every file it writes. a void autopsy: main's
+    delta over the dead pin, the closure paths it intersected, and the blob ids either side of the move. It is
+    published for reading: every figure the prose quotes out of it is re-derived elsewhere in this folder from `git`
+    or from GitHub's own records, so the copy is never the only source for a claim
+975b2b97d12a7ea435c62806a21b1915c43fe2c7aa342935f70de169c29d6a01  voidnote11.json
+    8233 bytes | copied from this machine's scratch `D:/Temp/regci6/voidnote11.json`, 8232 bytes published as 8233 -
+    the one added byte is the closing line break this folder requires of every file it writes. a void autopsy: main's
+    delta over the dead pin, the closure paths it intersected, and the blob ids either side of the move. It is
+    published for reading: every figure the prose quotes out of it is re-derived elsewhere in this folder from `git`
+    or from GitHub's own records, so the copy is never the only source for a claim
+a0f9674646f5c6ad4a2d7d6b3f4f3dd92bb6b55d26d5cca452a5eec46648844f  witness-green-52623691329-activity-add-edit-v26.json
+    4703 bytes | artifact `activity-add-edit-v26.mjs-witness-ci-52623691329` of run 52623691329, path
     `apps/web/e2e/artifacts/activity-add-edit-v26/activity-add-edit-v26.json`
-a7261978d12c5e94d5d712f4e3e0c6987458ff89b06035d2b67333664cf78d2a  witness-green-52251308951-activity-grid-keyboard-v26.json
-    2693 bytes | artifact `activity-grid-keyboard-v26.mjs-witness-ci-52251308951` of run 52251308951, path
+0922a325bc1e1b929c3e03541ca8ce7d41fb68a61ea11e4cea89715bde11a703  witness-green-52623691329-activity-grid-keyboard-v26.json
+    2693 bytes | artifact `activity-grid-keyboard-v26.mjs-witness-ci-52623691329` of run 52623691329, path
     `apps/web/e2e/artifacts/activity-grid-keyboard-v26/activity-grid-keyboard-v26.json`
-4c40d73390260323e25197fd1bbaa7d2cf7fa8d6bac3f4572b727f435b712fd4  witness-green-52251308951-backup-v26.json
-    3263 bytes | artifact `backup-v26.mjs-witness-ci-52251308951` of run 52251308951, path
+beca08089b4124ee220c05d759459c0f764e1ef420507bdde86eb492d16f643a  witness-green-52623691329-backup-v26.json
+    3263 bytes | artifact `backup-v26.mjs-witness-ci-52623691329` of run 52623691329, path
     `apps/web/e2e/artifacts/backup-v26/backup-v26.json`
-c67ab7429e23bbfa15063b731aab5188c68e321f1905e898f029cca3ae608a17  witness-green-52251308951-budget-v26.json
-    11105 bytes | artifact `budget-v26.mjs-witness-ci-52251308951` of run 52251308951, path
+936337f048c993df6975467918a208351b259d3193985ff6ab19eddb53c6ae53  witness-green-52623691329-budget-v26.json
+    11105 bytes | artifact `budget-v26.mjs-witness-ci-52623691329` of run 52623691329, path
     `apps/web/e2e/artifacts/budget-v26/budget-v26.json`
-4ace9c0ffbc14e72791590c34e2bbf26d91d29eccc4306c531242d938ff2efbb  witness-green-52251308951-calendars-jalali-v26.json
-    2415 bytes | artifact `calendars-jalali-v26.mjs-witness-ci-52251308951` of run 52251308951, path
+c6345e43c98470bc69637c41fe09091b0af3a0925cc82a193181e3e6512a5805  witness-green-52623691329-calendars-jalali-v26.json
+    2415 bytes | artifact `calendars-jalali-v26.mjs-witness-ci-52623691329` of run 52623691329, path
     `apps/web/e2e/artifacts/calendars-jalali-v26/calendars-jalali-v26.json`
-761ad32f215ffed54f0f393b1159a6b2a6867cde29217b69da7a25c2917b44b5  witness-green-52251308951-calendars-usage-v26.json
-    2732 bytes | artifact `calendars-usage-v26.mjs-witness-ci-52251308951` of run 52251308951, path
+4b920a7c537c26b9b976326238fc33fc6e0493f2ec9da5456f30025ab45b8377  witness-green-52623691329-calendars-usage-v26.json
+    2732 bytes | artifact `calendars-usage-v26.mjs-witness-ci-52623691329` of run 52623691329, path
     `apps/web/e2e/artifacts/calendars-usage-v26/calendars-usage-v26.json`
-cc0a0749af436eef88f9863dabdbda735c5cc93a77052891740277de83774c06  witness-green-52251308951-issues-v26.json
-    6840 bytes | artifact `issues-v26.mjs-witness-ci-52251308951` of run 52251308951, path
+160e1a5091696405ed99ad1b79057ebd8dfeb7093f84678fd3eba6fe5645805f  witness-green-52623691329-issues-v26.json
+    6840 bytes | artifact `issues-v26.mjs-witness-ci-52623691329` of run 52623691329, path
     `apps/web/e2e/artifacts/issues-v26/issues-v26.json`
-ca1f42d1cbaa378b8549f23da3977f8232f5a499db0e7c76a1bd32921ba65921  witness-green-52251308951-layout-trace-v26.json
-    21833 bytes | artifact `layout-trace-v26.mjs-witness-ci-52251308951` of run 52251308951, path
+4fd3c0ef4287639ccdf388b93957290797272acb9a8b6dc3ececb64538b7584c  witness-green-52623691329-layout-trace-v26.json
+    21833 bytes | artifact `layout-trace-v26.mjs-witness-ci-52623691329` of run 52623691329, path
     `apps/web/e2e/artifacts/layout-trace-v26/layout-trace-v26.json`
-8f519f07481708fdabd03e25c0234ea3a0b8ba961f15e295aa1436702e4d2df3  witness-red-52251308951-field-chooser-v26.json
-    1341 bytes | artifact `field-chooser-v26.mjs-witness-ci-52251308951` of run 52251308951, path
+1ebe5a36d53b79ed7161c90c48a295469cf673ef7dccb4a0d5e273069e6a6747  witness-red-52623691329-field-chooser-v26.json
+    1341 bytes | artifact `field-chooser-v26.mjs-witness-ci-52623691329` of run 52623691329, path
     `apps/web/e2e/artifacts/field-chooser-v26/field-chooser-v26.json`
-d2b79a61688d35df3b59923374af2b427e958af26449d2039ffe6250f681e6a5  witness-red-52256757505-field-chooser-v26.json
-    1341 bytes | artifact `field-chooser-v26.mjs-witness-ci-52256757505` of run 52256757505, path
+116b2b48ec9c842de9a2304d21952fd48e19a7e2130d1ff2e2eb8f2e823de644  witness-red-52624127702-field-chooser-v26.json
+    1341 bytes | artifact `field-chooser-v26.mjs-witness-ci-52624127702` of run 52624127702, path
     `apps/web/e2e/artifacts/field-chooser-v26/field-chooser-v26.json`
-3a59388007e2b946bdf555c488703adcc4936c686dfbd6a4b27ae9f8cff8d8c0  witness.md
-    6989 bytes | written by `bundle.py` in this run from the readings above
+8280176d6c97cae033f18802e9a507fd1c43a98bfa4f4ebfb9e4c91b5b8f5777  witness.md
+    9056 bytes | written by `bundle7.py` in this run from the readings above

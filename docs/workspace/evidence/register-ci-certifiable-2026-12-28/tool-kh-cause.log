@@ -1,0 +1,20 @@
+$ node docs/qa/tools/v26-help-parity-audit/key-head-claims.mjs --emit, then `git cat-file`/`git for-each-ref`/`git branch -r --contains` over the moved rows, then `git rev-parse`/`git hash-object`/`git status --porcelain` on the table
+exit 0
+  089a315d3: committed 089a315d3/commit-ref/witness-head/run-booked/-/-/51490654980/apps/web/e2e/print-letters-v26.mjs=unknown-absent/8/ENG-KEY-K004,ENG-KEY-K005/ACCEPTED | emitted 089a315d3/commit/witness-head/run-booked/-/-/51490654980/apps/web/e2e/print-letters-v26.mjs=same/8/ENG-KEY-K004,ENG-KEY-K005/ACCEPTED | object here commit | held by refs/heads/feat/line3-hs017-print-letters-s3 | on origin/main False | committed data row 31, emitted data row 4 of 53 | differing columns: `kind`=commit-ref vs commit, `harness_drift`=apps/web/e2e/print-letters-v26.mjs=unknown-absent vs apps/web/e2e/print-letters-v26.mjs=same
+
+same token set after the emit: True | rows that change position: 28 | check reported 28 stale table lines
+
+{
+ "namespace_census": {
+  "tokens": 53,
+  "with_non_origin_container": 20,
+  "of_which_state_main": 20,
+  "consuming_and_non_origin": []
+ },
+ "table_blobs": {
+  "head": "6bf7cc5cd7306f0bc39d2f753f2ad6bcc358d3d0",
+  "main": "6bf7cc5cd7306f0bc39d2f753f2ad6bcc358d3d0",
+  "worktree": "6bf7cc5cd7306f0bc39d2f753f2ad6bcc358d3d0"
+ },
+ "status_lines_on_table": 0
+}

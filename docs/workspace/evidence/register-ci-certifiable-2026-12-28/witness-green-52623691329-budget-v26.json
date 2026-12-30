@@ -1,14 +1,14 @@
 {
   "contract": "cubi-budget-v26.v1",
-  "baseUrl": "http://127.0.0.1:41943",
-  "gitHead": "ef4d11c9b7ca466bd803558a8bddefd25d80d648",
-  "testedCodeSha": "ef4d11c9b7ca466bd803558a8bddefd25d80d648",
+  "baseUrl": "http://127.0.0.1:39881",
+  "gitHead": "04e2cc63f02deeb50a1482eb8c8741e79c8dea45",
+  "testedCodeSha": "04e2cc63f02deeb50a1482eb8c8741e79c8dea45",
   "evidenceCommitSha": null,
-  "capturedAt": "2026-12-28T07:52:48.597Z",
-  "lineId": "E2E-BL-MY6ZC8JN",
-  "changeId": "E2E-BC-MY6ZC8JN",
-  "rejectedId": "E2E-BC-MY6ZC8JN-R",
-  "fundingId": "E2E-FS-MY6ZC8JN",
+  "capturedAt": "2026-12-29T22:08:07.295Z",
+  "lineId": "E2E-BL-MY99BSUN",
+  "changeId": "E2E-BC-MY99BSUN",
+  "rejectedId": "E2E-BC-MY99BSUN-R",
+  "fundingId": "E2E-FS-MY99BSUN",
   "scenarios": [
     {
       "lines": 0,
@@ -17,11 +17,11 @@
       "id": "01",
       "name": "پنل بودجهٔ خالی، خلاصهٔ ارزی و فرم‌های مجاز برای Planner نمایش داده می‌شود",
       "status": "pass",
-      "at": "2026-12-28T07:52:53.231Z"
+      "at": "2026-12-29T22:08:13.022Z"
     },
     {
       "row": {
-        "id": "E2E-BL-MY6ZC8JN",
+        "id": "E2E-BL-MY99BSUN",
         "description": "E2E concrete works",
         "currency": "USD",
         "original": "1000.00",
@@ -31,7 +31,7 @@
       },
       "stored": {
         "contract_version": "p6-budget-api.v1",
-        "budget_line_id": "E2E-BL-MY6ZC8JN",
+        "budget_line_id": "E2E-BL-MY99BSUN",
         "description": "E2E concrete works",
         "currency": "USD",
         "original_amount": "1000.00",
@@ -42,11 +42,11 @@
       "id": "02",
       "name": "ایجاد ردیف بودجه از فرم واقعی با نسخهٔ ۱ و مبلغ دو رقم اعشار",
       "status": "pass",
-      "at": "2026-12-28T07:52:53.814Z"
+      "at": "2026-12-29T22:08:13.656Z"
     },
     {
       "change": {
-        "id": "E2E-BC-MY6ZC8JN",
+        "id": "E2E-BC-MY99BSUN",
         "amount": "-100.00",
         "reason": "Reduced scope",
         "status": "pending",
@@ -68,7 +68,7 @@
       "id": "03",
       "name": "ثبت تغییر از فرم، وضعیت pending و خلاصهٔ بودجهٔ جاری بدون تغییر",
       "status": "pass",
-      "at": "2026-12-28T07:52:54.530Z"
+      "at": "2026-12-29T22:08:14.422Z"
     },
     {
       "code": "BUDGET_APPROVAL_REQUIRES_ADMIN",
@@ -76,7 +76,7 @@
       "id": "04",
       "name": "تأیید تغییر برای Planner ممنوع است: بدون دکمه و پاسخ مستقیم 403",
       "status": "pass",
-      "at": "2026-12-28T07:52:54.580Z"
+      "at": "2026-12-29T22:08:14.487Z"
     },
     {
       "summary": {
@@ -94,8 +94,8 @@
       },
       "stored": {
         "contract_version": "p6-budget-api.v1",
-        "change_id": "E2E-BC-MY6ZC8JN",
-        "budget_line_id": "E2E-BL-MY6ZC8JN",
+        "change_id": "E2E-BC-MY99BSUN",
+        "budget_line_id": "E2E-BL-MY99BSUN",
         "amount": "-100.00",
         "reason": "Reduced scope",
         "status": "approved",
@@ -104,11 +104,11 @@
       "id": "05",
       "name": "مدیر پروژه تغییر را تأیید می‌کند و بودجهٔ جاری ۹۰۰٫۰۰ می‌شود",
       "status": "pass",
-      "at": "2026-12-28T07:52:59.632Z"
+      "at": "2026-12-29T22:08:20.002Z"
     },
     {
       "rejected": {
-        "id": "E2E-BC-MY6ZC8JN-R",
+        "id": "E2E-BC-MY99BSUN-R",
         "amount": "250.00",
         "reason": "Rejected extra scope",
         "status": "rejected",
@@ -130,11 +130,11 @@
       "id": "06",
       "name": "رد تغییر دوم توسط مدیر، بودجهٔ جاری را تغییر نمی‌دهد و در فهرست می‌ماند",
       "status": "pass",
-      "at": "2026-12-28T07:53:01.107Z"
+      "at": "2026-12-29T22:08:21.388Z"
     },
     {
       "row": {
-        "id": "E2E-FS-MY6ZC8JN",
+        "id": "E2E-FS-MY99BSUN",
         "name": "E2E owner equity",
         "type": "internal",
         "currency": "USD",
@@ -157,11 +157,11 @@
       "id": "07",
       "name": "ایجاد منبع تأمین مالی و محاسبهٔ ماندهٔ ۵۰۰٫۰۰ توسط سرور",
       "status": "pass",
-      "at": "2026-12-28T07:53:01.707Z"
+      "at": "2026-12-29T22:08:22.022Z"
     },
     {
       "row": {
-        "id": "E2E-FS-MY6ZC8JN",
+        "id": "E2E-FS-MY99BSUN",
         "name": "E2E owner equity",
         "type": "internal",
         "currency": "USD",
@@ -171,7 +171,7 @@
       "conflict": "BUDGET_REVISION_CONFLICT",
       "stored": {
         "contract_version": "p6-budget-api.v1",
-        "funding_id": "E2E-FS-MY6ZC8JN",
+        "funding_id": "E2E-FS-MY99BSUN",
         "name": "E2E owner equity",
         "source_type": "internal",
         "currency": "USD",
@@ -182,11 +182,11 @@
       "id": "08",
       "name": "ویرایش تأمین مالی با Revision محافظت می‌شود و نوشتن کهنه 409 می‌گیرد",
       "status": "pass",
-      "at": "2026-12-28T07:53:02.299Z"
+      "at": "2026-12-29T22:08:22.642Z"
     },
     {
       "row": {
-        "id": "E2E-BL-MY6ZC8JN",
+        "id": "E2E-BL-MY99BSUN",
         "description": "E2E concrete works revised",
         "currency": "USD",
         "original": "1000.00",
@@ -197,7 +197,7 @@
       "conflict": "BUDGET_REVISION_CONFLICT",
       "stored": {
         "contract_version": "p6-budget-api.v1",
-        "budget_line_id": "E2E-BL-MY6ZC8JN",
+        "budget_line_id": "E2E-BL-MY99BSUN",
         "description": "E2E concrete works revised",
         "currency": "USD",
         "original_amount": "1000.00",
@@ -208,11 +208,11 @@
       "id": "09",
       "name": "ویرایش ردیف بودجه نسخهٔ ۲ می‌سازد و نوشتن هم‌زمان کهنه 409 می‌شود",
       "status": "pass",
-      "at": "2026-12-28T07:53:02.990Z"
+      "at": "2026-12-29T22:08:23.358Z"
     },
     {
       "row": {
-        "id": "E2E-BL-MY6ZC8JN",
+        "id": "E2E-BL-MY99BSUN",
         "description": "E2E concrete works revised",
         "currency": "USD",
         "original": "1000.00",
@@ -221,7 +221,7 @@
         "selected": false
       },
       "funding": {
-        "id": "E2E-FS-MY6ZC8JN",
+        "id": "E2E-FS-MY99BSUN",
         "name": "E2E owner equity",
         "type": "internal",
         "currency": "USD",
@@ -244,7 +244,7 @@
       "id": "10",
       "name": "پس از بارگذاری کامل صفحه، بودجه، تغییرات، تأمین مالی و خلاصه حفظ می‌شوند",
       "status": "pass",
-      "at": "2026-12-28T07:53:06.196Z"
+      "at": "2026-12-29T22:08:26.936Z"
     },
     {
       "createStatus": 403,
@@ -253,7 +253,7 @@
       "id": "11",
       "name": "نقش Viewer فقط می‌خواند: بدون دکمهٔ نوشتن و پاسخ مستقیم 403",
       "status": "pass",
-      "at": "2026-12-28T07:53:10.478Z"
+      "at": "2026-12-29T22:08:31.402Z"
     },
     {
       "innerWidth": 1280,
@@ -298,7 +298,7 @@
       "id": "12",
       "name": "پنل بودجه در 1280×720 فارسی، راست‌به‌چپ و بدون بریدگی رندر می‌شود",
       "status": "pass",
-      "at": "2026-12-28T07:53:12.206Z"
+      "at": "2026-12-29T22:08:33.207Z"
     },
     {
       "typed": {
@@ -326,7 +326,7 @@
       "id": "13",
       "name": "طرح هزینهٔ ماهانهٔ Help: ثبت یک ماه و پی‌گیری خلاصهٔ بودجه از آن",
       "status": "pass",
-      "at": "2026-12-28T07:53:18.582Z"
+      "at": "2026-12-29T22:08:40.308Z"
     },
     {
       "columns": 52,
@@ -335,7 +335,7 @@
       "id": "14",
       "name": "بینندهٔ فقط‌خواندنی جدول را می‌بیند ولی نمی‌تواند ماهی ثبت کند",
       "status": "pass",
-      "at": "2026-12-28T07:53:23.195Z"
+      "at": "2026-12-29T22:08:45.791Z"
     }
   ],
   "screenshots": [
@@ -357,7 +357,7 @@
   "exceptions": [],
   "consoleErrors": [],
   "apiFailures": [],
-  "finishedAt": "2026-12-28T07:53:23.296Z",
+  "finishedAt": "2026-12-29T22:08:45.891Z",
   "status": "passed",
   "passed": 14,
   "failed": 0

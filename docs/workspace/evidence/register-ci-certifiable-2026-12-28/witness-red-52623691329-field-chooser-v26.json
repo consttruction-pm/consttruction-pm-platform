@@ -1,16 +1,16 @@
 {
   "contract": "cubi-field-chooser-v26.v1",
-  "baseUrl": "http://127.0.0.1:42801",
-  "gitHead": "ef4d11c9b7ca466bd803558a8bddefd25d80d648",
-  "testedCodeSha": "ef4d11c9b7ca466bd803558a8bddefd25d80d648",
+  "baseUrl": "http://127.0.0.1:44919",
+  "gitHead": "04e2cc63f02deeb50a1482eb8c8741e79c8dea45",
+  "testedCodeSha": "04e2cc63f02deeb50a1482eb8c8741e79c8dea45",
   "evidenceCommitSha": null,
-  "capturedAt": "2026-12-28T07:53:02.697Z",
+  "capturedAt": "2026-12-29T22:06:47.964Z",
   "scenarios": [
     {
       "id": "01",
       "name": "پس از حذف یک فیلد، دکمهٔ افزودن همه با برچسب فارسی و در جهت RTL دیده می‌شود",
       "status": "fail",
-      "at": "2026-12-28T07:53:08.685Z",
+      "at": "2026-12-29T22:06:52.835Z",
       "error": "Error: ASSERTION_FAILED: seeded layout still has 4 available fields\n    at assert (file:///home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/field-chooser-v26.mjs:47:25)\n    at file:///home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/field-chooser-v26.mjs:209:7\n    at scenario (file:///home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/field-chooser-v26.mjs:58:28)\n    at main (file:///home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/field-chooser-v26.mjs:205:11)"
     }
   ],
@@ -18,7 +18,7 @@
   "exceptions": [],
   "consoleErrors": [],
   "apiFailures": [],
-  "finishedAt": "2026-12-28T07:53:08.785Z",
+  "finishedAt": "2026-12-29T22:06:52.936Z",
   "status": "failed",
   "passed": 0,
   "failed": 1
