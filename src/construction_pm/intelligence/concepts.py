@@ -520,7 +520,10 @@ ENGINEERING_CONCEPTS: Final[tuple[EngineeringConcept, ...]] = (
         "resource_availability",
         "resource",
         "resource availability",
-        "Whether a resource has unconsumed capacity in a period, asked as \"is this resource free?\".",
+        "Whether a resource has unconsumed capacity in a period, asked as \"is this resource "
+        "free?\" or \"which resources are overallocated?\" — the overallocation spelling belongs "
+        "to this concept because the availability read is the only registered tool that "
+        "computes it.",
         ("آزاد", "خالی", "در دسترس"),
         ("متاح", "فارغ"),
         ("müsait", "boş", "uygun"),
@@ -530,7 +533,7 @@ ENGINEERING_CONCEPTS: Final[tuple[EngineeringConcept, ...]] = (
         ("доступен", "свободен"),
         ("可用", "空闲"),
         ("उपलब्ध", "खाली"),
-        en=("free", "available", "availability"),
+        en=("free", "available", "availability", "overallocated", "overallocation"),
         related_records=("term/resource", "term/resource_units", "term/leveling"),
     ),
     _concept(

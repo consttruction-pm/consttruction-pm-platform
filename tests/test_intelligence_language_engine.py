@@ -1613,12 +1613,12 @@ def _difference_winners(live_tools: dict) -> dict[str, str]:
 def _rebuild_lexicon_caches(monkeypatch: pytest.MonkeyPatch) -> None:
     """Re-derive every index the lexicon builds from the concept table at import time.
 
-    ``lexicon._TERM_ENTRIES`` (:554), ``_TERM_PARTS`` (:575), ``_HAN_TERMS`` (:581),
-    ``_FUZZY_ALPHABET`` (:607) and ``_ALPHABET_BY_LANGUAGE`` (:628) are module-level and
+    ``lexicon._TERM_ENTRIES`` (:633), ``_TERM_PARTS`` (:654), ``_HAN_TERMS`` (:660),
+    ``_FUZZY_ALPHABET`` (:686) and ``_ALPHABET_BY_LANGUAGE`` (:707) are module-level and
     frozen: patching the concept table without them changes nothing the resolver reads, and
     a mutant that changes nothing is a mutant that lies.
 
-    ``resolver._SUBJECT_CACHE`` (:243) is the sixth derived table, and it is keyed by tool name
+    ``resolver._SUBJECT_CACHE`` (:251) is the sixth derived table, and it is keyed by tool name
     alone. The first request that scores a tool freezes what ``_subject_concepts`` learned from
     the lexicon *at that moment*, so a mutant that runs after any earlier test has scored the
     same tool reads the pre-patch concept set. Re-measured by the ``schedule.calculate`` slice:
@@ -1776,7 +1776,7 @@ def test_both_annotations_carry_the_difference_routing(
 
 def test_the_difference_concept_shares_no_phrase_with_another_concept() -> None:
     # The parts index is where an alias reaches sentences nobody wrote: every word of a
-    # multi-word spelling is indexed beside the phrase (``lexicon._build_part_index``, :557).
+    # multi-word spelling is indexed beside the phrase (``lexicon._build_part_index``, :636).
     # So a *phrase* of this concept must belong to this concept alone, and the words it shares
     # have to be the generic window nouns the other table-shaped concepts already live on — the
     # set is named, not counted, so the next shared word is a decision and not a surprise.
@@ -2454,6 +2454,17 @@ COST_MODE_SENTENCES = [
 # Sentences this family sits next to, each measured before ``cost.read`` was mounted and after. The
 # first thirteen did not move. The last two did, and moved correctly: a bare "show the costs" used to
 # ask ``schedule.compare`` for a reflection id nobody mentioned.
+#
+# One of the first thirteen moved on 2026-12-30 (mission 83419 U1 cycle 5, defect 4). "which
+# resources are overallocated?" was pinned here as the record of a misroute: the sentence stated no
+# vocabulary spelling, the trio ``resource.capacity``/``resource.check_availability``/
+# ``resource.leveling`` tied at 25, and the runnable-unique rule let the gap-free capacity profile
+# answer silently. Adding the ``overallocated`` spellings to the ``resource_availability`` concept
+# released the sentence but kept the silent winner -- both availability reads scored 29 -- until
+# ``TOOL_SUBJECTS`` named ``resource_availability`` as ``resource.check_availability``'s own subject
+# (lexicon.py:359-370), the read whose output is the only one that carries the ``overallocated``
+# field. It now leads alone at 35 and asks for its own two dates. Deleting that row is the mutant
+# this leg asserts against: measured, the sentence goes back to ``resolved resource.capacity``.
 COST_NEIGHBOURS = [
     ("en", "what is the critical path?", "schedule.critical_path", None),
     ("en", "show the activity table", "activity.read", None),
@@ -2461,7 +2472,7 @@ COST_NEIGHBOURS = [
     ("fa", "وضعیت زمان‌بندی چطور است؟", "schedule.health_summary", None),
     ("en", "how is the project doing?", "AMBIGUOUS", None),
     ("en", "show the audit history", "AMBIGUOUS", None),
-    ("en", "which resources are overallocated?", "AMBIGUOUS", None),
+    ("en", "which resources are overallocated?", "MISSING_PARAMETERS", "resource.check_availability"),
     ("en", "list the resources", "AMBIGUOUS", None),
     ("en", "what is the budget vs actual?", "AMBIGUOUS", None),
     ("en", "show the cash flow", "AMBIGUOUS", None),
@@ -3212,15 +3223,15 @@ def test_the_writes_carry_their_verbs_from_the_registry_action(
     risk_tools: dict,
 ) -> None:
     # Measured, and it is the reason no vocabulary row was added for this slice: ``tool_signature``
-    # appends ``_VERB_OF_REGISTRY_ACTION[action]`` to every signature (lexicon.py:949), and the risk
+    # appends ``_VERB_OF_REGISTRY_ACTION[action]`` to every signature (lexicon.py:991), and the risk
     # tools' own registry actions are ``create``, ``update`` and ``delete``. The ``risk`` concept
-    # arrives twice over as well -- through ``SEGMENT_CONCEPTS`` on the id segment (:944) and through
+    # arrives twice over as well -- through ``SEGMENT_CONCEPTS`` on the id segment (:986) and through
     # the subject bonus, which ``_subject_concepts`` derives from the tool NAME (resolver.py:259-265),
     # not from ``TOOL_HINTS`` or ``TOOL_SUBJECTS`` at all.
     #
     # The delete member is the one worth reading this rule against. ``update`` shares its verb with a
     # dozen other tools, so a missing row would hide; ``delete`` enters the engine through
-    # ``_VERB_OF_REGISTRY_ACTION`` alone (:902), which is the same door ``approve`` and ``reject``
+    # ``_VERB_OF_REGISTRY_ACTION`` alone (:991), which is the same door ``approve`` and ``reject``
     # will use for the decision family. If that mapping stops carrying ``delete``, this leg goes red
     # before any sentence table needs a new expectation.
     from construction_pm.intelligence.language import tool_signature
@@ -3639,7 +3650,7 @@ def test_the_job_reads_are_offered_long_before_they_are_speakable(live_tools: di
     # grade. Measured on 2026-12-27 against the live
     # registry: neither id has a ``TOOL_HINTS`` row or a ``TOOL_SUBJECTS`` row, so the only door a
     # sentence can use is the fallback -- ``tool_signature`` scanning the description and the id
-    # segment (lexicon.py:944, :949). That is why the status read reaches a project sentence at all,
+    # segment (lexicon.py:961, :964). That is why the status read reaches a project sentence at all,
     # carrying ``project`` out of prose written for the audit and ``critical_path`` out of the
     # ``schedule`` segment, with nothing verb-like beyond the generic ``read`` and ``analyze``.
     #

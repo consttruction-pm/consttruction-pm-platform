@@ -356,6 +356,18 @@ TOOL_SUBJECTS: Final[Mapping[str, tuple[str, ...]]] = {
     # naming what this command is about; the abbreviations go to the same concept through
     # ``concepts.py`` and are not repeated here.
     "evm.summary": ("cpi", "spi"),
+    # The availability read is the only registered tool whose output carries the
+    # ``overallocated`` field, so naming overallocation is naming what this command answers.
+    # Measured on the live registry on 2026-12-30: with the ``overallocated`` spelling in the
+    # ``resource_availability`` vocabulary and this row absent, "which resources are
+    # overallocated?" scored 29 for ``resource.capacity`` -- whose own TOOL_HINTS row lends it
+    # the concept -- and 29 for ``resource.check_availability``, and the runnable-unique rule
+    # then silently ran the gap-free capacity profile instead of asking the availability read
+    # its start/end-date question. With this row the availability read scores 35 alone and the
+    # sentence reaches its own MISSING_PARAMETERS question.
+    #
+    # Deleting this entry is the mutant the released leg's routing test asserts against.
+    "resource.check_availability": ("resource_availability",),
 }
 
 # Fallback for a registered tool that carries no hint above: a tool-id segment or
