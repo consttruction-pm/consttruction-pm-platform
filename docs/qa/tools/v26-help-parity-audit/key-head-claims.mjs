@@ -61,8 +61,9 @@
  *   KEY_HEAD_CONTROL=1 node key-head-claims.mjs --check
  *                                      plant every refusal outside the checkout and prove each one bites
  */
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
+import os from "node:os";
 import { fileURLToPath } from "node:url";
 import { execFileSync, spawnSync } from "node:child_process";
 
@@ -441,7 +442,11 @@ function control() {
   const runs = loadRuns();
   const classify = makeResolver(runs);
   const cols = base.split(NL)[0].split(TAB).length;
-  const TMP = process.env.TEMP || process.env.TMP || "D:/Temp";
+  // Same default that made COV-04's control leg die on ENOENT on a Linux runner (run 52609500484): TEMP and TMP are
+  // unset there and "D:/Temp" is not a path that machine has. This leg skips by name on CI today, so the defect was
+  // latent, not absent.
+  const TMP = process.env.KEY_HEAD_TMP || process.env.TMPDIR || process.env.TEMP || process.env.TMP || os.tmpdir();
+  mkdirSync(TMP, { recursive: true });
   const tmp = mkdtempSync(join(TMP, "kb07ctl-"));
   const tree = git(["rev-parse", "HEAD^{tree}"]);
   const mk = (parent, tag) => git(["commit-tree", tree, ...(parent ? ["-p", parent] : []), "-m", "key-head-claims control " + tag]);

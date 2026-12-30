@@ -457,6 +457,16 @@ artifact.
   row's first 80 characters, and every column inside that cap was equal, so a difference in the tenth field printed
   two identical strings. It now names the field and quotes each side of it (mutation-proved on `kind` and `detail`,
   rc 1 then 0).
+* The guard that exists to catch unopenable references had one of its own. Run 52609500484 went red on all three
+  Python matrices with `ENOENT: no such file or directory, mkdtemp 'D:/Temp/cov04ctl-XXXXXX'`: the control pass took
+  its temp root from `TEMP || TMP || "D:/Temp"`, and a Linux runner sets neither variable, so the fallback was a
+  drive that machine has never had. `os.tmpdir()` is now the floor, `TMPDIR` is honoured, an explicit
+  `KEY_PATH_TMP` / `KEY_HEAD_TMP` wins, and the parent directory is created so a not-yet-mounted RAM-disk `TMPDIR`
+  reports itself instead of dying as a mystery. Measured both ways: control green with `TEMP`/`TMP` unset, and green
+  with a three-deep non-existent parent (8/8 plants here; 12/12 in `key-head-claims.mjs`, which carried the same
+  default and is fixed in the same pass - its control leg skips by name on CI, so there the defect was latent, not
+  absent). Same class as every cite in this section: something that reads as actionable on the host that wrote it
+  and is not actionable where it runs.
 
 ## Known instrument limits (recorded, not hidden)
 

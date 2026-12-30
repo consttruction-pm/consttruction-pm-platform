@@ -56,6 +56,7 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { dirname, join, resolve } from "node:path";
+import os from "node:os";
 import { fileURLToPath } from "node:url";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -262,7 +263,12 @@ function main() {
    by the findings attributed to its own row id, so the real ledgers can neither mask a plant nor condemn one, and
    the negative plants state what must NOT be accused.                                                       */
 function control() {
-  const TMP = process.env.TEMP || process.env.TMP || "D:/Temp";
+  // Measured red on run 52609500484: a Windows-shaped default (`TEMP || TMP || "D:/Temp"`) is empty on a Linux
+  // runner, so mkdtemp asked for a D: that does not exist and the whole control leg died on ENOENT. Node's own
+  // tmpdir() is the portable floor, TMPDIR is what a POSIX runner actually sets, and the parent is created so a
+  // RAM-disk TMPDIR that has not been mounted yet fails with a message rather than as a mystery.
+  const TMP = process.env.KEY_PATH_TMP || process.env.TMPDIR || process.env.TEMP || process.env.TMP || os.tmpdir();
+  mkdirSync(TMP, { recursive: true });
   const tmp = mkdtempSync(join(TMP, "cov04ctl-"));
   const ledgers = LEDGERS.map((l) => plain(readFileSync(join(REPO, l), "utf8")));
   const cols = ledgers[0].split(NL)[0].split(TAB).length;
