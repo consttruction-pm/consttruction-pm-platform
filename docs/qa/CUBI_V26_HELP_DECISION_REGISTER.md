@@ -4891,6 +4891,14 @@ own), and the gate over its register reads register 76 row headings, 76 distinct
 duplicated, 75 headings, 0 lost here - the numbering rule closing that collision on their side,
 with nothing in this row edited by anyone but its author.
 
+**Amended by D-748, which takes the exit D-742 declined to add.** The sentences above describe the
+blob that landed under #2897 and stay true of it. D-748 replaces the behaviour they measure: the
+list name now resolves against `--repo` and reads as one of `missing`, `unreadable`, `empty`,
+`read`, anything but `read` prints `exception list: <status> (<path>)` in place of the two lines
+that reported the request as granted, and it counts a refusal of its own, exiting 1 on the tree
+this row is cut from, for the spelling `--check --except=lf-needle-audit.exceptions` whose list
+#2901 deleted.
+
 ### D-743 — KEY-CARRY-01: a carry emitted on a branch head is orphaned by its own squash, so the
 re-emit belongs on main and the CI leg stays an owner action
 
@@ -5300,6 +5308,103 @@ its 51 paths) and #2882 (max 744) before this row was written. The survey was th
 **What this row does not claim.** That ledger row 86 is re-booked. It is not, and cannot be from this unit: the only artifact that reaches scenario 08 is a failure at its sixth read-back, and a VERIFIED row may only cite a green run on a main-reachable head. The dispatch on the sha this lands at is the second half of the sequence, and it is the first time scenarios 08's assertions after the loop - the sample paint, the per-item isolation, Save As, the stored scheme bytes, Load - and scenarios 09 and 10 will have executed anywhere. It does not claim a local run of this harness reached 07 or 08 either: the last local record in the tree stops at 06 on the old literal, and the environment divergence between this host and the runner is owed by PUB-001b (task #26). It leaves the §2 PUB-001 row of the traceability matrix untouched, and it does not re-emit `key-head-claims.tsv`.
 
 **Rule 4.** Booked once, here, and not at the number this row was drafted under. `logs/number-survey.log` carries both derivations against live main, whose tip read `0f35b08af 2026-12-29T16:11Z test(v26-e2e): compare page counts to what the run measured (PWRC-22) (#2903)`. The first offered D-746 and refused: *D-746 is claimed by a ref outside main - #2882 enterprise/adm-004q-code-edit-and-colour, origin/enterprise/adm-004q-code-edit-and-colour - so it is not a heading to land on top of*. The seat moved to the next number and the same instrument re-ran: offered heading D-747 | on live main: False | claimed by a branch or open PR not in main: no; the first free number from 747 upward, counting main and every claim read above: D-747; live main carries 75 headings, all distinct, max D-745. That verdict travels with its bounds - the survey reads 2,100 origin refs, of which 295 moved within 21 days (1,804 older are counted, not guessed at); of the 138 open pulls against main it resolves 8 heads and leaves 130 unread; the branch claims at or above D-740 outside main are 1 - the D-746 this row stepped off. The seat itself adds exactly one heading over main: 76 distinct, the new one being D-747. The number is re-derived once more immediately before the squash, because any line can land in between.
+
+### D-748 — HS-037: the fence reported an unreadable `--except` list as a carve-out it had
+honoured, and the walk that named a deleted file printed a clean census about nothing
+
+**The seam, one layer past D-742's.** D-742 closed the exit-0 seam and stopped at the next one out,
+in its own words: "Making that loud means a third exit reason on an argument CI never passes, so
+this row records it and the next one takes it." This is that row. The pre-repair reader asked
+`os.path.exists` for the name, and on a no kept an empty set and walked on, printing the same
+`before exceptions:` sentence it prints for a list it opened. The condition is committed in another
+line's own log:
+docs/workspace/evidence/line3-pubs-001f-lf-regime-2026-12-29/logs/gates-lf-regime.log:14 records
+the fence run with `--check --except=lf-needle-audit.exceptions` at rc=0, `audited 1056 files, 0
+findings`, `before exceptions: 1 findings, 1 suppressed by lf-needle-audit.exceptions` and `3
+claims, 0 refusing` - a walk that day had a real list behind the name. #2901 (PUB-001f, D-744,
+squash 19a0d31c3) repaired the hazard that list sheltered and deleted the file, so on the tree this
+row is cut from the identical spelling names an object that is not there, and before this row the
+tool's answer was a clean census of a carve-out that could not be read.
+
+**Repaired in this booking.** `read_exception_list(path, repo)` returns the condition it found
+alongside the entries - `missing`, `unreadable`, `empty`, `read` - and any condition but `read`
+counts a refusal of its own: the walk prints `exception list: <status> (<path>)` INSTEAD of the two
+lines that would have reported the request as granted, and the refusal is named as being about the
+list. The name resolves against `--repo` the way `--file`, `--dir` and `--all` already did, so the
+same spelling answers the same way from any working directory. `--report-only` still declines the
+exit and prints the condition, `--check` still means nothing, and `--json` carries the whole
+reading as `exception_list: {status, path, entries}`. On this tree, CI's old spelling - `--check
+--file=<the fence itself> --except=lf-needle-audit.exceptions` - now exits 1 and prints: exception
+list: missing (lf-needle-audit.exceptions) / refusing: the named exception list reads missing, so
+nothing it was asked to shelter was read / 3 claims, 1 refusing.
+
+**The line is a judgement, not a caption.** A list that does read prints nothing about itself: the
+same tree, same target file, a list naming one file outside the walked set, exits 0 and prints
+before exceptions: 0 findings, 0 suppressed by real.list / listed exceptions sheltering nothing:
+none / 3 claims, 0 refusing. That pair is what keeps the new clause from being a pass-on-nothing in
+the other direction, and it is scored by a leg rather than asserted in prose.
+
+**Gates, and the contrast that proves the seam.** 18 legs became 24:
+`test_a_missing_exception_list_refuses_rather_than_passing_quietly`,
+`test_a_directory_and_an_empty_list_are_named_as_what_they_are`,
+`test_a_list_that_actually_reads_says_nothing_about_itself`,
+`test_the_list_name_resolves_against_the_repo_and_not_the_cwd`,
+`test_report_only_declines_the_exit_and_not_the_information`,
+`test_no_workflow_leg_names_the_flag_this_row_polices`. `py -I -X utf8 -m pytest -q
+tests/test_line_regime_needles_v26.py` prints `24 passed in 494.17s (0:08:14)` with no failure
+named, and `--collect-only` collects the same 24. The census is top-level defs read off the AST
+because the file also carries a `def test_dialog_renders` inside its `HS030_PREFIX` string literal,
+which is not a leg: a plain `^def test_` count reads 25 here and 19 on main, and this row names
+which instrument it used. The tree walks move with the row and the answers do not: the flagless
+walk reads `audited 1066 files, 0 findings` and ends `3 claims, 0 refusing` at exit 0, and its
+`--check` stdout is byte-equal to it; `--all` reads `audited 2261 files, 88 findings:
+lf-needle-on-raw-read=11,` and exits 1, naming every instrument (88); `--report-only --all` ends `3
+claims, 0 refusing (report-only)` at exit 0; and the fence's own control census moved 7 plants with
+this row's list cases added, all biting: `lf-needle-on-raw-read`, `bare-lf-split-on-raw-read`,
+`crlf-needle-on-read`, `exception-list-missing`, `exception-list-unreadable`,
+`exception-list-empty`, `exception-list-read`.
+
+**Why the third exit reason cannot redden a deployment.** No workflow names the fence at all - a
+census of `HEAD:.github/workflows` for `lf-needle-audit` returns none, and CI's leg is `run: python
+-m pytest -q`, which reaches the tool through its test file. 8 committed files name `--except`:
+`README.md`, `lf-needle-audit.py`, `test_line_regime_needles_v26.py`, the register itself,
+`evidence/line3-pub001d-scheme-elements-2026-12-27/logs/gates-rebase8.log`,
+`evidence/line3-pub001d-scheme-elements-2026-12-27/witness.md`,
+`evidence/line3-pubs-001f-lf-regime-2026-12-29/logs/gates-lf-regime.log`,
+`evidence/line3-pubs-001f-lf-regime-2026-12-29/witness.md`. 3 of them are this line's own sources,
+1 is the register - which is where D-742 booked this hazard and where this row is written - and 4
+are another line's committed evidence, the logs and witness notes of 2 of its packs
+(`line3-pub001d-scheme-elements-2026-12-27`, `line3-pubs-001f-lf-regime-2026-12-29`), which this
+line appends to and never rewrites. Not one of them is an executed leg that passes a list the tool
+cannot read, so the refusal lands on a walk nobody in CI runs - and on the one spelling CI did run
+before #2901 deleted the list, it is now the truth rather than a clean census.
+
+**Numbering, re-derived live from the register this row lands onto.** main is 4974122b9b at the
+read this row books from and its register carries 76 `### D-` headings, 76 distinct, max D-747,
+5294 lines. 144 PRs are open; the ones that carry the register top out at D-612, D-729, D-747 and
+no open PR books a number above main's max, so the first free is D-748. The rule this line follows
+is to re-derive the number again immediately before the squash, from live main plus every open PR
+that carries the register, and to take the first free number after that rather than the one booked
+here; the re-derivation and any shift are reported in the PR rather than quietly absorbed.
+
+**What this row leaves, and what it amends.** Four things, all measured. First, D-742's "What this
+row leaves" paragraph states in the present tense that `--except` naming a path that cannot be read
+"still degrades to no carve-outs at all"; after this row that sentence describes the pre-repair
+blob, so an amendment line is appended at the end of D-742's 252-line block naming D-748 and the
+measured replacement, rather than rewriting a row that a landing proof already quotes byte for
+byte. Second, the fence is now loud about three of the four conditions a list can be in and silent
+about the fourth, which is the whole contract; an entry whose file the walk covered and cleared
+stays a separate refusal (HS-036's ratchet), so a list that reads badly and a list that reads stale
+are counted apart and add rather than mask. Third, recorded and not bypassed: `repo_root()` returns
+the script's own directory when no ancestor holds `tests/`, so a scratch copy of the fence run
+without `--repo` audits the folder it was copied into and exits 0 - the mechanism that made this
+line's own landing-proof clause 6j vacuous until it was re-cut, and a seam in the tool rather than
+in this row's subject. Fourth, measured and left where it was: `--file` naming a file the parser
+cannot read dies in `ast.parse` with a traceback and an empty stdout - exit 1 against this row's
+blob at run line 240 and against main's at run line 227 alike - so the tool is loud there by
+accident rather than by contract, and no walk reaches it because the directory walk keeps only
+`.py` (line 358 of the fence). The register at this cut is 463134 bytes, and this row moves
+`lf-needle-audit.py` 79/10, `test_line_regime_needles_v26.py` 114/2, `README.md` 1/1.
 
 ---
 
