@@ -87,11 +87,14 @@ node key-head-claims.mjs --check               # the table matches, and no publi
 KEY_HEAD_CONTROL=1 node key-head-claims.mjs --check    # 12 planted cites in one register, written outside the checkout
 KEY_HEAD_MATRIX=$F node key-head-claims.mjs --check    # judge a candidate register (e.g. under KEY_MATRIX_OUT_DIR)
 
-# COV-04: whether a reader can open each file the five source ledgers name
-node register-path-claims.mjs --emit              # derive register-path-claims.tsv from the ledgers + git ls-files
-node register-path-claims.mjs --check             # the table matches, and no published cite is a dead path
-KEY_PATH_CONTROL=1 node register-path-claims.mjs --check  # 4 refusals + 4 controls planted outside the checkout
+# COV-04 / COV-05: whether a reader can open each file the registers and the prose name
+node register-path-claims.mjs --emit              # derive both tables: ledgers + markdown from git ls-files
+node register-path-claims.mjs --check             # both tables match, and no published cite is a dead path
+node register-path-claims.mjs --check --ledgers   # one scope only (the keyboard matrix .md twin lags a docs edit)
+node register-path-claims.mjs --check --md        # line 5's prose only: docs/qa/**/*.md, unit by unit
+KEY_PATH_CONTROL=1 node register-path-claims.mjs --check  # 8 ledger + 9 prose plants, written outside the checkout
 KEY_PATH_LEDGERS=$DIR node register-path-claims.mjs --check  # judge a candidate ledger set (what the control pass uses)
+KEY_PATH_MD=$DIR node register-path-claims.mjs --check       # judge a candidate prose tree (same trick, prose side)
 KEY_PATH_TRACKED=$F node register-path-claims.mjs --check    # judge against a path list other than this tree's
 
 # right-click sweep over the 18 surfaces, then its matrix
@@ -438,11 +441,11 @@ artifact.
   the dissolve lag rule, `:2077` prints "Alt-E, O Dissolve", `:2263` prints "<Shift> + <F12> Disable
   Auto-Reorganization". Every one of the 18 is engineering-v26.
 * The class the guard exists for is the one that looked like evidence. `shell.ts` was never a file: ENG-KEY-K133 cited
-  `shell.ts:2004/2366/2066` while another column of the same row printed
+  `shell.ts` lines 2004/2366/2066 while another column of the same row printed
   `apps/web/src/workspace-desktop-shell.ts` in full, and the numbers had drifted too - the Project menu row, the
   toolbar button and the `caps.hasActivities` gate sit at `2007`/`2369`/`2069`. A cite that resolves to the wrong line
   is an anecdote wearing a citation. The fourth refusal the Tools rail carried was of the same kind:
-  `job_services_routes.py:175` was offered as the route while `:175` is the blank between `owns()` and `handle()`; the
+  `job_services_routes.py` line 175 was offered as the route while `:175` is the blank between `owns()` and `handle()`; the
   path is decided in `_parse_scope`, whose docstring prints `/api/projects/<id>/p6/job-services[…]` at `:554`, so the
   cite reads `:553`. A range is exempt from `LINE_BLANK` when any line inside it carries text, which is why
   `global-change-contract.ts:307-318` stays published though it opens on a blank.
@@ -484,6 +487,65 @@ artifact.
   default and is fixed in the same pass - its control leg skips by name on CI, so there the defect was latent, not
   absent). Same class as every cite in this section: something that reads as actionable on the host that wrote it
   and is not actionable where it runs.
+
+## COV-05: the same rule, applied to the prose that describes it
+
+* A reviewer cannot tell a ledger cell from a sentence, so `--check` now judges both. Measured on `11244cb0e` with the
+  ledger classifier pointed at the markdown - 36 tracked `.md` under `docs/qa`, cites in 14 of them, 770 cites - 90 of
+  those cites were ones a reader could not open: 33 named a file the repository does not carry, 33 abbreviated a
+  basename several files share with nothing in the same unit to say which, 24 landed on a blank line. They sat in 12
+  documents, the worst six being the derived keyboard matrix (23), the closure (14), the register (16), the admin
+  closure (9), the blocked inventory (9) and the toolbar note (5). Repaired, the prose table publishes 773 cites as 423
+  full-path, 320 basename-unique, 22 suffix-unique, 8 cell-qualified, and `--check` is green on both scopes.
+* The biggest single cause was an instrument, not a typo, and it was the same defect COV-04 found in the ledgers.
+  `build-key-matrix.mjs` shortens the keyboard matrix's `cubi_impl` column by rewriting every
+  `apps/web/src/workspace-desktop-shell.ts` to `shell.ts` and clipping the cell to 110 characters - so the document it
+  derives published 23 cites of a file the repository has never carried, and the clip could cut a line number in
+  half. Fixing only the `.md` would have been a label: the generator was corrected to keep the path and to clip on a
+  word boundary, and the document was regenerated from it.
+* A prose cite is vouched for by its *unit*, not its line or its row: one table cell, or one paragraph, with a list
+  item counting as its own paragraph. `unitsOf` divides on blank lines, on `|`, and on a `-`/`*`/`1.` marker, because
+  the COV-04 rule that a neighbour's corpus cannot vouch reads across bullets the same way. Measured, not assumed: the
+  audit's own COV-04 section is 66 lines naming four corpora, so without the marker rule every bare cite in it is
+  ambiguous by construction. A heading is the first line of the unit it introduces, so a heading that names a corpus
+  vouches for its own paragraph - which is what the `md-heading-vouches` control plant proves.
+* Eight cites were removed rather than re-pointed, and the arithmetic of that is measurable: `-1` in the admin closure,
+  `-3` in the register, `-2` each in this README's COV-04 section and the coordinate-drift note, taking 770 to 762
+  (`KEY_PATH_MD` pointed at a copy of the base documents re-derives the whole before-state). Each of those passages
+  *describes* a
+  dead coordinate - "the row printed a `pages.txt` line in the 238xx range, which is past the end of every corpus that
+  name belongs to" - and printing a fake cite to explain a fake cite is how an audit ends up teaching the shape it is
+  complaining about. The repair states the range in words ("at lines 121 and 145 of `p6_financial_period_api.py`",
+  "`pages.txt` lines 5320-5325"), which the cite regex ignores on purpose, so the sentence keeps its evidence without
+  publishing a coordinate it knows is wrong. The section you are reading then adds eleven cites of its own, all of them
+  measured, which is why the committed table publishes 773.
+* Nine markdown plants ride a temp copy under `KEY_PATH_MD`, alongside the eight ledger plants. The prose rules are
+  unit rules, and a planted ledger row cannot test them: `md-cell-alone` proves a table row's second cell may not
+  borrow the first cell's corpus, `md-bullet-split` proves a bullet may not borrow the previous bullet's, and
+  `md-heading-vouches` proves the one place where borrowing *is* allowed. Attribution is by `doc:line` plus the printed
+  cite rather than by a row id, because a prose finding carries the unit's line number and nothing else. The five
+  negative plants are pre-checked against the real tree before the child runs, so their silence means the rule works
+  rather than that the target line happens to be blank.
+* What the guard still cannot see, measured on this unit. It judges whether a reader can *get* to a line, not whether
+  that line supports the sentence beside it, and a drift that leaves text on the line is invisible to it. Twelve
+  coordinates in the register, the admin closure and the toolbar note resolved to a live line and still aimed elsewhere
+  (and two more in the admin gap note's copy of the same passage); each was repaired by reading the target, and the
+  repaired forms are what publish now - the advisory lock at
+  `src/construction_pm/deployment/production_runtime.py:2706`, the website privilege at
+  `src/construction_pm/project_website.py:70`, the Web-site publication step at
+  `docs/reference/help/engineering-v26/pages.txt:22841`, the migration at
+  `src/construction_pm/deployment/migrations.py:1717`, the
+  persistence defaults at `src/construction_pm/administration_persistence.py:735`, `renderUsers` at
+  `apps/web/src/workspace-administration.ts:6944`, `set_modules` at `src/construction_pm/user_directory.py:1072`, the
+  unit-label pair at `apps/web/src/workspace-formats.ts:127-130` and `apps/web/src/workspace-view.ts:7712`, the composer
+  at `src/construction_pm/importing/reference_persistence.py:1304`, and the dissolve sentence at
+  `apps/web/src/workspace-view.ts:7207`. The pytest leg pins the superseded forms at zero, so one cannot come back
+  behind a passing count. The residue is booked as COV-06: a quoted-literal containment gate that asks whether the text
+  a sentence claims is on that line actually is, with the rows already measured for it - `help-topic-verdicts.tsv`
+  rows 31/36, `tests/test_summarize_spread_removal_v26.py`'s docstring, and the user preferences note's cites that
+  this unit cleared for openability but did not re-read for content.
+* Both scopes need only the working tree, so neither takes a `fetch-depth: 1` skip. Measured on this branch:
+  `--check` (both scopes) 19 s, `--md --check` 12 s, the 17-plant `KEY_PATH_CONTROL=1` pass 71 s, all green.
 
 ## Known instrument limits (recorded, not hidden)
 

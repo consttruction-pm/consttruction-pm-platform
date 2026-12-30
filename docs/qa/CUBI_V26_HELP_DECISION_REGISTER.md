@@ -794,12 +794,14 @@ with the bullet that opened this row's gap: "If you summarize projects with the
 'By calendar' option selected, then clear the checkbox and summarize projects
 again, the previously existing summary activity and resource spreads are not
 removed; you must remove them manually."
-(`docs/reference/help/administration-v26/pages.txt:2163-2165`) The same Note is
+(`docs/reference/help/administration-v26/pages.txt:2123-2125`) The same Note is
 G57535-02 ch.11 printed p.10 of 31
-(`docs/reference/help/engineering-v26/pages.txt:23902-23904`) and ch.12 printed
-p.8 of 49 (`:25437-25439`), and the four controls it qualifies are labelled from ch.14
-printed p.108 of 187 (`:34227-34239`), where "By calendar: … This option is
-selected by default." Help prints no dialog, no command, no privilege and no
+(`docs/reference/help/engineering-v26/pages.txt:23471-23472`) and ch.12 printed
+p.8 of 49 (`:24977-24978`), and the four controls it qualifies are labelled from ch.14
+printed p.108 of 187 (`:33596-33611`), where "By calendar: … This option is
+selected by default." COV-05 re-measured all four coordinates on 2026-12-30 against the footer each page
+prints; the numbers printed here before it had drifted by 40 to 700 lines while the sentences stayed where
+this entry says they are. Help prints no dialog, no command, no privilege and no
 revision rule for the removal, so every choice below is the narrowest one that
 closes the sentence without inventing an interface the pages do not describe.
 `tests/test_summarize_spread_removal_v26.py::test_the_pages_that_owe_this_unit_carry_their_sentences`
@@ -904,9 +906,18 @@ register back) beside the six removal legs in
 `apps/web/src/workspace-dialog-open-state.test.ts`. Help-topic ledger rows 30 and 35 - the ch. 12 and ch. 11 entries for the same page, which
 carried the identical two reasons - stand with MATCH on this basis, and the ADM-004 §2.1 row
 of 2026-12-21 records the same closure. The ch. 11 entry carried two corpus coordinates this
-unit proved wrong and repaired: it cited pages.txt:23424-23446 for a section step that is at
-:23861 with its Note at :23899-23906, and pages.txt:33585-33634 for the ch. 14 field list that
-is at :34227-34239. No live-browser witness was run.
+unit moved, and COV-05 re-read both from the page whose own footer names it:
+`docs/reference/help/engineering-v26/pages.txt:23424-23446` is the section itself - heading at `:23424`, the
+"Select summarization periods" step at `:23430-23431` on the page whose footer reads "Page 9 of 31", the removal
+Note at `:23471-23472` on the page that reads "Page 10 of 31" - and the ch. 14 field list the four controls are
+labelled from is `docs/reference/help/engineering-v26/pages.txt:33585-33634`, whose "Options tab - Admin
+Preferences" block prints them at `:33596-33611` under the footer "Page 108 of 187". The coordinates this unit
+substituted for them (`:23861`, `:23899-23906`, `:34227-34239`) land on the Global Change statement procedures
+and on the Modify Template dialog instead, so that part of the 2026-12-21 repair was wrong: it moved two cites
+that already opened onto the section onto pages that do not hold it. The sentences themselves are unaffected -
+the leg above addresses them by the printed page, not by a line - and the ledger rows and the derived matrix
+still carry the substituted numbers, which COV-06 re-measures under a containment gate rather than half-fixing
+here. No live-browser witness was run.
 
 
 ---
@@ -914,20 +925,26 @@ is at :34227-34239. No live-browser witness was run.
 ### D-615 — What the Industry tab's choice changes on screen, and what it does not
 
 **What the page prints.** G57535-02 ch. 12 printed p. 9
-(`docs/reference/help/engineering-v26/pages.txt:25486-25497`) prints one table whose middle column is the
-whole mandate, under the heading "Industry Types" and the column titles "Industry Type", "Industry
-Terminology Examples" and "Default startup window in P6 Professional". Each row wraps across two printed
+(`docs/reference/help/engineering-v26/pages.txt:25024-25035`) prints one table whose middle column is the
+whole mandate, under the heading "Industry Types" (`:25024`) and the column titles "Industry Type", "Industry
+Terminology Examples" and "Default startup window in P6 Professional" (`:25026-25027`). Each row wraps across two printed
 lines: "Engineering and Construction" carries "Budgeted Units Budgeted Cost" and "Activities window"
-(`:25490`) with "Original Duration" on the next (`:25491`); "Government, Aerospace, and" carries "Planned
-Units Planned Cost Planned" and "Projects window" (`:25492`) with "Duration" on the next (`:25493`);
-"High-Technology, Manufacturing" carries the same planned column and "Projects window" (`:25494-25495`);
-"Utilities, Oil, and Gas" carries the budgeted column but "Projects window" (`:25496-25497`). The
-Administration Guide prints the procedure on printed p. 17 (`…/pages.txt:1481-1487`, whose footer at
-`:1488` reads "Page 17 of 25") and the same table on the page that follows (`…/pages.txt:1508-1520`,
-register page 463; the footer at `:1545` reads "Page 18 of 25"); there the third row is
-spelled "High-Technology, Manufacturing," / "and Others" (`:1517-1518`), which is the spelling CUBI's
-stored enum `high_technology_manufacturing_others` follows. Ch. 14 printed p. 91
-(`docs/reference/help/engineering-v26/pages.txt:33345-33357`) is the tab's own field definition.
+(`:25028`) with "Original Duration" on the next (`:25029`); "Government, Aerospace, and" carries "Planned
+Units Planned Cost Planned" and "Projects window" (`:25030`) with "Duration" on the next (`:25031`);
+"High-Technology, Manufacturing" carries the same planned column and "Projects window" (`:25032-25033`);
+"Utilities, Oil, and Gas" carries the budgeted column but "Projects window" (`:25034-25035`). The
+Administration Guide prints the four steps and both copies of the table on printed p. 18, whose footer at
+`:1518` reads "Page 18 of 25" (`docs/reference/help/administration-v26/pages.txt:1467-1471` for the
+procedure, register page 463): the first table at `:1484-1493`, the second at `:1506-1515`. In the first the
+third row is spelled "High-Technology, Manufacturing," / "and Others" (`:1490-1491`) where the second prints
+the row without the tail (`:1512`), and the first is the spelling CUBI's stored enum
+`high_technology_manufacturing_others` follows; printed p. 17 carries only the section's heading and its own
+sentence (`:1455`, `:1457-1459`, footer at `:1462` reads "Page 17 of 25"). Ch. 14 printed p. 91
+(`docs/reference/help/engineering-v26/pages.txt:32734-32746`) is the tab's own field definition.
+COV-05 re-read every coordinate in this paragraph from the page whose own footer names it on 2026-12-30, and
+two things moved: the engineering line numbers had drifted by 462 lines, and the Administration Guide's
+procedure is on printed p. 18 with its tables, not on p. 17 with the table following it. What the pages print
+is unchanged; only where they print it was wrong here.
 
 **The decision.** The four stored industries and their two effects were settled in D-612; what was left
 open was the consequence. The server now derives the printed spellings into the preferences read as
@@ -957,14 +974,14 @@ authority for the English half: `INDUSTRY_TERMINOLOGY_LABELS` in
   of its own and has not since navigated (`industryStartupMenuWhenUnremembered`). That is the narrowest
   reading of the Note printed above that table on p. 18 — "the new industry setting is immediately
   effective for new users. However, the change will not take effect for users who have logged in since it
-  was last set" (`docs/reference/help/administration-v26/pages.txt:1502-1504`): a reader who is already in a
+  was last set" (`docs/reference/help/administration-v26/pages.txt:1475-1477`): a reader who is already in a
   window keeps it. The administrator who made the change sees it in their own session at once, because the
   preferences write returns the row and the shell re-reads it.
 - "The industry type determines the terminology and default calculation settings that display in P6
-  Professional" (ch. 12 printed p. 9, `…/engineering-v26/pages.txt:25501-25503`, and the same sentence at
-  `…/administration-v26/pages.txt:1483-1485`) and "terminology and default settings for calculations"
-  (ch. 14 printed p. 91) are the only calculation sentences the pages print, and ch. 14's four per-industry
-  sentences (`:33350-33357`) differ from one another only in the industry they name. No table anywhere
+  Professional" (ch. 12 printed p. 9, `docs/reference/help/engineering-v26/pages.txt:25018-25020`, and the same sentence at
+  `docs/reference/help/administration-v26/pages.txt:1497-1499`) and "terminology and default settings for calculations"
+  (ch. 14 printed p. 91, `docs/reference/help/engineering-v26/pages.txt:32736-32738`) are the only calculation sentences the pages print, and ch. 14's four per-industry
+  sentences (`:32739-32746`) differ from one another only in the industry they name. No table anywhere
   spells a calculation default per industry, so nothing is derived for it: D-612's two-value effect set
   stands, and this row records the clause as unspelled rather than inventing settings the corpus never
   names.
@@ -2318,7 +2335,7 @@ fails as `WEBSITE_BODY_INVALID` rather than painting a partial tab, and a pre-st
 The second defect is the lesson this register exists to keep. Step 71 first read
 `ALTER TABLE p6_project_website ADD COLUMN IF NOT EXISTS …`, which is the shape step 39 and a dozen later steps
 use, and it is correct here: `apply_migrations` is reached only through `initialize_production_schema`, which
-takes `pg_advisory_xact_lock` (`deployment/schema.py:40-51`, called from `production_runtime.py:2670`), so
+takes `pg_advisory_xact_lock` (`deployment/schema.py:40-51`, called from `production_runtime.py:2706`), so
 migration steps belong to the Postgres path and the SQLite register builds `p6_project_website` from
 `_SITE_DDL`, which already carries the three columns. Reading the file's own comment about SQLite — which is
 true of the *statement* but irrelevant to a step that never runs there — I replaced it with a plain ALTER and a
@@ -2345,7 +2362,7 @@ add options, and the harness requires at least one assignable layout rather than
 Evidence: `tests/test_project_website_graphics_v26.py` (16 legs), `project-website-api.test.ts` +
 `workspace-project-website.test.ts` (13 new legs), `apps/web/e2e/project-website-v26.mjs` scenario 06 over PR
 #2848, and `docs/workspace/evidence/line3-pub001b-graphics-tab-2026-12-26/witness.md`. What this does not
-claim: it does not build the Reports tab (chapter 10 step 10, `pages.txt:22841` — PUB-001c) or the per-element
+claim: it does not build the Reports tab (chapter 10 step 10, `docs/reference/help/engineering-v26/pages.txt:22841` — PUB-001c) or the per-element
 scheme customizer (printed "Click Edit Scheme to modify the specified scheme or select another scheme" —
 PUB-001d), and it leaves the publish-directory divergence of D-706 exactly where that decision left it.
 
@@ -2380,7 +2397,7 @@ at :661-696), and the copy prints it. The strings are catalogue keys already in 
 (`src/construction_pm/security_privileges.py:818-824` for the WBS sentence "…WBS data such as notebook entries…",
 :836-841 for "…and the EPS notebook…", :860-866 for activities, :595-600 for the project-details tab list), which is
 the dotted form the surfaces that are already this granular put in their own refusals (`status_update.py:161`,
-`project_website.py:55`). An administrator therefore reads a string the profile dialog lists, not a paraphrase.
+`project_website.py:70`). An administrator therefore reads a string the profile dialog lists, not a paraphrase.
 
 Rule 3, named inference: Help never says which option covers a notebook entry attached to the *project* itself. The
 tab enumeration at :26368-26370 excludes the notebook, and :26515 is the only line in the whole list that attaches
@@ -2697,10 +2714,10 @@ comment: `test_every_help_line_the_reports_legs_cite_says_the_sentence_they_quot
 `test_the_module_docstrings_help_numbers_point_at_the_sentences_they_quote` resolve every cited line against the
 tree split on LF only, and
 `test_the_folder_sentence_is_not_in_the_chapter_procedure_range_it_was_first_cited_as` keeps the wrong range
-wrong. A renumbering that breaks a quote now reddens the unit instead of quietly re-aiming a comment. The other `pages.txt:23xxx` citations in the tree were resolved while this was being written, and they are
+wrong. A renumbering that breaks a quote now reddens the unit instead of quietly re-aiming a comment. The other `pages.txt` citations numbered in the 23xxx range were resolved while this was being written, and they are
 correct: `summarize.py:5`, `summarize_persistence.py:4` and `project_lifecycle_routes.py:1141,3746` cite
 `:23396-23420` for the roll-up passage, printed at `:23402-23410` inside that range, and
-`deployment/migrations.py:1687` cites `:23527-23532` for the Project Baseline sentence at `:23530-23532`. So the
+`deployment/migrations.py:1717` cites `:23527-23532` for the Project Baseline sentence at `:23530-23532`. So the
 defect is confined to the file this unit touched, and what stays open is coverage rather than correctness —
 HS-018's gate resolves the register's citations against the tree, and nothing yet does that for the ones in
 `src/`, which is why this drift survived PUB-001's landing. Booked as PUB-001e.
@@ -2853,13 +2870,15 @@ Four carriers failed before that green, and each one is a defect in shipped text
   they write. Those are line numbers of `enterprise_workbench_http.py`; aimed at Help, `:584` is a line containing
   only a carriage return and `:617` is "Assign an issue to an activity", a step of the issue procedure. Both now
   name their file: `(enterprise_workbench_http.py:584)`, `(enterprise_workbench_http.py:617)`.
-- `http/project_lifecycle_routes.py` cited `pages.txt:16700-16701` for the step it quotes as "Choose Tools, Issue
-  Navigator". Measured on LF, `:16700` and `:16701` are the two empty lines *under* that step; the step is `:16699`.
+- `http/project_lifecycle_routes.py` cited lines 16700 to 16701 of the engineering Help corpus for the step it
+  quotes as "Choose Tools, Issue Navigator". Measured on LF, those two lines are the empty lines *under* that step;
+  the step is `docs/reference/help/engineering-v26/pages.txt:16699`.
   A citation that lands on empty lines is the exact failure class the LF/form-feed split manufactures, and it is
   what `cite-lands-on-a-blank-line` exists to refuse.
-- `project_schedule_settings_repository.py` said the Calculations-tab passage is printed p.13 of 79 at
-  `pages.txt:39727-39736`. The block containing `:39727` runs from the footer "Page 13 of 79" at `:39693` to the
-  footer "Page 14 of 79" at `:39748`, so the sentence — "Link Planned or Budget and At Completion for not started
+- `project_schedule_settings_repository.py` said the Calculations-tab passage is printed p.13 of 79 at lines 39727
+  to 39736 of the engineering Help corpus. The block containing line 39727 runs from the footer "Page 13 of 79" at
+  `:39693` to the footer "Page 14 of 79" at `:39748`, so the sentence — "Link Planned or Budget and At Completion
+  for not started
   activities" — is on printed page 14, and the claim now says 14.
 - `project_website.py` wrote "the Graphics step (`:22839`) and the Reports step (`:22841`) of printed p.3 of 5".
   A page claim resolves against its nearest citation, so `:22841` was verifiable and `:22839` carried a claim no
@@ -3809,7 +3828,7 @@ connector-door race settling on one row.
 consent's row `(project-alpha, torn-revision)`, saved and read back through the same store - and
 asserts that the very set difference the leg relies on reports exactly that one. Mutating the plant
 to a colliding legal pair makes the leg fail at `assert planted not in set(pairs)` with
-`AssertionError: ('project-alpha', 'a-0')` (measured at `tests/test_zz_mutcheck_101e.py:1003`); the
+`AssertionError: ('project-alpha', 'a-0')` (measured at line 1003 of the mutant `tests/test_zz_mutcheck_101e.py`); the
 mutant file was run once and deleted, and is not in this commit. (b) `assert clock["window_s"] <=
 LEG10_READER_WINDOW_S + 1.0` fails if the leg's own wait ever outgrows the budget it declares, so
 the recorded cost cannot drift silently.
@@ -4972,8 +4991,10 @@ action. Read on this host: `gh auth status` prints `Token scopes: 'gist', 'read:
 `workflow` scope - while `gh api -i /user` returned no scope header at all, so the client-side
 print is the one booked. The patch still applies cleanly to the base this unit cut from:
 `git apply --check` rc=0, workflow blob `9c6800575` (unchanged from the previous base), patch blob
-`316043bc7`. Until it is applied the class is gated only by `tests/test_key_matrix_check.py:482`
-and `:499`, which skip when `git rev-parse --is-shallow-repository` is true - and
+`316043bc7`. Until it is applied the class is gated only by `tests/test_key_matrix_check.py:508-511` and
+`:553-556` - the two shallow checks in `test_the_provenance_tool_verifies_the_committed_carry_file` and
+`test_the_provenance_tool_refuses_a_carry_named_to_a_commit_this_head_cannot_reach`, named here as well as by line
+because the file grows and line numbers rot - which skip when `git rev-parse --is-shallow-repository` is true - and
 `actions/checkout` defaults to `fetch-depth: 1`, which is precisely how #2878's carry sat green on
 main.
 
@@ -4989,16 +5010,16 @@ planted falsifications. The suite this unit was opened for:
 `py -3 -I -u -m pytest -q -p no:randomly tests/test_key_matrix_check.py` = rc=0,
 `36 passed in 451.16s`, no `FAILED` line - 36 legs rather than the 31 booked against `e846835f1`,
 because KB-06 added 472 lines to that file. The two legs that were red when PUB-001d landed are in
-that count rather than missing from it: `tests/test_key_matrix_check.py:482` and `:499` skip when
-`git rev-parse --is-shallow-repository` is true (`:486`, `:514`), and a summary carrying no
+that count rather than missing from it: `tests/test_key_matrix_check.py:508-511` and `:553-556` skip when
+`git rev-parse --is-shallow-repository` is true (`:511`, `:556`), and a summary carrying no
 `skipped` figure is the print that says they ran.
 
 **Legs named as broken, kept in the log instead of deleted.** The first full run of
 `tests/test_key_matrix_check.py` reported `1 failed, 30 passed in 589.93s` with
-`test_every_collision_refusal_is_proven_to_bite` at `tests/test_key_matrix_check.py:899` showing
+`test_every_collision_refusal_is_proven_to_bite` at `tests/test_key_matrix_check.py:927` showing
 `returncode 143` and no output at all: that was this host's 600-second launcher cap killing node,
 not the tree refusing - the leg's own subprocess timeout is 1800s
-(`tests/test_key_matrix_check.py:869`), and run alone on the same working copy it is
+(`tests/test_key_matrix_check.py:909`), and run alone on the same working copy it is
 `1 passed in 119.00s`. Blocks K1 and K1b of `logs/gates-key-carry.log` died on their own tally
 comprehensions (`AttributeError` on `.strip()` over lists, then an `IndexError` reading column 3 of
 a short line) and the script that first compared the carry columns looked for a header named
