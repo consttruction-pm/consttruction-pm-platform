@@ -412,7 +412,9 @@ artifact.
   so with the workflow patch still unapplied (`docs/qa/tools/v26-help-parity-audit/line5-key-matrix-repro.pending-*.patch`,
   `.github/workflows/` being outside this token's scope) trunk could land a stranded carry green. Measured on the
   landed commit itself: `Line 5 keyboard matrix reproducibility = success` at `4974122b9` while `--verify` on the
-  same tree was rc 1.
+  same tree was rc 1, and trunk `ConstructionPM CI` passed there at `13526 passed, 41 skipped` - the skip being the
+  shallow condition, since `.github/workflows/` sets `fetch-depth` only in `line5-browser-witness.yml` and every
+  other checkout takes the action's default 1.
 
 ## COV-04: the file half of the sentence KB-07 settled
 
