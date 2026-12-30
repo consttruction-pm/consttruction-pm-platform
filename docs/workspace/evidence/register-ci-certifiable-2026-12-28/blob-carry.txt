@@ -1,0 +1,160 @@
+The certificate-carry test: does main, as this branch would land on it, still let the run 52623691329 reports stand
+behind the register rows?
+
+
+== what this folder publishes, and the chain of batches it replaces ==
+The folder at this branch's tip names its runs in its own file names: 45 files, citing run 52251308951, run
+52256757505. Those are the certificates this unit replaces, and they are not the batch this file tests - 4
+re-dispatches of the same nine-plus-nine rows stand between them, each recorded by the dispatch file that ordered the
+next one.
+
+  superseded: run 52373650043 at `f42ec8ede1`, named by `dispatch7.json`'s `replaces` field - (no cause recorded in
+      that dispatch file)
+  superseded: run 52412967490 at `057f49c208`, named by `dispatch9.json`'s `replaces` field - map head_sha 0e048ea028
+      != pin 057f49c208 -> 8 rows refusing in register-run-claims.mjs --check
+  superseded: run 52434151514 at `19a0d31c39`, named by `dispatch12.json`'s `replaces` field - main's landing
+      94b776b569 moved apps/web/e2e/preview-e2e.mjs (fa32d94b60 -> 4c77af863f), a path inside the derived closure of
+      all eighteen harnesses
+  superseded: run 52503958786 at `94b776b569`, named by `dispatch14.json`'s `replaces` field - main's landing
+      04e2cc63f0 moved `apps/web/e2e/preview-e2e.mjs`, a path inside the derived closure of all eighteen harnesses
+
+== the predecessor that died at booking time rather than after the fact ==
+Run 52412967490, dispatched with `sha=057f49c208`, is the one case in this chain where the bytes were not the problem:
+GitHub's own record for that run reads `head_sha=0e048ea028`, 1 commits and 2 changed paths ahead of the pin (`git
+rev-list --count 057f49c208..0e048ea028`, `git diff --name-only 057f49c208..0e048ea028`), and 0 of those paths fall
+inside the closure derived here. The disagreement was between two readings of the same run.
+`scenario-register-row-sync.mjs` compares the captured map's `head_sha` with the `--head` it is handed, and for each
+green leg of that batch it answered "REFUSE ...: the captured map says run 52412967490 tested 0e048ea02..., not the
+--head this sync was given"; `register-run-claims.mjs --check` then read "14 claims, 8 rows refusing" with
+`primary-run-not-green, red-run-undisclosed`. That is the instrument protecting HS-016's disclosure, which claims
+byte-identity against the head the map names, so the fix is not to talk round it but to dispatch where the two
+readings agree.
+
+Run 52623691329 is the dispatch this folder tests: eighteen legs against `main` with `sha=04e2cc63f0` pinned, and `gh
+api repos/consttruction-pm/consttruction-pm-platform/actions/runs/52623691329` reads `head_sha=04e2cc63f0` - the same
+commit - so the artifacts, the captured map and the register row name one tree. `dispatch14.py` refuses to record a
+batch where they differ. Between the pin it replaces (`94b776b569`) and this one main took `git rev-list --count
+94b776b569..04e2cc63f0` = 3 commits, moving 33 paths of which 1 lie inside the closure derived here
+(`apps/web/e2e/preview-e2e.mjs`) - which is the measured reason the batch at that pin is void, quoted verbatim above,
+and not a sentence this file is adding. What this file measures is whether the new head still carries on the tree this
+unit lands on.
+
+
+== the read set, derived rather than remembered ==
+`readset6.py` ran `git ls-tree -r 04e2cc63f0` once and `git cat-file --batch` once over that tree, then walked the
+relative-import closure from each CI witness harness named below, plus `apps/web/src/main.ts` and
+`apps/web/index.html` as the served bundle's entry points. It resolved `.js` specifiers to their `.ts` source before
+calling an edge unresolved. Its own record: revision 04e2cc63f0, 11689 tree paths, 9 harnesses, 2 seed entries, 227
+files in the closure, 3 unresolved edges: apps/web <- apps/web/index.html, apps/web/cubi-identity-visual.css <-
+apps/web/index.html, apps/web/cubi-platform-logo-primary.svg <- apps/web/index.html.
+
+Paths the closure rests on, by directory: `apps/web/src` 198, `apps/client-sync/src` 15, `apps/web/e2e` 12, `apps/web`
+             2.
+
+Compared with the same derivation over the same 9 stems at `94b776b569` (227 files, the voided batch's pin): paths
+only in that set: none; paths only in this set: none; blob ids that differ between the two commits anywhere in either
+set: 1 - `apps/web/e2e/preview-e2e.mjs`. The two derivations differ, so the closure comparison further down is the
+only statement of what moved, and it is run over blob ids rather than names because a name that survives a content
+change proves nothing.
+
+
+== main's own delta from the witnessed head ==
+`git fetch origin main` then `git rev-parse --short=10 origin/main` reads 4e74a0cc48, committed
+2026-12-30T07:22:46+03:30. This branch's tip is ed4f44bb74 and `git merge-base HEAD origin/main` reads 11244cb0e4, so
+the tree this unit lands on is main's own tip plus the commits this branch carries (merge base equals main's tip:
+False). `git merge-base --is-ancestor 04e2cc63f0 HEAD` is True: the witnessed head is inside this branch's history,
+which is what makes the batch's certificates speak about the tree being landed.
+
+`git diff --name-only 04e2cc63f0..4e74a0cc48` names 30 paths:
+  outside      apps/web/e2e/project-website-v26.mjs
+  outside      apps/web/identity-source.test.mjs
+  outside      docs/design/CUBI_IDENTITY_DATA_BINDING_MAP_2026-12-23.md
+  outside      docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md
+  outside      docs/qa/CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.tsv
+  outside      docs/qa/tools/v26-help-parity-audit/README.md
+  outside      docs/qa/tools/v26-help-parity-audit/build-key-matrix.mjs
+  outside      docs/qa/tools/v26-help-parity-audit/help-toolbar-parity.tsv
+  outside      docs/qa/tools/v26-help-parity-audit/key-head-claims.mjs
+  outside      docs/qa/tools/v26-help-parity-audit/key-matrix-overrides.tsv
+  outside      docs/qa/tools/v26-help-parity-audit/lf-needle-audit.py
+  outside      docs/qa/tools/v26-help-parity-audit/line5-key-matrix-repro.pending-2026-12-29.patch
+  outside      docs/qa/tools/v26-help-parity-audit/register-path-claims.mjs
+  outside      docs/qa/tools/v26-help-parity-audit/register-path-claims.tsv
+  outside      docs/qa/tools/v26-help-parity-audit/toolbar-verdicts.tsv
+  outside      docs/workspace/evidence/line3-pwrc23-element-style-key-map-2026-12-29/logs/ci-313-red.log
+  outside      docs/workspace/evidence/line3-pwrc23-element-style-key-map-2026-12-29/logs/gates.log
+  outside      docs/workspace/evidence/line3-pwrc23-element-style-key-map-2026-12-29/logs/number-survey.log
+  outside      docs/workspace/evidence/line3-pwrc23-element-style-key-map-2026-12-29/logs/project-website-v26.mjs.log
+  outside      docs/workspace/evidence/line3-pwrc23-element-style-key-map-2026-12-29/logs/witness-run.log
+  outside      docs/workspace/evidence/line3-pwrc23-element-style-key-map-2026-12-29/logs/x1-sweep-after.log
+  outside      docs/workspace/evidence/line3-pwrc23-element-style-key-map-2026-12-29/logs/x1-sweep-before.log
+  outside      docs/workspace/evidence/line3-pwrc23-element-style-key-map-2026-12-29/logs/x12-assert-census.log
+  outside      docs/workspace/evidence/line3-pwrc23-element-style-key-map-2026-12-29/logs/x2-repair-plan.log
+  outside      docs/workspace/evidence/line3-pwrc23-element-style-key-map-2026-12-29/logs/x3-record-census.log
+  outside      docs/workspace/evidence/line3-pwrc23-element-style-key-map-2026-12-29/witness.json
+  outside      docs/workspace/evidence/line3-pwrc23-element-style-key-map-2026-12-29/witness.md
+  outside      tests/test_key_matrix_check.py
+  outside      tests/test_line_regime_needles_v26.py
+  outside      tests/test_pwrc23_element_style_key_map.py
+Intersection with the derived read set: 0 paths, so every certificate below names bytes that main holds unchanged;
+none of the legs has to be re-witnessed for this move..
+
+A closure derived at the pin cannot see a path that enters the closure only at the newer commit, so the same
+intersection is re-taken against closures re-derived at main's tip: `rs11.py` ran `readset6.py` over `4e74a0cc48` and
+compared one parsed `git ls-tree -r` per revision. Unit #4 reads 227 files there against 227 at the pin, unit #5 227
+against 227, the union 236 against 236, over 11705 tree paths with 3 unresolved edges named as such; paths only at the
+pin 0, only at the tip 0, closure paths whose blob id differs between the two revisions 0, and main's 30-path delta
+falls 0 times inside unit #4's set, 0 inside unit #5's, 0 inside the union. Its own verdict line, quoted: the booked
+batch carries: main's delta names no path inside any closure derived at main's tip
+
+A read set is not the whole of what this unit runs, so the same delta is also read against the folder that holds its
+instruments: 10 of main's 30 paths sit under `docs/qa/tools/v26-help-parity-audit/` -
+             `docs/qa/tools/v26-help-parity-audit/README.md`,
+             `docs/qa/tools/v26-help-parity-audit/build-key-matrix.mjs`,
+             `docs/qa/tools/v26-help-parity-audit/help-toolbar-parity.tsv`,
+             `docs/qa/tools/v26-help-parity-audit/key-head-claims.mjs`,
+             `docs/qa/tools/v26-help-parity-audit/key-matrix-overrides.tsv`,
+             `docs/qa/tools/v26-help-parity-audit/lf-needle-audit.py`,
+             `docs/qa/tools/v26-help-parity-audit/line5-key-matrix-repro.pending-2026-12-29.patch`,
+             `docs/qa/tools/v26-help-parity-audit/register-path-claims.mjs`,
+             `docs/qa/tools/v26-help-parity-audit/register-path-claims.tsv`,
+`docs/qa/tools/v26-help-parity-audit/toolbar-verdicts.tsv`. The booking in this folder is therefore re-applied after
+the carry commit, on the carried copy of `scenario-register-row-sync.mjs`, so the transcripts the bundle publishes
+come from the instrument that will actually be on main when this unit lands - not from the one that happened to be
+there when the legs ran.
+
+
+== per booked harness, the blob the runner executed against the blob the landing tree holds ==
+`git rev-parse <rev>:<path>` on each side; equal ids mean the same bytes, not a similar file.
+  apps/web/e2e/activity-add-edit-v26.mjs  (in read set)
+      blob at 04e2cc63f0 f23ede216035 | at main's tip f23ede216035 | on this branch f23ede216035 | identical: True
+  apps/web/e2e/activity-grid-keyboard-v26.mjs  (in read set)
+      blob at 04e2cc63f0 2f49ade312af | at main's tip 2f49ade312af | on this branch 2f49ade312af | identical: True
+  apps/web/e2e/backup-v26.mjs  (in read set)
+      blob at 04e2cc63f0 08b29fa918bb | at main's tip 08b29fa918bb | on this branch 08b29fa918bb | identical: True
+  apps/web/e2e/budget-v26.mjs  (in read set)
+      blob at 04e2cc63f0 b307ecf5356a | at main's tip b307ecf5356a | on this branch b307ecf5356a | identical: True
+  apps/web/e2e/calendars-jalali-v26.mjs  (in read set)
+      blob at 04e2cc63f0 40035ee5a882 | at main's tip 40035ee5a882 | on this branch 40035ee5a882 | identical: True
+  apps/web/e2e/calendars-usage-v26.mjs  (in read set)
+      blob at 04e2cc63f0 3e9e09e9b1e2 | at main's tip 3e9e09e9b1e2 | on this branch 3e9e09e9b1e2 | identical: True
+  apps/web/e2e/field-chooser-v26.mjs  (in read set)
+      blob at 04e2cc63f0 144bf8f67b94 | at main's tip 144bf8f67b94 | on this branch 144bf8f67b94 | identical: True
+  apps/web/e2e/issues-v26.mjs  (in read set)
+      blob at 04e2cc63f0 35219548eeb1 | at main's tip 35219548eeb1 | on this branch 35219548eeb1 | identical: True
+  apps/web/e2e/layout-trace-v26.mjs  (in read set)
+      blob at 04e2cc63f0 66ef63d7dc74 | at main's tip 66ef63d7dc74 | on this branch 66ef63d7dc74 | identical: True
+
+== the same test over the whole closure, not just the harness files ==
+For each of the 227 files the closure rests on, blob id at 04e2cc63f0 against blob id at 4e74a0cc48. Files whose blob
+id moved: 0 (none).
+
+The two columns name different commits (`04e2cc63f0` against `4e74a0cc48`), so the 0 moved files above answer the
+carry question directly: none of the closure's paths moved, so the certificates still name the bytes main holds.
+
+Verdict on the carry: PASS - main's delta touches no path in the read set, and every booked harness holds the same
+blob id at the witnessed head, at main's tip and on this branch.
+
+Measured by `carry7.py` in this folder, which reads `readset6.py`'s derivation and `git` on this tree; no line of it
+was typed from a screen.
+

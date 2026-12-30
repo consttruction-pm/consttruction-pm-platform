@@ -1,0 +1,58 @@
+{
+ "sha": "057f49c208c1e3f9db2ead060af1a44029a82653",
+ "started": "2026-12-28T23:59:19Z",
+ "run": "52412967490",
+ "status": "in_progress",
+ "created_at": "2026-12-28T23:59:26Z",
+ "url": "https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/52412967490",
+ "main_at_dispatch": "0e048ea0287e98b406bad7adc183a82b80484b52",
+ "paths_main_ahead_of_pinned": 5,
+ "read_set_paths_among_them": [],
+ "harness_blobs_at_pin": {
+  "activity-add-edit-v26": "f23ede216035",
+  "activity-grid-keyboard-v26": "2f49ade312af",
+  "backup-v26": "08b29fa918bb",
+  "budget-v26": "b307ecf5356a",
+  "calendars-jalali-v26": "40035ee5a882",
+  "calendars-usage-v26": "3e9e09e9b1e2",
+  "field-chooser-v26": "144bf8f67b94",
+  "issues-v26": "35219548eeb1",
+  "layout-trace-v26": "66ef63d7dc74",
+  "project-details-v26": "5ac72089a67b",
+  "project-status-v26": "10dcfe7b7d79",
+  "project-tabs-v26": "54588f26c5a5",
+  "register-context-menus-v26": "824dd6f01169",
+  "reports-v26": "1779429f3a8c",
+  "risks-v26": "c33b350a3451",
+  "roles-v26": "0f2fadb41d80",
+  "tracking-v26": "9a3ceef8de80",
+  "workspace-canonical-v26": "ba1114534a78"
+ },
+ "unit4": [
+  "activity-add-edit-v26",
+  "activity-grid-keyboard-v26",
+  "backup-v26",
+  "budget-v26",
+  "calendars-jalali-v26",
+  "calendars-usage-v26",
+  "field-chooser-v26",
+  "issues-v26",
+  "layout-trace-v26"
+ ],
+ "unit5": [
+  "project-details-v26",
+  "project-status-v26",
+  "project-tabs-v26",
+  "register-context-menus-v26",
+  "reports-v26",
+  "risks-v26",
+  "roles-v26",
+  "tracking-v26",
+  "workspace-canonical-v26"
+ ],
+ "found_by": "created_at >= dispatch7.log's STARTED on branch main; the pin itself is proved by each artifact's testedCodeSha when the batch is harvested",
+ "replaces": {
+  "run": "52373650043",
+  "sha": "f42ec8ede10c5865bee05e93d23addb7954d7546"
+ }
+}

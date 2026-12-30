@@ -1,0 +1,25 @@
+$ node <repo>/docs/qa/tools/v26-help-parity-audit/scenario-register-row-sync.mjs --artifacts=<the downloaded artifacts of run 52623691329> --register=<the register exactly as 04e2cc63f0 holds it> --head=04e2cc63f02deeb50a1482eb8c8741e79c8dea45 --run=52623691329 --only=activity-add-edit-v26
+env CB53_SYNC_CONTROL=1
+exit 0
+UNIVERSE named=85 tree=142 union=144 dir=apps/web/e2e
+CONTROL foreign_gitHead caught=true problems=1 first=gitHead 111111111111 is not the witnessed head 04e2cc63f02d
+CONTROL hidden_failed_scenario caught=true problems=3 first=declared passed=9 disagrees with the scenario list (8)
+CONTROL zero_scenarios caught=true problems=1 first=the artifact records zero scenarios, which is the shape this unit clos
+CONTROL clean_runtime_broken caught=true problems=1 first=exceptions carries 1 entries
+CONTROL shadowed_scenario_id caught=true problems=1 first=duplicate scenario ids in the artifact
+CONTROL shadowed_scenario_status caught=true problems=4 first=scenario 01 publishes status 200 - a scenario body returned the record
+CONTROL truncated_row caught=true
+CONTROL nested_history caught=true levels=1
+CONTROL rescoring_echo caught=true (a re-score that echoes itself and drops the older claim escapes)
+CONTROL dangling_fixed_suffix caught=true tail="stale bundle"
+CONTROL multiline_cell caught=true lines=1
+CONTROL sibling_collision_layout caught=true contested=1 shortBooked=false
+CONTROL product_scope_hold caught=true status=PARTIAL causeTouched=false
+CONTROL verified_scope_not_held caught=true status=VERIFIED heldNote=false
+CONTROL disclosure_survives_a_rescore caught=true status=VERIFIED levels=1
+CONTROL disclosure_needs_a_measured_harvest caught=true claimed=false
+CONTROL drift_measurement_can_say_no caught=true head=no-head absent=no-file
+CONTROL red_cause_override_survives_a_rescore caught=true once=product-parity:planted-cause - ope twice=product-parity:planted-cause - ope status=PARTIAL
+NOTE --root-cause is not applied to activity-add-edit-v26: its witness is clean, so the cause stays derived from the row's own text
+CONTROL clean_row_ignores_a_typed_cause caught=true cause=test-side:count-drift (fixed)
+CONTROL PASS: all 19 planted falsifications were refused
