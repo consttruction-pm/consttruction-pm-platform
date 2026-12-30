@@ -1007,3 +1007,78 @@ true
     witness.md                                       194 lines   0 padded []
     witness.json                                     161 lines   0 padded []
     CUBI_V26_HELP_DECISION_REGISTER.md              5440 lines   2 padded [4651, 4714]
+
+# --- the fences this row's final wording re-grades -----------------------------------------------------
+
+#
+
+# pwrc_y51.py reworded two paragraphs of D-749, one sentence of this witness, and four directions in this log
+
+# after the second-move section above had been appended. Rewording should not move a pin, and the shapes that
+
+# could - a heading, a bold lead-in, a blank, a path mention - are the ones these fences read. All four legs are
+
+# taken on the wording that lands. The register-reading pytest pair is not re-taken under it: its prints live in
+
+# the two sections above, each bound to the text it read, and the owner's direction of 2026-12-30 stops the
+
+# re-take cycle at this block rather than opening another one. Taken by D:/Temp/pwrc_y52.py at 2026-12-30T17:12:09Z.
+
+#
+
+# This is the last section of the log. The censuses above counted gates.log before the blocks under them
+
+# existed; the one below counts it before this block's own lines exist, which is the same bound carried one step
+
+# further along. The lead-in figure these fences print is the tool's count of lead-in paragraphs (196), not the
+
+# pack's count of bold lead-ins in the file (202); both figures are named in the row.
+
+=== register-decision-numbers --check, base main at 3710a2512, on the final wording
+    $ node docs/qa/tools/v26-help-parity-audit/register-decision-numbers.mjs --check --base="D:\Temp\pwrc-main-register8.md"
+    register 78 row headings, 78 distinct, max D-749, 0 duplicated, 0 malformed, 196 lead-in paragraphs, 0 glued, 77/78 headings separated, 1 flush (1 sheltered, 0 stale), dividers at 5429
+    base D:\Temp\pwrc-main-register8.md: 77 headings, 0 lost here
+      sheltered: D-613 at line 675 - named in register-decision-numbers.exceptions, not rewritten here
+    7 claims, 0 refusing
+    rc=0
+
+=== register-decision-numbers --control, on the final wording
+    $ node docs/qa/tools/v26-help-parity-audit/register-decision-numbers.mjs --control
+      decision-number-duplicate: bites (no two rows may book the same `### D-<n>` number)
+      decision-heading-malformed: bites (a `### D` row heading must read `### D-<digits> ` plus a title)
+      decision-row-lost-from-base: bites (every row the base ref carries must still be present here)
+      rules-divider-shape: bites (one `---` divider above the rules heading, with a blank line kept above it)
+      row-heading-blank: bites (a `### D-<n>` row heading is separated from what precedes it by a blank line)
+      row-heading-blank-exemption-live: bites (every sheltered heading named in the exceptions file is still glued here)
+      paragraph-lead-in-blank: bites (a paragraph opened by a bold lead-in is separated from what precedes it by a blank line)
+    control 7 plants, 0 not biting; the unmutated copy refuses 0 ways
+    rc=0
+
+=== register-path-claims --check, on the final wording
+    $ node docs/qa/tools/v26-help-parity-audit/register-path-claims.mjs --check
+    PATHCHECK GREEN ledgers table matches the derivation -> 396 cites {"full-path":305,"cell-qualified":43,"basename-unique":48} kinds {"web":235,"help":82,"server":46,"doc":30,"test":3} | prose table matches the derivation -> 783 cites {"full-path":432,"basename-unique":321,"suffix-unique":22,"cell-qualified":8} kinds {"web":412,"server":228,"test":47,"help":65,"doc":16,"other":11,"evidence":4}
+    rc=0
+
+=== git diff --check (the whitespace fence over the whole pull), unchanged by this wording
+    $ git diff --check origin/main HEAD
+    docs/qa/tools/v26-help-parity-audit/markdown-path-claims.tsv:448: trailing whitespace.
+    +docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md	5411	D-749 — PWRC-24: a witness t	apps/web/e2e/project-website-v26.mjs:1151	full-path	apps/web/e2e/project-website-v26.mjs	web	1	const resaved = await waitForNotice(page, (state) => state.noticeState === "ok"
+    rc=2
+
+=== register-path-claims --control, the interface the section above says #2911 took away
+    $ node docs/qa/tools/v26-help-parity-audit/register-path-claims.mjs --control 2>&1 | tail -4
+    usage: node register-path-claims.mjs --check | --emit [--md | --ledgers]
+    rc=0
+
+=== end-of-line whitespace across the artifacts, on the text this closing block writes
+    $ python: lines matching /[ \t]+$/ per artifact, each file read with its newlines unified; gates.log
+      is counted on the blocks as merged, before these census lines exist, so it is short of the shipped
+      file by this block. number-survey.log is counted on the text it ships, and is not changed here.
+    gates.log, this block merged in                 1071 lines   0 padded []
+    logs/number-survey.log                           208 lines   0 padded []
+    logs/notice-census.log                           133 lines   0 padded []
+    logs/project-website-v26.mjs.log                  41 lines   0 padded []
+    logs/verdict.log                                  11 lines   0 padded []
+    witness.md                                       194 lines   0 padded []
+    witness.json                                     161 lines   0 padded []
+    CUBI_V26_HELP_DECISION_REGISTER.md              5440 lines   2 padded [4651, 4714]
