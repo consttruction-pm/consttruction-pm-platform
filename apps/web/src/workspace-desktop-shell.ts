@@ -976,7 +976,6 @@ const REASONS = {
   noLayout: { en: "This project has no saved layout to write", fa: "این پروژه چیدمان ذخیره‌شده‌ای برای نوشتن ندارد" },
   clipboard: { en: "Copy or cut an activity first; the clipboard is empty", fa: "ابتدا فعالیتی را کپی یا برش کنید؛ کلیپ‌بورد خالی است" },
   noWrite: { en: "Your session does not hold a project write role (planner or project administrator)", fa: "نشست شما نقش نوشتن پروژه (برنامه‌ریز یا مدیر پروژه) ندارد" },
-  obs: { en: "CUBI stores the project breakdown as WBS; a separate OBS hierarchy has no server contract", fa: "CUBI ساختار شکست پروژه را به‌صورت WBS ذخیره می‌کند؛ سلسله‌مراتب OBS جداگانه قرارداد سمت سرور ندارد" },
   admin: { en: "Requires the project administrator role", fa: "به نقش مدیر پروژه نیاز دارد" },
   findNext: { en: "Find Next needs a result set from the current filter", fa: "یافتن مورد بعدی به نتیجهٔ فیلتر جاری نیاز دارد" },
   browserReload: { en: "Ctrl+R is reserved by the browser for reload; use F5 or the Refresh command", fa: "Ctrl+R در مرورگر برای بارگذاری دوباره رزرو شده است؛ از F5 یا فرمان به‌روزرسانی استفاده کنید" },
@@ -2039,7 +2038,12 @@ export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
         { id: "org.calendars", label: WINDOW_TITLES.calendars, window: "calendars" },
         { id: "org.dictionaries", label: { en: "Dictionaries…", fa: "فهرست‌ها…" }, command: "admin.dictionaries", disabledReason: caps.canAdminister ? undefined : unavailable(REASONS.admin, locale) },
         separator("org.sep1"),
-        { id: "org.obs", label: { en: "OBS…", fa: "OBS…" }, disabledReason: unavailable(REASONS.obs, locale) },
+        // OBS is a real enterprise hierarchy on the server (p6_obs_api.py P6OBSNodeAPI over
+        // GET/POST /api/projects/<id>/p6/obs-nodes, tested by test_p6_obs_http_routes.py and
+        // test_p6_obs_repository.py). The client reads it into the project's Responsibility
+        // structure field (session-api.ts obsNodes, main.ts renderProjectSettings). So the row
+        // opens that canonical surface instead of claiming no contract exists.
+        { id: "org.obs", label: { en: "OBS…", fa: "OBS…" }, command: "project.settings" },
       ],
     },
     {
