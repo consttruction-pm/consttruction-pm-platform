@@ -6,13 +6,15 @@ first half of each predecessor→dissolved relationship and the second half of e
 dissolved→successor relationship. Refuses when the activity has no predecessor or no successor
 (Help 11287-11288: "You cannot dissolve an activity unless it has a predecessor and successor").
 
-This module is server-side only; the route mount is a follow-up that touches line-3 files
-(project_lifecycle_routes.py, production_composition.py) and is documented in the journal.
+The route mount that reaches this service is ``src/construction_pm/http/dissolve_routes.py``
+(``POST /api/projects/<id>/p6/activities/<activity>/dissolve``), composed over the same
+relationship and activity-operation objects the deployment already runs.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
+from decimal import Decimal
 from typing import Any, Protocol
 
 from .p6_activity_operations import P6ActivityOperationAPI
@@ -65,11 +67,18 @@ class ActivityDissolveAPI:
     The transaction is opened by the caller (or by the route handler); this service assumes
     the transaction is already active and relies on the repositories' optimistic locking
     (record_revision + project_revision checks) to detect conflicts.
+
+    ``activity_repository`` is optional so the service keeps composing where a deployment has
+    only the relationship store, but when it is present the activity is confirmed to exist
+    in *this* scope before a single relationship is created. Without that check an activity
+    id from another project simply has no links here, and the caller would be told "no
+    predecessor found" for a row that was never in this project.
     """
 
     relationship_api: P6RelationshipAPI
     activity_operation_api: P6ActivityOperationAPI
     relationship_repository: RelationshipMasterRepository
+    activity_repository: Any | None = None
 
     def dissolve(
         self,
@@ -79,9 +88,15 @@ class ActivityDissolveAPI:
         auth_context: Any,
         idempotency_key: str,
         expected_revision: int,
+        retain_lag: bool = False,
     ) -> ActivityDissolveResult:
         """
         Dissolve the activity: rewire predecessors to successors, then delete it.
+
+        ``retain_lag`` is Help's "Retain lag" preference (pages.txt:11328-11331, 29500-29503):
+        off, the rejoined links carry zero lag; on, each link carries the predecessor's lag
+        added to the successor's. Off is the documented default, so a caller that says
+        nothing gets the plain rejoin.
 
         Raises:
             ActivityNotFoundError: the activity does not exist.
@@ -89,6 +104,9 @@ class ActivityDissolveAPI:
             RelationshipPersistenceError: revision conflict or duplicate relationship.
             ActivityOperationError: the delete fails (blocked dependencies, etc.).
         """
+        if self.activity_repository is not None and not self._exists(scope, activity_id):
+            raise ActivityNotFoundError(activity_id)
+
         # Read all relationships involving this activity from the repository directly.
         predecessors = self._predecessors(scope, activity_id)
         successors = self._successors(scope, activity_id)
@@ -110,14 +128,17 @@ class ActivityDissolveAPI:
                 new_type = self._combine_relationship_type(
                     pred_rel.relationship_type, succ_rel.relationship_type
                 )
+                lag_value, lag_unit = self._combine_lag(
+                    pred_rel, succ_rel, retain_lag=retain_lag
+                )
                 new_rel = RelationshipMaster(
                     scope=scope,
                     relationship_id=f"REL-DISSOLVE-{pred_rel.relationship_id}-{succ_rel.relationship_id}",
                     predecessor_id=pred_rel.predecessor_id,
                     successor_id=succ_rel.successor_id,
                     relationship_type=new_type,
-                    lag_value=succ_rel.lag_value,
-                    lag_unit=succ_rel.lag_unit,
+                    lag_value=lag_value,
+                    lag_unit=lag_unit,
                 )
                 result = self.relationship_api.create(
                     new_rel,
@@ -163,6 +184,31 @@ class ActivityDissolveAPI:
             for rel in self.relationship_repository.list(scope)
             if rel.predecessor_id == activity_id
         ]
+
+    def _exists(self, scope: Any, activity_id: str) -> bool:
+        """Whether this scope owns a row with that activity id."""
+        return self.activity_repository.get(scope, activity_id) is not None
+
+    @staticmethod
+    def _combine_lag(
+        pred_rel: RelationshipMaster,
+        succ_rel: RelationshipMaster,
+        *,
+        retain_lag: bool,
+    ) -> tuple[Decimal, Any]:
+        """The lag the rejoined link carries.
+
+        Help pages.txt:11328-11331: the rejoin drops the lag, and "the lag from the
+        predecessor relationship is added to the lag from the successor relationship" only
+        when the Retain lag preference is set (pages.txt:29500-29503). The unit stays the
+        predecessor's, which is the same rule ``apps/web/src/activity-dissolve.ts`` uses for
+        the plan the shell shows before the write, so the preview and the stored row agree.
+        """
+
+        unit = pred_rel.lag_unit or succ_rel.lag_unit
+        if not retain_lag:
+            return Decimal("0"), unit
+        return pred_rel.lag_value + succ_rel.lag_value, unit
 
     @staticmethod
     def _combine_relationship_type(
