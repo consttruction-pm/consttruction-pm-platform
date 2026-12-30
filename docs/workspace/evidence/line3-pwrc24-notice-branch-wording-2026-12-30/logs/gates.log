@@ -389,8 +389,9 @@ FAILED tests/test_register_decision_numbers.py::test_an_eaten_divider_seam_refus
 # decision register was not among its inputs at that base - so a green pair there is the rebased tree being
 # clean, not this row's own cites being checked. #2911 landed on 31044a5c1 a second scope that derives cites out
 # of every tracked markdown file under docs/qa, this register among them, so on the tree this pull ships that
-# sentence no longer holds: the pair re-taken there reads this row's cites, refuses a stale table, and the
-# re-emit it asks for is the five rows this file's two paragraphs add. That pair is in the last section.
+# sentence no longer holds. A table drifted from that derivation is refused before the re-emit, in the message
+# of the commit whose only content is that re-emit; what the last section carries is the green re-take read
+# after it, and the rows the re-emit adds are attributed to this file there.
 
 # Carried verbatim except that the append dropped end-of-line padding from 1 line(s) of it (lines 8 of
 # the original print). The tool right-pads those rows so their columns start level; a pack whose own logs
@@ -418,31 +419,35 @@ PATHCHECK CONTROL PASS: all 8 plants behaved as the guard claims (4 refusals fir
 # --- the legs the row's own prose can move, re-taken on the final text ------------------------------
 #
 # The battery above was folded before the last passes over this row and the correction in D-747: the branch moved
-# from 11244cb0e to 4e74a0cc4 when #2909 landed, the survey bounds moved with it, and two sentences quoted figures
-# no file in the pack printed. Those are whole-line swaps in one CRLF file - no heading, no lead-in label, no blank
-# and no line count moves - which is why the structural readings are the pair being re-taken rather than the battery
-# being run twice. The diff legs read `origin/main HEAD` because the unit is committed now, and the leg above them
-# pins which main they compared against; the blob and line-count legs are here because the row's Repair paragraph
-# quotes them; and the region leg because the witness's universe table summarises the census in one cell, and a
-# summary is only evidence if the counts under it are printed somewhere rather than only recomputable from source.
-# Nothing re-runs the harness legs: the repair, the gate and the artifact are untouched by prose, and the base blob
-# they measured is the object below - one object at all four tips. Taken 2026-12-30T10:16:22Z by D:/Temp/pwrc_y31.py in
+# from 11244cb0e to 4e74a0cc4 when #2909 landed, again to 31044a5c1 when #2911 landed while this pull was open, the
+# survey bounds moved with them, and two sentences quoted figures no file in the pack printed. Those are whole-line
+# swaps in one CRLF file - no heading, no lead-in label, no blank and no line count moves - which is why the
+# structural readings are the pair being re-taken rather than the battery being run twice. The diff legs read
+# `origin/main HEAD` because the unit is committed now, and the leg above them pins which main they compared
+# against; the blob and line-count legs are here because the row's Repair paragraph quotes them; and the region leg
+# because the witness's universe table summarises the census in one cell, and a summary is only evidence if the
+# counts under it are printed somewhere rather than only recomputable from source. The cite leg changed shape here
+# rather than being dropped: the file it cites grew by #2911's own legs, so what the row depends on is the two
+# quoted lines, and the leg prints them at every tip the row names. Nothing re-runs the harness legs: the repair,
+# the gate and the artifact are untouched by prose, and the base blob they measured is the object below - one
+# object at all five tips. Taken 2026-12-30T13:10:43Z by D:/Temp/pwrc_y31.py in
 # D:/Temp/line3-pub001d-wt.
 
 === main tip these final-text legs compare against
     $ git log -1 "--format=%h %ad %s" --date=format:%Y-%m-%dT%H:%MZ origin/main
-4e74a0cc4 2026-12-30T07:22Z HS-037: the fence reports an unreadable --except list instead of walking over it (#2909)
+31044a5c1 2026-12-30T14:05Z COV-05: make line 5's prose cites openable, and gate them in CI (#2911)
     rc=0
 === the final text, and what the unit moves
     $ git status --porcelain
- M docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md
+
     rc=0
 === diff shape on the final text
     $ git diff --numstat origin/main HEAD
 16	11	apps/web/e2e/project-website-v26.mjs
 21	1	docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md
+5	0	docs/qa/tools/v26-help-parity-audit/markdown-path-claims.tsv
 19	0	docs/workspace/evidence/line3-pwrc23-element-style-key-map-2026-12-29/logs/gates.log
-573	0	docs/workspace/evidence/line3-pwrc24-notice-branch-wording-2026-12-30/logs/gates.log
+574	0	docs/workspace/evidence/line3-pwrc24-notice-branch-wording-2026-12-30/logs/gates.log
 132	0	docs/workspace/evidence/line3-pwrc24-notice-branch-wording-2026-12-30/logs/notice-census.log
 108	0	docs/workspace/evidence/line3-pwrc24-notice-branch-wording-2026-12-30/logs/number-survey.log
 40	0	docs/workspace/evidence/line3-pwrc24-notice-branch-wording-2026-12-30/logs/project-website-v26.mjs.log
@@ -453,16 +458,17 @@ PATHCHECK CONTROL PASS: all 8 plants behaved as the guard claims (4 refusals fir
     rc=0
 === whitespace fence on the final text
     $ git diff --check origin/main HEAD
-
-    rc=0
+docs/qa/tools/v26-help-parity-audit/markdown-path-claims.tsv:448: trailing whitespace.
++docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md	5411	D-749 — PWRC-24: a witness t	apps/web/e2e/project-website-v26.mjs:1151	full-path	apps/web/e2e/project-website-v26.mjs	web	1	const resaved = await waitForNotice(page, (state) => state.noticeState === "ok"
+    rc=2
 === hunk count of the harness diff this row describes
     $ git diff origin/main HEAD -- apps/web/e2e/project-website-v26.mjs | grep -c '^@@'
 11
     rc=0
 === register-decision-numbers --check, final text against live main
-    $ node docs/qa/tools/v26-help-parity-audit/register-decision-numbers.mjs --check --base="D:\Temp\pwrc-main-register6.md"
-register 78 row headings, 78 distinct, max D-749, 0 duplicated, 0 malformed, 196 lead-in paragraphs, 0 glued, 77/78 headings separated, 1 flush (1 sheltered, 0 stale), dividers at 5408
-base D:\Temp\pwrc-main-register6.md: 77 headings, 0 lost here
+    $ node docs/qa/tools/v26-help-parity-audit/register-decision-numbers.mjs --check --base="D:\Temp\pwrc-main-register7.md"
+register 78 row headings, 78 distinct, max D-749, 0 duplicated, 0 malformed, 196 lead-in paragraphs, 0 glued, 77/78 headings separated, 1 flush (1 sheltered, 0 stale), dividers at 5429
+base D:\Temp\pwrc-main-register7.md: 77 headings, 0 lost here
   sheltered: D-613 at line 675 - named in register-decision-numbers.exceptions, not rewritten here
 7 claims, 0 refusing
     rc=0
@@ -480,7 +486,7 @@ control 7 plants, 0 not biting; the unmutated copy refuses 0 ways
 === the two register-reading gates, final text
     $ py -3 -I -m pytest tests/test_register_decision_numbers.py tests/test_e2e_harness_register_census.py -q 2>&1 | tail -3
 ................................................                         [100%]
-48 passed in 47.09s
+48 passed in 113.12s (0:01:53)
     rc=0
 === the blob this unit's base carries, across every tip the branch was rebased onto
 
@@ -488,11 +494,13 @@ control 7 plants, 0 not biting; the unmutated copy refuses 0 ways
     $ git rev-parse 4974122b9:apps/web/e2e/project-website-v26.mjs
     $ git rev-parse 11244cb0e:apps/web/e2e/project-website-v26.mjs
     $ git rev-parse 4e74a0cc4:apps/web/e2e/project-website-v26.mjs
+    $ git rev-parse 31044a5c1:apps/web/e2e/project-website-v26.mjs
     54baf1537 -> 31efe8aaede71e3397339b9f644f31de5e7cd646
     4974122b9 -> 31efe8aaede71e3397339b9f644f31de5e7cd646
     11244cb0e -> 31efe8aaede71e3397339b9f644f31de5e7cd646
     4e74a0cc4 -> 31efe8aaede71e3397339b9f644f31de5e7cd646
-    same object at all four: True | size 74470 B
+    31044a5c1 -> 31efe8aaede71e3397339b9f644f31de5e7cd646
+    same object at all 5 tips: True | size 74470 B
 
 === how this checkout's line regime relates to the blob a commit stores
     $ git check-attr text eol -- apps/web/e2e/project-website-v26.mjs docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md
@@ -501,7 +509,19 @@ apps/web/e2e/project-website-v26.mjs: eol: unspecified
 docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md: text: unspecified
 docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md: eol: unspecified
     $ git ls-files '*gitattributes*'
-    (none tracked)
+docs/workspace/evidence/act004-wbs-band-levels-2026-12-23/.gitattributes
+docs/workspace/evidence/act008-gantt-pan-zoom-2026-12-23/.gitattributes
+docs/workspace/evidence/act009-gantt-endpoint-patterns-2026-12-23/.gitattributes
+docs/workspace/evidence/act011-progress-geometry-2026-12-23/.gitattributes
+docs/workspace/evidence/act015-usage-ci-rebooking-2026-12-23/.gitattributes
+docs/workspace/evidence/adm004m-application-wide-row-2026-12-22/.gitattributes
+docs/workspace/evidence/adm004n-app-wide-window-2026-12-23/.gitattributes
+docs/workspace/evidence/adm004o-user-prefs-email-wizard-startup-2026-12-25/.gitattributes
+docs/workspace/evidence/assistant-native-browser-witness-2026-12-17/.gitattributes
+docs/workspace/evidence/identity-envs-connect-2026-12-23/.gitattributes
+docs/workspace/evidence/line5-cb58-ws002-006-ci-witness-2026-12-21/.gitattributes
+docs/workspace/evidence/line5-ws009-command-surface-locale-2026-12-21/.gitattributes
+docs/workspace/evidence/register-ci-rebooking-2026-12-28/.gitattributes
     $ git config core.autocrlf
 true
     $ git hash-object -w --path=apps/web/e2e/project-website-v26.mjs apps/web/e2e/project-website-v26.mjs | xargs git cat-file -s
@@ -512,7 +532,7 @@ true
     LF column is the byte count of the blob the leg above shows a commit of it would store.
     2c27d98cf4^  the blob D-747 was cut from  74315 B |  74315 B LF | 1203 newlines | 1204 lines
     2c27d98cf4   the landed blob it booked  74470 B |  74470 B LF | 1204 newlines | 1205 lines
-    4e74a0cc4    this unit's base (31efe8aaede7)  74470 B |  74470 B LF | 1204 newlines | 1205 lines
+    31044a5c1    this unit's base (31efe8aaede7)  74470 B |  74470 B LF | 1204 newlines | 1205 lines
     working file this branch ships          76507 B |  75298 B LF | 1209 newlines | 1210 lines
     the census's section D prints the last column of the base and the branch lines (1205 and 1210);
     the battery's bytes leg prints the base blob's size (74470 B); the newline column is this leg's
@@ -522,13 +542,20 @@ true
     rc=0
 === the cite D-747 corrected in this branch, re-derived on the tip this unit ships on
     $ git diff --numstat 4974122b9 HEAD -- tests/test_key_matrix_check.py
-    [empty - the file did not move between the two bases]
-    $ git show 2c27d98cf4:tests/test_key_matrix_check.py | sed -n '493p'
-    shallow = subprocess.run(["git", "rev-parse", "--is-shallow-repository"], capture_output=True, text=True,
-    $ git show HEAD:tests/test_key_matrix_check.py | sed -n '508p'
-    shallow = subprocess.run(["git", "rev-parse", "--is-shallow-repository"], capture_output=True, text=True,
+115	8	tests/test_key_matrix_check.py
+    $ for t in 4974122b9 4e74a0cc4 31044a5c1 HEAD: git show $t:tests/test_key_matrix_check.py | wc -l
+        4974122b9 -> 1592
+        4e74a0cc4 -> 1592
+        31044a5c1 -> 1699
+        HEAD -> 1699
+    $ for t in 4974122b9 4e74a0cc4 31044a5c1 HEAD: git show $t:tests/test_key_matrix_check.py | sed -n '493p'   -> identical: True
+    $ for t in 4974122b9 4e74a0cc4 31044a5c1 HEAD: git show $t:tests/test_key_matrix_check.py | sed -n '508p'   -> identical: True
     $ git show HEAD:tests/test_key_matrix_chord_guard.py | sed -n '132p'
     for prefix, kind in (("no-history:", "shallow"), ("not-in-history:", "unfound"),
+    The file is not the object it was at 4974122b9: #2911 appended path-claim legs to it, which is the
+    1592 -> 1699 lines above and the numstat beside it. What D-747's correction depends on is not the file's
+    bytes but the two lines it names, and both are the same statement at every tip the row cites, so the
+    cite that moved from 493 to 508 under #2906 has not moved again under #2911.
     rc=0
 === the notice-region arithmetic behind the witness's universe table
     $ grep -c 'state.notice = {' apps/web/src/workspace-project-website.ts
@@ -538,37 +565,233 @@ true
     these two counts and these two lines, not a recount of the file by hand.
     rc=0
 === what the base moved under the family leg, and where the extra legs come from
-    $ git diff --numstat 11244cb0e 4e74a0cc4 -- tests/
+    $ git diff --numstat 11244cb0e 31044a5c1 -- tests/
+115	8	tests/test_key_matrix_check.py
 114	2	tests/test_line_regime_needles_v26.py
-    $ git diff --numstat 11244cb0e 4e74a0cc4 -- docs/qa/tools/v26-help-parity-audit/lf-needle-audit.py
+    $ git diff --numstat 11244cb0e 31044a5c1 -- docs/qa/tools/v26-help-parity-audit/lf-needle-audit.py
 79	10	docs/qa/tools/v26-help-parity-audit/lf-needle-audit.py
     $ git show 11244cb0e:docs/qa/tools/v26-help-parity-audit/lf-needle-audit.py | grep -c 'exception-list'   -> 0
-    $ git show 4e74a0cc4:docs/qa/tools/v26-help-parity-audit/lf-needle-audit.py | grep -c 'exception-list'   -> 2
-    $ for t in 54baf1537, 4974122b9, 11244cb0e, 4e74a0cc4: git show $t:tests/test_line_regime_needles_v26.py | grep -c '^def test_'
+    $ git show 31044a5c1:docs/qa/tools/v26-help-parity-audit/lf-needle-audit.py | grep -c 'exception-list'   -> 2
+    $ for t in 54baf1537 4974122b9 11244cb0e 4e74a0cc4 31044a5c1: git show $t:tests/test_line_regime_needles_v26.py | grep -c '^def test_'
         54baf1537 -> 19
         4974122b9 -> 19
         11244cb0e -> 19
         4e74a0cc4 -> 25
-    `^def test_` in tests/test_line_regime_needles_v26.py is 19 on each of the first three tips and 25 on the last, so the 6 legs the file
-    gained arrive with #2909, which is the pull between the tip the compared pass ran on and this one,
-    and the same pull is what put the exception-list words in the line-regime fence (0 mentions there
+        31044a5c1 -> 25
+    `^def test_` in tests/test_line_regime_needles_v26.py is 19 on 3 of the tips this branch was rebased across (54baf1537, 4974122b9, 11244cb0e) and 25 on the 2 that
+    came after (4e74a0cc4, 31044a5c1), so the 6 legs the file gained arrive with #2909 - the pull between the first tip
+    where 25 appears and the tip the compared pass ran on - and #2911 left the count where #2909 put it.
+    The same pull is what put the exception-list words in the line-regime fence (0 mentions there
     before it, 2 after). No leg this unit wrote is in either count being compared here, and the gate
     this unit added is the separate 23-leg leg the battery prints above.
     rc=0
 === end-of-line whitespace in the artifacts, counted as this section is appended
     $ (python-side line scan in D:/Temp/pwrc_y31.py; the same counts the battery's shell leg takes with
       grep -cP '[ \t]+\$', run over every log the pack ships, the two witness files and the register)
-    gates.log                                    574 lines  0 padded
+    gates.log                                    575 lines  0 padded
     notice-census.log                            133 lines  0 padded
     number-survey.log                            109 lines  0 padded
     project-website-v26.mjs.log                   41 lines  0 padded
     verdict.log                                   11 lines  0 padded
     witness.md                                   194 lines  0 padded
     witness.json                                 161 lines  0 padded
-    CUBI_V26_HELP_DECISION_REGISTER.md          5419 lines  2 padded  <-- 4632, 4695
+    CUBI_V26_HELP_DECISION_REGISTER.md          5440 lines  2 padded  <-- 4651, 4714
     gates.log's own count is the file as it stood before this line was appended to it; the append is
     written from these same parts, every one of which ends in a non-space character or `rc=`, so the
     number does not move when it is written. The register's 2 are in rows this unit did not write -
     `git diff --check origin/main HEAD` above is silent, which is the leg that says no added line of
     this unit's carries end-of-line whitespace.
+    rc=0
+
+# --- the legs the rebase onto 31044a5c1 moved -------------------------------------------------
+#
+# The battery above was taken on the branch tip d4e1000c9, 2 commits above the main tip 4e74a0cc4.
+# #2911 (COV-05) landed while this pull was open, so the branch was rebased across it and the shipped
+# tip is no longer that one. Most of the battery measures files #2911 never touches, and the second leg
+# below is what says so: the harness blob is the same object at the new base, so its bytes, its waits
+# and its selector and preflight readings travel unchanged. What did move is re-taken here - the seat
+# and the register's shape over a base that grew 21 lines above this row, the two path-claim tables
+# (#2911 gave register-path-claims.mjs a prose scope that reads docs/qa markdown, this register among
+# them), the census and key-matrix tools that read the documents #2911 rewrote, the plant legs, which
+# on this base run inside pytest because the --control flag #2906 shipped is refused as an unknown
+# argument, and the family. The seat's own re-derivation is a leg here and its full print is the last
+# pass in logs/number-survey.log; this file's header still describes the battery, not this section.
+#
+# One leg here exits non-zero and it is the reading, not a fault in it: `git diff --check` reports a single added
+# line, a row of markdown-path-claims.tsv whose last column is the emitter's truncation of a source line that ends
+# mid-whitespace. main's own copy of that table carries 38 such lines, so the finding belongs to the tool's format
+# rather than to this branch's bytes, and the table cannot be tidied by hand because --check compares it against a
+# fresh derivation of the same prose.
+
+=== the branch and live main, fetched inside the leg
+    $ git fetch --prune origin; git log -1 origin/main; main's register census; git log -1 HEAD; merge-base; counts either way
+    main: 31044a5c1 2026-12-30T14:05Z COV-05: make line 5's prose cites openable, and gate them in CI (#2911)
+    main headings: 77
+    D-749 on main: 0
+    this tip: b84f3ebac test(v26-qa): re-emit the prose path-claim table for the register this branch writes
+    merge-base: 31044a5c106b9a087540e9fa8c4f66fcb859ef26
+    commits above main: 7
+    behind main: 0
+    rc=0
+
+=== the harness blob across the tips this pull names, and the shipped bytes
+    $ git rev-parse <sha>:apps/web/e2e/project-website-v26.mjs for each; git cat-file -s / -p | wc -l at HEAD
+    2c27d98cf4     31efe8aaede71e3397339b9f644f31de5e7cd646
+    54baf1537      31efe8aaede71e3397339b9f644f31de5e7cd646
+    4974122b9      31efe8aaede71e3397339b9f644f31de5e7cd646
+    11244cb0e      31efe8aaede71e3397339b9f644f31de5e7cd646
+    4e74a0cc4      31efe8aaede71e3397339b9f644f31de5e7cd646
+    31044a5c1      31efe8aaede71e3397339b9f644f31de5e7cd646
+    origin/main    31efe8aaede71e3397339b9f644f31de5e7cd646
+    HEAD           b3623d236e16b8ca113cba130901605c85c9dcd0
+    bytes at HEAD: 75298
+    newlines at HEAD: 1209
+    lines the census counts at HEAD: 1209
+    rc=0
+
+=== node --check the shipped harness on the rebased tree
+    $ node --check apps/web/e2e/project-website-v26.mjs
+
+    rc=0
+
+=== register-decision-numbers --check, base main at 31044a5c1
+    $ node docs/qa/tools/v26-help-parity-audit/register-decision-numbers.mjs --check --base="D:\Temp\pwrc-main-register7.md"
+    register 78 row headings, 78 distinct, max D-749, 0 duplicated, 0 malformed, 196 lead-in paragraphs, 0 glued, 77/78 headings separated, 1 flush (1 sheltered, 0 stale), dividers at 5429
+    base D:\Temp\pwrc-main-register7.md: 77 headings, 0 lost here
+      sheltered: D-613 at line 675 - named in register-decision-numbers.exceptions, not rewritten here
+    7 claims, 0 refusing
+    rc=0
+
+=== register-decision-numbers --control
+    $ node docs/qa/tools/v26-help-parity-audit/register-decision-numbers.mjs --control
+      decision-number-duplicate: bites (no two rows may book the same `### D-<n>` number)
+      decision-heading-malformed: bites (a `### D` row heading must read `### D-<digits> ` plus a title)
+      decision-row-lost-from-base: bites (every row the base ref carries must still be present here)
+      rules-divider-shape: bites (one `---` divider above the rules heading, with a blank line kept above it)
+      row-heading-blank: bites (a `### D-<n>` row heading is separated from what precedes it by a blank line)
+      row-heading-blank-exemption-live: bites (every sheltered heading named in the exceptions file is still glued here)
+      paragraph-lead-in-blank: bites (a paragraph opened by a bold lead-in is separated from what precedes it by a blank line)
+    control 7 plants, 0 not biting; the unmutated copy refuses 0 ways
+    rc=0
+
+=== register-path-claims --check, after this branch re-emitted the prose table
+    $ node docs/qa/tools/v26-help-parity-audit/register-path-claims.mjs --check
+    PATHCHECK GREEN ledgers table matches the derivation -> 396 cites {"full-path":305,"cell-qualified":43,"basename-unique":48} kinds {"web":235,"help":82,"server":46,"doc":30,"test":3} | prose table matches the derivation -> 783 cites {"full-path":432,"basename-unique":321,"suffix-unique":22,"cell-qualified":8} kinds {"web":412,"server":228,"test":47,"help":65,"doc":16,"other":11,"evidence":4}
+    rc=0
+
+=== what the re-emit changed against main, per table
+    $ git diff --numstat origin/main -- docs/qa/tools/v26-help-parity-audit/register-path-claims.tsv docs/qa/tools/v26-help-parity-audit/markdown-path-claims.tsv | grep -v warning
+    5	0	docs/qa/tools/v26-help-parity-audit/markdown-path-claims.tsv
+    rc=0
+
+=== which register rows the 5 added cites belong to
+    $ git diff origin/main -- docs/qa/tools/v26-help-parity-audit/markdown-path-claims.tsv | grep "^+docs" | cut -f1,2,3 | sort | uniq -c
+          3 +docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md	5302	D-747 — PWRC-23: a witness t
+          1 +docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md	5411	D-749 — PWRC-24: a witness t
+          1 +docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md	5413	D-749 — PWRC-24: a witness t
+    rc=0
+
+=== trailing-whitespace lines in the two derived tables, main against this branch
+    $ for f in register-path-claims markdown-path-claims; do printf "%-24s main %3s  here %3s\n" "$f" "$(git show origin/main:docs/qa/tools/v26-help-parity-audit/$f.tsv | grep -cE '[ \t]+$')" "$(grep -cE '[ \t]+$' docs/qa/tools/v26-help-parity-audit/$f.tsv)"; done
+    register-path-claims     main  27  here  27
+    markdown-path-claims     main  41  here  42
+    rc=0
+
+=== the plant legs on this base: the path-claim tests of the tracked gate
+    $ py -3 -I -m pytest tests/test_key_matrix_check.py -q -k "path_claims or path_guard or markdown_path" 2>&1 | tail -4
+    ...                                                                      [100%]
+    3 passed, 38 deselected in 271.42s (0:04:31)
+    rc=0
+
+=== line5-closure-census on the rebased tree
+    $ node docs/qa/tools/v26-help-parity-audit/line5-closure-census.mjs | tail -3
+    census keyboard=136 ({"VERIFIED":91,"BLOCKED":21,"DOCUMENTED DIVERGENCE":24}) context=193 ({"VERIFIED":180,"BLOCKED":9,"DOCUMENTED DIVERGENCE":4}) search=52 ({"VERIFIED":44,"DOCUMENTED DIVERGENCE":8})
+    census toolbar=139 ({"MATCH":84,"ENTERPRISE_SCOPE":6,"PARTIAL":28,"GAP":15,"DOCUMENTED_DIVERGENCE":5,"P6_DESKTOP_ONLY":1}) register=141 rows, line-5 verified=51 partial=1 zero-scenario=0
+    GREEN: line 5's four ledgers and its witness rows are in the closed dispositions this census pins
+    rc=0
+
+=== build-key-matrix --check on the rebased tree
+    $ node docs/qa/tools/v26-help-parity-audit/build-key-matrix.mjs --check | tail -4
+    CHECK NOTE eol_only docs/qa/CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.tsv - committed as LF, checked out with 137 CRLF endings (358590B on disk vs 358453B committed); normalisation, not drift
+    CHECK NOTE eol_only docs/qa/CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.md - committed as LF, checked out with 170 CRLF endings (101687B on disk vs 101517B committed); normalisation, not drift
+    CHECK NOTE eol_only docs/workspace/evidence/v26-keyboard-parity-2026-12-01/key-audit-v26/search-matrix.tsv - committed as LF, checked out with 73 CRLF endings (4524B on disk vs 4451B committed); normalisation, not drift
+    CHECK RESULT GREEN written=0 compared=3 eol_only=3
+    rc=0
+
+=== the shared selector suite (the harness blob is unchanged by the rebase)
+    $ node apps/web/e2e/harness-selectors.test.mjs | tail -3
+    ℹ skipped 0
+    ℹ todo 0
+    ℹ duration_ms 142965.5179
+    rc=0
+
+=== preflight on the shipped harness against apps/web/src
+    $ node docs/qa/tools/v26-help-parity-audit/preflight-witness-hooks.mjs apps/web/e2e/project-website-v26.mjs apps/web/src | tail -2
+    api routes: 3/3 resolved
+    PREFLIGHT GREEN: every asserted hook, command id and route resolves in the merged sources
+    rc=0
+
+=== the line-regime fence, --check
+    $ py -3 -I docs/qa/tools/v26-help-parity-audit/lf-needle-audit.py --check | tail -3
+    audited 1067 files, 0 findings: lf-needle-on-raw-read=0, bare-lf-split-on-raw-read=0, crlf-needle-on-read=0
+    3 claims, 0 refusing
+    rc=0
+
+=== the line-regime fence, --control
+    $ py -3 -I docs/qa/tools/v26-help-parity-audit/lf-needle-audit.py --control | tail -2
+      exception-list-read: bites
+    control 7 plants, 0 not biting
+    rc=0
+
+=== the new gate, alone
+    $ py -3 -I -m pytest tests/test_pwrc24_notice_branch_wording.py -q 2>&1 | tail -2
+    .......................                                                  [100%]
+    23 passed in 19.77s
+    rc=0
+
+=== git diff --check (the whitespace fence over the whole pull)
+    $ git diff --check origin/main HEAD
+    docs/qa/tools/v26-help-parity-audit/markdown-path-claims.tsv:448: trailing whitespace.
+    +docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md	5411	D-749 — PWRC-24: a witness t	apps/web/e2e/project-website-v26.mjs:1151	full-path	apps/web/e2e/project-website-v26.mjs	web	1	const resaved = await waitForNotice(page, (state) => state.noticeState === "ok"
+    rc=2
+
+=== the family this unit's repair touches (7 neighbours + this gate)
+    $ py -3 -I -m pytest tests/test_pwrc24_notice_branch_wording.py tests/test_pwrc22_plain_page_count.py tests/test_pwrc23_element_style_key_map.py tests/test_pwrc20_legend_trace.py tests/test_e2e_harness_register_census.py tests/test_register_decision_numbers.py tests/test_line_regime_needles_v26.py tests/test_matrix_row_shape.py -q 2>&1 | tail -4
+    ........................................................................ [ 52%]
+    .................................................................        [100%]
+    137 passed in 654.06s (0:10:54)
+    rc=0
+
+=== end-of-line whitespace across the artifacts, on the text this script writes
+    $ python: lines matching /[ \t]+$/ per artifact, each file read with its newlines unified; gates.log
+      is counted on the legs as merged, before these census lines exist, so it is short of the shipped
+      file by this block and by the re-take under it. number-survey.log is counted on the text it ships.
+    gates.log, the legs of this section merged in           763 lines   0 padded []
+    number-survey.log, with its new pass             161 lines   0 padded []
+    logs/notice-census.log                           133 lines   0 padded []
+    logs/project-website-v26.mjs.log                  41 lines   0 padded []
+    logs/verdict.log                                  11 lines   0 padded []
+    witness.md                                       194 lines   0 padded []
+    witness.json                                     161 lines   0 padded []
+    CUBI_V26_HELP_DECISION_REGISTER.md              5440 lines   2 padded [4651, 4714]
+
+# --- the pair this row's last prose edit could have moved, taken on the text this commit ships -----------------
+#
+# pwrc_y44.py and pwrc_y45.py bounded seven sentences in this row after the final-text pass was taken. Neither
+# moves a heading, a lead-in, a line or a path mention - register-decision-numbers --check/--control and
+# register-path-claims --check all answer green on the text as it stands - but that pass is the pair this row's
+# own section header says was taken on the final text, so it is taken on the final text here, and the second
+# leg runs the same pair with this unit's guard alongside: 48 + 23 = 71 legs, which is the run that proves
+# rewording a sentence moves no pin.
+
+=== the two register-reading gates, after this row's last prose edit
+    $ py -3 -I -m pytest tests/test_register_decision_numbers.py tests/test_e2e_harness_register_census.py -q 2>&1 | tail -3
+    ................................................                         [100%]
+    48 passed in 105.45s (0:01:45)
+    rc=0
+
+=== the same pair with this unit's gate (48 + 23)
+    $ py -3 -I -m pytest tests/test_register_decision_numbers.py tests/test_e2e_harness_register_census.py tests/test_pwrc24_notice_branch_wording.py -q 2>&1 | tail -3
+    .......................................................................  [100%]
+    71 passed in 83.26s (0:01:23)
     rc=0

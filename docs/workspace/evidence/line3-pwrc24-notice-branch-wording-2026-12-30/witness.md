@@ -157,8 +157,8 @@ identical once CRLF is folded, and the pack copy's clean-filtered blob `64bd3805
 blob the artifact's bytes hash to, so the tree stores the run's log unchanged even though the working file is re-ended.
 Both comparisons, including the
 parsed-JSON equality and the scenario ids, are the section of `logs/gates.log` headed "what the pack's copies of the run's
-own files are, byte for byte", which sits between the superseded battery pass it quotes and the two
-`register-path-claims` legs that the rebased main brought in.
+own files are, byte for byte", which sits between the superseded battery pass it quotes and the `register-path-claims`
+legs the rebased main brought in; the re-take of the register-reading gates closes the log under that section.
 
 - `01-publisher-dialog.png` · 284596 B · sha256:321d1f7be13f
 - `02-site-published.png` · 276608 B · sha256:8ca6510e517c

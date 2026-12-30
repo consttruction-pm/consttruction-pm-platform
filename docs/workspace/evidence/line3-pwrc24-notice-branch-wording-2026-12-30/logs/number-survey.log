@@ -106,3 +106,55 @@
       D-752  free      on main: False  claimed outside main: no
       D-753  free      on main: False  claimed outside main: no
     the seat must move to D-749, and every register leg re-measured there.
+
+# --- the pass re-taken on live main after the rebase across 31044a5c1 ---------------------------
+#
+# 2026-12-30T14:08:46Z, from /d/Temp/pwrc_num3.py with the offered heading 749. Two things in the instrument itself had to be
+# fixed before this pass could be read at all: it named the previous unit's branch as "this unit's own
+# branch", so it counted this pull's own booking of D-749 as a competing claim and refused its own verdict,
+# and the same stale name stood in the open-pull sweep. Both now read the branch off HEAD. The exclusion is
+# still printed rather than silent, and the heading it excludes is this row's.
+
+=== X6a live fetch first, so "main" means the remote main and not a remembered one
+    git fetch --prune origin -> rc=0 | no output
+    origin/main 31044a5c10 | this head c66e279911 | this branch 5 commit(s) above main
+    main tip: 31044a5c1 2026-12-30T14:05Z COV-05: make line 5's prose cites openable, and gate them in CI (#2911)
+
+=== X6b main's register, read from the live remote ref
+    headings on origin/main: 77 | distinct: 77 | max: D-748
+    duplicated on main itself: none
+    the top of the range: D-735, D-736, D-737, D-738, D-739, D-740, D-741, D-742, D-743, D-744, D-745, D-747, D-748
+    is D-749 among main's headings: False
+
+=== X6c this branch's register, and what it adds over main
+    (this leg reads the working file. HEAD is c66e27991 and `git diff --quiet HEAD -- docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md` returned rc=1, so HEAD holds the same bytes as the file this leg counts: the seat is written but not yet committed.)
+    headings on this seat: 78 | distinct: 78 | added over main: D-749
+    exactly one new heading, and it is the offered one: True
+
+=== X6d branches that moved recently, read for the same range
+    origin refs this clone can see: 2102 | moved within 21 days: 276 | older, not read: 1825
+    headings at or above D-740 that a recent branch holds and main does not: 1
+      D-746   x1  origin/enterprise/adm-004q-code-edit-and-colour
+    this unit's own branch books 1 heading(s) main lacks; excluded as not a competing claim: origin/line3/pwrc24-notice-branch-wording-2026-12-30
+
+=== X6e open pull heads GitHub lists right now (a branch without a PR is in X6d; a PR head is here too)
+    gh pr list attempt 1 rc=1: Post "https://api.github.com/graphql": net/http: TLS handshake timeout
+    gh pr list succeeded on attempt 2 (earlier ones hit the transient TLS handshake timeout this host throws; a failed sweep is not a clean sweep).
+    open PRs against main: 137
+    heads read: 6 (0 of them pulled from refs/pull/<n>/head into FETCH_HEAD, no ref written)
+    open PRs older than 7 days whose head this clone still cannot read: 130
+      D-746   x1  #2882 enterprise/adm-004q-code-edit-and-colour
+    this unit's own open pull, excluded because it is the pull being landed: #2912 line3/pwrc24-notice-branch-wording-2026-12-30
+
+=== X6f the verdict the rule asks for
+    offered heading D-749 | on live main: False | claimed by a branch or open PR not in main: no
+    first free number from 749 upward, counting main and every claim read above: D-749
+    the offered number is the first free one, and it is not claimed: True
+    KEEP THE NUMBER, land as seated: True
+    (the refusal is not the end of the rule: it asks for the first free number, so this run keeps going)
+      D-749  OFFERED   on main: False  claimed outside main: no
+      D-750  free      on main: False  claimed outside main: no
+      D-751  free      on main: False  claimed outside main: no
+      D-752  free      on main: False  claimed outside main: no
+      D-753  free      on main: False  claimed outside main: no
+    therefore: no move. The seated heading is the first free number, so the row, its register legs and this log all stay on D-749.
