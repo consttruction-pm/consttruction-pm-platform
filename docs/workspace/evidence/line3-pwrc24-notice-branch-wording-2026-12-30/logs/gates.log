@@ -384,11 +384,13 @@ FAILED tests/test_register_decision_numbers.py::test_an_eaten_divider_seam_refus
 #
 # The battery script predates #2906, which landed `docs/qa/tools/v26-help-parity-audit/register-path-claims.mjs`,
 # so its legs are not inside the print above. Both were run after the battery on the same tree, each under the
-# command printed with it. Note what the tool measures: it scores the five source ledgers line5-closure-census
-# counts, and the one it tags `register` is `docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv` - the decision
-# register is not among its inputs - so a green pair here is the rebased tree being clean, not this row's own
-# cites being checked. It is carried because the base moved between the two batteries and a reader of the earlier
-# pass has no other way to see the instrument that arrived with the move.
+# command printed with it. Note what the tool measured there: it scored the five source ledgers line5-closure-
+# census counts, and the one it tagged `register` is `docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv` - the
+# decision register was not among its inputs at that base - so a green pair there is the rebased tree being
+# clean, not this row's own cites being checked. #2911 landed on 31044a5c1 a second scope that derives cites out
+# of every tracked markdown file under docs/qa, this register among them, so on the tree this pull ships that
+# sentence no longer holds: the pair re-taken there reads this row's cites, refuses a stale table, and the
+# re-emit it asks for is the five rows this file's two paragraphs add. That pair is in the last section.
 
 # Carried verbatim except that the append dropped end-of-line padding from 1 line(s) of it (lines 8 of
 # the original print). The tool right-pads those rows so their columns start level; a pack whose own logs
