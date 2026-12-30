@@ -5,7 +5,7 @@ keyboard	ENG-KEY-K004	5	13	pages.txt:2758-2765	cell-qualified	docs/reference/hel
 keyboard	ENG-KEY-K004	5	13	pages.txt:33748-33753	cell-qualified	docs/reference/help/engineering-v26/pages.txt	help	6	The Page Setup dialog box contains the following tabs:
 keyboard	ENG-KEY-K005	6	13	pages.txt:2044	cell-qualified	docs/reference/help/engineering-v26/pages.txt	help	6	Alt-F, S                                                       Print Setup
 keyboard	ENG-KEY-K005	6	13	pages.txt:2766-2770	cell-qualified	docs/reference/help/engineering-v26/pages.txt	help	6	Print Setup                          Opens the Print Setup           All        
-keyboard	ENG-KEY-K005	6	13	workspace-desktop-shell.ts:1392-1400	basename-unique	apps/web/src/workspace-desktop-shell.ts	web	1	}),
+keyboard	ENG-KEY-K005	6	13	workspace-desktop-shell.ts:1394-1402	basename-unique	apps/web/src/workspace-desktop-shell.ts	web	1	// Edit commands need a server-issued write role first, then a row to act on.
 keyboard	ENG-KEY-K005	6	13	workspace-dialogs.ts:4086	basename-unique	apps/web/src/workspace-dialogs.ts	web	1	? t(
 keyboard	ENG-KEY-K005	6	13	workspace-toolbar-registry.ts:407-409	basename-unique	apps/web/src/workspace-toolbar-registry.ts	web	1	// runs the same command the Admin menu row uses instead of claiming no surface.
 keyboard	ENG-KEY-K013	14	13	pages.txt:2062	cell-qualified	docs/reference/help/engineering-v26/pages.txt	help	6	Alt-F, L                                               Select Project Portfolio
@@ -25,14 +25,14 @@ keyboard	ENG-KEY-K023	24	13	src/construction_pm/http/wsgi.py:163-171	full-path	s
 keyboard	ENG-KEY-K037	38	13	apps/web/e2e/edit-replace-v26.mjs:459-601	full-path	apps/web/e2e/edit-replace-v26.mjs	web	1	await scenario("01", "Edit > Replace reaches the menu and the Find toolbar", asy
 keyboard	ENG-KEY-K037	38	13	apps/web/src/global-change-api.ts:598	full-path	apps/web/src/global-change-api.ts	web	1	});
 keyboard	ENG-KEY-K037	38	13	apps/web/src/global-change-contract.ts:307-318	full-path	apps/web/src/global-change-contract.ts	web	1	
-keyboard	ENG-KEY-K037	38	13	apps/web/src/workspace-desktop-shell.ts:1514	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	label: { en: "Redo layout change", fa: "اعمال دوبارهٔ تغییر چیدمان" },
-keyboard	ENG-KEY-K037	38	6	apps/web/src/workspace-desktop-shell.ts:2360-2361	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "toolbar.documents-window", label: { en: "Work Products & Docs", fa: "محصو
+keyboard	ENG-KEY-K037	38	13	apps/web/src/workspace-desktop-shell.ts:1516	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	shortcut: "Ctrl+Y",
+keyboard	ENG-KEY-K037	38	6	apps/web/src/workspace-desktop-shell.ts:2362-2363	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "toolbar.thresholds-window", label: { en: "Thresholds", fa: "آستانه‌ها" },
 keyboard	ENG-KEY-K037	38	13	apps/web/src/workspace-global-changes.ts:335-336	full-path	apps/web/src/workspace-global-changes.ts	web	1	// A pair row is not a scalar, so the test below cannot see it. It is refused wi
 keyboard	ENG-KEY-K037	38	13	pages.txt:3030-3032	cell-qualified	docs/reference/help/engineering-v26/pages.txt	help	6	Replace                             Replaces text found in         All          
 keyboard	ENG-KEY-K037	38	13	src/construction_pm/global_change_api.py:254-257	full-path	src/construction_pm/global_change_api.py	server	1	if operator == "replace_text":
 keyboard	ENG-KEY-K037	38	13	src/construction_pm/global_change_api.py:532-534	full-path	src/construction_pm/global_change_api.py	server	1	if "value" not in item:
 keyboard	ENG-KEY-K038	39	13	pages.txt:2092	cell-qualified	docs/reference/help/engineering-v26/pages.txt	help	6	Alt-E, S                                               Spell Check
-keyboard	ENG-KEY-K046	47	13	apps/web/src/workspace-desktop-shell.ts:1124	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	"view.timescale": "m", // Help: Timescale
+keyboard	ENG-KEY-K046	47	13	apps/web/src/workspace-desktop-shell.ts:1126	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	// pages.txt:2104). The letter was held by the CUBI-only Collapse To… row below,
 keyboard	ENG-KEY-K046	47	6	apps/web/src/workspace-model.ts:770	full-path	apps/web/src/workspace-model.ts	web	1	export function spotlightWindow(
 keyboard	ENG-KEY-K046	47	13	apps/web/src/workspace-model.ts:770	full-path	apps/web/src/workspace-model.ts	web	1	export function spotlightWindow(
 keyboard	ENG-KEY-K046	47	6	apps/web/src/workspace-toolbar-registry.ts:593	full-path	apps/web/src/workspace-toolbar-registry.ts	web	1	// highlights the activities that fall between the last data date and the new da
@@ -219,7 +219,7 @@ keyboard	ENG-KEY-K134	135	6	apps/web/src/workspace-desktop-shell.ts:2638	full-pa
 keyboard	ENG-KEY-K134	135	13	pages.txt:2263	cell-qualified	docs/reference/help/engineering-v26/pages.txt	help	6	<Shift> + <F12>                                             Disable Auto-Reorgan
 keyboard	ENG-KEY-K135	136	6	apps/web/src/workspace-desktop-shell.ts:2645	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "shortcut.documentation", label: { en: "Local Help (documentation)", fa: "
 keyboard	ENG-KEY-K136	137	13	apps/web/src/workspace-desktop-shell.test.ts:1959-1969	full-path	apps/web/src/workspace-desktop-shell.test.ts	web	1	const online = item("help", "help.online");
-keyboard	ENG-KEY-K136	137	13	apps/web/src/workspace-desktop-shell.ts:2256-2263	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	// (Alt+H, O, Ctrl+Alt+F1). CUBI ships one documentation surface, served by
+keyboard	ENG-KEY-K136	137	13	apps/web/src/workspace-desktop-shell.ts:2258-2265	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	// obeys the Admin Preferences pair ADM-004b wired (Help ch.12 printed p.8 of
 keyboard	ENG-KEY-K136	137	6	apps/web/src/workspace-desktop-shell.ts:2648	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "shortcut.online-help", label: { en: "Online Help", fa: "راهنمای آنلاین" }
 register	admin-privilege-v26	139	10	administration_api.py:96	basename-unique	src/construction_pm/administration_api.py	server	1	DICTIONARY_WRITE_PRIVILEGE = "global.add_edit_delete_categories"
 register	admin-privilege-v26	139	10	main.ts:1218	basename-unique	apps/web/src/main.ts	web	1	scope: layout.scope === "user" ? "user" : "project",
