@@ -62,14 +62,15 @@ function checkWith(patch: Partial<ScheduleCheck> = {}): ScheduleCheck {
       { ruleId: "ACTIVITY_CONSTRAINT", severity: "INFO", count: 25 },
     ],
     findings: [],
+    notRun: [],
     ...patch,
   };
 }
 
-test("Help's sheet declares the three tabs and the six evaluable parameters", () => {
+test("Help's sheet declares the three tabs and the thirteen evaluable parameters", () => {
   assert.deepEqual(SCHEDULE_CHECK_TABS.map((tab) => tab.id), ["relationships", "dates", "constraints"]);
-  assert.equal(scheduleCheckParametersForTab("relationships").length, 3);
-  assert.equal(scheduleCheckParametersForTab("dates").length, 1);
+  assert.equal(scheduleCheckParametersForTab("relationships").length, 9);
+  assert.equal(scheduleCheckParametersForTab("dates").length, 2);
   assert.equal(scheduleCheckParametersForTab("constraints").length, 2);
   for (const parameter of SCHEDULE_CHECK_PARAMETERS) {
     assert.ok(SCHEDULE_CHECK_TABS.some((tab) => tab.id === parameter.tab), `${parameter.ruleId} sits on a Help tab`);
@@ -144,7 +145,7 @@ test("a check compares the server's counts with the user's targets", () => {
   assert.equal(rows.get("NEGATIVE_FLOAT")!.status, "pass");
   assert.equal(rows.get("MANDATORY_CONSTRAINT")!.status, "fail", "6% exceeds the 5% default");
   assert.equal(rows.get("ACTIVITY_CONSTRAINT")!.status, "pass", "25% equals the target");
-  assert.deepEqual(report.totals, { pass: 3, fail: 3, skipped: 0, findings: 4 });
+  assert.deepEqual(report.totals, { pass: 3, fail: 3, skipped: 7, findings: 4 });
   assert.deepEqual(report.population, { activities: 100, relationships: 200 });
   assert.equal(report.snapshotId, "S-1");
 });
@@ -172,9 +173,44 @@ test("the report text is a CSV with Help's parameters and the targets that were 
   const csv = renderScheduleCheckCsv(report);
   const lines = csv.split("\r\n");
   assert.equal(lines.length, 1 + report.rows.length);
-  assert.match(lines[0], /^Parameter,Tab,Severity,Population,Population size,Findings,Percent,Target percent,Result$/);
-  assert.match(csv, /Logic - Activities missing predecessors,relationships,WARNING,activities,100,5,5,10,pass/);
+  assert.match(
+    lines[0],
+    /^Parameter,Tab,Severity,Population,Population size,Findings,Percent,Target percent,Result,Not analysed reason$/,
+  );
+  assert.equal(lines[1], "Logic - Activities missing predecessors,relationships,WARNING,activities,100,5,5,10,pass,");
   assert.equal(formatScheduleCheckPercent(null, "en"), "—");
   assert.equal(scheduleCheckReportFileName("P 1/x", "2026-12-07T08:09:10.000Z"), "check-schedule-P_1_x-20261207-080910.csv");
   assert.match(scheduleCheckDefaultFileName("P1"), /^check-schedule-P1-\d{8}-\d{6}\.csv$/);
+});
+
+/**
+ * The engine's census, not the browser's guess: a declared analysis that could not run
+ * leaves the block's `rules` and arrives in `not_run` with a reason, so the sheet marks
+ * the row unchecked and says who caused it. Without this, an unrun analysis would print a
+ * zero that reads as a clean result.
+ */
+test("an analysis the engine could not run is marked with the engine's reason", () => {
+  const census = checkWith({
+    rules: checkWith().rules.filter((rule) => rule.ruleId !== "INVALID_PROGRESS_DATE"),
+    notRun: [{ ruleId: "INVALID_PROGRESS_DATE", reason: "no data date is set, so Help's progress-date cases have no reference date" }],
+  });
+  const report = evaluateScheduleCheck(census, defaultScheduleCheckSettings());
+  const row = report.rows.find((item) => item.ruleId === "INVALID_PROGRESS_DATE")!;
+
+  assert.equal(row.status, "skipped");
+  assert.equal(row.count, 0);
+  assert.equal(row.percent, null);
+  assert.match(row.notRunReason ?? "", /no data date is set/);
+  // A row that ran carries no reason, and an unchecked row's skip is the operator's own.
+  assert.equal(report.rows.find((item) => item.ruleId === "OPEN_START")!.notRunReason, null);
+  const unchecked = evaluateScheduleCheck(census, {
+    ...defaultScheduleCheckSettings(),
+    enabled: { ...defaultScheduleCheckSettings().enabled, INVALID_PROGRESS_DATE: false },
+  });
+  assert.equal(unchecked.rows.find((item) => item.ruleId === "INVALID_PROGRESS_DATE")!.notRunReason, null);
+  const rowLine = renderScheduleCheckCsv(report)
+    .split("\r\n")
+    .find((line) => line.startsWith("Invalid Progress Dates"));
+  assert.ok(rowLine, "the unrun analysis is still a row in the saved report");
+  assert.match(rowLine!, /,dates,INFO,activities,100,0,,0,skipped,"no data date is set, so Help's progress-date cases have no reference date"$/);
 });
