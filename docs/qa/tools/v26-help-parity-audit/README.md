@@ -87,6 +87,13 @@ node key-head-claims.mjs --check               # the table matches, and no publi
 KEY_HEAD_CONTROL=1 node key-head-claims.mjs --check    # 12 planted cites in one register, written outside the checkout
 KEY_HEAD_MATRIX=$F node key-head-claims.mjs --check    # judge a candidate register (e.g. under KEY_MATRIX_OUT_DIR)
 
+# COV-04: whether a reader can open each file the five source ledgers name
+node register-path-claims.mjs --emit              # derive register-path-claims.tsv from the ledgers + git ls-files
+node register-path-claims.mjs --check             # the table matches, and no published cite is a dead path
+KEY_PATH_CONTROL=1 node register-path-claims.mjs --check  # 4 refusals + 4 controls planted outside the checkout
+KEY_PATH_LEDGERS=$DIR node register-path-claims.mjs --check  # judge a candidate ledger set (what the control pass uses)
+KEY_PATH_TRACKED=$F node register-path-claims.mjs --check    # judge against a path list other than this tree's
+
 # right-click sweep over the 18 surfaces, then its matrix
 STAGE_DIR=stage33 PHASES=ctxmenu REDO_CTX=all node probe-v2.mjs
 STAGE_DIR=stage33 node build-context-matrix.mjs   # writes CUBI_V26_CONTEXT_MENU_MATRIX_2026-12-01.{tsv,md}
@@ -207,11 +214,23 @@ leg with `--check`, a dirty-worktree guard behind it and the census plus its pla
 instruments, one of them the carry file only indirectly - and it did not run `--verify`, which is the only thing in the
 repository that reads the carried commits against history. KB-04b wrote the two missing steps (`--verify`, then the
 same run under `KEY_PROV_CONTROL=1`) and the `fetch-depth: 0` both of them need, and they are tracked at
-`line5-key-matrix-repro.pending-2026-12-28.patch` (3,525 bytes, sha256 `8270458f5859…`, `git apply --check` clean on
-the committed workflow) rather than applied, because GitHub refuses to accept a push whose commits touch
-`.github/workflows/` from this host's credential - an OAuth token scoped `gist, read:org, repo`, no `workflow` scope.
-That is the same limit that left KB-02's and KB-03's prepared steps sitting in session scratch instead of on the leg.
-Applying it is one owner action: `git apply docs/qa/tools/v26-help-parity-audit/line5-key-matrix-repro.pending-2026-12-28.patch`.
+`line5-key-matrix-repro.pending-2026-12-28.patch` (3,525 bytes as a blob, sha256 `8270458f5859…`) rather than applied,
+because GitHub refuses to accept a push whose commits touch `.github/workflows/` from this host's credential - an OAuth
+token scoped `gist, read:org, repo`, no `workflow` scope. That is the same limit that left KB-02's and KB-03's prepared
+steps sitting in session scratch instead of on the leg. COV-04 adds a second patch behind it,
+`line5-key-matrix-repro.pending-2026-12-29.patch` (4,004 bytes, sha256 `688ddc2de5…`), which names
+`register-path-claims.mjs`, `register-path-claims.tsv` and the context matrix in both path filters, and adds the
+`--check` step with its `KEY_PATH_CONTROL=1` plant step behind it - the fourth instrument, and the only citation guard
+on this line that needs no history. Verified rather than asserted: base blob `9c6800575` → 12-28 → 12-29 reproduces the
+intended file byte-for-byte (`42737d6d38…`, 10 steps, 14 push paths, parses as YAML), each `git apply --check` clean.
+
+Applying them is two owner actions, in that order, with one detail that is easy to lose: `core.autocrlf` is true on this
+host, so a checked-out `.patch` comes back with CRLF endings and `git apply` refuses it - measured on this branch,
+`error: patch failed: .github/workflows/line5-key-matrix-repro.yml:4` then `patch does not apply`, which is the same
+defect class this unit chases in the ledgers: an instruction that reads as actionable and is not. Take the patch from
+the object store, which holds the LF blob the hashes above were taken over:
+`git show HEAD:docs/qa/tools/v26-help-parity-audit/line5-key-matrix-repro.pending-2026-12-28.patch | git apply`, then
+the same line for `-2026-12-29`.
 Until then the leg runs: `node
 build-key-matrix.mjs --check`, which compares three artefacts, writes nothing, and here reports
 `CHECK RESULT GREEN written=0 compared=3 eol_only=0`; `line5-closure-census.mjs`
@@ -379,6 +398,75 @@ artifact.
   commits, `text` and `prior_hash` byte-identical on every line, 0 pairs added or removed, 36 attributions moved
   backwards to the commit that wrote them, and no cell naming `0fe667a9f` - which is what makes this the last landing
   of its class rather than the fifth, because there is no branch commit left for the squash to destroy.
+
+## COV-04: the file half of the sentence KB-07 settled
+
+* Same rule, one level down. KB-07 made a commit cite something a reader can open; the same cells also name *files*,
+  and no instrument had ever asked. Measured on main `0f35b08af` the five source ledgers print 396 cites, and 22 of
+  them were dead weight: 18 abbreviate `pages.txt` - a basename six Help corpora share - inside a cell that never says
+  which one, 3 name `shell.ts`, a file the repository has never carried, and 1 lands on a blank line.
+  `register-path-claims.mjs` grades each cite against `git ls-files` and publishes path, kind, candidate count and the
+  cited line itself in `register-path-claims.tsv`: 305 full-path, 48 basename-unique, 43 cell-qualified once repaired.
+* The repairs go to the layer that authors them, which is not always the register. Eleven of the keyboard cites are
+  template strings inside `build-key-matrix.mjs`, so correcting only the published `.tsv` turned `--check` red - the
+  register is a function of the tool plus the carry, not a file anybody edits. The tool was corrected, the register
+  regenerated, and five carried cells (`K023`, `K046`, `K104`, `K105`, `K134`) then needed
+  `key-matrix-drift-provenance.mjs --emit` to absorb the repaired prose. `toolbar-verdicts.tsv` is itself a source, so
+  its 6 cells were repaired there and `help-toolbar-parity.tsv` was re-emitted from it.
+* The corpus is chosen by reading the cited line, never by length. Ten of the 18 bare `pages.txt` cites were settleable
+  from nothing but the fact that one of the six corpora is long enough to hold them - and the guard refuses that state
+  on purpose, because a length inference is the tool guessing on the reader's behalf instead of the ledger saying what
+  it means. All 18 were adjudicated against the line they cite: engineering-v26 `:6012-6014` prints the *Show on Top*
+  row the Tools rail describes while user-guide-v26 `:6012` prints "Assigning Resource Curves"; `:11328-11331` prints
+  the dissolve lag rule, `:2077` prints "Alt-E, O Dissolve", `:2263` prints "<Shift> + <F12> Disable
+  Auto-Reorganization". Every one of the 18 is engineering-v26.
+* The class the guard exists for is the one that looked like evidence. `shell.ts` was never a file: ENG-KEY-K133 cited
+  `shell.ts:2004/2366/2066` while another column of the same row printed
+  `apps/web/src/workspace-desktop-shell.ts` in full, and the numbers had drifted too - the Project menu row, the
+  toolbar button and the `caps.hasActivities` gate sit at `2007`/`2369`/`2069`. A cite that resolves to the wrong line
+  is an anecdote wearing a citation. The fourth refusal the Tools rail carried was of the same kind:
+  `job_services_routes.py:175` was offered as the route while `:175` is the blank between `owns()` and `handle()`; the
+  path is decided in `_parse_scope`, whose docstring prints `/api/projects/<id>/p6/job-services[…]` at `:554`, so the
+  cite reads `:553`. A range is exempt from `LINE_BLANK` when any line inside it carries text, which is why
+  `global-change-contract.ts:307-318` stays published though it opens on a blank.
+* Qualification is per cell, not per row - the same lesson KB-07 learned about row-level blame, applied to prose. A
+  corpus named in the `evidence` column cannot vouch for a cite written in the `divergence` sentence. The accepted
+  token forms are the ones these registers already use: the tracked path in full, the `<dir>/<file>` pair, or the
+  parent directory as its own word ("engineering-v26 pages.txt:5885"), bounded by the same non-path class the cite
+  regex uses so a directory appearing inside a longer path stays the full-path rule's business.
+* It is the first citation guard on this line with no CI-blind half. Every head leg above skips or prints a `NOTE` on a
+  `fetch-depth: 1` checkout; this one is a working-tree read plus `git ls-files`, so it scores identically on a shallow
+  clone and needs none of KB-07's skip-by-name provision. Measured on this branch: `--check` 18 s, the 8-plant
+  `KEY_PATH_CONTROL=1` pass 26 s, both green.
+* Its limits, stated. The denominator is the five source ledgers `line5-closure-census.mjs` counts; derived tables are
+  excluded because their cites arrive from those sources. Four of the five print file cites at all - the shortcut
+  search matrix (53 rows) names no path, which the pytest leg treats as a floor rather than a freeze so the day it
+  does print one the leg is not red for the wrong reason. And the tool cannot judge whether a cite supports the
+  sentence next to it; it judges only whether a reader can get there. Every repair here was confirmed by reading the
+  cited line.
+* The published line text is what caught the first merge. Carrying main's `04e2cc63f` (#2904) shifted
+  `apps/web/e2e/preview-e2e.mjs` by two lines and `--check` came back `PATHCHECK STALE` - not a refusal, because
+  `:5358` still holds text, but not the text the register had quoted. Reading the sentence found the worse defect
+  underneath, the class no resolver can see: the "dispatched without scrolling" leg is `press()`'s `realClick` at
+  `apps/web/e2e/global-change-v26.mjs:496`, and the row had named a different harness that never carried that code.
+  Repaired in the source cell (`toolbar-verdicts.tsv` row 124, which now also names `clickVisible` at `:508-512` and
+  the two report-toolbar presses at `:2133` and `:2205`), then re-emitted through `help-toolbar-parity.tsv`,
+  `register-path-claims.tsv` and the coverage artefacts. The counts did not move - 396 cites, 305/48/43 - which is the
+  point: a repair invisible to a count is only pinned by the text, so the pytest leg asserts the repaired cite
+  publishes and the exact mis-pointed one stays gone. The `STALE` message was fixed in the same pass: it quoted the
+  row's first 80 characters, and every column inside that cap was equal, so a difference in the tenth field printed
+  two identical strings. It now names the field and quotes each side of it (mutation-proved on `kind` and `detail`,
+  rc 1 then 0).
+* The guard that exists to catch unopenable references had one of its own. Run 52609500484 went red on all three
+  Python matrices with `ENOENT: no such file or directory, mkdtemp 'D:/Temp/cov04ctl-XXXXXX'`: the control pass took
+  its temp root from `TEMP || TMP || "D:/Temp"`, and a Linux runner sets neither variable, so the fallback was a
+  drive that machine has never had. `os.tmpdir()` is now the floor, `TMPDIR` is honoured, an explicit
+  `KEY_PATH_TMP` / `KEY_HEAD_TMP` wins, and the parent directory is created so a not-yet-mounted RAM-disk `TMPDIR`
+  reports itself instead of dying as a mystery. Measured both ways: control green with `TEMP`/`TMP` unset, and green
+  with a three-deep non-existent parent (8/8 plants here; 12/12 in `key-head-claims.mjs`, which carried the same
+  default and is fixed in the same pass - its control leg skips by name on CI, so there the defect was latent, not
+  absent). Same class as every cite in this section: something that reads as actionable on the host that wrote it
+  and is not actionable where it runs.
 
 ## Known instrument limits (recorded, not hidden)
 
