@@ -540,7 +540,7 @@ def test_free_account_is_separated_from_a_self_registered_pro_account(runtime):
     """
 
     suffix = uuid.uuid4().hex[:10]
-    free = _seed_account(
+    _seed_account(
         runtime,
         f"free{suffix}",
         IdentityUser(
@@ -556,6 +556,7 @@ def test_free_account_is_separated_from_a_self_registered_pro_account(runtime):
     )
     cookie, csrf = login(runtime, f"free{suffix}")
 
+    # The account signs in - it is a real row - and is then refused Engineering.
     status, _, body = call(
         runtime,
         "POST",
@@ -565,13 +566,16 @@ def test_free_account_is_separated_from_a_self_registered_pro_account(runtime):
         body={"project_id": f"free-project-{suffix}", "name": "Should Not Exist"},
     )
     assert status == 403, body
+    denial = json.loads(body)
+    assert denial["code"] == "MODULE_ACCESS_DENIED"
+    assert denial["details"]["reason"] == "account_type_free_user"
+
+    # Help's rule is an entry rule, so the register itself answers the same way
+    # before any project data is read (project_lifecycle_routes.py:750-757): a Free
+    # User has no Engineering environment, only the form surface it was made for.
     status, _, body = call(runtime, "GET", "/api/projects", cookie=cookie)
-    assert status == 200, body
-    assert json.loads(body)["projects"] == []
-    # The account is real and its own tenant is untouched; only creation was refused.
-    status, _, body = call(runtime, "GET", "/api/session", cookie=cookie)
-    assert status == 200, body
-    assert json.loads(body)["tenant_id"] == free.tenant_id
+    assert status == 403, body
+    assert json.loads(body) == denial
 
 
 def test_cross_tenant_scope_is_rejected(runtime):
