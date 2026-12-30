@@ -396,8 +396,25 @@ artifact.
   shape from this repository's own history rather than an invented commit: 4 plants, 3 refusals fire, the tracked
   attribution stays silent. Measured on this branch: 43 cells across 9 introducing commits instead of 3 blame
   commits, `text` and `prior_hash` byte-identical on every line, 0 pairs added or removed, 36 attributions moved
-  backwards to the commit that wrote them, and no cell naming `0fe667a9f` - which is what makes this the last landing
-  of its class rather than the fifth, because there is no branch commit left for the squash to destroy.
+  backwards to the commit that wrote them, and no cell naming `0fe667a9f`. KB-07 read that as the last landing of its
+  class "because there is no branch commit left for the squash to destroy", and COV-04 measured the claim false. Any
+  unit that rewrites carried prose puts a branch commit back into `source_commit`: when #2906 squashed, 5 of the 43
+  cells (K023, K046, K104, K105, K134) named `92ad74c0a`, a commit main never received, and `--verify` refused the
+  landed tree with `PROVENANCE_UNREACHABLE_COMMIT`. So the re-derive is a standing cost of touching carried prose, not
+  a debt that retires. COV-04f ran `--emit` on `4974122b9` and got attribution-only again - 5 lines changed, `text`
+  and `prior_hash` byte-identical on all of them, 0 row+field pairs added or dropped, 43 cells before and after - and
+  because the commit token never reaches the published register, no downstream artefact needed re-emitting:
+  `build-key-matrix --check`, `key-head-claims --check`, `register-path-claims --check`,
+  `build-toolbar-parity --check` and `build-help-coverage-matrix --check` all stayed green on that tree untouched.
+  What makes the class
+  repairable rather than visible is the distinction worth keeping: `--verify` only runs where history exists -
+  KB-04b's CI leg behind `fetch-depth: 0`, and the pytest leg skips on a shallow checkout by that same measurement -
+  so with the workflow patch still unapplied (`docs/qa/tools/v26-help-parity-audit/line5-key-matrix-repro.pending-*.patch`,
+  `.github/workflows/` being outside this token's scope) trunk could land a stranded carry green. Measured on the
+  landed commit itself: `Line 5 keyboard matrix reproducibility = success` at `4974122b9` while `--verify` on the
+  same tree was rc 1, and trunk `ConstructionPM CI` passed there at `13526 passed, 41 skipped` - the skip being the
+  shallow condition, since `.github/workflows/` sets `fetch-depth` only in `line5-browser-witness.yml` and every
+  other checkout takes the action's default 1.
 
 ## COV-04: the file half of the sentence KB-07 settled
 
