@@ -25,13 +25,13 @@ export const MODE_LIVE = "live-cubi";
    environment at a time in the owner's order (Enterprise, Scenario, Reports,
    Assistant, Workbench); an unbound environment keeps the sample model and says so. With the
    Workbench bound last, no identity *environment* reads the sample set any more.
-   `resources`, `activities` and `wbs` are different in kind and are named here anyway: they are the three
-   bound surfaces inside the Engineering environment, whose other tabs (gantt, costs,
+   `resources`, `activities`, `wbs` and `gantt` are different in kind and are named here anyway: they are the
+   four bound surfaces inside the Engineering environment, whose other tabs (costs,
    progress, baselines, calendars, relationships, reports) are still the prototype's. So for the Resources,
-   Activities and WBS tabs the printed mode is the surface's, not the environment's — see `surfaceMode` and
-   the status line in app.js — and an unbound Engineering tab must never inherit any bound name's live
+   Activities, WBS and Gantt tabs the printed mode is the surface's, not the environment's — see `surfaceMode`
+   and the status line in app.js — and an unbound Engineering tab must never inherit any bound name's live
    claim. They are data ids and not routed environments: no visitor can ask for `/identity/activities`. */
-export const BOUND_ENVIRONMENTS = ["enterprise", "scenario", "reports", "assistant", "workbench", "resources", "activities", "wbs"];
+export const BOUND_ENVIRONMENTS = ["enterprise", "scenario", "reports", "assistant", "workbench", "resources", "activities", "wbs", "gantt"];
 
 const EVM_READ_CONTRACT = "p6-earned-value-read-model.v1";
 const EVM_PERIOD_CONTRACT = "p6-earned-value-period-series.v1";
@@ -576,8 +576,12 @@ export function environmentDataMode(environment) {
    the tab is named here rather than inheriting the environment's answer — and a tab that is not on
    this list keeps the environment's mode, so no other Engineering tab can borrow this claim.
    `wbs` joins with unit 23: the hierarchy the tab draws is the served `p6/wbs` read, so the sample
-   explorer's invented dates, cost and milestone rollup no longer stand under a live label. */
-const BOUND_TABS = { engineering: ["resources", "activities", "wbs"] };
+   explorer's invented dates, cost and milestone rollup no longer stand under a live label.
+   `gantt` joins with unit 25: every bar is a served window — the stored baseline pair from
+   `p6/baselines/{id}/activities` or the answered `actual_start`/`actual_finish` — on an axis built from the
+   dates the reads named, so the fixed `2026-09-01..2027-07-31` track, the weekend rule, the summary bars and
+   the critical styling no longer stand under a live label either. */
+const BOUND_TABS = { engineering: ["resources", "activities", "wbs", "gantt"] };
 
 export function surfaceMode(environment, tab) {
   if (tab && (BOUND_TABS[environment] || []).includes(tab)) return environmentDataMode(tab);
@@ -3716,6 +3720,602 @@ function pendingWbsView() {
       activities: null, activitiesCarryingNode: null, activitiesWithoutNode: 0,
       nodesWithActivities: null, nodesWithoutActivities: null,
       nodesReadStatus: null, scheduleStatus: null,
+    },
+  };
+}
+
+/* ============================== Engineering · Gantt tab (map item 25) ==============================
+
+   The Gantt was the tab this identity most often *looked* like and least often *was*: its whole geometry
+   came from authored numbers. `G_START = Date.UTC(2026,8,1)` and `G_END = Date.UTC(2027,6,31)` were
+   constants of the page (`screens-eng.js:31-32`), the weekend shading was a `getUTCDay()` rule the
+   browser invented (`:561-570`), the summary bars were `eng-model.js nodeStats` rollups over sample
+   children (`:575-581`), the bars were `data.js:102` activities drawn at `a.start`/`a.finish`
+   (`:584-598`), and `critical` was a field on that sample row that coloured both bars and legend
+   (`:494-507`, `:509`). Measured on the booted preview at this cut — three GET-only passes, four
+   projects, 34 + 50 + 32 requests, zero non-GET (`D:/Temp/u26/probe-gantt.log`,
+   `D:/Temp/u26/probe-gantt2.log`, `D:/Temp/u26/probe-gantt3.log`) — the platform answers a different
+   set, and it answers it completely for the projects that have data:
+
+     · `GET …/p6/schedule/settings` → **200**, `p6-project-schedule-settings-api.v1`,
+       `kind: "project_schedule_settings"`, members `{mode: "DATE_BASED", project_calendar:{calendar_id,
+       calendar_version, kind, system}, project_start, project_finish, record_revision,
+       link_planned_and_at_completion, project_leveling_priority, schedule_options}`. `project_start` is
+       served on all four projects (`2025-01-06`, `2025-02-03`, `2026-09-21`, `2027-02-02`) and
+       **`project_finish` is null on all four**, so the read gives this tab a left edge and not a right
+       one. `schedule_options` carries 27 members and exactly one date in them — `data_date`, served
+       `2026-11-22` on both reference projects, `2026-10-12` on `preview-rps-01`, **absent** on
+       `preview-nse-02` — which is the as-of date this screen prints, and the reason it prints
+       "not carried" rather than a browser clock for the project that has none.
+     · The same `schedule_options` carries the criticality *configuration* —
+       `critical_activity_float_threshold`, `critical_activity_path_type`, `compute_total_float_type`,
+       `multiple_float_paths_enabled`, `maximum_multiple_float_paths`,
+       `make_open_ended_activities_critical`, `preserve_scheduled_early_and_late_dates` — while no page
+       route answers their *result*. This is the sentence the bound tab prints in place of a red bar.
+     · `GET …/p6/activities` → 200, the read map item 22 bound (`p6-activity-master-api.v1`). Its rows
+       carry `actual_start`, `actual_finish` and `planned_finish`, and **no planned start**, so a bar from
+       this read is only honest where both ends are answered: measured 136/180 and 139/180 rows carry the
+       actual pair, 3/14 on `preview-rps-01`, 0/6 on `preview-nse-02`. `activity_type` answers
+       `Task Dependent` on every row of every project and `duration_value` is never zero (min 3 on the
+       reference projects), so the milestone diamond has no served row to sit on. `percent_complete` is
+       numeric on every row of all four projects, which is what the bar fill below is drawn from.
+     · `GET …/p6/baselines` → 200, `p6-baseline-api.v1`, one baseline per reference project
+       (`…-BL-001`, `baseline_type: "PRIMARY"`, `created_at` a datetime string) and **zero rows on both
+       fixtures**. `GET …/p6/baselines/{id}/activities` → 200, `p6-baseline-activity-api.v1`, envelope
+       `{contract_version, kind, scope, baseline_id, activities}` with rows
+       `{activity_id, planned_start, planned_finish, budgeted_cost, currency, wbs_id,
+       earned_value_technique}`: **180 of 180 rows carry both dates** on each reference project, every id
+       is present in the activity master, and the window spans `2025-01-06..2027-07-03` on
+       `CUBI-REF-001`. So the stored plan is a real served bar family, and it is the only place a planned
+       start exists on this surface.
+     · `GET …/p6/constraints` → 200, `p6-constraint-api.v1`, 10 rows on each reference project
+       (`{constraint_id, activity_id, constraint_type, constraint_date, record_revision}`), all
+       `START_NO_EARLIER_THAN`, all 10 joining the master, dates `2025-03-27..2027-05-01` (REF-001) and
+       `2025-04-18..2027-04-02` (REF-003); both fixtures answer 0 rows. The sample Gantt never drew a
+       constraint, so this is a served family the binding adds rather than one it retires.
+     · `GET …/p6/relationships` → 200, the same read item 22 bound: 238 edges on each reference project,
+       types `FS`/`SS`/`FF`, `lag_value` a decimal string that is never null. Edges are drawn here only
+       between rows the tab actually paints, and the edges it cannot paint are counted, not hidden.
+     · `GET …/p6/calendars/{id}/{version}/day-facts` → **200 with an exception layer only**. Asked for
+       the calendar the settings read names — `…-CAL-SITE@1` on both reference projects — it answers
+       `{contract_version, kind, scope, calendar:{calendar_id, calendar_version, kind, system,
+       record_revision}, overrides}` with exactly one override,
+       `{"date":"2026-01-01","working":false,"source":"local"}`, and the same one on `…-CAL-OFFICE` and
+       `…-CAL-SHIFT`. Both fixtures answer `overrides: []` on every calendar. The module builds only the
+       exception set (`p6_calendar_day_facts_api.py:102-142`), and the calendar list itself carries no
+       weekday pattern (`{calendar_id, calendar_version, kind, calendar_type, name, record_revision,
+       base_calendar_id, base_calendar_version, schedulable}`). So a non-working band may be drawn for
+       the served day and for no other; the sample's Saturday/Sunday shading is deleted, not relabelled.
+     · **No computed CPM read answers over GET.** `GET …/p6/schedule/snapshots` → **405** (the handler is
+       POST-only, `http/project_lifecycle_routes.py:3951-3958`), `GET …/p6/comparisons/latest` → **409**,
+       `GET …/p6/earned-value` → **404**, `GET …/p6/summarize` → 200 with no date leaf anywhere in it.
+       The platform has the fields — `ai_action_read_tools.py:269-279` names early/late/float and
+       `:290-291` says criticality comes from "the same Shared Core CPM run the Gantt uses" — but that is
+       an AI-action read tool, not a page route. So this tab draws no critical bars, no float, no
+       early/late strip, and prints the route's own two refusals instead.
+     · `GET …/p6/wbs` answers no date on any node (item 23 measured `date_like_keys=[]` on all 404 nodes),
+       so the summary bar has no served window either, and its legend swatch goes with it.
+
+   Nothing in this block falls back to the sample schedule. A row whose ends the platform did not answer
+   is not painted, and is counted as unpainted beside the chart; the axis is the union of the served
+   dates this document collected, labelled as that union; the only calendar bands are the days the
+   day-facts read returned; the bar fill is the served `percent_complete`; and the two refusals carry the
+   code, status and message key the routes answered. */
+
+const GANTT_SETTINGS_CONTRACT = "p6-project-schedule-settings-api.v1";
+const GANTT_BASELINE_CONTRACT = "p6-baseline-api.v1";
+const GANTT_BASELINE_ACTIVITY_CONTRACT = "p6-baseline-activity-api.v1";
+const GANTT_CONSTRAINT_CONTRACT = "p6-constraint-api.v1";
+const GANTT_DAY_FACTS_CONTRACT = "p6-calendar-day-facts.v1";
+const GANTT_SECTION_KEYS = ["bars", "timebase", "baseline", "constraints", "logic", "calendar", "critical", "comparison"];
+
+/* The seven `schedule_options` members that configure criticality, listed because the read answers them
+   and the tab has to say why it shows no critical path while showing them. */
+const GANTT_CRITICALITY_SETTINGS = ["critical_activity_float_threshold", "critical_activity_path_type",
+  "compute_total_float_type", "multiple_float_paths_enabled", "maximum_multiple_float_paths",
+  "make_open_ended_activities_critical", "preserve_scheduled_early_and_late_dates"];
+
+/* Three client-observed codes, each for a branch this cut measured as unreachable rather than as a
+   platform answer. Following `send`, they are reported as what the client could not read, never dressed
+   up as a route's own code:
+     · the snapshot/comparison reads are made so their refusals can be printed; if a runtime ever answers
+       them 200, this tab has no card that consumes those rows, so a ready frame would be a lie.
+     · the day-facts address needs a calendar id, and the only way this tab gets one is the settings read
+       naming it. If settings ever answers without `project_calendar`, there is nothing to ask with. */
+const GANTT_CPM_NOT_BOUND = { code: "SCHEDULE_SNAPSHOT_NOT_READABLE", retryable: false };
+const GANTT_COMPARISON_NOT_BOUND = { code: "BASELINE_COMPARISON_NOT_READABLE", retryable: false };
+const GANTT_CALENDAR_NOT_NAMED = { code: "PROJECT_CALENDAR_NOT_NAMED", retryable: false };
+
+/** A served ISO day, or null. Dates arriving as datetimes (`created_at`) are kept as text elsewhere:
+    truncating one to a day here would print a date the read answered at a precision it did not use. */
+function servedDay(value) {
+  return typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : null;
+}
+
+let ganttTree = {
+  status: "idle", view: null, sections: pendingSections(GANTT_SECTION_KEYS), error: null, promise: null,
+};
+
+/** The time base exactly as `…/p6/schedule/settings` answers it. */
+function ganttSettingsRecord(payload) {
+  const s = payload || {};
+  const cal = s.project_calendar || {};
+  const opts = s.schedule_options || {};
+  const text = (value) => (value == null || value === "" ? null : String(value));
+  return {
+    contract: text(s.contract_version),
+    mode: text(s.mode),
+    projectStart: servedDay(s.project_start),
+    projectFinish: servedDay(s.project_finish),
+    /* `null` and "absent" are different facts on this screen: the route answers the member with a null
+       value on all four projects probed, so the card says the read answered it empty. */
+    projectFinishCarried: s.project_finish != null,
+    recordRevision: s.record_revision == null ? null : String(s.record_revision),
+    dataDate: servedDay(opts.data_date),
+    dataDateCarried: opts.data_date != null,
+    scheduleOptionKeys: Object.keys(opts).length,
+    criticalityConfig: GANTT_CRITICALITY_SETTINGS.filter((key) => opts[key] !== undefined)
+      .map((key) => ({ key, value: text(opts[key]) === null ? "null" : text(opts[key]) })),
+    calendar: cal.calendar_id
+      ? {
+        id: String(cal.calendar_id),
+        version: cal.calendar_version == null ? null : String(cal.calendar_version),
+        kind: text(cal.kind),
+        system: text(cal.system),
+      }
+      : null,
+  };
+}
+
+/** The baseline header as `…/p6/baselines` answers it. */
+function ganttBaselineRecord(row) {
+  const b = (row && row.baseline) || row || {};
+  const text = (value) => (value == null || value === "" ? null : String(value));
+  return {
+    id: b.baseline_id == null ? "" : String(b.baseline_id),
+    name: text(b.name),
+    type: text(b.baseline_type),
+    sourceRevision: b.source_revision == null ? null : String(b.source_revision),
+    created: b.created_at == null ? null : String(b.created_at),
+    notes: text(b.notes),
+    contract: text(row && row.contract_version),
+  };
+}
+
+/** One stored plan window: the pair the activity master has no member for. */
+function ganttBaselineWindowRecord(row) {
+  const r = row || {};
+  const text = (value) => (value == null || value === "" ? null : String(value));
+  return {
+    id: r.activity_id == null ? "" : String(r.activity_id),
+    start: servedDay(r.planned_start),
+    finish: servedDay(r.planned_finish),
+    startRaw: text(r.planned_start),
+    finishRaw: text(r.planned_finish),
+    cost: r.budgeted_cost == null ? null : String(r.budgeted_cost),
+    currency: text(r.currency),
+    wbsId: text(r.wbs_id),
+    technique: text(r.earned_value_technique),
+  };
+}
+
+/** A date constraint: an activity, a type, and the day the register names for it. */
+function ganttConstraintRecord(row) {
+  const c = (row && row.constraint) || row || {};
+  const text = (value) => (value == null || value === "" ? null : String(value));
+  return {
+    id: c.constraint_id == null ? "" : String(c.constraint_id),
+    activityId: c.activity_id == null ? "" : String(c.activity_id),
+    type: text(c.constraint_type),
+    date: servedDay(c.constraint_date),
+    dateRaw: text(c.constraint_date),
+    revision: c.record_revision == null ? null : String(c.record_revision),
+  };
+}
+
+/** A calendar exception day: the member list is exactly `{date, working, source}` on this runtime. */
+function ganttDayFactRecord(row) {
+  const o = row || {};
+  return {
+    date: servedDay(o.date),
+    working: o.working === true ? true : (o.working === false ? false : null),
+    source: o.source == null || o.source === "" ? null : String(o.source),
+  };
+}
+
+/** min/max over the dates the reads actually answered. This is the served-value ordering item 22 and 23
+ *  use for their sorts, not a computed schedule: no date below is derived from another date. */
+function servedSpan(values) {
+  let lo = null;
+  let hi = null;
+  let n = 0;
+  const days = new Set();
+  for (const value of values) {
+    const day = servedDay(value);
+    if (!day) continue;
+    n += 1;
+    days.add(day);
+    if (lo === null || day < lo) lo = day;
+    if (hi === null || day > hi) hi = day;
+  }
+  /* `n` is the served date values this screen was handed, `distinct` the days among them. The census
+     line needs both: the axis is drawn over the days, and the number of values says how much served
+     material agreed on them. */
+  return { lo, hi, n, distinct: days.size };
+}
+
+function buildGanttView({
+  projectId, activityRead, settingsRead, baselineListRead, baselineRowsRead,
+  constraintRead, logicRead, dayFactsRead, cpmRead, comparisonRead,
+}) {
+  const activityRows = activityRead.ok ? (activityRead.payload.activities || []) : [];
+  const rows = activityRows.map(activityRecord);
+  const ids = new Set(rows.map((r) => r.id));
+  const settings = settingsRead.ok ? ganttSettingsRecord(settingsRead.payload) : null;
+
+  /* The window read is addressed by a baseline id, so an empty list leaves it genuinely unread rather
+     than read-and-empty. Both cases print, and they print differently. */
+  const baselineRows = (baselineListRead && baselineListRead.ok)
+    ? (baselineListRead.payload.baselines || []).map(ganttBaselineRecord)
+    : [];
+  const chosen = baselineRows.find((b) => b.type === "PRIMARY") || baselineRows[0] || null;
+  const windows = (baselineRowsRead && baselineRowsRead.ok)
+    ? (baselineRowsRead.payload.activities || []).map(ganttBaselineWindowRecord)
+    : null;
+  const windowById = new Map();
+  let baselineDuplicateIds = 0;
+  if (windows) {
+    for (const w of windows) {
+      if (windowById.has(w.id)) baselineDuplicateIds += 1;
+      windowById.set(w.id, w);
+    }
+  }
+
+  const constraints = (constraintRead && constraintRead.ok)
+    ? (constraintRead.payload.constraints || []).map(ganttConstraintRecord)
+    : null;
+  const byActivity = new Map();
+  let constraintsOutside = 0;
+  for (const c of (constraints || [])) {
+    if (!ids.has(c.activityId)) { constraintsOutside += 1; continue; }
+    byActivity.set(c.activityId, [...(byActivity.get(c.activityId) || []), c]);
+  }
+
+  const links = (logicRead && logicRead.ok)
+    ? (logicRead.payload.relationships || []).map(activityLinkRecord)
+    : null;
+
+  const facts = (dayFactsRead && dayFactsRead.ok)
+    ? (dayFactsRead.payload.overrides || []).map(ganttDayFactRecord)
+    : null;
+
+  /* Paint the rows the reads can support, and count the ones they cannot. A `mixedPair` (an answered
+     actual start with only a planned finish) is deliberately not a bar: it joins two families the card
+     labels separately, so it is counted and printed as its two served dates instead. */
+  const painted = rows.map((r) => {
+    const window = windowById ? windowById.get(r.id) || null : null;
+    const own = byActivity.get(r.id) || [];
+    return {
+      ...r,
+      window,
+      baselinePair: Boolean(window && window.start && window.finish),
+      actualPair: Boolean(r.actualStart && r.actualFinish),
+      mixedPair: Boolean(r.actualStart && !r.actualFinish && r.plannedFinish),
+      startOnly: Boolean(r.actualStart && !r.actualFinish && !r.plannedFinish),
+      constraints: own,
+    };
+  });
+  const baselineBars = painted.filter((r) => r.baselinePair).length;
+  const actualBars = painted.filter((r) => r.actualPair).length;
+  const rowsWithBar = painted.filter((r) => r.baselinePair || r.actualPair).length;
+
+  /* The axis: every date this screen was given, from four families, min and max only. The screen says
+     which families fed it, because a left edge from `settings` and a right edge from a `planned_finish`
+     are not one interval the platform computed. */
+  const axisSources = [];
+  const dates = [];
+  if (settings && settings.projectStart) { axisSources.push("settings.project_start"); dates.push(settings.projectStart); }
+  if (settings && settings.projectFinish) dates.push(settings.projectFinish);
+  if (settings && settings.dataDate) { axisSources.push("schedule_options.data_date"); dates.push(settings.dataDate); }
+  if (painted.some((r) => r.actualStart)) { axisSources.push("activity.actual_start"); dates.push(...painted.map((r) => r.actualStart)); }
+  if (painted.some((r) => r.actualFinish)) { axisSources.push("activity.actual_finish"); dates.push(...painted.map((r) => r.actualFinish)); }
+  if (painted.some((r) => r.plannedFinish)) { axisSources.push("activity.planned_finish"); dates.push(...painted.map((r) => r.plannedFinish)); }
+  if (windowById) {
+    const anyStart = [...windowById.values()].some((w) => w.start);
+    const anyFinish = [...windowById.values()].some((w) => w.finish);
+    if (anyStart) { axisSources.push("baseline.planned_start"); dates.push(...[...windowById.values()].map((w) => w.start)); }
+    if (anyFinish) { axisSources.push("baseline.planned_finish"); dates.push(...[...windowById.values()].map((w) => w.finish)); }
+  }
+  if ((constraints || []).length) { axisSources.push("constraint.constraint_date"); dates.push(...constraints.map((c) => c.date)); }
+  if ((facts || []).length) { axisSources.push("calendar.override"); dates.push(...facts.map((f) => f.date)); }
+  const axis = servedSpan(dates);
+
+  const typeCounts = {};
+  const statusCounts = {};
+  for (const r of rows) {
+    typeCounts[r.type || "—"] = (typeCounts[r.type || "—"] || 0) + 1;
+    statusCounts[r.status || "—"] = (statusCounts[r.status || "—"] || 0) + 1;
+  }
+  const constraintTypes = {};
+  for (const c of (constraints || [])) constraintTypes[c.type || "—"] = (constraintTypes[c.type || "—"] || 0) + 1;
+  const linkTypes = {};
+  for (const l of (links || [])) linkTypes[l.type || "—"] = (linkTypes[l.type || "—"] || 0) + 1;
+  const drawable = new Set(painted.filter((r) => r.baselinePair || r.actualPair).map((r) => r.id));
+  const linksDrawable = (links || []).filter((l) => drawable.has(l.predecessor) && drawable.has(l.successor)).length;
+
+  return {
+    synthetic: false,
+    pending: false,
+    projectId,
+    /* The bars are activity rows, so the master is the spine this screen is labelled by; the time base
+       is a second contract and the head prints both. */
+    contract: activityRead.ok ? (activityRead.payload.contract_version || null) : null,
+    settingsContract: settings ? settings.contract : null,
+    scopeRevision: activityRows.length && activityRows[0].scope && activityRows[0].scope.project_revision != null
+      ? String(activityRows[0].scope.project_revision) : null,
+    dataDate: settings ? settings.dataDate : null,
+    settings,
+    rows: painted,
+    axis: {
+      /* `dates` is the day count the axis sentence and the wrapper attribute carry; `values` is the
+         number of served date values behind it, which is a different figure and is labelled as one. */
+      start: axis.lo, end: axis.hi, dates: axis.distinct, values: axis.n,
+      families: [...new Set(axisSources)],
+      /* `project_finish` is null on every project probed, so the right edge is whatever a served date
+         reaches; the screen prints that as the read's own absence rather than a computed data date. */
+      finishCarried: Boolean(settings && settings.projectFinishCarried),
+    },
+    baselines: baselineRows,
+    baselineChosen: chosen ? chosen.id : null,
+    baselineWindows: windows,
+    constraints: constraints,
+    links: links,
+    overrides: facts,
+    typeCounts,
+    statusCounts,
+    constraintTypes,
+    linkTypes,
+    errors: {
+      activities: activityRead.ok
+        ? (contractMismatch(activityRead.payload && activityRead.payload.contract_version, ACTIVITY_MASTER_CONTRACT) ? CONTRACT_MISMATCH.code : null)
+        : (activityRead.error ? activityRead.error.code : null),
+      settings: settingsRead.ok
+        ? (contractMismatch(settingsRead.payload && settingsRead.payload.contract_version, GANTT_SETTINGS_CONTRACT) ? CONTRACT_MISMATCH.code : null)
+        : (settingsRead.error ? settingsRead.error.code : null),
+      baseline: baselineListRead && baselineListRead.ok
+        ? (contractMismatch(baselineListRead.payload && baselineListRead.payload.contract_version, GANTT_BASELINE_CONTRACT) ? CONTRACT_MISMATCH.code : null)
+        : (baselineListRead && baselineListRead.error ? baselineListRead.error.code : null),
+      baselineRows: baselineRowsRead && baselineRowsRead.ok
+        ? (contractMismatch(baselineRowsRead.payload && baselineRowsRead.payload.contract_version, GANTT_BASELINE_ACTIVITY_CONTRACT) ? CONTRACT_MISMATCH.code : null)
+        : (baselineRowsRead && baselineRowsRead.error ? baselineRowsRead.error.code : null),
+      constraints: constraintRead && constraintRead.ok
+        ? (contractMismatch(constraintRead.payload && constraintRead.payload.contract_version, GANTT_CONSTRAINT_CONTRACT) ? CONTRACT_MISMATCH.code : null)
+        : (constraintRead && constraintRead.error ? constraintRead.error.code : null),
+      logic: logicRead && logicRead.ok
+        ? (contractMismatch(logicRead.payload && logicRead.payload.contract_version, ACTIVITY_RELATIONSHIP_CONTRACT) ? CONTRACT_MISMATCH.code : null)
+        : (logicRead && logicRead.error ? logicRead.error.code : null),
+      calendar: dayFactsRead && dayFactsRead.ok
+        ? (contractMismatch(dayFactsRead.payload && dayFactsRead.payload.contract_version, GANTT_DAY_FACTS_CONTRACT) ? CONTRACT_MISMATCH.code : null)
+        : (dayFactsRead && dayFactsRead.error ? dayFactsRead.error.code : null),
+    },
+    refused: {
+      settings: refusalOf(settingsRead),
+      baseline: refusalOf(baselineListRead),
+      baselineRows: baselineRowsRead ? refusalOf(baselineRowsRead) : null,
+      constraints: refusalOf(constraintRead),
+      logic: refusalOf(logicRead),
+      calendar: dayFactsRead ? refusalOf(dayFactsRead) : null,
+      cpm: refusalOf(cpmRead),
+      comparison: refusalOf(comparisonRead),
+    },
+    reads: {
+      activities: rows.length,
+      baselineBars,
+      actualBars,
+      rowsWithBar,
+      rowsWithoutBar: rows.length - rowsWithBar,
+      mixedPairs: painted.filter((r) => r.mixedPair).length,
+      startOnly: painted.filter((r) => r.startOnly).length,
+      /* 42/180 and 39/180 on the reference projects: a row the master gave a finish for and no start,
+         which is a bar this screen cannot place and says so in the census line. */
+      finishNoStart: rows.filter((r) => !r.actualStart && (r.actualFinish || r.plannedFinish)).length,
+      percentNumeric: rows.filter((r) => r.percent != null).length,
+      zeroDurationRows: rows.filter((r) => r.duration != null && Number(r.duration) === 0).length,
+      milestoneTypeRows: rows.filter((r) => /milestone/i.test(r.type || "")).length,
+      baselineList: baselineRows.length,
+      baselineRows: windows ? windows.length : null,
+      baselineRowsJoining: windows ? windows.filter((w) => ids.has(w.id)).length : null,
+      baselineRowsOutside: windows ? windows.filter((w) => !ids.has(w.id)).length : null,
+      baselineDuplicateIds,
+      constraints: constraints ? constraints.length : null,
+      constraintsJoining: constraints ? constraints.length - constraintsOutside : null,
+      constraintsOutside,
+      constraintActivities: new Set((constraints || []).map((c) => c.activityId)).size,
+      links: links ? links.length : null,
+      linksDrawable,
+      linksOutsideRows: links ? links.length - linksDrawable : null,
+      linksWithLag: links ? links.filter((l) => l.lag != null && l.lag !== "0").length : null,
+      overrides: facts ? facts.length : null,
+      overridesNonWorking: facts ? facts.filter((f) => f.working === false).length : null,
+      overridesWorking: facts ? facts.filter((f) => f.working === true).length : null,
+      overridesOther: facts ? facts.filter((f) => f.working === null).length : null,
+      axisDates: axis.distinct, axisValues: axis.n,
+      activityStatus: activityRead.status || null,
+      settingsStatus: settingsRead.status || null,
+      baselineListStatus: baselineListRead ? baselineListRead.status || null : null,
+      baselineRowsStatus: baselineRowsRead ? baselineRowsRead.status || null : null,
+      constraintStatus: constraintRead ? constraintRead.status || null : null,
+      logicStatus: logicRead ? logicRead.status || null : null,
+      dayFactsStatus: dayFactsRead ? dayFactsRead.status || null : null,
+      cpmStatus: cpmRead ? cpmRead.status || null : null,
+      comparisonStatus: comparisonRead ? comparisonRead.status || null : null,
+    },
+  };
+}
+
+function buildGanttSections({
+  activityRead, settingsRead, baselineListRead, baselineRowsRead,
+  constraintRead, logicRead, dayFactsRead, cpmRead, comparisonRead, view,
+}) {
+  const frame = (read, expected, empty) => {
+    if (!read || !read.ok) return assistantBlockedFrame(read ? read.error : null);
+    if (contractMismatch(read.payload && read.payload.contract_version, expected)) return assistantBlockedFrame(CONTRACT_MISMATCH);
+    return assistantReadyFrame(empty ? "empty" : "ready");
+  };
+  /* Eight frames, each stating the answer its own read gave. The two follow-up reads are framed by their
+     prerequisite when they were never made: an empty baseline list means the window read has no address,
+     which is a stated absence and not a refusal the platform issued. */
+  const followUp = (read, expected, empty, prerequisite, notAddressed) => {
+    if (!prerequisite || !prerequisite.ok) return assistantBlockedFrame(prerequisite ? prerequisite.error : null);
+    if (!read) return assistantBlockedFrame(notAddressed);
+    return frame(read, expected, empty);
+  };
+  return {
+    bars: frame(activityRead, ACTIVITY_MASTER_CONTRACT, view.rows.length === 0),
+    timebase: frame(settingsRead, GANTT_SETTINGS_CONTRACT, !view.settings),
+    baseline: followUp(baselineRowsRead, GANTT_BASELINE_ACTIVITY_CONTRACT,
+      !(view.baselineWindows && view.baselineWindows.length), baselineListRead,
+      { code: "NO_BASELINE_TO_READ", retryable: false }),
+    constraints: frame(constraintRead, GANTT_CONSTRAINT_CONTRACT, !(view.constraints || []).length),
+    logic: frame(logicRead, ACTIVITY_RELATIONSHIP_CONTRACT, !(view.links || []).length),
+    calendar: followUp(dayFactsRead, GANTT_DAY_FACTS_CONTRACT, !(view.overrides || []).length,
+      settingsRead, GANTT_CALENDAR_NOT_NAMED),
+    critical: cpmRead.ok
+      ? assistantBlockedFrame(GANTT_CPM_NOT_BOUND)
+      : assistantBlockedFrame(refusalOf(cpmRead)),
+    comparison: comparisonRead.ok
+      ? assistantBlockedFrame(GANTT_COMPARISON_NOT_BOUND)
+      : assistantBlockedFrame(refusalOf(comparisonRead)),
+  };
+}
+
+async function runGantt() {
+  ganttTree = { ...ganttTree, status: "loading", sections: pendingSections(GANTT_SECTION_KEYS), error: null, view: null };
+  publish("loading", "gantt");
+  const gate = projectReadGate();
+  if (!gate.allowed) return failGantt({ code: gate.reason, retryable: false });
+  const ctx = bridgeContext() || {};
+  const projectId = ctx.projectId || "CUBI-REF-001";
+  const base = `/api/projects/${encoded(projectId)}`;
+  /* Seven independent GETs. The two CPM-family reads are made on purpose: their refusals are the proof the
+     tab prints in place of a critical path, and a code this document typed is worth less than a code the
+     route answered, which is the rule `…/p6/layouts` follows on the activities tab. */
+  const [activityRead, settingsRead, baselineListRead, constraintRead, logicRead, cpmRead, comparisonRead] = await Promise.all([
+    readJson(`${base}/p6/activities`),
+    readJson(`${base}/p6/schedule/settings`),
+    readJson(`${base}/p6/baselines`),
+    readJson(`${base}/p6/constraints`),
+    readJson(`${base}/p6/relationships`),
+    readJson(`${base}/p6/schedule/snapshots`),
+    readJson(`${base}/p6/comparisons/latest`),
+  ]);
+  if (!activityRead.ok) return failGantt(activityRead.error);
+  if (contractMismatch(activityRead.payload && activityRead.payload.contract_version, ACTIVITY_MASTER_CONTRACT)) {
+    return failGantt(CONTRACT_MISMATCH);
+  }
+  /* Follow-up 1: the stored window read, addressed by the id the list answers. */
+  const headers = baselineListRead.ok
+    ? (baselineListRead.payload.baselines || []).map(ganttBaselineRecord)
+    : [];
+  const chosen = headers.find((b) => b.type === "PRIMARY") || headers[0] || null;
+  const baselineRowsRead = chosen && chosen.id
+    ? await readJson(`${base}/p6/baselines/${encoded(chosen.id)}/activities`)
+    : null;
+  /* Follow-up 2: the exception layer of the calendar the settings read names, because that is the only
+     calendar this tab has an address for. A refusal here degrades the shading to nothing drawn, counted. */
+  const namedCalendar = settingsRead.ok ? (settingsRead.payload && settingsRead.payload.project_calendar) || null : null;
+  const dayFactsRead = namedCalendar && namedCalendar.calendar_id && namedCalendar.calendar_version != null
+    ? await readJson(`${base}/p6/calendars/${encoded(namedCalendar.calendar_id)}/${encoded(namedCalendar.calendar_version)}/day-facts`)
+    : null;
+  const view = buildGanttView({
+    projectId, activityRead, settingsRead, baselineListRead, baselineRowsRead,
+    constraintRead, logicRead, dayFactsRead, cpmRead, comparisonRead,
+  });
+  ganttTree = {
+    ...ganttTree,
+    status: "ready",
+    view,
+    error: null,
+    sections: buildGanttSections({
+      activityRead, settingsRead, baselineListRead, baselineRowsRead,
+      constraintRead, logicRead, dayFactsRead, cpmRead, comparisonRead, view,
+    }),
+  };
+  publish("ready", "gantt");
+  return ganttTree;
+}
+
+function failGantt(error) {
+  const sections = {};
+  for (const key of GANTT_SECTION_KEYS) sections[key] = assistantBlockedFrame(error);
+  ganttTree = { ...ganttTree, status: "blocked", view: null, sections, error };
+  publish("blocked", "gantt");
+  return ganttTree;
+}
+
+export function loadGantt({ force = false } = {}) {
+  if (ganttTree.promise && !force) return ganttTree.promise;
+  const run = runGantt();
+  ganttTree = { ...ganttTree, promise: run };
+  return run;
+}
+
+export function ganttState() {
+  return ganttTree;
+}
+
+export function ganttView() {
+  if (ganttTree.view) return ganttTree.view;
+  if (isEnvironmentBound("gantt")) return pendingGanttView();
+  return null;
+}
+
+export function ganttSections() {
+  return ganttTree.sections;
+}
+
+/* Empty on purpose: a bound chart shows a frame, not a timeline, until the platform answers. Every field
+   below is the shape a ready view has, so no card can read a `null` as a served zero. */
+function pendingGanttView() {
+  return {
+    synthetic: false,
+    pending: true,
+    projectId: null,
+    contract: null,
+    settingsContract: null,
+    scopeRevision: null,
+    dataDate: null,
+    settings: null,
+    rows: [],
+    axis: { start: null, end: null, dates: 0, values: 0, families: [], finishCarried: false },
+    baselines: [],
+    baselineChosen: null,
+    baselineWindows: null,
+    constraints: null,
+    links: null,
+    overrides: null,
+    typeCounts: {},
+    statusCounts: {},
+    constraintTypes: {},
+    linkTypes: {},
+    errors: {
+      activities: null, settings: null, baseline: null, baselineRows: null,
+      constraints: null, logic: null, calendar: null,
+    },
+    refused: {
+      settings: null, baseline: null, baselineRows: null, constraints: null,
+      logic: null, calendar: null, cpm: null, comparison: null,
+    },
+    reads: {
+      activities: 0, baselineBars: 0, actualBars: 0, rowsWithBar: 0, rowsWithoutBar: 0,
+      mixedPairs: 0, startOnly: 0, finishNoStart: 0, percentNumeric: 0, zeroDurationRows: 0,
+      milestoneTypeRows: 0, baselineList: 0, baselineRows: null, baselineRowsJoining: null,
+      baselineRowsOutside: null, baselineDuplicateIds: 0, constraints: null, constraintsJoining: null,
+      constraintsOutside: null, constraintActivities: 0, links: null, linksDrawable: 0,
+      linksOutsideRows: null, linksWithLag: null, overrides: null, overridesNonWorking: null,
+      overridesWorking: null, overridesOther: null, axisDates: 0, axisValues: 0,
+      activityStatus: null, settingsStatus: null, baselineListStatus: null, baselineRowsStatus: null,
+      constraintStatus: null, logicStatus: null, dayFactsStatus: null, cpmStatus: null, comparisonStatus: null,
     },
   };
 }
