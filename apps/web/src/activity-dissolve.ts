@@ -8,18 +8,17 @@
  * The rewriting rule and its worked example are pages.txt:11283-11306; the lag rule
  * is pages.txt:11328-11331 with the `Retain lag` preference at pages.txt:29500-29503.
  *
- * The atomic server half is already on main: `src/construction_pm/activity_dissolve_api.py`
- * rewires and deletes inside one transaction and refuses an activity without both a
- * predecessor and a successor, exactly as pages.txt:11287-11288 requires. What is not
- * reachable is its HTTP entry: `src/construction_pm/http/dissolve_routes.py:35-38` owns
- * only paths that start with `/p6/activities/`, while the WSGI dispatcher hands every
- * mounted family the full project-scoped path (`src/construction_pm/http/wsgi.py:163-171`),
- * so a served request never matches and the family's own parser then asks for three
- * path segments and answers 501. The command therefore stays disabled in the shell, and
- * this module carries the contract the shell will call once the route answers - the same
- * canonical shape the request document names in
- * docs/workspace/architecture/p6-activity-dissolve-and-fill-down-contract-request.md
- * and every sibling namespace uses (`/api/projects/<id>/p6/...`).
+ * Both halves now answer. The atomic server half is
+ * `src/construction_pm/activity_dissolve_api.py`: it rewires and deletes inside one
+ * transaction, confirms the row belongs to the scope it was handed, and refuses an activity
+ * without both a predecessor and a successor, exactly as pages.txt:11287-11288 requires.
+ * The HTTP door is `src/construction_pm/http/dissolve_routes.py`, composed into the same
+ * WSGI app as every other gated family, and it reads the full project-scoped path the
+ * dispatcher passes (`src/construction_pm/http/wsgi.py` hands
+ * `/api/projects/<id>/p6/…` to `owns`/`handle`), which is the shape this module builds.
+ * The shell therefore calls the path it has always claimed, and the request document that
+ * canonicalised it stays accurate:
+ * docs/workspace/architecture/p6-activity-dissolve-and-fill-down-contract-request.md.
  */
 import type { WorkspaceRelationshipRow, WorkspaceRelationshipType } from "./workspace-model.js";
 
@@ -96,7 +95,7 @@ export type DissolvePlan = {
  * shell says which half is missing instead of a blanket "unavailable".
  */
 export function dissolveRefusal(
-  activityId: string | undefined,
+  activityId: string | null | undefined,
   relationships: readonly WorkspaceRelationshipRow[],
 ): DissolveRefusal | null {
   if (!activityId) return "NO_ACTIVITY";
@@ -109,7 +108,7 @@ export function dissolveRefusal(
 
 /** True when Help's enablement rule is satisfied for this row. */
 export function canDissolveActivity(
-  activityId: string | undefined,
+  activityId: string | null | undefined,
   relationships: readonly WorkspaceRelationshipRow[],
 ): boolean {
   return dissolveRefusal(activityId, relationships) === null;
@@ -138,9 +137,10 @@ export function dissolveRelationshipType(
  * The full rejoin the server performs, computed here so the shell can state what the
  * command will do before it is ever enabled. Lag follows pages.txt:11328-11331: zero by
  * default, and the sum of the predecessor and successor lags when Retain lag is set.
- * Note the shipped engine currently copies the successor's lag instead
- * (src/construction_pm/activity_dissolve_api.py:119-120), which this module does not
- * mirror; that difference is recorded as a defect against Help's sentence.
+ * The engine applies the same rule
+ * (`src/construction_pm/activity_dissolve_api.py::_combine_lag`, asserted by
+ * `tests/test_dissolve_routes.py`), so the plan stated here and the rows actually stored
+ * agree - including which half the lag unit is taken from.
  */
 export function dissolvePlan(
   activityId: string,

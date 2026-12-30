@@ -1739,13 +1739,15 @@ test("Edit menu exposes Select All, Link/Unlink and honest long-tail entries", (
   assert.equal(item("edit.select-all")?.disabledReason, undefined);
   assert.equal(item("edit.link")?.command, "edit.link");
   assert.equal(item("edit.unlink")?.command, "edit.unlink");
-  // Fill Down states the CUBI equivalent; Dissolve (CB-32) states Help's activity semantics
-  // and the measured reason the command cannot run: the engine is on main, its route is not
-  // reachable, so the row must not read as a missing service nor as a working button.
+  // Fill Down states the CUBI equivalent. Dissolve (CB-32) runs Help's command: the row
+  // carries `edit.dissolve`, and its only precondition is Help's own — "You cannot dissolve
+  // an activity unless it has a predecessor and successor"
+  // (docs/reference/help/engineering-v26/pages.txt:11287-11288). The text used to claim the
+  // server route was unreachable; the family is composed and reachable, so the claim is
+  // gone rather than re-worded, and a row that satisfies the rule is a working button.
   assert.match(item("edit.fill-down")?.disabledReason?.en ?? "", /Activity Details/);
-  assert.match(item("edit.dissolve")?.disabledReason?.en ?? "", /deletes the selected activity and rejoins its predecessor/);
-  assert.match(item("edit.dissolve")?.disabledReason?.en ?? "", /route is unreachable/);
-  assert.doesNotMatch(item("edit.dissolve")?.disabledReason?.en ?? "", /WBS band/);
+  assert.equal(item("edit.dissolve")?.command, "edit.dissolve");
+  assert.doesNotMatch(item("edit.dissolve")?.disabledReason?.en ?? "", /WBS band|route is unreachable/);
   assert.match(
     getDesktopMenus(shellState()).find((menu) => menu.id === "project")?.items
       .find((entry) => entry.id === "project.additional-activities")?.disabledReason?.en ?? "",
@@ -2188,6 +2190,33 @@ test("Link and Unlink state their real preconditions", () => {
   assert.equal(editFor({})?.items.find((item) => item.id === "edit.unlink")?.disabledReason, undefined);
 });
 
+test("Dissolve is enabled by Help's rule and names the half that is missing", () => {
+  // Help v26: the command deletes the selected activity and rejoins its links
+  // (docs/reference/help/engineering-v26/pages.txt:2920-2926), and it is available only when
+  // the row has both halves (pages.txt:11287-11288). The host reads that fact off the
+  // relationships it loaded; these rows prove the shell lights the control on exactly that
+  // answer and never on a guess.
+  const editFor = (patch: Partial<DesktopShellCapabilities>) =>
+    getDesktopMenus(shellState(patch)).find((menu) => menu.id === "edit")?.items
+      .find((item) => item.id === "edit.dissolve");
+  const both = editFor({ dissolveRefusal: null });
+  assert.equal(both?.command, "edit.dissolve");
+  assert.equal(both?.disabledReason, undefined);
+  assert.match(editFor({ dissolveRefusal: "NO_PREDECESSOR" })?.disabledReason?.en ?? "", /no predecessor/i);
+  assert.match(editFor({ dissolveRefusal: "NO_SUCCESSOR" })?.disabledReason?.en ?? "", /no successor/i);
+  assert.match(editFor({ dissolveRefusal: "NO_ACTIVITY" })?.disabledReason?.en ?? "", /Select an activity/i);
+  // No answer from the host is not a green light: the row says the links are not loaded.
+  assert.match(editFor({})?.disabledReason?.en ?? "", /has not loaded them/i);
+  // A session without the write role stays behind the same gate its Delete sibling uses.
+  assert.match(editFor({ canWrite: false, dissolveRefusal: null })?.disabledReason?.en ?? "", /write role/i);
+  // The rail states the same rule off the same capability.
+  const railFor = (patch: Partial<DesktopShellCapabilities>) =>
+    getDesktopToolbar(shellState(patch)).find((item) => item.id === "toolbar.dissolve");
+  assert.equal(railFor({ dissolveRefusal: null })?.disabledReason, undefined);
+  assert.match(railFor({ dissolveRefusal: "NO_SUCCESSOR" })?.disabledReason?.en ?? "", /no successor/i);
+  assert.equal(railFor({ dissolveRefusal: null })?.command, "edit.dissolve");
+});
+
 test("the edit and display families own Select All, Link/Unlink and Collapse To once", () => {
   const toolbar = getDesktopToolbar(shellState());
   const byId = new Map(toolbar.map((item) => [item.id, item]));
@@ -2197,8 +2226,11 @@ test("the edit and display families own Select All, Link/Unlink and Collapse To 
   assert.equal(byId.get("toolbar.unlink")?.command, "edit.unlink");
   assert.equal(byId.get("toolbar.collapse-to")?.command, "view.collapse-to");
   assert.ok(byId.get("toolbar.fill-down")?.disabledReason);
-  assert.ok(byId.get("toolbar.dissolve")?.disabledReason);
-  for (const command of ["edit.select-all", "edit.link", "edit.unlink", "view.collapse-to"]) {
+  // Dissolve runs its own command; the reason it carries is Help's row rule, not a claim
+  // about a missing route (pages.txt:11287-11288).
+  assert.equal(byId.get("toolbar.dissolve")?.command, "edit.dissolve");
+  assert.doesNotMatch(byId.get("toolbar.dissolve")?.disabledReason?.en ?? "", /route is unreachable/);
+  for (const command of ["edit.select-all", "edit.link", "edit.unlink", "view.collapse-to", "edit.dissolve"]) {
     assert.equal(toolbar.filter((item) => item.command === command).length, 1, `${command} must appear once`);
   }
   const noPair = getDesktopToolbar(shellState({ hasMultiSelection: false }));

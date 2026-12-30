@@ -2,7 +2,15 @@ import { FetchApiTransport, type ApiTransport, type ProjectContext } from "./cli
 import {
   ActivityOperationJournal,
   runActivityOperation,
+  createActivityOperationKey,
 } from "./activity-operation-idempotency.js";
+import {
+  activityDissolvePath,
+  activityDissolveRequest,
+  dissolvePlan,
+  dissolveRefusal,
+  type ActivityDissolveResult,
+} from "./activity-dissolve.js";
 import {
   createP6FieldRegistryProvider,
   createP6LayoutPersistence,
@@ -4327,6 +4335,107 @@ function renderApp(
         })();
         return;
       }
+      case "edit.dissolve": {
+        // Help v26: Edit > Dissolve "Deletes the selected activity and joins its predecessor
+        // and successor activities with a finish to start relationship"
+        // (docs/reference/help/engineering-v26/pages.txt:2920-2926, chord Alt-E, O at :2077),
+        // and it may only run on a row that has both halves (:11287-11288). The rule, the
+        // rejoin it will perform and the request envelope live in
+        // apps/web/src/activity-dissolve.ts; the server applies the same rules again
+        // (src/construction_pm/activity_dissolve_api.py behind
+        // src/construction_pm/http/dissolve_routes.py), so this handler states the plan and
+        // never computes authority or a scope of its own.
+        const activityId = state.selectedActivityId;
+        const refusal = dissolveRefusal(activityId, state.relationships);
+        if (!activityId || refusal) {
+          activityOperationNotice(
+            activityOperationMessage(
+              refusal === "NO_PREDECESSOR"
+                ? "Dissolve needs a predecessor and a successor; the selected activity has no predecessor."
+                : refusal === "NO_SUCCESSOR"
+                  ? "Dissolve needs a predecessor and a successor; the selected activity has no successor."
+                  : "Select an activity that has both a predecessor and a successor first.",
+              refusal === "NO_PREDECESSOR"
+                ? "انحلال به پیشین و پسین نیاز دارد؛ فعالیت انتخاب‌شده پیشین ندارد."
+                : refusal === "NO_SUCCESSOR"
+                  ? "انحلال به پیشین و پسین نیاز دارد؛ فعالیت انتخاب‌شده پسین ندارد."
+                  : "ابتدا فعالیتی را انتخاب کنید که هم پیشین و هم پسین دارد.",
+            ),
+            "error",
+          );
+          return;
+        }
+        const plan = dissolvePlan(activityId, state.relationships);
+        const rejoined = plan.created
+          .map((link) => `${link.predecessorId} → ${link.successorId} (${link.type})`)
+          .join(", ");
+        const confirmMessage = activityOperationMessage(
+          `Dissolve ${activityId}? The activity is deleted, its ${plan.removed.length} relationship${plan.removed.length === 1 ? "" : "s"} are removed, and ${rejoined || "no link"} is created in their place.`,
+          `فعالیت ${activityId} منحل شود؟ این فعالیت حذف می‌شود، ${plan.removed.length} رابطهٔ آن برداشته می‌شود و در جای آن ${rejoined || "هیچ پیوندی"} ساخته می‌شود.`,
+        );
+        if (typeof window.confirm === "function" && !window.confirm(confirmMessage)) return;
+        void (async () => {
+          try {
+            const revisions = await loadActivityRevisions([activityId]);
+            const expectedRevision = revisions[activityId];
+            if (typeof expectedRevision !== "number") throw new Error("ACTIVITY_REVISION_UNAVAILABLE");
+            // Retain lag stays off: it is a User Preference (pages.txt:29500-29503) that this
+            // deployment's User Preferences dialog does not carry, and Help's own default is
+            // the plain rejoin with zero lag (:11328-11331).
+            const response = await aiTransport.post<
+              Record<string, unknown>,
+              ActivityDissolveResult
+            >(
+              activityDissolvePath(state.context.project_id, activityId),
+              activityDissolveRequest({
+                expectedRevision,
+                idempotencyKey: createActivityOperationKey(),
+              }) as unknown as Record<string, unknown>,
+              state.context,
+            );
+            if (!response.ok) {
+              const code = response.error.code;
+              activityOperationNotice(
+                activityOperationMessage(
+                  code === "P6_ACTIVITY_DISSOLVE_REQUIRES_LINKS"
+                    ? "The server refused the dissolve: the activity no longer has both a predecessor and a successor. Refresh and try again."
+                    : code === "P6_REVISION_CONFLICT"
+                      ? "The activity changed on the server after it was loaded. Refresh and try again."
+                      : code === "P6_WRITE_FORBIDDEN"
+                        ? "Your session is not allowed to change this project."
+                        : `Dissolve failed (${code}).`,
+                  code === "P6_ACTIVITY_DISSOLVE_REQUIRES_LINKS"
+                    ? "سرور انحلال را رد کرد: این فعالیت دیگر هم پیشین و هم پسین ندارد. به‌روزرسانی کنید و دوباره تلاش کنید."
+                    : code === "P6_REVISION_CONFLICT"
+                      ? "این فعالیت پس از بارگذاری در سرور تغییر کرده است. به‌روزرسانی کنید و دوباره تلاش کنید."
+                      : code === "P6_WRITE_FORBIDDEN"
+                        ? "نشست شما مجاز به تغییر این پروژه نیست."
+                        : `انحلال ناموفق بود (${code}).`,
+                ),
+                "error",
+              );
+              return;
+            }
+            await refreshWorkspaceAfterWbsMutation(state.selectedWbsId);
+            activityOperationNotice(
+              activityOperationMessage(
+                `${activityId} dissolved: ${response.data.created_relationships.length} relationship${response.data.created_relationships.length === 1 ? "" : "s"} rejoined and ${response.data.removed_relationships.length} removed.`,
+                `${activityId} منحل شد: ${response.data.created_relationships.length} رابطه بازوصل شد و ${response.data.removed_relationships.length} رابطه حذف شد.`,
+              ),
+              "ok",
+            );
+          } catch (error) {
+            activityOperationNotice(
+              activityOperationMessage(
+                `Dissolve failed (${error instanceof Error ? error.message : "ACTIVITY_DISSOLVE_FAILED"}).`,
+                `انحلال ناموفق بود (${error instanceof Error ? error.message : "ACTIVITY_DISSOLVE_FAILED"}).`,
+              ),
+              "error",
+            );
+          }
+        })();
+        return;
+      }
       case "view.collapse-to": {
         if (state.activityGroupBy !== "wbs" || !state.wbsNodes.length) return;
         pendingDesktopAction = () => {
@@ -6316,6 +6425,10 @@ function renderApp(
         hasMultiSelection: selectedActivityIdList(state).length > 1,
         hasActivities: state.activities.length > 0,
         hasRelationships: state.relationships.length > 0,
+        // Help's Dissolve precondition for the row the shell acts on
+        // (pages.txt:11287-11288), computed from the relationships this session loaded so the
+        // Edit menu row, the rail icon and the activity context menu state one rule.
+        dissolveRefusal: dissolveRefusal(state.selectedActivityId, state.relationships),
         hasAssignmentPeriods: activeActivityUsageSource(state.context.project_id).periods.length > 0,
         hasMultipleWindows: getOpenWindows().length > 1,
         canOpenFieldChooser: Boolean(state.p6Layout && state.p6FieldRegistry),

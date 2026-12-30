@@ -256,8 +256,20 @@ async function tableRowContextScenarios(page, suffix) {
     { kind: rowMenu?.kind, commands: rowCommands });
   const disabledWithReason = (rowMenu?.items ?? []).filter((item) => item.disabled && (item.reason ?? "").length > 10).map((item) => item.command);
   check(`disabled commands keep a localized reason (${suffix})`,
-    ["edit.fill-down", "edit.dissolve", "edit.renumber"].every((command) => disabledWithReason.includes(command)),
+    ["edit.fill-down", "edit.renumber"].every((command) => disabledWithReason.includes(command)),
     { disabledWithReason });
+  /* Dissolve is not a no-contract row like its two neighbours: the route is composed
+     (src/construction_pm/http/dissolve_routes.py) and the row runs `edit.dissolve`. Its
+     only precondition is Help's own rule - "unless it has a predecessor and successor"
+     (pages.txt:11287-11288) - so on the preview's row it is either live or names the half
+     the row is missing; what it must never do is claim the route cannot answer. */
+  const dissolveRow = (rowMenu?.items ?? []).find((entry) => entry.command === "edit.dissolve");
+  const dissolveReason = String(dissolveRow?.reason ?? "");
+  check(`dissolve runs, or names the half Help's rule is missing (${suffix})`,
+    Boolean(dissolveRow)
+      && (!dissolveRow.disabled || (dissolveReason.length > 10
+        && !/route is unreachable|no server contract|not available/i.test(dissolveReason))),
+    { disabled: dissolveRow?.disabled, reason: dissolveReason });
   /* Product parity (audit §3): the activity menu now carries the same canonical commands
      as the Edit menu and the toolbar (edit.cut/copy/paste/delete routed through
      runDesktopCommand), so a planner holding a write role with a selected row must see

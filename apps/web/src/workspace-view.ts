@@ -3364,6 +3364,13 @@ function activityMenuItems(
   const editDisabled = Boolean(editReason);
   const pasteReason = writeReason ?? (options.activityClipboard === true ? undefined : ACTIVITY_CONTEXT_REASONS.clipboard);
   const pasteDisabled = Boolean(pasteReason);
+  /* Help's Dissolve (pages.txt:2920-2926, chord Alt-E, O at :2077) deletes the row under the
+     pointer and rejoins its predecessors to its successors, so it carries the same write gate
+     its Delete sibling carries, and then Help's own row rule read off the relationships this
+     window loaded: "You cannot dissolve an activity unless it has a predecessor and
+     successor" (pages.txt:11287-11288). A row that satisfies both runs the desktop command
+     `edit.dissolve`, which is the same runner the Edit menu row and the toolbar icon use. */
+  const dissolveReason = editReason ?? dissolveContextRule(activityId, state.relationships);
   const wbsActions: ContextMenuItem[] = [
     contextItem(state, "expand-all", ACTIVITY_CONTEXT_LABELS.expandAll, "expand", { shortcut: "Ctrl+Num +", disabled: !hasWbsGroups, separator: true }),
     contextItem(state, "collapse-all", ACTIVITY_CONTEXT_LABELS.collapseAll, "collapse", { shortcut: "Ctrl+Num -", disabled: !hasWbsGroups }),
@@ -3394,7 +3401,7 @@ function activityMenuItems(
     contextItem(state, "edit.fill-down", ACTIVITY_CONTEXT_LABELS.fillDown, "fill", { shortcut: "Ctrl+E", disabled: true, reason: ACTIVITY_CONTEXT_REASONS.fillDown }),
     contextItem(state, "add", ACTIVITY_CONTEXT_LABELS.add, "plus", { shortcut: "Ins", disabled: !state.wbsNodes.length }),
     contextItem(state, "edit.delete", ACTIVITY_CONTEXT_LABELS.delete, "delete", { shortcut: "Del", disabled: editDisabled, reason: editReason }),
-    contextItem(state, "edit.dissolve", ACTIVITY_CONTEXT_LABELS.dissolve, "dissolve", { disabled: true, reason: dissolveContextReason(activityId, state.relationships) }),
+    contextItem(state, "edit.dissolve", ACTIVITY_CONTEXT_LABELS.dissolve, "dissolve", { disabled: Boolean(dissolveReason), reason: dissolveReason ?? undefined }),
     contextItem(state, "edit.renumber", ACTIVITY_CONTEXT_LABELS.renumber, "renumber", { disabled: true, reason: ACTIVITY_CONTEXT_REASONS.renumber }),
     contextItem(state, "edit.export-excel", ACTIVITY_CONTEXT_LABELS.exportExcel, "excel"),
     assignContextMenuItems(state, hasActivity, false),
@@ -3852,6 +3859,7 @@ function runWorkspaceMenuCommand(
     case "edit.copy":
     case "edit.paste":
     case "edit.delete":
+    case "edit.dissolve":
       /* One handler per command: the context menu hands these to the same desktop
          command runner the Edit menu, the toolbar and Ctrl+X/C/V/Del use, so a
          right-click cannot take a different path from the keyboard. The row under the
@@ -5112,6 +5120,10 @@ export function renderMainWorkspace(container: HTMLElement, state: WorkspaceStat
         hasMultiSelection: selectedActivityIdList(state).length > 1,
         hasActivities: state.activities.length > 0,
         hasRelationships: state.relationships.length > 0,
+        // Help's Dissolve precondition for the selected row (pages.txt:11287-11288), read off
+        // the same rows the context menu gates its own Dissolve row on, so the rail icon and a
+        // right-click of the same row can never disagree.
+        dissolveRefusal: dissolveRefusal(state.selectedActivityId, state.relationships),
         hasLayout: Boolean(state.p6Layout),
         canUndoLayout: Boolean(options.layoutHistory?.canUndo),
         canRedoLayout: Boolean(options.layoutHistory?.canRedo),
@@ -7204,30 +7216,33 @@ const ACTIVITY_CONTEXT_REASONS = {
   noSelection: { en: "This needs a selected activity row.", fa: "این فرمان یک ردیف فعالیت انتخاب‌شده می‌خواهد." },
   clipboard: { en: "Copy or cut an activity first; the clipboard is empty.", fa: "ابتدا فعالیتی را کپی یا برش کنید؛ کلیپ‌بورد خالی است." },
   fillDown: { en: "Fill Down needs editable table cells; CUBI edits each activity in Activity Details.", fa: "پرکردن به پایین به سلول‌های ویرایش‌پذیر نیاز دارد؛ CUBI هر فعالیت را در جزئیات فعالیت ویرایش می‌کند." },
-  dissolve: { en: "Help's Dissolve deletes the selected activity and rejoins its predecessor to its successors; the server engine ships but its route is unreachable, so CUBI cannot run it yet.", fa: "Dissolve در Help فعالیت انتخاب‌شده را حذف و پیشین آن را به پسین‌هایش وصل می‌کند؛ موتور سمت سرور هست ولی مسیر HTTP آن در دسترس نیست، پس CUBI هنوز این فرمان را اجرا نمی‌کند." },
   // Help pages.txt:11287-11288: "You cannot dissolve an activity unless it has a predecessor
   // and successor", which is the same rule the command's enablement states at :2924-2926. The
-  // context menu names the missing half off the loaded relationship rows.
+  // context menu names the missing half off the loaded relationship rows. The earlier third
+  // reason - that the server route could not be reached - left with the row that needed it:
+  // src/construction_pm/http/dissolve_routes.py is composed and the row runs the command.
   dissolveNoPredecessor: { en: "Dissolve needs an activity with a predecessor; this row has none.", fa: "انحلال فعالیتی با پیش‌نیاز می‌خواهد؛ این ردیف پیش‌نیاز ندارد." },
   dissolveNoSuccessor: { en: "Dissolve needs an activity with a successor; this row has none.", fa: "انحلال فعالیتی با پس‌نیاز می‌خواهد؛ این ردیف پس‌نیاز ندارد." },
   renumber: { en: "Activity identifiers are assigned by the project service; bulk renumbering has no server contract.", fa: "شناسهٔ فعالیت‌ها را سرویس پروژه تعیین می‌کند؛ شماره‌گذاری دوبارهٔ گروهی قرارداد سمت سرور ندارد." },
 } as const;
 
 /**
- * CB-32: the Dissolve row states Help's own refusal for the row under the pointer before it
- * states the server cause, so a row that Help would leave disabled says why Help leaves it
- * disabled (pages.txt:11287-11288) and a row Help would enable says what CUBI still lacks.
- * The command stays disabled either way: dissolve_routes.py cannot answer a served path.
+ * CB-32: Help's own precondition for the row under the pointer, or `null` when the row
+ * qualifies. "You cannot dissolve an activity unless it has a predecessor and successor"
+ * (pages.txt:11287-11288), read through the same client rule the Edit menu and the rail use
+ * (`apps/web/src/activity-dissolve.ts::dissolveRefusal`) so a right-click, the menu row and
+ * the toolbar icon can never disagree about which row dissolves. The write gate is the
+ * caller's, because Dissolve deletes and its Delete sibling already carries it.
  */
-function dissolveContextReason(
+function dissolveContextRule(
   activityId: string | undefined,
   relationships: readonly WorkspaceRelationshipRow[],
-): { en: string; fa: string } {
+): { en: string; fa: string } | null {
   const refusal = dissolveRefusal(activityId, relationships);
   if (refusal === "NO_ACTIVITY") return ACTIVITY_CONTEXT_REASONS.noSelection;
   if (refusal === "NO_PREDECESSOR") return ACTIVITY_CONTEXT_REASONS.dissolveNoPredecessor;
   if (refusal === "NO_SUCCESSOR") return ACTIVITY_CONTEXT_REASONS.dissolveNoSuccessor;
-  return ACTIVITY_CONTEXT_REASONS.dissolve;
+  return null;
 }
 
 function contextMenuText(label: { en: string; fa: string }, locale: string): string {
