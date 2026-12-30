@@ -1683,7 +1683,11 @@ def test_the_markdown_path_claims_table_matches_the_committed_prose() -> None:
         "the dissolve cite that rested on a drifted line is back"
     reset = cell[("docs/qa/CUBI_V26_LINE5_CLOSURE_2026-12-20.md", "apps/web/src/workspace-toolbar-view.ts:744-749")]
     assert reset[4] == "full-path" and "reset-rename" in reset[8], reset
-    main = cell[("docs/qa/CUBI_V26_USER_PREFERENCES_PARITY_2026-12-03.md", "apps/web/src/main.ts:8321")]
+    # ADM-004q's client work is the reason this coordinate moved: its `apps/web/src/main.ts` delta against main
+    # #31044a5c1 is +95/-14 over 11 hunks, net +81, with the largest hunk at 5557 (+80), so everything below it sits
+    # 81 lines later - `updateWorkspaceResourcesPage` reads at :8402 here against main's :8321, and those two lines'
+    # bytes are equal. The needle, not the number, is what this guard has teeth about.
+    main = cell[("docs/qa/CUBI_V26_USER_PREFERENCES_PARITY_2026-12-03.md", "apps/web/src/main.ts:8402")]
     assert main[4] == "full-path" and "updateWorkspaceResourcesPage" in main[8], main
     # Forms that were refused, not merely moved: a clipped path and a cite resting on whitespace.
     assert not [r for r in rows if re.search(r"(^|/)shell\.ts:", r[3])], "a clipped shell.ts cite is published again"
