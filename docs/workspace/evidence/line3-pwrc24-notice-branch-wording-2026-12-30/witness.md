@@ -22,9 +22,11 @@ harness anywhere in which scenario 08 passed.
 | judging | `problems=[status=failed; scenarios_not_passing fail=1]` then `VERDICT refused red=1 of 1 reports (fixtures_skipped=0)` (logs/verdict.log) |
 
 The harness blob the run tested is this branch's base blob: `git rev-parse 2c27d98cf4:apps/web/e2e/project-website-v26.mjs`
-and the same command at this branch's base both answer `31efe8aaede71e3397339b9f644f31de5e7cd646`, `git merge-base
---is-ancestor 2c27d98cf4 HEAD` is true, and `git diff --numstat 2c27d98cf4 HEAD -- <harness>` is empty - printed as
-its own leg in logs/gates.log. So the line numbers in the trace below are line numbers in the file this pack repairs.
+and the same command at this branch's base both answer `31efe8aaede71e3397339b9f644f31de5e7cd646`, and `git merge-base
+--is-ancestor 2c27d98cf4 HEAD` is true. The diff from that sha to this tip is not empty - it is this unit's own repair,
+printed in logs/gates.log as `16  11  apps/web/e2e/project-website-v26.mjs` - and the same log walks the 13 waits on
+the base blob and on the shipped file at one line number each, because the repair swaps 11 lines for 11 and puts its
+five new lines after `:1151`. So the frames in the trace below are line numbers in the file this pack repairs.
 
 ## the scenarios, as the artifact records them
 

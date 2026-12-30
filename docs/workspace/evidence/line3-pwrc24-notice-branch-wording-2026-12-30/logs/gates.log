@@ -330,10 +330,16 @@ FAILED tests/test_register_decision_numbers.py::test_an_eaten_divider_seam_refus
 #
 # D:/Temp/pwrc_y21.py, run after the battery, comparing this pack against the artifact directory it was cut
 # from: the report and the harness log each get their size, sha256, line regime, raw blob and clean-filtered
-# blob on both sides. witness.json reaches the tree as the artifact's bytes because the checkout's CRLF is
-# undone by the repo's clean filter; the run log needs no such argument because it is copied unchanged. The
-# section was taken with gates.log deleted, so this file's own byte count is not measured here - a print that
-# listed the size of the file carrying it would be false the moment it was appended.
+# blob on both sides. Neither pack copy is the artifact's bytes on disk: this checkout re-ends both, 160 CR
+# bytes in the report and 40 in the run log, so each reaches the tree as the artifact's blob by the same
+# route - core.autocrlf=true on this clone, which is what the clean filter in that column is. This pack ships
+# no .gitattributes; sibling packs under docs/workspace/evidence do, one of them `* -text`, which pins the
+# same outcome without a config. A draft of this note said the run log was copied unchanged and needed no
+# such argument, and the print below it refutes that. The tree's own blobs for the two pack copies are
+# e606056678c0 and 64bd3805f9e9 at HEAD, which are the artifact's raw blobs, so the claim is read off the tree and not
+# off the config's behaviour. The section was taken with gates.log deleted, so this file's own byte count
+# is not measured here - a print that listed the size of the file carrying it would be false the moment it
+# was appended.
 
 === PWRC-24 pack identity, taken 2026-12-30T03:17:28Z by /d/Temp/pwrc_y21.py
   the artifact this unit's pack was cut from: D:/Temp/pwrc24-artifact (run 52626149387, id 18190780715)
@@ -418,7 +424,7 @@ PATHCHECK CONTROL PASS: all 8 plants behaved as the guard claims (4 refusals fir
 # quotes them; and the region leg because the witness's universe table summarises the census in one cell, and a
 # summary is only evidence if the counts under it are printed somewhere rather than only recomputable from source.
 # Nothing re-runs the harness legs: the repair, the gate and the artifact are untouched by prose, and the base blob
-# they measured is the object below - one object at all four tips. Taken 2026-12-30T07:23:43Z by D:/Temp/pwrc_y31.py in
+# they measured is the object below - one object at all four tips. Taken 2026-12-30T10:11:13Z by D:/Temp/pwrc_y31.py in
 # D:/Temp/line3-pub001d-wt.
 
 === main tip these final-text legs compare against
@@ -427,18 +433,17 @@ PATHCHECK CONTROL PASS: all 8 plants behaved as the guard claims (4 refusals fir
     rc=0
 === the final text, and what the unit moves
     $ git status --porcelain
- M docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md
  M docs/workspace/evidence/line3-pwrc24-notice-branch-wording-2026-12-30/logs/gates.log
- M docs/workspace/evidence/line3-pwrc24-notice-branch-wording-2026-12-30/logs/number-survey.log
+ M docs/workspace/evidence/line3-pwrc24-notice-branch-wording-2026-12-30/witness.md
     rc=0
 === diff shape on the final text
     $ git diff --numstat origin/main HEAD
 16	11	apps/web/e2e/project-website-v26.mjs
 21	1	docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md
 19	0	docs/workspace/evidence/line3-pwrc23-element-style-key-map-2026-12-29/logs/gates.log
-483	0	docs/workspace/evidence/line3-pwrc24-notice-branch-wording-2026-12-30/logs/gates.log
+568	0	docs/workspace/evidence/line3-pwrc24-notice-branch-wording-2026-12-30/logs/gates.log
 132	0	docs/workspace/evidence/line3-pwrc24-notice-branch-wording-2026-12-30/logs/notice-census.log
-106	0	docs/workspace/evidence/line3-pwrc24-notice-branch-wording-2026-12-30/logs/number-survey.log
+108	0	docs/workspace/evidence/line3-pwrc24-notice-branch-wording-2026-12-30/logs/number-survey.log
 40	0	docs/workspace/evidence/line3-pwrc24-notice-branch-wording-2026-12-30/logs/project-website-v26.mjs.log
 10	0	docs/workspace/evidence/line3-pwrc24-notice-branch-wording-2026-12-30/logs/verdict.log
 161	0	docs/workspace/evidence/line3-pwrc24-notice-branch-wording-2026-12-30/witness.json
@@ -474,7 +479,7 @@ control 7 plants, 0 not biting; the unmutated copy refuses 0 ways
 === the two register-reading gates, final text
     $ py -3 -I -m pytest tests/test_register_decision_numbers.py tests/test_e2e_harness_register_census.py -q 2>&1 | tail -3
 ................................................                         [100%]
-48 passed in 111.28s (0:01:51)
+48 passed in 41.19s
     rc=0
 === the blob this unit's base carries, across every tip the branch was rebased onto
 
@@ -552,12 +557,12 @@ true
 === end-of-line whitespace in the artifacts, counted as this section is appended
     $ (python-side line scan in D:/Temp/pwrc_y31.py; the same counts the battery's shell leg takes with
       grep -cP '[ \t]+\$', run over every log the pack ships, the two witness files and the register)
-    gates.log                                    568 lines  0 padded
+    gates.log                                    575 lines  0 padded
     notice-census.log                            133 lines  0 padded
     number-survey.log                            109 lines  0 padded
     project-website-v26.mjs.log                   41 lines  0 padded
     verdict.log                                   11 lines  0 padded
-    witness.md                                   192 lines  0 padded
+    witness.md                                   194 lines  0 padded
     witness.json                                 161 lines  0 padded
     CUBI_V26_HELP_DECISION_REGISTER.md          5419 lines  2 padded  <-- 4632, 4695
     gates.log's own count is the file as it stood before this line was appended to it; the append is
