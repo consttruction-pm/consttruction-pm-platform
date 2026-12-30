@@ -404,22 +404,26 @@ async function main() {
       observed.chip_resources = live;
       record("RP-CHIP-resources-tab-is-labelled-live", !/demo|sample|نمونه/i.test(live.chip), live.chip);
       record("RP-CHIP-resources-tab-carries-the-served-project", live.meta.includes(target), live.meta);
-      /* The sample sibling used to be the activities tab. Since map item 22 binds that tab too, the tab
-         that still proves the boundary is the gantt route, which renders the authored schedule workspace
-         and nothing from the reads; the bound activities screen has its own leg. */
-      await page.evaluate(`location.hash = "#/engineering/gantt"`);
+      /* The sample sibling moved once already, when map item 22 bound activities, and it moves again
+         here: map item 25 deleted the authored schedule workspace that made the gantt route the proof,
+         so `tr.row-activity` and `.eng-viewbar` are emitted by nothing in the identity bundle and the
+         old wait could never be satisfied. The relationships tab is the sibling now — it is the tab the
+         bound WBS screen's own usage note names as still authored, it paints the prototype's link table
+         with an authored id at both ends of every row, and it has no read of its own to confuse with
+         the pool's. */
+      await page.evaluate(`location.hash = "#/engineering/relationships"`);
       await page.waitFor(
-        `(() => document.querySelectorAll("tr.row-activity").length > 0 && Boolean(document.querySelector(".eng-viewbar")))()`,
-        "the gantt route paints its own sample schedule", PAINT_WAIT,
+        `(() => document.querySelectorAll(".rel-page-table tbody tr").length > 0 && Boolean(document.querySelector('[data-action="add-relationship"]')))()`,
+        "the relationships tab paints its authored link table", PAINT_WAIT,
       );
       const sibling = await page.evaluate(`(() => ({
         chip: (document.querySelector(".statusbar__demo") || {}).textContent || "",
         rows: document.querySelectorAll("tr.res-row").length,
-        activities: document.querySelectorAll("tr.row-activity").length,
+        links: document.querySelectorAll(".rel-page-table tbody tr").length,
       }))()`);
-      observed.chip_gantt = sibling;
+      observed.chip_sibling = sibling;
       record("RP-CHIP-sibling-tab-is-labelled-sample", /demo|sample|نمونه/i.test(sibling.chip), sibling.chip);
-      record("RP-CHIP-sibling-tab-holds-no-bound-rows", sibling.rows === 0 && sibling.activities > 0, sibling);
+      record("RP-CHIP-sibling-tab-holds-no-bound-rows", sibling.rows === 0 && sibling.links > 0, sibling);
       await page.evaluate(`location.hash = "#/engineering/resources"`);
       await page.waitFor(`document.querySelectorAll("tr.res-row").length > 0`, "the pool repaints when the tab is re-entered", PAINT_WAIT);
       const back = await page.evaluate(`(() => (document.querySelector(".statusbar__demo") || {}).textContent || "")()`);
@@ -471,7 +475,7 @@ async function main() {
     entered: observed.entered,
     paint: observed.paint,
     outside_pool: observed.outside,
-    chip: { resources: observed.chip_resources, gantt: observed.chip_gantt },
+    chip: { resources: observed.chip_resources, sibling: observed.chip_sibling },
     api_requests: observed.api_requests,
     family_requests: observed.family_requests,
     exceptions,

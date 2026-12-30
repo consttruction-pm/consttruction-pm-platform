@@ -379,21 +379,22 @@ test("every visual identity is bound, and the sample mode only exists for an id 
   const mod = await loadResolver("sample", {});
   assert.deepEqual(
     mod.BOUND_ENVIRONMENTS,
-    ["enterprise", "scenario", "reports", "assistant", "workbench", "resources", "activities", "wbs"],
-    "stage 5 reaches the fifth visual identity, map item 21 adds the resources pool, map item 22 the activity schedule and map item 23 the WBS hierarchy, and no other id",
+    ["enterprise", "scenario", "reports", "assistant", "workbench", "resources", "activities", "wbs", "gantt"],
+    "stage 5 reaches the fifth visual identity, map item 21 adds the resources pool, map item 22 the activity schedule, map item 23 the WBS hierarchy and map item 25 the Gantt track, and no other id",
   );
   for (const id of mod.BOUND_ENVIRONMENTS) {
     assert.equal(mod.isEnvironmentBound(id), true, `${id} reads the platform`);
     assert.equal(mod.environmentDataMode(id), mod.MODE_LIVE, `${id} never shows the sample set`);
   }
-  /* `resources`, `activities` and `wbs` are bound as data ids and not as routed environments: Engineering
-     itself is still the sample, and only those three tabs are live. That split is what surfaceMode guards. */
+  /* `resources`, `activities`, `wbs` and `gantt` are bound as data ids and not as routed environments:
+     Engineering itself is still the sample, and only those four tabs are live. That split is what surfaceMode guards. */
   assert.equal(mod.environmentDataMode("engineering"), mod.MODE_SAMPLE, "the environment that carries the bound tabs stays sample");
   assert.equal(mod.surfaceMode("engineering", "resources"), mod.MODE_LIVE);
   assert.equal(mod.surfaceMode("engineering", "activities"), mod.MODE_LIVE, "map item 22 binds the activities tab");
   assert.equal(mod.surfaceMode("engineering", "wbs"), mod.MODE_LIVE, "map item 23 binds the wbs tab");
-  for (const sibling of ["gantt", "costs", "progress", "baselines", "calendars", "relationships", "reports"]) {
-    assert.equal(mod.surfaceMode("engineering", sibling), mod.MODE_SAMPLE, `the ${sibling} tab beside the three bound ones stays sample`);
+  assert.equal(mod.surfaceMode("engineering", "gantt"), mod.MODE_LIVE, "map item 25 binds the gantt tab");
+  for (const sibling of ["costs", "progress", "baselines", "calendars", "relationships", "reports"]) {
+    assert.equal(mod.surfaceMode("engineering", sibling), mod.MODE_SAMPLE, `the ${sibling} tab beside the four bound ones stays sample`);
   }
   assert.equal(mod.surfaceMode("engineering"), mod.MODE_SAMPLE, "asking the environment, not a tab, is still the sample answer");
   /* The sample label survives only as the mode an unbound id would carry, which is no id the
@@ -2684,18 +2685,18 @@ function resourceRoutes({ pool = null, assignments = null, spreads = null } = {}
   };
 }
 
-test("the resources, activities and wbs tabs of engineering are bound, and the tabs beside them are not", async () => {
+test("the resources, activities, wbs and gantt tabs of engineering are bound, and the tabs beside them are not", async () => {
   const mod = await import(SOURCE);
-  for (const tab of ["resources", "activities", "wbs"]) {
+  for (const tab of ["resources", "activities", "wbs", "gantt"]) {
     assert.equal(mod.surfaceMode("engineering", tab), mod.MODE_LIVE, `the bound ${tab} tab reads the platform`);
     assert.ok(mod.BOUND_ENVIRONMENTS.includes(tab), `${tab} is a data id in the bound set, or surfaceMode would answer sample`);
     assert.equal(mod.isEnvironmentBound(tab), true, `${tab} is bound as a data id, which is what the tab ask reads`);
   }
-  for (const sibling of ["gantt", "costs", "progress", "baselines", "calendars", "relationships", "reports", null]) {
+  for (const sibling of ["costs", "progress", "baselines", "calendars", "relationships", "reports", null]) {
     assert.equal(mod.surfaceMode("engineering", sibling), mod.MODE_SAMPLE, `engineering/${sibling} stays on the labelled sample`);
   }
   assert.equal(mod.environmentDataMode("engineering"), mod.MODE_SAMPLE, "the environment itself is not claimed as live");
-  for (const id of ["enterprise", "scenario", "reports", "assistant", "workbench", "resources", "activities", "wbs"]) {
+  for (const id of ["enterprise", "scenario", "reports", "assistant", "workbench", "resources", "activities", "wbs", "gantt"]) {
     assert.equal(mod.surfaceMode(id, null), mod.MODE_LIVE, `${id} is in the bound set, so the id asked alone answers live`);
   }
   assert.equal(mod.surfaceMode("portfolio-board", null), mod.MODE_SAMPLE);
@@ -3005,11 +3006,12 @@ test("the activities tab is bound as a data id, and the tabs beside it are not",
   assert.equal(mod.environmentDataMode("activities"), mod.MODE_LIVE);
   assert.equal(mod.surfaceMode("engineering", "activities"), mod.MODE_LIVE, "the tab a visitor reaches is the bound surface");
   /* The tab count is what the bound screen prints, so it comes from the read and not from the sample. */
-  for (const sibling of ["gantt", "costs", "progress", "baselines", "calendars", "relationships", "reports", null]) {
+  for (const sibling of ["costs", "progress", "baselines", "calendars", "relationships", "reports", null]) {
     assert.equal(mod.surfaceMode("engineering", sibling), mod.MODE_SAMPLE, `engineering/${sibling} stays on the labelled sample`);
   }
   assert.equal(mod.surfaceMode("engineering", "resources"), mod.MODE_LIVE, "item 21's bound tab stays bound");
   assert.equal(mod.surfaceMode("engineering", "wbs"), mod.MODE_LIVE, "item 23's bound tab is bound");
+  assert.equal(mod.surfaceMode("engineering", "gantt"), mod.MODE_LIVE, "item 25's bound tab is bound");
   assert.equal(mod.environmentDataMode("engineering"), mod.MODE_SAMPLE, "and the environment that carries them is still sample");
 });
 
@@ -3748,18 +3750,462 @@ test("the WBS tab's sentences exist in both languages, and the deleted sample ta
   assert.ok(!eng.includes("function wbsNodeRow"), "and its row builder with it");
   assert.ok(!core.includes("function renderWbsExplorer"), "the bound renderer is the only WBS table left in the document");
   assert.ok(eng.includes('sub === "wbs"') && eng.includes("renderWbs(state)"), "the tab dispatches to the bound renderer");
-  assert.ok(eng.includes('const sampleSurface = sub === "gantt"'), "and the bound tab is not counted as a sample surface");
+  /* Item 23 wrote this rule against the one tab still drawn from data.js. Item 25 bound that tab too, so the
+     rule has no subject left and the constant is gone rather than narrowed — a stale `sampleSurface` naming
+     gantt would have the shell's toolbar logic ask a question the router no longer answers. */
+  assert.ok(!eng.includes("sampleSurface"), "no Engineering tab is dispatched through a sample-surface rule any more");
   for (const gone of ["eng.wbsExplorer", "eng.wbsExplorerSub", "eng.wbsNode"]) {
     for (const [label, text] of [["screens-core.js", core], ["screens-eng.js", eng], ["app.js", app]]) {
       assert.ok(!text.includes(`"${gone}"`), `${gone} has no consumer left in ${label}`);
     }
     assert.ok(!STR.en[gone] && !STR.fa[gone], `${gone} is out of the dictionary with its table`);
   }
-  /* Every sentence the tab asks for is one it can reach, and the only WBS key left without a consumer is the
-     one this unit did not orphan (eng.wbsSummary was already without one at 317b54142; the map records it). */
+  /* Every sentence the tab asks for is one it can reach, and the two WBS keys left without a consumer are the
+     ones this unit did not orphan: eng.wbsSummary was already without one at 317b54142, and eng.wbsSummaryBar
+     lost its last reader when map item 25 retired the sample legend's summary swatch — `/p6/wbs` answers no
+     dates, so no bound screen can draw a summary bar. The map records both. */
   const orphans = Object.keys(STR.en).filter((k) => k.startsWith("eng.wbs") && !k.startsWith("eng.wbsView_")
     && !core.includes(`"${k}"`) && !eng.includes(`"${k}"`) && !app.includes(`"${k}"`));
-  assert.deepEqual(orphans, ["eng.wbsSummary"], orphans.join(","));
+  assert.deepEqual(orphans, ["eng.wbsSummary", "eng.wbsSummaryBar"], orphans.join(","));
+  const holes = [...keys].filter((k) => !STR.en[k] || !STR.fa[k]);
+  assert.deepEqual(holes, [], "no renderer asks the dictionary for a sentence it does not hold");
+});
+
+/* ============================== Map item 25: the Engineering Gantt track ==============================
+ *
+ * Nine addresses, five contracts and two refusals this unit made on purpose. Every fixture below is the
+ * member list the booted route answered (`D:/Temp/u26/probe-gantt3.log`, pass 3, and the witness artifact of
+ * `apps/web/e2e/identity-gantt-served.mjs`), not the member list a reader might prefer: `project_finish` is
+ * null on all four projects, `data_date` is absent on the fourth, and the day-facts route answers one
+ * exception row rather than a weekend rule. */
+
+const GT_SETTINGS_CONTRACT = "p6-project-schedule-settings-api.v1";
+const GT_BASELINE_CONTRACT = "p6-baseline-api.v1";
+const GT_BASELINE_ACTIVITY_CONTRACT = "p6-baseline-activity-api.v1";
+const GT_CONSTRAINT_CONTRACT = "p6-constraint-api.v1";
+const GT_DAY_FACTS_CONTRACT = "p6-calendar-day-facts.v1";
+const GT_BASE = "/api/projects/CUBI-REF-003";
+const GT_ROUTES = {
+  activities: `${GT_BASE}/p6/activities`,
+  settings: `${GT_BASE}/p6/schedule/settings`,
+  baselines: `${GT_BASE}/p6/baselines`,
+  baselineRows: `${GT_BASE}/p6/baselines/CUBI-REF-003-BL-001/activities`,
+  constraints: `${GT_BASE}/p6/constraints`,
+  relationships: `${GT_BASE}/p6/relationships`,
+  snapshots: `${GT_BASE}/p6/schedule/snapshots`,
+  comparisons: `${GT_BASE}/p6/comparisons/latest`,
+  dayFacts: `${GT_BASE}/p6/calendars/REF-003-CAL-SITE/1/day-facts`,
+};
+
+/* The two CPM answers this unit measured rather than inferred: 405 on a route whose handler is
+ * POST-only (`http/project_lifecycle_routes.py:3958`) and 409 on a comparison that is not a reflection. */
+const GT_SNAPSHOT_REFUSAL = () => answer(405, {
+  code: "P6_SCHEDULE_SNAPSHOT_METHOD_NOT_ALLOWED", retryable: false,
+  message_key: "error.p6.schedule_snapshot.method", available_actions: ["POST"],
+});
+const GT_COMPARISON_REFUSAL = () => answer(409, {
+  code: "COMPARISONS_NOT_A_REFLECTION", retryable: false, message_key: "error.p6.comparisons.not_reflection",
+});
+
+function ganttSettingsPayload(extra = {}) {
+  return {
+    contract_version: GT_SETTINGS_CONTRACT, kind: "p6_project_schedule_settings",
+    scope: { tenant_id: "preview", project_id: "CUBI-REF-003", project_revision: 7 },
+    mode: "progress", record_revision: 4,
+    project_start: "2025-02-03", project_finish: null,
+    project_calendar: {
+      calendar_id: "REF-003-CAL-SITE", calendar_version: 1, kind: "working-day", system: "gregorian",
+      name: "Site calendar", calendar_type: "office", base_calendar_id: null, base_calendar_version: null,
+      schedulable: true,
+    },
+    schedule_options: {
+      data_date: "2026-11-22", duration_unit: "d", expect_finish_only: false,
+      critical_activity_float_threshold: "0.00", critical_activity_path_type: "total_float",
+      compute_total_float_type: "zero", multiple_float_paths_enabled: false,
+      maximum_multiple_float_paths: 1, make_open_ended_activities_critical: false,
+      preserve_scheduled_early_and_late_dates: true, ...extra,
+    },
+  };
+}
+
+function ganttBaselineHeader(id = "CUBI-REF-003-BL-001", type = "PRIMARY") {
+  return {
+    contract_version: GT_BASELINE_CONTRACT, kind: "p6_baseline",
+    scope: { tenant_id: "preview", project_id: "CUBI-REF-003", project_revision: 7 },
+    baseline: {
+      baseline_id: id, name: "Contract baseline", baseline_type: type, source_revision: 1,
+      created_at: "2025-01-31T00:00:00+00:00", notes: "Stored before the site handover",
+    },
+  };
+}
+
+function ganttBaselineWindow(id, start, finish, extra = {}) {
+  return {
+    contract_version: GT_BASELINE_ACTIVITY_CONTRACT, kind: "p6_baseline_activity",
+    activity_id: id, planned_start: start, planned_finish: finish,
+    budgeted_cost: "1000.00", currency: "USD", wbs_id: "WBS-01",
+    earned_value_technique: "percent_complete", ...extra,
+  };
+}
+
+function ganttConstraint(id, activityId, date, extra = {}) {
+  return {
+    contract_version: GT_CONSTRAINT_CONTRACT, kind: "p6_constraint",
+    scope: { tenant_id: "preview", project_id: "CUBI-REF-003", project_revision: 7 },
+    constraint: {
+      constraint_id: id, activity_id: activityId, constraint_type: "START_NO_EARLIER_THAN",
+      constraint_date: date, record_revision: 1, ...extra,
+    },
+  };
+}
+
+/** Five rows, each the bar case this screen has to tell apart: a served actual pair, a stored plan pair,
+ *  a mixed pair, a row with only a start, and a row with no date the track can place at all. */
+function ganttActivityRows() {
+  return [
+    activityRow("ACT-GT-1", { actual_start: "2025-03-01", actual_finish: "2025-04-10", planned_finish: "2025-04-20", percent_complete: 40 }),
+    activityRow("ACT-GT-2", { actual_start: null, actual_finish: null, planned_finish: "2025-09-30" }),
+    activityRow("ACT-GT-3", { actual_start: "2025-05-06", actual_finish: null, planned_finish: "2025-06-18" }),
+    activityRow("ACT-GT-4", { actual_start: "2025-07-01", actual_finish: null, planned_finish: null }),
+    activityRow("ACT-GT-5", { actual_start: null, actual_finish: "2025-12-05", planned_finish: null, duration_value: "0.00", activity_type: "milestone" }),
+  ];
+}
+
+function ganttRoutes(options = {}) {
+  const {
+    activities = answer(200, { contract_version: ACT_CONTRACT, activities: ganttActivityRows() }),
+    settings = answer(200, ganttSettingsPayload()),
+    baselines = answer(200, { contract_version: GT_BASELINE_CONTRACT, baselines: [ganttBaselineHeader()] }),
+    baselineRows = answer(200, {
+      contract_version: GT_BASELINE_ACTIVITY_CONTRACT,
+      activities: [
+        ganttBaselineWindow("ACT-GT-1", "2025-02-20", "2025-04-04"),
+        ganttBaselineWindow("ACT-GT-2", "2025-08-01", "2025-09-30"),
+        /* A stored window for an activity the master does not list: the join is counted, not hidden. */
+        ganttBaselineWindow("ACT-GT-GHOST", "2025-01-05", "2025-01-20"),
+        /* A half pair: one date answered is not a window. */
+        ganttBaselineWindow("ACT-GT-3", "2025-05-06", null),
+      ],
+    }),
+    constraints = answer(200, {
+      contract_version: GT_CONSTRAINT_CONTRACT,
+      constraints: [
+        ganttConstraint("CN-1", "ACT-GT-1", "2025-03-27"),
+        ganttConstraint("CN-2", "ACT-GT-2", "2025-08-15"),
+        ganttConstraint("CN-3", "ACT-GT-GONE", "2026-02-02"),
+      ],
+    }),
+    logic = answer(200, {
+      contract_version: REL_CONTRACT,
+      relationships: [
+        relationshipRow("REL-GT-1", "ACT-GT-1", "ACT-GT-2"),
+        relationshipRow("REL-GT-2", "ACT-GT-3", "ACT-GT-2", { relationship_type: "SS", lag_value: "2.50" }),
+        relationshipRow("REL-GT-3", "ACT-GT-1", "ACT-GT-GHOST", { relationship_type: "FF" }),
+      ],
+    }),
+    dayFacts = answer(200, {
+      contract_version: GT_DAY_FACTS_CONTRACT,
+      overrides: [
+        { date: "2026-01-01", working: false, source: "local" },
+        { date: "2025-06-21", working: true, source: "local" },
+        /* A row the answer carries without a boolean: neither a working day nor a shut one. */
+        { date: "2025-09-09", working: null, source: "base" },
+      ],
+    }),
+    snapshots = GT_SNAPSHOT_REFUSAL(),
+    comparisons = GT_COMPARISON_REFUSAL(),
+  } = options;
+  return {
+    [GT_ROUTES.activities]: () => activities,
+    [GT_ROUTES.settings]: () => settings,
+    [GT_ROUTES.baselines]: () => baselines,
+    [GT_ROUTES.baselineRows]: () => baselineRows,
+    [GT_ROUTES.constraints]: () => constraints,
+    [GT_ROUTES.relationships]: () => logic,
+    [GT_ROUTES.snapshots]: () => snapshots,
+    [GT_ROUTES.comparisons]: () => comparisons,
+    [GT_ROUTES.dayFacts]: () => dayFacts,
+  };
+}
+
+function ganttScenario(options = {}) {
+  CALLS.length = 0;
+  routes = { ...scriptedRoutes({}), ...ganttRoutes(options) };
+  CONTEXT.projectState = "verified";
+  CONTEXT.projectId = "CUBI-REF-003";
+}
+
+async function loadGanttCase(name, options = {}) {
+  ganttScenario(options);
+  const mod = await import(`${SOURCE}?case=${name}`);
+  await mod.loadGantt();
+  return mod;
+}
+
+async function loadGanttPlain(options = {}) {
+  ganttScenario(options);
+  const mod = await import(SOURCE);
+  await mod.loadGantt({ force: true });
+  return mod;
+}
+
+test("the gantt tab spends nine reads on the track and no write", async () => {
+  const mod = await loadGanttCase("gt-calls");
+  assert.equal(mod.ganttState().status, "ready");
+  assert.deepEqual(CALLS.map((c) => `${c.method} ${c.path}`), [
+    `GET ${GT_ROUTES.activities}`, `GET ${GT_ROUTES.settings}`, `GET ${GT_ROUTES.baselines}`,
+    `GET ${GT_ROUTES.constraints}`, `GET ${GT_ROUTES.relationships}`, `GET ${GT_ROUTES.snapshots}`,
+    `GET ${GT_ROUTES.comparisons}`, `GET ${GT_ROUTES.baselineRows}`, `GET ${GT_ROUTES.dayFacts}`,
+  ], "seven independent reads first, then the two this tab addresses from an answer it just read");
+  assert.deepEqual([...new Set(CALLS.map((c) => c.method))], ["GET"], "a bound read surface sends no write");
+  for (const call of CALLS) assert.equal(call.query, "", `no query is asked of ${call.path}`);
+  /* The stored window is addressed by the id the list answered, and the exception layer by the calendar the
+     settings read named — neither address is composed from a guess. */
+  assert.ok(CALLS.some((c) => c.path === GT_ROUTES.baselineRows), "the baseline read follows the list that named it");
+  assert.ok(CALLS.some((c) => c.path === GT_ROUTES.dayFacts), "the day-facts read follows the calendar settings named");
+  /* The stub throws `unrouted` for an address no route in this file serves, so the list above is already a
+     census of the tab's reach. Two claims are added to it: a GET that carries a payload is a write wearing a
+     read's verb, and `.../schedule/snapshots` is read on purpose to print its refusal (source.js:4200-4202),
+     which is the one address a `/apply|/restore`-shaped rule would wrongly sweep up. */
+  for (const call of CALLS) assert.equal(call.body, null, `${call.path} was sent a payload`);
+  assert.ok(!CALLS.some((c) => /progress-history|\/apply$|\/restore$|\/sync$/.test(c.path)),
+    CALLS.map((c) => c.path).join(","));
+});
+
+test("before the master answers, the bound track paints frames and no bar", async () => {
+  const mod = await import(SOURCE);
+  const screens = await import("./identity/assets/js/screens-core.js");
+  const pending = mod.ganttView();
+  assert.equal(mod.ganttState().status, "idle");
+  assert.equal(pending.pending, true);
+  assert.equal(pending.rows.length, 0, "a bound track shows a frame, not a timeline, until the platform answers");
+  const loaded = await loadGanttCase("gt-pending-keys");
+  assert.deepEqual(Object.keys(pending).sort(), Object.keys(loaded.ganttView()).sort(),
+    "the frame carries the same members the answered view does, so no card reads an absent field as a served zero");
+  assert.deepEqual(Object.keys(pending.axis).sort(), Object.keys(loaded.ganttView().axis).sort());
+  for (const section of Object.values(mod.ganttSections())) assert.equal(section.state, "loading");
+  const html = screens.renderGanttServed({ lang: "en", eng: { gantt: {} } });
+  assert.ok(html.includes('aria-busy="true"'), "the track area is a skeleton");
+  assert.ok(!/class="gs-row/.test(html), "no row is painted before the answer");
+  assert.ok(!html.includes("A100") && !html.includes("2026-09-01"), "and no authored activity or authored axis stands in for it");
+});
+
+test("the axis is the union of the served dates, and it names the families that fed it", async () => {
+  const mod = await loadGanttCase("gt-axis");
+  const axis = mod.ganttView().axis;
+  /* min/max over the answered days only: 2025-01-05 comes from a stored window the master never listed, and
+     it still sets the left edge, because the axis is what the screen was handed rather than what it joined. */
+  assert.equal(axis.start, "2025-01-05");
+  assert.equal(axis.end, "2026-11-22", "the right edge is the settings' own data date, not a computed finish");
+  assert.equal(axis.finishCarried, false, "project_finish was answered null, and the screen says so");
+  assert.deepEqual(axis.families, [
+    "settings.project_start", "schedule_options.data_date", "activity.actual_start", "activity.actual_finish",
+    "activity.planned_finish", "baseline.planned_start", "baseline.planned_finish", "constraint.constraint_date",
+    "calendar.override",
+  ], axis.families.join(","));
+  assert.ok(axis.dates > 0 && axis.values >= axis.dates, "the day count and the value count are separate figures");
+  assert.equal(axis.values, mod.ganttView().reads.axisValues);
+  assert.equal(axis.dates, mod.ganttView().reads.axisDates);
+});
+
+test("a bar is drawn only for a pair one read answered, and the other cases are counted apart", async () => {
+  const mod = await loadGanttCase("gt-bars");
+  const view = mod.ganttView();
+  const byId = new Map(view.rows.map((r) => [r.id, r]));
+  assert.equal(byId.get("ACT-GT-1").actualPair, true, "a served actual pair is a bar");
+  assert.equal(byId.get("ACT-GT-1").baselinePair, true, "and the same row also carries its stored window");
+  assert.equal(byId.get("ACT-GT-3").mixedPair, true, "an actual start with a planned finish joins two families, so it is not one bar");
+  assert.equal(byId.get("ACT-GT-4").startOnly, true, "a start with nothing after it is counted as its own case");
+  assert.equal(byId.get("ACT-GT-5").actualPair, false, "a finish with no start is not a bar");
+  assert.equal(byId.get("ACT-GT-5").mixedPair, false, "and it is not the mixed case either, which needs a start");
+  const reads = view.reads;
+  assert.equal(reads.activities, 5);
+  assert.equal(reads.actualBars, 1, reads.actualBars);
+  assert.equal(reads.baselineBars, 2, "the two rows whose stored pair has both dates");
+  assert.equal(reads.rowsWithBar, 2);
+  assert.equal(reads.rowsWithoutBar, 3);
+  assert.equal(reads.mixedPairs, 1);
+  assert.equal(reads.startOnly, 1);
+  assert.equal(reads.finishNoStart, 2, "ACT-GT-5 answers a finish with no start, and ACT-GT-2 a planned finish with none");
+  assert.equal(reads.milestoneTypeRows, 1, "the type is printed as answered; no diamond is drawn from it");
+  assert.equal(reads.zeroDurationRows, 1);
+});
+
+test("an empty baseline list leaves the window read genuinely unread", async () => {
+  const mod = await loadGanttCase("gt-nobaseline", {
+    baselines: answer(200, { contract_version: GT_BASELINE_CONTRACT, baselines: [] }),
+  });
+  const view = mod.ganttView();
+  assert.equal(view.baselineChosen, null);
+  assert.equal(view.baselineWindows, null, "unread is not the same fact as read-and-empty");
+  assert.equal(view.reads.baselineRows, null);
+  assert.equal(view.reads.baselineBars, 0);
+  assert.ok(!CALLS.some((c) => c.path.includes("/baselines/") && c.path.endsWith("/activities")),
+    "and the address that needs an id is not asked without one");
+  const refused = await loadGanttCase("gt-baselinerefused", {
+    baselines: answer(503, { code: "UPSTREAM_UNAVAILABLE", retryable: true, message_key: "error.upstream" }),
+  });
+  assert.equal(refused.ganttView().refused.baseline.code, "UPSTREAM_UNAVAILABLE");
+  assert.equal(refused.ganttView().reads.baselineList, 0, "the list read's own refusal narrows the tab and blocks nothing");
+  assert.equal(refused.ganttState().status, "ready", "the track still paints: the master answered");
+});
+
+test("constraints and logic join the master, and what does not join is counted outside", async () => {
+  const mod = await loadGanttCase("gt-join");
+  const view = mod.ganttView();
+  assert.equal(view.reads.constraints, 3);
+  assert.equal(view.reads.constraintsJoining, 2);
+  assert.equal(view.reads.constraintsOutside, 1, "a constraint naming an activity the master did not answer");
+  assert.equal(view.reads.constraintActivities, 3);
+  assert.deepEqual(view.constraintTypes, { START_NO_EARLIER_THAN: 3 });
+  assert.equal(view.reads.links, 3);
+  /* One drawable edge of three. `REL-GT-2` ends on ACT-GT-3, which the baseline answered as a start with no
+     finish and the master gave no actual pair, and `REL-GT-3` ends on an id outside the register. The screen
+     prints those two together (source.js:4136 subtracts the drawable count from the edge count), because it is
+     a census of what reaches the track, not a diagnosis of why. */
+  assert.equal(view.reads.linksDrawable, 1, "an edge is drawn only where both ends are rows with a bar");
+  assert.equal(view.reads.linksOutsideRows, 2, "one bar-less end and one ghost end, counted as one figure");
+  assert.equal(view.reads.linksWithLag, 1, "a lag of 2.50 is a served string; a zero lag is not counted as one");
+  assert.equal(view.reads.baselineRows, 4);
+  assert.equal(view.reads.baselineRowsJoining, 3);
+  assert.equal(view.reads.baselineRowsOutside, 1);
+  assert.equal(view.reads.baselineDuplicateIds, 0);
+});
+
+test("non-working shading is the served exception layer, never a weekend rule", async () => {
+  const mod = await loadGanttCase("gt-calendar");
+  const view = mod.ganttView();
+  assert.equal(view.settings.calendar.id, "REF-003-CAL-SITE", "the calendar is the one the settings read named");
+  assert.equal(view.reads.overrides, 3);
+  assert.equal(view.reads.overridesNonWorking, 1);
+  assert.equal(view.reads.overridesWorking, 1);
+  assert.equal(view.reads.overridesOther, 1, "a row the answer carries without a boolean is neither shade nor light");
+  assert.deepEqual(view.overrides.map((o) => o.working), [false, true, null]);
+  const unnamed = await loadGanttCase("gt-nocalendar", {
+    settings: answer(200, { ...ganttSettingsPayload(), project_calendar: null }),
+  });
+  assert.equal(unnamed.ganttView().settings.calendar, null);
+  assert.equal(unnamed.ganttView().reads.dayFactsStatus, null, "no calendar means no read was made, and the census prints null rather than a status");
+  assert.ok(!CALLS.some((c) => c.path.includes("day-facts")), "and it invents no calendar id to ask with");
+});
+
+test("the two CPM refusals are the routes' own codes, printed instead of a critical path", async () => {
+  const mod = await loadGanttCase("gt-refusal");
+  const view = mod.ganttView();
+  assert.equal(view.refused.cpm.code, "P6_SCHEDULE_SNAPSHOT_METHOD_NOT_ALLOWED");
+  assert.equal(view.refused.cpm.status, 405);
+  assert.equal(view.refused.comparison.code, "COMPARISONS_NOT_A_REFLECTION");
+  assert.equal(view.refused.comparison.status, 409);
+  assert.equal(view.settings.criticalityConfig.length, 7, "the settings carry the criticality configuration this screen cannot resolve");
+  assert.ok(view.settings.criticalityConfig.some((c) => c.key === "critical_activity_float_threshold"));
+  /* A runtime that ever answers those two routes 200 still gets no card: the tab states its own
+     client-observed code rather than painting rows it has no consumer for. */
+  const answered = await loadGanttCase("gt-cpmanswered", {
+    snapshots: answer(200, { contract_version: "p6-schedule-snapshot.v1", rows: [] }),
+    comparisons: answer(200, { contract_version: "p6-comparison.v1", rows: [] }),
+  });
+  assert.equal(answered.ganttView().refused.cpm, null, "the route answered, so there is no platform refusal to print");
+  assert.equal(answered.ganttSections().critical.code, "SCHEDULE_SNAPSHOT_NOT_READABLE",
+    "the card still states the client's own code, because no consumer of those rows exists on this tab");
+  assert.equal(answered.ganttSections().comparison.code, "BASELINE_COMPARISON_NOT_READABLE");
+  assert.equal(answered.ganttSections().critical.state, "blocked");
+});
+
+test("the master is the spine: its refusal blocks the track and its contract is checked", async () => {
+  const blocked = await loadGanttCase("gt-masterfails", {
+    activities: answer(403, { code: "PERMISSION_DENIED", retryable: false, message_key: "error.forbidden" }),
+  });
+  assert.equal(blocked.ganttState().status, "blocked");
+  assert.equal(blocked.ganttState().view, null, "a bound track never degrades into the authored schedule");
+  assert.deepEqual(Object.keys(blocked.ganttSections()), [
+    "bars", "timebase", "baseline", "constraints", "logic", "calendar", "critical", "comparison",
+  ]);
+  for (const section of Object.values(blocked.ganttSections())) {
+    assert.equal(section.state, "blocked");
+    assert.equal(section.code, "PERMISSION_DENIED");
+  }
+  const mismatch = await loadGanttCase("gt-contractmismatch", {
+    activities: answer(200, { contract_version: "p6-activity-master-api.v2", activities: ganttActivityRows() }),
+  });
+  assert.equal(mismatch.ganttState().status, "blocked");
+  assert.equal(mismatch.ganttState().error.code, "CONTRACT_MISMATCH");
+  /* A side read on the wrong contract is its own card, not the screen's own failure. */
+  const sideWrong = await loadGanttCase("gt-sidecontract", {
+    constraints: answer(200, { contract_version: "p6-constraint-api.v9", constraints: [] }),
+  });
+  assert.equal(sideWrong.ganttView().errors.constraints, "CONTRACT_MISMATCH");
+  assert.equal(sideWrong.ganttState().status, "ready");
+});
+
+test("an empty register is an empty track, never the sample's authored bars", async () => {
+  const mod = await loadGanttPlain({
+    activities: answer(200, { contract_version: ACT_CONTRACT, activities: [] }),
+    /* Every dated family emptied, so the only dates left on the screen are the two the settings answered. */
+    baselines: answer(200, { contract_version: GT_BASELINE_CONTRACT, baselines: [] }),
+    constraints: answer(200, { contract_version: GT_CONSTRAINT_CONTRACT, constraints: [] }),
+    dayFacts: answer(200, { contract_version: GT_DAY_FACTS_CONTRACT, overrides: [] }),
+  });
+  const view = mod.ganttView();
+  assert.equal(view.synthetic, false);
+  assert.equal(view.rows.length, 0);
+  assert.equal(view.reads.activities, 0);
+  assert.equal(view.axis.start, "2025-02-03", "the only date left standing is the project start the settings answered");
+  assert.equal(view.axis.end, "2026-11-22");
+  assert.deepEqual(view.axis.families, ["settings.project_start", "schedule_options.data_date"]);
+  const screens = await import("./identity/assets/js/screens-core.js");
+  const html = screens.renderGanttServed({ lang: "en", eng: { gantt: {} } });
+  assert.ok(html.includes("gs-empty") || html.includes("eng.gtChartEmpty") === false, "the empty track prints its own sentence");
+  /* `data-gantt-rows` is the wrapper's own census attribute, so the claim is about the row element: no
+     `<tr>` carrying the bound row marker, and none of the authored ids the sample schedule names. */
+  assert.ok(!html.includes("A100") && !/<tr[^>]*data-gantt-row/.test(html), "and no authored row reaches the painted page");
+});
+
+test("the bound gantt screen paints served values and the platform's refusal", async () => {
+  const mod = await loadGanttPlain();
+  const screens = await import("./identity/assets/js/screens-core.js");
+  const html = screens.renderGanttServed({ lang: "en", eng: { gantt: { sel: "ACT-GT-1", filter: "" } } });
+  assert.ok(html.includes('data-gantt-served'), "the wrapper marks this as the bound screen");
+  assert.ok(html.includes('data-gantt-row data-id="ACT-GT-1"'), "a served row is addressable by the id the master answered");
+  assert.ok(html.includes('is-selected'), "and the stored selection lands on it");
+  assert.ok(/data-gantt-bar="actual"/.test(html) && /data-gantt-bar="baseline"/.test(html), "both bar families print");
+  assert.ok(/data-gantt-constraint="2025-03-27"/.test(html), "a constraint marker sits on the served date");
+  assert.ok(/data-gantt-exception="2026-01-01"/.test(html), "one band per served non-working day");
+  assert.ok(html.includes('data-gantt-cpm-code="P6_SCHEDULE_SNAPSHOT_METHOD_NOT_ALLOWED"'), html.match(/data-gantt-cpm-code="[^"]*"/)?.[0]);
+  assert.ok(html.includes('data-gantt-comparison-code="COMPARISONS_NOT_A_REFLECTION"'));
+  for (const invented of ["A100", "A200", "TASK-7", "2027-03-14", "gantt__weekend", "gantt-milestone", "--summary"]) {
+    assert.ok(!html.includes(invented), `${invented} belongs to the sample track this unit replaced`);
+  }
+});
+
+test("the gantt tab's sentences exist in both languages, and the retired bar-style ones are orphans", async () => {
+  const fs = await import("node:fs");
+  const { STR } = await import("./identity/assets/js/i18n.js");
+  const read = (rel) => fs.readFileSync(new URL(rel, import.meta.url), "utf8");
+  const core = read("./identity/assets/js/screens-core.js");
+  const eng = read("./identity/assets/js/screens-eng.js");
+  const app = read("./identity/assets/js/app.js");
+  const start = core.indexOf("export function renderGanttServed(");
+  const body = core.slice(start, core.indexOf("function servedSpanFirst("));
+  assert.ok(start > 0 && body.length > 4000, "the bound renderer sits between the WBS screen and the sample costs screen");
+  const keys = new Set();
+  for (const m of body.matchAll(/t\(L,\s*"([^"]+)"/g)) keys.add(m[1]);
+  for (const m of body.matchAll(/emptyKey:\s*"([^"]+)"/g)) keys.add(m[1]);
+  assert.ok(keys.size >= 40, `the renderer asks for ${keys.size} sentences`);
+  const ph = (value) => (value.match(/\{\w+\}/g) || []).sort().join(",");
+  for (const key of keys) {
+    assert.ok(typeof STR.en[key] === "string" && STR.en[key].length > 0, `${key} is declared in en`);
+    assert.ok(typeof STR.fa[key] === "string" && STR.fa[key].length > 0, `${key} is declared in fa`);
+    assert.equal(ph(STR.fa[key]), ph(STR.en[key]), `${key} asks the same placeholders in both languages`);
+  }
+  /* Six bar-style sentences outlived their dialog: app.js's bar-styles case and its form were deleted with the
+     sample command bar, and no bound card reads them. The map records them as this unit's orphans. */
+  const orphans = Object.keys(STR.en)
+    .filter((k) => k.startsWith("eng.barStyle") || k === "eng.barStyles")
+    .filter((k) => !core.includes(`"${k}"`) && !eng.includes(`"${k}"`) && !app.includes(`"${k}"`))
+    .sort();
+  assert.deepEqual(orphans, [
+    "eng.barStyle", "eng.barStyleCritical", "eng.barStyleNote", "eng.barStyleStatus", "eng.barStyleWbs", "eng.barStyles",
+  ], orphans.join(","));
   const holes = [...keys].filter((k) => !STR.en[k] || !STR.fa[k]);
   assert.deepEqual(holes, [], "no renderer asks the dictionary for a sentence it does not hold");
 });

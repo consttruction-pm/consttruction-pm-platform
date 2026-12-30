@@ -996,20 +996,24 @@ async function main() {
       record("WB-CHIP-wbs-tab-carries-the-served-project", live.meta.includes(target), live.meta);
       record("WB-CHIP-the-nav-count-is-the-answered-nodes",
         Number(String(live.nav || "").replace(/[^\d]/g, "")) === truth.count, { chip: live.nav, route: truth.count });
-      await page.evaluate(`location.hash = "#/engineering/gantt"`);
+      /* And the sibling moves again. Map item 25 bound the gantt route and deleted the authored schedule
+         that made it the sample side of this comparison, so the leg now steps to the relationships tab,
+         which paints the prototype's links over the prototype's activities and holds no served node, no
+         `data-wbs-tree` and no bound row of any kind. */
+      await page.evaluate(`location.hash = "#/engineering/relationships"`);
       await page.waitFor(
-        `(() => document.querySelectorAll("tr.row-activity").length > 0 && Boolean(document.querySelector(".eng-viewbar")))()`,
-        "the gantt route paints its own sample schedule", PAINT_WAIT,
+        `(() => document.querySelectorAll(".rel-page-table tbody tr").length > 0 && Boolean(document.querySelector('[data-action="add-relationship"]')))()`,
+        "the relationships tab paints its authored link table", PAINT_WAIT,
       );
       const sibling = await page.evaluate(`(() => ({
         chip: (document.querySelector(".statusbar__demo") || {}).textContent || "",
         boundRows: document.querySelectorAll("tr.wbs-row").length,
         wbsTree: Boolean(document.querySelector("[data-wbs-tree]")),
-        activities: document.querySelectorAll("tr.row-activity").length,
+        links: document.querySelectorAll(".rel-page-table tbody tr").length,
       }))()`);
-      observed.chip_gantt = sibling;
+      observed.chip_sibling = sibling;
       record("WB-CHIP-sibling-tab-is-labelled-sample", /demo|sample|نمونه/i.test(sibling.chip), sibling.chip);
-      record("WB-CHIP-sibling-tab-holds-no-bound-rows", sibling.boundRows === 0 && !sibling.wbsTree && sibling.activities > 0,
+      record("WB-CHIP-sibling-tab-holds-no-bound-rows", sibling.boundRows === 0 && !sibling.wbsTree && sibling.links > 0,
         sibling);
       await page.evaluate(`location.hash = "#/engineering/wbs"`);
       await page.waitFor(`document.querySelectorAll("tr.wbs-row").length > 0`,
@@ -1171,7 +1175,7 @@ async function main() {
     tree_mode: observed.tree_mode,
     filter: observed.filter,
     selection: observed.selection,
-    chip: { wbs: observed.chip_wbs, gantt: observed.chip_gantt },
+    chip: { wbs: observed.chip_wbs, sibling: observed.chip_sibling },
     load_family: observed.load_family,
     probe_writes: observed.probe_writes,
     reload_seed: observed.reload_seed,
