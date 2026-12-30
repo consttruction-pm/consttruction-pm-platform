@@ -61,7 +61,7 @@
  * typo: `build-key-matrix.mjs` shortens the keyboard matrix's `cubi_impl` column by rewriting every
  * `apps/web/src/workspace-desktop-shell.ts` to `shell.ts` before it clips the cell to 110 characters, so the derived
  * document publishes 23 cites of a file the repository has never carried, and the clip can cut a line number in half.
- * Repaired, the prose table reads 423 full-path, 320 basename-unique, 22 suffix-unique, 8 cell-qualified over 773
+ * Repaired, the prose table reads 428 full-path, 320 basename-unique, 22 suffix-unique, 8 cell-qualified over 778
  * cites, and the count sits where it does because eight of the base cites were fakes this unit reworded away rather
  * than re-pointed: a sentence that *describes* a dead cite should name the shape, not print a coordinate it knows is
  * wrong.

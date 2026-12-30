@@ -495,7 +495,7 @@ artifact.
   those cites were ones a reader could not open: 33 named a file the repository does not carry, 33 abbreviated a
   basename several files share with nothing in the same unit to say which, 24 landed on a blank line. They sat in 12
   documents, the worst six being the derived keyboard matrix (23), the closure (14), the register (16), the admin
-  closure (9), the blocked inventory (9) and the toolbar note (5). Repaired, the prose table publishes 773 cites as 423
+  closure (9), the blocked inventory (9) and the toolbar note (5). Repaired, the prose table publishes 778 cites as 428
   full-path, 320 basename-unique, 22 suffix-unique, 8 cell-qualified, and `--check` is green on both scopes.
 * The biggest single cause was an instrument, not a typo, and it was the same defect COV-04 found in the ledgers.
   `build-key-matrix.mjs` shortens the keyboard matrix's `cubi_impl` column by rewriting every
@@ -517,8 +517,8 @@ artifact.
   name belongs to" - and printing a fake cite to explain a fake cite is how an audit ends up teaching the shape it is
   complaining about. The repair states the range in words ("at lines 121 and 145 of `p6_financial_period_api.py`",
   "`pages.txt` lines 5320-5325"), which the cite regex ignores on purpose, so the sentence keeps its evidence without
-  publishing a coordinate it knows is wrong. The section you are reading then adds eleven cites of its own, all of them
-  measured, which is why the committed table publishes 773.
+  publishing a coordinate it knows is wrong. The section you are reading then adds sixteen cites of its own, all of them
+  measured, which is why the committed table publishes 778.
 * Nine markdown plants ride a temp copy under `KEY_PATH_MD`, alongside the eight ledger plants. The prose rules are
   unit rules, and a planted ledger row cannot test them: `md-cell-alone` proves a table row's second cell may not
   borrow the first cell's corpus, `md-bullet-split` proves a bullet may not borrow the previous bullet's, and
@@ -544,6 +544,23 @@ artifact.
   a sentence claims is on that line actually is, with the rows already measured for it - `help-topic-verdicts.tsv`
   rows 31/36, `tests/test_summarize_spread_removal_v26.py`'s docstring, and the user preferences note's cites that
   this unit cleared for openability but did not re-read for content.
+* Merging `4e74a0cc4` into this branch proved the limit on the spot, because a landing that rewrites a file moves every
+  coordinate the prose below it names. Line 345 of `lf-needle-audit.py` - the `.py` filter D-742 names as the reason two
+  merged PRs could not change the fence's file count - sits at
+  `docs/qa/tools/v26-help-parity-audit/lf-needle-audit.py:358` once HS-037 grows the fence thirteen lines above it, and
+  what sits at 345 now is another line of the same function body, so it still reads as code and the guard stayed green
+  the whole time. Four more coordinates were already mis-pointed when this branch arrived, two of them moved again under
+  it, and each was corrected against the merged tree rather than
+  left for the next unit: the register's self-cite to line 3368 belonged to a neighbouring row, while the sentence
+  beside it names the line where D-737's row lists what it left open,
+  `docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md:3998`; D-743's two cites into this README wanted the idempotence property
+  and the pending-patch booking, `docs/qa/tools/v26-help-parity-audit/README.md:208-213` and
+  `docs/qa/tools/v26-help-parity-audit/README.md:218-222`, not the reachability paragraph they landed on; and KB-04b's
+  row cited lines 469-472 of `tests/test_key_matrix_check.py` for a shallow skip when that leg reads the carry file and
+  never skips, while `tests/test_key_matrix_check.py:508-511` is the check and the skip it describes. Both tables were
+  then re-emitted on the merged head: 396 cites across 5 ledgers, and the prose table moves only by the five cites this
+  note adds - 773 to 778 as 428 full-path, 320 basename-unique, 22 suffix-unique, 8 cell-qualified - with both scopes
+  green.
 * Both scopes need only the working tree, so neither takes a `fetch-depth: 1` skip. Measured on this branch:
   `--check` (both scopes) 19 s, `--md --check` 12 s, the 17-plant `KEY_PATH_CONTROL=1` pass 71 s, all green.
 

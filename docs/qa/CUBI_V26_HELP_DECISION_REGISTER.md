@@ -3602,7 +3602,7 @@ lines of `docs/qa/CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.md` and the same 44
 neither the carry file beside them nor a note that it needed re-emitting; #2878 re-emitted 54 of that carry
 file's 65 lines and 95 of the keyboard matrix and left the class standing one row over; CI cannot
 see the class at all, because `.github/workflows/ci.yml:36` checks out without a `fetch-depth`, the clone
-is shallow, and `tests/test_key_matrix_check.py:469-472` skips on that. This row therefore books 45 plus
+is shallow, and `tests/test_key_matrix_check.py:508-511` skips on that. This row therefore books 45 plus
 23 of the quartet rather than a clean 69, and re-emitting another line's carry file is not this unit's to
 do. Line endings held: 0 bare LF across every changed `.md`, `.py`, `.ts`, `.mjs`. **CI on the head this unit pushed before the rebases**, `fa286ceb9`, — run 52067609577 — came back with the
 web, PostgreSQL-integration and typecheck legs green and all three python lanes red on the same three assertions,
@@ -4149,7 +4149,7 @@ the two recorded e2e conditions name what they measured
 
 **Why this row exists.** D-737's row ended by listing what it left open, and one entry on that list
 is this line's own instrument: the two directory-only e2e reds
-(`docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md:3368`), alongside a RAM wrapper this line's queue
+(`docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md:3998`), alongside a RAM wrapper this line's queue
 carried as red. None of the three is what its red said. `node --test e2e/witness-teardown.test.mjs`
 at `f8b044d77` gave 14 tests / 13 pass / 1 fail in 1,307 ms, the leg failing with `actual:
 'removed'`; `node --test e2e/witness-control.test.mjs` gave no verdict at all, because an
@@ -4792,7 +4792,7 @@ inside the walked set; and `#2901` rewrote two files already inside it
 (`tests/test_line_regime_needles_v26.py` and `tests/test_project_website_reports_v26.py`) without
 adding or removing a name, which is why the walked count stayed 1064 across the three merges that
 changed content under it. `#2898` and `#2899` brought no `.py` at all, because the collector keeps
-only names ending `.py` (`lf-needle-audit.py:345`), so none of the 2 files `#2898` moved (one
+only names ending `.py` (`lf-needle-audit.py:358`), so none of the 2 files `#2898` moved (one
 `.md`, one `.tsv`) and none of the 3 `#2899` moved (one `.log`, two `.md`) ends `.py`, and what the
 collector ignores cannot change how many files the fence opens. The branch takes all seven, so the
 walk was repeated over the tree they leave instead of assumed: main at `94b776b569` reads `audited
@@ -4951,7 +4951,7 @@ which is why this unit can say it moved no verdict and no carried sentence. Afte
 on the date its own note states, and the three names are `057f49c20` x35, `2a4ebced6` x6,
 `322631bf6` x2, each with `merge-base --is-ancestor origin/main` rc=0. A second `--emit` writes the
 same 43,949 bytes (sha256 `95a709f394`), which is the idempotence property
-`docs/qa/tools/v26-help-parity-audit/README.md:196` asks for: a reconciled tree emits nothing, so
+`docs/qa/tools/v26-help-parity-audit/README.md:208-213` asks for: a reconciled tree emits nothing, so
 the residual diff is now only this unit's own repair. The emit also writes the file back LF -
 43,949 bytes on disk with 0 CRLF and 44 bare LF, which is the shape main's blob has - so the 44
 bytes the working copy lost against the 43,993 bytes `git checkout` had restored are autocrlf's
@@ -4992,7 +4992,7 @@ with `CONTROL unreachable_commit caught=true PROVENANCE_UNREACHABLE_COMMIT`,
 the fixed file rather than only on the broken one.
 
 **The CI half is an owner action, and it is measured here, not quoted.**
-`docs/qa/tools/v26-help-parity-audit/README.md:204-208` books
+`docs/qa/tools/v26-help-parity-audit/README.md:218-222` books
 `line5-key-matrix-repro.pending-2026-12-28.patch` as unapplied because GitHub refuses a push whose
 commits touch `.github/workflows/` from this host's credential, and says applying it is one owner
 action. Read on this host: `gh auth status` prints `Token scopes: 'gist', 'read:org', 'repo'` - no

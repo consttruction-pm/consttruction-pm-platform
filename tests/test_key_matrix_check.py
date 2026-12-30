@@ -1613,7 +1613,7 @@ def test_the_markdown_path_claims_table_matches_the_committed_prose() -> None:
 
     ``--md --check`` re-scans every tracked ``.md`` under ``docs/qa`` unit by unit - a table cell or a paragraph, with a
     list item counting as its own paragraph - and refuses both a table that has drifted from that derivation and any of
-    the 773 cites outside full-path / suffix-unique / basename-unique / cell-qualified. The measurement this unit landed
+    the 778 cites outside full-path / suffix-unique / basename-unique / cell-qualified. The measurement this unit landed
     with was 90 refused cites of the 770 the fourteen prose documents printed at ``11244cb0e`` - 33 naming no tracked
     file at all, 33 abbreviating a shared basename with nothing in the same unit to say which, 24 landing on a blank
     line, across twelve documents; the single biggest cause was not a typo but ``build-key-matrix.mjs`` shortening
@@ -1683,3 +1683,17 @@ def test_the_markdown_path_claims_table_matches_the_committed_prose() -> None:
     assert not [r for r in rows if re.search(r"(^|/)shell\.ts:", r[3])], "a clipped shell.ts cite is published again"
     assert not [r for r in rows if r[3].endswith("job_services_routes.py:175")], "the blank-line route cite is back"
     assert not [r for r in rows if r[3].endswith("tests/test_key_matrix_check.py:482")], "the blank-line leg cite is back"
+
+    # What merging 4e74a0cc4 exposed: a landing that rewrites a file moves every coordinate the prose below it names,
+    # and it moves them quietly, because the displaced line still holds code. Each superseded form stays refused here,
+    # and each repaired one reads back with the sentence the register quotes at it.
+    for gone in ("lf-needle-audit.py:345", "docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md:3368",
+                 "docs/qa/tools/v26-help-parity-audit/README.md:196",
+                 "docs/qa/tools/v26-help-parity-audit/README.md:204-208",
+                 "tests/test_key_matrix_check.py:469-472"):
+        assert not [r for r in rows if r[3].endswith(gone)], "the drifted cite %s is published again" % gone
+    needle = cell[("docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md", "lf-needle-audit.py:358")]
+    assert needle[4] == "basename-unique", needle
+    assert "endswith" in needle[8], "the fence's .py filter is no longer the line D-742 names, so that row needs re-measuring"
+    idem = cell[("docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md", "docs/qa/tools/v26-help-parity-audit/README.md:208-213")]
+    assert "idempotent" in idem[8], idem
