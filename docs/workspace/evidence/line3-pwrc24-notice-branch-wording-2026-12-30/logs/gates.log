@@ -1,0 +1,483 @@
+# PWRC-24 gates - the battery this unit's pack carries, verbatim from one shell run on the seated tree,
+# taken 2026-12-30T03:17:53Z by `bash /d/Temp/pwrc-x20.sh pwrc-x23.log --with-family` in D:/Temp/line3-pub001d-wt.
+# Every leg prints its own command line indented under its `===` header and its `rc=` on the line after its
+# output, so a figure quoted from this pack names the leg that printed it. The tree is line3/pwrc24-notice-
+# branch-wording-2026-12-30 rebased onto live main 11244cb0e with D-749 seated and the register row, the harness
+# repair, the new gate and the census present as the working tree at battery time; this file is the
+# battery's own print, copied into the pack afterwards without touching a line of it.
+# The row was first seated at D-748. logs/number-survey.log shows that heading claimed by a line outside main
+# - open pull #2909, branch line4/row107-except-list-loud-2026-12-29 - so the seat moved to D-749, the first
+# free number, and this is the battery taken after the move. The branch was rebased twice since the first
+# battery ran: onto 54baf1537 (#2908), then 4974122b9 (#2906, COV-04), then 11244cb0e (#2910, COV-04f); this pass is
+# the last of them, so it is the tree the pull request ships. The pass on 54baf1537 is what the header
+# compares against, and its two failing divider legs are excerpted in a labelled section below: 15 of these 21 legs print the same figures as the pass taken on 54baf1537 and 6 moved: `the branch and the commit it was cut from`, `the shared selector suite`, `register-decision-numbers --check`, `build-key-matrix --check`, `the new gate, alone`, `the family this unit's repair touches (7 neighbo`. Nothing among the moved ones changed shape - the base leg names the tip this branch now sits on, the register leg reads the seated number where it read the refused one, build-key-matrix prints the new audited sha together with the keyboard ledger's byte counts that #2906 moved, and three lines are this host's wall clock (the selector suite's per-assertion ms, the gate alone, the family). No count, verdict, rc or assertion moved.
+# One leg prints rc=1 on purpose: the repo's own ci-witness-verdict.mjs grading the artifact this row is cut
+# for, which is red, and refusing it - that refusal is the claim being measured, not a failure of it.
+
+
+=== worktree and what this unit moves
+    $ git status --porcelain
+ M apps/web/e2e/project-website-v26.mjs
+ M docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md
+ M docs/workspace/evidence/line3-pwrc23-element-style-key-map-2026-12-29/logs/gates.log
+?? docs/workspace/evidence/line3-pwrc24-notice-branch-wording-2026-12-30/
+?? tests/test_pwrc24_notice_branch_wording.py
+    rc=0
+
+=== the branch and the commit it was cut from
+    $ git log -1 --format=...
+    head of origin/main this branch was cut from: 11244cb0e 2026-12-30T05:48Z COV-04f: re-derive the carry provenance main can read after #2906 (#2910)
+    this branch tip (uncommitted tree at battery time): 11244cb0e
+
+=== diff shape
+    $ git diff --numstat
+16	11	apps/web/e2e/project-website-v26.mjs
+21	1	docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md
+19	0	docs/workspace/evidence/line3-pwrc23-element-style-key-map-2026-12-29/logs/gates.log
+    rc=0
+
+=== node --check the repaired harness
+    $ node --check apps/web/e2e/project-website-v26.mjs
+    rc=0
+
+=== the harness bytes, both line regimes
+    $ git cat-file -s / tr -d CR / wc -c
+    base blob (git cat-file -s): 74470 B
+    base blob, CR stripped:      74470 B
+    working file as checked out: 76507 B
+    working file, CR stripped:   75298 B
+    CRLF endings in the working file: 1209
+    rc=0
+
+=== the blob the red run tested, against this branch's base
+    $ git rev-parse / merge-base --is-ancestor / git diff --numstat
+    blob at the tested sha 2c27d98cf4: 31efe8aaede71e3397339b9f644f31de5e7cd646
+    blob at this branch tip:           31efe8aaede71e3397339b9f644f31de5e7cd646
+    2c27d98cf4 is an ancestor of this tree: yes
+    git diff --numstat 2c27d98cf4 HEAD -- harness: [] (empty means the run tested this base blob)
+    rc=0
+
+=== the 13 notice waits, as shipped
+    $ py -3 -I /d/Temp/pwrc_y15.py apps/web/e2e/project-website-v26.mjs
+  :646   publish notice             noticeState=ok && startsWith('Published') && includes(' pages)')
+  :683   site edit notice           noticeState=ok && includes('and re-rendered its files')
+  :707   scheme create notice       noticeState=ok && startsWith('Saved scheme')
+  :716   scheme delete notice       noticeState=ok && startsWith('Deleted scheme')
+  :728   site delete notice         noticeState=ok && includes('and only its files')
+  :762   graphics publish notice    noticeState=ok && startsWith('Published') && includes(' pages)')
+  :797   graphics-off republish notice noticeState=ok && includes('and re-rendered its files')
+  :862   reports publish notice     noticeState=ok && startsWith('Published') && includes(' pages)')
+  :899   reports-off republish notice noticeState=ok && includes('and re-rendered its files')
+  :1019  element scheme create notice noticeState=ok && startsWith('Saved scheme')
+  :1109  element scheme publish notice noticeState=ok && startsWith('Published') && includes(' pages)')
+  :1138  size refusal notice        noticeState=error && includes('point size')
+  :1151  repaired size notice       noticeState=ok && startsWith('Replaced scheme')
+  waitForNotice sites: 13
+    rc=0
+
+=== the same waits on the base blob (the pre-repair text)
+    $ py -3 -I /d/Temp/pwrc_y15.py /d/Temp/pwrc-x21-before.mjs
+  :646   publish notice             noticeState=ok && startsWith('Published')
+  :683   edit notice                noticeState=ok && startsWith('Saved')
+  :707   scheme notice              noticeState=ok && includes('scheme')
+  :716   scheme delete notice       noticeState=ok && startsWith('Deleted scheme')
+  :728   site delete notice         noticeState=ok && startsWith('Deleted')
+  :762   graphics publish notice    noticeState=ok && startsWith('Published')
+  :797   graphics-off republish notice noticeState=ok && startsWith('Saved')
+  :862   reports publish notice     noticeState=ok && startsWith('Published')
+  :899   reports-off republish notice noticeState=ok && startsWith('Saved')
+  :1019  element scheme notice      noticeState=ok && includes('scheme')
+  :1109  element scheme publish notice noticeState=ok && startsWith('Published')
+  :1138  size refusal notice        noticeState=error && includes('point size')
+  :1151  repaired size notice       noticeState=ok && startsWith('Saved scheme')
+  waitForNotice sites: 13
+    rc=0
+
+=== the shared selector suite
+    $ node apps/web/e2e/harness-selectors.test.mjs
+✔ the eaten-escape scan is not vacuous: it reads the shape the witnesses shipped (0.6622ms)
+✔ the scan convicts the text this unit repaired and clears the shipped harnesses (3.2225ms)
+✔ the shipped dialogState hands the page the read the file says, and the labels survive it (9.8821ms)
+✔ the other three witnesses now hand the page the pattern their file shows (83.3201ms)
+ℹ tests 71
+ℹ suites 0
+ℹ pass 71
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 58768.6588
+    rc=0
+
+=== preflight on the repaired file
+    $ node docs/qa/tools/v26-help-parity-audit/preflight-witness-hooks.mjs apps/web/e2e/project-website-v26.mjs apps/web/src
+harness: apps\web\e2e\project-website-v26.mjs
+web sources: D:\Temp\line3-pub001d-wt\apps\web\src
+attributes painted through .dataset assignments: 216
+attr names: 33/33 resolved
+attr=value pairs: 27/27 resolved
+command ids: 1/1 resolved
+api routes: 3/3 resolved
+PREFLIGHT GREEN: every asserted hook, command id and route resolves in the merged sources
+    rc=0
+
+=== preflight on the base blob, same corpus (the pair must agree)
+    $ node docs/qa/tools/v26-help-parity-audit/preflight-witness-hooks.mjs /d/Temp/pwrc-x20-before.mjs apps/web/src
+harness: ..\pwrc-x20-before.mjs
+web sources: D:\Temp\line3-pub001d-wt\apps\web\src
+attributes painted through .dataset assignments: 216
+attr names: 33/33 resolved
+attr=value pairs: 27/27 resolved
+command ids: 1/1 resolved
+api routes: 3/3 resolved
+PREFLIGHT GREEN: every asserted hook, command id and route resolves in the merged sources
+    rc=0
+
+=== the line-regime fence, --check
+    $ py -3 -I docs/qa/tools/v26-help-parity-audit/lf-needle-audit.py --check
+audited 1067 files, 0 findings: lf-needle-on-raw-read=0, bare-lf-split-on-raw-read=0, crlf-needle-on-read=0
+3 claims, 0 refusing
+    rc=0
+
+=== the line-regime fence, --control
+    $ py -3 -I docs/qa/tools/v26-help-parity-audit/lf-needle-audit.py --control
+  lf-needle-on-raw-read: bites (a needle literal containing "\n" is matched against text this checkout reads through the host's line regime)
+  bare-lf-split-on-raw-read: bites (text read raw is split on exactly "\n" and its pieces are used whole, so a CRLF worktree hands them a trailing CR)
+  crlf-needle-on-read: bites (a literal containing "\r\n" is matched against a read outside a regime probe, pinning the verdict to one host's line regime)
+control 3 plants, 0 not biting
+    rc=0
+
+=== register-decision-numbers --check
+    $ node docs/qa/tools/v26-help-parity-audit/register-decision-numbers.mjs --check --base=/d/Temp/pwrc-main-register3.md
+register 77 row headings, 77 distinct, max D-749, 0 duplicated, 0 malformed, 188 lead-in paragraphs, 0 glued, 76/77 headings separated, 1 flush (1 sheltered, 0 stale), dividers at 5303
+base D:/Temp/pwrc-main-register3.md: 76 headings, 0 lost here
+  sheltered: D-613 at line 675 - named in register-decision-numbers.exceptions, not rewritten here
+7 claims, 0 refusing
+    rc=0
+
+=== register-decision-numbers --control
+    $ node docs/qa/tools/v26-help-parity-audit/register-decision-numbers.mjs --control
+  decision-number-duplicate: bites (no two rows may book the same `### D-<n>` number)
+  decision-heading-malformed: bites (a `### D` row heading must read `### D-<digits> ` plus a title)
+  decision-row-lost-from-base: bites (every row the base ref carries must still be present here)
+  rules-divider-shape: bites (one `---` divider above the rules heading, with a blank line kept above it)
+  row-heading-blank: bites (a `### D-<n>` row heading is separated from what precedes it by a blank line)
+  row-heading-blank-exemption-live: bites (every sheltered heading named in the exceptions file is still glued here)
+  paragraph-lead-in-blank: bites (a paragraph opened by a bold lead-in is separated from what precedes it by a blank line)
+control 7 plants, 0 not biting; the unmutated copy refuses 0 ways
+    rc=0
+
+=== the red artifact, graded by the repo's own verdict instrument
+    $ node docs/qa/tools/v26-help-parity-audit/ci-witness-verdict.mjs /d/Temp/pwrc24-artifact/apps/web/e2e/artifacts/project-website-v26 --expect=2c27d98cf459047926c84d116c3e655164ab2a0d
+instrument ci-witness-verdict.mjs root=D:\Temp\line3-pub001d-wt files=1
+FILE project-website-v26/witness.json verdict=RED status=failed scenarios=9 pass=8 fail=1 gitHead=2c27d98cf testedCodeSha=2c27d98cf capturedAt=2026-12-29T22:37:53.394Z problems=[status=failed; scenarios_not_passing fail=1]
+VERDICT refused red=1 of 1 reports (fixtures_skipped=0)
+    rc=1
+
+=== line5-closure-census
+    $ node docs/qa/tools/v26-help-parity-audit/line5-closure-census.mjs
+census keyboard=136 ({"VERIFIED":91,"BLOCKED":21,"DOCUMENTED DIVERGENCE":24}) context=193 ({"VERIFIED":180,"BLOCKED":9,"DOCUMENTED DIVERGENCE":4}) search=52 ({"VERIFIED":44,"DOCUMENTED DIVERGENCE":8})
+census toolbar=139 ({"MATCH":84,"ENTERPRISE_SCOPE":6,"PARTIAL":28,"GAP":15,"DOCUMENTED_DIVERGENCE":5,"P6_DESKTOP_ONLY":1}) register=141 rows, line-5 verified=51 partial=1 zero-scenario=0
+GREEN: line 5's four ledgers and its witness rows are in the closed dispositions this census pins
+    rc=0
+
+=== build-key-matrix --check
+    $ node docs/qa/tools/v26-help-parity-audit/build-key-matrix.mjs --check
+ "RESOLVED_BY_TOOLS002 — The row stayed BLOCKED while there was no automatic reorganization to disable. TOOLS-002 shipped it": 1,
+ "KEY_REASSIGNED": 1
+}
+coverage: menus 7, menu items 432, cascades 89, reach 22, context 14, search rows 72, runtime catalogue rows 34
+CHECK NOTE prose_heads quoted=4 unknown=0 from_dumps=45d2c2b05,535a915ab,19dfd040b from_ci_runs=95
+CHECK NOTE dump_head catalogue=45d2c2b05:ancestor probes=45d2c2b05:ancestor audited=11244cb0e
+CHECK NOTE eol_only docs/qa/CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.tsv - committed as LF, checked out with 137 CRLF endings (358590B on disk vs 358453B committed); normalisation, not drift
+CHECK NOTE eol_only docs/qa/CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.md - committed as LF, checked out with 170 CRLF endings (100677B on disk vs 100507B committed); normalisation, not drift
+CHECK NOTE eol_only docs/workspace/evidence/v26-keyboard-parity-2026-12-01/key-audit-v26/search-matrix.tsv - committed as LF, checked out with 73 CRLF endings (4524B on disk vs 4451B committed); normalisation, not drift
+CHECK RESULT GREEN written=0 compared=3 eol_only=3
+    rc=0
+
+=== the new gate, alone
+    $ py -3 -I -m pytest tests/test_pwrc24_notice_branch_wording.py -q
+.......................                                                  [100%]
+23 passed in 14.33s
+    rc=0
+
+=== git diff --check (whitespace fence on this unit's own diff)
+    $ git diff --check
+    rc=0
+
+=== the family this unit's repair touches (7 neighbours + this gate)
+    $ py -3 -I -m pytest tests/test_pwrc24_notice_branch_wording.py tests/test_pwrc22_plain_page_count.py tests/test_pwrc23_element_style_key_map.py tests/test_pwrc20_legend_trace.py tests/test_e2e_harness_register_census.py tests/test_register_decision_numbers.py tests/test_line_regime_needles_v26.py tests/test_matrix_row_shape.py -q
+    started 2026-12-30T02:59:57Z
+........................................................................ [ 54%]
+...........................................................              [100%]
+131 passed in 587.76s (0:09:47)
+    rc=0
+    finished 2026-12-30T03:09:58Z
+
+# --- the seat's own seam, caught by this register line's control leg -------------------------------
+#
+# The pass above was taken after one correction. The row was first seated as `row_lines + [""]` above the
+# `---` divider that stands over `## Rules this register keeps for every future unit`, and a blank line was
+# already kept above that divider, so the divider ended up under two blanks. `--check` cannot see that (it asks
+# only that the line directly above the divider is blank), but `--control` plants exactly that mutation - delete
+# the blank above the divider - and a stacked pair absorbs it, so the plant reported `rules-divider-shape: does
+# not bite` and the leg refused, and the two divider legs of tests/test_register_decision_numbers.py failed in
+# the family run of that same pass (printed verbatim below). The seat was fixed by deleting one of the two
+# blanks (D:/Temp/pwrc_y18.py, which refuses to write unless the divider is under exactly two), and the print
+# below it is D:/Temp/pwrc_y19.py: it rebuilds the defective shape on a copy of the register, points the tool at
+# that copy through CUBI_DECISION_REGISTER, and runs --check and --control on both, so the before and the after
+# are the same command on two files rather than two different readings.
+=== the register as it stands (the seat, fixed)
+    lines: 5314 | rules divider at 5303 | blank lines stacked above it: 1 | blank runs by length: [(1, 544), (2, 3)]
+    the three lines above the divider: ['', '**Rule 4.** Booked once, here, at the number live main offers - and not at the number this row was drafted under. `logs/number-survey.log` carries both derivations, each opening with a live fetch so that *main* is the remote ref and not a remembered one. The first pass offered D-748 and refused it: *D-748 is claimed by a ref outside main - #2909 line4/row107-except-list-loud-2026-12-29, origin/line4/row107-except-list-loud-2026-12-29 - so it is not a heading to land on top of*, and the free-number list under that refusal begins at D-749. The seat moved to it and the same instrument re-ran on the tree this unit ships: offered heading D-749 | on live main: False | claimed by a branch or open PR not in main: no; the first free number from 749 upward, counting main and every claim read above: D-749; KEEP THE NUMBER, land as seated: True. Both passes read the same main register - 76 headings, all distinct, max D-747, D-749 among them: False - at the tip the second pass names, `4974122b9 2026-12-30T04:41Z COV-04: every file a ledger names must be one a reader can open (#2906)`, and the branch under the seat was rebased onto that tip before the battery, which is why the same leg reads `this head 4974122b9b | this branch 0 commit(s) above main`. The verdict travels with its bounds: the survey reads 2,101 origin refs, of which 285 moved within 21 days (1,815 older are counted, not guessed at); of the 138 open pulls against main it resolves 8 heads and leaves 130 unread; the branch claims at or above D-740 outside main are 2 - D-746, which #2882 books, and D-748, the number this row stepped off - and both of those belong to those lines rather than this one. The seat itself adds exactly one heading over main: 77 distinct, the new one being D-749. The number is re-derived once more immediately before the squash, because any line can land in between.', '']
+
+=== the reconstructed pre-fix copy (D:/Temp/pwrc-y19-defective.md, the register with one blank added above the divider)
+    lines: 5315 | rules divider at 5304 | blank lines stacked above it: 2 | blank runs by length: [(1, 543), (2, 4)]
+    the three lines above the divider: ['**Rule 4.** Booked once, here, at the number live main offers - and not at the number this row was drafted under. `logs/number-survey.log` carries both derivations, each opening with a live fetch so that *main* is the remote ref and not a remembered one. The first pass offered D-748 and refused it: *D-748 is claimed by a ref outside main - #2909 line4/row107-except-list-loud-2026-12-29, origin/line4/row107-except-list-loud-2026-12-29 - so it is not a heading to land on top of*, and the free-number list under that refusal begins at D-749. The seat moved to it and the same instrument re-ran on the tree this unit ships: offered heading D-749 | on live main: False | claimed by a branch or open PR not in main: no; the first free number from 749 upward, counting main and every claim read above: D-749; KEEP THE NUMBER, land as seated: True. Both passes read the same main register - 76 headings, all distinct, max D-747, D-749 among them: False - at the tip the second pass names, `4974122b9 2026-12-30T04:41Z COV-04: every file a ledger names must be one a reader can open (#2906)`, and the branch under the seat was rebased onto that tip before the battery, which is why the same leg reads `this head 4974122b9b | this branch 0 commit(s) above main`. The verdict travels with its bounds: the survey reads 2,101 origin refs, of which 285 moved within 21 days (1,815 older are counted, not guessed at); of the 138 open pulls against main it resolves 8 heads and leaves 130 unread; the branch claims at or above D-740 outside main are 2 - D-746, which #2882 books, and D-748, the number this row stepped off - and both of those belong to those lines rather than this one. The seat itself adds exactly one heading over main: 77 distinct, the new one being D-749. The number is re-derived once more immediately before the squash, because any line can land in between.', '', '']
+
+=== reconstructed pre-fix seat: node register-decision-numbers.mjs --check -> rc=0
+    register 77 row headings, 77 distinct, max D-749, 0 duplicated, 0 malformed, 188 lead-in paragraphs, 0 glued, 76/77 headings separated, 1 flush (1 sheltered, 0 stale), dividers at 5304
+      sheltered: D-613 at line 675 - named in register-decision-numbers.exceptions, not rewritten here
+    NOT RE-MEASURED: decision-row-lost-from-base
+      reason: no readable --base ref here, so a row a merge ate has no subject to diff against - an environment fact, not a verified claim. Re-run with --base=<pre-merge main>, or in a full clone.
+    7 claims, 0 refusing
+
+=== reconstructed pre-fix seat: node register-decision-numbers.mjs --control -> rc=1
+    decision-number-duplicate: bites (no two rows may book the same `### D-<n>` number)
+      decision-heading-malformed: bites (a `### D` row heading must read `### D-<digits> ` plus a title)
+      decision-row-lost-from-base: bites (every row the base ref carries must still be present here)
+      rules-divider-shape: does not bite (refused: none) (one `---` divider above the rules heading, with a blank line kept above it)
+      row-heading-blank: bites (a `### D-<n>` row heading is separated from what precedes it by a blank line)
+      row-heading-blank-exemption-live: bites (every sheltered heading named in the exceptions file is still glued here)
+      paragraph-lead-in-blank: bites (a paragraph opened by a bold lead-in is separated from what precedes it by a blank line)
+    control 7 plants, 1 not biting; the unmutated copy refuses 0 ways
+
+=== the seat as it ships: node register-decision-numbers.mjs --check -> rc=0
+    register 77 row headings, 77 distinct, max D-749, 0 duplicated, 0 malformed, 188 lead-in paragraphs, 0 glued, 76/77 headings separated, 1 flush (1 sheltered, 0 stale), dividers at 5303
+      sheltered: D-613 at line 675 - named in register-decision-numbers.exceptions, not rewritten here
+    NOT RE-MEASURED: decision-row-lost-from-base
+      reason: no readable --base ref here, so a row a merge ate has no subject to diff against - an environment fact, not a verified claim. Re-run with --base=<pre-merge main>, or in a full clone.
+    7 claims, 0 refusing
+
+=== the seat as it ships: node register-decision-numbers.mjs --control -> rc=0
+    decision-number-duplicate: bites (no two rows may book the same `### D-<n>` number)
+      decision-heading-malformed: bites (a `### D` row heading must read `### D-<digits> ` plus a title)
+      decision-row-lost-from-base: bites (every row the base ref carries must still be present here)
+      rules-divider-shape: bites (one `---` divider above the rules heading, with a blank line kept above it)
+      row-heading-blank: bites (a `### D-<n>` row heading is separated from what precedes it by a blank line)
+      row-heading-blank-exemption-live: bites (every sheltered heading named in the exceptions file is still glued here)
+      paragraph-lead-in-blank: bites (a paragraph opened by a bold lead-in is separated from what precedes it by a blank line)
+    control 7 plants, 0 not biting; the unmutated copy refuses 0 ways
+# --- verbatim: the superseded pass, the two legs that failed on it ----------------------------------
+#
+# Taken 2026-12-30 earlier the same day, with the row still seated at D-748 on main 54baf1537 and the stacked
+# blank still above the rules divider. The battery above supersedes it in every respect except these two blocks,
+# which are carried because they are the witness that the control bites.
+
+=== register-decision-numbers --control
+    $ node docs/qa/tools/v26-help-parity-audit/register-decision-numbers.mjs --control
+  decision-number-duplicate: bites (no two rows may book the same `### D-<n>` number)
+  decision-heading-malformed: bites (a `### D` row heading must read `### D-<digits> ` plus a title)
+  decision-row-lost-from-base: bites (every row the base ref carries must still be present here)
+  rules-divider-shape: does not bite (refused: none) (one `---` divider above the rules heading, with a blank line kept above it)
+  row-heading-blank: bites (a `### D-<n>` row heading is separated from what precedes it by a blank line)
+  row-heading-blank-exemption-live: bites (every sheltered heading named in the exceptions file is still glued here)
+  paragraph-lead-in-blank: bites (a paragraph opened by a bold lead-in is separated from what precedes it by a blank line)
+control 7 plants, 1 not biting; the unmutated copy refuses 0 ways
+    rc=1
+=== the family this unit's repair touches (7 neighbours + this gate)
+    $ py -3 -I -m pytest tests/test_pwrc24_notice_branch_wording.py tests/test_pwrc22_plain_page_count.py tests/test_pwrc23_element_style_key_map.py tests/test_pwrc20_legend_trace.py tests/test_e2e_harness_register_census.py tests/test_register_decision_numbers.py tests/test_line_regime_needles_v26.py tests/test_matrix_row_shape.py -q
+    started 2026-12-30T01:22:36Z
+tests\test_register_decision_numbers.py:144: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_register_decision_numbers.py::test_the_gate_can_refuse_every_claim_it_makes
+FAILED tests/test_register_decision_numbers.py::test_an_eaten_divider_seam_refuses
+2 failed, 129 passed in 372.25s (0:06:12)
+    rc=1
+    finished 2026-12-30T01:28:55Z
+
+# --- what the pack's copies of the run's own files are, byte for byte -------------------------------
+#
+# D:/Temp/pwrc_y21.py, run after the battery, comparing this pack against the artifact directory it was cut
+# from: the report and the harness log each get their size, sha256, line regime, raw blob and clean-filtered
+# blob on both sides. witness.json reaches the tree as the artifact's bytes because the checkout's CRLF is
+# undone by the repo's clean filter; the run log needs no such argument because it is copied unchanged. The
+# section was taken with gates.log deleted, so this file's own byte count is not measured here - a print that
+# listed the size of the file carrying it would be false the moment it was appended.
+
+=== PWRC-24 pack identity, taken 2026-12-30T03:17:28Z by /d/Temp/pwrc_y21.py
+  the artifact this unit's pack was cut from: D:/Temp/pwrc24-artifact (run 52626149387, id 18190780715)
+
+=== witness.json
+  the pack copy                        5762 B | sha256 b14b3835130e | CRLF 160 | raw blob d8a53781b7c25e6923f8a98cbb5cad3fac263e5a | clean blob e606056678c0b3e4a5b812bd4ad0fc3879ab12cf
+  the artifact's file                  5602 B | sha256 7f17b6692811 | CRLF   0 | raw blob e606056678c0b3e4a5b812bd4ad0fc3879ab12cf | clean blob e606056678c0b3e4a5b812bd4ad0fc3879ab12cf
+  identical on disk: False
+  identical with CRLF folded to LF: True
+  the pack copy's clean-filtered blob == the artifact's raw blob: True (e606056678c0b3e4a5b812bd4ad0fc3879ab12cf)
+  identical as parsed JSON: True | top-level keys: ['apiFailures', 'baseUrl', 'capturedAt', 'consoleErrors', 'contract', 'exceptions', 'failed', 'finishedAt', 'gitHead', 'passed', 'scenarios', 'screenshots', 'status', 'testedCodeSha']
+  scenarios: ['01', '02', '03', '04', '05', '06', '07', '08', '09'] | status=failed passed=8 failed=1
+
+=== project-website-v26.mjs.log
+  the pack copy                        2676 B | sha256 2c3d97634646 | CRLF  40 | raw blob 5a184dc3bb2d9866e866eadd9002ca55d164d772 | clean blob 64bd3805f9e9ff8a3e5a17509d7c1479ff22669d
+  the artifact's file                  2636 B | sha256 0ae8568b39e4 | CRLF   0 | raw blob 64bd3805f9e9ff8a3e5a17509d7c1479ff22669d | clean blob 64bd3805f9e9ff8a3e5a17509d7c1479ff22669d
+  identical on disk: False
+  identical with CRLF folded to LF: True
+  the pack copy's clean-filtered blob == the artifact's raw blob: True (64bd3805f9e9ff8a3e5a17509d7c1479ff22669d)
+
+=== the third file the artifact carried, kept out of this pack
+  preview-server.log                  16783 B | sha256 64c7007fea54 | CRLF   0 | raw blob b4a861b050f544b0253bfc1a688bb0aa919e0c17 | clean blob b4a861b050f544b0253bfc1a688bb0aa919e0c17
+  kept out because it carries the preview DSN; witness.md names its size and sha256
+
+=== the pack's own log directory
+  notice-census.log                   13180 B | sha256 eb7edb70351d | CRLF  131 | bare LF 0
+  number-survey.log                    7368 B | sha256 a5d1e78793dc | CRLF  106 | bare LF 0
+  project-website-v26.mjs.log          2676 B | sha256 2c3d97634646 | CRLF   40 | bare LF 0
+  verdict.log                           776 B | sha256 70692db46bc0 | CRLF   10 | bare LF 0
+  witness.json                         5762 B | sha256 b14b3835130e | CRLF  160 | bare LF 0
+  witness.md                          14713 B | sha256 98b363f2df95 | CRLF  191 | bare LF 0
+
+=== what the tree will store for each pack file (git check-ignore / planned add)
+  docs/workspace/evidence/line3-pwrc24-notice-branch-wording-2026-12-30/witness.json untracked, will be added
+  docs/workspace/evidence/line3-pwrc24-notice-branch-wording-2026-12-30/witness.md untracked, will be added
+  docs/workspace/evidence/line3-pwrc24-notice-branch-wording-2026-12-30/logs/notice-census.log untracked, will be added
+  docs/workspace/evidence/line3-pwrc24-notice-branch-wording-2026-12-30/logs/number-survey.log untracked, will be added
+  docs/workspace/evidence/line3-pwrc24-notice-branch-wording-2026-12-30/logs/project-website-v26.mjs.log untracked, will be added
+  docs/workspace/evidence/line3-pwrc24-notice-branch-wording-2026-12-30/logs/verdict.log untracked, will be added
+
+# --- the two legs this base added between the batteries --------------------------------------------
+#
+# The battery script predates #2906, which landed `docs/qa/tools/v26-help-parity-audit/register-path-claims.mjs`,
+# so its legs are not inside the print above. Both were run after the battery on the same tree, each under the
+# command printed with it. Note what the tool measures: it scores the five source ledgers line5-closure-census
+# counts, and the one it tags `register` is `docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv` - the decision
+# register is not among its inputs - so a green pair here is the rebased tree being clean, not this row's own
+# cites being checked. It is carried because the base moved between the two batteries and a reader of the earlier
+# pass has no other way to see the instrument that arrived with the move.
+
+=== register-path-claims --check (the COV-04 leg #2906 added, re-taken on the #2910 base this unit ships on)
+    $ node docs/qa/tools/v26-help-parity-audit/register-path-claims.mjs --check
+PATHCHECK GREEN table matches the derivation -> 396 cites {"full-path":305,"cell-qualified":43,"basename-unique":48} kinds {"web":235,"help":82,"server":46,"doc":30,"test":3}
+    rc=0
+
+=== register-path-claims control (the plants must bite)
+    $ KEY_PATH_CONTROL=1 node docs/qa/tools/v26-help-parity-audit/register-path-claims.mjs --check
+CONTROL no-such-file want=PATH_NOT_TRACKED caught=true findings=1 PATHCLAIM PATH_NOT_TRACKED keyboard row PLANT-no-such-file (138) col 3 shell.ts:2004 candidates=0 
+CONTROL bare-corpus want=PATH_AMBIGUOUS caught=true findings=1 PATHCLAIM PATH_AMBIGUOUS keyboard row PLANT-bare-corpus (139) col 3 pages.txt:12 candidates=6 docs/reference/help/admi
+CONTROL line-past-end want=LINE_OUT_OF_RANGE caught=true findings=1 PATHCLAIM LINE_OUT_OF_RANGE keyboard row PLANT-line-past-end (140) col 3 apps/web/src/workspace-view.ts:9999999 candid
+CONTROL blank-line want=LINE_BLANK caught=true findings=1 PATHCLAIM LINE_BLANK keyboard row PLANT-blank-line (141) col 3 src/construction_pm/http/job_services_routes.py:175 can
+CONTROL full-path want=no-refusal caught=true findings=0 no line for this plant
+CONTROL cell-qualified want=no-refusal caught=true findings=0 no line for this plant
+CONTROL corpus-token want=no-refusal caught=true findings=0 no line for this plant
+CONTROL range-over-blank want=no-refusal caught=true findings=0 no line for this plant
+PATHCHECK CONTROL child rc=1 lines=5
+PATHCHECK CONTROL PASS: all 8 plants behaved as the guard claims (4 refusals fired, 4 controls not accused)
+    rc=0
+
+# --- the legs the row's own prose can move, re-taken on the final text ------------------------------
+#
+# The battery above was folded before the last passes over this row and the correction in D-747: the branch moved
+# from 4974122b9 to 11244cb0e, the survey bounds moved with it, and two sentences quoted figures no print in the
+# pack carried. Those are whole-line swaps in one CRLF file - no heading, no lead-in label, no blank and no line
+# count moves - which is why the structural readings are the pair being re-taken rather than the battery being run
+# twice. The diff shape is here because a prose edit turns another row's line into a modification and the register
+# numstat moves with it; the blob and line-count legs are here because the row's Repair paragraph now quotes them;
+# and the region leg because the witness's universe table summarises the census in one cell, and a summary is only
+# evidence if the counts under it are printed somewhere rather than only recomputable from the source.
+# Nothing re-runs the harness legs: the repair, the gate and the artifact are untouched by prose, and the base blob
+# they measured is the object below. Taken 2026-12-30T03:56:06Z by D:/Temp/pwrc_y31.py in D:/Temp/line3-pub001d-wt.
+
+=== the final text, and what the unit moves
+    $ git status --porcelain
+ M apps/web/e2e/project-website-v26.mjs
+ M docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md
+ M docs/workspace/evidence/line3-pwrc23-element-style-key-map-2026-12-29/logs/gates.log
+?? docs/workspace/evidence/line3-pwrc24-notice-branch-wording-2026-12-30/
+?? tests/test_pwrc24_notice_branch_wording.py
+    rc=0
+=== diff shape on the final text
+    $ git diff --numstat
+16	11	apps/web/e2e/project-website-v26.mjs
+21	1	docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md
+19	0	docs/workspace/evidence/line3-pwrc23-element-style-key-map-2026-12-29/logs/gates.log
+    rc=0
+=== whitespace fence on the final text
+    $ git diff --check
+
+    rc=0
+=== register-decision-numbers --check, final text against live main
+    $ node docs/qa/tools/v26-help-parity-audit/register-decision-numbers.mjs --check --base=/d/Temp/pwrc-main-register6.md
+register 77 row headings, 77 distinct, max D-749, 0 duplicated, 0 malformed, 188 lead-in paragraphs, 0 glued, 76/77 headings separated, 1 flush (1 sheltered, 0 stale), dividers at 5303
+base /d/Temp/pwrc-main-register6.md: 77 headings, 1 lost here
+  sheltered: D-613 at line 675 - named in register-decision-numbers.exceptions, not rewritten here
+  LOST D-748 (base line 5291)
+7 claims, 1 refusing
+    rc=1
+=== register-decision-numbers --control, final text
+    $ node docs/qa/tools/v26-help-parity-audit/register-decision-numbers.mjs --control
+  decision-number-duplicate: bites (no two rows may book the same `### D-<n>` number)
+  decision-heading-malformed: bites (a `### D` row heading must read `### D-<digits> ` plus a title)
+  decision-row-lost-from-base: bites (every row the base ref carries must still be present here)
+  rules-divider-shape: bites (one `---` divider above the rules heading, with a blank line kept above it)
+  row-heading-blank: bites (a `### D-<n>` row heading is separated from what precedes it by a blank line)
+  row-heading-blank-exemption-live: bites (every sheltered heading named in the exceptions file is still glued here)
+  paragraph-lead-in-blank: bites (a paragraph opened by a bold lead-in is separated from what precedes it by a blank line)
+control 7 plants, 0 not biting; the unmutated copy refuses 0 ways
+    rc=0
+=== the two register-reading gates, final text
+    $ py -3 -I -m pytest tests/test_register_decision_numbers.py tests/test_e2e_harness_register_census.py -q 2>&1 | tail -3
+................................................                         [100%]
+48 passed in 24.58s
+    rc=0
+=== the blob this unit's base carries, across every tip the branch was rebased onto
+
+    $ git rev-parse 54baf1537:apps/web/e2e/project-website-v26.mjs
+    $ git rev-parse 4974122b9:apps/web/e2e/project-website-v26.mjs
+    $ git rev-parse 11244cb0e:apps/web/e2e/project-website-v26.mjs
+    54baf1537 -> 31efe8aaede71e3397339b9f644f31de5e7cd646
+    4974122b9 -> 31efe8aaede71e3397339b9f644f31de5e7cd646
+    11244cb0e -> 31efe8aaede71e3397339b9f644f31de5e7cd646
+    same object at all three: True | size 74470 B
+
+=== how this checkout's line regime relates to the blob a commit stores
+    $ git check-attr text eol -- apps/web/e2e/project-website-v26.mjs docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md
+apps/web/e2e/project-website-v26.mjs: text: unspecified
+apps/web/e2e/project-website-v26.mjs: eol: unspecified
+docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md: text: unspecified
+docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md: eol: unspecified
+    $ git ls-files '*gitattributes*'
+    (none tracked)
+    $ git config core.autocrlf
+true
+    $ git hash-object -w --path=apps/web/e2e/project-website-v26.mjs apps/web/e2e/project-website-v26.mjs | xargs git cat-file -s
+75298
+
+=== the harness, under both line regimes the two rows quote
+    blob sizes are as git stores them; the working file is this checkout's CRLF copy and its
+    LF column is the byte count of the blob the leg above shows a commit of it would store.
+    2c27d98cf4^  the blob D-747 was cut from  74315 B |  74315 B LF | 1203 newlines | 1204 lines
+    2c27d98cf4   the landed blob it booked  74470 B |  74470 B LF | 1204 newlines | 1205 lines
+    11244cb0e    this unit's base (31efe8aaede7)  74470 B |  74470 B LF | 1204 newlines | 1205 lines
+    working file this branch ships          76507 B |  75298 B LF | 1209 newlines | 1210 lines
+    the census's section D prints the last column of the base and the branch lines (1205 and 1210);
+    the battery's bytes leg prints the base blob's size (74470 B); the newline column is this leg's
+    own, and the top two rows are the pair D-747 books - 74,315 B and 1,203 newlines becoming
+    74,470 B and 1,204 - so this row's figures and that row's are the same file measured the same
+    way at the two ends of the last harness change before this one.
+    rc=0
+=== the cite D-747 corrected in this branch, re-derived on the tip this unit ships on
+    $ git diff --numstat 4974122b9 11244cb0e -- tests/test_key_matrix_check.py
+    [empty - the file did not move between the two bases]
+    $ git show 2c27d98cf4:tests/test_key_matrix_check.py | sed -n '493p'
+    shallow = subprocess.run(["git", "rev-parse", "--is-shallow-repository"], capture_output=True, text=True,
+    $ git show 11244cb0e:tests/test_key_matrix_check.py | sed -n '508p'
+    shallow = subprocess.run(["git", "rev-parse", "--is-shallow-repository"], capture_output=True, text=True,
+    $ git show 11244cb0e:tests/test_key_matrix_chord_guard.py | sed -n '132p'
+    for prefix, kind in (("no-history:", "shallow"), ("not-in-history:", "unfound"),
+    rc=0
+=== the notice-region arithmetic behind the witness's universe table
+    $ grep -c 'state.notice = {' apps/web/src/workspace-project-website.ts
+10
+    the census's section A prints 10 panel rows at 8 distinct source lines
+    (:799 and :875), so the table's "10 sentences from 10 regions (8 regions carry a literal)" is
+    these two counts and these two lines, not a recount of the file by hand.
+    rc=0

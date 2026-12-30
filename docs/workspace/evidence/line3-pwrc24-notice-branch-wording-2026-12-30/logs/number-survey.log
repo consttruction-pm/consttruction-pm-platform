@@ -1,0 +1,106 @@
+# PWRC-24 number survey - the seat this row lands on, and the number it was moved off.
+#
+# Two verbatim prints of D:/Temp/pwrc_num3.py, both taken 2026-12-30, the later one first. The survey answers one question
+# about a register heading - is it free - by reading origin/main after a live fetch, every origin ref that
+# moved in the last 21 days, and every open pull GitHub lists against main. It is in this pack because the
+# line's own rule says a number already claimed outside main is not a heading to land on, and the first seat
+# this unit took, D-748, turned out to be one: open pull #2909, branch line4/row107-except-list-loud-2026-12-29,
+# books it. The row moved to D-749, the first free number the same survey names, and every register leg in
+# logs/gates.log was re-measured there. Section one is the print taken on the tree this unit ships; section
+# two is the earlier print, carried whole because it is the witness that the collision was seen rather than
+# assumed.
+
+
+=== X6a live fetch first, so "main" means the remote main and not a remembered one
+    git fetch --prune origin -> rc=0 | no output
+    origin/main 11244cb0e4 | this head 11244cb0e4 | this branch 0 commit(s) above main
+    main tip: 11244cb0e 2026-12-30T05:48Z COV-04f: re-derive the carry provenance main can read after #2906 (#2910)
+
+=== X6b main's register, read from the live remote ref
+    headings on origin/main: 76 | distinct: 76 | max: D-747
+    duplicated on main itself: none
+    the top of the range: D-735, D-736, D-737, D-738, D-739, D-740, D-741, D-742, D-743, D-744, D-745, D-747
+    is D-749 among main's headings: False
+
+=== X6c this branch's register, and what it adds over main
+    (this leg reads the working file rather than HEAD: the seat is written but not yet committed)
+    headings on this seat: 77 | distinct: 77 | added over main: D-749
+    exactly one new heading, and it is the offered one: True
+
+=== X6d branches that moved recently, read for the same range
+    origin refs this clone can see: 2101 | moved within 21 days: 285 | older, not read: 1815
+    headings at or above D-740 that a recent branch holds and main does not: 2
+      D-746   x1  origin/enterprise/adm-004q-code-edit-and-colour
+      D-748   x1  origin/line4/row107-except-list-loud-2026-12-29
+    this unit's own branch books 0 heading(s) main lacks; excluded as not a competing claim: origin/line3/pwrc23-element-style-key-map-2026-12-29
+
+=== X6e open pull heads GitHub lists right now (a branch without a PR is in X6d; a PR head is here too)
+    open PRs against main: 137
+    heads read: 7 (0 of them pulled from refs/pull/<n>/head into FETCH_HEAD, no ref written)
+    open PRs older than 7 days whose head this clone still cannot read: 130
+      D-746   x1  #2882 enterprise/adm-004q-code-edit-and-colour
+      D-748   x1  #2909 line4/row107-except-list-loud-2026-12-29
+    this unit's own open pull, excluded because it is the pull being landed: not in the open list
+
+=== X6f the verdict the rule asks for
+    offered heading D-749 | on live main: False | claimed by a branch or open PR not in main: no
+    first free number from 749 upward, counting main and every claim read above: D-749
+    the offered number is the first free one, and it is not claimed: True
+    KEEP THE NUMBER, land as seated: True
+    (the refusal is not the end of the rule: it asks for the first free number, so this run keeps going)
+      D-749  OFFERED   on main: False  claimed outside main: no
+      D-750  free      on main: False  claimed outside main: no
+      D-751  free      on main: False  claimed outside main: no
+      D-752  free      on main: False  claimed outside main: no
+      D-753  free      on main: False  claimed outside main: no
+    therefore: no move. The seated heading is the first free number, so the row, its register legs and this log all stay on D-749.
+
+# --- the superseded pass: the seat as first taken, and the survey refusing it -------------------
+#
+# Same command, same script, offered number D-748. X6f ends in REFUSING THE VERDICT and exits 1 on purpose;
+# the free-number list under it is what the rule then asks the unit to seat itself on.
+
+=== X6a live fetch first, so "main" means the remote main and not a remembered one
+    git fetch --prune origin -> rc=0 | no output
+    origin/main 4974122b9b | this head 54baf1537c | this branch 0 commit(s) above main
+    main tip: 4974122b9 2026-12-30T04:41Z COV-04: every file a ledger names must be one a reader can open (#2906)
+
+=== X6b main's register, read from the live remote ref
+    headings on origin/main: 76 | distinct: 76 | max: D-747
+    duplicated on main itself: none
+    the top of the range: D-735, D-736, D-737, D-738, D-739, D-740, D-741, D-742, D-743, D-744, D-745, D-747
+    is D-748 among main's headings: False
+
+=== X6c this branch's register, and what it adds over main
+    (this leg reads the working file rather than HEAD: the seat is written but not yet committed)
+    headings on this seat: 77 | distinct: 77 | added over main: D-748
+    exactly one new heading, and it is the offered one: True
+
+=== X6d branches that moved recently, read for the same range
+    origin refs this clone can see: 2101 | moved within 21 days: 285 | older, not read: 1815
+    headings at or above D-740 that a recent branch holds and main does not: 2
+      D-746   x1  origin/enterprise/adm-004q-code-edit-and-colour
+      D-748   x1  origin/line4/row107-except-list-loud-2026-12-29
+    this unit's own branch books 0 heading(s) main lacks; excluded as not a competing claim: origin/line3/pwrc23-element-style-key-map-2026-12-29
+
+=== X6e open pull heads GitHub lists right now (a branch without a PR is in X6d; a PR head is here too)
+    open PRs against main: 138
+    heads read: 8 (0 of them pulled from refs/pull/<n>/head into FETCH_HEAD, no ref written)
+    open PRs older than 7 days whose head this clone still cannot read: 130
+      D-746   x1  #2882 enterprise/adm-004q-code-edit-and-colour
+      D-748   x1  #2909 line4/row107-except-list-loud-2026-12-29
+    this unit's own open pull, excluded because it is the pull being landed: not in the open list
+
+=== X6f the verdict the rule asks for
+    offered heading D-748 | on live main: False | claimed by a branch or open PR not in main: #2909 line4/row107-except-list-loud-2026-12-29, origin/line4/row107-except-list-loud-2026-12-29
+    REFUSING THE VERDICT: D-748 is claimed by a ref outside main - #2909 line4/row107-except-list-loud-2026-12-29, origin/line4/row107-except-list-loud-2026-12-29 - so it is not a heading to land on top of.
+    first free number from 748 upward, counting main and every claim read above: D-749
+    the offered number is the first free one, and it is not claimed: False
+    KEEP THE NUMBER, land as seated: False
+    (the refusal is not the end of the rule: it asks for the first free number, so this run keeps going)
+      D-749  free      on main: False  claimed outside main: no
+      D-750  free      on main: False  claimed outside main: no
+      D-751  free      on main: False  claimed outside main: no
+      D-752  free      on main: False  claimed outside main: no
+      D-753  free      on main: False  claimed outside main: no
+    the seat must move to D-749, and every register leg re-measured there.
