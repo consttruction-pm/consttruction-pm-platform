@@ -1,0 +1,38 @@
+=== object literals with keys (and the line they start on) ===
+  ELEMENT_STYLE                line 76    6 key(s): color, format_color, x, y, font, size
+  report                       line 496   3 key(s): contract, gitHead, capturedAt
+  found                        line 1050  0 key(s): 
+
+=== for..of loops over a name list ===
+  layoutId       line 754   produces 1 name(s): <from chosen>
+  field          line 955   produces 6 name(s): color, format_color, x, y, font, size
+  row2           line 1051  produces 1 name(s): <from state.elements.controls>
+
+=== dynamic indexes of a fixture object, and whether every possible key exists ===
+  harness:957  ELEMENT_STYLE[field]  loop@955  names=6  ok
+
+=== the element contract, spelled four ways in this file ===
+  ELEMENT_STYLE keys            (6): color, format_color, x, y, font, size
+  data-pw-element-field typed   (7): bold, color, font, format_color, size, x, y
+  ELEMENT_LINE_ORDER literal    (8): item, color, location, font, size, format_color, bold, italic
+  the read-back loop            (6): color, format_color, x, y, font, size
+  keys the loop reads but the fixture lacks: none
+  keys the fixture has that no read-back touches: none
+  Help order vs typed selectors differ on: item, location, italic
+
+=== the DOM names this harness types into, per data-pw selector family ===
+  data-pw-action           6 name(s): close-dialog, new-scheme, publish, reload, save-edit, save-scheme
+  data-pw-element-field    7 name(s): bold, color, font, format_color, size, x, y
+  data-pw-field            4 name(s): description, directory, name, scheme_id
+  data-pw-flag             2 name(s): include_graphics, include_reports
+  data-pw-sample-item      1 name(s): splash-text
+  data-pw-scheme-field     5 name(s): accent_color, background_color, font_family, name, splash_text
+
+=== camelCase candidates whose snake_case twin the file itself uses ===
+  schemeId           .schemeId on lines 512, 714, 715, 717, 717, 721, 1075, 1160   <-> the file also says "scheme_id"
+  total camel/spelling pairs of this kind: 1
+
+=== verdict ===
+  fixture indexes examined: 1
+  mismatches (a name the loop can produce is not a key): 0
+  "formatColor" occurrences: 0 at lines 

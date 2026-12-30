@@ -1,0 +1,57 @@
+# line5-browser-witness.yml run 52523817441, extracted from `gh run view --log` (5,135 lines) by
+# pwrc_x4.py: the scenario ledger, the refusal, the verdict job and the artifact finalization.
+plan	Checkout	2026-12-29T12:48:47.9168627Z  * [new branch]          feature/stage-33-4-offline-sync-dispatch-contract -> origin/feature/stage-33-4-offline-sync-dispatch-contract
+plan	Checkout	2026-12-29T12:48:47.9169701Z  * [new branch]          feature/stage-33-4-offline-sync-dispatch-contract-v2 -> origin/feature/stage-33-4-offline-sync-dispatch-contract-v2
+plan	Checkout	2026-12-29T12:48:47.9583917Z  * [new branch]          line5/tools004-job-dispatcher -> origin/line5/tools004-job-dispatcher
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-29T12:48:51.0739060Z ^[[36;1m# Resolve the commit the witness will really run on BEFORE filtering by existence. The first dispatch^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-29T12:48:51.0740698Z ^[[36;1m# DISPATCHED ref, which is main, while the harness exists only on the PR head. The filter returned^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-29T12:48:51.0757916Z ^[[36;1mDISPATCH_MODE=0^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-29T12:48:51.0758431Z ^[[36;1m  DISPATCH_MODE=1^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-29T12:48:51.0759097Z ^[[36;1m  BASE_SHA="$(git merge-base "$TARGET" "$(git rev-parse origin/main 2>/dev/null || echo "HEAD^")" 2>/dev/null \^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-29T12:48:51.0760240Z ^[[36;1m  HEAD_SHA="$TARGET"^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-29T12:48:51.0760679Z ^[[36;1m  echo "dispatch mode: comparing $BASE_SHA..$HEAD_SHA (pass the harness input on a merge head)"^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-29T12:48:51.0762738Z ^[[36;1mif [ -n "${DISPATCH_HARNESS:-}" ]; then^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-29T12:48:51.0763212Z ^[[36;1m  # WB-04 (note 2e): one dispatch, one batch. Comma or space separated; a blank entry or a repeat^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-29T12:48:51.0765216Z ^[[36;1m  IFS=', ' read -r -a requested <<< "$DISPATCH_HARNESS"^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-29T12:48:51.0766326Z ^[[36;1m      echo "EMPTY_HARNESS_ENTRY: '$DISPATCH_HARNESS' carries a blank name - list each harness once"^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-29T12:48:51.0773227Z ^[[36;1m  elif [ -n "${DISPATCH_HARNESS:-}" ]; then^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-29T12:48:51.0777332Z ^[[36;1m# WB-03. A dispatch that names no harness witnesses nothing, and until now it finished GREEN doing that:^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-29T12:48:51.0778174Z ^[[36;1m# run 51184240741 (a sha orphaned by a force-push, resolved parentless) and every dispatch whose pin equals^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-29T12:48:51.0780593Z ^[[36;1m# A dispatch is always operator-directed, so an empty plan is an operator error and the run has to say so^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-29T12:48:51.0782716Z ^[[36;1m  if [ "$DISPATCH_MODE" = "1" ]; then^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-29T12:48:51.0783874Z ^[[36;1m      echo "  cause: $TARGET has no parents and this clone is shallow - a --depth=1 fetch of a sha that no ref points at. Re-dispatch with the harness input (and a ref_hint)."^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-29T12:48:51.0786293Z ^[[36;1m      echo "  cause: BASE_SHA equals HEAD_SHA ($BASE_SHA), so the diff is empty by construction. Re-dispatch with the harness input."^[[0m
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-29T12:48:51.0829907Z   DISPATCH_HARNESS: project-website-v26.mjs
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-29T12:48:51.1102316Z dispatch mode: comparing 0f35b08af150356fc0e9f8984b06ba84196b2eff..0f35b08af150356fc0e9f8984b06ba84196b2eff (pass the harness input on a merge head)
+witness (project-website-v26.mjs)	Checkout	2026-12-29T12:49:21.3574644Z  * [new branch]          feature/stage-33-4-offline-sync-dispatch-contract -> origin/feature/stage-33-4-offline-sync-dispatch-contract
+witness (project-website-v26.mjs)	Checkout	2026-12-29T12:49:21.3575384Z  * [new branch]          feature/stage-33-4-offline-sync-dispatch-contract-v2 -> origin/feature/stage-33-4-offline-sync-dispatch-contract-v2
+witness (project-website-v26.mjs)	Checkout	2026-12-29T12:49:21.4111504Z  * [new branch]          line5/tools004-job-dispatcher -> origin/line5/tools004-job-dispatcher
+witness (project-website-v26.mjs)	Pin the tested commit	2026-12-29T12:49:24.1709964Z ^[[36;1m# branch under test may not contain the verdict script at all, and a witness must never be judged by a^[[0m
+witness (project-website-v26.mjs)	Pin the tested commit	2026-12-29T12:49:24.1711618Z ^[[36;1m# apps/web/docs/... and found nothing: run 50184740051 printed NO_INSTRUMENT_ON_DISPATCHED_REF and the^[[0m
+witness (project-website-v26.mjs)	Pin the tested commit	2026-12-29T12:49:24.1713545Z ^[[36;1m  || echo "NO_INSTRUMENT_ON_DISPATCHED_REF (the gate step will refuse rather than guess)"^[[0m
+witness (project-website-v26.mjs)	Pin the tested commit	2026-12-29T12:49:24.1714598Z ^[[36;1m  echo "no sha input: testing the dispatched ref at $(git rev-parse HEAD)"^[[0m
+witness (project-website-v26.mjs)	Pin the tested commit	2026-12-29T12:49:24.1717054Z ^[[36;1m# dispatched ref does not already contain it. A runner that cannot reach the sha must refuse rather than^[[0m
+witness (project-website-v26.mjs)	Pin the tested commit	2026-12-29T12:49:24.1717727Z ^[[36;1m# silently test the dispatched ref and label the artifact with the head.^[[0m
+witness (project-website-v26.mjs)	Record what this run actually tested	2026-12-29T12:49:24.2864408Z ^[[36;1mecho "event=workflow_dispatch trigger_sha=0f35b08af150356fc0e9f8984b06ba84196b2eff"^[[0m
+witness (project-website-v26.mjs)	Record what this run actually tested	2026-12-29T12:49:24.2864765Z ^[[36;1mecho "pr_head=n/a (dispatched)"^[[0m
+witness (project-website-v26.mjs)	Record what this run actually tested	2026-12-29T12:49:24.2961671Z event=workflow_dispatch trigger_sha=0f35b08af150356fc0e9f8984b06ba84196b2eff
+witness (project-website-v26.mjs)	Record what this run actually tested	2026-12-29T12:49:24.2962166Z pr_head=n/a (dispatched)
+witness (project-website-v26.mjs)	Run project-website-v26.mjs against the served preview	2026-12-29T12:49:43.2791686Z ^[[36;1mexport CUBI_TESTED_CODE_SHA="$(git rev-parse HEAD)"^[[0m
+witness (project-website-v26.mjs)	Run project-website-v26.mjs against the served preview	2026-12-29T12:49:43.2792019Z ^[[36;1mecho "CUBI_TESTED_CODE_SHA=$CUBI_TESTED_CODE_SHA"^[[0m
+witness (project-website-v26.mjs)	Run project-website-v26.mjs against the served preview	2026-12-29T12:49:43.2793173Z ^[[36;1mecho "harness_exit=$code"^[[0m
+witness (project-website-v26.mjs)	Run project-website-v26.mjs against the served preview	2026-12-29T12:49:43.2889576Z CUBI_TESTED_CODE_SHA=0f35b08af150356fc0e9f8984b06ba84196b2eff
+witness (project-website-v26.mjs)	Run project-website-v26.mjs against the served preview	2026-12-29T12:50:08.2595576Z   PASS 01. Tools ▸ Publish ▸ Project Web Site opens the publisher dialog on p6-project-website.v1 with the Default scheme protected
+witness (project-website-v26.mjs)	Run project-website-v26.mjs against the served preview	2026-12-29T12:50:10.0984629Z   PASS 02. Publish renders a static site that is listed and fetched back from its own route
+witness (project-website-v26.mjs)	Run project-website-v26.mjs against the served preview	2026-12-29T12:50:12.1146388Z   PASS 03. Edit republishes in place and the served file carries the edited name
+witness (project-website-v26.mjs)	Run project-website-v26.mjs against the served preview	2026-12-29T12:50:16.1477910Z   PASS 04. Save Scheme adds a named scheme and Delete Scheme removes only that scheme
+witness (project-website-v26.mjs)	Run project-website-v26.mjs against the served preview	2026-12-29T12:50:16.8980344Z   PASS 05. Delete removes only that published site and its files
+witness (project-website-v26.mjs)	Run project-website-v26.mjs against the served preview	2026-12-29T12:50:21.1639521Z   PASS 06. Graphics tab assigns the project's layouts and the site serves their report pages
+witness (project-website-v26.mjs)	Run project-website-v26.mjs against the served preview	2026-12-29T12:50:26.8563912Z   PASS 07. Reports tab assigns the project's reports and the site serves their pages
+witness (project-website-v26.mjs)	Run project-website-v26.mjs against the served preview	2026-12-29T12:50:31.5001393Z   FAIL 08. Display Properties edits one scheme element at a time and Save As keeps those lines on that element
+witness (project-website-v26.mjs)	Run project-website-v26.mjs against the served preview	2026-12-29T12:50:34.7128164Z FAILED: Error: ASSERTION_FAILED: format_color answers "#abcdef", not undefined
+witness (project-website-v26.mjs)	Run project-website-v26.mjs against the served preview	2026-12-29T12:50:34.7196025Z harness_exit=1
+witness (project-website-v26.mjs)	Gate the artifact on the tested commit	2026-12-29T12:50:34.7274054Z ^[[36;1m  echo "NO_VERDICT_INSTRUMENT: neither the dispatched ref nor the tested commit carries the gate script, so this run cannot certify its own artifact"^[[0m
+witness (project-website-v26.mjs)	Gate the artifact on the tested commit	2026-12-29T12:50:34.7632529Z instrument ci-witness-verdict.mjs root=/ files=1
+witness (project-website-v26.mjs)	Gate the artifact on the tested commit	2026-12-29T12:50:34.7635708Z FILE project-website-v26/witness.json verdict=RED status=failed scenarios=8 pass=7 fail=1 gitHead=0f35b08af testedCodeSha=0f35b08af capturedAt=2026-12-29T12:50:00.864Z problems=[status=failed; scenarios_not_passing fail=1]
+witness (project-website-v26.mjs)	Gate the artifact on the tested commit	2026-12-29T12:50:34.7637434Z VERDICT refused red=1 of 1 reports (fixtures_skipped=0)
+witness (project-website-v26.mjs)	Upload witness evidence	2026-12-29T12:50:35.7027477Z Artifact project-website-v26.mjs-witness-ci-52523817441.zip successfully finalized. Artifact ID 18144638571

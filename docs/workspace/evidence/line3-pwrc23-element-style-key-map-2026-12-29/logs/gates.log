@@ -1,0 +1,254 @@
+=== X5 gate battery, started 2026-12-29T19:28:32Z, on branch line3/pwrc23-element-style-key-map-2026-12-29
+
+=== the worktree, and what this unit moves
+    $ git status --porcelain
+    rc=0 | 3 non-empty line(s)
+       M apps/web/e2e/project-website-v26.mjs
+      ?? docs/workspace/evidence/line3-pwrc23-element-style-key-map-2026-12-29/
+      ?? tests/test_pwrc23_element_style_key_map.py
+    HEAD 0f35b08af | origin/main 0f35b08af
+    apps/web/e2e/project-website-v26.mjs             75674 B on disk | blob 31efe8aaed | 1204 CRLF | 0 bare LF
+      committed-blob size would be 74470 B (LF) with 1205 lines
+    tests/test_pwrc23_element_style_key_map.py       25411 B on disk | blob ae45536cf9 | 0 CRLF | 0 bare LF
+      committed-blob size would be 25411 B (LF) with 517 lines
+
+=== node --check the repaired harness
+    $ node --check apps/web/e2e/project-website-v26.mjs
+    rc=0 | 0 non-empty line(s)
+
+=== the shared selector suite
+    $ node apps/web/e2e/harness-selectors.test.mjs
+    rc=0 | 79 non-empty line(s)
+      ✔ row 101d settles the two witness reads on what they claim, and the cost is recorded (60.5526ms)
+      ✔ no witness harness ships an escape its own evaluate template eats (1121.1418ms)
+      ✔ the eaten-escape scan is not vacuous: it reads the shape the witnesses shipped (0.7939ms)
+      ✔ the scan convicts the text this unit repaired and clears the shipped harnesses (3.5751ms)
+      ✔ the shipped dialogState hands the page the read the file says, and the labels survive it (11.7895ms)
+      ✔ the other three witnesses now hand the page the pattern their file shows (13.8556ms)
+      ℹ tests 71
+      ℹ suites 0
+      ℹ pass 71
+      ℹ fail 0
+      ℹ cancelled 0
+      ℹ skipped 0
+      ℹ todo 0
+      ℹ duration_ms 40257.1184
+
+=== preflight on the repaired file
+    $ node docs/qa/tools/v26-help-parity-audit/preflight-witness-hooks.mjs apps/web/e2e/project-website-v26.mjs apps/web/src
+    rc=0 | 8 non-empty line(s)
+      harness: apps\web\e2e\project-website-v26.mjs
+      web sources: D:\Temp\line3-pub001d-wt\apps\web\src
+      attributes painted through .dataset assignments: 216
+      attr names: 33/33 resolved
+      attr=value pairs: 27/27 resolved
+      command ids: 1/1 resolved
+      api routes: 3/3 resolved
+      PREFLIGHT GREEN: every asserted hook, command id and route resolves in the merged sources
+
+=== preflight on the landed blob, same corpus (the pair must agree)
+    $ node docs/qa/tools/v26-help-parity-audit/preflight-witness-hooks.mjs D:\Temp\pwrc-x2-before.mjs apps/web/src
+    rc=0 | 8 non-empty line(s)
+      harness: ..\pwrc-x2-before.mjs
+      web sources: D:\Temp\line3-pub001d-wt\apps\web\src
+      attributes painted through .dataset assignments: 216
+      attr names: 33/33 resolved
+      attr=value pairs: 27/27 resolved
+      command ids: 1/1 resolved
+      api routes: 3/3 resolved
+      PREFLIGHT GREEN: every asserted hook, command id and route resolves in the merged sources
+
+=== the line-regime fence, --check
+    (the first run of this battery was cut short by its own shell at this leg, after the preflight pair,
+     so the fence child never printed. The remaining legs were resumed on the same tree, one shell per
+     group, each printing its own rc; nothing below is carried over from the cut run.)
+audited 1066 files, 0 findings: lf-needle-on-raw-read=0, bare-lf-split-on-raw-read=0, crlf-needle-on-read=0
+3 claims, 0 refusing
+rc=0
+
+=== the line-regime fence, --control
+  lf-needle-on-raw-read: bites (a needle literal containing "\n" is matched against text this checkout reads through the host's line regime)
+  bare-lf-split-on-raw-read: bites (text read raw is split on exactly "\n" and its pieces are used whole, so a CRLF worktree hands them a trailing CR)
+  crlf-needle-on-read: bites (a literal containing "\r\n" is matched against a read outside a regime probe, pinning the verdict to one host's line regime)
+control 3 plants, 0 not biting
+rc=0
+
+=== register-decision-numbers --check --base=<pre-landing main>
+fatal: invalid object name 'D'.
+register 75 row headings, 75 distinct, max D-745, 0 duplicated, 0 malformed, 169 lead-in paragraphs, 0 glued, 74/75 headings separated, 1 flush (1 sheltered, 0 stale), dividers at 5228
+base D:Temppwrc-main-register.md: unreadable in this checkout
+  sheltered: D-613 at line 675 - named in register-decision-numbers.exceptions, not rewritten here
+NOT RE-MEASURED: decision-row-lost-from-base
+  reason: no readable --base ref here, so a row a merge ate has no subject to diff against - an environment fact, not a verified claim. Re-run with --base=<pre-merge main>, or in a full clone.
+7 claims, 0 refusing
+rc=0
+
+    NOTE the register census above was first passed --base=D:\Temp\pwrc-main-register.md through a
+         shell that ate the backslashes, so the tool could not read the base and said so instead of guessing:
+         it printed "base D:Temppwrc-main-register.md: unreadable in this checkout" and marked
+         decision-row-lost-from-base NOT RE-MEASURED. That leg is re-taken with a quoted path after the row
+         is seated, at the bottom of this file; the mangled reading stays here as the mis-invocation it was.
+
+=== register-decision-numbers --control
+  decision-number-duplicate: bites (no two rows may book the same `### D-<n>` number)
+  decision-heading-malformed: bites (a `### D` row heading must read `### D-<digits> ` plus a title)
+  decision-row-lost-from-base: bites (every row the base ref carries must still be present here)
+  rules-divider-shape: bites (one `---` divider above the rules heading, with a blank line kept above it)
+  row-heading-blank: bites (a `### D-<n>` row heading is separated from what precedes it by a blank line)
+  row-heading-blank-exemption-live: bites (every sheltered heading named in the exceptions file is still glued here)
+  paragraph-lead-in-blank: bites (a paragraph opened by a bold lead-in is separated from what precedes it by a blank line)
+control 7 plants, 0 not biting; the unmutated copy refuses 0 ways
+rc=0
+
+=== line5-closure-census
+census keyboard=136 ({"VERIFIED":91,"BLOCKED":21,"DOCUMENTED DIVERGENCE":24}) context=193 ({"VERIFIED":180,"BLOCKED":9,"DOCUMENTED DIVERGENCE":4}) search=52 ({"VERIFIED":44,"DOCUMENTED DIVERGENCE":8})
+census toolbar=139 ({"MATCH":84,"ENTERPRISE_SCOPE":6,"PARTIAL":28,"GAP":15,"DOCUMENTED_DIVERGENCE":5,"P6_DESKTOP_ONLY":1}) register=141 rows, line-5 verified=51 partial=1 zero-scenario=0
+GREEN: line 5's four ledgers and its witness rows are in the closed dispositions this census pins
+rc=0
+
+=== build-key-matrix --check
+ "DIVERGENCE_BY_DECISION — Same decision as K053": 1,
+ "RESOLVED_BY_CB18 — CB-18 moved Help's <Shift>+<F9> off CUBI's invented shortcut.schedule-options onto shortcut.leveling -> dialog.level-resources, the dialog CB-16 shipped. The premise that blocked the row was CUBI's own catalogue, not a missing Help reference": 1,
+ "RESOLVED_BY_TOOLS002 — The row stayed BLOCKED while there was no automatic reorganization to disable. TOOLS-002 shipped it": 1,
+ "KEY_REASSIGNED": 1
+}
+coverage: menus 7, menu items 432, cascades 89, reach 22, context 14, search rows 72, runtime catalogue rows 34
+CHECK NOTE prose_heads quoted=4 unknown=0 from_dumps=45d2c2b05,535a915ab,19dfd040b from_ci_runs=95
+CHECK NOTE dump_head catalogue=45d2c2b05:ancestor probes=45d2c2b05:ancestor audited=0f35b08af
+CHECK NOTE eol_only docs/qa/CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.tsv - committed as LF, checked out with 137 CRLF endings (358381B on disk vs 358244B committed); normalisation, not drift
+CHECK NOTE eol_only docs/qa/CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.md - committed as LF, checked out with 170 CRLF endings (100677B on disk vs 100507B committed); normalisation, not drift
+CHECK NOTE eol_only docs/workspace/evidence/v26-keyboard-parity-2026-12-01/key-audit-v26/search-matrix.tsv - committed as LF, checked out with 73 CRLF endings (4524B on disk vs 4451B committed); normalisation, not drift
+CHECK RESULT GREEN written=0 compared=3 eol_only=3
+
+real	0m4.497s
+user	0m0.000s
+sys	0m0.093s
+rc=0
+
+=== the new gate, alone
+..............                                                           [100%]
+14 passed in 10.12s
+rc=0
+
+=== the family this unit's repair touches (7 files, run before the row was seated)
+........................................................................ [ 67%]
+...................................                                      [100%]
+107 passed in 560.16s (0:09:20)
+
+=== the same legs on the register after the row is seated
+--- register-decision-numbers --check --base=<pre-landing main>
+register 76 row headings, 76 distinct, max D-746, 0 duplicated, 0 malformed, 178 lead-in paragraphs, 0 glued, 75/76 headings separated, 1 flush (1 sheltered, 0 stale), dividers at 5248
+base D:/Temp/pwrc-main-register.md: 75 headings, 0 lost here
+  sheltered: D-613 at line 675 - named in register-decision-numbers.exceptions, not rewritten here
+7 claims, 0 refusing
+rc=0
+--- register-decision-numbers --control
+  paragraph-lead-in-blank: bites (a paragraph opened by a bold lead-in is separated from what precedes it by a blank line)
+control 7 plants, 0 not biting; the unmutated copy refuses 0 ways
+rc=0
+--- lf-needle-audit --check
+audited 1066 files, 0 findings: lf-needle-on-raw-read=0, bare-lf-split-on-raw-read=0, crlf-needle-on-read=0
+3 claims, 0 refusing
+rc=0
+--- line5-closure-census
+census keyboard=136 ({"VERIFIED":91,"BLOCKED":21,"DOCUMENTED DIVERGENCE":24}) context=193 ({"VERIFIED":180,"BLOCKED":9,"DOCUMENTED DIVERGENCE":4}) search=52 ({"VERIFIED":44,"DOCUMENTED DIVERGENCE":8})
+census toolbar=139 ({"MATCH":84,"ENTERPRISE_SCOPE":6,"PARTIAL":28,"GAP":15,"DOCUMENTED_DIVERGENCE":5,"P6_DESKTOP_ONLY":1}) register=141 rows, line-5 verified=51 partial=1 zero-scenario=0
+GREEN: line 5's four ledgers and its witness rows are in the closed dispositions this census pins
+rc=0
+
+=== the register legs once the number moved to D-747 (row prose not yet final)
+--- register-decision-numbers --check --base=<pre-landing main>
+register 76 row headings, 76 distinct, max D-747, 0 duplicated, 0 malformed, 178 lead-in paragraphs, 0 glued, 75/76 headings separated, 1 flush (1 sheltered, 0 stale), dividers at 5248
+base D:/Temp/pwrc-main-register.md: 75 headings, 0 lost here
+  sheltered: D-613 at line 675 - named in register-decision-numbers.exceptions, not rewritten here
+7 claims, 0 refusing
+rc=0
+--- register-decision-numbers --control
+  paragraph-lead-in-blank: bites (a paragraph opened by a bold lead-in is separated from what precedes it by a blank line)
+control 7 plants, 0 not biting; the unmutated copy refuses 0 ways
+rc=0
+--- lf-needle-audit --check
+audited 1066 files, 0 findings: lf-needle-on-raw-read=0, bare-lf-split-on-raw-read=0, crlf-needle-on-read=0
+3 claims, 0 refusing
+rc=0
+--- git diff --check (whitespace fence on this unit's own diff)
+rc=0
+=== the same seven files after the row was seated, so the figure the row cites is the seated tree's
+........................................................................ [ 67%]
+...................................                                      [100%]
+107 passed in 494.53s (0:08:14)
+    (the pre-seating print, quoted above as 560.16 s, was:
+     ........................................................................ [ 67%]
+     ...................................                                      [100%]
+     107 passed in 560.16s (0:09:20))
+=== the register legs on the final seated text (D-747, every marker filled)
+--- register-decision-numbers --check --base=<pre-landing main>
+register 76 row headings, 76 distinct, max D-747, 0 duplicated, 0 malformed, 178 lead-in paragraphs, 0 glued, 75/76 headings separated, 1 flush (1 sheltered, 0 stale), dividers at 5248
+base D:/Temp/pwrc-main-register.md: 75 headings, 0 lost here
+  sheltered: D-613 at line 675 - named in register-decision-numbers.exceptions, not rewritten here
+7 claims, 0 refusing
+rc=0
+--- register-decision-numbers --control
+  paragraph-lead-in-blank: bites (a paragraph opened by a bold lead-in is separated from what precedes it by a blank line)
+control 7 plants, 0 not biting; the unmutated copy refuses 0 ways
+rc=0
+--- lf-needle-audit --check
+audited 1066 files, 0 findings: lf-needle-on-raw-read=0, bare-lf-split-on-raw-read=0, crlf-needle-on-read=0
+3 claims, 0 refusing
+rc=0
+--- the two register-reading test files, on the final seated text
+................................................                         [100%]
+48 passed in 55.66s
+rc=0
+
+=== X15 the rollup this head earned went red on this gate's own provenance leg; the repair and every figure after it
+    asked 2026-12-29T21:47:59Z, on branch line3/pwrc23-element-style-key-map-2026-12-29, base commit d00a4c662a
+
+--- the red, as the runner wrote it (logs/ci-313-red.log carries the per-job lines and the checkout stanza)
+    run 52609705716 | head d00a4c662a | test (3.11), test (3.12), test (3.13) each: 1 failed, 13523 passed, 40 skipped
+    tests/test_pwrc23_element_style_key_map.py:496: AssertionError / assert 128 == 0 / git show -s --format=%cI e846835f1
+    the four typecheck legs and web were green on the same head, so nothing else this unit moves was implicated
+
+--- the ground the leg now reads instead of assuming
+    git rev-parse --is-shallow-repository -> false   (this clone; the runner's answer is true)
+    .github/workflows/ci.yml:36 uses: actions/checkout@v7
+    fetch-depth appears in ci.yml 0 time(s)
+
+--- the repaired gate, alone, on the final text
+...............                                                          [100%]
+15 passed in 9.06s
+rc=0
+
+--- the seven files with the row seated (figures measured on that tree, quoted in the row)
+    started 2026-12-29T21:38:00Z on the tree with the revised row seated (markers still open)
+    ........................................................................ [ 66%]
+    ....................................                                     [100%]
+    108 passed in 399.93s (0:06:39)
+    rc=0
+    finished 2026-12-29T21:44:52Z
+
+--- register-decision-numbers --check --base=<live main 04e2cc63f>
+register 76 row headings, 76 distinct, max D-747, 0 duplicated, 0 malformed, 178 lead-in paragraphs, 0 glued, 75/76 headings separated, 1 flush (1 sheltered, 0 stale), dividers at 5248
+base D:/Temp/pwrc-main-register2.md: 75 headings, 0 lost here
+  sheltered: D-613 at line 675 - named in register-decision-numbers.exceptions, not rewritten here
+7 claims, 0 refusing
+rc=0
+--- register-decision-numbers --control
+  paragraph-lead-in-blank: bites (a paragraph opened by a bold lead-in is separated from what precedes it by a blank line)
+control 7 plants, 0 not biting; the unmutated copy refuses 0 ways
+rc=0
+--- lf-needle-audit --check
+audited 1066 files, 0 findings: lf-needle-on-raw-read=0, bare-lf-split-on-raw-read=0, crlf-needle-on-read=0
+3 claims, 0 refusing
+rc=0
+--- git diff --check (whitespace fence on this commit's own diff)
+warning: in the working copy of 'tests/test_pwrc23_element_style_key_map.py', LF will be replaced by CRLF the next time Git touches it
+rc=0
+
+--- the two register-reading test files, on the final marker-filled text
+................................................                         [100%]
+48 passed in 17.42s
+rc=0
+
+--- what this commit adds to the pack
+    logs/ci-313-red.log: 7465 B, 72 lines, the 12th file in the pack
