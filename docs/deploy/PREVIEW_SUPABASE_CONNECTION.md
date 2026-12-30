@@ -293,3 +293,45 @@ python scripts/verify_preview_runtime.py \
   --email <pro-user-name> --password-stdin --create-project --write \
   --out preview-evidence.json
 ```
+
+### The same account walked in a real browser on the same origin
+
+The legs above are HTTP-client results. They were repeated inside a served page (1280x677
+viewport) because the acceptance criterion is what a user actually sees. Screenshots were not
+obtainable — the host reported `NATIVE_BROWSER_VIEWPORT_UNAVAILABLE`, no visible surface was
+attached — so every figure here is page text or a network status read from that same page.
+
+| Step in the served page | Measured |
+| --- | --- |
+| open `/login?next=/workbench` | `200`, `<html lang="fa" dir="rtl">`, title `CUBI Workspace — ورود`, one `h1` (ورود), `#cp-login-username` + `#cp-login-password`, buttons `ورود` / `ثبتنام` / `گذرواژه را فراموش کردهاید؟`, language combobox with ten locales |
+| submit that form with the Pro-User account | `POST /api/session` `200`, page lands on `/workbench/`, title `CUBI · میزکار شخصی` |
+| identity block on the workbench | user `de6c9e45-…`, organization `c8da83b2-…`, roles `viewer`, session end printed as `۱۰ دی ۱۴۰۵، ۱۰:۱۸`; the page's own `GET /api/session` → `200` `roles: ["viewer"]` |
+| Engineering environment card | copy ends `برای این حساب مجاز نیست` and the card holds **no** link or button; `GET /app/` from that page follows a redirect back to `/workbench/` (final `200`, 1510-byte redirect body) |
+| Enterprise environment card | offers `ورود به محیط` → `/cubi/enterprise/dashboard` `200`, which mounts and renders its Persian navigation and portlet grid |
+| in-page `POST /api/projects` with the page's own `cubi_csrf` cookie | `403 AUTHORIZATION_PERMISSION_DENIED`, `retryable: false`, `message_key: error.authorization.denied`, 409 ms — so the blocker is not an artifact of a hand-rolled HTTP client |
+| password panel | reveal opens the three entries, `GET /api/account/password` → `200` `{"policy_enabled": true, "source": "admin_preferences", "limits": {"min_length": 8, "max_length": 20, "requires_digit": true, "requires_letter": true}}` |
+| change with a wrong current password | `POST /api/account/password` `403` and the panel prints `رمز عبور فعلی درست نیست.` in its `data-state="error"` readout — a sentence, not a bare code |
+| `خروج` | page lands on `/login`, `GET /api/session` → `401 SESSION_REQUIRED` |
+| sign in again in the same page | back on `/workbench/` with the same user, same tenant, same `viewer` role |
+
+Two refusals on this path are correct and are written down so they are not re-filed as bugs: the
+workbench entitlement probe `GET /api/admin/dashboard` answers `403` for an account that is not the
+tenant owner by design (`apps/web/src/personal-workbench.ts:709-731`), and a viewer reading the
+audit trail gets `403 AUTHORIZATION_DENIED`.
+
+The browser pass added one failure that the HTTP probes could not see, and it is on the Enterprise
+surface rather than the Engineering one: the dashboard's own boot fires `GET
+/api/enterprise/notifications?limit=50` and `GET /api/enterprise/approvals` and the page records
+both as failed loads. Probed on the same session, `tasks` answers `200`
+(`cubi-enterprise-task-list.v1`) while `notifications`, `approvals`, `risks` and `dashboards` all
+answer `{"code": "ROUTE_NOT_FOUND"}`. The middleware that defines those kinds exists
+(`src/construction_pm/enterprise_workbench_http.py:49-77`, class at `:811`) but the canonical
+runtime composes only the knowledge, global-administration, enterprise-task and AI-workbench layers
+(`src/construction_pm/deployment/production_runtime.py:2642-2677`). Until that surface is mounted,
+the dashboard's project-scoped portlets can only ever render `No accessible project.`, which is why
+this section changes no code and is referred to the line that owns the Enterprise surface.
+
+`VERIFIED_ON_PREVIEW` therefore stays **BLOCKED** on two separate code reasons — the Pro-User
+project-creation refusal above and the unmounted Enterprise workbench surface — while the identity,
+session, permission, tenant-isolation and password-policy halves of the chain are now proven against
+the served origin in a real browser as well as over HTTP.
