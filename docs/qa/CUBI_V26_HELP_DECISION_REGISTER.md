@@ -5577,9 +5577,9 @@ the product.
 
 **Gates over the branch, and this row's own measurement.** py -3 -I -m pytest over
 tests/test_adm004q_code_edit.py plus the seven ledger files reads 95 passed, 0 skipped, 0 failed
-in 621.30 s, exit 0, and the branch's new tests/test_p6_code_postgres.py - the only file of this
-unit carrying live legs - reads 7 passed, 3 skipped, 0 failed in 3.98 s, exit 0, with all three
-@pytest.mark.postgres legs skipping on the reason the file prints at
+in 1024.50 s, exit 0, and the branch's new tests/test_p6_code_postgres.py - the only file of
+this unit carrying live legs - reads 7 passed, 3 skipped, 0 failed in 6.09 s, exit 0, with all
+three @pytest.mark.postgres legs skipping on the reason the file prints at
 tests/test_p6_code_postgres.py:125 (`P6_TEST_POSTGRES_DSN is not configured`) rather than being
 booked as passes. 3 unknown-marker warnings ride along because the postgres mark is not
 registered in pyproject.toml, which this branch inherits rather than introduces: of the 7 test
@@ -5588,7 +5588,7 @@ tests/test_p6_code_postgres.py. The six apps/web/e2e suites read 6 suites, 132 t
 failures (harness-selectors 71/71; nav-flyout 14/14; ram-instrument 3/3; witness-boot 12/12;
 witness-control 18/18; witness-teardown 14/14); tsc -p tsconfig.test.json exits 0 and the src
 tests read 3255 legs over 232 files with 0 failures. build-key-matrix.mjs --check GREEN
-written=0 compared=3 eol_only=1; scan-shortcut-catalogue.mjs --check OK at 27 shortcut rows
+written=0 compared=3 eol_only=0; scan-shortcut-catalogue.mjs --check OK at 27 shortcut rows
 matching DESKTOP_SHORTCUTS; line5-closure-census.mjs reads GREEN over 141 register rows (toolbar
 139: MATCH 84, ENTERPRISE_SCOPE 6, PARTIAL 28, GAP 15, DOCUMENTED_DIVERGENCE 5; line-5 verified
 51, partial 1, zero-scenario 0) and with LINE5_CENSUS_CONTROL=1 refuses 14 planted
@@ -5601,60 +5601,83 @@ apps/web/src/workspace-desktop-shell.ts is what moved the blocks they pin: `b2df
 menus line 17, successor line 6) and in nothing else, each shift being +2 lines in 40, and the
 same 40 are what `line5-closure-census.mjs` refused - run 52421949841 on `14a174888` printed
 `LINE5 CLOSURE FAIL red=40` and run 52424755734 on `b2df20226` passes the leg, which is the CI
-reading of the same instrument this paragraph books from the tree. register-run-claims.mjs
---check reads 141 rows, 158 citations, 136 distinct runs, 21 rows citing no run, 0 cited runs
-absent from the map and 0 rows refusing over 14 disclosed claims; --control exits 0 with "ok":
-true, 14 claims and 21 planted scenarios, every one flipped. register-decision-numbers.mjs
---check --base=04e2cc63f reads 76 row headings, 76 distinct, max D-746, 0 duplicated, 0
-malformed, 178 lead-in paragraphs, 0 glued, 75/76 headings separated, 1 flush (1 sheltered, 0
-stale), dividers at 5600, against base 04e2cc63f 75 headings, 0 lost here, 7 claims, 0 refusing
-- the instrument that owns the numbering this row had to move four times, when main published
-`### D-740` for HS-034 in `ac69e2149 #2888`, main published `### D-741` for HS-035 in `fe23e4fff
-#2892`, main published `### D-742` for HS-036 in `e7ba5f940 #2897` and main published `###
-D-745` for PWRC-22 in `0f35b08af #2903`, and the same one that refuses a rules divider with no
-blank line above it. audit_cite_drift.py in this directory, over the verdict rows, both matrix
-rows and both register entries, resolves 223 legs with 0 drifted, 0 unplaceable names and 0
-files missing, 25 carried and 105 new, 49 re-pinned by this unit, 5 rewritten in place by this
-branch and 0 moved, and writes nothing; its --plant control prints `CONTROL PASS: both halves of
-the instrument can fail` on 2 convictions, the second naming 34 legs of the base copies of
-ADM-004p's cell and D-731's entry that no longer land where they were written.
-prove_walked_surface_q.py here asks the same question over the whole read set rather than the
-paths the matrix names: run against HEAD it reports 0 of the 0 paths differing from the
-witnessed head falling inside the six scopes the walk boots, because `df6dc7bdf` - stamped in
-both gitHead and testedCodeSha of run 52606381358 - is that head. Nothing has landed on this
-branch behind that certificate except this booking's own ledger text: the run booted on
-`df6dc7bdf`, the merge that took main's `04e2cc63f` in, and that merge moved 1 of the six scopes
-behind it, so the move that priced the tenth dispatch is this unit's own renumber `7ad59808e`,
-which rewrote 15 comment lines across 8 of them to leave `D-745` for `D-746`. The same scopes
-price the nine moves that certificate has had: `8ff510ead` rewrote 15 comment lines across 8 of
-them and voided run 52230245371 on `8a541ad60`, `17a20f064` rewrote the same 15 across the same
-8 and voided run 52250994738, `ff01f05aa` moved the same 15 lines across the same 8 paths and
-voided run 52495153123 and `7ad59808e` moved the same 15 lines across the same 8 paths and
-voided run 52523564562 - the identical shape all four times, because it is the same text moving
-one place further. Main's own landings cost the other five: the merge `f5662d170` carrying
-`a6bc9a525 #2887` moved 21 paths of the six scopes behind it (21 under `src/construction_pm`) to
-void run 52276185402, the merge `33f6c1806` carrying `f42ec8ede #2895` moved 1 path of the six
-scopes behind it (1 under `apps/web/e2e`) - `apps/web/e2e/preview-e2e.mjs`, a module the preview
-page boots - to void run 52359691177, the merge `1b1c412aa` carrying `e846835f1 #2872` moved 8
-paths of the six scopes behind it (4 under `src/construction_pm`, 4 under `apps/web/src`) to
-void run 52372959365, the merge `fbb8b1cff` carrying `94b776b56 #2900` moved 14 paths of the six
-scopes behind it (13 under `src/construction_pm`, 1 under `apps/web/e2e`) to void run
-52386537841 and the merge `df6dc7bdf` carrying `04e2cc63f #2904` moved 1 path of the six scopes
-behind it (1 under `apps/web/e2e`) - `apps/web/e2e/preview-e2e.mjs`, a module the preview page
-boots - to void run 52589342182. Nine voids on one harness is why there is a tenth dispatch:
-each was a measurement of a moved byte inside the read set rather than a judgement about whether
-the move mattered. After the squash the instrument runs again with main's tip as the compared
-rev, which is the reading that says the landed tree still carries what the browser booted. This
-entry's own shape, measured after the write it describes rather than before it: 5611 split-lines
-and 485425 bytes, the heading at 5242, the body ending at 5598, the rules divider now at 5600,
-178 lead-in paragraphs, 358 lines between the heading and the divider, and a widest body line of
-96 characters against the 99 the wrap regime holds - headings are exempt and this one runs to
-94. The matrix row for this unit sits at line 141 of
-docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md as one line of
-17996 characters and 4 cells, in a section 2.1 that reads 275 date-led rows on HEAD and 275 with
-this booking. Neither ledger's numbers came out of an earlier run: the pair was rewritten until
-two consecutive passes wrote byte-identical files, because the sentence you are reading changes
-the counts it reports.
+reading of the same instrument this paragraph books from the tree. Two legs of the same battery
+read committed blobs and ledgers this pass never writes, so their figures come from the log
+rather than from a re-run here: `register-path-claims.mjs --check` prints PATHCHECK GREEN over
+396 cites resolving to full-path:305,cell-qualified:43,basename-unique:48 states across
+web:235,help:82,server:46,doc:30,test:3 kinds, and `build-toolbar-parity.mjs --check` matches
+the toolbar register at 139 Help rows against 139 verdicts. `key-matrix-drift-provenance.mjs
+--verify` reaches 11 named commits and proves 43 carried cells across 11 of them in
+`docs/qa/tools/v26-help-parity-audit/key-matrix-overrides.tsv`, and with KEY_PROV_CONTROL=1 the
+same run catches all 4 planted cells and prints PROVENANCE CONTROL PASS - the GREEN is bounded
+by a RED this tree produces on purpose. Whether taking main's rows back cost the keyboard ledger
+a decision is a different question, and no other leg answers it: `q_kmrecheck.py` reads the two
+ledgers and the generated matrix cell by cell against main's `4e74a0cc4`. 10 coordinates sit at
+different numbers here (+1 in 2, +2 in 8), each accepted only where main's own source text lands
+exactly once at the booked number and both ends of a range separately; 101 held and 10 belong to
+this branch alone. Over the matrix the same reading finds 136 rows against main's 136, 86 cells
+differing and 0 of them shorter than main's. Against the superseded tree the instrument convicts
+the failure it was written for: `b1981749f` holds `ENG-KEY-K134.actual` at 239 characters where
+main has 794; `a654e8e04` is the commit that took it back, and on the tree that lands that cell
+runs 794 characters and is byte-identical to main's. The row's only remaining difference from
+main's copy is the citation `workspace-desktop-shell.ts:2636 -> :2638` in
+`apps/web/src/workspace-desktop-shell.ts`, whose anchor this pass re-reads from main's source
+and finds alone at the booked line. register-run-claims.mjs --check reads 141 rows, 158
+citations, 136 distinct runs, 21 rows citing no run, 0 cited runs absent from the map and 0 rows
+refusing over 14 disclosed claims; --control exits 0 with "ok": true, 14 claims and 21 planted
+scenarios, every one flipped. register-decision-numbers.mjs --check --base=4e74a0cc4 reads 78
+row headings, 78 distinct, max D-748, 0 duplicated, 0 malformed, 196 lead-in paragraphs, 0
+glued, 77/78 headings separated, 1 flush (1 sheltered, 0 stale), dividers at 5799, against base
+4e74a0cc4 77 headings, 0 lost here, 7 claims, 0 refusing - the instrument that owns the
+numbering this row had to move four times, when main published `### D-740` for HS-034 in
+`ac69e2149 #2888`, main published `### D-741` for HS-035 in `fe23e4fff #2892`, main published
+`### D-742` for HS-036 in `e7ba5f940 #2897` and main published `### D-745` for PWRC-22 in
+`0f35b08af #2903`, and the same one that refuses a rules divider with no blank line above it.
+audit_cite_drift.py in this directory, over the verdict rows, both matrix rows and both register
+entries, resolves 224 legs with 0 drifted, 0 unplaceable names and 0 files missing, 25 carried
+and 106 new, 49 re-pinned by this unit, 5 rewritten in place by this branch and 0 moved, and
+writes nothing; its --plant control prints `CONTROL PASS: both halves of the instrument can
+fail` on 2 convictions, the second naming 34 legs of the base copies of ADM-004p's cell and
+D-731's entry that no longer land where they were written. prove_walked_surface_q.py here asks
+the same question over the whole read set rather than the paths the matrix names: run against
+HEAD it reports 0 of the 35 paths differing from the witnessed head falling inside the six
+scopes the walk boots, because `df6dc7bdf` - stamped in both gitHead and testedCodeSha of run
+52606381358 - is that head. What has landed on this branch since is `5648d7d88` took main's
+`2c27d98cf` in and moved 0 of the six scopes behind it, `eb1c9fdf1` took main's `4ba52e7c5` in
+and moved 0 of the six scopes behind it, `1eb35758f` took main's `54baf1537` in and moved 0 of
+the six scopes behind it, `2501c75db` took main's `4974122b9` in and moved 0 of the six scopes
+behind it, `a654e8e04` took main's `11244cb0e` in and moved 0 of the six scopes behind it and
+`0bc723276` took main's `4e74a0cc4` in and moved 0 of the six scopes behind it, so the
+certificate survives all of them and none of them owes a further dispatch, plus this booking's
+own ledger text. The same scopes price the nine moves that certificate has had: `8ff510ead`
+rewrote 15 comment lines across 8 of them and voided run 52230245371 on `8a541ad60`, `17a20f064`
+rewrote the same 15 across the same 8 and voided run 52250994738, `ff01f05aa` moved the same 15
+lines across the same 8 paths and voided run 52495153123 and `7ad59808e` moved the same 15 lines
+across the same 8 paths and voided run 52523564562 - the identical shape all four times, because
+it is the same text moving one place further. Main's own landings cost the other five: the merge
+`f5662d170` carrying `a6bc9a525 #2887` moved 21 paths of the six scopes behind it (21 under
+`src/construction_pm`) to void run 52276185402, the merge `33f6c1806` carrying `f42ec8ede #2895`
+moved 1 path of the six scopes behind it (1 under `apps/web/e2e`) -
+`apps/web/e2e/preview-e2e.mjs`, a module the preview page boots - to void run 52359691177, the
+merge `1b1c412aa` carrying `e846835f1 #2872` moved 8 paths of the six scopes behind it (4 under
+`src/construction_pm`, 4 under `apps/web/src`) to void run 52372959365, the merge `fbb8b1cff`
+carrying `94b776b56 #2900` moved 14 paths of the six scopes behind it (13 under
+`src/construction_pm`, 1 under `apps/web/e2e`) to void run 52386537841 and the merge `df6dc7bdf`
+carrying `04e2cc63f #2904` moved 1 path of the six scopes behind it (1 under `apps/web/e2e`) -
+`apps/web/e2e/preview-e2e.mjs`, a module the preview page boots - to void run 52589342182. Nine
+voids on one harness is why there is a tenth dispatch: each was a measurement of a moved byte
+inside the read set rather than a judgement about whether the move mattered. After the squash
+the instrument runs again with main's tip as the compared rev, which is the reading that says
+the landed tree still carries what the browser booted. This entry's own shape, measured after
+the write it describes rather than before it: 5810 split-lines and 514074 bytes, the heading at
+5285, the body ending at 5680, the rules divider now at 5799, 196 lead-in paragraphs, 514 lines
+between the heading and the divider, and a widest body line of 96 characters against the 99 the
+wrap regime holds - headings are exempt and this one runs to 94. The matrix row for this unit
+sits at line 141 of docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md
+as one line of 18039 characters and 4 cells, in a section 2.1 that reads 275 date-led rows on
+HEAD and 275 with this booking. Neither ledger's numbers came out of an earlier run: the pair
+was rewritten until two consecutive passes wrote byte-identical files, because the sentence you
+are reading changes the counts it reports.
 
 ### D-747 — PWRC-23: a witness that indexes its fixture by a key it never wrote is refused, and the read-back names the missing side
 
