@@ -562,11 +562,14 @@ def test_the_step_only_adds_the_column_and_marks_the_signup_rows():
     for verb in ("DROP TABLE", "DROP COLUMN", "TRUNCATE", "DELETE FROM", "INSERT INTO"):
         assert verb not in upper, verb
     assert upper.count("UPDATE IDENTITY_USERS") == 1
-    # The sweep is bounded by the two facts only the sign-up writer produces
-    # together, so no administrator-provisioned row is marked from a guess.
+    # The sweep is bounded by the facts only the sign-up writer produces together,
+    # so no administrator-provisioned row is marked from a guess. ``user_directory``
+    # shares the synthetic address and the ``pro_user`` stamp, which is why the uuid
+    # shape of the id is in the list rather than an optional extra.
     assert "@accounts.cubi.invalid" in sql
     assert 'roles_json = \'["viewer"]\'' in sql
     assert "user_id ~" in sql
+    assert "account_type = 'pro_user'" in sql
     assert "WHERE NOT self_registered" in sql
 
 

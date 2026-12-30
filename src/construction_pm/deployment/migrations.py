@@ -2085,11 +2085,16 @@ def _initialize_identity_self_registered_column(connection: Any) -> None:
     cannot be proven is touched.
 
     The backfill is narrow on purpose. A historical row is marked only when it
-    carries the two facts that no other writer of ``identity_users`` produces
+    carries the three facts that no other writer of ``identity_users`` produces
     together: the synthetic ``@accounts.cubi.invalid`` address that
-    ``create_registered_user`` derives from the login name, and a bare canonical
+    ``create_registered_user`` derives from the login name, a bare canonical
     uuid4 user id -- ``global_administration.py:558`` and ``user_directory.py:872``
-    both mint a ``usr-`` prefixed id instead. A row that does not match keeps
+    both mint a ``usr-`` prefixed id instead -- and a stored ``pro_user`` account
+    type, which ``global_administration.py:371`` leaves at its column default. The
+    ``user_directory`` writer does stamp ``pro_user`` and may use the synthetic
+    address (``user_directory.py:582,875``), so the id shape is what keeps an
+    administrator-provisioned row out; the account type is written to fail the same
+    way for a row whose id shape was ever changed. A row that does not match keeps
     ``false`` and stays judged by its assigned profile, which is the pre-existing
     behavior; guessing provenance would hand out a creation right the operator never
     granted.
@@ -2108,6 +2113,7 @@ def _initialize_identity_self_registered_column(connection: Any) -> None:
           AND lower(email) LIKE '%@accounts.cubi.invalid'
           AND user_id ~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
           AND roles_json = '["viewer"]'
+          AND account_type = 'pro_user'
         """
     )
 
