@@ -361,7 +361,7 @@ PATHCHECK GREEN table matches the derivation -> 396 cites {"full-path":305,"cell
 
 === register-path-claims control (the plants must bite)
     $ KEY_PATH_CONTROL=1 node docs/qa/tools/v26-help-parity-audit/register-path-claims.mjs --check
-CONTROL no-such-file want=PATH_NOT_TRACKED caught=true findings=1 PATHCLAIM PATH_NOT_TRACKED keyboard row PLANT-no-such-file (138) col 3 shell.ts:2004 candidates=0 
+CONTROL no-such-file want=PATH_NOT_TRACKED caught=true findings=1 PATHCLAIM PATH_NOT_TRACKED keyboard row PLANT-no-such-file (138) col 3 shell.ts:2004 candidates=0
 CONTROL bare-corpus want=PATH_AMBIGUOUS caught=true findings=1 PATHCLAIM PATH_AMBIGUOUS keyboard row PLANT-bare-corpus (139) col 3 pages.txt:12 candidates=6 docs/reference/help/admi
 CONTROL line-past-end want=LINE_OUT_OF_RANGE caught=true findings=1 PATHCLAIM LINE_OUT_OF_RANGE keyboard row PLANT-line-past-end (140) col 3 apps/web/src/workspace-view.ts:9999999 candid
 CONTROL blank-line want=LINE_BLANK caught=true findings=1 PATHCLAIM LINE_BLANK keyboard row PLANT-blank-line (141) col 3 src/construction_pm/http/job_services_routes.py:175 can

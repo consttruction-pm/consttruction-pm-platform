@@ -1,50 +1,50 @@
-=== PWRC-24 notice census, taken 2026-12-30T01:06:13Z by /d/Temp/pwrc_y5.py
-    branch line3/pwrc24-notice-branch-wording-2026-12-30, cut from origin/main 54baf1537, whose subject is:
-    54baf1537 2026-12-30T02:30Z D-742 Landing.: the landing this register row booked, measured after the squash (#2908)
+=== PWRC-24 notice census, taken 2026-12-30T04:49:34Z by /d/Temp/pwrc_y5.py
+    branch line3/pwrc24-notice-branch-wording-2026-12-30, taken against live origin/main 4e74a0cc4, whose subject is:
+    4e74a0cc4 2026-12-30T07:22Z HS-037: the fence reports an unreadable --except list instead of walking over it (#2909)
 
 === A the sentences the notice strip can hold (apps/web/src/workspace-project-website.ts, apps/web/src/project-website-api.ts)
     built from the 10 `state.notice = {...}` regions in the panel (backtick literals and the English half of a
     say(locale, EN, FA) pair) plus the returns of websiteDirectoryProblem and websiteRefusalText, which is what
     errorNotice hands the strip. A Persian half is a sibling of the same branch, not another sentence, so the
     English halves are what the harness predicates are tested against.
-   :783   panel notice assignment    Enter the Web Site Name.                                   
+   :783   panel notice assignment    Enter the Web Site Name.
    :799   panel notice assignment    Published “…” again: its older files were replaced (revisi arabic sibling printed with it
    :799   panel notice assignment    Published “…” to … (… pages).                              arabic sibling printed with it
-   :822   panel notice assignment    Enter the Web Site Name.                                   
+   :822   panel notice assignment    Enter the Web Site Name.
    :844   panel notice assignment    Saved “…” and re-rendered its files (revision …).          arabic sibling printed with it
-   :858   panel notice assignment    Enter the scheme name.                                     
+   :858   panel notice assignment    Enter the scheme name.
    :875   panel notice assignment    Saved scheme “…”.                                          arabic sibling printed with it
    :875   panel notice assignment    Replaced scheme “…” (revision …).                          arabic sibling printed with it
    :903   panel notice assignment    Deleted “…” and only its files.                            arabic sibling printed with it
    :923   panel notice assignment    Deleted scheme “…”.                                        arabic sibling printed with it
-   :512   api websiteDirectoryProblem Enter a Publish Directory (a short folder name for the sit 
-   :512   api websiteDirectoryProblem The Publish Directory may hold letters, digits, dots, dash 
-   :522   api websiteRefusalText     This publish directory already holds an older site. Tick O 
-   :522   api websiteRefusalText     The site was changed elsewhere; reload before saving again 
-   :522   api websiteRefusalText     The built-in Default scheme cannot be deleted; Save As und 
-   :522   api websiteRefusalText     That published site no longer exists.                      
-   :522   api websiteRefusalText     That scheme no longer exists.                              
-   :522   api websiteRefusalText     That layout is no longer offered to you; reload the dialog 
-   :522   api websiteRefusalText     Tick Include in project web site on its own, or choose lay 
-   :522   api websiteRefusalText     The activity layouts must be a list of the layouts the Gra 
-   :522   api websiteRefusalText     The tracking layouts must be a list of the layouts the Gra 
-   :522   api websiteRefusalText     Tick Include in project web site on its own, or choose rep 
-   :522   api websiteRefusalText     The report ids must be a list of the reports the Reports t 
-   :522   api websiteRefusalText     That report is no longer offered to you; reload the dialog 
-   :522   api websiteRefusalText     Enter a short relative directory name (letters, digits, do 
-   :522   api websiteRefusalText     Enter the Web Site Name.                                   
-   :522   api websiteRefusalText     Enter the scheme name.                                     
-   :522   api websiteRefusalText     Enter colours as #RRGGBB.                                  
-   :522   api websiteRefusalText     Choose one of the offered fonts.                           
-   :522   api websiteRefusalText     The element settings must be one entry per element, as the 
-   :522   api websiteRefusalText     That element is not one the published page paints; choose  
+   :512   api websiteDirectoryProblem Enter a Publish Directory (a short folder name for the sit
+   :512   api websiteDirectoryProblem The Publish Directory may hold letters, digits, dots, dash
+   :522   api websiteRefusalText     This publish directory already holds an older site. Tick O
+   :522   api websiteRefusalText     The site was changed elsewhere; reload before saving again
+   :522   api websiteRefusalText     The built-in Default scheme cannot be deleted; Save As und
+   :522   api websiteRefusalText     That published site no longer exists.
+   :522   api websiteRefusalText     That scheme no longer exists.
+   :522   api websiteRefusalText     That layout is no longer offered to you; reload the dialog
+   :522   api websiteRefusalText     Tick Include in project web site on its own, or choose lay
+   :522   api websiteRefusalText     The activity layouts must be a list of the layouts the Gra
+   :522   api websiteRefusalText     The tracking layouts must be a list of the layouts the Gra
+   :522   api websiteRefusalText     Tick Include in project web site on its own, or choose rep
+   :522   api websiteRefusalText     The report ids must be a list of the reports the Reports t
+   :522   api websiteRefusalText     That report is no longer offered to you; reload the dialog
+   :522   api websiteRefusalText     Enter a short relative directory name (letters, digits, do
+   :522   api websiteRefusalText     Enter the Web Site Name.
+   :522   api websiteRefusalText     Enter the scheme name.
+   :522   api websiteRefusalText     Enter colours as #RRGGBB.
+   :522   api websiteRefusalText     Choose one of the offered fonts.
+   :522   api websiteRefusalText     The element settings must be one entry per element, as the
+   :522   api websiteRefusalText     That element is not one the published page paints; choose
    :522   api websiteRefusalText     The dialog has eight lines per element — Color, Location,  arabic sibling printed with it
-   :522   api websiteRefusalText     B and I are ticks, not text.                               
-   :522   api websiteRefusalText     Location is a whole-number offset in pixels, within the li 
-   :522   api websiteRefusalText     Size is a whole-number point size within the limits the di 
-   :522   api websiteRefusalText     Your profile does not hold the Publish Project Web site pr 
-   :522   api websiteRefusalText     Your profile does not hold the Publish Project Web site pr 
-   :522   api websiteRefusalText fallback The request was refused (…).                               
+   :522   api websiteRefusalText     B and I are ticks, not text.
+   :522   api websiteRefusalText     Location is a whole-number offset in pixels, within the li
+   :522   api websiteRefusalText     Size is a whole-number point size within the limits the di
+   :522   api websiteRefusalText     Your profile does not hold the Publish Project Web site pr
+   :522   api websiteRefusalText     Your profile does not hold the Publish Project Web site pr
+   :522   api websiteRefusalText fallback The request was refused (…).
    sentences in the universe: 38
    composition: 10 panel sentences out of 10 `state.notice = {` regions (8 of them carry a literal; two are ternaries that can paint either arm, so they contribute two sentences each), 2 websiteDirectoryProblem returns, 26 websiteRefusalText rows (its backtick fallback among them)
    distinct literal strings: 34 | painted from more than one place: ['Enter the Web Site Name. x3', 'Enter the scheme name. x2', 'Your profile does not hold the Publish Proje x2']
@@ -120,12 +120,13 @@
    run status completed conclusion failure | jobs 2
       job 162861711598 plan -> completed/success | steps 6 of 6 green | not green: []
       job 162861993232 witness (project-website-v26.mjs) -> completed/failure | steps 13 of 17 green | not green: ['Run project-website-v26.mjs against the served preview', 'Gate the artifact on the tested commit']
+   verdict lines, read from the pack's own logs/verdict.log up to its job-census divider:
    verdict step: problems=[status=failed; scenarios_not_passing fail=1]
    verdict step: VERDICT refused red=1 of 1 reports (fixtures_skipped=0)
 
 === D the blobs
-   main 54baf1537           74470 chars | 1205 lines | sha256 86a55013b6
+   main 4e74a0cc4           74470 chars | 1205 lines | sha256 86a55013b6
    this branch, working file 75298 chars | 1210 lines | sha256 7f745a051c
-   git diff --numstat: 16	11	apps/web/e2e/project-website-v26.mjs
-   git diff --check -> rc=0 clean
+   git diff --numstat 4e74a0cc4: 16	11	apps/web/e2e/project-website-v26.mjs
+   git diff --check 4e74a0cc4 -> rc=0 clean
    node --check -> rc=0 silent
