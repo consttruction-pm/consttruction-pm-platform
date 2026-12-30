@@ -238,3 +238,58 @@ or observe the deployed origin. Therefore:
 
 No part of this runbook requires a code change: the deployment becomes live as
 soon as the environment variables are set and the preview is redeployed.
+
+## 2026-12-30 — measured from this sandbox against the served origin (OFFICIAL_PREVIEW)
+
+Earlier rows in this file recorded that the sandbox could not observe a deployed
+origin. That sentence is superseded for the HTTPS surface: the origin below was
+reached over the network and every figure here is a response it returned on
+2026-12-30, not a local runtime. What this sandbox still cannot do is read the
+database directly, so the baseline counts above remain unverified here.
+
+Served entry: `https://cubi-web-preview-git-main-foroughichamshir-7811.vercel.app`
+— the one canonical Preview URL `AGENTS.md` names. The retired short alias
+`cubi-web-preview.vercel.app` answers `404` on `/api/health/live` (measured, 79-byte
+edge `NOT_FOUND`), which is the same stale-alias condition the 2026-11-20 notes
+already booked; reassigning it is a hosting action, referred onward.
+
+| Read | Result |
+| --- | --- |
+| `GET /api/health/live` | `200 {"status":"ok"}` — 1.17 s cold, 0.55 s warm |
+| `GET /api/health/ready` | `200 status ready`, `database healthy`, pool `live 1 / max 2`, `schema.version 74`, `tables 180`, `migration.applied 0`, `head_reached true` |
+| readiness drift | `policy report`, `revision_open 1`, one entry `project-lifecycle` registry rev 2 against recorded rev 1, `settled false`, `objects_status manifest_unrecorded`, `structural []`, body/checksum hashes matching |
+
+The readiness shape (a live pool, a ledger version, 180 tables) is the canonical
+PostgreSQL runtime, not the fixture-backed Preview adapter — the fixture runtime
+reports the component `demo-database` instead of `database`.
+
+Identity and authorization legs, run through the HTTP surface with an account
+minted by `POST /api/signup` (that endpoint is the documented self-service door and
+`production_web.py:548` routes it):
+
+| Leg | Result |
+| --- | --- |
+| `POST /api/signup` | `201`, roles `["viewer"]`, own tenant, 12-hour session |
+| `POST /api/session` / `GET /api/session` | `200`, `cp_session` and `cubi_csrf` issued |
+| `GET /api/projects` | `200`, zero visible to a fresh tenant |
+| `POST /api/projects` with a valid CSRF header | `403 AUTHORIZATION_PERMISSION_DENIED` |
+| `POST /api/projects` without a CSRF header | `403 CSRF_TOKEN_INVALID` |
+| `POST /api/session` with a foreign `Origin` | `403 ORIGIN_NOT_ALLOWED` |
+| wrong password / short password / duplicate name / invalid name | `401 AUTHENTICATION_FAILED` / `400 PASSWORD_TOO_SHORT` / `409 USERNAME_TAKEN` / `400 USERNAME_INVALID` |
+| read or open another tenant's project id | `403 PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED`, including for an id that does not exist |
+| `DELETE /api/session` → old token → re-login | `204` → `401 SESSION_NOT_FOUND` → `200`, same user, tenant and roles |
+| `GET /api/knowledge/coverage`, `GET /api/forms/organization/templates` | both `200` |
+
+The chain stops at project creation, so the project-scoped half this runbook exists
+to prove (WBS, activities, relationships, schedule, save/restore, form approval,
+assistant proposal) is still unmeasured on the served origin, and
+`VERIFIED_ON_PREVIEW` stays **BLOCKED** — now for a code reason, not a network one.
+The refusal is a Pro-User rule that the served decision cannot reach, referred to
+the line that owns project creation; when it lands, the next leg is exactly:
+
+```bash
+python scripts/verify_preview_runtime.py \
+  --base-url https://cubi-web-preview-git-main-foroughichamshir-7811.vercel.app \
+  --email <pro-user-name> --password-stdin --create-project --write \
+  --out preview-evidence.json
+```
