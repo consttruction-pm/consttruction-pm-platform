@@ -73,7 +73,7 @@ SCHEDULE_CHECK_RULES: tuple[ScheduleCheckRule, ...] = (
     ScheduleCheckRule(ScheduleCheckRuleId.POSITIVE_LAG, ScheduleCheckSeverity.INFO),
     # Help v26 "Long Lags - Relationships with a lag duration greater than"
     # (engineering-v26 pages.txt:34432-34437, printed p. 124 of 187), which Ch.6 states at
-    # 352 hours (pages.txt:16223, printed p. 34 of 61). CUBI stores lag in working days, so
+    # 352 hours (pages.txt:16223, printed p. 35 of 61). CUBI stores lag in working days, so
     # the shipped threshold is that figure at the eight-hour day the schedule composer
     # defaults to (authoritative_schedule_input_composer.py:201): 352 / 8 = 44 days.
     ScheduleCheckRule(ScheduleCheckRuleId.LONG_LAG, ScheduleCheckSeverity.WARNING),
@@ -90,10 +90,10 @@ SCHEDULE_CHECK_RULES: tuple[ScheduleCheckRule, ...] = (
     # predecessors".
     ScheduleCheckRule(ScheduleCheckRuleId.DANGLING_START, ScheduleCheckSeverity.WARNING),
     # Help v26 "Dangling Finish - Activities with finish dates that do not drive successorts"
-    # [sic] (engineering-v26 pages.txt:34476-34481, printed p. 124 of 187).
+    # [sic] (engineering-v26 pages.txt:34476-34481, printed p. 125 of 187).
     ScheduleCheckRule(ScheduleCheckRuleId.DANGLING_FINISH, ScheduleCheckSeverity.WARNING),
     # Help v26 "Activities with invalid progress dates" (engineering-v26 pages.txt:30734-30741,
-    # printed p. 51 of 187) names the three cases this rule reports, all of them relative to
+    # printed p. 52 of 187) names the three cases this rule reports, all of them relative to
     # the data date, so the analysis is listed as not run when no data date is set.
     ScheduleCheckRule(ScheduleCheckRuleId.INVALID_PROGRESS_DATE, ScheduleCheckSeverity.WARNING),
 )

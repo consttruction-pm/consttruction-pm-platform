@@ -131,7 +131,7 @@ export const SCHEDULE_CHECK_PARAMETERS: readonly ScheduleCheckParameter[] = [
     ruleId: "DANGLING_FINISH",
     tab: "relationships",
     label: { en: "Dangling Finish - Activities with finish dates that do not drive successors", fa: "پایان معلق - فعالیت‌هایی که تاریخ پایان‌شان پس‌نیازها را پیش نمی‌برد" },
-    helpPage: 124,
+    helpPage: 125,
     population: "activities",
     defaultEnabled: true,
     defaultTargetPercent: 5,
@@ -146,7 +146,7 @@ export const SCHEDULE_CHECK_PARAMETERS: readonly ScheduleCheckParameter[] = [
     defaultEnabled: true,
     defaultTargetPercent: 0,
   },
-  // Help's "Activities with invalid progress dates" (pages.txt:30734-30741, printed p. 51
+  // Help's "Activities with invalid progress dates" (pages.txt:30734-30741, printed p. 52
   // of 187). The engine reports the analysis only when a data date exists, and says so in
   // the block's not_run census when it does not, so this row can be skipped but never green
   // on an analysis that did not run.
@@ -154,7 +154,7 @@ export const SCHEDULE_CHECK_PARAMETERS: readonly ScheduleCheckParameter[] = [
     ruleId: "INVALID_PROGRESS_DATE",
     tab: "dates",
     label: { en: "Invalid Progress Dates - Dates that contradict the data date for the activity status", fa: "تاریخ‌های نامعتبر پیشرفت - تاریخ‌های در تضاد با تاریخ داده بر اساس وضعیت فعالیت" },
-    helpPage: 51,
+    helpPage: 52,
     population: "activities",
     defaultEnabled: true,
     defaultTargetPercent: 0,
@@ -193,7 +193,7 @@ export const SCHEDULE_CHECK_PARAMETERS: readonly ScheduleCheckParameter[] = [
  * as a clean zero.
  */
 export const SCHEDULE_CHECK_UNEVALUATED: readonly { id: string; en: string; fa: string }[] = [
-  // Help (engineering-v26 pages.txt:16228, 16230, printed p. 34 of 187) leaves the
+  // Help (engineering-v26 pages.txt:16228, 16230, printed p. 35 of 61) leaves the
   // threshold to the operator ("greater than x"), and the Check Schedule settings
   // this build carries have a target percentage but no threshold field, so the
   // engine would have to invent the number that decides the analysis.
