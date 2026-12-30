@@ -65,7 +65,7 @@ and its retired ask ("Schedule the portfolio/business-domain surface, then bind 
 dialog over the session's own portfolio register, OK narrows the project register to that portfolio's
 projects, and switching portfolios closes the browser's open project tabs. What the row does not claim:
 portfolio authoring stays Missing at workspace-dialog-inventory.md line 76, and the close-all step is
-browser-local rather than a server-side project close, so Help's "Click Yes" confirmation (pages.txt:6754)
+browser-local rather than a server-side project close, so Help's "Click Yes" confirmation (docs/reference/help/engineering-v26/pages.txt:6754)
 has no CUBI counterpart - the run recorded zero confirm prompts.
 
 Closed by witness since this register was cut (second row): `K004` is now VERIFIED on
@@ -148,15 +148,15 @@ reading was wrong. The printed chord
 on the Edit row is "Ctrl+R" (`apps/web/src/workspace-desktop-shell.ts:1514`) against the shortcut catalogue's
 browser-reserved refresh substitute (`:2487`) - the label-versus-decision conflict this walk surfaced for the first
 time, booked against the `ENG-KEY-K129` DOCUMENTED DIVERGENCE row below rather than resolved here. Help keeps Replace
-with Find over the search results (pages.txt:3030-3032, 5074-5076) while CUBI's scope is those three writable text
+with Find over the search results (docs/reference/help/engineering-v26/pages.txt:3030-3032, 5074-5076) while CUBI's scope is those three writable text
 fields, and the walk pins English for scenarios 01-07 and Persian for 08, so the other six locales stay on WS-009's row.
 
 ### ENG-KEY-K104 - Tools: Activity Layouts (Alt-T, P, A)
 
-- Help reference: Using Hot Keys, PDF p.45 / printed p.16; "Publishing activity and tracking layouts" pages.txt:22790-22803; procedure "Publish Activity layouts" pages.txt:22913-22919; "Select Activity Layouts to Publish" dialog box pages.txt:35611-35617
+- Help reference: Using Hot Keys, PDF p.45 / printed p.16; "Publishing activity and tracking layouts" docs/reference/help/engineering-v26/pages.txt:22790-22803; procedure "Publish Activity layouts" docs/reference/help/engineering-v26/pages.txt:22913-22919; "Select Activity Layouts to Publish" dialog box docs/reference/help/engineering-v26/pages.txt:35611-35617
 - Expected: Alt+T then P opens the submenu, then A executes "Activity Layouts"
 - Cause: `BLOCKED_SURFACE_PARTIAL`
-- Measured: CB-27 functional witness on the served build (`0fd7cbd03`, 10 scenarios, 0 failures): `Alt-T, B, A` opens the dialog headed "Select Activity Layouts to Publish" with Help's single "Activity View Name" column, and its rows are exactly the stored activity layouts (dialog names = register names = `Classic Schedule Layout`); Select wrote `Classic-Schedule-Layout.publish.html`, 3134 bytes, 14 body rows × 8 headings taken from that layout's own visible columns; narrowing the grid to 1 of 14 painted rows still published all 14 rows (Help pages.txt:22801); 0 register writes. The catalogue reading this row carried - `PARENT_NOT_SUBMENU`, no row on A, key not consumed - is superseded by that run.
+- Measured: CB-27 functional witness on the served build (`0fd7cbd03`, 10 scenarios, 0 failures): `Alt-T, B, A` opens the dialog headed "Select Activity Layouts to Publish" with Help's single "Activity View Name" column, and its rows are exactly the stored activity layouts (dialog names = register names = `Classic Schedule Layout`); Select wrote `Classic-Schedule-Layout.publish.html`, 3134 bytes, 14 body rows × 8 headings taken from that layout's own visible columns; narrowing the grid to 1 of 14 painted rows still published all 14 rows (Help docs/reference/help/engineering-v26/pages.txt:22801); 0 register writes. The catalogue reading this row carried - `PARENT_NOT_SUBMENU`, no row on A, key not consumed - is superseded by that run.
 - CUBI side today: `apps/web/src/workspace-desktop-shell.ts` renders Tools > Publish as a flyout whose layout rows are real commands, and `apps/web/src/workspace-dialogs.ts` opens the picker; the picker carries no `Display Options bar` and no location-and-filename step, because the browser's download folder is the location.
 - Needed to close: Owner picks the route - re-letter Tools so Publish can hold Help's P (Reports and Update Progress move; cost is the shipped-letter tests plus rows K098-K102), or record `Alt-T, B, A` as the divergence and schedule the Display Options bar inside the publish picker.
 - Cite: docs/workspace/evidence/line5-publish-layouts-v26-2026-12-11/summary.md + docs/workspace/evidence/line5-publish-layouts-v26-2026-12-11/publish-layouts-v26.json + docs/workspace/architecture/workspace-dialog-inventory.md row 32 "Layout Manager (New/Open/Save As/Delete/Import/Export)" - Partial (API + undo, no manager)
@@ -164,11 +164,11 @@ fields, and the walk pins English for scenarios 01-07 and Persian for 08, so the
 
 ### ENG-KEY-K105 - Tools: Tracking Layouts (Alt-T, P, T)
 
-- Help reference: Using Hot Keys, PDF p.45 / printed p.16; procedure "Publish tracking layouts" pages.txt:22922-22928; "Select Tracking Layouts to Publish" dialog box pages.txt:36279-36286
+- Help reference: Using Hot Keys, PDF p.45 / printed p.16; procedure "Publish tracking layouts" docs/reference/help/engineering-v26/pages.txt:22922-22928; "Select Tracking Layouts to Publish" dialog box docs/reference/help/engineering-v26/pages.txt:36279-36286
 - Expected: Alt+T then P opens the submenu, then T executes "Tracking Layouts"
 - Cause: `BLOCKED_SURFACE_PARTIAL`
 - Measured: same witness: `Alt-T, B, T` opens "Select Tracking Layouts to Publish" with Help's own "Tracking Layout" and "Display Type" columns over 15 stored layouts (15 dialog rows = 15 server rows, including the 2 layouts the run seeded); Select wrote `CB27-Publish-Table-0FD7CBD84584.publish.html`, 2268 bytes, 14 rows × 4 headings, with the hidden pane absent from the file; clicking the Display Type label 3 times reordered the display while the stored register kept its order and revision and issued 0 writes. The catalogue reading this row carried - `PARENT_NOT_SUBMENU`, no row on T, key not consumed - is superseded by that run.
-- CUBI side today: the tracking-layout register is live through the same API and the publish picker reads it, so the contract request this row waited on is delivered; the picker still has no `Display Options bar` (Help pages.txt:36282 restricts it to fonts and colors) and no location-and-filename step.
+- CUBI side today: the tracking-layout register is live through the same API and the publish picker reads it, so the contract request this row waited on is delivered; the picker still has no `Display Options bar` (Help docs/reference/help/engineering-v26/pages.txt:36282 restricts it to fonts and colors) and no location-and-filename step.
 - Needed to close: Same route decision as K104 (the parent letter, and the Display Options bar in the publish picker). The tracking-layout contract request can be closed as delivered.
 - Cite: docs/workspace/evidence/line5-publish-layouts-v26-2026-12-11/summary.md + docs/workspace/evidence/line5-publish-layouts-v26-2026-12-11/publish-layouts-v26.json + docs/workspace/architecture/p6-tracking-layout-contract-request.md
 - Disposition: CB-27 witness on `0fd7cbd03`; the row stays `BLOCKED` with `evidence_basis` PROBED. Not flipped on this witness alone.

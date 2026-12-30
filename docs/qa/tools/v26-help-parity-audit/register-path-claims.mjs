@@ -48,10 +48,25 @@
  * guard carries. It cannot judge whether a cite supports the sentence next to it; it judges only whether a reader
  * can get to it, and the repairs this unit lands were each confirmed by reading the cited line.
  *
- *   node register-path-claims.mjs --emit    write the derived table
- *   node register-path-claims.mjs --check   refuse unless the committed table is byte-identical to the derivation
+ *   node register-path-claims.mjs --emit    write the derived tables
+ *   node register-path-claims.mjs --check   refuse unless the committed tables are byte-identical to the derivation
  *   KEY_PATH_CONTROL=1 node register-path-claims.mjs --check
- *                                         plant every refusal outside the checkout and prove each one bites
+ *                                         plant every refusal outside the checkout and prove each one bites:
+ *                                         8 shapes in a ledger copy, 9 in a markdown copy (10 refusals, 7 controls)
+ *
+ * COV-05 adds the second scope: line 5's own prose. The ledgers are not the only place this line prints a cite, and
+ * the markdown was measured with the same classifier (every tracked doc under docs/qa at 11244cb0e: 36 files carry
+ * cites in 14 of them, 770 cites) - 33 name no tracked file at all, 33 print a basename several files share with
+ * nothing beside them to say which, and 24 land on a blank line, over 12 documents. The largest single cause is not a
+ * typo: `build-key-matrix.mjs` shortens the keyboard matrix's `cubi_impl` column by rewriting every
+ * `apps/web/src/workspace-desktop-shell.ts` to `shell.ts` before it clips the cell to 110 characters, so the derived
+ * document publishes 23 cites of a file the repository has never carried, and the clip can cut a line number in half.
+ * Repaired, the prose table reads 428 full-path, 320 basename-unique, 22 suffix-unique, 8 cell-qualified over 778
+ * cites, and the count sits where it does because eight of the base cites were fakes this unit reworded away rather
+ * than re-pointed: a sentence that *describes* a dead cite should name the shape, not print a coordinate it knows is
+ * wrong.
+ * A register cell and a prose sentence are the same object to a reviewer, so from this commit `--check` judges both
+ * scopes and refuses the build until each one is clean.
  */
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
@@ -60,14 +75,19 @@ import os from "node:os";
 import { fileURLToPath } from "node:url";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
+const TABLE = "docs/qa/tools/v26-help-parity-audit/register-path-claims.tsv";
+const MD_TABLE = "docs/qa/tools/v26-help-parity-audit/markdown-path-claims.tsv";
 const REPO = process.env.KEY_PATH_REPO ? resolve(process.env.KEY_PATH_REPO) : resolve(HERE, "..", "..", "..", "..");
 const TOOL = "docs/qa/tools/v26-help-parity-audit/register-path-claims.mjs";
-const TABLE = "docs/qa/tools/v26-help-parity-audit/register-path-claims.tsv";
 const OUT = process.env.KEY_PATH_OUT ? resolve(process.env.KEY_PATH_OUT) : join(REPO, TABLE);
+const MD_OUT = process.env.KEY_PATH_MD_OUT ? resolve(process.env.KEY_PATH_MD_OUT) : join(REPO, MD_TABLE);
 const ROOT = process.env.KEY_PATH_LEDGERS ? resolve(process.env.KEY_PATH_LEDGERS) : REPO;
+const MD_ROOT = process.env.KEY_PATH_MD ? resolve(process.env.KEY_PATH_MD) : REPO;
 const ARGS = process.argv.slice(2);
 const CHECK = ARGS.includes("--check");
 const EMIT = ARGS.includes("--emit");
+const MD_ONLY = ARGS.includes("--md");
+const LEDGER_ONLY = ARGS.includes("--ledgers");
 const NL = "\n";
 const TAB = "\t";
 
@@ -209,52 +229,132 @@ function derive() {
   return { body, rows, findings, states: count(rows, 5), kinds: count(rows, 7) };
 }
 
+/* The units a reader takes in at once: one table cell, or one paragraph - and a list item is a paragraph even when
+   the markdown puts no blank line between its siblings. Markdown prose wraps, so a sentence is not a line: a cite's
+   own line is recovered from its offset in the unit, and the unit is what may vouch for its corpus. Blank lines
+   divide prose, "|" divides a row, and a `-`/`*`/`1.` marker opens a new unit, because the rule COV-04 set for the
+   ledgers - a corpus named in another column cannot vouch for this cite - reads across bullets the same way.
+   Without the marker rule the COV-04 section of the audit README is a single 66-line unit naming four corpora, so
+   every bare cite in it is ambiguous by construction; that was measured on this branch, not assumed. */
+const ITEM_RE = /^\s*(?:[-*+]|\d+[.)])\s+/;
+function unitsOf(lines) {
+  const units = [];
+  let heading = "unheaded";
+  let block = [];
+  const flush = () => {
+    if (block.length) units.push({ text: block.map((b) => b.text).join(NL), line: block[0].line, anchor: heading, cell: false });
+    block = [];
+  };
+  lines.forEach((text, i) => {
+    const h = /^#{1,6}\s+(.*)$/.exec(text);
+    if (h) { flush(); heading = h[1].replace(/`/g, "").trim().slice(0, 28); block.push({ text, line: i + 1 }); return; }
+    if (/^\s*\|/.test(text)) {
+      flush();
+      const anchor = (text.split("|")[1] || "").replace(/`/g, "").trim().slice(0, 28) || heading;
+      text.split("|").forEach((cellText) => units.push({ text: cellText, line: i + 1, anchor, cell: true }));
+      return;
+    }
+    if (!text.trim()) { flush(); return; }
+    if (ITEM_RE.test(text)) flush();
+    block.push({ text, line: i + 1 });
+  });
+  flush();
+  return units;
+}
+
+function deriveMarkdown() {
+  const tracked = trackedPaths();
+  const docs = tracked.filter((p) => p.startsWith("docs/qa/") && p.endsWith(".md"));
+  const rows = [];
+  const findings = new Map();
+  for (const doc of docs) {
+    const p = join(MD_ROOT, doc);
+    if (!existsSync(p)) continue; // tracked in the ref but absent here: prose may lag a checkout, the ledger scope throws
+    const lines = plain(readFileSync(p, "utf8")).split(NL);
+    for (const u of unitsOf(lines)) {
+      for (const m of u.text.matchAll(CITE)) {
+        const cite = m[2];
+        const start = +m[3];
+        const end = m[4] ? +m[4] : 0;
+        const line = u.line + (u.text.slice(0, m.index).match(/\n/g) || []).length;
+        const r = classify(cite, start, end, u.text, tracked);
+        const printed = end ? `${cite}:${start}-${end}` : `${cite}:${start}`;
+        rows.push([doc, String(line), u.anchor, printed, r.state, r.path, kindOf(r.path), String(r.candidates.length), r.note || r.line || ""]);
+        if (BAD_CODES.includes(r.state)) {
+          const f = `${r.state} ${doc}:${line}${u.cell ? " cell" : ""} ${printed} candidates=${r.candidates.length} ${list(r.candidates.slice(0, 3))}`;
+          findings.set(f, (findings.get(f) || 0) + 1);
+        }
+      }
+    }
+  }
+  rows.sort((a, b) => (a[0] + a[1].padStart(6, "0") + a[3]).localeCompare(b[0] + b[1].padStart(6, "0") + b[3]));
+  const header = ["doc", "line", "anchor", "cite", "state", "resolved_path", "kind", "candidates", "detail"];
+  const body = [header.join(TAB), ...rows.map((r) => r.join(TAB))].join(NL) + NL;
+  return { body, rows, findings, states: count(rows, 4), kinds: count(rows, 6), docs: new Set(rows.map((r) => r[0])).size };
+}
+
 const count = (rows, col) => {
   const m = {};
   for (const r of rows) m[r[col]] = (m[r[col]] || 0) + 1;
   return m;
 };
 
+/** Refuse a derived table that has moved away from the derivation, naming the FIELD that moved. */
+function stale(scope, table, committed, derived) {
+  const a = committed.split(NL);
+  const b = derived.split(NL);
+  let firstDiff = -1;
+  for (let i = 0; i < Math.max(a.length, b.length); i++) if (a[i] !== b[i]) { firstDiff = i; break; }
+  // A row here is wider than any useful one-line quote, so the message names the FIELD that moved and quotes each
+  // side of it. Capping the whole row hid the first real hit: a cite whose file shifted under a merge differs only
+  // in the published line text, the tenth column, and both 80-character prefixes printed identical.
+  const head = (a[0] || b[0] || "").split("\t");
+  const fa = (a[firstDiff] || "").split("\t");
+  const fb = (b[firstDiff] || "").split("\t");
+  let field = -1;
+  for (let i = 0; i < Math.max(fa.length, fb.length); i++) if (fa[i] !== fb[i]) { field = i; break; }
+  const name = head[field] || `column ${field + 1}`;
+  say(`PATHCHECK STALE ${table}: ${scope} line ${firstDiff + 1} differs in "${name}" (fields ${fa.length} vs ${fb.length}, table ${a.length} lines vs ${b.length}) - committed "${(fa[field] || "").slice(0, 140)}" derived "${(fb[field] || "").slice(0, 140)}"`);
+  say("PATHCHECK STALE: re-run with --emit and commit the table");
+  return false;
+}
+
 function main() {
   if (!CHECK && !EMIT) {
-    say("usage: node register-path-claims.mjs --check | --emit");
+    say("usage: node register-path-claims.mjs --check | --emit [--md | --ledgers]");
     return 2;
   }
-  const d = derive();
+  const scopes = [];
+  if (!MD_ONLY) scopes.push({ ...derive(), table: TABLE, out: OUT, scope: "ledgers", unit: "the five ledgers" });
+  if (!LEDGER_ONLY) scopes.push({ ...deriveMarkdown(), table: MD_TABLE, out: MD_OUT, scope: "prose", unit: "line 5's markdown prose" });
   if (EMIT) {
-    writeFileSync(OUT, d.body, "utf8");
-    say(`EMITTED ${TABLE} -> ${d.rows.length} cites ${JSON.stringify(d.states)}`);
+    for (const d of scopes) {
+      mkdirSync(dirname(d.out), { recursive: true });
+      writeFileSync(d.out, d.body, "utf8");
+      say(`EMITTED ${d.table} -> ${d.rows.length} cites across ${d.scope === "prose" ? d.docs + " docs" : LEDGERS.length + " ledgers"} ${JSON.stringify(d.states)}`);
+    }
     return 0;
   }
   let problems = 0;
-  for (const [f, n] of d.findings) {
-    problems++;
-    say(`PATHCLAIM ${f}${n > 1 ? " (x" + n + " in this row)" : ""}`);
+  for (const d of scopes) {
+    for (const [f, n] of d.findings) {
+      problems++;
+      say(`PATHCLAIM ${f}${n > 1 ? " (x" + n + " in this row)" : ""}`);
+    }
   }
+  const total = scopes.reduce((n, d) => n + d.rows.length, 0);
   if (problems) {
-    say(`PATHCHECK REFUSED ${problems} cites a reader cannot open, of ${d.rows.length} named in the five ledgers`);
+    say(`PATHCHECK REFUSED ${problems} cites a reader cannot open, of ${total} named in ${scopes.map((d) => d.unit).join(" and ")}`);
     return 1;
   }
-  const committed = existsSync(OUT) ? plain(readFileSync(OUT, "utf8")) : null;
-  if (committed !== null && committed !== d.body) {
-    const a = committed.split(NL);
-    const b = d.body.split(NL);
-    let firstDiff = -1;
-    for (let i = 0; i < Math.max(a.length, b.length); i++) if (a[i] !== b[i]) { firstDiff = i; break; }
-    // A row here is wider than any useful one-line quote, so the message names the FIELD that moved and quotes each
-    // side of it. Capping the whole row hid the first real hit: a cite whose file shifted under a merge differs only
-    // in the published line text, the tenth column, and both 80-character prefixes printed identical.
-    const head = (a[0] || b[0] || "").split("\t");
-    const fa = (a[firstDiff] || "").split("\t");
-    const fb = (b[firstDiff] || "").split("\t");
-    let field = -1;
-    for (let i = 0; i < Math.max(fa.length, fb.length); i++) if (fa[i] !== fb[i]) { field = i; break; }
-    const name = head[field] || `column ${field + 1}`;
-    say(`PATHCHECK STALE ${TABLE}: line ${firstDiff + 1} differs in "${name}" (fields ${fa.length} vs ${fb.length}, table ${a.length} lines vs ${b.length}) - committed "${(fa[field] || "").slice(0, 140)}" derived "${(fb[field] || "").slice(0, 140)}"`);
-    say("PATHCHECK STALE: re-run with --emit and commit the table");
-    return 1;
+  for (const d of scopes) {
+    const committed = existsSync(d.out) ? plain(readFileSync(d.out, "utf8")) : null;
+    if (committed !== null && committed !== d.body) {
+      stale(d.scope, d.table, committed, d.body);
+      return 1;
+    }
   }
-  say(`PATHCHECK GREEN ${committed === null ? "(no committed table to compare)" : "table matches the derivation"} -> ${d.rows.length} cites ${JSON.stringify(d.states)} kinds ${JSON.stringify(d.kinds)}`);
+  say(`PATHCHECK GREEN ${scopes.map((d) => `${d.scope} ${existsSync(d.out) ? "table matches the derivation" : "(no committed table to compare)"} -> ${d.rows.length} cites ${JSON.stringify(d.states)} kinds ${JSON.stringify(d.kinds)}`).join(" | ")}`);
   return 0;
 }
 
@@ -311,12 +411,71 @@ function control() {
     say(`CONTROL ${p.tag} want=${p.want || "no-refusal"} caught=${hit} findings=${mine.length} ${(mine[0] ?? (out ? "no line for this plant" : "child printed nothing")).slice(0, 118)}`);
   }
   say("PATHCHECK CONTROL child rc=" + res.status + " lines=" + lines.length);
+
+  /* COV-05's plants ride a markdown copy, because the prose scope decides blame at unit level and a planted row in a
+     ledger cannot test that. `MD_ROOT` redirects only where the .md is READ from; resolution still runs against this
+     checkout's tracked tree, so a plant that names a real file is judged on real content. One tracked doc is copied
+     and the plants appended, which keeps the child's scan to a single document and every finding attributable to a
+     known line number. Attribution is `doc:line printed-cite`, not a tag: a prose finding quotes the cite and the
+     unit's own line, and the line is what distinguishes the bullet-split plant from the cell-alone one. */
+  const rider = "docs/qa/tools/v26-help-parity-audit/key-matrix-notes.md";
+  if (!trackedPaths().includes(rider)) throw new Error("markdown plant rider " + rider + " is not tracked");
+  const mdPlants = [
+    { tag: "md-dead-name", want: "PATH_NOT_TRACKED", cite: "cov05_ghost_module.py:7", lines: ["The panel loads `cov05_ghost_module.py:7` before it renders anything."] },
+    { tag: "md-bare-corpus", want: "PATH_AMBIGUOUS", cite: "pages.txt:12", lines: ["Help lists the chord at `pages.txt:12` and nothing else in this paragraph."] },
+    { tag: "md-past-end", want: "LINE_OUT_OF_RANGE", cite: "apps/web/src/workspace-view.ts:9999999", lines: ["The rail is built at `apps/web/src/workspace-view.ts:9999999`."] },
+    { tag: "md-blank-line", want: "LINE_BLANK", cite: "src/construction_pm/http/job_services_routes.py:175", lines: ["The route is decided at `src/construction_pm/http/job_services_routes.py:175`."] },
+    // The COV-04 rule that a cell cannot borrow another cell's corpus, tested where it was written for prose.
+    { tag: "md-cell-alone", want: "PATH_AMBIGUOUS", cite: "pages.txt:12", unit: " and abbreviated to `pages.txt:12` here ", lines: ["| named in full as docs/reference/help/engineering-v26/pages.txt:2043 | and abbreviated to `pages.txt:12` here |"] },
+    // And the same rule across a bullet boundary: the marker opens a unit, so the previous bullet's corpus is gone.
+    { tag: "md-bullet-split", want: "PATH_AMBIGUOUS", cite: "pages.txt:12", at: 1, unit: "- and the next bullet abbreviates it to `pages.txt:12`", lines: ["- the corpus is spelled out as docs/reference/help/engineering-v26/pages.txt:2043 in this bullet", "- and the next bullet abbreviates it to `pages.txt:12`"] },
+    { tag: "md-full-path", want: "", cite: "docs/reference/help/engineering-v26/pages.txt:2043", lines: ["See `docs/reference/help/engineering-v26/pages.txt:2043` for the chord table."] },
+    { tag: "md-corpus-token", want: "", cite: "pages.txt:2043", lines: ["engineering-v26 pages.txt:2043 is the row Help points at."] },
+    // A heading is the first line of the unit it introduces, so the heading's corpus vouches for its own paragraph.
+    { tag: "md-heading-vouches", want: "", cite: "pages.txt:2043", at: 1, lines: ["## engineering-v26 is the corpus this heading names", "So the bare `pages.txt:2043` below it resolves without repeating the path."] },
+  ];
+  const mdRoot = join(tmp, "md");
+  const mdLines = plain(readFileSync(join(REPO, rider), "utf8")).split(NL).concat([""]);
+  for (const p of mdPlants) {
+    p.first = mdLines.length + 1;
+    mdLines.push(...p.lines, "");
+  }
+  for (const p of mdPlants) {
+    // Pre-checked against the unit the guard will actually see, so a plant's own vouching text cannot rescue it.
+    const block = p.unit ?? p.lines.join(NL);
+    for (const m of block.matchAll(CITE)) {
+      const printed = m[4] ? `${m[2]}:${m[3]}-${m[4]}` : `${m[2]}:${m[3]}`;
+      if (printed !== p.cite) continue; // a plant's other cites are the vouching text, which must stay acceptable
+      const r = classify(m[2], +m[3], m[4] ? +m[4] : 0, block, trackedPaths());
+      if (p.want && r.state !== p.want) throw new Error("plant " + p.tag + " does not hold: " + r.state + " " + printed + " (" + (r.note || "") + ")");
+      if (!p.want && BAD_CODES.includes(r.state)) throw new Error("plant " + p.tag + " claims an unacceptable cite: " + r.state + " " + printed + " (" + (r.note || "") + ")");
+    }
+  }
+  const mdPath = join(mdRoot, rider);
+  mkdirSync(dirname(mdPath), { recursive: true });
+  writeFileSync(mdPath, mdLines.join(NL), "utf8");
+  const mdEnv = { ...process.env, KEY_PATH_MD: mdRoot, KEY_PATH_MD_OUT: join(mdRoot, "out.tsv") };
+  delete mdEnv.KEY_PATH_CONTROL;
+  const mdRes = spawnSync(process.execPath, [join(REPO, TOOL), "--md", "--check"], { cwd: REPO, encoding: "utf8", env: mdEnv, maxBuffer: 64 << 20 });
+  const mdOut = (mdRes.stdout || "") + (mdRes.stderr || "");
+  const mdLinesOut = mdOut.split(NL).filter(Boolean);
+  let mdCaught = 0;
+  for (const p of mdPlants) {
+    const at = p.first + (p.at || 0);
+    const mine = mdLinesOut.filter((l) => l.includes(rider + ":" + at + " ") && l.includes(" " + p.cite + " "));
+    const hit = p.want ? mine.some((l) => l.startsWith("PATHCLAIM " + p.want)) : !mine.length;
+    if (hit) mdCaught += 1;
+    say(`CONTROL ${p.tag} want=${p.want || "no-refusal"} caught=${hit} findings=${mine.length} ${(mine[0] ?? (mdOut ? "no line for this plant" : "child printed nothing")).slice(0, 118)}`);
+  }
+  say("PATHCHECK CONTROL md-child rc=" + mdRes.status + " lines=" + mdLinesOut.length);
   rmSync(tmp, { recursive: true, force: true });
-  const wanted = plants.filter((x) => x.want).length;
-  say(caught === plants.length
-    ? `PATHCHECK CONTROL PASS: all ${plants.length} plants behaved as the guard claims (${wanted} refusals fired, ${plants.length - wanted} controls not accused)`
-    : `PATHCHECK CONTROL FAIL escaped=${plants.length - caught} of ${plants.length}`);
-  return caught === plants.length ? 0 : 1;
+  const all = plants.length + mdPlants.length;
+  const got = caught + mdCaught;
+  const wanted = [...plants, ...mdPlants].filter((x) => x.want).length;
+  say(got === all
+    ? `PATHCHECK CONTROL PASS: all ${all} plants behaved as the guard claims (${wanted} refusals fired, ${all - wanted} controls not accused)`
+    : `PATHCHECK CONTROL FAIL escaped=${all - got} of ${all} (ledgers ${caught}/${plants.length}, prose ${mdCaught}/${mdPlants.length})`);
+  return got === all ? 0 : 1;
 }
 
 if (process.env.KEY_PATH_CONTROL === "1") process.exitCode = control();

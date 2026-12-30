@@ -472,7 +472,7 @@ assumed. `Set toolbar display options` (p.50) has no surface at all: the persist
 exactly `{locked, families}` (`workspace-toolbar-config.ts:47-53`), `normalizeToolbarConfig`
 (:158-244) has no branch that would preserve such a field, and the Customize dialog renders the two
 rail sections, a create form and the lock/reset buttons with no Options tab
-(`workspace-toolbar-view.ts:752-790`), against Help's steps at `pages.txt:2477-2483`. `Customizing
+(`workspace-toolbar-view.ts:752-790`), against Help's steps at `docs/reference/help/engineering-v26/pages.txt:2477-2483`. `Customizing
 menus` (p.52) and `Customize a menu command` (p.53) are the same absence seen from the section and
 from the procedure: menu items are literals built per render by `getDesktopMenus`
 (`workspace-desktop-shell.ts:1717-1795`), and `apps/web/src/workspace-desktop-shell.test.ts:687`
@@ -481,7 +481,7 @@ only holds because that entry set is static.
 Three divergences found here turn into work rather than into prose. `Lock toolbars in position`
 (p.49) is a rail-menu entry only: `workspace-toolbar-view.ts:363` swaps the label Lock Toolbars /
 Unlock Toolbars with `checked: locked`, and the Customize dialog repeats it at :793, while the
-checkmarked View-menu row Help `pages.txt:2436-2437` names is absent from `getDesktopMenus` (the
+checkmarked View-menu row Help `docs/reference/help/engineering-v26/pages.txt:2436-2437` names is absent from `getDesktopMenus` (the
 shell's five `lock` matches are a type-lock comment, File-block prose and a `clock` icon), and the
 grips at :106 and :134 keep rendering although Help's tip (:2453-2455) says a locked toolbar loses
 them. None of the 28 rail observations records
@@ -493,7 +493,7 @@ Help's Name field, three styles and Begin a Group, but only the label has a per-
 to CB-61. `Reset toolbars and menus to factory defaults` (p.47) and `Administrator Toolbar (P6
 Professional Only)` (p.76) give CB-62 its two concrete jobs: `resetAllToolbars` keeps a custom
 family but empties its buttons (`workspace-toolbar-rails.test.ts:184-187` asserts
-`custom.buttons deepEqual []`) while Help `pages.txt:2294-2295` says custom toolbars are not reset,
+`custom.buttons deepEqual []`) while Help `docs/reference/help/engineering-v26/pages.txt:2294-2295` says custom toolbars are not reset,
 and `defaultFamilyState` hard-codes `visible: true` (`workspace-toolbar-config.ts:85`) with
 `defaultVisible: true` for every command (`workspace-toolbar-registry.ts:123`, :219) so the
 Administrator toolbar and its ten icons show on first run against a column that prints No five
@@ -568,11 +568,16 @@ is now a committed instrument: `docs/qa/tools/v26-help-parity-audit/cite-alignme
 (`workspace-toolbar-config.ts:505/:523/:532` -> `:509/:527/:536`, the harness list in the `Customizing
 toolbars` row gaining `:710` -> `:769`), and `--plant` shows the same checker refusing a leg shifted by three
 lines and a range whose end was dropped. The one shape-changed row is row 178, whose evidence cell was
-rewritten rather than swept, so its four cites were read off `HEAD` line by line: `config.ts:492` is
-`resetAllToolbars`, `rails.test.ts:191`/`:193` are the two survival asserts, `toolbar-rails-v26.mjs:745` is
-the new `record()`, and `view.ts:707-709` is the `reset-rename` case that restores only the label. That row
+rewritten rather than swept, so its four cites were read off `HEAD` line by line, and re-read on this head they are:
+`apps/web/src/workspace-toolbar-config.ts:569` is `resetAllToolbars`, `apps/web/src/workspace-toolbar-rails.test.ts:453-460`
+are the custom-toolbar survival asserts, `apps/web/e2e/toolbar-rails-v26.mjs:1039` is the harness record of the same
+round trip, and `apps/web/src/workspace-toolbar-view.ts:744-749` is the `reset-rename` case, which CB-63 has since
+widened from the label alone to name, style, group and visibility. The shorthand this entry first used (`config.ts`,
+`rails.test.ts`, `view.ts`) named no file in the tree at all; that is the class COV-05's prose scope now refuses.
+That row
 ("Reset toolbars and menus to factory defaults") keeps PARTIAL: the menu half still has no menu customization
-to reset, and the per-icon Reset Help prints at pages.txt:2517 still restores only the label - CB-63.
+to reset, and the per-icon Reset Help prints at docs/reference/help/engineering-v26/pages.txt:2517 restored only the
+label when this row was booked - CB-63.
 
 Gates on this tree, run from `apps/web`: `tsc --noEmit -p tsconfig.json` and `-p tsconfig.test.json` both
 clean, `src/workspace-toolbar-rails.test.ts` + `src/workspace-toolbars.test.ts` green at 29/29, and the five
@@ -595,7 +600,7 @@ default?" column is CB-62b, and `defaultFamilyState`'s hard-coded `visible: true
 
 Help p.49 prints the lock as a checkmarked View-menu row - "To lock all toolbars in their current positions,
 choose View, Lock All Toolbars. A checkmark next to Lock All Toolbars indicates that all toolbars are currently
-locked" (`pages.txt:2436-2437`), the same row unlocking them again (`:2452`) with the tip that a locked toolbar
+locked" (`docs/reference/help/engineering-v26/pages.txt:2436-2437`), the same row unlocking them again (`:2452`) with the tip that a locked toolbar
 loses its move affordances (`:2453-2455`). CUBI had the flag, but only on the rail customization menu, and the
 grips kept painting while it was set. p.50's icon menu is the other half of the unit: Name, Default Style,
 Text Only, Image and Text, Begin a Group, Reset, Delete (`:2485-2518`), none of which had ever been a browser
@@ -672,13 +677,13 @@ legs green at 77/77. The branch was rebased onto main `f6a66983e`, which already
 
 What CB-61 does not close: the per-icon Reset that restores style and group is CB-63; first-run visibility for the
 six toolbar families Help marks "not displayed by default" is CB-62b; and Help's five menu-customization procedures
-(`pages.txt:2562-2566`) still ship nothing, which is what the GAP rows on pp.52-54 record.
+(`docs/reference/help/engineering-v26/pages.txt:2562-2566`) still ship nothing, which is what the GAP rows on pp.52-54 record.
 
 ## CB-62b (2026-12-23): the five toolbars Help hides by default start hidden
 
 Help v26 Ch.2 closes each of its eighteen toolbar sections with the sentence that says whether the toolbar is on
 screen when the workspace first opens. Twelve print the opposite of what six print: Administrator
-(`pages.txt:4106`), Find (:5039), Dictionaries (:4300), Publish (:5475), Reports (:5520) and Action (:4034) end with
+(`docs/reference/help/engineering-v26/pages.txt:4106`), Find (:5039), Dictionaries (:4300), Publish (:5475), Reports (:5520) and Action (:4034) end with
 "By default, this toolbar is not displayed." CUBI painted every family on first run because `defaultFamilyState`
 returned a hard-coded `visible: true` (that file's :85 before this unit), so the Administrator row that sat at
 PARTIAL was recording a real disagreement between the product and its manual, not a citation gap.
@@ -965,7 +970,7 @@ path:line cites across the sixteen line-5 rows of `help-topic-verdicts.tsv` were
 hunk map and content-checked against the working tree - each cited range must still be findable, line for line, at
 the line the ledger now names. Four cites that were already wrong were repaired rather than shifted: the "mirrored in
 the View menu" clause (those lines are the command strip now), `resetFamily` named at workspace-toolbar-config.ts:475
-instead of inheriting the previous file, Help's own pages.txt:2375-2378 named instead of being read as a source cite,
+instead of inheriting the previous file, Help's own docs/reference/help/engineering-v26/pages.txt:2375-2378 named instead of being read as a source cite,
 and the density claim re-pointed to the responsive record at toolbar-rails-v26.mjs:992. Rows 161-193 now carry 275
 code cites, every one of them inside its file and on a non-blank line (four were not, on the previous head);
 `line5-closure-census.mjs` stays green and all six of its planted falsifications stay caught.
@@ -1317,7 +1322,7 @@ document back as `{value: "", replacement: pair}`. No witness drives a `replace_
 Neither does it claim `Ctrl+R` opens Replace: the Edit row prints that chord
 (`apps/web/src/workspace-desktop-shell.ts:1514`) while the shortcut catalogue gives the same chord to the
 browser-reserved refresh substitute (`:2487`), a conflict this walk surfaced for the first time and booked against
-`ENG-KEY-K129`'s own row. Help keeps Replace with Find over the search results (pages.txt:3030-3032, 5074-5076), which
+`ENG-KEY-K129`'s own row. Help keeps Replace with Find over the search results (docs/reference/help/engineering-v26/pages.txt:3030-3032, 5074-5076), which
 the row records as a field-scope divergence rather than parity. The walk pins English for scenarios 01-07 and Persian
 for 08, so the other six locales stay on WS-009's row. And the local served runs that found defects 3, 4 and 5 are
 rehearsals: their artifacts are not committed and none of them scores a row.
@@ -1675,7 +1680,7 @@ From that artifact, not from memory:
 - `help-topic-verdicts.tsv` row 186 (Customize a toolbar icon, printed p.50) moved **PARTIAL to
   DOCUMENTED_DIVERGENCE**. The gap that held it open was the CI witness - the row said so in its own words - and that is
   green now. What remains is two named product divergences, kept in the row with their citations rather than smoothed
-  over: Help's captions "Default Style" / "Text Only (Always)" (pages.txt:2506/:2508) against CUBI's
+  over: Help's captions "Default Style" / "Text Only (Always)" (docs/reference/help/engineering-v26/pages.txt:2506/:2508) against CUBI's
   "Default Style (Icon)" / "Text Only" (apps/web/src/workspace-toolbar-view.ts:465/:467), and Help's "Default Style"
   clearing the override against `setButtonStyle` writing an explicit icon style
   (apps/web/src/workspace-toolbar-config.ts:455), which is why inheriting the toolbar default takes Reset. Help's Delete
@@ -1696,7 +1701,7 @@ artifact itself is committed at `docs/workspace/evidence/toolbar-rails-v26-ci-51
 `help-topic-verdicts.tsv` row 186 then moved **PARTIAL to DOCUMENTED_DIVERGENCE**, and the reason is in the row's own
 words: the half that held it open was the CI witness, and the CI witness is green. What remains are two named product
 divergences kept with their citations instead of smoothed into parity - Help's captions "Default Style" /
-"Text Only (Always)" (pages.txt:2506/:2508) against CUBI's "Default Style (Icon)" / "Text Only"
+"Text Only (Always)" (docs/reference/help/engineering-v26/pages.txt:2506/:2508) against CUBI's "Default Style (Icon)" / "Text Only"
 (apps/web/src/workspace-toolbar-view.ts:465/:467), and Help's "Default Style" clearing the override against
 `setButtonStyle` writing an explicit icon style (apps/web/src/workspace-toolbar-config.ts:455) - plus one mechanical
 divergence booked for line 3. The row's closing sentence records the scoring and the re-grade with the artifact that

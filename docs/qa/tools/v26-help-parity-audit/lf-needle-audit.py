@@ -50,6 +50,19 @@ listed file the walk covered but no longer finds is a carve-out that outlived th
 that noticed was one leg in tests/test_line_regime_needles_v26.py quoting the suppressed count as a literal. The tool
 now prints `listed exceptions sheltering nothing: ...` for a listed file it did walk and did not find, and refuses on
 it, so the ratchet bites wherever the fence runs and not only under pytest.
+
+One layer out again: the same shape survived in how the list itself is read. `--except=LIST` asked for the path with
+`os.path.exists` and, when the answer was no, carried on with an empty set - so a walk whose caller named a list that
+was not there printed the same `0 findings` and exit 0 as a walk that had honoured one. Three conditions reached that
+silence: the file is gone (PUB-001f deleted `lf-needle-audit.exceptions` at its source, and every caller that still
+spells the flag is now naming a path that does not exist), the path is not a file, or the file reads with no entries
+in it. A fourth made the first three reachable from one command and invisible from another: `--except` resolved
+against the current directory while `--file`, `--dir` and `--all` resolve against `--repo`, so the same invocation is
+honoured from the checkout root and silently ignored from anywhere else. `read_exception_list` now resolves the name
+the way every other path argument does and returns the condition it found; a list that did not read prints
+`exception list: <status> (<path>)`, counts one refusal of its own, and keeps that line and that refusal under
+`--report-only`, which opts out of the exit code and says so rather than out of being told. A named list is a claim
+that something is sheltered; the tool no longer accepts the claim when it read nothing.
 """
 import argparse
 import ast
@@ -376,8 +389,50 @@ def control():
     for claim in CLAIMS:
         sys.stdout.write("  %s: %s (%s)\n" % (claim, "does not bite" if claim in unfixed else "bites",
                                               CLAIMS[claim]))
-    sys.stdout.write("control %d plants, %d not biting\n" % (len(fixtures), len(unfixed)))
+    nlist = 4
+    with tempfile.TemporaryDirectory(prefix="lfneedle-list-control-") as td:
+        # the three conditions a caller can hand the tool by accident, plus the one good list that proves the reader is
+        # not simply reporting everything it is given. A plant here that reads as anything else is a defect in the
+        # reader, and the run that cannot tell a missing list from a real one is the defect HS-037 closes.
+        with open(os.path.join(td, "ok.list"), "w", encoding="utf-8", newline="\n") as fh:
+            fh.write("sheltered.py\n")
+        with open(os.path.join(td, "empty.list"), "w", encoding="utf-8", newline="\n") as fh:
+            fh.write("# a list with no entries in it\n")
+        os.mkdir(os.path.join(td, "dir.list"))
+        for arg, want in (("no-such-file.list", "missing"), ("dir.list", "unreadable"),
+                          ("empty.list", "empty"), ("ok.list", "read")):
+            entries, status, resolved = read_exception_list(arg, td)
+            ok = status == want and (bool(entries) == (want == "read")) and resolved.startswith(td)
+            sys.stdout.write("  exception-list-%s: %s\n" % (want, "bites" if ok else "does not bite"))
+            if not ok:
+                unfixed.append("exception-list-%s" % want)
+    sys.stdout.write("control %d plants, %d not biting\n" % (len(fixtures) + nlist, len(unfixed)))
     return 1 if unfixed else 0
+
+
+def read_exception_list(path, repo):
+    """Resolve `--except` the way every other path argument is resolved and name the condition actually found.
+
+    Returns `(entries, status, resolved)`. `status` is `read` only when the caller's list was found, was a file,
+    decoded, and carried at least one entry; otherwise it is `missing`, `unreadable` or `empty` and `entries` is
+    empty. A relative name is taken against `repo` because `--file`, `--dir` and `--all` all are: a flag that
+    resolved against the current directory was honoured from the checkout root and silently ignored from anywhere
+    else, which is the same seam one layer out from the one HS-036 closed.
+    """
+    resolved = os.path.abspath(path if os.path.isabs(path) else os.path.join(repo, path))
+    if not os.path.exists(resolved):
+        return set(), "missing", resolved
+    if os.path.isdir(resolved):
+        return set(), "unreadable", resolved
+    try:
+        with open(resolved, encoding="utf-8", newline="") as fh:
+            body = fh.read()
+    except (OSError, UnicodeDecodeError):
+        return set(), "unreadable", resolved
+    entries = {x.strip().replace("\\", "/") for x in body.splitlines() if x.strip() and not x.startswith("#")}
+    if not entries:
+        return set(), "empty", resolved
+    return entries, "read", resolved
 
 
 def main():
@@ -392,15 +447,17 @@ def main():
     ap.add_argument("--repo", default=None)
     ap.add_argument("--json", default=None)
     ap.add_argument("--control", action="store_true")
-    ap.add_argument("--except", dest="except_", default=None)
+    ap.add_argument("--except", dest="except_", default=None,
+                    help="named list of files this walk scores but does not refuse; a relative name resolves against "
+                         "--repo, and a list that is missing, unreadable or empty is a refusal rather than a no-op")
     a = ap.parse_args()
     repo = os.path.abspath(a.repo) if a.repo else repo_root(os.path.dirname(os.path.abspath(__file__)))
     if a.control:
         sys.exit(control())
     exceptions = set()
-    if a.except_ and os.path.exists(a.except_):
-        with open(a.except_, encoding="utf-8", newline="") as fh:
-            exceptions = {x.strip().replace("\\", "/") for x in fh if x.strip() and not x.startswith("#")}
+    list_status = list_path = None
+    if a.except_:
+        exceptions, list_status, list_path = read_exception_list(a.except_, repo)
     targets = []
     if a.file:
         targets = [f if os.path.isabs(f) else os.path.join(repo, f) for f in a.file]
@@ -424,18 +481,27 @@ def main():
     if a.except_:
         findings = [f for f in findings if relp(f["file"]) not in exceptions]
     by_claim = {c: [f for f in findings if f["claim"] == c] for c in CLAIMS}
-    refusing = 0 if a.report_only else len(findings) + len(stale)
+    list_bad = 1 if (a.except_ and list_status != "read") else 0
+    refusing = 0 if a.report_only else len(findings) + len(stale) + list_bad
     if a.json:
         with open(a.json, "w", encoding="utf-8") as fh:
             json.dump({"files": len(targets), "claims": list(CLAIMS), "by_claim": {k: len(v) for k, v in
                                                                                      by_claim.items()},
-                       "stale_exceptions": stale, "refusing": refusing, "findings": findings}, fh, indent=2)
+                       "stale_exceptions": stale, "refusing": refusing, "findings": findings,
+                       "exception_list": None if not a.except_ else
+                       {"status": list_status, "path": list_path, "entries": len(exceptions)}}, fh, indent=2)
     sys.stdout.write("audited %d files, %d findings: %s\n" % (
         len(targets), len(findings), ", ".join("%s=%d" % (c, len(by_claim[c])) for c in CLAIMS)))
-    if a.except_:
+    if a.except_ and list_bad:
+        shown = relp(list_path)
+        if shown.startswith(".."):
+            shown = list_path
+        sys.stdout.write("exception list: %s (%s)\n" % (list_status, shown.replace("\\", "/")))
+    elif a.except_:
         # one walk reports both sides, so a leg can assert the list suppressed something without paying for a
         # second pass over the whole tree (the count of files a walk covers moves with main, so it is never quoted
-        # here as a constant)
+        # here as a constant). A list that did not read gets the line above instead: saying "0 suppressed" here would
+        # report the caller's request as granted when nothing was read to grant it.
         sys.stdout.write("before exceptions: %d findings, %d suppressed by %s\n" % (
             raw_count, raw_count - len(findings), os.path.basename(a.except_)))
         sys.stdout.write("listed exceptions sheltering nothing: %s\n" % (", ".join(stale) if stale else "none"))
@@ -449,8 +515,11 @@ def main():
         if stale:
             sys.stdout.write("refusing: %d listed exception(s) the walk covered and sheltered nothing\n"
                              % len(stale))
+        if list_bad:
+            sys.stdout.write("refusing: the named exception list reads %s, so nothing it was asked to shelter was "
+                             "read\n" % list_status)
     sys.stdout.write("%d claims, %d refusing%s\n" % (
-        len(CLAIMS), refusing, " (report-only)" if a.report_only and (findings or stale) else ""))
+        len(CLAIMS), refusing, " (report-only)" if a.report_only and (findings or stale or list_bad) else ""))
     if refusing:
         sys.exit(1)
 
