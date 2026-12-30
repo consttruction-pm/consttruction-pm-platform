@@ -16,6 +16,7 @@ calculations themselves stay in CUBI's deterministic services behind the tool.
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
@@ -682,6 +683,65 @@ def _payload_for(
         if claim is not None:
             payload[name] = str(claim.value)
             used.add(id(claim))
+
+    # A number that sits after a numeric field the request named out loud belongs to
+    # that field first: «impact to 4» means impact 4, not "whichever integer slot the
+    # schema walks into it". Measured before this pass (2026-12-30, probe_risk_tie4):
+    # «update risk RK-CRANE impact to 4» produced expected_revision=4 with impact
+    # unset — `expected_revision` carries no concept of its own, so it fell to the
+    # pool's first number, and it walks before `impact` in schema order. The write
+    # ended gap-free with a revision nobody stated, which is the transposition the
+    # supplied-slot comment below had to defuse; the sentence answered AMBIGUOUS not
+    # because the reads compete but because a mis-filled write looked runnable.
+    # Only a kind-"other" numeric slot whose own stem stands as a word in the
+    # request claims here, and only a number written after that word — «update risk
+    # RK-CRANE to 4» keeps its old route, and every slot the request never spelled
+    # out is untouched. With the field's value claimed first, a sentence that also
+    # says «revision 2» still lands that 2 on expected_revision through the normal
+    # fallback, and a fully-filled write that genuinely ties a runnable read stays
+    # AMBIGUOUS — the mutation-refusal rule below is exercised by
+    # test_a_tie_the_slots_cannot_settle_is_never_answered_with_a_mutation unchanged.
+    # Known limit, measured same day: when two named fields could claim the same
+    # number, schema order (unit-first, then alphabetical) decides, not proximity.
+    for name in names:
+        if name in payload:
+            continue
+        spec = _spec(properties, name)
+        if _slot_kind(name, spec) != "other":
+            continue
+        if str(spec.get("type") or "") not in {"", "number", "integer"}:
+            continue
+        stem = _slot_stem(name)
+        if len(stem) < 4 or stem not in request.forms:
+            continue
+        positions = [
+            match.start()
+            for match in re.finditer(rf"\b{re.escape(stem)}\b", request.text.lower())
+        ]
+        if not positions:
+            continue
+        claim = next(
+            (
+                entity
+                for entity in sorted(
+                    (
+                        entity
+                        for entity in _entities_of(request, ("quantity", "number"))
+                        if id(entity) not in used
+                    ),
+                    key=lambda entity: entity.start,
+                )
+                if any(position < entity.start for position in positions)
+            ),
+            None,
+        )
+        if claim is None:
+            continue
+        value = _number_from(claim, spec)
+        if value is None:
+            continue
+        payload[name] = value
+        used.add(id(claim))
 
     unit_names = {name for name in names if name.endswith("_unit") or name == "unit"}
     magnitudes = bool(_entities_of(request, ("quantity", "number")))

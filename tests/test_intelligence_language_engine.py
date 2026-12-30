@@ -2539,7 +2539,7 @@ def test_the_turkish_accusative_of_the_head_word_routes(live_tools: dict) -> Non
     # Released on 2026-12-30 (mission 83419 U1). This sentence used to end AMBIGUOUS with
     # seven options and ``cost.read`` among the losers: «giderlerini» is two suffixes past
     # the published head word, ``concept_hits`` reached the concept from it as an inexact
-    # hit, and resolver.py:222 kept the exact hits whenever there were any -- «proje» is
+    # hit, and resolver.py:223 kept the exact hits whenever there were any -- «proje» is
     # exact, so the expense noun was deleted before any tool was scored. The fix is the
     # peel rule it asked for: ``ConceptHit.peeled`` marks a hit whose written word lands
     # on an indexed head word once real inflectional suffixes are removed, and the
@@ -2626,7 +2626,7 @@ def _unpublish_expense(
             {k: v for k, v in lexicon.TOOL_HINTS.items() if k != "cost.read"},
         )
     if subject:
-        # ``resolver.py:36`` names this table in its ``from .lexicon import`` block, so the resolver
+        # ``resolver.py:37`` names this table in its ``from .lexicon import`` block, so the resolver
         # reads its own module-level binding and not the attribute on ``lexicon``. Patching only the
         # lexicon here is a mutant that changes nothing, and a mutant that changes nothing is a mutant
         # that lies -- which is the exact trap ``_rebuild_lexicon_caches`` documents for the derived
@@ -3106,10 +3106,12 @@ RISK_UPDATE_SENTENCES: dict[str, str] = {
 }
 
 # (code, sentence, status, code-or-command, the options it is offered, in that language or not).
-# Only English puts ``/risk.update`` on the table, and it puts it there against its own read.
+# Only English puts ``/risk.update`` on the table. It did so as a tie against its own read until
+# 2026-12-30: the named-field claim (cycle 4) lands the sentence's own «4» on the ``impact`` it
+# names, which leaves the write short of the ``expected_revision`` nobody stated, so English now
+# asks the write's own question instead of offering both commands.
 RISK_UPDATE_OUTCOMES: list[tuple[str, str, str, str, tuple[str, ...]]] = [
-    ("en", "update risk RK-CRANE impact to 4", "clarification", "AMBIGUOUS",
-     ("/risk.identify", "/risk.update")),
+    ("en", "update risk RK-CRANE impact to 4", "clarification", "MISSING_PARAMETERS", ()),
     ("fa", RISK_UPDATE_SENTENCES["fa"], "clarification", "AMBIGUOUS",
      ("/risk.identify", "/risk.register_read")),
     ("tr", RISK_UPDATE_SENTENCES["tr"], "clarification", "AMBIGUOUS",
@@ -3213,7 +3215,7 @@ def test_the_writes_carry_their_verbs_from_the_registry_action(
     # appends ``_VERB_OF_REGISTRY_ACTION[action]`` to every signature (lexicon.py:949), and the risk
     # tools' own registry actions are ``create``, ``update`` and ``delete``. The ``risk`` concept
     # arrives twice over as well -- through ``SEGMENT_CONCEPTS`` on the id segment (:944) and through
-    # the subject bonus, which ``_subject_concepts`` derives from the tool NAME (resolver.py:258-264),
+    # the subject bonus, which ``_subject_concepts`` derives from the tool NAME (resolver.py:259-265),
     # not from ``TOOL_HINTS`` or ``TOOL_SUBJECTS`` at all.
     #
     # The delete member is the one worth reading this rule against. ``update`` shares its verb with a
@@ -3261,7 +3263,7 @@ def test_a_hint_row_for_the_writes_would_change_nothing(
     # is deliberately the *inverse* of ``test_all_three_annotations_carry_the_expense_routing``, which
     # exists because that slice's rows are not redundant.
     #
-    # ``TOOL_HINTS`` needs no double patch: the resolver's import block (resolver.py:34-42) binds
+    # ``TOOL_HINTS`` needs no double patch: the resolver's import block (resolver.py:35-43) binds
     # ``TOOL_SUBJECTS`` but not the hints, so ``tool_signature`` is the only reader and the lexicon
     # attribute is the live binding. ``_rebuild_lexicon_caches`` is still called for the sixth table,
     # ``resolver._SUBJECT_CACHE``, so no figure below can be a warm cache rather than a measurement.
@@ -3334,7 +3336,7 @@ def test_a_create_sentence_that_names_no_id_still_answers_the_analyze_read(
     # on these three sentences. They name no row, so the write is not filled a single slot and the
     # supplied-slot rule stays silent (best_supplied is zero), and the runnability rule then hands
     # the tie to the read, which requires nothing: ``runnable`` holds exactly it
-    # (resolver.py:855-865). The remedy is not another slot count -- there is nothing supplied to
+    # (resolver.py:915-925). The remedy is not another slot count -- there is nothing supplied to
     # count -- it is the ``risk``-as-``analyze`` cue itself, and that belongs to a vocabulary slice.
     # English left this set on 2026-12-23; it is pinned by
     # ``test_the_id_the_sentence_names_is_the_command_it_is_asked_about``.
@@ -3412,17 +3414,35 @@ def test_it_is_the_slot_rule_that_moves_english_and_not_the_wording(
 def test_a_tie_the_slots_cannot_settle_is_never_answered_with_a_mutation(
     live_tools: dict, risk_tools: dict
 ) -> None:
-    # Two shapes of the same sentence, both measured: "update risk RK-CRANE impact to 4" fills the
-    # write's two slots with the number in the wrong place, and "…impact to 4 revision 2" fills both
-    # slots with the two numbers transposed -- ``expected_revision`` 4, ``impact`` 2 -- which its own
-    # ``validate_payload`` accepts, because all the validator can see is that a patch exists. Both
-    # tie with ``risk.identify`` inside ``AMBIGUITY_MARGIN`` and both are runnable, so a rule that let
-    # supplied slots pick among runnable candidates would issue the mutation. The rule does not: it
-    # only ever re-points the *question*, so each sentence is still an ``AMBIGUOUS`` ask, and the
-    # option order is the score order, which is why the two lines differ.
+    # Two shapes of the same sentence, both measured 2026-12-30: "update risk RK-CRANE impact to
+    # 4 revision 2" fills both slots with the numbers where the sentence put them, and "set risk
+    # RK-CRANE probability to 3, expected revision 2" fills its pair. Both writes are complete,
+    # and all their ``validate_payload`` can see is that a patch exists, so both tie with
+    # ``risk.identify`` inside ``AMBIGUITY_MARGIN`` as runnable candidates. A rule that let
+    # supplied slots pick among runnable candidates would issue the mutation. The rule does not:
+    # it only ever re-points the *question*, so each sentence is still an ``AMBIGUOUS`` ask, and
+    # the option order is the score order, which is why the two lines differ. The single-number
+    # sentence left this loop the day the named-field claim landed — it now fills ``impact`` and
+    # keeps a gap, which is a ``MISSING_PARAMETERS`` ask, not a tie (see
+    # test_the_english_field_sentence_reaches_the_writes_own_question) — but the extraction that
+    # moved it is pinned directly here, because a tie-break rule should not be the only witness
+    # of which field a number landed on.
+    from construction_pm.intelligence.language.resolver import _payload_for, _understood_request
+
     registry = {**live_tools, **risk_tools}
+    request = _understood_request(
+        "update risk RK-CRANE impact to 4", language="en", today="2026-12-22"
+    )
+    payload, missing = _payload_for(request, registry["risk.update"], session_project=None)
+    assert payload == {"risk_id": "RK-CRANE", "impact": 4}, payload
+    assert missing == ("expected_revision",), missing
+    filled = _understood_request(
+        "update risk RK-CRANE impact to 4 revision 2", language="en", today="2026-12-22"
+    )
+    payload2, missing2 = _payload_for(filled, registry["risk.update"], session_project=None)
+    assert payload2 == {"risk_id": "RK-CRANE", "impact": 4, "expected_revision": 2}, payload2
+    assert missing2 == (), missing2
     for sentence, options in (
-        ("update risk RK-CRANE impact to 4", ("/risk.identify", "/risk.update")),
         ("update risk RK-CRANE impact to 4 revision 2", ("/risk.update", "/risk.identify")),
         ("set risk RK-CRANE probability to 3, expected revision 2",
          ("/risk.identify", "/risk.update")),
@@ -3521,22 +3541,25 @@ def test_a_caller_that_refuses_mutations_is_never_offered_the_write(
     assert kept.command.command_name == "risk.identify", kept.reply
 
 
-def test_the_update_write_joins_the_english_ambiguity_it_is_offered_in(
+def test_the_english_field_sentence_reaches_the_writes_own_question(
     live_tools: dict, risk_tools: dict
 ) -> None:
     # Both halves of one measurement. English is the one language whose update sentence states a
-    # field ("impact to 4"), and ``risk.update`` needs only ``risk_id`` and ``expected_revision``: the
-    # sentence supplies the id and the patch, so both candidates are runnable and the engine asks
-    # rather than guessing. Refusing mutations removes the tie and the same sentence resolves to the
-    # read -- which is what proves the write, not a wording accident, put the question there. The
-    # supplied-slot rule reaches neither candidate here: it may re-point a question, never pick a
-    # command to run, and this sentence fills the write's slots with the number in the wrong field.
+    # field ("impact to 4"), and ``risk.update`` needs only ``risk_id`` and ``expected_revision``.
+    # Since the named-field claim (2026-12-30) the stated number lands on ``impact``, which leaves
+    # the write exactly one gap the sentence never filled, so the sentence reaches the write's own
+    # ``MISSING_PARAMETERS`` question instead of the tie it pinned before. Refusing mutations
+    # removes the question and the same sentence resolves to the read -- which proves the write,
+    # not a wording accident, moved it. The supplied-slot rule reaches neither candidate now: the
+    # write has a gap and the read is the only runnable one, so asking is the whole outcome.
     registry = {**live_tools, **risk_tools}
     sentence = "update risk RK-CRANE impact to 4"
     offered = resolve_request(sentence, tools=registry, language="en", today="2026-12-22")
-    assert offered.code == "AMBIGUOUS", offered.code
-    assert tuple(offered.options) == ("/risk.identify", "/risk.update"), offered.options
-    assert "risk.create" not in offered.reply, offered.reply
+    assert offered.status == "clarification", offered.reply
+    assert offered.code == "MISSING_PARAMETERS", offered.code
+    assert tuple(offered.options or ()) == (), offered.options
+    assert tuple(offered.missing or ()) == ("expected_revision",), offered.missing
+    assert "risk.update" in offered.reply, offered.reply
     without = resolve_request(
         sentence, tools=registry, language="en", today="2026-12-22", allow_mutations=False
     )

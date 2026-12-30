@@ -1785,7 +1785,7 @@ immediate write were rewritten to the propose/decide/redeem flow instead of the 
     detector labels Persian, so the answer arrives in Persian
     (`DIFFERENCE_ANSWER_LANGUAGE` in the language suite records it as measured behaviour).
 
-12. **An agglutinative accusative on the head word is peeled since 2026-12-30; the prose category is still open.** `proje giderlerini göster` ("show the project's expenses") answers `cost.read`. It did not until this mission's U1 slice: `resolver.py:222` kept the exact concept hits whenever there were any, «proje» is exact, so the inexact expense noun was dropped from the understood request before any tool was scored — the read lost both its concept (+4) and its subject (+6) and sat below the tie line rather than on it. The remedy is the one the pinned gap named: `ConceptHit.peeled` marks a hit whose written word lands on an indexed head word once real inflectional suffixes are removed, and the resolver keeps that tier beside the exact one. A compound half (the German stopword «des» naming half a term) and a fuzzy edit are not peels, so they keep yielding exactly as before — measured, not assumed: every de/es/fa winner is byte-identical across the mutant legs of `test_all_three_annotations_carry_the_expense_routing`, which now also record the two ways the hypothetical annotation-removals moved: with `TOOL_SUBJECTS` or the concept gone, Turkish answers `schedule.health_summary` — the peeled «rapor» concept survives the removal and the description claims it — where it used to tie at `AMBIGUOUS`. `test_the_turkish_accusative_of_the_head_word_routes` pins the released behaviour: accusative alone, accusative beside «proje», and the compound with «raporunu» all reach the read. What remains open in this gap is the smaller half: a category named in prose ("travel expenses") is not bound into `category`, so the answer is the unfiltered page — `test_a_category_named_in_prose_is_not_bound_as_a_filter` records it as behaviour, and the tool's own `category_vocabulary` field is what lets a caller see that a typo'd category matched nothing rather than that the project holds no such cost.
+12. **An agglutinative accusative on the head word is peeled since 2026-12-30; the prose category is still open.** `proje giderlerini göster` ("show the project's expenses") answers `cost.read`. It did not until this mission's U1 slice: `resolver.py:223` kept the exact concept hits whenever there were any, «proje» is exact, so the inexact expense noun was dropped from the understood request before any tool was scored — the read lost both its concept (+4) and its subject (+6) and sat below the tie line rather than on it. The remedy is the one the pinned gap named: `ConceptHit.peeled` marks a hit whose written word lands on an indexed head word once real inflectional suffixes are removed, and the resolver keeps that tier beside the exact one. A compound half (the German stopword «des» naming half a term) and a fuzzy edit are not peels, so they keep yielding exactly as before — measured, not assumed: every de/es/fa winner is byte-identical across the mutant legs of `test_all_three_annotations_carry_the_expense_routing`, which now also record the two ways the hypothetical annotation-removals moved: with `TOOL_SUBJECTS` or the concept gone, Turkish answers `schedule.health_summary` — the peeled «rapor» concept survives the removal and the description claims it — where it used to tie at `AMBIGUOUS`. `test_the_turkish_accusative_of_the_head_word_routes` pins the released behaviour: accusative alone, accusative beside «proje», and the compound with «raporunu» all reach the read. What remains open in this gap is the smaller half: a category named in prose ("travel expenses") is not bound into `category`, so the answer is the unfiltered page — `test_a_category_named_in_prose_is_not_bound_as_a_filter` records it as behaviour, and the tool's own `category_vocabulary` field is what lets a caller see that a typo'd category matched nothing rather than that the project holds no such cost.
 
 13. **The risk writes reach the register in six languages and lose the tie in three.** Mounting
     `risk.create` changes what the engine can answer, and the family's tests pin the split as measured
@@ -1799,14 +1799,14 @@ immediate write were rewritten to the propose/decide/redeem flow instead of the 
     candidate can run. The read requires nothing and the write requires eight fields, so the read was
     the single runnable leader and the user was handed a risk analysis they had not asked for.
 
-    That step is now preceded by a second one in `resolve_request` (`resolver.py:840-853`): a tie the
+    That step is now preceded by a second one in `resolve_request` (`resolver.py:900-913`): a tie the
     intent scores cannot separate is decided by the required slots the sentence itself fills, and only
     by an exact, unique maximum. "add a new risk RK-LOFT" fills `risk_id`, which only the write wants,
     so the engine asks the write for its seven remaining fields rather than answering with the read
     (`test_the_id_the_sentence_names_is_the_command_it_is_asked_about`, and
     `test_it_is_the_slot_rule_that_moves_english_and_not_the_wording` runs the replaced rule over the
     same sentence to show the two disagree). The rule may re-point a question; it may not pick a
-    command to run, so it applies only to a candidate that still has gaps (`resolver.py:849`). That
+    command to run, so it applies only to a candidate that still has gaps (`resolver.py:909`). That
     limit is measured rather than stylistic: the same step without that limit — an earlier shape of this
     very unit, kept in the tree only long enough to print it — resolved
     "update risk RK-CRANE impact to 4 revision 2" as `/risk.update` with `expected_revision` 4 and
@@ -1821,19 +1821,29 @@ immediate write were rewritten to the propose/decide/redeem flow instead of the 
     attempted at all.
 
     What stays open is the rest of the family's own cause. Turkish, French and Hindi say *add a risk*
-    with no id, so there is no supplied slot to count and the runnability rule (`resolver.py:855-865`)
+    with no id, so there is no supplied slot to count and the runnability rule (`resolver.py:915-925`)
     hands their tie back to `risk.identify`; the lever there is the `risk`-as-`analyze` cue in
-    `ACTION_TERMS`, not a slot count. Second half of the family is untouched and still open: nine of
+    `ACTION_TERMS`, not a slot count. The update half moved on 2026-12-30. Nine of
     the ten update sentences say *close*, and no vocabulary in this engine maps *close* to `update`, so
-    `/risk.update` is offered only for the English sentence that names a field ("update risk RK-CRANE
-    impact to 4"), where it ties the read at 27 and the engine asks rather than guessing. Pinned by
-    `test_a_create_sentence_that_names_no_id_still_answers_the_analyze_read`, `test_the_word_close_belongs_to_the_family_no_yet`
-    and `test_the_update_write_joins_the_english_ambiguity_it_is_offered_in`.
+    that half of the gap stands. The tenth — the English sentence that names a field ("update risk
+    RK-CRANE impact to 4") — no longer ties at 27, and it turned out the tie was the symptom: measured
+    before the fix, the sentence's «4» landed on `expected_revision` (a slot with no concept of its own,
+    walking before `impact` in schema order) while `impact` stayed unset, so the write looked runnable
+    with a revision nobody stated. The named-field pass in `_payload_for` (`resolver.py:687-744`) gives a
+    number written after a named numeric field to that field first; the write now keeps exactly the one
+    gap the sentence never filled and English reaches `/risk.update`'s own `MISSING_PARAMETERS` question.
+    Fully-filled ties are untouched and still refuse mutation: "…impact to 4 revision 2" lands 4 and 2
+    where the sentence put them — no transposition — and still answers `AMBIGUOUS`. Pinned by
+    `test_a_create_sentence_that_names_no_id_still_answers_the_analyze_read`, `test_the_word_close_belongs_to_the_family_no_yet`,
+    `test_the_english_field_sentence_reaches_the_writes_own_question` and
+    `test_a_tie_the_slots_cannot_settle_is_never_answered_with_a_mutation`, which now also asserts the
+    extraction directly through `_payload_for`. One measured limit, recorded in the pass's own comment:
+    when two named fields could claim the same number, schema order decides, not proximity.
 14. **A `TOOL_HINTS` row for the two writes was mounted, measured and removed.** The verbs are already
     in the signature: `tool_signature` appends `_VERB_OF_REGISTRY_ACTION.get(action, "read")` for every
     tool (`lexicon.py:941`), the registry actions are `create` and `update`, the `risk` concept arrives
     through the `SEGMENT_CONCEPTS` fallback (`:936`), and the +6 subject bonus is derived from the tool's
-    own name in `_subject_concepts` (`resolver.py:258-264`) rather than from either annotation table.
+    own name in `_subject_concepts` (`resolver.py:259-265`) rather than from either annotation table.
     Measured: adding
     both rows changed no status, code, command or payload across the twenty family sentences, so
     `lexicon.py` carries no risk row and `test_a_hint_row_for_the_writes_would_change_nothing` keeps that
