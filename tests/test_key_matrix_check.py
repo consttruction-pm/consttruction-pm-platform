@@ -1487,6 +1487,7 @@ def test_the_head_guard_refuses_a_cite_the_reader_cannot_open() -> None:
 
 PATHCLAIMS_REL = pathlib.Path("docs") / "qa" / "tools" / "v26-help-parity-audit" / "register-path-claims.mjs"
 PATHTABLE_REL = pathlib.Path("docs") / "qa" / "tools" / "v26-help-parity-audit" / "register-path-claims.tsv"
+MDTABLE_REL = pathlib.Path("docs") / "qa" / "tools" / "v26-help-parity-audit" / "markdown-path-claims.tsv"
 PATH_ACCEPTED = ("full-path", "suffix-unique", "basename-unique", "cell-qualified")
 PATH_REFUSALS = ("PATH_NOT_TRACKED", "PATH_AMBIGUOUS", "LINE_OUT_OF_RANGE", "LINE_BLANK")
 
@@ -1495,6 +1496,12 @@ def _path_claims() -> list[list[str]]:
     """The committed derived table, as rows of its ten columns. Read back, never recomputed here."""
 
     return [l.split("\t") for l in io.open(REPO / PATHTABLE_REL, encoding="utf-8").read().splitlines()[1:]]
+
+
+def _md_claims() -> list[list[str]]:
+    """COV-05's prose table, as rows of its nine columns. Same rule as above: read back, never recomputed here."""
+
+    return [l.split("\t") for l in io.open(REPO / MDTABLE_REL, encoding="utf-8").read().splitlines()[1:]]
 
 
 def test_the_path_claims_table_matches_the_committed_register() -> None:
@@ -1569,13 +1576,16 @@ def test_the_path_claims_table_matches_the_committed_register() -> None:
 
 
 def test_the_path_guard_refuses_a_file_the_reader_cannot_open() -> None:
-    """``KEY_PATH_CONTROL=1`` plants four refusals and four controls in a ledger copy written outside the checkout.
+    """``KEY_PATH_CONTROL=1`` plants four refusals and four controls in a ledger copy, plus five refusals and four
+    controls in a markdown copy, all written outside the checkout.
 
-    Each plant is judged by the findings attributed to its own row id, so the published ledgers can neither mask a
-    plant nor condemn one. The negative plants - a full tracked path, the same path abbreviated under the cell's own
-    corpus name, the bare corpus token, and a range that starts on a blank and ends on the field - are pre-checked
-    against the real tree before the child runs, which is what makes their silence mean the rule works rather than
-    that the target line happens to be blank today.
+    Each plant is judged by the findings attributed to its own row id (ledgers) or its own ``doc:line cite`` (prose), so
+    the published sources can neither mask a plant nor condemn one. The negative plants - a full tracked path, the same
+    path abbreviated under the cell's own corpus name, the bare corpus token, and a range that starts on a blank and
+    ends on the field, and in prose the heading that vouches for the paragraph under it - are pre-checked against the
+    real tree before the child runs, which is what makes their silence mean the rule works rather than that the target
+    line happens to be blank today. The prose set is where COV-05's unit rules get their proof: a ledger plant cannot
+    show that a bullet boundary ends a corpus's authority, or that a table cell cannot borrow its neighbour's.
     """
 
     _require_node()
@@ -1590,9 +1600,106 @@ def test_the_path_guard_refuses_a_file_the_reader_cannot_open() -> None:
             assert "caught=true" in line, "a planted cite escaped the guard: " + line
     wanted = {"no-such-file": "PATH_NOT_TRACKED", "bare-corpus": "PATH_AMBIGUOUS",
               "line-past-end": "LINE_OUT_OF_RANGE", "blank-line": "LINE_BLANK", "full-path": "no-refusal",
-              "cell-qualified": "no-refusal", "corpus-token": "no-refusal", "range-over-blank": "no-refusal"}
+              "cell-qualified": "no-refusal", "corpus-token": "no-refusal", "range-over-blank": "no-refusal",
+              "md-dead-name": "PATH_NOT_TRACKED", "md-bare-corpus": "PATH_AMBIGUOUS",
+              "md-past-end": "LINE_OUT_OF_RANGE", "md-blank-line": "LINE_BLANK",
+              "md-cell-alone": "PATH_AMBIGUOUS", "md-bullet-split": "PATH_AMBIGUOUS",
+              "md-full-path": "no-refusal", "md-corpus-token": "no-refusal",
+              "md-heading-vouches": "no-refusal"}
     for tag, want in wanted.items():
         verdict = re.search(r"^CONTROL %s want=(\S+) caught=(\w+)" % re.escape(tag), out, re.M)
         assert verdict, "no verdict line for the %s plant" % tag
         assert verdict.group(1) == want, "plant %s now expects %s, not %s" % (tag, verdict.group(1), want)
         assert verdict.group(2) == "true", "the %s plant escaped the guard: %s" % (tag, verdict.group(0))
+    assert "all 17 plants behaved as the guard claims" in out, out[-700:]
+
+
+def test_the_markdown_path_claims_table_matches_the_committed_prose() -> None:
+    """COV-05: the same rule applied to line 5's own markdown, because a reviewer cannot tell a cell from a sentence.
+
+    ``--md --check`` re-scans every tracked ``.md`` under ``docs/qa`` unit by unit - a table cell or a paragraph, with a
+    list item counting as its own paragraph - and refuses both a table that has drifted from that derivation and any of
+    the 778 cites outside full-path / suffix-unique / basename-unique / cell-qualified. The measurement this unit landed
+    with was 90 refused cites of the 770 the fourteen prose documents printed at ``11244cb0e`` - 33 naming no tracked
+    file at all, 33 abbreviating a shared basename with nothing in the same unit to say which, 24 landing on a blank
+    line, across twelve documents; the single biggest cause was not a typo but ``build-key-matrix.mjs`` shortening
+    ``apps/web/src/workspace-desktop-shell.ts`` to ``shell.ts`` and then clipping the cell, so the derived keyboard
+    document published 23 cites of a file the repository has never carried.
+
+    Anti-vacuity, because a scan of prose can go quiet in ways a scan of a ledger cannot: the number of cites, the
+    number of documents, the fact that three documents carry 50 cites each, and the four areas they reach are all
+    pinned, so a regex or a file-glob regression reads as a failure here rather than as a green empty set. The leg
+    then reads the repairs back out of the table - resolved path and the cited line's own text - instead of restating
+    the prose, and pins the dead forms at zero so they cannot come back behind a passing count.
+
+    One of those pins found a defect the guard itself cannot see. ``workspace-view.ts:5448`` was published in the
+    toolbar parity note as "the measured context sentence" CB-32 substituted for ``edit.dissolve``'s unconditional
+    disabled reason; the cite resolves to a non-blank line today, so ``--check`` accepts it, but 5448 is now the
+    calendar-register table and the dissolve sentence sits at 7207. Rewritten to name both, the drifted number kept as
+    history rather than as a coordinate. That class - openable and still aiming elsewhere - is what COV-06 is for.
+    """
+
+    _require_node()
+    result = subprocess.run(["node", str(PATHCLAIMS_REL), "--md", "--check"], capture_output=True, text=True,
+                            encoding="utf-8", errors="replace", cwd=str(REPO), timeout=1800)
+    out = result.stdout + result.stderr
+    assert result.returncode == 0, out[-1400:]
+    assert "PATHCHECK GREEN" in out, out[-700:]
+    assert "REFUSED" not in out and "STALE" not in out, out[-700:]
+
+    rows = _md_claims()
+    assert len(rows) >= 700, "the prose scan found %d cites; it printed GREEN, so the regex or the doc list moved" % len(rows)
+    docs = {}
+    for r in rows:
+        assert r[0].startswith("docs/qa/") and r[0].endswith(".md"), r[0]
+        docs[r[0]] = docs.get(r[0], 0) + 1
+    assert len(docs) >= 12, sorted(docs)
+    assert len([d for d, n in docs.items() if n >= 50]) >= 3, sorted(docs.items(), key=lambda kv: -kv[1])[:6]
+    assert all(r[4] in PATH_ACCEPTED for r in rows), [r[4] for r in rows if r[4] not in PATH_ACCEPTED][:6]
+    assert not [r for r in rows if r[4] in PATH_REFUSALS], [r for r in rows if r[4] in PATH_REFUSALS][:3]
+    assert {r[6] for r in rows} >= {"web", "server", "help", "doc"}, sorted({r[6] for r in rows})
+    # Every blank-line refusal the audit found sat in one of these four documents, so their cites must stay open.
+    for doc in ("docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md",
+                "docs/qa/CUBI_V26_LINE5_CLOSURE_2026-12-20.md",
+                "docs/qa/CUBI_V26_ADMIN_GUIDE_G57530-01_CLOSURE_2026-12-04.md",
+                "docs/qa/CUBI_V26_USER_PREFERENCES_PARITY_2026-12-03.md"):
+        assert docs.get(doc), "the scan stopped reading %s" % doc
+
+    cell = {(r[0], r[3]): r for r in rows}
+    # A corpus named in the same unit may abbreviate; one named in the previous bullet may not. Both states publish.
+    cq = cell[("docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md", "pages.txt:8070")]
+    assert cq[4] == "cell-qualified" and cq[5] == "docs/reference/help/engineering-v26/pages.txt", cq
+    assert cq[7] == "6", "abbreviated against %s corpora, not the six the guard had to choose between" % cq[7]
+    fp = cell[("docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md", "docs/reference/help/engineering-v26/pages.txt:22841")]
+    assert fp[4] == "full-path" and "Reports tab" in fp[8], fp
+    # The two coordinates D-727 published wrong, read back as the lines that actually carry the claim.
+    pr = cell[("docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md", "production_runtime.py:2706")]
+    assert pr[4] == "basename-unique" and pr[5] == "src/construction_pm/deployment/production_runtime.py", pr
+    assert "initialize_production_schema" in pr[8], pr
+    assert not [r for r in rows if r[3] == "production_runtime.py:2670"], "the mis-pointed runtime cite is published again"
+    fmt = cell[("docs/qa/CUBI_V26_ADMIN_GUIDE_G57530-01_CLOSURE_2026-12-04.md", "apps/web/src/workspace-formats.ts:127-130")]
+    assert fmt[4] == "full-path" and "unitLabel" in fmt[8], fmt
+    assert not [r for r in rows if r[3].startswith("workspace-view.ts:5448")], \
+        "the dissolve cite that rested on a drifted line is back"
+    reset = cell[("docs/qa/CUBI_V26_LINE5_CLOSURE_2026-12-20.md", "apps/web/src/workspace-toolbar-view.ts:744-749")]
+    assert reset[4] == "full-path" and "reset-rename" in reset[8], reset
+    main = cell[("docs/qa/CUBI_V26_USER_PREFERENCES_PARITY_2026-12-03.md", "apps/web/src/main.ts:8321")]
+    assert main[4] == "full-path" and "updateWorkspaceResourcesPage" in main[8], main
+    # Forms that were refused, not merely moved: a clipped path and a cite resting on whitespace.
+    assert not [r for r in rows if re.search(r"(^|/)shell\.ts:", r[3])], "a clipped shell.ts cite is published again"
+    assert not [r for r in rows if r[3].endswith("job_services_routes.py:175")], "the blank-line route cite is back"
+    assert not [r for r in rows if r[3].endswith("tests/test_key_matrix_check.py:482")], "the blank-line leg cite is back"
+
+    # What merging 4e74a0cc4 exposed: a landing that rewrites a file moves every coordinate the prose below it names,
+    # and it moves them quietly, because the displaced line still holds code. Each superseded form stays refused here,
+    # and each repaired one reads back with the sentence the register quotes at it.
+    for gone in ("lf-needle-audit.py:345", "docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md:3368",
+                 "docs/qa/tools/v26-help-parity-audit/README.md:196",
+                 "docs/qa/tools/v26-help-parity-audit/README.md:204-208",
+                 "tests/test_key_matrix_check.py:469-472"):
+        assert not [r for r in rows if r[3].endswith(gone)], "the drifted cite %s is published again" % gone
+    needle = cell[("docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md", "lf-needle-audit.py:358")]
+    assert needle[4] == "basename-unique", needle
+    assert "endswith" in needle[8], "the fence's .py filter is no longer the line D-742 names, so that row needs re-measuring"
+    idem = cell[("docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md", "docs/qa/tools/v26-help-parity-audit/README.md:208-213")]
+    assert "idempotent" in idem[8], idem

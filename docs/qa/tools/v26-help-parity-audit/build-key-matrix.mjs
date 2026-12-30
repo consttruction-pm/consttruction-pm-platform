@@ -2657,6 +2657,22 @@ for (const r of rows) {
   }
 }
 
+const CITE_TOKEN_RE = /[A-Za-z0-9_.-]*(?:\/[A-Za-z0-9_.-]+)*\.(?:ts|tsx|js|mjs|cjs|py|md|txt|json|sql|yml):\d+(?:-\d+)?/g;
+
+/* COV-05: a cell may be short, but it may not name a file the reader cannot open.  This block used to rewrite
+   apps/web/src/workspace-desktop-shell.ts to `shell.ts` (a name no path in the repository has ever had) and then
+   clip with a bare slice, which could cut a line number in half and publish `…pages.tx`.  Both are now refused by
+   register-path-claims.mjs's prose scope, so the row builder abbreviates nothing and stops the clip before it
+   enters a cite.  Cutting a cite out entirely is better than shipping a half of one. */
+function clip(v, n) {
+  const s = String(v ?? "").replace(CONTROL_RE, " ").replace(PIPE_RE, "/").replace(TWO_SPACE_RE, " ").trim();
+  if (s.length <= n) return s;
+  for (const m of s.matchAll(CITE_TOKEN_RE)) {
+    if (m.index < n && m.index + m[0].length > n) return s.slice(0, m.index).replace(/[,;:()\s]+$/, "").trim();
+  }
+  return s.slice(0, n);
+}
+
 const md = [
   `## Keyboard parity matrix - ${rows.length} Help-documented keys`,
   "",
@@ -2676,8 +2692,7 @@ const md = [
   "| row_id | Help key | Help command | Help ref | CUBI location | Observed result | Status | Evidence basis | Divergence |",
   "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
   ...rows.map((r) => {
-    const flat = (v, n) => String(v ?? "").replace(CONTROL_RE, " ").replace(PIPE_RE, "/").replace(TWO_SPACE_RE, " ").trim().slice(0, n);
-    return `| ${r.row_id} | \`${flat(r.help_key, 24)}\` | ${flat(r.capability.replace(/^[^:]+: /, ""), 46)} | ${flat(r.help_ref.replace(/Using (Hot Keys|Shortcut Keys), /, "$1 "), 40)} | ${flat(String(r.cubi_impl).replace(/apps\/web\/src\/workspace-desktop-shell\.ts/g, "shell.ts"), 110)} | ${flat(r.actual, 150) || "-"} | ${r.status} | ${flat(r.evidence_basis, 60)} | ${flat(r.divergence.split(":")[0], 30) || "-"} |`;
+    return `| ${r.row_id} | \`${clip(r.help_key, 24)}\` | ${clip(r.capability.replace(/^[^:]+: /, ""), 46)} | ${clip(r.help_ref.replace(/Using (Hot Keys|Shortcut Keys), /, "$1 "), 40)} | ${clip(r.cubi_impl, 110)} | ${clip(r.actual, 150) || "-"} | ${r.status} | ${clip(r.evidence_basis, 60)} | ${clip(r.divergence.split(":")[0], 30) || "-"} |`;
   }),
 ];
 emit(MATRIX_MD, md.join(NL) + NL);
