@@ -5294,7 +5294,7 @@ line 3822 of its copy of this register; `e7ba5f940` (#2897, HS-036) published `#
 its own row at line 4623 of its copy of this register; and `0f35b08af` (#2903, PWRC-22)
 published `### D-745` for its own row at line 5149 of its copy of this register. D-740 had
 itself arrived from D-739 in a0084fff8, when 998a6efe1 (#2884, HS-033) took D-739, and
-`register-decision-numbers.mjs --check --base=54baf1537` is what turned each collision into a
+`register-decision-numbers.mjs --check --base=4974122b9` is what turned each collision into a
 refusal before the row was filed rather than after it landed. Each escape cost the browser a
 run, because moving a number out of the way is a text edit inside paths the harness imports:
 `8ff510ead` moved 18 references over 11 tracked files to leave D-740, `17a20f064` moved 26
@@ -5332,7 +5332,7 @@ dispatch booted on `76041e1a4`, died under main rather than under this unit's nu
 `04e2cc63f` (#2904) came in through the merge `df6dc7bdf`, which moved 10 paths with 1 inside
 the six scopes (the boot module `apps/web/e2e/preview-e2e.mjs`), and run 52606381358 replaced it
 as the tenth. Run 52606381358 below is the tenth dispatch, booted on `df6dc7bdf`. 6 references
-to this unit's number in its 2 evidence scripts moved with each renumber. 23 main commits have
+to this unit's number in its 2 evidence scripts moved with each renumber. 24 main commits have
 landed since the walk was first booked on `8a541ad60` - `371ce8b8d` (#2885), which grew D-739's
 row and separated its heading; `38e754924` (#2886), which guards a key-matrix carry naming an
 unreadable commit; `ac69e2149` (#2888), which took D-740 for HS-034; `ef4d11c9b` (#2889), which
@@ -5359,60 +5359,63 @@ which compares the reports witness's page counts to what the run measured, and f
 files no decision row of its own; `2c27d98cf` (#2907), which keys the element fixture by the
 names the panel publishes and filed its row as `### D-747`; `4ba52e7c5` (#2905), which gives the
 Reports rollup fixture a name no other string can answer with and files no decision row of its
-own; and `54baf1537` (#2908), which restates the landing its own row booked as measured after
-the squash and files no decision row of its own - and the branch carries them through 20 merges
-of main: `321a08000`, `8f1cd1fbd`, `bd80a0905`, `a0bd39c05`, `466672a68`, `61c741b87`,
-`f5662d170`, `33f6c1806`, `1b1c412aa`, `52f89fa3f`, `ad1c63b79`, `4b681178f`, `9d1635c5b`,
-`fbb8b1cff`, `985eed7fd`, `76041e1a4`, `df6dc7bdf`, `5648d7d88`, `eb1c9fdf1`, `1eb35758f`.
-Fifteen of those merges cost no run and five did, and the claim is per merge rather than in
-aggregate: against its own first parent, `321a08000` carried `38e754924` (#2886) and moved 8
-paths by +339/-58 lines, 0 of them in the read set; `8f1cd1fbd` carried `ef4d11c9b` (#2889) and
-moved 20 paths by +2,068/-19 lines, 0 of them in the read set; `bd80a0905` carried `843c636be`
-(#2890) and moved 1 path by +38/-0 lines, 0 of them in the read set; `a0bd39c05` carried
-`2a4ebced6` (#2891) and moved 11 paths by +1,378/-97 lines, 0 of them in the read set;
-`466672a68` carried `fe23e4fff` (#2892) and moved 4 paths by +632/-2 lines, 0 of them in the
-read set; `61c741b87` carried `cdd1f4806` (#2893) and moved 4 paths by +185/-10 lines, 0 of them
-in the read set; `f5662d170` carried `a6bc9a525` (#2887) and moved 58 paths by +15,978/-393
-lines, 21 of them in the read set and every one of those 21 under `src/construction_pm`;
-`33f6c1806` carried `f42ec8ede` (#2895) and moved 11 paths by +2,814/-99 lines, 1 of them in the
-read set - the e2e module the preview page boots, `apps/web/e2e/preview-e2e.mjs`; `1b1c412aa`
-carried `e846835f1` (#2872) and moved 66 paths by +5,949/-88 lines, 8 of them in the read set -
-4 under `src/construction_pm` (deployment/migrations.py, http/project_website_routes.py,
-project_website.py, project_website_persistence.py) and 4 under `apps/web/src`
-(project-website-api.test.ts, project-website-api.ts, workspace-project-website.test.ts,
-workspace-project-website.ts); `52f89fa3f` carried `057f49c20` (#2896) and moved 12 paths by
-+2,572/-328 lines, 0 of them in the read set; `ad1c63b79` carried `317b54142` (#2899) and moved
-5 paths by +578/-36 lines, 0 of them in the read set; `4b681178f` carried `19a0d31c3` (#2901)
-and moved 7 paths by +881/-38 lines, 0 of them in the read set; `9d1635c5b` carried `e0a8bde6b`
-(#2902) and moved 9 paths by +897/-68 lines, 0 of them in the read set; `fbb8b1cff` carried
-`94b776b56` (#2900) and moved 31 paths by +6,264/-32 lines, 14 of them in the read set - 13
-under `src/construction_pm` (ai_providers/__init__.py, ai_providers/base.py,
-ai_providers/contracts.py, ai_providers/live_reads.py, ai_providers/mimo.py,
-ai_providers/minimax.py, ai_providers/registry.py, ai_providers/router.py,
-ai_providers/status_ladder.py, ai_providers/transport.py, ai_providers/turn.py,
-http/production_composition.py, http/project_lifecycle_routes.py) and the boot module
-`apps/web/e2e/preview-e2e.mjs`; `985eed7fd` carried `e7ba5f940` (#2897) and moved 4 paths by
-+714/-383 lines, 0 of them in the read set; `76041e1a4` carried `0f35b08af` (#2903) and moved 20
-paths by +2,215/-4 lines, 0 of them in the read set; `df6dc7bdf` carried `04e2cc63f` (#2904) and
-moved 10 paths by +3,116/-224 lines, 1 of them in the read set - the e2e module the preview page
-boots, `apps/web/e2e/preview-e2e.mjs`; `5648d7d88` carried `2c27d98cf` (#2907) and moved 15
-paths by +1,468/-5 lines, 0 of them in the read set; `eb1c9fdf1` carried `4ba52e7c5` (#2905) and
-moved 2 paths by +61/-2 lines, 0 of them in the read set; and `1eb35758f` carried `54baf1537`
-(#2908) and moved 1 path by +35/-0 lines, 0 of them in the read set. So the read set moved nine
-times on this branch: four times by this unit's own numbering, which is text this unit wrote and
-can point at line by line, and five times by main's own work, which is text this unit never
-touched. The newest voider is main's own work rather than this unit's text: `04e2cc63f` (#2904)
-came in through the merge `df6dc7bdf`, which moved 10 paths by +3,116/-224 lines with 1 of them
-inside the six scopes - `apps/web/e2e/preview-e2e.mjs`, the module the preview page boots - and
-that merge is the head this certificate booted, so the commit that killed the last run and the
-head the new one stands on are one commit. The renumbers before it were priced differently, and
-the last two say so: `ff01f05aa` voided run 52495153123 to move this row out of the way of
-`e7ba5f940` (#2897), which came in through `985eed7fd` over 4 paths with 0 inside the six scopes
-and `7ad59808e` voided run 52523564562 to move this row out of the way of `0f35b08af` (#2903),
-which came in through `76041e1a4` over 20 paths with 0 inside the six scopes. That is why this
-row stands on a tenth dispatch instead of the third it booked and the fourth, fifth, sixth,
-seventh, eighth and ninth it paid for. What did not move across any of the five merges that cost
-a run is the part a reader might expect to matter most: the harness itself, the shared
+own; `54baf1537` (#2908), which restates the landing its own row booked as measured after the
+squash and files no decision row of its own; and `4974122b9` (#2906), which makes every file a
+ledger names one a reader can open, and files no decision row of its own - and the branch
+carries them through 21 merges of main: `321a08000`, `8f1cd1fbd`, `bd80a0905`, `a0bd39c05`,
+`466672a68`, `61c741b87`, `f5662d170`, `33f6c1806`, `1b1c412aa`, `52f89fa3f`, `ad1c63b79`,
+`4b681178f`, `9d1635c5b`, `fbb8b1cff`, `985eed7fd`, `76041e1a4`, `df6dc7bdf`, `5648d7d88`,
+`eb1c9fdf1`, `1eb35758f`, `2501c75db`. Sixteen of those merges cost no run and five did, and the
+claim is per merge rather than in aggregate: against its own first parent, `321a08000` carried
+`38e754924` (#2886) and moved 8 paths by +339/-58 lines, 0 of them in the read set; `8f1cd1fbd`
+carried `ef4d11c9b` (#2889) and moved 20 paths by +2,068/-19 lines, 0 of them in the read set;
+`bd80a0905` carried `843c636be` (#2890) and moved 1 path by +38/-0 lines, 0 of them in the read
+set; `a0bd39c05` carried `2a4ebced6` (#2891) and moved 11 paths by +1,378/-97 lines, 0 of them
+in the read set; `466672a68` carried `fe23e4fff` (#2892) and moved 4 paths by +632/-2 lines, 0
+of them in the read set; `61c741b87` carried `cdd1f4806` (#2893) and moved 4 paths by +185/-10
+lines, 0 of them in the read set; `f5662d170` carried `a6bc9a525` (#2887) and moved 58 paths by
++15,978/-393 lines, 21 of them in the read set and every one of those 21 under
+`src/construction_pm`; `33f6c1806` carried `f42ec8ede` (#2895) and moved 11 paths by +2,814/-99
+lines, 1 of them in the read set - the e2e module the preview page boots,
+`apps/web/e2e/preview-e2e.mjs`; `1b1c412aa` carried `e846835f1` (#2872) and moved 66 paths by
++5,949/-88 lines, 8 of them in the read set - 4 under `src/construction_pm`
+(deployment/migrations.py, http/project_website_routes.py, project_website.py,
+project_website_persistence.py) and 4 under `apps/web/src` (project-website-api.test.ts,
+project-website-api.ts, workspace-project-website.test.ts, workspace-project-website.ts);
+`52f89fa3f` carried `057f49c20` (#2896) and moved 12 paths by +2,572/-328 lines, 0 of them in
+the read set; `ad1c63b79` carried `317b54142` (#2899) and moved 5 paths by +578/-36 lines, 0 of
+them in the read set; `4b681178f` carried `19a0d31c3` (#2901) and moved 7 paths by +881/-38
+lines, 0 of them in the read set; `9d1635c5b` carried `e0a8bde6b` (#2902) and moved 9 paths by
++897/-68 lines, 0 of them in the read set; `fbb8b1cff` carried `94b776b56` (#2900) and moved 31
+paths by +6,264/-32 lines, 14 of them in the read set - 13 under `src/construction_pm`
+(ai_providers/__init__.py, ai_providers/base.py, ai_providers/contracts.py,
+ai_providers/live_reads.py, ai_providers/mimo.py, ai_providers/minimax.py,
+ai_providers/registry.py, ai_providers/router.py, ai_providers/status_ladder.py,
+ai_providers/transport.py, ai_providers/turn.py, http/production_composition.py,
+http/project_lifecycle_routes.py) and the boot module `apps/web/e2e/preview-e2e.mjs`;
+`985eed7fd` carried `e7ba5f940` (#2897) and moved 4 paths by +714/-383 lines, 0 of them in the
+read set; `76041e1a4` carried `0f35b08af` (#2903) and moved 20 paths by +2,215/-4 lines, 0 of
+them in the read set; `df6dc7bdf` carried `04e2cc63f` (#2904) and moved 10 paths by +3,116/-224
+lines, 1 of them in the read set - the e2e module the preview page boots,
+`apps/web/e2e/preview-e2e.mjs`; `5648d7d88` carried `2c27d98cf` (#2907) and moved 15 paths by
++1,468/-5 lines, 0 of them in the read set; `eb1c9fdf1` carried `4ba52e7c5` (#2905) and moved 2
+paths by +61/-2 lines, 0 of them in the read set; `1eb35758f` carried `54baf1537` (#2908) and
+moved 1 path by +35/-0 lines, 0 of them in the read set; and `2501c75db` carried `4974122b9`
+(#2906) and moved 11 paths by +1,044/-43 lines, 0 of them in the read set. So the read set moved
+nine times on this branch: four times by this unit's own numbering, which is text this unit
+wrote and can point at line by line, and five times by main's own work, which is text this unit
+never touched. The newest voider is main's own work rather than this unit's text: `04e2cc63f`
+(#2904) came in through the merge `df6dc7bdf`, which moved 10 paths by +3,116/-224 lines with 1
+of them inside the six scopes - `apps/web/e2e/preview-e2e.mjs`, the module the preview page
+boots - and that merge is the head this certificate booted, so the commit that killed the last
+run and the head the new one stands on are one commit. The renumbers before it were priced
+differently, and the last two say so: `ff01f05aa` voided run 52495153123 to move this row out of
+the way of `e7ba5f940` (#2897), which came in through `985eed7fd` over 4 paths with 0 inside the
+six scopes and `7ad59808e` voided run 52523564562 to move this row out of the way of `0f35b08af`
+(#2903), which came in through `76041e1a4` over 20 paths with 0 inside the six scopes. That is
+why this row stands on a tenth dispatch instead of the third it booked and the fourth, fifth,
+sixth, seventh, eighth and ninth it paid for. What did not move across any of the five merges
+that cost a run is the part a reader might expect to matter most: the harness itself, the shared
 `witness-boot.mjs` and the workflow that runs them are byte-identical between each of those
 merges and its own first parent, so the five re-dispatches are priced only by what the served
 page actually boots - `f5662d170` (#2887): 21 under `src/construction_pm`; `33f6c1806` (#2895):
