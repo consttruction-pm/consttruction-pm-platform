@@ -153,7 +153,7 @@ exactly: every coordinate the generated matrix carries still spells out of the t
 in the generator. Compared against the pre-repair matrix at `92ad02a03` (237 unique, 327 written) the repair retained
 155 literals, replaced 82 and introduced 94; the written-citation count is unchanged because the repair re-anchored
 existing citations instead of adding any. The 8 `file-unresolved` coordinates are bare basenames — e.g.
-`pages.txt:5320-5325`, which several corpora share — and are recorded here rather than silently dropped, because a
+`pages.txt` lines 5320-5325, which several corpora share — and are recorded here rather than silently dropped, because a
 basename that resolves to more than one file cannot be judged by this instrument at all.
 
 ## Controls that fired
@@ -161,7 +161,7 @@ basename that resolves to more than one file cannot be judged by this instrument
 * Census self-test on every run: `63/65` planted stale→STALE / ok→OK coordinate pairs discriminated, planted ghost
   path → NOPATH, planted `at <sha>` pin → HISTORIC with the same coordinate reading OK when unpinned, and a
   unique-by-size corpus cite resolving to one file.
-* Repair checker against a one-character falsification: `…shell.ts:2106` → `:2107` made `--check` print
+* Repair checker against a one-character falsification: `workspace-desktop-shell.ts` line 2106 → `:2107` made `--check` print
   `REPAIR-RED … row 115` and exit 1; restoring the file reproduced digest `c505ecdd43cc94ea`, and `--check` returned
   green. Nothing is written when any assertion fails.
 * After the `--ledger` generalisation the toolbar census reproduced its own numbers exactly (150 coordinates,

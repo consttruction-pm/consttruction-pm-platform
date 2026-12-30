@@ -111,8 +111,9 @@ CB-34's head rather than recalled: 124 commands / 23 families, 51 carrying a dis
 carry `disabledReason: always(...)`. The figures this file carried (125 commands, 54 with a reason, 9
 `always(...)`) were already stale before this unit: at CB-32's head the same register measured 125 commands,
 52 with a reason and 8 `always(...)`, because `edit.dissolve` left the unconditional list when CB-32 replaced
-its claim with the measured context sentence (`workspace-view.ts:5448`), and CB-34 removes
-`enterprise.currencies` (fix-log CB-34).
+its claim with the measured context sentence - today `apps/web/src/workspace-view.ts:7207`, the dissolve
+reason string the context item at `:3397` attaches, where CB-32's head had it at line 5448 of a file that has
+grown since - and CB-34 removes `enterprise.currencies` (fix-log CB-34).
 
 **2026-12-22 correction (HS-004).** The tallies above are CB-34's and are kept as what they
 measured. On `c2667181f` the same instrument reports **133 commands in 24 families**, all 133 placed
@@ -136,7 +137,7 @@ from here on.
 The GAP register carried two more rows that other units had already closed. "currency dictionary in
 `administration_persistence.py`" is shipped - `toolbar-verdicts.tsv` line 13 is MATCH on PR #2280 - and the
 `enterprise.currencies` rail command that row had been narrowed to is now gone: Help v26 puts Currencies under
-Admin only (pages.txt:30247-30249, Action Toolbar :4148, Alt-A, C at :2204), the surviving `admin.currencies`
+Admin only (docs/reference/help/engineering-v26/pages.txt:30247-30249, Action Toolbar :4148, Alt-A, C at :2204), the surviving `admin.currencies`
 row renders enabled against the shipped dictionary, and the invented Enterprise row's own `run()` target was
 `command:admin.language` - recorded as CB-34 in `docs/audit/fix-log-commandbar.md`. "Level Resources dialog bound
 to the existing leveling resolver (RES-002 MAPPED_NOT_PROVEN, Issue #1468)" is CB-16's closed work - line 120 is
@@ -254,7 +255,7 @@ Each entry follows the audit chain: expected from Help, BEFORE, root cause, fix,
 ### 5. Dissolve reason corrected
 
 Help defines Edit > Dissolve as deleting the activity and joining its predecessor to its successor with a
-finish-to-start relationship (`pages.txt:4784`). CUBI's Dissolve rows model the WBS-band operation instead, so the
+finish-to-start relationship (`docs/reference/help/engineering-v26/pages.txt:4784`). CUBI's Dissolve rows model the WBS-band operation instead, so the
 rail button said "no server contract" for a capability that has nothing to do with the Help row. The registry reason
 (`apps/web/src/workspace-toolbar-registry.ts:133`) now states both facts; the row is reclassified GAP because no
 command performs delete-and-join.
@@ -288,8 +289,8 @@ Eight rows this file counted as permanently disabled no longer carry `disabledRe
 `enterprise.users` (command:admin.users), `enterprise.audit` (command:admin.audit), `enterprise.udfs` (command:admin.udfs), `dict.activity-codes` (command:tools.activity-codes), `print.page-setup` (command:dialog.page-setup), `reports.wizard` (command:dialog.report-wizard) - each dispositioned by its own verdict row
 in `toolbar-verdicts.tsv` instead - plus `edit.dissolve`, whose reason CB-32 turned into the conditional
 `whenWindow(scheduleOnly, ...)` sentence that states Help's both-halves precondition and the measured route
-defect (`workspace-toolbar-registry.ts:290`, `workspace-view.ts:5448`), and `enterprise.currencies`, which CB-34
-removed rather than dispositioned: Help v26 has one Currencies command, Admin > Currencies (pages.txt:30247-30249,
+defect (`apps/web/src/workspace-toolbar-registry.ts:352`, `apps/web/src/workspace-view.ts:7207`, `:7220`), and `enterprise.currencies`, which CB-34
+removed rather than dispositioned: Help v26 has one Currencies command, Admin > Currencies (docs/reference/help/engineering-v26/pages.txt:30247-30249,
 Action Toolbar :4148, Alt-A, C at :2204), the dictionary ships (`administration_api.py:462-582`,
 `tests/test_admin_currencies_v26.py`), and the removed row's own `run()` target was `command:admin.language`. An
 invented duplicate has no Help row to disposition, so the register's command count moves 125 -> 124 and its
@@ -319,7 +320,7 @@ as a gap.
 
 One row this table carried was deleted rather than closed: the `enterprise.currencies` rail entry was CUBI's own
 invention, not a Help command - Help v26 has a single Currencies row, Action Toolbar > Admin > Currencies
-(pages.txt:4148), and it is MATCH on `admin.currencies`, which ships enabled against the stored dictionary - so no
+(docs/reference/help/engineering-v26/pages.txt:4148), and it is MATCH on `admin.currencies`, which ships enabled against the stored dictionary - so no
 missing contract remains to name (CB-34). The dated run record that observed the old DOM
 (`CUBI_V26_PREVIEW_CURRENCY_CYCLE_CHECKLIST_2026-12-05.md` §7) is left as the history of that observation.
 

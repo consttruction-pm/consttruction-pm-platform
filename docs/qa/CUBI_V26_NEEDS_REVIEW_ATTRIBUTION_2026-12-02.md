@@ -232,7 +232,7 @@ stage69 ran 11/11 green yet recorded **exit 124** — an untrustworthy exit code
    is not verified.
 3. *Test defect.* Scenario 08 asserted left-drag narrows the table and `ArrowRight` widens it. The preview
    baseline is Persian/RTL — measured `direction: "rtl"` in the same evidence file — where the product
-   deliberately mirrors the handle (`workspace-view.ts:479`, `:1834`), so a left drag *widens*: the
+   deliberately mirrors the handle (`apps/web/src/workspace-view.ts:791`, `:2887`), so a left drag *widens*: the
    observed `63.59%` is correct RTL behaviour for a 160px leftward drag, not a defect. The scenario now
    measures the effective `dir` and expresses the same Help requirement in logical terms (drag toward the
    chart, then the narrow/widen key); stage70 measured `dragged: 36.74%` → widen key `38.74%` (+2 logical)
@@ -300,7 +300,7 @@ suite table quotes them and §6 requires the harness/product split to stay visib
 | Register-tab selectors belonged to other surfaces | test defect | `apps/web/e2e/toolbar-rails-v26.mjs` | use the mount flag `data-resources-mounted` plus `[data-resource-action]` instead of `[data-register-tab]` / `[data-resource-tab]` |
 | Preview serves built bundles, not sources | process | `construction_pm.preview`, `apps/web/dist/web/src/*.bundle.js` | `npm run build` before any spec that must observe a TypeScript change |
 | Expected sets taken from a fixture count | test correctness | `apps/web/e2e/project-register-v26.mjs:362-382` | derive the expected set from the authorized API records, which is what Help's filter rule states |
-| `Edit > Dissolve` recorded as MATCH | documentation | `docs/qa/tools/v26-help-parity-audit/toolbar-verdicts.tsv` | reclassified GAP after reading Help `pages.txt:4784`; the registry reason was rewritten to state both facts |
+| `Edit > Dissolve` recorded as MATCH | documentation | `docs/qa/tools/v26-help-parity-audit/toolbar-verdicts.tsv` | reclassified GAP after reading Help `docs/reference/help/engineering-v26/pages.txt:4779-4786`; the registry reason was rewritten to state both facts |
 
 **A. Rail window targets were never routed - product defect.** `ch2fix1` timed out on "Baselines activates the Cost
 window". The rails render inside `#workspace`, a sibling of `.cp-desktop-host`, so the shell's click router
@@ -330,7 +330,7 @@ against the authorized API's own set for that domain (the workbook Sector being 
 `reference_persistence.business_domain_for_sector`), in both directions: extra rows and missing rows both fail. That
 is a stricter assertion than the one-line count it replaced.
 
-**F. The `Dissolve` verdict was wrong at first.** The row initially claimed MATCH. Help `pages.txt:4784` defines
+**F. The `Dissolve` verdict was wrong at first.** The row initially claimed MATCH. Help `docs/reference/help/engineering-v26/pages.txt:4779-4786` defines
 `Edit > Dissolve` as deleting the activity and joining its predecessor to its successor finish-to-start, while CUBI's
 `edit.dissolve` models the WBS-band operation. The row is GAP and the registry reason now states both facts instead of
 implying a missing service for the activity case.
