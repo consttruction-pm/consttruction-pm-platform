@@ -25,6 +25,14 @@
  * weighs the artefact against the tool's disposition for that row. Those were always different questions; only
  * the second was ever row-shaped. `--verify` checks the first one too, as PROVENANCE_NOT_INTRODUCED.
  *
+ * ADM-004q found the case where the row-shaped question has no answer at all. A branch that carries main's register
+ * by merging it column-wise leaves rows no single patch prints - main wrote some of their columns, the branch others,
+ * and the merge commit shows no patch under `git show`. "Which commit last rewrote this line" then returns nothing,
+ * and the old rule read that silence as the generator's own text, so `--emit` dropped two of ENG-KEY-K134's cells and
+ * the register would have landed with main's adjudication replaced by an older reading of the same row. Where the row
+ * has no writer the decision now asks the cell question instead, against the cell's own introducer, and keeps the
+ * same newer-side rule; a cell no patch wrote either still refreshes, which is what the clause replaced.
+ *
  *   node key-matrix-drift-provenance.mjs            # the decision table on stdout
  *   node key-matrix-drift-provenance.mjs --emit     # rewrite key-matrix-overrides.tsv from history
  *   node key-matrix-drift-provenance.mjs --verify   # exit 1 when the tracked file disagrees
@@ -141,7 +149,8 @@ try {
   }
   for (const st of states) cellIntro.set(st.id + "|" + st.col, st.candidate ?? rowTouched.get(st.id) ?? null);
   for (const id of new Set(drift.map((d) => d.id))) if (!rowTouched.has(id)) {
-    console.log("note: " + id + " is not in any patch - its committed text is the generator's own output");
+    console.log("note: " + id + " is not in any patch line as committed - its columns arrived from different sides "
+      + "of a merge, so the row-level walk has no writer to name; the per-cell introducer decides those cells");
   }
 
   // 3. when was that row's disposition last written in the committed tool blob?
@@ -182,15 +191,28 @@ try {
   const rows = drift.map((d) => {
     const key = d.id.replace(/^ENG-KEY-/, "");
     const b = rowTouched.get(d.id);
+    const ic = cellIntro.get(d.id + "|" + d.col);
     const t = toolSide.get(key);
     let decision;
     let why;
     if (canon(d.committed) === canon(d.generated)) {
       decision = "refresh";
       why = "only a source line number differs, which " + TOOL + " reads out of the current tree";
-    } else if (!b) {
+    } else if (!b && !ic) {
       decision = "refresh";
       why = "no patch wrote this row, so the committed text is the generator's own and the tree moved since";
+    } else if (!b) {
+      /* ADM-004q measured the shape this clause exists for: a branch that carries main's register by merging it
+         column-wise leaves rows whose committed line no single patch prints - main wrote some of its columns, the
+         branch others. Row-level blame then finds nothing and the old rule refreshed the cell, which silently
+         replaced main's adjudication with the generator's older reading. KB-07 already answered the same question
+         one level down: name the cell's own introducer, which a patch does print, and compare *that* date. */
+      decision = t && t.date > ic.date ? "refresh" : "carry";
+      why = decision === "carry"
+        ? "the row is merge-shaped and no patch prints it; the cell's own writer is " + ic.sha + " " + ic.date
+          + ", not older than the tool's " + (t ? t.sha + " " + t.date : "no disposition")
+        : "the tool's disposition " + t.sha + " " + t.date + " postdates the cell's own writer " + ic.sha
+          + " " + ic.date;
     } else if (!t) {
       decision = "carry";
       why = "the tool has no disposition for " + key + "; hand correction " + b.sha + " " + b.date;
