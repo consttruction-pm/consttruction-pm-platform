@@ -476,7 +476,10 @@ async function main() {
           grab(base + "/p6/wbs/" + encodeURIComponent(firstId) + "/milestones"),
         ]);
         const members = new Set();
-        const outer = new Set();
+        /* The collection's own members, read off the answer the tab asked for. This set used to be filled from
+           each row, so it measured the node DTO envelope (contract_version, kind, scope, wbs, milestones) and the
+           two-member claim below could not hold no matter what the route answered. */
+        const outer = new Set(Object.keys(nodes.body || {}));
         const parentKinds = {};
         const statuses = {};
         const techniques = {};
@@ -488,7 +491,6 @@ async function main() {
         for (const row of list) {
           const w = (row && row.wbs) || row || {};
           for (const key of Object.keys(w)) members.add(key);
-          for (const key of Object.keys(row || {})) outer.add(key);
           parentKinds[String(w.parent_kind)] = (parentKinds[String(w.parent_kind)] || 0) + 1;
           statuses[String(w.status)] = (statuses[String(w.status)] || 0) + 1;
           techniques[String(w.percent_complete_technique)] = (techniques[String(w.percent_complete_technique)] || 0) + 1;
@@ -519,6 +521,7 @@ async function main() {
           one: { status: one.status, kind: one.body?.kind ?? null, contract: one.body?.contract_version ?? null,
             wbsId: one.body?.wbs_id ?? null, members: Object.keys(one.body || {}).sort() },
           milestones: { status: milestones.status, kind: milestones.body?.kind ?? null,
+            wbsId: milestones.body?.wbs_id ?? null,
             contract: milestones.body?.contract_version ?? null,
             members: Object.keys(milestones.body || {}).sort(),
             rows: Array.isArray(milestones.body?.milestones) ? milestones.body.milestones.length : null },
@@ -840,9 +843,11 @@ async function main() {
         read.dom.gapsText.includes("/p6/wbs/:wbs_id/milestones"), read.dom.gapsText.slice(0, 260));
       record("WB-MILESTONES-no-unfilled-placeholder-reaches-the-page",
         !/\{\w+\}/.test(read.dom.pageText), (read.dom.pageText.match(/\{\w+\}/g) || []).slice(0, 4));
+      /* The paint collector keeps the raw {status, body} pair a grab returns, so the envelope this claim reads
+         lives under body - the WB-ROUTES probe normalises it and this one does not. */
       record("WB-MILESTONES-the-milestone-address-answered-this-very-session",
-        read.truth.milestones.status === 200 && read.truth.milestones.kind === "p6_wbs_milestones",
-        { status: read.truth.milestones.status, kind: read.truth.milestones.kind,
+        read.truth.milestones.status === 200 && read.truth.milestones.body?.kind === "p6_wbs_milestones",
+        { status: read.truth.milestones.status, kind: read.truth.milestones.body?.kind,
         rows: Array.isArray(read.truth.milestones.body?.milestones)
           ? read.truth.milestones.body.milestones.length : null });
     });
@@ -1047,7 +1052,10 @@ async function main() {
       record("WB-CLEAN-the-tab-asked-exactly-two-route-addresses",
         [...new Set(census)].sort().join(",") === "/p6/activities,/p6/wbs", census);
       record("WB-CLEAN-the-load-never-went-down-a-node-path",
-        census.filter((path) => path.split("/").length > 2).length === 0, census);
+        /* A collection address is three segments ("/p6/wbs"); a node address is four and a milestone address
+           five. The threshold used to be two, which the load's own two collections tripped every time, so the
+           check failed on exactly the census its neighbour pins as correct. */
+        census.filter((path) => path.split("/").length > 3).length === 0, census);
       record("WB-CLEAN-the-load-asked-no-query",
         (loadCensus || []).every((entry) => !/\?/.test(entry.url.slice(entry.url.indexOf("/p6/")))),
         (loadCensus || []).map((entry) => entry.url).filter((url) => url.includes("/p6/") && url.includes("?")));

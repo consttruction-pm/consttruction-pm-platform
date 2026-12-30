@@ -1155,11 +1155,13 @@ deployable contract whose *last* mile is a flag and a provider, not a missing HT
     `:3131` and the restore of a stored window at `:206-211`. `eng.gtTitle` is the page title, 104 `eng.gt*` keys
     sit in each bundle (`i18n.js:589-692` and `:1064-1167`), and the track is styled by the fourteen `.gs-*` rules
     at `app.css:598-611` — which is what `engineering.css:247` says it shares nothing with.
-    What this unit deleted, and what deleting it exposed. `screens-eng.js` is 996 lines at the cut base and 559
-    here (+67 / −504): the authored grid, the dock, the resizer, the three view-mode buttons, the toolbar, the
-    legend and the link layer are gone, and a hash that names no tab now says plainly that it is the prototype
-    (`screens-eng.js:112-128`) instead of painting the workspace. That removal took away the last sender of five
-    `app.js` cases that other surfaces still answer, so each was restored on its evidence rather than assumed dead:
+    What this unit deleted, and what deleting it exposed. `screens-eng.js` is 995 lines at the cut base and 558 here
+    (+67 / −504), and `app.js` gives up sixteen `case` labels and ten binder/dialog functions with it (+74 / −404, no
+    name of the ten still referenced there): the authored grid, the dock, the resizer, the three view-mode buttons,
+    the toolbar, the legend and the link layer are gone, and a hash that names no tab now says plainly that it is the
+    prototype (`screens-eng.js:112-128`) instead of painting the workspace. That removal took away the last sender of
+    five `app.js` cases that other surfaces still answer, so each was restored on its evidence rather than assumed
+    dead:
     `density` (`:2676`), `set-theme` (`:2682`), `set-lang` (`:2687`) and `detail-tab` (`:2693`), sent from
     `screens-other.js:1085`, `:1089`, `:1095`, `:1101` and from the bound drawer at `screens-eng.js:481`, plus
     `open-project` (`:2701`), which the portfolio still emits through a ternary at `screens-other.js:104`. The pair
@@ -1179,7 +1181,8 @@ deployable contract whose *last* mile is a flag and a provider, not a missing HT
     `test_map_item_25_states_the_facts_its_own_leg_measured` (`:2529`) and
     `test_the_bound_gantt_screen_leaves_no_control_orphaned` (`:2559`): with the pins in and this item unwritten the
     suite answered **1 failed / 46 passed** (`routing-pre-item25.log`), which is the map-block pin reading this
-    document rather than a paraphrase of it, and at this head it answers **47 passed**. Each pin was then shown to
+    document rather than a paraphrase of it, and at this head it answers **47 passed** (`routing-4.log`). Each pin
+    was then shown to
     bite: `bite-25.py` plants one defect, runs only the case meant to notice it, and restores the file from the bytes
     read before the plant — a refusal code typed into the leg answers `COMPARISONS_NOT_A_REFLECTION is typed into the
     harness`, one wrapper key dropped answers `14 == 15`, this item's `449 distinct days` shortened answers the claim
@@ -1189,7 +1192,9 @@ deployable contract whose *last* mile is a flag and a provider, not a missing HT
     to `costs` (`gate-bridge-2.log`); and `git diff --check` is clean. The booted leg took four runs to settle —
     **179/187**, **176/178** and **189/192** (`boot-leg-2.log` … `boot-leg-4.log`), each death an environment fault
     that its own log line names (a preview listener left by the previous run answering on the port this run had
-    chosen) — and **192/192** once the sweep ran before the boot (`boot-leg-5.log`).
+    chosen) — and **192/192** once the sweep ran before the boot (`boot-leg-5.log`). Re-run after the commit, on a
+    tree whose only difference from it is this document, the leg answers **192/192** again and the artifact it writes
+    stamps `gitHead` `58d88db12` (`boot-leg-6.log`).
     Coordinates: this unit inserts above most of the cites the older items carry, so each was settled by content and
     not by offset. `repoint-final-25.py` moved **34** numbers — a cite moves only when the line the cut base carries
     under the old number is the line this tree carries under the new one — `patch-map-25.py` rewrote **15** sentences

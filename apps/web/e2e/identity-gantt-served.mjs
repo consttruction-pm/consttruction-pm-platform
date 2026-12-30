@@ -2290,9 +2290,9 @@ async function main() {
     api_failures: apiFailures,
     checks,
   };
-  stampWitnessReport(report, scenarios);
   report.total_checks = checks.length;
   report.passed_checks = checks.filter((row) => row.status === "pass").length;
+  stampWitnessReport(report, scenarios);
   const json = JSON.stringify(report, null, 2);
   writeFileSync(join(outDir, "identity-gantt-served.json"), `${json}\n`);
   log(`report: ${join(outDir, "identity-gantt-served.json")} (${report.passed_checks}/${report.total_checks} checks, verdict ${report.status})`);
