@@ -9,14 +9,15 @@ client half builds in ``apps/web/src/activity-dissolve.ts``.
 | --- | --- | --- |
 | POST | ``/p6/activities/<activity>/dissolve`` | delete the activity, rejoin every predecessor to every successor |
 
-What the surface answers, in Help terms: Dissolve "Deletes the selected activity and joins
-its predecessor and successor activities with a finish to start relationship"
+What the surface answers, in Help terms: Dissolve "Deletes the selected activity … and joins
+its predecessor … and successor activities with a finish to start … relationship"
 (``docs/reference/help/engineering-v26/pages.txt:2920-2926``, chord at ``:2077`` and
 ``4779-4783``). The rejoin rule with its worked example is ``pages.txt:11283-11306``, the
 enablement rule — "You cannot dissolve an activity unless it has a predecessor and
-successor" — is ``pages.txt:11287-11288``, and the lag rule at ``pages.txt:11328-11331``
-says the rejoined links carry zero lag unless the "Retain lag" preference
-(``pages.txt:29500-29503``) adds the predecessor's lag to the successor's. Those rules live
+successor" — is ``pages.txt:11287-11288``, and "By default, any lag applied to relationships
+with the dissolved activity is removed" (``pages.txt:11328-11331``) unless Help's own
+``pages.txt:29500-29503`` line "Regain lag: When you dissolve an activity" sums the halves.
+Those rules live
 in :class:`construction_pm.activity_dissolve_api.ActivityDissolveAPI`; this file translates
 one of them into a response and never re-implements one.
 
@@ -542,7 +543,8 @@ def _expected_revision(
 def _retain_lag(
     payload: Mapping[str, Any],
 ) -> tuple[bool, tuple[int, dict[str, str], bytes] | None]:
-    """Help's "Retain lag" preference, off by default (pages.txt:11328-11331, 29500-29503).
+    """Help's lag rule, printed "By default, any lag applied to relationships with the dissolved
+    activity is removed" (pages.txt:11328-11331, 29500-29503), so off is the default.
 
     A real boolean only: the lag a rejoin carries is project data, so a truthy string or a
     1 must not silently switch the rule on, the way the cascade confirmation is guarded in

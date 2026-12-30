@@ -93,7 +93,9 @@ class ActivityDissolveAPI:
         """
         Dissolve the activity: rewire predecessors to successors, then delete it.
 
-        ``retain_lag`` is Help's "Retain lag" preference (pages.txt:11328-11331, 29500-29503):
+        ``retain_lag`` is Help's lag rule, printed "By default, any lag applied to relationships
+        with the dissolved activity is removed" (pages.txt:11328-11331) and listed in the
+        preferences as "Regain lag: When you dissolve an activity" (pages.txt:29500-29503):
         off, the rejoined links carry zero lag; on, each link carries the predecessor's lag
         added to the successor's. Off is the documented default, so a caller that says
         nothing gets the plain rejoin.

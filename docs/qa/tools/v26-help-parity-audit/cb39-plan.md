@@ -107,7 +107,7 @@ The dialog is not one layer, and the split decides the queue:
    - no new switch case is needed: apps/web/src/main.ts:3097 routes any `dialog.`-prefixed command to
      `openDesktopDialog`, and the click path that reaches it is measured - apps/web/src/workspace-desktop-shell.ts:3067 hands the row
      to apps/web/src/main.ts:5348. apps/web/src/main.ts:3913 is the hand-written case only non-dialog rows need;
-   - apps/web/src/workspace-desktop-shell.ts:2947 returns silently unless the host already renders the node, so
+   - apps/web/src/workspace-desktop-shell.ts:3011 returns silently unless the host already renders the node, so
      `workspace-dialogs.ts` must add the body next to apps/web/src/workspace-dialogs.ts:3594;
    - the access-key map keeps apps/web/src/workspace-desktop-shell.ts:944 unchanged, and a command-help entry follows apps/web/src/workspace-command-help.ts:123.
    - the rail row belongs in apps/web/src/workspace-toolbar-registry.ts, which defines 125 `cmd("...")` commands and names this

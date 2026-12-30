@@ -13,8 +13,8 @@ own only ``/p6/activities/…``, so a served request never reached it and the co
 inert.
 
 Help basis (engineering-v26 pages.txt, committed text): Dissolve "Deletes the selected
-activity and joins its predecessor and successor activities with a finish to start
-relationship" (2920-2926); "You cannot dissolve an activity unless it has a predecessor and
+activity … and joins its predecessor … and successor activities with a finish to start
+… relationship" (2920-2926, printed wrapped across those column lines); "You cannot dissolve an activity unless it has a predecessor and
 successor" (11287-11288); the rejoin takes the predecessor's first half and the successor's
 second (11283-11306); the lag is dropped, or the two halves added when Retain lag is set
 (11328-11331, 29500-29503).

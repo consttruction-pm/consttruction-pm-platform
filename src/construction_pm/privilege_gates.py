@@ -378,7 +378,7 @@ GATE_RULES: tuple[_Rule, ...] = (
         "DELETE /api/projects/<id>/p6/activities/<activity>",
     ),
     # Edit > Dissolve (Help v26 K023) *deletes* the selected activity - "Deletes the selected
-    # activity and joins its predecessor and successor activities..." (engineering-v26
+    # activity … and joins its predecessor … and successor activities" (engineering-v26
     # pages.txt:2920-2926) - so the profile box that decides it is Delete Activities
     # (G57530-01 p.72), the same box the DELETE above stands on, rather than the Add/Edit box
     # that would otherwise answer this POST. It is listed before the generic activity write

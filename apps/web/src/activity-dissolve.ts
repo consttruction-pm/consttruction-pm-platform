@@ -1,9 +1,9 @@
 /**
  * ENG-KEY-K023 — the client half of Help v26's Edit > Dissolve contract.
  *
- * Help defines Dissolve as an **activity** command: "Deletes the selected activity
- * and joins its predecessor and successor activities with a finish to start
- * relationship" (docs/reference/help/engineering-v26/pages.txt:2920-2926), reachable
+ * Help defines Dissolve as an **activity** command: "Deletes the selected activity … and
+ * joins its predecessor … and successor activities with a finish to start … relationship"
+ * (docs/reference/help/engineering-v26/pages.txt:2920-2926, printed wrapped across them), reachable
  * through `Edit, Dissolve` with the chord `Alt-E, O` (pages.txt:2077, 4779-4783).
  * The rewriting rule and its worked example are pages.txt:11283-11306; the lag rule
  * is pages.txt:11328-11331 with the `Retain lag` preference at pages.txt:29500-29503.

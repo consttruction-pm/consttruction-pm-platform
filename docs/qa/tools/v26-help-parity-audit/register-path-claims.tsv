@@ -1,23 +1,23 @@
 ledger	row_id	row_line	col	cite	state	resolved_path	kind	candidates	detail
-context	ENG-CTX-193	194	20	apps/web/src/workspace-desktop-shell.ts:694	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	* The shell renders it into the dialog; the host owns persistence and the
+context	ENG-CTX-193	194	20	apps/web/src/workspace-desktop-shell.ts:694	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	externalApplications?: readonly ExternalApplicationMenuRow[];
 keyboard	ENG-KEY-K004	5	13	pages.txt:2043	cell-qualified	docs/reference/help/engineering-v26/pages.txt	help	6	Alt-F, U                                                       Page Setup
 keyboard	ENG-KEY-K004	5	13	pages.txt:2758-2765	cell-qualified	docs/reference/help/engineering-v26/pages.txt	help	6	Page Setup                           Opens the Page Setup            All        
 keyboard	ENG-KEY-K004	5	13	pages.txt:33748-33753	cell-qualified	docs/reference/help/engineering-v26/pages.txt	help	6	The Page Setup dialog box contains the following tabs:
 keyboard	ENG-KEY-K005	6	13	pages.txt:2044	cell-qualified	docs/reference/help/engineering-v26/pages.txt	help	6	Alt-F, S                                                       Print Setup
 keyboard	ENG-KEY-K005	6	13	pages.txt:2766-2770	cell-qualified	docs/reference/help/engineering-v26/pages.txt	help	6	Print Setup                          Opens the Print Setup           All        
-keyboard	ENG-KEY-K005	6	13	workspace-desktop-shell.ts:1392-1400	basename-unique	apps/web/src/workspace-desktop-shell.ts	web	1	// Edit commands need a server-issued write role first, then a row to act on.
+keyboard	ENG-KEY-K005	6	13	workspace-desktop-shell.ts:1392-1400	basename-unique	apps/web/src/workspace-desktop-shell.ts	web	1	// File > Recent Projects (Help v26 Alt+F, J) lists "the last four projects that
 keyboard	ENG-KEY-K005	6	13	workspace-dialogs.ts:4086	basename-unique	apps/web/src/workspace-dialogs.ts	web	1	? t(
-keyboard	ENG-KEY-K005	6	13	workspace-toolbar-registry.ts:407-409	basename-unique	apps/web/src/workspace-toolbar-registry.ts	web	1	// runs the same command the Admin menu row uses instead of claiming no surface.
+keyboard	ENG-KEY-K005	6	13	workspace-toolbar-registry.ts:407-409	basename-unique	apps/web/src/workspace-toolbar-registry.ts	web	1	// command; editing a profile stays a platform-policy change and is reported by 
 keyboard	ENG-KEY-K013	14	13	pages.txt:2062	cell-qualified	docs/reference/help/engineering-v26/pages.txt	help	6	Alt-F, L                                               Select Project Portfolio
 keyboard	ENG-KEY-K013	14	13	pages.txt:35522	cell-qualified	docs/reference/help/engineering-v26/pages.txt	help	6	Select a Portfolio dialog box
 keyboard	ENG-KEY-K013	14	13	pages.txt:4081	cell-qualified	docs/reference/help/engineering-v26/pages.txt	help	6	Opens the Select a Portfolio dialog      File > Select Project Portfolio
 keyboard	ENG-KEY-K013	14	13	pages.txt:6754	cell-qualified	docs/reference/help/engineering-v26/pages.txt	help	6	4.    Click Yes.
 keyboard	ENG-KEY-K013	14	13	pages.txt:6757-6759	cell-qualified	docs/reference/help/engineering-v26/pages.txt	help	6	Note
-keyboard	ENG-KEY-K023	24	13	apps/web/src/workspace-desktop-shell.ts:698	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	/** Page Setup tab showing (Help p.111 tab strip); defaults to the Page tab. */
-keyboard	ENG-KEY-K023	24	13	apps/web/src/workspace-toolbar-registry.ts:142	full-path	apps/web/src/workspace-toolbar-registry.ts	web	1	id: string;
-keyboard	ENG-KEY-K023	24	13	apps/web/src/workspace-toolbar-registry.ts:288	full-path	apps/web/src/workspace-toolbar-registry.ts	web	1	cmd("nav.exchange", { en: "Import / Export", fa: "ورود / خروجی" }, "exchange", [
-keyboard	ENG-KEY-K023	24	13	apps/web/src/workspace-view.ts:5448	full-path	apps/web/src/workspace-view.ts	web	1	escapeHtml(calendar.calendarId) + '</td><td>' + escapeHtml(calendar.name) +
-keyboard	ENG-KEY-K023	24	13	dissolve_routes.py:35-38	basename-unique	src/construction_pm/http/dissolve_routes.py	server	1	def owns(self, path: str) -> bool:
+keyboard	ENG-KEY-K023	24	13	apps/web/src/workspace-desktop-shell.ts:698	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	* its own result; `null` means no default was ever chosen.
+keyboard	ENG-KEY-K023	24	13	apps/web/src/workspace-toolbar-registry.ts:142	full-path	apps/web/src/workspace-toolbar-registry.ts	web	1	| { kind: "fullscreen" };
+keyboard	ENG-KEY-K023	24	13	apps/web/src/workspace-toolbar-registry.ts:288	full-path	apps/web/src/workspace-toolbar-registry.ts	web	1	cmd("nav.documents", { en: "Documents", fa: "اسناد" }, "documents", ["navigation
+keyboard	ENG-KEY-K023	24	13	apps/web/src/workspace-view.ts:5448	full-path	apps/web/src/workspace-view.ts	web	1	if (catalog.status !== "loaded") {
+keyboard	ENG-KEY-K023	24	13	dissolve_routes.py:35-38	basename-unique	src/construction_pm/http/dissolve_routes.py	server	1	
 keyboard	ENG-KEY-K023	24	13	pages.txt:11328-11331	cell-qualified	docs/reference/help/engineering-v26/pages.txt	help	6	By default, any lag applied to relationships with the dissolved activity is remo
 keyboard	ENG-KEY-K023	24	13	pages.txt:2077	cell-qualified	docs/reference/help/engineering-v26/pages.txt	help	6	Alt-E, O                                               Dissolve
 keyboard	ENG-KEY-K023	24	13	src/construction_pm/http/production_composition.py:1263	full-path	src/construction_pm/http/production_composition.py	server	1	system administrator" (Ch.11 lines 23560-23562) -- and it puts the run under a s
@@ -25,18 +25,18 @@ keyboard	ENG-KEY-K023	24	13	src/construction_pm/http/wsgi.py:163-171	full-path	s
 keyboard	ENG-KEY-K037	38	13	apps/web/e2e/edit-replace-v26.mjs:459-601	full-path	apps/web/e2e/edit-replace-v26.mjs	web	1	await scenario("01", "Edit > Replace reaches the menu and the Find toolbar", asy
 keyboard	ENG-KEY-K037	38	13	apps/web/src/global-change-api.ts:598	full-path	apps/web/src/global-change-api.ts	web	1	});
 keyboard	ENG-KEY-K037	38	13	apps/web/src/global-change-contract.ts:307-318	full-path	apps/web/src/global-change-contract.ts	web	1	
-keyboard	ENG-KEY-K037	38	13	apps/web/src/workspace-desktop-shell.ts:1514	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	shortcut: "Ctrl+Y",
-keyboard	ENG-KEY-K037	38	6	apps/web/src/workspace-desktop-shell.ts:2360-2361	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "toolbar.thresholds-window", label: { en: "Thresholds", fa: "آستانه‌ها" },
+keyboard	ENG-KEY-K037	38	13	apps/web/src/workspace-desktop-shell.ts:1514	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	shortcut: "Alt+F, U",
+keyboard	ENG-KEY-K037	38	6	apps/web/src/workspace-desktop-shell.ts:2360-2361	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	// window is switched off, and absent from the rail in the windows CUBI does not
 keyboard	ENG-KEY-K037	38	13	apps/web/src/workspace-global-changes.ts:335-336	full-path	apps/web/src/workspace-global-changes.ts	web	1	// A pair row is not a scalar, so the test below cannot see it. It is refused wi
 keyboard	ENG-KEY-K037	38	13	pages.txt:3030-3032	cell-qualified	docs/reference/help/engineering-v26/pages.txt	help	6	Replace                             Replaces text found in         All          
 keyboard	ENG-KEY-K037	38	13	src/construction_pm/global_change_api.py:254-257	full-path	src/construction_pm/global_change_api.py	server	1	if operator == "replace_text":
 keyboard	ENG-KEY-K037	38	13	src/construction_pm/global_change_api.py:532-534	full-path	src/construction_pm/global_change_api.py	server	1	if "value" not in item:
 keyboard	ENG-KEY-K038	39	13	pages.txt:2092	cell-qualified	docs/reference/help/engineering-v26/pages.txt	help	6	Alt-E, S                                               Spell Check
-keyboard	ENG-KEY-K046	47	13	apps/web/src/workspace-desktop-shell.ts:1124	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	// pages.txt:2104). The letter was held by the CUBI-only Collapse To… row below,
+keyboard	ENG-KEY-K046	47	13	apps/web/src/workspace-desktop-shell.ts:1124	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	"file.save-layout": "y", // CUBI: Help's S belongs to Print Setup
 keyboard	ENG-KEY-K046	47	6	apps/web/src/workspace-model.ts:770	full-path	apps/web/src/workspace-model.ts	web	1	export function spotlightWindow(
 keyboard	ENG-KEY-K046	47	13	apps/web/src/workspace-model.ts:770	full-path	apps/web/src/workspace-model.ts	web	1	export function spotlightWindow(
-keyboard	ENG-KEY-K046	47	6	apps/web/src/workspace-toolbar-registry.ts:593	full-path	apps/web/src/workspace-toolbar-registry.ts	web	1	// highlights the activities that fall between the last data date and the new da
-keyboard	ENG-KEY-K046	47	13	apps/web/src/workspace-toolbar-registry.ts:593	full-path	apps/web/src/workspace-toolbar-registry.ts	web	1	// highlights the activities that fall between the last data date and the new da
+keyboard	ENG-KEY-K046	47	6	apps/web/src/workspace-toolbar-registry.ts:593	full-path	apps/web/src/workspace-toolbar-registry.ts	web	1	// command, the Alt-T, O chord (pages.txt:2183) and the Tools menu row already s
+keyboard	ENG-KEY-K046	47	13	apps/web/src/workspace-toolbar-registry.ts:593	full-path	apps/web/src/workspace-toolbar-registry.ts	web	1	// command, the Alt-T, O chord (pages.txt:2183) and the Tools menu row already s
 keyboard	ENG-KEY-K046	47	6	apps/web/src/workspace-view.ts:2910-2935	full-path	apps/web/src/workspace-view.ts	web	1	const spotlightEdge = keyTarget?.closest?.<HTMLElement>("[data-spotlight-resize]
 keyboard	ENG-KEY-K046	47	13	apps/web/src/workspace-view.ts:2910-2935	full-path	apps/web/src/workspace-view.ts	web	1	const spotlightEdge = keyTarget?.closest?.<HTMLElement>("[data-spotlight-resize]
 keyboard	ENG-KEY-K046	47	13	pages.txt:15039-15059	cell-qualified	docs/reference/help/engineering-v26/pages.txt	help	6	Progress Spotlight
@@ -51,188 +51,188 @@ keyboard	ENG-KEY-K051	52	13	pages.txt:29784-29785	cell-qualified	docs/reference/
 keyboard	ENG-KEY-K051	52	13	pages.txt:29789	cell-qualified	docs/reference/help/engineering-v26/pages.txt	help	6	Width: The width of a data element included in the box.
 keyboard	ENG-KEY-K051	52	13	pages.txt:3252-3253	cell-qualified	docs/reference/help/engineering-v26/pages.txt	help	6	Chart Box Template                  Enables you to apply an     Projects, Resour
 keyboard	ENG-KEY-K051	52	13	pages.txt:7180	cell-qualified	docs/reference/help/engineering-v26/pages.txt	help	6	To change the displayed information, choose View, Chart Box Template, then an
-keyboard	ENG-KEY-K068	69	6	apps/web/src/workspace-desktop-shell.ts:1303	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
-keyboard	ENG-KEY-K068	69	12	apps/web/src/workspace-desktop-shell.ts:1303	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
-keyboard	ENG-KEY-K068	69	6	apps/web/src/workspace-desktop-shell.ts:2030	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
-keyboard	ENG-KEY-K068	69	12	apps/web/src/workspace-desktop-shell.ts:2030	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
-keyboard	ENG-KEY-K068	69	13	apps/web/src/workspace-desktop-shell.ts:2030	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
+keyboard	ENG-KEY-K068	69	6	apps/web/src/workspace-desktop-shell.ts:1355	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
+keyboard	ENG-KEY-K068	69	12	apps/web/src/workspace-desktop-shell.ts:1355	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
+keyboard	ENG-KEY-K068	69	6	apps/web/src/workspace-desktop-shell.ts:2091	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
+keyboard	ENG-KEY-K068	69	12	apps/web/src/workspace-desktop-shell.ts:2091	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
+keyboard	ENG-KEY-K068	69	13	apps/web/src/workspace-desktop-shell.ts:2091	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
 keyboard	ENG-KEY-K068	69	13	docs/workspace/architecture/p6-to-cubi-mapping-matrix.md:14	full-path	docs/workspace/architecture/p6-to-cubi-mapping-matrix.md	doc	1	| Enterprise | Organization | Enterprise dictionaries and structure |
 keyboard	ENG-KEY-K068	69	12	docs/workspace/architecture/p6-to-cubi-mapping-matrix.md:35	full-path	docs/workspace/architecture/p6-to-cubi-mapping-matrix.md	doc	1	| Projects | `projects` | Projects | Preview |
-keyboard	ENG-KEY-K069	70	6	apps/web/src/workspace-desktop-shell.ts:1303	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
-keyboard	ENG-KEY-K069	70	12	apps/web/src/workspace-desktop-shell.ts:1303	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
-keyboard	ENG-KEY-K069	70	6	apps/web/src/workspace-desktop-shell.ts:2030	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
-keyboard	ENG-KEY-K069	70	12	apps/web/src/workspace-desktop-shell.ts:2030	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
-keyboard	ENG-KEY-K069	70	13	apps/web/src/workspace-desktop-shell.ts:2030	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
+keyboard	ENG-KEY-K069	70	6	apps/web/src/workspace-desktop-shell.ts:1355	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
+keyboard	ENG-KEY-K069	70	12	apps/web/src/workspace-desktop-shell.ts:1355	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
+keyboard	ENG-KEY-K069	70	6	apps/web/src/workspace-desktop-shell.ts:2091	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
+keyboard	ENG-KEY-K069	70	12	apps/web/src/workspace-desktop-shell.ts:2091	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
+keyboard	ENG-KEY-K069	70	13	apps/web/src/workspace-desktop-shell.ts:2091	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
 keyboard	ENG-KEY-K069	70	13	docs/workspace/architecture/p6-to-cubi-mapping-matrix.md:14	full-path	docs/workspace/architecture/p6-to-cubi-mapping-matrix.md	doc	1	| Enterprise | Organization | Enterprise dictionaries and structure |
 keyboard	ENG-KEY-K069	70	12	docs/workspace/architecture/p6-to-cubi-mapping-matrix.md:23	full-path	docs/workspace/architecture/p6-to-cubi-mapping-matrix.md	doc	1	| Enterprise Project Structure | Business Domains |
-keyboard	ENG-KEY-K070	71	6	apps/web/src/workspace-desktop-shell.ts:1303	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
-keyboard	ENG-KEY-K070	71	12	apps/web/src/workspace-desktop-shell.ts:1303	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
-keyboard	ENG-KEY-K070	71	6	apps/web/src/workspace-desktop-shell.ts:1841	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "view.tracking-layouts", label: { en: "Tracking Layouts…", fa: "چیدمان‌های
-keyboard	ENG-KEY-K070	71	13	apps/web/src/workspace-desktop-shell.ts:1841	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "view.tracking-layouts", label: { en: "Tracking Layouts…", fa: "چیدمان‌های
-keyboard	ENG-KEY-K070	71	6	apps/web/src/workspace-desktop-shell.ts:2030	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
-keyboard	ENG-KEY-K070	71	12	apps/web/src/workspace-desktop-shell.ts:2030	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
-keyboard	ENG-KEY-K070	71	13	apps/web/src/workspace-desktop-shell.ts:2030	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
+keyboard	ENG-KEY-K070	71	6	apps/web/src/workspace-desktop-shell.ts:1355	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
+keyboard	ENG-KEY-K070	71	12	apps/web/src/workspace-desktop-shell.ts:1355	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
+keyboard	ENG-KEY-K070	71	6	apps/web/src/workspace-desktop-shell.ts:1902	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "view.tracking-layouts", label: { en: "Tracking Layouts…", fa: "چیدمان‌های
+keyboard	ENG-KEY-K070	71	13	apps/web/src/workspace-desktop-shell.ts:1902	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "view.tracking-layouts", label: { en: "Tracking Layouts…", fa: "چیدمان‌های
+keyboard	ENG-KEY-K070	71	6	apps/web/src/workspace-desktop-shell.ts:2091	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
+keyboard	ENG-KEY-K070	71	12	apps/web/src/workspace-desktop-shell.ts:2091	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
+keyboard	ENG-KEY-K070	71	13	apps/web/src/workspace-desktop-shell.ts:2091	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
 keyboard	ENG-KEY-K070	71	13	docs/workspace/architecture/p6-to-cubi-mapping-matrix.md:14	full-path	docs/workspace/architecture/p6-to-cubi-mapping-matrix.md	doc	1	| Enterprise | Organization | Enterprise dictionaries and structure |
 keyboard	ENG-KEY-K070	71	12	docs/workspace/architecture/p6-to-cubi-mapping-matrix.md:42	full-path	docs/workspace/architecture/p6-to-cubi-mapping-matrix.md	doc	1	| Tracking | `tracking` | Tracking | Missing |
-keyboard	ENG-KEY-K071	72	6	apps/web/src/workspace-desktop-shell.ts:1303	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
-keyboard	ENG-KEY-K071	72	12	apps/web/src/workspace-desktop-shell.ts:1303	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
-keyboard	ENG-KEY-K071	72	6	apps/web/src/workspace-desktop-shell.ts:1421	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "file.select-portfolio",
-keyboard	ENG-KEY-K071	72	13	apps/web/src/workspace-desktop-shell.ts:1421	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "file.select-portfolio",
-keyboard	ENG-KEY-K071	72	6	apps/web/src/workspace-desktop-shell.ts:2030	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
-keyboard	ENG-KEY-K071	72	12	apps/web/src/workspace-desktop-shell.ts:2030	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
-keyboard	ENG-KEY-K071	72	13	apps/web/src/workspace-desktop-shell.ts:2030	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
+keyboard	ENG-KEY-K071	72	6	apps/web/src/workspace-desktop-shell.ts:1355	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
+keyboard	ENG-KEY-K071	72	12	apps/web/src/workspace-desktop-shell.ts:1355	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
+keyboard	ENG-KEY-K071	72	6	apps/web/src/workspace-desktop-shell.ts:1477	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "file.select-portfolio",
+keyboard	ENG-KEY-K071	72	13	apps/web/src/workspace-desktop-shell.ts:1477	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "file.select-portfolio",
+keyboard	ENG-KEY-K071	72	6	apps/web/src/workspace-desktop-shell.ts:2091	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
+keyboard	ENG-KEY-K071	72	12	apps/web/src/workspace-desktop-shell.ts:2091	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
+keyboard	ENG-KEY-K071	72	13	apps/web/src/workspace-desktop-shell.ts:2091	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
 keyboard	ENG-KEY-K071	72	13	docs/workspace/architecture/p6-to-cubi-mapping-matrix.md:14	full-path	docs/workspace/architecture/p6-to-cubi-mapping-matrix.md	doc	1	| Enterprise | Organization | Enterprise dictionaries and structure |
 keyboard	ENG-KEY-K071	72	12	docs/workspace/architecture/p6-to-cubi-mapping-matrix.md:55	full-path	docs/workspace/architecture/p6-to-cubi-mapping-matrix.md	doc	1	| Portfolio | Portfolio | Not implemented |
-keyboard	ENG-KEY-K072	73	6	apps/web/src/workspace-desktop-shell.ts:1303	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
-keyboard	ENG-KEY-K072	73	12	apps/web/src/workspace-desktop-shell.ts:1303	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
-keyboard	ENG-KEY-K072	73	6	apps/web/src/workspace-desktop-shell.ts:2030	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
-keyboard	ENG-KEY-K072	73	12	apps/web/src/workspace-desktop-shell.ts:2030	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
-keyboard	ENG-KEY-K072	73	13	apps/web/src/workspace-desktop-shell.ts:2030	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
-keyboard	ENG-KEY-K072	73	6	apps/web/src/workspace-desktop-shell.ts:2037	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "org.resources", label: WINDOW_TITLES.resources, window: "resources" },
-keyboard	ENG-KEY-K072	73	13	apps/web/src/workspace-desktop-shell.ts:2037	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "org.resources", label: WINDOW_TITLES.resources, window: "resources" },
+keyboard	ENG-KEY-K072	73	6	apps/web/src/workspace-desktop-shell.ts:1355	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
+keyboard	ENG-KEY-K072	73	12	apps/web/src/workspace-desktop-shell.ts:1355	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
+keyboard	ENG-KEY-K072	73	6	apps/web/src/workspace-desktop-shell.ts:2091	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
+keyboard	ENG-KEY-K072	73	12	apps/web/src/workspace-desktop-shell.ts:2091	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
+keyboard	ENG-KEY-K072	73	13	apps/web/src/workspace-desktop-shell.ts:2091	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
+keyboard	ENG-KEY-K072	73	6	apps/web/src/workspace-desktop-shell.ts:2098	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "org.resources", label: WINDOW_TITLES.resources, window: "resources" },
+keyboard	ENG-KEY-K072	73	13	apps/web/src/workspace-desktop-shell.ts:2098	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "org.resources", label: WINDOW_TITLES.resources, window: "resources" },
 keyboard	ENG-KEY-K072	73	13	docs/workspace/architecture/p6-to-cubi-mapping-matrix.md:14	full-path	docs/workspace/architecture/p6-to-cubi-mapping-matrix.md	doc	1	| Enterprise | Organization | Enterprise dictionaries and structure |
 keyboard	ENG-KEY-K072	73	12	docs/workspace/architecture/p6-to-cubi-mapping-matrix.md:39	full-path	docs/workspace/architecture/p6-to-cubi-mapping-matrix.md	doc	1	| Resources | `resources` | Resources | Missing |
-keyboard	ENG-KEY-K073	74	6	apps/web/src/workspace-desktop-shell.ts:1303	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
-keyboard	ENG-KEY-K073	74	12	apps/web/src/workspace-desktop-shell.ts:1303	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
-keyboard	ENG-KEY-K073	74	6	apps/web/src/workspace-desktop-shell.ts:2030	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
-keyboard	ENG-KEY-K073	74	12	apps/web/src/workspace-desktop-shell.ts:2030	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
-keyboard	ENG-KEY-K073	74	13	apps/web/src/workspace-desktop-shell.ts:2030	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
-keyboard	ENG-KEY-K073	74	6	apps/web/src/workspace-desktop-shell.ts:2038	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "org.roles", label: WINDOW_TITLES.roles, window: "roles" },
-keyboard	ENG-KEY-K073	74	13	apps/web/src/workspace-desktop-shell.ts:2038	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "org.roles", label: WINDOW_TITLES.roles, window: "roles" },
+keyboard	ENG-KEY-K073	74	6	apps/web/src/workspace-desktop-shell.ts:1355	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
+keyboard	ENG-KEY-K073	74	12	apps/web/src/workspace-desktop-shell.ts:1355	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
+keyboard	ENG-KEY-K073	74	6	apps/web/src/workspace-desktop-shell.ts:2091	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
+keyboard	ENG-KEY-K073	74	12	apps/web/src/workspace-desktop-shell.ts:2091	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
+keyboard	ENG-KEY-K073	74	13	apps/web/src/workspace-desktop-shell.ts:2091	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
+keyboard	ENG-KEY-K073	74	6	apps/web/src/workspace-desktop-shell.ts:2099	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "org.roles", label: WINDOW_TITLES.roles, window: "roles" },
+keyboard	ENG-KEY-K073	74	13	apps/web/src/workspace-desktop-shell.ts:2099	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "org.roles", label: WINDOW_TITLES.roles, window: "roles" },
 keyboard	ENG-KEY-K073	74	13	docs/workspace/architecture/p6-to-cubi-mapping-matrix.md:14	full-path	docs/workspace/architecture/p6-to-cubi-mapping-matrix.md	doc	1	| Enterprise | Organization | Enterprise dictionaries and structure |
 keyboard	ENG-KEY-K073	74	12	docs/workspace/architecture/p6-to-cubi-mapping-matrix.md:60	full-path	docs/workspace/architecture/p6-to-cubi-mapping-matrix.md	doc	1	| Resource / Role | Resource / Role | Resource and capacity APIs; role dictionar
-keyboard	ENG-KEY-K074	75	6	apps/web/src/workspace-desktop-shell.ts:1303	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
-keyboard	ENG-KEY-K074	75	12	apps/web/src/workspace-desktop-shell.ts:1303	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
-keyboard	ENG-KEY-K074	75	6	apps/web/src/workspace-desktop-shell.ts:2030	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
-keyboard	ENG-KEY-K074	75	12	apps/web/src/workspace-desktop-shell.ts:2030	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
-keyboard	ENG-KEY-K074	75	13	apps/web/src/workspace-desktop-shell.ts:2030	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
-keyboard	ENG-KEY-K074	75	6	apps/web/src/workspace-desktop-shell.ts:2042	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "org.obs", label: { en: "OBS…", fa: "OBS…" }, disabledReason: unavailable(
-keyboard	ENG-KEY-K074	75	13	apps/web/src/workspace-desktop-shell.ts:2042	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "org.obs", label: { en: "OBS…", fa: "OBS…" }, disabledReason: unavailable(
+keyboard	ENG-KEY-K074	75	6	apps/web/src/workspace-desktop-shell.ts:1355	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
+keyboard	ENG-KEY-K074	75	12	apps/web/src/workspace-desktop-shell.ts:1355	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
+keyboard	ENG-KEY-K074	75	6	apps/web/src/workspace-desktop-shell.ts:2091	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
+keyboard	ENG-KEY-K074	75	12	apps/web/src/workspace-desktop-shell.ts:2091	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
+keyboard	ENG-KEY-K074	75	13	apps/web/src/workspace-desktop-shell.ts:2091	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
+keyboard	ENG-KEY-K074	75	6	apps/web/src/workspace-desktop-shell.ts:2103	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "org.obs", label: { en: "OBS…", fa: "OBS…" }, disabledReason: unavailable(
+keyboard	ENG-KEY-K074	75	13	apps/web/src/workspace-desktop-shell.ts:2103	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "org.obs", label: { en: "OBS…", fa: "OBS…" }, disabledReason: unavailable(
 keyboard	ENG-KEY-K074	75	13	docs/workspace/architecture/p6-to-cubi-mapping-matrix.md:14	full-path	docs/workspace/architecture/p6-to-cubi-mapping-matrix.md	doc	1	| Enterprise | Organization | Enterprise dictionaries and structure |
 keyboard	ENG-KEY-K074	75	12	docs/workspace/architecture/p6-to-cubi-mapping-matrix.md:24	full-path	docs/workspace/architecture/p6-to-cubi-mapping-matrix.md	doc	1	| OBS | Responsibility Structure |
-keyboard	ENG-KEY-K075	76	6	apps/web/src/workspace-desktop-shell.ts:1303	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
-keyboard	ENG-KEY-K075	76	12	apps/web/src/workspace-desktop-shell.ts:1303	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
-keyboard	ENG-KEY-K075	76	6	apps/web/src/workspace-desktop-shell.ts:2030	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
-keyboard	ENG-KEY-K075	76	12	apps/web/src/workspace-desktop-shell.ts:2030	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
-keyboard	ENG-KEY-K075	76	13	apps/web/src/workspace-desktop-shell.ts:2030	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
+keyboard	ENG-KEY-K075	76	6	apps/web/src/workspace-desktop-shell.ts:1355	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
+keyboard	ENG-KEY-K075	76	12	apps/web/src/workspace-desktop-shell.ts:1355	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
+keyboard	ENG-KEY-K075	76	6	apps/web/src/workspace-desktop-shell.ts:2091	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
+keyboard	ENG-KEY-K075	76	12	apps/web/src/workspace-desktop-shell.ts:2091	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
+keyboard	ENG-KEY-K075	76	13	apps/web/src/workspace-desktop-shell.ts:2091	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
 keyboard	ENG-KEY-K075	76	13	docs/workspace/architecture/p6-to-cubi-mapping-matrix.md:14	full-path	docs/workspace/architecture/p6-to-cubi-mapping-matrix.md	doc	1	| Enterprise | Organization | Enterprise dictionaries and structure |
 keyboard	ENG-KEY-K075	76	12	docs/workspace/architecture/p6-to-cubi-mapping-matrix.md:64	full-path	docs/workspace/architecture/p6-to-cubi-mapping-matrix.md	doc	1	| Activity code | Activity code | Code persistence exists (`P6_CODE_SCOPE_PERSIS
-keyboard	ENG-KEY-K076	77	6	apps/web/src/workspace-desktop-shell.ts:1303	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
-keyboard	ENG-KEY-K076	77	12	apps/web/src/workspace-desktop-shell.ts:1303	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
-keyboard	ENG-KEY-K076	77	6	apps/web/src/workspace-desktop-shell.ts:2030	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
-keyboard	ENG-KEY-K076	77	12	apps/web/src/workspace-desktop-shell.ts:2030	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
-keyboard	ENG-KEY-K076	77	13	apps/web/src/workspace-desktop-shell.ts:2030	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
+keyboard	ENG-KEY-K076	77	6	apps/web/src/workspace-desktop-shell.ts:1355	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
+keyboard	ENG-KEY-K076	77	12	apps/web/src/workspace-desktop-shell.ts:1355	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
+keyboard	ENG-KEY-K076	77	6	apps/web/src/workspace-desktop-shell.ts:2091	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
+keyboard	ENG-KEY-K076	77	12	apps/web/src/workspace-desktop-shell.ts:2091	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
+keyboard	ENG-KEY-K076	77	13	apps/web/src/workspace-desktop-shell.ts:2091	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
 keyboard	ENG-KEY-K076	77	13	docs/workspace/architecture/p6-to-cubi-mapping-matrix.md:14	full-path	docs/workspace/architecture/p6-to-cubi-mapping-matrix.md	doc	1	| Enterprise | Organization | Enterprise dictionaries and structure |
 keyboard	ENG-KEY-K076	77	12	docs/workspace/architecture/p6-to-cubi-mapping-matrix.md:64	full-path	docs/workspace/architecture/p6-to-cubi-mapping-matrix.md	doc	1	| Activity code | Activity code | Code persistence exists (`P6_CODE_SCOPE_PERSIS
-keyboard	ENG-KEY-K077	78	6	apps/web/src/workspace-desktop-shell.ts:1303	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
-keyboard	ENG-KEY-K077	78	12	apps/web/src/workspace-desktop-shell.ts:1303	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
-keyboard	ENG-KEY-K077	78	6	apps/web/src/workspace-desktop-shell.ts:2030	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
-keyboard	ENG-KEY-K077	78	12	apps/web/src/workspace-desktop-shell.ts:2030	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
-keyboard	ENG-KEY-K077	78	13	apps/web/src/workspace-desktop-shell.ts:2030	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
+keyboard	ENG-KEY-K077	78	6	apps/web/src/workspace-desktop-shell.ts:1355	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
+keyboard	ENG-KEY-K077	78	12	apps/web/src/workspace-desktop-shell.ts:1355	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
+keyboard	ENG-KEY-K077	78	6	apps/web/src/workspace-desktop-shell.ts:2091	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
+keyboard	ENG-KEY-K077	78	12	apps/web/src/workspace-desktop-shell.ts:2091	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
+keyboard	ENG-KEY-K077	78	13	apps/web/src/workspace-desktop-shell.ts:2091	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
 keyboard	ENG-KEY-K077	78	13	docs/workspace/architecture/p6-to-cubi-mapping-matrix.md:14	full-path	docs/workspace/architecture/p6-to-cubi-mapping-matrix.md	doc	1	| Enterprise | Organization | Enterprise dictionaries and structure |
 keyboard	ENG-KEY-K077	78	12	docs/workspace/architecture/p6-to-cubi-mapping-matrix.md:64	full-path	docs/workspace/architecture/p6-to-cubi-mapping-matrix.md	doc	1	| Activity code | Activity code | Code persistence exists (`P6_CODE_SCOPE_PERSIS
-keyboard	ENG-KEY-K078	79	6	apps/web/src/workspace-desktop-shell.ts:1303	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
-keyboard	ENG-KEY-K078	79	12	apps/web/src/workspace-desktop-shell.ts:1303	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
-keyboard	ENG-KEY-K078	79	6	apps/web/src/workspace-desktop-shell.ts:2030	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
-keyboard	ENG-KEY-K078	79	12	apps/web/src/workspace-desktop-shell.ts:2030	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
-keyboard	ENG-KEY-K078	79	13	apps/web/src/workspace-desktop-shell.ts:2030	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
-keyboard	ENG-KEY-K078	79	6	apps/web/src/workspace-desktop-shell.ts:2039	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "org.calendars", label: WINDOW_TITLES.calendars, window: "calendars" },
-keyboard	ENG-KEY-K078	79	13	apps/web/src/workspace-desktop-shell.ts:2039	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "org.calendars", label: WINDOW_TITLES.calendars, window: "calendars" },
+keyboard	ENG-KEY-K078	79	6	apps/web/src/workspace-desktop-shell.ts:1355	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
+keyboard	ENG-KEY-K078	79	12	apps/web/src/workspace-desktop-shell.ts:1355	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
+keyboard	ENG-KEY-K078	79	6	apps/web/src/workspace-desktop-shell.ts:2091	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
+keyboard	ENG-KEY-K078	79	12	apps/web/src/workspace-desktop-shell.ts:2091	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
+keyboard	ENG-KEY-K078	79	13	apps/web/src/workspace-desktop-shell.ts:2091	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
+keyboard	ENG-KEY-K078	79	6	apps/web/src/workspace-desktop-shell.ts:2100	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "org.calendars", label: WINDOW_TITLES.calendars, window: "calendars" },
+keyboard	ENG-KEY-K078	79	13	apps/web/src/workspace-desktop-shell.ts:2100	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "org.calendars", label: WINDOW_TITLES.calendars, window: "calendars" },
 keyboard	ENG-KEY-K078	79	13	docs/workspace/architecture/p6-to-cubi-mapping-matrix.md:14	full-path	docs/workspace/architecture/p6-to-cubi-mapping-matrix.md	doc	1	| Enterprise | Organization | Enterprise dictionaries and structure |
 keyboard	ENG-KEY-K078	79	12	docs/workspace/architecture/p6-to-cubi-mapping-matrix.md:40	full-path	docs/workspace/architecture/p6-to-cubi-mapping-matrix.md	doc	1	| Calendars | `calendars` | Calendars | Partial |
-keyboard	ENG-KEY-K079	80	6	apps/web/src/workspace-desktop-shell.ts:1303	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
-keyboard	ENG-KEY-K079	80	12	apps/web/src/workspace-desktop-shell.ts:1303	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
-keyboard	ENG-KEY-K079	80	6	apps/web/src/workspace-desktop-shell.ts:2030	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
-keyboard	ENG-KEY-K079	80	12	apps/web/src/workspace-desktop-shell.ts:2030	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
-keyboard	ENG-KEY-K079	80	13	apps/web/src/workspace-desktop-shell.ts:2030	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
+keyboard	ENG-KEY-K079	80	6	apps/web/src/workspace-desktop-shell.ts:1355	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
+keyboard	ENG-KEY-K079	80	12	apps/web/src/workspace-desktop-shell.ts:1355	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
+keyboard	ENG-KEY-K079	80	6	apps/web/src/workspace-desktop-shell.ts:2091	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
+keyboard	ENG-KEY-K079	80	12	apps/web/src/workspace-desktop-shell.ts:2091	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
+keyboard	ENG-KEY-K079	80	13	apps/web/src/workspace-desktop-shell.ts:2091	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
 keyboard	ENG-KEY-K079	80	13	docs/workspace/architecture/p6-to-cubi-mapping-matrix.md:14	full-path	docs/workspace/architecture/p6-to-cubi-mapping-matrix.md	doc	1	| Enterprise | Organization | Enterprise dictionaries and structure |
-keyboard	ENG-KEY-K080	81	6	apps/web/src/workspace-desktop-shell.ts:1303	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
-keyboard	ENG-KEY-K080	81	12	apps/web/src/workspace-desktop-shell.ts:1303	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
-keyboard	ENG-KEY-K080	81	6	apps/web/src/workspace-desktop-shell.ts:2030	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
-keyboard	ENG-KEY-K080	81	12	apps/web/src/workspace-desktop-shell.ts:2030	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
-keyboard	ENG-KEY-K080	81	13	apps/web/src/workspace-desktop-shell.ts:2030	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
+keyboard	ENG-KEY-K080	81	6	apps/web/src/workspace-desktop-shell.ts:1355	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
+keyboard	ENG-KEY-K080	81	12	apps/web/src/workspace-desktop-shell.ts:1355	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
+keyboard	ENG-KEY-K080	81	6	apps/web/src/workspace-desktop-shell.ts:2091	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
+keyboard	ENG-KEY-K080	81	12	apps/web/src/workspace-desktop-shell.ts:2091	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
+keyboard	ENG-KEY-K080	81	13	apps/web/src/workspace-desktop-shell.ts:2091	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
 keyboard	ENG-KEY-K080	81	13	docs/workspace/architecture/p6-to-cubi-mapping-matrix.md:14	full-path	docs/workspace/architecture/p6-to-cubi-mapping-matrix.md	doc	1	| Enterprise | Organization | Enterprise dictionaries and structure |
 keyboard	ENG-KEY-K080	81	12	docs/workspace/architecture/p6-to-cubi-mapping-matrix.md:67	full-path	docs/workspace/architecture/p6-to-cubi-mapping-matrix.md	doc	1	| Step | Step | `P6_ACTIVITY_STEP_PERSISTENCE_V1.md` |
-keyboard	ENG-KEY-K081	82	6	apps/web/src/workspace-desktop-shell.ts:1303	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
-keyboard	ENG-KEY-K081	82	12	apps/web/src/workspace-desktop-shell.ts:1303	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
-keyboard	ENG-KEY-K081	82	6	apps/web/src/workspace-desktop-shell.ts:2030	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
-keyboard	ENG-KEY-K081	82	12	apps/web/src/workspace-desktop-shell.ts:2030	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
-keyboard	ENG-KEY-K081	82	13	apps/web/src/workspace-desktop-shell.ts:2030	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
+keyboard	ENG-KEY-K081	82	6	apps/web/src/workspace-desktop-shell.ts:1355	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
+keyboard	ENG-KEY-K081	82	12	apps/web/src/workspace-desktop-shell.ts:1355	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
+keyboard	ENG-KEY-K081	82	6	apps/web/src/workspace-desktop-shell.ts:2091	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
+keyboard	ENG-KEY-K081	82	12	apps/web/src/workspace-desktop-shell.ts:2091	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
+keyboard	ENG-KEY-K081	82	13	apps/web/src/workspace-desktop-shell.ts:2091	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
 keyboard	ENG-KEY-K081	82	13	docs/workspace/architecture/p6-to-cubi-mapping-matrix.md:14	full-path	docs/workspace/architecture/p6-to-cubi-mapping-matrix.md	doc	1	| Enterprise | Organization | Enterprise dictionaries and structure |
-keyboard	ENG-KEY-K082	83	6	apps/web/src/workspace-desktop-shell.ts:1303	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
-keyboard	ENG-KEY-K082	83	12	apps/web/src/workspace-desktop-shell.ts:1303	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
-keyboard	ENG-KEY-K082	83	6	apps/web/src/workspace-desktop-shell.ts:2030	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
-keyboard	ENG-KEY-K082	83	12	apps/web/src/workspace-desktop-shell.ts:2030	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
-keyboard	ENG-KEY-K082	83	13	apps/web/src/workspace-desktop-shell.ts:2030	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
+keyboard	ENG-KEY-K082	83	6	apps/web/src/workspace-desktop-shell.ts:1355	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
+keyboard	ENG-KEY-K082	83	12	apps/web/src/workspace-desktop-shell.ts:1355	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
+keyboard	ENG-KEY-K082	83	6	apps/web/src/workspace-desktop-shell.ts:2091	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
+keyboard	ENG-KEY-K082	83	12	apps/web/src/workspace-desktop-shell.ts:2091	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
+keyboard	ENG-KEY-K082	83	13	apps/web/src/workspace-desktop-shell.ts:2091	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
 keyboard	ENG-KEY-K082	83	13	docs/workspace/architecture/p6-to-cubi-mapping-matrix.md:14	full-path	docs/workspace/architecture/p6-to-cubi-mapping-matrix.md	doc	1	| Enterprise | Organization | Enterprise dictionaries and structure |
-keyboard	ENG-KEY-K083	84	6	apps/web/src/workspace-desktop-shell.ts:1303	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
-keyboard	ENG-KEY-K083	84	12	apps/web/src/workspace-desktop-shell.ts:1303	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
-keyboard	ENG-KEY-K083	84	6	apps/web/src/workspace-desktop-shell.ts:2030	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
-keyboard	ENG-KEY-K083	84	12	apps/web/src/workspace-desktop-shell.ts:2030	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
-keyboard	ENG-KEY-K083	84	13	apps/web/src/workspace-desktop-shell.ts:2030	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
+keyboard	ENG-KEY-K083	84	6	apps/web/src/workspace-desktop-shell.ts:1355	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
+keyboard	ENG-KEY-K083	84	12	apps/web/src/workspace-desktop-shell.ts:1355	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
+keyboard	ENG-KEY-K083	84	6	apps/web/src/workspace-desktop-shell.ts:2091	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
+keyboard	ENG-KEY-K083	84	12	apps/web/src/workspace-desktop-shell.ts:2091	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
+keyboard	ENG-KEY-K083	84	13	apps/web/src/workspace-desktop-shell.ts:2091	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
 keyboard	ENG-KEY-K083	84	13	docs/workspace/architecture/p6-to-cubi-mapping-matrix.md:14	full-path	docs/workspace/architecture/p6-to-cubi-mapping-matrix.md	doc	1	| Enterprise | Organization | Enterprise dictionaries and structure |
-keyboard	ENG-KEY-K084	85	6	apps/web/src/workspace-desktop-shell.ts:1303	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
-keyboard	ENG-KEY-K084	85	12	apps/web/src/workspace-desktop-shell.ts:1303	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
-keyboard	ENG-KEY-K084	85	6	apps/web/src/workspace-desktop-shell.ts:2030	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
-keyboard	ENG-KEY-K084	85	12	apps/web/src/workspace-desktop-shell.ts:2030	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
-keyboard	ENG-KEY-K084	85	13	apps/web/src/workspace-desktop-shell.ts:2030	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
+keyboard	ENG-KEY-K084	85	6	apps/web/src/workspace-desktop-shell.ts:1355	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
+keyboard	ENG-KEY-K084	85	12	apps/web/src/workspace-desktop-shell.ts:1355	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
+keyboard	ENG-KEY-K084	85	6	apps/web/src/workspace-desktop-shell.ts:2091	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
+keyboard	ENG-KEY-K084	85	12	apps/web/src/workspace-desktop-shell.ts:2091	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
+keyboard	ENG-KEY-K084	85	13	apps/web/src/workspace-desktop-shell.ts:2091	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
 keyboard	ENG-KEY-K084	85	13	docs/workspace/architecture/p6-to-cubi-mapping-matrix.md:14	full-path	docs/workspace/architecture/p6-to-cubi-mapping-matrix.md	doc	1	| Enterprise | Organization | Enterprise dictionaries and structure |
 keyboard	ENG-KEY-K104	105	13	apps/web/src/workspace-dialogs.ts:2544	full-path	apps/web/src/workspace-dialogs.ts	web	1	export function syncReportWizardStep(dialog: HTMLElement | null, step: ReportWiz
-keyboard	ENG-KEY-K104	105	13	apps/web/src/workspace-toolbar-registry.ts:270-271	full-path	apps/web/src/workspace-toolbar-registry.ts	web	1	cmd("nav.wbs", { en: "WBS", fa: "ساختار شکست" }, "wbs", ["navigation"], win("wbs
+keyboard	ENG-KEY-K104	105	13	apps/web/src/workspace-toolbar-registry.ts:270-271	full-path	apps/web/src/workspace-toolbar-registry.ts	web	1	
 keyboard	ENG-KEY-K104	105	13	pages.txt:22790-22803	cell-qualified	docs/reference/help/engineering-v26/pages.txt	help	6	Publishing activity and tracking layouts
 keyboard	ENG-KEY-K104	105	13	pages.txt:22913-22919	cell-qualified	docs/reference/help/engineering-v26/pages.txt	help	6	Publish Activity layouts
 keyboard	ENG-KEY-K104	105	13	pages.txt:35611-35617	cell-qualified	docs/reference/help/engineering-v26/pages.txt	help	6	Select Activity Layouts to Publish dialog box
 keyboard	ENG-KEY-K105	106	13	pages.txt:22922-22928	cell-qualified	docs/reference/help/engineering-v26/pages.txt	help	6	Publish tracking layouts
 keyboard	ENG-KEY-K105	106	13	pages.txt:36279-36286	cell-qualified	docs/reference/help/engineering-v26/pages.txt	help	6	Select Tracking Layouts to Publish dialog box
-keyboard	ENG-KEY-K113	114	13	apps/web/src/workspace-desktop-shell.test.ts:1959-1969	full-path	apps/web/src/workspace-desktop-shell.test.ts	web	1	const online = item("help", "help.online");
-keyboard	ENG-KEY-K115	116	6	apps/web/src/workspace-desktop-shell.ts:2594	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "shortcut.new", label: { en: "New project", fa: "پروژهٔ جدید" }, keys: "Ct
-keyboard	ENG-KEY-K116	117	6	apps/web/src/workspace-desktop-shell.ts:2595	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "shortcut.open", label: { en: "Open project", fa: "بازکردن پروژه" }, keys:
-keyboard	ENG-KEY-K117	118	6	apps/web/src/workspace-desktop-shell.ts:2598	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "shortcut.close-window", label: { en: "Close All", fa: "بستن همه" }, keys:
-keyboard	ENG-KEY-K118	119	6	apps/web/src/workspace-desktop-shell.ts:2599	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "shortcut.print", label: { en: "Print", fa: "چاپ" }, keys: "Ctrl+P", chord
-keyboard	ENG-KEY-K119	120	6	apps/web/src/workspace-desktop-shell.ts:2637	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "shortcut.commit", label: { en: "Commit changes", fa: "ثبت تغییرات" }, key
-keyboard	ENG-KEY-K119	120	10	apps/web/src/workspace-desktop-shell.ts:2637	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "shortcut.commit", label: { en: "Commit changes", fa: "ثبت تغییرات" }, key
-keyboard	ENG-KEY-K119	120	13	apps/web/src/workspace-desktop-shell.ts:2637	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "shortcut.commit", label: { en: "Commit changes", fa: "ثبت تغییرات" }, key
-keyboard	ENG-KEY-K119	120	14	apps/web/src/workspace-desktop-shell.ts:2637	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "shortcut.commit", label: { en: "Commit changes", fa: "ثبت تغییرات" }, key
-keyboard	ENG-KEY-K120	121	6	apps/web/src/workspace-desktop-shell.ts:2611	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "shortcut.refresh", label: { en: "Refresh project data", fa: "به‌روزرسانی 
-keyboard	ENG-KEY-K121	122	6	apps/web/src/workspace-desktop-shell.ts:2601	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "shortcut.undo", label: { en: "Undo layout change", fa: "بازگردانی تغییر چ
-keyboard	ENG-KEY-K122	123	6	apps/web/src/workspace-desktop-shell.ts:2603	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "shortcut.cut", label: { en: "Cut", fa: "برش" }, keys: "Ctrl+X", chord: { 
-keyboard	ENG-KEY-K123	124	6	apps/web/src/workspace-desktop-shell.ts:2604	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "shortcut.copy", label: { en: "Copy", fa: "کپی" }, keys: "Ctrl+C", chord: 
-keyboard	ENG-KEY-K124	125	6	apps/web/src/workspace-desktop-shell.ts:2605	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "shortcut.paste", label: { en: "Paste", fa: "چسباندن" }, keys: "Ctrl+V", c
-keyboard	ENG-KEY-K125	126	6	apps/web/src/workspace-desktop-shell.ts:2607	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "shortcut.insert", label: { en: "Insert activity", fa: "درج فعالیت" }, key
-keyboard	ENG-KEY-K126	127	6	apps/web/src/workspace-desktop-shell.ts:2606	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "shortcut.delete", label: { en: "Delete activity", fa: "حذف فعالیت" }, key
-keyboard	ENG-KEY-K127	128	6	apps/web/src/workspace-desktop-shell.ts:2608	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "shortcut.find", label: { en: "Find in the active window", fa: "یافتن در پ
-keyboard	ENG-KEY-K128	129	6	apps/web/src/workspace-desktop-shell.ts:2610	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "shortcut.find-next", label: { en: "Find next", fa: "یافتن مورد بعدی" }, k
-keyboard	ENG-KEY-K129	130	6	apps/web/src/workspace-desktop-shell.ts:2615	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "shortcut.refresh-ctrl-r", label: { en: "Refresh project data (Ctrl+R)", f
-keyboard	ENG-KEY-K129	130	10	apps/web/src/workspace-desktop-shell.ts:2615	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "shortcut.refresh-ctrl-r", label: { en: "Refresh project data (Ctrl+R)", f
-keyboard	ENG-KEY-K129	130	13	apps/web/src/workspace-desktop-shell.ts:2615	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "shortcut.refresh-ctrl-r", label: { en: "Refresh project data (Ctrl+R)", f
-keyboard	ENG-KEY-K129	130	14	apps/web/src/workspace-desktop-shell.ts:2615	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "shortcut.refresh-ctrl-r", label: { en: "Refresh project data (Ctrl+R)", f
-keyboard	ENG-KEY-K130	131	6	apps/web/src/workspace-desktop-shell.ts:2594-2650	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "shortcut.new", label: { en: "New project", fa: "پروژهٔ جدید" }, keys: "Ct
+keyboard	ENG-KEY-K113	114	13	apps/web/src/workspace-desktop-shell.test.ts:1959-1969	full-path	apps/web/src/workspace-desktop-shell.test.ts	web	1	// URL disable the option for all users. The row runs its own command so the pre
+keyboard	ENG-KEY-K115	116	6	apps/web/src/workspace-desktop-shell.ts:2658	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "shortcut.new", label: { en: "New project", fa: "پروژهٔ جدید" }, keys: "Ct
+keyboard	ENG-KEY-K116	117	6	apps/web/src/workspace-desktop-shell.ts:2659	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "shortcut.open", label: { en: "Open project", fa: "بازکردن پروژه" }, keys:
+keyboard	ENG-KEY-K117	118	6	apps/web/src/workspace-desktop-shell.ts:2662	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "shortcut.close-window", label: { en: "Close All", fa: "بستن همه" }, keys:
+keyboard	ENG-KEY-K118	119	6	apps/web/src/workspace-desktop-shell.ts:2663	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "shortcut.print", label: { en: "Print", fa: "چاپ" }, keys: "Ctrl+P", chord
+keyboard	ENG-KEY-K119	120	6	apps/web/src/workspace-desktop-shell.ts:2701	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "shortcut.commit", label: { en: "Commit changes", fa: "ثبت تغییرات" }, key
+keyboard	ENG-KEY-K119	120	10	apps/web/src/workspace-desktop-shell.ts:2701	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "shortcut.commit", label: { en: "Commit changes", fa: "ثبت تغییرات" }, key
+keyboard	ENG-KEY-K119	120	13	apps/web/src/workspace-desktop-shell.ts:2701	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "shortcut.commit", label: { en: "Commit changes", fa: "ثبت تغییرات" }, key
+keyboard	ENG-KEY-K119	120	14	apps/web/src/workspace-desktop-shell.ts:2701	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "shortcut.commit", label: { en: "Commit changes", fa: "ثبت تغییرات" }, key
+keyboard	ENG-KEY-K120	121	6	apps/web/src/workspace-desktop-shell.ts:2675	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "shortcut.refresh", label: { en: "Refresh project data", fa: "به‌روزرسانی 
+keyboard	ENG-KEY-K121	122	6	apps/web/src/workspace-desktop-shell.ts:2665	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "shortcut.undo", label: { en: "Undo layout change", fa: "بازگردانی تغییر چ
+keyboard	ENG-KEY-K122	123	6	apps/web/src/workspace-desktop-shell.ts:2667	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "shortcut.cut", label: { en: "Cut", fa: "برش" }, keys: "Ctrl+X", chord: { 
+keyboard	ENG-KEY-K123	124	6	apps/web/src/workspace-desktop-shell.ts:2668	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "shortcut.copy", label: { en: "Copy", fa: "کپی" }, keys: "Ctrl+C", chord: 
+keyboard	ENG-KEY-K124	125	6	apps/web/src/workspace-desktop-shell.ts:2669	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "shortcut.paste", label: { en: "Paste", fa: "چسباندن" }, keys: "Ctrl+V", c
+keyboard	ENG-KEY-K125	126	6	apps/web/src/workspace-desktop-shell.ts:2671	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "shortcut.insert", label: { en: "Insert activity", fa: "درج فعالیت" }, key
+keyboard	ENG-KEY-K126	127	6	apps/web/src/workspace-desktop-shell.ts:2670	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "shortcut.delete", label: { en: "Delete activity", fa: "حذف فعالیت" }, key
+keyboard	ENG-KEY-K127	128	6	apps/web/src/workspace-desktop-shell.ts:2672	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "shortcut.find", label: { en: "Find in the active window", fa: "یافتن در پ
+keyboard	ENG-KEY-K128	129	6	apps/web/src/workspace-desktop-shell.ts:2674	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "shortcut.find-next", label: { en: "Find next", fa: "یافتن مورد بعدی" }, k
+keyboard	ENG-KEY-K129	130	6	apps/web/src/workspace-desktop-shell.ts:2679	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "shortcut.refresh-ctrl-r", label: { en: "Refresh project data (Ctrl+R)", f
+keyboard	ENG-KEY-K129	130	10	apps/web/src/workspace-desktop-shell.ts:2679	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "shortcut.refresh-ctrl-r", label: { en: "Refresh project data (Ctrl+R)", f
+keyboard	ENG-KEY-K129	130	13	apps/web/src/workspace-desktop-shell.ts:2679	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "shortcut.refresh-ctrl-r", label: { en: "Refresh project data (Ctrl+R)", f
+keyboard	ENG-KEY-K129	130	14	apps/web/src/workspace-desktop-shell.ts:2679	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "shortcut.refresh-ctrl-r", label: { en: "Refresh project data (Ctrl+R)", f
+keyboard	ENG-KEY-K130	131	6	apps/web/src/workspace-desktop-shell.ts:2658-2714	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "shortcut.new", label: { en: "New project", fa: "پروژهٔ جدید" }, keys: "Ct
 keyboard	ENG-KEY-K130	131	13	pages.txt:2092	cell-qualified	docs/reference/help/engineering-v26/pages.txt	help	6	Alt-E, S                                               Spell Check
-keyboard	ENG-KEY-K131	132	6	apps/web/src/workspace-desktop-shell.ts:2594-2650	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "shortcut.new", label: { en: "New project", fa: "پروژهٔ جدید" }, keys: "Ct
-keyboard	ENG-KEY-K132	133	6	apps/web/src/workspace-desktop-shell.ts:2616	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "shortcut.schedule", label: { en: "Schedule activities", fa: "زمان‌بندی فع
-keyboard	ENG-KEY-K133	134	13	apps/web/src/workspace-desktop-shell.ts:2007	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "project.schedule-options", label: { en: "Schedule options", fa: "تنظیمات 
-keyboard	ENG-KEY-K133	134	13	apps/web/src/workspace-desktop-shell.ts:2069	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "tools.level-resources", label: { en: "Level Resources…", fa: "ترازبندی من
-keyboard	ENG-KEY-K133	134	13	apps/web/src/workspace-desktop-shell.ts:2369	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "toolbar.schedule-options", label: { en: "Options", fa: "تنظیمات" }, title
-keyboard	ENG-KEY-K133	134	6	apps/web/src/workspace-desktop-shell.ts:2630	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "shortcut.leveling", label: { en: "Level Resources", fa: "ترازبندی منابع" 
+keyboard	ENG-KEY-K131	132	6	apps/web/src/workspace-desktop-shell.ts:2658-2714	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "shortcut.new", label: { en: "New project", fa: "پروژهٔ جدید" }, keys: "Ct
+keyboard	ENG-KEY-K132	133	6	apps/web/src/workspace-desktop-shell.ts:2680	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "shortcut.schedule", label: { en: "Schedule activities", fa: "زمان‌بندی فع
+keyboard	ENG-KEY-K133	134	13	apps/web/src/workspace-desktop-shell.ts:2007	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	},
+keyboard	ENG-KEY-K133	134	13	apps/web/src/workspace-desktop-shell.ts:2069	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "project.formula", label: { en: "Formula editor", fa: "ویرایشگر فرمول" }, 
+keyboard	ENG-KEY-K133	134	13	apps/web/src/workspace-desktop-shell.ts:2369	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "toolbar.close-window", label: { en: "Close All", fa: "بستن همه" }, title:
+keyboard	ENG-KEY-K133	134	6	apps/web/src/workspace-desktop-shell.ts:2694	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "shortcut.leveling", label: { en: "Level Resources", fa: "ترازبندی منابع" 
 keyboard	ENG-KEY-K133	134	13	docs/reference/help/engineering-v26/pages.txt:2261-2263	full-path	docs/reference/help/engineering-v26/pages.txt	help	1	<F9>                                                        Schedule
-keyboard	ENG-KEY-K134	135	6	apps/web/src/workspace-desktop-shell.ts:2636	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "shortcut.auto-reorg", label: { en: "Disable Auto-Reorganization", fa: "غی
+keyboard	ENG-KEY-K134	135	6	apps/web/src/workspace-desktop-shell.ts:2700	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "shortcut.auto-reorg", label: { en: "Disable Auto-Reorganization", fa: "غی
 keyboard	ENG-KEY-K134	135	13	pages.txt:2263	cell-qualified	docs/reference/help/engineering-v26/pages.txt	help	6	<Shift> + <F12>                                             Disable Auto-Reorgan
-keyboard	ENG-KEY-K135	136	6	apps/web/src/workspace-desktop-shell.ts:2643	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "shortcut.documentation", label: { en: "Local Help (documentation)", fa: "
-keyboard	ENG-KEY-K136	137	13	apps/web/src/workspace-desktop-shell.test.ts:1959-1969	full-path	apps/web/src/workspace-desktop-shell.test.ts	web	1	const online = item("help", "help.online");
-keyboard	ENG-KEY-K136	137	13	apps/web/src/workspace-desktop-shell.ts:2256-2263	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	// obeys the Admin Preferences pair ADM-004b wired (Help ch.12 printed p.8 of
-keyboard	ENG-KEY-K136	137	6	apps/web/src/workspace-desktop-shell.ts:2646	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "shortcut.online-help", label: { en: "Online Help", fa: "راهنمای آنلاین" }
+keyboard	ENG-KEY-K135	136	6	apps/web/src/workspace-desktop-shell.ts:2707	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "shortcut.documentation", label: { en: "Local Help (documentation)", fa: "
+keyboard	ENG-KEY-K136	137	13	apps/web/src/workspace-desktop-shell.test.ts:1959-1969	full-path	apps/web/src/workspace-desktop-shell.test.ts	web	1	// URL disable the option for all users. The row runs its own command so the pre
+keyboard	ENG-KEY-K136	137	13	apps/web/src/workspace-desktop-shell.ts:2256-2263	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	},
+keyboard	ENG-KEY-K136	137	6	apps/web/src/workspace-desktop-shell.ts:2710	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "shortcut.online-help", label: { en: "Online Help", fa: "راهنمای آنلاین" }
 register	admin-privilege-v26	139	10	administration_api.py:96	basename-unique	src/construction_pm/administration_api.py	server	1	DICTIONARY_WRITE_PRIVILEGE = "global.add_edit_delete_categories"
-register	admin-privilege-v26	139	10	main.ts:1218	basename-unique	apps/web/src/main.ts	web	1	scope: layout.scope === "user" ? "user" : "project",
-register	admin-privilege-v26	139	10	main.ts:3084	basename-unique	apps/web/src/main.ts	web	1	// reflection. Otherwise, the system responds by displaying the Copy Baselines d
-register	admin-privilege-v26	139	10	main.ts:8224	basename-unique	apps/web/src/main.ts	web	1	groupBy: state.activityGroupBy,
+register	admin-privilege-v26	139	10	main.ts:1218	basename-unique	apps/web/src/main.ts	web	1	function rememberStoredLayoutSelection(context: ProjectContext, layout: LayoutDe
+register	admin-privilege-v26	139	10	main.ts:3084	basename-unique	apps/web/src/main.ts	web	1	if (current) renderAppPreservingDrafts(container, current, persistence);
+register	admin-privilege-v26	139	10	main.ts:8224	basename-unique	apps/web/src/main.ts	web	1	activateWindow("settings");
 register	admin-privilege-v26	139	10	src/construction_pm/preview/server.py:547-598	full-path	src/construction_pm/preview/server.py	server	1	def _login(
 register	admin-privilege-v26	139	10	workspace-activity-details.ts:984	basename-unique	apps/web/src/workspace-activity-details.ts	web	1	if (!known) return code;
 register	admin-privilege-v26	139	10	workspace-administration.ts:3615	basename-unique	apps/web/src/workspace-administration.ts	web	1	effective: stringList(value.effective_privileges),
 register	admin-privilege-v26	139	10	workspace-administration.ts:747	basename-unique	apps/web/src/workspace-administration.ts	web	1	canAdmin: boolean;
-register	admin-privilege-v26	139	10	workspace-desktop-shell.ts:1478-1482	basename-unique	apps/web/src/workspace-desktop-shell.ts	web	1	{
+register	admin-privilege-v26	139	10	workspace-desktop-shell.ts:1478-1482	basename-unique	apps/web/src/workspace-desktop-shell.ts	web	1	label: { en: "Select Project Portfolio…", fa: "انتخاب پورتفوی پروژه…" },
 register	administration-v26	26	10	apps/web/e2e/administration-v26.mjs:348-349	full-path	apps/web/e2e/administration-v26.mjs	web	1	await page.setInput('[data-admin-preferences-form] input[name="admin-unit"]', va
-register	administration-v26	26	9	apps/web/src/main.ts:8399-8433	full-path	apps/web/src/main.ts	web	1	initialTab: pendingAdminTab ?? undefined,
-register	administration-v26	26	9	apps/web/src/main.ts:916-943	full-path	apps/web/src/main.ts	web	1	let pendingDesktopAction: (() => void) | null = null;
+register	administration-v26	26	9	apps/web/src/main.ts:8399-8433	full-path	apps/web/src/main.ts	web	1	onResetDefault: () => {
+register	administration-v26	26	9	apps/web/src/main.ts:916-943	full-path	apps/web/src/main.ts	web	1	const anchor = document.createElement("a");
 register	administration-v26	26	9	apps/web/src/workspace-administration.ts:5122-5153	full-path	apps/web/src/workspace-administration.ts	web	1	async function reloadAll(): Promise<void> {
 register	administration-v26	26	9	apps/web/src/workspace-administration.ts:7501-7503	full-path	apps/web/src/workspace-administration.ts	web	1	if (state.status === "loading") {
 register	administration-v26	26	9	authorization.py:34-35	cell-qualified	src/construction_pm/application/authorization.py	server	2	PROJECT_MEMBERS_MANAGE = "project.members.manage"
@@ -258,20 +258,20 @@ register	monitor-thresholds-v26	56	9	threshold_application.py:230	basename-uniqu
 register	monitor-thresholds-v26	56	10	threshold_application.py:246-247	basename-unique	src/construction_pm/threshold_application.py	server	1	if threshold.status != "active":
 register	monitor-thresholds-v26	56	10	workspace-monitor-thresholds.ts:126	basename-unique	apps/web/src/workspace-monitor-thresholds.ts	web	1	* set entirely and counts them in `refusedInactive` - DOCUMENTED DIVERGENCE from
 register	progress-history-v26	57	10	apps/web/e2e/progress-history-v26.mjs:359	full-path	apps/web/e2e/progress-history-v26.mjs	web	1	assert(selected.historyText.includes("No progress updates are recorded"), "empty
-toolbar	Action Toolbar	11	5	apps/web/src/main.ts:3326	full-path	apps/web/src/main.ts	web	1	const found = parts
-toolbar	Action Toolbar	3	5	apps/web/src/main.ts:3352	full-path	apps/web/src/main.ts	web	1	aiTransport,
-toolbar	Action Toolbar	6	5	apps/web/src/workspace-desktop-shell.ts:1164	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	"project.settings": "j", // CUBI: Help's P belongs to Set Default Project
-toolbar	Action Toolbar	7	5	apps/web/src/workspace-desktop-shell.ts:1175	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	"tools.reports.groups": "g", // Help: Alt-T, P, G
-toolbar	Action Toolbar	9	5	apps/web/src/workspace-toolbar-registry.ts:326	full-path	apps/web/src/workspace-toolbar-registry.ts	web	1	cmd("expenses.create", { en: "New Expense", fa: "هزینهٔ جدید" }, "expense", ["re
+toolbar	Action Toolbar	11	5	apps/web/src/main.ts:3326	full-path	apps/web/src/main.ts	web	1	let fa = `عملیات فعالیت ناموفق بود (${error.code}).`;
+toolbar	Action Toolbar	3	5	apps/web/src/main.ts:3352	full-path	apps/web/src/main.ts	web	1	}
+toolbar	Action Toolbar	6	5	apps/web/src/workspace-desktop-shell.ts:1164	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	// View > Chart Box Template. No CUBI View row claims x — the View block uses o,
+toolbar	Action Toolbar	7	5	apps/web/src/workspace-desktop-shell.ts:1175	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	// CB-69 — Help's own hot-key row: "Alt-V, P  Progress Spotlight" (engineering
+toolbar	Action Toolbar	9	5	apps/web/src/workspace-toolbar-registry.ts:326	full-path	apps/web/src/workspace-toolbar-registry.ts	web	1	cmd("project.additional-activities", { en: "Additional Activities View", fa: "نم
 toolbar	Action Toolbar	7	5	docs/reference/help/engineering-v26/pages.txt:27169	full-path	docs/reference/help/engineering-v26/pages.txt	help	1	remotely. Once a project is checked out, it can no longer be modified until it h
 toolbar	Action Toolbar	6	5	docs/reference/help/engineering-v26/pages.txt:27271	full-path	docs/reference/help/engineering-v26/pages.txt	help	1	tab, does not export project information or import updated project information.
 toolbar	Action Toolbar	13	5	docs/reference/help/engineering-v26/pages.txt:30247-30249	full-path	docs/reference/help/engineering-v26/pages.txt	help	1	Currencies dialog box (P6 Professional Only)
 toolbar	Action Toolbar	13	5	src/construction_pm/administration_api.py:573-695	full-path	src/construction_pm/administration_api.py	server	1	)
 toolbar	Action Toolbar	13	5	src/construction_pm/administration_application.py:919	full-path	src/construction_pm/administration_application.py	server	1	if not tab.get("ordering"):
-toolbar	Action Toolbar	13	5	workspace-toolbar-registry.ts:148	basename-unique	apps/web/src/workspace-toolbar-registry.ts	web	1	/** Windows where the command is meaningful; elsewhere it is disabled with a rea
-toolbar	Action Toolbar	7	5	workspace-toolbar-registry.ts:250	basename-unique	apps/web/src/workspace-toolbar-registry.ts	web	1	families,
-toolbar	Action Toolbar	6	5	workspace-toolbar-registry.ts:251	basename-unique	apps/web/src/workspace-toolbar-registry.ts	web	1	target,
-toolbar	Assign Toolbar	18	5	apps/web/src/main.ts:3290	full-path	apps/web/src/main.ts	web	1	journal: activityOperationJournal,
+toolbar	Action Toolbar	13	5	workspace-toolbar-registry.ts:148	basename-unique	apps/web/src/workspace-toolbar-registry.ts	web	1	| "style"
+toolbar	Action Toolbar	7	5	workspace-toolbar-registry.ts:250	basename-unique	apps/web/src/workspace-toolbar-registry.ts	web	1	icon: WorkspaceIconName,
+toolbar	Action Toolbar	6	5	workspace-toolbar-registry.ts:251	basename-unique	apps/web/src/workspace-toolbar-registry.ts	web	1	families: readonly string[],
+toolbar	Assign Toolbar	18	5	apps/web/src/main.ts:3290	full-path	apps/web/src/main.ts	web	1	operation: "copy" | "move" | "delete",
 toolbar	Dictionaries Toolbar	29	5	docs/reference/help/user-guide-v26/pages.txt:3641-3668	full-path	docs/reference/help/user-guide-v26/pages.txt	help	1	
 toolbar	Dictionaries Toolbar	29	5	p6_code_repository.py:33	basename-unique	src/construction_pm/p6_code_repository.py	server	1	"""The scope a tenant-wide code definition is filed at, and the only way to name
 toolbar	Dictionaries Toolbar	28	5	p6_code_repository.py:76-81	basename-unique	src/construction_pm/p6_code_repository.py	server	1	if self.description is not None and (not isinstance(self.description, str) or no
@@ -282,28 +282,30 @@ toolbar	Dictionaries Toolbar	29	5	project_lifecycle_routes.py:10361	basename-uni
 toolbar	Dictionaries Toolbar	28	5	src/construction_pm/http/project_lifecycle_routes.py:10361	full-path	src/construction_pm/http/project_lifecycle_routes.py	server	1	value=__import__("decimal", fromlist=["Decimal"]).Decimal(str(payload.get("value
 toolbar	Dictionaries Toolbar	30	5	src/construction_pm/http/project_lifecycle_routes.py:6873	full-path	src/construction_pm/http/project_lifecycle_routes.py	server	1	)
 toolbar	Dictionaries Toolbar	28	5	src/construction_pm/p6_code_repository.py:33	full-path	src/construction_pm/p6_code_repository.py	server	1	"""The scope a tenant-wide code definition is filed at, and the only way to name
-toolbar	Display Toolbar	51	5	apps/web/src/main.ts:3251	full-path	apps/web/src/main.ts	web	1	*/
+toolbar	Display Toolbar	51	5	apps/web/src/main.ts:3251	full-path	apps/web/src/main.ts	web	1	onConfirm: () => { void performProjectDelete(projectId); },
 toolbar	Display Toolbar	41	5	apps/web/src/workspace-toolbar-view.ts:652	full-path	apps/web/src/workspace-toolbar-view.ts	web	1	applyConfig(state.container, setFamilyVisible(session.config, familyId, !family?
 toolbar	Display Toolbar	43	5	pages.txt:1723	cell-qualified	docs/reference/help/engineering-v26/pages.txt	help	6	When you tile horizontally, the workspace is split into top and bottom tab group
-toolbar	Edit Toolbar	58	5	apps/web/src/workspace-command-help.ts:52	full-path	apps/web/src/workspace-command-help.ts	web	1	"edit.dissolve": "ENG-WS-RELATIONSHIPS",
-toolbar	Edit Toolbar	58	5	apps/web/src/workspace-desktop-shell.ts:1343	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	// row hands its id to the same onProjectTabOpen handler the project tab strip
-toolbar	Edit Toolbar	62	5	apps/web/src/workspace-desktop-shell.ts:368	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	| "dialog.font-row"
-toolbar	Edit Toolbar	58	5	apps/web/src/workspace-toolbar-registry.ts:142	full-path	apps/web/src/workspace-toolbar-registry.ts	web	1	id: string;
+toolbar	Edit Toolbar	58	5	apps/web/src/main.ts:4338	full-path	apps/web/src/main.ts	web	1	case "edit.dissolve": {
+toolbar	Edit Toolbar	58	5	apps/web/src/workspace-desktop-shell.ts:1061	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	function dissolveRuleReason(
+toolbar	Edit Toolbar	58	5	apps/web/src/workspace-desktop-shell.ts:1711	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "edit.dissolve", label: { en: "Dissolve", fa: "انحلال" }, command: "edit.d
+toolbar	Edit Toolbar	62	5	apps/web/src/workspace-desktop-shell.ts:368	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	| "admin.audit"
+toolbar	Edit Toolbar	58	5	apps/web/src/workspace-toolbar-registry.ts:363	full-path	apps/web/src/workspace-toolbar-registry.ts	web	1	cmd("edit.dissolve", { en: "Dissolve", fa: "انحلال" }, "dissolve", ["edit"], run
 toolbar	Edit Toolbar	55	5	apps/web/src/workspace-view.ts:2435	full-path	apps/web/src/workspace-view.ts	web	1	const selected = state.wbsNodes.find((node) => node.id === state.selectedWbsId);
-toolbar	Edit Toolbar	58	5	apps/web/src/workspace-view.ts:5448	full-path	apps/web/src/workspace-view.ts	web	1	escapeHtml(calendar.calendarId) + '</td><td>' + escapeHtml(calendar.name) +
+toolbar	Edit Toolbar	58	5	apps/web/src/workspace-view.ts:3862	full-path	apps/web/src/workspace-view.ts	web	1	case "edit.dissolve":
+toolbar	Edit Toolbar	58	5	apps/web/src/workspace-view.ts:7237	full-path	apps/web/src/workspace-view.ts	web	1	function dissolveContextRule(
 toolbar	Edit Toolbar	58	5	docs/reference/help/engineering-v26/pages.txt:11287-11288	full-path	docs/reference/help/engineering-v26/pages.txt	help	1	logic, as explained here. You cannot dissolve an activity unless it has a predec
-toolbar	Edit Toolbar	58	5	docs/reference/help/engineering-v26/pages.txt:11328-11331	full-path	docs/reference/help/engineering-v26/pages.txt	help	1	By default, any lag applied to relationships with the dissolved activity is remo
-toolbar	Edit Toolbar	58	5	docs/reference/help/engineering-v26/pages.txt:4779-4783	full-path	docs/reference/help/engineering-v26/pages.txt	help	1	Deletes the            No       Activities     None              Edit > Dissolve
-toolbar	Edit Toolbar	58	5	src/construction_pm/http/dissolve_routes.py:35-38	full-path	src/construction_pm/http/dissolve_routes.py	server	1	def owns(self, path: str) -> bool:
-toolbar	Edit Toolbar	58	5	src/construction_pm/http/production_composition.py:1315-1318	full-path	src/construction_pm/http/production_composition.py	server	1	return ""
-toolbar	Edit Toolbar	58	5	src/construction_pm/http/wsgi.py:156-172	full-path	src/construction_pm/http/wsgi.py	server	1	if len(body) > limit:
-toolbar	Enterprise Toolbar	74	5	apps/web/src/workspace-desktop-shell.ts:752	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	onWindowReorder?: (open: readonly WorkspaceMenuKey[]) => void;
-toolbar	Find Toolbar	75	5	apps/web/src/main.ts:2996	full-path	apps/web/src/main.ts	web	1	context: scenarioContext,
-toolbar	Find Toolbar	76	5	apps/web/src/main.ts:3259	full-path	apps/web/src/main.ts	web	1	for (const item of response.data.activities ?? []) {
-toolbar	Find Toolbar	77	5	apps/web/src/main.ts:3275	full-path	apps/web/src/main.ts	web	1	deleted?: string[];
-toolbar	Find Toolbar	76	5	apps/web/src/main.ts:999	full-path	apps/web/src/main.ts	web	1	const hasActivityClipboard = (projectId: string): boolean => Boolean(
-toolbar	Find Toolbar	75	5	apps/web/src/workspace-desktop-shell.ts:1303	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
-toolbar	Find Toolbar	77	5	apps/web/src/workspace-desktop-shell.ts:1312	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	// `Merge all Tab Groups` removes groupings that must exist first (:1762-1763).
+toolbar	Edit Toolbar	58	5	docs/reference/help/engineering-v26/pages.txt:29500-29503	full-path	docs/reference/help/engineering-v26/pages.txt	help	1	Regain lag: When you dissolve an activity, choose to retain the lag from the rel
+toolbar	Edit Toolbar	58	5	src/construction_pm/activity_dissolve_api.py:195	full-path	src/construction_pm/activity_dissolve_api.py	server	1	def _combine_lag(
+toolbar	Edit Toolbar	58	5	src/construction_pm/http/dissolve_routes.py:161	full-path	src/construction_pm/http/dissolve_routes.py	server	1	def owns(self, path: str) -> bool:
+toolbar	Edit Toolbar	58	5	src/construction_pm/http/production_composition.py:2505	full-path	src/construction_pm/http/production_composition.py	server	1	# Zero-intersection mount: dissolve and fill down routes (Help v26 K023/K033).
+toolbar	Edit Toolbar	58	5	src/construction_pm/privilege_gates.py:391	full-path	src/construction_pm/privilege_gates.py	server	1	suffix="/dissolve",
+toolbar	Enterprise Toolbar	74	5	apps/web/src/workspace-desktop-shell.ts:752	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	* fly-out chose, the "Summarize to WBS Level" draft and the last roll the
+toolbar	Find Toolbar	75	5	apps/web/src/main.ts:2996	full-path	apps/web/src/main.ts	web	1	? { tenant_id: summary.tenant_id, project_id: summary.project_id, revision: summ
+toolbar	Find Toolbar	76	5	apps/web/src/main.ts:3259	full-path	apps/web/src/main.ts	web	1	*/
+toolbar	Find Toolbar	77	5	apps/web/src/main.ts:3275	full-path	apps/web/src/main.ts	web	1	if (missing.length) throw new Error(`P6_ACTIVITY_NOT_FOUND:${missing.join(",")}`
+toolbar	Find Toolbar	76	5	apps/web/src/main.ts:999	full-path	apps/web/src/main.ts	web	1	type ActivityClipboard = { mode: "copy" | "cut"; projectId: string; activityIds:
+toolbar	Find Toolbar	75	5	apps/web/src/workspace-desktop-shell.ts:1303	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	function letterlessRow(id: string): boolean {
+toolbar	Find Toolbar	77	5	apps/web/src/workspace-desktop-shell.ts:1312	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	|| id === "view.toolbars-customize"
 toolbar	Find Toolbar	75	5	apps/web/src/workspace-find.ts:208	full-path	apps/web/src/workspace-find.ts	web	1	export function findDialogMarkup(input: {
 toolbar	Find Toolbar	76	5	apps/web/src/workspace-find.ts:253-291	full-path	apps/web/src/workspace-find.ts	web	1	export function clearWorkspaceFindSession(): void {
 toolbar	Find Toolbar	77	5	apps/web/src/workspace-replace.ts:279	full-path	apps/web/src/workspace-replace.ts	web	1	* operators (an older engine) leaves the window with no field to offer rather th
@@ -319,34 +321,34 @@ toolbar	Find Toolbar	75	5	docs/reference/help/engineering-v26/pages.txt:5061-506
 toolbar	Find Toolbar	76	5	docs/reference/help/engineering-v26/pages.txt:5061-5069	full-path	docs/reference/help/engineering-v26/pages.txt	help	1	Tip In windows that can
 toolbar	Find Toolbar	76	5	docs/reference/help/engineering-v26/pages.txt:5070-5073	full-path	docs/reference/help/engineering-v26/pages.txt	help	1	Finds the next occurrence      F3                          Edit > Find Next
 toolbar	Find Toolbar	77	5	docs/reference/help/engineering-v26/pages.txt:5074-5076	full-path	docs/reference/help/engineering-v26/pages.txt	help	1	Replaces text found in         Ctrl+R                      Edit > Replace
-toolbar	Layout Toolbar	82	5	apps/web/src/workspace-desktop-shell.ts:3045	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	portfolio: state.portfolio ?? null,
+toolbar	Layout Toolbar	82	5	apps/web/src/workspace-desktop-shell.ts:3045	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	// A finger is down inside the dialog this render would rebuild. Writing now wou
 toolbar	Layout Toolbar	78	5	apps/web/src/workspace-layout-selector.ts:509	full-path	apps/web/src/workspace-layout-selector.ts	web	1	translateWorkspaceUiText(options.locale, "New layout", "چیدمان تازه"),
-toolbar	Print Toolbar	90	5	apps/web/src/main.ts:3241	full-path	apps/web/src/main.ts	web	1	// The window closes before the write (project-delete-dialog.ts), so a double cl
-toolbar	Print Toolbar	91	5	apps/web/src/workspace-desktop-shell.ts:1206	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	"tools.global-change": "g", // Help: Alt+T, G
+toolbar	Print Toolbar	90	5	apps/web/src/main.ts:3241	full-path	apps/web/src/main.ts	web	1	const summary = (currentBootstrap?.openableProjects() ?? [])
+toolbar	Print Toolbar	91	5	apps/web/src/workspace-desktop-shell.ts:1206	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	"project.issues-window": "i", // Help: Alt+P, I opens the Issues window
 toolbar	Print Toolbar	93	5	docs/reference/help/engineering-v26/pages.txt:5320-5325	full-path	docs/reference/help/engineering-v26/pages.txt	help	1	Opens the Print Setup No                        None                File > Print
 toolbar	Print Toolbar	92	5	pages.txt:33649-33682	cell-qualified	docs/reference/help/engineering-v26/pages.txt	help	6	Options tab - Page Setup dialog box
 toolbar	Print Toolbar	92	5	workspace-presentation.ts:479	basename-unique	apps/web/src/workspace-presentation.ts	web	1	labels: { title: false, code: true, name: true },
-toolbar	Project Toolbar	105	5	apps/web/src/main.ts:3149-3159	full-path	apps/web/src/main.ts	web	1	// duration 8, an `applied` entry in the merge history — and p.23's instruction 
-toolbar	Project Toolbar	95	5	apps/web/src/main.ts:3886	full-path	apps/web/src/main.ts	web	1	locale: state.locale,
+toolbar	Project Toolbar	105	5	apps/web/src/main.ts:3149-3159	full-path	apps/web/src/main.ts	web	1	// answer's own lines, localized from the ids the service sent (DEC-014).
+toolbar	Project Toolbar	95	5	apps/web/src/main.ts:3886	full-path	apps/web/src/main.ts	web	1	const procedure: RemoteExchangeProcedure =
 toolbar	Project Toolbar	103	5	apps/web/src/workspace-cost.ts:730	full-path	apps/web/src/workspace-cost.ts	web	1	"INVALID_CASH_FLOW_RESPONSE",
 toolbar	Project Toolbar	105	5	docs/reference/help/engineering-v26/pages.txt:5453-5465	full-path	docs/reference/help/engineering-v26/pages.txt	help	1	Opens the Set Default       No                        Project > Set Default Proj
 toolbar	Project Toolbar	105	5	workspace-desktop-shell.test.ts:580-604	basename-unique	apps/web/src/workspace-desktop-shell.test.ts	web	1	assert.ok(windows?.submenu, "View keeps its window list in a Windows flyout");
-toolbar	Project Toolbar	105	5	workspace-desktop-shell.ts:923	basename-unique	apps/web/src/workspace-desktop-shell.ts	web	1	"project",
-toolbar	Project Toolbar	105	5	workspace-toolbar-registry.ts:241	basename-unique	apps/web/src/workspace-toolbar-registry.ts	web	1	icon: WorkspaceIconName,
-toolbar	Standard Toolbar	116	5	apps/web/src/main.ts:3125	full-path	apps/web/src/main.ts	web	1	if (!previewed.ok) {
-toolbar	Standard Toolbar	115	5	apps/web/src/workspace-desktop-shell.ts:2106	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	// :23560-23561 predicts for an installation without the component (see
+toolbar	Project Toolbar	105	5	workspace-desktop-shell.ts:923	basename-unique	apps/web/src/workspace-desktop-shell.ts	web	1	risks: { en: "Risks", fa: "ریسک‌ها" },
+toolbar	Project Toolbar	105	5	workspace-toolbar-registry.ts:241	basename-unique	apps/web/src/workspace-toolbar-registry.ts	web	1	return (context: ToolbarContext): LocalizedLabel | null => {
+toolbar	Standard Toolbar	116	5	apps/web/src/main.ts:3125	full-path	apps/web/src/main.ts	web	1	// Cancel is Help's other half of the dialog: the reflection is created by OK, s
+toolbar	Standard Toolbar	115	5	apps/web/src/workspace-desktop-shell.ts:2106	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{
 toolbar	Tools Toolbar	125	5	apply_actuals_routes.py:327-350	basename-unique	src/construction_pm/http/apply_actuals_routes.py	server	1	route = route_privilege(verb, path, body, project_id=auth.project_id)
 toolbar	Tools Toolbar	125	5	apply-actuals-api.ts:39	basename-unique	apps/web/src/apply-actuals-api.ts	web	1	export type ApplyActualsRecalculateMode = "by_duration_type" | "always";
 toolbar	Tools Toolbar	124	5	apps/web/e2e/global-change-v26.mjs:496	full-path	apps/web/e2e/global-change-v26.mjs	web	1	await page.realClick(`${DIALOG} ${target}`);
 toolbar	Tools Toolbar	135	5	apps/web/src/enterprise/pages/reports.ts:196-214	full-path	apps/web/src/enterprise/pages/reports.ts	web	1	}
-toolbar	Tools Toolbar	131	5	apps/web/src/main.ts:4101	full-path	apps/web/src/main.ts	web	1	activityOperationMessage(
-toolbar	Tools Toolbar	130	5	apps/web/src/main.ts:4368	full-path	apps/web/src/main.ts	web	1	case "calendar.create":
+toolbar	Tools Toolbar	131	5	apps/web/src/main.ts:4101	full-path	apps/web/src/main.ts	web	1	return;
+toolbar	Tools Toolbar	130	5	apps/web/src/main.ts:4368	full-path	apps/web/src/main.ts	web	1	const plan = dissolvePlan(activityId, state.relationships);
 toolbar	Tools Toolbar	135	5	apps/web/src/workbench/render.ts:795	full-path	apps/web/src/workbench/render.ts	web	1	<span><strong>${escapeHtml(t(locale, "Jobs", "کارهای پس‌زمینه"))}</strong> ${esc
-toolbar	Tools Toolbar	134	5	apps/web/src/workspace-desktop-shell.ts:1015	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	// shipped. The wizard went first (definitions, runs, export through
-toolbar	Tools Toolbar	130	5	apps/web/src/workspace-desktop-shell.ts:1814	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	command: "view.bottom-usage-spreadsheet",
+toolbar	Tools Toolbar	134	5	apps/web/src/workspace-desktop-shell.ts:1015	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	// (src/construction_pm/http/dissolve_routes.py is composed over
+toolbar	Tools Toolbar	130	5	apps/web/src/workspace-desktop-shell.ts:1814	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	checked: state.activityTopLayout === "table-only",
 toolbar	Tools Toolbar	119	5	apps/web/src/workspace-dialogs.ts:1337-1450	full-path	apps/web/src/workspace-dialogs.ts	web	1	* the reference's controls with the reference's names; the Example and Sample
 toolbar	Tools Toolbar	124	5	apps/web/src/workspace-global-changes.ts:1429-1430	full-path	apps/web/src/workspace-global-changes.ts	web	1	return `<tr data-gchange-preview-row data-activity-id="${esc(row.activity_id)}" 
-toolbar	Tools Toolbar	130	5	apps/web/src/workspace-toolbar-registry.ts:509	full-path	apps/web/src/workspace-toolbar-registry.ts	web	1	cmd("publish.excel", { en: "Publish to Excel", fa: "انتشار به Excel" }, "excel",
+toolbar	Tools Toolbar	130	5	apps/web/src/workspace-toolbar-registry.ts:509	full-path	apps/web/src/workspace-toolbar-registry.ts	web	1	// project_lifecycle_routes.py:11089, :11092, and the seeded activity codes prov
 toolbar	Tools Toolbar	121	5	apps/web/src/workspace-update-progress.test.ts:248	full-path	apps/web/src/workspace-update-progress.test.ts	web	1	not_implemented: ["Progress Spotlight curtain (CUBI has no spotlight display sta
 toolbar	Tools Toolbar	125	5	docs/reference/help/administration-v26/pages.txt:3590-3592	full-path	docs/reference/help/administration-v26/pages.txt	help	1	Apply Actuals option
 toolbar	Tools Toolbar	131	5	docs/reference/help/administration-v26/pages.txt:3594-3598	full-path	docs/reference/help/administration-v26/pages.txt	help	1	Store Period Performance option
@@ -362,9 +364,9 @@ toolbar	Tools Toolbar	125	5	docs/reference/help/engineering-v26/pages.txt:5812-5
 toolbar	Tools Toolbar	131	5	docs/reference/help/engineering-v26/pages.txt:5916-5920	full-path	docs/reference/help/engineering-v26/pages.txt	help	1	Opens the Store No              All   None         Tools > Store Period
 toolbar	Tools Toolbar	124	5	global_change_api.py:134	basename-unique	src/construction_pm/global_change_api.py	server	1	SUPPORTED_SUBJECTS = frozenset({"activities"})
 toolbar	Tools Toolbar	124	5	global-change-contract.ts:217	basename-unique	apps/web/src/global-change-contract.ts	web	1	GLOBAL_CHANGE_SUBJECT_UNSUPPORTED: { en: "The engine evaluates only activities i
-toolbar	Tools Toolbar	131	5	main.ts:2943	basename-unique	apps/web/src/main.ts	web	1	* server's 201 route and refreshes the register so the new what-if row
-toolbar	Tools Toolbar	131	5	main.ts:3060	basename-unique	apps/web/src/main.ts	web	1	}
-toolbar	Tools Toolbar	131	5	main.ts:4101	basename-unique	apps/web/src/main.ts	web	1	activityOperationMessage(
+toolbar	Tools Toolbar	131	5	main.ts:2943	basename-unique	apps/web/src/main.ts	web	1	notice.textContent = message;
+toolbar	Tools Toolbar	131	5	main.ts:3060	basename-unique	apps/web/src/main.ts	web	1	// mark, so this is a grant problem and not a broken write. The generic line
+toolbar	Tools Toolbar	131	5	main.ts:4101	basename-unique	apps/web/src/main.ts	web	1	return;
 toolbar	Tools Toolbar	121	5	pages.txt:15057-15058	cell-qualified	docs/reference/help/engineering-v26/pages.txt	help	6	feature, P6 Professional turns off automatic scheduling. Choose Tools, Schedule,
 toolbar	Tools Toolbar	121	5	pages.txt:15079-15080	cell-qualified	docs/reference/help/engineering-v26/pages.txt	help	6	3.    Choose to update all highlighted activities in the Gantt Chart, or to upda
 toolbar	Tools Toolbar	130	5	pages.txt:23560-23561	cell-qualified	docs/reference/help/engineering-v26/pages.txt	help	6	•    The Job Service Server component must be installed to use the Job Services
@@ -385,13 +387,13 @@ toolbar	Tools Toolbar	130	5	src/construction_pm/privilege_gates.py:332	full-path
 toolbar	Tools Toolbar	135	5	src/construction_pm/scheduling_job_lifecycle.py:37	full-path	src/construction_pm/scheduling_job_lifecycle.py	server	1	class SchedulingJobState(str, Enum):
 toolbar	Tools Toolbar	121	5	src/construction_pm/update_progress_api.py:297	full-path	src/construction_pm/update_progress_api.py	server	1	"Progress Spotlight curtain (CUBI has no spotlight display state, so the scope "
 toolbar	Tools Toolbar	124	5	tests/test_global_change_api.py:473-577	full-path	tests/test_global_change_api.py	test	1	def test_a_row_selection_writes_only_the_ticked_rows(env):
-toolbar	Tools Toolbar	131	5	workspace-desktop-shell.ts:990	basename-unique	apps/web/src/workspace-desktop-shell.ts	web	1	// What remains is the honest scope sentence: the command holds the order of a w
+toolbar	Tools Toolbar	131	5	workspace-desktop-shell.ts:990	basename-unique	apps/web/src/workspace-desktop-shell.ts	web	1	// carries the reason instead of rendering a dead submenu.
 toolbar	Tools Toolbar	131	5	workspace-period-actuals.ts:11	basename-unique	apps/web/src/workspace-period-actuals.ts	web	1	export const PERIOD_ACTUAL_API_VERSION = "p6-activity-period-actual-api.v1";
 toolbar	Tools Toolbar	131	5	workspace-progress.ts:885	basename-unique	apps/web/src/workspace-progress.ts	web	1	<section class="cp-register-details cp-period-actuals" data-progress-period-actu
 toolbar	Tools Toolbar	119	5	workspace-schedule-check.ts:53-106	basename-unique	apps/web/src/workspace-schedule-check.ts	web	1	ruleId: "OPEN_START",
-toolbar	Tools Toolbar	119	5	workspace-toolbar-registry.ts:455	basename-unique	apps/web/src/workspace-toolbar-registry.ts	web	1	// Help :6077-6080 states these icons carry no shortcut keys, so none is claimed
-toolbar	Tools Toolbar	125	5	workspace-toolbar-registry.ts:490	basename-unique	apps/web/src/workspace-toolbar-registry.ts	web	1	// project_lifecycle_routes.py:11089, :11092, and the seeded activity codes prov
-toolbar	Tools Toolbar	124	5	workspace-toolbar-registry.ts:554	basename-unique	apps/web/src/workspace-toolbar-registry.ts	web	1	cmd("tools.summarize", { en: "Summarize", fa: "خلاصه‌سازی" }, "wbs", ["tools", "
+toolbar	Tools Toolbar	119	5	workspace-toolbar-registry.ts:455	basename-unique	apps/web/src/workspace-toolbar-registry.ts	web	1	cmd("admin.calendar", { en: "Calendar Display", fa: "نمایش تقویم" }, "calendar",
+toolbar	Tools Toolbar	125	5	workspace-toolbar-registry.ts:490	basename-unique	apps/web/src/workspace-toolbar-registry.ts	web	1	cmd("display.fullscreen", { en: "Full Screen", fa: "تمام‌صفحه" }, "fullscreen", 
+toolbar	Tools Toolbar	124	5	workspace-toolbar-registry.ts:554	basename-unique	apps/web/src/workspace-toolbar-registry.ts	web	1	cmd("tools.check-schedule", { en: "Check Schedule", fa: "بررسی زمان‌بندی" }, "ch
 toolbar	Top Layout Toolbar	139	5	docs/reference/help/engineering-v26/pages.txt:29789	full-path	docs/reference/help/engineering-v26/pages.txt	help	1	Width: The width of a data element included in the box.
 toolbar	Top Layout Toolbar	139	5	docs/reference/help/engineering-v26/pages.txt:3252-3253	full-path	docs/reference/help/engineering-v26/pages.txt	help	1	Chart Box Template                  Enables you to apply an     Projects, Resour
 toolbar	Top Layout Toolbar	136	5	pages.txt:6012-6014	cell-qualified	docs/reference/help/engineering-v26/pages.txt	help	6	Shows or hides the        Yes                  Activities, Projects,    View > S
