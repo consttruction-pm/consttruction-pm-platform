@@ -158,7 +158,7 @@ blob the artifact's bytes hash to, so the tree stores the run's log unchanged ev
 Both comparisons, including the
 parsed-JSON equality and the scenario ids, are the section of `logs/gates.log` headed "what the pack's copies of the run's
 own files are, byte for byte", which sits between the superseded battery pass it quotes and the `register-path-claims`
-legs the rebased main brought in; the re-take of the register-reading gates closes the log under that section.
+legs the rebased main brought in; five more sections close the log under those, the last one on this text.
 
 - `01-publisher-dialog.png` · 284596 B · sha256:321d1f7be13f
 - `02-site-published.png` · 276608 B · sha256:8ca6510e517c
