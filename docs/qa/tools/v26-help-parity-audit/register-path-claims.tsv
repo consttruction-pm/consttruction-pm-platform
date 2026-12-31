@@ -106,8 +106,8 @@ keyboard	ENG-KEY-K074	75	12	apps/web/src/workspace-desktop-shell.ts:1303	full-pa
 keyboard	ENG-KEY-K074	75	6	apps/web/src/workspace-desktop-shell.ts:2030	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
 keyboard	ENG-KEY-K074	75	12	apps/web/src/workspace-desktop-shell.ts:2030	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
 keyboard	ENG-KEY-K074	75	13	apps/web/src/workspace-desktop-shell.ts:2030	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
-keyboard	ENG-KEY-K074	75	6	apps/web/src/workspace-desktop-shell.ts:2042	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "org.obs", label: { en: "OBS…", fa: "OBS…" }, disabledReason: unavailable(
-keyboard	ENG-KEY-K074	75	13	apps/web/src/workspace-desktop-shell.ts:2042	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "org.obs", label: { en: "OBS…", fa: "OBS…" }, disabledReason: unavailable(
+keyboard	ENG-KEY-K074	75	6	apps/web/src/workspace-desktop-shell.ts:2042	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "org.obs", label: { en: "OBS…", fa: "OBS…" }, command: "project.settings" 
+keyboard	ENG-KEY-K074	75	13	apps/web/src/workspace-desktop-shell.ts:2042	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "org.obs", label: { en: "OBS…", fa: "OBS…" }, command: "project.settings" 
 keyboard	ENG-KEY-K074	75	13	docs/workspace/architecture/p6-to-cubi-mapping-matrix.md:14	full-path	docs/workspace/architecture/p6-to-cubi-mapping-matrix.md	doc	1	| Enterprise | Organization | Enterprise dictionaries and structure |
 keyboard	ENG-KEY-K074	75	12	docs/workspace/architecture/p6-to-cubi-mapping-matrix.md:24	full-path	docs/workspace/architecture/p6-to-cubi-mapping-matrix.md	doc	1	| OBS | Responsibility Structure |
 keyboard	ENG-KEY-K075	76	6	apps/web/src/workspace-desktop-shell.ts:1303	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
