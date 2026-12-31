@@ -197,7 +197,10 @@ from construction_pm.summarize_persistence import SQLiteProjectSummaryStore
 from construction_pm.summarize_postgres import PostgresProjectSummaryStore
 from construction_pm.http.leveling_log_routes import LevelingLogHttpRoutes
 from construction_pm.apply_actuals_api import ApplyActualsService
-from construction_pm.apply_actuals_persistence import SQLiteApplyActualsRunStore
+from construction_pm.apply_actuals_persistence import (
+    PostgresApplyActualsRunStore,
+    SQLiteApplyActualsRunStore,
+)
 from construction_pm.http.apply_actuals_routes import ApplyActualsHttpRoutes
 from construction_pm.project_checker_api import ProjectCheckerService
 from construction_pm.project_checker_persistence import SQLiteProjectCheckerRunStore
@@ -205,7 +208,10 @@ from construction_pm.http.project_checker_routes import ProjectCheckerHttpRoutes
 from construction_pm.http.drift_settlement_routes import DriftSettlementHttpRoutes
 from construction_pm.http.update_progress_routes import UpdateProgressHttpRoutes
 from construction_pm.update_progress_api import UpdateProgressService, facts_from_schedule_data
-from construction_pm.update_progress_persistence import SQLiteUpdateProgressRunStore
+from construction_pm.update_progress_persistence import (
+    PostgresUpdateProgressRunStore,
+    SQLiteUpdateProgressRunStore,
+)
 # TOOLS-006: the window, its service, and the register behind it on both engines. The Postgres
 # store arrives through migrations.py step 62, so only the SQLite side is initialize()d here.
 from construction_pm.http.top_down_estimation_routes import TopDownEstimationHttpRoutes
@@ -633,10 +639,18 @@ def _build_apply_actuals_routes(
     """Mount Apply Actuals, or not at all.
 
     A run writes activity rows, moves the data date and records an immutable receipt on
-    one transaction, so the family needs the same SQLite connection the Activity Master
-    uses -- like the tracking-layout and leveling-log registers. Anything missing returns
+    one transaction, so the family binds to the same connection the Activity Master uses
+    -- like the tracking-layout and leveling-log registers. Anything missing returns
     ``None`` and the namespace answers 404 through the lifecycle router rather than
     reporting a plan nobody can apply.
+
+    The engine answer is :func:`_register_backend`'s, shared with the portfolio selection
+    and drift-settlement registers, because the deployment hands the repositories a
+    request-scoped proxy whose target is bound per request: testing this connection for
+    ``sqlite3.Connection`` named no hosted engine at all, so Apply Actuals was a preview
+    family on a product whose deployment engine is PostgreSQL. The hosted register arrives
+    with migration step 78 (``apply-actuals-registers``) rather than from composition, the
+    way step 50 carries the leveling log and step 76 the portfolio selection.
 
     The calendar is resolved per request through ``calendar_registry_factory``, the way
     the earned-value surface resolves it: a project whose persisted calendar cannot be
@@ -649,11 +663,17 @@ def _build_apply_actuals_routes(
         return None
     if financial_periods is None or period_actuals is None:
         return None
-    connection = getattr(activities, "connection", None)
-    if not isinstance(connection, sqlite3.Connection):
+    backend = _register_backend(activities)
+    if backend is None:
         return None
-    store = SQLiteApplyActualsRunStore(connection)
-    store.initialize()
+    engine, connection = backend
+    if engine == "sqlite":
+        store: SQLiteApplyActualsRunStore | PostgresApplyActualsRunStore = (
+            SQLiteApplyActualsRunStore(connection)  # type: ignore[arg-type]
+        )
+        store.initialize()
+    else:
+        store = PostgresApplyActualsRunStore(connection)
 
     def _day_resolver(scope, settings):  # type: ignore[no-untyped-def]
         if calendar_registry_factory is None:
@@ -699,8 +719,10 @@ def compose_update_progress_service(
     dialog over it, and a runtime that wants the assistant to answer from the same object calls the
     same function and hands the result to both. The guard rails are the route's own, unchanged --
     Apply writes activity rows, may write assignment unit rows, moves the data date and records an
-    immutable receipt on one connection, so the family needs the same SQLite connection the Activity
-    Master uses, and it reads the *early dates* from the published schedule FACT projection because
+    immutable receipt on one connection, so the family binds to the same connection the Activity
+    Master uses whichever engine that is (on the deployment the register arrives with migration step
+    79, ``update-progress-register``), and it reads the *early dates* from the published schedule
+    FACT projection because
     :class:`ActivityMaster` carries no ``planned_start`` or ``early_finish`` column. Without that
     provider every candidate row is refused with UPDATE_PROGRESS_SCHEDULE_FACTS_MISSING, which is the
     honest answer -- the alternative is a dialog, or an assistant, that invents a CPM result.
@@ -714,11 +736,17 @@ def compose_update_progress_service(
         return None
     if schedule_facts_provider is None:
         return None
-    connection = getattr(activities, "connection", None)
-    if not isinstance(connection, sqlite3.Connection):
+    backend = _register_backend(activities)
+    if backend is None:
         return None
-    store = SQLiteUpdateProgressRunStore(connection)
-    store.initialize()
+    engine, connection = backend
+    if engine == "sqlite":
+        store: SQLiteUpdateProgressRunStore | PostgresUpdateProgressRunStore = (
+            SQLiteUpdateProgressRunStore(connection)  # type: ignore[arg-type]
+        )
+        store.initialize()
+    else:
+        store = PostgresUpdateProgressRunStore(connection)
 
     def _day_resolver(scope, settings):  # type: ignore[no-untyped-def]
         if calendar_registry_factory is None:
@@ -1079,13 +1107,13 @@ def compose_comparisons_service(
     owns neither gets them built over the Activity Master's own connection.
 
     Anything the engine would have to guess about returns ``None``: without pre-built objects
-    the family needs the scenario store on the same SQLite connection the Activity Master uses,
+    the family needs the scenario store on the same connection the Activity Master uses,
     plus the two repositories the engine reads the other side of the diff from. No half-bound
     service is handed out, because a window or a tool that shows a difference nobody can reopen
-    later is worse than the absent one. On the Postgres deployment the Activity Master is the
-    request-scoped proxy, so this is exactly the branch that answers ``None`` and neither the
-    window nor the id is mounted there -- the same SQLite-bound split that gives the deployed
-    runtime ``tracking.read`` without ``progress.read``.
+    later is worse than the absent one. The engine is the one :func:`_register_backend` names,
+    so the deployment gets ``PostgresScenarioRepository`` over its request-scoped connection and
+    the relations come from migration step 77 (``scenario-reflection-registers``) rather than
+    from composition; the preview slice keeps building its own schema in the store's constructor.
 
     Nothing in the engine is reconfigured beyond its documented constructor: the same
     repository object, the same lifecycle API, the same central audit recorder.
@@ -1094,13 +1122,22 @@ def compose_comparisons_service(
     if differences is None or runs is None:
         if activities is None or wbs is None or relationships is None:
             return None
-        connection = getattr(activities, "connection", None)
-        if not isinstance(connection, sqlite3.Connection):
+        backend = _register_backend(activities)
+        if backend is None:
             return None
+        engine, connection = backend
         from construction_pm.scenario_diff import ScenarioDifferenceService
-        from construction_pm.scenario_repository import SQLiteScenarioRepository
+        from construction_pm.scenario_repository import (
+            PostgresScenarioRepository,
+            SQLiteScenarioRepository,
+        )
 
-        store = SQLiteScenarioRepository(connection)
+        if engine == "sqlite":
+            store: SQLiteScenarioRepository | PostgresScenarioRepository = (
+                SQLiteScenarioRepository(connection)  # type: ignore[arg-type]
+            )
+        else:
+            store = PostgresScenarioRepository(connection)
         differences = ScenarioDifferenceService(
             scenarios=store,
             lifecycle=lifecycle_api,
