@@ -54,6 +54,20 @@ import type { WorkspaceMenuKey } from "./workspace-model.js";
  * Password tab, `account-password.ts`, already MATCH on row 115), and `findSecretShapedKeys` refuses
  * any password-shaped key on both the read and the write path so a future field cannot smuggle one
  * into this record by name.
+ *
+ * The Calculations tab is offered with one box, not with Help's three groups. Its reference page
+ * (engineering:29469-29503, reached from ch.3's step 10 at user-guide:2134-2136) describes Resource
+ * Assignments, Assignment Staffing and Dissolving Activities, and only the last of the three has a
+ * consumer in this build: `retain_lag` is a field of the dissolve contract the client already sends
+ * (apps/web/src/activity-dissolve.ts:38) and the server already applies
+ * (src/construction_pm/activity_dissolve_api.py:91), so marking that box changes what a dissolve
+ * writes. The other two groups decide how remaining Units, Duration and Units/Time are recomputed when
+ * assignments are added, removed or replaced, and nothing in this repository reads such a choice -
+ * grepping the option names across apps/, src/ and tests/ returns no reader, only Help's own text and
+ * the panes that say the option lives on this tab. Three controls whose value no command looks at are
+ * the fake control this module refuses everywhere else, so the two groups are named on the surface with
+ * that reason, exactly as the Assistance tab names the Responsible Manager and Out of Sequence groups it
+ * does not offer.
  */
 
 /** One `{ [userId]: record }` object, the shape every per-user browser register in CUBI uses. */
@@ -102,6 +116,7 @@ export const USER_PREFERENCE_TABS = [
   "assistance",
   "application",
   "resource-analysis",
+  "calculations",
   "password",
 ] as const;
 export type UserPreferenceTab = (typeof USER_PREFERENCE_TABS)[number];
@@ -128,17 +143,34 @@ export type UserApplicationPreferences = {
   showWelcomeAtStartup: boolean;
 };
 
+/**
+ * The Calculations tab's one offered box. Help names it "Regain lag" on the reference page
+ * (engineering:29500-29503) and "Retain lag" in the procedure that points at it (:11329), and both
+ * sentences describe the same field of the dissolve request.
+ */
+export type UserCalculationsPreferences = {
+  /**
+   * False is Help's shipped behaviour and this deployment's until the box is marked: "By default, any
+   * lag applied to relationships with the dissolved activity is removed and the new relationships
+   * created have zero lag" (engineering:11328-11329).
+   */
+  retainLag: boolean;
+};
+
 export type UserPreferences = {
   mail: UserMailPreferences;
   assistance: UserAssistancePreferences;
   application: UserApplicationPreferences;
+  calculations: UserCalculationsPreferences;
 };
 
 /**
  * Shipped defaults. The mail profile starts addressed to nothing, because a preference that named a
  * server the deployment cannot reach would be a claim; the Assistance boxes start unmarked, which is
- * the plain-form behaviour every row has had until now; and `startupWindow` starts null so turning
- * this unit on changes no existing session's boot until the user asks it to.
+ * the plain-form behaviour every row has had until now; `startupWindow` starts null so turning this
+ * unit on changes no existing session's boot until the user asks it to; and `retainLag` starts
+ * unmarked because that is the value Help states as the default for a dissolve (:11328-11329), so an
+ * account that never opened the dialog keeps dissolving exactly as it dissolves today.
  */
 export const DEFAULT_USER_PREFERENCES: UserPreferences = Object.freeze({
   mail: Object.freeze({
@@ -156,6 +188,7 @@ export const DEFAULT_USER_PREFERENCES: UserPreferences = Object.freeze({
     showIssueNavigatorAtStartup: false,
     showWelcomeAtStartup: false,
   }),
+  calculations: Object.freeze({ retainLag: false }),
 });
 
 /**
@@ -204,9 +237,10 @@ export const USER_PREFERENCE_FIELD_NAMES: readonly string[] = [
   "userPrefs.application.startupWindow",
   "userPrefs.application.showIssueNavigatorAtStartup",
   "userPrefs.application.showWelcomeAtStartup",
+  "userPrefs.calculations.retainLag",
 ];
 
-/** The names the dialog's E-mail and Assistance panels carry, without the prefix it uses. */
+/** The names the dialog's preference panels carry, without the prefix it uses. */
 export function userPreferenceFormNames(): string[] {
   return USER_PREFERENCE_FIELD_NAMES.map((name) => name.slice("userPrefs.".length));
 }
@@ -257,10 +291,19 @@ export function parseUserPreferences(value: unknown): UserPreferences | null {
   const mailRaw = groupOf(raw.mail);
   const assistRaw = groupOf(raw.assistance);
   const appRaw = groupOf(raw.application);
-  if (mailRaw === "corrupt" || assistRaw === "corrupt" || appRaw === "corrupt") return null;
+  const calcRaw = groupOf(raw.calculations);
+  if (
+    mailRaw === "corrupt" ||
+    assistRaw === "corrupt" ||
+    appRaw === "corrupt" ||
+    calcRaw === "corrupt"
+  ) {
+    return null;
+  }
   const mail = mailRaw ?? {};
   const assist = assistRaw ?? {};
   const app = appRaw ?? {};
+  const calc = calcRaw ?? {};
 
   const protocol = typeof mail.protocol === "string" ? mail.protocol : "";
   if (mailRaw && !MAIL_PROTOCOLS.includes(protocol as MailProtocol)) return null;
@@ -300,6 +343,7 @@ export function parseUserPreferences(value: unknown): UserPreferences | null {
       showIssueNavigatorAtStartup: yesNo(app.showIssueNavigatorAtStartup),
       showWelcomeAtStartup: yesNo(app.showWelcomeAtStartup),
     },
+    calculations: { retainLag: yesNo(calc.retainLag) },
   };
 }
 
@@ -340,12 +384,17 @@ export function parseUserPreferencesForm(data: FormData): {
   const mail: Record<string, unknown> = {};
   const assistance: Record<string, unknown> = {};
   const application: Record<string, unknown> = {};
+  const calculations: Record<string, unknown> = {};
+  // Keyed by the group each owned name starts with, so a fifth panel is read by the same walk rather
+  // than by a third arm of a chain that silently files an unknown group under `application`.
+  const buckets: Record<string, Record<string, unknown>> = { mail, assistance, application, calculations };
   for (const [name, value] of data.entries()) {
     if (!name.startsWith("userPrefs.")) continue;
     const field = name.slice("userPrefs.".length);
     if (!owned.has(field)) continue;
     const [group, key] = field.split(".") as [string, string];
-    const bucket = group === "mail" ? mail : group === "assistance" ? assistance : application;
+    const bucket = buckets[group];
+    if (!bucket) continue;
     if (bucket[key] === undefined) bucket[key] = value;
   }
   const errors: string[] = [];
@@ -392,6 +441,7 @@ export function parseUserPreferencesForm(data: FormData): {
       showIssueNavigatorAtStartup: yesNo(application.showIssueNavigatorAtStartup),
       showWelcomeAtStartup: yesNo(application.showWelcomeAtStartup),
     },
+    calculations: { retainLag: yesNo(calculations.retainLag) },
   };
   return { preferences, refusals, errors };
 }
@@ -502,17 +552,31 @@ export function wizardEnabledFor(preferences: UserPreferences, kind: "activity" 
 }
 
 /**
+ * Whether Edit > Dissolve keeps the lag it found. This is Help's "Regain lag" box (the reference page
+ * names it at engineering:29500-29503, the procedure that points here calls it "Retain lag" at
+ * :11329), and the dissolve request is the one place in this build where it can act: unmarked,
+ * `activityDissolveRequest` sends `retain_lag: false` and the server applies the zero-lag rejoin it
+ * documents as the default (src/construction_pm/activity_dissolve_api.py:91, and the same rule the
+ * client's own preview uses in apps/web/src/activity-dissolve.ts:38). Marked, the predecessor's lag is
+ * added to the successor's and carried onto the link the dissolve creates.
+ */
+export function retainLagForDissolve(preferences: UserPreferences): boolean {
+  return preferences.calculations.retainLag === true;
+}
+
+/**
  * Help's Welcome dialog carries "Do not show this window again" (engineering:37575-37578), and that
  * one box decides one field. The record is rewritten from itself rather than from a form parse
- * because the Welcome dialog submits none of the E-mail, Assistance or Startup Window fields: a
- * parse of its partial form would read those absent groups as the shipped defaults and silently
- * clear the account's mail profile.
+ * because the Welcome dialog submits none of the E-mail, Assistance, Startup Window or Calculations
+ * fields: a parse of its partial form would read those absent groups as the shipped defaults and
+ * silently clear the account's mail profile or turn Retain lag back off.
  */
 export function withWelcomeSuppressed(preferences: UserPreferences): UserPreferences {
   return {
     mail: { ...preferences.mail },
     assistance: { ...preferences.assistance },
     application: { ...preferences.application, showWelcomeAtStartup: false },
+    calculations: { ...preferences.calculations },
   };
 }
 

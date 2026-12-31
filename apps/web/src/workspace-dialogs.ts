@@ -1266,6 +1266,48 @@ function userPreferencesAssistanceBlock(locale: string, preferences: UserPrefere
 }
 
 /**
+ * The Calculations tab — Help ch.3's step 10 (user-guide pages.txt:2134-2136) and its reference page
+ * (engineering pages.txt:29469-29503). One box is offered and the surface says why it is one.
+ *
+ * The reference page describes three groups: Resource Assignments, Assignment Staffing, and Dissolving
+ * Activities. Only the last has a consumer in this build. Help's own dissolve procedure points at it
+ * ("you can select Retain lag on the Calculations tab of User Preferences", engineering:11329-11331),
+ * the request Edit > Dissolve builds carries the field (apps/web/src/activity-dissolve.ts), the server
+ * reads it (src/construction_pm/activity_dissolve_api.py), and the same rule decides the rejoin the
+ * confirmation states before the write — so marking this box changes the lag the new relationship
+ * carries, which is the difference the reference page itself draws: retained, "the lag from the
+ * predecessor relationship is added to the lag from the successor relationship and applied to the newly
+ * created relationship"; unmarked, "the newly created relationship has zero lag" (:29500-29503).
+ *
+ * The other two groups decide how remaining Units, Duration and Units/Time are recomputed when
+ * assignments are added, removed or replaced, and no code path in this repository reads such a choice:
+ * grepping the option names across apps/, src/ and tests/ finds no reader, only Help's own text and the
+ * panes that say the option lives on this tab. A box that stores what nothing looks at is the fake
+ * control this dialog refuses on every other tab, so the groups are named with that reason rather than
+ * rendered.
+ */
+function userPreferencesCalculationsBlock(locale: string, preferences: UserPreferences): string {
+  const calc = preferences.calculations;
+  return `<fieldset class="cp-dialog-group" data-preference-tab="calculations">
+    <legend>${esc(t(locale, "Calculations", "محاسبات"))}</legend>
+    <div class="cp-dialog-subgroup" data-user-pref-group="dissolve">
+      <h4>${esc(t(locale, "Dissolving Activities", "انحلال فعالیت‌ها"))}</h4>
+      <label class="cp-dialog-check"><input type="checkbox" name="userPrefs.calculations.retainLag"${calc.retainLag ? " checked" : ""} data-user-pref-field="calculations.retainLag"> ${esc(t(locale, "Retain lag", "حفظ تأخیر (lag)"))}</label>
+      <p class="cp-dialog-note">${esc(t(
+        locale,
+        "Marked, the lag of the predecessor relationship is added to the lag of the successor relationship and applied to the relationship the dissolve creates. Unmarked, that new relationship carries zero lag, which is what every dissolve does today. The choice travels with the request, so it decides the next dissolve; it never restates a lag already stored on a relationship that exists.",
+        "با علامت، تأخیر رابطهٔ پیشین به تأخیر رابطهٔ پسین افزوده و به رابطه‌ای انحلال می‌سازد اعمال می‌شود. بدون علامت آن پیوند تازه تأخیر صفر دارد — همان کاری که امروز هر انحلال می‌کند. این انتخاب همراه درخواست می‌رود، پس انحلال بعدی را تعیین می‌کند و هیچ تأخیر ذخیره‌شدهٔ رابطه‌ای موجود را بازنویسی نمی‌کند.",
+      ))}</p>
+    </div>
+    <p class="cp-dialog-note">${esc(t(
+      locale,
+      "The reference page lists two further groups on this tab, Resource Assignments and Assignment Staffing. They are not offered: each decides how the remaining Units, Duration and Units/Time are recomputed when resource assignments are added, removed or replaced, and this build has no reader for such a choice — so a box for them would store a preference no command ever looks at.",
+      "صفحهٔ مرجع دو گروه دیگر را هم در این تب می‌شمارد: Resource Assignments و Assignment Staffing. آن‌ها ارائه نمی‌شوند: هر یک تعیین می‌کنند واحدها، مدت و واحد/زمان باقیمانده هنگام افزودن، برداشتن یا جایگزینی تخصیص‌ها چگونه بازمحاسبه شوند، و این نسخه خواننده‌ای برای چنین انتخابی ندارد؛ پس جعبهٔ آن‌ها ترجیحی را ذخیره می‌کند که هیچ فرمانی به آن نگاه نمی‌کند.",
+    ))}</p>
+  </fieldset>`;
+}
+
+/**
  * The Startup Window section of the Application tab (ADM-004o, row 116). Engineering:28665-28682
  * gives the section its three controls: "Application Startup Window: The name of the window
  * displayed each time you open the module. You can select a new window.", "Show the Issue Navigator
@@ -1462,6 +1504,7 @@ function formatsEditor(optionsInput: DialogOptions): string {
         "این ترجیح کفِ برنامه‌ریزی دستی دوره‌های آینده است: اگر بازه روی هفته تنظیم شود فقط دوره‌های هفتگی، ماهانه، فصلی و دورهٔ مالی قابل ورود یا ویرایش‌اند و دورهٔ روزانه در صفحه‌گسترده خاکستری و رد می‌شود. شبکهٔ تخصیص‌ها هنگام باز شدن این مقدار را می‌خواند و آن را با هر نوشتن دوره می‌فرستد و سرویس پروژهٔ ریزتر از آن را با BUCKET_INTERVAL_NOT_EDITABLE رد می‌کند. این انتخاب، مانند قالب‌های نمایشی بالا، همراه چیدمان ذخیره‌شده می‌آید، پس بارگذاری مجدد به همان بازه بازمی‌گردد نه به ریزترین دوره.",
       ))}</p>
     </fieldset>
+    ${userPreferencesCalculationsBlock(locale, userPrefs)}
   </div>`;
 }
 

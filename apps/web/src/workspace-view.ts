@@ -119,7 +119,7 @@ import {
   type WorkspaceTabGroup,
 } from "./workspace-tab-groups.js";
 import { defaultToolbarConfig, toolbarConfigSignature, type ToolbarWorkspaceConfig } from "./workspace-toolbar-config.js";
-import { renderToolbarRails, closeToolbarSurfaces, type ToolbarRailSession } from "./workspace-toolbar-view.js";
+import { refreshToolbarRailCommands, renderToolbarRails, closeToolbarSurfaces, type ToolbarRailSession } from "./workspace-toolbar-view.js";
 import { buildWbsHierarchy, wbsActivityCounts, wbsMoveAvailability } from "./workspace-wbs-hierarchy.js";
 import { weightedPercentComplete, wbsStatusLabel, wbsTechniqueLabel } from "./workspace-wbs-milestones.js";
 import {
@@ -4405,6 +4405,66 @@ export function renderUsageSurfaces(container: HTMLElement, state: WorkspaceStat
   renderBottomSurface(container, state, options);
 }
 
+/**
+ * The rail session for one state - the only place the rails' capabilities are assembled.
+ *
+ * TB-FUNC-02c asked for this: the incremental selection path has to hand the rail the same
+ * projection a full render hands it, and it has to do so with no render in progress. The four
+ * presentation fields are recomputed here rather than passed in because each is a pure read of
+ * `state` and `options` - the render derives the same four for its own markup - so a second copy of
+ * the capability literal cannot drift from the first. That matters for more than tidiness: the
+ * registry reads these fields to decide whether an icon is clickable and why not, and the desktop
+ * shell's menu rows read the same rule (`workspace-desktop-shell.ts:1061`), so two builders would
+ * mean two answers for one command.
+ */
+function buildToolbarSession(state: WorkspaceState, options: WorkspaceRendererOptions): ToolbarRailSession {
+  const topLayout: WorkspaceTopLayout = state.activeMenu === "schedule" ? readWorkspaceTopLayout(state, options.activityUsage) : "table-gantt";
+  const bottomLayout: WorkspaceBottomLayout = state.activeMenu === "schedule" ? readWorkspaceBottomLayout(state, options.activityUsage) : "details";
+  return {
+    config: options.toolbarConfig ?? defaultToolbarConfig(),
+    context: {
+      activeWindow: state.activeMenu,
+      locale: state.locale,
+      capabilities: {
+        hasWbs: state.wbsNodes.length > 0,
+        hasSelectedActivity: Boolean(state.selectedActivityId),
+        hasMultiSelection: selectedActivityIdList(state).length > 1,
+        hasActivities: state.activities.length > 0,
+        hasRelationships: state.relationships.length > 0,
+        // Help's Dissolve precondition for the selected row (pages.txt:11287-11288), read off
+        // the same rows the context menu gates its own Dissolve row on, so the rail icon and a
+        // right-click of the same row can never disagree.
+        dissolveRefusal: dissolveRefusal(state.selectedActivityId, state.relationships),
+        hasLayout: Boolean(state.p6Layout),
+        canUndoLayout: Boolean(options.layoutHistory?.canUndo),
+        canRedoLayout: Boolean(options.layoutHistory?.canRedo),
+        groupByWbs: state.activityGroupBy === "wbs",
+        canAdminister: options.canAdminister === true,
+        canOpenFieldChooser: Boolean(state.p6Layout && state.p6FieldRegistry),
+        // WS-003 — Help :6045-6048 lists the top Activity Usage Spreadsheet as a stored-facts surface, so the
+        // rail reads availability through the same helper the View menu's Show-on-Top rows use (:442) instead
+        // of recomputing what "has assignment periods" means.
+        hasAssignmentPeriods: isWorkspaceTopLayoutAvailable("activity-usage-spreadsheet", state, options.activityUsage),
+      },
+      detailsVisible: bottomDetailsVisible(state, bottomLayout),
+      ganttVisible: state.visiblePanels.gantt,
+      // WS-003 — the Top Layout family needs the resolved pane, not the stored key: `topLayout` already drops a
+      // saved network or usage sheet when its facts are missing (:476). Outside the schedule window it is left
+      // unset so a disabled icon cannot read as checked.
+      activityTopLayout: state.activeMenu === "schedule" ? topLayout : undefined,
+      ganttRelationships: state.showGanttRelationships,
+      // CB-69 — the same derived band the Gantt paints its curtain from, handed to the rail so the
+      // icon's pressed state and the chart can never disagree (Help :3155-3162, :15039-15059).
+      progressSpotlight: state.progressSpotlight,
+      spotlightBand: spotlightWindow(options.dataDate ?? null, state.ganttScale, state.spotlightSpan),
+      lineNumbers: (options.presentation ?? DEFAULT_PRESENTATION).table.lineNumbers,
+    },
+    translate: (english, persian) => uiText(state.locale, english, persian),
+    onChange: options.onToolbarConfigChange ?? (() => undefined),
+    direction: state.direction,
+  };
+}
+
 function applyIncrementalWorkspaceUpdate(container: HTMLElement, previous: WorkspaceState, next: WorkspaceState, options: WorkspaceRendererOptions): boolean {
   if (!canIncrementallyUpdate(previous, next)) return false;
   const menuChanged = previous.activeMenu !== next.activeMenu;
@@ -4433,6 +4493,11 @@ function applyIncrementalWorkspaceUpdate(container: HTMLElement, previous: Works
     const stage = container.querySelector<HTMLElement>("#cp-p6-module-stage");
     if (stage) stage.outerHTML = renderP6ModuleStage(container, next, labels, options);
     refreshContextAddMenu(container, next, options);
+    // TB-FUNC-02c: a window switch changes which commands the registry will accept at all
+    // (`whenWindow`), so the rails must be repainted from the session a full render would build.
+    // Before this, every icon the previous window refused - or allowed - stayed painted that way
+    // until an unrelated rebuild happened to refresh it.
+    refreshToolbarRailCommands(container, buildToolbarSession(next, options));
     container.querySelector<HTMLElement>("[data-nav-flyout]")?.setAttribute("hidden", "");
     const schedulingReference = container.querySelector<HTMLElement>("#cp-scheduling-reference");
     if (schedulingReference) schedulingReference.hidden = next.activeMenu !== "schedule";
@@ -4497,6 +4562,11 @@ function applyIncrementalWorkspaceUpdate(container: HTMLElement, previous: Works
   // Add Relationship depends on the selected activity, so the rail follows the
   // incremental selection instead of keeping its first-paint disabled state.
   refreshContextAddMenu(container, next, options);
+  // TB-FUNC-02c: the same reason covers the tool rails, which the patch above never reached. Without
+  // this the icon for a selection-dependent command - Dissolve, Link, Unlink, Edit Activity,
+  // Predecessors, Successors, Trace Logic, Assign Resources - keeps the refusal of the paint that
+  // preceded the click, so a qualifying row reads as "select an activity in the grid first".
+  refreshToolbarRailCommands(container, buildToolbarSession(next, options));
   const details = container.querySelector<HTMLElement>("#cp-details");
   if (details) {
     const t = getWorkspaceLabels(next.locale);
@@ -5108,51 +5178,10 @@ export function renderMainWorkspace(container: HTMLElement, state: WorkspaceStat
   // Both rails are driven by one command registry and one persisted
   // configuration. The old hard-coded icon map is gone: every destination and
   // action below arrives through the registry, so customization can move,
-  // hide, reorder and dock any of them.
-  const toolbarSession: ToolbarRailSession = {
-    config: options.toolbarConfig ?? defaultToolbarConfig(),
-    context: {
-      activeWindow: state.activeMenu,
-      locale: state.locale,
-      capabilities: {
-        hasWbs: state.wbsNodes.length > 0,
-        hasSelectedActivity: Boolean(state.selectedActivityId),
-        hasMultiSelection: selectedActivityIdList(state).length > 1,
-        hasActivities: state.activities.length > 0,
-        hasRelationships: state.relationships.length > 0,
-        // Help's Dissolve precondition for the selected row (pages.txt:11287-11288), read off
-        // the same rows the context menu gates its own Dissolve row on, so the rail icon and a
-        // right-click of the same row can never disagree.
-        dissolveRefusal: dissolveRefusal(state.selectedActivityId, state.relationships),
-        hasLayout: Boolean(state.p6Layout),
-        canUndoLayout: Boolean(options.layoutHistory?.canUndo),
-        canRedoLayout: Boolean(options.layoutHistory?.canRedo),
-        groupByWbs: state.activityGroupBy === "wbs",
-        canAdminister: options.canAdminister === true,
-        canOpenFieldChooser: Boolean(state.p6Layout && state.p6FieldRegistry),
-        // WS-003 — Help :6045-6048 lists the top Activity Usage Spreadsheet as a stored-facts surface, so the
-        // rail reads availability through the same helper the View menu's Show-on-Top rows use (:442) instead
-        // of recomputing what "has assignment periods" means.
-        hasAssignmentPeriods: isWorkspaceTopLayoutAvailable("activity-usage-spreadsheet", state, options.activityUsage),
-      },
-      detailsVisible,
-      ganttVisible: state.visiblePanels.gantt,
-      // WS-003 — the Top Layout family needs the resolved pane, not the stored key: `topLayout` already drops a
-      // saved network or usage sheet when its facts are missing (:476). Outside the schedule window it is left
-      // unset so a disabled icon cannot read as checked.
-      activityTopLayout: state.activeMenu === "schedule" ? topLayout : undefined,
-      ganttRelationships: state.showGanttRelationships,
-      // CB-69 — the same derived band the Gantt paints its curtain from, handed to the rail so the
-      // icon's pressed state and the chart can never disagree (Help :3155-3162, :15039-15059).
-      progressSpotlight: state.progressSpotlight,
-      spotlightBand,
-      lineNumbers,
-    },
-    translate: (english, persian) => uiText(state.locale, english, persian),
-    onChange: options.onToolbarConfigChange ?? (() => undefined),
-    direction: state.direction,
-  };
-  const toolbarRails = renderToolbarRails(container, toolbarSession);
+  // hide, reorder and dock any of them. The session is built by the same
+  // function the incremental repaint calls (TB-FUNC-02c), so the two paths
+  // cannot state two different sets of capabilities for one screen.
+  const toolbarRails = renderToolbarRails(container, buildToolbarSession(state, options));
 
   /*
    * A preference apply is a repaint, not a page reload. The register windows keep

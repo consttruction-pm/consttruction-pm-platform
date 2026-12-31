@@ -4,6 +4,7 @@ import test from "node:test";
 import { defaultLayoutPatch, filterCriterionRowMarkup, filterValueControlMarkup, readLayoutPatch, readWelcomeDialog, renderLayoutDialogs, syncRowHeightInput, type DialogOptions } from "./workspace-dialogs.js";
 import { PORTFOLIO_SELECTION_CONTRACT, type PortfolioSelectionDialogState } from "./workspace-portfolio.js";
 import { CHART_BOX_HEIGHT_LIMITS, CHART_BOX_WIDTH_LIMITS, DEFAULT_CHART_BOX_SIZES, DEFAULT_PRESENTATION, normalizePresentation, RESOURCE_ANALYSIS_INTERVALS } from "./workspace-presentation.js";
+import { DEFAULT_USER_PREFERENCES, USER_PREFERENCE_TABS, parseUserPreferencesForm } from "./workspace-user-preferences.js";
 import type { ReportWizardCatalogue } from "./workspace-report-wizard.js";
 
 function form(entries: Record<string, string | string[]>): FormData {
@@ -1499,6 +1500,56 @@ test("the preferences dialog offers the Resource Analysis interval on the stored
   assert.ok(faFieldset);
   assert.match(faFieldset[0], /تحلیل منابع/);
   assert.match(faFieldset[0], /بازهٔ محاسبات منابع زمان‌توزیع/);
+});
+
+test("the Calculations tab offers the one box whose value a command actually reads", () => {
+  const html = renderLayoutDialogs(
+    dialogOptions({ userPreferences: { ...DEFAULT_USER_PREFERENCES, calculations: { retainLag: true } } }),
+  );
+  const fieldset = html.match(/<fieldset[^>]*data-preference-tab="calculations"[^>]*>[\s\S]*?<\/fieldset>/);
+  assert.ok(fieldset, "the User Preferences dialog must carry a Calculations tab");
+  const box = fieldset[0].match(/<input type="checkbox" name="([^"]+)"([^>]*)>/);
+  assert.ok(box, "the tab carries a checkbox at all");
+  assert.equal(box[1], "userPrefs.calculations.retainLag", "the name the panel carries is the name the register owns");
+  assert.match(box[2], /\bchecked\b/, "the stored choice is the one rendered, not the shipped default");
+  assert.match(fieldset[0], /Retain lag/);
+  assert.equal((fieldset[0].match(/<input/g) ?? []).length, 1, "one box: a control whose value nothing reads is not offered");
+  // The name the markup carries round-trips through the parser the shell calls on OK, so the panel
+  // cannot grow a box the register silently drops.
+  const submitted = parseUserPreferencesForm(form({ [box[1]]: "on" }));
+  assert.deepEqual(submitted.errors, []);
+  assert.equal(submitted.preferences.calculations.retainLag, true);
+  assert.deepEqual(parseUserPreferencesForm(form({})).preferences.calculations, { retainLag: false });
+
+  // The two groups the reference page lists here are named with the reason they are absent.
+  assert.match(fieldset[0], /Resource Assignments/);
+  assert.match(fieldset[0], /Assignment Staffing/);
+  assert.match(fieldset[0], /no reader for such a choice/);
+
+  const untouched = renderLayoutDialogs(dialogOptions());
+  const untouchedFieldset = untouched.match(/<fieldset[^>]*data-preference-tab="calculations"[^>]*>[\s\S]*?<\/fieldset>/);
+  assert.ok(untouchedFieldset);
+  assert.equal(/checked/.test(untouchedFieldset[0]), false, "an account that never marked the box sees it unmarked");
+
+  const fa = renderLayoutDialogs(
+    dialogOptions({ locale: "fa", userPreferences: { ...DEFAULT_USER_PREFERENCES, calculations: { retainLag: true } } }),
+  );
+  const faFieldset = fa.match(/<fieldset[^>]*data-preference-tab="calculations"[^>]*>[\s\S]*?<\/fieldset>/);
+  assert.ok(faFieldset);
+  assert.match(faFieldset[0], /محاسبات/);
+  assert.match(faFieldset[0], /انحلال فعالیت‌ها/);
+  assert.match(faFieldset[0], /حفظ تأخیر/);
+});
+
+test("every tab the register names is a group the dialog actually renders", () => {
+  const html = renderLayoutDialogs(dialogOptions());
+  for (const tab of USER_PREFERENCE_TABS) {
+    assert.match(
+      html,
+      new RegExp(`<fieldset[^>]*data-preference-tab="${tab}"`),
+      `USER_PREFERENCE_TABS names "${tab}" but no group carries it`,
+    );
+  }
 });
 
 test("readLayoutPatch stores the chosen interval and keeps the stored one for an unknown word", () => {

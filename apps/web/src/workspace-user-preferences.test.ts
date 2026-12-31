@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { activityDissolveRequest, dissolvePlan } from "./activity-dissolve.js";
+import type { WorkspaceRelationshipRow } from "./workspace-model.js";
 import {
   DEFAULT_USER_PREFERENCES,
   MAIL_SECURITY_PORTS,
@@ -13,6 +15,7 @@ import {
   parseUserPreferencesForm,
   readUserPreferences,
   resolveStartupMenu,
+  retainLagForDissolve,
   secretShapedName,
   serialiseUserPreferences,
   startupDialogsFor,
@@ -46,6 +49,7 @@ const SMTP: UserPreferences = {
   },
   assistance: { useNewResourceWizard: true, useNewActivityWizard: false },
   application: { startupWindow: "wbs", showIssueNavigatorAtStartup: true, showWelcomeAtStartup: false },
+  calculations: { retainLag: true },
 };
 
 test("the three Help procedures round-trip through one per-user record", () => {
@@ -53,7 +57,7 @@ test("the three Help procedures round-trip through one per-user record", () => {
   const written = writeUserPreferences("user-1", SMTP, storage);
   assert.equal(written.ok, true, written.reason ?? undefined);
   const back = readUserPreferences("user-1", storage);
-  assert.deepEqual(back, SMTP, "every field of rows 113, 114 and 116 reads back as it was stored");
+  assert.deepEqual(back, SMTP, "every field of rows 113, 114 and 116 and the Calculations box reads back as it was stored");
   assert.deepEqual(
     readUserPreferences("user-2", storage),
     DEFAULT_USER_PREFERENCES,
@@ -118,6 +122,62 @@ test("the wizard boxes decide how a row is added, and only that", () => {
   assert.equal(wizardEnabledFor({ ...SMTP, assistance: { useNewResourceWizard: false, useNewActivityWizard: true } }, "activity"), true);
 });
 
+/** A relationship row, the shape the shell's own relationship register holds. */
+function link(
+  predecessorId: string,
+  successorId: string,
+  type: WorkspaceRelationshipRow["type"],
+  lagValue = "0",
+): WorkspaceRelationshipRow {
+  return {
+    id: `${predecessorId}>${successorId}`,
+    predecessorId,
+    successorId,
+    type,
+    lagValue,
+    lagUnit: "d",
+    recordRevision: 1,
+  };
+}
+
+test("the Calculations box decides the lag a dissolve carries, and nothing else", () => {
+  // engineering:29500-29503 draws the line the box sits on: retained, "the lag from the predecessor
+  // relationship is added to the lag from the successor relationship and applied to the newly created
+  // relationship"; unmarked, "the newly created relationship has zero lag".
+  assert.equal(retainLagForDissolve(DEFAULT_USER_PREFERENCES), false, "an account that never opened the dialog dissolves exactly as it did before the box existed");
+  assert.equal(retainLagForDissolve(SMTP), true);
+  const rows = [link("A1", "A2", "FS", "1"), link("A2", "A3", "FF", "2")];
+  const retained = dissolvePlan("A2", rows, { retainLag: retainLagForDissolve(SMTP) });
+  const plain = dissolvePlan("A2", rows, { retainLag: retainLagForDissolve(DEFAULT_USER_PREFERENCES) });
+  assert.equal(retained.created.length, 1);
+  assert.equal(retained.created[0].lagValue, "3", "1d + 2d, the sum the reference page states");
+  assert.equal(retained.created[0].lagUnit, "d");
+  assert.equal(plain.created[0].lagValue, "0", "the same row pair, unmarked, rejoins at zero");
+  assert.equal(
+    activityDissolveRequest({ expectedRevision: 4, idempotencyKey: "k-1", retainLag: retainLagForDissolve(SMTP) }).retain_lag,
+    true,
+    "the box reaches the field the server reads, not only the sentence the confirmation prints",
+  );
+  assert.equal(
+    activityDissolveRequest({ expectedRevision: 4, idempotencyKey: "k-2", retainLag: retainLagForDissolve(DEFAULT_USER_PREFERENCES) }).retain_lag,
+    false,
+  );
+  // One box, one effect: it is not a second switch for the wizard or the mail profile.
+  assert.equal(wizardEnabledFor(SMTP, "resource"), true);
+  assert.equal(mailReadout(SMTP).server, "mail.cubi.example:587 (tls)");
+});
+
+test("the Calculations group is absent-safe and corrupt-refusing like the others", () => {
+  const legacy = { mail: SMTP.mail, assistance: SMTP.assistance, application: SMTP.application };
+  const parsed = parseUserPreferences(legacy);
+  assert.ok(parsed);
+  assert.deepEqual(parsed.calculations, DEFAULT_USER_PREFERENCES.calculations, "a record written before the tab existed keeps the zero-lag default");
+  assert.equal(parseUserPreferences({ ...legacy, calculations: "retain" }), null, "a group that is there and wrong is refused, not read as unchecked");
+  assert.equal(parseUserPreferences({ ...legacy, calculations: [true] }), null);
+  assert.deepEqual(findSecretShapedKeys({ ...legacy, calculations: { retainLag: true } }), []);
+  assert.equal(secretShapedName("calculations.retainLag"), false);
+});
+
 test("an smtp profile without a server or a port is refused, not half-kept", () => {
   assert.equal(parseUserPreferences({ ...SMTP, mail: { ...SMTP.mail, host: "" } }), null);
   assert.equal(parseUserPreferences({ ...SMTP, mail: { ...SMTP.mail, port: null } }), null);
@@ -147,6 +207,7 @@ test("the form is read by the names the panels carry, and the server fields foll
   form.append("userPrefs.assistance.useNewResourceWizard", "on");
   form.set("userPrefs.application.startupWindow", "schedule");
   form.append("userPrefs.application.showWelcomeAtStartup", "on");
+  form.append("userPrefs.calculations.retainLag", "on");
   form.set("formats.units", "hours");
   form.set("unrelated.field", "ignored");
   const parsed = parseUserPreferencesForm(form);
@@ -166,6 +227,7 @@ test("the form is read by the names the panels carry, and the server fields foll
   assert.equal(parsed.preferences.application.startupWindow, "schedule");
   assert.equal(parsed.preferences.application.showWelcomeAtStartup, true);
   assert.equal(parsed.preferences.application.showIssueNavigatorAtStartup, false);
+  assert.equal(parsed.preferences.calculations.retainLag, true, "a marked box sends the one value the panel carries");
 
   const cleared = new FormData();
   cleared.set("userPrefs.mail.protocol", "none");
@@ -175,6 +237,7 @@ test("the form is read by the names the panels carry, and the server fields foll
   assert.deepEqual(off.errors, [], "a protocol that names no server needs neither a host nor a port");
   assert.equal(off.preferences.mail.host, "");
   assert.equal(off.preferences.mail.port, null);
+  assert.equal(off.preferences.calculations.retainLag, false, "an unchecked box sends nothing at all, which is the zero-lag default");
 });
 
 test("the mandatory port and the address shape report what they refuse", () => {
@@ -245,6 +308,7 @@ test("the Welcome box 'Do not show this window again' rewrites one field and no 
   assert.deepEqual(suppressed.assistance, SMTP.assistance);
   assert.equal(suppressed.application.showIssueNavigatorAtStartup, true);
   assert.equal(suppressed.application.startupWindow, "wbs");
+  assert.deepEqual(suppressed.calculations, SMTP.calculations, "and it cannot turn Retain lag off behind the user's back");
   const storage = memoryStorage();
   assert.equal(writeUserPreferences("u", suppressed, storage).ok, true);
   assert.deepEqual(readUserPreferences("u", storage), suppressed);
