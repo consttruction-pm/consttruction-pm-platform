@@ -657,6 +657,25 @@ async function main() {
       // written through the same settings record the Schedule Options tab saves - and requires the row
       // to answer with activities rather than with nothing.
       const projectId = "preview-rps-01";
+      // The row's own numbers, printed for both sides of the move. A scenario that only asserts a
+      // final count cannot say which half failed: an analysis that judged nothing, one that judged
+      // everything and found it clean, or a run that never saw the new date at all.
+      const readProgress = async (label) => {
+        const state = await runCheckAgain(page);
+        const row = state.rows.find((candidate) => candidate.rule === "INVALID_PROGRESS_DATE");
+        assert(row, `the Invalid Progress Dates row vanished from the report (${label})`);
+        const measured = {
+          count: findingsCount(row),
+          base: Number(row.base),
+          population: Number(row.populationSize),
+          status: row.status,
+          percent: row.cells[3],
+          cells: row.cells,
+        };
+        log(`  S4c ${label}: ${JSON.stringify({ ...measured, cells: undefined })} cells=${JSON.stringify(row.cells)}`);
+        return measured;
+      };
+      const before = await readProgress("before the move");
       const stored = await page.evaluate(`(async () => {
         const response = await fetch(${JSON.stringify(`/api/projects/${projectId}/p6/schedule/settings`)});
         const body = await response.json().catch(() => null);
@@ -691,33 +710,34 @@ async function main() {
       })()`, { awaitPromise: true });
       assert(saved.status === 200 || saved.status === 201, `the data date move was refused: ${JSON.stringify(saved)}`);
       assert(saved.data_date === moved, `the settings record kept ${JSON.stringify(saved.data_date)}, not ${moved}`);
+      // An echo in the save response is not a stored record: the schedule query reads the settings
+      // back through the same repository the Schedule Options tab uses, so the witness reads it again.
+      const kept = await page.evaluate(`(async () => {
+        const response = await fetch(${JSON.stringify(`/api/projects/${projectId}/p6/schedule/settings`)});
+        const body = await response.json().catch(() => null);
+        return body?.schedule_options?.data_date ?? null;
+      })()`, { awaitPromise: true });
+      assert(kept === moved, `the stored data date reads back ${JSON.stringify(kept)} after saving ${moved}`);
 
-      const state = await runCheckAgain(page);
-      const progress = state.rows.find((row) => row.rule === "INVALID_PROGRESS_DATE");
-      assert(progress, "the Invalid Progress Dates row vanished when the data date moved");
-      assert(progress.status !== "skipped",
-        `a moved data date must be judged, not left unanalyzed: "${progress.cells[6]}"`);
-      const count = findingsCount(progress);
-      const base = Number(progress.base);
-      assert(Number.isSafeInteger(count) && count >= 1,
-        `a data date 120 working days ahead left ${count} invalid progress dates: ${JSON.stringify(progress.cells)}`);
-      assert(count <= base && base <= Number(progress.populationSize),
-        `the count ${count} escaped its base ${base} of ${progress.populationSize}`);
-      assert(progress.cells[3] !== "—", "a graded progress-date row must state its percentage");
+      const after = await readProgress("after the move");
+      assert(after.status !== "skipped",
+        `a moved data date must be judged, not left unanalyzed: ${JSON.stringify(after.cells)}`);
+      assert(after.count >= 1,
+        `a data date 120 days ahead left ${after.count} invalid progress dates (before: ${JSON.stringify(before)})`);
+      assert(after.count <= after.base && after.base <= after.population,
+        `the count ${after.count} escaped its base ${after.base} of ${after.population}`);
+      assert(after.percent !== "—", "a graded progress-date row must state its percentage");
       // The base is what the rule judged, so it cannot be larger than the population and a shrunk one
       // is printed beside the count rather than hidden.
-      if (base < Number(progress.populationSize)) {
-        assert(progress.cells[2].includes("/"), `a shrunk base must be printed with its count, saw "${progress.cells[2]}"`);
+      if (after.base < after.population) {
+        assert(after.cells[2].includes("/"), `a shrunk base must be printed with its count, saw "${after.cells[2]}"`);
       }
       await capture(page, "s4c-data-date-moved");
       return {
         from: options.data_date,
         to: moved,
-        status: progress.status,
-        count,
-        base,
-        percent: progress.cells[3],
-        population: Number(progress.populationSize),
+        before,
+        after: { count: after.count, base: after.base, percent: after.percent, status: after.status },
       };
     });
 
