@@ -41,6 +41,7 @@ from construction_pm.scheduling.schedule_checks import (
     ASSIGNMENT_COUNT_KEYS,
     build_schedule_check_payload,
     resolve_schedule_check_assignments,
+    resolve_schedule_check_baseline,
     resolve_schedule_check_thresholds,
 )
 
@@ -72,6 +73,15 @@ class AuthoritativeScheduleQueryProvider:
     assignment_facts_resolver: (
         Callable[[BackendScope, AuthorizationContext], Mapping[str, Mapping[str, object]] | None]
         | None
+    ) = None
+    # Help p. 52's Late Activities analysis asks a second question outside the snapshot: which baseline
+    # is the project baseline, and what finish does it give each activity. Both live in their own
+    # revision-scoped stores - the slot because an operator assigns a baseline without recapturing it,
+    # the windows because a baseline is a frozen copy of the schedule - so the seam reads both and an
+    # unwired composition leaves the analysis reported as unrun. Like the seam above it is check-only:
+    # no date, no float and no calculation identity is touched.
+    baseline_facts_resolver: (
+        Callable[[BackendScope, AuthorizationContext], Mapping[str, object] | None] | None
     ) = None
     # Execution-only float settings. The policy can change elapsed time but not
     # a calculated value; the calculation run identity stays identical for any
@@ -151,6 +161,42 @@ class AuthoritativeScheduleQueryProvider:
             )
             for activity_id in activity_ids
         }
+
+    def read_schedule_check_baseline(
+        self,
+        snapshot: ScheduleInputSnapshot,
+        auth_context: AuthorizationContext | None,
+    ) -> Mapping[str, object] | None:
+        """The project baseline's finish per activity, or ``None`` when it could not be read.
+
+        Three answers have to stay distinct here, because Help's analysis means something different by
+        each: ``None`` is "this caller could not read the baseline", the unrun case (no seam, no
+        authorized caller, a refused or failed read); ``{"assigned": False, ...}`` is "this project has
+        no project baseline", which the check reports as its own cause; and an ``assigned`` baseline
+        with no row for an activity is that activity's no-counterpart case, judged against its planned
+        finish (engineering-v26 pages.txt:30742-30749, printed p. 52 of 187). So unlike the Resource /
+        Cost read above, an empty ``finishes`` map is a real answer and is passed through as one, and
+        nothing here is padded with zeroes - padding would turn "the baseline never covered this
+        activity" into "the baseline says no date", which is a different claim about the book.
+        """
+        resolver = self.baseline_facts_resolver
+        if resolver is None or auth_context is None:
+            return None
+        if (
+            auth_context.tenant_id != snapshot.scope.tenant_id
+            or auth_context.project_id != snapshot.scope.project_id
+        ):
+            raise ScheduleEvaluationError("BASELINE_FACTS_AUTHORIZATION_SCOPE_MISMATCH")
+        try:
+            stated = resolver(snapshot.scope, auth_context)
+        except Exception:  # an unreadable baseline table is a reported gap, never a silent zero
+            return None
+        if stated is None:
+            return None
+        try:
+            return resolve_schedule_check_baseline(stated)
+        except ValueError:  # a seam that answers with an unusable shape has not answered at all
+            return None
 
     def bind_leveling_recorder(
         self, auth_context: AuthorizationContext
@@ -287,6 +333,9 @@ class AuthoritativeScheduleQueryProvider:
                 ),
                 schedule_check_thresholds=_schedule_check_thresholds(request),
                 schedule_check_assignments=self.read_schedule_check_assignments(
+                    snapshot, auth_context
+                ),
+                schedule_check_baseline=self.read_schedule_check_baseline(
                     snapshot, auth_context
                 ),
             )

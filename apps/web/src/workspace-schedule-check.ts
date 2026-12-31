@@ -61,7 +61,7 @@ export type ScheduleCheckParameter = {
   defaultThresholdHours?: { en: string; fa: string };
 };
 
-// The sixteen rules SCHEDULE_CHECK_RULES emits, in Help's tab and label order. A
+// The seventeen rules SCHEDULE_CHECK_RULES emits, in Help's tab and label order. A
 // rule can only appear here while src/construction_pm/scheduling/schedule_checks.py
 // still declares it, because an unchecked checkbox would promise an analysis the
 // product does not run.
@@ -230,6 +230,25 @@ export const SCHEDULE_CHECK_PARAMETERS: readonly ScheduleCheckParameter[] = [
     defaultEnabled: true,
     defaultTargetPercent: 0,
   },
+  // Help's "Late Activities - Activities scheduled to finish later than the project baseline"
+  // (engineering-v26 pages.txt:30742-30749, printed p. 52 of 187), which sits on the same Dates and
+  // Durations tab between Invalid Progress Dates and BEI. Like Resource / Cost its fact is outside the
+  // immutable calculation input - the baseline window is its own table and which window is the
+  // project's is an assignment - so the server reads it through an authorized seam beside the snapshot
+  // and reports the analysis in its not_run census when that read is absent, refused, or says nothing
+  // assigned. The book prints no shipped target, only "the acceptable percentage of activities that
+  // can be scheduled to finish later than their baseline finish date or have no corresponding baseline
+  // activity", so the percentage below is the product's starting point for a WARNING-severity row and
+  // the operator edits it like any other.
+  {
+    ruleId: "LATE_ACTIVITIES",
+    tab: "dates",
+    label: { en: "Late Activities - Activities scheduled to finish later than the project baseline", fa: "فعالیت‌های عقب‌افتاده - فعالیت‌هایی که دیرتر از خط پایهٔ پروژه پایان می‌یابند" },
+    helpPage: 52,
+    population: "activities",
+    defaultEnabled: true,
+    defaultTargetPercent: 10,
+  },
   // Help's "Constraints" tab of the Check Schedule dialog (pages.txt:30042-30058, printed
   // p. 39 of 187) states both analyses and both exclusions: the hard and soft percentages are
   // of activities, and "Completed activities, WBS Summary activities, Level of Effort
@@ -277,10 +296,12 @@ export const SCHEDULE_CHECK_UNEVALUATED: readonly { id: string; en: string; fa: 
   // dialog section at pages.txt:34446-34453 gives its pass rule; the server now reads the
   // assignment tables through the authorized resource and expense APIs, revision-scoped like the
   // snapshot itself, and the sheet carries the row above.
-  // Help pages.txt:16234-16236, 30742-30750: Late Activities, Baseline and BEI all
-  // compare the schedule against the project baseline. With no baseline assigned the
-  // comparison has no reference, so the analysis is refused rather than scored 100.
-  { id: "baseline", en: "Late Activities, Baseline and BEI - each one needs the project baseline to compare against", fa: "فعالیت‌های عقب‌افتاده، خط پایه و BEI - هر سه برای مقایسه به خط پایهٔ پروژه نیاز دارند" },
+  // Help pages.txt:16235, 30750-30764: Baseline and BEI both compare the schedule against the
+  // project baseline. Late Activities now has its row above because the server can read the baseline
+  // window through an authorized seam; these two need more than that read (a stored baseline window to
+  // measure completion against, and for BEI the completed-versus-baseline counts), so with no baseline
+  // assigned the comparison has no reference and the analysis is refused rather than scored 100.
+  { id: "baseline", en: "Baseline and BEI - each one needs the project baseline to compare against", fa: "خط پایه و BEI - هر دو برای مقایسه به خط پایهٔ پروژه نیاز دارند" },
   // Help pages.txt:16236: "Activities with links to closed projects". A single
   // project's calculation input cannot see another project's activities at all.
   { id: "other-projects", en: "Links to Closed Projects - the check reads one project's calculation input and cannot see another project", fa: "پیوندها به پروژه‌های بسته - این بررسی دستیار محاسبهٔ یک پروژه را می‌خواند و پروژهٔ دیگر را نمی‌بیند" },

@@ -59,6 +59,10 @@ _SCHEDULE_CHECK_NOTES: Final[Mapping[str, str]] = {
     "DANGLING_START": "an activity has predecessors but none drives its start",
     "DANGLING_FINISH": "an activity has successors but none is driven by its finish",
     "INVALID_PROGRESS_DATE": "an activity's progress date is wrong against the data date",
+    # Help v26 states both halves of this analysis and the three kinds it takes out
+    # (engineering-v26 pages.txt:30742-30749, printed p. 52 of 187), so the note names the reference
+    # the activity was measured against rather than repeating the title.
+    "LATE_ACTIVITIES": "an activity is scheduled past its project baseline finish, or past its planned finish when the baseline has no counterpart for it",
 }
 
 _FACT_REGISTERS: Final[tuple[tuple[str, str, str, str, tuple[str, ...], str | None], ...]] = (

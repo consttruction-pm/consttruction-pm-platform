@@ -732,12 +732,14 @@ def test_query_exposes_negative_float_diagnostic_in_fact_and_explanation():
     # The analysis with no data date to divide by is named, not counted as clean. So are the two
     # analyses whose number the operator owns: Help prints a default for Long Lags only, and a zero
     # count for an unset Large Float would read as "checked and clean". Resource / Cost joins them
-    # because this provider was built with no assignment read at all - the honest answer for a
-    # composition that cannot see the assignment tables, tested below with one wired.
+    # because this provider was built with no assignment read at all, and Late Activities because it
+    # was built with no baseline read - the honest answers for a composition that cannot see those
+    # tables, tested below with each one wired.
     assert [entry["rule_id"] for entry in check["not_run"]] == [
         "INVALID_PROGRESS_DATE",
         "LARGE_DURATION",
         "LARGE_FLOAT",
+        "LATE_ACTIVITIES",
         "RESOURCE_COST",
     ]
     assert check["thresholds"] == {"LONG_LAG_WORKING_DAYS": "44"}
@@ -776,6 +778,7 @@ def test_query_exposes_negative_float_diagnostic_in_fact_and_explanation():
     }
     assert [entry["rule_id"] for entry in with_values["not_run"]] == [
         "INVALID_PROGRESS_DATE",
+        "LATE_ACTIVITIES",
         "RESOURCE_COST",
     ]
     rows = {rule["rule_id"]: rule for rule in with_values["rules"]}
@@ -855,6 +858,25 @@ def _assignment_facts(**counts_by_activity):
     return resolver
 
 
+def _baseline_facts(baseline_id="BL-1", assigned=True, **finishes_by_activity):
+    """A seam that answers Help p. 52's question the way the two baseline stores would.
+
+    ``finishes_by_activity`` maps an activity to the ISO planned finish its baseline row carries; an
+    activity left out is one the captured baseline never covered, which is the case Help wrote the
+    second clause of the pass rule for. ``assigned=False`` states the other answer: this project has no
+    project baseline at all.
+    """
+
+    def resolver(scope, auth_context):
+        return {
+            "assigned": assigned,
+            "baseline_id": baseline_id if assigned else None,
+            "finishes": dict(finishes_by_activity),
+        }
+
+    return resolver
+
+
 def test_resource_cost_analysis_waits_for_an_assignment_read():
     """A composition that cannot see the assignment tables reports the analysis, never a zero."""
     service, context = _negative_float_query_service("S-NF-NOASSIGN")
@@ -922,6 +944,7 @@ def test_assignment_read_answers_the_resource_cost_row_without_touching_the_calc
         "INVALID_PROGRESS_DATE",
         "LARGE_DURATION",
         "LARGE_FLOAT",
+        "LATE_ACTIVITIES",
     ]
 
     # The strongest claim a check-only input can make: the calculation itself is untouched. Same
@@ -1002,6 +1025,189 @@ def test_assignment_read_refuses_a_scope_it_was_not_granted():
     assert provider.read_schedule_check_assignments(snapshot, granted) == {
         "A": {"resource_count": 1, "role_count": 0, "expense_count": 0},
         "B": {"resource_count": 0, "role_count": 0, "expense_count": 0},
+    }
+
+
+def test_late_activities_analysis_waits_for_a_baseline_read():
+    """A composition that cannot see the baseline tables reports the analysis, never a clean sheet."""
+    service, context = _negative_float_query_service("S-NF-NOBASELINE")
+    auth = AuthorizationContext("T-1", "P-1", "user-1", frozenset({"viewer"}))
+    scope = ControlScope("T-1", "P-1", 9)
+
+    check = service.execute(
+        ScheduleQueryRequest(
+            "Q-BASELINE-OFF",
+            scope,
+            "user-1",
+            "check schedule",
+            constraints={"snapshot_id": "S-NF-NOBASELINE"},
+        ),
+        auth_context=auth,
+        calculation_context=context,
+    ).data["schedule_check"]
+
+    assert [entry["rule_id"] for entry in check["not_run"] if entry["rule_id"] == "LATE_ACTIVITIES"] == [
+        "LATE_ACTIVITIES"
+    ]
+    assert "no project baseline facts" in " ".join(
+        entry["reason"] for entry in check["not_run"]
+    )
+    # Absent from ``rules`` rather than zero: a row saying none of these two activities is late would
+    # be the cleaner answer than the one that was measured.
+    assert "LATE_ACTIVITIES" not in {rule["rule_id"] for rule in check["rules"]}
+
+
+def test_baseline_read_answers_the_late_activities_row_without_touching_the_calculation():
+    """The injected baseline changes one report row and nothing the scheduler computed."""
+    late, _ = _negative_float_query_service(
+        "S-NF-BASELINE", baseline_facts_resolver=_baseline_facts(A="2020-01-01")
+    )
+    on_time, _ = _negative_float_query_service(
+        "S-NF-BASELINE", baseline_facts_resolver=_baseline_facts(A="2030-01-01", B="2030-01-01")
+    )
+    plain, plain_context = _negative_float_query_service("S-NF-BASELINE")
+    auth = AuthorizationContext("T-1", "P-1", "user-1", frozenset({"viewer"}))
+    scope = ControlScope("T-1", "P-1", 9)
+
+    def run(service, query_id):
+        return service.execute(
+            ScheduleQueryRequest(
+                query_id, scope, "user-1", "check schedule",
+                constraints={"snapshot_id": "S-NF-BASELINE"},
+            ),
+            auth_context=auth,
+            calculation_context=plain_context,
+        ).data
+
+    answered = run(late, "Q-BASELINE-LATE")
+    check = answered["schedule_check"]
+    rows = {rule["rule_id"]: rule for rule in check["rules"]}
+    # A is judged and is late; B is in no baseline row and states no planned finish, so it leaves both
+    # halves of the fraction instead of passing quietly.
+    assert rows["LATE_ACTIVITIES"] == {
+        "rule_id": "LATE_ACTIVITIES",
+        "severity": "WARNING",
+        "count": 1,
+        "analysed": 1,
+    }
+    finding = [item for item in check["findings"] if item["rule_id"] == "LATE_ACTIVITIES"]
+    assert [item["activity_id"] for item in finding] == ["A"]
+    assert finding[0]["details"]["case"] == "LATER_THAN_BASELINE_FINISH"
+    assert finding[0]["details"]["baseline_id"] == "BL-1"
+    # The reference is the baseline's own date, echoed back so the operator can see what was compared.
+    assert finding[0]["details"]["reference_finish"] == "2020-01-01"
+    assert finding[0]["details"]["scheduled_finish"] > "2020-01-01"
+
+    # The same seam with a baseline nobody could be late against: the analysis still runs, and now it
+    # really does say zero over two activities.
+    clean = run(on_time, "Q-BASELINE-CLEAN")["schedule_check"]
+    clean_rows = {rule["rule_id"]: rule for rule in clean["rules"]}
+    assert clean_rows["LATE_ACTIVITIES"]["count"] == 0
+    assert clean_rows["LATE_ACTIVITIES"]["analysed"] == 2
+
+    # Check-only in the strongest sense: same snapshot, same calculation identity, same dates.
+    unasked = run(plain, "Q-BASELINE-PLAIN")
+    assert answered["calculation_run_identity"] == unasked["calculation_run_identity"]
+    assert {key: value for key, value in check.items() if key not in {"rules", "not_run", "findings", "counts"}} == {
+        key: value
+        for key, value in unasked["schedule_check"].items()
+        if key not in {"rules", "not_run", "findings", "counts"}
+    }
+
+
+def test_baseline_read_that_fails_or_answers_badly_is_a_reported_gap():
+    """An unreadable baseline must not read as a project that is on time against nothing."""
+    def refusing(scope, auth_context):
+        raise RuntimeError("p6_baseline_activity is not reachable")
+
+    def lying(scope, auth_context):
+        return {"assigned": True, "baseline_id": None, "finishes": {}}
+
+    def silent(scope, auth_context):
+        return None
+
+    for broken in (refusing, lying, silent):
+        service, context = _negative_float_query_service(
+            "S-NF-BROKENBASELINE", baseline_facts_resolver=broken
+        )
+        check = service.execute(
+            ScheduleQueryRequest(
+                "Q-BASELINE-BROKEN",
+                ControlScope("T-1", "P-1", 9),
+                "user-1",
+                "check schedule",
+                constraints={"snapshot_id": "S-NF-BROKENBASELINE"},
+            ),
+            auth_context=AuthorizationContext("T-1", "P-1", "user-1", frozenset({"viewer"})),
+            calculation_context=context,
+        ).data["schedule_check"]
+        assert [entry["rule_id"] for entry in check["not_run"] if entry["rule_id"] == "LATE_ACTIVITIES"] == [
+            "LATE_ACTIVITIES"
+        ], broken.__name__
+        assert "LATE_ACTIVITIES" not in {rule["rule_id"] for rule in check["rules"]}, broken.__name__
+
+
+def test_a_project_without_an_assigned_baseline_says_so_on_its_own():
+    """``assigned: False`` is a project fact, and the sheet has to name it as one.
+
+    Reporting it with the "no facts were given" wording would tell the operator the read broke; saying
+    the analysis ran over zero activities would tell them the project is on time.
+    """
+    service, context = _negative_float_query_service(
+        "S-NF-UNASSIGNED",
+        baseline_facts_resolver=_baseline_facts(assigned=False),
+    )
+    check = service.execute(
+        ScheduleQueryRequest(
+            "Q-BASELINE-NONE",
+            ControlScope("T-1", "P-1", 9),
+            "user-1",
+            "check schedule",
+            constraints={"snapshot_id": "S-NF-UNASSIGNED"},
+        ),
+        auth_context=AuthorizationContext("T-1", "P-1", "user-1", frozenset({"viewer"})),
+        calculation_context=context,
+    ).data["schedule_check"]
+
+    gap = {entry["rule_id"]: entry["reason"] for entry in check["not_run"]}
+    assert "no project baseline assigned" in gap["LATE_ACTIVITIES"]
+    assert "given no project baseline facts" not in gap["LATE_ACTIVITIES"]
+    assert "LATE_ACTIVITIES" not in {rule["rule_id"] for rule in check["rules"]}
+
+
+def test_baseline_read_refuses_a_scope_it_was_not_granted():
+    """The seam is handed the snapshot's scope, so an actor from elsewhere never reaches the stores."""
+    from construction_pm.backend_p0.authoritative_schedule_query import (
+        AuthoritativeScheduleQueryProvider,
+    )
+    from construction_pm.schedule_evaluator import ScheduleEvaluationError
+    from types import SimpleNamespace
+    import json
+
+    provider = AuthoritativeScheduleQueryProvider(
+        None, lambda: None, baseline_facts_resolver=_baseline_facts(A="2020-01-01")
+    )
+    snapshot = SimpleNamespace(
+        scope=ControlScope("T-1", "P-1", 9),
+        canonical_payload=json.dumps({"activities": [{"id": "A"}, {"id": "B"}]}),
+    )
+    elsewhere = AuthorizationContext("T-1", "P-2", "user-1", frozenset({"viewer"}))
+    try:
+        provider.read_schedule_check_baseline(snapshot, elsewhere)
+    except ScheduleEvaluationError as exc:
+        assert "BASELINE_FACTS_AUTHORIZATION_SCOPE_MISMATCH" in str(exc)
+    else:
+        raise AssertionError("an out-of-scope baseline read was allowed")
+
+    # No authorized caller means no read, which is the same reported gap as no seam at all.
+    assert provider.read_schedule_check_baseline(snapshot, None) is None
+
+    # With the right caller the answer is the check's own shape, dates parsed and all.
+    granted = AuthorizationContext("T-1", "P-1", "user-1", frozenset({"viewer"}))
+    assert provider.read_schedule_check_baseline(snapshot, granted) == {
+        "assigned": True,
+        "baseline_id": "BL-1",
+        "finishes": {"A": date(2020, 1, 1)},
     }
 
 

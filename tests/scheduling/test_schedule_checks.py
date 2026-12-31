@@ -9,7 +9,9 @@ import pytest
 
 from construction_pm.scheduling.activity import Activity, ActivityStatus, ActivityType
 from construction_pm.scheduling.constraints import ActivityConstraint, ConstraintType
+from construction_pm.scheduling.forward_pass import ScheduledActivity
 from construction_pm.scheduling.relationships import Relationship, RelationshipType
+from construction_pm.scheduling.schedule import ScheduleResult
 from construction_pm.scheduling.schedule_checks import (
     LONG_LAG_WORKING_DAYS,
     SCHEDULE_CHECK_RULES,
@@ -17,10 +19,12 @@ from construction_pm.scheduling.schedule_checks import (
     build_schedule_check_payload,
     evaluate_schedule_checks,
     resolve_schedule_check_assignments,
+    resolve_schedule_check_baseline,
     schedule_check_analyses,
     schedule_check_rule_populations,
 )
-from construction_pm.scheduling.time_duration import DurationUnit
+from construction_pm.scheduling.time_duration import DurationUnit, TimeQuantity
+from construction_pm.scheduling.time_forward_pass import TimeScheduledActivity
 
 
 _RULE_INDEX = {rule.rule_id.value: index for index, rule in enumerate(SCHEDULE_CHECK_RULES)}
@@ -417,6 +421,16 @@ def test_analyses_without_an_input_are_named_instead_of_counting_zero():
                 "activity could be tested against the pass rule"
             ),
         },
+        # Late Activities reads a fourth fact outside the snapshot - the project baseline's own finish
+        # dates - so a caller that reads none is named for its own reason rather than scored against
+        # an empty baseline.
+        {
+            "rule_id": "LATE_ACTIVITIES",
+            "reason": (
+                "this calculation was given no project baseline facts, so no activity could be "
+                "compared with a baseline finish date"
+            ),
+        },
     )
     reported = build_schedule_check_payload(
         findings,
@@ -449,6 +463,7 @@ def test_analyses_without_an_input_are_named_instead_of_counting_zero():
         "LARGE_FLOAT",
         "LARGE_DURATION",
         "RESOURCE_COST",
+        "LATE_ACTIVITIES",
     ]
     assert [
         entry["rule_id"]
@@ -457,7 +472,7 @@ def test_analyses_without_an_input_are_named_instead_of_counting_zero():
             date_result=dated_result,
             thresholds={"LARGE_FLOAT_WORKING_DAYS": 10, "LARGE_DURATION_WORKING_DAYS": 10},
         )
-    ] == ["LARGE_FLOAT", "RESOURCE_COST"]
+    ] == ["LARGE_FLOAT", "RESOURCE_COST", "LATE_ACTIVITIES"]
     assert (
         "no activity in this calculation states a total float in working days"
         in schedule_check_analyses(
@@ -624,6 +639,9 @@ def test_rule_populations_are_the_population_each_analysis_read():
         # so the analysis has an empty base. The payload does not publish a zero-percentage row for it;
         # ``not_run`` names it instead, which is what the next assertion pair shows.
         "RESOURCE_COST": 0,
+        # Late Activities needs a baseline read as well as a calculated finish, and this caller gave it
+        # neither, so it has an empty base for the same reason and is likewise named in ``not_run``.
+        "LATE_ACTIVITIES": 0,
     }
     findings = evaluate_schedule_checks(source, date_result=date_result)
     counts = {rule_id.value: 0 for rule_id in ScheduleCheckRuleId}
@@ -849,6 +867,7 @@ def test_threshold_analyses_wait_for_the_operators_value():
         "LARGE_FLOAT",
         "LARGE_DURATION",
         "RESOURCE_COST",
+        "LATE_ACTIVITIES",
     ]
     assert "no Large Float threshold is set" in analyses[1]["reason"]
     assert "no Large Duration threshold is set" in analyses[2]["reason"]
@@ -857,11 +876,11 @@ def test_threshold_analyses_wait_for_the_operators_value():
     assert [item.rule_id.value for item in findings].count("LARGE_FLOAT") == 0
     assert [item.rule_id.value for item in findings].count("LARGE_DURATION") == 0
 
-    # Supplied values switch both analyses on, and only the data-date gap is left to report.
+    # Supplied values switch both analyses on. The data-date gap and the unread baseline are left.
     thresholds = {"LARGE_FLOAT_WORKING_DAYS": 10, "LARGE_DURATION_WORKING_DAYS": 20}
     assert [entry["rule_id"] for entry in schedule_check_analyses(
         source, date_result=date_result, thresholds=thresholds, assignments=facts
-    )] == ["INVALID_PROGRESS_DATE"]
+    )] == ["INVALID_PROGRESS_DATE", "LATE_ACTIVITIES"]
     switched = evaluate_schedule_checks(source, date_result=date_result, thresholds=thresholds)
     assert {item.rule_id.value for item in switched} == {
         "OPEN_START",
@@ -889,7 +908,10 @@ def test_threshold_analyses_wait_for_the_operators_value():
     assert listed["LARGE_FLOAT"]["count"] == 1
     assert listed["LARGE_FLOAT"]["analysed"] == 1
     assert listed["LARGE_DURATION"]["count"] == 1
-    assert [entry["rule_id"] for entry in payload["not_run"]] == ["INVALID_PROGRESS_DATE"]
+    assert [entry["rule_id"] for entry in payload["not_run"]] == [
+        "INVALID_PROGRESS_DATE",
+        "LATE_ACTIVITIES",
+    ]
 
 
 def test_large_float_counts_an_activity_once_over_the_value():
@@ -983,6 +1005,7 @@ def test_large_duration_measures_remaining_work_not_the_budget():
     )] == [
         ("INVALID_PROGRESS_DATE", "no data date is set,"),
         ("LARGE_FLOAT", "no Large Float thres"),
+        ("LATE_ACTIVITIES", "this calculation was"),
     ]
     # The activity Help excludes but nothing is assigned to is still not a finding, and the one it
     # keeps and that carries no assignment is.
@@ -1082,4 +1105,262 @@ def test_hour_stated_floats_stay_out_of_the_large_float_analysis():
     gap = {entry["rule_id"]: entry["reason"] for entry in analyses}
     assert "states a total float in working days" in gap["LARGE_FLOAT"]
     assert "LARGE_DURATION" not in gap
+
+
+def _early_result(**finishes):
+    """A calculation answer in the shape ``schedule.py`` really returns.
+
+    Built from the dataclasses rather than a ``SimpleNamespace`` on purpose: the Late Activities rule
+    reads ``early_activities[id].finish``, the same field ``p6_activity_scheduler_outputs.py:50`` maps
+    onto P6's ``remaining_early_finish_date``, and a stand-in that only carries the attribute the test
+    invented is how the progress-date rule drifted from the real result.
+    """
+    rows = {
+        activity_id: ScheduledActivity(
+            activity_id=activity_id, start=finish, finish=finish, duration=1
+        )
+        for activity_id, finish in finishes.items()
+    }
+    return ScheduleResult(
+        activities=rows,
+        floats={},
+        project_finish=max(rows.values(), key=lambda row: row.finish).finish,
+        early_activities=rows,
+    )
+
+
+def test_late_activities_judges_both_of_helps_clauses():
+    """Help p. 52 compares each activity with its baseline row, and with its plan when it has none.
+
+    "the percentage of activities that are scheduled to finish later than the corresponding activity
+    in the project baseline … it is considered to fail this test if its remaining early finish date is
+    later than its planned finish date" (engineering-v26 pages.txt:30742-30749). The second clause is a
+    failure of this analysis, not a separate one, so it has to appear in the same list.
+    """
+    source = _source(
+        Activity("A", 1, planned_finish=date(2026, 3, 1)),
+        Activity("B", 1, planned_finish=date(2026, 3, 1)),
+        Activity("C", 1, planned_finish=date(2026, 2, 10)),
+        Activity("D", 1),
+        Activity("M", 0, activity_type=ActivityType.START_MILESTONE, planned_finish=date(2026, 1, 1)),
+        Activity("W", 1, activity_type=ActivityType.WBS_SUMMARY, planned_finish=date(2026, 1, 1)),
+        Activity("L", 1, activity_type=ActivityType.LEVEL_OF_EFFORT, planned_finish=date(2026, 1, 1)),
+        relationships=(),
+    )
+    date_result = _early_result(
+        A=date(2026, 2, 25),
+        B=date(2026, 2, 25),
+        C=date(2026, 2, 25),
+        D=date(2026, 2, 25),
+        M=date(2026, 2, 25),
+        W=date(2026, 2, 25),
+        L=date(2026, 2, 25),
+    )
+    baseline = {
+        "assigned": True,
+        "baseline_id": "BL-2026",
+        "finishes": {
+            "A": "2026-02-20",  # late against its counterpart
+            "B": "2026-03-02",  # on time against its counterpart
+            "M": "2026-01-01",  # excluded kinds: late, and invisible
+            "W": "2026-01-01",
+            "L": "2026-01-01",
+        },
+    }
+
+    late = [
+        item
+        for item in evaluate_schedule_checks(
+            source, date_result=date_result, baseline=baseline
+        )
+        if item.rule_id is ScheduleCheckRuleId.LATE_ACTIVITIES
+    ]
+    assert [item.activity_id for item in late] == ["A", "C"]
+    assert late[0].message == (
+        "activity A is scheduled to finish later than the project baseline "
+        "(scheduled 2026-02-25, reference 2026-02-20)"
+    )
+    assert late[0].details["case"] == "LATER_THAN_BASELINE_FINISH"
+    assert late[0].details["baseline_id"] == "BL-2026"
+    assert late[1].details["case"] == "NO_BASELINE_COUNTERPART_LATER_THAN_PLAN"
+    assert late[1].message == (
+        "activity C has no counterpart in the project baseline and is scheduled past its planned "
+        "finish (scheduled 2026-02-25, reference 2026-02-10)"
+    )
+
+    # D is not a finding and not in the base either: with neither a baseline row nor a planned finish
+    # there is nothing to be late against, and counting it would report a share of a population the
+    # rule never judged.
+    bases = schedule_check_rule_populations(source, date_result=date_result, baseline=baseline)
+    assert bases["LATE_ACTIVITIES"] == 3
+    assert (
+        [entry["rule_id"] for entry in schedule_check_analyses(
+            source, date_result=date_result, baseline=baseline
+        )
+         if entry["rule_id"] == "LATE_ACTIVITIES"]
+        == []
+    )
+
+
+def test_late_activities_reports_an_analysis_that_could_not_run_four_ways():
+    """Nothing read, nothing assigned, nothing calculated, nothing judgeable: four different causes."""
+    source = _source(
+        Activity("A", 1, planned_finish=date(2026, 2, 1)),
+        Activity("M", 0, activity_type=ActivityType.START_MILESTONE, planned_finish=date(2026, 2, 1)),
+        relationships=(),
+    )
+    date_result = _early_result(A=date(2026, 2, 25), M=date(2026, 2, 25))
+    assigned = {"assigned": True, "baseline_id": "BL", "finishes": {"A": "2026-02-01"}}
+
+    # No facts at all is a caller that never read the baseline tables.
+    assert "given no project baseline facts" in _late_reason(schedule_check_analyses(source))
+    # An assigned slot that says the project has no project baseline is a fact the operator can act on,
+    # and a different sentence: comparing every activity against nothing would pass them all.
+    assert "no project baseline assigned" in _late_reason(
+        schedule_check_analyses(
+            source,
+            date_result=date_result,
+            baseline={"assigned": False, "baseline_id": None, "finishes": {}},
+        )
+    )
+    # Assigned baseline, but this caller supplied no calculation, so there is no scheduled finish.
+    assert "no calculated early finish date" in _late_reason(
+        schedule_check_analyses(source, baseline=assigned)
+    )
+    # Every judgeable activity removed: only a milestone is left, and Help keeps milestones out.
+    only_milestones = _source(
+        Activity("M", 0, activity_type=ActivityType.START_MILESTONE, planned_finish=date(2026, 2, 1)),
+        relationships=(),
+    )
+    assert "produced an early finish for is one this analysis can judge" in _late_reason(
+        schedule_check_analyses(
+            only_milestones,
+            date_result=_early_result(M=date(2026, 2, 25)),
+            baseline={"assigned": True, "baseline_id": "BL", "finishes": {"M": "2026-02-01"}},
+        )
+    )
+    # A baseline that names no activity here is still an assigned baseline with a reference for nobody:
+    # the activities fall to the no-counterpart clause against their own planned finish, which is why
+    # an empty map is not reported as unrun.
+    empty_reference = {"assigned": True, "baseline_id": "BL", "finishes": {}}
+    assert (
+        _late_reason(
+            schedule_check_analyses(source, date_result=date_result, baseline=empty_reference)
+        )
+        == ""
+    )
+    assert schedule_check_rule_populations(
+        source, date_result=date_result, baseline=empty_reference
+    )["LATE_ACTIVITIES"] == 1
+
+
+def _late_reason(analyses):
+    """The Late Activities line of a not-run census, or absent when the analysis ran."""
+    for entry in analyses:
+        if entry["rule_id"] == "LATE_ACTIVITIES":
+            return entry["reason"]
+    return ""
+
+
+def test_baseline_facts_are_validated_before_any_activity_is_judged():
+    """A half-stated baseline is refused: a silent blank would move an activity to the wrong clause."""
+    assert resolve_schedule_check_baseline(None) is None
+    with pytest.raises(ValueError, match="must be a mapping"):
+        resolve_schedule_check_baseline(["BL"])
+    with pytest.raises(ValueError, match="not baseline facts"):
+        resolve_schedule_check_baseline(
+            {"assigned": True, "baseline_id": "BL", "finishes": {}, "planned_finish": "2026-01-01"}
+        )
+    with pytest.raises(ValueError, match="do not state assigned"):
+        resolve_schedule_check_baseline({"baseline_id": "BL", "finishes": {}})
+    with pytest.raises(ValueError, match="yes or no"):
+        resolve_schedule_check_baseline({"assigned": "yes", "baseline_id": "BL", "finishes": {}})
+    with pytest.raises(ValueError, match="plain baseline id"):
+        resolve_schedule_check_baseline({"assigned": True, "baseline_id": "   ", "finishes": {}})
+    with pytest.raises(ValueError, match="without naming it"):
+        resolve_schedule_check_baseline({"assigned": True, "baseline_id": None, "finishes": {}})
+    with pytest.raises(ValueError, match="must be a mapping"):
+        resolve_schedule_check_baseline({"assigned": True, "baseline_id": "BL", "finishes": ["A"]})
+    with pytest.raises(ValueError, match="non-empty activity id"):
+        resolve_schedule_check_baseline(
+            {"assigned": True, "baseline_id": "BL", "finishes": {"  ": "2026-01-01"}}
+        )
+    for bad in ("next tuesday", "2026-13-01", "20260101", None, 5, True):
+        with pytest.raises(ValueError, match="is not a date"):
+            resolve_schedule_check_baseline(
+                {"assigned": True, "baseline_id": "BL", "finishes": {"A": bad}}
+            )
+
+    # An unassigned slot is a complete answer, and the only shape that may carry no id.
+    assert resolve_schedule_check_baseline(
+        {"assigned": False, "baseline_id": None, "finishes": {}}
+    ) == {"assigned": False, "baseline_id": None, "finishes": {}}
+
+    # ISO text is what the authorized read publishes, and the mapping is copied: a caller that mutates
+    # its own facts afterwards cannot move a report that was already built.
+    raw = {"assigned": True, "baseline_id": "  BL-1 ", "finishes": {"A": "2026-02-20"}}
+    resolved = resolve_schedule_check_baseline(raw)
+    assert resolved["baseline_id"] == "BL-1"
+    assert resolved["finishes"] == {"A": date(2026, 2, 20)}
+    raw["finishes"]["B"] = "2026-03-01"
+    assert resolved["finishes"] == {"A": date(2026, 2, 20)}
+
+
+def test_late_activities_reads_the_early_finish_off_the_real_result():
+    """``early_activities`` decides what "scheduled to finish" means, on both result shapes.
+
+    An As-Late-As-Possible run keeps its late dates in ``activities``, so preferring that map would
+    compare the baseline with a date Help's sentence does not name. ``activities`` is only a fallback
+    for a result that carries no early-pass map at all, and the calendar-aware result is read the same
+    way through its own ``early_activities``.
+    """
+    source = _source(Activity("A", 1), relationships=())
+    baseline = {"assigned": True, "baseline_id": "BL", "finishes": {"A": "2026-02-20"}}
+    early = {
+        "A": ScheduledActivity("A", date(2026, 2, 25), date(2026, 2, 25), 1),
+    }
+    late = {
+        "A": ScheduledActivity("A", date(2026, 3, 10), date(2026, 3, 10), 1),
+    }
+    result = ScheduleResult(
+        activities=late,
+        floats={},
+        project_finish=date(2026, 3, 10),
+        early_activities=early,
+        late_activities=late,
+    )
+
+    def late_findings(**kwargs):
+        return [
+            item
+            for item in evaluate_schedule_checks(source, baseline=baseline, **kwargs)
+            if item.rule_id is ScheduleCheckRuleId.LATE_ACTIVITIES
+        ]
+
+    assert [item.details["scheduled_finish"] for item in late_findings(date_result=result)] == [
+        "2026-02-25"
+    ]
+
+    # A result with no early-pass map at all still answers, from the rows it does carry.
+    only_activities = ScheduleResult(
+        activities=late, floats={}, project_finish=date(2026, 3, 10)
+    )
+    assert [item.details["scheduled_finish"] for item in late_findings(date_result=only_activities)] == [
+        "2026-03-10"
+    ]
+
+    # The time-aware result carries datetimes; the date it is late against is the same calendar day.
+    time_rows = {
+        "A": TimeScheduledActivity(
+            activity_id="A",
+            start=datetime(2026, 2, 25, 8, 0),
+            finish=datetime(2026, 2, 25, 16, 0),
+            duration=TimeQuantity.working_days(1),
+        )
+    }
+    assert [
+        item.details["scheduled_finish"]
+        for item in late_findings(time_result=SimpleNamespace(early_activities=time_rows))
+    ] == ["2026-02-25"]
+
 

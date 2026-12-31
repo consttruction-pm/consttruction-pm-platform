@@ -6,6 +6,7 @@ import {
   SCHEDULE_CHECK_PARAMETERS,
   SCHEDULE_CHECK_STORAGE_PREFIX,
   SCHEDULE_CHECK_TABS,
+  SCHEDULE_CHECK_UNEVALUATED,
   defaultScheduleCheckSettings,
   evaluateScheduleCheck,
   formatScheduleCheckPercent,
@@ -75,10 +76,10 @@ function checkWith(patch: Partial<ScheduleCheck> = {}): ScheduleCheck {
   };
 }
 
-test("Help's sheet declares the three tabs and the sixteen evaluable parameters", () => {
+test("Help's sheet declares the three tabs and the seventeen evaluable parameters", () => {
   assert.deepEqual(SCHEDULE_CHECK_TABS.map((tab) => tab.id), ["relationships", "dates", "constraints"]);
   assert.equal(scheduleCheckParametersForTab("relationships").length, 10);
-  assert.equal(scheduleCheckParametersForTab("dates").length, 4);
+  assert.equal(scheduleCheckParametersForTab("dates").length, 5);
   assert.equal(scheduleCheckParametersForTab("constraints").length, 2);
   for (const parameter of SCHEDULE_CHECK_PARAMETERS) {
     assert.ok(SCHEDULE_CHECK_TABS.some((tab) => tab.id === parameter.tab), `${parameter.ruleId} sits on a Help tab`);
@@ -225,7 +226,7 @@ test("a check compares the server's counts with the user's targets", () => {
   assert.equal(rows.get("RESOURCE_COST")!.baseSize, 60);
   assert.equal(rows.get("RESOURCE_COST")!.populationSize, 100);
   assert.equal(rows.get("RESOURCE_COST")!.status, "fail");
-  assert.deepEqual(report.totals, { pass: 3, fail: 4, skipped: 9, findings: 4 }, "the two threshold rows wait for the operator's number");
+  assert.deepEqual(report.totals, { pass: 3, fail: 4, skipped: 10, findings: 4 }, "the threshold rows wait for the operator's number and Late Activities for a baseline the fixture never answers");
   assert.deepEqual(report.population, { activities: 100, relationships: 200 });
   assert.equal(report.snapshotId, "S-1");
 });
@@ -298,6 +299,59 @@ test("an analysis the engine could not run is marked with the engine's reason", 
     .find((line) => line.startsWith("Invalid Progress Dates"));
   assert.ok(rowLine, "the unrun analysis is still a row in the saved report");
   assert.match(rowLine!, /,dates,INFO,activities,100,100,0,,0,,skipped,"no data date is set, so Help's progress-date cases have no reference date"$/);
+});
+
+/**
+ * Help's Late Activities row (engineering-v26 pages.txt:30742-30749, printed p. 52 of 187) answers two
+ * things the sheet cannot decide alone: what the project baseline says about each activity, and which
+ * activities it excludes ("Milestones, WBS Summary activities, and Level of Effort activities"). Both
+ * come from the server, which prints the shrunk base under `rules[].analysed`, so the percentage here
+ * divides by the activities the baseline could actually describe.
+ */
+test("late activities divides by the base the baseline read could describe", () => {
+  const settings = defaultScheduleCheckSettings();
+  const late = (count: number) => checkWith({
+    rules: [...checkWith().rules, { ruleId: "LATE_ACTIVITIES", severity: "WARNING", count, analysed: 40 }],
+  });
+
+  const failing = evaluateScheduleCheck(late(5), settings).rows.find((row) => row.ruleId === "LATE_ACTIVITIES")!;
+  assert.equal(failing.population, "activities");
+  assert.equal(failing.percent, 12.5, "5 of the 40 activities the baseline covers, not of the 100 in the project");
+  assert.equal(failing.baseSize, 40);
+  assert.equal(failing.populationSize, 100);
+  assert.equal(failing.status, "fail", "the shipped target lets 10% of activities run past the baseline");
+  assert.equal(failing.thresholdKey, null, "Help gives this analysis a target only, never a threshold");
+  assert.match(failing.label.en, /^Late Activities - Activities scheduled to finish later than the project baseline$/);
+
+  const passing = evaluateScheduleCheck(late(4), settings).rows.find((row) => row.ruleId === "LATE_ACTIVITIES")!;
+  assert.equal(passing.percent, 10);
+  assert.equal(passing.status, "pass", "4 of 40 is exactly the target the sheet ships");
+});
+
+/**
+ * The same rule with no baseline behind it is a different answer. The engine leaves the rule out of
+ * `rules` and says so in its census, and the sheet must print that sentence instead of the 0% a row
+ * with nothing to compare would otherwise look like.
+ */
+test("late activities with nothing to compare against reads as unchecked, not clean", () => {
+  const gap = checkWith({
+    notRun: [{ ruleId: "LATE_ACTIVITIES", reason: "this project has no project baseline assigned, so Late Activities has nothing to compare against" }],
+  });
+  const report = evaluateScheduleCheck(gap, defaultScheduleCheckSettings());
+  const row = report.rows.find((item) => item.ruleId === "LATE_ACTIVITIES")!;
+  assert.equal(row.status, "skipped");
+  assert.equal(row.count, 0);
+  assert.equal(row.percent, null);
+  assert.match(row.notRunReason ?? "", /no project baseline assigned/);
+  const csvLine = renderScheduleCheckCsv(report).split("\r\n").find((line) => line.startsWith("Late Activities"));
+  assert.ok(csvLine, "the unrun baseline analysis is still a row in the saved report");
+  assert.match(csvLine!, /,dates,INFO,activities,100,100,0,,10,,skipped,"this project has no project baseline assigned/);
+
+  // And the dialog's "analyses this build cannot offer yet" note no longer lists it as absent.
+  assert.ok(
+    SCHEDULE_CHECK_UNEVALUATED.every((entry) => !entry.en.includes("Late Activities")),
+    "Late Activities has its row now; only Baseline and BEI still wait on the baseline",
+  );
 });
 
 /**
