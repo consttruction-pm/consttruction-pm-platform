@@ -11,7 +11,7 @@ import {
 import { calendarBook, CAL_SCOPES } from "./calendars.js";
 import { resourceBook, RES_TYPE_LABEL, RATE_TYPES, PROFICIENCY_LEVELS } from "./resources.js";
 import { lineChart, sparkline } from "./charts.js";
-import { workbenchView, workbenchSections, workbenchAction, resourcesView, resourcesSections, activitiesView, activitiesSections, wbsView, wbsSections, ganttView, ganttSections, relationshipsView, relationshipsSections } from "./source.js";
+import { workbenchView, workbenchSections, workbenchAction, resourcesView, resourcesSections, activitiesView, activitiesSections, wbsView, wbsSections, ganttView, ganttSections, relationshipsView, relationshipsSections, costsView, costsSections } from "./source.js";
 
 /* One section frame for every data state a bound screen can be in: the read is running, it answered,
    it answered with nothing, or the platform refused it and gave a code. A refusal never silently
@@ -2375,6 +2375,330 @@ export function renderRelationshipsServed(state) {
         cpm: reads.cpmStatus == null ? "—" : reads.cpmStatus,
       }))}</span>
       <span class="mono tertiary" style="font-size:10px">${esc(t(L, "eng.gtSentNote", { n: "0" }))}</span>
+    </div>
+  </div>`;
+}
+
+/* The bound Costs tab (map item 27). Every figure below is one the earned-value read model answered, printed as
+   the served decimal string rather than re-formatted: the read gives `cost_performance_index` to thirty places,
+   and the number this screen would have to round to print it is the number the page used to invent. The screen it
+   replaces (`renderCosts`, kept above at its own coordinates for this document to cite) drew five chips from
+   literals, a table whose Actual and Forecast columns came from two arrays typed into the markup, a variance
+   subtracted on the client, and CPI/SPI constants of `0.98` and `0.96`. Measured against it: the eight cost
+   accounts carry no amount field at all, the 233 expense rows carry four and name no WBS element, the 180
+   activity actuals are booked in exactly one period, and the period series answers `period_earned_value_available`
+   false with three stated limitations. The tab now prints those reads and says what each one does not answer. */
+export function renderCostsServed(state) {
+  const L = state.lang;
+  const view = costsView();
+  const sections = costsSections() || {};
+  const snap = (view && view.snapshot) || {};
+  const census = (view && view.census) || {};
+  const reads = (view && view.reads) || {};
+  const rollups = (view && view.rollups) || [];
+  const accounts = (view && view.accounts) || [];
+  const expenses = (view && view.expenses) || [];
+  const actuals = (view && view.actuals) || [];
+  const financialPeriods = (view && view.financialPeriods) || [];
+  const series = (view && view.series) || [];
+  const limitations = (view && view.limitations) || [];
+  const totals = (view && view.seriesTotals) || null;
+  const categories = (view && view.categories) || {};
+  const na = `<span class="tertiary">${esc(t(L, "eng.gtNoValue"))}</span>`;
+  const mono = (value) => (value == null || value === "" ? na : `<span class="mono">${esc(value)}</span>`);
+  const facts = (pairs) => `<div class="res-facts">${pairs.map(([key, value]) => `<div class="res-fact"><span class="caps-label">${esc(t(L, key))}</span><span>${value}</span></div>`).join("")}</div>`;
+  /* A served figure, labelled with the read model's own member name instead of the page's abbreviation. The
+     label is deliberately not translated: it is the field a planner reads back out of the API. */
+  const chip = (field, value, tone) => `<div class="card kpi" data-cost-figure="${esc(field)}"><div class="kpi__label mono">${esc(field)}</div><div class="kpi__value mono" style="font-size:13px;word-break:break-all${tone ? `;color:var(--cubi-${tone})` : ""}">${value == null ? "—" : esc(value)}</div></div>`;
+  const shown = (n) => fmtNum(L, n);
+  const limitList = limitations.length
+    ? limitations.map((x) => `<li class="mono" style="font-size:10.5px">${esc(x)}</li>`).join("")
+    : `<li class="tertiary">${esc(t(L, "eng.csNoLimitations"))}</li>`;
+  /* The envelope answers a second money family beside the rollups, and the rollup card has to say which table it
+     is: eight adjustment rows arrived, the measured first one naming no WBS element at all, so the columns below
+     are the rollups and the adjustments are stated instead of folded into them. */
+  const adjustNote = `<div class="context-note" style="margin-top:8px">${icon("info", "icon-sm")}<span>${esc(t(L, "eng.csAdjustNote", { rows: shown(census.adjustments || 0), unattributed: shown(census.adjustmentsUnattributed || 0) }))}</span></div>`;
+
+  const rollupRow = (r) => `<tr data-cost-rollup-row>
+      <td class="mono" style="font-size:10px">${esc(r.wbsId || "—")}</td>
+      <td class="num">${mono(r.activityCount)}</td>
+      <td class="num">${mono(r.plannedValue)}</td>
+      <td class="num">${mono(r.earnedValue)}</td>
+      <td class="num">${mono(r.actualCost)}</td>
+      <td class="num">${mono(r.budgetAtCompletion)}</td>
+      <td class="mono" style="font-size:10px">${esc(r.currency || "—")}</td>
+    </tr>`;
+  const accountRow = (a) => `<tr data-cost-account-row>
+      <td class="mono" style="font-size:10px">${esc(a.accountId || "—")}</td>
+      <td>${a.name == null ? na : esc(a.name)}</td>
+      <td class="mono" style="font-size:10px">${a.parentAccountId == null ? `<span class="tertiary">${esc(t(L, "eng.csNoParent"))}</span>` : esc(a.parentAccountId)}</td>
+      <td class="mono" style="font-size:10px">${a.description == null ? na : esc(a.description)}</td>
+      <td class="num">${a.hasAmount ? mono("amount") : `<span class="badge badge--neutral">${esc(t(L, "eng.csNoAmount"))}</span>`}</td>
+    </tr>`;
+  const expenseRow = (e) => `<tr data-cost-expense-row>
+      <td class="mono" style="font-size:10px">${esc(e.expenseId || "—")}</td>
+      <td class="mono" style="font-size:10px">${esc(e.category || "—")}</td>
+      <td class="mono" style="font-size:10px">${e.activityId == null ? na : esc(e.activityId)}</td>
+      <td class="mono" style="font-size:10px">${e.wbsId == null ? `<span class="badge badge--warning">${esc(t(L, "eng.csNoWbs"))}</span>` : esc(e.wbsId)}</td>
+      <td class="num">${mono(e.plannedCost)}</td>
+      <td class="num">${mono(e.actualCost)}</td>
+      <td class="num">${mono(e.remainingCost)}</td>
+      <td class="num">${mono(e.atCompletionCost)}</td>
+      <td class="mono" style="font-size:10px">${esc(e.currency || "—")}</td>
+    </tr>`;
+  const actualRow = (a) => `<tr data-cost-actual-row>
+      <td class="mono" style="font-size:10px">${esc(a.activityId || "—")}</td>
+      <td class="mono" style="font-size:10px">${esc(a.periodId || "—")}</td>
+      <td class="num">${mono(a.actualUnits)}</td>
+      <td class="mono" style="font-size:10px">${esc(a.unit || "—")}</td>
+      <td class="num">${mono(a.actualCost)}</td>
+      <td class="mono" style="font-size:10px">${esc(a.currency || "—")}</td>
+    </tr>`;
+  const periodRow = (p) => `<tr data-cost-period-row>
+      <td class="mono" style="font-size:10px">${esc(p.periodId || "—")}</td>
+      <td class="mono" style="font-size:10px">${esc(p.startDate || "—")}</td>
+      <td class="mono" style="font-size:10px">${esc(p.endDate || "—")}</td>
+      <td><span class="badge ${p.status === "OPEN" ? "badge--warning" : "badge--neutral"} mono">${esc(p.status || "—")}</span></td>
+    </tr>`;
+  const seriesRow = (r) => `<tr data-cost-series-row>
+      <td class="mono" style="font-size:10px">${esc(r.periodId || "—")}</td>
+      <td><span class="badge ${r.status === "OPEN" ? "badge--warning" : "badge--neutral"} mono">${esc(r.status || "—")}</span></td>
+      <td class="num">${mono(r.periodPlannedValue)}</td>
+      <td class="num">${mono(r.plannedValue)}</td>
+      <td class="num">${mono(r.periodActualCost)}</td>
+      <td class="num">${mono(r.cumulativeActualCost)}</td>
+      <td class="num">${mono(r.actualActivityCount)}</td>
+    </tr>`;
+
+  return `<div class="page" style="max-width:none;padding:14px 16px" data-cost-served
+      data-cost-accounts="${shown(census.accounts || 0)}" data-cost-accounts-amount="${shown(census.accountsWithAmount || 0)}"
+      data-cost-rollups="${shown(census.rollups || 0)}" data-cost-rollup-rows="${shown(rollups.length)}"
+      data-cost-adjustments="${shown(census.adjustments || 0)}" data-cost-adjust-unattributed="${shown(census.adjustmentsUnattributed || 0)}"
+      data-cost-expenses="${shown(census.expenses || 0)}" data-cost-expense-planned="${shown(census.expensePlanned || 0)}"
+      data-cost-expense-actual="${shown(census.expenseActual || 0)}" data-cost-expense-remaining="${shown(census.expenseRemaining || 0)}"
+      data-cost-expense-eac="${shown(census.expenseAtCompletion || 0)}" data-cost-expense-wbs="${shown(census.expenseWbs || 0)}"
+      data-cost-expense-activity="${shown(census.expenseActivity || 0)}" data-cost-expense-dated="${shown(census.expenseDated || 0)}"
+      data-cost-expense-derived="${shown(census.expenseDerived || 0)}"
+      data-cost-actuals="${shown(census.actuals || 0)}" data-cost-actuals-priced="${shown(census.actualsPriced || 0)}"
+      data-cost-actual-periods="${shown(census.actualsPeriods || 0)}" data-cost-actual-activities="${shown(census.actualsActivities || 0)}"
+      data-cost-periods="${shown(census.periods || 0)}" data-cost-periods-open="${shown(census.periodsOpen || 0)}"
+      data-cost-series="${shown(census.series || 0)}"
+      data-cost-pveva="${view && view.periodEarnedValueAvailable == null ? "" : String(view.periodEarnedValueAvailable)}"
+      data-cost-limitations="${fmtNum(L, limitations.length)}"
+      data-cost-bac="${esc(snap.budgetAtCompletion == null ? "" : snap.budgetAtCompletion)}"
+      data-cost-ev="${esc(snap.earnedValue == null ? "" : snap.earnedValue)}"
+      data-cost-ac="${esc(snap.actualCost == null ? "" : snap.actualCost)}"
+      data-cost-eac="${esc(snap.estimateAtCompletion == null ? "" : snap.estimateAtCompletion)}"
+      data-cost-vac="${esc(snap.varianceAtCompletion == null ? "" : snap.varianceAtCompletion)}"
+      data-cost-cpi="${esc(snap.cpi == null ? "" : snap.cpi)}" data-cost-spi="${esc(snap.spi == null ? "" : snap.spi)}"
+      data-cost-currency="${esc((view && view.currency) || "")}" data-cost-data-date="${esc((view && view.dataDate) || "")}"
+      data-cost-baseline="${esc((view && view.baselineId) || "")}" data-cost-baseline-count="${shown((view && view.baselineCount) || 0)}"
+      data-cost-requests="${fmtNum(L, 8)}"
+      data-cost-evm-sent="${esc((view && view.evmSent) ? Object.keys(view.evmSent).sort().join("+") : "")}"
+      data-cost-evm-echo="${esc(view && view.evmBaselineId && view.baselineId && view.evmDataDate && view.dataDate
+        ? String(view.evmBaselineId === view.baselineId && view.evmDataDate === view.dataDate) : "")}"
+      data-cost-evm-code="${esc((view && view.evmCode) || "")}" data-cost-series-code="${esc((view && view.seriesCode) || "")}"
+      data-cost-edits-code="${esc((sections.edits || {}).code || "")}"
+      data-cost-contract="${esc((view && view.evmContract) || "")}" data-cost-series-contract="${esc((view && view.seriesContract) || "")}"
+      data-cost-account-contract="${esc((view && view.accountContract) || "")}" data-cost-expense-contract="${esc((view && view.expenseContract) || "")}"
+      data-cost-actual-contract="${esc((view && view.actualContract) || "")}" data-cost-period-contract="${esc((view && view.periodContract) || "")}"
+      data-cost-scope-rev="${esc(view && view.scopeRevision == null ? "" : String(view.scopeRevision))}">
+    <div class="page-head">
+      <div><div class="caps-label page-head__eyebrow">${esc(t(L, "eng.tabCosts"))}</div>
+        <h1 class="page-head__title">${esc(t(L, "eng.costTitle"))}</h1>
+        <p class="page-head__sub">${esc(t(L, "eng.csBoundSub", { project: view && view.projectId ? view.projectId : "—" }))}</p></div>
+      <div class="page-head__actions"><span class="mono tertiary" style="font-size:10px">${esc(t(L, "eng.csHelpRef"))}</span></div>
+    </div>
+    <div class="row" style="gap:6px;margin:0 0 10px;flex-wrap:wrap">
+      <button class="btn btn--sm" type="button" data-action="source-retry">${icon("redo", "icon-xs")}${esc(t(L, "state.retry"))}</button>
+      <button class="btn btn--sm" type="button" data-action="cost-write-blocked">${icon("coins", "icon-xs")}${esc(t(L, "eng.costsTools"))}</button>
+      <button class="btn btn--sm" type="button" data-action="export">${icon("download", "icon-xs")}${esc(t(L, "common.export"))}</button>
+      <span class="spacer"></span>
+      <span class="badge badge--neutral">${esc(t(L, "eng.gtReadOnly"))}</span>
+      <span class="mono tertiary" style="font-size:10px">${esc((view && view.evmContract) || t(L, "eng.gtNoContract"))}${view && view.scopeRevision != null ? ` · ${esc(t(L, "eng.gtScopeRevField"))} ${esc(String(view.scopeRevision))}` : ""}</span>
+    </div>
+
+    <div class="kpi-grid" style="grid-template-columns:repeat(6,minmax(0,1fr))" data-cost-kpis>
+      ${[
+        chip("budget_at_completion", snap.budgetAtCompletion),
+        chip("planned_value", snap.plannedValue),
+        chip("earned_value", snap.earnedValue),
+        chip("actual_cost", snap.actualCost),
+        chip("estimate_at_completion", snap.estimateAtCompletion),
+        chip("variance_at_completion", snap.varianceAtCompletion, snap.varianceAtCompletion != null && String(snap.varianceAtCompletion).startsWith("-") ? "danger" : null),
+      ].join("")}
+    </div>
+    <div class="row" style="gap:6px;margin:8px 0 0;flex-wrap:wrap">
+      <span class="badge badge--neutral mono">${esc(t(L, "eng.cpi"))}: ${esc(snap.cpi == null ? "—" : snap.cpi)}</span>
+      <span class="badge badge--neutral mono">${esc(t(L, "eng.spi"))}: ${esc(snap.spi == null ? "—" : snap.spi)}</span>
+      <span class="badge badge--neutral mono">${esc(t(L, "eng.eac"))}: ${esc(snap.estimateToComplete == null ? "—" : snap.estimateToComplete)} ${esc(t(L, "eng.csEtcMethod"))} ${esc(snap.etcMethod == null ? "—" : snap.etcMethod)}</span>
+      <span class="badge badge--neutral mono">${esc(t(L, "eng.csCostVariance"))}: ${esc(snap.costVariance == null ? "—" : snap.costVariance)}</span>
+      <span class="badge badge--neutral mono">${esc(t(L, "eng.csScheduleVariance"))}: ${esc(snap.scheduleVariance == null ? "—" : snap.scheduleVariance)}</span>
+      <span class="badge badge--neutral mono">${esc(t(L, "eng.csPerformanceFactor"))}: ${esc(snap.performanceFactor == null ? "—" : snap.performanceFactor)}</span>
+    </div>
+    <div class="card" style="margin-top:12px" data-cost-inputs>
+      <div class="card__head"><h2 class="card__title">${icon("coins", "icon-sm")}${esc(t(L, "eng.csInputsCard"))}</h2>
+        <span class="caps-label">POST …/p6/earned-value · ${esc((view && view.evmContract) || t(L, "eng.gtNoContract"))}</span></div>
+      <div class="card__body">
+        ${facts([
+          ["eng.csBaselineField", view && view.baselineId ? `<span class="mono">${esc(view.baselineId)}</span>${view.baselineType ? ` <span class="mono tertiary" style="font-size:10px">${esc(view.baselineType)}</span>` : ""}` : na],
+          ["eng.gtDataDateField", view && view.dataDate ? mono(view.dataDate) : na],
+          ["eng.csCurrencyField", view && view.currency ? mono(view.currency) : (view && view.currencies && view.currencies.length
+            ? `<span class="mono">${esc(view.currencies.join(", "))}</span>` : na)],
+          ["eng.csPvMethodField", view && view.pvMethod ? `<span class="mono">${esc(view.pvMethod)}</span>` : na],
+          ["eng.csModeField", view && view.calculationMode ? `<span class="mono">${esc(view.calculationMode)}</span>` : na],
+        ])}
+        <div class="context-note" style="margin-top:8px">${icon("info", "icon-sm")}<span>${esc(t(L, "eng.csInputsNote", {
+          baseline: (view && view.baselineId) || "—",
+          date: (view && view.dataDate) || "—",
+          currency: (view && view.currency) || (view && view.currencies ? view.currencies.join(", ") : "") || "—",
+          code: (view && view.evmCode) || "—",
+        }))}</span></div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:12px" data-cost-precision>
+      <div class="card__body">
+        <div class="context-note">${icon("info", "icon-sm")}<span>${esc(t(L, "eng.csPrecisionNote", {
+          cpi: snap.cpi == null ? "—" : snap.cpi,
+          spi: snap.spi == null ? "—" : snap.spi,
+        }))}</span></div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:12px" data-cost-rollups>
+      <div class="card__head"><h2 class="card__title">${icon("chart", "icon-sm")}${esc(t(L, "eng.csRollupCard"))}</h2>
+        <span class="caps-label">POST …/p6/earned-value · wbs_rollups · ${shown(census.rollups || 0)}</span></div>
+      <div class="card__body">${dataState(L, sections.rollups, { emptyKey: "eng.csRollupEmpty", skeleton: 2, compact: true }) || `<div class="dt-wrap" style="max-height:340px"><table class="dt"><thead><tr>
+          <th>WBS</th><th class="num">${esc(t(L, "eng.csActivityCount"))}</th><th class="num">planned_value</th><th class="num">earned_value</th>
+          <th class="num">actual_cost</th><th class="num">budget_at_completion</th><th>${esc(t(L, "eng.csCurrencyField"))}</th>
+        </tr></thead><tbody>${rollups.map(rollupRow).join("")}</tbody></table></div>${adjustNote}`}</div>
+    </div>
+
+    <div class="card" style="margin-top:12px" data-cost-accounts>
+      <div class="card__head"><h2 class="card__title">${icon("layers", "icon-sm")}${esc(t(L, "eng.costAccounts"))}</h2>
+        <span class="caps-label">GET …/p6/cost-accounts · ${esc((view && view.accountContract) || t(L, "eng.gtNoContract"))}</span></div>
+      <div class="card__body">
+        ${dataState(L, sections.accounts, { emptyKey: "eng.csAccountEmpty", skeleton: 2, compact: true }) || `<div class="dt-wrap" style="max-height:300px"><table class="dt"><thead><tr>
+            <th>${esc(t(L, "eng.csAccountField"))}</th><th>${esc(t(L, "common.name"))}</th><th>${esc(t(L, "eng.csParentField"))}</th>
+            <th>${esc(t(L, "eng.csDescriptionField"))}</th><th class="num">${esc(t(L, "eng.csAmountField"))}</th>
+          </tr></thead><tbody>${accounts.map(accountRow).join("")}</tbody></table></div>`}
+        <div class="context-note" style="margin-top:8px">${icon("info", "icon-sm")}<span>${esc(t(L, "eng.csNoAmountNote", {
+          accounts: shown(census.accounts || 0),
+          withAmount: shown(census.accountsWithAmount || 0),
+          roots: shown(census.accountRoots || 0),
+        }))}</span></div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:12px" data-cost-expenses>
+      <div class="card__head"><h2 class="card__title">${icon("table", "icon-sm")}${esc(t(L, "eng.csExpenseCard"))}</h2>
+        <span class="caps-label">GET …/p6/expenses · ${esc((view && view.expenseContract) || t(L, "eng.gtNoContract"))}</span></div>
+      <div class="card__body">
+        ${dataState(L, sections.expenses, { emptyKey: "eng.csExpenseEmpty", skeleton: 2, compact: true }) || `<div class="dt-wrap" style="max-height:260px"><table class="dt"><thead><tr>
+            <th>${esc(t(L, "eng.csExpenseField"))}</th><th>${esc(t(L, "eng.csCategoryField"))}</th><th>activity_id</th><th>wbs_id</th>
+            <th class="num">planned_cost</th><th class="num">actual_cost</th><th class="num">remaining_cost</th>
+            <th class="num">at_completion_cost</th><th>${esc(t(L, "eng.csCurrencyField"))}</th>
+          </tr></thead><tbody>${expenses.slice(0, 6).map(expenseRow).join("")}</tbody></table></div>`}
+        ${facts([
+          ["eng.csPopulatedField", `<span class="mono">${esc(t(L, "eng.csExpenseField"))}: ${shown(census.expensePlanned || 0)} / ${shown(census.expenseActual || 0)} / ${shown(census.expenseRemaining || 0)} / ${shown(census.expenseAtCompletion || 0)}</span>`],
+          ["eng.csJoinField", `<span class="mono">wbs_id ${shown(census.expenseWbs || 0)} · activity_id ${shown(census.expenseActivity || 0)} · expense_date ${shown(census.expenseDated || 0)}</span>`],
+          ["eng.csCategoryCountField", Object.keys(categories).length
+            ? `<span class="mono">${Object.entries(categories).slice(0, 5).map(([k, n]) => `${esc(k)} ${fmtNum(L, n)}`).join(" · ")}</span>` : na],
+        ])}
+        <div class="context-note" style="margin-top:8px">${icon("info", "icon-sm")}<span>${esc(t(L, "eng.csShownNote", {
+          shown: fmtNum(L, Math.min(expenses.length, 6)), total: shown(census.expenses || 0),
+        }))}</span></div>
+        <div class="context-note" style="margin-top:6px">${icon("info", "icon-sm")}<span>${esc(t(L, "eng.csNoWbsNote", {
+          expenses: shown(census.expenses || 0), wbs: shown(census.expenseWbs || 0), derived: shown(census.expenseDerived || 0),
+        }))}</span></div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:12px" data-cost-actuals>
+      <div class="card__head"><h2 class="card__title">${icon("clock", "icon-sm")}${esc(t(L, "eng.csActualCard"))}</h2>
+        <span class="caps-label">GET …/p6/activity-period-actuals · ${esc((view && view.actualContract) || t(L, "eng.gtNoContract"))}</span></div>
+      <div class="card__body">
+        ${dataState(L, sections.actuals, { emptyKey: "eng.csActualEmpty", skeleton: 2, compact: true }) || `<div class="dt-wrap" style="max-height:240px"><table class="dt"><thead><tr>
+            <th>activity_id</th><th>period_id</th><th class="num">actual_units</th><th>unit</th><th class="num">actual_cost</th><th>${esc(t(L, "eng.csCurrencyField"))}</th>
+          </tr></thead><tbody>${actuals.slice(0, 6).map(actualRow).join("")}</tbody></table></div>`}
+        ${facts([
+          ["eng.csActualPricedField", `<span class="mono">${shown(census.actualsPriced || 0)} / ${shown(census.actuals || 0)}</span>`],
+          ["eng.csActualPeriodField", view && view.actualPeriodIds && view.actualPeriodIds.length
+            ? `<span class="mono">${esc(view.actualPeriodIds.join(", "))}</span>` : na],
+          ["eng.csActualUnitField", view && view.actualUnits && view.actualUnits.length
+            ? `<span class="mono">${esc(view.actualUnits.join(", "))}</span>` : na],
+        ])}
+        <div class="context-note" style="margin-top:8px">${icon("info", "icon-sm")}<span>${esc(t(L, "eng.csActualOnePeriod", {
+          actuals: shown(census.actuals || 0),
+          periods: shown(census.actualsPeriods || 0),
+          activities: shown(census.actualsActivities || 0),
+          list: view && view.actualPeriodIds && view.actualPeriodIds.length ? view.actualPeriodIds.join(", ") : "—",
+          open: shown(census.periodsOpen || 0),
+        }))}</span></div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:12px" data-cost-periods>
+      <div class="card__head"><h2 class="card__title">${icon("calendar", "icon-sm")}${esc(t(L, "eng.csPeriodCard"))}</h2>
+        <span class="caps-label">GET …/p6/financial-periods · ${esc((view && view.periodContract) || t(L, "eng.gtNoContract"))}</span></div>
+      <div class="card__body">
+        ${dataState(L, sections.periods, { emptyKey: "eng.csPeriodEmpty", skeleton: 2, compact: true }) || `<div class="dt-wrap" style="max-height:260px"><table class="dt"><thead><tr>
+            <th>period_id</th><th>start_date</th><th>end_date</th><th>status</th>
+          </tr></thead><tbody>${financialPeriods.map(periodRow).join("")}</tbody></table></div>`}
+        <div class="context-note" style="margin-top:8px">${icon("info", "icon-sm")}<span>${esc(t(L, "eng.csPeriodNote", {
+          periods: shown(census.periods || 0),
+          closed: shown(census.periodsClosed || 0),
+          open: shown(census.periodsOpen || 0),
+        }))}</span></div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:12px" data-cost-series>
+      <div class="card__head"><h2 class="card__title">${icon("chart", "icon-sm")}${esc(t(L, "eng.csSeriesCard"))}</h2>
+        <span class="caps-label">POST …/p6/earned-value/periods · ${esc((view && view.seriesContract) || t(L, "eng.gtNoContract"))}</span></div>
+      <div class="card__body">
+        ${dataState(L, sections.series, { emptyKey: "eng.csSeriesEmpty", skeleton: 2, compact: true }) || `<div class="dt-wrap" style="max-height:300px"><table class="dt"><thead><tr>
+            <th>period_id</th><th>status</th><th class="num">period_planned_value</th><th class="num">planned_value</th>
+            <th class="num">period_actual_cost</th><th class="num">cumulative_actual_cost</th><th class="num">actual_activity_count</th>
+          </tr></thead><tbody>${series.map(seriesRow).join("")}</tbody></table></div>`}
+        ${totals ? facts([
+          ["eng.csTotalsField", `<span class="mono">${Object.keys(totals).map((k) => `${esc(k)} ${esc(String(totals[k]))}`).join(" · ")}</span>`],
+        ]) : ""}
+        <ul style="margin:8px 0 0;padding-left:16px">${limitList}</ul>
+        <div class="context-note" style="margin-top:8px">${icon("info", "icon-sm")}<span>${esc(t(L, "eng.csSeriesNote", {
+          flag: view && view.periodEarnedValueAvailable == null ? "—" : String(view.periodEarnedValueAvailable),
+          unassigned: view && view.unassignedPeriodActuals == null ? "—" : fmtNum(L, view.unassignedPeriodActuals),
+          rows: shown(census.series || 0),
+          code: (view && view.seriesCode) || "—",
+        }))}</span></div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:12px" data-cost-refusals>
+      <div class="card__head"><h2 class="card__title">${icon("lock", "icon-sm")}${esc(t(L, "eng.csEditsCard"))}</h2>
+        <span class="caps-label">${esc(t(L, "eng.gtReadOnly"))}</span></div>
+      <div class="card__body">
+        <p class="mono" style="font-size:11px">${esc(t(L, "eng.csEditsNote", { code: (sections.edits || {}).code || "—" }))}</p>
+        <p class="mono tertiary" style="font-size:10px;margin-top:6px">${esc(t(L, "eng.csCurveNote"))}</p>
+        <p class="mono tertiary" style="font-size:10px;margin-top:6px">${esc(t(L, "eng.csHeaderCurrencyNote", {
+          served: (view && view.currency) || "—",
+        }))}</p>
+      </div>
+    </div>
+
+    <div class="context-note" style="margin-top:12px" data-cost-provenance>
+      ${icon("info", "icon-sm")}<span>${esc(t(L, "eng.csReadsNote", {
+        accounts: reads.accounts == null ? "—" : reads.accounts,
+        expenses: reads.expenses == null ? "—" : reads.expenses,
+        periods: reads.periods == null ? "—" : reads.periods,
+        actuals: reads.actuals == null ? "—" : reads.actuals,
+        baselines: reads.baselines == null ? "—" : reads.baselines,
+        context: reads.context == null ? "—" : reads.context,
+        evm: reads.evm == null ? "—" : reads.evm,
+        series: reads.series == null ? "—" : reads.series,
+      }))}</span>
+      <span class="mono tertiary" style="font-size:10px">${esc(t(L, "eng.csSentNote", { get: fmtNum(L, 6), post: fmtNum(L, 2) }))}</span>
     </div>
   </div>`;
 }

@@ -2279,7 +2279,7 @@ async function runIdentityEnterpriseJourney(page, baseUrl) {
       modes[id] = mod.environmentDataMode(id);
     }
     const surfaces = {};
-    for (const tab of ["resources", "activities", "wbs", "gantt", "relationships", "costs", "summary"]) {
+    for (const tab of ["resources", "activities", "wbs", "gantt", "relationships", "costs", "progress", "summary"]) {
       surfaces["engineering:" + tab] = mod.surfaceMode("engineering", tab);
     }
     return {
@@ -2296,9 +2296,9 @@ async function runIdentityEnterpriseJourney(page, baseUrl) {
   })()`, { awaitPromise: true });
   assert(
     JSON.stringify(lastBound.bound)
-      === JSON.stringify(["enterprise", "scenario", "reports", "assistant", "workbench", "resources", "activities", "wbs", "gantt", "relationships"]),
-    "the browser's own bound list must be the five visual environments plus the five tab ids the register, "
-      + "the schedule, the hierarchy, the track and the logic add: " + JSON.stringify(lastBound.bound),
+      === JSON.stringify(["enterprise", "scenario", "reports", "assistant", "workbench", "resources", "activities", "wbs", "gantt", "relationships", "costs"]),
+    "the browser's own bound list must be the five visual environments plus the six tab ids the register, "
+      + "the schedule, the hierarchy, the track, the logic and the cost family add: " + JSON.stringify(lastBound.bound),
   );
   for (const id of lastBound.bound) {
     assert(
@@ -2306,21 +2306,22 @@ async function runIdentityEnterpriseJourney(page, baseUrl) {
       `${id} must answer the live mode from the served module: ` + JSON.stringify(lastBound.modes),
     );
   }
-  // The sixth through tenth ids are a register's, a schedule's, a hierarchy's, a track's and a logic table's
-  // rather than a studio's, so the list above is only honest if the environment that renders them still answers
-  // the sample set and only those five tabs inside it do not; the served module is where that rule lives.
+  // The sixth through eleventh ids are a register's, a schedule's, a hierarchy's, a track's, a logic table's
+  // and a cost family's rather than a studio's, so the list above is only honest if the environment that
+  // renders them still answers the sample set and only those six tabs inside it do not; the module holds it.
   assert(
     lastBound.modes.engineering === lastBound.mode_sample,
-    "engineering must stay the sample environment after the register, schedule, hierarchy, track and logic are bound: " + JSON.stringify(lastBound.modes),
+    "engineering must stay the sample environment after the register, schedule, hierarchy, track, logic and costs are bound: " + JSON.stringify(lastBound.modes),
   );
   assert(
     lastBound.surfaces["engineering:resources"] === lastBound.mode_live
       && lastBound.surfaces["engineering:activities"] === lastBound.mode_live
       && lastBound.surfaces["engineering:wbs"] === lastBound.mode_live
       && lastBound.surfaces["engineering:gantt"] === lastBound.mode_live && lastBound.surfaces["engineering:relationships"] === lastBound.mode_live
-      && lastBound.surfaces["engineering:costs"] === lastBound.mode_sample
+      && lastBound.surfaces["engineering:costs"] === lastBound.mode_live
+      && lastBound.surfaces["engineering:progress"] === lastBound.mode_sample
       && lastBound.surfaces["engineering:summary"] === lastBound.mode_sample,
-    "only the five bound tabs may claim a live read inside the sample environment, and costs may not: "
+    "only the six bound tabs may claim a live read inside the sample environment, and progress may not: "
       + JSON.stringify(lastBound.surfaces),
   );
   assert(
