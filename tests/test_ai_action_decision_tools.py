@@ -818,13 +818,13 @@ def test_the_migrations_that_deploy_the_plane_are_already_pinned_and_the_tail_di
     Step 15's run resolves through ``initialize_reference_enterprise_schema`` to this store's own
     ``initialize()``, and step 16 revokes the client roles off the schema, which is why the served
     store -- not a second connection -- is the only way in. The pinned tail is simply the newest
-    step on the registry: 76 created ``portfolio_selection`` for File > Select Project Portfolio,
+    step on the registry: 79 created ``update_progress_runs`` for Tools > Update Progress,
     which is still not this unit's relation, and this unit still adds none.
     """
 
-    assert len(PRODUCTION_STEPS) == 76
-    assert PRODUCTION_STEPS[-1].version == 76
-    assert PRODUCTION_STEPS[-1].name == "portfolio-selection-session-table"
+    assert len(PRODUCTION_STEPS) == 79
+    assert PRODUCTION_STEPS[-1].version == 79
+    assert PRODUCTION_STEPS[-1].name == "update-progress-register"
     by_name = {step.name: step for step in PRODUCTION_STEPS}
     assert by_name["reference-enterprise"].version == 15
     source = inspect.getsource(by_name["reference-enterprise"].run)

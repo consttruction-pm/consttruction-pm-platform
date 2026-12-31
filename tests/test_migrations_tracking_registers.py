@@ -231,6 +231,9 @@ def test_a_database_recorded_through_the_global_change_step_applies_both_registe
         74,
         75,
         76,
+        77,
+        78,
+        79,
     ]
     assert [step["name"] for step in report.applied] == [
         "tracking-layout-register",
@@ -264,6 +267,9 @@ def test_a_database_recorded_through_the_global_change_step_applies_both_registe
         "project-website-scheme-elements",
         "identity-self-registered-account",
         "portfolio-selection-session-table",
+        "scenario-reflection-registers",
+        "apply-actuals-registers",
+        "update-progress-register",
     ]
     assert report.drift is None, report.drift
     assert sorted(report.already_applied) == list(range(1, 49))

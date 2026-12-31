@@ -56,10 +56,11 @@ def test_the_step_is_registered_once_as_the_current_version() -> None:
     # Steps 48 to 64 (the global change, tracking-layout, leveling-log, OAuth
     # authorization server, proposals-idempotency and external-application registers, the AI
     # coaching-session register, the summarize store registers, the summarization-periods cell and the
-    # summary register) now close the registry, and 65 to 76 append the estimation, status-update,
+    # summary register) now close the registry, and 65 to 79 append the estimation, status-update,
     # job-service, website-publisher, earned-value, notebook-note, website-graphics, website-report,
-    # hosted-MCP selection, scheme-element, self-registered-identity and portfolio-selection steps.
-    assert len(PRODUCTION_STEPS) == 76
+    # hosted-MCP selection, scheme-element, self-registered-identity, portfolio-selection, scenario
+    # registers, apply-actuals registers and update-progress steps.
+    assert len(PRODUCTION_STEPS) == 79
     assert step.revision == 1
     assert step.run is _initialize_report_organizations
     assert [entry.version for entry in PRODUCTION_STEPS] == list(
@@ -114,6 +115,9 @@ def test_a_database_recorded_through_step_42_applies_the_new_registers() -> None
         74,
         75,
         76,
+        77,
+        78,
+        79,
     ]
     assert report.drift is None, report.drift
     assert sorted(report.already_applied) == list(range(1, 43))

@@ -386,17 +386,19 @@ def test_both_stores_stamp_the_same_instant_format(both_stores, index: int) -> N
 # ---------------------------------------------------------- the migration step
 
 
-def test_step_76_holds_the_registry_tail_behind_the_identity_column() -> None:
+def test_step_76_is_landed_and_newer_steps_may_follow_it() -> None:
     matches = [entry for entry in PRODUCTION_STEPS if entry.name == _STEP_NAME]
     assert len(matches) == 1, "one step owns this relation"
     step = matches[0]
     assert step.version == _STEP_VERSION
     assert step.revision == 1
     assert step.run is _initialize_portfolio_selection_table
-    assert PRODUCTION_STEPS[-1] is step
     # Appended under rule 2 rather than as a revision bump on a recorded step: the relation it
     # creates did not exist before this line, so nothing recorded can disagree about its shape.
     assert PRODUCTION_STEPS[_STEP_VERSION - 2].name == "identity-self-registered-account"
+    # The registry grows at the tail, so this step keeps its number and its position while newer
+    # steps land after it (77-79: the scenario, apply-actuals and update-progress registers).
+    assert PRODUCTION_STEPS[-1].version > _STEP_VERSION
     assert [entry.version for entry in PRODUCTION_STEPS] == list(
         range(1, len(PRODUCTION_STEPS) + 1)
     )
