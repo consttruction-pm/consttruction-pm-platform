@@ -139,7 +139,21 @@ export type ToolbarCommandTarget =
   | { kind: "command"; command: DesktopCommand }
   | { kind: "window"; window: WorkspaceMenuKey }
   | { kind: "rail"; action: string }
-  | { kind: "fullscreen" };
+  | { kind: "fullscreen" }
+  /**
+   * There is no behaviour to run. TB-FUNC-03 added this state because four rows used to carry the
+   * nearest working command as their target - `edit.fill-down` named `edit.select-all`,
+   * `publish.pdf` and `publish.excel` named `file.print`, `project.additional-activities` named
+   * `workspace.refresh` - while sitting permanently disabled. Today that is invisible:
+   * `targetAttributes` in workspace-toolbar-view.ts emits no dispatch attribute for a disabled
+   * button, so nothing can fire the stand-in, and the button ships `aria-disabled` with the reason
+   * in its title. But the registry was still asserting a false equivalence - Fill Down *is* Select
+   * All - and the invariant test skipped a row that "is never enabled", so the first commit to
+   * soften one `always(...)` reason would have lit a control that runs something else. `none` is
+   * the only target a row may hold with no behaviour, and workspace-toolbar-rails.test.ts pins
+   * that such a row stays disabled in every window, which is what makes it unreachable.
+   */
+  | { kind: "none" };
 
 export type ToolbarCommandAction =
   | "move"
@@ -271,6 +285,8 @@ const cmd = (
 const win = (window: WorkspaceMenuKey): ToolbarCommandTarget => ({ kind: "window", window });
 const run = (command: DesktopCommand): ToolbarCommandTarget => ({ kind: "command", command });
 const rail = (action: string): ToolbarCommandTarget => ({ kind: "rail", action });
+/** TB-FUNC-03: the target a row carries when no behaviour exists; see the `none` state above. */
+const noTarget = (): ToolbarCommandTarget => ({ kind: "none" });
 
 export const TOOLBAR_COMMANDS: readonly ToolbarCommandDefinition[] = [
   // Left rail — navigation destinations.
@@ -323,7 +339,7 @@ export const TOOLBAR_COMMANDS: readonly ToolbarCommandDefinition[] = [
   // disabled with "not available yet" contradicted the shipped behaviour, so it opens
   // the page where the command lives.
   cmd("project.baselines", { en: "Baselines", fa: "خطوط مبنا" }, "baseline", ["project-tools", "project"], win("cost"), { tooltip: { en: "Stored baselines and schedule capture", fa: "مبنای ذخیره‌شده و ثبت زمان‌بندی" } }),
-  cmd("project.additional-activities", { en: "Additional Activities View", fa: "نمای فعالیت‌های بیشتر" }, "activity", ["project-tools"], run("workspace.refresh"), { disabledReason: always(R.additional) }),
+  cmd("project.additional-activities", { en: "Additional Activities View", fa: "نمای فعالیت‌های بیشتر" }, "activity", ["project-tools"], noTarget(), { disabledReason: always(R.additional) }),
   cmd("planning.add-wbs", { en: "Add WBS", fa: "افزودن WBS" }, "tree", ["planning", "activity"], run("project.add-wbs")),
   cmd("planning.add-activity", { en: "Add Activity", fa: "افزودن فعالیت" }, "plus", ["planning", "activity"], run("project.add-activity"), { windows: scheduleOnly, disabledReason: whenWindow(scheduleOnly, (context) => (context.capabilities.hasWbs ? null : R.wbs)) }),
   cmd("planning.collapse-to", { en: "Collapse To", fa: "بستن تا" }, "collapseTo", ["planning", "critical-check"], run("view.collapse-to"), { windows: chartWindows, disabledReason: whenWindow(chartWindows, (context) => (context.capabilities.hasWbs && context.capabilities.groupByWbs ? null : R.wbsGroup)) }),
@@ -352,7 +368,7 @@ export const TOOLBAR_COMMANDS: readonly ToolbarCommandDefinition[] = [
   cmd("edit.select-all", { en: "Select All", fa: "انتخاب همه" }, "check", ["edit", "find"], run("edit.select-all"), { windows: scheduleOnly, disabledReason: whenWindow(scheduleOnly, (context) => (context.capabilities.hasActivities ? null : R.activities)) }),
   cmd("edit.link", { en: "Link", fa: "پیوند" }, "link", ["edit"], run("edit.link"), { windows: scheduleOnly, disabledReason: whenWindow(scheduleOnly, (context) => (context.capabilities.hasSelectedActivity ? null : R.selection)) }),
   cmd("edit.unlink", { en: "Unlink", fa: "قطع پیوند" }, "unlink", ["edit"], run("edit.unlink"), { windows: scheduleOnly, disabledReason: whenWindow(scheduleOnly, (context) => (!context.capabilities.hasMultiSelection ? R.multi : context.capabilities.hasRelationships ? null : R.relationships)) }),
-  cmd("edit.fill-down", { en: "Fill Down", fa: "پرکردن به پایین" }, "fill", ["edit"], run("edit.select-all"), { windows: scheduleOnly, disabledReason: always(R.fillDown) }),
+  cmd("edit.fill-down", { en: "Fill Down", fa: "پرکردن به پایین" }, "fill", ["edit"], noTarget(), { windows: scheduleOnly, disabledReason: always(R.fillDown) }),
   // Help's window column for Dissolve is Activities (pages.txt:2920-2926), so the row sits in
   // the schedule window only; the earlier chartWindows scope is what pulled the retired WBS-band
   // reading into the rail. The target used to be `view.collapse-to` — a stand-in for a row no
@@ -524,8 +540,8 @@ export const TOOLBAR_COMMANDS: readonly ToolbarCommandDefinition[] = [
   cmd("dict.global-codes", { en: "Global Activity Codes", fa: "کدهای فعالیت سراسری" }, "network", ["dictionaries"], run("dialog.global-codes"), { tooltip: { en: "Open the Global Activity Codes catalogue (Help: activity codes the whole tenant shares)", fa: "باز کردن کتابخانهٔ کدهای فعالیت سراسری (Help: کدهای فعالیتی که کل مشتری آن‌ها را مشترک‌اند)" } }),
 
   // Right rail — Publish.
-  cmd("publish.pdf", { en: "Publish to PDF", fa: "انتشار به PDF" }, "export", ["publish"], run("file.print"), { disabledReason: always(R.publish) }),
-  cmd("publish.excel", { en: "Publish to Excel", fa: "انتشار به Excel" }, "excel", ["publish"], run("file.print"), { disabledReason: always(R.publish) }),
+  cmd("publish.pdf", { en: "Publish to PDF", fa: "انتشار به PDF" }, "export", ["publish"], noTarget(), { disabledReason: always(R.publish) }),
+  cmd("publish.excel", { en: "Publish to Excel", fa: "انتشار به Excel" }, "excel", ["publish"], noTarget(), { disabledReason: always(R.publish) }),
   // PUB-001: the Project Web Site Publisher ships (Help Ch.10, printed pp.1-5 of 5), so the
   // Publish rail button opens the same window the Tools menu row opens over p6-project-website.v1.
   cmd("publish.web", { en: "Publish to Web Site", fa: "انتشار به وب" }, "workspace", ["publish"], run("tools.publish.site")),
