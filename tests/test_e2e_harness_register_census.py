@@ -238,9 +238,19 @@ HARNESS_SUFFIX = "-v26.mjs"
 # The two refusals whose scenario lists are all-pass are harness reporting defects (the shared verdict step
 # needs a `status` field and, for auto-reorg, a non-empty `testedCodeSha`), booked against their owning
 # matrix rows and not laundered into VERIFIED by editing this file or theirs.
+#   * dissolve-v26 - added by ENG-KEY-K023 (line 2) with the §6 Edit > Dissolve walk. The harness is CI
+#     certifiable on the four rules of tests/test_witness_ci_boot_contract.py, where it is listed, and all 8 §6
+#     scenarios passed locally against its own boot at 3aefe9b1c on 2026-12-31 (zero unclaimed console errors,
+#     exceptions or API failures, `gitHead` equal to `testedCodeSha`). It is pinned here rather than
+#     registered because its row has to be scored from a `line5-browser-witness` artifact by
+#     `scenario-register-row-sync.mjs`, that workflow is
+#     dispatch-only and the dispatch spends CI minutes the owner has not approved for this unit; the evidence of
+#     a local Chromium run is not a CI witness, and typing numbers into the register would make the row exactly
+#     the claim this file exists to refuse. It leaves this pin with the batch, not before it.
 UNREGISTERED_BASELINE = [
     "account-password-v26",
     "comparisons-window-v26",
+    "dissolve-v26",
     "schedule-population-v26",
 ]
 
