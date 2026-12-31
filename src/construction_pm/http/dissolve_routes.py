@@ -6,8 +6,10 @@ Namespace: ``/api/projects/<id>/p6/activities/<activity>/dissolve``.
 | --- | --- | --- |
 | POST | ``/p6/activities/<activity>/dissolve`` | rejoin the row's predecessors to its successors and delete the row, in one transaction |
 
-Help's sentence is the contract: "Deletes the selected activity and joins its predecessor and
-successor activities with a finish to start relationship"
+Help's sentence is the contract, quoted with an ellipsis over the two column headings the command
+table prints inside it (``Activities`` and ``Edit Toolbar``, which split the sentence in the
+extracted text): "Deletes the selected activity … and joins its predecessor and successor
+activities with a finish to start relationship"
 (`docs/reference/help/engineering-v26/pages.txt:2920-2926`), reachable through ``Edit, Dissolve``
 with the chord ``Alt-E, O`` (pages.txt:2077, 4779-4783); the rewriting rule and its worked example
 are pages.txt:11283-11321, and the lag rule with the ``Retain lag`` preference is

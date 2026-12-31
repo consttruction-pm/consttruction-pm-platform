@@ -1,9 +1,11 @@
 """Dissolve over the *composed* production application - the seam the 501 never reached.
 
-The referral for this unit is a sentence from Help that the product could not honour: Edit >
-Dissolve "Deletes the selected activity and joins its predecessor and successor activities with a
-finish to start relationship" (``docs/reference/help/engineering-v26/pages.txt:2920-2926``, and the
-rewriting rule at 11283-11321). Until now the row menu's command answered
+The referral for this unit is a sentence from Help that the product could not honour, quoted with an
+ellipsis over the two column headings the command table prints inside it (``Activities`` and ``Edit
+Toolbar``): Edit > Dissolve "Deletes the selected activity … and joins its predecessor and successor
+activities with a finish to start relationship"
+(``docs/reference/help/engineering-v26/pages.txt:2920-2926``, and the rewriting rule at
+11283-11321). Until now the row menu's command answered
 ``501 NOT_IMPLEMENTED`` from a hardcoded return, from a route family whose ``owns`` never matched the
 path the dispatcher hands it, against a scope invented as ``("default", "default", 1)``.
 

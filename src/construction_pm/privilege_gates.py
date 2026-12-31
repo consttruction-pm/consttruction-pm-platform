@@ -1195,10 +1195,11 @@ def module_denial_detail(
 # to be inserted among the activity rules, and every coordinate this module is cited by downstream
 # would move with it.
 _PATH_DIVERSIONS: tuple[tuple[str, str, str, str], ...] = (
-    # Edit > Dissolve, committed at pages.txt:2077 ("Edit, Dissolve"), 2920-2926 ("joins its
-    # predecessor and successor activities with a finish to start relationship") and 11283-11333
-    # (the rejoin rule, its worked example, and the Retain lag preference). The command writes
-    # relationships and deletes a row in one transaction. Its path shape is
+    # Edit > Dissolve, committed at pages.txt:2077 (the ``Alt-E, O`` chord row) and
+    # pages.txt:2920-2926 ("joins its predecessor and successor activities with a finish to start
+    # relationship"), and pages.txt:11283-11333 (the rejoin rule, its worked example, and the
+    # Retain lag preference). The command writes relationships and deletes a row in one
+    # transaction. Its path shape is
     # ``/p6/activities/<activity>/dissolve``, which the activity rules above would otherwise charge
     # to ``project.add_edit_activities_except_relationships`` - and that box is worded to *exclude*
     # relationships (G57530-01 p. 72: "all activity information except relationships"), so a profile
