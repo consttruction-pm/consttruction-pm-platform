@@ -222,8 +222,12 @@ from ..threshold_metrics import ProjectMetricReader
 from ..threshold_persistence import PostgresThresholdStore
 from ..tracking_layout_persistence import PostgresTrackingLayoutStore
 from ..application.authorization import (
+    AuthorizationContext,
+    AuthorizationError,
+    Permission,
     RoleBasedAuthorizationPolicy,
     default_role_permissions,
+    is_platform_owner,
 )
 from ..application.project_lifecycle import ProjectLifecycleService
 from ..application.project_lifecycle_api import ProjectLifecycleAPI
@@ -807,11 +811,63 @@ class PostgresAIPermissionAdapter:
     the authoritative identity row and project membership instead, and rejects
     a user who is inactive, locked, expired, in another tenant, not a member of
     the project, or holding a stale project revision.
+
+    The standing question ("may this subject act in this project") is answered
+    by the product's one authorization decision -- ``RoleBasedAuthorizationPolicy``
+    over the same membership grant ``ProjectAccessService.grant_for`` returns to
+    every REST surface -- rather than by a second model of role tokens. Line 4
+    measured the difference: a self-registered Pro User owning its project
+    (``project_level: write``, ``is_project_owner: true``) created an activity
+    over REST and was then refused ``activity.create`` with
+    ``AI_TOOL_NOT_PERMITTED``, because the tokens on its session
+    (``pro_user``/``viewer``) name no legacy role. The policy reads the grant the
+    owner recorded, so one session answers the same way through the assistant as
+    through REST: an owner and a write-level member may ask (``ASSISTANT_ACTION``
+    is a write-level permission), a read-level member may not, an unclassified
+    project keeps the role-token authority it already had, and the platform
+    owner holds every project-scoped permission of its tenant. The tool
+    allow-list below is unchanged: only the approval-gated ``activity.create``
+    create is proposed through this adapter.
     """
 
-    def __init__(self, identity_store: Any, projects: Any) -> None:
+    def __init__(
+        self,
+        identity_store: Any,
+        projects: Any,
+        *,
+        policy: Any = None,
+        access: Any = None,
+    ) -> None:
         self._identity = identity_store
         self._projects = projects
+        self._policy = policy
+        self._access = access
+
+    def _may_act(self, user: Any, proposal: AIActionProposal) -> bool:
+        """The product's project-standing decision for this subject.
+
+        A missing policy or grant resolver keeps the old refusal rather than
+        inventing authority this deployment cannot verify.
+        """
+
+        if self._policy is None:
+            return False
+        grant = None
+        if self._access is not None:
+            grant = self._access.grant_for(
+                proposal.tenant_id, proposal.project_id, user.user_id
+            )
+        context = AuthorizationContext(
+            tenant_id=proposal.tenant_id,
+            project_id=proposal.project_id,
+            user_id=user.user_id,
+            roles=frozenset(user.roles),
+            account_type=str(getattr(user, "account_type", "") or ""),
+        ).with_grant(grant)
+        try:
+            return bool(self._policy.is_allowed(context, Permission.ASSISTANT_ACTION))
+        except AuthorizationError:
+            return False
 
     def allowed(
         self, proposal: AIActionProposal, *, subject_id: str | None = None
@@ -828,15 +884,19 @@ class PostgresAIPermissionAdapter:
         project = self._projects.get_for_user(
             proposal.tenant_id, proposal.project_id, subject_id
         )
+        if project is None:
+            # The platform owner reaches every project of its tenant without a
+            # membership row, exactly as ``_project_for_session`` answers.
+            lookup = getattr(self._projects, "get_for_platform_owner", None)
+            if callable(lookup) and is_platform_owner(frozenset(user.roles)):
+                project = lookup(proposal.tenant_id, proposal.project_id)
         if project is None or str(project.revision) != proposal.project_revision_id:
             return False
         if proposal.action != "create" or not proposal.requires_human_approval:
             return False
-        if proposal.tool_name == "activity.create":
-            return proposal.resource_domain == "activities" and bool(
-                {"planner", "project_admin"} & set(user.roles)
-            )
-        return False
+        if proposal.tool_name != "activity.create" or proposal.resource_domain != "activities":
+            return False
+        return self._may_act(user, proposal)
 
 
 # SQLSTATE families that mean "the connection failed", not "the request
@@ -1612,7 +1672,10 @@ class ProductionRuntime:
             connection, placeholder="%s", initialize=False
         )
         ai_permission_adapter = PostgresAIPermissionAdapter(
-            self.identity.store, PostgresProjectRepository(connection)
+            self.identity.store,
+            project_repository,
+            policy=policy,
+            access=project_access,
         )
         global_change_store = PostgresGlobalChangeStore(connection)
         # No ``initialize()`` here: the registers belong to migration step 48
