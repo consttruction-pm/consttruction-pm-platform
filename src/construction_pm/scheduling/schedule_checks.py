@@ -840,8 +840,11 @@ def evaluate_schedule_checks(
             _scheduled_finishes(date_result, time_result) or {},
         )
     )
-    findings.extend(_progress_date_findings(source, activity_index, activity_ids, excluded,
-                                            date_result=date_result, time_result=time_result))
+    findings.extend(
+        _progress_date_findings(
+            source, scope, date_result=date_result, time_result=time_result
+        )
+    )
 
     if date_result is not None:
         for activity_id, value in sorted(
@@ -918,17 +921,23 @@ def schedule_check_analyses(
     empty one leaves the Resource / Cost analysis unrun for the same reason.
     """
     has_dates = date_result is not None or time_result is not None
+    scope = _schedule_check_scope(source)
     entries: list[dict[str, str]] = []
     for rule_id in _DATA_DATE_RULES:
         if _data_date(source) is None:
             reason = "no data date is set, so Help's progress-date cases have no reference date"
         elif not has_dates:
             reason = "the answer carries no calculated dates to compare with the data date"
+        elif not _progress_date_base(scope, date_result, time_result):
+            reason = (
+                "no activity in this calculation states a date this analysis can judge: the scheduler "
+                "placed no start for a not started activity and no remaining early start for an in "
+                "progress one, and no completed activity is in the input"
+            )
         else:
             continue
         entries.append({"rule_id": rule_id.value, "reason": reason})
     applied = resolve_schedule_check_thresholds(thresholds)
-    scope = _schedule_check_scope(source)
     calculated = date_result if date_result is not None else time_result
     # The time-aware path is the only one that stamps a unit on its floats, so it is the only one
     # whose readings have to be checked before they can be compared with a working-day value.
@@ -1040,7 +1049,12 @@ def schedule_check_rule_populations(
         ScheduleCheckRuleId.OUT_OF_SEQUENCE.value: len(structure_base),
         ScheduleCheckRuleId.DANGLING_START.value: len(structure_base),
         ScheduleCheckRuleId.DANGLING_FINISH.value: len(structure_base),
-        ScheduleCheckRuleId.INVALID_PROGRESS_DATE.value: len(structure_base),
+        # Only the activities whose reference date this calculation actually states: a not started
+        # activity the scheduler never placed, or an in progress activity on a shape with no remaining
+        # early start, leaves the base rather than passing on a comparison nobody made.
+        ScheduleCheckRuleId.INVALID_PROGRESS_DATE.value: len(
+            _progress_date_base(scope, date_result, time_result)
+        ),
         # Both duration analyses state their own base because both carry an exclusion clause, so a
         # reader divides by what was measurable rather than by the whole project.
         ScheduleCheckRuleId.LARGE_DURATION.value: len(_large_duration_ids(scope)),
@@ -1550,9 +1564,7 @@ def _late_activity_findings(
 
 def _progress_date_findings(
     source: object,
-    activity_index: Mapping[str, object],
-    activity_ids: set[str],
-    excluded: set[str],
+    scope: _ScheduleCheckScope,
     *,
     date_result: object | None,
     time_result: object | None,
@@ -1563,20 +1575,26 @@ def _progress_date_findings(
     Invalid dates for in progress activities are remaining early start dates earlier than
     the data date or actual start dates later than the data date. Invalid dates for
     completed activities are actual finish dates later than the data date."
+
+    The two calculated dates are different reads - see :func:`_scheduled_start_dates` - and only the
+    activities :func:`_progress_date_ids` can judge are walked, which is the same set the rule's base
+    reports, so an activity the calculation never placed cannot slip through as a clean one.
     """
     data_date = _data_date(source)
     if data_date is None:
         return []
-    starts = _scheduled_starts(date_result, time_result)
-    if starts is None:
+    dates = _scheduled_start_dates(date_result, time_result)
+    if dates is None:
         return []
+    starts, remaining = dates
     findings: list[ScheduleCheckFinding] = []
-    for activity_id in sorted(activity_ids - excluded):
-        activity = activity_index.get(activity_id)
+    for activity_id in sorted(_progress_date_ids(scope, starts, remaining)):
+        activity = scope.activity_index.get(activity_id)
         if activity is None:
             continue
         status = _status_value(activity) or ""
         scheduled_start = starts.get(activity_id)
+        remaining_start = None if remaining is None else remaining.get(activity_id)
         actual_start = _as_date(getattr(activity, "actual_start", None))
         actual_finish = _as_date(getattr(activity, "actual_finish", None))
         cases: list[tuple[str, str, str]] = []
@@ -1586,12 +1604,12 @@ def _progress_date_findings(
                     ("SCHEDULED_START_BEFORE_DATA_DATE", "start earlier than", scheduled_start.isoformat())
                 )
         elif status == "In Progress":
-            if scheduled_start is not None and scheduled_start < data_date:
+            if remaining_start is not None and remaining_start < data_date:
                 cases.append(
                     (
                         "REMAINING_EARLY_START_BEFORE_DATA_DATE",
                         "remaining early start earlier than",
-                        scheduled_start.isoformat(),
+                        remaining_start.isoformat(),
                     )
                 )
             if actual_start is not None and actual_start > data_date:
@@ -1672,31 +1690,90 @@ def _iso_date(value: object) -> date | None:
         return None
 
 
-def _scheduled_starts(
+def _scheduled_start_dates(
     date_result: object | None, time_result: object | None
-) -> dict[str, date] | None:
-    """The calculated start of every activity, or None when no calculation was given.
+) -> tuple[dict[str, date], dict[str, date] | None] | None:
+    """The two calculated starts Help's progress-date cases name, or None when no calculation was given.
 
-    Returning None rather than an empty map is what keeps "no dates were calculated"
-    distinct from "no activity failed the test".
+    The first map is the scheduled start of "start dates earlier than the data date"; the second is the
+    remaining early start of "remaining early start dates earlier than the data date". They are different
+    dates for in-progress work and the book tests each of them against a different status, so one map
+    cannot answer both clauses.
+
+    Returning None rather than empty maps is what keeps "no dates were calculated" distinct from "no
+    activity failed the test". A second None lives inside the answer: the remaining map is None when the
+    calculation shape publishes no remaining early start at all. The date pass carries one for every
+    activity with work left (``ScheduledActivity.remaining_start``, forward_pass.py:39, anchored on the
+    Data Date for in-progress work while ``start`` keeps the reported early/actual start); the time pass
+    stops at start, finish and duration (time_forward_pass.py:69), so an in-progress activity there has
+    no such fact to judge rather than a clean one.
+
+    ``early_activities`` is the read on both shapes and ``activities`` is only a fallback, exactly as in
+    :func:`_scheduled_finishes`: on an As-Late-As-Possible run ``activities`` is the late set
+    (schedule.py:1134 selects it), which would silently change what "earlier than the data date" means.
     """
-    if date_result is not None:
-        activities = getattr(date_result, "activities", None)
-        if activities is not None and hasattr(activities, "items"):
-            starts = {
-                str(key): _as_date(getattr(value, "early_start", None))
-                for key, value in activities.items()
-            }
-            return {key: value for key, value in starts.items() if value is not None}
-    if time_result is not None:
-        activities = getattr(time_result, "early_activities", None)
-        if activities is not None and hasattr(activities, "items"):
-            starts = {
-                str(key): _as_date(getattr(value, "start", None))
-                for key, value in activities.items()
-            }
-            return {key: value for key, value in starts.items() if value is not None}
+    for result, states_remaining in ((date_result, True), (time_result, False)):
+        if result is None:
+            continue
+        activities = getattr(result, "early_activities", None)
+        if activities is None or not hasattr(activities, "items"):
+            activities = getattr(result, "activities", None)
+        if activities is None or not hasattr(activities, "items"):
+            continue
+        starts: dict[str, date] = {}
+        remaining: dict[str, date] = {}
+        for activity_id, value in activities.items():
+            start = _as_date(getattr(value, "start", None))
+            if start is not None:
+                starts[str(activity_id)] = start
+            later = _as_date(getattr(value, "remaining_start", None))
+            if later is not None:
+                remaining[str(activity_id)] = later
+        return starts, remaining if states_remaining else None
     return None
+
+
+def _progress_date_ids(
+    scope: _ScheduleCheckScope,
+    starts: Mapping[str, date] | None,
+    remaining: Mapping[str, date] | None,
+) -> set[str]:
+    """The activities Help's Invalid Progress Date analysis can judge, feeding both count and base.
+
+    Each of the book's three cases is measured against a different fact. A completed activity is judged
+    on its own actual finish, which the input row carries, so it needs nothing from the calculation. A
+    not started activity needs the start the scheduler placed for it, and an in-progress activity needs
+    the remaining early start - so an activity whose date the calculation never states leaves the base
+    instead of passing quietly, and an in-progress activity on a shape that publishes no remaining early
+    start leaves it too. A status the book does not describe is not judged at all. Same one-set shape as
+    :func:`_late_activity_ids` and :func:`_resource_cost_ids`, so the numerator and the percentage the
+    caller divides it by cannot drift apart.
+    """
+    if starts is None:
+        return set()
+    judged: set[str] = set()
+    for activity_id in scope.activity_ids - scope.derived_excluded:
+        activity = scope.activity_index.get(activity_id)
+        status = _status_value(activity) or ""
+        if status == "Completed":
+            judged.add(activity_id)
+        elif status == "Not Started" and activity_id in starts:
+            judged.add(activity_id)
+        elif status == "In Progress" and remaining is not None and activity_id in remaining:
+            judged.add(activity_id)
+    return judged
+
+
+def _progress_date_base(
+    scope: _ScheduleCheckScope, date_result: object | None, time_result: object | None
+) -> set[str]:
+    """Read the calculation's two start maps and hand them to :func:`_progress_date_ids`.
+
+    One function calls the pair so :func:`evaluate_schedule_checks`,
+    :func:`schedule_check_rule_populations` and :func:`schedule_check_analyses` all judge the same set.
+    """
+    starts, remaining = _scheduled_start_dates(date_result, time_result) or (None, None)
+    return _progress_date_ids(scope, starts, remaining)
 
 
 def _scheduled_finishes(

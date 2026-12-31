@@ -323,42 +323,86 @@ def test_dangling_start_and_finish_follow_helps_driving_relationship_types():
     assert dangling(finish_driven) == (["C"], [])
 
 
+def _starts_result(**starts):
+    """A date-based calculation in the shape ``schedule.py`` really returns, from (start, remaining start) per id.
+
+    Built from ``ScheduledActivity`` rather than a stand-in on purpose: the progress-date rule reads the
+    two start fields the real row publishes - ``start`` (forward_pass.py:32) and ``remaining_start``
+    (:39) - and ``early_start``, the attribute this module's earlier stand-in invented, is neither of
+    them. That is how the rule came to grade a clean zero over a base it had never read.
+    """
+    rows = {}
+    for activity_id, (start, remaining) in starts.items():
+        rows[activity_id] = ScheduledActivity(
+            activity_id=activity_id,
+            start=start,
+            finish=remaining or start,
+            duration=1,
+            remaining_start=remaining,
+            remaining_finish=remaining,
+        )
+    return ScheduleResult(
+        activities=rows,
+        floats={},
+        project_finish=max(row.finish for row in rows.values()),
+        early_activities=rows,
+    )
+
+
 def test_invalid_progress_dates_are_the_three_help_cases_and_nothing_else():
     source = _source(
-        # Not started, scheduled to have started before the data date.
+        # Not started, and the scheduler placed its start before the data date.
         Activity("A", 1),
-        # In progress with an actual start in the future.
+        # In progress: the remaining work starts before the data date, which is the date Help's second
+        # sentence names, whatever the reported start says.
         Activity(
             "B",
             1,
             status=ActivityStatus.IN_PROGRESS,
+            actual_start=date(2026, 9, 20),
+        ),
+        # In progress with an actual start in the future.
+        Activity(
+            "C",
+            1,
+            status=ActivityStatus.IN_PROGRESS,
             actual_start=date(2026, 10, 20),
+        ),
+        # In progress with a reported start in the past and remaining work that starts after the data
+        # date. Help tests the remaining early start here, so this activity is clean - one map for both
+        # clauses used to report it as a finding.
+        Activity(
+            "D",
+            1,
+            status=ActivityStatus.IN_PROGRESS,
+            actual_start=date(2026, 9, 25),
         ),
         # Completed after the data date.
         Activity(
-            "C",
+            "E",
             1,
             status=ActivityStatus.COMPLETED,
             actual_start=date(2026, 10, 5),
             actual_finish=date(2026, 10, 25),
         ),
-        # Completed before the data date: Help leaves this out of the analysis.
+        # Completed before the data date: judged, and clean.
         Activity(
-            "D",
+            "F",
             1,
             status=ActivityStatus.COMPLETED,
             actual_start=date(2026, 9, 20),
             actual_finish=date(2026, 10, 1),
         ),
-        relationships=(Relationship("D", "A"),),
+        relationships=(),
         schedule_options=SimpleNamespace(data_date=date(2026, 10, 10)),
     )
-    date_result = SimpleNamespace(
-        activities={
-            "A": SimpleNamespace(early_start=date(2026, 10, 2)),
-            "B": SimpleNamespace(early_start=date(2026, 10, 12)),
-            "D": SimpleNamespace(early_start=date(2026, 9, 28)),
-        }
+    date_result = _starts_result(
+        A=(date(2026, 10, 2), None),
+        B=(date(2026, 9, 20), date(2026, 10, 5)),
+        C=(date(2026, 10, 20), date(2026, 10, 20)),
+        D=(date(2026, 9, 25), date(2026, 10, 12)),
+        E=(date(2026, 10, 5), None),
+        F=(date(2026, 9, 20), None),
     )
 
     findings = [
@@ -369,10 +413,152 @@ def test_invalid_progress_dates_are_the_three_help_cases_and_nothing_else():
 
     assert [(item.activity_id, item.details["case"]) for item in findings] == [
         ("A", "SCHEDULED_START_BEFORE_DATA_DATE"),
-        ("B", "ACTUAL_START_AFTER_DATA_DATE"),
-        ("C", "ACTUAL_FINISH_AFTER_DATA_DATE"),
+        ("B", "REMAINING_EARLY_START_BEFORE_DATA_DATE"),
+        ("C", "ACTUAL_START_AFTER_DATA_DATE"),
+        ("E", "ACTUAL_FINISH_AFTER_DATA_DATE"),
     ]
     assert {item.details["data_date"] for item in findings} == {"2026-10-10"}
+    # Help's in-progress sentence is about the remaining early start, so D's old reported start is not
+    # a finding even though it sits on the wrong side of the data date.
+    assert findings[1].details["date"] == "2026-10-05"
+    # All six rows were judged - the two completed ones from their own actual finish, the in-progress
+    # ones from a remaining early start the date pass states, and A from the start it placed - so the
+    # percentage divides by six rather than by a base the rule never read.
+    assert schedule_check_rule_populations(source, date_result=date_result)[
+        "INVALID_PROGRESS_DATE"
+    ] == 6
+
+
+def test_progress_date_base_leaves_out_what_the_calculation_cannot_state():
+    """An activity with no date to compare is unknown, not clean, on both result shapes.
+
+    The date pass may simply not have placed a start, and the time pass publishes no remaining early
+    start at all (``TimeScheduledActivity``, time_forward_pass.py:65-69), so an in-progress activity
+    there leaves the base while the completed and not started rows stay judgeable.
+    """
+    source = _source(
+        Activity("A", 1),
+        Activity("B", 1, status=ActivityStatus.IN_PROGRESS, actual_start=date(2026, 9, 20)),
+        Activity(
+            "C",
+            1,
+            status=ActivityStatus.COMPLETED,
+            actual_start=date(2026, 9, 20),
+            actual_finish=date(2026, 10, 1),
+        ),
+        relationships=(),
+        schedule_options=SimpleNamespace(data_date=date(2026, 10, 10)),
+    )
+
+    def bases(src=source, **kwargs):
+        return schedule_check_rule_populations(src, **kwargs)["INVALID_PROGRESS_DATE"]
+
+    # The date pass states both starts for every row it placed, so all three are judged.
+    dated = _starts_result(
+        A=(date(2026, 10, 2), None),
+        B=(date(2026, 9, 20), date(2026, 10, 5)),
+        C=(date(2026, 9, 20), None),
+    )
+    assert bases(date_result=dated) == 3
+
+    # An activity the calculation never placed leaves the base instead of passing quietly.
+    partial = ScheduleResult(
+        activities={key: value for key, value in dated.early_activities.items() if key != "A"},
+        floats={},
+        project_finish=date(2026, 10, 5),
+    )
+    assert bases(date_result=partial) == 2
+    assert not [
+        item.activity_id
+        for item in evaluate_schedule_checks(source, date_result=partial)
+        if item.rule_id is ScheduleCheckRuleId.INVALID_PROGRESS_DATE
+        and item.activity_id == "A"
+    ]
+
+    # The time-aware shape states a start but no remaining early start, so only the rows whose case
+    # needs no remaining date are judged.
+    time_rows = {
+        "A": TimeScheduledActivity(
+            activity_id="A",
+            start=datetime(2026, 10, 2, 8, 0),
+            finish=datetime(2026, 10, 2, 16, 0),
+            duration=TimeQuantity.working_days(1),
+        ),
+        "B": TimeScheduledActivity(
+            activity_id="B",
+            start=datetime(2026, 9, 20, 8, 0),
+            finish=datetime(2026, 10, 5, 16, 0),
+            duration=TimeQuantity.working_days(1),
+        ),
+        "C": TimeScheduledActivity(
+            activity_id="C",
+            start=datetime(2026, 9, 20, 8, 0),
+            finish=datetime(2026, 10, 1, 16, 0),
+            duration=TimeQuantity.working_days(1),
+        ),
+    }
+    assert bases(time_result=SimpleNamespace(early_activities=time_rows)) == 2
+    # ... and the in-progress activity's own actual start is not reported as a clean reading of the
+    # remaining-early-start case, which is the half this shape cannot judge.
+    assert [
+        item.details["case"]
+        for item in evaluate_schedule_checks(source, time_result=SimpleNamespace(early_activities=time_rows))
+        if item.rule_id is ScheduleCheckRuleId.INVALID_PROGRESS_DATE
+    ] == ["SCHEDULED_START_BEFORE_DATA_DATE"]
+
+    # A calculation that states nothing any case can compare is named as unanalyzed, not zeroed. The
+    # completed row above is judged from its own actual finish even so, so this needs a schedule whose
+    # every activity depends on the calculation for its reference date.
+    open_only = _source(
+        Activity("A", 1),
+        Activity("B", 1, status=ActivityStatus.IN_PROGRESS, actual_start=date(2026, 9, 20)),
+        relationships=(),
+        schedule_options=SimpleNamespace(data_date=date(2026, 10, 10)),
+    )
+    empty = ScheduleResult(activities={}, floats={}, project_finish=date(2026, 10, 2))
+    assert bases(open_only, date_result=empty) == 0
+    gap = {
+        entry["rule_id"]: entry["reason"]
+        for entry in schedule_check_analyses(open_only, date_result=empty)
+    }
+    assert "no activity in this calculation states a date this analysis can judge" in gap[
+        "INVALID_PROGRESS_DATE"
+    ]
+
+
+def test_progress_dates_read_the_early_pass_not_the_late_one():
+    """``early_activities`` decides what "start earlier than the data date" means, as it does for Late Activities.
+
+    An As-Late-As-Possible run keeps its late dates in ``activities`` (schedule.py:1134 selects them),
+    so reading that map would compare the data date with a date Help's sentence does not name.
+    """
+    source = _source(
+        Activity("A", 1),
+        relationships=(),
+        schedule_options=SimpleNamespace(data_date=date(2026, 10, 10)),
+    )
+    early = {"A": ScheduledActivity("A", date(2026, 10, 12), date(2026, 10, 12), 1, date(2026, 10, 12), date(2026, 10, 12))}
+    late = {"A": ScheduledActivity("A", date(2026, 10, 2), date(2026, 10, 2), 1, date(2026, 10, 2), date(2026, 10, 2))}
+    result = ScheduleResult(
+        activities=late,
+        floats={},
+        project_finish=date(2026, 10, 12),
+        early_activities=early,
+        late_activities=late,
+    )
+
+    def cases(**kwargs):
+        return [
+            item.details["case"]
+            for item in evaluate_schedule_checks(source, **kwargs)
+            if item.rule_id is ScheduleCheckRuleId.INVALID_PROGRESS_DATE
+        ]
+
+    assert cases(date_result=result) == []
+    # A result that carries no early-pass map at all still answers, from the rows it does have.
+    assert cases(date_result=ScheduleResult(activities=late, floats={}, project_finish=date(2026, 10, 2))) == [
+        "SCHEDULED_START_BEFORE_DATA_DATE"
+    ]
 
 
 def test_analyses_without_an_input_are_named_instead_of_counting_zero():
@@ -456,9 +642,7 @@ def test_analyses_without_an_input_are_named_instead_of_counting_zero():
         relationships=(),
         schedule_options=SimpleNamespace(data_date=date(2026, 10, 10)),
     )
-    dated_result = SimpleNamespace(
-        activities={"A": SimpleNamespace(early_start=date(2026, 10, 1))}
-    )
+    dated_result = _starts_result(A=(date(2026, 10, 1), None))
     assert [entry["rule_id"] for entry in schedule_check_analyses(dated, date_result=dated_result)] == [
         "LARGE_FLOAT",
         "LARGE_DURATION",
@@ -600,13 +784,24 @@ def _exclusion_source():
 def test_rule_populations_are_the_population_each_analysis_read():
     """A shrunken numerator must divide by the shrunken population, not the whole project."""
     source = _exclusion_source()
-    date_result = SimpleNamespace(
+    placed = _starts_result(
+        A=(date(2026, 2, 1), None),
+        B=(date(2026, 2, 2), None),
+        C=(date(2026, 1, 5), None),
+        D=(date(2026, 1, 6), None),
+        M=(date(2026, 2, 1), None),
+        P=(date(2026, 1, 4), date(2026, 2, 3)),
+    )
+    date_result = ScheduleResult(
+        activities=placed.activities,
         floats={
             "A": SimpleNamespace(total_float=-1),
             "C": SimpleNamespace(total_float=-2),
             "L": SimpleNamespace(total_float=-3),
             "Z": SimpleNamespace(total_float=-4),
-        }
+        },
+        project_finish=placed.project_finish,
+        early_activities=placed.early_activities,
     )
 
     bases = schedule_check_rule_populations(source, date_result=date_result)

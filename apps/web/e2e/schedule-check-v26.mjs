@@ -9,7 +9,9 @@
  * engine's own counts by the population the server reports, grades Late
  * Activities against a baseline the run itself captures and assigns (S4b: an
  * empty slot reported unrun, an assigned slot scored, a slipped activity
- * caught), writes the CSV report through "Save Report To", and returns to the
+ * caught), moves the Data Date through the Schedule Options record and requires
+ * Invalid Progress Dates to answer with activities rather than a clean zero
+ * (S4c), writes the CSV report through "Save Report To", and returns to the
  * shipped values through the dialog's Default action.
  *
  * Usage:
@@ -644,6 +646,77 @@ async function main() {
         graded: { status: gradedRow.status, count: gradedCount, base: gradedBase },
         slipped: late.tried,
         late: { count: late.count, base: Number(row.base), percent: row.cells[3], status: row.status },
+      };
+    });
+
+    await scenario("S4c", "moving the data date makes Invalid Progress Dates catch the activities it names", async () => {
+      // Help's first two progress-date cases are measured against dates the calculation publishes, not
+      // against an attribute the engine never had. Before this unit the served app read
+      // ``activities[id].early_start``, got nothing, and printed a clean zero over the whole project.
+      // So the scenario moves the one reference date the analysis reads - Tools > Schedule's Data Date,
+      // written through the same settings record the Schedule Options tab saves - and requires the row
+      // to answer with activities rather than with nothing.
+      const stored = await page.evaluate(`(async () => {
+        const response = await fetch(${JSON.stringify(`/api/projects/${projectId}/p6/schedule/settings`)});
+        const body = await response.json().catch(() => null);
+        return { status: response.status, code: body?.code ?? null, settings: body };
+      })()`, { awaitPromise: true });
+      assert(stored.status === 200, `the schedule settings could not be read: ${JSON.stringify(stored).slice(0, 200)}`);
+      const options = stored.settings?.schedule_options ?? null;
+      assert(options && typeof options.data_date === "string" && options.data_date.length === 10,
+        `the project has no data date to move: ${JSON.stringify(options?.data_date)}`);
+      const moved = new Date(Date.parse(`${options.data_date}T00:00:00Z`) + 120 * 86_400_000).toISOString().slice(0, 10);
+
+      const saved = await page.evaluate(`(async () => {
+        const response = await fetch(${JSON.stringify(`/api/projects/${projectId}/p6/schedule/settings`)}, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contract_version: "p6-project-schedule-settings-api.v1",
+            expected_record_revision: Number(${JSON.stringify(stored.settings)}.record_revision ?? 0),
+            mode: ${JSON.stringify(stored.settings)}.mode,
+            project_calendar_id: ${JSON.stringify(stored.settings)}.project_calendar?.calendar_id,
+            project_calendar_version: ${JSON.stringify(stored.settings)}.project_calendar?.calendar_version,
+            project_calendar_system: ${JSON.stringify(stored.settings)}.project_calendar?.system,
+            project_start: ${JSON.stringify(stored.settings)}.project_start,
+            project_finish: ${JSON.stringify(stored.settings)}.project_finish ?? null,
+            schedule_options: { ...${JSON.stringify(options)}, data_date: ${JSON.stringify(moved)} },
+            project_leveling_priority: Number(${JSON.stringify(stored.settings)}.project_leveling_priority ?? 10),
+            link_planned_and_at_completion: Boolean(${JSON.stringify(stored.settings)}.link_planned_and_at_completion),
+          }),
+        });
+        const body = await response.json().catch(() => null);
+        return { status: response.status, code: body?.code ?? null, data_date: body?.schedule_options?.data_date ?? null };
+      })()`, { awaitPromise: true });
+      assert(saved.status === 200 || saved.status === 201, `the data date move was refused: ${JSON.stringify(saved)}`);
+      assert(saved.data_date === moved, `the settings record kept ${JSON.stringify(saved.data_date)}, not ${moved}`);
+
+      const state = await runCheckAgain(page);
+      const progress = state.rows.find((row) => row.rule === "INVALID_PROGRESS_DATE");
+      assert(progress, "the Invalid Progress Dates row vanished when the data date moved");
+      assert(progress.status !== "skipped",
+        `a moved data date must be judged, not left unanalyzed: "${progress.cells[6]}"`);
+      const count = findingsCount(progress);
+      const base = Number(progress.base);
+      assert(Number.isSafeInteger(count) && count >= 1,
+        `a data date 120 working days ahead left ${count} invalid progress dates: ${JSON.stringify(progress.cells)}`);
+      assert(count <= base && base <= Number(progress.populationSize),
+        `the count ${count} escaped its base ${base} of ${progress.populationSize}`);
+      assert(progress.cells[3] !== "—", "a graded progress-date row must state its percentage");
+      // The base is what the rule judged, so it cannot be larger than the population and a shrunk one
+      // is printed beside the count rather than hidden.
+      if (base < Number(progress.populationSize)) {
+        assert(progress.cells[2].includes("/"), `a shrunk base must be printed with its count, saw "${progress.cells[2]}"`);
+      }
+      await capture(page, "s4c-data-date-moved");
+      return {
+        from: options.data_date,
+        to: moved,
+        status: progress.status,
+        count,
+        base,
+        percent: progress.cells[3],
+        population: Number(progress.populationSize),
       };
     });
 
