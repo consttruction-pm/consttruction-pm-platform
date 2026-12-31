@@ -1634,7 +1634,11 @@ would hold. Baseline on the merged tree is 34 passed.
    that carry `idempotent = True` with `approval_mode = none`. The handler-tier split of those 37 is
    `store` 14, `threaded` 14, `none` 9 — see the `_tool_to_contract` comment for what each tier means
    and why the connector's fresh key per `tools/call` makes all three unreachable as a replay
-   guarantee. Production's figure is **not** re-measured here and stays arithmetic: the deployed
+   guarantee. The nine `none` ids are named — `change.draft_request`, `coaching.progress_record`,
+   `coaching.session_start`, `compliance.run_checks`, `field.log_event`, `form_clone`, `form_workflow`,
+   `global_change.execute`, `report.run` — and `tests/test_ai_action_idempotency_contract.py` now pins
+   both that 14/14/9 split and that exact nine, so a write whose handler silently gains or loses its
+   durable store call moves a tier it can no longer drift past unnoticed. Production's figure is **not** re-measured here and stays arithmetic: the deployed
    composition needs Postgres-only repositories and no `P6_TEST_POSTGRES_DSN` exists on this host, so
    the third number remains BLOCKED rather than restated.
    The arithmetic is no longer only prose. [tests/architecture/test_assistant_surface_census.py](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/tests/architecture/test_assistant_surface_census.py)
