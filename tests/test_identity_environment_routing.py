@@ -3194,7 +3194,12 @@ def test_map_item_27_states_the_facts_its_own_probe_measured() -> None:
     assert "What stays open. **Six of the ten Engineering tabs are bound now**" in flat
     assert flat.count("Five of the ten") == 1 and 'item 26\'s "Five of the ten' in flat, (
         "a stale tab count is stated as this head's own rather than quoted as item 26's")
-    assert "Progress, baselines, calendars, reports and summary are still the prototype" in flat
+    assert "Progress, baselines, calendars and reports are still the prototype" in flat
+    assert "the four that remain the prototype's have none" in flat
+    assert "This count is a correction this unit owes the reader" in flat, (
+        "the register may not quietly un-count a tab it once claimed, the correction has to be readable")
+    assert flat.count("reports and summary") == 0, (
+        "the shell's tab inventory has no summary entry, so the unbound set is four and may not be listed as five")
     # The booted run answered the follow-up this paragraph used to promise, and the composed journey's stop is
     # registered together with the control that shows it is not this unit's. Both halves are measurements: two
     # managed previews that answered 48 identical ok steps and stopped on one assertion, and the environment flag

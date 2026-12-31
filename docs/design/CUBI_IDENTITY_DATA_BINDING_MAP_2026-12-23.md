@@ -1245,8 +1245,8 @@ deployable contract whose *last* mile is a flag and a provider, not a missing HT
     What stays open. **No GET on this composition answers a computed CPM result or a baseline delta**, so the two
     refused reads are made in order to be printed and nothing else consumes them; a card that turned a future 200
     into a critical path would be the same lie pointing the other way, which is the branch
-    `source.js:3818-3824` keeps the three client codes for. Progress, baselines, calendars, reports and
-    summary are still the prototype's, and the tab-count claim stays per-tab for that reason: `engineering` answers
+    `source.js:3818-3824` keeps the three client codes for. Progress, baselines, calendars and reports are
+    still the prototype's, and the tab-count claim stays per-tab for that reason: `engineering` answers
     `MODE_SAMPLE` at `identity-source.test.mjs:402` while six of its tabs do not. Relationships is the last
     Engineering tab with a composed read family behind it — `p6-relationship-api.v1` answers 238 edges while its own
     tab paints the authored 16-row table and its chip counts the module — so it is the next unit, and it is why
@@ -1424,7 +1424,7 @@ deployable contract whose *last* mile is a flag and a provider, not a missing HT
     and `relationships` - and the counts older items carry are each their own head's arithmetic: item 23's "Seven
     Engineering tabs remain the prototype's at that head" and item 25's "exactly three of its tabs were bound" stand
     as written, and the one live sentence in item 25's open list moves here from four tabs to five. Costs, progress,
-    baselines, calendars, reports and summary were still the prototype's at this head: item 27 binds the cost
+    baselines, calendars and reports were the five still the prototype's at that head: item 27 binds the cost
     figures, so the count sentence above moves there from five tabs to six and this paragraph keeps the number it
     measured. Three follow-ups are this unit's own. The
     `source.js:4226` calendar fold still keys off `settingsRead.ok` with no contract stamp, the divergence item 25
@@ -1598,7 +1598,7 @@ deployable contract whose *last* mile is a flag and a provider, not a missing HT
     scenarios. Three legs this unit did not touch ran anyway, as the landing gate for the whole bound set:
     `identity-resources-pool.mjs` answered **47/47** over 10 scenarios, `identity-activities-tab.mjs` **99/99**
     over 14 and `identity-wbs-tree.mjs` **125/125** over 14, so every one of the six bound tabs has a booted
-    served witness at this head and the five that remain the prototype's have none. All six were run again after the
+    served witness at this head and the four that remain the prototype's have none. All six were run again after the
     carry below landed on this branch, at head `45ee01970`, and returned the same six totals: four answered inside
     `booted-27-merged.log`, and the last two in `act-merged.log` and `res-merged.log` after that chain lost its
     fifth leg to this host - the log stopped growing at 916 bytes for 26 minutes with no node or chrome process
@@ -1653,9 +1653,14 @@ deployable contract whose *last* mile is a flag and a provider, not a missing HT
     "Seven Engineering tabs remain the prototype's at that head", item 25's "exactly three of its tabs were bound",
     item 26's "Five of the ten Engineering tabs are bound now" and its `527`-line `screens-eng.js` and
     `3168`-line `app.js` all stand as written, because this unit's insertions are what make the pair 528 and 3172
-    here. Progress, baselines, calendars, reports and summary are still the prototype's, and the tab-count claim
+    here. Progress, baselines, calendars and reports are still the prototype's, and the tab-count claim
     stays per-tab for that reason: `engineering` answers `MODE_SAMPLE` at `identity-source.test.mjs:402` while six
-    of its tabs do not. The next unit has to be chosen from the routes rather than from the list: `calendars` is the
+    of its tabs do not. This count is a correction this unit owes the reader rather than a quiet edit: this
+    paragraph, and the sentence item 26's open list carries above, each counted a hand-typed hash as a fifth
+    unbound tab, and the shell's tab inventory has ten entries none of them named that - the hash is answered by
+    the unknown surface exactly because it names no tab of the workspace, and it is deliberately not the class a
+    bound screen owns. Four tabs remain the prototype's at this head, and the whole-set sentence in this item now
+    reads four with them. The next unit has to be chosen from the routes rather than from the list: `calendars` is the
     one remaining tab with a read family of its own (`/p6/calendars` answers four addresses and the resolver already
     reads the calendar envelope for the Gantt tab at `source.js:4226`, which is also where item 26's ungated
     `settingsRead.ok` waits for it), `baselines` answers one register route - `/p6/baselines`, which this tab now
