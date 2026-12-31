@@ -394,6 +394,22 @@ models no transaction rollback and no blocking row lock — the concurrency race
 therefore pinned on the in-memory store (whose lock is real) and as SQL-shape
 assertions for the durable one.
 
+The emulator's four blind spots have exactly one real-server answer, and it is
+CI's: `tests/integration/test_postgres_ai_credit_lifecycle_live.py` (8 legs,
+skipped when `CONSTRUCTION_PM_POSTGRES_DSN` is unset, selected by the
+`PostgreSQL Integration` job through its `tests/integration/test_postgres_*.py`
+glob) boots the registry on `postgres:16` and asserts that the boot creates the
+five credit relations with their primary keys, indexes and *both* append-only
+triggers, that UPDATE and DELETE are refused on the journal and the allocation
+history by error name, that a rolled-back hold leaves no reservation, no journal
+row and no wallet, that a session holding the reservation row `FOR UPDATE` blocks
+a second writer until it releases, that a replayed turn costs once while a reused
+idempotency key conflicts, that NUMERIC caps and the service list round-trip
+between sessions, that the partial unique index rejects a second *live* allocation
+for one pair and accepts a revoked one, and that a priced real hold consumes the
+cap which revocation then closes. Those legs skip on a laptop; that is the state
+of the branch, not a pass.
+
 ## Deliberately absent
 
 Recording is not billing. What is *not* here, with its real blocker:
