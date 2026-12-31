@@ -2335,7 +2335,7 @@ fails as `WEBSITE_BODY_INVALID` rather than painting a partial tab, and a pre-st
 The second defect is the lesson this register exists to keep. Step 71 first read
 `ALTER TABLE p6_project_website ADD COLUMN IF NOT EXISTS …`, which is the shape step 39 and a dozen later steps
 use, and it is correct here: `apply_migrations` is reached only through `initialize_production_schema`, which
-takes `pg_advisory_xact_lock` (`deployment/schema.py:40-51`, called from `production_runtime.py:2706`), so
+takes `pg_advisory_xact_lock` (`deployment/schema.py:40-51`, called from `production_runtime.py:2769`), so
 migration steps belong to the Postgres path and the SQLite register builds `p6_project_website` from
 `_SITE_DDL`, which already carries the three columns. Reading the file's own comment about SQLite — which is
 true of the *statement* but irrelevant to a step that never runs there — I replaced it with a plain ALTER and a
@@ -2717,7 +2717,7 @@ tree split on LF only, and
 wrong. A renumbering that breaks a quote now reddens the unit instead of quietly re-aiming a comment. The other `pages.txt` citations numbered in the 23xxx range were resolved while this was being written, and they are
 correct: `summarize.py:5`, `summarize_persistence.py:4` and `project_lifecycle_routes.py:1141,3746` cite
 `:23396-23420` for the roll-up passage, printed at `:23402-23410` inside that range, and
-`deployment/migrations.py:1717` cites `:23527-23532` for the Project Baseline sentence at `:23530-23532`. So the
+`deployment/migrations.py:1746` cites `:23527-23532` for the Project Baseline sentence at `:23530-23532`. So the
 defect is confined to the file this unit touched, and what stays open is coverage rather than correctness —
 HS-018's gate resolves the register's citations against the tree, and nothing yet does that for the ones in
 `src/`, which is why this drift survived PUB-001's landing. Booked as PUB-001e.
