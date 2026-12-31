@@ -123,6 +123,7 @@ async function dialogState(page) {
     const dialog = document.querySelector(${JSON.stringify(dialogSelector)});
     if (!dialog || !dialog.open) return { open: false };
     const value = (name) => dialog.querySelector('[name="checkTarget' + name + '"]')?.value ?? "";
+    const threshold = (name) => dialog.querySelector('[name="checkThreshold' + name + '"]')?.value ?? "";
     const checked = (name) => Boolean(dialog.querySelector('[name="checkEnabled' + name + '"]')?.checked);
     const panels = [...dialog.querySelectorAll("[data-schedule-check-panel]")].map((panel) => ({
       id: panel.getAttribute("data-schedule-check-panel"),
@@ -159,6 +160,13 @@ async function dialogState(page) {
         INVALID_PROGRESS_DATE: checked("INVALID_PROGRESS_DATE"),
         ACTIVITY_CONSTRAINT: checked("ACTIVITY_CONSTRAINT"),
       },
+      // Help's Check Schedule Thresholds fields (pages.txt:16284-16286, printed p. 36 of 61).
+      // Long Lags ships a value; Large Float and Large Durations are the operator's to type.
+      thresholds: {
+        LONG_LAG: threshold("LONG_LAG"),
+        LARGE_FLOAT: threshold("LARGE_FLOAT"),
+        LARGE_DURATION: threshold("LARGE_DURATION"),
+      },
       summary: dialog.querySelector("[data-schedule-check-summary]")?.textContent?.trim() ?? "",
       rows,
       reportFileName: dialog.querySelector("[data-schedule-check-report-name]")?.value ?? "",
@@ -178,6 +186,19 @@ async function setTarget(page, rule, value) {
     return input.value === ${JSON.stringify(String(value))};
   })()`);
   assert(changed, `target for ${rule} did not accept ${value}`);
+}
+
+/** Types an operator threshold, the half of the sheet Help leaves to the user. */
+async function setThreshold(page, rule, value) {
+  const changed = await page.evaluate(`(() => {
+    const input = document.querySelector(${JSON.stringify(dialogSelector)} + ' [name="checkThreshold${rule}"]');
+    if (!input) return false;
+    input.value = ${JSON.stringify(String(value))};
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+    return input.value === ${JSON.stringify(String(value))};
+  })()`);
+  assert(changed, `threshold for ${rule} did not accept ${value}`);
 }
 
 async function toggleRule(page, rule, checked) {
@@ -299,20 +320,25 @@ async function main() {
       assert(state.open, "dialog did not open");
       assert(state.title === "Check Schedule", `dialog title is ${state.title}`);
       assert(state.tabs.join(",") === "relationships,dates,constraints", `tabs are ${state.tabs.join(",")}`);
-      assert(state.ruleRows === 13, `expected thirteen Help checks, saw ${state.ruleRows}`);
+      assert(state.ruleRows === 15, `expected fifteen Help checks, saw ${state.ruleRows}`);
       assert(state.targets.OPEN_FINISH === "10", `OPEN_FINISH default target is ${state.targets.OPEN_FINISH}`);
       assert(state.targets.LONG_LAG === "5", `LONG_LAG default target is ${state.targets.LONG_LAG}`);
+      // Help ships a threshold for Long Lags and none for the two analyses it leaves to the
+      // operator (pages.txt:16284-16286 and 30719-30733), so exactly one field starts filled.
+      assert(state.thresholds.LONG_LAG === "44", `Long Lags threshold field starts at ${state.thresholds.LONG_LAG}`);
+      assert(state.thresholds.LARGE_FLOAT === "", `Large Float must start empty, saw "${state.thresholds.LARGE_FLOAT}"`);
+      assert(state.thresholds.LARGE_DURATION === "", `Large Durations must start empty, saw "${state.thresholds.LARGE_DURATION}"`);
       assert(state.enabled.LONG_LAG && state.enabled.INVALID_PROGRESS_DATE, "defaults must leave every check on");
       assert(state.enabled.OPEN_FINISH && state.enabled.ACTIVITY_CONSTRAINT, "defaults must leave every check on");
-      // Help p.34 names nineteen analyses. Six of them have no rule in this build, and the
-      // dialog has to say so; the other thirteen are the checkboxes above. An entry that
+      // Help p.34 names nineteen analyses. Four of them have no rule in this build, and the
+      // dialog has to say so; the other fifteen are the checkboxes above. An entry that
       // names a shipped analysis here would contradict the sheet the operator just read.
-      assert(state.unevaluated.length === 4, `the not-offered block lists ${state.unevaluated.length} gaps`);
+      assert(state.unevaluated.length === 3, `the not-offered block lists ${state.unevaluated.length} gaps`);
       const notOffered = state.unevaluated.map((note) => note.text).join(" | ");
-      for (const shipped of ["Positive Lags", "Long Lags", "Relationship Types", "Out of Sequence", "Dangling", "Invalid Progress"]) {
+      for (const shipped of ["Positive Lags", "Long Lags", "Relationship Types", "Out of Sequence", "Dangling", "Invalid Progress", "Large Float", "Large Durations"]) {
         assert(!notOffered.includes(shipped), `the not-offered block still names ${shipped}`);
       }
-      assert(notOffered.includes("Large Float") && notOffered.includes("baseline"), "the not-offered block lost its reasons");
+      assert(notOffered.includes("baseline"), "the not-offered block lost its reasons");
       assert(state.reportSaveDisabled, "the report download must stay disabled before a run");
       assert(state.projects.length >= 1, "Use Check Schedule parameters from must list the open project");
       await capture(page, "s1-dialog");
@@ -353,12 +379,15 @@ async function main() {
     await scenario("S3", "Save keeps the sheet per user and project, and a reload restores it", async () => {
       await setTarget(page, "OPEN_FINISH", 3);
       await toggleRule(page, "ACTIVITY_CONSTRAINT", false);
+      await setThreshold(page, "LARGE_FLOAT", 12);
       await press(page, '[name="scheduleCheckAction"][value="save"]');
       await page.waitForSelector(`${dialogSelector}[open]`, "check schedule dialog after save", 8000);
       await sleep(300);
       let state = await dialogState(page);
       assert(state.targets.OPEN_FINISH === "3", `saved target reopens as ${state.targets.OPEN_FINISH}`);
       assert(state.enabled.ACTIVITY_CONSTRAINT === false, "saved checkbox reopens unchecked");
+      assert(state.thresholds.LARGE_FLOAT === "12", `saved threshold reopens as ${state.thresholds.LARGE_FLOAT}`);
+      assert(state.thresholds.LONG_LAG === "44", "Help's shipped Long Lags threshold is still the starting point");
 
       await page.navigate(`${baseUrl}/app?view=live`, "#cp-activity-grid", "activity grid after reload");
       await page.waitForSelector("#cp-activity-grid tbody tr[data-activity-id]", "activity rows after reload");
@@ -367,8 +396,11 @@ async function main() {
       state = await dialogState(page);
       assert(state.targets.OPEN_FINISH === "3", `after reload the target is ${state.targets.OPEN_FINISH}`);
       assert(state.enabled.ACTIVITY_CONSTRAINT === false, "after reload the checkbox is still off");
+      // The threshold is part of the per-project sheet Help describes, so it survives a reload the
+      // same way a target does - and the sentence beside it now carries the operator's number.
+      assert(state.thresholds.LARGE_FLOAT === "12", `after reload the threshold is ${state.thresholds.LARGE_FLOAT}`);
       await capture(page, "s3-persisted");
-      return { openFinishTarget: state.targets.OPEN_FINISH };
+      return { openFinishTarget: state.targets.OPEN_FINISH, largeFloat: state.thresholds.LARGE_FLOAT };
     });
 
     await scenario("S4", "Check Schedule runs the authoritative query and grades the engine's counts", async () => {
@@ -383,7 +415,7 @@ async function main() {
         if (state.open && !state.summary.startsWith("No report yet")) break;
       }
       assert(state?.open, "dialog closed during the run");
-      assert(state.rows.length === 13, `expected thirteen result rows, saw ${state.rows.length}`);
+      assert(state.rows.length === 15, `expected fifteen result rows, saw ${state.rows.length}`);
       const statuses = state.rows.map((row) => row.status);
       assert(statuses.every((status) => ["pass", "fail", "skipped"].includes(status)), `statuses are ${statuses.join(",")}`);
       const population = /(\d+) activities \/ (\d+) relationships/.exec(state.summary);
@@ -395,12 +427,29 @@ async function main() {
       const progress = state.rows.find((row) => row.rule === "INVALID_PROGRESS_DATE");
       assert(progress, "the Invalid Progress Dates row is missing from the report");
       if (progress.status === "skipped") {
-        const reason = progress.cells[5].replace(/^Not checked/, "").trim();
-        assert(reason.length > 0, `an unrun analysis must state why, saw "${progress.cells[5]}"`);
+        const reason = progress.cells[6].replace(/^Not checked/, "").trim();
+        assert(reason.length > 0, `an unrun analysis must state why, saw "${progress.cells[6]}"`);
         assert(progress.cells[3] === "—", `an unrun analysis shows no percentage, saw "${progress.cells[3]}"`);
       } else {
         assert(progress.cells[2].length > 0, "a run analysis reports its count");
       }
+      // The threshold the sheet typed is the threshold the answer was measured against: the engine
+      // echoes what it applied inside the same block, and the row prints that echo rather than the
+      // browser's own field. A row whose numbers disagreed would be "skipped", never graded.
+      const largeFloat = state.rows.find((row) => row.rule === "LARGE_FLOAT");
+      assert(largeFloat, "the Large Float row is missing from the report");
+      assert(largeFloat.cells[5] === "12", `Large Float was measured against ${largeFloat.cells[5]}, not the sheet's 12`);
+      if (largeFloat.status !== "skipped") {
+        assert(largeFloat.cells[3] !== "—", "a graded threshold row must state its percentage");
+        assert(largeFloat.cells[6].startsWith(largeFloat.status === "pass" ? "Pass" : "Fail"), `row says ${largeFloat.cells[6]}`);
+      }
+      // Large Durations was left empty, exactly as Help leaves it: unrun, with the reason named.
+      const largeDuration = state.rows.find((row) => row.rule === "LARGE_DURATION");
+      assert(largeDuration, "the Large Durations row is missing from the report");
+      assert(largeDuration.status === "skipped", `an unset threshold cannot be graded, saw ${largeDuration.status}`);
+      assert(largeDuration.cells[3] === "—", "an unrun threshold row shows no percentage");
+      assert(/threshold/i.test(largeDuration.cells[6]), `the row must say the threshold is missing, saw "${largeDuration.cells[6]}"`);
+      assert(state.rows.find((row) => row.rule === "LONG_LAG")?.cells[5] === "44", "Long Lags keeps Help's shipped threshold");
       const graded = state.rows.filter((row) => row.status !== "skipped");
       assert(graded.length >= 10, `expected graded rows, saw ${graded.length}`);
       // The engine answered for this exact run: the query was really posted.
@@ -427,7 +476,7 @@ async function main() {
       assert(files.length === 1, `expected one downloaded report, saw ${files.length}`);
       const text = readFileSync(join(downloadDir, files[0]), "utf8");
       const lines = text.split(/\r?\n/).filter((line) => line.length > 0);
-      assert(/^Parameter,Tab,Severity,Population,Population size,Analysed base,Findings,Percent,Target percent,Result,Not analysed reason$/.test(lines[0]), `unexpected header ${lines[0]}`);
+      assert(/^Parameter,Tab,Severity,Population,Population size,Analysed base,Findings,Percent,Target percent,Threshold working days,Result,Not analysed reason$/.test(lines[0]), `unexpected header ${lines[0]}`);
       // Every graded row must state the population its analysis read, and a finding cannot
       // belong to an activity that analysis excluded.
       const columns = /^(.*?),(relationships|dates|constraints),(ERROR|WARNING|INFO),(activities|relationships),(\d+),(\d+),(\d+),/;
@@ -438,8 +487,20 @@ async function main() {
         assert(Number(findings) <= Number(analysedBase), `${fields[1]} reports ${findings} findings over a base of ${analysedBase}`);
         assert(Number(analysedBase) <= Number(populationSize), `${fields[1]} read more than the project holds: ${analysedBase} of ${populationSize}`);
       }
-      assert(lines.length === 14, `expected thirteen parameter rows, saw ${lines.length - 1}`);
+      assert(lines.length === 16, `expected fifteen parameter rows, saw ${lines.length - 1}`);
       assert(text.includes("Logic - Activities missing predecessors"), "the report lost Help's parameter names");
+      // A saved report outlives the sheet that produced it, so the number each threshold count was
+      // measured against travels in its own column. The label field carries no comma, so the
+      // fixed-position split below is the same column the header names tenth.
+      const largeFloatLine = lines.find((line) => line.startsWith("Large Float - "));
+      assert(largeFloatLine, "the saved report lost the Large Float row");
+      assert(largeFloatLine.split(",")[9] === "12", `Large Float states threshold ${largeFloatLine.split(",")[9]}, not the sheet's 12`);
+      const largeDurationLine = lines.find((line) => line.startsWith("Large Durations - "));
+      assert(largeDurationLine, "the saved report lost the Large Durations row");
+      const largeDurationFields = largeDurationLine.split(",");
+      assert(largeDurationFields[9] === "", `an unset threshold must save as an empty column, saw "${largeDurationFields[9]}"`);
+      assert(largeDurationFields[10] === "skipped", `an unset threshold cannot be graded, saw ${largeDurationFields[10]}`);
+
       assert(/,pass|,fail|,skipped/.test(text), "the report carries no graded result");
       copyFileSync(join(downloadDir, files[0]), join(evidenceDir, files[0]));
       return { file: files[0], lines: lines.length };
@@ -452,10 +513,13 @@ async function main() {
       const state = await dialogState(page);
       assert(state.targets.OPEN_FINISH === "10", `Default left the target at ${state.targets.OPEN_FINISH}`);
       assert(state.enabled.ACTIVITY_CONSTRAINT === true, "Default must switch the check back on");
+      // Default restores Help's shipped threshold and takes back the ones Help never shipped.
+      assert(state.thresholds.LONG_LAG === "44", `Default left Long Lags at ${state.thresholds.LONG_LAG}`);
+      assert(state.thresholds.LARGE_FLOAT === "", `Default invented a Large Float threshold: ${state.thresholds.LARGE_FLOAT}`);
       assert(state.rows.length === 0, "Default clears the session report");
       assert(state.summary.startsWith("No report yet"), `summary after Default is ${state.summary}`);
       await capture(page, "s6-default");
-      return { target: state.targets.OPEN_FINISH };
+      return { target: state.targets.OPEN_FINISH, longLag: state.thresholds.LONG_LAG };
     });
 
     assert(exceptions.length === 0, `page threw ${exceptions.length} exception(s): ${exceptions[0] ?? ""}`);

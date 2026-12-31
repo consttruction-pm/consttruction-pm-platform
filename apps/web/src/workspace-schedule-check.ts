@@ -13,13 +13,15 @@ import type { ScheduleCheck, ScheduleCheckSeverityValue } from "./schedule-cycle
  * `src/construction_pm/scheduling/schedule_checks.py` from the immutable
  * calculation input. What the workspace was missing is the documented command
  * path and the parameter/target half of the contract, so this module owns
- * exactly that: the Help parameter set, the persisted per-project targets, and
- * the pass/fail arithmetic over the server's numbers.
+ * exactly that: the Help parameter set, the persisted per-project targets and
+ * thresholds, and the pass/fail arithmetic over the server's numbers.
  *
  * The browser never infers a rule and never recomputes a count. It only divides
  * the server's count by the authoritative population it is checking against and
  * compares that with the user's target, which is what Help's "percentage of
- * activities" wording describes.
+ * activities" wording describes. A threshold is different: it is an input, so the
+ * sheet sends it with the request and reads the applied value back out of the
+ * answer before it judges anything the threshold decided.
  */
 
 export const SCHEDULE_CHECK_API_VERSION = "p6-schedule-check.v1";
@@ -42,9 +44,24 @@ export type ScheduleCheckParameter = {
   /** Help's default is that the analysis runs; the target is the shipped value. */
   defaultEnabled: boolean;
   defaultTargetPercent: number;
+  /**
+   * Set when Help leaves the analysis a threshold to compare against, so the sheet has to carry
+   * an operator-editable number. The key is the one the engine reads in
+   * `constraints.schedule_check_thresholds` and echoes back under `thresholds`
+   * (THRESHOLD_KEYS in src/construction_pm/scheduling/schedule_checks.py).
+   */
+  thresholdKey?: string;
+  /**
+   * Help's shipped threshold in working days, or absent when the printed help gives none. An
+   * analysis without one runs only once the operator supplies a value; the product never guesses
+   * the number that decides a pass.
+   */
+  defaultThresholdWorkingDays?: number;
+  /** Help's own hour figure, printed beside the shipped default and only there. */
+  defaultThresholdHours?: { en: string; fa: string };
 };
 
-// The thirteen rules SCHEDULE_CHECK_RULES emits, in Help's tab and label order. A
+// The fifteen rules SCHEDULE_CHECK_RULES emits, in Help's tab and label order. A
 // rule can only appear here while src/construction_pm/scheduling/schedule_checks.py
 // still declares it, because an unchecked checkbox would promise an analysis the
 // product does not run.
@@ -92,13 +109,16 @@ export const SCHEDULE_CHECK_PARAMETERS: readonly ScheduleCheckParameter[] = [
     ruleId: "LONG_LAG",
     tab: "relationships",
     label: {
-      en: "Long Lags - Relationships with a lag duration greater than 44 working days (352 hours)",
-      fa: "تاخیر بلند - رابطاتی با lag بیشتر از ۴۴ روز کاری (۳۵۲ ساعت)",
+      en: "Long Lags - Relationships with a lag duration greater than {threshold} working days{hours}",
+      fa: "تاخیر بلند - رابطاتی با lag بیشتر از {threshold} روز کاری{hours}",
     },
     helpPage: 124,
     population: "relationships",
     defaultEnabled: true,
     defaultTargetPercent: 5,
+    thresholdKey: "LONG_LAG_WORKING_DAYS",
+    defaultThresholdWorkingDays: 44,
+    defaultThresholdHours: { en: " (352 hours)", fa: " (۳۵۲ ساعت)" },
   },
   {
     ruleId: "NON_FINISH_TO_START",
@@ -145,6 +165,41 @@ export const SCHEDULE_CHECK_PARAMETERS: readonly ScheduleCheckParameter[] = [
     population: "activities",
     defaultEnabled: true,
     defaultTargetPercent: 0,
+  },
+  // Help's two threshold analyses on the Dates and Durations tab (engineering-v26
+  // pages.txt:30719-30733, printed p. 52 of 187). Both take their number from the operator -
+  // "The Check Schedule Thresholds option allows you to modify the thresholds for Long Lags,
+  // Large Float, and Large Durations" (pages.txt:16284-16286, printed p. 36 of 61) - and the
+  // printed help gives no shipped value for either, so these rows carry no
+  // defaultThresholdWorkingDays: the field starts empty, the engine reports the analysis in its
+  // not_run census until a number arrives, and the row reads "not checked" rather than a clean
+  // zero measured against an invented threshold. The target percentage is the product's own
+  // starting point for a row Help leaves blank, and the operator edits it like any other.
+  {
+    ruleId: "LARGE_FLOAT",
+    tab: "dates",
+    label: {
+      en: "Large Float - Activities with a total float greater than {threshold} working days",
+      fa: "شناوری بزرگ - فعالیت‌هایی با شناوری کل بیشتر از {threshold} روز کاری",
+    },
+    helpPage: 52,
+    population: "activities",
+    defaultEnabled: true,
+    defaultTargetPercent: 25,
+    thresholdKey: "LARGE_FLOAT_WORKING_DAYS",
+  },
+  {
+    ruleId: "LARGE_DURATION",
+    tab: "dates",
+    label: {
+      en: "Large Durations - Activities with a remaining duration greater than {threshold} working days",
+      fa: "مدت‌های بزرگ - فعالیت‌هایی با مدت باقیمانده بیشتر از {threshold} روز کاری",
+    },
+    helpPage: 52,
+    population: "activities",
+    defaultEnabled: true,
+    defaultTargetPercent: 25,
+    thresholdKey: "LARGE_DURATION_WORKING_DAYS",
   },
   // Help's "Activities with invalid progress dates" (pages.txt:30734-30741, printed p. 52
   // of 187). The engine reports the analysis only when a data date exists, and says so in
@@ -198,11 +253,10 @@ export const SCHEDULE_CHECK_PARAMETERS: readonly ScheduleCheckParameter[] = [
  * as a clean zero.
  */
 export const SCHEDULE_CHECK_UNEVALUATED: readonly { id: string; en: string; fa: string }[] = [
-  // Help (engineering-v26 pages.txt:16228, 16230, printed p. 35 of 61) leaves the
-  // threshold to the operator ("greater than x"), and the Check Schedule settings
-  // this build carries have a target percentage but no threshold field, so the
-  // engine would have to invent the number that decides the analysis.
-  { id: "thresholds", en: "Large Float and Large Durations - Help takes the threshold from the operator, and this build has no field to carry it", fa: "شناوری بزرگ و مدت‌های بزرگ - در Help آستانه را کاربر تعیین می‌کند و این نسخه جایی برای نگه‌داشتن آن ندارد" },
+  // The threshold analyses are no longer a gap here. Help's "Check Schedule Thresholds" option
+  // (pages.txt:16284-16286, printed p. 36 of 61) makes Long Lags, Large Float and Large Durations
+  // the operator's numbers, the sheet now carries a field for each, and the engine reports an
+  // unset one in its not_run census instead of guessing.
   // Help pages.txt:16233: "Activities that do not have an expense or a resource
   // assigned". Assignments are not part of the calculation input the scheduler
   // returns, so the check layer cannot see them. Owned with resources, not here.
@@ -239,10 +293,62 @@ export function scheduleCheckParametersForTab(tab: ScheduleCheckTab): ScheduleCh
   return SCHEDULE_CHECK_PARAMETERS.filter((parameter) => parameter.tab === tab);
 }
 
-/** The editable half of the sheet: which analyses run and what target each allows. */
+/** The threshold keys this sheet can carry, in parameter order. */
+export const SCHEDULE_CHECK_THRESHOLD_KEYS: readonly string[] = SCHEDULE_CHECK_PARAMETERS
+  .map((parameter) => parameter.thresholdKey)
+  .filter((key): key is string => typeof key === "string");
+
+/**
+ * A parameter's Help sentence with the threshold that was actually in force written into it.
+ * The label carries "{threshold}" precisely because Help makes the number the operator's: an
+ * "Over 44 working days" caption next to a sheet set to 60 would describe a check nobody ran.
+ * Help's own hour figure is printed only beside the shipped default, because converting an
+ * arbitrary working-day threshold into hours needs the project calendar's hours per day, which
+ * this dialog does not read.
+ */
+export function scheduleCheckParameterLabel(
+  parameter: ScheduleCheckParameter,
+  thresholdDays: number | string | null | undefined,
+): { en: string; fa: string } {
+  const days = scheduleCheckThresholdDays(thresholdDays) ?? parameter.defaultThresholdWorkingDays ?? null;
+  if (parameter.thresholdKey === undefined) return parameter.label;
+  if (days === null) {
+    // No number yet: print the analysis's name rather than a sentence with a hole in it. The
+    // empty threshold field beside it is what tells the operator the check has not been set.
+    const shorten = (sentence: string): string => sentence.split(" - ")[0];
+    return { en: shorten(parameter.label.en), fa: shorten(parameter.label.fa) };
+  }
+  const spoken = String(Number.isInteger(days) ? days : Math.round(days * 100) / 100);
+  const hours = days === parameter.defaultThresholdWorkingDays ? parameter.defaultThresholdHours : null;
+  return {
+    en: parameter.label.en.replace("{threshold}", spoken).replace("{hours}", hours?.en ?? ""),
+    fa: parameter.label.fa.replace("{threshold}", spoken).replace("{hours}", hours?.fa ?? ""),
+  };
+}
+
+/**
+ * A threshold as the engine expects it: working days, finite, not negative, not absurd. Anything
+ * else is dropped so the stored sheet cannot smuggle a bogus number into the request; the request
+ * builder then simply omits the key and the engine says the analysis did not run.
+ */
+export const SCHEDULE_CHECK_THRESHOLD_MAX_WORKING_DAYS = 3650;
+
+export function scheduleCheckThresholdDays(value: unknown): number | null {
+  const days = typeof value === "string" ? Number(value.trim()) : typeof value === "number" ? value : Number.NaN;
+  if (!Number.isFinite(days) || days < 0 || days > SCHEDULE_CHECK_THRESHOLD_MAX_WORKING_DAYS) return null;
+  return Math.round(days * 100) / 100;
+}
+
+/** The editable half of the sheet: which analyses run, what target each allows, and thresholds. */
 export type ScheduleCheckSettings = {
   enabled: Record<string, boolean>;
   targetPercent: Record<string, number>;
+  /**
+   * Operator thresholds by engine key, in working days. A key that Help ships a value for is
+   * always present (Long Lags starts at 44); a key Help leaves blank is absent until the operator
+   * types one, and stays absent when they clear the field.
+   */
+  thresholdDays: Record<string, number>;
 };
 
 /** What the dialog's footer buttons ask the host to do, in Help's order. */
@@ -260,11 +366,16 @@ export const SCHEDULE_CHECK_TARGET_MAX_PERCENT = 100;
 export function defaultScheduleCheckSettings(): ScheduleCheckSettings {
   const enabled: Record<string, boolean> = {};
   const targetPercent: Record<string, number> = {};
+  const thresholdDays: Record<string, number> = {};
   for (const parameter of SCHEDULE_CHECK_PARAMETERS) {
     enabled[parameter.ruleId] = parameter.defaultEnabled;
     targetPercent[parameter.ruleId] = parameter.defaultTargetPercent;
+    // Only an analysis Help ships a number for starts with one. The others wait for the operator.
+    if (parameter.thresholdKey && parameter.defaultThresholdWorkingDays !== undefined) {
+      thresholdDays[parameter.thresholdKey] = parameter.defaultThresholdWorkingDays;
+    }
   }
-  return { enabled, targetPercent };
+  return { enabled, targetPercent, thresholdDays };
 }
 
 function isRuleId(value: unknown): value is string {
@@ -297,11 +408,40 @@ export function parseScheduleCheckSettings(value: unknown): ScheduleCheckSetting
       settings.targetPercent[ruleId] = Math.round(percent * 100) / 100;
     }
   }
+  const thresholds = raw.thresholdDays;
+  if (thresholds && typeof thresholds === "object" && !Array.isArray(thresholds)) {
+    for (const [key, value] of Object.entries(thresholds as Record<string, unknown>)) {
+      // Only a key some parameter actually owns can be carried, so a corrupt register cannot ask
+      // the engine to read a threshold that no field on the sheet can explain.
+      if (!SCHEDULE_CHECK_THRESHOLD_KEYS.includes(key)) continue;
+      const days = scheduleCheckThresholdDays(value);
+      if (days !== null) settings.thresholdDays[key] = days;
+    }
+  }
   return settings;
 }
 
+/**
+ * The operator's numbers, in the shape the schedule query wants them: engine keys, working days.
+ * The engine validates again and refuses anything unreadable, and it never substitutes a value
+ * for a key this builder leaves out.
+ */
+export function scheduleCheckThresholdRequest(settings: ScheduleCheckSettings): Record<string, number> {
+  const parsed = parseScheduleCheckSettings(settings);
+  const request: Record<string, number> = {};
+  for (const key of SCHEDULE_CHECK_THRESHOLD_KEYS) {
+    const days = parsed.thresholdDays[key];
+    if (days !== undefined) request[key] = days;
+  }
+  return request;
+}
+
 export function readScheduleCheckForm(form: FormData, previous: ScheduleCheckSettings): ScheduleCheckSettings {
-  const settings = { enabled: { ...previous.enabled }, targetPercent: { ...previous.targetPercent } };
+  const settings = {
+    enabled: { ...previous.enabled },
+    targetPercent: { ...previous.targetPercent },
+    thresholdDays: { ...previous.thresholdDays },
+  };
   for (const parameter of SCHEDULE_CHECK_PARAMETERS) {
     // An unchecked checkbox submits nothing at all, which is exactly "off".
     settings.enabled[parameter.ruleId] = form.get(`checkEnabled${parameter.ruleId}`) === "1";
@@ -310,6 +450,17 @@ export function readScheduleCheckForm(form: FormData, previous: ScheduleCheckSet
     if (Number.isFinite(percent) && percent >= 0 && percent <= SCHEDULE_CHECK_TARGET_MAX_PERCENT) {
       settings.targetPercent[parameter.ruleId] = Math.round(percent * 100) / 100;
     }
+    if (!parameter.thresholdKey) continue;
+    const field = form.get(`checkThreshold${parameter.ruleId}`);
+    if (field === null) continue;
+    // Help leaves Large Float and Large Durations without a shipped value, so an empty field is a
+    // decision rather than a mistake: it takes the threshold away and the analysis goes unrun.
+    if (typeof field === "string" && field.trim() === "") {
+      delete settings.thresholdDays[parameter.thresholdKey];
+      continue;
+    }
+    const days = scheduleCheckThresholdDays(field);
+    if (days !== null) settings.thresholdDays[parameter.thresholdKey] = days;
   }
   return settings;
 }
@@ -355,6 +506,10 @@ export function writeScheduleCheckSettings(
 export type ScheduleCheckResultRow = {
   ruleId: string;
   tab: ScheduleCheckTab;
+  /**
+   * Help's sentence for this parameter with the threshold that produced the numbers written into
+   * it, so a saved report names the number its counts were measured against.
+   */
   label: { en: string; fa: string };
   severity: ScheduleCheckSeverityValue;
   population: "activities" | "relationships";
@@ -372,6 +527,16 @@ export type ScheduleCheckResultRow = {
   /** Null when nothing can be honestly divided: unchecked, unseen population, or an analysis the engine did not run. */
   percent: number | null;
   targetPercent: number;
+  /** Engine key of this analysis's operator threshold, or null for an analysis that has none. */
+  thresholdKey: string | null;
+  /** What the sheet asked for, in working days, or null when the field is empty. */
+  askedThresholdDays: number | null;
+  /** What the engine says it applied, taken from the answer's own ``thresholds`` echo. */
+  appliedThresholdDays: number | null;
+  /** False when the answer was produced against a different number than the sheet holds. */
+  thresholdMatches: boolean;
+  /** False when the answering server echoes no thresholds at all, so nothing can be confirmed. */
+  thresholdsExposed: boolean;
   /** False when the population is empty: there is nothing to have failed. */
   measurable: boolean;
   status: "pass" | "fail" | "skipped";
@@ -400,12 +565,64 @@ function percentOf(count: number, size: number): number {
 }
 
 /**
+ * Why a threshold row whose field is empty produced no analysis, when the engine's census does not
+ * say (an answering build older than the census). This is the sheet's own state, not a schedule
+ * fact: Help ships no default for Large Float or Large Durations, so the analysis waits for the
+ * operator instead of running against a number the product invented.
+ */
+function missingThresholdNotice(parameter: ScheduleCheckParameter, asked: number | null, exposed: boolean): string | null {
+  if (parameter.thresholdKey === undefined || asked !== null || !exposed) return null;
+  const name = parameter.label.en.split(" - ")[0];
+  return `no ${name} threshold is set on this sheet, and Help prints no default value for the analysis, so it has nothing to compare`;
+}
+
+/** Why a row that did get an answer is still not judged: the answer was measured against another number. */
+function thresholdMismatchNotice(
+  parameter: ScheduleCheckParameter,
+  asked: number | null,
+  applied: number | null,
+  exposed: boolean,
+): string {
+  const name = parameter.label.en.split(" - ")[0];
+  const spoken = (value: number | null): string => (value === null ? "none" : `${value} working days`);
+  if (!exposed && applied === null) {
+    return `the server that answered reports no applied thresholds, so its count cannot be tied to the ${spoken(asked)} in the sheet`;
+  }
+  return `the answer was measured against ${spoken(applied)} while the sheet holds ${spoken(asked)}; run Check Schedule again to judge the current threshold`;
+}
+
+/**
+ * Whether an answer can be tied to the number the operator asked for. A count over "activities
+ * with more than x working days of float" means nothing unless x is known, so the engine echoes
+ * the thresholds it applied inside the same block; the sheet compares against that echo rather
+ * than assuming its own field is what ran.
+ */
+function thresholdIsConfirmed(
+  parameter: ScheduleCheckParameter,
+  asked: number | null,
+  applied: number | null,
+  exposed: boolean,
+): boolean {
+  if (parameter.thresholdKey === undefined) return true;
+  if (asked === null && applied === null) return true;
+  if (asked !== null && applied !== null) return asked === applied;
+  if (applied === null && !exposed) {
+    // An answering build older than the echo applied its own shipped numbers. Only Help's printed
+    // default can be defended from outside, and only when the sheet still holds exactly that.
+    return asked !== null && asked === parameter.defaultThresholdWorkingDays;
+  }
+  return false;
+}
+
+/**
  * Apply the parameter sheet to a server check block. Rules the user unchecked
  * stay in `rows` with status "skipped" so the report shows what was not
  * analyzed; a rule the server did not answer for is reported as skipped too,
  * which is how a stale register reveals itself instead of passing silently. When
  * the block's census names the rule, `notRunReason` carries the engine's own
- * words, so "skipped" says whether the operator or the schedule caused it.
+ * words, so "skipped" says whether the operator or the schedule caused it. A
+ * threshold row whose answer was produced against a different number is skipped
+ * for the same reason: showing 12% against a 25% target would be a pass nobody asked for.
  */
 export function evaluateScheduleCheck(
   check: ScheduleCheck,
@@ -413,37 +630,53 @@ export function evaluateScheduleCheck(
   generatedAt = new Date().toISOString(),
 ): ScheduleCheckReport {
   const population = check.population;
+  const parsed = parseScheduleCheckSettings(settings);
+  const exposed = check.thresholdsExposed !== false;
+  const thresholds = check.thresholds ?? {};
   const rows = SCHEDULE_CHECK_PARAMETERS.map((parameter): ScheduleCheckResultRow => {
     const answered = check.rules.find((rule) => rule.ruleId === parameter.ruleId) ?? null;
     const unanalyzed = check.notRun.find((entry) => entry.ruleId === parameter.ruleId) ?? null;
     const size = parameter.population === "relationships" ? population.relationships : population.activities;
-    const enabled = settings.enabled[parameter.ruleId] !== false;
-    const target = settings.targetPercent[parameter.ruleId] ?? parameter.defaultTargetPercent;
-    const count = answered ? answered.count : 0;
+    const enabled = parsed.enabled[parameter.ruleId] !== false;
+    const target = parsed.targetPercent[parameter.ruleId] ?? parameter.defaultTargetPercent;
+    const thresholdKey = parameter.thresholdKey ?? null;
+    const asked = thresholdKey ? parsed.thresholdDays[thresholdKey] ?? null : null;
+    const applied = thresholdKey ? scheduleCheckThresholdDays(thresholds[thresholdKey]) : null;
+    const confirmed = thresholdIsConfirmed(parameter, asked, applied, exposed);
     // Help's exclusion clause can shrink what one analysis reads. When the server prints that
     // base, the percentage divides by it; the whole-project population stays visible beside it so
     // nobody mistakes a finished schedule for a checked one.
     const analysedSize = answered?.analysed ?? null;
     const baseSize = analysedSize ?? size;
-    const measurable = enabled && baseSize > 0 && (analysedSize !== null || check.populationExposed);
+    const measurable = enabled && baseSize > 0 && (analysedSize !== null || check.populationExposed) && confirmed;
     // No answer, no percentage: an analysis that did not run shows a dash rather than the
     // 0% that would read as "checked and clean" in the same row that says "not checked".
     const percent = answered && measurable ? percentOf(answered.count, baseSize) : null;
+    const staleThreshold = enabled && answered !== null && !confirmed;
     return {
       ruleId: parameter.ruleId,
       tab: parameter.tab,
-      label: parameter.label,
+      label: scheduleCheckParameterLabel(parameter, applied ?? asked),
       severity: answered ? answered.severity : "INFO",
       population: parameter.population,
       populationSize: size,
       analysedSize,
       baseSize,
-      count,
+      count: answered ? answered.count : 0,
       percent,
       targetPercent: target,
+      thresholdKey,
+      askedThresholdDays: asked,
+      appliedThresholdDays: applied,
+      thresholdMatches: confirmed,
+      thresholdsExposed: exposed,
       measurable,
-      status: !enabled || !answered ? "skipped" : measurable ? (percent! <= target ? "pass" : "fail") : "skipped",
-      notRunReason: enabled && !answered ? unanalyzed?.reason ?? null : null,
+      status: !enabled || !answered || staleThreshold ? "skipped" : measurable ? (percent! <= target ? "pass" : "fail") : "skipped",
+      notRunReason: staleThreshold
+        ? thresholdMismatchNotice(parameter, asked, applied, exposed)
+        : enabled && !answered
+          ? unanalyzed?.reason ?? missingThresholdNotice(parameter, asked, exposed)
+          : null,
     };
   });
   return {
@@ -495,7 +728,7 @@ export function formatScheduleCheckPercent(percent: number | null, locale: strin
  * download the platform already uses elsewhere; this is that file's content.
  */
 export function renderScheduleCheckCsv(report: ScheduleCheckReport): string {
-  const header = ["Parameter", "Tab", "Severity", "Population", "Population size", "Analysed base", "Findings", "Percent", "Target percent", "Result", "Not analysed reason"];
+  const header = ["Parameter", "Tab", "Severity", "Population", "Population size", "Analysed base", "Findings", "Percent", "Target percent", "Threshold working days", "Result", "Not analysed reason"];
   const lines = report.rows.map((row) => [
     row.label.en,
     row.tab,
@@ -508,9 +741,12 @@ export function renderScheduleCheckCsv(report: ScheduleCheckReport): string {
     String(row.count),
     row.percent === null ? "" : String(row.percent),
     String(row.targetPercent),
+    // The number the findings were counted against, taken from the answer rather than from the
+    // sheet: a report that only says "Large Float, 3 findings" cannot be re-read months later.
+    row.appliedThresholdDays ?? row.askedThresholdDays ?? "",
     row.status,
     row.notRunReason ?? "",
-  ]);
+  ].map(String));
   return [header, ...lines]
     .map((cells) => cells.map((cell) => (/[",\n]/.test(cell) ? `"${cell.replace(/"/g, '""')}"` : cell)).join(","))
     .join("\r\n");

@@ -16,9 +16,11 @@ import {
   readScheduleCheckSettings,
   renderScheduleCheckCsv,
   scheduleCheckDefaultFileName,
+  scheduleCheckParameterLabel,
   scheduleCheckParametersForTab,
   scheduleCheckReportFileName,
   scheduleCheckStorageKey,
+  scheduleCheckThresholdRequest,
   writeScheduleCheckSettings,
   type ScheduleCheckSettings,
 } from "./workspace-schedule-check.js";
@@ -63,19 +65,32 @@ function checkWith(patch: Partial<ScheduleCheck> = {}): ScheduleCheck {
     ],
     findings: [],
     notRun: [],
+    // The engine echoes the thresholds it applied, in working days, under the request's own keys.
+    thresholds: { LONG_LAG_WORKING_DAYS: "44" },
+    thresholdsExposed: true,
     ...patch,
   };
 }
 
-test("Help's sheet declares the three tabs and the thirteen evaluable parameters", () => {
+test("Help's sheet declares the three tabs and the fifteen evaluable parameters", () => {
   assert.deepEqual(SCHEDULE_CHECK_TABS.map((tab) => tab.id), ["relationships", "dates", "constraints"]);
   assert.equal(scheduleCheckParametersForTab("relationships").length, 9);
-  assert.equal(scheduleCheckParametersForTab("dates").length, 2);
+  assert.equal(scheduleCheckParametersForTab("dates").length, 4);
   assert.equal(scheduleCheckParametersForTab("constraints").length, 2);
   for (const parameter of SCHEDULE_CHECK_PARAMETERS) {
     assert.ok(SCHEDULE_CHECK_TABS.some((tab) => tab.id === parameter.tab), `${parameter.ruleId} sits on a Help tab`);
     assert.ok(parameter.helpPage > 0, `${parameter.ruleId} names its Help page`);
+    // A threshold key is the engine's, not a browser invention: it has to be one the schedule
+    // query reads and echoes back.
+    if (parameter.thresholdKey) {
+      assert.match(parameter.thresholdKey, /^[A-Z_]+_WORKING_DAYS$/);
+      assert.ok(parameter.label.en.includes("{threshold}"), `${parameter.ruleId} prints its threshold`);
+    }
   }
+  assert.deepEqual(
+    SCHEDULE_CHECK_PARAMETERS.filter((parameter) => parameter.thresholdKey).map((parameter) => parameter.ruleId),
+    ["LONG_LAG", "LARGE_FLOAT", "LARGE_DURATION"],
+  );
   assert.equal(isScheduleCheckTab("dates"), true);
   assert.equal(isScheduleCheckTab("header"), false);
 });
@@ -84,6 +99,12 @@ test("the settings register fails closed on drift instead of clamping", () => {
   const drift = parseScheduleCheckSettings({
     enabled: { OPEN_START: false, UNKNOWN_RULE: false, OPEN_FINISH: "no" },
     targetPercent: { OPEN_START: 12.5, NEGATIVE_LAG: 101, NEGATIVE_FLOAT: -1, UNKNOWN_RULE: 5 },
+    thresholdDays: {
+      LONG_LAG_WORKING_DAYS: 60,
+      LARGE_FLOAT_WORKING_DAYS: -3,
+      LARGE_DURATION_WORKING_DAYS: "twelve",
+      NOT_A_THRESHOLD_KEY: 5,
+    },
   });
   assert.equal(drift.enabled.OPEN_START, false);
   assert.equal(drift.enabled.OPEN_FINISH, true, "a non-boolean state falls back to the shipped default");
@@ -91,7 +112,12 @@ test("the settings register fails closed on drift instead of clamping", () => {
   assert.equal(drift.targetPercent.OPEN_START, 12.5);
   assert.equal(drift.targetPercent.NEGATIVE_LAG, 0, "an out-of-range target keeps the shipped value");
   assert.equal(drift.targetPercent.NEGATIVE_FLOAT, 0);
+  assert.equal(drift.thresholdDays.LONG_LAG_WORKING_DAYS, 60, "an operator threshold is the sheet's own number");
+  assert.equal(drift.thresholdDays.LARGE_FLOAT_WORKING_DAYS, undefined, "a negative threshold is refused, not clamped");
+  assert.equal(drift.thresholdDays.LARGE_DURATION_WORKING_DAYS, undefined, "a threshold that is not a number is refused");
+  assert.equal("NOT_A_THRESHOLD_KEY" in drift.thresholdDays, false, "no field on the sheet owns that key");
   assert.equal(parseScheduleCheckSettings("garbage").enabled.OPEN_START, true);
+  assert.deepEqual(parseScheduleCheckSettings("garbage").thresholdDays, defaultScheduleCheckSettings().thresholdDays);
 });
 
 test("settings round-trip per user and per project", () => {
@@ -99,24 +125,35 @@ test("settings round-trip per user and per project", () => {
   const settings = defaultScheduleCheckSettings();
   settings.enabled.OPEN_FINISH = false;
   settings.targetPercent.NEGATIVE_LAG = 2.5;
+  settings.thresholdDays.LARGE_FLOAT_WORKING_DAYS = 12;
   writeScheduleCheckSettings("u1", "P1", settings, store);
   assert.ok(store.data.has(`${SCHEDULE_CHECK_STORAGE_PREFIX}:u1:P1`));
   const read = readScheduleCheckSettings("u1", "P1", store);
   assert.equal(read.enabled.OPEN_FINISH, false);
   assert.equal(read.targetPercent.NEGATIVE_LAG, 2.5);
+  assert.equal(read.thresholdDays.LARGE_FLOAT_WORKING_DAYS, 12);
+  assert.deepEqual(scheduleCheckThresholdRequest(read), {
+    LONG_LAG_WORKING_DAYS: 44,
+    LARGE_FLOAT_WORKING_DAYS: 12,
+  }, "an unset Large Durations threshold is not sent at all");
   // Another project is untouched by the first project's sheet.
   assert.equal(readScheduleCheckSettings("u1", "P2", store).enabled.OPEN_FINISH, true);
+  assert.equal(readScheduleCheckSettings("u1", "P2", store).thresholdDays.LARGE_FLOAT_WORKING_DAYS, undefined);
   assert.equal(scheduleCheckStorageKey("", ""), `${SCHEDULE_CHECK_STORAGE_PREFIX}:anon:none`);
 });
 
 test("the form reader treats an unchecked box as off and keeps a valid target", () => {
   const previous: ScheduleCheckSettings = defaultScheduleCheckSettings();
+  previous.thresholdDays.LARGE_DURATION_WORKING_DAYS = 50;
   const settings = readScheduleCheckForm(
     form({
       checkEnabledOPEN_START: "1",
       checkTargetOPEN_START: "7.5",
       // OPEN_FINISH omitted: the checkbox is unchecked in the browser.
       checkTargetOPEN_FINISH: "not-a-number",
+      checkThresholdLONG_LAG: "30",
+      checkThresholdLARGE_FLOAT: "",
+      checkThresholdLARGE_DURATION: "plenty",
     }),
     previous,
   );
@@ -124,8 +161,42 @@ test("the form reader treats an unchecked box as off and keeps a valid target", 
   assert.equal(settings.enabled.OPEN_FINISH, false);
   assert.equal(settings.targetPercent.OPEN_START, 7.5);
   assert.equal(settings.targetPercent.OPEN_FINISH, previous.targetPercent.OPEN_FINISH);
+  assert.equal(settings.thresholdDays.LONG_LAG_WORKING_DAYS, 30);
+  // An empty field is Help's "no threshold": the analysis goes unrun instead of inheriting a value.
+  assert.equal(settings.thresholdDays.LARGE_FLOAT_WORKING_DAYS, undefined);
+  // An unreadable one keeps what the sheet held, which is what the field then shows again.
+  assert.equal(settings.thresholdDays.LARGE_DURATION_WORKING_DAYS, previous.thresholdDays.LARGE_DURATION_WORKING_DAYS);
   assert.equal(readScheduleCheckAction("run"), "run");
   assert.equal(readScheduleCheckAction("delete"), null);
+});
+
+/**
+ * Help prints the threshold inside the analysis sentence ("greater than the value you specify",
+ * engineering-v26 pages.txt:30719-30733, printed p. 52 of 187), so the sheet has to say the number
+ * it actually used. Hours appear only at Help's own shipped pair: converting an operator value
+ * would need the calendar's hours per day, which this dialog never reads.
+ */
+test("the parameter sentence carries the threshold that ran", () => {
+  const longLag = SCHEDULE_CHECK_PARAMETERS.find((parameter) => parameter.ruleId === "LONG_LAG")!;
+  const largeFloat = SCHEDULE_CHECK_PARAMETERS.find((parameter) => parameter.ruleId === "LARGE_FLOAT")!;
+  assert.equal(
+    scheduleCheckParameterLabel(longLag, 44).en,
+    "Long Lags - Relationships with a lag duration greater than 44 working days (352 hours)",
+  );
+  assert.equal(
+    scheduleCheckParameterLabel(longLag, 30).en,
+    "Long Lags - Relationships with a lag duration greater than 30 working days",
+    "the hour pair is Help's default's, not a conversion",
+  );
+  assert.equal(
+    scheduleCheckParameterLabel(largeFloat, null).en,
+    "Large Float",
+    "an unset threshold shortens the sentence instead of leaving a hole",
+  );
+  assert.equal(
+    scheduleCheckParameterLabel(largeFloat, 10).en,
+    "Large Float - Activities with a total float greater than 10 working days",
+  );
 });
 
 test("a check compares the server's counts with the user's targets", () => {
@@ -145,7 +216,7 @@ test("a check compares the server's counts with the user's targets", () => {
   assert.equal(rows.get("NEGATIVE_FLOAT")!.status, "pass");
   assert.equal(rows.get("MANDATORY_CONSTRAINT")!.status, "fail", "6% exceeds the 5% default");
   assert.equal(rows.get("ACTIVITY_CONSTRAINT")!.status, "pass", "25% equals the target");
-  assert.deepEqual(report.totals, { pass: 3, fail: 3, skipped: 7, findings: 4 });
+  assert.deepEqual(report.totals, { pass: 3, fail: 3, skipped: 9, findings: 4 }, "the two threshold rows wait for the operator's number");
   assert.deepEqual(report.population, { activities: 100, relationships: 200 });
   assert.equal(report.snapshotId, "S-1");
 });
@@ -175,9 +246,9 @@ test("the report text is a CSV with Help's parameters and the targets that were 
   assert.equal(lines.length, 1 + report.rows.length);
   assert.match(
     lines[0],
-    /^Parameter,Tab,Severity,Population,Population size,Analysed base,Findings,Percent,Target percent,Result,Not analysed reason$/,
+    /^Parameter,Tab,Severity,Population,Population size,Analysed base,Findings,Percent,Target percent,Threshold working days,Result,Not analysed reason$/,
   );
-  assert.equal(lines[1], "Logic - Activities missing predecessors,relationships,WARNING,activities,100,100,5,5,10,pass,");
+  assert.equal(lines[1], "Logic - Activities missing predecessors,relationships,WARNING,activities,100,100,5,5,10,,pass,");
   assert.equal(formatScheduleCheckPercent(null, "en"), "—");
   assert.equal(scheduleCheckReportFileName("P 1/x", "2026-12-07T08:09:10.000Z"), "check-schedule-P_1_x-20261207-080910.csv");
   assert.match(scheduleCheckDefaultFileName("P1"), /^check-schedule-P1-\d{8}-\d{6}\.csv$/);
@@ -212,7 +283,7 @@ test("an analysis the engine could not run is marked with the engine's reason", 
     .split("\r\n")
     .find((line) => line.startsWith("Invalid Progress Dates"));
   assert.ok(rowLine, "the unrun analysis is still a row in the saved report");
-  assert.match(rowLine!, /,dates,INFO,activities,100,100,0,,0,skipped,"no data date is set, so Help's progress-date cases have no reference date"$/);
+  assert.match(rowLine!, /,dates,INFO,activities,100,100,0,,0,,skipped,"no data date is set, so Help's progress-date cases have no reference date"$/);
 });
 
 /**
@@ -253,7 +324,7 @@ test("a percentage divides by the population the analysis actually read", () => 
   assert.equal(rows.get("ACTIVITY_CONSTRAINT")!.percent, 25);
 
   const csv = renderScheduleCheckCsv(shrunk).split("\r\n");
-  assert.equal(csv[1], "Logic - Activities missing predecessors,relationships,WARNING,activities,100,12,6,50,10,fail,");
+  assert.equal(csv[1], "Logic - Activities missing predecessors,relationships,WARNING,activities,100,12,6,50,10,,fail,");
 
   // An analysed base of zero is a population Help emptied completely: nothing was read, so the
   // row must not claim a clean 0% either.
@@ -265,4 +336,118 @@ test("a percentage divides by the population the analysis actually read", () => 
   assert.equal(emptyRow.measurable, false);
   assert.equal(emptyRow.percent, null);
   assert.equal(emptyRow.status, "skipped");
+});
+
+/**
+ * Help makes the threshold the operator's ("The Check Schedule Thresholds option allows you to
+ * modify the thresholds for Long Lags, Large Float, and Large Durations", engineering-v26
+ * pages.txt:16284-16286, printed p. 36 of 61), and a count over "float greater than x" is only
+ * meaningful with x. So the sheet sends its numbers, reads the applied ones back out of the same
+ * answer, and declines to judge a row whose answer was measured against another value.
+ */
+test("a threshold row is judged against the number the engine says it applied", () => {
+  const settings = defaultScheduleCheckSettings();
+  settings.thresholdDays.LARGE_FLOAT_WORKING_DAYS = 10;
+  settings.thresholdDays.LARGE_DURATION_WORKING_DAYS = 10;
+  const answered = {
+    rules: [
+      { ruleId: "LARGE_FLOAT", severity: "WARNING" as const, count: 20, analysed: 100 },
+      { ruleId: "LARGE_DURATION", severity: "WARNING" as const, count: 40, analysed: 100 },
+    ],
+    thresholds: {
+      LONG_LAG_WORKING_DAYS: "44",
+      LARGE_FLOAT_WORKING_DAYS: "10",
+      LARGE_DURATION_WORKING_DAYS: "25",
+    },
+  };
+  const report = evaluateScheduleCheck(checkWith(answered), settings);
+  const rows = new Map(report.rows.map((row) => [row.ruleId, row]));
+
+  // 20 of the 100 activities the analysis read, against the sheet's own 10 working days.
+  assert.equal(rows.get("LARGE_FLOAT")!.appliedThresholdDays, 10);
+  assert.equal(rows.get("LARGE_FLOAT")!.thresholdMatches, true);
+  assert.equal(rows.get("LARGE_FLOAT")!.percent, 20);
+  assert.equal(rows.get("LARGE_FLOAT")!.status, "pass", "20% of a 25% target");
+  assert.equal(rows.get("LARGE_FLOAT")!.notRunReason, null);
+
+  // The same 40 findings counted against 25 working days are not the sheet's 10: a pass here would
+  // certify a measurement nobody asked for, and a fail would report one nobody set.
+  const stale = rows.get("LARGE_DURATION")!;
+  assert.equal(stale.appliedThresholdDays, 25);
+  assert.equal(stale.askedThresholdDays, 10);
+  assert.equal(stale.thresholdMatches, false);
+  assert.equal(stale.percent, null);
+  assert.equal(stale.status, "skipped");
+  assert.match(stale.notRunReason ?? "", /measured against 25 working days while the sheet holds 10 working days/);
+
+  // The saved report names the number its count was measured against.
+  const line = renderScheduleCheckCsv(report)
+    .split("\r\n")
+    .find((row) => row.startsWith("Large Float - Activities with a total float greater than 10 working days"));
+  assert.ok(line, "the threshold is written into the parameter sentence");
+  assert.match(line!, /,dates,WARNING,activities,100,100,20,20,25,10,pass,$/);
+});
+
+/**
+ * An unset threshold is not a zero. Help prints no default for either analysis, so the engine
+ * leaves the rule out of "rules" and names it in its not_run census; the row has to read "not
+ * checked" and say whose decision that was.
+ */
+test("an analysis with no threshold is unrun, not clean", () => {
+  const report = evaluateScheduleCheck(
+    checkWith({
+      notRun: [
+        { ruleId: "LARGE_FLOAT", reason: "no Large Float threshold is set, and Help prints no default value for this analysis" },
+        { ruleId: "LARGE_DURATION", reason: "no Large Durations threshold is set, and Help prints no default value for this analysis" },
+      ],
+    }),
+    defaultScheduleCheckSettings(),
+  );
+  for (const ruleId of ["LARGE_FLOAT", "LARGE_DURATION"]) {
+    const row = report.rows.find((item) => item.ruleId === ruleId)!;
+    assert.equal(row.askedThresholdDays, null, `${ruleId} ships no threshold`);
+    assert.equal(row.appliedThresholdDays, null);
+    assert.equal(row.count, 0);
+    assert.equal(row.percent, null);
+    assert.equal(row.status, "skipped");
+    assert.match(row.notRunReason ?? "", /threshold is set/);
+  }
+  // Unchecked by the operator wins over the engine's silence: the sheet already says that.
+  const unchecked = evaluateScheduleCheck(
+    checkWith({ notRun: [] }),
+    { ...defaultScheduleCheckSettings(), enabled: { ...defaultScheduleCheckSettings().enabled, LARGE_FLOAT: false } },
+  );
+  const off = unchecked.rows.find((row) => row.ruleId === "LARGE_FLOAT")!;
+  assert.equal(off.status, "skipped");
+  assert.equal(off.notRunReason, null);
+});
+
+/**
+ * A server older than the thresholds echo still applied its own shipped numbers. Only Help's
+ * printed default can be defended from outside; anything the operator typed has to be refused.
+ */
+test("an answer without a threshold echo cannot be judged against a typed number", () => {
+  const settings = defaultScheduleCheckSettings();
+  settings.thresholdDays.LARGE_FLOAT_WORKING_DAYS = 12;
+  const oldServer = evaluateScheduleCheck(
+    checkWith({
+      thresholds: {},
+      thresholdsExposed: false,
+      rules: [
+        { ruleId: "LONG_LAG", severity: "WARNING" as const, count: 5, analysed: null },
+        { ruleId: "LARGE_FLOAT", severity: "WARNING" as const, count: 30, analysed: null },
+      ],
+    }),
+    settings,
+  );
+  const rows = new Map(oldServer.rows.map((row) => [row.ruleId, row]));
+
+  // Long Lags still holds Help's own 44 working days, which is the number that old build used.
+  assert.equal(rows.get("LONG_LAG")!.thresholdMatches, true);
+  assert.equal(rows.get("LONG_LAG")!.percent, 2.5);
+  assert.equal(rows.get("LONG_LAG")!.status, "pass");
+  // Large Float was measured against something the sheet cannot name.
+  assert.equal(rows.get("LARGE_FLOAT")!.thresholdMatches, false);
+  assert.equal(rows.get("LARGE_FLOAT")!.status, "skipped");
+  assert.match(rows.get("LARGE_FLOAT")!.notRunReason ?? "", /reports no applied thresholds/);
 });

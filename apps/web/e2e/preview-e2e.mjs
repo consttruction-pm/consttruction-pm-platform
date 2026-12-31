@@ -10210,7 +10210,10 @@ async function main() {
       };
     })()`);
     assert(
-      scheduleCheck.rules.length + scheduleCheck.notRun.length === 13 &&
+      // Fifteen declared analyses: the thirteen this witness carried before, plus Help's Large Float
+      // and Large Durations (engineering-v26 pages.txt:30719-30733), which sit in `not_run` here
+      // because this panel never sends a threshold of its own.
+      scheduleCheck.rules.length + scheduleCheck.notRun.length === 15 &&
         scheduleCheck.total === scheduleCheck.rules.reduce((sum, rule) => sum + rule.count, 0) &&
         scheduleCheck.rules.find((rule) => rule.rule === "NEGATIVE_LAG")?.count === 0 &&
         scheduleCheck.openStartA100 &&

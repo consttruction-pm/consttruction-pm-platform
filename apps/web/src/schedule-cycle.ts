@@ -120,8 +120,18 @@ let scheduleReferenceCache: ScheduleCodeReferenceCatalog | null = null;
 type ScheduleRunCacheRecord = { snapshot_id: string; snapshot_hash: string; data: Record<string, unknown> };
 const scheduleRunResults = new Map<string, ScheduleRunCacheRecord>();
 
-function scheduleRunCacheKey(context: ProjectContext): string {
-  return context.tenant_id + ":" + context.project_id + ":" + context.revision;
+function scheduleRunCacheKey(context: ProjectContext, thresholds?: Record<string, number | string>): string {
+  // Thresholds change no date and no float, so the calculation itself is identical; but the
+  // schedule-check block inside the answer is not, and a cached answer counted against another
+  // threshold must never be handed to a sheet that asks for a different one.
+  const signature = thresholds
+    ? Object.entries(thresholds)
+        .filter(([, value]) => value !== undefined && value !== null && String(value) !== "")
+        .map(([key, value]) => `${key}=${value}`)
+        .sort()
+        .join(",")
+    : "";
+  return `${context.tenant_id}:${context.project_id}:${context.revision}${signature ? `:th:${signature}` : ""}`;
 }
 
 /**
@@ -142,6 +152,13 @@ export async function runAuthoritativeSchedule(
   transport: ApiTransport,
   context: ProjectContext,
   locale: string,
+  /**
+   * Check Schedule thresholds to send with the request (Help's "Check Schedule Thresholds" option).
+   * They change no date and no float, so the calculation is the same one the Schedule panel runs;
+   * they decide only which activities a threshold analysis counts, so the answer is cached under
+   * the set it was produced with and never reused for a different one.
+   */
+  scheduleCheckThresholds?: Record<string, number>,
 ): Promise<AuthoritativeScheduleRun> {
   const sessionResult = await transport.get<SessionInfo>("/api/session", context);
   if (!sessionResult.ok || !sessionResult.data.user_id) {
@@ -155,6 +172,9 @@ export async function runAuthoritativeSchedule(
     crypto.randomUUID(),
   );
   if (!snapshotResult.ok) throw new Error(snapshotResult.error.code);
+  const thresholds = scheduleCheckThresholds && Object.keys(scheduleCheckThresholds).length > 0
+    ? scheduleCheckThresholds
+    : undefined;
   const queryPayload = {
     contract_version: "schedule-query.v1",
     query_id: crypto.randomUUID(),
@@ -163,7 +183,10 @@ export async function runAuthoritativeSchedule(
     query_text: "Show calculated schedule facts for this saved project snapshot.",
     kind: "fact",
     language: locale,
-    constraints: { snapshot_id: snapshotResult.data.snapshot_id },
+    constraints: {
+      snapshot_id: snapshotResult.data.snapshot_id,
+      ...(thresholds ? { schedule_check_thresholds: thresholds } : {}),
+    },
   };
   const queryResult = await transport.post<typeof queryPayload, ScheduleQueryResult>(
     "/api/v1/schedule/query", queryPayload, context, crypto.randomUUID(),
@@ -177,7 +200,7 @@ export async function runAuthoritativeSchedule(
     snapshot_hash: snapshotResult.data.snapshot_hash,
     data,
   };
-  scheduleRunResults.set(scheduleRunCacheKey(context), record);
+  scheduleRunResults.set(scheduleRunCacheKey(context, thresholds), record);
   return {
     snapshotId: record.snapshot_id,
     snapshotHash: record.snapshot_hash,
@@ -515,6 +538,15 @@ export type ScheduleCheck = {
    * look like. Empty when the answering server predates the census.
    */
   notRun: { ruleId: string; reason: string }[];
+  /**
+   * The operator thresholds the engine says it applied, in working days and keyed as the request
+   * sent them (Help's "Check Schedule Thresholds" option, engineering-v26 pages.txt:16284-16286,
+   * printed p. 36 of 61). A count over "float greater than x" is only readable with x, so the
+   * report compares the sheet's number against this echo instead of assuming them equal.
+   */
+  thresholds: Record<string, string>;
+  /** False when the answering server predates the echo; then no threshold count can be confirmed. */
+  thresholdsExposed: boolean;
 };
 
 const CHECK_SEVERITIES: readonly ScheduleCheckSeverityValue[] = ["ERROR", "WARNING", "INFO"];
@@ -611,6 +643,22 @@ export function extractScheduleCheck(value: unknown): ScheduleCheck | null {
       return { ruleId: entry.rule_id, reason: entry.reason };
     });
   }
+  // Additive like the census: a server older than the thresholds echo answers without the key, and
+  // the Check Schedule sheet then refuses to judge a threshold row instead of assuming its own
+  // field is what ran. Values are strings because the engine prints Decimals.
+  const thresholds: Record<string, string> = {};
+  const rawThresholds = block.thresholds;
+  const thresholdsExposed = rawThresholds !== undefined && rawThresholds !== null;
+  if (thresholdsExposed) {
+    if (typeof rawThresholds !== "object" || Array.isArray(rawThresholds)) {
+      throw new Error("INVALID_SCHEDULE_CHECK_THRESHOLDS");
+    }
+    for (const [key, value] of Object.entries(rawThresholds as Record<string, unknown>)) {
+      const days = typeof value === "number" || typeof value === "string" ? String(value) : "";
+      if (!/^\d+(\.\d+)?$/.test(days)) throw new Error("INVALID_SCHEDULE_CHECK_THRESHOLDS");
+      thresholds[key] = days;
+    }
+  }
   return {
     contractVersion: "p6-schedule-check.v1",
     snapshotId: typeof block.snapshot_id === "string" ? block.snapshot_id : "",
@@ -638,6 +686,8 @@ export function extractScheduleCheck(value: unknown): ScheduleCheck | null {
     rules,
     findings,
     notRun,
+    thresholds,
+    thresholdsExposed,
   };
 }
 
@@ -673,6 +723,8 @@ type ScheduleCheckLabels = {
   ruleDanglingStart: string;
   ruleDanglingFinish: string;
   ruleInvalidProgressDate: string;
+  ruleLargeFloat: string;
+  ruleLargeDuration: string;
 };
 
 function checkRuleLabel(ruleId: string, labels: ScheduleCheckLabels): string {
@@ -690,8 +742,27 @@ function checkRuleLabel(ruleId: string, labels: ScheduleCheckLabels): string {
     case "DANGLING_START": return labels.ruleDanglingStart;
     case "DANGLING_FINISH": return labels.ruleDanglingFinish;
     case "INVALID_PROGRESS_DATE": return labels.ruleInvalidProgressDate;
+    case "LARGE_FLOAT": return labels.ruleLargeFloat;
+    case "LARGE_DURATION": return labels.ruleLargeDuration;
     default: return ruleId;
   }
+}
+
+/**
+ * Which operator-set number a threshold analysis was counted against, from the answer's own echo.
+ * A row that says "Large total float" without it leaves the reader to guess whether the project
+ * was checked over 10 working days or 100.
+ */
+const THRESHOLD_KEY_BY_RULE: Readonly<Record<string, string>> = {
+  LONG_LAG: "LONG_LAG_WORKING_DAYS",
+  LARGE_FLOAT: "LARGE_FLOAT_WORKING_DAYS",
+  LARGE_DURATION: "LARGE_DURATION_WORKING_DAYS",
+};
+
+function checkThresholdSuffix(ruleId: string, thresholds: Record<string, string>): string {
+  const key = THRESHOLD_KEY_BY_RULE[ruleId];
+  const days = key ? thresholds[key] : undefined;
+  return days === undefined ? "" : ` (over ${days} wd)`;
 }
 
 function checkSeverityLabel(severity: ScheduleCheckSeverityValue, labels: ScheduleCheckLabels): string {
@@ -721,7 +792,7 @@ function checkFindingEvidence(finding: ScheduleCheckFinding): string {
 export function renderScheduleCheck(check: ScheduleCheck, labels: ScheduleCheckLabels): string {
   const ruleRows = check.rules.map((rule) =>
     `<tr data-check-rule="${safe(rule.ruleId)}" data-check-severity="${safe(rule.severity)}" data-check-count="${rule.count}">` +
-    `<td>${safe(checkRuleLabel(rule.ruleId, labels))}</td>` +
+    `<td>${safe(checkRuleLabel(rule.ruleId, labels) + checkThresholdSuffix(rule.ruleId, check.thresholds))}</td>` +
     `<td>${safe(checkSeverityLabel(rule.severity, labels))}</td>` +
     `<td>${rule.count}</td></tr>`,
   ).join("");
@@ -881,7 +952,7 @@ const LABELS = {
     checkTitle: "Schedule check", checkIntro: "Explicit quality checks run against this exact snapshot and calculation. A finding never rewrites the schedule.", checkRerunHint: "Fix the input and run the schedule again to recalculate the checks.",
     checkScope: "Scope",
     checkTotal: "Findings", checkErrors: "Errors", checkWarnings: "Warnings", checkInfo: "Info", checkRule: "Condition", checkSeverity: "Severity", checkCount: "Count", checkFindings: "Affected facts", checkNoFindings: "No condition was flagged by the supported checks.", checkOpenActivity: "Open activity", checkNotAnalysed: "Analyses that did not run",
-    severityError: "Error", severityWarning: "Warning", severityInfo: "Info", ruleNegativeFloat: "Negative total float", ruleOpenStart: "No predecessor", ruleOpenFinish: "No successor", ruleActivityConstraint: "Activity constraint", ruleMandatoryConstraint: "Mandatory constraint", ruleNegativeLag: "Negative relationship lag", rulePositiveLag: "Positive relationship lag", ruleLongLag: "Long relationship lag", ruleNonFinishToStart: "Non Finish-to-Start relationship", ruleOutOfSequence: "Out of sequence progress", ruleDanglingStart: "Dangling start", ruleDanglingFinish: "Dangling finish", ruleInvalidProgressDate: "Invalid progress date",
+    severityError: "Error", severityWarning: "Warning", severityInfo: "Info", ruleNegativeFloat: "Negative total float", ruleOpenStart: "No predecessor", ruleOpenFinish: "No successor", ruleActivityConstraint: "Activity constraint", ruleMandatoryConstraint: "Mandatory constraint", ruleNegativeLag: "Negative relationship lag", rulePositiveLag: "Positive relationship lag", ruleLongLag: "Long relationship lag", ruleNonFinishToStart: "Non Finish-to-Start relationship", ruleOutOfSequence: "Out of sequence progress", ruleDanglingStart: "Dangling start", ruleDanglingFinish: "Dangling finish", ruleInvalidProgressDate: "Invalid progress date", ruleLargeFloat: "Large total float", ruleLargeDuration: "Large remaining duration",
     populationTitle: "Population of this calculation", populationStored: "stored", populationSnapshot: "in the snapshot", populationCalculated: "calculated", populationReturned: "returned", populationNotMeasured: "not measured",
     populationNetwork: "{count} of them are Level of Effort or WBS Summary rows, which the shared core dates outside the predecessor-driven network.",
     populationGrowth: "The activity table now holds {stored} rows against the {snapshot} this snapshot was captured from; the stored number came from {source}.",
@@ -923,7 +994,7 @@ const LABELS = {
     checkTitle: "بررسی زمان‌بندی", checkIntro: "بررسی‌های کیفی صریح روی همین تصویر و محاسبه اجرا می‌شود. یافته‌ها هرگز زمان‌بندی را بازنویسی نمی‌کنند.", checkRerunHint: "ورودی را اصلاح و زمان‌بندی را دوباره اجرا کنید تا بررسی‌ها بازمحاسبه شوند.",
     checkScope: "دامنه",
     checkTotal: "یافته‌ها", checkErrors: "خطاها", checkWarnings: "هشدارها", checkInfo: "اطلاعات", checkRule: "شرط", checkSeverity: "شدت", checkCount: "تعداد", checkFindings: "موارد متأثر", checkNoFindings: "هیچ شرطی توسط بررسی‌های پشتیبانی‌شده علامت‌گذاری نشد.", checkOpenActivity: "باز کردن فعالیت", checkNotAnalysed: "تحلیل‌هایی اجرا نشدند",
-    severityError: "خطا", severityWarning: "هشدار", severityInfo: "اطلاع", ruleNegativeFloat: "شناوری کل منفی", ruleOpenStart: "بدون پیش‌نیاز", ruleOpenFinish: "بدون پس‌نیاز", ruleActivityConstraint: "محدودیت فعالیت", ruleMandatoryConstraint: "محدودیت اجباری", ruleNegativeLag: "وقفهٔ منفی رابطه", rulePositiveLag: "وقفهٔ مثبت رابطه", ruleLongLag: "وقفهٔ بلند رابطه", ruleNonFinishToStart: "رابطهٔ غیر از پایان به شروع", ruleOutOfSequence: "پیشرفت خارج از توالی", ruleDanglingStart: "شروع معلق", ruleDanglingFinish: "پایان معلق", ruleInvalidProgressDate: "تاریخ پیشرفت نامعتبر",
+    severityError: "خطا", severityWarning: "هشدار", severityInfo: "اطلاع", ruleNegativeFloat: "شناوری کل منفی", ruleOpenStart: "بدون پیش‌نیاز", ruleOpenFinish: "بدون پس‌نیاز", ruleActivityConstraint: "محدودیت فعالیت", ruleMandatoryConstraint: "محدودیت اجباری", ruleNegativeLag: "وقفهٔ منفی رابطه", rulePositiveLag: "وقفهٔ مثبت رابطه", ruleLongLag: "وقفهٔ بلند رابطه", ruleNonFinishToStart: "رابطهٔ غیر از پایان به شروع", ruleOutOfSequence: "پیشرفت خارج از توالی", ruleDanglingStart: "شروع معلق", ruleDanglingFinish: "پایان معلق", ruleInvalidProgressDate: "تاریخ پیشرفت نامعتبر", ruleLargeFloat: "شناوری کل بزرگ", ruleLargeDuration: "مدت باقیماندهٔ بزرگ",
     populationTitle: "جامعهٔ این محاسبه", populationStored: "ذخیره‌شده", populationSnapshot: "در تصویر", populationCalculated: "محاسبه‌شده", populationReturned: "بازگردانده‌شده", populationNotMeasured: "اندازه‌گیری‌نشده",
     populationNetwork: "{count} ردیف از آن‌ها سطح تلاش یا خلاصهٔ WBS است و هستهٔ مشترک زمان‌بندی تاریخ‌هایشان را بیرون از شبکهٔ پیش‌نیازها به دست می‌آورد.",
     populationGrowth: "اکنون {stored} ردیف در جدول فعالیت‌ها ثبت شده است، در حالی که این تصویر از {snapshot} ردیف ساخته شده بود؛ عدد ذخیره‌شده از {source} خوانده شد.",

@@ -140,10 +140,12 @@ import { codeHierarchy, type P6CodeDefinitionRecord } from "./workspace-codes.js
 import {
   SCHEDULE_CHECK_TABS,
   SCHEDULE_CHECK_TARGET_MAX_PERCENT,
+  SCHEDULE_CHECK_THRESHOLD_MAX_WORKING_DAYS,
   SCHEDULE_CHECK_UNEVALUATED,
   defaultScheduleCheckSettings,
   formatScheduleCheckPercent,
   isScheduleCheckTab,
+  scheduleCheckParameterLabel,
   scheduleCheckParametersForTab,
   scheduleCheckReportFileName,
   type ScheduleCheckDialogState,
@@ -1704,11 +1706,24 @@ export function scheduleCheckDialogMarkup(optionsInput: DialogOptions): string {
       .map((parameter) => {
         const enabled = settings.enabled[parameter.ruleId] !== false;
         const target = settings.targetPercent[parameter.ruleId] ?? parameter.defaultTargetPercent;
-        return `<div class="cp-dialog-row cp-schedule-check-rule" data-schedule-check-rule="${esc(parameter.ruleId)}" data-help-page="${parameter.helpPage}">
-          <label class="cp-dialog-check"><input type="checkbox" name="checkEnabled${esc(parameter.ruleId)}" value="1"${enabled ? " checked" : ""}> ${esc(t(locale, parameter.label.en, parameter.label.fa))}</label>
+        const thresholdKey = parameter.thresholdKey;
+        const days = thresholdKey ? settings.thresholdDays[thresholdKey] : undefined;
+        const spoken = scheduleCheckParameterLabel(parameter, days);
+        // Help lets the operator set the threshold for Long Lags, Large Float and Large Durations
+        // (pages.txt:16284-16286, printed p. 36 of 61). Long Lags ships one; the other two do not,
+        // so their field starts empty and the engine reports the analysis as unrun until a number
+        // arrives. Pre-filling a guess would print a check that never happened.
+        const threshold = thresholdKey
+          ? `<label class="cp-schedule-check-target"><span>${esc(t(locale, "Threshold (wd)", "آستانه (روز کاری)"))}</span>
+            <input type="number" name="checkThreshold${esc(parameter.ruleId)}" min="0" max="${SCHEDULE_CHECK_THRESHOLD_MAX_WORKING_DAYS}" step="1"${days === undefined ? "" : ` value="${days}"`} aria-label="${esc(t(locale, `${spoken.en} threshold in working days`, `آستانهٔ «${spoken.fa}» به روز کاری`))}">
+          </label>`
+          : "";
+        return `<div class="cp-dialog-row cp-schedule-check-rule" data-schedule-check-rule="${esc(parameter.ruleId)}" data-help-page="${parameter.helpPage}"${thresholdKey ? ` data-schedule-check-threshold-key="${esc(thresholdKey)}" data-schedule-check-default-threshold="${parameter.defaultThresholdWorkingDays ?? ""}"` : ""}>
+          <label class="cp-dialog-check"><input type="checkbox" name="checkEnabled${esc(parameter.ruleId)}" value="1"${enabled ? " checked" : ""}> ${esc(t(locale, spoken.en, spoken.fa))}</label>
           <label class="cp-schedule-check-target"><span>${esc(t(locale, "Target %", "درصد مجاز"))}</span>
             <input type="number" name="checkTarget${esc(parameter.ruleId)}" min="0" max="${SCHEDULE_CHECK_TARGET_MAX_PERCENT}" step="0.5" value="${target}" aria-label="${esc(t(locale, `${parameter.label.en} target percentage`, `درصد مجاز «${parameter.label.fa}»`))}">
           </label>
+          ${threshold}
         </div>`;
       })
       .join("");
@@ -1745,6 +1760,7 @@ export function scheduleCheckDialogMarkup(optionsInput: DialogOptions): string {
             <td class="cp-num"${countTitle ? ` title="${esc(countTitle)}"` : ""}>${esc(countCell)}</td>
             <td class="cp-num">${esc(formatScheduleCheckPercent(row.percent, locale))}</td>
             <td class="cp-num">${esc(formatScheduleCheckPercent(row.targetPercent, locale))}</td>
+            <td class="cp-num"${row.thresholdKey ? ` title="${esc(t(locale, `Applied by the engine: ${row.appliedThresholdDays ?? "none"}; sheet holds: ${row.askedThresholdDays ?? "none"} working days.`, `آستانهٔ اعمال‌شده: ${row.appliedThresholdDays ?? "هیچ"}؛ برگهٔ شما: ${row.askedThresholdDays ?? "هیچ"} روز کاری.`))}"` : ""}>${esc(row.thresholdKey ? String(row.appliedThresholdDays ?? row.askedThresholdDays ?? "—") : "—")}</td>
             <td${row.notRunReason ? ` title="${esc(row.notRunReason)}"` : ""}>${esc(t(locale, row.status === "pass" ? "Pass" : row.status === "fail" ? "Fail" : "Not checked", row.status === "pass" ? "قبول" : row.status === "fail" ? "رد" : "بررسی نشد"))}${row.notRunReason ? ` <span class="cp-muted">${esc(row.notRunReason)}</span>` : ""}</td>
           </tr>`;
         })
@@ -1797,6 +1813,7 @@ export function scheduleCheckDialogMarkup(optionsInput: DialogOptions): string {
             <th>${esc(t(locale, "Findings", "موارد"))}</th>
             <th>${esc(t(locale, "Actual %", "درصد واقعی"))}</th>
             <th>${esc(t(locale, "Target %", "درصد مجاز"))}</th>
+            <th>${esc(t(locale, "Threshold (wd)", "آستانه (روز کاری)"))}</th>
             <th>${esc(t(locale, "Result", "نتیجه"))}</th>
           </tr></thead>
           <tbody>${reportRows}</tbody>

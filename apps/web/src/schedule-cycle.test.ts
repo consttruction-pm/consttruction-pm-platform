@@ -2,14 +2,17 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  cachedAuthoritativeScheduleRun,
   extractScheduleCheck,
   extractScheduleCompleteness,
   filterScheduleReferences,
   renderScheduleCheck,
   renderSchedulePopulation,
+  runAuthoritativeSchedule,
   schedulePopulationLabels,
   type ScheduleCodeReferenceCatalog,
 } from "./schedule-cycle.js";
+import type { ApiResult, ApiTransport } from "./client.js";
 
 const catalog: ScheduleCodeReferenceCatalog = {
   contract_version: "schedule-code-reference.v1",
@@ -127,6 +130,8 @@ const checkLabels = {
   ruleDanglingStart: "Dangling start",
   ruleDanglingFinish: "Dangling finish",
   ruleInvalidProgressDate: "Invalid progress date",
+  ruleLargeFloat: "Large total float",
+  ruleLargeDuration: "Large remaining duration",
 };
 
 const checkDocument = {
@@ -289,6 +294,111 @@ test("schedule check markup lists every rule and links a finding to its activity
   assert.match(markup, /data-check-not-runs/);
   assert.match(markup, /data-check-not-run="INVALID_PROGRESS_DATE">[\s\S]*?<span class="cp-muted">no data date is set/);
   assert.ok(!markup.includes('data-check-rule="INVALID_PROGRESS_DATE"'), "an unrun analysis is not listed as a rule row");
+});
+
+// Help's Check Schedule Thresholds option lets the operator retune Long Lags, Large Float and Large
+// Durations (engineering-v26 pages.txt:16284-16286, printed p. 36 of 61), so a rule row that only
+// says "Large total float" leaves the reader guessing whether the project was checked over 10
+// working days or 100. The answer's own echo is the only number the panel may print.
+test("the check panel prints the threshold the engine says it counted against", () => {
+  const retuned = {
+    schedule_check: {
+      ...checkDocument.schedule_check,
+      thresholds: { LONG_LAG_WORKING_DAYS: "44", LARGE_FLOAT_WORKING_DAYS: "10" },
+      rules: [
+        ...checkDocument.schedule_check.rules,
+        { rule_id: "LARGE_FLOAT", severity: "WARNING", count: 3, analysed: 100 },
+        { rule_id: "LARGE_DURATION", severity: "WARNING", count: 0, analysed: 100 },
+      ],
+    },
+  };
+  const check = extractScheduleCheck(retuned)!;
+  assert.deepEqual(check.thresholds, { LONG_LAG_WORKING_DAYS: "44", LARGE_FLOAT_WORKING_DAYS: "10" });
+  assert.equal(check.thresholdsExposed, true);
+  const markup = renderScheduleCheck(check, checkLabels);
+  assert.match(markup, /data-check-rule="LONG_LAG"[^>]*><td>Long relationship lag \(over 44 wd\)<\/td>/);
+  assert.match(markup, /data-check-rule="LARGE_FLOAT"[^>]*><td>Large total float \(over 10 wd\)<\/td>/);
+  // The analysis the operator left blank was never counted against a number, so none is printed.
+  assert.match(markup, /data-check-rule="LARGE_DURATION"[^>]*><td>Large remaining duration<\/td>/);
+  // A server older than the echo answers without the key and the rows keep their bare labels;
+  // inventing Help's printed default here would dress an unknown run up as a known one.
+  const older = extractScheduleCheck({ schedule_check: checkDocument.schedule_check })!;
+  assert.equal(older.thresholdsExposed, false);
+  assert.deepEqual(older.thresholds, {});
+  assert.match(
+    renderScheduleCheck(older, checkLabels),
+    /data-check-rule="LONG_LAG"[^>]*><td>Long relationship lag<\/td>/,
+  );
+  // And an echo that is not a number of days is a server that drifted, not a number to print.
+  assert.throws(
+    () => extractScheduleCheck({ schedule_check: { ...checkDocument.schedule_check, thresholds: { LONG_LAG_WORKING_DAYS: "44 wd" } } }),
+    /INVALID_SCHEDULE_CHECK_THRESHOLDS/,
+  );
+  assert.throws(
+    () => extractScheduleCheck({ schedule_check: { ...checkDocument.schedule_check, thresholds: [] } }),
+    /INVALID_SCHEDULE_CHECK_THRESHOLDS/,
+  );
+});
+
+// ---------------------------------------------------------------------------
+// Unit 19 — the thresholds travel with the request, and the answer they produced
+// stays with the sheet that asked for it.
+
+class RecordingTransport implements ApiTransport {
+  posts: Array<{ path: string; request: unknown }> = [];
+  responses: ApiResult<unknown>[] = [];
+  async get<T>(): Promise<ApiResult<T>> {
+    return this.next<T>();
+  }
+  async post<TRequest, TResponse>(path: string, request: TRequest): Promise<ApiResult<TResponse>> {
+    this.posts.push({ path, request });
+    return this.next<TResponse>();
+  }
+  private next<T>(): ApiResult<T> {
+    const item = this.responses.shift();
+    if (!item) throw new Error("TEST_RESPONSE_MISSING");
+    return item as ApiResult<T>;
+  }
+}
+
+const scheduleRunData = {
+  activities: { A100: { start: "2026-10-01T00:00:00", finish: "2026-10-05T00:00:00", total_float: 4 } },
+  schedule_check: { ...checkDocument.schedule_check },
+};
+
+function scheduleRunTransport(): RecordingTransport {
+  const transport = new RecordingTransport();
+  transport.responses = [
+    { ok: true, data: { session_id: "S-1", user_id: "U-1", tenant_id: "tenant-1", roles: ["planner"] } },
+    { ok: true, data: { snapshot_id: "SNAP-1", snapshot_hash: "a".repeat(64) } },
+    { ok: true, data: { answer: { data: scheduleRunData } } },
+  ];
+  return transport;
+}
+
+test("a thresholded check asks for its numbers and keeps its answer to itself", async () => {
+  const context = { tenant_id: "tenant-1", project_id: "thr-1", revision: 3 };
+  const transport = scheduleRunTransport();
+  const run = await runAuthoritativeSchedule(transport, context, "en", { LARGE_FLOAT_WORKING_DAYS: 12 });
+  assert.equal(run.activityCount, 1);
+  const query = transport.posts[1];
+  assert.equal(query.path, "/api/v1/schedule/query");
+  assert.deepEqual(
+    (query.request as { constraints: Record<string, unknown> }).constraints,
+    { snapshot_id: "SNAP-1", schedule_check_thresholds: { LARGE_FLOAT_WORKING_DAYS: 12 } },
+  );
+  // The plain panel reads this project next and must not be handed an answer counted over 12 days.
+  assert.equal(cachedAuthoritativeScheduleRun(context), null);
+
+  const second = scheduleRunTransport();
+  second.responses[1] = { ok: true, data: { snapshot_id: "SNAP-2", snapshot_hash: "b".repeat(64) } };
+  await runAuthoritativeSchedule(second, context, "en");
+  assert.deepEqual(
+    (second.posts[1].request as { constraints: Record<string, unknown> }).constraints,
+    { snapshot_id: "SNAP-2" },
+  );
+  // The unthresholded run is what the shared cache now serves, and only under its own key.
+  assert.equal(cachedAuthoritativeScheduleRun(context)!.snapshotId, "SNAP-2");
 });
 
 // ---------------------------------------------------------------------------

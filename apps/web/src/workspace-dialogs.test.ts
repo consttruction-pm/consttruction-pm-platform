@@ -1344,6 +1344,8 @@ test("Tools > Check Schedule renders Help's parameter sheet and its results", as
     ],
     findings: [],
     notRun: [],
+    thresholds: { LONG_LAG_WORKING_DAYS: "44" },
+    thresholdsExposed: true,
   }, settings);
 
   const html = renderLayoutDialogs(dialogOptions({
@@ -1369,21 +1371,30 @@ test("Tools > Check Schedule renders Help's parameter sheet and its results", as
   assert.match(html, /data-schedule-check-panel="relationships" hidden/);
   for (const rule of [
     "OPEN_START", "OPEN_FINISH", "NEGATIVE_LAG", "POSITIVE_LAG", "LONG_LAG", "NON_FINISH_TO_START",
-    "OUT_OF_SEQUENCE", "DANGLING_START", "DANGLING_FINISH", "NEGATIVE_FLOAT", "INVALID_PROGRESS_DATE",
-    "MANDATORY_CONSTRAINT", "ACTIVITY_CONSTRAINT",
+    "OUT_OF_SEQUENCE", "DANGLING_START", "DANGLING_FINISH", "NEGATIVE_FLOAT", "LARGE_FLOAT", "LARGE_DURATION",
+    "INVALID_PROGRESS_DATE", "MANDATORY_CONSTRAINT", "ACTIVITY_CONSTRAINT",
   ]) {
     assert.match(html, new RegExp(`name="checkEnabled${rule}"`));
     assert.match(html, new RegExp(`name="checkTarget${rule}"`));
+  }
+  // Help's threshold analyses (pages.txt:16284-16286, printed p. 36 of 61) each carry a working-day
+  // field. Long Lags starts at Help's own 44; the two the printed help leaves blank start empty,
+  // because a pre-filled guess would be a threshold nobody chose.
+  assert.match(html, /name="checkThresholdLONG_LAG" min="0" max="3650" step="1" value="44"/);
+  assert.match(html, /data-schedule-check-rule="LONG_LAG"[^>]*data-schedule-check-threshold-key="LONG_LAG_WORKING_DAYS"/);
+  assert.match(html, /greater than 44 working days \(352 hours\)/, "Help's shipped sentence is intact at its default");
+  for (const rule of ["LARGE_FLOAT", "LARGE_DURATION"]) {
+    assert.match(html, new RegExp(`data-schedule-check-rule="${rule}"[^>]*data-schedule-check-threshold-key="${rule}_WORKING_DAYS"`));
+    assert.match(html, new RegExp(`name="checkThreshold${rule}" min="0" max="3650" step="1" aria-label`), `${rule} has no threshold field`);
   }
   assert.match(html, /Use Check Schedule parameters from/);
   // The not-offered block names only what the engine still lacks. A note that listed an
   // analysis the checkboxes above now offer would tell the operator the opposite of the
   // truth, which is the failure this whole census exists to prevent.
   const notOffered = [...html.matchAll(/data-schedule-check-unevaluated="[^"]+">([^<]*)/g)].map((match) => match[1]);
-  assert.equal(notOffered.length, 4, `the not-offered block lists ${notOffered.length} analyses`);
-  assert.ok(notOffered.some((note) => note.includes("Large Float")), "the threshold gap is not stated");
+  assert.equal(notOffered.length, 3, `the not-offered block lists ${notOffered.length} analyses`);
   assert.ok(notOffered.some((note) => note.includes("baseline")), "the baseline gap is not stated");
-  for (const shipped of ["Positive Lags", "Long Lags", "Relationship Types", "Out of Sequence", "Dangling", "Invalid Progress"]) {
+  for (const shipped of ["Positive Lags", "Long Lags", "Relationship Types", "Out of Sequence", "Dangling", "Invalid Progress", "Large Float", "Large Durations"]) {
     assert.ok(!notOffered.some((note) => note.includes(shipped)), `the not-offered block still names ${shipped}`);
   }
   assert.match(html, /name="scheduleCheckCopyFrom"/);
@@ -1399,6 +1410,11 @@ test("Tools > Check Schedule renders Help's parameter sheet and its results", as
   assert.match(html, /data-schedule-check-result="OPEN_START"[^>]*data-schedule-check-base="25" data-schedule-check-population="40"/);
   assert.match(html, /title="[^"]*2 findings among the 25 activities this analysis read[^"]*">2 \/ 25</);
   assert.match(html, /data-schedule-check-result="OPEN_FINISH"[^>]*data-schedule-check-base="40"/);
+  // The results table also prints the threshold each count was measured against, with both numbers
+  // in the tooltip: what the engine applied and what the sheet holds. A report re-read next month
+  // has to be able to say which threshold produced it.
+  assert.match(html, /<th>Threshold \(wd\)<\/th>/);
+  assert.match(html, /data-schedule-check-result="LONG_LAG"[\s\S]*?title="[^"]*sheet holds: 44 working days[^"]*">44<\/td>/);
   // The report download is only offered once a report exists.
   const withoutReport = renderLayoutDialogs(dialogOptions({
     scheduleCheck: {
