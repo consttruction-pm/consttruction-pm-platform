@@ -115,7 +115,7 @@ than argued:
 | run | head | verdict | what it proved |
 | --- | --- | --- | --- |
 | 50712871813 | `14176f7ee` | RED 1 / 0 pass / 1 fail | `loginToPicker` wrote a persona selector with nested quotes inside a template literal — an unterminated string that no local tool parses, because no local build serves this app |
-| 50716737548 | `2a2c72ade` | RED 4 / 3 pass / 1 fail | scenarios 00-02 walked the served DOM (login, picker, Russian catalog) and 03 refused: the planner persona is served **7** menu triggers, not 8, because `workspace-desktop-shell.ts:1985-1988` pushes administration only on the server-issued `caps.canAdminister` |
+| 50716737548 | `2a2c72ade` | RED 4 / 3 pass / 1 fail | scenarios 00-02 walked the served DOM (login, picker, Russian catalog) and 03 refused: the planner persona is served **7** menu triggers, not 8, because `workspace-desktop-shell.ts:2046-2049` pushes administration only on the server-issued `caps.canAdminister` |
 | 50721724531 | `0aad921fe` | RED 4 / 3 pass / 1 fail | a shared helper handed `page.evaluate` the body `({...})()`, which is valid JavaScript that calls an object literal — a `TypeError`, with no syntax error anywhere for a compile gate to find |
 | 50723175008 | `3cdac0d12` | GREEN 12 / 12 pass / 0 fail | the catalog locales reach the served DOM, Persian mirrors the shell, Turkish paints the rail band from its own catalog, and the census scenario fails if a locale loses the reachability it claims — **superseded by the next row** |
 | 50728837650 | `e1ba9d42b` | GREEN 12 / 12 pass / 0 fail | the same witness on the head the PR carried after the rebase onto `547a4c054`, which run 50723175008 had made unreachable — an attestation the ledger cannot rest on. All nine screenshots and the measured cells are byte-identical to that run's, so the rebase moved the commit id and not the behaviour — **superseded by the next row** |
@@ -475,7 +475,7 @@ rail sections, a create form and the lock/reset buttons with no Options tab
 (`workspace-toolbar-view.ts:752-790`), against Help's steps at `docs/reference/help/engineering-v26/pages.txt:2477-2483`. `Customizing
 menus` (p.52) and `Customize a menu command` (p.53) are the same absence seen from the section and
 from the procedure: menu items are literals built per render by `getDesktopMenus`
-(`workspace-desktop-shell.ts:1717-1795`), and `apps/web/src/workspace-desktop-shell.test.ts:687`
+(`workspace-desktop-shell.ts:1778-1856`), and `apps/web/src/workspace-desktop-shell.test.ts:687`
 only holds because that entry set is static.
 
 Three divergences found here turn into work rather than into prose. `Lock toolbars in position`
@@ -495,7 +495,7 @@ Professional Only)` (p.76) give CB-62 its two concrete jobs: `resetAllToolbars` 
 family but empties its buttons (`workspace-toolbar-rails.test.ts:184-187` asserts
 `custom.buttons deepEqual []`) while Help `docs/reference/help/engineering-v26/pages.txt:2294-2295` says custom toolbars are not reset,
 and `defaultFamilyState` hard-codes `visible: true` (`workspace-toolbar-config.ts:85`) with
-`defaultVisible: true` for every command (`workspace-toolbar-registry.ts:123`, :219) so the
+`defaultVisible: true` for every command (`workspace-toolbar-registry.ts:134`, :219) so the
 Administrator toolbar and its ten icons show on first run against a column that prints No five
 times - the Top Layout test at `workspace-toolbar-rails.test.ts:587` is the in-suite precedent for
 driving that column.
@@ -610,7 +610,7 @@ The command now exists end to end: the id `view.lock-all-toolbars` (`apps/web/sr
 the state field `toolbarsLocked` (:586), the View row placed after the family toggles and before the theme block
 with `checked: Boolean(state.toolbarsLocked)` (:1682-1687), read and toggled in `apps/web/src/main.ts:3611-3621`,
 and the row exempted from the View lettering that the Hot Keys table claims
-(`workspace-desktop-shell.ts:1146-1149`) so the keyboard matrix does not move. `docs/workspace/evidence/v26-keyboard-parity-2026-12-01/cubi-shortcut-catalogue.tsv`
+(`workspace-desktop-shell.ts:1198-1201`) so the keyboard matrix does not move. `docs/workspace/evidence/v26-keyboard-parity-2026-12-01/cubi-shortcut-catalogue.tsv`
 was re-scanned from the shipped menus by `scan-shortcut-catalogue.mjs` rather than hand-edited. The rail menu
 keeps its own entry - that is where the affordance it freezes is opened - and it is checkmarked now too
 (`workspace-toolbar-view.ts:367`), while a locked session renders no grip (:110) and no family handle (:138) and
@@ -659,8 +659,8 @@ observations"; the anchor sweep (`D:/Temp/cb61-verdict-repin.py`, counts pinned 
 (`/ :523`, `, :759`, `and :867`). The committed checker, given the seven files this unit moved lines in, reports
 `rows_scanned=30 legs_checked=85 legs_moved=34 shape_changed_rows=2 bad=0`, and `--plant` shows it refusing a leg
 shifted by three lines and a range whose end was dropped. The two shape-changed rows are the ones this unit
-rewrote rather than swept, so their cites were read off `HEAD` line by line: `workspace-desktop-shell.ts:431`,
-`:586`, `:1682-1687`, `:1146-1149`, `main.ts:3566-3576`, `workspace-toolbar-view.ts:367`/`:646-647`/`:711-713` and
+rewrote rather than swept, so their cites were read off `HEAD` line by line: `workspace-desktop-shell.ts:437`,
+`:586`, `:1682-1687`, `:1146-1149`, `main.ts:3574-3584`, `workspace-toolbar-view.ts:367`/`:646-647`/`:711-713` and
 the six harness `record()` lines above. Row 184 ("Lock toolbars in position", p.49) moves PARTIAL -> MATCH on that
 witness; row 187 ("Customize a toolbar icon", p.50) stays PARTIAL, and the sentence that used to say "no browser
 observation records a style, group or rename change" now names the three records that do and leaves open only the
@@ -764,7 +764,7 @@ The verdict table then had to stop describing the old head, and 30 rows of
 The anchor sweep (`D:/Temp/cb62b-verdict-repin.py`, counts pinned at 16 + 14 + 1 across exactly those 30 rows)
 re-derived 118 `path:line` legs from the difflib alignment of `4834cae0a` against this tree and left 3 where nothing
 had moved. Two legs were unmapped because their line's content changed rather than its position, which no alignment
-can answer: `workspace-toolbar-registry.ts:43`, the Administrator family row, is now :59 with `defaultVisible: false`
+can answer: `workspace-toolbar-registry.ts:46`, the Administrator family row, is now :59 with `defaultVisible: false`
 on it, and `workspace-toolbar-config.ts:85`, the hard-coded `visible: true`, no longer exists. Both sit in row 193,
 the one row this unit rewrote instead of swept, so its 17 legs were read off `HEAD` line by line - registry :59,
 :65-:68, :235, :438; config :88; rails tests :189, :262, :277, :772; harness :415, :425, :808 - and the committed
@@ -904,7 +904,7 @@ command strip's Edit section, and the rail family Edit could only be reached fro
 recorded that as placement; CB-64 fixes it.
 
 What ships is one read model and three entrances. `toolbarFamilyRows` (apps/web/src/workspace-toolbar-config.ts:561-585)
-maps the v2 document to `{id, en, fa, visible, rail, custom}` in rail order, and main.ts:6181 feeds it into the shell
+maps the v2 document to `{id, en, fa, visible, rail, custom}` in rail order, and main.ts:6290 feeds it into the shell
 state (:6223) as `railToolbars` (typed at apps/web/src/workspace-desktop-shell.ts:634). The View menu builds
 `view.toolbars` with a submenu of exactly those rows (apps/web/src/workspace-desktop-shell.ts:1776-1804) - labelled
 after the toolbar itself in both interface languages, `checked: family.visible`, no invented list - then a separator
@@ -915,10 +915,10 @@ the rail are one write and CB-62a's rule about what a reset may touch holds on e
 second dialog: `openToolbarCustomizeFromMenu` (apps/web/src/workspace-toolbar-view.ts:1298-1311) asks the rail module
 for the dialog it owns - it answers false when no rails are mounted, and the caller reports that instead of painting
 an empty window. The eleven legacy rows keep their commands and get the honest label, `Main Toolbar: <name>`
-(workspace-desktop-shell.ts:1752-1760), because that is the surface they govern.
+(workspace-desktop-shell.ts:1813-1821), because that is the surface they govern.
 
 Nine rows of the View alphabet and the icon contract follow from that. The flyout's family rows, Customize and Reset
-All are `letterlessRow` exemptions (workspace-desktop-shell.ts:1183-1191) so the Hot Keys table's View letters do not
+All are `letterlessRow` exemptions (workspace-desktop-shell.ts:1235-1243) so the Hot Keys table's View letters do not
 move, and `view.toolbars-customize`/`view.reset-all-toolbars` resolve `settings`/`undo` while the generated
 `view.rail-toolbar-*` ids resolve structurally the way the `view.toolbar-*` rows already do
 (apps/web/src/workspace-command-icons.ts:105-111, :314-316).
@@ -943,7 +943,7 @@ errors or API failures, and the eight CB-64 records quoted above are in its scen
 `scenario-register-row-sync.mjs` rewrote the register row from that JSON to `VERIFIED 46 0 46+0-46` on run 51232977686,
 `line5-closure-census.mjs`'s pin moved from 38 to 46, and the "records 38 observations" sentence in the thirty ledger rows
 that carry it reads "records 46 observations", each with the run and head appended. The historical clauses in those rows name
-the heads and runs they were written for and were left alone. A second move came from outside: HS-009 (#2748) inserted 37 lines above this unit's `main.ts` anchors in `origin/main` at 7adb541d4, so every `main.ts` cite in line 5's ledger rows and in the CB-64 paragraphs above moved +37 - twelve numbers, four of them written bare (`main.ts:6144`, `(:6186)`, `:3589-3592`, `:3595-3602`) and therefore invisible to a prefix-only sweep - each proved by content rather than arithmetic: the source line the old number named is the line the new number names. CB-61's `main.ts:3566-3576` in the row-184 sweep above is not one of them: it is quoted as measured on its own head.
+the heads and runs they were written for and were left alone. A second move came from outside: HS-009 (#2748) inserted 37 lines above this unit's `main.ts` anchors in `origin/main` at 7adb541d4, so every `main.ts` cite in line 5's ledger rows and in the CB-64 paragraphs above moved +37 - twelve numbers, four of them written bare (`main.ts:6253`, `(:6186)`, `:3589-3592`, `:3595-3602`) and therefore invisible to a prefix-only sweep - each proved by content rather than arithmetic: the source line the old number named is the line the new number names. CB-61's `main.ts:3574-3584` in the row-184 sweep above is not one of them: it is quoted as measured on its own head.
 
 Run 51225408765 was the first dispatch on this head and it came back RED on the harness, not the product: the gate
 line read `verdict=RED status=failed scenarios=38 pass=37 fail=1 gitHead=fc35e4a8b testedCodeSha=fc35e4a8b`, and the
@@ -1132,7 +1132,7 @@ scorable artifact, over a dialog nobody had ever driven to the engine.
 | 51170493961 | `main` @ `6d67e483a` | `6d67e483a` | RED, 1 leg / 0 pass / 1 exception / 0 frames | `WAIT_TIMEOUT: first load document` - kept as history: WB-02 had retired the launch flake and the document still never arrived |
 | 51286857201 | `main` @ `71021ac1c` | `d85a360f6` | RED, 1 leg / 0 pass / 1 exception / 0 frames | the same `WAIT_TIMEOUT` on a second `main` head, which is what ruled out a one-commit flake |
 | 51301455792 | `main` @ `fc2b69f64` | `4ad3dc99a` | RED, 1 leg / 0 pass / 1 exception / 0 frames | the harness waited on `/app?view=live` before it authenticated; the preview answers 302 to `/login`, and `Page.navigate` resolves by waiting for `location.href` - `preview-e2e.mjs:2173-2180` on the head it tested, which is `:2229-2232` from `7ddd9d43b` to this one |
-| 51307016330 | this branch @ `7ddd9d43b` | `7ddd9d43b` | RED, 4 legs / 2 pass / 2 fail / 1 frame | `ASSERTION_FAILED: the Edit > Replace menu row is missing or disabled` - the rows render inside the popup (`workspace-desktop-shell.ts:2360-2361`), which the visible-row filter read while it was closed |
+| 51307016330 | this branch @ `7ddd9d43b` | `7ddd9d43b` | RED, 4 legs / 2 pass / 2 fail / 1 frame | `ASSERTION_FAILED: the Edit > Replace menu row is missing or disabled` - the rows render inside the popup (`workspace-desktop-shell.ts:2424-2425`), which the visible-row filter read while it was closed |
 | 51319868914 | this branch @ `4a37680e4` | `4a37680e4` | RED, 7 legs / 5 pass / 2 fail / 4 frames, **0** apiFailures | `ASSERTION_FAILED: the apply button is missing or disabled` - `press` waited a flat 900 ms for a region the awaited preview fills in |
 | 51322411837 | this branch @ `e6338947e` | `e6338947e` | GREEN 8 / 8 pass / 0 fail, 5 frames | the artifact this row is scored from |
 

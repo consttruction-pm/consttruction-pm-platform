@@ -225,7 +225,7 @@ stage69 ran 11/11 green yet recorded **exit 124** — an untrustworthy exit code
    called (`probe.called: 1`) and the promise rejects with `TypeError: not granted`
    (`probe.error`, `probe.resolved: false`) — Chrome's own refusal in this headless build.
    `toggleFullscreen()` already swallows that rejection
-   (`workspace-desktop-shell.ts:2064-2071`) and mirrors `document.fullscreenElement` through
+   (`workspace-desktop-shell.ts:2125-2132`) and mirrors `document.fullscreenElement` through
    `fullscreenchange`, so the control never claims a state the browser refused — which is exactly what the
    scenario now asserts (`entered.pressed !== "true"`, label still "تمام‌صفحه"). The full-screen
    *transition* itself therefore stays **BLOCKED** in this environment; it is not a product defect and it
@@ -304,7 +304,7 @@ suite table quotes them and §6 requires the harness/product split to stay visib
 
 **A. Rail window targets were never routed - product defect.** `ch2fix1` timed out on "Baselines activates the Cost
 window". The rails render inside `#workspace`, a sibling of `.cp-desktop-host`, so the shell's click router
-(`workspace-desktop-shell.ts:2327`) never saw their `data-desktop-window` attribute: an enabled icon for
+(`workspace-desktop-shell.ts:2391`) never saw their `data-desktop-window` attribute: an enabled icon for
 `nav.resources`, `project.baselines` or `enterprise.security` did nothing when clicked. This is exactly the class §3
 forbids (a button that only looks like a control), and no static check had caught it because the command existed in
 the registry and the window existed in the model; only the wiring was missing. The fix delegates the target to
@@ -314,9 +314,9 @@ workspace menu and the tabs use, not a second navigation path.
 **B/C. Two selector classes that could pass without proving anything - test defect.** The workspace renders several
 `[data-workspace-menu]` elements and the first is always the Activities pane, so a wait on it succeeds even when no
 window changed; `ch2fix5` failed for that reason. Separately `[data-register-tab]` belongs to the generic placeholder
-register (`workspace-view.ts:3405`) and `[data-resource-tab]` only exists in the selected-resource detail pane, so
+register (`workspace-view.ts:3412`) and `[data-resource-tab]` only exists in the selected-resource detail pane, so
 `ch2fix2`-`ch2fix4` failed on assertions aimed at markup the Resources page never produces. The register's real mount
-evidence is `data-resources-mounted` with `[data-resource-action]` controls (`main.ts:4519`,
+evidence is `data-resources-mounted` with `[data-resource-action]` controls (`main.ts:4628`,
 `workspace-resources.ts:672`). Note that the confirmation records `rows: 0` for `cubi-hq`: the check proves the page
 mounted with its controls, while the row count follows that project's own assignments.
 

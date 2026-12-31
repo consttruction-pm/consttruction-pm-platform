@@ -5,38 +5,39 @@ keyboard	ENG-KEY-K004	5	13	pages.txt:2758-2765	cell-qualified	docs/reference/hel
 keyboard	ENG-KEY-K004	5	13	pages.txt:33748-33753	cell-qualified	docs/reference/help/engineering-v26/pages.txt	help	6	The Page Setup dialog box contains the following tabs:
 keyboard	ENG-KEY-K005	6	13	pages.txt:2044	cell-qualified	docs/reference/help/engineering-v26/pages.txt	help	6	Alt-F, S                                                       Print Setup
 keyboard	ENG-KEY-K005	6	13	pages.txt:2766-2770	cell-qualified	docs/reference/help/engineering-v26/pages.txt	help	6	Print Setup                          Opens the Print Setup           All        
-keyboard	ENG-KEY-K005	6	13	workspace-desktop-shell.ts:1392-1400	basename-unique	apps/web/src/workspace-desktop-shell.ts	web	1	// File > Recent Projects (Help v26 Alt+F, J) lists "the last four projects that
+keyboard	ENG-KEY-K005	6	13	workspace-desktop-shell.ts:1444-1456	basename-unique	apps/web/src/workspace-desktop-shell.ts	web	1	// Edit commands need a server-issued write role first, then a row to act on.
 keyboard	ENG-KEY-K005	6	13	workspace-dialogs.ts:4086	basename-unique	apps/web/src/workspace-dialogs.ts	web	1	? t(
-keyboard	ENG-KEY-K005	6	13	workspace-toolbar-registry.ts:407-409	basename-unique	apps/web/src/workspace-toolbar-registry.ts	web	1	// command; editing a profile stays a platform-policy change and is reported by 
+keyboard	ENG-KEY-K005	6	13	workspace-toolbar-registry.ts:426-428	basename-unique	apps/web/src/workspace-toolbar-registry.ts	web	1	// runs the same command the Admin menu row uses instead of claiming no surface.
 keyboard	ENG-KEY-K013	14	13	pages.txt:2062	cell-qualified	docs/reference/help/engineering-v26/pages.txt	help	6	Alt-F, L                                               Select Project Portfolio
 keyboard	ENG-KEY-K013	14	13	pages.txt:35522	cell-qualified	docs/reference/help/engineering-v26/pages.txt	help	6	Select a Portfolio dialog box
 keyboard	ENG-KEY-K013	14	13	pages.txt:4081	cell-qualified	docs/reference/help/engineering-v26/pages.txt	help	6	Opens the Select a Portfolio dialog      File > Select Project Portfolio
 keyboard	ENG-KEY-K013	14	13	pages.txt:6754	cell-qualified	docs/reference/help/engineering-v26/pages.txt	help	6	4.    Click Yes.
 keyboard	ENG-KEY-K013	14	13	pages.txt:6757-6759	cell-qualified	docs/reference/help/engineering-v26/pages.txt	help	6	Note
-keyboard	ENG-KEY-K023	24	13	apps/web/src/workspace-desktop-shell.ts:698	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	* its own result; `null` means no default was ever chosen.
-keyboard	ENG-KEY-K023	24	13	apps/web/src/workspace-toolbar-registry.ts:142	full-path	apps/web/src/workspace-toolbar-registry.ts	web	1	| { kind: "fullscreen" };
-keyboard	ENG-KEY-K023	24	13	apps/web/src/workspace-toolbar-registry.ts:288	full-path	apps/web/src/workspace-toolbar-registry.ts	web	1	cmd("nav.documents", { en: "Documents", fa: "اسناد" }, "documents", ["navigation
-keyboard	ENG-KEY-K023	24	13	apps/web/src/workspace-view.ts:5448	full-path	apps/web/src/workspace-view.ts	web	1	if (catalog.status !== "loaded") {
+keyboard	ENG-KEY-K023	24	13	apps/web/src/workspace-desktop-shell.ts:714	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	/** Page Setup tab showing (Help p.111 tab strip); defaults to the Page tab. */
+keyboard	ENG-KEY-K023	24	13	apps/web/src/workspace-toolbar-registry.ts:153	full-path	apps/web/src/workspace-toolbar-registry.ts	web	1	id: string;
+keyboard	ENG-KEY-K023	24	13	apps/web/src/workspace-toolbar-registry.ts:297	full-path	apps/web/src/workspace-toolbar-registry.ts	web	1	cmd("nav.exchange", { en: "Import / Export", fa: "ورود / خروجی" }, "exchange", [
+keyboard	ENG-KEY-K023	24	13	apps/web/src/workspace-view.ts:7219-7225	full-path	apps/web/src/workspace-view.ts	web	1	// Help pages.txt:11287-11288: "You cannot dissolve an activity unless it has a 
 keyboard	ENG-KEY-K023	24	13	dissolve_routes.py:35-38	basename-unique	src/construction_pm/http/dissolve_routes.py	server	1	
 keyboard	ENG-KEY-K023	24	13	pages.txt:11328-11331	cell-qualified	docs/reference/help/engineering-v26/pages.txt	help	6	By default, any lag applied to relationships with the dissolved activity is remo
 keyboard	ENG-KEY-K023	24	13	pages.txt:2077	cell-qualified	docs/reference/help/engineering-v26/pages.txt	help	6	Alt-E, O                                               Dissolve
+keyboard	ENG-KEY-K023	24	13	src/construction_pm/http/dissolve_routes.py:161-162	full-path	src/construction_pm/http/dissolve_routes.py	server	1	def owns(self, path: str) -> bool:
 keyboard	ENG-KEY-K023	24	13	src/construction_pm/http/production_composition.py:1263	full-path	src/construction_pm/http/production_composition.py	server	1	system administrator" (Ch.11 lines 23560-23562) -- and it puts the run under a s
 keyboard	ENG-KEY-K023	24	13	src/construction_pm/http/wsgi.py:163-171	full-path	src/construction_pm/http/wsgi.py	server	1	method, path, cookies=cookie_values, body=body, headers=request_headers
 keyboard	ENG-KEY-K037	38	13	apps/web/e2e/edit-replace-v26.mjs:459-601	full-path	apps/web/e2e/edit-replace-v26.mjs	web	1	await scenario("01", "Edit > Replace reaches the menu and the Find toolbar", asy
 keyboard	ENG-KEY-K037	38	13	apps/web/src/global-change-api.ts:598	full-path	apps/web/src/global-change-api.ts	web	1	});
 keyboard	ENG-KEY-K037	38	13	apps/web/src/global-change-contract.ts:307-318	full-path	apps/web/src/global-change-contract.ts	web	1	
-keyboard	ENG-KEY-K037	38	13	apps/web/src/workspace-desktop-shell.ts:1514	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	shortcut: "Alt+F, U",
-keyboard	ENG-KEY-K037	38	6	apps/web/src/workspace-desktop-shell.ts:2360-2361	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	// window is switched off, and absent from the rail in the windows CUBI does not
+keyboard	ENG-KEY-K037	38	13	apps/web/src/workspace-desktop-shell.ts:1570	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	shortcut: "Ctrl+Y",
+keyboard	ENG-KEY-K037	38	6	apps/web/src/workspace-desktop-shell.ts:2424-2425	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "toolbar.thresholds-window", label: { en: "Thresholds", fa: "آستانه‌ها" },
 keyboard	ENG-KEY-K037	38	13	apps/web/src/workspace-global-changes.ts:335-336	full-path	apps/web/src/workspace-global-changes.ts	web	1	// A pair row is not a scalar, so the test below cannot see it. It is refused wi
 keyboard	ENG-KEY-K037	38	13	pages.txt:3030-3032	cell-qualified	docs/reference/help/engineering-v26/pages.txt	help	6	Replace                             Replaces text found in         All          
 keyboard	ENG-KEY-K037	38	13	src/construction_pm/global_change_api.py:254-257	full-path	src/construction_pm/global_change_api.py	server	1	if operator == "replace_text":
 keyboard	ENG-KEY-K037	38	13	src/construction_pm/global_change_api.py:532-534	full-path	src/construction_pm/global_change_api.py	server	1	if "value" not in item:
 keyboard	ENG-KEY-K038	39	13	pages.txt:2092	cell-qualified	docs/reference/help/engineering-v26/pages.txt	help	6	Alt-E, S                                               Spell Check
-keyboard	ENG-KEY-K046	47	13	apps/web/src/workspace-desktop-shell.ts:1124	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	"file.save-layout": "y", // CUBI: Help's S belongs to Print Setup
+keyboard	ENG-KEY-K046	47	13	apps/web/src/workspace-desktop-shell.ts:1176	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	// pages.txt:2104). The letter was held by the CUBI-only Collapse To… row below,
 keyboard	ENG-KEY-K046	47	6	apps/web/src/workspace-model.ts:770	full-path	apps/web/src/workspace-model.ts	web	1	export function spotlightWindow(
 keyboard	ENG-KEY-K046	47	13	apps/web/src/workspace-model.ts:770	full-path	apps/web/src/workspace-model.ts	web	1	export function spotlightWindow(
-keyboard	ENG-KEY-K046	47	6	apps/web/src/workspace-toolbar-registry.ts:593	full-path	apps/web/src/workspace-toolbar-registry.ts	web	1	// command, the Alt-T, O chord (pages.txt:2183) and the Tools menu row already s
-keyboard	ENG-KEY-K046	47	13	apps/web/src/workspace-toolbar-registry.ts:593	full-path	apps/web/src/workspace-toolbar-registry.ts	web	1	// command, the Alt-T, O chord (pages.txt:2183) and the Tools menu row already s
+keyboard	ENG-KEY-K046	47	6	apps/web/src/workspace-toolbar-registry.ts:612	full-path	apps/web/src/workspace-toolbar-registry.ts	web	1	// highlights the activities that fall between the last data date and the new da
+keyboard	ENG-KEY-K046	47	13	apps/web/src/workspace-toolbar-registry.ts:612	full-path	apps/web/src/workspace-toolbar-registry.ts	web	1	// highlights the activities that fall between the last data date and the new da
 keyboard	ENG-KEY-K046	47	6	apps/web/src/workspace-view.ts:2910-2935	full-path	apps/web/src/workspace-view.ts	web	1	const spotlightEdge = keyTarget?.closest?.<HTMLElement>("[data-spotlight-resize]
 keyboard	ENG-KEY-K046	47	13	apps/web/src/workspace-view.ts:2910-2935	full-path	apps/web/src/workspace-view.ts	web	1	const spotlightEdge = keyTarget?.closest?.<HTMLElement>("[data-spotlight-resize]
 keyboard	ENG-KEY-K046	47	13	pages.txt:15039-15059	cell-qualified	docs/reference/help/engineering-v26/pages.txt	help	6	Progress Spotlight
@@ -178,13 +179,13 @@ keyboard	ENG-KEY-K084	85	12	apps/web/src/workspace-desktop-shell.ts:2091	full-pa
 keyboard	ENG-KEY-K084	85	13	apps/web/src/workspace-desktop-shell.ts:2091	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
 keyboard	ENG-KEY-K084	85	13	docs/workspace/architecture/p6-to-cubi-mapping-matrix.md:14	full-path	docs/workspace/architecture/p6-to-cubi-mapping-matrix.md	doc	1	| Enterprise | Organization | Enterprise dictionaries and structure |
 keyboard	ENG-KEY-K104	105	13	apps/web/src/workspace-dialogs.ts:2544	full-path	apps/web/src/workspace-dialogs.ts	web	1	export function syncReportWizardStep(dialog: HTMLElement | null, step: ReportWiz
-keyboard	ENG-KEY-K104	105	13	apps/web/src/workspace-toolbar-registry.ts:270-271	full-path	apps/web/src/workspace-toolbar-registry.ts	web	1	
+keyboard	ENG-KEY-K104	105	13	apps/web/src/workspace-toolbar-registry.ts:279-280	full-path	apps/web/src/workspace-toolbar-registry.ts	web	1	cmd("nav.wbs", { en: "WBS", fa: "ساختار شکست" }, "wbs", ["navigation"], win("wbs
 keyboard	ENG-KEY-K104	105	13	pages.txt:22790-22803	cell-qualified	docs/reference/help/engineering-v26/pages.txt	help	6	Publishing activity and tracking layouts
 keyboard	ENG-KEY-K104	105	13	pages.txt:22913-22919	cell-qualified	docs/reference/help/engineering-v26/pages.txt	help	6	Publish Activity layouts
 keyboard	ENG-KEY-K104	105	13	pages.txt:35611-35617	cell-qualified	docs/reference/help/engineering-v26/pages.txt	help	6	Select Activity Layouts to Publish dialog box
 keyboard	ENG-KEY-K105	106	13	pages.txt:22922-22928	cell-qualified	docs/reference/help/engineering-v26/pages.txt	help	6	Publish tracking layouts
 keyboard	ENG-KEY-K105	106	13	pages.txt:36279-36286	cell-qualified	docs/reference/help/engineering-v26/pages.txt	help	6	Select Tracking Layouts to Publish dialog box
-keyboard	ENG-KEY-K113	114	13	apps/web/src/workspace-desktop-shell.test.ts:1959-1969	full-path	apps/web/src/workspace-desktop-shell.test.ts	web	1	// URL disable the option for all users. The row runs its own command so the pre
+keyboard	ENG-KEY-K113	114	13	apps/web/src/workspace-desktop-shell.test.ts:1961-1971	full-path	apps/web/src/workspace-desktop-shell.test.ts	web	1	const online = item("help", "help.online");
 keyboard	ENG-KEY-K115	116	6	apps/web/src/workspace-desktop-shell.ts:2658	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "shortcut.new", label: { en: "New project", fa: "پروژهٔ جدید" }, keys: "Ct
 keyboard	ENG-KEY-K116	117	6	apps/web/src/workspace-desktop-shell.ts:2659	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "shortcut.open", label: { en: "Open project", fa: "بازکردن پروژه" }, keys:
 keyboard	ENG-KEY-K117	118	6	apps/web/src/workspace-desktop-shell.ts:2662	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "shortcut.close-window", label: { en: "Close All", fa: "بستن همه" }, keys:
@@ -210,26 +211,26 @@ keyboard	ENG-KEY-K130	131	6	apps/web/src/workspace-desktop-shell.ts:2658-2714	fu
 keyboard	ENG-KEY-K130	131	13	pages.txt:2092	cell-qualified	docs/reference/help/engineering-v26/pages.txt	help	6	Alt-E, S                                               Spell Check
 keyboard	ENG-KEY-K131	132	6	apps/web/src/workspace-desktop-shell.ts:2658-2714	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "shortcut.new", label: { en: "New project", fa: "پروژهٔ جدید" }, keys: "Ct
 keyboard	ENG-KEY-K132	133	6	apps/web/src/workspace-desktop-shell.ts:2680	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "shortcut.schedule", label: { en: "Schedule activities", fa: "زمان‌بندی فع
-keyboard	ENG-KEY-K133	134	13	apps/web/src/workspace-desktop-shell.ts:2007	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	},
-keyboard	ENG-KEY-K133	134	13	apps/web/src/workspace-desktop-shell.ts:2069	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "project.formula", label: { en: "Formula editor", fa: "ویرایشگر فرمول" }, 
-keyboard	ENG-KEY-K133	134	13	apps/web/src/workspace-desktop-shell.ts:2369	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "toolbar.close-window", label: { en: "Close All", fa: "بستن همه" }, title:
+keyboard	ENG-KEY-K133	134	13	apps/web/src/workspace-desktop-shell.ts:2068	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "project.schedule-options", label: { en: "Schedule options", fa: "تنظیمات 
+keyboard	ENG-KEY-K133	134	13	apps/web/src/workspace-desktop-shell.ts:2130	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "tools.level-resources", label: { en: "Level Resources…", fa: "ترازبندی من
+keyboard	ENG-KEY-K133	134	13	apps/web/src/workspace-desktop-shell.ts:2433	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "toolbar.schedule-options", label: { en: "Options", fa: "تنظیمات" }, title
 keyboard	ENG-KEY-K133	134	6	apps/web/src/workspace-desktop-shell.ts:2694	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "shortcut.leveling", label: { en: "Level Resources", fa: "ترازبندی منابع" 
 keyboard	ENG-KEY-K133	134	13	docs/reference/help/engineering-v26/pages.txt:2261-2263	full-path	docs/reference/help/engineering-v26/pages.txt	help	1	<F9>                                                        Schedule
 keyboard	ENG-KEY-K134	135	6	apps/web/src/workspace-desktop-shell.ts:2700	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "shortcut.auto-reorg", label: { en: "Disable Auto-Reorganization", fa: "غی
 keyboard	ENG-KEY-K134	135	13	pages.txt:2263	cell-qualified	docs/reference/help/engineering-v26/pages.txt	help	6	<Shift> + <F12>                                             Disable Auto-Reorgan
 keyboard	ENG-KEY-K135	136	6	apps/web/src/workspace-desktop-shell.ts:2707	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "shortcut.documentation", label: { en: "Local Help (documentation)", fa: "
-keyboard	ENG-KEY-K136	137	13	apps/web/src/workspace-desktop-shell.test.ts:1959-1969	full-path	apps/web/src/workspace-desktop-shell.test.ts	web	1	// URL disable the option for all users. The row runs its own command so the pre
-keyboard	ENG-KEY-K136	137	13	apps/web/src/workspace-desktop-shell.ts:2256-2263	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	},
+keyboard	ENG-KEY-K136	137	13	apps/web/src/workspace-desktop-shell.test.ts:1961-1971	full-path	apps/web/src/workspace-desktop-shell.test.ts	web	1	const online = item("help", "help.online");
+keyboard	ENG-KEY-K136	137	13	apps/web/src/workspace-desktop-shell.ts:2317-2324	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	// obeys the Admin Preferences pair ADM-004b wired (Help ch.12 printed p.8 of
 keyboard	ENG-KEY-K136	137	6	apps/web/src/workspace-desktop-shell.ts:2710	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "shortcut.online-help", label: { en: "Online Help", fa: "راهنمای آنلاین" }
 register	admin-privilege-v26	139	10	administration_api.py:96	basename-unique	src/construction_pm/administration_api.py	server	1	DICTIONARY_WRITE_PRIVILEGE = "global.add_edit_delete_categories"
-register	admin-privilege-v26	139	10	main.ts:1218	basename-unique	apps/web/src/main.ts	web	1	function rememberStoredLayoutSelection(context: ProjectContext, layout: LayoutDe
-register	admin-privilege-v26	139	10	main.ts:3084	basename-unique	apps/web/src/main.ts	web	1	if (current) renderAppPreservingDrafts(container, current, persistence);
-register	admin-privilege-v26	139	10	main.ts:8224	basename-unique	apps/web/src/main.ts	web	1	activateWindow("settings");
+register	admin-privilege-v26	139	10	main.ts:1226	basename-unique	apps/web/src/main.ts	web	1	scope: layout.scope === "user" ? "user" : "project",
+register	admin-privilege-v26	139	10	main.ts:3092	basename-unique	apps/web/src/main.ts	web	1	// reflection. Otherwise, the system responds by displaying the Copy Baselines d
+register	admin-privilege-v26	139	10	main.ts:8337	basename-unique	apps/web/src/main.ts	web	1	groupBy: state.activityGroupBy,
 register	admin-privilege-v26	139	10	src/construction_pm/preview/server.py:547-598	full-path	src/construction_pm/preview/server.py	server	1	def _login(
 register	admin-privilege-v26	139	10	workspace-activity-details.ts:984	basename-unique	apps/web/src/workspace-activity-details.ts	web	1	if (!known) return code;
 register	admin-privilege-v26	139	10	workspace-administration.ts:3615	basename-unique	apps/web/src/workspace-administration.ts	web	1	effective: stringList(value.effective_privileges),
 register	admin-privilege-v26	139	10	workspace-administration.ts:747	basename-unique	apps/web/src/workspace-administration.ts	web	1	canAdmin: boolean;
-register	admin-privilege-v26	139	10	workspace-desktop-shell.ts:1478-1482	basename-unique	apps/web/src/workspace-desktop-shell.ts	web	1	label: { en: "Select Project Portfolio…", fa: "انتخاب پورتفوی پروژه…" },
+register	admin-privilege-v26	139	10	workspace-desktop-shell.ts:1534-1538	basename-unique	apps/web/src/workspace-desktop-shell.ts	web	1	{
 register	administration-v26	26	10	apps/web/e2e/administration-v26.mjs:348-349	full-path	apps/web/e2e/administration-v26.mjs	web	1	await page.setInput('[data-admin-preferences-form] input[name="admin-unit"]', va
 register	administration-v26	26	9	apps/web/src/main.ts:8512-8546	full-path	apps/web/src/main.ts	web	1	initialTab: pendingAdminTab ?? undefined,
 register	administration-v26	26	9	apps/web/src/main.ts:924-951	full-path	apps/web/src/main.ts	web	1	let pendingDesktopAction: (() => void) | null = null;
@@ -268,7 +269,7 @@ toolbar	Action Toolbar	6	5	docs/reference/help/engineering-v26/pages.txt:27271	f
 toolbar	Action Toolbar	13	5	docs/reference/help/engineering-v26/pages.txt:30247-30249	full-path	docs/reference/help/engineering-v26/pages.txt	help	1	Currencies dialog box (P6 Professional Only)
 toolbar	Action Toolbar	13	5	src/construction_pm/administration_api.py:573-695	full-path	src/construction_pm/administration_api.py	server	1	)
 toolbar	Action Toolbar	13	5	src/construction_pm/administration_application.py:919	full-path	src/construction_pm/administration_application.py	server	1	if not tab.get("ordering"):
-toolbar	Action Toolbar	13	5	workspace-toolbar-registry.ts:148	basename-unique	apps/web/src/workspace-toolbar-registry.ts	web	1	| "style"
+toolbar	Action Toolbar	13	5	workspace-toolbar-registry.ts:159	basename-unique	apps/web/src/workspace-toolbar-registry.ts	web	1	/** Windows where the command is meaningful; elsewhere it is disabled with a rea
 toolbar	Action Toolbar	7	5	workspace-toolbar-registry.ts:250	basename-unique	apps/web/src/workspace-toolbar-registry.ts	web	1	icon: WorkspaceIconName,
 toolbar	Action Toolbar	6	5	workspace-toolbar-registry.ts:251	basename-unique	apps/web/src/workspace-toolbar-registry.ts	web	1	families: readonly string[],
 toolbar	Assign Toolbar	18	5	apps/web/src/main.ts:3298	full-path	apps/web/src/main.ts	web	1	journal: activityOperationJournal,
@@ -391,9 +392,9 @@ toolbar	Tools Toolbar	131	5	workspace-desktop-shell.ts:990	basename-unique	apps/
 toolbar	Tools Toolbar	131	5	workspace-period-actuals.ts:11	basename-unique	apps/web/src/workspace-period-actuals.ts	web	1	export const PERIOD_ACTUAL_API_VERSION = "p6-activity-period-actual-api.v1";
 toolbar	Tools Toolbar	131	5	workspace-progress.ts:885	basename-unique	apps/web/src/workspace-progress.ts	web	1	<section class="cp-register-details cp-period-actuals" data-progress-period-actu
 toolbar	Tools Toolbar	119	5	workspace-schedule-check.ts:53-106	basename-unique	apps/web/src/workspace-schedule-check.ts	web	1	ruleId: "OPEN_START",
-toolbar	Tools Toolbar	119	5	workspace-toolbar-registry.ts:455	basename-unique	apps/web/src/workspace-toolbar-registry.ts	web	1	cmd("admin.calendar", { en: "Calendar Display", fa: "نمایش تقویم" }, "calendar",
-toolbar	Tools Toolbar	125	5	workspace-toolbar-registry.ts:490	basename-unique	apps/web/src/workspace-toolbar-registry.ts	web	1	cmd("display.fullscreen", { en: "Full Screen", fa: "تمام‌صفحه" }, "fullscreen", 
-toolbar	Tools Toolbar	124	5	workspace-toolbar-registry.ts:554	basename-unique	apps/web/src/workspace-toolbar-registry.ts	web	1	cmd("tools.check-schedule", { en: "Check Schedule", fa: "بررسی زمان‌بندی" }, "ch
+toolbar	Tools Toolbar	119	5	workspace-toolbar-registry.ts:474	basename-unique	apps/web/src/workspace-toolbar-registry.ts	web	1	// Help :6077-6080 states these icons carry no shortcut keys, so none is claimed
+toolbar	Tools Toolbar	125	5	workspace-toolbar-registry.ts:509	basename-unique	apps/web/src/workspace-toolbar-registry.ts	web	1	// project_lifecycle_routes.py:11089, :11092, and the seeded activity codes prov
+toolbar	Tools Toolbar	124	5	workspace-toolbar-registry.ts:573	basename-unique	apps/web/src/workspace-toolbar-registry.ts	web	1	cmd("tools.summarize", { en: "Summarize", fa: "خلاصه‌سازی" }, "wbs", ["tools", "
 toolbar	Top Layout Toolbar	139	5	docs/reference/help/engineering-v26/pages.txt:29789	full-path	docs/reference/help/engineering-v26/pages.txt	help	1	Width: The width of a data element included in the box.
 toolbar	Top Layout Toolbar	139	5	docs/reference/help/engineering-v26/pages.txt:3252-3253	full-path	docs/reference/help/engineering-v26/pages.txt	help	1	Chart Box Template                  Enables you to apply an     Projects, Resour
 toolbar	Top Layout Toolbar	136	5	pages.txt:6012-6014	cell-qualified	docs/reference/help/engineering-v26/pages.txt	help	6	Shows or hides the        Yes                  Activities, Projects,    View > S

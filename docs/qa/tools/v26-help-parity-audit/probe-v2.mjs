@@ -57,7 +57,7 @@ const redoWants = (rowId) => {
  * Commands whose documented precondition is a range of activities rather than one row. Help
  * describes Unlink Activities as removing the relationships "between the selected activities",
  * and the shell greys the row until caps.hasMultiSelection
- * (apps/web/src/workspace-desktop-shell.ts:1106 -> main.ts:3112), so measuring it against a
+ * (apps/web/src/workspace-desktop-shell.ts:1158 -> main.ts:3120), so measuring it against a
  * single selection can only ever show a disabled row. The grid widens a selection through
  * shift-click (apps/web/src/workspace-view.ts:1764-1766), which is what the probe uses.
  */
@@ -296,7 +296,7 @@ const snapshot = () =>
       adminTab: document.querySelector("[data-admin-body]")?.dataset.adminActiveTab ?? null,
       /* Harness fix (KB-04, measured on gitHead 19dfd040b): the Activity Details pane switches
          tabs in place, and no channel read which one was showing. Edit > Assign > Activity Codes
-         (K028, Alt-E, I, C) runs main.ts:3945-3955, whose whole effect is
+         (K028, Alt-E, I, C) runs main.ts:3953-3963, whose whole effect is
          container.querySelector('[data-detail-tab="codes"]').click() - a tab switch and a focus
          move, so it cannot produce a dialog, a window, a drawer or a layout delta. The row's fresh
          record proved the instrument, not the product: the flyout opened, the live row read
@@ -480,7 +480,7 @@ let BASELINE_RESETS = 0;
 
 /**
  * Harness fix (toolbar rows could not be executed safely): the toolbar menus write a
- * user- and project-scoped browser preference (main.ts:3649 saveToolbarConfig ->
+ * user- and project-scoped browser preference (main.ts:3657 saveToolbarConfig ->
  * workspace-toolbar-config.ts:264 writeToolbarConfig), and a reload keeps it, so
  * resetToBaseline() could not undo Hide Button, Move Down, Reset Toolbar or Reset All
  * Toolbars. Executing them meant measuring the later surfaces on a rail the previous row
@@ -560,7 +560,7 @@ async function gridDiag() {
  * Recovery for the stall attempt 7 diagnosed: the reload comes back with WBS band rows and no
  * activities at all (diag row_attrs data-wbs-collapsed="true", activity_ids_anywhere: 0), because a
  * collapsed branch survives the navigation. Each collapsed band renders its own expander -
- * workspace-view.ts:7528 paints button.cp-p6-wbs-toggle with "+" inside the row - so the tree is
+ * workspace-view.ts:7543 paints button.cp-p6-wbs-toggle with "+" inside the row - so the tree is
  * brought back the way a user brings it back, one branch per round, nested branches included. Only
  * the stall path calls this; a row is still measured from the snapshot its own setup pins.
  */
@@ -819,7 +819,7 @@ async function nestedProbe(menuLetter, firstLetter, nestedLetter, rotateAway = n
   const rotatedTo = rotateAway ? await rotateAwayFromWindow(rotateAway) : null;
   /* Harness fix (KB-04): a row whose whole documented effect is a details-tab switch needs the pane
      to sit somewhere else first, and the reading has to say whether the documented tab exists at
-     all. Edit > Assign > Activity Codes (K028, Alt-E, I, C) runs apps/web/src/main.ts:3945-3955,
+     all. Edit > Assign > Activity Codes (K028, Alt-E, I, C) runs apps/web/src/main.ts:3953-3963,
      whose body is container.querySelector('[data-detail-tab="codes"]').click(); measured from a
      pane already on Codes it can only produce a zero delta, and the stage47 record has exactly that
      shape - live row {command: "tools.activity-codes", disabled: false}, key recorder
@@ -977,7 +977,7 @@ async function ensureRowSelection(multi = false) {
   let second = null;
   let secondDiag = null;
   if (multi) {
-    /* The gate has two parts (workspace-desktop-shell.ts:762): at least two selected
+    /* The gate has two parts (workspace-desktop-shell.ts:778): at least two selected
        activities AND a relationship among them. A shift-click on an arbitrary neighbour can
        therefore still leave the row greyed for the second reason, which is not the state the
        Help sequence describes. Candidates are tried in grid order until the rail's own copy of
@@ -1079,7 +1079,7 @@ async function dialogRows() {
 
 /**
  * The seven windows the shipped View > Windows flyout always lists
- * (WINDOW_SWITCHER in workspace-desktop-shell.ts:517). They are opened through the
+ * (WINDOW_SWITCHER in workspace-desktop-shell.ts:937-945). They are opened through the
  * flyout's own rows, which is the path a user takes and the path that reaches the
  * shell's canonical onWindowOpen handler.
  */
@@ -1207,7 +1207,7 @@ const CTX_SURFACES = [
    * The first rail button is a navigation command, and navigation commands belong to one
    * family, so every "Move to toolbar" row on it is legitimately disabled and the enabled
    * branch never runs. prefs.user (User Preferences) is registered in layout, administrator
-   * and administration (workspace-toolbar-registry.ts:258), so this surface exercises the
+   * and administration (workspace-toolbar-registry.ts:267), so this surface exercises the
    * move-to-family path Help documents on p.24.
    */
   { id: "toolbar-rail-multi", window: "schedule", selector: '[data-tool-rail-button][data-tool-command-id="prefs.user"]', expected: "button" },
@@ -1252,7 +1252,7 @@ const CTX_SAFE_COMMANDS = new Set([
 /**
  * Toolbar actions that rewrite the whole toolbar model (reset every family, create or
  * delete a custom toolbar). Help documents them, so §1 forbids dropping the row. The
- * toolbar model is a browser preference only (main.ts:3650 "never touch the saved
+ * toolbar model is a browser preference only (main.ts:3658 "never touch the saved
  * Activity Layout or project records"), and restoreToolbarPrefs() puts it back after the
  * row runs, so on a toolbar surface these are executed like any other command; on a
  * surface whose preferences the phase cannot snapshot they stay inventoried-only and are
@@ -1538,7 +1538,7 @@ async function ensureGanttBars() {
     // WBS tree, so there is no activity row left to right-click and no bar in the chart.
     // The tree is reopened through the shell's own View > Expand All row, which dispatches
     // view.expand-all exactly like the toolbar button and the context-menu command do
-    // (main.ts:2857) - no parallel implementation, and it works when the grid is empty.
+    // (main.ts:2865) - no parallel implementation, and it works when the grid is empty.
     steps.push(`expand-all:${await expandWbsTree()}`);
     await sleep(1200);
     bars = await count();
@@ -2103,7 +2103,7 @@ async function runPass() {
 const CHORD_PRECONDITIONS = new Map([
   ["K124", { sequence: "Ctrl+C", note: "copied the selected activity first (CUBI catalogue: clipboard must be non-empty)" }],
   /* Harness fix (CHORD_CLAIMED_NO_COMMAND on K121): CUBI's Ctrl+Z runs edit.undo, which
-     restores the previous *persisted layout revision* (main.ts:3560). Measured on a cold
+     restores the previous *persisted layout revision* (main.ts:3568). Measured on a cold
      project that holds a single revision the command honestly has nothing to restore, so
      the chord was scored inert from an undocumented starting state. The probe now makes
      one real layout change first - Hide Column from the column header's own context menu,

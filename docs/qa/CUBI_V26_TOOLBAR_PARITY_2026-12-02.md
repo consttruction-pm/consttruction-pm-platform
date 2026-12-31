@@ -118,7 +118,7 @@ of a file that has grown since, and whose server-cause half the Dissolve unit de
 **2026-12-22 correction (HS-004).** The tallies above are CB-34's and are kept as what they
 measured. On `c2667181f` the same instrument reports **133 commands in 24 families**, all 133 placed
 in a family. 52 registry lines carry a `disabledReason` - 46 `whenWindow(...)`, 4 `always(...)`, 2
-inline capability predicates - and a 53rd, `display.panels` at `workspace-toolbar-registry.ts:427`,
+inline capability predicates - and a 53rd, `display.panels` at `workspace-toolbar-registry.ts:446`,
 carries only an `active` predicate, which is why the register's ninth column reads `yes` on 53 rows:
 it conflates `disabledReason` with `active`. That conflation is booked here rather than changed
 under CB-34's verdicts. The tool gained the `--check` it had never had, so a reviewer can verify the
@@ -155,7 +155,7 @@ the ledger's own `note` column:
 
 | row | then | now | what moved it |
 | --- | --- | --- | --- |
-| Find Toolbar > Replace | GAP | MATCH | #2351 (`18f32bd14`) shipped the replace surface: `apps/web/src/workspace-replace.ts:279`, menu row `workspace-desktop-shell.ts:1188`, rail row `:1665`, dispatch `main.ts:3043`; `apps/web/e2e/edit-replace-v26.mjs` previews then reverts its own write |
+| Find Toolbar > Replace | GAP | MATCH | #2351 (`18f32bd14`) shipped the replace surface: `apps/web/src/workspace-replace.ts:279`, menu row `workspace-desktop-shell.ts:1240`, rail row `:1665`, dispatch `main.ts:3051`; `apps/web/e2e/edit-replace-v26.mjs` previews then reverts its own write |
 | Print Toolbar > Page Setup | GAP | PARTIAL | CB-29 (#2428), CB-30 (#2434) and CB-31 (#2453): the sheet's three tabs ship and the Options tab was witnessed on the paper it prints (`docs/workspace/evidence/page-setup-v26-2026-12-14-options/summary.md`) |
 | Project Toolbar > Set Default Project | GAP | PARTIAL | CB-33 (#2458): `project.set-default` writes the per-user register, so the row states Help's other two jobs as the residual |
 | Tools Toolbar > Check Schedule | GAP | PARTIAL | CB-14 (#2285) shipped the dialog; CB-33 (#2458) re-read it against Help's 20 items - 17 percentage analyses plus 3 dangling-activity modifiers - of which 6 evaluate (`workspace-schedule-check.ts:53-106`, the other 11 named in a Not-offered fieldset at `:114-117`) |
@@ -280,8 +280,8 @@ tabs), `edit.fill-down` (DIVERGENCE: per-record editing in Activity Details), `p
 `publish.excel` (ENTERPRISE_SCOPE, both on `R.publish`). Three rows this file listed as
 unconditional left that list before this unit and were not re-statused here: `dict.resource-codes`
 and `dict.project-codes` now reach `run("dialog.resource-codes")` and `run("dialog.project-codes")`
-with no disabled reason (`workspace-desktop-shell.ts:3422-3423` maps both), and `publish.web`
-reaches `run("tools.publish.site")` (`main.ts:4603`) likewise. The registry line is what this unit
+with no disabled reason (`workspace-desktop-shell.ts:3486-3487` maps both), and `publish.web`
+reaches `run("tools.publish.site")` (`main.ts:4712`) likewise. The registry line is what this unit
 measured; whether those three surfaces behave as Help describes is their owning rows' claim in
 `toolbar-verdicts.tsv`, not this sentence's.
 

@@ -1289,9 +1289,9 @@ async function main() {
 
     // CB-43 layer 1. Help's Ch.2 Tools toolbar table (engineering-v26 pages.txt:5916-5926, whose page footer sits at
     // :5969 = printed p.77 of 93) lists a Store Period Performance button reading "Opens the Store Period Performance
-    // dialog box." The command, its Alt-T, O chord (pages.txt:2183, bound at workspace-desktop-shell.ts:990) and the
+    // dialog box." The command, its Alt-T, O chord (pages.txt:2183, bound at workspace-desktop-shell.ts:1006) and the
     // Tools menu row (:1702) shipped before this unit; the rail button was the missing half. Clicking it has to run the
-    // dispatch the menu row runs (apps/web/src/main.ts:4101), which activates the Progress window and parks the caret
+    // dispatch the menu row runs (apps/web/src/main.ts:4109), which activates the Progress window and parks the caret
     // in the Stored Period Performance section - the DOCUMENTED DIVERGENCE from Help's dialog box, asserted here as
     // observed behaviour rather than described in a comment.
     await scrollToElement(page, '[data-tool-family="tools"] [data-tool-command-id="tools.period-performance"]');
@@ -1337,7 +1337,7 @@ async function main() {
       return { controls: section.querySelectorAll("select, input, button").length };
     })()`, "the Progress window renders the Stored Period Performance section", 20000);
     assert(periodSection.controls > 0, "the Stored Period Performance section mounted without any control to focus");
-    // focusWhenReady (main.ts:1093) retries every 25ms after the render that consumed the pending selector, so the
+    // focusWhenReady (main.ts:1101) retries every 25ms after the render that consumed the pending selector, so the
     // caret legitimately arrives after the section does. Wait for it, then wait again so a repaint that drops it
     // cannot pass as a park. The focusin/focusout log distinguishes "never reached" from "reached, then lost".
     const focusSample = () => page.evaluate(`(() => {
@@ -1364,7 +1364,7 @@ async function main() {
       await sleep(200);
     }
     const focusLog = await page.evaluate(`window.__cb43FocusLog ?? []`);
-    assert(focusArrived.focusedInside, `the command activated the window but never parked the caret in the period form (main.ts:4108): ${JSON.stringify({ sample: focusArrived, events: focusLog.slice(-12) })}`);
+    assert(focusArrived.focusedInside, `the command activated the window but never parked the caret in the period form (main.ts:4116): ${JSON.stringify({ sample: focusArrived, events: focusLog.slice(-12) })}`);
     await sleep(1500);
     const focusSettled = await focusSample();
     const focusLogSettled = await page.evaluate(`window.__cb43FocusLog ?? []`);

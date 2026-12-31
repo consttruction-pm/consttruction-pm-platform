@@ -631,7 +631,7 @@ test("disabled commands expose a reason and administrator commands respect the r
   // printed p.77 of 93) lists a Store Period Performance button: "Opens the Store Period Performance dialog box. In
   // this dialog box, you can store past period actuals for any open project in defined financial periods." The
   // command, its Alt-T, O chord (pages.txt:2183) and the Tools menu row shipped first, so this asserts the rail button
-  // exists now and runs the very command those two run (main.ts:3951) instead of a second implementation of its own.
+  // exists now and runs the very command those two run (main.ts:3959) instead of a second implementation of its own.
   const periodPerformance = toolbarCommand("tools.period-performance");
   assert.ok(periodPerformance, "the Tools rail has no Store Period Performance command");
   assert.deepEqual(
@@ -1130,7 +1130,7 @@ test("CB-63: the icon menu styles one icon, and Reset restores name, style, grou
     "Reset removed the selected icon's group and left the neighbour's in place");
 
   // Help's default for an icon is the registry's, not a constant `true`. Activity Usage Spreadsheet is the
-  // case where the two differ (workspace-toolbar-registry.ts:438, pages.txt:6045-6048 "No (hidden until
+  // case where the two differ (workspace-toolbar-registry.ts:457, pages.txt:6045-6048 "No (hidden until
   // customized)"), so a resetButton that hardcoded visible: true passes every assertion above and fails here.
   const layoutFamily = (config: ReturnType<typeof defaultToolbarConfig>) => findToolbarFamily(config, "top-layout")!;
   const spread = (config: ReturnType<typeof defaultToolbarConfig>) =>

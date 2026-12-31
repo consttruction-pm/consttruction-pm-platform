@@ -557,7 +557,7 @@ artifact.
   and the pending-patch booking, `docs/qa/tools/v26-help-parity-audit/README.md:208-213` and
   `docs/qa/tools/v26-help-parity-audit/README.md:218-222`, not the reachability paragraph they landed on; and KB-04b's
   row cited lines 469-472 of `tests/test_key_matrix_check.py` for a shallow skip when that leg reads the carry file and
-  never skips, while `tests/test_key_matrix_check.py:508-511` is the check and the skip it describes. Both tables were
+  never skips, while `tests/test_key_matrix_check.py:510-513` is the check and the skip it describes. Both tables were
   then re-emitted on the merged head: 396 cites across 5 ledgers, and the prose table moves only by the five cites this
   note adds - 773 to 778 as 428 full-path, 320 basename-unique, 22 suffix-unique, 8 cell-qualified - with both scopes
   green.
@@ -654,7 +654,7 @@ artifact.
   (`workspace-toolbar-view.ts:426`), so `clickContextCommand` falls back to the focus key when no
   `data-tool-menu-action` matches - but only for an element whose own action attribute, if it has
   one, equals the requested command, so the fallback cannot click the wrong row.
-* Toolbar rows persist a browser preference (`main.ts:3649` → `workspace-toolbar-config.ts:264`), so
+* Toolbar rows persist a browser preference (`main.ts:3657` → `workspace-toolbar-config.ts:264`), so
   the sweep snapshots `localStorage` per surface and restores it after each executed row; without
   that, row N was measured against the model row N-1 left behind.
 * Executing a row can destroy the precondition for the next one on the same surface, so the sweep
@@ -681,7 +681,7 @@ artifact.
   is what moved `ENG-KEY-K018` (Cut) and `ENG-KEY-K031` (Link Activities) from PARTIAL to VERIFIED
   on evidence stage35 had already produced.
 * A command gated on a multi-row selection cannot be probed with one row selected. `edit.unlink` is
-  gated on `caps.hasMultiSelection` (`workspace-desktop-shell.ts:762`), and the grid widens the
+  gated on `caps.hasMultiSelection` (`workspace-desktop-shell.ts:778`), and the grid widens the
   selection only for a Shift click (`workspace-view.ts:1764`, `onActivitySelect(id, { range: true })`)
   - Ctrl/meta clicks are ignored - so `ensureRowSelection(true)` shift-clicks a second visible row
   and re-establishes the range if the reset between probes dropped it. `MULTI_COMMANDS` names the

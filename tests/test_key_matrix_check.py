@@ -1507,7 +1507,7 @@ def _md_claims() -> list[list[str]]:
 def test_the_path_claims_table_matches_the_committed_register() -> None:
     """COV-04: every file a ledger names is one a reader can open, and the table says how it was settled.
 
-    ``--check`` re-scans the five source ledgers cell by cell, resolves each of the 396 cites the published registers
+    ``--check`` re-scans the five source ledgers cell by cell, resolves each of the 399 cites the published registers
     print against ``git ls-files``, and refuses two things at once: a table that has drifted from that derivation, and
     any cite in a state outside full-path / suffix-unique / basename-unique / cell-qualified. Before this unit the
     measurement was 22 refuses - 18 bare ``pages.txt`` cites in cells that name none of the six corpora that file is
@@ -1632,8 +1632,8 @@ def test_the_markdown_path_claims_table_matches_the_committed_prose() -> None:
     One of those pins found a defect the guard itself cannot see. ``workspace-view.ts:5448`` was published in the
     toolbar parity note as "the measured context sentence" CB-32 substituted for ``edit.dissolve``'s unconditional
     disabled reason; the cite resolves to a non-blank line today, so ``--check`` accepts it, but 5448 is now the
-    calendar-register table and the dissolve sentence sits at 7207. Rewritten to name both, the drifted number kept as
-    history rather than as a coordinate. That class - openable and still aiming elsewhere - is what COV-06 is for.
+    calendar-register table (5460 on this head) and the sentence it named sat at 7207 until this branch deleted it
+    as untrue, leaving :7224-7225. The drifted number stays recorded as history, not as a coordinate. COV-06 is for it.
     """
 
     _require_node()

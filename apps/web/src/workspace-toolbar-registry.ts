@@ -103,7 +103,7 @@ export type ToolbarCapabilities = {
   groupByWbs: boolean;
   canAdminister: boolean;
   canOpenFieldChooser: boolean;
-  /** Stored assignment periods, the same fact the View menu's Show-on-Top rows read (main.ts:5855). */
+  /** Stored assignment periods, the same fact the View menu's Show-on-Top rows read (main.ts:5964). */
   hasAssignmentPeriods?: boolean;
 };
 
@@ -125,7 +125,7 @@ export type ToolbarContext = {
   /**
    * CB-69: Help Ch.2's Tools toolbar row (:3155-3162, printed p.32 of 93) is a toggle, so the rail's
    * checked state is the same `progressSpotlight` field the View menu row reads
-   * (workspace-desktop-shell.ts:1650-1662). Undefined outside a state that can spotlight.
+   * (workspace-desktop-shell.ts:1751 reads it, :653 declares it). Undefined outside a state that can spotlight.
    */
   progressSpotlight?: boolean;
   /**
@@ -224,10 +224,10 @@ const R = {
   wbsGroup: reason("Group the activity table by WBS to use hierarchy commands", "برای فرمان‌های سلسله‌مراتب، جدول فعالیت را بر اساس WBS گروه‌بندی کنید"),
   multi: reason("Select at least two activities to unlink", "برای قطع پیوند، دست‌کم دو فعالیت را انتخاب کنید"),
   relationships: reason("This project has no persisted relationships", "این پروژه رابطهٔ ذخیره‌شده‌ای ندارد"),
-  // Same wording the View menu row ships (workspace-desktop-shell.ts:863), so the rail and the menu
+  // Same wording the View menu row ships (workspace-desktop-shell.ts:879), so the rail and the menu
   // cannot describe the missing data differently.
   assignmentPeriods: reason("This project stores no assignment periods to show", "این پروژه دورهٔ تخصیصی برای نمایش ذخیره نکرده است"),
-  // CB-69: these two sentences are the View menu row's own (workspace-desktop-shell.ts:928-929), kept
+  // CB-69: these two sentences are the View menu row's own (workspace-desktop-shell.ts:944-945), kept
   // word-for-word here so the rail and the menu cannot describe the missing data differently.
   spotlightNoGantt: reason("Progress Spotlight highlights rows in the Gantt Chart; show the Gantt pane first", "نورافکن پیشرفت ردیف‌ها را در نمودار گانت پررنگ می‌کند؛ ابتدا پنل گانت را نمایش دهید"),
   spotlightNoDataDate: reason("Progress Spotlight measures from the project's Data Date; this project exposes none yet", "نورافکن پیشرفت را از تاریخ دادهٔ پروژه می‌سنجد؛ این پروژه هنوز تاریخ داده‌ای ندارد"),
@@ -592,7 +592,7 @@ export const TOOLBAR_COMMANDS: readonly ToolbarCommandDefinition[] = [
   // at :5969 = printed p.77 of 93) documents a button that "Opens the Store Period Performance dialog box". The
   // command, the Alt-T, O chord (pages.txt:2183) and the Tools menu row already shipped; only the toolbar button was
   // missing, so the Help row had no registry entry to point at. It runs the same command the menu row runs
-  // (apps/web/src/main.ts:3951), and it carries no `windows` restriction because that command activates a window
+  // (apps/web/src/main.ts:3959), and it carries no `windows` restriction because that command activates a window
   // rather than acting on the one in view — the same shape as tools.monitor-thresholds at :468.
   cmd("tools.period-performance", { en: "Store Period Performance", fa: "ذخیرهٔ عملکرد دوره" }, "progress", ["tools", "schedule"], run("tools.period-performance"), { tooltip: { en: "Store period performance for the open project's stored periods (Alt-T, O)", fa: "ذخیرهٔ عملکرد دوره برای دوره‌های ذخیره‌شدهٔ پروژهٔ باز (Alt-T, O)" } }),
 
@@ -613,7 +613,7 @@ export const TOOLBAR_COMMANDS: readonly ToolbarCommandDefinition[] = [
   // Chart." The row's window column is Activities and Ch.6's procedure names this same icon
   // (:15102-15104, "choose View, Progress Spotlight, or click [icon] on the Tools toolbar"), so the button
   // belongs on the schedule window and flips the very field the View menu row flips
-  // (workspace-desktop-shell.ts:1650-1662) - one state, two surfaces, as Help describes them.
+  // (workspace-desktop-shell.ts:1751 reads it, :653 declares it) - one state, two surfaces, as Help describes them.
   // It greys out only where the curtain cannot exist: outside the Activities window (whenWindow), with the
   // Gantt pane hidden, or with no data date to measure the band from. Help's other sentence - spotlighting
   // "turns off automatic scheduling" (:15056-15059) - is stated inside the window rather than here,

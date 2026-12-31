@@ -111,7 +111,7 @@ const SYNTHESIZED = [
     label: "Resources by Role",
     help: "Ch.2 p.29 (Resources by Role) / Ch.5 p.29 (Role column)",
     disposition: "DOCUMENTED DIVERGENCE",
-    note: "Help's Assign family names a Resources-by-Role editor. CUBI has no twin window, and the shell comment at apps/web/src/workspace-desktop-shell.ts:694 keeps the row out of the menu rather than pointing it at an unrelated surface; the Roles window reached by Edit > Assign > Roles is the documented-closest capability.",
+    note: "Help's Assign family names a Resources-by-Role editor. CUBI has no twin window, and the shell comment at apps/web/src/workspace-desktop-shell.ts:710 keeps the row out of the menu rather than pointing it at an unrelated surface; the Roles window reached by Edit > Assign > Roles is the documented-closest capability.",
   },
 ];
 
