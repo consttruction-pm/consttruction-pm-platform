@@ -223,19 +223,24 @@ Invariants, each with a repo test in `tests/test_ai_providers_*.py`:
   field name, thinking config, auth style, tool_choice, stream usage options) are
   adapter-pinned.
 
-## Usage accounting, pricing and the AI-spending gate (missions 83419 WP-A/WP-B, 84721 G6)
+## Usage accounting, pricing, settlement and the AI-spending gate (missions 83419 WP-A/WP-B, 84721 G6/G2)
 
-Three seams sit underneath this channel, documented in
+Four seams sit underneath this channel, documented in
 [AI_USAGE_ACCOUNTING_AND_ENTITLEMENTS.md](AI_USAGE_ACCOUNTING_AND_ENTITLEMENTS.md):
 `ai_usage_ledger.py` records one append-only row per provider turn (ids, routing
 provenance, raw token counts — never prompt text, and `internal_credit_units` is
 CHECK-locked to NULL until the owner lifts it), `ai_entitlements.py` puts
 a fail-closed spending gate on `/ai/provider/chat` *after* the project license
-and *before* any provider call, and `ai_credit_pricing.py` is the versioned
+and *before* any provider call, `ai_credit_pricing.py` is the versioned
 catalog that turns those recorded counts into a provider cost and a customer
-price — it ships empty and the Rial worth of a CUBI Credit is still the owner's
-open decision, so it holds no price either. All three are offline-verified only,
-and none of them advances any rung below.
+price, and `ai_credit_settlement.py` is the hold-then-settle lifecycle over a
+wallet — `reserve()` before the provider call, `settle()` on the reported usage
+with the surplus returned, `release()` only for a definite pre-consumption
+failure, and `reconciling` whenever the cost is unclear, with the money still
+held. The catalog ships empty and the Rial worth of a CUBI Credit is still the
+owner's open decision, so nothing holds a price and no wallet exists until an
+operator funds one. All four are offline-verified only, none is called from a
+request path yet, and none of them advances any rung below.
 
 ## Status ladder — formal record (mission 63842 §11)
 

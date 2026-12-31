@@ -1,14 +1,15 @@
 # AI Usage Accounting and the AI-Spending Gate
 
-**Status:** Three seams. WP-A and WP-B landed under owner mission 83419 (WP-A
-closes 63844 gap G1, WP-B closes gap G3); the pricing catalog, G6, landed under
-owner mission 84721. All three are **offline-verified only** — every witness in
-this document was produced against in-memory stores and connection wrappers. No
-provider turn has ever been recorded here against a live provider, and no
-`ai_usage_ledger` or `ai_credit_*` table has been read back from a real Postgres
-DSN. The catalog contains the *machinery* of a price list and no price: it ships
-empty, and the Rial value of one CUBI Credit remains the owner's undecided
-question (84721 §2).
+**Status:** Four seams. WP-A and WP-B landed under owner mission 83419 (WP-A
+closes 63844 gap G1, WP-B closes gap G3); the pricing catalog, G6, and the
+reserve/settle lifecycle, G2, landed under owner mission 84721. All four are
+**offline-verified only** — every witness in this document was produced against
+in-memory stores and connection wrappers. No provider turn has ever been recorded
+here against a live provider, and no `ai_usage_ledger` or `ai_credit_*` table has
+been read back from a real Postgres DSN. The catalog contains the *machinery* of a
+price list and no price: it ships empty, no wallet exists until an operator funds
+one, and the Rial value of one CUBI Credit remains the owner's undecided question
+(84721 §2).
 
 ## Why these exist
 
@@ -48,9 +49,10 @@ cannot accidentally grow one (`test_row_projection_carries_only_facts_and_locks_
 projection and in the DDL as `NUMERIC(18,6) CHECK (internal_credit_units IS
 NULL)`, and `as_dict()` always emits `None`. A tariff therefore cannot be
 smuggled in by an application-layer change: writing a value requires the owner
-decision (63844 G6) *and* a new migration that drops the CHECK. Reserve /
-settle / refund lifecycles (63844 G2) deliberately do not live here either —
-they will live in their own table keyed by this ledger's `turn_id`.
+decision (63844 G6) *and* a new migration that drops the CHECK. The reserve /
+settle / refund lifecycle (63844 G2, 84721 G2) does not live here either — it
+lives in `ai_credit_reservation`, keyed by this ledger's `turn_id`; see the G2
+section.
 
 Two stores implement one `UsageLedger` protocol (`record`, `rows_for`,
 `totals`):
@@ -209,11 +211,74 @@ policies or valuations raise `AI_PRICING_POLICY_AMBIGUOUS` /
 raises `AI_PRICING_TARIFF_TOGGLE_UNVERIFIED`. That is what makes "a new rate must
 never reprice past transactions" a schema fact instead of a convention.
 
-**What this layer is not yet attached to.** Nothing calls `price_usage()` from a
-request path yet, `ai_usage_ledger.internal_credit_units` is still CHECK-forced
-NULL, and there is no reserve/settle table: pricing exists, charging does not.
-Adding step 76 moved six migration-count or tail assertions across the registry
-tests and the ledger's "is the tail" claim; all of them now pin their own slot
+## G2 — the settlement lifecycle (`construction_pm/ai_credit_settlement.py`)
+
+Contract version `ai-credit-settlement.v1`, added by owner mission 84721. Three
+relations, created by migration step **#77 "ai-credit-settlement"** with the same
+Revoke + restrictive-RLS hardening as steps 75 and 76 and never DDL'd at boot:
+`ai_credit_wallet` (credits owned plus credits currently held), `ai_credit_reservation`
+(one row per turn, primary key `(tenant_id, turn_id)` — the same anchor the usage
+ledger writes, with a unique index on `(tenant_id, idempotency_key)`), and
+`ai_credit_transaction`, the journal of every movement.
+
+**A hold is not a charge.** `reserve()` runs *before* the provider call. It prices
+the estimate through `price_usage()`, raises `held_credits` with a single
+conditional `UPDATE … WHERE balance_credits - held_credits >= %s`, and records the
+tariff, policy and valuation versions that produced the number. Owned balance is
+untouched: an estimate limits what may be committed next, it does not take money
+away. `spendable` is never stored — it is `balance_credits - held_credits` — so
+there is no second balance a customer has to reconcile (84721 §1).
+
+**The states.** `reserved → settled | released | reconciling`, the last two of
+`settled`/`released` terminal. `settle()` re-prices the *reported* usage at the
+catalog's current version, charges that, returns the surplus to spendable, and
+records an over-run when the real cost exceeded the estimate; a repeated call
+replays — no re-pricing, no second charge row. `release()` is the definite-failure
+path and refuses to run without a reason (84721 §4: a pre-consumption failure
+releases the hold *with a real transaction state*).
+
+**Uncertainty preserves money.** An empty usage report, a tariff that vanished
+mid-turn, a cost the wallet can no longer pay, or a wallet that disappeared moves
+the turn to `reconciling` with the reason stored, keeps the hold, charges nothing
+and releases nothing. A reconciling turn can still be settled — the cost report
+arrived late — or released by an explicit operator act with a reason. Neither
+outcome is ever inferred, which is exactly §4's "never wrongly released or
+double-charged".
+
+**Every movement is provable.** Each state change writes one journal row —
+`reserve`, `charge`, `release`, `reconcile`, `top_up` — carrying the deltas, the
+post-state, the pricing versions and the reason, and `reconcile_wallet()`
+re-derives the balance from the journal sum and the open holds, then reports
+whether the wallet row still matches. The journal gets a `BEFORE UPDATE OR DELETE`
+trigger raising `AI_CREDIT_JOURNAL_APPEND_ONLY`; the wallet and the reservation are
+ordinary rows because a hold genuinely must change state. Every write is read back:
+a vanished insert raises `…_INSTALL_READBACK_FAILED`, a balance movement the
+journal cannot prove raises `AI_CREDIT_SETTLE_JOURNAL_WRITE_UNVERIFIED`, and each
+reservation flip is a guarded `UPDATE … WHERE … AND state IN ('reserved',
+'reconciling') RETURNING turn_id`, so a caller that bypassed `SELECT … FOR UPDATE`
+fails loudly instead of double-charging.
+
+**Payer and consumer are separate columns.** `payer_subject_id` owns the wallet and
+pays; `consumer_subject_id` is who actually consumed. §6's shared wallet adds
+allocations, ceilings and revocation over the same two columns — the accounting
+shape already distinguishes "whose credit" from "who asked", and the owner's
+balance is what moves.
+
+**What this layer still refuses.** `top_up()` takes its amount from outside the
+layer, so nothing here picks the value of a credit or a package size; an unvalued
+quote cannot reserve at all (`AI_CREDIT_SETTLE_VALUATION_NOT_CONFIGURED`); the
+tables ship with no wallet and no reservation; and `customer_view()` physically
+omits `provider_cost_usd` from reservations *and* journal entries while `as_dict()`
+keeps it for audit.
+
+**What none of these layers is attached to yet.** No request path calls
+`price_usage()`, `reserve()` or `settle()`. `turn_id` is still minted deep inside
+`ai_providers/turn.py::_run_loop`, after routing may already have refused a turn
+with an empty `turn_id`, so a hold cannot yet precede the provider call — that
+restructuring plus the composition wiring is the gateway task, not a schema gap.
+`ai_usage_ledger.internal_credit_units` remains CHECK-forced NULL, and no customer
+balance moves anywhere. Adding steps #76 and #77 moved six migration-count or
+tail assertions across the registry tests; all of them now pin their own slot
 rather than the tail.
 
 ## Evidence
@@ -225,14 +290,18 @@ All LOCAL / offline, measured on this worktree. No live provider, no live DSN.
 | `tests/test_ai_usage_ledger.py` | 24 | row contract + validation + privacy census + credit seam; both stores (durable DDL text, replay guard, append-only trigger, aware-timestamp rule, scoped parameterized reads); turn-service integration (one row per turn, multi-step loop once, distinct ids, failure/cancellation still recorded, refusal records nothing, dead sink never breaks the turn, `turn_id` absent from the wire envelope, step body creates/locks and never commits) |
 | `tests/test_ai_entitlements.py` | 12 | named default-allow; operator hold with a bounded reason; fail-closed on every misbehaviour; mapping decisions honoured both ways; no-policy chat identical to before; hold blocks spend *before* anything is asked; scope is the acting identity not the prompt; denial per-identity both directions; engineering license first; status route free under a hold; stale revision holds behind the gate; composition forwards the seam |
 | `tests/architecture/test_production_runtime_usage_ledger_wiring.py` | 3 | AST pins: composition accepts `ai_usage_ledger`, the gateway gets the caller's ledger or an honest `InMemoryUsageLedger()` fallback at exactly one site, the runtime binds `PostgresUsageLedger(connection)` and never DDLs the table at boot |
-
 | `tests/test_ai_credit_pricing.py` | 37 | refusal-to-estimate (missing/inactive/expired tariff, unpriced unit, zero-as-fact); the maths (unit sizes, margin divisor, FX, six-decimal survival, provider/model independence); the unset-valuation seam in both directions; version provenance and forward-only repricing; the customer projection physically omitting provider cost; validation of every rate object; a non-AI service through the same engine; and the Postgres twin — empty catalog prices nothing, both stores produce byte-identical quotes for the same content, newest applicable version wins, deactivation is reversible, a reprice-installed-as-reinstall and a lost write are refused as two *different* errors, an ambiguous active policy is rejected, and step 76 creates + hardens its three tables without touching the ledger |
+| `tests/test_ai_credit_settlement.py` | 75 | every case runs against both stores. The hold: reduces spendable and not owned balance, cites the estimate's versions without claiming a final price, separates payer from consumer, replays on a repeated `turn_id`, conflicts on a reused idempotency key, refuses a keyless request, distinguishes an empty wallet from an absent one, moves nothing when the next hold does not fit, and cannot be overspent by eight simultaneous requests against a wallet that fits four. Settlement: re-prices reported usage, returns the surplus, records an over-run, settles zero usage at zero, never re-prices or re-charges a repeat, settles after reconciliation, cites the versions that *settled* rather than only those that estimated, and refuses an unknown outcome before anything moves. Uncertainty: empty usage, a vanished tariff, an unaffordable cost and a missing wallet each park the turn with the hold intact and one reconcile row. Refund: release needs a reason, replays, cannot undo a settled turn, and a settled turn cannot settle a released one. Reads: journal ordered per turn, reservations filtered by payer/consumer/state, `summary()` totals without double-counting, `reconcile_wallet()` matching until a permitted drift is injected. Durable promises: a lost reservation insert, a balance movement the journal cannot prove, `FOR UPDATE` plus conditional-UPDATE guards on every flip, and step 77 creating + hardening its three tables while touching no sibling relation. |
 
-Together: 76 tests, plus the 11 of `tests/test_ai_providers_status_ladder.py`
-that keep the provider ladder honest in the companion document. The 37 pricing
-tests exercise the Postgres store through a row-set emulator that applies the
-store's own predicates and ordering: they prove the selection and refusal logic,
-not that the DDL parses on a real server.
+Together: 151 tests, plus the 11 of `tests/test_ai_providers_status_ladder.py`
+that keep the provider ladder honest in the companion document. The 37 pricing and
+75 settlement tests drive the Postgres stores through a row-set emulator that
+applies the store's own predicates, its conditional UPDATEs and the CHECK
+constraints of the tables being created: they prove the selection, refusal and
+money-movement logic, not that the DDL parses on a real server, and the emulator
+models no transaction rollback and no blocking row lock — the concurrency races are
+therefore pinned on the in-memory store (whose lock is real) and as SQL-shape
+assertions for the durable one.
 
 ## Deliberately absent
 
@@ -243,25 +312,30 @@ Recording is not billing. What is *not* here, with its real blocker:
   repository, and the Rial worth of one CUBI Credit plus the sales package sizes
   are explicitly not to be guessed — until they are installed, consumption can be
   priced but no purchase can run.
-- **A caller that charges.** `price_usage()` has no production call site. The
-  gateway does not reserve before a provider call and the route does not settle
-  after one, so no customer balance moves anywhere (84721 G2, then the gateway
-  wiring).
-- **Reserve / settle / refund (63844 G2, 84721 G2).** Needs its own table keyed by
-  `turn_id`; a hold-then-settle lifecycle cannot be inferred from an append-only
-  ledger, and the ledger's `internal_credit_units` column is not that table.
-- **Shared wallet, caps and revocation (84721 §6).** Consumer-versus-payer
-  accounting, per-member and daily/weekly/monthly ceilings, and revocation are
-  unbuilt; today the ledger records who acted, not whose balance paid.
+- **A caller that charges.** `price_usage()`, `reserve()` and `settle()` have no
+  production call site. The gateway does not reserve before a provider call and the
+  route does not settle after one, so no customer balance moves anywhere. The
+  blocker is structural, not absent machinery: `turn_id` must be minted before the
+  provider call is attempted — including on the refusal paths that today return an
+  empty one — and the composition must hand the request's store to the turn service
+  and refuse billable work when only an in-memory store exists (84721 §9, last
+  paragraph).
+- **Shared wallet, caps and revocation (84721 §6).** Every reservation already
+  records `payer_subject_id` and `consumer_subject_id`, and the wallet is owned by
+  one subject, but allocations to members, per-person and daily/weekly/monthly
+  ceilings, service-type restriction, revocation and the change history are unbuilt.
 - **Cross-tenant operator reporting / export.** No route reads `totals()` for an
-  admin surface yet, and no route reads the catalog either.
+  admin surface yet, and no route reads the catalog, the wallet or the reservation
+  history either.
 - **A policy implementation.** The entitlement seam ships with default-allow;
   installing a real `AIUsageEntitlements` is an owner/commerce decision, and until
   then the deployment's behaviour is unchanged — but *named*.
-- **Durable verification.** `PostgresUsageLedger` and `PostgresPricingCatalog` have
-  been exercised against connection wrappers, not a live DSN. Migration steps #75
-  and #76 applying cleanly on Preview/Production, the append-only trigger rejecting
-  an `UPDATE`, and the tariff CHECK rejecting a negative price all remain open.
+- **Durable verification.** `PostgresUsageLedger`, `PostgresPricingCatalog` and
+  `PostgresCreditSettlement` have been exercised against connection wrappers and a
+  row-set emulator, not a live DSN. Migration steps #75, #76 and #77 applying
+  cleanly on Preview/Production, the append-only triggers rejecting an `UPDATE`,
+  the wallet CHECK rejecting `held_credits > balance_credits`, and `SELECT … FOR
+  UPDATE` actually serialising two settles all remain open.
 
 ## Advancing the ladder, honestly
 
@@ -272,5 +346,7 @@ stays at `NOT_CONFIGURED` for every model until real evidence tokens exist, usag
 rows only become meaningful once a provider is actually configured, and a pricing
 catalog with no installed tariff prices nothing. The correct next owner actions
 are, in order: decide the credit value and install tariffs (G6 content, now
-mechanically possible), build the reserve/settle lifecycle and attach it to the
-gateway (G2), then verify steps #75 and #76 and a recorded row on a real DSN.
+mechanically possible and still deliberately unguessed), attach the existing
+reserve/settle lifecycle to the gateway so a hold really precedes the provider call
+(G2 wiring), build the shared wallet's allocations and ceilings on top of it (§6),
+then verify steps #75–#77 and a recorded, settled turn on a real DSN.

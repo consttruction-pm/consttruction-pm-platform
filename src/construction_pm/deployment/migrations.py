@@ -830,6 +830,27 @@ def _initialize_ai_credit_pricing(connection: Any) -> None:
     )
 
 
+def _initialize_ai_credit_settlement(connection: Any) -> None:
+    """Create the reserve/settle/release/reconcile lifecycle (mission 84721, G2).
+
+    Wallet, reservation and journal — all keyed by the ``turn_id`` step 75's ledger
+    already mints. The tables ship with no wallet and no reservation: nothing here
+    creates a balance, because 84721 §2 leaves the value of a CUBI Credit and the
+    sales packages undecided. The journal gets the append-only trigger (evidence is
+    never edited) while the wallet and the reservation move by design, which is the
+    point of a hold-then-settle lifecycle. The store must not commit here: the
+    migration runner owns the transaction, and a request path that reserves has to
+    keep its own transaction open or the hold is not a serialisation point.
+    """
+    from ..ai_credit_settlement import PostgresCreditSettlement
+
+    PostgresCreditSettlement(connection).initialize()
+    _harden_tables(
+        connection,
+        ("ai_credit_wallet", "ai_credit_reservation", "ai_credit_transaction"),
+    )
+
+
 def _initialize_activity_operations(connection: Any) -> None:
     """Create the Cut/Copy/Paste/Delete idempotency journal and audit log.
 
@@ -2462,6 +2483,12 @@ PRODUCTION_STEPS: tuple[MigrationStep, ...] = (
         "ai-credit-pricing",
         1,
         _initialize_ai_credit_pricing,
+    ),
+    MigrationStep(
+        77,
+        "ai-credit-settlement",
+        1,
+        _initialize_ai_credit_settlement,
     ),
 )
 
