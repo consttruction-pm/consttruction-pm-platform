@@ -6,7 +6,7 @@ keyboard	ENG-KEY-K004	5	13	pages.txt:33748-33753	cell-qualified	docs/reference/h
 keyboard	ENG-KEY-K005	6	13	pages.txt:2044	cell-qualified	docs/reference/help/engineering-v26/pages.txt	help	6	Alt-F, S                                                       Print Setup
 keyboard	ENG-KEY-K005	6	13	pages.txt:2766-2770	cell-qualified	docs/reference/help/engineering-v26/pages.txt	help	6	Print Setup                          Opens the Print Setup           All        
 keyboard	ENG-KEY-K005	6	13	workspace-desktop-shell.ts:1392-1400	basename-unique	apps/web/src/workspace-desktop-shell.ts	web	1	// Edit commands need a server-issued write role first, then a row to act on.
-keyboard	ENG-KEY-K005	6	13	workspace-dialogs.ts:4086	basename-unique	apps/web/src/workspace-dialogs.ts	web	1	*   currently selected portfolio" (:37571-37573). The host passes the portfolio-
+keyboard	ENG-KEY-K005	6	13	workspace-dialogs.ts:4086	basename-unique	apps/web/src/workspace-dialogs.ts	web	1	);
 keyboard	ENG-KEY-K005	6	13	workspace-toolbar-registry.ts:407-409	basename-unique	apps/web/src/workspace-toolbar-registry.ts	web	1	// runs the same command the Admin menu row uses instead of claiming no surface.
 keyboard	ENG-KEY-K013	14	13	pages.txt:2062	cell-qualified	docs/reference/help/engineering-v26/pages.txt	help	6	Alt-F, L                                               Select Project Portfolio
 keyboard	ENG-KEY-K013	14	13	pages.txt:35522	cell-qualified	docs/reference/help/engineering-v26/pages.txt	help	6	Select a Portfolio dialog box
@@ -20,7 +20,7 @@ keyboard	ENG-KEY-K023	24	13	apps/web/src/workspace-view.ts:5448	full-path	apps/w
 keyboard	ENG-KEY-K023	24	13	dissolve_routes.py:35-38	basename-unique	src/construction_pm/http/dissolve_routes.py	server	1	def owns(self, path: str) -> bool:
 keyboard	ENG-KEY-K023	24	13	pages.txt:11328-11331	cell-qualified	docs/reference/help/engineering-v26/pages.txt	help	6	By default, any lag applied to relationships with the dissolved activity is remo
 keyboard	ENG-KEY-K023	24	13	pages.txt:2077	cell-qualified	docs/reference/help/engineering-v26/pages.txt	help	6	Alt-E, O                                               Dissolve
-keyboard	ENG-KEY-K023	24	13	src/construction_pm/http/production_composition.py:1263	full-path	src/construction_pm/http/production_composition.py	server	1	system administrator" (Ch.11 lines 23560-23562) -- and it puts the run under a s
+keyboard	ENG-KEY-K023	24	13	src/construction_pm/http/production_composition.py:1263	full-path	src/construction_pm/http/production_composition.py	server	1	requires the appropriate level of security. If a job does not run as scheduled, 
 keyboard	ENG-KEY-K023	24	13	src/construction_pm/http/wsgi.py:163-171	full-path	src/construction_pm/http/wsgi.py	server	1	method, path, cookies=cookie_values, body=body, headers=request_headers
 keyboard	ENG-KEY-K037	38	13	apps/web/e2e/edit-replace-v26.mjs:459-601	full-path	apps/web/e2e/edit-replace-v26.mjs	web	1	await scenario("01", "Edit > Replace reaches the menu and the Find toolbar", asy
 keyboard	ENG-KEY-K037	38	13	apps/web/src/global-change-api.ts:598	full-path	apps/web/src/global-change-api.ts	web	1	});
@@ -177,7 +177,7 @@ keyboard	ENG-KEY-K084	85	6	apps/web/src/workspace-desktop-shell.ts:2030	full-pat
 keyboard	ENG-KEY-K084	85	12	apps/web/src/workspace-desktop-shell.ts:2030	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
 keyboard	ENG-KEY-K084	85	13	apps/web/src/workspace-desktop-shell.ts:2030	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
 keyboard	ENG-KEY-K084	85	13	docs/workspace/architecture/p6-to-cubi-mapping-matrix.md:14	full-path	docs/workspace/architecture/p6-to-cubi-mapping-matrix.md	doc	1	| Enterprise | Organization | Enterprise dictionaries and structure |
-keyboard	ENG-KEY-K104	105	13	apps/web/src/workspace-dialogs.ts:2544	full-path	apps/web/src/workspace-dialogs.ts	web	1	${state?.error ? `<p class="cp-dialog-error" data-report-wizard-error>${esc(stat
+keyboard	ENG-KEY-K104	105	13	apps/web/src/workspace-dialogs.ts:2544	full-path	apps/web/src/workspace-dialogs.ts	web	1	)}
 keyboard	ENG-KEY-K104	105	13	apps/web/src/workspace-toolbar-registry.ts:270-271	full-path	apps/web/src/workspace-toolbar-registry.ts	web	1	cmd("nav.wbs", { en: "WBS", fa: "ساختار شکست" }, "wbs", ["navigation"], win("wbs
 keyboard	ENG-KEY-K104	105	13	pages.txt:22790-22803	cell-qualified	docs/reference/help/engineering-v26/pages.txt	help	6	Publishing activity and tracking layouts
 keyboard	ENG-KEY-K104	105	13	pages.txt:22913-22919	cell-qualified	docs/reference/help/engineering-v26/pages.txt	help	6	Publish Activity layouts
@@ -222,17 +222,17 @@ keyboard	ENG-KEY-K136	137	13	apps/web/src/workspace-desktop-shell.test.ts:1959-1
 keyboard	ENG-KEY-K136	137	13	apps/web/src/workspace-desktop-shell.ts:2256-2263	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	// obeys the Admin Preferences pair ADM-004b wired (Help ch.12 printed p.8 of
 keyboard	ENG-KEY-K136	137	6	apps/web/src/workspace-desktop-shell.ts:2646	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "shortcut.online-help", label: { en: "Online Help", fa: "راهنمای آنلاین" }
 register	admin-privilege-v26	139	10	administration_api.py:96	basename-unique	src/construction_pm/administration_api.py	server	1	DICTIONARY_WRITE_PRIVILEGE = "global.add_edit_delete_categories"
-register	admin-privilege-v26	139	10	main.ts:1218	basename-unique	apps/web/src/main.ts	web	1	scope: layout.scope === "user" ? "user" : "project",
-register	admin-privilege-v26	139	10	main.ts:3084	basename-unique	apps/web/src/main.ts	web	1	// reflection. Otherwise, the system responds by displaying the Copy Baselines d
-register	admin-privilege-v26	139	10	main.ts:8224	basename-unique	apps/web/src/main.ts	web	1	groupBy: state.activityGroupBy,
+register	admin-privilege-v26	139	10	main.ts:1218	basename-unique	apps/web/src/main.ts	web	1	writeLayoutSelection(store, context.tenant_id, context.project_id, {
+register	admin-privilege-v26	139	10	main.ts:3084	basename-unique	apps/web/src/main.ts	web	1	// "If the project does not contain any baselines, the system responds by creati
+register	admin-privilege-v26	139	10	main.ts:8224	basename-unique	apps/web/src/main.ts	web	1	layoutPreviewScope = null;
 register	admin-privilege-v26	139	10	src/construction_pm/preview/server.py:547-598	full-path	src/construction_pm/preview/server.py	server	1	def _login(
 register	admin-privilege-v26	139	10	workspace-activity-details.ts:984	basename-unique	apps/web/src/workspace-activity-details.ts	web	1	if (!known) return code;
 register	admin-privilege-v26	139	10	workspace-administration.ts:3615	basename-unique	apps/web/src/workspace-administration.ts	web	1	effective: stringList(value.effective_privileges),
 register	admin-privilege-v26	139	10	workspace-administration.ts:747	basename-unique	apps/web/src/workspace-administration.ts	web	1	canAdmin: boolean;
 register	admin-privilege-v26	139	10	workspace-desktop-shell.ts:1478-1482	basename-unique	apps/web/src/workspace-desktop-shell.ts	web	1	{
 register	administration-v26	26	10	apps/web/e2e/administration-v26.mjs:348-349	full-path	apps/web/e2e/administration-v26.mjs	web	1	await page.setInput('[data-admin-preferences-form] input[name="admin-unit"]', va
-register	administration-v26	26	9	apps/web/src/main.ts:8399-8433	full-path	apps/web/src/main.ts	web	1	initialTab: pendingAdminTab ?? undefined,
-register	administration-v26	26	9	apps/web/src/main.ts:916-943	full-path	apps/web/src/main.ts	web	1	let pendingDesktopAction: (() => void) | null = null;
+register	administration-v26	26	9	apps/web/src/main.ts:8399-8433	full-path	apps/web/src/main.ts	web	1	}
+register	administration-v26	26	9	apps/web/src/main.ts:916-943	full-path	apps/web/src/main.ts	web	1	let pendingDesktopFocusSelector: string | null = null;
 register	administration-v26	26	9	apps/web/src/workspace-administration.ts:5122-5153	full-path	apps/web/src/workspace-administration.ts	web	1	async function reloadAll(): Promise<void> {
 register	administration-v26	26	9	apps/web/src/workspace-administration.ts:7501-7503	full-path	apps/web/src/workspace-administration.ts	web	1	if (state.status === "loading") {
 register	administration-v26	26	9	authorization.py:34-35	cell-qualified	src/construction_pm/application/authorization.py	server	2	PROJECT_MEMBERS_MANAGE = "project.members.manage"
@@ -258,8 +258,8 @@ register	monitor-thresholds-v26	56	9	threshold_application.py:230	basename-uniqu
 register	monitor-thresholds-v26	56	10	threshold_application.py:246-247	basename-unique	src/construction_pm/threshold_application.py	server	1	if threshold.status != "active":
 register	monitor-thresholds-v26	56	10	workspace-monitor-thresholds.ts:126	basename-unique	apps/web/src/workspace-monitor-thresholds.ts	web	1	* set entirely and counts them in `refusedInactive` - DOCUMENTED DIVERGENCE from
 register	progress-history-v26	57	10	apps/web/e2e/progress-history-v26.mjs:359	full-path	apps/web/e2e/progress-history-v26.mjs	web	1	assert(selected.historyText.includes("No progress updates are recorded"), "empty
-toolbar	Action Toolbar	11	5	apps/web/src/main.ts:3326	full-path	apps/web/src/main.ts	web	1	const found = parts
-toolbar	Action Toolbar	3	5	apps/web/src/main.ts:3352	full-path	apps/web/src/main.ts	web	1	aiTransport,
+toolbar	Action Toolbar	11	5	apps/web/src/main.ts:3326	full-path	apps/web/src/main.ts	web	1	] as const;
+toolbar	Action Toolbar	3	5	apps/web/src/main.ts:3352	full-path	apps/web/src/main.ts	web	1	appShell,
 toolbar	Action Toolbar	6	5	apps/web/src/workspace-desktop-shell.ts:1164	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	"project.settings": "j", // CUBI: Help's P belongs to Set Default Project
 toolbar	Action Toolbar	7	5	apps/web/src/workspace-desktop-shell.ts:1175	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	"tools.reports.groups": "g", // Help: Alt-T, P, G
 toolbar	Action Toolbar	9	5	apps/web/src/workspace-toolbar-registry.ts:326	full-path	apps/web/src/workspace-toolbar-registry.ts	web	1	cmd("expenses.create", { en: "New Expense", fa: "هزینهٔ جدید" }, "expense", ["re
@@ -271,7 +271,7 @@ toolbar	Action Toolbar	13	5	src/construction_pm/administration_application.py:91
 toolbar	Action Toolbar	13	5	workspace-toolbar-registry.ts:148	basename-unique	apps/web/src/workspace-toolbar-registry.ts	web	1	/** Windows where the command is meaningful; elsewhere it is disabled with a rea
 toolbar	Action Toolbar	7	5	workspace-toolbar-registry.ts:250	basename-unique	apps/web/src/workspace-toolbar-registry.ts	web	1	families,
 toolbar	Action Toolbar	6	5	workspace-toolbar-registry.ts:251	basename-unique	apps/web/src/workspace-toolbar-registry.ts	web	1	target,
-toolbar	Assign Toolbar	18	5	apps/web/src/main.ts:3290	full-path	apps/web/src/main.ts	web	1	journal: activityOperationJournal,
+toolbar	Assign Toolbar	18	5	apps/web/src/main.ts:3290	full-path	apps/web/src/main.ts	web	1	const run = await runActivityOperation<ActivityOperationResult>({
 toolbar	Dictionaries Toolbar	29	5	docs/reference/help/user-guide-v26/pages.txt:3641-3668	full-path	docs/reference/help/user-guide-v26/pages.txt	help	1	
 toolbar	Dictionaries Toolbar	29	5	p6_code_repository.py:33	basename-unique	src/construction_pm/p6_code_repository.py	server	1	"""The scope a tenant-wide code definition is filed at, and the only way to name
 toolbar	Dictionaries Toolbar	28	5	p6_code_repository.py:76-81	basename-unique	src/construction_pm/p6_code_repository.py	server	1	if self.description is not None and (not isinstance(self.description, str) or no
@@ -282,7 +282,7 @@ toolbar	Dictionaries Toolbar	29	5	project_lifecycle_routes.py:10361	basename-uni
 toolbar	Dictionaries Toolbar	28	5	src/construction_pm/http/project_lifecycle_routes.py:10361	full-path	src/construction_pm/http/project_lifecycle_routes.py	server	1	value=__import__("decimal", fromlist=["Decimal"]).Decimal(str(payload.get("value
 toolbar	Dictionaries Toolbar	30	5	src/construction_pm/http/project_lifecycle_routes.py:6873	full-path	src/construction_pm/http/project_lifecycle_routes.py	server	1	)
 toolbar	Dictionaries Toolbar	28	5	src/construction_pm/p6_code_repository.py:33	full-path	src/construction_pm/p6_code_repository.py	server	1	"""The scope a tenant-wide code definition is filed at, and the only way to name
-toolbar	Display Toolbar	51	5	apps/web/src/main.ts:3251	full-path	apps/web/src/main.ts	web	1	*/
+toolbar	Display Toolbar	51	5	apps/web/src/main.ts:3251	full-path	apps/web/src/main.ts	web	1	* server rejects a stale edit instead of overwriting a newer one.
 toolbar	Display Toolbar	41	5	apps/web/src/workspace-toolbar-view.ts:652	full-path	apps/web/src/workspace-toolbar-view.ts	web	1	applyConfig(state.container, setFamilyVisible(session.config, familyId, !family?
 toolbar	Display Toolbar	43	5	pages.txt:1723	cell-qualified	docs/reference/help/engineering-v26/pages.txt	help	6	When you tile horizontally, the workspace is split into top and bottom tab group
 toolbar	Edit Toolbar	58	5	apps/web/src/workspace-command-help.ts:52	full-path	apps/web/src/workspace-command-help.ts	web	1	"edit.dissolve": "ENG-WS-RELATIONSHIPS",
@@ -295,13 +295,13 @@ toolbar	Edit Toolbar	58	5	docs/reference/help/engineering-v26/pages.txt:11287-11
 toolbar	Edit Toolbar	58	5	docs/reference/help/engineering-v26/pages.txt:11328-11331	full-path	docs/reference/help/engineering-v26/pages.txt	help	1	By default, any lag applied to relationships with the dissolved activity is remo
 toolbar	Edit Toolbar	58	5	docs/reference/help/engineering-v26/pages.txt:4779-4783	full-path	docs/reference/help/engineering-v26/pages.txt	help	1	Deletes the            No       Activities     None              Edit > Dissolve
 toolbar	Edit Toolbar	58	5	src/construction_pm/http/dissolve_routes.py:35-38	full-path	src/construction_pm/http/dissolve_routes.py	server	1	def owns(self, path: str) -> bool:
-toolbar	Edit Toolbar	58	5	src/construction_pm/http/production_composition.py:1315-1318	full-path	src/construction_pm/http/production_composition.py	server	1	return ""
+toolbar	Edit Toolbar	58	5	src/construction_pm/http/production_composition.py:1315-1318	full-path	src/construction_pm/http/production_composition.py	server	1	if value is None:
 toolbar	Edit Toolbar	58	5	src/construction_pm/http/wsgi.py:156-172	full-path	src/construction_pm/http/wsgi.py	server	1	if len(body) > limit:
 toolbar	Enterprise Toolbar	74	5	apps/web/src/workspace-desktop-shell.ts:752	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	onWindowReorder?: (open: readonly WorkspaceMenuKey[]) => void;
-toolbar	Find Toolbar	75	5	apps/web/src/main.ts:2996	full-path	apps/web/src/main.ts	web	1	context: scenarioContext,
-toolbar	Find Toolbar	76	5	apps/web/src/main.ts:3259	full-path	apps/web/src/main.ts	web	1	for (const item of response.data.activities ?? []) {
-toolbar	Find Toolbar	77	5	apps/web/src/main.ts:3275	full-path	apps/web/src/main.ts	web	1	deleted?: string[];
-toolbar	Find Toolbar	76	5	apps/web/src/main.ts:999	full-path	apps/web/src/main.ts	web	1	const hasActivityClipboard = (projectId: string): boolean => Boolean(
+toolbar	Find Toolbar	75	5	apps/web/src/main.ts:2996	full-path	apps/web/src/main.ts	web	1	transport: new FetchApiTransport(window.location.origin),
+toolbar	Find Toolbar	76	5	apps/web/src/main.ts:3259	full-path	apps/web/src/main.ts	web	1	const revisions: Record<string, number> = {};
+toolbar	Find Toolbar	77	5	apps/web/src/main.ts:3275	full-path	apps/web/src/main.ts	web	1	moved?: string[];
+toolbar	Find Toolbar	76	5	apps/web/src/main.ts:999	full-path	apps/web/src/main.ts	web	1	*/
 toolbar	Find Toolbar	75	5	apps/web/src/workspace-desktop-shell.ts:1303	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
 toolbar	Find Toolbar	77	5	apps/web/src/workspace-desktop-shell.ts:1312	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	// `Merge all Tab Groups` removes groupings that must exist first (:1762-1763).
 toolbar	Find Toolbar	75	5	apps/web/src/workspace-find.ts:208	full-path	apps/web/src/workspace-find.ts	web	1	export function findDialogMarkup(input: {
@@ -321,30 +321,30 @@ toolbar	Find Toolbar	76	5	docs/reference/help/engineering-v26/pages.txt:5070-507
 toolbar	Find Toolbar	77	5	docs/reference/help/engineering-v26/pages.txt:5074-5076	full-path	docs/reference/help/engineering-v26/pages.txt	help	1	Replaces text found in         Ctrl+R                      Edit > Replace
 toolbar	Layout Toolbar	82	5	apps/web/src/workspace-desktop-shell.ts:3045	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	portfolio: state.portfolio ?? null,
 toolbar	Layout Toolbar	78	5	apps/web/src/workspace-layout-selector.ts:509	full-path	apps/web/src/workspace-layout-selector.ts	web	1	translateWorkspaceUiText(options.locale, "New layout", "چیدمان تازه"),
-toolbar	Print Toolbar	90	5	apps/web/src/main.ts:3241	full-path	apps/web/src/main.ts	web	1	// The window closes before the write (project-delete-dialog.ts), so a double cl
+toolbar	Print Toolbar	90	5	apps/web/src/main.ts:3241	full-path	apps/web/src/main.ts	web	1	projectName: summary?.name ?? projectId,
 toolbar	Print Toolbar	91	5	apps/web/src/workspace-desktop-shell.ts:1206	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	"tools.global-change": "g", // Help: Alt+T, G
 toolbar	Print Toolbar	93	5	docs/reference/help/engineering-v26/pages.txt:5320-5325	full-path	docs/reference/help/engineering-v26/pages.txt	help	1	Opens the Print Setup No                        None                File > Print
 toolbar	Print Toolbar	92	5	pages.txt:33649-33682	cell-qualified	docs/reference/help/engineering-v26/pages.txt	help	6	Options tab - Page Setup dialog box
 toolbar	Print Toolbar	92	5	workspace-presentation.ts:479	basename-unique	apps/web/src/workspace-presentation.ts	web	1	labels: { title: false, code: true, name: true },
-toolbar	Project Toolbar	105	5	apps/web/src/main.ts:3149-3159	full-path	apps/web/src/main.ts	web	1	// duration 8, an `applied` entry in the merge history — and p.23's instruction 
-toolbar	Project Toolbar	95	5	apps/web/src/main.ts:3886	full-path	apps/web/src/main.ts	web	1	locale: state.locale,
+toolbar	Project Toolbar	105	5	apps/web/src/main.ts:3149-3159	full-path	apps/web/src/main.ts	web	1	// painted a line above. The witness of 05:48:20.890Z caught exactly this: the a
+toolbar	Project Toolbar	95	5	apps/web/src/main.ts:3886	full-path	apps/web/src/main.ts	web	1	context: state.context,
 toolbar	Project Toolbar	103	5	apps/web/src/workspace-cost.ts:730	full-path	apps/web/src/workspace-cost.ts	web	1	"INVALID_CASH_FLOW_RESPONSE",
 toolbar	Project Toolbar	105	5	docs/reference/help/engineering-v26/pages.txt:5453-5465	full-path	docs/reference/help/engineering-v26/pages.txt	help	1	Opens the Set Default       No                        Project > Set Default Proj
 toolbar	Project Toolbar	105	5	workspace-desktop-shell.test.ts:580-604	basename-unique	apps/web/src/workspace-desktop-shell.test.ts	web	1	assert.ok(windows?.submenu, "View keeps its window list in a Windows flyout");
 toolbar	Project Toolbar	105	5	workspace-desktop-shell.ts:923	basename-unique	apps/web/src/workspace-desktop-shell.ts	web	1	"project",
 toolbar	Project Toolbar	105	5	workspace-toolbar-registry.ts:241	basename-unique	apps/web/src/workspace-toolbar-registry.ts	web	1	icon: WorkspaceIconName,
-toolbar	Standard Toolbar	116	5	apps/web/src/main.ts:3125	full-path	apps/web/src/main.ts	web	1	if (!previewed.ok) {
+toolbar	Standard Toolbar	116	5	apps/web/src/main.ts:3125	full-path	apps/web/src/main.ts	web	1	const previewed = await client.previewMerge(scenarioContext, projectId, {});
 toolbar	Standard Toolbar	115	5	apps/web/src/workspace-desktop-shell.ts:2106	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	// :23560-23561 predicts for an installation without the component (see
 toolbar	Tools Toolbar	125	5	apply_actuals_routes.py:327-350	basename-unique	src/construction_pm/http/apply_actuals_routes.py	server	1	route = route_privilege(verb, path, body, project_id=auth.project_id)
 toolbar	Tools Toolbar	125	5	apply-actuals-api.ts:39	basename-unique	apps/web/src/apply-actuals-api.ts	web	1	export type ApplyActualsRecalculateMode = "by_duration_type" | "always";
 toolbar	Tools Toolbar	124	5	apps/web/e2e/global-change-v26.mjs:496	full-path	apps/web/e2e/global-change-v26.mjs	web	1	await page.realClick(`${DIALOG} ${target}`);
 toolbar	Tools Toolbar	135	5	apps/web/src/enterprise/pages/reports.ts:196-214	full-path	apps/web/src/enterprise/pages/reports.ts	web	1	}
-toolbar	Tools Toolbar	131	5	apps/web/src/main.ts:4101	full-path	apps/web/src/main.ts	web	1	activityOperationMessage(
-toolbar	Tools Toolbar	130	5	apps/web/src/main.ts:4368	full-path	apps/web/src/main.ts	web	1	case "calendar.create":
+toolbar	Tools Toolbar	131	5	apps/web/src/main.ts:4101	full-path	apps/web/src/main.ts	web	1	activityOperationNotice(
+toolbar	Tools Toolbar	130	5	apps/web/src/main.ts:4368	full-path	apps/web/src/main.ts	web	1	return;
 toolbar	Tools Toolbar	135	5	apps/web/src/workbench/render.ts:795	full-path	apps/web/src/workbench/render.ts	web	1	<span><strong>${escapeHtml(t(locale, "Jobs", "کارهای پس‌زمینه"))}</strong> ${esc
 toolbar	Tools Toolbar	134	5	apps/web/src/workspace-desktop-shell.ts:1015	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	// shipped. The wizard went first (definitions, runs, export through
 toolbar	Tools Toolbar	130	5	apps/web/src/workspace-desktop-shell.ts:1814	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	command: "view.bottom-usage-spreadsheet",
-toolbar	Tools Toolbar	119	5	apps/web/src/workspace-dialogs.ts:1337-1450	full-path	apps/web/src/workspace-dialogs.ts	web	1	* the reference's controls with the reference's names; the Example and Sample
+toolbar	Tools Toolbar	119	5	apps/web/src/workspace-dialogs.ts:1337-1450	full-path	apps/web/src/workspace-dialogs.ts	web	1	* Edit > User Preferences, Time Units / Dates / Currency tabs (Help v26 pages
 toolbar	Tools Toolbar	124	5	apps/web/src/workspace-global-changes.ts:1429-1430	full-path	apps/web/src/workspace-global-changes.ts	web	1	return `<tr data-gchange-preview-row data-activity-id="${esc(row.activity_id)}" 
 toolbar	Tools Toolbar	130	5	apps/web/src/workspace-toolbar-registry.ts:509	full-path	apps/web/src/workspace-toolbar-registry.ts	web	1	cmd("publish.excel", { en: "Publish to Excel", fa: "انتشار به Excel" }, "excel",
 toolbar	Tools Toolbar	121	5	apps/web/src/workspace-update-progress.test.ts:248	full-path	apps/web/src/workspace-update-progress.test.ts	web	1	not_implemented: ["Progress Spotlight curtain (CUBI has no spotlight display sta
@@ -362,9 +362,9 @@ toolbar	Tools Toolbar	125	5	docs/reference/help/engineering-v26/pages.txt:5812-5
 toolbar	Tools Toolbar	131	5	docs/reference/help/engineering-v26/pages.txt:5916-5920	full-path	docs/reference/help/engineering-v26/pages.txt	help	1	Opens the Store No              All   None         Tools > Store Period
 toolbar	Tools Toolbar	124	5	global_change_api.py:134	basename-unique	src/construction_pm/global_change_api.py	server	1	SUPPORTED_SUBJECTS = frozenset({"activities"})
 toolbar	Tools Toolbar	124	5	global-change-contract.ts:217	basename-unique	apps/web/src/global-change-contract.ts	web	1	GLOBAL_CHANGE_SUBJECT_UNSUPPORTED: { en: "The engine evaluates only activities i
-toolbar	Tools Toolbar	131	5	main.ts:2943	basename-unique	apps/web/src/main.ts	web	1	* server's 201 route and refreshes the register so the new what-if row
-toolbar	Tools Toolbar	131	5	main.ts:3060	basename-unique	apps/web/src/main.ts	web	1	}
-toolbar	Tools Toolbar	131	5	main.ts:4101	basename-unique	apps/web/src/main.ts	web	1	activityOperationMessage(
+toolbar	Tools Toolbar	131	5	main.ts:2943	basename-unique	apps/web/src/main.ts	web	1	* the row's context menu. Create Reflection copies the source through the
+toolbar	Tools Toolbar	131	5	main.ts:3060	basename-unique	apps/web/src/main.ts	web	1	return;
+toolbar	Tools Toolbar	131	5	main.ts:4101	basename-unique	apps/web/src/main.ts	web	1	activityOperationNotice(
 toolbar	Tools Toolbar	121	5	pages.txt:15057-15058	cell-qualified	docs/reference/help/engineering-v26/pages.txt	help	6	feature, P6 Professional turns off automatic scheduling. Choose Tools, Schedule,
 toolbar	Tools Toolbar	121	5	pages.txt:15079-15080	cell-qualified	docs/reference/help/engineering-v26/pages.txt	help	6	3.    Choose to update all highlighted activities in the Gantt Chart, or to upda
 toolbar	Tools Toolbar	130	5	pages.txt:23560-23561	cell-qualified	docs/reference/help/engineering-v26/pages.txt	help	6	•    The Job Service Server component must be installed to use the Job Services
@@ -376,8 +376,8 @@ toolbar	Tools Toolbar	131	5	project_lifecycle_routes.py:2703	basename-unique	src
 toolbar	Tools Toolbar	131	5	project_lifecycle_routes.py:8988	basename-unique	src/construction_pm/http/project_lifecycle_routes.py	server	1	if str(exc) == "PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED":
 toolbar	Tools Toolbar	130	5	src/construction_pm/http/job_services_routes.py:333	full-path	src/construction_pm/http/job_services_routes.py	server	1	log_to_file=_bool(payload.get("log_to_file")),
 toolbar	Tools Toolbar	130	5	src/construction_pm/http/job_services_routes.py:553	full-path	src/construction_pm/http/job_services_routes.py	server	1	def _parse_scope(path: str) -> tuple[str, list[str]] | None:
-toolbar	Tools Toolbar	130	5	src/construction_pm/http/production_composition.py:1100	full-path	src/construction_pm/http/production_composition.py	server	1	runs=runs,
-toolbar	Tools Toolbar	130	5	src/construction_pm/http/production_composition.py:1120	full-path	src/construction_pm/http/production_composition.py	server	1	construction site -- unless the deployment already built it there and hands it i
+toolbar	Tools Toolbar	130	5	src/construction_pm/http/production_composition.py:1100	full-path	src/construction_pm/http/production_composition.py	server	1	differences=differences,
+toolbar	Tools Toolbar	130	5	src/construction_pm/http/production_composition.py:1120	full-path	src/construction_pm/http/production_composition.py	server	1	The service comes from :func:`compose_comparisons_service` -- the family's only
 toolbar	Tools Toolbar	135	5	src/construction_pm/http/project_lifecycle_routes.py:13135	full-path	src/construction_pm/http/project_lifecycle_routes.py	server	1	period_start=parts[1],
 toolbar	Tools Toolbar	130	5	src/construction_pm/job_services.py:700-707	full-path	src/construction_pm/job_services.py	server	1	) -> str | None:
 toolbar	Tools Toolbar	125	5	src/construction_pm/privilege_gates.py:297	full-path	src/construction_pm/privilege_gates.py	server	1	"global.add_edit_delete_cost_accounts": 482,
@@ -388,7 +388,7 @@ toolbar	Tools Toolbar	124	5	tests/test_global_change_api.py:473-577	full-path	te
 toolbar	Tools Toolbar	131	5	workspace-desktop-shell.ts:990	basename-unique	apps/web/src/workspace-desktop-shell.ts	web	1	// What remains is the honest scope sentence: the command holds the order of a w
 toolbar	Tools Toolbar	131	5	workspace-period-actuals.ts:11	basename-unique	apps/web/src/workspace-period-actuals.ts	web	1	export const PERIOD_ACTUAL_API_VERSION = "p6-activity-period-actual-api.v1";
 toolbar	Tools Toolbar	131	5	workspace-progress.ts:885	basename-unique	apps/web/src/workspace-progress.ts	web	1	<section class="cp-register-details cp-period-actuals" data-progress-period-actu
-toolbar	Tools Toolbar	119	5	workspace-schedule-check.ts:53-106	basename-unique	apps/web/src/workspace-schedule-check.ts	web	1	ruleId: "OPEN_START",
+toolbar	Tools Toolbar	119	5	workspace-schedule-check.ts:53-106	basename-unique	apps/web/src/workspace-schedule-check.ts	web	1	thresholdKey?: string;
 toolbar	Tools Toolbar	119	5	workspace-toolbar-registry.ts:455	basename-unique	apps/web/src/workspace-toolbar-registry.ts	web	1	// Help :6077-6080 states these icons carry no shortcut keys, so none is claimed
 toolbar	Tools Toolbar	125	5	workspace-toolbar-registry.ts:490	basename-unique	apps/web/src/workspace-toolbar-registry.ts	web	1	// project_lifecycle_routes.py:11089, :11092, and the seeded activity codes prov
 toolbar	Tools Toolbar	124	5	workspace-toolbar-registry.ts:554	basename-unique	apps/web/src/workspace-toolbar-registry.ts	web	1	cmd("tools.summarize", { en: "Summarize", fa: "خلاصه‌سازی" }, "wbs", ["tools", "
