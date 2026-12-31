@@ -3022,7 +3022,7 @@ takes **D-733**, the next number above every claim in flight.
 
 Only this heading and this line's own citation move. `git grep -n D-730` over `origin/main` returns
 six lines - the two headings, the inline marker at register line 2767 inside this row's Landing
-paragraph, `PRODUCTION_VERCEL.md:12017`, line 3's `D-732` note at register line 2833, and line 3's
+paragraph, `PRODUCTION_VERCEL.md:12022`, line 3's `D-732` note at register line 2833, and line 3's
 own evidence file - so the delivery-doc citation is the only pointer that travels with the number,
 and the `### D-730` phrase at 2767 stays as written because it names the heading the landing proof
 byte-compared rather than the row this number now carries. `git grep` over `tests/`, `tools/` and

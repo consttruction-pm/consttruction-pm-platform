@@ -27,14 +27,20 @@ from io import BytesIO
 from pathlib import Path
 
 from construction_pm.p6_baseline_capture_api import P6_BASELINE_CAPTURE_API_VERSION
+from construction_pm.preview.identity_accounts import demo_accounts
 from construction_pm.preview.runtime import open_preview_runtime
-from construction_pm.preview.storage import PREVIEW_TENANT_ID, DemoUser
+from construction_pm.preview.storage import DEMO_USERS, PREVIEW_TENANT_ID, DemoUser
 from construction_pm.security_profiles import SUPERUSER_GLOBAL_PROFILE_ID
 
 PROJECT = "preview-rps-01"
 ADMIN = f"/api/projects/{PROJECT}/administration"
 P6 = f"/api/projects/{PROJECT}/p6"
 AUDIT = f"/api/projects/{PROJECT}/audit"
+
+# The preview ships its demo identities as directory rows (``preview/identity_accounts.py``), so the
+# list is never empty. Where a cycle below once asserted ``== []`` it now asserts this: the accounts
+# the environment was built with are still exactly there, and nothing of the test's own is left.
+SHIPPED_LOGINS = sorted(row.login_name for row in demo_accounts(DEMO_USERS))
 
 # The product owner of the deployed Preview holds ``global_admin``; the preview
 # composition has no such demo persona, so the owner identity is composed here.
@@ -419,7 +425,7 @@ def test_a_profile_grants_exactly_the_box_it_marks(tmp_path: Path) -> None:
         assert status == 200, body[:400]
         _delete_profile(runtime, owner, profile_id)
         _delete_account(runtime, owner, user_id)
-        assert _listed_logins(runtime, owner) == []
+        assert _listed_logins(runtime, owner) == SHIPPED_LOGINS
         assert _profile_ids(runtime, owner, "global") == baseline_profiles
     finally:
         runtime.connection.close()
@@ -627,7 +633,7 @@ def test_the_platform_owner_outranks_every_profile(tmp_path: Path) -> None:
         )
         runtime.connection.commit()
         _delete_profile(runtime, owner, profile_id)
-        assert _listed_logins(runtime, owner) == []
+        assert _listed_logins(runtime, owner) == SHIPPED_LOGINS
         assert _profile_ids(runtime, owner, "global") == baseline_profiles
     finally:
         runtime.connection.close()
@@ -705,7 +711,7 @@ def test_risk_document_threshold_and_financial_boxes_are_enforced(
         _assign(runtime, owner, user_id, scope="project", profile_id=None)
         _delete_profile(runtime, owner, profile_id)
         _delete_account(runtime, owner, user_id)
-        assert _listed_logins(runtime, owner) == []
+        assert _listed_logins(runtime, owner) == SHIPPED_LOGINS
         assert _profile_ids(runtime, owner, "project") == baseline_project_profiles
     finally:
         runtime.connection.close()
@@ -746,7 +752,7 @@ def test_an_unnamed_command_keeps_the_coarse_role_answer(tmp_path: Path) -> None
         _assign(runtime, owner, user_id, scope="project", profile_id=None)
         _delete_profile(runtime, owner, profile_id)
         _delete_account(runtime, owner, user_id)
-        assert _listed_logins(runtime, owner) == []
+        assert _listed_logins(runtime, owner) == SHIPPED_LOGINS
     finally:
         runtime.connection.close()
 

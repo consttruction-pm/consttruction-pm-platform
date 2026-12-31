@@ -291,9 +291,9 @@ import {
   type LayoutSelection,
   type StoredLayoutScope,
 } from "./workspace-layout-selector.js";
-import {
-  layoutAvailabilityLabel,
-} from "./workspace-tracking-layouts.js";
+import { layoutAvailabilityLabel } from "./workspace-tracking-layouts.js";
+import { canDissolveActivity } from "./activity-dissolve.js";
+import { runShellDissolve } from "./activity-dissolve-command.js";
 import {
   TRACKING_LAYOUT_LIST_LIMIT_MAX,
   listTrackingLayouts,
@@ -4061,8 +4061,8 @@ function renderApp(
         }, persistence);
         return;
       }
-      case "edit.cut":
-      case "edit.copy": {
+      case "edit.dissolve": void runShellDissolve({ state, activityIds: selectedActivityIdList(state), transport: aiTransport, loadRevisions: loadActivityRevisions, notice: activityOperationNotice, message: activityOperationMessage, refresh: refreshWorkspaceAfterWbsMutation }); return;
+      case "edit.cut": case "edit.copy": {
         // The clipboard stores activity ids, not rows. Cutting marks the ids
         // for a server-side move; copying marks them for a server-side copy
         // that re-reads the authoritative records under PROJECT_WRITE.
@@ -6315,7 +6315,7 @@ function renderApp(
         hasSelectedActivity: Boolean(state.selectedActivityId),
         hasMultiSelection: selectedActivityIdList(state).length > 1,
         hasActivities: state.activities.length > 0,
-        hasRelationships: state.relationships.length > 0,
+        hasRelationships: state.relationships.length > 0, selectedDissolvable: canDissolveActivity(state.selectedActivityId ?? undefined, state.relationships),
         hasAssignmentPeriods: activeActivityUsageSource(state.context.project_id).periods.length > 0,
         hasMultipleWindows: getOpenWindows().length > 1,
         canOpenFieldChooser: Boolean(state.p6Layout && state.p6FieldRegistry),
