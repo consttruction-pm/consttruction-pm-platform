@@ -1337,8 +1337,10 @@ test("Tools > Check Schedule renders Help's parameter sheet and its results", as
     total: 2,
     counts: { error: 0, warning: 2, info: 0 },
     rules: [
-      { ruleId: "OPEN_START", severity: "WARNING", count: 2 },
-      { ruleId: "OPEN_FINISH", severity: "WARNING", count: 0 },
+      // The server shrank this analysis's population to the 25 activities Help leaves after its
+      // exclusion clause, so the row has to print 2 over 25 and not over the 40 in the project.
+      { ruleId: "OPEN_START", severity: "WARNING", count: 2, analysed: 25 },
+      { ruleId: "OPEN_FINISH", severity: "WARNING", count: 0, analysed: null },
     ],
     findings: [],
     notRun: [],
@@ -1392,6 +1394,11 @@ test("Tools > Check Schedule renders Help's parameter sheet and its results", as
   assert.match(html, /name="scheduleCheckAction" value="save"/);
   assert.match(html, /data-status="pass"[^>]*>[\s\S]*?Pass/);
   assert.match(html, /40 activities \/ 10 relationships/);
+  // The shrunk base is printed next to the count and on the row, so the percentage in the next
+  // column can be checked against the population the analysis actually read.
+  assert.match(html, /data-schedule-check-result="OPEN_START"[^>]*data-schedule-check-base="25" data-schedule-check-population="40"/);
+  assert.match(html, /title="[^"]*2 findings among the 25 activities this analysis read[^"]*">2 \/ 25</);
+  assert.match(html, /data-schedule-check-result="OPEN_FINISH"[^>]*data-schedule-check-base="40"/);
   // The report download is only offered once a report exists.
   const withoutReport = renderLayoutDialogs(dialogOptions({
     scheduleCheck: {

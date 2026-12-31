@@ -173,7 +173,7 @@ const checkDocument = {
         activity_id: "A140",
         relationship_id: null,
         constraint_id: null,
-        details: { constraint_type: "START_NO_EARLIER_THAN", constraint_date: "2026-10-20" },
+        details: { constraint_types: "START_NO_EARLIER_THAN", constraint_dates: "2026-10-20", constraint_count: 1 },
       },
     ],
   },
@@ -187,7 +187,8 @@ test("schedule check document is parsed as returned by the server", () => {
   assert.equal(check.rules.length, 12);
   assert.equal(check.rules[0].count, 0);
   assert.equal(check.findings[1].activityId, "A140");
-  assert.equal(check.findings[1].details.constraint_date, "2026-10-20");
+  assert.equal(check.findings[1].details.constraint_types, "START_NO_EARLIER_THAN");
+  assert.equal(check.findings[1].details.constraint_dates, "2026-10-20");
   assert.equal(check.snapshotId, "SNAP-1");
   assert.deepEqual(check.scope, { projectId: "P-1", projectRevision: 4 });
   assert.deepEqual(check.notRun, [
@@ -197,6 +198,43 @@ test("schedule check document is parsed as returned by the server", () => {
   const before: Record<string, unknown> = { ...checkDocument.schedule_check };
   delete before.not_run;
   assert.equal(extractScheduleCheck({ schedule_check: before })!.notRun.length, 0);
+  // No `analysed` key on a rule means that rule read the block's whole population.
+  assert.equal(check.rules[1].analysed, null);
+  const shrunk = {
+    schedule_check: {
+      ...checkDocument.schedule_check,
+      population: { activities: 100, relationships: 200 },
+      rules: checkDocument.schedule_check.rules.map((rule) =>
+        rule.rule_id === "OPEN_START" || rule.rule_id === "NEGATIVE_LAG"
+          ? { ...rule, analysed: 12 }
+          : rule,
+      ),
+    },
+  };
+  const parsed = extractScheduleCheck(shrunk)!;
+  assert.equal(parsed.rules.find((rule) => rule.ruleId === "OPEN_START")!.analysed, 12);
+  assert.equal(parsed.rules.find((rule) => rule.ruleId === "OPEN_FINISH")!.analysed, null);
+  // A base that cannot hold its own count is a server that drifted, not a number to divide by.
+  assert.throws(
+    () =>
+      extractScheduleCheck({
+        schedule_check: {
+          ...checkDocument.schedule_check,
+          rules: [{ rule_id: "OPEN_START", severity: "WARNING", count: 6, analysed: 4 }],
+        },
+      }),
+    /INVALID_SCHEDULE_CHECK_RULE/,
+  );
+  assert.throws(
+    () =>
+      extractScheduleCheck({
+        schedule_check: {
+          ...checkDocument.schedule_check,
+          rules: [{ rule_id: "OPEN_START", severity: "WARNING", count: 0, analysed: "12" }],
+        },
+      }),
+    /INVALID_SCHEDULE_CHECK_RULE/,
+  );
   const malformed = {
     schedule_check: { ...checkDocument.schedule_check, not_run: [{ rule_id: "INVALID_PROGRESS_DATE" }] },
   };
@@ -227,6 +265,21 @@ test("schedule check markup lists every rule and links a finding to its activity
   assert.match(markup, /data-check-finding data-check-rule="OPEN_START"/);
   assert.match(markup, /data-check-focus="A100"/);
   assert.match(markup, /START_NO_EARLIER_THAN · 2026-10-20/);
+  // Help's constraint analyses count activities, so an activity carrying two constraints of one
+  // class arrives as a single finding that names both, and the count keeps it from reading as one.
+  const doubled = renderScheduleCheck({
+    ...check,
+    findings: [{
+      ...check.findings[1],
+      ruleId: "MANDATORY_CONSTRAINT",
+      details: {
+        constraint_types: "MANDATORY_FINISH,MANDATORY_START",
+        constraint_dates: "2026-10-20,2026-11-05",
+        constraint_count: "2",
+      },
+    }],
+  }, checkLabels);
+  assert.match(doubled, /MANDATORY_FINISH,MANDATORY_START · 2026-10-20,2026-11-05 ×2/);
   assert.match(markup, />No predecessor</);
   // A rule the engine declared reads with its own label, not the raw id.
   assert.match(markup, /data-check-rule="DANGLING_START"[^>]*data-check-count="0"/);

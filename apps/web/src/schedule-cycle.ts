@@ -470,6 +470,14 @@ export type ScheduleCheckRule = {
   ruleId: string;
   severity: ScheduleCheckSeverityValue;
   count: number;
+  /**
+   * The population this rule's own analysis read, or null when the rule read the block's
+   * whole ``population``. Help prints an exclusion clause on several analyses - completed,
+   * WBS Summary and Level of Effort activities leave the float and constraint percentages,
+   * and a relationship between two finished activities leaves the lag ones - so the server
+   * shrinks that rule's base instead of dividing a shrunken count by the whole project.
+   */
+  analysed: number | null;
 };
 
 export type ScheduleCheckFinding = {
@@ -551,14 +559,20 @@ export function extractScheduleCheck(value: unknown): ScheduleCheck | null {
     throw new Error("INVALID_SCHEDULE_CHECK_SCOPE");
   }
   const projectRevision = readNonNegativeInteger(scope.project_revision, "INVALID_SCHEDULE_CHECK_SCOPE");
-  const rules = block.rules.map((item) => {    if (!item || typeof item !== "object" || Array.isArray(item)) throw new Error("INVALID_SCHEDULE_CHECK_RULE");
+  const rules = block.rules.map((item) => {
+    if (!item || typeof item !== "object" || Array.isArray(item)) throw new Error("INVALID_SCHEDULE_CHECK_RULE");
     const rule = item as Record<string, unknown>;
     if (typeof rule.rule_id !== "string" || !rule.rule_id) throw new Error("INVALID_SCHEDULE_CHECK_RULE");
-    return {
-      ruleId: rule.rule_id,
-      severity: readCheckSeverity(rule.severity),
-      count: readNonNegativeInteger(rule.count, "INVALID_SCHEDULE_CHECK_RULE"),
-    };
+    // An analysed base is only trustworthy if it can hold the count printed beside it. A
+    // server that ships 6 findings over a base of 4 has drifted, and dividing by either
+    // number would print a percentage the report cannot defend.
+    const analysed =
+      rule.analysed === undefined || rule.analysed === null
+        ? null
+        : readNonNegativeInteger(rule.analysed, "INVALID_SCHEDULE_CHECK_RULE");
+    const count = readNonNegativeInteger(rule.count, "INVALID_SCHEDULE_CHECK_RULE");
+    if (analysed !== null && analysed < count) throw new Error("INVALID_SCHEDULE_CHECK_RULE");
+    return { ruleId: rule.rule_id, severity: readCheckSeverity(rule.severity), count, analysed };
   });
   const findings = block.findings.map((item) => {
     if (!item || typeof item !== "object" || Array.isArray(item)) throw new Error("INVALID_SCHEDULE_CHECK_FINDING");
@@ -693,8 +707,12 @@ function checkFindingEvidence(finding: ScheduleCheckFinding): string {
     const suffix = [details.relationship_type, details.lag].filter(Boolean).join(", ");
     return suffix ? `${path} (${suffix})` : path;
   }
-  if (details.constraint_type) {
-    return [details.constraint_type, details.constraint_date].filter(Boolean).join(" · ");
+  if (details.constraint_types) {
+    // One finding is one activity per constraint class, so the lists can carry several types and
+    // several dates. The count says how many rather than leaving a comma-run to be read as noise.
+    const count = Number(details.constraint_count);
+    const again = Number.isInteger(count) && count > 1 ? ` ×${count}` : "";
+    return [details.constraint_types, details.constraint_dates].filter(Boolean).join(" · ") + again;
   }
   if (details.total_float !== undefined) return details.total_float;
   return finding.activityId ?? "";

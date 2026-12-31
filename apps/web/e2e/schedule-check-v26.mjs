@@ -427,7 +427,17 @@ async function main() {
       assert(files.length === 1, `expected one downloaded report, saw ${files.length}`);
       const text = readFileSync(join(downloadDir, files[0]), "utf8");
       const lines = text.split(/\r?\n/).filter((line) => line.length > 0);
-      assert(/^Parameter,Tab,Severity,Population,Population size,Findings,Percent,Target percent,Result,Not analysed reason$/.test(lines[0]), `unexpected header ${lines[0]}`);
+      assert(/^Parameter,Tab,Severity,Population,Population size,Analysed base,Findings,Percent,Target percent,Result,Not analysed reason$/.test(lines[0]), `unexpected header ${lines[0]}`);
+      // Every graded row must state the population its analysis read, and a finding cannot
+      // belong to an activity that analysis excluded.
+      const columns = /^(.*?),(relationships|dates|constraints),(ERROR|WARNING|INFO),(activities|relationships),(\d+),(\d+),(\d+),/;
+      for (const line of lines.slice(1)) {
+        const fields = columns.exec(line);
+        assert(fields, `report row lost its columns: ${line}`);
+        const [, , , , , populationSize, analysedBase, findings] = fields;
+        assert(Number(findings) <= Number(analysedBase), `${fields[1]} reports ${findings} findings over a base of ${analysedBase}`);
+        assert(Number(analysedBase) <= Number(populationSize), `${fields[1]} read more than the project holds: ${analysedBase} of ${populationSize}`);
+      }
       assert(lines.length === 14, `expected thirteen parameter rows, saw ${lines.length - 1}`);
       assert(text.includes("Logic - Activities missing predecessors"), "the report lost Help's parameter names");
       assert(/,pass|,fail|,skipped/.test(text), "the report carries no graded result");
