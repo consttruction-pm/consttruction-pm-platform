@@ -2623,7 +2623,7 @@ function renderAppPreservingDrafts(
  *
  * Each loadActive* helper below answers on its own schedule, after the open that queued it, and its guard
  * compares the state object it captured - which is still the project's. That guard is not enough for
- * File > Close All. Its handler (main.ts:3282) clears the remembered project (:3299), drops the project from
+ * File > Close All. Its handler (main.ts:3290) clears the remembered project (:3299), drops the project from
  * the url (:3302) and paints the project register from the bootstrap list (:3310-:3312) while the reads that
  * project open queued are still in flight. Every one of those answers later, still finds its project in
  * `currentWorkspaceState`, and repaints the workspace over the register - so the command the product
@@ -2956,7 +2956,7 @@ function renderApp(
   let lastScenarioOperationNotice: { message: string; kind: "ok" | "error" } | null = null;
   const mountScenarioOperationNotice = (): void => {
     // Paints the remembered line into whichever Projects register is currently mounted. `renderApp` rebuilds
-    // the whole shell (main.ts:2151), so a notice painted before a refresh exists only until that refresh
+    // the whole shell (main.ts:2159), so a notice painted before a refresh exists only until that refresh
     // repaints; this function is what makes it survive the repaint it caused.
     const held = lastScenarioOperationNotice;
     if (!held) return;
@@ -3152,7 +3152,7 @@ function renderApp(
         // open project; a background source must not hijack the workspace.
         const after = currentWorkspaceState;
         if (after && after.context.project_id === previewed.data.source.project_id) {
-          // That re-read ends in `renderApp`, which rebuilds the shell (main.ts:2151) and unmounts the notice
+          // That re-read ends in `renderApp`, which rebuilds the shell (main.ts:2159) and unmounts the notice
           // painted a line above. The witness of 05:48:20.890Z caught exactly this: the apply was real — source
           // duration 8, an `applied` entry in the merge history — and p.23's instruction was gone from the
           // register within the refresh, so no operator could read it. Re-mount it once the repaint lands.

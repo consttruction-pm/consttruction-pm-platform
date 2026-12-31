@@ -3321,7 +3321,7 @@ function contextItem(
  * offering only Resources. The ids match the Edit menu rows so one command has one
  * identity in the parity matrix. "Resources by Role" stays out: it has no CUBI service
  * contract, and binding it to an unrelated window is what the shell's comment at
- * workspace-desktop-shell.ts:694 refuses to do.
+ * workspace-desktop-shell.ts:710 refuses to do.
  */
 function assignContextMenuItems(
   state: WorkspaceState,
@@ -3354,7 +3354,7 @@ function activityMenuItems(
   const hasActivity = Boolean(activityId);
   const hasWbsGroups = state.activityGroupBy === "wbs" && state.wbsNodes.length > 0;
   /* Help v26 puts Cut/Copy/Paste/Delete on the activity row's right-click, and CUBI
-     has service-backed handlers for all four (main.ts:2416-2560), so the rows follow
+     has service-backed handlers for all four (main.ts:2424-2568), so the rows follow
      the Edit menu's gating instead of a permanent "not available": a project write
      role and a target row, plus a non-empty clipboard for Paste. Right-clicking a row
      selects it first, so the row under the pointer is the row the command acts on. */
@@ -3871,7 +3871,7 @@ function runWorkspaceMenuCommand(
     case "edit.assign.predecessors":
     case "edit.assign.successors":
       /* The Assign flyout runs the identical desktop commands the Edit ▸ Assign submenu
-         runs (workspace-desktop-shell.ts:707-735): activity.assign-resources opens the
+         runs (workspace-desktop-shell.ts:723-751): activity.assign-resources opens the
          assignment surface, tools.activity-codes selects the Activity Details Codes tab
          where the project code dictionary is read and pairs are assigned, and
          activity.predecessors and activity.successors the relationship editors. Nothing
@@ -7206,7 +7206,7 @@ const ACTIVITY_CONTEXT_LABELS = {
 /**
  * Reasons shown for a greyed context row. Cut/Copy/Paste/Delete used to claim the
  * routes were missing; main.ts has run `edit.cut`, `edit.copy`, `edit.paste` and
- * `edit.delete` against the project service since then (main.ts:2416-2560), so those
+ * `edit.delete` against the project service since then (main.ts:2424-2568), so those
  * four rows are now gated on the user's actual state - the same conditions the Edit
  * menu and the toolbar apply through `caps`. Only rows with no server contract stay
  * disabled, and their wording matches the shell's `REASONS`.

@@ -1597,7 +1597,7 @@ export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
         // (pages.txt:4180-4182). CUBI's twin of that assign surface is
         // `tools.activity-codes`, which selects the Activity Details Codes tab
         // where GET /p6/codes is read and pairs are assigned or removed through
-        // POST/DELETE /p6/code-assignments (main.ts:3877-3887,
+        // POST/DELETE /p6/code-assignments (main.ts:3885-3895,
         // help-toolbar-parity.tsv:18, witnessed by
         // apps/web/e2e/table-layout-line-numbers-prefs-v26.mjs scene 08). So the
         // row now runs its own twin, and the reason follows the same rule its

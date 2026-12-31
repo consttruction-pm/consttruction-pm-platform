@@ -759,7 +759,7 @@ export type AdministrationPageOptions = {
    *
    * ch.12 printed p.3 puts Print on the Status of User Acceptance tab, and
    * everywhere else CUBI prints through the browser's own dialog
-   * (apps/web/src/enterprise/pages/records.ts:240, apps/web/src/main.ts:3635).
+   * (apps/web/src/enterprise/pages/records.ts:240, apps/web/src/main.ts:3643).
    * The seam is the window call itself, so a runtime that has no window
    * reports that instead of painting a button that does nothing.
    */
@@ -6641,7 +6641,7 @@ export function mountWorkspaceAdministrationPage(
     const filters = `<div class="cp-register-filters"><label>${escapeHtml(say("Search", "جستجو"))}<input type="search" name="admin-cat-search" value="${escapeHtml(state.categorySearch)}" placeholder="${escapeHtml(say("ID or label", "شناسه یا برچسب"))}"></label><span data-admin-cat-count>${rows.length} ${escapeHtml(say("values", "مقادیر"))}</span></div>`;
     // Help v26 p. 43 states both halves of this tab in one sentence, and the page only
     // painted one of them: an operator who reached the tab through a menu row that was not
-    // gated (§5 opens from Edit > Assign too, workspace-desktop-shell.ts:1478-1482) found the
+    // gated (§5 opens from Edit > Assign too, workspace-desktop-shell.ts:1534-1538) found the
     // values, no Add form, no Rename, no Shift and no Delete, and nothing that said why. The
     // write controls above are already decided by `canAdmin`; this is the same decision
     // spoken out loud, in the guide's own words, and only for the identity that lost them.
@@ -7493,7 +7493,7 @@ export function mountWorkspaceAdministrationPage(
 
   function render(): void {
     // The tab the window is on, kept on the window node itself and not only on the body the loaded branch
-    // paints below (:7480). The shell rebuilds this host on every workspace render (workspace-view.ts:5763)
+    // paints below (:7480). The shell rebuilds this host on every workspace render (workspace-view.ts:5775)
     // and the fresh mount then reads the administration routes, so for the length of that read the document
     // holds no `[data-admin-body]` at all - and that is the moment main.ts asks which tab to carry
     // (renderAppPreservingDrafts, ADM-004n). Reading `host` answers it in every state, loading included.
