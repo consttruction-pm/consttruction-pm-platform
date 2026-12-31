@@ -1543,15 +1543,17 @@ deployable contract whose *last* mile is a flag and a provider, not a missing HT
     the pin reading this document rather than a paraphrase of it: `pin27-bite.py` changes one figure in the paragraph
     below, runs only the case meant to notice, and restores the bytes it read first - five plants, five reds, the map
     byte-identical afterwards. The control ran a second time after the booted leg rewrote that paragraph, because a
-    pin that has been edited is a pin that has to bite again. The booted leg is part of this unit's green column, and the run is
-    the only gate that found what it found: `apps/web/e2e/identity-costs-served.mjs` is 1790 lines, 21 scenarios, 169 declared checks
-    and 186 executed ones, and `D:/Temp/u27/cs-run8.log` ends `COSTS_SERVED_WITNESS passed` at `checks=186/186` and
-    `scenarios=21`, and `apps/web/e2e/artifacts/identity-costs-served.json` records `status passed` over the same
-    186 checks. That figure has been read at three shipping states - `cs-run6.log` before `apply-27aj.py` took the
-    retyped precision indices out of this file, `cs-run7.log` before the fault below, and the run named above on the
-    bytes this unit ships - because a green artifact has to be the artifact of the file that ships. The fault the
-    first two runs could not see was found by a gate this unit had not run: `harness-selectors.test.mjs:3803`
-    refuses a witness that hands the page an escape its own evaluate template eats, and
+    pin that has been edited is a pin that has to bite again. The booted leg is part of this unit's green
+    column, and the run is the only gate that found what it found: `apps/web/e2e/identity-costs-served.mjs` is
+    1790 lines, 21 scenarios, 169 declared checks and 186 executed ones, and
+    `D:/Temp/u27/booted-27-merged.log` ends `COSTS_SERVED_WITNESS passed` at `checks=186/186` and `scenarios=21`,
+    and `apps/web/e2e/artifacts/identity-costs-served.json` records `status passed` over the same
+    186 checks. That figure has been read at four shipping states - `cs-run6.log` before `apply-27aj.py` took the
+    retyped precision indices out of this file, `cs-run7.log` before the fault below, `cs-run8.log` on those bytes,
+    and the merged tree in the run named above - because a green artifact has to be the artifact of the file that
+    ships. The fault the first two runs could not see was found by a gate this unit had not run:
+    `harness-selectors.test.mjs:3803` refuses a witness that hands the page an escape its own evaluate
+    template eats, and
     `apps/web/e2e/identity-costs-served.mjs:295` did exactly that - the file wrote `/\s+/g` inside the template, so
     the document received `/s+/g` and the harvest's `flat()` folded runs of the letter *s* rather than whitespace.
     No row of the 186 turned red over it, because none of the strings this tab prints carries an adjacent pair of
@@ -1596,7 +1598,11 @@ deployable contract whose *last* mile is a flag and a provider, not a missing HT
     scenarios. Three legs this unit did not touch ran anyway, as the landing gate for the whole bound set:
     `identity-resources-pool.mjs` answered **47/47** over 10 scenarios, `identity-activities-tab.mjs` **99/99**
     over 14 and `identity-wbs-tree.mjs` **125/125** over 14, so every one of the six bound tabs has a booted
-    served witness at this head and the five that remain the prototype's have none.
+    served witness at this head and the five that remain the prototype's have none. All six were run again after the
+    carry below landed on this branch, at head `45ee01970`, and returned the same six totals: four answered inside
+    `booted-27-merged.log`, and the last two in `act-merged.log` and `res-merged.log` after that chain lost its
+    fifth leg to this host - the log stopped growing at 916 bytes for 26 minutes with no node or chrome process
+    alive at 83 % load and 1.32 GB of 7.91 free, which is how a run dies here without a test failing.
     `preview-e2e.mjs` (+11 / -10) carries the register's half of the claim: the tab walk now includes `costs`, the
     eleven-id literal ends with it, the live-surface conjunction names `engineering:costs`, and the sample half still
     holds at `engineering:progress`, `engineering:summary` and `portfolio-board`.
