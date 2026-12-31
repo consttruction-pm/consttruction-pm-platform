@@ -496,11 +496,17 @@ async function main() {
       const largeFloatLine = lines.find((line) => line.startsWith("Large Float - "));
       assert(largeFloatLine, "the saved report lost the Large Float row");
       assert(largeFloatLine.split(",")[9] === "12", `Large Float states threshold ${largeFloatLine.split(",")[9]}, not the sheet's 12`);
-      const largeDurationLine = lines.find((line) => line.startsWith("Large Durations - "));
+      // An unset threshold has no number to write into Help's sentence, so the row carries the
+      // analysis's own name and the empty column says why: scheduleCheckParameterLabel shortens
+      // "Large Durations - Activities with a remaining duration greater than {threshold} working
+      // days" to its Help heading rather than print a sentence with a hole in it (pinned in
+      // src/workspace-schedule-check.test.ts beside the set-threshold case above).
+      const largeDurationLine = lines.find((line) => line.startsWith("Large Durations,"));
       assert(largeDurationLine, "the saved report lost the Large Durations row");
       const largeDurationFields = largeDurationLine.split(",");
       assert(largeDurationFields[9] === "", `an unset threshold must save as an empty column, saw "${largeDurationFields[9]}"`);
       assert(largeDurationFields[10] === "skipped", `an unset threshold cannot be graded, saw ${largeDurationFields[10]}`);
+      assert(largeDurationLine.includes("threshold is set"), "the skipped row lost the reason it was skipped");
 
       assert(/,pass|,fail|,skipped/.test(text), "the report carries no graded result");
       copyFileSync(join(downloadDir, files[0]), join(evidenceDir, files[0]));
