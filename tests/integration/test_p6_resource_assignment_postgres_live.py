@@ -172,7 +172,7 @@ def test_step_76_converges_a_pre_feature_period_register_for_the_snapshot_read()
         item = period_value(scope)
         assert repo.upsert(item) == item
         assert [x.period_start for x in repo.list(scope)] == ["2026-10-01"]
-        assert repo.list(scope, activity_id="ra-period-1")[0].units == Decimal("4.25")
+        assert repo.list(scope, assignment_id="ra-period-1")[0].units == Decimal("4.25")
 
         columns = {
             str(row[0])
