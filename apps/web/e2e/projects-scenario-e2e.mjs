@@ -1070,7 +1070,7 @@ async function main() {
       // answer it, and the read-only clause tested by trying to edit the cell rather than by
       // trusting it. It is also the first scenario that can only pass if the column's async
       // repaint reaches the register that asked for it (DEC-015).
-      // v9 re-states the two row-menu legs on the contract SC-41 shipped: Help p.24's Delete rides
+      // v9 re-states the two row-menu legs on the contract SC-41 shipped: Ch.12's row Delete rides
       // after the scenario entry on every row shape, so S1 witnesses Create Reflection + Delete on
       // the source row and S3 witnesses Compare + Preview Changes + Delete on the reflection row.
       // Nothing was relaxed to reach that: both legs name every command, its text and its state,
@@ -1101,15 +1101,15 @@ async function main() {
     const before = await page.evaluate(registerState);
     assert(before.rows.some((row) => row.id === "preview-rps-01"), "source project row preview-rps-01 in the register");
 
-    await scenario("S1", "a normal project row's context menu offers Create Reflection beside p.24's Delete", async () => {
+    await scenario("S1", "a normal project row's context menu offers Create Reflection beside the row Delete", async () => {
       const menu = await openRowMenu(page, "preview-rps-01");
       assert(menu?.label === "Project", `menu aria-label is Project, got ${menu?.label}`);
-      // SC-41 put Help p.24's Delete on the register's rows, and `projectRowMenuItems` appends it
-      // after the scenario entry on every shape it returns (workspace-view.ts:3596-3655), so a normal
-      // row answers two items. Both are named: the scenario half keeps the swap protection the row
-      // menu always had (a what-if row's first command is Compare with Source, which S3 asserts),
-      // and the delete half is witnessed as the enabled command it is on a personal row - S7 holds
-      // the read-only shape where the same item arrives disabled with p.24's reason.
+      // SC-41 put Ch.12's Delete Projects command on the register's rows, and projectRowMenuItems
+      // appends it after the scenario entry on every shape it returns (workspace-view.ts:3596-3655),
+      // so a normal row answers two items. Both are named: the scenario half keeps the swap
+      // protection the row menu always had (a what-if row's first command is Compare with Source,
+      // which S3 asserts), and the delete half is witnessed as the enabled command it is on a
+      // personal row - S7 holds the read-only shape where the same item arrives disabled.
       assert(
         menu.items.length === 2
         && menu.items[0].command === "scenario.create-reflection"
@@ -1187,7 +1187,7 @@ async function main() {
     await scenario("S3", "the What-If row's context menu offers Preview Changes to Project", async () => {
       const menu = await openRowMenu(page, reflectionId);
       // A reflection row carries the two scenario commands the mount knows — Compare with
-      // Source (CUBI-003) and Preview Changes to Project — plus p.24's Delete, which rides on
+      // Source (CUBI-003) and Preview Changes to Project — plus Ch.12's row Delete, which rides on
       // every row shape (workspace-view.ts:3629-3633). The source row's first command is Create
       // Reflection, which S1 asserts, so the two menus still cannot be swapped by accident.
       assert(

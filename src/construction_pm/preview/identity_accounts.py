@@ -24,7 +24,8 @@ It is deliberately not a second source of truth:
   - so no persona gains an entitlement it does not already hold;
 * Engineering is granted to every persona except the Free User, because ``storage.py`` states the
   Free User "has no entry into the Engineering environment", and Enterprise is granted exactly to
-  the persona carrying the ``enterprise_admin`` token (CUBI-ARCH-ROLE-001);
+  the persona whose roles carry the legacy Enterprise-admin synonym that the one synonym table
+  resolves to the project-admin authority (CUBI-ARCH-ROLE-001);
 * ``password_hash`` is written empty, which is not a blank password: ``verify_password`` requires
   a self-describing ``scrypt$N$r$p$salt$digest`` string and returns ``False`` for anything else, so
   these rows authenticate nobody. Preview sign-in stays the in-memory persona it was;
@@ -50,7 +51,11 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import TYPE_CHECKING, Iterable
 
-from construction_pm.application.authorization import ACCOUNT_FREE_USER
+from construction_pm.application.authorization import (
+    ACCOUNT_FREE_USER,
+    ENGINEERING_ADMIN_ROLES,
+    LEGACY_ENTERPRISE_ROLE_TOKENS,
+)
 from construction_pm.security_privileges import MODULE_KEYS
 from construction_pm.security_profiles import SecurityProfileStore
 from construction_pm.user_directory import ACCOUNT_EMAIL_DOMAIN, UserDirectoryStore
@@ -78,7 +83,18 @@ def marker_key(tenant_id: str) -> str:
     return f"{SEED_MARKER_KEY}:{tenant_id}"
 
 
-ENTERPRISE_ROLE_TOKEN = "enterprise_admin"
+# Which persona earns the Enterprise module: the one whose roles carry the legacy
+# Enterprise-admin synonym of the project-admin authority. The token is read out of
+# ``LEGACY_ENTERPRISE_ROLE_TOKENS`` rather than written here, because that table is the one
+# place the legacy vocabulary lives (application/authorization.py:389) and
+# ``tests/test_role_architecture_guards_v26.py`` refuses any other module that names it -
+# CUBI-ARCH-ROLE-001 makes Enterprise a reporting surface reached by an Engineering authority,
+# so a second module spelling the token would be a second authority deciding who may enter it.
+ENTERPRISE_ADMIN_TOKENS = frozenset(
+    legacy
+    for legacy, engineering in LEGACY_ENTERPRISE_ROLE_TOKENS.items()
+    if engineering in ENGINEERING_ADMIN_ROLES
+)
 ENGINEERING_MODULE = "engineering"
 ENTERPRISE_MODULE = "enterprise"
 
@@ -114,7 +130,7 @@ def demo_accounts(personas: Iterable[object]) -> tuple[DemoAccount, ...]:
         account_type = str(getattr(persona, "account_type", "") or "").strip()
         if account_type == ACCOUNT_FREE_USER:
             modules: tuple[str, ...] = ()
-        elif ENTERPRISE_ROLE_TOKEN in roles:
+        elif roles & ENTERPRISE_ADMIN_TOKENS:
             modules = (ENGINEERING_MODULE, ENTERPRISE_MODULE)
         else:
             modules = (ENGINEERING_MODULE,)
@@ -283,6 +299,7 @@ def _iso(value: datetime) -> str:
 __all__ = [
     "DemoAccount",
     "ENGINEERING_MODULE",
+    "ENTERPRISE_ADMIN_TOKENS",
     "ENTERPRISE_MODULE",
     "SEED_ACTOR_ID",
     "SEED_MARKER_KEY",

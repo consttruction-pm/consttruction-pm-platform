@@ -236,7 +236,7 @@ register	administration-v26	26	9	apps/web/src/main.ts:916-943	full-path	apps/web
 register	administration-v26	26	9	apps/web/src/workspace-administration.ts:5122-5153	full-path	apps/web/src/workspace-administration.ts	web	1	async function reloadAll(): Promise<void> {
 register	administration-v26	26	9	apps/web/src/workspace-administration.ts:7501-7503	full-path	apps/web/src/workspace-administration.ts	web	1	if (state.status === "loading") {
 register	administration-v26	26	9	authorization.py:34-35	cell-qualified	src/construction_pm/application/authorization.py	server	2	PROJECT_MEMBERS_MANAGE = "project.members.manage"
-register	administration-v26	26	10	docs/deploy/PRODUCTION_VERCEL.md:11691	full-path	docs/deploy/PRODUCTION_VERCEL.md	doc	1	**What the served page read.** Locally 11 pass / 0 fail, captured 2026-12-24T04:
+register	administration-v26	26	10	docs/deploy/PRODUCTION_VERCEL.md:11696	full-path	docs/deploy/PRODUCTION_VERCEL.md	doc	1	**What the served page read.** Locally 11 pass / 0 fail, captured 2026-12-24T04:
 register	administration-v26	26	9	docs/reference/help/engineering-v26/pages.txt:2202	full-path	docs/reference/help/engineering-v26/pages.txt	help	1	Alt-A, P                                                       Admin Preferences
 register	administration-v26	26	10	docs/reference/help/engineering-v26/pages.txt:6839	full-path	docs/reference/help/engineering-v26/pages.txt	help	1	how you want to summarize data. You can use the Admin Preferences, Data Limits t
 register	administration-v26	26	9	src/construction_pm/administration_api.py:360-362	full-path	src/construction_pm/administration_api.py	server	1	def permission_matrix(self) -> dict[str, Any]:
@@ -258,6 +258,9 @@ register	monitor-thresholds-v26	56	9	threshold_application.py:230	basename-uniqu
 register	monitor-thresholds-v26	56	10	threshold_application.py:246-247	basename-unique	src/construction_pm/threshold_application.py	server	1	if threshold.status != "active":
 register	monitor-thresholds-v26	56	10	workspace-monitor-thresholds.ts:126	basename-unique	apps/web/src/workspace-monitor-thresholds.ts	web	1	* set entirely and counts them in `refusedInactive` - DOCUMENTED DIVERGENCE from
 register	progress-history-v26	57	10	apps/web/e2e/progress-history-v26.mjs:359	full-path	apps/web/e2e/progress-history-v26.mjs	web	1	assert(selected.historyText.includes("No progress updates are recorded"), "empty
+register	users-edit-save-v26	127	10	apps/web/e2e/users-edit-save-v26.mjs:550	full-path	apps/web/e2e/users-edit-save-v26.mjs	web	1	scenarios,
+register	users-profile-assign-v26	125	10	apps/web/src/workspace-administration.ts:5771-5780	full-path	apps/web/src/workspace-administration.ts	web	1	function selectUserFromList(): void {
+register	users-profile-assign-v26	125	10	src/construction_pm/administration_api.py:1748	full-path	src/construction_pm/administration_api.py	server	1	"current_user_id": actor.user_id,
 toolbar	Action Toolbar	11	5	apps/web/src/main.ts:3326	full-path	apps/web/src/main.ts	web	1	const found = parts
 toolbar	Action Toolbar	3	5	apps/web/src/main.ts:3352	full-path	apps/web/src/main.ts	web	1	aiTransport,
 toolbar	Action Toolbar	6	5	apps/web/src/workspace-desktop-shell.ts:1164	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	"project.settings": "j", // CUBI: Help's P belongs to Set Default Project
