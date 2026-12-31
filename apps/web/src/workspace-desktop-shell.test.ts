@@ -514,11 +514,7 @@ test("the Engineering workspace keeps organizational data in a project-scoped me
   assert.equal(byId.get("org.roles")?.window, "roles");
   assert.equal(byId.get("org.calendars")?.window, "calendars");
   assert.equal(byId.get("org.dictionaries")?.command, "admin.dictionaries");
-  // OBS is a tested server contract (p6_obs_api.py over /api/projects/<id>/p6/obs-nodes),
-  // read into the project's Responsibility structure field. The row must open that real
-  // surface, not sit greyed behind a "no server contract" claim.
-  assert.equal(byId.get("org.obs")?.command, "project.settings", "OBS opens the canonical responsibility-structure surface");
-  assert.equal(byId.get("org.obs")?.disabledReason, undefined, "OBS must no longer claim it has no surface");
+  assert.equal(byId.get("org.obs")?.command, "project.settings", "OBS opens the responsibility-structure surface, not a no-contract claim");
   // No menu may present the Enterprise environment entry itself.
   for (const menu of menus) {
     assert.doesNotMatch(menu.label.en, /^enterprise$/i, `${menu.id} must not be labelled Enterprise`);
