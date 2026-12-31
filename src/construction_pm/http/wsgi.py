@@ -162,7 +162,7 @@ class ProjectLifecycleWsgiApp:
                 status, headers, body = self._dispatch(
                     method, path, cookies=cookie_values, body=body, headers=request_headers
                 )
-        reason = {200: "OK", 201: "Created", 202: "Accepted", 400: "Bad Request", 401: "Unauthorized", 403: "Forbidden", 404: "Not Found", 405: "Method Not Allowed", 409: "Conflict", 413: "Payload Too Large", 415: "Unsupported Media Type", 502: "Bad Gateway", 503: "Service Unavailable"}.get(status, "Internal Server Error")
+        reason = {200: "OK", 201: "Created", 202: "Accepted", 400: "Bad Request", 401: "Unauthorized", 403: "Forbidden", 404: "Not Found", 405: "Method Not Allowed", 409: "Conflict", 413: "Payload Too Large", 415: "Unsupported Media Type", 422: "Unprocessable Entity", 502: "Bad Gateway", 503: "Service Unavailable"}.get(status, "Internal Server Error")  # 422 is a refusal the body asked for, not a server fault; unmapped statuses fall to the last resort.
         response_headers = [("Content-Length", str(len(body))), *headers.items(),
                             ("Cache-Control", "no-store"), ("X-Content-Type-Options", "nosniff")]
         start_response(f"{status} {reason}", response_headers)

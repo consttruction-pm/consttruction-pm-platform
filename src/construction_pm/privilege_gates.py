@@ -778,7 +778,7 @@ def route_privilege(
             continue
         if rule.absent_suffix and rule.absent_suffix in suffix:
             continue
-        key = rule.key
+        key = path_diversion(namespace, verb, suffix, rule.key)
         if namespace == "activity-operations":
             # The journal carries create/update/delete/move under one route, and
             # the guide gives Delete Activities its own box (p. 72), so the
@@ -1187,3 +1187,63 @@ def module_denial_detail(
     if decision is not None:
         detail["reason"] = decision.reason
     return detail
+
+
+# One command whose path lands inside another family's rule, so the namespace alone names the wrong
+# box. Kept as a table beside ``route_privilege`` instead of as an extra ``GATE_RULES`` entry because
+# the deciding part is the *tail* of the path, not a namespace of its own: an ordered rule would have
+# to be inserted among the activity rules, and every coordinate this module is cited by downstream
+# would move with it.
+_PATH_DIVERSIONS: tuple[tuple[str, str, str, str], ...] = (
+    # Edit > Dissolve, committed at pages.txt:2077 ("Edit, Dissolve"), 2920-2926 ("joins its
+    # predecessor and successor activities with a finish to start relationship") and 11283-11333
+    # (the rejoin rule, its worked example, and the Retain lag preference). The command writes
+    # relationships and deletes a row in one transaction. Its path shape is
+    # ``/p6/activities/<activity>/dissolve``, which the activity rules above would otherwise charge
+    # to ``project.add_edit_activities_except_relationships`` - and that box is worded to *exclude*
+    # relationships (G57530-01 p. 72: "all activity information except relationships"), so a profile
+    # that cannot add, edit or delete one link would still be able to dissolve rows across the
+    # network. The relationships box (p. 71, "Add/Edit/Delete Activity Relationships") is what the
+    # rejoin actually spends; the delete half is charged beside it by the route through
+    # :func:`companion_privilege`, because ``route_privilege`` answers one key per request.
+    ("activities", "POST", "/dissolve", "project.add_edit_delete_activity_relationships"),
+)
+
+
+def path_diversion(namespace: str, verb: str, suffix: str, mapped: str) -> str:
+    """The box a path's tail decides, or ``mapped`` when the namespace already named it.
+
+    The marker has to be the last segment rather than merely present: an activity id is a user's
+    string (Help lets it carry anything, ``A 130/1`` is legal), and only a path that *ends* in the
+    command is that command.
+    """
+
+    for space, wanted_verb, marker, box in _PATH_DIVERSIONS:
+        if space == namespace and wanted_verb == verb and suffix.endswith(marker):
+            return box
+    return mapped
+
+
+def companion_privilege(key: str, route: str) -> RoutePrivilege:
+    """A second matrix box for a route that performs two governed acts in one command.
+
+    ``GATE_RULES`` carries one key per route, and :func:`route_privilege` returns one
+    :class:`RoutePrivilege`, because the matrix it mirrors has one box per command. A few commands
+    here are not one act: a dissolve rejoins links *and* deletes the row, and the reference product
+    gives each half its own checkbox (G57530-01 p. 72, both boxes; committed at G57535-02 pp.
+    491-492). Such a route asks the table for the box it lands on and this function for the box the
+    table cannot name, so both refusals carry the same shape, the same label lookup and the same
+    pages an auditor would check.
+
+    An unknown key raises ``KeyError`` here exactly as :func:`_rule` does, because a route asking for
+    a box the catalogue has not read out of the guide is a defect to fix at the catalogue, not a
+    request to refuse at runtime.
+    """
+
+    definition = PRIVILEGE_BY_KEY[key]
+    return RoutePrivilege(
+        key=key,
+        route=route,
+        help_page=definition.page,
+        v26_page=_V26_PAGES[key],
+    )
