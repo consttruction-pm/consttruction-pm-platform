@@ -25,13 +25,13 @@ export const MODE_LIVE = "live-cubi";
    environment at a time in the owner's order (Enterprise, Scenario, Reports,
    Assistant, Workbench); an unbound environment keeps the sample model and says so. With the
    Workbench bound last, no identity *environment* reads the sample set any more.
-   `resources`, `activities`, `wbs` and `gantt` are different in kind and are named here anyway: they are the
-   four bound surfaces inside the Engineering environment, whose other tabs (costs,
-   progress, baselines, calendars, relationships, reports) are still the prototype's. So for the Resources,
-   Activities, WBS and Gantt tabs the printed mode is the surface's, not the environment's — see `surfaceMode`
+   `resources`, `activities`, `wbs`, `gantt` and `relationships` are different in kind and are named here
+   anyway: they are the five bound surfaces inside the Engineering environment, whose other tabs (costs,
+   progress, baselines, calendars, reports) are still the prototype's. So for those five tabs the printed
+   mode is the surface's, not the environment's — see `surfaceMode`
    and the status line in app.js — and an unbound Engineering tab must never inherit any bound name's live
    claim. They are data ids and not routed environments: no visitor can ask for `/identity/activities`. */
-export const BOUND_ENVIRONMENTS = ["enterprise", "scenario", "reports", "assistant", "workbench", "resources", "activities", "wbs", "gantt"];
+export const BOUND_ENVIRONMENTS = ["enterprise", "scenario", "reports", "assistant", "workbench", "resources", "activities", "wbs", "gantt", "relationships"];
 
 const EVM_READ_CONTRACT = "p6-earned-value-read-model.v1";
 const EVM_PERIOD_CONTRACT = "p6-earned-value-period-series.v1";
@@ -580,8 +580,8 @@ export function environmentDataMode(environment) {
    `gantt` joins with unit 25: every bar is a served window — the stored baseline pair from
    `p6/baselines/{id}/activities` or the answered `actual_start`/`actual_finish` — on an axis built from the
    dates the reads named, so the fixed `2026-09-01..2027-07-31` track, the weekend rule, the summary bars and
-   the critical styling no longer stand under a live label either. */
-const BOUND_TABS = { engineering: ["resources", "activities", "wbs", "gantt"] };
+   the critical styling no longer stand under a live label either; `relationships` joins with unit 26: every row is a served edge of `p6/relationships` folded onto the activity master, so the authored 16-row network, its unitless lag column and its six critical badges no longer stand under a live label either. */
+const BOUND_TABS = { engineering: ["resources", "activities", "wbs", "gantt", "relationships"] };
 
 export function surfaceMode(environment, tab) {
   if (tab && (BOUND_TABS[environment] || []).includes(tab)) return environmentDataMode(tab);
@@ -3066,7 +3066,7 @@ function pendingResourcesView() {
        float, dates as ISO or null, and **no as-of date and no planned start anywhere in it**.
      · Rows answer per project: the register's `CUBI-REF-*` projects answer 0, and the two preview
        fixtures answer 14 (`preview-rps-01`) and 6 (`preview-nse-02`) — 20 in the seeded table, which is
-       the figure `apps/web/e2e/preview-e2e.mjs:6272` asserts on. So the tab's census counts what the
+       the figure `apps/web/e2e/preview-e2e.mjs:6274` asserts on. So the tab's census counts what the
        route answered for the project under the visitor's eyes, and a register project reads as empty.
      · `GET …/p6/wbs` → 200, `p6-wbs-master-api.v1`, rows `{kind, wbs:{wbs_id, parent_kind, parent_wbs_id,
        code, name, sequence_number, record_revision, status, percent_complete_technique, percent_complete}}`
@@ -4322,3 +4322,473 @@ function pendingGanttView() {
 
 
 
+
+/* ============================== Engineering · Relationships tab (map item 26) ==============================
+
+   The Relationships tab was the last Engineering screen whose rows the page was told to invent.
+   `state.eng.links` is the authored 16-row array (`data.js:204-221`), each row
+   `{from, to, type, lag, critical}`, drawn by `renderRelationshipsPage` (`screens-eng.js:530-558` at the cut this
+   unit replaced) with a type `<select>` and a lag `<input>` on every row, a "critical" badge on six of
+   those rows, an `add_relationship` dialog and a `rel-remove` button that both mutated the array in place
+   (`app.js:1061`, `:1101`, `:1108`). Measured on the booted preview at the cut this unit opened on
+   (`cfa616e391e06e91d7dbdb4ca9a6f93702c0d9b9`) in one GET-only pass over the five projects the register
+   lists — 40 requests, 29 distinct method+path pairs, zero non-GET (`D:/Temp/u27/probe-rel.log`) — the
+   platform answers a much larger network, and answers none of the four things the page implied:
+
+     · `GET …/p6/relationships` → **200**, `p6-relationship-api.v1`, envelope `{contract_version,
+       relationships}`; each item is `{contract_version, kind: "p6_relationship",
+       scope: {tenant_id, project_id, project_revision}, relationship: {relationship_id, predecessor_id,
+       successor_id, relationship_type, lag_value, lag_unit, record_revision}}`
+       (`p6_relationship_api.py:39-53`). **238 edges on each of `CUBI-REF-001`, `-002` and `-003`**, 6 on
+       `preview-nse-02`, 15 on `preview-rps-01` — 735 measured, against the 16 rows the page drew. Ids are
+       distinct per project (`CUBI-REF-001-REL-00001`-style on the reference projects, `REL-RPS-100` on
+       the fixture) and every row's `record_revision` is 1.
+     · **Every end of every edge is a served activity.** Folded onto `GET …/p6/activities`
+       (`p6-activity-master-api.v1`, the read item 22 bound): 238/238 edges have both ends inside the 180
+       activity rows on each reference project, 6/6 inside 6 and 15/15 inside 14 on the fixtures; the
+       reference projects carry 179 distinct predecessors and 179 distinct successors. Zero self-loops,
+       zero repeated predecessor/successor/type triples, and a depth-first walk of the served edges found
+       **no cycle** on any of the five projects.
+     · The type vocabulary has four members (`scheduling/relationships.py:10-13`) and the read answered
+       three: `FS` 143, `SS` 65, `FF` 30 on each reference project, and **`SF` zero on all five**. So the
+       filter keeps the option the vocabulary has and prints the served zero behind it.
+     · `lag_value` is a decimal string and never null — `p6_relationship_api.py:49` builds it with
+       `str(Decimal)` — with `"0"` on 179 of the 238 reference edges and `"1"` on the other 59; the
+       fixtures reach `"2"` and `"5"`. `lag_unit` comes from a two-member vocabulary
+       (`scheduling/time_duration.py:11-12`) and answered **`working-day` on all 735 rows**, so the unit is
+       printed beside the number instead of the page's bare, unitless `lag` column.
+     · `GET …/p6/relationships/lag-calendar` → **200**, `p6-relationship-lag-api.v1`, envelope
+       `{contract_version, assignments}` (`http/project_lifecycle_routes.py:5060-5065`) with **zero
+       assignments on all five projects**. The per-edge lag-calendar override register is a real served
+       family that is empty here, which is what its card says.
+     · `GET …/p6/relationships/{id}` → 200 with the byte-identical `relationship` object for an id the
+       list answered; a planted id → **404** carrying `{code, retryable, message_key, available_actions}`
+       with `P6_RELATIONSHIP_NOT_FOUND` (`:5072-5076`). An id is a real address, so the row prints one.
+     · **The list route filters nothing.** `?predecessor_id=<a served id>` and `?page_size=1` each still
+       answered the full 238 edges, so the type filter on this screen is the client narrowing a complete
+       read and says so; changing it costs no request.
+     · **Nothing computed is answered over GET.** `…/p6/schedule/snapshots` → **405**
+       `P6_SCHEDULE_SNAPSHOT_METHOD_NOT_ALLOWED`, the same refusal item 25 measured. The "critical" badge
+       the page painted on six authored rows has no served source, so this tab prints the route's own
+       refusal where the badge stood. The calendar the lag arithmetic would be resolved against is the one
+       `…/p6/schedule/settings` names, and that read is made here for its name and its as-of date.
+
+   The four write affordances stay in the document and change what they mean. `POST`, `PATCH` and `DELETE`
+   do exist on this family (`:5066-5111`, `p6_relationship_api.py:65-81`), each demanding
+   `PROJECT_WRITE`, an owned checkout lease and an `expected_revision`; this line binds reads, and this cut
+   sent no write verb, so the edits card carries `RELATIONSHIP_EDITS_NOT_BOUND` — a code the client
+   observed, not a refusal a route issued — and the handler paths that reach it state that instead of
+   mutating `state.eng.links`.
+
+   Nothing in this block falls back to the sample network. The rows are the served edges in the order the
+   read answered them, an edge whose end the master did not answer is counted and not painted, the lag is
+   the served string, the unit is the served unit, the override count is the register's own, and the
+   critical card is a refusal. */
+
+const REL_LAG_CONTRACT = "p6-relationship-lag-api.v1";
+const REL_SECTION_KEYS = ["edges", "endpoints", "lag", "overrides", "calendar", "critical", "edits"];
+
+/* The stored link-type vocabulary, listed in full so a served zero is distinguishable from a type this
+   document did not look for. `outsideVocabulary` counts any row that answers something else. */
+const REL_TYPE_VOCABULARY = ["FS", "SS", "FF", "SF"];
+
+/* One client-observed code, for the branch no read of this unit can reach. The family answers POST, PATCH
+   and DELETE behind `PROJECT_WRITE`, an owned checkout lease and an integer `expected_revision`
+   (`p6_relationship_api.py:65-81`), and this cut measured only reads. Following `send`, and the way
+   `GANTT_CPM_NOT_BOUND` is used above, it is reported as what this client will not do rather than dressed
+   up as a code the route issued. */
+const REL_EDIT_NOT_BOUND = { code: "RELATIONSHIP_EDITS_NOT_BOUND", retryable: false };
+
+let relTree = {
+  status: "idle", view: null, sections: pendingSections(REL_SECTION_KEYS), error: null, promise: null,
+};
+
+/** The override register's row exactly as `p6_relationship_lag_api.py:142-153` builds it. Every project
+    this unit measured answered the register empty, so no card in this cut claims to have seen a value. */
+function relationshipLagOverrideRecord(row) {
+  const a = (row && row.assignment) || row || {};
+  const text = (value) => (value == null || value === "" ? null : String(value));
+  return {
+    relationshipId: a.relationship_id == null ? "" : String(a.relationship_id),
+    option: text(a.option),
+    calendarId: text(a.calendar_id),
+    calendarVersion: a.calendar_version == null ? null : String(a.calendar_version),
+    revision: a.record_revision == null ? null : String(a.record_revision),
+    contract: text(row && row.contract_version),
+    kind: text(row && row.kind),
+  };
+}
+
+/** One served edge, folded onto the activity rows the master answered for its two ends. The edge itself is
+    `activityLinkRecord`'s shape: the ids, the type, the lag as the route's own decimal string, the unit,
+    and the row's revision. */
+function relationshipEdgeRecord(row, byId) {
+  const link = activityLinkRecord(row);
+  const pred = link.predecessor ? byId.get(link.predecessor) || null : null;
+  const succ = link.successor ? byId.get(link.successor) || null : null;
+  return {
+    ...link,
+    predName: pred ? pred.name : null,
+    predStatus: pred ? pred.status : null,
+    succName: succ ? succ.name : null,
+    succStatus: succ ? succ.status : null,
+    /* Which end the master did not answer, measured per row rather than assumed. All 735 edges measured
+       joined on both ends, so on this preview both flags are false and every row paints whole. */
+    predMissing: !pred,
+    succMissing: !succ,
+    scopeRevision: row && row.scope && row.scope.project_revision != null
+      ? String(row.scope.project_revision)
+      : null,
+    /* A flag on the served string, so a negative lag would print the sign the read carried rather than one
+       this client inferred. Zero of them on all five projects measured. */
+    lagNegative: link.lag != null && Number(link.lag) < 0,
+  };
+}
+
+/** The same depth-first walk the platform runs before it stores an edge (`p6_relationship_api.py:143-164`),
+    run over the edges it answered. A cycle here would mean the read and the write boundary disagree, which
+    is a fact this screen prints instead of hiding behind a drawn arrow. */
+function relationshipHasCycle(adj) {
+  const state = new Map();
+  const stack = [];
+  for (const start of adj.keys()) {
+    if (state.get(start)) continue;
+    stack.push([start, 0]);
+    while (stack.length) {
+      const top = stack[stack.length - 1];
+      const node = top[0];
+      if (top[1] === 0) state.set(node, 1);
+      const neighbours = adj.get(node) || [];
+      let descended = false;
+      while (top[1] < neighbours.length) {
+        const next = neighbours[top[1]];
+        top[1] += 1;
+        const seen = state.get(next);
+        if (seen === 1) return true;
+        if (!seen) {
+          stack.push([next, 0]);
+          descended = true;
+          break;
+        }
+      }
+      if (!descended) {
+        state.set(node, 2);
+        stack.pop();
+      }
+    }
+  }
+  return false;
+}
+
+/** Whether a read answered with an envelope this screen's cards describe. A refusal and a foreign contract
+    are both "no data here", and the card prints which of the two `readError` names; unit 22 settled this
+    rule for a join read (`identity-source.test.mjs:3191`), and the relationships tab applies it to all
+    three of its secondary reads rather than only to the spine. */
+function answeredOnContract(read, expected) {
+  return !!read && read.ok && !contractMismatch(read.payload && read.payload.contract_version, expected);
+}
+
+function buildRelationshipsView({ projectId, edgeRead, lagRegRead, activityRead, settingsRead, cpmRead }) {
+  const edgeRows = edgeRead.ok ? (edgeRead.payload || {}).relationships || [] : [];
+  const activityRows = answeredOnContract(activityRead, ACTIVITY_MASTER_CONTRACT) ? ((activityRead.payload || {}).activities || []).map(activityRecord) : [];
+  const byId = new Map();
+  for (const a of activityRows) if (a.id && !byId.has(a.id)) byId.set(a.id, a);
+  const rows = edgeRows.map((row) => relationshipEdgeRecord(row, byId));
+  const painted = rows.filter((r) => !r.predMissing && !r.succMissing);
+  /* The time base is read for two members only: the calendar the lag unit would resolve against, and the
+     as-of date. `ganttSettingsRecord` is reused rather than re-derived so both tabs print one reading of
+     the same envelope. */
+  const settings = answeredOnContract(settingsRead, GANTT_SETTINGS_CONTRACT) ? ganttSettingsRecord(settingsRead.payload) : null;
+  const assignments = answeredOnContract(lagRegRead, REL_LAG_CONTRACT)
+    ? ((lagRegRead.payload || {}).assignments || []).map(relationshipLagOverrideRecord)
+    : null;
+
+  const typeCounts = {};
+  for (const ty of REL_TYPE_VOCABULARY) typeCounts[ty] = 0;
+  let outsideVocabulary = 0;
+  const lagHist = {};
+  const lagUnitCounts = {};
+  const edgeIds = new Set();
+  const idsSeen = new Set();
+  const tripleSeen = new Set();
+  const pairTypes = new Map();
+  const adj = new Map();
+  let lagNull = 0;
+  let lagZero = 0;
+  let lagNonZero = 0;
+  let lagNegative = 0;
+  let selfLoops = 0;
+  let dupTriples = 0;
+  let dupPairs = 0;
+  let dupIds = 0;
+  for (const r of rows) {
+    if (r.type && typeCounts[r.type] !== undefined) typeCounts[r.type] += 1;
+    else outsideVocabulary += 1;
+    if (r.lag == null) {
+      lagNull += 1;
+    } else {
+      lagHist[r.lag] = (lagHist[r.lag] || 0) + 1;
+      const n = Number(r.lag);
+      if (n === 0) lagZero += 1;
+      else lagNonZero += 1;
+      if (n < 0) lagNegative += 1;
+    }
+    const unit = r.lagUnit || "—";
+    lagUnitCounts[unit] = (lagUnitCounts[unit] || 0) + 1;
+    if (r.id) {
+      if (idsSeen.has(r.id)) dupIds += 1;
+      idsSeen.add(r.id);
+    }
+    const p = r.predecessor || "";
+    const s = r.successor || "";
+    if (p) edgeIds.add(p);
+    if (s) edgeIds.add(s);
+    if (p && p === s) selfLoops += 1;
+    const triple = `${p}|${s}|${r.type || ""}`;
+    if (tripleSeen.has(triple)) dupTriples += 1;
+    else tripleSeen.add(triple);
+    const pair = `${p}|${s}`;
+    if (!pairTypes.has(pair)) pairTypes.set(pair, new Set());
+    pairTypes.get(pair).add(r.type || "");
+    if (!adj.has(p)) adj.set(p, []);
+    adj.get(p).push(s);
+  }
+  /* Repeated triples and multi-type pairs are different figures: one pair the read answered with two types
+     is not a duplicate edge, it is two edges. Both are printed. */
+  for (const set of pairTypes.values()) if (set.size > 1) dupPairs += 1;
+  let lagLo = null;
+  let lagHi = null;
+  for (const key of Object.keys(lagHist)) {
+    const n = Number(key);
+    if (!Number.isFinite(n)) continue;
+    if (lagLo === null || n < Number(lagLo)) lagLo = key;
+    if (lagHi === null || n > Number(lagHi)) lagHi = key;
+  }
+  const overrideJoining = assignments
+    ? assignments.filter((a) => a.relationshipId && idsSeen.has(a.relationshipId)).length
+    : null;
+  const overrideOptions = {};
+  for (const a of assignments || []) {
+    const k = a.option || "—";
+    overrideOptions[k] = (overrideOptions[k] || 0) + 1;
+  }
+
+  return {
+    synthetic: false,
+    pending: false,
+    projectId,
+    /* The edge read is the spine this screen is labelled by; the register and the master are named beside
+       it because the tab reads all three to draw one table. */
+    contract: edgeRead.ok ? (edgeRead.payload || {}).contract_version || null : null,
+    lagContract: lagRegRead.ok ? (lagRegRead.payload || {}).contract_version || null : null,
+    activityContract: activityRead.ok ? (activityRead.payload || {}).contract_version || null : null,
+    settingsContract: settings ? settings.contract : null,
+    scopeRevision: rows.length && rows[0].scopeRevision ? rows[0].scopeRevision : null,
+    dataDate: settings ? settings.dataDate : null,
+    calendar: settings ? settings.calendar : null,
+    rows,
+    typeCounts,
+    outsideVocabulary,
+    lagHist,
+    lagUnitCounts,
+    /* The register's own rows, or null when the read was refused: an empty array and an unanswered
+       register are different sentences and the card prints whichever the read gave. */
+    overrides: assignments,
+    overrideOptions,
+    overrideJoining,
+    criticalityConfig: settings ? settings.criticalityConfig : [],
+    census: {
+      edges: rows.length,
+      painted: painted.length,
+      unpainted: rows.length - painted.length,
+      activities: activityRows.length,
+      edgeEndpoints: edgeIds.size,
+      distinctPred: new Set(rows.map((r) => r.predecessor || "")).size,
+      distinctSucc: new Set(rows.map((r) => r.successor || "")).size,
+      missingPred: rows.filter((r) => r.predMissing).length,
+      missingSucc: rows.filter((r) => r.succMissing).length,
+      distinctIds: idsSeen.size,
+      dupIds,
+      distinctTriples: tripleSeen.size,
+      dupTriples,
+      dupPairs,
+      selfLoops,
+      cyclic: relationshipHasCycle(adj),
+      lagNull,
+      lagZero,
+      lagNonZero,
+      lagNegative,
+      lagDistinct: Object.keys(lagHist).length,
+      lagMin: lagLo,
+      lagMax: lagHi,
+      lagUnits: Object.keys(lagUnitCounts).length,
+      revDistinct: new Set(rows.map((r) => r.revision || "")).size,
+      overrides: assignments ? assignments.length : null,
+    },
+    errors: {
+      edges: readError(edgeRead, ACTIVITY_RELATIONSHIP_CONTRACT),
+      endpoints: readError(activityRead, ACTIVITY_MASTER_CONTRACT),
+      overrides: readError(lagRegRead, REL_LAG_CONTRACT),
+      calendar: readError(settingsRead, GANTT_SETTINGS_CONTRACT),
+    },
+    refused: {
+      edges: refusalOf(edgeRead),
+      endpoints: refusalOf(activityRead),
+      overrides: refusalOf(lagRegRead),
+      calendar: refusalOf(settingsRead),
+      critical: refusalOf(cpmRead),
+    },
+    reads: {
+      edges: edgeRows.length,
+      activities: activityRows.length,
+      painted: painted.length,
+      edgeStatus: edgeRead.status || null,
+      lagRegStatus: lagRegRead.status || null,
+      activityStatus: activityRead.status || null,
+      settingsStatus: settingsRead.status || null,
+      cpmStatus: cpmRead.status || null,
+    },
+  };
+}
+
+/** A section's own refusal: the code the route answered, or CONTRACT_MISMATCH when it answered a contract
+    this screen's cards do not describe. Shared with nothing else so a card cannot inherit another's error. */
+function readError(read, expected) {
+  if (!read) return null;
+  if (read.ok) {
+    return contractMismatch(read.payload && read.payload.contract_version, expected) ? CONTRACT_MISMATCH.code : null;
+  }
+  return read.error ? read.error.code : null;
+}
+
+function buildRelationshipsSections({ edgeRead, lagRegRead, activityRead, settingsRead, cpmRead, view }) {
+  const frame = (read, expected, empty) => {
+    if (!read || !read.ok) return assistantBlockedFrame(read ? read.error : null);
+    if (contractMismatch(read.payload && read.payload.contract_version, expected)) return assistantBlockedFrame(CONTRACT_MISMATCH);
+    return assistantReadyFrame(empty ? "empty" : "ready");
+  }
+  /* Seven frames, each stating the answer its own read gave. Two of them are framed by the same
+     `…/p6/relationships` read because the lag column has no read of its own — the card says so rather
+     than implying a second request — and two are typed by this client: `critical`, whose route answered
+     405 and is framed by that refusal, and `edits`, which no read of this cut reached. */
+  return {
+    edges: frame(edgeRead, ACTIVITY_RELATIONSHIP_CONTRACT, view.census.edges === 0),
+    endpoints: frame(activityRead, ACTIVITY_MASTER_CONTRACT, view.census.activities === 0),
+    lag: frame(edgeRead, ACTIVITY_RELATIONSHIP_CONTRACT, view.census.edges === 0),
+    overrides: frame(lagRegRead, REL_LAG_CONTRACT, !(view.overrides && view.overrides.length)),
+    calendar: frame(settingsRead, GANTT_SETTINGS_CONTRACT, !view.calendar),
+    critical: cpmRead.ok
+      ? assistantBlockedFrame(GANTT_CPM_NOT_BOUND)
+      : assistantBlockedFrame(refusalOf(cpmRead)),
+    edits: assistantBlockedFrame(REL_EDIT_NOT_BOUND),
+  };
+}
+
+async function runRelationships() {
+  relTree = { ...relTree, status: "loading", sections: pendingSections(REL_SECTION_KEYS), error: null, view: null };
+  publish("loading", "relationships");
+  const gate = projectReadGate();
+  if (!gate.allowed) return failRelationships({ code: gate.reason, retryable: false });
+  const ctx = bridgeContext() || {};
+  const projectId = ctx.projectId || "CUBI-REF-001";
+  const base = `/api/projects/${encoded(projectId)}`;
+  /* Five independent GETs and no follow-up. The snapshot read is made on purpose: its 405 is the proof this
+     tab prints in place of a critical badge, and a code the route answered is worth more than one this
+     document typed. The CPM address and the settings address are the same two item 25 measured; the tab
+     reads them for their refusals and their names, not for numbers it would have to compute itself.
+     No filter, sort or row selection costs a request: the route ignores `predecessor_id` and `page_size`
+     (both still answered 238 rows), so a second read would fetch the same envelope again. */
+  const [edgeRead, lagRegRead, activityRead, settingsRead, cpmRead] = await Promise.all([
+    readJson(`${base}/p6/relationships`),
+    readJson(`${base}/p6/relationships/lag-calendar`),
+    readJson(`${base}/p6/activities`),
+    readJson(`${base}/p6/schedule/settings`),
+    readJson(`${base}/p6/schedule/snapshots`),
+  ]);
+  if (!edgeRead.ok) return failRelationships(edgeRead.error);
+  if (contractMismatch(edgeRead.payload && edgeRead.payload.contract_version, ACTIVITY_RELATIONSHIP_CONTRACT)) {
+    return failRelationships(CONTRACT_MISMATCH);
+  }
+  const view = buildRelationshipsView({
+    projectId, edgeRead, lagRegRead, activityRead, settingsRead, cpmRead,
+  });
+  relTree = {
+    ...relTree,
+    status: "ready",
+    view,
+    error: null,
+    sections: buildRelationshipsSections({
+      edgeRead, lagRegRead, activityRead, settingsRead, cpmRead, view,
+    }),
+  };
+  publish("ready", "relationships");
+  return relTree;
+}
+
+function failRelationships(error) {
+  const sections = {};
+  for (const key of REL_SECTION_KEYS) sections[key] = assistantBlockedFrame(error);
+  relTree = { ...relTree, status: "blocked", view: null, sections, error };
+  publish("blocked", "relationships");
+  return relTree;
+}
+
+export function loadRelationships({ force = false } = {}) {
+  if (relTree.promise && !force) return relTree.promise;
+  const run = runRelationships();
+  relTree = { ...relTree, promise: run };
+  return run;
+}
+
+export function relationshipsState() {
+  return relTree;
+}
+
+export function relationshipsView() {
+  if (relTree.view) return relTree.view;
+  if (isEnvironmentBound("relationships")) return pendingRelationshipsView();
+  return null;
+}
+
+export function relationshipsSections() {
+  return relTree.sections;
+}
+
+/* Empty on purpose: a bound table shows frames, not rows, until the platform answers. Every field below is
+   the shape a ready view has, so no card can read a `null` as a served zero. */
+function pendingRelationshipsView() {
+  return {
+    synthetic: false,
+    pending: true,
+    projectId: null,
+    contract: null,
+    lagContract: null,
+    activityContract: null,
+    settingsContract: null,
+    scopeRevision: null,
+    dataDate: null,
+    calendar: null,
+    rows: [],
+    typeCounts: REL_TYPE_VOCABULARY.reduce((acc, ty) => { acc[ty] = null; return acc; }, {}),
+    outsideVocabulary: null,
+    lagHist: {},
+    lagUnitCounts: {},
+    overrides: null,
+    overrideOptions: {},
+    overrideJoining: null,
+    criticalityConfig: [],
+    census: {
+      edges: 0, painted: 0, unpainted: 0, activities: 0, edgeEndpoints: 0,
+      distinctPred: 0, distinctSucc: 0, missingPred: 0, missingSucc: 0,
+      distinctIds: 0, dupIds: 0, distinctTriples: 0, dupTriples: 0, dupPairs: 0,
+      selfLoops: 0, cyclic: false, lagNull: 0, lagZero: 0, lagNonZero: 0, lagNegative: 0,
+      lagDistinct: 0, lagMin: null, lagMax: null, lagUnits: 0, revDistinct: 0, overrides: null,
+    },
+    errors: { edges: null, endpoints: null, overrides: null, calendar: null },
+    refused: { edges: null, endpoints: null, overrides: null, calendar: null, critical: null },
+    reads: {
+      edges: 0, activities: 0, painted: 0,
+      edgeStatus: null, lagRegStatus: null, activityStatus: null, settingsStatus: null, cpmStatus: null,
+    },
+  };
+}

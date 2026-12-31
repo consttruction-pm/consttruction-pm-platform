@@ -7,9 +7,9 @@
 import { t, tr, fmtNum, fmtDate, fmtDateShort, money, pct, workingDaysBetween } from "./i18n.js";
 import { project, activities, activityDetails, activityCodeSets, udfDefs, baselines, wbsNodes, calendars } from "./data.js";
 import { buildRows, nodeStats, nodesById, nodePath, metaValue, rowsToActivities, hasActiveFilter, topNodes, nodeChildren } from "./eng-model.js";
-import { esc, icon, statusBadge, renderResources, renderActivities, renderWbs, renderGanttServed, renderCosts, renderProgress, renderCalendars, renderEngReports, resBook } from "./screens-core.js";
+import { esc, icon, statusBadge, renderResources, renderActivities, renderWbs, renderGanttServed, renderRelationshipsServed, renderCosts, renderProgress, renderCalendars, renderEngReports, resBook } from "./screens-core.js";
 import { RES_TYPE_LABEL, RATE_TYPES, RATE_SOURCES } from "./resources.js";
-import { activitiesState, activitiesView, wbsState, wbsView, ganttState, ganttView } from "./source.js";
+import { activitiesState, activitiesView, wbsState, wbsView, ganttState, ganttView, relationshipsState, relationshipsView } from "./source.js";
 import { lineChart } from "./charts.js";
 import { computeSchedule, logicReport, workdaysBetween } from "./cpm.js";
 import { calendarBook, CAL_SCOPES } from "./calendars.js";
@@ -35,12 +35,12 @@ const meta = (state, id) => state.eng.meta[id] || {};
 export function renderEngineering(state, sub = "activities") {
   const L = state.lang;
   const askAi = `<button class="btn btn--sm btn--primary" type="button" data-action="open-assistant">${icon("spark", "icon-xs")}<span>${esc(t(L, "eng.askAi"))}</span></button>`;
-  /* Three of these tabs are the platform's own screens now: activities and wbs (map items 22, 23) and the
-     Gantt track (map item 25), and Resources binds the register inside the same environment (map item 21).
-     Every bound screen carries its own details card, so the sample dock — which spoke about an authored
-     activity by its invented id — is not mounted on a bound route; on the Gantt tab it would have put a
-     prototype panel naming `A100` beside served bars. */
-  const boundDetails = ["activities", "wbs", "gantt"].includes(sub);
+  /* Four of these tabs are the platform's own screens now: activities and wbs (map items 22, 23), the Gantt
+     track (map item 25) and the relationship network (map item 26), and Resources binds the register inside
+     the same environment (map item 21). Every bound screen carries its own details card, so the sample dock —
+     which spoke about an authored activity by its invented id — is not mounted on a bound route; on the
+     relationships tab it would have put a prototype panel naming `A100` beside served edges. */
+  const boundDetails = ["activities", "wbs", "gantt", "relationships"].includes(sub);
   const mobileDetails = !boundDetails && state.device !== "desktop" && state.eng.detailsOpen && state.eng.selectedId;
 
   let body;
@@ -54,7 +54,7 @@ export function renderEngineering(state, sub = "activities") {
   else if (sub === "progress") body = `<div class="eng-sub">${legacyBar(state, sub)}${renderProgress(state)}</div>`;
   else if (sub === "calendars") body = `<div class="eng-sub">${legacyBar(state, sub)}${renderCalendars(state)}</div>`;
   else if (sub === "baselines") body = renderBaselines(state);
-  else if (sub === "relationships") body = renderRelationshipsPage(state);
+  else if (sub === "relationships") body = renderRelationshipsServed(state);
   else if (sub === "reports") body = `<div class="eng-sub">${legacyBar(state, sub)}${renderEngReports(state)}</div>`;
   else body = renderUnknownSurface(state, sub);
 
@@ -95,9 +95,9 @@ export function renderEngineering(state, sub = "activities") {
               ? (((wbsView() || {}).nodes) || []).length
               : key === "gantt" && ganttState().status === "ready"
                 ? (((ganttView() || {}).rows) || []).length
-                : null;
+                : key === "relationships" && relationshipsState().status === "ready" ? (((relationshipsView() || {}).census) || {}).edges : null;
           const chip = boundCount != null ? `<span class="count">${fmtNum(L, boundCount)}</span>`
-            : key === "activities" || key === "wbs" || key === "gantt" ? "" : key === "relationships" ? `<span class="count">${fmtNum(L, state.eng.links.length)}</span>` : "";
+            : key === "activities" || key === "wbs" || key === "gantt" || key === "relationships" ? "" : "";
           const href = key === "reports" ? "#/engineering/reports" : `#/engineering/${key}`;
           return `<a href="${href}" ${sub === key ? 'aria-current="page"' : ""}>${icon(ic, "icon-xs")}${esc(t(L, label))}${chip}</a>`;
         }).join("")}
@@ -522,37 +522,5 @@ function renderBaselines(state) {
       <tbody>${list.map(({ a, v }) => `<tr><td class="mono">${a.id}</td><td>${esc(tr(L, a.name))}</td><td class="num">${esc(fmtDate(L, a.baselineFinish))}</td><td class="num">${esc(fmtDate(L, a.finish))}</td><td class="num ${varianceClass(v)}">${v > 0 ? "+" : ""}${fmtNum(L, v)} ${L === "fa" ? "روز" : "d"}</td><td>${statusBadge(L, a.status)}</td></tr>`).join("")}</tbody></table>
     </div>
     <div class="context-note" style="margin:10px 14px">${icon("lock", "icon-sm")}<span>${esc(t(L, "eng.setBaselineBlocked"))}</span></div>
-  </div>`;
-}
-
-/* ============================== Relationships ============================== */
-
-function renderRelationshipsPage(state) {
-  const L = state.lang;
-  const filter = state.eng.relTypeFilter || "all";
-  const list = state.eng.links.filter((l) => filter === "all" || l.type === filter);
-  return `<div class="eng-wbs-page">
-    <div class="eng-wbs-head">
-      <div><div class="caps-label page-head__eyebrow">${esc(t(L, "eng.tabRelationships"))}</div><h2 class="eng-wbs-title">${esc(t(L, "eng.relationshipsTitle"))}</h2><p class="eng-wbs-sub">${esc(t(L, "eng.relationshipsSub"))}</p></div>
-      <div class="row">
-        <select class="select" data-action="rel-filter" aria-label="${esc(t(L, "eng.type"))}">
-          ${["all", "FS", "SS", "FF", "SF"].map((ty) => `<option value="${ty}" ${filter === ty ? "selected" : ""}>${ty === "all" ? esc(t(L, "eng.filterAll")) : ty}</option>`).join("")}
-        </select>
-        <button class="btn btn--sm btn--primary" type="button" data-action="add-relationship">${icon("plus", "icon-xs")}${esc(t(L, "eng.addRelationship"))}</button>
-        <button class="btn btn--sm" type="button" data-action="export">${icon("download", "icon-xs")}${esc(t(L, "common.export"))}</button>
-      </div>
-    </div>
-    <div class="dt-wrap">
-      <table class="dt rel-page-table"><thead><tr><th>${esc(t(L, "eng.predecessorId"))}</th><th>${esc(t(L, "eng.successorId"))}</th><th>${esc(t(L, "eng.type"))}</th><th class="num">${esc(t(L, "eng.lag"))}</th><th>${esc(t(L, "common.status"))}</th><th></th></tr></thead>
-      <tbody>${list.map((l) => {
-        const f = activities.find((a) => a.id === l.from); const to = activities.find((a) => a.id === l.to);
-        return `<tr><td><span class="mono">${l.from}</span> <span class="tertiary">${esc(tr(L, f?.name))}</span></td><td><span class="mono">${l.to}</span> <span class="tertiary">${esc(tr(L, to?.name))}</span></td>
-          <td><select class="select rel-select" data-action="rel-type" data-from="${l.from}" data-to="${l.to}" aria-label="${esc(t(L, "eng.type"))}">${["FS", "SS", "FF", "SF"].map((ty) => `<option ${l.type === ty ? "selected" : ""}>${ty}</option>`).join("")}</select></td>
-          <td class="num"><input class="input rel-lag" type="text" inputmode="numeric" pattern="-?[0-9]{1,3}" value="${l.lag}" data-action="rel-lag" data-from="${l.from}" data-to="${l.to}" aria-label="${esc(t(L, "eng.lag"))}" /></td>
-          <td>${l.critical ? `<span class="badge badge--danger">${esc(t(L, "common.critical"))}</span>` : "—"}</td>
-          <td><button class="row-icon" type="button" data-action="rel-remove" data-from="${l.from}" data-to="${l.to}" aria-label="${esc(t(L, "eng.remove"))}">${icon("trash", "icon-xs")}</button></td></tr>`;
-      }).join("")}</tbody></table>
-    </div>
-    <div class="context-note" style="margin:10px 14px">${icon("info", "icon-sm")}<span>${esc(t(L, "eng.relEditNote"))} · ${esc(t(L, "eng.lagHint"))}</span></div>
   </div>`;
 }

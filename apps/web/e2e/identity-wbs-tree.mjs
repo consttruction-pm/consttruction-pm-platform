@@ -1001,25 +1001,26 @@ async function main() {
       record("WB-CHIP-wbs-tab-carries-the-served-project", live.meta.includes(target), live.meta);
       record("WB-CHIP-the-nav-count-is-the-answered-nodes",
         Number(String(live.nav || "").replace(/[^\d]/g, "")) === truth.count, { chip: live.nav, route: truth.count });
-      /* And the sibling moves again. Map item 25 bound the gantt route and deleted the authored schedule
-         that made it the sample side of this comparison, so the leg now steps to the relationships tab,
-         which paints the prototype's links over the prototype's activities and holds no served node, no
+      /* And the sibling moves again. Map item 25 bound the gantt route and deleted the authored schedule that
+         made it the sample side of this comparison, and map item 26 bound relationships and deleted the
+         prototype link table the leg stepped to next. Calendars is the sample side now: it paints the
+         prototype's calendar book over the prototype's activities, and holds no served node, no
          `data-wbs-tree` and no bound row of any kind. */
-      await page.evaluate(`location.hash = "#/engineering/relationships"`);
+      await page.evaluate(`location.hash = "#/engineering/calendars"`);
       await page.waitFor(
-        `(() => document.querySelectorAll(".rel-page-table tbody tr").length > 0 && Boolean(document.querySelector('[data-action="add-relationship"]')))()`,
-        "the relationships tab paints its authored link table", PAINT_WAIT,
+        `(() => document.querySelectorAll("tr[data-cal]").length > 0 && Boolean(document.querySelector(".cal-cell")))()`,
+        "the calendars tab paints its authored book", PAINT_WAIT,
       );
       const sibling = await page.evaluate(`(() => ({
         chip: (document.querySelector(".statusbar__demo") || {}).textContent || "",
         boundRows: document.querySelectorAll("tr.wbs-row").length,
         wbsTree: Boolean(document.querySelector("[data-wbs-tree]")),
-        links: document.querySelectorAll(".rel-page-table tbody tr").length,
+        authored: document.querySelectorAll("tr[data-cal]").length,
       }))()`);
       observed.chip_sibling = sibling;
       record("WB-CHIP-sibling-tab-is-labelled-sample", /demo|sample|نمونه/i.test(sibling.chip), sibling.chip);
-      record("WB-CHIP-sibling-tab-holds-no-bound-rows", sibling.boundRows === 0 && !sibling.wbsTree && sibling.links > 0,
-        sibling);
+      record("WB-CHIP-sibling-tab-holds-no-bound-rows",
+        sibling.boundRows === 0 && !sibling.wbsTree && sibling.authored > 0, sibling);
       await page.evaluate(`location.hash = "#/engineering/wbs"`);
       await page.waitFor(`document.querySelectorAll("tr.wbs-row").length > 0`,
         "the hierarchy repaints when the tab is re-entered", PAINT_WAIT);

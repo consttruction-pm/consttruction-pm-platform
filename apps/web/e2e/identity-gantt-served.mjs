@@ -1837,45 +1837,91 @@ async function main() {
       record("GT-CHIP-the-open-tab-is-the-one-marked-current",
         ganttChip?.current && nav.links.filter((row) => row.current).length === 1,
         nav.links.filter((row) => row.current).map((row) => row.href));
-      record("GT-CHIP-the-unbound-tabs-print-no-count-and-relationships-does",
-        nav.links.filter((row) => ["costs", "progress", "baselines", "calendars", "reports"].includes(row.href.split("/").pop()))
-          .every((row) => row.count === null) && relChip?.count !== null,
+      /* Map item 26 moved the relationships chip off the module's authored edge list, so this header no longer
+         carries a number that no read answers. A bound tab shows nothing until its own read is ready and the
+         read's figure afterwards, and the relationships read belongs to the relationships leg, not to this one —
+         so what this session can prove is the negative on both sides: no count on a tab with no read, no count
+         on a bound tab whose read this page never asked for, and the authored sixteen nowhere on the header. */
+      record("GT-CHIP-no-tab-without-an-answered-read-prints-a-count",
+        nav.links.filter((row) => ["costs", "progress", "baselines", "calendars", "reports", "relationships"]
+          .includes(row.href.split("/").pop())).every((row) => row.count === null),
         nav.links.map((row) => [row.href, row.count]));
-      /* The relationships chip is the module's authored edge list — the one figure on this header that no read
-         answers, which is why the bound tab beside it must not borrow it. */
       const authored = await page.evaluate(`import("/identity/assets/js/data.js").then((m) => (m.links || []).map((l) => [l.from, l.to, l.type]))`,
         { awaitPromise: true });
       observed.authored_links = authored;
-      record("GT-CHIP-the-relationships-chip-counts-the-module-not-the-read",
-        relChip?.count === num((authored || []).length)
+      record("GT-CHIP-the-header-claims-no-authored-edge-count",
+        relChip?.count === null && !nav.links.some((row) => row.count === num((authored || []).length))
           && (authored || []).length !== truth.counts.links,
-        { chip: relChip?.count, authored: (authored || []).length, served: truth.counts.links });
+        { chip: relChip?.count, authored: (authored || []).length, served: truth.counts.links,
+          counts: nav.links.map((row) => [row.href, row.count]) });
 
       /* The round trip is measured from here, not from the top of the session: the boot load put nine contract
          reads in the same ledger, and a claim that leaving and returning asks nothing would be a claim about the
          whole page session if the array were not emptied first. GT-DOCUMENT empties it the same way before it
          counts the load's own requests. */
+      /* The sample side of this round trip moved with map item 26: the relationships tab has a read of its own
+         now, so it can no longer prove that a tab beside the bound one draws the module and asks the platform
+         nothing. Calendars can. It is one of the five tabs the bound WBS screen's usage note still names as
+         authored, it draws the module's calendar book, and it issues no read of its own. */
       requests.length = 0;
-      const rel = await page.evaluate(`(() => {
-        location.hash = "#/engineering/relationships";
+      const moved = await page.evaluate(`(() => {
+        location.hash = "#/engineering/calendars";
         return true;
       })()`);
-      await page.waitFor(`(() => document.querySelectorAll(".rel-page-table tbody tr").length > 0)()`,
-        "the prototype relationships table paints", 20000);
-      const relPage = await page.evaluate(`(() => ({
+      await page.waitFor(`(() => document.querySelectorAll("tr[data-cal]").length > 0)()`,
+        "the prototype calendar book paints", 20000);
+      /* One harvest, used for the tab as it lands and again under each scope chip, so the three samples cannot
+         be described by three tables that drifted apart. */
+      const calHarvest = `(() => ({
         servedTrack: Boolean(document.querySelector("[data-gantt-served]")),
         gsRows: document.querySelectorAll("tr.gs-row").length,
-        rows: document.querySelectorAll(".rel-page-table tbody tr").length,
-        ids: Array.from(document.querySelectorAll(".rel-page-table tbody td .mono")).slice(0, 4).map((el) => el.textContent.trim()),
+        rows: document.querySelectorAll("tr[data-cal]").length,
+        cells: document.querySelectorAll(".cal-cell").length,
+        ids: Array.from(document.querySelectorAll("tr[data-cal]")).map((r) => r.dataset.id),
+        scopes: Array.from(document.querySelectorAll("tr[data-cal]")).map((r) => r.dataset.scope),
+        chip: (document.querySelector('.cal-tab[aria-selected="true"]') || { dataset: {} }).dataset.scope || null,
         text: document.querySelector(".eng-workspace")?.textContent.replace(/\\s+/g, " ").trim().slice(0, 400) || "",
-      }))()`);
-      observed.relationships_tab = relPage;
-      record("GT-CHIP-the-relationships-tab-is-not-a-served-track",
-        rel && !relPage.servedTrack && relPage.gsRows === 0 && relPage.rows > 0, relPage);
-      record("GT-CHIP-the-relationships-tab-names-activities-the-master-never-answered",
-        relPage.ids.every((id) => (authored || []).some(([from, to]) => from === id || to === id))
-          && relPage.ids.some((id) => !truth.ids.has(id)),
-        { printed: relPage.ids, sampleIds: before.dom.sampleIds.slice(0, 4) });
+      }))()`;
+      const authoredCals = await page.evaluate(`import("/identity/assets/js/data.js").then((m) => (m.calendars || []).map((c) => [String(c.id), String(c.scope)]))`,
+        { awaitPromise: true });
+      const calPage = await page.evaluate(calHarvest);
+      observed.calendars_tab = { moved, calPage, authoredCals: authoredCals || [] };
+      record("GT-CHIP-the-calendars-tab-is-not-a-served-track",
+        moved && !calPage.servedTrack && calPage.gsRows === 0 && calPage.rows > 0 && calPage.cells > 0, calPage);
+      /* The screen prints one scope of the book at a time behind the Global/Project/Resource chips, which is
+         what the witness caught this leg asserting wrongly. The claim it can make is the one the module
+         supports: the rows under the selected chip are that scope's entries, in the book's order, and no other
+         scope's rows are on the page. Then each chip is clicked, still inside the empty request window, so the
+         tab is shown to draw the module's whole book across its three scopes while asking the platform nothing. */
+      const CAL_SCOPES = ["global", "project", "resource"];
+      const byScope = (sc) => (authoredCals || []).filter(([, scope]) => scope === sc).map(([id]) => id);
+      record("GT-CHIP-the-calendars-tab-prints-the-selected-scope-of-the-module-s-book",
+        CAL_SCOPES.every((sc) => byScope(sc).length > 0) && calPage.chip === "project"
+          && JSON.stringify(calPage.ids) === JSON.stringify(byScope("project"))
+          && calPage.scopes.every((sc) => sc === calPage.chip),
+        { printed: calPage.ids, chip: calPage.chip, book: CAL_SCOPES.map((sc) => [sc, byScope(sc)]) });
+      const switches = [];
+      for (const sc of ["global", "resource", "project"]) {
+        await page.evaluate(`(() => { const el = document.querySelector('.cal-tab[data-scope="${sc}"]');
+          if (!el) return false; el.click(); return true; })()`);
+        await page.waitFor(`(() => { const el = document.querySelector('.cal-tab[aria-selected="true"]');
+          return Boolean(el) && el.dataset.scope === ${JSON.stringify(sc)}
+            && document.querySelectorAll("tr[data-cal]").length > 0; })()`,
+          `the ${sc} calendar scope paints its own rows`, PAINT_WAIT);
+        switches.push(await page.evaluate(calHarvest));
+      }
+      observed.cal_scope_switches = switches.map((row) => [row.chip, row.ids, row.rows, row.cells]);
+      record("GT-CHIP-each-calendars-scope-chip-prints-its-own-authored-rows",
+        switches.length === 3 && switches.every((row) => row.cells > 0 && row.ids.length > 0
+          && JSON.stringify(row.ids) === JSON.stringify(byScope(row.chip))
+          && row.scopes.every((sc) => sc === row.chip)),
+        switches.map((row) => [row.chip, row.ids, byScope(row.chip || "none")]));
+      record("GT-CHIP-the-calendars-tab-rows-are-the-module-s-book",
+        (authoredCals || []).length > 0
+          && new Set(switches.flatMap((row) => row.ids)).size === (authoredCals || []).length
+          && switches.every((row) => row.ids.every((id) => (authoredCals || []).some(([cid]) => cid === id))),
+        { printed: switches.map((row) => [row.chip, row.ids]), authored: authoredCals,
+          servedActivities: [...truth.ids].slice(0, 4) });
 
       await page.evaluate(`(() => { location.hash = "#/engineering/gantt"; return true; })()`);
       await page.waitFor(`(() => {
@@ -2274,7 +2320,7 @@ async function main() {
     load_paths: observed.load_paths,
     nav: observed.nav,
     authored_links: observed.authored_links,
-    relationships_tab: observed.relationships_tab,
+    calendars_tab: observed.calendars_tab,
     returned: observed.returned,
     leftovers: observed.leftovers,
     legacy_handles: observed.legacy_handles,

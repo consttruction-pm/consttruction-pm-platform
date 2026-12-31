@@ -11,7 +11,7 @@ import {
 import { calendarBook, CAL_SCOPES } from "./calendars.js";
 import { resourceBook, RES_TYPE_LABEL, RATE_TYPES, PROFICIENCY_LEVELS } from "./resources.js";
 import { lineChart, sparkline } from "./charts.js";
-import { workbenchView, workbenchSections, workbenchAction, resourcesView, resourcesSections, activitiesView, activitiesSections, wbsView, wbsSections, ganttView, ganttSections } from "./source.js";
+import { workbenchView, workbenchSections, workbenchAction, resourcesView, resourcesSections, activitiesView, activitiesSections, wbsView, wbsSections, ganttView, ganttSections, relationshipsView, relationshipsSections } from "./source.js";
 
 /* One section frame for every data state a bound screen can be in: the read is running, it answered,
    it answered with nothing, or the platform refused it and gave a code. A refusal never silently
@@ -2110,5 +2110,271 @@ export function renderEngReports(state) {
       <div style="flex:1;min-width:240px"><div class="strong">${esc(t(L, "rep.reportTitle"))} — ${esc(t(L, "rep.periodOpt"))}</div><div class="tertiary" style="font-size:11px;margin-top:2px">R03 · ${esc(t(L, "rep.draft"))} · ${esc(fmtDate(L, project.dataDate))}</div></div>
       <a class="btn btn--sm" href="#/reports">${esc(t(L, "common.open"))}${icon("chevron-right", "icon-xs icon-directional")}</a>
     </div></div>
+  </div>`;
+}
+/* The bound Relationships tab (map item 26). Every row is one edge the platform answered: the two ends, the
+   type, the lag as the route's own decimal string with the unit that string came in, and the record revision.
+   The screen this replaces drew `state.eng.links` - the sixteen rows authored at `data.js:204-221`, which
+   answer FS x13 and SS x3 and carry a `critical` literal on six of them - and offered a per-row type select
+   naming all four codes, an integer lag input with no unit beside it, and add/remove affordances that rewrote
+   that array in the page (`screens-eng.js:528-558` at the cut this unit replaced). Measured on the booted
+   preview at `cfa616e391e06e91d7dbdb4ca9a6f93702c0d9b9` across the five projects the register lists, with 40
+   GETs and zero non-GET, the same family answers 735 edges (238 on each reference project, 15 and 6 on the
+   preview ones): FS, SS and FF only, `working-day` as the unit on every row, lag from `0` to `1` with nothing
+   negative, both ends of every edge present in the activity master, no self-loop, no repeated triple and no
+   cycle, a lag-calendar that answers 200 with zero assignments on all five projects, and no computed
+   criticality - `.../p6/schedule/snapshots` answers 405. So the table below prints the served network, and the
+   invented criticality, the unitless lag and the four write affordances give way to what the reads answered. */
+export function renderRelationshipsServed(state) {
+  const L = state.lang;
+  const view = relationshipsView();
+  const sections = relationshipsSections() || {};
+  const rows = (view && view.rows) || [];
+  const census = (view && view.census) || {};
+  const reads = (view && view.reads) || {};
+  const typeCounts = (view && view.typeCounts) || {};
+  const lagHist = (view && view.lagHist) || {};
+  const lagUnitCounts = (view && view.lagUnitCounts) || {};
+  const overrides = view ? view.overrides : null;
+  const overrideOptions = (view && view.overrideOptions) || {};
+  const criticalityConfig = (view && view.criticalityConfig) || [];
+  const na = `<span class="tertiary">${esc(t(L, "eng.gtNoValue"))}</span>`;
+  const mono = (value) => (value == null || value === "" ? na : `<span class="mono">${esc(value)}</span>`);
+  const facts = (pairs) => `<div class="res-facts">${pairs.map(([key, value]) => `<div class="res-fact"><span class="caps-label">${esc(t(L, key))}</span><span>${value}</span></div>`).join("")}</div>`;
+  const refusalNote = (refusal) => `<p class="mono tertiary" style="font-size:10px;margin-top:8px">${esc(t(L, "eng.gtRefusalNote", {
+    code: refusal && refusal.code ? refusal.code : "—",
+    status: refusal && refusal.status != null ? refusal.status : "—",
+    key: refusal && refusal.messageKey ? refusal.messageKey : "—",
+    retry: refusal ? String(refusal.retryable === true) : "—",
+  }))}</p>`;
+  const refusedOf = (key) => (view && view.refused && view.refused[key]) || null;
+
+  /* The filter is the client's own narrowing of a complete read. Measured: `?predecessor_id=` and
+     `?page_size=1` both still answered all 238 edges, so the route filters nothing and no request is made
+     when this select changes — the count beside each option is the read's, not a page's. */
+  /* The four types the sample screen's selects offered. Measured, the read answered FS, SS and FF and never
+     once answered SF on any of the five projects, while the authored network itself carries only FS and SS —
+     so a zero beside an option here is a fact about the read, not a page that has not loaded. The list stays
+     in this screen instead of coming from the read because the select has to name the option the platform
+     did not answer for the filter to be honest about it. */
+  const RL_TYPES = ["FS", "SS", "FF", "SF"];
+  const filter = state.eng.relTypeFilter || "all";
+  const matched = filter === "all" ? rows : rows.filter((r) => (r.type || "") === filter);
+  const unitList = Object.keys(lagUnitCounts);
+
+  const rowFor = (r) => {
+    const join = r.predMissing && r.succMissing ? "neither" : r.predMissing ? "pred" : r.succMissing ? "succ" : "both";
+    return `<tr class="rl-row" data-rel-row data-id="${esc(r.id)}" data-type="${esc(r.type || "")}"
+        data-lag="${esc(r.lag == null ? "" : r.lag)}" data-lag-unit="${esc(r.lagUnit || "")}"
+        data-join="${join}" data-rev="${esc(r.revision == null ? "" : r.revision)}">
+      <td class="mono" style="font-size:10px">${esc(r.id)}</td>
+      <td class="mono" style="font-size:10px">${esc(r.predecessor || "—")}${r.predMissing
+        ? ` <span class="badge badge--warning">${esc(t(L, "eng.rlEndAbsent"))}</span>` : ""}</td>
+      <td>${r.predName == null ? na : esc(r.predName)}</td>
+      <td class="mono" style="font-size:10px">${esc(r.successor || "—")}${r.succMissing
+        ? ` <span class="badge badge--warning">${esc(t(L, "eng.rlEndAbsent"))}</span>` : ""}</td>
+      <td>${r.succName == null ? na : esc(r.succName)}</td>
+      <td><span class="badge badge--neutral mono">${esc(r.type || "—")}</span></td>
+      <td class="num"><span class="mono">${esc(r.lag == null ? "—" : r.lag)}</span>${r.lagUnit
+        ? ` <span class="mono tertiary" style="font-size:10px">${esc(r.lagUnit)}</span>` : ""}</td>
+      <td class="num">${mono(r.revision)}</td>
+    </tr>`;
+  };
+
+  return `<div class="page" style="max-width:none;padding:14px 16px" data-rel-served
+      data-rel-edges="${fmtNum(L, census.edges || 0)}" data-rel-painted="${fmtNum(L, census.painted || 0)}"
+      data-rel-unpainted="${fmtNum(L, census.unpainted || 0)}" data-rel-shown="${fmtNum(L, matched.length)}"
+      data-rel-activities="${fmtNum(L, census.activities || 0)}" data-rel-endpoints="${fmtNum(L, census.edgeEndpoints || 0)}"
+      data-rel-missing-pred="${fmtNum(L, census.missingPred || 0)}" data-rel-missing-succ="${fmtNum(L, census.missingSucc || 0)}"
+      data-rel-distinct-ids="${fmtNum(L, census.distinctIds || 0)}" data-rel-dup-ids="${fmtNum(L, census.dupIds || 0)}"
+      data-rel-dup-triples="${fmtNum(L, census.dupTriples || 0)}" data-rel-dup-pairs="${fmtNum(L, census.dupPairs || 0)}"
+      data-rel-self-loops="${fmtNum(L, census.selfLoops || 0)}" data-rel-cyclic="${census.cyclic ? "true" : "false"}"
+      data-rel-lag-zero="${fmtNum(L, census.lagZero || 0)}" data-rel-lag-nonzero="${fmtNum(L, census.lagNonZero || 0)}"
+      data-rel-lag-null="${fmtNum(L, census.lagNull || 0)}" data-rel-lag-negative="${fmtNum(L, census.lagNegative || 0)}"
+      data-rel-lag-distinct="${fmtNum(L, census.lagDistinct || 0)}" data-rel-lag-min="${esc(census.lagMin == null ? "" : census.lagMin)}"
+      data-rel-lag-max="${esc(census.lagMax == null ? "" : census.lagMax)}" data-rel-lag-units="${esc(unitList.join("+"))}"
+      data-rel-overrides="${census.overrides == null ? "" : fmtNum(L, census.overrides)}"
+      data-rel-sf="${fmtNum(L, typeCounts.SF == null ? 0 : typeCounts.SF)}"
+      data-rel-critical-code="${esc((refusedOf("critical") || {}).code || (sections.critical || {}).code || "")}"
+      data-rel-edits-code="${esc((sections.edits || {}).code || "")}"
+      data-rel-contract="${esc((view && view.contract) || "")}" data-rel-lag-contract="${esc((view && view.lagContract) || "")}"
+      data-rev-distinct="${fmtNum(L, census.revDistinct || 0)}">
+    <div class="page-head">
+      <div><div class="caps-label page-head__eyebrow">${esc(t(L, "eng.tabRelationships"))}</div>
+        <h1 class="page-head__title">${esc(t(L, "eng.rlTitle"))}</h1>
+        <p class="page-head__sub">${esc(t(L, "eng.rlBoundSub", { project: view && view.projectId ? view.projectId : "—" }))}</p></div>
+      <div class="page-head__actions"><span class="mono tertiary" style="font-size:10px">${esc(t(L, "eng.rlHelpRef"))}</span></div>
+    </div>
+    <div class="row" style="gap:6px;margin:0 0 10px;flex-wrap:wrap">
+      <select class="select rl-filter" data-action="rel-filter" aria-label="${esc(t(L, "eng.rlFilterLabel"))}" style="width:190px">
+        ${["all"].concat(RL_TYPES).map((ty) => `<option value="${ty}" ${filter === ty ? "selected" : ""}>${ty === "all"
+          ? esc(t(L, "eng.rlFilterAll", { n: fmtNum(L, census.edges || 0) }))
+          : `${ty} ${fmtNum(L, typeCounts[ty] == null ? 0 : typeCounts[ty])}`}</option>`).join("")}
+      </select>
+      <button class="btn btn--sm" type="button" data-action="source-retry">${icon("redo", "icon-xs")}${esc(t(L, "state.retry"))}</button>
+      <button class="btn btn--sm" type="button" data-action="rel-write-blocked">${icon("plus", "icon-xs")}${esc(t(L, "eng.addRelationship"))}</button>
+      <span class="spacer"></span>
+      <span class="badge badge--neutral">${esc(t(L, "eng.gtReadOnly"))}</span>
+      <span class="mono tertiary" style="font-size:10px">${esc(view && view.contract ? view.contract : t(L, "eng.gtNoContract"))}${view && view.lagContract ? ` · ${esc(view.lagContract)}` : ""}${view && view.scopeRevision != null ? ` · ${esc(t(L, "eng.gtScopeRevField"))} ${esc(String(view.scopeRevision))}` : ""}</span>
+    </div>
+
+    <div class="card" data-rel-network>
+      <div class="card__head"><h2 class="card__title">${icon("network", "icon-sm")}${esc(t(L, "eng.rlNetworkCard"))}</h2>
+        <span class="caps-label">GET …/p6/relationships · ${esc((view && view.contract) || t(L, "eng.gtNoContract"))}</span></div>
+      ${dataState(L, sections.edges, { emptyKey: "eng.rlNetworkEmpty", skeleton: 5 }) || `<div class="dt-wrap" style="max-height:460px">
+        <table class="dt rl-table" data-rel-table data-rel-shown="${fmtNum(L, matched.length)}">
+          <thead><tr><th>${esc(t(L, "eng.rlColId"))}</th><th>${esc(t(L, "eng.rlColPred"))}</th><th>${esc(t(L, "eng.rlColPredName"))}</th>
+            <th>${esc(t(L, "eng.rlColSucc"))}</th><th>${esc(t(L, "eng.rlColSuccName"))}</th>
+            <th>${esc(t(L, "eng.type"))}</th><th class="num">${esc(t(L, "eng.rlColLag"))}</th>
+            <th class="num">${esc(t(L, "eng.gtRevField"))}</th></tr></thead>
+          <tbody>${matched.map(rowFor).join("")}</tbody>
+        </table></div>`}
+      <p class="mono tertiary" style="font-size:10px;margin:8px 14px 4px" data-rel-census>${esc(t(L, "eng.rlCensus", {
+        edges: fmtNum(L, census.edges || 0),
+        ids: fmtNum(L, census.distinctIds || 0),
+        activities: fmtNum(L, census.activities || 0),
+        pred: fmtNum(L, census.distinctPred || 0),
+        succ: fmtNum(L, census.distinctSucc || 0),
+        endpoints: fmtNum(L, census.edgeEndpoints || 0),
+        painted: fmtNum(L, census.painted || 0),
+      }))}</p>
+      <p class="mono tertiary" style="font-size:10px;margin:0 14px 12px" data-rel-integrity>${esc(t(L, "eng.rlIntegrity", {
+        selfLoops: fmtNum(L, census.selfLoops || 0),
+        dupTriples: fmtNum(L, census.dupTriples || 0),
+        dupPairs: fmtNum(L, census.dupPairs || 0),
+        dupIds: fmtNum(L, census.dupIds || 0),
+        cyclic: census.cyclic ? t(L, "eng.rlCyclicYes") : t(L, "eng.rlCyclicNo"),
+        rev: fmtNum(L, census.revDistinct || 0),
+      }))}</p>
+      ${filter !== "all" ? `<p class="mono tertiary" style="font-size:10px;margin:0 14px 12px">${esc(t(L, "eng.rlFilterNote", {
+        shown: fmtNum(L, matched.length), total: fmtNum(L, census.edges || 0), type: filter,
+      }))}</p>` : ""}
+      ${refusedOf("edges") ? refusalNote(refusedOf("edges")) : ""}
+    </div>
+
+    <div class="card" style="margin-top:12px" data-rel-endpoints>
+      <div class="card__head"><h2 class="card__title">${icon("table", "icon-sm")}${esc(t(L, "eng.rlEndpointsCard"))}</h2>
+        <span class="caps-label">GET …/p6/activities · ${esc((view && view.activityContract) || t(L, "eng.gtNoContract"))}</span></div>
+      <div class="card__body">
+        ${dataState(L, sections.endpoints, { emptyKey: "eng.rlEndpointsEmpty", skeleton: 2, compact: true }) || facts([
+          ["eng.rlMasterField", `<span class="mono">${fmtNum(L, census.activities || 0)}</span> ${esc(t(L, "eng.rlRowsWord"))}`],
+          ["eng.rlJoinedField", `<span class="mono">${fmtNum(L, census.painted || 0)}</span> ${esc(t(L, "eng.rlOfEdges", { n: fmtNum(L, census.edges || 0) }))}`],
+          ["eng.rlAbsentField", census.missingPred || census.missingSucc
+            ? `<span class="mono">${fmtNum(L, census.missingPred || 0)} ${esc(t(L, "eng.rlPredWord"))} · ${fmtNum(L, census.missingSucc || 0)} ${esc(t(L, "eng.rlSuccWord"))}</span>`
+            : `<span class="tertiary">${esc(t(L, "eng.rlNoneAbsent"))}</span>`],
+          ["eng.rlFanField", `<span class="mono">${fmtNum(L, census.distinctPred || 0)} → ${fmtNum(L, census.distinctSucc || 0)}</span>`],
+        ])}
+        <div class="context-note" style="margin-top:8px">${icon("info", "icon-sm")}<span>${esc(t(L, "eng.rlEndpointsNote", {
+          endpoints: fmtNum(L, census.edgeEndpoints || 0), activities: fmtNum(L, census.activities || 0),
+        }))}</span></div>
+        ${refusedOf("endpoints") ? refusalNote(refusedOf("endpoints")) : ""}
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:12px" data-rel-lag>
+      <div class="card__head"><h2 class="card__title">${icon("clock", "icon-sm")}${esc(t(L, "eng.rlLagCard"))}</h2>
+        <span class="caps-label">GET …/p6/relationships · lag_value, lag_unit</span></div>
+      <div class="card__body">
+        ${dataState(L, sections.lag, { emptyKey: "eng.rlLagEmpty", skeleton: 2, compact: true }) || facts([
+          ["eng.rlLagHistField", Object.keys(lagHist).length
+            ? `<span class="mono">${Object.entries(lagHist).map(([k, n]) => `${esc(k)}×${fmtNum(L, n)}`).join(" · ")}</span>`
+            : na],
+          ["eng.rlLagZeroField", `<span class="mono">${fmtNum(L, census.lagZero || 0)}</span>`],
+          ["eng.rlLagNonZeroField", `<span class="mono">${fmtNum(L, census.lagNonZero || 0)}</span>`],
+          ["eng.rlLagNullField", `<span class="mono">${fmtNum(L, census.lagNull || 0)}</span>`],
+          ["eng.rlLagExtentField", census.lagMin == null ? na : `<span class="mono">${esc(census.lagMin)} … ${esc(census.lagMax)}</span>`],
+          ["eng.rlLagUnitField", unitList.length ? `<span class="mono">${unitList.map((u) => `${esc(u)} ${fmtNum(L, lagUnitCounts[u])}`).join(" · ")}</span>` : na],
+        ])}
+        <div class="context-note" style="margin-top:8px">${icon("info", "icon-sm")}<span>${esc(t(L, "eng.rlLagSameRead", { n: fmtNum(L, census.edges || 0) }))}</span></div>
+        <div class="context-note" style="margin-top:6px">${icon("info", "icon-sm")}<span>${esc(t(L, "eng.rlLagNegative", { n: fmtNum(L, census.lagNegative || 0) }))}</span></div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:12px" data-rel-overrides>
+      <div class="card__head"><h2 class="card__title">${icon("layers", "icon-sm")}${esc(t(L, "eng.rlOverrideCard"))}</h2>
+        <span class="caps-label">GET …/p6/relationships/lag-calendar · ${esc((view && view.lagContract) || t(L, "eng.gtNoContract"))}</span></div>
+      <div class="card__body">
+        ${dataState(L, sections.overrides, { emptyKey: "eng.rlOverrideEmpty", skeleton: 2, compact: true }) || facts([
+          ["eng.rlOverrideCountField", overrides == null ? na : `<span class="mono">${fmtNum(L, overrides.length)}</span>`],
+          ["eng.rlOverrideJoinField", view && view.overrideJoining == null ? na : `<span class="mono">${fmtNum(L, view.overrideJoining)}</span>`],
+          ["eng.rlOverrideOptionsField", Object.keys(overrideOptions).length
+            ? `<span class="mono">${Object.entries(overrideOptions).map(([k, n]) => `${esc(k)} ${fmtNum(L, n)}`).join(" · ")}</span>`
+            : na],
+        ])}
+        ${refusedOf("overrides") ? refusalNote(refusedOf("overrides")) : ""}
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:12px" data-rel-calendar>
+      <div class="card__head"><h2 class="card__title">${icon("calendar", "icon-sm")}${esc(t(L, "eng.rlCalendarCard"))}</h2>
+        <span class="caps-label">GET …/p6/schedule/settings · ${esc((view && view.settingsContract) || t(L, "eng.gtNoContract"))}</span></div>
+      <div class="card__body">
+        ${dataState(L, sections.calendar, { emptyKey: "eng.rlCalendarEmpty", skeleton: 2, compact: true }) || facts([
+          ["eng.gtCalendarField", view && view.calendar
+            ? `<span class="mono">${esc(view.calendar.id)}@${esc(view.calendar.version || "—")}</span> <span class="mono tertiary" style="font-size:10px">${esc(view.calendar.kind || "—")} · ${esc(view.calendar.system || "—")}</span>` : na],
+          ["eng.gtDataDateField", view && view.dataDate ? mono(view.dataDate) : na],
+          ["eng.rlOptionsField", criticalityConfig.length
+            ? `<span class="mono">${criticalityConfig.map((c) => `${esc(c.key)}=${esc(c.value)}`).join(" · ")}</span>`
+            : na],
+        ])}
+        <div class="context-note" style="margin-top:8px">${icon("info", "icon-sm")}<span>${esc(t(L, "eng.rlCalendarNote", {
+          unit: unitList.length ? unitList.join(", ") : "—",
+          options: criticalityConfig.map((c) => c.key).join(", ") || "—",
+        }))}</span></div>
+        ${refusedOf("calendar") ? refusalNote(refusedOf("calendar")) : ""}
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:12px" data-rel-refusals>
+      <div class="card__head"><h2 class="card__title">${icon("lock", "icon-sm")}${esc(t(L, "eng.rlRefusalsCard"))}</h2>
+        <span class="caps-label">${esc(t(L, "eng.gtReadOnly"))}</span></div>
+      <div class="card__body">
+        <p class="mono" style="font-size:11px">${esc(t(L, "eng.rlCriticalCard"))}</p>
+        <p class="mono tertiary" style="font-size:10px">${esc(t(L, "eng.rlCriticalNote", {
+          config: criticalityConfig.map((c) => `${c.key}=${c.value}`).join(", ") || "—",
+          badge: fmtNum(L, 6),
+        }))}</p>
+        ${refusalNote(refusedOf("critical"))}
+        <p class="mono" style="font-size:11px;margin-top:10px">${esc(t(L, "eng.rlEditsCard"))}</p>
+        <p class="mono tertiary" style="font-size:10px">${esc(t(L, "eng.rlEditsNote", {
+          code: (sections.edits || {}).code || "—",
+        }))}</p>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:12px" data-rel-gaps>
+      <div class="card__head"><h2 class="card__title">${icon("alert", "icon-sm")}${esc(t(L, "eng.rlGapsCard"))}</h2></div>
+      <div class="card__body">
+        ${facts([
+          ["eng.rlGapCriticalField", `<span class="tertiary">${esc(t(L, "eng.gtNotDrawn"))}</span>`],
+          ["eng.rlGapWritesField", `<span class="tertiary">${esc(t(L, "eng.gtNotDrawn"))}</span>`],
+          ["eng.rlGapOverrideField", `<span class="tertiary">${esc(t(L, "eng.gtNotDrawn"))}</span>`],
+          ["eng.rlGapPageField", `<span class="tertiary">${esc(t(L, "eng.gtNotDrawn"))}</span>`],
+        ])}
+        <div class="context-note" style="margin-top:10px">${icon("info", "icon-sm")}<span>${esc(t(L, "eng.rlGapCritical", {
+          code: (refusedOf("critical") || {}).code || "—",
+          badge: fmtNum(L, 6),
+        }))}</span></div>
+        <div class="context-note" style="margin-top:6px">${icon("info", "icon-sm")}<span>${esc(t(L, "eng.rlGapWrites"))}</span></div>
+        <div class="context-note" style="margin-top:6px">${icon("info", "icon-sm")}<span>${esc(t(L, "eng.rlGapSF", {
+          sf: fmtNum(L, typeCounts.SF == null ? 0 : typeCounts.SF),
+          types: Object.keys(typeCounts).filter((k) => typeCounts[k]).join(", ") || "—",
+        }))}</span></div>
+        <div class="context-note" style="margin-top:6px">${icon("info", "icon-sm")}<span>${esc(t(L, "eng.rlGapNoPage", {
+          edges: fmtNum(L, census.edges || 0),
+        }))}</span></div>
+      </div>
+    </div>
+
+    <div class="context-note" style="margin-top:12px" data-rel-provenance>
+      ${icon("info", "icon-sm")}<span>${esc(t(L, "eng.rlReadsNote", {
+        edges: reads.edgeStatus == null ? "—" : reads.edgeStatus,
+        overrides: reads.lagRegStatus == null ? "—" : reads.lagRegStatus,
+        activities: reads.activityStatus == null ? "—" : reads.activityStatus,
+        settings: reads.settingsStatus == null ? "—" : reads.settingsStatus,
+        cpm: reads.cpmStatus == null ? "—" : reads.cpmStatus,
+      }))}</span>
+      <span class="mono tertiary" style="font-size:10px">${esc(t(L, "eng.gtSentNote", { n: "0" }))}</span>
+    </div>
   </div>`;
 }

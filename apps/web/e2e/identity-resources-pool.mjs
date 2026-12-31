@@ -404,26 +404,26 @@ async function main() {
       observed.chip_resources = live;
       record("RP-CHIP-resources-tab-is-labelled-live", !/demo|sample|نمونه/i.test(live.chip), live.chip);
       record("RP-CHIP-resources-tab-carries-the-served-project", live.meta.includes(target), live.meta);
-      /* The sample sibling moved once already, when map item 22 bound activities, and it moves again
-         here: map item 25 deleted the authored schedule workspace that made the gantt route the proof,
-         so `tr.row-activity` and `.eng-viewbar` are emitted by nothing in the identity bundle and the
-         old wait could never be satisfied. The relationships tab is the sibling now — it is the tab the
-         bound WBS screen's own usage note names as still authored, it paints the prototype's link table
-         with an authored id at both ends of every row, and it has no read of its own to confuse with
-         the pool's. */
-      await page.evaluate(`location.hash = "#/engineering/relationships"`);
+      /* The sample sibling moved twice already — map item 22 bound activities, map item 25 deleted the authored
+         schedule workspace that made the gantt route the proof, so `tr.row-activity` and `.eng-viewbar` are
+         emitted by nothing in the identity bundle — and it moves again here: map item 26 bound relationships,
+         so the prototype link table this leg waited on is gone with it. Calendars is the sibling now. It is one
+         of the five tabs the bound WBS screen's own usage note still names as authored, it paints the
+         prototype's calendar book (`tr[data-cal]`, `.cal-cell`) with no read of its own to confuse with the
+         pool's, and it emits no `tr.res-row`, which is the bound marker this comparison needs. */
+      await page.evaluate(`location.hash = "#/engineering/calendars"`);
       await page.waitFor(
-        `(() => document.querySelectorAll(".rel-page-table tbody tr").length > 0 && Boolean(document.querySelector('[data-action="add-relationship"]')))()`,
-        "the relationships tab paints its authored link table", PAINT_WAIT,
+        `(() => document.querySelectorAll("tr[data-cal]").length > 0 && Boolean(document.querySelector(".cal-cell")))()`,
+        "the calendars tab paints its authored book", PAINT_WAIT,
       );
       const sibling = await page.evaluate(`(() => ({
         chip: (document.querySelector(".statusbar__demo") || {}).textContent || "",
         rows: document.querySelectorAll("tr.res-row").length,
-        links: document.querySelectorAll(".rel-page-table tbody tr").length,
+        authored: document.querySelectorAll("tr[data-cal]").length,
       }))()`);
       observed.chip_sibling = sibling;
       record("RP-CHIP-sibling-tab-is-labelled-sample", /demo|sample|نمونه/i.test(sibling.chip), sibling.chip);
-      record("RP-CHIP-sibling-tab-holds-no-bound-rows", sibling.rows === 0 && sibling.links > 0, sibling);
+      record("RP-CHIP-sibling-tab-holds-no-bound-rows", sibling.rows === 0 && sibling.authored > 0, sibling);
       await page.evaluate(`location.hash = "#/engineering/resources"`);
       await page.waitFor(`document.querySelectorAll("tr.res-row").length > 0`, "the pool repaints when the tab is re-entered", PAINT_WAIT);
       const back = await page.evaluate(`(() => (document.querySelector(".statusbar__demo") || {}).textContent || "")()`);
@@ -445,8 +445,21 @@ async function main() {
       record("RP-QUIET-no-exceptions", exceptions.length === 0, exceptions.slice(0, 3));
       record("RP-QUIET-no-console-errors", consoleErrors.length === 0, consoleErrors.slice(0, 3));
       const claimed = ["/p6/resource-spreads"];
-      const unclaimed = apiFailures.filter((entry) => !claimed.some((path) => String(entry.url).includes(path)));
+      /* The ledger mixes two authors. The pool's refusals are the reads its contract names, and the identity
+         shell's chrome also asks `/api/admin/dashboard` at boot — on a preview started for the witness that read
+         answers 503 while the backend warms, which is a fact about the host rather than about the tab. The
+         chrome's failures are therefore recorded beside the claim instead of inside it, and the second claim
+         below keeps that separation honest: a chrome failure on any address but its own dashboard still goes
+         red, and a refusal on a `/p6/` route the tab did not claim goes red in the first. */
+      const shortPath = (url) => { const at = String(url).indexOf("/api/"); return at < 0 ? String(url) : String(url).slice(at); };
+      const tabFailures = apiFailures.filter((entry) => String(entry.url).includes("/p6/"));
+      const shellFailures = apiFailures.filter((entry) => !String(entry.url).includes("/p6/"));
+      observed.shell_failures = shellFailures.map((entry) => [entry.status, shortPath(entry.url)]);
+      const unclaimed = tabFailures.filter((entry) => !claimed.some((path) => String(entry.url).includes(path)));
       record("RP-QUIET-refusals-are-only-the-claimed-route", unclaimed.length === 0, unclaimed.slice(0, 4));
+      record("RP-QUIET-the-chrome-failed-on-nothing-but-its-own-dashboard",
+        shellFailures.every((entry) => shortPath(entry.url) === "/api/admin/dashboard"),
+        observed.shell_failures.slice(0, 4));
     });
 
     await page.screenshot("identity-resources-pool.png", { x: 0, y: 0, width: 1440, height: 1000, scale: 1 });
@@ -481,6 +494,7 @@ async function main() {
     exceptions,
     console_errors: consoleErrors,
     api_failures: apiFailures,
+    shell_failures: observed.shell_failures || [],
   };
   stampWitnessReport(report, scenarios);
   report.total_checks = checks.length;

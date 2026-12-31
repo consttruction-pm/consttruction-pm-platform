@@ -350,8 +350,8 @@ deployable contract whose *last* mile is a flag and a provider, not a missing HT
     four in the account sheet they opened — its title, its `Project Controls Lead · CUBI EMEA` subtitle,
     a row printing the sample module's project id, and a role row printing `ai.role`, the CUBI AI
     assistant's own role string worn as a human's (that key is deleted from both bundles; `ai.rolesCol`
-    is a different key and stays). The chip is filled by `paintActorChip` (`app.js:3026-3039`, called at
-    `app.js:3164`) from `identityActorState()`, and the read is `source.js:2659-2745`: the two GETs the
+    is a different key and stays). The chip is filled by `paintActorChip` (`app.js:3028-3041`, called at
+    `app.js:3167`) from `identityActorState()`, and the read is `source.js:2659-2745`: the two GETs the
     environments already mount, the platform's own `display_name or user_id` fallback rather than a name
     composed in the browser (`enterprise_workbench_http.py:264-266`, seeded through
     `preview/runtime.py:3417-3428`), initials derived only from a stored name because a `user_id` is a
@@ -378,11 +378,11 @@ deployable contract whose *last* mile is a flag and a provider, not a missing HT
     chip at mobile (`app.css:992-994`). What stays registered rather than claimed: the four refusal
     shapes — the `session-user-id` fallback, `CONTRACT_MISMATCH`, `ACTOR_NOT_IN_CATALOGUE`, and `blocked`
     on a refused session — are carried by five scripted cases against a transport that answers them
-    (`apps/web/identity-source.test.mjs:2105-2178`), because this preview refuses none of them and no served page
+    (`apps/web/identity-source.test.mjs:2107-2180`), because this preview refuses none of them and no served page
     has painted them. `data.js:311` keeps its `preparedBy` line for the reason first recorded above: the
     sample `reports` object no identity module imports is still read by the out-of-scope Engineering
     screens, and the ban lists in `tests/test_identity_environment_routing.py` keep it out of every bound
-    slice — while its new pin (`:1047`) refuses the shell for any authored person at all. The harness is
+    slice — while its new pin (`:1048`) refuses the shell for any authored person at all. The harness is
     a file of its own because two identity branches edit `preview-e2e.mjs`'s export block at once, and it
     sits outside the witness workflow's discovery glob (`tests/test_e2e_harness_register_census.py:100`,
     `HARNESS_SUFFIX = "-v26.mjs"`), so it is a committed locally-run witness. Its surface now has a CI
@@ -397,22 +397,22 @@ deployable contract whose *last* mile is a flag and a provider, not a missing HT
     census now splits that one path out (`screenReadsOnly`, `preview-e2e.mjs:1863-1877`) instead of adding
     the route to a screen's allowlist — a screen that reached the people catalogue for itself still trips
     its own ban — and the split is pinned from both sides in
-    `tests/test_identity_environment_routing.py:966-972` and `:1122-1136`, which fail if the split is
+    `tests/test_identity_environment_routing.py:967-973` and `:1123-1137`, which fail if the split is
     dropped or if `enterprise` ever appears inside the Workbench leg's `readAllowed`.
     The same census class bit again from the other side, this time in the shell's own pin: the chip block was
     sliced from its banner to end-of-file, so every section a later unit appends below the shell is charged
     to the chip. The group switch is the first such section, and naming `postJson` in its doc comment failed
     a chip assertion that neither unit had edited. The block now ends at the next section banner
-    (`tests/test_identity_environment_routing.py:1179-1184`), the write section carries the banner the rest
+    (`tests/test_identity_environment_routing.py:1180-1185`), the write section carries the banner the rest
     of the module already uses (`source.js:2756`), and the pin also requires `postJson` to exist *below* that
     boundary — so the repair cannot be bought by deleting the section, and the next unit that appends one
     is excluded without anyone editing this test again.
 17. **The Workbench can change the group its session reads, and the change is witnessed on a served preview.**
     The portfolio card prints a `<select data-action="wb-group">` whose options are the served register and
-    nothing else (`apps/web/identity/assets/js/screens-core.js:168-183`, routed at `app.js:2864-2868`), so a
+    nothing else (`apps/web/identity/assets/js/screens-core.js:168-183`, routed at `app.js:2866-2870`), so a
     group the route did not answer cannot be chosen from it; the scripted cases hold to the same rule on the
     client side, that the resolver posts what the control holds and substitutes no key of its own
-    (`apps/web/identity-source.test.mjs:2252-2364`), and the leg's own text refuses an authored domain name
+    (`apps/web/identity-source.test.mjs:2254-2366`), and the leg's own text refuses an authored domain name
     or a literal `"all"`. The write is the route's own: `selectPortfolioGroup` posts `{ portfolio_key }` to
     `/api/session/portfolio` (`source.js:2776-2783`) because `postJson` (`source.js:133`) is the only verb
     the identity transport has, while the dispatch answers GET, PUT and POST on one handler and states PUT
@@ -422,7 +422,7 @@ deployable contract whose *last* mile is a flag and a provider, not a missing HT
     `cubi-portfolio-selection.v1` contract the pulse already reads, and an accepted choice re-asks the screen
     through `loadWorkbench({ force: true })` instead of re-filtering the rows the page happens to hold, so
     the note beside the register states the re-read's answer rather than the click.
-    The sixth identity leg (`preview-e2e.mjs:5092`, called last at `:7195` so the five above are witnessed
+    The sixth identity leg (`preview-e2e.mjs:5091`, called last at `:7194` so the five above are witnessed
     against the selection they find) proves on a live preview: one POST per choice and exactly three non-GET
     calls in the leg; the served `current` equal to the clicked key with `persisted === true`; the painted
     register equal to the route's own first `Math.min(visible, WB_ROW_CAP)` rows and strictly shorter than
@@ -437,9 +437,9 @@ deployable contract whose *last* mile is a flag and a provider, not a missing HT
     Registered rather than claimed: the refusal this runtime can reach through the served route is the one an
     empty key draws, and `PORTFOLIO_REQUEST_INVALID` arrives word for word in both the `data-served`
     attribute and the printed sentence, while the window it spends is that single POST and it changes
-    neither the group the screen holds nor the rows it prints (`preview-e2e.mjs:5392-5419`) — a refusal
+    neither the group the screen holds nor the rows it prints (`preview-e2e.mjs:5394-5421`) — a refusal
     re-asks nothing. `PORTFOLIO_KEY_UNKNOWN` and `PORTFOLIO_STORE_UNAVAILABLE` are refused in the scripted
-    suite only (`apps/web/identity-source.test.mjs:2306-2327`, `:2332-2345`, both languages printing the
+    suite only (`apps/web/identity-source.test.mjs:2308-2329`, `:2334-2347`, both languages printing the
     literal code): nothing here can make the store answer 503 or name a group the register does not hold, so
     those two codes are pinned as carried through `send()`, not witnessed as served.
     The same census class reached this leg on its first served run, and from the third direction: its
@@ -455,13 +455,13 @@ deployable contract whose *last* mile is a flag and a provider, not a missing HT
     take that branch: eight planted rows paint six with `registerCount` 8 and `registerTruncated` true, the six
     painted ids are the route's own first six in the served order, the document carries six openable rows and
     never names the two it dropped, and the Persian note carries both numbers in its own sentence
-    (`apps/web/identity-source.test.mjs:1978-2080`). A six-row register is not a truncation while a seven-row one
+    (`apps/web/identity-source.test.mjs:1980-2082`). A six-row register is not a truncation while a seven-row one
     is, which pins the comparison as `>` rather than `>=`, and a refused read states no cut it never saw.
     Three mutations of the resolver each turn the suite red — the cap lifted 6→9, `>` widened to `>=`, and the
     slice dropped — so the green is measured rather than assumed.
     What stays open is the served half: this runtime answers 5 register rows, so `registerTruncated: true` has
     still never been *witnessed* in a painted document, and item 17's leg can only assert the served-five
-    shape it was shown. The witness's own `WB_ROW_CAP = 6` (`apps/web/e2e/preview-e2e.mjs:4748`, `:5131`) is
+    shape it was shown. The witness's own `WB_ROW_CAP = 6` (`apps/web/e2e/preview-e2e.mjs:4750`, `:5133`) is
     pinned against the client's cap by `tests/test_identity_environment_routing.py`, so the two constants
     cannot drift apart while the branch stays unexercised on a served page.
 
@@ -473,11 +473,11 @@ deployable contract whose *last* mile is a flag and a provider, not a missing HT
     runtime answers 5 register rows and the Enterprise fixture answers 2 — and the print site was unreachable a
     second, quieter time: `i18n.js` declared `ent.readsTruncated` twice in each language, a lookup answers the last
     declaration, and the last one was keyed to `{max}`, a variable that call site never sends and `t()`
-    (`i18n.js:1466`) fills only with what it is handed. Measured before the delete, the note an over-cap load
+    (`i18n.js:1598`) fills only with what it is handed. Measured before the delete, the note an over-cap load
     painted was `Register capped at {max} projects for this load.` — a brace word where both numbers belong —
     and of 438 `en` and 439 `fa` declarations that pair was the only collision in the file. This unit deletes the
-    two shadowing entries (`i18n.js:151` en and `i18n.js:1251` fa survive) and scripts the branch on the route the
-    screen already reads (`apps/web/identity-source.test.mjs:2366-2515`): fourteen planted rows read twelve, report
+    two shadowing entries (`i18n.js:151` en and `i18n.js:1383` fa survive) and scripts the branch on the route the
+    screen already reads (`apps/web/identity-source.test.mjs:2368-2517`): fourteen planted rows read twelve, report
     `register` 14 against `projects` 12 with `truncated` true, print the dictionary's own sentence with both numbers
     in English and in Persian, carry exactly twelve openable rows in the served order, name the two dropped ids
     nowhere in the document, and ask those two projects nothing at all — the cut precedes the fan-out, which is
@@ -517,12 +517,12 @@ deployable contract whose *last* mile is a flag and a provider, not a missing HT
     nothing about the twelve rows the load actually read while the table under it printed exactly twelve, and that
     the one place holding the explanation — `screens-other.js:43` — built the tooltip with `t(L, k.basisKey)`, no
     variables. That is item 19's collision in a different slot: a dictionary sentence with a brace word meets a call
-    site that sends nothing, and `t()` (`i18n.js:1466`) fills only what it is handed. So the unit adds one dictionary
-    pair (`i18n.js:145` en, `i18n.js:1245` fa: `ent.kpiBasisRegisterTruncated`, both numbers named), switches the
+    site that sends nothing, and `t()` (`i18n.js:1598`) fills only what it is handed. So the unit adds one dictionary
+    pair (`i18n.js:145` en, `i18n.js:1377` fa: `ent.kpiBasisRegisterTruncated`, both numbers named), switches the
     `active` card onto it under the same comparison that sets the truncation flag (`source.js:731`, repeated at
     `source.js:743` and `source.js:744` and pinned to three copies in the file so note and card cannot drift),
     hands `basisVars` to the render, and passes them through at the slot.
-    `apps/web/identity-source.test.mjs:2517-2617` paints four
+    `apps/web/identity-source.test.mjs:2519-2619` paints four
     cases over that seam: fourteen planted rows keep the card's value at `14` while its basis reads "14 projects,
     12 read", the three other cards keep their plain bases, twelve rows leave the basis exactly as the dictionary
     always had it, thirteen switch it, the Persian page carries the Persian sentence, and no unfilled `\{\w+\}`
@@ -582,7 +582,7 @@ deployable contract whose *last* mile is a flag and a provider, not a missing HT
     `eng.resNotesAbsent` rather than in an invented cell. `resBook` survives at `screens-core.js:829` for the
     prototype screens and dialogs that still use it and is unreachable from this renderer, which is pinned by
     refusing the identifier inside the block.
-    Gates. Ten cases in `apps/web/identity-source.test.mjs:2619-2871`, red before the implementation (58 pass / 10
+    Gates. Ten cases in `apps/web/identity-source.test.mjs:2621-2873`, red before the implementation (58 pass / 10
     fail at the cut) and 68/68 after; `tests/test_identity_environment_routing.py` at 36 passed before this unit's
     leg pin landed and 37 after, its enterprise /
     scenario / production-session siblings at 6, 5 and 26 passed and the command-register check at 4 skipped; a
@@ -669,7 +669,7 @@ deployable contract whose *last* mile is a flag and a provider, not a missing HT
     view: the import at `:28`, the vocabularies at `:133-134` above the sessionStorage restore at `:184-190` (item
     21's temporal-dead-zone lesson, re-applied before it could be re-learned), the persistence field at `:229`, the
     click handlers at `:1604-1618`, the mode and section actions at `:2546-2547`, the environment switcher's target
-    at `:324-325`, the read trigger at `:3129`, and the chip at `:335` — which is why the same browser session showed
+    at `:324-325`, the read trigger at `:3131`, and the chip at `:335` — which is why the same browser session showed
     "LIVE CUBI READS · READ-ONLY · NO WRITE PATH FROM HERE" on Activities and "DESIGN PROTOTYPE · SYNTHETIC DEMO
     DATA · NOT PRODUCTION" on the gantt route beside it, with zero bound rows counted there; item 25 bound that tab.
     **What was wrong here before this unit changed anything.** The tab shipped a claim about the runtime, and the
@@ -737,7 +737,7 @@ deployable contract whose *last* mile is a flag and a provider, not a missing HT
     still hard-codes `<span class="count">17</span>` at `:343`) are unreachable from this renderer — `app.js:14`
     imports the Engineering renderer from `screens-eng.js`, not from this file — and are counted below rather than
     quietly deleted, because a dead twin that prints a literal 17 is the exact thing a future reader will trust.
-    Gates. Fourteen cases in `apps/web/identity-source.test.mjs:2873-3321`, written after the suite had proved it
+    Gates. Fourteen cases in `apps/web/identity-source.test.mjs:2875-3325`, written after the suite had proved it
     could not see the defect — 79/79 with the fabricated refusal still on the card, 77/2 the moment the fixture
     served the 200 network the runtime really answers, 80/2 when the copy corrections invalidated two assertions of
     its own, and 82/82 at the head this item describes;
@@ -757,7 +757,7 @@ deployable contract whose *last* mile is a flag and a provider, not a missing HT
     assumed offset). In `app.js`: `287→313`, `3067-3071→3140-3144`, `3079-3083→3152-3156`, `3205-3218→3284-3297`,
     `3326→3407`. In `i18n.js`: `734→832`, `772→870`, `778→876`, `976→1074` — 19 cites into that file in the
     repository, 10 still true, 9 moved, none already false; the moved ones include two in
-    `tests/test_identity_environment_routing.py:1459` and two in `identity-source.test.mjs:2375`/`:2378`, all
+    `tests/test_identity_environment_routing.py:1460` and two in `identity-source.test.mjs:2380`/`:2383`, all
     re-pointed. In `apps/web/identity-source.test.mjs`: `1972→1976`, `2099→2103`, `2246→2250`, `2300→2304`,
     `2360→2364`, `2511→2515`, and item 21's own block `2613-2862→2617-2869`, whose lower edge moves by seven rather
     than four because this unit extended a case inside it. `preview-e2e.mjs` grew one line net at this head — eleven
@@ -816,8 +816,8 @@ deployable contract whose *last* mile is a flag and a provider, not a missing HT
     window: the import
     at `:29`, `WBS_MODES` at `:138` above the sessionStorage restore at `:195-199` — item 21's
     temporal-dead-zone lesson, re-applied before it could be re-learned — the persisted field at `:230`, the
-    row hit at `:2465`, the mode action at `:2549`, the forced read on a retry at `:2729`, the filter
-    input at `:2913` and the read trigger at `:3130`.
+    row hit at `:2465`, the mode action at `:2549`, the forced read on a retry at `:2730`, the filter
+    input at `:2915` and the read trigger at `:3132`.
     **What was wrong here before this unit changed anything.** The tab read nothing. On the head this branch was
     cut from, `screens-eng.js:49` dispatched `sub === "wbs"` to `renderWbsExplorer`, which folded the authored
     `wbsNodes` of `data.js` through `computeSchedule` (`cpm.js`) and printed the result: a hierarchy whose
@@ -826,7 +826,7 @@ deployable contract whose *last* mile is a flag and a provider, not a missing HT
     date, a finish date, a float and a cost — four fields `/p6/wbs` does not answer, since its node DTO carries
     exactly `code, name, parent_kind, parent_wbs_id, percent_complete, percent_complete_technique,
     record_revision, sequence_number, status, wbs_id`. Worse, that screen offered a live write control:
-    `<button … data-action="add-wbs">`, handled at `app.js:2632` by `wbsDialog(null, null)`, on a document whose
+    `<button … data-action="add-wbs">`, handled at `app.js:2633` by `wbsDialog(null, null)`, on a document whose
     own status line says *no write path from here*. The dialogs and `toggle-wbs` stayed where the sample routes
     then needed them (the gantt tree at `screens-eng.js:383, 458, 653`, deleted by item 25) and are simply no longer what the
     bound tab prints, which is the difference this unit is able to claim because its witness counts the write
@@ -883,20 +883,20 @@ deployable contract whose *last* mile is a flag and a provider, not a missing HT
     reason (`:1399-1401`), the milestone address is named with its path parameter (`:1472`) rather than a filled
     id, and `{wbs_id}` never reaches the page.
     Gates. Fifteen cases in `apps/web/identity-source.test.mjs` — the register list at `:380-399`, the
-    tab-boundary case at `:2684`, the activities case at `:2999` whose sibling loop is `:3005-3010`, and fourteen
-    new cases at `:3429-3762` in the region that opens at `:3321` — written after the suite had proved it could
+    tab-boundary case at `:2686`, the activities case at `:3005` whose sibling loop is `:3013-3015`, and fourteen
+    new cases at `:3433-3766` in the region that opens at `:3325` — written after the suite had proved it could
     not see the defect: **82 cases, 79 pass / 3 fail** with the widening applied and the old expectations
     untouched (`D:/Temp/u23/red1-identity-source.log`: *every visual identity is bound…*, *the resources and
     activities tabs of engineering are bound…*, *the activities tab is bound as a data id…*), against **82/82**
     on the base commit before any of this unit's code (`base-identity-source.log`). The new cases were committed
     before the resolver could satisfy them, so the walk to green is four measured runs rather than one: **96 pass
-    / 93 / 3** (the answered-order assertion at `:3475`, the milestone-member count at `:3535`, and a served
-    orphan row the screen did not paint yet, `:3640`), **96/94/2** (the status tally the fold did not build,
-    `:3484`, and the panel's percentage line, `:3653`), **96/95/1**, then **96 pass / 0 fail in 4431 ms**
+    / 93 / 3** (the answered-order assertion at `:3479`, the milestone-member count at `:3539`, and a served
+    orphan row the screen did not paint yet, `:3644`), **96/94/2** (the status tally the fold did not build,
+    `:3488`, and the panel's percentage line, `:3657`), **96/95/1**, then **96 pass / 0 fail in 4431 ms**
     (`green1…green4-identity-source.log`). The third of those was this unit's fixture rather than its code: the
     two nodes that share a code were built with the very parent link the assertion asked not to hold, so
     `assert.notEqual` compared `'WBS-01'` with `'WBS-01'`, and the case now tests the node one link lower — the
-    uncle a code split would have got wrong (`:3489-3490`). Seven falsifications were then planted, one at a
+    uncle a code split would have got wrong (`:3493-3494`). Seven falsifications were then planted, one at a
     time, by `D:/Temp/u23/battery.py`: **7 defects, 7 caught** — a detached walk
     that emits a looping node twice (96/91/5), a null percentage coerced to `0` (96/94/2), a Start column added
     back to the served table (96/95/1), the tab unbound from `BOUND_TABS` (96/93/3), the empty-state sentence
@@ -959,8 +959,8 @@ deployable contract whose *last* mile is a flag and a provider, not a missing HT
     this unit rewrote. Nine of the
     thirteen carry the number their sentence had to name at that head: `BOUND_TABS` at `source.js:580` (map `557`, `660`,
     `:584` since item 25), `surfaceMode` at `:586-589` (map `661`), `sampleSurface` at `:227` (map `665`, deleted), the chip rule at
-    `:98-99` (map `666`), the pin loop at `test_identity_environment_routing.py:1459` with
-    `identity-source.test.mjs:2375` and `:2377` (map `760`), and `source.js:3069` (map `767`). Four stay where they
+    `:98-99` (map `666`), the pin loop at `test_identity_environment_routing.py:1460` with
+    `identity-source.test.mjs:2380` and `:2383` (map `760`), and `source.js:3069` (map `767`). Four stay where they
     are because the pointer is right and only the code at it grew: `source.js:34` twice (map `555`, `659` — the bound
     set gained `wbs`), `screens-eng.js:52` there, `:44` on this tree (map `664`, the mobile-details condition gained `wbs`) and
     `screens-core.js:14` (map `816`, the import gained `renderWbs`). Two spans were read rather than shifted: map
@@ -997,10 +997,10 @@ deployable contract whose *last* mile is a flag and a provider, not a missing HT
     absence is *worded*, never that a number is printed. The authoring path survives where the sample needs it:
     the node menu (`app.js:1523-1538`) offers `wbs-add`, `wbs-edit` and `wbs-delete` to `:2439-2441`, and it opens
     only from `data-ctx-node`, whose sole emitter was `screens-eng.js:382`. Item 25 deleted the sample gantt row
-    that carried it, so `add-wbs` at `app.js:2632` and `toggle-wbs` at `:2489` are handlers with no sender anywhere in the
+    that carried it, so `add-wbs` at `app.js:2633` and `toggle-wbs` at `:2489` are handlers with no sender anywhere in the
     repository — dead code this unit exposed rather than created, and the next unit to touch `app.js` should
     remove it. `eng.wbsSummary` is a dictionary key
-    with no reader, and it had none before this unit either (`identity-source.test.mjs:3767-3769` counts it
+    with no reader, and it had none before this unit either (`identity-source.test.mjs:3771-3773` counts it
     among the orphans at the cut base rather than claiming this unit made it). And as with items 21 and 22, the
     145 nodes, 180 rows and 54 joined ids are this preview's own seeded register: a measurement of what the
     platform answers, not a promise about a customer's project.
@@ -1053,13 +1053,13 @@ deployable contract whose *last* mile is a flag and a provider, not a missing HT
     `identity-source.test.mjs:230` built the `/p6/wbs` answer whose root node was named `"Northwind Rail"`, while
     `data.js:11` and `:269` name the sample project "Northwind Rail Extension — Phase 2" — a title
     `source.js:19` imports into the very module this test drives. The expectation there, at
-    `identity-source.test.mjs:813`, was correct but not exclusive: it held because the join reads the master
+    `identity-source.test.mjs:815`, was correct but not exclusive: it held because the join reads the master
     node, and it would have kept holding if a later join labelled rollups from the project the register
     describes, since that label starts with the same words.
     The product is not at fault and was not touched — `source.js:1277` takes the label off
     `index.get(row.wbs_id)`, the master read's own map — so this unit moves the fixture: the served root is now
     `"Corridor master package"`, a string `git grep` finds on no line anywhere at `94b776b56` nor at `04e2cc63f`;
-    The test follows it at `identity-source.test.mjs:813`, and `:815` names the title the rollup must not wear.
+    The test follows it at `identity-source.test.mjs:815`, and `:817` names the title the rollup must not wear.
     Five readings, all re-measured on the rebased tree by `D:/Temp/u25/witness-2905.py`, one node process at a time,
     each leg asking for a free host before it starts. Baseline `rb-base.log`: **96 tests / 96 pass / 0 fail** on
     main's own file (3762 lines, working sha256 `865139745230a851…`). Plant, the fixture line only, `rb-plant.log`:
@@ -1157,9 +1157,9 @@ deployable contract whose *last* mile is a flag and a provider, not a missing HT
     publishes `data-gantt-row`, `:1704` the ruler and chart, `:1738` the detail panel and `:1859-1868` the nine
     statuses the census line prints. It offers two controls and no more — `screens-core.js:1670` is the search
     field (`data-field="ganttFilter"`) and `:1671` the retry (`data-action="source-retry"`) — and `app.js` answers
-    each: the input arm at `:2920-2923`, the row click at `:2468`, the forced read at `:2730`, the read on boot at
-    `:3131` and the restore of a stored window at `:206-211`. `eng.gtTitle` is the page title, 104 `eng.gt*` keys
-    sit in each bundle (`i18n.js:589-692` and `:1064-1167`), and the track is styled by the fourteen `.gs-*` rules
+    each: the input arm at `:2922-2925`, the row click at `:2468`, the forced read at `:2731`, the read on boot at
+    `:3133` and the restore of a stored window at `:206-211`. `eng.gtTitle` is the page title, 104 `eng.gt*` keys
+    sit in each bundle (`i18n.js:589-692` and `:1130-1233`), and the track is styled by the fourteen `.gs-*` rules
     at `app.css:598-611` — which is what `engineering.css:247` says it shares nothing with.
     What this unit deleted, and what deleting it exposed. `screens-eng.js` is 995 lines at the cut base and 558 here
     (+67 / −504), and `app.js` gives up sixteen `case` labels and ten binder/dialog functions with it (+74 / −404, no
@@ -1168,24 +1168,24 @@ deployable contract whose *last* mile is a flag and a provider, not a missing HT
     prototype (`screens-eng.js:112-128`) instead of painting the workspace. That removal took away the last sender of
     five `app.js` cases that other surfaces still answer, so each was restored on its evidence rather than assumed
     dead:
-    `density` (`:2676`), `set-theme` (`:2682`), `set-lang` (`:2687`) and `detail-tab` (`:2693`), sent from
+    `density` (`:2677`), `set-theme` (`:2683`), `set-lang` (`:2688`) and `detail-tab` (`:2694`), sent from
     `screens-other.js:1085`, `:1089`, `:1095`, `:1101` and from the bound drawer at `screens-eng.js:481`, plus
-    `open-project` (`:2701`), which the portfolio still emits through a ternary at `screens-other.js:104`. The pair
+    `open-project` (`:2702`), which the portfolio still emits through a ternary at `screens-other.js:104`. The pair
     `add-wbs` and `toggle-wbs` is still sender-less, exactly as item 23 recorded it, and the duplicate workspace in
     `screens-core.js:682` is unreachable for the same reason it was before: `app.js` imports `renderEngineering`
     from `screens-eng.js` and never the copy at `:311`.
-    Gates. Twelve new cases in `apps/web/identity-source.test.mjs` (`:3952`-`:4180`, in the region that opens at
-    `:3774-3780` with the item banner and the served constants at `:3782-3787`) drive the resolver against scripted
+    Gates. Twelve new cases in `apps/web/identity-source.test.mjs` (`:3956`-`:4184`, in the region that opens at
+    `:3778-3784` with the item banner and the served constants at `:3786-3791`) drive the resolver against scripted
     answers and refuse a read the tab does not make, a status tallied twice, and a sentence with no key behind it;
-    the register case asserts the gantt tab is live at `:395` while `:399` keeps the environment itself sample, and
-    `:3767-3769` is the orphan assert the retired bar-style vocabulary feeds. The suite is
+    the register case asserts the gantt tab is live at `:396` while `:401` keeps the environment itself sample, and
+    `:3771-3773` is the orphan assert the retired bar-style vocabulary feeds. The suite is
     **108 tests / 108 pass / 0 fail** (`gate-source-6.log`), twelve more cases than the 96 item 24 carried, and
     `gate-source-7.log` answers the same 108 with the pins and this item in the tree.
     `tests/test_identity_environment_routing.py` read **44 passed** before this item's pins (`routing-2.log`), the
     count item 24 states, and its three new cases are
-    `test_served_gantt_witness_reads_the_routes_and_frames_it_claims` (`:2383`),
-    `test_map_item_25_states_the_facts_its_own_leg_measured` (`:2529`) and
-    `test_the_bound_gantt_screen_leaves_no_control_orphaned` (`:2559`): with the pins in and this item unwritten the
+    `test_served_gantt_witness_reads_the_routes_and_frames_it_claims` (`:2416`),
+    `test_map_item_25_states_the_facts_its_own_leg_measured` (`:2578`) and
+    `test_the_bound_gantt_screen_leaves_no_control_orphaned` (`:2608`): with the pins in and this item unwritten the
     suite answered **1 failed / 46 passed** (`routing-pre-item25.log`), which is the map-block pin reading this
     document rather than a paraphrase of it, and at this head it answers **47 passed** (`routing-4.log`). Each pin
     was then shown to
@@ -1246,12 +1246,189 @@ deployable contract whose *last* mile is a flag and a provider, not a missing HT
     into a critical path would be the same lie pointing the other way, which is the branch
     `source.js:3818-3824` keeps the three client codes for. Costs, progress, baselines, calendars, reports and
     summary are still the prototype's, and the tab-count claim stays per-tab for that reason: `engineering` answers
-    `MODE_SAMPLE` at `identity-source.test.mjs:399` while four of its tabs do not. Relationships is the last
+    `MODE_SAMPLE` at `identity-source.test.mjs:401` while five of its tabs do not. Relationships is the last
     Engineering tab with a composed read family behind it — `p6-relationship-api.v1` answers 238 edges while its own
     tab paints the authored 16-row table and its chip counts the module — so it is the next unit, and it is why
     three legs that had been proving the sample half of the boundary on `#/engineering/gantt` were moved here onto
     `#/engineering/relationships` (`identity-resources-pool.mjs`, `identity-activities-tab.mjs`,
-    `identity-wbs-tree.mjs`) rather than left to assert a shape this unit deleted.
+    `identity-wbs-tree.mjs`) rather than left to assert a shape this unit deleted. Item 26 is that unit, and the
+    sentence above is kept because it records why those three legs moved: at this head the tab it names is bound,
+    and the register count lives there rather than here.
+
+26. **The Engineering relationships tab spends five served reads on the network it draws, and prints the one refusal it gets.**
+    What was wrong here before this unit changed anything. `engineering` is still the sample environment, and at the
+    cut base four of its ten tabs were bound: `BOUND_TABS` read `{ engineering: ["resources", "activities", "wbs",
+    "gantt"] }` at line 584 of `source.js` at `cfa616e39`, and `surfaceMode` answered the environment's own mode for
+    any other sub at lines 586-589 there. So the tab a planner opens to ask what depends on what drew
+    `state.eng.links` - the sixteen rows authored at `data.js:204-221`, whose pairs are `A100|A110` and `A110|A200` -
+    through `renderRelationshipsPage` (`screens-eng.js:530-558` at that head): a type `<select>` and a lag `<input>`
+    on every row (`:550`, `:551`), a delete button per row (`:553`) and a "critical" badge on six of the sixteen
+    rows that was a boolean stored on the authored row (`screens-eng.js:552`). The add-relationship button at `:541`
+    opened a dialog that wrote straight into the array (`app.js:1061`, `:1101`, `:1108` there), and back in
+    `screens-eng.js` the filter select at `:538` narrowed a table no read had made. The rail counted the same
+    invention: line 100 of that head's `screens-eng.js` printed `state.eng.links.length`, so the tab said 16 under
+    the live project's own name while `/p6/relationships` answered 238 edges for that project.
+    What this unit bound. `relationships` joins `BOUND_ENVIRONMENTS` at `source.js:34` and the tab list at `:584`,
+    under the sentence at `:583` that names what the claim used to rest on, and `surfaceMode` stays at `:586-589`
+    with its rule untouched. The resolver's relationships block opens at `:4326` with the measurement it was written
+    against - one GET-only pass over the five projects the register lists, 40 requests, 29 distinct method+path
+    pairs, zero non-GET, logged to `D:/Temp/u27/probe-rel.log` - and its machinery runs to `:4794`, the last line of
+    the file: the lag contract
+    at `:4388`, the seven section keys the screen waits on at `:4389`, the four-member type vocabulary at `:4393`,
+    the client's own name for a write this line does not bind at `:4400`, the tab's state holder at `:4402`,
+    `relationshipLagOverrideRecord` at `:4408`, `relationshipEdgeRecord` at `:4425`, `relationshipHasCycle` at
+    `:4451`, `answeredOnContract` at `:4487`, `buildRelationshipsView` at `:4491-4652`, `readError` at `:4656`,
+    `buildRelationshipsSections` at `:4664-4685` and the read itself at `:4687-4726`.
+    Five GETs and no write. All five are made together at `source.js:4702-4706` - the edge register, the per-edge
+    lag-calendar override register, the activity master, the project schedule settings, the computed snapshot - and
+    none is made again for a filter, a sort or a row: the list route ignores `?predecessor_id` and `?page_size`,
+    both still answering the full 238 rows, so a second read would only refetch the envelope the tab already holds.
+    The served fold came back edges 200 (`p6-relationship-api.v1`, envelope `{contract_version, relationships}`),
+    overrides 200 (`p6-relationship-lag-api.v1`, envelope `{contract_version, assignments}`), activities 200
+    (`p6-activity-master-api.v1`), settings 200 (`p6-project-schedule-settings-api.v1`, `kind`
+    `project_schedule_settings`) - plus one refusal read off the route instead of typed into a fixture:
+    `/p6/schedule/snapshots` answers 405 with `P6_SCHEDULE_SNAPSHOT_METHOD_NOT_ALLOWED` and `error.request.invalid`,
+    `retryable` false, the same refusal item 25 measured on this runtime. That body is what the critical card prints
+    where six authored badges used to stand. `RELATIONSHIP_EDITS_NOT_BOUND` at `source.js:4400` stays what its
+    comment calls it - the client's word for a family this line does not bind, since `POST`, `PATCH` and `DELETE`
+    there each demand `PROJECT_WRITE`, an owned checkout lease and an `expected_revision` - and the leg is pinned so
+    it cannot type a route's code into its own harness.
+    What the runtime answered, as its own artifact records it
+    (`apps/web/e2e/artifacts/identity-relationships-served.json`, written by
+    `apps/web/e2e/identity-relationships-served.mjs` - 169 checks over 16 scenarios, **169/169** green by the
+    artifact's own `total_checks` and `passed_checks`, `routes_sent 5`, every one a GET, zero writes). The project is
+    ranked out of the served register rather than named: the probe asked all five rows the register returned and
+    chose `CUBI-REF-001` on the edge count, with `CUBI-REF-002` and `CUBI-REF-003` tied on the same 238 and the two
+    preview rows answering 15 and 6, the tie broken by id. The fold holds 238 edges, 238 painted and 0 unpainted,
+    180 activity rows, 180 endpoint slots, 0 ends with no activity row, 238 distinct ids, 0 self-loops, 0 repeated
+    predecessor/successor/type triples, 0 pairs carrying two types, cyclic no, 1 distinct `record_revision` - and the
+    census line under the network card is that arithmetic in print: `238 edges - 238 distinct relationship_id - 180
+    activity rows - 179 as predecessor + 179 as successor = 180 endpoint slots - 238 joined on both ends`. Types
+    `FS 143` - `SS 65` - `FF 30` - `SF 0`, the served zero printed behind the vocabulary's fourth option rather than
+    the option dropped. Lag is a string on all 238 rows - `"0"` on 179, `"1"` on 59, 0 null, 0 negative, two distinct
+    values - and `working-day` is the only unit, so the column prints the served number with its unit instead of the
+    page's bare integer. The override register is this unit's distinguishing claim: it answers 200 with
+    `assignments` of length zero on every project probed, the card then prints the sentence behind
+    `eng.rlOverrideEmpty` - "The register answered, and it is empty" - and the wrapper's `overrides` marker stays the
+    empty string for a register that never answered (`screens-core.js:2196`), because an answered-empty register and
+    an unread one are different claims and no fixture-following harness can tell them apart.
+    The screen is `renderRelationshipsServed` at `screens-core.js:2128-2380`, reached from `screens-eng.js:57`. It is
+    the file's last screen, and `identity-source.test.mjs:4567` pins that nothing is appended after it, which is what
+    keeps every earlier cite in this document where it is. Back in `screens-core.js`, `:2167` is the row markup, publishing the edge id,
+    type, lag, unit, join and revision on `tr.rl-row`; `:2184-2201` is the wrapper's twenty-nine served figures;
+    `:2221` is the network card, carrying the table at `:2225`, the census sentence at `:2232` and the integrity
+    sentence at `:2241`; then endpoints `:2255`, the lag histogram `:2274`, the override register `:2293`, the
+    project calendar `:2308`, the refusals `:2328`, the gaps `:2345` and the provenance note `:2369`. It offers two
+    controls and no more - `:2209` is the type filter (`data-action="rel-filter"`), answered by the arm the shell
+    already had, which repaints from the held rows and costs nothing (`app.js:2851-2853`), and `:2215` is the add
+    button (`data-action="rel-write-blocked"`), answered at `app.js:2559` with the read-only notice rather than a
+    dialog. The forced read is `app.js:2732` and the boot read `:3134`, beside the comment at `:3126-3129` that now
+    counts five bound surfaces. `eng.rlTitle` is the page title and 66 `eng.rl*` keys sit in each bundle
+    (`i18n.js:693-758` and `:1234-1299`); the two sentences that called this tab sample were corrected rather than
+    left, `eng.noSuchSurfaceNote` now reading "Five tabs" and `eng.wbsUsageNote` naming this tab bound since item 26,
+    both pinned at `identity-source.test.mjs:4588-4596`.
+    What this unit deleted, and what deleting it exposed. `screens-eng.js` is 559 lines at the cut base and 527 here
+    (+11 / -43): `renderRelationshipsPage` is gone with the `rel-page-table` markup, its authored filter select, its
+    add-relationship and export buttons and its badge column, and the chip rule at `:92-100` now takes
+    `census.edges` from the read's own state (`:98`) instead of the authored array - the sample branch of that rule,
+    which printed `state.eng.links.length`, was deleted rather than left unreachable. Four sentences outlived the
+    screen and are registered as orphans instead of cut out of lines that still carry read keys
+    (`eng.relationshipsTitle`, `eng.relationshipsSub`, `eng.predecessorId`, `eng.successorId` - that exact set at
+    `identity-source.test.mjs:4585`). What deleting the page exposed is the authored editor that survives beside it:
+    `relRows` at `screens-eng.js:256` still emits `rel-type` (`:264`), `rel-lag` (`:267`) and `rel-remove` (`:271`),
+    and `app.js` still keeps the path they drive (`:1042`, `:1048`, `:1103`, `:1109`) with its undo snapshot
+    (`:583`, `:616`), because the activity drawer's Relationships tab is a different surface from this one. That
+    drawer is mounted only where `boundDetails` at `screens-eng.js:43` is false, so no authored edge can be painted, filtered or
+    edited on `#/engineering/relationships`, and the leg measures the overlap between the sixteen authored pairs and
+    the 238 printed ones as 0.
+    Gates. Thirteen new cases in `apps/web/identity-source.test.mjs` take the suite from 108 to
+    **121 tests / 121 pass / 0 fail**: the bound-list case at `:2690` holds the ten ids beside the comment at
+    `:389-391`, `:4284`
+    counts the tab's five reads and refuses a sixth or any write, `:4303` through `:4490` drive the fold against the
+    pending frames, the master join, the served lag string, the repeat and cycle census, the empty register, a
+    refused read and two foreign contracts, `:4510` renders the served screen, `:4542` proves the filter costs no
+    request, and `:4556` is the both-languages and orphan case above.
+    `tests/test_identity_environment_routing.py` read **47 passed** at item 25's head; this unit's witness leg
+    alone took it to **48**, and with this item's pin in place and its text unwritten the suite answered
+    **1 failed / 48 passed**, which is the pin reading this document rather than a paraphrase of it. At this
+    head it answers **49 passed**. Both directions were then shown to bite: `pin26-bite.py` plants one defect in
+    the leg, runs only
+    the case meant to notice it, and restores the file from the bytes read before the plant - an unscoped card
+    selector, a dictionary key dropped from the harvest, the wrapper marker list shortened, a route code typed into
+    the harness, a reload wait that accepts a stored select value instead of painted rows - five plants, five reds,
+    every file byte-identical afterwards (`pin26-bite.txt`); `bite-26.py` mutates the resolver four ways (a secondary
+    contract no longer checked, the edits code renamed, a census field dropped from the pending frame, a lag string
+    coerced to a number) and each is noticed by the case that owns it, `source.js` restored byte-identical. The
+    booted leg took five runs to settle: **25/48** with a session whose reads answered 400
+    `P6_RELATIONSHIP_REQUEST_INVALID` before the register was read, then **154/166**, **162/167** and **167/168** as
+    the measured member list, the card-head wording, the provenance line's element and the override sentence were
+    matched to what the screen actually prints, and **169/169** at `rl-run5.log`. The three legs item 25 moved to
+    `#/engineering/calendars` were re-run here against the new routing: `identity-wbs-tree.mjs` **125/125** and
+    `identity-activities-tab.mjs` **99/99** unchanged, while `identity-gantt-served.mjs` fell to **191/192** and
+    `identity-resources-pool.mjs` to **45/46**, each on an instrument this unit corrected rather than a page: the
+    gantt chip round trip asserted that the calendars tab prints the module's whole book, where the screen prints one
+    scope behind its Global/Project/Resource chips (**194/194** once the claim names the selected scope and follows
+    the three clicks), and the resources leg charged the shell's own `/api/admin/dashboard` 503 to the tab it
+    witnesses (**47/47** once the ledger separates a `/p6/` refusal from chrome noise and keeps a claim for each).
+    `preview-e2e.mjs` moves +11 / -11 with the register and stays at the line count the decision register cites it at: the bound list names five tab ids, the note reads "the sixth
+    through tenth ids", and `engineering:relationships` joins the live-surface conjunction. `node --check` is clean
+    on the six modules, on the new leg and on `bridge.js`; `identity-bridge.test.mjs` answers **12 tests / 12 pass /
+    0 fail** with its sample-tab fixture still on `costs`; and `git diff --check` is clean.
+    Coordinates: this unit inserts 132 dictionary rows, thirteen cases, a resolver region and a screen, so every live
+    cite in this document had to be settled by content and not by offset. `repoint-26.py` moved **69** map numbers
+    under the rule the older items use - a cite moves only when the line the cut base carries under the old number is
+    the line this tree carries under the new one - `manual-26.py` re-typed **3** whose neighbours had moved, and
+    **66** were held on purpose because they sit inside coordinate-history prose (an arrow pair, an "at the cut this
+    unit replaced" clause, a paragraph naming a head) where rewriting the number would falsify another unit's
+    evidence. `verify-26b.py` pairs the old and new numbers on every changed line and re-reads both files, reporting
+    **43 paired cites and 0 faults**. `resolve-26.py` then reads the finished document's tokens against this tree and
+    resolves each path the way the register tool does, and inside this item **0 coordinates do not resolve**: its
+    **11** unresolved tokens are **7** pre-binding `screens-eng.js` numbers that resolve at the head it names, plus
+    the four faults below, which it registers rather than repairs. Across the finished document the same sweep reads
+    **517** tokens: **486** resolve where they stand, **9** are coordinates earlier items label to a head they name,
+    and the **22** that resolve at neither are all prose about a stale number - five in item 22, four in item 23,
+    three in item 25, six in the guardrails section, and the four this paragraph names. Before the repair the sweep
+    read 23, and the extra one belonged to this line: item 17 cited its sixth identity leg at 5094 and 7197, numbers
+    that were true on a tree carrying three more lines above it than this one does and that land here on a blank line
+    and on `await identityChrome.stop();`. Those two are the only coordinates outside this item this unit moved, and
+    they read `preview-e2e.mjs:5091` and `:7194`, which is where the leg opens and where the harness awaits it last.
+    A second sweep (`ccites-26d.py`)
+    covered a class no earlier item had audited - cites inside shipped JavaScript, inside dictionary strings and
+    inside test prose, **98** of them - and `patch-26c.py` re-pointed **4** (`source.js:3069`, `source.js:4485`,
+    `identity-source.test.mjs:2380`, `identity-source.test.mjs:2383`) plus the two routing literals at
+    `test_identity_environment_routing.py:1461`, each destination proved by the text it carries. The sweep flags a
+    cite whenever the target line differs between the cut base and this tree, so it names **20** of the 98 and
+    **14** of those carry no head wording; every one of the 14 was read against the claim its own sentence makes
+    here rather than against the number it carried. **5** point into lines this unit wrote (`screens-core.js:2184`,
+    `:2187`, `:2201`, `source.js:4695`, `:4707`), **4** are the dictionary rows the pin asserts (`i18n.js:1598`,
+    `:1383`), **2** are the pre-rebase pair inside the pin's own history comment, **1** is unit 22's join case as
+    this tree carries it (`identity-source.test.mjs:3191`), **1** is the chip rule whose code this unit grew
+    (`screens-eng.js:92-100`), and **1** was stale for a reason this unit owns: a comment line above the routing
+    suite moved its `for coord in` loop from 1459 to 1460, and items 22 and 23 name that loop and those two
+    dictionary lines, so their three numbers are re-pointed here with the pin's. Two of the four were
+    already wrong at the cut base: they pointed into `i18n.js` at numbers an earlier unit had moved, and they go to
+    the line that holds the claim here rather than the number they carried. The routing literals moved with the
+    dictionary insertions, and the suite was measured both ways: **1 failed / 47 passed** with the old pair restored
+    and **48 passed** with the new one (`red-26e.py`, the file byte-identical afterwards); that pair was measured before this item added its own case, which is why the finished suite reads **49 passed**. Four pre-existing faults
+    are registered here rather than rewritten: `source.js:3731` cites `screens-eng.js:31-32` for the two gantt date
+    constants where line 32 is blank at both heads; `screens-core.js:1505` cites `screens-eng.js:494-619` and labels
+    it "at the cut this unit replaced", which is true at item 25's cut and out of range at this one, where that file
+    is 527 lines; item 25's `app.js:3407` is past this tree's 3168-line `app.js` for the same reason; and the
+    `:3644` in item 21's ledger falls on a blank line here, which is the offset-only cite already open as a resources
+    follow-up.
+    What stays open. **Five of the ten Engineering tabs are bound now** - `resources`, `activities`, `wbs`, `gantt`
+    and `relationships` - and the counts older items carry are each their own head's arithmetic: item 23's "Seven
+    Engineering tabs remain the prototype's at that head" and item 25's "exactly three of its tabs were bound" stand
+    as written, and the one live sentence in item 25's open list moves here from four tabs to five. Costs, progress,
+    baselines, calendars, reports and summary are still the prototype's. Three follow-ups are this unit's own. The
+    `source.js:4226` calendar fold still keys off `settingsRead.ok` with no contract stamp, the divergence item 25
+    left behind: this tab gates the same envelope through `answeredOnContract` at `:4487`, so the two surfaces now
+    treat one read differently and the gantt side is the one to bring up. The authored editor in the activity drawer
+    (`screens-eng.js:256-276`) still writes into `state.eng.links`, which is honest on a sample route and one step
+    from dishonest anywhere the drawer is mounted beside a served table. And the tab draws the network as a table of
+    238 rows in the read's own order with no picture of it: a graph or a per-activity fan is a screen, not a binding,
+    so it is not this line's work.
+
 
 ## 5. The data contract the screens bind to
 
@@ -1435,7 +1612,7 @@ this diff. Each stage's diff against `main` is that stage's work and nothing els
 
 No new harness file is added under `apps/web/e2e/`, because the register census belongs to another line. The fifth
 leg is a function appended to the harness that already exists — `runIdentityWorkbenchJourney`, called at
-`apps/web/e2e/preview-e2e.mjs:6777` from the same identity Chrome profile as the other four and exported beside them —
+`apps/web/e2e/preview-e2e.mjs:6779` from the same identity Chrome profile as the other four and exported beside them —
 and `tests/test_identity_environment_routing.py` pins both halves of that contract, the call site and the export
 line, because a leg no harness can import is a leg nothing counts. The same test pins the leg's two read censuses —
 the path allowlist and the injected method counter — because a leg that silently lost its injection would still
@@ -1471,13 +1648,13 @@ against 248 and 44 at #2815's landing, the whole delta being this module's 23 �
 witness gives the five spans §3 records.
 
 One local fact is reported rather than edited away. `main()` runs the pre-existing `runEnterpriseJourney` at
-`apps/web/e2e/preview-e2e.mjs:6744`, twenty-one lines before the identity block, and that leg asserts English
+`apps/web/e2e/preview-e2e.mjs:6746`, twenty-one lines before the identity block, and that leg asserts English
 register copy at `:1385`. This host's Chrome answers Persian: a fresh profile started by the harness's own
 `launchChrome()` — which the carried file still gives no `--lang` flag — with no earlier scenario and
 `localStorage["cubi:workspace-locale"]` null, reports `navigator.language === "fa"` (languages `fa, en-US, en`) and
 paints `5 از 5 پروژه` over the correct five rows, so the whole-harness run stops at a leg this diff cannot reach — no
 hunk of it lands before `:1871`. The remedy is already the harness's own (`pinWorkspaceLanguage`, documented at
-`:12365`-`:12372` as the cure for exactly this cross-scenario leak and exported at `:12472`), and applying it to an
+`:12367`-`:12374` as the cure for exactly this cross-scenario leak and exported at `:12474`), and applying it to an
 Engineering leg is that line's decision, not this stage's.
 CI runs the entire harness on `en-US` Chrome — `.github/workflows/web.yml:71` invokes
 `npm run test:e2e:preview` — and its `web` job is green on the heads this branch sits on (run 51717119270 at
