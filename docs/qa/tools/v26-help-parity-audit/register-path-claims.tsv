@@ -20,7 +20,7 @@ keyboard	ENG-KEY-K023	24	13	apps/web/src/workspace-view.ts:5448	full-path	apps/w
 keyboard	ENG-KEY-K023	24	13	dissolve_routes.py:35-38	basename-unique	src/construction_pm/http/dissolve_routes.py	server	1	def owns(self, path: str) -> bool:
 keyboard	ENG-KEY-K023	24	13	pages.txt:11328-11331	cell-qualified	docs/reference/help/engineering-v26/pages.txt	help	6	By default, any lag applied to relationships with the dissolved activity is remo
 keyboard	ENG-KEY-K023	24	13	pages.txt:2077	cell-qualified	docs/reference/help/engineering-v26/pages.txt	help	6	Alt-E, O                                               Dissolve
-keyboard	ENG-KEY-K023	24	13	src/construction_pm/http/production_composition.py:1263	full-path	src/construction_pm/http/production_composition.py	server	1	one transaction.
+keyboard	ENG-KEY-K023	24	13	src/construction_pm/http/production_composition.py:1263	full-path	src/construction_pm/http/production_composition.py	server	1	*,
 keyboard	ENG-KEY-K023	24	13	src/construction_pm/http/wsgi.py:163-171	full-path	src/construction_pm/http/wsgi.py	server	1	method, path, cookies=cookie_values, body=body, headers=request_headers
 keyboard	ENG-KEY-K037	38	13	apps/web/e2e/edit-replace-v26.mjs:459-601	full-path	apps/web/e2e/edit-replace-v26.mjs	web	1	await scenario("01", "Edit > Replace reaches the menu and the Find toolbar", asy
 keyboard	ENG-KEY-K037	38	13	apps/web/src/global-change-api.ts:598	full-path	apps/web/src/global-change-api.ts	web	1	});
@@ -295,7 +295,7 @@ toolbar	Edit Toolbar	58	5	docs/reference/help/engineering-v26/pages.txt:11287-11
 toolbar	Edit Toolbar	58	5	docs/reference/help/engineering-v26/pages.txt:11328-11331	full-path	docs/reference/help/engineering-v26/pages.txt	help	1	By default, any lag applied to relationships with the dissolved activity is remo
 toolbar	Edit Toolbar	58	5	docs/reference/help/engineering-v26/pages.txt:4779-4783	full-path	docs/reference/help/engineering-v26/pages.txt	help	1	Deletes the            No       Activities     None              Edit > Dissolve
 toolbar	Edit Toolbar	58	5	src/construction_pm/http/dissolve_routes.py:35-38	full-path	src/construction_pm/http/dissolve_routes.py	server	1	def owns(self, path: str) -> bool:
-toolbar	Edit Toolbar	58	5	src/construction_pm/http/production_composition.py:1315-1318	full-path	src/construction_pm/http/production_composition.py	server	1	Help puts execution on a component this deployment does not install -- "The Job 
+toolbar	Edit Toolbar	58	5	src/construction_pm/http/production_composition.py:1315-1318	full-path	src/construction_pm/http/production_composition.py	server	1	store, and the PostgreSQL branch creates nothing, because boot has to stay DDL-f
 toolbar	Edit Toolbar	58	5	src/construction_pm/http/wsgi.py:156-172	full-path	src/construction_pm/http/wsgi.py	server	1	if len(body) > limit:
 toolbar	Enterprise Toolbar	74	5	apps/web/src/workspace-desktop-shell.ts:752	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	onWindowReorder?: (open: readonly WorkspaceMenuKey[]) => void;
 toolbar	Find Toolbar	75	5	apps/web/src/main.ts:2996	full-path	apps/web/src/main.ts	web	1	context: scenarioContext,
@@ -376,8 +376,8 @@ toolbar	Tools Toolbar	131	5	project_lifecycle_routes.py:2703	basename-unique	src
 toolbar	Tools Toolbar	131	5	project_lifecycle_routes.py:8988	basename-unique	src/construction_pm/http/project_lifecycle_routes.py	server	1	if str(exc) == "PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED":
 toolbar	Tools Toolbar	130	5	src/construction_pm/http/job_services_routes.py:333	full-path	src/construction_pm/http/job_services_routes.py	server	1	log_to_file=_bool(payload.get("log_to_file")),
 toolbar	Tools Toolbar	130	5	src/construction_pm/http/job_services_routes.py:553	full-path	src/construction_pm/http/job_services_routes.py	server	1	def _parse_scope(path: str) -> tuple[str, list[str]] | None:
-toolbar	Tools Toolbar	130	5	src/construction_pm/http/production_composition.py:1100	full-path	src/construction_pm/http/production_composition.py	server	1	the composition unimportable in that order, which is the same seam reason
-toolbar	Tools Toolbar	130	5	src/construction_pm/http/production_composition.py:1120	full-path	src/construction_pm/http/production_composition.py	server	1	"""
+toolbar	Tools Toolbar	130	5	src/construction_pm/http/production_composition.py:1100	full-path	src/construction_pm/http/production_composition.py	server	1	``Any`` only because the import below has to stay inside the function -- ``scena
+toolbar	Tools Toolbar	130	5	src/construction_pm/http/production_composition.py:1307	full-path	src/construction_pm/http/production_composition.py	server	1	"""Mount Tools ▸ Job Services on whichever authoritative store the deployment ru
 toolbar	Tools Toolbar	135	5	src/construction_pm/http/project_lifecycle_routes.py:14115	full-path	src/construction_pm/http/project_lifecycle_routes.py	server	1	return self._submit_scheduling_job(scope, body)
 toolbar	Tools Toolbar	130	5	src/construction_pm/job_services.py:700-707	full-path	src/construction_pm/job_services.py	server	1	) -> str | None:
 toolbar	Tools Toolbar	125	5	src/construction_pm/privilege_gates.py:297	full-path	src/construction_pm/privilege_gates.py	server	1	"global.add_edit_delete_cost_accounts": 482,

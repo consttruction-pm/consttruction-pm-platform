@@ -44,6 +44,7 @@ from construction_pm.http.production_composition import (
     compose_comparisons_service,
     compose_update_progress_service,
 )
+from construction_pm.project_checker_persistence import PostgresProjectCheckerRunStore
 from construction_pm.scenario_repository import (
     PostgresScenarioRepository,
     SQLiteScenarioRepository,
@@ -223,26 +224,43 @@ def test_an_unrecognised_repository_still_mounts_nothing() -> None:
         assert builder(**kwargs) is None, builder.__name__
 
 
-def test_the_hosted_checker_namespace_is_left_alone_for_now() -> None:
-    """The Project Checker stays SQLite-bound until its superuser gate lands.
+def test_the_hosted_checker_mounts_with_the_gate_help_requires() -> None:
+    """Help G57535-02 Ch.11 (printed p. 29) is why the dialog can mount on Postgres at all.
 
-    Help G57535-02 Ch.11 (printed p. 29): on Oracle, MS SQL and Cloud Connect
-    "only users with Admin Superuser or Project Superuser rights can access the
-    Project Checker", and only SQLite lets any user run it. Mounting the dialog
-    on the deployment engine before that gate exists would answer the tool more
-    widely than the documented rule, so this leg pins the deliberate gap.
+    "If P6 Professional is using Oracle, Microsoft SQL, or using Cloud Connect, only users with
+    Admin Superuser or Project Superuser rights can access the Project Checker ... If P6
+    Professional is using SQLite, any user can access the Project Checker." So the hosted mount
+    carries the backend answer (``superuser_only``) and the platform's own profile reader, while
+    the SQLite branch keeps the tool open to any account that can read the project.
     """
 
     from construction_pm.http.production_composition import _build_project_checker_routes
 
-    activities, _connection = _hosted()
-    assert (
-        _build_project_checker_routes(
-            activities=activities,
+    activities, connection = _hosted()
+    administration = type("Admin", (), {"security_profiles": object()})()
+    routes = _build_project_checker_routes(
+        activities=activities,
+        lifecycle_api=object(),
+        administration_api=administration,
+        audit_recorder=None,
+        clock=None,
+    )
+    assert routes is not None, "the hosted engine used to answer None and 404 the dialog"
+    assert routes._superuser_only is True
+    assert callable(routes._profile_reader)
+    assert isinstance(routes._service.store, PostgresProjectCheckerRunStore)
+    assert connection.statements == [], "mounting must stay DDL-free"
+
+    raw = sqlite3.connect(":memory:")
+    try:
+        preview = _build_project_checker_routes(
+            activities=_sqlite_holder(raw),
             lifecycle_api=object(),
             administration_api=None,
             audit_recorder=None,
             clock=None,
         )
-        is None
-    )
+        assert preview is not None
+        assert preview._superuser_only is False, "SQLite is the backend Help opens to any user"
+    finally:
+        raw.close()

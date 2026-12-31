@@ -203,7 +203,10 @@ from construction_pm.apply_actuals_persistence import (
 )
 from construction_pm.http.apply_actuals_routes import ApplyActualsHttpRoutes
 from construction_pm.project_checker_api import ProjectCheckerService
-from construction_pm.project_checker_persistence import SQLiteProjectCheckerRunStore
+from construction_pm.project_checker_persistence import (
+    PostgresProjectCheckerRunStore,
+    SQLiteProjectCheckerRunStore,
+)
 from construction_pm.http.project_checker_routes import ProjectCheckerHttpRoutes
 from construction_pm.http.drift_settlement_routes import DriftSettlementHttpRoutes
 from construction_pm.http.update_progress_routes import UpdateProgressHttpRoutes
@@ -1211,28 +1214,36 @@ def _build_project_checker_routes(
     audit_recorder: CentralAuditRecorder | None,
     clock: Clock | None,
 ) -> ProjectCheckerHttpRoutes | None:
-    """Mount the Project Checker, or not at all.
+    """Mount the Project Checker on the engine the deployment actually stores projects on.
 
-    The tool reads the stored project and writes only its own report, so it needs the same
-    SQLite connection the Activity Master uses -- the register families all bind there, and Help
-    index 453 treats SQLite as exactly the backend where any user may run the checker. On a
-    Postgres deployment the builder returns ``None``, the namespace 404s through the lifecycle
-    router, and the Admin-Superuser branch Help describes for Oracle, MS SQL and Cloud Connect is
-    the half that has no code yet; that is stated in the unit audit rather than faked here.
+    The tool reads the stored project and writes only its own report, so it binds to the same
+    connection the Activity Master uses, whichever engine :func:`_register_backend` names. The
+    hosted register arrives with migration step 63, the way step 50 carries the leveling log and
+    step 76 the portfolio selection; mounting issues no DDL of its own.
 
-    What is not gated here is the assistant capability: from migration step 63 the deployed
-    runtime answers ``compliance.rule_set`` and ``compliance.run_checks`` through
-    ``PostgresProjectCheckerRunStore``, so a Postgres deployment can cite a stored report from the
-    assistant while this dialog namespace stays preview-only.
+    Help G57535-02 Ch.11 (printed p. 29) then decides who may use it: "If P6 Professional is
+    using Oracle, Microsoft SQL, or using Cloud Connect, only users with Admin Superuser or
+    Project Superuser rights can access the Project Checker ... If P6 Professional is using
+    SQLite, any user can access the Project Checker." So the non-SQLite mount carries
+    ``superuser_only=True`` and resolves the profiles through the platform's own assignment rows
+    -- the same reader the Status Updates window uses, which folds the global Admin Superuser row
+    and the per-project Project Superuser row together. Without that gate this family would have
+    stayed preview-only rather than ship wider than the guide; the gate is the reason it mounts.
     """
 
     if activities is None:
         return None
-    connection = getattr(activities, "connection", None)
-    if not isinstance(connection, sqlite3.Connection):
+    backend = _register_backend(activities)
+    if backend is None:
         return None
-    store = SQLiteProjectCheckerRunStore(connection)
-    store.initialize()
+    engine, connection = backend
+    if engine == "sqlite":
+        store: SQLiteProjectCheckerRunStore | PostgresProjectCheckerRunStore = (
+            SQLiteProjectCheckerRunStore(connection)  # type: ignore[arg-type]
+        )
+        store.initialize()
+    else:
+        store = PostgresProjectCheckerRunStore(connection)
     return ProjectCheckerHttpRoutes(
         service=ProjectCheckerService(
             connection=connection,
@@ -1243,6 +1254,8 @@ def _build_project_checker_routes(
         administration_api=administration_api,
         audit_recorder=audit_recorder,
         clock=clock,
+        superuser_only=engine != "sqlite",
+        profile_reader=_status_update_profiles(administration_api),
     )
 
 
