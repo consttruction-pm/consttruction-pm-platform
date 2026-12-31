@@ -1296,7 +1296,8 @@ deployable contract whose *last* mile is a flag and a provider, not a missing HT
     What the runtime answered, as its own artifact records it
     (`apps/web/e2e/artifacts/identity-relationships-served.json`, written by
     `apps/web/e2e/identity-relationships-served.mjs` - 169 checks over 16 scenarios, **169/169** green by the
-    artifact's own `total_checks` and `passed_checks`, `routes_sent 5`, every one a GET, zero writes). The project is
+    artifact's own `total_checks` and `passed_checks`, `routes_sent 9` (four of them the shell's - `/api/session`
+    twice, `/api/projects`, `/api/enterprise/users` - and five this tab's), every one a GET, zero writes. The project is
     ranked out of the served register rather than named: the probe asked all five rows the register returned and
     chose `CUBI-REF-001` on the edge count, with `CUBI-REF-002` and `CUBI-REF-003` tied on the same 238 and the two
     preview rows answering 15 and 6, the tie broken by id. The fold holds 238 edges, 238 painted and 0 unpainted,

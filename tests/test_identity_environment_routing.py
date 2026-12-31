@@ -2851,7 +2851,7 @@ def test_map_item_26_states_the_facts_its_own_leg_measured() -> None:
         "What this unit deleted, and what deleting it exposed.", "Gates.", "Coordinates:", "What stays open.",
         "p6-relationship-api.v1", "p6-relationship-lag-api.v1", "p6-activity-master-api.v1",
         "p6-project-schedule-settings-api.v1", "P6_SCHEDULE_SNAPSHOT_METHOD_NOT_ALLOWED", "error.request.invalid",
-        "RELATIONSHIP_EDITS_NOT_BOUND", "expected_revision", "routes_sent 5", "238 edges", "FS 143", "SS 65",
+        "RELATIONSHIP_EDITS_NOT_BOUND", "expected_revision", "routes_sent 9", "238 edges", "FS 143", "SS 65",
         "FF 30", "SF 0", "working-day", "238 joined on both ends", "cyclic no", "answered, and it is empty",
         "169 checks over 16", "25/48", "167/168", "rl-run5.log", "121 tests / 121 pass / 0 fail", "47 passed",
         "1 failed / 48 passed", "49 passed", "identity-relationships-served.mjs", "eng.rlTitle",
