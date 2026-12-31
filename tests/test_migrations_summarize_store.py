@@ -268,6 +268,7 @@ def test_a_database_recorded_through_the_previous_step_applies_the_store_registe
         73,
         74,
         75,
+        76,
     ]
     assert [step["name"] for step in report.applied] == [
         _STEP_NAME,
@@ -291,6 +292,7 @@ def test_a_database_recorded_through_the_previous_step_applies_the_store_registe
         "mcp-project-selection-register",
         "project-website-scheme-elements",
         "identity-self-registered-account",
+        "portfolio-selection-session-table",
     ]
     assert report.failed == ()
     assert report.drift is None, report.drift

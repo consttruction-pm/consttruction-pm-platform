@@ -534,14 +534,18 @@ class _Recorder:
         return "\n".join(self.statements)
 
 
-def test_step_75_is_the_new_tail_and_holds_one_column():
+def test_step_75_is_landed_and_a_newer_step_may_follow_it():
     matches = [entry for entry in PRODUCTION_STEPS if entry.name == _STEP_NAME]
     assert len(matches) == 1
     step = matches[0]
     assert step.version == 75
     assert step.revision == 1
     assert step.run is _initialize_identity_self_registered_column
-    assert PRODUCTION_STEPS[-1] is step
+    # The step keeps its number once landed; the portfolio-selection step (76) was appended
+    # after it, so this asserts the position a landed row cannot lose rather than a tail that
+    # every later deployment step would break.
+    assert PRODUCTION_STEPS[74] is step
+    assert PRODUCTION_STEPS[75].name == "portfolio-selection-session-table"
     # The registry stays contiguous and a landed step never moves.
     assert [entry.version for entry in PRODUCTION_STEPS] == list(
         range(1, len(PRODUCTION_STEPS) + 1)

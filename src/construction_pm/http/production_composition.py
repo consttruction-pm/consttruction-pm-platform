@@ -190,6 +190,7 @@ from construction_pm.leveling_log_persistence import (
     SQLiteLevelingLogStore,
 )
 from construction_pm.portfolio_selection_persistence import (
+    PostgresPortfolioSelectionStore,
     SQLitePortfolioSelectionStore,
 )
 from construction_pm.summarize_persistence import SQLiteProjectSummaryStore
@@ -495,22 +496,39 @@ def _build_remote_exchange_routes(
 
 def _build_portfolio_selection_store(
     *, activities: ActivityMasterRepository | None
-) -> SQLitePortfolioSelectionStore | None:
-    """Where a session's current portfolio is remembered, or ``None`` without SQLite.
+) -> SQLitePortfolioSelectionStore | PostgresPortfolioSelectionStore | None:
+    """Where a session's current portfolio is remembered, or ``None`` without a known engine.
 
     ENG-KEY-K013 (File > Select Project Portfolio) stores one preference row per session, so
     it joins the same transactional connection the activity master uses; a portfolio that one
     worker remembers and the next forgets would narrow ``GET /api/projects`` unpredictably.
-    ``None`` is a real answer: the picker still lists the derived portfolios, the read says
-    ``persisted=false``, and the write refuses instead of pretending.
+
+    The engine answer is :func:`_register_backend`'s, shared with the global-change engine and
+    the tracking-layout and leveling-log registers, because the deployment hands repositories a
+    request-scoped proxy whose target is bound per request. Testing the connection for
+    ``sqlite3.Connection`` here -- which is all this builder used to do -- therefore named no
+    hosted engine at all, and ``PUT /api/session/portfolio`` answered
+    ``PORTFOLIO_STORE_UNAVAILABLE`` on every deployment while working in the preview slice.
+    ``None`` stays a real answer for an unrecognised repository: the picker still lists the
+    derived portfolios, the read says ``persisted=false``, and the write refuses rather than
+    pretending.
     """
 
-    connection = getattr(activities, "connection", None)
-    if not isinstance(connection, sqlite3.Connection):
+    backend = _register_backend(activities)
+    if backend is None:
         return None
-    store = SQLitePortfolioSelectionStore(connection)
-    store.initialize()
-    return store
+    engine, connection = backend
+    if engine == "sqlite":
+        store: SQLitePortfolioSelectionStore | PostgresPortfolioSelectionStore = (
+            SQLitePortfolioSelectionStore(connection)  # type: ignore[arg-type]
+        )
+        store.initialize()
+        return store
+    # The relation arrives with migration step 76 rather than from composition, because a
+    # deployed connection is pooled and request-scoped: the same split step 50 documents for
+    # the leveling register. The store's own ``initialize_schema`` stays available for a
+    # caller that holds its own connection, which is what the live legs use.
+    return PostgresPortfolioSelectionStore(connection)
 
 
 def _build_leveling_log_service(
