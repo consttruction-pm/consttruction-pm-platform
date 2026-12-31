@@ -11,7 +11,10 @@ from decimal import Decimal
 import pytest
 
 from construction_pm.activity_dissolve_api import ActivityDissolveAPI
-from construction_pm.activity_fill_down_api import ActivityFillDownAPI
+from construction_pm.activity_fill_down_api import (
+    ActivityFillDownAPI,
+    ActivityFillDownFieldNotWritableError,
+)
 from construction_pm.backend_p0.transactions import SQLiteTransactionManager
 from construction_pm.p6_activity_master_api import P6ActivityMasterAPI
 from construction_pm.p6_activity_operations import P6ActivityOperationAPI, ActivityOperationStore
@@ -121,10 +124,11 @@ def dissolve_api(relationship_api, activity_operation_api, relationship_repo):
 
 
 @pytest.fixture
-def fill_down_api(activity_api, activity_repo):
+def fill_down_api(activity_api, activity_repo, connection):
     return ActivityFillDownAPI(
         activity_api=activity_api,
         activity_repository=activity_repo,
+        transaction_manager=SQLiteTransactionManager(connection),
     )
 
 
@@ -174,19 +178,40 @@ def test_e2e_dissolve_refuses_missing_links(dissolve_api, activity_api, scope, a
 
 def test_e2e_fill_down_refuses_non_writable_field(fill_down_api, activity_api, scope, auth):
     """
-    End-to-end fill down refusal: non-writable field raises error.
+    End-to-end fill down refusal: non-writable field raises the coded error.
+
+    The call shape is the repaired one (``activity_fill_down_api.py``): each target carries its own
+    revision instead of one ``expected_revision`` shared by every row, and there is no
+    ``idempotency_key`` because nothing in the store consulted one.
     """
     activity_api.create(_make_activity(scope, "A", "Activity A"), auth_context=auth)
     activity_api.create(_make_activity(scope, "B", "Activity B"), auth_context=auth)
 
-    with pytest.raises(Exception) as exc_info:
+    with pytest.raises(ActivityFillDownFieldNotWritableError) as exc_info:
         fill_down_api.fill_down(
             scope,
-            source_activity_id="A",
-            target_activity_ids=["B"],
-            field_name="activity_id",  # Not in FILLABLE_FIELDS
+            "A",
+            "activity_id",  # Not in FILLABLE_FIELDS
+            {"B": 1},
             auth_context=auth,
-            idempotency_key="fill-down-bad-field",
-            expected_revision=0,
         )
-    assert "not writable" in str(exc_info.value).lower()
+    assert exc_info.value.code == "P6_ACTIVITY_FILL_DOWN_FIELD_NOT_WRITABLE"
+
+
+def test_e2e_fill_down_fills_a_name_through_the_composed_services(
+    fill_down_api, activity_api, activity_repo, scope, auth
+):
+    """The same door Help describes, walked over the services this file composes for dissolve."""
+
+    activity_api.create(_make_activity(scope, "A1350", "Foundation pour"), auth_context=auth)
+    activity_api.create(_make_activity(scope, "A1840", "Row 1840"), auth_context=auth)
+    activity_api.create(_make_activity(scope, "A1850", "Row 1850"), auth_context=auth)
+
+    result = fill_down_api.fill_down(
+        scope, "A1350", "name", {"A1840": 1, "A1850": 1}, auth_context=auth
+    )
+
+    # pages.txt:1863-1864: the value of the first selected row reaches the rows listed after it.
+    assert activity_repo.get(scope, "A1840").name == "Foundation pour"
+    assert activity_repo.get(scope, "A1850").name == "Foundation pour"
+    assert [cell.activity_id for cell in result.cells] == ["A1840", "A1850"]
