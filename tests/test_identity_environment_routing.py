@@ -3157,21 +3157,25 @@ def test_map_item_27_states_the_facts_its_own_probe_measured() -> None:
         "The control ran a second time after the booted leg rewrote that paragraph",
         "**1 failed**, then **1 passed** as shipped",
         "1790 lines, 21 scenarios, 169 declared checks", "169 declared checks", "then **186/186**",
-        "identity-costs-served.json` records `status passed`", "cs-run7.log",
-        "a green artifact has to be the artifact of the file that ships", "`.gitignore:20`",
+        "identity-costs-served.json` records `status passed`", "cs-run8.log",
+        "a green artifact has to be the artifact of the file that ships",
+        "read at three shipping states", "cs-run6.log", "cs-run7.log",
+        "harness-selectors.test.mjs:3803", "71 tests / 71 pass / 0 fail",
+        "the escape is doubled, and the harness suite answers", "`.gitignore:20`",
         "**169/169** over 16 scenarios", "**194/194** over 14 scenarios",
         "answered **47/47** over 10 scenarios", "**99/99**", "**125/125**",
         "every one of the six bound tabs has a booted",
         "the pin asserts the leg's declared shape from its source instead of a result",
         "**82** map numbers", "**24** hand needles", "`apply-27o.py` re-pointed **10** coordinate values in **8**",
-        "0 coordinates do not resolve", "`resolve-27.py`", "**630** tokens document-wide",
+        "0 coordinates do not resolve", "`resolve-27.py`", "**632** tokens document-wide",
     ):
         assert gate in flat, gate
     assert "booted leg is *not* part of this unit's green column" not in flat, (
         "the leg ran booted at this head, so the paragraph may not still disclaim the run it made")
     assert "identity-costs-served.json` exists at this head" not in flat, (
         "the missing-artifact sentence describes a state this unit has since measured past")
-    for stale in ("1666 lines", "163 declared checks", "54/75, then 175/182, then 185/186, then 54/75"):
+    for stale in ("1666 lines", "163 declared checks", "54/75, then 175/182, then 185/186, then 54/75",
+                "the log named above is the run on the bytes"):
         assert stale not in flat, f"{stale} is the leg's shape before the booted run repaired it"
     for invented in ("31 passed", "186 scenarios", "two open periods",
                   "ten bound tabs", "served witness for every Engineering tab"):

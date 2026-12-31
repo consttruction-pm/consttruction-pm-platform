@@ -1545,11 +1545,18 @@ deployable contract whose *last* mile is a flag and a provider, not a missing HT
     byte-identical afterwards. The control ran a second time after the booted leg rewrote that paragraph, because a
     pin that has been edited is a pin that has to bite again. The booted leg is part of this unit's green column, and the run is
     the only gate that found what it found: `apps/web/e2e/identity-costs-served.mjs` is 1790 lines, 21 scenarios, 169 declared checks
-    and 186 executed ones, and `D:/Temp/u27/cs-run7.log` ends `COSTS_SERVED_WITNESS passed` at `checks=186/186` and
+    and 186 executed ones, and `D:/Temp/u27/cs-run8.log` ends `COSTS_SERVED_WITNESS passed` at `checks=186/186` and
     `scenarios=21`, and `apps/web/e2e/artifacts/identity-costs-served.json` records `status passed` over the same
-    186 checks. That number was first read in `cs-run6.log`, before `apply-27aj.py` took the retyped precision
-    indices out of this file; the log named above is the run on the bytes this unit ships, because a green
-    artifact has to be the artifact of the file that ships. The artifact is a local file, not a commit: `.gitignore:20` keeps `apps/web/e2e/artifacts/` out of
+    186 checks. That figure has been read at three shipping states - `cs-run6.log` before `apply-27aj.py` took the
+    retyped precision indices out of this file, `cs-run7.log` before the fault below, and the run named above on the
+    bytes this unit ships - because a green artifact has to be the artifact of the file that ships. The fault the
+    first two runs could not see was found by a gate this unit had not run: `harness-selectors.test.mjs:3803`
+    refuses a witness that hands the page an escape its own evaluate template eats, and
+    `apps/web/e2e/identity-costs-served.mjs:295` did exactly that - the file wrote `/\s+/g` inside the template, so
+    the document received `/s+/g` and the harvest's `flat()` folded runs of the letter *s* rather than whitespace.
+    No row of the 186 turned red over it, because none of the strings this tab prints carries an adjacent pair of
+    `s`, which is why a static guard owns that claim; the escape is doubled, and the harness suite answers
+    71 tests / 71 pass / 0 fail at this head. The artifact is a local file, not a commit: `.gitignore:20` keeps `apps/web/e2e/artifacts/` out of
     the repository, so the pin asserts the leg's declared shape from its source instead of a result, and the run
     itself is evidence only in the sense this paragraph and that log line are evidence. Four booted answers came
     before the green one - 54/75, then 175/182, then 185/186, then **186/186** - and every red among them was this
@@ -1615,8 +1622,8 @@ deployable contract whose *last* mile is a flag and a provider, not a missing HT
     pair back into `test_the_painted_kpi_basis_states_the_denominator_the_cap_creates` and the case answered
     **1 failed**, then **1 passed** as shipped and **1 passed** again after the file was restored byte for byte.
     `resolve-27.py` reads the finished document's tokens against this tree and resolves each path the way the
-    register tool does, and inside this item **0 coordinates do not resolve**. At this head it counted **630**
-    tokens document-wide: **598** name a line in this tree, **3** name one only at the cut base this branch was
+    register tool does, and inside this item **0 coordinates do not resolve**. At this head it counted **632**
+    tokens document-wide: **600** name a line in this tree, **3** name one only at the cut base this branch was
     cut from, and **29** name neither, and every one of those 32 sits in items 22, 23, 25, 26 or the guardrails
     section, where those units registered the fault rather than inventing a number. The one cite this paragraph's own
     method could not prove is the boot comment item 26 cited as `app.js:3126-3129`: this unit grew it to five lines

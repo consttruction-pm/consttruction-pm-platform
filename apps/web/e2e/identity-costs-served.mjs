@@ -292,7 +292,7 @@ async function readCosts(page, projectId) {
       }
       return line.replace(/\\s+/g, " ").trim();
     };
-    const flat = (value) => String(value ?? "").replace(/\s+/g, " ").trim();
+    const flat = (value) => String(value ?? "").replace(/\\s+/g, " ").trim();
     const txt = (value) => (value == null || value === "" ? null : String(value));
     const factsOf = (sel) => Array.from(document.querySelectorAll(sel + " .res-fact")).map((fact) => ({
       label: flat(fact.querySelector(".caps-label")?.textContent),
