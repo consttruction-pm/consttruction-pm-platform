@@ -173,7 +173,7 @@ export type DesktopCommand =
   | "edit.cut"
   | "edit.copy"
   | "edit.paste"
-  | "edit.delete"
+  | "edit.delete" | "edit.dissolve"
   | "edit.link"
   | "edit.unlink"
   | "project.add-wbs"
@@ -453,7 +453,7 @@ export type DesktopShellCapabilities = {
   canUndoLayout: boolean;
   canRedoLayout: boolean;
   hasWbs: boolean;
-  hasSelectedActivity: boolean;
+  hasSelectedActivity: boolean; selectedDissolvable?: boolean;
   /** Two or more activity rows are selected, so a link can address a pair. */
   hasMultiSelection: boolean;
   /** At least one activity is loaded, so whole-table selection is possible. */
@@ -991,12 +991,12 @@ const REASONS = {
   // reorganizes, and Help names the Activities and Projects windows as its example (:24288-24289).
   autoReorgWindow: { en: "CUBI organizes the Activities and Projects windows; this window has no automatic reorganization to disable", fa: "CUBI ردیف‌های پنجره‌های فعالیت‌ها و پروژه‌ها را بازآرایی می‌کند؛ این پنجره بازآرایی خودکاری برای غیرفعال‌کردن ندارد" },
   fillDown: { en: "Fill Down needs editable table cells; CUBI edits each activity in Activity Details", fa: "پرکردن به پایین به سلول‌های ویرایش‌پذیر نیاز دارد؛ CUBI هر فعالیت را در جزئیات فعالیت ویرایش می‌کند" },
-  // CB-32: this row used to describe dissolving a WBS band, which is not Help's command
-  // (Help's Dissolve deletes an activity and rejoins its links, pages.txt:2920-2926). The
-  // engine is on main; the HTTP family cannot be reached because it owns only
-  // /p6/activities/… paths while the dispatcher sends /api/projects/<id>/p6/… ones
-  // (src/construction_pm/http/dissolve_routes.py:35-38, src/construction_pm/http/wsgi.py:163-171).
-  dissolve: { en: "Help's Dissolve deletes the selected activity and rejoins its predecessor to its successors; the server engine ships but its route is unreachable, so CUBI cannot run it yet", fa: "Dissolve در Help فعالیت انتخاب‌شده را حذف و پیشین آن را به پسین‌هایش وصل می‌کند؛ موتور سمت سرور موجود است ولی مسیر HTTP آن در دسترس نیست، پس CUBI هنوز نمی‌تواند این فرمان را اجرا کند" },
+  // CB-32: this row used to describe dissolving a WBS band, which is not Help's command (Help's Dissolve
+  // deletes an activity and rejoins its links, pages.txt:2920-2926). The reason below no longer claims an
+  // unreachable route: src/construction_pm/http/dissolve_routes.py answers the canonical path from the
+  // opened session's scope (tests/test_dissolve_production_composition.py), so only Help's precondition
+  // greys a row now - pages.txt:11287-11288 wants a link in and a link out on the selected activity.
+  dissolve: { en: "Dissolve needs the selected activity to hold both a predecessor and a successor, so its links can be rejoined", fa: "انحلال فعالیتی را می‌خواهد که هم پیش‌نیاز و هم پس‌نیاز دارد تا پیوندهایش دوباره وصل شوند" },
   additionalActivities: { en: "CUBI keeps one canonical Activities window per project; use the window tabs instead of a second synchronized table", fa: "CUBI برای هر پروژه یک پنجرهٔ فعالیت متعارف نگه می‌دارد؛ به‌جای جدول همگام دوم از زبانه‌های پنجره استفاده کنید" },
   // Chapter 2 follow-up: reasons for the UDF, categories, financial-period, audit,
   // recovery and security-profile rows were dropped once those commands and
@@ -1647,7 +1647,7 @@ export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
             : caps.hasRelationships ? undefined : unavailable(REASONS.noRelationships, locale),
         },
         { id: "edit.fill-down", label: { en: "Fill Down", fa: "پرکردن به پایین" }, shortcut: "Ctrl+E", disabledReason: unavailable(REASONS.fillDown, locale) },
-        { id: "edit.dissolve", label: { en: "Dissolve", fa: "انحلال" }, disabledReason: unavailable(REASONS.dissolve, locale) },
+        { id: "edit.dissolve", label: { en: "Dissolve", fa: "انحلال" }, command: "edit.dissolve", disabledReason: !caps.canWrite ? unavailable(REASONS.noWrite, locale) : !caps.hasSelectedActivity ? unavailable(REASONS.noSelection, locale) : caps.selectedDissolvable === true ? undefined : unavailable(REASONS.dissolve, locale) },
         // Help v26 gives this row twice: the Edit menu table lists it after Spell Check
         // (pages.txt:2093, printed page 14 of 93) and the same name carries its own row
         // description with the window column `All` (pages.txt:3050). Every procedure that
@@ -2320,7 +2320,7 @@ export function getDesktopToolbar(state: DesktopShellState): DesktopToolbarItem[
     { id: "toolbar.link", label: { en: "Link", fa: "پیوند" }, title: { en: "Link the selected activities", fa: "پیوند فعالیت‌های انتخاب‌شده" }, command: "edit.link", disabledReason: caps.hasSelectedActivity ? undefined : why(REASONS.noSelection), icon: "link", group: "edit", windows: ["schedule"] },
     { id: "toolbar.unlink", label: { en: "Unlink", fa: "قطع پیوند" }, title: { en: "Remove relationships between the selected activities", fa: "حذف روابط میان فعالیت‌های انتخاب‌شده" }, command: "edit.unlink", disabledReason: !caps.hasMultiSelection ? why(REASONS.noMultiSelection) : caps.hasRelationships ? undefined : why(REASONS.noRelationships), icon: "unlink", group: "edit", windows: ["schedule"] },
     { id: "toolbar.fill-down", label: { en: "Fill Down", fa: "پرکردن به پایین" }, title: { en: "Copy the first selected value down the column", fa: "کپی مقدار ردیف اول در ستون" }, shortcut: "Ctrl+E", disabledReason: why(REASONS.fillDown), icon: "fill", group: "edit", windows: ["schedule"] },
-    { id: "toolbar.dissolve", label: { en: "Dissolve", fa: "انحلال" }, title: { en: "Dissolve the selected activity and rejoin its predecessor to its successors", fa: "انحلال فعالیت انتخاب‌شده و وصل دوبارهٔ پیشین آن به پسین‌هایش" }, disabledReason: why(REASONS.dissolve), icon: "dissolve", group: "edit", windows: ["schedule"] },
+    { id: "toolbar.dissolve", label: { en: "Dissolve", fa: "انحلال" }, title: { en: "Dissolve the selected activity and rejoin its predecessor to its successors", fa: "انحلال فعالیت انتخاب‌شده و وصل دوبارهٔ پیشین آن به پسین‌هایش" }, command: "edit.dissolve", disabledReason: editSelectionReason ?? (caps.selectedDissolvable === true ? undefined : why(REASONS.dissolve)), icon: "dissolve", group: "edit", windows: ["schedule"] },
 
     // Layout: the Version 26 Layout toolbar owns every presentation command.
     { id: "toolbar.open-layout", label: { en: "Open Layout", fa: "بازکردن چیدمان" }, title: { en: "Open a saved activity layout", fa: "بازکردن چیدمان ذخیره‌شدهٔ فعالیت‌ها" }, command: "layout.open", disabledReason: caps.canOpenFieldChooser ? undefined : why(REASONS.noFields), icon: "folder", group: "layout", windows: ["schedule"] },

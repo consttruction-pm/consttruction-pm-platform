@@ -530,6 +530,7 @@ from .fixtures import (
     REGISTRY_VERSION,
     DemoProjectFixture,
 )
+from .identity_accounts import ensure_identity_accounts
 from .storage import (
     DEMO_PROJECT_MEMBER_USER_IDS,
     DEMO_USERS,
@@ -1580,6 +1581,14 @@ def seed_database(connection: sqlite3.Connection) -> None:
         tenant_id=PREVIEW_TENANT_ID,
         member_user_ids=DEMO_PROJECT_MEMBER_USER_IDS,
     )
+    # Admin > Users lists accounts, and the personas a reviewer signs in as are already
+    # project members with an account type. Projecting them here is what makes the window
+    # describe the environment it is showing instead of answering with an empty list.
+    ensure_identity_accounts(
+        repositories,
+        tenant_id=PREVIEW_TENANT_ID,
+        personas=DEMO_USERS,
+    )
     connection.commit()
 
 
@@ -2028,6 +2037,14 @@ def open_preview_runtime(
         store,
         tenant_id=PREVIEW_TENANT_ID,
         member_user_ids=DEMO_PROJECT_MEMBER_USER_IDS,
+    )
+    # Same idempotent pair as the reference projects: a preview database created before the
+    # demo identities were directory rows gains them on the next open, and an account an
+    # administrator already edited through the Users window is left exactly as it stands.
+    ensure_identity_accounts(
+        repositories,
+        tenant_id=PREVIEW_TENANT_ID,
+        personas=DEMO_USERS,
     )
     form_repository = SQLiteFormBuilderRepository(connection)
     form_binding_provider = PreviewFormBindingProvider(

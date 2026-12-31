@@ -3167,7 +3167,11 @@ def test_map_item_27_states_the_facts_its_own_probe_measured() -> None:
         "every one of the six bound tabs has a booted",
         "the pin asserts the leg's declared shape from its source instead of a result",
         "**82** map numbers", "**24** hand needles", "`apply-27o.py` re-pointed **10** coordinate values in **8**",
-        "0 coordinates do not resolve", "`resolve-27.py`", "**632** tokens document-wide",
+        "0 coordinates do not resolve", "`resolve-27.py`", "**648** tokens document-wide",
+        "carries it as a merge and re-emits", "`:2404`->`:2421` (twice)",
+        "`:3178`->`:3195`", "`:3224`->`:3241`", "`:3417-3428`->`:3434-3445`", "`:3481`->`:3498`",
+        "runtime.py:2431-2433", "sits above that file's insertions",
+        "E2E passed (181 recorded checks)", "head `c1fb94e3d`",
     ):
         assert gate in flat, gate
     assert "booted leg is *not* part of this unit's green column" not in flat, (
@@ -3175,10 +3179,13 @@ def test_map_item_27_states_the_facts_its_own_probe_measured() -> None:
     assert "identity-costs-served.json` exists at this head" not in flat, (
         "the missing-artifact sentence describes a state this unit has since measured past")
     for stale in ("1666 lines", "163 declared checks", "54/75, then 175/182, then 185/186, then 54/75",
-                "the log named above is the run on the bytes"):
+                  "the log named above is the run on the bytes"):
         assert stale not in flat, f"{stale} is the leg's shape before the booted run repaired it"
+    assert "runtime.py:2414-2416" not in flat, (
+        "main's #2920 put 17 lines above that read, so the paragraph must carry the destination it moved to")
     for invented in ("31 passed", "186 scenarios", "two open periods",
-                  "ten bound tabs", "served witness for every Engineering tab"):
+                  "ten bound tabs", "served witness for every Engineering tab",
+                  "main moved to `3aefe9b1c` before this unit landed, so nothing here is certified"):
         assert invented not in flat, f"{invented} is a figure this unit never measured"
 
     # What remains open, as a count. The five-tab sentence may appear here only as a quotation of item 26, and the
@@ -3195,7 +3202,7 @@ def test_map_item_27_states_the_facts_its_own_probe_measured() -> None:
         "the open list still promises a booted run this unit already made")
     for closed in (
         "48 ok steps in the same order", "pv-base27.log", "pv-run27b.log", "preview-e2e.mjs:1385",
-        "preview-e2e.mjs:2282", "preview-e2e.mjs:5553", "runtime.py:2414-2416", "CUBI_AI_ACTIONS_ENABLED",
+        "preview-e2e.mjs:2282", "preview-e2e.mjs:5553", "CUBI_AI_ACTIONS_ENABLED",
         "ROUTE_NOT_FOUND",
     ):
         assert closed in flat, f"the preview-e2e disclosure lost {closed}"

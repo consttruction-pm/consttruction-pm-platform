@@ -177,7 +177,7 @@ deployable contract whose *last* mile is a flag and a provider, not a missing HT
 | scenario | `POST /api/projects/{p}/scenario/reflections` | `scenario-service.v1` | planner → **400** `{code, message, message_key, detail: "authorization denied for permission=project.admin"}`; admin → **201** `{kind, contract_version, source, reflection, scenario, copy}` **and a new register project** (`CUBI-REF-001` → `CUBI-REF-001-R1`) — a real mutation, so it is exercised by unit tests and the in-process probe only, never on a shared witness database |
 | workbench | `GET /api/projects/{p}/workbench/context` | `cubi-ai-workbench.v1` | 200 **on all five register rows**: `{environment, data_date, actor{roles,user_id}, permissions{can_read,can_propose}, project{…}, studios[5]{id,intent,service,status,can_open,can_execute,blocked_reason,help_status,help_topic,help_url}}`. `environment` answers `"engineering"` there — the platform's own environment name, not the identity route — so the screen prints it as a served row and never lets it decide which environment the document is; that stays `bridge.js` reading the hash. `data_date` is `2026-11-22` on the three reference rows and `2026-10-12` on preview-rps-01, and **absent** on preview-nse-02, exactly as §1 found for Reports. Planner: `actor {roles:["planner"],user_id:"preview-planner"}`, `permissions {can_propose:true,can_read:true}`; viewer: `{can_propose:false,can_read:true}`. The five studios on CUBI-REF-001 are `import-staging` PARTIAL, `schedule-scenario` PARTIAL, `risk-analysis` WIRED_WRITE, `project-analysis` WIRED_READ, `decision-approval` WIRED_WRITE — `can_execute` true on **two** of the five (`risk-analysis`, `decision-approval`) and false on the two PARTIAL ones and on the WIRED_READ one, `blocked_reason` a served sentence on the two PARTIAL ones and `null` on the rest, every one carrying a verified `help_topic` and `help_url` |
 | workbench | `POST /api/projects/{p}/workbench/command` | `cubi-ai-workbench.v1` | body is exactly `{command, locale, correlation_id}`. 200 for each of the four sentences probed on each row. Answer keys `assumptions, calculated, can_execute, can_open, command, constraints, contract_version, correlation_id, evidence, facts, intent, missing_inputs, objective, project{project_id,revision}, questions, reason, recommendations, refusal, resolved_at, status, studio`; `questions[]` = `{id, prompt, allow_unknown, options[{label,value}]}`, `facts[]` = strings such as `environment=engineering`, `actor=preview-planner`, `project=CUBI-REF-001`, `source_revision=1`, `data_date=2026-11-22` (no `data_date` fact on preview-nse-02, `source_revision=2` there). `"compare the scenarios"` → `intent:"scenario"`, `studio:"schedule-scenario"`, `can_open:true`, `can_execute:false`, `refusal:null`, the studio's own `reason`; a sentence no studio owns → `intent:"unknown"`, `studio:null`, both capabilities false, `refusal:"INTENT_NOT_RESOLVED"` and a question listing the five studios. The server echoes the request's `correlation_id` and stamps `resolved_at`. `locale:"fa"` answers Persian `prompt`s and Persian `options[].label`s while `reason` stays the server's English sentence and `contract_version` and the studio ids survive verbatim — which is why the witness compares those three untranslated |
-| assistant | `POST /api/projects/{p}/ai/assistant/turn` | `ai-assistant-turn.v1` | **503 `AI_ASSISTANT_NOT_CONFIGURED`, `retryable: true`, `message_key: "error.ai_assistant.not_configured"`, `available_actions: ["retry"]`** — measured on all five rows *and* for a deliberately malformed body, because the route checks its own wiring before it parses; the composed preview sets `CUBI_AI_ACTIONS_ENABLED` only, so `/preview/health` says `enabled:false, turn_surface_composed:false`. The bound screen paints that literal code, never a provider's prose. What the route answers **once `CUBI_AI_ENABLED` composes an orchestrator** (`preview/runtime.py:2404`) is read from that wiring and not measured on this preview: **200** `{kind:"answer", message, proposal{proposal_id,tool_name,action,status,requires_human_approval,evidence_refs,project_revision_id,resource_domain,payload,result{…provenance,help_contract,omitted_surfaces,refusal}}}` — which is why §4 item 3 registers the answered turn as unproven rather than painting it as a state this build reached |
+| assistant | `POST /api/projects/{p}/ai/assistant/turn` | `ai-assistant-turn.v1` | **503 `AI_ASSISTANT_NOT_CONFIGURED`, `retryable: true`, `message_key: "error.ai_assistant.not_configured"`, `available_actions: ["retry"]`** — measured on all five rows *and* for a deliberately malformed body, because the route checks its own wiring before it parses; the composed preview sets `CUBI_AI_ACTIONS_ENABLED` only, so `/preview/health` says `enabled:false, turn_surface_composed:false`. The bound screen paints that literal code, never a provider's prose. What the route answers **once `CUBI_AI_ENABLED` composes an orchestrator** (`preview/runtime.py:2421`) is read from that wiring and not measured on this preview: **200** `{kind:"answer", message, proposal{proposal_id,tool_name,action,status,requires_human_approval,evidence_refs,project_revision_id,resource_domain,payload,result{…provenance,help_contract,omitted_surfaces,refusal}}}` — which is why §4 item 3 registers the answered turn as unproven rather than painting it as a state this build reached |
 | assistant | `GET /api/projects/{p}/ai/actions/proposals` | `ai-action-runtime.v1` | planner → **200 `{contract_version, proposals: []}`**; viewer → **403 `AUTHORIZATION_PERMISSION_DENIED`** with `{retryable:false, message_key:"error.authorization.denied", available_actions:[]}`, while the same viewer session reads `workbench/context` and `workbench/command` with 200. `GET …/ai/actions/{unknown}` → 404 `AI_ACTION_PROPOSAL_NOT_FOUND` (`code,retryable,message_key,available_actions`). Without the AI runtime the family is 404 `ROUTE_NOT_FOUND` |
 | assistant caps | refusals that bound what the client sends | — | `workbench/command`: 400 `LOCALE_INVALID`, 400 `CORRELATION_ID_INVALID`, 400 `COMMAND_REQUIRED`, 400 `COMMAND_TOO_LONG` — each body `{"code": …}` and nothing else — and 405 `METHOD_NOT_ALLOWED` for a `GET`; `workbench/context`: 405 for a `POST`; a project outside the register: 403 `PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED`. `source.js` clips the message, the retained history and the correlation id to those caps before asking, so a 400 the document caused itself never becomes the printed state; the only codes the client observes for itself are `CONTRACT_MISMATCH` and `NO_PROJECT_REVISION`, and the screen names them as its own observation |
 
@@ -270,12 +270,12 @@ deployable contract whose *last* mile is a flag and a provider, not a missing HT
    Enterprise view computes its aggregate from `/api/session/portfolio` plus per-project p6 reads and states
    which contribution is missing.
 2. **Scenario has no production mount.** `ScenarioHttpMiddleware` is composed only in
-   `preview/runtime.py:3481`; `deployment/production_runtime.py` never references it. Binding Scenario to these real
+   `preview/runtime.py:3498`; `deployment/production_runtime.py` never references it. Binding Scenario to these real
    routes works on the served runtime and is *not* deployable until someone mounts it — that is a production
    composition change, i.e. a shared file with Engineering effect, so per the directive it is reported here
    and not performed.
 3. `POST /api/projects/{p}/ai/assistant/turn` needs `CUBI_AI_ENABLED` to compose an orchestrator
-   (`preview/runtime.py:2404`); without it the honest state is a retryable 503, and that is what the screen
+   (`preview/runtime.py:2421`); without it the honest state is a retryable 503, and that is what the screen
    shows. Stage 4 measured that this preview cannot give any other state — `enabled: false` on its own health
    route, the 503 on all five register rows, and the same 503 for a malformed body because the wiring check
    precedes parsing. So no screen on this build can distinguish "bad request" from "assistant not configured",
@@ -355,7 +355,7 @@ deployable contract whose *last* mile is a flag and a provider, not a missing HT
     `app.js:3171`) from `identityActorState()`, and the read is `source.js:2659-2745`: the two GETs the
     environments already mount, the platform's own `display_name or user_id` fallback rather than a name
     composed in the browser (`enterprise_workbench_http.py:264-266`, seeded through
-    `preview/runtime.py:3417-3428`), initials derived only from a stored name because a `user_id` is a
+    `preview/runtime.py:3434-3445`), initials derived only from a stored name because a `user_id` is a
     key and not a person, and a field stating which route answered. Measured on a managed preview
     booted from this tree (`apps/web/e2e/identity-actor-chip.mjs` — 11 scenarios, 58 checks, `ACTOR_CHIP_WITNESS
     passed`, report `apps/web/e2e/artifacts/identity-actor-chip.json`): `GET /api/session` answered
@@ -678,7 +678,7 @@ deployable contract whose *last* mile is a flag and a provider, not a missing HT
     `SOURCE_UNREACHABLE` on the logic card; the booted preview answers that address **200** with **238** edges under
     `p6-relationship-api.v1`. The route is composed whenever the runtime is handed a relationship repository
     (`http/production_composition.py:2274-2282`, kwarg `p6_relationship_api=` at :2431) and the preview hands it one
-    (`preview/runtime.py:3178`), so the card was inventing a refusal over the answer it had just read. The fixture
+    (`preview/runtime.py:3195`), so the card was inventing a refusal over the answer it had just read. The fixture
     suite never caught it because no fixture had ever served a 200 relationship payload — `identity-source.test.mjs`
     stayed **79/79** green while its own screen was wrong (`D:/Temp/u22/binding-red-1.log`); flipping the fixture
     default made the same suite go **77 pass / 2 fail** (`binding-red-2.log`) and the two reds became the assertions
@@ -694,7 +694,7 @@ deployable contract whose *last* mile is a flag and a provider, not a missing HT
     correction over-corrected by printing `404 ROUTE_NOT_FOUND` in the tooltip, which the same pin caught at
     **39 / 1** (`writes-red-2.log`) and `identity-source.test.mjs` at **80 / 2**, and the sentence now claims only
     what the tab does. The two gap sentences promised "composed reads" for calendars, activity codes and UDFs and
-    named an "Activity Usage" route; this backend has a calendar-usage API (`preview/runtime.py:3224`) and a codes
+    named an "Activity Usage" route; this backend has a calendar-usage API (`preview/runtime.py:3241`) and a codes
     route (`http/project_lifecycle_routes.py:11019`) and no activity-usage route at all, so both sentences now say
     that these are reads of their own which this tab spends none of — a statement about the tab, verifiable against
     its own four-address census, instead of a statement about a runtime this unit did not probe.
@@ -1622,8 +1622,8 @@ deployable contract whose *last* mile is a flag and a provider, not a missing HT
     pair back into `test_the_painted_kpi_basis_states_the_denominator_the_cap_creates` and the case answered
     **1 failed**, then **1 passed** as shipped and **1 passed** again after the file was restored byte for byte.
     `resolve-27.py` reads the finished document's tokens against this tree and resolves each path the way the
-    register tool does, and inside this item **0 coordinates do not resolve**. At this head it counted **632**
-    tokens document-wide: **600** name a line in this tree, **3** name one only at the cut base this branch was
+    register tool does, and inside this item **0 coordinates do not resolve**. At this head it counted **648**
+    tokens document-wide: **616** name a line in this tree, **3** name one only at the cut base this branch was
     cut from, and **29** name neither, and every one of those 32 sits in items 22, 23, 25, 26 or the guardrails
     section, where those units registered the fault rather than inventing a number. The one cite this paragraph's own
     method could not prove is the boot comment item 26 cited as `app.js:3126-3129`: this unit grew it to five lines
@@ -1633,7 +1633,16 @@ deployable contract whose *last* mile is a flag and a provider, not a missing HT
     `apps/web/e2e/preview-e2e.mjs:6273`, while the `:6275` it had been given is the record field two lines below
     that assertion, so the live comment moves in a file this unit already opens and item 26's ledger keeps the
     number it registered there.
-    What stays open. **Six of the ten Engineering tabs are bound now** - `resources`, `activities`, `wbs`, `gantt`,
+    While this PR was in review `main` moved from `cd0ad2da5` to `3aefe9b1c`, and #2920 landed on this register's
+    derived table, so the branch carries it as a merge and re-emits `markdown-path-claims.tsv` rather than trusting
+    a textual merge of a generated file. That advance grew `src/construction_pm/preview/runtime.py` by 17 lines at
+    three points (`+1` above `:533`, `+8` above `:1584`, `+8` above `:2041`), which moves every older live cite
+    below `:2031` by 17: five of them are re-pointed arithmetically to the same text they named at the cut base -
+    `:2404`->`:2421` (twice), `:3178`->`:3195`, `:3224`->`:3241`, `:3417-3428`->`:3434-3445`, `:3481`->`:3498` - and
+    none of those sentences' claims are touched, because they are other units' records. This unit's own cite above
+    is re-pointed by reading instead: `CUBI_AI_ACTIONS_ENABLED` is now consumed at `:2431-2433`. The one
+    `production_composition.py` range this document cites, `:2274-2282`, sits above that file's insertions and
+    stays where it was.    What stays open. **Six of the ten Engineering tabs are bound now** - `resources`, `activities`, `wbs`, `gantt`,
     `relationships` and `costs` - and the counts older items carry are each their own head's arithmetic: item 23's
     "Seven Engineering tabs remain the prototype's at that head", item 25's "exactly three of its tabs were bound",
     item 26's "Five of the ten Engineering tabs are bound now" and its `527`-line `screens-eng.js` and
@@ -1657,10 +1666,12 @@ deployable contract whose *last* mile is a flag and a provider, not a missing HT
     `the register must report the server total: 5 از 5 پروژه`, which is the assert at
     `preview-e2e.mjs:1385` and appears nowhere else in the file. That sits 897 lines above this unit's first hunk at
     `preview-e2e.mjs:2282` and the copy without them reproduces it exactly, so the register's Persian render is the
-    journey's own carry-over and the managed run in CI is the gate that reads it. One earlier stop was this
+    journey's own carry-over and the managed run in CI is the gate that reads it - and it has read it green on this
+    branch: the Actions log for head `c1fb94e3d` ends that leg `CUBI full-stack preview E2E passed (181 recorded
+    checks)`, with the identity journey's own `ok identity` steps above it. One earlier stop was this
     operator's rather than the branch's: a preview booted by hand omits `CUBI_AI_ACTIONS_ENABLED`, which
     `startManagedRuntime` passes at `preview-e2e.mjs:5553` and the preview reads at
-    `src/construction_pm/preview/runtime.py:2414-2416`, so the proposal POST answered `ROUTE_NOT_FOUND` and
+    `src/construction_pm/preview/runtime.py:2431-2433`, so the proposal POST answered `ROUTE_NOT_FOUND` and
     `preview-e2e.mjs:988` refused it as a failure of the canonical service. The earned-value series answers no
     per-period earned value, so the tab
     prints 23 rows, six totals and three clauses with no EV column: a cost-over-time chart needs the platform to
