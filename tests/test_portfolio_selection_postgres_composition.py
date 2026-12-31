@@ -253,7 +253,13 @@ def test_the_sqlite_branch_is_unchanged_and_creates_its_own_relation() -> None:
 
 
 def test_a_write_joins_the_request_transaction_and_speaks_psycopg() -> None:
-    """The request boundary is the only committer, and psycopg binds ``%s`` rather than ``?``."""
+    """The store never commits or rolls back itself, and it binds ``%s`` rather than ``?``.
+
+    The fake counts the scope the write opens and the commits the store issues, and it runs the
+    store's SQL for real on a real engine. Whether the write stays uncommitted until the request
+    boundary ends is a driver question this double cannot answer: that is what the live file's
+    transaction leg proves on a server.
+    """
 
     connection = _FakeRequestConnection()
     _initialize_portfolio_selection_table(connection)  # type: ignore[arg-type]

@@ -50,8 +50,11 @@ _COLUMNS = ("session_id", "portfolio_key", "updated_at", "schema_version")
 _KEY = ("session_id",)
 
 _NOW = datetime(2026, 12, 11, 9, 30, tzinfo=timezone.utc)
-_SESSION = "session-live-76"
-_OTHER_SESSION = "session-live-76-other"
+# The two ids differ at a plain letter, so ``ORDER BY session_id`` below means the same thing
+# under every collation a deployment may set -- this file exists to judge engine differences,
+# and a prefix pair would be one.
+_SESSION = "session-live-76-a"
+_OTHER_SESSION = "session-live-76-b"
 
 
 @pytest.fixture()
@@ -192,8 +195,8 @@ def test_choosing_again_replaces_the_row_instead_of_growing_a_second_one(deploye
 
     assert PostgresPortfolioSelectionStore(other).get(session_id=_SESSION) == "infrastructure"
     assert _rows(connection) == [
-        (_OTHER_SESSION, "all", PORTFOLIO_SCHEMA_VERSION),
         (_SESSION, "infrastructure", PORTFOLIO_SCHEMA_VERSION),
+        (_OTHER_SESSION, "all", PORTFOLIO_SCHEMA_VERSION),
     ]
     # ``sessions_using`` counts sessions, not writes: the retired portfolio holds nobody.
     assert store.sessions_using("infrastructure") == 1
@@ -204,29 +207,45 @@ def test_a_write_joins_the_request_transaction_instead_of_ending_it(deployed) ->
     """The hosted request path is one transaction: the picker's write must survive inside it and be
     discarded with it, without closing the transaction the boundary opened.
 
-    ``with connection:`` is SQLite's idiom and would be a commit here, so the store wraps its write in
-    :func:`~construction_pm.register_transaction.transaction_scope`, which issues a ``SAVEPOINT`` when
-    a request transaction is already open. This leg is what that choice buys: an uncommitted request
-    shows nothing to another connection, a committed request shows exactly one row, and a rolled-back
-    request leaves the earlier stored choice rather than a torn half-write.
+    The leg models the request exactly as it is shaped in the deployment. ``production_runtime``
+    binds a pooled connection with ``autocommit=False`` and is the only thing that commits or rolls
+    it back, and the route reads the project list on that connection before it writes the choice
+    (``_handle_session_portfolio`` calls ``list_projects`` first). By the time the store writes, the
+    request transaction is therefore already open, and
+    :func:`~construction_pm.register_transaction.transaction_scope` joins it as a ``SAVEPOINT``
+    instead of opening one of its own -- which matters, because a scope that found the connection
+    idle would open a real ``BEGIN`` and commit it on exit, and the write would then outlive a
+    request that failed afterwards.
+
+    What this leg buys: an uncommitted request shows nothing to another connection, a committed one
+    shows exactly one row, and a rolled-back request leaves the earlier stored choice rather than a
+    torn half-write. ``with connection:`` is SQLite's idiom and would be a commit here.
     """
 
     connection, other, dsn, schema = deployed
     apply_migrations(connection)
+    PostgresPortfolioSelectionStore(connection).set(
+        session_id=_SESSION, portfolio_key="industrial", now=_NOW
+    )
+
     request = _open(dsn, schema, autocommit=False)
     try:
         store = PostgresPortfolioSelectionStore(request)
-        store.set(session_id=_SESSION, portfolio_key="industrial", now=_NOW)
-        request.commit()
+        # The route's read comes first, and it is what opens the request transaction.
+        assert store.get(session_id=_SESSION) == "industrial"
+        store.set(session_id=_SESSION, portfolio_key="infrastructure", now=_NOW)
         assert PostgresPortfolioSelectionStore(other).get(session_id=_SESSION) == "industrial"
+        request.commit()
+        assert PostgresPortfolioSelectionStore(other).get(session_id=_SESSION) == "infrastructure"
 
         # A second write inside a request that never commits: the savepoint is released, the outer
         # transaction is not ended, and discarding the request discards only the request.
-        store.set(session_id=_SESSION, portfolio_key="infrastructure", now=_NOW)
-        assert PostgresPortfolioSelectionStore(other).get(session_id=_SESSION) == "industrial"
+        assert store.get(session_id=_SESSION) == "infrastructure"
+        store.set(session_id=_SESSION, portfolio_key="industrial", now=_NOW)
+        assert PostgresPortfolioSelectionStore(other).get(session_id=_SESSION) == "infrastructure"
         request.rollback()
-        assert PostgresPortfolioSelectionStore(other).get(session_id=_SESSION) == "industrial"
-        assert _rows(connection) == [(_SESSION, "industrial", PORTFOLIO_SCHEMA_VERSION)]
+        assert PostgresPortfolioSelectionStore(other).get(session_id=_SESSION) == "infrastructure"
+        assert _rows(connection) == [(_SESSION, "infrastructure", PORTFOLIO_SCHEMA_VERSION)]
     finally:
         request.close()
 
