@@ -2121,8 +2121,10 @@ def _initialize_identity_self_registered_column(connection: Any) -> None:
 def _initialize_portfolio_selection_table(connection: Any) -> None:
     """Give a deployed database the table that remembers a session's current portfolio.
 
-    ``File > Select Project Portfolio`` (ENG-KEY-K013, G57535-02 pages.txt:2062 and the
-    action-toolbar row at :2853-2862) narrows the project list to one portfolio, and the choice
+    ``File > Select Project Portfolio`` (ENG-KEY-K013, G57535-02 pages.txt:2062, printed
+    p. 14 of 93 -- the "Alt-F, L" row of the hot-key table -- and the action-toolbar row at
+    :2853-2862, printed p. 28 of 93: "Opens the Select a Portfolio") narrows the project list
+    to one portfolio, and the choice
     is a persisted session preference: ``GET /api/session/portfolio`` reports
     ``persisted=false`` and ``PUT`` answers ``PORTFOLIO_STORE_UNAVAILABLE`` when there is no
     store behind it. The composition used to recognise only a SQLite connection there, so on
