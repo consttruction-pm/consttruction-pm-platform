@@ -1586,7 +1586,10 @@ deployable contract whose *last* mile is a flag and a provider, not a missing HT
     sample-chip list into the bound-but-never-opened list and renames its usage-note case to the four tabs that
     remain, and answered **169/169** over 16 scenarios; `identity-gantt-served.mjs` (+4 / -2) says the same in the
     comment behind `GT-CHIP-no-tab-without-an-answered-read-prints-a-count` and answered **194/194** over 14
-    scenarios.
+    scenarios. Three legs this unit did not touch ran anyway, as the landing gate for the whole bound set:
+    `identity-resources-pool.mjs` answered **47/47** over 10 scenarios, `identity-activities-tab.mjs` **99/99**
+    over 14 and `identity-wbs-tree.mjs` **125/125** over 14, so every one of the six bound tabs has a booted
+    served witness at this head and the five that remain the prototype's have none.
     `preview-e2e.mjs` (+11 / -10) carries the register's half of the claim: the tab walk now includes `costs`, the
     eleven-id literal ends with it, the live-surface conjunction names `engineering:costs`, and the sample half still
     holds at `engineering:progress`, `engineering:summary` and `portfolio-board`.

@@ -3160,6 +3160,8 @@ def test_map_item_27_states_the_facts_its_own_probe_measured() -> None:
         "identity-costs-served.json` records `status passed`", "cs-run7.log",
         "a green artifact has to be the artifact of the file that ships", "`.gitignore:20`",
         "**169/169** over 16 scenarios", "**194/194** over 14 scenarios",
+        "answered **47/47** over 10 scenarios", "**99/99**", "**125/125**",
+        "every one of the six bound tabs has a booted",
         "the pin asserts the leg's declared shape from its source instead of a result",
         "**82** map numbers", "**24** hand needles", "`apply-27o.py` re-pointed **10** coordinate values in **8**",
         "0 coordinates do not resolve", "`resolve-27.py`", "**630** tokens document-wide",
@@ -3171,7 +3173,8 @@ def test_map_item_27_states_the_facts_its_own_probe_measured() -> None:
         "the missing-artifact sentence describes a state this unit has since measured past")
     for stale in ("1666 lines", "163 declared checks", "54/75, then 175/182, then 185/186, then 54/75"):
         assert stale not in flat, f"{stale} is the leg's shape before the booted run repaired it"
-    for invented in ("31 passed", "186 scenarios", "two open periods", "all six bound tabs ran booted at this head"):
+    for invented in ("31 passed", "186 scenarios", "two open periods",
+                  "ten bound tabs", "served witness for every Engineering tab"):
         assert invented not in flat, f"{invented} is a figure this unit never measured"
 
     # What remains open, as a count. The five-tab sentence may appear here only as a quotation of item 26, and the
