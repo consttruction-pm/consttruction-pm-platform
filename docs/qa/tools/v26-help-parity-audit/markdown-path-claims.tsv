@@ -658,7 +658,7 @@ docs/qa/CUBI_V26_USER_PREFERENCES_PARITY_2026-12-03.md	38	۱۶	main.ts:3074-3092
 docs/qa/CUBI_V26_USER_PREFERENCES_PARITY_2026-12-03.md	38	۱۶	workspace-assignments.ts:900	basename-unique	apps/web/src/workspace-assignments.ts	web	1	if (!raw) return defaults;
 docs/qa/CUBI_V26_USER_PREFERENCES_PARITY_2026-12-03.md	38	۱۶	workspace-resources.ts:696	basename-unique	apps/web/src/workspace-resources.ts	web	1	name: "",
 docs/qa/CUBI_V26_USER_PREFERENCES_PARITY_2026-12-03.md	38	۱۶	workspace-view.ts:2981	basename-unique	apps/web/src/workspace-view.ts	web	1	? { kind: "row", gap }
-docs/qa/CUBI_V26_USER_PREFERENCES_PARITY_2026-12-03.md	39	۱۷	apps/web/src/main.ts:8321	full-path	apps/web/src/main.ts	web	1	if (rolesPage) {
+docs/qa/CUBI_V26_USER_PREFERENCES_PARITY_2026-12-03.md	39	۱۷	apps/web/src/main.ts:8440	full-path	apps/web/src/main.ts	web	1	updateWorkspaceResourcesPage(resourcesPage, {
 docs/qa/CUBI_V26_USER_PREFERENCES_PARITY_2026-12-03.md	39	۱۷	apps/web/src/workspace-resources.ts:750	full-path	apps/web/src/workspace-resources.ts	web	1	let pageCalendarMode: WorkspaceCalendarMode = options.calendarMode ?? "gregorian
 docs/qa/CUBI_V26_USER_PREFERENCES_PARITY_2026-12-03.md	40	۱۸	apps/web/src/main.ts:8302	full-path	apps/web/src/main.ts	web	1	) return;
 docs/qa/CUBI_V26_USER_PREFERENCES_PARITY_2026-12-03.md	40	۱۸	apps/web/src/workspace-assignments.ts:1160	full-path	apps/web/src/workspace-assignments.ts	web	1	let pageCalendarMode: WorkspaceCalendarMode = options.calendarMode ?? "gregorian
