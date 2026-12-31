@@ -335,3 +335,50 @@ this section changes no code and is referred to the line that owns the Enterpris
 project-creation refusal above and the unmounted Enterprise workbench surface — while the identity,
 session, permission, tenant-isolation and password-policy halves of the chain are now proven against
 the served origin in a real browser as well as over HTTP.
+
+## 2026-12-31 — the blocker lifted: the same chain walked to completion on the served origin
+
+The sentence above is superseded for the first of its two reasons. PR #2918 merged on `main` as
+`3d070d8f70ad248699c01c996bc825284380f035`, and the served origin redeployed: `GET /api/health/ready`
+now answers `schema.version 75` with `migration.applied 1` and `applied_versions [75]`, where the
+pre-merge build reported `74` and `applied 0` — that ledger move is how this run knows the box is
+serving the build that contains the fix rather than a stale deployment.
+
+`POST /api/projects` answers `201` now, and the project-scoped half this runbook exists to prove ran
+end to end over HTTPS against the canonical origin, in a throwaway project on this tenant:
+`open 200` → WBS root `201` + child `201` → activities `A-100`/`A-200` `201` → FS relationship `200`
+→ `control-room read 200` with the scope headers → `logout 204` → revoked session `401` → re-login
+`200` → and after that real logout the same session reads back **2 WBS nodes, 2 activities, 1
+relationship**. Every figure is a response status from `scripts/verify_preview_runtime.py
+--create-project --write` (exit 0, `required_failures: 0`) and from the same walk; nothing here is a
+local runtime. In the served page, the Engineering card that used to read `برای این حساب مجاز
+ نیست` now offers `ورود به محیط`, all four API-created projects appear under «پروژههای مجاز», and
+`/app?project=…&view=live` no longer redirects back to `/workbench/`.
+
+Three legs of that walk still fail, and they are product failures rather than client mistakes:
+`POST /p6/schedule/snapshots` answers `500 INTERNAL_ERROR` on four attempts across three projects
+(the route's only 500 arm is `except (TypeError, KeyError)` in
+`src/construction_pm/http/project_lifecycle_routes.py:3998`, and `schedule_snapshot_publisher.py:140`
+already converts the other error families into a 400, so a `KeyError` escapes on the durable
+runtime), which is what keeps baseline capture at `404 BASELINE_CAPTURE_SCHEDULE_SNAPSHOT_MISSING`;
+`GET /p6/codes` answers `500 INTERNAL_ERROR` (`retryable: true`) on three attempts; and
+`POST /ai/actions/proposals` answers `403 AI_TOOL_NOT_PERMITTED` for a session whose own
+`open` context says `project_level: "write"`, `is_project_owner: true` and which created an activity
+by REST one second earlier. The schedule and code-register refusals are referred to the line that
+owns that runtime, the assistant-permission one to the AI-action owner.
+
+Two apparent failures in the first pass were **this runbook's own probe being wrong** and are
+recorded so the next reader does not repeat them: `/p6/earned-value` and `/p6/earned-value/periods`
+are POST-only (`project_lifecycle_routes.py:12474`, `:12591`), so the `404 ROUTE_NOT_FOUND` a GET
+probe sees is the verb, not a missing route — sent as POST with `baseline_id` and `currency` they
+answer `400 EVM_DATA_DATE_INVALID` and `404 EVM_FINANCIAL_PERIODS_EMPTY`, both real read-model codes.
+A baseline capture without `expected_revision` answers `400 BASELINE_CAPTURE_REVISION_INVALID`, which
+is the documented field set working.
+
+`VERIFIED_ON_PREVIEW` stays **BLOCKED**, now on the schedule/code-register/assistant failures above,
+on the unmounted Enterprise surface, and on one client-side observation this sandbox could not get
+past: the Engineering window printed its `WORKSPACE_STARTUP_SLOW` panel (`apps/web/src/main.ts:9818-9820`
+shows it when `bootstrap.start()` has not resolved within 20 s) and then stopped answering every
+tab-bound automation operation, while the workbench tab in the same browser answered instantly — so
+the boot stall is inside the client, not a refused read, and the WBS tree was never confirmed to
+render in the real UI from this host.
