@@ -272,13 +272,12 @@ from ..p6_activity_step_repository import (
     PostgresP6ActivityStepRepository,
     P6ActivityStepApplicationService,
 )
+from ..p6_interchange_adapter import interchange_codecs
 from ..p6_interchange_api import P6InterchangeAPI
 from ..p6_mapping_registry import (
-    P6MappingFormat,
     P6MappingRegistryApplicationService,
     PostgresP6MappingRegistryRepository,
 )
-from ..p6_primavera_xml_codec import P6PrimaveraXmlCodec
 from ..resource_security import resource_security_from_connection
 from ..p6_resource_master_repository import PostgresP6ResourceRepository
 from ..p6_resource_rate_read_api import P6ResourceRateReadAPI
@@ -1315,15 +1314,15 @@ class ProductionRuntime:
             policy,
         )
         # Interchange import/export (Help G57535-02 documents XER/XML/MPX).
-        # The codec map starts with PRIMAVERA_XML matching the preview;
-        # additional codecs can be added as production needs arise.
+        # The codec map is every codec the package writes: XER, MPX, MS Project XML, XLS and
+        # XLSX sat tested beside an API that answered them UNSUPPORTED_INTERCHANGE_FORMAT.
         mapping_registry_service = P6MappingRegistryApplicationService(
             mapping_registry_repository, transaction_manager
         )
         p6_interchange_api = P6InterchangeAPI(
             mapping_service=mapping_registry_service,
             authorization_policy=policy,
-            codecs={P6MappingFormat.PRIMAVERA_XML: P6PrimaveraXmlCodec()},
+            codecs=interchange_codecs(),
         )
         # One registry builder for the query and the publisher: the evaluator
         # and the workspace projection must read the same durable calendars.

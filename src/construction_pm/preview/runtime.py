@@ -416,7 +416,7 @@ from construction_pm.p6_mapping_registry import (
     PersistedP6Mapping,
     SQLiteP6MappingRegistryRepository,
 )
-from construction_pm.p6_primavera_xml_codec import P6PrimaveraXmlCodec
+from construction_pm.p6_interchange_adapter import interchange_codecs
 from construction_pm.leveling_log_api import LevelingLogService
 from construction_pm.leveling_log_persistence import SQLiteLevelingLogStore
 from construction_pm.p6_resource_capacity_read_api import P6ResourceCapacityReadAPI
@@ -3294,7 +3294,7 @@ def open_preview_runtime(
         p6_interchange_api=P6InterchangeAPI(
             mapping_service=repositories.mapping_service,
             authorization_policy=policy,
-            codecs={PREVIEW_INTERCHANGE_FORMAT: P6PrimaveraXmlCodec()},
+            codecs=interchange_codecs(),
         ),
         p6_role_api=P6RoleAPI(
             repositories.roles, policy, id_lengths=id_lengths_policy,

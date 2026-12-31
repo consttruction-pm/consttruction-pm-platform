@@ -96,8 +96,44 @@ class P6InterchangeAdapter:
                 raise P6InterchangeAdapterError("ROW_FORMAT_MISMATCH")
 
 
+def interchange_codecs() -> dict[P6MappingFormat, P6InterchangeCodec]:
+    """Every codec this package writes, mounted under the format it declares.
+
+    Help G57535-02 documents XER/XML/MPX as the interchange formats, and this package holds a codec
+    for each of them -- plus MS Project XML, XLS and XLSX -- with its own conformance tests. A codec
+    only matters once a runtime hands it to
+    :class:`~construction_pm.p6_interchange_api.P6InterchangeAPI`: a map carrying one format
+    answers ``UNSUPPORTED_INTERCHANGE_FORMAT`` to every other request, which is how File >
+    Import/Export came to refuse XER while ``P6XerCodec`` sat tested beside it.
+
+    One builder, used by the hosted runtime and the preview slice alike, so a codec cannot be
+    written and left mounted in only one of them.
+    """
+
+    from .p6_mpx_codec import P6MpxCodec
+    from .p6_msproject_xml_codec import P6MsProjectXmlCodec
+    from .p6_primavera_xml_codec import P6PrimaveraXmlCodec
+    from .p6_xer_codec import P6XerCodec
+    from .p6_xls_codec import P6XlsCodec
+    from .p6_xlsx_codec import P6XlsxCodec
+
+    codecs: tuple[P6InterchangeCodec, ...] = (
+        P6PrimaveraXmlCodec(),
+        P6XerCodec(),
+        P6MsProjectXmlCodec(),
+        P6MpxCodec(),
+        P6XlsCodec(),
+        P6XlsxCodec(),
+    )
+    mounted = {codec.format: codec for codec in codecs}
+    if len(mounted) != len(codecs):
+        raise P6InterchangeAdapterError("CODEC_FORMAT_COLLISION")
+    return dict(mounted)
+
+
 __all__ = [
     "P6InterchangeAdapter",
     "P6InterchangeAdapterError",
     "P6InterchangeCodec",
+    "interchange_codecs",
 ]
