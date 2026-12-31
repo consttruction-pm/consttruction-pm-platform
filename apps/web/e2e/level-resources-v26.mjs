@@ -9,7 +9,10 @@
  * engine), the project's resource list, edits priorities locally, and that
  * Run writes the controls through the settings CAS, executes the one
  * authoritative leveled calculation and reads the run's own log document
- * back into the dialog.
+ * back into the dialog, and S6 works the leveling register that document
+ * belongs to: its rows, its verdict filter, a stored row opened by id and the
+ * exchange handed to the browser -- each built from the base the catalogue
+ * published rather than a reassembled namespace (SCH-005, divergence D3).
  *
  * Usage:
  *   CUBI_TESTED_CODE_SHA=<code commit> node e2e/level-resources-v26.mjs
@@ -153,6 +156,19 @@ async function dialogState(page) {
         checked: Boolean(label.querySelector("input")?.checked),
         disabled: Boolean(label.querySelector("input")?.disabled),
       })),
+      historyRows: [...dialog.querySelectorAll("[data-lr-log-row]")].map((row) => ({
+        id: row.getAttribute("data-lr-log-row"),
+        logged: row.children[0]?.textContent?.trim() ?? "",
+        verdict: row.children[1]?.textContent?.trim() ?? "",
+      })),
+      historyTable: Boolean(dialog.querySelector("[data-lr-history-table]")),
+      historyEmpty: Boolean(dialog.querySelector("[data-lr-history-empty]")),
+      historyError: dialog.querySelector("[data-lr-history-error]")?.textContent?.trim() ?? "",
+      historyDisabled: Boolean(dialog.querySelector("[data-lr-history-load]")?.disabled),
+      verdictOptions: [...dialog.querySelectorAll("[data-lr-verdict-select] option")].map((option) => option.value),
+      resultLegend: dialog.querySelector("[data-lr-result] legend")?.textContent?.trim() ?? "",
+      exportText: dialog.querySelector("[data-lr-export-text]")?.textContent ?? "",
+      exportError: dialog.querySelector("[data-lr-export-error]")?.textContent?.trim() ?? "",
       runDisabled: Boolean(dialog.querySelector('[name="levelResourcesAction"][value="run"]')?.disabled),
       error: dialog.querySelector("[data-lr-error]")?.textContent?.trim() ?? "",
       runError: dialog.querySelector("[data-lr-run-error]")?.textContent?.trim() ?? "",
@@ -212,6 +228,53 @@ async function setPriority(page, field, order) {
     return "added";
   })()`);
   assert(added === "added", `priority add: ${added}`);
+}
+
+/**
+ * The leveling log's controls are unnamed buttons (`type="button"`, no draft field to
+ * submit), so the walk clicks them the way a user does rather than submitting the form.
+ */
+async function clickInDialog(page, selector) {
+  return page.evaluate(`(() => {
+    const button = document.querySelector(${JSON.stringify(dialogSelector)} + ' ${selector}');
+    if (!button || button.disabled) return false;
+    button.click();
+    return true;
+  })()`);
+}
+
+async function setVerdictFilter(page, value) {
+  const set = await page.evaluate(`(() => {
+    const select = document.querySelector(${JSON.stringify(dialogSelector)} + ' [data-lr-verdict-select]');
+    if (!select) return "missing";
+    select.value = ${JSON.stringify(value)};
+    return select.value === ${JSON.stringify(value)} ? "set" : "not offered";
+  })()`);
+  assert(set === "set", `verdict filter ${JSON.stringify(value)}: ${set}`);
+}
+
+async function waitForState(page, done, what, timeoutMs = 30000) {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    const state = await dialogState(page);
+    if (done(state)) return state;
+    if (Date.now() > deadline) throw new Error(`timed out waiting for ${what}`);
+    await sleep(400);
+  }
+}
+
+/** Every request that stayed inside the published register base, run read included. */
+function registerCalls(logBase, kind = "request") {
+  return apiCalls.filter(
+    (call) =>
+      call.kind === kind &&
+      (call.url === logBase || call.url.startsWith(`${logBase}/`) || call.url.startsWith(`${logBase}?`)),
+  );
+}
+
+/** The register's own list reads: the base, with or without the filter query, no sub-route. */
+function listCalls(logBase, kind = "request") {
+  return registerCalls(logBase, kind).filter((call) => call.url === logBase || call.url.startsWith(`${logBase}?`));
 }
 
 async function closeDialog(page) {
@@ -403,6 +466,117 @@ async function main() {
       await closeDialog(page);
       await sleep(250);
       return { catalogueReadsBefore: readsBefore, catalogueReadsAfter: readsAfter, title: state.title };
+    });
+
+    await scenario("S6", "The leveling log lists its runs, filters them, opens a stored document and exports it", async () => {
+      // The register this panel reads is the one S3's run wrote. Its base comes from
+      // the catalogue rather than from a reassembled namespace, and the run's own
+      // by-run read is that base spelled by the server -- so comparing the two here is
+      // the drift the second spelling (D3) used to allow.
+      const byRun = apiCalls.find((call) => call.url.includes("/p6/leveling-log/by-run/"))?.url ?? "";
+      const logBase = byRun.split("/by-run/")[0];
+      assert(logBase.endsWith("/p6/leveling-log"), `no server-spelled base to compare against: ${byRun}`);
+
+      await openLevelResources(page, "rail");
+      const before = await dialogState(page);
+      assert(!before.historyTable && before.historyRows.length === 0, "the register listed itself before it was asked");
+      assert(!before.exportText, "an export was on screen before it was asked");
+      const listReads = listCalls(logBase).length;
+
+      assert(await clickInDialog(page, "[data-lr-history-load]"), "Show leveling log is missing or disabled");
+      let state = await waitForState(
+        page,
+        (entry) => entry.historyRows.length > 0 || entry.historyEmpty || entry.historyError,
+        "the leveling log register",
+      );
+      assert(!state.historyError, `register read refused: ${state.historyError}`);
+      assert(state.historyRows.length >= 1, `the register holds no run although S3 logged one (empty: ${state.historyEmpty})`);
+      assert(listCalls(logBase).length > listReads, "the list request never reached the published base");
+      const VERDICTS = ["feasible", "over-allocated", "no-capacity-data"];
+      assert(state.verdictOptions.includes(""), "the filter offers no unfiltered choice");
+      for (const verdict of VERDICTS) {
+        assert(state.verdictOptions.includes(verdict), `the register did not publish its own verdict ${verdict}`);
+      }
+      const listed = state.historyRows.map((row) => row.id);
+      const target = state.historyRows[0];
+      assert(VERDICTS.includes(target.verdict), `row verdict "${target.verdict}" is outside the register vocabulary`);
+
+      await setVerdictFilter(page, target.verdict);
+      const filteredReads = listCalls(logBase).length;
+      assert(await clickInDialog(page, "[data-lr-history-load]"), "the filtered reload is missing or disabled");
+      const filteredAnswered = () =>
+        listCalls(logBase, "response").some(
+          (call) => call.status === 200 && call.url.length > logBase.length + 1 && call.url.includes(`verdict=${target.verdict}`),
+        );
+      const answeredAt = Date.now();
+      while (!filteredAnswered() && Date.now() - answeredAt < 30000) await sleep(400);
+      assert(filteredAnswered(), `the filtered read to verdict=${target.verdict} never answered`);
+      assert(listCalls(logBase).length > filteredReads, "the filtered reload issued no request");
+      await sleep(400);
+      state = await dialogState(page);
+      assert(state.historyRows.length >= 1, `the filter emptied a register that held ${listed.length} rows`);
+      assert(
+        state.historyRows.every((row) => row.verdict === target.verdict),
+        `the filter let other verdicts through: ${state.historyRows.map((row) => row.verdict).join(",")}`,
+      );
+      assert(
+        state.historyRows.every((row) => listed.includes(row.id)),
+        "the filter invented a row the unfiltered register never listed",
+      );
+
+      const openReads = registerCalls(logBase).filter((call) => call.url === `${logBase}/${target.id}`).length;
+      assert(await clickInDialog(page, `[data-lr-log-open="${target.id}"]`), "the row's Open button is missing or disabled");
+      state = await waitForState(page, (entry) => entry.resultLegend === `Leveling log ${target.id}`, "the stored document");
+      assert(registerCalls(logBase).filter((call) => call.url === `${logBase}/${target.id}`).length > openReads, "the document read left the published base");
+      assert(state.result, "the opened row rendered no document");
+      await capture(page, "s6-log-opened");
+
+      // The hand-off to the browser is the export: intercept the blob and the anchor
+      // rather than letting Chrome's download take the evidence out of the page.
+      await page.evaluate(`(() => {
+        const create = URL.createObjectURL.bind(URL);
+        const click = HTMLAnchorElement.prototype.click;
+        window.__cubiLevelingExport = { blob: null, name: null };
+        URL.createObjectURL = (blob) => { window.__cubiLevelingExport.blob = blob; return "blob:cubi-leveling-log"; };
+        HTMLAnchorElement.prototype.click = function () { window.__cubiLevelingExport.name = this.download; };
+        window.__cubiLevelingRestore = () => { URL.createObjectURL = create; HTMLAnchorElement.prototype.click = click; };
+        return true;
+      })()`);
+      const exportReads = registerCalls(logBase).filter((call) => call.url.endsWith("/export")).length;
+      assert(await clickInDialog(page, `[data-lr-log-export="${target.id}"]`), "the row's Export button is missing or disabled");
+      state = await waitForState(page, (entry) => entry.exportText.length > 0 || entry.exportError.length > 0, "the exported exchange");
+      const handed = await page.evaluate(`(async () => {
+        const held = window.__cubiLevelingExport ?? {};
+        const text = held.blob ? await held.blob.text() : null;
+        window.__cubiLevelingRestore?.();
+        return { text, name: held.name ?? "" };
+      })()`, { awaitPromise: true });
+      assert(!state.exportError, `export refused: ${state.exportError}`);
+      assert(state.exportText.length > 0, "no exchange was rendered");
+      assert(registerCalls(logBase).filter((call) => call.url.endsWith("/export")).length > exportReads, "the export read left the published base");
+      const lines = state.exportText.split("\n");
+      assert(lines[0] === `Leveling log ${target.id} - format cubi-leveling-log.v1`, `exchange header is "${lines[0]}"`);
+      assert(/[0-9a-f]{64}/.test(state.exportText), "the exchange states no content hash");
+      const moves = Number(state.exportText.match(/^Moves \((\d+)\)$/m)?.[1] ?? -1);
+      const conflicts = Number(state.exportText.match(/^Conflicts \((\d+)\)$/m)?.[1] ?? -1);
+      assert(moves === state.result.moveRows, `the exchange claims ${moves} moves, the document shows ${state.result.moveRows}`);
+      assert(conflicts === state.result.conflictRows, `the exchange claims ${conflicts} conflicts, the document shows ${state.result.conflictRows}`);
+      assert(handed.text === state.exportText, "the file handed to the browser is not the exchange on screen");
+      assert(handed.name === `leveling-log-${target.id}.txt`, `download name is "${handed.name}"`);
+      const strays = apiCalls.filter((call) => call.url.includes("leveling-log") && !call.url.startsWith(logBase));
+      assert(strays.length === 0, `a register request escaped the published base: ${strays.map((call) => call.url).join(",")}`);
+      await capture(page, "s6-leveling-log");
+      await closeDialog(page);
+      await sleep(250);
+      return {
+        base: logBase,
+        rows: listed.length,
+        opened: target.id,
+        verdict: target.verdict,
+        moves,
+        conflicts,
+        fileName: handed.name,
+      };
     });
   } catch (error) {
     try {
