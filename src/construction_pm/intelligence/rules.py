@@ -53,6 +53,9 @@ _SCHEDULE_CHECK_NOTES: Final[Mapping[str, str]] = {
     "LONG_LAG": "a relationship lags by more than the shipped long-lag threshold",
     "NON_FINISH_TO_START": "a relationship is not Finish to Start",
     "OUT_OF_SEQUENCE": "an activity progressed before a predecessor finished",
+    # Help v26 names the analysis and its exclusions (engineering-v26 pages.txt:34446-34453, printed
+    # p. 124 of 187); the note states the pass rule the engine applies, not a restated title.
+    "RESOURCE_COST": "an activity has no resource, role, or expense assigned to it",
     "DANGLING_START": "an activity has predecessors but none drives its start",
     "DANGLING_FINISH": "an activity has successors but none is driven by its finish",
     "INVALID_PROGRESS_DATE": "an activity's progress date is wrong against the data date",

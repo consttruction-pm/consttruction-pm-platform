@@ -640,7 +640,7 @@ def test_resource_leveling_activation_options_still_request_leveling():
     assert _snapshot_requests_resource_leveling(snapshot) is True
 
 
-def _negative_float_query_service(snapshot_id: str = "S-NF"):
+def _negative_float_query_service(snapshot_id: str = "S-NF", **provider_kwargs):
     conn = sqlite3.connect(":memory:")
     repo = SQLiteScheduleInputSnapshotRepository(conn)
     calendar = CalendarReference("CAL-1", "1")
@@ -674,7 +674,7 @@ def _negative_float_query_service(snapshot_id: str = "S-NF"):
         day_resolvers={"CAL-1@1": WorkingTimeResolver(WorkingCalendar())}
     )
     service = AuthoritativeScheduleQueryApplicationService(
-        AuthoritativeScheduleQueryProvider(repo, lambda: registry),
+        AuthoritativeScheduleQueryProvider(repo, lambda: registry, **provider_kwargs),
         RoleBasedAuthorizationPolicy({"viewer": frozenset({Permission.PROJECT_READ})}),
     )
     return service, context
@@ -731,11 +731,14 @@ def test_query_exposes_negative_float_diagnostic_in_fact_and_explanation():
     }
     # The analysis with no data date to divide by is named, not counted as clean. So are the two
     # analyses whose number the operator owns: Help prints a default for Long Lags only, and a zero
-    # count for an unset Large Float would read as "checked and clean".
+    # count for an unset Large Float would read as "checked and clean". Resource / Cost joins them
+    # because this provider was built with no assignment read at all - the honest answer for a
+    # composition that cannot see the assignment tables, tested below with one wired.
     assert [entry["rule_id"] for entry in check["not_run"]] == [
         "INVALID_PROGRESS_DATE",
         "LARGE_DURATION",
         "LARGE_FLOAT",
+        "RESOURCE_COST",
     ]
     assert check["thresholds"] == {"LONG_LAG_WORKING_DAYS": "44"}
     assert [item["rule_id"] for item in check["findings"] if item["activity_id"] == "A"] == [
@@ -771,7 +774,10 @@ def test_query_exposes_negative_float_diagnostic_in_fact_and_explanation():
         "LARGE_FLOAT_WORKING_DAYS": "1000",
         "LARGE_DURATION_WORKING_DAYS": "2",
     }
-    assert [entry["rule_id"] for entry in with_values["not_run"]] == ["INVALID_PROGRESS_DATE"]
+    assert [entry["rule_id"] for entry in with_values["not_run"]] == [
+        "INVALID_PROGRESS_DATE",
+        "RESOURCE_COST",
+    ]
     rows = {rule["rule_id"]: rule for rule in with_values["rules"]}
     # Activity A is 5 working days and B is 1, so only A clears a value of 2. No activity holds a
     # thousand days of float, so Large Float reports a measured zero over a base of both activities -
@@ -827,6 +833,176 @@ def test_query_exposes_negative_float_diagnostic_in_fact_and_explanation():
     assert [item["code"] for item in explanation.data["diagnostics"]] == [
         "NEGATIVE_FLOAT"
     ]
+
+
+def _assignment_facts(**counts_by_activity):
+    """A seam that answers Help p. 124's question the way the assignment tables would.
+
+    Each activity is given the three counts the resource, role and expense reads add up to; an
+    activity left out of the call is one the tables name nothing about.
+    """
+
+    def resolver(scope, auth_context):
+        return {
+            activity_id: {
+                "resource_count": value[0],
+                "role_count": value[1],
+                "expense_count": value[2],
+            }
+            for activity_id, value in counts_by_activity.items()
+        }
+
+    return resolver
+
+
+def test_resource_cost_analysis_waits_for_an_assignment_read():
+    """A composition that cannot see the assignment tables reports the analysis, never a zero."""
+    service, context = _negative_float_query_service("S-NF-NOASSIGN")
+    auth = AuthorizationContext("T-1", "P-1", "user-1", frozenset({"viewer"}))
+    scope = ControlScope("T-1", "P-1", 9)
+
+    check = service.execute(
+        ScheduleQueryRequest(
+            "Q-ASSIGN-OFF", scope, "user-1", "check schedule", constraints={"snapshot_id": "S-NF-NOASSIGN"}
+        ),
+        auth_context=auth,
+        calculation_context=context,
+    ).data["schedule_check"]
+
+    assert [entry["rule_id"] for entry in check["not_run"] if entry["rule_id"] == "RESOURCE_COST"] == [
+        "RESOURCE_COST"
+    ]
+    assert "no resource, role, or expense assignment facts" in " ".join(
+        entry["reason"] for entry in check["not_run"]
+    )
+    # An unrun analysis is absent from ``rules``: a row counting zero of these two activities would
+    # tell the reader every activity is assigned, which is the opposite of what was measured.
+    assert "RESOURCE_COST" not in {rule["rule_id"] for rule in check["rules"]}
+
+
+def test_assignment_read_answers_the_resource_cost_row_without_touching_the_calculation():
+    """The injected facts change one report row and nothing the scheduler computed."""
+    plain, plain_context = _negative_float_query_service("S-NF-ASSIGN")
+    wired, wired_context = _negative_float_query_service(
+        "S-NF-ASSIGN", assignment_facts_resolver=_assignment_facts(A=(1, 0, 0))
+    )
+    auth = AuthorizationContext("T-1", "P-1", "user-1", frozenset({"viewer"}))
+    scope = ControlScope("T-1", "P-1", 9)
+
+    def run(service, query_id):
+        return service.execute(
+            ScheduleQueryRequest(
+                query_id, scope, "user-1", "check schedule", constraints={"snapshot_id": "S-NF-ASSIGN"}
+            ),
+            auth_context=auth,
+            calculation_context=plain_context if service is plain else wired_context,
+        ).data
+
+    answered = run(wired, "Q-ASSIGN-ON")
+    check = answered["schedule_check"]
+    rows = {rule["rule_id"]: rule for rule in check["rules"]}
+    # A carries a resource, so it passes. B is named by no assignment row, and the snapshot's own
+    # activity list turns that silence into an explicit zero rather than an unknown.
+    assert rows["RESOURCE_COST"] == {
+        "rule_id": "RESOURCE_COST",
+        "severity": "WARNING",
+        "count": 1,
+        "analysed": 2,
+    }
+    finding = [item for item in check["findings"] if item["rule_id"] == "RESOURCE_COST"]
+    assert [item["activity_id"] for item in finding] == ["B"]
+    assert finding[0]["details"] == {
+        "resource_count": 0,
+        "role_count": 0,
+        "expense_count": 0,
+        "activity_type": "Task Dependent",
+        "status": "Not Started",
+    }
+    assert [entry["rule_id"] for entry in check["not_run"]] == [
+        "INVALID_PROGRESS_DATE",
+        "LARGE_DURATION",
+        "LARGE_FLOAT",
+    ]
+
+    # The strongest claim a check-only input can make: the calculation itself is untouched. Same
+    # snapshot, same identity, same dates and floats - only the report row was added.
+    unasked = run(plain, "Q-ASSIGN-OFF2")
+    assert answered["calculation_run_identity"] == unasked["calculation_run_identity"]
+    assert {key: value for key, value in check.items() if key not in {"rules", "not_run", "findings", "counts"}} == {
+        key: value
+        for key, value in unasked["schedule_check"].items()
+        if key not in {"rules", "not_run", "findings", "counts"}
+    }
+    assert {rule["rule_id"] for rule in unasked["schedule_check"]["rules"]} < {
+        rule["rule_id"] for rule in check["rules"]
+    }
+
+
+def test_assignment_read_that_fails_or_answers_badly_is_a_reported_gap():
+    """An unreadable table must not read as a project where nothing is assigned."""
+    def refusing(scope, auth_context):
+        raise RuntimeError("p6_resource_assignment is not reachable")
+
+    def lying(scope, auth_context):
+        return {"A": {"resource_count": "many", "role_count": 0, "expense_count": 0}}
+
+    def silent(scope, auth_context):
+        return None
+
+    for broken in (refusing, lying, silent):
+        service, context = _negative_float_query_service(
+            "S-NF-BROKEN", assignment_facts_resolver=broken
+        )
+        check = service.execute(
+            ScheduleQueryRequest(
+                "Q-ASSIGN-BROKEN",
+                ControlScope("T-1", "P-1", 9),
+                "user-1",
+                "check schedule",
+                constraints={"snapshot_id": "S-NF-BROKEN"},
+            ),
+            auth_context=AuthorizationContext("T-1", "P-1", "user-1", frozenset({"viewer"})),
+            calculation_context=context,
+        ).data["schedule_check"]
+        assert [entry["rule_id"] for entry in check["not_run"] if entry["rule_id"] == "RESOURCE_COST"] == [
+            "RESOURCE_COST"
+        ], broken.__name__
+        assert "RESOURCE_COST" not in {rule["rule_id"] for rule in check["rules"]}, broken.__name__
+
+
+def test_assignment_read_refuses_a_scope_it_was_not_granted():
+    """The seam is handed the snapshot's scope, so an actor from elsewhere is refused before any read."""
+    from construction_pm.backend_p0.authoritative_schedule_query import (
+        AuthoritativeScheduleQueryProvider,
+    )
+    from construction_pm.schedule_evaluator import ScheduleEvaluationError
+    from types import SimpleNamespace
+    import json
+
+    provider = AuthoritativeScheduleQueryProvider(
+        None, lambda: None, assignment_facts_resolver=_assignment_facts(A=(1, 0, 0))
+    )
+    snapshot = SimpleNamespace(
+        scope=ControlScope("T-1", "P-1", 9),
+        canonical_payload=json.dumps({"activities": [{"id": "A"}, {"id": "B"}]}),
+    )
+    elsewhere = AuthorizationContext("T-1", "P-2", "user-1", frozenset({"viewer"}))
+    try:
+        provider.read_schedule_check_assignments(snapshot, elsewhere)
+    except ScheduleEvaluationError as exc:
+        assert "ASSIGNMENT_FACTS_AUTHORIZATION_SCOPE_MISMATCH" in str(exc)
+    else:
+        raise AssertionError("an out-of-scope assignment read was allowed")
+
+    # No authorized caller means no read, which is the same reported gap as no seam at all.
+    assert provider.read_schedule_check_assignments(snapshot, None) is None
+
+    # With the right caller the snapshot's activity list supplies the zeros the pass rule needs.
+    granted = AuthorizationContext("T-1", "P-1", "user-1", frozenset({"viewer"}))
+    assert provider.read_schedule_check_assignments(snapshot, granted) == {
+        "A": {"resource_count": 1, "role_count": 0, "expense_count": 0},
+        "B": {"resource_count": 0, "role_count": 0, "expense_count": 0},
+    }
 
 
 def test_filter_projection_scopes_diagnostics_to_selected_activity():

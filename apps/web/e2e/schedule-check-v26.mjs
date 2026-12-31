@@ -3,7 +3,7 @@
  * Version 26 Tools > Check Schedule acceptance (CB-14).
  *
  * Proves in the real preview that Help p.34's dialog is reachable from the
- * Tools menu and the Tools rail, carries the three Help tabs and the thirteen
+ * Tools menu and the Tools rail, carries the three Help tabs and the sixteen
  * evaluable checks, persists its sheet per user and project, runs the
  * authoritative schedule query when Check Schedule is pressed, divides the
  * engine's own counts by the population the server reports, writes the CSV
@@ -320,7 +320,7 @@ async function main() {
       assert(state.open, "dialog did not open");
       assert(state.title === "Check Schedule", `dialog title is ${state.title}`);
       assert(state.tabs.join(",") === "relationships,dates,constraints", `tabs are ${state.tabs.join(",")}`);
-      assert(state.ruleRows === 15, `expected fifteen Help checks, saw ${state.ruleRows}`);
+      assert(state.ruleRows === 16, `expected sixteen Help checks, saw ${state.ruleRows}`);
       assert(state.targets.OPEN_FINISH === "10", `OPEN_FINISH default target is ${state.targets.OPEN_FINISH}`);
       assert(state.targets.LONG_LAG === "5", `LONG_LAG default target is ${state.targets.LONG_LAG}`);
       // Help ships a threshold for Long Lags and none for the two analyses it leaves to the
@@ -330,12 +330,13 @@ async function main() {
       assert(state.thresholds.LARGE_DURATION === "", `Large Durations must start empty, saw "${state.thresholds.LARGE_DURATION}"`);
       assert(state.enabled.LONG_LAG && state.enabled.INVALID_PROGRESS_DATE, "defaults must leave every check on");
       assert(state.enabled.OPEN_FINISH && state.enabled.ACTIVITY_CONSTRAINT, "defaults must leave every check on");
-      // Help p.34 names nineteen analyses. Four of them have no rule in this build, and the
-      // dialog has to say so; the other fifteen are the checkboxes above. An entry that
-      // names a shipped analysis here would contradict the sheet the operator just read.
-      assert(state.unevaluated.length === 3, `the not-offered block lists ${state.unevaluated.length} gaps`);
+      // Help's list at engineering-v26 pages.txt:16221-16238 names nineteen checks. Sixteen of them
+      // are the checkboxes above, and the dialog has to name the three it still cannot run - the
+      // baseline family (Late Activities, Baseline) and Links to Closed Projects - as two notes. An
+      // entry that names a shipped analysis here would contradict the sheet the operator just read.
+      assert(state.unevaluated.length === 2, `the not-offered block lists ${state.unevaluated.length} gaps`);
       const notOffered = state.unevaluated.map((note) => note.text).join(" | ");
-      for (const shipped of ["Positive Lags", "Long Lags", "Relationship Types", "Out of Sequence", "Dangling", "Invalid Progress", "Large Float", "Large Durations"]) {
+      for (const shipped of ["Positive Lags", "Long Lags", "Relationship Types", "Out of Sequence", "Resource / Cost", "Dangling", "Invalid Progress", "Large Float", "Large Durations"]) {
         assert(!notOffered.includes(shipped), `the not-offered block still names ${shipped}`);
       }
       assert(notOffered.includes("baseline"), "the not-offered block lost its reasons");
@@ -415,7 +416,7 @@ async function main() {
         if (state.open && !state.summary.startsWith("No report yet")) break;
       }
       assert(state?.open, "dialog closed during the run");
-      assert(state.rows.length === 15, `expected fifteen result rows, saw ${state.rows.length}`);
+      assert(state.rows.length === 16, `expected sixteen result rows, saw ${state.rows.length}`);
       const statuses = state.rows.map((row) => row.status);
       assert(statuses.every((status) => ["pass", "fail", "skipped"].includes(status)), `statuses are ${statuses.join(",")}`);
       const population = /(\d+) activities \/ (\d+) relationships/.exec(state.summary);
@@ -487,7 +488,7 @@ async function main() {
         assert(Number(findings) <= Number(analysedBase), `${fields[1]} reports ${findings} findings over a base of ${analysedBase}`);
         assert(Number(analysedBase) <= Number(populationSize), `${fields[1]} read more than the project holds: ${analysedBase} of ${populationSize}`);
       }
-      assert(lines.length === 16, `expected fifteen parameter rows, saw ${lines.length - 1}`);
+      assert(lines.length === 17, `expected sixteen parameter rows, saw ${lines.length - 1}`);
       assert(text.includes("Logic - Activities missing predecessors"), "the report lost Help's parameter names");
       // A saved report outlives the sheet that produced it, so the number each threshold count was
       // measured against travels in its own column. The label field carries no comma, so the
@@ -495,11 +496,17 @@ async function main() {
       const largeFloatLine = lines.find((line) => line.startsWith("Large Float - "));
       assert(largeFloatLine, "the saved report lost the Large Float row");
       assert(largeFloatLine.split(",")[9] === "12", `Large Float states threshold ${largeFloatLine.split(",")[9]}, not the sheet's 12`);
-      const largeDurationLine = lines.find((line) => line.startsWith("Large Durations - "));
+      // An unset threshold has no number to write into Help's sentence, so the row carries the
+      // analysis's own name and the empty column says why: scheduleCheckParameterLabel shortens
+      // "Large Durations - Activities with a remaining duration greater than {threshold} working
+      // days" to its Help heading rather than print a sentence with a hole in it (pinned in
+      // src/workspace-schedule-check.test.ts beside the set-threshold case above).
+      const largeDurationLine = lines.find((line) => line.startsWith("Large Durations,"));
       assert(largeDurationLine, "the saved report lost the Large Durations row");
       const largeDurationFields = largeDurationLine.split(",");
       assert(largeDurationFields[9] === "", `an unset threshold must save as an empty column, saw "${largeDurationFields[9]}"`);
       assert(largeDurationFields[10] === "skipped", `an unset threshold cannot be graded, saw ${largeDurationFields[10]}`);
+      assert(largeDurationLine.includes("threshold is set"), "the skipped row lost the reason it was skipped");
 
       assert(/,pass|,fail|,skipped/.test(text), "the report carries no graded result");
       copyFileSync(join(downloadDir, files[0]), join(evidenceDir, files[0]));

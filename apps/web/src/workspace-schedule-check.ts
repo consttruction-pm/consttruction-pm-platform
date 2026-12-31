@@ -61,7 +61,7 @@ export type ScheduleCheckParameter = {
   defaultThresholdHours?: { en: string; fa: string };
 };
 
-// The fifteen rules SCHEDULE_CHECK_RULES emits, in Help's tab and label order. A
+// The sixteen rules SCHEDULE_CHECK_RULES emits, in Help's tab and label order. A
 // rule can only appear here while src/construction_pm/scheduling/schedule_checks.py
 // still declares it, because an unchecked checkbox would promise an analysis the
 // product does not run.
@@ -137,6 +137,22 @@ export const SCHEDULE_CHECK_PARAMETERS: readonly ScheduleCheckParameter[] = [
     population: "activities",
     defaultEnabled: true,
     defaultTargetPercent: 0,
+  },
+  // Help's own position in the Relationships and Assignments section (engineering-v26
+  // pages.txt:34446-34453, printed p. 124 of 187): Resource / Cost comes after Out of Sequence and
+  // before the Dangling Activities subsection. This is the one analysis on the sheet whose facts are
+  // not in the calculation input - resources, roles and expenses keep their own revision-scoped
+  // tables - so the server answers it from an authorized read beside the snapshot and reports it in
+  // its not_run census when a composition cannot make that read. There is no threshold to carry:
+  // Help asks only for the target percentage of activities that may have nothing assigned.
+  {
+    ruleId: "RESOURCE_COST",
+    tab: "relationships",
+    label: { en: "Resource / Cost - Activities that do not have an expense or a resource assigned", fa: "منبع / هزینه - فعالیت‌هایی که هیچ هزینه یا منبعی بهشان تخصیص نیافته" },
+    helpPage: 124,
+    population: "activities",
+    defaultEnabled: true,
+    defaultTargetPercent: 10,
   },
   {
     ruleId: "DANGLING_START",
@@ -257,10 +273,10 @@ export const SCHEDULE_CHECK_UNEVALUATED: readonly { id: string; en: string; fa: 
   // (pages.txt:16284-16286, printed p. 36 of 61) makes Long Lags, Large Float and Large Durations
   // the operator's numbers, the sheet now carries a field for each, and the engine reports an
   // unset one in its not_run census instead of guessing.
-  // Help pages.txt:16233: "Activities that do not have an expense or a resource
-  // assigned". Assignments are not part of the calculation input the scheduler
-  // returns, so the check layer cannot see them. Owned with resources, not here.
-  { id: "assignments", en: "Resources/Cost - Activities with no resource or expense assigned; assignments are outside the calculation input this check reads", fa: "منبع/هزینه - فعالیت‌های بی‌منبع یا بی‌هزینه؛ تخصیص‌ها در دستیار محاسبه‌ای که این بررسی می‌خواند نیست" },
+  // Resources/Cost is no longer a gap either. Help pages.txt:16233 lists it as a parameter and the
+  // dialog section at pages.txt:34446-34453 gives its pass rule; the server now reads the
+  // assignment tables through the authorized resource and expense APIs, revision-scoped like the
+  // snapshot itself, and the sheet carries the row above.
   // Help pages.txt:16234-16236, 30742-30750: Late Activities, Baseline and BEI all
   // compare the schedule against the project baseline. With no baseline assigned the
   // comparison has no reference, so the analysis is refused rather than scored 100.
@@ -648,7 +664,12 @@ export function evaluateScheduleCheck(
     // nobody mistakes a finished schedule for a checked one.
     const analysedSize = answered?.analysed ?? null;
     const baseSize = analysedSize ?? size;
-    const measurable = enabled && baseSize > 0 && (analysedSize !== null || check.populationExposed) && confirmed;
+    // A base larger than the population the same answer reports is a self-contradictory answer, not a
+    // smaller denominator. The engine prints `analysed` only when it shrank its own population, so
+    // this can only mean the two halves came from different runs; dividing by it would print a
+    // percentage no schedule was measured over.
+    const coherentBase = analysedSize === null || analysedSize <= size;
+    const measurable = enabled && coherentBase && baseSize > 0 && (analysedSize !== null || check.populationExposed) && confirmed;
     // No answer, no percentage: an analysis that did not run shows a dash rather than the
     // 0% that would read as "checked and clean" in the same row that says "not checked".
     const percent = answered && measurable ? percentOf(answered.count, baseSize) : null;
@@ -671,8 +692,10 @@ export function evaluateScheduleCheck(
       thresholdMatches: confirmed,
       thresholdsExposed: exposed,
       measurable,
-      status: !enabled || !answered || staleThreshold ? "skipped" : measurable ? (percent! <= target ? "pass" : "fail") : "skipped",
-      notRunReason: staleThreshold
+      status: !enabled || !answered || staleThreshold || !coherentBase ? "skipped" : measurable ? (percent! <= target ? "pass" : "fail") : "skipped",
+      notRunReason: !coherentBase
+        ? `the answer reports ${analysedSize} activities for this analysis but only ${size} in the project, so no percentage of it can be trusted`
+        : staleThreshold
         ? thresholdMismatchNotice(parameter, asked, applied, exposed)
         : enabled && !answered
           ? unanalyzed?.reason ?? missingThresholdNotice(parameter, asked, exposed)

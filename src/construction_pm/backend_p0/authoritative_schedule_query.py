@@ -38,7 +38,9 @@ from construction_pm.scheduling.time_schedule import FloatExecutionPolicy
 from construction_pm.scheduling.leveling_boundary import SchedulerLevelingInput
 from construction_pm.scheduling.leveling_cost_recalculation import LevelingCostInputs
 from construction_pm.scheduling.schedule_checks import (
+    ASSIGNMENT_COUNT_KEYS,
     build_schedule_check_payload,
+    resolve_schedule_check_assignments,
     resolve_schedule_check_thresholds,
 )
 
@@ -60,6 +62,17 @@ class AuthoritativeScheduleQueryProvider:
     # snapshot enables post-leveling cost recalculation. The evaluator receives
     # them as immutable LevelingCostInputs and reads no repository itself.
     cost_inputs_resolver: Callable[[ScheduleInputSnapshot, CalculationContext, AuthorizationContext], LevelingCostInputs | None] | None = None
+    # Help p. 124's Resource / Cost analysis asks a question no schedule snapshot can answer: whether
+    # anything at all is assigned to each activity. Assignment and expense rows keep their own
+    # revision-scoped stores, which the composer reads only to validate cross-references and then
+    # leaves out of the snapshot (authoritative_schedule_input_composer.py:365-370). This seam supplies
+    # the counts at read time as a check-only input: it changes no date, no float and no calculation
+    # identity, and an unwired or unauthorized read leaves the analysis reported as unrun rather than
+    # putting every activity of the project on the report.
+    assignment_facts_resolver: (
+        Callable[[BackendScope, AuthorizationContext], Mapping[str, Mapping[str, object]] | None]
+        | None
+    ) = None
     # Execution-only float settings. The policy can change elapsed time but not
     # a calculated value; the calculation run identity stays identical for any
     # worker count.
@@ -98,6 +111,46 @@ class AuthoritativeScheduleQueryProvider:
         if isinstance(count, bool) or not isinstance(count, int) or count < 0:
             return (None, "stored_count_not_a_count")
         return (count, str(source or "activity_master_count"))
+
+    def read_schedule_check_assignments(
+        self,
+        snapshot: ScheduleInputSnapshot,
+        auth_context: AuthorizationContext | None,
+    ) -> Mapping[str, Mapping[str, int]] | None:
+        """Fill the Resource / Cost input for every activity the snapshot carries, or say None.
+
+        ``None`` is the only honest answer when the facts cannot be read - no seam wired, no authorized
+        caller, or a store that refused the read - and the check layer turns it into an analysis
+        reported as unrun rather than a project-wide finding. The seam names only activities that have
+        something assigned; the snapshot's own activity list supplies the zeroes, because Help's pass
+        rule needs to know which activities were looked at, not only which ones were mentioned
+        (engineering-v26 pages.txt:34446-34453, printed p. 124 of 187).
+        """
+        resolver = self.assignment_facts_resolver
+        if resolver is None or auth_context is None:
+            return None
+        if (
+            auth_context.tenant_id != snapshot.scope.tenant_id
+            or auth_context.project_id != snapshot.scope.project_id
+        ):
+            raise ScheduleEvaluationError("ASSIGNMENT_FACTS_AUTHORIZATION_SCOPE_MISMATCH")
+        activity_ids = _snapshot_activity_ids(snapshot)
+        try:
+            stated = resolver(snapshot.scope, auth_context)
+        except Exception:  # an unreadable assignment table is a reported gap, never a silent zero
+            return None
+        if stated is None:
+            return None
+        try:
+            counts = resolve_schedule_check_assignments(stated)
+        except ValueError:  # a seam that answers with an unusable shape has not answered at all
+            return None
+        return {
+            activity_id: counts.get(
+                activity_id, dict.fromkeys(ASSIGNMENT_COUNT_KEYS, 0)
+            )
+            for activity_id in activity_ids
+        }
 
     def bind_leveling_recorder(
         self, auth_context: AuthorizationContext
@@ -233,6 +286,9 @@ class AuthoritativeScheduleQueryProvider:
                     else self.bind_leveling_recorder(auth_context)
                 ),
                 schedule_check_thresholds=_schedule_check_thresholds(request),
+                schedule_check_assignments=self.read_schedule_check_assignments(
+                    snapshot, auth_context
+                ),
             )
             # SCH-006 at the read boundary: a calculation that lost activities from
             # the snapshot it was handed is refused here, so no projection can serve
@@ -432,6 +488,31 @@ def _snapshot_has_resource_dependent_facts(snapshot: ScheduleInputSnapshot) -> b
     if not isinstance(facts, list):
         raise ScheduleEvaluationError("INVALID_RESOURCE_DEPENDENT_ASSIGNMENT_FACTS")
     return bool(facts)
+
+
+def _snapshot_activity_ids(snapshot: ScheduleInputSnapshot) -> tuple[str, ...]:
+    """The activity ids this immutable snapshot carries, for the Resource / Cost base to count over.
+
+    The same ``activities`` list the materializer reads (schedule_snapshot_materializer.py:393-396),
+    consulted here for its ids alone: no calculated value comes out of the snapshot payload, so two
+    reads of one snapshot still agree on every date and float.
+    """
+    try:
+        payload = json.loads(snapshot.canonical_payload)
+        activities = payload["activities"]
+    except (KeyError, TypeError, json.JSONDecodeError) as exc:
+        raise ScheduleEvaluationError("INVALID_SNAPSHOT_ACTIVITIES") from exc
+    if not isinstance(activities, list):
+        raise ScheduleEvaluationError("INVALID_SNAPSHOT_ACTIVITIES")
+    return tuple(
+        sorted(
+            {
+                str(item["id"])
+                for item in activities
+                if isinstance(item, dict) and item.get("id") is not None
+            }
+        )
+    )
 
 
 def _validate_leveling_input_binding(

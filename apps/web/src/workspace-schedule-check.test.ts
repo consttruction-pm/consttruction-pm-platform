@@ -62,6 +62,9 @@ function checkWith(patch: Partial<ScheduleCheck> = {}): ScheduleCheck {
       { ruleId: "NEGATIVE_FLOAT", severity: "ERROR", count: 0, analysed: null },
       { ruleId: "MANDATORY_CONSTRAINT", severity: "WARNING", count: 6, analysed: null },
       { ruleId: "ACTIVITY_CONSTRAINT", severity: "INFO", count: 25, analysed: null },
+      // Resource / Cost answers over a base the engine shrank twice: Help's excluded kinds, then the
+      // activities the assignment read could not describe. The percentage must use 60, not 100.
+      { ruleId: "RESOURCE_COST", severity: "WARNING", count: 12, analysed: 60 },
     ],
     findings: [],
     notRun: [],
@@ -72,9 +75,9 @@ function checkWith(patch: Partial<ScheduleCheck> = {}): ScheduleCheck {
   };
 }
 
-test("Help's sheet declares the three tabs and the fifteen evaluable parameters", () => {
+test("Help's sheet declares the three tabs and the sixteen evaluable parameters", () => {
   assert.deepEqual(SCHEDULE_CHECK_TABS.map((tab) => tab.id), ["relationships", "dates", "constraints"]);
-  assert.equal(scheduleCheckParametersForTab("relationships").length, 9);
+  assert.equal(scheduleCheckParametersForTab("relationships").length, 10);
   assert.equal(scheduleCheckParametersForTab("dates").length, 4);
   assert.equal(scheduleCheckParametersForTab("constraints").length, 2);
   for (const parameter of SCHEDULE_CHECK_PARAMETERS) {
@@ -216,7 +219,13 @@ test("a check compares the server's counts with the user's targets", () => {
   assert.equal(rows.get("NEGATIVE_FLOAT")!.status, "pass");
   assert.equal(rows.get("MANDATORY_CONSTRAINT")!.status, "fail", "6% exceeds the 5% default");
   assert.equal(rows.get("ACTIVITY_CONSTRAINT")!.status, "pass", "25% equals the target");
-  assert.deepEqual(report.totals, { pass: 3, fail: 3, skipped: 9, findings: 4 }, "the two threshold rows wait for the operator's number");
+  // 12 of the 60 activities the assignment read could describe = 20% > the 10% target, and the base
+  // the row prints is the shrunk one so the reader can see what was divided.
+  assert.equal(rows.get("RESOURCE_COST")!.percent, 20);
+  assert.equal(rows.get("RESOURCE_COST")!.baseSize, 60);
+  assert.equal(rows.get("RESOURCE_COST")!.populationSize, 100);
+  assert.equal(rows.get("RESOURCE_COST")!.status, "fail");
+  assert.deepEqual(report.totals, { pass: 3, fail: 4, skipped: 9, findings: 4 }, "the two threshold rows wait for the operator's number");
   assert.deepEqual(report.population, { activities: 100, relationships: 200 });
   assert.equal(report.snapshotId, "S-1");
 });
@@ -230,6 +239,11 @@ test("unchecked parameters, empty populations and old servers never produce a pe
 
   const empty = evaluateScheduleCheck(checkWith({ population: { activities: 0, relationships: 0 } }), defaultScheduleCheckSettings());
   assert.ok(empty.rows.every((row) => row.status === "skipped"), "an empty population has nothing to fail");
+  // An answer whose own base exceeds the population it reports is contradictory, and the client
+  // divides by neither number: it says the percentage cannot be trusted instead of picking one.
+  const impossible = empty.rows.find((row) => row.ruleId === "RESOURCE_COST")!;
+  assert.equal(impossible.percent, null);
+  assert.match(impossible.notRunReason ?? "", /no percentage of it can be trusted/);
 
   const oldServer = evaluateScheduleCheck(
     checkWith({ population: { activities: 0, relationships: 0 }, populationExposed: false }),

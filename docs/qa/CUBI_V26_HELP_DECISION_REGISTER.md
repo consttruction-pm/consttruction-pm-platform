@@ -963,7 +963,7 @@ authority for the English half: `INDUSTRY_TERMINOLOGY_LABELS` in
 - The pages are English. Where a surface already prints the industry's own English spelling, its own
   Persian wording is kept, because two Persian registers for the same caption ship in this tree
   ("هزینه برنامه‌ای" at `apps/web/src/workspace-assignments.ts:210`, "هزینهٔ برنامه‌ریزی‌شده" at
-  `apps/web/src/workspace-dialogs.ts:2688`) and nothing on p. 9 chooses between them. Where the industry
+  `apps/web/src/workspace-dialogs.ts:3005`) and nothing on p. 9 chooses between them. Where the industry
   changes the English, the Persian comes from the same row of this table, so a caption never arrives
   half-moved.
 - The Columns dialog keeps an operator's retyped title exactly as written. No printed page says a name an
@@ -1429,7 +1429,7 @@ booked as a privilege-granularity residual on ADM-005b, not quietly widened or n
 Item (2) closed 2026-12-23 by **ADM-005c**: the editable notebook row body now carries `data-website-field`
 (`apps/web/src/workspace-activity-details.ts:1007`), which is the only selector `websiteTargetAt` consults on the
 edit half (`apps/web/src/workspace-website-launch.ts:387-395`) and the attribute the single app-root bind listens
-for (`apps/web/src/main.ts:2644`, whose comment already named "notebook notes in the Details pane"). A URL typed
+for (`apps/web/src/main.ts:2713`, whose comment already named "notebook notes in the Details pane"). A URL typed
 into a notebook row therefore answers a right-click with Launch and Copy before any save, exactly as a UDF text
 field does; a double-click there stays inert by the same convention (`websiteTargetAt` returns the field only for
 the right-click half, and the bind's double-click path skips edit fields on purpose). Two comparisons guard the
@@ -2335,7 +2335,7 @@ fails as `WEBSITE_BODY_INVALID` rather than painting a partial tab, and a pre-st
 The second defect is the lesson this register exists to keep. Step 71 first read
 `ALTER TABLE p6_project_website ADD COLUMN IF NOT EXISTS …`, which is the shape step 39 and a dozen later steps
 use, and it is correct here: `apply_migrations` is reached only through `initialize_production_schema`, which
-takes `pg_advisory_xact_lock` (`deployment/schema.py:40-51`, called from `production_runtime.py:2706`), so
+takes `pg_advisory_xact_lock` (`deployment/schema.py:40-51`, called from `production_runtime.py:2715`), so
 migration steps belong to the Postgres path and the SQLite register builds `p6_project_website` from
 `_SITE_DDL`, which already carries the three columns. Reading the file's own comment about SQLite — which is
 true of the *statement* but irrelevant to a step that never runs there — I replaced it with a plain ALTER and a

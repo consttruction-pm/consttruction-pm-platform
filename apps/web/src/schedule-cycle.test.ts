@@ -132,6 +132,7 @@ const checkLabels = {
   ruleInvalidProgressDate: "Invalid progress date",
   ruleLargeFloat: "Large total float",
   ruleLargeDuration: "Large remaining duration",
+  ruleResourceCost: "No resource, role or expense assigned",
 };
 
 const checkDocument = {

@@ -1371,7 +1371,8 @@ test("Tools > Check Schedule renders Help's parameter sheet and its results", as
   assert.match(html, /data-schedule-check-panel="relationships" hidden/);
   for (const rule of [
     "OPEN_START", "OPEN_FINISH", "NEGATIVE_LAG", "POSITIVE_LAG", "LONG_LAG", "NON_FINISH_TO_START",
-    "OUT_OF_SEQUENCE", "DANGLING_START", "DANGLING_FINISH", "NEGATIVE_FLOAT", "LARGE_FLOAT", "LARGE_DURATION",
+    "OUT_OF_SEQUENCE", "RESOURCE_COST", "DANGLING_START", "DANGLING_FINISH", "NEGATIVE_FLOAT", "LARGE_FLOAT",
+    "LARGE_DURATION",
     "INVALID_PROGRESS_DATE", "MANDATORY_CONSTRAINT", "ACTIVITY_CONSTRAINT",
   ]) {
     assert.match(html, new RegExp(`name="checkEnabled${rule}"`));
@@ -1392,9 +1393,9 @@ test("Tools > Check Schedule renders Help's parameter sheet and its results", as
   // analysis the checkboxes above now offer would tell the operator the opposite of the
   // truth, which is the failure this whole census exists to prevent.
   const notOffered = [...html.matchAll(/data-schedule-check-unevaluated="[^"]+">([^<]*)/g)].map((match) => match[1]);
-  assert.equal(notOffered.length, 3, `the not-offered block lists ${notOffered.length} analyses`);
+  assert.equal(notOffered.length, 2, `the not-offered block lists ${notOffered.length} analyses`);
   assert.ok(notOffered.some((note) => note.includes("baseline")), "the baseline gap is not stated");
-  for (const shipped of ["Positive Lags", "Long Lags", "Relationship Types", "Out of Sequence", "Dangling", "Invalid Progress", "Large Float", "Large Durations"]) {
+  for (const shipped of ["Positive Lags", "Long Lags", "Relationship Types", "Out of Sequence", "Resource / Cost", "Dangling", "Invalid Progress", "Large Float", "Large Durations"]) {
     assert.ok(!notOffered.some((note) => note.includes(shipped)), `the not-offered block still names ${shipped}`);
   }
   assert.match(html, /name="scheduleCheckCopyFrom"/);
