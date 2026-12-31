@@ -1,0 +1,168 @@
+{
+  "contract": "cubi-schedule-check-v26.v1",
+  "baseUrl": "http://127.0.0.1:61052",
+  "gitHead": "d81e2ac2ad8dfa377479de5fec0745ae0a93e25f",
+  "testedCodeSha": "d81e2ac2ad8dfa377479de5fec0745ae0a93e25f",
+  "evidenceCommitSha": null,
+  "capturedAt": "2026-12-31T22:37:25.776Z",
+  "scenarios": [
+    {
+      "id": "S1",
+      "name": "Tools > Check Schedule opens Help's parameter sheet from the menu and the rail",
+      "status": "pass",
+      "at": "2026-12-31T22:37:38.072Z",
+      "targets": {
+        "OPEN_START": "10",
+        "OPEN_FINISH": "10",
+        "NEGATIVE_LAG": "0",
+        "LONG_LAG": "5",
+        "INVALID_PROGRESS_DATE": "0",
+        "ACTIVITY_CONSTRAINT": "25"
+      },
+      "rows": 17,
+      "notOffered": [
+        "baseline",
+        "other-projects"
+      ],
+      "projects": 1
+    },
+    {
+      "id": "S2",
+      "name": "the tab strip switches Help's three tabs without losing the sheet",
+      "status": "pass",
+      "at": "2026-12-31T22:37:38.745Z",
+      "constraintsHidden": false
+    },
+    {
+      "id": "S3",
+      "name": "Save keeps the sheet per user and project, and a reload restores it",
+      "status": "pass",
+      "at": "2026-12-31T22:37:46.904Z",
+      "openFinishTarget": "3",
+      "largeFloat": "12"
+    },
+    {
+      "id": "S4",
+      "name": "Check Schedule runs the authoritative query and grades the engine's counts",
+      "status": "pass",
+      "at": "2026-12-31T22:37:49.604Z",
+      "summary": "12 pass, 2 fail, 3 not checked · 19 findings · 14 activities / 15 relationships on revision 7",
+      "statuses": [
+        "pass",
+        "fail",
+        "pass",
+        "pass",
+        "pass",
+        "pass",
+        "pass",
+        "fail",
+        "pass",
+        "pass",
+        "pass",
+        "pass",
+        "skipped",
+        "pass",
+        "skipped",
+        "pass",
+        "skipped"
+      ],
+      "population": {
+        "activities": 14,
+        "relationships": 15
+      }
+    },
+    {
+      "id": "S4b",
+      "name": "an assigned project baseline makes Late Activities grade, and a slipped activity is caught",
+      "status": "pass",
+      "at": "2026-12-31T22:37:55.668Z",
+      "baseline": {
+        "id": "CB14-LATE",
+        "activities": 13,
+        "assign": 200
+      },
+      "graded": {
+        "status": "pass",
+        "count": 0,
+        "base": 13
+      },
+      "slipped": [
+        "A130"
+      ],
+      "late": {
+        "count": 11,
+        "base": 13,
+        "percent": "84.62%",
+        "status": "fail"
+      }
+    },
+    {
+      "id": "S5",
+      "name": "Save Report To downloads the same rows as a CSV",
+      "status": "pass",
+      "at": "2026-12-31T22:37:56.309Z",
+      "file": "check-schedule-preview-rps-01-20261231-223745.csv",
+      "lines": 18
+    },
+    {
+      "id": "S6",
+      "name": "Default returns every check to Help's shipped values",
+      "status": "pass",
+      "at": "2026-12-31T22:37:57.579Z",
+      "target": "10",
+      "longLag": "44"
+    }
+  ],
+  "screenshots": [
+    "s1-dialog.png",
+    "s2-tabs.png",
+    "s3-persisted.png",
+    "s4-results.png",
+    "s4b-baseline-graded.png",
+    "s6-default.png"
+  ],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": [],
+  "apiCalls": [
+    {
+      "kind": "request",
+      "method": "POST",
+      "url": "http://127.0.0.1:61052/api/v1/schedule/query",
+      "at": 1798756668286
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "http://127.0.0.1:61052/api/v1/schedule/query",
+      "at": 1798756668359
+    },
+    {
+      "kind": "request",
+      "method": "POST",
+      "url": "http://127.0.0.1:61052/api/v1/schedule/query",
+      "at": 1798756671244
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "http://127.0.0.1:61052/api/v1/schedule/query",
+      "at": 1798756671355
+    },
+    {
+      "kind": "request",
+      "method": "POST",
+      "url": "http://127.0.0.1:61052/api/v1/schedule/query",
+      "at": 1798756673985
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "http://127.0.0.1:61052/api/v1/schedule/query",
+      "at": 1798756674228
+    }
+  ],
+  "status": "passed",
+  "passed": 7,
+  "failed": 0
+}

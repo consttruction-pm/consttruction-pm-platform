@@ -6,9 +6,11 @@
  * Tools menu and the Tools rail, carries the three Help tabs and the seventeen
  * evaluable checks, persists its sheet per user and project, runs the
  * authoritative schedule query when Check Schedule is pressed, divides the
- * engine's own counts by the population the server reports, writes the CSV
- * report through "Save Report To", and returns to the shipped values through
- * the dialog's Default action.
+ * engine's own counts by the population the server reports, grades Late
+ * Activities against a baseline the run itself captures and assigns (S4b: an
+ * empty slot reported unrun, an assigned slot scored, a slipped activity
+ * caught), writes the CSV report through "Save Report To", and returns to the
+ * shipped values through the dialog's Default action.
  *
  * Usage:
  *   CUBI_TESTED_CODE_SHA=<code commit> node e2e/schedule-check-v26.mjs
@@ -223,6 +225,34 @@ async function press(page, selector) {
   })()`);
   assert(clicked, `dialog button ${selector} is missing or disabled`);
   await sleep(250);
+}
+
+/**
+ * Reads a row's findings count. An analysis that saw fewer records than the project holds prints
+ * "findings / base" - Help shrinks the base on several rows and the percentage beside it is measured
+ * over that base - so the bare number is only the first half of the cell.
+ */
+function findingsCount(row) {
+  const [head] = row.cells[2].split("/");
+  return Number(head.trim());
+}
+
+/**
+ * Runs the check a second time and returns the rows that *this* run wrote. The dialog keeps the
+ * previous report on screen, so waiting on the rows would witness a stale answer; the query is
+ * counted before the press and the poll only ends once a request after that press has been
+ * answered with a 200.
+ */
+async function runCheckAgain(page) {
+  const before = apiCalls.filter((call) => call.kind === "response" && call.status === 200).length;
+  await press(page, "[data-schedule-check-run]");
+  for (let attempt = 0; attempt < 90; attempt += 1) {
+    await sleep(300);
+    if (apiCalls.filter((call) => call.kind === "response" && call.status === 200).length <= before) continue;
+    const state = await dialogState(page);
+    if (state.open && state.rows.length === 17) return state;
+  }
+  throw new Error("a repeated Check Schedule run never answered");
 }
 
 function downloadFiles() {
@@ -466,8 +496,11 @@ async function main() {
         assert(late.cells[3] === "—", `an unrun baseline analysis shows no percentage, saw "${late.cells[3]}"`);
       } else {
         assert(late.cells[3] !== "—", "a graded baseline analysis must state its percentage");
-        assert(Number(late.cells[2]) <= Number(late.base), `${late.cells[2]} late activities cannot exceed a base of ${late.base}`);
+        assert(findingsCount(late) <= Number(late.base), `${late.cells[2]} late activities cannot exceed a base of ${late.base}`);
         assert(Number(late.base) <= Number(late.populationSize), `the baseline base ${late.base} exceeds the project's ${late.populationSize} activities`);
+        if (Number(late.base) < Number(late.populationSize)) {
+          assert(late.cells[2].includes("/"), `a shrunk base must be printed beside the count, saw "${late.cells[2]}"`);
+        }
       }
       const graded = state.rows.filter((row) => row.status !== "skipped");
       assert(graded.length >= 10, `expected graded rows, saw ${graded.length}`);
@@ -480,6 +513,137 @@ async function main() {
         summary: state.summary,
         statuses,
         population: { activities: Number(population[1]), relationships: Number(population[2]) },
+      };
+    });
+
+    await scenario("S4b", "an assigned project baseline makes Late Activities grade, and a slipped activity is caught", async () => {
+      // S4 just witnessed the honest empty answer: the preview boots with no Project Baseline
+      // assigned, so the analysis reports itself unrun instead of scoring activities against nothing.
+      // Help's sentence (p. 52 of 187) only means anything once an operator assigns a baseline, so
+      // this scenario takes the two shipped steps - Tools > Summarize's capture endpoint and the
+      // Assign Baselines slot for the Project Baseline field - and checks the schedule again.
+      const projectId = "preview-rps-01";
+      const lateRow = (row) => row.rule === "LATE_ACTIVITIES";
+      const projectRevision = async () => Number(await page.evaluate(`(async () => {
+        const body = await (await fetch("/api/projects")).json().catch(() => null);
+        const project = (body?.projects || []).find((item) => item.project_id === ${JSON.stringify(projectId)});
+        return project?.revision ?? null;
+      })()`, { awaitPromise: true }));
+
+      const captured = await page.evaluate(`(async () => {
+        const response = await fetch(${JSON.stringify(`/api/projects/${projectId}/p6/baselines/capture`)}, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contract_version: "p6-baseline-capture-api.v1",
+            expected_revision: ${await projectRevision()},
+            baseline_id: "CB14-LATE",
+            name: "CB-14 Late Activities witness",
+            baseline_type: "PRIMARY",
+            currency: "USD",
+          }),
+        });
+        const body = await response.json().catch(() => null);
+        return {
+          status: response.status,
+          code: body?.code ?? null,
+          activities: Number(body?.counts?.activities ?? 0),
+        };
+      })()`, { awaitPromise: true });
+      assert(captured.status === 201 || captured.status === 200, `baseline capture refused: ${JSON.stringify(captured)}`);
+      assert(captured.activities > 0, `the captured baseline stored no activity windows: ${JSON.stringify(captured)}`);
+
+      const assigned = await page.evaluate(`(async () => {
+        const response = await fetch(${JSON.stringify(`/api/projects/${projectId}/p6/baselines/CB14-LATE/assign`)}, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contract_version: "p6-baseline-assignment-api.v1",
+            expected_revision: ${await projectRevision()},
+            role: "PROJECT",
+            replace: false,
+          }),
+        });
+        const body = await response.json().catch(() => null);
+        return { status: response.status, code: body?.code ?? null };
+      })()`, { awaitPromise: true });
+      assert(assigned.status === 200, `baseline assignment refused: ${JSON.stringify(assigned)}`);
+
+      const gradedState = await runCheckAgain(page);
+      const gradedRow = gradedState.rows.find(lateRow);
+      assert(gradedRow, "the Late Activities row disappeared once a baseline was assigned");
+      // The census cannot hide behind the missing baseline any more: the row is graded, so it prints
+      // a percentage over its own base, and that base stays inside the project's population.
+      assert(gradedRow.status === "pass" || gradedRow.status === "fail",
+        `an assigned baseline must grade the analysis, saw ${gradedRow.status}: ${gradedRow.cells[6]}`);
+      assert(gradedRow.cells[3] !== "—", "a graded baseline analysis must state its percentage");
+      const gradedBase = Number(gradedRow.base);
+      assert(gradedBase >= 1 && gradedBase <= Number(gradedRow.populationSize),
+        `the baseline base ${gradedBase} is outside the project's ${gradedRow.populationSize} activities`);
+      const gradedCount = findingsCount(gradedRow);
+      assert(Number.isSafeInteger(gradedCount), `the graded row prints no readable count: ${JSON.stringify(gradedRow.cells)}`);
+      assert(gradedCount <= gradedBase, `${gradedRow.cells[2]} exceeds its own base of ${gradedBase}`);
+      // A baseline captured from the live schedule has nothing late in it yet, and the row says so over
+      // the base it actually judged - the shrunk base is printed beside the count, not hidden.
+      if (gradedBase < Number(gradedRow.populationSize)) {
+        assert(gradedRow.cells[2].includes("/"), `a shrunk base must be printed with its count, saw "${gradedRow.cells[2]}"`);
+      }
+
+      // And now make Help's sentence actually true rather than merely gradeable: stretch the longest
+      // remaining activity past the window the baseline just stored, through the same Activity Master
+      // patch the Details editor writes. A rule that only ever printed zeros in the served app is not
+      // witnessed, however honest its census is.
+      const candidates = await page.evaluate(`(async () => {
+        const body = await (await fetch(${JSON.stringify(`/api/projects/${projectId}/p6/activities`)})).json().catch(() => null);
+        return (body?.activities || [])
+          .map((item) => item?.activity)
+          .filter((row) => row && row.activity_id
+            && Number(row.remaining_duration) > 0
+            && ["Not Started", "In Progress"].includes(row.status))
+          .map((row) => ({ id: row.activity_id, revision: row.record_revision, remaining: Number(row.remaining_duration) }))
+          .sort((left, right) => right.remaining - left.remaining)
+          .slice(0, 3);
+      })()`, { awaitPromise: true });
+      assert(candidates.length > 0, `no activity is open enough to slip: ${JSON.stringify(candidates)}`);
+
+      let late = { count: 0, tried: [] };
+      let row = gradedRow;
+      for (const candidate of candidates) {
+        const slipped = await page.evaluate(`(async () => {
+          const response = await fetch(${JSON.stringify(`/api/projects/${projectId}/p6/activities`)} + "/" + ${JSON.stringify(candidate.id)}, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              contract_version: "p6-activity-master-api.v1",
+              expected_revision: ${Number(candidate.revision)},
+              remaining_duration: ${Number(candidate.remaining) + 20},
+            }),
+          });
+          const body = await response.json().catch(() => null);
+          return { status: response.status, code: body?.code ?? null };
+        })()`, { awaitPromise: true });
+        assert(slipped.status === 200, `the activity edit on ${candidate.id} was refused: ${JSON.stringify(slipped)}`);
+        row = (await runCheckAgain(page)).rows.find(lateRow);
+        assert(row, "the Late Activities row vanished after the schedule was slipped");
+        late = { count: findingsCount(row), tried: [...late.tried, candidate.id] };
+        if (Number.isSafeInteger(late.count) && late.count >= 1) break;
+      }
+      assert(late.count >= 1,
+        `stretching ${late.tried.join(", ")} by 20 working days left the analysis at ${late.count} late activities: ${JSON.stringify(row.cells)}`);
+      assert(row.cells[3] !== "—", "a graded baseline analysis must state its percentage");
+      assert(late.count <= Number(row.base) && Number(row.base) <= Number(row.populationSize),
+        `the late count ${late.count} escaped its base ${row.base} of ${row.populationSize}`);
+      // The comparison the row scored is the baseline the operator assigned, not some other window:
+      // the same run's summary still reports the project's own population.
+      const population = /(\d+) activities \/ (\d+) relationships/.exec(gradedState.summary);
+      assert(population && Number(gradedRow.populationSize) === Number(population[1]),
+        `the graded row reports a population of ${gradedRow.populationSize} against the summary "${gradedState.summary}"`);
+      await capture(page, "s4b-baseline-graded");
+      return {
+        baseline: { id: "CB14-LATE", activities: captured.activities, assign: assigned.status },
+        graded: { status: gradedRow.status, count: gradedCount, base: gradedBase },
+        slipped: late.tried,
+        late: { count: late.count, base: Number(row.base), percent: row.cells[3], status: row.status },
       };
     });
 
