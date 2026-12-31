@@ -1009,7 +1009,11 @@ def test_step_77_creates_and_hardens_its_three_tables_and_touches_nothing_else()
     )
 
     step = next(entry for entry in PRODUCTION_STEPS if entry.name == "ai-credit-settlement")
-    assert step is PRODUCTION_STEPS[-1] and step.version == 77 and step.revision == 1
+    # 78 "ai-credit-sharing" was appended behind it, so this asserts the slot rather
+    # than a tail claim: settlement keeps version 77 and still sits at that index.
+    assert step.version == 77 and step.revision == 1
+    assert PRODUCTION_STEPS[76] is step
+    assert [entry.name for entry in PRODUCTION_STEPS].count("ai-credit-settlement") == 1
     assert step.run is _initialize_ai_credit_settlement
 
     connection = _FakePostgres()

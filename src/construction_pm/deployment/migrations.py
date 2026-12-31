@@ -851,6 +851,23 @@ def _initialize_ai_credit_settlement(connection: Any) -> None:
     )
 
 
+def _initialize_ai_credit_sharing(connection: Any) -> None:
+    """Create the shared-wallet policy rows and their history (mission 84721, §6).
+
+    The allocation and its audit log only. No usage table is added: caps are
+    computed from step 77's ``ai_credit_reservation`` rows, because a second copy of
+    consumption is the parallel balance 84721 §1 forbids and it would drift the
+    moment a turn settled. Nothing ships allocated — an owner has to grant leave
+    before any member can charge a wallet — and the audit log gets the append-only
+    trigger, since "who raised this cap" is the owner's own defence. The store must
+    not commit here: the migration runner owns the transaction.
+    """
+    from ..ai_credit_sharing import PostgresCreditSharing
+
+    PostgresCreditSharing(connection).initialize()
+    _harden_tables(connection, ("ai_credit_allocation", "ai_credit_allocation_audit"))
+
+
 def _initialize_activity_operations(connection: Any) -> None:
     """Create the Cut/Copy/Paste/Delete idempotency journal and audit log.
 
@@ -2489,6 +2506,12 @@ PRODUCTION_STEPS: tuple[MigrationStep, ...] = (
         "ai-credit-settlement",
         1,
         _initialize_ai_credit_settlement,
+    ),
+    MigrationStep(
+        78,
+        "ai-credit-sharing",
+        1,
+        _initialize_ai_credit_sharing,
     ),
 )
 

@@ -608,8 +608,9 @@ def test_step_76_installs_the_catalog_hardens_it_and_touches_nothing_else():
     )
 
     step = next(entry for entry in PRODUCTION_STEPS if entry.name == "ai-credit-pricing")
-    # 77 "ai-credit-settlement" was appended behind it, so this asserts the slot
-    # rather than a tail claim: pricing keeps version 76 and appears exactly once.
+    # 77 "ai-credit-settlement" and 78 "ai-credit-sharing" were appended behind it, so
+    # this asserts the slot rather than a tail claim: pricing keeps version 76 and
+    # appears exactly once.
     assert PRODUCTION_STEPS[75] is step
     assert step.version == 76 and step.run is _initialize_ai_credit_pricing
     assert [entry.name for entry in PRODUCTION_STEPS].count("ai-credit-pricing") == 1

@@ -270,6 +270,7 @@ def test_a_database_recorded_through_the_previous_step_applies_the_store_registe
         75,
         76,
         77,
+        78,
     ]
     assert [step["name"] for step in report.applied] == [
         _STEP_NAME,
@@ -295,6 +296,7 @@ def test_a_database_recorded_through_the_previous_step_applies_the_store_registe
         "ai-usage-ledger",
         "ai-credit-pricing",
         "ai-credit-settlement",
+        "ai-credit-sharing",
     ]
     assert report.failed == ()
     assert report.drift is None, report.drift
