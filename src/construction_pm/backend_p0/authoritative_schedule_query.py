@@ -37,7 +37,10 @@ from construction_pm.scheduling.calculation_context import CalculationContext
 from construction_pm.scheduling.time_schedule import FloatExecutionPolicy
 from construction_pm.scheduling.leveling_boundary import SchedulerLevelingInput
 from construction_pm.scheduling.leveling_cost_recalculation import LevelingCostInputs
-from construction_pm.scheduling.schedule_checks import build_schedule_check_payload
+from construction_pm.scheduling.schedule_checks import (
+    build_schedule_check_payload,
+    resolve_schedule_check_thresholds,
+)
 
 
 @dataclass(frozen=True)
@@ -229,6 +232,7 @@ class AuthoritativeScheduleQueryProvider:
                     None if auth_context is None
                     else self.bind_leveling_recorder(auth_context)
                 ),
+                schedule_check_thresholds=_schedule_check_thresholds(request),
             )
             # SCH-006 at the read boundary: a calculation that lost activities from
             # the snapshot it was handed is refused here, so no projection can serve
@@ -466,6 +470,28 @@ def _diagnostic_payload(
     ]
 
 
+def _schedule_check_thresholds(request: ScheduleQueryRequest) -> dict[str, object]:
+    """The operator's Check Schedule Thresholds settings for this query, if any.
+
+    They travel inside ``constraints`` because they are not a calculation input: Help's option
+    changes which activities a check reports, never a date or a float (engineering-v26
+    pages.txt:16284-16286, printed p. 36 of 61). An unreadable value is refused with a stable code
+    before anything is calculated, so a client is never handed a report counted on defaults it did
+    not ask for.
+    """
+    raw = request.constraints.get("schedule_check_thresholds")
+    if raw is None:
+        return {}
+    if not isinstance(raw, Mapping):
+        raise ValueError("SCHEDULE_CHECK_THRESHOLDS_MUST_BE_AN_OBJECT")
+    try:
+        return resolve_schedule_check_thresholds(
+            {str(key): value for key, value in raw.items()}
+        )
+    except ValueError as exc:
+        raise ValueError(f"SCHEDULE_CHECK_THRESHOLD_INVALID: {exc}") from exc
+
+
 def _schedule_check_payload(
     result: ScheduleEvaluationResult,
     request: ScheduleQueryRequest,
@@ -484,6 +510,7 @@ def _schedule_check_payload(
         population=result.schedule_check_population,
         not_run=result.schedule_check_analyses,
         rule_populations=result.schedule_check_rule_bases,
+        thresholds=result.schedule_check_thresholds,
     )
 
 

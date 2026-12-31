@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import copy
 from datetime import date, datetime
+from decimal import Decimal
 from types import SimpleNamespace
 
 import pytest
@@ -18,6 +19,7 @@ from construction_pm.scheduling.schedule_checks import (
     schedule_check_analyses,
     schedule_check_rule_populations,
 )
+from construction_pm.scheduling.time_duration import DurationUnit
 
 
 _RULE_INDEX = {rule.rule_id.value: index for index, rule in enumerate(SCHEDULE_CHECK_RULES)}
@@ -395,6 +397,16 @@ def test_analyses_without_an_input_are_named_instead_of_counting_zero():
                 "no data date is set, so Help's progress-date cases have no reference date"
             ),
         },
+        # Long Lags ships Help's 352-hour figure; the other two have no printed default, so with no
+        # settings they are named as unanalyzed instead of counted as zero.
+        {
+            "rule_id": "LARGE_FLOAT",
+            "reason": "no Large Float threshold is set, and Help prints no default value for this analysis",
+        },
+        {
+            "rule_id": "LARGE_DURATION",
+            "reason": "no Large Duration threshold is set, and Help prints no default value for this analysis",
+        },
     )
     reported = build_schedule_check_payload(
         findings,
@@ -406,19 +418,42 @@ def test_analyses_without_an_input_are_named_instead_of_counting_zero():
         not_run=analyses,
     )
     listed = [rule["rule_id"] for rule in reported["rules"]]
-    assert listed == [value for value in declared if value != "INVALID_PROGRESS_DATE"]
-    assert [entry["rule_id"] for entry in reported["not_run"]] == ["INVALID_PROGRESS_DATE"]
+    unanalyzed = [entry["rule_id"] for entry in analyses]
+    assert listed == [value for value in declared if value not in unanalyzed]
+    assert [entry["rule_id"] for entry in reported["not_run"]] == sorted(unanalyzed)
     assert reported["counts"]["total"] == sum(rule["count"] for rule in reported["rules"])
 
-    # With a data date and calculated dates the analysis runs, so it is listed again.
+    # With a data date and calculated dates the analysis runs, so it is listed again. Large Durations
+    # answers from the input once the operator gives it a value; Large Float still has nothing to
+    # read, because this result carries no float records at all.
     dated = _source(
         Activity("A", 1),
         relationships=(),
         schedule_options=SimpleNamespace(data_date=date(2026, 10, 10)),
     )
-    assert schedule_check_analyses(
-        dated, date_result=SimpleNamespace(activities={"A": SimpleNamespace(early_start=date(2026, 10, 1))})
-    ) == ()
+    dated_result = SimpleNamespace(
+        activities={"A": SimpleNamespace(early_start=date(2026, 10, 1))}
+    )
+    assert [entry["rule_id"] for entry in schedule_check_analyses(dated, date_result=dated_result)] == [
+        "LARGE_FLOAT",
+        "LARGE_DURATION",
+    ]
+    assert [
+        entry["rule_id"]
+        for entry in schedule_check_analyses(
+            dated,
+            date_result=dated_result,
+            thresholds={"LARGE_FLOAT_WORKING_DAYS": 10, "LARGE_DURATION_WORKING_DAYS": 10},
+        )
+    ] == ["LARGE_FLOAT"]
+    assert (
+        "no activity in this calculation states a total float in working days"
+        in schedule_check_analyses(
+            dated,
+            date_result=dated_result,
+            thresholds={"LARGE_FLOAT_WORKING_DAYS": 10, "LARGE_DURATION_WORKING_DAYS": 10},
+        )[0]["reason"]
+    )
 
 
 def test_a_rule_cannot_be_reported_as_both_unanalyzed_and_failing():
@@ -569,6 +604,10 @@ def test_rule_populations_are_the_population_each_analysis_read():
         "INVALID_PROGRESS_DATE": 6,
         # Completed and Level of Effort floats are out; an id the input never described stays in.
         "NEGATIVE_FLOAT": 2,
+        # Large Float reads the same floats, and a date-path float is always in working days.
+        "LARGE_FLOAT": 2,
+        # Large Durations keeps A, B, M and P: the two finished activities, W and L are out per p. 52.
+        "LARGE_DURATION": 4,
     }
     findings = evaluate_schedule_checks(source, date_result=date_result)
     counts = {rule_id.value: 0 for rule_id in ScheduleCheckRuleId}
@@ -652,4 +691,250 @@ def test_payload_refuses_a_base_that_cannot_hold_its_own_count():
             calculation_run_identity="b" * 64,
             rule_populations={"MANDATORY_CONSTRAINT": 1},
         )
+
+
+def _threshold_payload_kwargs(**extra):
+    """The identity every :func:`build_schedule_check_payload` call needs, so a threshold test
+    reads as a test about thresholds."""
+    kwargs = {
+        "scope": {"tenant_id": "T", "project_id": "P", "project_revision": 9},
+        "snapshot_id": "S-9",
+        "snapshot_hash": "a" * 64,
+        "calculation_run_identity": "b" * 64,
+    }
+    kwargs.update(extra)
+    return kwargs
+
+
+def test_threshold_analyses_wait_for_the_operators_value():
+    """Help prints a default for Long Lags only, so Large Float and Large Durations read as unread.
+
+    Ch.6's Check Schedule Thresholds paragraph (engineering-v26 pages.txt:16284-16286, printed
+    p. 36 of 61) lets the operator set all three, and the dialog pages (printed p. 52 of 187) leave
+    both of these open-ended ("greater than"). A run with no value therefore has to say it did not
+    analyze - a zero count would tell the reader the schedule is clean.
+    """
+    source = _source(Activity("A", 30), relationships=())
+    date_result = SimpleNamespace(floats={"A": SimpleNamespace(total_float=12)})
+
+    analyses = schedule_check_analyses(source, date_result=date_result)
+    assert [entry["rule_id"] for entry in analyses] == [
+        "INVALID_PROGRESS_DATE",
+        "LARGE_FLOAT",
+        "LARGE_DURATION",
+    ]
+    assert "no Large Float threshold is set" in analyses[1]["reason"]
+    assert "no Large Duration threshold is set" in analyses[2]["reason"]
+
+    findings = evaluate_schedule_checks(source, date_result=date_result)
+    assert [item.rule_id.value for item in findings].count("LARGE_FLOAT") == 0
+    assert [item.rule_id.value for item in findings].count("LARGE_DURATION") == 0
+
+    # Supplied values switch both analyses on, and only the data-date gap is left to report.
+    thresholds = {"LARGE_FLOAT_WORKING_DAYS": 10, "LARGE_DURATION_WORKING_DAYS": 20}
+    assert [entry["rule_id"] for entry in schedule_check_analyses(
+        source, date_result=date_result, thresholds=thresholds
+    )] == ["INVALID_PROGRESS_DATE"]
+    switched = evaluate_schedule_checks(source, date_result=date_result, thresholds=thresholds)
+    assert {item.rule_id.value for item in switched} == {
+        "OPEN_START",
+        "OPEN_FINISH",
+        "LARGE_FLOAT",
+        "LARGE_DURATION",
+    }
+    payload = build_schedule_check_payload(
+        switched,
+        not_run=schedule_check_analyses(
+            source, date_result=date_result, thresholds=thresholds
+        ),
+        rule_populations=schedule_check_rule_populations(source, date_result=date_result),
+        thresholds=thresholds,
+        **_threshold_payload_kwargs(population={"activities": 1, "relationships": 0}),
+    )
+    assert payload["thresholds"] == {
+        "LONG_LAG_WORKING_DAYS": str(LONG_LAG_WORKING_DAYS),
+        "LARGE_FLOAT_WORKING_DAYS": "10",
+        "LARGE_DURATION_WORKING_DAYS": "20",
+    }
+    listed = {rule["rule_id"]: rule for rule in payload["rules"]}
+    assert listed["LARGE_FLOAT"]["count"] == 1
+    assert listed["LARGE_FLOAT"]["analysed"] == 1
+    assert listed["LARGE_DURATION"]["count"] == 1
+    assert [entry["rule_id"] for entry in payload["not_run"]] == ["INVALID_PROGRESS_DATE"]
+
+
+def test_large_float_counts_an_activity_once_over_the_value():
+    """Help p. 52 counts "greater than the value you specify" and drops its three named kinds."""
+    source = _source(
+        Activity("A", 1),
+        Activity("B", 1),
+        Activity(
+            "C",
+            1,
+            status=ActivityStatus.COMPLETED,
+            actual_start=date(2026, 1, 2),
+            actual_finish=date(2026, 1, 6),
+        ),
+        Activity("W", 1, activity_type=ActivityType.WBS_SUMMARY),
+        Activity("L", 1, activity_type=ActivityType.LEVEL_OF_EFFORT),
+    )
+    date_result = SimpleNamespace(
+        floats={
+            "A": SimpleNamespace(total_float=11),
+            # Exactly on the value is not "greater than", so B stays a clean activity.
+            "B": SimpleNamespace(total_float=10),
+            "C": SimpleNamespace(total_float=90),
+            "W": SimpleNamespace(total_float=90),
+            "L": SimpleNamespace(total_float=90),
+        }
+    )
+
+    thresholds = {"LARGE_FLOAT_WORKING_DAYS": 10}
+    findings = evaluate_schedule_checks(source, date_result=date_result, thresholds=thresholds)
+    large = [item for item in findings if item.rule_id is ScheduleCheckRuleId.LARGE_FLOAT]
+    assert [item.activity_id for item in large] == ["A"]
+    assert large[0].message == (
+        "activity A has total float of 11 working days, over the 10 working-day threshold"
+    )
+    assert large[0].details["threshold_working_days"] == "10"
+    assert large[0].details["total_float"] == "11"
+
+    bases = schedule_check_rule_populations(source, date_result=date_result)
+    # The three kinds Help removes leave the base too, so the percentage divides by four activities
+    # rather than by five and reads cleaner than the schedule is.
+    assert bases["LARGE_FLOAT"] == 2
+    assert bases["NEGATIVE_FLOAT"] == 2
+
+
+def test_large_duration_measures_remaining_work_not_the_budget():
+    """Help p. 52's "remaining duration" is the work left, the same reading the CPM pass uses."""
+    source = _source(
+        # 40 budgeted days, 6 of them left: the analysis has to see 6.
+        Activity(
+            "P",
+            40,
+            status=ActivityStatus.IN_PROGRESS,
+            actual_start=date(2026, 1, 4),
+            remaining_duration=6,
+        ),
+        Activity("N", 40),
+        Activity("Z", 4),
+        Activity(
+            "D",
+            40,
+            status=ActivityStatus.COMPLETED,
+            actual_start=date(2026, 1, 2),
+            actual_finish=date(2026, 2, 20),
+        ),
+        Activity("L", 40, activity_type=ActivityType.LEVEL_OF_EFFORT),
+    )
+
+    thresholds = {"LARGE_DURATION_WORKING_DAYS": 10}
+    findings = evaluate_schedule_checks(source, thresholds=thresholds)
+    large = [item for item in findings if item.rule_id is ScheduleCheckRuleId.LARGE_DURATION]
+    assert [item.activity_id for item in large] == ["N"]
+    assert large[0].message == (
+        "activity N has a remaining duration of 40 working days, over the 10 working-day threshold"
+    )
+    assert large[0].details["remaining_duration"] == "40"
+
+    bases = schedule_check_rule_populations(source)
+    # Completed, WBS Summary and Level of Effort are out per Help; the started and not-started
+    # activities stay, whether or not their duration clears the value.
+    assert bases["LARGE_DURATION"] == 3
+    # No calculation is needed: a remaining duration is a stored fact. Large Float still waits,
+    # because this run was given no value for it.
+    assert [(entry["rule_id"], entry["reason"][:20]) for entry in schedule_check_analyses(
+        source, thresholds=thresholds
+    )] == [
+        ("INVALID_PROGRESS_DATE", "no data date is set,"),
+        ("LARGE_FLOAT", "no Large Float thres"),
+    ]
+
+
+def test_long_lag_reads_the_operators_value_and_the_payload_echoes_it():
+    """Long Lags ships Help's 352-hour figure but the same option edits it (pages.txt:16284)."""
+    source = _source(
+        Activity("A", 1),
+        Activity("B", 1),
+        relationships=(Relationship("A", "B", lag=20),),
+    )
+
+    # A 20-day lag is positive but not long at Help's shipped 352 hours, so no LONG_LAG row appears.
+    assert [
+        item.rule_id.value for item in evaluate_schedule_checks(source)
+    ] == ["OPEN_START", "OPEN_FINISH", "POSITIVE_LAG"]
+    findings = evaluate_schedule_checks(source, thresholds={"LONG_LAG_WORKING_DAYS": 10})
+    long_lag = [item for item in findings if item.rule_id is ScheduleCheckRuleId.LONG_LAG]
+    assert len(long_lag) == 1
+    assert long_lag[0].details["threshold_working_days"] == "10"
+    assert "over the 10 working-day threshold" in long_lag[0].message
+    payload = build_schedule_check_payload(
+        findings,
+        **_threshold_payload_kwargs(
+            population={"activities": 2, "relationships": 1},
+            thresholds={"LONG_LAG_WORKING_DAYS": 10},
+        ),
+    )
+    assert payload["thresholds"] == {"LONG_LAG_WORKING_DAYS": "10"}
+
+
+@pytest.mark.parametrize(
+    "key, value",
+    [
+        ("MIN_FLOAT_WORKING_DAYS", 5),
+        ("LARGE_FLOAT_WORKING_DAYS", -1),
+        ("LARGE_FLOAT_WORKING_DAYS", "twelve"),
+        ("LARGE_FLOAT_WORKING_DAYS", None),
+        ("LARGE_FLOAT_WORKING_DAYS", True),
+        ("LARGE_DURATION_WORKING_DAYS", Decimal("NaN")),
+        ("LARGE_DURATION_WORKING_DAYS", Decimal("Infinity")),
+    ],
+)
+def test_unusable_threshold_values_are_refused_before_any_count(key, value):
+    """A threshold that cannot be read has to fail the run, not silently widen or empty it."""
+    with pytest.raises(ValueError, match="schedule check threshold"):
+        evaluate_schedule_checks(_source(Activity("A", 1)), thresholds={key: value})
+    with pytest.raises(ValueError, match="schedule check threshold"):
+        build_schedule_check_payload(
+            (), thresholds={key: value}, **_threshold_payload_kwargs()
+        )
+
+
+def test_hour_stated_floats_stay_out_of_the_large_float_analysis():
+    """A float the calculation states in hours cannot be compared with a value in days.
+
+    The time-aware path stamps each float with its own unit (time_schedule.py:36-47), and turning
+    hours into days needs the calendar's Hours per Time Period, which the check layer is not given.
+    Rather than assume an eight-hour day, the activity leaves both sides of the fraction: it is not a
+    finding and it is not in the base, and if that empties the analysis the report says it did not
+    run.
+    """
+    source = _source(Activity("A", 1), Activity("B", 1))
+    hour_floats = {
+        "A": SimpleNamespace(total_float_value=Decimal("12"), float_unit="working-day"),
+        "B": SimpleNamespace(
+            total_float_value=Decimal("96"),
+            float_unit=DurationUnit.WORKING_HOUR,
+            total_float_hours=Decimal("96"),
+        ),
+    }
+    thresholds = {"LARGE_FLOAT_WORKING_DAYS": 10, "LARGE_DURATION_WORKING_DAYS": 10}
+
+    findings = evaluate_schedule_checks(
+        source, time_result=SimpleNamespace(floats=hour_floats), thresholds=thresholds
+    )
+    large = [item for item in findings if item.rule_id is ScheduleCheckRuleId.LARGE_FLOAT]
+    assert [item.activity_id for item in large] == ["A"]
+    assert schedule_check_rule_populations(
+        source, time_result=SimpleNamespace(floats=hour_floats)
+    )["LARGE_FLOAT"] == 1
+
+    only_hours = SimpleNamespace(floats={"B": hour_floats["B"]})
+    analyses = schedule_check_analyses(
+        source, time_result=only_hours, thresholds=thresholds
+    )
+    gap = {entry["rule_id"]: entry["reason"] for entry in analyses}
+    assert "states a total float in working days" in gap["LARGE_FLOAT"]
+    assert "LARGE_DURATION" not in gap
 
