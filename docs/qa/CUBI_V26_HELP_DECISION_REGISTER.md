@@ -764,7 +764,7 @@ holds the vocabularies (`:94-123`), the label tables read from p.57
 (`:130-163`), `EarnedValueDefaults` (`:263-432`), the policy and its store
 binder (`:436-465`);
 migration step 69, `admin-earned-value-defaults`
-(`src/construction_pm/deployment/migrations.py:2216-2221`), adds the cell to the
+(`src/construction_pm/deployment/migrations.py:2272-2277`), adds the cell to the
 revision-guarded row (`src/construction_pm/administration_persistence.py:537`,
 validated at `:694`, in the DTO at `:730`, DDL at `:1728` and `:3233`, read by
 both stores at `:1974` and `:3419`); the preferences PUT merges a named group
