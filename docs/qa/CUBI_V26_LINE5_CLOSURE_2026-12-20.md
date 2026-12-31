@@ -479,14 +479,14 @@ from the procedure: menu items are literals built per render by `getDesktopMenus
 only holds because that entry set is static.
 
 Three divergences found here turn into work rather than into prose. `Lock toolbars in position`
-(p.49) is a rail-menu entry only: `workspace-toolbar-view.ts:363` swaps the label Lock Toolbars /
-Unlock Toolbars with `checked: locked`, and the Customize dialog repeats it at :793, while the
+(p.49) is a rail-menu entry only: `workspace-toolbar-view.ts:442` swaps the label Lock Toolbars /
+Unlock Toolbars with `checked: locked`, and the Customize dialog repeats it at :956, while the
 checkmarked View-menu row Help `docs/reference/help/engineering-v26/pages.txt:2436-2437` names is absent from `getDesktopMenus` (the
 shell's five `lock` matches are a type-lock comment, File-block prose and a `clock` icon), and the
-grips at :106 and :134 keep rendering although Help's tip (:2453-2455) says a locked toolbar loses
+grips at :119 and :166 keep rendering although Help's tip (:2453-2455) says a locked toolbar loses
 them. None of the 28 rail observations records
 a locked rail refusing a drag even though the four drag entry points do check the flag
-(`workspace-toolbar-view.ts:949`, :1141, :1243, :1249). `Customize a toolbar icon` (p.50) ships
+(`workspace-toolbar-view.ts:1042`, :1234, :1336, :1342). `Customize a toolbar icon` (p.50) ships
 Help's Name field, three styles and Begin a Group, but only the label has a per-icon reset
 (:707-709) and the style/group/rename paths rest on unit assertions
 (`workspace-toolbar-rails.test.ts:133-134`, :173, :741-825) with no browser observation. Both belong
@@ -571,7 +571,7 @@ lines and a range whose end was dropped. The one shape-changed row is row 178, w
 rewritten rather than swept, so its four cites were read off `HEAD` line by line, and re-read on this head they are:
 `apps/web/src/workspace-toolbar-config.ts:569` is `resetAllToolbars`, `apps/web/src/workspace-toolbar-rails.test.ts:453-460`
 are the custom-toolbar survival asserts, `apps/web/e2e/toolbar-rails-v26.mjs:1039` is the harness record of the same
-round trip, and `apps/web/src/workspace-toolbar-view.ts:744-749` is the `reset-rename` case, which CB-63 has since
+round trip, and `apps/web/src/workspace-toolbar-view.ts:797-802` is the `reset-rename` case, which CB-63 has since
 widened from the label alone to name, style, group and visibility. The shorthand this entry first used (`config.ts`,
 `rails.test.ts`, `view.ts`) named no file in the tree at all; that is the class COV-05's prose scope now refuses.
 That row
@@ -613,8 +613,8 @@ and the row exempted from the View lettering that the Hot Keys table claims
 (`workspace-desktop-shell.ts:1198-1201`) so the keyboard matrix does not move. `docs/workspace/evidence/v26-keyboard-parity-2026-12-01/cubi-shortcut-catalogue.tsv`
 was re-scanned from the shipped menus by `scan-shortcut-catalogue.mjs` rather than hand-edited. The rail menu
 keeps its own entry - that is where the affordance it freezes is opened - and it is checkmarked now too
-(`workspace-toolbar-view.ts:367`), while a locked session renders no grip (:110) and no family handle (:138) and
-refuses the four drag paths (:953, :1145, :1247, :1253).
+(`workspace-toolbar-view.ts:442`), while a locked session renders no grip (:119) and no family handle (:166) and
+refuses the four drag paths (:1042, :1234, :1336, :1342).
 
 Two real defects surfaced before the witness could pass, and both were fixed in the product rather than in the
 assertion. First the repaint: five witness runs (51065409183, 51067752697, 51076587924, 51079893608, 51086129237)
@@ -659,8 +659,9 @@ observations"; the anchor sweep (`D:/Temp/cb61-verdict-repin.py`, counts pinned 
 (`/ :523`, `, :759`, `and :867`). The committed checker, given the seven files this unit moved lines in, reports
 `rows_scanned=30 legs_checked=85 legs_moved=34 shape_changed_rows=2 bad=0`, and `--plant` shows it refusing a leg
 shifted by three lines and a range whose end was dropped. The two shape-changed rows are the ones this unit
-rewrote rather than swept, so their cites were read off `HEAD` line by line: `workspace-desktop-shell.ts:437`,
-`:586`, `:1682-1687`, `:1146-1149`, `main.ts:3574-3584`, `workspace-toolbar-view.ts:367`/`:646-647`/`:711-713` and
+rewrote rather than swept, so their cites were read off the checked-out file line by line (the toolbar-view ones
+again after this branch added 53 lines above them): `workspace-desktop-shell.ts:437`,
+`:586`, `:1682-1687`, `:1146-1149`, `main.ts:3574-3584`, `workspace-toolbar-view.ts:442`/`:699-700`/`:764-766` and
 the six harness `record()` lines above. Row 184 ("Lock toolbars in position", p.49) moves PARTIAL -> MATCH on that
 witness; row 187 ("Customize a toolbar icon", p.50) stays PARTIAL, and the sentence that used to say "no browser
 observation records a style, group or rename change" now names the three records that do and leaves open only the

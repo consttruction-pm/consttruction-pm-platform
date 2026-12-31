@@ -111,8 +111,8 @@ CB-34's head rather than recalled: 124 commands / 23 families, 51 carrying a dis
 carry `disabledReason: always(...)`. The figures this file carried (125 commands, 54 with a reason, 9
 `always(...)`) were already stale before this unit: at CB-32's head the same register measured 125 commands,
 52 with a reason and 8 `always(...)`, because `edit.dissolve` left the unconditional list when CB-32 replaced
-its claim with the measured context sentence - today `apps/web/src/workspace-view.ts:7237`, the rule whose
-two half-name sentences at `:7224` the context item at `:3404` attaches, where CB-32's head had it at line 5448
+its claim with the measured context sentence - today `apps/web/src/workspace-view.ts:7266`, the rule whose
+two half-name sentences at `:7253-7254` the context item at `:3404` attaches, where CB-32's head had it at line 5448
 of a file that has grown since, and whose server-cause half the Dissolve unit deleted as untrue - and CB-34 removes `enterprise.currencies` (fix-log CB-34).
 
 **2026-12-22 correction (HS-004).** The tallies above are CB-34's and are kept as what they
@@ -289,7 +289,7 @@ Eight rows this file counted as permanently disabled no longer carry `disabledRe
 `enterprise.users` (command:admin.users), `enterprise.audit` (command:admin.audit), `enterprise.udfs` (command:admin.udfs), `dict.activity-codes` (command:tools.activity-codes), `print.page-setup` (command:dialog.page-setup), `reports.wizard` (command:dialog.report-wizard) - each dispositioned by its own verdict row
 in `toolbar-verdicts.tsv` instead - plus `edit.dissolve`, whose reason CB-32 turned into the conditional
 `whenWindow(scheduleOnly, ...)` sentence that states Help's both-halves precondition and the route defect measured
-then (`apps/web/src/workspace-toolbar-registry.ts:363`, `apps/web/src/workspace-view.ts:7237`; the route half is gone - the Dissolve unit composed `dissolve_routes.py` and the rule now names only the missing link), and `enterprise.currencies`, which CB-34
+then (`apps/web/src/workspace-toolbar-registry.ts:379`, `apps/web/src/workspace-view.ts:7266`; the route half is gone - the Dissolve unit composed `dissolve_routes.py` and the rule now names only the missing link), and `enterprise.currencies`, which CB-34
 removed rather than dispositioned: Help v26 has one Currencies command, Admin > Currencies (docs/reference/help/engineering-v26/pages.txt:30247-30249,
 Action Toolbar :4148, Alt-A, C at :2204), the dictionary ships (`administration_api.py:462-582`,
 `tests/test_admin_currencies_v26.py`), and the removed row's own `run()` target was `command:admin.language`. An

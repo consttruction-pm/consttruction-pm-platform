@@ -1678,10 +1678,23 @@ def test_the_markdown_path_claims_table_matches_the_committed_prose() -> None:
     assert fmt[4] == "full-path" and "unitLabel" in fmt[8], fmt
     assert not [r for r in rows if r[3].startswith("workspace-view.ts:5448")], \
         "the dissolve cite that rested on a drifted line is back"
-    reset = cell[("docs/qa/CUBI_V26_LINE5_CLOSURE_2026-12-20.md", "apps/web/src/workspace-toolbar-view.ts:744-749")]
+    reset = cell[("docs/qa/CUBI_V26_LINE5_CLOSURE_2026-12-20.md", "apps/web/src/workspace-toolbar-view.ts:797-802")]
     assert reset[4] == "full-path" and "reset-rename" in reset[8], reset
-    main = cell[("docs/qa/CUBI_V26_USER_PREFERENCES_PARITY_2026-12-03.md", "apps/web/src/main.ts:8434")]
-    assert main[4] == "full-path" and "updateWorkspaceResourcesPage" in main[8], main
+    assert not [r for r in rows if r[3] == "apps/web/src/workspace-toolbar-view.ts:744-749"], \
+        "the reset-rename cite was left on the lines this branch shifted 53 rows upward"
+    main = cell[("docs/qa/CUBI_V26_USER_PREFERENCES_PARITY_2026-12-03.md", "apps/web/src/main.ts:8529")]
+    assert main[4] == "full-path" and "calendarMode: state.calendarMode" in main[8], main
+    assert not [r for r in rows if r[3] == "apps/web/src/main.ts:8434"], \
+        "the resources-page cite was left on the lines this branch pushed 89 rows down"
+    # The same push moved the Assignments half of that row's pair, and the Administrator remount D-729 quotes.
+    assign = cell[("docs/qa/CUBI_V26_USER_PREFERENCES_PARITY_2026-12-03.md", "apps/web/src/main.ts:8517")]
+    assert assign[4] == "full-path" and "calendarMode: state.calendarMode" in assign[8], assign
+    assert not [r for r in rows if r[3] == "apps/web/src/main.ts:8415"], \
+        "the assignments-page cite was left on the lines this branch pushed 102 rows down"
+    admin = cell[("docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md", "main.ts:8601-8635")]
+    assert admin[4] == "basename-unique" and "pendingAdminTab" in admin[8], admin
+    assert not [r for r in rows if r[3] == "main.ts:8512-8546"], \
+        "the preference-save remount cite was left above the mount call this branch pushed down"
     # Forms that were refused, not merely moved: a clipped path and a cite resting on whitespace.
     assert not [r for r in rows if re.search(r"(^|/)shell\.ts:", r[3])], "a clipped shell.ts cite is published again"
     assert not [r for r in rows if r[3].endswith("job_services_routes.py:175")], "the blank-line route cite is back"
