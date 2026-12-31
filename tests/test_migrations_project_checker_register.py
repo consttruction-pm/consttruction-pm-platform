@@ -190,7 +190,7 @@ def test_the_step_holds_its_slot_behind_the_drift_settlement_register() -> None:
     assert step.revision == 1
     # Step 64 (the drift-settlement register) was appended behind this one under rule 2, so the tail
     # claim moves to that step while this one keeps its own slot.
-    assert PRODUCTION_STEPS[-1].version == _STEP_VERSION + 15
+    assert PRODUCTION_STEPS[-1].version == _STEP_VERSION + 16
     assert PRODUCTION_STEPS[-1].name == "ai-credit-sharing"
     assert PRODUCTION_STEPS[_STEP_VERSION - 1].name == _STEP_NAME
     # The registers it follows, each appended under rule 2 rather than as a revision bump on a recorded
@@ -230,6 +230,7 @@ def test_a_database_recorded_through_step_62_applies_the_register_once() -> None
         _STEP_VERSION + 13,
         _STEP_VERSION + 14,
         _STEP_VERSION + 15,
+        _STEP_VERSION + 16,
 
     ]
     assert [step["name"] for step in report.applied] == [
@@ -245,6 +246,7 @@ def test_a_database_recorded_through_step_62_applies_the_register_once() -> None
         "project-website-report-columns",
         "mcp-project-selection-register",
         "project-website-scheme-elements",
+        "identity-self-registered-account",
         "ai-usage-ledger",
         "ai-credit-pricing",
         "ai-credit-settlement",

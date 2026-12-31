@@ -823,8 +823,8 @@ def test_the_migrations_that_deploy_the_plane_are_already_pinned_and_the_tail_di
     tail rather than asserting the count never changes.
     """
 
-    assert len(PRODUCTION_STEPS) == 78
-    assert PRODUCTION_STEPS[-1].version == 78
+    assert len(PRODUCTION_STEPS) == 79
+    assert PRODUCTION_STEPS[-1].version == 79
     assert PRODUCTION_STEPS[-1].name == "ai-credit-sharing"
     by_name = {step.name: step for step in PRODUCTION_STEPS}
     assert by_name["reference-enterprise"].version == 15

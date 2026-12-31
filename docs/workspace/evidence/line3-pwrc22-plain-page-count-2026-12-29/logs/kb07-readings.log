@@ -1,0 +1,257 @@
+=== P14a what the tool reads as its register
+    const HERE = dirname(fileURLToPath(import.meta.url));
+    const REPO = process.env.KEY_HEAD_REPO ? resolve(process.env.KEY_HEAD_REPO) : resolve(HERE, "..", "..", "..", "..");
+    const MATRIX = "docs/qa/CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.tsv";
+    const RUNMAP = "docs/qa/tools/v26-help-parity-audit/register-run-claims.json";
+    const TABLE = "docs/qa/tools/v26-help-parity-audit/key-head-claims.tsv";
+    const OUT = process.env.KEY_HEAD_OUT ? resolve(process.env.KEY_HEAD_OUT) : join(REPO, TABLE);
+    CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.tsv - keyboard parity matr main 358244 05d0651a79 | head 358244 05d0651a79 | moved here: False
+    key-head-claims.tsv - the derived table            main   5271 d4eb3316e6 | head   5271 d4eb3316e6 | moved here: False
+    register-run-claims.json - run-claim map           main  54226 5351a5406f | head  54226 5351a5406f | moved here: False
+    CUBI_V26_HELP_DECISION_REGISTER.md - the help decision re main 419824 5afd6bd52f | head 426796 fb1eeb75bb | moved here: True
+    this unit moves the matrix: False | moves the table: False | moves the run map: False
+
+=== P14b is the gate inside a tracked job, and on what checkout
+    workflows in HEAD: 10
+    line5-browser-witness.yml
+      :99   fetch-depth: 0
+      :263  fetch-depth: 0
+    tests/test_key_matrix_check.py exists in HEAD: True | 86216 chars
+    its legs:
+      test_unknown_argument_is_refused_before_any_work_is_done
+      test_a_missing_redirect_directory_is_refused
+      test_the_verdict_is_derived_from_the_comparison
+      test_line_ending_normalisation_is_not_drift
+      test_dry_writes_nothing
+      test_in_place_check_cannot_write_the_matrix_it_audits
+      test_a_malformed_carry_file_stops_the_generator_before_it_writes
+      test_a_carried_cell_is_applied_once_and_says_what_it_overwrote
+      test_a_carry_that_matches_the_evidence_is_counted_not_double_applied
+      test_raw_mode_drops_every_carry_and_says_so
+      test_a_missing_carry_file_is_reported_rather_than_invented
+      test_the_committed_carry_file_matches_the_committed_register
+      test_the_register_hand_paragraphs_are_tracked
+      test_the_provenance_tool_verifies_the_committed_carry_file
+      test_the_provenance_tool_refuses_a_carry_named_to_a_commit_this_head_cannot_reach
+      test_a_verified_row_cannot_cite_an_artifact_that_is_not_in_the_tree
+      test_a_row_held_for_a_witness_is_held_by_the_tool_and_the_artefact
+      test_the_twelve_collisions_are_the_twelve_the_adjudication_holds
+      test_the_decision_table_answers_the_question_the_register_asks
+      test_no_row_publishes_a_bare_static_basis_over_runtime_evidence
+      test_k026_states_what_the_dumps_it_cites_actually_hold
+      test_the_committed_decision_table_is_what_the_evidence_derives
+      test_every_collision_refusal_is_proven_to_bite
+      test_the_seventeen_absences_are_the_seventeen_the_adjudication_holds
+      test_the_adjudication_cells_are_re_derived_from_the_dumps_and_git
+      test_the_decision_pair_the_adjudication_cites_is_the_pair_git_resolves
+      test_no_probed_row_rests_on_an_unnamed_artifact
+      test_a_probed_head_must_be_recorded_by_an_artifact_or_resolved_by_git
+      test_the_head_claims_table_matches_the_committed_register
+      test_the_head_guard_refuses_a_cite_the_reader_cannot_open
+    its skip/env guards: 24 line(s)
+      single byte is written, because a silently skipped carry reads to a reviewer as a repaired register;
+      pytest.skip("node is not on PATH, so the generator cannot be exercised here")
+      """A carry that cannot be honoured must abort: a skipped row would leave the register looking repaired."""
+      "raw mode printed the header describing the carries it skipped"
+      verification that quietly skipped a commit would under-report here even while it printed VERIFIED.
+      shallow = subprocess.run(["git", "rev-parse", "--is-shallow-repository"], capture_output=True, text=True,
+      if shallow == "true":
+      pytest.skip("actions/checkout defaults to fetch-depth 1, and provenance needs the register's history")
+      leg that does skip on a shallow clone. The tool now refuses that shape by name, and ``KEY_PROV_CONTROL=1``
+      shallow = subprocess.run(["git", "rev-parse", "--is-shallow-repository"], capture_output=True, text=True,
+
+=== P14c what the tool does on a checkout that cannot judge
+    source around its shallow branch:
+      ource };
+      }
+      function render(artifact, head) {
+      return [head.join(TAB), ...artifact.map((a) => head.map((h) => a[h] ?? "").join(TAB))].join(NL) + NL;
+      }
+      function main() {
+      if (process.env.KEY_HEAD_CONTROL === "1") return control();
+      if (git(["rev-parse", "--is-shallow-repository"]) === "true" && !process.env.KEY_HEAD_MATRIX) {
+      say("HEADCHECK NOTE this clone is shallow (" + (git(["rev-list", "--count", "HEAD"]) ?? "?")
+      + " commits): a fetch-depth 1 checkout holds neither the objects nor the remote refs these claims need,"
+      + " so no head is judged here. test
+    the header states it too:
+      * Limits, stated rather than hidden. Every judgment needs objects and refs, so on a fetch-depth 1 checkout - what
+      * ci.yml and line5-key-matrix-repro.yml give - the tool prints a NOTE and returns 0 instead of accusing 19
+
+=== P14d a reading asked wrongly, kept as diagnosis
+    KEY_HEAD_MATRIX=<the help decision register> | rc=1 | 138 line(s)
+      HEAD_AUTHORITY_NOT_ON_MAIN (no row id).# CUBI v26 — Help Decision Register states what the product does by naming 73d9ec43b (reads "…constants comment added in `73d9ec43b
+      HEAD_AUTHORITY_NOT_ON_MAIN (no row id).# CUBI v26 — Help Decision Register states what the product does by naming be65569c2 (reads "…(`be65569c2…"), but that commit is he
+      HEAD_AUTHORITY_NOT_ON_MAIN (no row id).# CUBI v26 — Help Decision Register states what the product does by naming 4b24e8f85 (reads "…work as `4b24e8f85…"), but that commi
+    why it means nothing: the tool's register is CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.tsv, whose column 0 is ENG-KEY-* row ids. Fed markdown, every
+    column-0 string is a sentence, so "no row id" is a type error in my invocation, not a finding about the
+    register. The correct run of this gate on this branch is blocks P12h-P12j of logs/gates-replay.log.
+
+=== P14e the columns that moved, over an identical token set
+    derived 53 rows | committed 53 rows | header: token | kind | roles | state | ref_count | ref_names | booked_runs | harness_drift | cells | rows | verdict
+    token sequence identical: False | token set identical: True
+    11 of 53 tokens differ somewhere; per column: kind=1, state=3, ref_count=11, ref_names=11, booked_runs=1, harness_drift=3
+
+    06a059e97  ref_count    committed "1" -> derived "2"
+    06a059e97  ref_names    committed "origin/tools/tools-002-auto-reorg" -> derived "origin/tools/tools-002-auto-reorg,pr/2541"
+    089a315d3  kind         committed "commit-ref" -> derived "commit"
+    089a315d3  state        committed "run-booked" -> derived "origin-branch"
+    089a315d3  ref_count    committed "-" -> derived "1"
+    089a315d3  ref_names    committed "-" -> derived "pr/2793"
+    089a315d3  harness_drift committed "apps/web/e2e/print-letters-v26.mjs=unknown-abs" -> derived "-"
+    0fd7cbd03  ref_count    committed "1" -> derived "2"
+    0fd7cbd03  ref_names    committed "origin/line5/k104-k105-publish-layouts-2026-12" -> derived "origin/line5/k104-k105-publish-layouts-2026-12"
+    25eedc3e9  ref_count    committed "1" -> derived "2"
+    25eedc3e9  ref_names    committed "origin/feat/eng-cb24-route-mount" -> derived "origin/feat/eng-cb24-route-mount,pr/2355"
+    4a37680e4  state        committed "run-ancestor" -> derived "origin-branch"
+    4a37680e4  ref_count    committed "-" -> derived "1"
+    4a37680e4  ref_names    committed "-" -> derived "pr/2775"
+    4a37680e4  booked_runs  committed "51322411837" -> derived "-"
+    4a37680e4  harness_drift committed "apps/web/e2e/edit-replace-v26.mjs=executable-m" -> derived "-"
+    535a915ab  ref_count    committed "1" -> derived "2"
+    535a915ab  ref_names    committed "origin/docs/official-preview-url-owner-decisio" -> derived "origin/docs/official-preview-url-owner-decisio"
+    5c9439c76  ref_count    committed "1" -> derived "2"
+    5c9439c76  ref_names    committed "origin/line5/cb22-chart-box-template-2026-12-1" -> derived "origin/line5/cb22-chart-box-template-2026-12-1"
+    6d7f1d91a  ref_count    committed "1" -> derived "2"
+    6d7f1d91a  ref_names    committed "origin/line5/k098-k101-register-2026-12-11" -> derived "origin/line5/k098-k101-register-2026-12-11,pr/"
+    c12761b40  ref_count    committed "1" -> derived "2"
+    c12761b40  ref_names    committed "origin/line5/cb20-rewitness-2026-12-11" -> derived "origin/line5/cb20-rewitness-2026-12-11,pr/2409"
+    e6338947e  state        committed "run-booked" -> derived "origin-branch"
+    e6338947e  ref_count    committed "-" -> derived "1"
+    e6338947e  ref_names    committed "-" -> derived "pr/2775"
+    e6338947e  harness_drift committed "apps/web/e2e/edit-replace-v26.mjs=comment-only" -> derived "-"
+    edcd33637  ref_count    committed "1" -> derived "2"
+    edcd33637  ref_names    committed "origin/line5/cb19-print-letters-2026-12-11" -> derived "origin/line5/cb19-print-letters-2026-12-11,pr/"
+
+    refs named across the differing rows: 11 pr/* mention(s), 16 origin/* mention(s), 0 local ref mention(s)
+    this clone holds: 2576 refs/remotes/pr/*, 2099 refs/remotes/origin/*, 339 refs/heads/*
+
+=== P14e2 the tool's own ref-collection line, from its committed source
+    :149   * some token actually needs it, and `branch -r --contains` runs only for the few tokens still unresolved after
+    :222   const refs = (git(["branch", "-r", "--contains", tok]) || "").split(NL).map((s) => s.trim().replace(/^[*\s]+/, "")).filter(Boolean).sort();
+    :382   ref_names: r.refs.size ? list(r.refs, 2) : "-",
+    that is the input: `git branch -r --contains` lists refs/remotes/**, which is exactly where block P10
+    put the 2,576 pull heads it fetched. A clone that never fetched them derives the committed table.
+    the table records which refs hold a commit, so it is a statement about the clone that derived it; the
+    header says so: "ref_names is published and not a bare count".
+
+=== P14e3 what this unit could have changed in that derivation, and did not
+    CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.tsv main blob 358244 B 05d0651a79 | head blob 358244 B 05d0651a79 | unchanged: True
+    key-head-claims.tsv                            main blob   5271 B d4eb3316e6 | head blob   5271 B d4eb3316e6 | unchanged: True
+    register-run-claims.json                       main blob  54226 B 5351a5406f | head blob  54226 B 5351a5406f | unchanged: True
+    paths this unit moves: 12 | none of the three above among them: True
+
+=== P14e6 the harnesses the table watches, against the paths this unit moves
+    harness paths named in the committed table: 2
+      apps/web/e2e/edit-replace-v26.mjs                    moved by this unit: False
+      apps/web/e2e/print-letters-v26.mjs                   moved by this unit: False
+    this unit moves one harness, apps/web/e2e/project-website-v26.mjs: named by the table: False
+
+=== P14e4 every name the derivation gained, and what kind of ref it is
+    gained 11 ref name(s): {'pr/*': 11}
+    lost 0 ref name(s): none
+    the whole divergence is refs this clone fetched as pr/<n> for the number survey: True
+
+=== P14e5 why 28 rows sit in a different order, from the tool's own sort
+    rows at a different position: 28 of 53
+    :222   const refs = (git(["branch", "-r", "--contains", tok]) || "").split(NL).map((s) => s.trim().replace(/^[*\s]+/, "")).filter(Boolean).sort();
+    :387   artifact.sort((a, b) => (a.kind + " " + a.token).localeCompare(b.kind + " " + b.token));
+    089a315d3 kind "commit-ref" -> "commit": the sort key is kind-then-token, so one kind change reshuffles the block
+    `--check` asks for a byte-identical table, so order counts as drift; the verdict is TABLE_STALE, not a
+    refusal of any cite — which is what P14f counts, line by line, by name.
+
+=== P14f the branch verdict counted by refusal name (a second run of the same command as P12h reading 1)
+    rc=1 | 88 line(s) | refusal names: TABLE_STALE=30
+    every line that objects says TABLE_STALE and names a line of the table; no row is refused for a cite a
+    reader cannot open, which is the six-refusal contract the tool was written for.
+
+=== P20a the clone before the cleanup (asked 2026-12-29T10:19:29Z)
+    HEAD 8e00f04e20 | 1 commit(s) above origin/main | nothing is written by this script except derived-after.tsv
+    refs/remotes here: 4678 | pr/*=2575, origin/*=2100, gh/*=2, pref-next/*=1
+    the pull-head refs listed to survey-refs.txt first, so the deletion is reversible with one fetch: 2575 lines, 53130 B
+    branch --check, before     rc=1 | objections: TABLE_STALE=30
+        HEADCHECK TABLE_STALE line 4
+        HEADCHECK TABLE_STALE line 5
+        HEADCHECK TABLE_STALE line 6
+    the committed table on disk is untouched by that run: True
+
+=== P20b delete refs/remotes/pr/* only
+    git update-ref --stdin, 2575 "delete <ref>" lines as bytes (git 2.55 takes `delete`, not the `d` abbreviation; text mode would send CRLF on this host) -> rc=0 | no output
+    refs/remotes now: 2103 (was 4678) | pr/* left: 0 | origin/* left: 2100 | heads left: 339
+    origin/main is still 94b776b569 | this HEAD is still 8e00f04e20 | the branch is unaffected: True
+    the token P14e decomposed first, `git branch -r --contains` now: origin/tools/tools-002-auto-reorg
+
+=== P20c the same gate, on the same tree, with the survey refs gone
+    branch --check, after      rc=1 | objections: TABLE_STALE=29
+        HEADCHECK TABLE_STALE line 5
+        HEADCHECK TABLE_STALE line 6
+        HEADCHECK TABLE_STALE line 7
+      --emit redirected        rc=0 | objections: HEAD=1
+        HEADCHECK HEAD:docs/qa/CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.tsv -> 53 tokens {"commit":31,"fingerprint":3,"not-an-object":5,"run-id":14}; commit
+    derived 5257 B 50abd61332 | committed 5325 B 12cd82827b | identical after newline fold: False
+    before: rc=1 {'TABLE_STALE': 30} | after: rc=1 {'TABLE_STALE': 29} | the refusal left with the refs: False
+
+=== P20d the tracked pytest leg that carries this verdict, run alone
+    rc=1 | instrument did, green in a control run that always passed the knob and broken in exactly this leg. / encoding="utf-8", errors="replace", cwd=str(REPO), timeout=1800) / 1 failed in 19.82s
+      E       AssertionError: 	ACCEPTED
+      tests\test_key_matrix_check.py:1428: AssertionError
+      1 failed in 19.82s
+    (on ci.yml this leg skips: fetch-depth 1 makes _history_available() false, printed at P12j and P14b)
+
+=== P15a a HEAD that is main, with no files checked out
+    worktrees before: 41
+    git worktree add --no-checkout --detach D:\Temp\line3-pwrc22-mainctl origin/main -> rc=0 | Preparing worktree (detached HEAD 94b776b56)
+    control HEAD: 94b776b569442cfbca13e9b5b804014749f3564b | origin/main: 94b776b569442cfbca13e9b5b804014749f3564b | equal: True
+    control is shallow: false | control has a working tree: False
+    inputs handed over explicitly: run map main 54226 B 5351a5406f == head 54226 B 5351a5406f -> True
+                                      table main 5271 B d4eb3316e6 == head 5271 B d4eb3316e6 -> True
+    the matrix is not handed over: each side reads its own HEAD:CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.tsv through the shared object store.
+
+=== P15b the same --check, twice, differing only in which commit is HEAD
+    main         rc=1 | 85 line(s) | objections: {'TABLE_STALE': 29}
+                   TABLE_STALE line numbers: [5, 6, 7, 8, 9, 10, 11, 12, 13, 14]… (28 total)
+    this branch  rc=1 | 85 line(s) | objections: {'TABLE_STALE': 29}
+                   TABLE_STALE line numbers: [5, 6, 7, 8, 9, 10, 11, 12, 13, 14]… (28 total)
+
+    same verdict on main and on this unit: True | same refusal names: True | same stale line numbers: True
+    the objection bodies are the same bytes: True (56 detail lines each)
+
+=== P15c the control worktree is gone again
+    git worktree remove D:\Temp\line3-pwrc22-mainctl -> rc=128 | fatal: 'D:\Temp\line3-pwrc22-mainctl' contains modified or untracked files, use --force to delete it
+    retry --force -> rc=0 | no output
+    worktrees after: 41 | D:\Temp\line3-pwrc22-mainctl still listed: False
+    the branch worktree is untouched: HEAD there is still 8e00f04e20
+
+=== P15d what this control proves, and what it cannot
+    It measures the verdict on a repository whose HEAD is main, in this clone, with this ref inventory. The
+    gate refuses there exactly as it refuses here, so the refusal is not something this unit introduced.
+    It cannot discover a difference where none can exist: P14e3 already showed all three committed inputs are
+    the same blobs at main and at HEAD, so identical verdicts follow. The control confirms the reading; the
+    row-by-row cause is P14e, and the CI behaviour is P14b (no workflow names this gate; its two legs skip on
+    the fetch-depth 1 checkout ci.yml uses).
+
+=== P23a what the token is in this object store
+    git cat-file -t 089a315d3 -> rc=0 | commit
+    git cat-file -s -> rc=0 | 1401 bytes of commit object
+    the commit itself: 089a315d3 | 2026-12-24T05:50:23Z | HS-017: S4 reads OK as apply-and-close, which S3's refusal had hidden since the product fixed it
+
+=== P23b whether main can reach it
+    git merge-base --is-ancestor 089a315d3 origin/main -> rc=1 (no, not an ancestor of origin/main)
+    git merge-base --is-ancestor 089a315d3 HEAD -> rc=1 (no, not reachable from this head either)
+
+=== P23c every ref in this clone that contains it
+    git --contains 089a315d3 --contains    -> 1 ref(s): feat/line3-hs017-print-letters-s3
+    git -r --contains --contains           -> 0 ref(s): none
+    git -a --contains --contains           -> 1 ref(s): feat/line3-hs017-print-letters-s3
+    git for-each-ref --contains 089a315d3 -> 1 ref(s): refs/heads/feat/line3-hs017-print-letters-s3
+    of them under refs/remotes: 0 | under refs/heads: 1
+    tags in this clone: 1
+
+=== P23d what the committed table says about the same token, and what this clone derives
+    committed row: kind=commit-ref state=witness-head authority=run-booked ref_count=- ref_names=- booked_runs=51490654980 harness_drift=apps/web/e2e/print-letters-v26.mjs=unknown-absent
+    P12h reading 4 of logs/gates-seated.log prints the derived row beside it: the only difference is kind.
+
+=== P23e the branch that carries the object, in the line's own history
+    local branch feat/line3-hs017-print-letters-s3 -> 0c08b80681
+    its tip commit: 0c08b8068 2026-12-24T10:29Z HS-017: the run map is re-fetched on the merged tree, which is the only way primary-run-missing clears
+    an origin/ counterpart of that branch: none - the pull head was fetched, then deleted at P20b
+    and on the remote right now, `git ls-remote --heads origin`: no such branch

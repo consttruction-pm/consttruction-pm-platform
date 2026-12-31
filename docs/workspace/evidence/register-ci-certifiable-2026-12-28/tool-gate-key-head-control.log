@@ -1,0 +1,17 @@
+$ node docs/qa/tools/v26-help-parity-audit/key-head-claims.mjs --check
+env KEY_HEAD_CONTROL=1
+exit 0
+CONTROL blob-as-head want=HEAD_NOT_A_COMMIT caught=true findings=1 HEAD_NOT_A_COMMIT PLANT-blob-as-head.help_ref presents 3664c7602c8ee37027d5a363c62a3c3f4b19e09c as the head a measurem
+CONTROL absent-as-head want=HEAD_NOT_A_COMMIT caught=true findings=1 HEAD_NOT_A_COMMIT PLANT-absent-as-head.help_ref presents 0123456789 as the head a measurement ran on (reads "…gitHead 
+CONTROL witness-unlocatable want=HEAD_WITNESS_UNLOCATABLE caught=true findings=1 HEAD_WITNESS_UNLOCATABLE PLANT-witness-unlocatable.help_ref reports its measurement taken on 1a418645b, a commit on no
+CONTROL authority-off-main want=HEAD_AUTHORITY_NOT_ON_MAIN caught=true findings=1 HEAD_AUTHORITY_NOT_ON_MAIN PLANT-authority-off-main.help_ref states what the product does by naming 1a418645b (reads "
+CONTROL lifeline-unstated want=HEAD_RUN_LIFELINE_UNSTATED caught=true findings=1 HEAD_RUN_LIFELINE_UNSTATED PLANT-lifeline-unstated.help_ref cites f1476d20e as a tested head; the only door to it is a
+CONTROL tie-disagrees want=HEAD_RUN_TIE_DISAGREES caught=true findings=2 HEAD_WITNESS_UNLOCATABLE PLANT-tie-disagrees.help_ref reports its measurement taken on 1a418645b, a commit on no branc
+CONTROL harness-moved want=HEAD_HARNESS_MOVED_UNSTATED caught=true findings=1 HEAD_HARNESS_MOVED_UNSTATED PLANT-harness-moved rests a verdict on 8c375bfdc, whose apps/web/e2e/edit-replace-v26.mjs 
+CONTROL main-authority want=no-refusal caught=true findings=0 no line for this plant
+CONTROL branch-witness want=no-refusal caught=true findings=0 no line for this plant
+CONTROL booked-head-plain want=no-refusal caught=true findings=0 no line for this plant
+CONTROL lifeline-stated want=no-refusal caught=true findings=0 no line for this plant
+CONTROL fingerprint-mention want=no-refusal caught=true findings=0 no line for this plant
+HEADCHECK CONTROL child rc=1 lines=9
+HEADCHECK CONTROL PASS: all 12 plants behaved as the guard claims (7 refusals fired, 5 controls not accused)

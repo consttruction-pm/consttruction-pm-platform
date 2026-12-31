@@ -1,0 +1,4 @@
+$ node -e for (const f of ["docs/qa/tools/v26-help-parity-audit/register-run-claims.json","docs/qa/tools/v26-help-parity-audit/register-evidence-kinds.json"]) JSON.parse(require("fs").readFileSync(f,"utf8")), console.log("parsed "+f);
+exit 0
+parsed docs/qa/tools/v26-help-parity-audit/register-run-claims.json
+parsed docs/qa/tools/v26-help-parity-audit/register-evidence-kinds.json

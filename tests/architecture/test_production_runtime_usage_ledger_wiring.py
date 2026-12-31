@@ -72,7 +72,7 @@ def test_the_production_runtime_hands_the_turn_service_a_postgres_ledger():
              if "ai_usage_ledger" in _keywords(call)]
     assert len(calls) == 1, "the deployment builds the app exactly once"
     assert _keywords(calls[0])["ai_usage_ledger"] == "PostgresUsageLedger(connection)"
-    # The relation comes from migration step 75; the runtime must not DDL at
+    # The relation comes from migration step 76; the runtime must not DDL at
     # boot outside the registry (that is how the gateway family avoids the
     # half-created table on a failed first request).
     assert not any(

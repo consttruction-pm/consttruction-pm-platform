@@ -1,0 +1,60 @@
+=== P6a the line-regime fence, --check
+    rc=0
+      audited 1057 files, 0 findings: lf-needle-on-raw-read=0, bare-lf-split-on-raw-read=0, crlf-needle-on-read=0
+      3 claims, 0 refusing
+
+=== P6b the line-regime fence, --control
+    rc=0
+      lf-needle-on-raw-read: bites (a needle literal containing "\n" is matched against text this checkout reads through the host's line regime)
+      bare-lf-split-on-raw-read: bites (text read raw is split on exactly "\n" and its pieces are used whole, so a CRLF worktree hands them a trailing CR)
+      crlf-needle-on-read: bites (a literal containing "\r\n" is matched against a read outside a regime probe, pinning the verdict to one host's line regime)
+      control 3 plants, 0 not biting
+
+=== P6c register-decision-numbers --check --base=<landed main>
+    rc=0
+      register 74 row headings, 74 distinct, max D-745, 0 duplicated, 0 malformed, 164 lead-in paragraphs, 0 glued, 73/74 headings separated, 1 flush (1 sheltered, 0 stale), divi
+      base 19a0d31c3946b005910833ebffb514c7b836ae85: 73 headings, 0 lost here
+      sheltered: D-613 at line 675 - named in register-decision-numbers.exceptions, not rewritten here
+      7 claims, 0 refusing
+
+=== P6d register-decision-numbers --control
+    rc=0
+      decision-number-duplicate: bites (no two rows may book the same `### D-<n>` number)
+      decision-heading-malformed: bites (a `### D` row heading must read `### D-<digits> ` plus a title)
+      decision-row-lost-from-base: bites (every row the base ref carries must still be present here)
+      rules-divider-shape: bites (one `---` divider above the rules heading, with a blank line kept above it)
+      row-heading-blank: bites (a `### D-<n>` row heading is separated from what precedes it by a blank line)
+      row-heading-blank-exemption-live: bites (every sheltered heading named in the exceptions file is still glued here)
+      paragraph-lead-in-blank: bites (a paragraph opened by a bold lead-in is separated from what precedes it by a blank line)
+      control 7 plants, 0 not biting; the unmutated copy refuses 0 ways
+
+=== P6e line5-closure-census
+    rc=0
+      census keyboard=136 ({"VERIFIED":91,"BLOCKED":21,"DOCUMENTED DIVERGENCE":24}) context=193 ({"VERIFIED":180,"BLOCKED":9,"DOCUMENTED DIVERGENCE":4}) search=52 ({"VERIFIED":44
+      census toolbar=139 ({"MATCH":84,"ENTERPRISE_SCOPE":6,"PARTIAL":28,"GAP":15,"DOCUMENTED_DIVERGENCE":5,"P6_DESKTOP_ONLY":1}) register=141 rows, line-5 verified=51 partial=1 z
+      GREEN: line 5's four ledgers and its witness rows are in the closed dispositions this census pins
+
+=== P6f build-key-matrix --check
+    rc=0
+      coverage: menus 7, menu items 432, cascades 89, reach 22, context 14, search rows 72, runtime catalogue rows 34
+      CHECK NOTE prose_heads quoted=4 unknown=0 from_dumps=45d2c2b05,535a915ab,19dfd040b from_ci_runs=95
+      CHECK NOTE dump_head catalogue=45d2c2b05:ancestor probes=45d2c2b05:ancestor audited=19a0d31c3
+      CHECK NOTE eol_only docs/qa/CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.tsv - committed as LF, checked out with 137 CRLF endings (357467B on disk vs 357330B committed); norm
+      CHECK NOTE eol_only docs/qa/CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.md - committed as LF, checked out with 170 CRLF endings (100677B on disk vs 100507B committed); norma
+      CHECK NOTE eol_only docs/workspace/evidence/v26-keyboard-parity-2026-12-01/key-audit-v26/search-matrix.tsv - committed as LF, checked out with 73 CRLF endings (4524B on dis
+      CHECK RESULT GREEN written=0 compared=3 eol_only=3
+
+=== P6g the tracked pytest legs that read what this unit moves
+    rc=0
+      ..............................                                           [100%]
+      30 passed in 641.43s (0:10:41)
+
+=== P6g the tracked pytest legs that read what this unit moves
+    rc=0
+      ..............................                                           [100%]
+      30 passed in 403.45s (0:06:43)
+
+=== P6h this unit's own test file, on the branch as it stands
+    rc=0
+      ...........                                                              [100%]
+      11 passed in 9.76s

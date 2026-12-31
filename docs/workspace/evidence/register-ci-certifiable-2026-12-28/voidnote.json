@@ -1,0 +1,76 @@
+{
+ "abandoned": {
+  "run": "52434151514",
+  "corroboration": "52438694919",
+  "pin": "19a0d31c3946b005910833ebffb514c7b836ae85"
+ },
+ "first": {
+  "run": "52251308951",
+  "pin": "ef4d11c9b7ca466bd803558a8bddefd25d80d648"
+ },
+ "new": {
+  "pin": "94b776b569442cfbca13e9b5b804014749f3564b",
+  "branch_tip": "e91ae2cd9dfa38d825e8cbdaf238a61dc74d4ddd",
+  "carry_commit": "e91ae2cd9",
+  "carry_subject": "Carry main's landing #2900; it moved a path inside the witness read set"
+ },
+ "moved_path": "apps/web/e2e/preview-e2e.mjs",
+ "blob_at_pin": "fa32d94b604d4d5cec38755bfab605b75551c210",
+ "blob_at_main": "4c77af863f9f029e1952bf9d95bf0b81fa82a990",
+ "rows_in_head_citing_first_batch": 9,
+ "blame_landing": "94b776b56 feat(ai): unified provider router channel + activation validation (63841/63842) (#2900)",
+ "delta_paths_since_pin": 40,
+ "closure_files": {
+  "unit4": 227,
+  "unit5": 227,
+  "union": 236
+ },
+ "inside_closure": {
+  "unit4": [
+   "apps/web/e2e/preview-e2e.mjs"
+  ],
+  "unit5": [
+   "apps/web/e2e/preview-e2e.mjs"
+  ],
+  "union": [
+   "apps/web/e2e/preview-e2e.mjs"
+  ]
+ },
+ "reverted_derived_files": [
+  {
+   "path": "docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv",
+   "head_blob": "21019cbf9168",
+   "main_blob": "e847fe18e6ab",
+   "worktree_matches_head": true,
+   "dropped_booking_blob": "124ab4ce16ee",
+   "dropped_bytes": 137948,
+   "head_vs_main_numstat": "9\t9\tdocs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv",
+   "cites_first_batch": true,
+   "cites_second_batch": false
+  },
+  {
+   "path": "docs/qa/tools/v26-help-parity-audit/register-run-claims.json",
+   "head_blob": "44159d682d88",
+   "main_blob": "13ff0b698ac2",
+   "worktree_matches_head": true,
+   "dropped_booking_blob": "1ccda78908ab",
+   "dropped_bytes": 56216,
+   "head_vs_main_numstat": "19\t1\tdocs/qa/tools/v26-help-parity-audit/register-run-claims.json",
+   "cites_first_batch": true,
+   "cites_second_batch": false
+  },
+  {
+   "path": "docs/qa/tools/v26-help-parity-audit/register-evidence-kinds.json",
+   "head_blob": "87bb60ed053a",
+   "main_blob": "2cb107cca81a",
+   "worktree_matches_head": true,
+   "dropped_booking_blob": "898c46eb3a7c",
+   "dropped_bytes": 530,
+   "head_vs_main_numstat": "4\t13\tdocs/qa/tools/v26-help-parity-audit/register-evidence-kinds.json",
+   "cites_first_batch": false,
+   "cites_second_batch": false
+  }
+ ],
+ "rule": "a witness certificate carries only while main's delta since the pinned head names zero paths inside the derived closure of the harnesses the legs ran",
+ "consequence": "the booking built on run 52434151514 was reverted (register, census pin and run map back to HEAD) and the eighteen legs are dispatched again at 94b776b569"
+}

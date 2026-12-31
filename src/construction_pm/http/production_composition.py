@@ -2520,9 +2520,22 @@ def build_project_lifecycle_wsgi_app(
     from .dissolve_routes import build_dissolve_routes
     from .fill_down_routes import build_fill_down_routes
 
+    # Dissolve is the engine in activity_dissolve_api.py plus the three parts it needs to be one
+    # transaction: the relationship API that writes the rejoined links, the operation API that
+    # deletes the row, and the boundary both were built on. Passing them together is what makes the
+    # family mountable at all - build_dissolve_routes returns None when one is missing, or when the
+    # relationship repository and the boundary provably sit on two different connections, so the
+    # worst case is an absent route rather than a rejoin whose delete half never ran.
     dissolve_routes = build_dissolve_routes(
+        relationship_api=relationship_api,
+        activity_operation_api=activity_operation_api,
+        relationship_master_repository=relationship_master_repository,
+        transaction_manager=activity_progress_transaction_manager,
         lifecycle_api=lifecycle_api,
+        administration_api=administration_api,
         authorization_policy=authorization_policy,
+        audit_recorder=central_audit_recorder,
+        clock=clock,
     )
     fill_down_routes = build_fill_down_routes(
         lifecycle_api=lifecycle_api,

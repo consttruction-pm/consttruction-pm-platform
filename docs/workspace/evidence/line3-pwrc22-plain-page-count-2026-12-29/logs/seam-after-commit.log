@@ -1,0 +1,109 @@
+=== P17 the seam survey, re-taken against the head that will be offered
+    this head 8e00f04e20 | origin/main 94b776b569 | commits above main 1
+    paths this unit moves: 12 | register among them: True
+
+    open PRs against main right now: 137 | highest number: 2897
+    surveyed: the 40 highest-numbered open PRs | 97 older ones are not merge-tree probed here, and a draft that
+    has sat against a main this old would need re-seating by its own owner regardless of this unit
+    of those, whose head object this clone already has: 40 of 40 listed
+
+=== P17b merge-tree against each open PR whose objects this clone holds
+    (a head this clone cannot see is not skipped silently; it is listed as unseen below)
+    #2897  open  | head 8a367b0425 |    4 paths | shares 1 of this unit's paths | merge-tree clean | 0 conflict line(s)
+        shared: CUBI_V26_HELP_DECISION_REGISTER.md
+    #2894  open  | head e91ae2cd9d |   51 paths | shares 0 of this unit's paths | merge-tree clean | 0 conflict line(s)
+    #2882  open  | head fbb8b1cff8 |   33 paths | shares 1 of this unit's paths | merge-tree clean | 0 conflict line(s)
+        shared: CUBI_V26_HELP_DECISION_REGISTER.md
+    #2862  open  | head dcd7a58882 |   22 paths | shares 0 of this unit's paths | merge-tree CONFLICT | 3 conflict line(s)
+        CONFLICT (content): Merge conflict in docs/integrations/qoder-plugin/ASSISTANT_TOOL_REGISTRY.md
+        CONFLICT (add/add): Merge conflict in docs/integrations/qoder-plugin/CAPABILITY-AUDIT-MATRIX.md
+        CONFLICT (content): Merge conflict in src/construction_pm/mcp_server_cli.py
+    #2355  open  | head 25eedc3e97 |    8 paths | shares 0 of this unit's paths | merge-tree clean | 0 conflict line(s)
+    #2344  open  | head b04cfd55f8 |   10 paths | shares 0 of this unit's paths | merge-tree CONFLICT | 2 conflict line(s)
+        CONFLICT (content): Merge conflict in apps/web/src/schedule-cycle.test.ts
+        CONFLICT (content): Merge conflict in docs/governance/PROJECT_STATE_LEDGER.md
+    #2304  draft | head b8b2e8345f |    4 paths | shares 0 of this unit's paths | merge-tree CONFLICT | 1 conflict line(s)
+        CONFLICT (content): Merge conflict in docs/architecture/AI_ASSISTANT_PROVIDER_CONFIGURATION.md
+    #2254  open  | head 7c3974de88 |   98 paths | shares 0 of this unit's paths | merge-tree clean | 0 conflict line(s)
+    #2241  draft | head c0a7a428fe |   46 paths | shares 0 of this unit's paths | merge-tree CONFLICT | 23 conflict line(s)
+        CONFLICT (content): Merge conflict in apps/web/src/enterprise-workbench.test.ts
+        CONFLICT (content): Merge conflict in apps/web/src/enterprise/session.ts
+        CONFLICT (content): Merge conflict in apps/web/src/main.ts
+    #2230  open  | head 4cdc1ca52b |    2 paths | shares 0 of this unit's paths | merge-tree clean | 0 conflict line(s)
+    #2215  open  | head 3e5fbbf85a | 1876 paths | shares 0 of this unit's paths | merge-tree CONFLICT | 118 conflict line(s)
+        CONFLICT (content): Merge conflict in apps/web/e2e/activity-baseline-v26.mjs
+        CONFLICT (content): Merge conflict in apps/web/e2e/activity-columns-v26.mjs
+        CONFLICT (content): Merge conflict in apps/web/e2e/activity-details-behavior-v26.mjs
+    #2206  draft | head a2ac9c55ad |    1 paths | shares 0 of this unit's paths | merge-tree clean | 0 conflict line(s)
+    #2203  draft | head b9f4251aa0 |    1 paths | shares 0 of this unit's paths | merge-tree clean | 0 conflict line(s)
+    #2139  open  | head cdac2fd388 |    2 paths | shares 0 of this unit's paths | merge-tree CONFLICT | 1 conflict line(s)
+        CONFLICT (content): Merge conflict in docs/governance/PROJECT_STATE_LEDGER.md
+    #2137  open  | head 734334d45e |    2 paths | shares 0 of this unit's paths | merge-tree CONFLICT | 1 conflict line(s)
+        CONFLICT (content): Merge conflict in docs/governance/PROJECT_STATE_LEDGER.md
+    #2135  open  | head 22c0942574 |    2 paths | shares 0 of this unit's paths | merge-tree CONFLICT | 1 conflict line(s)
+        CONFLICT (content): Merge conflict in docs/governance/PROJECT_STATE_LEDGER.md
+    #2112  draft | head 2da145263a |    7 paths | shares 0 of this unit's paths | merge-tree clean | 0 conflict line(s)
+    #2100  open  | head acdeabcf3b |   53 paths | shares 0 of this unit's paths | merge-tree CONFLICT | 3 conflict line(s)
+        CONFLICT (content): Merge conflict in src/construction_pm/deployment/production_runtime.py
+        CONFLICT (content): Merge conflict in src/construction_pm/deployment/schema.py
+        CONFLICT (content): Merge conflict in src/construction_pm/scheduling_job_runner.py
+    #2068  draft | head a26269c6c9 |   37 paths | shares 0 of this unit's paths | merge-tree CONFLICT | 3 conflict line(s)
+        CONFLICT (content): Merge conflict in src/construction_pm/deployment/production_runtime.py
+        CONFLICT (content): Merge conflict in src/construction_pm/deployment/schema.py
+        CONFLICT (content): Merge conflict in src/construction_pm/scheduling_job_runner.py
+    #2048  open  | head fdf895c684 |  751 paths | shares 0 of this unit's paths | merge-tree CONFLICT | 57 conflict line(s)
+        CONFLICT (content): Merge conflict in apps/web/e2e/activities-v26-scenarios.mjs
+        CONFLICT (content): Merge conflict in apps/web/e2e/activity-details-v26.mjs
+        CONFLICT (content): Merge conflict in apps/web/e2e/activity-scale-v26.mjs
+    #2045  open  | head 4ab3081f03 |   13 paths | shares 0 of this unit's paths | merge-tree CONFLICT | 1 conflict line(s)
+        CONFLICT (add/add): Merge conflict in src/construction_pm/delay_analysis/time_impact.py
+    #2042  open  | head 510fc271c1 |    1 paths | shares 0 of this unit's paths | merge-tree CONFLICT | 1 conflict line(s)
+        CONFLICT (add/add): Merge conflict in docs/engineering/ENG_DELAY_ANALYSIS_CONTRACT_AND_HELP_CROSSWALK_V1.md
+    #2040  open  | head 3ab227a939 |    1 paths | shares 0 of this unit's paths | merge-tree clean | 0 conflict line(s)
+    #2038  draft | head dca550c7a1 |    2 paths | shares 0 of this unit's paths | merge-tree clean | 0 conflict line(s)
+    #2037  draft | head fa204f2235 |    7 paths | shares 0 of this unit's paths | merge-tree clean | 0 conflict line(s)
+    #2029  draft | head d7576e107a |    1 paths | shares 0 of this unit's paths | merge-tree clean | 0 conflict line(s)
+    #2008  draft | head 94422699af |    6 paths | shares 0 of this unit's paths | merge-tree clean | 0 conflict line(s)
+    #2006  open  | head 877168d7fd |    6 paths | shares 0 of this unit's paths | merge-tree CONFLICT | 1 conflict line(s)
+        CONFLICT (content): Merge conflict in src/construction_pm/deployment/schema.py
+    #2001  draft | head f78d1b6f15 |   13 paths | shares 0 of this unit's paths | merge-tree CONFLICT | 1 conflict line(s)
+        CONFLICT (content): Merge conflict in docs/governance/PROJECT_STATE_LEDGER.md
+    #1987  open  | head 8e3e7e9c70 |    7 paths | shares 0 of this unit's paths | merge-tree CONFLICT | 1 conflict line(s)
+        CONFLICT (content): Merge conflict in apps/web/vercel.json
+    #1985  open  | head 04e8bdaf03 |    2 paths | shares 0 of this unit's paths | merge-tree CONFLICT | 1 conflict line(s)
+        CONFLICT (content): Merge conflict in docs/governance/PROJECT_STATE_LEDGER.md
+    #1984  draft | head d33d35ad91 |   60 paths | shares 0 of this unit's paths | merge-tree CONFLICT | 16 conflict line(s)
+        CONFLICT (content): Merge conflict in src/construction_pm/application/project_lifecycle.py
+        CONFLICT (content): Merge conflict in src/construction_pm/deployment/production_runtime.py
+        CONFLICT (content): Merge conflict in src/construction_pm/deployment/schema.py
+    #1983  open  | head 12cf348d2c |   79 paths | shares 0 of this unit's paths | merge-tree CONFLICT | 27 conflict line(s)
+        CONFLICT (content): Merge conflict in .github/workflows/postgres-integration.yml
+        CONFLICT (content): Merge conflict in apps/web/preview-server.test.mjs
+        CONFLICT (content): Merge conflict in apps/web/public/styles.css
+    #1974  draft | head a8d4771494 |   61 paths | shares 0 of this unit's paths | merge-tree CONFLICT | 27 conflict line(s)
+        CONFLICT (content): Merge conflict in .github/workflows/postgres-integration.yml
+        CONFLICT (content): Merge conflict in apps/web/src/enterprise-task-center.ts
+        CONFLICT (content): Merge conflict in apps/web/src/main.ts
+    #1971  open  | head df3439a366 |   21 paths | shares 0 of this unit's paths | merge-tree CONFLICT | 7 conflict line(s)
+        CONFLICT (content): Merge conflict in .github/workflows/postgres-integration.yml
+        CONFLICT (content): Merge conflict in apps/web/public/styles.css
+        CONFLICT (content): Merge conflict in apps/web/src/enterprise-task-center.ts
+    #1929  draft | head 2af125699a |    8 paths | shares 0 of this unit's paths | merge-tree CONFLICT | 4 conflict line(s)
+        CONFLICT (add/add): Merge conflict in docs/design/CUBI_PRODUCT_DESIGN_SYSTEM_AND_ENVIRONMENT_SHELLS.md
+        CONFLICT (add/add): Merge conflict in docs/enterprise/CUBI_ENTERPRISE_IMPLEMENTATION_PLAN.md
+        CONFLICT (content): Merge conflict in docs/governance/PROJECT_STATE_LEDGER.md
+    #1926  open  | head 138166d93a |   13 paths | shares 0 of this unit's paths | merge-tree clean | 0 conflict line(s)
+    #1924  open  | head b1bb787fa8 |    1 paths | shares 0 of this unit's paths | merge-tree clean | 0 conflict line(s)
+    #1922  open  | head e32f304e3a |    1 paths | shares 0 of this unit's paths | merge-tree CONFLICT | 1 conflict line(s)
+        CONFLICT (content): Merge conflict in docs/governance/PROJECT_STATE_LEDGER.md
+    #1887  draft | head b5569deea3 |    1 paths | shares 0 of this unit's paths | merge-tree clean | 0 conflict line(s)
+
+=== P17c the count, so the paragraph cannot drift from the print
+    pairs merged clean: 17 | conflicts naming the register: 0 | conflicts naming something else of mine: 23
+    this unit's paths, and how many open PRs also move each:
+      docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md                         2
+      apps/web/e2e/project-website-v26.mjs                               0
+      tests/test_pwrc22_plain_page_count.py                              0
+      docs/workspace/evidence/line3-pwrc22-plain-page-count-2026-12-29   0
+    the collision surface is the register row alone: no open PR moves the harness, the guard or the pack
+    open PRs whose head this clone cannot see (listed, not assumed): none

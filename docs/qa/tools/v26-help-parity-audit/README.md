@@ -34,8 +34,8 @@ All paths assume they are run from the audit working directory with the reposito
 | `cb39-plan.md` | the implementation plan this unit was built from: Help coordinates, the shell/dialog insertion anchors, and the three layers - layer 1 shipped, layers 2-3 are the backend window work the PARTIAL row records | reference only |
 | `register-decision-numbers.mjs` | the register's decision-number and row-shape gate (D-737, D-740): `--register=<path> --base=<rev> --check` censuses every `### D-<n> ` heading, refuses a duplicated or malformed number, a number a merge ate, a divider seam that lost its blank, a bold lead-in paragraph glued to what precedes it, and a `### D-` row heading glued the same way; prints how many headings are separated and which claim it could not re-measure when the base ref or the exceptions file is not readable in a shallow checkout. `--control` plants one falsification per claim. Reached by CI through `tests/test_register_decision_numbers.py` | console census, exit code |
 | `register-decision-numbers.exceptions` | the named list of row headings the gate scores but does not refuse - one `row-heading-blank: D-<n>` entry per glued heading another line owns, each with the commits that made it and the repair that would clear it. Named by row number, never by line, because the register grows at the bottom. A leg refuses an entry whose heading is no longer glued, so a carve-out cannot outlive the defect it names | input to the `row-heading-blank` claim |
-| `lf-needle-audit.py` | the host line-regime fence (D-738): reads `tests/` by AST, follows a regime-preserving read (`read_bytes().decode()`, or any `open(..., newline=<str>)`) through the names it binds to a fixpoint, and refuses three claims - a `\n` needle that pins a line boundary, a bare `split("\n")` whose pieces keep a trailing CR, and a `\r\n` needle outside a regime probe. `--control` plants one falsification per claim. Reached by CI through `tests/test_line_regime_needles_v26.py` | console findings, `--json=<out>`, exit code |
-| `--except=<list>` | the optional named list of files the fence scores but does not refuse, each with the measurement that makes the exception honest and the owning PR; a leg refuses an entry that no longer suppresses a real finding. The list shipped with exactly one entry and PUB-001f (D-744) repaired that file at its source, so `lf-needle-audit.exceptions` is no longer in the tree and the fence scores 0 findings with nothing named | input to `lf-needle-audit.py` |
+| `lf-needle-audit.py` | the host line-regime fence (D-738, D-742): reads `tests/` by AST, follows a regime-preserving read (`read_bytes().decode()`, or any `open(..., newline=<str>)`) through the names it binds to a fixpoint, and refuses three claims - a `\n` needle that pins a line boundary, a bare `split("\n")` whose pieces keep a trailing CR, and a `\r\n` needle outside a regime probe. Since HS-036 the walk refuses on its own: a surviving finding, or a listed exception the walk covered and sheltered nothing, exits 1 unless `--report-only` is asked for, and `--check` is accepted and means nothing. `--control` plants one falsification per claim. Reached by CI through `tests/test_line_regime_needles_v26.py` | console findings, `--json=<out>`, exit code |
+| `--except=<list>` | the optional named list of files the fence scores but does not refuse, each with the measurement that makes the exception honest and the owning PR; a leg refuses an entry that no longer suppresses a real finding. The list shipped with exactly one entry and PUB-001f (D-744) repaired that file at its source, so `lf-needle-audit.exceptions` is no longer in the tree and the fence scores 0 findings with nothing named. Since HS-037 (D-748) the flag is loud about its own reading: the list name resolves against `--repo` rather than the process cwd, and a list that reads `missing`, `unreadable` or `empty` prints `exception list: <status> (<path>)`, counts one refusal of its own, and exits 1 on a walk that found nothing - the state PUB-001f left every caller still naming this flag in. `--report-only` declines that exit and prints the condition unchanged, and `--control` plants one case per status, which takes the fence's own control census from 3 plants to 7. | input to `lf-needle-audit.py` |
 | `pr-merge-ref-drift.mjs` | the landing-window check (D-741): `--landed=<sha> --head=<sha> --base=<sha> --merge-ref=<sha|ref> --check` asks, per path this branch owns, whether the tree the `pull_request` rollup scored is the tree that landed. Five claims - `landing-is-squash`, `merge-ref-parent`, `owned-path-blob-identity`, `shared-path-line-survival`, `base-is-ancestor` - and three verdicts: `SAFE`, `EXPLAINED` where a moved base is accounted for line by line, `REFUSED` where it is not. `--base` is the commit the branch was cut from, never `pull_request.base.sha`, and an unreadable merge ref refuses rather than passing. It must run before the merge button, because the platform deletes `refs/pull/<n>/merge` when the PR lands | console verdict, `--json=<path>`, exit code |
 
 Three of these are not audit-only. `register-decision-numbers.mjs` and `lf-needle-audit.py` run in every
@@ -86,6 +86,16 @@ node key-head-claims.mjs --emit                # derive key-head-claims.tsv from
 node key-head-claims.mjs --check               # the table matches, and no published cite is a dead commit
 KEY_HEAD_CONTROL=1 node key-head-claims.mjs --check    # 12 planted cites in one register, written outside the checkout
 KEY_HEAD_MATRIX=$F node key-head-claims.mjs --check    # judge a candidate register (e.g. under KEY_MATRIX_OUT_DIR)
+
+# COV-04 / COV-05: whether a reader can open each file the registers and the prose name
+node register-path-claims.mjs --emit              # derive both tables: ledgers + markdown from git ls-files
+node register-path-claims.mjs --check             # both tables match, and no published cite is a dead path
+node register-path-claims.mjs --check --ledgers   # one scope only (the keyboard matrix .md twin lags a docs edit)
+node register-path-claims.mjs --check --md        # line 5's prose only: docs/qa/**/*.md, unit by unit
+KEY_PATH_CONTROL=1 node register-path-claims.mjs --check  # 8 ledger + 9 prose plants, written outside the checkout
+KEY_PATH_LEDGERS=$DIR node register-path-claims.mjs --check  # judge a candidate ledger set (what the control pass uses)
+KEY_PATH_MD=$DIR node register-path-claims.mjs --check       # judge a candidate prose tree (same trick, prose side)
+KEY_PATH_TRACKED=$F node register-path-claims.mjs --check    # judge against a path list other than this tree's
 
 # right-click sweep over the 18 surfaces, then its matrix
 STAGE_DIR=stage33 PHASES=ctxmenu REDO_CTX=all node probe-v2.mjs
@@ -207,11 +217,23 @@ leg with `--check`, a dirty-worktree guard behind it and the census plus its pla
 instruments, one of them the carry file only indirectly - and it did not run `--verify`, which is the only thing in the
 repository that reads the carried commits against history. KB-04b wrote the two missing steps (`--verify`, then the
 same run under `KEY_PROV_CONTROL=1`) and the `fetch-depth: 0` both of them need, and they are tracked at
-`line5-key-matrix-repro.pending-2026-12-28.patch` (3,525 bytes, sha256 `8270458f5859…`, `git apply --check` clean on
-the committed workflow) rather than applied, because GitHub refuses to accept a push whose commits touch
-`.github/workflows/` from this host's credential - an OAuth token scoped `gist, read:org, repo`, no `workflow` scope.
-That is the same limit that left KB-02's and KB-03's prepared steps sitting in session scratch instead of on the leg.
-Applying it is one owner action: `git apply docs/qa/tools/v26-help-parity-audit/line5-key-matrix-repro.pending-2026-12-28.patch`.
+`line5-key-matrix-repro.pending-2026-12-28.patch` (3,525 bytes as a blob, sha256 `8270458f5859…`) rather than applied,
+because GitHub refuses to accept a push whose commits touch `.github/workflows/` from this host's credential - an OAuth
+token scoped `gist, read:org, repo`, no `workflow` scope. That is the same limit that left KB-02's and KB-03's prepared
+steps sitting in session scratch instead of on the leg. COV-04 adds a second patch behind it,
+`line5-key-matrix-repro.pending-2026-12-29.patch` (4,004 bytes, sha256 `688ddc2de5…`), which names
+`register-path-claims.mjs`, `register-path-claims.tsv` and the context matrix in both path filters, and adds the
+`--check` step with its `KEY_PATH_CONTROL=1` plant step behind it - the fourth instrument, and the only citation guard
+on this line that needs no history. Verified rather than asserted: base blob `9c6800575` → 12-28 → 12-29 reproduces the
+intended file byte-for-byte (`42737d6d38…`, 10 steps, 14 push paths, parses as YAML), each `git apply --check` clean.
+
+Applying them is two owner actions, in that order, with one detail that is easy to lose: `core.autocrlf` is true on this
+host, so a checked-out `.patch` comes back with CRLF endings and `git apply` refuses it - measured on this branch,
+`error: patch failed: .github/workflows/line5-key-matrix-repro.yml:4` then `patch does not apply`, which is the same
+defect class this unit chases in the ledgers: an instruction that reads as actionable and is not. Take the patch from
+the object store, which holds the LF blob the hashes above were taken over:
+`git show HEAD:docs/qa/tools/v26-help-parity-audit/line5-key-matrix-repro.pending-2026-12-28.patch | git apply`, then
+the same line for `-2026-12-29`.
 Until then the leg runs: `node
 build-key-matrix.mjs --check`, which compares three artefacts, writes nothing, and here reports
 `CHECK RESULT GREEN written=0 compared=3 eol_only=0`; `line5-closure-census.mjs`
@@ -377,8 +399,170 @@ artifact.
   shape from this repository's own history rather than an invented commit: 4 plants, 3 refusals fire, the tracked
   attribution stays silent. Measured on this branch: 43 cells across 9 introducing commits instead of 3 blame
   commits, `text` and `prior_hash` byte-identical on every line, 0 pairs added or removed, 36 attributions moved
-  backwards to the commit that wrote them, and no cell naming `0fe667a9f` - which is what makes this the last landing
-  of its class rather than the fifth, because there is no branch commit left for the squash to destroy.
+  backwards to the commit that wrote them, and no cell naming `0fe667a9f`. KB-07 read that as the last landing of its
+  class "because there is no branch commit left for the squash to destroy", and COV-04 measured the claim false. Any
+  unit that rewrites carried prose puts a branch commit back into `source_commit`: when #2906 squashed, 5 of the 43
+  cells (K023, K046, K104, K105, K134) named `92ad74c0a`, a commit main never received, and `--verify` refused the
+  landed tree with `PROVENANCE_UNREACHABLE_COMMIT`. So the re-derive is a standing cost of touching carried prose, not
+  a debt that retires. COV-04f ran `--emit` on `4974122b9` and got attribution-only again - 5 lines changed, `text`
+  and `prior_hash` byte-identical on all of them, 0 row+field pairs added or dropped, 43 cells before and after - and
+  because the commit token never reaches the published register, no downstream artefact needed re-emitting:
+  `build-key-matrix --check`, `key-head-claims --check`, `register-path-claims --check`,
+  `build-toolbar-parity --check` and `build-help-coverage-matrix --check` all stayed green on that tree untouched.
+  What makes the class
+  repairable rather than visible is the distinction worth keeping: `--verify` only runs where history exists -
+  KB-04b's CI leg behind `fetch-depth: 0`, and the pytest leg skips on a shallow checkout by that same measurement -
+  so with the workflow patch still unapplied (`docs/qa/tools/v26-help-parity-audit/line5-key-matrix-repro.pending-*.patch`,
+  `.github/workflows/` being outside this token's scope) trunk could land a stranded carry green. Measured on the
+  landed commit itself: `Line 5 keyboard matrix reproducibility = success` at `4974122b9` while `--verify` on the
+  same tree was rc 1, and trunk `ConstructionPM CI` passed there at `13526 passed, 41 skipped` - the skip being the
+  shallow condition, since `.github/workflows/` sets `fetch-depth` only in `line5-browser-witness.yml` and every
+  other checkout takes the action's default 1.
+
+## COV-04: the file half of the sentence KB-07 settled
+
+* Same rule, one level down. KB-07 made a commit cite something a reader can open; the same cells also name *files*,
+  and no instrument had ever asked. Measured on main `0f35b08af` the five source ledgers print 396 cites, and 22 of
+  them were dead weight: 18 abbreviate `pages.txt` - a basename six Help corpora share - inside a cell that never says
+  which one, 3 name `shell.ts`, a file the repository has never carried, and 1 lands on a blank line.
+  `register-path-claims.mjs` grades each cite against `git ls-files` and publishes path, kind, candidate count and the
+  cited line itself in `register-path-claims.tsv`: 305 full-path, 48 basename-unique, 43 cell-qualified once repaired.
+* The repairs go to the layer that authors them, which is not always the register. Eleven of the keyboard cites are
+  template strings inside `build-key-matrix.mjs`, so correcting only the published `.tsv` turned `--check` red - the
+  register is a function of the tool plus the carry, not a file anybody edits. The tool was corrected, the register
+  regenerated, and five carried cells (`K023`, `K046`, `K104`, `K105`, `K134`) then needed
+  `key-matrix-drift-provenance.mjs --emit` to absorb the repaired prose. `toolbar-verdicts.tsv` is itself a source, so
+  its 6 cells were repaired there and `help-toolbar-parity.tsv` was re-emitted from it.
+* The corpus is chosen by reading the cited line, never by length. Ten of the 18 bare `pages.txt` cites were settleable
+  from nothing but the fact that one of the six corpora is long enough to hold them - and the guard refuses that state
+  on purpose, because a length inference is the tool guessing on the reader's behalf instead of the ledger saying what
+  it means. All 18 were adjudicated against the line they cite: engineering-v26 `:6012-6014` prints the *Show on Top*
+  row the Tools rail describes while user-guide-v26 `:6012` prints "Assigning Resource Curves"; `:11328-11331` prints
+  the dissolve lag rule, `:2077` prints "Alt-E, O Dissolve", `:2263` prints "<Shift> + <F12> Disable
+  Auto-Reorganization". Every one of the 18 is engineering-v26.
+* The class the guard exists for is the one that looked like evidence. `shell.ts` was never a file: ENG-KEY-K133 cited
+  `shell.ts` lines 2004/2366/2066 while another column of the same row printed
+  `apps/web/src/workspace-desktop-shell.ts` in full, and the numbers had drifted too - the Project menu row, the
+  toolbar button and the `caps.hasActivities` gate sit at `2007`/`2369`/`2069`. A cite that resolves to the wrong line
+  is an anecdote wearing a citation. The fourth refusal the Tools rail carried was of the same kind:
+  `job_services_routes.py` line 175 was offered as the route while `:175` is the blank between `owns()` and `handle()`; the
+  path is decided in `_parse_scope`, whose docstring prints `/api/projects/<id>/p6/job-services[…]` at `:554`, so the
+  cite reads `:553`. A range is exempt from `LINE_BLANK` when any line inside it carries text, which is why
+  `global-change-contract.ts:307-318` stays published though it opens on a blank.
+* Qualification is per cell, not per row - the same lesson KB-07 learned about row-level blame, applied to prose. A
+  corpus named in the `evidence` column cannot vouch for a cite written in the `divergence` sentence. The accepted
+  token forms are the ones these registers already use: the tracked path in full, the `<dir>/<file>` pair, or the
+  parent directory as its own word ("engineering-v26 pages.txt:5885"), bounded by the same non-path class the cite
+  regex uses so a directory appearing inside a longer path stays the full-path rule's business.
+* It is the first citation guard on this line with no CI-blind half. Every head leg above skips or prints a `NOTE` on a
+  `fetch-depth: 1` checkout; this one is a working-tree read plus `git ls-files`, so it scores identically on a shallow
+  clone and needs none of KB-07's skip-by-name provision. Measured on this branch: `--check` 18 s, the 8-plant
+  `KEY_PATH_CONTROL=1` pass 26 s, both green.
+* Its limits, stated. The denominator is the five source ledgers `line5-closure-census.mjs` counts; derived tables are
+  excluded because their cites arrive from those sources. Four of the five print file cites at all - the shortcut
+  search matrix (53 rows) names no path, which the pytest leg treats as a floor rather than a freeze so the day it
+  does print one the leg is not red for the wrong reason. And the tool cannot judge whether a cite supports the
+  sentence next to it; it judges only whether a reader can get there. Every repair here was confirmed by reading the
+  cited line.
+* The published line text is what caught the first merge. Carrying main's `04e2cc63f` (#2904) shifted
+  `apps/web/e2e/preview-e2e.mjs` by two lines and `--check` came back `PATHCHECK STALE` - not a refusal, because
+  `:5358` still holds text, but not the text the register had quoted. Reading the sentence found the worse defect
+  underneath, the class no resolver can see: the "dispatched without scrolling" leg is `press()`'s `realClick` at
+  `apps/web/e2e/global-change-v26.mjs:496`, and the row had named a different harness that never carried that code.
+  Repaired in the source cell (`toolbar-verdicts.tsv` row 124, which now also names `clickVisible` at `:508-512` and
+  the two report-toolbar presses at `:2133` and `:2205`), then re-emitted through `help-toolbar-parity.tsv`,
+  `register-path-claims.tsv` and the coverage artefacts. The counts did not move - 396 cites, 305/48/43 - which is the
+  point: a repair invisible to a count is only pinned by the text, so the pytest leg asserts the repaired cite
+  publishes and the exact mis-pointed one stays gone. The `STALE` message was fixed in the same pass: it quoted the
+  row's first 80 characters, and every column inside that cap was equal, so a difference in the tenth field printed
+  two identical strings. It now names the field and quotes each side of it (mutation-proved on `kind` and `detail`,
+  rc 1 then 0).
+* The guard that exists to catch unopenable references had one of its own. Run 52609500484 went red on all three
+  Python matrices with `ENOENT: no such file or directory, mkdtemp 'D:/Temp/cov04ctl-XXXXXX'`: the control pass took
+  its temp root from `TEMP || TMP || "D:/Temp"`, and a Linux runner sets neither variable, so the fallback was a
+  drive that machine has never had. `os.tmpdir()` is now the floor, `TMPDIR` is honoured, an explicit
+  `KEY_PATH_TMP` / `KEY_HEAD_TMP` wins, and the parent directory is created so a not-yet-mounted RAM-disk `TMPDIR`
+  reports itself instead of dying as a mystery. Measured both ways: control green with `TEMP`/`TMP` unset, and green
+  with a three-deep non-existent parent (8/8 plants here; 12/12 in `key-head-claims.mjs`, which carried the same
+  default and is fixed in the same pass - its control leg skips by name on CI, so there the defect was latent, not
+  absent). Same class as every cite in this section: something that reads as actionable on the host that wrote it
+  and is not actionable where it runs.
+
+## COV-05: the same rule, applied to the prose that describes it
+
+* A reviewer cannot tell a ledger cell from a sentence, so `--check` now judges both. Measured on `11244cb0e` with the
+  ledger classifier pointed at the markdown - 36 tracked `.md` under `docs/qa`, cites in 14 of them, 770 cites - 90 of
+  those cites were ones a reader could not open: 33 named a file the repository does not carry, 33 abbreviated a
+  basename several files share with nothing in the same unit to say which, 24 landed on a blank line. They sat in 12
+  documents, the worst six being the derived keyboard matrix (23), the closure (14), the register (16), the admin
+  closure (9), the blocked inventory (9) and the toolbar note (5). Repaired, the prose table publishes 778 cites as 428
+  full-path, 320 basename-unique, 22 suffix-unique, 8 cell-qualified, and `--check` is green on both scopes.
+* The biggest single cause was an instrument, not a typo, and it was the same defect COV-04 found in the ledgers.
+  `build-key-matrix.mjs` shortens the keyboard matrix's `cubi_impl` column by rewriting every
+  `apps/web/src/workspace-desktop-shell.ts` to `shell.ts` and clipping the cell to 110 characters - so the document it
+  derives published 23 cites of a file the repository has never carried, and the clip could cut a line number in
+  half. Fixing only the `.md` would have been a label: the generator was corrected to keep the path and to clip on a
+  word boundary, and the document was regenerated from it.
+* A prose cite is vouched for by its *unit*, not its line or its row: one table cell, or one paragraph, with a list
+  item counting as its own paragraph. `unitsOf` divides on blank lines, on `|`, and on a `-`/`*`/`1.` marker, because
+  the COV-04 rule that a neighbour's corpus cannot vouch reads across bullets the same way. Measured, not assumed: the
+  audit's own COV-04 section is 66 lines naming four corpora, so without the marker rule every bare cite in it is
+  ambiguous by construction. A heading is the first line of the unit it introduces, so a heading that names a corpus
+  vouches for its own paragraph - which is what the `md-heading-vouches` control plant proves.
+* Eight cites were removed rather than re-pointed, and the arithmetic of that is measurable: `-1` in the admin closure,
+  `-3` in the register, `-2` each in this README's COV-04 section and the coordinate-drift note, taking 770 to 762
+  (`KEY_PATH_MD` pointed at a copy of the base documents re-derives the whole before-state). Each of those passages
+  *describes* a
+  dead coordinate - "the row printed a `pages.txt` line in the 238xx range, which is past the end of every corpus that
+  name belongs to" - and printing a fake cite to explain a fake cite is how an audit ends up teaching the shape it is
+  complaining about. The repair states the range in words ("at lines 121 and 145 of `p6_financial_period_api.py`",
+  "`pages.txt` lines 5320-5325"), which the cite regex ignores on purpose, so the sentence keeps its evidence without
+  publishing a coordinate it knows is wrong. The section you are reading then adds sixteen cites of its own, all of them
+  measured, which is why the committed table publishes 778.
+* Nine markdown plants ride a temp copy under `KEY_PATH_MD`, alongside the eight ledger plants. The prose rules are
+  unit rules, and a planted ledger row cannot test them: `md-cell-alone` proves a table row's second cell may not
+  borrow the first cell's corpus, `md-bullet-split` proves a bullet may not borrow the previous bullet's, and
+  `md-heading-vouches` proves the one place where borrowing *is* allowed. Attribution is by `doc:line` plus the printed
+  cite rather than by a row id, because a prose finding carries the unit's line number and nothing else. The five
+  negative plants are pre-checked against the real tree before the child runs, so their silence means the rule works
+  rather than that the target line happens to be blank.
+* What the guard still cannot see, measured on this unit. It judges whether a reader can *get* to a line, not whether
+  that line supports the sentence beside it, and a drift that leaves text on the line is invisible to it. Twelve
+  coordinates in the register, the admin closure and the toolbar note resolved to a live line and still aimed elsewhere
+  (and two more in the admin gap note's copy of the same passage); each was repaired by reading the target, and the
+  repaired forms are what publish now - the advisory lock at
+  `src/construction_pm/deployment/production_runtime.py:2706`, the website privilege at
+  `src/construction_pm/project_website.py:70`, the Web-site publication step at
+  `docs/reference/help/engineering-v26/pages.txt:22841`, the migration at
+  `src/construction_pm/deployment/migrations.py:1717`, the
+  persistence defaults at `src/construction_pm/administration_persistence.py:735`, `renderUsers` at
+  `apps/web/src/workspace-administration.ts:6944`, `set_modules` at `src/construction_pm/user_directory.py:1072`, the
+  unit-label pair at `apps/web/src/workspace-formats.ts:127-130` and `apps/web/src/workspace-view.ts:7712`, the composer
+  at `src/construction_pm/importing/reference_persistence.py:1304`, and the dissolve sentence at
+  `apps/web/src/workspace-view.ts:7207`. The pytest leg pins the superseded forms at zero, so one cannot come back
+  behind a passing count. The residue is booked as COV-06: a quoted-literal containment gate that asks whether the text
+  a sentence claims is on that line actually is, with the rows already measured for it - `help-topic-verdicts.tsv`
+  rows 31/36, `tests/test_summarize_spread_removal_v26.py`'s docstring, and the user preferences note's cites that
+  this unit cleared for openability but did not re-read for content.
+* Merging `4e74a0cc4` into this branch proved the limit on the spot, because a landing that rewrites a file moves every
+  coordinate the prose below it names. Line 345 of `lf-needle-audit.py` - the `.py` filter D-742 names as the reason two
+  merged PRs could not change the fence's file count - sits at
+  `docs/qa/tools/v26-help-parity-audit/lf-needle-audit.py:358` once HS-037 grows the fence thirteen lines above it, and
+  what sits at 345 now is another line of the same function body, so it still reads as code and the guard stayed green
+  the whole time. Four more coordinates were already mis-pointed when this branch arrived, two of them moved again under
+  it, and each was corrected against the merged tree rather than
+  left for the next unit: the register's self-cite to line 3368 belonged to a neighbouring row, while the sentence
+  beside it names the line where D-737's row lists what it left open,
+  `docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md:3998`; D-743's two cites into this README wanted the idempotence property
+  and the pending-patch booking, `docs/qa/tools/v26-help-parity-audit/README.md:208-213` and
+  `docs/qa/tools/v26-help-parity-audit/README.md:218-222`, not the reachability paragraph they landed on; and KB-04b's
+  row cited lines 469-472 of `tests/test_key_matrix_check.py` for a shallow skip when that leg reads the carry file and
+  never skips, while `tests/test_key_matrix_check.py:508-511` is the check and the skip it describes. Both tables were
+  then re-emitted on the merged head: 396 cites across 5 ledgers, and the prose table moves only by the five cites this
+  note adds - 773 to 778 as 428 full-path, 320 basename-unique, 22 suffix-unique, 8 cell-qualified - with both scopes
+  green.
+* Both scopes need only the working tree, so neither takes a `fetch-depth: 1` skip. Measured on this branch:
+  `--check` (both scopes) 19 s, `--md --check` 12 s, the 17-plant `KEY_PATH_CONTROL=1` pass 71 s, all green.
 
 ## Known instrument limits (recorded, not hidden)
 

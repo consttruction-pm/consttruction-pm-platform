@@ -18,7 +18,7 @@ is NOT a billing engine:
 
 Conventions mirror ``ai_gateway_persistence.PostgresAIGatewayStore``:
 CREATE TABLE IF NOT EXISTS DDL in ``initialize()``, a single migration step
-(75 "ai-usage-ledger") runs it plus the post-step-16 Revoke/RLS hardening,
+(76 "ai-usage-ledger") runs it plus the post-step-16 Revoke/RLS hardening,
 and an append-only trigger refuses UPDATE/DELETE like the gateway audit log.
 """
 

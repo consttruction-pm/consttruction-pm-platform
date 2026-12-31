@@ -26,6 +26,8 @@ import {
   workbenchState, loadWorkbench, selectPortfolioGroup,
   resourcesState, resourcesView, loadResources,
   activitiesState, activitiesView, loadActivities,
+  wbsState, wbsView, loadWbs,
+  ganttState, ganttView, loadGantt, relationshipsState, loadRelationships,
   identityActorState, loadIdentityActor,
 } from "./source.js";
 
@@ -130,6 +132,10 @@ const RES_TABS = ["details", "roles", "prices", "notes"];
 const RES_GRANS = ["month", "week"];
 const ACT_TABS = ["status", "dates", "gaps"];
 const ACT_MODES = ["wbs", "list"];
+/* The bound WBS tab (map item 23) has its own two modes — the hierarchy the answer builds, or a flat list of
+   the nodes it named — and the same boot rule as the others: the stored view is restored below, so the
+   vocabulary it is checked against has to be declared before that. */
+const WBS_MODES = ["tree", "list"];
 const storedEng = readEngView();
 for (const key of ["collapsed", "groupCollapsed", "labels", "checked"]) {
   if (storedEng[key] && typeof storedEng[key] === "object" && !Array.isArray(storedEng[key]) && key !== "checked") state.eng[key] = storedEng[key];
@@ -183,8 +189,28 @@ if (storedEng.act && typeof storedEng.act === "object") {
     filter: typeof storedEng.act.filter === "string" ? storedEng.act.filter.slice(0, 60) : "",
   };
 }
+/* The bound WBS tab (map item 23) stores the same three things, and a stored node id is carried as text for
+   the same reason as above: `/p6/wbs` has not answered at boot, so only the renderer can say whether the
+   register still names that node. */
+if (storedEng.wbs && typeof storedEng.wbs === "object") {
+  state.eng.wbs = {
+    mode: WBS_MODES.includes(storedEng.wbs.mode) ? storedEng.wbs.mode : "tree",
+    sel: typeof storedEng.wbs.sel === "string" ? storedEng.wbs.sel.slice(0, 60) : null,
+    filter: typeof storedEng.wbs.filter === "string" ? storedEng.wbs.filter.slice(0, 60) : "",
+  };
+}
+/* The bound Gantt tab (map item 25) has no view mode — one served track, no table/split/bar switcher — so it
+   stores only a selected activity and a filter, and a stored id is carried as text for the same reason as the
+   two above: nine reads have not answered at boot, so only the renderer can say whether the master still
+   names that activity. */
+if (storedEng.gantt && typeof storedEng.gantt === "object") {
+  state.eng.gantt = {
+    sel: typeof storedEng.gantt.sel === "string" ? storedEng.gantt.sel.slice(0, 60) : null,
+    filter: typeof storedEng.gantt.filter === "string" ? storedEng.gantt.filter.slice(0, 60) : "",
+  };
+}
 if (storedEng.toolbars && typeof storedEng.toolbars === "object") {
-  state.eng.toolbars = { command: storedEng.toolbars.command !== false, filter: storedEng.toolbars.filter !== false, view: storedEng.toolbars.view !== false };
+  state.eng.toolbars = { command: storedEng.toolbars.command !== false };
 }
 /* state.eng.edits is deliberately not restored: a pasted cell value lives only in this
    browser session, so a reload always returns the untouched synthetic project data. */
@@ -201,6 +227,8 @@ function saveEngView() {
       cal: state.eng.cal,
       res: state.eng.res,
       act: state.eng.act,
+      wbs: state.eng.wbs,
+      gantt: state.eng.gantt,
       toolbars: state.eng.toolbars,
     }));
   } catch { /* session storage can be unavailable; view still works in-memory */ }
@@ -247,21 +275,14 @@ function routeFromHash() {
   return { name: "workbench", sub: null };
 }
 
-/* The Gantt route is the sample schedule workspace, and its own view switcher can be reached from a bound
-   tab (map item 22): the switcher sets this flag so arriving on `#/engineering/gantt` keeps the view the
-   visitor just chose instead of snapping it back to bars. */
-let keepEngView = false;
-function syncViewForRoute() {
-  if (state.route.name !== "engineering") return;
-  if (state.route.sub === "gantt") {
-    if (keepEngView) { keepEngView = false; } else state.eng.view = "gantt";
-  } else if (state.route.sub === "wbs") state.eng.view = "table";
-  else if (state.route.sub === "activities" && !state.eng.view) state.eng.view = "split";
-}
+/* No Engineering tab has a view mode to keep in step with the route any more: the sample schedule
+   workspace this synchronised is deleted (map item 25), and the four bound tabs each render one served
+   surface. `state.eng.view` survives only in the saved shape, for the legacy screens-core renderers that
+   the binding map still owes a removal to. */
 
 function navigateTo(hash) {
   screenOverride = false;
-  if (location.hash === hash) { state.route = routeFromHash(); syncViewForRoute(); render(); return; }
+  if (location.hash === hash) { state.route = routeFromHash(); render(); return; }
   location.hash = hash;
 }
 
@@ -308,9 +329,9 @@ function applyShell() {
   /* The status line must describe the environment the visitor is actually in. A
      bound screen reads the platform, so it is not labelled synthetic; the carried
      project id comes from the real workspace key rather than the sample module.
-     Engineering is the first environment bound one tab deep: the route's sub-tab
-     is part of the question, so the Resources tab reads live while its siblings
-     stay on the sample (map item 21). */
+     Engineering is the environment bound one tab deep: the route's sub-tab is part of the question, so the
+     Resources, Activities, WBS and Gantt tabs read live while the other six stay on the sample (map
+     items 21, 22, 23 and 25). */
   const liveEnvironment = surfaceMode(state.route.name, state.route.sub) === MODE_LIVE;
   const bridgeCtx = typeof window !== "undefined" ? window.__CUBI_IDENTITY__ : null;
   const meta = $("#statusbar-meta");
@@ -360,11 +381,8 @@ function updateNav() {
 }
 
 function afterRender() {
-  bindSplit();
-  bindDetailsResize();
-  bindGanttTimescaleDrag();
   if (restoreFocus) {
-    const input = $('[data-role="eng-search"]') || $('[data-field="resFilter"]') || $('[data-field="actFilter"]');
+    const input = $('[data-role="eng-search"]') || $('[data-field="resFilter"]') || $('[data-field="actFilter"]') || $('[data-field="wbsFilter"]') || $('[data-field="ganttFilter"]');
     if (input) {
       input.focus();
       const len = input.value.length;
@@ -383,173 +401,7 @@ function renderOverlays() {
   }
 }
 
-/* ============================== Split pane behaviour ============================== */
-
-let splitCleanup = null;
-function bindSplit() {
-  if (splitCleanup) { splitCleanup(); splitCleanup = null; }
-  const split = $("#eng-split");
-  if (!split) return;
-  const left = $('[data-pane="left"]', split);
-  const right = $('[data-pane="gantt"]', split);
-  const resizer = $(".split__resizer", split);
-  if (!left || !right) return;
-
-  let syncing = false;
-  const onLeft = () => { if (syncing) return; syncing = true; right.scrollTop = left.scrollTop; syncing = false; };
-  const onRight = () => { if (syncing) return; syncing = true; left.scrollTop = right.scrollTop; syncing = false; };
-  left.addEventListener("scroll", onLeft, { passive: true });
-  right.addEventListener("scroll", onRight, { passive: true });
-
-  let dragging = false;
-  const onDown = (e) => {
-    if (!resizer) return;
-    dragging = true;
-    resizer.classList.add("is-dragging");
-    try { resizer.setPointerCapture?.(e.pointerId); } catch { /* synthetic or released pointer */ }
-    e.preventDefault();
-  };
-  const onMove = (e) => {
-    if (!dragging) return;
-    const rect = split.getBoundingClientRect();
-    const raw = document.documentElement.dir === "rtl"
-      ? ((rect.right - e.clientX) / rect.width) * 100
-      : ((e.clientX - rect.left) / rect.width) * 100;
-    const pct = Math.min(78, Math.max(26, raw));
-    split.style.gridTemplateColumns = `${pct}% 5px minmax(0,1fr)`;
-  };
-  const onUp = () => { dragging = false; resizer?.classList.remove("is-dragging"); };
-  resizer?.addEventListener("pointerdown", onDown);
-  window.addEventListener("pointermove", onMove);
-  window.addEventListener("pointerup", onUp);
-
-  const onKey = (e) => {
-    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
-    const current = parseFloat(split.style.gridTemplateColumns) || 54;
-    const next = Math.min(78, Math.max(26, current + (e.key === "ArrowRight" ? 3 : -3)));
-    split.style.gridTemplateColumns = `${next}% 5px minmax(0,1fr)`;
-    e.preventDefault();
-  };
-  resizer?.addEventListener("keydown", onKey);
-
-  splitCleanup = () => {
-    left.removeEventListener("scroll", onLeft);
-    right.removeEventListener("scroll", onRight);
-    resizer?.removeEventListener("pointerdown", onDown);
-    window.removeEventListener("pointermove", onMove);
-    window.removeEventListener("pointerup", onUp);
-    resizer?.removeEventListener("keydown", onKey);
-  };
-}
-
-let detailsCleanup = null;
-function bindDetailsResize() {
-  if (detailsCleanup) { detailsCleanup(); detailsCleanup = null; }
-  const dock = $("#eng-dock");
-  const handle = dock ? $(".details-resizer", dock) : null;
-  if (!dock || !handle) return;
-  const clamp = (w) => Math.round(Math.max(310, Math.min(560, w)));
-  const apply = (w) => {
-    state.eng.detailsWidth = clamp(w);
-    dock.style.setProperty("--details-w", `${state.eng.detailsWidth}px`);
-  };
-  let dragging = false;
-  let startX = 0;
-  let startW = state.eng.detailsWidth;
-  const rtl = () => document.documentElement.dir === "rtl";
-  const onDown = (e) => {
-    dragging = true;
-    startX = e.clientX;
-    startW = state.eng.detailsWidth;
-    handle.classList.add("is-dragging");
-    try { handle.setPointerCapture?.(e.pointerId); } catch { /* synthetic or released pointer: window listeners still drive the drag */ }
-    e.preventDefault();
-  };
-  const onMove = (e) => {
-    if (!dragging) return;
-    const delta = rtl() ? startX - e.clientX : e.clientX - startX;
-    apply(startW + delta);
-  };
-  const onUp = () => {
-    if (!dragging) return;
-    dragging = false;
-    handle.classList.remove("is-dragging");
-    saveEngView();
-  };
-  const onKey = (e) => {
-    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
-    const step = e.key === "ArrowRight" ? 20 : -20;
-    apply(state.eng.detailsWidth + (rtl() ? -step : step));
-    saveEngView();
-    e.preventDefault();
-  };
-  handle.addEventListener("pointerdown", onDown);
-  window.addEventListener("pointermove", onMove);
-  window.addEventListener("pointerup", onUp);
-  handle.addEventListener("keydown", onKey);
-  detailsCleanup = () => {
-    handle.removeEventListener("pointerdown", onDown);
-    window.removeEventListener("pointermove", onMove);
-    window.removeEventListener("pointerup", onUp);
-    handle.removeEventListener("keydown", onKey);
-  };
-}
-
 /* ============================== Dialogs, menus, toasts ============================== */
-
-/* Timescale drag, the way P6 documents it (Help p.327): grab the minor time unit row and drag it
-   right to expand the visible area, left to contract it; grab the major time unit row to move the
-   visible timeperiod. The scale multiplier is session view state; the pan is plain scrolling.
-   The state lives outside the binder because a scale change re-renders the chart, and afterRender
-   re-binds the handlers in the middle of the drag. */
-let ganttDrag = null;
-let ganttDragCleanup = null;
-function bindGanttTimescaleDrag() {
-  if (ganttDragCleanup) { ganttDragCleanup(); ganttDragCleanup = null; }
-  const ticks = $('[data-gantt-drag="scale"]');
-  const months = $('[data-gantt-drag="pan"]');
-  const pane = $(".split__pane--gantt");
-  if (!ticks && !months) return;
-  const clampScale = (s) => Math.round(Math.max(0.6, Math.min(2.4, s)) * 1000) / 1000;
-  const down = (kind, el) => (e) => {
-    ganttDrag = { kind, startX: e.clientX, startScale: state.eng.scale, startScroll: pane ? pane.scrollLeft : 0 };
-    el.classList.add("is-gantt-dragging");
-    /* Capture is best-effort: a synthetic or already-released pointer has no active pointer id, and
-       a drag that cannot capture still tracks fine through the window listeners. */
-    try { el.setPointerCapture?.(e.pointerId); } catch { /* no active pointer */ }
-    e.preventDefault();
-  };
-  const move = (e) => {
-    if (!ganttDrag) return;
-    const dx = e.clientX - ganttDrag.startX;
-    if (ganttDrag.kind === "scale") {
-      const next = clampScale(ganttDrag.startScale + dx / 400);
-      if (next === state.eng.scale) return;
-      state.eng.scale = next;
-      render();
-    } else if (pane) {
-      pane.scrollLeft = Math.max(0, ganttDrag.startScroll - dx);
-    }
-  };
-  const up = () => {
-    if (!ganttDrag) return;
-    document.querySelectorAll(".is-gantt-dragging").forEach((n) => n.classList.remove("is-gantt-dragging"));
-    if (ganttDrag.kind === "scale") saveEngView();
-    ganttDrag = null;
-  };
-  const onScaleDown = ticks ? down("scale", ticks) : null;
-  const onPanDown = months ? down("pan", months) : null;
-  if (ticks) ticks.addEventListener("pointerdown", onScaleDown);
-  if (months) months.addEventListener("pointerdown", onPanDown);
-  window.addEventListener("pointermove", move);
-  window.addEventListener("pointerup", up);
-  ganttDragCleanup = () => {
-    ticks.removeEventListener("pointerdown", onScaleDown);
-    months.removeEventListener("pointerdown", onPanDown);
-    window.removeEventListener("pointermove", move);
-    window.removeEventListener("pointerup", up);
-  };
-}
 
 let dialogState = null;
 
@@ -998,15 +850,13 @@ function toolbarsDialog() {
     iconName: "layers",
     body: `<div class="stack">
       <label class="check"><input type="checkbox" data-field="tbCommand" ${s.command ? "checked" : ""} />${esc(t(L, "eng.toolbarCommand"))}</label>
-      <label class="check"><input type="checkbox" data-field="tbFilter" ${s.filter ? "checked" : ""} />${esc(t(L, "eng.toolbarFilter"))}</label>
-      <label class="check"><input type="checkbox" data-field="tbView" ${s.view ? "checked" : ""} />${esc(t(L, "eng.toolbarView"))}</label>
     </div>
     <div class="context-note" style="margin-top:10px">${icon("info", "icon-sm")}<span>${esc(t(L, "eng.toolbarsSessionNote"))}</span></div>`,
     confirmLabel: t(L, "common.apply"),
     autofocus: "confirm",
     onConfirm: (data) => {
       pushUndo();
-      state.eng.toolbars = { command: Boolean(data.tbCommand), filter: Boolean(data.tbFilter), view: Boolean(data.tbView) };
+      state.eng.toolbars = { command: Boolean(data.tbCommand) };
       saveEngView();
       render();
     },
@@ -1027,11 +877,9 @@ function toggleToolbar(which) {
    they survive a reload and are not part of the view Undo stack. */
 let barSel = null;
 
-const barSeqAll = () => {
-  const sub = state.route.sub || "activities";
-  const view = sub === "gantt" ? "gantt" : sub === "wbs" ? "wbs" : state.eng.view;
-  return cmdbarRegistry(state, sub, view);
-};
+/* The registry no longer branches on the tab or the view mode (map item 25), so the bar's sequence is one
+   list for the whole workspace, and the only work left here is the default for a route that names no tab. */
+const barSeqAll = () => cmdbarRegistry(state);
 function barSeq() {
   const saved = Array.isArray(state.cmdBar.order) ? state.cmdBar.order : [];
   const idx = (id) => { const i = saved.indexOf(id); return i < 0 ? 1e3 : i; };
@@ -1265,114 +1113,7 @@ function updateRelationship(from, to, patch) {
   render();
 }
 
-/* ---------------- Dialogs: filters, grouping, bars, codes, UDF ---------------- */
-
-function filtersDialog() {
-  const L = state.lang;
-  const disciplines = activityCodeSets.find((s) => s.id === "discipline")?.values || [];
-  openDialog({
-    title: t(L, "eng.filtersTitle"),
-    subtitle: t(L, "eng.filtersDesc"),
-    iconName: "filter",
-    body: `<div class="stack">
-      <label class="field"><span class="field-label">${esc(t(L, "common.status"))}</span>
-        <select class="select" data-field="status">
-          ${["all", "planned", "active", "complete", "critical"].map((s) => `<option value="${s}" ${state.eng.status === s ? "selected" : ""}>${esc(s === "all" ? t(L, "eng.filterAll") : t(L, `common.${s}`) || s)}</option>`).join("")}
-        </select></label>
-      <label class="field"><span class="field-label">${esc(t(L, "eng.codeFilter"))}</span>
-        <select class="select" data-field="codeFilter">
-          <option value="all" ${state.eng.codeFilter === "all" ? "selected" : ""}>${esc(t(L, "eng.allCodes"))}</option>
-          ${disciplines.map((v) => `<option value="${esc(v.code)}" ${state.eng.codeFilter === v.code ? "selected" : ""}>${esc(v.code)} — ${esc(tr(L, v.name))}</option>`).join("")}
-        </select></label>
-      <label class="check"><input type="checkbox" data-field="criticalOnly" ${state.eng.criticalOnly ? "checked" : ""} />${esc(t(L, "eng.filterCritical"))}</label>
-    </div>`,
-    confirmLabel: t(L, "eng.applyFilters"),
-    autofocus: "confirm",
-    onConfirm: (data) => {
-      pushUndo();
-      state.eng.status = data.status || "all";
-      state.eng.codeFilter = data.codeFilter || "all";
-      state.eng.criticalOnly = Boolean(data.criticalOnly);
-      render();
-    },
-  });
-}
-
-function groupSortDialog() {
-  const L = state.lang;
-  const fields = [
-    ["wbs", "eng.groupByWbs"],
-    ["status", "common.status"],
-    ["discipline", "eng.barStyleCode"],
-    ["phase", "eng.groupPhase"],
-    ["critical", "eng.filterCritical"],
-    ["none", "eng.noGrouping"],
-  ];
-  const current = [...state.eng.groupLevels];
-  const level = (i) => `<label class="field"><span class="field-label">${esc(t(L, "eng.level", { n: i + 1 }))}</span>
-    <select class="select" data-field="level${i}">
-      ${fields.map(([k, key]) => `<option value="${k}" ${(current[i] || "none") === k ? "selected" : ""}>${esc(t(L, key))}</option>`).join("")}
-    </select></label>`;
-  const sortKeys = ["id", "name", "duration", "start", "finish", "pct", "float", "cost", "code"];
-  openDialog({
-    title: t(L, "eng.groupAndSort"),
-    subtitle: t(L, "eng.filtersDesc"),
-    iconName: "filter",
-    wide: true,
-    body: `<div class="detail-grid">
-      ${level(0)}${level(1)}${level(2)}
-      <label class="field"><span class="field-label">${esc(t(L, "eng.sortBy"))}</span>
-        <select class="select" data-field="sortKey">
-          ${sortKeys.map((k) => `<option value="${k}" ${state.eng.sort.key === k ? "selected" : ""}>${esc(k === "id" ? t(L, "common.activityId") : k === "name" ? t(L, "common.activityName") : t(L, `common.${k}`) || k)}</option>`).join("")}
-        </select></label>
-      <label class="field"><span class="field-label">${esc(t(L, "eng.sortDirection"))}</span>
-        <select class="select" data-field="sortDir">
-          <option value="1" ${state.eng.sort.dir === 1 ? "selected" : ""}>${esc(t(L, "eng.ascending"))}</option>
-          <option value="-1" ${state.eng.sort.dir === -1 ? "selected" : ""}>${esc(t(L, "eng.descending"))}</option>
-        </select></label>
-    </div>
-    <div class="context-note" style="margin-top:10px">${icon("info", "icon-sm")}<span>${esc(t(L, "eng.groupLevels"))}: ${esc(t(L, "eng.returnWbs"))}</span></div>`,
-    confirmLabel: t(L, "eng.applyFilters"),
-    autofocus: "confirm",
-    onConfirm: (data) => {
-      pushUndo();
-      const levels = [data.level0, data.level1, data.level2].filter((x, i) => x && x !== "none" && [data.level0, data.level1, data.level2].indexOf(x) === i);
-      state.eng.groupLevels = levels.length ? levels : ["wbs"];
-      state.eng.sort = { key: data.sortKey || "id", dir: data.sortDir === "-1" ? -1 : 1 };
-      state.eng.groupCollapsed = {};
-      render();
-    },
-  });
-}
-
-function barStylesDialog() {
-  const L = state.lang;
-  const radios = [["status", "eng.barStyleStatus"], ["critical", "eng.barStyleCritical"], ["code", "eng.barStyleCode"]];
-  openDialog({
-    title: t(L, "eng.barStyles"),
-    subtitle: t(L, "eng.barStyleNote"),
-    iconName: "palette",
-    body: `<div class="stack">
-      ${radios.map(([v, key]) => `<label class="check"><input type="radio" name="barstyle" value="${v}" data-field="barStyle" ${state.eng.barStyle === v ? "checked" : ""} />${esc(t(L, key))}</label>`).join("")}
-      <hr class="divider" />
-      <label class="check"><input type="checkbox" data-field="showLinks" ${state.eng.showLinks ? "checked" : ""} />${esc(t(L, "eng.showLinks"))}</label>
-      <label class="check"><input type="checkbox" data-field="showLinkLabels" ${state.eng.showLinkLabels ? "checked" : ""} />${esc(t(L, "eng.showLinkLabels"))}</label>
-      <label class="check"><input type="checkbox" data-field="showNonWork" ${state.eng.showNonWork ? "checked" : ""} />${esc(t(L, "eng.nonWork"))}</label>
-      <label class="check"><input type="checkbox" data-field="showLegend" ${state.eng.showLegend !== false ? "checked" : ""} />${esc(t(L, "eng.showLegend"))}</label>
-    </div>`,
-    confirmLabel: t(L, "eng.applyFilters"),
-    autofocus: "confirm",
-    onConfirm: (data) => {
-      pushUndo();
-      state.eng.barStyle = data.barStyle || "status";
-      state.eng.showLinks = Boolean(data.showLinks);
-      state.eng.showLinkLabels = Boolean(data.showLinkLabels);
-      state.eng.showNonWork = Boolean(data.showNonWork);
-      state.eng.showLegend = Boolean(data.showLegend);
-      render();
-    },
-  });
-}
+/* ---------------- Dialogs: activity codes, user-defined fields ---------------- */
 
 function activityCodesDialog() {
   const L = state.lang;
@@ -1442,25 +1183,6 @@ function openAssistant() {
   if (assistantState().status === "idle") loadAssistant();
   render();
   setTimeout(() => $('[data-action="close-assistant"]')?.focus(), 30);
-}
-
-function columnDialog() {
-  const L = state.lang;
-  const cols = [
-    ["wbs", "common.wbs"],
-    ["pct", "common.pctComplete"],
-    ["baseline", "common.baseline"],
-    ["cost", "common.cost"],
-    ["status", "common.status"],
-  ];
-  openDialog({
-    title: t(L, "eng.columnsTitle"),
-    subtitle: t(L, "eng.columnsDesc"),
-    iconName: "columns",
-    body: `<div class="stack">${cols.map(([key, label]) => `<label class="check"><input type="checkbox" data-action="toggle-column" data-col="${key}" ${state.eng.columns[key] ? "checked" : ""} />${esc(t(L, label))}</label>`).join("")}</div>`,
-    confirmLabel: t(L, "common.close"),
-    onConfirm: closeDialog,
-  });
 }
 
 /* ---------------- Activity authoring (session-only CRUD) ---------------- */
@@ -1895,19 +1617,42 @@ function actSelectRow(id) {
   actSet({ sel: id });
 }
 
-/** Command-bar and toolbar jump: open the activity's Details on its Resources tab (p.172, p.219). */
-function resGotoActivity(id, ref) {
-  const L = state.lang;
-  if (!actById(id)) { toast(t(L, "eng.resActivities"), t(L, "eng.activityMissing"), "warning"); return; }
-  const view = resView();
-  if (ref) view.sel = ref;
+/* The bound WBS tab (map item 23) keeps its own window state, and the selection is checked against the
+   nodes the read answered: a node the register did not list cannot be selected, so a stale stored id simply
+   falls back to the first served node in the renderer. */
+function wbsUi() {
+  return state.eng.wbs || (state.eng.wbs = { mode: "tree", sel: null, filter: "" });
+}
+
+function wbsSet(patch) {
+  Object.assign(wbsUi(), patch);
   saveEngView();
-  /* The sample details panel now lives on the Gantt route: since map item 22, `#/engineering/activities`
-     is the bound schedule and shows no authored activity, so a jump to a sample row goes to the sample
-     workspace instead of landing on a screen that refuses to name it. */
-  navigateTo("#/engineering/gantt");
-  state.eng.detailTab = "resources";
-  openActivity(id);
+  render();
+}
+
+function wbsSelectNode(id) {
+  const nodes = ((wbsView() || {}).nodes) || [];
+  if (!nodes.some((n) => n.id === id)) return;
+  wbsSet({ sel: id });
+}
+
+/* The bound Gantt tab (map item 25) keeps its own window state for the same reason the other bound tabs do:
+   the row it shows comes from the activity master, so a selection is only meaningful against the ids that
+   read answered. A stored id the master no longer names falls back to the first served row in the renderer. */
+function ganttUi() {
+  return state.eng.gantt || (state.eng.gantt = { sel: null, filter: "" });
+}
+
+function ganttSet(patch) {
+  Object.assign(ganttUi(), patch);
+  saveEngView();
+  render();
+}
+
+function ganttSelectRow(id) {
+  const rows = ((ganttView() || {}).rows) || [];
+  if (!rows.some((r) => r.id === id)) return;
+  ganttSet({ sel: id });
 }
 
 /* Draft-based Add/Modify dialog, like the calendar one: an invalid resource never reaches the pool. */
@@ -2367,13 +2112,6 @@ function calShiftMonth(dir) {
   render();
 }
 
-function calGotoActivity(id) {
-  const L = state.lang;
-  if (!actById(id)) { toast(t(L, "eng.calAssignments"), t(L, "eng.activityMissing"), "warning"); return; }
-  navigateTo("#/engineering/gantt");
-  openActivity(id);
-}
-
 /** p.169 — the resource side of the same link: a resource that names this calendar opens in the
     Resources window, where its Calendar field is the assignment itself. */
 function calGotoResource(id) {
@@ -2710,10 +2448,11 @@ document.addEventListener("click", (e) => {
   if (paletteActivity) { closeDialog(); openActivity(paletteActivity.dataset.paletteActivity); return; }
 
   const el = e.target.closest("[data-action]");
-  /* Three tables select a row by clicking anywhere in it, and none of their rows carry a data-action of
-     its own, so the whole-row hit is resolved here: a calendar row, then the two bound platform tables
-     whose rows are marked `data-res` (map item 21) and `data-act` (map item 22). A row button that does
-     carry its own data-action wins, because `el` is set before this runs. */
+  /* Five tables select a row by clicking anywhere in it, and none of their rows carry a data-action of
+     its own, so the whole-row hit is resolved here: a calendar row, then the four bound platform tables
+     whose rows are marked `data-res` (map item 21), `data-act` (map item 22), `data-wbs` (map item 23) and
+     `data-gantt-row` (map item 25).
+     A row button that does carry its own data-action wins, because `el` is set before this runs. */
   if (!el) {
     const calRow = e.target.closest("[data-cal]");
     if (calRow) { calSelectRow(calRow.dataset.id); return; }
@@ -2722,6 +2461,14 @@ document.addEventListener("click", (e) => {
     else {
       const actRow = e.target.closest("tr[data-act]");
       if (actRow) actSelectRow(actRow.dataset.id);
+      else {
+        const wbsRow = e.target.closest("tr[data-wbs]");
+        if (wbsRow) wbsSelectNode(wbsRow.dataset.id);
+        else {
+          const gtRow = e.target.closest("tr[data-gantt-row]");
+          if (gtRow) ganttSelectRow(gtRow.dataset.id);
+        }
+      }
     }
     return;
   }
@@ -2740,30 +2487,14 @@ document.addEventListener("click", (e) => {
     case "close-assistant": closeDrawers(); break;
     case "open-details": e.stopPropagation(); openActivity(el.dataset.id, el.dataset.tab); break;
     case "toggle-wbs": toggleWbsBranch(el.dataset.node); break;
-    case "toggle-group-band": {
-      pushUndo();
-      const key = el.dataset.group;
-      if (state.eng.groupCollapsed[key]) delete state.eng.groupCollapsed[key];
-      else state.eng.groupCollapsed[key] = true;
-      render();
-      break;
-    }
-    case "expand-all": setAllBranches(false); break;
-    case "collapse-all": setAllBranches(true); break;
-    /* Both of these ask for the authored activity grid, which since map item 22 lives on the Gantt route;
-       the Activities tab itself is the bound schedule and answers only with rows the platform served. */
-    case "show-activities": navigateTo("#/engineering/gantt"); break;
-    case "back-schedule": state.eng.view = "split"; navigateTo("#/engineering/gantt"); break;
+    case "back-schedule": navigateTo("#/engineering/activities"); break;
+    /* The command bar stopped offering this with map item 25; the only live emitter is the drawer's own close
+       button, so the case dismisses the mobile drawer. The desktop dock it used to toggle was the sample
+       activity's panel and is not mounted on any route now, which is also why the case no longer redirects a
+       press from a bound tab to the Gantt route: that route is served, and it shows no dock. */
     case "toggle-details": {
       state.eng.detailsOpen = !state.eng.detailsOpen;
       if (state.eng.detailsOpen) ensureDetailsSelection();
-      /* The dock is the sample activity's details panel, and it is only mounted on the Gantt route;
-         pressing the command from a bound tab therefore goes to the workspace it speaks about rather
-         than toggling state that paints nothing (map item 22). */
-      if (state.eng.detailsOpen && state.route.name === "engineering" && state.route.sub !== "gantt") {
-        navigateTo("#/engineering/gantt");
-        break;
-      }
       render();
       if (state.eng.detailsOpen) focusDetailsToggle();
       break;
@@ -2784,9 +2515,6 @@ document.addEventListener("click", (e) => {
     case "toggle-toolbar": toggleToolbar(el.dataset.bar); break;
     case "activity-codes": activityCodesDialog(); break;
     case "udf": udfDialog(); break;
-    case "bar-styles": barStylesDialog(); break;
-    case "group-sort": groupSortDialog(); break;
-    case "filters": filtersDialog(); break;
     case "add-relationship": addRelationshipDialog(); break;
     case "rel-add": addRelationshipDialog(el.dataset.dir, el.dataset.id); break;
     case "baselines": navigateTo("#/engineering/baselines"); break;
@@ -2809,7 +2537,6 @@ document.addEventListener("click", (e) => {
     }
     case "cal-ex-add": addCalDraftException(); break;
     case "cal-ex-del": removeCalDraftException(el.dataset.ex); break;
-    case "cal-goto-activity": calGotoActivity(el.dataset.id); break;
     case "cal-goto-resource": calGotoResource(el.dataset.id); break;
     /* Resources window: pool view, tabs, demand curve, authoring (Help p.170–186). */
     case "res-select": resSelectRow(el.dataset.id); break;
@@ -2818,16 +2545,18 @@ document.addEventListener("click", (e) => {
     /* Bound Activities tab: grouping, details tab. Selection is handled with the whole-row hit above. */
     case "act-mode": if (ACT_MODES.includes(el.dataset.mode)) actSet({ mode: el.dataset.mode }); break;
     case "act-tab": if (ACT_TABS.includes(el.dataset.tab)) actSet({ tab: el.dataset.tab }); break;
+    /* Bound WBS tab: hierarchy or flat list. Node selection rides the whole-row hit above. */
+    case "wbs-mode": if (WBS_MODES.includes(el.dataset.mode)) wbsSet({ mode: el.dataset.mode }); break;
     case "res-gran": if (RES_GRANS.includes(el.dataset.gran)) resSet({ gran: el.dataset.gran }); break;
     case "res-add": resDialog("add"); break;
     case "res-modify": resDialog("edit", el.dataset.id); break;
     case "res-delete": resDeleteDialog(el.dataset.id); break;
     case "res-rate-add": addResDraftRate(); break;
     case "res-rate-del": removeResDraftRate(Number(el.dataset.i)); break;
-    case "res-goto-activity": resGotoActivity(el.dataset.id, el.dataset.ref); break;
     case "res-assign-add": resAssignDialog(el.dataset.id, el.dataset.kind || "resource"); break;
     case "res-assign-del": resRemoveDialog(el.dataset.id, el.dataset.ref, el.dataset.kind); break;
     case "set-baseline": blockedWrite("eng.setBaseline"); break;
+    case "rel-write-blocked": blockedWrite("eng.rlWritesTitle"); break; /* map item 26: reads only */
     case "rel-remove": removeRelationship(el.dataset.from, el.dataset.to); break;
     case "assign":
     case "level":
@@ -2900,7 +2629,6 @@ document.addEventListener("click", (e) => {
          answers on this register, so nothing is generated in the page. */
       window.print();
       break;
-    case "columns": columnDialog(); break;
     case "add-activity": addActivityDialog(); break;
     case "add-wbs": wbsDialog(null, null); break;
     case "select-activity":
@@ -2941,36 +2669,16 @@ document.addEventListener("click", (e) => {
       render();
       break;
     }
-    case "eng-view": {
-      pushUndo();
-      state.eng.view = el.dataset.view;
-      /* The authored table and bars live on the Gantt route now that the Activities tab is the bound
-         schedule (map item 22), so a view switch pulls the visitor onto that route from any other
-         Engineering tab and repaints in place once they are on it. */
-      if (state.route.name === "engineering" && state.route.sub !== "gantt") {
-        keepEngView = true;
-        navigateTo("#/engineering/gantt");
-      } else {
-        render();
-      }
-      break;
-    }
-    case "gantt-zoom":
-      /* The segmented control picks the baseline scale, so it also clears any drag multiplier —
-         the keyboard-reachable way back from a dragged timescale. */
-      state.eng.zoom = el.dataset.zoom;
-      state.eng.scale = 1;
-      render();
-      toast(t(state.lang, "gantt.zoom"), el.dataset.zoom === "week" ? (state.lang === "fa" ? "نمای هفتگی در محصول، روزها را نشان می‌دهد." : "Week zoom shows daily ticks in the product.") : (state.lang === "fa" ? "نمای ماهانه" : "Month timescale"), "info");
-      break;
+    /* Four preference cases outlive the sample schedule they were written for, because the buttons
+       that ask for them are painted outside it: the Appearance and Language rows of Settings
+       (`screens-other.js:1085, 1089, 1095, 1101`) and the tab rail of the activity drawer the bound
+       Activities tab still opens (`screens-eng.js:481`). Deleting them would ship four dead
+       controls, so they travel with the unit that removes the rest of the command bar. */
     case "density":
       state.density = el.dataset.density;
       writePrefs();
       render();
       toast(t(state.lang, "common.density"), t(state.lang, `common.${state.density}`));
-      break;
-    case "clear-filters":
-      state.eng.filter = ""; state.eng.status = "all"; state.eng.criticalOnly = false; render();
       break;
     case "set-theme":
       state.theme = el.dataset.value;
@@ -2988,6 +2696,9 @@ document.addEventListener("click", (e) => {
       render();
       setTimeout(() => $(`#details-panel [data-tab="${state.eng.detailTab}"], .drawer [data-tab="${state.eng.detailTab}"]`)?.focus(), 10);
       break;
+    /* The sample branch of the portfolio table still emits this row action (`screens-other.js:104`
+       picks `open-live-project` or `open-project` by whether the register was served), so the case
+       that answers it stays while that ternary does. */
     case "open-project": {
       const code = el.dataset.code;
       if (code === "PRJ-2401") navigateTo("#/engineering/activities");
@@ -3016,6 +2727,9 @@ document.addEventListener("click", (e) => {
       else if (state.route.name === "workbench") loadWorkbench({ force: true });
       else if (state.route.name === "engineering" && state.route.sub === "resources") loadResources({ force: true });
       else if (state.route.name === "engineering" && state.route.sub === "activities") loadActivities({ force: true });
+      else if (state.route.name === "engineering" && state.route.sub === "wbs") loadWbs({ force: true });
+      else if (state.route.name === "engineering" && state.route.sub === "gantt") loadGantt({ force: true });
+      else if (state.route.name === "engineering" && state.route.sub === "relationships") loadRelationships({ force: true });
       else loadEnterprise({ force: true });
       /* The provider card is its own read on the assistant screen; a retry re-asks the status
          route so a gateway that was refused, and a gateway merely offline, print their own truth. */
@@ -3074,12 +2788,6 @@ document.addEventListener("click", (e) => {
       const r = el.getBoundingClientRect();
       selectActivity(el.dataset.id);
       activityMenu(r.left, r.bottom + 4, el.dataset.id);
-      break;
-    }
-    case "resize-start": break;
-    case "toggle-column": {
-      state.eng.columns[el.dataset.col] = el.checked;
-      render();
       break;
     }
     case "toggle-setting": {
@@ -3201,6 +2909,20 @@ document.addEventListener("input", (e) => {
   } else if (el.matches('[data-field="actFilter"]')) {
     /* Schedule filter (map item 22): narrows the rows the read answered, and asks the server nothing. */
     actView().filter = el.value;
+    saveEngView();
+    restoreFocus = true;
+    render();
+  } else if (el.matches('[data-field="wbsFilter"]')) {
+    /* Hierarchy filter (map item 23): narrows the nodes the read answered, in the order it answered them,
+       and asks the server nothing. */
+    wbsUi().filter = el.value;
+    saveEngView();
+    restoreFocus = true;
+    render();
+  } else if (el.matches('[data-field="ganttFilter"]')) {
+    /* Track filter (map item 25): narrows the rows the activity master answered, in the order it answered
+       them, and asks the server nothing — the nine reads for this tab already happened on entry. */
+    ganttUi().filter = el.value;
     saveEngView();
     restoreFocus = true;
     render();
@@ -3401,15 +3123,18 @@ function ensureEnvironmentData() {
   if (name === "assistant" && assistantState().status === "idle") loadAssistant();
   if (name === "assistant" && providerState().status === "idle") loadProviderStatus();
   if (name === "workbench" && workbenchState().status === "idle") loadWorkbench();
-  /* The Engineering environment is sample; its Resources and Activities tabs are the two bound surfaces
-     inside it (map items 21 and 22), so a read starts when one of those tabs is entered and no other
-     Engineering tab spends a request. The Activities tab spends four GETs on the schedule family. */
+  /* The Engineering environment is sample; its Resources, Activities, WBS, Gantt and Relationships tabs are the
+     five bound surfaces inside it (map items 21, 22, 23, 25 and 26), so a read starts when one of those tabs is
+     entered and no other Engineering tab spends a request. The Activities tab spends four GETs on the schedule
+     family, the WBS tab two, and the Relationships tab five on edges, overrides, master, settings and snapshot. */
   if (name === "engineering" && state.route.sub === "resources" && resourcesState().status === "idle") loadResources();
   if (name === "engineering" && state.route.sub === "activities" && activitiesState().status === "idle") loadActivities();
+  if (name === "engineering" && state.route.sub === "wbs" && wbsState().status === "idle") loadWbs();
+  if (name === "engineering" && state.route.sub === "gantt" && ganttState().status === "idle") loadGantt();
+  if (name === "engineering" && state.route.sub === "relationships" && relationshipsState().status === "idle") loadRelationships();
 }
 
 state.route = routeFromHash();
-syncViewForRoute();
 
 if (params.get("drawer")) {
   const id = params.get("drawer");
@@ -3424,7 +3149,6 @@ onModelChange(() => render());
 window.addEventListener("hashchange", () => {
   screenOverride = false;
   state.route = routeFromHash();
-  syncViewForRoute();
   closeDialog();
   closeMenu();
   ensureEnvironmentData();

@@ -77,7 +77,7 @@ assert the joined strings, never the leading line alone, and treat each gap as a
 - Four rows still open that window and only one of them is CB-39's: the literal target appears at
   apps/web/src/workspace-desktop-shell.ts:1501 (`project.thresholds`), apps/web/src/workspace-desktop-shell.ts:1644
   (`tools.monitor-thresholds`) and apps/web/src/workspace-desktop-shell.ts:1834 (`toolbar.thresholds-window`), and the
-  rail points at the same window through `win("thresholds")` at apps/web/src/workspace-toolbar-registry.ts:227.
+  rail points at the same window through `win("thresholds")` at apps/web/src/workspace-toolbar-registry.ts:284.
   Measured on the merged head (`cb37-windows-audit.mjs`), `tools.monitor-thresholds` is bound as a command zero times in
   the shell, the registry and main, while the eight windows the CB-37 harness censuses are each bound once or more
   (menu-only 2, rail-only 1, both 5). So layer 1 is one row plus its test, not a sweep: the other three openers are

@@ -369,7 +369,7 @@ def test_turn_id_does_not_leak_into_the_v1_wire_envelope():
     assert result.usage == Usage()
 
 
-# -- migration step 75 (the boot owns the transaction) ---------------------------------
+# -- migration step 76 (the boot owns the transaction) ---------------------------------
 
 def test_the_step_body_creates_locks_and_never_commits():
     from construction_pm.deployment.migrations import (
@@ -378,12 +378,13 @@ def test_the_step_body_creates_locks_and_never_commits():
     )
 
     step = next(entry for entry in PRODUCTION_STEPS if entry.name == "ai-usage-ledger")
-    assert step.version == 75
+    assert step.version == 76
     assert step.revision == 1
-    # 76 "ai-credit-pricing", 77 "ai-credit-settlement" and 78 "ai-credit-sharing" were
-    # appended behind it, so this asserts the slot rather than a tail claim: the ledger
-    # keeps version 75 and appears once.
-    assert PRODUCTION_STEPS[74] is step
+    # main took 75 for "identity-self-registered-account" while this branch was open,
+    # so the ledger lands at 76 with 77 "ai-credit-pricing", 78 "ai-credit-settlement"
+    # and 79 "ai-credit-sharing" behind it. That makes this a slot claim rather than a
+    # tail claim: the ledger keeps version 76 and appears once.
+    assert PRODUCTION_STEPS[75] is step
     assert [entry.name for entry in PRODUCTION_STEPS].count("ai-usage-ledger") == 1
     assert step.run is _initialize_ai_usage_ledger
 

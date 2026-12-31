@@ -73,14 +73,14 @@ const SCHEME_NAME = "Witness Scheme";
 const ELEMENT_SCHEME_NAME = "Element Witness Scheme";
 const ELEMENT_SITE_NAME = "Riverside Element Witness";
 const ELEMENT_SITE_DIRECTORY = "row86-elements";
-const ELEMENT_STYLE = { color: "#123456", formatColor: "#abcdef", x: "3", y: "5", font: "serif", size: "22" };
+const ELEMENT_STYLE = { color: "#123456", format_color: "#abcdef", x: "3", y: "5", font: "serif", size: "22" };
 // Help's Font line offers names; the published page writes a stack. This is the serif stack of the renderer's
 // own table (`src/construction_pm/project_website.py:913-917`), written out here rather than imported so the
 // witness cannot agree with the client about a value the server never paints.
 const SERIF_STACK = "Georgia, 'Times New Roman', serif";
 const ELEMENT_SAMPLE_STYLE = [
   `background:${ELEMENT_STYLE.color}`,
-  `color:${ELEMENT_STYLE.formatColor}`,
+  `color:${ELEMENT_STYLE.format_color}`,
   `position:relative;left:${ELEMENT_STYLE.x}px;top:${ELEMENT_STYLE.y}px`,
   `font-family:${SERIF_STACK}`,
   `font-size:${ELEMENT_STYLE.size}px`,
@@ -512,6 +512,7 @@ async function main() {
   let schemeId = null;
   let elementSchemeId = null;
   let elementSchemeRevision = null;
+  let plainPages = 0;
   try {
     await page.cdp.send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
     await sleep(300);
@@ -652,6 +653,12 @@ async function main() {
       assert(site.openHref && site.openHref.includes(`/p6/project-websites/`) && site.openHref.endsWith(`/files/index.html`),
         `Open link is ${JSON.stringify(site.openHref)}`);
       siteId = site.id;
+      // PWRC-22: the plain file set is measured here so scenarios 06 and 07 can compare a graphics-
+      // free republish against a number this run produced. The literals they used before ("> 8",
+      // "=== 8") were never a measurement. Run 51871587624 had printed 21 plain pages on e1c1cac1e
+      // hours before b68d3eb0d wrote them, and every dispatch that carried them stopped at
+      // scenario 01 on the legend read PWRC-21 repaired, so CI never reached the comparison.
+      plainPages = pages;
       siteHref = site.openHref;
       const file = await fetchResource(page, siteHref);
       assert(file.status === 200, `published index.html answered ${file.status}`);
@@ -756,7 +763,8 @@ async function main() {
       const row = notice.sites.find((entry) => entry.cells[0] === GRAPHICS_SITE_NAME);
       assert(row, `the graphics site is not listed: ${JSON.stringify(notice.sites)}`);
       const pages = Number(row.cells[5]);
-      assert(Number.isFinite(pages) && pages > 8, `a graphics site published ${row.cells[5]} pages, the plain count`);
+      assert(plainPages > 0, "scenario 02 never measured the plain page set");
+      assert(Number.isFinite(pages) && pages > plainPages, `a graphics site published ${row.cells[5]} pages, not more than the plain set of ${plainPages}`);
       assert(row.openHref, "the graphics site has no Open link");
 
       const group = await fetchResource(page, row.openHref.replace("index.html", "graphics/index.html"));
@@ -788,7 +796,7 @@ async function main() {
       await clickAction(page, '[data-pw-action="save-edit"]');
       const saved = await waitForNotice(page, (state) => state.noticeState === "ok" && state.notice.startsWith("Saved"), "graphics-off republish notice");
       const savedRow = saved.sites.find((entry) => entry.id === row.id);
-      assert(savedRow && Number(savedRow.cells[5]) === 8, `the graphics-free republish served ${savedRow?.cells[5]} pages`);
+      assert(savedRow && Number(savedRow.cells[5]) === plainPages, `the graphics-free republish served ${savedRow?.cells[5]} pages, not the plain set of ${plainPages} this run measured`);
       const gone = await fetchResource(page, row.openHref.replace("index.html", "graphics/index.html"));
       assert(gone.status === 404, `the removed graphics index still answers ${gone.status}`);
       await capture(page, "06-graphics-tab");
@@ -855,7 +863,8 @@ async function main() {
       const row = notice.sites.find((entry) => entry.cells[0] === REPORTS_SITE_NAME);
       assert(row, `the reports site is not listed: ${JSON.stringify(notice.sites)}`);
       const pages = Number(row.cells[5]);
-      assert(pages > 8, `a reports site published ${row.cells[5]} pages, the plain count`);
+      assert(plainPages > 0, "scenario 02 never measured the plain page set");
+      assert(pages > plainPages, `a reports site published ${row.cells[5]} pages, not more than the plain set of ${plainPages}`);
       assert(row.openHref, "the reports site has no Open link");
 
       const group = await fetchResource(page, row.openHref.replace("index.html", "reports/index.html"));
@@ -889,7 +898,7 @@ async function main() {
       await clickAction(page, '[data-pw-action="save-edit"]');
       const saved = await waitForNotice(page, (state) => state.noticeState === "ok" && state.notice.startsWith("Saved"), "reports-off republish notice");
       const savedRow = saved.sites.find((entry) => entry.id === row.id);
-      assert(savedRow && Number(savedRow.cells[5]) === 8, `the reports-free republish served ${savedRow?.cells[5]} pages`);
+      assert(savedRow && Number(savedRow.cells[5]) === plainPages, `the reports-free republish served ${savedRow?.cells[5]} pages, not the plain set of ${plainPages} this run measured`);
       const gone = await fetchResource(page, row.openHref.replace("index.html", "reports/index.html"));
       assert(gone.status === 404, `the removed reports index still answers ${gone.status}`);
       await capture(page, "07-reports-tab");
@@ -929,7 +938,7 @@ async function main() {
         `an untouched item already paints a rule: ${JSON.stringify(picked.elements.sample)}`,
       );
       await setTextField(page, '[data-pw-element-field="color"]', ELEMENT_STYLE.color);
-      await setTextField(page, '[data-pw-element-field="format_color"]', ELEMENT_STYLE.formatColor);
+      await setTextField(page, '[data-pw-element-field="format_color"]', ELEMENT_STYLE.format_color);
       await setTextField(page, '[data-pw-element-field="x"]', ELEMENT_STYLE.x);
       await setTextField(page, '[data-pw-element-field="y"]', ELEMENT_STYLE.y);
       await page.setSelect('[data-pw-element-field="font"]', ELEMENT_STYLE.font);
@@ -944,6 +953,7 @@ async function main() {
         `the eight lines are painted in a different order than Help prints them: ${JSON.stringify(typed.elements.controls.map((row) => row.field))}`,
       );
       for (const field of ["color", "format_color", "x", "y", "font", "size"]) {
+        assert(field in ELEMENT_STYLE, `${field} is not a key of this run's ELEMENT_STYLE fixture, so the comparison below could only fail by luck`);
         assert(answerOf(field) === ELEMENT_STYLE[field], `${field} answers ${JSON.stringify(answerOf(field))}, not ${JSON.stringify(ELEMENT_STYLE[field])}`);
       }
       assert(answerOf("bold") === true, `B is ${JSON.stringify(answerOf("bold"))}`);
@@ -1018,7 +1028,7 @@ async function main() {
       elementSchemeRevision = stored.revision;
       assert(
         JSON.stringify(stored.elements?.["site-name"]) ===
-          JSON.stringify({ color: ELEMENT_STYLE.color, format_color: ELEMENT_STYLE.formatColor, x: 3, y: 5, font: ELEMENT_STYLE.font, size: 22, bold: true, italic: null }),
+          JSON.stringify({ color: ELEMENT_STYLE.color, format_color: ELEMENT_STYLE.format_color, x: 3, y: 5, font: ELEMENT_STYLE.font, size: 22, bold: true, italic: null }),
         `the stored site-name style is ${JSON.stringify(stored.elements?.["site-name"])}`,
       );
       assert(
@@ -1043,7 +1053,7 @@ async function main() {
       };
       assert(
         JSON.stringify(keptAnswers(reloaded)) ===
-          JSON.stringify({ color: ELEMENT_STYLE.color, x: ELEMENT_STYLE.x, y: ELEMENT_STYLE.y, font: ELEMENT_STYLE.font, size: ELEMENT_STYLE.size, format_color: ELEMENT_STYLE.formatColor, bold: true, italic: false }),
+          JSON.stringify({ color: ELEMENT_STYLE.color, x: ELEMENT_STYLE.x, y: ELEMENT_STYLE.y, font: ELEMENT_STYLE.font, size: ELEMENT_STYLE.size, format_color: ELEMENT_STYLE.format_color, bold: true, italic: false }),
         `Load did not return the eight stored lines: ${JSON.stringify(keptAnswers(reloaded))}`,
       );
       assert(

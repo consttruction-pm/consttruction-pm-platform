@@ -1,0 +1,80 @@
+=== P9 the committed tree, read back from the object store
+    commit 531b180887 | base 19a0d31c39
+    subject: test(v26-e2e): compare page counts to what the run measured
+    paths: 12 | +1114 -4
+      +13   -4    apps/web/e2e/project-website-v26.mjs
+      +79   -0    docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md
+      +60   -0    docs/workspace/evidence/line3-pwrc22-plain-page-count-2026-12-29/logs/gates.log
+      +28   -0    docs/workspace/evidence/line3-pwrc22-plain-page-count-2026-12-29/logs/project-website-v26.mjs.lo
+      +14   -0    docs/workspace/evidence/line3-pwrc22-plain-page-count-2026-12-29/logs/register-row.log
+      +107  -0    docs/workspace/evidence/line3-pwrc22-plain-page-count-2026-12-29/logs/repair.log
+      +25   -0    docs/workspace/evidence/line3-pwrc22-plain-page-count-2026-12-29/logs/seam-survey.log
+      +59   -0    docs/workspace/evidence/line3-pwrc22-plain-page-count-2026-12-29/logs/validation.log
+      +88   -0    docs/workspace/evidence/line3-pwrc22-plain-page-count-2026-12-29/logs/witness-run.log
+      +106  -0    docs/workspace/evidence/line3-pwrc22-plain-page-count-2026-12-29/witness.json
+      +147  -0    docs/workspace/evidence/line3-pwrc22-plain-page-count-2026-12-29/witness.md
+      +388  -0    tests/test_pwrc22_plain_page_count.py
+
+=== P9b the two artifact copies, as blobs
+    …/line3-pwrc22-plain-page-count-2026-12-29/witness.json    blob  3784 B 6882720306 crlf 0 | artifact  3784 B 6882720306 | identical: True
+    …/line3-pwrc22-plain-page-count-2026-12-29/logs/project-website-v26.mjs.log blob  1817 B 0f7dd255af crlf 0 | artifact  1817 B 0f7dd255af | identical: True
+
+=== P9c the harness blob, landed base against this commit
+    19a0d31c39 |  73422 B | crlf 0 | bare LF 1194 | sha 865ac3e3ff
+      plainPages occurrences: 0 | "> 8": 2 | "=== 8": 2 | "=== plainPages": 0
+      scenarios declared: 01 02 03 04 05 06 07 08 09 10
+    HEAD |  74315 B | crlf 0 | bare LF 1203 | sha 8d023aeac5
+      plainPages occurrences: 12 | "> 8": 1 | "=== 8": 1 | "=== plainPages": 2
+      scenarios declared: 01 02 03 04 05 06 07 08 09 10
+
+=== P9c2 where the retired literals still appear in this commit
+    19a0d31c39 | 4 lines carry one of the two literal strings
+      assert line 759   assert(Number.isFinite(pages) && pages > 8, `a graphics site published ${row.cells[5]} pages, the plain count`);
+      assert line 791   assert(savedRow && Number(savedRow.cells[5]) === 8, `the graphics-free republish served ${savedRow?.cells[5]} pages`);
+      assert line 858   assert(pages > 8, `a reports site published ${row.cells[5]} pages, the plain count`);
+      assert line 892   assert(savedRow && Number(savedRow.cells[5]) === 8, `the reports-free republish served ${savedRow?.cells[5]} pages`);
+    blob 73422 B + 1194 LF records = 74616 B, the working copy the repair log measured
+    HEAD | 2 lines carry one of the two literal strings
+      prose  line 657   // free republish against a number this run produced. The literals they used before ("> 8",
+      prose  line 658   // "=== 8") were never a measurement. Run 51871587624 had printed 21 plain pages on e1c1cac1e
+    blob 74315 B + 1203 LF records = 75518 B, the working copy the repair log measured
+
+=== P9d the line regime of every path this unit adds or moves
+    12 paths | index eol: {'i/lf': 12} | working eol: {'w/crlf': 9, 'w/lf': 3}
+    note: with core.autocrlf=true and no .gitattributes, LF blobs check out CRLF on this host; the three paths
+    that stay w/lf are the two artifact copies and the new test file, which carry no CR to re-flow.
+
+=== P25 the artifact copies, re-measured as objects at the head this branch is offered with
+    head 8e00f04e20 | origin/main 94b776b569
+    witness.json
+      artifact    3784 B | crlf   0 | bare LF 105 | sha256 6882720306
+      blob @HEAD  3784 B | crlf   0 | bare LF 105 | sha256 6882720306 | blob == artifact bytes: True
+      worktree    3889 B | crlf 105 | bare LF   0 | sha256 f575ea4521 | worktree LF-normalised == artifact: True
+    logs/project-website-v26.mjs.log
+      artifact    1817 B | crlf   0 | bare LF  28 | sha256 0f7dd255af
+      blob @HEAD  1817 B | crlf   0 | bare LF  28 | sha256 0f7dd255af | blob == artifact bytes: True
+      worktree    1845 B | crlf  28 | bare LF   0 | sha256 a9316d9794 | worktree LF-normalised == artifact: True
+    so what ships is byte-identical to the artifact; the bytes in this directory are the same text in the CRLF
+    regime this host checks out (3889 B with 105 CR, 1845 B with 28 CR). Both identities hold: True
+
+=== P25b the line regime of every path this unit carries, as the index and the worktree hold them now
+    tracked under the pack: 9 paths | index eol: {'i/lf': 9} | working eol: {'w/crlf': 9}
+    untracked under the pack (join the next commit): 8 paths | index eol: {'i/': 8} | working eol: {'w/crlf': 8}
+      i/        w/crlf    logs/committed-blob.log
+      i/        w/crlf    logs/gates-replay.log
+      i/        w/crlf    logs/gates-seated.log
+      i/lf      w/crlf    logs/gates.log
+      i/        w/crlf    logs/kb07-readings.log
+      i/        w/crlf    logs/number-pre-land.log
+      i/        w/crlf    logs/number-recheck.log
+      i/lf      w/crlf    logs/project-website-v26.mjs.log
+      i/lf      w/crlf    logs/register-row.log
+      i/lf      w/crlf    logs/repair.log
+      i/        w/crlf    logs/reseat.log
+      i/        w/crlf    logs/seam-after-commit.log
+      i/lf      w/crlf    logs/seam-survey.log
+      i/lf      w/crlf    logs/validation.log
+      i/lf      w/crlf    logs/witness-run.log
+      i/lf      w/crlf    witness.json
+      i/lf      w/crlf    witness.md
+

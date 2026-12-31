@@ -3,6 +3,11 @@
    Command bar, WBS tree, grouped rows, docked details, Gantt bar styles.
    Every colour resolves to an approved CUBI token; no custom hex is added.
    Loaded after app.css so the professional surface can extend older rules.
+   Map item 25 deleted the sample schedule workspace from the Gantt route, so the sections marked
+   (orphaned) below have no emitter a route can reach. They stay until the dead renderers in
+   screens-core.js that still name these classes go with them, which is the open item the map
+   records under item 25; removing a rule here before that would change nothing on screen and would
+   hide the one remaining trace of what still has to go.
    ========================================================================== */
 
 .eng-workspace { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
@@ -162,7 +167,8 @@
 .wbs-wrap .wbs-table { min-width: 820px; }
 .wbs-table .row-wbs { cursor: pointer; }
 
-/* ---- Docked details ---- */
+/* ---- Docked details ---- (orphaned by map item 25: the Gantt route now serves nine reads and mounts
+   no dock; `#eng-dock` and `.details-resizer` have no emitter anywhere in apps/web/identity) */
 .eng-dock {
   flex: 1; min-height: 0; display: grid;
   grid-template-columns: minmax(0, 1fr) 5px var(--details-w, 380px);
@@ -237,7 +243,8 @@
 }
 .evidence-box .icon { color: var(--cubi-accent); flex: none; }
 
-/* ---- Gantt: summaries, non-working time, bar styles, label rail ---- */
+/* ---- Gantt: summaries, non-working time, bar styles, label rail ---- (orphaned by map item 25; the
+   served track is styled by `.gs-*` in app.css and shares none of these classes) */
 .gantt__nonwork {
   position: absolute; top: 0; bottom: 0; z-index: 2; pointer-events: none;
   background: rgba(120, 135, 155, .14);

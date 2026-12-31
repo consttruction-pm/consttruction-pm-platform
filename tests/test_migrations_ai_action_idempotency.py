@@ -60,6 +60,7 @@ _PENDING_NAMES = [
     "project-website-report-columns",
     "mcp-project-selection-register",
     "project-website-scheme-elements",
+    "identity-self-registered-account",
     "ai-usage-ledger",
     "ai-credit-pricing",
     "ai-credit-settlement",
@@ -242,6 +243,7 @@ def test_a_database_recorded_through_step_51_applies_the_steps_after_it() -> Non
         76,
         77,
         78,
+        79,
     ]
     assert [step["name"] for step in report.applied] == _PENDING_NAMES
     assert not report.failed
@@ -381,7 +383,7 @@ def test_a_production_shaped_database_starts_answering_proposal_writes() -> None
 
         report = apply_migrations(connection)
 
-        assert [step["version"] for step in report.applied] == [52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78]
+        assert [step["version"] for step in report.applied] == [52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79]
         assert [step["name"] for step in report.applied] == _PENDING_NAMES
         assert not report.failed
         # Nothing about the recorded steps changed, so the boot that repairs the gap

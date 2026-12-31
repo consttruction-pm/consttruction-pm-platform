@@ -145,6 +145,7 @@ def test_the_step_holds_its_slot_in_a_contiguous_registry() -> None:
         "project-website-report-columns",
         "mcp-project-selection-register",
         "project-website-scheme-elements",
+        "identity-self-registered-account",
         "ai-usage-ledger",
         "ai-credit-pricing",
         "ai-credit-settlement",
@@ -255,6 +256,7 @@ def test_a_database_recorded_through_the_summary_register_applies_the_widening_a
         76,
         77,
         78,
+        79,
     ]
     assert not report.failed, [entry["signature"] for entry in report.failed]
     assert report.drift is None, report.drift
@@ -296,6 +298,7 @@ def test_the_steps_after_the_summary_register_are_named() -> None:
         "project-website-report-columns",
         "mcp-project-selection-register",
         "project-website-scheme-elements",
+        "identity-self-registered-account",
         "ai-usage-ledger",
         "ai-credit-pricing",
         "ai-credit-settlement",

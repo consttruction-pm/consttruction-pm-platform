@@ -270,6 +270,7 @@ def test_the_step_holds_the_tail_of_a_contiguous_registry() -> None:
         "project-website-report-columns",
         "mcp-project-selection-register",
         "project-website-scheme-elements",
+        "identity-self-registered-account",
         "ai-usage-ledger",
         "ai-credit-pricing",
         "ai-credit-settlement",
@@ -307,6 +308,7 @@ def test_a_database_recorded_through_the_widening_applies_only_this_register() -
         76,
         77,
         78,
+        79,
     ]
     assert [step["name"] for step in report.applied] == [
         _STEP_NAME,
@@ -325,6 +327,7 @@ def test_a_database_recorded_through_the_widening_applies_only_this_register() -
         "project-website-report-columns",
         "mcp-project-selection-register",
         "project-website-scheme-elements",
+        "identity-self-registered-account",
         "ai-usage-ledger",
         "ai-credit-pricing",
         "ai-credit-settlement",
@@ -436,6 +439,7 @@ def test_a_deployment_without_the_baseline_register_starts_answering_a_baseline_
             76,
             77,
             78,
+            79,
         ]
         assert [step["name"] for step in report.applied] == [
             _STEP_NAME,
@@ -454,6 +458,7 @@ def test_a_deployment_without_the_baseline_register_starts_answering_a_baseline_
             "project-website-report-columns",
             "mcp-project-selection-register",
             "project-website-scheme-elements",
+            "identity-self-registered-account",
             "ai-usage-ledger",
             "ai-credit-pricing",
             "ai-credit-settlement",

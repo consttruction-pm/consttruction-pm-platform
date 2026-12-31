@@ -29,7 +29,7 @@ this engine reads the facts that ledger stores, it does not redefine them.
 
 Two stores sit behind the one ``PricingCatalog`` protocol, mirroring the ledger:
 ``InMemoryPricingCatalog`` for dev/preview/CI and ``PostgresPricingCatalog`` for
-durable operation, whose schema migration step 76 ("ai-credit-pricing") installs.
+durable operation, whose schema migration step 77 ("ai-credit-pricing") installs.
 The tables ship EMPTY — no provider price is seeded anywhere (the FX and margin
 baselines in ``PricingPolicy`` are the owner-approved policy parameters of 84721
 §2, not prices) — so until an operator installs a versioned tariff every quote
@@ -411,7 +411,7 @@ def price_usage(
 
 # -- durable catalog ---------------------------------------------------------------
 #
-# Migration step 76 ("ai-credit-pricing") installs this schema through
+# Migration step 77 ("ai-credit-pricing") installs this schema through
 # ``initialize()``; nothing here runs DDL at boot. Unlike the usage ledger these
 # tables are NOT append-only, because operating a catalog legitimately means
 # being able to switch a tariff off — but a rate row is never repriced in place:

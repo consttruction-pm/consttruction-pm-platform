@@ -34,10 +34,20 @@ name and is gone; the ratchet leg stays so that any future entry has to earn its
 The dual-regime leg is the fence's own HS-030: the same source bytes, written with LF and with CRLF endings, must
 give the same findings, or the instrument is the very defect it reports.
 
+HS-036 closed two seams this fence carried. A flagless walk printed its finding and exited 0, so the run the usage
+line invites answered green on a hazard it had just named; it refuses now, with `--report-only` as the explicit
+opt-out and `--check` accepted and meaningless. And an `--except` entry whose file the walk covered but produced no
+finding was a carve-out that outlived its defect, visible only to the leg below - the tool states it now and refuses
+on it. That leg stopped trusting a printed count too: with a list it re-audits every named file, and with the list
+gone - which is what PUB-001f left - it scores the tree unqualified.
+
 """
 
 import importlib.util
+import json
+import os
 import pathlib
+import re
 import subprocess
 import sys
 
@@ -145,8 +155,12 @@ def test_the_gate_passes_its_own_control():
     """--control plants one falsification per claim; a plant that cannot bite exits non-zero."""
     proc = run_tool("--control")
     assert proc.returncode == 0, proc.stdout + proc.stderr
-    assert "3 plants, 0 not biting" in proc.stdout, proc.stdout
-    for claim in ("lf-needle-on-raw-read", "bare-lf-split-on-raw-read", "crlf-needle-on-read"):
+    # three AST plants plus the four list conditions HS-037 names: missing, unreadable, empty, and the good list
+    # whose reading proves the other three are a judgement rather than a default.
+    assert "7 plants, 0 not biting" in proc.stdout, proc.stdout
+    for claim in ("lf-needle-on-raw-read", "bare-lf-split-on-raw-read", "crlf-needle-on-read",
+                  "exception-list-missing", "exception-list-unreadable", "exception-list-empty",
+                  "exception-list-read"):
         assert "%s: bites" % claim in proc.stdout, proc.stdout
 
 
@@ -258,3 +272,180 @@ def test_an_exception_that_stops_biting_is_itself_a_refusal():
         hits = load_tool().audit_file(str(REPO / rel))
         assert hits, "%s no longer carries a finding, so its exception must go" % rel
 
+
+def test_a_flagless_walk_refuses_on_a_finding(tmp_path):
+    """HS-036's seam, planted rather than asserted from the diff.
+
+    The usage line invites a bare run, and a bare run of the fence as shipped by HS-032 printed its finding and
+    exited 0: the verdict depended on an argument, which is the same defect the fence exists to refuse.
+    """
+    audit_src(tmp_path, HS030_PREFIX)
+    proc = run_tool("--repo=%s" % str(tmp_path), "--file=fixture_under_test.py")
+    assert proc.returncode == 1, proc.stdout + proc.stderr
+    assert "refusing: 1 instrument(s) can answer differently on a different host" in proc.stdout, proc.stdout
+    assert proc.stdout.rstrip().endswith("3 claims, 1 refusing"), proc.stdout
+
+
+def test_report_only_is_the_explicit_opt_out_and_says_so(tmp_path):
+    """The audit use stays available - a walk that is not a gate - but only when asked for, on its own line."""
+    audit_src(tmp_path, HS030_PREFIX)
+    proc = run_tool("--repo=%s" % str(tmp_path), "--file=fixture_under_test.py", "--report-only")
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert "fixture_under_test.py:9 lf-needle-on-raw-read" in proc.stdout, proc.stdout
+    assert proc.stdout.rstrip().endswith("3 claims, 0 refusing (report-only)"), proc.stdout
+
+
+def test_check_is_still_accepted_and_changes_nothing(tmp_path):
+    """CI's leg spells the gate `--check`; keeping that spelling alive is what stops the repair being a rename."""
+    audit_src(tmp_path, HS030_PREFIX)
+    bare = run_tool("--repo=%s" % str(tmp_path), "--file=fixture_under_test.py")
+    flagged = run_tool("--repo=%s" % str(tmp_path), "--file=fixture_under_test.py", "--check")
+    assert (bare.returncode, flagged.returncode) == (1, 1), (bare.returncode, flagged.returncode)
+    assert bare.stdout == flagged.stdout, (bare.stdout, flagged.stdout)
+
+
+def test_a_listed_exception_that_shelters_nothing_refuses_the_walk(tmp_path):
+    """The ratchet that lived only in one leg now lives in the tool, so it bites wherever the fence runs."""
+    (tmp_path / "clean.py").write_text('src = (R / "a.ts").read_text(encoding="utf-8")\n',
+                                       encoding="utf-8", newline="\n")
+    exc = tmp_path / "stale.exceptions"
+    exc.write_text("clean.py\n", encoding="utf-8", newline="\n")
+    proc = run_tool("--repo=%s" % str(tmp_path), "--file=clean.py", "--except=%s" % str(exc))
+    assert proc.returncode == 1, proc.stdout + proc.stderr
+    assert "listed exceptions sheltering nothing: clean.py" in proc.stdout, proc.stdout
+    assert "refusing: 1 listed exception(s) the walk covered and sheltered nothing" in proc.stdout, proc.stdout
+    assert "can answer differently" not in proc.stdout, proc.stdout
+    assert proc.stdout.rstrip().endswith("3 claims, 1 refusing"), proc.stdout
+
+
+def test_an_exception_outside_the_walked_set_is_not_read_as_stale(tmp_path):
+    """Naming a file this walk does not cover is a narrower question than naming one it covered and cleared."""
+    (tmp_path / "clean.py").write_text('src = (R / "a.ts").read_text(encoding="utf-8")\n',
+                                       encoding="utf-8", newline="\n")
+    exc = tmp_path / "elsewhere.exceptions"
+    exc.write_text("not_in_this_walk.py\n", encoding="utf-8", newline="\n")
+    proc = run_tool("--repo=%s" % str(tmp_path), "--file=clean.py", "--except=%s" % str(exc))
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert "listed exceptions sheltering nothing: none" in proc.stdout, proc.stdout
+
+
+def test_the_two_refusal_reasons_are_counted_separately(tmp_path):
+    """A surviving finding and an exception that shelters nothing in one walk add up rather than mask each other."""
+    (tmp_path / "clean.py").write_text('src = (R / "a.ts").read_text(encoding="utf-8")\n',
+                                       encoding="utf-8", newline="\n")
+    exc = tmp_path / "both.exceptions"
+    exc.write_text("clean.py\n", encoding="utf-8", newline="\n")
+    audit_src(tmp_path, HS030_PREFIX)
+    proc = run_tool("--repo=%s" % str(tmp_path), "--file=clean.py", "--file=fixture_under_test.py",
+                    "--except=%s" % str(exc))
+    assert proc.returncode == 1, proc.stdout + proc.stderr
+    assert "refusing: 1 instrument(s)" in proc.stdout and "sheltered nothing" in proc.stdout, proc.stdout
+    assert proc.stdout.rstrip().endswith("3 claims, 2 refusing"), proc.stdout
+
+
+# --- HS-037: the list itself has to be read, or the walk has to say it was not ----------------------------------------
+
+
+def _clean_repo(tmp_path):
+    """A repo-shaped fixture with one hazard, so a refusal has a finding to be counted against."""
+    (tmp_path / "clean.py").write_text('src = (R / "a.ts").read_text(encoding="utf-8")\n',
+                                       encoding="utf-8", newline="\n")
+    audit_src(tmp_path, HS030_PREFIX)
+    return tmp_path
+
+
+def test_a_missing_exception_list_refuses_rather_than_passing_quietly(tmp_path):
+    """HS-037's seam, planted: `--except` on a path that is not there used to be the same walk as no list at all.
+
+    PUB-001f (D-744) deleted `lf-needle-audit.exceptions` at its source, so every caller still spelling the flag is
+    naming a file that does not exist. The pre-repair reader asked `os.path.exists`, got no, kept an empty set, and
+    the walk printed `0 findings` at exit 0 exactly as it does when a list is honoured.
+    """
+    _clean_repo(tmp_path)
+    out = tmp_path / "walk.json"
+    proc = run_tool("--repo=%s" % str(tmp_path), "--file=clean.py", "--file=fixture_under_test.py",
+                    "--except=no-such.exceptions", "--json=%s" % str(out))
+    assert proc.returncode == 1, proc.stdout + proc.stderr
+    assert "exception list: missing (no-such.exceptions)" in proc.stdout, proc.stdout
+    assert "refusing: the named exception list reads missing, so nothing it was asked to shelter was read" \
+        in proc.stdout, proc.stdout
+    assert proc.stdout.rstrip().endswith("3 claims, 2 refusing"), proc.stdout
+    payload = json.loads(out.read_text(encoding="utf-8"))
+    assert sorted(payload["exception_list"]) == ["entries", "path", "status"], payload["exception_list"]
+    assert payload["exception_list"]["status"] == "missing", payload
+    assert payload["exception_list"]["entries"] == 0, payload
+    assert os.path.basename(payload["exception_list"]["path"]) == "no-such.exceptions", payload
+    assert os.path.isabs(payload["exception_list"]["path"]), payload
+
+
+def test_a_directory_and_an_empty_list_are_named_as_what_they_are(tmp_path):
+    """Two more ways to hand the tool a list that shelters nothing, each with its own condition on the wire."""
+    _clean_repo(tmp_path)
+    (tmp_path / "dir.list").mkdir()
+    empty = tmp_path / "empty.exceptions"
+    empty.write_text("# a list whose only entry was repaired away\n", encoding="utf-8", newline="\n")
+    as_dir = run_tool("--repo=%s" % str(tmp_path), "--file=clean.py", "--except=dir.list")
+    as_empty = run_tool("--repo=%s" % str(tmp_path), "--file=clean.py", "--except=empty.exceptions")
+    assert (as_dir.returncode, as_empty.returncode) == (1, 1), (as_dir.returncode, as_empty.returncode)
+    assert "exception list: unreadable (dir.list)" in as_dir.stdout, as_dir.stdout
+    assert "exception list: empty (empty.exceptions)" in as_empty.stdout, as_empty.stdout
+    # the pre-repair shape: an empty file and no file looked identical, so a ratchet could vanish without a word
+    assert "before exceptions" not in as_dir.stdout and "before exceptions" not in as_empty.stdout, \
+        (as_dir.stdout, as_empty.stdout)
+
+
+def test_a_list_that_actually_reads_says_nothing_about_itself(tmp_path):
+    """Non-vacuity: the loud line is a judgement about the list, not a caption every `--except` walk grows."""
+    _clean_repo(tmp_path)
+    good = tmp_path / "real.exceptions"
+    good.write_text("fixture_under_test.py\n", encoding="utf-8", newline="\n")
+    proc = run_tool("--repo=%s" % str(tmp_path), "--file=clean.py", "--file=fixture_under_test.py",
+                    "--except=%s" % str(good))
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert "exception list:" not in proc.stdout, proc.stdout
+    assert "before exceptions: 1 findings, 1 suppressed by real.exceptions" in proc.stdout, proc.stdout
+    assert proc.stdout.rstrip().endswith("3 claims, 0 refusing"), proc.stdout
+
+
+def test_the_list_name_resolves_against_the_repo_and_not_the_cwd(tmp_path):
+    """`--file`, `--dir` and `--all` all resolve against `--repo`; a `--except` that did not was honoured from one
+    directory and silently ignored from the next, which is how a green walk could be produced without moving the tree."""
+    _clean_repo(tmp_path)
+    good = tmp_path / "real.exceptions"
+    good.write_text("fixture_under_test.py\n", encoding="utf-8", newline="\n")
+    elsewhere = tmp_path / "cwd"
+    elsewhere.mkdir()
+    from_here = run_tool("--repo=%s" % str(tmp_path), "--file=fixture_under_test.py", "--except=real.exceptions")
+    from_there = run_tool("--repo=%s" % str(tmp_path), "--file=fixture_under_test.py",
+                          "--except=real.exceptions", cwd=elsewhere)
+    assert (from_here.returncode, from_there.returncode) == (0, 0), (from_here.stdout, from_there.stdout)
+    assert from_here.stdout == from_there.stdout, (from_here.stdout, from_there.stdout)
+    assert "suppressed by real.exceptions" in from_there.stdout, from_there.stdout
+    # and the same relative name from the same other directory, with no list behind it, is now a named refusal
+    from_root = run_tool("--repo=%s" % str(tmp_path), "--file=clean.py", "--except=real.exceptions",
+                       cwd=tmp_path)
+    assert from_root.returncode == 0, from_root.stdout  # the list is there; nothing to refuse
+    gone = run_tool("--repo=%s" % str(tmp_path), "--file=clean.py", "--except=absent.exceptions", cwd=elsewhere)
+    assert gone.returncode == 1 and "exception list: missing (absent.exceptions)" in gone.stdout, gone.stdout
+
+
+def test_report_only_declines_the_exit_and_not_the_information(tmp_path):
+    """No escape hatch: the audit opt-out still prints the condition it is opting out of, and marks itself."""
+    _clean_repo(tmp_path)
+    proc = run_tool("--repo=%s" % str(tmp_path), "--file=clean.py", "--report-only", "--except=no-such.exceptions")
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert "exception list: missing (no-such.exceptions)" in proc.stdout, proc.stdout
+    assert proc.stdout.rstrip().endswith("3 claims, 0 refusing (report-only)"), proc.stdout
+
+
+def test_no_workflow_leg_names_the_flag_this_row_polices():
+    """Why a loud list cannot redden a deployment on its own: the census of callers, taken from the tree it lands in."""
+    spelled = [p for p in (REPO / ".github").rglob("*.yml") if "--except" in p.read_text(encoding="utf-8",
+                                                                                         errors="replace")]
+    assert spelled == [], spelled
+    ci = (REPO / ".github/workflows/ci.yml").read_text(encoding="utf-8", errors="replace")
+    assert "run: python -m pytest -q" in ci, ci
+    assert "lf-needle-audit" not in ci, ci
+    named = subprocess.run(["git", "-C", str(REPO), "grep", "-l", "--", "--except", "HEAD"],
+                           capture_output=True, text=True, encoding="utf-8", errors="replace").stdout
+    assert len([x for x in named.splitlines() if x.strip()]) >= 1, named

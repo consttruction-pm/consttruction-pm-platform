@@ -63,7 +63,7 @@ def test_the_step_is_registered_once_as_the_current_version() -> None:
     # AI usage ledger, the versioned CUBI Credits pricing catalog, the credit
     # settlement lifecycle that spends from it, and the shared-wallet allocations that
     # let a member spend from the owner's balance under caps.
-    assert len(PRODUCTION_STEPS) == 78
+    assert len(PRODUCTION_STEPS) == 79
     assert step.revision == 1
     assert step.run is _initialize_report_organizations
     assert [entry.version for entry in PRODUCTION_STEPS] == list(
@@ -120,6 +120,7 @@ def test_a_database_recorded_through_step_42_applies_the_new_registers() -> None
         76,
         77,
         78,
+        79,
     ]
     assert report.drift is None, report.drift
     assert sorted(report.already_applied) == list(range(1, 43))

@@ -4,7 +4,7 @@ The pricing catalog (``ai_credit_pricing``) turns usage into money. This module
 turns money into a *state machine that runs before and after the provider call*,
 which is what 84721 §4 asks for and what a plain usage ledger cannot express:
 an append-only ledger records what was consumed, while a hold has to be created,
-moved, and sometimes returned. Three tables, created by migration step 77
+moved, and sometimes returned. Three tables, created by migration step 78
 "ai-credit-settlement", all keyed by the usage ledger's ``turn_id``:
 
 * ``ai_credit_wallet`` — one row per wallet-owning subject: ``balance_credits``

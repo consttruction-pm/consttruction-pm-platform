@@ -1,0 +1,106 @@
+{
+  "contract": "cubi-project-website-v26.v1",
+  "baseUrl": "http://127.0.0.1:35189",
+  "gitHead": "19a0d31c3946b005910833ebffb514c7b836ae85",
+  "testedCodeSha": "19a0d31c3946b005910833ebffb514c7b836ae85",
+  "capturedAt": "2026-12-29T03:08:19.322Z",
+  "scenarios": [
+    {
+      "id": "01",
+      "name": "Tools ▸ Publish ▸ Project Web Site opens the publisher dialog on p6-project-website.v1 with the Default scheme protected",
+      "status": "pass",
+      "at": "2026-12-29T03:08:25.361Z",
+      "heading": "Project Web Site Publisher",
+      "privilege": "p6-project-website.v1 · project.publish_project_website",
+      "schemes": [
+        "default"
+      ],
+      "menuWaitMs": 22,
+      "graphicsOffered": 1,
+      "reportsOffered": 0,
+      "reportsEmpty": true,
+      "elementsOffered": 7,
+      "elementLines": [
+        "item",
+        "color",
+        "location",
+        "font",
+        "size",
+        "format_color",
+        "bold",
+        "italic"
+      ],
+      "legendReads": [
+        {
+          "ms": 0,
+          "graphics": "Graphics",
+          "graphicsHtml": "<legend>Graphics</legend>",
+          "reports": "Reports"
+        },
+        {
+          "ms": 200,
+          "graphics": "Graphics",
+          "graphicsHtml": "<legend>Graphics</legend>",
+          "reports": "Reports"
+        }
+      ]
+    },
+    {
+      "id": "02",
+      "name": "Publish renders a static site that is listed and fetched back from its own route",
+      "status": "pass",
+      "at": "2026-12-29T03:08:27.173Z",
+      "siteId": "ws-b8001437e75d",
+      "directory": "row79-witness-site",
+      "pages": 21,
+      "bytes": 2138,
+      "revision": 1
+    },
+    {
+      "id": "03",
+      "name": "Witness Site Edited",
+      "status": "pass",
+      "at": "2026-12-29T03:08:29.196Z",
+      "revision": 2
+    },
+    {
+      "id": "04",
+      "name": "Save Scheme adds a named scheme and Delete Scheme removes only that scheme",
+      "status": "pass",
+      "at": "2026-12-29T03:08:33.240Z",
+      "created": "witness-scheme",
+      "remaining": [
+        "default"
+      ]
+    },
+    {
+      "id": "05",
+      "name": "Delete removes only that published site and its files",
+      "status": "pass",
+      "at": "2026-12-29T03:08:33.991Z",
+      "remainingWebsites": 0,
+      "deletedFileStatus": 404
+    },
+    {
+      "id": "06",
+      "name": "Graphics tab assigns the project's layouts and the site serves their report pages",
+      "status": "fail",
+      "at": "2026-12-29T03:08:38.182Z",
+      "error": "Error: ASSERTION_FAILED: the graphics-free republish served 21 pages\n    at assert (file:///home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/project-website-v26.mjs:104:25)\n    at file:///home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/project-website-v26.mjs:791:7\n    at async scenario (file:///home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/project-website-v26.mjs:115:22)\n    at async main (file:///home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/project-website-v26.mjs:738:5)\n    at async file:///home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/project-website-v26.mjs:1194:1"
+    }
+  ],
+  "screenshots": [
+    "e2e/artifacts/project-website-v26/01-publisher-dialog.png",
+    "e2e/artifacts/project-website-v26/02-site-published.png",
+    "e2e/artifacts/project-website-v26/03-site-edited.png",
+    "e2e/artifacts/project-website-v26/04-scheme-lifecycle.png",
+    "e2e/artifacts/project-website-v26/05-site-deleted.png"
+  ],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": [],
+  "status": "failed",
+  "passed": 5,
+  "failed": 1,
+  "finishedAt": "2026-12-29T03:08:38.182Z"
+}

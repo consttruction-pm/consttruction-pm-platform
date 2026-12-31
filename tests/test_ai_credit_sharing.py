@@ -1125,16 +1125,18 @@ def test_reading_a_cap_leaves_a_funded_wallet_exactly_as_it_was():
     assert settlement.wallet(TENANT, MEMBER) is None
 
 
-# -- migration step 78 ----------------------------------------------------------------
+# -- migration step 79 ----------------------------------------------------------------
 
-def test_step_78_creates_and_hardens_its_two_tables_and_touches_nothing_else():
+def test_step_79_creates_and_hardens_its_two_tables_and_touches_nothing_else():
     from construction_pm.deployment.migrations import (
         PRODUCTION_STEPS,
         _initialize_ai_credit_sharing,
     )
 
     step = next(entry for entry in PRODUCTION_STEPS if entry.name == "ai-credit-sharing")
-    assert step is PRODUCTION_STEPS[-1] and step.version == 78 and step.revision == 1
+    assert step is PRODUCTION_STEPS[-1] and step.version == 79 and step.revision == 1
+    # main took 75 for "identity-self-registered-account" while this branch was open,
+    # so the four AI steps land at 76..79 and sharing keeps the tail claim by being last.
     assert step.run is _initialize_ai_credit_sharing
     assert [entry.version for entry in PRODUCTION_STEPS] == list(
         range(1, len(PRODUCTION_STEPS) + 1)
@@ -1169,7 +1171,7 @@ def test_step_78_creates_and_hardens_its_two_tables_and_touches_nothing_else():
         "CHECK (version >= 1)",
     ):
         assert clause in ddl, clause
-    # No usage table: caps are measured on step 77's reservations, so §1's ban on a
+    # No usage table: caps are measured on step 78's reservations, so §1's ban on a
     # parallel balance holds at the schema level.
     assert ddl.count("CREATE TABLE IF NOT EXISTS") == 2
     assert "ai_credit_usage" not in ddl

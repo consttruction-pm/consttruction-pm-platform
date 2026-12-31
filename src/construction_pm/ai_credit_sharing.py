@@ -8,7 +8,7 @@ has no opinion about whether the consumer was allowed to spend the payer's credi
 how much of it, on which kind of service, or for how long. This module is that
 opinion, and it is deliberately the only place that holds it.
 
-Two tables, created by migration step 78 ``ai-credit-sharing``:
+Two tables, created by migration step 79 ``ai-credit-sharing``:
 
 * ``ai_credit_allocation`` — the live policy rows. One *active* row per
   ``(tenant_id, owner_subject_id, member_subject_id)`` triple (a partial unique

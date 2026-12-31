@@ -601,18 +601,18 @@ def test_a_service_subject_round_trips_through_the_durable_store():
         price_usage(store, "document.ocr", {"pages": 12}, as_of=NOW)
 
 
-def test_step_76_installs_the_catalog_hardens_it_and_touches_nothing_else():
+def test_step_77_installs_the_catalog_hardens_it_and_touches_nothing_else():
     from construction_pm.deployment.migrations import (
         PRODUCTION_STEPS,
         _initialize_ai_credit_pricing,
     )
 
     step = next(entry for entry in PRODUCTION_STEPS if entry.name == "ai-credit-pricing")
-    # 77 "ai-credit-settlement" and 78 "ai-credit-sharing" were appended behind it, so
-    # this asserts the slot rather than a tail claim: pricing keeps version 76 and
-    # appears exactly once.
-    assert PRODUCTION_STEPS[75] is step
-    assert step.version == 76 and step.run is _initialize_ai_credit_pricing
+    # main took 75 for "identity-self-registered-account", so pricing sits at 77 with
+    # 78 "ai-credit-settlement" and 79 "ai-credit-sharing" behind it: this asserts the
+    # slot rather than a tail claim, and pricing appears exactly once.
+    assert PRODUCTION_STEPS[76] is step
+    assert step.version == 77 and step.run is _initialize_ai_credit_pricing
     assert [entry.name for entry in PRODUCTION_STEPS].count("ai-credit-pricing") == 1
     db = _FakePostgres()
     _initialize_ai_credit_pricing(db)

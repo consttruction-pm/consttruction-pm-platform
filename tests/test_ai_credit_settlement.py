@@ -1002,17 +1002,18 @@ def test_the_durable_store_locks_before_it_writes():
     assert all(" COMMIT" not in text and not text.startswith("BEGIN") for text in statements)
 
 
-def test_step_77_creates_and_hardens_its_three_tables_and_touches_nothing_else():
+def test_step_78_creates_and_hardens_its_three_tables_and_touches_nothing_else():
     from construction_pm.deployment.migrations import (
         PRODUCTION_STEPS,
         _initialize_ai_credit_settlement,
     )
 
     step = next(entry for entry in PRODUCTION_STEPS if entry.name == "ai-credit-settlement")
-    # 78 "ai-credit-sharing" was appended behind it, so this asserts the slot rather
-    # than a tail claim: settlement keeps version 77 and still sits at that index.
-    assert step.version == 77 and step.revision == 1
-    assert PRODUCTION_STEPS[76] is step
+    # main took 75 for "identity-self-registered-account", so settlement sits at 78
+    # with 79 "ai-credit-sharing" behind it: this asserts the slot rather than a tail
+    # claim, and settlement keeps version 78 at that index.
+    assert step.version == 78 and step.revision == 1
+    assert PRODUCTION_STEPS[77] is step
     assert [entry.name for entry in PRODUCTION_STEPS].count("ai-credit-settlement") == 1
     assert step.run is _initialize_ai_credit_settlement
 

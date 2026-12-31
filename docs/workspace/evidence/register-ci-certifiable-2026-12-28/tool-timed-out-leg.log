@@ -1,0 +1,51 @@
+The leg this unit may book from a job GitHub terminated, measured rather than argued:
+
+== the 7 dispatches of `activity-grid-keyboard-v26` ==
+Each row is GitHub's own record of the witness job, plus the runner's verdict line from that job's log. `seconds` is `completed_at - started_at`; the job's ceiling is `timeout-minutes: 30` in `.github/workflows/line5-browser-witness.yml`, i.e. 1800 s.
+
+run 52623691329 | head 04e2cc63f0 | the eighteen-leg booking batch, dispatched at main's own tip so GitHub's recorded head_sha and the artifacts' tested commit are the same commit
+    job 162844957906 | cancelled | 2026-12-29T22:06:02Z -> 2026-12-29T22:36:18Z | 1816 s
+    verdict line from the log (raw-162844957906.log): 2026-12-29T22:36:14.9770744Z FILE activity-grid-keyboard-v26/activity-grid-keyboard-v26.json verdict=GREEN status=passed scenarios=8 pass=8 fail=0 gitHead=04e2cc63f testedCodeSha=04e2cc63f capturedAt=
+    steps: "Run activity-grid-keyboard-v26.mjs against the served preview" -> cancelled | "Gate the artifact on the tested commit" -> success | gate runs after the harness step: True
+    steps that did not succeed: Run activity-grid-keyboard-v26.mjs against the served preview -> cancelled
+
+run 52624127702 | head 04e2cc63f0 | the corroboration batch at the same pin, planned over all 381 harnesses
+    job 162867807058 | cancelled | 2026-12-29T22:47:53Z -> 2026-12-29T23:18:09Z | 1816 s
+    verdict line from the log (raw-162867807058.log): 2026-12-29T23:18:06.7853774Z FILE activity-grid-keyboard-v26/activity-grid-keyboard-v26.json verdict=GREEN status=passed scenarios=8 pass=8 fail=0 gitHead=04e2cc63f testedCodeSha=04e2cc63f capturedAt=
+    steps: "Run activity-grid-keyboard-v26.mjs against the served preview" -> cancelled | "Gate the artifact on the tested commit" -> success | gate runs after the harness step: True
+    steps that did not succeed: Run activity-grid-keyboard-v26.mjs against the served preview -> cancelled
+
+run 52412967490 | head 057f49c208 | voided: pinned behind main's tip, so the captured map named 0e048ea028 and the sync refused the green rows
+    job 162129597844 | cancelled | 2026-12-29T00:00:16Z -> 2026-12-29T00:30:34Z | 1818 s
+    verdict line from the log (raw-162129597844.log): 2026-12-29T00:30:29.1551870Z FILE activity-grid-keyboard-v26/activity-grid-keyboard-v26.json verdict=GREEN status=passed scenarios=8 pass=8 fail=0 gitHead=057f49c20 testedCodeSha=057f49c20 capturedAt=
+    steps: "Run activity-grid-keyboard-v26.mjs against the served preview" -> cancelled | "Gate the artifact on the tested commit" -> success | gate runs after the harness step: True
+    steps that did not succeed: Run activity-grid-keyboard-v26.mjs against the served preview -> cancelled
+
+run 52373650043 | head f42ec8ede1 | the batch that one replaces, voided when #2872 moved 2 read-set paths
+    job 161996498706 | cancelled | 2026-12-28T19:57:42Z -> 2026-12-28T20:28:03Z | 1821 s
+    verdict line from the log (raw-161996498706.log): 2026-12-28T20:27:55.6245728Z FILE activity-grid-keyboard-v26/activity-grid-keyboard-v26.json verdict=GREEN status=passed scenarios=8 pass=8 fail=0 gitHead=f42ec8ede testedCodeSha=f42ec8ede capturedAt=
+    steps: "Run activity-grid-keyboard-v26.mjs against the served preview" -> cancelled | "Gate the artifact on the tested commit" -> success | gate runs after the harness step: True
+    steps that did not succeed: Run activity-grid-keyboard-v26.mjs against the served preview -> cancelled
+
+run 52381581427 | head f42ec8ede1 | single-leg re-run of this harness only
+    job 162023497084 | cancelled | 2026-12-28T20:43:25Z -> 2026-12-28T21:13:43Z | 1818 s
+    verdict line from the log (raw-162023497084.log): 2026-12-28T21:13:38.0892161Z FILE activity-grid-keyboard-v26/activity-grid-keyboard-v26.json verdict=GREEN status=passed scenarios=8 pass=8 fail=0 gitHead=f42ec8ede testedCodeSha=f42ec8ede capturedAt=
+    steps: "Run activity-grid-keyboard-v26.mjs against the served preview" -> cancelled | "Gate the artifact on the tested commit" -> success | gate runs after the harness step: True
+    steps that did not succeed: Run activity-grid-keyboard-v26.mjs against the served preview -> cancelled
+
+run 52251308951 | head ef4d11c9b7 | the batch the first carry test voided
+    job 161583406337 | cancelled | 2026-12-28T07:52:06Z -> 2026-12-28T08:22:24Z | 1818 s
+    verdict line from the log (raw-161583406337.log): 2026-12-28T08:22:19.7746920Z FILE activity-grid-keyboard-v26/activity-grid-keyboard-v26.json verdict=GREEN status=passed scenarios=8 pass=8 fail=0 gitHead=ef4d11c9b testedCodeSha=ef4d11c9b capturedAt=
+    steps: "Run activity-grid-keyboard-v26.mjs against the served preview" -> cancelled | "Gate the artifact on the tested commit" -> success | gate runs after the harness step: True
+    steps that did not succeed: Run activity-grid-keyboard-v26.mjs against the served preview -> cancelled
+
+run 52256757505 | head ef4d11c9b7 | the second dispatch at the same head
+    job 161600922834 | cancelled | 2026-12-28T08:28:24Z -> 2026-12-28T08:58:39Z | 1815 s
+    verdict line from the log (raw-161600922834.log): 2026-12-28T08:58:36.9129728Z FILE activity-grid-keyboard-v26/activity-grid-keyboard-v26.json verdict=GREEN status=passed scenarios=8 pass=8 fail=0 gitHead=ef4d11c9b testedCodeSha=ef4d11c9b capturedAt=
+    steps: "Run activity-grid-keyboard-v26.mjs against the served preview" -> cancelled | "Gate the artifact on the tested commit" -> success | gate runs after the harness step: True
+    steps that did not succeed: Run activity-grid-keyboard-v26.mjs against the served preview -> cancelled
+
+== what the numbers say ==
+Of the 7 dispatches measured here, 7 ended with the job cancelled at the timeout (run 52623691329 at 1816 s, run 52624127702 at 1816 s, run 52412967490 at 1818 s, run 52373650043 at 1821 s, run 52381581427 at 1818 s, run 52251308951 at 1818 s, run 52256757505 at 1815 s) and 7 printed a `verdict=GREEN` line naming this harness. In 7 of those 7 cancelled dispatches the step that did not finish is the harness step itself, and the gate step - `Gate the artifact on the tested commit`, which runs `ci-witness-verdict.mjs` - ran after it, recorded success across them. On the booking batch this leg's gate step reads `success`, so the artifact this unit books is one the workflow's own instrument judged on the pinned head; what is missing is a clean exit from the browser walk. Cancelled dispatches that do not fit that shape: none.
+Every other harness in run 52623691329 closed between 71 and 120 seconds (median 87, 14 legs measured), so the ceiling is not a general slowness in the batch.
+Measured by `timed7.py` in this folder over `gh api` job records, the job logs saved by `harvest7b.py`, and `D:/Temp/regci4/logs` - no line of it typed from a screen.

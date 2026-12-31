@@ -1,0 +1,28 @@
+third-void-booking-blobs.txt - the bytes the abandoned booking of run 52434151514 (19a0d31c39) wrote and this branch rolled back
+
+Written by `bundle7.py` on 2026-12-30 at head `04e2cc63f0`. Read together with the paragraph `third void` in
+`measured-facts.txt`: the booking was voided because main moved `apps/web/e2e/preview-e2e.mjs` inside the read set,
+and the three files below were rolled back to HEAD's bytes rather than deleted, so their booked content still exists
+as bytes on the machine that ran it and as objects here.
+
+
+docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv
+    blob at HEAD      21019cbf9168 | blob main holds  e847fe18e6ab | numstat 9 9 docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv
+    dropped booking   124ab4ce16ee | 137948 bytes | `git cat-file -e` in this checkout: answers (object size 137948)
+    commits on any ref carrying that blob: 0 (none)
+    copy on disk under `D:/Temp/regci6\superseded-19a0d31c39`: present
+docs/qa/tools/v26-help-parity-audit/register-run-claims.json
+    blob at HEAD      44159d682d88 | blob main holds  13ff0b698ac2 | numstat 19 1 docs/qa/tools/v26-help-parity-audit/register-run-claims.json
+    dropped booking   1ccda78908ab | 56216 bytes | `git cat-file -e` in this checkout: answers (object size 56216)
+    commits on any ref carrying that blob: 0 (none)
+    copy on disk under `D:/Temp/regci6\superseded-19a0d31c39`: present
+docs/qa/tools/v26-help-parity-audit/register-evidence-kinds.json
+    blob at HEAD      87bb60ed053a | blob main holds  2cb107cca81a | numstat 4 13 docs/qa/tools/v26-help-parity-audit/register-evidence-kinds.json
+    dropped booking   898c46eb3a7c | 530 bytes | `git cat-file -e` in this checkout: answers (object size 530)
+    commits on any ref carrying that blob: 0 (none)
+    copy on disk under `D:/Temp/regci6\superseded-19a0d31c39`: present
+
+The point of the last two lines per file: an object that no commit reaches can be pruned by `git gc`, so the durable
+record is this table plus the scratch copy, and the branch itself attests nothing of the abandoned booking. No file in
+this folder claims a byte that is not either published here or reproducible from a named command.
+
