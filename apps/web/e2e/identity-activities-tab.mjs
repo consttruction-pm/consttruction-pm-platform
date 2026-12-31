@@ -849,23 +849,24 @@ async function main() {
       observed.chip_activities = live;
       record("AT-CHIP-activities-tab-is-labelled-live", !/demo|sample|نمونه/i.test(live.chip), live.chip);
       record("AT-CHIP-activities-tab-carries-the-served-project", live.meta.includes(target), live.meta);
-      /* The same move as in the resources leg. The gantt route is bound since map item 25, so it cannot
-         prove the sample half of this boundary any more, and the schedule markup it used to paint is
-         deleted. The relationships tab is the sibling, and the bound marker stays `tr[data-act]`:
-         served schedule rows, which an authored link table never publishes. */
-      await page.evaluate(`location.hash = "#/engineering/relationships"`);
+      /* The same move as in the resources leg. The gantt route is bound since map item 25 and the relationships
+         route since map item 26, so neither can prove the sample half of this boundary any more, and the
+         authored link table the relationships tab used to paint is gone with it. Calendars is a tab that is
+         still sample; the bound marker stays `tr[data-act]` — served schedule rows, which the authored
+         calendar book never publishes. */
+      await page.evaluate(`location.hash = "#/engineering/calendars"`);
       await page.waitFor(
-        `(() => document.querySelectorAll(".rel-page-table tbody tr").length > 0 && Boolean(document.querySelector('[data-action="add-relationship"]')))()`,
-        "the relationships tab paints its authored link table", PAINT_WAIT,
+        `(() => document.querySelectorAll("tr[data-cal]").length > 0 && Boolean(document.querySelector(".cal-cell")))()`,
+        "the calendars tab paints its authored book", PAINT_WAIT,
       );
       const sibling = await page.evaluate(`(() => ({
         chip: (document.querySelector(".statusbar__demo") || {}).textContent || "",
         boundRows: document.querySelectorAll("tr[data-act]").length,
-        links: document.querySelectorAll(".rel-page-table tbody tr").length,
+        authored: document.querySelectorAll("tr[data-cal]").length,
       }))()`);
       observed.chip_sibling = sibling;
       record("AT-CHIP-sibling-tab-is-labelled-sample", /demo|sample|نمونه/i.test(sibling.chip), sibling.chip);
-      record("AT-CHIP-sibling-tab-holds-no-bound-rows", sibling.boundRows === 0 && sibling.links > 0, sibling);
+      record("AT-CHIP-sibling-tab-holds-no-bound-rows", sibling.boundRows === 0 && sibling.authored > 0, sibling);
       await page.evaluate(`location.hash = "#/engineering/activities"`);
       await page.waitFor(`document.querySelectorAll("tr[data-act]").length > 0`,
         "the schedule repaints when the tab is re-entered", PAINT_WAIT);

@@ -379,22 +379,24 @@ test("every visual identity is bound, and the sample mode only exists for an id 
   const mod = await loadResolver("sample", {});
   assert.deepEqual(
     mod.BOUND_ENVIRONMENTS,
-    ["enterprise", "scenario", "reports", "assistant", "workbench", "resources", "activities", "wbs", "gantt"],
-    "stage 5 reaches the fifth visual identity, map item 21 adds the resources pool, map item 22 the activity schedule, map item 23 the WBS hierarchy and map item 25 the Gantt track, and no other id",
+    ["enterprise", "scenario", "reports", "assistant", "workbench", "resources", "activities", "wbs", "gantt", "relationships"],
+    "stage 5 reaches the fifth visual identity, map item 21 adds the resources pool, map item 22 the activity schedule, map item 23 the WBS hierarchy, map item 25 the Gantt track and map item 26 the relationship network, and no other id",
   );
   for (const id of mod.BOUND_ENVIRONMENTS) {
     assert.equal(mod.isEnvironmentBound(id), true, `${id} reads the platform`);
     assert.equal(mod.environmentDataMode(id), mod.MODE_LIVE, `${id} never shows the sample set`);
   }
-  /* `resources`, `activities`, `wbs` and `gantt` are bound as data ids and not as routed environments:
-     Engineering itself is still the sample, and only those four tabs are live. That split is what surfaceMode guards. */
+  /* `resources`, `activities`, `wbs`, `gantt` and `relationships` are bound as data ids and not as routed
+     environments: Engineering itself is still the sample, and only those five tabs are live. That split is
+     what surfaceMode guards, and it is why an unbound sibling has to stay on this side of the assertion. */
   assert.equal(mod.environmentDataMode("engineering"), mod.MODE_SAMPLE, "the environment that carries the bound tabs stays sample");
   assert.equal(mod.surfaceMode("engineering", "resources"), mod.MODE_LIVE);
   assert.equal(mod.surfaceMode("engineering", "activities"), mod.MODE_LIVE, "map item 22 binds the activities tab");
   assert.equal(mod.surfaceMode("engineering", "wbs"), mod.MODE_LIVE, "map item 23 binds the wbs tab");
   assert.equal(mod.surfaceMode("engineering", "gantt"), mod.MODE_LIVE, "map item 25 binds the gantt tab");
-  for (const sibling of ["costs", "progress", "baselines", "calendars", "relationships", "reports"]) {
-    assert.equal(mod.surfaceMode("engineering", sibling), mod.MODE_SAMPLE, `the ${sibling} tab beside the four bound ones stays sample`);
+  assert.equal(mod.surfaceMode("engineering", "relationships"), mod.MODE_LIVE, "map item 26 binds the relationships tab");
+  for (const sibling of ["costs", "progress", "baselines", "calendars", "reports"]) {
+    assert.equal(mod.surfaceMode("engineering", sibling), mod.MODE_SAMPLE, `the ${sibling} tab beside the five bound ones stays sample`);
   }
   assert.equal(mod.surfaceMode("engineering"), mod.MODE_SAMPLE, "asking the environment, not a tab, is still the sample answer");
   /* The sample label survives only as the mode an unbound id would carry, which is no id the
@@ -2375,10 +2377,10 @@ test("the client posts what the control holds and never substitutes a key of its
  * rows in front of it — this runtime answers 5 register rows and the Enterprise fixture answers 2 — and the
  * sentence was unreachable for a second, quieter reason: `i18n.js` declared `ent.readsTruncated` twice in
  * each language, and a lookup answers the last declaration - the sentence keyed to `{max}`, which the call
- * site never passes and `t()` (i18n.js:1246) fills only with what it is handed. Measured before the delete,
+ * site never passes and `t()` (i18n.js:1598) fills only with what it is handed. Measured before the delete,
  * `t("en","ent.readsTruncated",{register:14,projects:12})` answered "Register capped at {max} projects for
  * this load." This unit deletes the two shadowing declarations; the sentences that survive name both
- * numbers the call site holds (i18n.js:151 en, i18n.js:1031 fa).
+ * numbers the call site holds (i18n.js:151 en, i18n.js:1383 fa).
  *
  * These cases plant the over-cap shape on the route the Enterprise screen already reads and take the
  * served rows from that route rather than restating them, so the cap cuts the platform's own rows. What
@@ -2685,18 +2687,18 @@ function resourceRoutes({ pool = null, assignments = null, spreads = null } = {}
   };
 }
 
-test("the resources, activities, wbs and gantt tabs of engineering are bound, and the tabs beside them are not", async () => {
+test("the resources, activities, wbs, gantt and relationships tabs of engineering are bound, and the tabs beside them are not", async () => {
   const mod = await import(SOURCE);
-  for (const tab of ["resources", "activities", "wbs", "gantt"]) {
+  for (const tab of ["resources", "activities", "wbs", "gantt", "relationships"]) {
     assert.equal(mod.surfaceMode("engineering", tab), mod.MODE_LIVE, `the bound ${tab} tab reads the platform`);
     assert.ok(mod.BOUND_ENVIRONMENTS.includes(tab), `${tab} is a data id in the bound set, or surfaceMode would answer sample`);
     assert.equal(mod.isEnvironmentBound(tab), true, `${tab} is bound as a data id, which is what the tab ask reads`);
   }
-  for (const sibling of ["costs", "progress", "baselines", "calendars", "relationships", "reports", null]) {
+  for (const sibling of ["costs", "progress", "baselines", "calendars", "reports", null]) {
     assert.equal(mod.surfaceMode("engineering", sibling), mod.MODE_SAMPLE, `engineering/${sibling} stays on the labelled sample`);
   }
   assert.equal(mod.environmentDataMode("engineering"), mod.MODE_SAMPLE, "the environment itself is not claimed as live");
-  for (const id of ["enterprise", "scenario", "reports", "assistant", "workbench", "resources", "activities", "wbs", "gantt"]) {
+  for (const id of ["enterprise", "scenario", "reports", "assistant", "workbench", "resources", "activities", "wbs", "gantt", "relationships"]) {
     assert.equal(mod.surfaceMode(id, null), mod.MODE_LIVE, `${id} is in the bound set, so the id asked alone answers live`);
   }
   assert.equal(mod.surfaceMode("portfolio-board", null), mod.MODE_SAMPLE);
@@ -3005,8 +3007,10 @@ test("the activities tab is bound as a data id, and the tabs beside it are not",
   assert.ok(mod.BOUND_ENVIRONMENTS.includes("activities"), "map item 22 adds the activity schedule as a bound data id");
   assert.equal(mod.environmentDataMode("activities"), mod.MODE_LIVE);
   assert.equal(mod.surfaceMode("engineering", "activities"), mod.MODE_LIVE, "the tab a visitor reaches is the bound surface");
-  /* The tab count is what the bound screen prints, so it comes from the read and not from the sample. */
-  for (const sibling of ["costs", "progress", "baselines", "calendars", "relationships", "reports", null]) {
+  /* The tab count is what the bound screen prints, so it comes from the read and not from the sample.
+     `relationships` left this list with map item 26: asserting it sample here would be this file claiming a
+     table the module no longer draws, and every bound tab is asserted individually below instead. */
+  for (const sibling of ["costs", "progress", "baselines", "calendars", "reports", null]) {
     assert.equal(mod.surfaceMode("engineering", sibling), mod.MODE_SAMPLE, `engineering/${sibling} stays on the labelled sample`);
   }
   assert.equal(mod.surfaceMode("engineering", "resources"), mod.MODE_LIVE, "item 21's bound tab stays bound");
@@ -4208,4 +4212,386 @@ test("the gantt tab's sentences exist in both languages, and the retired bar-sty
   ], orphans.join(","));
   const holes = [...keys].filter((k) => !STR.en[k] || !STR.fa[k]);
   assert.deepEqual(holes, [], "no renderer asks the dictionary for a sentence it does not hold");
+});
+
+/* ============================== Unit 26: the relationships tab ==============================
+   The five addresses this tab reads, and the shapes its reads answered. Every payload below is
+   the envelope the booted preview returned at `cfa616e391e06e91d7dbdb4ca9a6f93702c0d9b9`
+   (`D:/Temp/u27/probe-rel.log`): `…/p6/relationships` answers 200 with one `{contract_version,
+   kind, scope, relationship}` wrapper per edge and a `lag_value` that is the string of a Decimal;
+   `…/p6/relationships/lag-calendar` answers 200 under `p6-relationship-lag-api.v1` with
+   `assignments` empty on all five projects; `…/p6/schedule/snapshots` answers 405 with
+   `available_actions: ["POST"]`, which is why the critical card is a refusal and not a number.
+   The edge fixture is `activityRelationships()`, the same four rows unit 22 measured: one row per
+   type, one absent lag, one negative decimal and one predecessor the master does not list. */
+
+const REL_LAG_CONTRACT = "p6-relationship-lag-api.v1";
+const RL_ROUTES = {
+  edges: `${GT_BASE}/p6/relationships`,
+  lagCalendar: `${GT_BASE}/p6/relationships/lag-calendar`,
+  activities: GT_ROUTES.activities,
+  settings: GT_ROUTES.settings,
+  snapshots: GT_ROUTES.snapshots,
+};
+const RL_FUTURE = () => answer(200, {
+  contract_version: "p6-relationship-api.v2",
+  relationships: [relationshipRow("REL-FUTURE", "ACT-SERV-1", "ACT-SERV-2")],
+});
+const RL_LAG_EMPTY = () => answer(200, { contract_version: REL_LAG_CONTRACT, assignments: [] });
+/* The refusal this family was measured issuing: a planted id answered 404 with this code. */
+const RL_NOT_FOUND = () => answer(404, {
+  code: "P6_RELATIONSHIP_NOT_FOUND", retryable: false, message_key: "error.p6.relationship.not_found",
+});
+
+function relRoutes(options = {}) {
+  const {
+    edges = activityRelationships(),
+    overrides = RL_LAG_EMPTY(),
+    activities = activityRoutes({})[ACT_ROUTES.activities](),
+    settings = answer(200, ganttSettingsPayload()),
+    snapshots = GT_SNAPSHOT_REFUSAL(),
+  } = options;
+  return {
+    [RL_ROUTES.edges]: () => edges,
+    [RL_ROUTES.lagCalendar]: () => overrides,
+    [RL_ROUTES.activities]: () => activities,
+    [RL_ROUTES.settings]: () => settings,
+    [RL_ROUTES.snapshots]: () => snapshots,
+  };
+}
+
+function relScenario(options = {}) {
+  CALLS.length = 0;
+  routes = { ...scriptedRoutes({}), ...relRoutes(options) };
+  CONTEXT.projectState = "verified";
+  CONTEXT.projectId = "CUBI-REF-003";
+}
+
+async function loadRelCase(name, options = {}) {
+  relScenario(options);
+  const mod = await import(`${SOURCE}?case=${name}`);
+  await mod.loadRelationships();
+  return mod;
+}
+
+async function loadRelPlain(options = {}) {
+  relScenario(options);
+  const mod = await import(SOURCE);
+  await mod.loadRelationships({ force: true });
+  return mod;
+}
+
+test("the relationships tab spends five reads on the network and no write", async () => {
+  const mod = await loadRelCase("rl-calls");
+  assert.equal(mod.relationshipsState().status, "ready");
+  assert.deepEqual(CALLS.map((c) => `${c.method} ${c.path}`), [
+    `GET ${RL_ROUTES.edges}`, `GET ${RL_ROUTES.lagCalendar}`, `GET ${RL_ROUTES.activities}`,
+    `GET ${RL_ROUTES.settings}`, `GET ${RL_ROUTES.snapshots}`,
+  ], "five independent GETs and no follow-up: the tab addresses no row of its own");
+  assert.deepEqual([...new Set(CALLS.map((c) => c.method))], ["GET"], "a bound read surface sends no write");
+  for (const call of CALLS) {
+    assert.equal(call.query, "", `no query is asked of ${call.path}`);
+    assert.equal(call.body, null, `${call.path} was sent a payload`);
+  }
+  /* The snapshot route is read on purpose even though it refuses: its 405 is the proof the critical card
+     prints, and a code the route answered outranks one this document typed (`source.js:4695-4707`). */
+  assert.ok(CALLS.some((c) => c.path === RL_ROUTES.snapshots), "the refusal is measured, not assumed");
+  assert.ok(!CALLS.some((c) => /progress-history|\/apply$|\/restore$|\/sync$/.test(c.path)),
+    CALLS.map((c) => c.path).join(","));
+});
+
+test("before the edges answer, the bound network paints frames and no edge", async () => {
+  const mod = await import(SOURCE);
+  const screens = await import("./identity/assets/js/screens-core.js");
+  const pending = mod.relationshipsView();
+  assert.equal(mod.relationshipsState().status, "idle");
+  assert.equal(pending.pending, true);
+  assert.equal(pending.rows.length, 0, "a bound table shows frames, not the prototype's sixteen links, until the platform answers");
+  const loaded = await loadRelCase("rl-pending-keys");
+  assert.deepEqual(Object.keys(pending).sort(), Object.keys(loaded.relationshipsView()).sort(),
+    "the frame carries the same members the answered view does, so no card reads an absent field as a served zero");
+  assert.deepEqual(Object.keys(pending.census).sort(), Object.keys(loaded.relationshipsView().census).sort());
+  assert.deepEqual(Object.keys(pending.reads).sort(), Object.keys(loaded.relationshipsView().reads).sort());
+  assert.deepEqual(Object.keys(pending.errors).sort(), Object.keys(loaded.relationshipsView().errors).sort());
+  assert.deepEqual(Object.keys(pending.refused).sort(), Object.keys(loaded.relationshipsView().refused).sort());
+  assert.deepEqual(Object.keys(pending.typeCounts).sort(), ["FF", "FS", "SF", "SS"],
+    "the four stored types are listed before any of them has answered, so a served zero is not an absent key");
+  for (const key of Object.keys(pending.typeCounts)) assert.equal(pending.typeCounts[key], null);
+  for (const section of Object.values(mod.relationshipsSections())) assert.equal(section.state, "loading");
+  const html = screens.renderRelationshipsServed({ lang: "en", eng: {} });
+  assert.ok(html.includes('aria-busy="true"'), "the network area is a skeleton");
+  assert.ok(!/data-rel-row/.test(html), "no edge row is painted before the answer");
+  assert.ok(!html.includes("A100") && !html.includes("M700"), "and no authored edge of the sample network stands in for it");
+});
+
+test("every edge is folded onto the master the same pass read, and an unanswered end is counted apart", async () => {
+  const mod = await loadRelCase("rl-join");
+  const view = mod.relationshipsView();
+  assert.equal(view.rows.length, 4);
+  assert.equal(view.census.edges, 4);
+  assert.equal(view.census.activities, 4, "the master read is the only source of an end's name");
+  assert.equal(view.census.painted, 3);
+  assert.equal(view.census.unpainted, 1);
+  assert.equal(view.census.missingPred, 1);
+  assert.equal(view.census.missingSucc, 0, "the served disagreement is counted at the end it belongs to");
+  assert.equal(view.census.edgeEndpoints, 5, "four master ids plus the predecessor the master does not list");
+  assert.equal(view.census.distinctPred, 3);
+  assert.equal(view.census.distinctSucc, 3);
+  const ghost = view.rows.find((r) => r.id === "REL-SERV-4");
+  assert.equal(ghost.predecessor, "ACT-GHOST");
+  assert.equal(ghost.predName, null, "an end the master did not answer is never given a name this screen made up");
+  assert.equal(ghost.predMissing, true);
+  assert.equal(ghost.succMissing, false);
+  const joined = view.rows.find((r) => r.id === "REL-SERV-1");
+  assert.equal(joined.predName, "Served Activity ACT-SERV-1");
+  assert.equal(joined.succStatus, "in_progress", "the status column is the master's, carried per end");
+  assert.deepEqual(view.typeCounts, { FS: 1, SS: 1, FF: 1, SF: 1 }, "each of the four stored types is counted, including the one the preview never answered");
+  assert.equal(view.outsideVocabulary, 0, "and a type outside the stored list would be stated, not swept into these four");
+});
+
+test("the lag column prints the route's decimal string, its unit and its sign", async () => {
+  const mod = await loadRelCase("rl-lag");
+  const view = mod.relationshipsView();
+  const row = view.rows.find((r) => r.id === "REL-SERV-2");
+  assert.equal(row.lag, "2.50", "the served string, not a float this screen rewrote");
+  assert.equal(row.lagUnit, "working-day", "and the unit that string arrived with, beside it");
+  assert.equal(view.rows.find((r) => r.id === "REL-SERV-3").lag, null);
+  assert.equal(view.census.lagNull, 1, "an absent lag is not counted as a zero lag");
+  assert.equal(view.census.lagZero, 1);
+  assert.equal(view.census.lagNonZero, 2);
+  assert.equal(view.census.lagNegative, 1);
+  assert.equal(view.rows.find((r) => r.id === "REL-SERV-4").lagNegative, true, "the sign the read carried, flagged not inferred");
+  assert.equal(view.census.lagDistinct, 3);
+  assert.equal(view.census.lagMin, "-1.00");
+  assert.equal(view.census.lagMax, "2.50");
+  assert.deepEqual(Object.keys(view.lagHist).sort(), ["-1.00", "0", "2.50"]);
+  assert.equal(view.census.lagUnits, 2, "`working-day` and the rows that carried no unit at all");
+  assert.equal(view.lagUnitCounts["working-day"], 3);
+});
+
+test("repeats, self-loops, two types on one pair and a cycle are counted apart from the served zeros", async () => {
+  const clean = await loadRelCase("rl-integrity-clean");
+  assert.equal(clean.relationshipsView().census.dupTriples, 0);
+  assert.equal(clean.relationshipsView().census.dupPairs, 0, "the four served edges are four distinct pairs");
+  assert.equal(clean.relationshipsView().census.selfLoops, 0);
+  assert.equal(clean.relationshipsView().census.cyclic, false);
+  assert.equal(clean.relationshipsView().census.distinctIds, 4);
+  const mod = await loadRelCase("rl-integrity", {
+    edges: answer(200, {
+      contract_version: REL_CONTRACT,
+      relationships: [
+        relationshipRow("REL-X1", "ACT-SERV-1", "ACT-SERV-2"),
+        /* The same triple answered twice: the register's own repetition, not this screen's. */
+        relationshipRow("REL-X2", "ACT-SERV-1", "ACT-SERV-2"),
+        /* The same pair under a second type: two edges, so this is not a duplicate. */
+        relationshipRow("REL-X3", "ACT-SERV-1", "ACT-SERV-2", { relationship_type: "SS" }),
+        /* An edge whose ends are one activity, and a cycle the store's own guard is meant to refuse. */
+        relationshipRow("REL-X4", "ACT-SERV-2", "ACT-SERV-2"),
+        relationshipRow("REL-X5", "ACT-SERV-2", "ACT-SERV-1"),
+      ],
+    }),
+  });
+  const c = mod.relationshipsView().census;
+  assert.equal(c.edges, 5);
+  assert.equal(c.distinctIds, 5, "five rows carry five distinct ids");
+  assert.equal(c.dupIds, 0);
+  assert.equal(c.dupTriples, 1, "one repeated predecessor-successor-type triple");
+  assert.equal(c.dupPairs, 1, "one pair carrying two types, counted apart from the repeat");
+  assert.equal(c.distinctTriples, 4);
+  assert.equal(c.selfLoops, 1);
+  assert.equal(c.cyclic, true, "the walk the platform runs before it stores an edge finds the loop, so the screen says so");
+});
+
+test("an empty override register is an empty frame, and a foreign answer claims no count", async () => {
+  const mod = await loadRelCase("rl-overrides-empty");
+  const view = mod.relationshipsView();
+  assert.deepEqual(view.overrides, [], "the register answered, and answered with nothing");
+  assert.equal(view.census.overrides, 0);
+  assert.equal(view.overrideJoining, 0);
+  assert.equal(view.errors.overrides, null);
+  assert.equal(view.refused.overrides, null);
+  assert.equal(mod.relationshipsSections().overrides.state, "empty", "an empty answer is empty, not a refusal");
+  assert.equal(mod.relationshipsSections().overrides.code, null);
+
+  const refused = await loadRelCase("rl-overrides-refused", { overrides: REFUSED() });
+  const rv = refused.relationshipsView();
+  assert.equal(rv.overrides, null, "an unread register is not the same sentence as an empty one");
+  assert.equal(rv.census.overrides, null);
+  assert.equal(rv.overrideJoining, null);
+  assert.equal(rv.errors.overrides, "ROUTE_NOT_FOUND", "and the card prints the code that route gave");
+  assert.equal(refused.relationshipsSections().overrides.state, "blocked");
+  assert.equal(refused.relationshipsState().status, "ready", "the override register is not the spine; the edges still paint");
+  assert.equal(rv.rows.length, 4);
+
+  const foreign = await loadRelPlain({
+    overrides: answer(200, { contract_version: "p6-relationship-lag-api.v2", assignments: [] }),
+  });
+  const fv = foreign.relationshipsView();
+  assert.equal(fv.lagContract, "p6-relationship-lag-api.v2", "the contract that did answer is the one printed");
+  assert.equal(fv.overrides, null, "members of an unknown contract are not read as an empty register");
+  assert.equal(fv.census.overrides, null, "and the screen claims no count for an envelope it cannot describe");
+  assert.equal(fv.errors.overrides, "CONTRACT_MISMATCH");
+  assert.equal(foreign.relationshipsSections().overrides.state, "blocked");
+  assert.equal(foreign.relationshipsSections().edges.state, "ready");
+});
+
+test("a refused edge read blocks the tab with the route's own code and no sample network", async () => {
+  const mod = await loadRelPlain({ edges: RL_NOT_FOUND() });
+  assert.equal(mod.relationshipsState().status, "blocked");
+  assert.equal(mod.relationshipsState().error.code, "P6_RELATIONSHIP_NOT_FOUND");
+  const sections = mod.relationshipsSections();
+  assert.deepEqual(Object.keys(sections).sort(), ["calendar", "critical", "edges", "edits", "endpoints", "lag", "overrides"]);
+  for (const key of Object.keys(sections)) {
+    assert.equal(sections[key].state, "blocked", `${key} is blocked with the spine`);
+    assert.equal(sections[key].code, "P6_RELATIONSHIP_NOT_FOUND", `${key} states the route's code, not a client guess`);
+  }
+  assert.equal(mod.relationshipsView().pending, true, "the tab falls back to the frame, never to the authored sixteen links");
+  const screens = await import("./identity/assets/js/screens-core.js");
+  const html = screens.renderRelationshipsServed({ lang: "en", eng: {} });
+  assert.ok(!/data-rel-row/.test(html), html.slice(0, 80));
+  assert.ok(!html.includes("A100") && !html.includes("A610") && !html.includes("M700"), "no sample edge reaches the blocked page");
+});
+
+test("an edge answer on a contract this tab was not written for is stated, not painted", async () => {
+  const mod = await loadRelCase("rl-edges-contract", { edges: RL_FUTURE() });
+  assert.equal(mod.relationshipsState().status, "blocked");
+  assert.equal(mod.relationshipsState().error.code, "CONTRACT_MISMATCH");
+  assert.equal(mod.relationshipsSections().edges.code, "CONTRACT_MISMATCH");
+  assert.equal(CALLS.length, 5, "the whole family is still read once; the tab refuses to paint, not to ask");
+});
+
+test("a secondary read under another contract narrows its own card and keeps the table", async () => {
+  const mod = await loadRelCase("rl-secondary-contracts", {
+    activities: answer(200, {
+      contract_version: "p6-activity-master-api.v2",
+      activities: [activityRow("ACT-SERV-1", { name: "Foreign master row" })],
+    }),
+    settings: answer(200, { contract_version: "p6-project-schedule-settings-api.v2" }),
+  });
+  const view = mod.relationshipsView();
+  assert.equal(mod.relationshipsState().status, "ready", "the edge read is the spine; a foreign join does not silence it");
+  assert.equal(view.rows.length, 4, "the served edges are still served edges");
+  assert.equal(view.activityContract, "p6-activity-master-api.v2", "the contract that answered is printed, not the one that was hoped for");
+  assert.equal(view.census.activities, 0, "members of an unknown contract are not counted as activities read");
+  assert.equal(view.census.painted, 0, "and no end of an edge is named from an envelope this screen does not describe");
+  assert.equal(view.rows[0].predName, null);
+  assert.equal(view.census.missingPred, 4);
+  assert.equal(view.census.missingSucc, 4);
+  assert.equal(view.errors.endpoints, "CONTRACT_MISMATCH");
+  assert.equal(view.settingsContract, null);
+  assert.equal(view.calendar, null);
+  assert.equal(view.dataDate, null, "the as-of date on the card is one the described envelope answered, never one lifted from another contract");
+  assert.equal(view.errors.calendar, "CONTRACT_MISMATCH");
+  assert.equal(mod.relationshipsSections().endpoints.state, "blocked");
+  assert.equal(mod.relationshipsSections().calendar.state, "blocked");
+  assert.equal(mod.relationshipsSections().edges.state, "ready");
+});
+
+test("the critical card carries the code the snapshot route answered and the edits card this client's own", async () => {
+  const mod = await loadRelCase("rl-codes");
+  const sections = mod.relationshipsSections();
+  const view = mod.relationshipsView();
+  assert.equal(sections.critical.state, "blocked");
+  assert.equal(sections.critical.code, "P6_SCHEDULE_SNAPSHOT_METHOD_NOT_ALLOWED", "405 on a POST-only handler, measured rather than typed here");
+  assert.equal(view.refused.critical.code, "P6_SCHEDULE_SNAPSHOT_METHOD_NOT_ALLOWED");
+  assert.equal(view.refused.critical.status, 405, "the refusal is the route's own answer, status included");
+  assert.equal(view.refused.critical.messageKey, "error.p6.schedule_snapshot.method", "and the message key it carried travels to the card");
+  assert.equal(sections.edits.state, "blocked");
+  assert.equal(sections.edits.code, "RELATIONSHIP_EDITS_NOT_BOUND", "the writes were never attempted, so the screen says what this client will not do");
+  assert.equal(view.refused.critical.retryable, false);
+  /* The branch no GET can reach: were the snapshot route ever to answer 200, the card would still state
+     that this screen computes no critical path. The code below is the one unit 25 gave that client-side
+     statement (`source.js:3825` names `SCHEDULE_SNAPSHOT_NOT_READABLE`), not one the route issued. */
+  const answered = await loadRelCase("rl-codes-answered", { snapshots: answer(200, { snapshots: [] }) });
+  assert.equal(answered.relationshipsSections().critical.code, "SCHEDULE_SNAPSHOT_NOT_READABLE");
+  assert.equal(answered.relationshipsView().refused.critical, null);
+});
+
+test("the bound relationships screen paints served values and the platform's refusals", async () => {
+  const mod = await loadRelPlain();
+  const screens = await import("./identity/assets/js/screens-core.js");
+  const html = screens.renderRelationshipsServed({ lang: "en", eng: { relTypeFilter: "all" } });
+  assert.ok(html.includes("data-rel-served"), "the wrapper marks this as the bound screen");
+  assert.ok(html.includes('data-rel-row data-id="REL-SERV-1"'), "a served edge is addressable by the id the route answered");
+  assert.ok(/data-lag="2\.50" data-lag-unit="working-day"/.test(html), "the decimal string and its unit print together");
+  assert.ok(/data-lag="" /.test(html), "an edge with no lag carries an empty value, not a zero");
+  assert.ok(/data-join="pred"/.test(html), "and the end the master did not answer is marked at the row");
+  assert.ok(html.includes('data-rel-edges="4"'), html.match(/data-rel-edges="[^"]*"/)?.[0]);
+  assert.ok(html.includes('data-rel-painted="3"') && html.includes('data-rel-unpainted="1"'));
+  assert.ok(html.includes('data-rel-cyclic="false"') && html.includes('data-rel-self-loops="0"'));
+  assert.ok(html.includes('data-rel-lag-null="1"') && html.includes('data-rel-lag-negative="1"'));
+  assert.ok(html.includes('data-rel-lag-min="-1.00"') && html.includes('data-rel-lag-max="2.50"'));
+  assert.match(html, /data-rel-lag-units="working-day\+/);
+  assert.ok(html.includes('data-rel-overrides="0"'), "the empty register is printed as a served zero");
+  assert.ok(html.includes('data-rel-sf="1"'), "and the type the preview never answered keeps its own zero");
+  assert.ok(html.includes('data-rel-contract="p6-relationship-api.v1"'));
+  assert.ok(html.includes('data-rel-lag-contract="p6-relationship-lag-api.v1"'));
+  assert.ok(html.includes('data-rel-critical-code="P6_SCHEDULE_SNAPSHOT_METHOD_NOT_ALLOWED"'));
+  assert.ok(html.includes('data-rel-edits-code="RELATIONSHIP_EDITS_NOT_BOUND"'));
+  assert.ok(html.includes('data-action="rel-filter"'), "the filter stays, and states that it narrows the read in the page");
+  assert.ok(html.includes('data-action="rel-write-blocked"'), "the one affordance the screen keeps reports the refusal instead of editing the array");
+  const optVals = [...html.matchAll(/<option value="([^"]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(optVals, ["all", "FS", "SS", "FF", "SF"], "the filter names the four stored types, the one the preview never answered included");
+  assert.ok(html.includes(">SF 1<"), "and the count beside it is the read's, not a page's");
+  for (const invented of ["A100", "A610", "M700", "rel-page-table", 'data-action="rel-remove"',
+    'data-action="rel-type"', 'data-action="rel-lag"', 'data-action="add-relationship"', 'data-action="export"']) {
+    assert.ok(!html.includes(invented), `${invented} belongs to the sample screen this unit replaced`);
+  }
+});
+
+test("narrowing the edge list costs no request and repaints only the table", async () => {
+  const mod = await loadRelPlain();
+  const screens = await import("./identity/assets/js/screens-core.js");
+  const before = CALLS.length;
+  const html = screens.renderRelationshipsServed({ lang: "en", eng: { relTypeFilter: "FF" } });
+  assert.equal(CALLS.length, before, "the route ignores `predecessor_id` and `page_size` (both answered all 238 rows), so filtering asks it nothing");
+  assert.ok(html.includes('data-rel-shown="1"'), html.match(/data-rel-shown="[^"]*"/)?.[0]);
+  assert.equal((html.match(/data-rel-row/g) || []).length, 1, "one row is painted out of the four the read gave");
+  assert.ok(html.includes('data-rel-row data-id="REL-SERV-3"'));
+  assert.ok(!html.includes('data-rel-row data-id="REL-SERV-1"'));
+  assert.ok(html.includes('data-rel-edges="4"'), "while the census beside it still counts the whole read");
+  assert.equal(mod.relationshipsState().status, "ready", "and the tab is not re-read by a filter change");
+});
+
+test("the relationships tab's sentences exist in both languages, and the retired sample ones are orphans", async () => {
+  const fs = await import("node:fs");
+  const { STR } = await import("./identity/assets/js/i18n.js");
+  const read = (rel) => fs.readFileSync(new URL(rel, import.meta.url), "utf8");
+  const core = read("./identity/assets/js/screens-core.js");
+  const eng = read("./identity/assets/js/screens-eng.js");
+  const app = read("./identity/assets/js/app.js");
+  const source = read("./identity/assets/js/source.js");
+  const start = core.indexOf("export function renderRelationshipsServed(");
+  const body = core.slice(start);
+  assert.ok(start > 0 && body.length > 6000, "the bound renderer is the file's last screen");
+  assert.equal(core.indexOf("export function ", start + 10), -1, "and nothing is appended after it, so every earlier cite stays put");
+  const keys = new Set();
+  for (const m of body.matchAll(/t\(L,\s*"([^"]+)"/g)) keys.add(m[1]);
+  for (const m of body.matchAll(/emptyKey:\s*"([^"]+)"/g)) keys.add(m[1]);
+  assert.ok(keys.size >= 45, `the renderer asks for ${keys.size} sentences`);
+  const ph = (value) => (value.match(/\{\w+\}/g) || []).sort().join(",");
+  for (const key of keys) {
+    assert.ok(typeof STR.en[key] === "string" && STR.en[key].length > 0, `${key} is declared in en`);
+    assert.ok(typeof STR.fa[key] === "string" && STR.fa[key].length > 0, `${key} is declared in fa`);
+    assert.equal(ph(STR.fa[key]), ph(STR.en[key]), `${key} asks the same placeholders in both languages`);
+  }
+  /* Four sentences outlived the sample screen: `renderRelationshipsPage` and its banner were deleted with
+     the tab it drew, and no bound card or drawer control reads them. The map records them as this unit's
+     orphans, left in the dictionary rather than cut out of a line that carries still-read keys. */
+  const retired = Object.keys(STR.en)
+    .filter((k) => k.startsWith("eng.relationships") || k === "eng.predecessorId" || k === "eng.successorId")
+    .filter((k) => !core.includes(`"${k}"`) && !eng.includes(`"${k}"`) && !app.includes(`"${k}"`) && !source.includes(`"${k}"`))
+    .sort();
+  assert.deepEqual(retired, ["eng.predecessorId", "eng.relationshipsSub", "eng.relationshipsTitle", "eng.successorId"], retired.join(","));
+  /* The two sentences that described this tab as sample are corrected rather than orphaned: a reader who
+     trusts the old wording would look for a tab that is no longer authored. */
+  const usage = STR.en["eng.wbsUsageNote"];
+  assert.ok(usage.includes("Relationships tab since item 26"), usage);
+  const stillSample = usage.slice(usage.indexOf(" so Costs"), usage.indexOf(";"));
+  assert.ok(stillSample.includes("Costs") && stillSample.includes("Reports"), `the slice captured no list: ${stillSample}`);
+  assert.ok(!stillSample.includes("Relationships"), `the WBS note still lists this tab as authored: ${stillSample}`);
+  assert.ok(STR.fa["eng.wbsUsageNote"].includes("بند ۲۶"), STR.fa["eng.wbsUsageNote"]);
+  assert.ok(!STR.en["eng.noSuchSurfaceNote"].toLowerCase().includes("four tabs"), STR.en["eng.noSuchSurfaceNote"]);
+  assert.ok(STR.en["eng.noSuchSurfaceNote"].includes("Five tabs"), STR.en["eng.noSuchSurfaceNote"]);
+  assert.ok(STR.fa["eng.noSuchSurfaceNote"].includes("پنج تب"), STR.fa["eng.noSuchSurfaceNote"]);
 });
