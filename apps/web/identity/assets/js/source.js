@@ -25,13 +25,13 @@ export const MODE_LIVE = "live-cubi";
    environment at a time in the owner's order (Enterprise, Scenario, Reports,
    Assistant, Workbench); an unbound environment keeps the sample model and says so. With the
    Workbench bound last, no identity *environment* reads the sample set any more.
-   `resources`, `activities`, `wbs`, `gantt` and `relationships` are different in kind and are named here
-   anyway: they are the five bound surfaces inside the Engineering environment, whose other tabs (costs,
-   progress, baselines, calendars, reports) are still the prototype's. So for those five tabs the printed
+   `resources`, `activities`, `wbs`, `gantt`, `relationships` and `costs` are different in kind and are
+   named here anyway: they are the six bound surfaces inside the Engineering environment, whose other tabs
+   (progress, baselines, calendars, reports) are still the prototype's. So for those six tabs the printed
    mode is the surface's, not the environment's — see `surfaceMode`
    and the status line in app.js — and an unbound Engineering tab must never inherit any bound name's live
    claim. They are data ids and not routed environments: no visitor can ask for `/identity/activities`. */
-export const BOUND_ENVIRONMENTS = ["enterprise", "scenario", "reports", "assistant", "workbench", "resources", "activities", "wbs", "gantt", "relationships"];
+export const BOUND_ENVIRONMENTS = ["enterprise", "scenario", "reports", "assistant", "workbench", "resources", "activities", "wbs", "gantt", "relationships", "costs"];
 
 const EVM_READ_CONTRACT = "p6-earned-value-read-model.v1";
 const EVM_PERIOD_CONTRACT = "p6-earned-value-period-series.v1";
@@ -581,7 +581,7 @@ export function environmentDataMode(environment) {
    `p6/baselines/{id}/activities` or the answered `actual_start`/`actual_finish` — on an axis built from the
    dates the reads named, so the fixed `2026-09-01..2027-07-31` track, the weekend rule, the summary bars and
    the critical styling no longer stand under a live label either; `relationships` joins with unit 26: every row is a served edge of `p6/relationships` folded onto the activity master, so the authored 16-row network, its unitless lag column and its six critical badges no longer stand under a live label either. */
-const BOUND_TABS = { engineering: ["resources", "activities", "wbs", "gantt", "relationships"] };
+const BOUND_TABS = { engineering: ["resources", "activities", "wbs", "gantt", "relationships", "costs"] };
 
 export function surfaceMode(environment, tab) {
   if (tab && (BOUND_TABS[environment] || []).includes(tab)) return environmentDataMode(tab);
@@ -3066,7 +3066,7 @@ function pendingResourcesView() {
        float, dates as ISO or null, and **no as-of date and no planned start anywhere in it**.
      · Rows answer per project: the register's `CUBI-REF-*` projects answer 0, and the two preview
        fixtures answer 14 (`preview-rps-01`) and 6 (`preview-nse-02`) — 20 in the seeded table, which is
-       the figure `apps/web/e2e/preview-e2e.mjs:6274` asserts on. So the tab's census counts what the
+       the figure `apps/web/e2e/preview-e2e.mjs:6273` asserts on. So the tab's census counts what the
        route answered for the project under the visitor's eyes, and a register project reads as empty.
      · `GET …/p6/wbs` → 200, `p6-wbs-master-api.v1`, rows `{kind, wbs:{wbs_id, parent_kind, parent_wbs_id,
        code, name, sequence_number, record_revision, status, percent_complete_technique, percent_complete}}`
@@ -4482,7 +4482,7 @@ function relationshipHasCycle(adj) {
 
 /** Whether a read answered with an envelope this screen's cards describe. A refusal and a foreign contract
     are both "no data here", and the card prints which of the two `readError` names; unit 22 settled this
-    rule for a join read (`identity-source.test.mjs:3191`), and the relationships tab applies it to all
+    rule for a join read (`identity-source.test.mjs:3195`), and the relationships tab applies it to all
     three of its secondary reads rather than only to the spine. */
 function answeredOnContract(read, expected) {
   return !!read && read.ok && !contractMismatch(read.payload && read.payload.contract_version, expected);
@@ -4790,5 +4790,560 @@ function pendingRelationshipsView() {
       edges: 0, activities: 0, painted: 0,
       edgeStatus: null, lagRegStatus: null, activityStatus: null, settingsStatus: null, cpmStatus: null,
     },
+  };
+}
+
+/* ============================== Engineering · Costs tab (map item 27) ==============================
+
+   The Costs tab was the Engineering screen whose every number the page invented. `renderCosts` drew five KPI
+   chips (`€ 21.9M`, `€ 7.58M`, `€ 7.72M`, `€ 22.28M`, `−€ 0.34M`, screens-core.js:1883-1885 at the cut this unit
+   replaced), a cost-account table whose budget column came from the authored `wbs` array's `cost` field and whose
+   actual and forecast columns came from two literal arrays (`[148, 3068, 3696, 806, 0, 0]`,
+   `[164, 6260, 6000, 3216, 2720, 3920]`, `:1897-1899`), a variance column subtracted on the client at `:1900`, and
+   a CPI/SPI card with `0.98` and `0.96` typed into the markup at `:1907-1908`. Measured on the booted preview of
+   this tree (`cd0ad2da57b5e8d19bd2e173845910616abe2b1b`) over four read-only passes
+   (`D:/Temp/u27/probe-cost.log`, `probe-cost2.log`, `probe-cost3.log`, `probe-cost4.log`) the platform answers the
+   money itself, and answers a different set of questions than the page implied:
+
+     · `GET …/p6/cost-accounts` → **200**, `p6-cost-account-api.v1`, envelope `{contract_version, kind, scope,
+       cost_accounts}`, each row a wrapper whose `cost_account` member carries exactly
+       `{account_id, name, parent_account_id, description}`. **Eight rows on each reference project, and no amount
+       field on any of them** — the union of the eight rows' keys is those four names, and the single-account
+       address answers the same wrapper for an id the list served. So the table this tab drew under the heading
+       "Cost accounts", with Budget / Actual / Forecast / Variance columns, is not this read: the money lives in two
+       other families, and this cut prints the account rows for the hierarchy they are and says plainly that they
+       carry no figures.
+     · `GET …/p6/expenses` → **200**, `p6-expense-api.v1`, **233 rows** per reference project, each wrapped in
+       `expense` with `{expense_id, name, category, activity_id, wbs_id, expense_date, planned_cost, actual_cost,
+       remaining_cost, currency, note, vendor, auto_compute_actuals, at_completion_cost}`. Of the 233:
+       `remaining_cost` on all of them, `planned_cost` on **45**, `actual_cost` on **53**, `at_completion_cost` on
+       **53**, `expense_date` on **8**, `activity_id` on 225, **`wbs_id` on none** and `vendor` on none; `category`
+       on all, with **180 of the 233 named "Derived remaining cost"**; and `currency` `USD` on all 233. So the
+       expense read is the money the page wanted and cannot be laid out as the page wanted it: no expense row names
+       a WBS element, so no served read joins this family to the cost-account hierarchy, and this tab prints the
+       census rather than a per-account total it would have to compute.
+     · `GET …/p6/financial-periods` → **200**, `p6-financial-period-api.v1`, **23 rows** on `CUBI-REF-001`
+       (21 on `-002`, 22 on `-003`), each `{period_id, name, start_date, end_date, status}`, **22 `CLOSED` and 1
+       `OPEN`**. The read carries no money for a period.
+     · **Nothing earned-value answers over GET.** `GET …/p6/earned-value` → **404** `ROUTE_NOT_FOUND`, which is
+       what this document already recorded at `source.js:3791`; `POST` with no body → **400**
+       `EVM_BASELINE_ID_REQUIRED`. The boundary is a read model reached by POST (`project_lifecycle_routes.py:12474`
+       returns for any other method) and it requires the baseline id and the currency rather than guessing them: a
+       guessed currency is refused `EVM_ACTUAL_CURRENCY_MISMATCH`.
+     · `GET …/p6/baselines` → **200**, `p6-baseline-api.v1`, **one** baseline on each reference project
+       (`CUBI-REF-001-BL-001`, `PRIMARY`, `source_revision 1`), so the id the POST needs is a served field, not a
+       page constant. The Data Date comes from `GET …/workbench/context` (`2026-11-22` here), and the currency from
+       the expense rows above — the same three-input rule the Reports environment already follows at
+       `:1498-1511`, and no client today's date.
+     · `POST …/p6/earned-value` → **200** with `p6-earned-value-read-model.v1` and twelve snapshot figures, each a
+       decimal string: `planned_value 185888888.7371428571428571429`, `earned_value 185839305.40385`,
+       `actual_cost 190671249.93`, `cost_variance -4831944.52615`, `schedule_variance -49583.3332928571428571429`,
+       `cost_performance_index 0.9746582427716610500744935249`,
+       `schedule_performance_index 0.9997332635983263598326359830`, `budget_at_completion 244999999.80`,
+       `estimate_to_complete 60698911.47476800820302486542`,
+       `estimate_at_completion 251370161.4047680082030248654`,
+       `variance_at_completion -6370161.6047680082030248654`, `performance_factor 1.026000659632523020936854978`.
+       Every one of the five chips the page invented has a served counterpart, and the two it printed as
+       two-decimal constants are served to thirty places. The envelope echoes the three inputs it accepted
+       (`baseline_id`, `data_date`, `currency`), and states `pv_method`
+       `LINEAR_WORKING_DAYS_ACTIVITY_BUDGET` and `calculation_mode` `PLANNED_VALUES_PLANNED_DATES`.
+     · **Per-WBS money is served**, in the same envelope: `wbs_rollups` answers **48 rows** of
+       `{wbs_id, activity_count, planned_value, earned_value, actual_cost, budget_at_completion, currency}` — that
+       is the table this tab draws, with the four columns the read has and no fifth the client would have to
+       subtract. `cost_adjustments` answers **8 rows** of `{wbs_id, actual_cost, remaining_cost}` and its first row
+       carries **`wbs_id: null`**, so the card prints the unattributed row as unattributed. `activities` answers 180
+       entries as positional arrays rather than objects, which is why the per-activity column the prototype implied
+       is not printed here.
+     · `POST …/p6/earned-value/periods` → **200** with `p6-earned-value-period-series.v1`, **23 period rows** of
+       `{period_id, name, start_date, end_date, status, planned_value, period_planned_value, period_actual_cost,
+       cumulative_actual_cost, actual_activity_count, pv_method}`, `period_earned_value_available` **false**,
+       `unassigned_period_actuals` empty, a `totals` object of six served figures, a `current_earned_value` snapshot
+       repeating the twelve, and three served `limitations`:
+       `EARNED_VALUE_IS_CURRENT_PROGRESS_SNAPSHOT`, `PERIOD_ACTUAL_COST_EXCLUDES_EXPENSES`,
+       `PLANNED_VALUE_IS_TIME_PHASED_AT_PERIOD_END`. The prototype drew an S-curve here from nine literal
+       percentages; the curve is the Progress tab's screen, and what this tab prints instead is the period table
+       with the read model's own three clauses beside it.
+     · **Activity actuals are booked in one period only.** `GET …/p6/activity-period-actuals` → **200**,
+       `p6-activity-period-actual-api.v1`, **180 rows** wrapped in `activity_period_actual` of
+       `{actual_id, activity_id, period_id, actual_units, actual_cost, unit, currency, note}` and **every field
+       populated on all 180** — the only cost read of the family with no nulls. Of those rows **180 name the same
+       period, `CUBI-REF-001-PER-23`**, which is the one `OPEN` financial period above, over 180 distinct
+       activities. That is the served reason the period series states `PERIOD_ACTUAL_COST_EXCLUDES_EXPENSES` and
+       answers `period_earned_value_available` false: per-activity money exists for the status-date period and
+       nowhere else, so a closed period's cost column is the rollups' figure, not this one's.
+     · **The two POSTs read and do not write.** Each pass bracketed them with the project revision the server
+       reports for `GET …/api/projects/{id}`: `revision_before 1`, `revision_after 1` on all three reference
+       projects and again on the fourth pass. The route computes the answer from stored facts and accepts no client
+       figure (`project_lifecycle_routes.py:12468-12473`), which is what lets a read-only tab ask it by POST at all.
+
+   The write affordances beside this tab stay in the document and change what they mean. Cost accounts are created
+   by `POST …/p6/cost-accounts` behind `PROJECT_WRITE`, an owned checkout lease and an `expected_revision`
+   (`project_lifecycle_routes.py:3591-3599`), and expenses and financial periods answer their own POST/PATCH/DELETE
+   pair; this cut sent no write verb — the eight requests are six GETs and two POSTs to read boundaries. So the
+   edits card carries `COST_EDITS_NOT_BOUND`, a code the client observed about itself, and the `accounts` and
+   `export` buttons in the tab's own toolbar are answered by the read-only notice rather than a dialog or a toast. */
+
+const COST_ACCOUNT_CONTRACT = "p6-cost-account-api.v1";
+const COST_EXPENSE_CONTRACT = "p6-expense-api.v1";
+const COST_FINANCIAL_PERIOD_CONTRACT = "p6-financial-period-api.v1";
+const COST_PERIOD_ACTUAL_CONTRACT = "p6-activity-period-actual-api.v1";
+const COST_SECTION_KEYS = ["snapshot", "rollups", "accounts", "expenses", "actuals", "periods", "series", "edits"];
+
+/* The four amount fields one expense row can carry, listed so the census the tab prints is a count over named
+   members rather than a scan for "anything that looks like money". The same list decides whether a cost-account
+   row carries an amount at all, and on the measured reads it never does. */
+const COST_EXPENSE_MONEY_FIELDS = ["planned_cost", "actual_cost", "remaining_cost", "at_completion_cost"];
+
+/* One client-observed code, for the branch no read of this unit can reach. POST, PATCH and DELETE exist on these
+   families behind `PROJECT_WRITE`, an owned checkout lease and an integer `expected_revision`
+   (`project_lifecycle_routes.py:3591-3599`, `:9462-9560`), and this cut measured reads only. Named the way
+   `RELATIONSHIP_EDITS_NOT_BOUND` above is: what this client will not do, not a refusal a route issued. */
+const COST_EDIT_NOT_BOUND = { code: "COST_EDITS_NOT_BOUND", retryable: false };
+
+let costBook = {
+  status: "idle", view: null, sections: pendingSections(COST_SECTION_KEYS), error: null, promise: null,
+};
+
+const costText = (value) => (value == null || value === "" ? null : String(value));
+const costMoney = (value) => (value == null || value === "" ? null : String(value));
+
+/** One cost account exactly as the read wraps it. No amount is copied here because none is answered; `hasAmount`
+    is the tab's claim that the row itself carries no money field, tested against the four named expense fields
+    rather than against a guess at what a money field would be called. */
+function costAccountRecord(row) {
+  const a = (row && row.cost_account) || row || {};
+  return {
+    accountId: costText(a.account_id) || "",
+    name: costText(a.name),
+    parentAccountId: costText(a.parent_account_id),
+    description: costText(a.description),
+    hasAmount: COST_EXPENSE_MONEY_FIELDS.some((f) => a[f] != null && a[f] !== ""),
+    contract: costText(row && row.contract_version),
+    kind: costText(row && row.kind),
+  };
+}
+
+/** One expense row, every figure kept as the served decimal string. */
+function costExpenseRecord(row) {
+  const e = (row && row.expense) || row || {};
+  return {
+    expenseId: costText(e.expense_id) || "",
+    name: costText(e.name),
+    category: costText(e.category),
+    activityId: costText(e.activity_id),
+    wbsId: costText(e.wbs_id),
+    expenseDate: costText(e.expense_date),
+    plannedCost: costMoney(e.planned_cost),
+    actualCost: costMoney(e.actual_cost),
+    remainingCost: costMoney(e.remaining_cost),
+    atCompletionCost: costMoney(e.at_completion_cost),
+    currency: costText(e.currency),
+    autoComputeActuals: e.auto_compute_actuals === true,
+    contract: costText(row && row.contract_version),
+    kind: costText(row && row.kind),
+  };
+}
+
+/** One financial period as `p6-financial-period-api.v1` names it — identity, window and status only. */
+function costFinancialPeriodRecord(row) {
+  const p = (row && row.financial_period) || row || {};
+  return {
+    periodId: costText(p.period_id) || "",
+    name: costText(p.name),
+    startDate: costText(p.start_date),
+    endDate: costText(p.end_date),
+    status: costText(p.status),
+    contract: costText(row && row.contract_version),
+    kind: costText(row && row.kind),
+  };
+}
+
+/** One activity period actual as `p6-activity-period-actual-api.v1` wraps it — the family with no nulls, and the
+    only one that names both an activity and a period next to its money. */
+function costActualRecord(row) {
+  const a = (row && row.activity_period_actual) || row || {};
+  return {
+    actualId: costText(a.actual_id) || "",
+    activityId: costText(a.activity_id),
+    periodId: costText(a.period_id),
+    actualUnits: costMoney(a.actual_units),
+    actualCost: costMoney(a.actual_cost),
+    unit: costText(a.unit),
+    currency: costText(a.currency),
+    note: costText(a.note),
+    contract: costText(row && row.contract_version),
+    kind: costText(row && row.kind),
+  };
+}
+
+/** One WBS rollup from inside the earned-value envelope: four served money columns and the row's own count. */
+function costRollupRecord(row) {
+  const r = row || {};
+  return {
+    wbsId: costText(r.wbs_id) || "",
+    activityCount: costText(r.activity_count),
+    plannedValue: costMoney(r.planned_value),
+    earnedValue: costMoney(r.earned_value),
+    actualCost: costMoney(r.actual_cost),
+    budgetAtCompletion: costMoney(r.budget_at_completion),
+    currency: costText(r.currency),
+  };
+}
+
+/** One cost-adjustment row, including the served rows that name no WBS element at all. */
+function costAdjustmentRecord(row) {
+  const r = row || {};
+  return {
+    wbsId: costText(r.wbs_id),
+    actualCost: costMoney(r.actual_cost),
+    remainingCost: costMoney(r.remaining_cost),
+  };
+}
+
+/** The twelve figures the read model answers under `earned_value`, field for field, string for string. Takes the
+    whole envelope or a bare snapshot, because the same shape arrives twice: once under `earned_value` and once as
+    the period series' `current_earned_value`. */
+function costSnapshotRecord(source) {
+  const s = (source && source.earned_value && typeof source.earned_value === "object") ? source.earned_value : source || {};
+  return {
+    plannedValue: costMoney(s.planned_value),
+    earnedValue: costMoney(s.earned_value),
+    actualCost: costMoney(s.actual_cost),
+    costVariance: costMoney(s.cost_variance),
+    scheduleVariance: costMoney(s.schedule_variance),
+    cpi: costMoney(s.cost_performance_index),
+    spi: costMoney(s.schedule_performance_index),
+    budgetAtCompletion: costMoney(s.budget_at_completion),
+    estimateToComplete: costMoney(s.estimate_to_complete),
+    estimateAtCompletion: costMoney(s.estimate_at_completion),
+    varianceAtCompletion: costMoney(s.variance_at_completion),
+    performanceFactor: costMoney(s.performance_factor),
+    etcMethod: costText(s.etc_method),
+  };
+}
+
+/** One period row of the series, with only the columns the series itself answers. */
+function costSeriesRecord(row) {
+  const p = row || {};
+  return {
+    periodId: costText(p.period_id) || "",
+    name: costText(p.name),
+    startDate: costText(p.start_date),
+    endDate: costText(p.end_date),
+    status: costText(p.status),
+    plannedValue: costMoney(p.planned_value),
+    periodPlannedValue: costMoney(p.period_planned_value),
+    periodActualCost: costMoney(p.period_actual_cost),
+    cumulativeActualCost: costMoney(p.cumulative_actual_cost),
+    actualActivityCount: costText(p.actual_activity_count),
+  };
+}
+
+/* The three POST inputs, each taken from a read rather than typed. The currency rule is the Reports
+   environment's (`:1506`): one distinct currency on the expense rows is a served fact, two are an ambiguity the
+   tab states and does not resolve by preference. */
+function costEvmRequest({ baselineId, dataDate, currencies }) {
+  return {
+    contract_version: EVM_READ_CONTRACT,
+    ...(baselineId ? { baseline_id: baselineId } : {}),
+    etc_method: EVM_METHOD,
+    ...(dataDate ? { data_date: dataDate } : {}),
+    ...(currencies.length === 1 ? { currency: currencies[0] } : {}),
+  };
+}
+
+function buildCostsView({
+  projectId, accountRead, expenseRead, periodRead, actualRead, baselineRead, contextRead, evmRead, seriesRead,
+}) {
+  const accountRows = accountRead.ok ? (accountRead.payload || {}).cost_accounts || [] : [];
+  const expenseRows = expenseRead.ok ? (expenseRead.payload || {}).expenses || [] : [];
+  const periodRows = periodRead.ok ? (periodRead.payload || {}).financial_periods || [] : [];
+  const actualRows = actualRead.ok ? (actualRead.payload || {}).activity_period_actuals || [] : [];
+  const baselineRows = baselineRead.ok ? (baselineRead.payload || {}).baselines || [] : [];
+  const accounts = accountRows.map(costAccountRecord);
+  const expenses = expenseRows.map(costExpenseRecord);
+  const financialPeriods = periodRows.map(costFinancialPeriodRecord);
+  const actuals = actualRows.map(costActualRecord);
+  const baseline = baselineRows.length ? (baselineRows[0] && baselineRows[0].baseline) || baselineRows[0] : null;
+  const baselineId = baseline ? costText(baseline.baseline_id) : null;
+  const dataDate = contextRead.ok && contextRead.payload ? costText(contextRead.payload.data_date) : null;
+  const currencies = [...new Set(expenses.map((e) => e.currency).filter(Boolean))];
+  const evmPayload = evmRead.ok ? evmRead.payload || {} : {};
+  const rollups = Array.isArray(evmPayload.wbs_rollups) ? evmPayload.wbs_rollups.map(costRollupRecord) : [];
+  const adjustments = Array.isArray(evmPayload.cost_adjustments) ? evmPayload.cost_adjustments.map(costAdjustmentRecord) : [];
+  const seriesPayload = seriesRead.ok ? seriesRead.payload || {} : {};
+  const seriesRows = Array.isArray(seriesPayload.periods) ? seriesPayload.periods.map(costSeriesRecord) : [];
+  const limitations = Array.isArray(seriesPayload.limitations) ? seriesPayload.limitations.map((x) => String(x)) : [];
+  /* The activity-actual family's own shape, stated as sets rather than as a join: which periods the rows are
+     booked in, how many activities they name, which units and currencies they carry. */
+  const actualPeriodIds = [...new Set(actuals.map((a) => a.periodId).filter(Boolean))];
+  const actualActivities = new Set(actuals.map((a) => a.activityId).filter(Boolean));
+  const actualUnits = [...new Set(actuals.map((a) => a.unit).filter(Boolean))];
+  const actualCurrencies = [...new Set(actuals.map((a) => a.currency).filter(Boolean))];
+  /* Census over the rows the reads answered — how many carry each named field — never an arithmetic total. */
+  const census = {
+    accounts: accounts.length,
+    accountsWithAmount: accounts.filter((a) => a.hasAmount).length,
+    accountRoots: accounts.filter((a) => a.parentAccountId == null).length,
+    expenses: expenses.length,
+    expensePlanned: expenses.filter((e) => e.plannedCost != null).length,
+    expenseActual: expenses.filter((e) => e.actualCost != null).length,
+    expenseRemaining: expenses.filter((e) => e.remainingCost != null).length,
+    expenseAtCompletion: expenses.filter((e) => e.atCompletionCost != null).length,
+    expenseWbs: expenses.filter((e) => e.wbsId != null).length,
+    expenseActivity: expenses.filter((e) => e.activityId != null).length,
+    expenseDated: expenses.filter((e) => e.expenseDate != null).length,
+    expenseDerived: expenses.filter((e) => e.category === "Derived remaining cost").length,
+    actuals: actuals.length,
+    actualsPriced: actuals.filter((a) => a.actualCost != null).length,
+    actualsPeriods: actualPeriodIds.length,
+    actualsActivities: actualActivities.size,
+    actualsUnits: actualUnits.length,
+    rollups: rollups.length,
+    rollupsWithoutMoney: rollups.filter((r) => r.actualCost == null && r.earnedValue == null).length,
+    adjustments: adjustments.length,
+    adjustmentsUnattributed: adjustments.filter((r) => r.wbsId == null).length,
+    periods: financialPeriods.length,
+    periodsClosed: financialPeriods.filter((p) => p.status === "CLOSED").length,
+    periodsOpen: financialPeriods.filter((p) => p.status === "OPEN").length,
+    series: seriesRows.length,
+    seriesActual: seriesRows.filter((r) => r.periodActualCost != null).length,
+  };
+  const categories = {};
+  for (const e of expenses) {
+    const key = e.category || "—";
+    categories[key] = (categories[key] || 0) + 1;
+  }
+  const request = costEvmRequest({ baselineId, dataDate, currencies });
+  return {
+    synthetic: false,
+    pending: false,
+    projectId,
+    accountContract: accountRead.ok ? costText((accountRead.payload || {}).contract_version) : null,
+    expenseContract: expenseRead.ok ? costText((expenseRead.payload || {}).contract_version) : null,
+    periodContract: periodRead.ok ? costText((periodRead.payload || {}).contract_version) : null,
+    actualContract: actualRead.ok ? costText((actualRead.payload || {}).contract_version) : null,
+    baselineContract: baselineRead.ok ? costText((baselineRead.payload || {}).contract_version) : null,
+    evmContract: evmRead.ok ? costText(evmPayload.contract_version) : null,
+    seriesContract: seriesRead.ok ? costText(seriesPayload.contract_version) : null,
+    scopeRevision: evmPayload.scope ? costText(evmPayload.scope.project_revision) : null,
+    kind: costText(evmPayload.kind),
+    pvMethod: costText(evmPayload.pv_method),
+    calculationMode: costText(evmPayload.calculation_mode),
+    baselineId,
+    baselineCount: baselineRows.length,
+    baselineName: baseline ? costText(baseline.name) : null,
+    baselineType: baseline ? costText(baseline.baseline_type) : null,
+    dataDate,
+    currency: currencies.length === 1 ? currencies[0] : null,
+    currencies,
+    evmSent: request,
+    evmBaselineId: evmRead.ok ? costText(evmPayload.baseline_id) : null,
+    evmDataDate: evmRead.ok ? costText(evmPayload.data_date) : null,
+    evmCurrency: evmRead.ok ? costText(evmPayload.currency) : null,
+    seriesBaselineId: seriesRead.ok ? costText(seriesPayload.baseline_id) : null,
+    snapshot: evmRead.ok ? costSnapshotRecord(evmPayload) : null,
+    rollups,
+    adjustments,
+    accounts,
+    expenses,
+    financialPeriods,
+    actuals,
+    actualPeriodIds,
+    actualUnits,
+    actualCurrencies,
+    series: seriesRows,
+    seriesTotals: seriesPayload.totals && typeof seriesPayload.totals === "object" ? seriesPayload.totals : null,
+    seriesCurrent: seriesPayload.current_earned_value && typeof seriesPayload.current_earned_value === "object"
+      ? costSnapshotRecord(seriesPayload.current_earned_value)
+      : null,
+    periodEarnedValueAvailable: typeof seriesPayload.period_earned_value_available === "boolean"
+      ? seriesPayload.period_earned_value_available
+      : null,
+    unassignedPeriodActuals: Array.isArray(seriesPayload.unassigned_period_actuals)
+      ? seriesPayload.unassigned_period_actuals.length
+      : null,
+    limitations,
+    census,
+    categories,
+    reads: {
+      accounts: accountRead.status || null,
+      expenses: expenseRead.status || null,
+      periods: periodRead.status || null,
+      actuals: actualRead.status || null,
+      baselines: baselineRead.status || null,
+      context: contextRead.status || null,
+      evm: evmRead.status || null,
+      series: seriesRead.status || null,
+    },
+    evmCode: evmRead.ok ? null : evmRead.error && evmRead.error.code ? String(evmRead.error.code) : null,
+    seriesCode: seriesRead.ok ? null : seriesRead.error && seriesRead.error.code ? String(seriesRead.error.code) : null,
+  };
+}
+
+function buildCostsSections({ accountRead, expenseRead, periodRead, actualRead, evmRead, seriesRead, view }) {
+  const frame = (read, expected, empty) => {
+    if (!read || !read.ok) return assistantBlockedFrame(read ? read.error : null);
+    if (contractMismatch(read.payload && read.payload.contract_version, expected)) return assistantBlockedFrame(CONTRACT_MISMATCH);
+    return assistantReadyFrame(empty ? "empty" : "ready");
+  };
+  /* Eight frames, each stating the answer the read behind it gave. Two of them are framed by the same
+     earned-value POST, because the per-WBS table and the header figures come out of one envelope — the card says
+     so rather than implying a second request — and one is the client's own word for a family this line does not
+     bind. The period series is framed by its own POST, which is the read that states the three limitations the
+     card prints. The baseline and context reads have no card of their own: they are inputs the POST needs, and a
+     card for them would be a card about this tab's plumbing. */
+  return {
+    snapshot: frame(evmRead, EVM_READ_CONTRACT, !view.snapshot),
+    rollups: frame(evmRead, EVM_READ_CONTRACT, view.census.rollups === 0),
+    accounts: frame(accountRead, COST_ACCOUNT_CONTRACT, view.census.accounts === 0),
+    expenses: frame(expenseRead, COST_EXPENSE_CONTRACT, view.census.expenses === 0),
+    actuals: frame(actualRead, COST_PERIOD_ACTUAL_CONTRACT, view.census.actuals === 0),
+    periods: frame(periodRead, COST_FINANCIAL_PERIOD_CONTRACT, view.census.periods === 0),
+    series: frame(seriesRead, EVM_PERIOD_CONTRACT, view.census.series === 0),
+    edits: assistantBlockedFrame(COST_EDIT_NOT_BOUND),
+  };
+}
+
+async function runCosts() {
+  costBook = { ...costBook, status: "loading", sections: pendingSections(COST_SECTION_KEYS), error: null, view: null };
+  publish("loading", "costs");
+  const gate = projectReadGate();
+  if (!gate.allowed) return failCosts({ code: gate.reason, retryable: false });
+  const ctx = bridgeContext() || {};
+  const projectId = ctx.projectId || "CUBI-REF-001";
+  const base = `/api/projects/${encoded(projectId)}`;
+  /* Six GETs, then two POSTs. The order is not a style choice: the earned-value boundary refuses without a
+     baseline id, a data date and a currency, and all three are served facts — the first from the baseline
+     register, the second from the workbench context, the third from the expense rows. Asking the POST before those
+     reads would be asking it to guess, and a guessed currency is one of the refusals the route states. No filter,
+     sort or period selection costs a request: the expense route answered the whole 233-row family and the actual
+     route the whole 180, so the censuses the cards print narrow a complete read. */
+  const [accountRead, expenseRead, periodRead, actualRead, baselineRead, contextRead] = await Promise.all([
+    readJson(`${base}/p6/cost-accounts`),
+    readJson(`${base}/p6/expenses`),
+    readJson(`${base}/p6/financial-periods`),
+    readJson(`${base}/p6/activity-period-actuals`),
+    readJson(`${base}/p6/baselines`),
+    readJson(`${base}/workbench/context`),
+  ]);
+  if (!accountRead.ok) return failCosts(accountRead.error);
+  if (contractMismatch(accountRead.payload && accountRead.payload.contract_version, COST_ACCOUNT_CONTRACT)) {
+    return failCosts(CONTRACT_MISMATCH);
+  }
+  const pre = buildCostsView({
+    projectId, accountRead, expenseRead, periodRead, actualRead, baselineRead, contextRead,
+    evmRead: { ok: false }, seriesRead: { ok: false },
+  });
+  const [evmRead, seriesRead] = await Promise.all([
+    postJson(`${base}/p6/earned-value`, pre.evmSent),
+    postJson(`${base}/p6/earned-value/periods`, { ...pre.evmSent, contract_version: EVM_PERIOD_CONTRACT }),
+  ]);
+  const view = buildCostsView({
+    projectId, accountRead, expenseRead, periodRead, actualRead, baselineRead, contextRead, evmRead, seriesRead,
+  });
+  costBook = {
+    ...costBook,
+    status: "ready",
+    view,
+    error: null,
+    sections: buildCostsSections({ accountRead, expenseRead, periodRead, actualRead, evmRead, seriesRead, view }),
+  };
+  publish("ready", "costs");
+  return costBook;
+}
+
+function failCosts(error) {
+  const sections = {};
+  for (const key of COST_SECTION_KEYS) sections[key] = assistantBlockedFrame(error);
+  costBook = { ...costBook, status: "blocked", view: null, sections, error };
+  publish("blocked", "costs");
+  return costBook;
+}
+
+export function loadCosts({ force = false } = {}) {
+  if (costBook.promise && !force) return costBook.promise;
+  const run = runCosts();
+  costBook = { ...costBook, promise: run };
+  return run;
+}
+
+export function costsState() {
+  return costBook;
+}
+
+export function costsView() {
+  if (costBook.view) return costBook.view;
+  if (isEnvironmentBound("costs")) return pendingCostsView();
+  return null;
+}
+
+export function costsSections() {
+  return costBook.sections;
+}
+
+/* Empty on purpose: a bound table shows frames, not figures, until the platform answers. Every field below is the
+   shape a ready view has, so no card can read a `null` as a served zero — the case that matters most on this tab,
+   where a missing `variance_at_completion` and a served `0.00` would otherwise look identical. */
+function pendingCostsView() {
+  return {
+    synthetic: false,
+    pending: true,
+    projectId: null,
+    accountContract: null,
+    expenseContract: null,
+    periodContract: null,
+    actualContract: null,
+    baselineContract: null,
+    evmContract: null,
+    seriesContract: null,
+    scopeRevision: null,
+    kind: null,
+    pvMethod: null,
+    calculationMode: null,
+    baselineId: null,
+    baselineCount: null,
+    baselineName: null,
+    baselineType: null,
+    dataDate: null,
+    currency: null,
+    currencies: [],
+    evmSent: null,
+    evmBaselineId: null,
+    evmDataDate: null,
+    evmCurrency: null,
+    seriesBaselineId: null,
+    snapshot: null,
+    rollups: [],
+    adjustments: [],
+    accounts: [],
+    expenses: [],
+    financialPeriods: [],
+    actuals: [],
+    actualPeriodIds: [],
+    actualUnits: [],
+    actualCurrencies: [],
+    series: [],
+    seriesTotals: null,
+    seriesCurrent: null,
+    periodEarnedValueAvailable: null,
+    unassignedPeriodActuals: null,
+    limitations: [],
+    census: {
+      accounts: null, accountsWithAmount: null, accountRoots: null,
+      expenses: null, expensePlanned: null, expenseActual: null, expenseRemaining: null,
+      expenseAtCompletion: null, expenseWbs: null, expenseActivity: null, expenseDated: null,
+      expenseDerived: null, rollups: null, rollupsWithoutMoney: null, adjustments: null,
+      adjustmentsUnattributed: null, periods: null, periodsClosed: null, periodsOpen: null,
+      actuals: null, actualsPriced: null, actualsPeriods: null, actualsActivities: null, actualsUnits: null,
+      series: null, seriesActual: null,
+    },
+    categories: {},
+    reads: {
+      accounts: null, expenses: null, periods: null, actuals: null, baselines: null, context: null,
+      evm: null, series: null,
+    },
+    evmCode: null,
+    seriesCode: null,
   };
 }
