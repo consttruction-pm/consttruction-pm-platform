@@ -1,0 +1,679 @@
+{
+  "contract": "cubi-level-resources-v26.v1",
+  "baseUrl": "http://127.0.0.1:61573",
+  "gitHead": "3cf7b62d300a1b2456d9a5e2d8876c4f15dda17c",
+  "testedCodeSha": "3cf7b62d300a1b2456d9a5e2d8876c4f15dda17c",
+  "capturedAt": "2026-12-31T20:18:21.782Z",
+  "scenarios": [
+    {
+      "id": "S1",
+      "name": "Tools > Level Resources opens Help's dialog from the menu",
+      "status": "pass",
+      "at": "2026-12-31T20:18:41.339Z",
+      "enabled": [
+        "activity_id",
+        "activity_priority",
+        "early_finish",
+        "early_start",
+        "free_float",
+        "late_finish",
+        "late_start",
+        "total_float"
+      ],
+      "disabled": [
+        "original_or_planned_duration",
+        "planned_finish",
+        "project_planned_start",
+        "project_priority",
+        "remaining_duration"
+      ],
+      "resources": 1,
+      "source": "Stored settings, revision 1."
+    },
+    {
+      "id": "S2",
+      "name": "The Tools rail opens the same dialog",
+      "status": "pass",
+      "at": "2026-12-31T20:18:46.487Z"
+    },
+    {
+      "id": "S3",
+      "name": "Priority rows edit locally and the run executes the authoritative leveled calculation",
+      "status": "pass",
+      "at": "2026-12-31T20:19:05.812Z",
+      "verdict": "Run 7891e00510d8246bb75705251474636deda9a5c480c5918770551b0fe04c42cb recorded: recorded.",
+      "moveRows": 0,
+      "conflictRows": 0
+    },
+    {
+      "id": "S4",
+      "name": "Reload stored settings restores the saved controls",
+      "status": "pass",
+      "at": "2026-12-31T20:19:08.221Z",
+      "priorityRows": [
+        "total_float"
+      ]
+    },
+    {
+      "id": "S5",
+      "name": "Help's <Shift>+<F9> chord opens the dialog (ENG-KEY-K133)",
+      "status": "pass",
+      "at": "2026-12-31T20:19:17.669Z",
+      "catalogueReadsBefore": 4,
+      "catalogueReadsAfter": 5,
+      "title": "Level Resources"
+    },
+    {
+      "id": "S6",
+      "name": "The leveling log lists its runs, filters them, opens a stored document and exports it",
+      "status": "pass",
+      "at": "2026-12-31T20:19:43.793Z",
+      "base": "/api/projects/preview-rps-01/p6/leveling-log",
+      "rows": 1,
+      "opened": "ll-60115a888a9fd1ab",
+      "verdict": "no-capacity-data",
+      "moves": 0,
+      "conflicts": 0,
+      "fileName": "leveling-log-ll-60115a888a9fd1ab.txt"
+    }
+  ],
+  "screenshots": [
+    "s1-dialog.png",
+    "s3-priority-added.png",
+    "s3-run-result.png",
+    "s4-reload.png",
+    "s5-shift-f9.png",
+    "s6-log-opened.png",
+    "s6-leveling-log.png"
+  ],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": [],
+  "apiCalls": [
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings",
+      "at": 1798748308709
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings",
+      "at": 1798748310177
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings",
+      "at": 1798748310179
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings",
+      "at": 1798748311028
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings",
+      "at": 1798748311770
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings",
+      "at": 1798748312492
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings",
+      "at": 1798748313620
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings",
+      "at": 1798748313637
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings",
+      "at": 1798748314588
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings",
+      "at": 1798748315547
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings",
+      "at": 1798748315650
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings",
+      "at": 1798748315654
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings",
+      "at": 1798748316699
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/level-resources",
+      "at": 1798748316700
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings",
+      "at": 1798748316702
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings",
+      "at": 1798748317715
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings",
+      "at": 1798748317718
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings",
+      "at": 1798748317965
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings",
+      "at": 1798748317975
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings",
+      "at": 1798748317985
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/level-resources",
+      "at": 1798748317987
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings",
+      "at": 1798748318198
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings",
+      "at": 1798748318204
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings",
+      "at": 1798748319534
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings",
+      "at": 1798748319539
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings",
+      "at": 1798748320596
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings",
+      "at": 1798748322790
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/level-resources",
+      "at": 1798748322791
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings",
+      "at": 1798748322793
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings",
+      "at": 1798748323530
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/level-resources",
+      "at": 1798748323794
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings",
+      "at": 1798748324890
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings",
+      "at": 1798748325567
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings",
+      "at": 1798748326052
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings",
+      "at": 1798748326232
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings",
+      "at": 1798748327628
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/level-resources",
+      "at": 1798748327630
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings",
+      "at": 1798748327755
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings",
+      "at": 1798748328196
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/level-resources",
+      "at": 1798748329227
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings",
+      "at": 1798748330758
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings",
+      "at": 1798748332249
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings",
+      "at": 1798748334327
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings",
+      "at": 1798748334327
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings",
+      "at": 1798748334328
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings",
+      "at": 1798748335782
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings",
+      "at": 1798748338010
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings",
+      "at": 1798748339799
+    },
+    {
+      "kind": "request",
+      "method": "POST",
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings",
+      "at": 1798748339800
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings",
+      "at": 1798748341047
+    },
+    {
+      "kind": "request",
+      "method": "POST",
+      "url": "/api/v1/schedule/query",
+      "at": 1798748343099
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/v1/schedule/query",
+      "at": 1798748343912
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/leveling-log/by-run/7891e00510d8246bb75705251474636deda9a5c480c5918770551b0fe04c42cb",
+      "at": 1798748343913
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/leveling-log/by-run/7891e00510d8246bb75705251474636deda9a5c480c5918770551b0fe04c42cb",
+      "at": 1798748344811
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings",
+      "at": 1798748345465
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings",
+      "at": 1798748346692
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/level-resources",
+      "at": 1798748346695
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings",
+      "at": 1798748346696
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings",
+      "at": 1798748348811
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/level-resources",
+      "at": 1798748349438
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings",
+      "at": 1798748350198
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings",
+      "at": 1798748353177
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/level-resources",
+      "at": 1798748353179
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings",
+      "at": 1798748353180
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings",
+      "at": 1798748355069
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/level-resources",
+      "at": 1798748355483
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings",
+      "at": 1798748356310
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings",
+      "at": 1798748357158
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings",
+      "at": 1798748359062
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/level-resources",
+      "at": 1798748359063
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings",
+      "at": 1798748360515
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/level-resources",
+      "at": 1798748362192
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings",
+      "at": 1798748362865
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings",
+      "at": 1798748364556
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/leveling-log",
+      "at": 1798748364557
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings",
+      "at": 1798748366252
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/leveling-log",
+      "at": 1798748366690
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings",
+      "at": 1798748367523
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings",
+      "at": 1798748369082
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/leveling-log?verdict=no-capacity-data",
+      "at": 1798748369083
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings",
+      "at": 1798748369481
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/leveling-log?verdict=no-capacity-data",
+      "at": 1798748371073
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings",
+      "at": 1798748372046
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings",
+      "at": 1798748372048
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings",
+      "at": 1798748372948
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/leveling-log/ll-60115a888a9fd1ab",
+      "at": 1798748372949
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings",
+      "at": 1798748373602
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/leveling-log/ll-60115a888a9fd1ab",
+      "at": 1798748374675
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings",
+      "at": 1798748375950
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings",
+      "at": 1798748376306
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings",
+      "at": 1798748377558
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/leveling-log/ll-60115a888a9fd1ab/export",
+      "at": 1798748377559
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings",
+      "at": 1798748378436
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/leveling-log/ll-60115a888a9fd1ab/export",
+      "at": 1798748380770
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings",
+      "at": 1798748380771
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings",
+      "at": 1798748382555
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings",
+      "at": 1798748383757
+    }
+  ],
+  "passed": 6,
+  "failed": 0,
+  "status": "passed"
+}

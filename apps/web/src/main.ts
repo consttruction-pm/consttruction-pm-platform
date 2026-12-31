@@ -216,9 +216,16 @@ import {
   defaultLevelResourcesDraft,
   defaultLevelResourcesState,
   levelingDraftIssues,
+  levelingLogDocumentResult,
+  levelingLogExportResult,
+  levelingLogHistoryResult,
+  levelingLogVerdictFilter,
   loadLevelResourcesCatalogue,
+  loadLevelingLogByRun,
+  loadLevelingLogExchange,
+  loadLevelingLogHistory,
+  loadLevelingLogDocument,
   loadStoredScheduleSettings,
-  parseLevelingLogDocument,
   priorityRowAdd,
   priorityRowMove,
   priorityRowRemove,
@@ -5887,17 +5894,120 @@ function renderApp(
           store({ busy: false, runError: "LEVELING_RUN_IDENTITY_MISSING", result: null });
           return;
         }
-        const logResult = await aiTransport.get<unknown>(
-          `/api/projects/${encodeURIComponent(state.context.project_id)}/p6/leveling-log/by-run/${encodeURIComponent(runIdentity)}`,
-          state.context,
-        );
-        if (!logResult.ok) {
-          store({ busy: false, runError: logResult.error.code, result: null });
-          return;
+        // The run wrote a register row, so the panel shows that row's document and forgets any
+        // stored document it was displaying; the base path comes from the catalogue, not from a
+        // namespace this file reassembles.
+        const logBase = currentLevelResourcesState().catalogue?.levelingLogBasePath ?? null;
+        try {
+          const document = await loadLevelingLogByRun(aiTransport, state.context, logBase, runIdentity);
+          store({ busy: false, result: document, viewingLogId: null, runError: null });
+        } catch (error) {
+          store({
+            busy: false,
+            result: null,
+            viewingLogId: null,
+            runError: error instanceof Error ? error.message : "LEVELING_LOG_READ_FAILED",
+          });
         }
-        store({ busy: false, result: parseLevelingLogDocument(logResult.data) });
+        // A run adds a row to the log, so a history the operator already opened is refreshed in the
+        // same gesture. A failed refresh leaves the run's result on screen with the reason stated.
+        if (currentLevelResourcesState().history) {
+          try {
+            const history = await loadLevelingLogHistory(aiTransport, state.context, logBase, {});
+            levelResourcesState = levelingLogHistoryResult(currentLevelResourcesState(), { ok: true, history });
+          } catch (error) {
+            levelResourcesState = levelingLogHistoryResult(currentLevelResourcesState(), {
+              ok: false,
+              error: error instanceof Error ? error.message : "LEVELING_LOG_READ_FAILED",
+            });
+          }
+        }
       } catch (error) {
         store({ busy: false, runError: error instanceof Error ? error.message : "LEVEL_RESOURCES_RUN_FAILED" });
+      }
+      return;
+    }
+    if (action === "history") {
+      const filter = levelingLogVerdictFilter(payload.verdict, current.history);
+      if ("error" in filter) {
+        store({ busy: false, history: null, historyError: filter.error });
+        return;
+      }
+      store({ busy: true, historyError: null });
+      try {
+        const history = await loadLevelingLogHistory(
+          aiTransport,
+          state.context,
+          currentLevelResourcesState().catalogue?.levelingLogBasePath ?? null,
+          { verdict: filter.verdict },
+        );
+        levelResourcesState = levelingLogHistoryResult(currentLevelResourcesState(), { ok: true, history });
+        levelResourcesReopen();
+      } catch (error) {
+        levelResourcesState = levelingLogHistoryResult(currentLevelResourcesState(), {
+          ok: false,
+          error: error instanceof Error ? error.message : "LEVELING_LOG_READ_FAILED",
+        });
+        levelResourcesReopen();
+      }
+      return;
+    }
+    if (action === "open-log") {
+      const logId = typeof payload.logId === "string" ? payload.logId.trim() : "";
+      if (!logId) {
+        store({ busy: false, historyError: "LEVELING_LOG_ID" });
+        return;
+      }
+      store({ busy: true });
+      try {
+        const document = await loadLevelingLogDocument(
+          aiTransport,
+          state.context,
+          currentLevelResourcesState().catalogue?.levelingLogBasePath ?? null,
+          logId,
+        );
+        levelResourcesState = levelingLogDocumentResult(currentLevelResourcesState(), { ok: true, logId, document });
+        levelResourcesReopen();
+      } catch (error) {
+        levelResourcesState = levelingLogDocumentResult(currentLevelResourcesState(), {
+          ok: false,
+          error: error instanceof Error ? error.message : "LEVELING_LOG_READ_FAILED",
+        });
+        levelResourcesReopen();
+      }
+      return;
+    }
+    if (action === "export-log") {
+      const logId = typeof payload.logId === "string" ? payload.logId.trim() : "";
+      if (!logId) {
+        store({ busy: false, exportError: "LEVELING_LOG_ID" });
+        return;
+      }
+      store({ busy: true, exportError: null });
+      try {
+        const { text } = await loadLevelingLogExchange(
+          aiTransport,
+          state.context,
+          currentLevelResourcesState().catalogue?.levelingLogBasePath ?? null,
+          logId,
+        );
+        levelResourcesState = levelingLogExportResult(currentLevelResourcesState(), { ok: true, logId, text });
+        // Help's checkbox hands the operator a file. The document is handed to the browser as one;
+        // nothing here claims a path on disk.
+        const url = URL.createObjectURL(new Blob([text], { type: "text/plain;charset=utf-8" }));
+        const anchor = document.createElement("a");
+        anchor.href = url;
+        anchor.download = `leveling-log-${logId.replace(/[^\w.-]+/g, "-") || "run"}.txt`;
+        anchor.rel = "noopener";
+        anchor.click();
+        setTimeout(() => URL.revokeObjectURL(url), 0);
+        levelResourcesReopen();
+      } catch (error) {
+        levelResourcesState = levelingLogExportResult(currentLevelResourcesState(), {
+          ok: false,
+          error: error instanceof Error ? error.message : "LEVELING_LOG_EXPORT_FAILED",
+        });
+        levelResourcesReopen();
       }
       return;
     }

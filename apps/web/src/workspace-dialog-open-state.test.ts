@@ -62,6 +62,7 @@ import {
   type LevelResourcesCatalogue,
   type LevelResourcesDialogState,
   type LevelingLogDocument,
+  type LevelingLogRow,
 } from "./workspace-level-resources.js";
 import {
   defaultMonitorThresholdsDraft,
@@ -245,7 +246,7 @@ const LEVEL_CATALOGUE: LevelResourcesCatalogue = {
   resources: [{ resourceId: "R-1", name: "Crew A", resourceType: "resource", parentResourceId: null, isActive: true }],
   levelingPriorities: [{ helpName: "Activity ID", optionValue: "activity_id", engineApplied: false }],
   sortOrders: ["ASCENDING", "DESCENDING"],
-  levelingLogBasePath: "/p6/leveling/log",
+  levelingLogBasePath: "/api/projects/p-1/p6/leveling-log",
 };
 const LEVEL_LOG: LevelingLogDocument = {
   runIdentity: "run-9",
@@ -253,6 +254,19 @@ const LEVEL_LOG: LevelingLogDocument = {
   moves: [{ activityId: "A-1", direction: "later", newStart: "2026-03-02", shiftWorkingDays: 1, advancedDays: null }],
   conflicts: [{ resourceId: "R-1", period: "2026-03", demand: 12, baseCapacity: 8 }],
   deferredCount: 0,
+};
+const LEVELING_LOG_ROW: LevelingLogRow = {
+  logId: "ll-1",
+  runIdentity: "run-9",
+  snapshotId: "snap-3",
+  projectRevision: 4,
+  loggedAt: "2026-12-31T10:00:00+00:00",
+  verdict: "over-allocated",
+  conflictCount: 1,
+  movedActivityCount: 1,
+  deferredActivityCount: 0,
+  levelAllResources: true,
+  levelWithinFloat: false,
 };
 
 const levelVisit = (): LevelResourcesDialogState => ({
@@ -264,6 +278,13 @@ const levelVisit = (): LevelResourcesDialogState => ({
   loaded: true,
   result: LEVEL_LOG,
   runError: "PROJECT_SCHEDULE_SETTINGS_NOT_FOUND",
+  // SCH-005: the browsed register belongs to the project the previous read was for, so a reopen has
+  // to drop the rows, the opened document's id, and the export text along with the run's log.
+  history: { verdicts: ["feasible", "over-allocated"], limitMax: 200, rows: [LEVELING_LOG_ROW] },
+  historyError: "LEVELING_LOG_NOT_FOUND",
+  viewingLogId: "ll-1",
+  exportText: "Leveling log ll-1 - format cubi-leveling-log.v1",
+  exportError: "LEVELING_LOG_EXPORT_UNHASHED",
 });
 
 const SUMMARIZE_CATALOGUE: SummarizeCatalogue = {
@@ -431,6 +452,11 @@ test("level-resources: a reopened dialog does not present the previous Level run
   const ok = levelResourcesReadResult(levelVisit(), { ok: true, catalogue: LEVEL_CATALOGUE });
   assert.equal(ok.result, null, "the leveling log one earlier run wrote is shown as the answer of this open");
   assert.equal(ok.runError, null, "the sentence one earlier run refused with survived the read");
+  assert.equal(ok.history, null, "rows listed for the earlier project survived the reopen");
+  assert.equal(ok.historyError, null, "the refusal of the earlier register read survived the reopen");
+  assert.equal(ok.viewingLogId, null, "the panel still claimed a document opened from the earlier project");
+  assert.equal(ok.exportText, null, "an export rendered for the earlier project survived the reopen");
+  assert.equal(ok.exportError, null, "the refusal of the earlier export survived the reopen");
   // Help's leveling preferences stay: the shipped prefill rule keeps the loaded draft.
   assert.deepEqual(ok.draft, { ...defaultLevelResourcesDraft(LEVEL_CATALOGUE), minFloatToPreserve: "7" });
   assert.equal(ok.catalogue, LEVEL_CATALOGUE);
@@ -441,6 +467,9 @@ test("level-resources: a reopened dialog does not present the previous Level run
   const failed = levelResourcesReadResult(levelVisit(), { ok: false, error: "LEVEL_RESOURCES_UNAVAILABLE" });
   assert.equal(failed.result, null);
   assert.equal(failed.runError, null);
+  assert.equal(failed.history, null, "a read that failed left the earlier project's rows on the surface");
+  assert.equal(failed.viewingLogId, null, "a read that failed left the earlier document's id on the surface");
+  assert.equal(failed.exportText, null, "a read that failed left the earlier export text on the surface");
   assert.equal(failed.catalogue, LEVEL_CATALOGUE, "a failed read dropped the catalogue the operator was looking at");
   assert.equal(failed.loaded, false);
   assert.equal(failed.error, "LEVEL_RESOURCES_UNAVAILABLE");
@@ -448,6 +477,76 @@ test("level-resources: a reopened dialog does not present the previous Level run
   // A first read has no loaded draft to keep, so it prefills from the register.
   const first = levelResourcesReadResult({ ...levelVisit(), loaded: false, result: null, runError: null }, { ok: true, catalogue: LEVEL_CATALOGUE });
   assert.deepEqual(first.draft, defaultLevelResourcesDraft(LEVEL_CATALOGUE));
+});
+
+// SCH-005 divergence D3, on the surface: the register's rows, the document one row opened, and the
+// export one row handed on. The routes and the parsing are proven in workspace-level-resources.test.ts;
+// what this file owns is that the controls exist, carry the row's own identity, and state a refusal
+// beside the section it belongs to.
+test("level-resources: the leveling log lists, opens and exports from its own rows", () => {
+  const browsed: LevelResourcesDialogState = {
+    ...levelVisit(),
+    busy: false,
+    error: null,
+    history: {
+      verdicts: ["feasible", "over-allocated"],
+      limitMax: 200,
+      rows: [
+        LEVELING_LOG_ROW,
+        { ...LEVELING_LOG_ROW, logId: "ll-0", verdict: "feasible", conflictCount: null },
+      ],
+    },
+    historyError: null,
+    exportText: "Leveling log ll-1 - format cubi-leveling-log.v1\nDeferred activities: 0",
+    exportError: null,
+  };
+  const markup = levelResourcesDialogMarkup(dialogOptions({ levelResources: browsed }));
+  assert.equal(
+    (markup.match(/data-lr-log-row=/g) ?? []).length,
+    2,
+    "the list did not render one row per recorded leveling run",
+  );
+  assert.match(markup, /data-lr-log-open="ll-1"/);
+  assert.match(markup, /data-lr-log-export="ll-1"/);
+  // A count the register never answered prints as nothing, not as a zero the run did not report.
+  assert.match(markup, /<td>—<\/td>/);
+  // The filter is the register's own vocabulary plus the unfiltered choice, and the list button reads
+  // it off that select; both are unnamed so the DOM draft mirror cannot revive a stale filter.
+  assert.match(markup, /<select data-lr-verdict-select/);
+  assert.doesNotMatch(markup, /name="lrVerdict"/);
+  assert.match(markup, /<option value="">Any verdict<\/option>/);
+  assert.match(markup, /<option value="over-allocated">over-allocated<\/option>/);
+  assert.match(markup, /data-lr-history-load/);
+  // The document section says which stored log it is, and the export shows the text it handed over.
+  assert.match(markup, /<legend>Leveling log ll-1<\/legend>/);
+  assert.match(markup, /data-lr-export-text>/);
+
+  const empty = levelResourcesDialogMarkup(
+    dialogOptions({ levelResources: { ...browsed, history: { verdicts: [], limitMax: null, rows: [] }, exportText: null } }),
+  );
+  assert.match(empty, /data-lr-history-empty/);
+  assert.doesNotMatch(empty, /data-lr-log-row=/);
+  assert.doesNotMatch(empty, /data-lr-export-text/);
+
+  const refused = levelResourcesDialogMarkup(
+    dialogOptions({
+      levelResources: {
+        ...browsed,
+        history: null,
+        historyError: "AUTHORIZATION_DENIED",
+        exportText: null,
+        exportError: "LEVELING_LOG_EXPORT_UNHASHED",
+      },
+    }),
+  );
+  assert.match(refused, /data-lr-history-error>AUTHORIZATION_DENIED</);
+  assert.match(refused, /data-lr-export-error>LEVELING_LOG_EXPORT_UNHASHED</);
+
+  const busy = levelResourcesDialogMarkup(dialogOptions({ levelResources: { ...browsed, busy: true } }));
+  assert.match(busy, /data-lr-log-open="ll-1" disabled/);
+  assert.match(busy, /data-lr-log-export="ll-1" disabled/);
+  assert.match(busy, /data-lr-history-load disabled/);
+  assert.match(busy, /<select data-lr-verdict-select disabled/);
 });
 
 test("summarize: the roll-up of an earlier run is not the current answer", () => {

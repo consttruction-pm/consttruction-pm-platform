@@ -1677,7 +1677,7 @@ def test_the_markdown_path_claims_table_matches_the_committed_prose() -> None:
         "the dissolve cite that rested on a drifted line is back"
     reset = cell[("docs/qa/CUBI_V26_LINE5_CLOSURE_2026-12-20.md", "apps/web/src/workspace-toolbar-view.ts:744-749")]
     assert reset[4] == "full-path" and "reset-rename" in reset[8], reset
-    main = cell[("docs/qa/CUBI_V26_USER_PREFERENCES_PARITY_2026-12-03.md", "apps/web/src/main.ts:8330")]
+    main = cell[("docs/qa/CUBI_V26_USER_PREFERENCES_PARITY_2026-12-03.md", "apps/web/src/main.ts:8440")]
     assert main[4] == "full-path" and "updateWorkspaceResourcesPage" in main[8], main
     # Forms that were refused, not merely moved: a clipped path and a cite resting on whitespace.
     assert not [r for r in rows if re.search(r"(^|/)shell\.ts:", r[3])], "a clipped shell.ts cite is published again"

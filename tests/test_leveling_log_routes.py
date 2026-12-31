@@ -295,6 +295,64 @@ def test_the_route_table_matches_the_documented_surface(path, tail):
     assert _parse_scope(path) == (PROJECT, tail)
 
 
+#: Every request the browser makes is assembled in apps/web/src/workspace-level-resources.ts
+#: from the base the Level Resources catalogue publishes (`leveling_log_base_path`,
+#: src/construction_pm/level_resources.py:195), never from a reassembled namespace -- that
+#: second spelling was divergence D3. The strings below are what that builder emits for a
+#: project whose published base is ``LL``, so a route rename or a builder edit that lets the
+#: two drift apart fails here instead of in the panel.
+CLIENT_BUILT_REQUESTS = [
+    (LL, "list_logs"),
+    (f"{LL}?verdict=over-allocated", "list_logs"),
+    (f"{LL}?verdict=feasible&limit=20", "list_logs"),
+    (f"{LL}/catalogue", "catalogue"),
+    (f"{LL}/by-run/{RUN}", "open_run_log"),
+    (f"{LL}/ll-abc", "open_log"),
+    (f"{LL}/ll-abc/export", "export_log"),
+]
+
+
+@pytest.mark.parametrize("path, service_call", CLIENT_BUILT_REQUESTS)
+def test_the_paths_the_client_builds_are_the_paths_this_router_answers(path, service_call):
+    routes, service, _ = _unit_routes()
+    response = _call(routes, "GET", path)
+    assert response is not None, path
+    assert response[0] == 200, path
+    assert service.calls[-1][0] == service_call
+
+
+def test_the_published_base_is_the_one_the_client_parser_accepts():
+    """``publishedLevelingLogBase`` only keeps a base ending in this family's namespace.
+
+    The client refuses anything else rather than guessing, so the suffix the server publishes
+    and the suffix the client trusts have to be the same string. The published value itself is
+    pinned in tests/test_level_resources.py:427.
+    """
+
+    from construction_pm.http.leveling_log_routes import LEVELING_LOG_NAMESPACE
+
+    assert LEVELING_LOG_NAMESPACE == "leveling-log"
+    assert LL.endswith(f"/p6/{LEVELING_LOG_NAMESPACE}")
+
+
+def test_an_escaped_identifier_cannot_reach_a_deeper_route():
+    """The client escapes each identifier with ``encodeURIComponent``.
+
+    A smuggled slash stays inside one path segment, so it cannot climb out of this family or
+    land on the ``/export`` sub-route. The router unquotes it into a single (impossible)
+    identifier, and the read is scoped to the session's tenant and project either way.
+    """
+
+    routes, service, _ = _unit_routes()
+    smuggled = f"{LL}/ll%2F..%2F..%2Fother%2Fexport"
+    assert _parse_scope(smuggled) == (PROJECT, ["ll%2F..%2F..%2Fother%2Fexport"])
+    assert _call(routes, "GET", smuggled)[0] == 200
+    name, kwargs = service.calls[-1]
+    assert name == "open_log"
+    assert kwargs["log_id"] == "ll/../../other/export"
+    assert (kwargs["tenant_id"], kwargs["project_id"]) == ("t1", PROJECT)
+
+
 def test_anonymous_and_unknown_project_requests_say_nothing_about_the_register():
     routes, service, _ = _unit_routes()
     status, _, body = _call(routes, "GET", LL, cookies={})

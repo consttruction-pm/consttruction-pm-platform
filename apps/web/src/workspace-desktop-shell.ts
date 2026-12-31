@@ -4282,6 +4282,26 @@ function bindHost(host: HTMLElement): void {
       });
       return;
     }
+    // Leveling log rows: Open reads that run's stored document, Export reads the document with
+    // the hash the register recorded. Both carry only the id the row was rendered with.
+    const lrHistory = target.closest<HTMLElement>("[data-lr-history-load]");
+    if (lrHistory) {
+      // The filter is read from the dialog's own select, the way the priority editor reads its two,
+      // so a verdict the operator never picked cannot reach the route.
+      const select = lrHistory.closest("form")?.querySelector<HTMLSelectElement>("[data-lr-verdict-select]");
+      runtime.handlers.onLevelResources?.("history", { verdict: select?.value ?? "" });
+      return;
+    }
+    const lrOpen = target.closest<HTMLElement>("[data-lr-log-open]");
+    if (lrOpen?.dataset.lrLogOpen) {
+      runtime.handlers.onLevelResources?.("open-log", { logId: lrOpen.dataset.lrLogOpen });
+      return;
+    }
+    const lrExport = target.closest<HTMLElement>("[data-lr-log-export]");
+    if (lrExport?.dataset.lrLogExport) {
+      runtime.handlers.onLevelResources?.("export-log", { logId: lrExport.dataset.lrLogExport });
+      return;
+    }
     // Batch Reports row and member actions; member add/remove edit the ordered
     // draft list in place, the rest act on a stored batch id.
     const batchEdit = target.closest<HTMLElement>("[data-report-batch-edit]");
