@@ -382,3 +382,78 @@ shows it when `bootstrap.start()` has not resolved within 20 s) and then stopped
 tab-bound automation operation, while the workbench tab in the same browser answered instantly — so
 the boot stall is inside the client, not a refused read, and the WBS tree was never confirmed to
 render in the real UI from this host.
+
+## 2026-12-31 (second pass) — re-measured on the build `main` now ships, and two new defects
+
+`main` moved again: PR #2920 (the line 2/5 Dissolve family plus the seeded Admin Users directory)
+merged at 09:32:17Z as `3aefe9b1c`. #2920 adds no migration, so the readiness fingerprint is
+unchanged (`schema.version 75`, `tables 180`, `migration.applied 0`, `applied_versions []`) and
+deployment identity had to be proven behaviourally instead: `POST /api/projects/<pid>/p6/activities/
+A-200/dissolve` now answers its own `p6-activity-dissolve.v1` contract rather than
+`ROUTE_NOT_FOUND`, which is only possible if `build_dissolve_routes(...)` is composed into the
+served runtime. On this build `POST /api/projects` is still `201` for a `viewer`-role owner session,
+so the F-1 fix from #2918 holds.
+
+Four legs that were never reachable are now green and are recorded as proven, not assumed. The
+leveling log answers `200` on list and catalogue and refuses a `POST` (append-only surface). The
+forms surfaces all answer `200` — `/api/projects/<pid>/forms/overview`,
+`/api/forms/organization/templates`, `/api/projects/<pid>/forms` — with **zero** templates in the
+organization library, so the design → submit → approve journey still has no fixture on Preview.
+**Edit ▸ Dissolve works end to end**: dissolving the middle activity of `A-100 → A-200 → A-300`
+returned `200` with `created_relationships: [REL-DISSOLVE-REL-L4-R1-REL-L4-R2]`, removed the two
+originals, created the rejoin link `A-100 > A-300 FS 0 working-day` with `retain_lag: true`, and that
+graph survived a real `DELETE /api/session` + re-login. The audited cascade delete also holds:
+`DELETE /p6/activities/A-300` with `X-Confirm-Dependencies: true` returned `200` and
+`removed_rows: {relationship_master: 1, activity_wbs_assignment: 1}`. Read back after re-login: 2 WBS
+nodes, `A-100` only, no relationships.
+
+Three referred failures reproduce unchanged, because the files that answer them are byte-identical
+between `3d070d8f7` and `3aefe9b1c` (verified with `git diff`, then measured rather than assumed):
+`POST /p6/schedule/snapshots` `500 INTERNAL_ERROR` (5 attempts across 4 projects), `GET /p6/codes`
+`500 INTERNAL_ERROR retryable: true` (4 attempts), and the assistant surface — `POST
+/ai/actions/proposals` `403` after 9.1 s, `GET /ai/actions/tools` `404` after 16.9 s. Stored
+activities read back with `expected_finish`, `planned_finish` and `remaining_start` all `null`, which
+means every schedule output on this path is strictly downstream of the snapshot failure rather than an
+independent defect.
+
+Two new defects are filed here for the first time. **F-14**: fill-down is dead wiring — the canonical
+`POST /api/projects/<pid>/p6/activities/fill-down` answers `404 ROUTE_NOT_FOUND` and the bare
+`/p6/activities/fill-down` prefix answers an HTML `404`, while `src/construction_pm/http/
+fill_down_routes.py` hardcodes `BackendScope("default", "default", 1)`, an anonymous planner, an
+unconditional `501 NOT_IMPLEMENTED`, and an `{"error","message"}` body instead of the platform
+`{"code", …}` envelope; nothing in the composed runtime mounts it, so the feature has no reachable
+door. **F-15**: the dissolve route forwards the *project* revision from `POST /open`
+(`context.revision = 0`) as the engine's per-activity `expected_revision`, and
+`p6_activity_operations.py:170-184` rejects anything `< 1`; because
+`activity_dissolve_api.py:152-162` maps `P6_ACTIVITY_DELETE_CONFIRMATION_REQUIRED` but not
+`P6_ACTIVITY_EXPECTED_REVISIONS_INVALID`, that refusal collapses into
+`P6_ACTIVITY_DISSOLVE_DELETE_REFUSED` with an empty detail. Sending the activity's own
+`record_revision` succeeds, so the contract is reachable — but a correct-looking call fails
+uninformatively, which is what the shell does today.
+
+The single real-browser pass on this build corrected one instrument assumption and one candidate
+finding. Login is genuinely proven through the page itself: after `form.requestSubmit()` the tab
+navigated to `/workbench/` (`CUBI · میزکار شخصی`) and a later navigation to
+`/app?project=l4walk3-…&view=live` (2.9 s) no longer bounced to `/login`, so the browser session is
+accepted for the project the HTTP chain built. `/login` ignores `?next=` by documented design
+(`apps/web/login.html:463-466`), so a deep link cannot survive sign-in — recorded as intent, not
+filed as a defect. What initially looked like an inert sign-in button was **this harness's synthetic
+click, not the product**: three clicks on the submit button produced no fetch through an in-page
+`window.fetch` wrapper, and a control click on the purely client-side "forgot password" toggle
+produced zero events in a document-level capture-phase listener while `form.checkValidity()` was
+`true`, so no pointer event reaches the page at all; the same handler drives `fill` values correctly
+(`u.length=15`, `p.length=20`). `automation.listNetworkRequests` / `listConsoleMessages` also returned
+`total = 0` on a page whose `performance.getEntriesByType('resource')` listed four loaded
+subresources, so an empty observer log proves nothing here — the fetch wrapper and the resource
+entries are the only trustworthy signals in this environment.
+
+F-12 reproduces and is now worse-bounded: on the authenticated build, every tab-bound operation on
+both `/workbench/` and `/app` timed out at the 15 s host cap — a minimal `() => location.href` with
+`waitForStableDom: false` and `dialogAction: 'accept'`, and a `jpeg` screenshot at quality 40 — while
+`tabs.list()` answered in milliseconds and `tab.close()` in 60 ms. A final trivial read **104 s** after
+the `/app` navigation completed still hit the cap, so the page never became interactive inside two
+minutes, and no menu, table row or startup panel could be read. F-13 (English copy inside the Persian
+shell) therefore remains **unmeasurable** on this build rather than fixed: the login page and the
+workbench title were correct Persian, and the panel that carries the offending copy is behind the
+stall. `VERIFIED_ON_PREVIEW` stays **BLOCKED** on F-8/F-9/F-11/F-12 plus F-14/F-15, with the client-side
+boot stall as the only gate that cannot be worked around from the wire.
