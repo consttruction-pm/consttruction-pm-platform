@@ -656,6 +656,7 @@ async function main() {
       // So the scenario moves the one reference date the analysis reads - Tools > Schedule's Data Date,
       // written through the same settings record the Schedule Options tab saves - and requires the row
       // to answer with activities rather than with nothing.
+      const projectId = "preview-rps-01";
       const stored = await page.evaluate(`(async () => {
         const response = await fetch(${JSON.stringify(`/api/projects/${projectId}/p6/schedule/settings`)});
         const body = await response.json().catch(() => null);
