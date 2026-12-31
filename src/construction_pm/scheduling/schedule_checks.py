@@ -43,6 +43,7 @@ class ScheduleCheckRuleId(str, Enum):
     LONG_LAG = "LONG_LAG"
     NON_FINISH_TO_START = "NON_FINISH_TO_START"
     OUT_OF_SEQUENCE = "OUT_OF_SEQUENCE"
+    RESOURCE_COST = "RESOURCE_COST"
     DANGLING_START = "DANGLING_START"
     DANGLING_FINISH = "DANGLING_FINISH"
     INVALID_PROGRESS_DATE = "INVALID_PROGRESS_DATE"
@@ -89,6 +90,14 @@ SCHEDULE_CHECK_RULES: tuple[ScheduleCheckRule, ...] = (
     # Help v26 "Out of Sequence - Activities which are completed or in-progress before
     # predecessor" (engineering-v26 pages.txt:34442-34445, printed p. 124 of 187).
     ScheduleCheckRule(ScheduleCheckRuleId.OUT_OF_SEQUENCE, ScheduleCheckSeverity.WARNING),
+    # Help v26 "Resource / Cost - Activities that do not have an expense or a resource assigned"
+    # (engineering-v26 pages.txt:34446-34453, printed p. 124 of 187): "An activity will be
+    # considered to pass this test if at least one resource, role, or expense has been assigned,
+    # regardless of whether any costs have been assigned to the resources or expenses. Milestones,
+    # WBS Summary activities, and Level of Effort activities are not included in this analysis."
+    # Assignments are not part of the schedule input, so this rule answers only when the caller
+    # hands them in; without them it is listed as unanalyzed rather than counted as zero.
+    ScheduleCheckRule(ScheduleCheckRuleId.RESOURCE_COST, ScheduleCheckSeverity.WARNING),
     # Help v26 "Dangling Start - Activities with start dates that are not driven by
     # predecessors" (engineering-v26 pages.txt:34456-34461, printed p. 124 of 187): "including
     # activities with only finish-to-finish or start-to-finish relationships with their
@@ -131,6 +140,13 @@ _LOGIC_EXCLUDED_ACTIVITY_TYPES = frozenset({"WBS Summary"})
 # from its hard and soft analyses (pages.txt:30045-30058, printed p. 39 of 187), so one set
 # answers both and the two cannot disagree about what a schedule is made of.
 _PROGRESS_EXCLUDED_ACTIVITY_TYPES = frozenset({"WBS Summary", "Level of Effort"})
+# Help v26 takes "Milestones, WBS Summary activities, and Level of Effort activities" out of the
+# Resource / Cost analysis (engineering-v26 pages.txt:34446-34453, printed p. 124 of 187): a
+# milestone is not work an operator assigns. CUBI splits the book's single "Milestones" word across
+# the two milestone types its activity enum carries (scheduling/activity.py:38-39), so both go.
+_ASSIGNMENT_EXCLUDED_ACTIVITY_TYPES = frozenset(
+    {"Start Milestone", "Finish Milestone", "WBS Summary", "Level of Effort"}
+)
 # Help's glossary makes a start milestone an Activity Type rather than a status (engineering-v26
 # pages.txt:38838-38841, printed p. 24 of 28): "A start milestone activity marks the beginning of
 # a major stage in the project."
@@ -243,6 +259,95 @@ def _threshold_reason(rule_id: ScheduleCheckRuleId) -> str:
     return f"no {label} threshold is set, and Help prints no default value for this analysis"
 
 
+# What the Resource / Cost analysis has to know per activity, from the pass clause: "An activity will
+# be considered to pass this test if at least one resource, role, or expense has been assigned,
+# regardless of whether any costs have been assigned to the resources or expenses"
+# (engineering-v26 pages.txt:34446-34453, printed p. 124 of 187). Three counts are the whole fact the
+# rule reads - the book sends costs to a different analysis, so this rule never asks for them.
+#: Each key is one assignment kind Help names, counted for one activity.
+ASSIGNMENT_COUNT_KEYS: Final[tuple[str, ...]] = (
+    "resource_count",
+    "role_count",
+    "expense_count",
+)
+#: Rules that need an input the schedule calculation does not carry. Like the threshold pair, they
+#: read as "not analysed" instead of a clean zero when the caller cannot supply it.
+_ASSIGNMENT_RULES: Final[tuple[ScheduleCheckRuleId, ...]] = (ScheduleCheckRuleId.RESOURCE_COST,)
+_ASSIGNMENT_NOT_SUPPLIED: Final[str] = (
+    "this calculation was given no resource, role, or expense assignment facts, so no activity could "
+    "be tested against the pass rule"
+)
+_ASSIGNMENT_NOT_MATCHED: Final[str] = (
+    "the assignment facts this calculation was given name no activity in this input"
+)
+_ASSIGNMENT_ALL_EXCLUDED: Final[str] = (
+    "every activity these assignment facts name is one this analysis excludes as a milestone, WBS "
+    "Summary or Level of Effort activity"
+)
+
+
+def _assignment_count(activity_id: str, key: str, raw: object) -> int:
+    """One stated assignment count, refused rather than guessed at when it is not a whole number."""
+    if isinstance(raw, bool) or raw is None:
+        raise ValueError(f"schedule check {key} for {activity_id} needs a whole number of assignments")
+    try:
+        value = Decimal(str(raw).strip())
+    except Exception:
+        raise ValueError(
+            f"schedule check {key} for {activity_id} is not a count of assignments: {raw!r}"
+        ) from None
+    if not value.is_finite() or value < 0 or value != value.to_integral_value():
+        raise ValueError(
+            f"schedule check {key} for {activity_id} must be a whole non-negative count of "
+            f"assignments, got {raw!r}"
+        )
+    return int(value)
+
+
+def resolve_schedule_check_assignments(
+    requested: Mapping[str, object] | None = None,
+) -> dict[str, dict[str, int]]:
+    """Normalise the assignment facts a caller hands the Resource / Cost analysis.
+
+    Every entry is an activity id mapped to all three counts named in ``ASSIGNMENT_COUNT_KEYS``. An
+    activity the mapping does not name is unknown, so it leaves both the findings and the analysed
+    base; an entry that states only some kinds is refused rather than completed with zeros, because a
+    silent zero would turn an activity that has expenses into a reported finding. Counts are whole
+    and non-negative, and an unrecognised key is refused so a caller cannot hand over a fact this
+    rule would not read. ``None`` means no assignment facts at all, which
+    :func:`schedule_check_analyses` reports as an analysis that did not run.
+    """
+    if requested is None:
+        return {}
+    if not isinstance(requested, Mapping):
+        raise ValueError("schedule check assignments must be a mapping of activity id to counts")
+    resolved: dict[str, dict[str, int]] = {}
+    for raw_id, raw_counts in requested.items():
+        activity_id = str(raw_id).strip()
+        if not activity_id:
+            raise ValueError("schedule check assignments need a non-empty activity id")
+        if not isinstance(raw_counts, Mapping):
+            raise ValueError(
+                f"schedule check assignments for {activity_id} must be a mapping of assignment counts"
+            )
+        unknown = sorted(str(key) for key in raw_counts if key not in ASSIGNMENT_COUNT_KEYS)
+        if unknown:
+            raise ValueError(
+                f"schedule check assignments for {activity_id} are not assignment counts: "
+                f"{', '.join(unknown)}"
+            )
+        missing = [key for key in ASSIGNMENT_COUNT_KEYS if key not in raw_counts]
+        if missing:
+            raise ValueError(
+                f"schedule check assignments for {activity_id} do not state {', '.join(missing)}"
+            )
+        resolved[activity_id] = {
+            key: _assignment_count(activity_id, key, raw_counts[key])
+            for key in ASSIGNMENT_COUNT_KEYS
+        }
+    return resolved
+
+
 @dataclass(frozen=True)
 class ScheduleCheckFinding:
     rule_id: ScheduleCheckRuleId
@@ -289,6 +394,7 @@ class _ScheduleCheckScope:
     logic_excluded: frozenset[str]
     start_exempt: frozenset[str]
     progress_excluded: frozenset[str]
+    assignment_excluded: frozenset[str]
     constraint_target_ids: frozenset[str]
 
 
@@ -325,6 +431,12 @@ def _schedule_check_scope(source: object) -> _ScheduleCheckScope:
         progress_excluded=_matching(
             lambda activity: _is_completed(activity)
             or _activity_type_value(activity) in _PROGRESS_EXCLUDED_ACTIVITY_TYPES
+        ),
+        # Help p. 124 keeps milestones, WBS Summary and Level of Effort out of the Resource / Cost
+        # analysis. Unlike the float analyses it does not exclude finished work: a completed task
+        # that nobody ever assigned is still a finding the operator has to answer for.
+        assignment_excluded=_matching(
+            lambda activity: _activity_type_value(activity) in _ASSIGNMENT_EXCLUDED_ACTIVITY_TYPES
         ),
         # Which activities the constraint analyses are asked about at all, including an id the
         # input does not describe: a constraint on an unknown activity is still a finding, so it
@@ -374,6 +486,7 @@ def evaluate_schedule_checks(
     date_result: object | None = None,
     time_result: object | None = None,
     thresholds: Mapping[str, object] | None = None,
+    assignments: Mapping[str, object] | None = None,
 ) -> tuple[ScheduleCheckFinding, ...]:
     """Return deterministic findings for one immutable input and result.
 
@@ -385,8 +498,14 @@ def evaluate_schedule_checks(
     ``THRESHOLD_KEYS``. Only Long Lags has a default, so Large Float and Large Durations stay quiet
     until a value arrives; the pair of rules that did not run is reported by
     :func:`schedule_check_analyses`, which has to be given the same mapping.
+
+    ``assignments`` carries how many resources, roles and expenses each activity has, by the keys in
+    ``ASSIGNMENT_COUNT_KEYS``. Assignments are not part of a schedule input, so an absent mapping
+    leaves the Resource / Cost analysis unrun rather than reporting every activity, and an activity
+    the mapping does not name is left out of the analysis entirely.
     """
     applied = resolve_schedule_check_thresholds(thresholds)
+    resolved_assignments = resolve_schedule_check_assignments(assignments)
     long_lag_threshold = applied.get("LONG_LAG_WORKING_DAYS")
     large_float_threshold = applied.get("LARGE_FLOAT_WORKING_DAYS")
     large_duration_threshold = applied.get("LARGE_DURATION_WORKING_DAYS")
@@ -604,6 +723,7 @@ def evaluate_schedule_checks(
             )
 
     findings.extend(_large_duration_findings(scope, threshold=large_duration_threshold))
+    findings.extend(_resource_cost_findings(scope, resolved_assignments))
     findings.extend(_progress_date_findings(source, activity_index, activity_ids, excluded,
                                             date_result=date_result, time_result=time_result))
 
@@ -668,6 +788,7 @@ def schedule_check_analyses(
     date_result: object | None = None,
     time_result: object | None = None,
     thresholds: Mapping[str, object] | None = None,
+    assignments: Mapping[str, object] | None = None,
 ) -> tuple[dict[str, str], ...]:
     """Name the declared analyses this calculation cannot run, with the reason.
 
@@ -676,7 +797,8 @@ def schedule_check_analyses(
     which is the failure mode Help's own dialog avoids by graying out an analysis
     whose parameter is missing. That is why ``thresholds`` has to be the same mapping
     :func:`evaluate_schedule_checks` was given: a threshold rule counted without a value
-    would otherwise arrive as a clean zero.
+    would otherwise arrive as a clean zero. ``assignments`` is read the same way, and an
+    empty one leaves the Resource / Cost analysis unrun for the same reason.
     """
     has_dates = date_result is not None or time_result is not None
     entries: list[dict[str, str]] = []
@@ -727,6 +849,18 @@ def schedule_check_analyses(
                     "can read",
                 }
             )
+    resolved_assignments = resolve_schedule_check_assignments(assignments)
+    for rule_id in _ASSIGNMENT_RULES:
+        if assignments is None:
+            entries.append({"rule_id": rule_id.value, "reason": _ASSIGNMENT_NOT_SUPPLIED})
+            continue
+        if not set(resolved_assignments) & scope.activity_ids:
+            # Covers both halves of the same cause: no facts at all, and facts that describe some
+            # other input. Either way there is nothing here the pass rule could be applied to.
+            entries.append({"rule_id": rule_id.value, "reason": _ASSIGNMENT_NOT_MATCHED})
+            continue
+        if not _resource_cost_ids(scope, resolved_assignments):
+            entries.append({"rule_id": rule_id.value, "reason": _ASSIGNMENT_ALL_EXCLUDED})
     return tuple(entries)
 
 
@@ -735,6 +869,7 @@ def schedule_check_rule_populations(
     *,
     date_result: object | None = None,
     time_result: object | None = None,
+    assignments: Mapping[str, object] | None = None,
 ) -> dict[str, int]:
     """Return the population each excluded rule actually analysed, keyed by rule id.
 
@@ -744,7 +879,8 @@ def schedule_check_rule_populations(
     a percentage over the whole project would then divide a shrunken numerator by an unshrunk
     denominator: a schedule of mostly finished work reads as clean without anything being checked
     harder. A rule absent from this mapping has no exclusion clause, so its base stays the
-    payload's ``population``.
+    payload's ``population``. The Resource / Cost base shrinks twice over - once for the kinds Help
+    excludes and again for the activities this caller's assignment facts say nothing about.
     """
     scope = _schedule_check_scope(source)
     relationships_analysed = _analysed_relationship_count(scope)
@@ -773,6 +909,11 @@ def schedule_check_rule_populations(
         # Both duration analyses state their own base because both carry an exclusion clause, so a
         # reader divides by what was measurable rather than by the whole project.
         ScheduleCheckRuleId.LARGE_DURATION.value: len(_large_duration_ids(scope)),
+        # Only the activities this caller's facts describe can be judged, so an incomplete read
+        # shrinks the base instead of inventing unassigned work.
+        ScheduleCheckRuleId.RESOURCE_COST.value: len(
+            _resource_cost_ids(scope, resolve_schedule_check_assignments(assignments))
+        ),
     }
     calculated = date_result if date_result is not None else time_result
     if calculated is not None:
@@ -1130,6 +1271,51 @@ def _large_duration_findings(
     return findings
 
 
+def _resource_cost_ids(
+    scope: _ScheduleCheckScope, assignments: Mapping[str, Mapping[str, int]]
+) -> set[str]:
+    """The activities Help's Resource / Cost analysis can judge: its population, described by facts.
+
+    An activity the assignment facts never mention is unknown rather than unassigned, so it leaves the
+    base with the excluded kinds instead of becoming a finding. The rule's findings and the percentage
+    it divides by both come from this one set.
+    """
+    judged = scope.activity_ids - scope.assignment_excluded
+    return {activity_id for activity_id in judged if activity_id in assignments}
+
+
+def _resource_cost_findings(
+    scope: _ScheduleCheckScope, assignments: Mapping[str, Mapping[str, int]]
+) -> list[ScheduleCheckFinding]:
+    """Help p. 124's "Resource / Cost": activities with not one resource, role, or expense assigned.
+
+    The book says what such an activity costs the plan - "These activities might contribute to the
+    miscalculation of project costs" (engineering-v26 pages.txt:34446-34453, printed p. 124 of 187) -
+    and passes an activity on any single assignment of any of the three kinds, so the counts are
+    reported but never weighted: two resources do not make an activity twice as assigned as one.
+    """
+    findings: list[ScheduleCheckFinding] = []
+    for activity_id in sorted(_resource_cost_ids(scope, assignments)):
+        counts = assignments[activity_id]
+        if any(counts[key] for key in ASSIGNMENT_COUNT_KEYS):
+            continue
+        activity = scope.activity_index.get(activity_id)
+        findings.append(
+            ScheduleCheckFinding(
+                rule_id=ScheduleCheckRuleId.RESOURCE_COST,
+                severity=ScheduleCheckSeverity.WARNING,
+                message=f"activity {activity_id} has no resource, role, or expense assigned",
+                activity_id=activity_id,
+                details={
+                    **{key: counts[key] for key in ASSIGNMENT_COUNT_KEYS},
+                    "activity_type": _activity_type_value(activity) or "",
+                    "status": _status_value(activity) or "",
+                },
+            )
+        )
+    return findings
+
+
 def _progress_date_findings(
     source: object,
     activity_index: Mapping[str, object],
@@ -1279,6 +1465,7 @@ def _lag_value(relationship: object) -> Decimal:
 
 
 __all__ = [
+    "ASSIGNMENT_COUNT_KEYS",
     "DEFAULT_SCHEDULE_CHECK_THRESHOLDS",
     "LONG_LAG_WORKING_DAYS",
     "SCHEDULE_CHECK_RULES",
@@ -1290,6 +1477,7 @@ __all__ = [
     "ScheduleCheckSeverity",
     "build_schedule_check_payload",
     "evaluate_schedule_checks",
+    "resolve_schedule_check_assignments",
     "resolve_schedule_check_thresholds",
     "schedule_check_analyses",
     "schedule_check_rule_populations",

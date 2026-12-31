@@ -402,6 +402,7 @@ from ..project_schedule_settings_repository import (
     PostgresProjectScheduleSettingsRepository,
 )
 from ..relationship_master_repository import PostgresRelationshipMasterRepository
+from ..schedule_assignment_facts import build_schedule_assignment_facts_resolver
 from ..schedule_calculation_context_repository import (
     PostgresCalculationContextRepository,
 )
@@ -1343,6 +1344,16 @@ class ProductionRuntime:
             calendar_work_hours_repository=calendar_work_hours_repository,
             time_periods_policy=time_periods_policy,
         )
+        # The expense register is a product surface in its own right and the baseline capture rolls
+        # its activity-linked planned cost into the immutable baseline window. It must be the same
+        # repository instance the HTTP route writes, never a test-only table. It is built before the
+        # schedule query provider because Check Schedule's Resource / Cost row reads it too
+        # (Help p. 124), through the authorized API rather than the table.
+        expense_repository = PostgresP6ExpenseRepository(connection)
+        expense_service = P6ExpenseApplicationService(
+            expense_repository, transaction_manager
+        )
+        p6_expense_api = P6ExpenseAPI(expense_service, policy)
         schedule_query_provider = AuthoritativeScheduleQueryProvider(
             snapshot_repository=snapshot_repository,
             calendar_registry_factory=calendar_registry_factory,
@@ -1353,6 +1364,13 @@ class ProductionRuntime:
             # calculation itself still reads only the immutable snapshot.
             stored_activity_counter=lambda scope: persisted_activity_count(
                 activity_repository, scope
+            ),
+            # Help p. 124's Resource / Cost analysis is the one Check Schedule row no immutable
+            # snapshot can answer: assignments and expenses keep their own revision-scoped tables.
+            # Both reads are authorized, and a composition without either leaves the analysis
+            # reported as unrun rather than calling every activity unassigned.
+            assignment_facts_resolver=build_schedule_assignment_facts_resolver(
+                resource_read_api, p6_expense_api
             ),
         )
         # One newest-snapshot projection shared by the workspace read, baseline
@@ -1371,15 +1389,6 @@ class ProductionRuntime:
         # activity windows atomically; the read APIs expose those stored rows.
         baseline_repository = PostgresP6BaselineRepository(connection)
         baseline_activity_repository = PostgresP6BaselineActivityRepository(connection)
-        expense_repository = PostgresP6ExpenseRepository(connection)
-        # The expense register is a product surface in its own right and the
-        # baseline capture rolls its activity-linked planned cost into the
-        # immutable baseline window. It must be the same repository instance the
-        # HTTP route writes, never a test-only table.
-        expense_service = P6ExpenseApplicationService(
-            expense_repository, transaction_manager
-        )
-        p6_expense_api = P6ExpenseAPI(expense_service, policy)
         # The budget register is the sanctioned plan side of cost: original
         # budget, approved changes and funding are stored facts. The same
         # PostgreSQL store is passed to the threshold reader so a budget

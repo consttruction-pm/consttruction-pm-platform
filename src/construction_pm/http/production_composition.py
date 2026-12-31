@@ -147,6 +147,7 @@ from construction_pm.resource_explorer import (
     ResourceExplorerSources,
 )
 from construction_pm.p6_resource_master_repository import P6ResourceRepository
+from construction_pm.schedule_assignment_facts import build_schedule_assignment_facts_resolver
 from construction_pm.schedule_calculation_context_repository import CalculationContextRepository
 from construction_pm.schedule_input_snapshot_repository import ScheduleInputSnapshot, ScheduleInputSnapshotRepository
 from construction_pm.scheduling.calendar_context import CalendarResolverRegistry
@@ -2106,6 +2107,13 @@ def build_project_lifecycle_wsgi_app(
         ),
         leveling_recorder=(
             None if leveling_log_service is None else leveling_log_service.sink
+        ),
+        # Check Schedule's Resource / Cost row (Help p. 124) is the one analysis the immutable
+        # snapshot cannot answer, so the counts arrive through this read-time seam. Both halves are
+        # required, and both go through their authorized API: without one of them the served answer
+        # says the analysis did not run rather than calling every activity unassigned.
+        assignment_facts_resolver=build_schedule_assignment_facts_resolver(
+            resource_read_api, p6_expense_api
         ),
     )
     schedule_query_api = ScheduleQueryAPI(

@@ -725,6 +725,7 @@ type ScheduleCheckLabels = {
   ruleInvalidProgressDate: string;
   ruleLargeFloat: string;
   ruleLargeDuration: string;
+  ruleResourceCost: string;
 };
 
 function checkRuleLabel(ruleId: string, labels: ScheduleCheckLabels): string {
@@ -744,6 +745,7 @@ function checkRuleLabel(ruleId: string, labels: ScheduleCheckLabels): string {
     case "INVALID_PROGRESS_DATE": return labels.ruleInvalidProgressDate;
     case "LARGE_FLOAT": return labels.ruleLargeFloat;
     case "LARGE_DURATION": return labels.ruleLargeDuration;
+    case "RESOURCE_COST": return labels.ruleResourceCost;
     default: return ruleId;
   }
 }
@@ -952,7 +954,7 @@ const LABELS = {
     checkTitle: "Schedule check", checkIntro: "Explicit quality checks run against this exact snapshot and calculation. A finding never rewrites the schedule.", checkRerunHint: "Fix the input and run the schedule again to recalculate the checks.",
     checkScope: "Scope",
     checkTotal: "Findings", checkErrors: "Errors", checkWarnings: "Warnings", checkInfo: "Info", checkRule: "Condition", checkSeverity: "Severity", checkCount: "Count", checkFindings: "Affected facts", checkNoFindings: "No condition was flagged by the supported checks.", checkOpenActivity: "Open activity", checkNotAnalysed: "Analyses that did not run",
-    severityError: "Error", severityWarning: "Warning", severityInfo: "Info", ruleNegativeFloat: "Negative total float", ruleOpenStart: "No predecessor", ruleOpenFinish: "No successor", ruleActivityConstraint: "Activity constraint", ruleMandatoryConstraint: "Mandatory constraint", ruleNegativeLag: "Negative relationship lag", rulePositiveLag: "Positive relationship lag", ruleLongLag: "Long relationship lag", ruleNonFinishToStart: "Non Finish-to-Start relationship", ruleOutOfSequence: "Out of sequence progress", ruleDanglingStart: "Dangling start", ruleDanglingFinish: "Dangling finish", ruleInvalidProgressDate: "Invalid progress date", ruleLargeFloat: "Large total float", ruleLargeDuration: "Large remaining duration",
+    severityError: "Error", severityWarning: "Warning", severityInfo: "Info", ruleNegativeFloat: "Negative total float", ruleOpenStart: "No predecessor", ruleOpenFinish: "No successor", ruleActivityConstraint: "Activity constraint", ruleMandatoryConstraint: "Mandatory constraint", ruleNegativeLag: "Negative relationship lag", rulePositiveLag: "Positive relationship lag", ruleLongLag: "Long relationship lag", ruleNonFinishToStart: "Non Finish-to-Start relationship", ruleOutOfSequence: "Out of sequence progress", ruleDanglingStart: "Dangling start", ruleDanglingFinish: "Dangling finish", ruleInvalidProgressDate: "Invalid progress date", ruleLargeFloat: "Large total float", ruleLargeDuration: "Large remaining duration", ruleResourceCost: "No resource, role or expense assigned",
     populationTitle: "Population of this calculation", populationStored: "stored", populationSnapshot: "in the snapshot", populationCalculated: "calculated", populationReturned: "returned", populationNotMeasured: "not measured",
     populationNetwork: "{count} of them are Level of Effort or WBS Summary rows, which the shared core dates outside the predecessor-driven network.",
     populationGrowth: "The activity table now holds {stored} rows against the {snapshot} this snapshot was captured from; the stored number came from {source}.",
@@ -994,7 +996,7 @@ const LABELS = {
     checkTitle: "بررسی زمان‌بندی", checkIntro: "بررسی‌های کیفی صریح روی همین تصویر و محاسبه اجرا می‌شود. یافته‌ها هرگز زمان‌بندی را بازنویسی نمی‌کنند.", checkRerunHint: "ورودی را اصلاح و زمان‌بندی را دوباره اجرا کنید تا بررسی‌ها بازمحاسبه شوند.",
     checkScope: "دامنه",
     checkTotal: "یافته‌ها", checkErrors: "خطاها", checkWarnings: "هشدارها", checkInfo: "اطلاعات", checkRule: "شرط", checkSeverity: "شدت", checkCount: "تعداد", checkFindings: "موارد متأثر", checkNoFindings: "هیچ شرطی توسط بررسی‌های پشتیبانی‌شده علامت‌گذاری نشد.", checkOpenActivity: "باز کردن فعالیت", checkNotAnalysed: "تحلیل‌هایی اجرا نشدند",
-    severityError: "خطا", severityWarning: "هشدار", severityInfo: "اطلاع", ruleNegativeFloat: "شناوری کل منفی", ruleOpenStart: "بدون پیش‌نیاز", ruleOpenFinish: "بدون پس‌نیاز", ruleActivityConstraint: "محدودیت فعالیت", ruleMandatoryConstraint: "محدودیت اجباری", ruleNegativeLag: "وقفهٔ منفی رابطه", rulePositiveLag: "وقفهٔ مثبت رابطه", ruleLongLag: "وقفهٔ بلند رابطه", ruleNonFinishToStart: "رابطهٔ غیر از پایان به شروع", ruleOutOfSequence: "پیشرفت خارج از توالی", ruleDanglingStart: "شروع معلق", ruleDanglingFinish: "پایان معلق", ruleInvalidProgressDate: "تاریخ پیشرفت نامعتبر", ruleLargeFloat: "شناوری کل بزرگ", ruleLargeDuration: "مدت باقیماندهٔ بزرگ",
+    severityError: "خطا", severityWarning: "هشدار", severityInfo: "اطلاع", ruleNegativeFloat: "شناوری کل منفی", ruleOpenStart: "بدون پیش‌نیاز", ruleOpenFinish: "بدون پس‌نیاز", ruleActivityConstraint: "محدودیت فعالیت", ruleMandatoryConstraint: "محدودیت اجباری", ruleNegativeLag: "وقفهٔ منفی رابطه", rulePositiveLag: "وقفهٔ مثبت رابطه", ruleLongLag: "وقفهٔ بلند رابطه", ruleNonFinishToStart: "رابطهٔ غیر از پایان به شروع", ruleOutOfSequence: "پیشرفت خارج از توالی", ruleDanglingStart: "شروع معلق", ruleDanglingFinish: "پایان معلق", ruleInvalidProgressDate: "تاریخ پیشرفت نامعتبر", ruleLargeFloat: "شناوری کل بزرگ", ruleLargeDuration: "مدت باقیماندهٔ بزرگ", ruleResourceCost: "بدون منبع، نقش یا هزینهٔ تخصیص‌یافته",
     populationTitle: "جامعهٔ این محاسبه", populationStored: "ذخیره‌شده", populationSnapshot: "در تصویر", populationCalculated: "محاسبه‌شده", populationReturned: "بازگردانده‌شده", populationNotMeasured: "اندازه‌گیری‌نشده",
     populationNetwork: "{count} ردیف از آن‌ها سطح تلاش یا خلاصهٔ WBS است و هستهٔ مشترک زمان‌بندی تاریخ‌هایشان را بیرون از شبکهٔ پیش‌نیازها به دست می‌آورد.",
     populationGrowth: "اکنون {stored} ردیف در جدول فعالیت‌ها ثبت شده است، در حالی که این تصویر از {snapshot} ردیف ساخته شده بود؛ عدد ذخیره‌شده از {source} خوانده شد.",

@@ -16,6 +16,7 @@ from construction_pm.scheduling.schedule_checks import (
     ScheduleCheckRuleId,
     build_schedule_check_payload,
     evaluate_schedule_checks,
+    resolve_schedule_check_assignments,
     schedule_check_analyses,
     schedule_check_rule_populations,
 )
@@ -407,6 +408,15 @@ def test_analyses_without_an_input_are_named_instead_of_counting_zero():
             "rule_id": "LARGE_DURATION",
             "reason": "no Large Duration threshold is set, and Help prints no default value for this analysis",
         },
+        # The Resource / Cost analysis needs a fact no schedule input carries, so a caller that reads
+        # none is named too rather than answering "every activity is unassigned".
+        {
+            "rule_id": "RESOURCE_COST",
+            "reason": (
+                "this calculation was given no resource, role, or expense assignment facts, so no "
+                "activity could be tested against the pass rule"
+            ),
+        },
     )
     reported = build_schedule_check_payload(
         findings,
@@ -425,7 +435,8 @@ def test_analyses_without_an_input_are_named_instead_of_counting_zero():
 
     # With a data date and calculated dates the analysis runs, so it is listed again. Large Durations
     # answers from the input once the operator gives it a value; Large Float still has nothing to
-    # read, because this result carries no float records at all.
+    # read, because this result carries no float records at all, and Resource / Cost is unrun for the
+    # same kind of reason: this caller passes no assignment facts.
     dated = _source(
         Activity("A", 1),
         relationships=(),
@@ -437,6 +448,7 @@ def test_analyses_without_an_input_are_named_instead_of_counting_zero():
     assert [entry["rule_id"] for entry in schedule_check_analyses(dated, date_result=dated_result)] == [
         "LARGE_FLOAT",
         "LARGE_DURATION",
+        "RESOURCE_COST",
     ]
     assert [
         entry["rule_id"]
@@ -445,7 +457,7 @@ def test_analyses_without_an_input_are_named_instead_of_counting_zero():
             date_result=dated_result,
             thresholds={"LARGE_FLOAT_WORKING_DAYS": 10, "LARGE_DURATION_WORKING_DAYS": 10},
         )
-    ] == ["LARGE_FLOAT"]
+    ] == ["LARGE_FLOAT", "RESOURCE_COST"]
     assert (
         "no activity in this calculation states a total float in working days"
         in schedule_check_analyses(
@@ -608,6 +620,10 @@ def test_rule_populations_are_the_population_each_analysis_read():
         "LARGE_FLOAT": 2,
         # Large Durations keeps A, B, M and P: the two finished activities, W and L are out per p. 52.
         "LARGE_DURATION": 4,
+        # Resource / Cost judges only what the caller's facts describe, and this caller supplied none,
+        # so the analysis has an empty base. The payload does not publish a zero-percentage row for it;
+        # ``not_run`` names it instead, which is what the next assertion pair shows.
+        "RESOURCE_COST": 0,
     }
     findings = evaluate_schedule_checks(source, date_result=date_result)
     counts = {rule_id.value: 0 for rule_id in ScheduleCheckRuleId}
@@ -617,6 +633,113 @@ def test_rule_populations_are_the_population_each_analysis_read():
     assert counts["NEGATIVE_FLOAT"] == 2
     for rule_id, base in bases.items():
         assert counts[rule_id] <= base, f"{rule_id} reports {counts[rule_id]} over a base of {base}"
+
+    # Give the same schedule facts and the base grows on Help's own two clauses only: the finished
+    # pair C and D stays in, because p. 124 excludes "Milestones, WBS Summary activities, and Level of
+    # Effort activities" and nothing else, and an activity the facts name nothing about stays out.
+    named = dict.fromkeys(("A", "B", "C", "D", "W", "L", "M", "P"), {"resource_count": 1, "role_count": 0, "expense_count": 0})
+    with_facts = schedule_check_rule_populations(source, date_result=date_result, assignments=named)
+    assert with_facts["RESOURCE_COST"] == 5
+    assert {key: value for key, value in with_facts.items() if key != "RESOURCE_COST"} == {
+        key: value for key, value in bases.items() if key != "RESOURCE_COST"
+    }
+
+
+def test_resource_cost_credits_any_assignment_and_reports_only_judged_activities():
+    """Help p. 124's pass rule is one assignment of any of three kinds, over its own population."""
+    source = _exclusion_source()
+    facts = {
+        # A resource alone passes; a role alone passes; an expense alone passes.
+        "A": {"resource_count": 1, "role_count": 0, "expense_count": 0},
+        "B": {"resource_count": 0, "role_count": 2, "expense_count": 0},
+        "C": {"resource_count": 0, "role_count": 0, "expense_count": 3},
+        # D names nothing of any kind, which is the finding the analysis exists to print.
+        "D": {"resource_count": 0, "role_count": 0, "expense_count": 0},
+        # The three excluded kinds carry a resource each, and must not appear either way.
+        "W": {"resource_count": 1, "role_count": 0, "expense_count": 0},
+        "L": {"resource_count": 0, "role_count": 0, "expense_count": 0},
+        "M": {"resource_count": 0, "role_count": 0, "expense_count": 0},
+        # P is stated too, because an activity these facts say nothing about at all is unknown rather
+        # than unassigned and leaves the analysis entirely.
+        "P": {"resource_count": 0, "role_count": 0, "expense_count": 0},
+    }
+
+    findings = [
+        item
+        for item in evaluate_schedule_checks(source, assignments=facts)
+        if item.rule_id is ScheduleCheckRuleId.RESOURCE_COST
+    ]
+    assert [item.activity_id for item in findings] == ["D", "P"]
+    assert findings[0].message == "activity D has no resource, role, or expense assigned"
+    # A completed activity is judged (its cost still needs an owner) and an in-progress one too, while
+    # the milestone, WBS Summary and Level of Effort rows are absent even though two of them are bare.
+    assert {item.details["status"] for item in findings} == {"Completed", "In Progress"}
+    assert schedule_check_rule_populations(source, assignments=facts)["RESOURCE_COST"] == 5
+    analyses = schedule_check_analyses(source, assignments=facts)
+    assert [entry["rule_id"] for entry in analyses if entry["rule_id"] == "RESOURCE_COST"] == []
+
+
+def test_resource_cost_reports_an_analysis_that_could_not_run_three_ways():
+    """No facts, facts that name nothing here, and facts about excluded kinds only, are three causes."""
+    source = _exclusion_source()
+    bare = {"resource_count": 0, "role_count": 0, "expense_count": 0}
+
+    not_supplied = schedule_check_analyses(source)
+    assert [entry for entry in not_supplied if entry["rule_id"] == "RESOURCE_COST"] == [
+        {
+            "rule_id": "RESOURCE_COST",
+            "reason": (
+                "this calculation was given no resource, role, or expense assignment facts, so no "
+                "activity could be tested against the pass rule"
+            ),
+        }
+    ]
+
+    not_matched = schedule_check_analyses(source, assignments={"ZZ": bare})
+    assert [entry for entry in not_matched if entry["rule_id"] == "RESOURCE_COST"] == [
+        {"rule_id": "RESOURCE_COST", "reason": "the assignment facts this calculation was given name no activity in this input"}
+    ]
+
+    all_excluded = schedule_check_analyses(
+        source, assignments={"M": bare, "W": bare, "L": bare}
+    )
+    assert [entry for entry in all_excluded if entry["rule_id"] == "RESOURCE_COST"] == [
+        {
+            "rule_id": "RESOURCE_COST",
+            "reason": (
+                "every activity these assignment facts name is one this analysis excludes as a "
+                "milestone, WBS Summary or Level of Effort activity"
+            ),
+        }
+    ]
+    # An empty facts mapping is a caller that read the tables and found nothing assigned anywhere,
+    # which is a real answer about this project and so is not the "not supplied" case.
+    assert [entry for entry in schedule_check_analyses(source, assignments={}) if entry["rule_id"] == "RESOURCE_COST"] == [
+        {"rule_id": "RESOURCE_COST", "reason": "the assignment facts this calculation was given name no activity in this input"}
+    ]
+
+
+def test_assignment_facts_are_validated_before_any_activity_is_judged():
+    """A half-stated fact is refused rather than read as an assignment of a kind nobody counted."""
+    source = _source(Activity("A", 1), relationships=())
+    with pytest.raises(ValueError):
+        resolve_schedule_check_assignments({"A": {"resource_count": 1}})
+    with pytest.raises(ValueError):
+        resolve_schedule_check_assignments({"A": {"resource_count": 1, "role_count": 0, "expense_count": 0, "cost": 5}})
+    for bad in (-1, 1.5, True, None, "two"):
+        with pytest.raises(ValueError):
+            resolve_schedule_check_assignments(
+                {"A": {"resource_count": bad, "role_count": 0, "expense_count": 0}}
+            )
+    with pytest.raises(ValueError):
+        resolve_schedule_check_assignments(["A"])
+    assert resolve_schedule_check_assignments(None) == {}
+    # The mapping is copied: a caller that mutates its own facts afterwards cannot move a report that
+    # was already built, the same way the threshold resolution copies its values.
+    mutable = {"A": {"resource_count": 1, "role_count": 0, "expense_count": 0}}
+    resolved = resolve_schedule_check_assignments(mutable)
+    mutable["A"]["resource_count"] = 9
+    assert resolved["A"]["resource_count"] == 1
 
 
 def test_payload_publishes_the_analysed_base_next_to_each_count():
@@ -716,12 +839,16 @@ def test_threshold_analyses_wait_for_the_operators_value():
     """
     source = _source(Activity("A", 30), relationships=())
     date_result = SimpleNamespace(floats={"A": SimpleNamespace(total_float=12)})
+    # Assignment facts are a third independent input. Given here so the last half of this test can
+    # show that a threshold value alone is what switches the threshold analyses on.
+    facts = {"A": {"resource_count": 1, "role_count": 0, "expense_count": 0}}
 
     analyses = schedule_check_analyses(source, date_result=date_result)
     assert [entry["rule_id"] for entry in analyses] == [
         "INVALID_PROGRESS_DATE",
         "LARGE_FLOAT",
         "LARGE_DURATION",
+        "RESOURCE_COST",
     ]
     assert "no Large Float threshold is set" in analyses[1]["reason"]
     assert "no Large Duration threshold is set" in analyses[2]["reason"]
@@ -733,7 +860,7 @@ def test_threshold_analyses_wait_for_the_operators_value():
     # Supplied values switch both analyses on, and only the data-date gap is left to report.
     thresholds = {"LARGE_FLOAT_WORKING_DAYS": 10, "LARGE_DURATION_WORKING_DAYS": 20}
     assert [entry["rule_id"] for entry in schedule_check_analyses(
-        source, date_result=date_result, thresholds=thresholds
+        source, date_result=date_result, thresholds=thresholds, assignments=facts
     )] == ["INVALID_PROGRESS_DATE"]
     switched = evaluate_schedule_checks(source, date_result=date_result, thresholds=thresholds)
     assert {item.rule_id.value for item in switched} == {
@@ -745,9 +872,11 @@ def test_threshold_analyses_wait_for_the_operators_value():
     payload = build_schedule_check_payload(
         switched,
         not_run=schedule_check_analyses(
-            source, date_result=date_result, thresholds=thresholds
+            source, date_result=date_result, thresholds=thresholds, assignments=facts
         ),
-        rule_populations=schedule_check_rule_populations(source, date_result=date_result),
+        rule_populations=schedule_check_rule_populations(
+            source, date_result=date_result, assignments=facts
+        ),
         thresholds=thresholds,
         **_threshold_payload_kwargs(population={"activities": 1, "relationships": 0}),
     )
@@ -843,13 +972,29 @@ def test_large_duration_measures_remaining_work_not_the_budget():
     # activities stay, whether or not their duration clears the value.
     assert bases["LARGE_DURATION"] == 3
     # No calculation is needed: a remaining duration is a stored fact. Large Float still waits,
-    # because this run was given no value for it.
+    # because this run was given no value for it. Assignment facts are passed so this pin reads as
+    # the threshold question it is; test_resource_cost_* covers what happens when they are not.
+    facts = {
+        key: {"resource_count": 1, "role_count": 0, "expense_count": 0}
+        for key in ("P", "N", "Z", "D", "L")
+    }
     assert [(entry["rule_id"], entry["reason"][:20]) for entry in schedule_check_analyses(
-        source, thresholds=thresholds
+        source, thresholds=thresholds, assignments=facts
     )] == [
         ("INVALID_PROGRESS_DATE", "no data date is set,"),
         ("LARGE_FLOAT", "no Large Float thres"),
     ]
+    # The activity Help excludes but nothing is assigned to is still not a finding, and the one it
+    # keeps and that carries no assignment is.
+    bare = {"resource_count": 0, "role_count": 0, "expense_count": 0}
+    unassigned = evaluate_schedule_checks(
+        source, assignments={"P": bare, "N": bare, "Z": bare, "L": bare, "D": bare}
+    )
+    assert [
+        item.activity_id
+        for item in unassigned
+        if item.rule_id is ScheduleCheckRuleId.RESOURCE_COST
+    ] == ["D", "N", "P", "Z"]
 
 
 def test_long_lag_reads_the_operators_value_and_the_payload_echoes_it():

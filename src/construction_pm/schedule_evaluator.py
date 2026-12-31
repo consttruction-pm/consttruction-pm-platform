@@ -39,6 +39,7 @@ from .scheduling.schedule import ScheduleResult, schedule
 from .scheduling.schedule_checks import (
     ScheduleCheckFinding,
     evaluate_schedule_checks,
+    resolve_schedule_check_assignments,
     resolve_schedule_check_thresholds,
     schedule_check_analyses,
     schedule_check_rule_populations,
@@ -139,6 +140,7 @@ def evaluate_schedule_snapshot(
     float_execution: FloatExecutionPolicy | None = None,
     leveling_recorder: Callable[[LevelingRunFacts], None] | None = None,
     schedule_check_thresholds: Mapping[str, object] | None = None,
+    schedule_check_assignments: Mapping[str, object] | None = None,
 ) -> ScheduleEvaluationResult:
     """Materialize and evaluate one immutable snapshot.
 
@@ -159,6 +161,12 @@ def evaluate_schedule_snapshot(
     change no date and no float - only which findings the check layer counts - so the calculation
     identity is deliberately unaffected and the applied set travels on the result for the report to
     echo. A value that cannot be read raises here rather than silently widening a rule.
+
+    ``schedule_check_assignments`` carries how many resources, roles and expenses each activity has,
+    for Help's Resource / Cost analysis. It is a check-only input like the thresholds: it changes no
+    date, no float and no calculation identity, and the evaluator still reads no repository for it -
+    the caller hands the facts in, and an activity it does not describe stays out of that analysis
+    instead of being reported as unassigned.
     """
     if calculation_context.input_snapshot_id != snapshot.snapshot_id:
         raise ScheduleEvaluationError("INPUT_SNAPSHOT_ID_MISMATCH")
@@ -191,6 +199,7 @@ def evaluate_schedule_snapshot(
         float_execution=float_execution,
         leveling_recorder=leveling_recorder,
         schedule_check_thresholds=schedule_check_thresholds,
+        schedule_check_assignments=schedule_check_assignments,
     )
 
 
@@ -204,11 +213,15 @@ def _evaluate_materialized(
     float_execution: FloatExecutionPolicy | None = None,
     leveling_recorder: Callable[[LevelingRunFacts], None] | None = None,
     schedule_check_thresholds: Mapping[str, object] | None = None,
+    schedule_check_assignments: Mapping[str, object] | None = None,
 ) -> ScheduleEvaluationResult:
     source = materialized.schedule_input
     # Resolved before any calculating so an unreadable setting fails the request rather than
     # producing a schedule whose report quietly applied the defaults instead.
     applied_thresholds = resolve_schedule_check_thresholds(schedule_check_thresholds)
+    # Same reasoning for the assignment facts: a malformed entry raises here rather than quietly
+    # shrinking Help's Resource / Cost population to whatever the check layer could parse.
+    applied_assignments = resolve_schedule_check_assignments(schedule_check_assignments)
     try:
         if source.mode.value == "DATE_BASED":
             resolver = materialized.calendar_registry.resolve(source.project_calendar)
@@ -396,13 +409,22 @@ def _evaluate_materialized(
                 date_result=result,
                 resource_dependent_placement=placement,
                 schedule_check_findings=evaluate_schedule_checks(
-                    source, date_result=result, thresholds=applied_thresholds
+                    source,
+                    date_result=result,
+                    thresholds=applied_thresholds,
+                    assignments=applied_assignments,
                 ),
                 schedule_check_analyses=schedule_check_analyses(
-                    source, date_result=result, thresholds=applied_thresholds
+                    source,
+                    date_result=result,
+                    thresholds=applied_thresholds,
+                    # The raw input, not the resolved mapping: "no caller gave me facts" and "a caller
+                    # gave me facts that name nothing here" are different reasons, and resolving first
+                    # would flatten the first into the second.
+                    assignments=schedule_check_assignments,
                 ),
                 schedule_check_rule_bases=schedule_check_rule_populations(
-                    source, date_result=result
+                    source, date_result=result, assignments=schedule_check_assignments
                 ),
                 schedule_check_thresholds=applied_thresholds,
                 schedule_check_population={
@@ -464,13 +486,19 @@ def _evaluate_materialized(
             time_activities=timed_result.early_activities,
             time_result=timed_result,
             schedule_check_findings=evaluate_schedule_checks(
-                source, time_result=timed_result, thresholds=applied_thresholds
+                source,
+                time_result=timed_result,
+                thresholds=applied_thresholds,
+                assignments=applied_assignments,
             ),
             schedule_check_analyses=schedule_check_analyses(
-                source, time_result=timed_result, thresholds=applied_thresholds
+                source,
+                time_result=timed_result,
+                thresholds=applied_thresholds,
+                assignments=schedule_check_assignments,
             ),
             schedule_check_rule_bases=schedule_check_rule_populations(
-                source, time_result=timed_result
+                source, time_result=timed_result, assignments=schedule_check_assignments
             ),
             schedule_check_thresholds=applied_thresholds,
             schedule_check_population={

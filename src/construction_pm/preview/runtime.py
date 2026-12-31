@@ -485,6 +485,7 @@ from construction_pm.relationship_master_repository import (
     SQLiteRelationshipMasterRepository,
 )
 from construction_pm.resources.max_units_time import ResourceMaxUnitsTime
+from construction_pm.schedule_assignment_facts import build_schedule_assignment_facts_resolver
 from construction_pm.schedule_calculation_context_repository import (
     SQLiteCalculationContextRepository,
 )
@@ -2118,13 +2119,16 @@ def open_preview_runtime(
     # production composition (production_runtime.py builds it identically), so
     # a Level Resources run that stored leveling settings can never turn the
     # next workspace read into a 400.
+    # One read boundary over the assignment tables, shared by the leveling resolver and the Resource /
+    # Cost check seam below, so the Preview never builds a second instance of either.
+    schedule_resource_read_api = P6ResourceReadAPI(
+        repositories.resource_assignment_service,
+        repositories.resource_period_service,
+        repositories.resource_spread_service,
+        policy,
+    )
     resource_leveling_input_resolver = build_persisted_resource_leveling_input_resolver(
-        resource_read_api=P6ResourceReadAPI(
-            repositories.resource_assignment_service,
-            repositories.resource_period_service,
-            repositories.resource_spread_service,
-            policy,
-        ),
+        resource_read_api=schedule_resource_read_api,
         calendar_master_repository=repositories.calendars,
         calendar_snapshot_repository=repositories.calendar_snapshots,
         calendar_exception_repository=repositories.calendar_exceptions,
@@ -2141,6 +2145,14 @@ def open_preview_runtime(
         # measured here too rather than left unreported.
         stored_activity_counter=lambda scope: persisted_activity_count(
             repositories.activities, scope
+        ),
+        # Check Schedule's Resource / Cost row (Help p. 124) needs the assignment and expense tables,
+        # which no immutable snapshot carries. Both reads go through their authorized API over the same
+        # policy the rest of the Preview uses, so the sheet the operator sees here answers the row the
+        # production composition answers.
+        assignment_facts_resolver=build_schedule_assignment_facts_resolver(
+            schedule_resource_read_api,
+            P6ExpenseAPI(repositories.expense_service, policy),
         ),
     )
     facts_provider = PublishedScheduleFactsProvider(repositories.snapshots, query_provider)
