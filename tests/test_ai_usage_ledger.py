@@ -380,7 +380,10 @@ def test_the_step_body_creates_locks_and_never_commits():
     step = next(entry for entry in PRODUCTION_STEPS if entry.name == "ai-usage-ledger")
     assert step.version == 75
     assert step.revision == 1
-    assert PRODUCTION_STEPS[-1] is step
+    # 76 "ai-credit-pricing" was appended behind it, so this asserts the slot
+    # rather than a tail claim: the ledger keeps version 75 and appears once.
+    assert PRODUCTION_STEPS[74] is step
+    assert [entry.name for entry in PRODUCTION_STEPS].count("ai-usage-ledger") == 1
     assert step.run is _initialize_ai_usage_ledger
 
     connection = _RecordingConnection()

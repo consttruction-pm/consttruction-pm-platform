@@ -223,16 +223,19 @@ Invariants, each with a repo test in `tests/test_ai_providers_*.py`:
   field name, thinking config, auth style, tool_choice, stream usage options) are
   adapter-pinned.
 
-## Usage accounting and the AI-spending gate (mission 83419 WP-A/WP-B)
+## Usage accounting, pricing and the AI-spending gate (missions 83419 WP-A/WP-B, 84721 G6)
 
-Two seams sit underneath this channel, documented in
+Three seams sit underneath this channel, documented in
 [AI_USAGE_ACCOUNTING_AND_ENTITLEMENTS.md](AI_USAGE_ACCOUNTING_AND_ENTITLEMENTS.md):
 `ai_usage_ledger.py` records one append-only row per provider turn (ids, routing
 provenance, raw token counts — never prompt text, and `internal_credit_units` is
-CHECK-locked to NULL until the owner sets tariffs), and `ai_entitlements.py` puts
+CHECK-locked to NULL until the owner lifts it), `ai_entitlements.py` puts
 a fail-closed spending gate on `/ai/provider/chat` *after* the project license
-and *before* any provider call. Both are offline-verified only; neither contains
-a price, and neither advances any rung below.
+and *before* any provider call, and `ai_credit_pricing.py` is the versioned
+catalog that turns those recorded counts into a provider cost and a customer
+price — it ships empty and the Rial worth of a CUBI Credit is still the owner's
+open decision, so it holds no price either. All three are offline-verified only,
+and none of them advances any rung below.
 
 ## Status ladder — formal record (mission 63842 §11)
 

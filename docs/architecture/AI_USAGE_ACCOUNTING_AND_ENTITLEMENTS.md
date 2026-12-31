@@ -1,12 +1,14 @@
 # AI Usage Accounting and the AI-Spending Gate
 
-**Status:** Two seams, both landed by owner mission 83419 (WP-A closes 63844 gap
-G1, WP-B closes gap G3). Both are **offline-verified only** — every witness in
-this document was produced against in-memory stores and recording connection
-wrappers. No provider turn has ever been recorded here against a live provider,
-and no durable `ai_usage_ledger` table has been read back from a real Postgres
-DSN (§7 forbids that work in this mission). Neither seam contains a tariff, a
-price, or a credit rule: choosing those is the owner's decision (63844 G6).
+**Status:** Three seams. WP-A and WP-B landed under owner mission 83419 (WP-A
+closes 63844 gap G1, WP-B closes gap G3); the pricing catalog, G6, landed under
+owner mission 84721. All three are **offline-verified only** — every witness in
+this document was produced against in-memory stores and connection wrappers. No
+provider turn has ever been recorded here against a live provider, and no
+`ai_usage_ledger` or `ai_credit_*` table has been read back from a real Postgres
+DSN. The catalog contains the *machinery* of a price list and no price: it ships
+empty, and the Rial value of one CUBI Credit remains the owner's undecided
+question (84721 §2).
 
 ## Why these exist
 
@@ -154,6 +156,66 @@ state from an authorised viewer. The composition forwards the seam
 `test_composition_accepts_and_forwards_the_entitlements_seam` pins that it is
 neither dropped nor renamed.
 
+## G6 — the pricing catalog (`construction_pm/ai_credit_pricing.py`)
+
+Contract version `ai-credit-pricing.v1`, added by owner mission 84721. This is
+the layer the ledger was built to feed: it turns *recorded usage* into a provider
+cost, a customer price and — only if the owner has decided it — a CUBI Credit
+amount. Provider-independent and model-independent; nothing in it is AI-only,
+which is what lets a non-AI service (`document.ocr`, a `pages` unit) ride the same
+catalog and the same wallet instead of becoming a second system.
+
+One funnel, `price_usage(catalog, subject, usage, as_of=…)`, and it refuses more
+than it computes:
+
+| Condition | Result |
+|---|---|
+| no active, in-date tariff for the subject | `AI_PRICING_TARIFF_NOT_CONFIGURED:<subject>` — never an estimate |
+| a non-zero unit the tariff does not price | `AI_PRICING_UNIT_NOT_PRICED:<subject>:<unit>` |
+| a reported quantity of zero | priced as a fact, no rate demanded |
+| negative quantity / naive timestamp | `AI_PRICING_QUANTITY_NEGATIVE:<unit>` / `AI_PRICING_TIMESTAMP_MUST_BE_AWARE` |
+
+The arithmetic is owned by the mission's approved baseline, not by a literal in
+the maths: provider cost = Σ (usage × tariff rate ÷ the tariff's declared
+`unit_size`) at six decimal places; customer price = cost ÷ (1 − margin) with the
+40 % target gross margin and the 300 000 USD→Toman baseline living in a *versioned*
+`PricingPolicy`, projected to two decimal places of Toman. `PriceQuote` then
+carries the tariff, policy, FX, margin and valuation versions that produced it, so
+the quote itself is the audit evidence — and `customer_view()` omits
+`provider_cost_usd` entirely, which is the 84721 §2 rule that an internal provider
+price is never a customer-facing number. `as_dict()` keeps it, because an audit has
+to be able to re-derive the margin.
+
+**One unit for the customer, and it is still undecided.** `CreditValuation` ships
+as `UNSET_VALUATION`: with no valuation installed a quote still yields cost and
+price, `credits` is `None` and `purchase_enabled` is `False`. 84721 §2 forbids
+guessing the Rial value of a credit or the package sizes, so the engine prices
+consumption while purchases stay structurally impossible rather than running on an
+invented number.
+
+**The catalog is versioned by its key.** Two stores implement one `PricingCatalog`
+protocol — `InMemoryPricingCatalog` and `PostgresPricingCatalog` over
+`ai_credit_tariff`, `ai_credit_pricing_policy` and `ai_credit_valuation`, created by
+migration step **#76 "ai-credit-pricing"** with the same Revoke + restrictive-RLS
+hardening as step 75, and never DDL'd at boot. The tables **ship empty**: no price
+is seeded anywhere, so a deployment that has not installed a tariff cannot charge.
+Unlike the ledger these tables carry no append-only trigger, because switching a
+tariff off is an operational act; a *price change* is a new `tariff_version` row,
+and the store refuses the shortcut — installing an existing version with a
+different number raises `AI_PRICING_TARIFF_VERSION_CONFLICT`, a silently lost write
+raises `AI_PRICING_TARIFF_INSTALL_READBACK_FAILED`, two simultaneously active
+policies or valuations raise `AI_PRICING_POLICY_AMBIGUOUS` /
+`AI_PRICING_VALUATION_AMBIGUOUS`, and a deactivation that cannot be read back
+raises `AI_PRICING_TARIFF_TOGGLE_UNVERIFIED`. That is what makes "a new rate must
+never reprice past transactions" a schema fact instead of a convention.
+
+**What this layer is not yet attached to.** Nothing calls `price_usage()` from a
+request path yet, `ai_usage_ledger.internal_credit_units` is still CHECK-forced
+NULL, and there is no reserve/settle table: pricing exists, charging does not.
+Adding step 76 moved six migration-count or tail assertions across the registry
+tests and the ledger's "is the tail" claim; all of them now pin their own slot
+rather than the tail.
+
 ## Evidence
 
 All LOCAL / offline, measured on this worktree. No live provider, no live DSN.
@@ -164,35 +226,51 @@ All LOCAL / offline, measured on this worktree. No live provider, no live DSN.
 | `tests/test_ai_entitlements.py` | 12 | named default-allow; operator hold with a bounded reason; fail-closed on every misbehaviour; mapping decisions honoured both ways; no-policy chat identical to before; hold blocks spend *before* anything is asked; scope is the acting identity not the prompt; denial per-identity both directions; engineering license first; status route free under a hold; stale revision holds behind the gate; composition forwards the seam |
 | `tests/architecture/test_production_runtime_usage_ledger_wiring.py` | 3 | AST pins: composition accepts `ai_usage_ledger`, the gateway gets the caller's ledger or an honest `InMemoryUsageLedger()` fallback at exactly one site, the runtime binds `PostgresUsageLedger(connection)` and never DDLs the table at boot |
 
-Together: 39 tests, plus the 11 of `tests/test_ai_providers_status_ladder.py`
-that keep the provider ladder honest in the companion document.
+| `tests/test_ai_credit_pricing.py` | 37 | refusal-to-estimate (missing/inactive/expired tariff, unpriced unit, zero-as-fact); the maths (unit sizes, margin divisor, FX, six-decimal survival, provider/model independence); the unset-valuation seam in both directions; version provenance and forward-only repricing; the customer projection physically omitting provider cost; validation of every rate object; a non-AI service through the same engine; and the Postgres twin — empty catalog prices nothing, both stores produce byte-identical quotes for the same content, newest applicable version wins, deactivation is reversible, a reprice-installed-as-reinstall and a lost write are refused as two *different* errors, an ambiguous active policy is rejected, and step 76 creates + hardens its three tables without touching the ledger |
+
+Together: 76 tests, plus the 11 of `tests/test_ai_providers_status_ladder.py`
+that keep the provider ladder honest in the companion document. The 37 pricing
+tests exercise the Postgres store through a row-set emulator that applies the
+store's own predicates and ordering: they prove the selection and refusal logic,
+not that the DDL parses on a real server.
 
 ## Deliberately absent
 
 Recording is not billing. What is *not* here, with its real blocker:
 
-- **Tariffs / credit conversion (63844 G6).** Owner decision plus a new
-  migration to relax the CHECK. No number in this repository, including this
-  document, is a price.
-- **Reserve / settle / refund (63844 G2).** Needs its own table keyed by
+- **Real tariff values and a credit value (84721 §2).** The catalog and the
+  engine exist; the numbers do not. No tariff row is installed anywhere in this
+  repository, and the Rial worth of one CUBI Credit plus the sales package sizes
+  are explicitly not to be guessed — until they are installed, consumption can be
+  priced but no purchase can run.
+- **A caller that charges.** `price_usage()` has no production call site. The
+  gateway does not reserve before a provider call and the route does not settle
+  after one, so no customer balance moves anywhere (84721 G2, then the gateway
+  wiring).
+- **Reserve / settle / refund (63844 G2, 84721 G2).** Needs its own table keyed by
   `turn_id`; a hold-then-settle lifecycle cannot be inferred from an append-only
-  ledger.
+  ledger, and the ledger's `internal_credit_units` column is not that table.
+- **Shared wallet, caps and revocation (84721 §6).** Consumer-versus-payer
+  accounting, per-member and daily/weekly/monthly ceilings, and revocation are
+  unbuilt; today the ledger records who acted, not whose balance paid.
 - **Cross-tenant operator reporting / export.** No route reads `totals()` for an
-  admin surface yet.
-- **A policy implementation.** The seam ships with default-allow; installing a
-  real `AIUsageEntitlements` is an owner/commerce decision, and until then the
-  deployment's behaviour is unchanged — but *named*.
-- **Durable verification.** `PostgresUsageLedger` has been exercised against a
-  recording connection wrapper, not a live DSN. Migration step #75 applying
-  cleanly on Preview/Production, and the append-only trigger rejecting an
-  `UPDATE`, remain open and are blocked by §7.
+  admin surface yet, and no route reads the catalog either.
+- **A policy implementation.** The entitlement seam ships with default-allow;
+  installing a real `AIUsageEntitlements` is an owner/commerce decision, and until
+  then the deployment's behaviour is unchanged — but *named*.
+- **Durable verification.** `PostgresUsageLedger` and `PostgresPricingCatalog` have
+  been exercised against connection wrappers, not a live DSN. Migration steps #75
+  and #76 applying cleanly on Preview/Production, the append-only trigger rejecting
+  an `UPDATE`, and the tariff CHECK rejecting a negative price all remain open.
 
 ## Advancing the ladder, honestly
 
 These seams change what the deployment can *prove*, not what it can *charge*.
 The provider status ladder in
 [AI_ASSISTANT_PROVIDER_CONFIGURATION.md](AI_ASSISTANT_PROVIDER_CONFIGURATION.md)
-stays at `NOT_CONFIGURED` for every model until real evidence tokens exist, and
-usage rows only become meaningful once a provider is actually configured. The
-correct next owner actions are, in order: write the tariff policy (G6), decide
-the entitlement rule, then verify step #75 and a recorded row on a real DSN.
+stays at `NOT_CONFIGURED` for every model until real evidence tokens exist, usage
+rows only become meaningful once a provider is actually configured, and a pricing
+catalog with no installed tariff prices nothing. The correct next owner actions
+are, in order: decide the credit value and install tariffs (G6 content, now
+mechanically possible), build the reserve/settle lifecycle and attach it to the
+gateway (G2), then verify steps #75 and #76 and a recorded row on a real DSN.

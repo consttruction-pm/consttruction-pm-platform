@@ -8,7 +8,7 @@ is NOT a billing engine:
 * Model tokens and internal CUBI credit units are deliberately separate
   columns. The ``internal_credit_units`` column carries a CHECK that forces
   it NULL: no code may silently start pricing consumption. The owner decides
-  tariffs (63444 G6) and only a NEW migration can lift the constraint.
+  tariffs (63844 G6) and only a NEW migration can lift the constraint.
 * Reserve/settle/refund lifecycles (G2) will live in their own table keyed
   by this ledger's ``turn_id`` — an idempotency anchor that replay-safe
   billing needs; this store never mutates rows.

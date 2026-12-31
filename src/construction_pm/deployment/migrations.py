@@ -809,6 +809,27 @@ def _initialize_ai_usage_ledger(connection: Any) -> None:
     _harden_tables(connection, ("ai_usage_ledger",))
 
 
+def _initialize_ai_credit_pricing(connection: Any) -> None:
+    """Create the versioned CUBI Credits pricing catalog (mission 84721, G6).
+
+    Tariff, policy and valuation tables — shipped EMPTY. That is the point: a
+    price only exists once an operator installs a versioned row, so no code path
+    can charge a customer from a number the code invented, and changing a rate
+    means a new ``tariff_version`` rather than an UPDATE, which is what makes
+    "a new rate never reprices a past transaction" a schema fact instead of a
+    convention. Additive only: step 75's append-only ledger is untouched, and
+    the credit-value of 84721 §2 stays deliberately uninstalled. The store must
+    not commit here: the migration runner owns the transaction.
+    """
+    from ..ai_credit_pricing import PostgresPricingCatalog
+
+    PostgresPricingCatalog(connection).initialize()
+    _harden_tables(
+        connection,
+        ("ai_credit_tariff", "ai_credit_pricing_policy", "ai_credit_valuation"),
+    )
+
+
 def _initialize_activity_operations(connection: Any) -> None:
     """Create the Cut/Copy/Paste/Delete idempotency journal and audit log.
 
@@ -2435,6 +2456,12 @@ PRODUCTION_STEPS: tuple[MigrationStep, ...] = (
         "ai-usage-ledger",
         1,
         _initialize_ai_usage_ledger,
+    ),
+    MigrationStep(
+        76,
+        "ai-credit-pricing",
+        1,
+        _initialize_ai_credit_pricing,
     ),
 )
 
