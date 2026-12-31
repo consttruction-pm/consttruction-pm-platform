@@ -340,7 +340,7 @@ def test_the_journal_and_the_history_refuse_edits_on_the_server(deployed) -> Non
             "AI_CREDIT_JOURNAL_APPEND_ONLY",
         ),
         (
-            f"UPDATE {_AUDIT} SET reason = 'nothing happened'",
+            f"UPDATE {_AUDIT} SET reason = 'nothing happened' WHERE allocation_id = %s",
             (allocation.allocation_id,),
             "AI_CREDIT_ALLOCATION_APPEND_ONLY",
         ),
@@ -484,7 +484,11 @@ def test_a_replayed_turn_costs_once_and_a_reused_key_conflicts(deployed) -> None
     assert replay.effect == EFFECT_REPLAYED
     assert replay.reservation.reserved_credits == first.reservation.reserved_credits
     assert _count(other, _RESERVATION, tenant_id=TENANT) == 1
-    assert _count(other, _JOURNAL, tenant_id=TENANT) == 1
+    # Turn-scoped, and the CI run is what said why: funding the wallet writes its own ``top_up``
+    # journal row, so a tenant-wide count is two rows here even when the replay wrote nothing. One
+    # row carries this turn — that is the replay promise; the count would have passed on a store
+    # that journalled the replay too.
+    assert _count(other, _JOURNAL, turn_id="turn-once") == 1
     held = PostgresCreditSettlement(other).wallet(TENANT, OWNER).held_credits
     assert held == first.reservation.reserved_credits
 
