@@ -145,7 +145,7 @@ puts the pair on `value`, where `src/construction_pm/global_change_api.py:254-25
 `assignmentFromDocument` at `:546-559` reads a stored document back as `{value: "", replacement: pair}`. Which of the
 two the wire really carries is the measurement CB-66c owes; this unit first read it as the refused shape and that
 reading was wrong. The printed chord
-on the Edit row is "Ctrl+R" (`apps/web/src/workspace-desktop-shell.ts:1570`) against the shortcut catalogue's
+on the Edit row is "Ctrl+R" (`apps/web/src/workspace-desktop-shell.ts:1586`) against the shortcut catalogue's
 browser-reserved refresh substitute (`:2487`) - the label-versus-decision conflict this walk surfaced for the first
 time, booked against the `ENG-KEY-K129` DOCUMENTED DIVERGENCE row below rather than resolved here. Help keeps Replace
 with Find over the search results (docs/reference/help/engineering-v26/pages.txt:3030-3032, 5074-5076) while CUBI's scope is those three writable text
@@ -200,8 +200,8 @@ fields, and the walk pins English for scenarios 01-07 and Persian for 08, so the
 - Help reference: Using Shortcut Keys, PDF p.46 / printed p.17
 - Expected: pressing <F10> performs "Commit Changes" (Help File menu)
 - Cause: `BLOCKED_WRITE_CONTRACT`
-- Measured: page saw keydown=true, shell preventDefault=false, NO_VISIBLE_EFFECT | scan declares shortcut.commit always-unavailable: REASONS.commit (cubi-shortcut-catalogue.tsv, apps/web/src/workspace-desktop-shell.ts:2698)
-- CUBI side today: shortcut.commit (apps/web/src/workspace-desktop-shell.ts:2698), the scan states there is no gate under which it serves
+- Measured: page saw keydown=true, shell preventDefault=false, NO_VISIBLE_EFFECT | scan declares shortcut.commit always-unavailable: REASONS.commit (cubi-shortcut-catalogue.tsv, apps/web/src/workspace-desktop-shell.ts:2716)
+- CUBI side today: shortcut.commit (apps/web/src/workspace-desktop-shell.ts:2716), the scan states there is no gate under which it serves
 - Needed to close: Same decision as K014.
 - Cite: docs/governance/PROJECT_STATE_LEDGER.md > 'ACT-021 merge and WS-003 re-audit — 2026-11-13' - "Still PARTIAL, not hidden: no staged Commit" + apps/web/src/workspace-desktop-shell.ts (REASONS table, shipped as the menu row's disabledReason) entry commit
 - Disposition: build queue - implementation + test + operational witness
@@ -212,7 +212,7 @@ fields, and the walk pins English for scenarios 01-07 and Persian for 08, so the
 - Expected: pressing <F7> performs "Spell Check" (Help Edit menu)
 - Cause: `BLOCKED_MISSING_SURFACE`
 - Measured: see the divergence column
-- CUBI side today: apps/web/src/workspace-desktop-shell.ts:1732-1785 has no entry for this chord or command (CB-18 removed the F7 row)
+- CUBI side today: apps/web/src/workspace-desktop-shell.ts:1750-1803 has no entry for this chord or command (CB-18 removed the F7 row)
 - Needed to close: approve a spell-check surface, or accept Edit > Spell Check as out of scope for v26 parity
 - Cite: docs/workspace/architecture/workspace-dialog-inventory.md + commit 0186e7a25
 - Disposition: build queue - implementation + test + operational witness
@@ -365,7 +365,7 @@ decision text instead of a fix.
 - Cause: `DIVERGENCE_BY_DECISION`
 - Recorded divergence: DIVERGENCE_BY_DECISION — CUBI runs schedule and calculation work through its own job pipeline, so the P6 Job Services dialog is retired from the workspace by decision. — cite: docs/workspace/architecture/p6-to-cubi-mapping-matrix.md > 'Commands retired from CUBI' row 103 "Job Services / Job Status" - "Retired from workspace" — previous verdict PARTIAL — measured "menu opened by Alt+T: yes | row on J: tools.import-export | \"Job Services\" is modelled as tools.period-performance on O | ran: active-window+surface+window-strip+dom-structure:13118->12897 | selection precondition: 1 row(s)" — ROW_NOT_HELP_INTENT: J runs tools.import-export, not "Job Services"
 - Cite: docs/workspace/architecture/p6-to-cubi-mapping-matrix.md > 'Commands retired from CUBI' row 103 "Job Services / Job Status" - "Retired from workspace"
-- Superseded 2026-12-20 (TOOLS-004, PR #2601): the retirement this bullet records no longer holds. Tools > Job Services is a live menu row on Alt-T, J with a toolbar button and the `p6-job-services.v1` window behind it (apps/web/src/workspace-job-services.ts, apps/web/src/workspace-desktop-shell.ts:1875, apps/web/src/workspace-toolbar-registry.ts:528, apps/web/src/main.ts:4477), and the letter J no longer runs tools.import-export - that row moved to 'x' so Help's own chord answers Help's own command. The row stays a divergence in one respect: the Job Service Server component is not installed, so a due run is recorded as refused with JOB_SERVICE_SERVER_COMPONENT_NOT_INSTALLED (src/construction_pm/job_services.py:700-707) and nothing executes a stored job; the keyboard-parity measurement above predates the row and needs re-running.
+- Superseded 2026-12-20 (TOOLS-004, PR #2601): the retirement this bullet records no longer holds. Tools > Job Services is a live menu row on Alt-T, J with a toolbar button and the `p6-job-services.v1` window behind it (apps/web/src/workspace-job-services.ts, apps/web/src/workspace-desktop-shell.ts:1893, apps/web/src/workspace-toolbar-registry.ts:542, apps/web/src/main.ts:4871), and the letter J no longer runs tools.import-export - that row moved to 'x' so Help's own chord answers Help's own command. The row stays a divergence in one respect: the Job Service Server component is not installed, so a due run is recorded as refused with JOB_SERVICE_SERVER_COMPONENT_NOT_INSTALLED (src/construction_pm/job_services.py:700-707) and nothing executes a stored job; the keyboard-parity measurement above predates the row and needs re-running.
 
 ### ENG-KEY-K094 - Tools: Global Change (Alt-T, G)
 
@@ -399,7 +399,7 @@ decision text instead of a fix.
 
 - Help reference: Using Shortcut Keys, PDF p.46 / printed p.17
 - Cause: `DIVERGENCE_BY_DECISION`
-- Recorded divergence: DIVERGENCE_BY_DECISION — The product states the browser reservation in the shipped catalogue instead of shadowing the browser's reload chord; Refresh (F5 / Alt+F, R) is the working path. — cite: apps/web/src/workspace-desktop-shell.ts (REASONS table, shipped as the menu row's disabledReason) entry browserReload - "Ctrl+R is reserved by the browser for reload; use F5 or the Refresh command" — previous verdict DOCUMENTED DIVERGENCE — measured "page saw keydown=true, shell preventDefault=false, NO_VISIBLE_EFFECT | with precondition \"one activity row selected, grid focus\": prevented=false | scan declares shortcut.refresh-ctrl-r always-unavailable: REASONS.browserReload (cubi-shortcut-catalogue.tsv, apps/web/src/workspace-desktop-shell.ts:2676)" — KEY_REASSIGNED: CUBI binds Ctrl+R to shortcut.refresh-ctrl-r ("Ctrl+R -> window"), Help binds it to "Replace"
+- Recorded divergence: DIVERGENCE_BY_DECISION — The product states the browser reservation in the shipped catalogue instead of shadowing the browser's reload chord; Refresh (F5 / Alt+F, R) is the working path. — cite: apps/web/src/workspace-desktop-shell.ts (REASONS table, shipped as the menu row's disabledReason) entry browserReload - "Ctrl+R is reserved by the browser for reload; use F5 or the Refresh command" — previous verdict DOCUMENTED DIVERGENCE — measured "page saw keydown=true, shell preventDefault=false, NO_VISIBLE_EFFECT | with precondition \"one activity row selected, grid focus\": prevented=false | scan declares shortcut.refresh-ctrl-r always-unavailable: REASONS.browserReload (cubi-shortcut-catalogue.tsv, apps/web/src/workspace-desktop-shell.ts:2694)" — KEY_REASSIGNED: CUBI binds Ctrl+R to shortcut.refresh-ctrl-r ("Ctrl+R -> window"), Help binds it to "Replace"
 - Cite: apps/web/src/workspace-desktop-shell.ts (REASONS table, shipped as the menu row's disabledReason) entry browserReload - "Ctrl+R is reserved by the browser for reload; use F5 or the Refresh command"
 
 ### ENG-KEY-K131 - View: Hint Help (Alt+<F1>)

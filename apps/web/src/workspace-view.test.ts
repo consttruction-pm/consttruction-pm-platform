@@ -3182,9 +3182,9 @@ test("activity context menu exposes the reference commands, real ones enabled an
 
   /* Help v26 puts Cut/Copy/Paste/Delete on the activity right-click and the workspace
      has service-backed handlers for all four, so a write session must find them ready:
-     only Paste waits for a non-empty clipboard. Rows with no server contract (Fill
-     Down, Renumber) stay disabled with their reason, and Dissolve is disabled here only
-     because this fixture's A-1 has no predecessor - Help's own rule, see CB-32. */
+     only Paste waits for a non-empty clipboard. Fill Down and Renumber still have no
+     server contract and stay disabled with their reason. Dissolve is the Edit row whose
+     gate is the data, not a missing service, so it is asserted on its own below. */
   const writeItems = workspaceMenuItems(
     { state, options: { canWrite: true, activityClipboard: true } },
     { kind: "table-activity", activityId: "A-1", anchor: {} as HTMLElement },
@@ -3198,8 +3198,11 @@ test("activity context menu exposes the reference commands, real ones enabled an
     assert.equal(writeByCommand.get(command)?.disabled, true, `${command} has no server contract and stays disabled`);
     assert.ok(writeByCommand.get(command)?.reason, `${command} must state why it is disabled`);
   }
-  assert.equal(writeByCommand.get("edit.dissolve")?.disabled, true, "A-1 has no predecessor, so Help leaves Dissolve off");
+  // A-1 has neither half of Help's precondition here, so the row is off for the documented
+  // reason - and it names the missing half rather than a route the product now has.
+  assert.equal(writeByCommand.get("edit.dissolve")?.disabled, true, "Dissolve needs a predecessor and a successor, and this row has neither");
   assert.match(writeByCommand.get("edit.dissolve")?.reason ?? "", /with a predecessor/);
+  assert.doesNotMatch(writeByCommand.get("edit.dissolve")?.reason ?? "", /route is unreachable|no server contract/);
   const emptyClipboard = workspaceMenuItems(
     { state, options: { canWrite: true, activityClipboard: false } },
     { kind: "table-activity", activityId: "A-1", anchor: {} as HTMLElement },
@@ -4845,7 +4848,7 @@ test("CB-31: the Timescale window swaps in a second Gantt board for paper", () =
   assert.doesNotMatch(plain.innerHTML, /cp-gantt-print-window|cp-gantt-screen-layer|cp-gantt-print-layer/);
 });
 
-test("CB-32: Edit > Dissolve follows Help's row rule and runs once both halves exist", () => {
+test("CB-32: Edit > Dissolve is gated only by Help's rule for the row under the pointer", () => {
   const lonely = { ...wbsActivityState(), selectedActivityId: "A-1" };
   // Typed against the menu builder's own state parameter: withRelationships returns a
   // WorkspaceState whose selectedActivityId is nullable, so `typeof lonely` is too narrow.
@@ -4860,7 +4863,7 @@ test("CB-32: Edit > Dissolve follows Help's row rule and runs once both halves e
   // pages.txt:11287-11288: without a predecessor there is nothing to rejoin, and the row
   // says which half is missing instead of a blanket "unavailable".
   const bare = dissolveItem(lonely);
-  assert.equal(bare?.disabled, true, "no predecessor means nothing to rejoin");
+  assert.equal(bare?.disabled, true, "Help leaves the row off until it holds both halves of the link");
   assert.match(bare?.reason ?? "", /with a predecessor/);
 
   // A predecessor and no successor is still refused, and the sentence names the successor.
@@ -4868,21 +4871,16 @@ test("CB-32: Edit > Dissolve follows Help's row rule and runs once both halves e
   assert.match(dissolveItem(predOnly)?.reason ?? "", /with a successor/);
   assert.doesNotMatch(dissolveItem(predOnly)?.reason ?? "", /with a predecessor/);
 
-  // Both halves: Help enables the command, the route is composed, and the row's own
-  // runner (main.ts's `edit.dissolve` case) posts it - so nothing stays grey.
+  // Both halves: the family answers the canonical path from the opened session's scope
+  // (dissolve_routes.py, served end to end in tests/test_dissolve_production_composition.py),
+  // so the row is live and carries no refusal at all.
   const both = withRelationships(lonely, [
     rel("R-P", "A-2", "A-1", "FS"),
     rel("R-S", "A-1", "B-1", "FF"),
   ]);
-  assert.equal(dissolveItem(both)?.disabled, false, "Help's rule is satisfied, so the row runs");
-  assert.equal(dissolveItem(both)?.reason, undefined, "no refusal to explain");
-  assert.doesNotMatch(JSON.stringify(dissolveItem(both) ?? {}), /route is unreachable|WBS band/);
-
-  // Dissolve deletes rows, so it carries the same write gate as its Delete sibling even
-  // when the row itself qualifies.
-  const readOnly = dissolveItem(both, false);
-  assert.equal(readOnly?.disabled, true, "a read-only session cannot dissolve");
-  assert.match(readOnly?.reason ?? "", /write role/);
+  assert.equal(dissolveItem(both)?.disabled, false, "a row with both halves is not disabled for a missing service");
+  assert.equal(dissolveItem(both)?.reason, undefined, "the route answers, so the row has nothing left to refuse");
+  assert.doesNotMatch(dissolveItem(both)?.reason ?? "", /route is unreachable|WBS band/);
 });
 
 

@@ -258,18 +258,33 @@ async function tableRowContextScenarios(page, suffix) {
   check(`disabled commands keep a localized reason (${suffix})`,
     ["edit.fill-down", "edit.renumber"].every((command) => disabledWithReason.includes(command)),
     { disabledWithReason });
-  /* Dissolve is not a no-contract row like its two neighbours: the route is composed
-     (src/construction_pm/http/dissolve_routes.py) and the row runs `edit.dissolve`. Its
-     only precondition is Help's own rule - "unless it has a predecessor and successor"
-     (pages.txt:11287-11288) - so on the preview's row it is either live or names the half
-     the row is missing; what it must never do is claim the route cannot answer. */
+  /* CB-32: Dissolve has a served route (src/construction_pm/http/dissolve_routes.py takes its
+     scope from the opened session), so its gate is Help's own rule for the row under the pointer
+     (pages.txt:11287-11288). The expectation is read off the relationship links the page actually
+     rendered, so this leg cannot pass on a stale claim in either direction. */
+  const dissolveGate = await page.evaluate(`(() => {
+    const row = document.querySelector("#cp-activity-grid tbody tr[data-activity-id]");
+    if (!row) return null;
+    const id = row.dataset.activityId;
+    const links = [...document.querySelectorAll("#cp-gantt [data-gantt-link]")];
+    return {
+      id,
+      hasPredecessor: links.some((link) => link.dataset.linkTo === id),
+      hasSuccessor: links.some((link) => link.dataset.linkFrom === id),
+    };
+  })()`);
   const dissolveRow = (rowMenu?.items ?? []).find((entry) => entry.command === "edit.dissolve");
-  const dissolveReason = String(dissolveRow?.reason ?? "");
-  check(`dissolve runs, or names the half Help's rule is missing (${suffix})`,
-    Boolean(dissolveRow)
-      && (!dissolveRow.disabled || (dissolveReason.length > 10
-        && !/route is unreachable|no server contract|not available/i.test(dissolveReason))),
-    { disabled: dissolveRow?.disabled, reason: dissolveReason });
+  const dissolvesNow = Boolean(dissolveGate?.hasPredecessor && dissolveGate?.hasSuccessor);
+  check(`Edit > Dissolve follows Help's link rule on the served row (${suffix})`,
+    Boolean(dissolveRow) && Boolean(dissolveGate) && (dissolvesNow
+      ? !dissolveRow.disabled && !(dissolveRow.reason ?? "").trim()
+      : dissolveRow.disabled && (dissolveGate.hasPredecessor
+        ? /successor|پس‌نیاز/.test(dissolveRow.reason ?? "")
+        : /predecessor|پیش‌نیاز/.test(dissolveRow.reason ?? ""))),
+    { dissolveGate, disabled: dissolveRow?.disabled, reason: dissolveRow?.reason });
+  check(`Edit > Dissolve does not blame a route the product has (${suffix})`,
+    !/route is unreachable|no server contract|WBS band/.test(dissolveRow?.reason ?? ""),
+    { reason: dissolveRow?.reason });
   /* Product parity (audit §3): the activity menu now carries the same canonical commands
      as the Edit menu and the toolbar (edit.cut/copy/paste/delete routed through
      runDesktopCommand), so a planner holding a write role with a selected row must see
@@ -294,6 +309,34 @@ async function tableRowContextScenarios(page, suffix) {
   check(`scrolling the grid does not dismiss the menu (${suffix})`, Boolean(await page.evaluate(menuState)));
   await dismiss(page);
   check(`Escape dismisses the menu (${suffix})`, (await page.evaluate(menuState)) === null);
+  /* A row that holds both halves must offer a live command: that is Help's acceptance for p.16, and a
+     greyed row on a dissolvable activity is the defect this leg was written to catch. It runs after the
+     scroll leg on purpose - locating that row scrolls the grid, which would dismiss the menu the scroll
+     check needs open, and a leg may not quietly invalidate the one that follows it. */
+  const bothPoint = await page.evaluate(`(() => {
+    const links = [...document.querySelectorAll("#cp-gantt [data-gantt-link]")];
+    const from = new Set(links.map((link) => link.dataset.linkFrom));
+    const to = new Set(links.map((link) => link.dataset.linkTo));
+    const row = [...document.querySelectorAll("#cp-activity-grid tbody tr[data-activity-id]")]
+      .find((entry) => from.has(entry.dataset.activityId) && to.has(entry.dataset.activityId));
+    if (!row) return null;
+    row.scrollIntoView({ block: "center" });
+    const rect = row.getBoundingClientRect();
+    if (rect.width < 8 || rect.height < 4) return null;
+    return { x: Math.round(rect.left + 40), y: Math.round(rect.top + rect.height / 2), id: row.dataset.activityId };
+  })()`);
+  if (bothPoint) {
+    await rightClickAt(page, bothPoint.x, bothPoint.y);
+    const bothMenu = await page.evaluate(menuState);
+    const bothDissolve = (bothMenu?.items ?? []).find((entry) => entry.command === "edit.dissolve");
+    check(`a row holding both halves offers a live Edit > Dissolve (${suffix})`,
+      Boolean(bothDissolve) && !bothDissolve.disabled && !(bothDissolve.reason ?? "").trim(),
+      { activityId: bothPoint.id, disabled: bothDissolve?.disabled, reason: bothDissolve?.reason });
+    await page.screenshot(`menu-dissolve-row-${suffix}.png`);
+    await dismiss(page);
+  } else {
+    log(`no seeded activity holds both a predecessor and a successor; the live Dissolve row leg is skipped (${suffix})`);
+  }
 
   // 3. Activity cell right-click
   const cellPoint = await openMenuAt(page, "#cp-activity-grid tbody tr[data-activity-id] td[data-column-id]", { dx: 18, dy: 3 });

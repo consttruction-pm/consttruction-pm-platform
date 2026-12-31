@@ -176,7 +176,7 @@ export type DesktopCommand =
   | "edit.cut"
   | "edit.copy"
   | "edit.paste"
-  | "edit.delete"
+  | "edit.delete" | "edit.dissolve"
   | "edit.link"
   | "edit.unlink"
   // Help v26: Edit > Dissolve (Alt-E, O) - deletes the selected activity and rejoins its
@@ -459,7 +459,7 @@ export type DesktopShellCapabilities = {
   canUndoLayout: boolean;
   canRedoLayout: boolean;
   hasWbs: boolean;
-  hasSelectedActivity: boolean;
+  hasSelectedActivity: boolean; selectedDissolvable?: boolean;
   /** Two or more activity rows are selected, so a link can address a pair. */
   hasMultiSelection: boolean;
   /** At least one activity is loaded, so whole-table selection is possible. */
@@ -992,7 +992,7 @@ const REASONS = {
   noLayout: { en: "This project has no saved layout to write", fa: "این پروژه چیدمان ذخیره‌شده‌ای برای نوشتن ندارد" },
   clipboard: { en: "Copy or cut an activity first; the clipboard is empty", fa: "ابتدا فعالیتی را کپی یا برش کنید؛ کلیپ‌بورد خالی است" },
   noWrite: { en: "Your session does not hold a project write role (planner or project administrator)", fa: "نشست شما نقش نوشتن پروژه (برنامه‌ریز یا مدیر پروژه) ندارد" },
-  obs: { en: "CUBI stores the project breakdown as WBS; a separate OBS hierarchy has no server contract", fa: "CUBI ساختار شکست پروژه را به‌صورت WBS ذخیره می‌کند؛ سلسله‌مراتب OBS جداگانه قرارداد سمت سرور ندارد" },
+  obs: { en: "OBS ships as the project's Responsibility structure over the /p6/obs-nodes contract", fa: "OBS به‌صورت ساختار مسئولیت پروژه از قرارداد /p6/obs-nodes سرو می‌شود" },
   admin: { en: "Requires the project administrator role", fa: "به نقش مدیر پروژه نیاز دارد" },
   findNext: { en: "Find Next needs a result set from the current filter", fa: "یافتن مورد بعدی به نتیجهٔ فیلتر جاری نیاز دارد" },
   browserReload: { en: "Ctrl+R is reserved by the browser for reload; use F5 or the Refresh command", fa: "Ctrl+R در مرورگر برای بارگذاری دوباره رزرو شده است؛ از F5 یا فرمان به‌روزرسانی استفاده کنید" },
@@ -1019,6 +1019,12 @@ const REASONS = {
   dissolveNoPredecessor: { en: "Dissolve needs a predecessor and a successor; the selected activity has no predecessor", fa: "انحلال به پیشین و پسین نیاز دارد؛ فعالیت انتخاب‌شده پیشین ندارد" },
   dissolveNoSuccessor: { en: "Dissolve needs a predecessor and a successor; the selected activity has no successor", fa: "انحلال به پیشین و پسین نیاز دارد؛ فعالیت انتخاب‌شده پسین ندارد" },
   dissolveLinksUnknown: { en: "Dissolve needs the selected activity's relationships; this window has not loaded them", fa: "انحلال به روابط فعالیت انتخاب‌شده نیاز دارد؛ این پنجره روابط را بارگذاری نکرده است" },
+  // CB-32: this row used to describe dissolving a WBS band, which is not Help's command (Help's Dissolve
+  // deletes an activity and rejoins its links, pages.txt:2920-2926). The reason below no longer claims an
+  // unreachable route: src/construction_pm/http/dissolve_routes.py answers the canonical path from the
+  // opened session's scope (tests/test_dissolve_production_composition.py), so only Help's precondition
+  // greys a row now - pages.txt:11287-11288 wants a link in and a link out on the selected activity.
+  dissolve: { en: "Dissolve needs the selected activity to hold both a predecessor and a successor, so its links can be rejoined", fa: "انحلال فعالیتی را می‌خواهد که هم پیش‌نیاز و هم پس‌نیاز دارد تا پیوندهایش دوباره وصل شوند" },
   additionalActivities: { en: "CUBI keeps one canonical Activities window per project; use the window tabs instead of a second synchronized table", fa: "CUBI برای هر پروژه یک پنجرهٔ فعالیت متعارف نگه می‌دارد؛ به‌جای جدول همگام دوم از زبانه‌های پنجره استفاده کنید" },
   // Chapter 2 follow-up: reasons for the UDF, categories, financial-period, audit,
   // recovery and security-profile rows were dropped once those commands and
@@ -1054,9 +1060,14 @@ const REASONS = {
  * off the relationships it loaded and hands the answer through
  * `DesktopShellCapabilities.dissolveRefusal`, so the menu row and the rail icon name the
  * missing half rather than the generic "unavailable", and neither surface has to re-derive
- * the rule from rows it cannot see. A capability the host never supplied is not a green
- * light: the row says the links are not loaded, because that is the only honest reading of
- * "nobody measured it".
+ * the rule from rows it cannot see. The two capabilities answer at different resolutions and
+ * each answer gets its own sentence: `selectedDissolvable === true` on its own is a
+ * measurement, so the row lights; `=== false` says a half is missing without saying which, so
+ * Help's own precondition sentence is the honest text; neither value at all means nobody
+ * loaded the links, and the row says that instead of claiming a precondition it never
+ * measured. Only the live host supplies both, off the same relationships (apps/web/src/main.ts
+ * hands `dissolveRefusal` and `selectedDissolvable` from one read), so they can only disagree
+ * in a fixture.
  */
 function dissolveRuleReason(
   caps: DesktopShellCapabilities,
@@ -1071,6 +1082,11 @@ function dissolveRuleReason(
       return unavailableFor(REASONS.dissolveNoPredecessor);
     case "NO_SUCCESSOR":
       return unavailableFor(REASONS.dissolveNoSuccessor);
+    case undefined:
+      // No refusal from the host: fall back to whatever coarser answer it did supply.
+      if (caps.selectedDissolvable === true) return undefined;
+      if (caps.selectedDissolvable === false) return unavailableFor(REASONS.dissolve);
+      return unavailableFor(REASONS.dissolveLinksUnknown);
     default:
       return unavailableFor(REASONS.dissolveLinksUnknown);
   }
@@ -1706,8 +1722,10 @@ export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
         // Help v26: "Dissolve - Deletes the selected activity and joins its predecessor and
         // successor activities with a finish to start relationship" (pages.txt:2920-2926),
         // chord Alt-E, O (pages.txt:2077). The row runs `edit.dissolve`, which posts
-        // /p6/activities/<id>/dissolve; it is disabled only by Help's rule, which names the
-        // missing half (pages.txt:11287-11288).
+        // /p6/activities/<id>/dissolve through activity-dissolve-command.ts. It is disabled only
+        // by Help's row rule (pages.txt:11287-11288), which names the missing half when the
+        // host supplied the refusal, states Help's precondition when it answered only the
+        // coarser boolean, and says the links are not loaded when nothing was measured at all.
         { id: "edit.dissolve", label: { en: "Dissolve", fa: "انحلال" }, command: "edit.dissolve", disabledReason: dissolveReason },
         // Help v26 gives this row twice: the Edit menu table lists it after Spell Check
         // (pages.txt:2093, printed page 14 of 93) and the same name carries its own row
@@ -2100,7 +2118,7 @@ export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
         { id: "org.calendars", label: WINDOW_TITLES.calendars, window: "calendars" },
         { id: "org.dictionaries", label: { en: "Dictionaries…", fa: "فهرست‌ها…" }, command: "admin.dictionaries", disabledReason: caps.canAdminister ? undefined : unavailable(REASONS.admin, locale) },
         separator("org.sep1"),
-        { id: "org.obs", label: { en: "OBS…", fa: "OBS…" }, disabledReason: unavailable(REASONS.obs, locale) },
+        { id: "org.obs", label: { en: "OBS…", fa: "OBS…" }, command: "project.settings" },
       ],
     },
     {

@@ -16,7 +16,7 @@ list were written. The citation measure this plan stands on is therefore `cb39-p
 of by one aggregate count. The relocation-mode rescan was re-run after these edits and disagreed, because it assumes
 every citation predates the merge; its output is kept aside as `cb39-plan-rescan-superseded-36slot.log` rather than
 quoted as a pass. One pin
-(`apps/web/src/main.ts:5457`, was 5269) needed the narrow-window rule because main edited the line *above* the
+(`apps/web/src/main.ts:5329`, was 5269) needed the narrow-window rule because main edited the line *above* the
 anchor, so the five-line context exists nowhere in the merged tree while the anchor and its successor are
 byte-identical; the fallback only accepts a unique match. The counts the plan quotes were then re-measured rather
 than re-pinned (`cb39-census-merged.mjs` → `cb39-census-merged.log`): `DesktopDialogName` is 22 names on both trees
@@ -27,7 +27,7 @@ it did not move the facts this plan rests on.
 
 ## 1. What Help actually requires
 
-- apps/web/src/workspace-desktop-shell.ts:1700 renders the row, and its access key is apps/web/src/workspace-desktop-shell.ts:960 (printed p.16 of 93 lists the letter, printed p.42 of 93 the toolbar row).
+- apps/web/src/workspace-desktop-shell.ts:1716 renders the row, and its access key is apps/web/src/workspace-desktop-shell.ts:960 (printed p.16 of 93 lists the letter, printed p.42 of 93 the toolbar row).
 - Procedure, printed p.46 of 61: 1. Choose Tools, Monitor Thresholds. 2. To monitor the thresholds using their original monitor timeframe, choose Use Original Threshold Monitor Windows. To specify a new monitor timeframe, choose Use New Threshold Monitor Window, then, in the From Date and To Date fields, click
 - Dialog reference, printed p.103 of 187, which names five controls verbatim:
   - L33366: Use original threshold monitor windows: Choose to monitor all thresholds with their original
@@ -71,13 +71,13 @@ assert the joined strings, never the leading line alone, and treat each gap as a
 
 ## 2. What CUBI has on the measured head
 
-- The row is a window switch only: apps/web/src/workspace-desktop-shell.ts:1700 sets `window: "thresholds"`, the same target as
-  apps/web/src/workspace-desktop-shell.ts:1557, reached through apps/web/src/main.ts:3711; the Thresholds page itself mounts at
-  apps/web/src/main.ts:7133 from workspace-thresholds.js, whose API base is apps/web/src/workspace-thresholds.ts:169.
+- The row is a window switch only: apps/web/src/workspace-desktop-shell.ts:1716 sets `window: "thresholds"`, the same target as
+  apps/web/src/workspace-desktop-shell.ts:1573, reached through apps/web/src/main.ts:3704; the Thresholds page itself mounts at
+  apps/web/src/main.ts:7007 from workspace-thresholds.js, whose API base is apps/web/src/workspace-thresholds.ts:169.
 - Four rows still open that window and only one of them is CB-39's: the literal target appears at
-  apps/web/src/workspace-desktop-shell.ts:1557 (`project.thresholds`), apps/web/src/workspace-desktop-shell.ts:1700
-  (`tools.monitor-thresholds`) and apps/web/src/workspace-desktop-shell.ts:1895 (`toolbar.thresholds-window`), and the
-  rail points at the same window through `win("thresholds")` at apps/web/src/workspace-toolbar-registry.ts:293.
+  apps/web/src/workspace-desktop-shell.ts:1573 (`project.thresholds`), apps/web/src/workspace-desktop-shell.ts:1716
+  (`tools.monitor-thresholds`) and apps/web/src/workspace-desktop-shell.ts:1913 (`toolbar.thresholds-window`), and the
+  rail points at the same window through `win("thresholds")` at apps/web/src/workspace-toolbar-registry.ts:301.
   Measured on the merged head (`cb37-windows-audit.mjs`), `tools.monitor-thresholds` is bound as a command zero times in
   the shell, the registry and main, while the eight windows the CB-37 harness censuses are each bound once or more
   (menu-only 2, rail-only 1, both 5). So layer 1 is one row plus its test, not a sweep: the other three openers are
@@ -102,12 +102,12 @@ assert the joined strings, never the leading line alone, and treat each gap as a
 The dialog is not one layer, and the split decides the queue:
 
 1. **Shell/dialog (line 5's own scope).** Six measured insertion points, each with an in-tree precedent:
-   - the `DesktopDialogName` union (apps/web/src/workspace-desktop-shell.ts:2760, 22 names, terminating at apps/web/src/workspace-desktop-shell.ts:2782) gains `monitor-thresholds`;
-   - the menu row at apps/web/src/workspace-desktop-shell.ts:1700 swaps `window` for `command`, the shape already used by apps/web/src/workspace-desktop-shell.ts:1648 (`command: "tools.run-schedule"`);
-   - no new switch case is needed: apps/web/src/main.ts:3105 routes any `dialog.`-prefixed command to
-     `openDesktopDialog`, and the click path that reaches it is measured - apps/web/src/workspace-desktop-shell.ts:3131 hands the row
-     to apps/web/src/main.ts:5457. apps/web/src/main.ts:3921 is the hand-written case only non-dialog rows need;
-   - apps/web/src/workspace-desktop-shell.ts:3011 returns silently unless the host already renders the node, so
+   - the `DesktopDialogName` union (apps/web/src/workspace-desktop-shell.ts:2800, 25 names, terminating at apps/web/src/workspace-desktop-shell.ts:3382) gains `monitor-thresholds`;
+   - the menu row at apps/web/src/workspace-desktop-shell.ts:1716 swaps `window` for `command`, the shape already used by apps/web/src/workspace-desktop-shell.ts:1664 (`command: "tools.run-schedule"`);
+   - no new switch case is needed: apps/web/src/main.ts:3098 routes any `dialog.`-prefixed command to
+     `openDesktopDialog`, and the click path that reaches it is measured - apps/web/src/workspace-desktop-shell.ts:3149 hands the row
+     to apps/web/src/main.ts:5329. apps/web/src/main.ts:3914 is the hand-written case only non-dialog rows need;
+   - apps/web/src/workspace-desktop-shell.ts:3029 returns silently unless the host already renders the node, so
      `workspace-dialogs.ts` must add the body next to apps/web/src/workspace-dialogs.ts:3594;
    - the access-key map keeps apps/web/src/workspace-desktop-shell.ts:960 unchanged, and a command-help entry follows apps/web/src/workspace-command-help.ts:123.
    - the rail row belongs in apps/web/src/workspace-toolbar-registry.ts, which defines 125 `cmd("...")` commands and names this

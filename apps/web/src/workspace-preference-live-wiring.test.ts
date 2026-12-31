@@ -213,34 +213,55 @@ test("the tripwire fires on the regression it exists to catch", () => {
 });
 
 test("the Retain lag box is routed from the panel to the request the dissolve press sends", () => {
-  // The Calculations tab's only box. A stored preference is a claim until something reads it, and this
-  // one's consumer sits inside the Edit > Dissolve dispatch, which no unit test of the register can
-  // reach: the module could own the field, the panel could render it, the parse could read it, and the
-  // command would still send `retain_lag: false` forever. So the route is asserted the way the mail
-  // route above is - by following one name through every file that has to agree about it.
+  // The Calculations tab's only box. A stored preference is a claim until something reads it, and
+  // this one's consumer sits behind the Edit > Dissolve dispatch, which hands the whole route to
+  // `runShellDissolve` in activity-dissolve-command.ts: the register could own the field, the panel
+  // could render it, the parse could read it, and the command would still send
+  // `retain_lag: false` forever. So the route is asserted the way the mail route above is - by
+  // following one name through every file that has to agree about it.
   const name = renderedNameFor("calculations.retainLag");
   assert.equal(name, "userPrefs.calculations.retainLag", "the box the panel renders is not the field the register owns");
+
+  // The dispatch: it reads the account's choice and hands it to the command, which is the only
+  // thing that can turn a stored value into a request.
   const mainSource = read("main.ts");
-  const start = mainSource.indexOf('case "edit.dissolve": {');
+  const start = mainSource.indexOf('case "edit.dissolve":');
   assert(start >= 0, "the dissolve dispatch is not the shape this rule reads");
-  const end = mainSource.indexOf('\n      case "', start + 10);
-  const block = mainSource.slice(start, end > start ? end : undefined);
-  const readAt = block.indexOf("retainLagForDissolve(currentUserPreferences())");
-  const plan = block.indexOf("dissolvePlan(activityId, state.relationships, { retainLag })");
-  const request = block.indexOf("activityDissolveRequest({");
-  assert(readAt >= 0, "the dispatch never reads the account's Calculations choice");
-  assert(plan >= 0, "the confirmation no longer states the lag the preference chooses, so the preview can promise a rejoin the write does not perform");
-  assert(request >= 0, "the dispatch no longer builds its request where this rule can see it");
-  assert(/retainLag,/.test(block.slice(request, request + 400)), "the request is built without the preference");
-  assert(readAt < plan && readAt < request, "the choice is read after the values that use it");
+  const block = mainSource.slice(start, mainSource.indexOf("return;", start) + "return;".length);
+  assert(block.includes("runShellDissolve({"), "the dispatch no longer runs the command this rule follows");
+  assert(block.indexOf("retainLag: retainLagForDissolve(currentUserPreferences())") >= 0,
+    "the dispatch never reads the account's Calculations choice");
   assert(!/retainLag:\s*false/.test(block), "a hard-coded false is back in the dispatch");
 
-  // The mutant this rule exists for: the preview reads the box and the request forgets it, which is the
-  // same split ADM-004o found between a live rule and the listener that was supposed to reach it.
-  const forgotten = block.replace("activityDissolveRequest({\n                expectedRevision,\n                idempotencyKey: createActivityOperationKey(),\n                retainLag,", "activityDissolveRequest({\n                expectedRevision,\n                idempotencyKey: createActivityOperationKey(),");
-  assert.notEqual(forgotten, block, "the request is not the shape this mutant is planted into");
-  assert(!/retainLag,/.test(forgotten.slice(forgotten.indexOf("activityDissolveRequest({"), forgotten.indexOf("activityDissolveRequest({") + 400)),
-    "the planted mutant still passes, so the request rule is vacuous");
+  // The command: the host field, the value the preview is built from, and the request the server
+  // reads. A choice that stops at any of the three is a preference the product only displays.
+  const commandSource = read("activity-dissolve-command.ts");
+  assert(/retainLag\?: boolean;/.test(commandSource), "the host contract dropped the field the dispatch passes");
+  assert(commandSource.indexOf("retainLag: host.retainLag === true,") >= 0,
+    "runShellDissolve no longer forwards the choice it is handed");
+  const normalised = commandSource.indexOf("const retainLag = deps.retainLag === true;");
+  assert(normalised >= 0, "the builder no longer reads the choice off the deps it is given");
+  const plan = commandSource.indexOf("dissolvePlan(activityId, deps.relationships, { retainLag })");
+  const request = commandSource.indexOf("activityDissolveRequest({");
+  assert(plan >= 0, "the confirmation no longer states the lag the preference chooses, so the preview can promise a rejoin the write does not perform");
+  assert(request >= 0, "the command no longer builds its request where this rule can see it");
+  assert(/retainLag,/.test(commandSource.slice(request, request + 400)), "the request is built without the preference");
+  assert(normalised < plan && normalised < request, "the choice is read after the values that use it");
+
+  // The mutants this rule exists for. First, the dispatch reads the box and the command never
+  // learns about it - the same split ADM-004o found between a live rule and the listener that was
+  // supposed to reach it. Second, the preview keeps the choice while the request drops it.
+  const dropped = block.replace(", retainLag: retainLagForDissolve(currentUserPreferences())", "");
+  assert.notEqual(dropped, block, "the dispatch is not the shape this mutant is planted into");
+  assert(!/retainLag/.test(dropped), "the dispatch mutant still passes, so the read rule is vacuous");
+  const forgotForward = commandSource.replace("retainLag: host.retainLag === true,", "retainLagIgnored: true,");
+  assert.notEqual(forgotForward, commandSource, "the forwarding line is not the shape this mutant is planted into");
+  assert(forgotForward.indexOf("retainLag: host.retainLag === true,") < 0,
+    "the forwarding mutant still passes, so the forwarding rule is vacuous");
+  const requestCall = commandSource.slice(request, request + 400);
+  const forgotten = requestCall.replace("    retainLag,\n  });", "  });");
+  assert.notEqual(forgotten, requestCall, "the request is not the shape this mutant is planted into");
+  assert(!/retainLag,/.test(forgotten), "the planted mutant still passes, so the request rule is vacuous");
 });
 
 test("this header's harness anchor still lands on the timeout it quotes", () => {

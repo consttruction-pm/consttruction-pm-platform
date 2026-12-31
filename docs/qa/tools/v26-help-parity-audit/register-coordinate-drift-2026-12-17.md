@@ -39,7 +39,7 @@ shifting a number until the census went quiet:
 * **registry entries** — `project.check-in` `:236`→`:251`, `project.check-out` `:235`→`:250`,
   `project.set-default` `:225`→`:241`, `enterprise.users` `:287`→`:326`, `edit.dissolve` `:288`→`:295`,
   `tools.check-schedule` `:417`→`:455`, `tools.global-change` `:435`→`:483`, `tools.apply-actuals` `:442`→`:490`.
-* **one coordinate was on the wrong file** — row 82 (View > Bars) cited `main.ts:2257` for the dialog routing; the
+* **one coordinate was on the wrong file** — row 82 (View > Bars) cited `main.ts:2250` for the dialog routing; the
   routing is `case "dialog.bars"` in `workspace-desktop-shell.ts:3045`. Repointed with the file named.
 * **python evidence** — `administration_api.py:462-582`→`:573-695` (`def currencies` … `convert_amount`),
   `administration_application.py:797`→`:909` (`def currency_conversion`),
@@ -69,7 +69,7 @@ Adjudication reads the cited line, so the census verdict is not the decision. Th
 `p6_code_repository.py:33/:76-81/:80/:99-100`, `workspace-presentation.ts:479` (the sight-line default),
 `workspace-schedule-check.ts:53-106` (the analysis list), `global-change-contract.ts:208`,
 `workspace-progress.ts:885`, `workspace-period-actuals.ts:11/:109`, the `tools.period-performance` chord at
-`workspace-desktop-shell.ts:952`, the store-actuals dispatch at `main.ts:3951`, and the historical pin
+`workspace-desktop-shell.ts:952`, the store-actuals dispatch at `main.ts:3944`, and the historical pin
 `workspace-toolbar-registry.ts:148 … at 27d78bd7a`.
 
 ## Why the census still reports 79, and why `--strict` is not a merge gate

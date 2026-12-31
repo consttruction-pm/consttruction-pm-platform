@@ -2507,29 +2507,18 @@ def build_project_lifecycle_wsgi_app(
     from .dissolve_routes import build_dissolve_routes
     from .fill_down_routes import build_fill_down_routes
 
-    # Edit > Dissolve. The engine and the shell's client half both ship on main; what was
-    # missing was a route that answers the path the dispatcher actually passes, from the
-    # session's own scope. The family is therefore composed over the objects this deployment
-    # already runs — the same relationship API, the same activity-operation API and the same
-    # stores — and stays unmounted (the namespace then 404s through the lifecycle router)
-    # when any of them is absent, rather than accepting a write it cannot make.
-    dissolve_api = None
-    if (
-        relationship_api is not None
-        and activity_operation_api is not None
-        and relationship_master_repository is not None
-    ):
-        from construction_pm.activity_dissolve_api import ActivityDissolveAPI
-
-        dissolve_api = ActivityDissolveAPI(
-            relationship_api=relationship_api,
-            activity_operation_api=activity_operation_api,
-            relationship_repository=relationship_master_repository,
-            activity_repository=activity_master_repository,
-        )
+    # Dissolve is the engine in activity_dissolve_api.py plus the three parts it needs to be one
+    # transaction: the relationship API that writes the rejoined links, the operation API that
+    # deletes the row, and the boundary both were built on. Passing them together is what makes the
+    # family mountable at all - build_dissolve_routes returns None when one is missing, or when the
+    # relationship repository and the boundary provably sit on two different connections, so the
+    # worst case is an absent route rather than a rejoin whose delete half never ran.
     dissolve_routes = build_dissolve_routes(
-        dissolve_api=dissolve_api,
-        sessions=lifecycle_api,
+        relationship_api=relationship_api,
+        activity_operation_api=activity_operation_api,
+        relationship_master_repository=relationship_master_repository,
+        transaction_manager=activity_progress_transaction_manager,
+        lifecycle_api=lifecycle_api,
         administration_api=administration_api,
         authorization_policy=authorization_policy,
         audit_recorder=central_audit_recorder,

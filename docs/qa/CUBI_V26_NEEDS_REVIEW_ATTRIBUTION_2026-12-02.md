@@ -316,7 +316,7 @@ workspace menu and the tabs use, not a second navigation path.
 window changed; `ch2fix5` failed for that reason. Separately `[data-register-tab]` belongs to the generic placeholder
 register (`workspace-view.ts:3412`) and `[data-resource-tab]` only exists in the selected-resource detail pane, so
 `ch2fix2`-`ch2fix4` failed on assertions aimed at markup the Resources page never produces. The register's real mount
-evidence is `data-resources-mounted` with `[data-resource-action]` controls (`main.ts:4628`,
+evidence is `data-resources-mounted` with `[data-resource-action]` controls (`main.ts:4500`,
 `workspace-resources.ts:672`). Note that the confirmation records `rows: 0` for `cubi-hq`: the check proves the page
 mounted with its controls, while the row count follows that project's own assignments.
 

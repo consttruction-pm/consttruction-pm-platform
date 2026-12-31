@@ -42,6 +42,14 @@ class AuthenticatedSession:
     # it; an empty value means a session issued before the column existed, and
     # the account type is then derived from the role tokens.
     account_type: str = ""
+    # True for an account that created itself through ``POST /api/signup``. The
+    # identity store records that fact on the account row and the resolver carries it
+    # here, because the sign-up flow hands out ``pro_user`` together with the
+    # least-privilege ``viewer` default - and the recorded decision says such an
+    # account owns its personal space and may create its own project. A session from
+    # a store without the column stays ``False``, so an account an administrator
+    # provisioned keeps being judged by its profile.
+    self_registered: bool = False
 
     @property
     def effective_account_type(self) -> str:
@@ -924,18 +932,27 @@ class ProjectLifecycleService:
         # membership; a Free User may not. A session from before the account
         # column keeps the authority it always had (project.admin) so no existing
         # account loses the ability it was given.
+        #
+        # ``personal_space`` is the same kind of account-level fact and comes from
+        # the same place: the identity row, never the request. It answers for the
+        # account that registered itself through ``POST /api/signup``, which holds
+        # only the least-privilege ``viewer`` profile and therefore has no
+        # ``project.admin`` token to be judged by.
         creation_context = AuthorizationContext(
             tenant_id=session.tenant_id,
             project_id=project_id,
             user_id=session.user_id,
             roles=session.roles,
             account_type=session.account_type,
+            personal_space=bool(getattr(session, "self_registered", False)),
         )
         if not self._policy.can_create_project(creation_context):
             # Two different refusals reach this point. A Free User is refused by the
             # decision itself; any other account is refused by the "Add Projects"
             # privilege its role tokens do not carry, which is what the contract
-            # reported before the decision and what the scenario tests assert.
+            # reported before the decision and what the scenario tests assert. An
+            # account that registered itself never reaches the second refusal for
+            # its own space: ``viewer`` is simply not the profile that rule reads.
             if creation_context.effective_account_type == ACCOUNT_FREE_USER:
                 raise AuthorizationError(
                     "authorization denied for account_type="

@@ -93,10 +93,11 @@ export type ToolbarCapabilities = {
    * Help's Dissolve precondition for the selected row, read off the relationships the host
    * loaded (apps/web/src/activity-dissolve.ts::dissolveRefusal): `null` when the activity has
    * both a predecessor and a successor, otherwise the half that is missing
-   * (pages.txt:11287-11288). Undefined means nobody measured it, which keeps the icon
-   * disabled rather than lighting a control whose precondition was never checked.
+   * (pages.txt:11287-11288). Undefined means the host did not measure this row, which is
+   * the case `selectedDissolvable` below answers.
    */
   dissolveRefusal?: DissolveRefusal | null;
+  selectedDissolvable?: boolean; // Help p.16: the selected row holds a link in and a link out.
   hasLayout: boolean;
   canUndoLayout: boolean;
   canRedoLayout: boolean;
@@ -193,17 +194,24 @@ const R = {
   selection: reason("Select an activity in the grid first", "ابتدا یک فعالیت را در جدول انتخاب کنید"),
   activities: reason("Load activities in the Activities window first", "ابتدا فعالیت‌ها را در پنجرهٔ فعالیت‌ها بارگذاری کنید"),
   fillDown: reason("Fill Down needs editable table cells; edit each activity in Activity Details", "پرکردن به پایین به سلول‌های ویرایش‌پذیر نیاز دارد؛ هر فعالیت را در جزئیات فعالیت ویرایش کنید"),
-  // CB-32 (ENG-KEY-K023): Help defines Edit > Dissolve as deleting the selected activity
-  // and joining its predecessor to its successors with a finish-to-start relationship
-  // (docs/reference/help/engineering-v26/pages.txt:2920-2926, chord Alt-E, O at :2077,
-  // window column "Activities"). The atomic engine (src/construction_pm/activity_dissolve_api.py)
-  // and its HTTP family (src/construction_pm/http/dissolve_routes.py, mounted by
-  // src/construction_pm/http/production_composition.py) are both composed now, so the row no
-  // longer carries a "the route is unreachable" reason - that claim measured a stub whose
-  // `owns()` never matched the dispatched path, and it is fixed rather than re-worded. What
-  // remains are Help's own row refusals (:11287-11288), worded exactly as the Edit menu
-  // words them (workspace-desktop-shell.ts) so the rail and the menu cannot describe the
-  // missing half differently.
+  // CB-32 (ENG-KEY-K023): Help defines Edit > Dissolve as deleting the selected activity and
+  // joining its predecessor to its successors (docs/reference/help/engineering-v26/pages.txt:2920-2926,
+  // chord Alt-E, O at :2077, window column "Activities"). The earlier string on this row described
+  // dissolving a WBS band, which is not Help's command, and claimed the capability had no server
+  // contract at all. Both halves were wrong: the atomic engine is on main
+  // (src/construction_pm/activity_dissolve_api.py, tested by tests/test_activity_dissolve_api.py),
+  // and its HTTP family now answers the canonical path. dissolve_routes.py takes the tenant, the
+  // project and the revision from the opened session rather than from the body, and
+  // production_composition.py mounts it, so the WSGI dispatcher hands it the full
+  // /api/projects/<id>/p6/activities/<id>/dissolve path (src/construction_pm/http/wsgi.py:163-171)
+  // and it replies. Served end to end in tests/test_dissolve_production_composition.py: the POST
+  // dissolves the row and the store holds the rejoined link, Retain lag carries both sides of the
+  // row into that link, a reader is refused, and another tenant's rows stay where they are.
+  dissolve: reason("Help's Dissolve deletes the selected activity and rejoins its predecessor to its successors; the row needs an activity that holds both, so its links can be rejoined", "Dissolve در Help فعالیت انتخاب‌شده را حذف و پیشین آن را به پسین‌هایش وصل می‌کند؛ ردیف فعالیتی می‌خواهد هم پیش‌نیاز و هم پس‌نیاز داشته باشد تا پیوندهایش دوباره وصل شوند"),
+  // When the host hands the measured refusal (apps/web/src/main.ts reads it off the
+  // relationships this session loaded) the row names the half that is missing instead of
+  // repeating the precondition, worded exactly as workspace-desktop-shell.ts words it so
+  // the rail and the Edit menu cannot disagree.
   dissolveNoPredecessor: reason("Dissolve needs a predecessor and a successor; the selected activity has no predecessor", "انحلال به پیشین و پسین نیاز دارد؛ فعالیت انتخاب‌شده پیشین ندارد"),
   dissolveNoSuccessor: reason("Dissolve needs a predecessor and a successor; the selected activity has no successor", "انحلال به پیشین و پسین نیاز دارد؛ فعالیت انتخاب‌شده پسین ندارد"),
   dissolveLinksUnknown: reason("Dissolve needs the selected activity's relationships; this window has not loaded them", "انحلال به روابط فعالیت انتخاب‌شده نیاز دارد؛ این پنجره روابط را بارگذاری نکرده است"),
@@ -369,15 +377,21 @@ export const TOOLBAR_COMMANDS: readonly ToolbarCommandDefinition[] = [
   cmd("edit.link", { en: "Link", fa: "پیوند" }, "link", ["edit"], run("edit.link"), { windows: scheduleOnly, disabledReason: whenWindow(scheduleOnly, (context) => (context.capabilities.hasSelectedActivity ? null : R.selection)) }),
   cmd("edit.unlink", { en: "Unlink", fa: "قطع پیوند" }, "unlink", ["edit"], run("edit.unlink"), { windows: scheduleOnly, disabledReason: whenWindow(scheduleOnly, (context) => (!context.capabilities.hasMultiSelection ? R.multi : context.capabilities.hasRelationships ? null : R.relationships)) }),
   cmd("edit.fill-down", { en: "Fill Down", fa: "پرکردن به پایین" }, "fill", ["edit"], noTarget(), { windows: scheduleOnly, disabledReason: always(R.fillDown) }),
-  // Help's window column for Dissolve is Activities (pages.txt:2920-2926), so the row sits in
-  // the schedule window only; the earlier chartWindows scope is what pulled the retired WBS-band
-  // reading into the rail. The target used to be `view.collapse-to` — a stand-in for a row no
-  // state enabled, because its own route could not answer. It runs its own command now:
-  // main.ts posts the write that apps/web/src/activity-dissolve.ts describes against
-  // POST /api/projects/<id>/p6/activities/<activity>/dissolve, and the only reasons left are
-  // Help's row rule (pages.txt:11287-11288), which names the half that is missing.
+  // Help's window column for Dissolve is Activities (pages.txt:2920-2926), so the row sits in the
+  // schedule window only; the earlier chartWindows scope is what pulled the retired WBS-band reading
+  // into the rail. The target is the command itself: main.ts posts the write that
+  // apps/web/src/activity-dissolve.ts describes against POST
+  // /api/projects/<id>/p6/activities/<activity>/dissolve through activity-dissolve-command.ts,
+  // against the family production_composition.py mounts (dissolve_routes.py), which answers the
+  // canonical path. The gate is Help's precondition, never a missing route: with the measured
+  // refusal the row names the half that is missing, otherwise R.dissolve states Help's rule
+  // for the row (pages.txt:11287-11288).
   cmd("edit.dissolve", { en: "Dissolve", fa: "انحلال" }, "dissolve", ["edit"], run("edit.dissolve"), { windows: scheduleOnly, disabledReason: whenWindow(scheduleOnly, (context) => {
     switch (context.capabilities.dissolveRefusal) {
+      case undefined:
+        return context.capabilities.selectedDissolvable === true
+          ? null
+          : (context.capabilities.hasSelectedActivity ? R.dissolve : R.selection);
       case null: return null;
       case "NO_ACTIVITY": return R.selection;
       case "NO_PREDECESSOR": return R.dissolveNoPredecessor;

@@ -78,7 +78,7 @@ reads of the committed TSVs.
 
 The Administration window's privilege grid is called **Permission Matrix** in CUBI
 (`apps/web/src/workspace-administration.ts:4624` `["matrix", "Permission Matrix",
-"ماتریس دسترسی"]`, `apps/web/src/workspace-toolbar-registry.ts:344`
+"ماتریس دسترسی"]`, `apps/web/src/workspace-toolbar-registry.ts:352`
 `cmd("admin.permissions", …)`, `apps/web/src/workspace-navigation.ts:42`). That name is
 ours, and the word does not exist in the v26 authority corpus: `matrix` has **zero**
 matches in `docs/reference/help/administration-v26/pages.txt` and **zero** in
@@ -146,7 +146,7 @@ that head rather than from the working notes:
 | W-D | `tests/integration/test_postgres_user_directory_membership_live.py:541` | A viewer session reads the directory with `can_edit_users` false and is refused create/rename with 403 `ADMIN_PERMISSION_DENIED`, writing no row | Fine-grained privilege matrix, UI affordances |
 | W-E | `tests/test_user_directory_v26.py:744`, `:765`, `:782` | The store binds the `active` column as a boolean on PostgreSQL and as 1/0 on the preview twin | Any behaviour above the statement layer |
 | W-F | `tests/test_preview_runtime.py:762` | `/cubi/enterprise` documents answer route-level 303 to a non-Engineering session; the roles/grants data routes 404 | Any claim that Enterprise features work |
-| W-G | `tests/test_user_directory_http.py:1001` | `global_admin` holds the whole privilege catalogue while owning zero `user_security_profiles` rows | Profile editing UX, project-scoped privilege effect |
+| W-G | `tests/test_user_directory_http.py:1073` | `global_admin` holds the whole privilege catalogue while owning zero `user_security_profiles` rows | Profile editing UX, project-scoped privilege effect |
 | W-H | `tests/test_role_architecture_guards_v26.py:283` | No migration or schema path ever created a role/grant register | The Enterprise reporting surface itself |
 | W-I | `tests/test_enterprise_workbench_http.py:827` | The workbench store holds no role or grant table | Invitation flows, admin UI |
 | W-J | `tests/test_enterprise_workbench_http.py:862` | Invitation `accept` is a recorded gap, not a hidden route | Any accept behaviour |
@@ -764,14 +764,14 @@ holds the vocabularies (`:94-123`), the label tables read from p.57
 (`:130-163`), `EarnedValueDefaults` (`:263-432`), the policy and its store
 binder (`:436-465`);
 migration step 69, `admin-earned-value-defaults`
-(`src/construction_pm/deployment/migrations.py:2216-2221`), adds the cell to the
+(`src/construction_pm/deployment/migrations.py:2272-2277`), adds the cell to the
 revision-guarded row (`src/construction_pm/administration_persistence.py:537`,
 validated at `:694`, in the DTO at `:730`, DDL at `:1728` and `:3233`, read by
 both stores at `:1974` and `:3419`); the preferences PUT merges a named group
 over the stored tab and refuses a field the tab does not have
 (`src/construction_pm/http/project_lifecycle_routes.py:7814`, `:7916-7919`,
 `:8472`); both runtimes hand the policy to both surfaces
-(`src/construction_pm/preview/runtime.py:2237`, `:2291`;
+(`src/construction_pm/preview/runtime.py:2254`, `:2291`;
 `src/construction_pm/deployment/production_runtime.py:1373`, `:1538`); the
 whole-row rewrites carry the tab
 (`src/construction_pm/administration_application.py:348`, `:726`, `:926`); and
@@ -831,7 +831,7 @@ untouched (`src/construction_pm/http/project_lifecycle_routes.py:1243-1254`) —
 because this command deletes, it takes no default and infers no intent.
 
 **The privilege is the box the page already needs.**
-`src/construction_pm/privilege_gates.py:599-604` maps every write method under
+`src/construction_pm/privilege_gates.py:586-591` maps every write method under
 `/p6/summarize`, DELETE included, to `project.summarize_projects` — the
 "Summarize Projects option" whose G57535-02 page is 488 (`:307`, quoted at
 `:581-585`) — so the removal rides the privilege the operator already needs to
@@ -897,7 +897,7 @@ the two store twins (`src/construction_pm/summarize_persistence.py:446-465`,
 `:468`, `:1006`; `src/construction_pm/summarize_postgres.py:500`), and the
 dialog's removal table (`apps/web/src/workspace-summarize.ts:977`, `:997`,
 `:1219`; `apps/web/src/workspace-dialogs.ts:2803-2839`, `:2999`;
-`apps/web/src/main.ts:5880-5935`) are this unit's. Witnesses:
+`apps/web/src/main.ts:5752-5807`) are this unit's. Witnesses:
 `tests/test_summarize_spread_removal_v26.py` (new, 18 legs, including the
 four-stage walk that runs with both boxes marked, clears `By calendar`, runs
 again, sees the calendar-era rows stand, removes them by name and reads the
@@ -1215,7 +1215,7 @@ truth the record holds.
 Decision: **Print is the window, not a write.** D-507 ruled Print has no endpoint and
 this unit kept it: the button hands the table the tab already painted to the host's own
 print dialog (`options.print`, else `window.print` - the two places CUBI prints today,
-apps/web/src/enterprise/pages/records.ts:240 and apps/web/src/main.ts:3643), and a
+apps/web/src/enterprise/pages/records.ts:240 and apps/web/src/main.ts:3636), and a
 runtime with neither repaints with "This window cannot open a print dialog."
 (apps/web/src/workspace-administration.ts:738, :7076, :7655-7685). A dead button is the
 one answer the operator cannot act on.
@@ -1366,7 +1366,7 @@ topics, by double clicking on the website and selecting Launch." ch.14 printed p
 (`:31250`) adds "Checkbox: Marked websites are launchable by users." Help names the observable
 result — the marked site becomes openable — and says nothing about a process being spawned. A
 browser-served deployment satisfies that sentence with the shell's own navigation call
-(`window.open(url, "_blank", "noopener,noreferrer")`, the same call `apps/web/src/main.ts:3624`
+(`window.open(url, "_blank", "noopener,noreferrer")`, the same call `apps/web/src/main.ts:3617`
 uses for Help itself). **D1 is closed by Help.** The coupling this row recorded to TOOLS-003's row
 113 is dropped: that row launches an administrator-defined *executable* ("Tools > Launch
 Application"), which a web application cannot start without a native handler; the two rows share
@@ -1429,7 +1429,7 @@ booked as a privilege-granularity residual on ADM-005b, not quietly widened or n
 Item (2) closed 2026-12-23 by **ADM-005c**: the editable notebook row body now carries `data-website-field`
 (`apps/web/src/workspace-activity-details.ts:1007`), which is the only selector `websiteTargetAt` consults on the
 edit half (`apps/web/src/workspace-website-launch.ts:387-395`) and the attribute the single app-root bind listens
-for (`apps/web/src/main.ts:2652`, whose comment already named "notebook notes in the Details pane"). A URL typed
+for (`apps/web/src/main.ts:2645`, whose comment already named "notebook notes in the Details pane"). A URL typed
 into a notebook row therefore answers a right-click with Launch and Copy before any save, exactly as a UDF text
 field does; a double-click there stays inert by the same convention (`websiteTargetAt` returns the field only for
 the right-click half, and the bind's double-click path skips edit fields on purpose). Two comparisons guard the
@@ -2014,7 +2014,7 @@ is the part worth keeping.
    and `the organization's Save drops the one key its row cannot carry` reads the payload instead
    of the reply; P7 removes the delete and reddens exactly that leg.
 2. *A rebuild that spends the tab twice.* A preferences write queues two independent background
-   reads — `loadActiveActivityDurationDefault` (apps/web/src/main.ts:8734) and
+   reads — `loadActiveActivityDurationDefault` (apps/web/src/main.ts:8608) and
    `loadActiveOnlineHelpPreference` (:8695) — because `onPreferencesSaved` nulls the caches they
    would otherwise answer from, and each repaints the workspace through
    `renderAppPreservingDrafts` (:2535), which rebuilds the window node (`workspace-view.ts:5775`)
@@ -2096,7 +2096,7 @@ a fact about the tree instead of reading it off the tree, and the tree disagreed
    dialog owns (`onUserPreferences` at workspace-desktop-shell.ts:4635, `onLayoutOptions` at
    :4762), the dialog carries the Time Units tab, a submitted `formats.*` key marks the
    presentation changed (workspace-dialogs.ts:4840-4842), and the save appends a layout
-   revision and posts `/p6/layouts/project/activity` (main.ts:5169-5192). That is the
+   revision and posts `/p6/layouts/project/activity` (main.ts:5041-5064). That is the
    pre-existing presentation contract, and it predates this unit's route: the same
    fall-through is on the merge base 8338edb7d, where the only preference submit branch was
    the password one. It is not a preference write - the two routes in `PREF_PATHS` stay
@@ -2117,7 +2117,7 @@ a fact about the tree instead of reading it off the tree, and the tree disagreed
    `openResourcesWindow` performs the act instead: the rail tab when it is painted, the
    Organization > Resources menu row when it is not, then the shell's own active-window marker
    (.cp-workspace dataset.activeMenu) - the route `edit-find-v26.mjs:166` already uses. Opening
-   a window is client-side (main.ts:3382 stores and repaints and stops), so the write census is
+   a window is client-side (main.ts:3375 stores and repaints and stops), so the write census is
    unaffected.
 
 What the witness does establish, on run 51713107562 (capturedAt 2026-12-25T02:58:14.913Z, gitHead == testedCodeSha == d192c9710,
@@ -2461,7 +2461,7 @@ project B - the label was the whole of the tenancy. Nine parity rows describe th
 and all nine sat at GAP behind a sentence that was true when written: "No global activity-code register exists". The
 client half had been built for them - the three dialogs, subject areas, scope filter and scope kind at
 `apps/web/src/workspace-code-dictionary.ts:42-69`, the command `dict.global-codes` at
-`apps/web/src/workspace-toolbar-registry.ts:524` inside a family that is off on a first run (:68), the window markup at
+`apps/web/src/workspace-toolbar-registry.ts:538` inside a family that is off on a first run (:68), the window markup at
 `apps/web/src/workspace-dialogs.ts:3412-3487` - and no served browser had ever opened it.
 
 What ships here is one route branch and one scope helper. `src/construction_pm/http/project_lifecycle_routes.py:11079-11090`
@@ -2471,8 +2471,8 @@ separately so the ceiling that binds the write stays the project's own (`P6CodeA
 `src/construction_pm/p6_code_api.py:220-259`). The repository refuses the two shapes that would lie quietly: a row filed
 at the catalogue key that is not labelled Global, and a labelled row filed at a project key
 (`GLOBAL_CATALOGUE_SCOPE_MISMATCH`, `GLOBAL_CATALOGUE_REVISION_IMMUTABLE`, :48-63). The client names the tenant in the
-body (`workspace-code-dictionary.ts:65`, `:69`, applied at `apps/web/src/main.ts:5598-5665`), and the box the write costs
-is chosen from the record's own fields (`src/construction_pm/privilege_gates.py:820-829`, verb map at :878-883).
+body (`workspace-code-dictionary.ts:65`, `:69`, applied at `apps/web/src/main.ts:5470-5537`), and the box the write costs
+is chosen from the record's own fields (`src/construction_pm/privilege_gates.py:807-816`, verb map at :878-883).
 
 The five reasons, numbered because 7 comments under `src/`, `apps/` and `tests/` cite them as `D-731 §N` and the test module promises its legs arrive
 "in the order the decision register states it" (tests/test_adm004p_global_codes_wire.py:9-17):
@@ -2481,7 +2481,7 @@ The five reasons, numbered because 7 comments under `src/`, `apps/` and `tests/`
    project's key, so the word described a row instead of addressing one, and
    `src/construction_pm/http/project_lifecycle_routes.py:11082` is the branch that ends it.
 2. **§2 - the route honours the tenancy for every family, and the box that answers is chosen per family.**
-   `src/construction_pm/privilege_gates.py:820-829` diverts on what the record is rather than on the path it arrived
+   `src/construction_pm/privilege_gates.py:807-816` diverts on what the record is rather than on the path it arrived
    through, so a Global *resource* code keeps its own page's box instead of being refused for an activity-code box its
    profile cannot hold, and a refusal that does name a box names one the operator can tick.
 3. **§3 - one tenant-wide row on a catalogue key, with no schema change.** The row is an ordinary row at an address
@@ -2775,7 +2775,7 @@ asserts nine of those flags, and `permission_matrix()` builds its list from the 
 `src/construction_pm/application/authorization.py:25-54`), which holds twenty-one values because
 `project.members.manage` and `project.settings.manage` shipped as owner-delegable grants
 (`authorization.py:34-35`). The window's nineteen tabs are `ADMIN_TAB_KEYS`
-(`apps/web/src/main.ts:924-951`), each of which is already justified there against ch. 12 printed
+(`apps/web/src/main.ts:917-944`), each of which is already justified there against ch. 12 printed
 pp. 3 and 6-7. So the sets are not drift to be re-frozen; they are the contract, and the harnesses
 were asserting a photograph of them.
 
@@ -2807,7 +2807,7 @@ tab strips only after their own reads land: 13667 ms for the Administrator's nin
 eleven to twenty-nine seconds for the Viewer's, while `/preferences`, `/permission-matrix`,
 `/dictionaries` and `/history` already answer 200 (`reloadAll` awaits thirteen reads together,
 `workspace-administration.ts:5122-5153`), and saving the preferences row remounts the window
-through `main.ts:8601-8635`, whose loading branch paints no `[data-admin-body]` at all
+through `main.ts:8475-8509`, whose loading branch paints no `[data-admin-body]` at all
 (`workspace-administration.ts:7501-7503`). No printed page describes either latency, so nothing
 here is a parity call: the harnesses now wait on a stated budget and write the timings (`tabSettle`,
 `windowSettle`) into their artifacts, and the question whether an operator should see a blank panel
@@ -2816,7 +2816,7 @@ same legs settled the sub-question of *how fast* a preview repaints: the CI witn
 for a strip that cost 13667 ms locally and a 126 ms window read against a local 4513-5115 ms, and
 its one red (`WAIT_TIMEOUT: preference save notice` at `administration-v26.mjs:312` on run 51913281749, head `23094f210897`) is a second
 measurement of what HS-009's ADM-006 witness already booked — the confirmation line lives under one
-frame because the save remounts the window (`main.ts:8601-8635`,
+frame because the save remounts the window (`main.ts:8475-8509`,
 `docs/workspace/evidence/line3-hs009-adm006-witness-2026-12-23/witness.md:25-26`), so a node poll is
 a coin toss on machine speed. The harness adopts that witness's own observer shape and keeps the
 disappearance as data; no Help page is involved either way.
@@ -3022,7 +3022,7 @@ takes **D-733**, the next number above every claim in flight.
 
 Only this heading and this line's own citation move. `git grep -n D-730` over `origin/main` returns
 six lines - the two headings, the inline marker at register line 2767 inside this row's Landing
-paragraph, `PRODUCTION_VERCEL.md:12017`, line 3's `D-732` note at register line 2833, and line 3's
+paragraph, `PRODUCTION_VERCEL.md:12022`, line 3's `D-732` note at register line 2833, and line 3's
 own evidence file - so the delivery-doc citation is the only pointer that travels with the number,
 and the `### D-730` phrase at 2767 stays as written because it names the heading the landing proof
 byte-compared rather than the row this number now carries. `git grep` over `tests/`, `tools/` and
@@ -3717,7 +3717,10 @@ A tail-pin sweep on this head finds no assertion left behind by step 74: block K
 == 74` pinned at `tests/test_ai_action_decision_tools.py:823` and
 `tests/test_migrations_report_organizations.py:62`, the chain tail itself as `74 project-website-scheme-elements
 steps 74`, and of the 31 test files this branch touches — one new, 30 modified — 21 are
-`tests/test_migrations_*.py`, whose applied-step lists step 74 moves. The one file a name-based grep flags pins
+`tests/test_migrations_*.py`, whose applied-step lists step 74 moves. `origin/main` has since grown the
+chain, so both of those assertions now read `== 75` at the same two lines: the figures above stay this
+head's measurement, and the sweep re-runs on the merged head before a tail number is quoted again. The
+one file a name-based grep flags pins
 step 73 by position rather than the tail — the sweep is re-run with `--exclude-dir=__pycache__` because the
 first grep returned that file's own `.pyc` beside it — since `_STEP_VERSION = 73` at
 `tests/integration/test_postgres_mcp_project_selection_live.py:45` is used as

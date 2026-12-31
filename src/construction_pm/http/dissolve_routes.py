@@ -1,34 +1,59 @@
-"""HTTP boundary for Edit > Dissolve (Help v26 K023, chord Alt-E then O).
+"""HTTP boundary for Edit > Dissolve (Help v26 K023).
 
-Namespace: ``/api/projects/<id>/p6/activities/<activity>/dissolve`` — the path shape the
-WSGI dispatcher actually hands a mounted family (:meth:`construction_pm.http.wsgi.
-ProjectLifecycleWsgiApp._dispatch` passes the full request path) and the one the shell's
-client half builds in ``apps/web/src/activity-dissolve.ts``.
+Namespace: ``/api/projects/<id>/p6/activities/<activity>/dissolve``.
 
 | Method | Path | Meaning |
 | --- | --- | --- |
-| POST | ``/p6/activities/<activity>/dissolve`` | delete the activity, rejoin every predecessor to every successor |
+| POST | ``/p6/activities/<activity>/dissolve`` | rejoin the row's predecessors to its successors and delete the row, in one transaction |
 
-What the surface answers, in Help terms: Dissolve "Deletes the selected activity … and joins
-its predecessor … and successor activities with a finish to start … relationship"
-(``docs/reference/help/engineering-v26/pages.txt:2920-2926``, chord at ``:2077`` and
-``4779-4783``). The rejoin rule with its worked example is ``pages.txt:11283-11306``, the
-enablement rule — "You cannot dissolve an activity unless it has a predecessor and
-successor" — is ``pages.txt:11287-11288``, and "By default, any lag applied to relationships
-with the dissolved activity is removed" (``pages.txt:11328-11331``) unless Help's own
-``pages.txt:29500-29503`` line "Regain lag: When you dissolve an activity" sums the halves.
-Those rules live
-in :class:`construction_pm.activity_dissolve_api.ActivityDissolveAPI`; this file translates
-one of them into a response and never re-implements one.
+Help's sentence is the contract, quoted with an ellipsis over the two column headings the command
+table prints inside it (``Activities`` and ``Edit Toolbar``, which split the sentence in the
+extracted text): "Deletes the selected activity … and joins its predecessor and successor
+activities with a finish to start relationship"
+(`docs/reference/help/engineering-v26/pages.txt:2920-2926`), reachable through ``Edit, Dissolve``
+with the chord ``Alt-E, O`` (pages.txt:2077, 4779-4783); the rewriting rule and its worked example
+are pages.txt:11283-11321, and the lag rule with the ``Retain lag`` preference is
+pages.txt:11328-11333 and 29500-29503. :mod:`construction_pm.activity_dissolve_api` performs all of
+that inside one transaction and refuses a row that lacks either side, as pages.txt:11287-11288
+requires.
 
-Permission basis: Dissolve *deletes* an activity, so the profile box that decides it is
-"Delete Activities option" (G57530-01 p.72) — the same box that already decides
-``DELETE /api/projects/<id>/p6/activities/<activity>``. :func:`construction_pm.
-privilege_gates.route_privilege` carries that rule so an assigned profile answers before
-the coarse role does, and the Engineering Module Access box is checked first, as every
-other gated family in this composition does. Nothing here decides a scope on its own: the
-tenant, project and actor are read out of the session behind ``cp_session``, and a request
-with no session is refused before any activity row is looked at.
+What this file supplies is the door, which is the half that did not exist. The previous version of
+:func:`DissolveHttpRoutes.owns` matched only paths beginning ``/p6/activities/``, while the WSGI
+dispatcher hands every additively mounted family the full request path
+(:meth:`construction_pm.http.wsgi.ProjectLifecycleWsgiApp._dispatch`), so a served request to the
+canonical ``/api/projects/<id>/p6/activities/<id>/dissolve`` never matched this family at all; the
+path that did reach ``handle`` was asked for three segments, and every POST was answered
+``501 NOT_IMPLEMENTED`` from a hardcoded return. The scope was also invented rather than read:
+``BackendScope("default", "default", 1)`` with a ``planner`` role for an ``anonymous`` user, so even
+had the dispatch worked, the write would have run against a tenant nobody signs into and against no
+project the caller was entitled to.
+
+The properties this door now holds, stated because the tests below hold them:
+
+* **The scope is the session, never the body.** ``tenant_id``, ``project_id`` and the revision come
+  from the ``cp_session`` cookie resolved through the lifecycle service and the opened project, the
+  same chain :class:`construction_pm.http.apply_actuals_routes.ApplyActualsHttpRoutes` uses. A body
+  naming another project is not read; a session whose own scope disagrees with the opened project is
+  answered ``CROSS_SCOPE_ACCESS``.
+* **Two matrix boxes decide the command, and both are asked.** Dissolve writes a relationship and
+  deletes an activity row in one command, and the reference product's Admin > Project matrix has a
+  box for each - "Add/Edit/Delete Activity Relationships" and "Delete Activities" (G57530-01 Ch.8,
+  both recorded in ``PRIVILEGE_BY_KEY`` and both carried at v26 p.492). ``GATE_RULES`` carries one
+  key per route, so the route asks for the box the table names and then for the companion box
+  through :func:`construction_pm.privilege_gates.companion_privilege`. A profile that holds one and
+  not the other is refused before any row is touched: the rejoin alone would leave the activity in
+  place with duplicate links, and the delete alone would orphan the very links Help says must be
+  rejoined.
+* **The refusal keeps its code and loses its text.** Every code the engine can raise is transported
+  with the status ``DISSOLVE_ERROR_STATUS`` records for it, so a stale revision is 409 and a
+  mixed-unit ``Retain lag`` pair is 422 rather than a blanket 422 for everything. An unexpected
+  failure answers ``INTERNAL_ERROR`` with ``error.internal`` - the exception text never reaches the
+  transport, because a dissolve runs over repositories whose errors quote row ids.
+* **Nothing is answered without the atomicity the engine needs.** The builder refuses to mount the
+  family when the relationship API, the operation API, the relationship repository or the
+  transaction boundary are missing, and refuses it outright when the repository and the boundary
+  provably sit on two different connections: a dissolve that commits its links and loses its delete
+  is worse than a command that is not offered.
 """
 
 from __future__ import annotations
@@ -39,9 +64,9 @@ from typing import Any, Mapping, Protocol
 from urllib.parse import unquote, urlsplit
 
 from ..activity_dissolve_api import (
+    DISSOLVE_ERROR_STATUS,
     ActivityDissolveAPI,
     ActivityDissolveError,
-    ActivityDissolveRequiresLinksError,
 )
 from ..application.authorization import (
     AuthorizationError,
@@ -51,56 +76,34 @@ from ..application.authorization import (
 )
 from ..application.project_lifecycle import ProjectLifecycleError, SessionError
 from ..backend_p0.models import BackendScope
-from ..p6_activity_operations import ActivityOperationError
+from ..backend_p0.transactions import TransactionManager
+from ..p6_activity_operations import P6ActivityOperationAPI
+from ..p6_relationship_api import P6RelationshipAPI
 from ..privilege_gates import (
     ENGINEERING_MODULE,
     MODULE_DENIED,
     PRIVILEGE_DENIED,
+    RoutePrivilege,
+    companion_privilege,
     denial_detail,
     is_engineering_path,
     module_denial_detail,
     route_privilege,
 )
-from ..relationship_master_repository import RelationshipPersistenceError
+from ..project_checkout import ProjectCheckoutConflict
+from ..relationship_master_repository import RelationshipMasterRepository
 
 SESSION_COOKIE = "cp_session"
-DISSOLVE_CONTRACT_VERSION = "p6-activity-dissolve.v1"
+DISSOLVE_NAMESPACE = "activities"
 DISSOLVE_SUFFIX = "dissolve"
-
-# The refusal a caller can act on is never a 500: refresh, retry and pick-another-row are
-# all client decisions, and the shell's contract names these codes by hand.
-_NOT_FOUND = frozenset({"P6_ACTIVITY_NOT_FOUND"})
-_FORBIDDEN = frozenset({"P6_WRITE_FORBIDDEN", "CROSS_SCOPE_ACCESS"})
-_BAD_REQUEST = frozenset(
-    {
-        "REQUEST_BODY_INVALID",
-        "P6_DISSOLVE_EXPECTED_REVISION_INVALID",
-        "P6_DISSOLVE_RETAIN_LAG_INVALID",
-        "IDEMPOTENCY_KEY_REQUIRED",
-    }
-)
-# Everything else the engine raises is a state conflict on this project's data — the
-# revision moved, the idempotency key was already spent, the delete is blocked by links the
-# rejoin did not cover — so 409 with the engine's own code in the envelope.
-_CONFLICT = 409
-# Help's enablement rule is a conflict with the row's own state, not a malformed body: the
-# activity exists and the request is well-formed, the links simply are not there.
-# The engine's spelling of a lost compare-and-set against the name the shell's contract
-# uses for it: one refusal, one code in the envelope.
-_CODE_ALIASES = {"REVISION_CONFLICT": "P6_REVISION_CONFLICT"}
-_MESSAGE_KEYS = {
-    "P6_ACTIVITY_DISSOLVE_REQUIRES_LINKS": "error.dissolve.requires_links",
-    "P6_ACTIVITY_NOT_FOUND": "error.activity.not_found",
-    "P6_REVISION_CONFLICT": "error.revision.conflict",
-    "P6_WRITE_FORBIDDEN": "error.authorization.denied",
-    "P6_ACTIVITY_DELETE_BLOCKED_DEPENDENCIES": "error.activity.delete_blocked_dependencies",
-    "IDEMPOTENCY_KEY_REQUIRED": "error.idempotency_key.required",
-    "IDEMPOTENCY_KEY_REUSED": "error.idempotency_key.reused",
-    "IDEMPOTENCY_KEY_IN_PROGRESS": "error.idempotency_key.in_progress",
-    "DUPLICATE_RELATIONSHIP": "error.relationship.duplicate",
-    "RELATIONSHIP_CYCLE": "error.relationship.cycle",
-    "ACTIVITY_NOT_FOUND_OR_SCOPE_MISMATCH": "error.activity.not_found",
-}
+CONTRACT_VERSION = "p6-activity-dissolve.v1"
+#: The route pattern the audit detail and the gate's own refusal carry. It is the shape the client
+#: builds (``activityDissolvePath`` in apps/web/src/activity-dissolve.ts), not a description of it.
+DISSOLVE_ROUTE_SHAPE = "POST /api/projects/<id>/p6/activities/<activity>/dissolve"
+#: The box ``GATE_RULES`` does not name for this suffix, asked for beside it - see the docstring.
+DISSOLVE_DELETE_BOX = "project.delete_activities"
+#: Written refusals that are this family's own, so the audit row says which command was refused.
+_AUDIT_ENTITY = "activity_dissolve"
 
 
 class SessionGateway(Protocol):
@@ -134,7 +137,7 @@ class AuditRecorder(Protocol):
 
 
 class DissolveHttpRoutes:
-    """The Dissolve command's door: one POST per activity, session-scoped, engine-backed."""
+    """One command, one path: the row menu's Dissolve, answered by the shipped engine."""
 
     def __init__(
         self,
@@ -159,7 +162,7 @@ class DissolveHttpRoutes:
 
     # -- routing ----------------------------------------------------------
     def owns(self, path: str) -> bool:
-        return _parse_dissolve_path(path) is not None
+        return _parse_dissolve(path) is not None
 
     def handle(
         self,
@@ -170,13 +173,10 @@ class DissolveHttpRoutes:
         body: bytes = b"",
         headers: Mapping[str, str] | None = None,
     ) -> tuple[int, dict[str, str], bytes] | None:
-        addressed = _parse_dissolve_path(path)
-        if addressed is None:
+        parsed = _parse_dissolve(path)
+        if parsed is None:
             return None
-        if (method or "").upper() != "POST":
-            return self._method_not_allowed()
-        project_id, activity_id = addressed
-
+        project_id, activity_id = parsed
         session_id = (cookies or {}).get(SESSION_COOKIE)
         if not session_id:
             return self._error(401, "SESSION_REQUIRED", "error.session.required")
@@ -190,6 +190,11 @@ class DissolveHttpRoutes:
         if module_response is not None:
             return module_response
 
+        verb = (method or "").upper()
+        if verb != "POST":
+            # Dissolve is a command, not a resource: there is no shape, plan or register to read at
+            # this path, so anything but the write has nothing to answer with.
+            return self._method_not_allowed()
         try:
             context = self._sessions.open_project(session_id, project_id, now=now).context
         except (ProjectLifecycleError, SessionError):
@@ -208,60 +213,43 @@ class DissolveHttpRoutes:
         if error is not None:
             return error
         assert payload is not None
-        expected_revision, error = _expected_revision(payload)
+        error = self._validate(payload)
         if error is not None:
             return error
-        retain_lag, error = _retain_lag(payload)
-        if error is not None:
-            return error
-        idempotency_key = payload.get("idempotency_key")
-        if not isinstance(idempotency_key, str) or not idempotency_key.strip():
-            self._record_audit(
-                tenant_id=scope.tenant_id,
-                project_id=scope.project_id,
-                actor_user_id=session.user_id,
-                action="activity.dissolve.refused",
-                entity_kind="activity_dissolve",
-                entity_id="IDEMPOTENCY_KEY_REQUIRED",
-                detail={"activity_id": activity_id},
-            )
-            return self._error(
-                400, "IDEMPOTENCY_KEY_REQUIRED", "error.idempotency_key.required"
-            )
 
         try:
             result = self._dissolve_api.dissolve(
                 scope,
                 activity_id,
                 auth_context=auth,
-                idempotency_key=idempotency_key.strip(),
-                expected_revision=expected_revision,
-                retain_lag=retain_lag,
+                idempotency_key=str(payload["idempotency_key"]),
+                expected_revision=int(payload["expected_revision"]),
+                retain_lag=payload.get("retain_lag", False),
             )
-        except (
-            ActivityDissolveError,
-            ActivityOperationError,
-            RelationshipPersistenceError,
-        ) as exc:
-            code = _code_of(exc)
-            self._record_refusal_audit(
-                code=code, scope=scope, session=session, activity_id=activity_id
+        except ActivityDissolveError as exc:
+            self._record_refusal_audit(exc, scope=scope, session=session)
+            return self._service_error(exc)
+        except ProjectCheckoutConflict as exc:
+            # The row is somebody else's checkout. 409 with the platform's own code, and the holder
+            # is not named: the lifecycle router's checkout answers do not either.
+            self._record_audit(
+                tenant_id=scope.tenant_id,
+                project_id=scope.project_id,
+                actor_user_id=session.user_id,
+                action="activity.dissolve.refused",
+                entity_id=exc.code,
             )
-            return self._service_error(code, str(exc))
+            return self._error(409, exc.code, "error.project.checkout_conflict")
         except AuthorizationError:
             self._record_audit(
                 tenant_id=scope.tenant_id,
                 project_id=scope.project_id,
                 actor_user_id=session.user_id,
                 action="activity.dissolve.denied",
-                entity_kind="security",
-                entity_id="P6_WRITE_FORBIDDEN",
-                detail={"activity_id": activity_id},
+                entity_id="AUTHORIZATION_DENIED",
             )
-            return self._error(
-                403, "P6_WRITE_FORBIDDEN", "error.authorization.denied"
-            )
-        except Exception:  # noqa: BLE001 - a crash is never a dissolved activity
+            return self._error(403, "AUTHORIZATION_DENIED", "error.authorization.denied")
+        except Exception:  # noqa: BLE001 - the transport never carries the exception's text
             return self._error(500, "INTERNAL_ERROR", "error.internal")
 
         self._record_audit(
@@ -273,21 +261,46 @@ class DissolveHttpRoutes:
             detail={
                 "created_relationships": len(result.created_relationships),
                 "removed_relationships": len(result.removed_relationships),
-                "retain_lag": retain_lag,
+                "retain_lag": bool(result.retain_lag),
                 "project_revision": result.project_revision,
             },
         )
-        return self._json(
-            200,
-            {
-                "kind": "activity_dissolve",
-                "activity_id": result.activity_id,
-                "created_relationships": list(result.created_relationships),
-                "removed_relationships": list(result.removed_relationships),
-                "project_revision": result.project_revision,
-                "contract_version": DISSOLVE_CONTRACT_VERSION,
-            },
-        )
+        return self._respond(result)
+
+    # -- request shape ----------------------------------------------------
+    def _validate(self, payload: Mapping[str, Any]) -> tuple[int, dict[str, str], bytes] | None:
+        """Refuse a body the engine cannot act on, with a code the engine already owns.
+
+        ``expected_revision`` and ``idempotency_key`` are checked here rather than left to the
+        operation call because the alternative is to open the dissolve transaction, read both sides
+        of the row, and then be refused: the same code reaches the client either way, and this order
+        writes nothing.
+        """
+
+        contract = payload.get("contract_version")
+        if contract is not None and contract != CONTRACT_VERSION:
+            return self._error(
+                400,
+                "P6_ACTIVITY_OPERATION_INVALID",
+                "error.p6.activity_operation_invalid",
+                {"detail": {"field": "contract_version"}},
+            )
+        revision = payload.get("expected_revision")
+        if isinstance(revision, bool) or not isinstance(revision, int) or revision < 0:
+            return self._error(
+                400,
+                "P6_ACTIVITY_OPERATION_INVALID",
+                "error.p6.activity_operation_invalid",
+                {"detail": {"field": "expected_revision"}},
+            )
+        key = payload.get("idempotency_key")
+        if not isinstance(key, str) or not key.strip():
+            return self._error(
+                400,
+                "P6_IDEMPOTENCY_KEY_REQUIRED",
+                "error.p6.idempotency_key_required",
+            )
+        return None
 
     # -- gates ------------------------------------------------------------
     def _check_module_gate(
@@ -320,86 +333,104 @@ class DissolveHttpRoutes:
         path: str,
         auth: Any,
         session: Any,
-        body: bytes = b"",
+        body: bytes,
     ) -> tuple[int, dict[str, str], bytes] | None:
-        """The refusal this write deserves, or ``None`` when the profile permits it.
+        """The refusal this write deserves, or ``None`` when both boxes permit it.
 
-        Same precedence as every other gated family: the assigned profile decides before the
-        coarse role, so a viewer whose profile carries "Delete Activities" can dissolve while
-        a planner whose profile denies it is answered by ``PRIVILEGE_DENIED`` before any
-        relationship row is touched.
+        Same precedence as every other gated family: an assigned profile decides before the coarse
+        role. The first box is the one ``GATE_RULES`` carries for this suffix, the second is the
+        delete the command also performs; each refusal names the box that spoke, because an operator
+        who is denied needs to know which checkbox the administrator left off.
         """
 
         route = route_privilege("POST", path, body, project_id=auth.project_id)
-        decision = (
-            self._administration_api.mutation_gate(auth, route=route)
-            if self._administration_api is not None and route is not None
-            else None
-        )
-        if decision is not None:
-            if decision.allowed:
+        if self._administration_api is None or route is None:
+            if self._authorization_policy.is_allowed(auth, Permission.PROJECT_WRITE):
                 return None
+            return self._coarse_denial(auth=auth, session=session)
+        for asked in (route, self._delete_box()):
+            decision = self._administration_api.mutation_gate(auth, route=asked)
+            if decision.allowed:
+                continue
             profile_denied = decision.reason == "profile-denied"
+            detail = dict(denial_detail(decision))
             self._record_audit(
                 tenant_id=auth.tenant_id,
                 project_id=auth.project_id,
                 actor_user_id=session.user_id,
                 action="privilege.denied" if profile_denied else "activity.dissolve.denied",
-                entity_kind="security" if profile_denied else "activity_dissolve",
-                entity_id=(
-                    route.key
-                    if profile_denied
-                    else "P6_WRITE_FORBIDDEN"
-                ),
-                detail=dict(denial_detail(decision)) if profile_denied else None,
+                entity_kind="security" if profile_denied else _AUDIT_ENTITY,
+                entity_id=asked.key if profile_denied else "DISSOLVE_NOT_AUTHORIZED",
+                detail=detail if profile_denied else None,
             )
             if profile_denied:
-                return self._error(
-                    403,
-                    PRIVILEGE_DENIED,
-                    "error.privilege.denied",
-                    dict(denial_detail(decision)),
-                )
-            return self._error(403, "P6_WRITE_FORBIDDEN", "error.authorization.denied")
-        if self._authorization_policy.is_allowed(auth, Permission.PROJECT_WRITE):
-            return None
+                return self._error(403, PRIVILEGE_DENIED, "error.privilege.denied", detail)
+            return self._error(403, "DISSOLVE_NOT_AUTHORIZED", "error.dissolve.not_authorized")
+        return None
+
+    @staticmethod
+    def _delete_box() -> RoutePrivilege:
+        return companion_privilege(DISSOLVE_DELETE_BOX, DISSOLVE_ROUTE_SHAPE)
+
+    def _coarse_denial(
+        self, *, auth: Any, session: Any
+    ) -> tuple[int, dict[str, str], bytes]:
         self._record_audit(
             tenant_id=auth.tenant_id,
             project_id=auth.project_id,
             actor_user_id=session.user_id,
             action="activity.dissolve.denied",
-            entity_kind="activity_dissolve",
-            entity_id="P6_WRITE_FORBIDDEN",
+            entity_id="DISSOLVE_NOT_AUTHORIZED",
         )
-        return self._error(403, "P6_WRITE_FORBIDDEN", "error.authorization.denied")
+        return self._error(403, "DISSOLVE_NOT_AUTHORIZED", "error.dissolve.not_authorized")
 
     # -- helpers ----------------------------------------------------------
-    def _service_error(
-        self, code: str, detail_text: str
-    ) -> tuple[int, dict[str, str], bytes]:
-        status = _status_for(code)
-        details: dict[str, object] = {}
-        if status != 500 and detail_text:
-            # The engine's sentence names the activity and the missing half; it is about
-            # this request, so it travels as detail rather than being flattened away.
-            details["reason"] = detail_text
-        return self._error(status, code, _message_key(code), details or None)
+    def _respond(self, result: Any) -> tuple[int, dict[str, str], bytes]:
+        return self._json(
+            200,
+            {
+                "kind": "activity_dissolve",
+                "activity_id": result.activity_id,
+                "created_relationships": list(result.created_relationships),
+                "removed_relationships": list(result.removed_relationships),
+                # Help's acceptance is the joined links themselves, so the receipt carries what the
+                # store took rather than only how many rows it wrote: each link's endpoints, the
+                # combined type and the lag with its unit (pages.txt:11289-11303, 11328-11331).
+                "created_links": [link.as_dict() for link in result.created_links],
+                "retain_lag": bool(result.retain_lag),
+                "project_revision": result.project_revision,
+                "contract_version": CONTRACT_VERSION,
+            },
+        )
+
+    def _service_error(self, exc: ActivityDissolveError) -> tuple[int, dict[str, str], bytes]:
+        return self._error(
+            _status_for(exc.code),
+            exc.code,
+            _message_key(exc.code),
+            {"detail": _jsonable(exc.detail)} if exc.detail else None,
+        )
 
     def _record_refusal_audit(
-        self, *, code: str, scope: BackendScope, session: Any, activity_id: str
+        self, exc: ActivityDissolveError, *, scope: BackendScope, session: Any
     ) -> None:
         """Every refusal that could look like an attempt gets a security trail."""
 
-        if _status_for(code) < 409:
+        status = _status_for(exc.code)
+        # 422 is the odd one out: numerically above a conflict, but it says the *request* paired two
+        # lag units, not that a row refused a write. Request-shape refusals (400, 422) get no trail
+        # here, exactly as they get none in the apply-actuals and activity-operation families; the
+        # ones that do are the writes the data stopped - stale revision, blocked dependencies, a
+        # checkout held by someone else.
+        if status < 409 or status == 422:
             return
         self._record_audit(
             tenant_id=scope.tenant_id,
             project_id=scope.project_id,
             actor_user_id=session.user_id,
             action="activity.dissolve.refused",
-            entity_kind="activity_dissolve",
-            entity_id=code,
-            detail={"activity_id": activity_id},
+            entity_id=exc.code,
+            detail={"detail": _jsonable(exc.detail)},
         )
 
     def _now(self) -> datetime:
@@ -418,7 +449,7 @@ class DissolveHttpRoutes:
         actor_user_id: str,
         action: str,
         entity_id: str | None,
-        entity_kind: str = "activity_dissolve",
+        entity_kind: str = _AUDIT_ENTITY,
         detail: dict[str, object] | None = None,
     ) -> None:
         """Best-effort central audit; an audit failure never fails the request."""
@@ -461,7 +492,7 @@ class DissolveHttpRoutes:
             "retryable": retryable,
             "message_key": message_key,
             "available_actions": ["retry"] if retryable else [],
-            "contract_version": DISSOLVE_CONTRACT_VERSION,
+            "contract_version": CONTRACT_VERSION,
         }
         if details:
             payload["details"] = details
@@ -474,39 +505,36 @@ class DissolveHttpRoutes:
         )
 
 
-# -- module helpers -------------------------------------------------------
-def _parse_dissolve_path(path: str) -> tuple[str, str] | None:
-    """``/api/projects/<id>/p6/activities/<activity>/dissolve`` → ``(project, activity)``.
+def _status_for(code: str) -> int:
+    """The transport status for an engine code.
 
-    Exactly this shape and nothing beside it: the family must not shadow the lifecycle
-    router's own ``/p6/activities[/<activity>]`` reads and writes, so a path without the
-    trailing ``dissolve`` segment — or with anything after it — answers ``None`` and falls
-    through unchanged. The ids come back unquoted because the client percent-encodes them
-    (``activityDissolvePath``), so an activity named ``A 130/1`` is one wire segment and one
-    store id.
+    A code the map does not carry is answered 409 rather than 500: it is a refusal the engine
+    decided to raise, and calling it our own failure would tell the operator to retry a command the
+    data will refuse again.
     """
 
-    segments = [segment for segment in urlsplit(path).path.split("/") if segment]
-    if len(segments) != 7:
-        return None
-    if segments[0] != "api" or segments[1] != "projects":
-        return None
-    if segments[3] != "p6" or segments[4] != "activities":
-        return None
-    if segments[6] != DISSOLVE_SUFFIX:
-        return None
-    project_id = unquote(segments[2])
-    activity_id = unquote(segments[5])
-    if not project_id or not activity_id:
-        return None
-    return project_id, activity_id
+    return DISSOLVE_ERROR_STATUS.get(code, 409)
 
 
-def _json_body(
-    body: bytes,
-) -> tuple[dict[str, Any] | None, tuple[int, dict[str, str], bytes] | None]:
+def _message_key(code: str) -> str:
+    if code.startswith("P6_ACTIVITY_DISSOLVE_"):
+        return "error.dissolve." + code[len("P6_ACTIVITY_DISSOLVE_"):].lower()
+    if code.startswith("P6_"):
+        return "error.p6." + code[len("P6_"):].lower()
+    return "error.request.invalid"
+
+
+def _jsonable(value: Any) -> Any:
     try:
-        payload = json.loads(body.decode("utf-8") if body else "{}")
+        return json.loads(json.dumps(value, default=str))
+    except (TypeError, ValueError):
+        return repr(value)
+
+
+def _json_body(body: bytes) -> tuple[dict[str, Any] | None, tuple[int, dict[str, str], bytes] | None]:
+    try:
+        text = body.decode("utf-8") if body else "{}"
+        payload = json.loads(text)
     except (UnicodeDecodeError, json.JSONDecodeError):
         return None, DissolveHttpRoutes._error(
             400, "REQUEST_BODY_INVALID", "error.request.invalid"
@@ -518,108 +546,75 @@ def _json_body(
     return payload, None
 
 
-def _expected_revision(
-    payload: Mapping[str, Any],
-) -> tuple[int, tuple[int, dict[str, str], bytes] | None]:
-    """The compare-and-set revision the shell read with the row, or a 400.
+def _parse_dissolve(path: str) -> tuple[str, str] | None:
+    """``/api/projects/<id>/p6/activities/<activity>/dissolve`` → ``(project id, activity id)``.
 
-    Dissolve deletes the row it was handed, so an envelope that does not say which revision
-    it looked at is a request to delete a row the caller may no longer be looking at. The
-    dialog sends a JSON number; a hand-written body may send the digits as text.
+    The exact shape and nothing beside it: the activity id is url-decoded because a real P6 id
+    carries spaces and slashes (``A 130/1``), while the trailing segment must be the command
+    itself. A project-scoped read of the same row stays with the activities family.
     """
 
-    value = payload.get("expected_revision")
-    if isinstance(value, str) and value.strip().isdigit():
-        value = int(value.strip())
-    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
-        return 0, DissolveHttpRoutes._error(
-            400,
-            "P6_DISSOLVE_EXPECTED_REVISION_INVALID",
-            "error.dissolve.expected_revision_invalid",
-        )
-    return value, None
-
-
-def _retain_lag(
-    payload: Mapping[str, Any],
-) -> tuple[bool, tuple[int, dict[str, str], bytes] | None]:
-    """Help's lag rule, printed "By default, any lag applied to relationships with the dissolved
-    activity is removed" (pages.txt:11328-11331, 29500-29503), so off is the default.
-
-    A real boolean only: the lag a rejoin carries is project data, so a truthy string or a
-    1 must not silently switch the rule on, the way the cascade confirmation is guarded in
-    ``p6_activity_operations``.
-    """
-
-    value = payload.get("retain_lag", False)
-    if isinstance(value, bool):
-        return value, None
-    return False, DissolveHttpRoutes._error(
-        400, "P6_DISSOLVE_RETAIN_LAG_INVALID", "error.dissolve.retain_lag_invalid"
-    )
-
-
-def _code_of(exc: BaseException) -> str:
-    """The engine's own code, in the one spelling the contract names.
-
-    ``P6_ACTIVITY_NOT_FOUND:A 130`` and ``P6_ACTIVITY_DELETE_BLOCKED_DEPENDENCIES:{...}`` are
-    one code each to the caller — the payload beside them is not a new contract — and the
-    activity store spells a lost compare-and-set ``REVISION_CONFLICT`` where the shell's
-    contract names ``P6_REVISION_CONFLICT``; both mean the same refusal, so the envelope
-    carries the name the caller is written against.
-    """
-
-    code = str(getattr(exc, "code", "") or "").strip()
-    if not code:
-        # The two ValueError families carry their code as the message.
-        code = str(exc).strip()
-    if not code:
-        return "P6_ACTIVITY_OPERATION_FAILED"
-    code = code.split(":", 1)[0].strip()
-    return _CODE_ALIASES.get(code, code)
-
-
-def _status_for(code: str) -> int:
-    if code in _FORBIDDEN:
-        return 403
-    if code in _NOT_FOUND:
-        return 404
-    if code in _BAD_REQUEST:
-        return 400
-    return _CONFLICT
-
-
-def _message_key(code: str) -> str:
-    known = _MESSAGE_KEYS.get(code)
-    if known is not None:
-        return known
-    if code.startswith("P6_ACTIVITY_DELETE_BLOCKED_DEPENDENCIES"):
-        return "error.activity.delete_blocked_dependencies"
-    return "error.dissolve." + code.lower()
+    segments = [segment for segment in urlsplit(path).path.split("/") if segment]
+    if len(segments) != 7:
+        return None
+    if segments[0] != "api" or segments[1] != "projects":
+        return None
+    if segments[3] != "p6" or segments[4] != DISSOLVE_NAMESPACE:
+        return None
+    if segments[6] != DISSOLVE_SUFFIX:
+        return None
+    project_id = segments[2]
+    activity_id = unquote(segments[5])
+    if not project_id or not activity_id:
+        return None
+    return project_id, activity_id
 
 
 def build_dissolve_routes(
     *,
-    dissolve_api: ActivityDissolveAPI | None,
-    sessions: Any | None,
-    administration_api: Any | None = None,
+    relationship_api: P6RelationshipAPI | None,
+    activity_operation_api: P6ActivityOperationAPI | None,
+    relationship_master_repository: RelationshipMasterRepository | None,
+    transaction_manager: TransactionManager | None,
+    lifecycle_api: Any,
+    administration_api: MutationGate | None = None,
     authorization_policy: Any | None = None,
-    audit_recorder: Any | None = None,
+    audit_recorder: AuditRecorder | None = None,
     clock: Any | None = None,
 ) -> DissolveHttpRoutes | None:
-    """Mount Dissolve, or not at all.
+    """Wire the engine and its door, or mount nothing when the atomicity cannot be held.
 
-    A dissolve deletes an activity row and rewrites relationship rows on the project's own
-    store, so the family needs the composed engine and the session boundary. Either one
-    missing returns ``None``: the namespace then answers 404 through the lifecycle router,
-    which is the honest answer, rather than a control that accepts a write it cannot make.
+    Fail-closed rather than degraded: a family whose engine lacks the transaction boundary would
+    commit the rejoined links and then lose the delete, which leaves the project with duplicate
+    relationships and the activity still in place - a schedule state no command in Help describes.
+    The connection check refuses only a *proven* mismatch. Both runtimes hand the composition one
+    request connection for all three parts
+    (``deployment/production_runtime.py:1091,1126,1542`` and
+    ``preview/runtime.py:3181,3203`` plus ``repositories.transaction_manager``), so the family
+    mounts in each; a future composition that splits them is refused here instead of at the first
+    dissolved row.
     """
 
-    if dissolve_api is None or sessions is None:
+    if (
+        relationship_api is None
+        or activity_operation_api is None
+        or relationship_master_repository is None
+        or transaction_manager is None
+        or lifecycle_api is None
+    ):
+        return None
+    held = getattr(relationship_master_repository, "connection", None)
+    boundary = getattr(transaction_manager, "connection", None)
+    if held is not None and boundary is not None and held is not boundary:
         return None
     return DissolveHttpRoutes(
-        dissolve_api=dissolve_api,
-        sessions=sessions,
+        dissolve_api=ActivityDissolveAPI(
+            relationship_api=relationship_api,
+            activity_operation_api=activity_operation_api,
+            relationship_repository=relationship_master_repository,
+            transaction_manager=transaction_manager,
+        ),
+        sessions=lifecycle_api,  # type: ignore[arg-type]
         administration_api=administration_api,
         authorization_policy=authorization_policy,
         audit_recorder=audit_recorder,
@@ -628,12 +623,14 @@ def build_dissolve_routes(
 
 
 __all__ = [
-    "DISSOLVE_CONTRACT_VERSION",
+    "CONTRACT_VERSION",
+    "DISSOLVE_DELETE_BOX",
+    "DISSOLVE_ROUTE_SHAPE",
     "SESSION_COOKIE",
-    "AuditRecorder",
     "DissolveHttpRoutes",
+    "AuditRecorder",
     "MutationGate",
     "SessionGateway",
-    "_parse_dissolve_path",
     "build_dissolve_routes",
+    "_parse_dissolve",
 ]

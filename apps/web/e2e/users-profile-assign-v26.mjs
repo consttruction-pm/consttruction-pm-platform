@@ -5,7 +5,11 @@
  * Chapter 8's assignment surface has been read but never driven. Row 92 walked the *profile definitions* dialog
  * and its Python witness assigned a profile to a minted account one layer below the page; the register booked
  * row 91's asymmetry (a preview persona has no directory row, so no served click can show a profile applied to
- * the signed-in session). This harness is the half that lives in the served Users panel: the Add button, the
+ * the signed-in session) — a claim the identity seed retired: the personas are directory rows now
+ * (`src/construction_pm/preview/identity_accounts.py`), and scenario 01 of this walk reads that list off the
+ * served panel, the signed-in account's form included. What row 91 withheld is still withheld here: this walk
+ * writes only to accounts it mints, so applying a profile to the persona's own row stays an HTTP reading rather
+ * than a clicked one. This harness is the half that lives in the served Users panel: the Add button, the
  * account list, the Global Profile select, the Resource Access modes, and the Project Access table with its
  * Assign panel and Remove buttons - each written by the client's own handlers, and each checked three ways: the
  * notice the panel paints, the row the panel re-renders, and the same store read back over the browser's own
@@ -140,6 +144,10 @@ async function rest(page, method, path, body = null) {
         global_profile_id: row.global_profile_id ?? null, protected: row.protected,
       })) : null,
       counts: json?.counts ?? null,
+      // The route names the session's own account (administration_api.py:1748), which is what makes the panel's
+      // self-delete guard a reading rather than a guess. v1 never needed it: an empty directory has no row of
+      // the operator's to arm a button with.
+      current_user_id: json?.current_user_id ?? null,
       can_edit_users: json?.can_edit_users ?? null,
       password_policy: json?.password_policy ?? null,
       rows: Array.isArray(json?.rows) ? json.rows : null,
@@ -440,8 +448,20 @@ async function main() {
     assert(opening.can_edit_users === true, "the signed-in administrator cannot edit users in this runtime");
     assert(opening.password_policy?.resource_node_max === 5, `the served node cap is ${opening.password_policy?.resource_node_max}`);
 
+    // v2: the preview ships its demo personas as directory rows now, so every count below is taken against the
+    // rows the run opened with instead of against an empty store. `rowTally(n)` is the panel's own row count once
+    // this walk has created n accounts of its own; the seeded set is named, not waved through, and the final
+    // cleanup asserts the directory is back to exactly that set — which is the stronger of the two claims, because
+    // an empty-list expectation would have passed a walk that deleted a persona row along with its own.
+    const seededLogins = (opening.users ?? []).map((row) => row.login_name);
+    const rowTally = (extra) =>
+      `document.querySelectorAll("[data-admin-user]").length === ${seededLogins.length + extra}`;
+    assert(seededLogins.length > 0, `the served directory has no rows to walk against: ${JSON.stringify(opening.users)}`);
+
     report = {
-      contract: "cubi-users-profile-assign-v26.v1",
+      // v1 opened on an empty directory; v2 opens on the seeded persona rows. Same nine legs, same Assign/Remove
+      // surface, same refused-Admin-Superuser finding — the counts moved, the protections did not.
+      contract: "cubi-users-profile-assign-v26.v2",
       baseUrl,
       gitHead: gitHead(),
       testedCodeSha,
@@ -475,24 +495,66 @@ async function main() {
     await openUsers(page);
     await startNoticeClock(page);
     let mintedId = null;
+    // The Count strips as scenario 01 found them, so scenario 03 can say what adding an account with no module
+    // actually does to them: leaves them alone. v1 asserted ": 0" on both, which only an empty directory can show.
+    let directoryCounts = null;
 
-    await scenario("01", "the Users tab opens on an empty directory with Add enabled", async () => {
+    await scenario("01", "the Users tab opens on the shipped directory with Add enabled", async () => {
       const panel = await readUsersPanel(page);
-      assert(panel.list.length === 0, `the served directory lists ${JSON.stringify(panel.list.map((row) => row.id))}`);
+      // The persona rows are the served starting point: listed by the panel under their own ids, in the same set
+      // the route answered, and with nothing of this walk's in them yet.
+      assert(
+        panel.list.length === seededLogins.length
+        && [...seededLogins].sort().join(",") === panel.list.map((row) => row.id).sort().join(","),
+        `the served directory is not the shipped persona set: ${JSON.stringify(panel.list.map((row) => row.id))} `
+        + `against ${JSON.stringify(seededLogins)}`,
+      );
       assert(panel.addDisabled === false, "the Add control is disabled for a session the directory says can edit users");
-      assert(panel.cancel === false, "the panel starts in create mode without Add being pressed");
-      assert(panel.deleteDisabled === true && panel.deleteId === "", `the Delete button is armed with no selection: ${JSON.stringify(panel)}`);
-      assert(panel.submitText === "Save user", `the submit button reads ${JSON.stringify(panel.submitText)}`);
-      // With no account selected the Project Access half has nothing to answer from, so it is the
-      // reading line rather than a page citation; p. 78 only appears once a row can be spoken of.
-      assert(panel.accessSummary.includes("Reading project access"),
-        `the access summary opens on ${JSON.stringify(panel.accessSummary)}`);
-      assert(panel.accessRows.length === 0, "the empty directory paints access rows");
+      // A directory that has rows in it does not open as a blank draft. `selectUserFromList` falls back to the
+      // first listed account when nothing has been chosen yet (workspace-administration.ts:5771-5780), and the
+      // render keeps that fallback when it paints the form (:6955), so the tab arrives filled with that row and
+      // paints no create-mode Cancel. v1 read the same `cancel === false` as "starts in create mode"; with no
+      // rows to select that was the only shape an empty store could take.
+      assert(panel.cancel === false, "the panel opens a seeded directory as a fresh draft instead of on a listed row");
+      const selected = panel.list.filter((row) => row.current);
+      assert(selected.length === 1 && selected[0].id === panel.list[0]?.id,
+        `the list paints ${selected.length} selected rows against ${panel.list.length}: ${JSON.stringify(panel.list)}`);
+      const loginOf = (userId) => (opening.users ?? []).find((row) => row.user_id === userId)?.login_name ?? null;
+      assert(panel.loginValue === loginOf(selected[0].id) && panel.loginReadonly === true,
+        `the form opens on ${JSON.stringify([panel.loginValue, panel.loginReadonly])} for ${JSON.stringify(selected[0].id)}`);
+      assert(panel.submitText === "Save user", `a stored row's form submits as ${JSON.stringify(panel.submitText)}`);
+      // The Delete button is armed with the row the panel selected and is disabled exactly when that row is the
+      // operator's own account — the shipped rule at workspace-administration.ts:7156 (`editable && selected &&
+      // selected.userId !== view.currentUserId`). v1 could only claim the button was idle, because it had no
+      // selection to arm it with.
+      assert(panel.deleteId === selected[0].id,
+        `the Delete button names ${JSON.stringify(panel.deleteId)} against the selected ${JSON.stringify(selected[0].id)}`);
+      assert(panel.deleteDisabled === (selected[0].id === opening.current_user_id),
+        `Delete is ${panel.deleteDisabled ? "disabled" : "enabled"} for ${JSON.stringify([selected[0].id, opening.current_user_id])}`);
+      // The session's own row carries the "you" badge and no other row does, and no persona row is an owner row —
+      // which is the route's own answer, not the panel's, because a badge-free list would prove nothing on its own.
+      const youRows = panel.list.filter((row) => row.text.endsWith("you")).map((row) => row.id);
+      assert(youRows.join(",") === opening.current_user_id,
+        `the "you" badge is painted on ${JSON.stringify(youRows)} against the session's ${JSON.stringify(opening.current_user_id)}`);
+      assert((opening.users ?? []).every((row) => row.protected === false)
+        && panel.list.every((row) => row.text.includes("owner") === false),
+        `an owner badge is painted for a persona the route says is unprotected: ${JSON.stringify(panel.list.map((row) => row.text))}`);
       assert(panel.protectedNotice === "", "the owner-protection notice is painted for a persona that is not an owner row");
-      await capture(page, "01-users-tab-opens-empty");
+      // With a row selected the access half is asked about that account, so it resolves to the p. 78 reading
+      // instead of sitting on v1's empty-directory "Reading project access…".
+      await page.waitFor(
+        '(document.querySelector("[data-admin-access-summary]")?.textContent ?? "").indexOf("Reading project access") < 0',
+        "the selected account's project access reading", 30000);
+      const settled = await readUsersPanel(page);
+      assert(settled.accessRows.length === 0, `the persona's account paints access rows before any assign: ${JSON.stringify(settled.accessRows)}`);
+      assert(settled.accessSummary.includes("p. 78"), `the summary reads ${JSON.stringify(settled.accessSummary)}`);
+      directoryCounts = panel.counts;
+      await capture(page, "01-users-tab-opens-on-the-shipped-directory");
       return {
         listed: panel.list.length, addDisabled: panel.addDisabled, submitText: panel.submitText,
-        counts: panel.counts, resourceMode: panel.resourceMode, accessSummary: panel.accessSummary.slice(0, 90),
+        counts: panel.counts, resourceMode: panel.resourceMode, accessSummary: settled.accessSummary.slice(0, 90),
+        selectedRow: selected[0].id, selectedLogin: loginOf(selected[0].id), deleteArmed: panel.deleteId,
+        deleteDisabled: panel.deleteDisabled, youBadge: youRows,
       };
     });
 
@@ -508,14 +570,14 @@ async function main() {
       const t1 = await noticeTick(page);
       await pressSubmit(page);
       const spaced = await waitNoticeWritten(page, "error", "login name is 1-255 characters", t1,
-        'document.querySelectorAll("[data-admin-user]").length === 0');
+        rowTally(0));
       assert(spaced.includes("p. 59"), `the login-name refusal carries no citation: ${spaced}`);
 
       await setField(page, "admin-user-login", LOGIN);
       const t2 = await noticeTick(page);
       await pressSubmit(page);
       const missingName = await waitNoticeWritten(page, "error", "personal name", t2,
-        'document.querySelectorAll("[data-admin-user]").length === 0');
+        rowTally(0));
 
       await setField(page, "admin-user-name", PERSONAL);
       await setField(page, "admin-user-password", "short");
@@ -523,21 +585,23 @@ async function main() {
       const t3 = await noticeTick(page);
       await pressSubmit(page);
       const weak = await waitNoticeWritten(page, "error", "password", t3,
-        'document.querySelectorAll("[data-admin-user]").length === 0');
+        rowTally(0));
 
       await setField(page, "admin-user-password", PASSWORD);
       await setField(page, "admin-user-password-confirm", `${PASSWORD}x`);
       const t4 = await noticeTick(page);
       await pressSubmit(page);
       const mismatch = await waitNoticeWritten(page, "error", "do not match", t4,
-        'document.querySelectorAll("[data-admin-user]").length === 0');
+        rowTally(0));
       assert(mismatch.includes("p. 73"), `the confirmation refusal carries no citation: ${mismatch}`);
 
-      // Four refused submits, no account: the directory is still the empty one scenario 01 read.
+      // Four refused submits, no account: the directory is still the seeded set scenario 01 named, row for row.
       const after = await rest(page, "GET", USERS_API);
-      assert((after.users ?? []).length === 0, `the refused drafts created rows: ${JSON.stringify((after.users ?? []).map((row) => row.login_name))}`);
+      assert([...seededLogins].sort().join(",") === (after.users ?? []).map((row) => row.login_name).sort().join(","),
+        `the refused drafts changed the directory: ${JSON.stringify((after.users ?? []).map((row) => row.login_name))} against ${JSON.stringify(seededLogins)}`);
       await capture(page, "02-client-side-refusals-write-nothing");
-      return { spaced, missingName, weak, mismatch, rowsAfterRefusals: (after.users ?? []).length };
+      return { spaced, missingName, weak, mismatch, rowsAfterRefusals: (after.users ?? []).length,
+        seededRows: seededLogins.length };
     });
 
     await scenario("03", "a completed draft is created by the panel and lands on the default global profile", async () => {
@@ -545,7 +609,7 @@ async function main() {
       const tAdd = await noticeTick(page);
       await pressSubmit(page);
       const added = await waitNoticeWritten(page, "ok", "added", tAdd,
-        'document.querySelectorAll("[data-admin-user]").length === 1');
+        rowTally(1));
       assert(added.includes(LOGIN), `the add notice reads ${JSON.stringify(added)}`);
       const stored = await rest(page, "GET", USERS_API);
       const row = (stored.users ?? []).find((item) => item.login_name === LOGIN) ?? null;
@@ -564,7 +628,13 @@ async function main() {
       assert(panel.modules.length === 2, `the Module Access half lists ${panel.modules.length} boxes`);
       assert(panel.modules.every((box) => box.checked === false), `a fresh account holds module access: ${JSON.stringify(panel.modules)}`);
       assert(panel.counts.length === 2, `the count strip lists ${JSON.stringify(panel.counts)}`);
-      assert(panel.counts.every((row) => row.includes(": 0")), `the counts did not repaint: ${JSON.stringify(panel.counts)}`);
+      // The account was added with no module ticked, so both strips keep the seeded holders named in scenario 01
+      // and neither of them names this walk's login. v1 expected ": 0" on both lines, which is only what an empty
+      // directory can show; the unchanged strips say more — the walk added a row without moving anyone's access.
+      assert(panel.counts.join("|") === (directoryCounts ?? []).join("|"),
+        `the minted account moved the Count strips: ${JSON.stringify(panel.counts)} against the opening ${JSON.stringify(directoryCounts)}`);
+      assert(panel.counts.every((strip) => strip.includes(LOGIN) === false),
+        `a Count strip names an account that holds no module: ${JSON.stringify(panel.counts)}`);
       await capture(page, "03-account-added-through-the-panel");
       return {
         notice: added, userId: mintedId, stored: row.global_profile_id, selectValue: panel.profileValue,
@@ -743,7 +813,7 @@ async function main() {
       const tDelete = await noticeTick(page);
       await clickControl(page, `[data-admin-user-delete="${leftover.user_id}"]`, "the Delete button");
       const gone = await waitNoticeWritten(page, "ok", "removed", tDelete,
-        `document.querySelectorAll("[data-admin-user]").length === 1`);
+        rowTally(1));
       assert(gone.includes(`${LOGIN}.su`), `the delete notice reads ${JSON.stringify(gone)}`);
       const after = await rest(page, "GET", USERS_API);
       assert((after.users ?? []).some((item) => item.login_name === `${LOGIN}.su`) === false,
@@ -791,20 +861,31 @@ async function main() {
       assert(allMode.resourceMode === "all", `the All Resources radio did not take: ${JSON.stringify(allMode.resourceMode)}`);
       assert(allMode.resourceCount === "", "the five-node counter is still painted in All Resources mode");
 
-      // Cleanup: the panel's own Delete, then an empty directory again.
+      // Cleanup: the panel's own Delete, then the shipped directory exactly as the opening read named it.
       const tCleanup = await noticeTick(page);
       await clickControl(page, `[data-admin-user-delete="${mintedId}"]`, "the Delete button");
       const removed = await waitNoticeWritten(page, "ok", "removed", tCleanup,
-        'document.querySelectorAll("[data-admin-user]").length === 0');
+        rowTally(0));
       assert(removed.includes(LOGIN), `the cleanup delete reads ${JSON.stringify(removed)}`);
       const final = await rest(page, "GET", USERS_API);
-      assert((final.users ?? []).length === 0, `cleanup left ${JSON.stringify((final.users ?? []).map((row2) => row2.login_name))} behind`);
-      assert((final.users ?? []).some((row2) => row2.login_name === "preview-admin") === false,
-        "the signed-in persona has a directory row after all, which rows 90-92 booked as impossible");
+      // Both accounts this run created are gone and every persona row it opened with is still there. That is the
+      // stricter cleanup claim, not the looser one: an expected-empty list cannot tell this walk's two rows from
+      // the six it never touched, so it would have passed a run that deleted a persona along with its own account.
+      assert([...seededLogins].sort().join(",") === (final.users ?? []).map((row2) => row2.login_name).sort().join(","),
+        `cleanup left ${JSON.stringify((final.users ?? []).map((row2) => row2.login_name))} against the seeded ${JSON.stringify(seededLogins)}`);
+      // The signed-in persona has a directory row after all. The identity seed put it there
+      // (src/construction_pm/preview/identity_accounts.py), which retires the asymmetry rows 90-92 booked as
+      // impossible; the route names the session's own id, so the claim is tied to the session rather than to a
+      // literal this file chose. Unprotected is part of the reading: p. 60's Admin-Superuser guard has no served
+      // target here, which is why the maintenance refusal still needs an owner-minted account.
+      assert(final.current_user_id === opening.current_user_id
+        && (final.users ?? []).some((row2) => row2.login_name === final.current_user_id && row2.protected === false),
+        `the signed-in persona is not an unprotected directory row: ${JSON.stringify([final.current_user_id, (final.users ?? []).map((row2) => [row2.login_name, row2.protected])])}`);
       await capture(page, "09-resource-modes-and-cleanup");
       return {
         nodeCounter: opened.resourceCount, capped, resourceNodesPainted: opened.resourceNodes.length,
         resourceTree: opened.resourceTree, deleteNotice: removed, rowsLeft: (final.users ?? []).length,
+        sessionRow: final.current_user_id, seededRows: seededLogins.length,
       };
     });
 

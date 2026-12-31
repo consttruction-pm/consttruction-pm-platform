@@ -514,7 +514,7 @@ test("the Engineering workspace keeps organizational data in a project-scoped me
   assert.equal(byId.get("org.roles")?.window, "roles");
   assert.equal(byId.get("org.calendars")?.window, "calendars");
   assert.equal(byId.get("org.dictionaries")?.command, "admin.dictionaries");
-  assert.ok(byId.get("org.obs")?.disabledReason?.en, "OBS states why it has no surface");
+  assert.equal(byId.get("org.obs")?.command, "project.settings", "OBS opens the responsibility-structure surface, not a no-contract claim");
   // No menu may present the Enterprise environment entry itself.
   for (const menu of menus) {
     assert.doesNotMatch(menu.label.en, /^enterprise$/i, `${menu.id} must not be labelled Enterprise`);
@@ -1739,15 +1739,23 @@ test("Edit menu exposes Select All, Link/Unlink and honest long-tail entries", (
   assert.equal(item("edit.select-all")?.disabledReason, undefined);
   assert.equal(item("edit.link")?.command, "edit.link");
   assert.equal(item("edit.unlink")?.command, "edit.unlink");
-  // Fill Down states the CUBI equivalent. Dissolve (CB-32) runs Help's command: the row
-  // carries `edit.dissolve`, and its only precondition is Help's own — "You cannot dissolve
-  // an activity unless it has a predecessor and successor"
-  // (docs/reference/help/engineering-v26/pages.txt:11287-11288). The text used to claim the
-  // server route was unreachable; the family is composed and reachable, so the claim is
-  // gone rather than re-worded, and a row that satisfies the rule is a working button.
+  // Fill Down states the CUBI equivalent; Dissolve (CB-32) states Help's own precondition for the
+  // row, and the route now answers: with a dissolvable selection the menu entry carries no reason
+  // at all, and with a measured "not dissolvable" it names Help's precondition instead of a
+  // missing service. A host that measured nothing at all says the links are not loaded, which the
+  // CB-32 rule test below covers.
   assert.match(item("edit.fill-down")?.disabledReason?.en ?? "", /Activity Details/);
+  const notDissolvable = getDesktopMenus(shellState({ selectedDissolvable: false }))
+    .find((menu) => menu.id === "edit")?.items.find((entry) => entry.id === "edit.dissolve");
+  assert.match(notDissolvable?.disabledReason?.en ?? "", /both a predecessor and a successor/);
+  assert.doesNotMatch(notDissolvable?.disabledReason?.en ?? "", /route is unreachable|WBS band/);
+  assert.equal(getDesktopMenus(shellState({ selectedDissolvable: true })).find((menu) => menu.id === "edit")?.items.find((entry) => entry.id === "edit.dissolve")?.disabledReason, undefined);
   assert.equal(item("edit.dissolve")?.command, "edit.dissolve");
-  assert.doesNotMatch(item("edit.dissolve")?.disabledReason?.en ?? "", /WBS band|route is unreachable/);
+  // The refusal names the missing half when the host measured the links (apps/web/src/main.ts).
+  assert.match(
+    getDesktopMenus(shellState({ dissolveRefusal: "NO_PREDECESSOR" })).flatMap((menu) => menu.items).find((entry) => entry.id === "edit.dissolve")?.disabledReason?.en ?? "",
+    /no predecessor/,
+  );
   assert.match(
     getDesktopMenus(shellState()).find((menu) => menu.id === "project")?.items
       .find((entry) => entry.id === "project.additional-activities")?.disabledReason?.en ?? "",
@@ -2226,10 +2234,12 @@ test("the edit and display families own Select All, Link/Unlink and Collapse To 
   assert.equal(byId.get("toolbar.unlink")?.command, "edit.unlink");
   assert.equal(byId.get("toolbar.collapse-to")?.command, "view.collapse-to");
   assert.ok(byId.get("toolbar.fill-down")?.disabledReason);
-  // Dissolve runs its own command; the reason it carries is Help's row rule, not a claim
-  // about a missing route (pages.txt:11287-11288).
-  assert.equal(byId.get("toolbar.dissolve")?.command, "edit.dissolve");
-  assert.doesNotMatch(byId.get("toolbar.dissolve")?.disabledReason?.en ?? "", /route is unreachable/);
+  assert.ok(byId.get("toolbar.dissolve")?.disabledReason);
+  // Help's precondition is the only thing left that greys the toolbar icon: a row holding a link in
+  // and a link out dispatches edit.dissolve, which is the same command the Edit menu row carries.
+  const dissolving = getDesktopToolbar(shellState({ selectedDissolvable: true }));
+  assert.equal(dissolving.find((item) => item.id === "toolbar.dissolve")?.command, "edit.dissolve");
+  assert.equal(dissolving.find((item) => item.id === "toolbar.dissolve")?.disabledReason, undefined);
   for (const command of ["edit.select-all", "edit.link", "edit.unlink", "view.collapse-to", "edit.dissolve"]) {
     assert.equal(toolbar.filter((item) => item.command === command).length, 1, `${command} must appear once`);
   }

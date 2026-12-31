@@ -2,15 +2,8 @@ import { FetchApiTransport, type ApiTransport, type ProjectContext } from "./cli
 import {
   ActivityOperationJournal,
   runActivityOperation,
-  createActivityOperationKey,
 } from "./activity-operation-idempotency.js";
-import {
-  activityDissolvePath,
-  activityDissolveRequest,
-  dissolvePlan,
-  dissolveRefusal,
-  type ActivityDissolveResult,
-} from "./activity-dissolve.js";
+import { dissolveRefusal } from "./activity-dissolve.js";
 import {
   createP6FieldRegistryProvider,
   createP6LayoutPersistence,
@@ -300,9 +293,9 @@ import {
   type LayoutSelection,
   type StoredLayoutScope,
 } from "./workspace-layout-selector.js";
-import {
-  layoutAvailabilityLabel,
-} from "./workspace-tracking-layouts.js";
+import { layoutAvailabilityLabel } from "./workspace-tracking-layouts.js";
+import { canDissolveActivity } from "./activity-dissolve.js";
+import { runShellDissolve } from "./activity-dissolve-command.js";
 import {
   TRACKING_LAYOUT_LIST_LIMIT_MAX,
   listTrackingLayouts,
@@ -4114,8 +4107,8 @@ function renderApp(
         }, persistence);
         return;
       }
-      case "edit.cut":
-      case "edit.copy": {
+      case "edit.dissolve": void runShellDissolve({ state, activityIds: selectedActivityIdList(state), transport: aiTransport, loadRevisions: loadActivityRevisions, notice: activityOperationNotice, message: activityOperationMessage, refresh: refreshWorkspaceAfterWbsMutation, retainLag: retainLagForDissolve(currentUserPreferences()) }); return;
+      case "edit.cut": case "edit.copy": {
         // The clipboard stores activity ids, not rows. Cutting marks the ids
         // for a server-side move; copying marks them for a server-side copy
         // that re-reads the authoritative records under PROJECT_WRITE.
@@ -4376,127 +4369,6 @@ function renderApp(
             await refreshWorkspaceAfterWbsMutation(state.selectedWbsId);
           } catch (error) {
             reportRelationshipError(error);
-          }
-        })();
-        return;
-      }
-      case "edit.dissolve": {
-        // Help v26: Edit > Dissolve "Deletes the selected activity and joins its predecessor
-        // and successor activities with a finish to start relationship"
-        // (docs/reference/help/engineering-v26/pages.txt:2920-2926, chord Alt-E, O at :2077),
-        // and it may only run on a row that has both halves (:11287-11288). The rule, the
-        // rejoin it will perform and the request envelope live in
-        // apps/web/src/activity-dissolve.ts; the server applies the same rules again
-        // (src/construction_pm/activity_dissolve_api.py behind
-        // src/construction_pm/http/dissolve_routes.py), so this handler states the plan and
-        // never computes authority or a scope of its own.
-        const activityId = state.selectedActivityId;
-        const refusal = dissolveRefusal(activityId, state.relationships);
-        if (!activityId || refusal) {
-          activityOperationNotice(
-            activityOperationMessage(
-              refusal === "NO_PREDECESSOR"
-                ? "Dissolve needs a predecessor and a successor; the selected activity has no predecessor."
-                : refusal === "NO_SUCCESSOR"
-                  ? "Dissolve needs a predecessor and a successor; the selected activity has no successor."
-                  : "Select an activity that has both a predecessor and a successor first.",
-              refusal === "NO_PREDECESSOR"
-                ? "انحلال به پیشین و پسین نیاز دارد؛ فعالیت انتخاب‌شده پیشین ندارد."
-                : refusal === "NO_SUCCESSOR"
-                  ? "انحلال به پیشین و پسین نیاز دارد؛ فعالیت انتخاب‌شده پسین ندارد."
-                  : "ابتدا فعالیتی را انتخاب کنید که هم پیشین و هم پسین دارد.",
-            ),
-            "error",
-          );
-          return;
-        }
-        // The account's Calculations choice decides the lag the rejoin carries
-        // (pages.txt:29500-29503), read per press like the wizard boxes and the startup window. It
-        // reaches both halves of the command - the plan the confirmation states and the request the
-        // server acts on - so the preview can never promise a rejoin the write does not perform, and
-        // unmarked it is exactly the zero-lag rejoin Help gives as the default (:11328-11331).
-        const retainLag = retainLagForDissolve(currentUserPreferences());
-        const plan = dissolvePlan(activityId, state.relationships, { retainLag });
-        const rejoined = plan.created
-          .map((link) => {
-            if (link.lagValue === "0" || link.lagValue === "") return `${link.predecessorId} → ${link.successorId} (${link.type})`;
-            // The arrow's own badge shortens the unit (apps/web/src/workspace-network.ts:159), and this
-            // is the same claim printed somewhere else: the confirmation says `lag 3d`, not `3working-day`.
-            const unit = link.lagUnit === "working-hour" ? "h" : "d";
-            return `${link.predecessorId} → ${link.successorId} (${link.type}, lag ${link.lagValue}${unit})`;
-          })
-          .join(", ");
-        const confirmMessage = activityOperationMessage(
-          `Dissolve ${activityId}? The activity is deleted, its ${plan.removed.length} relationship${plan.removed.length === 1 ? "" : "s"} are removed, and ${rejoined || "no link"} is created in their place.${
-            retainLag
-              ? " Retain lag is marked on the Calculations tab of your User Preferences, so the lag of the predecessor and successor relationships is added together and carried onto the new relationship."
-              : ""
-          }`,
-          `فعالیت ${activityId} منحل شود؟ این فعالیت حذف می‌شود، ${plan.removed.length} رابطهٔ آن برداشته می‌شود و در جای آن ${rejoined || "هیچ پیوندی"} ساخته می‌شود.${
-            retainLag
-              ? " «حفظ تأخیر» در زبانهٔ محاسباتِ ترجیحات کاربری علامت خورده است، پس تأخیر رابطهٔ پیشین و پسین با هم جمع و به رابطهٔ تازه منتقل می‌شود."
-              : ""
-          }`,
-        );
-        if (typeof window.confirm === "function" && !window.confirm(confirmMessage)) return;
-        void (async () => {
-          try {
-            const revisions = await loadActivityRevisions([activityId]);
-            const expectedRevision = revisions[activityId];
-            if (typeof expectedRevision !== "number") throw new Error("ACTIVITY_REVISION_UNAVAILABLE");
-            // The same value the confirmation stated: the field the server reads as `retain_lag`
-            // (src/construction_pm/activity_dissolve_api.py:91), false being its own default too.
-            const response = await aiTransport.post<
-              Record<string, unknown>,
-              ActivityDissolveResult
-            >(
-              activityDissolvePath(state.context.project_id, activityId),
-              activityDissolveRequest({
-                expectedRevision,
-                idempotencyKey: createActivityOperationKey(),
-                retainLag,
-              }) as unknown as Record<string, unknown>,
-              state.context,
-            );
-            if (!response.ok) {
-              const code = response.error.code;
-              activityOperationNotice(
-                activityOperationMessage(
-                  code === "P6_ACTIVITY_DISSOLVE_REQUIRES_LINKS"
-                    ? "The server refused the dissolve: the activity no longer has both a predecessor and a successor. Refresh and try again."
-                    : code === "P6_REVISION_CONFLICT"
-                      ? "The activity changed on the server after it was loaded. Refresh and try again."
-                      : code === "P6_WRITE_FORBIDDEN"
-                        ? "Your session is not allowed to change this project."
-                        : `Dissolve failed (${code}).`,
-                  code === "P6_ACTIVITY_DISSOLVE_REQUIRES_LINKS"
-                    ? "سرور انحلال را رد کرد: این فعالیت دیگر هم پیشین و هم پسین ندارد. به‌روزرسانی کنید و دوباره تلاش کنید."
-                    : code === "P6_REVISION_CONFLICT"
-                      ? "این فعالیت پس از بارگذاری در سرور تغییر کرده است. به‌روزرسانی کنید و دوباره تلاش کنید."
-                      : code === "P6_WRITE_FORBIDDEN"
-                        ? "نشست شما مجاز به تغییر این پروژه نیست."
-                        : `انحلال ناموفق بود (${code}).`,
-                ),
-                "error",
-              );
-              return;
-            }
-            await refreshWorkspaceAfterWbsMutation(state.selectedWbsId);
-            activityOperationNotice(
-              activityOperationMessage(
-                `${activityId} dissolved: ${response.data.created_relationships.length} relationship${response.data.created_relationships.length === 1 ? "" : "s"} rejoined and ${response.data.removed_relationships.length} removed.`,
-                `${activityId} منحل شد: ${response.data.created_relationships.length} رابطه بازوصل شد و ${response.data.removed_relationships.length} رابطه حذف شد.`,
-              ),
-              "ok",
-            );
-          } catch (error) {
-            activityOperationNotice(
-              activityOperationMessage(
-                `Dissolve failed (${error instanceof Error ? error.message : "ACTIVITY_DISSOLVE_FAILED"}).`,
-                `انحلال ناموفق بود (${error instanceof Error ? error.message : "ACTIVITY_DISSOLVE_FAILED"}).`,
-              ),
-              "error",
-            );
           }
         })();
         return;
@@ -6490,10 +6362,12 @@ function renderApp(
         hasMultiSelection: selectedActivityIdList(state).length > 1,
         hasActivities: state.activities.length > 0,
         hasRelationships: state.relationships.length > 0,
-        // Help's Dissolve precondition for the row the shell acts on
-        // (pages.txt:11287-11288), computed from the relationships this session loaded so the
-        // Edit menu row, the rail icon and the activity context menu state one rule.
+        // Help's Dissolve precondition for the row the shell acts on (pages.txt:11287-11288),
+        // computed from the relationships this session loaded so the Edit menu row, the rail
+        // icon, the toolbar and the activity context menu state one rule: the refusal names the
+        // half that is missing, `selectedDissolvable` is the same rule as a boolean.
         dissolveRefusal: dissolveRefusal(state.selectedActivityId, state.relationships),
+        selectedDissolvable: canDissolveActivity(state.selectedActivityId ?? undefined, state.relationships),
         hasAssignmentPeriods: activeActivityUsageSource(state.context.project_id).periods.length > 0,
         hasMultipleWindows: getOpenWindows().length > 1,
         canOpenFieldChooser: Boolean(state.p6Layout && state.p6FieldRegistry),

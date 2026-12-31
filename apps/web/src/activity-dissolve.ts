@@ -1,31 +1,33 @@
 /**
  * ENG-KEY-K023 — the client half of Help v26's Edit > Dissolve contract.
  *
- * Help defines Dissolve as an **activity** command: "Deletes the selected activity … and
- * joins its predecessor … and successor activities with a finish to start … relationship"
- * (docs/reference/help/engineering-v26/pages.txt:2920-2926, printed wrapped across them), reachable
+ * Help defines Dissolve as an **activity** command: "Deletes the selected activity
+ * and joins its predecessor and successor activities with a finish to start
+ * relationship" (docs/reference/help/engineering-v26/pages.txt:2920-2926), reachable
  * through `Edit, Dissolve` with the chord `Alt-E, O` (pages.txt:2077, 4779-4783).
  * The rewriting rule and its worked example are pages.txt:11283-11306; the lag rule
  * is pages.txt:11328-11331 with the `Retain lag` preference at pages.txt:29500-29503.
  *
- * Both halves now answer. The atomic server half is
- * `src/construction_pm/activity_dissolve_api.py`: it rewires and deletes inside one
- * transaction, confirms the row belongs to the scope it was handed, and refuses an activity
- * without both a predecessor and a successor, exactly as pages.txt:11287-11288 requires.
- * The HTTP door is `src/construction_pm/http/dissolve_routes.py`, composed into the same
- * WSGI app as every other gated family, and it reads the full project-scoped path the
- * dispatcher passes (`src/construction_pm/http/wsgi.py` hands
- * `/api/projects/<id>/p6/…` to `owns`/`handle`), which is the shape this module builds.
- * The shell therefore calls the path it has always claimed, and the request document that
- * canonicalised it stays accurate:
- * docs/workspace/architecture/p6-activity-dissolve-and-fill-down-contract-request.md.
+ * The atomic server half is on main: `src/construction_pm/activity_dissolve_api.py` rewires and
+ * deletes inside one transaction, refuses an activity without both a predecessor and a successor
+ * exactly as pages.txt:11287-11288 requires, drops the lag by default and sums the two halves
+ * under Retain lag (pages.txt:11328-11331, proven by tests/test_activity_dissolve_api.py). The
+ * HTTP family now answers the canonical path: `src/construction_pm/http/dissolve_routes.py` takes
+ * its scope from the opened session rather than from the body, and
+ * `src/construction_pm/http/production_composition.py` mounts it as an `extra_routes` family, so
+ * the WSGI dispatcher hands it the full project-scoped path
+ * (`src/construction_pm/http/wsgi.py:163-171`) and it answers - served end to end in
+ * tests/test_dissolve_production_composition.py. The write is gated on the relationships box plus
+ * the delete box (`tests/test_dissolve_routes.py`), which is why the shell asks for both roles.
+ * This module carries the request and result shapes and Help's refusal and rejoin rules; the
+ * command itself - confirm, send, read back, notify - is in `activity-dissolve-command.ts`.
  */
 import type { WorkspaceRelationshipRow, WorkspaceRelationshipType } from "./workspace-model.js";
 
 /** Body/version tag for the dissolve write, mirroring `p6-activity-operations.v1`. */
 export const ACTIVITY_DISSOLVE_CONTRACT_VERSION = "p6-activity-dissolve.v1";
 
-/** The path line 3's contract request names; the client builds it, the server must answer it. */
+/** The canonical path the family answers, built with both ids escaped. */
 export function activityDissolvePath(projectId: string, activityId: string): string {
   return `/api/projects/${encodeURIComponent(projectId)}/p6/activities/${encodeURIComponent(activityId)}/dissolve`;
 }
@@ -51,21 +53,76 @@ export function activityDissolveRequest(input: {
   };
 }
 
+/** One rejoined link as the server wrote it, read back from the receipt. */
+export type ActivityDissolveCreatedLink = {
+  predecessor_id: string;
+  successor_id: string;
+  relationship_type: string;
+  lag_value: string;
+  lag_unit: string;
+};
+
 export type ActivityDissolveResult = {
   kind: "activity_dissolve";
   activity_id: string;
   created_relationships: string[];
   removed_relationships: string[];
+  /** Help's acceptance is the joined links themselves, so the receipt carries them (p.16). */
+  created_links: ActivityDissolveCreatedLink[];
+  /** Echo of the request flag, so a replay states the rule it applied. */
+  retain_lag: boolean;
   project_revision: number;
+  contract_version: string;
 };
 
-/** Server codes the shell can name to the user; the contract request lists these five. */
+/**
+ * Every code the served family can answer with. The first group is the engine's own
+ * refusal set, read straight out of `DISSOLVE_ERROR_STATUS`
+ * (`src/construction_pm/activity_dissolve_api.py:409-426`); the second is what
+ * `src/construction_pm/http/dissolve_routes.py` answers before and after the engine
+ * runs. `tests/test_dissolve_routes.py` fails if the server map gains a code that is
+ * absent here, so the two lists cannot drift apart quietly.
+ */
 export type ActivityDissolveErrorCode =
   | "P6_ACTIVITY_NOT_FOUND"
   | "P6_REVISION_CONFLICT"
-  | "P6_WRITE_FORBIDDEN"
+  | "P6_IDEMPOTENCY_KEY_REQUIRED"
+  | "P6_IDEMPOTENCY_KEY_IN_PROGRESS"
+  | "P6_ACTIVITY_OPERATION_INVALID"
   | "P6_ACTIVITY_DISSOLVE_REQUIRES_LINKS"
-  | "P6_ACTIVITY_HAS_CHILD_ACTIVITIES";
+  | "P6_ACTIVITY_DISSOLVE_LAG_UNIT_MISMATCH"
+  | "P6_ACTIVITY_DISSOLVE_DUPLICATE_LINK"
+  | "P6_ACTIVITY_DISSOLVE_CREATES_CYCLE"
+  | "P6_ACTIVITY_DISSOLVE_SELF_LINK"
+  | "P6_ACTIVITY_DISSOLVE_LINK_CONFLICT"
+  | "P6_ACTIVITY_DISSOLVE_LINK_REFUSED"
+  | "P6_ACTIVITY_DISSOLVE_BLOCKED_DEPENDENCIES"
+  | "P6_ACTIVITY_DISSOLVE_CONFIRMATION_REQUIRED"
+  | "P6_ACTIVITY_DISSOLVE_DELETE_REFUSED"
+  | "P6_ACTIVITY_DISSOLVE_RETAIN_LAG_INVALID"
+  | "SESSION_REQUIRED"
+  | "AUTHORIZATION_DENIED"
+  | "CROSS_SCOPE_ACCESS"
+  | "MODULE_ACCESS_DENIED"
+  | "PRIVILEGE_DENIED"
+  | "DISSOLVE_NOT_AUTHORIZED"
+  | "METHOD_NOT_ALLOWED"
+  | "INTERNAL_ERROR";
+
+/**
+ * Whether the outcome of a send is still in doubt, so the Idempotency-Key must survive for a
+ * replay. The rule is the server's and the transport's, not a guess at either: `dissolve_routes.py`
+ * marks an error retryable exactly when its status is 500 or above, and `client.ts` marks its own
+ * failures NETWORK_ERROR / NETWORK_TIMEOUT without reaching the route at all. Every other code is a
+ * decision the data made, and replaying it under the same key would only replay the same refusal.
+ */
+export function isDissolveOutcomeUncertain(error: { code: string; retryable: boolean }): boolean {
+  return (
+    error.retryable === true
+    || error.code === "NETWORK_ERROR"
+    || error.code === "NETWORK_TIMEOUT"
+  );
+}
 
 export type DissolveRefusal = "NO_ACTIVITY" | "NO_PREDECESSOR" | "NO_SUCCESSOR";
 
@@ -108,7 +165,7 @@ export function dissolveRefusal(
 
 /** True when Help's enablement rule is satisfied for this row. */
 export function canDissolveActivity(
-  activityId: string | null | undefined,
+  activityId: string | undefined,
   relationships: readonly WorkspaceRelationshipRow[],
 ): boolean {
   return dissolveRefusal(activityId, relationships) === null;
@@ -134,13 +191,12 @@ export function dissolveRelationshipType(
 }
 
 /**
- * The full rejoin the server performs, computed here so the shell can state what the
- * command will do before it is ever enabled. Lag follows pages.txt:11328-11331: zero by
- * default, and the sum of the predecessor and successor lags when Retain lag is set.
- * The engine applies the same rule
- * (`src/construction_pm/activity_dissolve_api.py::_combine_lag`, asserted by
- * `tests/test_dissolve_routes.py`), so the plan stated here and the rows actually stored
- * agree - including which half the lag unit is taken from.
+ * The full rejoin the server performs, computed here so the confirmation can state what the
+ * command is about to do. Lag follows pages.txt:11328-11331: zero by default, and the sum of the
+ * predecessor and successor lags when Retain lag is set. The engine applies the same two rules
+ * (`src/construction_pm/activity_dissolve_api.py`, proven by tests/test_activity_dissolve_api.py
+ * and by the served legs in tests/test_dissolve_production_composition.py), and it refuses a pair
+ * whose two halves carry different lag units rather than silently picking one.
  */
 export function dissolvePlan(
   activityId: string,

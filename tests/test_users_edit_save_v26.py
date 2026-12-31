@@ -40,6 +40,12 @@ allowed to overwrite one that a second writer is refused for; the Admin Superuse
 half applied, so the panel reports a code inside an otherwise-successful sentence; and a Save refused on its
 revision has already written the identity half, so the row keeps the name that refusal rejected while its
 phone, nodes and revision stay with the writer that won.
+
+One baseline the assertions carry: a preview directory is not empty. ``preview/identity_accounts.py`` projects
+the demo personas into ``identity_users`` so the window describes the environment it is showing, which is the
+state a reviewer signs in to. Every row-reading assertion below therefore names the accounts this file minted
+(``_created_*``) and measures the Count strip against the shipped baseline (``SEED_MODULE_TOTALS``) rather than
+against zero - the protections are the same ones, and a stray seeded row in a "cleared" directory still fails.
 """
 
 from __future__ import annotations
@@ -48,8 +54,9 @@ import json
 from io import BytesIO
 from pathlib import Path
 
+from construction_pm.preview.identity_accounts import demo_accounts
 from construction_pm.preview.runtime import open_preview_runtime
-from construction_pm.preview.storage import DemoUser
+from construction_pm.preview.storage import DEMO_USERS, DemoUser
 from construction_pm.security_privileges import MODULE_KEYS  # the served catalogue the panel paints boxes from
 
 PROJECT = "preview-rps-01"
@@ -167,6 +174,32 @@ def _row(runtime, cookie: str, user_id: str) -> dict:
 
 def _error(body: dict) -> dict:
     return {key: body.get(key) for key in ("code", "details", "message_key")}
+
+
+SEED_ROWS = demo_accounts(DEMO_USERS)
+SEED_IDS = frozenset(row.user_id for row in SEED_ROWS)
+SEED_MODULE_TOTALS = {
+    module_key: sum(1 for row in SEED_ROWS if module_key in row.modules)
+    for module_key in ("engineering", "enterprise")
+}
+
+
+def _created_rows(body: dict) -> list[dict]:
+    """The accounts this file minted, with the ones the preview ships left out."""
+
+    return [item for item in body["users"] if item["user_id"] not in SEED_IDS]
+
+
+def _created_logins(body: dict) -> list[str]:
+    return [item["login_name"] for item in _created_rows(body)]
+
+
+def _created_names(body: dict, module_key: str) -> list[str]:
+    return [
+        item["login_name"]
+        for item in _created_rows(body)
+        if (item["module_access"] or {}).get(module_key)
+    ]
 
 
 # --------------------------------------------------------------------------- #
@@ -497,10 +530,11 @@ def test_the_module_half_is_a_write_of_its_own_and_names_an_unknown_key(tmp_path
         # p. 74: the Count strip is the directory's own answer, and it follows the write.
         status, listed = _directory(runtime, cookie, module="engineering")
         assert status == 200, listed
-        assert [item["login_name"] for item in listed["users"]] == ["row94.modules"], listed["users"]
+        assert _created_logins(listed) == ["row94.modules"], listed["users"]
+        assert _created_names(listed, "engineering") == ["row94.modules"], listed["users"]
         counts = {key: value["total"] for key, value in listed["counts"].items()}
-        assert counts["engineering"] == 1, listed["counts"]
-        assert sum(counts.values()) == 1, counts
+        assert counts["engineering"] == SEED_MODULE_TOTALS["engineering"] + 1, listed["counts"]
+        assert sum(counts.values()) == sum(SEED_MODULE_TOTALS.values()) + 1, counts
     finally:
         runtime.close()
 
@@ -689,7 +723,11 @@ def test_a_password_change_moves_no_directory_byte_but_the_credential(tmp_path: 
 
 
 def test_deleting_an_edited_account_takes_its_extras_and_clears_the_count(tmp_path: Path) -> None:
-    """p. 76's Remove is a single verb over both tables: the row, the extras, and the Count strip together."""
+    """p. 76's Remove is a single verb over both tables: the row, the extras, and the Count strip together.
+
+    The strip is read back as the shipped baseline it started from, which is the honest form of "the count
+    went down by one": an account the preview itself ships must not be swept away by this test's Delete.
+    """
 
     runtime = open_preview_runtime(tmp_path / "delete-after-edit.sqlite3", reset=True)
     try:
@@ -703,18 +741,16 @@ def test_deleting_an_edited_account_takes_its_extras_and_clears_the_count(tmp_pa
         assert _row(runtime, cookie, user_id)["resource_nodes"] == ["R1", "R2"], edited["user"]
         status, listed = _directory(runtime, cookie)
         assert status == 200, listed
-        assert listed["counts"]["engineering"]["total"] == 1, listed["counts"]
-        assert listed["counts"]["engineering"]["login_names"] == ["row94.delete"], listed["counts"]
+        assert _created_names(listed, "engineering") == ["row94.delete"], listed["counts"]
+        assert listed["counts"]["engineering"]["total"] == SEED_MODULE_TOTALS["engineering"] + 1, listed["counts"]
 
         status, deleted = _request(runtime.app, "DELETE", f"{ADMIN}/users/{user_id}", body={}, cookie=cookie)
         assert status == 200, deleted
         assert deleted["deleted"] == {"user_id": user_id, "login_name": "row94.delete"}, deleted
         status, after = _directory(runtime, cookie)
         assert status == 200, after
-        assert after["users"] == [], after["users"]
-        assert {key: value["total"] for key, value in after["counts"].items()} == {
-            key: 0 for key in after["counts"]
-        }, after["counts"]
+        assert _created_logins(after) == [], after["users"]
+        assert {key: value["total"] for key, value in after["counts"].items()} == SEED_MODULE_TOTALS, after["counts"]
 
         # A second DELETE on the same id is a not-found, not a silent success: the extras row went with it.
         status, again = _request(runtime.app, "DELETE", f"{ADMIN}/users/{user_id}", body={}, cookie=cookie)

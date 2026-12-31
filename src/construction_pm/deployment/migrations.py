@@ -2062,6 +2062,62 @@ def _initialize_website_scheme_elements(connection: Any) -> None:
     )
 
 
+def _initialize_identity_self_registered_column(connection: Any) -> None:
+    """Give a deployed database the ``self_registered`` column the creation rule reads.
+
+    ``POST /api/signup`` is the only flow that creates an account for a person who
+    arrives with no organization: it mints the user id and a personal tenant itself
+    (``IdentityService.register``), and it records the least-privilege ``viewer``
+    profile because that is what makes the personal space readable. The account-type
+    decision in ``docs/audits/ACCOUNT_TYPES_PROJECT_COLLABORATION_2026-12-08.md``
+    says such an account owns its personal space and may create its own project,
+    while G57535-02 ch.12 printed p.25 of 49 and ch.8 printed pp.1-3 of 21 keep the
+    "Add Projects" privilege as the answer for an account an administrator set up.
+    Those two readings only separate if the provenance of the account is stored, so
+    ``SQLiteIdentityStore.create_registered_user`` and
+    ``PostgresIdentityStore.create_registered_user`` write the column and
+    ``AuthorizationContext.personal_space`` reads it.
+
+    Shape: additive and idempotent, column-for-column with
+    ``PostgresIdentityStore.initialize()``, because ``apply_migrations`` never
+    replays a recorded version and a deployed database that lacks the column would
+    otherwise make every identity read raise. Nothing is dropped and no row that
+    cannot be proven is touched.
+
+    The backfill is narrow on purpose. A historical row is marked only when it
+    carries the three facts that no other writer of ``identity_users`` produces
+    together: the synthetic ``@accounts.cubi.invalid`` address that
+    ``create_registered_user`` derives from the login name, a bare canonical
+    uuid4 user id -- ``global_administration.py:558`` and ``user_directory.py:872``
+    both mint a ``usr-`` prefixed id instead -- and a stored ``pro_user`` account
+    type, which ``global_administration.py:371`` leaves at its column default. The
+    ``user_directory`` writer does stamp ``pro_user`` and may use the synthetic
+    address (``user_directory.py:582,875``), so the id shape is what keeps an
+    administrator-provisioned row out; the account type is written to fail the same
+    way for a row whose id shape was ever changed. A row that does not match keeps
+    ``false`` and stays judged by its assigned profile, which is the pre-existing
+    behavior; guessing provenance would hand out a creation right the operator never
+    granted.
+    """
+
+    if not _table_present(connection, "identity_users"):
+        return
+    connection.execute(
+        "ALTER TABLE identity_users ADD COLUMN IF NOT EXISTS self_registered "
+        "BOOLEAN NOT NULL DEFAULT FALSE"
+    )
+    connection.execute(
+        """
+        UPDATE identity_users SET self_registered = TRUE
+        WHERE NOT self_registered
+          AND lower(email) LIKE '%@accounts.cubi.invalid'
+          AND user_id ~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
+          AND roles_json = '["viewer"]'
+          AND account_type = 'pro_user'
+        """
+    )
+
+
 def _initialize_status_update_register(connection: Any) -> None:
     """Give a deployed database the register ``Tools > Approvals > Status Updates`` writes to.
 
@@ -2414,6 +2470,12 @@ PRODUCTION_STEPS: tuple[MigrationStep, ...] = (
         "project-website-scheme-elements",
         1,
         _initialize_website_scheme_elements,
+    ),
+    MigrationStep(
+        75,
+        "identity-self-registered-account",
+        1,
+        _initialize_identity_self_registered_column,
     ),
 )
 

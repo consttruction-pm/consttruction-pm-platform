@@ -275,6 +275,12 @@ class AuthorizationContext:
     # until the project owner states a level. The flag is set from the grant, never
     # from the request.
     legacy_unclassified: bool = False
+    # The caller's account registered itself against the personal tenant the sign-up
+    # flow minted for it, which is the one case where an account has no organization
+    # behind it and no administrator who assigned it a profile. It is read from the
+    # identity row, never from the request, and it decides only the account-level
+    # creation rule in :meth:`RoleBasedAuthorizationPolicy.can_create_project`.
+    personal_space: bool = False
 
     def validate(self) -> None:
         for name, value in (("tenant_id", self.tenant_id), ("project_id", self.project_id), ("user_id", self.user_id)):
@@ -292,6 +298,7 @@ class AuthorizationContext:
             "can_manage_settings",
             "wbs_scope_limited",
             "legacy_unclassified",
+            "personal_space",
         ):
             if not isinstance(getattr(self, name), bool):
                 raise AuthorizationError(f"INVALID_AUTHORIZATION_{name.upper()}")
@@ -507,6 +514,23 @@ class RoleBasedAuthorizationPolicy:
         ``planner`` stay out, ``project_admin`` stays in. An account whose whole
         authority is the stored ``pro_user`` column is a Pro User by the decision
         and creates its own project.
+
+        The one exception is a personal space: an account that registered itself
+        against the tenant the sign-up flow minted for it. That token is the
+        least-privilege default the identity layer stamps on every new account
+        (``identity_session.SQLiteIdentityStore.create_registered_user``), not a
+        profile an administrator chose, and the recorded decision says such an
+        account owns its personal space and creates its own projects with no
+        organizational membership
+        (``docs/audits/ACCOUNT_TYPES_PROJECT_COLLABORATION_2026-12-08.md`` and the
+        first witness in ``tests/test_account_types_project_collaboration.py``).
+        Answering that account with the legacy branch made the documented
+        sign-up path impossible, because ``/api/signup`` hands out ``pro_user``
+        together with ``viewer``. So a personal space is judged by its account
+        type. The flag comes from the identity row, it is consulted nowhere else,
+        and it grants nothing inside any project - the created project is scoped
+        to the caller's own tenant with the caller recorded as its owner, exactly
+        as it is for a ``project_admin``.
         """
 
         context.validate()
@@ -515,6 +539,8 @@ class RoleBasedAuthorizationPolicy:
             return False
         if account_type == ACCOUNT_GLOBAL_ADMIN or is_platform_owner(context.roles):
             return True
+        if context.personal_space:
+            return account_type == ACCOUNT_PRO_USER
         legacy = self._legacy_role_permissions(context)
         if legacy:
             return Permission.PROJECT_ADMIN in legacy
