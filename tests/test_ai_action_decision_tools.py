@@ -817,10 +817,12 @@ def test_the_migrations_that_deploy_the_plane_are_already_pinned_and_the_tail_di
 
     Step 15's run resolves through ``initialize_reference_enterprise_schema`` to this store's own
     ``initialize()``, and step 16 revokes the client roles off the schema, which is why the served
-    store -- not a second connection -- is the only way in. The tail has moved four
-    times since this unit was written (75 "ai-usage-ledger", 76 "ai-credit-pricing",
-    77 "ai-credit-settlement", 78 "ai-credit-sharing"), so the pin names the current
-    tail rather than asserting the count never changes.
+    store -- not a second connection -- is the only way in. The tail has moved five
+    times since this unit was written (main took 75 for
+    "identity-self-registered-account", pushing this branch's four steps to 76
+    "ai-usage-ledger", 77 "ai-credit-pricing", 78 "ai-credit-settlement" and 79
+    "ai-credit-sharing"), so the pin names the current tail rather than asserting the
+    count never changes.
     """
 
     assert len(PRODUCTION_STEPS) == 79
@@ -828,8 +830,10 @@ def test_the_migrations_that_deploy_the_plane_are_already_pinned_and_the_tail_di
     assert PRODUCTION_STEPS[-1].name == "ai-credit-sharing"
     by_name = {step.name: step for step in PRODUCTION_STEPS}
     assert by_name["reference-enterprise"].version == 15
-    assert by_name["ai-usage-ledger"].version == 75
-    assert by_name["ai-credit-pricing"].version == 76
+    assert by_name["identity-self-registered-account"].version == 75
+    assert by_name["ai-usage-ledger"].version == 76
+    assert by_name["ai-credit-pricing"].version == 77
+    assert by_name["ai-credit-settlement"].version == 78
     source = inspect.getsource(by_name["reference-enterprise"].run)
     assert "initialize_reference_enterprise_schema" in source
     from construction_pm.importing import reference_postgres

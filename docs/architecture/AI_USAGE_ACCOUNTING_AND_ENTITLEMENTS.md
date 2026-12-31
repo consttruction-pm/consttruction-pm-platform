@@ -79,8 +79,8 @@ parameterized (`test_postgres_reads_and_totals_stay_scoped_and_parameterized`).
 
 ### Where the table comes from
 
-The relation is created by migration step **#75 `ai-usage-ledger`**
-(`deployment/migrations.py:797-809`, registered at `:2435`), which runs
+The relation is created by migration step **#76 `ai-usage-ledger`**
+(`deployment/migrations.py:797-809`, registered at `:2556`), which runs
 `PostgresUsageLedger(connection).initialize()` and then
 `_harden_tables(connection, ("ai_usage_ledger",))` for the usual Revoke/RLS
 treatment. `deployment/production_runtime.py` constructs
@@ -108,7 +108,7 @@ The composition seam (`http/production_composition.py:2237`) binds
 `usage_ledger=ai_usage_ledger if … else InMemoryUsageLedger()`, so absent a
 durable sink the deployment substitutes the process-local ledger instead of
 silently dropping the keyword. **Consequence for operators:** on a deployment
-without migration step #75, usage is accounted in memory and lost at restart —
+without migration step #76, usage is accounted in memory and lost at restart —
 that is the honest behaviour, not durable billing.
 
 ## WP-B — the AI-spending gate (`construction_pm/ai_entitlements.py`)
@@ -199,8 +199,8 @@ invented number.
 **The catalog is versioned by its key.** Two stores implement one `PricingCatalog`
 protocol — `InMemoryPricingCatalog` and `PostgresPricingCatalog` over
 `ai_credit_tariff`, `ai_credit_pricing_policy` and `ai_credit_valuation`, created by
-migration step **#76 "ai-credit-pricing"** with the same Revoke + restrictive-RLS
-hardening as step 75, and never DDL'd at boot. The tables **ship empty**: no price
+migration step **#77 "ai-credit-pricing"** with the same Revoke + restrictive-RLS
+hardening as step 76, and never DDL'd at boot. The tables **ship empty**: no price
 is seeded anywhere, so a deployment that has not installed a tariff cannot charge.
 Unlike the ledger these tables carry no append-only trigger, because switching a
 tariff off is an operational act; a *price change* is a new `tariff_version` row,
@@ -215,8 +215,8 @@ never reprice past transactions" a schema fact instead of a convention.
 ## G2 — the settlement lifecycle (`construction_pm/ai_credit_settlement.py`)
 
 Contract version `ai-credit-settlement.v1`, added by owner mission 84721. Three
-relations, created by migration step **#77 "ai-credit-settlement"** with the same
-Revoke + restrictive-RLS hardening as steps 75 and 76 and never DDL'd at boot:
+relations, created by migration step **#78 "ai-credit-settlement"** with the same
+Revoke + restrictive-RLS hardening as steps 76 and 77 and never DDL'd at boot:
 `ai_credit_wallet` (credits owned plus credits currently held), `ai_credit_reservation`
 (one row per turn, primary key `(tenant_id, turn_id)` — the same anchor the usage
 ledger writes, with a unique index on `(tenant_id, idempotency_key)`), and
@@ -279,18 +279,25 @@ with an empty `turn_id`, so a hold cannot yet precede the provider call — that
 restructuring plus the composition wiring is the gateway task, not a schema gap.
 `ai_usage_ledger.internal_credit_units` remains CHECK-forced NULL, and no customer
 balance moves anywhere. `authorize()` has no call site either, so today no member can
-charge anyone's wallet. Adding steps #76 and #77 moved six migration-count or tail
-assertions across the registry tests; step #78 moved **65 sites in 32 files** — tail
+charge anyone's wallet. Adding steps #77 and #78 moved six migration-count or tail
+assertions across the registry tests; step #79 moved **65 sites in 32 files** — tail
 names, tail versions, step counts, pinned version lists and `_STEP_VERSION + N` pending
-lists — because every register test written before G6 carried its own tail claim. The
-ones that still speak about the tail name the current one; the rest pin their own slot
-plus name-uniqueness, which is the shape that survives the next step.
+lists — because every register test written before G6 carried its own tail claim.
+Integrating main moved them again: main had taken 75 for
+`identity-self-registered-account`, so the four AI steps were renumbered to 76..79 and
+the sweep touched **55 conflict hunks in 30 files, 35 further tail/list sites, and 15
+slot claims across the four AI suites**. Two legs changed shape rather than a number,
+because a tail claim written against a registry that has since grown is a false claim:
+`test_step_75_is_the_new_tail_and_holds_one_column` (main's own identity step) and the
+scheme-element pack both now pin the slot they arrived in. The legs that still speak
+about the tail name the current one; the rest pin their own slot plus name-uniqueness,
+which is the shape that survives the next step.
 
 ## §6 — the shared wallet (`construction_pm/ai_credit_sharing.py`)
 
 Contract version `ai-credit-sharing.v1`, added by owner mission 84721 §6. Two relations,
-created by migration step **#78 "ai-credit-sharing"** with the same Revoke +
-restrictive-RLS hardening as steps 75–77 and never DDL'd at boot: `ai_credit_allocation`
+created by migration step **#79 "ai-credit-sharing"** with the same Revoke +
+restrictive-RLS hardening as steps 76–78 and never DDL'd at boot: `ai_credit_allocation`
 and `ai_credit_allocation_audit`. Nothing ships allocated — an owner has to grant leave
 before any member can charge a wallet.
 
@@ -301,10 +308,10 @@ would drift the moment a turn settled. The tests pin both directions: the durabl
 captured statements contain no `INSERT`/`UPDATE` against `ai_credit_wallet`,
 `ai_credit_reservation` or `ai_credit_transaction`, and the in-memory twin is handed an
 object that exposes only `reservations()`, so a write attempt cannot even be expressed.
-What moves money stays in step 77, and it moves the **owner's** balance because
+What moves money stays in step 78, and it moves the **owner's** balance because
 `reserve()` is called with `payer_subject_id = owner` and `consumer_subject_id = member`.
 
-**Caps are read, never remembered.** Every ceiling question is answered from step 77's
+**Caps are read, never remembered.** Every ceiling question is answered from step 78's
 reservation rows through one classifier shared by both stores, so the two stores cannot
 disagree about what a week cost. An open hold counts against the cap before any answer
 arrives, a `reconciling` turn keeps consuming its window until it is resolved, and a
@@ -338,6 +345,19 @@ that was removed rather than zeroed). The audit table carries a `BEFORE UPDATE O
 trigger raising `AI_CREDIT_ALLOCATION_APPEND_ONLY` because "who raised this cap" is the
 owner's own defence, and asking about a cap writes nothing anywhere.
 
+**What the durable store does not promise.** `grant()` is idempotent by content —
+the same caps for the same pair replay without a history row — but neither `amend()`
+nor `revoke()` takes an expected version, and the durable `_update_allocation` is an
+unconditional `UPDATE … WHERE tenant_id AND allocation_id`: unlike the settlement
+layer, this store issues no `SELECT … FOR UPDATE` and no `WHERE version = expected`
+guard. Two operators amending one allocation at the same instant therefore resolve
+last-write-wins with both audit rows kept, and the surviving caps are whichever
+commit landed second. Concurrent *granting* is genuinely blocked — the partial unique
+index raises rather than letting a pair hold two live arrangements — and the store
+commits nothing, so a request path keeps its own transaction. The expected-version
+guard is wiring work, tracked with the gateway task, not something this layer should
+claim.
+
 **What a decision is not.** `authorize()` answers one question — may this member spend
 this much of this owner's credit — and its projection carries credit facts only: no cost,
 no project, no permission (`test_an_allocation_never_carries_a_cost_or_a_project_fact`,
@@ -360,9 +380,9 @@ All LOCAL / offline, measured on this worktree. No live provider, no live DSN.
 | `tests/test_ai_usage_ledger.py` | 24 | row contract + validation + privacy census + credit seam; both stores (durable DDL text, replay guard, append-only trigger, aware-timestamp rule, scoped parameterized reads); turn-service integration (one row per turn, multi-step loop once, distinct ids, failure/cancellation still recorded, refusal records nothing, dead sink never breaks the turn, `turn_id` absent from the wire envelope, step body creates/locks and never commits) |
 | `tests/test_ai_entitlements.py` | 12 | named default-allow; operator hold with a bounded reason; fail-closed on every misbehaviour; mapping decisions honoured both ways; no-policy chat identical to before; hold blocks spend *before* anything is asked; scope is the acting identity not the prompt; denial per-identity both directions; engineering license first; status route free under a hold; stale revision holds behind the gate; composition forwards the seam |
 | `tests/architecture/test_production_runtime_usage_ledger_wiring.py` | 3 | AST pins: composition accepts `ai_usage_ledger`, the gateway gets the caller's ledger or an honest `InMemoryUsageLedger()` fallback at exactly one site, the runtime binds `PostgresUsageLedger(connection)` and never DDLs the table at boot |
-| `tests/test_ai_credit_pricing.py` | 37 | refusal-to-estimate (missing/inactive/expired tariff, unpriced unit, zero-as-fact); the maths (unit sizes, margin divisor, FX, six-decimal survival, provider/model independence); the unset-valuation seam in both directions; version provenance and forward-only repricing; the customer projection physically omitting provider cost; validation of every rate object; a non-AI service through the same engine; and the Postgres twin — empty catalog prices nothing, both stores produce byte-identical quotes for the same content, newest applicable version wins, deactivation is reversible, a reprice-installed-as-reinstall and a lost write are refused as two *different* errors, an ambiguous active policy is rejected, and step 76 creates + hardens its three tables without touching the ledger |
-| `tests/test_ai_credit_settlement.py` | 75 | every case runs against both stores. The hold: reduces spendable and not owned balance, cites the estimate's versions without claiming a final price, separates payer from consumer, replays on a repeated `turn_id`, conflicts on a reused idempotency key, refuses a keyless request, distinguishes an empty wallet from an absent one, moves nothing when the next hold does not fit, and cannot be overspent by eight simultaneous requests against a wallet that fits four. Settlement: re-prices reported usage, returns the surplus, records an over-run, settles zero usage at zero, never re-prices or re-charges a repeat, settles after reconciliation, cites the versions that *settled* rather than only those that estimated, and refuses an unknown outcome before anything moves. Uncertainty: empty usage, a vanished tariff, an unaffordable cost and a missing wallet each park the turn with the hold intact and one reconcile row. Refund: release needs a reason, replays, cannot undo a settled turn, and a settled turn cannot settle a released one. Reads: journal ordered per turn, reservations filtered by payer/consumer/state, `summary()` totals without double-counting, `reconcile_wallet()` matching until a permitted drift is injected. Durable promises: a lost reservation insert, a balance movement the journal cannot prove, `FOR UPDATE` plus conditional-UPDATE guards on every flip, and step 77 creating + hardening its three tables while touching no sibling relation. |
-| `tests/test_ai_credit_sharing.py` | 102 | every case runs against both stores. Granting: identities and caps validated before anything is written, an owner cannot allocate their own wallet to themselves, a second grant for a pair moves the caps instead of stacking, an identical re-grant replays with no history, two owners sharing with one member are two policies. Cap windows: an open hold and a reconciling turn both consume the ceiling while a released turn charges nothing, the day is the UTC calendar day / the week the ISO week from Monday / the month the calendar month, each window bounded on both edges, an uncapped window never blocks, a zero cap blocks, the tightest window names the period that denied and the denial carries cap, charge and hold, another owner paying for the same member never fills this cap. Services: a restriction denies other services by name, an unrestricted allocation covers everything, an amendment renames the restriction and the history says so, and the history admits a turn records no `service_id`. Revocation: stops the next request immediately, refuses without a reason or by an anonymous actor, replays keeping the first record, cannot be amended, answers *revoked* rather than *missing* when named or when the member is known, and a borrowed allocation id is not this member's permission. History: ordered, diffed, records removal as removal not zero, and reading it writes nothing. Money-immutability: the policy store issues no write against the wallet, reservation or journal (structurally impossible on the in-memory twin), a cap read leaves a funded wallet exactly as it was, and a reserve→settle consumes the cap exactly once. Isolation: another tenant sees neither the allocation nor its history, and rows cannot be read by omitting the tenant. Honesty: a usage read that hits its limit denies instead of counting a prefix, and a cap with no lifecycle attached denies rather than assuming zero. Schema: step 78 creates and hardens exactly its two tables, touches no sibling and adds no usage relation, and the partial unique index rejects a second live arrangement even for a caller bypassing `grant()`. |
+| `tests/test_ai_credit_pricing.py` | 37 | refusal-to-estimate (missing/inactive/expired tariff, unpriced unit, zero-as-fact); the maths (unit sizes, margin divisor, FX, six-decimal survival, provider/model independence); the unset-valuation seam in both directions; version provenance and forward-only repricing; the customer projection physically omitting provider cost; validation of every rate object; a non-AI service through the same engine; and the Postgres twin — empty catalog prices nothing, both stores produce byte-identical quotes for the same content, newest applicable version wins, deactivation is reversible, a reprice-installed-as-reinstall and a lost write are refused as two *different* errors, an ambiguous active policy is rejected, and step 77 creates + hardens its three tables without touching the ledger |
+| `tests/test_ai_credit_settlement.py` | 75 | every case runs against both stores. The hold: reduces spendable and not owned balance, cites the estimate's versions without claiming a final price, separates payer from consumer, replays on a repeated `turn_id`, conflicts on a reused idempotency key, refuses a keyless request, distinguishes an empty wallet from an absent one, moves nothing when the next hold does not fit, and cannot be overspent by eight simultaneous requests against a wallet that fits four. Settlement: re-prices reported usage, returns the surplus, records an over-run, settles zero usage at zero, never re-prices or re-charges a repeat, settles after reconciliation, cites the versions that *settled* rather than only those that estimated, and refuses an unknown outcome before anything moves. Uncertainty: empty usage, a vanished tariff, an unaffordable cost and a missing wallet each park the turn with the hold intact and one reconcile row. Refund: release needs a reason, replays, cannot undo a settled turn, and a settled turn cannot settle a released one. Reads: journal ordered per turn, reservations filtered by payer/consumer/state, `summary()` totals without double-counting, `reconcile_wallet()` matching until a permitted drift is injected. Durable promises: a lost reservation insert, a balance movement the journal cannot prove, `FOR UPDATE` plus conditional-UPDATE guards on every flip, and step 78 creating + hardening its three tables while touching no sibling relation. |
+| `tests/test_ai_credit_sharing.py` | 102 | every case runs against both stores. Granting: identities and caps validated before anything is written, an owner cannot allocate their own wallet to themselves, a second grant for a pair moves the caps instead of stacking, an identical re-grant replays with no history, two owners sharing with one member are two policies. Cap windows: an open hold and a reconciling turn both consume the ceiling while a released turn charges nothing, the day is the UTC calendar day / the week the ISO week from Monday / the month the calendar month, each window bounded on both edges, an uncapped window never blocks, a zero cap blocks, the tightest window names the period that denied and the denial carries cap, charge and hold, another owner paying for the same member never fills this cap. Services: a restriction denies other services by name, an unrestricted allocation covers everything, an amendment renames the restriction and the history says so, and the history admits a turn records no `service_id`. Revocation: stops the next request immediately, refuses without a reason or by an anonymous actor, replays keeping the first record, cannot be amended, answers *revoked* rather than *missing* when named or when the member is known, and a borrowed allocation id is not this member's permission. History: ordered, diffed, records removal as removal not zero, and reading it writes nothing. Money-immutability: the policy store issues no write against the wallet, reservation or journal (structurally impossible on the in-memory twin), a cap read leaves a funded wallet exactly as it was, and a reserve→settle consumes the cap exactly once. Isolation: another tenant sees neither the allocation nor its history, and rows cannot be read by omitting the tenant. Honesty: a usage read that hits its limit denies instead of counting a prefix, and a cap with no lifecycle attached denies rather than assuming zero. Schema: step 79 creates and hardens exactly its two tables, touches no sibling and adds no usage relation, and the partial unique index rejects a second live arrangement even for a caller bypassing `grant()`. |
 
 Together: 253 tests, plus the 11 of `tests/test_ai_providers_status_ladder.py`
 that keep the provider ladder honest in the companion document. The 37 pricing,
@@ -409,7 +429,7 @@ Recording is not billing. What is *not* here, with its real blocker:
   then the deployment's behaviour is unchanged — but *named*.
 - **Durable verification.** `PostgresUsageLedger`, `PostgresPricingCatalog`,
   `PostgresCreditSettlement` and `PostgresCreditSharing` have been exercised against
-  connection wrappers and a row-set emulator, not a live DSN. Migration steps #75–#78
+  connection wrappers and a row-set emulator, not a live DSN. Migration steps #76–#79
   applying cleanly on Preview/Production, the append-only triggers rejecting an `UPDATE`
   (journal and allocation audit alike), the wallet CHECK rejecting
   `held_credits > balance_credits`, the partial unique index rejecting a second live
@@ -428,4 +448,4 @@ mechanically possible and still deliberately unguessed), attach the existing
 reserve/settle lifecycle to the gateway so a hold really precedes the provider call
 (G2 wiring), ask the shared wallet's `authorize()` on a member's turn and give owners a
 route and a Workbench screen to grant, amend and revoke (§6's layer exists; its surface
-does not), then verify steps #75–#78 and a recorded, settled turn on a real DSN.
+does not), then verify steps #76–#79 and a recorded, settled turn on a real DSN.
