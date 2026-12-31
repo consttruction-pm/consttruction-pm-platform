@@ -3151,3 +3151,23 @@ test("CB-69 the row refuses for the reasons Help's own description implies", () 
   assert.equal(fa.disabledReason?.en, noGantt.disabledReason?.en, "one rule, both wordings");
 });
 
+
+test("Edit > Replace refuses for the rows it needs, never for a command that does not exist", () => {
+  // TB-FUNC-02f. The row refused with "Replace is not available in this workspace yet" while the
+  // dialog ships: main.ts's `case "edit.replace"` mounts `workspace-replace.ts`, whose write runs
+  // through the global-change preview/apply pair. A refusal that names a missing feature is exactly
+  // the decorative-control class this file exists to remove, so the sentence has to name the
+  // precondition Help gives the row - the rows whose text it replaces (pages.txt:3030-3032).
+  const rowOf = (state: DesktopShellState) =>
+    getDesktopMenus(state).flatMap((menu) => menu.items).find((item) => item.id === "edit.replace")!;
+  const live = rowOf(shellState());
+  assert.equal(live.disabledReason, undefined, "a loaded project must not see a shipped dialog disabled");
+  const empty = rowOf(shellState({ hasActivities: false }));
+  const en = empty.disabledReason?.en ?? "";
+  assert.ok(en.length > 10, "the row says why it refuses");
+  assert.match(en, /activit/i, "the refusal names the rows Replace edits");
+  assert.doesNotMatch(en, /not available|\byet\b/i, "the refusal may not claim the command is missing");
+  const fa = rowOf(shellState({ hasActivities: false }, "fa"));
+  assert.ok((fa.disabledReason?.fa ?? "").length > 10, "the refusal is localised, not an English string");
+  assert.equal(fa.disabledReason?.en, en, "one rule, both wordings");
+});

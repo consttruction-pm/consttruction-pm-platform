@@ -997,7 +997,7 @@ const REASONS = {
   findNext: { en: "Find Next needs a result set from the current filter", fa: "یافتن مورد بعدی به نتیجهٔ فیلتر جاری نیاز دارد" },
   browserReload: { en: "Ctrl+R is reserved by the browser for reload; use F5 or the Refresh command", fa: "Ctrl+R در مرورگر برای بارگذاری دوباره رزرو شده است؛ از F5 یا فرمان به‌روزرسانی استفاده کنید" },
   commit: { en: "There is no staged edit to commit", fa: "ویرایش آماده‌ای برای ثبت وجود ندارد" },
-  replace: { en: "Replace is not available in this workspace yet", fa: "جایگزینی هنوز در این محیط کار در دسترس نیست" },
+  replace: { en: "Replace edits text found in this window's activity rows; load activities first", fa: "جایگزینی متنِ یافت‌شده در ردیف‌های فعالیت همین پنجره را ویرایش می‌کند؛ ابتدا فعالیت‌ها را بار کنید" },
   // Retired by CB-18 (ENG-KEY-K133): the Level Resources dialog shipped with CB-16, so no
   // surface may still claim leveling is unavailable. The entry stays only because the seven
   // translation catalogs carry its strings; nothing in the shell renders it.

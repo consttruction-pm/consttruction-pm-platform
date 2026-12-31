@@ -307,12 +307,13 @@ toolbar	Enterprise Toolbar	74	5	apps/web/src/workspace-desktop-shell.ts:768	full
 toolbar	Find Toolbar	76	5	apps/web/src/main.ts:1007	full-path	apps/web/src/main.ts	web	1	*/
 toolbar	Find Toolbar	75	5	apps/web/src/main.ts:3004	full-path	apps/web/src/main.ts	web	1	// the whole shell (main.ts:2159), so a notice painted before a refresh exists o
 toolbar	Find Toolbar	76	5	apps/web/src/main.ts:3267	full-path	apps/web/src/main.ts	web	1	// tab the operator already had open rather than to whatever row the register li
-toolbar	Find Toolbar	77	5	apps/web/src/main.ts:3283	full-path	apps/web/src/main.ts	web	1	};
+toolbar	Find Toolbar	77	5	apps/web/src/main.ts:3985	full-path	apps/web/src/main.ts	web	1	case "edit.replace": {
+toolbar	Find Toolbar	77	5	apps/web/src/workspace-desktop-shell.ts:1000	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	replace: { en: "Replace edits text found in this window's activity rows; load ac
 toolbar	Find Toolbar	75	5	apps/web/src/workspace-desktop-shell.ts:1355	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
-toolbar	Find Toolbar	77	5	apps/web/src/workspace-desktop-shell.ts:1364	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	// `Merge all Tab Groups` removes groupings that must exist first (:1762-1763).
+toolbar	Find Toolbar	77	5	apps/web/src/workspace-desktop-shell.ts:1675	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "edit.replace",
 toolbar	Find Toolbar	75	5	apps/web/src/workspace-find.ts:208	full-path	apps/web/src/workspace-find.ts	web	1	export function findDialogMarkup(input: {
 toolbar	Find Toolbar	76	5	apps/web/src/workspace-find.ts:253-291	full-path	apps/web/src/workspace-find.ts	web	1	export function clearWorkspaceFindSession(): void {
-toolbar	Find Toolbar	77	5	apps/web/src/workspace-replace.ts:279	full-path	apps/web/src/workspace-replace.ts	web	1	* operators (an older engine) leaves the window with no field to offer rather th
+toolbar	Find Toolbar	77	5	apps/web/src/workspace-replace.ts:282	full-path	apps/web/src/workspace-replace.ts	web	1	export function mountWorkspaceReplaceDialog(options: WorkspaceReplaceOptions): v
 toolbar	Find Toolbar	75	5	docs/reference/help/engineering-v26/pages.txt:2089	full-path	docs/reference/help/engineering-v26/pages.txt	help	1	Alt-E, F                                               Find
 toolbar	Find Toolbar	76	5	docs/reference/help/engineering-v26/pages.txt:2090	full-path	docs/reference/help/engineering-v26/pages.txt	help	1	Alt-E, N                                               Find Next
 toolbar	Find Toolbar	75	5	docs/reference/help/engineering-v26/pages.txt:3011-3015	full-path	docs/reference/help/engineering-v26/pages.txt	help	1	Find                                Opens the Find dialog box.     All          
