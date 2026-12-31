@@ -14,7 +14,9 @@ import type { ScheduleSettingsDTO } from "./schedule-cycle.js";
  * (`runAuthoritativeSchedule`) and reads the immutable leveling log back by the
  * calculation run identity. Help's "Log to File" maps to that register: every
  * leveled run writes it, so the dialog shows the run's moves and conflicts
- * instead of pretending to write a file.
+ * instead of pretending to write a file. The same register is browsable - the
+ * window lists the recorded runs, opens one row's stored document, and hands on
+ * its export form with the content hash the register computed for it.
  *
  * Nothing here derives scheduling facts in the browser; every value is parsed
  * from a server answer, and the merge that Run writes touches only the eight
@@ -23,6 +25,12 @@ import type { ScheduleSettingsDTO } from "./schedule-cycle.js";
 
 export const LEVEL_RESOURCES_CONTRACT = "p6-level-resources.v1";
 export const SCHEDULE_SETTINGS_CONTRACT = "p6-project-schedule-settings-api.v1";
+/** The register's own contract, spelled in src/construction_pm/leveling_log.py:68. */
+export const LEVELING_LOG_CONTRACT = "p6-leveling-log.v1";
+/** The export document's format tag, from src/construction_pm/leveling_log_api.py:43. */
+export const LEVELING_LOG_EXCHANGE_FORMAT = "cubi-leveling-log.v1";
+/** The namespace ``src/construction_pm/http/leveling_log_routes.py`` owns. */
+const LEVELING_LOG_SUFFIX = "/p6/leveling-log";
 
 export type LevelingPriorityVocabRow = {
   helpName: string;
@@ -66,7 +74,13 @@ export type LevelResourcesCatalogue = {
   resources: LevelResourceRow[];
   levelingPriorities: LevelingPriorityVocabRow[];
   sortOrders: string[];
-  levelingLogBasePath: string;
+  /**
+   * Where the leveling register answers, exactly as the catalogue published it. Null means the
+   * read named no register, and then the window says it cannot browse the log rather than
+   * fetching a path it invented - the server always publishes one
+   * (`src/construction_pm/level_resources.py:195`), so absence is a broken composition.
+   */
+  levelingLogBasePath: string | null;
 };
 
 export type LevelingPriorityDraftRow = {
@@ -108,6 +122,35 @@ export type LevelingLogDocument = {
   deferredCount: number;
 };
 
+/** One recorded leveling run, as the register's list row answers it (`LevelingLog.as_entry`). */
+export type LevelingLogRow = {
+  logId: string;
+  runIdentity: string | null;
+  snapshotId: string | null;
+  projectRevision: number | null;
+  loggedAt: string | null;
+  verdict: string | null;
+  conflictCount: number | null;
+  movedActivityCount: number | null;
+  deferredActivityCount: number | null;
+  levelAllResources: boolean;
+  levelWithinFloat: boolean;
+};
+
+export type LevelingLogHistory = {
+  verdicts: string[];
+  limitMax: number | null;
+  rows: LevelingLogRow[];
+};
+
+/** The export answer: the document plus the hash the server computed over it. */
+export type LevelingLogExchange = {
+  format: string;
+  contentSha256: string;
+  loggedAt: string | null;
+  document: LevelingLogDocument;
+};
+
 export type LevelResourcesDialogState = {
   catalogue: LevelResourcesCatalogue | null;
   draft: LevelResourcesDraft;
@@ -116,6 +159,13 @@ export type LevelResourcesDialogState = {
   loaded: boolean;
   result: LevelingLogDocument | null;
   runError: string | null;
+  /** The register's rows, newest first, as the list route answered them. */
+  history: LevelingLogHistory | null;
+  historyError: string | null;
+  /** The log the result section currently shows; null means the last run's document. */
+  viewingLogId: string | null;
+  exportText: string | null;
+  exportError: string | null;
 };
 
 export type LevelResourcesAction =
@@ -123,7 +173,10 @@ export type LevelResourcesAction =
   | "run"
   | "priority-add"
   | "priority-remove"
-  | "priority-move";
+  | "priority-move"
+  | "history"
+  | "open-log"
+  | "export-log";
 
 export type LevelResourcesActionPayload = {
   draft?: LevelResourcesDraft;
@@ -131,6 +184,9 @@ export type LevelResourcesActionPayload = {
   sortOrder?: string;
   index?: number;
   direction?: "up" | "down";
+  /** Verdict filter typed into the log section, sent only if the register names it. */
+  verdict?: string | null;
+  logId?: string | null;
 };
 
 const LEVELING_OPTION_KEYS = [
@@ -235,9 +291,7 @@ export function parseLevelResourcesCatalogue(raw: unknown): LevelResourcesCatalo
     resources,
     levelingPriorities,
     sortOrders: sortOrdersRaw.filter((item): item is string => typeof item === "string"),
-    levelingLogBasePath: typeof raw.leveling_log_base_path === "string"
-      ? raw.leveling_log_base_path
-      : `/api/projects/unknown/p6/leveling-log`,
+    levelingLogBasePath: publishedLevelingLogBase(raw.leveling_log_base_path),
   };
 }
 
@@ -270,6 +324,11 @@ export function defaultLevelResourcesState(): LevelResourcesDialogState {
     loaded: false,
     result: null,
     runError: null,
+    history: null,
+    historyError: null,
+    viewingLogId: null,
+    exportText: null,
+    exportError: null,
   };
 }
 
@@ -284,12 +343,24 @@ export function defaultLevelResourcesState(): LevelResourcesDialogState {
  * refused with, so a window reopened from the Tools menu must not present a previous visit's
  * log as the answer of the project now open. `draft` keeps the values it held once the dialog
  * had been loaded, which is the shipped prefill rule, and a failed read keeps the catalogue.
+ * The browsed register goes the same way: `history`, the opened `viewingLogId` and the rendered
+ * `exportText` all belong to the project the previous read was for.
  */
 export function levelResourcesReadResult(
   previous: LevelResourcesDialogState,
   outcome: { ok: true; catalogue: LevelResourcesCatalogue | null } | { ok: false; error: string },
 ): LevelResourcesDialogState {
-  const cleared = { ...previous, result: null, runError: null, busy: false };
+  const cleared = {
+    ...previous,
+    result: null,
+    runError: null,
+    busy: false,
+    history: null,
+    historyError: null,
+    viewingLogId: null,
+    exportText: null,
+    exportError: null,
+  };
   return outcome.ok
     ? {
         ...cleared,
@@ -522,4 +593,267 @@ export async function loadStoredScheduleSettings(
   if (result.ok) return result.data;
   if (result.error.code === "PROJECT_SCHEDULE_SETTINGS_NOT_FOUND") return null;
   throw new Error(result.error.code);
+}
+
+/**
+ * ---------------------------------------------------------------------------
+ * The leveling log's read surface (SCH-005, divergence D3).
+ * ---------------------------------------------------------------------------
+ *
+ * Tools > Level Resources used to know one of the register's five routes: the dialog fetched
+ * `by-run` for the calculation it had just executed and never asked what else was recorded. Help's
+ * Log to File (G57535-02 index 301, printed "Page 39 of 61") is a file the operator opens *later*,
+ * so the window needs the list, the single document and the export too. Every path below is built
+ * from the base the catalogue published - the client never reassembles the namespace from a project
+ * id it happens to hold, which is what let the old caller drift from the route table unnoticed.
+ */
+
+/** The catalogue's register address, or null when the answer named none. */
+function publishedLevelingLogBase(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const base = value.trim().replace(/\/+$/, "");
+  // A base that is not the leveling-log namespace is a composition bug, not a location to append
+  // "/by-run" to: fetching it would send a leveling question to some other family's routes.
+  return base.endsWith(LEVELING_LOG_SUFFIX) ? base : null;
+}
+
+export type LevelingLogRoutes = {
+  readonly list: string;
+  readonly catalogue: string;
+  byRun: (runIdentity: string) => string;
+  document: (logId: string) => string;
+  export: (logId: string) => string;
+};
+
+/**
+ * The five routes of `src/construction_pm/http/leveling_log_routes.py:7-11`, resolved against the
+ * published base. Throws rather than guessing: a caller that cannot say where the register lives
+ * has to tell the operator the log could not be read.
+ */
+export function levelingLogRoutes(basePath: string | null): LevelingLogRoutes {
+  const base = publishedLevelingLogBase(basePath);
+  if (base === null) throw new Error("LEVELING_LOG_BASE_PATH_UNPUBLISHED");
+  const tail = (value: unknown, what: string): string => {
+    const id = typeof value === "string" ? value.trim() : "";
+    if (!id) throw new Error(what);
+    return encodeURIComponent(id);
+  };
+  return {
+    list: base,
+    catalogue: `${base}/catalogue`,
+    byRun: (runIdentity) => `${base}/by-run/${tail(runIdentity, "LEVELING_LOG_RUN_ID")}`,
+    document: (logId) => `${base}/${tail(logId, "LEVELING_LOG_ID")}`,
+    export: (logId) => `${base}/${tail(logId, "LEVELING_LOG_ID")}/export`,
+  };
+}
+
+/** The list route's query, carrying only what the operator actually chose. */
+export function levelingLogListPath(
+  basePath: string | null,
+  filter: { verdict?: string | null; limit?: number | null } = {},
+): string {
+  const routes = levelingLogRoutes(basePath);
+  const pairs: string[] = [];
+  const verdict = typeof filter.verdict === "string" ? filter.verdict.trim() : "";
+  if (verdict) pairs.push(`verdict=${encodeURIComponent(verdict)}`);
+  const limit = filter.limit ?? null;
+  if (limit !== null) {
+    // Clamping silently would let the window claim "the newest N" for a different N than it asked
+    // for, so an out-of-range limit is refused here exactly as the route refuses it.
+    if (!Number.isInteger(limit) || limit < 1) throw new Error("LEVELING_LOG_LIMIT");
+    pairs.push(`limit=${String(limit)}`);
+  }
+  return pairs.length > 0 ? `${routes.list}?${pairs.join("&")}` : routes.list;
+}
+
+/** A verdict the register can filter by, or the reason it refused to ask. */
+export function levelingLogVerdictFilter(
+  value: unknown,
+  history: LevelingLogHistory | null,
+): { verdict: string | null } | { error: string } {
+  const verdict = typeof value === "string" ? value.trim() : "";
+  if (!verdict) return { verdict: null };
+  // The filter select is built from the register's own vocabularies, so a value outside them means
+  // the answer was edited or the contract changed underneath the dialog.
+  if (!history || history.verdicts.length === 0) return { verdict };
+  return history.verdicts.includes(verdict) ? { verdict } : { error: "LEVELING_LOG_VERDICT_FILTER" };
+}
+
+/** Parse the list answer. Order is the register's (newest first); the client never re-sorts it. */
+export function parseLevelingLogList(raw: unknown): LevelingLogHistory {
+  if (
+    !isRecord(raw)
+    || raw.contract_version !== LEVELING_LOG_CONTRACT
+    || raw.kind !== "leveling_log_list"
+  ) {
+    throw new Error("LEVELING_LOG_CONTRACT_MISMATCH");
+  }
+  const logsRaw = Array.isArray(raw.logs) ? raw.logs : [];
+  const rows: LevelingLogRow[] = logsRaw
+    .filter(isRecord)
+    .filter((item) => typeof item.log_id === "string" && (item.log_id as string).trim() !== "")
+    .map((item) => ({
+      logId: String(item.log_id).trim(),
+      runIdentity: asStringOrNull(item.calculation_run_identity),
+      snapshotId: asStringOrNull(item.snapshot_id),
+      projectRevision: asNumberOrNull(item.project_revision),
+      loggedAt: typeof item.logged_at === "string" ? item.logged_at : null,
+      verdict: asStringOrNull(item.verdict),
+      conflictCount: asNumberOrNull(item.conflict_count),
+      movedActivityCount: asNumberOrNull(item.moved_activity_count),
+      deferredActivityCount: asNumberOrNull(item.deferred_activity_count),
+      levelAllResources: item.level_all_resources === true,
+      levelWithinFloat: item.level_within_float === true,
+    }));
+  const verdictsRaw = Array.isArray(raw.verdicts) ? raw.verdicts : [];
+  return {
+    verdicts: verdictsRaw.filter((item): item is string => typeof item === "string"),
+    limitMax: asNumberOrNull(raw.limit_max),
+    rows,
+  };
+}
+
+/**
+ * Parse the export answer. The hash is required, not decorative: it is the register's own statement
+ * of what the document contained, and an export that arrives without it cannot be handed on as the
+ * file Help's checkbox produced.
+ */
+export function parseLevelingLogExchange(raw: unknown): LevelingLogExchange {
+  if (
+    !isRecord(raw)
+    || raw.contract_version !== LEVELING_LOG_CONTRACT
+    || raw.kind !== "leveling_log_exchange"
+  ) {
+    throw new Error("LEVELING_LOG_CONTRACT_MISMATCH");
+  }
+  const contentSha256 = typeof raw.content_sha256 === "string" ? raw.content_sha256.trim() : "";
+  if (!/^[0-9a-f]{64}$/.test(contentSha256)) throw new Error("LEVELING_LOG_EXPORT_UNHASHED");
+  return {
+    format: typeof raw.format === "string" ? raw.format : LEVELING_LOG_EXCHANGE_FORMAT,
+    contentSha256,
+    loggedAt: null,
+    document: parseLevelingLogDocument(raw),
+  };
+}
+
+/**
+ * The log-file form of the document: captions and rows, no arithmetic. Counts come from the parsed
+ * document, so the text cannot disagree with what the panel shows.
+ */
+export function levelingLogExchangeText(exchange: LevelingLogExchange, logId: string): string {
+  const { document } = exchange;
+  const dash = (value: number | string | null): string => (value === null || value === "" ? "-" : String(value));
+  const lines: string[] = [
+    `Leveling log ${logId} - format ${exchange.format}`,
+    `Run ${dash(document.runIdentity)}  verdict ${dash(document.verdict)}  content SHA-256 ${exchange.contentSha256}`,
+    `Moves (${document.moves.length})`,
+    ...document.moves.map((move) =>
+      `  ${move.activityId}  ${dash(move.direction)}  new start ${dash(move.newStart)}`
+      + `  shift ${dash(move.shiftWorkingDays)}  advanced ${dash(move.advancedDays)}`),
+    `Conflicts (${document.conflicts.length})`,
+    ...document.conflicts.map((conflict) =>
+      `  ${dash(conflict.resourceId)}  ${dash(conflict.period)}  demand ${dash(conflict.demand)}`
+      + `  capacity ${dash(conflict.baseCapacity)}`),
+    `Deferred activities: ${String(document.deferredCount)}`,
+  ];
+  return lines.join("\n");
+}
+
+/** Folding a register list read onto the dialog state. */
+export function levelingLogHistoryResult(
+  previous: LevelResourcesDialogState,
+  outcome: { ok: true; history: LevelingLogHistory } | { ok: false; error: string },
+): LevelResourcesDialogState {
+  const base = { ...previous, busy: false, exportText: null, exportError: null };
+  return outcome.ok
+    ? { ...base, history: outcome.history, historyError: null }
+    : { ...base, history: null, historyError: outcome.error };
+}
+
+/**
+ * Folding a single stored document onto the dialog state.
+ *
+ * A failure keeps the document already on screen: the operator asked to look at another row, and
+ * losing the row that was readable is not what a refused read means. The reason lands in
+ * `historyError`, beside the list it was triggered from.
+ */
+export function levelingLogDocumentResult(
+  previous: LevelResourcesDialogState,
+  outcome: { ok: true; logId: string; document: LevelingLogDocument } | { ok: false; error: string },
+): LevelResourcesDialogState {
+  const base = { ...previous, busy: false };
+  return outcome.ok
+    ? {
+        ...base,
+        result: outcome.document,
+        viewingLogId: outcome.logId,
+        runError: null,
+        historyError: null,
+        exportText: null,
+        exportError: null,
+      }
+    : { ...base, historyError: outcome.error };
+}
+
+/** Folding an export read onto the dialog state; the text is what the download carries. */
+export function levelingLogExportResult(
+  previous: LevelResourcesDialogState,
+  outcome: { ok: true; logId: string; text: string } | { ok: false; error: string },
+): LevelResourcesDialogState {
+  const base = { ...previous, busy: false };
+  return outcome.ok
+    ? { ...base, exportText: outcome.text, exportError: null, viewingLogId: outcome.logId }
+    : { ...base, exportText: null, exportError: outcome.error };
+}
+
+/** The log of the calculation on screen, addressed by the base the catalogue published. */
+export async function loadLevelingLogByRun(
+  transport: ApiTransport,
+  context: ProjectContext,
+  basePath: string | null,
+  runIdentity: string,
+): Promise<LevelingLogDocument> {
+  const result = await transport.get<unknown>(
+    levelingLogRoutes(basePath).byRun(runIdentity),
+    context,
+  );
+  if (!result.ok) throw new Error(result.error.code);
+  return parseLevelingLogDocument(result.data);
+}
+
+/** Every recorded leveling run this project has, newest first. */
+export async function loadLevelingLogHistory(
+  transport: ApiTransport,
+  context: ProjectContext,
+  basePath: string | null,
+  filter: { verdict?: string | null; limit?: number | null } = {},
+): Promise<LevelingLogHistory> {
+  const result = await transport.get<unknown>(levelingLogListPath(basePath, filter), context);
+  if (!result.ok) throw new Error(result.error.code);
+  return parseLevelingLogList(result.data);
+}
+
+/** One stored document, opened by its log id. */
+export async function loadLevelingLogDocument(
+  transport: ApiTransport,
+  context: ProjectContext,
+  basePath: string | null,
+  logId: string,
+): Promise<LevelingLogDocument> {
+  const result = await transport.get<unknown>(levelingLogRoutes(basePath).document(logId), context);
+  if (!result.ok) throw new Error(result.error.code);
+  return parseLevelingLogDocument(result.data);
+}
+
+/** The export form of one stored document, with the hash the register computed for it. */
+export async function loadLevelingLogExchange(
+  transport: ApiTransport,
+  context: ProjectContext,
+  basePath: string | null,
+  logId: string,
+): Promise<{ exchange: LevelingLogExchange; text: string }> {
+  const result = await transport.get<unknown>(levelingLogRoutes(basePath).export(logId), context);
+  if (!result.ok) throw new Error(result.error.code);
+  const exchange = parseLevelingLogExchange(result.data);
+  return { exchange, text: levelingLogExchangeText(exchange, logId) };
 }

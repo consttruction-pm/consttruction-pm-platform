@@ -2698,7 +2698,10 @@ export function reportGroupsDialogMarkup(optionsInput: DialogOptions): string {
  * through the settings contract's CAS, then executes the authoritative
  * calculation and reads the immutable leveling log back by its run identity —
  * Help's "Log to File" is that register, so the result section shows the
- * moves and conflicts the run recorded instead of a fake file write.
+ * moves and conflicts the run recorded instead of a fake file write. The
+ * register is also browsable: "Leveling log" lists the recorded runs newest
+ * first, one row opens its stored document, and Export hands on the document
+ * with the content hash the register computed for it.
  */
 export function levelResourcesDialogMarkup(optionsInput: DialogOptions): string {
   const { locale } = optionsInput;
@@ -2755,6 +2758,7 @@ export function levelResourcesDialogMarkup(optionsInput: DialogOptions): string 
       : esc(t(locale, "Engine defaults; nothing is stored yet.", "پیش‌فرض‌های موتور؛ هنوز چیزی ذخیره نشده است."))
     : esc(t(locale, "Loading the stored settings…", "در حال خواندن تنظیمات ذخیره‌شده…"));
   const result = state?.result ?? null;
+  const viewingLogId = state?.viewingLogId ?? null;
   const moveRows = (result?.moves ?? [])
     .map(
       (move) =>
@@ -2770,11 +2774,46 @@ export function levelResourcesDialogMarkup(optionsInput: DialogOptions): string 
   const resultBody = !result
     ? ""
     : `<fieldset class="cp-dialog-group" data-lr-result>
-        <legend>${esc(t(locale, "Last run", "آخرین اجرا"))}</legend>
+        <legend>${esc(viewingLogId ? t(locale, `Leveling log ${viewingLogId}`, `لاگ ترازبندی ${viewingLogId}`) : t(locale, "Last run", "آخرین اجرا"))}</legend>
         <p class="cp-dialog-note" data-lr-result-verdict>${esc(t(locale, `Run ${result.runIdentity ?? ""} recorded: ${result.verdict ?? "recorded"}.`, `اجرا ${result.runIdentity ?? ""} ثبت شد: ${result.verdict ?? "ثبت‌شده"}.`))}</p>
         ${moveRows ? `<table class="cp-dialog-table" data-lr-move-table><thead><tr><th>${esc(t(locale, "Activity", "فعالیت"))}</th><th>${esc(t(locale, "Direction", "جهت"))}</th><th>${esc(t(locale, "New Start", "شروع جدید"))}</th><th>${esc(t(locale, "Shift (working days)", "انتقال (روز کاری)"))}</th></tr></thead><tbody>${moveRows}</tbody></table>` : `<p class="cp-dialog-note" data-lr-move-empty>${esc(t(locale, "The run moved no activities.", "اجرا فعالیتی را جابجا نکرد."))}</p>`}
         ${conflictRows ? `<table class="cp-dialog-table" data-lr-conflict-table><thead><tr><th>${esc(t(locale, "Resource", "منبع"))}</th><th>${esc(t(locale, "Period", "دوره"))}</th><th>${esc(t(locale, "Demand", "نیاز"))}</th><th>${esc(t(locale, "Capacity", "ظرفیت"))}</th></tr></thead><tbody>${conflictRows}</tbody></table>` : ""}
-        <p class="cp-dialog-note" data-lr-result-note>${esc(t(locale, "Help's Log to File is the leveling register: every leveled run is recorded there; this view read the run's stored document.", "لاگ‌گیری Help همان دفتر ترازبندی است: هر اجرای ترازبندی‌شده در آن ثبت می‌شود؛ این نما سند ذخیره‌شدهٔ همان اجرا را خواند."))}</p>
+        <p class="cp-dialog-note" data-lr-result-note>${esc(viewingLogId
+          ? t(locale, "This is the stored document of the named run, read back from the leveling register; the register cannot be edited.", "این سند ذخیره‌شدهٔ اجرای نام‌برده است که از دفتر ترازبندی خوانده شد؛ دفتر قابل ویرایش نیست.")
+          : t(locale, "Help's Log to File is the leveling register: every leveled run is recorded there; this view read the run's stored document.", "لاگ‌گیری Help همان دفتر ترازبندی است: هر اجرای ترازبندی‌شده در آن ثبت می‌شود؛ این نما سند ذخیره‌شدهٔ همان اجرا را خواند."))}</p>
+      </fieldset>`;
+  // The register's own rows, in the order the list answered them. A row states its verdict and its
+  // three counts because that is what the register stores; nothing here recomputes a leveling run.
+  const history = state?.history ?? null;
+  const historyRows = (history?.rows ?? [])
+    .map(
+      (row) =>
+        `<tr data-lr-log-row="${esc(row.logId)}"><td>${esc(row.loggedAt ?? "—")}</td><td>${esc(row.verdict ?? "—")}</td><td>${row.movedActivityCount === null ? "—" : esc(String(row.movedActivityCount))}</td><td>${row.conflictCount === null ? "—" : esc(String(row.conflictCount))}</td><td>${row.deferredActivityCount === null ? "—" : esc(String(row.deferredActivityCount))}</td>
+          <td class="cp-dialog-actions">
+            <button type="button" data-lr-log-open="${esc(row.logId)}"${busy ? " disabled" : ""}>${esc(t(locale, "Open", "باز کردن"))}</button>
+            <button type="button" data-lr-log-export="${esc(row.logId)}"${busy ? " disabled" : ""}>${esc(t(locale, "Export", "خروجی"))}</button>
+          </td></tr>`,
+    )
+    .join("");
+  const verdictOptions = (history?.verdicts ?? [])
+    .map((verdict) => `<option value="${esc(verdict)}">${esc(verdict)}</option>`)
+    .join("");
+  // The list button and its filter follow the Leveling Priorities editor rather than the form's
+  // submit buttons: the select is deliberately unnamed, so the DOM draft mirror cannot revive a
+  // verdict filter for a register the reopen already cleared.
+  const historyBody = `<fieldset class="cp-dialog-group" data-lr-history>
+        <legend>${esc(t(locale, "Leveling log", "لاگ ترازبندی"))}</legend>
+        <div class="cp-dialog-row" data-lr-history-editor>
+          <select data-lr-verdict-select${busy ? " disabled" : ""}><option value="">${esc(t(locale, "Any verdict", "هر نتیجه"))}</option>${verdictOptions}</select>
+          <button type="button" data-lr-history-load${busy || !catalogue ? " disabled" : ""}>${esc(t(locale, "Show leveling log", "نمایش لاگ ترازبندی"))}</button>
+        </div>
+        ${state?.historyError ? `<p class="cp-dialog-error" data-lr-history-error>${esc(state.historyError)}</p>` : ""}
+        ${history && history.rows.length === 0
+          ? `<p class="cp-dialog-note" data-lr-history-empty>${esc(t(locale, "The register holds no leveling run for this project yet.", "دفتر ترازبندی هنوز اجرای این پروژه‌ای را نگه نمی‌دارد."))}</p>`
+          : ""}
+        ${historyRows ? `<table class="cp-dialog-table" data-lr-history-table><thead><tr><th>${esc(t(locale, "Logged", "ثبت"))}</th><th>${esc(t(locale, "Verdict", "نتیجه"))}</th><th>${esc(t(locale, "Moved", "جابجا شده"))}</th><th>${esc(t(locale, "Conflicts", "تعارض"))}</th><th>${esc(t(locale, "Deferred", "به تعویق"))}</th><th></th></tr></thead><tbody>${historyRows}</tbody></table>` : ""}
+        ${state?.exportText ? `<pre class="cp-dialog-note" data-lr-export-text>${esc(state.exportText)}</pre>` : ""}
+        ${state?.exportError ? `<p class="cp-dialog-error" data-lr-export-error>${esc(state.exportError)}</p>` : ""}
       </fieldset>`;
   return shell(
     locale,
@@ -2813,6 +2852,7 @@ export function levelResourcesDialogMarkup(optionsInput: DialogOptions): string 
         <button type="submit" class="cp-dialog-primary" name="levelResourcesAction" value="run"${busy || !catalogue ? " disabled" : ""}>${esc(t(locale, "Level Resources", "ترازبندی منابع"))}</button>
         <button type="submit" name="levelResourcesAction" value="reload"${busy ? " disabled" : ""}>${esc(t(locale, "Reload stored settings", "بازخوانی تنظیمات ذخیره‌شده"))}</button>
       </div>
+      ${historyBody}
       ${resultBody}
       ${state?.busy ? `<p class="cp-dialog-note" data-lr-busy>${esc(t(locale, "Working…", "در حال کار…"))}</p>` : ""}`,
   );
