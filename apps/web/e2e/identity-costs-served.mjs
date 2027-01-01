@@ -5,8 +5,8 @@
  * that answers with a POST. Six GETs bring the cost families, the baseline register and the workbench context, and
  * two POSTs — `/p6/earned-value` and `/p6/earned-value/periods` — bring the twelve header figures, the 48 WBS
  * rollups and the 23-row period series. Those two POSTs are read boundaries: `workbench_cost_read_routes` on the
- * first and `workbench_cost_period_read_routes` on the second, `project_lifecycle_routes.py:12468-12473` and
- * `:12474`. The tab's whole vocabulary depends on that being true on a running server rather than in a comment, so
+ * first and `workbench_cost_period_read_routes` on the second, `project_lifecycle_routes.py:12496-12501` and
+ * `:12531`. The tab's whole vocabulary depends on that being true on a running server rather than in a comment, so
  * this leg brackets the tab's own navigation with `GET /api/projects/<id>` on both sides and fails if the project
  * revision moved by one. A fixture can say "the POST is a read" forever; only a served runtime can contradict it.
  *
@@ -32,7 +32,7 @@
  *
  * Deliberate limits. No write is sent. The account, expense and period families answer POST, PATCH and DELETE
  * behind `PROJECT_WRITE`, an owned checkout lease and an integer `expected_revision`
- * (`project_lifecycle_routes.py:3591-3599`, `:9462-9560`), and this leg has no authorization to move a cost, so the
+ * (`project_lifecycle_routes.py:3599-3607`, `:9470-9568`), and this leg has no authorization to move a cost, so the
  * write claim here is the narrower one the tab actually makes: it offers one affordance, `cost-write-blocked`, and
  * that answers from the client. The English sentences are matched against the shipped dictionary's own templates,
  * fetched from `i18n.js` inside the page, because the leg boots in `en` and the Persian half of the same claims is
@@ -1530,16 +1530,16 @@ async function main() {
           && read.dom.costChipCount === fmt(fold.census.rollups),
         { chip: costs && costs.count, harvested: read.dom.costChipCount, rollups: fold.census.rollups });
       /* `ENG_TABS` (screens-eng.js:17-28) is the authority for which tabs exist; a bound tab counts its own read
-         only while that read is ready (screens-eng.js:92-102), so the five bound tabs this session never opened
-         carry no number, and the four sample tabs never carry one. */
+         only while that read is ready (screens-eng.js:92-102), so the six bound tabs this session never opened
+         carry no number, and the three sample tabs never carry one. */
       const bound = chips.filter((c) => ["#/engineering/gantt", "#/engineering/wbs", "#/engineering/activities",
-        "#/engineering/resources", "#/engineering/relationships"].includes(c.href));
+        "#/engineering/resources", "#/engineering/relationships", "#/engineering/calendars"].includes(c.href));
       record("CS-NAV-a-bound-tab-this-session-never-opened-prints-no-number",
-        bound.length === 5 && bound.every((c) => c.count === null), bound.map((c) => [c.href, c.count]));
+        bound.length === 6 && bound.every((c) => c.count === null), bound.map((c) => [c.href, c.count]));
       const sample = chips.filter((c) => ["#/engineering/progress", "#/engineering/baselines",
-        "#/engineering/calendars", "#/engineering/reports"].includes(c.href));
+        "#/engineering/reports"].includes(c.href));
       record("CS-NAV-every-still-sample-tab-has-no-count",
-        sample.length === 4 && sample.every((c) => c.count === null), sample.map((c) => [c.href, c.count]));
+        sample.length === 3 && sample.every((c) => c.count === null), sample.map((c) => [c.href, c.count]));
       record("CS-NAV-the-ten-tabs-are-the-shell-s-own-list",
         chips.length === 10 && chips.filter((c) => c.current).length === 1,
         chips.map((c) => [c.href, c.current, c.count]));
@@ -1547,12 +1547,12 @@ async function main() {
         read.dom.actions.filter((a) => a !== "source-retry" && a !== "cost-write-blocked" && a !== "export").length === 0,
         read.dom.actions);
       requests.length = 0;
-      await page.evaluate(`location.hash = "#/engineering/calendars"`);
-      const onSample = await page.waitFor(`(() => Boolean(document.querySelector(".cal-cell"))
-        && !document.querySelector("[data-cost-served]"))()`, "the calendars tab paints instead", PAINT_WAIT)
+      await page.evaluate(`location.hash = "#/engineering/progress"`);
+      const onSample = await page.waitFor(`(() => document.querySelectorAll(".detail-table tbody tr").length > 0
+        && !document.querySelector("[data-cost-served]"))()`, "the progress tab paints instead", PAINT_WAIT)
         .catch(() => false);
       const sampleTab = await page.evaluate(`(() => {
-        return { hash: location.hash, cells: document.querySelectorAll(".cal-cell").length,
+        return { hash: location.hash, cells: document.querySelectorAll(".detail-table tbody tr").length,
           served: Boolean(document.querySelector("[data-cost-served]")),
           actions: Array.from(document.querySelectorAll(".eng-workspace [data-action]")).map((n) => n.dataset.action) };
       })()`);

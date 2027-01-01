@@ -1001,21 +1001,21 @@ async function main() {
       record("WB-CHIP-wbs-tab-carries-the-served-project", live.meta.includes(target), live.meta);
       record("WB-CHIP-the-nav-count-is-the-answered-nodes",
         Number(String(live.nav || "").replace(/[^\d]/g, "")) === truth.count, { chip: live.nav, route: truth.count });
-      /* And the sibling moves again. Map item 25 bound the gantt route and deleted the authored schedule that
-         made it the sample side of this comparison, and map item 26 bound relationships and deleted the
-         prototype link table the leg stepped to next. Calendars is the sample side now: it paints the
-         prototype's calendar book over the prototype's activities, and holds no served node, no
-         `data-wbs-tree` and no bound row of any kind. */
-      await page.evaluate(`location.hash = "#/engineering/calendars"`);
+      /* And the sibling moves again. Map item 25 bound the gantt route, item 26 the relationships network,
+         and item 28 the calendars register - each deleted the authored table this leg stepped to next.
+         Progress is the sample side now: it paints the module's own milestones and legend over the
+         prototype's curve, and holds no served node, no `data-wbs-tree` and no bound row of any kind.
+         The claim is the one the pair can make: sample in, sample drawn, nothing asked. */
+      await page.evaluate(`location.hash = "#/engineering/progress"`);
       await page.waitFor(
-        `(() => document.querySelectorAll("tr[data-cal]").length > 0 && Boolean(document.querySelector(".cal-cell")))()`,
-        "the calendars tab paints its authored book", PAINT_WAIT,
+        `(() => document.querySelectorAll(".detail-table tbody tr").length > 0 && document.querySelectorAll(".legend-item").length > 0)()`,
+        "the progress tab paints its authored milestones", PAINT_WAIT,
       );
       const sibling = await page.evaluate(`(() => ({
         chip: (document.querySelector(".statusbar__demo") || {}).textContent || "",
         boundRows: document.querySelectorAll("tr.wbs-row").length,
         wbsTree: Boolean(document.querySelector("[data-wbs-tree]")),
-        authored: document.querySelectorAll("tr[data-cal]").length,
+        authored: document.querySelectorAll(".detail-table tbody tr").length,
       }))()`);
       observed.chip_sibling = sibling;
       record("WB-CHIP-sibling-tab-is-labelled-sample", /demo|sample|نمونه/i.test(sibling.chip), sibling.chip);
@@ -1148,8 +1148,14 @@ async function main() {
     await scenario("WB-QUIET", "the bound tab loads without a thrown error or a console fault", async () => {
       record("WB-QUIET-no-exceptions", exceptions.length === 0, exceptions.slice(0, 3));
       record("WB-QUIET-no-console-errors", consoleErrors.length === 0, consoleErrors.slice(0, 3));
-      const unclaimed = apiFailures.filter((entry) => !CLAIMED.some((path) => String(entry.url).includes(path)));
+      /* The shell's own chrome asks `/api/admin/dashboard`, which a preview started for the witness answers
+         503 - the refusal item 27 named for the costs leg and the resources and calendars legs carry as their
+         chrome claim. The surface's claim is the strict half: nothing on any other address failed. */
+      const unclaimed = apiFailures.filter((entry) => !CLAIMED.some((path) => String(entry.url).includes(path))
+        && !String(entry.url).endsWith("/api/admin/dashboard"));
       record("WB-QUIET-the-surface-refused-nothing", unclaimed.length === 0, unclaimed.slice(0, 4));
+      record("WB-QUIET-the-chrome-failed-on-nothing-but-its-own-dashboard",
+        apiFailures.every((entry) => String(entry.url).endsWith("/api/admin/dashboard")), apiFailures.slice(0, 4));
     });
 
     await page.screenshot("identity-wbs-tree.png", { x: 0, y: 0, width: 1440, height: 1000, scale: 1 });

@@ -11,7 +11,7 @@ import {
 import { calendarBook, CAL_SCOPES } from "./calendars.js";
 import { resourceBook, RES_TYPE_LABEL, RATE_TYPES, PROFICIENCY_LEVELS } from "./resources.js";
 import { lineChart, sparkline } from "./charts.js";
-import { workbenchView, workbenchSections, workbenchAction, resourcesView, resourcesSections, activitiesView, activitiesSections, wbsView, wbsSections, ganttView, ganttSections, relationshipsView, relationshipsSections, costsView, costsSections } from "./source.js";
+import { workbenchView, workbenchSections, workbenchAction, resourcesView, resourcesSections, activitiesView, activitiesSections, wbsView, wbsSections, ganttView, ganttSections, relationshipsView, relationshipsSections, costsView, costsSections, calendarsView, calendarsSections } from "./source.js";
 
 /* One section frame for every data state a bound screen can be in: the read is running, it answered,
    it answered with nothing, or the platform refused it and gave a code. A refusal never silently
@@ -2699,6 +2699,131 @@ export function renderCostsServed(state) {
         series: reads.series == null ? "—" : reads.series,
       }))}</span>
       <span class="mono tertiary" style="font-size:10px">${esc(t(L, "eng.csSentNote", { get: fmtNum(L, 6), post: fmtNum(L, 2) }))}</span>
+    </div>
+  </div>`;
+}
+/* The Engineering calendars tab as the platform answers it (mission unit 2). One page, four reads: the
+   catalog, and - per calendar the catalog names - its stored snapshot, its usages and its day facts. Field
+   labels are the read model's own member names on purpose: a planner reads them back out of the API, so
+   translating them would print a name the answer never sent. A refused follow-up prints the route's own code
+   beside its calendar instead of an invented figure. */
+export function renderCalendarsServed(state) {
+  const L = state.lang;
+  const view = calendarsView();
+  const sections = calendarsSections() || {};
+  const rows = (view && view.rows) || [];
+  const reads = (view && view.reads) || {};
+  const na = `<span class="tertiary">${esc(t(L, "eng.resServedNoValue"))}</span>`;
+  const cell = (value) => (value == null ? na : `<span class="mono">${esc(String(value))}</span>`);
+  const member = (name) => `<span class="caps-label mono">${esc(name)}</span>`;
+  const fact = (name, value) => `<div class="res-fact">${member(name)}<span>${value}</span></div>`;
+  const sel = rows.find((r) => r.id === state.eng.calServedSel) || rows[0] || null;
+  const refusal = (err) => (err && err.code ? `<span class="mono" style="color:var(--cubi-error)">${esc(err.code)}</span>` : na);
+
+  const catalogRows = rows.map((r) => `<tr data-cal-row="${esc(r.id)}" data-cal-version="${esc(r.version)}"${sel && sel.id === r.id ? ' class="is-selected"' : ""}>
+    <td>${esc(r.name || "")}</td>
+    <td class="mono">${esc(r.id)}</td>
+    <td class="mono">${esc(r.version)}</td>
+    <td class="mono">${esc(r.kind || "")}</td>
+    <td class="mono">${esc(r.calendarType || "")}</td>
+    <td class="mono">${r.baseId ? esc(r.baseId) + (r.baseVersion ? " / " + esc(r.baseVersion) : "") : esc(t(L, "eng.calBaseNone"))}</td>
+    <td>${r.schedulable === false ? `<span class="badge badge--warning">${esc(t(L, "eng.calServedUnschedulable"))}</span>` : `<span class="badge badge--info">schedulable</span>`}</td>
+    <td class="num mono">${r.usageTotal == null ? na : esc(r.usageTotal)}</td>
+    <td class="num mono">${esc(String(r.overrides.length))}</td>
+  </tr>`).join("");
+
+  const snapMembers = sel && sel.snapshot && typeof sel.snapshot === "object" ? Object.entries(sel.snapshot) : [];
+  const usageCounts = sel && sel.usageCounts ? Object.entries(sel.usageCounts) : [];
+  const usageRows = (sel ? sel.usages : []).slice(0, 50).map((u) => `<tr>
+    <td class="mono">${esc(u && u.kind != null ? String(u.kind) : "")}</td>
+    <td class="mono">${esc(u && u.reference_id != null ? String(u.reference_id) : "")}</td>
+    <td class="mono" style="font-size:10.5px">${esc(JSON.stringify((u && u.details) || {}).slice(0, 120))}</td>
+  </tr>`).join("");
+  const overrideRows = (sel ? sel.overrides : []).map((o) => `<tr>
+    <td class="mono">${esc(o.date || "")}</td>
+    <td>${o.working === false ? `<span class="badge badge--warning">working=false</span>` : `<span class="badge badge--info">working=true</span>`}</td>
+    <td class="mono">${esc(o.source || "")}</td>
+  </tr>`).join("");
+
+  return `<div class="page" style="max-width:none;padding:14px 16px">
+    <div class="page-head">
+      <div><div class="caps-label page-head__eyebrow">${esc(t(L, "eng.tabCalendars"))}</div>
+        <h1 class="page-head__title">${esc(t(L, "eng.calendarsTitle"))}</h1>
+        <p class="page-head__sub">${esc(t(L, "eng.calServedSub"))}</p></div>
+      <div class="page-head__actions">
+        <span class="badge badge--info mono">${esc((view && view.contract) || "-")}</span>
+        <span class="badge badge--info">${esc(t(L, "eng.calServedCatalog"))}: ${esc(String(rows.length))}</span>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card__head"><h2 class="card__title">${esc(t(L, "eng.calServedCatalog"))}</h2>
+        <span class="caps-label mono">GET /p6/calendars</span></div>
+      <div class="dt-wrap"><table class="dt" data-cal-catalog>
+        <thead><tr><th>${esc(t(L, "common.name"))}</th><th>calendar_id</th><th>calendar_version</th><th>kind</th><th>calendar_type</th><th>base_calendar_id / base_calendar_version</th><th>schedulable</th><th class="num">total</th><th class="num">overrides</th></tr></thead>
+        <tbody>${catalogRows || `<tr><td colspan="9">${na}</td></tr>`}</tbody>
+      </table></div>
+    </div>
+    ${sel ? `<div class="ent-grid" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr);margin-top:12px" data-cal-detail="${esc(sel.id)}">
+      <div class="card">
+        <div class="card__head"><h2 class="card__title">${esc(t(L, "eng.calDetail"))}: ${esc(sel.name || sel.id)}</h2>
+          <span class="caps-label mono">GET /p6/calendars/${esc(sel.id)}/${esc(sel.version)}/snapshot</span></div>
+        <div class="card__body">
+          <div class="res-facts">
+            ${fact("calendar_id", cell(sel.id))}
+            ${fact("calendar_version", cell(sel.version))}
+            ${fact("kind", cell(sel.kind))}
+            ${fact("calendar_type", cell(sel.calendarType))}
+            ${fact("name", cell(sel.name))}
+            ${fact("record_revision", cell(sel.recordRevision))}
+            ${fact("base_calendar_id", cell(sel.baseId))}
+            ${fact("base_calendar_version", cell(sel.baseVersion))}
+            ${fact("schedulable", sel.schedulable == null ? na : `<span class="mono">${esc(String(sel.schedulable))}</span>`)}
+          </div>
+          <h3 class="card__title" style="margin-top:10px">${esc(t(L, "eng.calServedSnapshot"))}</h3>
+          ${sel.snapshotError ? `<p class="tertiary">${esc(t(L, "eng.calServedRefused"))} ${refusal(sel.snapshotError)}</p>` : ""}
+          <div class="res-facts">${snapMembers.map(([k, v]) => fact(k, `<span class="mono" style="font-size:10.5px;word-break:break-all">${esc(JSON.stringify(v))}</span>`)).join("") || (sel.snapshotError ? "" : `<div class="res-fact">${na}</div>`)}</div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card__head"><h2 class="card__title">${esc(t(L, "eng.calServedUses"))}</h2>
+          <span class="caps-label mono">GET /p6/calendars/${esc(sel.id)}/${esc(sel.version)}/uses</span></div>
+        <div class="card__body">
+          ${sel.usageError ? `<p class="tertiary">${esc(t(L, "eng.calServedRefused"))} ${refusal(sel.usageError)}</p>` : `
+          <div class="res-facts">
+            ${fact("total", cell(sel.usageTotal))}
+            ${usageCounts.map(([k, v]) => fact("counts." + k, cell(v))).join("")}
+          </div>
+          <div class="dt-wrap" style="margin-top:8px"><table class="dt" data-cal-uses>
+            <thead><tr><th>kind</th><th>reference_id</th><th>details</th></tr></thead>
+            <tbody>${usageRows || `<tr><td colspan="3">${na}</td></tr>`}</tbody>
+          </table></div>`}
+        </div>
+      </div>
+      <div class="card" style="grid-column:1/-1">
+        <div class="card__head"><h2 class="card__title">${esc(t(L, "eng.calServedOverrides"))}</h2>
+          <span class="caps-label mono">GET /p6/calendars/${esc(sel.id)}/${esc(sel.version)}/day-facts</span></div>
+        <div class="card__body">
+          ${sel.factsError ? `<p class="tertiary">${esc(t(L, "eng.calServedRefused"))} ${refusal(sel.factsError)}</p>` : `
+          <div class="dt-wrap"><table class="dt" data-cal-overrides>
+            <thead><tr><th>date</th><th>working</th><th>source</th></tr></thead>
+            <tbody>${overrideRows || `<tr><td colspan="3">${na}</td></tr>`}</tbody>
+          </table></div>`}
+        </div>
+      </div>
+    </div>` : ""}
+    <div class="card" style="margin-top:12px">
+      <div class="card__head"><h2 class="card__title">${esc(t(L, "eng.calServedReads"))}</h2>
+        <span class="caps-label mono">${esc(t(L, "eng.calServedReadsNote"))}</span></div>
+      <div class="card__body"><div class="res-facts">
+        ${fact("catalog", cell(reads.catalog))}
+        ${fact("snapshots", cell(reads.snapshots))}
+        ${fact("snapshot_errors", cell(reads.snapshotErrors))}
+        ${fact("usages", cell(reads.usages))}
+        ${fact("usage_errors", cell(reads.usageErrors))}
+        ${fact("day_facts", cell(reads.facts))}
+        ${fact("day_fact_errors", cell(reads.factsErrors))}
+        ${fact("write_requests", `<span class="mono">0</span>`)}
+      </div></div>
     </div>
   </div>`;
 }

@@ -25,13 +25,13 @@ export const MODE_LIVE = "live-cubi";
    environment at a time in the owner's order (Enterprise, Scenario, Reports,
    Assistant, Workbench); an unbound environment keeps the sample model and says so. With the
    Workbench bound last, no identity *environment* reads the sample set any more.
-   `resources`, `activities`, `wbs`, `gantt`, `relationships` and `costs` are different in kind and are
-   named here anyway: they are the six bound surfaces inside the Engineering environment, whose other tabs
-   (progress, baselines, calendars, reports) are still the prototype's. So for those six tabs the printed
+   `resources`, `activities`, `wbs`, `gantt`, `relationships`, `costs` and `calendars` are different in kind
+   and are named here anyway: they are the seven bound surfaces inside the Engineering environment, whose
+   other tabs (progress, baselines, reports) are still the prototype's. So for those seven tabs the printed
    mode is the surface's, not the environment's — see `surfaceMode`
    and the status line in app.js — and an unbound Engineering tab must never inherit any bound name's live
    claim. They are data ids and not routed environments: no visitor can ask for `/identity/activities`. */
-export const BOUND_ENVIRONMENTS = ["enterprise", "scenario", "reports", "assistant", "workbench", "resources", "activities", "wbs", "gantt", "relationships", "costs"];
+export const BOUND_ENVIRONMENTS = ["enterprise", "scenario", "reports", "assistant", "workbench", "resources", "activities", "wbs", "gantt", "relationships", "costs", "calendars"];
 
 const EVM_READ_CONTRACT = "p6-earned-value-read-model.v1";
 const EVM_PERIOD_CONTRACT = "p6-earned-value-period-series.v1";
@@ -50,7 +50,7 @@ const ACTION_RUNTIME_CONTRACT = "ai-action-runtime.v1";
    register (which is the only route on this environment that states a date something is due). */
 const PORTFOLIO_SELECTION_CONTRACT = "cubi-portfolio-selection.v1";
 const RISK_REGISTER_CONTRACT = "p6-risk-api.v1";
-/* The turn route's own stated limits (project_lifecycle_routes.py:11208-11335), kept
+/* The turn route's own stated limits (project_lifecycle_routes.py:11209-11336), kept
    here so the client trims to what the server accepts rather than sending a body the
    route answers 400 to. */
 const MAX_TURN_HISTORY = 12;
@@ -581,7 +581,7 @@ export function environmentDataMode(environment) {
    `p6/baselines/{id}/activities` or the answered `actual_start`/`actual_finish` — on an axis built from the
    dates the reads named, so the fixed `2026-09-01..2027-07-31` track, the weekend rule, the summary bars and
    the critical styling no longer stand under a live label either; `relationships` joins with unit 26: every row is a served edge of `p6/relationships` folded onto the activity master, so the authored 16-row network, its unitless lag column and its six critical badges no longer stand under a live label either. */
-const BOUND_TABS = { engineering: ["resources", "activities", "wbs", "gantt", "relationships", "costs"] };
+const BOUND_TABS = { engineering: ["resources", "activities", "wbs", "gantt", "relationships", "costs", "calendars"] };
 
 export function surfaceMode(environment, tab) {
   if (tab && (BOUND_TABS[environment] || []).includes(tab)) return environmentDataMode(tab);
@@ -1202,7 +1202,7 @@ function failReports(error) {
 }
 
 /* Measured: `GET /api/session` answers the session flat — user_id, tenant_id, roles,
-   expires_at (construction_pm/http/project_lifecycle_routes.py:1988). A wrapped form is
+   expires_at (construction_pm/http/project_lifecycle_routes.py:1989). A wrapped form is
    accepted too, so a proxy that nests it cannot erase the actor the platform named. */
 function sessionActor(payload) {
   const record = payload && payload.session ? payload.session : payload;
@@ -1751,8 +1751,8 @@ function planModel(payload) {
   };
 }
 
-/* A proposal record, from the runtime's own serialisation (project_lifecycle_routes.py:11415 and
-   :11305, which are the same field list). Nothing is derived from it: `is_stale` and
+/* A proposal record, from the runtime's own serialisation (project_lifecycle_routes.py:11416 and
+   :11306, which are the same field list). Nothing is derived from it: `is_stale` and
    `requires_human_approval` are the runtime's answers, not a client's inference. */
 function proposalRecord(record) {
   if (!record) return null;
@@ -1779,7 +1779,7 @@ function proposalRows(payload) {
   return ((payload && payload.proposals) || []).map(proposalRecord).filter(Boolean);
 }
 
-/* The turn route's success shape is read from the route (project_lifecycle_routes.py:11359), not
+/* The turn route's success shape is read from the route (project_lifecycle_routes.py:11360), not
    measured on this preview, because the composed preview keeps the provider off and every turn
    answers 503. `kind` is one of answer|query|action_proposal|clarification and `code` the language
    engine's own reason (NO_MATCH, AMBIGUOUS, MISSING_PARAMETERS, INVALID_PARAMETER,
@@ -1851,7 +1851,7 @@ function buildAssistantSections({ contextRead, proposalsRead, planRead, turnRead
 
 /* The route caps its own request: an integer revision, a message of 1..6000 characters, at most
    twelve history entries of at most 4000 characters each and 12000 characters in all
-   (project_lifecycle_routes.py:11227-11232). Trimming to those limits here keeps a long working
+   (project_lifecycle_routes.py:11228-11233). Trimming to those limits here keeps a long working
    session asking the route something it accepts, and drops from the oldest end so what stays is
    what the visitor last saw. */
 function turnHistory() {
@@ -2082,7 +2082,7 @@ export function clearAssistantThread() {
    every SHIPPED provider with its environment-presence state, and the chat route runs one model turn
    through the gateway (Provider -> adapter -> AI Gateway -> Tool Registry -> CUBI Core API). The two
    contracts were measured on `src/construction_pm/http/project_lifecycle_routes.py` (status at
-   :11253, chat at :11404). Credentials never reach this document: the status read carries the NAME
+   :11254, chat at :11405). Credentials never reach this document: the status read carries the NAME
    of an environment variable and a presence boolean, and nothing else exists to print. When the
    composition is not wired the route itself answers 503 AI_PROVIDERS_NOT_CONFIGURED, which the card
    prints verbatim — the gateway's absence is a served state, not an invented one, and the native
@@ -2671,7 +2671,7 @@ export function loadWorkbench({ force = false } = {}) {
    environment, so it is named by the routes every environment already reads instead of by a
    string this document writes down. Measured contract: `GET /api/session` answers the session
    flat — user_id, tenant_id, roles, expires_at — and no display name
-   (construction_pm/http/project_lifecycle_routes.py:1988), while the platform's own name for a
+   (construction_pm/http/project_lifecycle_routes.py:1989), while the platform's own name for a
    user lives in the enterprise catalogue, `GET /api/enterprise/users`, whose seeded rows set
    `display_name` to `display_name or user_id` (construction_pm/enterprise_workbench_http.py:264).
    The chip repeats that same fallback rather than composing a person in the browser, and it says
@@ -2757,7 +2757,7 @@ export function loadIdentityActor({ force = false } = {}) {
 
    Choosing a platform group is the one write this environment offers, and it is a write the
    selection route already documents rather than a new endpoint: the dispatch at
-   src/construction_pm/http/project_lifecycle_routes.py:2096 answers GET, PUT and POST for
+   src/construction_pm/http/project_lifecycle_routes.py:2097 answers GET, PUT and POST for
    `/api/session/portfolio` on one handler, and states in its own comment that PUT is canonical
    while POST answers the identical single-value write "because the client transport guarantees
    post() and only optionally put()". The identity transport is that client — `postJson` at
@@ -2819,12 +2819,12 @@ export function workbenchAction() {
        each row `{contract_version: "p6-resource-api.v1", kind: "p6_resource", scope, resource}` and
        `resource` carrying exactly `resource_id, name, resource_type, parent_resource_id, calendar_id,
        default_units_per_time, unit_of_measure, email, is_active, record_revision`
-       (http/project_lifecycle_routes.py:3453 matched, :3477-3480 built).
+       (http/project_lifecycle_routes.py:3454 matched, :3478-3481 built).
      · `GET …/p6/resource-assignments` → 200, 240 rows, `p6-resource-read-api.v1`, the roll-up this
        screen's Units and Cost columns had been inventing.
      · `GET …/p6/resource-spreads` → **404 `ROUTE_NOT_FOUND`, `retryable: false`,
        `message_key: "error.route.not_found"`** — the route is composed only when its API kwarg is
-       present (`http/project_lifecycle_routes.py:10277`), and this preview does not pass it. So the
+       present (`http/project_lifecycle_routes.py:10278`), and this preview does not pass it. So the
        usage curve is refused by the server, not by this document: the first refusal in this line that
        a booted page witnesses rather than a fixture scripts.
      · `?limit=3` on the pool read still answers 40 rows — the same ignored parameter item 19 measured
@@ -3070,25 +3070,25 @@ function pendingResourcesView() {
        route answered for the project under the visitor's eyes, and a register project reads as empty.
      · `GET …/p6/wbs` → 200, `p6-wbs-master-api.v1`, rows `{kind, wbs:{wbs_id, parent_kind, parent_wbs_id,
        code, name, sequence_number, record_revision, status, percent_complete_technique, percent_complete}}`
-       (`p6_wbs_master_api.py:77-89`, envelope at `http/project_lifecycle_routes.py:4857-4861`). That is
+       (`p6_wbs_master_api.py:77-89`, envelope at `http/project_lifecycle_routes.py:4858-4862`). That is
        the read a served `wbs_id` becomes a code through; the activity answer itself carries the id only.
      · `GET …/p6/relationships` → **200**, envelope `{contract_version, relationships}` with one row per
        edge, `{kind: "p6_relationship", scope, relationship:{relationship_id, predecessor_id,
        successor_id, relationship_type, lag_value, lag_unit, record_revision}}` (`p6_relationship_api.py:39-53`,
-       envelope at `http/project_lifecycle_routes.py:5040-5042`). The handler serves it whenever the
+       envelope at `http/project_lifecycle_routes.py:5041-5043`). The handler serves it whenever the
        composition was handed a relationship repository, and this preview hands it one
-       (`preview/runtime.py:3178`, into the app built at :3151; api at
-       `http/production_composition.py:2238-2246`, kwarg at :2395). Measured on the booted page: 200 with
+       (`preview/runtime.py:3179`, into the app built at :3152; api at
+       `http/production_composition.py:2432-2440`, kwarg at :2637). Measured on the booted page: 200 with
        238 rows for `CUBI-REF-003`, `lag_value` a decimal string like the duration. So the edges this tab
        paints are the platform's, and the arrows the sample drew are gone.
      · bare `GET …/p6/layouts` → **404 `ROUTE_NOT_FOUND`** as well: the layout family *is* composed here
-       (`preview/runtime.py:3193`), but every layouts route is addressed `/p6/layouts/{scope}/{view_id}`
-       (`http/project_lifecycle_routes.py:10987`), and an activity answer carries no layout id to ask with.
+       (`preview/runtime.py:3202`), but every layouts route is addressed `/p6/layouts/{scope}/{view_id}`
+       (`http/project_lifecycle_routes.py:10988`), and an activity answer carries no layout id to ask with.
      · `?limit=3` on the activities read still answers every row — the same ignored parameter item 19 and
        item 21 measured on the other families — and `GET …/p6/activities/{id}/links` and GET on
        `…/p6/activity-operations` are 404 too, so there is nothing here for the tab to enumerate.
-     · `POST …/p6/activity-operations` **is** composed (`preview/runtime.py:3163`, handler at
-       `http/project_lifecycle_routes.py:4644`), so unlike the pool this screen's writes are reachable: the
+     · `POST …/p6/activity-operations` **is** composed (`preview/runtime.py:3164`, handler at
+       `http/project_lifecycle_routes.py:4645`), so unlike the pool this screen's writes are reachable: the
        bound tab refuses them by choice, and the leg counts the absence of any non-GET in its census.
 
    Nothing in this block falls back to the sample schedule. A row the platform did not answer is absent;
@@ -3431,7 +3431,7 @@ function pendingActivitiesView() {
        node shaped `{contract_version, kind: "p6_wbs_master", scope, wbs, milestones}` with `wbs` carrying
        exactly the ten members `_dto` builds — `wbs_id, parent_kind, parent_wbs_id, code, name,
        sequence_number, record_revision, status, percent_complete_technique, percent_complete`
-       (`p6_wbs_master_api.py:66-92`, envelope at `http/project_lifecycle_routes.py:4863-4867`). The answer
+       (`p6_wbs_master_api.py:66-92`, envelope at `http/project_lifecycle_routes.py:4864-4868`). The answer
        carries **no dates and no cost anywhere**: the sample explorer this unit replaced printed a start, a
        finish, a percentage and a cost per node (`renderWbsExplorer`/`wbsNodeRow` at `317b54142`, computed over
        `eng-model.js nodeStats`), and this read does not answer them.
@@ -3459,7 +3459,7 @@ function pendingActivitiesView() {
        `CUBI-REF-003`'s 145, and no row names a node the read did not list. So most served nodes have no
        activity under them, and the tab says which, rather than drawing a tree of only the populated branch.
      · `POST …/p6/wbs` **is** composed on this runtime and answers 201 with the created row
-       (`http/project_lifecycle_routes.py:4868-4876`) — the opposite of the resource pool, where the write
+       (`http/project_lifecycle_routes.py:4876-4884`) — the opposite of the resource pool, where the write
        family is absent. The tab still sends nothing: the unit binds reads, and the leg counts the absence of
        any non-GET the way item 21 and item 22 count it.
 
@@ -3586,7 +3586,7 @@ function buildWbsView({ projectId, nodesRead, scheduleRead }) {
     nodes,
     /* The write family exists on this runtime; the tab's choice not to use it is stated, not implied by a
        missing route. The card prints `refused: null` and the reason next to the disabled control. */
-    writes: { composed: true, attempted: false, route: "POST …/p6/wbs → 201 (project_lifecycle_routes.py:4868-4876)" },
+    writes: { composed: true, attempted: false, route: "POST …/p6/wbs → 201 (project_lifecycle_routes.py:4876-4884)" },
     nodeError: nodesRead.ok
       ? (contractMismatch(nodesRead.payload && nodesRead.payload.contract_version, WBS_NODE_CONTRACT) ? CONTRACT_MISMATCH.code : null)
       : (nodesRead.error ? nodesRead.error.code : null),
@@ -3787,7 +3787,7 @@ function pendingWbsView() {
        base_calendar_id, base_calendar_version, schedulable}`). So a non-working band may be drawn for
        the served day and for no other; the sample's Saturday/Sunday shading is deleted, not relabelled.
      · **No computed CPM read answers over GET.** `GET …/p6/schedule/snapshots` → **405** (the handler is
-       POST-only, `http/project_lifecycle_routes.py:3951-3958`), `GET …/p6/comparisons/latest` → **409**,
+       POST-only, `http/project_lifecycle_routes.py:3952-3959`), `GET …/p6/comparisons/latest` → **409**,
        `GET …/p6/earned-value` → **404**, `GET …/p6/summarize` → 200 with no date leaf anywhere in it.
        The platform has the fields — `ai_action_read_tools.py:269-279` names early/late/float and
        `:290-291` says criticality comes from "the same Shared Core CPM run the Gantt uses" — but that is
@@ -4358,12 +4358,12 @@ function pendingGanttView() {
        (`scheduling/time_duration.py:11-12`) and answered **`working-day` on all 735 rows**, so the unit is
        printed beside the number instead of the page's bare, unitless `lag` column.
      · `GET …/p6/relationships/lag-calendar` → **200**, `p6-relationship-lag-api.v1`, envelope
-       `{contract_version, assignments}` (`http/project_lifecycle_routes.py:5060-5065`) with **zero
+       `{contract_version, assignments}` (`http/project_lifecycle_routes.py:5061-5066`) with **zero
        assignments on all five projects**. The per-edge lag-calendar override register is a real served
        family that is empty here, which is what its card says.
      · `GET …/p6/relationships/{id}` → 200 with the byte-identical `relationship` object for an id the
        list answered; a planted id → **404** carrying `{code, retryable, message_key, available_actions}`
-       with `P6_RELATIONSHIP_NOT_FOUND` (`:5072-5076`). An id is a real address, so the row prints one.
+       with `P6_RELATIONSHIP_NOT_FOUND` (`:5073-5077`). An id is a real address, so the row prints one.
      · **The list route filters nothing.** `?predecessor_id=<a served id>` and `?page_size=1` each still
        answered the full 238 edges, so the type filter on this screen is the client narrowing a complete
        read and says so; changing it costs no request.
@@ -4374,7 +4374,7 @@ function pendingGanttView() {
        `…/p6/schedule/settings` names, and that read is made here for its name and its as-of date.
 
    The four write affordances stay in the document and change what they mean. `POST`, `PATCH` and `DELETE`
-   do exist on this family (`:5066-5111`, `p6_relationship_api.py:65-81`), each demanding
+   do exist on this family (`:5067-5112`, `p6_relationship_api.py:65-81`), each demanding
    `PROJECT_WRITE`, an owned checkout lease and an `expected_revision`; this line binds reads, and this cut
    sent no write verb, so the edits card carries `RELATIONSHIP_EDITS_NOT_BOUND` — a code the client
    observed, not a refusal a route issued — and the handler paths that reach it state that instead of
@@ -4827,14 +4827,14 @@ function pendingRelationshipsView() {
        `OPEN`**. The read carries no money for a period.
      · **Nothing earned-value answers over GET.** `GET …/p6/earned-value` → **404** `ROUTE_NOT_FOUND`, which is
        what this document already recorded at `source.js:3791`; `POST` with no body → **400**
-       `EVM_BASELINE_ID_REQUIRED`. The boundary is a read model reached by POST (`project_lifecycle_routes.py:12474`
+       `EVM_BASELINE_ID_REQUIRED`. The boundary is a read model reached by POST (`project_lifecycle_routes.py:12531`
        returns for any other method) and it requires the baseline id and the currency rather than guessing them: a
        guessed currency is refused `EVM_ACTUAL_CURRENCY_MISMATCH`.
      · `GET …/p6/baselines` → **200**, `p6-baseline-api.v1`, **one** baseline on each reference project
        (`CUBI-REF-001-BL-001`, `PRIMARY`, `source_revision 1`), so the id the POST needs is a served field, not a
        page constant. The Data Date comes from `GET …/workbench/context` (`2026-11-22` here), and the currency from
        the expense rows above — the same three-input rule the Reports environment already follows at
-       `:1498-1511`, and no client today's date.
+       `:1499-1512`, and no client today's date.
      · `POST …/p6/earned-value` → **200** with `p6-earned-value-read-model.v1` and twelve snapshot figures, each a
        decimal string: `planned_value 185888888.7371428571428571429`, `earned_value 185839305.40385`,
        `actual_cost 190671249.93`, `cost_variance -4831944.52615`, `schedule_variance -49583.3332928571428571429`,
@@ -4874,11 +4874,11 @@ function pendingRelationshipsView() {
      · **The two POSTs read and do not write.** Each pass bracketed them with the project revision the server
        reports for `GET …/api/projects/{id}`: `revision_before 1`, `revision_after 1` on all three reference
        projects and again on the fourth pass. The route computes the answer from stored facts and accepts no client
-       figure (`project_lifecycle_routes.py:12468-12473`), which is what lets a read-only tab ask it by POST at all.
+       figure (`project_lifecycle_routes.py:12496-12501`), which is what lets a read-only tab ask it by POST at all.
 
    The write affordances beside this tab stay in the document and change what they mean. Cost accounts are created
    by `POST …/p6/cost-accounts` behind `PROJECT_WRITE`, an owned checkout lease and an `expected_revision`
-   (`project_lifecycle_routes.py:3591-3599`), and expenses and financial periods answer their own POST/PATCH/DELETE
+   (`project_lifecycle_routes.py:3599-3607`), and expenses and financial periods answer their own POST/PATCH/DELETE
    pair; this cut sent no write verb — the eight requests are six GETs and two POSTs to read boundaries. So the
    edits card carries `COST_EDITS_NOT_BOUND`, a code the client observed about itself, and the `accounts` and
    `export` buttons in the tab's own toolbar are answered by the read-only notice rather than a dialog or a toast. */
@@ -4896,7 +4896,7 @@ const COST_EXPENSE_MONEY_FIELDS = ["planned_cost", "actual_cost", "remaining_cos
 
 /* One client-observed code, for the branch no read of this unit can reach. POST, PATCH and DELETE exist on these
    families behind `PROJECT_WRITE`, an owned checkout lease and an integer `expected_revision`
-   (`project_lifecycle_routes.py:3591-3599`, `:9462-9560`), and this cut measured reads only. Named the way
+   (`project_lifecycle_routes.py:3599-3607`, `:9470-9568`), and this cut measured reads only. Named the way
    `RELATIONSHIP_EDITS_NOT_BOUND` above is: what this client will not do, not a refusal a route issued. */
 const COST_EDIT_NOT_BOUND = { code: "COST_EDITS_NOT_BOUND", retryable: false };
 
@@ -5040,7 +5040,7 @@ function costSeriesRecord(row) {
 }
 
 /* The three POST inputs, each taken from a read rather than typed. The currency rule is the Reports
-   environment's (`:1506`): one distinct currency on the expense rows is a served fact, two are an ambiguity the
+   environment's (`:1507`): one distinct currency on the expense rows is a served fact, two are an ambiguity the
    tab states and does not resolve by preference. */
 function costEvmRequest({ baselineId, dataDate, currencies }) {
   return {
@@ -5345,5 +5345,227 @@ function pendingCostsView() {
     },
     evmCode: null,
     seriesCode: null,
+  };
+}
+/* ============================== the calendars register (mission unit 2) ==============================
+
+   Measured on the composed preview (`D:/Temp/ivid/probe-cal.log`, head 4415d0b7f, planner session,
+   2027-01-01): `GET /api/projects/{p}/p6/calendars` -> 200 `p6-calendar-read-api.v1`, `calendars[3]` with
+   rows `{calendar_id, calendar_version, kind, calendar_type, name, record_revision, base_calendar_id,
+   base_calendar_version, schedulable}` — this runtime seeds OFFICE and SITE as `working-day` and SHIFT as
+   `working-time`, each at version "1". Per calendar the list names three more addresses, each 200:
+   `/{id}/{v}/snapshot` `p6-calendar-read-api.v1` `{calendar, snapshot}`, `/{id}/{v}/uses`
+   `p6-calendar-usage-api.v1` `{calendar, total, counts, usages[]}` (OFFICE 163, SHIFT 0, SITE 297 here),
+   and `/{id}/{v}/day-facts` `p6-calendar-day-facts.v1` `{calendar, overrides[]}` with row
+   `{date, working, source}` (one local non-working override per seeded calendar).
+
+   GETs only. The catalog is the spine: without its id and version a follow-up has no address. The three
+   reads per calendar are addressed by exactly what the catalog answered, never by a guessed id. */
+
+const CAL_READ_CONTRACT = "p6-calendar-read-api.v1";
+const CAL_USAGE_CONTRACT = "p6-calendar-usage-api.v1";
+const CAL_DAY_FACTS_CONTRACT = "p6-calendar-day-facts.v1";
+const CAL_SECTION_KEYS = ["catalog", "snapshots", "usages", "facts"];
+
+let calBook = { status: "idle", view: null, sections: pendingSections(CAL_SECTION_KEYS), error: null, promise: null };
+
+function calendarRecord(row) {
+  const r = row && typeof row === "object" ? row : {};
+  return {
+    id: r.calendar_id == null ? "" : String(r.calendar_id),
+    version: r.calendar_version == null ? "" : String(r.calendar_version),
+    kind: r.kind == null ? null : String(r.kind),
+    calendarType: r.calendar_type == null ? null : String(r.calendar_type),
+    name: r.name == null ? null : String(r.name),
+    recordRevision: r.record_revision == null ? null : String(r.record_revision),
+    baseId: r.base_calendar_id == null ? null : String(r.base_calendar_id),
+    baseVersion: r.base_calendar_version == null ? null : String(r.base_calendar_version),
+    schedulable: r.schedulable == null ? null : Boolean(r.schedulable),
+  };
+}
+
+function calendarFollowError(read) {
+  if (!read) return { code: null, retryable: false };
+  if (read.ok) return null;
+  return { code: read.error ? read.error.code || null : null, retryable: read.error ? Boolean(read.error.retryable) : false };
+}
+
+async function runCalendars() {
+  calBook = { ...calBook, status: "loading", sections: pendingSections(CAL_SECTION_KEYS), error: null, view: null };
+  publish("loading", "calendars");
+  const gate = projectReadGate();
+  if (!gate.allowed) return failCalendars({ code: gate.reason, retryable: false });
+  const ctx = bridgeContext() || {};
+  const projectId = ctx.projectId || "CUBI-REF-001";
+  const base = `/api/projects/${encoded(projectId)}`;
+  /* One GET first: the catalog is the spine, and the three follow-ups per calendar need the exact id and
+     version it answers. */
+  const listRead = await readJson(`${base}/p6/calendars`);
+  if (!listRead.ok) return failCalendars(listRead.error);
+  if (contractMismatch(listRead.payload && listRead.payload.contract_version, CAL_READ_CONTRACT)) {
+    return failCalendars(CONTRACT_MISMATCH);
+  }
+  const headers = (listRead.payload.calendars || []).map(calendarRecord);
+  /* Follow-ups, addressed by the catalog's own id+version. The usage read can only be made after the list
+     names the calendar; a refusal is kept as the route's own code and printed in place of a count. */
+  const follow = await mapLimit(headers, 4, async (cal) => {
+    const at = cal.id && cal.version
+      ? `${base}/p6/calendars/${encoded(cal.id)}/${encoded(cal.version)}`
+      : null;
+    const [snapshotRead, usageRead, factsRead] = at
+      ? await Promise.all([
+          readJson(`${at}/snapshot`),
+          readJson(`${at}/uses`),
+          readJson(`${at}/day-facts`),
+        ])
+      : [null, null, null];
+    return { cal, snapshotRead, usageRead, factsRead };
+  });
+  const view = buildCalendarsView({ projectId, listRead, follow });
+  calBook = {
+    ...calBook,
+    status: "ready",
+    view,
+    error: null,
+    sections: buildCalendarsSections({ listRead, follow, view }),
+  };
+  publish("ready", "calendars");
+  return calBook;
+}
+
+function failCalendars(error) {
+  const sections = {};
+  for (const key of CAL_SECTION_KEYS) sections[key] = assistantBlockedFrame(error);
+  calBook = { ...calBook, status: "blocked", view: null, sections, error };
+  publish("blocked", "calendars");
+  return calBook;
+}
+
+export function loadCalendars({ force = false } = {}) {
+  if (calBook.promise && !force) return calBook.promise;
+  const run = runCalendars();
+  calBook = { ...calBook, promise: run };
+  return run;
+}
+
+export function calendarsState() {
+  return calBook;
+}
+
+export function calendarsView() {
+  if (calBook.view) return calBook.view;
+  if (isEnvironmentBound("calendars")) return pendingCalendarsView();
+  return null;
+}
+
+export function calendarsSections() {
+  return calBook.sections;
+}
+
+/* Empty on purpose: a bound screen shows a frame, not an authored row, until the platform answers. Every
+   field below is the shape a ready view has, so no card can read a `null` as a served zero. */
+function pendingCalendarsView() {
+  return {
+    synthetic: false,
+    pending: true,
+    projectId: null,
+    contract: null,
+    rows: [],
+    reads: { catalog: 0, snapshots: 0, snapshotErrors: 0, usages: 0, usageErrors: 0, facts: 0, factsErrors: 0 },
+  };
+}
+
+function buildCalendarsView({ projectId, listRead, follow }) {
+  const rows = follow.map(({ cal, snapshotRead, usageRead, factsRead }) => {
+    const snapPayload = snapshotRead && snapshotRead.ok ? snapshotRead.payload || {} : null;
+    const usagePayload = usageRead && usageRead.ok ? usageRead.payload || {} : null;
+    const factsPayload = factsRead && factsRead.ok ? factsRead.payload || {} : null;
+    const overrides = factsPayload && Array.isArray(factsPayload.overrides) ? factsPayload.overrides : [];
+    return {
+      ...cal,
+      /* The snapshot's own envelope and definition are kept as the register sent them: the calendar dto the
+         snapshot read answers and the definition object, neither recomputed nor renamed. */
+      snapshotCalendar: snapPayload ? calendarRecord(snapPayload.calendar) : null,
+      snapshotKeys: snapPayload && snapPayload.snapshot && typeof snapPayload.snapshot === "object"
+        ? Object.keys(snapPayload.snapshot) : [],
+      snapshot: snapPayload ? snapPayload.snapshot ?? null : null,
+      usageTotal: usagePayload && usagePayload.total != null ? String(usagePayload.total) : null,
+      usageCounts: usagePayload && usagePayload.counts && typeof usagePayload.counts === "object"
+        ? usagePayload.counts : null,
+      usages: usagePayload && Array.isArray(usagePayload.usages) ? usagePayload.usages : [],
+      overrides: overrides.map((o) => ({
+        date: o && o.date != null ? String(o.date) : null,
+        working: o && o.working != null ? Boolean(o.working) : null,
+        source: o && o.source != null ? String(o.source) : null,
+      })),
+      snapshotError: calendarFollowError(snapshotRead),
+      usageError: calendarFollowError(usageRead),
+      factsError: calendarFollowError(factsRead),
+    };
+  });
+  return {
+    synthetic: false,
+    pending: false,
+    projectId,
+    contract: listRead.payload.contract_version || null,
+    rows,
+    reads: {
+      catalog: rows.length,
+      snapshots: rows.filter((r) => !r.snapshotError).length,
+      snapshotErrors: rows.filter((r) => r.snapshotError).length,
+      usages: rows.filter((r) => !r.usageError).length,
+      usageErrors: rows.filter((r) => r.usageError).length,
+      facts: rows.filter((r) => !r.factsError).length,
+      factsErrors: rows.filter((r) => r.factsError).length,
+    },
+  };
+}
+
+function buildCalendarsSections({ listRead, follow, view }) {
+  const codes = (pick) => follow.map(pick).filter(Boolean);
+  return {
+    catalog: {
+      status: "ready",
+      code: null,
+      error: null,
+      note: {
+        contract: listRead.payload.contract_version || null,
+        rows: view.rows.length,
+        unschedulable: view.rows.filter((r) => r.schedulable === false).length,
+        ids: view.rows.map((r) => r.id),
+      },
+    },
+    snapshots: {
+      status: "ready",
+      code: null,
+      error: null,
+      note: {
+        answered: view.reads.snapshots,
+        refusals: view.reads.snapshotErrors,
+        codes: codes((f) => (f.snapshotRead && !f.snapshotRead.ok ? f.snapshotRead.error && f.snapshotRead.error.code : null)),
+      },
+    },
+    usages: {
+      status: "ready",
+      code: null,
+      error: null,
+      note: {
+        answered: view.reads.usages,
+        refusals: view.reads.usageErrors,
+        totals: view.rows.map((r) => ({ id: r.id, total: r.usageTotal })),
+        codes: codes((f) => (f.usageRead && !f.usageRead.ok ? f.usageRead.error && f.usageRead.error.code : null)),
+      },
+    },
+    facts: {
+      status: "ready",
+      code: null,
+      error: null,
+      note: {
+        answered: view.reads.facts,
+        refusals: view.reads.factsErrors,
+        overrides: view.rows.reduce((n, r) => n + r.overrides.length, 0),
+        codes: codes((f) => (f.factsRead && !f.factsRead.ok ? f.factsRead.error && f.factsRead.error.code : null)),
+      },
+    },
   };
 }

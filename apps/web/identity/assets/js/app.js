@@ -27,7 +27,7 @@ import {
   resourcesState, resourcesView, loadResources,
   activitiesState, activitiesView, loadActivities,
   wbsState, wbsView, loadWbs,
-  ganttState, ganttView, loadGantt, relationshipsState, loadRelationships, costsState, loadCosts,
+  ganttState, ganttView, loadGantt, relationshipsState, loadRelationships, costsState, loadCosts, calendarsState, loadCalendars,
   identityActorState, loadIdentityActor,
 } from "./source.js";
 
@@ -2731,7 +2731,7 @@ document.addEventListener("click", (e) => {
       else if (state.route.name === "engineering" && state.route.sub === "wbs") loadWbs({ force: true });
       else if (state.route.name === "engineering" && state.route.sub === "gantt") loadGantt({ force: true });
       else if (state.route.name === "engineering" && state.route.sub === "relationships") loadRelationships({ force: true });
-      else if (state.route.name === "engineering" && state.route.sub === "costs") loadCosts({ force: true });
+      else if (state.route.name === "engineering" && state.route.sub === "costs") loadCosts({ force: true }); else if (state.route.name === "engineering" && state.route.sub === "calendars") loadCalendars({ force: true });
       else loadEnterprise({ force: true });
       /* The provider card is its own read on the assistant screen; a retry re-asks the status
          route so a gateway that was refused, and a gateway merely offline, print their own truth. */
@@ -3125,17 +3125,17 @@ function ensureEnvironmentData() {
   if (name === "assistant" && assistantState().status === "idle") loadAssistant();
   if (name === "assistant" && providerState().status === "idle") loadProviderStatus();
   if (name === "workbench" && workbenchState().status === "idle") loadWorkbench();
-  /* The Engineering environment is sample; its Resources, Activities, WBS, Gantt, Relationships and Costs tabs
-     are the six bound surfaces inside it (map items 21, 22, 23, 25, 26 and 27), so a read starts when one of
-     those tabs is entered and no other Engineering tab spends a request. The Activities tab spends four GETs on
-     the schedule family, the WBS tab two, the Relationships tab five on edges, overrides, master, settings and
-     snapshot, and the Costs tab six GETs and two POSTs to the earned-value read boundaries. */
+  /* The Engineering environment is sample; its Resources, Activities, WBS, Gantt, Relationships, Costs and
+     Calendars tabs are the seven bound surfaces inside it (map items 21, 22, 23, 25, 26, 27 and 28), so a read
+     starts when one of those tabs is entered and no other Engineering tab spends a request. The Activities tab
+     spends four GETs on the schedule family, the WBS two, the Relationships five, the Costs six GETs and two
+     POSTs, and the Calendars one catalog GET plus three follow-ups per calendar the catalog names. */
   if (name === "engineering" && state.route.sub === "resources" && resourcesState().status === "idle") loadResources();
   if (name === "engineering" && state.route.sub === "activities" && activitiesState().status === "idle") loadActivities();
   if (name === "engineering" && state.route.sub === "wbs" && wbsState().status === "idle") loadWbs();
   if (name === "engineering" && state.route.sub === "gantt" && ganttState().status === "idle") loadGantt();
   if (name === "engineering" && state.route.sub === "relationships" && relationshipsState().status === "idle") loadRelationships();
-  if (name === "engineering" && state.route.sub === "costs" && costsState().status === "idle") loadCosts();
+  if (name === "engineering" && state.route.sub === "costs" && costsState().status === "idle") loadCosts(); if (name === "engineering" && state.route.sub === "calendars" && calendarsState().status === "idle") loadCalendars();
 }
 
 state.route = routeFromHash();

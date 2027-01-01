@@ -2279,7 +2279,7 @@ async function runIdentityEnterpriseJourney(page, baseUrl) {
       modes[id] = mod.environmentDataMode(id);
     }
     const surfaces = {};
-    for (const tab of ["resources", "activities", "wbs", "gantt", "relationships", "costs", "progress", "summary"]) {
+    for (const tab of ["resources", "activities", "wbs", "gantt", "relationships", "costs", "calendars", "progress", "summary"]) {
       surfaces["engineering:" + tab] = mod.surfaceMode("engineering", tab);
     }
     return {
@@ -2296,9 +2296,9 @@ async function runIdentityEnterpriseJourney(page, baseUrl) {
   })()`, { awaitPromise: true });
   assert(
     JSON.stringify(lastBound.bound)
-      === JSON.stringify(["enterprise", "scenario", "reports", "assistant", "workbench", "resources", "activities", "wbs", "gantt", "relationships", "costs"]),
-    "the browser's own bound list must be the five visual environments plus the six tab ids the register, "
-      + "the schedule, the hierarchy, the track, the logic and the cost family add: " + JSON.stringify(lastBound.bound),
+      === JSON.stringify(["enterprise", "scenario", "reports", "assistant", "workbench", "resources", "activities", "wbs", "gantt", "relationships", "costs", "calendars"]),
+    "the browser's own bound list must be the five visual environments plus the seven tab ids the register, "
+      + "the schedule, the hierarchy, the track, the logic, the costs and the calendars add: " + JSON.stringify(lastBound.bound),
   );
   for (const id of lastBound.bound) {
     assert(
@@ -2306,12 +2306,12 @@ async function runIdentityEnterpriseJourney(page, baseUrl) {
       `${id} must answer the live mode from the served module: ` + JSON.stringify(lastBound.modes),
     );
   }
-  // The sixth through eleventh ids are a register's, a schedule's, a hierarchy's, a track's, a logic table's
-  // and a cost family's rather than a studio's, so the list above is only honest if the environment that
-  // renders them still answers the sample set and only those six tabs inside it do not; the module holds it.
+  // The sixth through twelfth ids are a register's, a schedule's, a hierarchy's, a track's, a logic table's,
+  // a cost family's and a calendars register's, so the list above is only honest if the environment that
+  // renders them still answers the sample set and only those seven tabs do not; the module holds it.
   assert(
     lastBound.modes.engineering === lastBound.mode_sample,
-    "engineering must stay the sample environment after the register, schedule, hierarchy, track, logic and costs are bound: " + JSON.stringify(lastBound.modes),
+    "engineering must stay the sample environment after the register, schedule, hierarchy, track, logic, costs and calendars: " + JSON.stringify(lastBound.modes),
   );
   assert(
     lastBound.surfaces["engineering:resources"] === lastBound.mode_live
@@ -2319,9 +2319,9 @@ async function runIdentityEnterpriseJourney(page, baseUrl) {
       && lastBound.surfaces["engineering:wbs"] === lastBound.mode_live
       && lastBound.surfaces["engineering:gantt"] === lastBound.mode_live && lastBound.surfaces["engineering:relationships"] === lastBound.mode_live
       && lastBound.surfaces["engineering:costs"] === lastBound.mode_live
-      && lastBound.surfaces["engineering:progress"] === lastBound.mode_sample
+      && lastBound.surfaces["engineering:calendars"] === lastBound.mode_live && lastBound.surfaces["engineering:progress"] === lastBound.mode_sample
       && lastBound.surfaces["engineering:summary"] === lastBound.mode_sample,
-    "only the six bound tabs may claim a live read inside the sample environment, and progress may not: "
+    "only the seven bound tabs may claim live reads here, and progress may not: "
       + JSON.stringify(lastBound.surfaces),
   );
   assert(
@@ -5078,7 +5078,7 @@ async function runIdentityWorkbenchJourney(page, baseUrl) {
    (docs/design/CUBI_IDENTITY_DATA_BINDING_MAP_2026-12-23.md, item 17): the Workbench had proved it
    prints the session's platform group, and this leg proves it can change one. The write is the
    route's own verb — POST /api/session/portfolio, which
-   src/construction_pm/http/project_lifecycle_routes.py:2096 dispatches to the same handler as the
+   src/construction_pm/http/project_lifecycle_routes.py:2097 dispatches to the same handler as the
    canonical PUT — so no endpoint, table or preference store is opened for this screen.
 
    Every comparison is against a string the platform answered: the group list read before the

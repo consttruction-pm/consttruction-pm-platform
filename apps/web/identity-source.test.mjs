@@ -31,7 +31,7 @@ function answer(status, payload) {
 function scriptedRoutes({ evmStatus = 200, registerStatus = 200, selectionStatus = 200 } = {}) {
   return {
     /* Measured: `GET /api/session` answers the session flat, not wrapped —
-       construction_pm/http/project_lifecycle_routes.py:1988. A wrapped fixture here once
+       construction_pm/http/project_lifecycle_routes.py:1989. A wrapped fixture here once
        let the resolver read an actor that the platform never named in that shape. */
     "/api/session": () => answer(200, {
       user_id: "preview-planner", tenant_id: "preview", roles: ["planner"], expires_at: "2026-12-24T09:00:00Z",
@@ -379,25 +379,25 @@ test("every visual identity is bound, and the sample mode only exists for an id 
   const mod = await loadResolver("sample", {});
   assert.deepEqual(
     mod.BOUND_ENVIRONMENTS,
-    ["enterprise", "scenario", "reports", "assistant", "workbench", "resources", "activities", "wbs", "gantt", "relationships", "costs"],
-    "stage 5 reaches the fifth visual identity, map item 21 adds the resources pool, map item 22 the activity schedule, map item 23 the WBS hierarchy, map item 25 the Gantt track and map item 26 the relationship network and map item 27 the cost family, and no other id",
+    ["enterprise", "scenario", "reports", "assistant", "workbench", "resources", "activities", "wbs", "gantt", "relationships", "costs", "calendars"],
+    "stage 5 reaches the fifth visual identity, map item 21 the resources pool, item 22 the schedule, item 23 the hierarchy, item 25 the track, item 26 the network, item 27 the cost family, item 28 the calendars register, and no other id",
   );
   for (const id of mod.BOUND_ENVIRONMENTS) {
     assert.equal(mod.isEnvironmentBound(id), true, `${id} reads the platform`);
     assert.equal(mod.environmentDataMode(id), mod.MODE_LIVE, `${id} never shows the sample set`);
   }
-  /* `resources`, `activities`, `wbs`, `gantt`, `relationships` and `costs` are bound as data ids and not as
-     routed environments: Engineering itself is still the sample, and only those six tabs are live. That split is
-     what surfaceMode guards, and it is why an unbound sibling has to stay on this side of the assertion. */
+  /* `resources`, `activities`, `wbs`, `gantt`, `relationships`, `costs` and `calendars` are bound as data ids
+     and not as routed environments: Engineering itself is still the sample, and only those seven tabs are
+     live. That split is what surfaceMode guards, and an unbound sibling must stay on this side of it. */
   assert.equal(mod.environmentDataMode("engineering"), mod.MODE_SAMPLE, "the environment that carries the bound tabs stays sample");
   assert.equal(mod.surfaceMode("engineering", "resources"), mod.MODE_LIVE);
   assert.equal(mod.surfaceMode("engineering", "activities"), mod.MODE_LIVE, "map item 22 binds the activities tab");
   assert.equal(mod.surfaceMode("engineering", "wbs"), mod.MODE_LIVE, "map item 23 binds the wbs tab");
   assert.equal(mod.surfaceMode("engineering", "gantt"), mod.MODE_LIVE, "map item 25 binds the gantt tab");
   assert.equal(mod.surfaceMode("engineering", "relationships"), mod.MODE_LIVE, "map item 26 binds the relationships tab");
-  assert.equal(mod.surfaceMode("engineering", "costs"), mod.MODE_LIVE, "map item 27 binds the costs tab");
-  for (const sibling of ["progress", "baselines", "calendars", "reports"]) {
-    assert.equal(mod.surfaceMode("engineering", sibling), mod.MODE_SAMPLE, `the ${sibling} tab beside the six bound ones stays sample`);
+  assert.equal(mod.surfaceMode("engineering", "costs"), mod.MODE_LIVE, "map item 27 binds the costs tab"); assert.equal(mod.surfaceMode("engineering", "calendars"), mod.MODE_LIVE, "map item 28 binds the calendars tab");
+  for (const sibling of ["progress", "baselines", "reports"]) {
+    assert.equal(mod.surfaceMode("engineering", sibling), mod.MODE_SAMPLE, `the ${sibling} tab beside the seven bound ones stays sample`);
   }
   assert.equal(mod.surfaceMode("engineering"), mod.MODE_SAMPLE, "asking the environment, not a tab, is still the sample answer");
   /* The sample label survives only as the mode an unbound id would carry, which is no id the
@@ -917,7 +917,7 @@ test("milestone rows appear only when the WBS master states them", async () => {
  * CUBI_AI_ENABLED.
  *
  * One shape here was not read: the turn's 200 body, which no state of this preview has ever
- * produced. It is transcribed from the route (project_lifecycle_routes.py:11359-11372) so the model
+ * produced. It is transcribed from the route (project_lifecycle_routes.py:11360-11373) so the model
  * can be tested without inventing fields, and no test treats it as a live capability.
  */
 const OBJECTIVE_QUESTION = {
@@ -2091,7 +2091,7 @@ test("a refused register read states no cut it never saw", async () => {
  * The chip is the one identity surface that is not an environment, so it is named by the two
  * routes every environment already reads. Each case below is the exact shape the platform was
  * measured to answer with: `/api/session` flat with no display name
- * (construction_pm/http/project_lifecycle_routes.py:1988), and `/api/enterprise/users` carrying
+ * (construction_pm/http/project_lifecycle_routes.py:1989), and `/api/enterprise/users` carrying
  * the contract `cubi-enterprise-users.v1` whose rows store the name the platform chose
  * (construction_pm/enterprise_workbench_http.py:264 seeds `display_name or user_id`).
  */
@@ -2190,13 +2190,13 @@ test("without a session the chip blocks on the route's code instead of inventing
    CUBI_IDENTITY_DATA_BINDING_MAP_2026-12-23.md item 17): the landing screen proved it
    could print the session's selection, not change it. These cases drive the write the
    route already answers — POST /api/session/portfolio, the verb that
-   project_lifecycle_routes.py:2096 dispatches to the same handler as PUT — and pin the
+   project_lifecycle_routes.py:2097 dispatches to the same handler as PUT — and pin the
    part the map said a switching unit "has to bring with it": the route's own refusal codes.
    ============================================================================== */
 
 /* A successful choice answers with the payload a read answers, moved: `current` is what the
    handler stored and `persisted` is stated by it rather than inferred
-   (project_lifecycle_routes.py:11987-11991). The group rows and `total_project_count` stay the
+   (project_lifecycle_routes.py:12015-12019). The group rows and `total_project_count` stay the
    whole register's, because the route derives them from every project the session can read. */
 function portfolioChosen(key) {
   const group = WB_PORTFOLIO.portfolios.find((row) => row.key === key);
@@ -2218,7 +2218,7 @@ function registerNarrowedTo(key) {
 }
 
 /* The shape ProjectLifecycleRoutes._error builds: `retryable` is stated by the status, the
-   message key is the route's own, and a retryable refusal offers "retry" (:13980-13988). */
+   message key is the route's own, and a retryable refusal offers "retry" (:14008-14016). */
 function selectionRefusal(status, code, extra = {}) {
   return {
     code,
@@ -2688,18 +2688,18 @@ function resourceRoutes({ pool = null, assignments = null, spreads = null } = {}
   };
 }
 
-test("the resources, activities, wbs, gantt, relationships and costs tabs of engineering are bound, and the tabs beside them are not", async () => {
+test("the resources, activities, wbs, gantt, relationships, costs and calendars tabs of engineering are bound, and the tabs beside them are not", async () => {
   const mod = await import(SOURCE);
-  for (const tab of ["resources", "activities", "wbs", "gantt", "relationships", "costs"]) {
+  for (const tab of ["resources", "activities", "wbs", "gantt", "relationships", "costs", "calendars"]) {
     assert.equal(mod.surfaceMode("engineering", tab), mod.MODE_LIVE, `the bound ${tab} tab reads the platform`);
     assert.ok(mod.BOUND_ENVIRONMENTS.includes(tab), `${tab} is a data id in the bound set, or surfaceMode would answer sample`);
     assert.equal(mod.isEnvironmentBound(tab), true, `${tab} is bound as a data id, which is what the tab ask reads`);
   }
-  for (const sibling of ["progress", "baselines", "calendars", "reports", null]) {
+  for (const sibling of ["progress", "baselines", "reports", null]) {
     assert.equal(mod.surfaceMode("engineering", sibling), mod.MODE_SAMPLE, `engineering/${sibling} stays on the labelled sample`);
   }
   assert.equal(mod.environmentDataMode("engineering"), mod.MODE_SAMPLE, "the environment itself is not claimed as live");
-  for (const id of ["enterprise", "scenario", "reports", "assistant", "workbench", "resources", "activities", "wbs", "gantt", "relationships", "costs"]) {
+  for (const id of ["enterprise", "scenario", "reports", "assistant", "workbench", "resources", "activities", "wbs", "gantt", "relationships", "costs", "calendars"]) {
     assert.equal(mod.surfaceMode(id, null), mod.MODE_LIVE, `${id} is in the bound set, so the id asked alone answers live`);
   }
   assert.equal(mod.surfaceMode("portfolio-board", null), mod.MODE_SAMPLE);
@@ -3012,14 +3012,14 @@ test("the activities tab is bound as a data id, and the tabs beside it are not",
      `relationships` left this list with map item 26 and `costs` with map item 27: asserting either sample
      here would be this file claiming a table the module no longer draws, and every bound tab is asserted
      individually below instead. */
-  for (const sibling of ["progress", "baselines", "calendars", "reports", null]) {
+  for (const sibling of ["progress", "baselines", "reports", null]) {
     assert.equal(mod.surfaceMode("engineering", sibling), mod.MODE_SAMPLE, `engineering/${sibling} stays on the labelled sample`);
   }
   assert.equal(mod.surfaceMode("engineering", "resources"), mod.MODE_LIVE, "item 21's bound tab stays bound");
   assert.equal(mod.surfaceMode("engineering", "wbs"), mod.MODE_LIVE, "item 23's bound tab is bound");
   assert.equal(mod.surfaceMode("engineering", "gantt"), mod.MODE_LIVE, "item 25's bound tab is bound");
   assert.equal(mod.surfaceMode("engineering", "relationships"), mod.MODE_LIVE, "item 26's bound tab is bound");
-  assert.equal(mod.surfaceMode("engineering", "costs"), mod.MODE_LIVE, "item 27's bound tab is bound");
+  assert.equal(mod.surfaceMode("engineering", "costs"), mod.MODE_LIVE, "item 27's bound tab is bound"); assert.equal(mod.surfaceMode("engineering", "calendars"), mod.MODE_LIVE, "item 28's bound tab is bound");
   assert.equal(mod.environmentDataMode("engineering"), mod.MODE_SAMPLE, "and the environment that carries them is still sample");
 });
 
@@ -3806,7 +3806,7 @@ const GT_ROUTES = {
 };
 
 /* The two CPM answers this unit measured rather than inferred: 405 on a route whose handler is
- * POST-only (`http/project_lifecycle_routes.py:3958`) and 409 on a comparison that is not a reflection. */
+ * POST-only (`http/project_lifecycle_routes.py:3959`) and 409 on a comparison that is not a reflection. */
 const GT_SNAPSHOT_REFUSAL = () => answer(405, {
   code: "P6_SCHEDULE_SNAPSHOT_METHOD_NOT_ALLOWED", retryable: false,
   message_key: "error.p6.schedule_snapshot.method", available_actions: ["POST"],
@@ -4569,8 +4569,8 @@ test("the relationships tab's sentences exist in both languages, and the retired
   const next = core.indexOf("export function ", start + 10);
   const body = core.slice(start, next);
   assert.ok(start > 0 && body.length > 6000, "the bound renderer still draws a screen of its own");
-  assert.equal((core.slice(next).match(/^export function /gm) || []).length, 1,
-    "item 27's costs renderer is the one screen appended after it, and nothing else moved, so every earlier cite stays put");
+  assert.equal((core.slice(next).match(/^export function /gm) || []).length, 2,
+    "item 27's costs renderer and item 28's calendars renderer are the two screens appended after it, and nothing else moved, so every earlier cite stays put");
   const keys = new Set();
   for (const m of body.matchAll(/t\(L,\s*"([^"]+)"/g)) keys.add(m[1]);
   for (const m of body.matchAll(/emptyKey:\s*"([^"]+)"/g)) keys.add(m[1]);
@@ -4967,9 +4967,11 @@ test("the costs tab's sentences exist in both languages, and no sample cost sent
   const app = read("./identity/assets/js/app.js");
   const source = read("./identity/assets/js/source.js");
   const start = core.indexOf("export function renderCostsServed(");
-  const body = core.slice(start);
-  assert.ok(start > 0 && body.length > 6000, "the bound costs renderer is the file's last screen");
-  assert.equal(core.indexOf("export function ", start + 10), -1, "and nothing is appended after it, so every earlier cite stays put");
+  const next = core.indexOf("export function ", start + 10);
+  const body = core.slice(start, next);
+  assert.ok(start > 0 && body.length > 6000, "the bound costs renderer still draws a screen of its own");
+  assert.equal((core.slice(next).match(/^export function /gm) || []).length, 1,
+    "item 28's calendars renderer is the one screen appended after it, so every earlier cite stays put");
   const keys = new Set();
   for (const m of body.matchAll(/t\(L,\s*"([^"]+)"/g)) keys.add(m[1]);
   for (const m of body.matchAll(/emptyKey:\s*"([^"]+)"/g)) keys.add(m[1]);
@@ -4996,6 +4998,172 @@ test("the costs tab's sentences exist in both languages, and no sample cost sent
   assert.ok(!stillSample.includes("Costs"), `the WBS note still lists this tab as authored: ${stillSample}`);
   assert.ok(STR.fa["eng.wbsUsageNote"].includes("\u0628\u0646\u062f \u06f2\u06f7"), STR.fa["eng.wbsUsageNote"]);
   assert.ok(!STR.en["eng.noSuchSurfaceNote"].toLowerCase().includes("five tabs"), STR.en["eng.noSuchSurfaceNote"]);
-  assert.ok(STR.en["eng.noSuchSurfaceNote"].includes("Six tabs"), STR.en["eng.noSuchSurfaceNote"]);
-  assert.ok(STR.fa["eng.noSuchSurfaceNote"].includes("\u0634\u0634 \u062a\u0628"), STR.fa["eng.noSuchSurfaceNote"]);
+  assert.ok(STR.en["eng.noSuchSurfaceNote"].includes("Seven tabs"), STR.en["eng.noSuchSurfaceNote"]);
+  assert.ok(STR.fa["eng.noSuchSurfaceNote"].includes("\u0647\u0641\u062a \u062a\u0628"), STR.fa["eng.noSuchSurfaceNote"]);
+});
+/* ============================== the calendars register (mission unit 2) ============================== */
+
+const CAL_ROUTES = {
+  list: "/api/projects/CUBI-REF-003/p6/calendars",
+  officeSnap: "/api/projects/CUBI-REF-003/p6/calendars/CAL-OFFICE/1/snapshot",
+  officeUses: "/api/projects/CUBI-REF-003/p6/calendars/CAL-OFFICE/1/uses",
+  officeFacts: "/api/projects/CUBI-REF-003/p6/calendars/CAL-OFFICE/1/day-facts",
+  shiftSnap: "/api/projects/CUBI-REF-003/p6/calendars/CAL-SHIFT/1/snapshot",
+  shiftUses: "/api/projects/CUBI-REF-003/p6/calendars/CAL-SHIFT/1/uses",
+  shiftFacts: "/api/projects/CUBI-REF-003/p6/calendars/CAL-SHIFT/1/day-facts",
+};
+
+function calendarRoutes({ catalog = null, shiftUsage = null, shiftFacts = null, listStatus = 200 } = {}) {
+  return {
+    [CAL_ROUTES.list]: () => answer(listStatus, catalog || {
+      contract_version: "p6-calendar-read-api.v1",
+      kind: "calendar_catalog",
+      scope: { tenant_id: "preview", project_id: "CUBI-REF-003", project_revision: 7 },
+      calendars: [
+        { calendar_id: "CAL-OFFICE", calendar_version: "1", kind: "working-day", calendar_type: "project",
+          name: "Office Calendar", record_revision: 1, base_calendar_id: null, base_calendar_version: null, schedulable: true },
+        { calendar_id: "CAL-SHIFT", calendar_version: "1", kind: "working-time", calendar_type: "resource",
+          name: "Shift Calendar", record_revision: 2, base_calendar_id: "CAL-OFFICE", base_calendar_version: "1",
+          schedulable: false },
+      ],
+    }),
+    [CAL_ROUTES.officeSnap]: () => answer(200, {
+      contract_version: "p6-calendar-read-api.v1", kind: "calendar_snapshot",
+      scope: { tenant_id: "preview", project_id: "CUBI-REF-003", project_revision: 7 },
+      calendar: { calendar_id: "CAL-OFFICE", calendar_version: "1", kind: "working-day", name: "Office Calendar" },
+      snapshot: { working_weekdays: [1, 2, 3, 4, 5], holidays: ["2026-01-01"], system: "gregorian" },
+    }),
+    [CAL_ROUTES.officeUses]: () => answer(200, {
+      contract_version: "p6-calendar-usage-api.v1", kind: "calendar_usage",
+      scope: { tenant_id: "preview", project_id: "CUBI-REF-003", project_revision: 7 },
+      calendar: { calendar_id: "CAL-OFFICE", calendar_version: "1" },
+      total: "2",
+      counts: { activity_calendar_assignment: "2" },
+      usages: [
+        { kind: "activity_calendar_assignment", reference_id: "ACT-1", details: { activity_id: "ACT-1", record_revision: 1 } },
+        { kind: "activity_calendar_assignment", reference_id: "ACT-2", details: { activity_id: "ACT-2", record_revision: 1 } },
+      ],
+    }),
+    [CAL_ROUTES.officeFacts]: () => answer(200, {
+      contract_version: "p6-calendar-day-facts.v1", kind: "calendar_day_facts",
+      scope: { tenant_id: "preview", project_id: "CUBI-REF-003", project_revision: 7 },
+      calendar: { calendar_id: "CAL-OFFICE", calendar_version: "1", kind: "working-day", system: "gregorian", record_revision: 1 },
+      overrides: [{ date: "2026-01-01", working: false, source: "local" }],
+    }),
+    [CAL_ROUTES.shiftSnap]: () => answer(200, {
+      contract_version: "p6-calendar-read-api.v1", kind: "calendar_snapshot",
+      scope: { tenant_id: "preview", project_id: "CUBI-REF-003", project_revision: 7 },
+      calendar: { calendar_id: "CAL-SHIFT", calendar_version: "1", kind: "working-time", name: "Shift Calendar" },
+      snapshot: { working_weekdays: [1, 2, 3, 4, 5], daily_intervals: { "1": [["08:00", "12:00"], ["13:00", "17:00"]] } },
+    }),
+    [CAL_ROUTES.shiftUses]: () => shiftUsage || answer(404, {
+      code: "P6_CALENDAR_NOT_FOUND", retryable: false, message_key: "error.p6.calendar.not_found",
+    }),
+    [CAL_ROUTES.shiftFacts]: () => shiftFacts || answer(200, {
+      contract_version: "p6-calendar-day-facts.v1", kind: "calendar_day_facts",
+      scope: { tenant_id: "preview", project_id: "CUBI-REF-003", project_revision: 7 },
+      calendar: { calendar_id: "CAL-SHIFT", calendar_version: "1", kind: "working-time", system: "gregorian", record_revision: 2 },
+      overrides: [],
+    }),
+  };
+}
+
+test("the calendars tab spends one catalog read and three follow-ups per calendar it names, and no write", async () => {
+  CALLS.length = 0;
+  routes = { ...scriptedRoutes({}), ...calendarRoutes() };
+  CONTEXT.projectState = "verified";
+  CONTEXT.projectId = "CUBI-REF-003";
+  const mod = await import(`${SOURCE}?case=calendars-calls`);
+  await mod.loadCalendars();
+  assert.deepEqual(CALLS.map((c) => `${c.method} ${c.path}`).sort(), [
+    "GET " + CAL_ROUTES.list,
+    "GET " + CAL_ROUTES.officeFacts, "GET " + CAL_ROUTES.officeSnap, "GET " + CAL_ROUTES.officeUses,
+    "GET " + CAL_ROUTES.shiftFacts, "GET " + CAL_ROUTES.shiftSnap, "GET " + CAL_ROUTES.shiftUses,
+  ], "the catalog, and exactly three follow-ups per calendar it named - nothing else");
+  assert.deepEqual([...new Set(CALLS.map((c) => c.method))], ["GET"], "a bound read surface sends no write");
+  for (const call of CALLS) assert.equal(call.query, "", "no query is sent: the routes answer the whole family");
+});
+
+test("the calendars fold keeps the served strings and counts the refusals by the routes' own codes", async () => {
+  CALLS.length = 0;
+  routes = { ...scriptedRoutes({}), ...calendarRoutes() };
+  CONTEXT.projectState = "verified";
+  CONTEXT.projectId = "CUBI-REF-003";
+  const mod = await import(`${SOURCE}?case=calendars-fold`);
+  await mod.loadCalendars();
+  const view = mod.calendarsView();
+  assert.equal(view.synthetic, false);
+  assert.equal(view.pending, false);
+  assert.equal(view.contract, "p6-calendar-read-api.v1");
+  assert.equal(view.rows.length, 2);
+  const office = view.rows.find((r) => r.id === "CAL-OFFICE");
+  assert.equal(office.version, "1");
+  assert.equal(office.kind, "working-day");
+  assert.equal(office.name, "Office Calendar");
+  assert.equal(office.recordRevision, "1", "served strings stay strings: the record revision is not a count");
+  assert.equal(office.baseId, null);
+  assert.equal(office.schedulable, true);
+  assert.equal(office.usageTotal, "2", "the usage total is the register's own decimal string, kept as sent");
+  assert.equal(office.usageCounts.activity_calendar_assignment, "2");
+  assert.equal(office.usages.length, 2);
+  assert.deepEqual(office.usages.map((u) => u.reference_id), ["ACT-1", "ACT-2"]);
+  assert.deepEqual(office.overrides, [{ date: "2026-01-01", working: false, source: "local" }]);
+  assert.deepEqual(office.snapshotKeys, ["working_weekdays", "holidays", "system"]);
+  assert.equal(office.snapshotError, null);
+  const shift = view.rows.find((r) => r.id === "CAL-SHIFT");
+  assert.equal(shift.baseId, "CAL-OFFICE", "the inheritance the catalog names is printed, not resolved away");
+  assert.equal(shift.schedulable, false, "a master with no consumable definition says so, the way the catalog does");
+  assert.equal(shift.usageError.code, "P6_CALENDAR_NOT_FOUND", "the refusal keeps the route's own code");
+  assert.equal(shift.usageTotal, null, "a refused read leaves the figure null - never a served zero");
+  assert.equal(shift.factsError, null);
+  assert.deepEqual(shift.overrides, [], "an answer of no overrides is an answer, not a missing read");
+  assert.deepEqual(view.reads, {
+    catalog: 2, snapshots: 2, snapshotErrors: 0, usages: 1, usageErrors: 1, facts: 2, factsErrors: 0,
+  });
+});
+
+test("an answerless calendar catalog blocks the tab instead of painting an empty register", async () => {
+  CALLS.length = 0;
+  routes = { ...scriptedRoutes({}), ...calendarRoutes({ listStatus: 503 }) };
+  CONTEXT.projectState = "verified";
+  CONTEXT.projectId = "CUBI-REF-003";
+  const mod = await import(`${SOURCE}?case=calendars-blocked`);
+  await mod.loadCalendars();
+  assert.equal(mod.calendarsState().status, "blocked");
+  const pending = mod.calendarsView();
+  assert.equal(pending.pending, true, "the screen gets the empty frame, not a row the platform never sent");
+  assert.deepEqual(pending.rows, [], "no calendar is painted while the catalog is unanswered");
+  const sections = mod.calendarsSections();
+  for (const key of ["catalog", "snapshots", "usages", "facts"]) {
+    assert.equal(sections[key].state, "blocked", `the ${key} frame reports the block rather than an empty table`);
+    assert.ok(sections[key].code, `the ${key} frame carries the code the route answered`);
+  }
+  assert.equal(CALLS.length, 1, "no follow-up is addressed before the catalog names its calendar");
+});
+test("the calendars tab's sentences exist in both languages, and the sample calendar book is not misread as a key", async () => {
+  const fs = await import("node:fs");
+  const { STR } = await import("./identity/assets/js/i18n.js");
+  const read = (rel) => fs.readFileSync(new URL(rel, import.meta.url), "utf8");
+  const core = read("./identity/assets/js/screens-core.js");
+  const start = core.indexOf("export function renderCalendarsServed(");
+  const body = core.slice(start);
+  assert.ok(start > 0 && body.length > 3000, "the bound calendars renderer is the file's last screen");
+  assert.equal(core.indexOf("export function ", start + 10), -1,
+    "and nothing is appended after it, so every earlier cite stays put");
+  const keys = new Set();
+  for (const m of body.matchAll(/t\(L,\s*"([^"]+)"/g)) keys.add(m[1]);
+  for (const m of body.matchAll(/emptyKey:\s*"([^"]+)"/g)) keys.add(m[1]);
+  assert.ok(keys.size >= 8, `the renderer asks for ${keys.size} sentences`);
+  const ph = (value) => (value.match(/\{\w+\}/g) || []).sort().join(",");
+  for (const key of keys) {
+    assert.ok(typeof STR.en[key] === "string" && STR.en[key].length > 0, `${key} is declared in en`);
+    assert.ok(typeof STR.fa[key] === "string" && STR.fa[key].length > 0, `${key} is declared in fa`);
+    assert.equal(ph(STR.fa[key]), ph(STR.en[key]), `${key} asks the same placeholders in both languages`);
+  }
+  /* The read-model member names the cards print are the register's own words, kept untranslated on purpose -
+     `calendar_id`, `calendar_version`, `schedulable` and the rest are contract member names, not sentences -
+     so none of them may appear as a dictionary key. */
+  for (const member of ["calendar_id", "calendar_version", "schedulable", "base_calendar_id", "record_revision"]) {
+    assert.ok(!Object.keys(STR.en).includes(member), `${member} is a contract member name, not a sentence key`);
+  }
 });

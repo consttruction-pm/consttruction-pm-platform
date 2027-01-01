@@ -1861,69 +1861,51 @@ async function main() {
          reads in the same ledger, and a claim that leaving and returning asks nothing would be a claim about the
          whole page session if the array were not emptied first. GT-DOCUMENT empties it the same way before it
          counts the load's own requests. */
-      /* The sample side of this round trip moved with map item 26: the relationships tab has a read of its own
-         now, so it can no longer prove that a tab beside the bound one draws the module and asks the platform
-           nothing. Calendars can. It is one of the four tabs the bound WBS screen's usage note still names as
-         authored, it draws the module's calendar book, and it issues no read of its own. */
+      /* The sample side of this round trip moved twice more: map item 26 bound the relationships network and
+         item 28 the calendars register, so neither can prove that a tab beside the bound one draws the module
+         and asks the platform nothing. Progress can. Its risk list is the module's own critical activities, its
+         milestones and legend are the screen's own authored rows, and it issues no read of its own. */
       requests.length = 0;
       const moved = await page.evaluate(`(() => {
-        location.hash = "#/engineering/calendars";
+        location.hash = "#/engineering/progress";
         return true;
       })()`);
-      await page.waitFor(`(() => document.querySelectorAll("tr[data-cal]").length > 0)()`,
-        "the prototype calendar book paints", 20000);
-      /* One harvest, used for the tab as it lands and again under each scope chip, so the three samples cannot
-         be described by three tables that drifted apart. */
-      const calHarvest = `(() => ({
+      await page.waitFor(`(() => document.querySelectorAll(".detail-table tbody tr").length > 0
+        && document.querySelectorAll(".legend-item").length > 0)()`,
+        "the progress tab paints its authored milestones", 20000);
+      /* One harvest of the sample tab as it lands, so the claims below cannot be described by two tables that
+         drifted apart. The three scope chips the calendars tab walked are gone with its sample side: there is
+         no scope to walk on this screen and the leg does not invent one. */
+      const progressHarvest = `(() => ({
         servedTrack: Boolean(document.querySelector("[data-gantt-served]")),
         gsRows: document.querySelectorAll("tr.gs-row").length,
-        rows: document.querySelectorAll("tr[data-cal]").length,
-        cells: document.querySelectorAll(".cal-cell").length,
-        ids: Array.from(document.querySelectorAll("tr[data-cal]")).map((r) => r.dataset.id),
-        scopes: Array.from(document.querySelectorAll("tr[data-cal]")).map((r) => r.dataset.scope),
-        chip: (document.querySelector('.cal-tab[aria-selected="true"]') || { dataset: {} }).dataset.scope || null,
+        rows: document.querySelectorAll(".detail-table tbody tr").length,
+        legend: document.querySelectorAll(".legend-item").length,
+        riskIds: Array.from(document.querySelectorAll(".risk-list .risk-item .s")).map((n) => n.textContent.trim().split(" ")[0]),
         text: document.querySelector(".eng-workspace")?.textContent.replace(/\\s+/g, " ").trim().slice(0, 400) || "",
       }))()`;
-      const authoredCals = await page.evaluate(`import("/identity/assets/js/data.js").then((m) => (m.calendars || []).map((c) => [String(c.id), String(c.scope)]))`,
+      const authoredRisks = await page.evaluate(`import("/identity/assets/js/data.js").then((m) => (m.activities || []).filter((a) => a.critical).slice(0, 5).map((a) => String(a.id)))`,
         { awaitPromise: true });
-      const calPage = await page.evaluate(calHarvest);
-      observed.calendars_tab = { moved, calPage, authoredCals: authoredCals || [] };
-      record("GT-CHIP-the-calendars-tab-is-not-a-served-track",
-        moved && !calPage.servedTrack && calPage.gsRows === 0 && calPage.rows > 0 && calPage.cells > 0, calPage);
-      /* The screen prints one scope of the book at a time behind the Global/Project/Resource chips, which is
-         what the witness caught this leg asserting wrongly. The claim it can make is the one the module
-         supports: the rows under the selected chip are that scope's entries, in the book's order, and no other
-         scope's rows are on the page. Then each chip is clicked, still inside the empty request window, so the
-         tab is shown to draw the module's whole book across its three scopes while asking the platform nothing. */
-      const CAL_SCOPES = ["global", "project", "resource"];
-      const byScope = (sc) => (authoredCals || []).filter(([, scope]) => scope === sc).map(([id]) => id);
-      record("GT-CHIP-the-calendars-tab-prints-the-selected-scope-of-the-module-s-book",
-        CAL_SCOPES.every((sc) => byScope(sc).length > 0) && calPage.chip === "project"
-          && JSON.stringify(calPage.ids) === JSON.stringify(byScope("project"))
-          && calPage.scopes.every((sc) => sc === calPage.chip),
-        { printed: calPage.ids, chip: calPage.chip, book: CAL_SCOPES.map((sc) => [sc, byScope(sc)]) });
-      const switches = [];
-      for (const sc of ["global", "resource", "project"]) {
-        await page.evaluate(`(() => { const el = document.querySelector('.cal-tab[data-scope="${sc}"]');
-          if (!el) return false; el.click(); return true; })()`);
-        await page.waitFor(`(() => { const el = document.querySelector('.cal-tab[aria-selected="true"]');
-          return Boolean(el) && el.dataset.scope === ${JSON.stringify(sc)}
-            && document.querySelectorAll("tr[data-cal]").length > 0; })()`,
-          `the ${sc} calendar scope paints its own rows`, PAINT_WAIT);
-        switches.push(await page.evaluate(calHarvest));
-      }
-      observed.cal_scope_switches = switches.map((row) => [row.chip, row.ids, row.rows, row.cells]);
-      record("GT-CHIP-each-calendars-scope-chip-prints-its-own-authored-rows",
-        switches.length === 3 && switches.every((row) => row.cells > 0 && row.ids.length > 0
-          && JSON.stringify(row.ids) === JSON.stringify(byScope(row.chip))
-          && row.scopes.every((sc) => sc === row.chip)),
-        switches.map((row) => [row.chip, row.ids, byScope(row.chip || "none")]));
-      record("GT-CHIP-the-calendars-tab-rows-are-the-module-s-book",
-        (authoredCals || []).length > 0
-          && new Set(switches.flatMap((row) => row.ids)).size === (authoredCals || []).length
-          && switches.every((row) => row.ids.every((id) => (authoredCals || []).some(([cid]) => cid === id))),
-        { printed: switches.map((row) => [row.chip, row.ids]), authored: authoredCals,
-          servedActivities: [...truth.ids].slice(0, 4) });
+      const moduleMilestones = await page.evaluate(`import("/identity/assets/js/data.js").then((m) => Array.isArray(m.milestones) ? m.milestones.length : -1)`,
+        { awaitPromise: true });
+      const progressPage = await page.evaluate(progressHarvest);
+      observed.progress_tab = { moved, progressPage, authoredRisks: authoredRisks || [], moduleMilestones };
+      record("GT-CHIP-the-progress-tab-is-not-a-served-track",
+        moved && !progressPage.servedTrack && progressPage.gsRows === 0 && progressPage.rows > 0 && progressPage.legend > 0, progressPage);
+      /* The claim this pair can make is the one the module supports: the risk list the screen paints is the
+         module's own critical list, in the module's order and no longer - sample in, module drawn. */
+      record("GT-CHIP-the-progress-tab-risk-list-is-the-module-s-critical-activities",
+        (authoredRisks || []).length > 0
+          && JSON.stringify(progressPage.riskIds) === JSON.stringify(authoredRisks),
+        { painted: progressPage.riskIds, authored: authoredRisks });
+      /* The milestone table is the screen's own authored rows by construction: the module exports no milestone
+         list at all (`moduleMilestones === -1`), so no row of that table can be a read's figure. */
+      record("GT-CHIP-the-progress-tab-milestones-are-the-screen-s-own-authored-rows",
+        progressPage.rows >= 4 && moduleMilestones === -1,
+        { rows: progressPage.rows, moduleMilestones });
+      record("GT-CHIP-the-progress-tab-asks-the-platform-nothing",
+        tabPairs().length === 0 && requests.filter((e) => String(e.url).includes("/api/")).length === 0,
+        requests.slice(0, 4));
 
       await page.evaluate(`(() => { location.hash = "#/engineering/gantt"; return true; })()`);
       await page.waitFor(`(() => {
@@ -2322,7 +2304,7 @@ async function main() {
     load_paths: observed.load_paths,
     nav: observed.nav,
     authored_links: observed.authored_links,
-    calendars_tab: observed.calendars_tab,
+    progress_tab: observed.progress_tab,
     returned: observed.returned,
     leftovers: observed.leftovers,
     legacy_handles: observed.legacy_handles,
