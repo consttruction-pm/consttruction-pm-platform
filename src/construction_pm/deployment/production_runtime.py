@@ -233,6 +233,7 @@ from ..backend_p0.workspace_read_provider import PersistedWorkspaceReadProvider
 from ..http.production_composition import (
     build_project_lifecycle_wsgi_app,
     compose_comparisons_service,
+    compose_scenario_services,
     compose_tracking_read_api,
     compose_update_progress_service,
 )
@@ -1885,12 +1886,33 @@ class ProductionRuntime:
             project_access=project_access,
             clock=lambda: datetime.now(timezone.utc),
         )
-        # The same compose helper the Comparisons window's mount uses. On this Postgres deployment
-        # it returns None, because the run register is the scenario store on the Activity Master's
-        # own SQLite connection and the deployed Activity Master is the request-scoped proxy, so
-        # neither ``/api/projects/<id>/p6/comparisons`` nor `schedule.compare` is mounted here --
-        # the window and the id are absent together rather than one of them half-bound, exactly as
-        # the deployed runtime carries `tracking.read` and not `progress.read`.
+        # The Scenario family is composed once here, on the deployment's own request-scoped
+        # Postgres repositories, and the very same objects then serve three surfaces: the merge
+        # dialog's middleware below, the Comparisons window's routes, and the assistant's
+        # ``schedule.compare``. A reflection journal is append-only state that the merge dialog
+        # writes and the window reads back, so two construction sites would be two authorities
+        # over one register -- which is why ``compose_comparisons_service`` takes the already-built
+        # ``differences`` and store instead of making its own. Before this the family existed only
+        # in ``preview/runtime.py``, so every ``/scenario/*`` endpoint the shipped web client calls
+        # fell through the middleware-less app to the lifecycle router and answered
+        # ROUTE_NOT_FOUND on the deployment while passing in the preview.
+        scenario_family = compose_scenario_services(
+            activities=activity_repository,
+            wbs=wbs_repository,
+            relationships=relationship_repository,
+            baselines=baseline_repository,
+            baseline_activities=baseline_activity_repository,
+            baseline_role_assignments=baseline_role_assignment_repository,
+            lifecycle_api=lifecycle_api,
+            policy=policy,
+            transactions=transaction_manager,
+            checkout_lease=checkout_lease,
+            baseline_capture=baseline_capture_api,
+            data_limits=data_limits_policy,
+            id_lengths=id_lengths_policy,
+            audit_recorder=central_audit_recorder,
+            clock=None,
+        )
         ai_comparisons_service = compose_comparisons_service(
             activities=activity_repository,
             wbs=wbs_repository,
@@ -1898,6 +1920,8 @@ class ProductionRuntime:
             lifecycle_api=lifecycle_api,
             audit_recorder=central_audit_recorder,
             clock=None,
+            differences=None if scenario_family is None else scenario_family[1],
+            runs=None if scenario_family is None else scenario_family[3],
         )
         ai_schedule_compare_dependencies = (
             ScheduleCompareDependencies(comparisons=ai_comparisons_service)
@@ -1973,11 +1997,13 @@ class ProductionRuntime:
                 audit=ai_audit_dependencies,
                 knowledge=ai_knowledge_dependencies,
                 progress=ai_progress_dependencies,
-                # None on this deployment, by measurement rather than by design: the window's run
-                # register is the scenario store on a SQLite connection and the deployed Activity
-                # Master is the Postgres proxy, so ``compose_comparisons_service`` above answers
-                # ``None`` and neither ``/api/projects/<id>/p6/comparisons`` nor ``schedule.compare``
-                # exists here. Preview, which runs the same mount on SQLite, carries the id.
+                # The same object the window's routes serve from, built over the deployment's
+                # Postgres scenario register: ``compose_comparisons_service`` above takes the
+                # differences service and store the Scenario family already made, so the
+                # assistant's ``schedule.compare`` and ``/api/projects/<id>/p6/comparisons`` read
+                # and record one journal rather than two. Before that helper answered the engine
+                # (and the family was composed only in the preview), this id was absent here and
+                # present in Preview -- which is how a comparison could be listed but never opened.
                 schedule_compare=ai_schedule_compare_dependencies,
                 # Present here and absent on the preview and the connector, which compose no
                 # durable register at all: they pass neither a scheduling-job repository nor a
@@ -2674,6 +2700,28 @@ class ProductionRuntime:
             data_date_provider=_workbench_data_date,
             capabilities=WorkbenchCapabilities(proposal_execution=True),
         )
+        # The reflection dialogs: Create Reflection with its Copy Baselines sheet (Help
+        # G57535-02 printed p.19-20 of 61) and Merge Reflection into Source Project behind the
+        # Preview Changes to Project dialog (printed p.112-114 of 187, p.21-22 of 61), plus the
+        # Projects register's read-only Source Project column over /api/scenario/source-links
+        # (printed p.24 of 61). Mounted only when the family composed above exists, so a
+        # deployment that cannot back the journal keeps answering ROUTE_NOT_FOUND for it instead
+        # of serving a dialog whose merge writes nothing. The middleware owns only its own paths
+        # and resolves the session from the same cp_session cookie the rest of the product uses;
+        # no privilege, checkout or selection rule lives here (DEC-010).
+        # Imported here for the same reason the preview runtime imports it there:
+        # ``scenario_routes`` pulls ``scenario_api``, which resolves its clock through
+        # ``construction_pm.preview.storage`` -- a module-level import would make this
+        # deployment module unimportable in that order.
+        if scenario_family is not None:
+            from construction_pm.http.scenario_routes import ScenarioHttpMiddleware
+
+            self.api_app = ScenarioHttpMiddleware(
+                self.api_app,
+                scenarios=scenario_family[0],
+                merge=scenario_family[2],
+                lifecycle_api=lifecycle_api,
+            )
         self.web_app = ProductionWebApp(
             api_app=self.api_app,
             identity=self.identity,

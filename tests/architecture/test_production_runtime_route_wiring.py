@@ -856,3 +856,98 @@ def test_the_relationship_lag_calendar_editor_is_composed_in_both_runtimes() -> 
     assert isinstance(composition.get("p6_relationship_lag_api"), ast.Name), (
         "the builder must forward the editor to the router, not drop it"
     )
+
+
+def test_the_reflection_dialogs_are_mounted_in_the_deployed_runtime() -> None:
+    """Help G57535-02's two reflection dialogs must be reachable over HTTP in production.
+
+    Printed p.19-20 of 61 gives Create Reflection and its Copy Baselines sheet, printed
+    p.21-22 of 61 and p.112-114 of 187 give Merge Reflection into Source Project behind the
+    Preview Changes to Project dialog, and printed p.24 of 61 gives the Projects register's
+    read-only Source Project column. The shipped client calls all of them
+    (``apps/web/src/scenario-api.ts``), yet ``ScenarioHttpMiddleware`` was wrapped only around
+    the preview app, so each path fell through to the lifecycle router and answered
+    ROUTE_NOT_FOUND on the deployment.
+
+    Three halves matter, none of which a keyword check can see. The family must be composed
+    from the deployment's own Postgres registers (a SQLite register here would read an empty
+    journal); the middleware must be fed *that* family rather than a second build of it; and
+    the Comparisons window must receive the same differences service and store, because a
+    reflection the merge writes and the window reads from another instance is two authorities
+    over one append-only journal.
+    """
+
+    runtime_text = RUNTIME.read_text(encoding="utf-8")
+    assert "ScenarioHttpMiddleware(" in runtime_text, (
+        "the deployed app wraps no scenario middleware, so every /api/scenario* route is "
+        "unreachable there while the preview serves it"
+    )
+
+    built = _assigned_call(RUNTIME, "scenario_family", "compose_scenario_services")
+    arguments = {keyword.arg: keyword.value for keyword in built.keywords if keyword.arg}
+    for dependency, expected in (
+        ("activities", "activity_repository"),
+        ("wbs", "wbs_repository"),
+        ("relationships", "relationship_repository"),
+        ("baselines", "baseline_repository"),
+        ("baseline_activities", "baseline_activity_repository"),
+        ("baseline_role_assignments", "baseline_role_assignment_repository"),
+        ("transactions", "transaction_manager"),
+        ("policy", "policy"),
+        ("lifecycle_api", "lifecycle_api"),
+    ):
+        value = arguments.get(dependency)
+        assert isinstance(value, ast.Name) and value.id == expected, (
+            f"the hosted scenario family is not wired to {expected} ({dependency})"
+        )
+
+    mounted = next(
+        node
+        for node in ast.walk(ast.parse(runtime_text))
+        if isinstance(node, ast.Call)
+        and getattr(node.func, "id", "") == "ScenarioHttpMiddleware"
+    )
+    for keyword, index in (("scenarios", 0), ("merge", 2)):
+        value = next(
+            (kw.value for kw in mounted.keywords if kw.arg == keyword), None
+        )
+        assert (
+            isinstance(value, ast.Subscript)
+            and isinstance(value.value, ast.Name)
+            and value.value.id == "scenario_family"
+            and ast.unparse(value.slice) == str(index)
+        ), f"the middleware is not fed the composed family's {keyword}"
+
+    # The transport takes no tenant from the request: it reads the ``cp_session`` cookie and
+    # hands the session id to the service, which resolves tenant and actor through
+    # ``session_of`` -> the lifecycle boundary's own ``get_session``. Mounting the dialogs on a
+    # different boundary than the product's would put the reflection journal outside the
+    # isolation rule, so the identity path is pinned as firmly as the stores are.
+    identity = next(
+        (kw.value for kw in mounted.keywords if kw.arg == "lifecycle_api"), None
+    )
+    assert isinstance(identity, ast.Name) and identity.id == "lifecycle_api", (
+        "the reflection dialogs are mounted on something other than the product's lifecycle"
+    )
+
+    # And the mount is conditional: a deployment whose family refused must keep answering
+    # ROUTE_NOT_FOUND for /api/scenario* rather than serve a dialog whose merge writes nothing.
+    guarded = [
+        node
+        for node in ast.walk(ast.parse(runtime_text))
+        if isinstance(node, ast.If)
+        and "scenario_family" in ast.unparse(node.test)
+        and any(
+            isinstance(stmt, ast.Assign)
+            and isinstance(stmt.value, ast.Call)
+            and getattr(stmt.value.func, "id", "") == "ScenarioHttpMiddleware"
+            for stmt in node.body
+        )
+    ]
+    assert guarded, "the scenario mount is unconditional, so a refused family still mounts"
+
+    comparisons = _called_keywords(RUNTIME, "compose_comparisons_service")
+    for shared in ("differences", "runs"):
+        value = comparisons.get(shared)
+        assert value is not None, f"the window builds its own {shared} again"
+        assert "scenario_family" in ast.unparse(value), ast.unparse(value)

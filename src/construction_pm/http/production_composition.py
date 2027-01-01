@@ -1941,6 +1941,132 @@ def compose_scheduling_job_api(
     )
 
 
+def compose_scenario_services(
+    *,
+    activities: ActivityMasterRepository | None,
+    wbs: WBSMasterRepository | None,
+    relationships: RelationshipMasterRepository | None,
+    baselines: Any,
+    baseline_activities: Any,
+    baseline_role_assignments: Any,
+    lifecycle_api: ProjectLifecycleAPI,
+    policy: AuthorizationPolicy,
+    transactions: TransactionManager | None,
+    checkout_lease: ProjectCheckoutLease | None = None,
+    baseline_capture: Any | None = None,
+    data_limits: Any | None = None,
+    id_lengths: Any | None = None,
+    audit_recorder: CentralAuditRecorder | None = None,
+    clock: Clock | None = None,
+) -> tuple[Any, Any, Any, Any] | None:
+    """Build the Scenario family once, on whichever engine this deployment runs.
+
+    Returns ``(scenarios, differences, merge, store)`` -- the two services
+    :class:`construction_pm.http.scenario_routes.ScenarioHttpMiddleware` mounts and the one
+    scenario store both of them, and the Comparisons window, share -- or ``None`` when a
+    dependency is missing.
+
+    This is the hosted mount the family was missing. Every piece already existed and was
+    tested: :class:`~construction_pm.scenario_service.ScenarioService` over
+    ``PostgresScenarioRepository``, the merge write proven as one PostgreSQL transaction in
+    ``tests/integration/test_scenario_merge_postgres_live.py``, and relations arriving with
+    migration step 77. Only ``preview/runtime.py`` composed them, so on the deployment each of
+    the endpoints the shipped web client calls -- ``scenario/reflections``,
+    ``scenario/menu-state``, ``scenario/merge``, ``scenario/merge/preview``,
+    ``scenario/merge/history``, ``scenario/copy-baselines`` and ``/api/scenario/source-links``
+    (``apps/web/src/scenario-api.ts``) -- never reached a scenario service at all. The
+    middleware owns its paths and hands anything else to the app beneath it, so the whole
+    family was absent rather than degraded, the same shape as the registers :func:`_register_backend`
+    was written to end.
+
+    One instance per authority is the reason this function, not two, exists. A reflection
+    journal row is read back by the merge dialog, by the Comparisons window and by the
+    assistant's ``schedule.compare``; three construction sites would be three authorities over
+    one append-only journal, which is what :func:`compose_comparisons_service` documents against
+    its own ``differences``/``runs`` kwargs. The deployment therefore builds the family here and
+    hands the same ``differences`` and store into that helper.
+
+    ``None`` is the honest answer to a missing dependency, never a half-bound family: Help
+    G57535-02 p.22 makes the Copy Baselines dialog part of the merge procedure, so a merge
+    service wired without the baseline registers would answer a marked check box by silently
+    copying nothing. The engine comes from :func:`_register_backend`, so the deployment gets
+    ``PostgresScenarioRepository`` over its request-scoped connection with no DDL at
+    composition time (CB-15), while the preview slice keeps the store that builds its own schema.
+    """
+
+    required = (
+        activities,
+        wbs,
+        relationships,
+        baselines,
+        baseline_activities,
+        baseline_role_assignments,
+        transactions,
+        policy,
+    )
+    if any(dependency is None for dependency in required):
+        return None
+    backend = _register_backend(activities)
+    if backend is None:
+        return None
+    engine, connection = backend
+
+    from construction_pm.scenario_api import ScenarioService
+    from construction_pm.scenario_diff import ScenarioDifferenceService
+    from construction_pm.scenario_merge import ScenarioMergeService
+    from construction_pm.scenario_repository import (
+        PostgresScenarioRepository,
+        SQLiteScenarioRepository,
+    )
+
+    store: SQLiteScenarioRepository | PostgresScenarioRepository
+    if engine == "sqlite":
+        store = SQLiteScenarioRepository(connection)  # type: ignore[arg-type]
+    else:
+        store = PostgresScenarioRepository(connection)
+
+    when = clock.now if clock is not None else None
+    differences = ScenarioDifferenceService(
+        scenarios=store,
+        lifecycle=lifecycle_api,
+        wbs=wbs,
+        activities=activities,
+        relationships=relationships,
+        **({"clock": when} if when is not None else {}),
+        **({"audit": audit_recorder} if audit_recorder is not None else {}),
+    )
+    scenarios = ScenarioService(
+        lifecycle=lifecycle_api,
+        scenarios=store,
+        wbs=wbs,
+        activities=activities,
+        relationships=relationships,
+        baselines=baselines,
+        baseline_activities=baseline_activities,
+        baseline_role_assignments=baseline_role_assignments,
+        **({"data_limits": data_limits} if data_limits is not None else {}),
+        **({"id_lengths": id_lengths} if id_lengths is not None else {}),
+        **({"clock": when} if when is not None else {}),
+        **({"audit": audit_recorder} if audit_recorder is not None else {}),
+    )
+    merge = ScenarioMergeService(
+        lifecycle=lifecycle_api,
+        scenarios=store,
+        differences=differences,
+        activities=activities,
+        relationships=relationships,
+        wbs=wbs,
+        baselines=baselines,
+        transactions=transactions,
+        policy=policy,
+        **({"checkout_lease": checkout_lease} if checkout_lease is not None else {}),
+        **({"baseline_capture": baseline_capture} if baseline_capture is not None else {}),
+        **({"clock": when} if when is not None else {}),
+        **({"audit": audit_recorder} if audit_recorder is not None else {}),
+    )
+    return (scenarios, differences, merge, store)
+
+
 def build_project_lifecycle_wsgi_app(
     *,
     lifecycle_api: ProjectLifecycleAPI,
