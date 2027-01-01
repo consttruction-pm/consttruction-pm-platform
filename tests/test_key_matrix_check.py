@@ -1667,16 +1667,16 @@ def test_the_markdown_path_claims_table_matches_the_committed_prose() -> None:
     fp = cell[("docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md", "docs/reference/help/engineering-v26/pages.txt:22841")]
     assert fp[4] == "full-path" and "Reports tab" in fp[8], fp
     # The two coordinates D-727 published wrong, read back as the lines that actually carry the claim.
-    pr = cell[("docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md", "production_runtime.py:2834")]
+    pr = cell[("docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md", "production_runtime.py:2841")]
     assert pr[4] == "basename-unique" and pr[5] == "src/construction_pm/deployment/production_runtime.py", pr
     assert "initialize_production_schema" in pr[8], pr
     assert not [r for r in rows if r[3] == "production_runtime.py:2670"], "the mis-pointed runtime cite is published again"
-    # 2705 and 2780 are the same call at the coordinates the prose aimed at before this branch
-    # mounted the Scenario family and before it handed the assistant the reflection reads and the
-    # simulation over that family. Re-pinned by matched text, not by arithmetic: the claim is about
-    # the boot-time schema report, and each superseded number stays refused so a stale cite cannot
-    # pass by landing on whatever line moved into its place.
-    for stale in ("2705", "2780"):
+    # 2705, 2780 and 2834 are the same call at the coordinates the prose aimed at before this
+    # branch mounted the Scenario family, handed the assistant the reflection reads and the
+    # simulation over that family, and handed the composed /p6 routes the Admin Preferences
+    # tabs. Re-pinned by matched text, not by arithmetic: the claim is about the boot-time
+    # schema report, and each superseded number stays refused so a stale cite cannot pass.
+    for stale in ("2705", "2780", "2834"):
         assert not [r for r in rows if r[3] == f"production_runtime.py:{stale}"], (
             f"the pre-ai_action runtime coordinate :{stale} is published again"
         )

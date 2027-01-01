@@ -2487,8 +2487,8 @@ class ProductionRuntime:
         mcp_project_selection = PostgresMCPProjectSelectionStore(connection)
         self.api_app = build_project_lifecycle_wsgi_app(
             lifecycle_api=lifecycle_api,
-            # One Comparisons service for both surfaces: this mount and the assistant tool above.
-            # ``None`` on the Postgres deployment, where neither is mounted.
+            # One Comparisons service for both surfaces: this mount and the assistant tool
+            # above read the same run register, so a compared run is a listed run.
             comparisons_service=ai_comparisons_service,
             snapshot_repository=snapshot_repository,
             calendar_registry_factory=calendar_registry_factory,
@@ -2617,6 +2617,13 @@ class ProductionRuntime:
             # payload as in the summarizer's spreads (G57535-02 ch. 12 printed p. 5,
             # ch. 14 printed p. 72).
             general_settings_policy=general_settings_policy,
+            # The ID Lengths and Data Limits tabs bound the activity and WBS master APIs
+            # this composition builds itself, so a saved maximum has to refuse the next
+            # add on the deployment exactly as it does in the preview. Without them the
+            # composition falls back to ``limits_or_defaults``, which is the tab's widest
+            # length rather than the administrator's number (G57530-01 §4 pp. 38-39).
+            id_lengths_policy=id_lengths_policy,
+            data_limits_policy=data_limits_policy,
             p6_layout_definition_api=P6LayoutDefinitionAPI(layout_repository, policy),
             risk_api=risk_api,
             threshold_api=threshold_api,
