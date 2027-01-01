@@ -286,6 +286,7 @@ from ..p6_resource_rate_repository import (
     P6ResourceRateApplicationService,
     PostgresP6ResourceRateRepository,
 )
+from ..p6_resource_leveling_cost_service import cost_inputs_resolver_from
 from ..p6_resource_rate_write_api import P6ResourceRateWriteAPI
 from ..p6_resource_read_api import P6ResourceReadAPI
 from ..p6_resource_spread_api import P6ResourceSpreadAPI
@@ -1227,6 +1228,17 @@ class ProductionRuntime:
         )
         resource_rate_service = P6ResourceRateApplicationService(
             resource_rate_repository, transaction_manager
+        )
+        # The schedule provider demands its cost inputs before it computes a
+        # post-leveling recalculation (DATE_BASED with recalculate_resource_costs),
+        # so the persisted rate facts and assignments are bound into the seam here.
+        # The evaluator still reads no repository, and a project whose facts price
+        # nothing is refused with the provider's own code rather than priced at an
+        # assumed zero (G57530-01 ch. 9 leveling cost rules).
+        cost_inputs_resolver = cost_inputs_resolver_from(
+            resource_rate_repository,
+            resource_assignment_repository,
+            transaction_manager,
         )
         # G57530-01 §9 pp. 58/79: the Users dialog's resource grant. One object
         # backs every surface that reports it, so the resource register and the
@@ -2624,6 +2636,9 @@ class ProductionRuntime:
             # Built above for the assistant's constraint tools; mounting it is what makes the
             # activity dialog's Constraints table reachable on the hosted engine.
             constraint_master_repository=constraint_repository,
+            # Same seam for the deployed schedule: without it a DATE_BASED run that
+            # asks for cost recalculation is refused instead of recalculated.
+            cost_inputs_resolver=cost_inputs_resolver,
             p6_layout_definition_api=P6LayoutDefinitionAPI(layout_repository, policy),
             risk_api=risk_api,
             threshold_api=threshold_api,

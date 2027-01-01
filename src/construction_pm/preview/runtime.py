@@ -427,6 +427,7 @@ from construction_pm.p6_resource_capacity_repository import (
     SQLiteP6ResourceCapacityRepository,
 )
 from construction_pm.p6_resource_rate_read_api import P6ResourceRateReadAPI
+from construction_pm.p6_resource_leveling_cost_service import cost_inputs_resolver_from
 from construction_pm.p6_resource_rate_write_api import P6ResourceRateWriteAPI
 from construction_pm.p6_resource_rate_repository import (
     P6ResourceRateApplicationService,
@@ -3169,6 +3170,14 @@ def open_preview_runtime(
         checkout_lease=checkout_lease,
         transaction_manager=repositories.transaction_manager,
     )
+    # The provider demands its cost inputs before it computes a post-leveling
+    # recalculation, so the persisted rate facts and assignments are bound into
+    # the seam here exactly as the deployed runtime binds them.
+    cost_inputs_resolver = cost_inputs_resolver_from(
+        repositories.rates,
+        repositories.resource_assignments,
+        repositories.transaction_manager,
+    )
     app = build_project_lifecycle_wsgi_app(
         lifecycle_api=lifecycle_api,
         # One Comparisons service for both surfaces: this mount and the assistant tool above.
@@ -3180,6 +3189,7 @@ def open_preview_runtime(
         activity_master_repository=repositories.activities,
         id_lengths_policy=id_lengths_policy,
         data_limits_policy=data_limits_policy,
+        cost_inputs_resolver=cost_inputs_resolver,
         general_settings_policy=general_settings_policy,
         activity_operation_api=activity_operation_api,
         activity_progress_history_repository=repositories.progress_history,
