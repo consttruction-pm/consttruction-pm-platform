@@ -678,7 +678,10 @@ def test_a_row_held_for_a_witness_is_held_by_the_tool_and_the_artefact(tmp_path)
     # 304449405 #2277), K026 newly blocks on the stage47 flyout read, and twelve rows leave VERIFIED for
     # BLOCKED_LETTER_COLLISION because KB-04 found that helpMatch() rule 3 matched a row's command against
     # itself whenever the row carried no command. Same figure as line5-closure-census.mjs pins.
-    assert statuses == {"VERIFIED": 91, "BLOCKED": 21, "DOCUMENTED DIVERGENCE": 24}, statuses
+    # K023's flip (RESOLVED_BY_2920) moves the tally once more: the served dissolve family answered on
+    # 3aefe9b1c, so the row leaves BLOCKED for VERIFIED and the census's blocked list loses it. Both figures
+    # move together here and in line5-closure-census.mjs, never one alone.
+    assert statuses == {"VERIFIED": 92, "BLOCKED": 20, "DOCUMENTED DIVERGENCE": 24}, statuses
 
 
 # ------------------------------------------------------------------------------ KB-05: the collision adjudication

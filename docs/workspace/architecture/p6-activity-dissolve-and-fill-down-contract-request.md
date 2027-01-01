@@ -38,6 +38,15 @@ Both are divergences from Help §1: the command's object is an activity and its 
 the WBS-band sentence must be replaced, and the command's window scope must include the Activities window. This
 correction belongs to the register sitting together with K033's flip; it is not a code change on its own.
 
+*Landed - this section is kept as the request's history, not re-pointed.* PR #2920 (merge `3aefe9b1c`, landing
+`88ccc8444`) shipped the correction this section asks for: the product's Dissolve strings state Help's activity
+semantics and its refusal precondition (`apps/web/src/workspace-desktop-shell.ts:999`, the toolbar title at
+`:2323`), the command is scoped to the Activities column of the schedule window, and the WBS-band reading is out of
+the register as well - `build-key-matrix.mjs`'s K023 row is VERIFIED / `RESOLVED_BY_2920` on that evidence, with the
+served walk in `tests/test_dissolve_production_composition.py`. The coordinates above stay where they were measured
+when this was written: re-pointing them would make the retired WBS-band reading look current. K033's flip waits on
+the fill-down write contract's landing (PR #2932 at this writing).
+
 ## 3. Contract request A — atomic activity dissolve
 
 `POST /api/projects/<id>/p6/activities/<activity_id>/dissolve`

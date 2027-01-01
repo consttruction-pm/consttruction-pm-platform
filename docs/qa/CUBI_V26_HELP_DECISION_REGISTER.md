@@ -5024,7 +5024,7 @@ that count rather than missing from it: `tests/test_key_matrix_check.py:508-511`
 
 **Legs named as broken, kept in the log instead of deleted.** The first full run of
 `tests/test_key_matrix_check.py` reported `1 failed, 30 passed in 589.93s` with
-`test_every_collision_refusal_is_proven_to_bite` at `tests/test_key_matrix_check.py:927` showing
+`test_every_collision_refusal_is_proven_to_bite` at `tests/test_key_matrix_check.py:930` showing
 `returncode 143` and no output at all: that was this host's 600-second launcher cap killing node,
 not the tree refusing - the leg's own subprocess timeout is 1800s
 (`tests/test_key_matrix_check.py:909`), and run alone on the same working copy it is
