@@ -283,14 +283,65 @@ async function readResultRows(page) {
 }
 
 /* A run the engine refuses never reaches the hash wait, so a bare timeout would hide the served
-   sentence. Read the status line out of the panel and put it in the failure. */
+   sentence. Read the status line out of the panel, then replay the panel's own two requests in the
+   page so the failure names the code the API answered with. The route wraps a calculation refusal as
+   {"error":{...}} rather than a top-level code, which is all the panel can print (client.ts:163
+   falls back to API_ERROR for that shape), so without this replay the witness reports a symbol
+   instead of a cause. */
+async function servedCalculateFailure(page) {
+  return page.evaluate(
+    `(async () => {
+      const settings = await fetch(${JSON.stringify(SETTINGS_PATH)}).then((r) => r.json());
+      const session = await fetch("/api/session").then((r) => r.json());
+      const published = await fetch(${JSON.stringify(`/api/projects/${PROJECT}/p6/schedule/snapshots`)}, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contract_version: "p6-schedule-snapshot-api.v1",
+          timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
+        }),
+      });
+      const snapshot = await published.json().catch(() => null);
+      const query = await fetch("/api/v1/schedule/query", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contract_version: "schedule-query.v1",
+          query_id: "schedule-settings-v26-witness-diagnostic",
+          scope: settings.scope,
+          requested_by: session.user_id,
+          query_text: "Show calculated schedule facts for this saved project snapshot.",
+          kind: "fact",
+          language: "en",
+          constraints: { snapshot_id: snapshot?.snapshot_id ?? null },
+        }),
+      });
+      const body = await query.json().catch(() => null);
+      return {
+        snapshot_status: published.status,
+        query_status: query.status,
+        code: body?.error?.code ?? body?.code ?? null,
+        detail: body?.error?.detail ?? body?.error?.message ?? body?.detail ?? null,
+      };
+    })()`,
+    { awaitPromise: true },
+  );
+}
+
 async function calculate(page, label) {
   try {
     return await runSchedule(page);
   } catch (error) {
     const reason = await page.evaluate(`(document.querySelector("[data-run-status]")?.textContent ?? "").trim()`);
+    let served = null;
+    try {
+      served = await servedCalculateFailure(page);
+    } catch (diagnosticError) {
+      served = { code: "DIAGNOSTIC_REPLAY_FAILED", detail: String(diagnosticError?.message ?? diagnosticError) };
+    }
     throw new Error(`${label}: Calculate produced no snapshot (${error?.message ?? error})${
-      reason ? ` — the panel reads ${JSON.stringify(reason)}` : ""}`);
+      reason ? ` — the panel reads ${JSON.stringify(reason)}` : ""}${
+      served ? ` — the served API answered ${JSON.stringify(served)}` : ""}`);
   }
 }
 
