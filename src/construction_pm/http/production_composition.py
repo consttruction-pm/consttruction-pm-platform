@@ -198,15 +198,24 @@ from construction_pm.summarize_persistence import SQLiteProjectSummaryStore
 from construction_pm.summarize_postgres import PostgresProjectSummaryStore
 from construction_pm.http.leveling_log_routes import LevelingLogHttpRoutes
 from construction_pm.apply_actuals_api import ApplyActualsService
-from construction_pm.apply_actuals_persistence import SQLiteApplyActualsRunStore
+from construction_pm.apply_actuals_persistence import (
+    PostgresApplyActualsRunStore,
+    SQLiteApplyActualsRunStore,
+)
 from construction_pm.http.apply_actuals_routes import ApplyActualsHttpRoutes
 from construction_pm.project_checker_api import ProjectCheckerService
-from construction_pm.project_checker_persistence import SQLiteProjectCheckerRunStore
+from construction_pm.project_checker_persistence import (
+    PostgresProjectCheckerRunStore,
+    SQLiteProjectCheckerRunStore,
+)
 from construction_pm.http.project_checker_routes import ProjectCheckerHttpRoutes
 from construction_pm.http.drift_settlement_routes import DriftSettlementHttpRoutes
 from construction_pm.http.update_progress_routes import UpdateProgressHttpRoutes
 from construction_pm.update_progress_api import UpdateProgressService, facts_from_schedule_data
-from construction_pm.update_progress_persistence import SQLiteUpdateProgressRunStore
+from construction_pm.update_progress_persistence import (
+    PostgresUpdateProgressRunStore,
+    SQLiteUpdateProgressRunStore,
+)
 # TOOLS-006: the window, its service, and the register behind it on both engines. The Postgres
 # store arrives through migrations.py step 62, so only the SQLite side is initialize()d here.
 from construction_pm.http.top_down_estimation_routes import TopDownEstimationHttpRoutes
@@ -634,10 +643,18 @@ def _build_apply_actuals_routes(
     """Mount Apply Actuals, or not at all.
 
     A run writes activity rows, moves the data date and records an immutable receipt on
-    one transaction, so the family needs the same SQLite connection the Activity Master
-    uses -- like the tracking-layout and leveling-log registers. Anything missing returns
+    one transaction, so the family binds to the same connection the Activity Master uses
+    -- like the tracking-layout and leveling-log registers. Anything missing returns
     ``None`` and the namespace answers 404 through the lifecycle router rather than
     reporting a plan nobody can apply.
+
+    The engine answer is :func:`_register_backend`'s, shared with the portfolio selection
+    and drift-settlement registers, because the deployment hands the repositories a
+    request-scoped proxy whose target is bound per request: testing this connection for
+    ``sqlite3.Connection`` named no hosted engine at all, so Apply Actuals was a preview
+    family on a product whose deployment engine is PostgreSQL. The hosted register arrives
+    with migration step 78 (``apply-actuals-registers``) rather than from composition, the
+    way step 50 carries the leveling log and step 76 the portfolio selection.
 
     The calendar is resolved per request through ``calendar_registry_factory``, the way
     the earned-value surface resolves it: a project whose persisted calendar cannot be
@@ -650,11 +667,17 @@ def _build_apply_actuals_routes(
         return None
     if financial_periods is None or period_actuals is None:
         return None
-    connection = getattr(activities, "connection", None)
-    if not isinstance(connection, sqlite3.Connection):
+    backend = _register_backend(activities)
+    if backend is None:
         return None
-    store = SQLiteApplyActualsRunStore(connection)
-    store.initialize()
+    engine, connection = backend
+    if engine == "sqlite":
+        store: SQLiteApplyActualsRunStore | PostgresApplyActualsRunStore = (
+            SQLiteApplyActualsRunStore(connection)  # type: ignore[arg-type]
+        )
+        store.initialize()
+    else:
+        store = PostgresApplyActualsRunStore(connection)
 
     def _day_resolver(scope, settings):  # type: ignore[no-untyped-def]
         if calendar_registry_factory is None:
@@ -700,8 +723,10 @@ def compose_update_progress_service(
     dialog over it, and a runtime that wants the assistant to answer from the same object calls the
     same function and hands the result to both. The guard rails are the route's own, unchanged --
     Apply writes activity rows, may write assignment unit rows, moves the data date and records an
-    immutable receipt on one connection, so the family needs the same SQLite connection the Activity
-    Master uses, and it reads the *early dates* from the published schedule FACT projection because
+    immutable receipt on one connection, so the family binds to the same connection the Activity
+    Master uses whichever engine that is (on the deployment the register arrives with migration step
+    79, ``update-progress-register``), and it reads the *early dates* from the published schedule
+    FACT projection because
     :class:`ActivityMaster` carries no ``planned_start`` or ``early_finish`` column. Without that
     provider every candidate row is refused with UPDATE_PROGRESS_SCHEDULE_FACTS_MISSING, which is the
     honest answer -- the alternative is a dialog, or an assistant, that invents a CPM result.
@@ -715,11 +740,17 @@ def compose_update_progress_service(
         return None
     if schedule_facts_provider is None:
         return None
-    connection = getattr(activities, "connection", None)
-    if not isinstance(connection, sqlite3.Connection):
+    backend = _register_backend(activities)
+    if backend is None:
         return None
-    store = SQLiteUpdateProgressRunStore(connection)
-    store.initialize()
+    engine, connection = backend
+    if engine == "sqlite":
+        store: SQLiteUpdateProgressRunStore | PostgresUpdateProgressRunStore = (
+            SQLiteUpdateProgressRunStore(connection)  # type: ignore[arg-type]
+        )
+        store.initialize()
+    else:
+        store = PostgresUpdateProgressRunStore(connection)
 
     def _day_resolver(scope, settings):  # type: ignore[no-untyped-def]
         if calendar_registry_factory is None:
@@ -1080,13 +1111,13 @@ def compose_comparisons_service(
     owns neither gets them built over the Activity Master's own connection.
 
     Anything the engine would have to guess about returns ``None``: without pre-built objects
-    the family needs the scenario store on the same SQLite connection the Activity Master uses,
+    the family needs the scenario store on the same connection the Activity Master uses,
     plus the two repositories the engine reads the other side of the diff from. No half-bound
     service is handed out, because a window or a tool that shows a difference nobody can reopen
-    later is worse than the absent one. On the Postgres deployment the Activity Master is the
-    request-scoped proxy, so this is exactly the branch that answers ``None`` and neither the
-    window nor the id is mounted there -- the same SQLite-bound split that gives the deployed
-    runtime ``tracking.read`` without ``progress.read``.
+    later is worse than the absent one. The engine is the one :func:`_register_backend` names,
+    so the deployment gets ``PostgresScenarioRepository`` over its request-scoped connection and
+    the relations come from migration step 77 (``scenario-reflection-registers``) rather than
+    from composition; the preview slice keeps building its own schema in the store's constructor.
 
     Nothing in the engine is reconfigured beyond its documented constructor: the same
     repository object, the same lifecycle API, the same central audit recorder.
@@ -1095,13 +1126,22 @@ def compose_comparisons_service(
     if differences is None or runs is None:
         if activities is None or wbs is None or relationships is None:
             return None
-        connection = getattr(activities, "connection", None)
-        if not isinstance(connection, sqlite3.Connection):
+        backend = _register_backend(activities)
+        if backend is None:
             return None
+        engine, connection = backend
         from construction_pm.scenario_diff import ScenarioDifferenceService
-        from construction_pm.scenario_repository import SQLiteScenarioRepository
+        from construction_pm.scenario_repository import (
+            PostgresScenarioRepository,
+            SQLiteScenarioRepository,
+        )
 
-        store = SQLiteScenarioRepository(connection)
+        if engine == "sqlite":
+            store: SQLiteScenarioRepository | PostgresScenarioRepository = (
+                SQLiteScenarioRepository(connection)  # type: ignore[arg-type]
+            )
+        else:
+            store = PostgresScenarioRepository(connection)
         differences = ScenarioDifferenceService(
             scenarios=store,
             lifecycle=lifecycle_api,
@@ -1175,28 +1215,36 @@ def _build_project_checker_routes(
     audit_recorder: CentralAuditRecorder | None,
     clock: Clock | None,
 ) -> ProjectCheckerHttpRoutes | None:
-    """Mount the Project Checker, or not at all.
+    """Mount the Project Checker on the engine the deployment actually stores projects on.
 
-    The tool reads the stored project and writes only its own report, so it needs the same
-    SQLite connection the Activity Master uses -- the register families all bind there, and Help
-    index 453 treats SQLite as exactly the backend where any user may run the checker. On a
-    Postgres deployment the builder returns ``None``, the namespace 404s through the lifecycle
-    router, and the Admin-Superuser branch Help describes for Oracle, MS SQL and Cloud Connect is
-    the half that has no code yet; that is stated in the unit audit rather than faked here.
+    The tool reads the stored project and writes only its own report, so it binds to the same
+    connection the Activity Master uses, whichever engine :func:`_register_backend` names. The
+    hosted register arrives with migration step 63, the way step 50 carries the leveling log and
+    step 76 the portfolio selection; mounting issues no DDL of its own.
 
-    What is not gated here is the assistant capability: from migration step 63 the deployed
-    runtime answers ``compliance.rule_set`` and ``compliance.run_checks`` through
-    ``PostgresProjectCheckerRunStore``, so a Postgres deployment can cite a stored report from the
-    assistant while this dialog namespace stays preview-only.
+    Help G57535-02 Ch.11 (printed p. 29) then decides who may use it: "If P6 Professional is
+    using Oracle, Microsoft SQL, or using Cloud Connect, only users with Admin Superuser or
+    Project Superuser rights can access the Project Checker ... If P6 Professional is using
+    SQLite, any user can access the Project Checker." So the non-SQLite mount carries
+    ``superuser_only=True`` and resolves the profiles through the platform's own assignment rows
+    -- the same reader the Status Updates window uses, which folds the global Admin Superuser row
+    and the per-project Project Superuser row together. Without that gate this family would have
+    stayed preview-only rather than ship wider than the guide; the gate is the reason it mounts.
     """
 
     if activities is None:
         return None
-    connection = getattr(activities, "connection", None)
-    if not isinstance(connection, sqlite3.Connection):
+    backend = _register_backend(activities)
+    if backend is None:
         return None
-    store = SQLiteProjectCheckerRunStore(connection)
-    store.initialize()
+    engine, connection = backend
+    if engine == "sqlite":
+        store: SQLiteProjectCheckerRunStore | PostgresProjectCheckerRunStore = (
+            SQLiteProjectCheckerRunStore(connection)  # type: ignore[arg-type]
+        )
+        store.initialize()
+    else:
+        store = PostgresProjectCheckerRunStore(connection)
     return ProjectCheckerHttpRoutes(
         service=ProjectCheckerService(
             connection=connection,
@@ -1207,6 +1255,8 @@ def _build_project_checker_routes(
         administration_api=administration_api,
         audit_recorder=audit_recorder,
         clock=clock,
+        superuser_only=engine != "sqlite",
+        profile_reader=_status_update_profiles(administration_api),
     )
 
 
@@ -1890,6 +1940,132 @@ def compose_scheduling_job_api(
         or resolved_environment.get("CONSTRUCTION_PM_SCHEDULING_WORKER_TOKEN"),
         snapshot_repository=snapshot_repository,
     )
+
+
+def compose_scenario_services(
+    *,
+    activities: ActivityMasterRepository | None,
+    wbs: WBSMasterRepository | None,
+    relationships: RelationshipMasterRepository | None,
+    baselines: Any,
+    baseline_activities: Any,
+    baseline_role_assignments: Any,
+    lifecycle_api: ProjectLifecycleAPI,
+    policy: AuthorizationPolicy,
+    transactions: TransactionManager | None,
+    checkout_lease: ProjectCheckoutLease | None = None,
+    baseline_capture: Any | None = None,
+    data_limits: Any | None = None,
+    id_lengths: Any | None = None,
+    audit_recorder: CentralAuditRecorder | None = None,
+    clock: Clock | None = None,
+) -> tuple[Any, Any, Any, Any] | None:
+    """Build the Scenario family once, on whichever engine this deployment runs.
+
+    Returns ``(scenarios, differences, merge, store)`` -- the two services
+    :class:`construction_pm.http.scenario_routes.ScenarioHttpMiddleware` mounts and the one
+    scenario store both of them, and the Comparisons window, share -- or ``None`` when a
+    dependency is missing.
+
+    This is the hosted mount the family was missing. Every piece already existed and was
+    tested: :class:`~construction_pm.scenario_service.ScenarioService` over
+    ``PostgresScenarioRepository``, the merge write proven as one PostgreSQL transaction in
+    ``tests/integration/test_scenario_merge_postgres_live.py``, and relations arriving with
+    migration step 77. Only ``preview/runtime.py`` composed them, so on the deployment each of
+    the endpoints the shipped web client calls -- ``scenario/reflections``,
+    ``scenario/menu-state``, ``scenario/merge``, ``scenario/merge/preview``,
+    ``scenario/merge/history``, ``scenario/copy-baselines`` and ``/api/scenario/source-links``
+    (``apps/web/src/scenario-api.ts``) -- never reached a scenario service at all. The
+    middleware owns its paths and hands anything else to the app beneath it, so the whole
+    family was absent rather than degraded, the same shape as the registers :func:`_register_backend`
+    was written to end.
+
+    One instance per authority is the reason this function, not two, exists. A reflection
+    journal row is read back by the merge dialog, by the Comparisons window and by the
+    assistant's ``schedule.compare``; three construction sites would be three authorities over
+    one append-only journal, which is what :func:`compose_comparisons_service` documents against
+    its own ``differences``/``runs`` kwargs. The deployment therefore builds the family here and
+    hands the same ``differences`` and store into that helper.
+
+    ``None`` is the honest answer to a missing dependency, never a half-bound family: Help
+    G57535-02 p.22 makes the Copy Baselines dialog part of the merge procedure, so a merge
+    service wired without the baseline registers would answer a marked check box by silently
+    copying nothing. The engine comes from :func:`_register_backend`, so the deployment gets
+    ``PostgresScenarioRepository`` over its request-scoped connection with no DDL at
+    composition time (CB-15), while the preview slice keeps the store that builds its own schema.
+    """
+
+    required = (
+        activities,
+        wbs,
+        relationships,
+        baselines,
+        baseline_activities,
+        baseline_role_assignments,
+        transactions,
+        policy,
+    )
+    if any(dependency is None for dependency in required):
+        return None
+    backend = _register_backend(activities)
+    if backend is None:
+        return None
+    engine, connection = backend
+
+    from construction_pm.scenario_api import ScenarioService
+    from construction_pm.scenario_diff import ScenarioDifferenceService
+    from construction_pm.scenario_merge import ScenarioMergeService
+    from construction_pm.scenario_repository import (
+        PostgresScenarioRepository,
+        SQLiteScenarioRepository,
+    )
+
+    store: SQLiteScenarioRepository | PostgresScenarioRepository
+    if engine == "sqlite":
+        store = SQLiteScenarioRepository(connection)  # type: ignore[arg-type]
+    else:
+        store = PostgresScenarioRepository(connection)
+
+    when = clock.now if clock is not None else None
+    differences = ScenarioDifferenceService(
+        scenarios=store,
+        lifecycle=lifecycle_api,
+        wbs=wbs,
+        activities=activities,
+        relationships=relationships,
+        **({"clock": when} if when is not None else {}),
+        **({"audit": audit_recorder} if audit_recorder is not None else {}),
+    )
+    scenarios = ScenarioService(
+        lifecycle=lifecycle_api,
+        scenarios=store,
+        wbs=wbs,
+        activities=activities,
+        relationships=relationships,
+        baselines=baselines,
+        baseline_activities=baseline_activities,
+        baseline_role_assignments=baseline_role_assignments,
+        **({"data_limits": data_limits} if data_limits is not None else {}),
+        **({"id_lengths": id_lengths} if id_lengths is not None else {}),
+        **({"clock": when} if when is not None else {}),
+        **({"audit": audit_recorder} if audit_recorder is not None else {}),
+    )
+    merge = ScenarioMergeService(
+        lifecycle=lifecycle_api,
+        scenarios=store,
+        differences=differences,
+        activities=activities,
+        relationships=relationships,
+        wbs=wbs,
+        baselines=baselines,
+        transactions=transactions,
+        policy=policy,
+        **({"checkout_lease": checkout_lease} if checkout_lease is not None else {}),
+        **({"baseline_capture": baseline_capture} if baseline_capture is not None else {}),
+        **({"clock": when} if when is not None else {}),
+        **({"audit": audit_recorder} if audit_recorder is not None else {}),
+    )
+    return (scenarios, differences, merge, store)
 
 
 def build_project_lifecycle_wsgi_app(

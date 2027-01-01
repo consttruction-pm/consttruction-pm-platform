@@ -84,6 +84,14 @@ class _Stub:
             return _Rows([])
         if statement.startswith("SELECT version, structure_manifest FROM cubi_schema_migration"):
             return _Rows([(5, json.dumps({"cubi_project": "a" * 16}))])
+        if statement == "SELECT portfolio_key FROM portfolio_selection WHERE session_id=%s":
+            # The portfolio preference read the project register makes on every
+            # ``GET /api/projects`` since its store mounted on the deployment
+            # engine. It belongs to a neighbour family and answers "no row" here,
+            # which is that family's documented default (Help's unfiltered
+            # portfolio). Named exactly, so a write or a DDL statement on this
+            # connection still raises below.
+            return _Rows([])
         raise AssertionError("unexpected statement on the request connection: %s" % statement[:80])
 
     def commit(self) -> None:
@@ -220,9 +228,9 @@ def test_the_mount_changes_no_answer_outside_its_own_namespace() -> None:
     """Build the same deployment twice, with and without the family, and compare every neighbour path.
 
     "Shadows no neighbour" is only worth stating if the comparison is mechanical: the lifecycle router and each
-    other family must answer byte-identically whether or not this one is mounted. The Apply Actuals namespace
-    404s in both builds here because the *repository* is the Postgres one and that family mounts on SQLite --
-    that is the existing rule, and the point of comparing two builds rather than asserting one answer.
+    other family must answer byte-identically whether or not this one is mounted. The Apply Actuals path is
+    mounted on the deployment engine now (the register arrives with migration step 78), so it answers the same
+    way in both builds -- which is exactly the point of comparing two builds rather than asserting one answer.
     """
 
     from construction_pm.http import production_composition as comp

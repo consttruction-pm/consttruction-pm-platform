@@ -386,7 +386,7 @@ def test_both_stores_stamp_the_same_instant_format(both_stores, index: int) -> N
 # ---------------------------------------------------------- the migration step
 
 
-def test_step_76_holds_the_registry_tail_behind_the_identity_column() -> None:
+def test_step_76_is_landed_and_newer_steps_may_follow_it() -> None:
     matches = [entry for entry in PRODUCTION_STEPS if entry.name == _STEP_NAME]
     assert len(matches) == 1, "one step owns this relation"
     step = matches[0]
@@ -397,6 +397,10 @@ def test_step_76_holds_the_registry_tail_behind_the_identity_column() -> None:
     # Appended under rule 2 rather than as a revision bump on a recorded step: the relation it
     # creates did not exist before this line, so nothing recorded can disagree about its shape.
     assert PRODUCTION_STEPS[_STEP_VERSION - 2].name == "ai-credit-sharing"
+    # The registry grows at the tail, so this step keeps its number and its position while newer
+    # steps land after it (81-84: the scenario, apply-actuals, update-progress and constraint
+    # registers).
+    assert PRODUCTION_STEPS[-1].version > _STEP_VERSION
     assert [entry.version for entry in PRODUCTION_STEPS] == list(
         range(1, len(PRODUCTION_STEPS) + 1)
     )

@@ -2195,9 +2195,10 @@ def _initialize_identity_self_registered_column(connection: Any) -> None:
 def _initialize_portfolio_selection_table(connection: Any) -> None:
     """Give a deployed database the table that remembers a session's current portfolio.
 
-    ``File > Select Project Portfolio`` (ENG-KEY-K013, G57535-02 pages.txt:2062 and the
-    action-toolbar row at :2853-2862) narrows the project list to one portfolio, and the choice
-    is a persisted session preference: ``GET /api/session/portfolio`` reports
+    ``File > Select Project Portfolio`` (ENG-KEY-K013, G57535-02 pages.txt:2062, printed
+    p. 14 of 93 -- the "Alt-F, L" row of the hot-key table -- and the action-toolbar row at
+    :2853-2862, printed p. 28 of 93: "Opens the Select a Portfolio") narrows the project list
+    to one portfolio, and the choice    is a persisted session preference: ``GET /api/session/portfolio`` reports
     ``persisted=false`` and ``PUT`` answers ``PORTFOLIO_STORE_UNAVAILABLE`` when there is no
     store behind it. The composition used to recognise only a SQLite connection there, so on
     the hosted PostgreSQL engine the command could list portfolios and never open one; this step
@@ -2217,6 +2218,68 @@ def _initialize_portfolio_selection_table(connection: Any) -> None:
     PostgresPortfolioSelectionStore(connection).initialize_schema()
     _harden_tables(connection, ("portfolio_selection",))
 
+
+def _initialize_scenario_registers(connection: Any) -> None:
+    """Give a deployed database the three relations the Scenario windows read and write.
+
+    ``Compare Projects`` and the Scenario merge journal hold their state in
+    ``scenario_reflection`` / ``scenario_run`` / ``scenario_merge``. ``PostgresScenarioRepository``
+    has always been the dialect twin of ``SQLiteScenarioRepository``, but no step created its
+    relations, so composition refused to mount the family on the hosted engine (``compose_`` +
+    ``comparisons`` answered ``None`` and the namespace 404'd) rather than mounting a store whose
+    first query would fail on a missing relation.
+
+    ``initialize()`` here is the repository's own schema text and issues no commit -- its docstring
+    says the caller owns PostgreSQL transactions -- so it is safe inside ``_step_scope``, the same
+    way step 63 delegates to ``PostgresProjectCheckerRunStore``. A scenario row names the project a
+    reflection was cut from and the run that produced a difference or a merge, so all three
+    relations receive the step-16 direct-API lock.
+    """
+
+    from ..scenario_repository import PostgresScenarioRepository
+
+    PostgresScenarioRepository(connection).initialize()
+    _harden_tables(connection, ("scenario_reflection", "scenario_run", "scenario_merge"))
+
+
+def _initialize_apply_actuals_registers(connection: Any) -> None:
+    """Give a deployed database the register ``Apply Actuals`` records its runs in.
+
+    ``apply_actuals_runs`` and ``apply_actuals_periods`` hold the plan a run applied and the periods
+    it touched, hashed so a witness can dispute a row. ``PostgresApplyActualsRunStore`` was already
+    the dialect twin of the SQLite store; the relations were what a deployed database lacked, so
+    composition left the family unmounted on the hosted engine.
+
+    ``initialize()`` runs the store's own portable SQL and commits nothing, so it belongs inside
+    ``_step_scope``. Both relations carry the actor, the data date and the applied amounts, so both
+    receive the step-16 direct-API lock.
+    """
+
+    from ..apply_actuals_persistence import PostgresApplyActualsRunStore
+
+    PostgresApplyActualsRunStore(connection).initialize()
+    _harden_tables(connection, ("apply_actuals_runs", "apply_actuals_periods"))
+
+
+def _initialize_update_progress_register(connection: Any) -> None:
+    """Give a deployed database the register ``Update Progress`` records its runs in.
+
+    ``update_progress_runs`` is append-only and hashed: one row per Apply holding the plan the
+    dialog showed, the activity ids it wrote, the progress-event ids those writes produced, and the
+    hash that ties them together. The register had one implementation, ``SQLiteUpdateProgressRunStore``,
+    so on the hosted engine composition built no service at all and the window's Apply could not
+    record what it did.
+
+    ``initialize_schema()`` rather than ``initialize()`` is the load-bearing half here: this store's
+    ``initialize()`` commits for callers that own their connection, and a commit from inside
+    ``_step_scope`` is the CB-15 failure shape step 63 documents. The row names the actor and the
+    project it changed, so the relation receives the step-16 direct-API lock.
+    """
+
+    from ..update_progress_persistence import PostgresUpdateProgressRunStore
+
+    PostgresUpdateProgressRunStore(connection).initialize_schema()
+    _harden_tables(connection, ("update_progress_runs",))
 
 def _initialize_status_update_register(connection: Any) -> None:
     """Give a deployed database the register ``Tools > Approvals > Status Updates`` writes to.
@@ -2309,6 +2372,27 @@ def _initialize_drift_settlement_register(connection: Any) -> None:
         )"""
     )
     _harden_tables(connection, (SETTLEMENT_TABLE,))
+
+
+def _initialize_constraint_register(connection: Any) -> None:
+    """Give a deployed database the table the activity Constraints section writes to.
+
+    ``apps/web/src/workspace-constraints.ts`` posts to ``/api/projects/<id>/p6/constraints`` and
+    ``P6ConstraintAPI`` keeps those rows in ``constraint_master``. The relation only existed where
+    the SQLite repository creates it, so a hosted project could not hold a single constraint: the
+    dialog showed an empty table because there was no table to read, and mounting the repository
+    without this step would have turned that empty read into a failed one.
+
+    ``initialize()`` is DDL-only, which is why the step calls it directly and why it must not
+    commit -- a commit inside ``_step_scope`` is the CB-15 failure shape step 63 documents. A row
+    names the tenant, the project, the activity and the date pinned to it, so the relation
+    receives the step-16 direct-API lock every later table gets.
+    """
+
+    from ..constraint_master_repository import PostgresConstraintMasterRepository
+
+    PostgresConstraintMasterRepository(connection).initialize()
+    _harden_tables(connection, ("constraint_master",))
 
 
 PRODUCTION_STEPS: tuple[MigrationStep, ...] = (
@@ -2607,7 +2691,30 @@ PRODUCTION_STEPS: tuple[MigrationStep, ...] = (
         1,
         _initialize_portfolio_selection_table,
     ),
-)
+    MigrationStep(
+        81,
+        "scenario-reflection-registers",
+        1,
+        _initialize_scenario_registers,
+    ),
+    MigrationStep(
+        82,
+        "apply-actuals-registers",
+        1,
+        _initialize_apply_actuals_registers,
+    ),
+    MigrationStep(
+        83,
+        "update-progress-register",
+        1,
+        _initialize_update_progress_register,
+    ),
+    MigrationStep(
+        84,
+        "constraint-register",
+        1,
+        _initialize_constraint_register,
+    ),)
 
 
 # -- structural fingerprint ----------------------------------------------
