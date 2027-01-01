@@ -571,3 +571,109 @@ envelope, `retryable true`), `/ai/actions/tools` 404 with `/ai/actions/proposals
 ~0.5 s), and the authenticated `/workbench/` and `/app` pages never reached an interactive state inside
 the bounded waits. `VERIFIED_ON_PREVIEW` stays **BLOCKED**, now on F-8, F-9, F-11, F-12, F-14, F-15,
 F-16 and F-17, with the reports chain explicitly **not** part of that blocked set.
+
+## 2027-01-01 (UTC) — F-8's fix landed as step 85, then the whole Preview origin went 503 (F-18)
+
+Two things happened since the previous section, and the second one outranks every open finding because
+it takes the acceptance target away from all six lines at once.
+
+**F-8's fix is on `main`.** `gh api repos/…/pulls/2928` answers `state=closed merged=true` with
+merge commit `16cff4d8dc10e1c48d0fd98376fe1d237b3ac94f`, title "fix(line-4): F-8 snapshot schema
+convergence + F-9 code list + F-11 AI-action authority". `origin/main` had moved 36 commits past the
+merge base `583be9b52` while that branch was being carried, so the migration step this section first
+numbered 80 lands as **step 85 `resource-assignment-progress-columns`**, after 83
+`update-progress-register` and 84 `constraint-register`. The registry tail and the step name are read
+from `src/construction_pm/deployment/migrations.py`; the F-8 root cause it repairs —
+`psycopg.errors.UndefinedColumn: column "remaining_units" does not exist` — is documented in that
+file's own initializer comment, which is what makes the fix readable later.
+
+Read-back on `99aacccea`, run locally rather than inferred from the merge: the two path-claim gates
+that the merge had to re-derive are green (`tests/test_key_matrix_check.py -k path_claims` → 2 passed,
+39 deselected in 26.58 s), the whole re-pinned migration-registry set is green
+(`tests/test_migrations_admin_categories.py`, `…_ai_action_idempotency`, `…_baseline_registers`,
+`…_baseline_current_source`, `…_change_claim_register`, `…_summary_register`,
+`…_mcp_project_selection_register`, `…_resource_assignment_progress_columns` plus
+`tests/test_ai_credit_sharing.py` → 147 passed, 2 skipped in 19.01 s), and the boot-safety pair
+(`tests/test_production_runtime_boot_ddl.py`, `tests/test_production_runtime_construction.py` → 8
+passed in 35.00 s) passes on this tree. A note for anyone re-running those here: 24 files under
+`tests/` import the `tests` package by name, so `py -I` (isolated mode, which implies `-P` and drops
+the working directory from `sys.path`) turns collection into `ModuleNotFoundError: No module named
+'tests'`. Plain `py -m pytest` is the correct invocation; the red that produced was mine and it was an
+artifact.
+
+Because `main`'s registry now carries steps 77-85, `/api/health/ready`'s `schema.version` is once again
+a usable build-identity marker — it was not on `d882de7fb`, where `migrations.py` was byte-identical
+across six commits and only behaviour markers could tell builds apart.
+
+**F-18 — the origin stopped serving anything at all.** First measured 2027-01-01T21:50:24Z:
+
+| path | status | body | seconds |
+| --- | --- | --- | --- |
+| `/api/health/live` | 200 | `{"status": "ok"}` | 0.77 |
+| `/api/health/ready` | 503 | `{"status": "not_ready", "code": "CONFIGURATION_REQUIRED"}` | 0.62 |
+| `/` | 200 | 5,127-byte HTML | 0.71 |
+| `/login` | 200 | 22,313-byte HTML | 0.61 |
+| `/workbench/` | 503 | 133-byte "CUBI Unavailable" page | 0.48 |
+| `POST /api/session` | 503 | `CONFIGURATION_REQUIRED` | 0.62 |
+| `POST /api/projects` | 503 | `CONFIGURATION_REQUIRED` | 0.66 |
+
+Fourteen further `/api/health/ready` probes between 21:52:51Z and 21:58:18Z, twenty seconds apart, all
+answered the same 503, so this is not a cold start or a one-request blip. The acceptance chain aborted
+at its fourth leg: login, session read and project create were all refused, which means F-8's fix, F-16
+and F-17 remain *unmeasured on a live build* — not fixed and not still broken. The walker for that
+chain is kept out-of-tree with the rest of the scratch harnesses.
+
+The producer is small enough to name exactly. `_unavailable()` in `apps/web/api/index.py:83-94` is the
+only thing in the entrypoint that emits `CONFIGURATION_REQUIRED`, and it answers 200 on
+`/api/health/live` while 503-ing everything else — which is precisely the observed signature. On a
+canonical-Preview deployment (`CUBI_PREVIEW_USE_CANONICAL_DATABASE` set, non-production) that handler
+is reached from `apps/web/api/index.py:122-131` in exactly two ways: the runtime import failed, or
+`get_runtime()` raised. The fixture-Preview path would instead say `PREVIEW_UNAVAILABLE`
+(`apps/web/api/index.py:105-115`), so the flag is still set and the opt-in is intact.
+
+What `get_runtime()` can raise before touching the database is enumerated by
+`ProductionSettings.from_environment` in `src/construction_pm/deployment/production_runtime.py:466-504`:
+`CONSTRUCTION_PM_DATABASE_URL_INVALID` when neither `CONSTRUCTION_PM_DATABASE_URL` nor the Supabase
+integration's `POSTGRES_URL_NON_POOLING` yields a `postgresql://` DSN, `CUBI_DATABASE_POOLER_HOST_INVALID`,
+`CUBI_DATABASE_POOLER_SOURCE_INVALID`, `CONSTRUCTION_PM_SESSION_SECRET_MISSING` when the CSRF secret is
+shorter than 32 characters, and `CONSTRUCTION_PM_PUBLIC_ORIGIN_INVALID` when the public origin is not
+`https://`. No connection is opened in that function, and the local tree passes its boot pair, so the
+shape of this outage is a deployment-configuration loss on the current Preview deployment rather than a
+code regression on `main`. The likely first suspect is the DSN, because the Supabase Vercel integration
+republishes `POSTGRES_URL_NON_POOLING` per deployment and this section's own Step 2 table lists
+`CONSTRUCTION_PM_DATABASE_URL` as the app-specific override.
+
+Two consequences worth stating plainly. First, whoever restores the Preview deployment needs the
+Vercel function log line, because the entrypoint prints the exception type there
+(`apps/web/api/index.py:129`) and never puts it in the response — from outside, a missing DSN, a short
+session secret and a bad pooler host are indistinguishable. Second, that is a standing observability
+gap rather than a one-off: the four messages above are configuration-key names, not secrets, and a
+readiness body that carried the reason would have turned this investigation into one `curl`. It is
+recorded here as a referral to whoever owns the entrypoint, not fixed under this line, because the
+file is shared by other lines' work.
+
+**F-12's transport explanation is withdrawn; the bundle does arrive.** On 2027-01-01T04:xxZ I recorded
+full-body static responses stalling on this origin: `GET /dist/main.bundle.js` declared
+`Content-Length: 6788882` and delivered 39,214 bytes in 150 s, and a repeat attempt reached 310,229
+bytes in 585.60 s (529 B/s) before `curl: (56) Recv failure: Connection was reset`, while `Range`
+requests for the same file ran at 125-146 KB/s. That asymmetry does **not** reproduce on the build now
+deployed, so it was not the mechanism and must not be quoted as such. Measured at 2027-01-01T21:59Z:
+the file declares `Content-Length: 6791301` with `Accept-Ranges: bytes`, a full-body `GET` completed —
+6,791,301 bytes in 4.85 s, 1,368.2 KB/s, byte count equal to the declared length — and a `Range` request
+for `bytes=0-262143` answered 206 with 262,144 bytes in 0.96 s (265.5 KB/s). Full-body delivery is
+faster than the ranged request here, which is the opposite of the earlier reading. One of my own paths
+in that earlier evidence was also wrong: I probed `/dist/styles.css`, which answers 404 with a 79-byte
+body because the served page references `/styles.css` — my invention, not a missing asset.
+
+What survives from F-12 is therefore narrower and still real: a single 6,791,301-byte bundle is worth a
+code-splitting ticket on its own terms, and #2927's boot-state claim is still unverified *in a browser*
+— but nothing about that is explained by transport any more, and the remaining blocker for checking it
+is F-18, since the static layer serves fine while every `/api/*` route refuses.
+
+`VERIFIED_ON_PREVIEW` moves from "blocked on eight named defects" to **blocked on F-18 alone** for as
+
+`VERIFIED_ON_PREVIEW` moves from "blocked on eight named defects" to **blocked on F-18 alone** for as
+long as the origin answers 503; F-8, F-9, F-11, F-14, F-15, F-16 and F-17 stay open but re-measurable
+the moment the deployment boots, and F-12's transport numbers are unaffected by this outage because
+they were taken from static asset requests.
+
