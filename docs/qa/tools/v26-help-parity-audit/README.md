@@ -87,14 +87,14 @@ node key-head-claims.mjs --check               # the table matches, and no publi
 KEY_HEAD_CONTROL=1 node key-head-claims.mjs --check    # 12 planted cites in one register, written outside the checkout
 KEY_HEAD_MATRIX=$F node key-head-claims.mjs --check    # judge a candidate register (e.g. under KEY_MATRIX_OUT_DIR)
 
-# COV-04 / COV-05: whether a reader can open each file the registers and the prose name
-node register-path-claims.mjs --emit              # derive both tables: ledgers + markdown from git ls-files
-node register-path-claims.mjs --check             # both tables match, and no published cite is a dead path
-node register-path-claims.mjs --check --ledgers   # one scope only (the keyboard matrix .md twin lags a docs edit)
-node register-path-claims.mjs --check --md        # line 5's prose only: docs/qa/**/*.md, unit by unit
-KEY_PATH_CONTROL=1 node register-path-claims.mjs --check  # 8 ledger + 9 prose plants, written outside the checkout
+# COV-04 / COV-05 / COV-06: can a reader open the file, and does the cited line hold the sentence quoted from it
+node register-path-claims.mjs --emit              # ledgers + markdown; --claims --emit re-derives quoted-claims-live.tsv
+node register-path-claims.mjs --check             # all three tables match, and no published cite is a dead path
+node register-path-claims.mjs --check --ledgers   # one scope only (--md: prose, --claims: the quoted-sentence register)
+KEY_PATH_CONTROL=1 node register-path-claims.mjs --check  # 8 ledger + 9 prose + 10 claims plants, outside the checkout
 KEY_PATH_LEDGERS=$DIR node register-path-claims.mjs --check  # judge a candidate ledger set (what the control pass uses)
 KEY_PATH_MD=$DIR node register-path-claims.mjs --check       # judge a candidate prose tree (same trick, prose side)
+KEY_PATH_CLAIMS=$F node register-path-claims.mjs --claims --check  # judge a candidate claims register
 KEY_PATH_TRACKED=$F node register-path-claims.mjs --check    # judge against a path list other than this tree's
 
 # right-click sweep over the 18 surfaces, then its matrix
@@ -562,7 +562,90 @@ artifact.
   note adds - 773 to 778 as 428 full-path, 320 basename-unique, 22 suffix-unique, 8 cell-qualified - with both scopes
   green.
 * Both scopes need only the working tree, so neither takes a `fetch-depth: 1` skip. Measured on this branch:
-  `--check` (both scopes) 19 s, `--md --check` 12 s, the 17-plant `KEY_PATH_CONTROL=1` pass 71 s, all green.
+  `--check` (both scopes) 19 s, `--md --check` 12 s, `--claims --check` 6 s, the 27-plant `KEY_PATH_CONTROL=1` pass
+  71 s, all green.
+
+## COV-06: the cite that opens and still aims elsewhere
+
+* What the two positional scopes cannot see. `--ledgers` and `--md` prove a coordinate resolves to a tracked file and a
+  non-blank, in-range line. They do not prove the line says what the sentence claims. #2909 is the proof this matters:
+  it landed thirteen lines of the fence above the `.py` filter D-742 quotes at
+  `docs/qa/tools/v26-help-parity-audit/lf-needle-audit.py:358`, `--check` stayed green the whole way, and the register
+  went on naming a line that held a different statement of the same function. COV-05 repaired seventeen such rows by
+  hand; this unit gives the class a gate.
+* Automatic containment measured unusable, so the claim is written down instead. Four sweeps over the same prose, each
+  intended to infer "this text is what that line says" from the citing sentence, accused a third to two thirds of
+  clean prose: per-cite containment 475 of 618, per-unit union 471 plus a 1191-row cross-product over 207 units,
+  attach-verb 77 of 82, definition-owner 222 of 279, tightest same-clause 113 of 163. Prose names a symbol for reasons
+  no scan can recover - as a word under discussion, as a key defined elsewhere, as a call site rather than a
+  definition - and a gate that cries wolf gets switched off inside a week. `quoted-claims.tsv` is the alternative: a
+  row per sentence a human pinned, with `id`, the document that prints the coordinate, the coordinate as printed, the
+  literal, and a `basis` that says why it is worth pinning. Twenty-four rows across ten documents seed this unit, and
+  every one is re-derived against the checkout into `quoted-claims-live.tsv` on every build.
+* Refusals, and why each is a different repair. `DOC_NOT_TRACKED` - the register names a document the checkout does not
+  carry. `CITE_NOT_IN_DOC` - the coordinate is no longer printed there, which is how a rewritten sentence that deleted
+  its own cite gets caught. `PATH_*` and `LINE_*` - the coordinate fails the COV-04 classifier first, judged with the
+  same unit or cell as its vouching text, so this scope can never be greener than the scopes above it.
+  `LITERAL_MOVED` - the literal is in the file but outside the window, and the finding names the lines it lives on now,
+  which turns the repair into a line number rather than a guess. `LITERAL_ABSENT` - the literal is nowhere in the
+  file, so the claim was always wrong or the code was renamed. Containment is whitespace-collapsed over the cited
+  window, so a Help sentence wrapped across four corpus lines still matches its own line breaks; `literal_line` is
+  empty for exactly those multi-line rows, which is the row's shape and not a miss.
+* What the sweep found while it was being built, all repaired rather than relabelled.
+  `docs/qa/tools/v26-help-parity-audit/help-topic-verdicts.tsv` row 40 published a route coordinate resting on a blank
+  line, where the route literal actually sits at `src/construction_pm/http/job_services_routes.py:553-554`; that
+  ledger feeds `help-coverage-matrix.tsv` verbatim, so the dead cite republished in a table the guard does not read.
+  `tests/test_summarize_spread_removal_v26.py`'s docstring quoted administration G57530-01's procedure at
+  `:2115-2135`, which is the *next* printed page's text, and four further windows that named neither page they were
+  said to carry; the docstring now prints the page each sentence is actually on (administration pp. 5-6 of 7,
+  engineering ch. 11 pp. 9-10, ch. 12 pp. 7-8, ch. 14 p. 108) and its last leg reads every one of them back by footer.
+  And `assignmentDocument` was published as `apps/web/src/global-change-contract.ts:307-318` in eight places - the
+  keyboard matrix row ENG-KEY-K037, the blocked inventory, CB-66's closure, the `build-key-matrix.mjs` sentence that
+  composes that matrix row, and four shipped comments in `apps/web/src/workspace-global-changes.ts` and
+  `apps/web/e2e/global-change-v26.mjs` - for a window that is a blank line plus `conditionDocument`; the function is
+  317-328 and the `value:` line those sentences quote is 324. The matrix row is generated text, so the repair went
+  into the generator and the artefact was re-derived from it; an edit to the row alone turns
+  `build-key-matrix.mjs --check` RED, which is how that was caught. Both of the last pair are pinned in
+  `quoted-claims.tsv`, so the corrected windows cannot drift back quietly.
+* COV-06g: the run names the tree it measured. `linesOf()` reads the working tree, so a checkout that lags the commit
+  a table was emitted from reports the same difference a stale table does. That cost a diagnosis: main's
+  `markdown-path-claims.tsv` against a README still at #2909's shape: #2911 had inserted three lines above the bullet
+  D-743 quotes, so that row's `docs/qa/tools/v26-help-parity-audit/README.md:208-213` pointed at the wrong text - a clean
+  `31044a5c10` is green at exit 0. Every pass now prints `PATHCHECK MEASURED head=<sha> scopes=... files=...
+  differs_from_head=...`, a `STALE NOTE` naming the files that differ when a mismatch is reported, and refuses an
+  unknown flag or two scope flags at exit 2 instead of silently ignoring them - an ignored `--claims-out` redirect is
+  how a check ends up reading the committed paths while the operator believes otherwise, and `--md --claims` used to
+  measure the claims scope alone while a reader would have counted two.
+* COV-06h: the carry verifier names the generator it ran. `key-matrix-drift-provenance.mjs` regenerates with the
+  **working tree's** `build-key-matrix.mjs` and compares that output to **HEAD's** artefact - the right split for blame,
+  the wrong one for a half-committed tree. With the generator sentence moved to `317-328` and the artefact not yet
+  committed, `--verify` refused `key-matrix-overrides.tsv` at line 13 (`tracked 45 lines vs derived 46`,
+  `ENG-KEY-K037 evidence`): a current carry file judged against a cut the repository never held. The run now prints
+  `PROVENANCE STALE NOTE` whenever the generator that ran is not the copy HEAD carries, so a refusal on a dirty tree
+  reads as commit-then-re-verify instead of the register needing a re-emit. It is a diagnostic, not a leg - a CI
+  checkout is clean by construction, so nothing there can print it - and what stands behind it is the pair of runs
+  recorded in D-750: the note with the drift on the uncommitted tree, neither of them on the committed one.
+* COV-06i: a superseded coordinate a row must keep naming is bounded, not silenced. COV-05's blanket ban on stale
+  cites held until D-750 tried to book the very drift it describes: the seam sentence cannot say "the filter used to be
+  at line 345, it is at 358 now" without printing the wrong one, so the leg failed on its own register. Banning the
+  string would have meant deleting the finding, which is the failure mode this whole line exists to refuse. The pin is
+  now a carrier list plus a pairing rule: the stale form may exist in the register, in the table derived from it, and in
+  the pin itself - nowhere else - and every register line that prints it must print the repaired coordinate within eight
+  lines, so naming the old window forces the new one onto the same page. Falsified by planting a fourth carrier in the
+  derived table (refused: "a document beside the register publishes the superseded fence cite"), and by a register line
+  printing the old form alone (refused: "names the drifted fence cite without the repaired one beside it").
+* Measured on this branch, at clean `31044a5c10` plus this unit's edits: `--claims --check` 24 cites across 10
+  documents, all `held`, zero refusals; the two positional tables re-emitted unchanged in shape at 396 ledger cites
+  and 798 prose cites; the 27-plant `KEY_PATH_CONTROL=1` pass green (17 refusals fired, 10 controls not accused), of
+  which ten plants are the claims set - seven refusals and three controls, including the README's own
+  range-over-blank example so an over-accusing classifier trips on a cite this repository publishes on purpose.
+* Limits, stated. The register is curated, not exhaustive: 24 pinned sentences out of 396 ledger and 798 prose cites,
+  and every unpinned cite is still only proven openable. Four ledgers the guard does not read -
+  `help-topic-verdicts.tsv`, `help-toolbar-parity.tsv`, `key-matrix-overrides.tsv`, `topic-coordinate-open.tsv` - hold
+  890 further cites of which 57 are dead today (38 `PATH_AMBIGUOUS` bare `pages.txt`, 17 `LINE_BLANK`, 2
+  `PATH_NOT_TRACKED`); that is booked as COV-07 rather than folded in here, because widening the scope and adding a
+  new one in the same landing makes neither result readable. And containment proves the sentence sits at the window,
+  not that the surrounding paraphrase summarises it faithfully - the last word on that stays a reader's.
 
 ## KB-08: the table has to describe the repository, not the clone it was derived in
 

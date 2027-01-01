@@ -1312,7 +1312,7 @@ from `UNREGISTERED_BASELINE` and the stale "newest witness is RED" bullet became
 
 **What this does not claim.** The definitions window's own `replace_text` round trip, booked as CB-66c - and
 booked as unmeasured, not as known-broken. This unit first read it as posting the sibling-key shape the engine
-refuses, and that reading was wrong: `assignmentDocument` (`apps/web/src/global-change-contract.ts:307-318`) puts the
+refuses, and that reading was wrong: `assignmentDocument` (`apps/web/src/global-change-contract.ts:317-328`) puts the
 pair on `value`, which is where `src/construction_pm/global_change_api.py:254-257` reads it, and no `replace_text`
 plan body in `src/construction_pm` carries a `replacement` key at all. What is actually open is which shape the wire
 carries after a round trip: the window sends `step.preview.body` from the server's plan (`parsePlannedStep` at
@@ -1958,3 +1958,49 @@ BLOCKED sets and the witness rows are pinned, so the same PR that re-grades a ro
 update this table. That is deliberate — a line that quietly reopens is exactly the failure this file exists to make
 loud. No row in this file claims a product behaviour that was not walked in a browser or read from the shipped
 contract on the head named beside it.
+
+## DEFERRED by owner policy, 2026-12-30
+
+The owner fixed the project goal on 2026-12-30: **complete the CUBI Engineering capability set**, and line 5 works only
+on the functionality the Engineering environment needs - the command bar and tools inside Engineering, real commands
+with no fake or inert control, the Context Menu, Keyboard Shortcuts, RTL and the main interactions there. Every
+remaining COV unit, register task and path-claims reference is off the critical path and deferred. Nothing was deleted,
+reset or un-done; each unit below is frozen at a named head so resuming costs no archaeology, and the working tree
+stays where it was.
+
+**COV-05 - landed, so it is closed rather than open work.** The branch head `dc9d3012b` was squashed into main as
+`31044a5c106b9a087540e9fa8c4f66fcb859ef26` (PR #2911): 76 of 76 local legs green and nine green CI checks at the
+landing, with the two positional tables re-cut at 396 ledger and 778 prose cites. It made line 5's own prose citations
+openable. Deferred in the sense that no further coverage of that class is queued: the next unit does not start because a
+cite moved.
+
+**COV-06 - deferred mid-flight at a green measured head.** Branch `line5/cov06-marked-claim-gate-2026-12-30`, open
+PR #2914, frozen at merge head `95d375d86` on top of `21423edbf`, `c5e8f5ac2` and `7b40b9746`, cut from main
+`31044a5c10`. Measured on that head: all three path-claims scopes green at 396 ledger / 800 prose / 24 claims cites with
+zero refusals, the 27-plant negative control pass green, decision numbering green at 78 headings with max D-750, the
+keyboard matrix check green, carry provenance verified at 43 cells across 9 commits, the closure census green, and the
+help-coverage ledger matching its 974 topics. Left undone on purpose: the three `test` legs were never re-run green on
+the frozen head (they were red on the earlier head `c5e8f5ac2` because of the very pin COV-06i repaired), the PR's gate
+table still carries placeholders, and no squash-landing proof was run. The PR stays open and un-landed; landing it
+needs a fresh CI read, not a re-litigation.
+
+**COV-07 - never started.** The four ledgers the path guard does not read hold 890 further cites, 57 of them measured
+dead on the frozen head (38 ambiguous bare `pages.txt`, 17 landing on blank lines, 2 naming a `config.ts` this checkout
+does not carry). Booked as register row D-750's tail so the measurement survives.
+
+**Two findings the deferral does not extinguish.** Line 4 reported that the prose table fails to re-derive on main tip
+`31044a5c10`, row 430, with D-743 pointing at README text that is no longer there and a `.py` filter string absent from
+that README. It is not a defect PR #2911 carried: a clean checkout of that commit exits 0 at 396 ledger and 778 prose
+cites, README line 208 does begin the idempotence sentence, and the filter string belongs to the fence-audit tool's own
+line 358, which the table reads back correctly. The report reproduces on a tree holding #2911's table with a README
+still at #2909's shape, which is why the guard now prints the tree it measured and refuses two scope flags at once.
+Second: the same tool counts an end-of-line-only difference as a file differing from HEAD, so a checkout with
+`core.autocrlf=true` prints a stale-file count while the diff is empty - recorded here for whoever resumes COV-06,
+because it is the same class of instrument that reports a difference the repository does not have.
+
+**What line 5 works on instead.** The Engineering command bar and tools: every command the environment offers either
+works or is absent, with no button that renders and does nothing. The first measurement pass is the registry's own
+disabled reasons and the dispatch each command reaches, starting with the two that name a missing server contract - the
+Activity dissolve command, whose engine ships behind an unreachable route, and Publish, whose reason says PDF and Excel
+export is not implemented while a report service that stores, runs and exports exists beside it. Acceptance is the
+Engineering window answering in a browser on a named head, not a ledger row turning.

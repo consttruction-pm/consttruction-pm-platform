@@ -274,7 +274,7 @@ function statementTriples(definition) {
       match: statement.filter?.match ?? statement.match,
       conditions: (statement.filter?.conditions ?? statement.conditions ?? []).map((row) => `${row.field} ${row.operator} ${row.value ?? ""}`),
       // CB-66c: `replace_text` carries a pair where every other operator carries a scalar
-      // (apps/web/src/global-change-contract.ts:307-318, src/construction_pm/global_change_api.py:351-364), so
+      // (apps/web/src/global-change-contract.ts:317-328, src/construction_pm/global_change_api.py:351-364), so
       // the row's text names both operands. A run that stored the pair as a stringified object or dropped the
       // second half reads differently here rather than passing on a loose match.
       assignments: (statement.action?.assignments ?? statement.assignments ?? []).map((row) => {
@@ -1874,7 +1874,7 @@ async function main() {
       const body = postedBody(posts[0]);
       const wireRow = ((body?.statements ?? [])[0]?.action?.assignments ?? [])[0] ?? null;
       assert(JSON.stringify(wireRow) === JSON.stringify({ field: PAIR_FIELD, operator: "replace_text", value: { find: PAIR_FIND, replace: "" } }),
-        `the pair went out as ${JSON.stringify(wireRow)} - the wire shape is the contract's own (apps/web/src/global-change-contract.ts:307-318)`);
+        `the pair went out as ${JSON.stringify(wireRow)} - the wire shape is the contract's own (apps/web/src/global-change-contract.ts:317-328)`);
 
       // An empty text to find is the half that can never match, and the window must refuse it where it stands
       // rather than pay a request for the engine's answer.

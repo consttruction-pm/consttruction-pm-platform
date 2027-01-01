@@ -28,6 +28,11 @@
  *   node key-matrix-drift-provenance.mjs            # the decision table on stdout
  *   node key-matrix-drift-provenance.mjs --emit     # rewrite key-matrix-overrides.tsv from history
  *   node key-matrix-drift-provenance.mjs --verify   # exit 1 when the tracked file disagrees
+ *
+ * COV-06h: both emit and verify regenerate with the WORKING TREE's generator and compare it to HEAD's artefact, so a
+ * half-committed unit reads as drift it did not earn. The tool now prints `PROVENANCE STALE NOTE` whenever the
+ * generator that ran is not the one HEAD carries, which turns "line 13 is not what the history implies" on a dirty
+ * tree into a sentence about a cut the repository has never held, and sends the reader to re-verify after commit.
  */
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -75,6 +80,17 @@ try {
   execFileSync(process.execPath, [join(REPO, TOOL)], { cwd: REPO, encoding: "utf8", maxBuffer: 64 << 20,
     env: { ...process.env, KEY_MATRIX_OUT_DIR: tmp, KEY_MATRIX_NO_OVERRIDES: "1" } });
   console.log("HEAD " + git(["rev-parse", "--short", "HEAD"]).trim() + " regenerated into a temporary directory");
+  // COV-06h: that banner named only half of what was read. Step 1 runs the WORKING TREE's generator, step 2 compares
+  // its output to HEAD's artefact, so an uncommitted edit to `build-key-matrix.mjs` shows up as a drifted cell and
+  // `--verify` refuses a carry file that is in fact current. COV-06g filed exactly this mistake for the path guard -
+  // a verdict has to name the tree it measured - and here it cost a RED leg that was really a mid-flight tree.
+  // The comparison stays HEAD-vs-worktree on purpose (blaming a dirty artefact would credit this unit with prose it
+  // only moved), so what the run owes the reader is the fact that the two sides were not the same cut.
+  const ranTool = plain(join(REPO, TOOL));
+  if (ranTool !== git(["show", "HEAD:" + TOOL]).replace(/\r\n/g, "\n")) {
+    console.log("PROVENANCE STALE NOTE the generator that ran is the working tree's " + TOOL + ", not HEAD's - a cell"
+      + " this edit moved reads as drift until the edit is committed, so re-run --verify on the committed tree");
+  }
 
   // HEAD's artefact, not the worktree's: the carry commit itself rewrites rows, so blaming against a dirty
   // tree would credit this unit with prose it only moved.

@@ -77,17 +77,24 @@ import { fileURLToPath } from "node:url";
 const HERE = dirname(fileURLToPath(import.meta.url));
 const TABLE = "docs/qa/tools/v26-help-parity-audit/register-path-claims.tsv";
 const MD_TABLE = "docs/qa/tools/v26-help-parity-audit/markdown-path-claims.tsv";
+const CLAIMS_TABLE = "docs/qa/tools/v26-help-parity-audit/quoted-claims.tsv";
+const CLAIMS_LIVE = "docs/qa/tools/v26-help-parity-audit/quoted-claims-live.tsv";
 const REPO = process.env.KEY_PATH_REPO ? resolve(process.env.KEY_PATH_REPO) : resolve(HERE, "..", "..", "..", "..");
 const TOOL = "docs/qa/tools/v26-help-parity-audit/register-path-claims.mjs";
 const OUT = process.env.KEY_PATH_OUT ? resolve(process.env.KEY_PATH_OUT) : join(REPO, TABLE);
 const MD_OUT = process.env.KEY_PATH_MD_OUT ? resolve(process.env.KEY_PATH_MD_OUT) : join(REPO, MD_TABLE);
 const ROOT = process.env.KEY_PATH_LEDGERS ? resolve(process.env.KEY_PATH_LEDGERS) : REPO;
 const MD_ROOT = process.env.KEY_PATH_MD ? resolve(process.env.KEY_PATH_MD) : REPO;
+// A planted claim register rides a file, not a directory: the claims scope reads the register from here and resolves
+// every coordinate against this checkout's tree, so a plant accuses a real file rather than a copied one.
+const CLAIM_SRC = process.env.KEY_PATH_CLAIMS ? resolve(process.env.KEY_PATH_CLAIMS) : join(REPO, CLAIMS_TABLE);
+const CLAIM_OUT = process.env.KEY_PATH_CLAIMS_OUT ? resolve(process.env.KEY_PATH_CLAIMS_OUT) : join(REPO, CLAIMS_LIVE);
 const ARGS = process.argv.slice(2);
 const CHECK = ARGS.includes("--check");
 const EMIT = ARGS.includes("--emit");
 const MD_ONLY = ARGS.includes("--md");
 const LEDGER_ONLY = ARGS.includes("--ledgers");
+const CLAIMS = ARGS.includes("--claims");
 const NL = "\n";
 const TAB = "\t";
 
@@ -120,6 +127,36 @@ const git = (args) => {
   if (r.status !== 0) throw new Error("git " + args.join(" ") + " -> " + (r.stderr || r.status));
   return r.stdout.trim();
 };
+
+/* COV-06g: say which tree was measured. The derivation reads the working tree, so a checkout that lags the commit its
+   table was emitted from reports the difference as a stale table. That cost a real diagnosis: line 4 measured main's
+   landed `markdown-path-claims.tsv` against a README.md still at #2909's shape - #2911 inserted three lines above the
+   bullet D-743 quotes, so row 430's `README.md:208-213` read as pointing at the wrong text and the neighbouring row's
+   literal (`if fn.endswith(".py"):`) was blamed on it. A clean `31044a5c10` is green, exit 0; the instrument was right
+   and the report was a stale tree. Every finding now names the commit under measurement and how many of the files it
+   read differ from it, so "main's table is broken" and "your worktree is behind main" cannot be confused. */
+let treeStateCache = null;
+function treeState() {
+  if (treeStateCache === null) {
+    let head = "not-a-checkout";
+    const dirty = new Set();
+    try {
+      head = git(["rev-parse", "HEAD"]).slice(0, 10);
+      for (const line of git(["status", "--porcelain"]).split(NL)) {
+        if (!line.trim()) continue;
+        dirty.add(line.slice(3).split(" -> ").pop().replace(/^"|"$/g, "").trim());
+      }
+    } catch { head = "not-a-checkout"; }
+    treeStateCache = { head, dirty };
+  }
+  return treeStateCache;
+}
+
+/** Paths this run read that the checkout carries differently from HEAD, plus the tables it compares against. */
+function dirtyInputs(extra = []) {
+  const { dirty } = treeState();
+  return [...new Set([...lineCache.keys(), ...extra])].filter((p) => dirty.has(p));
+}
 
 const lineCache = new Map();
 function linesOf(tracked) {
@@ -299,6 +336,95 @@ const count = (rows, col) => {
   return m;
 };
 
+/* COV-06: the third scope - what a coordinate is claimed to SAY.
+   COV-04 and COV-05 prove a cite OPENS. Neither proves the sentence at it. That gap is not theoretical: #2909 landed
+   thirteen lines of code above the `.py` filter D-742 quotes, `--check` stayed green, and the register's coordinate
+   went on naming a line that no longer holds the filter. COV-05 repaired seventeen such rows by reading them, then
+   measured four ways to catch the class automatically and every one over-accused a third to two thirds of clean
+   prose (per-cite containment 475 of 618; per-unit union 471 + 1191 of 207; attach-verb 77 of 82; definition-owner
+   222 of 279; tightest same-clause 113 of 163). Prose quotes a name for many reasons - as a word it discusses, as a
+   key defined elsewhere, as a call site rather than a definition - so no scan can recover "this text is what that
+   line says" from a sentence. The claim therefore has to be WRITTEN DOWN, and once written it can be measured on
+   every build. `quoted-claims.tsv` is that register: id, the document that prints the coordinate, the coordinate as
+   printed, the literal, and the basis that earned it. Each row is re-derived against the tree into
+   `quoted-claims-live.tsv`, so a landing that moves a sentence moves a column and `--check` refuses the build.
+
+   A row is accepted when the literal sits inside the cited window (whitespace-collapsed, so a wrapped Help sentence
+   still matches its own line breaks). Refusals:
+     DOC_NOT_TRACKED  the register names a document the checkout does not carry.
+     CITE_NOT_IN_DOC  the coordinate is no longer printed there - prose that deleted a cite stops being able to pin
+                      the line it used to name (COV-05's five superseded forms land here if they are ever republished).
+     PATH_* / LINE_*  the coordinate itself fails the COV-04 classifier, judged with the same unit/cell as its vouching
+                      text, so this scope cannot be greener than the scopes above it.
+     LITERAL_MOVED    the literal is in the file, outside the window. The finding names where it lives now, which is
+                      the whole point: the repair is a line number, not a guess.
+     LITERAL_ABSENT   the literal is nowhere in the file - the claim was always wrong, or the code was renamed.
+   Claim rows carry no ambiguity of their own: `basis` states why the sentence is worth pinning, and the pytest leg
+   reads the literal back out of the derived table rather than restating it. */
+const flatten = (s) => String(s).replace(/\s+/g, " ").trim();
+
+/** The text that may vouch for a coordinate in a given document: the markdown unit, or the physical ledger row. */
+function claimContext(doc) {
+  const lines = plain(readFileSync(join(REPO, doc), "utf8")).split(NL);
+  if (!doc.endsWith(".md")) return lines.map((text, i) => ({ text, line: i + 1 }));
+  return unitsOf(lines);
+}
+
+function deriveClaims() {
+  const tracked = trackedPaths();
+  if (!existsSync(CLAIM_SRC)) throw new Error("claim register " + CLAIMS_TABLE + " is not in the checkout");
+  const src = plain(readFileSync(CLAIM_SRC, "utf8")).split(NL).filter((l) => l.trim());
+  const rows = [];
+  const findings = new Map();
+  const ctx = new Map();
+  const note = (f, id, doc, printed, literal, path) => {
+    findings.set(f, (findings.get(f) || 0) + 1);
+    rows.push([id, doc, printed, literal, f.split(" ")[0], path || "", "", f]);
+  };
+  for (const line of src.slice(1)) {
+    const [id, doc, printed, literal, basis] = line.split(TAB);
+    if (!existsSync(join(REPO, doc)) || !tracked.includes(doc)) {
+      note(`DOC_NOT_TRACKED ${id} ${doc}`, id, doc, printed, literal);
+      continue;
+    }
+    if (!ctx.has(doc)) ctx.set(doc, claimContext(doc));
+    const unit = ctx.get(doc).find((u) => u.text.includes(printed));
+    if (!unit) {
+      note(`CITE_NOT_IN_DOC ${id} ${doc} prints no ${printed}`, id, doc, printed, literal);
+      continue;
+    }
+    const m = /^(.+?):(\d+)(?:-(\d+))?$/.exec(printed);
+    if (!m) {
+      note(`CITE_NOT_IN_DOC ${id} ${printed} carries no line number`, id, doc, printed, literal);
+      continue;
+    }
+    const r = classify(m[1], +m[2], m[3] ? +m[3] : 0, unit.text, tracked);
+    if (BAD_CODES.includes(r.state)) {
+      note(`${r.state} ${id} ${printed} candidates=${r.candidates.length}${r.note ? " " + r.note : ""}`, id, doc, printed, literal, r.path);
+      continue;
+    }
+    const a = +m[2], b = m[3] ? +m[3] : a;
+    const tl = linesOf(r.path) || [];
+    const win = flatten(tl.slice(a - 1, b).join(" "));
+    const lit = flatten(literal);
+    if (win.includes(lit)) {
+      let at = "";
+      for (let i = a; i <= b; i++) if (flatten(tl[i - 1]).includes(lit)) { at = String(i); break; }
+      rows.push([id, doc, printed, literal, "held", r.path, at, win.slice(0, 90)]);
+      continue;
+    }
+    const elsewhere = [];
+    tl.forEach((l, i) => { if (flatten(l).includes(lit)) elsewhere.push(i + 1); });
+    if (elsewhere.length) note(`LITERAL_MOVED ${id} ${printed} -> ${r.path}:${list(elsewhere, 3).replace(/,/g, ",")} (window ${a}-${b})`, id, doc, printed, literal, r.path);
+    else note(`LITERAL_ABSENT ${id} ${printed} has no ${lit.slice(0, 40)} in ${r.path}`, id, doc, printed, literal, r.path);
+    void basis;
+  }
+  rows.sort((x, y) => x[0].localeCompare(y[0]));
+  const header = ["id", "doc", "cite", "literal", "state", "resolved_path", "literal_line", "window"];
+  const body = [header.join(TAB), ...rows.map((x) => x.join(TAB))].join(NL) + NL;
+  return { body, rows, findings, states: count(rows, 4), docs: new Set(rows.map((x) => x[1])).size };
+}
+
 /** Refuse a derived table that has moved away from the derivation, naming the FIELD that moved. */
 function stale(scope, table, committed, derived) {
   const a = committed.split(NL);
@@ -315,23 +441,47 @@ function stale(scope, table, committed, derived) {
   for (let i = 0; i < Math.max(fa.length, fb.length); i++) if (fa[i] !== fb[i]) { field = i; break; }
   const name = head[field] || `column ${field + 1}`;
   say(`PATHCHECK STALE ${table}: ${scope} line ${firstDiff + 1} differs in "${name}" (fields ${fa.length} vs ${fb.length}, table ${a.length} lines vs ${b.length}) - committed "${(fa[field] || "").slice(0, 140)}" derived "${(fb[field] || "").slice(0, 140)}"`);
+  // Order matters here: without the tree this run read, a lagging checkout is indistinguishable from a table that
+  // landed wrong, and the repair then gets aimed at the wrong file.
+  const moved = dirtyInputs([table]);
+  if (moved.length) {
+    say(`PATHCHECK STALE NOTE head=${treeState().head}: ${moved.length} file(s) this run read differ from HEAD (${list(moved, 4)}) - a worktree that lags the commit the table was emitted from reports the same difference a stale table does, so reset to the measured head and run again before repairing anything`);
+  }
   say("PATHCHECK STALE: re-run with --emit and commit the table");
   return false;
 }
 
 function main() {
   if (!CHECK && !EMIT) {
-    say("usage: node register-path-claims.mjs --check | --emit [--md | --ledgers]");
+    say("usage: node register-path-claims.mjs --check | --emit [--md | --ledgers | --claims]");
+    return 2;
+  }
+  // A flag that is silently ignored reads as a scope that passed. `--checks` measured zero refusals on a tree with 57.
+  const known = new Set(["--check", "--emit", "--md", "--ledgers", "--claims"]);
+  const unknown = ARGS.filter((a) => !known.has(a));
+  if (unknown.length) {
+    say(`PATHCHECK ARGS refuses unknown flag ${unknown.join(" ")} - the scopes are --md, --ledgers and --claims`);
     return 2;
   }
   const scopes = [];
-  if (!MD_ONLY) scopes.push({ ...derive(), table: TABLE, out: OUT, scope: "ledgers", unit: "the five ledgers" });
-  if (!LEDGER_ONLY) scopes.push({ ...deriveMarkdown(), table: MD_TABLE, out: MD_OUT, scope: "prose", unit: "line 5's markdown prose" });
+  // The scope flags are alternatives, not additive: passing two used to take the last one quietly, so a run asked for
+  // "everything" measured one scope and said GREEN about it. Refuse the combination instead of guessing the intent.
+  const asked = ["--ledgers", "--md", "--claims"].filter((a) => ARGS.includes(a));
+  if (asked.length > 1) {
+    say(`PATHCHECK ARGS refuses ${asked.length} scope flags ${asked.join(" ")} - pass one, or none for all three`);
+    return 2;
+  }
+  if (!MD_ONLY && !CLAIMS) scopes.push({ ...derive(), table: TABLE, out: OUT, scope: "ledgers", unit: "the five ledgers", tally: LEDGERS.length + " ledgers" });
+  if (!LEDGER_ONLY && !CLAIMS) scopes.push({ ...deriveMarkdown(), table: MD_TABLE, out: MD_OUT, scope: "prose", unit: "line 5's markdown prose", tally: null });
+  if (CLAIMS || (!MD_ONLY && !LEDGER_ONLY)) scopes.push({ ...deriveClaims(), table: CLAIMS_LIVE, out: CLAIM_OUT, scope: "claims", unit: "the quoted-claims register", tally: null });
+  const tables = scopes.map((d) => d.table);
+  const read = dirtyInputs(tables);
+  say(`PATHCHECK MEASURED head=${treeState().head} scopes=${scopes.map((d) => d.scope).join(",")} files=${lineCache.size} differs_from_head=${read.length}${read.length ? " (" + list(read, 4) + ")" : ""}`);
   if (EMIT) {
     for (const d of scopes) {
       mkdirSync(dirname(d.out), { recursive: true });
       writeFileSync(d.out, d.body, "utf8");
-      say(`EMITTED ${d.table} -> ${d.rows.length} cites across ${d.scope === "prose" ? d.docs + " docs" : LEDGERS.length + " ledgers"} ${JSON.stringify(d.states)}`);
+      say(`EMITTED ${d.table} -> ${d.rows.length} cites across ${d.tally || d.docs + " docs"} ${JSON.stringify(d.states)}`);
     }
     return 0;
   }
@@ -468,13 +618,60 @@ function control() {
     say(`CONTROL ${p.tag} want=${p.want || "no-refusal"} caught=${hit} findings=${mine.length} ${(mine[0] ?? (mdOut ? "no line for this plant" : "child printed nothing")).slice(0, 118)}`);
   }
   say("PATHCHECK CONTROL md-child rc=" + mdRes.status + " lines=" + mdLinesOut.length);
+
+  /* COV-06's plants ride a claim register, not a ledger or a doc copy: the scope reads its rows from KEY_PATH_CLAIMS and
+     resolves every coordinate against this checkout, so each plant below is judged on the same tree the real register is.
+     Coordinates and literals are taken from measurements, not invented - the blank line, the six-way `pages.txt` and the
+     sentence thirteen lines out of its window are all things this repository actually contains today. */
+  const claimPlants = [
+    { tag: "claim-dead-doc", want: "DOC_NOT_TRACKED", doc: "docs/qa/tools/v26-help-parity-audit/quoted-claims-ghost.tsv", printed: "workspace-view.ts:539", literal: "if fn.endswith" },
+    { tag: "claim-not-printed", want: "CITE_NOT_IN_DOC", doc: "docs/qa/tools/v26-help-parity-audit/help-topic-verdicts.tsv", printed: "src/construction_pm/http/job_services_routes.py:9999999", literal: "def owns" },
+    { tag: "claim-no-line", want: "CITE_NOT_IN_DOC", doc: "docs/qa/tools/v26-help-parity-audit/help-topic-verdicts.tsv", printed: "src/construction_pm/http/job_services_routes.py", literal: "def owns" },
+    { tag: "claim-ambiguous", want: "PATH_AMBIGUOUS", doc: "docs/qa/tools/v26-help-parity-audit/help-topic-verdicts.tsv", printed: "pages.txt:23413-23419", literal: "In the Summarized Data section" },
+    { tag: "claim-blank", want: "LINE_BLANK", doc: "docs/qa/tools/v26-help-parity-audit/help-topic-verdicts.tsv", printed: "apps/web/src/resource-explorer.ts:32", literal: "updateWorkspaceResourcesPage" },
+    { tag: "claim-moved", want: "LITERAL_MOVED", doc: "docs/qa/tools/v26-help-parity-audit/help-topic-verdicts.tsv", printed: "src/construction_pm/http/job_services_routes.py:553-554", literal: "def owns(self, path: str)" },
+    { tag: "claim-absent", want: "LITERAL_ABSENT", doc: "docs/qa/tools/v26-help-parity-audit/help-topic-verdicts.tsv", printed: "src/construction_pm/http/job_services_routes.py:553-554", literal: "no checkout carries this sentence anywhere" },
+    // The negative plants: the shape the scope must accept. `claim-range-blank-inside` is the README's own worked example
+    // of a window that crosses a blank, quoted here so an over-accusing classifier trips on a cite this repository
+    // publishes on purpose; `claim-window-after-blank` is the repaired `assignmentDocument` window - the same function
+    // the tools README prints wrongly, cited now on the lines that actually hold the sentence the prose quotes.
+    { tag: "claim-held", want: "", doc: "docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md", printed: "lf-needle-audit.py:358", literal: 'if fn.endswith(".py"):' },
+    { tag: "claim-range-blank-inside", want: "", doc: "docs/qa/tools/v26-help-parity-audit/README.md", printed: "global-change-contract.ts:307-318", literal: 'condition.operator !== "is_true"' },
+    { tag: "claim-window-after-blank", want: "", doc: "docs/qa/CUBI_V26_LINE5_CLOSURE_2026-12-20.md", printed: "apps/web/src/global-change-contract.ts:317-328", literal: 'value: assignment.replacement ?? { find: "", replace: "" }' },
+  ];
+  for (const p of claimPlants) {
+    if (p.want) continue;
+    if (!trackedPaths().includes(p.doc)) throw new Error("plant " + p.tag + " rides an untracked document: " + p.doc);
+    const body = plain(readFileSync(join(REPO, p.doc), "utf8")).split(NL);
+    const carries = p.doc.endsWith(".md")
+      ? unitsOf(body).some((u) => u.text.includes(p.printed))
+      : body.some((l) => l.includes(p.printed));
+    if (!carries) throw new Error("plant " + p.tag + " prints a coordinate its document does not carry: " + p.printed);
+  }
+  const claimRows = [["id", "doc", "printed", "literal", "basis"].join(TAB),
+    ...claimPlants.map((p) => ["PCTL-" + p.tag, p.doc, p.printed, p.literal, "control"].join(TAB))].join(NL) + NL;
+  const claimPath = join(tmp, "quoted-claims.tsv");
+  writeFileSync(claimPath, claimRows, "utf8");
+  const claimEnv = { ...process.env, KEY_PATH_CLAIMS: claimPath, KEY_PATH_CLAIMS_OUT: join(tmp, "claims-out.tsv") };
+  delete claimEnv.KEY_PATH_CONTROL;
+  const claimRes = spawnSync(process.execPath, [join(REPO, TOOL), "--claims", "--check"], { cwd: REPO, encoding: "utf8", env: claimEnv, maxBuffer: 64 << 20 });
+  const claimOut = (claimRes.stdout || "") + (claimRes.stderr || "");
+  const claimLines = claimOut.split(NL).filter(Boolean);
+  let claimCaught = 0;
+  for (const p of claimPlants) {
+    const mine = claimLines.filter((l) => l.includes("PCTL-" + p.tag));
+    const hit = p.want ? mine.some((l) => l.startsWith("PATHCLAIM " + p.want)) : !mine.length;
+    if (hit) claimCaught += 1;
+    say(`CONTROL ${p.tag} want=${p.want || "no-refusal"} caught=${hit} findings=${mine.length} ${(mine[0] ?? (claimOut ? "no line for this plant" : "child printed nothing")).slice(0, 118)}`);
+  }
+  say("PATHCHECK CONTROL claims-child rc=" + claimRes.status + " lines=" + claimLines.length);
   rmSync(tmp, { recursive: true, force: true });
-  const all = plants.length + mdPlants.length;
-  const got = caught + mdCaught;
-  const wanted = [...plants, ...mdPlants].filter((x) => x.want).length;
+  const all = plants.length + mdPlants.length + claimPlants.length;
+  const got = caught + mdCaught + claimCaught;
+  const wanted = [...plants, ...mdPlants, ...claimPlants].filter((x) => x.want).length;
   say(got === all
     ? `PATHCHECK CONTROL PASS: all ${all} plants behaved as the guard claims (${wanted} refusals fired, ${all - wanted} controls not accused)`
-    : `PATHCHECK CONTROL FAIL escaped=${all - got} of ${all} (ledgers ${caught}/${plants.length}, prose ${mdCaught}/${mdPlants.length})`);
+    : `PATHCHECK CONTROL FAIL escaped=${all - got} of ${all} (ledgers ${caught}/${plants.length}, prose ${mdCaught}/${mdPlants.length}, claims ${claimCaught}/${claimPlants.length})`);
   return got === all ? 0 : 1;
 }
 
