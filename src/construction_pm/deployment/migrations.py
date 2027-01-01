@@ -931,6 +931,35 @@ def _initialize_cost_expense_register(connection: Any) -> None:
     _harden_tables(connection, ("p6_expense", "p6_expense_audit"))
 
 
+def _initialize_expense_register_cost_columns(connection: Any) -> None:
+    """Converge ``p6_expense`` on the Help Expenses-tab columns step 24 cannot add.
+
+    Step 24 ("cost-expense-register") recorded the expense register through the
+    two stores' own ``initialize()``. COST-001 (``a2ed959c8``, #2672) later added
+    Help's Expenses-tab pair -- ``vendor`` and ``auto_compute_actuals`` -- to those
+    bodies, and COST-002b (``7b5c52968``, #2689) widened the same table's readers,
+    but neither commit landed a registry version. A recorded step never re-runs, so
+    a deployed database kept the pre-COST-001 shape while every fresh one gained
+    the pair. Both stores name the two columns on every read -- the register
+    through ``_SELECT``, the repository through ``get``/``list``/``upsert`` -- so
+    ``GET /api/projects/<pid>/p6/expenses`` answered a bare ``500 INTERNAL_ERROR``
+    raised as ``psycopg.errors.UndefinedColumn``. Line 4 measured that as F-17, and
+    it is the same drift class as F-8's step 85.
+
+    The stores' own additive DDL rides here rather than a hand-copied ``ALTER``:
+    ``CREATE TABLE IF NOT EXISTS`` is a no-op where step 24 already made the table,
+    and each ``ADD COLUMN IF NOT EXISTS`` adds exactly the missing column. No
+    ``_harden_tables`` call: step 24 hardened ``p6_expense`` and its audit log when
+    it recorded them, and this step creates no relation.
+    """
+
+    from ..cost_expense_store import initialize_cost_expense_schema
+    from ..p6_expense_repository import PostgresP6ExpenseRepository
+
+    PostgresP6ExpenseRepository(connection).initialize()
+    initialize_cost_expense_schema(connection, dialect="postgres")
+
+
 def _initialize_cost_account_register(connection: Any) -> None:
     """Create the durable cost-account register and its audit log.
 
@@ -2749,6 +2778,12 @@ PRODUCTION_STEPS: tuple[MigrationStep, ...] = (
         "resource-assignment-progress-columns",
         1,
         _initialize_resource_assignment_progress_columns,
+    ),
+    MigrationStep(
+        86,
+        "expense-register-cost-columns",
+        1,
+        _initialize_expense_register_cost_columns,
     ),
 )
 

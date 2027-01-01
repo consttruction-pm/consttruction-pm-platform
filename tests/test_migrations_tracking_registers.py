@@ -240,6 +240,7 @@ def test_a_database_recorded_through_the_global_change_step_applies_both_registe
         83,
         84,
         85,
+        86,
         ]
     assert [step["name"] for step in report.applied] == [
         "tracking-layout-register",
@@ -282,6 +283,7 @@ def test_a_database_recorded_through_the_global_change_step_applies_both_registe
         "update-progress-register",
         "constraint-register",
         "resource-assignment-progress-columns",
+        "expense-register-cost-columns",
         ]
     assert report.drift is None, report.drift
     assert sorted(report.already_applied) == list(range(1, 49))

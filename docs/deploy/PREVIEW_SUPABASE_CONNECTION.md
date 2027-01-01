@@ -671,9 +671,58 @@ code-splitting ticket on its own terms, and #2927's boot-state claim is still un
 is F-18, since the static layer serves fine while every `/api/*` route refuses.
 
 `VERIFIED_ON_PREVIEW` moves from "blocked on eight named defects" to **blocked on F-18 alone** for as
-
-`VERIFIED_ON_PREVIEW` moves from "blocked on eight named defects" to **blocked on F-18 alone** for as
 long as the origin answers 503; F-8, F-9, F-11, F-14, F-15, F-16 and F-17 stay open but re-measurable
 the moment the deployment boots, and F-12's transport numbers are unaffected by this outage because
 they were taken from static asset requests.
 
+## 2027-01-02 — F-17's cause proven from the code, corrected as registry step 86, and the F-8 branch closed
+
+F-17 was the `500 {"code":"INTERNAL_ERROR"}` that `GET /api/projects/<pid>/p6/expenses` answers on the
+deployed build. It is now explained without a live probe, because the whole defect is visible in the
+tree. `PostgresP6ExpenseRepository.initialize()` and `cost_expense_store._HELP_COLUMNS:85-88` both name
+`vendor` and `auto_compute_actuals`, and both `get` and `list` select those two columns. Those columns
+arrived with COST-001 (`a2ed959c8`, #2672) *inside the stores' own schema bodies* — and `p6_expense` was
+recorded by step 24 (`cost-expense-register`) long before that. A database already through step 24 never
+re-runs it, so the deployed register is missing the pair, every read that names `vendor` raises
+`psycopg.errors.UndefinedColumn`, and the route's `(TypeError, KeyError)` handler does not catch it, so
+`production_web.py:505-507` answers the bare envelope. This is the same drift class as F-8's step 85:
+a body change without a registry version. Fresh databases and CI databases get the new shape, which is
+why the live pack stayed green over a broken live route.
+
+The correction is `MigrationStep(86, "expense-register-cost-columns", 1, ...)` at the registry tail,
+which delegates to the two stores' own additive DDL rather than restating it — no new CREATE, no
+`_harden_tables` call, because step 24 already created and hardened both relations. The new test file
+pins the step's shape (additive only, no `UPDATE`/`DELETE`/`DROP`/`TRUNCATE`/`COMMIT`), its single
+registration at the current version, and both converge legs on a ledger connection; the integration leg
+in `tests/integration/test_cost_expense_register_postgres_live.py` rebuilds `p6_expense` in its step-24
+shape inside one transaction, measures the `UndefinedColumn` the route hits, runs the step, and confirms
+the reads answer and the row count is untouched — then rolls back, so the deployment's own register is
+left exactly as it was found.
+
+Carrying the tail from 85 to 86 touched far more pins than the first sweep found, and the forms worth
+naming are the ones a numeric search misses: `PRODUCTION_STEPS[-1].name == "..."` tail-name claims,
+full-registry and successor **name** lists that must grow one element beside their version lists, and
+`PRODUCTION_STEPS[-1].version == _STEP_VERSION + N` arithmetic. Two of those classes produced 24 local
+failures after the first pass; all are repaired in the same commit as the step.
+
+**The F-8 fix branch is closed as superseded, not merged.** `fix/line4-f9-postgres-code-list` (worktree
+`cubi-l4-f8fix`, tip `60c3aafbc`) carried F-8's step-85 correction, F-9's proposal-grant rule and F-11's
+tools route. The four source files it changed — `deployment/migrations.py`,
+`deployment/production_runtime.py`, `http/project_lifecycle_routes.py`, `p6_code_repository.py` — are each
+byte-identical to `origin/main` when compared tip-to-tip, which is the positive test that a squash merge
+otherwise hides (`git cherry` calls those commits not-upstream precisely because squashing changes the
+patch-id). Everything else the branch still differs on is content `main` has since rewritten: the
+branch's `fill_down_routes.py` is 112 lines against `main`'s 715 behind `d66708b48`, and the pin
+re-derivations are there in squashed form. The branch therefore holds nothing `main` needs; it is kept on
+disk, branch and worktree both, for the audit trail rather than deleted.
+
+That same comparison says something about F-14: `main` now carries a served fill-down family
+(`d66708b48 feat(fill-down): run Help's Edit > Fill Down against a served family`), so F-14's "dead
+wiring" referral is probably already answered on `main` — but it stays unmeasured, like F-8/F-9/F-11/F-16
+and F-17, until the origin boots again.
+
+**F-18 is still the only blocker to the live chain.** Re-measured on the same origin at
+2027-01-01T22:46:05Z (`/api/health`) and 22:46:12Z (`/api/projects`): both `503
+{"status": "not_ready", "code": "CONFIGURATION_REQUIRED"}`. Nothing in this section changes with a
+restored deployment except that F-17 then becomes *measured* instead of *proven from source*, which is
+why the acceptance walk stays ready to run rather than being run blind.

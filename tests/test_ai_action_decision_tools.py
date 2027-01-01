@@ -821,9 +821,9 @@ def test_the_migrations_that_deploy_the_plane_are_already_pinned_and_the_tail_di
     step on the registry: 79 created ``update_progress_runs`` for Tools > Update Progress,
     which is still not this unit's relation, and this unit still adds none.
     """
-    assert len(PRODUCTION_STEPS) == 85
-    assert PRODUCTION_STEPS[-1].version == 85
-    assert PRODUCTION_STEPS[-1].name == "resource-assignment-progress-columns"
+    assert len(PRODUCTION_STEPS) == 86
+    assert PRODUCTION_STEPS[-1].version == 86
+    assert PRODUCTION_STEPS[-1].name == "expense-register-cost-columns"
     by_name = {step.name: step for step in PRODUCTION_STEPS}
     assert by_name["reference-enterprise"].version == 15
     assert by_name["identity-self-registered-account"].version == 75

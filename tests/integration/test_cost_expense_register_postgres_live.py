@@ -152,3 +152,75 @@ def test_postgres_register_schema_is_idempotent_on_existing_table():
             "idempotency_key",
             "fingerprint",
         } <= columns
+
+
+def test_step_86_converges_a_pre_cost_001_expense_register_for_the_reads():
+    """F-17's exact failure and its correction, on a real engine, rolled back.
+
+    The deployment's ``p6_expense`` predates COST-001's Help Expenses-tab pair, so
+    every read that names ``vendor`` raised ``UndefinedColumn`` and
+    ``GET /api/projects/<pid>/p6/expenses`` answered a bare ``500 INTERNAL_ERROR``.
+    The table is rebuilt in its step-24 shape inside one transaction that is
+    rolled back at the end, so the register -- rows and all -- is exactly as it was
+    afterwards, which is why this leg runs the DROP at all.
+    """
+    psycopg = pytest.importorskip("psycopg")
+    from construction_pm.deployment.migrations import (
+        _initialize_expense_register_cost_columns,
+    )
+
+    suffix = uuid.uuid4().hex[:8]
+    scope = BackendScope(f"tenant-f17-{suffix}", f"project-f17-{suffix}", 1)
+    conn = connect()
+    try:
+        conn.execute("DROP TABLE IF EXISTS p6_expense")
+        conn.execute(
+            """CREATE TABLE p6_expense (
+              tenant_id TEXT NOT NULL,
+              project_id TEXT NOT NULL,
+              project_revision BIGINT NOT NULL,
+              expense_id TEXT NOT NULL,
+              name TEXT NOT NULL,
+              category TEXT NOT NULL,
+              activity_id TEXT,
+              wbs_id TEXT,
+              expense_date TEXT,
+              planned_cost TEXT,
+              actual_cost TEXT,
+              remaining_cost TEXT,
+              currency TEXT,
+              note TEXT,
+              cost_account_id TEXT,
+              accrual_type TEXT,
+              record_revision BIGINT NOT NULL DEFAULT 1,
+              idempotency_key TEXT,
+              fingerprint TEXT,
+              PRIMARY KEY (tenant_id, project_id, expense_id)
+            )"""
+        )
+        repo = PostgresP6ExpenseRepository(conn)
+
+        # The measured pre-condition, in a savepoint so the outer transaction
+        # stays usable after the statement aborts.
+        with pytest.raises(psycopg.errors.UndefinedColumn, match="vendor"):
+            with conn.transaction():
+                repo.get(scope, "EXP-F17-1")
+
+        _initialize_expense_register_cost_columns(conn)
+
+        # The route's own reads answer instead of raising.
+        assert repo.get(scope, "EXP-F17-1") is None
+        assert repo.list(scope) == ()
+        columns = {
+            str(row[0])
+            for row in conn.execute(
+                "SELECT column_name FROM information_schema.columns "
+                "WHERE table_schema = current_schema() AND table_name = 'p6_expense'"
+            ).fetchall()
+        }
+        assert {"vendor", "auto_compute_actuals"} <= columns, columns
+        # Nothing already stored was rewritten: the pair arrives empty/defaulted.
+        assert conn.execute("SELECT count(*) FROM p6_expense").fetchone()[0] == 0
+    finally:
+        conn.rollback()
+        conn.close()

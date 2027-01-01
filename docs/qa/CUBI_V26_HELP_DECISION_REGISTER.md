@@ -764,7 +764,7 @@ holds the vocabularies (`:94-123`), the label tables read from p.57
 (`:130-163`), `EarnedValueDefaults` (`:263-432`), the policy and its store
 binder (`:436-465`);
 migration step 69, `admin-earned-value-defaults`
-(`src/construction_pm/deployment/migrations.py:2272-2277`), adds the cell to the
+(`src/construction_pm/deployment/migrations.py:2301-2306`), adds the cell to the
 revision-guarded row (`src/construction_pm/administration_persistence.py:537`,
 validated at `:694`, in the DTO at `:730`, DDL at `:1728` and `:3233`, read by
 both stores at `:1974` and `:3419`); the preferences PUT merges a named group
@@ -2717,7 +2717,7 @@ tree split on LF only, and
 wrong. A renumbering that breaks a quote now reddens the unit instead of quietly re-aiming a comment. The other `pages.txt` citations numbered in the 23xxx range were resolved while this was being written, and they are
 correct: `summarize.py:5`, `summarize_persistence.py:4` and `project_lifecycle_routes.py:1141,3746` cite
 `:23396-23420` for the roll-up passage, printed at `:23402-23410` inside that range, and
-`deployment/migrations.py:1820` cites `:23527-23532` for the Project Baseline sentence at `:23530-23532`. So the
+`deployment/migrations.py:1849` cites `:23527-23532` for the Project Baseline sentence at `:23530-23532`. So the
 defect is confined to the file this unit touched, and what stays open is coverage rather than correctness —
 HS-018's gate resolves the register's citations against the tree, and nothing yet does that for the ones in
 `src/`, which is why this drift survived PUB-001's landing. Booked as PUB-001e.
@@ -3213,7 +3213,7 @@ carries the same three keys on the listing, because the Edit Scheme section is a
 already opened. Storage is one additive TEXT column — `elements_json` in `project_website_persistence.py:67`,
 `:111`, written by `_scheme_values` `:206-226` and read by `_scheme_elements_from_row` `:228-251`, which answers
 `{}` for the row migration step 74 leaves behind, for a row whose JSON has gone unreadable, for a value that is
-not an object and for an element name outside the inventory (`migrations.py:2036-2061`, `:2412-2417`), because a
+not an object and for an element name outside the inventory (`migrations.py:2065-2090`, `:2441-2446`), because a
 corrupt element map is a reason to render the scheme's own columns, not a licence to invent styles. The client
 keeps the same eight lines as a draft (`project-website-api.ts:418-447`, `:449-460`, `:501-512`), parses the
 vocabulary or hands the panel no inventory (`:945-972`), and refuses the listing rather than dropping one element

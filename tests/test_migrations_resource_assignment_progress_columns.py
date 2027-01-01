@@ -1,4 +1,4 @@
-"""Step 80 gives an already-deployed database the resource-assignment columns.
+"""Step 85 gives an already-deployed database the resource-assignment columns.
 
 F-8, measured by line 4 on the canonical Postgres runtime: ``POST
 /api/projects/<pid>/p6/schedule/snapshots`` answered a bare ``500 INTERNAL_ERROR``
@@ -95,9 +95,13 @@ def test_the_step_is_registered_once_as_the_current_version() -> None:
     assert step.version == _STEP_VERSION
     assert step.revision == 1
     assert step.run is _initialize_resource_assignment_progress_columns
-    assert len(PRODUCTION_STEPS) == _STEP_VERSION
+    # Rule 2: a later step appends behind this one, so the claim is the slot and
+    # the neighbour rather than the tail of the registry. Step 86 (the F-17
+    # expense-register carry) is that neighbour now.
+    assert len(PRODUCTION_STEPS) == _STEP_VERSION + 1
     # Appended at the tail: step 75 stays the identity column it is.
     assert PRODUCTION_STEPS[_STEP_VERSION - 2].name == "constraint-register"
+    assert PRODUCTION_STEPS[_STEP_VERSION].name == "expense-register-cost-columns"
     assert [entry.version for entry in PRODUCTION_STEPS] == list(
         range(1, len(PRODUCTION_STEPS) + 1)
     )
@@ -105,9 +109,9 @@ def test_the_step_is_registered_once_as_the_current_version() -> None:
     assert len(names) == len(set(names)), "a renamed step would silently re-run or never run"
 
 
-def test_a_database_recorded_through_step_75_applies_the_new_columns() -> None:
+def test_a_database_recorded_through_step_84_applies_the_new_columns() -> None:
     # The deployed-database case: every recorded step, including step 14 with
-    # the pre-feature period table behind it, followed by the one new version.
+    # the pre-feature period table behind it, followed by the versions since.
     recorded = [
         (entry.version, entry.name, entry.checksum, None, entry.revision)
         for entry in PRODUCTION_STEPS
@@ -117,7 +121,10 @@ def test_a_database_recorded_through_step_75_applies_the_new_columns() -> None:
 
     report = apply_migrations(connection)  # type: ignore[arg-type]
 
-    assert [step["version"] for step in report.applied] == [_STEP_VERSION]
+    assert [step["version"] for step in report.applied] == [
+        _STEP_VERSION,
+        _STEP_VERSION + 1,
+    ]
     assert report.drift is None, report.drift
     assert sorted(report.already_applied) == list(range(1, _STEP_VERSION))
     sql = connection.statements()
