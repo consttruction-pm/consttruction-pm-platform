@@ -170,7 +170,7 @@ def test_the_shipped_control_refuses_the_silent_promotion(tmp_path):
     # HS-027 raised this instrument's floor from fourteen falsifications to nineteen, and WT-002's aborted-run
     # reading to twenty; the count is asserted because
     # the sentence and the exit are the same claim (HS-013's guard is what keeps them that way).
-    assert "CONTROL PASS: all 20 planted falsifications were refused" in out.stdout, out.stdout[-800:]
+    assert "CONTROL PASS: all 23 planted falsifications were refused" in out.stdout, out.stdout[-800:]
 
 
 def booked_artifact():

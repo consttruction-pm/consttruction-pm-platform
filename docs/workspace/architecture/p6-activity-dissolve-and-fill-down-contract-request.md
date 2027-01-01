@@ -92,12 +92,12 @@ Proposed minimal extension, reusing the existing contract rather than a new endp
 Client half (line 5, plus one boundary crossing):
 
 - the activity grid has no notion of a current cell, which is exactly why
-  `workspace-desktop-shell.ts:594` disables the command; a current-cell model must be added around the existing
+  `workspace-desktop-shell.ts:993` disables the command; a current-cell model must be added around the existing
   row machinery in `apps/web/src/workspace-view.ts` — the row key handler at `:1802-1810`, the selection request
   at `:1708` and the header hit-test at `:2124` are the three anchors, and the plan is one focusable cell per row
   of the active column, drawn with a ring, keyboard-moved, and never editable in place (values keep being written
   through the activity update path, so CUBI's "edit in Activity Details" model is preserved);
-- then `edit.fill-down` (`workspace-desktop-shell.ts:678,1082,1517`) and `workspace-toolbar-registry.ts:265`
+- then `edit.fill-down` (`workspace-desktop-shell.ts:1093,1649,2322`) and `workspace-toolbar-registry.ts:170,347`
   lose their `always(disabled)` reasons and gain the preview→apply flow, mirroring `workspace-replace.ts`.
 
 `workspace-view.ts` is line 3's file, so by shared rule 6 the cell model must land in one PR with line 3 rather
