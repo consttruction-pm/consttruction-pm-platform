@@ -31,7 +31,7 @@ function answer(status, payload) {
 function scriptedRoutes({ evmStatus = 200, registerStatus = 200, selectionStatus = 200 } = {}) {
   return {
     /* Measured: `GET /api/session` answers the session flat, not wrapped —
-       construction_pm/http/project_lifecycle_routes.py:1988. A wrapped fixture here once
+       construction_pm/http/project_lifecycle_routes.py:1989. A wrapped fixture here once
        let the resolver read an actor that the platform never named in that shape. */
     "/api/session": () => answer(200, {
       user_id: "preview-planner", tenant_id: "preview", roles: ["planner"], expires_at: "2026-12-24T09:00:00Z",
@@ -917,7 +917,7 @@ test("milestone rows appear only when the WBS master states them", async () => {
  * CUBI_AI_ENABLED.
  *
  * One shape here was not read: the turn's 200 body, which no state of this preview has ever
- * produced. It is transcribed from the route (project_lifecycle_routes.py:11359-11372) so the model
+ * produced. It is transcribed from the route (project_lifecycle_routes.py:11360-11373) so the model
  * can be tested without inventing fields, and no test treats it as a live capability.
  */
 const OBJECTIVE_QUESTION = {
@@ -2091,7 +2091,7 @@ test("a refused register read states no cut it never saw", async () => {
  * The chip is the one identity surface that is not an environment, so it is named by the two
  * routes every environment already reads. Each case below is the exact shape the platform was
  * measured to answer with: `/api/session` flat with no display name
- * (construction_pm/http/project_lifecycle_routes.py:1988), and `/api/enterprise/users` carrying
+ * (construction_pm/http/project_lifecycle_routes.py:1989), and `/api/enterprise/users` carrying
  * the contract `cubi-enterprise-users.v1` whose rows store the name the platform chose
  * (construction_pm/enterprise_workbench_http.py:264 seeds `display_name or user_id`).
  */
@@ -2190,13 +2190,13 @@ test("without a session the chip blocks on the route's code instead of inventing
    CUBI_IDENTITY_DATA_BINDING_MAP_2026-12-23.md item 17): the landing screen proved it
    could print the session's selection, not change it. These cases drive the write the
    route already answers — POST /api/session/portfolio, the verb that
-   project_lifecycle_routes.py:2096 dispatches to the same handler as PUT — and pin the
+   project_lifecycle_routes.py:2097 dispatches to the same handler as PUT — and pin the
    part the map said a switching unit "has to bring with it": the route's own refusal codes.
    ============================================================================== */
 
 /* A successful choice answers with the payload a read answers, moved: `current` is what the
    handler stored and `persisted` is stated by it rather than inferred
-   (project_lifecycle_routes.py:11987-11991). The group rows and `total_project_count` stay the
+   (project_lifecycle_routes.py:12015-12019). The group rows and `total_project_count` stay the
    whole register's, because the route derives them from every project the session can read. */
 function portfolioChosen(key) {
   const group = WB_PORTFOLIO.portfolios.find((row) => row.key === key);
@@ -2218,7 +2218,7 @@ function registerNarrowedTo(key) {
 }
 
 /* The shape ProjectLifecycleRoutes._error builds: `retryable` is stated by the status, the
-   message key is the route's own, and a retryable refusal offers "retry" (:13980-13988). */
+   message key is the route's own, and a retryable refusal offers "retry" (:14008-14016). */
 function selectionRefusal(status, code, extra = {}) {
   return {
     code,
@@ -3806,7 +3806,7 @@ const GT_ROUTES = {
 };
 
 /* The two CPM answers this unit measured rather than inferred: 405 on a route whose handler is
- * POST-only (`http/project_lifecycle_routes.py:3958`) and 409 on a comparison that is not a reflection. */
+ * POST-only (`http/project_lifecycle_routes.py:3959`) and 409 on a comparison that is not a reflection. */
 const GT_SNAPSHOT_REFUSAL = () => answer(405, {
   code: "P6_SCHEDULE_SNAPSHOT_METHOD_NOT_ALLOWED", retryable: false,
   message_key: "error.p6.schedule_snapshot.method", available_actions: ["POST"],

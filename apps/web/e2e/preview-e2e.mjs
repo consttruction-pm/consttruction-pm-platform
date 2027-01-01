@@ -5078,7 +5078,7 @@ async function runIdentityWorkbenchJourney(page, baseUrl) {
    (docs/design/CUBI_IDENTITY_DATA_BINDING_MAP_2026-12-23.md, item 17): the Workbench had proved it
    prints the session's platform group, and this leg proves it can change one. The write is the
    route's own verb — POST /api/session/portfolio, which
-   src/construction_pm/http/project_lifecycle_routes.py:2096 dispatches to the same handler as the
+   src/construction_pm/http/project_lifecycle_routes.py:2097 dispatches to the same handler as the
    canonical PUT — so no endpoint, table or preference store is opened for this screen.
 
    Every comparison is against a string the platform answered: the group list read before the

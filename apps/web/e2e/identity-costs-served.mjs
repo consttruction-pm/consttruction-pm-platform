@@ -5,8 +5,8 @@
  * that answers with a POST. Six GETs bring the cost families, the baseline register and the workbench context, and
  * two POSTs — `/p6/earned-value` and `/p6/earned-value/periods` — bring the twelve header figures, the 48 WBS
  * rollups and the 23-row period series. Those two POSTs are read boundaries: `workbench_cost_read_routes` on the
- * first and `workbench_cost_period_read_routes` on the second, `project_lifecycle_routes.py:12468-12473` and
- * `:12503`. The tab's whole vocabulary depends on that being true on a running server rather than in a comment, so
+ * first and `workbench_cost_period_read_routes` on the second, `project_lifecycle_routes.py:12496-12501` and
+ * `:12531`. The tab's whole vocabulary depends on that being true on a running server rather than in a comment, so
  * this leg brackets the tab's own navigation with `GET /api/projects/<id>` on both sides and fails if the project
  * revision moved by one. A fixture can say "the POST is a read" forever; only a served runtime can contradict it.
  *
@@ -32,7 +32,7 @@
  *
  * Deliberate limits. No write is sent. The account, expense and period families answer POST, PATCH and DELETE
  * behind `PROJECT_WRITE`, an owned checkout lease and an integer `expected_revision`
- * (`project_lifecycle_routes.py:3598-3606`, `:9469-9567`), and this leg has no authorization to move a cost, so the
+ * (`project_lifecycle_routes.py:3599-3607`, `:9470-9568`), and this leg has no authorization to move a cost, so the
  * write claim here is the narrower one the tab actually makes: it offers one affordance, `cost-write-blocked`, and
  * that answers from the client. The English sentences are matched against the shipped dictionary's own templates,
  * fetched from `i18n.js` inside the page, because the leg boots in `en` and the Persian half of the same claims is

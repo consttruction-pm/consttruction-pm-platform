@@ -1148,7 +1148,7 @@ def test_shell_chip_paints_the_served_actor_and_holds_no_invented_person() -> No
 
     Measured on the composed runtime: ``GET /api/session`` answers ``user_id``, ``tenant_id``,
     ``roles`` and ``expires_at`` and no display name
-    (``construction_pm/http/project_lifecycle_routes.py:1988``), while the name the platform keeps
+    (``construction_pm/http/project_lifecycle_routes.py:1989``), while the name the platform keeps
     for a user is the enterprise catalogue's ``display_name``, seeded as ``display_name or user_id``
     (``construction_pm/enterprise_workbench_http.py:264``). The chip repeats that same fallback, so
     the prototype's person has no route left to be painted through: the document carries empty
@@ -1461,8 +1461,8 @@ def test_the_painted_kpi_basis_states_the_denominator_the_cap_creates() -> None:
     # 1497 and the loop asserts those. Neither unit added a line to this file above the loop.
     for coord in ("source.js:2659-2745", "source.js:2756", "source.js:2776-2783", "source.js:2561",
                   "source.js:1749", "i18n.js:1712", "i18n.js:151", "i18n.js:1497",
-                  "project_lifecycle_routes.py:11438", "project_lifecycle_routes.py:11589",
-                  "project_lifecycle_routes.py:11645", "project_lifecycle_routes.py:12217"):
+                  "project_lifecycle_routes.py:11439", "project_lifecycle_routes.py:11590",
+                  "project_lifecycle_routes.py:11653", "project_lifecycle_routes.py:12245"):
         assert coord in map_doc, f"{coord} is a coordinate this unit's insertions moved and re-measured"
     assert "eighteen lines stale" in item, "and the drift the census found stays written down"
 
@@ -1770,8 +1770,8 @@ def test_activities_tab_reads_the_served_schedule_and_prints_only_served_values(
     shows as refused. Measured on the composed runtime: ``p6/activities`` answers 200 rows under
     ``p6-activity-master-api.v1`` and ``p6/wbs`` 200 under ``p6-wbs-master-api.v1``; ``p6/relationships``
     answers **200** under ``p6-relationship-api.v1`` — the route is composed whenever the runtime is handed a
-    relationship repository (`http/production_composition.py:2238-2246`, kwarg at :2395) and the preview hands
-    it one (`preview/runtime.py:3178`), so the first cut of this tab, which framed that read as a refusal and
+    relationship repository (`http/production_composition.py:2432-2440`, kwarg at :2637) and the preview hands
+    it one (`preview/runtime.py:3179`), so the first cut of this tab, which framed that read as a refusal and
     printed ``SOURCE_UNREACHABLE`` over the 238 edges it had just served, was wrong about its own runtime. The
     bare ``p6/layouts`` collection address does 404 ``ROUTE_NOT_FOUND``, because the composed route is
     ``/p6/layouts/{scope}/{view_id}`` and an activity answer carries no view id to ask with.
@@ -2068,7 +2068,7 @@ def test_wbs_tab_reads_the_served_hierarchy_and_prints_only_served_values() -> N
     ``percent_complete`` null, because the technique is ``activities`` everywhere and never ``milestones``,
     and every node answer carries the ``milestones`` member itself as an empty list, so an empty milestone
     column is a served fact here rather than a missing field. The write family composes on this runtime
-    (``POST /p6/wbs`` answers 201, ``http/project_lifecycle_routes.py:4875-4883``), so the card says the
+    (``POST /p6/wbs`` answers 201, ``http/project_lifecycle_routes.py:4876-4884``), so the card says the
     screen chose not to use it instead of claiming the address is absent.
     """
     resolver = (ROOT / "apps" / "web" / "identity" / "assets" / "js" / "source.js").read_text(encoding="utf-8")
@@ -2119,7 +2119,7 @@ def test_wbs_tab_reads_the_served_hierarchy_and_prints_only_served_values() -> N
     assert "milestonesCarried: nodes.every((n) => n.milestoneRows !== null) && nodes.length > 0," in resolver
 
     # The write family is stated, never used: the route the unit measured and an explicit attempt flag.
-    assert 'writes: { composed: true, attempted: false, route: "POST \u2026/p6/wbs \u2192 201 (project_lifecycle_routes.py:4875-4883)" },' in resolver
+    assert 'writes: { composed: true, attempted: false, route: "POST \u2026/p6/wbs \u2192 201 (project_lifecycle_routes.py:4876-4884)" },' in resolver
     assert 'writes: { composed: true, attempted: false, route: "POST \u2026/p6/wbs" },' in resolver.split("function pendingWbsView", 1)[1]
 
     # The screen slice: renderWbs only, bounded below by the Costs screen it hands over to.
@@ -3131,7 +3131,7 @@ def test_map_item_27_states_the_facts_its_own_probe_measured() -> None:
         "eleven ids now", "`source.js:34`", "five 200 GETs, two 404 GETs and two 400 POSTs",
         "logged to `D:/Temp/u27/probe-cost.log`", "`/p6/earned-value/periods`",
         "read boundaries behind read-only route names", "ROUTE_NOT_FOUND", "EVM_BASELINE_ID_REQUIRED",
-        "etc_method: PF_CPI", "COST_EDIT_NOT_BOUND", "`project_lifecycle_routes.py:12503`",
+        "etc_method: PF_CPI", "COST_EDIT_NOT_BOUND", "`project_lifecycle_routes.py:12531`",
     ):
         assert bound in flat, bound
 
@@ -3180,7 +3180,7 @@ def test_map_item_27_states_the_facts_its_own_probe_measured() -> None:
         "0 coordinates do not resolve", "`resolve-27.py`", "**650** tokens document-wide",
         "carries it as a merge and re-emits", "`:2404`->`:2421` (twice)",
         "`:3178`->`:3195`", "`:3224`->`:3241`", "`:3417-3428`->`:3434-3445`", "`:3481`->`:3498`",
-        "runtime.py:2431-2433", "sat above that file's insertions at the head item 27 measured",
+        "runtime.py:2432-2434", "sat above that file's insertions at the head item 27 measured",
         "E2E passed (181 recorded checks)", "head `c1fb94e3d`",
     ):
         assert gate in flat, gate

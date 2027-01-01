@@ -2909,7 +2909,7 @@ test("row 100's visual walk keeps six stamped cells, its boot-contract membershi
     throw new Error("the note asserts this walk is a single-scenario spec instead of carrying the retired claim after `Previously:`");
   }
   // A re-booking pushes the original claim a level deeper than the carry can show, and the sync replaces the
-  // dropped tail with its collapse marker (`scenario-register-row-sync.mjs:477`). So the ledger proves the
+  // dropped tail with its collapse marker (`scenario-register-row-sync.mjs:523`). So the ledger proves the
   // retirement either by carrying the retired phrase itself or by carrying that marker - never by dropping the
   // story, which is how this row reached `0+0-0` prose in the first place.
   const carriesRetirement = (note) =>
