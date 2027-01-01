@@ -166,7 +166,7 @@ test("the command asks Help's question before it touches the schedule", async ()
   const journal = new ActivityDissolveJournal(keys.next);
   assert.equal(await runActivityDissolve(run.deps, journal), "cancelled");
   assert.equal(run.confirmations.length, 1, "the operator sees what will be joined before it happens");
-  assert.match(run.confirmations[0], /Dissolve B\? 1 predecessor\(s\) and 1 successor\(s\) rejoin as A→C FF\./);
+  assert.match(run.confirmations[0], /Dissolve B\? 1 predecessor\(s\) and 1 successor\(s\) rejoin as A → C \(FF\)\./);
   assert.match(run.confirmations[0], /2 links are removed/);
   assert.match(run.confirmations[0], /Lag is dropped, as Help defaults\./);
   assert.equal(run.sends.length, 0, "a cancelled command sends nothing");
@@ -180,20 +180,45 @@ test("retaining lag states the summed link in the dialog instead of dropping it"
   await runActivityDissolve(run.deps, new ActivityDissolveJournal(keyed("K3").next));
   assert.match(
     run.confirmations[0],
-    /Retained lag is summed onto each rejoined link: A→C 2d\./,
-    "pages.txt:11328-11331 - the predecessor's 0d plus the successor's 2d",
+    /A → C \(FF, lag 2d\)/,
+    "pages.txt:11328-11331 - the predecessor's 0d plus the successor's 2d, in the arrow badge's own unit",
+  );
+  assert.match(
+    run.confirmations[0],
+    /Retain lag is marked on the Calculations tab of your User Preferences/,
+    "the summed lag is credited to the box that produces it, not left as an unexplained number",
   );
   assert.equal(run.sends[0].request.retain_lag, true);
+});
+
+test("the lag rule is spoken from the preference, not inferred from the lag it can see", () => {
+  // The defect the served witness caught: deriving the sentence from `created` cannot tell a
+  // retained 0d (0d + 0d) from a dropped one, so a marked account dissolved a zero-lag pair and was
+  // told the lag had been dropped. Both readings of a zero sum are asserted, from the same rows.
+  const rows = [link("A", "B", "SF"), link("B", "C", "FF")];
+  const marked = dissolveConfirmation("B", dissolvePlan("B", rows, { retainLag: true }));
+  const unmarked = dissolveConfirmation("B", dissolvePlan("B", rows));
+  for (const [text, rule] of [[marked.en, true], [unmarked.en, false]] as [string, boolean][]) {
+    // SF on the left half + FF on the right half is SF, and both halves carry 0d, so the rejoin is
+    // the same pair with the same zero lag whichever way the box is set.
+    assert.match(text, /rejoin as A → C \(SF\)\./, "a zero sum carries no lag clause either way");
+    assert.equal(/Retain lag is marked on the Calculations tab/.test(text), rule,
+      `the confirmation speaks the wrong rule for retainLag=${rule}: ${text}`);
+    assert.equal(/Lag is dropped/.test(text), !rule, `both sentences are printed at once: ${text}`);
+    assert(!/lag [1-9]/.test(text), `the preview promises a lag the write will not carry: ${text}`);
+  }
+  assert.match(marked.fa, /«حفظ تأخیر» در زبانهٔ محاسبات/, "the persian line loses the rule with the english one");
+  assert.match(unmarked.fa, /فاصله حذف می‌شود/);
 });
 
 test("the dialog speaks both languages with their own list separator", () => {
   // A-B SF, B-C FF(2d), B-D FS(1d) under Retain lag: A→C SF 2d and A→D SS 1d.
   const rows = [link("A", "B", "SF"), link("B", "C", "FF", "2"), link("B", "D", "FS", "1")];
   const text = dissolveConfirmation("B", dissolvePlan("B", rows, { retainLag: true }));
-  assert.match(text.en, /1 predecessor\(s\) and 2 successor\(s\) rejoin as A→C SF, A→D SS\./);
-  assert.match(text.en, /Retained lag is summed onto each rejoined link: A→C 2d, A→D 1d\./);
-  assert.match(text.fa, /به‌صورت A→C SF، A→D SS وصل می‌شوند/);
-  assert.match(text.fa, /اضافه می‌شود: A→C 2d، A→D 1d\./);
+  assert.match(text.en, /1 predecessor\(s\) and 2 successor\(s\) rejoin as A → C \(SF, lag 2d\), A → D \(SS, lag 1d\)\./);
+  assert.match(text.en, /Retain lag is marked on the Calculations tab of your User Preferences/);
+  assert.match(text.fa, /به‌صورت A → C \(SF، تأخیر 2d\)، A → D \(SS، تأخیر 1d\) وصل می‌شوند/);
+  assert.match(text.fa, /پس تأخیر رابطهٔ پیشین و پسین با هم جمع و به رابطهٔ تازه منتقل می‌شود/);
   assert.match(text.fa, /3 پیوند حذف می‌شود/);
   const receiptText = dissolveReceiptNotice("B", receipt({
     retain_lag: true,
@@ -563,7 +588,7 @@ test("the confirmation text carries the plan the server is measured against", ()
   // the same pairing tests/test_activity_dissolve_api.py asserts the engine writes.
   const rows = [link("A", "B", "SF"), link("B", "C", "FF"), link("B", "D", "FS")];
   const text = dissolveConfirmation("B", dissolvePlan("B", rows)).en;
-  assert.match(text, /1 predecessor\(s\) and 2 successor\(s\) rejoin as A→C SF, A→D SS\./);
+  assert.match(text, /1 predecessor\(s\) and 2 successor\(s\) rejoin as A → C \(SF\), A → D \(SS\)\./);
   assert.match(text, /3 links are removed/);
   assert.match(text, /Lag is dropped, as Help defaults\./);
 });

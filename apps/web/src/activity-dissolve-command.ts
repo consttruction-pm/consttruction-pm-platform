@@ -200,23 +200,43 @@ export function dissolveRowRefusal(refusal: DissolveRefusal): LocalizedText {
 /**
  * What the write will do, before it happens: Help's sentence plus the pairs the rejoin produces,
  * read off the loaded links by the same `dissolvePlan` the server's receipt is asserted against in
- * tests/test_dissolve_production_composition.py.
+ * tests/test_dissolve_production_composition.py. The lag clause names the Calculations box that
+ * decided the rejoin, so the sentence speaks from the account's preference rather than from the
+ * numbers it happens to see - the clause `622956073` added and `6d47dfb68` silently dropped.
  */
 export function dissolveConfirmation(
   activityId: string,
   plan: ReturnType<typeof dissolvePlan>,
 ): LocalizedText {
   // Persian lists are separated with «، » across the client; the english lines keep ", ".
-  const pair = (link: { predecessorId: string; successorId: string; type: string }) =>
-    `${link.predecessorId}→${link.successorId} ${link.type}`;
-  const lagged = (link: { predecessorId: string; successorId: string; lagValue: string; lagUnit: string }) =>
-    `${link.predecessorId}→${link.successorId} ${link.lagValue}${link.lagUnit}`;
-  const joinedEn = plan.created.map(pair).join(", ");
-  const joinedFa = plan.created.map(pair).join("، ");
-  const retainsLag = plan.created.some((link) => link.lagValue !== "0");
+  // A pair is written the way the arrow itself shows it - `A145 → A180 (FS, lag 3d)` - because the
+  // Gantt badge and this dialog are the operator's two readings of one rejoin, and the badge
+  // shortens the unit (`workspace-network.ts::lagLabel`), so the preview says `3d`, not
+  // `3working-day`. A zero-lag pair gets no lag clause at all, which is also what the rail draws.
+  const pair = (
+    link: { predecessorId: string; successorId: string; type: string; lagValue: string; lagUnit: string },
+    comma: string,
+    lagWord: string,
+  ) => {
+    const lag = link.lagValue === "0" || link.lagValue === ""
+      ? ""
+      : `${comma} ${lagWord} ${link.lagValue}${link.lagUnit === "working-hour" ? "h" : "d"}`;
+    return `${link.predecessorId} → ${link.successorId} (${link.type}${lag})`;
+  };
+  const joinedEn = plan.created.map((link) => pair(link, ",", "lag")).join(", ");
+  const joinedFa = plan.created.map((link) => pair(link, "،", "تأخیر")).join("، ");
   return {
-    en: `Dissolve ${activityId}? ${plan.predecessorIds.length} predecessor(s) and ${plan.successorIds.length} successor(s) rejoin as ${joinedEn}. ${plan.removed.length} links are removed. ${retainsLag ? `Retained lag is summed onto each rejoined link: ${plan.created.map(lagged).join(", ")}.` : "Lag is dropped, as Help defaults."}`,
-    fa: `انحلال ${activityId}؟ ${plan.predecessorIds.length} پیش‌نیاز و ${plan.successorIds.length} پس‌نیاز به‌صورت ${joinedFa} وصل می‌شوند. ${plan.removed.length} پیوند حذف می‌شود. ${retainsLag ? `فاصلهٔ نگه‌داشته‌شده به هر پیوند اضافه می‌شود: ${plan.created.map(lagged).join("، ")}.` : "فاصله حذف می‌شود، طبق پیش‌فرض Help."}`,
+    en: `Dissolve ${activityId}? ${plan.predecessorIds.length} predecessor(s) and ${plan.successorIds.length} successor(s) rejoin as ${joinedEn}. ${plan.removed.length} links are removed. ${
+      plan.retainLag
+        // The rule is named with the box that decides it, so a marked account is never left guessing
+        // whether the sum it sees came from its preference or from the data. A retained pair whose
+        // halves are both zero shows no lag and still says this - the rule applied, the sum is zero.
+        ? "Retain lag is marked on the Calculations tab of your User Preferences, so the lag of the predecessor and successor relationships is added together and carried onto the new relationship."
+        : "Lag is dropped, as Help defaults."}`,
+    fa: `انحلال ${activityId}؟ ${plan.predecessorIds.length} پیش‌نیاز و ${plan.successorIds.length} پس‌نیاز به‌صورت ${joinedFa} وصل می‌شوند. ${plan.removed.length} پیوند حذف می‌شود. ${
+      plan.retainLag
+        ? "«حفظ تأخیر» در زبانهٔ محاسباتِ ترجیحات کاربری علامت خورده است، پس تأخیر رابطهٔ پیشین و پسین با هم جمع و به رابطهٔ تازه منتقل می‌شود."
+        : "فاصله حذف می‌شود، طبق پیش‌فرض Help."}`,
   };
 }
 
