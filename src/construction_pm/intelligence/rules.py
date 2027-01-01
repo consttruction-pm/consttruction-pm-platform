@@ -63,6 +63,13 @@ _SCHEDULE_CHECK_NOTES: Final[Mapping[str, str]] = {
     # (engineering-v26 pages.txt:30742-30749, printed p. 52 of 187), so the note names the reference
     # the activity was measured against rather than repeating the title.
     "LATE_ACTIVITIES": "an activity is scheduled past its project baseline finish, or past its planned finish when the baseline has no counterpart for it",
+    # Help v26 lists this analysis between Late Activities and Links to Closed Projects in chapter 6
+    # (engineering-v26 pages.txt:16234-16236) and says what its report prints (:16293-16294, printed
+    # p. 36 of 61), so the note states the test rather than the report's columns.
+    "MISSING_BASELINE": "an activity has no row in the project's assigned baseline",
+    # The Baseline Execution Index is defined as two counts, not as a threshold (:30750-30764, printed
+    # p. 52 of 187), so the note names the work the index is short of.
+    "BASELINE_EXECUTION_INDEX": "a baseline activity due by the data date is not completed",
 }
 
 _FACT_REGISTERS: Final[tuple[tuple[str, str, str, str, tuple[str, ...], str | None], ...]] = (

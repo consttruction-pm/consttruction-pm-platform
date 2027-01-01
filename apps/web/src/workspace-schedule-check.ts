@@ -59,9 +59,18 @@ export type ScheduleCheckParameter = {
   defaultThresholdWorkingDays?: number;
   /** Help's own hour figure, printed beside the shipped default and only there. */
   defaultThresholdHours?: { en: string; fa: string };
+  /**
+   * Set on the one row whose target Help states as a floor rather than a ceiling: "Specify the target
+   * for the acceptable ratio of completed activities in the open project compared with baseline
+   * activities scheduled to finish before the open project's current data date, as expressed as a
+   * percentage" (engineering-v26 pages.txt:30764-30767, printed p. 52 of 187). Such a row takes its
+   * percentage from the server's own `numerator` and `denominator` instead of dividing findings by a
+   * base, and it passes when the index reaches the target rather than when it stays under it.
+   */
+  indexTargetIsFloor?: boolean;
 };
 
-// The seventeen rules SCHEDULE_CHECK_RULES emits, in Help's tab and label order. A
+// The nineteen rules SCHEDULE_CHECK_RULES emits, in Help's tab and label order. A
 // rule can only appear here while src/construction_pm/scheduling/schedule_checks.py
 // still declares it, because an unchecked checkbox would promise an analysis the
 // product does not run.
@@ -249,6 +258,38 @@ export const SCHEDULE_CHECK_PARAMETERS: readonly ScheduleCheckParameter[] = [
     defaultEnabled: true,
     defaultTargetPercent: 10,
   },
+  // Help's chapter 6 lists "Baseline - Activities missing assigned baseline" between Late Activities
+  // and Links to Closed Projects (engineering-v26 pages.txt:16234-16236) and says what its report
+  // prints: project id, activity id and activity name for each activity the assigned baseline has no
+  // row for (:16293-16294, printed p. 36 of 61). It is the same baseline read the two rows beside it
+  // use, and the book names no activity kind to leave out, so the server judges every activity in the
+  // input. Help prints no target, and a row the baseline never took is a gap the planner is expected
+  // to close rather than a variance to tolerate, so the shipped target is zero.
+  {
+    ruleId: "MISSING_BASELINE",
+    tab: "dates",
+    label: { en: "Baseline - Activities missing assigned baseline", fa: "خط پایه - فعالیت‌هایی که در خط پایهٔ تخصیص‌یافته نبودند" },
+    helpPage: 36,
+    population: "activities",
+    defaultEnabled: true,
+    defaultTargetPercent: 0,
+  },
+  // Help's BEI row on the same tab (pages.txt:30750-30764, printed p. 52 of 187) is the one analysis
+  // the book states as two counts rather than as a share of findings: "the number of completed
+  // activities in the project against the number of baseline activities calculated to finish before the
+  // open project's data date". Its target is a floor - "the acceptable ratio of completed activities
+  // … as expressed as a percentage" - so the row passes when the index reaches it, which is what
+  // `indexTargetIsFloor` below carries. The two counts come from the server, never from the findings.
+  {
+    ruleId: "BASELINE_EXECUTION_INDEX",
+    tab: "dates",
+    label: { en: "BEI - Baseline Execution Index", fa: "BEI - شاخص اجرای خط پایه" },
+    helpPage: 52,
+    population: "activities",
+    defaultEnabled: true,
+    defaultTargetPercent: 90,
+    indexTargetIsFloor: true,
+  },
   // Help's "Constraints" tab of the Check Schedule dialog (pages.txt:30042-30058, printed
   // p. 39 of 187) states both analyses and both exclusions: the hard and soft percentages are
   // of activities, and "Completed activities, WBS Summary activities, Level of Effort
@@ -296,12 +337,11 @@ export const SCHEDULE_CHECK_UNEVALUATED: readonly { id: string; en: string; fa: 
   // dialog section at pages.txt:34446-34453 gives its pass rule; the server now reads the
   // assignment tables through the authorized resource and expense APIs, revision-scoped like the
   // snapshot itself, and the sheet carries the row above.
-  // Help pages.txt:16235, 30750-30764: Baseline and BEI both compare the schedule against the
-  // project baseline. Late Activities now has its row above because the server can read the baseline
-  // window through an authorized seam; these two need more than that read (a stored baseline window to
-  // measure completion against, and for BEI the completed-versus-baseline counts), so with no baseline
-  // assigned the comparison has no reference and the analysis is refused rather than scored 100.
-  { id: "baseline", en: "Baseline and BEI - each one needs the project baseline to compare against", fa: "خط پایه و BEI - هر دو برای مقایسه به خط پایهٔ پروژه نیاز دارند" },
+  // Baseline and BEI are no longer a gap here either. Help pages.txt:16234-16236 lists them beside
+  // Late Activities and :30750-30764 states BEI as two counts; all three now ride the same
+  // revision-scoped baseline read, and each one reports itself in the not_run census with the engine's
+  // own reason when the project has no baseline assigned, so the row reads as skipped rather than
+  // scored against a reference that does not exist.
   // Help pages.txt:16236: "Activities with links to closed projects". A single
   // project's calculation input cannot see another project's activities at all.
   { id: "other-projects", en: "Links to Closed Projects - the check reads one project's calculation input and cannot see another project", fa: "پیوندها به پروژه‌های بسته - این بررسی دستیار محاسبهٔ یک پروژه را می‌خواند و پروژهٔ دیگر را نمی‌بیند" },
@@ -558,9 +598,23 @@ export type ScheduleCheckResultRow = {
    * Help took out of the analysis.
    */
   analysedSize: number | null;
-  /** What ``percent`` divides by: the analysed base when there is one, else the population. */
+  /**
+   * What ``percent`` divides by: the index's own denominator when the analysis states one, else the
+   * analysed base when there is one, else the population.
+   */
   baseSize: number;
   count: number;
+  /**
+   * The two counts of an index-style row, straight from the server, or null for a row that states a
+   * plain finding count. Help defines BEI as "the number of completed activities in the project against
+   * the number of baseline activities calculated to finish before the open project's data date"
+   * (engineering-v26 pages.txt:30750-30764, printed p. 52 of 187), and those counts are independent of
+   * the findings list, so the sheet keeps the pair rather than rebuilding one from the other.
+   */
+  numerator: number | null;
+  denominator: number | null;
+  /** True for the row whose target is a floor: it passes when the index reaches it, not when it stays under. */
+  targetIsFloor: boolean;
   /** Null when nothing can be honestly divided: unchecked, unseen population, or an analysis the engine did not run. */
   percent: number | null;
   targetPercent: number;
@@ -684,16 +738,37 @@ export function evaluateScheduleCheck(
     // base, the percentage divides by it; the whole-project population stays visible beside it so
     // nobody mistakes a finished schedule for a checked one.
     const analysedSize = answered?.analysed ?? null;
-    const baseSize = analysedSize ?? size;
+    // An index row carries its own divisor. Its numerator may be larger than its denominator - Help
+    // counts completed work in the whole project against only the baseline rows the data date
+    // expected done - so the two are taken as stated and the ratio is allowed past 100%.
+    const numerator = answered?.numerator ?? null;
+    const denominator = answered?.denominator ?? null;
+    const targetIsFloor = parameter.indexTargetIsFloor === true;
+    const statesIndex = numerator !== null && denominator !== null;
+    // A row the sheet expects an index on that answers with a bare count is not judged. Dividing its
+    // findings by the population prints the complement of BEI under BEI's name, which is worse than
+    // the dash an unrun analysis shows.
+    const indexWithoutTerms = targetIsFloor && answered !== null && !statesIndex;
+    const baseSize = statesIndex ? (denominator as number) : analysedSize ?? size;
     // A base larger than the population the same answer reports is a self-contradictory answer, not a
-    // smaller denominator. The engine prints `analysed` only when it shrank its own population, so
-    // this can only mean the two halves came from different runs; dividing by it would print a
-    // percentage no schedule was measured over.
-    const coherentBase = analysedSize === null || analysedSize <= size;
-    const measurable = enabled && coherentBase && baseSize > 0 && (analysedSize !== null || check.populationExposed) && confirmed;
+    // smaller denominator. The engine prints `analysed` only when it shrank its own population, and
+    // `denominator` only over activities it could describe, so either one past the population means
+    // the two halves came from different runs; dividing by it would print a percentage no schedule was
+    // measured over.
+    const coherentBase =
+      (analysedSize === null || analysedSize <= size) &&
+      (!statesIndex || (denominator as number) <= size);
+    const measurable =
+      enabled &&
+      coherentBase &&
+      baseSize > 0 &&
+      (statesIndex || analysedSize !== null || check.populationExposed) &&
+      confirmed &&
+      !indexWithoutTerms;
     // No answer, no percentage: an analysis that did not run shows a dash rather than the
     // 0% that would read as "checked and clean" in the same row that says "not checked".
-    const percent = answered && measurable ? percentOf(answered.count, baseSize) : null;
+    const percent =
+      answered && measurable ? percentOf(statesIndex ? (numerator as number) : answered.count, baseSize) : null;
     const staleThreshold = enabled && answered !== null && !confirmed;
     return {
       ruleId: parameter.ruleId,
@@ -705,6 +780,9 @@ export function evaluateScheduleCheck(
       analysedSize,
       baseSize,
       count: answered ? answered.count : 0,
+      numerator,
+      denominator,
+      targetIsFloor,
       percent,
       targetPercent: target,
       thresholdKey,
@@ -713,14 +791,28 @@ export function evaluateScheduleCheck(
       thresholdMatches: confirmed,
       thresholdsExposed: exposed,
       measurable,
-      status: !enabled || !answered || staleThreshold || !coherentBase ? "skipped" : measurable ? (percent! <= target ? "pass" : "fail") : "skipped",
+      // The floor is the only direction Help states as a ratio rather than as a share of findings, so
+      // everything else keeps "the fewer the better" and this one row reads "the more the better".
+      status: !enabled || !answered || staleThreshold || !coherentBase || indexWithoutTerms
+        ? "skipped"
+        : measurable
+          ? targetIsFloor
+            ? percent! >= target
+              ? "pass"
+              : "fail"
+            : percent! <= target
+              ? "pass"
+              : "fail"
+          : "skipped",
       notRunReason: !coherentBase
-        ? `the answer reports ${analysedSize} activities for this analysis but only ${size} in the project, so no percentage of it can be trusted`
-        : staleThreshold
-        ? thresholdMismatchNotice(parameter, asked, applied, exposed)
-        : enabled && !answered
-          ? unanalyzed?.reason ?? missingThresholdNotice(parameter, asked, exposed)
-          : null,
+        ? `the answer reports ${baseSize} activities for this analysis but only ${size} in the project, so no percentage of it can be trusted`
+        : indexWithoutTerms
+          ? "the answer states no completed-versus-due counts, so this row has no index to judge and no findings share that could stand in for it"
+          : staleThreshold
+          ? thresholdMismatchNotice(parameter, asked, applied, exposed)
+          : enabled && !answered
+            ? unanalyzed?.reason ?? missingThresholdNotice(parameter, asked, exposed)
+            : null,
     };
   });
   return {
@@ -772,7 +864,26 @@ export function formatScheduleCheckPercent(percent: number | null, locale: strin
  * download the platform already uses elsewhere; this is that file's content.
  */
 export function renderScheduleCheckCsv(report: ScheduleCheckReport): string {
-  const header = ["Parameter", "Tab", "Severity", "Population", "Population size", "Analysed base", "Findings", "Percent", "Target percent", "Threshold working days", "Result", "Not analysed reason"];
+  const header = [
+    "Parameter",
+    "Tab",
+    "Severity",
+    "Population",
+    "Population size",
+    "Analysed base",
+    "Findings",
+    // An index row states the two counts its percentage is a ratio of; every other row leaves both
+    // cells empty because its percentage is its findings over the base beside them.
+    "Index numerator",
+    "Index denominator",
+    "Percent",
+    "Target percent",
+    // Without this, a saved BEI row of "66.67 / 90 / fail" reads as if 90% of the work was too much.
+    "Target direction",
+    "Threshold working days",
+    "Result",
+    "Not analysed reason",
+  ];
   const lines = report.rows.map((row) => [
     row.label.en,
     row.tab,
@@ -783,8 +894,11 @@ export function renderScheduleCheckCsv(report: ScheduleCheckReport): string {
     // so a saved report cannot be re-divided wrongly by whoever opens it next.
     String(row.baseSize),
     String(row.count),
+    row.numerator ?? "",
+    row.denominator ?? "",
     row.percent === null ? "" : String(row.percent),
     String(row.targetPercent),
+    row.targetIsFloor ? "at least" : "at most",
     // The number the findings were counted against, taken from the answer rather than from the
     // sheet: a report that only says "Large Float, 3 findings" cannot be re-read months later.
     row.appliedThresholdDays ?? row.askedThresholdDays ?? "",

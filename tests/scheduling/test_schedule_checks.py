@@ -21,6 +21,7 @@ from construction_pm.scheduling.schedule_checks import (
     resolve_schedule_check_assignments,
     resolve_schedule_check_baseline,
     schedule_check_analyses,
+    schedule_check_rule_indices,
     schedule_check_rule_populations,
 )
 from construction_pm.scheduling.time_duration import DurationUnit, TimeQuantity
@@ -617,6 +618,22 @@ def test_analyses_without_an_input_are_named_instead_of_counting_zero():
                 "compared with a baseline finish date"
             ),
         },
+        # The two baseline analyses the same missing seam blocks are named for their own questions:
+        # one asks which activities the assigned baseline holds no row for, the other is the index.
+        {
+            "rule_id": "MISSING_BASELINE",
+            "reason": (
+                "this calculation was given no project baseline facts, so nothing could be tested "
+                "for a row in the assigned baseline"
+            ),
+        },
+        {
+            "rule_id": "BASELINE_EXECUTION_INDEX",
+            "reason": (
+                "this calculation was given no project baseline facts, so no baseline activity could "
+                "be counted against the data date"
+            ),
+        },
     )
     reported = build_schedule_check_payload(
         findings,
@@ -648,6 +665,8 @@ def test_analyses_without_an_input_are_named_instead_of_counting_zero():
         "LARGE_DURATION",
         "RESOURCE_COST",
         "LATE_ACTIVITIES",
+        "MISSING_BASELINE",
+        "BASELINE_EXECUTION_INDEX",
     ]
     assert [
         entry["rule_id"]
@@ -656,7 +675,7 @@ def test_analyses_without_an_input_are_named_instead_of_counting_zero():
             date_result=dated_result,
             thresholds={"LARGE_FLOAT_WORKING_DAYS": 10, "LARGE_DURATION_WORKING_DAYS": 10},
         )
-    ] == ["LARGE_FLOAT", "RESOURCE_COST", "LATE_ACTIVITIES"]
+    ] == ["LARGE_FLOAT", "RESOURCE_COST", "LATE_ACTIVITIES", "MISSING_BASELINE", "BASELINE_EXECUTION_INDEX"]
     assert (
         "no activity in this calculation states a total float in working days"
         in schedule_check_analyses(
@@ -837,6 +856,11 @@ def test_rule_populations_are_the_population_each_analysis_read():
         # Late Activities needs a baseline read as well as a calculated finish, and this caller gave it
         # neither, so it has an empty base for the same reason and is likewise named in ``not_run``.
         "LATE_ACTIVITIES": 0,
+        # The index is the one base that is not a set of activities this input describes: it is the
+        # baseline rows the data date says were due. With no baseline read it is empty, and the
+        # activities-missing-baseline analysis needs no base of its own because it judges every
+        # activity Help leaves unmentioned - the whole population, which the payload already states.
+        "BASELINE_EXECUTION_INDEX": 0,
     }
     findings = evaluate_schedule_checks(source, date_result=date_result)
     counts = {rule_id.value: 0 for rule_id in ScheduleCheckRuleId}
@@ -1063,6 +1087,8 @@ def test_threshold_analyses_wait_for_the_operators_value():
         "LARGE_DURATION",
         "RESOURCE_COST",
         "LATE_ACTIVITIES",
+        "MISSING_BASELINE",
+        "BASELINE_EXECUTION_INDEX",
     ]
     assert "no Large Float threshold is set" in analyses[1]["reason"]
     assert "no Large Duration threshold is set" in analyses[2]["reason"]
@@ -1075,7 +1101,12 @@ def test_threshold_analyses_wait_for_the_operators_value():
     thresholds = {"LARGE_FLOAT_WORKING_DAYS": 10, "LARGE_DURATION_WORKING_DAYS": 20}
     assert [entry["rule_id"] for entry in schedule_check_analyses(
         source, date_result=date_result, thresholds=thresholds, assignments=facts
-    )] == ["INVALID_PROGRESS_DATE", "LATE_ACTIVITIES"]
+    )] == [
+        "INVALID_PROGRESS_DATE",
+        "LATE_ACTIVITIES",
+        "MISSING_BASELINE",
+        "BASELINE_EXECUTION_INDEX",
+    ]
     switched = evaluate_schedule_checks(source, date_result=date_result, thresholds=thresholds)
     assert {item.rule_id.value for item in switched} == {
         "OPEN_START",
@@ -1104,8 +1135,10 @@ def test_threshold_analyses_wait_for_the_operators_value():
     assert listed["LARGE_FLOAT"]["analysed"] == 1
     assert listed["LARGE_DURATION"]["count"] == 1
     assert [entry["rule_id"] for entry in payload["not_run"]] == [
+        "BASELINE_EXECUTION_INDEX",
         "INVALID_PROGRESS_DATE",
         "LATE_ACTIVITIES",
+        "MISSING_BASELINE",
     ]
 
 
@@ -1201,6 +1234,8 @@ def test_large_duration_measures_remaining_work_not_the_budget():
         ("INVALID_PROGRESS_DATE", "no data date is set,"),
         ("LARGE_FLOAT", "no Large Float thres"),
         ("LATE_ACTIVITIES", "this calculation was"),
+        ("MISSING_BASELINE", "this calculation was"),
+        ("BASELINE_EXECUTION_INDEX", "this calculation was"),
     ]
     # The activity Help excludes but nothing is assigned to is still not a finding, and the one it
     # keeps and that carries no assignment is.
@@ -1489,7 +1524,7 @@ def test_baseline_facts_are_validated_before_any_activity_is_judged():
     # An unassigned slot is a complete answer, and the only shape that may carry no id.
     assert resolve_schedule_check_baseline(
         {"assigned": False, "baseline_id": None, "finishes": {}}
-    ) == {"assigned": False, "baseline_id": None, "finishes": {}}
+    ) == {"assigned": False, "baseline_id": None, "finishes": {}, "covered": None}
 
     # ISO text is what the authorized read publishes, and the mapping is copied: a caller that mutates
     # its own facts afterwards cannot move a report that was already built.
@@ -1499,6 +1534,34 @@ def test_baseline_facts_are_validated_before_any_activity_is_judged():
     assert resolved["finishes"] == {"A": date(2026, 2, 20)}
     raw["finishes"]["B"] = "2026-03-01"
     assert resolved["finishes"] == {"A": date(2026, 2, 20)}
+    # The coverage list is optional and stays distinct from an empty one: a caller that reads only
+    # windows gets ``None``, which is what makes the two baseline analyses report themselves unrun
+    # instead of calling every dateless activity missing.
+    assert resolved["covered"] is None
+    assert resolve_schedule_check_baseline(
+        {"assigned": True, "baseline_id": "BL-1", "finishes": {}, "covered": []}
+    )["covered"] == set()
+    assert resolve_schedule_check_baseline(
+        {"assigned": True, "baseline_id": "BL-1", "finishes": {"A": "2026-02-20"}, "covered": [" A "]}
+    )["covered"] == {"A"}
+    with pytest.raises(ValueError, match="coverage must be a list"):
+        resolve_schedule_check_baseline(
+            {"assigned": True, "baseline_id": "BL", "finishes": {}, "covered": "A1"}
+        )
+    with pytest.raises(ValueError, match="coverage needs a non-empty activity id"):
+        resolve_schedule_check_baseline(
+            {"assigned": True, "baseline_id": "BL", "finishes": {}, "covered": ["  "]}
+        )
+    # A window the coverage list does not claim is the contradiction the list exists to catch.
+    with pytest.raises(ValueError, match="does not: A1"):
+        resolve_schedule_check_baseline(
+            {
+                "assigned": True,
+                "baseline_id": "BL",
+                "finishes": {"A1": "2026-02-20"},
+                "covered": ["A2"],
+            }
+        )
 
 
 def test_late_activities_reads_the_early_finish_off_the_real_result():
@@ -1557,5 +1620,236 @@ def test_late_activities_reads_the_early_finish_off_the_real_result():
         item.details["scheduled_finish"]
         for item in late_findings(time_result=SimpleNamespace(early_activities=time_rows))
     ] == ["2026-02-25"]
+
+
+def test_missing_baseline_lists_every_activity_the_assigned_baseline_has_no_row_for():
+    """Help ch.6's "Baseline - Activities missing assigned baseline" (pages.txt:16235, :16293-16294).
+
+    The analysis is a different question from Late Activities: it asks which activities the assigned
+    baseline holds no row for, so a captured-then-added activity is a finding even when its dates are
+    perfectly on plan. The book states no exclusion for it, which is why the derived kinds count too -
+    they are exactly the rows an operator finds missing after a capture.
+    """
+    source = _source(
+        Activity("A", 1, name="Erection"),
+        # In the coverage list with no window: the baseline holds the row, so it is not missing.
+        Activity("D", 1, name="Curing"),
+        # Captured after the baseline was taken.
+        Activity("B", 1, name="Rebar", status=ActivityStatus.COMPLETED),
+        Activity("M", 0, name="Top out", activity_type=ActivityType.START_MILESTONE),
+        Activity("W", 1, name="Structure", activity_type=ActivityType.WBS_SUMMARY),
+        Activity("L", 1, name="Punch list", activity_type=ActivityType.LEVEL_OF_EFFORT),
+        relationships=(),
+    )
+    baseline = {
+        "assigned": True,
+        "baseline_id": "BL-2026",
+        "finishes": {"A": "2026-02-20"},
+        "covered": ["A", "D", "M"],
+    }
+
+    findings = [
+        item
+        for item in evaluate_schedule_checks(source, baseline=baseline)
+        if item.rule_id is ScheduleCheckRuleId.MISSING_BASELINE
+    ]
+    assert [item.activity_id for item in findings] == ["B", "L", "W"]
+    assert findings[0].message == "activity B has no row in the assigned baseline BL-2026"
+    # The report Help prints carries project id, activity id and activity name, so the name the input
+    # states travels with the finding rather than being rebuilt downstream from an id.
+    assert findings[0].details == {
+        "activity_name": "Rebar",
+        "baseline_id": "BL-2026",
+        "activity_type": "Task Dependent",
+        "status": "Completed",
+    }
+    assert findings[1].details["activity_type"] == "Level of Effort"
+
+    # The analysis ran, so it is not in the census, and it needs no base of its own: it judged every
+    # activity in the population, which is the number the payload already states.
+    bases = schedule_check_rule_populations(source, baseline=baseline)
+    assert "MISSING_BASELINE" not in bases
+    assert [
+        entry["rule_id"]
+        for entry in schedule_check_analyses(source, baseline=baseline)
+        if entry["rule_id"] == "MISSING_BASELINE"
+    ] == []
+
+    payload = build_schedule_check_payload(
+        tuple(
+            item
+            for item in evaluate_schedule_checks(source, baseline=baseline)
+            if item.rule_id is ScheduleCheckRuleId.MISSING_BASELINE
+        ),
+        rule_populations=bases,
+        **_threshold_payload_kwargs(population={"activities": 6, "relationships": 0}),
+    )
+    row = {item["rule_id"]: item for item in payload["rules"]}["MISSING_BASELINE"]
+    assert row["count"] == 3
+    assert "analysed" not in row
+    assert payload["counts"]["total"] == 3
+
+
+def test_missing_baseline_keeps_three_absences_three_ways_apart():
+    """No read, nothing assigned, and no coverage list are three different reports to the operator."""
+    source = _source(Activity("A", 1), Activity("B", 1), relationships=())
+    missing = lambda **kwargs: [  # noqa: E731 - one-line helper used three times below
+        item
+        for item in evaluate_schedule_checks(source, **kwargs)
+        if item.rule_id is ScheduleCheckRuleId.MISSING_BASELINE
+    ]
+    reasons = lambda **kwargs: {  # noqa: E731
+        entry["rule_id"]: entry["reason"]
+        for entry in schedule_check_analyses(source, **kwargs)
+    }
+
+    assert missing() == []
+    assert "no project baseline facts" in reasons()["MISSING_BASELINE"]
+
+    assert missing(baseline={"assigned": False, "baseline_id": None, "finishes": {}, "covered": []}) == []
+    assert "no project baseline assigned" in reasons(
+        baseline={"assigned": False, "baseline_id": None, "finishes": {}, "covered": []}
+    )["MISSING_BASELINE"]
+
+    # Dates without coverage is the shape a caller that reads only windows produces. Scoring every
+    # activity as missing from the dates would be a wrong answer, so the analysis declines instead.
+    dates_only = {"assigned": True, "baseline_id": "BL", "finishes": {"A": "2026-01-01"}}
+    assert missing(baseline=dates_only) == []
+    assert "state finish dates but not which activities" in reasons(baseline=dates_only)["MISSING_BASELINE"]
+
+    # An assigned baseline with no rows at all is the opposite case: every activity is missing from it,
+    # and that is a report the operator can act on.
+    empty = {"assigned": True, "baseline_id": "BL", "finishes": {}, "covered": []}
+    assert [item.activity_id for item in missing(baseline=empty)] == ["A", "B"]
+    assert missing(baseline=empty)[0].message == "activity A has no row in the assigned baseline BL"
+
+
+def test_baseline_execution_index_states_helps_two_counts_not_a_share_of_findings():
+    """BEI is "completed activities … against baseline activities … before the data date" (:30750-30764).
+
+    The two counts are independent, so the pair has to travel with the rule: a row derived as
+    findings-over-base would state the complement of the index and label it BEI. Help also names the
+    kinds out of both sides, and a baseline row finishing after the data date is out of the denominator.
+    """
+    source = _source(
+        Activity("A", 1, status=ActivityStatus.COMPLETED),  # due, done
+        Activity("B", 1, status=ActivityStatus.IN_PROGRESS),  # due, outstanding
+        Activity("C", 1),  # due, not started
+        Activity("E", 1, status=ActivityStatus.COMPLETED),  # done, never in the baseline
+        Activity("D", 1, status=ActivityStatus.NOT_STARTED),  # in the baseline, not due yet
+        Activity("M", 0, activity_type=ActivityType.START_MILESTONE),
+        Activity("W", 1, activity_type=ActivityType.WBS_SUMMARY, status=ActivityStatus.COMPLETED),
+        Activity("L", 1, activity_type=ActivityType.LEVEL_OF_EFFORT, status=ActivityStatus.COMPLETED),
+        relationships=(),
+        schedule_options=SimpleNamespace(data_date=date(2026, 2, 1)),
+    )
+    baseline = {
+        "assigned": True,
+        "baseline_id": "BL-2026",
+        "finishes": {
+            "A": "2026-01-15",
+            "B": "2026-01-20",
+            "C": "2026-02-01",  # "before" includes the data date itself: the day is due
+            "D": "2026-03-30",
+            "M": "2026-01-05",
+            "W": "2026-01-05",
+            "L": "2026-01-05",
+        },
+        "covered": ["A", "B", "C", "D", "M", "W", "L"],
+    }
+
+    assert schedule_check_rule_indices(source, baseline=baseline) == {
+        # A and E are the two completed activities the index can see; W and L are completed too but are
+        # kinds Help takes out. The denominator is the three baseline rows due by the data date.
+        "BASELINE_EXECUTION_INDEX": {"numerator": 2, "denominator": 3}
+    }
+    assert schedule_check_rule_populations(source, baseline=baseline)["BASELINE_EXECUTION_INDEX"] == 3
+
+    findings = [
+        item
+        for item in evaluate_schedule_checks(source, baseline=baseline)
+        if item.rule_id is ScheduleCheckRuleId.BASELINE_EXECUTION_INDEX
+    ]
+    # The index is the row; the findings are the work behind it, and they are not the numerator.
+    assert [item.activity_id for item in findings] == ["B", "C"]
+    assert findings[0].message == (
+        "activity B was due in the baseline on 2026-01-20 and is not completed"
+    )
+    assert findings[0].details == {
+        "case": "BASELINE_ACTIVITY_NOT_COMPLETED",
+        "baseline_finish": "2026-01-20",
+        "data_date": "2026-02-01",
+        "baseline_id": "BL-2026",
+        "bei_numerator": 2,
+        "bei_denominator": 3,
+        "status": "In Progress",
+    }
+
+    payload = build_schedule_check_payload(
+        tuple(findings),
+        rule_populations=schedule_check_rule_populations(source, baseline=baseline),
+        rule_indices=schedule_check_rule_indices(source, baseline=baseline),
+        **_threshold_payload_kwargs(population={"activities": 8, "relationships": 0}),
+    )
+    row = {item["rule_id"]: item for item in payload["rules"]}["BASELINE_EXECUTION_INDEX"]
+    assert row == {
+        "rule_id": "BASELINE_EXECUTION_INDEX",
+        "severity": "WARNING",
+        "count": 2,
+        "numerator": 2,
+        "denominator": 3,
+        "analysed": 3,
+    }
+    assert payload["counts"]["total"] == 2
+
+
+def test_baseline_execution_index_declines_when_it_has_no_terms():
+    """No data date and nothing due are stated reasons, not an index of zero or of one hundred."""
+    baseline = {
+        "assigned": True,
+        "baseline_id": "BL",
+        "finishes": {"A": "2026-02-01"},
+        "covered": ["A"],
+    }
+    undated = _source(Activity("A", 1), relationships=())
+    reasons = {
+        entry["rule_id"]: entry["reason"] for entry in schedule_check_analyses(undated, baseline=baseline)
+    }
+    assert "states no data date" in reasons["BASELINE_EXECUTION_INDEX"]
+    assert schedule_check_rule_indices(undated, baseline=baseline) == {}
+
+    before_everything = _source(
+        Activity("A", 1), relationships=(), schedule_options=SimpleNamespace(data_date=date(2026, 1, 1))
+    )
+    reasons = {
+        entry["rule_id"]: entry["reason"]
+        for entry in schedule_check_analyses(before_everything, baseline=baseline)
+    }
+    assert "finishes on or before the data date" in reasons["BASELINE_EXECUTION_INDEX"]
+    assert schedule_check_rule_indices(before_everything, baseline=baseline) == {}
+    assert [
+        item
+        for item in evaluate_schedule_checks(before_everything, baseline=baseline)
+        if item.rule_id is ScheduleCheckRuleId.BASELINE_EXECUTION_INDEX
+    ] == []
+    # The missing-baseline analysis runs on the same facts: it does not need a data date.
+    assert [
+        item.rule_id.value
+        for item in evaluate_schedule_checks(before_everything, baseline=baseline)
+        if item.rule_id is ScheduleCheckRuleId.MISSING_BASELINE
+    ] == []
+
+    # A caller cannot invent terms for an undeclared rule, or an index over nothing.
+    with pytest.raises(ValueError, match="is not a declared rule"):
+        build_schedule_check_payload(
+            (), rule_indices={"MADE_UP": {"numerator": 1, "denominator": 2}}, **_threshold_payload_kwargs()
+        )
+    with pytest.raises(ValueError, match="states an index over a denominator of 0"):
+        build_schedule_check_payload(
+            (),
+            rule_indices={"BASELINE_EXECUTION_INDEX": {"numerator": 1, "denominator": 0}},
+            **_threshold_payload_kwargs(),
+        )
+
 
 

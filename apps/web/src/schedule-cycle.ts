@@ -501,6 +501,17 @@ export type ScheduleCheckRule = {
    * shrinks that rule's base instead of dividing a shrunken count by the whole project.
    */
   analysed: number | null;
+  /**
+   * The two counts of an index-style row, or null when the row is a plain finding count. Help states
+   * one such row: BEI is "the number of completed activities in the project against the number of
+   * baseline activities calculated to finish before the open project's data date" (engineering-v26
+   * pages.txt:30750-30764, printed p. 52 of 187), and the two counts are independent of the findings
+   * list - completed work the baseline never covered raises the numerator without touching the
+   * denominator. A reader that divided ``count`` by ``analysed`` would print the complement of the
+   * index and label it BEI, so the server prints the pair and this parser keeps it intact.
+   */
+  numerator: number | null;
+  denominator: number | null;
 };
 
 export type ScheduleCheckFinding = {
@@ -604,7 +615,27 @@ export function extractScheduleCheck(value: unknown): ScheduleCheck | null {
         : readNonNegativeInteger(rule.analysed, "INVALID_SCHEDULE_CHECK_RULE");
     const count = readNonNegativeInteger(rule.count, "INVALID_SCHEDULE_CHECK_RULE");
     if (analysed !== null && analysed < count) throw new Error("INVALID_SCHEDULE_CHECK_RULE");
-    return { ruleId: rule.rule_id, severity: readCheckSeverity(rule.severity), count, analysed };
+    // An index states both of its counts or neither. A row with a numerator and no denominator would
+    // be rendered as a percentage of nothing, and one over a zero denominator is not an index at all,
+    // so a half-stated pair is refused the same way a base that cannot hold its own count is.
+    const statesNumerator = rule.numerator !== undefined && rule.numerator !== null;
+    const statesDenominator = rule.denominator !== undefined && rule.denominator !== null;
+    if (statesNumerator !== statesDenominator) throw new Error("INVALID_SCHEDULE_CHECK_RULE");
+    const numerator = statesNumerator
+      ? readNonNegativeInteger(rule.numerator, "INVALID_SCHEDULE_CHECK_RULE")
+      : null;
+    const denominator = statesDenominator
+      ? readNonNegativeInteger(rule.denominator, "INVALID_SCHEDULE_CHECK_RULE")
+      : null;
+    if (denominator !== null && denominator < 1) throw new Error("INVALID_SCHEDULE_CHECK_RULE");
+    return {
+      ruleId: rule.rule_id,
+      severity: readCheckSeverity(rule.severity),
+      count,
+      analysed,
+      numerator,
+      denominator,
+    };
   });
   const findings = block.findings.map((item) => {
     if (!item || typeof item !== "object" || Array.isArray(item)) throw new Error("INVALID_SCHEDULE_CHECK_FINDING");
@@ -727,6 +758,8 @@ type ScheduleCheckLabels = {
   ruleLargeDuration: string;
   ruleResourceCost: string;
   ruleLateActivities: string;
+  ruleMissingBaseline: string;
+  ruleBaselineExecutionIndex: string;
 };
 
 function checkRuleLabel(ruleId: string, labels: ScheduleCheckLabels): string {
@@ -748,6 +781,8 @@ function checkRuleLabel(ruleId: string, labels: ScheduleCheckLabels): string {
     case "LARGE_DURATION": return labels.ruleLargeDuration;
     case "RESOURCE_COST": return labels.ruleResourceCost;
     case "LATE_ACTIVITIES": return labels.ruleLateActivities;
+    case "MISSING_BASELINE": return labels.ruleMissingBaseline;
+    case "BASELINE_EXECUTION_INDEX": return labels.ruleBaselineExecutionIndex;
     default: return ruleId;
   }
 }
@@ -798,17 +833,41 @@ function checkFindingEvidence(finding: ScheduleCheckFinding): string {
     const against = details.case === "NO_BASELINE_COUNTERPART_LATER_THAN_PLAN" ? "plan" : details.baseline_id || "baseline";
     return `${details.scheduled_finish} > ${details.reference_finish} · ${against}`;
   }
+  if (details.case === "BASELINE_ACTIVITY_NOT_COMPLETED") {
+    // BEI's row is a date comparison, and the index it belongs to is printed beside it so a reader can
+    // see which ratio one outstanding activity came out of (engineering-v26 pages.txt:30750-30764).
+    const index =
+      details.bei_numerator !== undefined && details.bei_denominator !== undefined
+        ? ` · ${details.bei_numerator}/${details.bei_denominator}`
+        : "";
+    return `${details.baseline_finish} ≤ ${details.data_date}${index}`;
+  }
+  if (details.baseline_id !== undefined && details.activity_type !== undefined) {
+    // Help's report for a missing baseline row prints the activity's name with its id
+    // (pages.txt:16293-16294), so the name the engine read is shown rather than only the id.
+    return [details.activity_name, details.status, details.baseline_id].filter(Boolean).join(" · ");
+  }
   if (details.total_float !== undefined) return details.total_float;
   return finding.activityId ?? "";
 }
 
 export function renderScheduleCheck(check: ScheduleCheck, labels: ScheduleCheckLabels): string {
-  const ruleRows = check.rules.map((rule) =>
-    `<tr data-check-rule="${safe(rule.ruleId)}" data-check-severity="${safe(rule.severity)}" data-check-count="${rule.count}">` +
-    `<td>${safe(checkRuleLabel(rule.ruleId, labels) + checkThresholdSuffix(rule.ruleId, check.thresholds))}</td>` +
-    `<td>${safe(checkSeverityLabel(rule.severity, labels))}</td>` +
-    `<td>${rule.count}</td></tr>`,
-  ).join("");
+  const ruleRows = check.rules.map((rule) => {
+    // An index row is not a share of its findings, so the two counts it is a ratio of are printed next
+    // to the count and carried as attributes the report can read back (Help p. 52's BEI sentence).
+    const index =
+      rule.numerator !== null && rule.denominator !== null
+        ? ` data-check-numerator="${rule.numerator}" data-check-denominator="${rule.denominator}"`
+        : "";
+    const countCell =
+      rule.numerator !== null && rule.denominator !== null
+        ? `${rule.count}<span class="cp-muted"> · ${rule.numerator}/${rule.denominator}</span>`
+        : `${rule.count}`;
+    return `<tr data-check-rule="${safe(rule.ruleId)}" data-check-severity="${safe(rule.severity)}" data-check-count="${rule.count}"${index}>` +
+      `<td>${safe(checkRuleLabel(rule.ruleId, labels) + checkThresholdSuffix(rule.ruleId, check.thresholds))}</td>` +
+      `<td>${safe(checkSeverityLabel(rule.severity, labels))}</td>` +
+      `<td>${countCell}</td></tr>`;
+  }).join("");
   const findings = check.findings.map((finding) => {
     const focus = finding.activityId;
     const action = focus
@@ -965,7 +1024,7 @@ const LABELS = {
     checkTitle: "Schedule check", checkIntro: "Explicit quality checks run against this exact snapshot and calculation. A finding never rewrites the schedule.", checkRerunHint: "Fix the input and run the schedule again to recalculate the checks.",
     checkScope: "Scope",
     checkTotal: "Findings", checkErrors: "Errors", checkWarnings: "Warnings", checkInfo: "Info", checkRule: "Condition", checkSeverity: "Severity", checkCount: "Count", checkFindings: "Affected facts", checkNoFindings: "No condition was flagged by the supported checks.", checkOpenActivity: "Open activity", checkNotAnalysed: "Analyses that did not run",
-    severityError: "Error", severityWarning: "Warning", severityInfo: "Info", ruleNegativeFloat: "Negative total float", ruleOpenStart: "No predecessor", ruleOpenFinish: "No successor", ruleActivityConstraint: "Activity constraint", ruleMandatoryConstraint: "Mandatory constraint", ruleNegativeLag: "Negative relationship lag", rulePositiveLag: "Positive relationship lag", ruleLongLag: "Long relationship lag", ruleNonFinishToStart: "Non Finish-to-Start relationship", ruleOutOfSequence: "Out of sequence progress", ruleDanglingStart: "Dangling start", ruleDanglingFinish: "Dangling finish", ruleInvalidProgressDate: "Invalid progress date", ruleLargeFloat: "Large total float", ruleLargeDuration: "Large remaining duration", ruleResourceCost: "No resource, role or expense assigned", ruleLateActivities: "Scheduled later than its baseline or planned finish",
+    severityError: "Error", severityWarning: "Warning", severityInfo: "Info", ruleNegativeFloat: "Negative total float", ruleOpenStart: "No predecessor", ruleOpenFinish: "No successor", ruleActivityConstraint: "Activity constraint", ruleMandatoryConstraint: "Mandatory constraint", ruleNegativeLag: "Negative relationship lag", rulePositiveLag: "Positive relationship lag", ruleLongLag: "Long relationship lag", ruleNonFinishToStart: "Non Finish-to-Start relationship", ruleOutOfSequence: "Out of sequence progress", ruleDanglingStart: "Dangling start", ruleDanglingFinish: "Dangling finish", ruleInvalidProgressDate: "Invalid progress date", ruleLargeFloat: "Large total float", ruleLargeDuration: "Large remaining duration", ruleResourceCost: "No resource, role or expense assigned", ruleLateActivities: "Scheduled later than its baseline or planned finish", ruleMissingBaseline: "No row in the assigned baseline", ruleBaselineExecutionIndex: "Baseline work not completed by the data date",
     populationTitle: "Population of this calculation", populationStored: "stored", populationSnapshot: "in the snapshot", populationCalculated: "calculated", populationReturned: "returned", populationNotMeasured: "not measured",
     populationNetwork: "{count} of them are Level of Effort or WBS Summary rows, which the shared core dates outside the predecessor-driven network.",
     populationGrowth: "The activity table now holds {stored} rows against the {snapshot} this snapshot was captured from; the stored number came from {source}.",
@@ -1007,7 +1066,7 @@ const LABELS = {
     checkTitle: "بررسی زمان‌بندی", checkIntro: "بررسی‌های کیفی صریح روی همین تصویر و محاسبه اجرا می‌شود. یافته‌ها هرگز زمان‌بندی را بازنویسی نمی‌کنند.", checkRerunHint: "ورودی را اصلاح و زمان‌بندی را دوباره اجرا کنید تا بررسی‌ها بازمحاسبه شوند.",
     checkScope: "دامنه",
     checkTotal: "یافته‌ها", checkErrors: "خطاها", checkWarnings: "هشدارها", checkInfo: "اطلاعات", checkRule: "شرط", checkSeverity: "شدت", checkCount: "تعداد", checkFindings: "موارد متأثر", checkNoFindings: "هیچ شرطی توسط بررسی‌های پشتیبانی‌شده علامت‌گذاری نشد.", checkOpenActivity: "باز کردن فعالیت", checkNotAnalysed: "تحلیل‌هایی اجرا نشدند",
-    severityError: "خطا", severityWarning: "هشدار", severityInfo: "اطلاع", ruleNegativeFloat: "شناوری کل منفی", ruleOpenStart: "بدون پیش‌نیاز", ruleOpenFinish: "بدون پس‌نیاز", ruleActivityConstraint: "محدودیت فعالیت", ruleMandatoryConstraint: "محدودیت اجباری", ruleNegativeLag: "وقفهٔ منفی رابطه", rulePositiveLag: "وقفهٔ مثبت رابطه", ruleLongLag: "وقفهٔ بلند رابطه", ruleNonFinishToStart: "رابطهٔ غیر از پایان به شروع", ruleOutOfSequence: "پیشرفت خارج از توالی", ruleDanglingStart: "شروع معلق", ruleDanglingFinish: "پایان معلق", ruleInvalidProgressDate: "تاریخ پیشرفت نامعتبر", ruleLargeFloat: "شناوری کل بزرگ", ruleLargeDuration: "مدت باقیماندهٔ بزرگ", ruleResourceCost: "بدون منبع، نقش یا هزینهٔ تخصیص‌یافته", ruleLateActivities: "برنامه‌ریزی‌شده دیرتر از پایان خط پایه یا پایان برنامه‌ای",
+    severityError: "خطا", severityWarning: "هشدار", severityInfo: "اطلاع", ruleNegativeFloat: "شناوری کل منفی", ruleOpenStart: "بدون پیش‌نیاز", ruleOpenFinish: "بدون پس‌نیاز", ruleActivityConstraint: "محدودیت فعالیت", ruleMandatoryConstraint: "محدودیت اجباری", ruleNegativeLag: "وقفهٔ منفی رابطه", rulePositiveLag: "وقفهٔ مثبت رابطه", ruleLongLag: "وقفهٔ بلند رابطه", ruleNonFinishToStart: "رابطهٔ غیر از پایان به شروع", ruleOutOfSequence: "پیشرفت خارج از توالی", ruleDanglingStart: "شروع معلق", ruleDanglingFinish: "پایان معلق", ruleInvalidProgressDate: "تاریخ پیشرفت نامعتبر", ruleLargeFloat: "شناوری کل بزرگ", ruleLargeDuration: "مدت باقیماندهٔ بزرگ", ruleResourceCost: "بدون منبع، نقش یا هزینهٔ تخصیص‌یافته", ruleLateActivities: "برنامه‌ریزی‌شده دیرتر از پایان خط پایه یا پایان برنامه‌ای", ruleMissingBaseline: "بدون ردیف در خط پایهٔ تخصیص‌یافته", ruleBaselineExecutionIndex: "کار خط پایه تا تاریخ داده کامل نشده",
     populationTitle: "جامعهٔ این محاسبه", populationStored: "ذخیره‌شده", populationSnapshot: "در تصویر", populationCalculated: "محاسبه‌شده", populationReturned: "بازگردانده‌شده", populationNotMeasured: "اندازه‌گیری‌نشده",
     populationNetwork: "{count} ردیف از آن‌ها سطح تلاش یا خلاصهٔ WBS است و هستهٔ مشترک زمان‌بندی تاریخ‌هایشان را بیرون از شبکهٔ پیش‌نیازها به دست می‌آورد.",
     populationGrowth: "اکنون {stored} ردیف در جدول فعالیت‌ها ثبت شده است، در حالی که این تصویر از {snapshot} ردیف ساخته شده بود؛ عدد ذخیره‌شده از {source} خوانده شد.",

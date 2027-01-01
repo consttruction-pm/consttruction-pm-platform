@@ -111,6 +111,7 @@ def test_an_assigned_baseline_answers_with_one_finish_per_activity():
         "assigned": True,
         "baseline_id": "BL-1",
         "finishes": {"A1": "2026-02-20", "A2": "2026-03-05"},
+        "covered": ["A1", "A2"],
     }
 
 
@@ -123,6 +124,7 @@ def test_a_project_with_nothing_assigned_is_an_answer_not_a_failure():
         "assigned": False,
         "baseline_id": None,
         "finishes": {},
+        "covered": [],
     }
     # Nothing to look up, so no second read either: the seam does not guess which baseline to list.
     assert activities.calls == []
@@ -165,6 +167,10 @@ def test_a_row_that_names_no_activity_or_no_finish_states_nothing():
     )
 
     assert resolver(_Scope(), _Caller())["finishes"] == {"A6": "2026-04-01"}
+    # The rows without a window are still rows the baseline holds, which is the only thing the
+    # "activities missing assigned baseline" analysis asks. Blank id names nothing, so it counts
+    # for nothing on either side.
+    assert resolver(_Scope(), _Caller())["covered"] == ["A2", "A3", "A4", "A5", "A6"]
 
 
 def test_the_reads_carry_the_caller_s_authorization_and_the_assigned_id():
@@ -212,5 +218,6 @@ def test_a_baseline_captured_with_no_activity_rows_still_answers():
         "assigned": True,
         "baseline_id": "BL-1",
         "finishes": {},
+        "covered": [],
     }
 

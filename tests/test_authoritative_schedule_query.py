@@ -35,6 +35,9 @@ from construction_pm.scheduling.resource_leveling import (
 )
 from construction_pm.scheduling.schedule_options import ScheduleOptions
 
+#: "the caller said nothing about coverage" versus "the baseline holds no rows", for ``_baseline_facts``.
+_UNSET = object()
+
 
 def test_query_executes_real_snapshot_evaluation():
     conn = sqlite3.connect(":memory:")
@@ -640,7 +643,9 @@ def test_resource_leveling_activation_options_still_request_leveling():
     assert _snapshot_requests_resource_leveling(snapshot) is True
 
 
-def _negative_float_query_service(snapshot_id: str = "S-NF", **provider_kwargs):
+def _negative_float_query_service(
+    snapshot_id: str = "S-NF", *, activities=None, schedule_options=None, **provider_kwargs
+):
     conn = sqlite3.connect(":memory:")
     repo = SQLiteScheduleInputSnapshotRepository(conn)
     calendar = CalendarReference("CAL-1", "1")
@@ -651,9 +656,10 @@ def _negative_float_query_service(snapshot_id: str = "S-NF", **provider_kwargs):
         project_revision=9,
         mode=AuthoritativeScheduleMode.DATE_BASED,
         project_calendar=calendar,
-        activities=(Activity("A", 5), Activity("B", 1)),
+        activities=tuple(activities) if activities is not None else (Activity("A", 5), Activity("B", 1)),
         relationships=(),
         activity_calendar_assignments=(),
+        schedule_options=schedule_options or ScheduleOptions(),
         project_start=date(2026, 9, 21),
         project_finish=date(2026, 9, 23),
     )
@@ -736,10 +742,12 @@ def test_query_exposes_negative_float_diagnostic_in_fact_and_explanation():
     # was built with no baseline read - the honest answers for a composition that cannot see those
     # tables, tested below with each one wired.
     assert [entry["rule_id"] for entry in check["not_run"]] == [
+        "BASELINE_EXECUTION_INDEX",
         "INVALID_PROGRESS_DATE",
         "LARGE_DURATION",
         "LARGE_FLOAT",
         "LATE_ACTIVITIES",
+        "MISSING_BASELINE",
         "RESOURCE_COST",
     ]
     assert check["thresholds"] == {"LONG_LAG_WORKING_DAYS": "44"}
@@ -777,8 +785,10 @@ def test_query_exposes_negative_float_diagnostic_in_fact_and_explanation():
         "LARGE_DURATION_WORKING_DAYS": "2",
     }
     assert [entry["rule_id"] for entry in with_values["not_run"]] == [
+        "BASELINE_EXECUTION_INDEX",
         "INVALID_PROGRESS_DATE",
         "LATE_ACTIVITIES",
+        "MISSING_BASELINE",
         "RESOURCE_COST",
     ]
     rows = {rule["rule_id"]: rule for rule in with_values["rules"]}
@@ -858,21 +868,26 @@ def _assignment_facts(**counts_by_activity):
     return resolver
 
 
-def _baseline_facts(baseline_id="BL-1", assigned=True, **finishes_by_activity):
-    """A seam that answers Help p. 52's question the way the two baseline stores would.
+def _baseline_facts(baseline_id="BL-1", assigned=True, covered=_UNSET, **finishes_by_activity):
+    """A seam that answers Help p. 52's questions the way the two baseline stores would.
 
     ``finishes_by_activity`` maps an activity to the ISO planned finish its baseline row carries; an
     activity left out is one the captured baseline never covered, which is the case Help wrote the
     second clause of the pass rule for. ``assigned=False`` states the other answer: this project has no
-    project baseline at all.
+    project baseline at all. ``covered`` is the list of ids the baseline holds rows for, which the real
+    read always states; it defaults to the activities with windows, and passing ``None`` reproduces a
+    caller that reads dates only - the state in which the two baseline analyses report themselves unrun.
     """
 
     def resolver(scope, auth_context):
-        return {
+        facts = {
             "assigned": assigned,
             "baseline_id": baseline_id if assigned else None,
             "finishes": dict(finishes_by_activity),
         }
+        if covered is not None:
+            facts["covered"] = sorted(finishes_by_activity) if covered is _UNSET else list(covered)
+        return facts
 
     return resolver
 
@@ -941,10 +956,12 @@ def test_assignment_read_answers_the_resource_cost_row_without_touching_the_calc
         "status": "Not Started",
     }
     assert [entry["rule_id"] for entry in check["not_run"]] == [
+        "BASELINE_EXECUTION_INDEX",
         "INVALID_PROGRESS_DATE",
         "LARGE_DURATION",
         "LARGE_FLOAT",
         "LATE_ACTIVITIES",
+        "MISSING_BASELINE",
     ]
 
     # The strongest claim a check-only input can make: the calculation itself is untouched. Same
@@ -1115,6 +1132,88 @@ def test_baseline_read_answers_the_late_activities_row_without_touching_the_calc
     }
 
 
+def test_baseline_read_answers_the_two_baseline_rows_on_the_served_query():
+    """Help ch.6's Baseline row and BEI ride the same read, on the same served answer.
+
+    The two analyses answer different questions from the same seam: which activities the assigned
+    baseline holds no row for (engineering-v26 pages.txt:16235, :16293-16294), and the index Help
+    states as two counts (:30750-30764). The index is the one row in the sheet that is not a share of
+    findings, so its terms have to travel with it - a reader that divided findings by the base would
+    publish the complement and call it BEI.
+    """
+    service, context = _negative_float_query_service(
+        "S-NF-BOTH",
+        activities=(
+            Activity(
+                "A",
+                5,
+                status=ActivityStatus.COMPLETED,
+                actual_start=date(2026, 9, 21),
+                actual_finish=date(2026, 9, 25),
+                remaining_duration=0,
+                percent_complete=100,
+            ),
+            Activity("B", 1),
+            # Added after the capture: the baseline row for Z9 belongs to an activity the project no
+            # longer describes, and C is the one the baseline never covered.
+            Activity("C", 2),
+        ),
+        schedule_options=ScheduleOptions(data_date=date(2026, 10, 1)),
+        baseline_facts_resolver=_baseline_facts(
+            A="2026-09-25", B="2026-09-28", Z9="2026-09-26", covered=["A", "B", "Z9"]
+        ),
+    )
+    check = service.execute(
+        ScheduleQueryRequest(
+            "Q-BASELINE-BOTH",
+            ControlScope("T-1", "P-1", 9),
+            "user-1",
+            "check schedule",
+            constraints={"snapshot_id": "S-NF-BOTH"},
+        ),
+        auth_context=AuthorizationContext("T-1", "P-1", "user-1", frozenset({"viewer"})),
+        calculation_context=context,
+    ).data["schedule_check"]
+    rows = {rule["rule_id"]: rule for rule in check["rules"]}
+
+    # One activity has no baseline row. It states no terms of its own: it is a plain count.
+    assert rows["MISSING_BASELINE"] == {
+        "rule_id": "MISSING_BASELINE",
+        "severity": "WARNING",
+        "count": 1,
+    }
+    missing = [item for item in check["findings"] if item["rule_id"] == "MISSING_BASELINE"]
+    assert [item["activity_id"] for item in missing] == ["C"]
+    assert missing[0]["details"]["baseline_id"] == "BL-1"
+
+    # A and B were due by the data date, and only A is completed: the index is 1 over 2, while the
+    # single outstanding activity is the finding. Z9 is out of the denominator because the project the
+    # snapshot describes has no such activity - it would otherwise be counted against nothing forever.
+    assert rows["BASELINE_EXECUTION_INDEX"] == {
+        "rule_id": "BASELINE_EXECUTION_INDEX",
+        "severity": "WARNING",
+        "count": 1,
+        "numerator": 1,
+        "denominator": 2,
+        "analysed": 2,
+    }
+    bei = [item for item in check["findings"] if item["rule_id"] == "BASELINE_EXECUTION_INDEX"]
+    assert [item["activity_id"] for item in bei] == ["B"]
+    assert bei[0]["details"] == {
+        "case": "BASELINE_ACTIVITY_NOT_COMPLETED",
+        "baseline_finish": "2026-09-28",
+        "data_date": "2026-10-01",
+        "baseline_id": "BL-1",
+        "bei_numerator": 1,
+        "bei_denominator": 2,
+        "status": "Not Started",
+    }
+    # Both rows ran, so neither is in the census of analyses that had nothing to read.
+    unanalyzed = [entry["rule_id"] for entry in check["not_run"]]
+    assert "MISSING_BASELINE" not in unanalyzed
+    assert "BASELINE_EXECUTION_INDEX" not in unanalyzed
+
+
 def test_baseline_read_that_fails_or_answers_badly_is_a_reported_gap():
     """An unreadable baseline must not read as a project that is on time against nothing."""
     def refusing(scope, auth_context):
@@ -1208,6 +1307,7 @@ def test_baseline_read_refuses_a_scope_it_was_not_granted():
         "assigned": True,
         "baseline_id": "BL-1",
         "finishes": {"A": date(2020, 1, 1)},
+        "covered": {"A"},
     }
 
 

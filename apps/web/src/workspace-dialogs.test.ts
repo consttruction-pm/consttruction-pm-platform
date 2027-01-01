@@ -1339,8 +1339,12 @@ test("Tools > Check Schedule renders Help's parameter sheet and its results", as
     rules: [
       // The server shrank this analysis's population to the 25 activities Help leaves after its
       // exclusion clause, so the row has to print 2 over 25 and not over the 40 in the project.
-      { ruleId: "OPEN_START", severity: "WARNING", count: 2, analysed: 25 },
-      { ruleId: "OPEN_FINISH", severity: "WARNING", count: 0, analysed: null },
+      { ruleId: "OPEN_START", severity: "WARNING", count: 2, analysed: 25, numerator: null, denominator: null },
+      { ruleId: "OPEN_FINISH", severity: "WARNING", count: 0, analysed: null, numerator: null, denominator: null },
+      // BEI arrives with its own two counts, which the row prints beside the findings instead of
+      // dividing them (Help pages.txt:30750-30764).
+      { ruleId: "BASELINE_EXECUTION_INDEX", severity: "WARNING", count: 1, analysed: 4, numerator: 3, denominator: 4 },
+      { ruleId: "MISSING_BASELINE", severity: "WARNING", count: 2, analysed: null, numerator: null, denominator: null },
     ],
     findings: [],
     notRun: [],
@@ -1373,11 +1377,23 @@ test("Tools > Check Schedule renders Help's parameter sheet and its results", as
     "OPEN_START", "OPEN_FINISH", "NEGATIVE_LAG", "POSITIVE_LAG", "LONG_LAG", "NON_FINISH_TO_START",
     "OUT_OF_SEQUENCE", "RESOURCE_COST", "DANGLING_START", "DANGLING_FINISH", "NEGATIVE_FLOAT", "LARGE_FLOAT",
     "LARGE_DURATION",
-    "INVALID_PROGRESS_DATE", "MANDATORY_CONSTRAINT", "ACTIVITY_CONSTRAINT",
+    "INVALID_PROGRESS_DATE", "LATE_ACTIVITIES", "MISSING_BASELINE", "BASELINE_EXECUTION_INDEX",
+    "MANDATORY_CONSTRAINT", "ACTIVITY_CONSTRAINT",
   ]) {
     assert.match(html, new RegExp(`name="checkEnabled${rule}"`));
     assert.match(html, new RegExp(`name="checkTarget${rule}"`));
   }
+  // BEI's target is a floor, so its field has to say so; every other row is a share to stay under.
+  assert.match(
+    html,
+    /<span>Target % \(at least\)<\/span>\s*<input type="number" name="checkTargetBASELINE_EXECUTION_INDEX"/,
+    "the index row does not label its target as a floor",
+  );
+  assert.match(
+    html,
+    /<span>Target %<\/span>\s*<input type="number" name="checkTargetMISSING_BASELINE"/,
+    "a findings row cannot ask to be reached",
+  );
   // Help's threshold analyses (pages.txt:16284-16286, printed p. 36 of 61) each carry a working-day
   // field. Long Lags starts at Help's own 44; the two the printed help leaves blank start empty,
   // because a pre-filled guess would be a threshold nobody chose.
@@ -1392,11 +1408,13 @@ test("Tools > Check Schedule renders Help's parameter sheet and its results", as
   // The not-offered block names only what the engine still lacks. A note that listed an
   // analysis the checkboxes above now offer would tell the operator the opposite of the
   // truth, which is the failure this whole census exists to prevent.
-  const notOffered = [...html.matchAll(/data-schedule-check-unevaluated="[^"]+">([^<]*)/g)].map((match) => match[1]);
-  assert.equal(notOffered.length, 2, `the not-offered block lists ${notOffered.length} analyses`);
-  assert.ok(notOffered.some((note) => note.includes("baseline")), "the baseline gap is not stated");
-  for (const shipped of ["Positive Lags", "Long Lags", "Relationship Types", "Out of Sequence", "Resource / Cost", "Dangling", "Invalid Progress", "Large Float", "Large Durations"]) {
-    assert.ok(!notOffered.some((note) => note.includes(shipped)), `the not-offered block still names ${shipped}`);
+  const notOffered = [...html.matchAll(/data-schedule-check-unevaluated="([^"]+)">([^<]*)/g)].map((match) => match[1]);
+  assert.deepEqual(notOffered, ["other-projects"], `the not-offered block lists ${notOffered.join(", ")}`);
+  // A note that listed Baseline or BEI now contradicts the checkboxes two rows above it: the engine
+  // answers both through the baseline read, and says so in its own census when the project has none.
+  const notes = [...html.matchAll(/data-schedule-check-unevaluated="[^"]+">([^<]*)/g)].map((match) => match[1]);
+  for (const shipped of ["Positive Lags", "Long Lags", "Relationship Types", "Out of Sequence", "Resource / Cost", "Dangling", "Invalid Progress", "Large Float", "Large Durations", "Late Activities", "Baseline", "BEI"]) {
+    assert.ok(!notes.some((note) => note.includes(shipped)), `the not-offered block still names ${shipped}`);
   }
   assert.match(html, /name="scheduleCheckCopyFrom"/);
   assert.match(html, /Harbour upgrade/);
@@ -1411,6 +1429,17 @@ test("Tools > Check Schedule renders Help's parameter sheet and its results", as
   assert.match(html, /data-schedule-check-result="OPEN_START"[^>]*data-schedule-check-base="25" data-schedule-check-population="40"/);
   assert.match(html, /title="[^"]*2 findings among the 25 activities this analysis read[^"]*">2 \/ 25</);
   assert.match(html, /data-schedule-check-result="OPEN_FINISH"[^>]*data-schedule-check-base="40"/);
+  // BEI is the one row whose percentage is not its findings over a base: Help states it as two counts
+  // (pages.txt:30750-30764), so the row carries both, divides by its own denominator, prints the
+  // findings alone, and marks its target as the floor the index has to reach rather than the ceiling
+  // every other row stays under. 3 of 4 completed is 75%, which fails a 90% floor.
+  assert.match(html, /data-schedule-check-result="BASELINE_EXECUTION_INDEX"[^>]*data-schedule-check-base="4" data-schedule-check-population="40" data-schedule-check-numerator="3" data-schedule-check-denominator="4" data-schedule-check-target-direction="floor"/);
+  assert.match(html, /data-schedule-check-result="BASELINE_EXECUTION_INDEX"[\s\S]*?title="1 baseline activities due by the data date are not completed; the index is 3 of 4\.">1<\/td>/);
+  assert.match(html, /data-schedule-check-result="BASELINE_EXECUTION_INDEX"[\s\S]*?title="3 of 4 activities">75%<\/td>/);
+  assert.match(html, /data-schedule-check-result="BASELINE_EXECUTION_INDEX"[\s\S]*?<td class="cp-num">≥90%<\/td>/);
+  assert.match(html, /data-schedule-check-result="BASELINE_EXECUTION_INDEX" data-status="fail"/);
+  // A plain findings row keeps its ceiling sign, so the two directions cannot be confused on a printout.
+  assert.match(html, /data-schedule-check-result="MISSING_BASELINE"[\s\S]*?<td class="cp-num">≤0%<\/td>/);
   // The results table also prints the threshold each count was measured against, with both numbers
   // in the tooltip: what the engine applied and what the sheet holds. A report re-read next month
   // has to be able to say which threshold produced it.

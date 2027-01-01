@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import type { ScheduleCheck } from "./schedule-cycle.js";
+import type { ScheduleCheck, ScheduleCheckRule } from "./schedule-cycle.js";
 import {
   SCHEDULE_CHECK_PARAMETERS,
   SCHEDULE_CHECK_STORAGE_PREFIX,
@@ -17,6 +17,7 @@ import {
   readScheduleCheckSettings,
   renderScheduleCheckCsv,
   scheduleCheckDefaultFileName,
+  scheduleCheckParameter,
   scheduleCheckParameterLabel,
   scheduleCheckParametersForTab,
   scheduleCheckReportFileName,
@@ -45,6 +46,15 @@ function form(entries: Record<string, string | string[]>): FormData {
   return data;
 }
 
+/**
+ * The parsed shape always states an index row's two counts, even when the row is a plain finding count
+ * and has none. A fixture says the same thing with nulls instead of leaving the keys out, so it cannot
+ * drift from what the reader hands the sheet.
+ */
+function plainRule(rule: Omit<ScheduleCheckRule, "numerator" | "denominator">): ScheduleCheckRule {
+  return { ...rule, numerator: null, denominator: null };
+}
+
 function checkWith(patch: Partial<ScheduleCheck> = {}): ScheduleCheck {
   return {
     contractVersion: "p6-schedule-check.v1",
@@ -57,15 +67,15 @@ function checkWith(patch: Partial<ScheduleCheck> = {}): ScheduleCheck {
     total: 4,
     counts: { error: 0, warning: 4, info: 0 },
     rules: [
-      { ruleId: "OPEN_START", severity: "WARNING", count: 5, analysed: null },
-      { ruleId: "OPEN_FINISH", severity: "WARNING", count: 15, analysed: null },
-      { ruleId: "NEGATIVE_LAG", severity: "WARNING", count: 4, analysed: null },
-      { ruleId: "NEGATIVE_FLOAT", severity: "ERROR", count: 0, analysed: null },
-      { ruleId: "MANDATORY_CONSTRAINT", severity: "WARNING", count: 6, analysed: null },
-      { ruleId: "ACTIVITY_CONSTRAINT", severity: "INFO", count: 25, analysed: null },
+      plainRule({ ruleId: "OPEN_START", severity: "WARNING", count: 5, analysed: null }),
+      plainRule({ ruleId: "OPEN_FINISH", severity: "WARNING", count: 15, analysed: null }),
+      plainRule({ ruleId: "NEGATIVE_LAG", severity: "WARNING", count: 4, analysed: null }),
+      plainRule({ ruleId: "NEGATIVE_FLOAT", severity: "ERROR", count: 0, analysed: null }),
+      plainRule({ ruleId: "MANDATORY_CONSTRAINT", severity: "WARNING", count: 6, analysed: null }),
+      plainRule({ ruleId: "ACTIVITY_CONSTRAINT", severity: "INFO", count: 25, analysed: null }),
       // Resource / Cost answers over a base the engine shrank twice: Help's excluded kinds, then the
       // activities the assignment read could not describe. The percentage must use 60, not 100.
-      { ruleId: "RESOURCE_COST", severity: "WARNING", count: 12, analysed: 60 },
+      plainRule({ ruleId: "RESOURCE_COST", severity: "WARNING", count: 12, analysed: 60 }),
     ],
     findings: [],
     notRun: [],
@@ -76,10 +86,10 @@ function checkWith(patch: Partial<ScheduleCheck> = {}): ScheduleCheck {
   };
 }
 
-test("Help's sheet declares the three tabs and the seventeen evaluable parameters", () => {
+test("Help's sheet declares the three tabs and the nineteen evaluable parameters", () => {
   assert.deepEqual(SCHEDULE_CHECK_TABS.map((tab) => tab.id), ["relationships", "dates", "constraints"]);
   assert.equal(scheduleCheckParametersForTab("relationships").length, 10);
-  assert.equal(scheduleCheckParametersForTab("dates").length, 5);
+  assert.equal(scheduleCheckParametersForTab("dates").length, 7);
   assert.equal(scheduleCheckParametersForTab("constraints").length, 2);
   for (const parameter of SCHEDULE_CHECK_PARAMETERS) {
     assert.ok(SCHEDULE_CHECK_TABS.some((tab) => tab.id === parameter.tab), `${parameter.ruleId} sits on a Help tab`);
@@ -94,6 +104,18 @@ test("Help's sheet declares the three tabs and the seventeen evaluable parameter
   assert.deepEqual(
     SCHEDULE_CHECK_PARAMETERS.filter((parameter) => parameter.thresholdKey).map((parameter) => parameter.ruleId),
     ["LONG_LAG", "LARGE_FLOAT", "LARGE_DURATION"],
+  );
+  // Help states exactly one analysis as a ratio the schedule has to reach ("the acceptable ratio of
+  // completed activities … as expressed as a percentage", engineering-v26 pages.txt:30764-30767). Every
+  // other row counts findings that should stay under a target, so the direction flag cannot be set on
+  // one of them without turning a clean schedule into a failing one.
+  assert.deepEqual(
+    SCHEDULE_CHECK_PARAMETERS.filter((parameter) => parameter.indexTargetIsFloor).map((parameter) => parameter.ruleId),
+    ["BASELINE_EXECUTION_INDEX"],
+  );
+  assert.deepEqual(
+    scheduleCheckParametersForTab("dates").map((parameter) => parameter.ruleId),
+    ["NEGATIVE_FLOAT", "LARGE_FLOAT", "LARGE_DURATION", "INVALID_PROGRESS_DATE", "LATE_ACTIVITIES", "MISSING_BASELINE", "BASELINE_EXECUTION_INDEX"],
   );
   assert.equal(isScheduleCheckTab("dates"), true);
   assert.equal(isScheduleCheckTab("header"), false);
@@ -226,7 +248,7 @@ test("a check compares the server's counts with the user's targets", () => {
   assert.equal(rows.get("RESOURCE_COST")!.baseSize, 60);
   assert.equal(rows.get("RESOURCE_COST")!.populationSize, 100);
   assert.equal(rows.get("RESOURCE_COST")!.status, "fail");
-  assert.deepEqual(report.totals, { pass: 3, fail: 4, skipped: 10, findings: 4 }, "the threshold rows wait for the operator's number and Late Activities for a baseline the fixture never answers");
+  assert.deepEqual(report.totals, { pass: 3, fail: 4, skipped: 12, findings: 4 }, "the threshold rows wait for the operator's number and the three baseline rows for a baseline this fixture never answers");
   assert.deepEqual(report.population, { activities: 100, relationships: 200 });
   assert.equal(report.snapshotId, "S-1");
 });
@@ -261,9 +283,9 @@ test("the report text is a CSV with Help's parameters and the targets that were 
   assert.equal(lines.length, 1 + report.rows.length);
   assert.match(
     lines[0],
-    /^Parameter,Tab,Severity,Population,Population size,Analysed base,Findings,Percent,Target percent,Threshold working days,Result,Not analysed reason$/,
+    /^Parameter,Tab,Severity,Population,Population size,Analysed base,Findings,Index numerator,Index denominator,Percent,Target percent,Target direction,Threshold working days,Result,Not analysed reason$/,
   );
-  assert.equal(lines[1], "Logic - Activities missing predecessors,relationships,WARNING,activities,100,100,5,5,10,,pass,");
+  assert.equal(lines[1], "Logic - Activities missing predecessors,relationships,WARNING,activities,100,100,5,,,5,10,at most,,pass,");
   assert.equal(formatScheduleCheckPercent(null, "en"), "—");
   assert.equal(scheduleCheckReportFileName("P 1/x", "2026-12-07T08:09:10.000Z"), "check-schedule-P_1_x-20261207-080910.csv");
   assert.match(scheduleCheckDefaultFileName("P1"), /^check-schedule-P1-\d{8}-\d{6}\.csv$/);
@@ -298,7 +320,7 @@ test("an analysis the engine could not run is marked with the engine's reason", 
     .split("\r\n")
     .find((line) => line.startsWith("Invalid Progress Dates"));
   assert.ok(rowLine, "the unrun analysis is still a row in the saved report");
-  assert.match(rowLine!, /,dates,INFO,activities,100,100,0,,0,,skipped,"no data date is set, so Help's progress-date cases have no reference date"$/);
+  assert.match(rowLine!, /,dates,INFO,activities,100,100,0,,,,0,at most,,skipped,"no data date is set, so Help's progress-date cases have no reference date"$/);
 });
 
 /**
@@ -311,7 +333,7 @@ test("an analysis the engine could not run is marked with the engine's reason", 
 test("late activities divides by the base the baseline read could describe", () => {
   const settings = defaultScheduleCheckSettings();
   const late = (count: number) => checkWith({
-    rules: [...checkWith().rules, { ruleId: "LATE_ACTIVITIES", severity: "WARNING", count, analysed: 40 }],
+    rules: [...checkWith().rules, plainRule({ ruleId: "LATE_ACTIVITIES", severity: "WARNING", count, analysed: 40 })],
   });
 
   const failing = evaluateScheduleCheck(late(5), settings).rows.find((row) => row.ruleId === "LATE_ACTIVITIES")!;
@@ -345,13 +367,18 @@ test("late activities with nothing to compare against reads as unchecked, not cl
   assert.match(row.notRunReason ?? "", /no project baseline assigned/);
   const csvLine = renderScheduleCheckCsv(report).split("\r\n").find((line) => line.startsWith("Late Activities"));
   assert.ok(csvLine, "the unrun baseline analysis is still a row in the saved report");
-  assert.match(csvLine!, /,dates,INFO,activities,100,100,0,,10,,skipped,"this project has no project baseline assigned/);
+  assert.match(csvLine!, /,dates,INFO,activities,100,100,0,,,,10,at most,,skipped,"this project has no project baseline assigned/);
 
-  // And the dialog's "analyses this build cannot offer yet" note no longer lists it as absent.
-  assert.ok(
-    SCHEDULE_CHECK_UNEVALUATED.every((entry) => !entry.en.includes("Late Activities")),
-    "Late Activities has its row now; only Baseline and BEI still wait on the baseline",
+  // And the dialog's "analyses this build cannot offer yet" note no longer lists a baseline analysis.
+  // The one gap left on Help's list is the cross-project one, which no single project's calculation
+  // input can answer.
+  assert.deepEqual(
+    SCHEDULE_CHECK_UNEVALUATED.map((entry) => entry.id),
+    ["other-projects"],
   );
+  for (const ruleId of ["LATE_ACTIVITIES", "MISSING_BASELINE", "BASELINE_EXECUTION_INDEX"]) {
+    assert.ok(scheduleCheckParameter(ruleId), `${ruleId} has its row on the sheet`);
+  }
 });
 
 /**
@@ -367,10 +394,10 @@ test("a percentage divides by the population the analysis actually read", () => 
     checkWith({
       rules: [
         // 6 of 12 activities the Logic analysis could see, in a project of 100.
-        { ruleId: "OPEN_START", severity: "WARNING", count: 6, analysed: 12 },
-        { ruleId: "NEGATIVE_LAG", severity: "WARNING", count: 4, analysed: 8 },
-        { ruleId: "MANDATORY_CONSTRAINT", severity: "WARNING", count: 2, analysed: 40 },
-        { ruleId: "ACTIVITY_CONSTRAINT", severity: "INFO", count: 25, analysed: null },
+        plainRule({ ruleId: "OPEN_START", severity: "WARNING", count: 6, analysed: 12 }),
+        plainRule({ ruleId: "NEGATIVE_LAG", severity: "WARNING", count: 4, analysed: 8 }),
+        plainRule({ ruleId: "MANDATORY_CONSTRAINT", severity: "WARNING", count: 2, analysed: 40 }),
+        plainRule({ ruleId: "ACTIVITY_CONSTRAINT", severity: "INFO", count: 25, analysed: null }),
       ],
     }),
     settings,
@@ -392,12 +419,12 @@ test("a percentage divides by the population the analysis actually read", () => 
   assert.equal(rows.get("ACTIVITY_CONSTRAINT")!.percent, 25);
 
   const csv = renderScheduleCheckCsv(shrunk).split("\r\n");
-  assert.equal(csv[1], "Logic - Activities missing predecessors,relationships,WARNING,activities,100,12,6,50,10,,fail,");
+  assert.equal(csv[1], "Logic - Activities missing predecessors,relationships,WARNING,activities,100,12,6,,,50,10,at most,,fail,");
 
   // An analysed base of zero is a population Help emptied completely: nothing was read, so the
   // row must not claim a clean 0% either.
   const emptied = evaluateScheduleCheck(
-    checkWith({ rules: [{ ruleId: "OPEN_START", severity: "WARNING", count: 0, analysed: 0 }] }),
+    checkWith({ rules: [plainRule({ ruleId: "OPEN_START", severity: "WARNING", count: 0, analysed: 0 })] }),
     settings,
   );
   const emptyRow = emptied.rows.find((row) => row.ruleId === "OPEN_START")!;
@@ -419,8 +446,8 @@ test("a threshold row is judged against the number the engine says it applied", 
   settings.thresholdDays.LARGE_DURATION_WORKING_DAYS = 10;
   const answered = {
     rules: [
-      { ruleId: "LARGE_FLOAT", severity: "WARNING" as const, count: 20, analysed: 100 },
-      { ruleId: "LARGE_DURATION", severity: "WARNING" as const, count: 40, analysed: 100 },
+      plainRule({ ruleId: "LARGE_FLOAT", severity: "WARNING" as const, count: 20, analysed: 100 }),
+      plainRule({ ruleId: "LARGE_DURATION", severity: "WARNING" as const, count: 40, analysed: 100 }),
     ],
     thresholds: {
       LONG_LAG_WORKING_DAYS: "44",
@@ -453,7 +480,7 @@ test("a threshold row is judged against the number the engine says it applied", 
     .split("\r\n")
     .find((row) => row.startsWith("Large Float - Activities with a total float greater than 10 working days"));
   assert.ok(line, "the threshold is written into the parameter sentence");
-  assert.match(line!, /,dates,WARNING,activities,100,100,20,20,25,10,pass,$/);
+  assert.match(line!, /,dates,WARNING,activities,100,100,20,,,20,25,at most,10,pass,$/);
 });
 
 /**
@@ -502,8 +529,8 @@ test("an answer without a threshold echo cannot be judged against a typed number
       thresholds: {},
       thresholdsExposed: false,
       rules: [
-        { ruleId: "LONG_LAG", severity: "WARNING" as const, count: 5, analysed: null },
-        { ruleId: "LARGE_FLOAT", severity: "WARNING" as const, count: 30, analysed: null },
+        plainRule({ ruleId: "LONG_LAG", severity: "WARNING" as const, count: 5, analysed: null }),
+        plainRule({ ruleId: "LARGE_FLOAT", severity: "WARNING" as const, count: 30, analysed: null }),
       ],
     }),
     settings,
@@ -518,4 +545,119 @@ test("an answer without a threshold echo cannot be judged against a typed number
   assert.equal(rows.get("LARGE_FLOAT")!.thresholdMatches, false);
   assert.equal(rows.get("LARGE_FLOAT")!.status, "skipped");
   assert.match(rows.get("LARGE_FLOAT")!.notRunReason ?? "", /reports no applied thresholds/);
+});
+
+/**
+ * Help's Baseline row (engineering-v26 pages.txt:16234-16236, printed p. 36 of 61) states no exclusion
+ * and no tolerated share: an activity the assigned baseline has no row for is a gap. So the percentage
+ * divides by the activities in the project - the base the engine did not shrink - and the shipped target
+ * of zero means one finding is already a fail.
+ */
+test("missing baseline counts every activity the assigned baseline has no row for", () => {
+  const settings = defaultScheduleCheckSettings();
+  const parameter = scheduleCheckParameter("MISSING_BASELINE")!;
+  assert.equal(parameter.defaultTargetPercent, 0, "a row the baseline never took is not a variance to tolerate");
+  assert.equal(parameter.indexTargetIsFloor, undefined, "this row states findings, not a ratio to reach");
+
+  const row = (count: number) =>
+    evaluateScheduleCheck(
+      checkWith({ rules: [...checkWith().rules, plainRule({ ruleId: "MISSING_BASELINE", severity: "WARNING", count, analysed: null })] }),
+      settings,
+    ).rows.find((item) => item.ruleId === "MISSING_BASELINE")!;
+
+  const failing = row(3);
+  assert.equal(failing.baseSize, 100, "Help names no exclusion, so the base is the whole activity list");
+  assert.equal(failing.analysedSize, null);
+  assert.equal(failing.percent, 3);
+  assert.equal(failing.status, "fail");
+  assert.equal(failing.numerator, null);
+  assert.equal(row(0).status, "pass");
+  assert.match(failing.label.en, /^Baseline - Activities missing assigned baseline$/);
+});
+
+/**
+ * BEI is the one row in Help's sheet that is not a share of findings: "the number of completed
+ * activities in the project against the number of baseline activities calculated to finish before the
+ * open project's data date" (engineering-v26 pages.txt:30750-30764, printed p. 52 of 187), and the
+ * target is "the acceptable ratio … as expressed as a percentage" (:30764-30767) - a floor to reach.
+ * Dividing the finding count by the base would print the complement of the index and label it BEI, and
+ * comparing it to the target as "at most" would fail a schedule that finished everything.
+ */
+test("BEI divides by its own two counts and passes at the floor", () => {
+  const settings = defaultScheduleCheckSettings();
+  const beiCheck = (patch: Partial<ScheduleCheckRule> = {}): ScheduleCheck =>
+    checkWith({
+      rules: [
+        ...checkWith().rules,
+        {
+          ruleId: "BASELINE_EXECUTION_INDEX",
+          severity: "WARNING",
+          count: 2,
+          analysed: 3,
+          numerator: 1,
+          denominator: 3,
+          ...patch,
+        },
+      ],
+    });
+  const bei = (patch: Partial<ScheduleCheckRule>) =>
+    evaluateScheduleCheck(beiCheck(patch), settings).rows.find((row) => row.ruleId === "BASELINE_EXECUTION_INDEX")!;
+
+  const short = bei({});
+  assert.equal(short.baseSize, 3, "the index divides by the baseline activities the data date expected done");
+  assert.equal(short.percent, 33.33, "1 of 3, not the 2 findings over the 3 or the 100 in the project");
+  assert.equal(short.numerator, 1);
+  assert.equal(short.denominator, 3);
+  assert.equal(short.count, 2, "the findings stay what they are: the outstanding baseline activities");
+  assert.equal(short.targetIsFloor, true);
+  assert.equal(short.targetPercent, 90);
+  assert.equal(short.status, "fail");
+
+  // Completed work the baseline never covers lifts the numerator past its own denominator. Help's
+  // definition allows it, so the row must read as an index over 100% and pass, not be clamped.
+  const ahead = bei({ numerator: 4, count: 0, analysed: 3 });
+  assert.equal(ahead.percent, 133.33);
+  assert.equal(ahead.status, "pass");
+  assert.equal(bei({ numerator: 3 }).status, "pass", "exactly the floor the sheet ships is a pass");
+
+  const csvLine = renderScheduleCheckCsv(evaluateScheduleCheck(beiCheck(), settings))
+    .split("\r\n")
+    .find((line) => line.startsWith("BEI - Baseline Execution Index"));
+  assert.ok(csvLine, "the index is a row in the saved report");
+  assert.match(csvLine!, /,dates,WARNING,activities,100,3,2,1,3,33\.33,90,at least,,fail,$/);
+});
+
+/**
+ * Two ways an index row can arrive without the numbers it is a ratio of, and neither is a score. An
+ * older server that answers BEI with a bare count cannot be divided by hand - the findings are the
+ * complement of the index. And a project with no baseline assigned leaves the rule out of the answer
+ * entirely, which is the engine's sentence rather than the sheet's.
+ */
+test("an index row with no terms to divide is unchecked, never inferred", () => {
+  const settings = defaultScheduleCheckSettings();
+  const bare = evaluateScheduleCheck(
+    checkWith({ rules: [...checkWith().rules, plainRule({ ruleId: "BASELINE_EXECUTION_INDEX", severity: "WARNING", count: 2, analysed: 3 })] }),
+    settings,
+  ).rows.find((row) => row.ruleId === "BASELINE_EXECUTION_INDEX")!;
+  assert.equal(bare.percent, null, "findings over a base is not BEI");
+  assert.equal(bare.status, "skipped");
+  assert.match(bare.notRunReason ?? "", /states no completed-versus-due counts/);
+
+  const unrun = evaluateScheduleCheck(
+    checkWith({ notRun: [{ ruleId: "BASELINE_EXECUTION_INDEX", reason: "this project has no project baseline assigned, so BEI has no baseline activities to be due against" }] }),
+    settings,
+  ).rows.find((row) => row.ruleId === "BASELINE_EXECUTION_INDEX")!;
+  assert.equal(unrun.status, "skipped");
+  assert.equal(unrun.percent, null);
+  assert.match(unrun.notRunReason ?? "", /no project baseline assigned/);
+
+  // A denominator larger than the project the same answer reports is a self-contradictory answer, not
+  // a wider base: refusing it keeps a schedule that was never measured from reading as judged.
+  const impossible = evaluateScheduleCheck(
+    checkWith({ rules: [...checkWith().rules, { ruleId: "BASELINE_EXECUTION_INDEX", severity: "WARNING", count: 0, analysed: null, numerator: 1, denominator: 120 }] }),
+    settings,
+  ).rows.find((row) => row.ruleId === "BASELINE_EXECUTION_INDEX")!;
+  assert.equal(impossible.status, "skipped");
+  assert.equal(impossible.percent, null);
+  assert.match(impossible.notRunReason ?? "", /reports 120 activities for this analysis but only 100 in the project/);
 });

@@ -640,6 +640,7 @@ def _schedule_check_payload(
         population=result.schedule_check_population,
         not_run=result.schedule_check_analyses,
         rule_populations=result.schedule_check_rule_bases,
+        rule_indices=result.schedule_check_rule_indices,
         thresholds=result.schedule_check_thresholds,
     )
 

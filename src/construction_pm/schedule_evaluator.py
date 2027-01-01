@@ -43,6 +43,7 @@ from .scheduling.schedule_checks import (
     resolve_schedule_check_baseline,
     resolve_schedule_check_thresholds,
     schedule_check_analyses,
+    schedule_check_rule_indices,
     schedule_check_rule_populations,
 )
 from .scheduling.schedule_options import ScheduleMode
@@ -95,6 +96,11 @@ class ScheduleEvaluationResult:
     # exclusion clause on several analyses, so a rule's percentage divides by this base rather
     # than by ``schedule_check_population`` whenever the two differ.
     schedule_check_rule_bases: Mapping[str, int] | None = None
+    # The two terms an index-style analysis is measured over, keyed by rule id: BEI's numerator is
+    # completed activities and its denominator is baseline activities due by the data date, and neither
+    # is a share of the other, so the payload states both instead of making a reader divide findings by
+    # a base that counts something else.
+    schedule_check_rule_indices: Mapping[str, Mapping[str, int]] | None = None
     # The threshold values this run's findings were actually counted against, including the defaults
     # it fell back to. Help prints one number of its own (352 hours for Long Lags) and leaves the
     # rest to Check Schedule Thresholds, so a report has to say which set produced its counts; a
@@ -444,6 +450,9 @@ def _evaluate_materialized(
                     assignments=schedule_check_assignments,
                     baseline=schedule_check_baseline,
                 ),
+                schedule_check_rule_indices=schedule_check_rule_indices(
+                    source, baseline=schedule_check_baseline
+                ),
                 schedule_check_thresholds=applied_thresholds,
                 schedule_check_population={
                     "activities": len(source.activities),
@@ -522,6 +531,9 @@ def _evaluate_materialized(
                 time_result=timed_result,
                 assignments=schedule_check_assignments,
                 baseline=schedule_check_baseline,
+            ),
+            schedule_check_rule_indices=schedule_check_rule_indices(
+                source, baseline=schedule_check_baseline
             ),
             schedule_check_thresholds=applied_thresholds,
             schedule_check_population={
