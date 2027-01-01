@@ -1,4 +1,4 @@
-"""Migration step 76's portfolio-selection table on a live PostgreSQL server.
+"""Migration step 80's portfolio-selection table on a live PostgreSQL server.
 
 ``tests/test_portfolio_selection_postgres_composition.py`` pins the unit offline, against a real
 engine reached through a bind-marker translation: that the hosted store speaks ``%s``, joins the
@@ -43,7 +43,7 @@ pytestmark = pytest.mark.skipif(
     reason="CONSTRUCTION_PM_POSTGRES_DSN is not configured",
 )
 
-_STEP_VERSION = 76
+_STEP_VERSION = 80
 _STEP_NAME = "portfolio-selection-session-table"
 _TABLE = "portfolio_selection"
 _COLUMNS = ("session_id", "portfolio_key", "updated_at", "schema_version")
