@@ -6,7 +6,7 @@ keyboard	ENG-KEY-K004	5	13	pages.txt:33748-33753	cell-qualified	docs/reference/h
 keyboard	ENG-KEY-K005	6	13	pages.txt:2044	cell-qualified	docs/reference/help/engineering-v26/pages.txt	help	6	Alt-F, S                                                       Print Setup
 keyboard	ENG-KEY-K005	6	13	pages.txt:2766-2770	cell-qualified	docs/reference/help/engineering-v26/pages.txt	help	6	Print Setup                          Opens the Print Setup           All        
 keyboard	ENG-KEY-K005	6	13	workspace-desktop-shell.ts:1392-1400	basename-unique	apps/web/src/workspace-desktop-shell.ts	web	1	// Edit commands need a server-issued write role first, then a row to act on.
-keyboard	ENG-KEY-K005	6	13	workspace-dialogs.ts:4086	basename-unique	apps/web/src/workspace-dialogs.ts	web	1	t(locale, "Reading the session's portfolios…", "در حال خواندن پورتفوی‌های نشست…"
+keyboard	ENG-KEY-K005	6	13	workspace-dialogs.ts:4086	basename-unique	apps/web/src/workspace-dialogs.ts	web	1	"کار هیچ ردیف پورتفویی برنگرداند. اینجا چیزی ساخته نمی‌شود: در دفتر ثبت پروژه‌ها
 keyboard	ENG-KEY-K005	6	13	workspace-toolbar-registry.ts:407-409	basename-unique	apps/web/src/workspace-toolbar-registry.ts	web	1	// runs the same command the Admin menu row uses instead of claiming no surface.
 keyboard	ENG-KEY-K013	14	13	pages.txt:2062	cell-qualified	docs/reference/help/engineering-v26/pages.txt	help	6	Alt-F, L                                               Select Project Portfolio
 keyboard	ENG-KEY-K013	14	13	pages.txt:35522	cell-qualified	docs/reference/help/engineering-v26/pages.txt	help	6	Select a Portfolio dialog box
@@ -177,7 +177,7 @@ keyboard	ENG-KEY-K084	85	6	apps/web/src/workspace-desktop-shell.ts:2030	full-pat
 keyboard	ENG-KEY-K084	85	12	apps/web/src/workspace-desktop-shell.ts:2030	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
 keyboard	ENG-KEY-K084	85	13	apps/web/src/workspace-desktop-shell.ts:2030	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	id: "organization",
 keyboard	ENG-KEY-K084	85	13	docs/workspace/architecture/p6-to-cubi-mapping-matrix.md:14	full-path	docs/workspace/architecture/p6-to-cubi-mapping-matrix.md	doc	1	| Enterprise | Organization | Enterprise dictionaries and structure |
-keyboard	ENG-KEY-K104	105	13	apps/web/src/workspace-dialogs.ts:2544	full-path	apps/web/src/workspace-dialogs.ts	web	1	)}
+keyboard	ENG-KEY-K104	105	13	apps/web/src/workspace-dialogs.ts:2544	full-path	apps/web/src/workspace-dialogs.ts	web	1	<section>
 keyboard	ENG-KEY-K104	105	13	apps/web/src/workspace-toolbar-registry.ts:270-271	full-path	apps/web/src/workspace-toolbar-registry.ts	web	1	cmd("nav.wbs", { en: "WBS", fa: "ساختار شکست" }, "wbs", ["navigation"], win("wbs
 keyboard	ENG-KEY-K104	105	13	pages.txt:22790-22803	cell-qualified	docs/reference/help/engineering-v26/pages.txt	help	6	Publishing activity and tracking layouts
 keyboard	ENG-KEY-K104	105	13	pages.txt:22913-22919	cell-qualified	docs/reference/help/engineering-v26/pages.txt	help	6	Publish Activity layouts

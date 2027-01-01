@@ -988,7 +988,7 @@ authority for the English half: `INDUSTRY_TERMINOLOGY_LABELS` in
 - Three surfaces spell a printed caption in a lowercase casing rather than the table's: "Budgeted units"
   in the assignment form (`apps/web/src/workspace-activity-details.ts:999`), "Planned cost" in the same
   sheet's assignment and expense forms (`:1003`, `:1252`) and "Budgeted cost" in the summarize-baseline
-  dialog header (`apps/web/src/workspace-dialogs.ts:2882`). The pages print one spelling, not two, so the
+  dialog header (`apps/web/src/workspace-dialogs.ts:3250`). The pages print one spelling, not two, so the
   map resolves the casing this tree ships instead of skipping it, and
   `tests/test_industry_terminology_v26.py::test_a_lowercase_caption_variant_is_painted_through_the_module`
   refuses a bare literal coming back.
