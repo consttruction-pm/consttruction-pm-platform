@@ -1,5 +1,5 @@
 {
-  "captured_at": "2026-12-31T07:35:28.974Z",
+  "captured_at": "2027-01-01T06:46:08.055Z",
   "source": "src/",
   "unanchored": [
     "construction_pm/activity_dissolve_api.py:engineering:11283",
@@ -21,6 +21,8 @@
     "construction_pm/budget_application.py:engineering:42234",
     "construction_pm/cost_expense_store.py:engineering:40240",
     "construction_pm/cost_persistence.py:engineering:40240",
+    "construction_pm/deployment/migrations.py:engineering:2062",
+    "construction_pm/deployment/migrations.py:engineering:2853",
     "construction_pm/deployment/production_runtime.py:engineering:32043",
     "construction_pm/global_change_api.py:engineering:3030",
     "construction_pm/global_change_api.py:engineering:3030",

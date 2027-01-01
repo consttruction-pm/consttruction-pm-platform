@@ -58,7 +58,7 @@ from tests.test_portfolio_selection_routes import (
     _router,
 )
 
-_STEP_VERSION = 76
+_STEP_VERSION = 80
 _STEP_NAME = "portfolio-selection-session-table"
 _TABLE = "portfolio_selection"
 
@@ -393,10 +393,10 @@ def test_step_76_holds_the_registry_tail_behind_the_identity_column() -> None:
     assert step.version == _STEP_VERSION
     assert step.revision == 1
     assert step.run is _initialize_portfolio_selection_table
-    assert PRODUCTION_STEPS[-1] is step
+    assert PRODUCTION_STEPS[_STEP_VERSION - 1] is step
     # Appended under rule 2 rather than as a revision bump on a recorded step: the relation it
     # creates did not exist before this line, so nothing recorded can disagree about its shape.
-    assert PRODUCTION_STEPS[_STEP_VERSION - 2].name == "identity-self-registered-account"
+    assert PRODUCTION_STEPS[_STEP_VERSION - 2].name == "ai-credit-sharing"
     assert [entry.version for entry in PRODUCTION_STEPS] == list(
         range(1, len(PRODUCTION_STEPS) + 1)
     )
