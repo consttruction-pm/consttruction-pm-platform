@@ -462,7 +462,7 @@ deployable contract whose *last* mile is a flag and a provider, not a missing HT
     slice dropped — so the green is measured rather than assumed.
     What stays open is the served half: this runtime answers 5 register rows, so `registerTruncated: true` has
     still never been *witnessed* in a painted document, and item 17's leg can only assert the served-five
-    shape it was shown. The witness's own `WB_ROW_CAP = 6` (`apps/web/e2e/preview-e2e.mjs:4751`, `:5134`) is
+    shape it was shown. The witness's own `WB_ROW_CAP = 6` (`apps/web/e2e/preview-e2e.mjs:4748`, `:5131`) is
     pinned against the client's cap by `tests/test_identity_environment_routing.py`, so the two constants
     cannot drift apart while the branch stays unexercised on a served page.
 
@@ -1825,6 +1825,19 @@ deployable contract whose *last* mile is a flag and a provider, not a missing HT
     the
     `production_composition.py` range sat above that file's insertions keeps its claim at its own head and names
     what moved it. `markdown-path-claims.tsv` is re-emitted from the tool rather than merged by hand.
+
+    `main` advanced a second time before this unit shipped: the PWRC-24 line and the Interchange panel landed,
+    and this branch merged them rather than rebasing, so the bytes the legs below run are the merge. That merge
+    adds thirteen net lines to `preview-e2e.mjs` in its schedule-check region, which moves every number the
+    appendix gives for text below it, and measuring all seven tokens the appendix and section 2 point into that
+    file found a second class beside it: four of them were written before the identity legs grew that file above
+    them, so they named the right passage and the wrong line. All seven are re-pointed to the line their own
+    sentence claims - the two `WB_ROW_CAP` definitions, the enterprise and workbench call sites, the locale pin's
+    comment block and its export - each verified against the shipped bytes by `u2l3-preview-audit.py` rather than
+    by arithmetic, and the appendix's one inequality about another unit's diff is frozen to that unit and pointed
+    at this one's hunk instead of being left to read as this head's count. No coordinate is added or removed, so
+    the census above stands, and the seven legs re-run on the merged bytes because the harness module they import
+    from is one of the files the merge moved.
     What stays open. **Seven of the ten Engineering tabs are bound now** - `resources`, `activities`, `wbs`,
     `gantt`, `relationships`, `costs` and `calendars` - and the counts older items carry are each their own
     head's arithmetic: item 27's "Six of the ten Engineering tabs are bound now" is quoted here once and stands
@@ -2028,7 +2041,7 @@ this diff. Each stage's diff against `main` is that stage's work and nothing els
 
 No new harness file is added under `apps/web/e2e/`, because the register census belongs to another line. The fifth
 leg is a function appended to the harness that already exists — `runIdentityWorkbenchJourney`, called at
-`apps/web/e2e/preview-e2e.mjs:6780` from the same identity Chrome profile as the other four and exported beside them —
+`apps/web/e2e/preview-e2e.mjs:7191` from the same identity Chrome profile as the other four and exported beside them —
 and `tests/test_identity_environment_routing.py` pins both halves of that contract, the call site and the export
 line, because a leg no harness can import is a leg nothing counts. The same test pins the leg's two read censuses —
 the path allowlist and the injected method counter — because a leg that silently lost its injection would still
@@ -2065,13 +2078,14 @@ against 248 and 44 at #2815's landing, the whole delta being this module's 23 �
 witness gives the five spans §3 records.
 
 One local fact is reported rather than edited away. `main()` runs the pre-existing `runEnterpriseJourney` at
-`apps/web/e2e/preview-e2e.mjs:6747`, twenty-one lines before the identity block, and that leg asserts English
+`apps/web/e2e/preview-e2e.mjs:7158`, twenty-one lines before the identity block, and that leg asserts English
 register copy at `:1385`. This host's Chrome answers Persian: a fresh profile started by the harness's own
 `launchChrome()` — which the carried file still gives no `--lang` flag — with no earlier scenario and
 `localStorage["cubi:workspace-locale"]` null, reports `navigator.language === "fa"` (languages `fa, en-US, en`) and
-paints `5 از 5 پروژه` over the correct five rows, so the whole-harness run stops at a leg this diff cannot reach — no
-hunk of it lands before `:1871`. The remedy is already the harness's own (`pinWorkspaceLanguage`, documented at
-`:12368`-`:12375` as the cure for exactly this cross-scenario leak and exported at `:12475`), and applying it to an
+paints `5 از 5 پروژه` over the correct five rows, so the whole-harness run stops at a leg that carry cannot reach — no hunk of
+item 20's diff lands before `:1871`, and this unit's own hunk in that file is the tab list item 28
+cites, which sits well below it. The remedy is already the harness's own (`pinWorkspaceLanguage`, documented at
+`:12942`-`:12949` as the cure for exactly this cross-scenario leak and exported at `:13051`), and applying it to an
 Engineering leg is that line's decision, not this stage's.
 CI runs the entire harness on `en-US` Chrome — `.github/workflows/web.yml:71` invokes
 `npm run test:e2e:preview` — and its `web` job is green on the heads this branch sits on (run 51717119270 at
