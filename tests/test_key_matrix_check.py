@@ -1669,7 +1669,7 @@ def test_the_markdown_path_claims_table_matches_the_committed_prose() -> None:
     # The two coordinates D-727 published wrong, read back as the lines that actually carry the claim.
     # Re-pinned by matched text at every carry: the claim is the boot-time schema report, and every
     # superseded number stays refused so a stale cite cannot pass.
-    pr = cell[("docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md", "production_runtime.py:2924")]
+    pr = cell[("docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md", "production_runtime.py:2945")]
     assert pr[4] == "basename-unique" and pr[5] == "src/construction_pm/deployment/production_runtime.py", pr
     assert "initialize_production_schema" in pr[8], pr
     for stale_runtime in (
@@ -1685,6 +1685,7 @@ def test_the_markdown_path_claims_table_matches_the_committed_prose() -> None:
         "production_runtime.py:2855",
         "production_runtime.py:2856",
         "production_runtime.py:2861",
+        "production_runtime.py:2924",
     ):
         assert not [r for r in rows if r[3] == stale_runtime], (
             "the mis-pointed runtime cite is published again"
