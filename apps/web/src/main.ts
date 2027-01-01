@@ -162,6 +162,7 @@ import {
   readScheduleCheckSettings,
   renderScheduleCheckCsv,
   scheduleCheckDefaultFileName,
+  scheduleCheckThresholdRequest,
   writeScheduleCheckSettings,
   type ScheduleCheckAction,
   type ScheduleCheckDialogState,
@@ -6585,7 +6586,15 @@ function renderApp(
         reopen();
         void (async () => {
           try {
-            const run = await runAuthoritativeSchedule(aiTransport, state.context, state.locale);
+            // Help's Check Schedule Thresholds values travel with the request (pages.txt:16284-16286),
+            // so the engine counts Large Float and Large Durations against the operator's numbers
+            // and echoes them back inside the same block for the sheet to verify.
+            const run = await runAuthoritativeSchedule(
+              aiTransport,
+              state.context,
+              state.locale,
+              scheduleCheckThresholdRequest(payload.settings),
+            );
             const check = extractScheduleCheck(run.data);
             if (!check) throw new Error("SCHEDULE_CHECK_MISSING");
             scheduleCheckReports.set(key, evaluateScheduleCheck(check, payload.settings));

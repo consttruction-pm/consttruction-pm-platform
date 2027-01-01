@@ -729,14 +729,88 @@ def test_query_exposes_negative_float_diagnostic_in_fact_and_explanation():
         "DANGLING_START": 0,
         "DANGLING_FINISH": 0,
     }
-    # The analysis with no data date to divide by is named, not counted as clean.
-    assert [entry["rule_id"] for entry in check["not_run"]] == ["INVALID_PROGRESS_DATE"]
+    # The analysis with no data date to divide by is named, not counted as clean. So are the two
+    # analyses whose number the operator owns: Help prints a default for Long Lags only, and a zero
+    # count for an unset Large Float would read as "checked and clean".
+    assert [entry["rule_id"] for entry in check["not_run"]] == [
+        "INVALID_PROGRESS_DATE",
+        "LARGE_DURATION",
+        "LARGE_FLOAT",
+    ]
     assert check["thresholds"] == {"LONG_LAG_WORKING_DAYS": "44"}
     assert [item["rule_id"] for item in check["findings"] if item["activity_id"] == "A"] == [
         "NEGATIVE_FLOAT",
         "OPEN_START",
         "OPEN_FINISH",
     ]
+
+    # The operator's values travel on the query itself. Help puts all three numbers under one
+    # option (engineering-v26 pages.txt:16284-16286), so a run that is given them stops reporting
+    # those analyses as unread and the payload says which set it counted with.
+    from construction_pm.backend_p0.errors import BackendApplicationError
+
+    with_values = service.execute(
+        ScheduleQueryRequest(
+            "Q-NF-THRESHOLDS",
+            scope,
+            "user-1",
+            "check schedule with thresholds",
+            constraints={
+                "snapshot_id": "S-NF-FACT",
+                "schedule_check_thresholds": {
+                    "LARGE_FLOAT_WORKING_DAYS": 1000,
+                    "LARGE_DURATION_WORKING_DAYS": 2,
+                },
+            },
+        ),
+        auth_context=auth,
+        calculation_context=context,
+    ).data["schedule_check"]
+    assert with_values["thresholds"] == {
+        "LONG_LAG_WORKING_DAYS": "44",
+        "LARGE_FLOAT_WORKING_DAYS": "1000",
+        "LARGE_DURATION_WORKING_DAYS": "2",
+    }
+    assert [entry["rule_id"] for entry in with_values["not_run"]] == ["INVALID_PROGRESS_DATE"]
+    rows = {rule["rule_id"]: rule for rule in with_values["rules"]}
+    # Activity A is 5 working days and B is 1, so only A clears a value of 2. No activity holds a
+    # thousand days of float, so Large Float reports a measured zero over a base of both activities -
+    # a different claim from the unanalyzed row the same query produced without a value.
+    assert rows["LARGE_DURATION"] == {
+        "rule_id": "LARGE_DURATION",
+        "severity": "WARNING",
+        "count": 1,
+        "analysed": 2,
+    }
+    assert rows["LARGE_FLOAT"]["count"] == 0
+    assert rows["LARGE_FLOAT"]["analysed"] == 2
+    assert [
+        item["details"]["remaining_duration"]
+        for item in with_values["findings"]
+        if item["rule_id"] == "LARGE_DURATION"
+    ] == ["5"]
+
+    # A value the engine cannot read refuses the query instead of quietly keeping the default, so a
+    # report can never claim a percentage the server did not apply.
+    try:
+        service.execute(
+            ScheduleQueryRequest(
+                "Q-NF-BADTH",
+                scope,
+                "user-1",
+                "check schedule with a bad threshold",
+                constraints={
+                    "snapshot_id": "S-NF-FACT",
+                    "schedule_check_thresholds": {"LARGE_FLOAT_WORKING_DAYS": "twelve"},
+                },
+            ),
+            auth_context=auth,
+            calculation_context=context,
+        )
+    except BackendApplicationError as exc:
+        assert exc.code.startswith("SCHEDULE_CHECK_THRESHOLD_INVALID")
+    else:
+        raise AssertionError("an unreadable threshold was accepted")
 
     explanation = service.execute(
         ScheduleQueryRequest(

@@ -963,7 +963,7 @@ authority for the English half: `INDUSTRY_TERMINOLOGY_LABELS` in
 - The pages are English. Where a surface already prints the industry's own English spelling, its own
   Persian wording is kept, because two Persian registers for the same caption ship in this tree
   ("هزینه برنامه‌ای" at `apps/web/src/workspace-assignments.ts:210`, "هزینهٔ برنامه‌ریزی‌شده" at
-  `apps/web/src/workspace-dialogs.ts:2688`) and nothing on p. 9 chooses between them. Where the industry
+  `apps/web/src/workspace-dialogs.ts:3005`) and nothing on p. 9 chooses between them. Where the industry
   changes the English, the Persian comes from the same row of this table, so a caption never arrives
   half-moved.
 - The Columns dialog keeps an operator's retyped title exactly as written. No printed page says a name an
@@ -1429,7 +1429,7 @@ booked as a privilege-granularity residual on ADM-005b, not quietly widened or n
 Item (2) closed 2026-12-23 by **ADM-005c**: the editable notebook row body now carries `data-website-field`
 (`apps/web/src/workspace-activity-details.ts:1007`), which is the only selector `websiteTargetAt` consults on the
 edit half (`apps/web/src/workspace-website-launch.ts:387-395`) and the attribute the single app-root bind listens
-for (`apps/web/src/main.ts:2644`, whose comment already named "notebook notes in the Details pane"). A URL typed
+for (`apps/web/src/main.ts:2710`, whose comment already named "notebook notes in the Details pane"). A URL typed
 into a notebook row therefore answers a right-click with Launch and Copy before any save, exactly as a UDF text
 field does; a double-click there stays inert by the same convention (`websiteTargetAt` returns the field only for
 the right-click half, and the bind's double-click path skips edit fields on purpose). Two comparisons guard the

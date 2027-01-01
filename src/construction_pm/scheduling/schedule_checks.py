@@ -8,14 +8,14 @@ stable rule identifiers, severities, affected facts and counts. Producers may
 add rules only by appending to ``SCHEDULE_CHECK_RULES`` so every emitted
 finding has a declared severity and the UI can list zero-count rules too.
 
-This is a deliberately bounded rule set: open ends, negative float, activity
-constraints, negative/positive/long relationship lag, non-Finish-to-Start
-relationship types, out-of-sequence progress, dangling start and finish, and
-invalid progress dates against the data date. Those are the Help analyses the
-immutable calculation input can answer for; the rest of the Check Schedule
-catalog is named in ``SCHEDULE_CHECK_UNEVALUATED`` on the client and in
-:meth:`schedule_check_analyses`, and no rule is inferred from an unavailable
-vendor fixture or from a threshold the product has no field for.
+This is a deliberately bounded rule set: open ends, negative and large float, activity constraints,
+negative/positive/long relationship lag, non-Finish-to-Start relationship types, out-of-sequence
+progress, dangling start and finish, invalid progress dates against the data date, and large
+remaining durations. Those are the Help analyses the immutable calculation input can answer for; the
+rest of the Check Schedule catalog is named in ``SCHEDULE_CHECK_UNEVALUATED`` on the client and in
+:meth:`schedule_check_analyses`. Three analyses take a number the operator sets - Long Lags, Large
+Float, Large Durations - and a rule whose number is missing is reported as not run rather than
+counted against a value Help never printed.
 """
 
 from dataclasses import dataclass, field
@@ -25,6 +25,9 @@ from enum import Enum
 from typing import Final, Mapping, Sequence
 
 from .constraints import ActivityConstraint, ConstraintType
+# Large Durations has to mean the same remaining work the CPM pass schedules, so it reads the core's
+# own function instead of restating its rules here. Private name, same package.
+from .schedule import _remaining_cpm_duration
 
 
 class ScheduleCheckRuleId(str, Enum):
@@ -43,6 +46,8 @@ class ScheduleCheckRuleId(str, Enum):
     DANGLING_START = "DANGLING_START"
     DANGLING_FINISH = "DANGLING_FINISH"
     INVALID_PROGRESS_DATE = "INVALID_PROGRESS_DATE"
+    LARGE_FLOAT = "LARGE_FLOAT"
+    LARGE_DURATION = "LARGE_DURATION"
 
 
 class ScheduleCheckSeverity(str, Enum):
@@ -96,6 +101,16 @@ SCHEDULE_CHECK_RULES: tuple[ScheduleCheckRule, ...] = (
     # printed p. 52 of 187) names the three cases this rule reports, all of them relative to
     # the data date, so the analysis is listed as not run when no data date is set.
     ScheduleCheckRule(ScheduleCheckRuleId.INVALID_PROGRESS_DATE, ScheduleCheckSeverity.WARNING),
+    # Help v26 "Large Float - Activities with total float greater than" (engineering-v26
+    # pages.txt:30719-30723, printed p. 52 of 187): "Mark to analyze the percentage of activities
+    # calculated by the scheduler to have a float duration greater than the value you specify.
+    # Completed, WBS Summary, and Level of Effort activities are not included in this analysis."
+    ScheduleCheckRule(ScheduleCheckRuleId.LARGE_FLOAT, ScheduleCheckSeverity.WARNING),
+    # Help v26 "Large Durations - Activities that have a remaining duration greater than"
+    # (engineering-v26 pages.txt:30729-30733, printed p. 52 of 187), which names the same three
+    # exclusions. Unlike Large Float it reads a stored fact, so a schedule with no calculated dates
+    # can still answer it.
+    ScheduleCheckRule(ScheduleCheckRuleId.LARGE_DURATION, ScheduleCheckSeverity.WARNING),
 )
 
 _RULE_ORDER = {rule.rule_id: index for index, rule in enumerate(SCHEDULE_CHECK_RULES)}
@@ -103,14 +118,65 @@ _MANDATORY_TYPES = frozenset(
     {ConstraintType.MANDATORY_START, ConstraintType.MANDATORY_FINISH}
 )
 _DERIVED_ACTIVITY_TYPES = frozenset({"WBS Summary", "Level of Effort"})
+# Help v26 "Logic - Activities missing predecessors or successors" (engineering-v26
+# pages.txt:34419-34423, printed p. 124 of 187): "Started activities and start milestones are not
+# required by this analysis to have predecessors. Completed activities and WBS summary activities
+# are not included in this analysis." Help names only those two kinds of exclusion on this
+# parameter, so Level of Effort stays inside the Logic analysis unlike the float and constraint
+# analyses below.
+_LOGIC_EXCLUDED_ACTIVITY_TYPES = frozenset({"WBS Summary"})
+# Help v26 "Negative Float - Activities with a total float less than 0" (engineering-v26
+# pages.txt:30724-30728, printed p. 52 of 187): "Completed, WBS Summary, and Level of Effort
+# activities are not included in this analysis." The Constraints tab removes the same three kinds
+# from its hard and soft analyses (pages.txt:30045-30058, printed p. 39 of 187), so one set
+# answers both and the two cannot disagree about what a schedule is made of.
+_PROGRESS_EXCLUDED_ACTIVITY_TYPES = frozenset({"WBS Summary", "Level of Effort"})
+# Help's glossary makes a start milestone an Activity Type rather than a status (engineering-v26
+# pages.txt:38838-38841, printed p. 24 of 28): "A start milestone activity marks the beginning of
+# a major stage in the project."
+_START_MILESTONE_ACTIVITY_TYPE: Final[str] = "Start Milestone"
+# "Started activities" in the Logic clause and in the Constraints clause is the same status word
+# (engineering-v26 pages.txt:34419-34423, printed p. 124 of 187): "Started activities and start
+# milestones are not required by this analysis to have predecessors."
+_STARTED_STATUSES = frozenset({"In Progress"})
+# Help's hard constraints are "Mandatory Start, Start On, Mandatory Finish, and Finish On" and its
+# soft ones are "Start On or Before, Start On or After, Finish On or Before, Finish On or After,
+# and As Late As Possible" (engineering-v26 pages.txt:30045-30058, printed p. 39 of 187). CUBI's
+# enum carries no As Late As Possible, so its soft class is the four dated bounds. Both analyses
+# then exempt a start-typed constraint - the three below - on an activity that has already begun.
+_START_CONSTRAINT_TYPES: Final = frozenset(
+    {
+        ConstraintType.START_NO_EARLIER_THAN,
+        ConstraintType.START_NO_LATER_THAN,
+        ConstraintType.MANDATORY_START,
+    }
+)
 _LONG_LAG_HOURS: Final = Decimal("352")
 _LONG_LAG_HOURS_PER_DAY: Final = Decimal("8")
 LONG_LAG_WORKING_DAYS: Final = _LONG_LAG_HOURS / _LONG_LAG_HOURS_PER_DAY
-#: The thresholds this build applies to a rule whose Help value the operator sets
-#: elsewhere. They are printed in the payload so no consumer has to guess that a
-#: long-lag finding came out of 44 working days rather than some browser constant.
-SCHEDULE_CHECK_THRESHOLDS: Final[Mapping[str, str]] = {
-    "LONG_LAG_WORKING_DAYS": str(LONG_LAG_WORKING_DAYS),
+# Help names three analyses whose value the operator owns: "The Check Schedule Thresholds option
+# allows you to modify the thresholds for Long Lags, Large Float, and Large Durations"
+# (engineering-v26 pages.txt:16284-16286, printed p. 36 of 61).
+#: Each key is the threshold a rule divides its findings by, in the working days this engine
+#: stores lags and durations in.
+THRESHOLD_KEYS: Final[tuple[str, ...]] = (
+    "LONG_LAG_WORKING_DAYS",
+    "LARGE_FLOAT_WORKING_DAYS",
+    "LARGE_DURATION_WORKING_DAYS",
+)
+#: Threshold keys per rule, so a caller can ask "why did this analysis not run" from the rule alone.
+THRESHOLD_KEY_BY_RULE: Final[Mapping[str, str]] = {
+    ScheduleCheckRuleId.LONG_LAG.value: "LONG_LAG_WORKING_DAYS",
+    ScheduleCheckRuleId.LARGE_FLOAT.value: "LARGE_FLOAT_WORKING_DAYS",
+    ScheduleCheckRuleId.LARGE_DURATION.value: "LARGE_DURATION_WORKING_DAYS",
+}
+#: Only Long Lags prints a number anywhere in the corpus - 352 hours read at the eight-hour day the
+#: schedule composer defaults to (authoritative_schedule_input_composer.py:201) - and no printed
+#: default for Large Float or Large Durations exists in it, so the other two stay unapplied until
+#: the operator supplies one. A missing threshold is reported as an analysis that did not run:
+#: inventing a value would publish a percentage nothing measured.
+DEFAULT_SCHEDULE_CHECK_THRESHOLDS: Final[Mapping[str, Decimal]] = {
+    "LONG_LAG_WORKING_DAYS": LONG_LAG_WORKING_DAYS,
 }
 _START_DRIVING_TYPES = frozenset({"FS", "SS"})
 _FINISH_DRIVING_TYPES = frozenset({"FS", "FF"})
@@ -121,7 +187,60 @@ _PROGRESSED_STATUSES = frozenset({"In Progress", "Completed"})
 #: reported through ``schedule_check_analyses`` instead of being listed with a zero
 #: count, because a zero count reads as "checked and clean".
 _DATA_DATE_RULES = (ScheduleCheckRuleId.INVALID_PROGRESS_DATE,)
+#: Rules whose count is only meaningful against a number the operator sets.
+_THRESHOLD_RULES = (
+    ScheduleCheckRuleId.LONG_LAG,
+    ScheduleCheckRuleId.LARGE_FLOAT,
+    ScheduleCheckRuleId.LARGE_DURATION,
+)
+#: Time-aware float records carry their own unit (time_schedule.py:44-46), and a float in working
+#: hours cannot be compared with a threshold in working days without the calendar's Hours per Time
+#: Period, which the check layer is not given. Such an activity is left out of both the Large Float
+#: numerator and its ``analysed`` base rather than converted on an assumed day length.
+_TIME_DAY_FLOAT_UNIT: Final[str] = "working-day"
 
+
+def resolve_schedule_check_thresholds(
+    requested: Mapping[str, object] | None = None,
+) -> dict[str, Decimal]:
+    """Merge the operator's threshold settings over the defaults this build applies.
+
+    Only ``THRESHOLD_KEYS`` are accepted, and every value has to be a finite, non-negative number:
+    a negative threshold would report almost every activity, a non-numeric one would report
+    nothing, and either reading silently is worse than refusing the request. Absent keys stay absent
+    so ``schedule_check_analyses`` can say the analysis did not run.
+    """
+    applied: dict[str, Decimal] = dict(DEFAULT_SCHEDULE_CHECK_THRESHOLDS)
+    for key, raw in (requested or {}).items():
+        if key not in THRESHOLD_KEYS:
+            raise ValueError(
+                f"schedule check threshold {key!r} is not one of {', '.join(THRESHOLD_KEYS)}"
+            )
+        if isinstance(raw, bool) or raw is None:
+            raise ValueError(f"schedule check threshold {key} needs a number of working days")
+        try:
+            value = Decimal(str(getattr(raw, "value", raw)).strip())
+        except Exception:
+            raise ValueError(
+                f"schedule check threshold {key} is not a number of working days: {raw!r}"
+            ) from None
+        if not value.is_finite() or value < 0:
+            raise ValueError(
+                f"schedule check threshold {key} must be a finite non-negative number of working "
+                f"days, got {value}"
+            )
+        applied[key] = value
+    return applied
+
+
+# Help's Check Schedule Thresholds option is where the operator sets these numbers, and the book
+# prints no default for Large Float or Large Durations (engineering-v26 pages.txt:16284-16286,
+# printed p. 36 of 61; the dialog text at pages.txt:30719-30733, printed p. 52 of 187 prints none
+# either), so an unset threshold is an analysis that did not run rather than one that found nothing.
+def _threshold_reason(rule_id: ScheduleCheckRuleId) -> str:
+    """Why a threshold rule has nothing to compare against, for the report's "Not analysed reason"."""
+    label = rule_id.value.replace("_", " ").title()
+    return f"no {label} threshold is set, and Help prints no default value for this analysis"
 
 
 @dataclass(frozen=True)
@@ -154,27 +273,131 @@ class ScheduleCheckFinding:
         }
 
 
+@dataclass(frozen=True)
+class _ScheduleCheckScope:
+    """The population each Help analysis is calculated over, shared by rule and base.
+
+    ``evaluate_schedule_checks`` and :func:`schedule_check_rule_populations` read the same
+    object, so a finding count and the base its percentage divides by cannot drift apart and
+    a consumer is never shown a share of a population the rule did not actually look at.
+    """
+
+    activity_ids: frozenset[str]
+    activity_index: Mapping[str, object]
+    relationships: tuple[object, ...]
+    derived_excluded: frozenset[str]
+    logic_excluded: frozenset[str]
+    start_exempt: frozenset[str]
+    progress_excluded: frozenset[str]
+    constraint_target_ids: frozenset[str]
+
+
+def _schedule_check_scope(source: object) -> _ScheduleCheckScope:
+    activities = tuple(getattr(source, "activities", ()))
+    ids = {str(getattr(activity, "id")) for activity in activities}
+    index = {str(getattr(activity, "id")): activity for activity in activities}
+
+    def _matching(predicate) -> frozenset[str]:
+        return frozenset(
+            str(getattr(activity, "id")) for activity in activities if predicate(activity)
+        )
+
+    return _ScheduleCheckScope(
+        activity_ids=frozenset(ids),
+        activity_index=index,
+        relationships=tuple(getattr(source, "relationships", ())),
+        derived_excluded=_matching(
+            lambda activity: _activity_type_value(activity) in _DERIVED_ACTIVITY_TYPES
+        ),
+        # Help p. 124 removes Completed and WBS Summary activities from the Logic analysis.
+        logic_excluded=_matching(
+            lambda activity: _is_completed(activity)
+            or _activity_type_value(activity) in _LOGIC_EXCLUDED_ACTIVITY_TYPES
+        ),
+        # "Started activities and start milestones are not required by this analysis to have
+        # predecessors" - the exemption is only ever about the predecessor half.
+        start_exempt=_matching(
+            lambda activity: _status_value(activity) in _STARTED_STATUSES
+            or _activity_type_value(activity) == _START_MILESTONE_ACTIVITY_TYPE
+        ),
+        # Help p. 52 removes Completed, WBS Summary and Level of Effort from the float analyses,
+        # and p. 39 names the same three kinds for the hard and soft constraint analyses.
+        progress_excluded=_matching(
+            lambda activity: _is_completed(activity)
+            or _activity_type_value(activity) in _PROGRESS_EXCLUDED_ACTIVITY_TYPES
+        ),
+        # Which activities the constraint analyses are asked about at all, including an id the
+        # input does not describe: a constraint on an unknown activity is still a finding, so it
+        # has to sit in the base its percentage divides by.
+        constraint_target_ids=frozenset(
+            str(getattr(constraint, "activity_id"))
+            for constraint in getattr(source, "constraints", ())
+            if isinstance(constraint, ActivityConstraint)
+        ),
+    )
+
+
+def _analysed_relationship_count(scope: _ScheduleCheckScope) -> int:
+    """Count the relationships Help's lag and relationship-type analyses include.
+
+    Each of those parameters prints "Relationships between completed activities are not included
+    in this analysis" (engineering-v26 pages.txt:34424-34441, printed p. 124 of 187), so the base
+    is every edge whose pair is not wholly finished. The open-end and dangling rules still read
+    every edge, because Help gives them no such clause.
+    """
+    analysed = 0
+    for relationship in scope.relationships:
+        predecessor = scope.activity_index.get(str(getattr(relationship, "predecessor_id")))
+        successor = scope.activity_index.get(str(getattr(relationship, "successor_id")))
+        if _is_completed(predecessor) and _is_completed(successor):
+            continue
+        analysed += 1
+    return analysed
+
+
+def _progress_analysed(scope: _ScheduleCheckScope, activity_id: str) -> bool:
+    """Help's float and constraint population, extended to ids the input does not carry.
+
+    A calculated float, or a constraint written against an id the input does not describe, cannot
+    be tested against Help's exclusion clause, so it stays inside both the numerator and the base
+    rather than vanishing from the analysis because the input and the result disagree.
+    """
+    activity = scope.activity_index.get(activity_id)
+    if activity is None:
+        return True
+    return activity_id not in scope.progress_excluded
+
+
 def evaluate_schedule_checks(
     source: object,
     *,
     date_result: object | None = None,
     time_result: object | None = None,
+    thresholds: Mapping[str, object] | None = None,
 ) -> tuple[ScheduleCheckFinding, ...]:
     """Return deterministic findings for one immutable input and result.
 
     ``date_result`` is a ``ScheduleResult`` and ``time_result`` is a
     ``TimeScheduleResult``. At most one is expected; both are optional so the
     input-only rules can be tested and reused without calculating a schedule.
+
+    ``thresholds`` carries the operator's Check Schedule Thresholds settings by the key named in
+    ``THRESHOLD_KEYS``. Only Long Lags has a default, so Large Float and Large Durations stay quiet
+    until a value arrives; the pair of rules that did not run is reported by
+    :func:`schedule_check_analyses`, which has to be given the same mapping.
     """
-    activities = tuple(getattr(source, "activities", ()))
-    relationships = tuple(getattr(source, "relationships", ()))
+    applied = resolve_schedule_check_thresholds(thresholds)
+    long_lag_threshold = applied.get("LONG_LAG_WORKING_DAYS")
+    large_float_threshold = applied.get("LARGE_FLOAT_WORKING_DAYS")
+    large_duration_threshold = applied.get("LARGE_DURATION_WORKING_DAYS")
+    scope = _schedule_check_scope(source)
+    relationships = scope.relationships
     constraints = tuple(getattr(source, "constraints", ()))
-    activity_ids = {str(getattr(activity, "id")) for activity in activities}
-    excluded = {
-        str(getattr(activity, "id"))
-        for activity in activities
-        if _activity_type_value(activity) in _DERIVED_ACTIVITY_TYPES
-    }
+    activity_ids = scope.activity_ids
+    excluded = scope.derived_excluded
+    # Help's Logic population, and the smaller set that is required to have a predecessor.
+    logic_base = activity_ids - scope.logic_excluded
+    open_start_base = logic_base - scope.start_exempt
     has_predecessor = {
         str(getattr(relationship, "successor_id")) for relationship in relationships
     }
@@ -183,8 +406,8 @@ def evaluate_schedule_checks(
     }
 
     findings: list[ScheduleCheckFinding] = []
-    for activity_id in sorted(activity_ids - excluded):
-        if activity_id not in has_predecessor:
+    for activity_id in sorted(logic_base):
+        if activity_id in open_start_base and activity_id not in has_predecessor:
             findings.append(
                 ScheduleCheckFinding(
                     rule_id=ScheduleCheckRuleId.OPEN_START,
@@ -205,14 +428,20 @@ def evaluate_schedule_checks(
                 )
             )
 
-    for constraint in constraints:
-        _append_constraint_finding(findings, constraint)
+    findings.extend(_constraint_findings_by_activity(scope, constraints))
 
     for relationship in relationships:
         lag = _lag_value(relationship)
         if lag < 0:
             predecessor_id = str(getattr(relationship, "predecessor_id"))
             successor_id = str(getattr(relationship, "successor_id"))
+            if _is_completed(scope.activity_index.get(predecessor_id)) and _is_completed(
+                scope.activity_index.get(successor_id)
+            ):
+                # Help p. 124: "Relationships between completed activities are not included in
+                # this analysis." The same clause is applied to the positive- and long-lag rules
+                # below, so a finished pair cannot be reported once and exempted the next line.
+                continue
             relationship_type = _enum_value(getattr(relationship, "type", ""))
             findings.append(
                 ScheduleCheckFinding(
@@ -233,7 +462,7 @@ def evaluate_schedule_checks(
                 )
             )
 
-    activity_index = {str(getattr(activity, "id")): activity for activity in activities}
+    activity_index = scope.activity_index
     predecessors: dict[str, list[tuple[str, str]]] = {}
     successors: dict[str, list[tuple[str, str]]] = {}
     for relationship in relationships:
@@ -270,7 +499,7 @@ def evaluate_schedule_checks(
                     details={**relationship_details, "lag": str(lag)},
                 )
             )
-        if lag > LONG_LAG_WORKING_DAYS:
+        if long_lag_threshold is not None and lag > long_lag_threshold:
             findings.append(
                 ScheduleCheckFinding(
                     rule_id=ScheduleCheckRuleId.LONG_LAG,
@@ -278,14 +507,14 @@ def evaluate_schedule_checks(
                     message=(
                         f"relationship {predecessor_id} -> {successor_id} "
                         f"({relationship_type}) carries a lag of {lag}, over the "
-                        f"{LONG_LAG_WORKING_DAYS} working-day threshold"
+                        f"{long_lag_threshold} working-day threshold"
                     ),
                     activity_id=successor_id,
                     relationship_id=pair,
                     details={
                         **relationship_details,
                         "lag": str(lag),
-                        "threshold_working_days": str(LONG_LAG_WORKING_DAYS),
+                        "threshold_working_days": str(long_lag_threshold),
                     },
                 )
             )
@@ -374,6 +603,7 @@ def evaluate_schedule_checks(
                 )
             )
 
+    findings.extend(_large_duration_findings(scope, threshold=large_duration_threshold))
     findings.extend(_progress_date_findings(source, activity_index, activity_ids, excluded,
                                             date_result=date_result, time_result=time_result))
 
@@ -381,6 +611,8 @@ def evaluate_schedule_checks(
         for activity_id, value in sorted(
             getattr(date_result, "floats", {}).items(), key=lambda item: str(item[0])
         ):
+            if not _progress_analysed(scope, str(activity_id)):
+                continue
             total_float = getattr(value, "total_float", None)
             if isinstance(total_float, Decimal):
                 negative = total_float < 0
@@ -390,13 +622,31 @@ def evaluate_schedule_checks(
                 negative = False
             if negative:
                 findings.append(_negative_float_finding(str(activity_id), total_float))
+        findings.extend(
+            _large_float_findings(
+                scope,
+                getattr(date_result, "floats", {}),
+                threshold=large_float_threshold,
+                time_aware=False,
+            )
+        )
     elif time_result is not None:
         for activity_id, value in sorted(
             getattr(time_result, "floats", {}).items(), key=lambda item: str(item[0])
         ):
+            if not _progress_analysed(scope, str(activity_id)):
+                continue
             total_float = getattr(value, "total_float_value", None)
             if isinstance(total_float, Decimal) and total_float < 0:
                 findings.append(_negative_float_finding(str(activity_id), total_float))
+        findings.extend(
+            _large_float_findings(
+                scope,
+                getattr(time_result, "floats", {}),
+                threshold=large_float_threshold,
+                time_aware=True,
+            )
+        )
 
     return tuple(
         sorted(
@@ -417,13 +667,16 @@ def schedule_check_analyses(
     *,
     date_result: object | None = None,
     time_result: object | None = None,
+    thresholds: Mapping[str, object] | None = None,
 ) -> tuple[dict[str, str], ...]:
     """Name the declared analyses this calculation cannot run, with the reason.
 
     A rule listed here is left out of the payload's ``rules`` so a consumer reads it
     as "not analyzed". Listing it with a zero count would say "analyzed and clean",
     which is the failure mode Help's own dialog avoids by graying out an analysis
-    whose parameter is missing.
+    whose parameter is missing. That is why ``thresholds`` has to be the same mapping
+    :func:`evaluate_schedule_checks` was given: a threshold rule counted without a value
+    would otherwise arrive as a clean zero.
     """
     has_dates = date_result is not None or time_result is not None
     entries: list[dict[str, str]] = []
@@ -435,7 +688,139 @@ def schedule_check_analyses(
         else:
             continue
         entries.append({"rule_id": rule_id.value, "reason": reason})
+    applied = resolve_schedule_check_thresholds(thresholds)
+    scope = _schedule_check_scope(source)
+    calculated = date_result if date_result is not None else time_result
+    # The time-aware path is the only one that stamps a unit on its floats, so it is the only one
+    # whose readings have to be checked before they can be compared with a working-day value.
+    time_aware = date_result is None
+    for rule_id in _THRESHOLD_RULES:
+        if THRESHOLD_KEY_BY_RULE[rule_id.value] not in applied:
+            entries.append({"rule_id": rule_id.value, "reason": _threshold_reason(rule_id)})
+            continue
+        if rule_id is ScheduleCheckRuleId.LARGE_FLOAT:
+            if not has_dates:
+                entries.append(
+                    {
+                        "rule_id": rule_id.value,
+                        "reason": "the answer carries no calculated float to compare with the "
+                        "threshold",
+                    }
+                )
+                continue
+            if not _large_float_ids(
+                scope, getattr(calculated, "floats", {}), time_aware=time_aware
+            ):
+                entries.append(
+                    {
+                        "rule_id": rule_id.value,
+                        "reason": "no activity in this calculation states a total float in working "
+                        "days, so the threshold has nothing to compare",
+                    }
+                )
+                continue
+        if rule_id is ScheduleCheckRuleId.LARGE_DURATION and not _large_duration_ids(scope):
+            entries.append(
+                {
+                    "rule_id": rule_id.value,
+                    "reason": "no activity in the input states a remaining duration this analysis "
+                    "can read",
+                }
+            )
     return tuple(entries)
+
+
+def schedule_check_rule_populations(
+    source: object,
+    *,
+    date_result: object | None = None,
+    time_result: object | None = None,
+) -> dict[str, int]:
+    """Return the population each excluded rule actually analysed, keyed by rule id.
+
+    Help prints an exclusion clause on most of its analyses - "Completed, WBS Summary, and Level
+    of Effort activities are not included in this analysis" (printed p. 52 and p. 39 of 187),
+    "Relationships between completed activities are not included in this analysis" (p. 124) - and
+    a percentage over the whole project would then divide a shrunken numerator by an unshrunk
+    denominator: a schedule of mostly finished work reads as clean without anything being checked
+    harder. A rule absent from this mapping has no exclusion clause, so its base stays the
+    payload's ``population``.
+    """
+    scope = _schedule_check_scope(source)
+    relationships_analysed = _analysed_relationship_count(scope)
+    logic_base = scope.activity_ids - scope.logic_excluded
+    # Every activity-centred rule that drops only the derived types - the dangling pair, the
+    # out-of-sequence pair and the progress-date cases - reads this base.
+    structure_base = scope.activity_ids - scope.derived_excluded
+    # Help's constraint analyses are a percentage of the activities left after its own
+    # exclusions, plus any id a constraint names that the input never described.
+    constraint_base = (scope.activity_ids - scope.progress_excluded) | (
+        scope.constraint_target_ids - scope.activity_ids
+    )
+    populations: dict[str, int] = {
+        ScheduleCheckRuleId.OPEN_START.value: len(logic_base - scope.start_exempt),
+        ScheduleCheckRuleId.OPEN_FINISH.value: len(logic_base),
+        ScheduleCheckRuleId.MANDATORY_CONSTRAINT.value: len(constraint_base),
+        ScheduleCheckRuleId.ACTIVITY_CONSTRAINT.value: len(constraint_base),
+        ScheduleCheckRuleId.NEGATIVE_LAG.value: relationships_analysed,
+        ScheduleCheckRuleId.POSITIVE_LAG.value: relationships_analysed,
+        ScheduleCheckRuleId.LONG_LAG.value: relationships_analysed,
+        ScheduleCheckRuleId.NON_FINISH_TO_START.value: relationships_analysed,
+        ScheduleCheckRuleId.OUT_OF_SEQUENCE.value: len(structure_base),
+        ScheduleCheckRuleId.DANGLING_START.value: len(structure_base),
+        ScheduleCheckRuleId.DANGLING_FINISH.value: len(structure_base),
+        ScheduleCheckRuleId.INVALID_PROGRESS_DATE.value: len(structure_base),
+        # Both duration analyses state their own base because both carry an exclusion clause, so a
+        # reader divides by what was measurable rather than by the whole project.
+        ScheduleCheckRuleId.LARGE_DURATION.value: len(_large_duration_ids(scope)),
+    }
+    calculated = date_result if date_result is not None else time_result
+    if calculated is not None:
+        # Help p. 52 counts "activities calculated by the scheduler", so the float analyses are
+        # measured over the activities this calculation produced a float for.
+        populations[ScheduleCheckRuleId.NEGATIVE_FLOAT.value] = len(
+            {
+                str(activity_id)
+                for activity_id in getattr(calculated, "floats", {})
+                if _progress_analysed(scope, str(activity_id))
+            }
+        )
+        populations[ScheduleCheckRuleId.LARGE_FLOAT.value] = len(
+            _large_float_ids(
+                scope,
+                getattr(calculated, "floats", {}),
+                time_aware=date_result is None,
+            )
+        )
+    return populations
+
+
+def _rule_entry(
+    rule: ScheduleCheckRule, count: int, populations: Mapping[str, int]
+) -> dict[str, object]:
+    """One rule's answer, plus the population its count is a share of when they differ.
+
+    ``analysed`` is absent unless the engine shrank that rule's population to honour one of
+    Help's exclusion clauses, so an old consumer divides by the payload's ``population`` exactly as
+    it did before. A count larger than its own base is refused here rather than shipped: it means
+    a rule's loop and its base drifted apart, and a report that divides by one while counting the
+    other is worse than no report.
+    """
+    entry: dict[str, object] = {
+        "rule_id": rule.rule_id.value,
+        "severity": rule.severity.value,
+        "count": count,
+    }
+    base = populations.get(rule.rule_id.value)
+    if base is None:
+        return entry
+    if base < count:
+        raise ValueError(
+            f"schedule check rule {rule.rule_id.value} reports {count} findings over an analysed "
+            f"base of {base}"
+        )
+    entry["analysed"] = int(base)
+    return entry
 
 
 def build_schedule_check_payload(
@@ -447,6 +832,8 @@ def build_schedule_check_payload(
     calculation_run_identity: str,
     population: Mapping[str, int] | None = None,
     not_run: Sequence[Mapping[str, object]] = (),
+    rule_populations: Mapping[str, int] | None = None,
+    thresholds: Mapping[str, object] | None = None,
 ) -> dict[str, object]:
     counts: dict[str, int] = {
         ScheduleCheckSeverity.ERROR.value: 0,
@@ -459,6 +846,11 @@ def build_schedule_check_payload(
     for finding in findings:
         counts[finding.severity.value] += 1
         rule_counts[finding.rule_id] += 1
+    populations: dict[str, int] = {}
+    for rule_id, base in (rule_populations or {}).items():
+        if rule_id not in _RULE_ORDER:
+            raise ValueError(f"schedule check base {rule_id!r} is not a declared rule")
+        populations[rule_id] = int(base)
     skipped: dict[str, str] = {}
     for entry in not_run:
         rule_id = str(entry.get("rule_id", ""))
@@ -476,22 +868,25 @@ def build_schedule_check_payload(
         "snapshot_id": snapshot_id,
         "snapshot_hash": snapshot_hash,
         "calculation_run_identity": calculation_run_identity,
-        # Help p.34 expresses every target as a percentage of activities or
-        # relationships. These are those denominators, counted from the same
-        # input the findings came from so the report never guesses one.
+        # Help's parameter sheet expresses every target as a percentage of activities or
+        # relationships (printed p. 124 and p. 52 of 187). These are the whole-project
+        # denominators, counted from the same input the findings came from so the report never
+        # guesses one; a rule whose own analysis excluded part of that population carries its
+        # true base in ``rules[].analysed``.
         "population": {
             "activities": int((population or {}).get("activities", 0)),
             "relationships": int((population or {}).get("relationships", 0)),
         },
-        # The values a rule divides by when Help leaves the number to the operator.
-        "thresholds": dict(SCHEDULE_CHECK_THRESHOLDS),
+        # The values the threshold rules were actually counted against. Echoed per run rather than
+        # read from a constant so a report cannot claim a percentage measured with a number the
+        # engine did not use; a rule with no value appears in ``not_run`` and has no key here.
+        "thresholds": {
+            key: str(value)
+            for key, value in resolve_schedule_check_thresholds(thresholds).items()
+        },
         "counts": {"total": len(findings), **counts},
         "rules": [
-            {
-                "rule_id": rule.rule_id.value,
-                "severity": rule.severity.value,
-                "count": rule_counts[rule.rule_id],
-            }
+            _rule_entry(rule, rule_counts[rule.rule_id], populations)
             for rule in SCHEDULE_CHECK_RULES
             if rule.rule_id.value not in skipped
         ],
@@ -505,37 +900,77 @@ def build_schedule_check_payload(
 
 
 
-def _append_constraint_finding(
-    findings: list[ScheduleCheckFinding], constraint: object
-) -> None:
-    if not isinstance(constraint, ActivityConstraint):
-        return
-    constraint_type = constraint.type.value
-    mandatory = constraint.type in _MANDATORY_TYPES
-    findings.append(
-        ScheduleCheckFinding(
-            rule_id=(
-                ScheduleCheckRuleId.MANDATORY_CONSTRAINT
-                if mandatory
-                else ScheduleCheckRuleId.ACTIVITY_CONSTRAINT
-            ),
-            severity=(
-                ScheduleCheckSeverity.WARNING
-                if mandatory
-                else ScheduleCheckSeverity.INFO
-            ),
-            message=(
-                f"activity {constraint.activity_id} carries "
-                f"{constraint_type} on {constraint.date.isoformat()}"
-            ),
-            activity_id=constraint.activity_id,
-            details={
-                "constraint_type": constraint_type,
-                "constraint_date": constraint.date.isoformat(),
-                "mandatory": mandatory,
-            },
+def _constraint_findings_by_activity(
+    scope: _ScheduleCheckScope, constraints: tuple[object, ...]
+) -> list[ScheduleCheckFinding]:
+    """Help's two constraint analyses, one finding per activity.
+
+    The Constraints tab analyses "the percentage of activities that have constraints applied" and
+    removes "Completed activities, WBS Summary activities, Level of Effort activities, and start
+    constraints on started activities" from both of them (engineering-v26 pages.txt:30045-30058,
+    printed p. 39 of 187). Counting one finding per constraint would let an activity with three
+    constraints weigh three times against a population counted once, which is the mistake the
+    activity-centred rules above already refuse.
+    """
+    kept: dict[str, dict[str, list[str]]] = {}
+    for constraint in constraints:
+        if not isinstance(constraint, ActivityConstraint):
+            continue
+        activity = scope.activity_index.get(constraint.activity_id)
+        if not _progress_analysed(scope, constraint.activity_id):
+            continue
+        if (
+            constraint.type in _START_CONSTRAINT_TYPES
+            and activity is not None
+            and _status_value(activity) in _STARTED_STATUSES
+        ):
+            # "start constraints applied to started activities are not included in this analysis".
+            continue
+        bucket = kept.setdefault(
+            constraint.activity_id, {"hard": [], "soft": [], "hard_dates": [], "soft_dates": []}
         )
-    )
+        if constraint.type in _MANDATORY_TYPES:
+            bucket["hard"].append(constraint.type.value)
+            bucket["hard_dates"].append(constraint.date.isoformat())
+        else:
+            bucket["soft"].append(constraint.type.value)
+            bucket["soft_dates"].append(constraint.date.isoformat())
+    findings: list[ScheduleCheckFinding] = []
+    for activity_id in sorted(kept):
+        bucket = kept[activity_id]
+        for mandatory, types, dates in (
+            (True, bucket["hard"], bucket["hard_dates"]),
+            (False, bucket["soft"], bucket["soft_dates"]),
+        ):
+            if not types:
+                continue
+            joined_types = _joined_ids(sorted(set(types)))
+            joined_dates = _joined_ids(sorted(set(dates)))
+            findings.append(
+                ScheduleCheckFinding(
+                    rule_id=(
+                        ScheduleCheckRuleId.MANDATORY_CONSTRAINT
+                        if mandatory
+                        else ScheduleCheckRuleId.ACTIVITY_CONSTRAINT
+                    ),
+                    severity=(
+                        ScheduleCheckSeverity.WARNING if mandatory else ScheduleCheckSeverity.INFO
+                    ),
+                    message=(
+                        f"activity {activity_id} carries "
+                        f"{'constraint' if len(types) == 1 else 'constraints'} {joined_types} "
+                        f"on {joined_dates}"
+                    ),
+                    activity_id=activity_id,
+                    details={
+                        "constraint_types": joined_types,
+                        "constraint_dates": joined_dates,
+                        "constraint_count": len(types),
+                        "mandatory": mandatory,
+                    },
+                )
+            )
+    return findings
 
 
 def _negative_float_finding(activity_id: str, total_float: object) -> ScheduleCheckFinding:
@@ -548,6 +983,153 @@ def _negative_float_finding(activity_id: str, total_float: object) -> ScheduleCh
     )
 
 
+def _float_working_days(value: object, *, time_aware: bool) -> Decimal | None:
+    """One activity's total float in working days, or None when the record is not readable as days.
+
+    The date path stores total float as a count of working days. The time path stamps every float
+    with the unit its activity was scheduled in (time_schedule.py:36-47), and a working-hour float
+    only becomes days through the calendar's Hours per Time Period, which this layer is not given.
+    Such an activity is left out of Large Float entirely - numerator and base both - rather than
+    converted on an assumed day length, which would report a percentage nothing measured.
+    """
+    if not time_aware:
+        raw: object = getattr(value, "total_float", None)
+    else:
+        if _enum_value(getattr(value, "float_unit", None)) != _TIME_DAY_FLOAT_UNIT:
+            return None
+        raw = getattr(value, "total_float_value", None)
+    if isinstance(raw, bool) or not isinstance(raw, (Decimal, int, float)):
+        return None
+    try:
+        return Decimal(str(raw))
+    except Exception:
+        return None
+
+
+def _large_float_ids(
+    scope: _ScheduleCheckScope, floats: object, *, time_aware: bool
+) -> set[str]:
+    """The activities Help's Large Float analysis can read a float for.
+
+    Help p. 52 excludes Completed, WBS Summary and Level of Effort activities, and Ch.6 counts the
+    analysis over "activities calculated by the scheduler", so an id with no float record is outside
+    the base. An id the calculation produced a float for but the input never described stays inside,
+    exactly as it does for Negative Float - the two float rules cannot disagree about their
+    population.
+    """
+    if not isinstance(floats, Mapping):
+        return set()
+    return {
+        str(activity_id)
+        for activity_id, value in floats.items()
+        if _progress_analysed(scope, str(activity_id))
+        and _float_working_days(value, time_aware=time_aware) is not None
+    }
+
+
+def _large_float_findings(
+    scope: _ScheduleCheckScope,
+    floats: object,
+    *,
+    threshold: Decimal | None,
+    time_aware: bool,
+) -> list[ScheduleCheckFinding]:
+    """Help p. 52's "Large Float": activities whose total float is greater than the operator's value.
+
+    The comparison is strict because Help says "greater than", so an activity sitting exactly on the
+    threshold is not a finding. One activity is one finding whatever its float, matching the
+    percentage-of-activities wording the parameter sheet uses.
+    """
+    if threshold is None:
+        return []
+    findings: list[ScheduleCheckFinding] = []
+    for activity_id in sorted(_large_float_ids(scope, floats, time_aware=time_aware)):
+        days = _float_working_days(floats[activity_id], time_aware=time_aware)  # type: ignore[index]
+        if days is None or days <= threshold:
+            continue
+        findings.append(
+            ScheduleCheckFinding(
+                rule_id=ScheduleCheckRuleId.LARGE_FLOAT,
+                severity=ScheduleCheckSeverity.WARNING,
+                message=(
+                    f"activity {activity_id} has total float of {days} working days, over the "
+                    f"{threshold} working-day threshold"
+                ),
+                activity_id=activity_id,
+                details={
+                    "total_float": str(days),
+                    "threshold_working_days": str(threshold),
+                },
+            )
+        )
+    return findings
+
+
+def _remaining_duration_days(activity: object) -> Decimal | None:
+    """Remaining duration in working days, or None when the input does not state one.
+
+    This is the reading the CPM pass itself uses: Remaining Duration once an activity has started,
+    nothing after it finishes, otherwise the budgeted duration (schedule.py:83-94). Sharing that one
+    function is what keeps the analysis and the schedule from disagreeing about "remaining".
+    """
+    try:
+        raw: object = _remaining_cpm_duration(activity)  # type: ignore[arg-type]
+    except (AttributeError, TypeError):
+        return None
+    if isinstance(raw, bool) or not isinstance(raw, (Decimal, int, float)):
+        return None
+    try:
+        return Decimal(str(raw))
+    except Exception:
+        return None
+
+
+def _large_duration_ids(scope: _ScheduleCheckScope) -> set[str]:
+    """The activities Help's Large Durations analysis can read a remaining duration for."""
+    return {
+        activity_id
+        for activity_id in scope.activity_ids - scope.progress_excluded
+        if _remaining_duration_days(scope.activity_index.get(activity_id)) is not None
+    }
+
+
+def _large_duration_findings(
+    scope: _ScheduleCheckScope, *, threshold: Decimal | None
+) -> list[ScheduleCheckFinding]:
+    """Help p. 52's "Large Durations": activities whose remaining duration exceeds the value.
+
+    A stored fact, so unlike the float analyses this one answers a schedule that has never been
+    calculated - which is why it needs the operator's threshold rather than a date result to know
+    whether it ran at all.
+    """
+    if threshold is None:
+        return []
+    findings: list[ScheduleCheckFinding] = []
+    for activity_id in sorted(_large_duration_ids(scope)):
+        days = _remaining_duration_days(scope.activity_index.get(activity_id))
+        if days is None or days <= threshold:
+            continue
+        activity = scope.activity_index.get(activity_id)
+        findings.append(
+            ScheduleCheckFinding(
+                rule_id=ScheduleCheckRuleId.LARGE_DURATION,
+                severity=ScheduleCheckSeverity.WARNING,
+                message=(
+                    f"activity {activity_id} has a remaining duration of {days} working days, over "
+                    f"the {threshold} working-day threshold"
+                ),
+                activity_id=activity_id,
+                details={
+                    "remaining_duration": str(days),
+                    "threshold_working_days": str(threshold),
+                    "activity_type": _activity_type_value(activity) or "",
+                    "status": _status_value(activity) or "",
+                },
+            )
+        )
+    return findings
+
+
 def _progress_date_findings(
     source: object,
     activity_index: Mapping[str, object],
@@ -557,7 +1139,7 @@ def _progress_date_findings(
     date_result: object | None,
     time_result: object | None,
 ) -> list[ScheduleCheckFinding]:
-    """Help p.51's three invalid-progress-date cases, against the calculation's data date.
+    """Help p.52's three invalid-progress-date cases, against the calculation's data date.
 
     "Invalid dates for not started activities are start dates earlier than the data date.
     Invalid dates for in progress activities are remaining early start dates earlier than
@@ -697,14 +1279,18 @@ def _lag_value(relationship: object) -> Decimal:
 
 
 __all__ = [
+    "DEFAULT_SCHEDULE_CHECK_THRESHOLDS",
     "LONG_LAG_WORKING_DAYS",
     "SCHEDULE_CHECK_RULES",
-    "SCHEDULE_CHECK_THRESHOLDS",
+    "THRESHOLD_KEYS",
+    "THRESHOLD_KEY_BY_RULE",
     "ScheduleCheckFinding",
     "ScheduleCheckRule",
     "ScheduleCheckRuleId",
     "ScheduleCheckSeverity",
     "build_schedule_check_payload",
     "evaluate_schedule_checks",
+    "resolve_schedule_check_thresholds",
     "schedule_check_analyses",
+    "schedule_check_rule_populations",
 ]
