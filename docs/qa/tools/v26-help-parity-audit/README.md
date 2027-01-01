@@ -557,7 +557,7 @@ artifact.
   and the pending-patch booking, `docs/qa/tools/v26-help-parity-audit/README.md:208-213` and
   `docs/qa/tools/v26-help-parity-audit/README.md:218-222`, not the reachability paragraph they landed on; and KB-04b's
   row cited lines 469-472 of `tests/test_key_matrix_check.py` for a shallow skip when that leg reads the carry file and
-  never skips, while `tests/test_key_matrix_check.py:510-513` is the check and the skip it describes. Both tables were
+  never skips, while `tests/test_key_matrix_check.py:511-514` is the check and the skip it describes. Both tables were
   then re-emitted on the merged head: 396 cites across 5 ledgers, and the prose table moves only by the five cites this
   note adds - 773 to 778 as 428 full-path, 320 basename-unique, 22 suffix-unique, 8 cell-qualified - with both scopes
   green.

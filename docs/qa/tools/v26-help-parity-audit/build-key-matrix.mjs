@@ -182,6 +182,22 @@ function relativeRoot(root) {
 
 const SHELL = "apps/web/src/workspace-desktop-shell.ts";
 
+/**
+ * K133's note names three rows of the shell source. They used to be typed into the prose, so any edit above them
+ * left the generator publishing a coordinate it had not measured - which is what the path-claims leg found after
+ * origin/main was merged and the shell moved six lines. The note is rebuilt every run, so no ledger re-pin can
+ * repair that: the number has to be true at generation. The rows are read off the file by their unique id anchor,
+ * and an anchor the file does not answer with exactly one line degrades to a named, line-less cite rather than to
+ * a stale number.
+ */
+const SHELL_SOURCE = existsSync(join(REPO_ROOT, SHELL))
+  ? readFileSync(join(REPO_ROOT, SHELL), "utf8").split(/\r?\n/) : [];
+function shellRowCite(anchor, what) {
+  const hits = [];
+  SHELL_SOURCE.forEach((line, i) => { if (line.includes(anchor)) hits.push(i + 1); });
+  return hits.length === 1 ? `${SHELL}:${hits[0]}` : `${SHELL} (${what})`;
+}
+
 const readTsv = (p) => {
   if (!existsSync(p)) return [];
   const [head, ...body] = readFileSync(p, "utf8").trim().split(/\r?\n/);
@@ -1422,7 +1438,7 @@ const ROW_DISPOSITIONS = new Map([
     code: "RESOLVED_BY_CB18",
     cite: `${DISPOSITIONS.inventory} row 57 "Level Resources" - Implemented (CB-16); apps/web/e2e/level-resources-v26.mjs scenario S5`,
     why: "CB-18 moved the documented chord from CUBI's invented shortcut.schedule-options to shortcut.leveling -> dialog.level-resources, the dialog CB-16 shipped, so pressing Help's <Shift>+<F9> now raises the Level Resources dialog and reaches its catalogue read.",
-    note: "CB-18 moved Help's <Shift>+<F9> off CUBI's invented shortcut.schedule-options onto shortcut.leveling -> dialog.level-resources, the dialog CB-16 shipped. The premise that blocked the row was CUBI's own catalogue, not a missing Help reference: the leveling row sat on <F7> marked \"not available yet\" and workspace-dialog-inventory.md row 57 still read \"Missing\". Help v26 (Using Shortcut Keys, PDF p.46 / printed p.17) lists exactly three chords - <F9> Schedule, <Shift>+<F9> Level Resources, <Shift>+<F12> Disable Auto-Reorganization - and gives Schedule options no key at all (docs/reference/help/engineering-v26/pages.txt:2261-2263, corroborated by the Tools toolbar row at :5743), which is why Schedule options keeps its Project menu row (apps/web/src/workspace-desktop-shell.ts:2068) and the schedule window's Options toolbar button (apps/web/src/workspace-desktop-shell.ts:2433) while <F7> stays unclaimed for Help's Spell Check. The leveling row stays gated by caps.hasActivities (apps/web/src/workspace-desktop-shell.ts:2130), which the scan declares conditional, so a grey row in a dialogue dump cannot decide it. Measured twice over: apps/web/e2e/level-resources-v26.mjs scenario S5 on the preview built from c09ad9f27 (GET /p6/level-resources requests 4 -> 5), and the stage44 direct-chord probe on gitHead 45d2c2b05, whose witness is activation dialog + focus-into-control:input[number] with effect EXECUTED_DIALOG, dialogs [] -> [level-resources], shell preventDefault=true and no api write. KB-03 also delivered the re-baseline gap CB-18 parked here: the committed cubi-shortcut-catalogue.tsv is regenerated against this shell (27 rows, scan-shortcut-catalogue.mjs --check green) and the dialogue dumps are re-staged as stage44 on gitHead 45d2c2b05, so the row joins Help's chord to the binding that ships instead of to the pre-CB-18 snapshot.",
+    note: `CB-18 moved Help's <Shift>+<F9> off CUBI's invented shortcut.schedule-options onto shortcut.leveling -> dialog.level-resources, the dialog CB-16 shipped. The premise that blocked the row was CUBI's own catalogue, not a missing Help reference: the leveling row sat on <F7> marked \"not available yet\" and workspace-dialog-inventory.md row 57 still read \"Missing\". Help v26 (Using Shortcut Keys, PDF p.46 / printed p.17) lists exactly three chords - <F9> Schedule, <Shift>+<F9> Level Resources, <Shift>+<F12> Disable Auto-Reorganization - and gives Schedule options no key at all (docs/reference/help/engineering-v26/pages.txt:2261-2263, corroborated by the Tools toolbar row at :5743), which is why Schedule options keeps its Project menu row (${shellRowCite('id: "project.schedule-options"', "the Project menu row")}) and the schedule window's Options toolbar button (${shellRowCite('id: "toolbar.schedule-options"', "the schedule window Options toolbar button")}) while <F7> stays unclaimed for Help's Spell Check. The leveling row stays gated by caps.hasActivities (${shellRowCite('id: "tools.level-resources"', "the Tools menu Level Resources row")}), which the scan declares conditional, so a grey row in a dialogue dump cannot decide it. Measured twice over: apps/web/e2e/level-resources-v26.mjs scenario S5 on the preview built from c09ad9f27 (GET /p6/level-resources requests 4 -> 5), and the stage44 direct-chord probe on gitHead 45d2c2b05, whose witness is activation dialog + focus-into-control:input[number] with effect EXECUTED_DIALOG, dialogs [] -> [level-resources], shell preventDefault=true and no api write. KB-03 also delivered the re-baseline gap CB-18 parked here: the committed cubi-shortcut-catalogue.tsv is regenerated against this shell (27 rows, scan-shortcut-catalogue.mjs --check green) and the dialogue dumps are re-staged as stage44 on gitHead 45d2c2b05, so the row joins Help's chord to the binding that ships instead of to the pre-CB-18 snapshot.`,
   }],
   ["K134", {
     status: "VERIFIED",

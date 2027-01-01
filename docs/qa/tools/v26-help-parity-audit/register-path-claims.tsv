@@ -211,9 +211,9 @@ keyboard	ENG-KEY-K130	131	6	apps/web/src/workspace-desktop-shell.ts:2658-2714	fu
 keyboard	ENG-KEY-K130	131	13	pages.txt:2092	cell-qualified	docs/reference/help/engineering-v26/pages.txt	help	6	Alt-E, S                                               Spell Check
 keyboard	ENG-KEY-K131	132	6	apps/web/src/workspace-desktop-shell.ts:2658-2714	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	code?: string;
 keyboard	ENG-KEY-K132	133	6	apps/web/src/workspace-desktop-shell.ts:2698	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "shortcut.schedule", label: { en: "Schedule activities", fa: "زمان‌بندی فع
-keyboard	ENG-KEY-K133	134	13	apps/web/src/workspace-desktop-shell.ts:2068	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	command: "project.add-activity",
-keyboard	ENG-KEY-K133	134	13	apps/web/src/workspace-desktop-shell.ts:2130	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	// runs an existing command or opens an existing canonical window; no
-keyboard	ENG-KEY-K133	134	13	apps/web/src/workspace-desktop-shell.ts:2433	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "toolbar.help", label: { en: "Help", fa: "راهنما" }, title: { en: "Keyboar
+keyboard	ENG-KEY-K133	134	13	apps/web/src/workspace-desktop-shell.ts:2086	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "project.schedule-options", label: { en: "Schedule options", fa: "تنظیمات 
+keyboard	ENG-KEY-K133	134	13	apps/web/src/workspace-desktop-shell.ts:2148	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "tools.level-resources", label: { en: "Level Resources…", fa: "ترازبندی من
+keyboard	ENG-KEY-K133	134	13	apps/web/src/workspace-desktop-shell.ts:2451	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "toolbar.schedule-options", label: { en: "Options", fa: "تنظیمات" }, title
 keyboard	ENG-KEY-K133	134	6	apps/web/src/workspace-desktop-shell.ts:2712	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "shortcut.leveling", label: { en: "Level Resources", fa: "ترازبندی منابع" 
 keyboard	ENG-KEY-K133	134	13	docs/reference/help/engineering-v26/pages.txt:2261-2263	full-path	docs/reference/help/engineering-v26/pages.txt	help	1	<F9>                                                        Schedule
 keyboard	ENG-KEY-K134	135	6	apps/web/src/workspace-desktop-shell.ts:2718	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	{ id: "shortcut.auto-reorg", label: { en: "Disable Auto-Reorganization", fa: "غی
