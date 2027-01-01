@@ -2731,9 +2731,20 @@ def build_project_lifecycle_wsgi_app(
         audit_recorder=central_audit_recorder,
         clock=clock,
     )
+    # Fill Down is the engine in activity_fill_down_api.py over the same three parts: the activity
+    # master API it writes every row through (so the door Activity Details uses is also the door a
+    # fill uses), the repository it reads the source column from, and the boundary that makes a
+    # refusal on the fourth row undo the first three. build_fill_down_routes returns None when one is
+    # missing, or when the repository and the boundary provably sit on two different connections.
     fill_down_routes = build_fill_down_routes(
+        activity_api=activity_master_api,
+        activity_repository=activity_master_repository,
+        transaction_manager=activity_progress_transaction_manager,
         lifecycle_api=lifecycle_api,
+        administration_api=administration_api,
         authorization_policy=authorization_policy,
+        audit_recorder=central_audit_recorder,
+        clock=clock,
     )
     project_checker_routes = _build_project_checker_routes(
         activities=activity_master_repository,

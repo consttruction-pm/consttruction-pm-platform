@@ -139,6 +139,14 @@ CI_CERTIFIABLE = [
     # reads, and the row can be booked off a CI artifact rather than an isolated exit code.
     "workspace-visual-acceptance-v26",
 
+    # K023 (line 2): the §6 Edit > Dissolve walk writes through the served UI and reverts in the same
+    # scenario, so its artifact is the only record that the command was witnessed against a real preview
+    # rather than a unit double. It boots its own runtime through `witness-boot.mjs`, stamps its own verdict,
+    # and writes under its own stem, so `violations()` measures empty for it here and the four rules keep it
+    # that way. Its register row still waits for a CI batch — see the pinned name in
+    # `UNREGISTERED_BASELINE` in tests/test_e2e_harness_register_census.py.
+    "dissolve-v26",
+
     # REG-CI-4 (line 2, witness governance): eight register rows carried a VERIFIED status whose evidence column
     # named a local run rather than a CI witness - register lines 3, 11, 28, 29, 30, 31, 51 and 54 at
     # `ef4d11c9b`, all reading `isolated-log` or `artifact-json`. The census pin

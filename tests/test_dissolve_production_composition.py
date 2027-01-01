@@ -23,6 +23,9 @@ A pass means:
 * the write lands in the session's partition and in no other tenant's identically-named rows;
 * a stale dialog, a mixed-unit ``Retain lag`` pair, a missing privilege box and a read-only role each
   leave every row exactly as they found it, including the links the command would have created;
+* an account whose Engineering module is off is refused by the Module Access door - ``MODULE_DENIED``,
+  asked with the session's own user, tenant and roles - before the project is opened or a single
+  matrix box is consulted, so neither the rejoin nor the delete is ever attempted;
 * a composition without its stores does not get a half-wired family, and the namespace answers
   404 - the lifecycle router's own - rather than the 501 this unit exists to remove.
 """
@@ -54,7 +57,12 @@ from construction_pm.schedule_calculation_context_repository import (
 from construction_pm.schedule_input_snapshot_repository import (
     SQLiteScheduleInputSnapshotRepository,
 )
-from construction_pm.privilege_gates import PRIVILEGE_DENIED, GateDecision
+from construction_pm.privilege_gates import (
+    ENGINEERING_MODULE,
+    MODULE_DENIED,
+    PRIVILEGE_DENIED,
+    GateDecision,
+)
 from construction_pm.relationship_master_repository import (
     RelationshipMaster,
     SQLiteRelationshipMasterRepository,
@@ -126,8 +134,10 @@ class _DenyBoxes:
         self.deny = deny
         self.module_allowed = module_allowed
         self.routes: list[object] = []
+        self.modules: list[dict] = []
 
     def module_gate(self, **kwargs):
+        self.modules.append(kwargs)
         return GateDecision(self.module_allowed, "profile-granted" if self.module_allowed else "profile-denied")
 
     def mutation_gate(self, auth, *, route):
@@ -575,6 +585,74 @@ def test_a_reader_cannot_dissolve_and_nothing_is_written():
         ]
         assert fixture["activities"].get(SCOPE, "B") is not None
         assert [event["action"] for event in audits] == ["activity.dissolve.denied"]
+    finally:
+        fixture["connection"].close()
+
+
+def test_a_module_denial_refuses_the_command_before_the_project_is_opened():
+    """The second door line 6 named: Module Access decides before any project or box is touched.
+
+    A profile that holds both matrix boxes still cannot dissolve when the Engineering module is off,
+    and the refusal is this family's own - the envelope carries ``contract_version``, which the
+    lifecycle router's answer never does. The audit row is the Module Access denial, not a privilege
+    denial, because the privilege matrices were never consulted: ``administration.modules`` has one
+    entry and ``administration.routes`` none.
+    """
+
+    fixture = _fixture()
+    administration = _DenyBoxes(deny=(), module_allowed=False)
+    app, audits = _app(fixture, administration_api=administration)
+    try:
+        status, refusal = _post(app)
+        assert status == "403 Forbidden", refusal
+        assert refusal["code"] == MODULE_DENIED
+        assert refusal["message_key"] == "error.module.denied"
+        assert refusal["contract_version"] == "p6-activity-dissolve.v1"
+        assert refusal["details"]["module"] == ENGINEERING_MODULE
+        assert refusal["details"]["module_label"]
+        # The identity the gate was asked about is the session's, not one written into the route.
+        assert administration.modules == [
+            {"user_id": "witness", "tenant_id": TENANT, "roles": frozenset({"project_admin"})}
+        ]
+        assert administration.routes == []
+        assert fixture["activities"].get(SCOPE, "B") is not None
+        assert sorted(rel.relationship_id for rel in fixture["relationships"].list(SCOPE)) == [
+            "REL-A-B",
+            "REL-B-C",
+        ]
+        assert [event["action"] for event in audits] == ["module.denied"]
+        assert audits[0]["project_id"] is None
+        assert audits[0]["actor_user_id"] == "witness"
+    finally:
+        fixture["connection"].close()
+
+
+def test_a_module_denial_answers_before_the_role_policy_does():
+    """Precedence, not arithmetic: the unentitled account is refused by the module, not by its role.
+
+    A viewer would be refused twice over - no Engineering module, and no write permission in the
+    deployment's role policy. The route must name the first one, because that is the checkbox the
+    administrator has to turn on, and because answering with the role refusal would imply the
+    project was opened and its rows read.
+    """
+
+    fixture = _fixture()
+    administration = _DenyBoxes(deny=(), module_allowed=False)
+    app, audits = _app(fixture, roles=frozenset({"viewer"}), administration_api=administration)
+    try:
+        status, refusal = _post(app)
+        assert status == "403 Forbidden", refusal
+        assert refusal["code"] == MODULE_DENIED
+        assert administration.modules == [
+            {"user_id": "witness", "tenant_id": TENANT, "roles": frozenset({"viewer"})}
+        ]
+        assert administration.routes == []
+        assert fixture["activities"].get(SCOPE, "B") is not None
+        assert sorted(rel.relationship_id for rel in fixture["relationships"].list(SCOPE)) == [
+            "REL-A-B",
+            "REL-B-C",
+        ]
+        assert [event["action"] for event in audits] == ["module.denied"]
     finally:
         fixture["connection"].close()
 
