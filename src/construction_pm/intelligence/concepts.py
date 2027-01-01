@@ -520,7 +520,10 @@ ENGINEERING_CONCEPTS: Final[tuple[EngineeringConcept, ...]] = (
         "resource_availability",
         "resource",
         "resource availability",
-        "Whether a resource has unconsumed capacity in a period, asked as \"is this resource free?\".",
+        "Whether a resource has unconsumed capacity in a period, asked as \"is this resource "
+        "free?\" or \"which resources are overallocated?\" — the overallocation spelling belongs "
+        "to this concept because the availability read is the only registered tool that "
+        "computes it.",
         ("آزاد", "خالی", "در دسترس"),
         ("متاح", "فارغ"),
         ("müsait", "boş", "uygun"),
@@ -530,7 +533,7 @@ ENGINEERING_CONCEPTS: Final[tuple[EngineeringConcept, ...]] = (
         ("доступен", "свободен"),
         ("可用", "空闲"),
         ("उपलब्ध", "खाली"),
-        en=("free", "available", "availability"),
+        en=("free", "available", "availability", "overallocated", "overallocation"),
         related_records=("term/resource", "term/resource_units", "term/leveling"),
     ),
     _concept(
@@ -563,18 +566,25 @@ ENGINEERING_CONCEPTS: Final[tuple[EngineeringConcept, ...]] = (
     # shape of the collision that moved a Comparisons leg last slice. The single-word heads are the
     # P6 noun in each language; the corpus this line cites is English, so the non-English spellings
     # are authored here and their routing effect is what the language tests pin.
+    #
+    # Two spellings are shared, and both are facts of the language rather than aliases: the everyday
+    # Persian «هزینه» names the shared money concept and the Expenses surface at once (the formal
+    # «مصروفات» is the surface's own word, and the concept test now lists the share), and the Spanish
+    # singular «gasto» is the same noun as the plural head a user actually writes. Their measured job
+    # is the expense-write family: a Persian create or update sentence that names «هزینه» has to land
+    # on the write that owns the noun, not tie with the money tools that share it.
     _concept(
         "expense",
         "cost",
         "expense",
         "A project's nonresource expenditures: materials, facilities, travel, overhead and training, "
         "each with a budgeted or planned cost, an actual cost and an estimated remaining cost.",
-        ("مصروفات", "مصروف"),
-        ("المصروفات", "مصروفات"),
+        ("مصروفات", "مصروف", "هزینه", "هزینه‌ها"),
+        ("المصروفات", "مصروفات", "المصروف"),
         ("gider", "masraf"),
         ("frais", "dépenses"),
         ("Auslagen", "Fremdkosten"),
-        ("gastos", "viáticos"),
+        ("gastos", "gasto", "viáticos"),
         ("расходы", "затраты"),
         ("费用", "开支"),
         ("व्यय", "खर्च"),
@@ -663,6 +673,31 @@ ENGINEERING_CONCEPTS: Final[tuple[EngineeringConcept, ...]] = (
         ("проблема",),
         ("问题",),
         ("मुद्दा", "समस्या"),
+    ),
+    # Cycle 7 (mission 83419 U1): the issue register keeps a journal of ``issue.comment`` notes, and
+    # prose that says "comment on issue ENG-12" had no cue the write could answer -- the bare word
+    # fell into the three-way read tie. This concept gives ``issue.comment`` the one subject its
+    # siblings lack, so the sentence lands on the write's own MISSING_PARAMETERS question rather than
+    # a guessed command. The non-English spellings are deliberately specific (``کامنت``/``تعليق``/
+    # ``yorum``/``commentaire``) because a generic multi-word alias would publish its component words
+    # into the fuzzy alphabet and move other families -- the leak the catalogue documents. The English
+    # pair is the bare word plus its plural. Whole mount is probe-checked against the stability grid.
+    _concept(
+        "comment",
+        "risk",
+        "comment",
+        "A note appended to an issue's journal, kept on record beside its status changes.",
+        ("کامنت", "یادداشت"),
+        ("تعليق",),
+        ("yorum",),
+        ("commentaire",),
+        ("kommentar",),
+        ("comentario",),
+        ("комментарий",),
+        ("评论",),
+        ("टिप्पणी",),
+        en=("comment", "comments"),
+        related_records=("term/issue", "term/approval"),
     ),
     _concept(
         "decision",
@@ -997,15 +1032,26 @@ ENGINEERING_CONCEPTS: Final[tuple[EngineeringConcept, ...]] = (
         "Schedule recalculation run",
         "The durable run the recalculate control queues: one job over a published schedule "
         "snapshot, held in the job register through queued, leased, succeeded, failed and "
-        "cancelled, and calculated by a worker rather than inside the request.",
+        "cancelled, and calculated by a worker rather than inside the request. Mission 83419 U1 "
+        "cycle 3 added one full token each to the Russian and Chinese rows — «пересчитай» and "
+        "«重新计算进度» — after measuring that the ACTION_TERMS create cue alone could not land "
+        "these sentences: Russian tied the run with every other create tool because no word of "
+        "«пересчитай расписание» names this concept, and Chinese never reaches a four-character "
+        "term through the bigram index, so the compound as typed is the only spelling that can "
+        "hit. The noun phrase «пересчёт расписания» was measured and rejected here, because its "
+        "parts would publish the generic schedule noun onto this concept and pull a baseline "
+        "request off its own command.",
         ("صف دوباره‌محاسبه زمان‌بندی", "دوباره‌محاسبه زمان‌بندی"),
         ("صف الحساب", "إعادة حساب الجدولة"),
         ("yeniden hesaplama kuyruğu", "yeniden hesaplama koşusu"),
         ("file de calcul", "recalcul de planning"),
         ("Berechnungswarteschlange", "Neuberechnungslauf"),
         ("cola de recálculo", "recálculo del plan"),
-        ("очередь расчёта", "пересчёт плана"),
-        ("计算队列", "重新计算任务"),
+        ("очередь расчёта", "пересчёт плана", "пересчитай"),
+        # The third zh token is the recalculate-progress compound users type as one word;
+        # «重新计算任务» is the published alias the UI states, and the bigram index cannot
+        # bridge a four-character term to the fused token, so the compound itself is indexed.
+        ("计算队列", "重新计算任务", "重新计算进度"),
         ("गणना कतार", "पुनर्गणना रन"),
         en=("recalculation queue", "recalculate schedule"),
     ),
@@ -1083,6 +1129,12 @@ class ConceptHit:
     language: str
     matched_term: str
     exact: bool
+    # True when the written word is not itself an indexed spelling but a real
+    # inflectional suffix peel recovers one (Turkish ``giderlerini`` -> ``gider``).
+    # Mission 83419 U1: the resolver keeps these beside the exact tier, because an
+    # agglutinative sentence names its noun that way. Compound halves (a stopword
+    # matching half a multi-word term) and fuzzy corrections are NOT peeled.
+    peeled: bool = False
 
 
 def _concept_by_id() -> dict[str, EngineeringConcept]:

@@ -1002,11 +1002,15 @@ def test_the_acceptance_grid_joins_the_users_it_must_show(tmp_path) -> None:
         viewer_row = by_user[DEMO_USERS_BY_ROLE["viewer"].user_id]
         assert viewer_row["status"] == "rejected"
         assert viewer_row["responded_at"]
-        # The demo identities are preview sign-ins, not Admin > Users accounts, so
-        # their name column falls back to the id rather than being invented.
-        assert viewer_row["personal_name"] == viewer_row["user_id"]
+        # The preview personas are Admin > Users accounts: the identity seed projects
+        # ``storage.DEMO_USERS`` into ``identity_users`` (preview/identity_accounts.py), so the
+        # Personal Name column carries the persona's own English label rather than an invented
+        # string, and it is not the bare id the window falls back to for nobody.
+        assert viewer_row["personal_name"] == DEMO_USERS_BY_ROLE["viewer"].label_en
+        assert viewer_row["personal_name"] != viewer_row["user_id"]
         assert grid["counts"]["rejected"] == 1
         assert grid["counts"][CONSENT_STATUS_UNRESPONDED] == len(grid["rows"]) - 1
+        seeded_unresponded = grid["counts"][CONSENT_STATUS_UNRESPONDED]
 
         # A real account of the register (Admin > Users, G57530-01 ch.8) is listed
         # with its identity columns and the third state, never left out.
@@ -1042,7 +1046,11 @@ def test_the_acceptance_grid_joins_the_users_it_must_show(tmp_path) -> None:
             "status": CONSENT_STATUS_UNRESPONDED,
             "responded_at": "",
         }
-        assert grid["counts"][CONSENT_STATUS_UNRESPONDED] == 1
+        # One account added through the window is exactly one more Not Responded row beside the
+        # seeded directory's. The count is read rather than written because the seeded half is the
+        # identity projection, and this row's claim is about the third state, not about how many
+        # personas the preview ships.
+        assert grid["counts"][CONSENT_STATUS_UNRESPONDED] == seeded_unresponded + 1
         assert grid["counts"]["rejected"] == 1
         # The test account is removed again, so the register is left as it was.
         status, body = _http(
@@ -1058,9 +1066,13 @@ def test_the_acceptance_grid_joins_the_users_it_must_show(tmp_path) -> None:
             f"{_ADMIN_BASE}/consent/acceptance?consent_type=download_data",
             cookie=admin.session_id,
         )
+        after = json.loads(body)
         assert account["user_id"] not in {
-            row["user_id"] for row in json.loads(body)["rows"]
+            row["user_id"] for row in after["rows"]
         }
+        # The register is left exactly as the seeded directory had it, which is the half a
+        # count-only check would miss: the row is gone from the grid and from its tallies.
+        assert after["counts"][CONSENT_STATUS_UNRESPONDED] == seeded_unresponded
     finally:
         runtime.close()
 

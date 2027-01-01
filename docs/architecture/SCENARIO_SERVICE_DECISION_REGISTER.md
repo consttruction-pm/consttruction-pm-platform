@@ -56,6 +56,18 @@ in again for SC-16 (`294dba37d`), the same two files still answer **34 tests / 3
 is the number DEC-017's witness block quotes. The page-level witness for the preview
 surface (probe **S13**/**S14**) is queued behind this host's resource gate and is recorded in the
 fix log when it runs, not before.
+Refreshed on 2026-12-31 for the journey itself: the contract is `cubi-scenario-register-mount.v9` from
+SC-44 onward. The sentence above was stale the moment its own day ended — DEC-017's block below records the
+S13/S14 walk as **executed**, on `fb60749c1` — and what SC-44 measured is that the harness had meanwhile become
+unable to finish at all: SC-41's `001d260ac` put Help p.24's Delete on every register row on 2026-12-22 without
+re-walking this probe, so **S1** and **S3** were structurally red and the journey aborted on its first leg before
+either difference-report scenario ran. v9 re-states those two legs on the shipped menu — every item's command,
+text, disabled state and reason named, nothing relaxed — and walks **21 pass / 0 fail** on a clean tree at
+`93f3cbf10` (0 exceptions, 0 console errors, 0 unexpected API failures, 2 expected refusals, `dirty 0`,
+`capturedAt=2026-12-30T21:12:05.008Z`), re-measuring S13's seven Display commands and S14's paper, collapsed-node
+note, merge marks, HTML write and single print pass on the current tree. The failing message, the instrument gate
+and both scenario records are in the SC-44 row of `docs/audit/fix-log-scenario.md`; DEC-017's `v7` numbers stand
+as the artifact they were, and this paragraph is the only thing that moved in them.
 
 ---
 

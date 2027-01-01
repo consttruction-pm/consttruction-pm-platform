@@ -730,12 +730,15 @@ def test_the_privilege_refusal_names_the_permission_and_not_the_box(tmp_path: Pa
 def test_the_owner_case_of_the_same_guard_is_unreachable_from_the_served_directory(tmp_path: Path) -> None:
     """``GLOBAL_ADMIN_PROTECTED`` is booked as a limit, and this leg is the measurement that makes it one.
 
-    ``_assert_target_writable`` raises it before any scope logic when the target ``is_platform_owner``. But the
-    served directory lists only rows the identity store actually has, and the probe read the preview personas out
-    of it: no row for the signed-in persona, and no row for the owner-shaped account either. Aimed at the owner's
-    login name, the route answers 404 ``USER_NOT_FOUND``, so no served click - and no served fetch - can reach the
-    protected-owner refusal at all. That is the same asymmetry rows 90-92 booked from the other side, and it is
-    why the maintenance leg above had to be written against a minted holder rather than against the owner.
+    ``_assert_target_writable`` raises it before any scope logic when the target ``is_platform_owner``. As
+    authored, the served directory listed no row at all - neither for the signed-in persona nor for an
+    owner-shaped account - so the route answered 404 ``USER_NOT_FOUND`` for ``preview-admin`` and no served
+    click could reach the refusal. ``preview/identity_accounts.py`` closed that gap: the demo identities are
+    directory rows now, which is what the Users tab exists to show, so the 404 half of this booking is gone
+    and the verbs are re-measured against the row. The guard is still unreachable, and for the honest reason
+    the seed was written to keep: no shipped account holds the owner token, so every account the window can
+    aim at is an ordinary one (``protected: false``, ``roles: ["project_admin"]``), and the refusal itself is
+    witnessed against a minted holder in the leg above.
     """
 
     runtime = open_preview_runtime(tmp_path / "owner-unreachable.sqlite3", reset=True)
@@ -744,26 +747,58 @@ def test_the_owner_case_of_the_same_guard_is_unreachable_from_the_served_directo
         status, view = _directory(runtime, persona)
         assert status == 200, view
         assert view["current_user_id"] == "preview-admin", view
-        assert "preview-admin" not in [u["login_name"] for u in view["users"]], view["users"]
-        assert "preview-viewer" not in [u["login_name"] for u in view["users"]], view["users"]
+        assert "preview-admin" in [u["login_name"] for u in view["users"]], view["users"]
+        assert "preview-viewer" in [u["login_name"] for u in view["users"]], view["users"]
+        # Nothing the window lists is the platform owner, which is the whole of the unreachability.
+        assert [u["protected"] for u in view["users"]] == [False] * len(view["users"]), view["users"]
+        subject = next(u for u in view["users"] if u["login_name"] == "preview-admin")
+        assert sorted(subject["roles"]) == ["project_admin"], subject
+        assert subject["global_profile_id"] in (None, ""), subject
+        assert subject["revision"] == 1, subject
 
+        # The Global Access half reaches the account now, and the tab has a subject to open for it.
+        status, answer = _request(
+            runtime.app, "PUT", f"{ADMIN}/users/preview-admin/profiles",
+            body={"scope": "global", "profile_id": PORTFOLIO}, cookie=owner,
+        )
+        assert status == 200, answer
+        listed = next(
+            u for u in _directory(runtime, persona)[1]["users"] if u["login_name"] == "preview-admin"
+        )
+        assert listed["global_profile_id"] == PORTFOLIO, listed
+        status, tab = _tab(runtime, persona, "preview-admin")
+        assert status == 200, _error(tab)
+        status, tab_owner = _tab(runtime, owner, "preview-admin")
+        assert status == 200, _error(tab_owner)
+
+        # The account half answers the way an ordinary account does: a payload that names no account
+        # field is refused for having nothing to write, not for the target being untouchable.
+        status, body = _request(
+            runtime.app, "PUT", f"{ADMIN}/users/preview-admin",
+            body={"scope": "global", "profile_id": PORTFOLIO}, cookie=owner,
+        )
+        assert status == 400, body
+        assert body["code"] == "USER_NO_UPDATES", body
+
+        # And a project administrator without the administration privilege is refused on all three, so the
+        # shipped rows did not hand the persona a write it never had.
         for path in (
             f"{ADMIN}/users/preview-admin/profiles",
             f"{ADMIN}/users/preview-admin/project-access",
             f"{ADMIN}/users/preview-admin",
         ):
-            status, body = _request(
-                runtime.app, "PUT", path, body={"scope": "global", "profile_id": PORTFOLIO}, cookie=owner
+            status, denied = _request(
+                runtime.app, "PUT", path, body={"scope": "global", "profile_id": PORTFOLIO}, cookie=persona
             )
-            assert status == 404, (path, status, _error(body))
-            assert body["code"] == "USER_NOT_FOUND", (path, _error(body))
-            assert body["details"] == {"user_id": "preview-admin"}, (path, body["details"])
+            assert status == 403, (path, _error(denied))
+            assert denied["code"] == "ADMIN_PERMISSION_DENIED", (path, _error(denied))
 
+        # Delete is refused too, but by the self-delete guard rather than the owner one: the owner-shaped
+        # session and the persona share the ``preview-admin`` identity, and no shipped row is protected.
         status, deleted = _request(runtime.app, "DELETE", f"{ADMIN}/users/preview-admin", cookie=owner)
-        assert status == 404, deleted
-        assert deleted["code"] == "USER_NOT_FOUND", deleted
-        # And the persona's own account is not a row either, so the tab has no subject to open for it.
-        status, tab = _tab(runtime, persona, "preview-admin")
-        assert status == 404, (status, _error(tab))
+        assert status == 409, deleted
+        assert deleted["code"] == "USER_DELETE_SELF", deleted
+        assert deleted["details"] == {"user_id": "preview-admin"}, deleted
+        assert _tab(runtime, owner, "preview-admin")[0] == 200, "the refused delete took the row anyway"
     finally:
         runtime.close()

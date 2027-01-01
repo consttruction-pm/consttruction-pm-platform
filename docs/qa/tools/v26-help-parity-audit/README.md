@@ -531,10 +531,9 @@ artifact.
   coordinates in the register, the admin closure and the toolbar note resolved to a live line and still aimed elsewhere
   (and two more in the admin gap note's copy of the same passage); each was repaired by reading the target, and the
   repaired forms are what publish now - the advisory lock at
-  `src/construction_pm/deployment/production_runtime.py:2856`, the website privilege at
-  `src/construction_pm/project_website.py:70`, the Web-site publication step at
+  `src/construction_pm/deployment/production_runtime.py:2855`, the website privilege at  `src/construction_pm/project_website.py:70`, the Web-site publication step at
   `docs/reference/help/engineering-v26/pages.txt:22841`, the migration at
-  `src/construction_pm/deployment/migrations.py:1717`, the
+  `src/construction_pm/deployment/migrations.py:1791`, the
   persistence defaults at `src/construction_pm/administration_persistence.py:735`, `renderUsers` at
   `apps/web/src/workspace-administration.ts:6944`, `set_modules` at `src/construction_pm/user_directory.py:1072`, the
   unit-label pair at `apps/web/src/workspace-formats.ts:127-130` and `apps/web/src/workspace-view.ts:7712`, the composer

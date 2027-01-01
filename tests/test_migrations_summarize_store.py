@@ -273,6 +273,10 @@ def test_a_database_recorded_through_the_previous_step_applies_the_store_registe
         78,
         79,
         80,
+        81,
+        82,
+        83,
+        84,
     ]
     assert [step["name"] for step in report.applied] == [
         _STEP_NAME,
@@ -296,6 +300,10 @@ def test_a_database_recorded_through_the_previous_step_applies_the_store_registe
         "mcp-project-selection-register",
         "project-website-scheme-elements",
         "identity-self-registered-account",
+        "ai-usage-ledger",
+        "ai-credit-pricing",
+        "ai-credit-settlement",
+        "ai-credit-sharing",
         "portfolio-selection-session-table",
         "scenario-reflection-registers",
         "apply-actuals-registers",

@@ -61,6 +61,10 @@ _PENDING_NAMES = [
     "mcp-project-selection-register",
     "project-website-scheme-elements",
     "identity-self-registered-account",
+    "ai-usage-ledger",
+    "ai-credit-pricing",
+    "ai-credit-settlement",
+    "ai-credit-sharing",
     "portfolio-selection-session-table",
     "scenario-reflection-registers",
     "apply-actuals-registers",
@@ -200,7 +204,7 @@ def test_a_database_recorded_through_step_51_applies_the_steps_after_it() -> Non
     # This is the deployed ledger: fifty-one recorded steps. Steps 53 (the external-application
     # dictionary), 54 (the AI coaching-session register), 55 (the summarize store registers), 56 (the Admin
     # Preferences summarization-periods cell) then 57 (the summary register), 58 (the baseline current-project source) and 59 (the summary baseline register), 60 (the field-operation register) and 61 (the change-claim register) and 62 (the procurement register) and 63 (the Project Checker register) and 64 (the drift-settlement register) and 65 (the top-down estimation register) and 66 (the status-update register) were appended after this one, so
-    # a boot from the deployed state applies all fifteen pending steps, in version order.
+    # a boot from the deployed state applies all twenty-six pending steps, in version order.
     recorded = [
         (entry.version, entry.name, entry.checksum, None, entry.revision)
         for entry in PRODUCTION_STEPS
@@ -214,7 +218,7 @@ def test_a_database_recorded_through_step_51_applies_the_steps_after_it() -> Non
     # store registers, 56 the summarization-periods cell then 57 the summary register, 58 the baseline
     # current-project source, 59 the summary baseline register, 60 the field-operation register and 61
     # the change-claim register, 62 the procurement register and 63 the Project Checker register and 64 the drift-settlement register and 65 the top-down estimation register; all
-    # thirteen are pending
+    # twenty-six are pending
     # here for the same reason 52 is.
     assert [step["version"] for step in report.applied] == [
         52,
@@ -246,6 +250,10 @@ def test_a_database_recorded_through_step_51_applies_the_steps_after_it() -> Non
         78,
         79,
         80,
+        81,
+        82,
+        83,
+        84,
     ]
     assert [step["name"] for step in report.applied] == _PENDING_NAMES
     assert not report.failed

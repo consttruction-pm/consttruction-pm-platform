@@ -147,7 +147,8 @@ def test_runner_refuses_an_uncomposed_provider():
 
 def test_gap_report_names_exact_settings_and_never_values():
     rows = gap_report({}, {})
-    assert [r["provider_id"] for r in rows] == ["minimax", "xiaomi-mimo"]
+    # 83419 WP-C: qwen ships as a NOT_CONFIGURED profile — same honest GAP row.
+    assert [r["provider_id"] for r in rows] == ["minimax", "xiaomi-mimo", "qwen"]
     for row in rows:
         assert row["adapter_composed"] is False
         assert "CUBI_AI_PROVIDERS_ENABLED" in row["blocker"]

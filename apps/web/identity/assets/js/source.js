@@ -25,13 +25,13 @@ export const MODE_LIVE = "live-cubi";
    environment at a time in the owner's order (Enterprise, Scenario, Reports,
    Assistant, Workbench); an unbound environment keeps the sample model and says so. With the
    Workbench bound last, no identity *environment* reads the sample set any more.
-   `resources`, `activities` and `wbs` are different in kind and are named here anyway: they are the three
-   bound surfaces inside the Engineering environment, whose other tabs (gantt, costs,
-   progress, baselines, calendars, relationships, reports) are still the prototype's. So for the Resources,
-   Activities and WBS tabs the printed mode is the surface's, not the environment's — see `surfaceMode` and
-   the status line in app.js — and an unbound Engineering tab must never inherit any bound name's live
+   `resources`, `activities`, `wbs`, `gantt`, `relationships` and `costs` are different in kind and are
+   named here anyway: they are the six bound surfaces inside the Engineering environment, whose other tabs
+   (progress, baselines, calendars, reports) are still the prototype's. So for those six tabs the printed
+   mode is the surface's, not the environment's — see `surfaceMode`
+   and the status line in app.js — and an unbound Engineering tab must never inherit any bound name's live
    claim. They are data ids and not routed environments: no visitor can ask for `/identity/activities`. */
-export const BOUND_ENVIRONMENTS = ["enterprise", "scenario", "reports", "assistant", "workbench", "resources", "activities", "wbs"];
+export const BOUND_ENVIRONMENTS = ["enterprise", "scenario", "reports", "assistant", "workbench", "resources", "activities", "wbs", "gantt", "relationships", "costs"];
 
 const EVM_READ_CONTRACT = "p6-earned-value-read-model.v1";
 const EVM_PERIOD_CONTRACT = "p6-earned-value-period-series.v1";
@@ -576,8 +576,12 @@ export function environmentDataMode(environment) {
    the tab is named here rather than inheriting the environment's answer — and a tab that is not on
    this list keeps the environment's mode, so no other Engineering tab can borrow this claim.
    `wbs` joins with unit 23: the hierarchy the tab draws is the served `p6/wbs` read, so the sample
-   explorer's invented dates, cost and milestone rollup no longer stand under a live label. */
-const BOUND_TABS = { engineering: ["resources", "activities", "wbs"] };
+   explorer's invented dates, cost and milestone rollup no longer stand under a live label.
+   `gantt` joins with unit 25: every bar is a served window — the stored baseline pair from
+   `p6/baselines/{id}/activities` or the answered `actual_start`/`actual_finish` — on an axis built from the
+   dates the reads named, so the fixed `2026-09-01..2027-07-31` track, the weekend rule, the summary bars and
+   the critical styling no longer stand under a live label either; `relationships` joins with unit 26: every row is a served edge of `p6/relationships` folded onto the activity master, so the authored 16-row network, its unitless lag column and its six critical badges no longer stand under a live label either. */
+const BOUND_TABS = { engineering: ["resources", "activities", "wbs", "gantt", "relationships", "costs"] };
 
 export function surfaceMode(environment, tab) {
   if (tab && (BOUND_TABS[environment] || []).includes(tab)) return environmentDataMode(tab);
@@ -3062,7 +3066,7 @@ function pendingResourcesView() {
        float, dates as ISO or null, and **no as-of date and no planned start anywhere in it**.
      · Rows answer per project: the register's `CUBI-REF-*` projects answer 0, and the two preview
        fixtures answer 14 (`preview-rps-01`) and 6 (`preview-nse-02`) — 20 in the seeded table, which is
-       the figure `apps/web/e2e/preview-e2e.mjs:6272` asserts on. So the tab's census counts what the
+       the figure `apps/web/e2e/preview-e2e.mjs:6273` asserts on. So the tab's census counts what the
        route answered for the project under the visitor's eyes, and a register project reads as empty.
      · `GET …/p6/wbs` → 200, `p6-wbs-master-api.v1`, rows `{kind, wbs:{wbs_id, parent_kind, parent_wbs_id,
        code, name, sequence_number, record_revision, status, percent_complete_technique, percent_complete}}`
@@ -3720,5 +3724,1626 @@ function pendingWbsView() {
   };
 }
 
+/* ============================== Engineering · Gantt tab (map item 25) ==============================
+
+   The Gantt was the tab this identity most often *looked* like and least often *was*: its whole geometry
+   came from authored numbers. `G_START = Date.UTC(2026,8,1)` and `G_END = Date.UTC(2027,6,31)` were
+   constants of the page (`screens-eng.js:31-32`), the weekend shading was a `getUTCDay()` rule the
+   browser invented (`:561-570`), the summary bars were `eng-model.js nodeStats` rollups over sample
+   children (`:575-581`), the bars were `data.js:102` activities drawn at `a.start`/`a.finish`
+   (`:584-598`), and `critical` was a field on that sample row that coloured both bars and legend
+   (`:494-507`, `:509`). Measured on the booted preview at this cut — three GET-only passes, four
+   projects, 34 + 50 + 32 requests, zero non-GET (`D:/Temp/u26/probe-gantt.log`,
+   `D:/Temp/u26/probe-gantt2.log`, `D:/Temp/u26/probe-gantt3.log`) — the platform answers a different
+   set, and it answers it completely for the projects that have data:
+
+     · `GET …/p6/schedule/settings` → **200**, `p6-project-schedule-settings-api.v1`,
+       `kind: "project_schedule_settings"`, members `{mode: "DATE_BASED", project_calendar:{calendar_id,
+       calendar_version, kind, system}, project_start, project_finish, record_revision,
+       link_planned_and_at_completion, project_leveling_priority, schedule_options}`. `project_start` is
+       served on all four projects (`2025-01-06`, `2025-02-03`, `2026-09-21`, `2027-02-02`) and
+       **`project_finish` is null on all four**, so the read gives this tab a left edge and not a right
+       one. `schedule_options` carries 27 members and exactly one date in them — `data_date`, served
+       `2026-11-22` on both reference projects, `2026-10-12` on `preview-rps-01`, **absent** on
+       `preview-nse-02` — which is the as-of date this screen prints, and the reason it prints
+       "not carried" rather than a browser clock for the project that has none.
+     · The same `schedule_options` carries the criticality *configuration* —
+       `critical_activity_float_threshold`, `critical_activity_path_type`, `compute_total_float_type`,
+       `multiple_float_paths_enabled`, `maximum_multiple_float_paths`,
+       `make_open_ended_activities_critical`, `preserve_scheduled_early_and_late_dates` — while no page
+       route answers their *result*. This is the sentence the bound tab prints in place of a red bar.
+     · `GET …/p6/activities` → 200, the read map item 22 bound (`p6-activity-master-api.v1`). Its rows
+       carry `actual_start`, `actual_finish` and `planned_finish`, and **no planned start**, so a bar from
+       this read is only honest where both ends are answered: measured 136/180 and 139/180 rows carry the
+       actual pair, 3/14 on `preview-rps-01`, 0/6 on `preview-nse-02`. `activity_type` answers
+       `Task Dependent` on every row of every project and `duration_value` is never zero (min 3 on the
+       reference projects), so the milestone diamond has no served row to sit on. `percent_complete` is
+       numeric on every row of all four projects, which is what the bar fill below is drawn from.
+     · `GET …/p6/baselines` → 200, `p6-baseline-api.v1`, one baseline per reference project
+       (`…-BL-001`, `baseline_type: "PRIMARY"`, `created_at` a datetime string) and **zero rows on both
+       fixtures**. `GET …/p6/baselines/{id}/activities` → 200, `p6-baseline-activity-api.v1`, envelope
+       `{contract_version, kind, scope, baseline_id, activities}` with rows
+       `{activity_id, planned_start, planned_finish, budgeted_cost, currency, wbs_id,
+       earned_value_technique}`: **180 of 180 rows carry both dates** on each reference project, every id
+       is present in the activity master, and the window spans `2025-01-06..2027-07-03` on
+       `CUBI-REF-001`. So the stored plan is a real served bar family, and it is the only place a planned
+       start exists on this surface.
+     · `GET …/p6/constraints` → 200, `p6-constraint-api.v1`, 10 rows on each reference project
+       (`{constraint_id, activity_id, constraint_type, constraint_date, record_revision}`), all
+       `START_NO_EARLIER_THAN`, all 10 joining the master, dates `2025-03-27..2027-05-01` (REF-001) and
+       `2025-04-18..2027-04-02` (REF-003); both fixtures answer 0 rows. The sample Gantt never drew a
+       constraint, so this is a served family the binding adds rather than one it retires.
+     · `GET …/p6/relationships` → 200, the same read item 22 bound: 238 edges on each reference project,
+       types `FS`/`SS`/`FF`, `lag_value` a decimal string that is never null. Edges are drawn here only
+       between rows the tab actually paints, and the edges it cannot paint are counted, not hidden.
+     · `GET …/p6/calendars/{id}/{version}/day-facts` → **200 with an exception layer only**. Asked for
+       the calendar the settings read names — `…-CAL-SITE@1` on both reference projects — it answers
+       `{contract_version, kind, scope, calendar:{calendar_id, calendar_version, kind, system,
+       record_revision}, overrides}` with exactly one override,
+       `{"date":"2026-01-01","working":false,"source":"local"}`, and the same one on `…-CAL-OFFICE` and
+       `…-CAL-SHIFT`. Both fixtures answer `overrides: []` on every calendar. The module builds only the
+       exception set (`p6_calendar_day_facts_api.py:102-142`), and the calendar list itself carries no
+       weekday pattern (`{calendar_id, calendar_version, kind, calendar_type, name, record_revision,
+       base_calendar_id, base_calendar_version, schedulable}`). So a non-working band may be drawn for
+       the served day and for no other; the sample's Saturday/Sunday shading is deleted, not relabelled.
+     · **No computed CPM read answers over GET.** `GET …/p6/schedule/snapshots` → **405** (the handler is
+       POST-only, `http/project_lifecycle_routes.py:3951-3958`), `GET …/p6/comparisons/latest` → **409**,
+       `GET …/p6/earned-value` → **404**, `GET …/p6/summarize` → 200 with no date leaf anywhere in it.
+       The platform has the fields — `ai_action_read_tools.py:269-279` names early/late/float and
+       `:290-291` says criticality comes from "the same Shared Core CPM run the Gantt uses" — but that is
+       an AI-action read tool, not a page route. So this tab draws no critical bars, no float, no
+       early/late strip, and prints the route's own two refusals instead.
+     · `GET …/p6/wbs` answers no date on any node (item 23 measured `date_like_keys=[]` on all 404 nodes),
+       so the summary bar has no served window either, and its legend swatch goes with it.
+
+   Nothing in this block falls back to the sample schedule. A row whose ends the platform did not answer
+   is not painted, and is counted as unpainted beside the chart; the axis is the union of the served
+   dates this document collected, labelled as that union; the only calendar bands are the days the
+   day-facts read returned; the bar fill is the served `percent_complete`; and the two refusals carry the
+   code, status and message key the routes answered. */
+
+const GANTT_SETTINGS_CONTRACT = "p6-project-schedule-settings-api.v1";
+const GANTT_BASELINE_CONTRACT = "p6-baseline-api.v1";
+const GANTT_BASELINE_ACTIVITY_CONTRACT = "p6-baseline-activity-api.v1";
+const GANTT_CONSTRAINT_CONTRACT = "p6-constraint-api.v1";
+const GANTT_DAY_FACTS_CONTRACT = "p6-calendar-day-facts.v1";
+const GANTT_SECTION_KEYS = ["bars", "timebase", "baseline", "constraints", "logic", "calendar", "critical", "comparison"];
+
+/* The seven `schedule_options` members that configure criticality, listed because the read answers them
+   and the tab has to say why it shows no critical path while showing them. */
+const GANTT_CRITICALITY_SETTINGS = ["critical_activity_float_threshold", "critical_activity_path_type",
+  "compute_total_float_type", "multiple_float_paths_enabled", "maximum_multiple_float_paths",
+  "make_open_ended_activities_critical", "preserve_scheduled_early_and_late_dates"];
+
+/* Three client-observed codes, each for a branch this cut measured as unreachable rather than as a
+   platform answer. Following `send`, they are reported as what the client could not read, never dressed
+   up as a route's own code:
+     · the snapshot/comparison reads are made so their refusals can be printed; if a runtime ever answers
+       them 200, this tab has no card that consumes those rows, so a ready frame would be a lie.
+     · the day-facts address needs a calendar id, and the only way this tab gets one is the settings read
+       naming it. If settings ever answers without `project_calendar`, there is nothing to ask with. */
+const GANTT_CPM_NOT_BOUND = { code: "SCHEDULE_SNAPSHOT_NOT_READABLE", retryable: false };
+const GANTT_COMPARISON_NOT_BOUND = { code: "BASELINE_COMPARISON_NOT_READABLE", retryable: false };
+const GANTT_CALENDAR_NOT_NAMED = { code: "PROJECT_CALENDAR_NOT_NAMED", retryable: false };
+
+/** A served ISO day, or null. Dates arriving as datetimes (`created_at`) are kept as text elsewhere:
+    truncating one to a day here would print a date the read answered at a precision it did not use. */
+function servedDay(value) {
+  return typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : null;
+}
+
+let ganttTree = {
+  status: "idle", view: null, sections: pendingSections(GANTT_SECTION_KEYS), error: null, promise: null,
+};
+
+/** The time base exactly as `…/p6/schedule/settings` answers it. */
+function ganttSettingsRecord(payload) {
+  const s = payload || {};
+  const cal = s.project_calendar || {};
+  const opts = s.schedule_options || {};
+  const text = (value) => (value == null || value === "" ? null : String(value));
+  return {
+    contract: text(s.contract_version),
+    mode: text(s.mode),
+    projectStart: servedDay(s.project_start),
+    projectFinish: servedDay(s.project_finish),
+    /* `null` and "absent" are different facts on this screen: the route answers the member with a null
+       value on all four projects probed, so the card says the read answered it empty. */
+    projectFinishCarried: s.project_finish != null,
+    recordRevision: s.record_revision == null ? null : String(s.record_revision),
+    dataDate: servedDay(opts.data_date),
+    dataDateCarried: opts.data_date != null,
+    scheduleOptionKeys: Object.keys(opts).length,
+    criticalityConfig: GANTT_CRITICALITY_SETTINGS.filter((key) => opts[key] !== undefined)
+      .map((key) => ({ key, value: text(opts[key]) === null ? "null" : text(opts[key]) })),
+    calendar: cal.calendar_id
+      ? {
+        id: String(cal.calendar_id),
+        version: cal.calendar_version == null ? null : String(cal.calendar_version),
+        kind: text(cal.kind),
+        system: text(cal.system),
+      }
+      : null,
+  };
+}
+
+/** The baseline header as `…/p6/baselines` answers it. */
+function ganttBaselineRecord(row) {
+  const b = (row && row.baseline) || row || {};
+  const text = (value) => (value == null || value === "" ? null : String(value));
+  return {
+    id: b.baseline_id == null ? "" : String(b.baseline_id),
+    name: text(b.name),
+    type: text(b.baseline_type),
+    sourceRevision: b.source_revision == null ? null : String(b.source_revision),
+    created: b.created_at == null ? null : String(b.created_at),
+    notes: text(b.notes),
+    contract: text(row && row.contract_version),
+  };
+}
+
+/** One stored plan window: the pair the activity master has no member for. */
+function ganttBaselineWindowRecord(row) {
+  const r = row || {};
+  const text = (value) => (value == null || value === "" ? null : String(value));
+  return {
+    id: r.activity_id == null ? "" : String(r.activity_id),
+    start: servedDay(r.planned_start),
+    finish: servedDay(r.planned_finish),
+    startRaw: text(r.planned_start),
+    finishRaw: text(r.planned_finish),
+    cost: r.budgeted_cost == null ? null : String(r.budgeted_cost),
+    currency: text(r.currency),
+    wbsId: text(r.wbs_id),
+    technique: text(r.earned_value_technique),
+  };
+}
+
+/** A date constraint: an activity, a type, and the day the register names for it. */
+function ganttConstraintRecord(row) {
+  const c = (row && row.constraint) || row || {};
+  const text = (value) => (value == null || value === "" ? null : String(value));
+  return {
+    id: c.constraint_id == null ? "" : String(c.constraint_id),
+    activityId: c.activity_id == null ? "" : String(c.activity_id),
+    type: text(c.constraint_type),
+    date: servedDay(c.constraint_date),
+    dateRaw: text(c.constraint_date),
+    revision: c.record_revision == null ? null : String(c.record_revision),
+  };
+}
+
+/** A calendar exception day: the member list is exactly `{date, working, source}` on this runtime. */
+function ganttDayFactRecord(row) {
+  const o = row || {};
+  return {
+    date: servedDay(o.date),
+    working: o.working === true ? true : (o.working === false ? false : null),
+    source: o.source == null || o.source === "" ? null : String(o.source),
+  };
+}
+
+/** min/max over the dates the reads actually answered. This is the served-value ordering item 22 and 23
+ *  use for their sorts, not a computed schedule: no date below is derived from another date. */
+function servedSpan(values) {
+  let lo = null;
+  let hi = null;
+  let n = 0;
+  const days = new Set();
+  for (const value of values) {
+    const day = servedDay(value);
+    if (!day) continue;
+    n += 1;
+    days.add(day);
+    if (lo === null || day < lo) lo = day;
+    if (hi === null || day > hi) hi = day;
+  }
+  /* `n` is the served date values this screen was handed, `distinct` the days among them. The census
+     line needs both: the axis is drawn over the days, and the number of values says how much served
+     material agreed on them. */
+  return { lo, hi, n, distinct: days.size };
+}
+
+function buildGanttView({
+  projectId, activityRead, settingsRead, baselineListRead, baselineRowsRead,
+  constraintRead, logicRead, dayFactsRead, cpmRead, comparisonRead,
+}) {
+  const activityRows = activityRead.ok ? (activityRead.payload.activities || []) : [];
+  const rows = activityRows.map(activityRecord);
+  const ids = new Set(rows.map((r) => r.id));
+  const settings = settingsRead.ok ? ganttSettingsRecord(settingsRead.payload) : null;
+
+  /* The window read is addressed by a baseline id, so an empty list leaves it genuinely unread rather
+     than read-and-empty. Both cases print, and they print differently. */
+  const baselineRows = (baselineListRead && baselineListRead.ok)
+    ? (baselineListRead.payload.baselines || []).map(ganttBaselineRecord)
+    : [];
+  const chosen = baselineRows.find((b) => b.type === "PRIMARY") || baselineRows[0] || null;
+  const windows = (baselineRowsRead && baselineRowsRead.ok)
+    ? (baselineRowsRead.payload.activities || []).map(ganttBaselineWindowRecord)
+    : null;
+  const windowById = new Map();
+  let baselineDuplicateIds = 0;
+  if (windows) {
+    for (const w of windows) {
+      if (windowById.has(w.id)) baselineDuplicateIds += 1;
+      windowById.set(w.id, w);
+    }
+  }
+
+  const constraints = (constraintRead && constraintRead.ok)
+    ? (constraintRead.payload.constraints || []).map(ganttConstraintRecord)
+    : null;
+  const byActivity = new Map();
+  let constraintsOutside = 0;
+  for (const c of (constraints || [])) {
+    if (!ids.has(c.activityId)) { constraintsOutside += 1; continue; }
+    byActivity.set(c.activityId, [...(byActivity.get(c.activityId) || []), c]);
+  }
+
+  const links = (logicRead && logicRead.ok)
+    ? (logicRead.payload.relationships || []).map(activityLinkRecord)
+    : null;
+
+  const facts = (dayFactsRead && dayFactsRead.ok)
+    ? (dayFactsRead.payload.overrides || []).map(ganttDayFactRecord)
+    : null;
+
+  /* Paint the rows the reads can support, and count the ones they cannot. A `mixedPair` (an answered
+     actual start with only a planned finish) is deliberately not a bar: it joins two families the card
+     labels separately, so it is counted and printed as its two served dates instead. */
+  const painted = rows.map((r) => {
+    const window = windowById ? windowById.get(r.id) || null : null;
+    const own = byActivity.get(r.id) || [];
+    return {
+      ...r,
+      window,
+      baselinePair: Boolean(window && window.start && window.finish),
+      actualPair: Boolean(r.actualStart && r.actualFinish),
+      mixedPair: Boolean(r.actualStart && !r.actualFinish && r.plannedFinish),
+      startOnly: Boolean(r.actualStart && !r.actualFinish && !r.plannedFinish),
+      constraints: own,
+    };
+  });
+  const baselineBars = painted.filter((r) => r.baselinePair).length;
+  const actualBars = painted.filter((r) => r.actualPair).length;
+  const rowsWithBar = painted.filter((r) => r.baselinePair || r.actualPair).length;
+
+  /* The axis: every date this screen was given, from four families, min and max only. The screen says
+     which families fed it, because a left edge from `settings` and a right edge from a `planned_finish`
+     are not one interval the platform computed. */
+  const axisSources = [];
+  const dates = [];
+  if (settings && settings.projectStart) { axisSources.push("settings.project_start"); dates.push(settings.projectStart); }
+  if (settings && settings.projectFinish) dates.push(settings.projectFinish);
+  if (settings && settings.dataDate) { axisSources.push("schedule_options.data_date"); dates.push(settings.dataDate); }
+  if (painted.some((r) => r.actualStart)) { axisSources.push("activity.actual_start"); dates.push(...painted.map((r) => r.actualStart)); }
+  if (painted.some((r) => r.actualFinish)) { axisSources.push("activity.actual_finish"); dates.push(...painted.map((r) => r.actualFinish)); }
+  if (painted.some((r) => r.plannedFinish)) { axisSources.push("activity.planned_finish"); dates.push(...painted.map((r) => r.plannedFinish)); }
+  if (windowById) {
+    const anyStart = [...windowById.values()].some((w) => w.start);
+    const anyFinish = [...windowById.values()].some((w) => w.finish);
+    if (anyStart) { axisSources.push("baseline.planned_start"); dates.push(...[...windowById.values()].map((w) => w.start)); }
+    if (anyFinish) { axisSources.push("baseline.planned_finish"); dates.push(...[...windowById.values()].map((w) => w.finish)); }
+  }
+  if ((constraints || []).length) { axisSources.push("constraint.constraint_date"); dates.push(...constraints.map((c) => c.date)); }
+  if ((facts || []).length) { axisSources.push("calendar.override"); dates.push(...facts.map((f) => f.date)); }
+  const axis = servedSpan(dates);
+
+  const typeCounts = {};
+  const statusCounts = {};
+  for (const r of rows) {
+    typeCounts[r.type || "—"] = (typeCounts[r.type || "—"] || 0) + 1;
+    statusCounts[r.status || "—"] = (statusCounts[r.status || "—"] || 0) + 1;
+  }
+  const constraintTypes = {};
+  for (const c of (constraints || [])) constraintTypes[c.type || "—"] = (constraintTypes[c.type || "—"] || 0) + 1;
+  const linkTypes = {};
+  for (const l of (links || [])) linkTypes[l.type || "—"] = (linkTypes[l.type || "—"] || 0) + 1;
+  const drawable = new Set(painted.filter((r) => r.baselinePair || r.actualPair).map((r) => r.id));
+  const linksDrawable = (links || []).filter((l) => drawable.has(l.predecessor) && drawable.has(l.successor)).length;
+
+  return {
+    synthetic: false,
+    pending: false,
+    projectId,
+    /* The bars are activity rows, so the master is the spine this screen is labelled by; the time base
+       is a second contract and the head prints both. */
+    contract: activityRead.ok ? (activityRead.payload.contract_version || null) : null,
+    settingsContract: settings ? settings.contract : null,
+    scopeRevision: activityRows.length && activityRows[0].scope && activityRows[0].scope.project_revision != null
+      ? String(activityRows[0].scope.project_revision) : null,
+    dataDate: settings ? settings.dataDate : null,
+    settings,
+    rows: painted,
+    axis: {
+      /* `dates` is the day count the axis sentence and the wrapper attribute carry; `values` is the
+         number of served date values behind it, which is a different figure and is labelled as one. */
+      start: axis.lo, end: axis.hi, dates: axis.distinct, values: axis.n,
+      families: [...new Set(axisSources)],
+      /* `project_finish` is null on every project probed, so the right edge is whatever a served date
+         reaches; the screen prints that as the read's own absence rather than a computed data date. */
+      finishCarried: Boolean(settings && settings.projectFinishCarried),
+    },
+    baselines: baselineRows,
+    baselineChosen: chosen ? chosen.id : null,
+    baselineWindows: windows,
+    constraints: constraints,
+    links: links,
+    overrides: facts,
+    typeCounts,
+    statusCounts,
+    constraintTypes,
+    linkTypes,
+    errors: {
+      activities: activityRead.ok
+        ? (contractMismatch(activityRead.payload && activityRead.payload.contract_version, ACTIVITY_MASTER_CONTRACT) ? CONTRACT_MISMATCH.code : null)
+        : (activityRead.error ? activityRead.error.code : null),
+      settings: settingsRead.ok
+        ? (contractMismatch(settingsRead.payload && settingsRead.payload.contract_version, GANTT_SETTINGS_CONTRACT) ? CONTRACT_MISMATCH.code : null)
+        : (settingsRead.error ? settingsRead.error.code : null),
+      baseline: baselineListRead && baselineListRead.ok
+        ? (contractMismatch(baselineListRead.payload && baselineListRead.payload.contract_version, GANTT_BASELINE_CONTRACT) ? CONTRACT_MISMATCH.code : null)
+        : (baselineListRead && baselineListRead.error ? baselineListRead.error.code : null),
+      baselineRows: baselineRowsRead && baselineRowsRead.ok
+        ? (contractMismatch(baselineRowsRead.payload && baselineRowsRead.payload.contract_version, GANTT_BASELINE_ACTIVITY_CONTRACT) ? CONTRACT_MISMATCH.code : null)
+        : (baselineRowsRead && baselineRowsRead.error ? baselineRowsRead.error.code : null),
+      constraints: constraintRead && constraintRead.ok
+        ? (contractMismatch(constraintRead.payload && constraintRead.payload.contract_version, GANTT_CONSTRAINT_CONTRACT) ? CONTRACT_MISMATCH.code : null)
+        : (constraintRead && constraintRead.error ? constraintRead.error.code : null),
+      logic: logicRead && logicRead.ok
+        ? (contractMismatch(logicRead.payload && logicRead.payload.contract_version, ACTIVITY_RELATIONSHIP_CONTRACT) ? CONTRACT_MISMATCH.code : null)
+        : (logicRead && logicRead.error ? logicRead.error.code : null),
+      calendar: dayFactsRead && dayFactsRead.ok
+        ? (contractMismatch(dayFactsRead.payload && dayFactsRead.payload.contract_version, GANTT_DAY_FACTS_CONTRACT) ? CONTRACT_MISMATCH.code : null)
+        : (dayFactsRead && dayFactsRead.error ? dayFactsRead.error.code : null),
+    },
+    refused: {
+      settings: refusalOf(settingsRead),
+      baseline: refusalOf(baselineListRead),
+      baselineRows: baselineRowsRead ? refusalOf(baselineRowsRead) : null,
+      constraints: refusalOf(constraintRead),
+      logic: refusalOf(logicRead),
+      calendar: dayFactsRead ? refusalOf(dayFactsRead) : null,
+      cpm: refusalOf(cpmRead),
+      comparison: refusalOf(comparisonRead),
+    },
+    reads: {
+      activities: rows.length,
+      baselineBars,
+      actualBars,
+      rowsWithBar,
+      rowsWithoutBar: rows.length - rowsWithBar,
+      mixedPairs: painted.filter((r) => r.mixedPair).length,
+      startOnly: painted.filter((r) => r.startOnly).length,
+      /* 42/180 and 39/180 on the reference projects: a row the master gave a finish for and no start,
+         which is a bar this screen cannot place and says so in the census line. */
+      finishNoStart: rows.filter((r) => !r.actualStart && (r.actualFinish || r.plannedFinish)).length,
+      percentNumeric: rows.filter((r) => r.percent != null).length,
+      zeroDurationRows: rows.filter((r) => r.duration != null && Number(r.duration) === 0).length,
+      milestoneTypeRows: rows.filter((r) => /milestone/i.test(r.type || "")).length,
+      baselineList: baselineRows.length,
+      baselineRows: windows ? windows.length : null,
+      baselineRowsJoining: windows ? windows.filter((w) => ids.has(w.id)).length : null,
+      baselineRowsOutside: windows ? windows.filter((w) => !ids.has(w.id)).length : null,
+      baselineDuplicateIds,
+      constraints: constraints ? constraints.length : null,
+      constraintsJoining: constraints ? constraints.length - constraintsOutside : null,
+      constraintsOutside,
+      constraintActivities: new Set((constraints || []).map((c) => c.activityId)).size,
+      links: links ? links.length : null,
+      linksDrawable,
+      linksOutsideRows: links ? links.length - linksDrawable : null,
+      linksWithLag: links ? links.filter((l) => l.lag != null && l.lag !== "0").length : null,
+      overrides: facts ? facts.length : null,
+      overridesNonWorking: facts ? facts.filter((f) => f.working === false).length : null,
+      overridesWorking: facts ? facts.filter((f) => f.working === true).length : null,
+      overridesOther: facts ? facts.filter((f) => f.working === null).length : null,
+      axisDates: axis.distinct, axisValues: axis.n,
+      activityStatus: activityRead.status || null,
+      settingsStatus: settingsRead.status || null,
+      baselineListStatus: baselineListRead ? baselineListRead.status || null : null,
+      baselineRowsStatus: baselineRowsRead ? baselineRowsRead.status || null : null,
+      constraintStatus: constraintRead ? constraintRead.status || null : null,
+      logicStatus: logicRead ? logicRead.status || null : null,
+      dayFactsStatus: dayFactsRead ? dayFactsRead.status || null : null,
+      cpmStatus: cpmRead ? cpmRead.status || null : null,
+      comparisonStatus: comparisonRead ? comparisonRead.status || null : null,
+    },
+  };
+}
+
+function buildGanttSections({
+  activityRead, settingsRead, baselineListRead, baselineRowsRead,
+  constraintRead, logicRead, dayFactsRead, cpmRead, comparisonRead, view,
+}) {
+  const frame = (read, expected, empty) => {
+    if (!read || !read.ok) return assistantBlockedFrame(read ? read.error : null);
+    if (contractMismatch(read.payload && read.payload.contract_version, expected)) return assistantBlockedFrame(CONTRACT_MISMATCH);
+    return assistantReadyFrame(empty ? "empty" : "ready");
+  };
+  /* Eight frames, each stating the answer its own read gave. The two follow-up reads are framed by their
+     prerequisite when they were never made: an empty baseline list means the window read has no address,
+     which is a stated absence and not a refusal the platform issued. */
+  const followUp = (read, expected, empty, prerequisite, notAddressed) => {
+    if (!prerequisite || !prerequisite.ok) return assistantBlockedFrame(prerequisite ? prerequisite.error : null);
+    if (!read) return assistantBlockedFrame(notAddressed);
+    return frame(read, expected, empty);
+  };
+  return {
+    bars: frame(activityRead, ACTIVITY_MASTER_CONTRACT, view.rows.length === 0),
+    timebase: frame(settingsRead, GANTT_SETTINGS_CONTRACT, !view.settings),
+    baseline: followUp(baselineRowsRead, GANTT_BASELINE_ACTIVITY_CONTRACT,
+      !(view.baselineWindows && view.baselineWindows.length), baselineListRead,
+      { code: "NO_BASELINE_TO_READ", retryable: false }),
+    constraints: frame(constraintRead, GANTT_CONSTRAINT_CONTRACT, !(view.constraints || []).length),
+    logic: frame(logicRead, ACTIVITY_RELATIONSHIP_CONTRACT, !(view.links || []).length),
+    calendar: followUp(dayFactsRead, GANTT_DAY_FACTS_CONTRACT, !(view.overrides || []).length,
+      settingsRead, GANTT_CALENDAR_NOT_NAMED),
+    critical: cpmRead.ok
+      ? assistantBlockedFrame(GANTT_CPM_NOT_BOUND)
+      : assistantBlockedFrame(refusalOf(cpmRead)),
+    comparison: comparisonRead.ok
+      ? assistantBlockedFrame(GANTT_COMPARISON_NOT_BOUND)
+      : assistantBlockedFrame(refusalOf(comparisonRead)),
+  };
+}
+
+async function runGantt() {
+  ganttTree = { ...ganttTree, status: "loading", sections: pendingSections(GANTT_SECTION_KEYS), error: null, view: null };
+  publish("loading", "gantt");
+  const gate = projectReadGate();
+  if (!gate.allowed) return failGantt({ code: gate.reason, retryable: false });
+  const ctx = bridgeContext() || {};
+  const projectId = ctx.projectId || "CUBI-REF-001";
+  const base = `/api/projects/${encoded(projectId)}`;
+  /* Seven independent GETs. The two CPM-family reads are made on purpose: their refusals are the proof the
+     tab prints in place of a critical path, and a code this document typed is worth less than a code the
+     route answered, which is the rule `…/p6/layouts` follows on the activities tab. */
+  const [activityRead, settingsRead, baselineListRead, constraintRead, logicRead, cpmRead, comparisonRead] = await Promise.all([
+    readJson(`${base}/p6/activities`),
+    readJson(`${base}/p6/schedule/settings`),
+    readJson(`${base}/p6/baselines`),
+    readJson(`${base}/p6/constraints`),
+    readJson(`${base}/p6/relationships`),
+    readJson(`${base}/p6/schedule/snapshots`),
+    readJson(`${base}/p6/comparisons/latest`),
+  ]);
+  if (!activityRead.ok) return failGantt(activityRead.error);
+  if (contractMismatch(activityRead.payload && activityRead.payload.contract_version, ACTIVITY_MASTER_CONTRACT)) {
+    return failGantt(CONTRACT_MISMATCH);
+  }
+  /* Follow-up 1: the stored window read, addressed by the id the list answers. */
+  const headers = baselineListRead.ok
+    ? (baselineListRead.payload.baselines || []).map(ganttBaselineRecord)
+    : [];
+  const chosen = headers.find((b) => b.type === "PRIMARY") || headers[0] || null;
+  const baselineRowsRead = chosen && chosen.id
+    ? await readJson(`${base}/p6/baselines/${encoded(chosen.id)}/activities`)
+    : null;
+  /* Follow-up 2: the exception layer of the calendar the settings read names, because that is the only
+     calendar this tab has an address for. A refusal here degrades the shading to nothing drawn, counted. */
+  const namedCalendar = settingsRead.ok ? (settingsRead.payload && settingsRead.payload.project_calendar) || null : null;
+  const dayFactsRead = namedCalendar && namedCalendar.calendar_id && namedCalendar.calendar_version != null
+    ? await readJson(`${base}/p6/calendars/${encoded(namedCalendar.calendar_id)}/${encoded(namedCalendar.calendar_version)}/day-facts`)
+    : null;
+  const view = buildGanttView({
+    projectId, activityRead, settingsRead, baselineListRead, baselineRowsRead,
+    constraintRead, logicRead, dayFactsRead, cpmRead, comparisonRead,
+  });
+  ganttTree = {
+    ...ganttTree,
+    status: "ready",
+    view,
+    error: null,
+    sections: buildGanttSections({
+      activityRead, settingsRead, baselineListRead, baselineRowsRead,
+      constraintRead, logicRead, dayFactsRead, cpmRead, comparisonRead, view,
+    }),
+  };
+  publish("ready", "gantt");
+  return ganttTree;
+}
+
+function failGantt(error) {
+  const sections = {};
+  for (const key of GANTT_SECTION_KEYS) sections[key] = assistantBlockedFrame(error);
+  ganttTree = { ...ganttTree, status: "blocked", view: null, sections, error };
+  publish("blocked", "gantt");
+  return ganttTree;
+}
+
+export function loadGantt({ force = false } = {}) {
+  if (ganttTree.promise && !force) return ganttTree.promise;
+  const run = runGantt();
+  ganttTree = { ...ganttTree, promise: run };
+  return run;
+}
+
+export function ganttState() {
+  return ganttTree;
+}
+
+export function ganttView() {
+  if (ganttTree.view) return ganttTree.view;
+  if (isEnvironmentBound("gantt")) return pendingGanttView();
+  return null;
+}
+
+export function ganttSections() {
+  return ganttTree.sections;
+}
+
+/* Empty on purpose: a bound chart shows a frame, not a timeline, until the platform answers. Every field
+   below is the shape a ready view has, so no card can read a `null` as a served zero. */
+function pendingGanttView() {
+  return {
+    synthetic: false,
+    pending: true,
+    projectId: null,
+    contract: null,
+    settingsContract: null,
+    scopeRevision: null,
+    dataDate: null,
+    settings: null,
+    rows: [],
+    axis: { start: null, end: null, dates: 0, values: 0, families: [], finishCarried: false },
+    baselines: [],
+    baselineChosen: null,
+    baselineWindows: null,
+    constraints: null,
+    links: null,
+    overrides: null,
+    typeCounts: {},
+    statusCounts: {},
+    constraintTypes: {},
+    linkTypes: {},
+    errors: {
+      activities: null, settings: null, baseline: null, baselineRows: null,
+      constraints: null, logic: null, calendar: null,
+    },
+    refused: {
+      settings: null, baseline: null, baselineRows: null, constraints: null,
+      logic: null, calendar: null, cpm: null, comparison: null,
+    },
+    reads: {
+      activities: 0, baselineBars: 0, actualBars: 0, rowsWithBar: 0, rowsWithoutBar: 0,
+      mixedPairs: 0, startOnly: 0, finishNoStart: 0, percentNumeric: 0, zeroDurationRows: 0,
+      milestoneTypeRows: 0, baselineList: 0, baselineRows: null, baselineRowsJoining: null,
+      baselineRowsOutside: null, baselineDuplicateIds: 0, constraints: null, constraintsJoining: null,
+      constraintsOutside: null, constraintActivities: 0, links: null, linksDrawable: 0,
+      linksOutsideRows: null, linksWithLag: null, overrides: null, overridesNonWorking: null,
+      overridesWorking: null, overridesOther: null, axisDates: 0, axisValues: 0,
+      activityStatus: null, settingsStatus: null, baselineListStatus: null, baselineRowsStatus: null,
+      constraintStatus: null, logicStatus: null, dayFactsStatus: null, cpmStatus: null, comparisonStatus: null,
+    },
+  };
+}
 
 
+
+
+/* ============================== Engineering · Relationships tab (map item 26) ==============================
+
+   The Relationships tab was the last Engineering screen whose rows the page was told to invent.
+   `state.eng.links` is the authored 16-row array (`data.js:204-221`), each row
+   `{from, to, type, lag, critical}`, drawn by `renderRelationshipsPage` (`screens-eng.js:530-558` at the cut this
+   unit replaced) with a type `<select>` and a lag `<input>` on every row, a "critical" badge on six of
+   those rows, an `add_relationship` dialog and a `rel-remove` button that both mutated the array in place
+   (`app.js:1061`, `:1101`, `:1108`). Measured on the booted preview at the cut this unit opened on
+   (`cfa616e391e06e91d7dbdb4ca9a6f93702c0d9b9`) in one GET-only pass over the five projects the register
+   lists — 40 requests, 29 distinct method+path pairs, zero non-GET (`D:/Temp/u27/probe-rel.log`) — the
+   platform answers a much larger network, and answers none of the four things the page implied:
+
+     · `GET …/p6/relationships` → **200**, `p6-relationship-api.v1`, envelope `{contract_version,
+       relationships}`; each item is `{contract_version, kind: "p6_relationship",
+       scope: {tenant_id, project_id, project_revision}, relationship: {relationship_id, predecessor_id,
+       successor_id, relationship_type, lag_value, lag_unit, record_revision}}`
+       (`p6_relationship_api.py:39-53`). **238 edges on each of `CUBI-REF-001`, `-002` and `-003`**, 6 on
+       `preview-nse-02`, 15 on `preview-rps-01` — 735 measured, against the 16 rows the page drew. Ids are
+       distinct per project (`CUBI-REF-001-REL-00001`-style on the reference projects, `REL-RPS-100` on
+       the fixture) and every row's `record_revision` is 1.
+     · **Every end of every edge is a served activity.** Folded onto `GET …/p6/activities`
+       (`p6-activity-master-api.v1`, the read item 22 bound): 238/238 edges have both ends inside the 180
+       activity rows on each reference project, 6/6 inside 6 and 15/15 inside 14 on the fixtures; the
+       reference projects carry 179 distinct predecessors and 179 distinct successors. Zero self-loops,
+       zero repeated predecessor/successor/type triples, and a depth-first walk of the served edges found
+       **no cycle** on any of the five projects.
+     · The type vocabulary has four members (`scheduling/relationships.py:10-13`) and the read answered
+       three: `FS` 143, `SS` 65, `FF` 30 on each reference project, and **`SF` zero on all five**. So the
+       filter keeps the option the vocabulary has and prints the served zero behind it.
+     · `lag_value` is a decimal string and never null — `p6_relationship_api.py:49` builds it with
+       `str(Decimal)` — with `"0"` on 179 of the 238 reference edges and `"1"` on the other 59; the
+       fixtures reach `"2"` and `"5"`. `lag_unit` comes from a two-member vocabulary
+       (`scheduling/time_duration.py:11-12`) and answered **`working-day` on all 735 rows**, so the unit is
+       printed beside the number instead of the page's bare, unitless `lag` column.
+     · `GET …/p6/relationships/lag-calendar` → **200**, `p6-relationship-lag-api.v1`, envelope
+       `{contract_version, assignments}` (`http/project_lifecycle_routes.py:5060-5065`) with **zero
+       assignments on all five projects**. The per-edge lag-calendar override register is a real served
+       family that is empty here, which is what its card says.
+     · `GET …/p6/relationships/{id}` → 200 with the byte-identical `relationship` object for an id the
+       list answered; a planted id → **404** carrying `{code, retryable, message_key, available_actions}`
+       with `P6_RELATIONSHIP_NOT_FOUND` (`:5072-5076`). An id is a real address, so the row prints one.
+     · **The list route filters nothing.** `?predecessor_id=<a served id>` and `?page_size=1` each still
+       answered the full 238 edges, so the type filter on this screen is the client narrowing a complete
+       read and says so; changing it costs no request.
+     · **Nothing computed is answered over GET.** `…/p6/schedule/snapshots` → **405**
+       `P6_SCHEDULE_SNAPSHOT_METHOD_NOT_ALLOWED`, the same refusal item 25 measured. The "critical" badge
+       the page painted on six authored rows has no served source, so this tab prints the route's own
+       refusal where the badge stood. The calendar the lag arithmetic would be resolved against is the one
+       `…/p6/schedule/settings` names, and that read is made here for its name and its as-of date.
+
+   The four write affordances stay in the document and change what they mean. `POST`, `PATCH` and `DELETE`
+   do exist on this family (`:5066-5111`, `p6_relationship_api.py:65-81`), each demanding
+   `PROJECT_WRITE`, an owned checkout lease and an `expected_revision`; this line binds reads, and this cut
+   sent no write verb, so the edits card carries `RELATIONSHIP_EDITS_NOT_BOUND` — a code the client
+   observed, not a refusal a route issued — and the handler paths that reach it state that instead of
+   mutating `state.eng.links`.
+
+   Nothing in this block falls back to the sample network. The rows are the served edges in the order the
+   read answered them, an edge whose end the master did not answer is counted and not painted, the lag is
+   the served string, the unit is the served unit, the override count is the register's own, and the
+   critical card is a refusal. */
+
+const REL_LAG_CONTRACT = "p6-relationship-lag-api.v1";
+const REL_SECTION_KEYS = ["edges", "endpoints", "lag", "overrides", "calendar", "critical", "edits"];
+
+/* The stored link-type vocabulary, listed in full so a served zero is distinguishable from a type this
+   document did not look for. `outsideVocabulary` counts any row that answers something else. */
+const REL_TYPE_VOCABULARY = ["FS", "SS", "FF", "SF"];
+
+/* One client-observed code, for the branch no read of this unit can reach. The family answers POST, PATCH
+   and DELETE behind `PROJECT_WRITE`, an owned checkout lease and an integer `expected_revision`
+   (`p6_relationship_api.py:65-81`), and this cut measured only reads. Following `send`, and the way
+   `GANTT_CPM_NOT_BOUND` is used above, it is reported as what this client will not do rather than dressed
+   up as a code the route issued. */
+const REL_EDIT_NOT_BOUND = { code: "RELATIONSHIP_EDITS_NOT_BOUND", retryable: false };
+
+let relTree = {
+  status: "idle", view: null, sections: pendingSections(REL_SECTION_KEYS), error: null, promise: null,
+};
+
+/** The override register's row exactly as `p6_relationship_lag_api.py:142-153` builds it. Every project
+    this unit measured answered the register empty, so no card in this cut claims to have seen a value. */
+function relationshipLagOverrideRecord(row) {
+  const a = (row && row.assignment) || row || {};
+  const text = (value) => (value == null || value === "" ? null : String(value));
+  return {
+    relationshipId: a.relationship_id == null ? "" : String(a.relationship_id),
+    option: text(a.option),
+    calendarId: text(a.calendar_id),
+    calendarVersion: a.calendar_version == null ? null : String(a.calendar_version),
+    revision: a.record_revision == null ? null : String(a.record_revision),
+    contract: text(row && row.contract_version),
+    kind: text(row && row.kind),
+  };
+}
+
+/** One served edge, folded onto the activity rows the master answered for its two ends. The edge itself is
+    `activityLinkRecord`'s shape: the ids, the type, the lag as the route's own decimal string, the unit,
+    and the row's revision. */
+function relationshipEdgeRecord(row, byId) {
+  const link = activityLinkRecord(row);
+  const pred = link.predecessor ? byId.get(link.predecessor) || null : null;
+  const succ = link.successor ? byId.get(link.successor) || null : null;
+  return {
+    ...link,
+    predName: pred ? pred.name : null,
+    predStatus: pred ? pred.status : null,
+    succName: succ ? succ.name : null,
+    succStatus: succ ? succ.status : null,
+    /* Which end the master did not answer, measured per row rather than assumed. All 735 edges measured
+       joined on both ends, so on this preview both flags are false and every row paints whole. */
+    predMissing: !pred,
+    succMissing: !succ,
+    scopeRevision: row && row.scope && row.scope.project_revision != null
+      ? String(row.scope.project_revision)
+      : null,
+    /* A flag on the served string, so a negative lag would print the sign the read carried rather than one
+       this client inferred. Zero of them on all five projects measured. */
+    lagNegative: link.lag != null && Number(link.lag) < 0,
+  };
+}
+
+/** The same depth-first walk the platform runs before it stores an edge (`p6_relationship_api.py:143-164`),
+    run over the edges it answered. A cycle here would mean the read and the write boundary disagree, which
+    is a fact this screen prints instead of hiding behind a drawn arrow. */
+function relationshipHasCycle(adj) {
+  const state = new Map();
+  const stack = [];
+  for (const start of adj.keys()) {
+    if (state.get(start)) continue;
+    stack.push([start, 0]);
+    while (stack.length) {
+      const top = stack[stack.length - 1];
+      const node = top[0];
+      if (top[1] === 0) state.set(node, 1);
+      const neighbours = adj.get(node) || [];
+      let descended = false;
+      while (top[1] < neighbours.length) {
+        const next = neighbours[top[1]];
+        top[1] += 1;
+        const seen = state.get(next);
+        if (seen === 1) return true;
+        if (!seen) {
+          stack.push([next, 0]);
+          descended = true;
+          break;
+        }
+      }
+      if (!descended) {
+        state.set(node, 2);
+        stack.pop();
+      }
+    }
+  }
+  return false;
+}
+
+/** Whether a read answered with an envelope this screen's cards describe. A refusal and a foreign contract
+    are both "no data here", and the card prints which of the two `readError` names; unit 22 settled this
+    rule for a join read (`identity-source.test.mjs:3195`), and the relationships tab applies it to all
+    three of its secondary reads rather than only to the spine. */
+function answeredOnContract(read, expected) {
+  return !!read && read.ok && !contractMismatch(read.payload && read.payload.contract_version, expected);
+}
+
+function buildRelationshipsView({ projectId, edgeRead, lagRegRead, activityRead, settingsRead, cpmRead }) {
+  const edgeRows = edgeRead.ok ? (edgeRead.payload || {}).relationships || [] : [];
+  const activityRows = answeredOnContract(activityRead, ACTIVITY_MASTER_CONTRACT) ? ((activityRead.payload || {}).activities || []).map(activityRecord) : [];
+  const byId = new Map();
+  for (const a of activityRows) if (a.id && !byId.has(a.id)) byId.set(a.id, a);
+  const rows = edgeRows.map((row) => relationshipEdgeRecord(row, byId));
+  const painted = rows.filter((r) => !r.predMissing && !r.succMissing);
+  /* The time base is read for two members only: the calendar the lag unit would resolve against, and the
+     as-of date. `ganttSettingsRecord` is reused rather than re-derived so both tabs print one reading of
+     the same envelope. */
+  const settings = answeredOnContract(settingsRead, GANTT_SETTINGS_CONTRACT) ? ganttSettingsRecord(settingsRead.payload) : null;
+  const assignments = answeredOnContract(lagRegRead, REL_LAG_CONTRACT)
+    ? ((lagRegRead.payload || {}).assignments || []).map(relationshipLagOverrideRecord)
+    : null;
+
+  const typeCounts = {};
+  for (const ty of REL_TYPE_VOCABULARY) typeCounts[ty] = 0;
+  let outsideVocabulary = 0;
+  const lagHist = {};
+  const lagUnitCounts = {};
+  const edgeIds = new Set();
+  const idsSeen = new Set();
+  const tripleSeen = new Set();
+  const pairTypes = new Map();
+  const adj = new Map();
+  let lagNull = 0;
+  let lagZero = 0;
+  let lagNonZero = 0;
+  let lagNegative = 0;
+  let selfLoops = 0;
+  let dupTriples = 0;
+  let dupPairs = 0;
+  let dupIds = 0;
+  for (const r of rows) {
+    if (r.type && typeCounts[r.type] !== undefined) typeCounts[r.type] += 1;
+    else outsideVocabulary += 1;
+    if (r.lag == null) {
+      lagNull += 1;
+    } else {
+      lagHist[r.lag] = (lagHist[r.lag] || 0) + 1;
+      const n = Number(r.lag);
+      if (n === 0) lagZero += 1;
+      else lagNonZero += 1;
+      if (n < 0) lagNegative += 1;
+    }
+    const unit = r.lagUnit || "—";
+    lagUnitCounts[unit] = (lagUnitCounts[unit] || 0) + 1;
+    if (r.id) {
+      if (idsSeen.has(r.id)) dupIds += 1;
+      idsSeen.add(r.id);
+    }
+    const p = r.predecessor || "";
+    const s = r.successor || "";
+    if (p) edgeIds.add(p);
+    if (s) edgeIds.add(s);
+    if (p && p === s) selfLoops += 1;
+    const triple = `${p}|${s}|${r.type || ""}`;
+    if (tripleSeen.has(triple)) dupTriples += 1;
+    else tripleSeen.add(triple);
+    const pair = `${p}|${s}`;
+    if (!pairTypes.has(pair)) pairTypes.set(pair, new Set());
+    pairTypes.get(pair).add(r.type || "");
+    if (!adj.has(p)) adj.set(p, []);
+    adj.get(p).push(s);
+  }
+  /* Repeated triples and multi-type pairs are different figures: one pair the read answered with two types
+     is not a duplicate edge, it is two edges. Both are printed. */
+  for (const set of pairTypes.values()) if (set.size > 1) dupPairs += 1;
+  let lagLo = null;
+  let lagHi = null;
+  for (const key of Object.keys(lagHist)) {
+    const n = Number(key);
+    if (!Number.isFinite(n)) continue;
+    if (lagLo === null || n < Number(lagLo)) lagLo = key;
+    if (lagHi === null || n > Number(lagHi)) lagHi = key;
+  }
+  const overrideJoining = assignments
+    ? assignments.filter((a) => a.relationshipId && idsSeen.has(a.relationshipId)).length
+    : null;
+  const overrideOptions = {};
+  for (const a of assignments || []) {
+    const k = a.option || "—";
+    overrideOptions[k] = (overrideOptions[k] || 0) + 1;
+  }
+
+  return {
+    synthetic: false,
+    pending: false,
+    projectId,
+    /* The edge read is the spine this screen is labelled by; the register and the master are named beside
+       it because the tab reads all three to draw one table. */
+    contract: edgeRead.ok ? (edgeRead.payload || {}).contract_version || null : null,
+    lagContract: lagRegRead.ok ? (lagRegRead.payload || {}).contract_version || null : null,
+    activityContract: activityRead.ok ? (activityRead.payload || {}).contract_version || null : null,
+    settingsContract: settings ? settings.contract : null,
+    scopeRevision: rows.length && rows[0].scopeRevision ? rows[0].scopeRevision : null,
+    dataDate: settings ? settings.dataDate : null,
+    calendar: settings ? settings.calendar : null,
+    rows,
+    typeCounts,
+    outsideVocabulary,
+    lagHist,
+    lagUnitCounts,
+    /* The register's own rows, or null when the read was refused: an empty array and an unanswered
+       register are different sentences and the card prints whichever the read gave. */
+    overrides: assignments,
+    overrideOptions,
+    overrideJoining,
+    criticalityConfig: settings ? settings.criticalityConfig : [],
+    census: {
+      edges: rows.length,
+      painted: painted.length,
+      unpainted: rows.length - painted.length,
+      activities: activityRows.length,
+      edgeEndpoints: edgeIds.size,
+      distinctPred: new Set(rows.map((r) => r.predecessor || "")).size,
+      distinctSucc: new Set(rows.map((r) => r.successor || "")).size,
+      missingPred: rows.filter((r) => r.predMissing).length,
+      missingSucc: rows.filter((r) => r.succMissing).length,
+      distinctIds: idsSeen.size,
+      dupIds,
+      distinctTriples: tripleSeen.size,
+      dupTriples,
+      dupPairs,
+      selfLoops,
+      cyclic: relationshipHasCycle(adj),
+      lagNull,
+      lagZero,
+      lagNonZero,
+      lagNegative,
+      lagDistinct: Object.keys(lagHist).length,
+      lagMin: lagLo,
+      lagMax: lagHi,
+      lagUnits: Object.keys(lagUnitCounts).length,
+      revDistinct: new Set(rows.map((r) => r.revision || "")).size,
+      overrides: assignments ? assignments.length : null,
+    },
+    errors: {
+      edges: readError(edgeRead, ACTIVITY_RELATIONSHIP_CONTRACT),
+      endpoints: readError(activityRead, ACTIVITY_MASTER_CONTRACT),
+      overrides: readError(lagRegRead, REL_LAG_CONTRACT),
+      calendar: readError(settingsRead, GANTT_SETTINGS_CONTRACT),
+    },
+    refused: {
+      edges: refusalOf(edgeRead),
+      endpoints: refusalOf(activityRead),
+      overrides: refusalOf(lagRegRead),
+      calendar: refusalOf(settingsRead),
+      critical: refusalOf(cpmRead),
+    },
+    reads: {
+      edges: edgeRows.length,
+      activities: activityRows.length,
+      painted: painted.length,
+      edgeStatus: edgeRead.status || null,
+      lagRegStatus: lagRegRead.status || null,
+      activityStatus: activityRead.status || null,
+      settingsStatus: settingsRead.status || null,
+      cpmStatus: cpmRead.status || null,
+    },
+  };
+}
+
+/** A section's own refusal: the code the route answered, or CONTRACT_MISMATCH when it answered a contract
+    this screen's cards do not describe. Shared with nothing else so a card cannot inherit another's error. */
+function readError(read, expected) {
+  if (!read) return null;
+  if (read.ok) {
+    return contractMismatch(read.payload && read.payload.contract_version, expected) ? CONTRACT_MISMATCH.code : null;
+  }
+  return read.error ? read.error.code : null;
+}
+
+function buildRelationshipsSections({ edgeRead, lagRegRead, activityRead, settingsRead, cpmRead, view }) {
+  const frame = (read, expected, empty) => {
+    if (!read || !read.ok) return assistantBlockedFrame(read ? read.error : null);
+    if (contractMismatch(read.payload && read.payload.contract_version, expected)) return assistantBlockedFrame(CONTRACT_MISMATCH);
+    return assistantReadyFrame(empty ? "empty" : "ready");
+  }
+  /* Seven frames, each stating the answer its own read gave. Two of them are framed by the same
+     `…/p6/relationships` read because the lag column has no read of its own — the card says so rather
+     than implying a second request — and two are typed by this client: `critical`, whose route answered
+     405 and is framed by that refusal, and `edits`, which no read of this cut reached. */
+  return {
+    edges: frame(edgeRead, ACTIVITY_RELATIONSHIP_CONTRACT, view.census.edges === 0),
+    endpoints: frame(activityRead, ACTIVITY_MASTER_CONTRACT, view.census.activities === 0),
+    lag: frame(edgeRead, ACTIVITY_RELATIONSHIP_CONTRACT, view.census.edges === 0),
+    overrides: frame(lagRegRead, REL_LAG_CONTRACT, !(view.overrides && view.overrides.length)),
+    calendar: frame(settingsRead, GANTT_SETTINGS_CONTRACT, !view.calendar),
+    critical: cpmRead.ok
+      ? assistantBlockedFrame(GANTT_CPM_NOT_BOUND)
+      : assistantBlockedFrame(refusalOf(cpmRead)),
+    edits: assistantBlockedFrame(REL_EDIT_NOT_BOUND),
+  };
+}
+
+async function runRelationships() {
+  relTree = { ...relTree, status: "loading", sections: pendingSections(REL_SECTION_KEYS), error: null, view: null };
+  publish("loading", "relationships");
+  const gate = projectReadGate();
+  if (!gate.allowed) return failRelationships({ code: gate.reason, retryable: false });
+  const ctx = bridgeContext() || {};
+  const projectId = ctx.projectId || "CUBI-REF-001";
+  const base = `/api/projects/${encoded(projectId)}`;
+  /* Five independent GETs and no follow-up. The snapshot read is made on purpose: its 405 is the proof this
+     tab prints in place of a critical badge, and a code the route answered is worth more than one this
+     document typed. The CPM address and the settings address are the same two item 25 measured; the tab
+     reads them for their refusals and their names, not for numbers it would have to compute itself.
+     No filter, sort or row selection costs a request: the route ignores `predecessor_id` and `page_size`
+     (both still answered 238 rows), so a second read would fetch the same envelope again. */
+  const [edgeRead, lagRegRead, activityRead, settingsRead, cpmRead] = await Promise.all([
+    readJson(`${base}/p6/relationships`),
+    readJson(`${base}/p6/relationships/lag-calendar`),
+    readJson(`${base}/p6/activities`),
+    readJson(`${base}/p6/schedule/settings`),
+    readJson(`${base}/p6/schedule/snapshots`),
+  ]);
+  if (!edgeRead.ok) return failRelationships(edgeRead.error);
+  if (contractMismatch(edgeRead.payload && edgeRead.payload.contract_version, ACTIVITY_RELATIONSHIP_CONTRACT)) {
+    return failRelationships(CONTRACT_MISMATCH);
+  }
+  const view = buildRelationshipsView({
+    projectId, edgeRead, lagRegRead, activityRead, settingsRead, cpmRead,
+  });
+  relTree = {
+    ...relTree,
+    status: "ready",
+    view,
+    error: null,
+    sections: buildRelationshipsSections({
+      edgeRead, lagRegRead, activityRead, settingsRead, cpmRead, view,
+    }),
+  };
+  publish("ready", "relationships");
+  return relTree;
+}
+
+function failRelationships(error) {
+  const sections = {};
+  for (const key of REL_SECTION_KEYS) sections[key] = assistantBlockedFrame(error);
+  relTree = { ...relTree, status: "blocked", view: null, sections, error };
+  publish("blocked", "relationships");
+  return relTree;
+}
+
+export function loadRelationships({ force = false } = {}) {
+  if (relTree.promise && !force) return relTree.promise;
+  const run = runRelationships();
+  relTree = { ...relTree, promise: run };
+  return run;
+}
+
+export function relationshipsState() {
+  return relTree;
+}
+
+export function relationshipsView() {
+  if (relTree.view) return relTree.view;
+  if (isEnvironmentBound("relationships")) return pendingRelationshipsView();
+  return null;
+}
+
+export function relationshipsSections() {
+  return relTree.sections;
+}
+
+/* Empty on purpose: a bound table shows frames, not rows, until the platform answers. Every field below is
+   the shape a ready view has, so no card can read a `null` as a served zero. */
+function pendingRelationshipsView() {
+  return {
+    synthetic: false,
+    pending: true,
+    projectId: null,
+    contract: null,
+    lagContract: null,
+    activityContract: null,
+    settingsContract: null,
+    scopeRevision: null,
+    dataDate: null,
+    calendar: null,
+    rows: [],
+    typeCounts: REL_TYPE_VOCABULARY.reduce((acc, ty) => { acc[ty] = null; return acc; }, {}),
+    outsideVocabulary: null,
+    lagHist: {},
+    lagUnitCounts: {},
+    overrides: null,
+    overrideOptions: {},
+    overrideJoining: null,
+    criticalityConfig: [],
+    census: {
+      edges: 0, painted: 0, unpainted: 0, activities: 0, edgeEndpoints: 0,
+      distinctPred: 0, distinctSucc: 0, missingPred: 0, missingSucc: 0,
+      distinctIds: 0, dupIds: 0, distinctTriples: 0, dupTriples: 0, dupPairs: 0,
+      selfLoops: 0, cyclic: false, lagNull: 0, lagZero: 0, lagNonZero: 0, lagNegative: 0,
+      lagDistinct: 0, lagMin: null, lagMax: null, lagUnits: 0, revDistinct: 0, overrides: null,
+    },
+    errors: { edges: null, endpoints: null, overrides: null, calendar: null },
+    refused: { edges: null, endpoints: null, overrides: null, calendar: null, critical: null },
+    reads: {
+      edges: 0, activities: 0, painted: 0,
+      edgeStatus: null, lagRegStatus: null, activityStatus: null, settingsStatus: null, cpmStatus: null,
+    },
+  };
+}
+
+/* ============================== Engineering · Costs tab (map item 27) ==============================
+
+   The Costs tab was the Engineering screen whose every number the page invented. `renderCosts` drew five KPI
+   chips (`€ 21.9M`, `€ 7.58M`, `€ 7.72M`, `€ 22.28M`, `−€ 0.34M`, screens-core.js:1883-1885 at the cut this unit
+   replaced), a cost-account table whose budget column came from the authored `wbs` array's `cost` field and whose
+   actual and forecast columns came from two literal arrays (`[148, 3068, 3696, 806, 0, 0]`,
+   `[164, 6260, 6000, 3216, 2720, 3920]`, `:1897-1899`), a variance column subtracted on the client at `:1900`, and
+   a CPI/SPI card with `0.98` and `0.96` typed into the markup at `:1907-1908`. Measured on the booted preview of
+   this tree (`cd0ad2da57b5e8d19bd2e173845910616abe2b1b`) over four read-only passes
+   (`D:/Temp/u27/probe-cost.log`, `probe-cost2.log`, `probe-cost3.log`, `probe-cost4.log`) the platform answers the
+   money itself, and answers a different set of questions than the page implied:
+
+     · `GET …/p6/cost-accounts` → **200**, `p6-cost-account-api.v1`, envelope `{contract_version, kind, scope,
+       cost_accounts}`, each row a wrapper whose `cost_account` member carries exactly
+       `{account_id, name, parent_account_id, description}`. **Eight rows on each reference project, and no amount
+       field on any of them** — the union of the eight rows' keys is those four names, and the single-account
+       address answers the same wrapper for an id the list served. So the table this tab drew under the heading
+       "Cost accounts", with Budget / Actual / Forecast / Variance columns, is not this read: the money lives in two
+       other families, and this cut prints the account rows for the hierarchy they are and says plainly that they
+       carry no figures.
+     · `GET …/p6/expenses` → **200**, `p6-expense-api.v1`, **233 rows** per reference project, each wrapped in
+       `expense` with `{expense_id, name, category, activity_id, wbs_id, expense_date, planned_cost, actual_cost,
+       remaining_cost, currency, note, vendor, auto_compute_actuals, at_completion_cost}`. Of the 233:
+       `remaining_cost` on all of them, `planned_cost` on **45**, `actual_cost` on **53**, `at_completion_cost` on
+       **53**, `expense_date` on **8**, `activity_id` on 225, **`wbs_id` on none** and `vendor` on none; `category`
+       on all, with **180 of the 233 named "Derived remaining cost"**; and `currency` `USD` on all 233. So the
+       expense read is the money the page wanted and cannot be laid out as the page wanted it: no expense row names
+       a WBS element, so no served read joins this family to the cost-account hierarchy, and this tab prints the
+       census rather than a per-account total it would have to compute.
+     · `GET …/p6/financial-periods` → **200**, `p6-financial-period-api.v1`, **23 rows** on `CUBI-REF-001`
+       (21 on `-002`, 22 on `-003`), each `{period_id, name, start_date, end_date, status}`, **22 `CLOSED` and 1
+       `OPEN`**. The read carries no money for a period.
+     · **Nothing earned-value answers over GET.** `GET …/p6/earned-value` → **404** `ROUTE_NOT_FOUND`, which is
+       what this document already recorded at `source.js:3791`; `POST` with no body → **400**
+       `EVM_BASELINE_ID_REQUIRED`. The boundary is a read model reached by POST (`project_lifecycle_routes.py:12474`
+       returns for any other method) and it requires the baseline id and the currency rather than guessing them: a
+       guessed currency is refused `EVM_ACTUAL_CURRENCY_MISMATCH`.
+     · `GET …/p6/baselines` → **200**, `p6-baseline-api.v1`, **one** baseline on each reference project
+       (`CUBI-REF-001-BL-001`, `PRIMARY`, `source_revision 1`), so the id the POST needs is a served field, not a
+       page constant. The Data Date comes from `GET …/workbench/context` (`2026-11-22` here), and the currency from
+       the expense rows above — the same three-input rule the Reports environment already follows at
+       `:1498-1511`, and no client today's date.
+     · `POST …/p6/earned-value` → **200** with `p6-earned-value-read-model.v1` and twelve snapshot figures, each a
+       decimal string: `planned_value 185888888.7371428571428571429`, `earned_value 185839305.40385`,
+       `actual_cost 190671249.93`, `cost_variance -4831944.52615`, `schedule_variance -49583.3332928571428571429`,
+       `cost_performance_index 0.9746582427716610500744935249`,
+       `schedule_performance_index 0.9997332635983263598326359830`, `budget_at_completion 244999999.80`,
+       `estimate_to_complete 60698911.47476800820302486542`,
+       `estimate_at_completion 251370161.4047680082030248654`,
+       `variance_at_completion -6370161.6047680082030248654`, `performance_factor 1.026000659632523020936854978`.
+       Every one of the five chips the page invented has a served counterpart, and the two it printed as
+       two-decimal constants are served to thirty places. The envelope echoes the three inputs it accepted
+       (`baseline_id`, `data_date`, `currency`), and states `pv_method`
+       `LINEAR_WORKING_DAYS_ACTIVITY_BUDGET` and `calculation_mode` `PLANNED_VALUES_PLANNED_DATES`.
+     · **Per-WBS money is served**, in the same envelope: `wbs_rollups` answers **48 rows** of
+       `{wbs_id, activity_count, planned_value, earned_value, actual_cost, budget_at_completion, currency}` — that
+       is the table this tab draws, with the four columns the read has and no fifth the client would have to
+       subtract. `cost_adjustments` answers **8 rows** of `{wbs_id, actual_cost, remaining_cost}` and its first row
+       carries **`wbs_id: null`**, so the card prints the unattributed row as unattributed. `activities` answers 180
+       entries as positional arrays rather than objects, which is why the per-activity column the prototype implied
+       is not printed here.
+     · `POST …/p6/earned-value/periods` → **200** with `p6-earned-value-period-series.v1`, **23 period rows** of
+       `{period_id, name, start_date, end_date, status, planned_value, period_planned_value, period_actual_cost,
+       cumulative_actual_cost, actual_activity_count, pv_method}`, `period_earned_value_available` **false**,
+       `unassigned_period_actuals` empty, a `totals` object of six served figures, a `current_earned_value` snapshot
+       repeating the twelve, and three served `limitations`:
+       `EARNED_VALUE_IS_CURRENT_PROGRESS_SNAPSHOT`, `PERIOD_ACTUAL_COST_EXCLUDES_EXPENSES`,
+       `PLANNED_VALUE_IS_TIME_PHASED_AT_PERIOD_END`. The prototype drew an S-curve here from nine literal
+       percentages; the curve is the Progress tab's screen, and what this tab prints instead is the period table
+       with the read model's own three clauses beside it.
+     · **Activity actuals are booked in one period only.** `GET …/p6/activity-period-actuals` → **200**,
+       `p6-activity-period-actual-api.v1`, **180 rows** wrapped in `activity_period_actual` of
+       `{actual_id, activity_id, period_id, actual_units, actual_cost, unit, currency, note}` and **every field
+       populated on all 180** — the only cost read of the family with no nulls. Of those rows **180 name the same
+       period, `CUBI-REF-001-PER-23`**, which is the one `OPEN` financial period above, over 180 distinct
+       activities. That is the served reason the period series states `PERIOD_ACTUAL_COST_EXCLUDES_EXPENSES` and
+       answers `period_earned_value_available` false: per-activity money exists for the status-date period and
+       nowhere else, so a closed period's cost column is the rollups' figure, not this one's.
+     · **The two POSTs read and do not write.** Each pass bracketed them with the project revision the server
+       reports for `GET …/api/projects/{id}`: `revision_before 1`, `revision_after 1` on all three reference
+       projects and again on the fourth pass. The route computes the answer from stored facts and accepts no client
+       figure (`project_lifecycle_routes.py:12468-12473`), which is what lets a read-only tab ask it by POST at all.
+
+   The write affordances beside this tab stay in the document and change what they mean. Cost accounts are created
+   by `POST …/p6/cost-accounts` behind `PROJECT_WRITE`, an owned checkout lease and an `expected_revision`
+   (`project_lifecycle_routes.py:3591-3599`), and expenses and financial periods answer their own POST/PATCH/DELETE
+   pair; this cut sent no write verb — the eight requests are six GETs and two POSTs to read boundaries. So the
+   edits card carries `COST_EDITS_NOT_BOUND`, a code the client observed about itself, and the `accounts` and
+   `export` buttons in the tab's own toolbar are answered by the read-only notice rather than a dialog or a toast. */
+
+const COST_ACCOUNT_CONTRACT = "p6-cost-account-api.v1";
+const COST_EXPENSE_CONTRACT = "p6-expense-api.v1";
+const COST_FINANCIAL_PERIOD_CONTRACT = "p6-financial-period-api.v1";
+const COST_PERIOD_ACTUAL_CONTRACT = "p6-activity-period-actual-api.v1";
+const COST_SECTION_KEYS = ["snapshot", "rollups", "accounts", "expenses", "actuals", "periods", "series", "edits"];
+
+/* The four amount fields one expense row can carry, listed so the census the tab prints is a count over named
+   members rather than a scan for "anything that looks like money". The same list decides whether a cost-account
+   row carries an amount at all, and on the measured reads it never does. */
+const COST_EXPENSE_MONEY_FIELDS = ["planned_cost", "actual_cost", "remaining_cost", "at_completion_cost"];
+
+/* One client-observed code, for the branch no read of this unit can reach. POST, PATCH and DELETE exist on these
+   families behind `PROJECT_WRITE`, an owned checkout lease and an integer `expected_revision`
+   (`project_lifecycle_routes.py:3591-3599`, `:9462-9560`), and this cut measured reads only. Named the way
+   `RELATIONSHIP_EDITS_NOT_BOUND` above is: what this client will not do, not a refusal a route issued. */
+const COST_EDIT_NOT_BOUND = { code: "COST_EDITS_NOT_BOUND", retryable: false };
+
+let costBook = {
+  status: "idle", view: null, sections: pendingSections(COST_SECTION_KEYS), error: null, promise: null,
+};
+
+const costText = (value) => (value == null || value === "" ? null : String(value));
+const costMoney = (value) => (value == null || value === "" ? null : String(value));
+
+/** One cost account exactly as the read wraps it. No amount is copied here because none is answered; `hasAmount`
+    is the tab's claim that the row itself carries no money field, tested against the four named expense fields
+    rather than against a guess at what a money field would be called. */
+function costAccountRecord(row) {
+  const a = (row && row.cost_account) || row || {};
+  return {
+    accountId: costText(a.account_id) || "",
+    name: costText(a.name),
+    parentAccountId: costText(a.parent_account_id),
+    description: costText(a.description),
+    hasAmount: COST_EXPENSE_MONEY_FIELDS.some((f) => a[f] != null && a[f] !== ""),
+    contract: costText(row && row.contract_version),
+    kind: costText(row && row.kind),
+  };
+}
+
+/** One expense row, every figure kept as the served decimal string. */
+function costExpenseRecord(row) {
+  const e = (row && row.expense) || row || {};
+  return {
+    expenseId: costText(e.expense_id) || "",
+    name: costText(e.name),
+    category: costText(e.category),
+    activityId: costText(e.activity_id),
+    wbsId: costText(e.wbs_id),
+    expenseDate: costText(e.expense_date),
+    plannedCost: costMoney(e.planned_cost),
+    actualCost: costMoney(e.actual_cost),
+    remainingCost: costMoney(e.remaining_cost),
+    atCompletionCost: costMoney(e.at_completion_cost),
+    currency: costText(e.currency),
+    autoComputeActuals: e.auto_compute_actuals === true,
+    contract: costText(row && row.contract_version),
+    kind: costText(row && row.kind),
+  };
+}
+
+/** One financial period as `p6-financial-period-api.v1` names it — identity, window and status only. */
+function costFinancialPeriodRecord(row) {
+  const p = (row && row.financial_period) || row || {};
+  return {
+    periodId: costText(p.period_id) || "",
+    name: costText(p.name),
+    startDate: costText(p.start_date),
+    endDate: costText(p.end_date),
+    status: costText(p.status),
+    contract: costText(row && row.contract_version),
+    kind: costText(row && row.kind),
+  };
+}
+
+/** One activity period actual as `p6-activity-period-actual-api.v1` wraps it — the family with no nulls, and the
+    only one that names both an activity and a period next to its money. */
+function costActualRecord(row) {
+  const a = (row && row.activity_period_actual) || row || {};
+  return {
+    actualId: costText(a.actual_id) || "",
+    activityId: costText(a.activity_id),
+    periodId: costText(a.period_id),
+    actualUnits: costMoney(a.actual_units),
+    actualCost: costMoney(a.actual_cost),
+    unit: costText(a.unit),
+    currency: costText(a.currency),
+    note: costText(a.note),
+    contract: costText(row && row.contract_version),
+    kind: costText(row && row.kind),
+  };
+}
+
+/** One WBS rollup from inside the earned-value envelope: four served money columns and the row's own count. */
+function costRollupRecord(row) {
+  const r = row || {};
+  return {
+    wbsId: costText(r.wbs_id) || "",
+    activityCount: costText(r.activity_count),
+    plannedValue: costMoney(r.planned_value),
+    earnedValue: costMoney(r.earned_value),
+    actualCost: costMoney(r.actual_cost),
+    budgetAtCompletion: costMoney(r.budget_at_completion),
+    currency: costText(r.currency),
+  };
+}
+
+/** One cost-adjustment row, including the served rows that name no WBS element at all. */
+function costAdjustmentRecord(row) {
+  const r = row || {};
+  return {
+    wbsId: costText(r.wbs_id),
+    actualCost: costMoney(r.actual_cost),
+    remainingCost: costMoney(r.remaining_cost),
+  };
+}
+
+/** The twelve figures the read model answers under `earned_value`, field for field, string for string. Takes the
+    whole envelope or a bare snapshot, because the same shape arrives twice: once under `earned_value` and once as
+    the period series' `current_earned_value`. */
+function costSnapshotRecord(source) {
+  const s = (source && source.earned_value && typeof source.earned_value === "object") ? source.earned_value : source || {};
+  return {
+    plannedValue: costMoney(s.planned_value),
+    earnedValue: costMoney(s.earned_value),
+    actualCost: costMoney(s.actual_cost),
+    costVariance: costMoney(s.cost_variance),
+    scheduleVariance: costMoney(s.schedule_variance),
+    cpi: costMoney(s.cost_performance_index),
+    spi: costMoney(s.schedule_performance_index),
+    budgetAtCompletion: costMoney(s.budget_at_completion),
+    estimateToComplete: costMoney(s.estimate_to_complete),
+    estimateAtCompletion: costMoney(s.estimate_at_completion),
+    varianceAtCompletion: costMoney(s.variance_at_completion),
+    performanceFactor: costMoney(s.performance_factor),
+    etcMethod: costText(s.etc_method),
+  };
+}
+
+/** One period row of the series, with only the columns the series itself answers. */
+function costSeriesRecord(row) {
+  const p = row || {};
+  return {
+    periodId: costText(p.period_id) || "",
+    name: costText(p.name),
+    startDate: costText(p.start_date),
+    endDate: costText(p.end_date),
+    status: costText(p.status),
+    plannedValue: costMoney(p.planned_value),
+    periodPlannedValue: costMoney(p.period_planned_value),
+    periodActualCost: costMoney(p.period_actual_cost),
+    cumulativeActualCost: costMoney(p.cumulative_actual_cost),
+    actualActivityCount: costText(p.actual_activity_count),
+  };
+}
+
+/* The three POST inputs, each taken from a read rather than typed. The currency rule is the Reports
+   environment's (`:1506`): one distinct currency on the expense rows is a served fact, two are an ambiguity the
+   tab states and does not resolve by preference. */
+function costEvmRequest({ baselineId, dataDate, currencies }) {
+  return {
+    contract_version: EVM_READ_CONTRACT,
+    ...(baselineId ? { baseline_id: baselineId } : {}),
+    etc_method: EVM_METHOD,
+    ...(dataDate ? { data_date: dataDate } : {}),
+    ...(currencies.length === 1 ? { currency: currencies[0] } : {}),
+  };
+}
+
+function buildCostsView({
+  projectId, accountRead, expenseRead, periodRead, actualRead, baselineRead, contextRead, evmRead, seriesRead,
+}) {
+  const accountRows = accountRead.ok ? (accountRead.payload || {}).cost_accounts || [] : [];
+  const expenseRows = expenseRead.ok ? (expenseRead.payload || {}).expenses || [] : [];
+  const periodRows = periodRead.ok ? (periodRead.payload || {}).financial_periods || [] : [];
+  const actualRows = actualRead.ok ? (actualRead.payload || {}).activity_period_actuals || [] : [];
+  const baselineRows = baselineRead.ok ? (baselineRead.payload || {}).baselines || [] : [];
+  const accounts = accountRows.map(costAccountRecord);
+  const expenses = expenseRows.map(costExpenseRecord);
+  const financialPeriods = periodRows.map(costFinancialPeriodRecord);
+  const actuals = actualRows.map(costActualRecord);
+  const baseline = baselineRows.length ? (baselineRows[0] && baselineRows[0].baseline) || baselineRows[0] : null;
+  const baselineId = baseline ? costText(baseline.baseline_id) : null;
+  const dataDate = contextRead.ok && contextRead.payload ? costText(contextRead.payload.data_date) : null;
+  const currencies = [...new Set(expenses.map((e) => e.currency).filter(Boolean))];
+  const evmPayload = evmRead.ok ? evmRead.payload || {} : {};
+  const rollups = Array.isArray(evmPayload.wbs_rollups) ? evmPayload.wbs_rollups.map(costRollupRecord) : [];
+  const adjustments = Array.isArray(evmPayload.cost_adjustments) ? evmPayload.cost_adjustments.map(costAdjustmentRecord) : [];
+  const seriesPayload = seriesRead.ok ? seriesRead.payload || {} : {};
+  const seriesRows = Array.isArray(seriesPayload.periods) ? seriesPayload.periods.map(costSeriesRecord) : [];
+  const limitations = Array.isArray(seriesPayload.limitations) ? seriesPayload.limitations.map((x) => String(x)) : [];
+  /* The activity-actual family's own shape, stated as sets rather than as a join: which periods the rows are
+     booked in, how many activities they name, which units and currencies they carry. */
+  const actualPeriodIds = [...new Set(actuals.map((a) => a.periodId).filter(Boolean))];
+  const actualActivities = new Set(actuals.map((a) => a.activityId).filter(Boolean));
+  const actualUnits = [...new Set(actuals.map((a) => a.unit).filter(Boolean))];
+  const actualCurrencies = [...new Set(actuals.map((a) => a.currency).filter(Boolean))];
+  /* Census over the rows the reads answered — how many carry each named field — never an arithmetic total. */
+  const census = {
+    accounts: accounts.length,
+    accountsWithAmount: accounts.filter((a) => a.hasAmount).length,
+    accountRoots: accounts.filter((a) => a.parentAccountId == null).length,
+    expenses: expenses.length,
+    expensePlanned: expenses.filter((e) => e.plannedCost != null).length,
+    expenseActual: expenses.filter((e) => e.actualCost != null).length,
+    expenseRemaining: expenses.filter((e) => e.remainingCost != null).length,
+    expenseAtCompletion: expenses.filter((e) => e.atCompletionCost != null).length,
+    expenseWbs: expenses.filter((e) => e.wbsId != null).length,
+    expenseActivity: expenses.filter((e) => e.activityId != null).length,
+    expenseDated: expenses.filter((e) => e.expenseDate != null).length,
+    expenseDerived: expenses.filter((e) => e.category === "Derived remaining cost").length,
+    actuals: actuals.length,
+    actualsPriced: actuals.filter((a) => a.actualCost != null).length,
+    actualsPeriods: actualPeriodIds.length,
+    actualsActivities: actualActivities.size,
+    actualsUnits: actualUnits.length,
+    rollups: rollups.length,
+    rollupsWithoutMoney: rollups.filter((r) => r.actualCost == null && r.earnedValue == null).length,
+    adjustments: adjustments.length,
+    adjustmentsUnattributed: adjustments.filter((r) => r.wbsId == null).length,
+    periods: financialPeriods.length,
+    periodsClosed: financialPeriods.filter((p) => p.status === "CLOSED").length,
+    periodsOpen: financialPeriods.filter((p) => p.status === "OPEN").length,
+    series: seriesRows.length,
+    seriesActual: seriesRows.filter((r) => r.periodActualCost != null).length,
+  };
+  const categories = {};
+  for (const e of expenses) {
+    const key = e.category || "—";
+    categories[key] = (categories[key] || 0) + 1;
+  }
+  const request = costEvmRequest({ baselineId, dataDate, currencies });
+  return {
+    synthetic: false,
+    pending: false,
+    projectId,
+    accountContract: accountRead.ok ? costText((accountRead.payload || {}).contract_version) : null,
+    expenseContract: expenseRead.ok ? costText((expenseRead.payload || {}).contract_version) : null,
+    periodContract: periodRead.ok ? costText((periodRead.payload || {}).contract_version) : null,
+    actualContract: actualRead.ok ? costText((actualRead.payload || {}).contract_version) : null,
+    baselineContract: baselineRead.ok ? costText((baselineRead.payload || {}).contract_version) : null,
+    evmContract: evmRead.ok ? costText(evmPayload.contract_version) : null,
+    seriesContract: seriesRead.ok ? costText(seriesPayload.contract_version) : null,
+    scopeRevision: evmPayload.scope ? costText(evmPayload.scope.project_revision) : null,
+    kind: costText(evmPayload.kind),
+    pvMethod: costText(evmPayload.pv_method),
+    calculationMode: costText(evmPayload.calculation_mode),
+    baselineId,
+    baselineCount: baselineRows.length,
+    baselineName: baseline ? costText(baseline.name) : null,
+    baselineType: baseline ? costText(baseline.baseline_type) : null,
+    dataDate,
+    currency: currencies.length === 1 ? currencies[0] : null,
+    currencies,
+    evmSent: request,
+    evmBaselineId: evmRead.ok ? costText(evmPayload.baseline_id) : null,
+    evmDataDate: evmRead.ok ? costText(evmPayload.data_date) : null,
+    evmCurrency: evmRead.ok ? costText(evmPayload.currency) : null,
+    seriesBaselineId: seriesRead.ok ? costText(seriesPayload.baseline_id) : null,
+    snapshot: evmRead.ok ? costSnapshotRecord(evmPayload) : null,
+    rollups,
+    adjustments,
+    accounts,
+    expenses,
+    financialPeriods,
+    actuals,
+    actualPeriodIds,
+    actualUnits,
+    actualCurrencies,
+    series: seriesRows,
+    seriesTotals: seriesPayload.totals && typeof seriesPayload.totals === "object" ? seriesPayload.totals : null,
+    seriesCurrent: seriesPayload.current_earned_value && typeof seriesPayload.current_earned_value === "object"
+      ? costSnapshotRecord(seriesPayload.current_earned_value)
+      : null,
+    periodEarnedValueAvailable: typeof seriesPayload.period_earned_value_available === "boolean"
+      ? seriesPayload.period_earned_value_available
+      : null,
+    unassignedPeriodActuals: Array.isArray(seriesPayload.unassigned_period_actuals)
+      ? seriesPayload.unassigned_period_actuals.length
+      : null,
+    limitations,
+    census,
+    categories,
+    reads: {
+      accounts: accountRead.status || null,
+      expenses: expenseRead.status || null,
+      periods: periodRead.status || null,
+      actuals: actualRead.status || null,
+      baselines: baselineRead.status || null,
+      context: contextRead.status || null,
+      evm: evmRead.status || null,
+      series: seriesRead.status || null,
+    },
+    evmCode: evmRead.ok ? null : evmRead.error && evmRead.error.code ? String(evmRead.error.code) : null,
+    seriesCode: seriesRead.ok ? null : seriesRead.error && seriesRead.error.code ? String(seriesRead.error.code) : null,
+  };
+}
+
+function buildCostsSections({ accountRead, expenseRead, periodRead, actualRead, evmRead, seriesRead, view }) {
+  const frame = (read, expected, empty) => {
+    if (!read || !read.ok) return assistantBlockedFrame(read ? read.error : null);
+    if (contractMismatch(read.payload && read.payload.contract_version, expected)) return assistantBlockedFrame(CONTRACT_MISMATCH);
+    return assistantReadyFrame(empty ? "empty" : "ready");
+  };
+  /* Eight frames, each stating the answer the read behind it gave. Two of them are framed by the same
+     earned-value POST, because the per-WBS table and the header figures come out of one envelope — the card says
+     so rather than implying a second request — and one is the client's own word for a family this line does not
+     bind. The period series is framed by its own POST, which is the read that states the three limitations the
+     card prints. The baseline and context reads have no card of their own: they are inputs the POST needs, and a
+     card for them would be a card about this tab's plumbing. */
+  return {
+    snapshot: frame(evmRead, EVM_READ_CONTRACT, !view.snapshot),
+    rollups: frame(evmRead, EVM_READ_CONTRACT, view.census.rollups === 0),
+    accounts: frame(accountRead, COST_ACCOUNT_CONTRACT, view.census.accounts === 0),
+    expenses: frame(expenseRead, COST_EXPENSE_CONTRACT, view.census.expenses === 0),
+    actuals: frame(actualRead, COST_PERIOD_ACTUAL_CONTRACT, view.census.actuals === 0),
+    periods: frame(periodRead, COST_FINANCIAL_PERIOD_CONTRACT, view.census.periods === 0),
+    series: frame(seriesRead, EVM_PERIOD_CONTRACT, view.census.series === 0),
+    edits: assistantBlockedFrame(COST_EDIT_NOT_BOUND),
+  };
+}
+
+async function runCosts() {
+  costBook = { ...costBook, status: "loading", sections: pendingSections(COST_SECTION_KEYS), error: null, view: null };
+  publish("loading", "costs");
+  const gate = projectReadGate();
+  if (!gate.allowed) return failCosts({ code: gate.reason, retryable: false });
+  const ctx = bridgeContext() || {};
+  const projectId = ctx.projectId || "CUBI-REF-001";
+  const base = `/api/projects/${encoded(projectId)}`;
+  /* Six GETs, then two POSTs. The order is not a style choice: the earned-value boundary refuses without a
+     baseline id, a data date and a currency, and all three are served facts — the first from the baseline
+     register, the second from the workbench context, the third from the expense rows. Asking the POST before those
+     reads would be asking it to guess, and a guessed currency is one of the refusals the route states. No filter,
+     sort or period selection costs a request: the expense route answered the whole 233-row family and the actual
+     route the whole 180, so the censuses the cards print narrow a complete read. */
+  const [accountRead, expenseRead, periodRead, actualRead, baselineRead, contextRead] = await Promise.all([
+    readJson(`${base}/p6/cost-accounts`),
+    readJson(`${base}/p6/expenses`),
+    readJson(`${base}/p6/financial-periods`),
+    readJson(`${base}/p6/activity-period-actuals`),
+    readJson(`${base}/p6/baselines`),
+    readJson(`${base}/workbench/context`),
+  ]);
+  if (!accountRead.ok) return failCosts(accountRead.error);
+  if (contractMismatch(accountRead.payload && accountRead.payload.contract_version, COST_ACCOUNT_CONTRACT)) {
+    return failCosts(CONTRACT_MISMATCH);
+  }
+  const pre = buildCostsView({
+    projectId, accountRead, expenseRead, periodRead, actualRead, baselineRead, contextRead,
+    evmRead: { ok: false }, seriesRead: { ok: false },
+  });
+  const [evmRead, seriesRead] = await Promise.all([
+    postJson(`${base}/p6/earned-value`, pre.evmSent),
+    postJson(`${base}/p6/earned-value/periods`, { ...pre.evmSent, contract_version: EVM_PERIOD_CONTRACT }),
+  ]);
+  const view = buildCostsView({
+    projectId, accountRead, expenseRead, periodRead, actualRead, baselineRead, contextRead, evmRead, seriesRead,
+  });
+  costBook = {
+    ...costBook,
+    status: "ready",
+    view,
+    error: null,
+    sections: buildCostsSections({ accountRead, expenseRead, periodRead, actualRead, evmRead, seriesRead, view }),
+  };
+  publish("ready", "costs");
+  return costBook;
+}
+
+function failCosts(error) {
+  const sections = {};
+  for (const key of COST_SECTION_KEYS) sections[key] = assistantBlockedFrame(error);
+  costBook = { ...costBook, status: "blocked", view: null, sections, error };
+  publish("blocked", "costs");
+  return costBook;
+}
+
+export function loadCosts({ force = false } = {}) {
+  if (costBook.promise && !force) return costBook.promise;
+  const run = runCosts();
+  costBook = { ...costBook, promise: run };
+  return run;
+}
+
+export function costsState() {
+  return costBook;
+}
+
+export function costsView() {
+  if (costBook.view) return costBook.view;
+  if (isEnvironmentBound("costs")) return pendingCostsView();
+  return null;
+}
+
+export function costsSections() {
+  return costBook.sections;
+}
+
+/* Empty on purpose: a bound table shows frames, not figures, until the platform answers. Every field below is the
+   shape a ready view has, so no card can read a `null` as a served zero — the case that matters most on this tab,
+   where a missing `variance_at_completion` and a served `0.00` would otherwise look identical. */
+function pendingCostsView() {
+  return {
+    synthetic: false,
+    pending: true,
+    projectId: null,
+    accountContract: null,
+    expenseContract: null,
+    periodContract: null,
+    actualContract: null,
+    baselineContract: null,
+    evmContract: null,
+    seriesContract: null,
+    scopeRevision: null,
+    kind: null,
+    pvMethod: null,
+    calculationMode: null,
+    baselineId: null,
+    baselineCount: null,
+    baselineName: null,
+    baselineType: null,
+    dataDate: null,
+    currency: null,
+    currencies: [],
+    evmSent: null,
+    evmBaselineId: null,
+    evmDataDate: null,
+    evmCurrency: null,
+    seriesBaselineId: null,
+    snapshot: null,
+    rollups: [],
+    adjustments: [],
+    accounts: [],
+    expenses: [],
+    financialPeriods: [],
+    actuals: [],
+    actualPeriodIds: [],
+    actualUnits: [],
+    actualCurrencies: [],
+    series: [],
+    seriesTotals: null,
+    seriesCurrent: null,
+    periodEarnedValueAvailable: null,
+    unassignedPeriodActuals: null,
+    limitations: [],
+    census: {
+      accounts: null, accountsWithAmount: null, accountRoots: null,
+      expenses: null, expensePlanned: null, expenseActual: null, expenseRemaining: null,
+      expenseAtCompletion: null, expenseWbs: null, expenseActivity: null, expenseDated: null,
+      expenseDerived: null, rollups: null, rollupsWithoutMoney: null, adjustments: null,
+      adjustmentsUnattributed: null, periods: null, periodsClosed: null, periodsOpen: null,
+      actuals: null, actualsPriced: null, actualsPeriods: null, actualsActivities: null, actualsUnits: null,
+      series: null, seriesActual: null,
+    },
+    categories: {},
+    reads: {
+      accounts: null, expenses: null, periods: null, actuals: null, baselines: null, context: null,
+      evm: null, series: null,
+    },
+    evmCode: null,
+    seriesCode: null,
+  };
+}

@@ -722,7 +722,16 @@ def test_query_exposes_negative_float_diagnostic_in_fact_and_explanation():
         "ACTIVITY_CONSTRAINT": 0,
         "MANDATORY_CONSTRAINT": 0,
         "NEGATIVE_LAG": 0,
+        "POSITIVE_LAG": 0,
+        "LONG_LAG": 0,
+        "NON_FINISH_TO_START": 0,
+        "OUT_OF_SEQUENCE": 0,
+        "DANGLING_START": 0,
+        "DANGLING_FINISH": 0,
     }
+    # The analysis with no data date to divide by is named, not counted as clean.
+    assert [entry["rule_id"] for entry in check["not_run"]] == ["INVALID_PROGRESS_DATE"]
+    assert check["thresholds"] == {"LONG_LAG_WORKING_DAYS": "44"}
     assert [item["rule_id"] for item in check["findings"] if item["activity_id"] == "A"] == [
         "NEGATIVE_FLOAT",
         "OPEN_START",

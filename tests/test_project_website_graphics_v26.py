@@ -467,7 +467,7 @@ def test_step_71_is_additive_idempotent_and_holds_its_slot() -> None:
     assert step.version == 71
     assert step.revision == 1
     assert step.run is migrations_module._initialize_website_graphics_columns
-    assert PRODUCTION_STEPS[-1].version == 80
+    assert PRODUCTION_STEPS[-1].version == 84
     assert [entry.version for entry in PRODUCTION_STEPS] == list(range(1, len(PRODUCTION_STEPS) + 1))
 
     source = inspect.getsource(migrations_module._initialize_website_graphics_columns)
