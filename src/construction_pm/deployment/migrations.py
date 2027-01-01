@@ -2198,8 +2198,7 @@ def _initialize_portfolio_selection_table(connection: Any) -> None:
     ``File > Select Project Portfolio`` (ENG-KEY-K013, G57535-02 pages.txt:2062, printed
     p. 14 of 93 -- the "Alt-F, L" row of the hot-key table -- and the action-toolbar row at
     :2853-2862, printed p. 28 of 93: "Opens the Select a Portfolio") narrows the project list
-    to one portfolio, and the choice
-    is a persisted session preference: ``GET /api/session/portfolio`` reports
+    to one portfolio, and the choice    is a persisted session preference: ``GET /api/session/portfolio`` reports
     ``persisted=false`` and ``PUT`` answers ``PORTFOLIO_STORE_UNAVAILABLE`` when there is no
     store behind it. The composition used to recognise only a SQLite connection there, so on
     the hosted PostgreSQL engine the command could list portfolios and never open one; this step
@@ -2281,7 +2280,6 @@ def _initialize_update_progress_register(connection: Any) -> None:
 
     PostgresUpdateProgressRunStore(connection).initialize_schema()
     _harden_tables(connection, ("update_progress_runs",))
-
 
 def _initialize_status_update_register(connection: Any) -> None:
     """Give a deployed database the register ``Tools > Approvals > Status Updates`` writes to.
@@ -2716,8 +2714,7 @@ PRODUCTION_STEPS: tuple[MigrationStep, ...] = (
         "constraint-register",
         1,
         _initialize_constraint_register,
-    ),
-)
+    ),)
 
 
 # -- structural fingerprint ----------------------------------------------

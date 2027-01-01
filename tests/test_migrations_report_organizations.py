@@ -124,8 +124,7 @@ def test_a_database_recorded_through_step_42_applies_the_new_registers() -> None
         81,
         82,
         83,
-        84,
-    ]
+        84,    ]
     assert report.drift is None, report.drift
     assert sorted(report.already_applied) == list(range(1, 43))
     sql = connection.statements()

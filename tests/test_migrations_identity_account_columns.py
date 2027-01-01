@@ -264,8 +264,7 @@ def test_a_database_recorded_through_the_baseline_step_applies_the_columns() -> 
         81,
         82,
         83,
-        84,
-    ]
+        84,    ]
     assert report.drift is None, report.drift
     assert sorted(report.already_applied) == list(range(1, 47))
     sql = connection.statements()
@@ -388,8 +387,7 @@ def test_a_production_shaped_database_starts_answering_session_reads() -> None:
             81,
             82,
             83,
-            84,
-        ]
+            84,        ]
         assert [step["name"] for step in report.applied] == [
             _STEP_NAME,
             "global-change-registers",
@@ -431,8 +429,7 @@ def test_a_production_shaped_database_starts_answering_session_reads() -> None:
             "scenario-reflection-registers",
             "apply-actuals-registers",
             "update-progress-register",
-            "constraint-register",
-        ]
+            "constraint-register",        ]
         assert report.drift is None, report.drift
         columns = {
             row[0]

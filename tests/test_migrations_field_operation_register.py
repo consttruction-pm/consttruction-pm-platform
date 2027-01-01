@@ -204,8 +204,7 @@ def test_a_database_recorded_through_step_59_applies_the_register_once() -> None
         "scenario-reflection-registers",
         "apply-actuals-registers",
         "update-progress-register",
-        "constraint-register",
-    ]
+        "constraint-register",    ]
     assert not report.failed, [entry["signature"] for entry in report.failed]
     assert report.drift is None, report.drift
     assert report.ledger_version == len(PRODUCTION_STEPS)

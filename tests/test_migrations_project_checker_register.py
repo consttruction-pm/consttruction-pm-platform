@@ -235,8 +235,7 @@ def test_a_database_recorded_through_step_62_applies_the_register_once() -> None
         _STEP_VERSION + 18,
         _STEP_VERSION + 19,
         _STEP_VERSION + 20,
-        _STEP_VERSION + 21,
-    ]
+        _STEP_VERSION + 21,    ]
     assert [step["name"] for step in report.applied] == [
         _STEP_NAME,
         "drift-settlement-register",
@@ -259,8 +258,7 @@ def test_a_database_recorded_through_step_62_applies_the_register_once() -> None
         "scenario-reflection-registers",
         "apply-actuals-registers",
         "update-progress-register",
-        "constraint-register",
-    ]
+        "constraint-register",    ]
     assert not report.failed, [entry["signature"] for entry in report.failed]
     assert report.drift is None, report.drift
     assert report.ledger_version == len(PRODUCTION_STEPS)

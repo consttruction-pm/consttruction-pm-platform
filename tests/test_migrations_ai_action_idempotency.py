@@ -69,8 +69,7 @@ _PENDING_NAMES = [
     "scenario-reflection-registers",
     "apply-actuals-registers",
     "update-progress-register",
-    "constraint-register",
-]
+    "constraint-register",]
 _LEGACY_COLUMNS = 11  # what production answered for ai_action_proposals
 
 
@@ -253,8 +252,7 @@ def test_a_database_recorded_through_step_51_applies_the_steps_after_it() -> Non
         81,
         82,
         83,
-        84,
-    ]
+        84,    ]
     assert [step["name"] for step in report.applied] == _PENDING_NAMES
     assert not report.failed
     assert report.drift is None, report.drift

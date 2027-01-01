@@ -223,8 +223,7 @@ def test_a_database_recorded_through_step_53_applies_the_coaching_step_and_what_
         81,
         82,
         83,
-        84,
-    ]
+        84,    ]
     assert [step["name"] for step in report.applied] == [
         _STEP_NAME,
         "summarize-store-registers",
@@ -256,8 +255,7 @@ def test_a_database_recorded_through_step_53_applies_the_coaching_step_and_what_
         "scenario-reflection-registers",
         "apply-actuals-registers",
         "update-progress-register",
-        "constraint-register",
-    ]
+        "constraint-register",    ]
     assert not report.failed
     assert report.drift is None, report.drift
     assert sorted(report.already_applied) == list(range(1, 54))
