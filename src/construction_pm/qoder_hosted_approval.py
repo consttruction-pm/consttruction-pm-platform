@@ -60,6 +60,7 @@ from .ai_action_runtime import (
     AIActionRuntimeError,
     AIActionStoredProposal,
     AIActionToolDefinition,
+    gateway_refusal_code,
 )
 from .ai_gateway import (
     AIGatewayError,
@@ -306,17 +307,23 @@ class HostedWriteApprovalGate:
         # The handler's own validator and scope check run before anything is recorded, exactly as
         # the ungated path did them: a proposal for a reference the caller may not touch must not
         # exist in the register a human is being asked to review.
-        validated = dict(tool.validate_payload(payload))
-        context = AIActionRuntimeContext(
-            subject_id=principal.subject_id,
-            tenant_id=principal.tenant_id,
-            project_id=principal.project_id or "",
-            project_revision_id=principal.revision_id or "0",
-            roles=frozenset(principal.roles),
-            account_type=principal.account_type,
-        )
-        if tool.validate_scope is not None:
-            tool.validate_scope(validated, context)
+        try:
+            validated = dict(tool.validate_payload(payload))
+            context = AIActionRuntimeContext(
+                subject_id=principal.subject_id,
+                tenant_id=principal.tenant_id,
+                project_id=principal.project_id or "",
+                project_revision_id=principal.revision_id or "0",
+                roles=frozenset(principal.roles),
+                account_type=principal.account_type,
+            )
+            if tool.validate_scope is not None:
+                tool.validate_scope(validated, context)
+        except AIActionRuntimeError as exc:
+            # The same seam the read path answers with: a scope denial or a missing session is
+            # the code the host acts on, so it must not reach the review register -- or the
+            # host's error list -- as a generic failure.
+            raise AIGatewayError(gateway_refusal_code(exc)) from exc
         digest = intent_digest(
             tenant_id=context.tenant_id,
             project_id=context.project_id,
@@ -339,8 +346,9 @@ class HostedWriteApprovalGate:
         except AIActionRuntimeError as exc:
             # ``gateway.invoke`` turns any non-AIGatewayError into GATEWAY_EXECUTION_FAILED, which
             # would hide "your grant does not cover this" behind a generic failure. The runtime's
-            # codes are already stable and non-sensitive, so they cross the seam unchanged.
-            raise AIGatewayError(str(exc)) from exc
+            # codes are stable and non-sensitive, and gateway_refusal_code is what proves a raised
+            # message is one of those codes rather than free text about a record.
+            raise AIGatewayError(gateway_refusal_code(exc)) from exc
         finally:
             _live_principal.reset(token)
 

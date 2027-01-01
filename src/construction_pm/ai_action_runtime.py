@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import re
 import sqlite3
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
@@ -21,6 +22,29 @@ from .ai_action_boundary import (
 
 class AIActionRuntimeError(ValueError):
     """Stable error code for a denied, stale, conflicting, or failed AI action."""
+
+
+#: The shapes a tool's own refusal may carry across a host seam: a stable code, with an
+#: optional bounded detail suffix. Sentences, stack text and record values are not codes,
+#: and a host must never receive them as one.
+_REFUSAL_CODE = re.compile(r"[A-Z][A-Z0-9_]{2,79}(?::[A-Za-z0-9_.,-]{1,40})?")
+
+
+def gateway_refusal_code(exc: BaseException) -> str:
+    """The code a connector may act on for a refusal this runtime raised itself.
+
+    ``UniversalCapabilityGateway.invoke`` turns every non-``AIGatewayError`` into
+    ``GATEWAY_EXECUTION_FAILED`` (``ai_gateway.py:647``), so a tool's own ``AIActionRuntimeError``
+    -- ``AI_ACTION_STALE_REVISION``, ``AI_ACTION_SCENARIO_SESSION_REQUIRED``, a scope denial --
+    reaches the connector as a generic execution failure, indistinguishable from a crash or a
+    database outage. The web surface answers the same refusal with its category and code. The
+    runtime's codes are stable and non-sensitive by construction, which is why the gated write
+    path already lets them cross; this is the same rule for both paths, bounded to the code
+    shape so free text can never be republished as one. Anything else keeps the generic code.
+    """
+
+    detail = str(exc).strip()
+    return detail if _REFUSAL_CODE.fullmatch(detail) else "GATEWAY_EXECUTION_FAILED"
 
 
 @dataclass(frozen=True)
