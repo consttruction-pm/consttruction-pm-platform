@@ -244,7 +244,7 @@ def test_control_refuses_the_sibling_collision_layout():
                  "--head=" + "0" * 40, "--run=1", control=True)
     out = r.stdout + r.stderr
     assert "CONTROL sibling_collision_layout caught=true" in out, out[:800]
-    # HS-027 raised this instrument's floor from fourteen falsifications to nineteen, and WT-002's aborted-run
-    # reading to twenty; the count is asserted because
-    # the sentence and the exit are the same claim (HS-013's guard is what keeps them that way).
-    assert "CONTROL PASS: all 23 planted falsifications were refused" in out, out[-800:]
+    # HS-027 raised this instrument's floor from fourteen falsifications to nineteen, WT-002's one plus
+    # HS-028's three took it to twenty-three, and WT-003's three pre-stamp readings take it to twenty-six; the
+    # count is asserted because the sentence and the exit are the same claim (HS-013's guard keeps them that way).
+    assert "CONTROL PASS: all 26 planted falsifications were refused" in out, out[-800:]

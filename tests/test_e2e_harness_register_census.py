@@ -1243,8 +1243,8 @@ def test_hs013_sync_control_exit_agrees_with_its_control_pass_line() -> None:
     lines = [l for l in done.stdout.splitlines() if l.startswith("CONTROL ")]
     verdicts = [l for l in lines if not l.startswith(("CONTROL PASS", "CONTROL FAIL"))]
     assert done.returncode == 0, "control mode exited %d on a clean fixture:\n%s" % (done.returncode, done.stdout[-700:])
-    assert len(verdicts) >= 23, (
-        "the control printed only %d falsification verdicts, so a passing run would not have measured the twenty-three"
+    assert len(verdicts) >= 26, (
+        "the control printed only %d falsification verdicts, so a passing run would not have measured the twenty-six"
         " this instrument ships: %s" % (len(verdicts), " | ".join(verdicts))
     )
     closing = [l for l in lines if l.startswith(("CONTROL PASS", "CONTROL FAIL"))]
@@ -1263,18 +1263,18 @@ def test_hs013_sync_control_guard_breaks_on_the_drift_it_describes() -> None:
     """Both ways the totals can separate have to end non-zero, or the pin above certifies nothing.
 
     The first mutant is the shipped defect itself: an exit comparing to one less than the sentence printed. The
-    second removes a falsification, which leaves the message and the exit agreeing on twenty-two of twenty-three - above the
+    second removes a falsification, which leaves the message and the exit agreeing on twenty-five of twenty-six - above the
     count-only guard, below the floor, and the reason the helper keeps both.
     """
     if shutil.which("node") is None:
         pytest.skip("the register sync is a node instrument")
     source = SYNC_TOOL.read_text(encoding="utf-8")
-    assert "const complete = planted >= 23 && caught === planted;" in source, (
+    assert "const complete = planted >= 26 && caught === planted;" in source, (
         "the control no longer closes on the one comparison this unit shipped, so the mutants below edit nothing"
     )
     mutants = [
-        ("exit below the sentence", "const complete = planted >= 23 && caught === planted;",
-         "const complete = planted >= 23 && caught === planted - 1;"),
+        ("exit below the sentence", "const complete = planted >= 26 && caught === planted;",
+         "const complete = planted >= 26 && caught === planted - 1;"),
         ("a lost falsification", '  control("truncated_row", short);', ""),
     ]
     for label, old, new in mutants:
@@ -1283,9 +1283,15 @@ def test_hs013_sync_control_guard_breaks_on_the_drift_it_describes() -> None:
         assert mutated != source
         with tempfile.TemporaryDirectory() as tmp:
             root = pathlib.Path(tmp)
-            tool = root / "mutant.mjs"
+            # WT-003 made the sync import the witness boot by a path relative to its own file, so a mutant written to
+            # scratch aborts at that import and never reaches a falsification - which reads as the exit the mutant is
+            # supposed to produce. The mutant has to sit beside the shipped tool, the way HS-025's does.
+            tool = SYNC_TOOL.parent / "sync-mutant-hs013.mjs"
             tool.write_text(mutated, encoding="utf-8")
-            done = _sync_control(root, tool)
+            try:
+                done = _sync_control(root, tool)
+            finally:
+                tool.unlink(missing_ok=True)
         closing = [l for l in done.stdout.splitlines() if l.startswith(("CONTROL PASS", "CONTROL FAIL"))]
         assert done.returncode != 0, (
             "%s left the control exiting 0, so the instrument can again print one thing and sign for another" % label
@@ -1296,7 +1302,7 @@ def test_hs013_sync_control_guard_breaks_on_the_drift_it_describes() -> None:
         )
         verdicts = [l for l in done.stdout.splitlines() if l.startswith("CONTROL ")
                     and not l.startswith(("CONTROL PASS", "CONTROL FAIL"))]
-        expected = 23 if label == "exit below the sentence" else 22
+        expected = 26 if label == "exit below the sentence" else 25
         assert len(verdicts) == expected, (
             "%s was meant to leave %d falsification verdicts on stdout and printed %d, so it no longer isolates the"
             " claim it makes: %s" % (label, expected, len(verdicts), " | ".join(verdicts))

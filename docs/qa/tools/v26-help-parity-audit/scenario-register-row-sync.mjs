@@ -79,7 +79,22 @@ import { execFileSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+// WT-003: what makes a record a run's own death is decided by the harness boot, which is where the shape was
+// created and where `stampWitnessReport` still writes it. A copy of that rule here would drift from it, and a
+// drifted copy is the defect this unit closes: the register counted a death as a leg because the writer and the
+// reader of the artifact disagreed about what a scenario is. The import is static because `verdictOf` is called
+// from the control suite as well as the walk, and a rule that is missing at booking time must stop the tool
+// rather than fall back to a second answer.
+const BOOT_PATH = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..",
+  "apps", "web", "e2e", "witness-boot.mjs");
+const boot = await import(pathToFileURL(BOOT_PATH).href);
+if (typeof boot.splitWitnessAborts !== "function" || typeof boot.isWitnessAbort !== "function") {
+  die(2, "SYNC ABORT witness_boot_exports=missing",
+    "HINT " + BOOT_PATH + " exports neither splitWitnessAborts nor isWitnessAbort; this sync reads the abort rule there and will not keep its own.");
+}
+const { splitWitnessAborts, isWitnessAbort } = boot;
 
 const argv = process.argv.slice(2);
 const flag = (name) => (argv.find((a) => a.startsWith("--" + name + "=")) || "").slice(name.length + 3);
@@ -616,24 +631,62 @@ function pickReports(dir) {
   return { picked, contested };
 }
 
+// How a death record relates to the leg that was already red, measured from the artifact rather than assumed.
+// WT-003 read all three tracked legacy shapes and they differ: administration-v26 and exchange-v26 repeat the
+// failing scenario's message byte for byte, while tools005-summary-periods-v26 carries the same first line with
+// the stack stripped off. A single typed sentence would be wrong for one of them, and a reader who is told the
+// death is a second defect hunts a second defect.
+function firstLineOf(value) {
+  return String(value ?? "").replace(/^Error:\s*/, "").split("\n")[0].trim();
+}
+
+function abortErrorRelation(entry, legs) {
+  const err = String((entry && entry.error) ?? "");
+  if (!err) return "records no error of its own";
+  const reds = legs.filter((s) => s.status !== "pass");
+  for (const s of reds) if (String(s.error ?? "") === err) return `repeats scenario ${s.id}'s error byte for byte`;
+  for (const s of reds) if (firstLineOf(s.error) && firstLineOf(s.error) === firstLineOf(err)) {
+    return `carries scenario ${s.id}'s first line without its stack`;
+  }
+  return "names a refusal no product leg carries";
+}
+
 function verdictOf(name, report, head) {
   const problems = [];
-  const ids = report.scenarios.map((s) => s.id);
-  if (new Set(ids).size !== ids.length) problems.push("duplicate scenario ids in the artifact");
+  // WT-003: an artifact's scenario list is the union of what the product was asked to do and what the run itself
+  // did. Before the shared stamp, a walk that died on the way to its teardown pushed `{ id: "<spec>-aborted",
+  // name: "the run reaches its teardown without throwing", status: "fail" }` into that same list, so every tally
+  // below scored the death as a leg. The three marks are the boot's, so the split is the boot's; everything here
+  // reads the product legs and publishes the deaths beside them, never dropped.
+  const carried = Array.isArray(report.aborts) ? report.aborts : [];
+  const split = splitWitnessAborts(report.scenarios, carried);
+  const inList = report.scenarios.filter((s) => isWitnessAbort(s));
+  const ids = split.product.map((s) => s.id);
+  if (new Set(report.scenarios.map((s) => s.id)).size !== report.scenarios.length) {
+    problems.push("duplicate scenario ids in the artifact");
+  }
   // HS-022: the sibling of the shadowed id. A body that returns `{ status: response.status, … }` spreads an HTTP
   // code over the record's own pass/fail, and the tally below silently scores that scenario as a failure - a row
   // neither green nor honestly red. Census on 2026-12-24: 22 harnesses return a reserved key at scenario-body top
   // level, 4 of them through a details-last recorder where the spread wins.
-  const odd = report.scenarios.filter((s) => s.status !== "pass" && s.status !== "fail");
+  const odd = split.product.filter((s) => s.status !== "pass" && s.status !== "fail");
   if (odd.length) {
     problems.push("scenario " + odd.slice(0, 3).map((s) => `${s.id} publishes status ${JSON.stringify(s.status)}`).join(", ")
       + (odd.length > 3 ? ` (+${odd.length - 3} more)` : "") + " - a scenario body returned the recorder's own `status` key");
   }
-  const pass = report.scenarios.filter((s) => s.status === "pass").length;
-  const fail = report.scenarios.length - pass;
-  if (!report.scenarios.length) problems.push("the artifact records zero scenarios, which is the shape this unit closes");
+  const pass = split.product.filter((s) => s.status === "pass").length;
+  const fail = split.product.length - pass;
+  if (!split.product.length && !inList.length) problems.push("the artifact records zero scenarios, which is the shape this unit closes");
   for (const key of ["passed", "failed"]) {
-    if (key in report && Number(report[key]) !== (key === "passed" ? pass : fail)) problems.push(`declared ${key}=${report[key]} disagrees with the scenario list (${key === "passed" ? pass : fail})`);
+    const derived = key === "passed" ? pass : fail;
+    if (!(key in report) || Number(report[key]) === derived) continue;
+    // A pre-WT-002 artifact's own counters include the death record, so the gap is explained rather than
+    // reported as corruption - and only when the gap is exactly the deaths found in the list. A declared tally
+    // that disagrees by any other amount is still the shape HS-007 was written to refuse.
+    const explained = inList.length && Math.abs(Number(report[key]) - derived) === inList.length;
+    problems.push(explained
+      ? `declared ${key}=${report[key]} counts the run's own death record among the legs; the product legs are ${derived}`
+      : `declared ${key}=${report[key]} disagrees with the scenario list (${derived})`);
   }
   const status = String(report.status ?? "");
   if (!["passed", "pass", "failed", "fail"].includes(status)) problems.push(`status "${status || "(absent)"}" is not one the verdict gate accepts`);
@@ -644,9 +697,14 @@ function verdictOf(name, report, head) {
   // that never finished - the same silence HS-007 (a report that never says what happened) and HS-022 (a tally that
   // disagrees with its own list) were written to refuse.
   if (status === "failed" || status === "fail") problems.push(`the harness stamped ${status}`);
-  const aborts = Array.isArray(report.aborts) ? report.aborts : [];
-  if (aborts.length) {
-    problems.push(`${aborts.length} run abort(s) recorded outside the scenario list (${aborts.slice(0, 3).map((a) => (a && a.id) || "(unnamed)").join(", ")})`);
+  const aborts = split.aborts;
+  if (inList.length) {
+    problems.push(`${inList.length} run abort(s) recorded inside the scenario list, before the shared stamp (${inList
+      .map((a) => `${(a && a.id) || "(unnamed)"}, which ${abortErrorRelation(a, split.product)}`).join("; ")})`);
+  }
+  if (aborts.length - inList.length) {
+    problems.push(`${aborts.length - inList.length} run abort(s) recorded outside the scenario list (${aborts
+      .filter((a) => !inList.includes(a)).slice(0, 3).map((a) => (a && a.id) || "(unnamed)").join(", ")})`);
   }
   if ("aborted" in report && Number(report.aborted) !== aborts.length) {
     problems.push(`declared aborted=${report.aborted} disagrees with the abort list (${aborts.length})`);
@@ -659,7 +717,7 @@ function verdictOf(name, report, head) {
   }
   const clean = fail === 0 && !problems.length;
   if (fail > 0) problems.push(`${fail} scenario(s) recorded as failed`);
-  const firstFailed = report.scenarios.find((s) => s.status !== "pass");
+  const firstFailed = split.product.find((s) => s.status !== "pass");
   // Truncate, then flatten: slicing first would keep a newline that falls inside the 140 characters.
   const firstFailure = firstFailed
     ? singleLine(firstFailed.id + ": " + String(firstFailed.error ?? "recorded as failed without an error message").slice(0, 140))
@@ -668,7 +726,8 @@ function verdictOf(name, report, head) {
     : aborts.length
       ? singleLine(String((aborts[0] && aborts[0].id) || "abort") + ": the run never reached its teardown")
       : "";
-  return { pass, fail, total: report.scenarios.length, ids, problems, clean, firstFailure, finishedAt: report.finishedAt ?? report.capturedAt ?? "" };
+  return { pass, fail, total: split.product.length, ids, problems, clean, firstFailure, aborted: aborts.length,
+    inList: inList.length, finishedAt: report.finishedAt ?? report.capturedAt ?? "" };
 }
 
 function readRegister(file) {
@@ -1133,6 +1192,60 @@ if (CONTROL) {
       && stillGreen.clean && !legListDeath.clean && !lyingAbortCount.clean,
     " aborts=" + aborting.problems.length + " greenClean=" + stillGreen.clean
     + " legListClean=" + legListDeath.clean + " counterClean=" + lyingAbortCount.clean);
+  // WT-003's three falsifications aim at the shape the shared stamp did not exist for. The reading below is not
+  // invented: administration-v26 and exchange-v26 on run 51858102549 and tools005-summary-periods-v26 on
+  // 51484082146 are tracked artifacts that carry their death inside `scenarios` with these exact marks, and the
+  // register booked "0 pass / 2 fail" from them. A sync that scores a death as a leg publishes a product
+  // failure that no scenario in the walk ever was.
+  const legacyRed = verdictOf(SYNC_TARGET, {
+    scenarios: [
+      { id: "01", status: "fail", name: "the painted tabs", error: "Error: ASSERTION_FAILED: tabs [a]" },
+      { id: "planted-aborted", status: "fail", name: "the run reaches its teardown without throwing",
+        error: "Error: ASSERTION_FAILED: tabs [a]" },
+    ],
+    status: "failed", passed: 0, failed: 2, gitHead: HEAD, testedCodeSha: HEAD,
+  }, HEAD);
+  const legacySentence = (legacyRed.problems.find((p) => /inside the scenario list/.test(p)) || "").trim();
+  control("legacy_abort_is_not_a_product_leg",
+    legacyRed.fail === 1 && legacyRed.total === 1 && !legacyRed.ids.includes("planted-aborted") && !legacyRed.clean
+      && /repeats scenario 01\'s error byte for byte/.test(legacySentence)
+      && legacyRed.problems.some((p) => /counts the run\'s own death record/.test(p))
+      && legacyRed.firstFailure.startsWith("01: "),
+    " fail=" + legacyRed.fail + " total=" + legacyRed.total + " ids=" + legacyRed.ids.join(",")
+    + " note=" + legacySentence.slice(0, 40));
+  // The relation between a death and the leg it repeats is measured per artifact, because the three tracked
+  // shapes differ: two are byte-equal copies of the failing scenario, one carries the same first line with the
+  // stack stripped. One typed clause would be wrong for the artifact this unit commits.
+  const relationOf = (abortError) => (verdictOf(SYNC_TARGET, {
+    scenarios: [
+      { id: "S2", status: "fail", name: "the save", error: "Error: WAIT_TIMEOUT: save\n    at Page.waitFor (file:///x)" },
+      { id: "planted-aborted", status: "fail", name: "the run reaches its teardown without throwing", error: abortError },
+    ],
+    status: "failed", passed: 0, failed: 2, gitHead: HEAD, testedCodeSha: HEAD,
+  }, HEAD).problems.find((p) => /inside the scenario list/.test(p)) || "").trim();
+  const relByte = relationOf("Error: WAIT_TIMEOUT: save\n    at Page.waitFor (file:///x)");
+  const relStack = relationOf("WAIT_TIMEOUT: save");
+  const relOwn = relationOf("Error: the browser closed before the teardown ran");
+  control("abort_error_relation_is_measured",
+    /repeats scenario S2\'s error byte for byte/.test(relByte) && /carries scenario S2\'s first line without its stack/
+      .test(relStack) && /names a refusal no product leg carries/.test(relOwn),
+    " byte=" + relByte.slice(-30) + " stack=" + relStack.slice(-38) + " own=" + relOwn.slice(-40));
+  // And the green-legs shape: once the death leaves the tally nothing failed, so the only thing standing between
+  // this artifact and a certified row is the refusal itself. Losing it books VERIFIED for a walk that never
+  // reached its teardown, which is the outcome WT-002 made the death visible in order to prevent.
+  const legacyGreen = verdictOf(SYNC_TARGET, {
+    scenarios: [
+      { id: "S1", status: "pass", name: "the tab paints" },
+      { id: "planted-aborted", status: "fail", name: "the run reaches its teardown without throwing",
+        error: "Error: page crashed" },
+    ],
+    status: "failed", passed: 1, failed: 1, gitHead: HEAD, testedCodeSha: HEAD,
+  }, HEAD);
+  control("legacy_death_with_green_legs_stays_refused",
+    !legacyGreen.clean && legacyGreen.fail === 0 && legacyGreen.ids.length === 1
+      && legacyGreen.firstFailure === "planted-aborted: the run never reached its teardown"
+      && legacyGreen.problems.some((p) => /declared failed=1 counts the run\'s own death record/.test(p)),
+    " clean=" + legacyGreen.clean + " fail=" + legacyGreen.fail + " ff=" + legacyGreen.firstFailure.slice(0, 30));
   // The sentence and the exit now read the same variable, and `planted >= 20` is the floor HS-012's drift needed:
   // a control that lost a falsification fails with its real tally instead of passing on seven of seven. The floor
   // tracks the shipped count, so HS-020's ninth, HS-022's tenth and eleventh, HS-023's twelfth, HS-024's
@@ -1140,10 +1253,12 @@ if (CONTROL) {
   // quietly lost HS-020's shadowed id - HS-027's five falsifications (the disclosure a re-score demotes out of
   // the live claim, the unmeasured byte-identity claim, a drift reading that cannot say no, the `(fixed)` cause on a
   // reproduced red, and a typed cause on a clean leg) raised it again, WT-002's aborted-run reading took it to
-  // twenty, and HS-028's three (a typed dispatch claim replaced by a measured one, the prior-citation attribution,
-  // and a leg list scoped to this booking) raise it to 23.
-  const complete = planted >= 23 && caught === planted;
-  console.log(complete ? "CONTROL PASS: all " + planted + " planted falsifications were refused" : "CONTROL FAIL escaped=" + (planted - caught) + " of " + planted + " (needs >= 22 planted)");
+  // twenty, HS-028's three (a typed dispatch claim replaced by a measured one, the prior-citation attribution, and
+  // a leg list scoped to this booking) took it to 23, and WT-003's three take it to 26: a pre-stamp death record
+  // read as a product leg, an error relation typed instead of measured, and a green-legs-over-a-death artifact
+  // certified because the tally came out clean. A floor left at 23 would pass a sync that lost the split entirely.
+  const complete = planted >= 26 && caught === planted;
+  console.log(complete ? "CONTROL PASS: all " + planted + " planted falsifications were refused" : "CONTROL FAIL escaped=" + (planted - caught) + " of " + planted + " (the floor this control enforces is 26 planted)");
   process.exit(complete ? 0 : 1);
 }
 
