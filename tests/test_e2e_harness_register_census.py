@@ -1176,8 +1176,9 @@ def test_hs013_teardown_order_breaks_on_the_mutations_it_describes() -> None:
 # A witness unit is only as trustworthy as the tool that turns its artifact into a register row, and that tool has
 # a control mode (CB53_SYNC_CONTROL=1) whose whole job is to refuse every falsification it ships - eight since
 # HS-012, nine since HS-020 added the shadowed scenario id, ten since HS-022 added the shadowed scenario status and the mid-sentence `(fixed)` cause,
-# fourteen since HS-025 guarded the verified side of that hold, and nineteen since HS-027 composed HS-016's
-# disclosure and let a red row book with the cause its witness measured.
+# fourteen since HS-025 guarded the verified side of that hold, nineteen since HS-027 composed HS-016's
+# disclosure and let a red row book with the cause its witness measured, and twenty-two since HS-028 measured the
+# dispatch attribution and scoped the leg list to the rows this booking writes.
 # HS-013 ran it over the CI artifact of `remote-exchange-v26` and got two different answers at once: stdout said
 # `CONTROL PASS: all 8 planted falsifications were refused` and the process exited 1, because HS-012 raised the
 # sentence from seven falsifications to eight and left the exit comparing to seven. Scoring the row then meant
@@ -1229,8 +1230,8 @@ def test_hs013_sync_control_exit_agrees_with_its_control_pass_line() -> None:
     lines = [l for l in done.stdout.splitlines() if l.startswith("CONTROL ")]
     verdicts = [l for l in lines if not l.startswith(("CONTROL PASS", "CONTROL FAIL"))]
     assert done.returncode == 0, "control mode exited %d on a clean fixture:\n%s" % (done.returncode, done.stdout[-700:])
-    assert len(verdicts) >= 19, (
-        "the control printed only %d falsification verdicts, so a passing run would not have measured the nineteen"
+    assert len(verdicts) >= 22, (
+        "the control printed only %d falsification verdicts, so a passing run would not have measured the twenty-two"
         " this instrument ships: %s" % (len(verdicts), " | ".join(verdicts))
     )
     closing = [l for l in lines if l.startswith(("CONTROL PASS", "CONTROL FAIL"))]
@@ -1255,12 +1256,12 @@ def test_hs013_sync_control_guard_breaks_on_the_drift_it_describes() -> None:
     if shutil.which("node") is None:
         pytest.skip("the register sync is a node instrument")
     source = SYNC_TOOL.read_text(encoding="utf-8")
-    assert "const complete = planted >= 19 && caught === planted;" in source, (
+    assert "const complete = planted >= 22 && caught === planted;" in source, (
         "the control no longer closes on the one comparison this unit shipped, so the mutants below edit nothing"
     )
     mutants = [
-        ("exit below the sentence", "const complete = planted >= 19 && caught === planted;",
-         "const complete = planted >= 19 && caught === planted - 1;"),
+        ("exit below the sentence", "const complete = planted >= 22 && caught === planted;",
+         "const complete = planted >= 22 && caught === planted - 1;"),
         ("a lost falsification", '  control("truncated_row", short);', ""),
     ]
     for label, old, new in mutants:
@@ -1282,7 +1283,7 @@ def test_hs013_sync_control_guard_breaks_on_the_drift_it_describes() -> None:
         )
         verdicts = [l for l in done.stdout.splitlines() if l.startswith("CONTROL ")
                     and not l.startswith(("CONTROL PASS", "CONTROL FAIL"))]
-        expected = 19 if label == "exit below the sentence" else 18
+        expected = 22 if label == "exit below the sentence" else 21
         assert len(verdicts) == expected, (
             "%s was meant to leave %d falsification verdicts on stdout and printed %d, so it no longer isolates the"
             " claim it makes: %s" % (label, expected, len(verdicts), " | ".join(verdicts))
@@ -1665,3 +1666,35 @@ def test_the_counter_rule_breaks_on_the_shapes_it_refuses() -> None:
 
     narrow = triple_problems(with_row("calendars-v26", truthful[:len(HEADER) - 1]))
     assert len(narrow) == 1 and "columns" in narrow[0][2], "a row that lost a column is not reported as one"
+
+
+# --- HS-028: a disclosure's dispatch attribution is read, not typed --------------------------------
+#
+# HS-016's sentence opened "This unit dispatched run <id>" - prose stating a dispatch the scoring unit may never
+# have made. Unit #5 re-booking unit #4's batch 52623691329 (the one PR #2894 dispatched) would have claimed
+# another unit's dispatch as its own, and the same sentence listed every PARTIAL row in the register citing that
+# run as "the legs this same unit books", which booked unit #4's `field-chooser-v26` among unit #5's legs. Both
+# halves now read measured inputs: `dispatchAttributionOf` names the register's prior citation of the run outside
+# this booking, or the run's own record (its dispatch head and event), and `bookingRedLegs` is scoped to the rows
+# this invocation writes. Three planted falsifications (HS-028's, above HS-027's five) hold both halves, and the
+# control floor is twenty-two.
+
+def test_hs028_disclosure_reads_its_attribution_and_scopes_its_legs() -> None:
+    """The typed dispatch claim is gone from the instrument, and both measured readers are in it."""
+
+    source = SYNC_TOOL.read_text(encoding="utf-8")
+    # Comments may quote the retired wording - HS-028's own paragraph does, to say what was replaced - so the
+    # judgement is taken over the code, with both comment forms stripped, rather than over the file as a whole.
+    code = re.sub(r"/\*[\s\S]*?\*/", "", re.sub(r"^\s*//.*$", "", source, flags=re.M))
+    assert "This unit dispatched run " not in code, (
+        "the instrument composes a dispatch claim again, which is the prose HS-028 replaced with a measurement")
+    for reader in ("function dispatchAttributionOf(", "function bookingRedLegs(", "function citingRowsOf("):
+        assert reader in source, source.count(reader)
+    for plant in ("dispatch_attribution_is_measured_not_typed", "prior_citation_names_the_dispatching_batch",
+                  "red_leg_list_is_scoped_to_this_booking"):
+        assert 'control("' + plant + '"' in source, plant
+    # The sentence's two measured halves stay visible in the composed text: the attribution clause names its
+    # source, and the leg clause names the booking rather than the unit, so a reader can tell whose legs they are.
+    assert "dispatched by the batch that booked " in code, "the prior-citation attribution is no longer composed"
+    assert "this booking writes PARTIAL" in code, "the leg clause no longer names the booking it is scoped to"
+    assert "this same unit books" not in code, "the old, unit-scoped leg wording is back"
