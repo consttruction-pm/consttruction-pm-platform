@@ -8,15 +8,16 @@ the failure mode stops being "someone forgot to hide it" and becomes "the genera
 layer it claims to come from" - which a checkout cannot notice by looking at itself. So the gate is what has to be
 pinned, in both directions.
 
-Nine things are pinned:
+Ten things are pinned:
 
 - ``--check`` is GREEN on this head and leaves both outputs byte-identical, whatever it concludes;
 - ``--check --emit`` is refused before anything is read, because a gate that can write is the bug CB-65a exists to
   prevent (``build-key-matrix.mjs`` had exactly that shape until it was fixed);
 - an argument the tool does not know exits 2 rather than falling through to a mode;
-- ``ICON_FIRST_RUN_CONTROL=1`` refuses all four planted falsifications and still exits 0 - a blanked Help cell, a
-  register row past the end of the corpus, a parity row that invents a command, and a registry rename must each
-  change the output instead of being swallowed into the shipped default;
+- ``ICON_FIRST_RUN_CONTROL=1`` refuses all five planted falsifications and still exits 0 - a blanked Help cell, a
+  register row past the end of the corpus, a parity row that invents a command, a registry rename, and a register
+  row that claims a button is already hidden although nothing in the registry types it hidden must each change the
+  output instead of being swallowed into the shipped default;
 - one planted character in the derived TSV reddens ``--check``, so a green gate means agreement rather than "the tool
   ran" - and the plant has to find its row whatever the checkout's line endings are. The first version searched for
   ``hide\\r\\n``, which exists only in a Windows worktree: on an LF checkout the replace was a no-op, so the test that
@@ -29,7 +30,14 @@ Nine things are pinned:
   the eleven can be re-typed later without this file saying which mechanism moved;
 - the derived table books every row it could not join as a named disposition, and the only disposition that is empty
   on this head (``ambiguous``) is empty because every row that carries the column yielded one reading - the controls
-  are what prove it is reachable.
+  are what prove it is reachable;
+- the verdict compares Help's reading against the default the registry *types*, never against the register's effective
+  ``default_visible`` column. That column is computed at ``workspace-toolbar-registry.ts`` from
+  ``ICON_FIRST_RUN_HIDDEN_IDS`` - this tool's own output - so a verdict read from it would make the derivation quote
+  itself and ``--check`` could never be green against the list it produced, which is the red ``88c23b97c`` left
+  behind on a tree whose behaviour had not moved. Both readings are booked side by side, so the eleven rows this list
+  hides read ``catalogue=no`` (the register, downstream of the emit) beside ``typed_default=yes`` (the registry,
+  upstream of it): the loop recorded in the table instead of hidden by it.
 """
 
 import io
@@ -90,7 +98,13 @@ def test_controls_refuse_every_planted_falsification():
     proc = run(env={"ICON_FIRST_RUN_CONTROL": "1"})
     body = proc.stdout + proc.stderr
     assert proc.returncode == 0, body[-1200:]
-    assert "CONTROL PASS: all 4 planted falsifications were refused" in body, body[-1200:]
+    caught = re.search(r"all (\d+) planted falsifications were refused", body)
+    assert caught, body[-1200:]
+    # Five, and never fewer: the fifth plant is the register that claims a default the registry does not type, i.e.
+    # this tool reading the list it writes. A tool that lost that plant would still print a PASS line, so the count
+    # is pinned rather than the sentence.
+    assert int(caught.group(1)) >= 5, body[-600:]
+    assert "CONTROL PASS" in body, body[-1200:]
 
 
 def test_a_planted_character_in_the_derived_table_reddens_the_gate():
@@ -117,6 +131,30 @@ def test_generated_list_is_the_derived_table_and_nothing_more():
     got = {cite[0] for cite in hidden_ids()}
     assert got == want, f"generated {sorted(got)} vs derived {sorted(want)}"
     assert len(got) >= 11, f"the derivation narrowed to {len(got)} icons"
+
+
+def test_the_verdict_is_the_typed_default_and_not_the_register_effect():
+    """The register's ``default_visible`` sits downstream of this tool's own list, so it cannot decide a verdict.
+
+    The register is emitted from ``workspace-toolbar-registry.ts``, which computes ``defaultVisible`` from
+    ``ICON_FIRST_RUN_HIDDEN_IDS`` - the file ``--emit`` writes. Comparing Help against that column made the derivation
+    quote itself: the eleven hidden rows booked ``already-hidden``, the emitted list emptied, and with it the register
+    reading that had justified it. Both readings are booked now, so the loop shows in the table and a re-drift is a
+    diff rather than a silently green gate.
+    """
+    body = read(DERIVED).replace("\r\n", "\n").split("\n")
+    head = body[0].split("\t")
+    rows = [l.split("\t") for l in body[1:] if l.strip()]
+    assert {"typed_default", "catalogue"} <= set(head), head
+    t_i, c_i, a_i = (head.index(x) for x in ("typed_default", "catalogue", "action"))
+    hidden = [r for r in rows if r[a_i] == "hide"]
+    assert len(hidden) >= 11, f"the derivation narrowed to {len(hidden)} icons"
+    for r in hidden:
+        assert r[t_i] == "yes", f"{r[head.index('command')]} is hidden on a typed default of {r[t_i]!r}"
+    attested = [r for r in rows if r[c_i] == "no" and r[t_i] == "yes"]
+    assert attested, "no row shows the register and the registry disagreeing, so this leg proves nothing"
+    assert all(r[a_i] in ("hide", "reveal") for r in attested), \
+        f"a register attestation moved a verdict: {[r[a_i] for r in attested]}"
 
 
 def test_every_hidden_id_is_a_single_rail_command():
