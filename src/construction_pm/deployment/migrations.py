@@ -604,6 +604,35 @@ def _initialize_resource_spread(connection: Any) -> None:
     _harden_tables(connection, ("p6_resource_spread_bucket",))
 
 
+def _initialize_resource_assignment_progress_columns(connection: Any) -> None:
+    """Converge the resource-assignment registers on an already-deployed database.
+
+    Step 14 ("reference-engineering") created ``p6_resource_assignment`` and
+    ``p6_resource_assignment_period_value`` through the stores' own
+    ``initialize()``. The Resource-Dependent columns landed in those
+    ``initialize()`` bodies later -- ``remaining_units``/``remaining_cost``/
+    ``origin`` on the period buckets, the rate and driving columns on the
+    assignment row -- and a recorded step never re-runs, so a deployed database
+    kept the pre-feature shape while the composer's snapshot read selected the
+    new columns. Line 4 measured the result as F-8: ``POST /p6/schedule/snapshots``
+    answered a bare ``500 INTERNAL_ERROR`` raised as
+    ``psycopg.errors.UndefinedColumn: column "remaining_units" does not exist``
+    from the period repository's ``list``. The registry converges an existing
+    database only through a new version (the step-43 correction), so both stores'
+    own DDL rides here: ``CREATE TABLE IF NOT EXISTS`` is a no-op where the table
+    exists and the ``ADD COLUMN IF NOT EXISTS`` guards add exactly the missing
+    columns.
+    """
+
+    from ..p6_resource_assignment_repository import (
+        PostgresP6ResourceAssignmentPeriodRepository,
+        PostgresP6ResourceAssignmentRepository,
+    )
+
+    PostgresP6ResourceAssignmentRepository(connection).initialize()
+    PostgresP6ResourceAssignmentPeriodRepository(connection).initialize()
+
+
 def _initialize_activity_progress(connection: Any) -> None:
     """Create the append-only activity progress event store.
 
@@ -2714,7 +2743,14 @@ PRODUCTION_STEPS: tuple[MigrationStep, ...] = (
         "constraint-register",
         1,
         _initialize_constraint_register,
-    ),)
+    ),
+    MigrationStep(
+        85,
+        "resource-assignment-progress-columns",
+        1,
+        _initialize_resource_assignment_progress_columns,
+    ),
+)
 
 
 # -- structural fingerprint ----------------------------------------------
