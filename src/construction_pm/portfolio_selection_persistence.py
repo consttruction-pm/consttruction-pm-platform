@@ -34,12 +34,16 @@ What is persisted is only the *choice*, keyed by session id:
     stays under the coarse ``project.read``/``form.read`` policy"; "session read and logout
     stay reachable").
 
-Like ``summarize_persistence.py``, the store borrows the deployment's SQLite connection and
-``initialize()`` is ``IF NOT EXISTS``. ``None`` is a real answer here too, stated in two parts:
-without a connection the picker still lists the derived portfolios (they come from the project
-register), it reports ``persisted=false``, and setting one is refused with
-``PORTFOLIO_STORE_UNAVAILABLE`` rather than remembered in a way that would vanish on the next
-request.
+The selection is stored on whichever engine the deployment runs on: the preview slice borrows the
+SQLite connection the activity master uses and ``initialize()`` is ``IF NOT EXISTS``; the hosted
+composition borrows the request-scoped PostgreSQL connection the same repository is bound to, and
+the relation arrives with :mod:`construction_pm.deployment.migrations` step 76 rather than from
+composition, like step 50's leveling register. ``None`` is still a real answer, and now only for a
+repository the composition does not recognise: without a store the picker still lists the derived
+portfolios (they come from the project register), it reports ``persisted=false``, and setting one is
+refused with ``PORTFOLIO_STORE_UNAVAILABLE`` rather than remembered in a way that would vanish on the
+next request. On the hosted engine that refusal was unreachable-by-design: the deployment always
+hands a PostgreSQL repository, so the choice could never be stored at all.
 """
 
 from __future__ import annotations
@@ -48,6 +52,8 @@ import sqlite3
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Iterable, Mapping, Protocol
+
+from .register_transaction import transaction_scope
 
 PORTFOLIO_SCHEMA_VERSION = "1"
 
@@ -70,6 +76,37 @@ CREATE TABLE IF NOT EXISTS portfolio_selection (
     schema_version TEXT NOT NULL DEFAULT '{version}'
 )
 """.format(version=PORTFOLIO_SCHEMA_VERSION)
+
+#: One statement set for both engines, in the house style of
+#: :mod:`construction_pm.mcp_project_selection`: written with ``?`` placeholders and rewritten
+#: to ``%s`` only by the PostgreSQL subclass. ``ON CONFLICT`` needs no dialect branch because
+#: both engines support the target-column form, and ``updated_at`` stays TEXT rather than
+#: TIMESTAMPTZ so one ISO bind cannot hit the type mismatch that made the OAuth client
+#: registration answer 500 on Postgres (``tests/test_oauth_store_postgres_types.py``).
+SELECT_PORTFOLIO_KEY = (
+    "SELECT portfolio_key FROM portfolio_selection WHERE session_id=?"
+)
+
+UPSERT_PORTFOLIO_KEY = (
+    "INSERT INTO portfolio_selection (session_id, portfolio_key, updated_at, schema_version) "
+    "VALUES (?, ?, ?, ?) "
+    "ON CONFLICT(session_id) DO UPDATE SET portfolio_key=excluded.portfolio_key, "
+    "updated_at=excluded.updated_at, schema_version=excluded.schema_version"
+)
+
+COUNT_PORTFOLIO_SESSIONS = (
+    "SELECT COUNT(*) FROM portfolio_selection WHERE portfolio_key=?"
+)
+
+
+def _stamp(now: datetime) -> str:
+    """The one instant format both engines bind, so a row says the same thing either way."""
+
+    return (
+        now.isoformat(timespec="seconds")
+        if now.tzinfo is None
+        else now.astimezone().isoformat(timespec="seconds")
+    )
 
 
 class PortfolioSelectionError(RuntimeError):
@@ -125,7 +162,7 @@ class SQLitePortfolioSelectionStore:
     def get(self, *, session_id: str) -> str:
         _require_session(session_id)
         row = self.connection.execute(
-            "SELECT portfolio_key FROM portfolio_selection WHERE session_id=?",
+            SELECT_PORTFOLIO_KEY,
             (session_id,),
         ).fetchone()
         return ALL_PORTFOLIO_KEY if row is None else str(row[0])
@@ -133,13 +170,10 @@ class SQLitePortfolioSelectionStore:
     def set(self, *, session_id: str, portfolio_key: str, now: datetime) -> str:
         _require_session(session_id)
         key = _require_key(portfolio_key)
-        stamp = now.isoformat(timespec="seconds") if now.tzinfo is None else now.astimezone().isoformat(timespec="seconds")
+        stamp = _stamp(now)
         with self.connection:
             self.connection.execute(
-                "INSERT INTO portfolio_selection (session_id, portfolio_key, updated_at, schema_version) "
-                "VALUES (?, ?, ?, ?) "
-                "ON CONFLICT(session_id) DO UPDATE SET portfolio_key=excluded.portfolio_key, "
-                "updated_at=excluded.updated_at, schema_version=excluded.schema_version",
+                UPSERT_PORTFOLIO_KEY,
                 (session_id, key, stamp, PORTFOLIO_SCHEMA_VERSION),
             )
         return key
@@ -152,8 +186,70 @@ class SQLitePortfolioSelectionStore:
         """
         return int(
             self.connection.execute(
-                "SELECT COUNT(*) FROM portfolio_selection WHERE portfolio_key=?",
+                COUNT_PORTFOLIO_SESSIONS,
                 (_require_key(portfolio_key),),
+            ).fetchone()[0]
+        )
+
+
+class PostgresPortfolioSelectionStore:
+    """The same preference table on the deployment's PostgreSQL connection.
+
+    The hosted composition hands repositories a request-scoped connection, so this class differs
+    from :class:`SQLitePortfolioSelectionStore` in exactly two things: the placeholder the driver
+    speaks, and who owns the transaction. ``with connection:`` is SQLite's idiom and would commit
+    a request transaction the boundary opened, so a write runs inside
+    :func:`~construction_pm.register_transaction.transaction_scope`, which issues a real ``BEGIN``
+    only when the connection is idle and a ``SAVEPOINT`` when a request already holds one - the
+    same rule the leveling-log and tracking-layout registers follow.
+
+    Two initialization halves, because a migration step and a composition do not own the same
+    transaction: :meth:`initialize_schema` emits the relation and commits nothing (migration step
+    76 calls it inside the transaction the boot owns), while :meth:`initialize` additionally
+    commits, for a caller that holds its own connection. The relation itself arrives with the
+    migration on a deployed database, exactly like step 50's leveling register, so composition
+    never runs DDL against a pooled request connection.
+    """
+
+    placeholder = "%s"
+
+    def __init__(self, connection: object) -> None:
+        self.connection = connection
+
+    def _sql(self, statement: str) -> str:
+        return statement.replace("?", self.placeholder)
+
+    def initialize_schema(self) -> None:
+        self.connection.execute(CREATE_PORTFOLIO_SELECTION)
+
+    def initialize(self) -> None:
+        self.initialize_schema()
+        commit = getattr(self.connection, "commit", None)
+        if callable(commit):
+            commit()
+
+    def get(self, *, session_id: str) -> str:
+        _require_session(session_id)
+        row = self.connection.execute(
+            self._sql(SELECT_PORTFOLIO_KEY), (session_id,)
+        ).fetchone()
+        return ALL_PORTFOLIO_KEY if row is None else str(row[0])
+
+    def set(self, *, session_id: str, portfolio_key: str, now: datetime) -> str:
+        _require_session(session_id)
+        key = _require_key(portfolio_key)
+        stamp = _stamp(now)
+        with transaction_scope(self.connection):
+            self.connection.execute(
+                self._sql(UPSERT_PORTFOLIO_KEY),
+                (session_id, key, stamp, PORTFOLIO_SCHEMA_VERSION),
+            )
+        return key
+
+    def sessions_using(self, portfolio_key: str) -> int:
+        return int(
+            self.connection.execute(
+                self._sql(COUNT_PORTFOLIO_SESSIONS), (_require_key(portfolio_key),)
             ).fetchone()[0]
         )
 

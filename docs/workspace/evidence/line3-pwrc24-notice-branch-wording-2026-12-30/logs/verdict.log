@@ -1,0 +1,10 @@
+=== PWRC-24 verdict + job census, taken 2026-12-29T23:18:45Z
+--- source: gh run view 52626149387 --log-failed --job 162861993232 (repo consttruction-pm-platform, workflow line5-browser-witness.yml)
+problems=[status=failed; scenarios_not_passing fail=1]
+VERDICT refused red=1 of 1 reports (fixtures_skipped=0)
+--- gh api repos/.../actions/runs/52626149387/jobs, name/status/conclusion/steps not green (full census in logs/notice-census.log section C):
+run completed failure
+ job 162861711598 plan -> completed success steps 6 / 6
+ job 162861993232 witness (project-website-v26.mjs) -> completed failure steps 13 / 17
+   not green: 11 Run project-website-v26.mjs against the served preview -> failure
+   not green: 12 Gate the artifact on the tested commit -> failure

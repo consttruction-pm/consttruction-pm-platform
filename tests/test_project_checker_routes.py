@@ -176,6 +176,8 @@ def _harness(
     cross_scope: bool = False,
     module_allowed: bool = True,
     administration: bool = True,
+    superuser_only: bool = False,
+    profiles: tuple[str, ...] | None = (),
 ):
     store = SQLiteProjectCheckerRunStore(conn)
     store.initialize()
@@ -191,6 +193,8 @@ def _harness(
         authorization_policy=RoleBasedAuthorizationPolicy(default_role_permissions()),
         audit_recorder=audit,
         clock=_Clock(),
+        superuser_only=superuser_only,
+        profile_reader=None if profiles is None else (lambda _auth: list(profiles)),
     )
     return routes, service, store, audit, sessions
 
@@ -583,3 +587,108 @@ def test_the_report_is_readable_after_the_data_moves(conn: sqlite3.Connection) -
     assert stored["totals"]["violations"] == 1
     # Same pinned clock, so both runs share a timestamp and the list order is not the point here.
     assert {entry["run_id"] for entry in store.list(TENANT)} == {answer["run_id"], again["run_id"]}
+
+
+# ------------------------------------------------- the non-SQLite superuser gate
+#
+# Help G57535-02 Ch.11, printed page 29 of 45: "If P6 Professional is using Oracle,
+# Microsoft SQL, or using Cloud Connect, only users with Admin Superuser or Project
+# Superuser rights can access the Project Checker ... If P6 Professional is using
+# SQLite, any user can access the Project Checker." The composition passes the engine
+# answer as ``superuser_only`` and the profile answer through the platform's own
+# assignment rows, so the gate below is the deployment's, not a second privilege model.
+
+
+def test_a_non_sqlite_backend_refuses_a_account_without_a_superuser_profile(tmp_path) -> None:
+    import sqlite3
+
+    conn = sqlite3.connect(":memory:")
+    try:
+        routes, _service, _store, audit, _sessions = _harness(
+            conn, superuser_only=True, profiles=("project_admin",)
+        )
+        status, _, payload = _call(routes, "GET", PC)
+        assert status == 403, payload
+        assert payload["code"] == "PROJECT_CHECKER_SUPERUSER_REQUIRED", payload
+        assert "project_checker.superuser_required" in audit.actions()
+    finally:
+        conn.close()
+
+
+def test_the_gate_refuses_the_run_before_any_write_or_privilege_gate(tmp_path) -> None:
+    """The backend rule is asked first: a non-superuser never reaches the run path."""
+
+    import sqlite3
+
+    conn = sqlite3.connect(":memory:")
+    try:
+        routes, service, store, audit, _sessions = _harness(
+            conn, superuser_only=True, profiles=()
+        )
+        status, _, payload = _call(routes, "POST", f"{PC}/run", body={"project_ids": [PROJECT]})
+        assert status == 403, payload
+        assert payload["code"] == "PROJECT_CHECKER_SUPERUSER_REQUIRED", payload
+        rows = conn.execute("SELECT COUNT(*) FROM project_checker_runs").fetchone()[0]
+        assert rows == 0, "nothing was recorded through the refused door"
+        assert audit.actions()[-1] == "project_checker.superuser_required"
+    finally:
+        conn.close()
+
+
+def test_an_admin_superuser_reaches_the_tool_on_the_hosted_backend() -> None:
+    import sqlite3
+
+    conn = sqlite3.connect(":memory:")
+    try:
+        routes, _service, _store, _audit, _sessions = _harness(
+            conn, superuser_only=True, profiles=("Admin Superuser",)
+        )
+        status, _, payload = _call(routes, "GET", PC)
+        assert status == 200, payload
+    finally:
+        conn.close()
+
+
+def test_a_project_superuser_id_counts_as_the_profile_the_window_stores() -> None:
+    """Both spellings count: the display name and the builtin id the assignment row holds."""
+
+    import sqlite3
+
+    conn = sqlite3.connect(":memory:")
+    try:
+        routes, _service, _store, _audit, _sessions = _harness(
+            conn, superuser_only=True, profiles=("project_superuser",)
+        )
+        status, _, payload = _call(routes, "GET", PC)
+        assert status == 200, payload
+    finally:
+        conn.close()
+
+
+def test_an_unwired_profile_reader_fails_closed_rather_than_open() -> None:
+    import sqlite3
+
+    conn = sqlite3.connect(":memory:")
+    try:
+        routes, _service, _store, _audit, _sessions = _harness(
+            conn, superuser_only=True, profiles=None
+        )
+        status, _, payload = _call(routes, "GET", PC)
+        assert status == 403, payload
+        assert payload["code"] == "PROJECT_CHECKER_SUPERUSER_REQUIRED", payload
+    finally:
+        conn.close()
+
+
+def test_the_sqlite_backend_still_answers_any_project_reader() -> None:
+    """Help's other half: on SQLite any user can access the tool, so no profile is asked."""
+
+    import sqlite3
+
+    conn = sqlite3.connect(":memory:")
+    try:
+        routes, _service, _store, _audit, _sessions = _harness(conn, profiles=())
+        status, _, payload = _call(routes, "GET", PC)
+        assert status == 200, payload
+    finally:
+        conn.close()

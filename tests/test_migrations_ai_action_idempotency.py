@@ -65,8 +65,13 @@ _PENDING_NAMES = [
     "ai-credit-pricing",
     "ai-credit-settlement",
     "ai-credit-sharing",
+    "portfolio-selection-session-table",
+    "scenario-reflection-registers",
+    "apply-actuals-registers",
+    "update-progress-register",
+    "constraint-register",
     "resource-assignment-progress-columns",
-]
+    ]
 _LEGACY_COLUMNS = 11  # what production answered for ai_action_proposals
 
 
@@ -246,7 +251,12 @@ def test_a_database_recorded_through_step_51_applies_the_steps_after_it() -> Non
         78,
         79,
         80,
-    ]
+        81,
+        82,
+        83,
+        84,
+        85,
+        ]
     assert [step["name"] for step in report.applied] == _PENDING_NAMES
     assert not report.failed
     assert report.drift is None, report.drift

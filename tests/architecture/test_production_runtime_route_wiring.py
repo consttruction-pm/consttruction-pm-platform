@@ -856,3 +856,247 @@ def test_the_relationship_lag_calendar_editor_is_composed_in_both_runtimes() -> 
     assert isinstance(composition.get("p6_relationship_lag_api"), ast.Name), (
         "the builder must forward the editor to the router, not drop it"
     )
+
+
+def test_the_reflection_dialogs_are_mounted_in_the_deployed_runtime() -> None:
+    """Help G57535-02's two reflection dialogs must be reachable over HTTP in production.
+
+    Printed p.19-20 of 61 gives Create Reflection and its Copy Baselines sheet, printed
+    p.21-22 of 61 and p.112-114 of 187 give Merge Reflection into Source Project behind the
+    Preview Changes to Project dialog, and printed p.24 of 61 gives the Projects register's
+    read-only Source Project column. The shipped client calls all of them
+    (``apps/web/src/scenario-api.ts``), yet ``ScenarioHttpMiddleware`` was wrapped only around
+    the preview app, so each path fell through to the lifecycle router and answered
+    ROUTE_NOT_FOUND on the deployment.
+
+    Three halves matter, none of which a keyword check can see. The family must be composed
+    from the deployment's own Postgres registers (a SQLite register here would read an empty
+    journal); the middleware must be fed *that* family rather than a second build of it; and
+    the Comparisons window must receive the same differences service and store, because a
+    reflection the merge writes and the window reads from another instance is two authorities
+    over one append-only journal.
+    """
+
+    runtime_text = RUNTIME.read_text(encoding="utf-8")
+    assert "ScenarioHttpMiddleware(" in runtime_text, (
+        "the deployed app wraps no scenario middleware, so every /api/scenario* route is "
+        "unreachable there while the preview serves it"
+    )
+
+    built = _assigned_call(RUNTIME, "scenario_family", "compose_scenario_services")
+    arguments = {keyword.arg: keyword.value for keyword in built.keywords if keyword.arg}
+    for dependency, expected in (
+        ("activities", "activity_repository"),
+        ("wbs", "wbs_repository"),
+        ("relationships", "relationship_repository"),
+        ("baselines", "baseline_repository"),
+        ("baseline_activities", "baseline_activity_repository"),
+        ("baseline_role_assignments", "baseline_role_assignment_repository"),
+        ("transactions", "transaction_manager"),
+        ("policy", "policy"),
+        ("lifecycle_api", "lifecycle_api"),
+    ):
+        value = arguments.get(dependency)
+        assert isinstance(value, ast.Name) and value.id == expected, (
+            f"the hosted scenario family is not wired to {expected} ({dependency})"
+        )
+
+    mounted = next(
+        node
+        for node in ast.walk(ast.parse(runtime_text))
+        if isinstance(node, ast.Call)
+        and getattr(node.func, "id", "") == "ScenarioHttpMiddleware"
+    )
+    for keyword, index in (("scenarios", 0), ("merge", 2)):
+        value = next(
+            (kw.value for kw in mounted.keywords if kw.arg == keyword), None
+        )
+        assert (
+            isinstance(value, ast.Subscript)
+            and isinstance(value.value, ast.Name)
+            and value.value.id == "scenario_family"
+            and ast.unparse(value.slice) == str(index)
+        ), f"the middleware is not fed the composed family's {keyword}"
+
+    # The transport takes no tenant from the request: it reads the ``cp_session`` cookie and
+    # hands the session id to the service, which resolves tenant and actor through
+    # ``session_of`` -> the lifecycle boundary's own ``get_session``. Mounting the dialogs on a
+    # different boundary than the product's would put the reflection journal outside the
+    # isolation rule, so the identity path is pinned as firmly as the stores are.
+    identity = next(
+        (kw.value for kw in mounted.keywords if kw.arg == "lifecycle_api"), None
+    )
+    assert isinstance(identity, ast.Name) and identity.id == "lifecycle_api", (
+        "the reflection dialogs are mounted on something other than the product's lifecycle"
+    )
+
+    # And the mount is conditional: a deployment whose family refused must keep answering
+    # ROUTE_NOT_FOUND for /api/scenario* rather than serve a dialog whose merge writes nothing.
+    guarded = [
+        node
+        for node in ast.walk(ast.parse(runtime_text))
+        if isinstance(node, ast.If)
+        and "scenario_family" in ast.unparse(node.test)
+        and any(
+            isinstance(stmt, ast.Assign)
+            and isinstance(stmt.value, ast.Call)
+            and getattr(stmt.value.func, "id", "") == "ScenarioHttpMiddleware"
+            for stmt in node.body
+        )
+    ]
+    assert guarded, "the scenario mount is unconditional, so a refused family still mounts"
+
+    comparisons = _called_keywords(RUNTIME, "compose_comparisons_service")
+    for shared in ("differences", "runs"):
+        value = comparisons.get(shared)
+        assert value is not None, f"the window builds its own {shared} again"
+        assert "scenario_family" in ast.unparse(value), ast.unparse(value)
+
+
+def test_the_deployed_assistant_and_studio_follow_the_scenario_mount() -> None:
+    """``scenario.read_reflection`` and the What-If studio status come from the mounted family.
+
+    Two halves of one decision, neither visible to a route check. ``ai_workbench/studios.py``
+    states that its scenario flag "tracks the scenario service the runtime actually composed",
+    so mounting the dialogs while leaving the flag at its default would print "No revision-bound
+    scenario service is mounted" above routes that answer. And ``build_ai_action_tools`` builds
+    one tool per dependency it is handed, so a runtime that mounts the middleware but passes no
+    ``scenario_read`` gives the assistant no reflection read while the register has one -- the
+    same preview/production split this unit exists to end.
+
+    Both are pinned to the composed object rather than to a second build of it, because a
+    reflection the assistant reads from another store is a second authority over one journal.
+    """
+
+    tree = ast.parse(RUNTIME.read_text(encoding="utf-8"))
+
+    registry = _called_keywords(RUNTIME, "build_ai_action_tools")
+    handed = registry.get("scenario_read")
+    assert isinstance(handed, ast.Name) and handed.id == "ai_scenario_read_dependencies", (
+        "the deployed assistant is handed no reflection read, so the id is absent on the "
+        "deployment and present in Preview"
+    )
+
+    built = next(
+        node
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Call)
+        and getattr(node.func, "id", "") == "ScenarioReadDependencies"
+    )
+    arguments = {keyword.arg: keyword.value for keyword in built.keywords if keyword.arg}
+    for dependency, index in (
+        ("scenario_service", 0),
+        ("merge", 2),
+        ("difference", 1),
+    ):
+        value = arguments.get(dependency)
+        assert (
+            isinstance(value, ast.Subscript)
+            and isinstance(value.value, ast.Name)
+            and value.value.id == "scenario_family"
+            and ast.unparse(value.slice) == str(index)
+        ), f"the assistant's {dependency} is not the family the dialog mounts"
+
+    workbench = next(
+        node
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Call)
+        and getattr(node.func, "id", "") == "WorkbenchCapabilities"
+    )
+    flags = {keyword.arg: keyword.value for keyword in workbench.keywords if keyword.arg}
+    assert "proposal_execution" in flags, flags
+    scenario_flag = flags.get("scenario_service")
+    assert scenario_flag is not None, (
+        "the What-If studio still reports BLOCKED on a deployment that mounts the dialogs"
+    )
+    assert "scenario_family" in ast.unparse(scenario_flag), ast.unparse(scenario_flag)
+
+
+def test_the_deployed_simulation_is_built_from_the_mounted_family() -> None:
+    """``scenario.simulate_impact`` is handed the deployment's own services, not a second build.
+
+    The tool is the assistant's half of the What-If dialog: it creates a reflection, applies the
+    proposed changes to that copy, publishes a real snapshot and answers with the difference. Because
+    ``build_ai_action_tools`` publishes one tool per dependency handed, the id was present in Preview
+    and absent here -- a hosted assistant that could read a reflection and compare a schedule but
+    could not produce one.
+
+    Each keyword is pinned to an object the deployment already routes through rather than to a fresh
+    store: a simulation that published snapshots through a second publication API would report an
+    impact the ``/p6/comparisons`` journal never saw. The assignment service is pinned to
+    ``transaction_manager=None`` for the reason the ``calendar_assignment`` dependency states -- the
+    AI runtime owns the execution transaction, so a repository that committed on its own would split
+    the reflection's calendar copy from its activity writes -- and the whole construction sits inside
+    the same ``scenario_family`` guard as the mount, so a deployment whose family refused publishes
+    neither the routes nor the tool.
+    """
+
+    tree = ast.parse(RUNTIME.read_text(encoding="utf-8"))
+
+    registry = _called_keywords(RUNTIME, "build_ai_action_tools")
+    handed = registry.get("scenario_simulation")
+    assert isinstance(handed, ast.Name) and handed.id == (
+        "ai_scenario_simulation_dependencies"
+    ), "the deployed assistant is handed no simulation, so the id is absent here and present in Preview"
+
+    built = next(
+        node
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Call)
+        and getattr(node.func, "id", "") == "ScenarioSimulationDependencies"
+    )
+    arguments = {keyword.arg: keyword.value for keyword in built.keywords if keyword.arg}
+    assert set(arguments) == {
+        "scenario_service",
+        "difference",
+        "lifecycle",
+        "publication_api",
+        "schedule_facts_provider",
+        "activity_api",
+        "calendar_api",
+        "settings_repository",
+        "relationship_api",
+        "calendar_assignment",
+    }, sorted(arguments)
+
+    for dependency, index in (("scenario_service", 0), ("difference", 1)):
+        value = arguments[dependency]
+        assert (
+            isinstance(value, ast.Subscript)
+            and isinstance(value.value, ast.Name)
+            and value.value.id == "scenario_family"
+            and ast.unparse(value.slice) == str(index)
+        ), f"the simulation's {dependency} is not the family the dialog mounts"
+
+    for dependency, expected in (
+        ("lifecycle", "lifecycle_api"),
+        ("publication_api", "schedule_snapshot_publication_api"),
+        ("schedule_facts_provider", "published_schedule_facts"),
+        ("activity_api", "activity_api"),
+        ("settings_repository", "schedule_settings_repository"),
+    ):
+        value = arguments[dependency]
+        assert isinstance(value, ast.Name) and value.id == expected, (
+            f"the simulation's {dependency} is {ast.unparse(value)!r}, not the deployed "
+            f"{expected!r} the routes serve from"
+        )
+
+    assignment = arguments["calendar_assignment"]
+    assert isinstance(assignment, ast.Call), ast.unparse(assignment)
+    assignment_keywords = {
+        keyword.arg: ast.unparse(keyword.value) for keyword in assignment.keywords
+    }
+    assert assignment_keywords.get("transaction_manager") == "None", assignment_keywords
+
+    guarded = [
+        node
+        for node in ast.walk(tree)
+        if isinstance(node, ast.If)
+        and "scenario_family" in ast.unparse(node.test)
+        and any(
+            "ScenarioSimulationDependencies" in ast.unparse(statement)
+            for statement in node.body
+        )
+    ]
+    assert len(guarded) == 1, "the simulation is built unconditionally, or not guarded by the family"
+

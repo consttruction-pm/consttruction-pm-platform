@@ -159,7 +159,7 @@ def test_the_step_holds_its_slot_behind_the_change_claim_register() -> None:
     # register) and 64 (the drift-settlement register) and 65 (the top-down estimation register) and 66 (the status-update register) were appended behind this one, so the
     # claim here is this step's own slot, not that the registry stops at it.
     assert PRODUCTION_STEPS[-1].name == "resource-assignment-progress-columns"
-    assert PRODUCTION_STEPS[-1].version == _STEP_VERSION + 20
+    assert PRODUCTION_STEPS[-1].version == _STEP_VERSION + 25
     assert PRODUCTION_STEPS[_STEP_VERSION - 1].name == _STEP_NAME
     # The register it follows: step 59's summary baseline register and step 54's coaching
     # journal are unrelated tables, so nothing here depends on their order beyond rule 2 --
@@ -200,8 +200,13 @@ def test_a_database_recorded_through_step_59_applies_the_register_once() -> None
         "ai-credit-pricing",
         "ai-credit-settlement",
         "ai-credit-sharing",
+        "portfolio-selection-session-table",
+        "scenario-reflection-registers",
+        "apply-actuals-registers",
+        "update-progress-register",
+        "constraint-register",
         "resource-assignment-progress-columns",
-    ]
+        ]
     assert not report.failed, [entry["signature"] for entry in report.failed]
     assert report.drift is None, report.drift
     assert report.ledger_version == len(PRODUCTION_STEPS)
