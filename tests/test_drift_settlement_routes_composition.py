@@ -78,6 +78,10 @@ class _Stub:
                     ("cubi_leave", "leave_id", "text", "NO", ""),
                 ]
             )
+        if statement.startswith("SELECT portfolio_key FROM portfolio_selection"):
+            # The session's own portfolio read rides every request on this connection
+            # (the selection store is mounted app-wide); it is not this family's SQL.
+            return _Rows([])
         if statement.startswith("SELECT version, structure_manifest FROM cubi_schema_migration"):
             return _Rows([(5, json.dumps({"cubi_project": "a" * 16}))])
         raise AssertionError("unexpected statement on the request connection: %s" % statement[:80])
