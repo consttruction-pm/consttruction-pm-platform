@@ -341,6 +341,12 @@ const HARNESS_NAMED = [
   // into it, so VERIFIED is the downloaded artifact's claim. Listing it is also what lets --only find its
   // report - an unlisted spec is the silent no-op HS-001 built this list to refuse.
   "adm004p-global-activity-codes-v26",
+  // ENG-KEY-K023b (line 2): the §6 Edit > Dissolve walk. The harness was listed in
+  // `tests/test_e2e_harness_register_census.py`'s unregistered pin until the owner approved a dispatch, so
+  // run 52977935628 on `0bef0fc1d` is the first artifact this row may rest on. Listed here for the same
+  // reason as every name above - the annotation records why the row exists - and scored from that pack by
+  // `tests/test_dissolve_register_booking.py`, not typed.
+  "dissolve-v26",
 ];
 
 // HS-020 - the list above is an annotation log, not the universe of harnesses this register can be scored from.
