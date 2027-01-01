@@ -33,6 +33,7 @@ token	kind	roles	state	ref_count	ref_names	booked_runs	harness_drift	cells	rows	
 51866600734	run-id	authority,run-mention	absent,booked	-	-	51866600734:82dd1d3c0:success	-	3	ENG-KEY-K046	ACCEPTED
 535a915ab	commit	witness-head	origin-branch	1	docs/official-preview-url-owner-decision	-	-	28	ENG-KEY-K001,ENG-KEY-K085,ENG-KEY-K106,ENG-KEY-K115+20	ACCEPTED
 5c9439c76	commit	witness-head	origin-branch	1	line5/cb22-chart-box-template-2026-12-11	-	-	2	ENG-KEY-K051	ACCEPTED
+61155e027	commit	authority	main	-	-	-	-	2	ENG-KEY-K033	ACCEPTED
 6d7f1d91a	commit	witness-head	origin-branch	1	line5/k098-k101-register-2026-12-11	-	-	4	ENG-KEY-K098,ENG-KEY-K099,ENG-KEY-K100,ENG-KEY-K101	ACCEPTED
 8235b8af2	commit	witness-head	main	-	-	-	-	17	ENG-KEY-K068,ENG-KEY-K069,ENG-KEY-K070,ENG-KEY-K071+13	ACCEPTED
 82dd1d3c0	commit	authority	main	-	-	51866600734,51867366648,51871587624	-	1	ENG-KEY-K046	ACCEPTED

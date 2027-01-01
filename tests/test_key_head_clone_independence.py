@@ -323,7 +323,9 @@ def test_the_committed_table_publishes_the_clone_independent_vocabulary():
     """No node here: this is the published artifact, pinned so a re-emit cannot republish host-relative answers."""
 
     rows = _rows(REPO / TABLE_REL)
-    assert len(rows) == 53, "the register publishes %d tokens; a count that moves means the matrix moved" % len(rows)
+    # 54, not 53: the K033 flip's basis names the landing it measured (merge 61155e027), which the register now
+    # publishes as a token. The count moves when the register moves, and never silently.
+    assert len(rows) == 54, "the register publishes %d tokens; a count that moves means the matrix moved" % len(rows)
 
     tokens = list(rows)
     assert tokens == sorted(tokens), "rows must be token-first: one kind change used to re-group the whole file"
