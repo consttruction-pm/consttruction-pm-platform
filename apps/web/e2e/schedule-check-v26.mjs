@@ -9,10 +9,10 @@
  * engine's own counts by the population the server reports, grades Late
  * Activities against a baseline the run itself captures and assigns (S4b: an
  * empty slot reported unrun, an assigned slot scored, a slipped activity
- * caught), moves the Data Date through the Schedule Options record and requires
- * Invalid Progress Dates to answer with activities rather than a clean zero
- * (S4c), writes the CSV report through "Save Report To", and returns to the
- * shipped values through the dialog's Default action.
+ * caught), links a not started activity behind recorded completed work and requires Invalid
+ * Progress Dates to name it rather than print the clean zero the dead read produced (S4c),
+ * writes the CSV report through "Save Report To", and returns to the shipped values through
+ * the dialog's Default action.
  *
  * Usage:
  *   CUBI_TESTED_CODE_SHA=<code commit> node e2e/schedule-check-v26.mjs
@@ -649,17 +649,22 @@ async function main() {
       };
     });
 
-    await scenario("S4c", "moving the data date makes Invalid Progress Dates catch the activities it names", async () => {
-      // Help's first two progress-date cases are measured against dates the calculation publishes, not
-      // against an attribute the engine never had. Before this unit the served app read
-      // ``activities[id].early_start``, got nothing, and printed a clean zero over the whole project.
-      // So the scenario moves the one reference date the analysis reads - Tools > Schedule's Data Date,
-      // written through the same settings record the Schedule Options tab saves - and requires the row
-      // to answer with activities rather than with nothing.
+    await scenario("S4c", "a not started activity the calculation leaves before the data date is caught by Invalid Progress Dates", async () => {
+      // Help p.52's first case: "invalid dates for not started activities are start dates earlier
+      // than the data date". The demo project has none at rest, because its not started work is
+      // reached through the in-progress activity ahead of it and that work is anchored to the
+      // data date. What does leave a start behind is new work linked to an activity that has
+      // already finished - how the case arrives in practice - so the scenario creates it through
+      // the shipped activity and relationship records and requires the row to answer with it.
+      // Before this unit the row could not: its date map was built from
+      // ``activities[id].early_start``, an attribute no ScheduledActivity publishes, so the
+      // comparison never ran and the row printed a clean zero over the whole population.
       const projectId = "preview-rps-01";
-      // The row's own numbers, printed for both sides of the move. A scenario that only asserts a
-      // final count cannot say which half failed: an analysis that judged nothing, one that judged
-      // everything and found it clean, or a run that never saw the new date at all.
+      const activityId = "CB14-PAST-START";
+      const relationshipId = "CB14-PAST-START-FS";
+      // The row's own numbers, printed for both sides of the change. A scenario that only asserts
+      // a final count cannot say which half failed: an analysis that judged nothing, one that
+      // judged everything and found it clean, or a run that never saw the new activity at all.
       const readProgress = async (label) => {
         const state = await runCheckAgain(page);
         const row = state.rows.find((candidate) => candidate.rule === "INVALID_PROGRESS_DATE");
@@ -675,69 +680,94 @@ async function main() {
         log(`  S4c ${label}: ${JSON.stringify({ ...measured, cells: undefined })} cells=${JSON.stringify(row.cells)}`);
         return measured;
       };
-      const before = await readProgress("before the move");
-      const stored = await page.evaluate(`(async () => {
-        const response = await fetch(${JSON.stringify(`/api/projects/${projectId}/p6/schedule/settings`)});
-        const body = await response.json().catch(() => null);
-        return { status: response.status, code: body?.code ?? null, settings: body };
-      })()`, { awaitPromise: true });
-      assert(stored.status === 200, `the schedule settings could not be read: ${JSON.stringify(stored).slice(0, 200)}`);
-      const options = stored.settings?.schedule_options ?? null;
-      assert(options && typeof options.data_date === "string" && options.data_date.length === 10,
-        `the project has no data date to move: ${JSON.stringify(options?.data_date)}`);
-      const moved = new Date(Date.parse(`${options.data_date}T00:00:00Z`) + 120 * 86_400_000).toISOString().slice(0, 10);
+      const before = await readProgress("at rest");
+      assert(before.status !== "skipped", `the progress-date analysis was left unrun at rest: ${JSON.stringify(before.cells)}`);
+      assert(before.count === 0, `the demo project should hold no invalid progress date at rest, saw ${JSON.stringify(before.cells)}`);
+      // Every stored activity carries a date this analysis can judge, so nothing leaves the base.
+      assert(before.base === before.population,
+        `at rest every activity is judgeable, saw a base of ${before.base} of ${before.population}`);
 
-      const saved = await page.evaluate(`(async () => {
-        const response = await fetch(${JSON.stringify(`/api/projects/${projectId}/p6/schedule/settings`)}, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            contract_version: "p6-project-schedule-settings-api.v1",
-            expected_record_revision: Number(${JSON.stringify(stored.settings)}.record_revision ?? 0),
-            mode: ${JSON.stringify(stored.settings)}.mode,
-            project_calendar_id: ${JSON.stringify(stored.settings)}.project_calendar?.calendar_id,
-            project_calendar_version: ${JSON.stringify(stored.settings)}.project_calendar?.calendar_version,
-            project_calendar_system: ${JSON.stringify(stored.settings)}.project_calendar?.system,
-            project_start: ${JSON.stringify(stored.settings)}.project_start,
-            project_finish: ${JSON.stringify(stored.settings)}.project_finish ?? null,
-            schedule_options: { ...${JSON.stringify(options)}, data_date: ${JSON.stringify(moved)} },
-            project_leveling_priority: Number(${JSON.stringify(stored.settings)}.project_leveling_priority ?? 10),
-            link_planned_and_at_completion: Boolean(${JSON.stringify(stored.settings)}.link_planned_and_at_completion),
-          }),
-        });
+      // The finished work the new activity will hang behind, read from the same records the
+      // Activities view edits. The scenario names no fixture identifier of its own: it takes the
+      // activity with the latest actual finish, which is the one whose successor lands furthest
+      // behind a data date the project has already passed.
+      const roster = await page.evaluate(`(async () => {
+        const response = await fetch(${JSON.stringify(`/api/projects/${projectId}/p6/activities`)});
         const body = await response.json().catch(() => null);
-        return { status: response.status, code: body?.code ?? null, data_date: body?.schedule_options?.data_date ?? null };
+        return { status: response.status, code: body?.code ?? null, rows: (body?.activities ?? []).map((entry) => entry.activity ?? entry) };
       })()`, { awaitPromise: true });
-      assert(saved.status === 200 || saved.status === 201, `the data date move was refused: ${JSON.stringify(saved)}`);
-      assert(saved.data_date === moved, `the settings record kept ${JSON.stringify(saved.data_date)}, not ${moved}`);
-      // An echo in the save response is not a stored record: the schedule query reads the settings
-      // back through the same repository the Schedule Options tab uses, so the witness reads it again.
-      const kept = await page.evaluate(`(async () => {
-        const response = await fetch(${JSON.stringify(`/api/projects/${projectId}/p6/schedule/settings`)});
-        const body = await response.json().catch(() => null);
-        return body?.schedule_options?.data_date ?? null;
-      })()`, { awaitPromise: true });
-      assert(kept === moved, `the stored data date reads back ${JSON.stringify(kept)} after saving ${moved}`);
+      assert(roster.status === 200, `the activity records could not be read: ${JSON.stringify(roster).slice(0, 200)}`);
+      const finished = (roster.rows ?? [])
+        .filter((row) => row && row.status === "Completed" && typeof row.actual_finish === "string" && row.wbs_id)
+        .sort((left, right) => (left.actual_finish < right.actual_finish ? 1 : -1));
+      assert(finished.length >= 1, "the preview project holds no completed activity with a recorded finish to link behind");
+      const anchor = finished[0];
 
-      const after = await readProgress("after the move");
-      assert(after.status !== "skipped",
-        `a moved data date must be judged, not left unanalyzed: ${JSON.stringify(after.cells)}`);
-      assert(after.count >= 1,
-        `a data date 120 days ahead left ${after.count} invalid progress dates (before: ${JSON.stringify(before)})`);
-      assert(after.count <= after.base && after.base <= after.population,
-        `the count ${after.count} escaped its base ${after.base} of ${after.population}`);
-      assert(after.percent !== "—", "a graded progress-date row must state its percentage");
-      // The base is what the rule judged, so it cannot be larger than the population and a shrunk one
-      // is printed beside the count rather than hidden.
-      if (after.base < after.population) {
-        assert(after.cells[2].includes("/"), `a shrunk base must be printed with its count, saw "${after.cells[2]}"`);
-      }
-      await capture(page, "s4c-data-date-moved");
+      const created = await page.evaluate(`(async () => {
+        const response = await fetch(${JSON.stringify(`/api/projects/${projectId}/p6/activities`)}
+          , {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              contract_version: "p6-activity-master-api.v1",
+              activity_id: ${JSON.stringify(activityId)},
+              name: "Check Schedule witness - not started behind finished work",
+              short_name: ${JSON.stringify(activityId)},
+              duration_unit: "working-day",
+              duration_value: "2",
+              percent_complete_type: "DURATION",
+              activity_type: "Task Dependent",
+              status: "Not Started",
+              status_code: "Planned",
+              wbs_id: ${JSON.stringify(anchor.wbs_id)},
+            }),
+          });
+        const body = await response.json().catch(() => null);
+        return { status: response.status, code: body?.code ?? null };
+      })()`, { awaitPromise: true });
+      assert(created.status === 200 || created.status === 201, `the witness activity was refused: ${JSON.stringify(created)}`);
+
+      const linked = await page.evaluate(`(async () => {
+        const response = await fetch(${JSON.stringify(`/api/projects/${projectId}/p6/relationships`)}
+          , {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              relationship_id: ${JSON.stringify(relationshipId)},
+              predecessor_id: ${JSON.stringify(anchor.activity_id)},
+              successor_id: ${JSON.stringify(activityId)},
+              relationship_type: "FS",
+              lag_value: "0",
+              lag_unit: "working-day",
+            }),
+          });
+        const body = await response.json().catch(() => null);
+        return { status: response.status, code: body?.code ?? null };
+      })()`, { awaitPromise: true });
+      assert(linked.status === 200 || linked.status === 201, `the witness relationship was refused: ${JSON.stringify(linked)}`);
+
+      const caught = await readProgress(`after ${anchor.activity_id} gained a not started successor`);
+      assert(caught.status !== "skipped", "a project with invalid progress dates must be analysed, not skipped");
+      assert(caught.population === before.population + 1,
+        `the population did not grow with the new activity: ${caught.population} after ${before.population}`);
+      // The new activity is inside the analysis, not outside it. An activity the calculation
+      // never places would leave the base and report a clean percentage over a smaller set.
+      assert(caught.base === caught.population,
+        `the new activity left the analysis instead of being judged: base ${caught.base} of ${caught.population}`);
+      // Exactly one activity became invalid: the one the calculation left in the past. Nothing
+      // else in the project moved, so a count that grew by more than that would say the row is
+      // grading on something other than the dates it names.
+      assert(caught.count === before.count + 1,
+        `a not started activity behind finished work moved the row from ${before.count} to ${caught.count} findings`);
+      // Help's sheet defaults this rule to a target of zero, so one finding is a failed run.
+      assert(caught.status === "fail", `an invalid progress date must fail a zero target: ${JSON.stringify(caught.cells)}`);
+      assert(caught.percent !== "—", "a graded progress-date row must state its percentage");
+      await capture(page, "s4c-invalid-progress-date");
       return {
-        from: options.data_date,
-        to: moved,
-        before,
-        after: { count: after.count, base: after.base, percent: after.percent, status: after.status },
+        predecessor: { activity_id: anchor.activity_id, actual_finish: anchor.actual_finish },
+        activity: activityId,
+        before: { count: before.count, base: before.base, population: before.population, status: before.status },
+        after: { count: caught.count, base: caught.base, percent: caught.percent, status: caught.status },
       };
     });
 
