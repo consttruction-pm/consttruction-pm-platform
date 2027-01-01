@@ -13,9 +13,14 @@ from typing import Mapping
 from uuid import uuid4
 
 from .ai_action_output_schemas import output_schema_for
-from .ai_action_runtime import AIActionToolDefinition
+from .ai_action_runtime import (
+    AIActionRuntimeError,
+    AIActionToolDefinition,
+    gateway_refusal_code,
+)
 from .ai_action_tool_registry import build_ai_action_tools
 from .ai_gateway import (
+    AIGatewayError,
     CapabilityContract,
     CapabilityExecutor,
     CapabilityRegistry,
@@ -435,22 +440,30 @@ def _make_executor(
         # check are what turn that shape into an authoritative request. Skipping
         # them would let a connector reference a foreign record that the web
         # surface refuses, because the assistant path runs both before mutating.
-        validated = dict(tool.validate_payload(payload))
-        if tool.validate_scope is not None:
-            tool.validate_scope(validated, context)
-        proposal = AIActionProposal(
-            tenant_id=principal.tenant_id,
-            project_id=principal.project_id or "",
-            proposal_id=idempotency_key or str(uuid4()),
-            tool_name=tool.tool_name,
-            action=tool.action,
-            requires_human_approval=tool.requires_human_approval,
-            requested_by=principal.subject_id,
-            project_revision_id=revision_id,
-            resource_domain=tool.resource_domain,
-        )
-        proposal.validate()
-        result = tool.execute(validated, proposal, proposal.proposal_id, context)
+        try:
+            validated = dict(tool.validate_payload(payload))
+            if tool.validate_scope is not None:
+                tool.validate_scope(validated, context)
+            proposal = AIActionProposal(
+                tenant_id=principal.tenant_id,
+                project_id=principal.project_id or "",
+                proposal_id=idempotency_key or str(uuid4()),
+                tool_name=tool.tool_name,
+                action=tool.action,
+                requires_human_approval=tool.requires_human_approval,
+                requested_by=principal.subject_id,
+                project_revision_id=revision_id,
+                resource_domain=tool.resource_domain,
+            )
+            proposal.validate()
+            result = tool.execute(validated, proposal, proposal.proposal_id, context)
+        except AIActionRuntimeError as exc:
+            # A refusal the tool raised itself is an answer the host can act on. The
+            # gateway flattens anything else into GATEWAY_EXECUTION_FAILED, which hides
+            # a stale revision or a scope denial behind a generic failure; the code
+            # shape bound in gateway_refusal_code is what keeps free text out of it.
+            raise AIGatewayError(gateway_refusal_code(exc)) from exc
+
         return dict(result)
 
     return execute
