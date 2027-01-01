@@ -1341,6 +1341,7 @@ test("Tools > Check Schedule renders Help's parameter sheet and its results", as
       { ruleId: "OPEN_FINISH", severity: "WARNING", count: 0 },
     ],
     findings: [],
+    notRun: [],
   }, settings);
 
   const html = renderLayoutDialogs(dialogOptions({
@@ -1364,11 +1365,25 @@ test("Tools > Check Schedule renders Help's parameter sheet and its results", as
   // The active tab is the one the caller asked for.
   assert.match(html, /data-schedule-check-panel="dates">/);
   assert.match(html, /data-schedule-check-panel="relationships" hidden/);
-  for (const rule of ["OPEN_START", "OPEN_FINISH", "NEGATIVE_LAG", "NEGATIVE_FLOAT", "MANDATORY_CONSTRAINT", "ACTIVITY_CONSTRAINT"]) {
+  for (const rule of [
+    "OPEN_START", "OPEN_FINISH", "NEGATIVE_LAG", "POSITIVE_LAG", "LONG_LAG", "NON_FINISH_TO_START",
+    "OUT_OF_SEQUENCE", "DANGLING_START", "DANGLING_FINISH", "NEGATIVE_FLOAT", "INVALID_PROGRESS_DATE",
+    "MANDATORY_CONSTRAINT", "ACTIVITY_CONSTRAINT",
+  ]) {
     assert.match(html, new RegExp(`name="checkEnabled${rule}"`));
     assert.match(html, new RegExp(`name="checkTarget${rule}"`));
   }
   assert.match(html, /Use Check Schedule parameters from/);
+  // The not-offered block names only what the engine still lacks. A note that listed an
+  // analysis the checkboxes above now offer would tell the operator the opposite of the
+  // truth, which is the failure this whole census exists to prevent.
+  const notOffered = [...html.matchAll(/data-schedule-check-unevaluated="[^"]+">([^<]*)/g)].map((match) => match[1]);
+  assert.equal(notOffered.length, 4, `the not-offered block lists ${notOffered.length} analyses`);
+  assert.ok(notOffered.some((note) => note.includes("Large Float")), "the threshold gap is not stated");
+  assert.ok(notOffered.some((note) => note.includes("baseline")), "the baseline gap is not stated");
+  for (const shipped of ["Positive Lags", "Long Lags", "Relationship Types", "Out of Sequence", "Dangling", "Invalid Progress"]) {
+    assert.ok(!notOffered.some((note) => note.includes(shipped)), `the not-offered block still names ${shipped}`);
+  }
   assert.match(html, /name="scheduleCheckCopyFrom"/);
   assert.match(html, /Harbour upgrade/);
   assert.match(html, /name="scheduleCheckReportName"[^>]*value="check\.csv"/);
