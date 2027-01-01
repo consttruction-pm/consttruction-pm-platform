@@ -1673,7 +1673,7 @@ def test_the_markdown_path_claims_table_matches_the_committed_prose() -> None:
     # leveling cost seam, and Missions 83419/84721 moved their own rows above it.
     # Re-pinned by matched text, not by arithmetic: the claim is the boot-time schema
     # report, and every superseded number stays refused so a stale cite cannot pass.
-    pr = cell[("docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md", "production_runtime.py:2855")]
+    pr = cell[("docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md", "production_runtime.py:2861")]
     assert pr[4] == "basename-unique" and pr[5] == "src/construction_pm/deployment/production_runtime.py", pr
     assert "initialize_production_schema" in pr[8], pr
     for stale_runtime in (
@@ -1684,6 +1684,7 @@ def test_the_markdown_path_claims_table_matches_the_committed_prose() -> None:
         "production_runtime.py:2780",
         "production_runtime.py:2834",
         "production_runtime.py:2841",
+        "production_runtime.py:2855",
         "production_runtime.py:2856",
     ):
         assert not [r for r in rows if r[3] == stale_runtime], (
