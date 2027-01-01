@@ -3168,7 +3168,7 @@ def test_map_item_27_states_the_facts_its_own_probe_measured() -> None:
         "every one of the six bound tabs has a booted",
         "the pin asserts the leg's declared shape from its source instead of a result",
         "**82** map numbers", "**24** hand needles", "`apply-27o.py` re-pointed **10** coordinate values in **8**",
-        "0 coordinates do not resolve", "`resolve-27.py`", "**648** tokens document-wide",
+        "0 coordinates do not resolve", "`resolve-27.py`", "**650** tokens document-wide",
         "carries it as a merge and re-emits", "`:2404`->`:2421` (twice)",
         "`:3178`->`:3195`", "`:3224`->`:3241`", "`:3417-3428`->`:3434-3445`", "`:3481`->`:3498`",
         "runtime.py:2431-2433", "sits above that file's insertions",
