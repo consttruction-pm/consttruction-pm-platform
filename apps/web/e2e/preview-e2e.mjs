@@ -10154,7 +10154,11 @@ async function main() {
       return { rules, notRun, constraints, total: Number(section?.querySelector("[data-check-total]")?.dataset.checkTotal ?? -1) };
     })()`);
     assert(
-      checkWhileConstrained.rules.length + checkWhileConstrained.notRun.length === 13 &&
+      // Fifteen, not the thirteen this witness carried before: Help's Large Float and Large
+      // Durations analyses (engineering-v26 pages.txt:30719-30733) are declared now and sit in
+      // `not_run` on this run too, because the constraint scenario sends no threshold of its own.
+      // Same accounting as the schedule-check assertion below, which the same unit moved.
+      checkWhileConstrained.rules.length + checkWhileConstrained.notRun.length === 15 &&
         checkWhileConstrained.total === checkWhileConstrained.rules.reduce((sum, rule) => sum + rule.count, 0) &&
         checkWhileConstrained.constraints.some((text) => text.includes("A140")),
       "the schedule check must list every condition and reflect the stored constraint without rewriting the schedule: " + JSON.stringify(checkWhileConstrained),
