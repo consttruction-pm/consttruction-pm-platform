@@ -9117,7 +9117,7 @@ although `workspace-dialogs.ts:3087-3091` paints value + " — description" and 
 `preview-server.log`, while another line's `pytest tests/test_p6_week_start_day_v26.py` and
 `D:/Temp/sc42-witness.py` held the host at 1,625 MB free - that line's processes were left alone and the
 leg was re-run when they finished), and leg 8 is the green one above. Leg 2 also exposed an instrument
-defect worth keeping: `stampWitnessReport` (witness-boot.mjs:74-82) certified the three surviving
+defect worth keeping: `stampWitnessReport` (witness-boot.mjs:161-177) certified the three surviving
 scenarios as `status=passed scenarios=3`, which the CI verdict step would read as GREEN, so the harness
 now records each scenario that did not complete as a failed leg before stamping (legs 3-6 reported
 `scenarios=6 pass=4 fail=2` instead), and `ci-witness-verdict.mjs` refused leg 7's stale file with
