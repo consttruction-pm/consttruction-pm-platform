@@ -1,0 +1,40 @@
+witness: no CUBI_PREVIEW_URL, booting a managed preview on a free port with its own temp database
+witness: preview ready at http://127.0.0.1:44941 (log /home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/artifacts/preview-server.log)
+
+[01] Tools ▸ Publish ▸ Project Web Site opens the publisher dialog on p6-project-website.v1 with the Default scheme protected
+  captured project-website-v26/01-publisher-dialog.png
+  PASS 01. Tools ▸ Publish ▸ Project Web Site opens the publisher dialog on p6-project-website.v1 with the Default scheme protected
+
+[02] Publish renders a static site that is listed and fetched back from its own route
+  captured project-website-v26/02-site-published.png
+  PASS 02. Publish renders a static site that is listed and fetched back from its own route
+
+[03] Edit republishes in place and the served file carries the edited name
+  captured project-website-v26/03-site-edited.png
+  PASS 03. Edit republishes in place and the served file carries the edited name
+
+[04] Save Scheme adds a named scheme and Delete Scheme removes only that scheme
+  captured project-website-v26/04-scheme-lifecycle.png
+  PASS 04. Save Scheme adds a named scheme and Delete Scheme removes only that scheme
+
+[05] Delete removes only that published site and its files
+  captured project-website-v26/05-site-deleted.png
+  PASS 05. Delete removes only that published site and its files
+
+[06] Graphics tab assigns the project's layouts and the site serves their report pages
+  captured project-website-v26/06-graphics-tab.png
+  PASS 06. Graphics tab assigns the project's layouts and the site serves their report pages
+
+[07] Reports tab assigns the project's reports and the site serves their pages
+  captured project-website-v26/07-reports-tab.png
+  PASS 07. Reports tab assigns the project's reports and the site serves their pages
+
+[08] Display Properties edits one scheme element at a time and Save As keeps those lines on that element
+  captured project-website-v26/08-element-lines.png
+  PASS 08. Display Properties edits one scheme element at a time and Save As keeps those lines on that element
+
+[09] The scheme's Scheme field republishes with the element rule, and an out-of-range Size is refused by name
+  FAIL 09. The scheme's Scheme field republishes with the element rule, and an out-of-range Size is refused by name
+
+report: /home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/artifacts/project-website-v26/witness.json
+FAILED: Error: TIMEOUT waiting for repaired size notice; notice="Replaced scheme “Element Witness Scheme” (revision 2)." state=ok
