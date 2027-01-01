@@ -27,6 +27,10 @@ from .scheduling.forward_pass import ScheduledActivity
 from .scheduling.leveling_scheduler import schedule_with_resource_leveling
 from .scheduling.leveling_boundary import SchedulerLevelingInput
 from .scheduling.leveling_cost_recalculation import LevelingCostInputs
+from .scheduling.project_relationships import (
+    ExternalProjectRelationshipError,
+    resolve_ignore_other_project_relationships,
+)
 from .scheduling.resource_dependent_placement import (
     PLACEMENT_DIRECTION_EARLY,
     PLACEMENT_DIRECTION_LATE,
@@ -106,6 +110,12 @@ class ScheduleEvaluationResult:
     # rest to Check Schedule Thresholds, so a report has to say which set produced its counts; a
     # rule with no value is listed in ``schedule_check_analyses`` and carries no key here.
     schedule_check_thresholds: Mapping[str, Decimal] = field(default_factory=dict)
+    # True when this project's Schedule Options say "Ignore Other Project Relationships" and this
+    # single-snapshot calculation satisfied that instruction here, at the boundary that knows which
+    # activities the snapshot owns. The engine never sees the flag (schedule.py:1019 refuses it
+    # because an id alone cannot tell a foreign activity from a broken one), so without this field
+    # an applied setting and a silently dropped one would look identical in the run record.
+    other_project_relationships_ignored: bool = False
 
     @property
     def evaluated_activity_ids(self) -> tuple[str, ...]:
@@ -241,6 +251,24 @@ def _evaluate_materialized(
     # And for the baseline facts: an answer that states no baseline id while claiming one is assigned
     # has to raise here rather than reach the Late Activities analysis as an empty comparison.
     applied_baseline = resolve_schedule_check_baseline(schedule_check_baseline)
+    # Resolve the multi-project routing flag before anything is calculated. A snapshot carries one
+    # project's activities, so "ignore other project relationships" is either already true of this
+    # graph -- in which case the calculation goes ahead -- or the snapshot holds an edge that leaves
+    # its own activity set, which is a data claim this boundary cannot settle and has to name. It
+    # used to be refused whatever the graph said, so a Help-documented checkbox disabled scheduling
+    # for every project that had it turned on.
+    try:
+        engine_options, other_project_relationships_ignored = (
+            resolve_ignore_other_project_relationships(
+                source.schedule_options,
+                activity_ids={activity.id for activity in source.activities},
+                relationships=source.relationships,
+            )
+        )
+    except ExternalProjectRelationshipError as exc:
+        raise ScheduleEvaluationError(
+            "SCHEDULE_IGNORE_OTHER_PROJECT_RELATIONSHIPS_UNRESOLVED"
+        ) from exc
     try:
         if source.mode.value == "DATE_BASED":
             resolver = materialized.calendar_registry.resolve(source.project_calendar)
@@ -278,7 +306,7 @@ def _evaluate_materialized(
                         leveling_input=leveling_input,
                         project_finish=source.project_finish,
                         constraints=source.constraints,
-                        options=source.schedule_options,
+                        options=engine_options,
                         calculation_context=calculation_context,
                         relationship_lag_resolvers=relationship_lag_resolvers,
                         activity_resolvers=activity_resolvers,
@@ -332,7 +360,7 @@ def _evaluate_materialized(
                     resolver=resolver,
                     project_finish=source.project_finish,
                     constraints=source.constraints,
-                    options=source.schedule_options,
+                    options=engine_options,
                     calculation_context=calculation_context,
                     relationship_lag_resolvers=relationship_lag_resolvers,
                     activity_resolvers=activity_resolvers,
@@ -425,6 +453,7 @@ def _evaluate_materialized(
                 project_id=source.project_id,
                 project_revision=source.project_revision,
                 mode=source.mode.value,
+                other_project_relationships_ignored=other_project_relationships_ignored,
                 date_result=result,
                 resource_dependent_placement=placement,
                 schedule_check_findings=evaluate_schedule_checks(
@@ -510,6 +539,7 @@ def _evaluate_materialized(
             project_id=source.project_id,
             project_revision=source.project_revision,
             mode=source.mode.value,
+            other_project_relationships_ignored=other_project_relationships_ignored,
             time_activities=timed_result.early_activities,
             time_result=timed_result,
             schedule_check_findings=evaluate_schedule_checks(
