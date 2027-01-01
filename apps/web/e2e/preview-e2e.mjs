@@ -10204,13 +10204,19 @@ async function main() {
         severity: item.dataset.checkSeverity,
         text: item.textContent.trim(),
       }));
+      // Which activity each finding offers to jump to. Help's Logic analysis names the activity, so
+      // the served claim about it is this target, not the row's prose.
+      const focusTargets = Array.from(section?.querySelectorAll("[data-check-focus]") ?? []).map((button) => ({
+        activity: button.dataset.checkFocus,
+        rule: button.dataset.checkRule,
+      }));
       return {
         rules,
         notRun,
         findings,
         total: Number(section?.querySelector("[data-check-total]")?.dataset.checkTotal ?? -1),
-        openStartA100: findings.some((item) => item.rule === "OPEN_START" && item.text.includes("A100")),
-        openFinishA210: findings.some((item) => item.rule === "OPEN_FINISH" && item.text.includes("A210")),
+        openStart: focusTargets.filter((item) => item.rule === "OPEN_START").map((item) => item.activity),
+        openFinish: focusTargets.filter((item) => item.rule === "OPEN_FINISH").map((item) => item.activity),
         constraintFindings: findings.filter((item) => item.rule === "ACTIVITY_CONSTRAINT").length,
       };
     })()`);
@@ -10221,33 +10227,44 @@ async function main() {
       scheduleCheck.rules.length + scheduleCheck.notRun.length === 15 &&
         scheduleCheck.total === scheduleCheck.rules.reduce((sum, rule) => sum + rule.count, 0) &&
         scheduleCheck.rules.find((rule) => rule.rule === "NEGATIVE_LAG")?.count === 0 &&
-        scheduleCheck.openStartA100 &&
-        scheduleCheck.openFinishA210 &&
+        // Help's Logic analysis (engineering-v26 pages.txt:34419-34423, printed p. 124 of 187) leaves
+        // completed activities out of the analysis and does not require a started activity to have a
+        // predecessor, so the network's only predecessor-less activity - the completed kickoff A100 -
+        // is no longer an open-start finding. That exemption has to be visible as an absence here, in
+        // the same breath as the two open ends the analysis must still name and offer to jump to.
+        scheduleCheck.rules.find((rule) => rule.rule === "OPEN_START")?.count === 0 &&
+        scheduleCheck.openStart.length === 0 &&
+        scheduleCheck.openFinish.includes("A170") &&
+        scheduleCheck.openFinish.includes("A210") &&
         scheduleCheck.constraintFindings === 0,
       "the schedule check must list all conditions, exact counts and the affected open-ended activities: " + JSON.stringify(scheduleCheck),
     );
     await page.scrollTo("[data-schedule-check]");
     await page.screenshot("07i-schedule-check.png");
-    await page.click('[data-schedule-check] [data-check-focus="A100"]');
+    await page.click('[data-schedule-check] [data-check-focus="A210"]');
     await page.waitFor(
-      `document.querySelector('#cp-activity-grid tbody tr[data-activity-id="A100"]')?.getAttribute("aria-selected") === "true"`,
-      "schedule check drill-through selects A100",
+      `document.querySelector('#cp-activity-grid tbody tr[data-activity-id="A210"]')?.getAttribute("aria-selected") === "true"`,
+      "schedule check drill-through selects A210",
     );
     EVIDENCE.schedule_check = {
       rules: scheduleCheck.rules,
       not_run: scheduleCheck.notRun,
       total: scheduleCheck.total,
-      open_start: "A100",
-      open_finish: "A210",
+      // The open-start analysis runs and finds nothing because the project's only predecessor-less
+      // activity is the completed kickoff, which Help's Logic analysis excludes.
+      open_start: scheduleCheck.openStart,
+      open_finish: scheduleCheck.openFinish,
       constraint_findings_after_delete: scheduleCheck.constraintFindings,
-      drill_through: "A100",
+      drill_through: "A210",
       source: "authoritative schedule query -> p6-schedule-check.v1 -> run-results panel",
     };
     record("schedule check lists conditions, counts and drills through to an activity", {
       rules: scheduleCheck.rules.length,
       not_run: scheduleCheck.notRun.map((entry) => entry.rule),
       total: scheduleCheck.total,
-      drilled_through: "A100",
+      open_start: scheduleCheck.openStart.length,
+      open_finish: scheduleCheck.openFinish.join(","),
+      drilled_through: "A210",
     });
     EVIDENCE.constraints = {
       editor_options: constraintsBefore.options,
