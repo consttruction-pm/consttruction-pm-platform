@@ -951,3 +951,63 @@ def test_the_reflection_dialogs_are_mounted_in_the_deployed_runtime() -> None:
         value = comparisons.get(shared)
         assert value is not None, f"the window builds its own {shared} again"
         assert "scenario_family" in ast.unparse(value), ast.unparse(value)
+
+
+def test_the_deployed_assistant_and_studio_follow_the_scenario_mount() -> None:
+    """``scenario.read_reflection`` and the What-If studio status come from the mounted family.
+
+    Two halves of one decision, neither visible to a route check. ``ai_workbench/studios.py``
+    states that its scenario flag "tracks the scenario service the runtime actually composed",
+    so mounting the dialogs while leaving the flag at its default would print "No revision-bound
+    scenario service is mounted" above routes that answer. And ``build_ai_action_tools`` builds
+    one tool per dependency it is handed, so a runtime that mounts the middleware but passes no
+    ``scenario_read`` gives the assistant no reflection read while the register has one -- the
+    same preview/production split this unit exists to end.
+
+    Both are pinned to the composed object rather than to a second build of it, because a
+    reflection the assistant reads from another store is a second authority over one journal.
+    """
+
+    tree = ast.parse(RUNTIME.read_text(encoding="utf-8"))
+
+    registry = _called_keywords(RUNTIME, "build_ai_action_tools")
+    handed = registry.get("scenario_read")
+    assert isinstance(handed, ast.Name) and handed.id == "ai_scenario_read_dependencies", (
+        "the deployed assistant is handed no reflection read, so the id is absent on the "
+        "deployment and present in Preview"
+    )
+
+    built = next(
+        node
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Call)
+        and getattr(node.func, "id", "") == "ScenarioReadDependencies"
+    )
+    arguments = {keyword.arg: keyword.value for keyword in built.keywords if keyword.arg}
+    for dependency, index in (
+        ("scenario_service", 0),
+        ("merge", 2),
+        ("difference", 1),
+    ):
+        value = arguments.get(dependency)
+        assert (
+            isinstance(value, ast.Subscript)
+            and isinstance(value.value, ast.Name)
+            and value.value.id == "scenario_family"
+            and ast.unparse(value.slice) == str(index)
+        ), f"the assistant's {dependency} is not the family the dialog mounts"
+
+    workbench = next(
+        node
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Call)
+        and getattr(node.func, "id", "") == "WorkbenchCapabilities"
+    )
+    flags = {keyword.arg: keyword.value for keyword in workbench.keywords if keyword.arg}
+    assert "proposal_execution" in flags, flags
+    scenario_flag = flags.get("scenario_service")
+    assert scenario_flag is not None, (
+        "the What-If studio still reports BLOCKED on a deployment that mounts the dialogs"
+    )
+    assert "scenario_family" in ast.unparse(scenario_flag), ast.unparse(scenario_flag)
+

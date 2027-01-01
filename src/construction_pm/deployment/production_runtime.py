@@ -1928,6 +1928,22 @@ class ProductionRuntime:
             if ai_comparisons_service is not None
             else None
         )
+        # ``scenario.read_reflection`` answers from the same three service objects the dialog is
+        # mounted with, which is the whole point of composing the family once above: the assistant
+        # and the register cannot disagree about which difference run is the stored one, or about
+        # a merge blocker. Read-only by construction -- the tool refuses a write-shaped payload
+        # rather than ignoring it -- so the hosted engine gains the reflection reads the preview
+        # already answers and no new write path. Imported here because the module resolves its
+        # services through ``construction_pm.scenario_api``, which pulls in ``preview.storage``.
+        ai_scenario_read_dependencies = None
+        if scenario_family is not None:
+            from ..ai_action_scenario_read_tools import ScenarioReadDependencies
+
+            ai_scenario_read_dependencies = ScenarioReadDependencies(
+                scenario_service=scenario_family[0],
+                merge=scenario_family[2],
+                difference=scenario_family[1],
+            )
         # The durable scheduling run is the opposite case: it exists here and nowhere else, and it
         # is composed *inside* the lifecycle app below, against the provider that carries the
         # leveling recorder and the cost-input resolver. Rebuilding one on this side of the seam
@@ -2005,6 +2021,10 @@ class ProductionRuntime:
                 # (and the family was composed only in the preview), this id was absent here and
                 # present in Preview -- which is how a comparison could be listed but never opened.
                 schedule_compare=ai_schedule_compare_dependencies,
+                # The reflection reads, over the same family: absent here until the scenario store
+                # was mounted, so the connector and the native assistant listed no
+                # ``scenario.read_reflection`` on the deployment while Preview answered it.
+                scenario_read=ai_scenario_read_dependencies,
                 # Present here and absent on the preview and the connector, which compose no
                 # durable register at all: they pass neither a scheduling-job repository nor a
                 # runner, so ``SchedulingJobAPI`` does not exist to be handed over.
@@ -2698,7 +2718,14 @@ class ProductionRuntime:
             lifecycle_api=lifecycle_api,
             clock=lambda: datetime.now(timezone.utc),
             data_date_provider=_workbench_data_date,
-            capabilities=WorkbenchCapabilities(proposal_execution=True),
+            capabilities=WorkbenchCapabilities(
+                proposal_execution=True,
+                # ``ai_workbench/studios.py`` makes this flag the record of what the runtime
+                # actually composed: a deployment that mounts ``ScenarioHttpMiddleware`` may not
+                # advertise a blocked What-If studio, and one whose family refused may not
+                # advertise a live one. Read from the same object the mount is guarded by.
+                scenario_service=scenario_family is not None,
+            ),
         )
         # The reflection dialogs: Create Reflection with its Copy Baselines sheet (Help
         # G57535-02 printed p.19-20 of 61) and Merge Reflection into Source Project behind the

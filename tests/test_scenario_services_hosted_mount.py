@@ -28,6 +28,11 @@ The rules these legs pin, in the order they can be broken:
   61 makes the baseline copy part of the merge, so a family wired without the baseline
   registers would answer a marked check box by silently copying nothing. Refusing to mount
   is better than mounting a dialog that lies.
+* **the same family is what the assistant and the studio status read.** ``studios.py`` says
+  its scenario flag "tracks the scenario service the runtime actually composed", so a
+  deployment that mounts the middleware may still report BLOCKED only if it did not mount it;
+  and ``scenario.read_reflection`` is built from the family's services, not a second build, so
+  the assistant's answer about a reflection comes from the journal the dialog writes.
 
 The SQLite slice keeps its behaviour, schema included: the preview runtime's own store
 still builds its tables, and the engine decision is shared with every other register
@@ -37,6 +42,8 @@ family through :func:`_register_backend` rather than restated here.
 from __future__ import annotations
 
 import sqlite3
+
+import pytest
 
 from construction_pm.activity_master_repository import PostgresActivityMasterRepository
 from construction_pm.application.authorization import (
@@ -269,4 +276,128 @@ def test_the_mount_leaves_every_other_path_to_the_app_beneath_it() -> None:
             )
     finally:
         raw.close()
+
+
+# ------------------------------- the same family carries the assistant and the studio
+
+def _hosted_family():
+    kwargs, connection = _hosted()
+    return compose_scenario_services(**kwargs), connection
+
+
+def _registry_tools(**kwargs) -> list:
+    from construction_pm.ai_action_tool_registry import build_ai_action_tools
+
+    return build_ai_action_tools(
+        idempotency_store=None, transaction_manager=None, **kwargs
+    )
+
+
+def test_the_hosted_family_registers_the_reflection_read_tool() -> None:
+    """``scenario.read_reflection`` exists on the deployment, over the mounted objects.
+
+    The registry builds a tool per dependency it is handed, so the deployed runtime passing no
+    ``scenario_read`` is why the id was absent there while Preview answered it. The tool is
+    built from the family's own three services, which is what keeps one difference run and one
+    merge journal shared with the dialog.
+    """
+
+    from construction_pm.ai_action_runtime import AIActionRuntimeError
+    from construction_pm.ai_action_scenario_read_tools import ScenarioReadDependencies
+
+    family, connection = _hosted_family()
+    scenarios, differences, merge, _store = family
+    deps = ScenarioReadDependencies(
+        scenario_service=scenarios, merge=merge, difference=differences
+    )
+    # The registry refuses to publish an empty tool list, which is the negative control here:
+    # handed nothing it does not silently answer with a bare list, and handed the family it
+    # carries exactly the one reflection read.
+    with pytest.raises(AIActionRuntimeError) as empty:
+        _registry_tools()
+    assert str(empty.value) == "AI_ACTION_TOOL_REGISTRY_EMPTY"
+    tools = _registry_tools(scenario_read=deps)
+    by_name = [tool for tool in tools if tool.tool_name == "scenario.read_reflection"]
+    assert len(by_name) == 1, [tool.tool_name for tool in tools]
+    tool = by_name[0]
+    assert tool.action == "read" and tool.resource_domain == "scenario"
+    assert tool.requires_human_approval is False, (
+        "a reflection read is not an approval subject; merging is, and this tool refuses it"
+    )
+    assert connection.statements == []
+
+
+def test_the_hosted_read_tool_authorizes_only_through_the_product_session() -> None:
+    """No session means a refusal, not an unscoped store lookup -- and no statement either.
+
+    The five HTTP contexts of the deployed lifecycle router carry ``session_id``; the connector
+    contexts do not, so the tool abstains there. Either way the tenant comes from the resolved
+    session, never from the payload.
+    """
+
+    from construction_pm.ai_action_runtime import AIActionRuntimeError
+    from construction_pm.ai_action_runtime import AIActionRuntimeContext
+    from construction_pm.ai_action_scenario_read_tools import (
+        ScenarioReadDependencies,
+        build_scenario_read_tool,
+    )
+
+    family, connection = _hosted_family()
+    scenarios, differences, merge, _store = family
+    tool = build_scenario_read_tool(
+        reads=ScenarioReadDependencies(
+            scenario_service=scenarios, merge=merge, difference=differences
+        ),
+        idempotency_store=None,
+        transaction_manager=None,
+    )
+    context = AIActionRuntimeContext(
+        subject_id="u1",
+        tenant_id="t1",
+        project_id="p1",
+        project_revision_id="r1",
+        roles=frozenset({"project_admin"}),
+    )
+    with pytest.raises(AIActionRuntimeError) as refused:
+        tool.validate_scope({}, context)
+    assert str(refused.value) == "AI_ACTION_SCENARIO_SESSION_REQUIRED"
+
+    # A write-shaped argument is refused out loud rather than dropped, so an assistant that
+    # meant to create a reflection cannot read a success from a payload it never applied.
+    with pytest.raises(AIActionRuntimeError) as shaped:
+        tool.validate_payload({"create": True})
+    assert "WRITE_FIELD_UNSUPPORTED" in str(shaped.value)
+    assert connection.statements == []
+
+
+def test_the_mounted_deployment_does_not_report_a_blocked_scenario_studio() -> None:
+    """``studios.py`` states the flag is the record of what the runtime composed.
+
+    Leaving it ``False`` after mounting the dialogs would print "No revision-bound scenario
+    service is mounted" on a deployment whose routes answer -- the studio panel contradicting
+    the product. The flag is read from the same object the mount is guarded by, so the two
+    cannot drift apart.
+    """
+
+    from construction_pm.ai_workbench.studios import (
+        Capabilities,
+        StudioId,
+        StudioStatus,
+        studios,
+    )
+
+    mounted = {
+        studio.id: studio
+        for studio in studios(
+            Capabilities(proposal_execution=True, scenario_service=True)
+        )
+    }[StudioId.SCHEDULE_SCENARIO]
+    assert mounted.status == StudioStatus.PARTIAL and mounted.can_open
+    assert "mounted" in (mounted.blocked_reason or "")
+
+    refused = {
+        studio.id: studio for studio in studios(Capabilities(proposal_execution=True))
+    }[StudioId.SCHEDULE_SCENARIO]
+    assert refused.status == StudioStatus.BLOCKED and not refused.can_open
+
 
