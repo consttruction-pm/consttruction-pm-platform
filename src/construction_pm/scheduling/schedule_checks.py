@@ -58,9 +58,10 @@ class ScheduleCheckRuleId(str, Enum):
     # pp. 123-124, 52-53, 39 of 187) never offer it as an analysis, and CUBI has no link for such an
     # analysis to read. Both endpoints of a logic link are checked against the link's own project
     # (p6_relationship_api.py:96-98), the snapshot builder refuses an endpoint outside its activity
-    # set (authoritative_schedule.py:329), and the one path that could carry them states its own state
-    # (authoritative_schedule_batch.py:488). It becomes implementable together with cross-project link
-    # execution, which is the same work that gives finish_boundary_for its production caller.
+    # set (authoritative_schedule.py:329), and the batch path that already knows every project's finish
+    # boundary (schedule_batch.py:57, consumed at authoritative_schedule_batch.py:507) raises before it
+    # schedules anything as soon as a relationship leaves the project (:486-490). Reading a closed
+    # project's dates is therefore the missing capability, not the analysis itself.
     MISSING_BASELINE = "MISSING_BASELINE"
     BASELINE_EXECUTION_INDEX = "BASELINE_EXECUTION_INDEX"
 
