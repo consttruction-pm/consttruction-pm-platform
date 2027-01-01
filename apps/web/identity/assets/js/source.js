@@ -3459,7 +3459,7 @@ function pendingActivitiesView() {
        `CUBI-REF-003`'s 145, and no row names a node the read did not list. So most served nodes have no
        activity under them, and the tab says which, rather than drawing a tree of only the populated branch.
      · `POST …/p6/wbs` **is** composed on this runtime and answers 201 with the created row
-       (`http/project_lifecycle_routes.py:4868-4876`) — the opposite of the resource pool, where the write
+       (`http/project_lifecycle_routes.py:4875-4883`) — the opposite of the resource pool, where the write
        family is absent. The tab still sends nothing: the unit binds reads, and the leg counts the absence of
        any non-GET the way item 21 and item 22 count it.
 
@@ -3586,7 +3586,7 @@ function buildWbsView({ projectId, nodesRead, scheduleRead }) {
     nodes,
     /* The write family exists on this runtime; the tab's choice not to use it is stated, not implied by a
        missing route. The card prints `refused: null` and the reason next to the disabled control. */
-    writes: { composed: true, attempted: false, route: "POST …/p6/wbs → 201 (project_lifecycle_routes.py:4868-4876)" },
+    writes: { composed: true, attempted: false, route: "POST …/p6/wbs → 201 (project_lifecycle_routes.py:4875-4883)" },
     nodeError: nodesRead.ok
       ? (contractMismatch(nodesRead.payload && nodesRead.payload.contract_version, WBS_NODE_CONTRACT) ? CONTRACT_MISMATCH.code : null)
       : (nodesRead.error ? nodesRead.error.code : null),
@@ -4827,7 +4827,7 @@ function pendingRelationshipsView() {
        `OPEN`**. The read carries no money for a period.
      · **Nothing earned-value answers over GET.** `GET …/p6/earned-value` → **404** `ROUTE_NOT_FOUND`, which is
        what this document already recorded at `source.js:3791`; `POST` with no body → **400**
-       `EVM_BASELINE_ID_REQUIRED`. The boundary is a read model reached by POST (`project_lifecycle_routes.py:12474`
+       `EVM_BASELINE_ID_REQUIRED`. The boundary is a read model reached by POST (`project_lifecycle_routes.py:12503`
        returns for any other method) and it requires the baseline id and the currency rather than guessing them: a
        guessed currency is refused `EVM_ACTUAL_CURRENCY_MISMATCH`.
      · `GET …/p6/baselines` → **200**, `p6-baseline-api.v1`, **one** baseline on each reference project
@@ -4878,7 +4878,7 @@ function pendingRelationshipsView() {
 
    The write affordances beside this tab stay in the document and change what they mean. Cost accounts are created
    by `POST …/p6/cost-accounts` behind `PROJECT_WRITE`, an owned checkout lease and an `expected_revision`
-   (`project_lifecycle_routes.py:3591-3599`), and expenses and financial periods answer their own POST/PATCH/DELETE
+   (`project_lifecycle_routes.py:3598-3606`), and expenses and financial periods answer their own POST/PATCH/DELETE
    pair; this cut sent no write verb — the eight requests are six GETs and two POSTs to read boundaries. So the
    edits card carries `COST_EDITS_NOT_BOUND`, a code the client observed about itself, and the `accounts` and
    `export` buttons in the tab's own toolbar are answered by the read-only notice rather than a dialog or a toast. */
@@ -4896,7 +4896,7 @@ const COST_EXPENSE_MONEY_FIELDS = ["planned_cost", "actual_cost", "remaining_cos
 
 /* One client-observed code, for the branch no read of this unit can reach. POST, PATCH and DELETE exist on these
    families behind `PROJECT_WRITE`, an owned checkout lease and an integer `expected_revision`
-   (`project_lifecycle_routes.py:3591-3599`, `:9462-9560`), and this cut measured reads only. Named the way
+   (`project_lifecycle_routes.py:3598-3606`, `:9469-9567`), and this cut measured reads only. Named the way
    `RELATIONSHIP_EDITS_NOT_BOUND` above is: what this client will not do, not a refusal a route issued. */
 const COST_EDIT_NOT_BOUND = { code: "COST_EDITS_NOT_BOUND", retryable: false };
 

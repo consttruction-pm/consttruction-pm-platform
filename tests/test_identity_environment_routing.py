@@ -1461,8 +1461,8 @@ def test_the_painted_kpi_basis_states_the_denominator_the_cap_creates() -> None:
     # 1497 and the loop asserts those. Neither unit added a line to this file above the loop.
     for coord in ("source.js:2659-2745", "source.js:2756", "source.js:2776-2783", "source.js:2561",
                   "source.js:1749", "i18n.js:1712", "i18n.js:151", "i18n.js:1497",
-                  "project_lifecycle_routes.py:11409", "project_lifecycle_routes.py:11560",
-                  "project_lifecycle_routes.py:11616", "project_lifecycle_routes.py:12188"):
+                  "project_lifecycle_routes.py:11438", "project_lifecycle_routes.py:11589",
+                  "project_lifecycle_routes.py:11645", "project_lifecycle_routes.py:12217"):
         assert coord in map_doc, f"{coord} is a coordinate this unit's insertions moved and re-measured"
     assert "eighteen lines stale" in item, "and the drift the census found stays written down"
 
@@ -2068,7 +2068,7 @@ def test_wbs_tab_reads_the_served_hierarchy_and_prints_only_served_values() -> N
     ``percent_complete`` null, because the technique is ``activities`` everywhere and never ``milestones``,
     and every node answer carries the ``milestones`` member itself as an empty list, so an empty milestone
     column is a served fact here rather than a missing field. The write family composes on this runtime
-    (``POST /p6/wbs`` answers 201, ``http/project_lifecycle_routes.py:4868-4876``), so the card says the
+    (``POST /p6/wbs`` answers 201, ``http/project_lifecycle_routes.py:4875-4883``), so the card says the
     screen chose not to use it instead of claiming the address is absent.
     """
     resolver = (ROOT / "apps" / "web" / "identity" / "assets" / "js" / "source.js").read_text(encoding="utf-8")
@@ -2119,7 +2119,7 @@ def test_wbs_tab_reads_the_served_hierarchy_and_prints_only_served_values() -> N
     assert "milestonesCarried: nodes.every((n) => n.milestoneRows !== null) && nodes.length > 0," in resolver
 
     # The write family is stated, never used: the route the unit measured and an explicit attempt flag.
-    assert 'writes: { composed: true, attempted: false, route: "POST \u2026/p6/wbs \u2192 201 (project_lifecycle_routes.py:4868-4876)" },' in resolver
+    assert 'writes: { composed: true, attempted: false, route: "POST \u2026/p6/wbs \u2192 201 (project_lifecycle_routes.py:4875-4883)" },' in resolver
     assert 'writes: { composed: true, attempted: false, route: "POST \u2026/p6/wbs" },' in resolver.split("function pendingWbsView", 1)[1]
 
     # The screen slice: renderWbs only, bounded below by the Costs screen it hands over to.
@@ -2399,7 +2399,7 @@ def test_served_wbs_witness_reads_the_routes_and_frames_it_claims() -> None:
         "What was wrong here before this unit changed anything.", "What stays open", "Coordinates:",
         "p6-wbs-master-api.v1", "p6-activity-master-api.v1", "p6_wbs_milestones", "WBS-CUBI-REF-003",
         "renderWbsExplorer", "countsAnswered: scheduleRows !== null", "detachedNodes", "duplicateIds",
-        "milestonesCarried", "percent_complete_technique", "preview-rps-01", "4868-4876", "data-wbs-tree",
+        "milestonesCarried", "percent_complete_technique", "preview-rps-01", "4875-4883", "data-wbs-tree",
         "82 cases, 79 pass / 3 fail", "96 pass / 0 fail in 4431 ms", "7 defects, 7 caught",
         "39 passed / 2 failed", "1 failed / 43 passed", "routing-6-i18nstale.log", "125 checks over 14",
         "identity-wbs-tree.mjs", "The booted WBS leg ran at head 190c357cf", "Seven Engineering tabs remain",
@@ -3131,7 +3131,7 @@ def test_map_item_27_states_the_facts_its_own_probe_measured() -> None:
         "eleven ids now", "`source.js:34`", "five 200 GETs, two 404 GETs and two 400 POSTs",
         "logged to `D:/Temp/u27/probe-cost.log`", "`/p6/earned-value/periods`",
         "read boundaries behind read-only route names", "ROUTE_NOT_FOUND", "EVM_BASELINE_ID_REQUIRED",
-        "etc_method: PF_CPI", "COST_EDIT_NOT_BOUND", "`project_lifecycle_routes.py:12474`",
+        "etc_method: PF_CPI", "COST_EDIT_NOT_BOUND", "`project_lifecycle_routes.py:12503`",
     ):
         assert bound in flat, bound
 
@@ -3180,7 +3180,7 @@ def test_map_item_27_states_the_facts_its_own_probe_measured() -> None:
         "0 coordinates do not resolve", "`resolve-27.py`", "**650** tokens document-wide",
         "carries it as a merge and re-emits", "`:2404`->`:2421` (twice)",
         "`:3178`->`:3195`", "`:3224`->`:3241`", "`:3417-3428`->`:3434-3445`", "`:3481`->`:3498`",
-        "runtime.py:2431-2433", "sits above that file's insertions",
+        "runtime.py:2431-2433", "sat above that file's insertions at the head item 27 measured",
         "E2E passed (181 recorded checks)", "head `c1fb94e3d`",
     ):
         assert gate in flat, gate
