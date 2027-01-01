@@ -7,9 +7,9 @@
 import { t, tr, fmtNum, fmtDate, fmtDateShort, money, pct, workingDaysBetween } from "./i18n.js";
 import { project, activities, activityDetails, activityCodeSets, udfDefs, baselines, wbsNodes, calendars } from "./data.js";
 import { buildRows, nodeStats, nodesById, nodePath, metaValue, rowsToActivities, hasActiveFilter, topNodes, nodeChildren } from "./eng-model.js";
-import { esc, icon, statusBadge, renderResources, renderActivities, renderWbs, renderGanttServed, renderRelationshipsServed, renderCostsServed, renderProgress, renderCalendars, renderEngReports, resBook } from "./screens-core.js";
+import { esc, icon, statusBadge, renderResources, renderActivities, renderWbs, renderGanttServed, renderRelationshipsServed, renderCostsServed, renderProgress, renderCalendars, renderCalendarsServed, renderEngReports, resBook } from "./screens-core.js";
 import { RES_TYPE_LABEL, RATE_TYPES, RATE_SOURCES } from "./resources.js";
-import { activitiesState, activitiesView, wbsState, wbsView, ganttState, ganttView, relationshipsState, relationshipsView, costsState, costsView } from "./source.js";
+import { activitiesState, activitiesView, wbsState, wbsView, ganttState, ganttView, relationshipsState, relationshipsView, costsState, costsView, calendarsState, calendarsView } from "./source.js";
 import { lineChart } from "./charts.js";
 import { computeSchedule, logicReport, workdaysBetween } from "./cpm.js";
 import { calendarBook, CAL_SCOPES } from "./calendars.js";
@@ -40,7 +40,7 @@ export function renderEngineering(state, sub = "activities") {
      the same environment (map item 21). Every bound screen carries its own details card, so the sample dock —
      which spoke about an authored activity by its invented id — is not mounted on a bound route; on the
      relationships tab it would have put a prototype panel naming `A100` beside served edges. */
-  const boundDetails = ["activities", "wbs", "gantt", "relationships", "costs"].includes(sub);
+  const boundDetails = ["activities", "wbs", "gantt", "relationships", "costs", "calendars"].includes(sub);
   const mobileDetails = !boundDetails && state.device !== "desktop" && state.eng.detailsOpen && state.eng.selectedId;
 
   let body;
@@ -52,7 +52,7 @@ export function renderEngineering(state, sub = "activities") {
   else if (sub === "resources") body = `<div class="eng-sub">${legacyBar(state, sub)}${renderResources(state)}</div>`;
   else if (sub === "costs") body = renderCostsServed(state);
   else if (sub === "progress") body = `<div class="eng-sub">${legacyBar(state, sub)}${renderProgress(state)}</div>`;
-  else if (sub === "calendars") body = `<div class="eng-sub">${legacyBar(state, sub)}${renderCalendars(state)}</div>`;
+  else if (sub === "calendars") body = renderCalendarsServed(state);
   else if (sub === "baselines") body = renderBaselines(state);
   else if (sub === "relationships") body = renderRelationshipsServed(state);
   else if (sub === "reports") body = `<div class="eng-sub">${legacyBar(state, sub)}${renderEngReports(state)}</div>`;
@@ -97,9 +97,9 @@ export function renderEngineering(state, sub = "activities") {
                 ? (((ganttView() || {}).rows) || []).length
                 : key === "relationships" && relationshipsState().status === "ready"
                   ? (((relationshipsView() || {}).census) || {}).edges
-                  : key === "costs" && costsState().status === "ready" ? (((costsView() || {}).census) || {}).rollups : null;
+                  : key === "costs" && costsState().status === "ready" ? (((costsView() || {}).census) || {}).rollups : key === "calendars" && calendarsState().status === "ready" ? (((calendarsView() || {}).rows) || []).length : null;
           const chip = boundCount != null ? `<span class="count">${fmtNum(L, boundCount)}</span>`
-            : key === "activities" || key === "wbs" || key === "gantt" || key === "relationships" || key === "costs" ? "" : "";
+            : key === "activities" || key === "wbs" || key === "gantt" || key === "relationships" || key === "costs" || key === "calendars" ? "" : "";
           const href = key === "reports" ? "#/engineering/reports" : `#/engineering/${key}`;
           return `<a href="${href}" ${sub === key ? 'aria-current="page"' : ""}>${icon(ic, "icon-xs")}${esc(t(L, label))}${chip}</a>`;
         }).join("")}

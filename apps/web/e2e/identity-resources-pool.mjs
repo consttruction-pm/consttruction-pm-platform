@@ -404,22 +404,22 @@ async function main() {
       observed.chip_resources = live;
       record("RP-CHIP-resources-tab-is-labelled-live", !/demo|sample|نمونه/i.test(live.chip), live.chip);
       record("RP-CHIP-resources-tab-carries-the-served-project", live.meta.includes(target), live.meta);
-      /* The sample sibling moved twice already — map item 22 bound activities, map item 25 deleted the authored
-         schedule workspace that made the gantt route the proof, so `tr.row-activity` and `.eng-viewbar` are
-         emitted by nothing in the identity bundle — and it moves again here: map item 26 bound relationships,
-         so the prototype link table this leg waited on is gone with it. Calendars is the sibling now. It is one
-         of the five tabs the bound WBS screen's own usage note still names as authored, it paints the
-         prototype's calendar book (`tr[data-cal]`, `.cal-cell`) with no read of its own to confuse with the
-         pool's, and it emits no `tr.res-row`, which is the bound marker this comparison needs. */
-      await page.evaluate(`location.hash = "#/engineering/calendars"`);
+      /* The sample sibling moved three times already - map item 22 bound activities, item 25 the gantt route,
+         item 26 the relationships network - and it moves again here: item 28 bound the calendars register,
+         so the authored calendar book this leg waited on is gone with it. Progress is the sibling now. It
+         paints the module's own milestones and legend (`tr` rows in `.detail-table`, `.legend-item`) with no
+         read of its own to confuse with the pool's, and it emits no `tr.res-row`, which is the bound marker
+         this comparison needs. The six bound tabs a visitor can open all answer reads; this one still
+         draws the module and asks the platform nothing at all. */
+      await page.evaluate(`location.hash = "#/engineering/progress"`);
       await page.waitFor(
-        `(() => document.querySelectorAll("tr[data-cal]").length > 0 && Boolean(document.querySelector(".cal-cell")))()`,
-        "the calendars tab paints its authored book", PAINT_WAIT,
+        `(() => document.querySelectorAll(".detail-table tbody tr").length > 0 && document.querySelectorAll(".legend-item").length > 0)()`,
+        "the progress tab paints its authored milestones", PAINT_WAIT,
       );
       const sibling = await page.evaluate(`(() => ({
         chip: (document.querySelector(".statusbar__demo") || {}).textContent || "",
         rows: document.querySelectorAll("tr.res-row").length,
-        authored: document.querySelectorAll("tr[data-cal]").length,
+        authored: document.querySelectorAll(".detail-table tbody tr").length,
       }))()`);
       observed.chip_sibling = sibling;
       record("RP-CHIP-sibling-tab-is-labelled-sample", /demo|sample|نمونه/i.test(sibling.chip), sibling.chip);

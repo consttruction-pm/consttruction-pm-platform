@@ -1245,9 +1245,9 @@ deployable contract whose *last* mile is a flag and a provider, not a missing HT
     What stays open. **No GET on this composition answers a computed CPM result or a baseline delta**, so the two
     refused reads are made in order to be printed and nothing else consumes them; a card that turned a future 200
     into a critical path would be the same lie pointing the other way, which is the branch
-    `source.js:3818-3824` keeps the three client codes for. Progress, baselines, calendars and reports are
+    `source.js:3818-3824` keeps the three client codes for. Progress, baselines and reports are
     still the prototype's, and the tab-count claim stays per-tab for that reason: `engineering` answers
-    `MODE_SAMPLE` at `identity-source.test.mjs:402` while six of its tabs do not. Relationships is the last
+    `MODE_SAMPLE` at `identity-source.test.mjs:402` while seven of its tabs do not. Relationships is the last
     Engineering tab with a composed read family behind it — `p6-relationship-api.v1` answers 238 edges while its own
     tab paints the authored 16-row table and its chip counts the module — so it is the next unit, and it is why
     three legs that had been proving the sample half of the boundary on `#/engineering/gantt` were moved here onto
@@ -1315,9 +1315,9 @@ deployable contract whose *last* mile is a flag and a provider, not a missing HT
     empty string for a register that never answered (`screens-core.js:2196`), because an answered-empty register and
     an unread one are different claims and no fixture-following harness can tell them apart.
     The screen is `renderRelationshipsServed` at `screens-core.js:2128-2380`, reached from `screens-eng.js:57`. It is
-    the file's last screen until item 27, and `identity-source.test.mjs:4572` pins that the costs renderer is the
-    one screen appended after it and that nothing else moved, which is what keeps every earlier cite in this
-    document where it is. Back in `screens-core.js`, `:2167` is the row markup, publishing the edge id,
+    the file's last screen until item 27, and `identity-source.test.mjs:4572` pins that the costs renderer and,
+    since item 28, the calendars renderer are the two screens appended after it and that nothing else moved,
+    which is what keeps every earlier cite in this document where it is. Back in `screens-core.js`, `:2167` is the row markup, publishing the edge id,
     type, lag, unit, join and revision on `tr.rl-row`; `:2184-2201` is the wrapper's twenty-nine served figures;
     `:2221` is the network card, carrying the table at `:2225`, the census sentence at `:2232` and the integrity
     sentence at `:2241`; then endpoints `:2255`, the lag histogram `:2274`, the override register `:2293`, the
@@ -1504,7 +1504,10 @@ deployable contract whose *last* mile is a flag and a provider, not a missing HT
     differ between projects are named so: financial periods answer 23, 21 and 22 on the three projects probed,
     while accounts, expenses and actuals answer 8, 233 and 180 on all three.
     The screen. `screens-eng.js:53` is the only route into `renderCostsServed` at `screens-core.js:2391-2704`, the
-    file's last screen; it is 314 lines and 24,688 characters of markup carrying 61 distinct `data-cost-*` markers, so
+    file's last screen at that head - item 28 appends `renderCalendarsServed` after it and
+    `identity-source.test.mjs:4572` counts the two appended screens now - and `screens-core.js` keeps every line
+    above that block where it was; it is 314 lines and 24,688 characters of markup carrying 61 distinct
+    `data-cost-*` markers, so
     the leg reads the DOM rather than a caption. Its row helpers come first - `limitList` `:2414`, `adjustNote`
     `:2420`, `rollupRow` `:2422`, `accountRow` `:2431`, `expenseRow` `:2438`, `actualRow` `:2449`, `periodRow`
     `:2457`, `seriesRow` `:2463` - then the wrapper census at `:2473-2505`, whose `data-cost-requests` at `:2496` says
@@ -1513,7 +1516,8 @@ deployable contract whose *last* mile is a flag and a provider, not a missing HT
     `export`, the shell's own toast. The shell answers the first two: the retry arm this unit added reaches
     `loadCosts({ force: true })` at `app.js:2734`, `cost-write-blocked` is answered at `:2560` with
     `eng.csWritesTitle` and a notice rather than a dialog, and the boot read at `:3138` sits beside the comment at
-    `:3128-3132` that now counts six bound surfaces. Back in `screens-core.js` come the figures: six chips labelled
+    `:3128-3132` that counted six bound surfaces at that head (item 28 grows the comment and the count to seven).
+    Back in `screens-core.js` come the figures: six chips labelled
     with the API member names and deliberately not translated (`data-cost-figure`, `:2521-2529`), six badges for CPI,
     SPI, ETC, cost variance, schedule variance and the performance factor (`:2532-2537`), the inputs card that shows
     the body the POST was sent with (`:2539-2558`), the precision note that says why the decimals are long
@@ -1656,9 +1660,10 @@ deployable contract whose *last* mile is a flag and a provider, not a missing HT
     "Seven Engineering tabs remain the prototype's at that head", item 25's "exactly three of its tabs were bound",
     item 26's "Five of the ten Engineering tabs are bound now" and its `527`-line `screens-eng.js` and
     `3168`-line `app.js` all stand as written, because this unit's insertions are what make the pair 528 and 3172
-    here. Progress, baselines, calendars and reports are still the prototype's, and the tab-count claim
-    stays per-tab for that reason: `engineering` answers `MODE_SAMPLE` at `identity-source.test.mjs:402` while six
-    of its tabs do not. This count is a correction this unit owes the reader rather than a quiet edit: this
+    here. Progress, baselines, calendars and reports were the four still the prototype's at that head: item 28
+    binds the calendars register, so the count sentence above moves there from six tabs to seven and this
+    paragraph keeps the number it measured. This count is a correction this unit owes the reader rather than a
+    quiet edit: this
     paragraph, and the sentence item 26's open list carries above, each counted a hand-typed hash as a fifth
     unbound tab, and the shell's tab inventory has ten entries none of them named that - the hash is answered by
     the unknown surface exactly because it names no tab of the workspace, and it is deliberately not the class a
@@ -1693,6 +1698,136 @@ deployable contract whose *last* mile is a flag and a provider, not a missing HT
     register joins to no WBS element, so the rollup card's 48 rows come from the earned-value envelope and the
     eight accounts are a hierarchy only - a screen that put an expense total under an account would be joining two
     families the reads say are unjoined.
+
+
+28. **The Engineering calendars tab reads the calendar register and answers three follow-ups for every calendar the catalog names.**
+    What was wrong here before this unit changed anything. `engineering` is still the sample environment, and at the
+    cut base six of its ten tabs were bound: `BOUND_TABS` read `{ engineering: ["resources", "activities", "wbs",
+    "gantt", "relationships", "costs"] }` at `source.js:584` and `surfaceMode` answered the environment's own mode
+    for any other sub at `:586-589`. So the tab a planner opens to ask which calendars the project runs drew
+    `renderCalendars` (`screens-core.js:1956` here), the authored book the sample module carries:
+    `calendarBook(calendars, activities, resources)` at `:1958`, `book.scoped(view.scope)` behind the
+    Global/Project/Resource chips at `:1960` and `:2029-2031`, rows on `tr.cal-row` carrying `data-cal`, `data-id`
+    and `data-scope` at `:2002-2007`, a month grid of `.cal-cell` at `:1981-1991`, and the
+    add/modify/delete/undo bar at `:2033-2037`. It asked the platform nothing at all, and the names it printed
+    were the module's own (`Global Standard 5 Day`, `NWX Resource Calendar`, `Ramadan Shift Calendar`), which the
+    bound screen's own ban list names so they can never reach a served document.
+    What this unit bound. `calendars` joins `BOUND_ENVIRONMENTS` at `source.js:34`, which is twelve ids now, and
+    the tab list at `:584` under the sentence at `:583`; `surfaceMode` stays at `:586-589` with its rule
+    untouched. The resolver's calendars block opens at `:5365` with the three contracts it stamps -
+    `p6-calendar-read-api.v1` at `:5365`, `p6-calendar-usage-api.v1` at `:5366`, `p6-calendar-day-facts.v1` at
+    `:5367` - and the four section keys at `:5368`. Between them sit the state holder at `:5370`,
+    `calendarRecord` at `:5372`, `calendarFollowError` at `:5387`, `runCalendars` at `:5393`, the contract guard
+    at `:5405`, `failCalendars` at `:5436`, and the six exports `loadCalendars` `:5444`, `calendarsState`
+    `:5451`, `calendarsView` `:5455`, `calendarsSections` `:5461`, the blocked frame `pendingCalendarsView`
+    `:5467`, and the two builders `buildCalendarsView` `:5478` and `buildCalendarsSections` `:5524`, to the
+    file's end at 5572 lines.
+    One catalog GET, three follow-ups per calendar it names, and no write verb. The loader asks `/p6/calendars`
+    first and addresses every follow-up by the catalog's own `calendar_id` and `calendar_version` - never by a
+    name, an index or a client-side guess - three GETs per row: `/snapshot`, `/uses` and `/day-facts`. The order
+    is the point: a follow-up the catalog did not name is not asked, an answerless catalog blocks the tab
+    instead of painting an empty register, and a refused follow-up is folded with the route's own code rather
+    than re-worded, its figure left null instead of a served zero. Nothing on this tab is asked twice for a
+    filter or a selection, and no PUT, PATCH or DELETE is issued or offered.
+    What the runtime answered, as the probe and the booted artifact record it (`D:/Temp/ivid/probe-cal.log` and
+    `apps/web/e2e/artifacts/identity-calendars-served.json`). The catalog answers three rows on all five
+    projects the probe reached (`CUBI-REF-001`, `-002`, `-003`, `preview-nse-02`, `preview-rps-01`), nine
+    members each - `base_calendar_id`, `base_calendar_version`, `calendar_id`, `calendar_type`,
+    `calendar_version`, `kind`, `name`, `record_revision`, `schedulable` - and on `CUBI-REF-001` the three are
+    `CUBI-REF-001-CAL-OFFICE`, `CUBI-REF-001-CAL-SHIFT` and `CUBI-REF-001-CAL-SITE`, every `calendar_version`
+    the string `"1"`, every `schedulable` true, named `Office Calendar`, `Specialist / Shift Calendar` and
+    `Site Calendar`. The snapshots answer the same read contract and four definition members - `holidays`,
+    `system`, `time_period_factors`, `working_weekdays` - printed as the register's own words rather than
+    translated into sentences, because a contract member name is not a dictionary key. The usage register
+    answers `p6-calendar-usage-api.v1` with `total`, `counts` and `usages`: 163 rows for the office calendar
+    (72 `activity_calendar_assignment`, 78 `resource_assignment_calendar`, 13 `resource_calendar_assignment`),
+    **zero for the shift calendar with an empty `counts`** - an answered-empty register, not a refusal - and 297
+    for the site calendar. The day-facts answer `p6-calendar-day-facts.v1` with one override on every calendar
+    probed: `2026-01-01`, `working` false, source `local`. A usage row carries the register's own `kind`,
+    `reference_id` and `details`, and the first office row names `CUBI-REF-001-ACT-0001` with `record_revision`
+    1.
+    What the platform does not answer here, and what the screen therefore does not draw. No route answers a
+    working-day expansion or a month grid: the sample screen computed its `.cal-cell` month view on the client
+    from the authored book, and this binding refuses to fake that computation. The bound tab prints what the
+    four addresses answer - the register, each calendar's definitions, its usage census and its day-facts
+    overrides - and nothing between the overrides, which is a server dependency named here rather than a gap
+    papered over with a client-side fill.
+    The screen. `screens-eng.js:55` is the only route into `renderCalendarsServed` at `screens-core.js:2710`,
+    the file's last screen (2830 lines here). Its catalog rows publish `data-cal-row` and `data-cal-version` at
+    `:2723`, the catalog table is `data-cal-catalog` at `:2761`, and the detail grid is `data-cal-detail` at
+    `:2766`, so the leg reads the DOM rather than a caption. `boundDetails` at `screens-eng.js:43` names six
+    surfaces, and the chip rule at `:92-102` gained its seventh arm at `:100`, counting `calendarsView().rows`
+    while the read is ready and printing nothing before it - folded onto the same lines the earlier arms sit
+    on, so the range this document cites keeps its shape. The nine chrome keys ride the calendar dictionary
+    lines in each bundle (`i18n.js:416` en, `:1016` fa), and the WBS tab's usage note at `i18n.js:585` and
+    `:1183` now names the three tabs still drawing the prototype instead of four.
+    What this unit deleted, and what deleting it left behind. `screens-eng.js` is 528 lines at the cut base and
+    528 here (five lines rewritten and none added): the `calendars` dispatch at `:55` replaced the sample
+    route, `boundDetails` at `:43` names six surfaces instead of five, and the chip rule carries the seventh
+    arm. `renderCalendars` itself is still there at `screens-core.js:1956`, and that is deliberate rather than
+    an oversight: the unreachable duplicate `renderEngineering` still routes to it at `:388`, the dead twin
+    item 21 counted in its own Gates paragraph instead of quietly deleting. It paints the authored book on a
+    function no import reaches, so this document keeps saying so - and the bound witness's `INVENTED` list
+    (`apps/web/e2e/identity-calendars-served.mjs`) names the book's own names, which is what stops a future
+    reader trusting the twin. This unit orphans no sentence: the nine chrome keys are read by the new renderer,
+    and the case appended at the end of `identity-source.test.mjs` asserts their presence in both bundles as a
+    census rather than as a claim.
+    Gates. Four new cases in `apps/web/identity-source.test.mjs` take the suite from 131 to **135 tests / 135
+    pass / 0 fail**: the call census (one catalog read and three follow-ups per calendar it named, and no
+    write), the fold (served strings kept as sent, the refused usage register folded with the route's own code
+    and a null total instead of a served zero), the blocked path (an answerless catalog blocks the tab instead
+    of painting an empty register), and the both-languages census at the file's end; the two screens-core shape
+    cases moved with the appended renderer - the relationships case counts the two screens appended after it
+    and the costs case bounds its body at the next export - and the loader fixtures are the probe's own rows.
+    `tests/test_identity_environment_routing.py` read **51 passed** at item 27's head; the pins this unit moved
+    keep it at 51, and this item's own pin makes it **52**. The harness guard answers **71 tests / 71 pass / 0
+    fail** and the bridge **12 tests / 12 pass** at this head. The booted legs are the landing gate for the
+    whole bound set, run on the bytes this item ships after the chip arm landed: the calendars leg is 522
+    lines, 11 scenarios and 42 declared checks and answered **42/42**; the wbs leg **126/126**
+    over 14 scenarios; activities **99/99** over 14; resources **47/47**
+    over 10; costs **186/186** over 21; relationships **169/169** over
+    16; gantt **194/194** over 14 - seven legs, **863** checks over
+    **100** scenarios, all green. Two of
+    them went red on the way: the first calendars run answered 38 of 40 and named the two faults itself - the
+    names agreement compared served names against a 400-character slice of the workspace text, and the family
+    census measured the identity shell's boot reads as the tab's own - and the wbs quiet check red-penned the
+    shell's own dashboard refusal as its surface's. Both repairs are registered in the headers of
+    `u2k4-caleg-fix.py` and `u2k5-wbs-quiet.py` rather than in a claim: the names agreement now takes each
+    painted row's own text, the census is cut to the calendar family with the shell's reads recorded beside it,
+    and the wbs quiet check measures the two halves the way the resources and calendars legs do. `node --check`
+    is clean on the five modules and the seven legs, and `git diff --check` is clean. The pin-bite control
+    `pin28-bite.py` changes one figure in the paragraph below, runs only the case meant to notice, and restores
+    the bytes it read first - three plants, three reds, the map byte-identical afterwards.
+    Coordinates: this unit inserts one resolver region and one screen, and the nine chrome keys ride the
+    dictionary's existing calendar lines, so every live cite in this document had to be settled by content and
+    not by offset. The live-count prose this unit re-points is the rule the older items use: item 25's one live
+    sentence moves from six bound tabs to seven, item 27's sentence freezes to the four still the prototype's
+    at that head with the pointer the register writes, the two last-screen claims re-point at the shape case's
+    two appended screens, and the boot-comment claim freezes to "counted six at that head" while the comment
+    itself grew to seven; two needles in sections 5 and 6 move the seam sentence from six Engineering tab ids
+    to seven. The item-27 pin's string moved with the freeze, and that pin's slice now stops at this item's
+    heading, which is what "bounded on both ends" has to mean once a unit lands after it. At this head the
+    resolver counted **698** tokens document-wide: **669** name a line in this tree and **29**
+    name neither. The base-only class is empty at this head - the three offsets item 27 counted there hold suite
+    lines now that this unit's pin edits grew the suites under them, which is what the history paragraphs around
+    those cites already say rather than a repair - and every neither row sits in the older items or the
+    guardrails section, where those units registered the fault rather than inventing a number. Inside this item
+    **0 coordinates do not resolve**.
+    What stays open. **Seven of the ten Engineering tabs are bound now** - `resources`, `activities`, `wbs`,
+    `gantt`, `relationships`, `costs` and `calendars` - and the counts older items carry are each their own
+    head's arithmetic: item 27's "Six of the ten Engineering tabs are bound now" is quoted here once and stands
+    as written, and its paragraph keeps the number it measured. Progress, baselines and reports are still the
+    prototype's, and the tab-count claim stays per-tab for that reason: `engineering` answers `MODE_SAMPLE` at
+    `identity-source.test.mjs:402` while seven of its tabs do not. `baselines` answers one register route the
+    costs tab already reads and `progress` answers none at all, so binding either is a decision about which
+    served reads a screen may reuse rather than a binding. Two owner deferrals stand unchanged: the portfolio
+    group selection and the over-cap branch stay Deferred until the input and the permission for them arrive,
+    and neither is reported as complete anywhere in this document. The register's own remaining mission work -
+    the reports tab, the baselines and progress tabs, the Engineering card and the `MODE_SAMPLE` removal, and
+    the `registerTruncated` status, which needs the owner's input and permission - is open work of this line
+    rather than a promise here. What this host could not settle is still the composed journey in
+    `apps/web/e2e/preview-e2e.mjs`; item 27's disclosure stands unchanged and the managed run in CI is the gate
+    that reads it.
 
 
 ## 5. The data contract the screens bind to
@@ -1731,7 +1866,7 @@ sample module is still read, and still untouched, by the authored pages and the 
   moved the sample half with it: stage 4 read it from `/identity/workbench` (before that, from `/identity/ai`),
   and stage 5 leaves no unbound document to read it from. The Enterprise leg therefore navigates the same
   Workbench address in the same build and session and asks the module the served document imports:
-  `BOUND_ENVIRONMENTS` must be the five environments plus the six Engineering tab ids, and `environmentDataMode`
+  `BOUND_ENVIRONMENTS` must be the five environments plus the seven Engineering tab ids, and `environmentDataMode`
   must answer `live-cubi` for each of them, the
   id no identity route can reach (`portfolio-board`) must still answer the sample mode, and the printed status
   line must state a live read and not contain the word "sample". `identity-source.test.mjs` pins the module half
@@ -1888,7 +2023,7 @@ the path allowlist and the injected method counter — because a leg that silent
 pass a path census and claim a read-only load it never measured. That module also pins the one passage *outside* the
 new function that this stage had to rewrite: with the fifth environment bound there is no unbound identity document
 left to read the sample set from, so the Enterprise leg now imports `source.js` inside the served page and asserts
-that `BOUND_ENVIRONMENTS` is the five environments plus the six Engineering tab ids, that `environmentDataMode`
+that `BOUND_ENVIRONMENTS` is the five environments plus the seven Engineering tab ids, that `environmentDataMode`
 answers `live-cubi` for every one of them, and that the sample mode is still reachable in code for the single id
 no identity route can open (`portfolio-board`).
 `identity-sample-set` no longer appears anywhere in the harness file.

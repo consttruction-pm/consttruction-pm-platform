@@ -849,20 +849,20 @@ async function main() {
       observed.chip_activities = live;
       record("AT-CHIP-activities-tab-is-labelled-live", !/demo|sample|نمونه/i.test(live.chip), live.chip);
       record("AT-CHIP-activities-tab-carries-the-served-project", live.meta.includes(target), live.meta);
-      /* The same move as in the resources leg. The gantt route is bound since map item 25 and the relationships
-         route since map item 26, so neither can prove the sample half of this boundary any more, and the
-         authored link table the relationships tab used to paint is gone with it. Calendars is a tab that is
-         still sample; the bound marker stays `tr[data-act]` — served schedule rows, which the authored
-         calendar book never publishes. */
-      await page.evaluate(`location.hash = "#/engineering/calendars"`);
+      /* The same move as in the resources leg. The gantt route is bound since map item 25, the relationships
+         route since map item 26, and the calendars register since item 28, so none can prove the sample half
+         of this boundary any more and the authored book each painted is gone with it. Progress is the tab
+         that is still sample; the bound marker stays `tr[data-act]` - served schedule rows, which the
+         authored milestones and the module's critical list never publish. */
+      await page.evaluate(`location.hash = "#/engineering/progress"`);
       await page.waitFor(
-        `(() => document.querySelectorAll("tr[data-cal]").length > 0 && Boolean(document.querySelector(".cal-cell")))()`,
-        "the calendars tab paints its authored book", PAINT_WAIT,
+        `(() => document.querySelectorAll(".detail-table tbody tr").length > 0 && document.querySelectorAll(".legend-item").length > 0)()`,
+        "the progress tab paints its authored milestones", PAINT_WAIT,
       );
       const sibling = await page.evaluate(`(() => ({
         chip: (document.querySelector(".statusbar__demo") || {}).textContent || "",
         boundRows: document.querySelectorAll("tr[data-act]").length,
-        authored: document.querySelectorAll("tr[data-cal]").length,
+        authored: document.querySelectorAll(".detail-table tbody tr").length,
       }))()`);
       observed.chip_sibling = sibling;
       record("AT-CHIP-sibling-tab-is-labelled-sample", /demo|sample|نمونه/i.test(sibling.chip), sibling.chip);

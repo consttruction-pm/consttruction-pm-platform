@@ -413,7 +413,7 @@ export const STR = {
     "eng.calHoursDay": "Hours/day", "eng.calHoursPeriod": "Default hours per time period", "eng.calPerDayShort": "day", "eng.calPerWeekShort": "week", "eng.calPerMonthShort": "month",
     "eng.calPrevMonth": "Previous month", "eng.calNextMonth": "Next month", "eng.calColHint": "Click a weekday to switch that weekday's work status for the whole calendar.",
     "eng.calNoWorkday": "no working day", "eng.calNoExceptions": "No exceptions on this calendar.", "eng.calException": "Exception", "eng.calInherited": "inherited",
-    "eng.calExNonwork": "Non-work", "eng.calExWork": "Work", "eng.calExCustom": "Custom hours", "eng.calExDate": "Date", "eng.calExType": "Day type", "eng.calExHours": "Hours", "eng.calExAdd": "Add exception", "eng.calExRemove": "Remove",
+    "eng.calExNonwork": "Non-work", "eng.calExWork": "Work", "eng.calExCustom": "Custom hours", "eng.calExDate": "Date", "eng.calExType": "Day type", "eng.calExHours": "Hours", "eng.calExAdd": "Add exception", "eng.calExRemove": "Remove", "eng.calServedSub": "The calendar register the platform answers: the catalog, and each calendar's stored snapshot, its usages and its day facts.", "eng.calServedCatalog": "Calendar catalog", "eng.calServedUnschedulable": "not schedulable", "eng.calServedSnapshot": "Stored snapshot", "eng.calServedUses": "Usages", "eng.calServedOverrides": "Day facts (overrides)", "eng.calServedRefused": "The route refused this read:", "eng.calServedReads": "Reads this tab spends", "eng.calServedReadsNote": "GETs only; write requests: 0",
     "eng.calMoreAssigned": "{n} activities assigned in total", "eng.calImpactNote": "This calendar is assigned to {n} activities whose stored finish no longer matches its working days; assigning it recomputes them.",
     "eng.calSessionNote": "Session-only write: Undo returns this calendar and its assignments, and a reload restores the shipped calendars.",
     "eng.calPersonal": "personal", "eng.calShared": "shared", "eng.calDurField": "Duration",
@@ -582,7 +582,7 @@ export const STR = {
     "eng.wbsDupCodes": "{n} code value is used by more than one node ({list}), so the tree is keyed on wbs_id and the code is only printed",
     "eng.wbsDupIds": "{n} node row repeated a wbs_id the read already used",
     "eng.wbsFilterNote": "the filter shows {shown} of {total} nodes",
-    "eng.wbsUsageNote": "This tab reads the project's WBS master. The Gantt tab has a read of its own since item 25, the Relationships tab since item 26 and the Costs tab since item 27, so Progress, Baselines, Calendars and Reports are the Engineering tabs still drawing the prototype's authored activities and links; a figure carried from this table into one of them is not the platform's.",
+    "eng.wbsUsageNote": "This tab reads the project's WBS master. The Gantt tab has a read of its own since item 25, the Relationships tab since item 26 and the Costs tab since item 27 and the Calendars tab since item 28, so Progress, Baselines and Reports are the Engineering tabs still drawing the prototype's authored activities and links; a figure carried from this table into one of them is not the platform's.",
     /* Gantt tab: bound (map item 25). One read set, nine GETs, and no value here that a route did not answer.
        The strings are written against the measurements in the binding map: a key that says "not carried" is the
        screen's own word for a member the platform omitted, not a placeholder for a number it could estimate. */
@@ -815,7 +815,7 @@ export const STR = {
     "eng.csSentNote": "requests this screen sent: {get} GET and {post} POST, both POSTs to read boundaries",
     /* A hash that names no tab of the workspace: the card says so instead of falling back to a prototype. */
     "eng.noSuchSurface": "No Engineering tab answers to this address",
-    "eng.noSuchSurfaceNote": "The address asked for a surface named {sub}. Six tabs of this workspace read the platform and the rest render the prototype; none of them is reached under that name, so nothing is drawn rather than showing an unrelated schedule.",
+    "eng.noSuchSurfaceNote": "The address asked for a surface named {sub}. Seven tabs of this workspace read the platform and the rest render the prototype; none of them is reached under that name, so nothing is drawn rather than showing an unrelated schedule.",
     "eng.resNotes": "Resource notes", "eng.resNotesPlaceholder": "Anything the planner should know about this resource", "eng.resNotesNote": "Notes belong to the resource record; they never enter the schedule or cost calculation.",
     "eng.resDraftImpact": "Assigned to {n} row(s) on {a} activity(s): {units} units, {cost} at the rates in effect.",
     "eng.resAddTitle": "Add Resource", "eng.resModifyTitle": "Modify Resource", "eng.resDeleteTitle": "Delete Resource",
@@ -1013,7 +1013,7 @@ export const STR = {
     "eng.calHoursDay": "ساعت/روز", "eng.calHoursPeriod": "ساعت پیش‌فرض هر دورهٔ زمانی", "eng.calPerDayShort": "روز", "eng.calPerWeekShort": "هفته", "eng.calPerMonthShort": "ماه",
     "eng.calPrevMonth": "ماه قبل", "eng.calNextMonth": "ماه بعد", "eng.calColHint": "روی نام یک روز هفته کلیک کنید تا آن روز برای همهٔ ماه کاری یا غیرکاری شود.",
     "eng.calNoWorkday": "بدون روز کاری", "eng.calNoExceptions": "این تقویم استثنا ندارد.", "eng.calException": "استثنا", "eng.calInherited": "به‌ارث‌رسیده",
-    "eng.calExNonwork": "غیرکاری", "eng.calExWork": "کاری", "eng.calExCustom": "ساعت سفارشی", "eng.calExDate": "تاریخ", "eng.calExType": "نوع روز", "eng.calExHours": "ساعت", "eng.calExAdd": "افزودن استثنا", "eng.calExRemove": "برداشتن",
+    "eng.calExNonwork": "غیرکاری", "eng.calExWork": "کاری", "eng.calExCustom": "ساعت سفارشی", "eng.calExDate": "تاریخ", "eng.calExType": "نوع روز", "eng.calExHours": "ساعت", "eng.calExAdd": "افزودن استثنا", "eng.calExRemove": "برداشتن", "eng.calServedSub": "رجیستر تقویم‌هایی که سکو پاسخ می‌دهد: فهرست، و برای هر تقویم اسنپ‌شات ذخیره‌شده، انتساب‌ها و حقایق روزانهٔ آن.", "eng.calServedCatalog": "فهرست تقویم‌ها", "eng.calServedUnschedulable": "غیرقابل‌زمان‌بندی", "eng.calServedSnapshot": "اسنپ‌شات ذخیره‌شده", "eng.calServedUses": "انتساب‌ها", "eng.calServedOverrides": "حقایق روزانه (استثناها)", "eng.calServedRefused": "این خوانش را مسیر رد کرد:", "eng.calServedReads": "خوانش‌های این تب", "eng.calServedReadsNote": "فقط GET؛ درخواست نوشتن: ۰",
     "eng.calMoreAssigned": "در مجموع {n} فعالیت تخصیص یافته", "eng.calImpactNote": "این تقویم به {n} فعالیت تخصیص یافته که پایان ثبت‌شدهٔ آن‌ها با روزهای کاری آن هم‌خوان نیست؛ با تخصیص دوباره محاسبه می‌شوند.",
     "eng.calSessionNote": "ثبت در همین نشست: با Undo این تقویم و تخصیص‌هایش برمی‌گردد و با بارگذاری مجدد تقویم‌های نمونه بازمی‌گردند.",
     "eng.calPersonal": "شخصی", "eng.calShared": "مشترک", "eng.calDurField": "مدت",
@@ -1180,7 +1180,7 @@ export const STR = {
     "eng.wbsDupCodes": "{n} مقدار کد توسط بیش از یک گره استفاده می‌شود ({list})، پس درخت با wbs_id کلید می‌خورد و کد فقط چاپ می‌شود",
     "eng.wbsDupIds": "{n} سطر گره، wbs_id از پیش استفاده‌شده را تکرار کرد",
     "eng.wbsFilterNote": "پالایش {shown} از {total} گره را نشان می‌دهد",
-    "eng.wbsUsageNote": "این تب دفترچهٔ WBS پروژه را می‌خواند. تب گانت از بند ۲۵، تب روابط از بند ۲۶ و تب هزینه‌ها از بند ۲۷ خواندن خودشان را دارند، پس پیشرفت، مبناها، تقویم‌ها و گزارش‌ها تب‌های باقی‌ماندهٔ مهندسی‌اند که فعالیت‌ها و پیوندهای نوشته‌شدهٔ نمونه را می‌کشند؛ عددی که از این جدول به یکی از آن‌ها برود متعلق به سکو نیست.",
+    "eng.wbsUsageNote": "این تب دفترچهٔ WBS پروژه را می‌خواند. تب گانت از بند ۲۵، تب روابط از بند ۲۶ و تب هزینه‌ها از بند ۲۷ و تب تقویم‌ها از بند ۲۸ خواندن خودشان را دارند، پس پیشرفت، مبناها و گزارش‌ها تب‌های باقی‌ماندهٔ مهندسی‌اند که فعالیت‌ها و پیوندهای نوشته‌شدهٔ نمونه را می‌کشند؛ عددی که از این جدول به یکی از آن‌ها برود متعلق به سکو نیست.",
     /* تب گانت: متصل (بند ۲۵ نقشه). نه خواندن، و هیچ مقداری که route پاسخ نداده باشد روی صفحه نمی‌آید.
        هر کلید که می‌گوید «برداشته نشده» واژهٔ خودِ صفحه برای عضوی است که سکو آن را نفرستاده، نه جای عددی
        که این سند می‌توانست حدس بزند. */
@@ -1413,7 +1413,7 @@ export const STR = {
     "eng.csSentNote": "درخواست‌هایی که این صفحه فرستاد: {get} درخواست GET و {post} درخواست POST، که هر دو POST به مرزهای خواندن است",
     /* آدرسی که نام هیچ تبِ این فضا نیست: به جای بازگشت به نمونه، همین را می‌گوید. */
     "eng.noSuchSurface": "هیچ تبی از مهندسی به این نشانی پاسخ نمی‌دهد",
-    "eng.noSuchSurfaceNote": "نشانی سطحی به نام {sub} را خواسته. شش تب از این فضا سکو را می‌خوانند و بقیه نمونه را می‌کشند؛ هیچ‌کدام با آن نام باز نمی‌شود، پس به جای نشان دادن یک زمان‌بندی بی‌ربط چیزی ترسیم نمی‌شود.",
+    "eng.noSuchSurfaceNote": "نشانی سطحی به نام {sub} را خواسته. هفت تب از این فضا سکو را می‌خوانند و بقیه نمونه را می‌کشند؛ هیچ‌کدام با آن نام باز نمی‌شود، پس به جای نشان دادن یک زمان‌بندی بی‌ربط چیزی ترسیم نمی‌شود.",
     "eng.resNotes": "یادداشت‌های منبع", "eng.resNotesPlaceholder": "هر آنچه برنامه‌ریز باید درباره این منبع بداند", "eng.resNotesNote": "یادداشت بخشی از رکورد منبع است و در زمان‌بندی یا هزینه محاسبه نمی‌شود.",
     "eng.resDraftImpact": "در {n} سطر روی {a} فعالیت: {units} واحد، {cost} با نرخ‌های فعّال.",
     "eng.resAddTitle": "افزودن منبع", "eng.resModifyTitle": "تغییر منبع", "eng.resDeleteTitle": "حذف منبع",
