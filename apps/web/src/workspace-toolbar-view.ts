@@ -132,15 +132,14 @@ function familyShowsText(family: ToolbarFamilyState): boolean {
     || family.buttons.some((button) => button.visible && button.style !== undefined && button.style !== "icon");
 }
 
-function renderFamily(
-  family: ToolbarFamilyState,
-  session: ToolbarRailSession,
-  rail: ToolbarRail,
-): string {
-  const name = familyName(family, session);
-  const custom = Boolean(family.custom) || isCustomFamilyId(family.id);
-  const visibleButtons = family.buttons.filter((button) => button.visible);
-  const buttons = visibleButtons.map((button) => {
+/**
+ * The buttons one toolbar paints, in the configured order, separators included. Pulled out of
+ * `renderFamily` so the incremental repaint below can write exactly what a full paint writes: the
+ * disabled markup of a rail icon is the one place where a second implementation would start
+ * disagreeing with the icon the user actually clicked (TB-FUNC-02c).
+ */
+function familyButtonsMarkup(family: ToolbarFamilyState, session: ToolbarRailSession): string {
+  return family.buttons.filter((button) => button.visible).map((button) => {
     const command = toolbarCommand(button.id);
     if (!command) return "";
     const separator = family.separators.includes(button.id)
@@ -148,6 +147,16 @@ function renderFamily(
       : "";
     return `${separator}${renderButton(family, button, command, session)}`;
   }).join("");
+}
+
+function renderFamily(
+  family: ToolbarFamilyState,
+  session: ToolbarRailSession,
+  rail: ToolbarRail,
+): string {
+  const name = familyName(family, session);
+  const custom = Boolean(family.custom) || isCustomFamilyId(family.id);
+  const buttons = familyButtonsMarkup(family, session);
   const addRemove = tr(session, "Add or Remove Buttons", "افزودن یا حذف دکمه‌ها");
   const moveName = tr(session, `Move ${name}`, `جابه‌جایی ${name}`);
   const horizontal = rail === "floating";
@@ -157,7 +166,7 @@ function renderFamily(
       ${session.config.locked ? "" : `<button type="button" class="cp-tool-family-handle" data-tool-family-handle title="${escapeHtml(moveName)}" aria-label="${escapeHtml(moveName)}">${workspaceIcon("grip")}</button>`}
       ${showName ? `<span class="cp-tool-family-name">${escapeHtml(name)}</span>` : ""}
     </div>
-    <div class="cp-tool-family-buttons">
+    <div class="cp-tool-family-buttons" data-tool-family-buttons>
       ${buttons || `<span class="cp-tool-family-empty" data-tool-family-empty>${escapeHtml(tr(session, "No buttons", "بدون دکمه"))}</span>`}
     </div>
     <button type="button" class="cp-tool-add-remove" data-tool-add-remove aria-haspopup="menu" aria-expanded="false" title="${escapeHtml(`${addRemove} — ${name}`)}" aria-label="${escapeHtml(`${addRemove} — ${name}`)}">${workspaceIcon("chevronDown")}</button>
@@ -215,6 +224,50 @@ export function renderToolbarRails(container: HTMLElement, session: ToolbarRailS
     leftWide: visibleFamilies(session, "left").some(familyShowsText),
     rightWide: visibleFamilies(session, "right").some(familyShowsText),
   };
+}
+
+/**
+ * Repaint the rail buttons from a new session without rebuilding the rails.
+ *
+ * TB-FUNC-02c, found by the Dissolve witness: selecting a grid row takes the incremental path in
+ * `workspace-view.ts::applyIncrementalWorkspaceUpdate`, which patches the rows, the Gantt bars, the
+ * contextual Add menu and the details pane and returns. The rails are not in that list, so every
+ * icon whose refusal depends on the selected row kept the disabled markup of the paint that preceded
+ * the click. On the served preview that read as a product lying about the row it had just selected:
+ * A155 has a predecessor and a successor (`src/construction_pm/preview/fixtures.py:285`, `:296`) and
+ * Edit > Dissolve still printed "Select an activity in the grid first", with `data-tool-disabled`
+ * keeping the icon dead until some unrelated full render happened to repaint it. The same staleness
+ * hit Link, Unlink, Edit Activity, Predecessors, Successors, Trace Logic and Assign Resources, and
+ * the window-switch branch left the previous window's refusals on screen after a menu change.
+ *
+ * A rebuild is the wrong repair here: it would drop the drag state, the focus and an open rail menu
+ * that a row click has no business disturbing. So this writes the same markup a full paint writes,
+ * through the same `familyButtonsMarkup` the renderer uses, into the buttons host of each family the
+ * mounted container shows. Families whose configuration no longer matches the screen are skipped -
+ * visibility changes take the rebuild path, and a repaint must not invent a toolbar the user hid.
+ */
+export function refreshToolbarRailCommands(container: HTMLElement, session: ToolbarRailSession): number {
+  if (!currentSession(container)) return 0;
+  // A grip drag holds the node it picked up and moves it by hand; repainting the host mid-drag would
+  // drop the element under the pointer. A row click and a rail drag cannot overlap, so this is a
+  // cheap refusal rather than a race anyone has to lose.
+  if (dragState) return 0;
+  // The stored session is what every rail menu reads when it opens; refreshing it first is what
+  // keeps an icon menu opened a moment later stating the refusal of the row now selected.
+  sessions.set(container, session);
+  if (typeof container.querySelectorAll !== "function") return 0;
+  let repainted = 0;
+  for (const node of Array.from(container.querySelectorAll<HTMLElement>("[data-tool-family]"))) {
+    const family = findToolbarFamily(session.config, node.dataset?.toolFamily ?? "");
+    if (!family || !family.visible) continue;
+    const host = typeof node.querySelector === "function"
+      ? node.querySelector<HTMLElement>("[data-tool-family-buttons]")
+      : null;
+    if (!host) continue;
+    host.innerHTML = familyButtonsMarkup(family, session);
+    repainted += 1;
+  }
+  return repainted;
 }
 
 /** True when the family has a visible button for the command (used by tests). */

@@ -3,6 +3,7 @@ import {
   ActivityOperationJournal,
   runActivityOperation,
 } from "./activity-operation-idempotency.js";
+import { dissolveRefusal } from "./activity-dissolve.js";
 import {
   createP6FieldRegistryProvider,
   createP6LayoutPersistence,
@@ -150,6 +151,7 @@ import {
   mailReadout,
   readUserPreferences,
   resolveStartupMenu,
+  retainLagForDissolve,
   startupDialogsFor,
   wizardEnabledFor,
   withWelcomeSuppressed,
@@ -1160,6 +1162,46 @@ function carryActivityViewCriteria(next: WorkspaceState, current: WorkspaceState
     activityGroupLevels: current.activityGroupLevels,
     activitySort: current.activitySort,
     activitySortLevels: current.activitySortLevels,
+  };
+}
+
+/**
+ * A data refresh is not a deselection.
+ *
+ * TB-FUNC-02c found this while trying to witness Edit > Dissolve on a qualifying row. Every activity
+ * write - editing or deleting a relationship, Paste, a WBS mutation, a Global Change apply, and the
+ * dissolve itself - reloads the project through `refreshWorkspaceAfterWbsMutation`, and that reload
+ * carried the window, the group/sort/filter and the selected WBS node while quietly dropping the
+ * selected activity. The row un-selected itself a beat after the write landed, and with the selection
+ * went every command whose precondition is that selection: Dissolve, Link, Unlink, Edit Activity,
+ * Predecessors, Successors, Trace Logic and Assign Resources all answered "select an activity in the
+ * grid first" about a row nobody had released. The rail was stating its session correctly
+ * (`workspace-toolbar-view.ts::refreshToolbarRailCommands` repaints it from the same projection a full
+ * render builds); the state underneath it had gone out from under the operator.
+ *
+ * The rule is the one the WBS selection already gets in that same refresh: keep the selection while its
+ * rows are still in the re-read, and drop only the ids that are not - a dissolved or deleted activity,
+ * or one the re-read no longer returns - rather than pointing the commands at a row the grid cannot
+ * paint. A selection that has lost every row is left as the empty selection the re-read built, so no
+ * command is offered against a missing id.
+ */
+function carryActivitySelection(next: WorkspaceState, current: WorkspaceState): WorkspaceState {
+  const reloaded = new Set(next.activities.map((activity) => activity.id));
+  const present = selectedActivityIdList(current).filter((id) => reloaded.has(id));
+  if (!present.length) return next;
+  // The primary row has to survive as the primary, because every single-row command reads
+  // `selectedActivityId` while the grid paints membership of `selectedActivityIds`; keeping the two
+  // disagreeing is how a selected row ends up refusing its own commands.
+  const primary = current.selectedActivityId && present.includes(current.selectedActivityId)
+    ? current.selectedActivityId
+    : present[present.length - 1] ?? null;
+  return {
+    ...next,
+    selectedActivityId: primary,
+    selectedActivityIds: present,
+    selectionAnchorId: current.selectionAnchorId && present.includes(current.selectionAnchorId)
+      ? current.selectionAnchorId
+      : primary,
   };
 }
 
@@ -2615,7 +2657,7 @@ function renderAppPreservingDrafts(
  *
  * Each loadActive* helper below answers on its own schedule, after the open that queued it, and its guard
  * compares the state object it captured - which is still the project's. That guard is not enough for
- * File > Close All. Its handler (main.ts:3282) clears the remembered project (:3299), drops the project from
+ * File > Close All. Its handler (main.ts:3290) clears the remembered project (:3299), drops the project from
  * the url (:3302) and paints the project register from the bootstrap list (:3310-:3312) while the reads that
  * project open queued are still in flight. Every one of those answers later, still finds its project in
  * `currentWorkspaceState`, and repaints the workspace over the register - so the command the product
@@ -2919,6 +2961,10 @@ function renderApp(
     if (selectedWbsId && nextState.wbsNodes.some((node) => node.id === selectedWbsId)) {
       nextState = selectWbs(nextState, selectedWbsId);
     }
+    // TB-FUNC-02c: the same "still in the re-read, so still selected" rule has to cover the activity
+    // rows, or every write listed in `carryActivitySelection` steals the selection out from under the
+    // commands that need it - which is what made the Dissolve witness refuse a qualifying row.
+    nextState = carryActivitySelection(nextState, current);
     renderApp(container, nextState, persistence);
   };
   const activityOperationNotice = (message: string, kind: "ok" | "error"): void => {
@@ -2948,7 +2994,7 @@ function renderApp(
   let lastScenarioOperationNotice: { message: string; kind: "ok" | "error" } | null = null;
   const mountScenarioOperationNotice = (): void => {
     // Paints the remembered line into whichever Projects register is currently mounted. `renderApp` rebuilds
-    // the whole shell (main.ts:2151), so a notice painted before a refresh exists only until that refresh
+    // the whole shell (main.ts:2159), so a notice painted before a refresh exists only until that refresh
     // repaints; this function is what makes it survive the repaint it caused.
     const held = lastScenarioOperationNotice;
     if (!held) return;
@@ -3144,7 +3190,7 @@ function renderApp(
         // open project; a background source must not hijack the workspace.
         const after = currentWorkspaceState;
         if (after && after.context.project_id === previewed.data.source.project_id) {
-          // That re-read ends in `renderApp`, which rebuilds the shell (main.ts:2151) and unmounts the notice
+          // That re-read ends in `renderApp`, which rebuilds the shell (main.ts:2159) and unmounts the notice
           // painted a line above. The witness of 05:48:20.890Z caught exactly this: the apply was real — source
           // duration 8, an `applied` entry in the merge history — and p.23's instruction was gone from the
           // register within the refresh, so no operator could read it. Re-mount it once the repaint lands.
@@ -4061,7 +4107,7 @@ function renderApp(
         }, persistence);
         return;
       }
-      case "edit.dissolve": void runShellDissolve({ state, activityIds: selectedActivityIdList(state), transport: aiTransport, loadRevisions: loadActivityRevisions, notice: activityOperationNotice, message: activityOperationMessage, refresh: refreshWorkspaceAfterWbsMutation }); return;
+      case "edit.dissolve": void runShellDissolve({ state, activityIds: selectedActivityIdList(state), transport: aiTransport, loadRevisions: loadActivityRevisions, notice: activityOperationNotice, message: activityOperationMessage, refresh: refreshWorkspaceAfterWbsMutation, retainLag: retainLagForDissolve(currentUserPreferences()) }); return;
       case "edit.cut": case "edit.copy": {
         // The clipboard stores activity ids, not rows. Cutting marks the ids
         // for a server-side move; copying marks them for a server-side copy
@@ -6315,7 +6361,13 @@ function renderApp(
         hasSelectedActivity: Boolean(state.selectedActivityId),
         hasMultiSelection: selectedActivityIdList(state).length > 1,
         hasActivities: state.activities.length > 0,
-        hasRelationships: state.relationships.length > 0, selectedDissolvable: canDissolveActivity(state.selectedActivityId ?? undefined, state.relationships),
+        hasRelationships: state.relationships.length > 0,
+        // Help's Dissolve precondition for the row the shell acts on (pages.txt:11287-11288),
+        // computed from the relationships this session loaded so the Edit menu row, the rail
+        // icon, the toolbar and the activity context menu state one rule: the refusal names the
+        // half that is missing, `selectedDissolvable` is the same rule as a boolean.
+        dissolveRefusal: dissolveRefusal(state.selectedActivityId, state.relationships),
+        selectedDissolvable: canDissolveActivity(state.selectedActivityId ?? undefined, state.relationships),
         hasAssignmentPeriods: activeActivityUsageSource(state.context.project_id).periods.length > 0,
         hasMultipleWindows: getOpenWindows().length > 1,
         canOpenFieldChooser: Boolean(state.p6Layout && state.p6FieldRegistry),
@@ -6476,11 +6528,19 @@ function renderApp(
        * reload: the wizard boxes decide the next New Activity or New Resource press, and the Startup
        * Window decides the next boot. CUBI writes nothing to the server here — there is no user-tier
        * preference route, and inventing one would be a second register beside the browser's.
+       *
+       * TB-FUNC-02f: the repaint publishes `currentWorkspaceState`, not the `state` this options object
+       * was built for. The shell keeps the callback from the render that opened the dialog, so an
+       * operator who selects a row while the dialog is open - or whose click wins the race with this
+       * repaint - would have that click published over by a snapshot older than the screen, and the
+       * eight selection-dependent icons would then honestly refuse a row nobody released. The measured
+       * case was OK followed immediately by selecting A190: the row reported aria-selected="true" and
+       * stood unselected 300 ms later. Same rule the background reads already follow (:8338, :8343).
        */
       onUserPreferences: (preferences) => {
         if (!activeWorkspaceUserId) return;
         writeUserPreferences(activeWorkspaceUserId, preferences);
-        renderAppPreservingDrafts(container, state, persistence);
+        renderAppPreservingDrafts(container, currentWorkspaceState ?? state, persistence);
       },
       /**
        * ADM-004o: the Welcome dialog's pressed button, each one handed to the surface that already
@@ -6752,7 +6812,23 @@ function renderApp(
       savedHistory.redo.length = 0;
       savedHistory.noticeKey = null;
       invalidateLayoutRevisions(savedHistory);
-      renderApp(container, setP6Presentation(next, next.p6FieldRegistry, saved), persistence);
+      /**
+       * TB-FUNC-02f — the paint takes the selection from the screen, not from the snapshot the write started
+       * with. `next` was read before `persistence.save` was awaited, and that round trip measured 1.4 s on the
+       * served preview, so a row clicked while the layout POST was in flight was painted back to unselected by
+       * this line. Measured with the paint primitives instrumented (`renderMainWorkspace` rebuilding
+       * `div.workspace` from `commitLayout` ← `publishPreference`, stack in the leg-13 rehearsal log): the click
+       * reached the DOM - aria-selected="true" - and 300 ms later the row stood unselected with nothing failing.
+       * Only the layout travels in this write, so the layout is what this paint may change; the selection the
+       * operator made since the snapshot is carried over by the same helper the WBS re-read uses, which also
+       * keeps `selectedActivityId` and `selectedActivityIds` agreeing so a selected row never refuses its own
+       * commands. Like there, a live screen holding no selection leaves `next` alone rather than re-selecting.
+       */
+      renderApp(
+        container,
+        carryActivitySelection(setP6Presentation(next, next.p6FieldRegistry, saved), currentWorkspaceState ?? next),
+        persistence,
+      );
       // Wait for the revision repaint this render queued (or one it inherited),
       // so callers treat the write as published only after the workspace settled.
       await pendingLayoutRevisionRepaint;

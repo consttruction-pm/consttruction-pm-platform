@@ -22,6 +22,13 @@
  *
  * Each rule is exercised by a planted mutant at the bottom of the file: a tripwire that cannot fire has
  * no business claiming to hold.
+ *
+ * The same split has a second instance on the other side of the record. The Calculations tab's Retain
+ * lag box is a stored value whose one consumer is the Edit > Dissolve dispatch, three files away from
+ * the panel that renders it: the register could own the field, the dialog could render it, the parse
+ * could read it, and the command would still send `retain_lag: false` forever. Nothing in a test of the
+ * register alone can see that gap, so a rule below follows that one name from the shipped markup to the
+ * request the press actually builds.
  */
 
 import assert from "node:assert/strict";
@@ -124,6 +131,62 @@ test("the preference route closes the dialog before the render that would reopen
   assert(block.indexOf("return;") < close, "a refusal now closes the dialog it was supposed to leave open");
 });
 
+test("the OK repaint publishes the live workspace, not the snapshot the dialog opened with", () => {
+  // TB-FUNC-02f, found by the Dissolve witness refusing a row it had just selected. The shell keeps the
+  // `onUserPreferences` callback from the render that opened the dialog, so OK re-published that render's
+  // `state`: any row selected while the dialog was open, and any click that won the race with this repaint,
+  // was painted back to unselected. Measured in the served preview - selecting A190 immediately after OK
+  // printed aria-selected="true" and no selection 300 ms later, with nothing failing and no request in
+  // between. The background reads already repaint from `currentWorkspaceState` (main.ts's own comment at
+  // the layout-revision sites states why); a dialog's OK is the same kind of repaint, so it is held to the
+  // same rule here. Selection is not cosmetic in this window: eight toolbar commands answer to
+  // `selectedActivityId`, so the stale repaint made a qualifying row look refused.
+  const mainSource = read("main.ts");
+  const start = mainSource.indexOf("onUserPreferences: (preferences) => {");
+  assert(start >= 0, "the User Preferences OK handler is gone from main.ts; this guard is stale, not green");
+  const block = mainSource.slice(start, mainSource.indexOf("\n      },", start));
+  const live = "renderAppPreservingDrafts(container, currentWorkspaceState ?? state, persistence);";
+  const stale = "renderAppPreservingDrafts(container, state, persistence);";
+  assert(block.includes(live), `OK repaints something other than the live state: ${block.trim().slice(0, 240)}`);
+  assert(!block.includes(stale), "OK repaints the captured snapshot again, so a row selected while the dialog was open is lost");
+  // The write still happens, and still only for a signed-in account: the guard this repaint sits under is
+  // not something a fix for the selection may quietly widen.
+  assert(block.indexOf("if (!activeWorkspaceUserId) return;") < block.indexOf(live), "the repaint stopped sitting behind the account guard");
+  assert(block.indexOf("writeUserPreferences(activeWorkspaceUserId, preferences);") < block.indexOf(live),
+    "the repaint now runs before the record is stored, so OK paints a register it has not written");
+
+  const mutant = block.replace(live, stale);
+  assert.notEqual(mutant, block, "the OK repaint is not the shape this mutant is planted into");
+  assert(!mutant.includes(live), "the planted mutant left a second live repaint behind, so the rule above would still pass");
+});
+
+test("the layout write's own paint carries the selection made while it was in flight", () => {
+  // TB-FUNC-02f's second half, and the one that actually reproduced in the served preview. `commitLayout`
+  // awaits `persistence.save` - measured at 1.4 s for `/p6/layouts/project/activity` - and then paints. The
+  // state it paints was read before that await, so a row clicked during the round trip was painted back to
+  // unselected by the write's own success path. The primitives instrument of the leg-13 rehearsal named it:
+  // `renderMainWorkspace` replacing `div.workspace`, called from `commitLayout` under `publishPreference`,
+  // while a row still carried the selection. Same split as the OK repaint above: every function on the path
+  // is correct and only the state handed to the last paint is wrong.
+  const mainSource = read("main.ts");
+  const start = mainSource.indexOf("const commitLayout = async (next: WorkspaceState)");
+  assert(start >= 0, "commitLayout is not the shape this rule reads; the guard is stale, not green");
+  const block = mainSource.slice(start, mainSource.indexOf("\n  const saveCurrentLayout", start));
+  const live = "carryActivitySelection(setP6Presentation(next, next.p6FieldRegistry, saved), currentWorkspaceState ?? next),";
+  const stale = "renderApp(container, setP6Presentation(next, next.p6FieldRegistry, saved), persistence);";
+  const paint = block.indexOf(live);
+  assert(paint >= 0, `the success paint does not carry the live selection: ${block.slice(block.indexOf("renderApp"), block.indexOf("renderApp") + 300)}`);
+  assert(!block.includes(stale), "the success paint is back to the pre-write snapshot, so a click during the layout POST is lost");
+  // The write itself still happens, and still before the paint: carrying a selection is not a licence to
+  // repaint a layout that was never stored.
+  const save = block.indexOf("const saved = await persistence.save(");
+  assert(save >= 0 && save < paint, "the paint no longer follows the stored layout it claims to publish");
+
+  const mutant = block.replace(live, "setP6Presentation(next, next.p6FieldRegistry, saved),");
+  assert.notEqual(mutant, block, "the success paint is not the shape this mutant is planted into");
+  assert(!mutant.includes(live), "a second live paint is left behind, so the rule above would still pass");
+});
+
 test("the tripwire fires on the regression it exists to catch", () => {
   // The planted mutant is exactly what CI found: the list as it stood before ADM-004o's fix.
   const beforeTheFix = (name: string): boolean => ["formats."].some((prefix) => name.startsWith(prefix));
@@ -147,6 +210,58 @@ test("the tripwire fires on the regression it exists to catch", () => {
     readGuards.some((guard) => !guard.includes("repaintsPreferenceDisplays(target.name)")),
     "the inline-prefix mutant slipped past the call-site rule",
   );
+});
+
+test("the Retain lag box is routed from the panel to the request the dissolve press sends", () => {
+  // The Calculations tab's only box. A stored preference is a claim until something reads it, and
+  // this one's consumer sits behind the Edit > Dissolve dispatch, which hands the whole route to
+  // `runShellDissolve` in activity-dissolve-command.ts: the register could own the field, the panel
+  // could render it, the parse could read it, and the command would still send
+  // `retain_lag: false` forever. So the route is asserted the way the mail route above is - by
+  // following one name through every file that has to agree about it.
+  const name = renderedNameFor("calculations.retainLag");
+  assert.equal(name, "userPrefs.calculations.retainLag", "the box the panel renders is not the field the register owns");
+
+  // The dispatch: it reads the account's choice and hands it to the command, which is the only
+  // thing that can turn a stored value into a request.
+  const mainSource = read("main.ts");
+  const start = mainSource.indexOf('case "edit.dissolve":');
+  assert(start >= 0, "the dissolve dispatch is not the shape this rule reads");
+  const block = mainSource.slice(start, mainSource.indexOf("return;", start) + "return;".length);
+  assert(block.includes("runShellDissolve({"), "the dispatch no longer runs the command this rule follows");
+  assert(block.indexOf("retainLag: retainLagForDissolve(currentUserPreferences())") >= 0,
+    "the dispatch never reads the account's Calculations choice");
+  assert(!/retainLag:\s*false/.test(block), "a hard-coded false is back in the dispatch");
+
+  // The command: the host field, the value the preview is built from, and the request the server
+  // reads. A choice that stops at any of the three is a preference the product only displays.
+  const commandSource = read("activity-dissolve-command.ts");
+  assert(/retainLag\?: boolean;/.test(commandSource), "the host contract dropped the field the dispatch passes");
+  assert(commandSource.indexOf("retainLag: host.retainLag === true,") >= 0,
+    "runShellDissolve no longer forwards the choice it is handed");
+  const normalised = commandSource.indexOf("const retainLag = deps.retainLag === true;");
+  assert(normalised >= 0, "the builder no longer reads the choice off the deps it is given");
+  const plan = commandSource.indexOf("dissolvePlan(activityId, deps.relationships, { retainLag })");
+  const request = commandSource.indexOf("activityDissolveRequest({");
+  assert(plan >= 0, "the confirmation no longer states the lag the preference chooses, so the preview can promise a rejoin the write does not perform");
+  assert(request >= 0, "the command no longer builds its request where this rule can see it");
+  assert(/retainLag,/.test(commandSource.slice(request, request + 400)), "the request is built without the preference");
+  assert(normalised < plan && normalised < request, "the choice is read after the values that use it");
+
+  // The mutants this rule exists for. First, the dispatch reads the box and the command never
+  // learns about it - the same split ADM-004o found between a live rule and the listener that was
+  // supposed to reach it. Second, the preview keeps the choice while the request drops it.
+  const dropped = block.replace(", retainLag: retainLagForDissolve(currentUserPreferences())", "");
+  assert.notEqual(dropped, block, "the dispatch is not the shape this mutant is planted into");
+  assert(!/retainLag/.test(dropped), "the dispatch mutant still passes, so the read rule is vacuous");
+  const forgotForward = commandSource.replace("retainLag: host.retainLag === true,", "retainLagIgnored: true,");
+  assert.notEqual(forgotForward, commandSource, "the forwarding line is not the shape this mutant is planted into");
+  assert(forgotForward.indexOf("retainLag: host.retainLag === true,") < 0,
+    "the forwarding mutant still passes, so the forwarding rule is vacuous");
+  const requestCall = commandSource.slice(request, request + 400);
+  const forgotten = requestCall.replace("    retainLag,\n  });", "  });");
+  assert.notEqual(forgotten, requestCall, "the request is not the shape this mutant is planted into");
+  assert(!/retainLag,/.test(forgotten), "the planted mutant still passes, so the request rule is vacuous");
 });
 
 test("this header's harness anchor still lands on the timeout it quotes", () => {

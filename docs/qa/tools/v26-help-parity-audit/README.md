@@ -283,7 +283,7 @@ nothing owed. K068-K084 carried it from one sentence written inside `build-key-m
 `key-enterprise-absence-audit.mjs` is the instrument that reads that sentence against git and against the stage
 dumps the rows cite. The sentence did not survive it. The menu id was dropped at `8235b8af2` (2026-11-26, #2138
 through #2168) and re-added two days later at `ee90abf89` (2026-11-28, #2175) as the `organization` block at
-`apps/web/src/workspace-desktop-shell.ts:2030`, built by `getDesktopMenus` at `:1303` - so the family is live
+`apps/web/src/workspace-desktop-shell.ts:2109`, built by `getDesktopMenus` at `:1303` - so the family is live
 under another letter, not gone - and four of the seventeen commands have a measured row on that block while two
 more have a nearest label in a different menu. The adjudication therefore splits the family four ways instead of
 one: 11 `NOT_MODELLED` (no measured label, not even one within a stem of it), 2 `OTHER_MENU_CANDIDATE` (the
@@ -536,10 +536,10 @@ artifact.
   `docs/reference/help/engineering-v26/pages.txt:22841`, the migration at
   `src/construction_pm/deployment/migrations.py:1820`, the
   persistence defaults at `src/construction_pm/administration_persistence.py:735`, `renderUsers` at
-  `apps/web/src/workspace-administration.ts:6944`, `set_modules` at `src/construction_pm/user_directory.py:1072`, the
-  unit-label pair at `apps/web/src/workspace-formats.ts:127-130` and `apps/web/src/workspace-view.ts:7712`, the composer
-  at `src/construction_pm/importing/reference_persistence.py:1304`, and the dissolve sentence at
-  `apps/web/src/workspace-view.ts:7207`. The pytest leg pins the superseded forms at zero, so one cannot come back
+  `apps/web/src/workspace-administration.ts:6944`, `set_modules` at `src/construction_pm/user_directory.py:1080`, the
+  unit-label pair at `apps/web/src/workspace-formats.ts:127-130` and `apps/web/src/workspace-view.ts:7718`, the composer
+  at `src/construction_pm/importing/reference_persistence.py:1304`, and the dissolve sentences at
+  `apps/web/src/workspace-view.ts:7216-7217` (the server-cause sentence this cite carried was deleted as untrue by the Dissolve unit). The pytest leg pins the superseded forms at zero, so one cannot come back
   behind a passing count. The residue is booked as COV-06: a quoted-literal containment gate that asks whether the text
   a sentence claims is on that line actually is, with the rows already measured for it - `help-topic-verdicts.tsv`
   rows 31/36, `tests/test_summarize_spread_removal_v26.py`'s docstring, and the user preferences note's cites that
@@ -553,11 +553,11 @@ artifact.
   it, and each was corrected against the merged tree rather than
   left for the next unit: the register's self-cite to line 3368 belonged to a neighbouring row, while the sentence
   beside it names the line where D-737's row lists what it left open,
-  `docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md:3998`; D-743's two cites into this README wanted the idempotence property
+  `docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md:4001`; D-743's two cites into this README wanted the idempotence property
   and the pending-patch booking, `docs/qa/tools/v26-help-parity-audit/README.md:208-213` and
   `docs/qa/tools/v26-help-parity-audit/README.md:218-222`, not the reachability paragraph they landed on; and KB-04b's
   row cited lines 469-472 of `tests/test_key_matrix_check.py` for a shallow skip when that leg reads the carry file and
-  never skips, while `tests/test_key_matrix_check.py:508-511` is the check and the skip it describes. Both tables were
+  never skips, while `tests/test_key_matrix_check.py:511-514` is the check and the skip it describes. Both tables were
   then re-emitted on the merged head: 396 cites across 5 ledgers, and the prose table moves only by the five cites this
   note adds - 773 to 778 as 428 full-path, 320 basename-unique, 22 suffix-unique, 8 cell-qualified - with both scopes
   green.
@@ -705,7 +705,7 @@ artifact.
   (`workspace-toolbar-view.ts:426`), so `clickContextCommand` falls back to the focus key when no
   `data-tool-menu-action` matches - but only for an element whose own action attribute, if it has
   one, equals the requested command, so the fallback cannot click the wrong row.
-* Toolbar rows persist a browser preference (`main.ts:3649` → `workspace-toolbar-config.ts:264`), so
+* Toolbar rows persist a browser preference (`main.ts:3650` → `workspace-toolbar-config.ts:264`), so
   the sweep snapshots `localStorage` per surface and restores it after each executed row; without
   that, row N was measured against the model row N-1 left behind.
 * Executing a row can destroy the precondition for the next one on the same surface, so the sweep
@@ -732,7 +732,7 @@ artifact.
   is what moved `ENG-KEY-K018` (Cut) and `ENG-KEY-K031` (Link Activities) from PARTIAL to VERIFIED
   on evidence stage35 had already produced.
 * A command gated on a multi-row selection cannot be probed with one row selected. `edit.unlink` is
-  gated on `caps.hasMultiSelection` (`workspace-desktop-shell.ts:762`), and the grid widens the
+  gated on `caps.hasMultiSelection` (`workspace-desktop-shell.ts:778`), and the grid widens the
   selection only for a Shift click (`workspace-view.ts:1764`, `onActivitySelect(id, { range: true })`)
   - Ctrl/meta clicks are ignored - so `ensureRowSelection(true)` shift-clicks a second visible row
   and re-establishes the range if the reset between probes dropped it. `MULTI_COMMANDS` names the

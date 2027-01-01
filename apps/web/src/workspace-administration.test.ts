@@ -9874,7 +9874,7 @@ test("the dialog dispatches its two preferences forms by two distinct markers", 
 test("every tab the dialog paints is one the shell can carry across a rebuild", () => {
   // Saving either preferences row runs `onPreferencesSaved`, and main.ts rebuilds the window to re-read the
   // cached default-duration and Online Help reads. It hands the dialog back the tab the administrator stood
-  // on, but only if that tab is in `ADMIN_TAB_KEYS` (main.ts:866-895) - a key outside the set silently drops
+  // on, but only if that tab is in `ADMIN_TAB_KEYS` (main.ts:874-903) - a key outside the set silently drops
   // them to Preferences, which is how the organization's row would have been lost here. The census reads the
   // two files as the shell does, so the next tab added to one side has to be named on the other.
   const main = readFileSync(new URL("./main.ts", import.meta.url), "utf8");
@@ -9898,8 +9898,8 @@ test("every tab the dialog paints is one the shell can carry across a rebuild", 
 test("the repaint that rebuilds the window recaptures the tab it is about to lose", () => {
   // The census above proves the shell is willing to carry the organization's tab. It cannot prove the carry
   // survives two rebuilds: `renderApp` builds a fresh empty host for the window on every render
-  // (workspace-view.ts:5763), the mount spends `pendingAdminTab` and clears it (main.ts:8268), and a
-  // preferences write queues two independent background reads (main.ts:8248, :8262) that each repaint the
+  // (workspace-view.ts:5775), the mount spends `pendingAdminTab` and clears it (main.ts:8381), and a
+  // preferences write queues two independent background reads (main.ts:8361, :8375) that each repaint the
   // workspace through `renderAppPreservingDrafts`. Measured in the served browser, the first repaint reopened
   // the window on the administrator's tab and the second dropped them to Preferences with their confirmation
   // line gone (apps/web/e2e/adm004n-application-wide-prefs-v26.mjs scenario 02, run 18, bodies

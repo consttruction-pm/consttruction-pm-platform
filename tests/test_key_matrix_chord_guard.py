@@ -11,7 +11,7 @@ on ``cc90f0341``, that key printed exactly one line::
 Two things were wrong with it. The advice cannot cure the case it fired on: ``scan-shortcut-catalogue.mjs
 --check`` is green on that head, so the scan already matches ``DESKTOP_SHORTCUTS`` and regenerating it
 reproduces the same 27 rows - ``shortcut.leveling`` is in the scan, at
-``apps/web/src/workspace-desktop-shell.ts:2627``, under ``Shift+F9``, because ``0186e7a25`` gave that chord
+``apps/web/src/workspace-desktop-shell.ts:2691``, under ``Shift+F9``, because ``0186e7a25`` gave that chord
 back to Level Resources and took F7 away. The disagreement is in the stage dump, not the scan. And the
 chord key hides the second finding entirely: ``shortcut.schedule-options`` is absent from the scan while the
 chord it declares, ``Shift+F9``, is present under a *different* id - so a filter of the form "chord not in

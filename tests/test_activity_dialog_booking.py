@@ -14,7 +14,7 @@ it, and the booking here rides fresh CI witnesses on the landed HS-024 squash:
 - row 36: run 51748344195 red - the harness's scenario 1 asserted `dialog.resource-codes: no element bound to the
   command`, and `status "harness-error"` was the artifact's shape, so the row booked PARTIAL through `--allow-red`
   and the acceptance blamed the workspace shell. HS-027 measured that premise instead of inheriting it: the id is bound
-  by no menu row at all, only by the Dictionaries rail's own row (`workspace-toolbar-registry.ts:495`), which the
+  by no menu row at all, only by the Dictionaries rail's own row (`workspace-toolbar-registry.ts:530`), which the
   shipped default hides (`:68`, Help `pages.txt:4300`), so a first-run workspace could never answer the click. The
   walk now takes Help's View > Toolbars step first, and both of its CI legs - 51864793049 on the pre-merge head
   2d3229aab and 51866903388 on the merged 42d4fa062 - print 10 scenarios, 10 pass / 0 fail. The row re-books

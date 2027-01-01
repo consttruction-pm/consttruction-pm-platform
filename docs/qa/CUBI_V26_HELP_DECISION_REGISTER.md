@@ -78,7 +78,7 @@ reads of the committed TSVs.
 
 The Administration window's privilege grid is called **Permission Matrix** in CUBI
 (`apps/web/src/workspace-administration.ts:4624` `["matrix", "Permission Matrix",
-"ماتریس دسترسی"]`, `apps/web/src/workspace-toolbar-registry.ts:335`
+"ماتریس دسترسی"]`, `apps/web/src/workspace-toolbar-registry.ts:352`
 `cmd("admin.permissions", …)`, `apps/web/src/workspace-navigation.ts:42`). That name is
 ours, and the word does not exist in the v26 authority corpus: `matrix` has **zero**
 matches in `docs/reference/help/administration-v26/pages.txt` and **zero** in
@@ -146,7 +146,7 @@ that head rather than from the working notes:
 | W-D | `tests/integration/test_postgres_user_directory_membership_live.py:541` | A viewer session reads the directory with `can_edit_users` false and is refused create/rename with 403 `ADMIN_PERMISSION_DENIED`, writing no row | Fine-grained privilege matrix, UI affordances |
 | W-E | `tests/test_user_directory_v26.py:744`, `:765`, `:782` | The store binds the `active` column as a boolean on PostgreSQL and as 1/0 on the preview twin | Any behaviour above the statement layer |
 | W-F | `tests/test_preview_runtime.py:762` | `/cubi/enterprise` documents answer route-level 303 to a non-Engineering session; the roles/grants data routes 404 | Any claim that Enterprise features work |
-| W-G | `tests/test_user_directory_http.py:1001` | `global_admin` holds the whole privilege catalogue while owning zero `user_security_profiles` rows | Profile editing UX, project-scoped privilege effect |
+| W-G | `tests/test_user_directory_http.py:1073` | `global_admin` holds the whole privilege catalogue while owning zero `user_security_profiles` rows | Profile editing UX, project-scoped privilege effect |
 | W-H | `tests/test_role_architecture_guards_v26.py:283` | No migration or schema path ever created a role/grant register | The Enterprise reporting surface itself |
 | W-I | `tests/test_enterprise_workbench_http.py:827` | The workbench store holds no role or grant table | Invitation flows, admin UI |
 | W-J | `tests/test_enterprise_workbench_http.py:862` | Invitation `accept` is a recorded gap, not a hidden route | Any accept behaviour |
@@ -771,8 +771,8 @@ both stores at `:1974` and `:3419`); the preferences PUT merges a named group
 over the stored tab and refuses a field the tab does not have
 (`src/construction_pm/http/project_lifecycle_routes.py:7814`, `:7916-7919`,
 `:8472`); both runtimes hand the policy to both surfaces
-(`src/construction_pm/preview/runtime.py:2237`, `:2291`;
-`src/construction_pm/deployment/production_runtime.py:1374`, `:1538`); the
+(`src/construction_pm/preview/runtime.py:2254`, `:2291`;
+`src/construction_pm/deployment/production_runtime.py:1373`, `:1538`); the
 whole-row rewrites carry the tab
 (`src/construction_pm/administration_application.py:348`, `:726`, `:926`); and
 the dialog ships the section with its notice
@@ -897,7 +897,7 @@ the two store twins (`src/construction_pm/summarize_persistence.py:446-465`,
 `:468`, `:1006`; `src/construction_pm/summarize_postgres.py:500`), and the
 dialog's removal table (`apps/web/src/workspace-summarize.ts:977`, `:997`,
 `:1219`; `apps/web/src/workspace-dialogs.ts:2803-2839`, `:2999`;
-`apps/web/src/main.ts:5771-5826`) are this unit's. Witnesses:
+`apps/web/src/main.ts:5752-5807`) are this unit's. Witnesses:
 `tests/test_summarize_spread_removal_v26.py` (new, 18 legs, including the
 four-stage walk that runs with both boxes marked, clears `By calendar`, runs
 again, sees the calendar-era rows stand, removes them by name and reads the
@@ -1215,7 +1215,7 @@ truth the record holds.
 Decision: **Print is the window, not a write.** D-507 ruled Print has no endpoint and
 this unit kept it: the button hands the table the tab already painted to the host's own
 print dialog (`options.print`, else `window.print` - the two places CUBI prints today,
-apps/web/src/enterprise/pages/records.ts:240 and apps/web/src/main.ts:3635), and a
+apps/web/src/enterprise/pages/records.ts:240 and apps/web/src/main.ts:3636), and a
 runtime with neither repaints with "This window cannot open a print dialog."
 (apps/web/src/workspace-administration.ts:738, :7076, :7655-7685). A dead button is the
 one answer the operator cannot act on.
@@ -1366,7 +1366,7 @@ topics, by double clicking on the website and selecting Launch." ch.14 printed p
 (`:31250`) adds "Checkbox: Marked websites are launchable by users." Help names the observable
 result — the marked site becomes openable — and says nothing about a process being spawned. A
 browser-served deployment satisfies that sentence with the shell's own navigation call
-(`window.open(url, "_blank", "noopener,noreferrer")`, the same call `apps/web/src/main.ts:3616`
+(`window.open(url, "_blank", "noopener,noreferrer")`, the same call `apps/web/src/main.ts:3617`
 uses for Help itself). **D1 is closed by Help.** The coupling this row recorded to TOOLS-003's row
 113 is dropped: that row launches an administrator-defined *executable* ("Tools > Launch
 Application"), which a web application cannot start without a native handler; the two rows share
@@ -1429,7 +1429,7 @@ booked as a privilege-granularity residual on ADM-005b, not quietly widened or n
 Item (2) closed 2026-12-23 by **ADM-005c**: the editable notebook row body now carries `data-website-field`
 (`apps/web/src/workspace-activity-details.ts:1007`), which is the only selector `websiteTargetAt` consults on the
 edit half (`apps/web/src/workspace-website-launch.ts:387-395`) and the attribute the single app-root bind listens
-for (`apps/web/src/main.ts:2644`, whose comment already named "notebook notes in the Details pane"). A URL typed
+for (`apps/web/src/main.ts:2645`, whose comment already named "notebook notes in the Details pane"). A URL typed
 into a notebook row therefore answers a right-click with Launch and Copy before any save, exactly as a UDF text
 field does; a double-click there stays inert by the same convention (`websiteTargetAt` returns the field only for
 the right-click half, and the bind's double-click path skips edit fields on purpose). Two comparisons guard the
@@ -2014,10 +2014,10 @@ is the part worth keeping.
    and `the organization's Save drops the one key its row cannot carry` reads the payload instead
    of the reply; P7 removes the delete and reddens exactly that leg.
 2. *A rebuild that spends the tab twice.* A preferences write queues two independent background
-   reads — `loadActiveActivityDurationDefault` (apps/web/src/main.ts:8621) and
+   reads — `loadActiveActivityDurationDefault` (apps/web/src/main.ts:8608) and
    `loadActiveOnlineHelpPreference` (:8695) — because `onPreferencesSaved` nulls the caches they
    would otherwise answer from, and each repaints the workspace through
-   `renderAppPreservingDrafts` (:2535), which rebuilds the window node (`workspace-view.ts:5763`)
+   `renderAppPreservingDrafts` (:2535), which rebuilds the window node (`workspace-view.ts:5775`)
    and main.ts consumes `pendingAdminTab` (:8268). The hand-off happened once, so the first repaint
    reopened the dialog on the administrator's tab and the second dropped them to Preferences with
    their own confirmation line gone with it. `0cfa6696b` records the bodies painted after one Save as
@@ -2093,10 +2093,10 @@ a fact about the tree instead of reading it off the tree, and the tree disagreed
 2. *A wire census stated as an emptiness nobody had measured.* The header promised that
    scenarios 01-04 issue no request. An accepted personal-preference OK does issue one: the
    route stores the register and does not return, falling through to the layout patch the same
-   dialog owns (`onUserPreferences` at workspace-desktop-shell.ts:4571, `onLayoutOptions` at
+   dialog owns (`onUserPreferences` at workspace-desktop-shell.ts:4635, `onLayoutOptions` at
    :4762), the dialog carries the Time Units tab, a submitted `formats.*` key marks the
    presentation changed (workspace-dialogs.ts:4840-4842), and the save appends a layout
-   revision and posts `/p6/layouts/project/activity` (main.ts:5060-5083). That is the
+   revision and posts `/p6/layouts/project/activity` (main.ts:5041-5064). That is the
    pre-existing presentation contract, and it predates this unit's route: the same
    fall-through is on the merge base 8338edb7d, where the only preference submit branch was
    the password one. It is not a preference write - the two routes in `PREF_PATHS` stay
@@ -2112,12 +2112,12 @@ a fact about the tree instead of reading it off the tree, and the tree disagreed
 3. *A tab reached for instead of a window opened.* Run 51710082632 cleared the create and then
    died on `click target not found: [data-window-tab="resources"]` - the first time that line
    had ever executed. A window strip paints one tab per window the persisted set already holds
-   (workspace-desktop-shell.ts:2500) and paints nothing at all while the workspace is tiled
+   (workspace-desktop-shell.ts:2564) and paints nothing at all while the workspace is tiled
    (:2495), so `[data-window-tab="resources"]` is a claim about state rather than a control.
    `openResourcesWindow` performs the act instead: the rail tab when it is painted, the
    Organization > Resources menu row when it is not, then the shell's own active-window marker
    (.cp-workspace dataset.activeMenu) - the route `edit-find-v26.mjs:166` already uses. Opening
-   a window is client-side (main.ts:3374 stores and repaints and stops), so the write census is
+   a window is client-side (main.ts:3375 stores and repaints and stops), so the write census is
    unaffected.
 
 What the witness does establish, on run 51713107562 (capturedAt 2026-12-25T02:58:14.913Z, gitHead == testedCodeSha == d192c9710,
@@ -2236,11 +2236,11 @@ command`, and HS-025's acceptance called it "the binding's removal is a workspac
 explain". Measured against the tree, nothing was removed. Seven of the harness's eight ids are bound by a
 `command: "…"` row inside `apps/web/src/workspace-desktop-shell.ts`, which the menubar paints whether or
 not a menu is open; `dialog.resource-codes` has no menu row at all — its only binding is the Dictionaries
-toolbar's Resource Codes row (`workspace-toolbar-registry.ts:495`, whose `run("dialog.resource-codes")`
+toolbar's Resource Codes row (`workspace-toolbar-registry.ts:514`, whose `run("dialog.resource-codes")`
 target `workspace-toolbar-view.ts:88` paints as the button's `data-desktop-command`) — and Help v26 prints
 of that toolbar "By default, this toolbar is not displayed" (`engineering-v26/pages.txt:4300`, the section
 opening at :4296), which CB-62b shipped as `defaultVisible: false` on the family
-(`workspace-toolbar-registry.ts:68`). On a first-run workspace no element could answer that click; because
+(`workspace-toolbar-registry.ts:71`). On a first-run workspace no element could answer that click; because
 the harness seals on its first refusal, the row's one recorded scenario was all the evidence the register
 ever received from ten scenarios, and the row's own summary instrument
 (`dialog-open-state-v26-evidence-summary.mjs:40`) requires an artifact of exactly ten, so the row could not
@@ -2461,7 +2461,7 @@ project B - the label was the whole of the tenancy. Nine parity rows describe th
 and all nine sat at GAP behind a sentence that was true when written: "No global activity-code register exists". The
 client half had been built for them - the three dialogs, subject areas, scope filter and scope kind at
 `apps/web/src/workspace-code-dictionary.ts:42-69`, the command `dict.global-codes` at
-`apps/web/src/workspace-toolbar-registry.ts:505` inside a family that is off on a first run (:68), the window markup at
+`apps/web/src/workspace-toolbar-registry.ts:538` inside a family that is off on a first run (:68), the window markup at
 `apps/web/src/workspace-dialogs.ts:3412-3487` - and no served browser had ever opened it.
 
 What ships here is one route branch and one scope helper. `src/construction_pm/http/project_lifecycle_routes.py:11079-11090`
@@ -2471,7 +2471,7 @@ separately so the ceiling that binds the write stays the project's own (`P6CodeA
 `src/construction_pm/p6_code_api.py:220-259`). The repository refuses the two shapes that would lie quietly: a row filed
 at the catalogue key that is not labelled Global, and a labelled row filed at a project key
 (`GLOBAL_CATALOGUE_SCOPE_MISMATCH`, `GLOBAL_CATALOGUE_REVISION_IMMUTABLE`, :48-63). The client names the tenant in the
-body (`workspace-code-dictionary.ts:65`, `:69`, applied at `apps/web/src/main.ts:5489-5556`), and the box the write costs
+body (`workspace-code-dictionary.ts:65`, `:69`, applied at `apps/web/src/main.ts:5470-5537`), and the box the write costs
 is chosen from the record's own fields (`src/construction_pm/privilege_gates.py:807-816`, verb map at :878-883).
 
 The five reasons, numbered because 7 comments under `src/`, `apps/` and `tests/` cite them as `D-731 §N` and the test module promises its legs arrive
@@ -2570,13 +2570,13 @@ the window, so the empty state is the scope filter rather than an unread diction
 `__global_catalogue__` at revision 0; the same row read back by the tenant's other project with zero writes sent from it;
 Help's five controls counted 0 against a planted set of 5; PUT, PATCH and DELETE on the row path answering 404
 ROUTE_NOT_FOUND with the row still listed afterwards; and a viewer session refused by the served gate - 403
-AUTHORIZATION_PERMISSION_DENIED, `privilege_gates.py:807-816` - rendered in the window in the module's own sentence. Suite
+AUTHORIZATION_PERMISSION_DENIED, `privilege_gates.py:820-829` - rendered in the window in the module's own sentence. Suite
 register row 141 is booked VERIFIED 6+0-6 from that artifact, and parity rows 127-129 move GAP → PARTIAL. The six rows
 that stay GAP were rewritten as well, because the clause this unit falsified lives in all of them: rows 130/133 have no
 field to hold a colour (`P6CodeValue` is id, value and description - `p6_code_repository.py:66-70` - while Help p. 146
 prints a Colour column, "Colors assigned to activity code values are used only in Visualizer drawings", pages.txt:8070)
 and rows 131/132/134/135 have no verb, which is the limitation the shipped gate comment already names for ADM-004q
-(`privilege_gates.py:872-883`: only POST has a handler standing on the box).
+(`privilege_gates.py:885-896`: only POST has a handler standing on the box).
 
 Three defects this unit's own instrument had to learn, each measured on a red dispatch rather than reasoned about:
 
@@ -2622,7 +2622,7 @@ was written. Gate run 51895007813 on head `1e14f35bd` failed three legs of `test
 product file of CB-62c's moved: this unit had to add `dict.global-codes` to the register, so the register was
 regenerated, and the extractor answers `default_visible` from the live registry (`extract-cubi-commands.mjs:58`,
 `command.default_visible === false ? "no" : "yes"`), which since CB-62c computes that field inside `cmd()` as
-`!ICON_FIRST_RUN_HIDDEN_IDS.includes(id)` (`workspace-toolbar-registry.ts:257`). An honest regeneration therefore
+`!ICON_FIRST_RUN_HIDDEN_IDS.includes(id)` (`workspace-toolbar-registry.ts:266`). An honest regeneration therefore
 flips eleven cells `yes` -> `no` - `admin.currencies`, `enterprise.security`, `enterprise.users`, `nav.issues`,
 `nav.risks`, `nav.roles`, `nav.thresholds`, `print.page-setup`, `print.print-setup`, `project.set-default`,
 `tools.refresh` - and `help-icon-first-run.mjs` takes its shipped default from exactly
@@ -2775,7 +2775,7 @@ asserts nine of those flags, and `permission_matrix()` builds its list from the 
 `src/construction_pm/application/authorization.py:25-54`), which holds twenty-one values because
 `project.members.manage` and `project.settings.manage` shipped as owner-delegable grants
 (`authorization.py:34-35`). The window's nineteen tabs are `ADMIN_TAB_KEYS`
-(`apps/web/src/main.ts:916-943`), each of which is already justified there against ch. 12 printed
+(`apps/web/src/main.ts:917-944`), each of which is already justified there against ch. 12 printed
 pp. 3 and 6-7. So the sets are not drift to be re-frozen; they are the contract, and the harnesses
 were asserting a photograph of them.
 
@@ -2807,7 +2807,7 @@ tab strips only after their own reads land: 13667 ms for the Administrator's nin
 eleven to twenty-nine seconds for the Viewer's, while `/preferences`, `/permission-matrix`,
 `/dictionaries` and `/history` already answer 200 (`reloadAll` awaits thirteen reads together,
 `workspace-administration.ts:5122-5153`), and saving the preferences row remounts the window
-through `main.ts:8399-8433`, whose loading branch paints no `[data-admin-body]` at all
+through `main.ts:8475-8509`, whose loading branch paints no `[data-admin-body]` at all
 (`workspace-administration.ts:7501-7503`). No printed page describes either latency, so nothing
 here is a parity call: the harnesses now wait on a stated budget and write the timings (`tabSettle`,
 `windowSettle`) into their artifacts, and the question whether an operator should see a blank panel
@@ -2816,7 +2816,7 @@ same legs settled the sub-question of *how fast* a preview repaints: the CI witn
 for a strip that cost 13667 ms locally and a 126 ms window read against a local 4513-5115 ms, and
 its one red (`WAIT_TIMEOUT: preference save notice` at `administration-v26.mjs:312` on run 51913281749, head `23094f210897`) is a second
 measurement of what HS-009's ADM-006 witness already booked — the confirmation line lives under one
-frame because the save remounts the window (`main.ts:8399-8433`,
+frame because the save remounts the window (`main.ts:8475-8509`,
 `docs/workspace/evidence/line3-hs009-adm006-witness-2026-12-23/witness.md:25-26`), so a node poll is
 a coin toss on machine speed. The harness adopts that witness's own observer shape and keeps the
 disappearance as data; no Help page is involved either way.
@@ -3484,7 +3484,7 @@ the tool's own message calls the unreachability the signature of a squash-merge.
 does not repair it: regenerating a carry file whose provenance this unit has no claim on is #2891's call, not one this
 settle can make from the side, and S15 was run to attribute the two legs rather than to diagnose which assertion each one
 fires. What the row does owe is the fact that **#2892**'s squash landed on main over this same red, so a green rollup on
-this PR neither certifies nor condemns it - and block F5g prints why the rollup cannot see it either: `.github/workflows/ci.yml` runs `python -m pytest -q` (line 50) from an `actions/checkout@v7` step with no `fetch-depth` (line 36), so both provenance legs take the shallow early return written at `tests/test_key_matrix_check.py:488` and `:516` and are skipped rather than asserted, while the one workflow that runs the parity tools - `.github/workflows/line5-key-matrix-repro.yml` - is path-filtered to keyboard-parity inputs that none of this PR's 66 paths is (block F5g's `git diff --name-only fe23e4fff HEAD` grep returns no match) and calls `build-key-matrix.mjs --check` and the census without ever invoking `key-matrix-drift-provenance.mjs --verify` - and the blindness is not an unwritten gate: **#2891**'s KB-04b tracked the two missing steps and the `fetch-depth: 0` they need as `docs/qa/tools/v26-help-parity-audit/line5-key-matrix-repro.pending-2026-12-28.patch`, a 3,525-byte blob (`316043bc79ee`, sha256 `8270458f5859…`, materialising as 3,584 bytes in a CRLF working copy because its 59 lines gain a CR each) which block F5h prints `git apply --check` clean against the committed workflow, and left unapplied because this host's credential carries no `workflow` scope - the limit its own README section names. The cause of the two reds is therefore **#2891**'s squash naming `8f8e0f22b`, and the blindness to them is CI's shape rather than this row's; the decision is block M's, unchanged and now two steps: re-emit the carry on landed main under KEY-CARRY-01, where `--emit` has a history to derive attribution from and not inside a settle whose only claim on that file is that it read it, and take the CI half by applying that tracked patch rather than by writing a third instrument nobody asked for.
+this PR neither certifies nor condemns it - and block F5g prints why the rollup cannot see it either: `.github/workflows/ci.yml` runs `python -m pytest -q` (line 50) from an `actions/checkout@v7` step with no `fetch-depth` (line 36), so both provenance legs take the shallow early return written at `tests/test_key_matrix_check.py:491` and `:516` and are skipped rather than asserted, while the one workflow that runs the parity tools - `.github/workflows/line5-key-matrix-repro.yml` - is path-filtered to keyboard-parity inputs that none of this PR's 66 paths is (block F5g's `git diff --name-only fe23e4fff HEAD` grep returns no match) and calls `build-key-matrix.mjs --check` and the census without ever invoking `key-matrix-drift-provenance.mjs --verify` - and the blindness is not an unwritten gate: **#2891**'s KB-04b tracked the two missing steps and the `fetch-depth: 0` they need as `docs/qa/tools/v26-help-parity-audit/line5-key-matrix-repro.pending-2026-12-28.patch`, a 3,525-byte blob (`316043bc79ee`, sha256 `8270458f5859…`, materialising as 3,584 bytes in a CRLF working copy because its 59 lines gain a CR each) which block F5h prints `git apply --check` clean against the committed workflow, and left unapplied because this host's credential carries no `workflow` scope - the limit its own README section names. The cause of the two reds is therefore **#2891**'s squash naming `8f8e0f22b`, and the blindness to them is CI's shape rather than this row's; the decision is block M's, unchanged and now two steps: re-emit the carry on landed main under KEY-CARRY-01, where `--emit` has a history to derive attribution from and not inside a settle whose only claim on that file is that it read it, and take the CI half by applying that tracked patch rather than by writing a third instrument nobody asked for.
 `logs/gates-rebase7.log` holds the seventh head's batch and `logs/gates-rebase5.log` the
 sixth's, and either is quoted only where a figure is traced across heads rather than re-measured.
 `node --test apps/web/e2e/harness-selectors.test.mjs` 71 tests / 71 pass / 0 fail
@@ -3544,7 +3544,7 @@ nine lines to the boot-contract file this row rides, block G11 runs that trio ag
 in 13.27 s;
 `tests/test_key_matrix_check.py` run alone is 1 failed, 23 passed in 97.71 s on block I2, the red assertion
 named in the log as `test_the_provenance_tool_verifies_the_committed_carry_file` at
-`tests/test_key_matrix_check.py:475`, and block G11 runs that file again on this head at 1 failed, 23 passed in
+`tests/test_key_matrix_check.py:478`, and block G11 runs that file again on this head at 1 failed, 23 passed in
 68.08 s, so the split is the measurement and the timing is the host.
 The fence this base adds scores this unit's own instruments: `tests/test_line_regime_needles_v26.py` alone
 gives 12 passed in 159.44 s on block S8, and `lf-needle-audit.py` reads 1046 files for one finding —
@@ -3602,7 +3602,7 @@ lines of `docs/qa/CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.md` and the same 44
 neither the carry file beside them nor a note that it needed re-emitting; #2878 re-emitted 54 of that carry
 file's 65 lines and 95 of the keyboard matrix and left the class standing one row over; CI cannot
 see the class at all, because `.github/workflows/ci.yml:36` checks out without a `fetch-depth`, the clone
-is shallow, and `tests/test_key_matrix_check.py:508-511` skips on that. This row therefore books 45 plus
+is shallow, and `tests/test_key_matrix_check.py:511-514` skips on that. This row therefore books 45 plus
 23 of the quartet rather than a clean 69, and re-emitting another line's carry file is not this unit's to
 do. Line endings held: 0 bare LF across every changed `.md`, `.py`, `.ts`, `.mjs`. **CI on the head this unit pushed before the rebases**, `fa286ceb9`, — run 52067609577 — came back with the
 web, PostgreSQL-integration and typecheck legs green and all three python lanes red on the same three assertions,
@@ -3717,7 +3717,10 @@ A tail-pin sweep on this head finds no assertion left behind by step 74: block K
 == 74` pinned at `tests/test_ai_action_decision_tools.py:823` and
 `tests/test_migrations_report_organizations.py:62`, the chain tail itself as `74 project-website-scheme-elements
 steps 74`, and of the 31 test files this branch touches — one new, 30 modified — 21 are
-`tests/test_migrations_*.py`, whose applied-step lists step 74 moves. The one file a name-based grep flags pins
+`tests/test_migrations_*.py`, whose applied-step lists step 74 moves. `origin/main` has since grown the
+chain, so both of those assertions now read `== 75` at the same two lines: the figures above stay this
+head's measurement, and the sweep re-runs on the merged head before a tail number is quoted again. The
+one file a name-based grep flags pins
 step 73 by position rather than the tail — the sweep is re-run with `--exclude-dir=__pycache__` because the
 first grep returned that file's own `.pyc` beside it — since `_STEP_VERSION = 73` at
 `tests/integration/test_postgres_mcp_project_selection_live.py:45` is used as
@@ -4999,7 +5002,7 @@ action. Read on this host: `gh auth status` prints `Token scopes: 'gist', 'read:
 `workflow` scope - while `gh api -i /user` returned no scope header at all, so the client-side
 print is the one booked. The patch still applies cleanly to the base this unit cut from:
 `git apply --check` rc=0, workflow blob `9c6800575` (unchanged from the previous base), patch blob
-`316043bc7`. Until it is applied the class is gated only by `tests/test_key_matrix_check.py:508-511` and
+`316043bc7`. Until it is applied the class is gated only by `tests/test_key_matrix_check.py:511-514` and
 `:553-556` - the two shallow checks in `test_the_provenance_tool_verifies_the_committed_carry_file` and
 `test_the_provenance_tool_refuses_a_carry_named_to_a_commit_this_head_cannot_reach`, named here as well as by line
 because the file grows and line numbers rot - which skip when `git rev-parse --is-shallow-repository` is true - and
@@ -5018,7 +5021,7 @@ planted falsifications. The suite this unit was opened for:
 `py -3 -I -u -m pytest -q -p no:randomly tests/test_key_matrix_check.py` = rc=0,
 `36 passed in 451.16s`, no `FAILED` line - 36 legs rather than the 31 booked against `e846835f1`,
 because KB-06 added 472 lines to that file. The two legs that were red when PUB-001d landed are in
-that count rather than missing from it: `tests/test_key_matrix_check.py:508-511` and `:553-556` skip when
+that count rather than missing from it: `tests/test_key_matrix_check.py:511-514` and `:553-556` skip when
 `git rev-parse --is-shallow-repository` is true (`:511`, `:556`), and a summary carrying no
 `skipped` figure is the print that says they ran.
 
@@ -5027,7 +5030,7 @@ that count rather than missing from it: `tests/test_key_matrix_check.py:508-511`
 `test_every_collision_refusal_is_proven_to_bite` at `tests/test_key_matrix_check.py:930` showing
 `returncode 143` and no output at all: that was this host's 600-second launcher cap killing node,
 not the tree refusing - the leg's own subprocess timeout is 1800s
-(`tests/test_key_matrix_check.py:909`), and run alone on the same working copy it is
+(`tests/test_key_matrix_check.py:912`), and run alone on the same working copy it is
 `1 passed in 119.00s`. Blocks K1 and K1b of `logs/gates-key-carry.log` died on their own tally
 comprehensions (`AttributeError` on `.strip()` over lists, then an `IndexError` reading column 3 of
 a short line) and the script that first compared the carry columns looked for a header named
@@ -5299,7 +5302,7 @@ its 51 paths) and #2882 (max 744) before this row was written. The survey was th
 
 **The repair.** The fixture is keyed by the names the panel publishes: `formatColor` becomes `format_color` at the definition and at all four property reads, so one spelling covers the typing, the sample style and both stored-scheme assertions. In front of the loop's equality sits `assert(field in ELEMENT_STYLE, …could only fail by luck)`, in the position D-745 gave `plainPages > 0` - a measurement that cannot be satisfied by an unset value has to say which side is missing before the comparison can fail silently. The harness moves six insertions against five deletions across those five sites: the landed blob's 74,315 B and 1,203 newlines become 74,470 B and 1,204, and the string `formatColor` occurs nowhere in the repaired file.
 
-**The guard.** `tests/test_pwrc23_element_style_key_map.py` books fifteen legs: the sweep over every fixture index in the harness for a name the fixture lacks; the same sweep for an index without a guard in front of it; two planted controls that put the camelCase key back and hand the loop a seventh name, each required to convict inside scenario 08 at the same line; a removal control that deletes the guard; and a control for the guard pattern itself - point the guard at a fixture that does not exist and the index counts as naked, because a pattern that only matches a correct file is decoration. Then the wiring: `formatColor` gone, the fixture's keys exactly the six the loop reads, those six a subset of the selectors the harness types into, the guard the loop's first statement with the predicate it claims, and Help's printed line order still reconcilable with the order the dialog paints. Then execution: the shipped predicate, the shipped guard and the shipped message template run in node against both fixture shapes, and on the retired one the template renders the byte string CI printed; a falsifiability control answers two fields wrongly and requires the repaired equality to convict them. Then the artifact: identity, tallies, the trace's line, scenario 02's 21 pages, seven screenshots and no eighth. Then the arithmetic that keeps ledger row 86 un-booked. And one leg for the ground this unit learned the hard way: the provenance clause reads a commit date, so the file asks `git rev-parse --is-shallow-repository` first and steps aside with its reason printed when the checkout holds one commit - which is what `.github/workflows/ci.yml` ships, `actions/checkout@v7` with no `fetch-depth` anywhere in the file, the same regime `tests/test_key_matrix_check.py:493` already skips on and `tests/test_key_matrix_chord_guard.py:132` already records as `no-history:`. A control leg builds that checkout instead of describing it: two commits, cloned `--depth 1` over `file://` (the local-clone shortcut ignores `--depth`, so the URL is what makes it shallow), where the same `git show` answers non-zero, and in the full clone of the same two commits it answers the date. `logs/gates.log` runs it alone (15 passed, the print under its X15 header) and then with the six neighbour gates whose subjects this repair touches - the page-count gate, the legend-trace gate, the harness register census, the decision-number gate, the line-regime needles, the matrix row shape: 108 passed and 0 failed in 399.93 s on the seated tree, one leg more than the 107 in 494.53 s the sealed pack printed before this leg existed - and the two register-reading files re-run on the final text: 48 passed and 0 failed both times - 55.66 s with the markers still open, 17.42 s marker-filled, both prints in that log. A third figure was quoted here at landing for the earlier of those two runs; it was measured in a shell whose print was never written into this pack, and no file in the tree prints it, so it is withdrawn rather than back-filled, and the count claim now rests on a re-measurement the next unit on this line took of the same pair on the tree that carries this row landed - `logs/gates.log` X16, 48 passed in 75.42 s. One cite in this paragraph moved under the unit that landed next: `tests/test_key_matrix_check.py:493` was the shallow probe when this row was written - `git show 2c27d98cf4:tests/test_key_matrix_check.py` puts that statement at 493, and the file is unchanged between that sha and `54baf1537` - and #2906 grew it by 124 lines with none removed, of which the first hunk's 15 sit above the probe, so on the tree D-749 ships the same statement reads `tests/test_key_matrix_check.py:508`. Both prints are in `logs/gates.log`. `tests/test_key_matrix_chord_guard.py:132` is unchanged, and that file still records the regime as `no-history:`. Nothing in the tree caught the drift as this row was first written: COV-04's `register-path-claims.mjs` scored the five source ledgers, and the decision register was not one of its inputs. #2911 landed a second scope on 31044a5c1 that derives cites out of every tracked markdown file under docs/qa, this register among them, so on the tree D-749 ships the drift above is something the gate reads - and this branch carries the re-emit it asks for, whose five added rows are this file's.
+**The guard.** `tests/test_pwrc23_element_style_key_map.py` books fifteen legs: the sweep over every fixture index in the harness for a name the fixture lacks; the same sweep for an index without a guard in front of it; two planted controls that put the camelCase key back and hand the loop a seventh name, each required to convict inside scenario 08 at the same line; a removal control that deletes the guard; and a control for the guard pattern itself - point the guard at a fixture that does not exist and the index counts as naked, because a pattern that only matches a correct file is decoration. Then the wiring: `formatColor` gone, the fixture's keys exactly the six the loop reads, those six a subset of the selectors the harness types into, the guard the loop's first statement with the predicate it claims, and Help's printed line order still reconcilable with the order the dialog paints. Then execution: the shipped predicate, the shipped guard and the shipped message template run in node against both fixture shapes, and on the retired one the template renders the byte string CI printed; a falsifiability control answers two fields wrongly and requires the repaired equality to convict them. Then the artifact: identity, tallies, the trace's line, scenario 02's 21 pages, seven screenshots and no eighth. Then the arithmetic that keeps ledger row 86 un-booked. And one leg for the ground this unit learned the hard way: the provenance clause reads a commit date, so the file asks `git rev-parse --is-shallow-repository` first and steps aside with its reason printed when the checkout holds one commit - which is what `.github/workflows/ci.yml` ships, `actions/checkout@v7` with no `fetch-depth` anywhere in the file, the same regime `tests/test_key_matrix_check.py:511` already skips on and `tests/test_key_matrix_chord_guard.py:132` already records as `no-history:`. A control leg builds that checkout instead of describing it: two commits, cloned `--depth 1` over `file://` (the local-clone shortcut ignores `--depth`, so the URL is what makes it shallow), where the same `git show` answers non-zero, and in the full clone of the same two commits it answers the date. `logs/gates.log` runs it alone (15 passed, the print under its X15 header) and then with the six neighbour gates whose subjects this repair touches - the page-count gate, the legend-trace gate, the harness register census, the decision-number gate, the line-regime needles, the matrix row shape: 108 passed and 0 failed in 399.93 s on the seated tree, one leg more than the 107 in 494.53 s the sealed pack printed before this leg existed - and the two register-reading files re-run on the final text: 48 passed and 0 failed both times - 55.66 s with the markers still open, 17.42 s marker-filled, both prints in that log. A third figure was quoted here at landing for the earlier of those two runs; it was measured in a shell whose print was never written into this pack, and no file in the tree prints it, so it is withdrawn rather than back-filled, and the count claim now rests on a re-measurement the next unit on this line took of the same pair on the tree that carries this row landed - `logs/gates.log` X16, 48 passed in 75.42 s. One cite in this paragraph moved under the unit that landed next: `tests/test_key_matrix_check.py:511` was the shallow probe when this row was written - `git show 2c27d98cf4:tests/test_key_matrix_check.py` puts that statement at 493, and the file is unchanged between that sha and `54baf1537` - and #2906 grew it by 124 lines with none removed, of which the first hunk's 15 sit above the probe, so on the tree D-749 ships the same statement reads `tests/test_key_matrix_check.py:508`. Both prints are in `logs/gates.log`. `tests/test_key_matrix_chord_guard.py:132` is unchanged, and that file still records the regime as `no-history:`. Nothing in the tree caught the drift as this row was first written: COV-04's `register-path-claims.mjs` scored the five source ledgers, and the decision register was not one of its inputs. #2911 landed a second scope on 31044a5c1 that derives cites out of every tracked markdown file under docs/qa, this register among them, so on the tree D-749 ships the drift above is something the gate reads - and this branch carries the re-emit it asks for, whose five added rows are this file's.
 
 **Alternatives refused.** Renaming the DOM hook to camelCase: the panel publishes snake_case, four other assertions in the same scenario cite it, and Help's own line order does. Dropping `format_color` from the read-back loop: that deletes the claim rather than fixing the witness, and the loop is the only place the second Color line is checked against what was typed. Making the fixture a `Map`, or defaulting a missing key to the typed value: either would let the comparison pass on an absent key, which is the vacuity D-745 named. Pinning `#abcdef` into the loop: the same defect with a fresher literal. And fixing the harness while describing this as a product repair - the product answered correctly, and saying otherwise would move a witness finding into the parity matrix, where row 86 is the thing that has to earn the citation.
 

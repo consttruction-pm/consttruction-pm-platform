@@ -1,4 +1,7 @@
 import type { WorkspaceActivityRow, WorkspaceCalendarMode, WorkspaceMenuKey, WorkspaceWbsNode } from "./workspace-model.js";
+// Type-only: the refusal shape is the client contract's own
+// (apps/web/src/activity-dissolve.ts::dissolveRefusal), and the shell only reads it.
+import type { DissolveRefusal } from "./activity-dissolve.js";
 import {
   captureAccountPasswordPanel,
   findAccountPasswordPanel,
@@ -176,6 +179,9 @@ export type DesktopCommand =
   | "edit.delete" | "edit.dissolve"
   | "edit.link"
   | "edit.unlink"
+  // Help v26: Edit > Dissolve (Alt-E, O) - deletes the selected activity and rejoins its
+  // predecessors to its successors (pages.txt:2920-2926, 2077, 11283-11306).
+  | "edit.dissolve"
   | "project.add-wbs"
   | "project.add-activity"
   | "project.edit-activity"
@@ -460,6 +466,16 @@ export type DesktopShellCapabilities = {
   hasActivities: boolean;
   /** At least one persisted relationship is loaded, so logic views can draw. */
   hasRelationships: boolean;
+  /**
+   * Help's Dissolve precondition read off the selected row: `null` when the activity has
+   * both a predecessor and a successor, otherwise the half that is missing
+   * ("You cannot dissolve an activity unless it has a predecessor and successor",
+   * pages.txt:11287-11288). The host computes it from the relationships it loaded
+   * (`apps/web/src/activity-dissolve.ts::dissolveRefusal`), so the row states the real
+   * reason instead of a blanket "unavailable". Undefined means the host supplied no answer:
+   * the row stays disabled rather than claiming a precondition it never measured.
+   */
+  dissolveRefusal?: DissolveRefusal | null;
   /** At least one stored assignment period exists, so usage views can project. */
   hasAssignmentPeriods: boolean;
   hasMultipleWindows: boolean;
@@ -981,7 +997,7 @@ const REASONS = {
   findNext: { en: "Find Next needs a result set from the current filter", fa: "یافتن مورد بعدی به نتیجهٔ فیلتر جاری نیاز دارد" },
   browserReload: { en: "Ctrl+R is reserved by the browser for reload; use F5 or the Refresh command", fa: "Ctrl+R در مرورگر برای بارگذاری دوباره رزرو شده است؛ از F5 یا فرمان به‌روزرسانی استفاده کنید" },
   commit: { en: "There is no staged edit to commit", fa: "ویرایش آماده‌ای برای ثبت وجود ندارد" },
-  replace: { en: "Replace is not available in this workspace yet", fa: "جایگزینی هنوز در این محیط کار در دسترس نیست" },
+  replace: { en: "Replace edits text found in this window's activity rows; load activities first", fa: "جایگزینی متنِ یافت‌شده در ردیف‌های فعالیت همین پنجره را ویرایش می‌کند؛ ابتدا فعالیت‌ها را بار کنید" },
   // Retired by CB-18 (ENG-KEY-K133): the Level Resources dialog shipped with CB-16, so no
   // surface may still claim leveling is unavailable. The entry stays only because the seven
   // translation catalogs carry its strings; nothing in the shell renders it.
@@ -991,6 +1007,18 @@ const REASONS = {
   // reorganizes, and Help names the Activities and Projects windows as its example (:24288-24289).
   autoReorgWindow: { en: "CUBI organizes the Activities and Projects windows; this window has no automatic reorganization to disable", fa: "CUBI ردیف‌های پنجره‌های فعالیت‌ها و پروژه‌ها را بازآرایی می‌کند؛ این پنجره بازآرایی خودکاری برای غیرفعال‌کردن ندارد" },
   fillDown: { en: "Fill Down needs editable table cells; CUBI edits each activity in Activity Details", fa: "پرکردن به پایین به سلول‌های ویرایش‌پذیر نیاز دارد؛ CUBI هر فعالیت را در جزئیات فعالیت ویرایش می‌کند" },
+  // CB-32 (ENG-KEY-K023) shipped Help's own semantics for this row: Dissolve deletes the
+  // selected activity and rejoins its predecessors to its successors
+  // (pages.txt:2920-2926, chord Alt-E, O at :2077), and Help states the row's precondition:
+  // "You cannot dissolve an activity unless it has a predecessor and successor"
+  // (pages.txt:11287-11288). The reason claimed the server half was unreachable; it is not
+  // (src/construction_pm/http/dissolve_routes.py is composed over
+  // src/construction_pm/activity_dissolve_api.py, and the rail row runs the command), so
+  // what remains are the row-level refusals Help names, each one saying which half is
+  // missing instead of a blanket "unavailable".
+  dissolveNoPredecessor: { en: "Dissolve needs a predecessor and a successor; the selected activity has no predecessor", fa: "انحلال به پیشین و پسین نیاز دارد؛ فعالیت انتخاب‌شده پیشین ندارد" },
+  dissolveNoSuccessor: { en: "Dissolve needs a predecessor and a successor; the selected activity has no successor", fa: "انحلال به پیشین و پسین نیاز دارد؛ فعالیت انتخاب‌شده پسین ندارد" },
+  dissolveLinksUnknown: { en: "Dissolve needs the selected activity's relationships; this window has not loaded them", fa: "انحلال به روابط فعالیت انتخاب‌شده نیاز دارد؛ این پنجره روابط را بارگذاری نکرده است" },
   // CB-32: this row used to describe dissolving a WBS band, which is not Help's command (Help's Dissolve
   // deletes an activity and rejoins its links, pages.txt:2920-2926). The reason below no longer claims an
   // unreachable route: src/construction_pm/http/dissolve_routes.py answers the canonical path from the
@@ -1023,6 +1051,46 @@ const REASONS = {
   // G57530-01 §6 pp. 52-53 shipped as the currencies tab of this same window, so
   // the Currencies reason left the table the way the Categories and Users rows did.
 } satisfies Record<string, LocalizedLabel>;
+
+/**
+ * Help's Dissolve precondition as the row states it, or `undefined` when the row is enabled.
+ *
+ * The rule is Help's own: "You cannot dissolve an activity unless it has a predecessor and
+ * successor" (docs/reference/help/engineering-v26/pages.txt:11287-11288). The host reads it
+ * off the relationships it loaded and hands the answer through
+ * `DesktopShellCapabilities.dissolveRefusal`, so the menu row and the rail icon name the
+ * missing half rather than the generic "unavailable", and neither surface has to re-derive
+ * the rule from rows it cannot see. The two capabilities answer at different resolutions and
+ * each answer gets its own sentence: `selectedDissolvable === true` on its own is a
+ * measurement, so the row lights; `=== false` says a half is missing without saying which, so
+ * Help's own precondition sentence is the honest text; neither value at all means nobody
+ * loaded the links, and the row says that instead of claiming a precondition it never
+ * measured. Only the live host supplies both, off the same relationships (apps/web/src/main.ts
+ * hands `dissolveRefusal` and `selectedDissolvable` from one read), so they can only disagree
+ * in a fixture.
+ */
+function dissolveRuleReason(
+  caps: DesktopShellCapabilities,
+  unavailableFor: (reason: LocalizedLabel) => LocalizedLabel,
+): LocalizedLabel | undefined {
+  switch (caps.dissolveRefusal) {
+    case null:
+      return undefined;
+    case "NO_ACTIVITY":
+      return unavailableFor(REASONS.noSelection);
+    case "NO_PREDECESSOR":
+      return unavailableFor(REASONS.dissolveNoPredecessor);
+    case "NO_SUCCESSOR":
+      return unavailableFor(REASONS.dissolveNoSuccessor);
+    case undefined:
+      // No refusal from the host: fall back to whatever coarser answer it did supply.
+      if (caps.selectedDissolvable === true) return undefined;
+      if (caps.selectedDissolvable === false) return unavailableFor(REASONS.dissolve);
+      return unavailableFor(REASONS.dissolveLinksUnknown);
+    default:
+      return unavailableFor(REASONS.dissolveLinksUnknown);
+  }
+}
 
 /**
  * The second key of each `Alt+<menu>, <letter>` hot-key sequence.
@@ -1396,6 +1464,10 @@ export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
     ?? (caps.hasSelectedActivity ? undefined : unavailable(REASONS.noSelection, locale));
   const pasteReason = writeReason
     ?? (caps.hasClipboard ? undefined : unavailable(REASONS.clipboard, locale));
+  // Dissolve deletes the selected activity (pages.txt:2920-2926), so it takes the same
+  // server-issued write role its Delete sibling demands, and then Help's own precondition
+  // read off the relationships the host loaded (pages.txt:11287-11288).
+  const dissolveReason = writeReason ?? dissolveRuleReason(caps, (reason) => unavailable(reason, locale));
   const hidden = new Set(state.hiddenToolbarGroups ?? []);
   const separator = (id: string): DesktopMenuItem => ({ id, label: { en: "—", fa: "—" }, separator: true });
   const toolbarLabel = (group: WorkspaceToolbarGroup): string => workspaceToolbarGroupLabel(locale, group);
@@ -1541,7 +1613,7 @@ export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
         // (pages.txt:4180-4182). CUBI's twin of that assign surface is
         // `tools.activity-codes`, which selects the Activity Details Codes tab
         // where GET /p6/codes is read and pairs are assigned or removed through
-        // POST/DELETE /p6/code-assignments (main.ts:3877-3887,
+        // POST/DELETE /p6/code-assignments (main.ts:3885-3895,
         // help-toolbar-parity.tsv:18, witnessed by
         // apps/web/e2e/table-layout-line-numbers-prefs-v26.mjs scene 08). So the
         // row now runs its own twin, and the reason follows the same rule its
@@ -1647,7 +1719,14 @@ export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
             : caps.hasRelationships ? undefined : unavailable(REASONS.noRelationships, locale),
         },
         { id: "edit.fill-down", label: { en: "Fill Down", fa: "پرکردن به پایین" }, shortcut: "Ctrl+E", disabledReason: unavailable(REASONS.fillDown, locale) },
-        { id: "edit.dissolve", label: { en: "Dissolve", fa: "انحلال" }, command: "edit.dissolve", disabledReason: !caps.canWrite ? unavailable(REASONS.noWrite, locale) : !caps.hasSelectedActivity ? unavailable(REASONS.noSelection, locale) : caps.selectedDissolvable === true ? undefined : unavailable(REASONS.dissolve, locale) },
+        // Help v26: "Dissolve - Deletes the selected activity and joins its predecessor and
+        // successor activities with a finish to start relationship" (pages.txt:2920-2926),
+        // chord Alt-E, O (pages.txt:2077). The row runs `edit.dissolve`, which posts
+        // /p6/activities/<id>/dissolve through activity-dissolve-command.ts. It is disabled only
+        // by Help's row rule (pages.txt:11287-11288), which names the missing half when the
+        // host supplied the refusal, states Help's precondition when it answered only the
+        // coarser boolean, and says the links are not loaded when nothing was measured at all.
+        { id: "edit.dissolve", label: { en: "Dissolve", fa: "انحلال" }, command: "edit.dissolve", disabledReason: dissolveReason },
         // Help v26 gives this row twice: the Edit menu table lists it after Spell Check
         // (pages.txt:2093, printed page 14 of 93) and the same name carries its own row
         // description with the window column `All` (pages.txt:3050). Every procedure that
@@ -2292,6 +2371,9 @@ export function getDesktopToolbar(state: DesktopShellState): DesktopToolbarItem[
     ?? (caps.hasSelectedActivity ? undefined : why(REASONS.noSelection));
   const pasteReason = writeReason
     ?? (caps.hasClipboard ? undefined : why(REASONS.clipboard));
+  // Dissolve is a delete, so the rail's icon takes the rail's write gate and then Help's row
+  // rule (pages.txt:2920-2926, 11287-11288) - the same reason the Edit menu row states.
+  const dissolveReason = writeReason ?? dissolveRuleReason(caps, why);
   // The Tools toolbar's auto-reorganization button mirrors the Tools menu row: pressed while the active
   // window is switched off, and absent from the rail in the windows CUBI does not reorganize.
   const autoReorgInScope = isAutoReorgWindow(state.activeWindow);
@@ -2320,7 +2402,7 @@ export function getDesktopToolbar(state: DesktopShellState): DesktopToolbarItem[
     { id: "toolbar.link", label: { en: "Link", fa: "پیوند" }, title: { en: "Link the selected activities", fa: "پیوند فعالیت‌های انتخاب‌شده" }, command: "edit.link", disabledReason: caps.hasSelectedActivity ? undefined : why(REASONS.noSelection), icon: "link", group: "edit", windows: ["schedule"] },
     { id: "toolbar.unlink", label: { en: "Unlink", fa: "قطع پیوند" }, title: { en: "Remove relationships between the selected activities", fa: "حذف روابط میان فعالیت‌های انتخاب‌شده" }, command: "edit.unlink", disabledReason: !caps.hasMultiSelection ? why(REASONS.noMultiSelection) : caps.hasRelationships ? undefined : why(REASONS.noRelationships), icon: "unlink", group: "edit", windows: ["schedule"] },
     { id: "toolbar.fill-down", label: { en: "Fill Down", fa: "پرکردن به پایین" }, title: { en: "Copy the first selected value down the column", fa: "کپی مقدار ردیف اول در ستون" }, shortcut: "Ctrl+E", disabledReason: why(REASONS.fillDown), icon: "fill", group: "edit", windows: ["schedule"] },
-    { id: "toolbar.dissolve", label: { en: "Dissolve", fa: "انحلال" }, title: { en: "Dissolve the selected activity and rejoin its predecessor to its successors", fa: "انحلال فعالیت انتخاب‌شده و وصل دوبارهٔ پیشین آن به پسین‌هایش" }, command: "edit.dissolve", disabledReason: editSelectionReason ?? (caps.selectedDissolvable === true ? undefined : why(REASONS.dissolve)), icon: "dissolve", group: "edit", windows: ["schedule"] },
+    { id: "toolbar.dissolve", label: { en: "Dissolve", fa: "انحلال" }, title: { en: "Dissolve the selected activity and rejoin its predecessor to its successors", fa: "انحلال فعالیت انتخاب‌شده و وصل دوبارهٔ پیشین آن به پسین‌هایش" }, command: "edit.dissolve", disabledReason: dissolveReason, icon: "dissolve", group: "edit", windows: ["schedule"] },
 
     // Layout: the Version 26 Layout toolbar owns every presentation command.
     { id: "toolbar.open-layout", label: { en: "Open Layout", fa: "بازکردن چیدمان" }, title: { en: "Open a saved activity layout", fa: "بازکردن چیدمان ذخیره‌شدهٔ فعالیت‌ها" }, command: "layout.open", disabledReason: caps.canOpenFieldChooser ? undefined : why(REASONS.noFields), icon: "folder", group: "layout", windows: ["schedule"] },

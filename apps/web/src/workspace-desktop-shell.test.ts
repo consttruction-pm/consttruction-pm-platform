@@ -1741,11 +1741,21 @@ test("Edit menu exposes Select All, Link/Unlink and honest long-tail entries", (
   assert.equal(item("edit.unlink")?.command, "edit.unlink");
   // Fill Down states the CUBI equivalent; Dissolve (CB-32) states Help's own precondition for the
   // row, and the route now answers: with a dissolvable selection the menu entry carries no reason
-  // at all, and without one it names the missing half of the link instead of a missing service.
+  // at all, and with a measured "not dissolvable" it names Help's precondition instead of a
+  // missing service. A host that measured nothing at all says the links are not loaded, which the
+  // CB-32 rule test below covers.
   assert.match(item("edit.fill-down")?.disabledReason?.en ?? "", /Activity Details/);
-  assert.match(item("edit.dissolve")?.disabledReason?.en ?? "", /both a predecessor and a successor/);
-  assert.doesNotMatch(item("edit.dissolve")?.disabledReason?.en ?? "", /route is unreachable|WBS band/);
+  const notDissolvable = getDesktopMenus(shellState({ selectedDissolvable: false }))
+    .find((menu) => menu.id === "edit")?.items.find((entry) => entry.id === "edit.dissolve");
+  assert.match(notDissolvable?.disabledReason?.en ?? "", /both a predecessor and a successor/);
+  assert.doesNotMatch(notDissolvable?.disabledReason?.en ?? "", /route is unreachable|WBS band/);
   assert.equal(getDesktopMenus(shellState({ selectedDissolvable: true })).find((menu) => menu.id === "edit")?.items.find((entry) => entry.id === "edit.dissolve")?.disabledReason, undefined);
+  assert.equal(item("edit.dissolve")?.command, "edit.dissolve");
+  // The refusal names the missing half when the host measured the links (apps/web/src/main.ts).
+  assert.match(
+    getDesktopMenus(shellState({ dissolveRefusal: "NO_PREDECESSOR" })).flatMap((menu) => menu.items).find((entry) => entry.id === "edit.dissolve")?.disabledReason?.en ?? "",
+    /no predecessor/,
+  );
   assert.match(
     getDesktopMenus(shellState()).find((menu) => menu.id === "project")?.items
       .find((entry) => entry.id === "project.additional-activities")?.disabledReason?.en ?? "",
@@ -2188,6 +2198,33 @@ test("Link and Unlink state their real preconditions", () => {
   assert.equal(editFor({})?.items.find((item) => item.id === "edit.unlink")?.disabledReason, undefined);
 });
 
+test("Dissolve is enabled by Help's rule and names the half that is missing", () => {
+  // Help v26: the command deletes the selected activity and rejoins its links
+  // (docs/reference/help/engineering-v26/pages.txt:2920-2926), and it is available only when
+  // the row has both halves (pages.txt:11287-11288). The host reads that fact off the
+  // relationships it loaded; these rows prove the shell lights the control on exactly that
+  // answer and never on a guess.
+  const editFor = (patch: Partial<DesktopShellCapabilities>) =>
+    getDesktopMenus(shellState(patch)).find((menu) => menu.id === "edit")?.items
+      .find((item) => item.id === "edit.dissolve");
+  const both = editFor({ dissolveRefusal: null });
+  assert.equal(both?.command, "edit.dissolve");
+  assert.equal(both?.disabledReason, undefined);
+  assert.match(editFor({ dissolveRefusal: "NO_PREDECESSOR" })?.disabledReason?.en ?? "", /no predecessor/i);
+  assert.match(editFor({ dissolveRefusal: "NO_SUCCESSOR" })?.disabledReason?.en ?? "", /no successor/i);
+  assert.match(editFor({ dissolveRefusal: "NO_ACTIVITY" })?.disabledReason?.en ?? "", /Select an activity/i);
+  // No answer from the host is not a green light: the row says the links are not loaded.
+  assert.match(editFor({})?.disabledReason?.en ?? "", /has not loaded them/i);
+  // A session without the write role stays behind the same gate its Delete sibling uses.
+  assert.match(editFor({ canWrite: false, dissolveRefusal: null })?.disabledReason?.en ?? "", /write role/i);
+  // The rail states the same rule off the same capability.
+  const railFor = (patch: Partial<DesktopShellCapabilities>) =>
+    getDesktopToolbar(shellState(patch)).find((item) => item.id === "toolbar.dissolve");
+  assert.equal(railFor({ dissolveRefusal: null })?.disabledReason, undefined);
+  assert.match(railFor({ dissolveRefusal: "NO_SUCCESSOR" })?.disabledReason?.en ?? "", /no successor/i);
+  assert.equal(railFor({ dissolveRefusal: null })?.command, "edit.dissolve");
+});
+
 test("the edit and display families own Select All, Link/Unlink and Collapse To once", () => {
   const toolbar = getDesktopToolbar(shellState());
   const byId = new Map(toolbar.map((item) => [item.id, item]));
@@ -2203,7 +2240,7 @@ test("the edit and display families own Select All, Link/Unlink and Collapse To 
   const dissolving = getDesktopToolbar(shellState({ selectedDissolvable: true }));
   assert.equal(dissolving.find((item) => item.id === "toolbar.dissolve")?.command, "edit.dissolve");
   assert.equal(dissolving.find((item) => item.id === "toolbar.dissolve")?.disabledReason, undefined);
-  for (const command of ["edit.select-all", "edit.link", "edit.unlink", "view.collapse-to"]) {
+  for (const command of ["edit.select-all", "edit.link", "edit.unlink", "view.collapse-to", "edit.dissolve"]) {
     assert.equal(toolbar.filter((item) => item.command === command).length, 1, `${command} must appear once`);
   }
   const noPair = getDesktopToolbar(shellState({ hasMultiSelection: false }));
@@ -3124,3 +3161,23 @@ test("CB-69 the row refuses for the reasons Help's own description implies", () 
   assert.equal(fa.disabledReason?.en, noGantt.disabledReason?.en, "one rule, both wordings");
 });
 
+
+test("Edit > Replace refuses for the rows it needs, never for a command that does not exist", () => {
+  // TB-FUNC-02f. The row refused with "Replace is not available in this workspace yet" while the
+  // dialog ships: main.ts's `case "edit.replace"` mounts `workspace-replace.ts`, whose write runs
+  // through the global-change preview/apply pair. A refusal that names a missing feature is exactly
+  // the decorative-control class this file exists to remove, so the sentence has to name the
+  // precondition Help gives the row - the rows whose text it replaces (pages.txt:3030-3032).
+  const rowOf = (state: DesktopShellState) =>
+    getDesktopMenus(state).flatMap((menu) => menu.items).find((item) => item.id === "edit.replace")!;
+  const live = rowOf(shellState());
+  assert.equal(live.disabledReason, undefined, "a loaded project must not see a shipped dialog disabled");
+  const empty = rowOf(shellState({ hasActivities: false }));
+  const en = empty.disabledReason?.en ?? "";
+  assert.ok(en.length > 10, "the row says why it refuses");
+  assert.match(en, /activit/i, "the refusal names the rows Replace edits");
+  assert.doesNotMatch(en, /not available|\byet\b/i, "the refusal may not claim the command is missing");
+  const fa = rowOf(shellState({ hasActivities: false }, "fa"));
+  assert.ok((fa.disabledReason?.fa ?? "").length > 10, "the refusal is localised, not an English string");
+  assert.equal(fa.disabledReason?.en, en, "one rule, both wordings");
+});

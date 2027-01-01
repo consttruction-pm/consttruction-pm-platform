@@ -631,7 +631,7 @@ test("disabled commands expose a reason and administrator commands respect the r
   // printed p.77 of 93) lists a Store Period Performance button: "Opens the Store Period Performance dialog box. In
   // this dialog box, you can store past period actuals for any open project in defined financial periods." The
   // command, its Alt-T, O chord (pages.txt:2183) and the Tools menu row shipped first, so this asserts the rail button
-  // exists now and runs the very command those two run (main.ts:3951) instead of a second implementation of its own.
+  // exists now and runs the very command those two run (main.ts:3959) instead of a second implementation of its own.
   const periodPerformance = toolbarCommand("tools.period-performance");
   assert.ok(periodPerformance, "the Tools rail has no Store Period Performance command");
   assert.deepEqual(
@@ -741,6 +741,11 @@ test("every toolbar command either reaches a dispatcher or is honestly disabled"
       continue;
     }
     if (command.target.kind === "rail" || command.target.kind === "fullscreen") continue;
+    if (command.target.kind === "none") {
+      // A row with no behaviour is only honest while it really cannot be clicked anywhere.
+      assert.ok(!enabledSomewhere(command), `${command.id} carries no target but is enabled in some window, so it paints a button that does nothing`);
+      continue;
+    }
     const target = command.target.command;
     if (target.startsWith("dialog.")) {
       // main.ts routes every dialog.* command to the shared dialog surface.
@@ -753,6 +758,34 @@ test("every toolbar command either reaches a dispatcher or is honestly disabled"
       new RegExp(`case "${target.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}":`),
       `${command.id} → ${target} is enabled somewhere but has no dispatcher`,
     );
+  }
+});
+
+test("a command with no behaviour carries no stand-in target and paints no dispatch attribute", () => {
+  // TB-FUNC-03: four rows named the nearest working command as their target while sitting
+  // permanently disabled - Fill Down named Select All, both Publish rows named Print, Additional
+  // Activities View named Refresh. Nothing could fire them, because targetAttributes emits no
+  // data-desktop-command for a disabled button, but the table asserted a false equivalence (Fill
+  // Down *is* Select All) and the dispatcher test above deliberately skips a row that is never
+  // enabled, so the first commit to soften one `always(...)` reason would have lit a control that
+  // runs something else. They now carry the `{ kind: "none" }` state, which no dispatcher can read.
+  const standIns = ["project.additional-activities", "edit.fill-down", "publish.pdf", "publish.excel"];
+  const session = {
+    config: allButtonsVisible(allFamiliesVisible(defaultToolbarConfig())),
+    context: context(),
+    translate: (english: string) => english,
+    onChange: () => {},
+    direction: "ltr" as const,
+  };
+  const markup = renderToolbarRails({} as HTMLElement, session).right;
+  for (const id of standIns) {
+    const command = toolbarCommand(id);
+    assert.ok(command, `${id} left the registry`);
+    assert.deepEqual(command.target, { kind: "none" }, `${id} carries a stand-in target again`);
+    const button = new RegExp(`<button[^>]*data-tool-command-id="${id}"[^>]*>`).exec(markup)?.[0] ?? "";
+    assert.ok(button, `${id} is not on the rail the test renders`);
+    assert.match(button, /data-tool-disabled="true"/, `${id} paints as clickable without a target`);
+    assert.doesNotMatch(button, /data-desktop-command=|data-desktop-window=|data-rail-action=|data-fullscreen-toggle=/, `${id} still ships a dispatch attribute`);
   }
 });
 
@@ -1130,7 +1163,7 @@ test("CB-63: the icon menu styles one icon, and Reset restores name, style, grou
     "Reset removed the selected icon's group and left the neighbour's in place");
 
   // Help's default for an icon is the registry's, not a constant `true`. Activity Usage Spreadsheet is the
-  // case where the two differ (workspace-toolbar-registry.ts:438, pages.txt:6045-6048 "No (hidden until
+  // case where the two differ (workspace-toolbar-registry.ts:457, pages.txt:6045-6048 "No (hidden until
   // customized)"), so a resetButton that hardcoded visible: true passes every assertion above and fails here.
   const layoutFamily = (config: ReturnType<typeof defaultToolbarConfig>) => findToolbarFamily(config, "top-layout")!;
   const spread = (config: ReturnType<typeof defaultToolbarConfig>) =>

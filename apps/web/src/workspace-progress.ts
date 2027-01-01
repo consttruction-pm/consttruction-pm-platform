@@ -905,7 +905,7 @@ export function mountWorkspaceProgressPage(host: HTMLElement, options: ProgressP
   /**
    * Every repaint of this panel replaces host.innerHTML, which detaches whatever held the
    * caret and leaves document.activeElement on <body>. So the commands that park the caret
-   * here - Tools > Store Period Performance (main.ts:4108), its Alt+T, O chord, the rail
+   * here - Tools > Store Period Performance (main.ts:4116), its Alt+T, O chord, the rail
    * button - lose it again to the first read that returns, and a user mid-entry loses the
    * caret position too. Capture where the caret was before the swap and put it back after:
    * by name when the control has one, otherwise by its child path from host, accepted only

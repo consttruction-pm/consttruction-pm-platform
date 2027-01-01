@@ -1,0 +1,475 @@
+{
+  "contract": "cubi-activity-relationships-v26.v1",
+  "baseUrl": "http://127.0.0.1:63355",
+  "gitHead": "cb17aa0d740e9c24dc51052b75d25431dcd82dbe",
+  "testedCodeSha": "cb17aa0d740e9c24dc51052b75d25431dcd82dbe",
+  "evidenceCommitSha": null,
+  "capturedAt": "2026-12-31T20:29:19.909Z",
+  "scenarios": [
+    {
+      "id": "01",
+      "name": "the persisted network draws every arrow with its stored type and exposes drag handles",
+      "status": "pass",
+      "at": "2026-12-31T20:29:40.616Z",
+      "links": 15,
+      "types": [
+        "FS",
+        "SS"
+      ],
+      "edgeHandles": 28,
+      "primaryBars": 14,
+      "lagBadges": [
+        {
+          "relationshipId": "REL-RPS-170",
+          "text": "+5d"
+        }
+      ]
+    },
+    {
+      "id": "02",
+      "name": "drawing finish→start creates an FS relationship with a live type hint",
+      "status": "pass",
+      "at": "2026-12-31T20:29:57.236Z",
+      "during": {
+        "active": true,
+        "previewType": "FS",
+        "path": "M 342.48 154.5 H 491.49 V 356.5 H 479.49",
+        "startXPercent": 34.248000000000005,
+        "startY": 154.5,
+        "hintVisible": true,
+        "hintText": "FS — Finish to Start",
+        "hintType": "FS",
+        "targetRow": "A170",
+        "bodyHeight": 427,
+        "bodyWidth": 800
+      },
+      "relationshipId": "REL-MYC0PHWJ-1DHUDW",
+      "post": {
+        "relationship_id": "REL-MYC0PHWJ-1DHUDW",
+        "predecessor_id": "A130",
+        "successor_id": "A170",
+        "relationship_type": "FS",
+        "lag_value": "0",
+        "lag_unit": "working-day"
+      }
+    },
+    {
+      "id": "03",
+      "name": "drawing finish→finish creates an FF relationship",
+      "status": "pass",
+      "at": "2026-12-31T20:30:05.547Z",
+      "relationshipId": "REL-MYC0PMJE-WOMRPY",
+      "during": {
+        "hint": "FF — Finish to Finish",
+        "target": "A140"
+      }
+    },
+    {
+      "id": "04",
+      "name": "drawing start→start creates an SS relationship",
+      "status": "pass",
+      "at": "2026-12-31T20:30:12.401Z",
+      "relationshipId": "REL-MYC0PSUA-XHX1SZ",
+      "during": {
+        "hint": "SS — Start to Start",
+        "target": "A160"
+      }
+    },
+    {
+      "id": "05",
+      "name": "drawing start→finish creates an SF relationship",
+      "status": "pass",
+      "at": "2026-12-31T20:30:18.226Z",
+      "relationshipId": "REL-MYC0PYQ3-4VUJN9",
+      "during": {
+        "hint": "SF — Start to Finish",
+        "target": "A160"
+      }
+    },
+    {
+      "id": "06",
+      "name": "every drawn relationship survives a full reload with its type and endpoint",
+      "status": "pass",
+      "at": "2026-12-31T20:30:28.449Z",
+      "links": 19,
+      "expected": [
+        [
+          "A130",
+          "A170",
+          "FS"
+        ],
+        [
+          "A110",
+          "A140",
+          "FF"
+        ],
+        [
+          "A145",
+          "A160",
+          "SS"
+        ],
+        [
+          "A130",
+          "A160",
+          "SF"
+        ]
+      ]
+    },
+    {
+      "id": "07",
+      "name": "the arrow context menu edits type and lag through optimistic revision",
+      "status": "pass",
+      "at": "2026-12-31T20:30:49.339Z",
+      "relationshipId": "REL-MYC0PMJE-WOMRPY",
+      "ends": "A110→A140",
+      "unreachableArrows": [
+        "A130→A170 (REL-MYC0PHWJ-1DHUDW)"
+      ],
+      "expectedRevision": 1,
+      "patch": {
+        "expected_revision": 1,
+        "predecessor_id": "A110",
+        "successor_id": "A140",
+        "relationship_type": "SS",
+        "lag_value": "2",
+        "lag_unit": "working-day"
+      },
+      "type": "SS",
+      "lag": "+2d"
+    },
+    {
+      "id": "08",
+      "name": "the arrow context menu deletes only after confirmation and the removal persists",
+      "status": "pass",
+      "at": "2026-12-31T20:31:08.071Z",
+      "relationshipId": "REL-MYC0PSUA-XHX1SZ",
+      "ends": "A145→A160",
+      "unreachableArrows": [
+        "A130→A170 (REL-MYC0PHWJ-1DHUDW)"
+      ],
+      "remaining": 18
+    },
+    {
+      "id": "09",
+      "name": "relationship lines hidden also disable drawing and the gestures persist nothing",
+      "status": "pass",
+      "at": "2026-12-31T20:31:14.519Z",
+      "hiddenCount": 0,
+      "restored": 18,
+      "writes": 6
+    },
+    {
+      "id": "10",
+      "name": "fa RTL at 1280 draws from the correct physical edges",
+      "status": "pass",
+      "at": "2026-12-31T20:31:24.688Z",
+      "relationshipId": "REL-MYC0RCDN-AIRZIQ",
+      "hint": "FS — پایان به شروع",
+      "dir": "rtl",
+      "overflow": 0
+    },
+    {
+      "id": "11",
+      "name": "en at 1920 keeps the same edge semantics and layout",
+      "status": "pass",
+      "at": "2026-12-31T20:31:34.415Z",
+      "relationshipId": "REL-MYC0RJZS-U7JK4E",
+      "links": 20,
+      "overflow": 0
+    },
+    {
+      "id": "12",
+      "name": "the Edit toolbar dissolves a row that has both halves and the rejoined arrow carries the summed lag",
+      "status": "pass",
+      "at": "2026-12-31T20:32:11.674Z",
+      "chain": {
+        "predecessor": "REL-RPS-150",
+        "successor": "REL-RPS-185",
+        "badges": [
+          "+1d",
+          "+2d"
+        ]
+      },
+      "press": {
+        "carrier": "edit-toolbar",
+        "button": {
+          "found": true,
+          "live": true,
+          "painted": true,
+          "label": "Dissolve",
+          "reason": "",
+          "title": "Dissolve"
+        }
+      },
+      "refusedOn": {
+        "A170": {
+          "missing": "successors",
+          "button": {
+            "found": true,
+            "live": false,
+            "painted": true,
+            "label": "Dissolve",
+            "reason": "Dissolve needs a predecessor and a successor; the selected activity has no successor",
+            "title": "Dissolve needs a predecessor and a successor; the selected activity has no successor"
+          }
+        },
+        "A100": {
+          "missing": "predecessors",
+          "button": {
+            "found": true,
+            "live": false,
+            "painted": true,
+            "label": "Dissolve",
+            "reason": "Dissolve needs a predecessor and a successor; the selected activity has no predecessor",
+            "title": "Dissolve needs a predecessor and a successor; the selected activity has no predecessor"
+          }
+        }
+      },
+      "rail": {
+        "dissolve": {
+          "found": true,
+          "live": true,
+          "painted": true,
+          "label": "Dissolve",
+          "reason": "",
+          "title": "Dissolve"
+        },
+        "link": {
+          "found": true,
+          "live": true,
+          "painted": true,
+          "label": "Link",
+          "reason": "",
+          "title": "Link"
+        }
+      },
+      "preference": {
+        "legend": "Calculations",
+        "boxes": 1,
+        "key": "cubi:workspace-user-preferences:v1:preview-planner"
+      },
+      "post": {
+        "url": "/api/projects/preview-rps-01/p6/activities/A155/dissolve",
+        "body": {
+          "contract_version": "p6-activity-dissolve.v1",
+          "expected_revision": 1,
+          "idempotency_key": "8a4d69c5-50ce-46fd-90e3-5d3da59e9b15",
+          "retain_lag": true
+        }
+      },
+      "confirm": "Dissolve A155? The activity is deleted, its 2 relationships are removed, and A145 → A180 (FS, lag 3d) is created in their place. Retain lag is marked on the Calculations tab of your User Preferences, so the lag of the predecessor and successor relationships is added together and carried onto the new relationship.",
+      "rejoin": {
+        "relationshipId": "REL-DISSOLVE-REL-RPS-150-REL-RPS-185",
+        "type": "FS",
+        "lag": "+3d"
+      },
+      "links": 19
+    },
+    {
+      "id": "13",
+      "name": "with Retain lag unmarked a row with two predecessors and two successors rejoins every neighbour at zero lag",
+      "status": "pass",
+      "at": "2026-12-31T20:32:39.478Z",
+      "chain": {
+        "predecessor": "REL-RPS-190",
+        "successor": "REL-RPS-200",
+        "badges": [
+          "+1d",
+          "+2d"
+        ]
+      },
+      "press": {
+        "carrier": "edit-toolbar",
+        "button": {
+          "found": true,
+          "live": true,
+          "painted": true,
+          "label": "Dissolve",
+          "reason": "",
+          "title": "Dissolve"
+        }
+      },
+      "preference": {
+        "retainLag": false,
+        "key": "cubi:workspace-user-preferences:v1:preview-planner"
+      },
+      "confirm": "Dissolve A190? The activity is deleted, its 4 relationships are removed, and A150 → A210 (FS), A150 → A200 (FS), A180 → A210 (FS), A180 → A200 (FS) is created in their place.",
+      "rejoins": [
+        {
+          "relationshipId": "REL-DISSOLVE-REL-MYC0RCDN-AIRZIQ-REL-MYC0RJZS-U7JK4E",
+          "from": "A150",
+          "to": "A210",
+          "type": "FS"
+        },
+        {
+          "relationshipId": "REL-DISSOLVE-REL-MYC0RCDN-AIRZIQ-REL-RPS-200",
+          "from": "A150",
+          "to": "A200",
+          "type": "FS"
+        },
+        {
+          "relationshipId": "REL-DISSOLVE-REL-RPS-190-REL-MYC0RJZS-U7JK4E",
+          "from": "A180",
+          "to": "A210",
+          "type": "FS"
+        },
+        {
+          "relationshipId": "REL-DISSOLVE-REL-RPS-190-REL-RPS-200",
+          "from": "A180",
+          "to": "A200",
+          "type": "FS"
+        }
+      ],
+      "storedLag": {
+        "raw": "0",
+        "number": 0
+      },
+      "links": 19
+    }
+  ],
+  "screenshots": [
+    "01-persisted-arrows-en-1366.png",
+    "02-drag-hint-fs-en-1366.png",
+    "03-drawn-four-types-en-1366.png",
+    "04-persisted-after-reload-en-1366.png",
+    "05-edited-type-and-lag-en-1366.png",
+    "06-deleted-arrow-en-1366.png",
+    "07-drag-fa-rtl-1280.png",
+    "08-drawn-en-1920.png",
+    "09-dissolve-rejoin-summed-lag-en-1920.png",
+    "10-dissolve-persisted-en-1920.png",
+    "11-dissolve-unmarked-zero-lag-en-1920.png"
+  ],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": [],
+  "relationshipWrites": [
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:63355/api/projects/preview-rps-01/p6/relationships",
+      "postData": "{\"relationship_id\":\"REL-MYC0PHWJ-1DHUDW\",\"predecessor_id\":\"A130\",\"successor_id\":\"A170\",\"relationship_type\":\"FS\",\"lag_value\":\"0\",\"lag_unit\":\"working-day\"}",
+      "status": 200,
+      "contentType": "application/json",
+      "response": "{\"contract_version\":\"p6-relationship-api.v1\",\"kind\":\"p6_relationship\",\"scope\":{\"tenant_id\":\"cubi-preview-tenant\",\"project_id\":\"preview-rps-01\",\"project_revision\":7},\"relationship\":{\"relationship_id\":\"REL-MYC0PHWJ-1DHUDW\",\"predecessor_id\":\"A130\",\"successor_id\":"
+    },
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:63355/api/projects/preview-rps-01/p6/relationships",
+      "postData": "{\"relationship_id\":\"REL-MYC0PMJE-WOMRPY\",\"predecessor_id\":\"A110\",\"successor_id\":\"A140\",\"relationship_type\":\"FF\",\"lag_value\":\"0\",\"lag_unit\":\"working-day\"}",
+      "status": 200,
+      "contentType": "application/json",
+      "response": "{\"contract_version\":\"p6-relationship-api.v1\",\"kind\":\"p6_relationship\",\"scope\":{\"tenant_id\":\"cubi-preview-tenant\",\"project_id\":\"preview-rps-01\",\"project_revision\":7},\"relationship\":{\"relationship_id\":\"REL-MYC0PMJE-WOMRPY\",\"predecessor_id\":\"A110\",\"successor_id\":"
+    },
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:63355/api/projects/preview-rps-01/p6/relationships",
+      "postData": "{\"relationship_id\":\"REL-MYC0PSUA-XHX1SZ\",\"predecessor_id\":\"A145\",\"successor_id\":\"A160\",\"relationship_type\":\"SS\",\"lag_value\":\"0\",\"lag_unit\":\"working-day\"}",
+      "status": 200,
+      "contentType": "application/json",
+      "response": "{\"contract_version\":\"p6-relationship-api.v1\",\"kind\":\"p6_relationship\",\"scope\":{\"tenant_id\":\"cubi-preview-tenant\",\"project_id\":\"preview-rps-01\",\"project_revision\":7},\"relationship\":{\"relationship_id\":\"REL-MYC0PSUA-XHX1SZ\",\"predecessor_id\":\"A145\",\"successor_id\":"
+    },
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:63355/api/projects/preview-rps-01/p6/relationships",
+      "postData": "{\"relationship_id\":\"REL-MYC0PYQ3-4VUJN9\",\"predecessor_id\":\"A130\",\"successor_id\":\"A160\",\"relationship_type\":\"SF\",\"lag_value\":\"0\",\"lag_unit\":\"working-day\"}",
+      "status": 200,
+      "contentType": "application/json",
+      "response": "{\"contract_version\":\"p6-relationship-api.v1\",\"kind\":\"p6_relationship\",\"scope\":{\"tenant_id\":\"cubi-preview-tenant\",\"project_id\":\"preview-rps-01\",\"project_revision\":7},\"relationship\":{\"relationship_id\":\"REL-MYC0PYQ3-4VUJN9\",\"predecessor_id\":\"A130\",\"successor_id\":"
+    },
+    {
+      "method": "PATCH",
+      "url": "http://127.0.0.1:63355/api/projects/preview-rps-01/p6/relationships/REL-MYC0PMJE-WOMRPY",
+      "postData": "{\"expected_revision\":1,\"predecessor_id\":\"A110\",\"successor_id\":\"A140\",\"relationship_type\":\"SS\",\"lag_value\":\"2\",\"lag_unit\":\"working-day\"}",
+      "status": 200,
+      "contentType": "application/json",
+      "response": "{\"contract_version\":\"p6-relationship-api.v1\",\"kind\":\"p6_relationship\",\"scope\":{\"tenant_id\":\"cubi-preview-tenant\",\"project_id\":\"preview-rps-01\",\"project_revision\":7},\"relationship\":{\"relationship_id\":\"REL-MYC0PMJE-WOMRPY\",\"predecessor_id\":\"A110\",\"successor_id\":"
+    },
+    {
+      "method": "DELETE",
+      "url": "http://127.0.0.1:63355/api/projects/preview-rps-01/p6/relationships/REL-MYC0PSUA-XHX1SZ",
+      "postData": "{\"expected_revision\":1}",
+      "status": 200,
+      "contentType": "application/json",
+      "response": "{\"contract_version\":\"p6-relationship-api.v1\",\"kind\":\"p6_relationship_delete\",\"scope\":{\"tenant_id\":\"cubi-preview-tenant\",\"project_id\":\"preview-rps-01\",\"project_revision\":7},\"relationship_id\":\"REL-MYC0PSUA-XHX1SZ\",\"deleted\":true}"
+    },
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:63355/api/projects/preview-rps-01/p6/relationships",
+      "postData": "{\"relationship_id\":\"REL-MYC0RCDN-AIRZIQ\",\"predecessor_id\":\"A150\",\"successor_id\":\"A190\",\"relationship_type\":\"FS\",\"lag_value\":\"0\",\"lag_unit\":\"working-day\"}",
+      "status": 200,
+      "contentType": "application/json",
+      "response": "{\"contract_version\":\"p6-relationship-api.v1\",\"kind\":\"p6_relationship\",\"scope\":{\"tenant_id\":\"cubi-preview-tenant\",\"project_id\":\"preview-rps-01\",\"project_revision\":7},\"relationship\":{\"relationship_id\":\"REL-MYC0RCDN-AIRZIQ\",\"predecessor_id\":\"A150\",\"successor_id\":"
+    },
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:63355/api/projects/preview-rps-01/p6/relationships",
+      "postData": "{\"relationship_id\":\"REL-MYC0RJZS-U7JK4E\",\"predecessor_id\":\"A190\",\"successor_id\":\"A210\",\"relationship_type\":\"SS\",\"lag_value\":\"0\",\"lag_unit\":\"working-day\"}",
+      "status": 200,
+      "contentType": "application/json",
+      "response": "{\"contract_version\":\"p6-relationship-api.v1\",\"kind\":\"p6_relationship\",\"scope\":{\"tenant_id\":\"cubi-preview-tenant\",\"project_id\":\"preview-rps-01\",\"project_revision\":7},\"relationship\":{\"relationship_id\":\"REL-MYC0RJZS-U7JK4E\",\"predecessor_id\":\"A190\",\"successor_id\":"
+    },
+    {
+      "method": "PATCH",
+      "url": "http://127.0.0.1:63355/api/projects/preview-rps-01/p6/relationships/REL-RPS-150",
+      "postData": "{\"expected_revision\":1,\"predecessor_id\":\"A145\",\"successor_id\":\"A155\",\"relationship_type\":\"FS\",\"lag_value\":\"1\",\"lag_unit\":\"working-day\"}",
+      "status": 200,
+      "contentType": "application/json",
+      "response": "{\"contract_version\":\"p6-relationship-api.v1\",\"kind\":\"p6_relationship\",\"scope\":{\"tenant_id\":\"cubi-preview-tenant\",\"project_id\":\"preview-rps-01\",\"project_revision\":7},\"relationship\":{\"relationship_id\":\"REL-RPS-150\",\"predecessor_id\":\"A145\",\"successor_id\":\"A155\",\""
+    },
+    {
+      "method": "PATCH",
+      "url": "http://127.0.0.1:63355/api/projects/preview-rps-01/p6/relationships/REL-RPS-185",
+      "postData": "{\"expected_revision\":1,\"predecessor_id\":\"A155\",\"successor_id\":\"A180\",\"relationship_type\":\"FS\",\"lag_value\":\"2\",\"lag_unit\":\"working-day\"}",
+      "status": 200,
+      "contentType": "application/json",
+      "response": "{\"contract_version\":\"p6-relationship-api.v1\",\"kind\":\"p6_relationship\",\"scope\":{\"tenant_id\":\"cubi-preview-tenant\",\"project_id\":\"preview-rps-01\",\"project_revision\":7},\"relationship\":{\"relationship_id\":\"REL-RPS-185\",\"predecessor_id\":\"A155\",\"successor_id\":\"A180\",\""
+    },
+    {
+      "method": "PATCH",
+      "url": "http://127.0.0.1:63355/api/projects/preview-rps-01/p6/relationships/REL-RPS-190",
+      "postData": "{\"expected_revision\":1,\"predecessor_id\":\"A180\",\"successor_id\":\"A190\",\"relationship_type\":\"FS\",\"lag_value\":\"1\",\"lag_unit\":\"working-day\"}",
+      "status": 200,
+      "contentType": "application/json",
+      "response": "{\"contract_version\":\"p6-relationship-api.v1\",\"kind\":\"p6_relationship\",\"scope\":{\"tenant_id\":\"cubi-preview-tenant\",\"project_id\":\"preview-rps-01\",\"project_revision\":7},\"relationship\":{\"relationship_id\":\"REL-RPS-190\",\"predecessor_id\":\"A180\",\"successor_id\":\"A190\",\""
+    },
+    {
+      "method": "PATCH",
+      "url": "http://127.0.0.1:63355/api/projects/preview-rps-01/p6/relationships/REL-RPS-200",
+      "postData": "{\"expected_revision\":1,\"predecessor_id\":\"A190\",\"successor_id\":\"A200\",\"relationship_type\":\"FS\",\"lag_value\":\"2\",\"lag_unit\":\"working-day\"}",
+      "status": 200,
+      "contentType": "application/json",
+      "response": "{\"contract_version\":\"p6-relationship-api.v1\",\"kind\":\"p6_relationship\",\"scope\":{\"tenant_id\":\"cubi-preview-tenant\",\"project_id\":\"preview-rps-01\",\"project_revision\":7},\"relationship\":{\"relationship_id\":\"REL-RPS-200\",\"predecessor_id\":\"A190\",\"successor_id\":\"A200\",\""
+    }
+  ],
+  "dissolveWrites": [
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:63355/api/projects/preview-rps-01/p6/activities/A155/dissolve",
+      "postData": "{\"contract_version\":\"p6-activity-dissolve.v1\",\"expected_revision\":1,\"idempotency_key\":\"8a4d69c5-50ce-46fd-90e3-5d3da59e9b15\",\"retain_lag\":true}",
+      "status": 200,
+      "contentType": "application/json",
+      "response": "{\"kind\":\"activity_dissolve\",\"activity_id\":\"A155\",\"created_relationships\":[\"REL-DISSOLVE-REL-RPS-150-REL-RPS-185\"],\"removed_relationships\":[\"REL-RPS-150\",\"REL-RPS-185\"],\"project_revision\":8,\"contract_version\":\"p6-activity-dissolve.v1\"}"
+    },
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:63355/api/projects/preview-rps-01/p6/activities/A190/dissolve",
+      "postData": "{\"contract_version\":\"p6-activity-dissolve.v1\",\"expected_revision\":1,\"idempotency_key\":\"a4e1bc83-eff2-4ad4-9778-2784923e7436\",\"retain_lag\":false}",
+      "status": 200,
+      "contentType": "application/json",
+      "response": "{\"kind\":\"activity_dissolve\",\"activity_id\":\"A190\",\"created_relationships\":[\"REL-DISSOLVE-REL-MYC0RCDN-AIRZIQ-REL-MYC0RJZS-U7JK4E\",\"REL-DISSOLVE-REL-MYC0RCDN-AIRZIQ-REL-RPS-200\",\"REL-DISSOLVE-REL-RPS-190-REL-MYC0RJZS-U7JK4E\",\"REL-DISSOLVE-REL-RPS-190-REL-RPS-200"
+    }
+  ],
+  "scheduleWrites": [
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:63355/api/projects/preview-rps-01/p6/activities/A155/dissolve"
+    },
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:63355/api/projects/preview-rps-01/p6/activities/A190/dissolve"
+    }
+  ],
+  "passed": 13,
+  "failed": 0,
+  "status": "passed"
+}

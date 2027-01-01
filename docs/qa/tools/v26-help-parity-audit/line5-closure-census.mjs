@@ -71,8 +71,8 @@ const EXPECT = {
     // KB-03 moves one row across the line and no other: ENG-KEY-K136 (Help's Online Help, Ctrl+Alt+F1) leaves
     // DOCUMENTED DIVERGENCE because the sentence it carried - "CUBI's Help surface is the product's own
     // documentation page" - describes the menu that 9fd321013 (#2271, ADM-004b) superseded. The shipped shell
-    // has the row (apps/web/src/workspace-desktop-shell.ts:2256-2263 with accessKey "o" at :1239 and
-    // shortcut.online-help at :2643), the chord table pins it (workspace-desktop-shell.test.ts:1959-1969), and
+    // has the row (apps/web/src/workspace-desktop-shell.ts:2317-2324 with accessKey "o" at :1239 and
+    // shortcut.online-help at :2643), the chord table pins it (workspace-desktop-shell.test.ts:1961-1971), and
     // the re-staged stage44 probe on gitHead 45d2c2b05 measured the press opening the Oracle topic page for the
     // active window beside the /documentation/ tab that Ctrl+F1 had just opened. The blocked set does not move:
     // K130 stays BLOCKED, and KB-03 re-earned its text rather than its verdict - the row is blocked on the
@@ -125,7 +125,15 @@ const EXPECT = {
     // PARTIAL rather than MATCH because Help's own next step is still unreachable - Ch.6's Update Progress takes
     // "all highlighted activities in the Gantt Chart" (pages.txt:15079-15080) and the band has no channel to the
     // server. The verdict table's reason names that ceiling; the count is the tool's, not a typed wish.
-    statuses: { MATCH: 84, PARTIAL: 28, GAP: 15, ENTERPRISE_SCOPE: 6, DOCUMENTED_DIVERGENCE: 5, P6_DESKTOP_ONLY: 1 },
+    // TB-FUNC-01/02 moves `Edit Toolbar > Dissolve` off GAP for a different reason: the route is now served and
+    // every surface dispatches the real command, so the row is no longer "CUBI lacks it". It then sat on PARTIAL
+    // while the verdict named two missing behaviours - no User Preferences field behind retain_lag, and no
+    // served-browser click on a row that qualifies. Both closed: the Calculations box is the field the write reads,
+    // and run 53079712909 graded these 13 legs on cd24cdf0e at 13 pass / 0 fail, booked through
+    // scenario-register-row-sync.mjs (which refuses an artifact whose gitHead is not the head booked). That makes
+    // 84/29 into 85/28; run 52829935618 stays booked in the verdict as the leg that measured the refusal sentence
+    // while the qualified row was still believed missing.
+    statuses: { MATCH: 85, PARTIAL: 28, GAP: 14, ENTERPRISE_SCOPE: 6, DOCUMENTED_DIVERGENCE: 5, P6_DESKTOP_ONLY: 1 },
   },
   // The harness rows line 5 made CI-attestable (the six CB-53 conversions, the three CB-52 re-scores, the two
   // CB-55 conversions, the two CB-58 conversions, the WS-009/WS-010 new harnesses, the six ACT-group rows and the
@@ -152,7 +160,16 @@ const EXPECT = {
       // also what re-pins this number: 46 observations on 714a139ea became 48 when the CB-63 scenarios joined the
       // suite (the two earlier CB-63 witness attempts, 51266875169 and 51272163320, scored nothing here because each
       // died at 32 of 33) and 51 on the landed CB-62c head - the three ids above are read out of that artifact.
-      "toolbar-rails-v26": "51", "context-menus-v26": "95",
+      "toolbar-rails-v26": "51",
+      // context-menus-v26 sat at 95 while the four right-click rows that write were withheld (§9 kept the audit off
+      // seeded rows, so the harness could open a menu but never press the item). They are executed now: the creates
+      // land on the WBS element and the Gantt bar under the pointer, the prefill follows the bar rather than the last
+      // selection, opening the form writes nothing, delete asks first and a "no" posts nothing, an accepted delete
+      // posts exactly one activity operation on that row, the cascade confirmation appears only where dependents
+      // exist, and the fixture totals come back net-zero in English and in Persian/RTL - 30 more scenarios, scored
+      // from artifact context-menus-v26.mjs-witness-ci-53072623690 on 7dc94b49c through scenario-register-row-sync,
+      // which is the same tool that re-pins this number and refuses an artifact whose gitHead is not the head booked.
+      "context-menus-v26": "125",
       // CB-62b had to change these two rails harnesses to show their toolbar before acting on it (a family that
       // Help hides by default is absent on first run), which made their 2026-12-15 local evidence directories
       // describe code that no longer exists. The CB-62c witness batch that re-scored toolbar-rails-v26 certified

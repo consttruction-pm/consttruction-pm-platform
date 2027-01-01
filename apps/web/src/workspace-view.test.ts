@@ -4852,8 +4852,8 @@ test("CB-32: Edit > Dissolve is gated only by Help's rule for the row under the 
   const lonely = { ...wbsActivityState(), selectedActivityId: "A-1" };
   // Typed against the menu builder's own state parameter: withRelationships returns a
   // WorkspaceState whose selectedActivityId is nullable, so `typeof lonely` is too narrow.
-  const dissolveItem = (target: Parameters<typeof workspaceMenuItems>[0]["state"]) => workspaceMenuItems(
-    { state: target, options: { canWrite: true } },
+  const dissolveItem = (target: Parameters<typeof workspaceMenuItems>[0]["state"], canWrite = true) => workspaceMenuItems(
+    { state: target, options: { canWrite } },
     { kind: "table-activity", activityId: "A-1", anchor: {} as HTMLElement },
   ).find((item) => item.command === "edit.dissolve");
   const rel = (id: string, predecessorId: string, successorId: string, type: "FS" | "FF") => ({

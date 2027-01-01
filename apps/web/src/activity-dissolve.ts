@@ -143,6 +143,12 @@ export type DissolvePlan = {
   /** Predecessor and successor rows the plan was built from, for the confirmation text. */
   predecessorIds: string[];
   successorIds: string[];
+  /**
+   * The rule the plan was built under, carried out rather than left implicit. A confirmation that
+   * inferred it from `created` could not tell a retained 0d (0d + 0d) from a dropped one, and so
+   * could not say which box decided the rejoin - which is the sentence the operator needs.
+   */
+  retainLag: boolean;
 };
 
 /**
@@ -224,6 +230,7 @@ export function dissolvePlan(
     removed: [...predecessors, ...successors].map((row) => row.id),
     predecessorIds: predecessors.map((row) => row.predecessorId),
     successorIds: successors.map((row) => row.successorId),
+    retainLag: options.retainLag === true,
   };
 }
 

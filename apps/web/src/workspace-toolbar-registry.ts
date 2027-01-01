@@ -1,4 +1,7 @@
 import type { DesktopCommand, LocalizedLabel } from "./workspace-desktop-shell.js";
+// Type-only: the Dissolve precondition shape is the client contract's own
+// (apps/web/src/activity-dissolve.ts::dissolveRefusal).
+import type { DissolveRefusal } from "./activity-dissolve.js";
 import type { WorkspaceMenuKey } from "./workspace-model.js";
 import type { WorkspaceIconName } from "./workspace-icons.js";
 // Value import on purpose: the ids are read while the registry is built, not merely typed.
@@ -85,14 +88,23 @@ export type ToolbarCapabilities = {
   hasSelectedActivity: boolean;
   hasMultiSelection: boolean;
   hasActivities: boolean;
-  hasRelationships: boolean; selectedDissolvable?: boolean; // Help p.16: the selected row holds a link in and a link out.
+  hasRelationships: boolean;
+  /**
+   * Help's Dissolve precondition for the selected row, read off the relationships the host
+   * loaded (apps/web/src/activity-dissolve.ts::dissolveRefusal): `null` when the activity has
+   * both a predecessor and a successor, otherwise the half that is missing
+   * (pages.txt:11287-11288). Undefined means the host did not measure this row, which is
+   * the case `selectedDissolvable` below answers.
+   */
+  dissolveRefusal?: DissolveRefusal | null;
+  selectedDissolvable?: boolean; // Help p.16: the selected row holds a link in and a link out.
   hasLayout: boolean;
   canUndoLayout: boolean;
   canRedoLayout: boolean;
   groupByWbs: boolean;
   canAdminister: boolean;
   canOpenFieldChooser: boolean;
-  /** Stored assignment periods, the same fact the View menu's Show-on-Top rows read (main.ts:5855). */
+  /** Stored assignment periods, the same fact the View menu's Show-on-Top rows read (main.ts:5964). */
   hasAssignmentPeriods?: boolean;
 };
 
@@ -114,7 +126,7 @@ export type ToolbarContext = {
   /**
    * CB-69: Help Ch.2's Tools toolbar row (:3155-3162, printed p.32 of 93) is a toggle, so the rail's
    * checked state is the same `progressSpotlight` field the View menu row reads
-   * (workspace-desktop-shell.ts:1650-1662). Undefined outside a state that can spotlight.
+   * (workspace-desktop-shell.ts:1751 reads it, :653 declares it). Undefined outside a state that can spotlight.
    */
   progressSpotlight?: boolean;
   /**
@@ -128,7 +140,21 @@ export type ToolbarCommandTarget =
   | { kind: "command"; command: DesktopCommand }
   | { kind: "window"; window: WorkspaceMenuKey }
   | { kind: "rail"; action: string }
-  | { kind: "fullscreen" };
+  | { kind: "fullscreen" }
+  /**
+   * There is no behaviour to run. TB-FUNC-03 added this state because four rows used to carry the
+   * nearest working command as their target - `edit.fill-down` named `edit.select-all`,
+   * `publish.pdf` and `publish.excel` named `file.print`, `project.additional-activities` named
+   * `workspace.refresh` - while sitting permanently disabled. Today that is invisible:
+   * `targetAttributes` in workspace-toolbar-view.ts emits no dispatch attribute for a disabled
+   * button, so nothing can fire the stand-in, and the button ships `aria-disabled` with the reason
+   * in its title. But the registry was still asserting a false equivalence - Fill Down *is* Select
+   * All - and the invariant test skipped a row that "is never enabled", so the first commit to
+   * soften one `always(...)` reason would have lit a control that runs something else. `none` is
+   * the only target a row may hold with no behaviour, and workspace-toolbar-rails.test.ts pins
+   * that such a row stays disabled in every window, which is what makes it unreachable.
+   */
+  | { kind: "none" };
 
 export type ToolbarCommandAction =
   | "move"
@@ -180,11 +206,15 @@ const R = {
   // /api/projects/<id>/p6/activities/<id>/dissolve path (src/construction_pm/http/wsgi.py:163-171)
   // and it replies. Served end to end in tests/test_dissolve_production_composition.py: the POST
   // dissolves the row and the store holds the rejoined link, Retain lag carries both sides of the
-  // row into that link, a reader is refused, and another tenant's rows stay where they are. What
-  // greys a row now is Help's own precondition (pages.txt:11287-11288): the activity needs a
-  // predecessor AND a successor. The contract is apps/web/src/activity-dissolve.ts and the flow -
-  // confirm, arm the key, send, read the receipt back, refresh the rewired rows - is activity-dissolve-command.ts.
+  // row into that link, a reader is refused, and another tenant's rows stay where they are.
   dissolve: reason("Help's Dissolve deletes the selected activity and rejoins its predecessor to its successors; the row needs an activity that holds both, so its links can be rejoined", "Dissolve در Help فعالیت انتخاب‌شده را حذف و پیشین آن را به پسین‌هایش وصل می‌کند؛ ردیف فعالیتی می‌خواهد هم پیش‌نیاز و هم پس‌نیاز داشته باشد تا پیوندهایش دوباره وصل شوند"),
+  // When the host hands the measured refusal (apps/web/src/main.ts reads it off the
+  // relationships this session loaded) the row names the half that is missing instead of
+  // repeating the precondition, worded exactly as workspace-desktop-shell.ts words it so
+  // the rail and the Edit menu cannot disagree.
+  dissolveNoPredecessor: reason("Dissolve needs a predecessor and a successor; the selected activity has no predecessor", "انحلال به پیشین و پسین نیاز دارد؛ فعالیت انتخاب‌شده پیشین ندارد"),
+  dissolveNoSuccessor: reason("Dissolve needs a predecessor and a successor; the selected activity has no successor", "انحلال به پیشین و پسین نیاز دارد؛ فعالیت انتخاب‌شده پسین ندارد"),
+  dissolveLinksUnknown: reason("Dissolve needs the selected activity's relationships; this window has not loaded them", "انحلال به روابط فعالیت انتخاب‌شده نیاز دارد؛ این پنجره روابط را بارگذاری نکرده است"),
   additional: reason("CUBI keeps one canonical Activities window per project; use the window tabs instead of a second table", "CUBI برای هر پروژه یک پنجرهٔ فعالیت متعارف نگه می‌دارد؛ به‌جای جدول دوم از زبانه‌های پنجره استفاده کنید"),
   // Chapter 2 audit rule: a disabled command states why it is disabled and where the
   // capability actually lives. A blanket "not available yet" is only allowed when no
@@ -216,10 +246,10 @@ const R = {
   wbsGroup: reason("Group the activity table by WBS to use hierarchy commands", "برای فرمان‌های سلسله‌مراتب، جدول فعالیت را بر اساس WBS گروه‌بندی کنید"),
   multi: reason("Select at least two activities to unlink", "برای قطع پیوند، دست‌کم دو فعالیت را انتخاب کنید"),
   relationships: reason("This project has no persisted relationships", "این پروژه رابطهٔ ذخیره‌شده‌ای ندارد"),
-  // Same wording the View menu row ships (workspace-desktop-shell.ts:863), so the rail and the menu
+  // Same wording the View menu row ships (workspace-desktop-shell.ts:879), so the rail and the menu
   // cannot describe the missing data differently.
   assignmentPeriods: reason("This project stores no assignment periods to show", "این پروژه دورهٔ تخصیصی برای نمایش ذخیره نکرده است"),
-  // CB-69: these two sentences are the View menu row's own (workspace-desktop-shell.ts:928-929), kept
+  // CB-69: these two sentences are the View menu row's own (workspace-desktop-shell.ts:944-945), kept
   // word-for-word here so the rail and the menu cannot describe the missing data differently.
   spotlightNoGantt: reason("Progress Spotlight highlights rows in the Gantt Chart; show the Gantt pane first", "نورافکن پیشرفت ردیف‌ها را در نمودار گانت پررنگ می‌کند؛ ابتدا پنل گانت را نمایش دهید"),
   spotlightNoDataDate: reason("Progress Spotlight measures from the project's Data Date; this project exposes none yet", "نورافکن پیشرفت را از تاریخ دادهٔ پروژه می‌سنجد؛ این پروژه هنوز تاریخ داده‌ای ندارد"),
@@ -263,6 +293,8 @@ const cmd = (
 const win = (window: WorkspaceMenuKey): ToolbarCommandTarget => ({ kind: "window", window });
 const run = (command: DesktopCommand): ToolbarCommandTarget => ({ kind: "command", command });
 const rail = (action: string): ToolbarCommandTarget => ({ kind: "rail", action });
+/** TB-FUNC-03: the target a row carries when no behaviour exists; see the `none` state above. */
+const noTarget = (): ToolbarCommandTarget => ({ kind: "none" });
 
 export const TOOLBAR_COMMANDS: readonly ToolbarCommandDefinition[] = [
   // Left rail — navigation destinations.
@@ -315,7 +347,7 @@ export const TOOLBAR_COMMANDS: readonly ToolbarCommandDefinition[] = [
   // disabled with "not available yet" contradicted the shipped behaviour, so it opens
   // the page where the command lives.
   cmd("project.baselines", { en: "Baselines", fa: "خطوط مبنا" }, "baseline", ["project-tools", "project"], win("cost"), { tooltip: { en: "Stored baselines and schedule capture", fa: "مبنای ذخیره‌شده و ثبت زمان‌بندی" } }),
-  cmd("project.additional-activities", { en: "Additional Activities View", fa: "نمای فعالیت‌های بیشتر" }, "activity", ["project-tools"], run("workspace.refresh"), { disabledReason: always(R.additional) }),
+  cmd("project.additional-activities", { en: "Additional Activities View", fa: "نمای فعالیت‌های بیشتر" }, "activity", ["project-tools"], noTarget(), { disabledReason: always(R.additional) }),
   cmd("planning.add-wbs", { en: "Add WBS", fa: "افزودن WBS" }, "tree", ["planning", "activity"], run("project.add-wbs")),
   cmd("planning.add-activity", { en: "Add Activity", fa: "افزودن فعالیت" }, "plus", ["planning", "activity"], run("project.add-activity"), { windows: scheduleOnly, disabledReason: whenWindow(scheduleOnly, (context) => (context.capabilities.hasWbs ? null : R.wbs)) }),
   cmd("planning.collapse-to", { en: "Collapse To", fa: "بستن تا" }, "collapseTo", ["planning", "critical-check"], run("view.collapse-to"), { windows: chartWindows, disabledReason: whenWindow(chartWindows, (context) => (context.capabilities.hasWbs && context.capabilities.groupByWbs ? null : R.wbsGroup)) }),
@@ -344,13 +376,29 @@ export const TOOLBAR_COMMANDS: readonly ToolbarCommandDefinition[] = [
   cmd("edit.select-all", { en: "Select All", fa: "انتخاب همه" }, "check", ["edit", "find"], run("edit.select-all"), { windows: scheduleOnly, disabledReason: whenWindow(scheduleOnly, (context) => (context.capabilities.hasActivities ? null : R.activities)) }),
   cmd("edit.link", { en: "Link", fa: "پیوند" }, "link", ["edit"], run("edit.link"), { windows: scheduleOnly, disabledReason: whenWindow(scheduleOnly, (context) => (context.capabilities.hasSelectedActivity ? null : R.selection)) }),
   cmd("edit.unlink", { en: "Unlink", fa: "قطع پیوند" }, "unlink", ["edit"], run("edit.unlink"), { windows: scheduleOnly, disabledReason: whenWindow(scheduleOnly, (context) => (!context.capabilities.hasMultiSelection ? R.multi : context.capabilities.hasRelationships ? null : R.relationships)) }),
-  cmd("edit.fill-down", { en: "Fill Down", fa: "پرکردن به پایین" }, "fill", ["edit"], run("edit.select-all"), { windows: scheduleOnly, disabledReason: always(R.fillDown) }),
+  cmd("edit.fill-down", { en: "Fill Down", fa: "پرکردن به پایین" }, "fill", ["edit"], noTarget(), { windows: scheduleOnly, disabledReason: always(R.fillDown) }),
   // Help's window column for Dissolve is Activities (pages.txt:2920-2926), so the row sits in the
   // schedule window only; the earlier chartWindows scope is what pulled the retired WBS-band reading
-  // into the rail. The target is the command itself now that the family answers the canonical path,
-  // and the gate is Help's precondition rather than a missing route: R.dissolve speaks when the
-  // selected row does not hold a link in and a link out (pages.txt:11287-11288).
-  cmd("edit.dissolve", { en: "Dissolve", fa: "انحلال" }, "dissolve", ["edit"], run("edit.dissolve"), { windows: scheduleOnly, disabledReason: whenWindow(scheduleOnly, (context) => (context.capabilities.selectedDissolvable === true ? null : (context.capabilities.hasSelectedActivity ? R.dissolve : R.selection))) }),
+  // into the rail. The target is the command itself: main.ts posts the write that
+  // apps/web/src/activity-dissolve.ts describes against POST
+  // /api/projects/<id>/p6/activities/<activity>/dissolve through activity-dissolve-command.ts,
+  // against the family production_composition.py mounts (dissolve_routes.py), which answers the
+  // canonical path. The gate is Help's precondition, never a missing route: with the measured
+  // refusal the row names the half that is missing, otherwise R.dissolve states Help's rule
+  // for the row (pages.txt:11287-11288).
+  cmd("edit.dissolve", { en: "Dissolve", fa: "انحلال" }, "dissolve", ["edit"], run("edit.dissolve"), { windows: scheduleOnly, disabledReason: whenWindow(scheduleOnly, (context) => {
+    switch (context.capabilities.dissolveRefusal) {
+      case undefined:
+        return context.capabilities.selectedDissolvable === true
+          ? null
+          : (context.capabilities.hasSelectedActivity ? R.dissolve : R.selection);
+      case null: return null;
+      case "NO_ACTIVITY": return R.selection;
+      case "NO_PREDECESSOR": return R.dissolveNoPredecessor;
+      case "NO_SUCCESSOR": return R.dissolveNoSuccessor;
+      default: return R.dissolveLinksUnknown;
+    }
+  }) }),
 
   // Right rail — Layout.
   cmd("layout.open", { en: "Open Layout", fa: "بازکردن چیدمان" }, "folder", ["layout"], run("layout.open"), { windows: scheduleOnly, disabledReason: whenWindow(scheduleOnly, (context) => (context.capabilities.canOpenFieldChooser ? null : R.fields)) }),
@@ -506,8 +554,8 @@ export const TOOLBAR_COMMANDS: readonly ToolbarCommandDefinition[] = [
   cmd("dict.global-codes", { en: "Global Activity Codes", fa: "کدهای فعالیت سراسری" }, "network", ["dictionaries"], run("dialog.global-codes"), { tooltip: { en: "Open the Global Activity Codes catalogue (Help: activity codes the whole tenant shares)", fa: "باز کردن کتابخانهٔ کدهای فعالیت سراسری (Help: کدهای فعالیتی که کل مشتری آن‌ها را مشترک‌اند)" } }),
 
   // Right rail — Publish.
-  cmd("publish.pdf", { en: "Publish to PDF", fa: "انتشار به PDF" }, "export", ["publish"], run("file.print"), { disabledReason: always(R.publish) }),
-  cmd("publish.excel", { en: "Publish to Excel", fa: "انتشار به Excel" }, "excel", ["publish"], run("file.print"), { disabledReason: always(R.publish) }),
+  cmd("publish.pdf", { en: "Publish to PDF", fa: "انتشار به PDF" }, "export", ["publish"], noTarget(), { disabledReason: always(R.publish) }),
+  cmd("publish.excel", { en: "Publish to Excel", fa: "انتشار به Excel" }, "excel", ["publish"], noTarget(), { disabledReason: always(R.publish) }),
   // PUB-001: the Project Web Site Publisher ships (Help Ch.10, printed pp.1-5 of 5), so the
   // Publish rail button opens the same window the Tools menu row opens over p6-project-website.v1.
   cmd("publish.web", { en: "Publish to Web Site", fa: "انتشار به وب" }, "workspace", ["publish"], run("tools.publish.site")),
@@ -574,7 +622,7 @@ export const TOOLBAR_COMMANDS: readonly ToolbarCommandDefinition[] = [
   // at :5969 = printed p.77 of 93) documents a button that "Opens the Store Period Performance dialog box". The
   // command, the Alt-T, O chord (pages.txt:2183) and the Tools menu row already shipped; only the toolbar button was
   // missing, so the Help row had no registry entry to point at. It runs the same command the menu row runs
-  // (apps/web/src/main.ts:3951), and it carries no `windows` restriction because that command activates a window
+  // (apps/web/src/main.ts:3959), and it carries no `windows` restriction because that command activates a window
   // rather than acting on the one in view — the same shape as tools.monitor-thresholds at :468.
   cmd("tools.period-performance", { en: "Store Period Performance", fa: "ذخیرهٔ عملکرد دوره" }, "progress", ["tools", "schedule"], run("tools.period-performance"), { tooltip: { en: "Store period performance for the open project's stored periods (Alt-T, O)", fa: "ذخیرهٔ عملکرد دوره برای دوره‌های ذخیره‌شدهٔ پروژهٔ باز (Alt-T, O)" } }),
 
@@ -595,7 +643,7 @@ export const TOOLBAR_COMMANDS: readonly ToolbarCommandDefinition[] = [
   // Chart." The row's window column is Activities and Ch.6's procedure names this same icon
   // (:15102-15104, "choose View, Progress Spotlight, or click [icon] on the Tools toolbar"), so the button
   // belongs on the schedule window and flips the very field the View menu row flips
-  // (workspace-desktop-shell.ts:1650-1662) - one state, two surfaces, as Help describes them.
+  // (workspace-desktop-shell.ts:1751 reads it, :653 declares it) - one state, two surfaces, as Help describes them.
   // It greys out only where the curtain cannot exist: outside the Activities window (whenWindow), with the
   // Gantt pane hidden, or with no data date to measure the band from. Help's other sentence - spotlighting
   // "turns off automatic scheduling" (:15056-15059) - is stated inside the window rather than here,

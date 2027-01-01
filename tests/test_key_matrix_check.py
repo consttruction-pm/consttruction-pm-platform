@@ -56,7 +56,10 @@ same sentence, because a cell can name a commit a reader can open and still poin
 - ``register-path-claims.mjs --check`` is green on the committed table, and the repairs it attests are read back out of
   that table rather than quoted from this file: the keyboard row that cited ``shell.ts:2004`` - a file the repository
   has never carried, three lines from where its menu row actually sits - resolves to
-  ``apps/web/src/workspace-desktop-shell.ts:2007``, the ``Tools Toolbar`` route cite moved off the blank line it was
+``apps/web/src/workspace-desktop-shell.ts`` at the numbered row its prose names (the number moves with every landing
+above it, which is why the leg below pins each cite by the statement it must land on rather than by its digits), the
+``Tools Toolbar`` route cite moved off
+  the blank line it was
   resting on and onto ``_parse_scope``, and every keyboard cite that abbreviated ``pages.txt`` is ``cell-qualified`` to
   a corpus the same cell names;
 - ``KEY_PATH_CONTROL=1`` plants all four refusals plus four negative controls outside the checkout, so a plant that
@@ -1508,7 +1511,7 @@ def _md_claims() -> list[list[str]]:
 def test_the_path_claims_table_matches_the_committed_register() -> None:
     """COV-04: every file a ledger names is one a reader can open, and the table says how it was settled.
 
-    ``--check`` re-scans the five source ledgers cell by cell, resolves each of the 396 cites the published registers
+    ``--check`` re-scans the five source ledgers cell by cell, resolves each of the 399 cites the published registers
     print against ``git ls-files``, and refuses two things at once: a table that has drifted from that derivation, and
     any cite in a state outside full-path / suffix-unique / basename-unique / cell-qualified. Before this unit the
     measurement was 22 refuses - 18 bare ``pages.txt`` cites in cells that name none of the six corpora that file is
@@ -1544,13 +1547,24 @@ def test_the_path_claims_table_matches_the_committed_register() -> None:
     assert all(r[5] not in PATH_REFUSALS for r in rows), [r for r in rows if r[5] in PATH_REFUSALS][:3]
 
     cell = {(r[0], r[1], r[4]): r for r in rows}
-    # K133's three cites named a file that has never existed, and were three lines short besides.
-    for cite, needle in (("apps/web/src/workspace-desktop-shell.ts:2007", "project.schedule-options"),
-                         ("apps/web/src/workspace-desktop-shell.ts:2069", "tools.level-resources"),
-                         ("apps/web/src/workspace-desktop-shell.ts:2369", "toolbar.schedule-options")):
-        row = cell[("keyboard", "ENG-KEY-K133", cite)]
+    # K133's three cites named a file that has never existed, and were three lines short besides. They are pinned by
+    # the row each must land on rather than by its digits, because every landing above them moves the number - and the
+    # generator reads those numbers out of the current tree (build-key-matrix.mjs, shellRowCite), so the register and
+    # this leg can only agree by going to the same source.
+    k133 = [r for r in rows if r[0] == "keyboard" and r[1] == "ENG-KEY-K133"
+            and r[4].startswith("apps/web/src/workspace-desktop-shell.ts:")]
+    assert len(k133) == 4, "K133 publishes %d shell cites, not the four this leg reads" % len(k133)
+    for anchor in ('id: "project.schedule-options"', 'id: "tools.level-resources"', 'id: "toolbar.schedule-options"'):
+        hits = [r for r in k133 if anchor in r[9]]
+        assert len(hits) == 1, "no unique K133 cite lands on %s - the cites are %s" % (
+            anchor, [r[4] for r in k133])
+        row = hits[0]
         assert row[5] == "full-path", row
-        assert needle in row[9], "the cite resolves but not to the row it claims: %s" % row[-1]
+        assert re.search(r":\d+$", row[4]), "the cite lost the line number it is claimed on: %s" % row[4]
+        # The claim is about the tree, not about the table: the numbered line has to be the row the prose names.
+        cited = io.open(REPO / row[6], encoding="utf-8", errors="replace").read().splitlines()
+        line = cited[int(row[4].rsplit(":", 1)[1]) - 1]
+        assert anchor in line, "the cite resolves elsewhere than the row it claims: %s -> %s" % (row[4], line[:90])
     assert not [r for r in rows if re.search(r"(^|/)shell\.ts:", r[4])], "a bare shell.ts cite is published again"
     # The shared basename is allowed only where the same cell says which corpus it means.
     k023 = [r for r in rows if r[1] == "ENG-KEY-K023" and r[4].startswith("pages.txt:")]
@@ -1632,8 +1646,8 @@ def test_the_markdown_path_claims_table_matches_the_committed_prose() -> None:
     One of those pins found a defect the guard itself cannot see. ``workspace-view.ts:5448`` was published in the
     toolbar parity note as "the measured context sentence" CB-32 substituted for ``edit.dissolve``'s unconditional
     disabled reason; the cite resolves to a non-blank line today, so ``--check`` accepts it, but 5448 is now the
-    calendar-register table and the dissolve sentence sits at 7207. Rewritten to name both, the drifted number kept as
-    history rather than as a coordinate. That class - openable and still aiming elsewhere - is what COV-06 is for.
+    calendar-register table (5460 on this head) and the sentence it named sat at 7207 until this branch deleted it
+    as untrue, leaving :7224-7225. The drifted number stays recorded as history, not as a coordinate. COV-06 is for it.
     """
 
     _require_node()
@@ -1663,18 +1677,50 @@ def test_the_markdown_path_claims_table_matches_the_committed_prose() -> None:
         assert docs.get(doc), "the scan stopped reading %s" % doc
 
     cell = {(r[0], r[3]): r for r in rows}
+    def cited_text(row):
+        """The source lines a cite names, read out of the tree rather than out of the derived table."""
+
+        spec = row[3].rsplit(":", 1)[1]
+        lo, _, hi = spec.partition("-")
+        src = io.open(REPO / row[5], encoding="utf-8", errors="replace").read().splitlines()
+        return "\n".join(src[int(lo) - 1:int(hi or lo)])
+
+    def published(doc, tail, needle, state=None):
+        """Every published row in `doc` whose cite names `tail` and lands on the line carrying `needle`.
+
+        Keyed by the claim rather than the digits, on purpose: merging origin/main pushed apps/web/src/main.ts 126
+        lines up, so a lookup keyed on the number the table printed last week reports a correct, re-pinned cite as
+        missing - the same quiet displacement this leg exists to catch. Each hit is read back out of the tree, so the
+        register's sentence is held against its source instead of against the table's own echo.
+        """
+
+        named = [r for r in rows if r[0] == doc and r[3].rpartition(":")[0].endswith(tail)]
+        hits = [r for r in named if needle in r[8]]
+        assert hits, "no cite for %s in %s carries %r; it publishes %s" % (
+            tail, doc, needle, sorted({r[3] for r in named})[:8])
+        for row in hits:
+            if state:
+                assert row[4] == state, row
+            assert needle in cited_text(row), "%s no longer lands on the line its prose quotes: %s" % (doc, row[3])
+        return hits
+
     # A corpus named in the same unit may abbreviate; one named in the previous bullet may not. Both states publish.
     cq = cell[("docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md", "pages.txt:8070")]
     assert cq[4] == "cell-qualified" and cq[5] == "docs/reference/help/engineering-v26/pages.txt", cq
     assert cq[7] == "6", "abbreviated against %s corpora, not the six the guard had to choose between" % cq[7]
     fp = cell[("docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md", "docs/reference/help/engineering-v26/pages.txt:22841")]
     assert fp[4] == "full-path" and "Reports tab" in fp[8], fp
-    # The two coordinates D-727 published wrong, read back as the lines that actually carry the claim.
-    # Re-pinned by matched text at every carry: the claim is the boot-time schema report, and every
-    # superseded number stays refused so a stale cite cannot pass.
-    pr = cell[("docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md", "production_runtime.py:2945")]
-    assert pr[4] == "basename-unique" and pr[5] == "src/construction_pm/deployment/production_runtime.py", pr
-    assert "initialize_production_schema" in pr[8], pr
+    # The two coordinates D-727 published wrong, read back as the lines that actually carry the claim. The
+    # repaired ones are found by what they claim rather than by their digits, because every merge moves the
+    # file under them: 84721 added five migration lines above initialize_production_schema and took it from
+    # 2706 to 2711, and main's carry then pinned 2924 - so the number a landing pins is stale the moment the
+    # next one lands, while the claim (the boot-time schema report) is the same sentence all the way through.
+    # Every superseded number is still refused, which is what makes the text lookup the safer reading rather
+    # than a looser one: a cite that names a retired coordinate fails here even if it points at real text.
+    published("docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md", "production_runtime.py", "initialize_production_schema",
+              "basename-unique")
+    published("docs/qa/CUBI_V26_ADMIN_GUIDE_G57530-01_CLOSURE_2026-12-04.md", "workspace-formats.ts", "unitLabel",
+              "full-path")
     for stale_runtime in (
         "production_runtime.py:2670",
         "production_runtime.py:2705",
@@ -1690,17 +1736,22 @@ def test_the_markdown_path_claims_table_matches_the_committed_prose() -> None:
         "production_runtime.py:2861",
         "production_runtime.py:2924",
     ):
-        assert not [r for r in rows if r[3] == stale_runtime], (
-            "the mis-pointed runtime cite is published again"
-        )
-    fmt = cell[("docs/qa/CUBI_V26_ADMIN_GUIDE_G57530-01_CLOSURE_2026-12-04.md", "apps/web/src/workspace-formats.ts:127-130")]
-    assert fmt[4] == "full-path" and "unitLabel" in fmt[8], fmt
+        assert not [r for r in rows if r[3].startswith(stale_runtime)], \
+            "the mis-pointed runtime cite is published again: %s" % stale_runtime
     assert not [r for r in rows if r[3].startswith("workspace-view.ts:5448")], \
         "the dissolve cite that rested on a drifted line is back"
-    reset = cell[("docs/qa/CUBI_V26_LINE5_CLOSURE_2026-12-20.md", "apps/web/src/workspace-toolbar-view.ts:744-749")]
-    assert reset[4] == "full-path" and "reset-rename" in reset[8], reset
-    main = cell[("docs/qa/CUBI_V26_USER_PREFERENCES_PARITY_2026-12-03.md", "apps/web/src/main.ts:8321")]
-    assert main[4] == "full-path" and "updateWorkspaceResourcesPage" in main[8], main
+    published("docs/qa/CUBI_V26_LINE5_CLOSURE_2026-12-20.md", "workspace-toolbar-view.ts", "reset-rename", "full-path")
+    assert not [r for r in rows if r[3].endswith("workspace-toolbar-view.ts:744-749")], \
+        "the reset-rename cite was left on the lines this branch shifted 53 rows upward"
+    # The preferences row's pair and the Administrator remount D-729 quotes. Their numbers are no longer quoted here:
+    # merging origin/main pushed apps/web/src/main.ts up by 126 lines, so the pair sits two lines below where the last
+    # landing put it, and the read-back inside published() is the assertion that the three "left on the lines this
+    # branch pushed down" checks were only ever standing in for.
+    pref = published("docs/qa/CUBI_V26_USER_PREFERENCES_PARITY_2026-12-03.md", "apps/web/src/main.ts",
+                     "calendarMode: state.calendarMode", "full-path")
+    assert len(pref) == 2, "the resources/assignments pair is %s, not the two halves this row quotes" % [r[3] for r in pref]
+    assert len({r[3] for r in pref}) == 2, "one cite carries both halves of the pair: %s" % [r[3] for r in pref]
+    published("docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md", "main.ts", "pendingAdminTab", "basename-unique")
     # Forms that were refused, not merely moved: a clipped path and a cite resting on whitespace.
     assert not [r for r in rows if re.search(r"(^|/)shell\.ts:", r[3])], "a clipped shell.ts cite is published again"
     assert not [r for r in rows if r[3].endswith("job_services_routes.py:175")], "the blank-line route cite is back"
@@ -1714,8 +1765,7 @@ def test_the_markdown_path_claims_table_matches_the_committed_prose() -> None:
                  "docs/qa/tools/v26-help-parity-audit/README.md:204-208",
                  "tests/test_key_matrix_check.py:469-472"):
         assert not [r for r in rows if r[3].endswith(gone)], "the drifted cite %s is published again" % gone
-    needle = cell[("docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md", "lf-needle-audit.py:358")]
-    assert needle[4] == "basename-unique", needle
-    assert "endswith" in needle[8], "the fence's .py filter is no longer the line D-742 names, so that row needs re-measuring"
-    idem = cell[("docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md", "docs/qa/tools/v26-help-parity-audit/README.md:208-213")]
-    assert "idempotent" in idem[8], idem
+    # D-742's fence filter and the README's idempotence paragraph: same rule, same read-back. If either line stops
+    # carrying the sentence the row quotes, the row needs re-measuring, not this lookup re-numbered.
+    published("docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md", "lf-needle-audit.py", "endswith", "basename-unique")
+    published("docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md", "v26-help-parity-audit/README.md", "idempotent")

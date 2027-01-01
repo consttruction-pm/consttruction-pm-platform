@@ -22,7 +22,7 @@ export type { SiteLaunchDecision } from "./workspace-administration.js";
  * disagree with the server. When the answer cannot be read, Launch stays disabled.
  *
  * "Launch" here is the product handing the address to the browser as a new tab, the same way the
- * shell already opens the Help documentation (main.ts:3191). No process is spawned: Help's list is a
+ * shell already opens the Help documentation (main.ts:3199). No process is spawned: Help's list is a
  * Windows exception list whose launch starts the desktop browser, and owner decision D1 keeps the
  * workstation out of this build — the identical shape TOOLS-003 recorded for an external-application
  * command line, where the server answers ``execution: "not_performed"``.

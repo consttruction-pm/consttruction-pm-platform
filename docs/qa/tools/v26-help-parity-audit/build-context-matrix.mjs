@@ -111,7 +111,7 @@ const SYNTHESIZED = [
     label: "Resources by Role",
     help: "Ch.2 p.29 (Resources by Role) / Ch.5 p.29 (Role column)",
     disposition: "DOCUMENTED DIVERGENCE",
-    note: "Help's Assign family names a Resources-by-Role editor. CUBI has no twin window, and the shell comment at apps/web/src/workspace-desktop-shell.ts:694 keeps the row out of the menu rather than pointing it at an unrelated surface; the Roles window reached by Edit > Assign > Roles is the documented-closest capability.",
+    note: "Help's Assign family names a Resources-by-Role editor. CUBI has no twin window, and the shell comment at apps/web/src/workspace-desktop-shell.ts:710 keeps the row out of the menu rather than pointing it at an unrelated surface; the Roles window reached by Edit > Assign > Roles is the documented-closest capability.",
   },
 ];
 
@@ -146,9 +146,35 @@ function classifyNoDelta(surface, item, run) {
   return { status: "FAILED", detail: `clicked but no observable effect (${run.notice ?? "no notice"})` };
 }
 
+/**
+ * A withheld mutating row may only point at a harness that really presses it.
+ *
+ * The matrix's own reading says BLOCKED means "the reason names the fixture-based e2e that does execute it",
+ * so a pointer is a claim about another file. It is read out of that file at build time instead of typed: a
+ * harness earns the pointer only for a command it presses on the live page (`clickCommand(page, "…")` or
+ * `clickMenuCommand(page, "…")`), and an anchor two harnesses both press loses the number rather than
+ * picking one. A harness that later drops the press loses the sentence on the next rebuild, which is the
+ * difference between a ledger that tracks the suite and one that remembers what somebody wrote down.
+ */
+const FIXTURE_HARNESSES = [
+  "apps/web/e2e/context-menus-v26.mjs",
+  "apps/web/e2e/activity-relationships-v26.mjs",
+];
+const FIXTURE_SOURCES = FIXTURE_HARNESSES.map((path) => ({
+  path,
+  text: existsSync(join(REPO_ROOT, path)) ? readFileSync(join(REPO_ROOT, path), "utf8") : "",
+}));
+
+function fixtureExecutor(command) {
+  const name = String(command ?? "");
+  if (!name) return null;
+  const press = new RegExp(`click[A-Za-z]*Command\\(\\s*page,\\s*["']${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}["']`);
+  const hits = FIXTURE_SOURCES.filter((entry) => press.test(entry.text));
+  return hits.length === 1 ? hits[0].path : null;
+}
+
 /** One menu row -> disposition, using only what the probe observed. */
-function classify(surface, item, run) {
-  if (!surface.menu_open) {
+function classify(surface, item, run) {  if (!surface.menu_open) {
     if (surface.register_state && Number(surface.register_state.rows) === 0) {
       return { status: "BLOCKED", detail: "EMPTY_REGISTER_SCOPE: the audit dataset holds no row of this register, so the surface cannot be opened; the same menu is executed against created fixtures by apps/web/e2e/register-context-menus-v26.mjs" };
     }
@@ -167,8 +193,15 @@ function classify(surface, item, run) {
   }
   if (run.via === "withheld") {
     const reason = run.not_tested_reason ?? "";
-    if (/EMPTY_REGISTER_SCOPE/.test(reason)) return { status: "BLOCKED", detail: "audit dataset has no such row and section 9 forbids inserting one; executed against fixtures by apps/web/e2e/register-context-menus-v26.mjs" };
-    if (/CONFIG_WIDE_SCOPE/.test(reason)) return { status: "PARTIAL", detail: "rewrites the whole toolbar model; executed on the rail by apps/web/e2e/toolbar-rails-v26.mjs" };
+    if (/EMPTY_REGISTER_SCOPE/.test(reason)) return { status: "BLOCKED", prefix: "EMPTY_REGISTER_SCOPE", pointer: "apps/web/e2e/register-context-menus-v26.mjs", detail: "audit dataset has no such row and section 9 forbids inserting one; executed against fixtures by apps/web/e2e/register-context-menus-v26.mjs" };
+    if (/CONFIG_WIDE_SCOPE/.test(reason)) return { status: "PARTIAL", prefix: "CONFIG_WIDE", pointer: "apps/web/e2e/toolbar-rails-v26.mjs", detail: "rewrites the whole toolbar model; executed on the rail by apps/web/e2e/toolbar-rails-v26.mjs" };
+    const executor = fixtureExecutor(item.command);
+    if (executor) {
+      // The .md prints its cell through `.slice(0, 120)`, and a harness path cut mid-name is a claim that points at
+      // nothing, so the .md renders `prefix + pointer` (see mdCell) instead of this sentence, and mdCell refuses any
+      // cell whose path it cannot print whole.
+      return { status: "BLOCKED", prefix: "DATA_SAFETY_SCOPE", pointer: executor, detail: `DATA_SAFETY_SCOPE: mutating command kept off seeded project data by section 9; pressed against rows that run creates and deletes again by ${executor}` };
+    }
     return { status: "BLOCKED", detail: "DATA_SAFETY_SCOPE: mutating command kept off seeded project data by section 9" };
   }
   if ((run.activation ?? []).length) {
@@ -202,7 +235,7 @@ for (const surface of artifact.surfaces ?? []) {
   }
   for (const item of surface.items ?? []) {
     const run = runsByCommand.get(`${item.command}|${item.focusKey ?? ""}`) ?? runsByCommand.get(item.command);
-    const { status, detail } = classify(surface, item, run);
+    const { status, detail, pointer, prefix } = classify(surface, item, run);
     rows.push({
       id: `ENG-CTX-${String(rows.length + 1).padStart(3, "0")}`,
       window: meta.window,
@@ -221,7 +254,11 @@ for (const surface of artifact.surfaces ?? []) {
       gating: item.reason ?? "",
       executed: run?.executed === true ? "yes" : "no",
       via: run?.via ?? "not-run",
+      // `effect` stays what the probe itself reported, for the .tsv. The .md renders a withheld row through mdCell,
+      // which prefers `prefix + pointer` over a reason long enough to be cut mid-harness-name.
       effect: (run?.activation ?? []).join(", ") || run?.not_tested_reason || "",
+      pointer: pointer ?? "",
+      prefix: prefix ?? "",
       disposition: status,
       note: detail,
     });
@@ -248,6 +285,8 @@ for (const surface of artifact.surfaces ?? []) {
       via: "no-menu",
       effect: surface.no_menu_reason ?? `the right-click produced no menu (register rows=${String(surface.register_state?.rows ?? "n/a")}, create button ${String(surface.register_state?.create_button ?? "n/a")})`,
       disposition: emptyRegister ? "BLOCKED" : "FAILED",
+      pointer: emptyRegister ? "apps/web/e2e/register-context-menus-v26.mjs" : "",
+      prefix: "EMPTY_REGISTER_SCOPE",
       note: emptyRegister
         ? "EMPTY_REGISTER_SCOPE: the audit dataset holds no row of this register, so there is nothing to right-click; the same menu is executed against created fixtures by apps/web/e2e/register-context-menus-v26.mjs"
         : "a documented right-click surface rendered no menu",
@@ -279,6 +318,49 @@ for (const extra of SYNTHESIZED) {
     disposition: extra.disposition,
     note: extra.note,
   });
+}
+
+/**
+ * The .md's "observed effect" cell. The table cuts a cell at 120 characters, and the reason a withheld row was never
+ * pressed is longer than that, so the blind slice used to drop the tail - which is the part naming the harness that
+ * presses the row. A reader was left with a BLOCKED row whose .md reason pointed nowhere while the .tsv beside it
+ * booked the executor: two ledgers, two claims about one row. Two rules follow, and only two, so that no cell moves
+ * without a reason: a row with a pointer renders the pointer (the scope plus the file, which fits the cell), and a
+ * cell that would split a path mid-name ends before the path and says the rest lives in the .tsv. A cell that ends
+ * inside prose is left exactly as it has always been, because half a word is a visible truncation while half a path
+ * reads as a reference and resolves to nothing.
+ */
+const MD_CELL = 120;
+const endCellAtWord = (cut) => {
+  const space = cut.lastIndexOf(" ");
+  return (space > 60 ? cut.slice(0, space) : cut) + " …";
+};
+function mdEffectCell(r) {
+  const text = r.effect || r.note;
+  if (r.pointer) {
+    // Both halves are required: what the probe saw, and where the command is really pressed. The pointer is the part
+    // that must survive, so when the two cannot share the cell the observation is shortened at a word boundary and
+    // the file name is not.
+    const tail = `pressed by ${r.pointer}`;
+    const room = MD_CELL - tail.length - 2;
+    const source = (text || r.prefix || "withheld from this audit").trim();
+    const head = source.length <= room ? source.trimEnd()
+      : (() => {
+        const window = source.slice(0, room);
+        const space = window.lastIndexOf(" ");
+        return (space > 40 ? window.slice(0, space) : window).replace(/[\s,;:]+$/, "") + " …";
+      })();
+    return `${head}; ${tail}`;
+  }
+  if (text.length <= MD_CELL) return text;
+  const cut = text.slice(0, MD_CELL);
+  const cited = (text.match(/(?:apps|docs)\/[A-Za-z0-9_.\-/]+/) ?? [])[0] ?? "";
+  // No path, or a path that finishes inside the cell: the historical blind slice already printed it whole, so the
+  // cell stays exactly as it was. Only a path the cut would split is a defect worth touching another row for.
+  if (cited === "" || cut.includes(cited)) return cut;
+  const before = cut.slice(0, text.indexOf(cited)).replace(/[\s,;:]+$/, "");
+  if (before.length < 40) return endCellAtWord(cut);
+  return `${before} … (full reason in the .tsv)`;
 }
 
 const headers = [
@@ -339,7 +421,7 @@ const md = [
   "",
   "| id | surface | command | label | state | gating condition | executed | observed effect | disposition |",
   "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
-  ...rows.map((r) => `| ${r.id} | ${r.surface}${r.depth !== "0" ? ` (flyout of \`${r.parent}\`)` : ""} | \`${r.command}\`${r.shortcut ? ` <br>${r.shortcut}` : ""} | ${r.label} | ${r.state} | ${r.gating || "-"} | ${r.executed} | ${(r.effect || r.note).slice(0, 120)} | ${r.disposition} |`),
+  ...rows.map((r) => `| ${r.id} | ${r.surface}${r.depth !== "0" ? ` (flyout of \`${r.parent}\`)` : ""} | \`${r.command}\`${r.shortcut ? ` <br>${r.shortcut}` : ""} | ${r.label} | ${r.state} | ${r.gating || "-"} | ${r.executed} | ${mdEffectCell(r)} | ${r.disposition} |`),
   "",
   "## Reading the dispositions",
   "",
