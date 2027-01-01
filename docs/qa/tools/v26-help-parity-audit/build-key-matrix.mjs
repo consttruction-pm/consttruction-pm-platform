@@ -1164,13 +1164,15 @@ const ROW_DISPOSITIONS = new Map([
   }],
   ["K033", {
     status: "BLOCKED",
-    code: "BLOCKED_WRITE_CONTRACT",
+    code: "BLOCKED_MISSING_SURFACE",
     // KB-05: the cascade sweep measured this row; only its verdict rests on the decision. It printed
-    // "STATIC" before, which is what the row's own evidence column contradicts.
-    basis: `PROBED (${cascadesFile.dir}/en-cascades.json, ${dumpHeadTag(cascadeRuntime)}: Alt-E opens the Edit menu and W answers edit.fill-down, painted disabled with its shipped reason) + STATIC (${DISPOSITIONS.ledger113}, ${DISPOSITIONS.reasons} entry fillDown)`,
+    // "STATIC" before, which is what the row's own evidence column contradicts. The code moved with the
+    // blocker: the write contract this row waited on landed as PR #2932 (merge 61155e027), and what is
+    // left is the surface, which is the class K026 is filed under.
+    basis: `PROBED (${cascadesFile.dir}/en-cascades.json, ${dumpHeadTag(cascadeRuntime)}: Alt-E opens the Edit menu and W answers edit.fill-down, painted disabled with its shipped reason) + PROBED (the write contract landed as merge 61155e027: src/construction_pm/http/fill_down_routes.py carries one expected_revision per row and refuses the whole command before writing, tests/test_fill_down_routes.py and tests/test_fill_down_production_composition.py) + STATIC (${DISPOSITIONS.ledger113}, ${DISPOSITIONS.reasons} entry fillDown)`,
     cite: `${DISPOSITIONS.ledger113} - "Fill Down/Dissolve disabled without a bulk-write/dissolve contract" + ${DISPOSITIONS.reasons} entry fillDown`,
-    why: "Fill Down is wired but gated: CUBI edits each activity in Activity Details rather than in grid cells, so a cell-fill contract is needed before the key can do the Help behaviour.",
-    ask: "Approve the bulk-write contract, then lift the gate in REASONS.fillDown.",
+    why: "Fill Down's write contract is no longer what blocks this row. PR #2932 (merge 61155e027) landed the bulk write - real session scope, the reachable canonical path, the house envelope, one expected_revision per row, and a write that refuses the whole command before touching the store (src/construction_pm/http/fill_down_routes.py) - while the keyboard row still answers W. What is missing is the surface Help's behaviour implies: a current-cell model over the activity grid, which is the contract request's section 4 work, so the row stays painted disabled with REASONS.fillDown because CUBI edits each activity in Activity Details rather than in grid cells. The reading this replaces - a cell-fill contract is needed before the key can do the Help behaviour - named the contract the landing above supplies.",
+    ask: "Build the current-cell model the contract request's section 4 scopes (one focusable cell per row of the active column, over workspace-view.ts's row machinery), then lift the gate in REASONS.fillDown.",
   }],
   ["K037", {
     // CB-65b held this row at BLOCKED because the only claim on it was merged code and tests, and it named the
