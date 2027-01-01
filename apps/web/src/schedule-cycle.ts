@@ -500,6 +500,13 @@ export type ScheduleCheck = {
   counts: { error: number; warning: number; info: number };
   rules: ScheduleCheckRule[];
   findings: ScheduleCheckFinding[];
+  /**
+   * Analyses the engine declares but could not run on this schedule, each with the
+   * server's own reason. A rule listed here is absent from `rules`, so the report can
+   * say "not analysed" instead of showing the zero an unrun check would otherwise
+   * look like. Empty when the answering server predates the census.
+   */
+  notRun: { ruleId: string; reason: string }[];
 };
 
 const CHECK_SEVERITIES: readonly ScheduleCheckSeverityValue[] = ["ERROR", "WARNING", "INFO"];
@@ -577,6 +584,19 @@ export function extractScheduleCheck(value: unknown): ScheduleCheck | null {
       details,
     };
   });
+  // The census is additive: a server that predates it answers without the key, and an
+  // empty list then means "every declared rule ran", exactly as before this field.
+  let notRun: { ruleId: string; reason: string }[] = [];
+  if (block.not_run !== undefined && block.not_run !== null) {
+    if (!Array.isArray(block.not_run)) throw new Error("INVALID_SCHEDULE_CHECK_NOT_RUN");
+    notRun = block.not_run.map((item) => {
+      if (!item || typeof item !== "object" || Array.isArray(item)) throw new Error("INVALID_SCHEDULE_CHECK_NOT_RUN");
+      const entry = item as Record<string, unknown>;
+      if (typeof entry.rule_id !== "string" || !entry.rule_id) throw new Error("INVALID_SCHEDULE_CHECK_NOT_RUN");
+      if (typeof entry.reason !== "string" || !entry.reason) throw new Error("INVALID_SCHEDULE_CHECK_NOT_RUN");
+      return { ruleId: entry.rule_id, reason: entry.reason };
+    });
+  }
   return {
     contractVersion: "p6-schedule-check.v1",
     snapshotId: typeof block.snapshot_id === "string" ? block.snapshot_id : "",
@@ -603,6 +623,7 @@ export function extractScheduleCheck(value: unknown): ScheduleCheck | null {
     },
     rules,
     findings,
+    notRun,
   };
 }
 
@@ -621,6 +642,7 @@ type ScheduleCheckLabels = {
   checkFindings: string;
   checkNoFindings: string;
   checkOpenActivity: string;
+  checkNotAnalysed: string;
   severityError: string;
   severityWarning: string;
   severityInfo: string;
@@ -630,6 +652,13 @@ type ScheduleCheckLabels = {
   ruleActivityConstraint: string;
   ruleMandatoryConstraint: string;
   ruleNegativeLag: string;
+  rulePositiveLag: string;
+  ruleLongLag: string;
+  ruleNonFinishToStart: string;
+  ruleOutOfSequence: string;
+  ruleDanglingStart: string;
+  ruleDanglingFinish: string;
+  ruleInvalidProgressDate: string;
 };
 
 function checkRuleLabel(ruleId: string, labels: ScheduleCheckLabels): string {
@@ -640,6 +669,13 @@ function checkRuleLabel(ruleId: string, labels: ScheduleCheckLabels): string {
     case "ACTIVITY_CONSTRAINT": return labels.ruleActivityConstraint;
     case "MANDATORY_CONSTRAINT": return labels.ruleMandatoryConstraint;
     case "NEGATIVE_LAG": return labels.ruleNegativeLag;
+    case "POSITIVE_LAG": return labels.rulePositiveLag;
+    case "LONG_LAG": return labels.ruleLongLag;
+    case "NON_FINISH_TO_START": return labels.ruleNonFinishToStart;
+    case "OUT_OF_SEQUENCE": return labels.ruleOutOfSequence;
+    case "DANGLING_START": return labels.ruleDanglingStart;
+    case "DANGLING_FINISH": return labels.ruleDanglingFinish;
+    case "INVALID_PROGRESS_DATE": return labels.ruleInvalidProgressDate;
     default: return ruleId;
   }
 }
@@ -681,6 +717,11 @@ export function renderScheduleCheck(check: ScheduleCheck, labels: ScheduleCheckL
       `<span class="cp-muted">${safe(checkFindingEvidence(finding))}</span>` +
       `${action}</li>`;
   }).join("");
+  const notRun = check.notRun.map((entry) =>
+    `<li data-check-not-run="${safe(entry.ruleId)}">` +
+    `<span>${safe(checkRuleLabel(entry.ruleId, labels))}</span>` +
+    `<span class="cp-muted">${safe(entry.reason)}</span></li>`,
+  ).join("");
   return `<section class="cp-schedule-check" data-schedule-check data-check-snapshot="${safe(check.snapshotId)}">` +
     `<h3>${safe(labels.checkTitle)}</h3>` +
     `<p class="cp-muted">${safe(labels.checkIntro)} ${safe(labels.checkRerunHint)}</p>` +
@@ -691,6 +732,9 @@ export function renderScheduleCheck(check: ScheduleCheck, labels: ScheduleCheckL
     `<table class="cp-schedule-check-rules"><thead><tr>` +
     `<th scope="col">${safe(labels.checkRule)}</th><th scope="col">${safe(labels.checkSeverity)}</th><th scope="col">${safe(labels.checkCount)}</th>` +
     `</tr></thead><tbody>${ruleRows}</tbody></table>` +
+    (notRun
+      ? `<h4>${safe(labels.checkNotAnalysed)}</h4><ul class="cp-schedule-check-not-run" data-check-not-runs>${notRun}</ul>`
+      : "") +
     `<h4>${safe(labels.checkFindings)}</h4>` +
     (findings ? `<ul class="cp-schedule-check-findings" data-check-findings>${findings}</ul>` : `<p data-check-empty>${safe(labels.checkNoFindings)}</p>`) +
     `</section>`;
@@ -818,8 +862,8 @@ const LABELS = {
     columnActivity: "Activity", columnStart: "Start", columnFinish: "Finish", columnDuration: "Duration", columnTotalFloat: "Total float", columnFloatPath: "Float path", columnFloatPathOrder: "Float path order", columnCritical: "Critical", yes: "Yes", no: "No", projectFinish: "Project finish", activityCount: "Activity count",
     checkTitle: "Schedule check", checkIntro: "Explicit quality checks run against this exact snapshot and calculation. A finding never rewrites the schedule.", checkRerunHint: "Fix the input and run the schedule again to recalculate the checks.",
     checkScope: "Scope",
-    checkTotal: "Findings", checkErrors: "Errors", checkWarnings: "Warnings", checkInfo: "Info", checkRule: "Condition", checkSeverity: "Severity", checkCount: "Count", checkFindings: "Affected facts", checkNoFindings: "No condition was flagged by the supported checks.", checkOpenActivity: "Open activity",
-    severityError: "Error", severityWarning: "Warning", severityInfo: "Info", ruleNegativeFloat: "Negative total float", ruleOpenStart: "No predecessor", ruleOpenFinish: "No successor", ruleActivityConstraint: "Activity constraint", ruleMandatoryConstraint: "Mandatory constraint", ruleNegativeLag: "Negative relationship lag",
+    checkTotal: "Findings", checkErrors: "Errors", checkWarnings: "Warnings", checkInfo: "Info", checkRule: "Condition", checkSeverity: "Severity", checkCount: "Count", checkFindings: "Affected facts", checkNoFindings: "No condition was flagged by the supported checks.", checkOpenActivity: "Open activity", checkNotAnalysed: "Analyses that did not run",
+    severityError: "Error", severityWarning: "Warning", severityInfo: "Info", ruleNegativeFloat: "Negative total float", ruleOpenStart: "No predecessor", ruleOpenFinish: "No successor", ruleActivityConstraint: "Activity constraint", ruleMandatoryConstraint: "Mandatory constraint", ruleNegativeLag: "Negative relationship lag", rulePositiveLag: "Positive relationship lag", ruleLongLag: "Long relationship lag", ruleNonFinishToStart: "Non Finish-to-Start relationship", ruleOutOfSequence: "Out of sequence progress", ruleDanglingStart: "Dangling start", ruleDanglingFinish: "Dangling finish", ruleInvalidProgressDate: "Invalid progress date",
     populationTitle: "Population of this calculation", populationStored: "stored", populationSnapshot: "in the snapshot", populationCalculated: "calculated", populationReturned: "returned", populationNotMeasured: "not measured",
     populationNetwork: "{count} of them are Level of Effort or WBS Summary rows, which the shared core dates outside the predecessor-driven network.",
     populationGrowth: "The activity table now holds {stored} rows against the {snapshot} this snapshot was captured from; the stored number came from {source}.",
@@ -860,8 +904,8 @@ const LABELS = {
     columnActivity: "فعالیت", columnStart: "شروع", columnFinish: "پایان", columnDuration: "مدت", columnTotalFloat: "شناوری کل", columnFloatPath: "مسیر شناوری", columnFloatPathOrder: "ترتیب مسیر شناوری", columnCritical: "بحرانی", yes: "بله", no: "خیر", projectFinish: "پایان پروژه", activityCount: "تعداد فعالیت",
     checkTitle: "بررسی زمان‌بندی", checkIntro: "بررسی‌های کیفی صریح روی همین تصویر و محاسبه اجرا می‌شود. یافته‌ها هرگز زمان‌بندی را بازنویسی نمی‌کنند.", checkRerunHint: "ورودی را اصلاح و زمان‌بندی را دوباره اجرا کنید تا بررسی‌ها بازمحاسبه شوند.",
     checkScope: "دامنه",
-    checkTotal: "یافته‌ها", checkErrors: "خطاها", checkWarnings: "هشدارها", checkInfo: "اطلاعات", checkRule: "شرط", checkSeverity: "شدت", checkCount: "تعداد", checkFindings: "موارد متأثر", checkNoFindings: "هیچ شرطی توسط بررسی‌های پشتیبانی‌شده علامت‌گذاری نشد.", checkOpenActivity: "باز کردن فعالیت",
-    severityError: "خطا", severityWarning: "هشدار", severityInfo: "اطلاع", ruleNegativeFloat: "شناوری کل منفی", ruleOpenStart: "بدون پیش‌نیاز", ruleOpenFinish: "بدون پس‌نیاز", ruleActivityConstraint: "محدودیت فعالیت", ruleMandatoryConstraint: "محدودیت اجباری", ruleNegativeLag: "وقفهٔ منفی رابطه",
+    checkTotal: "یافته‌ها", checkErrors: "خطاها", checkWarnings: "هشدارها", checkInfo: "اطلاعات", checkRule: "شرط", checkSeverity: "شدت", checkCount: "تعداد", checkFindings: "موارد متأثر", checkNoFindings: "هیچ شرطی توسط بررسی‌های پشتیبانی‌شده علامت‌گذاری نشد.", checkOpenActivity: "باز کردن فعالیت", checkNotAnalysed: "تحلیل‌هایی اجرا نشدند",
+    severityError: "خطا", severityWarning: "هشدار", severityInfo: "اطلاع", ruleNegativeFloat: "شناوری کل منفی", ruleOpenStart: "بدون پیش‌نیاز", ruleOpenFinish: "بدون پس‌نیاز", ruleActivityConstraint: "محدودیت فعالیت", ruleMandatoryConstraint: "محدودیت اجباری", ruleNegativeLag: "وقفهٔ منفی رابطه", rulePositiveLag: "وقفهٔ مثبت رابطه", ruleLongLag: "وقفهٔ بلند رابطه", ruleNonFinishToStart: "رابطهٔ غیر از پایان به شروع", ruleOutOfSequence: "پیشرفت خارج از توالی", ruleDanglingStart: "شروع معلق", ruleDanglingFinish: "پایان معلق", ruleInvalidProgressDate: "تاریخ پیشرفت نامعتبر",
     populationTitle: "جامعهٔ این محاسبه", populationStored: "ذخیره‌شده", populationSnapshot: "در تصویر", populationCalculated: "محاسبه‌شده", populationReturned: "بازگردانده‌شده", populationNotMeasured: "اندازه‌گیری‌نشده",
     populationNetwork: "{count} ردیف از آن‌ها سطح تلاش یا خلاصهٔ WBS است و هستهٔ مشترک زمان‌بندی تاریخ‌هایشان را بیرون از شبکهٔ پیش‌نیازها به دست می‌آورد.",
     populationGrowth: "اکنون {stored} ردیف در جدول فعالیت‌ها ثبت شده است، در حالی که این تصویر از {snapshot} ردیف ساخته شده بود؛ عدد ذخیره‌شده از {source} خوانده شد.",

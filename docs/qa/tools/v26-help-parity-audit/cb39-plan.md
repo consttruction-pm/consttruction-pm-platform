@@ -118,7 +118,7 @@ The dialog is not one layer, and the split decides the queue:
 2. **Monitor-window contract (backend, not line 5's declared scope).** `monitor` must accept an optional
    `from_date` / `to_date`, validate the ISO shape and the ordering, and record the window on the run.
    Precedents measured in this tree: the ISO guard at apps/web/src/p6-capacity-api.ts:287 and the ordering rule at
-   apps/web/src/p6-capacity-api.ts:298; the date-pair control precedent is apps/web/src/schedule-cycle.ts:1178 plus the
+   apps/web/src/p6-capacity-api.ts:298; the date-pair control precedent is apps/web/src/schedule-cycle.ts:1222 plus the
    from/to inputs in `apps/web/src/p6-capacity-panel.ts`.
 3. **Period-scoped metrics (backend, largest unknown).** For the window to *mean* anything, `observe` must be
    able to answer 'the value of this parameter over this range'. Today it answers 'the value now', and the

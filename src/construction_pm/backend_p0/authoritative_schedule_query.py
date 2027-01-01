@@ -482,6 +482,7 @@ def _schedule_check_payload(
         snapshot_hash=result.snapshot_hash,
         calculation_run_identity=result.calculation_run_identity,
         population=result.schedule_check_population,
+        not_run=result.schedule_check_analyses,
     )
 
 

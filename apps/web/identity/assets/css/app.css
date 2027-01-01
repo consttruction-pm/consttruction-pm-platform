@@ -591,6 +591,25 @@ body[data-device="mobile"] .statusbar { display: none; }
 .legend-swatch--milestone { width: 8px; height: 8px; transform: rotate(45deg); background: var(--cubi-gantt-milestone); border-radius: 1px; }
 .legend-swatch--float { background: var(--cubi-bg-sunken); border: 1px solid var(--cubi-border-default); }
 
+/* ============================== Bound Gantt tab (identity map item 25)
+   Only the families the platform answers get a class: a stored plan window, an answered actual window, a
+   constraint date, a served non-working day. The sample track's `--summary`, `--critical`, `gantt-milestone`,
+   `gantt__weekend` and `gantt__today` rules above belong to the retired chart and none of them is used here. */
+.gs-ruler { position: relative; height: 18px; background: var(--cubi-bg-sunken); border-bottom: 1px solid var(--cubi-border-default); direction: ltr; overflow: hidden; }
+.gs-ruler span { position: absolute; top: 3px; font-size: 9.5px; font-weight: 600; letter-spacing: .04em; color: var(--cubi-text-secondary); border-inline-start: 1px solid var(--cubi-border-subtle); padding-inline-start: 4px; white-space: nowrap; overflow: hidden; }
+.gs-track { position: relative; min-width: 280px; width: 100%; height: 26px; direction: ltr; background: linear-gradient(to right, transparent 0 99%, var(--cubi-border-subtle) 99% 100%); }
+.gs-bar { position: absolute; display: block; border-radius: 3px; min-width: 2px; }
+.gs-bar--plan { top: 3px; height: 6px; background: transparent; border: 1px dashed var(--cubi-gantt-baseline); }
+.gs-bar--actual { top: 13px; height: 10px; background: var(--cubi-gantt-bar); }
+.gs-bar__pct { position: absolute; inset-block: 0; inset-inline-start: 0; background: var(--cubi-gantt-bar-progress); border-radius: 3px 0 0 3px; pointer-events: none; }
+.gs-mark { position: absolute; top: 9px; width: 0; height: 0; border: 5px solid transparent; border-bottom-color: var(--cubi-gantt-today); border-top: 0; transform: translateX(-5px); }
+.gs-band { position: absolute; inset-block: 0; background: rgba(120, 135, 155, .18); pointer-events: none; }
+.gs-row.is-selected { background: var(--cubi-bg-selected); }
+.gs-swatch--plan { border: 1px dashed var(--cubi-gantt-baseline); background: transparent; height: 6px; }
+.gs-swatch--actual { background: var(--cubi-gantt-bar); height: 8px; }
+.gs-swatch--mark { width: 0; height: 0; border: 5px solid transparent; border-bottom-color: var(--cubi-gantt-today); border-top: 0; background: transparent; }
+.gs-swatch--band { background: rgba(120, 135, 155, .18); height: 10px; }
+
 /* ============================== Drawer, menu, dialog, toast */
 .overlay { position: fixed; inset: 0; background: var(--cubi-bg-overlay); z-index: 80; opacity: 0; transition: opacity var(--cubi-dur-2) var(--cubi-ease); }
 .overlay.is-visible { opacity: 1; }
