@@ -528,6 +528,7 @@ export function mountWorkspaceBackupPage(
             <td>${item.projectRevision}</td>
             <td>${escapeHtml(sectionSummary(item))}</td>
             <td><code>${escapeHtml(item.contentSha256.slice(0, 12))}</code></td>
+            <td data-backup-snapshot-actor>${escapeHtml(item.actorId)}</td>
             <td>${escapeHtml(item.occurredAt)}</td>
             <td><button type="button" data-backup-action="manifest" data-snapshot-id="${escapeHtml(item.snapshotId)}">${escapeHtml(say("Manifest", "فهرست"))}</button></td>
           </tr>`,
@@ -535,7 +536,7 @@ export function mountWorkspaceBackupPage(
       .join("");
     const table = state.snapshots.length
       ? `<div class="cp-table-scroll"><table class="cp-register-table" data-backup-table><thead><tr>
-          <th>${escapeHtml(say("Snapshot", "نسخه"))}</th><th>${escapeHtml(say("Kind", "نوع"))}</th><th>${escapeHtml(say("Label", "برچسب"))}</th><th>${escapeHtml(say("Revision", "ویرایش"))}</th><th>${escapeHtml(say("Sections", "بخش‌ها"))}</th><th>${escapeHtml(say("SHA-256", "SHA-256"))}</th><th>${escapeHtml(say("Created", "ایجاد"))}</th><th></th>
+          <th>${escapeHtml(say("Snapshot", "نسخه"))}</th><th>${escapeHtml(say("Kind", "نوع"))}</th><th>${escapeHtml(say("Label", "برچسب"))}</th><th>${escapeHtml(say("Revision", "ویرایش"))}</th><th>${escapeHtml(say("Sections", "بخش‌ها"))}</th><th>${escapeHtml(say("SHA-256", "SHA-256"))}</th><th>${escapeHtml(say("Actor", "کاربر"))}</th><th>${escapeHtml(say("Created", "ایجاد"))}</th><th></th>
         </tr></thead><tbody>${options}</tbody></table></div>`
       : `<div class="cp-calendar-empty" data-backup-empty>${escapeHtml(say("No backup snapshots exist for this project.", "هیچ نسخهٔ پشتیبانی برای این پروژه وجود ندارد."))}</div>`;
     const manifest = state.content
