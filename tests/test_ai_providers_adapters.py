@@ -272,6 +272,24 @@ def test_minimax_replays_reasoning_content_in_history():
 
 # -- Xiaomi MiMo specific wire behaviour -------------------------------------------
 
+def test_mimo_replays_reasoning_content_in_history():
+    # Official docs (mission 63844 §4-5 pin): thinking-mode multi-turn tool
+    # calling keeps ALL previous reasoning_content in the message array, and a
+    # tool-call-only assistant turn serializes content as null, not "".
+    adapter = mimo_adapter()
+    assert adapter.preserve_reasoning_in_history() is True
+    body = adapter.build_body(
+        ChatRequest(messages=(
+            ChatMessage(role="assistant", content="", tool_calls=(ToolCall("c1", "t", "{}"),), reasoning_content="deep-mimo"),
+            ChatMessage(role="tool", content="{}", tool_call_id="c1"),
+        )),
+        adapter.model_profile("mimo-v2.6-pro"),
+    )
+    assert body["messages"][0]["reasoning_content"] == "deep-mimo"
+    assert body["messages"][0]["content"] is None
+    assert body["messages"][1]["tool_call_id"] == "c1"
+
+
 def test_mimo_thinking_enabled_strips_sampling_knobs():
     adapter = mimo_adapter()
     body = adapter.build_body(

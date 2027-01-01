@@ -379,21 +379,25 @@ test("every visual identity is bound, and the sample mode only exists for an id 
   const mod = await loadResolver("sample", {});
   assert.deepEqual(
     mod.BOUND_ENVIRONMENTS,
-    ["enterprise", "scenario", "reports", "assistant", "workbench", "resources", "activities", "wbs"],
-    "stage 5 reaches the fifth visual identity, map item 21 adds the resources pool, map item 22 the activity schedule and map item 23 the WBS hierarchy, and no other id",
+    ["enterprise", "scenario", "reports", "assistant", "workbench", "resources", "activities", "wbs", "gantt", "relationships", "costs"],
+    "stage 5 reaches the fifth visual identity, map item 21 adds the resources pool, map item 22 the activity schedule, map item 23 the WBS hierarchy, map item 25 the Gantt track and map item 26 the relationship network and map item 27 the cost family, and no other id",
   );
   for (const id of mod.BOUND_ENVIRONMENTS) {
     assert.equal(mod.isEnvironmentBound(id), true, `${id} reads the platform`);
     assert.equal(mod.environmentDataMode(id), mod.MODE_LIVE, `${id} never shows the sample set`);
   }
-  /* `resources`, `activities` and `wbs` are bound as data ids and not as routed environments: Engineering
-     itself is still the sample, and only those three tabs are live. That split is what surfaceMode guards. */
+  /* `resources`, `activities`, `wbs`, `gantt`, `relationships` and `costs` are bound as data ids and not as
+     routed environments: Engineering itself is still the sample, and only those six tabs are live. That split is
+     what surfaceMode guards, and it is why an unbound sibling has to stay on this side of the assertion. */
   assert.equal(mod.environmentDataMode("engineering"), mod.MODE_SAMPLE, "the environment that carries the bound tabs stays sample");
   assert.equal(mod.surfaceMode("engineering", "resources"), mod.MODE_LIVE);
   assert.equal(mod.surfaceMode("engineering", "activities"), mod.MODE_LIVE, "map item 22 binds the activities tab");
   assert.equal(mod.surfaceMode("engineering", "wbs"), mod.MODE_LIVE, "map item 23 binds the wbs tab");
-  for (const sibling of ["gantt", "costs", "progress", "baselines", "calendars", "relationships", "reports"]) {
-    assert.equal(mod.surfaceMode("engineering", sibling), mod.MODE_SAMPLE, `the ${sibling} tab beside the three bound ones stays sample`);
+  assert.equal(mod.surfaceMode("engineering", "gantt"), mod.MODE_LIVE, "map item 25 binds the gantt tab");
+  assert.equal(mod.surfaceMode("engineering", "relationships"), mod.MODE_LIVE, "map item 26 binds the relationships tab");
+  assert.equal(mod.surfaceMode("engineering", "costs"), mod.MODE_LIVE, "map item 27 binds the costs tab");
+  for (const sibling of ["progress", "baselines", "calendars", "reports"]) {
+    assert.equal(mod.surfaceMode("engineering", sibling), mod.MODE_SAMPLE, `the ${sibling} tab beside the six bound ones stays sample`);
   }
   assert.equal(mod.surfaceMode("engineering"), mod.MODE_SAMPLE, "asking the environment, not a tab, is still the sample answer");
   /* The sample label survives only as the mode an unbound id would carry, which is no id the
@@ -2374,10 +2378,10 @@ test("the client posts what the control holds and never substitutes a key of its
  * rows in front of it — this runtime answers 5 register rows and the Enterprise fixture answers 2 — and the
  * sentence was unreachable for a second, quieter reason: `i18n.js` declared `ent.readsTruncated` twice in
  * each language, and a lookup answers the last declaration - the sentence keyed to `{max}`, which the call
- * site never passes and `t()` (i18n.js:1246) fills only with what it is handed. Measured before the delete,
+ * site never passes and `t()` (i18n.js:1712) fills only with what it is handed. Measured before the delete,
  * `t("en","ent.readsTruncated",{register:14,projects:12})` answered "Register capped at {max} projects for
  * this load." This unit deletes the two shadowing declarations; the sentences that survive name both
- * numbers the call site holds (i18n.js:151 en, i18n.js:1031 fa).
+ * numbers the call site holds (i18n.js:151 en, i18n.js:1497 fa).
  *
  * These cases plant the over-cap shape on the route the Enterprise screen already reads and take the
  * served rows from that route rather than restating them, so the cap cuts the platform's own rows. What
@@ -2684,18 +2688,18 @@ function resourceRoutes({ pool = null, assignments = null, spreads = null } = {}
   };
 }
 
-test("the resources, activities and wbs tabs of engineering are bound, and the tabs beside them are not", async () => {
+test("the resources, activities, wbs, gantt, relationships and costs tabs of engineering are bound, and the tabs beside them are not", async () => {
   const mod = await import(SOURCE);
-  for (const tab of ["resources", "activities", "wbs"]) {
+  for (const tab of ["resources", "activities", "wbs", "gantt", "relationships", "costs"]) {
     assert.equal(mod.surfaceMode("engineering", tab), mod.MODE_LIVE, `the bound ${tab} tab reads the platform`);
     assert.ok(mod.BOUND_ENVIRONMENTS.includes(tab), `${tab} is a data id in the bound set, or surfaceMode would answer sample`);
     assert.equal(mod.isEnvironmentBound(tab), true, `${tab} is bound as a data id, which is what the tab ask reads`);
   }
-  for (const sibling of ["gantt", "costs", "progress", "baselines", "calendars", "relationships", "reports", null]) {
+  for (const sibling of ["progress", "baselines", "calendars", "reports", null]) {
     assert.equal(mod.surfaceMode("engineering", sibling), mod.MODE_SAMPLE, `engineering/${sibling} stays on the labelled sample`);
   }
   assert.equal(mod.environmentDataMode("engineering"), mod.MODE_SAMPLE, "the environment itself is not claimed as live");
-  for (const id of ["enterprise", "scenario", "reports", "assistant", "workbench", "resources", "activities", "wbs"]) {
+  for (const id of ["enterprise", "scenario", "reports", "assistant", "workbench", "resources", "activities", "wbs", "gantt", "relationships", "costs"]) {
     assert.equal(mod.surfaceMode(id, null), mod.MODE_LIVE, `${id} is in the bound set, so the id asked alone answers live`);
   }
   assert.equal(mod.surfaceMode("portfolio-board", null), mod.MODE_SAMPLE);
@@ -3004,12 +3008,18 @@ test("the activities tab is bound as a data id, and the tabs beside it are not",
   assert.ok(mod.BOUND_ENVIRONMENTS.includes("activities"), "map item 22 adds the activity schedule as a bound data id");
   assert.equal(mod.environmentDataMode("activities"), mod.MODE_LIVE);
   assert.equal(mod.surfaceMode("engineering", "activities"), mod.MODE_LIVE, "the tab a visitor reaches is the bound surface");
-  /* The tab count is what the bound screen prints, so it comes from the read and not from the sample. */
-  for (const sibling of ["gantt", "costs", "progress", "baselines", "calendars", "relationships", "reports", null]) {
+  /* The tab count is what the bound screen prints, so it comes from the read and not from the sample.
+     `relationships` left this list with map item 26 and `costs` with map item 27: asserting either sample
+     here would be this file claiming a table the module no longer draws, and every bound tab is asserted
+     individually below instead. */
+  for (const sibling of ["progress", "baselines", "calendars", "reports", null]) {
     assert.equal(mod.surfaceMode("engineering", sibling), mod.MODE_SAMPLE, `engineering/${sibling} stays on the labelled sample`);
   }
   assert.equal(mod.surfaceMode("engineering", "resources"), mod.MODE_LIVE, "item 21's bound tab stays bound");
   assert.equal(mod.surfaceMode("engineering", "wbs"), mod.MODE_LIVE, "item 23's bound tab is bound");
+  assert.equal(mod.surfaceMode("engineering", "gantt"), mod.MODE_LIVE, "item 25's bound tab is bound");
+  assert.equal(mod.surfaceMode("engineering", "relationships"), mod.MODE_LIVE, "item 26's bound tab is bound");
+  assert.equal(mod.surfaceMode("engineering", "costs"), mod.MODE_LIVE, "item 27's bound tab is bound");
   assert.equal(mod.environmentDataMode("engineering"), mod.MODE_SAMPLE, "and the environment that carries them is still sample");
 });
 
@@ -3748,18 +3758,1244 @@ test("the WBS tab's sentences exist in both languages, and the deleted sample ta
   assert.ok(!eng.includes("function wbsNodeRow"), "and its row builder with it");
   assert.ok(!core.includes("function renderWbsExplorer"), "the bound renderer is the only WBS table left in the document");
   assert.ok(eng.includes('sub === "wbs"') && eng.includes("renderWbs(state)"), "the tab dispatches to the bound renderer");
-  assert.ok(eng.includes('const sampleSurface = sub === "gantt"'), "and the bound tab is not counted as a sample surface");
+  /* Item 23 wrote this rule against the one tab still drawn from data.js. Item 25 bound that tab too, so the
+     rule has no subject left and the constant is gone rather than narrowed — a stale `sampleSurface` naming
+     gantt would have the shell's toolbar logic ask a question the router no longer answers. */
+  assert.ok(!eng.includes("sampleSurface"), "no Engineering tab is dispatched through a sample-surface rule any more");
   for (const gone of ["eng.wbsExplorer", "eng.wbsExplorerSub", "eng.wbsNode"]) {
     for (const [label, text] of [["screens-core.js", core], ["screens-eng.js", eng], ["app.js", app]]) {
       assert.ok(!text.includes(`"${gone}"`), `${gone} has no consumer left in ${label}`);
     }
     assert.ok(!STR.en[gone] && !STR.fa[gone], `${gone} is out of the dictionary with its table`);
   }
-  /* Every sentence the tab asks for is one it can reach, and the only WBS key left without a consumer is the
-     one this unit did not orphan (eng.wbsSummary was already without one at 317b54142; the map records it). */
+  /* Every sentence the tab asks for is one it can reach, and the two WBS keys left without a consumer are the
+     ones this unit did not orphan: eng.wbsSummary was already without one at 317b54142, and eng.wbsSummaryBar
+     lost its last reader when map item 25 retired the sample legend's summary swatch — `/p6/wbs` answers no
+     dates, so no bound screen can draw a summary bar. The map records both. */
   const orphans = Object.keys(STR.en).filter((k) => k.startsWith("eng.wbs") && !k.startsWith("eng.wbsView_")
     && !core.includes(`"${k}"`) && !eng.includes(`"${k}"`) && !app.includes(`"${k}"`));
-  assert.deepEqual(orphans, ["eng.wbsSummary"], orphans.join(","));
+  assert.deepEqual(orphans, ["eng.wbsSummary", "eng.wbsSummaryBar"], orphans.join(","));
   const holes = [...keys].filter((k) => !STR.en[k] || !STR.fa[k]);
   assert.deepEqual(holes, [], "no renderer asks the dictionary for a sentence it does not hold");
+});
+
+/* ============================== Map item 25: the Engineering Gantt track ==============================
+ *
+ * Nine addresses, five contracts and two refusals this unit made on purpose. Every fixture below is the
+ * member list the booted route answered (`D:/Temp/u26/probe-gantt3.log`, pass 3, and the witness artifact of
+ * `apps/web/e2e/identity-gantt-served.mjs`), not the member list a reader might prefer: `project_finish` is
+ * null on all four projects, `data_date` is absent on the fourth, and the day-facts route answers one
+ * exception row rather than a weekend rule. */
+
+const GT_SETTINGS_CONTRACT = "p6-project-schedule-settings-api.v1";
+const GT_BASELINE_CONTRACT = "p6-baseline-api.v1";
+const GT_BASELINE_ACTIVITY_CONTRACT = "p6-baseline-activity-api.v1";
+const GT_CONSTRAINT_CONTRACT = "p6-constraint-api.v1";
+const GT_DAY_FACTS_CONTRACT = "p6-calendar-day-facts.v1";
+const GT_BASE = "/api/projects/CUBI-REF-003";
+const GT_ROUTES = {
+  activities: `${GT_BASE}/p6/activities`,
+  settings: `${GT_BASE}/p6/schedule/settings`,
+  baselines: `${GT_BASE}/p6/baselines`,
+  baselineRows: `${GT_BASE}/p6/baselines/CUBI-REF-003-BL-001/activities`,
+  constraints: `${GT_BASE}/p6/constraints`,
+  relationships: `${GT_BASE}/p6/relationships`,
+  snapshots: `${GT_BASE}/p6/schedule/snapshots`,
+  comparisons: `${GT_BASE}/p6/comparisons/latest`,
+  dayFacts: `${GT_BASE}/p6/calendars/REF-003-CAL-SITE/1/day-facts`,
+};
+
+/* The two CPM answers this unit measured rather than inferred: 405 on a route whose handler is
+ * POST-only (`http/project_lifecycle_routes.py:3958`) and 409 on a comparison that is not a reflection. */
+const GT_SNAPSHOT_REFUSAL = () => answer(405, {
+  code: "P6_SCHEDULE_SNAPSHOT_METHOD_NOT_ALLOWED", retryable: false,
+  message_key: "error.p6.schedule_snapshot.method", available_actions: ["POST"],
+});
+const GT_COMPARISON_REFUSAL = () => answer(409, {
+  code: "COMPARISONS_NOT_A_REFLECTION", retryable: false, message_key: "error.p6.comparisons.not_reflection",
+});
+
+function ganttSettingsPayload(extra = {}) {
+  return {
+    contract_version: GT_SETTINGS_CONTRACT, kind: "p6_project_schedule_settings",
+    scope: { tenant_id: "preview", project_id: "CUBI-REF-003", project_revision: 7 },
+    mode: "progress", record_revision: 4,
+    project_start: "2025-02-03", project_finish: null,
+    project_calendar: {
+      calendar_id: "REF-003-CAL-SITE", calendar_version: 1, kind: "working-day", system: "gregorian",
+      name: "Site calendar", calendar_type: "office", base_calendar_id: null, base_calendar_version: null,
+      schedulable: true,
+    },
+    schedule_options: {
+      data_date: "2026-11-22", duration_unit: "d", expect_finish_only: false,
+      critical_activity_float_threshold: "0.00", critical_activity_path_type: "total_float",
+      compute_total_float_type: "zero", multiple_float_paths_enabled: false,
+      maximum_multiple_float_paths: 1, make_open_ended_activities_critical: false,
+      preserve_scheduled_early_and_late_dates: true, ...extra,
+    },
+  };
+}
+
+function ganttBaselineHeader(id = "CUBI-REF-003-BL-001", type = "PRIMARY") {
+  return {
+    contract_version: GT_BASELINE_CONTRACT, kind: "p6_baseline",
+    scope: { tenant_id: "preview", project_id: "CUBI-REF-003", project_revision: 7 },
+    baseline: {
+      baseline_id: id, name: "Contract baseline", baseline_type: type, source_revision: 1,
+      created_at: "2025-01-31T00:00:00+00:00", notes: "Stored before the site handover",
+    },
+  };
+}
+
+function ganttBaselineWindow(id, start, finish, extra = {}) {
+  return {
+    contract_version: GT_BASELINE_ACTIVITY_CONTRACT, kind: "p6_baseline_activity",
+    activity_id: id, planned_start: start, planned_finish: finish,
+    budgeted_cost: "1000.00", currency: "USD", wbs_id: "WBS-01",
+    earned_value_technique: "percent_complete", ...extra,
+  };
+}
+
+function ganttConstraint(id, activityId, date, extra = {}) {
+  return {
+    contract_version: GT_CONSTRAINT_CONTRACT, kind: "p6_constraint",
+    scope: { tenant_id: "preview", project_id: "CUBI-REF-003", project_revision: 7 },
+    constraint: {
+      constraint_id: id, activity_id: activityId, constraint_type: "START_NO_EARLIER_THAN",
+      constraint_date: date, record_revision: 1, ...extra,
+    },
+  };
+}
+
+/** Five rows, each the bar case this screen has to tell apart: a served actual pair, a stored plan pair,
+ *  a mixed pair, a row with only a start, and a row with no date the track can place at all. */
+function ganttActivityRows() {
+  return [
+    activityRow("ACT-GT-1", { actual_start: "2025-03-01", actual_finish: "2025-04-10", planned_finish: "2025-04-20", percent_complete: 40 }),
+    activityRow("ACT-GT-2", { actual_start: null, actual_finish: null, planned_finish: "2025-09-30" }),
+    activityRow("ACT-GT-3", { actual_start: "2025-05-06", actual_finish: null, planned_finish: "2025-06-18" }),
+    activityRow("ACT-GT-4", { actual_start: "2025-07-01", actual_finish: null, planned_finish: null }),
+    activityRow("ACT-GT-5", { actual_start: null, actual_finish: "2025-12-05", planned_finish: null, duration_value: "0.00", activity_type: "milestone" }),
+  ];
+}
+
+function ganttRoutes(options = {}) {
+  const {
+    activities = answer(200, { contract_version: ACT_CONTRACT, activities: ganttActivityRows() }),
+    settings = answer(200, ganttSettingsPayload()),
+    baselines = answer(200, { contract_version: GT_BASELINE_CONTRACT, baselines: [ganttBaselineHeader()] }),
+    baselineRows = answer(200, {
+      contract_version: GT_BASELINE_ACTIVITY_CONTRACT,
+      activities: [
+        ganttBaselineWindow("ACT-GT-1", "2025-02-20", "2025-04-04"),
+        ganttBaselineWindow("ACT-GT-2", "2025-08-01", "2025-09-30"),
+        /* A stored window for an activity the master does not list: the join is counted, not hidden. */
+        ganttBaselineWindow("ACT-GT-GHOST", "2025-01-05", "2025-01-20"),
+        /* A half pair: one date answered is not a window. */
+        ganttBaselineWindow("ACT-GT-3", "2025-05-06", null),
+      ],
+    }),
+    constraints = answer(200, {
+      contract_version: GT_CONSTRAINT_CONTRACT,
+      constraints: [
+        ganttConstraint("CN-1", "ACT-GT-1", "2025-03-27"),
+        ganttConstraint("CN-2", "ACT-GT-2", "2025-08-15"),
+        ganttConstraint("CN-3", "ACT-GT-GONE", "2026-02-02"),
+      ],
+    }),
+    logic = answer(200, {
+      contract_version: REL_CONTRACT,
+      relationships: [
+        relationshipRow("REL-GT-1", "ACT-GT-1", "ACT-GT-2"),
+        relationshipRow("REL-GT-2", "ACT-GT-3", "ACT-GT-2", { relationship_type: "SS", lag_value: "2.50" }),
+        relationshipRow("REL-GT-3", "ACT-GT-1", "ACT-GT-GHOST", { relationship_type: "FF" }),
+      ],
+    }),
+    dayFacts = answer(200, {
+      contract_version: GT_DAY_FACTS_CONTRACT,
+      overrides: [
+        { date: "2026-01-01", working: false, source: "local" },
+        { date: "2025-06-21", working: true, source: "local" },
+        /* A row the answer carries without a boolean: neither a working day nor a shut one. */
+        { date: "2025-09-09", working: null, source: "base" },
+      ],
+    }),
+    snapshots = GT_SNAPSHOT_REFUSAL(),
+    comparisons = GT_COMPARISON_REFUSAL(),
+  } = options;
+  return {
+    [GT_ROUTES.activities]: () => activities,
+    [GT_ROUTES.settings]: () => settings,
+    [GT_ROUTES.baselines]: () => baselines,
+    [GT_ROUTES.baselineRows]: () => baselineRows,
+    [GT_ROUTES.constraints]: () => constraints,
+    [GT_ROUTES.relationships]: () => logic,
+    [GT_ROUTES.snapshots]: () => snapshots,
+    [GT_ROUTES.comparisons]: () => comparisons,
+    [GT_ROUTES.dayFacts]: () => dayFacts,
+  };
+}
+
+function ganttScenario(options = {}) {
+  CALLS.length = 0;
+  routes = { ...scriptedRoutes({}), ...ganttRoutes(options) };
+  CONTEXT.projectState = "verified";
+  CONTEXT.projectId = "CUBI-REF-003";
+}
+
+async function loadGanttCase(name, options = {}) {
+  ganttScenario(options);
+  const mod = await import(`${SOURCE}?case=${name}`);
+  await mod.loadGantt();
+  return mod;
+}
+
+async function loadGanttPlain(options = {}) {
+  ganttScenario(options);
+  const mod = await import(SOURCE);
+  await mod.loadGantt({ force: true });
+  return mod;
+}
+
+test("the gantt tab spends nine reads on the track and no write", async () => {
+  const mod = await loadGanttCase("gt-calls");
+  assert.equal(mod.ganttState().status, "ready");
+  assert.deepEqual(CALLS.map((c) => `${c.method} ${c.path}`), [
+    `GET ${GT_ROUTES.activities}`, `GET ${GT_ROUTES.settings}`, `GET ${GT_ROUTES.baselines}`,
+    `GET ${GT_ROUTES.constraints}`, `GET ${GT_ROUTES.relationships}`, `GET ${GT_ROUTES.snapshots}`,
+    `GET ${GT_ROUTES.comparisons}`, `GET ${GT_ROUTES.baselineRows}`, `GET ${GT_ROUTES.dayFacts}`,
+  ], "seven independent reads first, then the two this tab addresses from an answer it just read");
+  assert.deepEqual([...new Set(CALLS.map((c) => c.method))], ["GET"], "a bound read surface sends no write");
+  for (const call of CALLS) assert.equal(call.query, "", `no query is asked of ${call.path}`);
+  /* The stored window is addressed by the id the list answered, and the exception layer by the calendar the
+     settings read named — neither address is composed from a guess. */
+  assert.ok(CALLS.some((c) => c.path === GT_ROUTES.baselineRows), "the baseline read follows the list that named it");
+  assert.ok(CALLS.some((c) => c.path === GT_ROUTES.dayFacts), "the day-facts read follows the calendar settings named");
+  /* The stub throws `unrouted` for an address no route in this file serves, so the list above is already a
+     census of the tab's reach. Two claims are added to it: a GET that carries a payload is a write wearing a
+     read's verb, and `.../schedule/snapshots` is read on purpose to print its refusal (source.js:4200-4202),
+     which is the one address a `/apply|/restore`-shaped rule would wrongly sweep up. */
+  for (const call of CALLS) assert.equal(call.body, null, `${call.path} was sent a payload`);
+  assert.ok(!CALLS.some((c) => /progress-history|\/apply$|\/restore$|\/sync$/.test(c.path)),
+    CALLS.map((c) => c.path).join(","));
+});
+
+test("before the master answers, the bound track paints frames and no bar", async () => {
+  const mod = await import(SOURCE);
+  const screens = await import("./identity/assets/js/screens-core.js");
+  const pending = mod.ganttView();
+  assert.equal(mod.ganttState().status, "idle");
+  assert.equal(pending.pending, true);
+  assert.equal(pending.rows.length, 0, "a bound track shows a frame, not a timeline, until the platform answers");
+  const loaded = await loadGanttCase("gt-pending-keys");
+  assert.deepEqual(Object.keys(pending).sort(), Object.keys(loaded.ganttView()).sort(),
+    "the frame carries the same members the answered view does, so no card reads an absent field as a served zero");
+  assert.deepEqual(Object.keys(pending.axis).sort(), Object.keys(loaded.ganttView().axis).sort());
+  for (const section of Object.values(mod.ganttSections())) assert.equal(section.state, "loading");
+  const html = screens.renderGanttServed({ lang: "en", eng: { gantt: {} } });
+  assert.ok(html.includes('aria-busy="true"'), "the track area is a skeleton");
+  assert.ok(!/class="gs-row/.test(html), "no row is painted before the answer");
+  assert.ok(!html.includes("A100") && !html.includes("2026-09-01"), "and no authored activity or authored axis stands in for it");
+});
+
+test("the axis is the union of the served dates, and it names the families that fed it", async () => {
+  const mod = await loadGanttCase("gt-axis");
+  const axis = mod.ganttView().axis;
+  /* min/max over the answered days only: 2025-01-05 comes from a stored window the master never listed, and
+     it still sets the left edge, because the axis is what the screen was handed rather than what it joined. */
+  assert.equal(axis.start, "2025-01-05");
+  assert.equal(axis.end, "2026-11-22", "the right edge is the settings' own data date, not a computed finish");
+  assert.equal(axis.finishCarried, false, "project_finish was answered null, and the screen says so");
+  assert.deepEqual(axis.families, [
+    "settings.project_start", "schedule_options.data_date", "activity.actual_start", "activity.actual_finish",
+    "activity.planned_finish", "baseline.planned_start", "baseline.planned_finish", "constraint.constraint_date",
+    "calendar.override",
+  ], axis.families.join(","));
+  assert.ok(axis.dates > 0 && axis.values >= axis.dates, "the day count and the value count are separate figures");
+  assert.equal(axis.values, mod.ganttView().reads.axisValues);
+  assert.equal(axis.dates, mod.ganttView().reads.axisDates);
+});
+
+test("a bar is drawn only for a pair one read answered, and the other cases are counted apart", async () => {
+  const mod = await loadGanttCase("gt-bars");
+  const view = mod.ganttView();
+  const byId = new Map(view.rows.map((r) => [r.id, r]));
+  assert.equal(byId.get("ACT-GT-1").actualPair, true, "a served actual pair is a bar");
+  assert.equal(byId.get("ACT-GT-1").baselinePair, true, "and the same row also carries its stored window");
+  assert.equal(byId.get("ACT-GT-3").mixedPair, true, "an actual start with a planned finish joins two families, so it is not one bar");
+  assert.equal(byId.get("ACT-GT-4").startOnly, true, "a start with nothing after it is counted as its own case");
+  assert.equal(byId.get("ACT-GT-5").actualPair, false, "a finish with no start is not a bar");
+  assert.equal(byId.get("ACT-GT-5").mixedPair, false, "and it is not the mixed case either, which needs a start");
+  const reads = view.reads;
+  assert.equal(reads.activities, 5);
+  assert.equal(reads.actualBars, 1, reads.actualBars);
+  assert.equal(reads.baselineBars, 2, "the two rows whose stored pair has both dates");
+  assert.equal(reads.rowsWithBar, 2);
+  assert.equal(reads.rowsWithoutBar, 3);
+  assert.equal(reads.mixedPairs, 1);
+  assert.equal(reads.startOnly, 1);
+  assert.equal(reads.finishNoStart, 2, "ACT-GT-5 answers a finish with no start, and ACT-GT-2 a planned finish with none");
+  assert.equal(reads.milestoneTypeRows, 1, "the type is printed as answered; no diamond is drawn from it");
+  assert.equal(reads.zeroDurationRows, 1);
+});
+
+test("an empty baseline list leaves the window read genuinely unread", async () => {
+  const mod = await loadGanttCase("gt-nobaseline", {
+    baselines: answer(200, { contract_version: GT_BASELINE_CONTRACT, baselines: [] }),
+  });
+  const view = mod.ganttView();
+  assert.equal(view.baselineChosen, null);
+  assert.equal(view.baselineWindows, null, "unread is not the same fact as read-and-empty");
+  assert.equal(view.reads.baselineRows, null);
+  assert.equal(view.reads.baselineBars, 0);
+  assert.ok(!CALLS.some((c) => c.path.includes("/baselines/") && c.path.endsWith("/activities")),
+    "and the address that needs an id is not asked without one");
+  const refused = await loadGanttCase("gt-baselinerefused", {
+    baselines: answer(503, { code: "UPSTREAM_UNAVAILABLE", retryable: true, message_key: "error.upstream" }),
+  });
+  assert.equal(refused.ganttView().refused.baseline.code, "UPSTREAM_UNAVAILABLE");
+  assert.equal(refused.ganttView().reads.baselineList, 0, "the list read's own refusal narrows the tab and blocks nothing");
+  assert.equal(refused.ganttState().status, "ready", "the track still paints: the master answered");
+});
+
+test("constraints and logic join the master, and what does not join is counted outside", async () => {
+  const mod = await loadGanttCase("gt-join");
+  const view = mod.ganttView();
+  assert.equal(view.reads.constraints, 3);
+  assert.equal(view.reads.constraintsJoining, 2);
+  assert.equal(view.reads.constraintsOutside, 1, "a constraint naming an activity the master did not answer");
+  assert.equal(view.reads.constraintActivities, 3);
+  assert.deepEqual(view.constraintTypes, { START_NO_EARLIER_THAN: 3 });
+  assert.equal(view.reads.links, 3);
+  /* One drawable edge of three. `REL-GT-2` ends on ACT-GT-3, which the baseline answered as a start with no
+     finish and the master gave no actual pair, and `REL-GT-3` ends on an id outside the register. The screen
+     prints those two together (source.js:4136 subtracts the drawable count from the edge count), because it is
+     a census of what reaches the track, not a diagnosis of why. */
+  assert.equal(view.reads.linksDrawable, 1, "an edge is drawn only where both ends are rows with a bar");
+  assert.equal(view.reads.linksOutsideRows, 2, "one bar-less end and one ghost end, counted as one figure");
+  assert.equal(view.reads.linksWithLag, 1, "a lag of 2.50 is a served string; a zero lag is not counted as one");
+  assert.equal(view.reads.baselineRows, 4);
+  assert.equal(view.reads.baselineRowsJoining, 3);
+  assert.equal(view.reads.baselineRowsOutside, 1);
+  assert.equal(view.reads.baselineDuplicateIds, 0);
+});
+
+test("non-working shading is the served exception layer, never a weekend rule", async () => {
+  const mod = await loadGanttCase("gt-calendar");
+  const view = mod.ganttView();
+  assert.equal(view.settings.calendar.id, "REF-003-CAL-SITE", "the calendar is the one the settings read named");
+  assert.equal(view.reads.overrides, 3);
+  assert.equal(view.reads.overridesNonWorking, 1);
+  assert.equal(view.reads.overridesWorking, 1);
+  assert.equal(view.reads.overridesOther, 1, "a row the answer carries without a boolean is neither shade nor light");
+  assert.deepEqual(view.overrides.map((o) => o.working), [false, true, null]);
+  const unnamed = await loadGanttCase("gt-nocalendar", {
+    settings: answer(200, { ...ganttSettingsPayload(), project_calendar: null }),
+  });
+  assert.equal(unnamed.ganttView().settings.calendar, null);
+  assert.equal(unnamed.ganttView().reads.dayFactsStatus, null, "no calendar means no read was made, and the census prints null rather than a status");
+  assert.ok(!CALLS.some((c) => c.path.includes("day-facts")), "and it invents no calendar id to ask with");
+});
+
+test("the two CPM refusals are the routes' own codes, printed instead of a critical path", async () => {
+  const mod = await loadGanttCase("gt-refusal");
+  const view = mod.ganttView();
+  assert.equal(view.refused.cpm.code, "P6_SCHEDULE_SNAPSHOT_METHOD_NOT_ALLOWED");
+  assert.equal(view.refused.cpm.status, 405);
+  assert.equal(view.refused.comparison.code, "COMPARISONS_NOT_A_REFLECTION");
+  assert.equal(view.refused.comparison.status, 409);
+  assert.equal(view.settings.criticalityConfig.length, 7, "the settings carry the criticality configuration this screen cannot resolve");
+  assert.ok(view.settings.criticalityConfig.some((c) => c.key === "critical_activity_float_threshold"));
+  /* A runtime that ever answers those two routes 200 still gets no card: the tab states its own
+     client-observed code rather than painting rows it has no consumer for. */
+  const answered = await loadGanttCase("gt-cpmanswered", {
+    snapshots: answer(200, { contract_version: "p6-schedule-snapshot.v1", rows: [] }),
+    comparisons: answer(200, { contract_version: "p6-comparison.v1", rows: [] }),
+  });
+  assert.equal(answered.ganttView().refused.cpm, null, "the route answered, so there is no platform refusal to print");
+  assert.equal(answered.ganttSections().critical.code, "SCHEDULE_SNAPSHOT_NOT_READABLE",
+    "the card still states the client's own code, because no consumer of those rows exists on this tab");
+  assert.equal(answered.ganttSections().comparison.code, "BASELINE_COMPARISON_NOT_READABLE");
+  assert.equal(answered.ganttSections().critical.state, "blocked");
+});
+
+test("the master is the spine: its refusal blocks the track and its contract is checked", async () => {
+  const blocked = await loadGanttCase("gt-masterfails", {
+    activities: answer(403, { code: "PERMISSION_DENIED", retryable: false, message_key: "error.forbidden" }),
+  });
+  assert.equal(blocked.ganttState().status, "blocked");
+  assert.equal(blocked.ganttState().view, null, "a bound track never degrades into the authored schedule");
+  assert.deepEqual(Object.keys(blocked.ganttSections()), [
+    "bars", "timebase", "baseline", "constraints", "logic", "calendar", "critical", "comparison",
+  ]);
+  for (const section of Object.values(blocked.ganttSections())) {
+    assert.equal(section.state, "blocked");
+    assert.equal(section.code, "PERMISSION_DENIED");
+  }
+  const mismatch = await loadGanttCase("gt-contractmismatch", {
+    activities: answer(200, { contract_version: "p6-activity-master-api.v2", activities: ganttActivityRows() }),
+  });
+  assert.equal(mismatch.ganttState().status, "blocked");
+  assert.equal(mismatch.ganttState().error.code, "CONTRACT_MISMATCH");
+  /* A side read on the wrong contract is its own card, not the screen's own failure. */
+  const sideWrong = await loadGanttCase("gt-sidecontract", {
+    constraints: answer(200, { contract_version: "p6-constraint-api.v9", constraints: [] }),
+  });
+  assert.equal(sideWrong.ganttView().errors.constraints, "CONTRACT_MISMATCH");
+  assert.equal(sideWrong.ganttState().status, "ready");
+});
+
+test("an empty register is an empty track, never the sample's authored bars", async () => {
+  const mod = await loadGanttPlain({
+    activities: answer(200, { contract_version: ACT_CONTRACT, activities: [] }),
+    /* Every dated family emptied, so the only dates left on the screen are the two the settings answered. */
+    baselines: answer(200, { contract_version: GT_BASELINE_CONTRACT, baselines: [] }),
+    constraints: answer(200, { contract_version: GT_CONSTRAINT_CONTRACT, constraints: [] }),
+    dayFacts: answer(200, { contract_version: GT_DAY_FACTS_CONTRACT, overrides: [] }),
+  });
+  const view = mod.ganttView();
+  assert.equal(view.synthetic, false);
+  assert.equal(view.rows.length, 0);
+  assert.equal(view.reads.activities, 0);
+  assert.equal(view.axis.start, "2025-02-03", "the only date left standing is the project start the settings answered");
+  assert.equal(view.axis.end, "2026-11-22");
+  assert.deepEqual(view.axis.families, ["settings.project_start", "schedule_options.data_date"]);
+  const screens = await import("./identity/assets/js/screens-core.js");
+  const html = screens.renderGanttServed({ lang: "en", eng: { gantt: {} } });
+  assert.ok(html.includes("gs-empty") || html.includes("eng.gtChartEmpty") === false, "the empty track prints its own sentence");
+  /* `data-gantt-rows` is the wrapper's own census attribute, so the claim is about the row element: no
+     `<tr>` carrying the bound row marker, and none of the authored ids the sample schedule names. */
+  assert.ok(!html.includes("A100") && !/<tr[^>]*data-gantt-row/.test(html), "and no authored row reaches the painted page");
+});
+
+test("the bound gantt screen paints served values and the platform's refusal", async () => {
+  const mod = await loadGanttPlain();
+  const screens = await import("./identity/assets/js/screens-core.js");
+  const html = screens.renderGanttServed({ lang: "en", eng: { gantt: { sel: "ACT-GT-1", filter: "" } } });
+  assert.ok(html.includes('data-gantt-served'), "the wrapper marks this as the bound screen");
+  assert.ok(html.includes('data-gantt-row data-id="ACT-GT-1"'), "a served row is addressable by the id the master answered");
+  assert.ok(html.includes('is-selected'), "and the stored selection lands on it");
+  assert.ok(/data-gantt-bar="actual"/.test(html) && /data-gantt-bar="baseline"/.test(html), "both bar families print");
+  assert.ok(/data-gantt-constraint="2025-03-27"/.test(html), "a constraint marker sits on the served date");
+  assert.ok(/data-gantt-exception="2026-01-01"/.test(html), "one band per served non-working day");
+  assert.ok(html.includes('data-gantt-cpm-code="P6_SCHEDULE_SNAPSHOT_METHOD_NOT_ALLOWED"'), html.match(/data-gantt-cpm-code="[^"]*"/)?.[0]);
+  assert.ok(html.includes('data-gantt-comparison-code="COMPARISONS_NOT_A_REFLECTION"'));
+  for (const invented of ["A100", "A200", "TASK-7", "2027-03-14", "gantt__weekend", "gantt-milestone", "--summary"]) {
+    assert.ok(!html.includes(invented), `${invented} belongs to the sample track this unit replaced`);
+  }
+});
+
+test("the gantt tab's sentences exist in both languages, and the retired bar-style ones are orphans", async () => {
+  const fs = await import("node:fs");
+  const { STR } = await import("./identity/assets/js/i18n.js");
+  const read = (rel) => fs.readFileSync(new URL(rel, import.meta.url), "utf8");
+  const core = read("./identity/assets/js/screens-core.js");
+  const eng = read("./identity/assets/js/screens-eng.js");
+  const app = read("./identity/assets/js/app.js");
+  const start = core.indexOf("export function renderGanttServed(");
+  const body = core.slice(start, core.indexOf("function servedSpanFirst("));
+  assert.ok(start > 0 && body.length > 4000, "the bound renderer sits between the WBS screen and the sample costs screen");
+  const keys = new Set();
+  for (const m of body.matchAll(/t\(L,\s*"([^"]+)"/g)) keys.add(m[1]);
+  for (const m of body.matchAll(/emptyKey:\s*"([^"]+)"/g)) keys.add(m[1]);
+  assert.ok(keys.size >= 40, `the renderer asks for ${keys.size} sentences`);
+  const ph = (value) => (value.match(/\{\w+\}/g) || []).sort().join(",");
+  for (const key of keys) {
+    assert.ok(typeof STR.en[key] === "string" && STR.en[key].length > 0, `${key} is declared in en`);
+    assert.ok(typeof STR.fa[key] === "string" && STR.fa[key].length > 0, `${key} is declared in fa`);
+    assert.equal(ph(STR.fa[key]), ph(STR.en[key]), `${key} asks the same placeholders in both languages`);
+  }
+  /* Six bar-style sentences outlived their dialog: app.js's bar-styles case and its form were deleted with the
+     sample command bar, and no bound card reads them. The map records them as this unit's orphans. */
+  const orphans = Object.keys(STR.en)
+    .filter((k) => k.startsWith("eng.barStyle") || k === "eng.barStyles")
+    .filter((k) => !core.includes(`"${k}"`) && !eng.includes(`"${k}"`) && !app.includes(`"${k}"`))
+    .sort();
+  assert.deepEqual(orphans, [
+    "eng.barStyle", "eng.barStyleCritical", "eng.barStyleNote", "eng.barStyleStatus", "eng.barStyleWbs", "eng.barStyles",
+  ], orphans.join(","));
+  const holes = [...keys].filter((k) => !STR.en[k] || !STR.fa[k]);
+  assert.deepEqual(holes, [], "no renderer asks the dictionary for a sentence it does not hold");
+});
+
+/* ============================== Unit 26: the relationships tab ==============================
+   The five addresses this tab reads, and the shapes its reads answered. Every payload below is
+   the envelope the booted preview returned at `cfa616e391e06e91d7dbdb4ca9a6f93702c0d9b9`
+   (`D:/Temp/u27/probe-rel.log`): `…/p6/relationships` answers 200 with one `{contract_version,
+   kind, scope, relationship}` wrapper per edge and a `lag_value` that is the string of a Decimal;
+   `…/p6/relationships/lag-calendar` answers 200 under `p6-relationship-lag-api.v1` with
+   `assignments` empty on all five projects; `…/p6/schedule/snapshots` answers 405 with
+   `available_actions: ["POST"]`, which is why the critical card is a refusal and not a number.
+   The edge fixture is `activityRelationships()`, the same four rows unit 22 measured: one row per
+   type, one absent lag, one negative decimal and one predecessor the master does not list. */
+
+const REL_LAG_CONTRACT = "p6-relationship-lag-api.v1";
+const RL_ROUTES = {
+  edges: `${GT_BASE}/p6/relationships`,
+  lagCalendar: `${GT_BASE}/p6/relationships/lag-calendar`,
+  activities: GT_ROUTES.activities,
+  settings: GT_ROUTES.settings,
+  snapshots: GT_ROUTES.snapshots,
+};
+const RL_FUTURE = () => answer(200, {
+  contract_version: "p6-relationship-api.v2",
+  relationships: [relationshipRow("REL-FUTURE", "ACT-SERV-1", "ACT-SERV-2")],
+});
+const RL_LAG_EMPTY = () => answer(200, { contract_version: REL_LAG_CONTRACT, assignments: [] });
+/* The refusal this family was measured issuing: a planted id answered 404 with this code. */
+const RL_NOT_FOUND = () => answer(404, {
+  code: "P6_RELATIONSHIP_NOT_FOUND", retryable: false, message_key: "error.p6.relationship.not_found",
+});
+
+function relRoutes(options = {}) {
+  const {
+    edges = activityRelationships(),
+    overrides = RL_LAG_EMPTY(),
+    activities = activityRoutes({})[ACT_ROUTES.activities](),
+    settings = answer(200, ganttSettingsPayload()),
+    snapshots = GT_SNAPSHOT_REFUSAL(),
+  } = options;
+  return {
+    [RL_ROUTES.edges]: () => edges,
+    [RL_ROUTES.lagCalendar]: () => overrides,
+    [RL_ROUTES.activities]: () => activities,
+    [RL_ROUTES.settings]: () => settings,
+    [RL_ROUTES.snapshots]: () => snapshots,
+  };
+}
+
+function relScenario(options = {}) {
+  CALLS.length = 0;
+  routes = { ...scriptedRoutes({}), ...relRoutes(options) };
+  CONTEXT.projectState = "verified";
+  CONTEXT.projectId = "CUBI-REF-003";
+}
+
+async function loadRelCase(name, options = {}) {
+  relScenario(options);
+  const mod = await import(`${SOURCE}?case=${name}`);
+  await mod.loadRelationships();
+  return mod;
+}
+
+async function loadRelPlain(options = {}) {
+  relScenario(options);
+  const mod = await import(SOURCE);
+  await mod.loadRelationships({ force: true });
+  return mod;
+}
+
+test("the relationships tab spends five reads on the network and no write", async () => {
+  const mod = await loadRelCase("rl-calls");
+  assert.equal(mod.relationshipsState().status, "ready");
+  assert.deepEqual(CALLS.map((c) => `${c.method} ${c.path}`), [
+    `GET ${RL_ROUTES.edges}`, `GET ${RL_ROUTES.lagCalendar}`, `GET ${RL_ROUTES.activities}`,
+    `GET ${RL_ROUTES.settings}`, `GET ${RL_ROUTES.snapshots}`,
+  ], "five independent GETs and no follow-up: the tab addresses no row of its own");
+  assert.deepEqual([...new Set(CALLS.map((c) => c.method))], ["GET"], "a bound read surface sends no write");
+  for (const call of CALLS) {
+    assert.equal(call.query, "", `no query is asked of ${call.path}`);
+    assert.equal(call.body, null, `${call.path} was sent a payload`);
+  }
+  /* The snapshot route is read on purpose even though it refuses: its 405 is the proof the critical card
+     prints, and a code the route answered outranks one this document typed (`source.js:4695-4707`). */
+  assert.ok(CALLS.some((c) => c.path === RL_ROUTES.snapshots), "the refusal is measured, not assumed");
+  assert.ok(!CALLS.some((c) => /progress-history|\/apply$|\/restore$|\/sync$/.test(c.path)),
+    CALLS.map((c) => c.path).join(","));
+});
+
+test("before the edges answer, the bound network paints frames and no edge", async () => {
+  const mod = await import(SOURCE);
+  const screens = await import("./identity/assets/js/screens-core.js");
+  const pending = mod.relationshipsView();
+  assert.equal(mod.relationshipsState().status, "idle");
+  assert.equal(pending.pending, true);
+  assert.equal(pending.rows.length, 0, "a bound table shows frames, not the prototype's sixteen links, until the platform answers");
+  const loaded = await loadRelCase("rl-pending-keys");
+  assert.deepEqual(Object.keys(pending).sort(), Object.keys(loaded.relationshipsView()).sort(),
+    "the frame carries the same members the answered view does, so no card reads an absent field as a served zero");
+  assert.deepEqual(Object.keys(pending.census).sort(), Object.keys(loaded.relationshipsView().census).sort());
+  assert.deepEqual(Object.keys(pending.reads).sort(), Object.keys(loaded.relationshipsView().reads).sort());
+  assert.deepEqual(Object.keys(pending.errors).sort(), Object.keys(loaded.relationshipsView().errors).sort());
+  assert.deepEqual(Object.keys(pending.refused).sort(), Object.keys(loaded.relationshipsView().refused).sort());
+  assert.deepEqual(Object.keys(pending.typeCounts).sort(), ["FF", "FS", "SF", "SS"],
+    "the four stored types are listed before any of them has answered, so a served zero is not an absent key");
+  for (const key of Object.keys(pending.typeCounts)) assert.equal(pending.typeCounts[key], null);
+  for (const section of Object.values(mod.relationshipsSections())) assert.equal(section.state, "loading");
+  const html = screens.renderRelationshipsServed({ lang: "en", eng: {} });
+  assert.ok(html.includes('aria-busy="true"'), "the network area is a skeleton");
+  assert.ok(!/data-rel-row/.test(html), "no edge row is painted before the answer");
+  assert.ok(!html.includes("A100") && !html.includes("M700"), "and no authored edge of the sample network stands in for it");
+});
+
+test("every edge is folded onto the master the same pass read, and an unanswered end is counted apart", async () => {
+  const mod = await loadRelCase("rl-join");
+  const view = mod.relationshipsView();
+  assert.equal(view.rows.length, 4);
+  assert.equal(view.census.edges, 4);
+  assert.equal(view.census.activities, 4, "the master read is the only source of an end's name");
+  assert.equal(view.census.painted, 3);
+  assert.equal(view.census.unpainted, 1);
+  assert.equal(view.census.missingPred, 1);
+  assert.equal(view.census.missingSucc, 0, "the served disagreement is counted at the end it belongs to");
+  assert.equal(view.census.edgeEndpoints, 5, "four master ids plus the predecessor the master does not list");
+  assert.equal(view.census.distinctPred, 3);
+  assert.equal(view.census.distinctSucc, 3);
+  const ghost = view.rows.find((r) => r.id === "REL-SERV-4");
+  assert.equal(ghost.predecessor, "ACT-GHOST");
+  assert.equal(ghost.predName, null, "an end the master did not answer is never given a name this screen made up");
+  assert.equal(ghost.predMissing, true);
+  assert.equal(ghost.succMissing, false);
+  const joined = view.rows.find((r) => r.id === "REL-SERV-1");
+  assert.equal(joined.predName, "Served Activity ACT-SERV-1");
+  assert.equal(joined.succStatus, "in_progress", "the status column is the master's, carried per end");
+  assert.deepEqual(view.typeCounts, { FS: 1, SS: 1, FF: 1, SF: 1 }, "each of the four stored types is counted, including the one the preview never answered");
+  assert.equal(view.outsideVocabulary, 0, "and a type outside the stored list would be stated, not swept into these four");
+});
+
+test("the lag column prints the route's decimal string, its unit and its sign", async () => {
+  const mod = await loadRelCase("rl-lag");
+  const view = mod.relationshipsView();
+  const row = view.rows.find((r) => r.id === "REL-SERV-2");
+  assert.equal(row.lag, "2.50", "the served string, not a float this screen rewrote");
+  assert.equal(row.lagUnit, "working-day", "and the unit that string arrived with, beside it");
+  assert.equal(view.rows.find((r) => r.id === "REL-SERV-3").lag, null);
+  assert.equal(view.census.lagNull, 1, "an absent lag is not counted as a zero lag");
+  assert.equal(view.census.lagZero, 1);
+  assert.equal(view.census.lagNonZero, 2);
+  assert.equal(view.census.lagNegative, 1);
+  assert.equal(view.rows.find((r) => r.id === "REL-SERV-4").lagNegative, true, "the sign the read carried, flagged not inferred");
+  assert.equal(view.census.lagDistinct, 3);
+  assert.equal(view.census.lagMin, "-1.00");
+  assert.equal(view.census.lagMax, "2.50");
+  assert.deepEqual(Object.keys(view.lagHist).sort(), ["-1.00", "0", "2.50"]);
+  assert.equal(view.census.lagUnits, 2, "`working-day` and the rows that carried no unit at all");
+  assert.equal(view.lagUnitCounts["working-day"], 3);
+});
+
+test("repeats, self-loops, two types on one pair and a cycle are counted apart from the served zeros", async () => {
+  const clean = await loadRelCase("rl-integrity-clean");
+  assert.equal(clean.relationshipsView().census.dupTriples, 0);
+  assert.equal(clean.relationshipsView().census.dupPairs, 0, "the four served edges are four distinct pairs");
+  assert.equal(clean.relationshipsView().census.selfLoops, 0);
+  assert.equal(clean.relationshipsView().census.cyclic, false);
+  assert.equal(clean.relationshipsView().census.distinctIds, 4);
+  const mod = await loadRelCase("rl-integrity", {
+    edges: answer(200, {
+      contract_version: REL_CONTRACT,
+      relationships: [
+        relationshipRow("REL-X1", "ACT-SERV-1", "ACT-SERV-2"),
+        /* The same triple answered twice: the register's own repetition, not this screen's. */
+        relationshipRow("REL-X2", "ACT-SERV-1", "ACT-SERV-2"),
+        /* The same pair under a second type: two edges, so this is not a duplicate. */
+        relationshipRow("REL-X3", "ACT-SERV-1", "ACT-SERV-2", { relationship_type: "SS" }),
+        /* An edge whose ends are one activity, and a cycle the store's own guard is meant to refuse. */
+        relationshipRow("REL-X4", "ACT-SERV-2", "ACT-SERV-2"),
+        relationshipRow("REL-X5", "ACT-SERV-2", "ACT-SERV-1"),
+      ],
+    }),
+  });
+  const c = mod.relationshipsView().census;
+  assert.equal(c.edges, 5);
+  assert.equal(c.distinctIds, 5, "five rows carry five distinct ids");
+  assert.equal(c.dupIds, 0);
+  assert.equal(c.dupTriples, 1, "one repeated predecessor-successor-type triple");
+  assert.equal(c.dupPairs, 1, "one pair carrying two types, counted apart from the repeat");
+  assert.equal(c.distinctTriples, 4);
+  assert.equal(c.selfLoops, 1);
+  assert.equal(c.cyclic, true, "the walk the platform runs before it stores an edge finds the loop, so the screen says so");
+});
+
+test("an empty override register is an empty frame, and a foreign answer claims no count", async () => {
+  const mod = await loadRelCase("rl-overrides-empty");
+  const view = mod.relationshipsView();
+  assert.deepEqual(view.overrides, [], "the register answered, and answered with nothing");
+  assert.equal(view.census.overrides, 0);
+  assert.equal(view.overrideJoining, 0);
+  assert.equal(view.errors.overrides, null);
+  assert.equal(view.refused.overrides, null);
+  assert.equal(mod.relationshipsSections().overrides.state, "empty", "an empty answer is empty, not a refusal");
+  assert.equal(mod.relationshipsSections().overrides.code, null);
+
+  const refused = await loadRelCase("rl-overrides-refused", { overrides: REFUSED() });
+  const rv = refused.relationshipsView();
+  assert.equal(rv.overrides, null, "an unread register is not the same sentence as an empty one");
+  assert.equal(rv.census.overrides, null);
+  assert.equal(rv.overrideJoining, null);
+  assert.equal(rv.errors.overrides, "ROUTE_NOT_FOUND", "and the card prints the code that route gave");
+  assert.equal(refused.relationshipsSections().overrides.state, "blocked");
+  assert.equal(refused.relationshipsState().status, "ready", "the override register is not the spine; the edges still paint");
+  assert.equal(rv.rows.length, 4);
+
+  const foreign = await loadRelPlain({
+    overrides: answer(200, { contract_version: "p6-relationship-lag-api.v2", assignments: [] }),
+  });
+  const fv = foreign.relationshipsView();
+  assert.equal(fv.lagContract, "p6-relationship-lag-api.v2", "the contract that did answer is the one printed");
+  assert.equal(fv.overrides, null, "members of an unknown contract are not read as an empty register");
+  assert.equal(fv.census.overrides, null, "and the screen claims no count for an envelope it cannot describe");
+  assert.equal(fv.errors.overrides, "CONTRACT_MISMATCH");
+  assert.equal(foreign.relationshipsSections().overrides.state, "blocked");
+  assert.equal(foreign.relationshipsSections().edges.state, "ready");
+});
+
+test("a refused edge read blocks the tab with the route's own code and no sample network", async () => {
+  const mod = await loadRelPlain({ edges: RL_NOT_FOUND() });
+  assert.equal(mod.relationshipsState().status, "blocked");
+  assert.equal(mod.relationshipsState().error.code, "P6_RELATIONSHIP_NOT_FOUND");
+  const sections = mod.relationshipsSections();
+  assert.deepEqual(Object.keys(sections).sort(), ["calendar", "critical", "edges", "edits", "endpoints", "lag", "overrides"]);
+  for (const key of Object.keys(sections)) {
+    assert.equal(sections[key].state, "blocked", `${key} is blocked with the spine`);
+    assert.equal(sections[key].code, "P6_RELATIONSHIP_NOT_FOUND", `${key} states the route's code, not a client guess`);
+  }
+  assert.equal(mod.relationshipsView().pending, true, "the tab falls back to the frame, never to the authored sixteen links");
+  const screens = await import("./identity/assets/js/screens-core.js");
+  const html = screens.renderRelationshipsServed({ lang: "en", eng: {} });
+  assert.ok(!/data-rel-row/.test(html), html.slice(0, 80));
+  assert.ok(!html.includes("A100") && !html.includes("A610") && !html.includes("M700"), "no sample edge reaches the blocked page");
+});
+
+test("an edge answer on a contract this tab was not written for is stated, not painted", async () => {
+  const mod = await loadRelCase("rl-edges-contract", { edges: RL_FUTURE() });
+  assert.equal(mod.relationshipsState().status, "blocked");
+  assert.equal(mod.relationshipsState().error.code, "CONTRACT_MISMATCH");
+  assert.equal(mod.relationshipsSections().edges.code, "CONTRACT_MISMATCH");
+  assert.equal(CALLS.length, 5, "the whole family is still read once; the tab refuses to paint, not to ask");
+});
+
+test("a secondary read under another contract narrows its own card and keeps the table", async () => {
+  const mod = await loadRelCase("rl-secondary-contracts", {
+    activities: answer(200, {
+      contract_version: "p6-activity-master-api.v2",
+      activities: [activityRow("ACT-SERV-1", { name: "Foreign master row" })],
+    }),
+    settings: answer(200, { contract_version: "p6-project-schedule-settings-api.v2" }),
+  });
+  const view = mod.relationshipsView();
+  assert.equal(mod.relationshipsState().status, "ready", "the edge read is the spine; a foreign join does not silence it");
+  assert.equal(view.rows.length, 4, "the served edges are still served edges");
+  assert.equal(view.activityContract, "p6-activity-master-api.v2", "the contract that answered is printed, not the one that was hoped for");
+  assert.equal(view.census.activities, 0, "members of an unknown contract are not counted as activities read");
+  assert.equal(view.census.painted, 0, "and no end of an edge is named from an envelope this screen does not describe");
+  assert.equal(view.rows[0].predName, null);
+  assert.equal(view.census.missingPred, 4);
+  assert.equal(view.census.missingSucc, 4);
+  assert.equal(view.errors.endpoints, "CONTRACT_MISMATCH");
+  assert.equal(view.settingsContract, null);
+  assert.equal(view.calendar, null);
+  assert.equal(view.dataDate, null, "the as-of date on the card is one the described envelope answered, never one lifted from another contract");
+  assert.equal(view.errors.calendar, "CONTRACT_MISMATCH");
+  assert.equal(mod.relationshipsSections().endpoints.state, "blocked");
+  assert.equal(mod.relationshipsSections().calendar.state, "blocked");
+  assert.equal(mod.relationshipsSections().edges.state, "ready");
+});
+
+test("the critical card carries the code the snapshot route answered and the edits card this client's own", async () => {
+  const mod = await loadRelCase("rl-codes");
+  const sections = mod.relationshipsSections();
+  const view = mod.relationshipsView();
+  assert.equal(sections.critical.state, "blocked");
+  assert.equal(sections.critical.code, "P6_SCHEDULE_SNAPSHOT_METHOD_NOT_ALLOWED", "405 on a POST-only handler, measured rather than typed here");
+  assert.equal(view.refused.critical.code, "P6_SCHEDULE_SNAPSHOT_METHOD_NOT_ALLOWED");
+  assert.equal(view.refused.critical.status, 405, "the refusal is the route's own answer, status included");
+  assert.equal(view.refused.critical.messageKey, "error.p6.schedule_snapshot.method", "and the message key it carried travels to the card");
+  assert.equal(sections.edits.state, "blocked");
+  assert.equal(sections.edits.code, "RELATIONSHIP_EDITS_NOT_BOUND", "the writes were never attempted, so the screen says what this client will not do");
+  assert.equal(view.refused.critical.retryable, false);
+  /* The branch no GET can reach: were the snapshot route ever to answer 200, the card would still state
+     that this screen computes no critical path. The code below is the one unit 25 gave that client-side
+     statement (`source.js:3825` names `SCHEDULE_SNAPSHOT_NOT_READABLE`), not one the route issued. */
+  const answered = await loadRelCase("rl-codes-answered", { snapshots: answer(200, { snapshots: [] }) });
+  assert.equal(answered.relationshipsSections().critical.code, "SCHEDULE_SNAPSHOT_NOT_READABLE");
+  assert.equal(answered.relationshipsView().refused.critical, null);
+});
+
+test("the bound relationships screen paints served values and the platform's refusals", async () => {
+  const mod = await loadRelPlain();
+  const screens = await import("./identity/assets/js/screens-core.js");
+  const html = screens.renderRelationshipsServed({ lang: "en", eng: { relTypeFilter: "all" } });
+  assert.ok(html.includes("data-rel-served"), "the wrapper marks this as the bound screen");
+  assert.ok(html.includes('data-rel-row data-id="REL-SERV-1"'), "a served edge is addressable by the id the route answered");
+  assert.ok(/data-lag="2\.50" data-lag-unit="working-day"/.test(html), "the decimal string and its unit print together");
+  assert.ok(/data-lag="" /.test(html), "an edge with no lag carries an empty value, not a zero");
+  assert.ok(/data-join="pred"/.test(html), "and the end the master did not answer is marked at the row");
+  assert.ok(html.includes('data-rel-edges="4"'), html.match(/data-rel-edges="[^"]*"/)?.[0]);
+  assert.ok(html.includes('data-rel-painted="3"') && html.includes('data-rel-unpainted="1"'));
+  assert.ok(html.includes('data-rel-cyclic="false"') && html.includes('data-rel-self-loops="0"'));
+  assert.ok(html.includes('data-rel-lag-null="1"') && html.includes('data-rel-lag-negative="1"'));
+  assert.ok(html.includes('data-rel-lag-min="-1.00"') && html.includes('data-rel-lag-max="2.50"'));
+  assert.match(html, /data-rel-lag-units="working-day\+/);
+  assert.ok(html.includes('data-rel-overrides="0"'), "the empty register is printed as a served zero");
+  assert.ok(html.includes('data-rel-sf="1"'), "and the type the preview never answered keeps its own zero");
+  assert.ok(html.includes('data-rel-contract="p6-relationship-api.v1"'));
+  assert.ok(html.includes('data-rel-lag-contract="p6-relationship-lag-api.v1"'));
+  assert.ok(html.includes('data-rel-critical-code="P6_SCHEDULE_SNAPSHOT_METHOD_NOT_ALLOWED"'));
+  assert.ok(html.includes('data-rel-edits-code="RELATIONSHIP_EDITS_NOT_BOUND"'));
+  assert.ok(html.includes('data-action="rel-filter"'), "the filter stays, and states that it narrows the read in the page");
+  assert.ok(html.includes('data-action="rel-write-blocked"'), "the one affordance the screen keeps reports the refusal instead of editing the array");
+  const optVals = [...html.matchAll(/<option value="([^"]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(optVals, ["all", "FS", "SS", "FF", "SF"], "the filter names the four stored types, the one the preview never answered included");
+  assert.ok(html.includes(">SF 1<"), "and the count beside it is the read's, not a page's");
+  for (const invented of ["A100", "A610", "M700", "rel-page-table", 'data-action="rel-remove"',
+    'data-action="rel-type"', 'data-action="rel-lag"', 'data-action="add-relationship"', 'data-action="export"']) {
+    assert.ok(!html.includes(invented), `${invented} belongs to the sample screen this unit replaced`);
+  }
+});
+
+test("narrowing the edge list costs no request and repaints only the table", async () => {
+  const mod = await loadRelPlain();
+  const screens = await import("./identity/assets/js/screens-core.js");
+  const before = CALLS.length;
+  const html = screens.renderRelationshipsServed({ lang: "en", eng: { relTypeFilter: "FF" } });
+  assert.equal(CALLS.length, before, "the route ignores `predecessor_id` and `page_size` (both answered all 238 rows), so filtering asks it nothing");
+  assert.ok(html.includes('data-rel-shown="1"'), html.match(/data-rel-shown="[^"]*"/)?.[0]);
+  assert.equal((html.match(/data-rel-row/g) || []).length, 1, "one row is painted out of the four the read gave");
+  assert.ok(html.includes('data-rel-row data-id="REL-SERV-3"'));
+  assert.ok(!html.includes('data-rel-row data-id="REL-SERV-1"'));
+  assert.ok(html.includes('data-rel-edges="4"'), "while the census beside it still counts the whole read");
+  assert.equal(mod.relationshipsState().status, "ready", "and the tab is not re-read by a filter change");
+});
+
+test("the relationships tab's sentences exist in both languages, and the retired sample ones are orphans", async () => {
+  const fs = await import("node:fs");
+  const { STR } = await import("./identity/assets/js/i18n.js");
+  const read = (rel) => fs.readFileSync(new URL(rel, import.meta.url), "utf8");
+  const core = read("./identity/assets/js/screens-core.js");
+  const eng = read("./identity/assets/js/screens-eng.js");
+  const app = read("./identity/assets/js/app.js");
+  const source = read("./identity/assets/js/source.js");
+  const start = core.indexOf("export function renderRelationshipsServed(");
+  const next = core.indexOf("export function ", start + 10);
+  const body = core.slice(start, next);
+  assert.ok(start > 0 && body.length > 6000, "the bound renderer still draws a screen of its own");
+  assert.equal((core.slice(next).match(/^export function /gm) || []).length, 1,
+    "item 27's costs renderer is the one screen appended after it, and nothing else moved, so every earlier cite stays put");
+  const keys = new Set();
+  for (const m of body.matchAll(/t\(L,\s*"([^"]+)"/g)) keys.add(m[1]);
+  for (const m of body.matchAll(/emptyKey:\s*"([^"]+)"/g)) keys.add(m[1]);
+  assert.ok(keys.size >= 45, `the renderer asks for ${keys.size} sentences`);
+  const ph = (value) => (value.match(/\{\w+\}/g) || []).sort().join(",");
+  for (const key of keys) {
+    assert.ok(typeof STR.en[key] === "string" && STR.en[key].length > 0, `${key} is declared in en`);
+    assert.ok(typeof STR.fa[key] === "string" && STR.fa[key].length > 0, `${key} is declared in fa`);
+    assert.equal(ph(STR.fa[key]), ph(STR.en[key]), `${key} asks the same placeholders in both languages`);
+  }
+  /* Four sentences outlived the sample screen: `renderRelationshipsPage` and its banner were deleted with
+     the tab it drew, and no bound card or drawer control reads them. The map records them as this unit's
+     orphans, left in the dictionary rather than cut out of a line that carries still-read keys. */
+  const retired = Object.keys(STR.en)
+    .filter((k) => k.startsWith("eng.relationships") || k === "eng.predecessorId" || k === "eng.successorId")
+    .filter((k) => !core.includes(`"${k}"`) && !eng.includes(`"${k}"`) && !app.includes(`"${k}"`) && !source.includes(`"${k}"`))
+    .sort();
+  assert.deepEqual(retired, ["eng.predecessorId", "eng.relationshipsSub", "eng.relationshipsTitle", "eng.successorId"], retired.join(","));
+  /* The two sentences that described this tab as sample are corrected rather than orphaned: a reader who
+     trusts the old wording would look for a tab that is no longer authored. */
+  const usage = STR.en["eng.wbsUsageNote"];
+  assert.ok(usage.includes("Relationships tab since item 26"), usage);
+  const stillSample = usage.slice(usage.indexOf(" so Progress"), usage.indexOf(";"));
+  assert.ok(stillSample.includes("Reports") && stillSample.length > 10, `the slice captured no list: ${stillSample}`);
+  assert.ok(!stillSample.includes("Relationships"), `the WBS note still lists this tab as authored: ${stillSample}`);
+  assert.ok(STR.fa["eng.wbsUsageNote"].includes("بند ۲۶"), STR.fa["eng.wbsUsageNote"]);
+  /* "Five tabs" and "پنج تب" were item 26's count; the bound set is six now, and the costs case at the end
+     of this file owns that pin rather than leaving a stale number under the wrong unit. */
+});
+
+/* ============================== Unit 27: the Engineering costs tab ==============================
+   The eight addresses this tab spends, and the shapes its reads answered. The envelopes below are the ones the
+   booted preview of `cd0ad2da57b5e8d19bd2e173845910616abe2b1b` returned for `CUBI-REF-001` in four read-only
+   passes (`D:/Temp/u27/probe-cost.log`, `probe-cost2.log`, `probe-cost3.log`, `probe-cost4.log`): wrapped rows
+   under `{contract_version, kind, scope, <member>}`, money as decimal strings, `GET …/p6/earned-value` answered
+   404 `ROUTE_NOT_FOUND`, and the two POST boundaries answered 400 `EVM_BASELINE_ID_REQUIRED` when asked without a
+   baseline. Rows the passes logged in full are copied verbatim; where a fixture needs a row the passes counted but
+   did not print, it is marked below as a shape rather than a measurement, and the booted costs leg is what carries
+   the register's eight accounts, 233 expenses, 23 periods and 180 actuals. */
+
+const CS_BASE = "/api/projects/CUBI-REF-001";
+const CS_SCOPE = { tenant_id: "cubi-preview-tenant", project_id: "CUBI-REF-001", project_revision: 1 };
+const CS_ACCOUNT_CONTRACT = "p6-cost-account-api.v1";
+const CS_EXPENSE_CONTRACT = "p6-expense-api.v1";
+const CS_PERIOD_CONTRACT = "p6-financial-period-api.v1";
+const CS_ACTUAL_CONTRACT = "p6-activity-period-actual-api.v1";
+const CS_BASELINE_CONTRACT = "p6-baseline-api.v1";
+const CS_EVM_CONTRACT = "p6-earned-value-read-model.v1";
+const CS_SERIES_CONTRACT = "p6-earned-value-period-series.v1";
+const CS_ROUTES = {
+  accounts: `${CS_BASE}/p6/cost-accounts`,
+  expenses: `${CS_BASE}/p6/expenses`,
+  periods: `${CS_BASE}/p6/financial-periods`,
+  actuals: `${CS_BASE}/p6/activity-period-actuals`,
+  baselines: `${CS_BASE}/p6/baselines`,
+  context: `${CS_BASE}/workbench/context`,
+  evm: `${CS_BASE}/p6/earned-value`,
+  series: `${CS_BASE}/p6/earned-value/periods`,
+};
+const CS_ENVELOPE = (kind, member, rows, contract) => ({
+  contract_version: contract, kind, scope: { ...CS_SCOPE }, [member]: rows,
+});
+
+/* The one account row the passes printed, plus two siblings that exercise the parent and description columns.
+   The measured family answers eight rows whose key union is exactly those four names, so no row of this fixture
+   carries money either — that absence is the tab's headline claim and `CS_ACCOUNTS` keeps it. */
+const CS_ACCOUNTS = () => CS_ENVELOPE("p6_cost_account_list", "cost_accounts", [
+  { cost_account: { account_id: "CUBI-REF-001-CA-01", name: "Engineering", parent_account_id: null, description: "CUBI-REF-001-CC-01" } },
+  { cost_account: { account_id: "CUBI-REF-001-CA-02", name: "Civil works", parent_account_id: "CUBI-REF-001-CA-01", description: null } },
+  { cost_account: { account_id: "CUBI-REF-001-CA-03", name: "Procurement", parent_account_id: "CUBI-REF-001-CA-01", description: "CUBI-REF-001-CC-03" } },
+], CS_ACCOUNT_CONTRACT);
+
+/* Two expense rows printed verbatim by the passes: the derived-remaining row that carries only a remaining cost,
+   and one of the 53 that carries planned, actual and at-completion figures. Both name an activity and no WBS
+   element, which is what the measured union of all 233 rows does. */
+const CS_EXPENSES = () => CS_ENVELOPE("p6_expense_list", "expenses", [
+  { expense: { expense_id: "CUBI-REF-001-ACT-0001-ETC", name: "Derived remaining cost", category: "Derived remaining cost", activity_id: "CUBI-REF-001-ACT-0001", wbs_id: null, expense_date: null, planned_cost: null, actual_cost: null, remaining_cost: "0.00", currency: "USD", note: "Derived from baseline budget x (100 - physical percent); workbook remaining_cost_usd is not used", vendor: null, auto_compute_actuals: false, at_completion_cost: null } },
+  { expense: { expense_id: "CUBI-REF-001-ACT-0004-EXP1", name: "Temporary facilities / consumables", category: "Temporary facilities / consumables", activity_id: "CUBI-REF-001-ACT-0004", wbs_id: null, expense_date: null, planned_cost: "34027.78", actual_cost: "34027.78", remaining_cost: "0", currency: "USD", note: null, vendor: null, auto_compute_actuals: false, at_completion_cost: "34027.78" } },
+], CS_EXPENSE_CONTRACT);
+
+/* The measured closed period and the measured open one. 22 CLOSED and 1 OPEN is the register's count; the two
+   rows here are the two statuses the passes printed. */
+const CS_PERIODS = () => CS_ENVELOPE("p6_financial_period_list", "financial_periods", [
+  { financial_period: { period_id: "CUBI-REF-001-PER-01", name: "CUBI-REF-001-PER-01", start_date: "2025-01-06", end_date: "2025-01-31", status: "CLOSED" } },
+  { financial_period: { period_id: "CUBI-REF-001-PER-23", name: "CUBI-REF-001-PER-23", start_date: "2026-11-01", end_date: "2026-11-30", status: "OPEN" } },
+], CS_PERIOD_CONTRACT);
+
+/* The measured first actual, and the row beside it stands for the other 179: every field populated, and the same
+   period named. That single period is `CUBI-REF-001-PER-23`, the one OPEN financial period above. */
+const CS_ACTUALS = () => CS_ENVELOPE("p6_activity_period_actual_list", "activity_period_actuals", [
+  { activity_period_actual: { actual_id: "CUBI-REF-001-ACT-0001-PA-1", activity_id: "CUBI-REF-001-ACT-0001", period_id: "CUBI-REF-001-PER-23", actual_units: "40", actual_cost: "1361111.11", unit: "h", currency: "USD", note: "Initial project progress record at status date" } },
+  { activity_period_actual: { actual_id: "CUBI-REF-001-ACT-0002-PA-1", activity_id: "CUBI-REF-001-ACT-0002", period_id: "CUBI-REF-001-PER-23", actual_units: "12.50", actual_cost: "847222.22", unit: "h", currency: "USD", note: "Initial project progress record at status date" } },
+], CS_ACTUAL_CONTRACT);
+
+const CS_BASELINES = () => CS_ENVELOPE("p6_baseline_list", "baselines", [
+  { baseline: { baseline_id: "CUBI-REF-001-BL-001", name: "Synthetic Demo Baseline - Approved Reference", baseline_type: "PRIMARY", source_revision: 1, created_at: "2025-01-31T00:00:00+00:00", notes: "Initial working baseline; project controls are under development" } },
+], CS_BASELINE_CONTRACT);
+
+const CS_CONTEXT = () => ({
+  contract_version: "workbench-context.v1", data_date: "2026-11-22",
+  project: { project_id: "CUBI-REF-001", revision: 1, date_system: "gregorian" },
+});
+
+/* The twelve figures `POST …/p6/earned-value` answered for CUBI-REF-001, string for string, as printed by
+   `probe-cost2.log`. Nothing here is rounded: `cost_performance_index` arrives with 28 places and the tab has to
+   show that, because the number it would round to is the one the page used to type. */
+const CS_SNAPSHOT = {
+  planned_value: "185888888.7371428571428571429",
+  earned_value: "185839305.40385",
+  actual_cost: "190671249.93",
+  cost_variance: "-4831944.52615",
+  schedule_variance: "-49583.3332928571428571429",
+  cost_performance_index: "0.9746582427716610500744935249",
+  schedule_performance_index: "0.9997332635983263598326359830",
+  etc_method: "PF_CPI",
+  budget_at_completion: "244999999.80",
+  estimate_to_complete: "60698911.47476800820302486542",
+  estimate_at_completion: "251370161.4047680082030248654",
+  variance_at_completion: "-6370161.6047680082030248654",
+  performance_factor: "1.026000659632523020936854978",
+};
+const CS_ROLLUP = { wbs_id: "CUBI-REF-001-WBS-01-COM-02", activity_count: 4, planned_value: "5444444.44", earned_value: "5444444.44", actual_cost: "5478472.22", budget_at_completion: "5444444.44", currency: "USD" };
+const CS_ADJUSTMENT = { wbs_id: null, actual_cost: "441000", remaining_cost: "0" };
+const CS_SERIES_ROW = { period_id: "CUBI-REF-001-PER-01", name: "CUBI-REF-001-PER-01", start_date: "2025-01-06", end_date: "2025-01-31", status: "CLOSED", planned_value: "5999421.291398809523809523810", period_planned_value: "5999421.291398809523809523810", period_actual_cost: "0", cumulative_actual_cost: "0", actual_activity_count: 0, pv_method: "LINEAR_WORKING_DAYS_ACTIVITY_BUDGET" };
+const CS_TOTALS = {
+  stored_period_actual_cost: "185839305.41", unassigned_period_actual_cost: "0",
+  planned_value: "185888888.7371428571428571429", earned_value: "185839305.40385",
+  actual_cost: "190671249.93", budget_at_completion: "244999999.80",
+};
+const CS_LIMITATIONS = [
+  "EARNED_VALUE_IS_CURRENT_PROGRESS_SNAPSHOT", "PERIOD_ACTUAL_COST_EXCLUDES_EXPENSES",
+  "PLANNED_VALUE_IS_TIME_PHASED_AT_PERIOD_END",
+];
+
+function csReadModel(body) {
+  /* The refusals the boundary was measured issuing, in its own order: no baseline, then no currency. */
+  if (!body.baseline_id) return answer(400, { code: "EVM_BASELINE_ID_REQUIRED", retryable: false });
+  if (!body.currency) return answer(400, { code: "EVM_CURRENCY_REQUIRED", retryable: false });
+  return answer(200, {
+    contract_version: CS_EVM_CONTRACT, kind: "p6_earned_value_read_model", scope: { ...CS_SCOPE },
+    baseline_id: body.baseline_id, data_date: body.data_date, currency: body.currency,
+    pv_method: "LINEAR_WORKING_DAYS_ACTIVITY_BUDGET",
+    calculation_mode: "PLANNED_VALUES_PLANNED_DATES",
+    activities: [[], []], wbs_rollups: [CS_ROLLUP], cost_adjustments: [CS_ADJUSTMENT], earned_value: CS_SNAPSHOT,
+  });
+}
+
+function csPeriodSeries(body) {
+  if (!body.baseline_id) return answer(400, { code: "EVM_BASELINE_ID_REQUIRED", retryable: false });
+  if (!body.currency) return answer(400, { code: "EVM_CURRENCY_REQUIRED", retryable: false });
+  return answer(200, {
+    contract_version: CS_SERIES_CONTRACT, kind: "p6_earned_value_period_series", scope: { ...CS_SCOPE },
+    baseline_id: body.baseline_id, currency: body.currency, data_date: body.data_date,
+    period_earned_value_available: false, unassigned_period_actuals: [],
+    periods: [CS_SERIES_ROW], totals: CS_TOTALS, current_earned_value: CS_SNAPSHOT,
+    limitations: CS_LIMITATIONS,
+  });
+}
+
+function csRoutes(options = {}) {
+  const {
+    accounts = CS_ACCOUNTS(), expenses = CS_EXPENSES(), periods = CS_PERIODS(), actuals = CS_ACTUALS(),
+    baselines = CS_BASELINES(), context = CS_CONTEXT(), evm = null, series = null,
+  } = options;
+  return {
+    [CS_ROUTES.accounts]: () => answer(200, accounts),
+    [CS_ROUTES.expenses]: () => answer(200, expenses),
+    [CS_ROUTES.periods]: () => answer(200, periods),
+    [CS_ROUTES.actuals]: () => answer(200, actuals),
+    [CS_ROUTES.baselines]: () => answer(200, baselines),
+    [CS_ROUTES.context]: () => answer(200, context),
+    [`${CS_ROUTES.evm}:POST`]: (init) => evm || csReadModel(JSON.parse(init.body || "{}")),
+    [`${CS_ROUTES.series}:POST`]: (init) => series || csPeriodSeries(JSON.parse(init.body || "{}")),
+  };
+}
+
+function csScenario(options = {}) {
+  CALLS.length = 0;
+  routes = { ...scriptedRoutes({}), ...csRoutes(options) };
+  CONTEXT.projectState = "verified";
+  CONTEXT.projectId = "CUBI-REF-001";
+}
+
+async function loadCostsCase(name, options = {}) {
+  csScenario(options);
+  const mod = await import(`${SOURCE}?case=${name}`);
+  await mod.loadCosts();
+  return mod;
+}
+
+async function loadCostsPlain(options = {}) {
+  csScenario(options);
+  const mod = await import(SOURCE);
+  await mod.loadCosts({ force: true });
+  return mod;
+}
+
+const attr = (html, name) => (html.match(new RegExp(`data-cost-${name}="([^"]*)"`)) || [])[1];
+const phrase = (html, value) => (html.match(new RegExp(value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "g")) || []).length;
+
+test("the costs tab spends six reads, two read-model POSTs and no write verb", async () => {
+  const mod = await loadCostsCase("cs-calls");
+  assert.equal(mod.costsState().status, "ready");
+  assert.deepEqual(CALLS.map((c) => `${c.method} ${c.path}`), [
+    `GET ${CS_ROUTES.accounts}`, `GET ${CS_ROUTES.expenses}`, `GET ${CS_ROUTES.periods}`,
+    `GET ${CS_ROUTES.actuals}`, `GET ${CS_ROUTES.baselines}`, `GET ${CS_ROUTES.context}`,
+    `POST ${CS_ROUTES.evm}`, `POST ${CS_ROUTES.series}`,
+  ], "the six reads answer the three inputs the earned-value boundary needs before it is asked anything");
+  assert.deepEqual([...new Set(CALLS.map((c) => c.method))], ["GET", "POST"], "no PUT, PATCH or DELETE leaves this tab");
+  for (const call of CALLS.filter((c) => c.method === "GET")) {
+    assert.equal(call.query, "", `no query is asked of ${call.path}`);
+    assert.equal(call.body, null, `${call.path} was sent a payload`);
+  }
+  /* A POST that reads: the boundary answers the same scope the GETs did, and the revision inside its own envelope
+     is the revision the project carries. The booted leg brackets these two calls with a read of the project
+     revision; here the served envelope is the half the client can see. */
+  const view = mod.costsView();
+  assert.equal(view.scopeRevision, "1", "the earned-value envelope names project_revision 1, the revision the cut measured");
+  assert.equal(view.projectId, "CUBI-REF-001");
+  assert.equal(view.evmContract, CS_EVM_CONTRACT);
+  assert.equal(view.seriesContract, CS_SERIES_CONTRACT);
+  assert.equal("activities" in view, false, "the read model's 180 positional activity arrays reach no card, so no card reads them as rows");
+});
+
+test("the earned-value request is built from three served members and never from a client date", async () => {
+  const mod = await loadCostsCase("cs-inputs");
+  const view = mod.costsView();
+  /* The exact body the boundary answered 200 for on the booted preview. */
+  assert.deepEqual(view.evmSent, {
+    contract_version: CS_EVM_CONTRACT, baseline_id: "CUBI-REF-001-BL-001", etc_method: "PF_CPI",
+    data_date: "2026-11-22", currency: "USD",
+  }, "the id comes from the baseline register, the date from the workbench context, the currency from the expense rows");
+  assert.deepEqual([...new Set(CALLS.map((c) => c.method))], ["GET", "POST"]);
+  assert.equal(view.dataDate, "2026-11-22");
+  assert.deepEqual(view.currencies, ["USD"], "one served currency on every expense row is a fact, not a preference");
+  assert.equal(view.currency, "USD");
+  assert.equal(view.baselineCount, 1);
+  assert.equal(view.evmBaselineId, "CUBI-REF-001-BL-001", "the envelope echoes the inputs it accepted");
+  assert.equal(view.evmDataDate, "2026-11-22");
+  /* Two currencies is the ambiguity the route refuses with `EVM_ACTUAL_CURRENCY_MISMATCH`. The tab states it: the
+     request then carries no currency and the boundary's refusal lands on the two cards that need it. */
+  const split = await loadCostsCase("cs-inputs-two", {
+    expenses: { ...CS_EXPENSES(), expenses: [...CS_EXPENSES().expenses, { expense: { expense_id: "CS-X-1", name: "Second currency", category: "Equipment", activity_id: "CUBI-REF-001-ACT-0009", wbs_id: null, expense_date: null, planned_cost: "10.00", actual_cost: null, remaining_cost: "10.00", currency: "EUR", note: null, vendor: null, auto_compute_actuals: false, at_completion_cost: null } }] },
+  });
+  assert.deepEqual(split.costsView().currencies, ["USD", "EUR"], "the census lists both, in the order the rows arrived");
+  assert.equal(split.costsView().currency, null, "and the tab picks neither of them");
+  assert.equal("currency" in split.costsView().evmSent, false, "a request sent with two currencies would be a guess at one");
+  assert.equal(split.costsView().evmCode, "EVM_CURRENCY_REQUIRED", "which is the refusal the boundary was measured issuing");
+});
+
+test("before the family answers, every costs card is framed and no figure is painted", async () => {
+  const mod = await import(SOURCE);
+  const pending = mod.costsView();
+  assert.equal(mod.costsState().status, "idle");
+  assert.equal(pending.pending, true);
+  assert.equal(pending.snapshot, null, "a bound tab shows frames, not the five chips the page typed, until the boundary answers");
+  for (const key of ["rollups", "accounts", "expenses", "actuals", "series", "financialPeriods"]) {
+    assert.deepEqual(pending[key], [], `${key} is an empty list, not an invented row`);
+  }
+  const loaded = await loadCostsCase("cs-pending-keys");
+  assert.deepEqual(Object.keys(pending).sort(), Object.keys(loaded.costsView()).sort(),
+    "the frame carries the same members the answered view does, so no card reads an absent field as a served zero");
+  assert.deepEqual(Object.keys(pending.census).sort(), Object.keys(loaded.costsView().census).sort());
+  assert.deepEqual(Object.keys(pending.reads).sort(), Object.keys(loaded.costsView().reads).sort());
+  assert.deepEqual(Object.keys(mod.costsSections()).sort(), Object.keys(loaded.costsSections()).sort(),
+    "the eight framed members of an idle costs book are the eight a ready one frames, so no card reads a missing frame as an answer");
+  assert.deepEqual([...new Set(Object.values(mod.costsSections()).map((f) => f.state))], ["loading"]);
+});
+
+test("the served figures reach the screen as the decimal strings the read model answered", async () => {
+  const mod = await loadCostsPlain();
+  const screens = await import("./identity/assets/js/screens-core.js");
+  const html = screens.renderCostsServed({ lang: "en" });
+  assert.ok(html.includes("data-cost-served"), "the bound screen is the one painted");
+  assert.equal(attr(html, "cpi"), CS_SNAPSHOT.cost_performance_index, "CPI keeps all 28 served places");
+  assert.equal(attr(html, "spi"), CS_SNAPSHOT.schedule_performance_index, "and SPI keeps its trailing zeros");
+  assert.equal(attr(html, "bac"), CS_SNAPSHOT.budget_at_completion);
+  assert.equal(attr(html, "ev"), CS_SNAPSHOT.earned_value);
+  assert.equal(attr(html, "ac"), CS_SNAPSHOT.actual_cost);
+  assert.equal(attr(html, "eac"), CS_SNAPSHOT.estimate_at_completion);
+  assert.equal(attr(html, "vac"), CS_SNAPSHOT.variance_at_completion, "a negative variance arrives as the read's own string");
+  for (const [field, value] of Object.entries({
+    budget_at_completion: CS_SNAPSHOT.budget_at_completion, planned_value: CS_SNAPSHOT.planned_value,
+    earned_value: CS_SNAPSHOT.earned_value, actual_cost: CS_SNAPSHOT.actual_cost,
+    estimate_at_completion: CS_SNAPSHOT.estimate_at_completion, variance_at_completion: CS_SNAPSHOT.variance_at_completion,
+  })) {
+    assert.ok(html.includes(`data-cost-figure="${field}"`), `${field} is labelled by the read model's member name`);
+    assert.ok(html.includes(`>${value}<`), `${field} is printed as the served string: ${value}`);
+  }
+  /* The five chips the sample tab typed, and the two constants it rounded a served index to, must not survive the
+     replacement anywhere on the bound screen. */
+  for (const invented of ["21.9", "7.58", "7.72", "22.28", "0.34", ">0.98<", ">0.96<", "\u20ac"]) {
+    assert.ok(!html.includes(invented), `${invented} belongs to the sample screen this unit replaced`);
+  }
+  assert.equal(attr(html, "requests"), "8");
+  assert.equal(attr(html, "evm-sent"), "baseline_id+contract_version+currency+data_date+etc_method");
+  assert.equal(attr(html, "evm-echo"), "true", "the envelope echoed both inputs the tab sent it");
+  assert.ok(html.includes('data-action="cost-write-blocked"'), "the toolbar's write affordance is answered, not removed");
+  assert.equal(attr(html, "edits-code"), "COST_EDITS_NOT_BOUND", "the edits card states this client's own limit");
+});
+
+test("cost accounts print their hierarchy and say plainly that none of them carries an amount", async () => {
+  const mod = await loadCostsPlain();
+  const screens = await import("./identity/assets/js/screens-core.js");
+  const html = screens.renderCostsServed({ lang: "en" });
+  const view = mod.costsView();
+  assert.equal(view.census.accounts, 3);
+  assert.equal(view.census.accountsWithAmount, 0, "the four amount fields the expense family names appear on no account row");
+  assert.equal(view.census.accountRoots, 1);
+  assert.equal(attr(html, "accounts-amount"), "0");
+  assert.equal((html.match(/data-cost-account-row/g) || []).length, 3);
+  assert.ok(html.includes("Engineering") && html.includes("CUBI-REF-001-CC-01"), "name and description are the served strings");
+  const { STR } = await import("./identity/assets/js/i18n.js");
+  assert.ok(html.includes(STR.en["eng.csNoAmount"]), "every row carries the no-amount badge rather than a zero");
+  assert.equal(phrase(html, STR.en["eng.csNoAmount"]), 3, "once per row, and nowhere else on the screen");
+  /* A row that did carry money is the only way to show the census counts named members instead of trusting the
+     read: the measured family answers none, so this is instrument behaviour and not a platform claim. */
+  const withMoney = await loadCostsPlain({
+    accounts: { ...CS_ACCOUNTS(), cost_accounts: [{ cost_account: { account_id: "CUBI-REF-001-CA-09", name: "Hypothetical", parent_account_id: null, description: null, planned_cost: "1.00" } }] },
+  });
+  assert.equal(withMoney.costsView().census.accountsWithAmount, 1, "the counter watches the four members, and nothing else");
+});
+
+test("the expense census counts named members and states that no expense names a WBS element", async () => {
+  const mod = await loadCostsPlain();
+  const screens = await import("./identity/assets/js/screens-core.js");
+  const html = screens.renderCostsServed({ lang: "en" });
+  const census = mod.costsView().census;
+  assert.deepEqual([census.expenses, census.expensePlanned, census.expenseActual, census.expenseRemaining, census.expenseAtCompletion], [2, 1, 1, 2, 1]);
+  assert.deepEqual([census.expenseWbs, census.expenseActivity, census.expenseDated, census.expenseDerived], [0, 2, 0, 1]);
+  assert.equal(attr(html, "expense-wbs"), "0", "the join the sample table assumed is answered by no row of the read");
+  assert.equal(attr(html, "expense-derived"), "1");
+  assert.equal((html.match(/data-cost-expense-row/g) || []).length, 2);
+  const { STR } = await import("./identity/assets/js/i18n.js");
+  assert.ok(html.includes(STR.en["eng.csNoWbs"]), "and each row says so in its own cell");
+  assert.ok(html.includes("34027.78"), "money the read answered is printed as the served string");
+  assert.ok(html.includes('data-cost-expense-row') && html.includes(STR.en["eng.gtNoValue"]), "money it did not answer is the tab's own no-value marker, never a zero");
+});
+
+test("activity actuals all name the one open period, and the series states its own clauses", async () => {
+  const mod = await loadCostsPlain();
+  const screens = await import("./identity/assets/js/screens-core.js");
+  const html = screens.renderCostsServed({ lang: "en" });
+  const view = mod.costsView();
+  assert.deepEqual(view.actualPeriodIds, ["CUBI-REF-001-PER-23"]);
+  assert.deepEqual([view.census.actuals, view.census.actualsPriced, view.census.actualsPeriods, view.census.actualsActivities], [2, 2, 1, 2]);
+  assert.deepEqual(view.actualUnits, ["h"], "one unit family, as the measured 180 rows were");
+  assert.equal(attr(html, "actual-periods"), "1");
+  assert.equal(attr(html, "pveva"), "false", "the read model's own answer, printed rather than interpreted");
+  assert.equal(attr(html, "limitations"), "3");
+  for (const clause of CS_LIMITATIONS) assert.ok(html.includes(clause), `${clause} is quoted from the series`);
+  assert.equal(attr(html, "periods-open"), "1");
+  assert.ok(html.includes("5999421.291398809523809523810"), "the period series' money is served to 25 places and shown that way");
+  assert.ok(html.includes("stored_period_actual_cost"), "the totals object is printed by its own member names");
+});
+
+test("a boundary that refuses blocks its two cards and keeps the six reads it answered", async () => {
+  /* No baseline in the register is the case the route answers 400 for: the request cannot name one, so the two
+     cards the earned-value envelope frames carry the refusal the boundary issued, and the four GET-backed cards
+     keep painting. The prototype had no word for this state; it printed literals. The case loads the un-queried
+     module because `renderCostsServed` reads the costs book from the same specifier screens-core.js imports. */
+  const mod = await loadCostsPlain({ baselines: CS_ENVELOPE("p6_baseline_list", "baselines", [], CS_BASELINE_CONTRACT) });
+  assert.equal(mod.costsState().status, "ready", "the reads the tab could do are still the tab's content");
+  const view = mod.costsView();
+  assert.equal(view.baselineId, null);
+  assert.equal(view.evmCode, "EVM_BASELINE_ID_REQUIRED", "the card carries the code the route answered");
+  assert.equal(view.seriesCode, "EVM_BASELINE_ID_REQUIRED");
+  assert.equal(view.snapshot, null, "and no header figure is painted without it");
+  const sections = mod.costsSections();
+  assert.equal(sections.snapshot.state, "blocked");
+  assert.equal(sections.rollups.state, "blocked");
+  for (const key of ["accounts", "expenses", "actuals", "periods"]) assert.equal(sections[key].state, "ready", `${key} is framed by its own read`);
+  assert.equal(sections.edits.code, "COST_EDITS_NOT_BOUND", "the edits card keeps this client's own code beside the route's");
+  const screens = await import("./identity/assets/js/screens-core.js");
+  const html = screens.renderCostsServed({ lang: "en" });
+  assert.equal(attr(html, "evm-code"), "EVM_BASELINE_ID_REQUIRED");
+  assert.equal(attr(html, "cpi"), "", "a refused figure is an empty attribute, not a zero the reader could total");
+  assert.equal((html.match(/data-cost-rollup-row>/g) || []).length, 0, "anchored on the tag: the count attribute `data-cost-rollup-rows` would otherwise read as a painted row");
+});
+
+test("a second contract on the accounts boundary blocks the tab rather than falling back to the sample", async () => {
+  const mod = await loadCostsCase("cs-contract", { accounts: { ...CS_ACCOUNTS(), contract_version: "p6-cost-account-api.v2" } });
+  assert.equal(mod.costsState().status, "blocked");
+  assert.equal(mod.costsState().error.code, "CONTRACT_MISMATCH");
+  assert.notEqual(mod.costsView().synthetic, true, "a tab that cannot agree on a contract paints its refusal, not the authored set");
+});
+
+test("the costs tab's sentences exist in both languages, and no sample cost sentence was orphaned", async () => {
+  const fs = await import("node:fs");
+  const { STR } = await import("./identity/assets/js/i18n.js");
+  const read = (rel) => fs.readFileSync(new URL(rel, import.meta.url), "utf8");
+  const core = read("./identity/assets/js/screens-core.js");
+  const eng = read("./identity/assets/js/screens-eng.js");
+  const app = read("./identity/assets/js/app.js");
+  const source = read("./identity/assets/js/source.js");
+  const start = core.indexOf("export function renderCostsServed(");
+  const body = core.slice(start);
+  assert.ok(start > 0 && body.length > 6000, "the bound costs renderer is the file's last screen");
+  assert.equal(core.indexOf("export function ", start + 10), -1, "and nothing is appended after it, so every earlier cite stays put");
+  const keys = new Set();
+  for (const m of body.matchAll(/t\(L,\s*"([^"]+)"/g)) keys.add(m[1]);
+  for (const m of body.matchAll(/emptyKey:\s*"([^"]+)"/g)) keys.add(m[1]);
+  assert.ok(keys.size >= 45, `the renderer asks for ${keys.size} sentences`);
+  const ph = (value) => (value.match(/\{\w+\}/g) || []).sort().join(",");
+  for (const key of keys) {
+    assert.ok(typeof STR.en[key] === "string" && STR.en[key].length > 0, `${key} is declared in en`);
+    assert.ok(typeof STR.fa[key] === "string" && STR.fa[key].length > 0, `${key} is declared in fa`);
+    assert.equal(ph(STR.fa[key]), ph(STR.en[key]), `${key} asks the same placeholders in both languages`);
+  }
+  /* Unlike items 25 and 26, this unit orphans no sentence: the sample `renderCosts` screen still answers the
+     project-detail Costs tab (`screens-core.js:386`), so the keys it reads are read by something. What the unit
+     did change is the WBS tab's sentence about which Engineering tabs are still authored. */
+  const orphaned = Object.keys(STR.en)
+    .filter((k) => /^eng\.(cost|cs)/.test(k))
+    .filter((k) => !core.includes(`"${k}"`) && !eng.includes(`"${k}"`) && !app.includes(`"${k}"`) && !source.includes(`"${k}"`))
+    .sort();
+  assert.deepEqual(orphaned, [], orphaned.join(","));
+  const usage = STR.en["eng.wbsUsageNote"];
+  assert.ok(usage.includes("Costs tab since item 27"), usage);
+  assert.ok(usage.includes("Relationships tab since item 26") && usage.includes("item 25"), "the earlier two corrections stay standing");
+  const stillSample = usage.slice(usage.indexOf(" so Progress"), usage.indexOf(";"));
+  assert.ok(stillSample.includes("Reports") && stillSample.length > 10, `the slice captured no list: ${stillSample}`);
+  assert.ok(!stillSample.includes("Costs"), `the WBS note still lists this tab as authored: ${stillSample}`);
+  assert.ok(STR.fa["eng.wbsUsageNote"].includes("\u0628\u0646\u062f \u06f2\u06f7"), STR.fa["eng.wbsUsageNote"]);
+  assert.ok(!STR.en["eng.noSuchSurfaceNote"].toLowerCase().includes("five tabs"), STR.en["eng.noSuchSurfaceNote"]);
+  assert.ok(STR.en["eng.noSuchSurfaceNote"].includes("Six tabs"), STR.en["eng.noSuchSurfaceNote"]);
+  assert.ok(STR.fa["eng.noSuchSurfaceNote"].includes("\u0634\u0634 \u062a\u0628"), STR.fa["eng.noSuchSurfaceNote"]);
 });

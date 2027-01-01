@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import type { ApiResult, ApiTransport, ProjectContext } from "./client.js";
-import { createP6InterchangeClient } from "./p6-interchange-api.js";
+import { createP6InterchangeClient, listProjectMappings } from "./p6-interchange-api.js";
 
 const CONTEXT: ProjectContext = {
   tenant_id: "t1",
@@ -268,4 +268,58 @@ test("malformed documents and rows are rejected instead of being rendered", asyn
     ).importDocument("<APIBusinessObjects/>"),
     /INVALID_INTERCHANGE_ROW_WARNINGS/,
   );
+});
+
+function mappingEnvelope(mappings: unknown[]) {
+  return { contract_version: "p6-mapping-api.v1", mappings };
+}
+
+test("F-14: listProjectMappings reads the mapping envelope and surfaces count + readiness only", async () => {
+  let requested = "";
+  const transport: ApiTransport = {
+    async get<T>(path: string): Promise<ApiResult<T>> {
+      requested = path;
+      return {
+        ok: true,
+        data: mappingEnvelope([
+          { kind: "p6_mapping", mapping: { mapping_id: "m1", format: "PRIMAVERA_XML", subject_area: "Activity", status: "ACTIVE" } },
+          { kind: "p6_mapping", mapping: { mapping_id: "m2", format: "PRIMAVERA_XML", subject_area: "Activity", status: "DRAFT" } },
+        ]),
+      } as ApiResult<T>;
+    },
+    async post(): Promise<ApiResult<never>> {
+      throw new Error("POST_NOT_EXPECTED");
+    },
+  };
+  const summary = await listProjectMappings(transport, CONTEXT);
+  assert.equal(requested, `/api/projects/${CONTEXT.project_id}/p6/mappings`);
+  assert.equal(summary.count, 2);
+  assert.equal(summary.active, 1);
+  assert.deepEqual(summary.mappings.map((mapping) => mapping.mappingId), ["m1", "m2"]);
+  assert.equal("format" in summary.mappings[0], false, "the provider format enum must not be surfaced");
+});
+
+test("F-14: listProjectMappings rejects a mismatched contract or a failed response", async () => {
+  const wrongContract: ApiTransport = {
+    async get<T>(): Promise<ApiResult<T>> {
+      return { ok: true, data: { contract_version: "p6-mapping-api.v9", mappings: [] } } as ApiResult<T>;
+    },
+    async post(): Promise<ApiResult<never>> {
+      throw new Error("POST_NOT_EXPECTED");
+    },
+  };
+  await assert.rejects(listProjectMappings(wrongContract, CONTEXT), /UNSUPPORTED_MAPPING_CONTRACT/);
+
+  const failed: ApiTransport = {
+    async get<T>(): Promise<ApiResult<T>> {
+      return {
+        ok: false,
+        error: { code: "AUTHORIZATION_DENIED", retryable: false, message_key: "error.authorization.denied", available_actions: [] },
+      } as ApiResult<T>;
+    },
+    async post(): Promise<ApiResult<never>> {
+      throw new Error("POST_NOT_EXPECTED");
+    },
+  };
+  await assert.rejects(listProjectMappings(failed, CONTEXT), /AUTHORIZATION_DENIED/);
 });

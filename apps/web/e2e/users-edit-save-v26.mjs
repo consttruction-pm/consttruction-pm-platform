@@ -34,7 +34,11 @@
  *
  * Nothing here reaches for a platform-owner session. The account this walk mints, edits, re-passwords and
  * deletes belongs to the served "Project administrator" persona, and the last scenario leaves the directory
- * empty, as the opening read found it.
+ * exactly as the opening read found it — which, since the identity seed projected the demo personas into the
+ * store (`src/construction_pm/preview/identity_accounts.py`), means the shipped persona rows and nothing else.
+ * Every count this walk asserts is therefore taken relative to the rows it opened with (`openingRows`, recorded
+ * in the report): the walk still proves it adds exactly one row and removes exactly the row it added, and it now
+ * proves that against a directory that has rows in it, which is the shape an operator actually meets.
  *
  * Usage:
  *   CUBI_TESTED_CODE_SHA=<code commit> node e2e/users-edit-save-v26.mjs
@@ -507,8 +511,21 @@ async function main() {
     assert(opening.can_edit_users === true, "the signed-in administrator cannot edit users in this runtime");
     assert(opening.password_policy?.resource_node_max === 5, `the served node cap is ${opening.password_policy?.resource_node_max}`);
 
+    // v2: the served directory is no longer empty. The preview projects its demo personas into the identity
+    // store (src/construction_pm/preview/identity_accounts.py), so the shipped rows are the baseline this walk
+    // measures against. `rowTally(n)` is the DOM's own count of directory rows plus the n rows this walk has
+    // created, and `seededLogins` is the set read over the route before any click: the walk's protections are
+    // unchanged — it still ends with its own account deleted — but "deleted" now means "back to the seeded set",
+    // which is the stronger claim of the two because it names the rows that must survive.
+    const seededLogins = (opening.users ?? []).map((row) => row.login_name);
+    const rowTally = (extra) =>
+      `document.querySelectorAll("[data-admin-user]").length === ${seededLogins.length + extra}`;
+    assert(seededLogins.length > 0, `the served directory has no rows to walk against: ${JSON.stringify(opening.users)}`);
+
     report = {
-      contract: "cubi-users-edit-save-v26.v1",
+      // v1 opened on an empty directory; v2 opens on the seeded persona rows and states every count
+      // relative to them. Same nine legs, same three-part write, same partial-write findings.
+      contract: "cubi-users-edit-save-v26.v2",
       baseUrl,
       gitHead: gitHead(),
       testedCodeSha,
@@ -547,7 +564,23 @@ async function main() {
 
     await scenario("01", "the panel mints the row this walk edits, then opens it with the login name locked", async () => {
       const before = await readUsersPanel(page);
-      assert(before.list.length === 0, `the served directory already lists ${JSON.stringify(before.list.map((row) => row.id))}`);
+      // The shipped directory, read off the panel rather than trusted from the store: exactly the persona rows,
+      // each listed under its own id, and none of them the account this walk is about to create. An empty
+      // list here would mean the identity seed did not reach the served page, which is the gap this re-walk
+      // exists to close; a longer one would mean the walk is not the only writer.
+      assert(
+        before.list.length === seededLogins.length
+        && [...seededLogins].sort().join(",") === before.list.map((row) => row.id).sort().join(","),
+        `the served directory is not the shipped persona set: ${JSON.stringify(before.list.map((row) => row.id))} `
+        + `against ${JSON.stringify(seededLogins)}`,
+      );
+      // The panel's list rows carry no protection flag, so the claim is read off the route the page itself
+      // answered: not one shipped persona holds the Admin Superuser profile, which is what keeps this walk's
+      // Delete of its own account a USER_DELETE_SELF refusal (409) rather than a protected-row guard (the
+      // register's leg 14), and what makes the seeded rows deletable targets for an administrator in general.
+      assert((opening.users ?? []).length === seededLogins.length
+        && (opening.users ?? []).every((row) => row.protected === false),
+        `the seeded directory answers a protection flag: ${JSON.stringify((opening.users ?? []).map((row) => [row.login_name, row.protected]))}`);
       await clickControl(page, '[data-admin-action="new-user"]', "the Add button");
       await setField(page, "admin-user-login", LOGIN);
       await setField(page, "admin-user-name", PERSONAL);
@@ -557,8 +590,7 @@ async function main() {
       await setField(page, "admin-user-phone", "0000");
       const tAdd = await noticeTick(page);
       await pressSubmit(page);
-      const added = await waitNoticeWritten(page, "ok", "added", tAdd,
-        'document.querySelectorAll("[data-admin-user]").length === 1');
+      const added = await waitNoticeWritten(page, "ok", "added", tAdd, rowTally(1));
       assert(added.includes(LOGIN), `the add notice reads ${JSON.stringify(added)}`);
       const view = await rest(page, "GET", USERS_API);
       const minted = (view.users ?? []).find((item) => item.login_name === LOGIN) ?? null;
@@ -660,8 +692,13 @@ async function main() {
       assert(row.module_access?.[key] === true, `the store reports ${JSON.stringify(row.module_access)}`);
       const panel = await readUsersPanel(page);
       const strip = panel.counts.find((entry) => entry.key === key);
-      assert(strip && strip.text.includes(": 1") && strip.text.includes(LOGIN),
-        `the Count strip reads ${JSON.stringify(strip)}: ${JSON.stringify(panel.counts)}`);
+      // p. 74: Count lists the users that hold access to each module. The strip's job is the whole directory,
+      // not this walk's row, so the pin is the seeded holder set plus the one account that was just granted —
+      // read from the route the run opened with, so the number is measured rather than restated.
+      const seededHolders = (opening.counts?.[key]?.login_names) ?? [];
+      assert(strip && strip.text.includes(`: ${seededHolders.length + 1}`) && strip.text.includes(LOGIN)
+        && seededHolders.every((login) => strip.text.includes(login)),
+        `the Count strip reads ${JSON.stringify(strip)} against the seeded holders ${JSON.stringify(seededHolders)}: ${JSON.stringify(panel.counts)}`);
       assert(panel.meta.includes("Revision 4"), `the account half was written too, and revision reads ${JSON.stringify(panel.meta)}`);
       const direct = await rest(page, "GET", `${USERS_API}?module=${key}`);
       assert((direct.users ?? []).some((item) => item.user_id === mintedId),
@@ -897,17 +934,20 @@ async function main() {
       const afterAll = await readUsersPanel(page);
       assert(afterAll.resourceCount === "", "the five-node counter is still painted in All Resources mode");
 
-      // Cleanup: the panel's own Delete, then an empty directory again.
+      // Cleanup: the panel's own Delete, and the shipped directory back exactly as the opening read found it.
       const tDelete = await noticeTick(page);
       await clickControl(page, `[data-admin-user-delete="${mintedId}"]`, "the Delete button");
-      const removed = await waitNoticeWritten(page, "ok", "removed", tDelete,
-        'document.querySelectorAll("[data-admin-user]").length === 0');
+      const removed = await waitNoticeWritten(page, "ok", "removed", tDelete, rowTally(0));
       assert(removed.includes(LOGIN), `the cleanup delete reads ${JSON.stringify(removed)}`);
       // One click took the account: p. 76's "Click Yes" never appears on this surface, so the walk
       // books the missing confirmation step as a reading rather than passing it off as the guide's.
       assert(dialogs.length === 0, `a confirmation dialog interrupted the delete: ${JSON.stringify(dialogs)}`);
       const final = await rest(page, "GET", USERS_API);
-      assert((final.users ?? []).length === 0, `cleanup left ${JSON.stringify((final.users ?? []).map((row) => row.login_name))} behind`);
+      // Stronger than the empty-directory claim it replaces: the walk's row is gone and every persona row the
+      // run opened with is still there, so a Delete that had taken a neighbour instead of its own account would
+      // fail here rather than leave a shorter list to be read as cleanup.
+      assert([...seededLogins].sort().join(",") === (final.users ?? []).map((row) => row.login_name).sort().join(","),
+        `cleanup left ${JSON.stringify((final.users ?? []).map((row) => row.login_name))} against the seeded ${JSON.stringify(seededLogins)}`);
       await capture(page, "09-node-modes-and-cleanup");
       return {
         capped, nodesAfterCap: afterCap.resource_nodes, twoNodes: two.resource_nodes,

@@ -118,6 +118,7 @@ from construction_pm.ai_providers.registry import (
 )
 from construction_pm.ai_providers.router import ModelRouter as AIProviderModelRouter
 from construction_pm.ai_providers.turn import ProviderTurnService as AIProviderTurnService
+from construction_pm.ai_usage_ledger import InMemoryUsageLedger
 from construction_pm.http.wsgi import ProjectLifecycleWsgiApp
 from construction_pm.http.operational import OperationalMiddleware
 from construction_pm.metrics_export import MetricsExportService, MetricsExportSettings
@@ -2010,6 +2011,16 @@ def build_project_lifecycle_wsgi_app(
     scheduling_worker_token: str | None = None,
     scheduling_job_api_sink: Callable[[SchedulingJobAPI | None], None] | None = None,
     ai_action_runtime: AIActionRuntime | None = None,
+    # Mission 83419 WP-A: server-side AI usage accounting. The deployment
+    # runtime passes a PostgresUsageLedger on its bound connection; with the
+    # provider flag on but no ledger injected, composition falls back to the
+    # process-local InMemoryUsageLedger so accounting is never silently off.
+    ai_usage_ledger: object | None = None,
+    # Mission 83419 WP-B: the AI-spending gate, separate from the engineering
+    # PROJECT_READ/WRITE licenses (63844 G3). None = today's behaviour, named
+    # (DefaultAllowAIUsage); a production operator installs a real policy by
+    # passing its own resolver here.
+    ai_usage_entitlements: object | None = None,
     ai_action_permission_adapter: AIToolPermissionAdapter | None = None,
     ai_action_transaction_manager: AIActionTransactionManager | None = None,
     leveling_input_resolver: Callable[[ScheduleInputSnapshot, CalculationContext, CalendarResolverRegistry, AuthorizationContext], SchedulerLevelingInput | None] | None = None,
@@ -2241,6 +2252,7 @@ def build_project_lifecycle_wsgi_app(
                 rate_windows=ai_provider_rate_windows(provider_adapters),
             ),
             environment_status=provider_environment_status(resolved_environment),
+            usage_ledger=ai_usage_ledger if ai_usage_ledger is not None else InMemoryUsageLedger(),
         )
 
     activity_master_api = (
@@ -2512,6 +2524,7 @@ def build_project_lifecycle_wsgi_app(
         ai_action_runtime=ai_action_runtime,
         ai_assistant_orchestrator=ai_assistant_orchestrator,
         ai_provider_service=ai_provider_service,
+        ai_usage_entitlements=ai_usage_entitlements,
         form_builder_api=form_builder_api,
         project_summary_store=project_summary_store,
         # ENG-KEY-K013: File > Select Project Portfolio narrows GET /api/projects through the
@@ -2525,9 +2538,22 @@ def build_project_lifecycle_wsgi_app(
     from .dissolve_routes import build_dissolve_routes
     from .fill_down_routes import build_fill_down_routes
 
+    # Dissolve is the engine in activity_dissolve_api.py plus the three parts it needs to be one
+    # transaction: the relationship API that writes the rejoined links, the operation API that
+    # deletes the row, and the boundary both were built on. Passing them together is what makes the
+    # family mountable at all - build_dissolve_routes returns None when one is missing, or when the
+    # relationship repository and the boundary provably sit on two different connections, so the
+    # worst case is an absent route rather than a rejoin whose delete half never ran.
     dissolve_routes = build_dissolve_routes(
+        relationship_api=relationship_api,
+        activity_operation_api=activity_operation_api,
+        relationship_master_repository=relationship_master_repository,
+        transaction_manager=activity_progress_transaction_manager,
         lifecycle_api=lifecycle_api,
+        administration_api=administration_api,
         authorization_policy=authorization_policy,
+        audit_recorder=central_audit_recorder,
+        clock=clock,
     )
     fill_down_routes = build_fill_down_routes(
         lifecycle_api=lifecycle_api,

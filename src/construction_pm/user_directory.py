@@ -572,6 +572,7 @@ class UserDirectoryStore:
         password_hash: str,
         when: datetime | None,
         account_type: str = ACCOUNT_PRO_USER,
+        roles: Iterable[str] | None = None,
     ) -> None:
         stamp = self._timestamp(when)
         # The account type is written on the row that creates it, so the identity
@@ -579,11 +580,18 @@ class UserDirectoryStore:
         # ``viewer`` token stays on an ordinary account because existing sessions,
         # stores and tests read it; a Free User gets no role token at all, since the
         # decision says completing a form does not make anyone a team member.
-        roles_json = (
-            "[]"
-            if account_type == ACCOUNT_FREE_USER
-            else json.dumps(["viewer"], separators=(",", ":"))
-        )
+        if roles is None:
+            roles_json = (
+                "[]"
+                if account_type == ACCOUNT_FREE_USER
+                else json.dumps(["viewer"], separators=(",", ":"))
+            )
+        else:
+            # A row that states its own roles: the preview seed uses this so an
+            # account the Users window lists carries the tokens that describe what
+            # it is, rather than the default a freshly-Add-ed account gets.
+            tokens = sorted({str(token).strip() for token in roles if str(token).strip()})
+            roles_json = json.dumps(tokens, separators=(",", ":"))
         self._execute(
             "INSERT INTO identity_users (user_id, tenant_id, email, display_name,"
             " roles_json, password_hash, username, active, created_at,"
