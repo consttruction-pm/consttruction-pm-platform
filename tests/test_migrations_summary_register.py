@@ -192,6 +192,10 @@ def test_the_step_is_registered_at_the_tail_of_a_contiguous_registry() -> None:
         "mcp-project-selection-register",
         "project-website-scheme-elements",
         "identity-self-registered-account",
+        "ai-usage-ledger",
+        "ai-credit-pricing",
+        "ai-credit-settlement",
+        "ai-credit-sharing",
     ]
     assert [entry.version for entry in PRODUCTION_STEPS] == list(
         range(1, len(PRODUCTION_STEPS) + 1)
@@ -210,7 +214,7 @@ def test_a_database_recorded_through_the_periods_cell_applies_the_register() -> 
 
     # Steps 58 (the baseline current-project source), 59 (the summary baseline register), 60 (the field-operation
     # register) and 61 (the change-claim register) and 62 (the procurement register) and 63 (the Project Checker register) and 64 (the drift-settlement register) and 65 (the top-down estimation register) and 66 (the status-update register) now follow this register, so a boot recorded through the
-    # periods cell applies all eight; the claim here stays
+    # periods cell applies all twenty-one; the claim here stays
     # specific about which is which.
     assert [step["version"] for step in report.applied] == [
         _STEP_VERSION,
@@ -232,6 +236,10 @@ def test_a_database_recorded_through_the_periods_cell_applies_the_register() -> 
         73,
         74,
         75,
+        76,
+        77,
+        78,
+        79,
     ]
     # A red step lands in ``failed`` and not in ``applied``, so the version claim alone can pass
     # while the boot is broken; the body claim proves the register was actually emitted.
@@ -256,6 +264,10 @@ def test_a_database_recorded_through_the_periods_cell_applies_the_register() -> 
         "mcp-project-selection-register",
         "project-website-scheme-elements",
         "identity-self-registered-account",
+        "ai-usage-ledger",
+        "ai-credit-pricing",
+        "ai-credit-settlement",
+        "ai-credit-sharing",
     ]
     assert report.drift is None, report.drift
     assert sorted(report.already_applied) == list(range(1, _STEP_VERSION))
@@ -365,6 +377,10 @@ def test_a_deployment_without_the_register_starts_answering_a_summarize_run() ->
             73,
             74,
             75,
+            76,
+            77,
+            78,
+            79,
         ]
         assert [step["name"] for step in report.applied] == [
             _STEP_NAME,
@@ -386,6 +402,10 @@ def test_a_deployment_without_the_register_starts_answering_a_summarize_run() ->
             "mcp-project-selection-register",
             "project-website-scheme-elements",
             "identity-self-registered-account",
+            "ai-usage-ledger",
+            "ai-credit-pricing",
+            "ai-credit-settlement",
+            "ai-credit-sharing",
         ]
         assert not report.failed, [entry["signature"] for entry in report.failed]
         assert report.drift is None, report.drift

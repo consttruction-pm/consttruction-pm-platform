@@ -30,6 +30,7 @@ from dataclasses import dataclass, field
 from typing import Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 from uuid import uuid4
 
+from ..ai_usage_ledger import UsageLedgerRow
 from .contracts import (
     ChatMessage,
     ChatRequest,
@@ -100,6 +101,7 @@ class ToolTraceEntry:
 @dataclass
 class ProviderTurnResult:
     kind: str                       # answer | truncated | failed | unavailable | cancelled
+    turn_id: str = ""               # ledger anchor (not part of the v1 wire envelope)
     text: str = ""
     tool_trace: List[ToolTraceEntry] = field(default_factory=list)
     pending_proposals: List[str] = field(default_factory=list)
@@ -176,6 +178,7 @@ class ProviderTurnService:
         max_attempts: int = DEFAULT_MAX_ATTEMPTS,
         audit: Optional[Callable[[str, Mapping[str, object]], None]] = None,
         environment_status: Sequence[Mapping[str, object]] = (),
+        usage_ledger: Optional[object] = None,
     ) -> None:
         self.runtime = runtime
         self.adapters = dict(adapters)
@@ -184,6 +187,10 @@ class ProviderTurnService:
         self.max_attempts = max(self.max_steps, int(max_attempts))
         self._audit = audit
         self._environment_status = tuple(environment_status)
+        # Mission 83419 WP-A (closes 63844 G1): insert-only server-side usage
+        # accounting. None keeps the pre-ledger behaviour exactly; any sink
+        # failure is audited and NEVER breaks the user's turn.
+        self._usage_ledger = usage_ledger
         self._specs: Optional[Tuple[ToolSpec, ...]] = None
         self._wire: Dict[str, str] = {}
         self._selections: Dict[Tuple[str, str, str], Dict[str, str]] = {}
@@ -260,7 +267,43 @@ class ProviderTurnService:
             pass
 
     # -- the loop -------------------------------------------------------------
-    def run(
+    def run(self, context, **kwargs) -> ProviderTurnResult:
+        """Public entry: run the loop, then record the consumed usage once.
+
+        Recording happens for every turn that actually reached a provider
+        (``result.provider_id`` set), including failed/cancelled ones — those
+        may carry partial usage. A routing refusal never contacted a provider
+        and records nothing. Ledger errors are audited, never fatal."""
+        result = self._run_loop(context, **kwargs)
+        self._record_usage(context, result)
+        return result
+
+    def _record_usage(self, context, result: ProviderTurnResult) -> None:
+        if self._usage_ledger is None or not result.provider_id:
+            return
+        try:
+            self._usage_ledger.record(
+                UsageLedgerRow(
+                    turn_id=str(result.turn_id),
+                    tenant_id=str(getattr(context, "tenant_id", "") or ""),
+                    subject_id=str(getattr(context, "subject_id", "") or ""),
+                    project_id=str(getattr(context, "project_id", "") or ""),
+                    provider_id=result.provider_id,
+                    model_id=result.model_id,
+                    switched_from=result.switched_from,
+                    outcome=result.kind,
+                    steps=int(result.steps),
+                    prompt_tokens=result.usage.prompt_tokens,
+                    completion_tokens=result.usage.completion_tokens,
+                    total_tokens=result.usage.total_tokens,
+                    reasoning_tokens=result.usage.reasoning_tokens,
+                    cached_tokens=result.usage.cached_tokens,
+                )
+            )
+        except Exception:  # pragma: no cover - accounting must never break chat
+            self._emit("usage_ledger_failed", {"provider_id": result.provider_id, "outcome": result.kind})
+
+    def _run_loop(
         self,
         context,
         *,
@@ -297,7 +340,7 @@ class ProviderTurnService:
         ]
         result = ProviderTurnResult(
             kind="answer", provider_id=decision.provider_id, model_id=decision.model_id,
-            routing=decision.describe(),
+            turn_id=turn_id, routing=decision.describe(),
         )
         executed_tools = False
         tried: set = set()
