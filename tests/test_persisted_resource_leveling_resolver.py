@@ -538,3 +538,61 @@ def test_resolver_ignores_level_of_effort_assignments_from_demand_and_capacity()
         assert len(leveling.resource_facts_hash) == 64
     finally:
         fixture["connection"].close()
+
+
+# The resolver runs the engine before the evaluator does, so "Ignore Other Project Relationships"
+# had to be resolved here as well: with the checkbox ticked (Help G57535-02 ch.13, printed p. 4 of
+# 18, docs/reference/help/engineering-v26/pages.txt:27364-27366) a project carrying persisted
+# assignments still answered "unsupported schedule options: ignore_other_project_relationships" for
+# every Calculate, because schedule() refuses the flag (scheduling/schedule.py:1019) and the CPM pass
+# at the top of resolve() was handed the stored options untouched. Fixing only the evaluator seam
+# moved the refusal instead of removing it -- which is what the served Preview witness caught.
+
+
+def _leveled_run(**options):
+    fixture = make_fixture(schedule_options=ScheduleOptions(**options))
+    try:
+        leveling = fixture["resolver"](
+            fixture["snapshot"], fixture["context"], fixture["registry"], auth()
+        )
+        result = evaluate_schedule_snapshot(
+            fixture["snapshot"],
+            fixture["context"],
+            fixture["registry"],
+            leveling_input=leveling,
+        )
+        return leveling, result, fixture["source"].schedule_options
+    finally:
+        fixture["connection"].close()
+
+
+def test_the_resolver_hands_the_engine_a_resolved_options_object():
+    _leveling, result, stored = _leveled_run(
+        level_all_resources=True, ignore_other_project_relationships=True
+    )
+    # The pass that used to refuse is the CPM run at the top of resolve(), which seeds the leveler
+    # candidates; reach it and the evaluation below cannot have been skipped.
+    assert stored.ignore_other_project_relationships is True
+    assert result.other_project_relationships_ignored is True
+    assert result.date_result is not None
+    assert [item.activity_id for item in _leveling.forward_activities] == ["A", "B"]
+
+
+def test_the_resolver_leaves_the_leveled_schedule_exactly_as_it_was():
+    off_leveling, off, _ = _leveled_run(level_all_resources=True)
+    on_leveling, on, _ = _leveled_run(
+        level_all_resources=True, ignore_other_project_relationships=True
+    )
+    assert off.other_project_relationships_ignored is False
+    assert on.other_project_relationships_ignored is True
+    # Help's sentence is that scheduling works the same whatever the routing flag says, so the
+    # leveled answer -- dates, floats, project finish -- may not differ by a day.
+    assert {key: (item.start, item.finish) for key, item in off.date_result.activities.items()} == {
+        key: (item.start, item.finish) for key, item in on.date_result.activities.items()
+    }
+    assert off.date_result.floats == on.date_result.floats
+    assert off.project_finish == on.project_finish
+    assert [item.activity_id for item in off_leveling.forward_activities] == [
+        item.activity_id for item in on_leveling.forward_activities
+    ]
+

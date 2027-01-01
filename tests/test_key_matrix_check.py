@@ -1667,7 +1667,9 @@ def test_the_markdown_path_claims_table_matches_the_committed_prose() -> None:
     fp = cell[("docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md", "docs/reference/help/engineering-v26/pages.txt:22841")]
     assert fp[4] == "full-path" and "Reports tab" in fp[8], fp
     # The two coordinates D-727 published wrong, read back as the lines that actually carry the claim.
-    pr = cell[("docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md", "production_runtime.py:2715")]
+    # The register sentence itself is unchanged; an import added above the call moved the line number, and the
+    # repaired form is the one that publishes now, exactly as the README's drift note describes the rule.
+    pr = cell[("docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md", "production_runtime.py:2728")]
     assert pr[4] == "basename-unique" and pr[5] == "src/construction_pm/deployment/production_runtime.py", pr
     assert "initialize_production_schema" in pr[8], pr
     assert not [r for r in rows if r[3] == "production_runtime.py:2670"], "the mis-pointed runtime cite is published again"

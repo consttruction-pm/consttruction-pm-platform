@@ -133,6 +133,9 @@ const checkLabels = {
   ruleLargeFloat: "Large total float",
   ruleLargeDuration: "Large remaining duration",
   ruleResourceCost: "No resource, role or expense assigned",
+  ruleLateActivities: "Scheduled later than its baseline or planned finish",
+  ruleMissingBaseline: "No row in the assigned baseline",
+  ruleBaselineExecutionIndex: "Baseline work not completed by the data date",
 };
 
 const checkDocument = {
@@ -295,6 +298,165 @@ test("schedule check markup lists every rule and links a finding to its activity
   assert.match(markup, /data-check-not-runs/);
   assert.match(markup, /data-check-not-run="INVALID_PROGRESS_DATE">[\s\S]*?<span class="cp-muted">no data date is set/);
   assert.ok(!markup.includes('data-check-rule="INVALID_PROGRESS_DATE"'), "an unrun analysis is not listed as a rule row");
+});
+
+/**
+ * Help's Late Activities analysis flags a comparison, not a date (engineering-v26 pages.txt:30742-30749,
+ * printed p. 52 of 187): an activity is late against its baseline counterpart, or - when the baseline
+ * has no counterpart - against its planned finish. The engine prints both sides and the case it used, so
+ * the panel shows which reference the finding was measured against instead of a bare activity id.
+ */
+test("the check panel prints both sides of a late-activity comparison", () => {
+  const withLate = {
+    schedule_check: {
+      ...checkDocument.schedule_check,
+      rules: [
+        ...checkDocument.schedule_check.rules,
+        { rule_id: "LATE_ACTIVITIES", severity: "WARNING", count: 2, analysed: 40 },
+      ],
+      findings: [
+        {
+          rule_id: "LATE_ACTIVITIES",
+          severity: "WARNING",
+          message: "activity A9 is scheduled to finish later than the project baseline (scheduled 2026-03-05, reference 2026-02-20)",
+          activity_id: "A9",
+          details: {
+            case: "LATER_THAN_BASELINE_FINISH",
+            scheduled_finish: "2026-03-05",
+            reference_finish: "2026-02-20",
+            baseline_id: "BL-1",
+          },
+        },
+        {
+          rule_id: "LATE_ACTIVITIES",
+          severity: "WARNING",
+          message: "activity A12 has no counterpart in the project baseline and is scheduled past its planned finish (scheduled 2026-04-10, reference 2026-04-01)",
+          activity_id: "A12",
+          details: {
+            case: "NO_BASELINE_COUNTERPART_LATER_THAN_PLAN",
+            scheduled_finish: "2026-04-10",
+            reference_finish: "2026-04-01",
+            baseline_id: "BL-1",
+          },
+        },
+      ],
+    },
+  };
+  const markup = renderScheduleCheck(extractScheduleCheck(withLate)!, checkLabels);
+  assert.match(markup, /data-check-rule="LATE_ACTIVITIES"[^>]*><td>Scheduled later than its baseline or planned finish<\/td>/);
+  assert.match(markup, /data-check-finding data-check-rule="LATE_ACTIVITIES"/);
+  // The baseline row names the assigned baseline; the orphan names the plan it fell back to, because
+  // calling that reference a baseline finish would claim a counterpart the baseline does not have.
+  assert.match(markup, /2026-03-05 &gt; 2026-02-20 · BL-1/);
+  assert.match(markup, /2026-04-10 &gt; 2026-04-01 · plan/);
+});
+
+/**
+ * Help states BEI as two counts, not as a share of the findings list (engineering-v26
+ * pages.txt:30750-30764, printed p. 52 of 187): completed activities in the project against baseline
+ * activities due by the data date. A reader that rebuilt one from the other would print the complement
+ * of the index under BEI's name, so the panel keeps the pair the server states and shows it beside the
+ * findings it also reports.
+ */
+test("the check panel keeps an index row's own two counts", () => {
+  const withIndex = {
+    schedule_check: {
+      ...checkDocument.schedule_check,
+      rules: [
+        ...checkDocument.schedule_check.rules,
+        { rule_id: "BASELINE_EXECUTION_INDEX", severity: "WARNING", count: 2, numerator: 1, denominator: 3, analysed: 3 },
+      ],
+      findings: [
+        {
+          rule_id: "BASELINE_EXECUTION_INDEX",
+          severity: "WARNING",
+          message: "baseline activity A9 was due by the data date and is not completed",
+          activity_id: "A9",
+          details: {
+            case: "BASELINE_ACTIVITY_NOT_COMPLETED",
+            baseline_finish: "2026-09-28",
+            data_date: "2026-10-01",
+            baseline_id: "BL-1",
+            bei_numerator: 1,
+            bei_denominator: 3,
+            status: "Not Started",
+          },
+        },
+      ],
+    },
+  };
+  const check = extractScheduleCheck(withIndex)!;
+  const rule = check.rules.find((item) => item.ruleId === "BASELINE_EXECUTION_INDEX")!;
+  assert.deepEqual(
+    { count: rule.count, analysed: rule.analysed, numerator: rule.numerator, denominator: rule.denominator },
+    { count: 2, analysed: 3, numerator: 1, denominator: 3 },
+  );
+  // A rule that states no index keeps both keys as null rather than inheriting the finding count, which
+  // is what tells the sheet this row is a plain share.
+  assert.deepEqual(
+    check.rules.find((item) => item.ruleId === "NEGATIVE_FLOAT")!.numerator,
+    null,
+  );
+  const markup = renderScheduleCheck(check, checkLabels);
+  assert.match(markup, /data-check-rule="BASELINE_EXECUTION_INDEX"[^>]*data-check-numerator="1" data-check-denominator="3"/);
+  assert.match(markup, /<td>Baseline work not completed by the data date<\/td>/);
+  assert.match(markup, /data-check-denominator="3">[\s\S]*?<td>2<span class="cp-muted"> · 1\/3<\/span><\/td>/);
+  // The outstanding activity names the ratio it came out of, so one row cannot be read as the index.
+  assert.match(markup, /2026-09-28 ≤ 2026-10-01 · 1\/3/);
+});
+
+/**
+ * An index that states half of itself is not an index. A numerator with no denominator is a percentage
+ * of nothing and a denominator of zero is a division that cannot happen, so the reader refuses the
+ * answer the same way it refuses a base too small for its own count.
+ */
+test("an index row that states half its terms is refused", () => {
+  const ruleWith = (extra: Record<string, unknown>) => ({
+    schedule_check: {
+      ...checkDocument.schedule_check,
+      rules: [{ rule_id: "BASELINE_EXECUTION_INDEX", severity: "WARNING", count: 1, ...extra }],
+    },
+  });
+  assert.deepEqual(
+    extractScheduleCheck(ruleWith({ numerator: 1, denominator: 2 }))!.rules[0].denominator,
+    2,
+  );
+  assert.throws(() => extractScheduleCheck(ruleWith({ numerator: 1 })), /INVALID_SCHEDULE_CHECK_RULE/);
+  assert.throws(() => extractScheduleCheck(ruleWith({ denominator: 2 })), /INVALID_SCHEDULE_CHECK_RULE/);
+  assert.throws(() => extractScheduleCheck(ruleWith({ numerator: 1, denominator: 0 })), /INVALID_SCHEDULE_CHECK_RULE/);
+  assert.throws(() => extractScheduleCheck(ruleWith({ numerator: "1", denominator: 2 })), /INVALID_SCHEDULE_CHECK_RULE/);
+  assert.throws(() => extractScheduleCheck(ruleWith({ numerator: 1, denominator: 2.5 })), /INVALID_SCHEDULE_CHECK_RULE/);
+});
+
+/**
+ * Help's Baseline report prints "the project ID, activity ID, and activity name" for each activity the
+ * assigned baseline has no row for (engineering-v26 pages.txt:16293-16294, printed p. 36 of 61), so the
+ * finding row shows the name the engine read with the status and baseline it checked against.
+ */
+test("the check panel prints the activity name a missing baseline row is reported for", () => {
+  const withGap = {
+    schedule_check: {
+      ...checkDocument.schedule_check,
+      rules: [...checkDocument.schedule_check.rules, { rule_id: "MISSING_BASELINE", severity: "WARNING", count: 1 }],
+      findings: [
+        {
+          rule_id: "MISSING_BASELINE",
+          severity: "WARNING",
+          message: "activity A7 has no row in the assigned baseline BL-1",
+          activity_id: "A7",
+          details: {
+            activity_name: "Pour grade beam",
+            baseline_id: "BL-1",
+            activity_type: "Task Dependent",
+            status: "Not Started",
+          },
+        },
+      ],
+    },
+  };
+  const markup = renderScheduleCheck(extractScheduleCheck(withGap)!, checkLabels);
+  assert.match(markup, /data-check-rule="MISSING_BASELINE"[^>]*data-check-count="1"/);
+  assert.match(markup, /Pour grade beam · Not Started · BL-1/);
 });
 
 // Help's Check Schedule Thresholds option lets the operator retune Long Lags, Large Float and Large

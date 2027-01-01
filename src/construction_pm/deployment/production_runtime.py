@@ -403,6 +403,7 @@ from ..project_schedule_settings_repository import (
 )
 from ..relationship_master_repository import PostgresRelationshipMasterRepository
 from ..schedule_assignment_facts import build_schedule_assignment_facts_resolver
+from ..schedule_baseline_facts import build_schedule_baseline_facts_resolver
 from ..schedule_calculation_context_repository import (
     PostgresCalculationContextRepository,
 )
@@ -1354,6 +1355,30 @@ class ProductionRuntime:
             expense_repository, transaction_manager
         )
         p6_expense_api = P6ExpenseAPI(expense_service, policy)
+        # Baselines are immutable stored windows. Capture reads the newest
+        # published Shared Core facts and writes the baseline row and its
+        # activity windows atomically; the read APIs expose those stored rows.
+        # The two stores and the two read APIs are built ahead of the schedule query provider because
+        # Check Schedule's Late Activities row asks a question no immutable snapshot can answer: which
+        # baseline is the project baseline, and what finish does it give each activity (Help p. 52).
+        # Both go through their authorized API over the same policy the rest of the runtime serves.
+        baseline_repository = PostgresP6BaselineRepository(connection)
+        baseline_activity_repository = PostgresP6BaselineActivityRepository(connection)
+        baseline_role_assignment_repository = PostgresP6BaselineRoleAssignmentRepository(
+            connection
+        )
+        p6_baseline_activity_api = P6BaselineActivityAPI(
+            baseline_activity_repository, baseline_repository, policy
+        )
+        p6_baseline_assignment_api = P6BaselineAssignmentAPI(
+            P6BaselineAssignmentService(
+                repository=baseline_role_assignment_repository,
+                baseline_repository=baseline_repository,
+                baseline_activity_repository=baseline_activity_repository,
+                transaction_manager=transaction_manager,
+            ),
+            policy,
+        )
         schedule_query_provider = AuthoritativeScheduleQueryProvider(
             snapshot_repository=snapshot_repository,
             calendar_registry_factory=calendar_registry_factory,
@@ -1372,6 +1397,13 @@ class ProductionRuntime:
             assignment_facts_resolver=build_schedule_assignment_facts_resolver(
                 resource_read_api, p6_expense_api
             ),
+            # Late Activities (Help p. 52) is the other row no snapshot can answer: the project
+            # baseline is an assignment and its windows live in their own table. Both reads are
+            # authorized, and a composition without either leaves the analysis reported as unrun
+            # rather than scoring every activity against a baseline nobody read.
+            baseline_facts_resolver=build_schedule_baseline_facts_resolver(
+                p6_baseline_assignment_api, p6_baseline_activity_api
+            ),
         )
         # One newest-snapshot projection shared by the workspace read, baseline
         # capture and the assistant's read tools, so no consumer re-resolves the
@@ -1384,11 +1416,6 @@ class ProductionRuntime:
         # the job lifecycle stays one authoritative engine, never a second
         # scheduler.
         scheduling_job_repository = PostgresSchedulingJobRepository(connection)
-        # Baselines are immutable stored windows. Capture reads the newest
-        # published Shared Core facts and writes the baseline row and its
-        # activity windows atomically; the read APIs expose those stored rows.
-        baseline_repository = PostgresP6BaselineRepository(connection)
-        baseline_activity_repository = PostgresP6BaselineActivityRepository(connection)
         # The budget register is the sanctioned plan side of cost: original
         # budget, approved changes and funding are stored facts. The same
         # PostgreSQL store is passed to the threshold reader so a budget
@@ -1415,9 +1442,6 @@ class ProductionRuntime:
             policy,
             data_limits=data_limits_policy,
         )
-        p6_baseline_activity_api = P6BaselineActivityAPI(
-            baseline_activity_repository, baseline_repository, policy
-        )
         # G57535-02 puts the stored baselines of a project in one dialog box
         # (Maintain Baselines, printed pp. 266-269: add, delete, assign a baseline
         # type, copy, restore) and the summary roles in another (Assign Baselines,
@@ -1427,10 +1451,8 @@ class ProductionRuntime:
         # copy/convert route and the update preview/compare/apply trio even for an
         # account holding Add/Edit/Delete Project Baselines (p. 488), Maintain
         # Baselines and Run Baseline Update (p. 490). The privilege layer was
-        # already correct; only the composition was missing.
-        baseline_role_assignment_repository = PostgresP6BaselineRoleAssignmentRepository(
-            connection
-        )
+        # already correct; only the composition was missing. Its two stores are built above the
+        # schedule query provider, which reads one of them for the Late Activities row.
         # The Baseline Update and Copy procedures of Ch.6 act on the project as it
         # stands now, and Shared Core publishes that state through the same
         # snapshot the capture reads. Reusing the capture service as the current
@@ -1438,15 +1460,6 @@ class ProductionRuntime:
         # reader would disagree with the stored window it is being compared to.
         baseline_current_source = CapturedStateBaselineCurrentSource(
             baseline_capture_service
-        )
-        p6_baseline_assignment_api = P6BaselineAssignmentAPI(
-            P6BaselineAssignmentService(
-                repository=baseline_role_assignment_repository,
-                baseline_repository=baseline_repository,
-                baseline_activity_repository=baseline_activity_repository,
-                transaction_manager=transaction_manager,
-            ),
-            policy,
         )
         p6_baseline_conversion_api = P6BaselineConversionAPI(
             P6BaselineConversionService(

@@ -49,6 +49,21 @@ class ScheduleCheckRuleId(str, Enum):
     INVALID_PROGRESS_DATE = "INVALID_PROGRESS_DATE"
     LARGE_FLOAT = "LARGE_FLOAT"
     LARGE_DURATION = "LARGE_DURATION"
+    LATE_ACTIVITIES = "LATE_ACTIVITIES"
+    # Help's chapter 6 lists "Baseline - Activities missing assigned baseline" between Late Activities
+    # and Links to Closed Projects (engineering-v26 pages.txt:16234-16236) and "BEI - Baseline
+    # Execution Index" in the same book's lateness list (:16262-16263, printed p. 34-35 of 61). The two
+    # that the project baseline read makes possible are appended here, in that order. Links to Closed
+    # Projects is not appended, and not because nobody looked: the dialog's own tab pages (printed
+    # pp. 123-124, 52-53, 39 of 187) never offer it as an analysis, and CUBI has no link for such an
+    # analysis to read. Both endpoints of a logic link are checked against the link's own project
+    # (p6_relationship_api.py:96-98), the snapshot builder refuses an endpoint outside its activity
+    # set (authoritative_schedule.py:329), and the batch path that already knows every project's finish
+    # boundary (schedule_batch.py:57, consumed at authoritative_schedule_batch.py:507) raises before it
+    # schedules anything as soon as a relationship leaves the project (:486-490). Reading a closed
+    # project's dates is therefore the missing capability, not the analysis itself.
+    MISSING_BASELINE = "MISSING_BASELINE"
+    BASELINE_EXECUTION_INDEX = "BASELINE_EXECUTION_INDEX"
 
 
 class ScheduleCheckSeverity(str, Enum):
@@ -120,6 +135,28 @@ SCHEDULE_CHECK_RULES: tuple[ScheduleCheckRule, ...] = (
     # exclusions. Unlike Large Float it reads a stored fact, so a schedule with no calculated dates
     # can still answer it.
     ScheduleCheckRule(ScheduleCheckRuleId.LARGE_DURATION, ScheduleCheckSeverity.WARNING),
+    # Help v26 "Late Activities - Activities scheduled to finish later than the project baseline"
+    # (engineering-v26 pages.txt:30742-30749, printed p. 52 of 187): "If an activity has no
+    # corresponding activity in the project baseline, it is considered to fail this test if its
+    # remaining early finish date is later than its planned finish date. Milestones, WBS Summary
+    # activities, and Level of Effort activities are not included in this analysis." Like Resource /
+    # Cost the fact lives outside the immutable snapshot - a baseline window is its own table and
+    # which baseline is the project's is an assignment - so the analysis is listed as unrun when the
+    # caller supplies neither.
+    ScheduleCheckRule(ScheduleCheckRuleId.LATE_ACTIVITIES, ScheduleCheckSeverity.WARNING),
+    # Help v26 "Baseline - Activities missing assigned baseline" (engineering-v26
+    # pages.txt:16235, printed p. 34 of 61) and what the report is supposed to carry for it: "The
+    # project ID, activity ID, and activity name for any activities missing from the assigned
+    # baseline of the checked projects" (pages.txt:16293-16294, printed p. 36 of 61). The book prints
+    # no exclusion clause for this one, unlike the analyses beside it, so every activity in the
+    # project is judged and an activity with no baseline row is a finding.
+    ScheduleCheckRule(ScheduleCheckRuleId.MISSING_BASELINE, ScheduleCheckSeverity.WARNING),
+    # Help v26 "BEI - Baseline Execution Index" (engineering-v26 pages.txt:30750-30764, printed
+    # p. 52 of 187): completed activities in the open project against baseline activities calculated
+    # to finish before the open project's data date, with exclusions stated on both sides. It is an
+    # index, not a share of failures, which is why its rule entry carries its two terms
+    # (``numerator`` and ``denominator``) as well as its findings.
+    ScheduleCheckRule(ScheduleCheckRuleId.BASELINE_EXECUTION_INDEX, ScheduleCheckSeverity.WARNING),
 )
 
 _RULE_ORDER = {rule.rule_id: index for index, rule in enumerate(SCHEDULE_CHECK_RULES)}
@@ -155,6 +192,10 @@ _START_MILESTONE_ACTIVITY_TYPE: Final[str] = "Start Milestone"
 # (engineering-v26 pages.txt:34419-34423, printed p. 124 of 187): "Started activities and start
 # milestones are not required by this analysis to have predecessors."
 _STARTED_STATUSES = frozenset({"In Progress"})
+# The third status word Help's analyses use, and the one the Baseline Execution Index counts
+# (engineering-v26 pages.txt:30750-30764, printed p. 52 of 187): "the number of completed activities in
+# the project".
+_COMPLETED_STATUS: Final[str] = "Completed"
 # Help's hard constraints are "Mandatory Start, Start On, Mandatory Finish, and Finish On" and its
 # soft ones are "Start On or Before, Start On or After, Finish On or Before, Finish On or After,
 # and As Late As Possible" (engineering-v26 pages.txt:30045-30058, printed p. 39 of 187). CUBI's
@@ -348,6 +389,171 @@ def resolve_schedule_check_assignments(
     return resolved
 
 
+# What the Late Activities analysis has to know per activity, from the pass clause: an activity fails
+# when it is "scheduled to finish later than the corresponding activity in the project baseline", and
+# when the baseline has no counterpart for it, when its "remaining early finish date is later than its
+# planned finish date" (engineering-v26 pages.txt:30742-30749, printed p. 52 of 187). So one date per
+# baseline row is the whole fact the rule reads from outside the snapshot; the two schedule dates it
+# compares that against come from the calculation and the input it was given.
+#: Each key is one fact the baseline analyses state. The seam module imports this tuple the same
+#: way it imports ``ASSIGNMENT_COUNT_KEYS``, so the reader and the rule cannot drift apart.
+#: ``finishes`` answers Late Activities. ``covered`` is what the Baseline analysis needs beside it:
+#: the ids the assigned baseline holds rows for, whether or not a row carries a window. Deriving the
+#: second from the first would report a row that stores no finish as an activity the baseline never
+#: covered, which is a different claim about the project, so an absent ``covered`` leaves the Baseline
+#: and BEI analyses unrun rather than answering them from a fact nobody stated.
+BASELINE_FACT_KEYS: Final[tuple[str, ...]] = (
+    "assigned",
+    "baseline_id",
+    "finishes",
+    "covered",
+)
+_BASELINE_REQUIRED_KEYS: Final[tuple[str, ...]] = ("assigned", "baseline_id", "finishes")
+_LATE_RULES: Final[tuple[ScheduleCheckRuleId, ...]] = (ScheduleCheckRuleId.LATE_ACTIVITIES,)
+#: The two analyses that read the baseline the way Late Activities does: outside the immutable
+#: snapshot, and only once a project baseline is assigned.
+_BASELINE_RULES: Final[tuple[ScheduleCheckRuleId, ...]] = (
+    ScheduleCheckRuleId.MISSING_BASELINE,
+    ScheduleCheckRuleId.BASELINE_EXECUTION_INDEX,
+)
+_LATE_NOT_SUPPLIED: Final[str] = (
+    "this calculation was given no project baseline facts, so no activity could be compared with a "
+    "baseline finish date"
+)
+_LATE_NO_BASELINE: Final[str] = (
+    "the project has no project baseline assigned, so Help's comparison has no reference and its "
+    "no-counterpart clause would judge every activity against nothing"
+)
+_LATE_NO_DATES: Final[str] = (
+    "the answer carries no calculated early finish date, so neither half of the pass rule has a date "
+    "to compare"
+)
+_LATE_ALL_EXCLUDED: Final[str] = (
+    "no activity this calculation produced an early finish for is one this analysis can judge - the "
+    "rest are milestones, WBS Summary or Level of Effort activities, or have no date to compare"
+)
+_BASELINE_NOT_SUPPLIED: Final[str] = (
+    "this calculation was given no project baseline facts, so nothing could be tested for a row in "
+    "the assigned baseline"
+)
+_BASELINE_NOT_STATED: Final[str] = (
+    "the baseline facts this calculation was given state finish dates but not which activities the "
+    "assigned baseline holds rows for, so an activity absent from the dates could not be told apart "
+    "from a row that carries no window"
+)
+_BASELINE_NO_BASELINE: Final[str] = (
+    "the project has no project baseline assigned, so Help's list of activities missing from the "
+    "assigned baseline has no baseline to be missing from"
+)
+_BEI_NOT_SUPPLIED: Final[str] = (
+    "this calculation was given no project baseline facts, so no baseline activity could be counted "
+    "against the data date"
+)
+_BEI_NOT_STATED: Final[str] = (
+    "the baseline facts this calculation was given do not state which activities the assigned "
+    "baseline covers, so the index's denominator could not be separated from its numerator"
+)
+_BEI_NO_BASELINE: Final[str] = (
+    "the project has no project baseline assigned, so the index has no baseline activities to measure "
+    "completion against"
+)
+_BEI_NO_DATA_DATE: Final[str] = (
+    "the schedule input states no data date, and Help's index is completed work measured against the "
+    "baseline activities that fall before that date"
+)
+_BEI_NOTHING_DUE: Final[str] = (
+    "no activity the assigned baseline covers finishes on or before the data date, so the index has "
+    "nothing it expected to be done and no denominator to state a ratio over"
+)
+
+
+def resolve_schedule_check_baseline(
+    requested: Mapping[str, object] | None = None,
+) -> dict[str, object] | None:
+    """Normalise the baseline facts a caller hands the Late Activities analysis.
+
+    Three keys are required and one is optional. ``assigned`` says whether the project has a project
+    baseline at all, ``baseline_id`` names it, and ``finishes`` maps an activity id to the ISO date that
+    baseline gives it. An activity the mapping does not name is a baseline with no counterpart for it,
+    which is the case Help wrote a second clause for - it is not the same as the baseline being
+    unreadable, which is what ``None`` means here. A date that is not a date is refused rather than
+    skipped: a blank baseline finish would silently move an activity into the no-counterpart clause and
+    report it for a reason the book does not state. ``covered`` is optional and states the activity ids
+    the baseline holds rows for; absent, the two analyses that need it report themselves unrun instead
+    of inferring coverage from the dates.
+    """
+    if requested is None:
+        return None
+    if not isinstance(requested, Mapping):
+        raise ValueError("schedule check baseline facts must be a mapping")
+    unknown = sorted(str(key) for key in requested if key not in BASELINE_FACT_KEYS)
+    if unknown:
+        raise ValueError(
+            f"schedule check baseline facts are not baseline facts: {', '.join(unknown)}"
+        )
+    missing = [key for key in _BASELINE_REQUIRED_KEYS if key not in requested]
+    if missing:
+        raise ValueError(f"schedule check baseline facts do not state {', '.join(missing)}")
+    assigned = requested["assigned"]
+    if not isinstance(assigned, bool):
+        raise ValueError("schedule check baseline facts need assigned to be a yes or no")
+    baseline_id = requested["baseline_id"]
+    if baseline_id is not None and (
+        not isinstance(baseline_id, str) or not baseline_id.strip()
+    ):
+        raise ValueError("schedule check baseline facts need a plain baseline id")
+    if assigned and baseline_id is None:
+        raise ValueError(
+            "schedule check baseline facts cannot claim an assigned baseline without naming it"
+        )
+    raw_finishes = requested["finishes"]
+    if not isinstance(raw_finishes, Mapping):
+        raise ValueError("schedule check baseline finishes must be a mapping of activity id to date")
+    finishes: dict[str, date] = {}
+    for raw_id, raw_finish in raw_finishes.items():
+        activity_id = str(raw_id).strip()
+        if not activity_id:
+            raise ValueError("schedule check baseline finishes need a non-empty activity id")
+        parsed = _as_date(
+            raw_finish if isinstance(raw_finish, (date, datetime)) else _iso_date(raw_finish)
+        )
+        if parsed is None:
+            raise ValueError(
+                f"schedule check baseline finish for {activity_id} is not a date: {raw_finish!r}"
+            )
+        finishes[activity_id] = parsed
+    covered = requested.get("covered")
+    if covered is None:
+        return {
+            "assigned": assigned,
+            "baseline_id": None if baseline_id is None else str(baseline_id).strip(),
+            "finishes": finishes,
+            "covered": None,
+        }
+    if not isinstance(covered, (list, tuple, set, frozenset)):
+        raise ValueError("schedule check baseline coverage must be a list of activity ids")
+    covered_ids: set[str] = set()
+    for raw_id in covered:
+        activity_id = str(raw_id).strip()
+        if not activity_id:
+            raise ValueError("schedule check baseline coverage needs a non-empty activity id")
+        covered_ids.add(activity_id)
+    unlisted = sorted(set(finishes) - covered_ids)
+    if unlisted:
+        # A stated window without a row is the contradiction the coverage list exists to prevent: the
+        # Baseline analysis would call the activity missing while Late Activities compares it.
+        raise ValueError(
+            "schedule check baseline finishes name activities the coverage list does not: "
+            + ", ".join(unlisted)
+        )
+    return {
+        "assigned": assigned,
+        "baseline_id": None if baseline_id is None else str(baseline_id).strip(),
+        "finishes": finishes,
+        "covered": covered_ids,
+    }
+
+
 @dataclass(frozen=True)
 class ScheduleCheckFinding:
     rule_id: ScheduleCheckRuleId
@@ -487,6 +693,7 @@ def evaluate_schedule_checks(
     time_result: object | None = None,
     thresholds: Mapping[str, object] | None = None,
     assignments: Mapping[str, object] | None = None,
+    baseline: Mapping[str, object] | None = None,
 ) -> tuple[ScheduleCheckFinding, ...]:
     """Return deterministic findings for one immutable input and result.
 
@@ -503,9 +710,15 @@ def evaluate_schedule_checks(
     ``ASSIGNMENT_COUNT_KEYS``. Assignments are not part of a schedule input, so an absent mapping
     leaves the Resource / Cost analysis unrun rather than reporting every activity, and an activity
     the mapping does not name is left out of the analysis entirely.
+
+    ``baseline`` carries the project baseline's own finish date per activity, by the keys in
+    ``BASELINE_FACT_KEYS``. A baseline window is not part of a schedule input either, so an absent
+    mapping leaves the Late Activities analysis unrun; an unassigned slot leaves it unrun for its own
+    stated reason, which is a different fact about the project than an unreadable one.
     """
     applied = resolve_schedule_check_thresholds(thresholds)
     resolved_assignments = resolve_schedule_check_assignments(assignments)
+    resolved_baseline = resolve_schedule_check_baseline(baseline) or {}
     long_lag_threshold = applied.get("LONG_LAG_WORKING_DAYS")
     large_float_threshold = applied.get("LARGE_FLOAT_WORKING_DAYS")
     large_duration_threshold = applied.get("LARGE_DURATION_WORKING_DAYS")
@@ -724,8 +937,22 @@ def evaluate_schedule_checks(
 
     findings.extend(_large_duration_findings(scope, threshold=large_duration_threshold))
     findings.extend(_resource_cost_findings(scope, resolved_assignments))
-    findings.extend(_progress_date_findings(source, activity_index, activity_ids, excluded,
-                                            date_result=date_result, time_result=time_result))
+    findings.extend(
+        _late_activity_findings(
+            scope,
+            resolved_baseline,
+            _scheduled_finishes(date_result, time_result) or {},
+        )
+    )
+    findings.extend(_missing_baseline_findings(scope, resolved_baseline))
+    findings.extend(
+        _baseline_execution_index_findings(scope, resolved_baseline, _data_date(source))
+    )
+    findings.extend(
+        _progress_date_findings(
+            source, scope, date_result=date_result, time_result=time_result
+        )
+    )
 
     if date_result is not None:
         for activity_id, value in sorted(
@@ -789,6 +1016,7 @@ def schedule_check_analyses(
     time_result: object | None = None,
     thresholds: Mapping[str, object] | None = None,
     assignments: Mapping[str, object] | None = None,
+    baseline: Mapping[str, object] | None = None,
 ) -> tuple[dict[str, str], ...]:
     """Name the declared analyses this calculation cannot run, with the reason.
 
@@ -801,17 +1029,23 @@ def schedule_check_analyses(
     empty one leaves the Resource / Cost analysis unrun for the same reason.
     """
     has_dates = date_result is not None or time_result is not None
+    scope = _schedule_check_scope(source)
     entries: list[dict[str, str]] = []
     for rule_id in _DATA_DATE_RULES:
         if _data_date(source) is None:
             reason = "no data date is set, so Help's progress-date cases have no reference date"
         elif not has_dates:
             reason = "the answer carries no calculated dates to compare with the data date"
+        elif not _progress_date_base(scope, date_result, time_result):
+            reason = (
+                "no activity in this calculation states a date this analysis can judge: the scheduler "
+                "placed no start for a not started activity and no remaining early start for an in "
+                "progress one, and no completed activity is in the input"
+            )
         else:
             continue
         entries.append({"rule_id": rule_id.value, "reason": reason})
     applied = resolve_schedule_check_thresholds(thresholds)
-    scope = _schedule_check_scope(source)
     calculated = date_result if date_result is not None else time_result
     # The time-aware path is the only one that stamps a unit on its floats, so it is the only one
     # whose readings have to be checked before they can be compared with a working-day value.
@@ -861,6 +1095,73 @@ def schedule_check_analyses(
             continue
         if not _resource_cost_ids(scope, resolved_assignments):
             entries.append({"rule_id": rule_id.value, "reason": _ASSIGNMENT_ALL_EXCLUDED})
+    resolved_baseline = resolve_schedule_check_baseline(baseline)
+    for rule_id in _LATE_RULES:
+        if resolved_baseline is None:
+            entries.append({"rule_id": rule_id.value, "reason": _LATE_NOT_SUPPLIED})
+            continue
+        if resolved_baseline["assigned"] is not True:
+            # Distinct from the line above on purpose: an unassigned slot is a project fact the
+            # operator can act on, an unreadable store is not.
+            entries.append({"rule_id": rule_id.value, "reason": _LATE_NO_BASELINE})
+            continue
+        if _scheduled_finishes(date_result, time_result) is None:
+            entries.append({"rule_id": rule_id.value, "reason": _LATE_NO_DATES})
+            continue
+        if not _late_activity_ids(
+            scope, resolved_baseline, _scheduled_finishes(date_result, time_result) or {}
+        ):
+            entries.append({"rule_id": rule_id.value, "reason": _LATE_ALL_EXCLUDED})
+    data_date = _data_date(source)
+    for rule_id in _BASELINE_RULES:
+        if resolved_baseline is None:
+            entries.append(
+                {
+                    "rule_id": rule_id.value,
+                    "reason": (
+                        _BASELINE_NOT_SUPPLIED
+                        if rule_id is ScheduleCheckRuleId.MISSING_BASELINE
+                        else _BEI_NOT_SUPPLIED
+                    ),
+                }
+            )
+            continue
+        if resolved_baseline["assigned"] is not True:
+            entries.append(
+                {
+                    "rule_id": rule_id.value,
+                    "reason": (
+                        _BASELINE_NO_BASELINE
+                        if rule_id is ScheduleCheckRuleId.MISSING_BASELINE
+                        else _BEI_NO_BASELINE
+                    ),
+                }
+            )
+            continue
+        if resolved_baseline["covered"] is None:
+            # Both analyses need the coverage list on principle, not just where it is convenient:
+            # inferring it from the finish dates would let one seam state two different facts about
+            # the same project, and the Baseline row would report a dateless row as no row.
+            entries.append(
+                {
+                    "rule_id": rule_id.value,
+                    "reason": (
+                        _BASELINE_NOT_STATED
+                        if rule_id is ScheduleCheckRuleId.MISSING_BASELINE
+                        else _BEI_NOT_STATED
+                    ),
+                }
+            )
+            continue
+        if rule_id is ScheduleCheckRuleId.MISSING_BASELINE:
+            # Nothing to say why this one would not run beyond the three gates above: an assigned
+            # baseline that covers every activity is a clean answer, not an unanalysed one.
+            continue
+        if data_date is None:
+            entries.append({"rule_id": rule_id.value, "reason": _BEI_NO_DATA_DATE})
+            continue
+        if _bei_terms(scope, resolved_baseline, data_date) is None:
+            entries.append({"rule_id": rule_id.value, "reason": _BEI_NOTHING_DUE})
     return tuple(entries)
 
 
@@ -870,6 +1171,7 @@ def schedule_check_rule_populations(
     date_result: object | None = None,
     time_result: object | None = None,
     assignments: Mapping[str, object] | None = None,
+    baseline: Mapping[str, object] | None = None,
 ) -> dict[str, int]:
     """Return the population each excluded rule actually analysed, keyed by rule id.
 
@@ -905,7 +1207,12 @@ def schedule_check_rule_populations(
         ScheduleCheckRuleId.OUT_OF_SEQUENCE.value: len(structure_base),
         ScheduleCheckRuleId.DANGLING_START.value: len(structure_base),
         ScheduleCheckRuleId.DANGLING_FINISH.value: len(structure_base),
-        ScheduleCheckRuleId.INVALID_PROGRESS_DATE.value: len(structure_base),
+        # Only the activities whose reference date this calculation actually states: a not started
+        # activity the scheduler never placed, or an in progress activity on a shape with no remaining
+        # early start, leaves the base rather than passing on a comparison nobody made.
+        ScheduleCheckRuleId.INVALID_PROGRESS_DATE.value: len(
+            _progress_date_base(scope, date_result, time_result)
+        ),
         # Both duration analyses state their own base because both carry an exclusion clause, so a
         # reader divides by what was measurable rather than by the whole project.
         ScheduleCheckRuleId.LARGE_DURATION.value: len(_large_duration_ids(scope)),
@@ -913,6 +1220,29 @@ def schedule_check_rule_populations(
         # shrinks the base instead of inventing unassigned work.
         ScheduleCheckRuleId.RESOURCE_COST.value: len(
             _resource_cost_ids(scope, resolve_schedule_check_assignments(assignments))
+        ),
+        # The same set the findings loop walks, so a late percentage never divides by activities the
+        # rule refused to judge. An unassigned or unreadable baseline leaves this at zero, which
+        # :func:`schedule_check_analyses` reports as an analysis that did not run.
+        ScheduleCheckRuleId.LATE_ACTIVITIES.value: len(
+            _late_activity_ids(
+                scope,
+                resolve_schedule_check_baseline(baseline) or {},
+                _scheduled_finishes(date_result, time_result) or {},
+            )
+        ),
+        # BEI's base is its own denominator - the baseline activities the data date expected done - so
+        # the row divides by exactly the set the index was built from. The Baseline analysis states no
+        # exclusion clause in the book, so it has no entry here and keeps the payload's population.
+        ScheduleCheckRuleId.BASELINE_EXECUTION_INDEX.value: int(
+            (
+                _bei_terms(
+                    scope,
+                    resolve_schedule_check_baseline(baseline) or {},
+                    _data_date(source),
+                )
+                or {}
+            ).get("denominator", 0)
         ),
     }
     calculated = date_result if date_result is not None else time_result
@@ -936,10 +1266,45 @@ def schedule_check_rule_populations(
     return populations
 
 
+def schedule_check_rule_indices(
+    source: object,
+    *,
+    baseline: Mapping[str, object] | None = None,
+) -> dict[str, dict[str, int]]:
+    """The terms each index-style rule is a ratio of, keyed by rule id.
+
+    Every other row in Help's sheet is a count of findings over a base, so it needs no terms of its
+    own. BEI is the exception: the book defines it as "the number of completed activities in the
+    project against the number of baseline activities calculated to finish before the open project's
+    data date" (engineering-v26 pages.txt:30750-30764, printed p. 52 of 187), and those two counts are
+    independent - completed work the baseline never covered raises the numerator without touching the
+    denominator. A reader that divided findings by the base would print the complement of the index and
+    call it BEI, so the pair travels with the rule. An index that has no terms - no baseline, no data
+    date, nothing due - carries no key, which is the same state :func:`schedule_check_analyses` reports
+    as an analysis that did not run.
+    """
+    scope = _schedule_check_scope(source)
+    terms = _bei_terms(scope, resolve_schedule_check_baseline(baseline) or {}, _data_date(source))
+    if terms is None:
+        return {}
+    return {
+        ScheduleCheckRuleId.BASELINE_EXECUTION_INDEX.value: {
+            "numerator": int(terms["numerator"]),
+            "denominator": int(terms["denominator"]),
+        }
+    }
+
+
 def _rule_entry(
-    rule: ScheduleCheckRule, count: int, populations: Mapping[str, int]
+    rule: ScheduleCheckRule,
+    count: int,
+    populations: Mapping[str, int],
+    indices: Mapping[str, Mapping[str, int]] | None = None,
 ) -> dict[str, object]:
     """One rule's answer, plus the population its count is a share of when they differ.
+
+    ``indices`` carries the two terms of an index-style rule; only BEI uses it today. A rule absent from
+    it states a plain finding count, which is what every other row in Help's sheet is.
 
     ``analysed`` is absent unless the engine shrank that rule's population to honour one of
     Help's exclusion clauses, so an old consumer divides by the payload's ``population`` exactly as
@@ -952,6 +1317,21 @@ def _rule_entry(
         "severity": rule.severity.value,
         "count": count,
     }
+    terms = (indices or {}).get(rule.rule_id.value)
+    if terms is not None:
+        # An index row states the two numbers it is a ratio of. ``count`` stays the findings count the
+        # payload derives from the finding list, so the terms cannot be read as a share of it: a
+        # schedule that has completed work the baseline never covers reports more completed activities
+        # than it has baseline rows, and only the pair says that.
+        numerator = int(terms.get("numerator", 0))
+        denominator = int(terms.get("denominator", 0))
+        if denominator < 1 or numerator < 0:
+            raise ValueError(
+                f"schedule check rule {rule.rule_id.value} states an index over a denominator of "
+                f"{denominator}"
+            )
+        entry["numerator"] = numerator
+        entry["denominator"] = denominator
     base = populations.get(rule.rule_id.value)
     if base is None:
         return entry
@@ -974,6 +1354,7 @@ def build_schedule_check_payload(
     population: Mapping[str, int] | None = None,
     not_run: Sequence[Mapping[str, object]] = (),
     rule_populations: Mapping[str, int] | None = None,
+    rule_indices: Mapping[str, Mapping[str, int]] | None = None,
     thresholds: Mapping[str, object] | None = None,
 ) -> dict[str, object]:
     counts: dict[str, int] = {
@@ -992,6 +1373,11 @@ def build_schedule_check_payload(
         if rule_id not in _RULE_ORDER:
             raise ValueError(f"schedule check base {rule_id!r} is not a declared rule")
         populations[rule_id] = int(base)
+    indices: dict[str, dict[str, int]] = {}
+    for rule_id, terms in (rule_indices or {}).items():
+        if rule_id not in _RULE_ORDER:
+            raise ValueError(f"schedule check index {rule_id!r} is not a declared rule")
+        indices[rule_id] = {str(key): int(value) for key, value in terms.items()}
     skipped: dict[str, str] = {}
     for entry in not_run:
         rule_id = str(entry.get("rule_id", ""))
@@ -1027,7 +1413,7 @@ def build_schedule_check_payload(
         },
         "counts": {"total": len(findings), **counts},
         "rules": [
-            _rule_entry(rule, rule_counts[rule.rule_id], populations)
+            _rule_entry(rule, rule_counts[rule.rule_id], populations, indices)
             for rule in SCHEDULE_CHECK_RULES
             if rule.rule_id.value not in skipped
         ],
@@ -1316,11 +1702,266 @@ def _resource_cost_findings(
     return findings
 
 
+def _late_activity_ids(
+    scope: _ScheduleCheckScope,
+    facts: Mapping[str, object] | None,
+    finishes: Mapping[str, date] | None,
+) -> set[str]:
+    """The activities Help's Late Activities analysis can judge, feeding both count and base.
+
+    Three things have to line up before an activity is judged at all: it is not one of the kinds the
+    book removes - the same "Milestones, WBS Summary activities, and Level of Effort activities"
+    sentence as the Resource / Cost analysis (engineering-v26 pages.txt:34446-34453 and :30742-30749),
+    so one exclusion set answers both and the two cannot disagree about what a schedule is made of - the
+    calculation placed an early finish for it, and it has a reference to be late against: a baseline row
+    for the same activity, or its own planned finish for the no-counterpart clause. An activity with
+    neither leaves the numerator and the base instead of passing quietly.
+    """
+    if not facts or facts.get("assigned") is not True or finishes is None:
+        return set()
+    baseline_finishes = facts["finishes"]  # type: ignore[index]
+    judged: set[str] = set()
+    for activity_id in scope.activity_ids - scope.assignment_excluded:
+        if activity_id not in finishes:
+            continue
+        if activity_id in baseline_finishes:  # type: ignore[operator]
+            judged.add(activity_id)
+            continue
+        activity = scope.activity_index.get(activity_id)
+        if _as_date(getattr(activity, "planned_finish", None)) is not None:
+            judged.add(activity_id)
+    return judged
+
+
+def _late_activity_findings(
+    scope: _ScheduleCheckScope,
+    facts: Mapping[str, object],
+    finishes: Mapping[str, date],
+) -> list[ScheduleCheckFinding]:
+    """Help p.52's "Late Activities": work scheduled past the baseline, or past plan with no baseline row.
+
+    Both clauses are the same comparison against a different reference, which is why one loop answers
+    them and one detail key records which: the book treats the no-counterpart case as a failure of this
+    test rather than as a separate analysis, so it must not disappear from the report. The date the
+    activity was late against is printed beside the scheduled one, because a percentage without the
+    reference tells an operator nothing they can act on.
+    """
+    findings: list[ScheduleCheckFinding] = []
+    if not facts or facts.get("assigned") is not True:
+        # No baseline read, or a project with nothing assigned: the analysis is not run, and
+        # :func:`schedule_check_analyses` is what says so. Nothing here may be counted against an
+        # empty reference.
+        return findings
+    baseline_finishes = facts["finishes"]  # type: ignore[assignment]
+    baseline_id = str(facts.get("baseline_id") or "")
+    for activity_id in sorted(_late_activity_ids(scope, facts, finishes)):
+        scheduled = finishes[activity_id]
+        activity = scope.activity_index.get(activity_id)
+        reference = baseline_finishes.get(activity_id)  # type: ignore[union-attr]
+        if reference is None:
+            reference = _as_date(getattr(activity, "planned_finish", None))
+            case = "NO_BASELINE_COUNTERPART_LATER_THAN_PLAN"
+            phrase = "has no counterpart in the project baseline and is scheduled past its planned finish"
+        else:
+            case = "LATER_THAN_BASELINE_FINISH"
+            phrase = "is scheduled to finish later than the project baseline"
+        if reference is None or scheduled <= reference:
+            continue
+        findings.append(
+            ScheduleCheckFinding(
+                rule_id=ScheduleCheckRuleId.LATE_ACTIVITIES,
+                severity=ScheduleCheckSeverity.WARNING,
+                message=(
+                    f"activity {activity_id} {phrase} "
+                    f"(scheduled {scheduled.isoformat()}, reference {reference.isoformat()})"
+                ),
+                activity_id=activity_id,
+                details={
+                    "case": case,
+                    "scheduled_finish": scheduled.isoformat(),
+                    "reference_finish": reference.isoformat(),
+                    "baseline_id": baseline_id,
+                    "activity_type": _activity_type_value(activity) or "",
+                    "status": _status_value(activity) or "",
+                },
+            )
+        )
+    return findings
+
+
+def _baseline_is_assigned(facts: Mapping[str, object] | None) -> bool:
+    """Whether the caller stated a baseline the analyses can measure against."""
+    return bool(facts) and facts.get("assigned") is True
+
+
+def _baseline_coverage(
+    facts: Mapping[str, object] | None
+) -> frozenset[str] | None:
+    """The activity ids the assigned baseline holds rows for, or ``None`` when unstated.
+
+    Absent is kept distinct from empty: an assigned baseline with no rows at all is a project fact the
+    operator can act on - every activity is missing from it - while an unstated coverage list says only
+    that this caller's read cannot tell rows from dates.
+    """
+    if not facts:
+        return None
+    covered = facts.get("covered")
+    if covered is None:
+        return None
+    return frozenset(str(activity_id) for activity_id in covered)
+
+
+def _missing_baseline_ids(
+    scope: _ScheduleCheckScope, facts: Mapping[str, object] | None
+) -> set[str] | None:
+    """Help's "activities missing from the assigned baseline" (engineering-v26 pages.txt:16293-16294).
+
+    The book names no exclusion for this analysis, so every activity the schedule input describes is
+    judged - including the derived kinds, which are exactly the rows an operator finds missing when a
+    baseline was captured before they were added. ``None`` answers instead of a set when there is no
+    baseline or no coverage list to compare against, because "nothing covered" and "nobody looked" are
+    different reports; :func:`schedule_check_analyses` turns either into a stated reason.
+    """
+    if not _baseline_is_assigned(facts):
+        return None
+    covered = _baseline_coverage(facts)
+    if covered is None:
+        return None
+    return set(scope.activity_ids) - covered
+
+
+def _missing_baseline_findings(
+    scope: _ScheduleCheckScope, facts: Mapping[str, object] | None
+) -> list[ScheduleCheckFinding]:
+    """One finding per activity the assigned baseline holds no row for.
+
+    Help's report for this check carries "the project ID, activity ID, and activity name", so the
+    finding states the name it read from the input rather than only the id the other analyses print.
+    """
+    missing = _missing_baseline_ids(scope, facts)
+    if not missing:
+        return []
+    baseline_id = str((facts or {}).get("baseline_id") or "")
+    findings: list[ScheduleCheckFinding] = []
+    for activity_id in sorted(missing):
+        activity = scope.activity_index.get(activity_id)
+        name = str(getattr(activity, "name", "") or "").strip()
+        findings.append(
+            ScheduleCheckFinding(
+                rule_id=ScheduleCheckRuleId.MISSING_BASELINE,
+                severity=ScheduleCheckSeverity.WARNING,
+                message=(
+                    f"activity {activity_id} has no row in the assigned baseline {baseline_id}"
+                    if baseline_id
+                    else f"activity {activity_id} has no row in the assigned baseline"
+                ),
+                activity_id=activity_id,
+                details={
+                    "activity_name": name,
+                    "baseline_id": baseline_id,
+                    "activity_type": _activity_type_value(activity) or "",
+                    "status": _status_value(activity) or "",
+                },
+            )
+        )
+    return findings
+
+
+def _bei_terms(
+    scope: _ScheduleCheckScope,
+    facts: Mapping[str, object] | None,
+    data_date: date | None,
+) -> dict[str, object] | None:
+    """Help p.52's Baseline Execution Index as the two numbers it names, plus what is outstanding.
+
+    "the number of completed activities in the project against the number of baseline activities
+    calculated to finish before the open project's data date", with "Not started activities, in progress
+    activities, Milestones, WBS Summary activities, and Level of Effort activities in the open project"
+    out of the first and "milestones, WBS Summary activities, Level of Effort activities, and activities
+    with a finish date later than the open project's data date" out of the second.
+
+    The baseline is read back through the project's own activity list for the kinds, because a stored
+    baseline row states a window and a cost, not an activity type - a row whose id the project no longer
+    describes is left out of the denominator rather than counted forever against work that cannot be
+    completed. The index can therefore exceed 100 when completed work has no baseline counterpart, which
+    is what the book's two independent counts say, not an arithmetic slip. ``None`` answers when the
+    index has no terms at all.
+    """
+    if not _baseline_is_assigned(facts) or data_date is None:
+        return None
+    covered = _baseline_coverage(facts)
+    if covered is None:
+        return None
+    finishes = facts.get("finishes") or {}
+    judgeable = scope.activity_ids - scope.assignment_excluded
+    due = {
+        activity_id
+        for activity_id in covered & judgeable
+        if isinstance(finishes.get(activity_id), date)
+        and finishes[activity_id] <= data_date  # type: ignore[operator]
+    }
+    if not due:
+        return None
+    completed = {
+        activity_id
+        for activity_id in judgeable
+        if _status_value(scope.activity_index.get(activity_id)) == _COMPLETED_STATUS
+    }
+    outstanding = sorted(due - completed)
+    return {
+        "numerator": len(completed),
+        "denominator": len(due),
+        "outstanding": outstanding,
+        "data_date": data_date,
+        "baseline_id": str(facts.get("baseline_id") or "") if facts else "",
+        "unmatched_baseline_rows": len(covered - scope.activity_ids),
+    }
+
+
+def _baseline_execution_index_findings(
+    scope: _ScheduleCheckScope,
+    facts: Mapping[str, object] | None,
+    data_date: date | None,
+) -> list[ScheduleCheckFinding]:
+    """One finding per baseline activity the data date says should be done and is not.
+
+    The row itself is the index Help defines, and the index is published from the terms, not from these
+    findings. They are there because the operator's next question is which work: an index of 23% over
+    thirteen activities tells a planner to act and tells them nothing to act on.
+    """
+    terms = _bei_terms(scope, facts, data_date)
+    if not terms:
+        return []
+    findings: list[ScheduleCheckFinding] = []
+    finishes = (facts or {}).get("finishes") or {}
+    for activity_id in terms["outstanding"]:  # type: ignore[index]
+        activity = scope.activity_index.get(activity_id)
+        findings.append(
+            ScheduleCheckFinding(
+                rule_id=ScheduleCheckRuleId.BASELINE_EXECUTION_INDEX,
+                severity=ScheduleCheckSeverity.WARNING,
+                message=(
+                    f"activity {activity_id} was due in the baseline on "
+                    f"{finishes[activity_id].isoformat()} and is not completed"
+                ),
+                activity_id=activity_id,
+                details={
+                    "case": "BASELINE_ACTIVITY_NOT_COMPLETED",
+                    "baseline_finish": finishes[activity_id].isoformat(),
+                    "data_date": terms["data_date"].isoformat(),  # type: ignore[union-attr]
+                    "baseline_id": str(terms["baseline_id"]),
+                    "bei_numerator": int(terms["numerator"]),
+                    "bei_denominator": int(terms["denominator"]),
+                    "status": _status_value(activity) or "",
+                },
+            )
+        )
+    return findings
+
+
 def _progress_date_findings(
     source: object,
-    activity_index: Mapping[str, object],
-    activity_ids: set[str],
-    excluded: set[str],
+    scope: _ScheduleCheckScope,
     *,
     date_result: object | None,
     time_result: object | None,
@@ -1331,20 +1972,26 @@ def _progress_date_findings(
     Invalid dates for in progress activities are remaining early start dates earlier than
     the data date or actual start dates later than the data date. Invalid dates for
     completed activities are actual finish dates later than the data date."
+
+    The two calculated dates are different reads - see :func:`_scheduled_start_dates` - and only the
+    activities :func:`_progress_date_ids` can judge are walked, which is the same set the rule's base
+    reports, so an activity the calculation never placed cannot slip through as a clean one.
     """
     data_date = _data_date(source)
     if data_date is None:
         return []
-    starts = _scheduled_starts(date_result, time_result)
-    if starts is None:
+    dates = _scheduled_start_dates(date_result, time_result)
+    if dates is None:
         return []
+    starts, remaining = dates
     findings: list[ScheduleCheckFinding] = []
-    for activity_id in sorted(activity_ids - excluded):
-        activity = activity_index.get(activity_id)
+    for activity_id in sorted(_progress_date_ids(scope, starts, remaining)):
+        activity = scope.activity_index.get(activity_id)
         if activity is None:
             continue
         status = _status_value(activity) or ""
         scheduled_start = starts.get(activity_id)
+        remaining_start = None if remaining is None else remaining.get(activity_id)
         actual_start = _as_date(getattr(activity, "actual_start", None))
         actual_finish = _as_date(getattr(activity, "actual_finish", None))
         cases: list[tuple[str, str, str]] = []
@@ -1354,12 +2001,12 @@ def _progress_date_findings(
                     ("SCHEDULED_START_BEFORE_DATA_DATE", "start earlier than", scheduled_start.isoformat())
                 )
         elif status == "In Progress":
-            if scheduled_start is not None and scheduled_start < data_date:
+            if remaining_start is not None and remaining_start < data_date:
                 cases.append(
                     (
                         "REMAINING_EARLY_START_BEFORE_DATA_DATE",
                         "remaining early start earlier than",
-                        scheduled_start.isoformat(),
+                        remaining_start.isoformat(),
                     )
                 )
             if actual_start is not None and actual_start > data_date:
@@ -1422,30 +2069,139 @@ def _as_date(value: object) -> date | None:
     return None
 
 
-def _scheduled_starts(
+def _iso_date(value: object) -> date | None:
+    """A date the caller stated as text, the way an API DTO carries it - and nothing else.
+
+    The baseline seam hands over ``planned_finish`` in ISO spelling because that is the shape the
+    authorized read publishes, so the rule accepts exactly that and refuses everything else rather than
+    reading a free-text date into a comparison it cannot justify.
+    """
+    if not isinstance(value, str):
+        return None
+    text = value.strip()
+    if not text:
+        return None
+    try:
+        return date.fromisoformat(text[:10]) if len(text) >= 10 else None
+    except ValueError:
+        return None
+
+
+def _scheduled_start_dates(
+    date_result: object | None, time_result: object | None
+) -> tuple[dict[str, date], dict[str, date] | None] | None:
+    """The two calculated starts Help's progress-date cases name, or None when no calculation was given.
+
+    The first map is the scheduled start of "start dates earlier than the data date"; the second is the
+    remaining early start of "remaining early start dates earlier than the data date". They are different
+    dates for in-progress work and the book tests each of them against a different status, so one map
+    cannot answer both clauses.
+
+    Returning None rather than empty maps is what keeps "no dates were calculated" distinct from "no
+    activity failed the test". A second None lives inside the answer: the remaining map is None when the
+    calculation shape publishes no remaining early start at all. The date pass carries one for every
+    activity with work left (``ScheduledActivity.remaining_start``, forward_pass.py:39, anchored on the
+    Data Date for in-progress work while ``start`` keeps the reported early/actual start); the time pass
+    stops at start, finish and duration (time_forward_pass.py:69), so an in-progress activity there has
+    no such fact to judge rather than a clean one.
+
+    ``early_activities`` is the read on both shapes and ``activities`` is only a fallback, exactly as in
+    :func:`_scheduled_finishes`: on an As-Late-As-Possible run ``activities`` is the late set
+    (schedule.py:1134 selects it), which would silently change what "earlier than the data date" means.
+    """
+    for result, states_remaining in ((date_result, True), (time_result, False)):
+        if result is None:
+            continue
+        activities = getattr(result, "early_activities", None)
+        if activities is None or not hasattr(activities, "items"):
+            activities = getattr(result, "activities", None)
+        if activities is None or not hasattr(activities, "items"):
+            continue
+        starts: dict[str, date] = {}
+        remaining: dict[str, date] = {}
+        for activity_id, value in activities.items():
+            start = _as_date(getattr(value, "start", None))
+            if start is not None:
+                starts[str(activity_id)] = start
+            later = _as_date(getattr(value, "remaining_start", None))
+            if later is not None:
+                remaining[str(activity_id)] = later
+        return starts, remaining if states_remaining else None
+    return None
+
+
+def _progress_date_ids(
+    scope: _ScheduleCheckScope,
+    starts: Mapping[str, date] | None,
+    remaining: Mapping[str, date] | None,
+) -> set[str]:
+    """The activities Help's Invalid Progress Date analysis can judge, feeding both count and base.
+
+    Each of the book's three cases is measured against a different fact. A completed activity is judged
+    on its own actual finish, which the input row carries, so it needs nothing from the calculation. A
+    not started activity needs the start the scheduler placed for it, and an in-progress activity needs
+    the remaining early start - so an activity whose date the calculation never states leaves the base
+    instead of passing quietly, and an in-progress activity on a shape that publishes no remaining early
+    start leaves it too. A status the book does not describe is not judged at all. Same one-set shape as
+    :func:`_late_activity_ids` and :func:`_resource_cost_ids`, so the numerator and the percentage the
+    caller divides it by cannot drift apart.
+    """
+    if starts is None:
+        return set()
+    judged: set[str] = set()
+    for activity_id in scope.activity_ids - scope.derived_excluded:
+        activity = scope.activity_index.get(activity_id)
+        status = _status_value(activity) or ""
+        if status == "Completed":
+            judged.add(activity_id)
+        elif status == "Not Started" and activity_id in starts:
+            judged.add(activity_id)
+        elif status == "In Progress" and remaining is not None and activity_id in remaining:
+            judged.add(activity_id)
+    return judged
+
+
+def _progress_date_base(
+    scope: _ScheduleCheckScope, date_result: object | None, time_result: object | None
+) -> set[str]:
+    """Read the calculation's two start maps and hand them to :func:`_progress_date_ids`.
+
+    One function calls the pair so :func:`evaluate_schedule_checks`,
+    :func:`schedule_check_rule_populations` and :func:`schedule_check_analyses` all judge the same set.
+    """
+    starts, remaining = _scheduled_start_dates(date_result, time_result) or (None, None)
+    return _progress_date_ids(scope, starts, remaining)
+
+
+def _scheduled_finishes(
     date_result: object | None, time_result: object | None
 ) -> dict[str, date] | None:
-    """The calculated start of every activity, or None when no calculation was given.
+    """The early finish the calculation placed for every activity, or None when no calculation was given.
 
-    Returning None rather than an empty map is what keeps "no dates were calculated"
-    distinct from "no activity failed the test".
+    Help's Late Activities clauses both compare one date - the baseline's finish for the counterpart, or
+    the activity's own planned finish - against what this calculation scheduled. The early pass is that
+    date on either result shape, and it is what the tree already calls P6's remaining early finish
+    (p6_activity_scheduler_outputs.py:50 maps ``early_activities[id].finish`` onto
+    ``remaining_early_finish_date``), so the rule reads the same field the P6 output model does instead
+    of inventing a third one. ``activities`` is only a fallback: on an As-Late-As-Possible run it holds
+    the late dates, which would silently change what "scheduled to finish" means.
+
+    None and an empty map mean different things here, as in :func:`_scheduled_starts`: no calculation
+    was supplied, versus a calculation that placed no finish any of this analysis can judge.
     """
-    if date_result is not None:
-        activities = getattr(date_result, "activities", None)
-        if activities is not None and hasattr(activities, "items"):
-            starts = {
-                str(key): _as_date(getattr(value, "early_start", None))
-                for key, value in activities.items()
-            }
-            return {key: value for key, value in starts.items() if value is not None}
-    if time_result is not None:
-        activities = getattr(time_result, "early_activities", None)
-        if activities is not None and hasattr(activities, "items"):
-            starts = {
-                str(key): _as_date(getattr(value, "start", None))
-                for key, value in activities.items()
-            }
-            return {key: value for key, value in starts.items() if value is not None}
+    for result, key in ((date_result, "early_activities"), (time_result, "early_activities")):
+        if result is None:
+            continue
+        activities = getattr(result, key, None)
+        if activities is None or not hasattr(activities, "items"):
+            activities = getattr(result, "activities", None)
+        if activities is None or not hasattr(activities, "items"):
+            continue
+        finishes = {
+            str(activity_id): _as_date(getattr(value, "finish", None))
+            for activity_id, value in activities.items()
+        }
+        return {activity_id: value for activity_id, value in finishes.items() if value is not None}
     return None
 
 
@@ -1466,6 +2222,7 @@ def _lag_value(relationship: object) -> Decimal:
 
 __all__ = [
     "ASSIGNMENT_COUNT_KEYS",
+    "BASELINE_FACT_KEYS",
     "DEFAULT_SCHEDULE_CHECK_THRESHOLDS",
     "LONG_LAG_WORKING_DAYS",
     "SCHEDULE_CHECK_RULES",
@@ -1478,7 +2235,9 @@ __all__ = [
     "build_schedule_check_payload",
     "evaluate_schedule_checks",
     "resolve_schedule_check_assignments",
+    "resolve_schedule_check_baseline",
     "resolve_schedule_check_thresholds",
     "schedule_check_analyses",
+    "schedule_check_rule_indices",
     "schedule_check_rule_populations",
 ]

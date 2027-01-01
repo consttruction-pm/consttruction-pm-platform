@@ -1720,7 +1720,7 @@ export function scheduleCheckDialogMarkup(optionsInput: DialogOptions): string {
           : "";
         return `<div class="cp-dialog-row cp-schedule-check-rule" data-schedule-check-rule="${esc(parameter.ruleId)}" data-help-page="${parameter.helpPage}"${thresholdKey ? ` data-schedule-check-threshold-key="${esc(thresholdKey)}" data-schedule-check-default-threshold="${parameter.defaultThresholdWorkingDays ?? ""}"` : ""}>
           <label class="cp-dialog-check"><input type="checkbox" name="checkEnabled${esc(parameter.ruleId)}" value="1"${enabled ? " checked" : ""}> ${esc(t(locale, spoken.en, spoken.fa))}</label>
-          <label class="cp-schedule-check-target"><span>${esc(t(locale, "Target %", "درصد مجاز"))}</span>
+          <label class="cp-schedule-check-target"><span>${esc(t(locale, parameter.indexTargetIsFloor ? "Target % (at least)" : "Target %", parameter.indexTargetIsFloor ? "درصد حداقل" : "درصد مجاز"))}</span>
             <input type="number" name="checkTarget${esc(parameter.ruleId)}" min="0" max="${SCHEDULE_CHECK_TARGET_MAX_PERCENT}" step="0.5" value="${target}" aria-label="${esc(t(locale, `${parameter.label.en} target percentage`, `درصد مجاز «${parameter.label.fa}»`))}">
           </label>
           ${threshold}
@@ -1728,7 +1728,7 @@ export function scheduleCheckDialogMarkup(optionsInput: DialogOptions): string {
       })
       .join("");
     return `<div class="cp-dialog-tabpanel" data-schedule-check-panel="${entry.id}"${entry.id === tab ? "" : " hidden"}>
-      <p class="cp-dialog-note">${esc(t(locale, "Percentages are of the activities or relationships this analysis can see; a finding above the target fails the check.", "درصدها نسبت به فعالیت‌ها یا رابطاتی این تحلیل می‌بیند محاسبه می‌شود؛ اگر تعداد موارد بیشتر از هدف باشد، این بررسی رد می‌شود."))}</p>
+      <p class="cp-dialog-note">${esc(t(locale, "Percentages are of the activities or relationships this analysis can see; a finding above the target fails the check, except BEI, which Help states as a ratio the schedule has to reach.", "درصدها نسبت به فعالیت‌ها یا رابطاتی این تحلیل می‌بیند محاسبه می‌شود؛ اگر تعداد موارد بیشتر از هدف باشد این بررسی رد می‌شود، به‌جز BEI که Help آن را به‌صورت نسبتی بیان می‌کند و زمان‌بندی باید به آن برسد."))}</p>
       ${rows}
     </div>`;
   }).join("");
@@ -1744,22 +1744,33 @@ export function scheduleCheckDialogMarkup(optionsInput: DialogOptions): string {
           // that base on several analyses, so printing it here is what keeps the percentage in
           // the next column explainable against the count.
           const shrank = row.analysedSize !== null && row.analysedSize !== row.populationSize;
-          const countCell = shrank
-            ? `${row.count.toLocaleString(digits)} / ${row.baseSize.toLocaleString(digits)}`
-            : row.count.toLocaleString(digits);
-          const countTitle = shrank
+          // BEI's percentage is a ratio of two counts the server states, not of the findings beside it
+          // (Help pages.txt:30750-30764), so an index row prints its findings alone and carries the pair
+          // on the row for the report and the witness to read back.
+          const indexTerms = row.numerator !== null && row.denominator !== null;
+          const countCell = !shrank || indexTerms
+            ? row.count.toLocaleString(digits)
+            : `${row.count.toLocaleString(digits)} / ${row.baseSize.toLocaleString(digits)}`;
+          const countTitle = indexTerms
+            ? t(
+                locale,
+                `${row.count} baseline activities due by the data date are not completed; the index is ${row.numerator} of ${row.denominator}.`,
+                `${row.count} فعالیت خط پایه که تا تاریخ داده کامل نشده‌اند؛ خودِ شاخص ${row.numerator} از ${row.denominator} است.`,
+              )
+            : shrank
             ? t(
                 locale,
                 `${row.count} findings among the ${row.baseSize} ${row.population} this analysis read; the project holds ${row.populationSize}.`,
                 `${row.count} مورد از ${row.baseSize} ${row.population === "relationships" ? "رابط" : "فعالیت"} که این تحلیل خواند؛ کل پروژه ${row.populationSize} است.`,
               )
             : "";
-          return `<tr data-schedule-check-result="${esc(row.ruleId)}" data-status="${row.status}" data-schedule-check-base="${row.baseSize}" data-schedule-check-population="${row.populationSize}">
+          const targetCell = `${row.targetIsFloor ? "≥" : "≤"}${formatScheduleCheckPercent(row.targetPercent, locale)}`;
+          return `<tr data-schedule-check-result="${esc(row.ruleId)}" data-status="${row.status}" data-schedule-check-base="${row.baseSize}" data-schedule-check-population="${row.populationSize}"${indexTerms ? ` data-schedule-check-numerator="${row.numerator}" data-schedule-check-denominator="${row.denominator}"` : ""}${row.targetIsFloor ? ' data-schedule-check-target-direction="floor"' : ""}>
             <td>${esc(t(locale, row.label.en, row.label.fa))}</td>
             <td>${esc(row.severity)}</td>
             <td class="cp-num"${countTitle ? ` title="${esc(countTitle)}"` : ""}>${esc(countCell)}</td>
-            <td class="cp-num">${esc(formatScheduleCheckPercent(row.percent, locale))}</td>
-            <td class="cp-num">${esc(formatScheduleCheckPercent(row.targetPercent, locale))}</td>
+            <td class="cp-num"${indexTerms ? ` title="${esc(t(locale, `${row.numerator} of ${row.denominator} activities`, `${row.numerator} از ${row.denominator} فعالیت`))}"` : ""}>${esc(formatScheduleCheckPercent(row.percent, locale))}</td>
+            <td class="cp-num">${esc(targetCell)}</td>
             <td class="cp-num"${row.thresholdKey ? ` title="${esc(t(locale, `Applied by the engine: ${row.appliedThresholdDays ?? "none"}; sheet holds: ${row.askedThresholdDays ?? "none"} working days.`, `آستانهٔ اعمال‌شده: ${row.appliedThresholdDays ?? "هیچ"}؛ برگهٔ شما: ${row.askedThresholdDays ?? "هیچ"} روز کاری.`))}"` : ""}>${esc(row.thresholdKey ? String(row.appliedThresholdDays ?? row.askedThresholdDays ?? "—") : "—")}</td>
             <td${row.notRunReason ? ` title="${esc(row.notRunReason)}"` : ""}>${esc(t(locale, row.status === "pass" ? "Pass" : row.status === "fail" ? "Fail" : "Not checked", row.status === "pass" ? "قبول" : row.status === "fail" ? "رد" : "بررسی نشد"))}${row.notRunReason ? ` <span class="cp-muted">${esc(row.notRunReason)}</span>` : ""}</td>
           </tr>`;

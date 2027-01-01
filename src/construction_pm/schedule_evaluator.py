@@ -27,6 +27,10 @@ from .scheduling.forward_pass import ScheduledActivity
 from .scheduling.leveling_scheduler import schedule_with_resource_leveling
 from .scheduling.leveling_boundary import SchedulerLevelingInput
 from .scheduling.leveling_cost_recalculation import LevelingCostInputs
+from .scheduling.project_relationships import (
+    ExternalProjectRelationshipError,
+    resolve_ignore_other_project_relationships,
+)
 from .scheduling.resource_dependent_placement import (
     PLACEMENT_DIRECTION_EARLY,
     PLACEMENT_DIRECTION_LATE,
@@ -40,8 +44,10 @@ from .scheduling.schedule_checks import (
     ScheduleCheckFinding,
     evaluate_schedule_checks,
     resolve_schedule_check_assignments,
+    resolve_schedule_check_baseline,
     resolve_schedule_check_thresholds,
     schedule_check_analyses,
+    schedule_check_rule_indices,
     schedule_check_rule_populations,
 )
 from .scheduling.schedule_options import ScheduleMode
@@ -94,11 +100,22 @@ class ScheduleEvaluationResult:
     # exclusion clause on several analyses, so a rule's percentage divides by this base rather
     # than by ``schedule_check_population`` whenever the two differ.
     schedule_check_rule_bases: Mapping[str, int] | None = None
+    # The two terms an index-style analysis is measured over, keyed by rule id: BEI's numerator is
+    # completed activities and its denominator is baseline activities due by the data date, and neither
+    # is a share of the other, so the payload states both instead of making a reader divide findings by
+    # a base that counts something else.
+    schedule_check_rule_indices: Mapping[str, Mapping[str, int]] | None = None
     # The threshold values this run's findings were actually counted against, including the defaults
     # it fell back to. Help prints one number of its own (352 hours for Long Lags) and leaves the
     # rest to Check Schedule Thresholds, so a report has to say which set produced its counts; a
     # rule with no value is listed in ``schedule_check_analyses`` and carries no key here.
     schedule_check_thresholds: Mapping[str, Decimal] = field(default_factory=dict)
+    # True when this project's Schedule Options say "Ignore Other Project Relationships" and this
+    # single-snapshot calculation satisfied that instruction here, at the boundary that knows which
+    # activities the snapshot owns. The engine never sees the flag (schedule.py:1019 refuses it
+    # because an id alone cannot tell a foreign activity from a broken one), so without this field
+    # an applied setting and a silently dropped one would look identical in the run record.
+    other_project_relationships_ignored: bool = False
 
     @property
     def evaluated_activity_ids(self) -> tuple[str, ...]:
@@ -141,6 +158,7 @@ def evaluate_schedule_snapshot(
     leveling_recorder: Callable[[LevelingRunFacts], None] | None = None,
     schedule_check_thresholds: Mapping[str, object] | None = None,
     schedule_check_assignments: Mapping[str, object] | None = None,
+    schedule_check_baseline: Mapping[str, object] | None = None,
 ) -> ScheduleEvaluationResult:
     """Materialize and evaluate one immutable snapshot.
 
@@ -167,6 +185,12 @@ def evaluate_schedule_snapshot(
     date, no float and no calculation identity, and the evaluator still reads no repository for it -
     the caller hands the facts in, and an activity it does not describe stays out of that analysis
     instead of being reported as unassigned.
+
+    ``schedule_check_baseline`` carries the project baseline facts for Help's Late Activities analysis:
+    whether the project has a project baseline at all, which one, and the finish it gives each activity.
+    Check-only like the two above - no date, no float, no calculation identity moves - and read by the
+    caller, never here: an absent fact set leaves the analysis reported as unrun rather than scoring
+    every activity on time against a baseline nobody read.
     """
     if calculation_context.input_snapshot_id != snapshot.snapshot_id:
         raise ScheduleEvaluationError("INPUT_SNAPSHOT_ID_MISMATCH")
@@ -200,6 +224,7 @@ def evaluate_schedule_snapshot(
         leveling_recorder=leveling_recorder,
         schedule_check_thresholds=schedule_check_thresholds,
         schedule_check_assignments=schedule_check_assignments,
+        schedule_check_baseline=schedule_check_baseline,
     )
 
 
@@ -214,6 +239,7 @@ def _evaluate_materialized(
     leveling_recorder: Callable[[LevelingRunFacts], None] | None = None,
     schedule_check_thresholds: Mapping[str, object] | None = None,
     schedule_check_assignments: Mapping[str, object] | None = None,
+    schedule_check_baseline: Mapping[str, object] | None = None,
 ) -> ScheduleEvaluationResult:
     source = materialized.schedule_input
     # Resolved before any calculating so an unreadable setting fails the request rather than
@@ -222,6 +248,27 @@ def _evaluate_materialized(
     # Same reasoning for the assignment facts: a malformed entry raises here rather than quietly
     # shrinking Help's Resource / Cost population to whatever the check layer could parse.
     applied_assignments = resolve_schedule_check_assignments(schedule_check_assignments)
+    # And for the baseline facts: an answer that states no baseline id while claiming one is assigned
+    # has to raise here rather than reach the Late Activities analysis as an empty comparison.
+    applied_baseline = resolve_schedule_check_baseline(schedule_check_baseline)
+    # Resolve the multi-project routing flag before anything is calculated. A snapshot carries one
+    # project's activities, so "ignore other project relationships" is either already true of this
+    # graph -- in which case the calculation goes ahead -- or the snapshot holds an edge that leaves
+    # its own activity set, which is a data claim this boundary cannot settle and has to name. It
+    # used to be refused whatever the graph said, so a Help-documented checkbox disabled scheduling
+    # for every project that had it turned on.
+    try:
+        engine_options, other_project_relationships_ignored = (
+            resolve_ignore_other_project_relationships(
+                source.schedule_options,
+                activity_ids={activity.id for activity in source.activities},
+                relationships=source.relationships,
+            )
+        )
+    except ExternalProjectRelationshipError as exc:
+        raise ScheduleEvaluationError(
+            "SCHEDULE_IGNORE_OTHER_PROJECT_RELATIONSHIPS_UNRESOLVED"
+        ) from exc
     try:
         if source.mode.value == "DATE_BASED":
             resolver = materialized.calendar_registry.resolve(source.project_calendar)
@@ -259,7 +306,7 @@ def _evaluate_materialized(
                         leveling_input=leveling_input,
                         project_finish=source.project_finish,
                         constraints=source.constraints,
-                        options=source.schedule_options,
+                        options=engine_options,
                         calculation_context=calculation_context,
                         relationship_lag_resolvers=relationship_lag_resolvers,
                         activity_resolvers=activity_resolvers,
@@ -313,7 +360,7 @@ def _evaluate_materialized(
                     resolver=resolver,
                     project_finish=source.project_finish,
                     constraints=source.constraints,
-                    options=source.schedule_options,
+                    options=engine_options,
                     calculation_context=calculation_context,
                     relationship_lag_resolvers=relationship_lag_resolvers,
                     activity_resolvers=activity_resolvers,
@@ -406,6 +453,7 @@ def _evaluate_materialized(
                 project_id=source.project_id,
                 project_revision=source.project_revision,
                 mode=source.mode.value,
+                other_project_relationships_ignored=other_project_relationships_ignored,
                 date_result=result,
                 resource_dependent_placement=placement,
                 schedule_check_findings=evaluate_schedule_checks(
@@ -413,6 +461,7 @@ def _evaluate_materialized(
                     date_result=result,
                     thresholds=applied_thresholds,
                     assignments=applied_assignments,
+                    baseline=applied_baseline,
                 ),
                 schedule_check_analyses=schedule_check_analyses(
                     source,
@@ -422,9 +471,16 @@ def _evaluate_materialized(
                     # gave me facts that name nothing here" are different reasons, and resolving first
                     # would flatten the first into the second.
                     assignments=schedule_check_assignments,
+                    baseline=schedule_check_baseline,
                 ),
                 schedule_check_rule_bases=schedule_check_rule_populations(
-                    source, date_result=result, assignments=schedule_check_assignments
+                    source,
+                    date_result=result,
+                    assignments=schedule_check_assignments,
+                    baseline=schedule_check_baseline,
+                ),
+                schedule_check_rule_indices=schedule_check_rule_indices(
+                    source, baseline=schedule_check_baseline
                 ),
                 schedule_check_thresholds=applied_thresholds,
                 schedule_check_population={
@@ -483,6 +539,7 @@ def _evaluate_materialized(
             project_id=source.project_id,
             project_revision=source.project_revision,
             mode=source.mode.value,
+            other_project_relationships_ignored=other_project_relationships_ignored,
             time_activities=timed_result.early_activities,
             time_result=timed_result,
             schedule_check_findings=evaluate_schedule_checks(
@@ -490,15 +547,23 @@ def _evaluate_materialized(
                 time_result=timed_result,
                 thresholds=applied_thresholds,
                 assignments=applied_assignments,
+                baseline=applied_baseline,
             ),
             schedule_check_analyses=schedule_check_analyses(
                 source,
                 time_result=timed_result,
                 thresholds=applied_thresholds,
                 assignments=schedule_check_assignments,
+                baseline=schedule_check_baseline,
             ),
             schedule_check_rule_bases=schedule_check_rule_populations(
-                source, time_result=timed_result, assignments=schedule_check_assignments
+                source,
+                time_result=timed_result,
+                assignments=schedule_check_assignments,
+                baseline=schedule_check_baseline,
+            ),
+            schedule_check_rule_indices=schedule_check_rule_indices(
+                source, baseline=schedule_check_baseline
             ),
             schedule_check_thresholds=applied_thresholds,
             schedule_check_population={

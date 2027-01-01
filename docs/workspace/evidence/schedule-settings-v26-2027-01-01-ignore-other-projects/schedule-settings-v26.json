@@ -1,0 +1,232 @@
+{
+  "contract": "cubi-schedule-settings-v26.v1",
+  "testedCodeSha": "6da53f890",
+  "gitHead": "6da53f89064391fbb23bc6132cbff08a89e0c57e",
+  "evidenceCommitSha": null,
+  "baseUrl": "http://127.0.0.1:56725",
+  "startedAt": "2027-01-01T05:14:13.511Z",
+  "scenarios": [
+    {
+      "id": "01",
+      "name": "The Schedule window renders the typed settings form from the stored schedule settings",
+      "status": "pass",
+      "at": "2027-01-01T05:14:33.029Z",
+      "durationMs": 9362,
+      "details": {
+        "revision": 1,
+        "option_controls": 27,
+        "schema_fields": 27,
+        "calendar_selected": "Riverside Mon-Fri (Gregorian) — CUBI-RPS-CAL @ 1 (working-day)",
+        "priority": "10"
+      }
+    },
+    {
+      "id": "02",
+      "name": "Publishing the schedule produces an authoritative snapshot hash",
+      "status": "pass",
+      "at": "2027-01-01T05:14:36.825Z",
+      "durationMs": 3795,
+      "details": {
+        "rows": 14,
+        "hash": "1926ec7efbb5f608706319476aed8ad11f9cfc9478c7736b0a923acf6c1082e4"
+      }
+    },
+    {
+      "id": "03",
+      "name": "Saving typed options and the Data Date persists through the revision-guarded contract",
+      "status": "pass",
+      "at": "2027-01-01T05:14:38.322Z",
+      "durationMs": 1497,
+      "details": {
+        "before": 1,
+        "after": 2,
+        "revision": 2,
+        "max_float_paths": 3,
+        "min_float": 2,
+        "data_date": "2026-09-28"
+      }
+    },
+    {
+      "id": "04",
+      "name": "The next published snapshot hash changes after the options change",
+      "status": "pass",
+      "at": "2027-01-01T05:14:41.623Z",
+      "durationMs": 3301,
+      "details": {
+        "baseline": "1926ec7efbb5f608706319476aed8ad11f9cfc9478c7736b0a923acf6c1082e4",
+        "changed": "ea3bc2b13949390dacf12abfdbb7751b7045ec612f9889e8aa0eb9c549e4e147",
+        "rows": 14
+      }
+    },
+    {
+      "id": "05",
+      "name": "A full reload re-reads the persisted typed options and Data Date",
+      "status": "pass",
+      "at": "2027-01-01T05:15:02.012Z",
+      "durationMs": 20389,
+      "details": {
+        "revision": 2,
+        "max_float_paths": "3",
+        "min_float": "2",
+        "data_date": "2026-09-28"
+      }
+    },
+    {
+      "id": "06",
+      "name": "Typed Jalali entry converts to the canonical Gregorian date and fails closed",
+      "status": "pass",
+      "at": "2027-01-01T05:15:04.525Z",
+      "durationMs": 2513,
+      "details": {
+        "invalid_status": "Settings were not saved. (INVALID_PROJECT_START)",
+        "persisted_iso": "2026-09-21",
+        "persisted_system": "jalali",
+        "restored_system": "gregorian",
+        "jalali_revision": 3,
+        "restored_revision": 4
+      }
+    },
+    {
+      "id": "06b",
+      "name": "The documented Ignore other-project relationships checkbox calculates and moves no date",
+      "status": "pass",
+      "at": "2027-01-01T05:15:12.351Z",
+      "durationMs": 7826,
+      "details": {
+        "label": "Ignore other-project relationships",
+        "rows": 14,
+        "columns": 6,
+        "unticked_hash": "1aa9c77ad166eb2ccd02e670951380fb124a06b1cc43fd3add6cea22da982a80",
+        "ticked_hash": "7d58a828ca93125d3cf95765aef7f4d2fdf84dd073cc880deb19c48444ff1d37",
+        "dates_identical": true,
+        "off_revision": 4,
+        "on_revision": 5,
+        "restored_revision": 6
+      }
+    },
+    {
+      "id": "07",
+      "name": "Restoring the original typed options leaves the stored record intact",
+      "status": "pass",
+      "at": "2027-01-01T05:15:13.565Z",
+      "durationMs": 1214,
+      "details": {
+        "max_float_paths": 0,
+        "min_float": 0,
+        "data_date": "2026-10-12"
+      }
+    },
+    {
+      "id": "08",
+      "name": "Persian RTL renders the Schedule settings form at 1280x720 without overflow",
+      "status": "pass",
+      "at": "2027-01-01T05:15:20.893Z",
+      "durationMs": 7328,
+      "details": {
+        "dir": "rtl",
+        "lang": "fa",
+        "hasForm": true,
+        "width": 348,
+        "overflow": false,
+        "innerWidth": 1280,
+        "innerHeight": 720
+      }
+    },
+    {
+      "id": "09",
+      "name": "The walk left no uncaught exception, console error or 5xx",
+      "status": "pass",
+      "at": "2027-01-01T05:15:20.894Z",
+      "durationMs": 1,
+      "details": {
+        "exceptions": 0,
+        "consoleErrors": 0,
+        "apiFailures": 0,
+        "writes": 16
+      }
+    }
+  ],
+  "screenshots": [
+    "01-schedule-settings-form.png",
+    "02-schedule-snapshot-before.png",
+    "03-typed-options-saved.png",
+    "04-schedule-snapshot-after.png",
+    "05-reloaded.png",
+    "06-jalali-round-trip.png",
+    "06b-ignore-other-relationships-ticked.png",
+    "07-schedule-fa-1280x720.png"
+  ],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": [],
+  "writes": [
+    {
+      "method": "POST",
+      "url": "/api/projects/preview-rps-01/open"
+    },
+    {
+      "method": "POST",
+      "url": "/api/projects/preview-rps-01/p6/schedule/snapshots"
+    },
+    {
+      "method": "POST",
+      "url": "/api/v1/schedule/query"
+    },
+    {
+      "method": "POST",
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings"
+    },
+    {
+      "method": "POST",
+      "url": "/api/projects/preview-rps-01/p6/schedule/snapshots"
+    },
+    {
+      "method": "POST",
+      "url": "/api/v1/schedule/query"
+    },
+    {
+      "method": "POST",
+      "url": "/api/projects/preview-rps-01/open"
+    },
+    {
+      "method": "POST",
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings"
+    },
+    {
+      "method": "POST",
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings"
+    },
+    {
+      "method": "POST",
+      "url": "/api/projects/preview-rps-01/p6/schedule/snapshots"
+    },
+    {
+      "method": "POST",
+      "url": "/api/v1/schedule/query"
+    },
+    {
+      "method": "POST",
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings"
+    },
+    {
+      "method": "POST",
+      "url": "/api/projects/preview-rps-01/p6/schedule/snapshots"
+    },
+    {
+      "method": "POST",
+      "url": "/api/v1/schedule/query"
+    },
+    {
+      "method": "POST",
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings"
+    },
+    {
+      "method": "POST",
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings"
+    }
+  ],
+  "finishedAt": "2027-01-01T05:15:20.894Z",
+  "status": "passed",
+  "passed": 10,
+  "failed": 0
+}

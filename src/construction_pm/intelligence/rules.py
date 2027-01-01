@@ -59,6 +59,22 @@ _SCHEDULE_CHECK_NOTES: Final[Mapping[str, str]] = {
     "DANGLING_START": "an activity has predecessors but none drives its start",
     "DANGLING_FINISH": "an activity has successors but none is driven by its finish",
     "INVALID_PROGRESS_DATE": "an activity's progress date is wrong against the data date",
+    # Help v26 gives each threshold analysis its own paragraph and the same three exclusions
+    # (engineering-v26 pages.txt:30719-30723 and :30729-30733, printed p. 52 of 187), and prints no
+    # default figure for either, so the note names what the activity is measured against instead.
+    "LARGE_FLOAT": "an activity's calculated total float is greater than the threshold the analysis ran with",
+    "LARGE_DURATION": "an activity's remaining duration is greater than the threshold the analysis ran with",
+    # Help v26 states both halves of this analysis and the three kinds it takes out
+    # (engineering-v26 pages.txt:30742-30749, printed p. 52 of 187), so the note names the reference
+    # the activity was measured against rather than repeating the title.
+    "LATE_ACTIVITIES": "an activity is scheduled past its project baseline finish, or past its planned finish when the baseline has no counterpart for it",
+    # Help v26 lists this analysis between Late Activities and Links to Closed Projects in chapter 6
+    # (engineering-v26 pages.txt:16234-16236) and says what its report prints (:16293-16294, printed
+    # p. 36 of 61), so the note states the test rather than the report's columns.
+    "MISSING_BASELINE": "an activity has no row in the project's assigned baseline",
+    # The Baseline Execution Index is defined as two counts, not as a threshold (:30750-30764, printed
+    # p. 52 of 187), so the note names the work the index is short of.
+    "BASELINE_EXECUTION_INDEX": "a baseline activity due by the data date is not completed",
 }
 
 _FACT_REGISTERS: Final[tuple[tuple[str, str, str, str, tuple[str, ...], str | None], ...]] = (

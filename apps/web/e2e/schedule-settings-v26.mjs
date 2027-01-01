@@ -11,6 +11,10 @@
  * schedule before and after the change and compares the two snapshot hashes.
  * Typed Jalali entry is exercised on the same form: an impossible date fails
  * closed without persistence and a valid one is stored as its canonical ISO date.
+ * Scenario 06b drives Help's "Ignore Other Project Relationships" checkbox through
+ * that form: the tick persists, Calculate still publishes a snapshot, and the result
+ * table prints the same rows it printed unticked, so the documented option is shown to
+ * be a routing instruction rather than a switch that stops the schedule.
  *
  * Usage:
  *   CUBI_TESTED_CODE_SHA=<code commit> node e2e/schedule-settings-v26.mjs
@@ -225,6 +229,7 @@ async function readForm(page) {
       max_float_paths: opt("maximum_multiple_float_paths"),
       min_float: opt("min_float_to_preserve"),
       data_date: opt("data_date"),
+      ignore_other_projects: opt("ignore_other_project_relationships"),
     };
   })()`);
 }
@@ -260,6 +265,84 @@ async function runSchedule(page) {
     rows: document.querySelectorAll("[data-run-results] .cp-schedule-result-table tbody tr").length,
     hash: document.querySelector(".cp-schedule-result-meta code")?.textContent?.trim() ?? "",
   }))()`);
+}
+
+/* The published dates the result table actually prints, as one array per row. Two runs are compared
+   with this rather than with their snapshot hashes: the hash is supposed to change when a stored
+   option changes, and the dates are supposed not to. */
+async function readResultRows(page) {
+  return page.evaluate(`(() => {
+    const table = document.querySelector("[data-run-results] .cp-schedule-result-table");
+    if (!table) return null;
+    return {
+      header: Array.from(table.querySelectorAll("thead th")).map((cell) => cell.textContent.trim()),
+      rows: Array.from(table.querySelectorAll("tbody tr")).map((row) =>
+        Array.from(row.children).map((cell) => cell.textContent.trim())),
+    };
+  })()`);
+}
+
+/* A run the engine refuses never reaches the hash wait, so a bare timeout would hide the served
+   sentence. Read the status line out of the panel, then replay the panel's own two requests in the
+   page so the failure names the code the API answered with. The route wraps a calculation refusal as
+   {"error":{...}} rather than a top-level code, which is all the panel can print (client.ts:163
+   falls back to API_ERROR for that shape), so without this replay the witness reports a symbol
+   instead of a cause. */
+async function servedCalculateFailure(page) {
+  return page.evaluate(
+    `(async () => {
+      const settings = await fetch(${JSON.stringify(SETTINGS_PATH)}).then((r) => r.json());
+      const session = await fetch("/api/session").then((r) => r.json());
+      const published = await fetch(${JSON.stringify(`/api/projects/${PROJECT}/p6/schedule/snapshots`)}, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contract_version: "p6-schedule-snapshot-api.v1",
+          timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
+        }),
+      });
+      const snapshot = await published.json().catch(() => null);
+      const query = await fetch("/api/v1/schedule/query", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contract_version: "schedule-query.v1",
+          query_id: "schedule-settings-v26-witness-diagnostic",
+          scope: settings.scope,
+          requested_by: session.user_id,
+          query_text: "Show calculated schedule facts for this saved project snapshot.",
+          kind: "fact",
+          language: "en",
+          constraints: { snapshot_id: snapshot?.snapshot_id ?? null },
+        }),
+      });
+      const body = await query.json().catch(() => null);
+      return {
+        snapshot_status: published.status,
+        query_status: query.status,
+        code: body?.error?.code ?? body?.code ?? null,
+        detail: body?.error?.detail ?? body?.error?.message ?? body?.detail ?? null,
+      };
+    })()`,
+    { awaitPromise: true },
+  );
+}
+
+async function calculate(page, label) {
+  try {
+    return await runSchedule(page);
+  } catch (error) {
+    const reason = await page.evaluate(`(document.querySelector("[data-run-status]")?.textContent ?? "").trim()`);
+    let served = null;
+    try {
+      served = await servedCalculateFailure(page);
+    } catch (diagnosticError) {
+      served = { code: "DIAGNOSTIC_REPLAY_FAILED", detail: String(diagnosticError?.message ?? diagnosticError) };
+    }
+    throw new Error(`${label}: Calculate produced no snapshot (${error?.message ?? error})${
+      reason ? ` — the panel reads ${JSON.stringify(reason)}` : ""}${
+      served ? ` — the served API answered ${JSON.stringify(served)}` : ""}`);
+  }
 }
 
 async function reloadWorkspace(page) {
@@ -467,6 +550,84 @@ async function main() {
       await capture(page, "06-jalali-round-trip");
       return { invalid_status: refused, persisted_iso: storedSaved.project_start, persisted_system: savedSystem,
         restored_system: restoredSystem, jalali_revision: jalaliRevision, restored_revision: restoredRevision };
+    });
+
+    await scenario("06b", "The documented Ignore other-project relationships checkbox calculates and moves no date", async () => {
+      /* Help G57535-02 ch.13 "Working with multiple projects", printed p. 4 of 18
+         (docs/reference/help/engineering-v26/pages.txt:27364-27366) says relationships between
+         activities in different projects exist and that scheduling behaves the same in single-project
+         and multiproject mode. The checkbox is the user's instruction not to let other-project edges
+         drive this project's dates, which is what a single project's calculation does anyway. Before
+         this fix the flag reached schedule() untouched and the engine refused it outright
+         (src/construction_pm/scheduling/schedule.py:1019), so ticking it stopped every calculation for
+         that project -- a documented control that bricked the feature it belongs to. */
+      const box = await page.evaluate(`(() => {
+        const element = document.querySelector('[data-schedule-settings-form] [data-option="ignore_other_project_relationships"]');
+        if (!element) return { present: false };
+        return {
+          present: true,
+          type: element.type,
+          checked: element.checked,
+          label: (element.closest("label")?.querySelector("span")?.textContent ?? "").trim(),
+        };
+      })()`);
+      assert(box.present && box.type === "checkbox",
+        `the settings form does not render the documented checkbox: ${JSON.stringify(box)}`);
+      const storedOff = await getSettings(page);
+      assert(storedOff.schedule_options.ignore_other_project_relationships !== true,
+        "the stored record already has the flag on, so this scenario would have no off run to compare with");
+
+      const off = await calculate(page, "checkbox unticked");
+      const offRows = await readResultRows(page);
+      assert(offRows && offRows.rows.length === off.rows && off.rows > 0,
+        `the unticked run printed ${offRows?.rows.length} rows for ${off.rows}`);
+
+      const ticked = await page.evaluate(`(() => {
+        const element = document.querySelector('[data-schedule-settings-form] [data-option="ignore_other_project_relationships"]');
+        if (!element) return "missing";
+        element.checked = true;
+        element.dispatchEvent(new Event("change", { bubbles: true }));
+        return element.checked ? "checked" : "still-unticked";
+      })()`);
+      assert(ticked === "checked", `the checkbox did not accept the tick: ${ticked}`);
+      const onSave = await submitSettings(page);
+      assert(onSave === "Settings saved.", `saving the checkbox returned ${JSON.stringify(onSave)}`);
+      const storedOn = await getSettings(page);
+      assert(storedOn.schedule_options.ignore_other_project_relationships === true,
+        `the checkbox did not persist: ${JSON.stringify(storedOn.schedule_options)}`);
+
+      const on = await calculate(page, "checkbox ticked");
+      const onRows = await readResultRows(page);
+      assert(onRows && onRows.rows.length === on.rows && on.rows > 0,
+        `the ticked run printed ${onRows?.rows.length} rows for ${on.rows}`);
+      assert(JSON.stringify(onRows.header) === JSON.stringify(offRows.header),
+        `the ticked run changed the result columns: ${JSON.stringify(offRows.header)} -> ${JSON.stringify(onRows.header)}`);
+      const firstMove = offRows.rows.findIndex((row, index) => JSON.stringify(row) !== JSON.stringify(onRows.rows[index]));
+      assert(firstMove === -1,
+        `honouring the checkbox moved a date the snapshot already owned: unticked ${JSON.stringify(offRows.rows[firstMove])} vs ticked ${JSON.stringify(onRows.rows[firstMove])}`);
+      await capture(page, "06b-ignore-other-relationships-ticked");
+
+      /* Untick again so scenario 07 finds the record it pinned, and so the stored setting is not
+         left on a project whose witness ran through it. */
+      const unticked = await page.evaluate(`(() => {
+        const element = document.querySelector('[data-schedule-settings-form] [data-option="ignore_other_project_relationships"]');
+        if (!element) return "missing";
+        element.checked = false;
+        element.dispatchEvent(new Event("change", { bubbles: true }));
+        return element.checked ? "still-ticked" : "unticked";
+      })()`);
+      assert(unticked === "unticked", `the checkbox did not clear: ${unticked}`);
+      const offSave = await submitSettings(page);
+      assert(offSave === "Settings saved.", `restoring the checkbox returned ${JSON.stringify(offSave)}`);
+      const storedRestored = await getSettings(page);
+      assert(storedRestored.schedule_options.ignore_other_project_relationships === false,
+        `the flag is still stored after the restore save: ${JSON.stringify(storedRestored.schedule_options)}`);
+      return {
+        label: box.label, rows: on.rows, columns: onRows.header.length,
+        unticked_hash: off.hash, ticked_hash: on.hash, dates_identical: firstMove === -1,
+        off_revision: storedOff.record_revision, on_revision: storedOn.record_revision,
+        restored_revision: storedRestored.record_revision,
+      };
     });
 
     await scenario("07", "Restoring the original typed options leaves the stored record intact", async () => {

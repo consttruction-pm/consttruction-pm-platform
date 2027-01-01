@@ -42,7 +42,11 @@ from construction_pm.scheduling.time_forward_pass import TimeActivity, TimeRelat
 from construction_pm.scheduling.relationships import RelationshipType
 
 
-def make_snapshot_and_context(*, options: ScheduleOptions = ScheduleOptions()):
+def make_snapshot_and_context(
+    *,
+    options: ScheduleOptions = ScheduleOptions(),
+    relationships: tuple = None,
+):
     calendar = CalendarReference("CAL-1", "1")
     source = AuthoritativeScheduleInput(
         snapshot_id="S-H",
@@ -52,7 +56,9 @@ def make_snapshot_and_context(*, options: ScheduleOptions = ScheduleOptions()):
         mode=AuthoritativeScheduleMode.DATE_BASED,
         project_calendar=calendar,
         activities=(Activity("A", 2), Activity("B", 1)),
-        relationships=(Relationship("A", "B"),),
+        relationships=(Relationship("A", "B"),)
+        if relationships is None
+        else tuple(relationships),
         activity_calendar_assignments=(),
         constraints=(
             ActivityConstraint(
@@ -676,3 +682,56 @@ def test_evaluator_recalculates_costs_from_persisted_rate_facts(tmp_path):
     assert costs["AS-B"].total_cost == Decimal("10.00")
     assert costs["AS-A"].periods[0].rate == Decimal("10")
     connection.close()
+
+
+# Help G57535-02 ch.13 printed p. 4 of 18 (docs/reference/help/engineering-v26/pages.txt:27364-27366)
+# lets activities in different projects be related, and says scheduling behaves the same in
+# single-project and multiproject mode. P6's half of that promise for one project is the Project
+# Scheduling Options checkbox "Ignore Other Project Relationships", which the shipped dialog
+# renders (apps/web/src/schedule-cycle.ts:1109) and the settings route stores
+# (src/construction_pm/http/project_lifecycle_routes.py:3884-3920). Turning it on used to stop the
+# project calculating at all: the flag reached schedule() and UnsupportedScheduleOptionError
+# (src/construction_pm/scheduling/schedule.py:1019) refused the run over an edge the snapshot
+# cannot even contain (src/construction_pm/p6_relationship_api.py:96-98 answers
+# ACTIVITY_NOT_FOUND_OR_SCOPE_MISMATCH for a foreign endpoint).
+
+def test_the_ignore_other_projects_checkbox_still_calculates():
+    snapshot, context = make_snapshot_and_context(
+        options=ScheduleOptions(ignore_other_project_relationships=True)
+    )
+    result = evaluate_schedule_snapshot(snapshot, context, registry())
+
+    assert result.date_result is not None
+    assert result.other_project_relationships_ignored is True
+    assert result.date_result.activities["A"].start == date(2026, 9, 21)
+    assert result.date_result.activities["B"].start == date(2026, 9, 23)
+
+
+def test_honouring_the_checkbox_moves_no_date_and_says_it_was_left_alone():
+    honoured, honoured_context = make_snapshot_and_context(
+        options=ScheduleOptions(ignore_other_project_relationships=True)
+    )
+    plain, plain_context = make_snapshot_and_context()
+
+    honoured_result = evaluate_schedule_snapshot(honoured, honoured_context, registry())
+    plain_result = evaluate_schedule_snapshot(plain, plain_context, registry())
+
+    assert plain_result.other_project_relationships_ignored is False
+    assert (
+        honoured_result.date_result.activities == plain_result.date_result.activities
+    )
+    assert honoured_result.date_result.floats == plain_result.date_result.floats
+    assert honoured_result.project_finish == plain_result.project_finish
+
+
+def test_a_snapshot_cannot_carry_an_edge_outside_the_activities_it_owns():
+    # Why the checkbox above had nothing to act on: the authoritative input refuses a relationship
+    # whose endpoint is not one of the project's own activities, before any option is read. A
+    # single-project calculation therefore never holds an other-project edge either to honour or to
+    # lose, so resolve_ignore_other_project_relationships' refusal is a guard on that invariant --
+    # exercised directly in tests/scheduling/test_project_relationships.py.
+    with pytest.raises(ValueError, match="relationship references unknown activity"):
+        make_snapshot_and_context(
+            options=ScheduleOptions(ignore_other_project_relationships=True),
+            relationships=(Relationship("A", "B"), Relationship("P9-X", "A")),
+        )

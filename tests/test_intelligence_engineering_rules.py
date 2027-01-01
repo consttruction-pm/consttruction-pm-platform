@@ -33,6 +33,7 @@ from construction_pm.intelligence.contracts import (
     RECORD_KINDS,
     IntelligenceError,
     canonical_digest,
+    enum_value,
 )
 from construction_pm.scheduling import schedule_checks
 from construction_pm.scheduling.calendar_periods import CalendarTimePeriodFactors
@@ -176,6 +177,30 @@ def test_every_record_names_the_source_register_it_was_read_from() -> None:
     ids = [row.record_id for row in rules.catalogue()]
     assert len(ids) == len(set(ids))
     assert {row.record_id.partition("/")[0] for row in rules.catalogue()} == RECORD_NAMESPACES
+
+
+def test_every_schedule_check_is_described_in_prose_not_by_its_identifier() -> None:
+    """A rule the assistant can search must say what triggers it, not repeat its own id.
+
+    ``_schedule_check_records`` falls back to "schedule check <ID>" when a rule id has no note, so a
+    newly declared analysis stays searchable and looks complete while its statement carries no meaning.
+    Each note is written from the Help v26 paragraph that defines the analysis, which is why the control
+    is per rule rather than per count: the threshold analyses were the two that slipped through.
+    """
+
+    declared = {
+        enum_value(rule.rule_id) for rule in schedule_checks.SCHEDULE_CHECK_RULES
+    }
+    assert declared == set(rules._SCHEDULE_CHECK_NOTES), (
+        sorted(declared - set(rules._SCHEDULE_CHECK_NOTES)),
+        sorted(set(rules._SCHEDULE_CHECK_NOTES) - declared),
+    )
+    for row in _catalogue_rows("rule", "construction_pm.scheduling.schedule_checks"):
+        note = rules._SCHEDULE_CHECK_NOTES[row.source_ref]
+        assert note.strip(), row.record_id
+        assert row.source_ref.lower() not in note.lower(), row.record_id
+        assert row.statement == f"Reported when {note}.", row.record_id
+        assert "schedule check" not in row.statement.lower(), row.record_id
 
 
 def test_every_formula_delegates_to_a_real_canonical_callable() -> None:

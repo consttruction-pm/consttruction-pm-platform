@@ -486,6 +486,7 @@ from construction_pm.relationship_master_repository import (
 )
 from construction_pm.resources.max_units_time import ResourceMaxUnitsTime
 from construction_pm.schedule_assignment_facts import build_schedule_assignment_facts_resolver
+from construction_pm.schedule_baseline_facts import build_schedule_baseline_facts_resolver
 from construction_pm.schedule_calculation_context_repository import (
     SQLiteCalculationContextRepository,
 )
@@ -2135,6 +2136,23 @@ def open_preview_runtime(
         calendar_work_hours_repository=repositories.calendar_work_hours,
         time_periods_policy=time_periods_policy,
     )
+    # Built here rather than with the rest of the baseline family below because the schedule query
+    # provider needs both reads to answer Check Schedule's Late Activities row. They are the same two
+    # authorized APIs the rest of the Preview serves, over the same repositories and the same policy.
+    baseline_activity_api = P6BaselineActivityAPI(
+        repositories.baseline_activities,
+        repositories.baselines,
+        policy,
+    )
+    baseline_assignment_api = P6BaselineAssignmentAPI(
+        P6BaselineAssignmentService(
+            repository=repositories.baseline_assignments,
+            baseline_repository=repositories.baselines,
+            baseline_activity_repository=repositories.baseline_activities,
+            transaction_manager=repositories.transaction_manager,
+        ),
+        policy,
+    )
     query_provider = AuthoritativeScheduleQueryProvider(
         snapshot_repository=repositories.snapshots,
         calendar_registry_factory=lambda: build_calendar_registry(connection),
@@ -2153,6 +2171,12 @@ def open_preview_runtime(
         assignment_facts_resolver=build_schedule_assignment_facts_resolver(
             schedule_resource_read_api,
             P6ExpenseAPI(repositories.expense_service, policy),
+        ),
+        # Late Activities (Help p. 52) asks which baseline is the project baseline and what finish it
+        # gives each activity; neither is in an immutable snapshot. Same two authorized reads the rest
+        # of the Preview serves, so the sheet answers the row production answers.
+        baseline_facts_resolver=build_schedule_baseline_facts_resolver(
+            baseline_assignment_api, baseline_activity_api
         ),
     )
     facts_provider = PublishedScheduleFactsProvider(repositories.snapshots, query_provider)
@@ -2241,11 +2265,6 @@ def open_preview_runtime(
         policy,
         data_limits=data_limits_policy,
     )
-    baseline_activity_api = P6BaselineActivityAPI(
-        repositories.baseline_activities,
-        repositories.baselines,
-        policy,
-    )
     baseline_update_service = P6BaselineUpdateService(
         repository=repositories.baseline_activities,
         transaction_manager=repositories.transaction_manager,
@@ -2254,15 +2273,6 @@ def open_preview_runtime(
     )
     baseline_update_api = P6BaselineUpdateAPI(
         baseline_update_service, policy
-    )
-    baseline_assignment_api = P6BaselineAssignmentAPI(
-        P6BaselineAssignmentService(
-            repository=repositories.baseline_assignments,
-            baseline_repository=repositories.baselines,
-            baseline_activity_repository=repositories.baseline_activities,
-            transaction_manager=repositories.transaction_manager,
-        ),
-        policy,
     )
     baseline_conversion_api = P6BaselineConversionAPI(
         P6BaselineConversionService(

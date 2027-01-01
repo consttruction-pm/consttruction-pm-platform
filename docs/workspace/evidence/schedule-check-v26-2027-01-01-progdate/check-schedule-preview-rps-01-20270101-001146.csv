@@ -1,0 +1,18 @@
+Parameter,Tab,Severity,Population,Population size,Analysed base,Findings,Percent,Target percent,Threshold working days,Result,Not analysed reason
+Logic - Activities missing predecessors,relationships,WARNING,activities,15,11,0,0,10,,pass,
+Logic - Activities missing successors,relationships,WARNING,activities,15,12,3,25,3,,fail,
+Negative Lags - Relationships with a lag duration of less than 0,relationships,INFO,relationships,16,14,0,0,0,,pass,
+Positive Lags - Relationships with a positive lag duration,relationships,INFO,relationships,16,14,1,7.14,25,,pass,
+Long Lags - Relationships with a lag duration greater than 44 working days (352 hours),relationships,WARNING,relationships,16,14,0,0,5,44,pass,
+Relationship Types - The majority of relationships should be Finish to Start,relationships,INFO,relationships,16,14,1,7.14,10,,pass,
+Out of Sequence - Activities completed or in progress before a predecessor,relationships,WARNING,activities,15,15,0,0,0,,pass,
+Resource / Cost - Activities that do not have an expense or a resource assigned,relationships,WARNING,activities,15,15,15,100,10,,fail,
+Dangling Start - Activities with start dates that are not driven by predecessors,relationships,WARNING,activities,15,15,0,0,5,,pass,
+Dangling Finish - Activities with finish dates that do not drive successors,relationships,WARNING,activities,15,15,0,0,5,,pass,
+Negative Float - Activities with a total float less than 0,dates,WARNING,activities,15,12,0,0,0,,pass,
+Large Float - Activities with a total float greater than 12 working days,dates,WARNING,activities,15,12,2,16.67,25,12,pass,
+Large Durations,dates,INFO,activities,15,15,0,,25,,skipped,"no Large Duration threshold is set, and Help prints no default value for this analysis"
+Invalid Progress Dates - Dates that contradict the data date for the activity status,dates,WARNING,activities,15,15,1,6.67,0,,fail,
+Late Activities - Activities scheduled to finish later than the project baseline,dates,WARNING,activities,15,13,11,84.62,10,,fail,
+Hard Constraints - Constraints that prevent activities being moved,constraints,WARNING,activities,15,12,0,0,5,,pass,
+Soft Constraints - Constraints that do not prevent activities being moved,constraints,INFO,activities,15,12,0,,25,,skipped,

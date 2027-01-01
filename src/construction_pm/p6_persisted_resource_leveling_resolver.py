@@ -44,6 +44,10 @@ from .scheduling.calendar_context import CalendarResolverRegistry
 from .scheduling.calculation_context import CalculationContext
 from .scheduling.leveling_boundary import SchedulerLevelingInput
 from .scheduling.leveling_scheduler import _schedule_options_without_leveling
+from .scheduling.project_relationships import (
+    ExternalProjectRelationshipError,
+    resolve_ignore_other_project_relationships,
+)
 from .scheduling.resource_leveling import (
     BackwardLevelingActivity,
     LevelingActivity,
@@ -233,6 +237,23 @@ def build_persisted_resource_leveling_input_resolver(
 
         # Get the same Shared-Core CPM intermediate dates/float used to seed
         # leveler candidates; only resource-leveling options are suppressed.
+        #
+        # The multi-project routing flag has to be resolved here too, not only in the evaluator:
+        # this pass runs the engine before evaluate_schedule_snapshot is reached, so a project that
+        # carries resource-dependent facts still answered "unsupported schedule options:
+        # ignore_other_project_relationships" for every Calculate once Help's checkbox was ticked.
+        # The knowledge is the same as at the evaluator seam -- one snapshot, its own activities --
+        # and the helper is idempotent, so the evaluator resolves it again for its own record.
+        try:
+            engine_options, _ = resolve_ignore_other_project_relationships(
+                source.schedule_options,
+                activity_ids={activity.id for activity in source.activities},
+                relationships=source.relationships,
+            )
+        except ExternalProjectRelationshipError as exc:
+            raise PersistedResourceLevelingResolverError(
+                "SCHEDULE_IGNORE_OTHER_PROJECT_RELATIONSHIPS_UNRESOLVED"
+            ) from exc
         initial = schedule(
             activities=source.activities,
             relationships=source.relationships,
@@ -240,7 +261,7 @@ def build_persisted_resource_leveling_input_resolver(
             resolver=project_resolver,
             project_finish=source.project_finish,
             constraints=source.constraints,
-            options=_schedule_options_without_leveling(source.schedule_options),
+            options=_schedule_options_without_leveling(engine_options),
             calculation_context=calculation_context,
             relationship_lag_resolvers=relationship_lag_resolvers,
             activity_resolvers=activity_resolvers,

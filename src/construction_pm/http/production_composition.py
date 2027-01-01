@@ -148,6 +148,7 @@ from construction_pm.resource_explorer import (
 )
 from construction_pm.p6_resource_master_repository import P6ResourceRepository
 from construction_pm.schedule_assignment_facts import build_schedule_assignment_facts_resolver
+from construction_pm.schedule_baseline_facts import build_schedule_baseline_facts_resolver
 from construction_pm.schedule_calculation_context_repository import CalculationContextRepository
 from construction_pm.schedule_input_snapshot_repository import ScheduleInputSnapshot, ScheduleInputSnapshotRepository
 from construction_pm.scheduling.calendar_context import CalendarResolverRegistry
@@ -2114,6 +2115,12 @@ def build_project_lifecycle_wsgi_app(
         # says the analysis did not run rather than calling every activity unassigned.
         assignment_facts_resolver=build_schedule_assignment_facts_resolver(
             resource_read_api, p6_expense_api
+        ),
+        # Late Activities (Help p. 52) needs the assigned project baseline and its windows, neither of
+        # which is a schedule input. A composition that was not given either API gets no seam, and the
+        # served sheet then names the analysis as unrun instead of comparing the schedule with nothing.
+        baseline_facts_resolver=build_schedule_baseline_facts_resolver(
+            p6_baseline_assignment_api, p6_baseline_activity_api
         ),
     )
     schedule_query_api = ScheduleQueryAPI(
