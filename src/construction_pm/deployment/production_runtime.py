@@ -87,6 +87,9 @@ from ..change_claim_api import ChangeClaimAPI
 from ..authoritative_schedule_input_composer import (
     AuthoritativeScheduleInputComposer,
 )
+from ..backup_api import BackupAPI
+from ..backup_application import BackupService
+from ..backup_persistence import PostgresBackupStore
 from ..backend_p0.authoritative_schedule_facts import (
     PublishedScheduleFactsProvider,
 )
@@ -2561,6 +2564,21 @@ class ProductionRuntime:
         # here, never created: the relation comes from the migration registry, and a DDL call on this
         # path breaks boot behind the request proxy.
         mcp_project_selection = PostgresMCPProjectSelectionStore(connection)
+        # File > Backup / Restore (G57535-02 ch. 15) captures versioned snapshots and
+        # records each restore run. The store is the deployment twin of the preview's;
+        # its relations arrive with migration step 86, so no DDL runs on this connection.
+        backup_api = BackupAPI(
+            BackupService(
+                PostgresBackupStore(connection),
+                activity_repository,
+                wbs_repository,
+                relationship_repository,
+                resource_api,
+                layout_repository,
+                policy,
+                transaction_manager,
+            )
+        )
         self.api_app = build_project_lifecycle_wsgi_app(
             lifecycle_api=lifecycle_api,
             # Mission 83419 WP-A: durable AI usage accounting on this very
@@ -2704,6 +2722,9 @@ class ProductionRuntime:
             # Built above for the assistant's constraint tools; mounting it is what makes the
             # activity dialog's Constraints table reachable on the hosted engine.
             constraint_master_repository=constraint_repository,
+            # The backup dialog's create/list/restore doors, mounted beside the
+            # constraint table so the section answers on the deployment too.
+            backup_api=backup_api,
             # Same seam for the deployed schedule: without it a DATE_BASED run that
             # asks for cost recalculation is refused instead of recalculated.
             cost_inputs_resolver=cost_inputs_resolver,

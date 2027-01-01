@@ -2424,6 +2424,34 @@ def _initialize_constraint_register(connection: Any) -> None:
     _harden_tables(connection, ("constraint_master",))
 
 
+
+
+def _initialize_backup_register(connection: Any) -> None:
+    """Give a deployed database the three relations the backup and recovery dialog writes.
+
+    ``File > Backup`` / ``Restore`` capture versioned project and layout snapshots and record
+    each restore run against them (G57535-02 ch. 15). The relations existed only where the
+    SQLite store created them in its constructor, so on the hosted engine the dialog could
+    not capture a snapshot at all: the routes answered ``ROUTE_NOT_FOUND`` and a mount
+    without this step would have turned that empty read into a failed one.
+
+    ``initialize_schema()`` is the load-bearing half: ``_step_scope`` runs this body inside
+    the transaction the boot owns, and a commit from inside it is the CB-15 failure shape
+    step 63 documents. A row names the tenant, the project, the actor and the moment of the
+    capture, so the relations receive the step-16 direct-API lock.
+    """
+
+    from ..backup_persistence import PostgresBackupStore
+
+    PostgresBackupStore(connection).initialize_schema()
+    _harden_tables(
+        connection,
+        (
+            "project_backup_snapshot",
+            "project_backup_restore_run",
+            "project_backup_idempotency",
+        ),
+    )
 PRODUCTION_STEPS: tuple[MigrationStep, ...] = (
     MigrationStep(1, "identity", 1, _initialize_identity),
     MigrationStep(2, "global-administration", 1, _initialize_global_administration),
@@ -2749,6 +2777,12 @@ PRODUCTION_STEPS: tuple[MigrationStep, ...] = (
         "resource-assignment-progress-columns",
         1,
         _initialize_resource_assignment_progress_columns,
+    ),
+    MigrationStep(
+        86,
+        "backup-register",
+        1,
+        _initialize_backup_register,
     ),
 )
 

@@ -103,6 +103,12 @@ REQUIRED_COMPOSITION_KEYWORDS = {
     "p6_relationship_lag_api": (
         "per-relationship lag-calendar override (Help Schedule Options)"
     ),
+    # Help G57535-02 Ch. 15 (File > Backup / Restore) captures a versioned project
+    # snapshot and restores one back, and apps/web opens the dialog against
+    # /api/projects/<id>/backup. The relations arrive with migration step 86
+    # (backup-register) and the store is the deployment twin of the preview's, so a
+    # missing keyword here leaves a dialog that cannot capture a single snapshot.
+    "backup_api": "project backup snapshots and restore runs (Help G57535-02 ch. 15)",
 }
 
 # Router guard attribute -> composition keyword when the two names differ.
@@ -157,13 +163,6 @@ KNOWN_UNMOUNTED_SURFACES = {
     # The v2 workspace route uses a separate service; only the v1
     # control-room read hangs off this API.
     "backend_p0_api": "no Postgres repo; Help v26: 'backend'=0 hits, 'control room'=0 hits",
-    # BackupAPI has no Postgres repository (only SQLiteBackupStore).
-    # Help v26 search (2026-12-09): "backup" → 10 hits, all generic
-    # (legal disclaimers, "Create a backup file (.xer)" during export,
-    # config file backup); "restore" → 20+ hits, all about baseline
-    # restore, toolbar restore, layout restore. Zero hits for CUBI's
-    # project snapshot/restore endpoints.
-    "backup_api": "no Postgres repo; Help v26: 'backup'=10 generic hits, 'restore'=20+ baseline hits, 0 CUBI snapshot/restore",
 }
 
 def _called_keywords(path: Path, function: str) -> dict[str, ast.expr]:

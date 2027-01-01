@@ -15,6 +15,8 @@ import {
   parseReportRun,
   exportReportDefinition,
   renderImportReportDialog,
+  renderRunHistoryLabel,
+  renderRunPreviewMeta,
   REPORT_IMPORT_FORMAT,
   runReport,
   saveReport,
@@ -375,4 +377,31 @@ test("the Import Report dialog offers create and replace, like Help p.612", () =
   const persian = renderImportReportDialog({ locale: "fa-IR", fileName: "x.json", selectedId: null });
   assert.match(persian, /ورود گزارش/);
   assert.match(persian, /ورود و ایجاد گزارش جدید/);
+});
+
+test("F-16: run output and history surface the stored run author", () => {
+  const parsed = parseReportRun(run());
+  const enSay = (en: string, _fa: string) => en;
+  const faSay = (_en: string, fa: string) => fa;
+
+  const preview = renderRunPreviewMeta(parsed, enSay);
+  assert.match(preview, /RUN-RPT-ACT-1/);
+  assert.match(preview, /2 rows/);
+  assert.match(preview, /by u-1/, "the server-provided author must not be dropped");
+
+  const history = renderRunHistoryLabel(parsed, enSay);
+  assert.match(history, /2026-11-12T10:00:00\+00:00/);
+  assert.match(history, /by u-1/);
+
+  const historyFa = renderRunHistoryLabel(parsed, faSay);
+  assert.match(historyFa, /توسط/);
+  assert.match(historyFa, /u-1/);
+
+  const markup = renderRunPreviewMeta({ ...parsed, generatedBy: "<script>alert(1)</script>" }, enSay);
+  assert.match(markup, /&lt;script&gt;/);
+  assert.doesNotMatch(markup, /<script>/);
+
+  for (const html of [preview, history, historyFa, markup]) {
+    assert.doesNotMatch(html, /Oracle|Primavera|\bP6\b|https?:\/\//i);
+  }
 });
