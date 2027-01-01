@@ -5,7 +5,7 @@ ENG-CTX-003	Activity Table	table-activity	portal	0		edit.copy	Copy	Ctrl+C	render
 ENG-CTX-004	Activity Table	table-activity	portal	0		edit.paste	Paste	Ctrl+V	rendered	disabled		no	disabled-row		VERIFIED				inactive by design with a stated condition: Copy or cut an activity first; the clipboard is empty.
 ENG-CTX-005	Activity Table	table-activity	portal	0		edit.fill-down	Fill Down	Ctrl+E	rendered	disabled		no	disabled-row		VERIFIED				inactive by design with a stated condition: Fill Down needs editable table cells; CUBI edits each activity in Activity Details.
 ENG-CTX-006	Activity Table	table-activity	portal	0		add	Add	Ins	rendered	enabled		yes	clicked		VERIFIED				drawer-open:tools, focus-into-control:input[text], dom-structure:13277->13121
-ENG-CTX-007	Activity Table	table-activity	portal	0		edit.delete	Delete	Del	rendered	enabled		no	withheld		BLOCKED				DATA_SAFETY_SCOPE: mutating command kept off seeded project data by section 9
+ENG-CTX-007	Activity Table	table-activity	portal	0		edit.delete	Delete	Del	rendered	enabled		no	withheld		BLOCKED				DATA_SAFETY_SCOPE: mutating command kept off seeded project data by section 9; pressed against rows that run creates and deletes again by apps/web/e2e/context-menus-v26.mjs
 ENG-CTX-008	Activity Table	table-activity	portal	0		edit.dissolve	Dissolve		rendered	disabled		no	disabled-row		VERIFIED				inactive by design with a stated condition: Dissolving a WBS band while keeping its activities has no server contract; move its activi
 ENG-CTX-009	Activity Table	table-activity	portal	0		edit.renumber	Renumber Activity IDs		rendered	disabled		no	disabled-row		VERIFIED				inactive by design with a stated condition: Activity identifiers are assigned by the project service; bulk renumbering has no server c
 ENG-CTX-010	Activity Table	table-activity	portal	0		edit.export-excel	Export to Excel		rendered	enabled		yes	clicked		VERIFIED				dom-structure:13277->13122
@@ -35,7 +35,7 @@ ENG-CTX-033	Activity Table	table-header	portal	0		filters	Filters…		rendered	e
 ENG-CTX-034	Activity Table	table-header	portal	0		group-sort	Group and Sort…		rendered	enabled		yes	clicked		VERIFIED				dialog, focus-into-control:SELECT
 ENG-CTX-035	Activity Table (WBS row)	table-wbs	portal	0		collapse-wbs	Collapse This Branch		rendered	enabled		yes	clicked		VERIFIED				dom-structure:12716->8250, layout:collapsedBranches:6->1
 ENG-CTX-036	Activity Table (WBS row)	table-wbs	portal	0		collapse-to	Collapse To…		rendered	enabled		yes	clicked		VERIFIED				dialog, focus-into-control:SELECT
-ENG-CTX-037	Activity Table (WBS row)	table-wbs	portal	0		wbs-add-activity	Add Activity in This WBS		rendered	enabled		no	withheld		BLOCKED				DATA_SAFETY_SCOPE: mutating command kept off seeded project data by section 9
+ENG-CTX-037	Activity Table (WBS row)	table-wbs	portal	0		wbs-add-activity	Add Activity in This WBS		rendered	enabled		no	withheld		BLOCKED				DATA_SAFETY_SCOPE: mutating command kept off seeded project data by section 9; pressed against rows that run creates and deletes again by apps/web/e2e/context-menus-v26.mjs
 ENG-CTX-038	Activity Table (WBS row)	table-wbs	portal	0		wbs-details	WBS Details		rendered	enabled		yes	clicked		VERIFIED				drawer-open:wbs, dom-structure:8290->12634
 ENG-CTX-039	Activity Table (WBS row)	table-wbs	portal	0		group-wbs	Group by WBS		rendered	checked		yes	clicked		VERIFIED				dom-structure:12674->12634
 ENG-CTX-040	Activity Table (WBS row)	table-wbs	portal	0		layout-options	Layout Options…		rendered	enabled		yes	clicked		VERIFIED				dialog
@@ -58,12 +58,12 @@ ENG-CTX-056	Gantt Chart	gantt-activity	portal	1	edit.assign	edit.assign.predeces
 ENG-CTX-057	Gantt Chart	gantt-activity	portal	1	edit.assign	edit.assign.successors	Successors…		rendered	enabled		yes	clicked		VERIFIED				drawer-open:tools, dom-structure:13281->13171
 ENG-CTX-058	Gantt Chart (WBS bar)	gantt-wbs	portal	0		collapse-wbs	Collapse This Branch		rendered	enabled		yes	clicked		VERIFIED				row-visibility, selection:A100->none(0), dom-structure:13211->8314, layout:collapsedBranches:0->1
 ENG-CTX-059	Gantt Chart (WBS bar)	gantt-wbs	portal	0		collapse-to	Collapse To…		rendered	enabled		yes	clicked		VERIFIED				dialog, focus-into-control:SELECT
-ENG-CTX-060	Gantt Chart (WBS bar)	gantt-wbs	portal	0		wbs-add-activity	Add Activity in This WBS		rendered	enabled		no	withheld		BLOCKED				DATA_SAFETY_SCOPE: mutating command kept off seeded project data by section 9
+ENG-CTX-060	Gantt Chart (WBS bar)	gantt-wbs	portal	0		wbs-add-activity	Add Activity in This WBS		rendered	enabled		no	withheld		BLOCKED				DATA_SAFETY_SCOPE: mutating command kept off seeded project data by section 9; pressed against rows that run creates and deletes again by apps/web/e2e/context-menus-v26.mjs
 ENG-CTX-061	Gantt Chart (WBS bar)	gantt-wbs	portal	0		wbs-details	WBS Details		rendered	enabled		yes	clicked		VERIFIED				drawer-open:wbs, selection:A100->none(0), dom-structure:13211->13273
 ENG-CTX-062	Gantt Chart (WBS bar)	gantt-wbs	portal	0		group-wbs	Group by WBS		rendered	checked		yes	clicked		VERIFIED				dom-structure:13313->13273
 ENG-CTX-063	Gantt Chart (WBS bar)	gantt-wbs	portal	0		layout-options	Layout Options…		rendered	enabled		yes	clicked		VERIFIED				dialog
 ENG-CTX-064	Gantt Chart (relationship)	gantt-link	portal	0		relationship-edit	Edit Relationship…		rendered	enabled		yes	clicked		VERIFIED				drawer-open:tools, focus-into-control:SELECT, dom-structure:13299->13273
-ENG-CTX-065	Gantt Chart (relationship)	gantt-link	portal	0		relationship-delete	Delete Relationship		rendered	enabled		no	withheld		BLOCKED				DATA_SAFETY_SCOPE: mutating command kept off seeded project data by section 9
+ENG-CTX-065	Gantt Chart (relationship)	gantt-link	portal	0		relationship-delete	Delete Relationship		rendered	enabled		no	withheld		BLOCKED				DATA_SAFETY_SCOPE: mutating command kept off seeded project data by section 9; pressed against rows that run creates and deletes again by apps/web/e2e/activity-relationships-v26.mjs
 ENG-CTX-066	Gantt Chart (relationship)	gantt-link	portal	0		relationship-predecessor	Go to Predecessor		rendered	enabled		yes	clicked		VERIFIED				selection:none->A100(1), focus-into-row:A100, dom-structure:13299->13264
 ENG-CTX-067	Gantt Chart (relationship)	gantt-link	portal	0		relationship-successor	Go to Successor		rendered	enabled		yes	clicked		VERIFIED				selection:A100->A110(1), focus-into-row:A110, dom-structure:13290->13264
 ENG-CTX-068	Gantt Chart (timescale)	gantt-timescale	portal	0		layout-options	Timescale…		rendered	enabled		yes	clicked		VERIFIED				dialog

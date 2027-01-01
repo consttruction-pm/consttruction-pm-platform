@@ -55,7 +55,7 @@ Rows: **193** across **18** surfaces.
 | ENG-CTX-004 | table-activity | `edit.paste` <br>Ctrl+V | Paste | disabled | Copy or cut an activity first; the clipboard is empty. | no | ROW_DISABLED:Copy or cut an activity first; the clipboard is empty. | VERIFIED |
 | ENG-CTX-005 | table-activity | `edit.fill-down` <br>Ctrl+E | Fill Down | disabled | Fill Down needs editable table cells; CUBI edits each activity in Activity Details. | no | ROW_DISABLED:Fill Down needs editable table cells; CUBI edits each activity in Activity Details. | VERIFIED |
 | ENG-CTX-006 | table-activity | `add` <br>Ins | Add | enabled | - | yes | drawer-open:tools, focus-into-control:input[text], dom-structure:13277->13121 | VERIFIED |
-| ENG-CTX-007 | table-activity | `edit.delete` <br>Del | Delete | enabled | - | no | DATA_SAFETY_SCOPE: mutating command, §9 keeps the audit off seeded project data | BLOCKED |
+| ENG-CTX-007 | table-activity | `edit.delete` <br>Del | Delete | enabled | - | no | DATA_SAFETY_SCOPE: mutating command, §9 keeps the audit off seeded …; pressed by apps/web/e2e/context-menus-v26.mjs | BLOCKED |
 | ENG-CTX-008 | table-activity | `edit.dissolve` | Dissolve | disabled | Dissolving a WBS band while keeping its activities has no server contract; move its activi | no | ROW_DISABLED:Dissolving a WBS band while keeping its activities has no server contract; move its activi | VERIFIED |
 | ENG-CTX-009 | table-activity | `edit.renumber` | Renumber Activity IDs | disabled | Activity identifiers are assigned by the project service; bulk renumbering has no server c | no | ROW_DISABLED:Activity identifiers are assigned by the project service; bulk renumbering has no server c | VERIFIED |
 | ENG-CTX-010 | table-activity | `edit.export-excel` | Export to Excel | enabled | - | yes | dom-structure:13277->13122 | VERIFIED |
@@ -85,7 +85,7 @@ Rows: **193** across **18** surfaces.
 | ENG-CTX-034 | table-header | `group-sort` | Group and Sort… | enabled | - | yes | dialog, focus-into-control:SELECT | VERIFIED |
 | ENG-CTX-035 | table-wbs | `collapse-wbs` | Collapse This Branch | enabled | - | yes | dom-structure:12716->8250, layout:collapsedBranches:6->1 | VERIFIED |
 | ENG-CTX-036 | table-wbs | `collapse-to` | Collapse To… | enabled | - | yes | dialog, focus-into-control:SELECT | VERIFIED |
-| ENG-CTX-037 | table-wbs | `wbs-add-activity` | Add Activity in This WBS | enabled | - | no | DATA_SAFETY_SCOPE: mutating command, §9 keeps the audit off seeded project data | BLOCKED |
+| ENG-CTX-037 | table-wbs | `wbs-add-activity` | Add Activity in This WBS | enabled | - | no | DATA_SAFETY_SCOPE: mutating command, §9 keeps the audit off seeded …; pressed by apps/web/e2e/context-menus-v26.mjs | BLOCKED |
 | ENG-CTX-038 | table-wbs | `wbs-details` | WBS Details | enabled | - | yes | drawer-open:wbs, dom-structure:8290->12634 | VERIFIED |
 | ENG-CTX-039 | table-wbs | `group-wbs` | Group by WBS | checked | - | yes | dom-structure:12674->12634 | VERIFIED |
 | ENG-CTX-040 | table-wbs | `layout-options` | Layout Options… | enabled | - | yes | dialog | VERIFIED |
@@ -108,12 +108,12 @@ Rows: **193** across **18** surfaces.
 | ENG-CTX-057 | gantt-activity (flyout of `edit.assign`) | `edit.assign.successors` | Successors… | enabled | - | yes | drawer-open:tools, dom-structure:13281->13171 | VERIFIED |
 | ENG-CTX-058 | gantt-wbs | `collapse-wbs` | Collapse This Branch | enabled | - | yes | row-visibility, selection:A100->none(0), dom-structure:13211->8314, layout:collapsedBranches:0->1 | VERIFIED |
 | ENG-CTX-059 | gantt-wbs | `collapse-to` | Collapse To… | enabled | - | yes | dialog, focus-into-control:SELECT | VERIFIED |
-| ENG-CTX-060 | gantt-wbs | `wbs-add-activity` | Add Activity in This WBS | enabled | - | no | DATA_SAFETY_SCOPE: mutating command, §9 keeps the audit off seeded project data | BLOCKED |
+| ENG-CTX-060 | gantt-wbs | `wbs-add-activity` | Add Activity in This WBS | enabled | - | no | DATA_SAFETY_SCOPE: mutating command, §9 keeps the audit off seeded …; pressed by apps/web/e2e/context-menus-v26.mjs | BLOCKED |
 | ENG-CTX-061 | gantt-wbs | `wbs-details` | WBS Details | enabled | - | yes | drawer-open:wbs, selection:A100->none(0), dom-structure:13211->13273 | VERIFIED |
 | ENG-CTX-062 | gantt-wbs | `group-wbs` | Group by WBS | checked | - | yes | dom-structure:13313->13273 | VERIFIED |
 | ENG-CTX-063 | gantt-wbs | `layout-options` | Layout Options… | enabled | - | yes | dialog | VERIFIED |
 | ENG-CTX-064 | gantt-link | `relationship-edit` | Edit Relationship… | enabled | - | yes | drawer-open:tools, focus-into-control:SELECT, dom-structure:13299->13273 | VERIFIED |
-| ENG-CTX-065 | gantt-link | `relationship-delete` | Delete Relationship | enabled | The relationship was not found in the current schedule. | no | DATA_SAFETY_SCOPE: mutating command, §9 keeps the audit off seeded project data | BLOCKED |
+| ENG-CTX-065 | gantt-link | `relationship-delete` | Delete Relationship | enabled | The relationship was not found in the current schedule. | no | DATA_SAFETY_SCOPE: mutating command, §9 keeps the audit off …; pressed by apps/web/e2e/activity-relationships-v26.mjs | BLOCKED |
 | ENG-CTX-066 | gantt-link | `relationship-predecessor` | Go to Predecessor | enabled | - | yes | selection:none->A100(1), focus-into-row:A100, dom-structure:13299->13264 | VERIFIED |
 | ENG-CTX-067 | gantt-link | `relationship-successor` | Go to Successor | enabled | - | yes | selection:A100->A110(1), focus-into-row:A110, dom-structure:13290->13264 | VERIFIED |
 | ENG-CTX-068 | gantt-timescale | `layout-options` | Timescale… | enabled | - | yes | dialog | VERIFIED |
@@ -236,15 +236,15 @@ Rows: **193** across **18** surfaces.
 | ENG-CTX-182 | toolbar-dock | `toggle-lock` | Lock Toolbars | enabled | - | yes | rail-lock-icon:settings->lock | VERIFIED |
 | ENG-CTX-183 | toolbar-dock | `reset-all` | Reset All Toolbars | enabled | - | yes | rail-buttons:+navigation:nav.all/navigation:nav.projects/navigation:nav.wbs/navigation:nav.activities/navigation:nav.pro | VERIFIED |
 | ENG-CTX-184 | toolbar-dock | `create-custom` | Create Custom Toolbar… | enabled | - | yes | dialog, rail-families: | VERIFIED |
-| ENG-CTX-185 | risk-register | `(surface)` | shortcut menu | unreachable | - | no | the right-click produced no menu (register rows=0, create button true) | BLOCKED |
-| ENG-CTX-186 | threshold-register | `(surface)` | shortcut menu | unreachable | - | no | the right-click produced no menu (register rows=0, create button true) | BLOCKED |
-| ENG-CTX-187 | report-register | `(surface)` | shortcut menu | unreachable | - | no | the right-click produced no menu (register rows=0, create button true) | BLOCKED |
-| ENG-CTX-188 | expense-register | `(surface)` | shortcut menu | unreachable | - | no | the right-click produced no menu (register rows=0, create button true) | BLOCKED |
-| ENG-CTX-189 | cost-account-register | `(surface)` | shortcut menu | unreachable | - | no | the right-click produced no menu (register rows=0, create button true) | BLOCKED |
-| ENG-CTX-190 | activity-details | `customize-resource-columns` | Customize Resource Columns | absent | - | no | Help documents a per-tab column customizer on the Resource/Role tabs of Activity Details. CUBI renders those tabs from f | DOCUMENTED DIVERGENCE |
-| ENG-CTX-191 | activity-details | `customize-expense-columns` | Customize Expense Columns | absent | - | no | Same contract gap as the resource tab: the Expenses tab has no column model of its own. The register-level Expenses colu | DOCUMENTED DIVERGENCE |
+| ENG-CTX-185 | risk-register | `(surface)` | shortcut menu | unreachable | - | no | the right-click produced no menu (register rows=0, create …; pressed by apps/web/e2e/register-context-menus-v26.mjs | BLOCKED |
+| ENG-CTX-186 | threshold-register | `(surface)` | shortcut menu | unreachable | - | no | the right-click produced no menu (register rows=0, create …; pressed by apps/web/e2e/register-context-menus-v26.mjs | BLOCKED |
+| ENG-CTX-187 | report-register | `(surface)` | shortcut menu | unreachable | - | no | the right-click produced no menu (register rows=0, create …; pressed by apps/web/e2e/register-context-menus-v26.mjs | BLOCKED |
+| ENG-CTX-188 | expense-register | `(surface)` | shortcut menu | unreachable | - | no | the right-click produced no menu (register rows=0, create …; pressed by apps/web/e2e/register-context-menus-v26.mjs | BLOCKED |
+| ENG-CTX-189 | cost-account-register | `(surface)` | shortcut menu | unreachable | - | no | the right-click produced no menu (register rows=0, create …; pressed by apps/web/e2e/register-context-menus-v26.mjs | BLOCKED |
+| ENG-CTX-190 | activity-details | `customize-resource-columns` | Customize Resource Columns | absent | - | no | Help documents a per-tab column customizer on the Resource/Role tabs of Activity Details. CUBI renders those tabs from f … (full reason in the .tsv) | DOCUMENTED DIVERGENCE |
+| ENG-CTX-191 | activity-details | `customize-expense-columns` | Customize Expense Columns | absent | - | no | Same contract gap as the resource tab: the Expenses tab has no column model of its own. The register-level Expenses colu … (full reason in the .tsv) | DOCUMENTED DIVERGENCE |
 | ENG-CTX-192 | activity-details | `customize-steps-columns` | Customize Steps Columns | absent | - | no | Steps tab columns are fixed by the steps service projection; no per-tab customizer exists to wire. | DOCUMENTED DIVERGENCE |
-| ENG-CTX-193 | table-activity | `edit.assign.resources-by-role` | Resources by Role | absent | - | no | Help's Assign family names a Resources-by-Role editor. CUBI has no twin window, and the shell comment at apps/web/src/wo | DOCUMENTED DIVERGENCE |
+| ENG-CTX-193 | table-activity | `edit.assign.resources-by-role` | Resources by Role | absent | - | no | Help's Assign family names a Resources-by-Role editor. CUBI has no twin window, and the shell comment at … (full reason in the .tsv) | DOCUMENTED DIVERGENCE |
 
 ## Reading the dispositions
 

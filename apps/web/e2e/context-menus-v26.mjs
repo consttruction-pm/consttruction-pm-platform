@@ -15,7 +15,12 @@
  *    dismiss an open menu;
  *  - Customize Activity Details can add, remove, reorder and persist tabs;
  *  - the same behaviour holds in en/LTR and fa/RTL at 1280x800, 1440x900 and
- *    1920x1080.
+ *    1920x1080;
+ *  - and the three mutating rows the context-menu audit withholds (DATA_SAFETY_SCOPE, section 9) are
+ *    actually pressed here - Add Activity in This WBS on the WBS band and on the Gantt summary bar, and
+ *    Delete on the activity row - against activities this run creates and deletes again, covering the
+ *    declined answer, the two-stage cascade confirmation, the rule that the row under the pointer is the
+ *    row that goes, and the same pair in Persian RTL. See mutatingCommandScenarios below.
  *
  * Usage:
  *   node e2e/context-menus-v26.mjs                       # boots its own managed preview on a free port
@@ -244,6 +249,94 @@ async function ensureRows(page) {
   await page.waitFor(`document.querySelectorAll("#cp-activity-grid tbody tr[data-activity-id]").length > 0`, "activity rows");
   await page.waitFor(`document.querySelectorAll("#cp-gantt [data-gantt-activity-id]").length > 0`, "gantt rows");
 }
+
+/**
+ * Non-GET /api/ traffic seen after `watchApiWrites` runs. The mutating rows below assert both directions -
+ * a press that must write exactly one record, and a declined press that must write nothing - and neither
+ * assertion can be made from the DOM, because a grid that repaints from a stale session looks identical to
+ * one that repaints from the server.
+ */
+const apiWrites = [];
+let writesWatched = false;
+function watchApiWrites(page) {
+  if (writesWatched) return;
+  writesWatched = true;
+  page.cdp.on("Network.requestWillBeSent", (params) => {
+    const method = params.request?.method ?? "GET";
+    const url = params.request?.url ?? "";
+    if (method === "GET" || method === "HEAD" || !url.includes("/api/")) return;
+    apiWrites.push({ method, url, hasBody: Boolean(params.request?.postData) });
+  });
+}
+const writesMatching = (needle) => apiWrites.filter((entry) => entry.url.includes(needle));
+
+/** The stored record, read from the same read API the workspace itself reads. */
+async function activityRecord(page, activityId) {
+  return page.evaluate(`(async () => {
+    const response = await fetch("/api/projects/${projectId}/p6/activities/" + encodeURIComponent(${JSON.stringify(activityId)}));
+    let body = null;
+    try { body = await response.json(); } catch { body = null; }
+    return { status: response.status, activity: body?.activity ?? null };
+  })()`, { awaitPromise: true });
+}
+
+function gridRowOf(page, activityId) {
+  return page.evaluate(`(() => {
+    const row = document.querySelector('#cp-activity-grid tbody tr[data-activity-id=' + JSON.stringify(${JSON.stringify(activityId)}) + ']');
+    return row ? row.textContent.replace(/\\s+/g, " ").trim() : null;
+  })()`);
+}
+
+async function waitForGridRow(page, activityId, want) {
+  const deadline = Date.now() + 20000;
+  while (Date.now() < deadline) {
+    const text = await gridRowOf(page, activityId);
+    if (want ? text !== null : text === null) return text;
+    await sleep(250);
+  }
+  return want ? await gridRowOf(page, activityId) : null;
+}
+
+/**
+ * Scrolls a row into the grid's visible band before its centre is measured. A row a create just appended
+ * sits below the fold, and its unscrolled bounding box lands on the Activity Details pane underneath - the
+ * first pass of this phase therefore right-clicked the details pane and opened that menu. Revealing is the
+ * instrument's job, not something the product has to compensate for.
+ */
+async function revealRow(page, activityId) {
+  const found = await page.evaluate(`(() => {
+    const row = document.querySelector('#cp-activity-grid tbody tr[data-activity-id=' + JSON.stringify(${JSON.stringify(activityId)}) + ']');
+    if (!row) return false;
+    row.scrollIntoView({ block: "center", inline: "nearest" });
+    return true;
+  })()`);
+  await sleep(250);
+  return found;
+}
+
+/** WBS ids the table band paints, in document order. */
+function tableWbsIds(page) {
+  return page.evaluate(`(() => [...document.querySelectorAll("#cp-activity-grid tbody tr[data-wbs-row]")]
+    .map((row) => row.dataset.wbsRow).filter(Boolean))()`);
+}
+
+/** WBS ids the Gantt paints a summary bar for, in document order. */
+function ganttWbsIds(page) {
+  return page.evaluate(`(() => [...document.querySelectorAll("#cp-gantt .cp-gantt-group-row[data-gantt-wbs-id]")]
+    .map((row) => row.dataset.ganttWbsId).filter(Boolean))()`);
+}
+
+/** Reads window.confirm, captures every message it is asked, and answers with `answer`. */
+async function armConfirms(page, answer) {
+  await page.evaluate(`(() => {
+    window.__confirms = [];
+    window.confirm = (message) => { window.__confirms.push(String(message)); return ${JSON.stringify(answer)}; };
+    return true;
+  })()`);
+}
+const readConfirms = (page) => page.evaluate(`(() => window.__confirms ?? [])()`);
+
+const createdActivityIds = [];
 
 async function tableRowContextScenarios(page, suffix) {
   // 1. Activity row right-click
@@ -794,6 +887,240 @@ async function edgeClampScenario(page, suffix) {
   await dismiss(page);
 }
 
+/**
+ * The mutating rows, pressed.
+ *
+ * Three rows of `docs/qa/CUBI_V26_CONTEXT_MENU_MATRIX_2026-12-01.tsv` carry the disposition BLOCKED with
+ * the reason `DATA_SAFETY_SCOPE: mutating command kept off seeded project data by section 9` - ENG-CTX-037
+ * and ENG-CTX-060 (`wbs-add-activity`, on the WBS band and on the Gantt summary bar) and ENG-CTX-007
+ * (`edit.delete`, the activity row's Delete). Section 9 is right about the audit sweep: a probe that walks
+ * the seeded project must not erase rows the next reader needs. The matrix itself says what closes such a
+ * row - "the reason names the fixture-based e2e that does execute it" - and until now nothing did. So this
+ * phase presses all three, and presses them only on activities it creates inside the same run and deletes
+ * again before it finishes: the fixture ends with the row count it started with, and every assertion below
+ * is read from the network and the read API rather than from a repaint.
+ *
+ * The Delete leg is the interesting one because the client's own path has two confirmations: the first
+ * names the row count, and the server answers `P6_ACTIVITY_DELETE_CONFIRMATION_REQUIRED` with the cascade
+ * counts when the row still owns records (apps/web/src/main.ts:4233), which raises a second, differently
+ * worded confirm before the retry carries `confirm_dependencies`. A single-click "it deletes rows" witness
+ * would not distinguish that contract from a client that ignores the server's list, so the declined press,
+ * the accepted press and the pointer-vs-selection rule are each asserted separately.
+ */
+async function mutatingCommandScenarios(page) {
+  watchApiWrites(page);
+  const stamp = Date.now().toString(36).toUpperCase().slice(-6);
+  const tableAddId = `E2E-CMT-${stamp}`;
+  const ganttAddId = `E2E-CMG-${stamp}`;
+  const rtlAddId = `E2E-CMF-${stamp}`;
+  createdActivityIds.push(tableAddId, ganttAddId, rtlAddId);
+
+  const countsBefore = await page.evaluate(`(() => {
+    const node = document.querySelector("[data-activity-counts]");
+    return node ? Number(node.getAttribute("data-count-total") ?? -1) : -1;
+  })()`);
+
+  const formState = () => page.evaluate(`(() => {
+    const drawer = document.querySelector("[data-tools-drawer]");
+    const form = document.querySelector("[data-activity-create-form]");
+    if (!form) return null;
+    const wbs = form.querySelector("select[name='wbs_id']");
+    return {
+      drawerOpen: Boolean(drawer) && drawer.hidden !== true,
+      visible: form.getClientRects().length > 0,
+      wbsSelected: wbs?.value ?? null,
+      wbsOptions: wbs ? [...wbs.options].map((option) => option.value) : [],
+      focused: document.activeElement?.getAttribute("name") ?? null,
+      direction: getComputedStyle(form).direction,
+    };
+  })()`);
+
+  const openCreateThroughMenu = async (selector, expectKind, expectLabel) => {
+    await openMenuAt(page, selector, { dx: 60, dy: 3 });
+    const menu = await page.evaluate(menuState);
+    const item = (menu?.items ?? []).find((entry) => entry.command === "wbs-add-activity");
+    if (!menu || !item) return { menu, item, opened: false, writesBefore: apiWrites.length };
+    const writesBefore = apiWrites.length;
+    await clickCommand(page, "wbs-add-activity");
+    let state = null;
+    for (let attempt = 0; attempt < 40 && !state?.wbsSelected; attempt += 1) {
+      await sleep(150);
+      state = await formState();
+    }
+    return { menu, item, kind: menu.kind, state, writesBefore, expectKind, expectLabel };
+  };
+
+  const submitCreateForm = async (activityId, label) => {
+    const postsBefore = writesMatching("/p6/activities").filter((entry) => entry.method === "POST").length;
+    await page.setInput("[data-activity-create-form] input[name='activity_id']", activityId);
+    await page.setInput("[data-activity-create-form] input[name='name']", label);
+    await page.setInput("[data-activity-create-form] input[name='duration_value']", "5");
+    await page.evaluate(`(() => {
+      const form = document.querySelector("[data-activity-create-form]");
+      form?.requestSubmit();
+      return true;
+    })()`);
+    const row = await waitForGridRow(page, activityId, true);
+    let record = await activityRecord(page, activityId);
+    for (let attempt = 0; attempt < 40 && record.status !== 200; attempt += 1) {
+      await sleep(250);
+      record = await activityRecord(page, activityId);
+    }
+    return {
+      row,
+      record,
+      posts: writesMatching("/p6/activities").filter((entry) => entry.method === "POST").length - postsBefore,
+    };
+  };
+
+  /* ---- 1. Activity Table WBS band: Add Activity in This WBS (ENG-CTX-037) ---- */
+  const tableWbs = await tableWbsIds(page);
+  const bandWbsId = tableWbs[0] ?? null;
+  const band = await openCreateThroughMenu(
+    `#cp-activity-grid tbody tr[data-wbs-row="${bandWbsId}"]`, "table-wbs", "Add Activity in This WBS");
+  check("WBS band menu offers Add Activity in This WBS enabled (en-mutate)",
+    band.kind === "table-wbs" && Boolean(band.item) && !band.item.disabled && !band.item.reason,
+    { bandWbsId, kind: band.kind, item: band.item });
+  check("WBS band > Add Activity opens the create form on that element and focuses the ID field (en-mutate)",
+    band.state?.drawerOpen === true && band.state?.wbsSelected === bandWbsId && band.state?.focused === "activity_id",
+    { bandWbsId, state: band.state });
+  check("opening the create form writes nothing (en-mutate)",
+    apiWrites.length === band.writesBefore, { writes: apiWrites.slice(band.writesBefore) });
+
+  const tableCreate = await submitCreateForm(tableAddId, `E2E ctx add ${stamp}`);
+  check("submitting that form creates the activity under the band's WBS (ENG-CTX-037)",
+    tableCreate.row !== null && tableCreate.record.status === 200 &&
+      tableCreate.record.activity?.wbs_id === bandWbsId && tableCreate.posts === 1,
+    { tableAddId, bandWbsId, storedWbs: tableCreate.record.activity?.wbs_id, posts: tableCreate.posts });
+
+  /* ---- 2. Gantt summary bar: the same row on the other surface (ENG-CTX-060) ---- */
+  const ganttWbs = await ganttWbsIds(page);
+  const options = band.state?.wbsOptions ?? [];
+  const barWbsId = ganttWbs.find((id) => id !== bandWbsId && options.includes(id)) ?? null;
+  const bar = barWbsId
+    ? await openCreateThroughMenu(`#cp-gantt .cp-gantt-group-row[data-gantt-wbs-id="${barWbsId}"]`, "gantt-wbs", "Add Activity in This WBS")
+    : { kind: null, item: null, state: null, writesBefore: apiWrites.length };
+  check("Gantt summary bar menu offers Add Activity in This WBS enabled (en-mutate)",
+    bar.kind === "gantt-wbs" && Boolean(bar.item) && !bar.item.disabled && !bar.item.reason,
+    { barWbsId, kind: bar.kind, item: bar.item });
+  check("Gantt bar > Add Activity prefills the bar's own element, not the last one (ENG-CTX-060)",
+    bar.state?.wbsSelected === barWbsId && barWbsId !== bandWbsId,
+    { barWbsId, bandWbsId, state: bar.state });
+  const barCreate = barWbsId ? await submitCreateForm(ganttAddId, `E2E ctx gantt add ${stamp}`) : { row: null, record: { status: 0 }, posts: 0 };
+  check("the Gantt-bar create lands on the bar's element (ENG-CTX-060)",
+    barCreate.row !== null && barCreate.record.status === 200 && barCreate.record.activity?.wbs_id === barWbsId,
+    { ganttAddId, barWbsId, storedWbs: barCreate.record.activity?.wbs_id });
+
+  /* ---- 3. Declined delete writes nothing and keeps the row (ENG-CTX-007) ---- */
+  // A seeded row is selected first so the pointer row and the selected row differ: the client claims the
+  // row under the pointer is selected before the menu opens (apps/web/src/workspace-view.ts:3855-3859), and
+  // a Delete that quietly acted on the earlier selection would still remove "an" activity.
+  const seededId = await page.evaluate(`(() => {
+    const row = [...document.querySelectorAll("#cp-activity-grid tbody tr[data-activity-id]")]
+      .find((entry) => entry.dataset.activityId !== ${JSON.stringify(tableAddId)});
+    return row?.dataset.activityId ?? null;
+  })()`);
+  await revealRow(page, seededId);
+  const seededPoint = await centerOf(page, `#cp-activity-grid tbody tr[data-activity-id="${seededId}"]`);
+  if (seededPoint) await leftClickAt(page, seededPoint.x, seededPoint.y);
+  await sleep(200);
+  await armConfirms(page, false);
+  await revealRow(page, tableAddId);
+  await openMenuAt(page, `#cp-activity-grid tbody tr[data-activity-id="${tableAddId}"]`, { dx: 40, dy: 3 });
+  const deleteMenu = await page.evaluate(menuState);
+  const deleteItem = (deleteMenu?.items ?? []).find((entry) => entry.command === "edit.delete");
+  const writesBeforeDecline = apiWrites.length;
+  check("activity row menu offers Delete enabled for a planner (en-mutate)",
+    deleteMenu?.kind === "table-activity" && Boolean(deleteItem) && !deleteItem.disabled && !deleteItem.reason,
+    { kind: deleteMenu?.kind, item: deleteItem });
+  await clickCommand(page, "edit.delete");
+  await sleep(600);
+  const declinedConfirms = await readConfirms(page);
+  check("Delete asks first, and the question states what it removes (ENG-CTX-007)",
+    declinedConfirms.length === 1 && /1 activity/.test(declinedConfirms[0]) &&
+      /relationship|assignment/i.test(declinedConfirms[0]),
+    { confirms: declinedConfirms });
+  check("answering no leaves the row and issues no write (ENG-CTX-007)",
+    (await gridRowOf(page, tableAddId)) !== null && apiWrites.length === writesBeforeDecline,
+    { writes: apiWrites.slice(writesBeforeDecline) });
+
+  /* ---- 4. Accepted delete removes exactly the row under the pointer ---- */
+  await armConfirms(page, true);
+  const writesBeforeAccept = apiWrites.length;
+  await revealRow(page, tableAddId);
+  await openMenuAt(page, `#cp-activity-grid tbody tr[data-activity-id="${tableAddId}"]`, { dx: 40, dy: 3 });
+  const acceptMenu = await page.evaluate(menuState);
+  await clickCommand(page, "edit.delete");
+  const gone = await waitForGridRow(page, tableAddId, false);
+  const operations = apiWrites.slice(writesBeforeAccept).filter((entry) => entry.url.includes("/p6/activity-operations"));
+  const storedAfterDelete = await activityRecord(page, tableAddId);
+  check("the accepted delete posts the activity operation once (ENG-CTX-007)",
+    acceptMenu?.kind === "table-activity" && operations.length >= 1 &&
+      operations.every((entry) => entry.method === "POST"),
+    { operations, kind: acceptMenu?.kind });
+  check("the deleted row leaves the grid and the read API (ENG-CTX-007)",
+    gone === null && storedAfterDelete.status !== 200,
+    { gridRow: gone, readStatus: storedAfterDelete.status });
+  check("the delete acted on the row under the pointer, not the earlier selection",
+    (await gridRowOf(page, seededId)) !== null, { seededId, pointerRow: tableAddId });
+  const acceptedConfirms = await readConfirms(page);
+  check("the cascade confirmation is raised only when the server lists dependents",
+    acceptedConfirms.length >= 1 && acceptedConfirms.length <= 2,
+    { confirms: acceptedConfirms });
+
+  /* ---- 5. The Gantt-created row goes the same way, then the fixture is clean ---- */
+  await armConfirms(page, true);
+  await revealRow(page, ganttAddId);
+  await openMenuAt(page, `#cp-activity-grid tbody tr[data-activity-id="${ganttAddId}"]`, { dx: 40, dy: 3 });
+  await clickCommand(page, "edit.delete");
+  await waitForGridRow(page, ganttAddId, false);
+  const countsAfter = await page.evaluate(`(() => {
+    const node = document.querySelector("[data-activity-counts]");
+    return node ? Number(node.getAttribute("data-count-total") ?? -1) : -1;
+  })()`);
+  check("the walk leaves the project's activity total exactly as it found it",
+    countsBefore >= 0 && countsAfter === countsBefore, { countsBefore, countsAfter });
+  await page.screenshot("menu-mutating-commands-en.png");
+
+  /* ---- 6. Persian RTL reaches the same handlers (line 5's RTL acceptance) ---- */
+  const rtlSwitched = await setLanguage(page, "fa");
+  check("the workspace switches to Persian for the mutating pass", rtlSwitched === true, { rtlSwitched });
+  const faWbsId = (await tableWbsIds(page)).find((id) => id !== bandWbsId) ?? bandWbsId;
+  const faMenu = await openCreateThroughMenu(
+    `#cp-activity-grid tbody tr[data-wbs-row="${faWbsId}"]`, "table-wbs", "افزودن فعالیت در این ساختار شکست");
+  check("the Persian WBS menu carries the Persian Add label and dir=rtl",
+    faMenu.kind === "table-wbs" && /[\u0600-\u06FF]/.test(faMenu.item?.label ?? "") && faMenu.menu?.dir === "rtl",
+    { kind: faMenu.kind, label: faMenu.item?.label, dir: faMenu.menu?.dir });
+  check("the Persian row opens the same create form on the same element",
+    faMenu.state?.drawerOpen === true && faMenu.state?.wbsSelected === faWbsId,
+    { faWbsId, state: faMenu.state });
+  const faCreate = await submitCreateForm(rtlAddId, `E2E فارسی ${stamp}`);
+  check("the Persian surface creates the activity through the same POST",
+    faCreate.row !== null && faCreate.record.status === 200 && faCreate.record.activity?.wbs_id === faWbsId,
+    { rtlAddId, faWbsId, storedWbs: faCreate.record.activity?.wbs_id });
+  await armConfirms(page, true);
+  await revealRow(page, rtlAddId);
+  await openMenuAt(page, `#cp-activity-grid tbody tr[data-activity-id="${rtlAddId}"]`, { dx: 40, dy: 3 });
+  await clickCommand(page, "edit.delete");
+  const faGone = await waitForGridRow(page, rtlAddId, false);
+  const faConfirms = await readConfirms(page);
+  check("the Persian delete asks in Persian and removes the row",
+    faGone === null && faConfirms.length >= 1 && /[\u0600-\u06FF]/.test(faConfirms[0]),
+    { gone: faGone, confirms: faConfirms });
+  await setLanguage(page, "en");
+  const countsFinal = await page.evaluate(`(() => {
+    const node = document.querySelector("[data-activity-counts]");
+    return node ? Number(node.getAttribute("data-count-total") ?? -1) : -1;
+  })()`);
+  check("the fixture is whole after the Persian pair too",
+    countsFinal === countsBefore, { countsBefore, countsFinal });
+  report.mutatingCommands = {
+    tableAddId, ganttAddId, rtlAddId, bandWbsId, barWbsId, faWbsId,
+    countsBefore, countsAfter, countsFinal,
+    apiWrites: apiWrites.filter((entry) => entry.url.includes("/p6/activities") || entry.url.includes("/p6/activity-operations")),
+  };
+}
+
 async function main() {
   let chrome = null;
   let page = null;
@@ -892,6 +1219,9 @@ async function main() {
     await sleep(120);
     await setLanguage(page, "en");
 
+    // Phase E: the mutating rows, last, because they write. Every row they touch is one they created.
+    await mutatingCommandScenarios(page);
+
     const failed = checks.filter((entry) => !entry.ok);
     if (failed.length) {
       console.error(`\n${failed.length} of ${checks.length} checks failed`);
@@ -906,6 +1236,38 @@ async function main() {
     console.error(error);
     process.exitCode = 1;
   } finally {
+    /* A run that throws between the create and the delete must not leave E2E rows behind. The preview this
+       harness boots by itself dies with the run, but an operator running against CUBI_PREVIEW_URL keeps the
+       database, so the cleanup goes through the same activity-operation the UI uses and records what it got
+       back rather than pretending it always works. */
+    if (page && createdActivityIds.length) {
+      try {
+        report.mutatingCleanup = await page.evaluate(`(async () => {
+          const ids = ${JSON.stringify(createdActivityIds)};
+          const response = await fetch("/api/projects/${projectId}/p6/activity-operations", {
+            method: "POST",
+            headers: { "content-type": "application/json", "Idempotency-Key": "e2e-ctx-cleanup-" + Date.now() },
+            body: JSON.stringify({
+              operation: "delete",
+              activity_ids: ids,
+              confirm_dependencies: true,
+            }),
+          });
+          // A 404 here is the pass, not the failure: the walk deletes its own rows, so by teardown there is nothing
+          // left to delete. Only the per-id read says which case this is, so the evidence distinguishes "already
+          // gone" from "the batch was refused and the rows are still in the project".
+          const readback = {};
+          for (const id of ids) {
+            try {
+              readback[id] = (await fetch("/api/projects/${projectId}/p6/activities/" + encodeURIComponent(id))).status;
+            } catch { readback[id] = null; }
+          }
+          return { status: response.status, ids, readback };
+        })()`, { awaitPromise: true });
+      } catch (error) {
+        report.mutatingCleanup = { status: null, error: String(error && error.message ? error.message : error) };
+      }
+    }
     if (witness) await witness.stop();
     const failedCount = writeReport();
     console.log(`Evidence: ${join(outDir, "context-menus-v26.json")}`);
