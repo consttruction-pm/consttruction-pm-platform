@@ -1577,3 +1577,95 @@ class TestTheHostedProjectContextIsResolved:
         }, request_id=4)
         assert refused["result"]["isError"] is True
         assert "GATEWAY_REVISION_REQUIRED" in refused["result"]["content"][0]["text"]
+
+
+class TestTheDeployedSurfaceCompositionDrift:
+    """§4 / U2: the deployed transport's exact discoverable set is a test, not a prose note.
+
+    ``test_the_hosted_set_is_counted_on_its_own_and_only_writes_are_gated`` pins that the deployed
+    ``tools/list`` answers 27 ids and that the gated half is exactly the six ``form_*`` writes, but no
+    leg names *which* 27 -- so swapping one discoverable read for another (count unchanged, every id
+    still catalogued, gated set untouched) would leave all of that green while a capability quietly
+    moved on or off the wire. This class pins the exact membership and the six ids the surface audit
+    records as bootable on an assistant surface yet absent from the deployed composition, so
+    composition parity has a detector rather than a comment. The offline side of those six -- which
+    surface carries each -- is pinned in ``tests/architecture/test_assistant_surface_census.py``.
+    LOCAL only: the deployed Postgres wire itself (the "live 94" the audit contrasts with this pinned
+    27) needs a DSN this host does not carry and §7 does not authorize against, so the seam closure
+    stays owner-gated (MISSION_83419_REPORT.md §9) -- this gate detects drift in the *testable* surface,
+    it does not boot the deployed runtime.
+    """
+
+    #: The Form Builder family plus the transport's own project selector -- nothing else is
+    #: discoverable over ``/api/mcp`` on the deployed composition. Measured on this tree, 27 ids.
+    DEPLOYED_IDS = frozenset(
+        {
+            "cubi_project_select",
+            "form_approval_status",
+            "form_clone",
+            "form_compare_versions",
+            "form_create",
+            "form_get_version",
+            "form_library_search",
+            "form_list",
+            "form_list_assignees",
+            "form_list_versions",
+            "form_preview",
+            "form_publish",
+            "form_read",
+            "form_report_analyze",
+            "form_report_compare",
+            "form_report_export",
+            "form_report_provenance",
+            "form_report_summarize",
+            "form_submission_list",
+            "form_submission_read",
+            "form_submission_search",
+            "form_submission_validate",
+            "form_submission_write",
+            "form_test_formula",
+            "form_update",
+            "form_validate",
+            "form_workflow",
+        }
+    )
+
+    #: Bootable on an assistant surface but not answered over the deployed transport (84216 §4 / U2).
+    AUDIT_GAP_IDS = frozenset(
+        {
+            "project.plan.create",
+            "project.comparison",
+            "scenario.simulate_impact",
+            "scenario.read_reflection",
+            "schedule.compare",
+            "progress.read",
+        }
+    )
+
+    def _deployed_names(self, world_fixture) -> set:
+        return _names(_list(world_fixture, _open(world_fixture))[1])
+
+    def test_the_deployed_transport_answers_exactly_the_pinned_membership(
+        self, world_fixture
+    ) -> None:
+        names = self._deployed_names(world_fixture)
+        assert len(names) == len(self.DEPLOYED_IDS) == 27, sorted(names)
+        assert names == self.DEPLOYED_IDS, (
+            f"discovered {sorted(names - self.DEPLOYED_IDS)}; "
+            f"lost {sorted(self.DEPLOYED_IDS - names)}"
+        )
+
+    def test_only_the_project_selector_is_discoverable_outside_the_form_family(
+        self, world_fixture
+    ) -> None:
+        # The deployed surface is form-scoped. A non-form id other than the transport's own selector
+        # reaching ``tools/list`` means the deployed composition started wiring a family it is not
+        # meant to carry -- exactly the half-bound service the composition's own comments refuse.
+        non_form = {n for n in self._deployed_names(world_fixture) if not n.startswith("form_")}
+        assert non_form == {"cubi_project_select"}, sorted(non_form)
+
+    def test_the_six_audit_gaps_are_absent_from_the_deployed_transport(
+        self, world_fixture
+    ) -> None:
+        names = self._deployed_names(world_fixture)
+        assert not (self.AUDIT_GAP_IDS & names), sorted(self.AUDIT_GAP_IDS & names)

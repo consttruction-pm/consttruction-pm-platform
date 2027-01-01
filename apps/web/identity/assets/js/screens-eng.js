@@ -7,9 +7,9 @@
 import { t, tr, fmtNum, fmtDate, fmtDateShort, money, pct, workingDaysBetween } from "./i18n.js";
 import { project, activities, activityDetails, activityCodeSets, udfDefs, baselines, wbsNodes, calendars } from "./data.js";
 import { buildRows, nodeStats, nodesById, nodePath, metaValue, rowsToActivities, hasActiveFilter, topNodes, nodeChildren } from "./eng-model.js";
-import { esc, icon, statusBadge, renderResources, renderActivities, renderWbs, renderGanttServed, renderRelationshipsServed, renderCosts, renderProgress, renderCalendars, renderEngReports, resBook } from "./screens-core.js";
+import { esc, icon, statusBadge, renderResources, renderActivities, renderWbs, renderGanttServed, renderRelationshipsServed, renderCostsServed, renderProgress, renderCalendars, renderEngReports, resBook } from "./screens-core.js";
 import { RES_TYPE_LABEL, RATE_TYPES, RATE_SOURCES } from "./resources.js";
-import { activitiesState, activitiesView, wbsState, wbsView, ganttState, ganttView, relationshipsState, relationshipsView } from "./source.js";
+import { activitiesState, activitiesView, wbsState, wbsView, ganttState, ganttView, relationshipsState, relationshipsView, costsState, costsView } from "./source.js";
 import { lineChart } from "./charts.js";
 import { computeSchedule, logicReport, workdaysBetween } from "./cpm.js";
 import { calendarBook, CAL_SCOPES } from "./calendars.js";
@@ -35,12 +35,12 @@ const meta = (state, id) => state.eng.meta[id] || {};
 export function renderEngineering(state, sub = "activities") {
   const L = state.lang;
   const askAi = `<button class="btn btn--sm btn--primary" type="button" data-action="open-assistant">${icon("spark", "icon-xs")}<span>${esc(t(L, "eng.askAi"))}</span></button>`;
-  /* Four of these tabs are the platform's own screens now: activities and wbs (map items 22, 23), the Gantt
-     track (map item 25) and the relationship network (map item 26), and Resources binds the register inside
+  /* Five of these tabs are the platform's own screens now: activities and wbs (map items 22, 23), the Gantt
+     track (item 25), the network (item 26) and the costs figures (item 27); Resources binds the register inside
      the same environment (map item 21). Every bound screen carries its own details card, so the sample dock —
      which spoke about an authored activity by its invented id — is not mounted on a bound route; on the
      relationships tab it would have put a prototype panel naming `A100` beside served edges. */
-  const boundDetails = ["activities", "wbs", "gantt", "relationships"].includes(sub);
+  const boundDetails = ["activities", "wbs", "gantt", "relationships", "costs"].includes(sub);
   const mobileDetails = !boundDetails && state.device !== "desktop" && state.eng.detailsOpen && state.eng.selectedId;
 
   let body;
@@ -50,7 +50,7 @@ export function renderEngineering(state, sub = "activities") {
   else if (sub === "activities") body = renderActivities(state);
   else if (sub === "gantt") body = renderGanttServed(state);
   else if (sub === "resources") body = `<div class="eng-sub">${legacyBar(state, sub)}${renderResources(state)}</div>`;
-  else if (sub === "costs") body = `<div class="eng-sub">${legacyBar(state, sub)}${renderCosts(state)}</div>`;
+  else if (sub === "costs") body = renderCostsServed(state);
   else if (sub === "progress") body = `<div class="eng-sub">${legacyBar(state, sub)}${renderProgress(state)}</div>`;
   else if (sub === "calendars") body = `<div class="eng-sub">${legacyBar(state, sub)}${renderCalendars(state)}</div>`;
   else if (sub === "baselines") body = renderBaselines(state);
@@ -95,9 +95,11 @@ export function renderEngineering(state, sub = "activities") {
               ? (((wbsView() || {}).nodes) || []).length
               : key === "gantt" && ganttState().status === "ready"
                 ? (((ganttView() || {}).rows) || []).length
-                : key === "relationships" && relationshipsState().status === "ready" ? (((relationshipsView() || {}).census) || {}).edges : null;
+                : key === "relationships" && relationshipsState().status === "ready"
+                  ? (((relationshipsView() || {}).census) || {}).edges
+                  : key === "costs" && costsState().status === "ready" ? (((costsView() || {}).census) || {}).rollups : null;
           const chip = boundCount != null ? `<span class="count">${fmtNum(L, boundCount)}</span>`
-            : key === "activities" || key === "wbs" || key === "gantt" || key === "relationships" ? "" : "";
+            : key === "activities" || key === "wbs" || key === "gantt" || key === "relationships" || key === "costs" ? "" : "";
           const href = key === "reports" ? "#/engineering/reports" : `#/engineering/${key}`;
           return `<a href="${href}" ${sub === key ? 'aria-current="page"' : ""}>${icon(ic, "icon-xs")}${esc(t(L, label))}${chip}</a>`;
         }).join("")}
@@ -131,7 +133,6 @@ function legacyBar(state, sub) {
   const L = state.lang;
   const items = {
     resources: [["assign", "eng.resourcesTools", "users"], ["level", "eng.levelResources", "chart"], ["export", "common.export", "download"]],
-    costs: [["accounts", "eng.costsTools", "coins"], ["export", "common.export", "download"]],
     progress: [["spotlight", "eng.progressTools", "clock"], ["export", "common.export", "download"]],
     calendars: [["add-calendar", "eng.addCalendar", "plus"], ["exceptions", "eng.calendarsTools", "calendar"]],
     reports: [["print", "common.print", "doc"], ["export", "common.export", "download"]],

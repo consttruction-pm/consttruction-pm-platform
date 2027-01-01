@@ -86,6 +86,39 @@ class HttpsTransport:
         except ssl.SSLError as exc:
             raise ProviderError(ErrorKind.NETWORK, None, "the provider TLS handshake failed", True) from exc
 
+    def get_json(
+        self,
+        url: str,
+        headers: Mapping[str, str],
+        *,
+        timeout: float,
+        abort: Optional[AbortFlag] = None,
+    ) -> HttpResponse:
+        """One GET, no body, no side effect — monitoring probes only
+        (mission 63844). Failures classify through the same table as POST."""
+        if abort is not None:
+            abort.raise_if_cancelled()
+        request = urllib.request.Request(url, method="GET")
+        for name, value in headers.items():
+            request.add_header(name, value)
+        try:
+            with urllib.request.urlopen(  # nosec - URL comes from validated profile
+                request, timeout=timeout, context=self._ssl_context
+            ) as response:
+                return HttpResponse(response.status, dict(response.headers.items()), response.read())
+        except urllib.error.HTTPError as error:
+            body = error.read() if hasattr(error, "read") else b""
+            return HttpResponse(error.code, dict(error.headers.items()) if error.headers else {}, body)
+        except (socket.timeout, TimeoutError) as exc:
+            raise ProviderError(ErrorKind.TIMEOUT, None, "the provider did not answer the probe within the time limit", True) from exc
+        except urllib.error.URLError as exc:
+            reason = getattr(exc, "reason", exc)
+            if isinstance(reason, (socket.timeout, TimeoutError)):
+                raise ProviderError(ErrorKind.TIMEOUT, None, "the provider did not answer the probe within the time limit", True) from exc
+            raise ProviderError(ErrorKind.NETWORK, None, "the provider endpoint could not be reached", True) from exc
+        except ssl.SSLError as exc:
+            raise ProviderError(ErrorKind.NETWORK, None, "the provider TLS handshake failed", True) from exc
+
     def post_stream(
         self,
         url: str,
@@ -131,6 +164,8 @@ def classify_status(status: int, body: bytes) -> None:
     """Turn a non-2xx HTTP status into a classified, retry-safe decision."""
     if status in (401, 403):
         raise ProviderError(ErrorKind.AUTH, status, "the provider rejected the configured credential", False)
+    if status == 402:
+        raise ProviderError(ErrorKind.INSUFFICIENT_FUNDS, status, "the provider account has no spendable balance for this request", False)
     if status == 429:
         raise ProviderError(ErrorKind.RATE_LIMIT, status, "the provider is rate limiting this account", False)
     if status == 408:

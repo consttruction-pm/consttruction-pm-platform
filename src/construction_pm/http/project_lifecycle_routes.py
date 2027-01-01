@@ -51,6 +51,11 @@ from ..ai_assistant_orchestration import (
 # is harmless to the native assistant: the turn route above this branch and
 # the deterministic parser it calls never touch ai_providers code.
 from ..ai_providers.contracts import ChatMessage as AIProviderChatMessage
+# The spending gate (mission 83419 WP-B, closes 63844 G3): provider tokens are
+# consumed only through an entitlement decision that is SEPARATE from the
+# engineering PROJECT_READ/PROJECT_WRITE licenses. None keeps today's
+# behaviour, named; a misbehaving hook denies fail-closed.
+from ..ai_entitlements import evaluate_ai_entitlement
 from ..backend_p0.api import BackendP0API
 from ..backend_p0.errors import BackendApplicationError
 from ..backend_p0.workspace_read import WorkspaceControlRoomReadService
@@ -617,6 +622,7 @@ class ProjectLifecycleHttpRoutes:
         ai_action_runtime: AIActionRuntime | None = None,
         ai_assistant_orchestrator: AIAssistantTurnOrchestrator | None = None,
         ai_provider_service: object | None = None,
+        ai_usage_entitlements: object | None = None,
         form_builder_api: object | None = None,
         project_summary_store: object | None = None,
         portfolio_store: object | None = None,
@@ -706,6 +712,7 @@ class ProjectLifecycleHttpRoutes:
         self._ai_action_runtime = ai_action_runtime
         self._ai_assistant_orchestrator = ai_assistant_orchestrator
         self._ai_provider_service = ai_provider_service
+        self._ai_usage_entitlements = ai_usage_entitlements
         self._form_builder_routes = (
             FormBuilderHttpRoutes(form_builder_api)  # type: ignore[arg-type]
             if form_builder_api is not None
@@ -11346,6 +11353,28 @@ class ProjectLifecycleHttpRoutes:
                     roles=session.roles,
                     session_id=session.session_id,
                 )
+                # WP-B (63844 G3): the spending gate, asked AFTER the project
+                # license still holds and BEFORE anything can reach a provider
+                # — no selection is remembered, no token is consumed on a
+                # denial. Fail-closed: a broken hook denies the turn.
+                entitlement = evaluate_ai_entitlement(
+                    self._ai_usage_entitlements,
+                    tenant_id=context.tenant_id,
+                    subject_id=session.user_id,
+                    project_id=context.project_id,
+                )
+                if not entitlement.allowed:
+                    self._ai_action_runtime.record_request_event(
+                        runtime_context,
+                        "provider_turn_entitlement_denied",
+                        metadata={
+                            "reason": entitlement.reason[:120],
+                            "source": entitlement.source[:64],
+                        },
+                    )
+                    return self._error(
+                        403, "AI_USAGE_NOT_ENTITLED", "error.ai_usage.not_entitled"
+                    )
                 if expected_revision != context.revision:
                     self._ai_action_runtime.record_request_event(
                         runtime_context,
