@@ -267,7 +267,18 @@ def test_a_database_recorded_through_the_previous_step_applies_the_store_registe
         72,
         73,
         74,
-    ]
+        75,
+        76,
+        77,
+        78,
+        79,
+        80,
+        81,
+        82,
+        83,
+        84,
+        85,
+        ]
     assert [step["name"] for step in report.applied] == [
         _STEP_NAME,
         "project-administration-summarize-periods",
@@ -289,7 +300,18 @@ def test_a_database_recorded_through_the_previous_step_applies_the_store_registe
         "project-website-report-columns",
         "mcp-project-selection-register",
         "project-website-scheme-elements",
-    ]
+        "identity-self-registered-account",
+        "ai-usage-ledger",
+        "ai-credit-pricing",
+        "ai-credit-settlement",
+        "ai-credit-sharing",
+        "portfolio-selection-session-table",
+        "scenario-reflection-registers",
+        "apply-actuals-registers",
+        "update-progress-register",
+        "constraint-register",
+        "resource-assignment-progress-columns",
+        ]
     assert report.failed == ()
     assert report.drift is None, report.drift
     assert sorted(report.already_applied) == list(range(1, _STEP_VERSION))

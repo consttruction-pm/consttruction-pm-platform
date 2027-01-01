@@ -416,7 +416,7 @@ from construction_pm.p6_mapping_registry import (
     PersistedP6Mapping,
     SQLiteP6MappingRegistryRepository,
 )
-from construction_pm.p6_primavera_xml_codec import P6PrimaveraXmlCodec
+from construction_pm.p6_interchange_adapter import interchange_codecs
 from construction_pm.leveling_log_api import LevelingLogService
 from construction_pm.leveling_log_persistence import SQLiteLevelingLogStore
 from construction_pm.p6_resource_capacity_read_api import P6ResourceCapacityReadAPI
@@ -427,6 +427,7 @@ from construction_pm.p6_resource_capacity_repository import (
     SQLiteP6ResourceCapacityRepository,
 )
 from construction_pm.p6_resource_rate_read_api import P6ResourceRateReadAPI
+from construction_pm.p6_resource_leveling_cost_service import cost_inputs_resolver_from
 from construction_pm.p6_resource_rate_write_api import P6ResourceRateWriteAPI
 from construction_pm.p6_resource_rate_repository import (
     P6ResourceRateApplicationService,
@@ -530,6 +531,7 @@ from .fixtures import (
     REGISTRY_VERSION,
     DemoProjectFixture,
 )
+from .identity_accounts import ensure_identity_accounts
 from .storage import (
     DEMO_PROJECT_MEMBER_USER_IDS,
     DEMO_USERS,
@@ -1580,6 +1582,14 @@ def seed_database(connection: sqlite3.Connection) -> None:
         tenant_id=PREVIEW_TENANT_ID,
         member_user_ids=DEMO_PROJECT_MEMBER_USER_IDS,
     )
+    # Admin > Users lists accounts, and the personas a reviewer signs in as are already
+    # project members with an account type. Projecting them here is what makes the window
+    # describe the environment it is showing instead of answering with an empty list.
+    ensure_identity_accounts(
+        repositories,
+        tenant_id=PREVIEW_TENANT_ID,
+        personas=DEMO_USERS,
+    )
     connection.commit()
 
 
@@ -2028,6 +2038,14 @@ def open_preview_runtime(
         store,
         tenant_id=PREVIEW_TENANT_ID,
         member_user_ids=DEMO_PROJECT_MEMBER_USER_IDS,
+    )
+    # Same idempotent pair as the reference projects: a preview database created before the
+    # demo identities were directory rows gains them on the next open, and an account an
+    # administrator already edited through the Users window is left exactly as it stands.
+    ensure_identity_accounts(
+        repositories,
+        tenant_id=PREVIEW_TENANT_ID,
+        personas=DEMO_USERS,
     )
     form_repository = SQLiteFormBuilderRepository(connection)
     form_binding_provider = PreviewFormBindingProvider(
@@ -3169,6 +3187,14 @@ def open_preview_runtime(
         checkout_lease=checkout_lease,
         transaction_manager=repositories.transaction_manager,
     )
+    # The provider demands its cost inputs before it computes a post-leveling
+    # recalculation, so the persisted rate facts and assignments are bound into
+    # the seam here exactly as the deployed runtime binds them.
+    cost_inputs_resolver = cost_inputs_resolver_from(
+        repositories.rates,
+        repositories.resource_assignments,
+        repositories.transaction_manager,
+    )
     app = build_project_lifecycle_wsgi_app(
         lifecycle_api=lifecycle_api,
         # One Comparisons service for both surfaces: this mount and the assistant tool above.
@@ -3180,6 +3206,7 @@ def open_preview_runtime(
         activity_master_repository=repositories.activities,
         id_lengths_policy=id_lengths_policy,
         data_limits_policy=data_limits_policy,
+        cost_inputs_resolver=cost_inputs_resolver,
         general_settings_policy=general_settings_policy,
         activity_operation_api=activity_operation_api,
         activity_progress_history_repository=repositories.progress_history,
@@ -3294,7 +3321,7 @@ def open_preview_runtime(
         p6_interchange_api=P6InterchangeAPI(
             mapping_service=repositories.mapping_service,
             authorization_policy=policy,
-            codecs={PREVIEW_INTERCHANGE_FORMAT: P6PrimaveraXmlCodec()},
+            codecs=interchange_codecs(),
         ),
         p6_role_api=P6RoleAPI(
             repositories.roles, policy, id_lengths=id_lengths_policy,

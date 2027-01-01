@@ -190,8 +190,8 @@ def test_the_step_holds_its_slot_behind_the_drift_settlement_register() -> None:
     assert step.revision == 1
     # Step 64 (the drift-settlement register) was appended behind this one under rule 2, so the tail
     # claim moves to that step while this one keeps its own slot.
-    assert PRODUCTION_STEPS[-1].version == _STEP_VERSION + 11
-    assert PRODUCTION_STEPS[-1].name == "project-website-scheme-elements"
+    assert PRODUCTION_STEPS[-1].version == _STEP_VERSION + 22
+    assert PRODUCTION_STEPS[-1].name == "resource-assignment-progress-columns"
     assert PRODUCTION_STEPS[_STEP_VERSION - 1].name == _STEP_NAME
     # The registers it follows, each appended under rule 2 rather than as a revision bump on a recorded
     # step: procurement owns 62, change-claim 61, the field register 60.
@@ -226,8 +226,18 @@ def test_a_database_recorded_through_step_62_applies_the_register_once() -> None
         _STEP_VERSION + 9,
         _STEP_VERSION + 10,
         _STEP_VERSION + 11,
-
-    ]
+        _STEP_VERSION + 12,
+        _STEP_VERSION + 13,
+        _STEP_VERSION + 14,
+        _STEP_VERSION + 15,
+        _STEP_VERSION + 16,
+        _STEP_VERSION + 17,
+        _STEP_VERSION + 18,
+        _STEP_VERSION + 19,
+        _STEP_VERSION + 20,
+        _STEP_VERSION + 21,
+        _STEP_VERSION + 22,
+        ]
     assert [step["name"] for step in report.applied] == [
         _STEP_NAME,
         "drift-settlement-register",
@@ -241,7 +251,18 @@ def test_a_database_recorded_through_step_62_applies_the_register_once() -> None
         "project-website-report-columns",
         "mcp-project-selection-register",
         "project-website-scheme-elements",
-    ]
+        "identity-self-registered-account",
+        "ai-usage-ledger",
+        "ai-credit-pricing",
+        "ai-credit-settlement",
+        "ai-credit-sharing",
+        "portfolio-selection-session-table",
+        "scenario-reflection-registers",
+        "apply-actuals-registers",
+        "update-progress-register",
+        "constraint-register",
+        "resource-assignment-progress-columns",
+        ]
     assert not report.failed, [entry["signature"] for entry in report.failed]
     assert report.drift is None, report.drift
     assert report.ledger_version == len(PRODUCTION_STEPS)

@@ -63,7 +63,7 @@ class FakeAssistantProvider:
         return self.result
 
 
-def build_routes(*, runtime_enabled=True, roles=frozenset({"project_admin"})):
+def build_routes(*, runtime_enabled=True, roles=frozenset({"project_admin"}), allow=True):
     now = datetime(2026, 10, 23, 12, 0, tzinfo=timezone.utc)
     session = AuthenticatedSession("session-1", "u1", "t1", frozenset(roles), now + timedelta(hours=1))
     api = ProjectLifecycleAPI(ProjectLifecycleService(Sessions(session), Projects(), default_project_policy()))
@@ -88,7 +88,9 @@ def build_routes(*, runtime_enabled=True, roles=frozenset({"project_admin"})):
 
     runtime = AIActionRuntime(
         store=store,
-        permission_adapter=UserConfiguredAIActionPermissionAdapter(lambda: (grant,)),
+        permission_adapter=UserConfiguredAIActionPermissionAdapter(
+            lambda: (grant,) if allow else ()
+        ),
         audit_sink=store,
         tools=[AIActionToolDefinition(
             tool_name="activity.create", action="create", resource_domain="activities",
@@ -207,6 +209,54 @@ def test_read_only_project_user_cannot_inspect_actionable_proposal_payloads():
     status, _, body = request(routes, "/api/projects/p1/ai/actions/proposals", {}, method="GET")
     assert status == 403
     assert json.loads(body)["code"] == "AUTHORIZATION_PERMISSION_DENIED"
+
+
+def test_the_tools_catalog_reads_the_registry_and_names_what_this_subject_may_propose():
+    """F-11: ``GET .../ai/actions/tools`` answered 404 before this read existed.
+
+    The catalog is the registry the runtime already holds -- a client cannot
+    choose a tool's privilege or approval policy -- plus the permission
+    adapter's own answer for this subject, so a client sees the refusal it would
+    get before sending a proposal.
+    """
+
+    routes, _, _ = build_routes()
+    status, _, body = request(routes, "/api/projects/p1/ai/actions/tools", {}, method="GET")
+    assert status == 200, body
+    payload = json.loads(body)
+    assert payload["contract_version"] == "ai-action-runtime.v1"
+    tools = {tool["tool_name"]: tool for tool in payload["tools"]}
+    assert set(tools) == {"activity.create"}
+    entry = tools["activity.create"]
+    assert entry["action"] == "create"
+    assert entry["resource_domain"] == "activities"
+    assert entry["requires_human_approval"] is True
+    assert entry["permitted"] is True
+    assert entry["input_schema"]["required"] == ["name"]
+    assert entry["output_schema"] is None
+
+
+def test_the_tools_catalog_reports_a_refusal_it_would_get_instead_of_hiding_it():
+    routes, _, _ = build_routes(allow=False)
+    status, _, body = request(routes, "/api/projects/p1/ai/actions/tools", {}, method="GET")
+    assert status == 200, body
+    tools = json.loads(body)["tools"]
+    assert [tool["tool_name"] for tool in tools] == ["activity.create"]
+    assert tools[0]["permitted"] is False
+
+
+def test_a_read_only_user_cannot_read_the_tools_catalog_either():
+    routes, _, _ = build_routes(roles=frozenset({"viewer"}))
+    status, _, body = request(routes, "/api/projects/p1/ai/actions/tools", {}, method="GET")
+    assert status == 403
+    assert json.loads(body)["code"] == "AUTHORIZATION_PERMISSION_DENIED"
+
+
+def test_an_unknown_ai_action_read_is_still_refused():
+    routes, _, _ = build_routes()
+    status, _, body = request(routes, "/api/projects/p1/ai/actions/nope", {}, method="GET")
+    assert status == 404
+    assert json.loads(body)["code"] == "ROUTE_NOT_FOUND"
 
 
 

@@ -124,6 +124,7 @@ from ..coaching_persistence import PostgresCoachingSessionStore
 from ..ai_action_report_intelligence_tools import ReportToolDependencies
 from ..ai_gateway import CapabilityRegistry, UniversalCapabilityGateway
 from ..ai_gateway_persistence import PostgresAIGatewayStore
+from ..ai_usage_ledger import PostgresUsageLedger
 from ..gateway_engineering_authorization import EngineeringGatewayAuthorizer
 from ..qoder_capability_registration import (
     register_qoder_agent_capabilities,
@@ -222,8 +223,12 @@ from ..threshold_metrics import ProjectMetricReader
 from ..threshold_persistence import PostgresThresholdStore
 from ..tracking_layout_persistence import PostgresTrackingLayoutStore
 from ..application.authorization import (
+    AuthorizationContext,
+    AuthorizationError,
+    Permission,
     RoleBasedAuthorizationPolicy,
     default_role_permissions,
+    is_platform_owner,
 )
 from ..application.project_lifecycle import ProjectLifecycleService
 from ..application.project_lifecycle_api import ProjectLifecycleAPI
@@ -233,6 +238,7 @@ from ..backend_p0.workspace_read_provider import PersistedWorkspaceReadProvider
 from ..http.production_composition import (
     build_project_lifecycle_wsgi_app,
     compose_comparisons_service,
+    compose_scenario_services,
     compose_tracking_read_api,
     compose_update_progress_service,
 )
@@ -272,13 +278,12 @@ from ..p6_activity_step_repository import (
     PostgresP6ActivityStepRepository,
     P6ActivityStepApplicationService,
 )
+from ..p6_interchange_adapter import interchange_codecs
 from ..p6_interchange_api import P6InterchangeAPI
 from ..p6_mapping_registry import (
-    P6MappingFormat,
     P6MappingRegistryApplicationService,
     PostgresP6MappingRegistryRepository,
 )
-from ..p6_primavera_xml_codec import P6PrimaveraXmlCodec
 from ..resource_security import resource_security_from_connection
 from ..p6_resource_master_repository import PostgresP6ResourceRepository
 from ..p6_resource_rate_read_api import P6ResourceRateReadAPI
@@ -286,6 +291,7 @@ from ..p6_resource_rate_repository import (
     P6ResourceRateApplicationService,
     PostgresP6ResourceRateRepository,
 )
+from ..p6_resource_leveling_cost_service import cost_inputs_resolver_from
 from ..p6_resource_rate_write_api import P6ResourceRateWriteAPI
 from ..p6_resource_read_api import P6ResourceReadAPI
 from ..p6_resource_spread_api import P6ResourceSpreadAPI
@@ -807,11 +813,63 @@ class PostgresAIPermissionAdapter:
     the authoritative identity row and project membership instead, and rejects
     a user who is inactive, locked, expired, in another tenant, not a member of
     the project, or holding a stale project revision.
+
+    The standing question ("may this subject act in this project") is answered
+    by the product's one authorization decision -- ``RoleBasedAuthorizationPolicy``
+    over the same membership grant ``ProjectAccessService.grant_for`` returns to
+    every REST surface -- rather than by a second model of role tokens. Line 4
+    measured the difference: a self-registered Pro User owning its project
+    (``project_level: write``, ``is_project_owner: true``) created an activity
+    over REST and was then refused ``activity.create`` with
+    ``AI_TOOL_NOT_PERMITTED``, because the tokens on its session
+    (``pro_user``/``viewer``) name no legacy role. The policy reads the grant the
+    owner recorded, so one session answers the same way through the assistant as
+    through REST: an owner and a write-level member may ask (``ASSISTANT_ACTION``
+    is a write-level permission), a read-level member may not, an unclassified
+    project keeps the role-token authority it already had, and the platform
+    owner holds every project-scoped permission of its tenant. The tool
+    allow-list below is unchanged: only the approval-gated ``activity.create``
+    create is proposed through this adapter.
     """
 
-    def __init__(self, identity_store: Any, projects: Any) -> None:
+    def __init__(
+        self,
+        identity_store: Any,
+        projects: Any,
+        *,
+        policy: Any = None,
+        access: Any = None,
+    ) -> None:
         self._identity = identity_store
         self._projects = projects
+        self._policy = policy
+        self._access = access
+
+    def _may_act(self, user: Any, proposal: AIActionProposal) -> bool:
+        """The product's project-standing decision for this subject.
+
+        A missing policy or grant resolver keeps the old refusal rather than
+        inventing authority this deployment cannot verify.
+        """
+
+        if self._policy is None:
+            return False
+        grant = None
+        if self._access is not None:
+            grant = self._access.grant_for(
+                proposal.tenant_id, proposal.project_id, user.user_id
+            )
+        context = AuthorizationContext(
+            tenant_id=proposal.tenant_id,
+            project_id=proposal.project_id,
+            user_id=user.user_id,
+            roles=frozenset(user.roles),
+            account_type=str(getattr(user, "account_type", "") or ""),
+        ).with_grant(grant)
+        try:
+            return bool(self._policy.is_allowed(context, Permission.ASSISTANT_ACTION))
+        except AuthorizationError:
+            return False
 
     def allowed(
         self, proposal: AIActionProposal, *, subject_id: str | None = None
@@ -828,15 +886,19 @@ class PostgresAIPermissionAdapter:
         project = self._projects.get_for_user(
             proposal.tenant_id, proposal.project_id, subject_id
         )
+        if project is None:
+            # The platform owner reaches every project of its tenant without a
+            # membership row, exactly as ``_project_for_session`` answers.
+            lookup = getattr(self._projects, "get_for_platform_owner", None)
+            if callable(lookup) and is_platform_owner(frozenset(user.roles)):
+                project = lookup(proposal.tenant_id, proposal.project_id)
         if project is None or str(project.revision) != proposal.project_revision_id:
             return False
         if proposal.action != "create" or not proposal.requires_human_approval:
             return False
-        if proposal.tool_name == "activity.create":
-            return proposal.resource_domain == "activities" and bool(
-                {"planner", "project_admin"} & set(user.roles)
-            )
-        return False
+        if proposal.tool_name != "activity.create" or proposal.resource_domain != "activities":
+            return False
+        return self._may_act(user, proposal)
 
 
 # SQLSTATE families that mean "the connection failed", not "the request
@@ -1228,6 +1290,17 @@ class ProductionRuntime:
         resource_rate_service = P6ResourceRateApplicationService(
             resource_rate_repository, transaction_manager
         )
+        # The schedule provider demands its cost inputs before it computes a
+        # post-leveling recalculation (DATE_BASED with recalculate_resource_costs),
+        # so the persisted rate facts and assignments are bound into the seam here.
+        # The evaluator still reads no repository, and a project whose facts price
+        # nothing is refused with the provider's own code rather than priced at an
+        # assumed zero (G57530-01 ch. 9 leveling cost rules).
+        cost_inputs_resolver = cost_inputs_resolver_from(
+            resource_rate_repository,
+            resource_assignment_repository,
+            transaction_manager,
+        )
         # G57530-01 §9 pp. 58/79: the Users dialog's resource grant. One object
         # backs every surface that reports it, so the resource register and the
         # Resource Explorer read cannot name different security modes.
@@ -1315,15 +1388,15 @@ class ProductionRuntime:
             policy,
         )
         # Interchange import/export (Help G57535-02 documents XER/XML/MPX).
-        # The codec map starts with PRIMAVERA_XML matching the preview;
-        # additional codecs can be added as production needs arise.
+        # The codec map is every codec the package writes: XER, MPX, MS Project XML, XLS and
+        # XLSX sat tested beside an API that answered them UNSUPPORTED_INTERCHANGE_FORMAT.
         mapping_registry_service = P6MappingRegistryApplicationService(
             mapping_registry_repository, transaction_manager
         )
         p6_interchange_api = P6InterchangeAPI(
             mapping_service=mapping_registry_service,
             authorization_policy=policy,
-            codecs={P6MappingFormat.PRIMAVERA_XML: P6PrimaveraXmlCodec()},
+            codecs=interchange_codecs(),
         )
         # One registry builder for the query and the publisher: the evaluator
         # and the workspace projection must read the same durable calendars.
@@ -1612,7 +1685,10 @@ class ProductionRuntime:
             connection, placeholder="%s", initialize=False
         )
         ai_permission_adapter = PostgresAIPermissionAdapter(
-            self.identity.store, PostgresProjectRepository(connection)
+            self.identity.store,
+            project_repository,
+            policy=policy,
+            access=project_access,
         )
         global_change_store = PostgresGlobalChangeStore(connection)
         # No ``initialize()`` here: the registers belong to migration step 48
@@ -1886,12 +1962,33 @@ class ProductionRuntime:
             project_access=project_access,
             clock=lambda: datetime.now(timezone.utc),
         )
-        # The same compose helper the Comparisons window's mount uses. On this Postgres deployment
-        # it returns None, because the run register is the scenario store on the Activity Master's
-        # own SQLite connection and the deployed Activity Master is the request-scoped proxy, so
-        # neither ``/api/projects/<id>/p6/comparisons`` nor `schedule.compare` is mounted here --
-        # the window and the id are absent together rather than one of them half-bound, exactly as
-        # the deployed runtime carries `tracking.read` and not `progress.read`.
+        # The Scenario family is composed once here, on the deployment's own request-scoped
+        # Postgres repositories, and the very same objects then serve three surfaces: the merge
+        # dialog's middleware below, the Comparisons window's routes, and the assistant's
+        # ``schedule.compare``. A reflection journal is append-only state that the merge dialog
+        # writes and the window reads back, so two construction sites would be two authorities
+        # over one register -- which is why ``compose_comparisons_service`` takes the already-built
+        # ``differences`` and store instead of making its own. Before this the family existed only
+        # in ``preview/runtime.py``, so every ``/scenario/*`` endpoint the shipped web client calls
+        # fell through the middleware-less app to the lifecycle router and answered
+        # ROUTE_NOT_FOUND on the deployment while passing in the preview.
+        scenario_family = compose_scenario_services(
+            activities=activity_repository,
+            wbs=wbs_repository,
+            relationships=relationship_repository,
+            baselines=baseline_repository,
+            baseline_activities=baseline_activity_repository,
+            baseline_role_assignments=baseline_role_assignment_repository,
+            lifecycle_api=lifecycle_api,
+            policy=policy,
+            transactions=transaction_manager,
+            checkout_lease=checkout_lease,
+            baseline_capture=baseline_capture_api,
+            data_limits=data_limits_policy,
+            id_lengths=id_lengths_policy,
+            audit_recorder=central_audit_recorder,
+            clock=None,
+        )
         ai_comparisons_service = compose_comparisons_service(
             activities=activity_repository,
             wbs=wbs_repository,
@@ -1899,12 +1996,79 @@ class ProductionRuntime:
             lifecycle_api=lifecycle_api,
             audit_recorder=central_audit_recorder,
             clock=None,
+            differences=None if scenario_family is None else scenario_family[1],
+            runs=None if scenario_family is None else scenario_family[3],
         )
         ai_schedule_compare_dependencies = (
             ScheduleCompareDependencies(comparisons=ai_comparisons_service)
             if ai_comparisons_service is not None
             else None
         )
+        # ``scenario.read_reflection`` answers from the same three service objects the dialog is
+        # mounted with, which is the whole point of composing the family once above: the assistant
+        # and the register cannot disagree about which difference run is the stored one, or about
+        # a merge blocker. Read-only by construction -- the tool refuses a write-shaped payload
+        # rather than ignoring it -- so the hosted engine gains the reflection reads the preview
+        # already answers and no new write path. Imported here because the module resolves its
+        # services through ``construction_pm.scenario_api``, which pulls in ``preview.storage``.
+        ai_scenario_read_dependencies = None
+        if scenario_family is not None:
+            from ..ai_action_scenario_read_tools import ScenarioReadDependencies
+
+            ai_scenario_read_dependencies = ScenarioReadDependencies(
+                scenario_service=scenario_family[0],
+                merge=scenario_family[2],
+                difference=scenario_family[1],
+            )
+        # The write half of the same studio. ``scenario.simulate_impact`` creates a reflection
+        # through the Scenario Service, applies the proposed changes to that copy, publishes a real
+        # schedule snapshot and answers with the difference -- so it is the assistant's version of the
+        # What-If dialog this branch just mounted, and it was absent here only because the registry
+        # builds one tool per dependency handed and this call handed none. Every object below is the
+        # one the deployment already routes through (one lifecycle, one snapshot publication, one
+        # settings register, one calendar register), which is what makes the reflection the proposal
+        # writes the same journal the merge dialog then offers to apply. The tool's own guard decides
+        # the shape: activity repository, idempotency store and this manager must be the *same*
+        # request connection, because a simulation whose calendar copy committed apart from its
+        # activity writes would leave a half-changed reflection. The assignment service is built with
+        # no manager for the same reason the ``calendar_assignment`` dependency states below -- the AI
+        # runtime owns the execution transaction -- and it is approval-gated (``action="create"``,
+        # ``requires_human_approval=True``), so nothing here executes without a decision record.
+        ai_scenario_simulation_dependencies = None
+        if scenario_family is not None:
+            from ..ai_action_scenario_tools import ScenarioSimulationDependencies
+
+            ai_scenario_simulation_dependencies = ScenarioSimulationDependencies(
+                scenario_service=scenario_family[0],
+                difference=scenario_family[1],
+                lifecycle=lifecycle_api,
+                publication_api=schedule_snapshot_publication_api,
+                schedule_facts_provider=published_schedule_facts,
+                activity_api=activity_api,
+                calendar_api=P6CalendarAPI(
+                    calendar_master_repository,
+                    calendar_snapshot_repository,
+                    calendar_exception_repository,
+                    policy,
+                    work_hours_repository=calendar_work_hours_repository,
+                    transaction_manager=transaction_manager,
+                ),
+                settings_repository=schedule_settings_repository,
+                relationship_api=P6RelationshipAPI(
+                    relationship_repository,
+                    policy,
+                    activity_repository,
+                    checkout_lease=checkout_lease,
+                ),
+                calendar_assignment=P6CalendarAssignmentAPI(
+                    assignment_repository=calendar_assignment_repository,
+                    calendar_repository=calendar_master_repository,
+                    snapshot_repository=calendar_snapshot_repository,
+                    activity_repository=activity_repository,
+                    authorization_policy=policy,
+                    transaction_manager=None,
+                ),
+            )
         # The durable scheduling run is the opposite case: it exists here and nowhere else, and it
         # is composed *inside* the lifecycle app below, against the provider that carries the
         # leveling recorder and the cost-input resolver. Rebuilding one on this side of the seam
@@ -1974,12 +2138,23 @@ class ProductionRuntime:
                 audit=ai_audit_dependencies,
                 knowledge=ai_knowledge_dependencies,
                 progress=ai_progress_dependencies,
-                # None on this deployment, by measurement rather than by design: the window's run
-                # register is the scenario store on a SQLite connection and the deployed Activity
-                # Master is the Postgres proxy, so ``compose_comparisons_service`` above answers
-                # ``None`` and neither ``/api/projects/<id>/p6/comparisons`` nor ``schedule.compare``
-                # exists here. Preview, which runs the same mount on SQLite, carries the id.
+                # The same object the window's routes serve from, built over the deployment's
+                # Postgres scenario register: ``compose_comparisons_service`` above takes the
+                # differences service and store the Scenario family already made, so the
+                # assistant's ``schedule.compare`` and ``/api/projects/<id>/p6/comparisons`` read
+                # and record one journal rather than two. Before that helper answered the engine
+                # (and the family was composed only in the preview), this id was absent here and
+                # present in Preview -- which is how a comparison could be listed but never opened.
                 schedule_compare=ai_schedule_compare_dependencies,
+                # The reflection reads, over the same family: absent here until the scenario store
+                # was mounted, so the connector and the native assistant listed no
+                # ``scenario.read_reflection`` on the deployment while Preview answered it.
+                scenario_read=ai_scenario_read_dependencies,
+                # The simulation over the very same family: ``scenario.simulate_impact`` was a
+                # Preview-only tool id, so the hosted assistant could read a reflection and compare a
+                # schedule but could not propose one, while the dialogs this branch mounted answer the
+                # identical write through the product API.
+                scenario_simulation=ai_scenario_simulation_dependencies,
                 # Present here and absent on the preview and the connector, which compose no
                 # durable register at all: they pass neither a scheduling-job repository nor a
                 # runner, so ``SchedulingJobAPI`` does not exist to be handed over.
@@ -2388,8 +2563,12 @@ class ProductionRuntime:
         mcp_project_selection = PostgresMCPProjectSelectionStore(connection)
         self.api_app = build_project_lifecycle_wsgi_app(
             lifecycle_api=lifecycle_api,
-            # One Comparisons service for both surfaces: this mount and the assistant tool above.
-            # ``None`` on the Postgres deployment, where neither is mounted.
+            # Mission 83419 WP-A: durable AI usage accounting on this very
+            # connection — the ai_usage_ledger relation is created by
+            # migration step 75, constructed here, never DDL'd at boot.
+            ai_usage_ledger=PostgresUsageLedger(connection),
+            # One Comparisons service for both surfaces: this mount and the assistant tool
+            # above read the same run register, so a compared run is a listed run.
             comparisons_service=ai_comparisons_service,
             snapshot_repository=snapshot_repository,
             calendar_registry_factory=calendar_registry_factory,
@@ -2518,6 +2697,16 @@ class ProductionRuntime:
             # payload as in the summarizer's spreads (G57535-02 ch. 12 printed p. 5,
             # ch. 14 printed p. 72).
             general_settings_policy=general_settings_policy,
+            # Without these the composition builds its activity and WBS master APIs on
+            # ``limits_or_defaults``: the tabs' widest length, not the saved maximum.
+            id_lengths_policy=id_lengths_policy,
+            data_limits_policy=data_limits_policy,
+            # Built above for the assistant's constraint tools; mounting it is what makes the
+            # activity dialog's Constraints table reachable on the hosted engine.
+            constraint_master_repository=constraint_repository,
+            # Same seam for the deployed schedule: without it a DATE_BASED run that
+            # asks for cost recalculation is refused instead of recalculated.
+            cost_inputs_resolver=cost_inputs_resolver,
             p6_layout_definition_api=P6LayoutDefinitionAPI(layout_repository, policy),
             risk_api=risk_api,
             threshold_api=threshold_api,
@@ -2673,8 +2862,37 @@ class ProductionRuntime:
             lifecycle_api=lifecycle_api,
             clock=lambda: datetime.now(timezone.utc),
             data_date_provider=_workbench_data_date,
-            capabilities=WorkbenchCapabilities(proposal_execution=True),
+            capabilities=WorkbenchCapabilities(
+                proposal_execution=True,
+                # ``ai_workbench/studios.py`` makes this flag the record of what the runtime
+                # actually composed: a deployment that mounts ``ScenarioHttpMiddleware`` may not
+                # advertise a blocked What-If studio, and one whose family refused may not
+                # advertise a live one. Read from the same object the mount is guarded by.
+                scenario_service=scenario_family is not None,
+            ),
         )
+        # The reflection dialogs: Create Reflection with its Copy Baselines sheet (Help
+        # G57535-02 printed p.19-20 of 61) and Merge Reflection into Source Project behind the
+        # Preview Changes to Project dialog (printed p.112-114 of 187, p.21-22 of 61), plus the
+        # Projects register's read-only Source Project column over /api/scenario/source-links
+        # (printed p.24 of 61). Mounted only when the family composed above exists, so a
+        # deployment that cannot back the journal keeps answering ROUTE_NOT_FOUND for it instead
+        # of serving a dialog whose merge writes nothing. The middleware owns only its own paths
+        # and resolves the session from the same cp_session cookie the rest of the product uses;
+        # no privilege, checkout or selection rule lives here (DEC-010).
+        # Imported here for the same reason the preview runtime imports it there:
+        # ``scenario_routes`` pulls ``scenario_api``, which resolves its clock through
+        # ``construction_pm.preview.storage`` -- a module-level import would make this
+        # deployment module unimportable in that order.
+        if scenario_family is not None:
+            from construction_pm.http.scenario_routes import ScenarioHttpMiddleware
+
+            self.api_app = ScenarioHttpMiddleware(
+                self.api_app,
+                scenarios=scenario_family[0],
+                merge=scenario_family[2],
+                lifecycle_api=lifecycle_api,
+            )
         self.web_app = ProductionWebApp(
             api_app=self.api_app,
             identity=self.identity,

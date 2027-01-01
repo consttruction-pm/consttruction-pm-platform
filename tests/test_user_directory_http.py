@@ -5,7 +5,9 @@ drives the real routes the Users window calls against the same composition the
 deployed Preview runs (:func:`open_preview_runtime`), so a green result means the
 surface is reachable and enforced end to end. Every account created here is
 deleted again before the test returns, and the last assertion of each cycle
-confirms the list is back to what it was.
+confirms the list is back to what it was - which, since the preview ships its
+demo identities as real directory rows (``construction_pm.preview.identity_accounts``),
+means the accounts this file created are gone, not that the window lists nobody.
 
 Guide basis: Administration Guide G57530-01, Chapter 8, PDF pages 58-78.
 """
@@ -17,9 +19,12 @@ from io import BytesIO
 from pathlib import Path
 
 from construction_pm.identity_session import verify_password
+from construction_pm.preview.identity_accounts import demo_accounts
 from construction_pm.preview.runtime import open_preview_runtime
 from construction_pm.preview.storage import (
+    DEMO_USERS,
     DEMO_USERS_BY_ROLE,
+    DEMO_USER_IDS,
     PREVIEW_TENANT_ID,
     DemoUser,
 )
@@ -71,6 +76,38 @@ def _json(body: bytes) -> dict:
     return json.loads(body)
 
 
+# The demo identities are directory rows now, so the window lists six accounts before a test
+# writes anything. These helpers keep every "the list is back to what it was" assertion about the
+# accounts that test created - which is what those assertions always meant - and they subtract the
+# shipped rows rather than ignoring them, so a seeded account that changes shape still fails here.
+SEED_ROWS = demo_accounts(DEMO_USERS)
+SEED_IDS = frozenset(DEMO_USER_IDS)
+SEED_LOGINS = frozenset(row.login_name for row in SEED_ROWS)
+SEED_MODULE_TOTALS = {
+    module_key: sum(1 for row in SEED_ROWS if module_key in row.modules)
+    for module_key in ("engineering", "enterprise")
+}
+
+
+def _rows(body: bytes) -> list[dict]:
+    return list(_json(body)["users"])
+
+
+def _created_rows(body: bytes) -> list[dict]:
+    return [user for user in _rows(body) if user["user_id"] not in SEED_IDS]
+
+
+def _created_logins(body: bytes) -> list[str]:
+    return [user["login_name"] for user in _created_rows(body)]
+
+
+def _created_names(view: dict, module_key: str) -> list[str]:
+    """The Count strip's (p. 74) login list for one module, demo accounts removed."""
+
+    names = (view["counts"][module_key] or {}).get("login_names") or []
+    return [name for name in names if name not in SEED_LOGINS]
+
+
 def _create(runtime, cookie: str, **fields):
     body = {
         "login_name": "temp.user",
@@ -89,8 +126,28 @@ def test_users_window_lists_accounts_modules_and_counts(tmp_path: Path) -> None:
         assert status == 200, body[:400]
         data = _json(body)
         assert data["contract_version"] == "p6-administration-api.v1"
-        assert data["users"] == []
-        # p. 60: Module Access offers one row per product the account can enter.
+        # The accounts the preview environment is built on are directory rows, in the order the
+        # window sorts them (p. 73: the list is by login name), and none of them is the platform
+        # owner, so every one of them is manageable from here.
+        assert [user["login_name"] for user in data["users"]] == sorted(SEED_LOGINS)
+        assert {user["user_id"] for user in data["users"]} == set(SEED_IDS)
+        assert all(user["protected"] is False for user in data["users"]), data["users"]
+        # The signed-in account is among them, which is the row the window badges as "you" and the
+        # one whose Module Access an administrator comes here to read.
+        assert data["current_user_id"] in {user["user_id"] for user in data["users"]}
+        # p. 60: Module Access offers one row per product the account can enter, and the Free User
+        # - which storage states has no entry into the Engineering environment - enters neither.
+        grants = {
+            user["login_name"]: [
+                key for key, granted in sorted(user["module_access"].items()) if granted
+            ]
+            for user in data["users"]
+        }
+        assert grants["preview-free"] == []
+        assert grants["preview-enterprise"] == ["engineering", "enterprise"]
+        assert grants["preview-planner"] == ["engineering"]
+        assert data["counts"]["engineering"]["total"] == SEED_MODULE_TOTALS["engineering"]
+        assert data["counts"]["enterprise"]["total"] == SEED_MODULE_TOTALS["enterprise"]
         assert [module["key"] for module in data["modules"]] == ["engineering", "enterprise"]
         assert all(module["page"] == 60 for module in data["modules"])
         assert set(data["counts"]) == {"engineering", "enterprise"}
@@ -140,12 +197,16 @@ def test_full_account_cycle_through_the_window(tmp_path: Path) -> None:
 
         status, body = _request(runtime.app, "GET", f"{BASE}/users", cookie=owner)
         listed = _json(body)
-        assert [user["login_name"] for user in listed["users"]] == ["temp.user"]
-        assert listed["counts"]["engineering"] == {
-            "total": 1,
-            "login_names": ["temp.user"],
-        }
-        assert listed["counts"]["enterprise"]["total"] == 0
+        assert _created_logins(body) == ["temp.user"]
+        # p. 74: the Count strip names the logins that hold each module, and its total is the
+        # length of that same list; the account added without an Enterprise checkbox shows up on
+        # the Engineering row only.
+        assert _created_names(listed, "engineering") == ["temp.user"]
+        assert listed["counts"]["engineering"]["total"] == len(
+            listed["counts"]["engineering"]["login_names"]
+        )
+        assert _created_names(listed, "enterprise") == []
+        assert listed["counts"]["enterprise"]["total"] == SEED_MODULE_TOTALS["enterprise"]
 
         # The Account tab: personal name, email and the calendar resource (p. 73).
         status, body = _request(
@@ -273,11 +334,14 @@ def test_full_account_cycle_through_the_window(tmp_path: Path) -> None:
         assert status == 200, body[:400]
         assert _json(body)["deleted"]["login_name"] == "temp.user"
         status, body = _request(runtime.app, "GET", f"{BASE}/users", cookie=owner)
-        assert _json(body)["users"] == []
-        assert _json(body)["counts"] == {
-            "engineering": {"total": 0, "login_names": []},
-            "enterprise": {"total": 0, "login_names": []},
-        }
+        assert _created_logins(body) == []
+        after = _json(body)
+        assert _created_names(after, "engineering") == []
+        assert _created_names(after, "enterprise") == []
+        # The Count strip is back to the shipped accounts' totals it started from, which is the proof
+        # the delete took the account's module rows with it rather than leaving a phantom tally.
+        assert after["counts"]["engineering"]["total"] == SEED_MODULE_TOTALS["engineering"]
+        assert after["counts"]["enterprise"]["total"] == SEED_MODULE_TOTALS["enterprise"]
         for table in (
             "identity_users",
             "user_security_profiles",
@@ -363,7 +427,7 @@ def test_admin_preferences_toggle_changes_what_add_accepts(tmp_path: Path) -> No
         short_id = _json(body)["user"]["user_id"]
 
         # A payload that does not carry the checkbox leaves it unchanged (p. 59),
-        # and the account list is empty again once the test accounts are removed.
+        # and once the test accounts are removed the list is back to the accounts the preview ships.
         status, body = _request(
             runtime.app,
             "PUT",
@@ -383,9 +447,9 @@ def test_admin_preferences_toggle_changes_what_add_accepts(tmp_path: Path) -> No
             runtime.app, "DELETE", f"{BASE}/users/{short_id}", cookie=owner
         )
         assert status == 200, body[:400]
-        assert _json(
+        assert _created_logins(
             _request(runtime.app, "GET", f"{BASE}/users", cookie=owner)[1]
-        )["users"] == []
+        ) == []
     finally:
         runtime.connection.close()
 
@@ -551,7 +615,14 @@ def test_owner_account_is_out_of_reach_of_every_route(tmp_path: Path) -> None:
             '["global_admin"]',
         ]
         listed = _json(_request(runtime.app, "GET", f"{BASE}/users", cookie=owner)[1])
-        assert [user["protected"] for user in listed["users"]] == [True]
+        # The reproduction row is the only untouchable one. The accounts the preview ships are
+        # ordinary ones - no demo persona holds the owner token - so every row a reviewer sees
+        # here is an account the window is allowed to manage.
+        assert [user["protected"] for user in listed["users"] if user["user_id"] == user_id] == [True]
+        assert [
+            user["protected"] for user in listed["users"] if user["user_id"] in SEED_IDS
+        ] == [False] * len(SEED_IDS)
+        assert len(listed["users"]) == len(SEED_IDS) + 1
         # The owner-role persona can still administer everyone else (p. 60).
         status, body = _request(runtime.app, "GET", f"{BASE}/users", cookie=owner)
         assert _json(body)["can_edit_users"] is True
@@ -572,9 +643,9 @@ def test_owner_account_is_out_of_reach_of_every_route(tmp_path: Path) -> None:
         )
         runtime.connection.commit()
         assert tenant_id
-        assert _json(
+        assert _created_logins(
             _request(runtime.app, "GET", f"{BASE}/users", cookie=owner)[1]
-        )["users"] == []
+        ) == []
     finally:
         runtime.connection.close()
 
@@ -633,10 +704,11 @@ def test_validation_and_unknown_ids_answer_with_the_mapped_codes(tmp_path: Path)
 
         status, body = _request(runtime.app, "GET", f"{BASE}/users?q=known", cookie=owner)
         assert [user["login_name"] for user in _json(body)["users"]] == ["known.login"]
-        # Add without Module Access grants nothing (p. 60: the checkboxes decide).
-        assert _json(
+        # Add without Module Access grants nothing (p. 60: the checkboxes decide). The demo
+        # accounts keep their own grants, so the filter is measured on the account this test added.
+        assert _created_logins(
             _request(runtime.app, "GET", f"{BASE}/users?module=engineering", cookie=owner)[1]
-        )["users"] == []
+        ) == []
         status, body = _request(
             runtime.app,
             "PUT",
@@ -646,10 +718,10 @@ def test_validation_and_unknown_ids_answer_with_the_mapped_codes(tmp_path: Path)
         )
         assert status == 200, body[:400]
         status, body = _request(runtime.app, "GET", f"{BASE}/users?module=engineering", cookie=owner)
-        assert [user["login_name"] for user in _json(body)["users"]] == ["known.login"]
-        assert _json(
+        assert _created_logins(body) == ["known.login"]
+        assert _created_logins(
             _request(runtime.app, "GET", f"{BASE}/users?module=enterprise", cookie=owner)[1]
-        )["users"] == []
+        ) == []
 
         status, body = _request(
             runtime.app, "PUT", f"{BASE}/users/usr-none", body={"personal_name": "Ghost"}, cookie=owner
@@ -675,9 +747,9 @@ def test_validation_and_unknown_ids_answer_with_the_mapped_codes(tmp_path: Path)
             runtime.app, "DELETE", f"{BASE}/users/{user_id}", cookie=owner
         )
         assert status == 200, body[:400]
-        assert _json(
+        assert _created_logins(
             _request(runtime.app, "GET", f"{BASE}/users", cookie=owner)[1]
-        )["users"] == []
+        ) == []
     finally:
         runtime.connection.close()
 
@@ -757,15 +829,15 @@ def test_only_an_admin_superuser_maintains_an_admin_superuser_over_http(
         assert status == 200, body[:400]
         assert _json(body)["user"]["personal_name"] == "Renamed By Owner"
 
-        # Back to the empty list the cycle started from.
+        # Back to the accounts the preview itself ships, which is where the cycle started.
         for user_id in (super_id,):
             status, body = _request(
                 runtime.app, "DELETE", f"{BASE}/users/{user_id}", cookie=owner
             )
             assert status == 200, (user_id, body[:300])
-        assert _json(
+        assert _created_logins(
             _request(runtime.app, "GET", f"{BASE}/users", cookie=owner)[1]
-        )["users"] == []
+        ) == []
     finally:
         runtime.connection.close()
 
@@ -873,9 +945,9 @@ def test_a_project_profile_keyed_on_an_obs_element_over_http(tmp_path: Path) -> 
             runtime.app, "DELETE", f"{BASE}/users/{user_id}", cookie=owner
         )
         assert status == 200, body[:300]
-        assert _json(
+        assert _created_logins(
             _request(runtime.app, "GET", f"{BASE}/users", cookie=owner)[1]
-        )["users"] == []
+        ) == []
     finally:
         runtime.connection.close()
 
@@ -1093,9 +1165,9 @@ def test_the_project_access_tab_reads_back_over_http(tmp_path: Path) -> None:
                 _request(runtime.app, "DELETE", f"{BASE}/users/{account}", cookie=owner)[0]
                 == 200
             )
-        assert _json(
+        assert _created_logins(
             _request(runtime.app, "GET", f"{BASE}/users", cookie=owner)[1]
-        )["users"] == []
+        ) == []
     finally:
         runtime.connection.close()
 
@@ -1290,9 +1362,9 @@ def test_the_platform_owner_keeps_full_access_with_no_security_profile_row(
                 runtime.app, "DELETE", f"{BASE}/users/{account}", cookie=owner
             )
             assert status == 200, (account, body[:300])
-        assert _json(
+        assert _created_logins(
             _request(runtime.app, "GET", f"{BASE}/users", cookie=owner)[1]
-        )["users"] == []
+        ) == []
         assert owner_rows() == 0
         # The directory accounts are gone; the profile rows leave with them, so
         # the store returns to the no-profile state this test started from.

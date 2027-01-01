@@ -1,4 +1,5 @@
 import os
+import uuid
 from decimal import Decimal
 
 import pytest
@@ -120,3 +121,67 @@ def test_postgres_assignment_period_identical_replay_and_immutable_conflict():
             match="IMMUTABLE_RESOURCE_ASSIGNMENT_PERIOD_VALUE",
         ):
             repo.upsert(changed)
+
+
+def test_step_76_converges_a_pre_feature_period_register_for_the_snapshot_read():
+    """F-8's exact failure and its correction, on a real engine, rolled back.
+
+    The deployment's period register predates the Resource-Dependent columns, so
+    the read ``AuthoritativeScheduleInputComposer.compose`` makes for
+    ``resource_periods`` raised ``UndefinedColumn`` on ``remaining_units`` and
+    ``POST /p6/schedule/snapshots`` answered a bare ``500 INTERNAL_ERROR``. The
+    whole scenario runs in one transaction that is rolled back at the end, so the
+    shared test table is exactly as it was afterwards.
+    """
+    psycopg = pytest.importorskip("psycopg")
+    from construction_pm.deployment.migrations import (
+        _initialize_resource_assignment_progress_columns,
+    )
+
+    suffix = uuid.uuid4().hex[:8]
+    scope = BackendScope(f"tenant-f8-{suffix}", f"project-f8-{suffix}", 1)
+    conn = connect()
+    try:
+        conn.execute("DROP TABLE IF EXISTS p6_resource_assignment_period_value")
+        conn.execute(
+            """CREATE TABLE p6_resource_assignment_period_value (
+              tenant_id TEXT NOT NULL,
+              project_id TEXT NOT NULL,
+              project_revision BIGINT NOT NULL,
+              assignment_id TEXT NOT NULL,
+              activity_id TEXT NOT NULL,
+              resource_id TEXT NOT NULL,
+              period_start TEXT NOT NULL,
+              units TEXT NOT NULL,
+              cost TEXT NOT NULL,
+              PRIMARY KEY (tenant_id, project_id, assignment_id, period_start)
+            )"""
+        )
+        repo = PostgresP6ResourceAssignmentPeriodRepository(conn)
+
+        # The measured pre-condition, in a savepoint so the outer transaction
+        # stays usable after the statement aborts.
+        with pytest.raises(psycopg.errors.UndefinedColumn, match="remaining_units"):
+            with conn.transaction():
+                repo.list(scope)
+
+        _initialize_resource_assignment_progress_columns(conn)
+
+        # The snapshot read answers instead of raising.
+        assert repo.list(scope) == ()
+        item = period_value(scope)
+        assert repo.upsert(item) == item
+        assert [x.period_start for x in repo.list(scope)] == ["2026-10-01"]
+        assert repo.list(scope, assignment_id="ra-period-1")[0].units == Decimal("4.25")
+
+        columns = {
+            str(row[0])
+            for row in conn.execute(
+                "SELECT column_name FROM information_schema.columns "
+                "WHERE table_name = 'p6_resource_assignment_period_value'"
+            ).fetchall()
+        }
+        assert {"remaining_units", "remaining_cost", "origin"} <= columns, columns
+    finally:
+        conn.rollback()
+        conn.close()

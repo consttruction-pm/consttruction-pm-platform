@@ -764,7 +764,7 @@ holds the vocabularies (`:94-123`), the label tables read from p.57
 (`:130-163`), `EarnedValueDefaults` (`:263-432`), the policy and its store
 binder (`:436-465`);
 migration step 69, `admin-earned-value-defaults`
-(`src/construction_pm/deployment/migrations.py:2216-2221`), adds the cell to the
+(`src/construction_pm/deployment/migrations.py:2272-2277`), adds the cell to the
 revision-guarded row (`src/construction_pm/administration_persistence.py:537`,
 validated at `:694`, in the DTO at `:730`, DDL at `:1728` and `:3233`, read by
 both stores at `:1974` and `:3419`); the preferences PUT merges a named group
@@ -772,7 +772,7 @@ over the stored tab and refuses a field the tab does not have
 (`src/construction_pm/http/project_lifecycle_routes.py:7814`, `:7916-7919`,
 `:8472`); both runtimes hand the policy to both surfaces
 (`src/construction_pm/preview/runtime.py:2237`, `:2291`;
-`src/construction_pm/deployment/production_runtime.py:1373`, `:1538`); the
+`src/construction_pm/deployment/production_runtime.py:1374`, `:1538`); the
 whole-row rewrites carry the tab
 (`src/construction_pm/administration_application.py:348`, `:726`, `:926`); and
 the dialog ships the section with its notice
@@ -1825,7 +1825,7 @@ abbreviation straight to the route and expects 400 `ADMIN_TIME_PERIOD_ABBREVIATI
 expects 400 for a 41-character ceiling and a 99-hour day, and scenario 06 expects 409
 `ADMIN_PREFERENCES_REVISION_CONFLICT` from a stale write. Every one of them lands in the harness's
 network capture, so the artifact would read as four unexplained API failures unless the harness explains
-them, which is what `attributeWitnessNoise` is for (`apps/web/e2e/witness-boot.mjs:140-185`): it publishes
+them, which is what `attributeWitnessNoise` is for (`apps/web/e2e/witness-boot.mjs:235-280`): it publishes
 the untouched capture as `rawApiFailures`, the pairing as `claimedApiFailures`, and leaves the field the
 gate judges holding only `unclaimedApiFailures`.
 
@@ -2183,7 +2183,7 @@ While this unit sat in review main moved twice: #2841 landed `src/construction_p
 CB-69/#2843 landed 11 paths under `apps/web/src/` plus `apps/web/styles.css` and
 `apps/web/public/styles.css`. The first was measurable out of the read set - the composition takes the
 MCP transport only inside `if mcp_gateway is not None and identity_service is not None and oauth_service
-is not None:` (`http/production_composition.py:2276-2278`), those parameters default to `None`
+is not None:` (`http/production_composition.py:2402-2404`), those parameters default to `None`
 (`:1763-1768`), `preview/runtime.py` names none of them (`:3151`, over the boot command at
 `preview-e2e.mjs:4977-4990`), and a `-X importtime` boot of that command logged 715 module imports -
 `production_composition` and `project_website_routes` among them, zero mcp-named - so a carry across
@@ -2335,7 +2335,7 @@ fails as `WEBSITE_BODY_INVALID` rather than painting a partial tab, and a pre-st
 The second defect is the lesson this register exists to keep. Step 71 first read
 `ALTER TABLE p6_project_website ADD COLUMN IF NOT EXISTS …`, which is the shape step 39 and a dozen later steps
 use, and it is correct here: `apply_migrations` is reached only through `initialize_production_schema`, which
-takes `pg_advisory_xact_lock` (`deployment/schema.py:40-51`, called from `production_runtime.py:2706`), so
+takes `pg_advisory_xact_lock` (`deployment/schema.py:40-51`, called from `production_runtime.py:2924`), so
 migration steps belong to the Postgres path and the SQLite register builds `p6_project_website` from
 `_SITE_DDL`, which already carries the three columns. Reading the file's own comment about SQLite — which is
 true of the *statement* but irrelevant to a step that never runs there — I replaced it with a plain ALTER and a
@@ -2353,7 +2353,7 @@ an AST walk that fails if any `try` returns to that function.
 
 Residual booked, not buried: the P6 activity-layout repository composed in
 `src/construction_pm/deployment/production_runtime.py` is not threaded into `_build_project_website_routes` —
-the single composition point is `src/construction_pm/http/production_composition.py:2355` — so a served
+the single composition point is `src/construction_pm/http/production_composition.py:2481` — so a served
 deployment answers the canonical Activity Table (default) for the activity family while tracking layouts
 enumerate fully from their own store. Threading that repository is PUB-001b's booked residual and the next
 unit's code task, not a Help question; the legs and scenario 06 are written so that more activity layouts only
@@ -2414,7 +2414,7 @@ and `404` is the answer the same request gets from an administrator. Pinned by
 `test_a_missing_note_now_refuses_as_missing_before_the_privilege`, which runs both identities.
 
 The wire channel was measured, not assumed: `error_dto` publishes the attribution under `detail`
-(`administration_application.py:1734-1747`), `_error` (`src/construction_pm/http/project_lifecycle_routes.py:13966-13988`)
+(`administration_application.py:1734-1747`), `_error` (`src/construction_pm/http/project_lifecycle_routes.py:14215-14238`)
 forwards that key as the envelope's `details`, and `apps/web/src/client.ts:17,257` already carry the field into the
 tab. A new top-level key would have been dropped on the floor - `_admin_reply`
 (`src/construction_pm/http/project_lifecycle_routes.py:7722-7743`) rebuilds the refusal from `code`, `category` and
@@ -2588,7 +2588,7 @@ Three defects this unit's own instrument had to learn, each measured on a red di
    whether the button owns its own press point, and that census travels into the artifact (`customizePress`, `menu`), so
    a press that would miss reports its geometry instead of waiting out a timeout that describes nothing.
 2. *An assertion inside `finally` destroyed the evidence that would have explained it.* The noise-accounting check ran
-   after the legs were recorded but before the witness was serialised, and `apps/web/e2e/witness-boot.mjs:65-69` is
+   after the legs were recorded but before the witness was serialised, and `apps/web/e2e/witness-boot.mjs:147-151` is
    explicit: "Call it before serialising on every exit path, green or not." Run 51876096951 therefore shipped a
    1,964-byte artifact holding two logs and no witness.json - `ASSERTION_FAILED: noise the walk cannot account for:
    {"claimed":0,"unclaimed":0,"unusedClaims":4}` thrown at harness :1343 - so the red could only be read from the job
@@ -2717,7 +2717,7 @@ tree split on LF only, and
 wrong. A renumbering that breaks a quote now reddens the unit instead of quietly re-aiming a comment. The other `pages.txt` citations numbered in the 23xxx range were resolved while this was being written, and they are
 correct: `summarize.py:5`, `summarize_persistence.py:4` and `project_lifecycle_routes.py:1141,3746` cite
 `:23396-23420` for the roll-up passage, printed at `:23402-23410` inside that range, and
-`deployment/migrations.py:1717` cites `:23527-23532` for the Project Baseline sentence at `:23530-23532`. So the
+`deployment/migrations.py:1820` cites `:23527-23532` for the Project Baseline sentence at `:23530-23532`. So the
 defect is confined to the file this unit touched, and what stays open is coverage rather than correctness —
 HS-018's gate resolves the register's citations against the tree, and nothing yet does that for the ones in
 `src/`, which is why this drift survived PUB-001's landing. Booked as PUB-001e.
@@ -3022,7 +3022,7 @@ takes **D-733**, the next number above every claim in flight.
 
 Only this heading and this line's own citation move. `git grep -n D-730` over `origin/main` returns
 six lines - the two headings, the inline marker at register line 2767 inside this row's Landing
-paragraph, `PRODUCTION_VERCEL.md:12017`, line 3's `D-732` note at register line 2833, and line 3's
+paragraph, `PRODUCTION_VERCEL.md:12022`, line 3's `D-732` note at register line 2833, and line 3's
 own evidence file - so the delivery-doc citation is the only pointer that travels with the number,
 and the `### D-730` phrase at 2767 stays as written because it names the heading the landing proof
 byte-compared rather than the row this number now carries. `git grep` over `tests/`, `tools/` and
@@ -5024,7 +5024,7 @@ that count rather than missing from it: `tests/test_key_matrix_check.py:508-511`
 
 **Legs named as broken, kept in the log instead of deleted.** The first full run of
 `tests/test_key_matrix_check.py` reported `1 failed, 30 passed in 589.93s` with
-`test_every_collision_refusal_is_proven_to_bite` at `tests/test_key_matrix_check.py:927` showing
+`test_every_collision_refusal_is_proven_to_bite` at `tests/test_key_matrix_check.py:930` showing
 `returncode 143` and no output at all: that was this host's 600-second launcher cap killing node,
 not the tree refusing - the leg's own subprocess timeout is 1800s
 (`tests/test_key_matrix_check.py:909`), and run alone on the same working copy it is
@@ -5299,7 +5299,7 @@ its 51 paths) and #2882 (max 744) before this row was written. The survey was th
 
 **The repair.** The fixture is keyed by the names the panel publishes: `formatColor` becomes `format_color` at the definition and at all four property reads, so one spelling covers the typing, the sample style and both stored-scheme assertions. In front of the loop's equality sits `assert(field in ELEMENT_STYLE, …could only fail by luck)`, in the position D-745 gave `plainPages > 0` - a measurement that cannot be satisfied by an unset value has to say which side is missing before the comparison can fail silently. The harness moves six insertions against five deletions across those five sites: the landed blob's 74,315 B and 1,203 newlines become 74,470 B and 1,204, and the string `formatColor` occurs nowhere in the repaired file.
 
-**The guard.** `tests/test_pwrc23_element_style_key_map.py` books fifteen legs: the sweep over every fixture index in the harness for a name the fixture lacks; the same sweep for an index without a guard in front of it; two planted controls that put the camelCase key back and hand the loop a seventh name, each required to convict inside scenario 08 at the same line; a removal control that deletes the guard; and a control for the guard pattern itself - point the guard at a fixture that does not exist and the index counts as naked, because a pattern that only matches a correct file is decoration. Then the wiring: `formatColor` gone, the fixture's keys exactly the six the loop reads, those six a subset of the selectors the harness types into, the guard the loop's first statement with the predicate it claims, and Help's printed line order still reconcilable with the order the dialog paints. Then execution: the shipped predicate, the shipped guard and the shipped message template run in node against both fixture shapes, and on the retired one the template renders the byte string CI printed; a falsifiability control answers two fields wrongly and requires the repaired equality to convict them. Then the artifact: identity, tallies, the trace's line, scenario 02's 21 pages, seven screenshots and no eighth. Then the arithmetic that keeps ledger row 86 un-booked. And one leg for the ground this unit learned the hard way: the provenance clause reads a commit date, so the file asks `git rev-parse --is-shallow-repository` first and steps aside with its reason printed when the checkout holds one commit - which is what `.github/workflows/ci.yml` ships, `actions/checkout@v7` with no `fetch-depth` anywhere in the file, the same regime `tests/test_key_matrix_check.py:493` already skips on and `tests/test_key_matrix_chord_guard.py:132` already records as `no-history:`. A control leg builds that checkout instead of describing it: two commits, cloned `--depth 1` over `file://` (the local-clone shortcut ignores `--depth`, so the URL is what makes it shallow), where the same `git show` answers non-zero, and in the full clone of the same two commits it answers the date. `logs/gates.log` runs it alone (15 passed, the print under its X15 header) and then with the six neighbour gates whose subjects this repair touches - the page-count gate, the legend-trace gate, the harness register census, the decision-number gate, the line-regime needles, the matrix row shape: 108 passed and 0 failed in 399.93 s on the seated tree, one leg more than the 107 in 494.53 s the sealed pack printed before this leg existed - and the two register-reading files re-run on the final text: 48 passed and 0 failed, the same count before the two markers were filled (32.22 s) and after, both prints in that log.
+**The guard.** `tests/test_pwrc23_element_style_key_map.py` books fifteen legs: the sweep over every fixture index in the harness for a name the fixture lacks; the same sweep for an index without a guard in front of it; two planted controls that put the camelCase key back and hand the loop a seventh name, each required to convict inside scenario 08 at the same line; a removal control that deletes the guard; and a control for the guard pattern itself - point the guard at a fixture that does not exist and the index counts as naked, because a pattern that only matches a correct file is decoration. Then the wiring: `formatColor` gone, the fixture's keys exactly the six the loop reads, those six a subset of the selectors the harness types into, the guard the loop's first statement with the predicate it claims, and Help's printed line order still reconcilable with the order the dialog paints. Then execution: the shipped predicate, the shipped guard and the shipped message template run in node against both fixture shapes, and on the retired one the template renders the byte string CI printed; a falsifiability control answers two fields wrongly and requires the repaired equality to convict them. Then the artifact: identity, tallies, the trace's line, scenario 02's 21 pages, seven screenshots and no eighth. Then the arithmetic that keeps ledger row 86 un-booked. And one leg for the ground this unit learned the hard way: the provenance clause reads a commit date, so the file asks `git rev-parse --is-shallow-repository` first and steps aside with its reason printed when the checkout holds one commit - which is what `.github/workflows/ci.yml` ships, `actions/checkout@v7` with no `fetch-depth` anywhere in the file, the same regime `tests/test_key_matrix_check.py:493` already skips on and `tests/test_key_matrix_chord_guard.py:132` already records as `no-history:`. A control leg builds that checkout instead of describing it: two commits, cloned `--depth 1` over `file://` (the local-clone shortcut ignores `--depth`, so the URL is what makes it shallow), where the same `git show` answers non-zero, and in the full clone of the same two commits it answers the date. `logs/gates.log` runs it alone (15 passed, the print under its X15 header) and then with the six neighbour gates whose subjects this repair touches - the page-count gate, the legend-trace gate, the harness register census, the decision-number gate, the line-regime needles, the matrix row shape: 108 passed and 0 failed in 399.93 s on the seated tree, one leg more than the 107 in 494.53 s the sealed pack printed before this leg existed - and the two register-reading files re-run on the final text: 48 passed and 0 failed both times - 55.66 s with the markers still open, 17.42 s marker-filled, both prints in that log. A third figure was quoted here at landing for the earlier of those two runs; it was measured in a shell whose print was never written into this pack, and no file in the tree prints it, so it is withdrawn rather than back-filled, and the count claim now rests on a re-measurement the next unit on this line took of the same pair on the tree that carries this row landed - `logs/gates.log` X16, 48 passed in 75.42 s. One cite in this paragraph moved under the unit that landed next: `tests/test_key_matrix_check.py:493` was the shallow probe when this row was written - `git show 2c27d98cf4:tests/test_key_matrix_check.py` puts that statement at 493, and the file is unchanged between that sha and `54baf1537` - and #2906 grew it by 124 lines with none removed, of which the first hunk's 15 sit above the probe, so on the tree D-749 ships the same statement reads `tests/test_key_matrix_check.py:508`. Both prints are in `logs/gates.log`. `tests/test_key_matrix_chord_guard.py:132` is unchanged, and that file still records the regime as `no-history:`. Nothing in the tree caught the drift as this row was first written: COV-04's `register-path-claims.mjs` scored the five source ledgers, and the decision register was not one of its inputs. #2911 landed a second scope on 31044a5c1 that derives cites out of every tracked markdown file under docs/qa, this register among them, so on the tree D-749 ships the drift above is something the gate reads - and this branch carries the re-emit it asks for, whose five added rows are this file's.
 
 **Alternatives refused.** Renaming the DOM hook to camelCase: the panel publishes snake_case, four other assertions in the same scenario cite it, and Help's own line order does. Dropping `format_color` from the read-back loop: that deletes the claim rather than fixing the witness, and the loop is the only place the second Color line is checked against what was typed. Making the fixture a `Map`, or defaulting a missing key to the typed value: either would let the comparison pass on an absent key, which is the vacuity D-745 named. Pinning `#abcdef` into the loop: the same defect with a fresher literal. And fixing the harness while describing this as a product repair - the product answered correctly, and saying otherwise would move a witness finding into the parity matrix, where row 86 is the thing that has to earn the citation.
 

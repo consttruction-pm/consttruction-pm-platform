@@ -407,6 +407,182 @@ def test_admin_can_create_a_project(runtime):
     assert created["tenant_id"] == ids["tenant_a"]
 
 
+def _signup(runtime, username: str, password: str = PASSWORD):
+    """``POST /api/signup`` on the deployed WSGI app, returning its own cookies.
+
+    The flow signs the visitor in as it registers them, so the session and CSRF
+    cookies arrive on the 201 itself. Nothing here is seeded by an administrator:
+    the account is exactly what a person gets by using the product.
+    """
+
+    from urllib.parse import unquote
+
+    status, headers, body = call(
+        runtime,
+        "POST",
+        "/api/signup",
+        body={"username": username, "password": password, "display_name": "Self Service"},
+    )
+    assert status == 201, body
+    account = json.loads(body)
+    cookies = headers["set-cookie"]
+    session = next(v for v in cookies if v.startswith("cp_session=")).split(";", 1)[0]
+    csrf = unquote(
+        next(v for v in cookies if v.startswith("cubi_csrf="))
+        .split(";", 1)[0]
+        .split("=", 1)[1]
+    )
+    return account, session, csrf
+
+
+def _seed_account(runtime, key: str, user: IdentityUser) -> IdentityUser:
+    """Write one identity row through the production store, then register it for ``login``."""
+
+    connection = runtime.pool.acquire()
+    try:
+        PostgresIdentityStore(connection).upsert_user(user)
+        connection.commit()
+    finally:
+        runtime.pool.release(connection, healthy=True)
+    runtime.test_ids["users"][key] = user
+    return user
+
+
+def test_self_registered_account_creates_its_own_project_over_http(runtime):
+    """F-1, end to end on real PostgreSQL: sign up, create, own, and stay inside the tenant.
+
+    This is the request the deployed product answered with 403. The account carries
+    only what ``/api/signup`` writes - a ``viewer`` token and no membership anywhere -
+    so a pass here can only come from the account-level rule, never from a grant.
+    """
+
+    suffix = uuid.uuid4().hex[:10]
+    account, cookie, csrf = _signup(runtime, f"f1live{suffix}")
+    # The flow hands out the least-privilege profile; there is no project.admin to lean on.
+    assert account["roles"] == ["viewer"]
+
+    # A personal space starts empty: the register reads the same membership rows the policy does.
+    status, _, body = call(runtime, "GET", "/api/projects", cookie=cookie)
+    assert status == 200, body
+    assert json.loads(body)["projects"] == []
+
+    project_id = f"f1-live-project-{suffix}"
+    status, _, body = call(
+        runtime,
+        "POST",
+        "/api/projects",
+        cookie=cookie,
+        csrf=csrf,
+        body={"project_id": project_id, "name": "My Own Project"},
+    )
+    assert status == 201, body
+    created = json.loads(body)["context"]
+    assert created["project_id"] == project_id
+    # Ownership lands in the account's own tenant, minted by sign-up, not a named one.
+    assert created["tenant_id"] == account["tenant_id"]
+    assert created["user_id"] == account["user_id"]
+    assert created["tenant_id"] != runtime.test_ids["tenant_a"]
+
+    # The creator owns the project it made: owner standing and the member privilege.
+    status, _, body = call(
+        runtime, "POST", f"/api/projects/{project_id}/open", cookie=cookie, csrf=csrf
+    )
+    assert status == 200, body
+    context = json.loads(body)["context"]
+    assert context["is_project_owner"] is True
+    assert context["can_manage_members"] is True
+    assert context["project_level"] == "write"
+
+    status, _, body = call(runtime, "GET", "/api/projects", cookie=cookie)
+    assert status == 200, body
+    assert [project["project_id"] for project in json.loads(body)["projects"]] == [project_id]
+
+    # ...and the account still reaches nothing outside its own tenant.
+    status, _, _ = call(
+        runtime,
+        "POST",
+        f"/api/projects/{runtime.test_ids['project_b']}/open",
+        cookie=cookie,
+        csrf=csrf,
+    )
+    assert status == 403
+
+    # An established organization admin cannot read the personal project either.
+    admin_cookie, admin_csrf = login(runtime, "admin")
+    status, _, _ = call(
+        runtime, "POST", f"/api/projects/{project_id}/open", cookie=admin_cookie, csrf=admin_csrf
+    )
+    assert status == 403
+
+    # A replay is a conflict, named as one: 409 with the stable code and no retry
+    # invitation. Before the store asked first, this same request answered 503
+    # SERVICE_UNAVAILABLE (the driver's unique violation reached the runtime boundary),
+    # which told the client a server fault had happened on a non-idempotent POST.
+    status, _, body = call(
+        runtime,
+        "POST",
+        "/api/projects",
+        cookie=cookie,
+        csrf=csrf,
+        body={"project_id": project_id, "name": "Replayed Name"},
+    )
+    assert status == 409, body
+    refusal = json.loads(body)
+    assert refusal["code"] == "PROJECT_ALREADY_EXISTS"
+    assert refusal["retryable"] is False
+    status, _, body = call(runtime, "GET", "/api/projects", cookie=cookie)
+    assert status == 200, body
+    listed = json.loads(body)["projects"]
+    assert [project["project_id"] for project in listed] == [project_id]
+    assert listed[0]["name"] == "My Own Project"
+
+
+def test_free_account_is_separated_from_a_self_registered_pro_account(runtime):
+    """The two refusals stay apart: an account type outranks a role token at creation.
+
+    The seeded account carries ``project_admin`` - the legacy grant that used to be
+    the whole test - but is a Free User, so ``/api/projects`` must still refuse it.
+    """
+
+    suffix = uuid.uuid4().hex[:10]
+    _seed_account(
+        runtime,
+        f"free{suffix}",
+        IdentityUser(
+            user_id=f"user-free-{suffix}",
+            tenant_id=f"tenant-free-{suffix}",
+            email=f"free-{suffix}@example.test",
+            display_name="Free With Admin Token",
+            roles=frozenset({"project_admin"}),
+            password_hash=hash_password(PASSWORD),
+            username=f"free{suffix}",
+            account_type="free_user",
+        ),
+    )
+    cookie, csrf = login(runtime, f"free{suffix}")
+
+    # The account signs in - it is a real row - and is then refused Engineering.
+    status, _, body = call(
+        runtime,
+        "POST",
+        "/api/projects",
+        cookie=cookie,
+        csrf=csrf,
+        body={"project_id": f"free-project-{suffix}", "name": "Should Not Exist"},
+    )
+    assert status == 403, body
+    denial = json.loads(body)
+    assert denial["code"] == "MODULE_ACCESS_DENIED"
+    assert denial["details"]["reason"] == "account_type_free_user"
+
+    # Help's rule is an entry rule, so the register itself answers the same way
+    # before any project data is read (project_lifecycle_routes.py:750-757): a Free
+    # User has no Engineering environment, only the form surface it was made for.
+    status, _, body = call(runtime, "GET", "/api/projects", cookie=cookie)
+    assert status == 403, body
+    assert json.loads(body) == denial
+
+
 def test_cross_tenant_scope_is_rejected(runtime):
     ids = runtime.test_ids
     cookie, csrf = login(runtime, "admin")

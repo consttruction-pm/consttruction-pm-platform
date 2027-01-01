@@ -176,7 +176,18 @@ def test_a_database_recorded_through_the_global_change_step_applies_the_grants()
         72,
         73,
         74,
-    ]
+        75,
+        76,
+        77,
+        78,
+        79,
+        80,
+        81,
+        82,
+        83,
+        84,
+        85,
+        ]
     assert report.drift is None, report.drift
     assert sorted(report.already_applied) == list(range(1, 49))
     sql = connection.statements()

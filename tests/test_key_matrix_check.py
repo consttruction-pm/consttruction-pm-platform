@@ -678,7 +678,10 @@ def test_a_row_held_for_a_witness_is_held_by_the_tool_and_the_artefact(tmp_path)
     # 304449405 #2277), K026 newly blocks on the stage47 flyout read, and twelve rows leave VERIFIED for
     # BLOCKED_LETTER_COLLISION because KB-04 found that helpMatch() rule 3 matched a row's command against
     # itself whenever the row carried no command. Same figure as line5-closure-census.mjs pins.
-    assert statuses == {"VERIFIED": 91, "BLOCKED": 21, "DOCUMENTED DIVERGENCE": 24}, statuses
+    # K023's flip (RESOLVED_BY_2920) moves the tally once more: the served dissolve family answered on
+    # 3aefe9b1c, so the row leaves BLOCKED for VERIFIED and the census's blocked list loses it. Both figures
+    # move together here and in line5-closure-census.mjs, never one alone.
+    assert statuses == {"VERIFIED": 92, "BLOCKED": 20, "DOCUMENTED DIVERGENCE": 24}, statuses
 
 
 # ------------------------------------------------------------------------------ KB-05: the collision adjudication
@@ -1692,10 +1695,28 @@ def test_the_markdown_path_claims_table_matches_the_committed_prose() -> None:
     fp = cell[("docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md", "docs/reference/help/engineering-v26/pages.txt:22841")]
     assert fp[4] == "full-path" and "Reports tab" in fp[8], fp
     # The two coordinates D-727 published wrong, read back as the lines that actually carry the claim.
-    pr = cell[("docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md", "production_runtime.py:2706")]
+    # Re-pinned by matched text at every carry: the claim is the boot-time schema report, and every
+    # superseded number stays refused so a stale cite cannot pass.
+    pr = cell[("docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md", "production_runtime.py:2924")]
     assert pr[4] == "basename-unique" and pr[5] == "src/construction_pm/deployment/production_runtime.py", pr
     assert "initialize_production_schema" in pr[8], pr
-    assert not [r for r in rows if r[3] == "production_runtime.py:2670"], "the mis-pointed runtime cite is published again"
+    for stale_runtime in (
+        "production_runtime.py:2670",
+        "production_runtime.py:2705",
+        "production_runtime.py:2706",
+        "production_runtime.py:2710",
+        "production_runtime.py:2711",
+        "production_runtime.py:2774",
+        "production_runtime.py:2780",
+        "production_runtime.py:2834",
+        "production_runtime.py:2841",
+        "production_runtime.py:2855",
+        "production_runtime.py:2856",
+        "production_runtime.py:2861",
+    ):
+        assert not [r for r in rows if r[3] == stale_runtime], (
+            "the mis-pointed runtime cite is published again"
+        )
     fmt = cell[("docs/qa/CUBI_V26_ADMIN_GUIDE_G57530-01_CLOSURE_2026-12-04.md", "apps/web/src/workspace-formats.ts:127-130")]
     assert fmt[4] == "full-path" and "unitLabel" in fmt[8], fmt
     assert not [r for r in rows if r[3].startswith("workspace-view.ts:5448")], \

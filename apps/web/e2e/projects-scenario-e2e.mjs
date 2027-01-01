@@ -1045,7 +1045,7 @@ async function main() {
     });
 
     report = {
-      contract: "cubi-scenario-register-mount.v8",
+      contract: "cubi-scenario-register-mount.v9",
       baseUrl: url,
       gitHead: gitHead(),
       testedCodeSha,
@@ -1070,6 +1070,12 @@ async function main() {
       // answer it, and the read-only clause tested by trying to edit the cell rather than by
       // trusting it. It is also the first scenario that can only pass if the column's async
       // repaint reaches the register that asked for it (DEC-015).
+      // v9 re-states the two row-menu legs on the contract SC-41 shipped: Ch.12's row Delete rides
+      // after the scenario entry on every row shape, so S1 witnesses Create Reflection + Delete on
+      // the source row and S3 witnesses Compare + Preview Changes + Delete on the reflection row.
+      // Nothing was relaxed to reach that: both legs name every command, its text and its state,
+      // and the swap protection between the two menus is now stronger than the bare length rule it
+      // replaced. The leg that first measured it is booked in docs/audit/fix-log-scenario.md.
       fixtures: {
         sharedReference: { script: "apps/web/e2e/stage-shared-reference.py", projectId: SHARED_PROJECT },
       },
@@ -1095,14 +1101,24 @@ async function main() {
     const before = await page.evaluate(registerState);
     assert(before.rows.some((row) => row.id === "preview-rps-01"), "source project row preview-rps-01 in the register");
 
-    await scenario("S1", "a normal project row's context menu offers Create Reflection", async () => {
+    await scenario("S1", "a normal project row's context menu offers Create Reflection beside the row Delete", async () => {
       const menu = await openRowMenu(page, "preview-rps-01");
       assert(menu?.label === "Project", `menu aria-label is Project, got ${menu?.label}`);
+      // SC-41 put Ch.12's Delete Projects command on the register's rows, and projectRowMenuItems
+      // appends it after the scenario entry on every shape it returns (workspace-view.ts:3596-3655),
+      // so a normal row answers two items. Both are named: the scenario half keeps the swap
+      // protection the row menu always had (a what-if row's first command is Compare with Source,
+      // which S3 asserts), and the delete half is witnessed as the enabled command it is on a
+      // personal row - S7 holds the read-only shape where the same item arrives disabled.
       assert(
-        menu.items.length === 1
+        menu.items.length === 2
         && menu.items[0].command === "scenario.create-reflection"
         && menu.items[0].text === "Create Reflection"
-        && menu.items[0].disabled === false,
+        && menu.items[0].disabled === false
+        && menu.items[1].command === "project.delete"
+        && menu.items[1].text === "Delete"
+        && menu.items[1].disabled === false
+        && menu.items[1].reason === null,
         `unexpected menu items: ${JSON.stringify(menu.items)}`,
       );
       await capture(page, "s1-source-row-menu");
@@ -1170,17 +1186,19 @@ async function main() {
 
     await scenario("S3", "the What-If row's context menu offers Preview Changes to Project", async () => {
       const menu = await openRowMenu(page, reflectionId);
-      // A reflection row carries exactly the two scenario commands the mount knows:
-      // Compare with Source (CUBI-003) and Preview Changes to Project. The source
-      // row keeps only Create Reflection, which S1 asserts, so the two menus cannot
-      // be swapped by accident.
+      // A reflection row carries the two scenario commands the mount knows — Compare with
+      // Source (CUBI-003) and Preview Changes to Project — plus Ch.12's row Delete, which rides on
+      // every row shape (workspace-view.ts:3629-3633). The source row's first command is Create
+      // Reflection, which S1 asserts, so the two menus still cannot be swapped by accident.
       assert(
-        menu.items.length === 2
+        menu.items.length === 3
         && menu.items.every((entry) => entry.disabled === false && entry.reason === null)
         && menu.items[0].command === "scenario.compare-with-source"
         && menu.items[0].text === "Compare with Source"
         && menu.items[1].command === "scenario.preview-changes"
-        && menu.items[1].text === "Preview Changes to Project",
+        && menu.items[1].text === "Preview Changes to Project"
+        && menu.items[2].command === "project.delete"
+        && menu.items[2].text === "Delete",
         `unexpected reflection menu items: ${JSON.stringify(menu.items)}`,
       );
       await capture(page, "s3-reflection-row-menu");
@@ -3381,7 +3399,7 @@ main().then(
     // shape the gate understands, with a status that can never be mistaken for a witness.
     if (!bundleWritten) {
       const json = JSON.stringify({
-        contract: "cubi-scenario-register-mount.v8",
+        contract: "cubi-scenario-register-mount.v9",
         status: "harness-error",
         error: String(error?.message ?? error),
         gitHead: gitHead(),

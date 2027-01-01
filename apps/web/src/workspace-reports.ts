@@ -572,6 +572,25 @@ function formatCell(value: unknown): string {
   return String(value);
 }
 
+/**
+ * Stored runs are reported verbatim from the server envelope. The run author is
+ * part of that envelope, so it is surfaced here instead of being parsed and
+ * dropped; only the server-provided identity is shown, never an invented one.
+ */
+export function renderRunPreviewMeta(
+  run: ReportRun,
+  say: (en: string, fa: string) => string,
+): string {
+  return `${escapeHtml(run.runId)} · ${run.rowCount} ${escapeHtml(say("rows", "ردیف"))} · ${escapeHtml(say("definition revision", "نسخهٔ تعریف"))} ${run.reportRevision} · ${escapeHtml(say("project revision", "نسخهٔ پروژه"))} ${run.projectRevision} · ${escapeHtml(say("by", "توسط"))} ${escapeHtml(run.generatedBy)}`;
+}
+
+export function renderRunHistoryLabel(
+  run: ReportRunSummary,
+  say: (en: string, fa: string) => string,
+): string {
+  return `${escapeHtml(run.generatedAt)} · ${run.rowCount} ${escapeHtml(say("rows", "ردیف"))} · ${escapeHtml(say("revision", "نسخه"))} ${run.reportRevision} · ${escapeHtml(say("by", "توسط"))} ${escapeHtml(run.generatedBy)}`;
+}
+
 export function mountWorkspaceReportsPage(host: HTMLElement, options: ReportPageOptions): void {
   if (host.dataset.reportsMounted === "true") return;
   host.dataset.reportsMounted = "true";
@@ -642,7 +661,7 @@ export function mountWorkspaceReportsPage(host: HTMLElement, options: ReportPage
       )
       .join("");
     return `<section class="cp-report-run-preview" data-report-run-preview>
-      <header><strong>${escapeHtml(say("Report Output", "خروجی گزارش"))}</strong><span data-report-run-meta>${escapeHtml(state.run.runId)} · ${state.run.rowCount} ${escapeHtml(say("rows", "ردیف"))} · ${escapeHtml(say("definition revision", "نسخهٔ تعریف"))} ${state.run.reportRevision} · ${escapeHtml(say("project revision", "نسخهٔ پروژه"))} ${state.run.projectRevision}</span></header>
+      <header><strong>${escapeHtml(say("Report Output", "خروجی گزارش"))}</strong><span data-report-run-meta>${renderRunPreviewMeta(state.run, say)}</span></header>
       <div class="cp-table-scroll"><table class="cp-register-table" data-report-run-table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>
     </section>`;
   }
@@ -660,7 +679,7 @@ export function mountWorkspaceReportsPage(host: HTMLElement, options: ReportPage
     const items = state.runs
       .map(
         (run) =>
-          `<li><button type="button" data-report-run-item data-run-id="${escapeHtml(run.runId)}"><strong>${escapeHtml(run.runId)}</strong><span>${escapeHtml(run.generatedAt)} · ${run.rowCount} ${escapeHtml(say("rows", "ردیف"))} · ${escapeHtml(say("revision", "نسخه"))} ${run.reportRevision}</span></button></li>`,
+          `<li><button type="button" data-report-run-item data-run-id="${escapeHtml(run.runId)}"><strong>${escapeHtml(run.runId)}</strong><span>${renderRunHistoryLabel(run, say)}</span></button></li>`,
       )
       .join("");
     return `<ul class="cp-register-history cp-report-run-history" data-report-run-history>${items}</ul>`;

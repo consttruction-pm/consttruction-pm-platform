@@ -81,7 +81,7 @@ def test_a_database_recorded_through_the_financial_period_step_applies_consent()
     # (the proposals idempotency column), 53 (the external-application dictionary), 54 (the AI
     # coaching-session register), 55 (the summarize store registers), 56 (the Admin Preferences
     # summarization-periods cell) then 57 (the summary register), 58 (the baseline current-project source) and 59 (the summary baseline register), 60 (the field-operation register) and 61 (the change-claim register) and 62 (the procurement register) and 63 (the Project Checker register) and 64 (the drift-settlement register) and 65 (the top-down estimation register) and 66 (the status-update register) follow the consent register, so a database
-    # recorded through step 35 now applies all twenty-nine of them.
+    # recorded through step 35 now applies all forty-two of them.
     assert [step["version"] for step in report.applied] == [
         36,
         37,
@@ -122,7 +122,18 @@ def test_a_database_recorded_through_the_financial_period_step_applies_consent()
         72,
         73,
         74,
-    ]
+        75,
+        76,
+        77,
+        78,
+        79,
+        80,
+        81,
+        82,
+        83,
+        84,
+        85,
+        ]
     assert report.drift is None, report.drift
     assert sorted(report.already_applied) == list(range(1, 36))
     for relation in _REGISTERS:
