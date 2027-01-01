@@ -13,6 +13,7 @@ import json
 import sqlite3
 from dataclasses import dataclass
 from datetime import datetime
+from .register_transaction import transaction_scope
 from typing import Any, Mapping, Protocol
 
 
@@ -373,11 +374,252 @@ class SQLiteBackupStore:
         self.connection.commit()
 
 
+class PostgresBackupStore:
+    """The same three backup relations on the deployment's PostgreSQL connection.
+
+    A dialect twin of :class:`SQLiteBackupStore` in the shape the other hosted stores
+    follow: the SQL is the SQLite SQL with the placeholder rewritten, writes run inside
+    :func:`~construction_pm.register_transaction.transaction_scope` so they join the
+    transaction the request boundary opened instead of committing under it, and the
+    duplicate-key contract is answered by a read inside that scope rather than by
+    catching the driver's integrity error. ``initialize_schema`` emits the relations and
+    commits nothing -- migration step 86 calls it inside the transaction the boot owns --
+    while ``initialize`` additionally commits, for a caller that holds its own connection.
+    """
+
+    placeholder = "%s"
+
+    def __init__(self, connection: object) -> None:
+        self.connection = connection
+
+    def _sql(self, statement: str) -> str:
+        return statement.replace("?", self.placeholder)
+
+    def initialize_schema(self) -> None:
+        self.connection.execute(
+            "CREATE TABLE IF NOT EXISTS project_backup_snapshot ("
+            "tenant_id TEXT NOT NULL, project_id TEXT NOT NULL, "
+            "snapshot_id TEXT NOT NULL, kind TEXT NOT NULL, label TEXT NOT NULL, "
+            "project_revision BIGINT NOT NULL, section_counts_json TEXT NOT NULL, "
+            "content_sha256 TEXT NOT NULL, content_json TEXT NOT NULL, "
+            "actor_id TEXT NOT NULL, occurred_at TEXT NOT NULL, idempotency_key TEXT, "
+            "PRIMARY KEY (tenant_id, project_id, snapshot_id))"
+        )
+        self.connection.execute(
+            "CREATE TABLE IF NOT EXISTS project_backup_restore_run ("
+            "tenant_id TEXT NOT NULL, project_id TEXT NOT NULL, run_id TEXT NOT NULL, "
+            "snapshot_id TEXT NOT NULL, mode TEXT NOT NULL, sections_json TEXT NOT NULL, "
+            "actor_id TEXT NOT NULL, occurred_at TEXT NOT NULL, idempotency_key TEXT, "
+            "PRIMARY KEY (tenant_id, project_id, run_id))"
+        )
+        self.connection.execute(
+            "CREATE TABLE IF NOT EXISTS project_backup_idempotency ("
+            "tenant_id TEXT NOT NULL, project_id TEXT NOT NULL, operation TEXT NOT NULL, "
+            "idempotency_key TEXT NOT NULL, request_hash TEXT NOT NULL, "
+            "result_id TEXT NOT NULL, occurred_at TEXT NOT NULL, "
+            "PRIMARY KEY (tenant_id, project_id, operation, idempotency_key))"
+        )
+
+    def initialize(self) -> None:
+        self.initialize_schema()
+        self.connection.commit()
+
+    # -- snapshots ---------------------------------------------------------
+
+    def next_snapshot_id(self, tenant_id: str, project_id: str) -> str:
+        row = self.connection.execute(
+            self._sql(
+                "SELECT COUNT(*) FROM project_backup_snapshot WHERE tenant_id=? AND project_id=?"
+            ),
+            (tenant_id, project_id),
+        ).fetchone()
+        return f"BKP-{_parse_int(row[0] if row else 0) + 1}"
+
+    def save_snapshot(self, snapshot: BackupSnapshot) -> None:
+        snapshot_kind = snapshot.kind
+        if snapshot_kind not in {"project", "layouts"}:
+            raise BackupPersistenceError("INVALID_BACKUP_KIND")
+        if not snapshot.label.strip():
+            raise BackupPersistenceError("BACKUP_LABEL_REQUIRED")
+        with transaction_scope(self.connection):
+            existing = self.connection.execute(
+                self._sql(
+                    "SELECT 1 FROM project_backup_snapshot "
+                    "WHERE tenant_id=? AND project_id=? AND snapshot_id=?"
+                ),
+                (snapshot.tenant_id, snapshot.project_id, snapshot.snapshot_id),
+            ).fetchone()
+            if existing is not None:
+                raise BackupPersistenceError("BACKUP_SNAPSHOT_ALREADY_EXISTS")
+            self.connection.execute(
+                self._sql("INSERT INTO project_backup_snapshot VALUES (?,?,?,?,?,?,?,?,?,?,?,?)"),
+                (
+                    snapshot.tenant_id,
+                    snapshot.project_id,
+                    snapshot.snapshot_id,
+                    snapshot_kind,
+                    snapshot.label,
+                    snapshot.project_revision,
+                    _dump(dict(snapshot.section_counts)),
+                    snapshot.content_sha256,
+                    snapshot.content_json,
+                    snapshot.actor_id,
+                    snapshot.occurred_at.isoformat(),
+                    snapshot.idempotency_key,
+                ),
+            )
+
+    def get_snapshot(
+        self, tenant_id: str, project_id: str, snapshot_id: str
+    ) -> BackupSnapshot | None:
+        row = self.connection.execute(
+            self._sql(
+                "SELECT tenant_id,project_id,snapshot_id,kind,label,project_revision,"
+                "section_counts_json,content_sha256,content_json,actor_id,occurred_at,"
+                "idempotency_key FROM project_backup_snapshot "
+                "WHERE tenant_id=? AND project_id=? AND snapshot_id=?"
+            ),
+            (tenant_id, project_id, snapshot_id),
+        ).fetchone()
+        return None if row is None else SQLiteBackupStore._snapshot(row)
+
+    def list_snapshots(
+        self, tenant_id: str, project_id: str, limit: int = 50
+    ) -> tuple[BackupSnapshot, ...]:
+        rows = self.connection.execute(
+            self._sql(
+                "SELECT tenant_id,project_id,snapshot_id,kind,label,project_revision,"
+                "section_counts_json,content_sha256,content_json,actor_id,occurred_at,"
+                "idempotency_key FROM project_backup_snapshot "
+                "WHERE tenant_id=? AND project_id=? "
+                "ORDER BY occurred_at DESC, snapshot_id DESC LIMIT ?"
+            ),
+            (tenant_id, project_id, max(1, min(limit, 200))),
+        ).fetchall()
+        return tuple(SQLiteBackupStore._snapshot(row) for row in rows)
+
+    # -- restore runs ------------------------------------------------------
+
+    def next_run_id(self, tenant_id: str, project_id: str) -> str:
+        row = self.connection.execute(
+            self._sql(
+                "SELECT COUNT(*) FROM project_backup_restore_run WHERE tenant_id=? AND project_id=?"
+            ),
+            (tenant_id, project_id),
+        ).fetchone()
+        return f"RSR-{_parse_int(row[0] if row else 0) + 1}"
+
+    def save_restore_run(self, run: BackupRestoreRun) -> None:
+        if run.mode not in {"merge", "overwrite"}:
+            raise BackupPersistenceError("INVALID_RESTORE_MODE")
+        with transaction_scope(self.connection):
+            existing = self.connection.execute(
+                self._sql(
+                    "SELECT 1 FROM project_backup_restore_run "
+                    "WHERE tenant_id=? AND project_id=? AND run_id=?"
+                ),
+                (run.tenant_id, run.project_id, run.run_id),
+            ).fetchone()
+            if existing is not None:
+                raise BackupPersistenceError("BACKUP_RUN_ALREADY_EXISTS")
+            self.connection.execute(
+                self._sql("INSERT INTO project_backup_restore_run VALUES (?,?,?,?,?,?,?,?,?)"),
+                (
+                    run.tenant_id,
+                    run.project_id,
+                    run.run_id,
+                    run.snapshot_id,
+                    run.mode,
+                    _dump({key: dict(value) for key, value in run.sections.items()}),
+                    run.actor_id,
+                    run.occurred_at.isoformat(),
+                    run.idempotency_key,
+                ),
+            )
+
+    def get_restore_run(
+        self, tenant_id: str, project_id: str, run_id: str
+    ) -> BackupRestoreRun | None:
+        row = self.connection.execute(
+            self._sql(
+                "SELECT tenant_id,project_id,run_id,snapshot_id,mode,sections_json,"
+                "actor_id,occurred_at,idempotency_key FROM project_backup_restore_run "
+                "WHERE tenant_id=? AND project_id=? AND run_id=?"
+            ),
+            (tenant_id, project_id, run_id),
+        ).fetchone()
+        return None if row is None else SQLiteBackupStore._run(row)
+
+    def list_restore_runs(
+        self, tenant_id: str, project_id: str, limit: int = 50
+    ) -> tuple[BackupRestoreRun, ...]:
+        rows = self.connection.execute(
+            self._sql(
+                "SELECT tenant_id,project_id,run_id,snapshot_id,mode,sections_json,"
+                "actor_id,occurred_at,idempotency_key FROM project_backup_restore_run "
+                "WHERE tenant_id=? AND project_id=? "
+                "ORDER BY occurred_at DESC, run_id DESC LIMIT ?"
+            ),
+            (tenant_id, project_id, max(1, min(limit, 200))),
+        ).fetchall()
+        return tuple(SQLiteBackupStore._run(row) for row in rows)
+
+    # -- idempotency -------------------------------------------------------
+
+    def idempotent_result(
+        self, tenant_id: str, project_id: str, operation: str, key: str
+    ) -> tuple[str, str] | None:
+        row = self.connection.execute(
+            self._sql(
+                "SELECT request_hash,result_id FROM project_backup_idempotency "
+                "WHERE tenant_id=? AND project_id=? AND operation=? AND idempotency_key=?"
+            ),
+            (tenant_id, project_id, operation, key),
+        ).fetchone()
+        return None if row is None else (str(row[0]), str(row[1]))
+
+    def save_idempotent_result(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        operation: str,
+        idempotency_key: str,
+        request_hash: str,
+        result_id: str,
+        occurred_at: datetime,
+    ) -> None:
+        with transaction_scope(self.connection):
+            existing = self.connection.execute(
+                self._sql(
+                    "SELECT 1 FROM project_backup_idempotency "
+                    "WHERE tenant_id=? AND project_id=? AND operation=? AND idempotency_key=?"
+                ),
+                (tenant_id, project_id, operation, idempotency_key),
+            ).fetchone()
+            if existing is not None:
+                raise BackupIdempotencyReuse("BACKUP_IDEMPOTENCY_KEY_REUSE")
+            self.connection.execute(
+                self._sql("INSERT INTO project_backup_idempotency VALUES (?,?,?,?,?,?,?)"),
+                (
+                    tenant_id,
+                    project_id,
+                    operation,
+                    idempotency_key,
+                    request_hash,
+                    result_id,
+                    occurred_at.isoformat(),
+                ),
+            )
+
+
+
 __all__ = [
     "BackupIdempotencyReuse",
     "BackupPersistenceError",
     "BackupRestoreRun",
     "BackupSnapshot",
     "BackupStore",
+    "PostgresBackupStore",
     "SQLiteBackupStore",
 ]

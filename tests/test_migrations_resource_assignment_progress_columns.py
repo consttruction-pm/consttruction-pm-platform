@@ -95,8 +95,9 @@ def test_the_step_is_registered_once_as_the_current_version() -> None:
     assert step.version == _STEP_VERSION
     assert step.revision == 1
     assert step.run is _initialize_resource_assignment_progress_columns
-    assert len(PRODUCTION_STEPS) == _STEP_VERSION
-    # Appended at the tail: step 75 stays the identity column it is.
+    assert len(PRODUCTION_STEPS) >= _STEP_VERSION
+    # Pinned to the slot: rule 2 appends later packs behind step 85, so the claim
+    # is the version the pack owns and the neighbour ahead of it, not the registry tail.
     assert PRODUCTION_STEPS[_STEP_VERSION - 2].name == "constraint-register"
     assert [entry.version for entry in PRODUCTION_STEPS] == list(
         range(1, len(PRODUCTION_STEPS) + 1)
@@ -117,7 +118,9 @@ def test_a_database_recorded_through_step_75_applies_the_new_columns() -> None:
 
     report = apply_migrations(connection)  # type: ignore[arg-type]
 
-    assert [step["version"] for step in report.applied] == [_STEP_VERSION]
+    assert [step["version"] for step in report.applied] == list(
+        range(_STEP_VERSION, len(PRODUCTION_STEPS) + 1)
+    )
     assert report.drift is None, report.drift
     assert sorted(report.already_applied) == list(range(1, _STEP_VERSION))
     sql = connection.statements()
