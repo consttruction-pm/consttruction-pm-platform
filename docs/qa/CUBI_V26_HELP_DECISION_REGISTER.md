@@ -2335,7 +2335,7 @@ fails as `WEBSITE_BODY_INVALID` rather than painting a partial tab, and a pre-st
 The second defect is the lesson this register exists to keep. Step 71 first read
 `ALTER TABLE p6_project_website ADD COLUMN IF NOT EXISTS …`, which is the shape step 39 and a dozen later steps
 use, and it is correct here: `apply_migrations` is reached only through `initialize_production_schema`, which
-takes `pg_advisory_xact_lock` (`deployment/schema.py:40-51`, called from `production_runtime.py:2924`), so
+takes `pg_advisory_xact_lock` (`deployment/schema.py:40-51`, called from `production_runtime.py:2945`), so
 migration steps belong to the Postgres path and the SQLite register builds `p6_project_website` from
 `_SITE_DDL`, which already carries the three columns. Reading the file's own comment about SQLite — which is
 true of the *statement* but irrelevant to a step that never runs there — I replaced it with a plain ALTER and a

@@ -1734,6 +1734,7 @@ def test_the_markdown_path_claims_table_matches_the_committed_prose() -> None:
         "production_runtime.py:2855",
         "production_runtime.py:2856",
         "production_runtime.py:2861",
+        "production_runtime.py:2924",
     ):
         assert not [r for r in rows if r[3].startswith(stale_runtime)], \
             "the mis-pointed runtime cite is published again: %s" % stale_runtime
