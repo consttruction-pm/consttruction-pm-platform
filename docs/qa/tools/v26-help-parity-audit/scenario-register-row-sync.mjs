@@ -412,7 +412,7 @@ const RUN_CLAIMS = path.join(HERE, "register-run-claims.json");
 let runMapCache;
 let runMapOverride = null;
 
-/** What the captured map says about a run: was its conclusion success, and on which commit did it run? */
+/** What the captured map says about a run: was its conclusion success, on which commit, and which dispatch event. */
 function citedRun(run) {
   if (runMapOverride) return runMapOverride;
   if (runMapCache === undefined) {
@@ -430,28 +430,60 @@ function citedRun(run) {
   }
   const info = runMapCache[run];
   if (!info) return null;
-  return { green: info.status === "completed" && info.conclusion === "success", headSha: info.head_sha || "" };
+  return { green: info.status === "completed" && info.conclusion === "success", headSha: info.head_sha || "", event: info.event || "" };
 }
 
-/** The register's own PARTIAL rows citing this run - the batch's red legs, read off the ledger, not remembered. */
-let redLegsByRun;
-function redLegsOf(run) {
-  if (!redLegsByRun) {
-    redLegsByRun = new Map();
-    try {
-      for (const line of readRegister(REGISTER).lines.slice(1)) {
-        const cells = line.split("\t");
-        if (cells.length !== COLUMNS.length) continue;
-        const found = /^github-actions\s+run\s+(\d{6,})/i.exec(cells[5]);
-        if (found && cells[1].trim() === "PARTIAL") {
-          redLegsByRun.set(found[1], [...(redLegsByRun.get(found[1]) || []), cells[0]]);
-        }
-      }
-    } catch {
-      // No ledger to read: the sentence states the batch fact without a leg list rather than inventing one.
-    }
+/* The ledger rows the disclosure's measurements read. The control plants its own ledger here, so a falsification
+   tests the reading against a measured input rather than against whatever register the host happens to carry. */
+let registerLinesOverride = null;
+function registerLines() {
+  if (registerLinesOverride) return registerLinesOverride;
+  try {
+    return readRegister(REGISTER).lines;
+  } catch {
+    return null;
   }
-  return redLegsByRun.get(run) || [];
+}
+
+/** Every ledger row citing this run, whatever its status: the register's own citation of the batch. */
+function citingRowsOf(run) {
+  const lines = registerLines();
+  if (!lines) return [];
+  const out = [];
+  for (const line of lines.slice(1)) {
+    const cells = line.split("\t");
+    if (cells.length !== COLUMNS.length) continue;
+    const found = /^github-actions\s+run\s+(\d{6,})/i.exec(cells[5]);
+    if (found && found[1] === run) out.push({ spec: cells[0], status: cells[1].trim() });
+  }
+  return out;
+}
+
+/**
+ * The rows this invocation writes that the batch is red on - scoped to this booking, never the whole ledger. Every
+ * row this sync writes cites the run it harvested, so the run is the same fact the evidence column publishes; what
+ * changes is whose legs may be named. The old reader took every PARTIAL row in the register citing the run and
+ * printed them as "the legs this same unit books", which booked unit #4's field-chooser-v26 among unit #5's legs.
+ */
+function bookingRedLegs(selfStates) {
+  const self = selfStates instanceof Map ? selfStates : new Map();
+  return [...self.entries()].filter(([, status]) => status === "PARTIAL").map(([name]) => name).sort();
+}
+
+/**
+ * Who the dispatch can be attributed to, measured rather than typed: the register's prior citation of the run when
+ * it holds one outside this booking, else the run's own record (its dispatch head and event). "This unit dispatched
+ * run X" was composed prose, and it stated a dispatch this invocation may never have made - unit #5 booking unit
+ * #4's batch 52623691329 would have claimed PR #2894's dispatch as its own.
+ */
+function dispatchAttributionOf(run, selfStates, head) {
+  const self = selfStates instanceof Map ? selfStates : new Map();
+  const prior = citingRowsOf(run).map((r) => r.spec).filter((s) => !self.has(s)).sort();
+  const quoted = (s) => "`" + s + "`";
+  if (prior.length) return "run " + run + " was dispatched by the batch that booked " + prior.map(quoted).join(", ");
+  const cited = citedRun(run) || {};
+  const head9 = String(cited.headSha || head || "").slice(0, 9);
+  return "run " + run + " was dispatched at " + head9 + " (event `" + (cited.event || "unrecorded") + "`)";
 }
 
 /** The same measurement `register-run-claims.mjs:114-129` calls `harvestState`. */
@@ -477,22 +509,24 @@ function harnessAgainstRunHead(name, headSha) {
  *
  * `harvest` is the caller's reading of the harness against the run's head: a claim of byte-identity is only ever
  * written when that reading came back `same`, because the alternative is this instrument publishing a trust-me.
+ * `selfStates` is what this invocation writes (spec -> VERIFIED|PARTIAL): it scopes the leg list to this booking
+ * and it is what `dispatchAttributionOf` excludes when the register's prior citation names the dispatching batch.
  */
-function disclosureFor(name, v, head, run, harvest) {
+function disclosureFor(name, v, head, run, harvest, selfStates) {
   if (!v.clean || harvest !== "same") return "";
   const cited = citedRun(run);
   if (!cited || cited.green) return "";
-  const legs = redLegsOf(run);
+  const legs = bookingRedLegs(selfStates);
   const where = legs.length
-    ? " on the " + legs.length + (legs.length === 1 ? " leg" : " legs") + " this same unit books PARTIAL ("
+    ? " on the " + legs.length + (legs.length === 1 ? " leg" : " legs") + " this booking writes PARTIAL ("
       + legs.map((s) => "`" + s + "`").join(", ") + ")"
     : "";
   const head9 = ((cited.headSha || head) || "").slice(0, 9);
-  return " This unit dispatched run " + run + " and harvested the report GitHub retains for it; that batch's own"
-    + " conclusion is failure" + where + ", which is a fact about the batch rather than about this leg - the harvested"
-    + " report for `" + name + ".mjs` on head " + head9 + " records " + v.pass + " pass / " + v.fail + " fail - and"
-    + " `apps/web/e2e/" + name + ".mjs` as this checkout holds it is byte-identical to the file that run witnessed,"
-    + " which is what HS-016's gate checks here rather than taking on trust.";
+  return " " + dispatchAttributionOf(run, selfStates, head) + " and this booking harvested the report GitHub"
+    + " retains for it; that batch's own conclusion is failure" + where + ", which is a fact about the batch rather"
+    + " than about this leg - the harvested report for `" + name + ".mjs` on head " + head9 + " records " + v.pass
+    + " pass / " + v.fail + " fail - and `apps/web/e2e/" + name + ".mjs` as this checkout holds it is byte-identical"
+    + " to the file that run witnessed, which is what HS-016's gate checks here rather than taking on trust.";
 }
 
 // --only is a narrowing, never a relaxation: an unknown name aborts (a typo would silently write nothing and
@@ -714,7 +748,7 @@ function rootCauseFor(existing, v, name) {
   return `${had} (fixed)`;
 }
 
-function buildRow(existing, name, v, head, run, harvest) {
+function buildRow(existing, name, v, head, run, harvest, selfStates) {
   const held = scopeHeld(existing) && v.clean;
   const status = v.clean && !held ? "VERIFIED" : "PARTIAL";
   const evidence = `github-actions run ${run} (line5-browser-witness)`;
@@ -735,7 +769,7 @@ function buildRow(existing, name, v, head, run, harvest) {
     : "";
   // The disclosure rides inside the sentence this row writes, exactly as the scope sentence does: compared against
   // the bare claim, a re-scored disclosed row would flip its verb and push its own sentence into the history slot.
-  const disclose = disclosureFor(name, v, head, run, harvest);
+  const disclose = disclosureFor(name, v, head, run, harvest, selfStates);
   const verb = carried.some((p) => p !== claim("Scenario conversion") + scopeNote + disclose
     && p !== claim("New harness") + scopeNote + disclose)
     ? "Scenario conversion" : "New harness";
@@ -769,7 +803,7 @@ if (!existsSync(ARTIFACTS)) die(2, "artifact directory " + ARTIFACTS + " does no
 
 const reg = readRegister(REGISTER);
 const { picked, contested } = pickReports(ARTIFACTS);
-const rows = [];
+const plan = [];
 const refusals = [];
 for (const name of TARGETS) {
   const file = picked.get(name);
@@ -806,8 +840,16 @@ for (const name of TARGETS) {
       continue;
     }
   }
-  rows.push({ idx, name, row: buildRow(existing, name, v, HEAD, RUN, harvest), verdict: v, file });
+  plan.push({ idx, name, existing, v, harvest, file });
 }
+
+/* Phase two: the rows are composed only once the whole booking is known, because the disclosure names the legs
+   this invocation writes - a list that does not exist until every verdict above has been taken. */
+const selfStates = new Map(plan.map((p) => [p.name, p.v.clean && !scopeHeld(p.existing) ? "VERIFIED" : "PARTIAL"]));
+const rows = plan.map((p) => ({
+  idx: p.idx, name: p.name, verdict: p.v, file: p.file,
+  row: buildRow(p.existing, p.name, p.v, HEAD, RUN, p.harvest, selfStates),
+}));
 
 if (CONTROL) {
   // Twenty planted falsifications, each aimed at one claim above. A sync that accepts any of them would happily
@@ -983,7 +1025,8 @@ if (CONTROL) {
   // Third, and this is where the measurement itself is guarded: an unreadable head and an absent harness must not
   // answer `same`, because a `git diff --quiet` whose catch had been dropped answers `same` for every file, and the
   // sentence would then be the trust-me HS-016's gate was built to refuse.
-  runMapOverride = { green: false, headSha: HEAD };
+  registerLinesOverride = [];
+  runMapOverride = { green: false, headSha: HEAD, event: "workflow_dispatch" };
   const disclosedOnce = buildRow([SYNC_TARGET, "VERIFIED", "1", "0", "1+0-1", "old", "1/1", "1/1", "old-root", "earlier claim", ""],
     SYNC_TARGET, cleanScope, HEAD, RUN, "same");
   const disclosedTwice = buildRow(disclosedOnce, SYNC_TARGET, cleanScope, HEAD, RUN, "same");
@@ -1001,6 +1044,40 @@ if (CONTROL) {
   const absentHarness = harnessAgainstRunHead("no-such-harness-for-this-control", HEAD);
   control("drift_measurement_can_say_no", unreadableHead !== "same" && absentHarness === "no-file",
     " head=" + unreadableHead + " absent=" + absentHarness);
+  // HS-028's three falsifications are aimed at the disclosure's attribution and its leg list. The old sentence
+  // opened "This unit dispatched run X" - composed prose stating a dispatch this invocation may never have made
+  // (unit #5 booking unit #4's batch 52623691329 would have claimed PR #2894's dispatch as its own) - and listed
+  // every PARTIAL row in the register citing that run as "the legs this same unit books", which booked unit #4's
+  // field-chooser-v26 among unit #5's legs. Both halves now read measured inputs: the attribution comes from the
+  // register's prior citation or the run's own record, and the leg list is scoped to the rows this booking writes.
+  // The planted ledger cites a run id in the shape the evidence reader matches (`\d{6,}` - the control's own argv
+  // run is `1`, which a real Actions id never is), so the citation and the scoping are measured through the same
+  // reader the register goes through rather than through a fixture shaped unlike the ledger.
+  const PLANT_RUN = "51322411837";
+  const plantedLedger = [
+    "spec\tstatus\tpassed\tfailed\tscenarios\tevidence_source\tbatch\tisolated\troot_cause\tnote\tfirst_failure",
+    "other-unit-red\tPARTIAL\t0\t1\t0+1-1\tgithub-actions run " + PLANT_RUN + " (line5-browser-witness)\t1/1\t1/1\tother-root\tother unit's claim\t",
+    "mine-clean\tVERIFIED\t1\t0\t1+0-1\tgithub-actions run " + PLANT_RUN + " (line5-browser-witness)\t1/1\t1/1\tmy-root\tmy claim\t",
+    "mine-red\tPARTIAL\t0\t1\t0+1-1\tgithub-actions run " + PLANT_RUN + " (line5-browser-witness)\t1/1\t1/1\tmy-root\tmy claim\t",
+  ];
+  const plantedStates = new Map([["mine-clean", "VERIFIED"], ["mine-red", "PARTIAL"]]);
+  const mineExisting = ["mine-clean", "VERIFIED", "1", "0", "1+0-1", "old", "1/1", "1/1", "old-root", "earlier claim", ""];
+  registerLinesOverride = [];
+  const runRecordLead = buildRow(mineExisting, "mine-clean", cleanScope, HEAD, PLANT_RUN, "same", plantedStates)[9];
+  control("dispatch_attribution_is_measured_not_typed",
+    /was dispatched at [0-9a-f]{7,9} \(event `workflow_dispatch`\)/.test(runRecordLead)
+      && /harvested the report GitHub retains/.test(runRecordLead) && !/This unit dispatched/.test(runRecordLead),
+    " lead=" + runRecordLead.slice(1, 60));
+  registerLinesOverride = plantedLedger;
+  const priorLead = buildRow(mineExisting, "mine-clean", cleanScope, HEAD, PLANT_RUN, "same", plantedStates)[9];
+  control("prior_citation_names_the_dispatching_batch",
+    /dispatched by the batch that booked `other-unit-red`/.test(priorLead) && !/This unit dispatched/.test(priorLead),
+    " attribution=" + (priorLead.match(/run \d+ was dispatched[^;]*/) || ["none"])[0]);
+  const legClause = (priorLead.match(/this booking writes PARTIAL \([^)]*\)/) || ["none"])[0];
+  control("red_leg_list_is_scoped_to_this_booking",
+    legClause.includes("`mine-red`") && !legClause.includes("other-unit-red"),
+    " legs=" + legClause);
+  registerLinesOverride = null;
   runMapOverride = null;
   // HS-027's third falsification: the cause a red leg is booked with. `rootCauseFor` answered a red witness with
   // the base cell untouched, so the two rows this unit measured as 0 pass / 2 fail went back out carrying
@@ -1062,10 +1139,11 @@ if (CONTROL) {
   // thirteenth and HS-025's fourteenth each raised it - a floor left at nine would wave through a control that
   // quietly lost HS-020's shadowed id - HS-027's five falsifications (the disclosure a re-score demotes out of
   // the live claim, the unmeasured byte-identity claim, a drift reading that cannot say no, the `(fixed)` cause on a
-  // reproduced red, and a typed cause on a clean leg) raised it to nineteen, and WT-002's aborted-run reading
-  // twenty.
-  const complete = planted >= 20 && caught === planted;
-  console.log(complete ? "CONTROL PASS: all " + planted + " planted falsifications were refused" : "CONTROL FAIL escaped=" + (planted - caught) + " of " + planted + " (needs >= 20 planted)");
+  // reproduced red, and a typed cause on a clean leg) raised it again, WT-002's aborted-run reading took it to
+  // twenty, and HS-028's three (a typed dispatch claim replaced by a measured one, the prior-citation attribution,
+  // and a leg list scoped to this booking) raise it to 23.
+  const complete = planted >= 23 && caught === planted;
+  console.log(complete ? "CONTROL PASS: all " + planted + " planted falsifications were refused" : "CONTROL FAIL escaped=" + (planted - caught) + " of " + planted + " (needs >= 22 planted)");
   process.exit(complete ? 0 : 1);
 }
 
