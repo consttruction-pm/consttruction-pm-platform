@@ -911,7 +911,7 @@ async function main() {
         });
       }
       // Three 400s and one 409 are the witness's own assertions, not noise. Attribution consumes them
-      // against the scenario that asked for them (witness-boot.mjs:140-185) and leaves the judged field
+      // against the scenario that asked for them (witness-boot.mjs:235-280) and leaves the judged field
       // holding only what it could not explain, which is what the CI gate reads
       // (docs/qa/tools/v26-help-parity-audit/ci-witness-verdict.mjs:106-109). So the judged field must
       // not be re-assigned after the call: the local green run booked exactly that mistake, and CI

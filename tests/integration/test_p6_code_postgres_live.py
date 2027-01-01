@@ -26,6 +26,34 @@ def test_postgres_round_trip_isolation_and_revision():
         with pytest.raises(P6CodePersistenceError, match="REVISION_CONFLICT"):
             repo.get(BackendScope("tenant-code-pg","project-code-pg",2),"ACTIVITY_TYPE")
 
+def test_postgres_list_is_the_read_the_codes_route_makes():
+    """F-9: the deployed GET /p6/codes 500'd because list() returned None.
+
+    The route reads exactly this method (the GET /p6/codes handler calls ``list``
+    then iterates the answer), and the live pack only ever called
+    ``upsert``/``get`` -- so a Postgres ``list`` that fell off the end of its body
+    stayed green everywhere while the deployment's code window answered 500.
+    """
+    suffix = uuid.uuid4().hex
+    scope = BackendScope(f"tenant-code-list-{suffix}", f"project-code-list-{suffix}", 1)
+    with connect() as conn:
+        repo = PostgresP6CodeRepository(conn)
+        repo.initialize()
+        conn.commit()
+        first = P6CodeDefinition(scope, "STATUS", "Status", "Activity", "PROJECT", "project-1", (P6CodeValue("a", "Open"),))
+        second = P6CodeDefinition(scope, "ACTIVITY_TYPE", "Activity Type", "Activity", "PROJECT", "project-1", (P6CodeValue("b", "Task"),))
+        repo.upsert(first)
+        repo.upsert(second)
+
+        assert [x.code_id for x in repo.list(scope)] == ["ACTIVITY_TYPE", "STATUS"]
+        assert [x.code_id for x in repo.list(scope, subject_area="Activity")] == ["ACTIVITY_TYPE", "STATUS"]
+        assert repo.list(scope, subject_area="Cost") == ()
+        assert [x.code_id for x in repo.list(BackendScope(scope.tenant_id, scope.project_id, 2))] == []
+        for unusable in ("", "   ", 5):
+            with pytest.raises(P6CodePersistenceError, match="INVALID_SUBJECT_AREA"):
+                repo.list(scope, subject_area=unusable)
+
+
 def test_postgres_rollback():
     with connect() as conn:
         repo=PostgresP6CodeRepository(conn); repo.initialize()

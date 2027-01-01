@@ -9,8 +9,10 @@ import {
   getWorkspaceLocaleDisplayName,
   registerWorkspaceLocale,
   readWorkspaceLocaleDefinitionFromPack,
+  resolveWorkspaceLocale,
   translateWorkspaceText,
 } from "./workspace-localization.js";
+import { renderWorkspaceStartupMarkup } from "./workspace-startup.js";
 
 const context = { tenant_id: "tenant-1", project_id: "project-1", revision: 2 };
 
@@ -273,4 +275,40 @@ test("suspend and resume column labels translate in every curated locale", async
     }
   }
   assert.equal(localizeWorkspaceLabel("en", "Suspend Date"), "Suspend Date");
+});
+
+test("F-13: boot locale trusts the server-rendered document lang over navigator.language", () => {
+  const available = getAvailableWorkspaceLocales();
+  assert.ok(available.includes("fa"), "the shared rule must still be able to reach Persian");
+  // The reported defect: a Persian visitor served <html lang="fa-IR"> by the
+  // backend, with no stored preference yet, on an English Preview browser. The
+  // old boot read only navigator.language and printed an English startup panel.
+  assert.equal(resolveWorkspaceLocale(available, ["fa-IR", "en-US"]), "fa");
+  // With no document lang it still falls through to navigator, then English,
+  // and never widens the selectable set to an unavailable locale.
+  assert.equal(resolveWorkspaceLocale(available, ["", "fa-AF"]), "fa");
+  assert.equal(resolveWorkspaceLocale(available, ["es-ES", "de"]), "de");
+  assert.equal(resolveWorkspaceLocale(available, ["", "es-MX"]), "en");
+  assert.equal(resolveWorkspaceLocale(available, []), "en");
+  // Whichever locale the boot now resolves, the panel actually renders in it.
+  const resolved = resolveWorkspaceLocale(available, ["fa-IR", "en-US"]);
+  const markup = renderWorkspaceStartupMarkup(resolved, "slow");
+  assert.match(markup, /lang="fa"/);
+  assert.match(markup, /dir="rtl"/);
+  assert.match(markup, /data-startup-code="WORKSPACE_STARTUP_SLOW"/);
+});
+
+test("F-12: the startup ceiling lands on a terminal, actionable, localized card", () => {
+  // A hung bootstrap.start now escalates from the inert "slow" notice to this
+  // terminal state, so the boot can no longer neither complete nor fail.
+  const failed = renderWorkspaceStartupMarkup("fa", "failed");
+  assert.match(failed, /data-workspace-startup="failed"/);
+  assert.match(failed, /role="alert"/);
+  assert.match(failed, /aria-live="assertive"/);
+  // Actionable: a reload affordance plus a shareable diagnostic code.
+  assert.match(failed, /data-workspace-startup-reload/);
+  assert.match(failed, /data-startup-code="WORKSPACE_ENTRY_LOAD_FAILED"/);
+  // And it speaks the resolved locale, unlike the panel it replaces.
+  assert.match(failed, /lang="fa"/);
+  assert.match(failed, /dir="rtl"/);
 });

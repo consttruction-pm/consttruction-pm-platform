@@ -150,7 +150,13 @@ def test_the_step_holds_its_slot_in_a_contiguous_registry() -> None:
         "ai-credit-pricing",
         "ai-credit-settlement",
         "ai-credit-sharing",
-    ]
+        "portfolio-selection-session-table",
+        "scenario-reflection-registers",
+        "apply-actuals-registers",
+        "update-progress-register",
+        "constraint-register",
+        "resource-assignment-progress-columns",
+        ]
     # Step 46 creates the registers this step widens, so the order is load-bearing: an ALTER
     # against a relation no earlier step made would fail the whole converge on a fresh database.
     assert _step_by_name("baseline-registers").version < step.version
@@ -257,7 +263,13 @@ def test_a_database_recorded_through_the_summary_register_applies_the_widening_a
         77,
         78,
         79,
-    ]
+        80,
+        81,
+        82,
+        83,
+        84,
+        85,
+        ]
     assert not report.failed, [entry["signature"] for entry in report.failed]
     assert report.drift is None, report.drift
     sql = connection.statements()
@@ -303,7 +315,13 @@ def test_the_steps_after_the_summary_register_are_named() -> None:
         "ai-credit-pricing",
         "ai-credit-settlement",
         "ai-credit-sharing",
-    ]
+        "portfolio-selection-session-table",
+        "scenario-reflection-registers",
+        "apply-actuals-registers",
+        "update-progress-register",
+        "constraint-register",
+        "resource-assignment-progress-columns",
+        ]
 
 
 @pytest.mark.parametrize(

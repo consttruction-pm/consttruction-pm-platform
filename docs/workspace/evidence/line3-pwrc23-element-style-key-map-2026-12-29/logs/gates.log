@@ -252,3 +252,22 @@ rc=0
 
 --- what this commit adds to the pack
     logs/ci-313-red.log: 7465 B, 72 lines, the 12th file in the pack
+
+=== X16 the register pair, re-measured in the next unit's commit, because the figure the landed row quotes has no print
+    taken 2026-12-30 by line3/pwrc24-notice-branch-wording-2026-12-30, on the tree that carries D-747 as landed, whose
+    `tests/test_pwrc23_element_style_key_map.py` is the file this pack's X15 section repaired.
+
+    Why this section exists. The row's guard paragraph says the two register-reading files were re-run "before the two
+    markers were filled (32.22 s) and after, both prints in that log". The count is right and both timings were really
+    measured in that unit's session, but the pack log carries only the marker-filled print (17.42 s) next to the
+    seated-text print (55.66 s). Nothing in the tree prints 32.22 s. Rather than leave a figure in the register that no
+    file in its own pack backs, the pair is run again here on the landed tree and the print goes in verbatim.
+
+--- the two register-reading test files, on the tree that carries this row landed
+    $ py -3 -I -m pytest tests/test_register_decision_numbers.py tests/test_e2e_harness_register_census.py -q
+    ................................................                         [100%]
+    48 passed in 75.42s (0:01:15)
+    rc=0
+
+    48 again, which is the claim the row makes about the count; the wall time is this host's, on this date, and is
+    quoted where the row is corrected instead of being back-filled over the unlogged 32.22 s figure.

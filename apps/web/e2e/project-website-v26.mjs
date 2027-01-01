@@ -643,7 +643,7 @@ async function main() {
       assert(draft.name === SITE_NAME && draft.directory === SITE_DIRECTORY, `draft fields ${JSON.stringify(draft)}`);
       assert(draft.topics.some((topic) => topic.value === "general" && topic.checked), `default Topics are ${JSON.stringify(draft.topics)}`);
       await clickAction(page, '[data-pw-action="publish"]');
-      const afterPublish = await waitForNotice(page, (state) => state.noticeState === "ok" && state.notice.startsWith("Published"), "publish notice");
+      const afterPublish = await waitForNotice(page, (state) => state.noticeState === "ok" && state.notice.startsWith("Published") && state.notice.includes(" pages)"), "publish notice");
       const site = afterPublish.sites.find((row) => row.cells[0] === SITE_NAME);
       assert(site, `published site is not listed: ${JSON.stringify(afterPublish.sites)}`);
       assert(site.cells[1] === SITE_DIRECTORY, `directory cell is ${JSON.stringify(site.cells[1])}`);
@@ -680,7 +680,7 @@ async function main() {
       assert(editing.editing === siteId, `editing state is ${JSON.stringify(editing.editing)}`);
       await setTextField(page, '[data-pw-field="name"]', SITE_NAME_EDITED);
       await clickAction(page, '[data-pw-action="save-edit"]');
-      const saved = await waitForNotice(page, (state) => state.noticeState === "ok" && state.notice.startsWith("Saved"), "edit notice");
+      const saved = await waitForNotice(page, (state) => state.noticeState === "ok" && state.notice.includes("and re-rendered its files"), "site edit notice");
       const row = saved.sites.find((entry) => entry.id === siteId);
       assert(row && row.cells[0] === SITE_NAME_EDITED, `edited row is ${JSON.stringify(row)}`);
       const file = await fetchResource(page, siteHref);
@@ -704,7 +704,7 @@ async function main() {
       await page.setSelect('[data-pw-scheme-field="font_family"]', "serif");
       await sleep(400);
       await clickAction(page, '[data-pw-action="save-scheme"]');
-      const saved = await waitForNotice(page, (state) => state.noticeState === "ok" && state.notice.includes("scheme"), "scheme notice");
+      const saved = await waitForNotice(page, (state) => state.noticeState === "ok" && state.notice.startsWith("Saved scheme"), "scheme create notice");
       const scheme = saved.schemes.find((row) => row.cells[0] === SCHEME_NAME);
       assert(scheme, `saved scheme is not listed: ${JSON.stringify(saved.schemes.map((s) => s.cells[0]))}`);
       assert(saved.schemes.length === before.schemes.length + 1, `scheme count ${before.schemes.length} -> ${saved.schemes.length}`);
@@ -725,7 +725,7 @@ async function main() {
       assert(siteId, "no site was published");
       const before = await dialogState(page);
       await clickAction(page, `[data-pw-delete-site="${siteId}"]`);
-      const deleted = await waitForNotice(page, (state) => state.noticeState === "ok" && state.notice.startsWith("Deleted"), "site delete notice");
+      const deleted = await waitForNotice(page, (state) => state.noticeState === "ok" && state.notice.includes("and only its files"), "site delete notice");
       assert(!deleted.sites.some((row) => row.id === siteId), `deleted site ${siteId} is still listed`);
       assert(deleted.sites.length === before.sites.length - 1, `site count ${before.sites.length} -> ${deleted.sites.length}`);
       const file = await fetchResource(page, siteHref);
@@ -759,7 +759,7 @@ async function main() {
       await setTextField(page, '[data-pw-field="name"]', GRAPHICS_SITE_NAME);
       await setTextField(page, '[data-pw-field="directory"]', GRAPHICS_SITE_DIRECTORY);
       await clickAction(page, '[data-pw-action="publish"]');
-      const notice = await waitForNotice(page, (state) => state.noticeState === "ok" && state.notice.startsWith("Published"), "graphics publish notice");
+      const notice = await waitForNotice(page, (state) => state.noticeState === "ok" && state.notice.startsWith("Published") && state.notice.includes(" pages)"), "graphics publish notice");
       const row = notice.sites.find((entry) => entry.cells[0] === GRAPHICS_SITE_NAME);
       assert(row, `the graphics site is not listed: ${JSON.stringify(notice.sites)}`);
       const pages = Number(row.cells[5]);
@@ -794,7 +794,7 @@ async function main() {
       assert(cleared.graphics.include === false && cleared.graphics.boxes.every((box) => box.disabled && !box.checked),
         `clearing the tick left the assignment live: ${JSON.stringify(cleared.graphics)}`);
       await clickAction(page, '[data-pw-action="save-edit"]');
-      const saved = await waitForNotice(page, (state) => state.noticeState === "ok" && state.notice.startsWith("Saved"), "graphics-off republish notice");
+      const saved = await waitForNotice(page, (state) => state.noticeState === "ok" && state.notice.includes("and re-rendered its files"), "graphics-off republish notice");
       const savedRow = saved.sites.find((entry) => entry.id === row.id);
       assert(savedRow && Number(savedRow.cells[5]) === plainPages, `the graphics-free republish served ${savedRow?.cells[5]} pages, not the plain set of ${plainPages} this run measured`);
       const gone = await fetchResource(page, row.openHref.replace("index.html", "graphics/index.html"));
@@ -859,7 +859,7 @@ async function main() {
       await setTextField(page, '[data-pw-field="name"]', REPORTS_SITE_NAME);
       await setTextField(page, '[data-pw-field="directory"]', REPORTS_SITE_DIRECTORY);
       await clickAction(page, '[data-pw-action="publish"]');
-      const notice = await waitForNotice(page, (state) => state.noticeState === "ok" && state.notice.startsWith("Published"), "reports publish notice");
+      const notice = await waitForNotice(page, (state) => state.noticeState === "ok" && state.notice.startsWith("Published") && state.notice.includes(" pages)"), "reports publish notice");
       const row = notice.sites.find((entry) => entry.cells[0] === REPORTS_SITE_NAME);
       assert(row, `the reports site is not listed: ${JSON.stringify(notice.sites)}`);
       const pages = Number(row.cells[5]);
@@ -896,7 +896,7 @@ async function main() {
       assert(cleared.reports.include === false && cleared.reports.boxes.every((box) => box.disabled && !box.checked),
         `clearing the tick left the assignment live: ${JSON.stringify(cleared.reports)}`);
       await clickAction(page, '[data-pw-action="save-edit"]');
-      const saved = await waitForNotice(page, (state) => state.noticeState === "ok" && state.notice.startsWith("Saved"), "reports-off republish notice");
+      const saved = await waitForNotice(page, (state) => state.noticeState === "ok" && state.notice.includes("and re-rendered its files"), "reports-off republish notice");
       const savedRow = saved.sites.find((entry) => entry.id === row.id);
       assert(savedRow && Number(savedRow.cells[5]) === plainPages, `the reports-free republish served ${savedRow?.cells[5]} pages, not the plain set of ${plainPages} this run measured`);
       const gone = await fetchResource(page, row.openHref.replace("index.html", "reports/index.html"));
@@ -1016,7 +1016,7 @@ async function main() {
         `the panel does not state the range it enforces: ${JSON.stringify(second.elements.limits)}`,
       );
       await clickAction(page, '[data-pw-action="save-scheme"]');
-      const saved = await waitForNotice(page, (state) => state.noticeState === "ok" && state.notice.includes("scheme"), "element scheme notice");
+      const saved = await waitForNotice(page, (state) => state.noticeState === "ok" && state.notice.startsWith("Saved scheme"), "element scheme create notice");
       const row = saved.schemes.find((entry) => entry.cells[0] === ELEMENT_SCHEME_NAME);
       assert(row, `the element scheme is not listed: ${JSON.stringify(saved.schemes.map((s) => s.cells[0]))}`);
       elementSchemeId = row.id;
@@ -1106,7 +1106,7 @@ async function main() {
       await setTextField(page, '[data-pw-field="description"]', "Element scheme witness site");
       await setTextField(page, '[data-pw-field="directory"]', ELEMENT_SITE_DIRECTORY);
       await clickAction(page, '[data-pw-action="publish"]');
-      const notice = await waitForNotice(page, (state) => state.noticeState === "ok" && state.notice.startsWith("Published"), "element scheme publish notice");
+      const notice = await waitForNotice(page, (state) => state.noticeState === "ok" && state.notice.startsWith("Published") && state.notice.includes(" pages)"), "element scheme publish notice");
       const site = notice.sites.find((entry) => entry.cells[0] === ELEMENT_SITE_NAME);
       assert(site, `the element site is not listed: ${JSON.stringify(notice.sites.map((s) => s.cells[0]))}`);
       assert(site.cells[2] === ELEMENT_SCHEME_NAME, `the listed scheme cell is ${JSON.stringify(site.cells[2])}`);
@@ -1148,11 +1148,16 @@ async function main() {
       // The same save with a legal size goes through, so the refusal is about the value and not about the field.
       await setTextField(page, '[data-pw-element-field="size"]', "24");
       await clickAction(page, '[data-pw-action="save-scheme"]');
-      const resaved = await waitForNotice(page, (state) => state.noticeState === "ok" && state.notice.startsWith("Saved scheme"), "repaired size notice");
+      const resaved = await waitForNotice(page, (state) => state.noticeState === "ok" && state.notice.startsWith("Replaced scheme"), "repaired size notice");
       const repaired = (resaved.schemes.find((entry) => entry.cells[0] === ELEMENT_SCHEME_NAME) ?? {});
       assert(repaired.id === elementSchemeId, `the repaired save is not the same scheme: ${JSON.stringify(repaired)}`);
+      // The panel's own sentence names the revision it wrote. Take that number off the notice rather than assuming a
+      // step, so the leg that follows compares two measurements of the same write.
+      const announced = Number((resaved.notice.match(/\(revision (\d+)\)/) ?? [])[1]);
+      assert(Number.isFinite(announced), `the replace notice carries no revision to compare against: ${JSON.stringify(resaved.notice)}`);
       const finalRead = await listing(page);
       const finalScheme = (finalRead.body?.schemes ?? []).find((entry) => entry.scheme_id === elementSchemeId);
+      assert(announced === finalScheme?.revision, `the notice announced revision ${announced}, the listing kept ${JSON.stringify(finalScheme?.revision)}`);
       assert(finalScheme?.revision === elementSchemeRevision + 1, `the accepted save kept revision ${JSON.stringify(finalScheme?.revision)}`);
       assert(finalScheme?.elements?.["site-name"]?.size === 24, `the accepted size is ${JSON.stringify(finalScheme?.elements?.["site-name"]?.size)}`);
       await capture(page, "09-element-rule");

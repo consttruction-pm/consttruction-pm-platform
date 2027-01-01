@@ -787,7 +787,7 @@ async function main() {
     report = report ?? {};
     report.error = String(error && error.stack ? error.stack : error);
     // HS-009: the crash joins the scenario list. `stampWitnessReport` grades the verdict from that list alone
-    // (`witness-boot.mjs:74`), so a run that died after every leg passed would otherwise serialise status=passed
+    // (`witness-boot.mjs:161`), so a run that died after every leg passed would otherwise serialise status=passed
     // over a dead process - exactly the shape `witness-boot.test.mjs:562` walks the corpus for.
     record("FATAL", "the walk reaches its report step without throwing", "fail", { stack: report.error });
     log(`FAILED ${error}`);
