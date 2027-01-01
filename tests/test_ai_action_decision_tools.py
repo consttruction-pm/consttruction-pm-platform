@@ -822,9 +822,9 @@ def test_the_migrations_that_deploy_the_plane_are_already_pinned_and_the_tail_di
     which is still not this unit's relation, and this unit still adds none.
     """
 
-    assert len(PRODUCTION_STEPS) == 79
-    assert PRODUCTION_STEPS[-1].version == 79
-    assert PRODUCTION_STEPS[-1].name == "update-progress-register"
+    assert len(PRODUCTION_STEPS) == 80
+    assert PRODUCTION_STEPS[-1].version == 80
+    assert PRODUCTION_STEPS[-1].name == "constraint-register"
     by_name = {step.name: step for step in PRODUCTION_STEPS}
     assert by_name["reference-enterprise"].version == 15
     source = inspect.getsource(by_name["reference-enterprise"].run)

@@ -2617,13 +2617,13 @@ class ProductionRuntime:
             # payload as in the summarizer's spreads (G57535-02 ch. 12 printed p. 5,
             # ch. 14 printed p. 72).
             general_settings_policy=general_settings_policy,
-            # The ID Lengths and Data Limits tabs bound the activity and WBS master APIs
-            # this composition builds itself, so a saved maximum has to refuse the next
-            # add on the deployment exactly as it does in the preview. Without them the
-            # composition falls back to ``limits_or_defaults``, which is the tab's widest
-            # length rather than the administrator's number (G57530-01 §4 pp. 38-39).
+            # Without these the composition builds its activity and WBS master APIs on
+            # ``limits_or_defaults``: the tabs' widest length, not the saved maximum.
             id_lengths_policy=id_lengths_policy,
             data_limits_policy=data_limits_policy,
+            # Built above for the assistant's constraint tools; mounting it is what makes the
+            # activity dialog's Constraints table reachable on the hosted engine.
+            constraint_master_repository=constraint_repository,
             p6_layout_definition_api=P6LayoutDefinitionAPI(layout_repository, policy),
             risk_api=risk_api,
             threshold_api=threshold_api,

@@ -2302,6 +2302,27 @@ def _initialize_drift_settlement_register(connection: Any) -> None:
     _harden_tables(connection, (SETTLEMENT_TABLE,))
 
 
+def _initialize_constraint_register(connection: Any) -> None:
+    """Give a deployed database the table the activity Constraints section writes to.
+
+    ``apps/web/src/workspace-constraints.ts`` posts to ``/api/projects/<id>/p6/constraints`` and
+    ``P6ConstraintAPI`` keeps those rows in ``constraint_master``. The relation only existed where
+    the SQLite repository creates it, so a hosted project could not hold a single constraint: the
+    dialog showed an empty table because there was no table to read, and mounting the repository
+    without this step would have turned that empty read into a failed one.
+
+    ``initialize()`` is DDL-only, which is why the step calls it directly and why it must not
+    commit -- a commit inside ``_step_scope`` is the CB-15 failure shape step 63 documents. A row
+    names the tenant, the project, the activity and the date pinned to it, so the relation
+    receives the step-16 direct-API lock every later table gets.
+    """
+
+    from ..constraint_master_repository import PostgresConstraintMasterRepository
+
+    PostgresConstraintMasterRepository(connection).initialize()
+    _harden_tables(connection, ("constraint_master",))
+
+
 PRODUCTION_STEPS: tuple[MigrationStep, ...] = (
     MigrationStep(1, "identity", 1, _initialize_identity),
     MigrationStep(2, "global-administration", 1, _initialize_global_administration),
@@ -2591,6 +2612,12 @@ PRODUCTION_STEPS: tuple[MigrationStep, ...] = (
         "update-progress-register",
         1,
         _initialize_update_progress_register,
+    ),
+    MigrationStep(
+        80,
+        "constraint-register",
+        1,
+        _initialize_constraint_register,
     ),
 )
 
