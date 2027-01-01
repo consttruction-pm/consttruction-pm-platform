@@ -103,7 +103,8 @@ def test_verify_rejects_malformed_or_weakened_hashes():
 
 def test_password_policy():
     assert password_policy_error("") == "PASSWORD_REQUIRED"
-    assert password_policy_error("short") == "PASSWORD_TOO_SHORT"
+    assert password_policy_error("12345") == "PASSWORD_TOO_SHORT"
+    assert password_policy_error("123456") is None
     assert password_policy_error("x" * 300) == "PASSWORD_TOO_LONG"
     assert password_policy_error(PASSWORD) is None
 
@@ -361,5 +362,5 @@ def test_signup_rejects_duplicate_username_and_weak_password(store):
         service.register("SAME.USER", PASSWORD)
     assert duplicate.value.code == "USERNAME_TAKEN"
     with pytest.raises(IdentityError) as weak:
-        service.register("another.user", "short")
+        service.register("another.user", "12345")
     assert weak.value.code == "PASSWORD_TOO_SHORT"
