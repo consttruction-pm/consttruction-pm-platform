@@ -174,3 +174,57 @@ export function createP6InterchangeClient(
     },
   };
 }
+
+export const P6_MAPPING_API_VERSION = "p6-mapping-api.v1";
+
+export type ProjectP6Mapping = {
+  mappingId: string;
+  subjectArea: string;
+  status: string;
+};
+
+export type ProjectP6MappingSummary = {
+  count: number;
+  active: number;
+  mappings: readonly ProjectP6Mapping[];
+};
+
+function projectMappingRow(value: unknown): ProjectP6Mapping {
+  if (!isRecord(value)) invalid("INVALID_MAPPING_ENTRY");
+  const mapping = value.mapping;
+  if (!isRecord(mapping)) invalid("INVALID_MAPPING_RECORD");
+  return {
+    mappingId: typeof mapping.mapping_id === "string" ? mapping.mapping_id : "",
+    subjectArea: typeof mapping.subject_area === "string" ? mapping.subject_area : "",
+    status: typeof mapping.status === "string" ? mapping.status : "",
+  };
+}
+
+/**
+ * Read the field mappings actually registered for the project. The server returns
+ * the `p6-mapping-api.v1` envelope (not the interchange codec envelope), and each
+ * entry is a row-level source->canonical mapping; only the mapping sub-object is
+ * surfaced so provider format enums never reach the DOM.
+ */
+export async function listProjectMappings(
+  transport: ApiTransport,
+  context: ProjectContext,
+): Promise<ProjectP6MappingSummary> {
+  const response = await transport.get<unknown>(
+    `/api/projects/${encodeURIComponent(context.project_id)}/p6/mappings`,
+    context,
+  );
+  if (!response.ok) invalid(response.error.code || "MAPPING_LIST_FAILED");
+  const payload = response.data;
+  if (!isRecord(payload)) invalid("INVALID_MAPPING_RESPONSE");
+  if (payload.contract_version !== P6_MAPPING_API_VERSION) {
+    invalid("UNSUPPORTED_MAPPING_CONTRACT");
+  }
+  if (!Array.isArray(payload.mappings)) invalid("INVALID_MAPPINGS_ARRAY");
+  const mappings = payload.mappings.map(projectMappingRow);
+  return {
+    count: mappings.length,
+    active: mappings.filter((mapping) => mapping.status === "ACTIVE").length,
+    mappings,
+  };
+}
