@@ -124,11 +124,14 @@ const EXPECT = {
     // "all highlighted activities in the Gantt Chart" (pages.txt:15079-15080) and the band has no channel to the
     // server. The verdict table's reason names that ceiling; the count is the tool's, not a typed wish.
     // TB-FUNC-01/02 moves `Edit Toolbar > Dissolve` off GAP for a different reason: the route is now served and
-    // every surface dispatches the real command, so the row is no longer "CUBI lacks it". It lands on PARTIAL,
-    // not MATCH, because the verdict names two missing behaviours (no User Preferences field behind retain_lag,
-    // and no served-browser click on a row that qualifies) - see the reason in toolbar-verdicts.tsv row 58,
-    // which cites tests/test_dissolve_routes.py and line5-browser-witness.yml run 52829935618.
-    statuses: { MATCH: 84, PARTIAL: 29, GAP: 14, ENTERPRISE_SCOPE: 6, DOCUMENTED_DIVERGENCE: 5, P6_DESKTOP_ONLY: 1 },
+    // every surface dispatches the real command, so the row is no longer "CUBI lacks it". It then sat on PARTIAL
+    // while the verdict named two missing behaviours - no User Preferences field behind retain_lag, and no
+    // served-browser click on a row that qualifies. Both closed: the Calculations box is the field the write reads,
+    // and run 53079712909 graded these 13 legs on cd24cdf0e at 13 pass / 0 fail, booked through
+    // scenario-register-row-sync.mjs (which refuses an artifact whose gitHead is not the head booked). That makes
+    // 84/29 into 85/28; run 52829935618 stays booked in the verdict as the leg that measured the refusal sentence
+    // while the qualified row was still believed missing.
+    statuses: { MATCH: 85, PARTIAL: 28, GAP: 14, ENTERPRISE_SCOPE: 6, DOCUMENTED_DIVERGENCE: 5, P6_DESKTOP_ONLY: 1 },
   },
   // The harness rows line 5 made CI-attestable (the six CB-53 conversions, the three CB-52 re-scores, the two
   // CB-55 conversions, the two CB-58 conversions, the WS-009/WS-010 new harnesses, the six ACT-group rows and the
