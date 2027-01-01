@@ -954,7 +954,7 @@ async function main() {
       releaseFailure = error;
     }
     if (report) {
-      // A leg that threw never records itself, and stampWitnessReport (witness-boot.mjs:74-82)
+      // A leg that threw never records itself, and stampWitnessReport (witness-boot.mjs:161-177)
       // would then certify the surviving three as `status=passed scenarios=3`. The CI verdict step
       // (.github/workflows/line5-browser-witness.yml:291-305) reads that as GREEN, so an aborted run
       // is recorded as its missing legs failing instead - the contract is six named scenarios.

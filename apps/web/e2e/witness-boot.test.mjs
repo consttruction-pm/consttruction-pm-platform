@@ -552,7 +552,7 @@ test("every converted harness keeps its witness edits, in whichever teardown sha
       }
     }
     }
-    // A stamped verdict reads the scenario list and nothing else (witness-boot.mjs:74-82). So a harness whose
+    // A stamped verdict reads the scenario list and nothing else (witness-boot.mjs:161-177). So a harness whose
     // catch records a crash only as `report.error` writes an artifact reading "passed" over a run that never
     // finished - the same trust problem as a missing stamp, and round 3 showed its outline from the other
     // side, when activity-grid-keyboard's uploaded report read 8/8 green while the job was cancelled. Where
