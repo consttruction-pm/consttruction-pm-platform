@@ -28,11 +28,14 @@ The rules these legs pin, in the order they can be broken:
   61 makes the baseline copy part of the merge, so a family wired without the baseline
   registers would answer a marked check box by silently copying nothing. Refusing to mount
   is better than mounting a dialog that lies.
-* **the same family is what the assistant and the studio status read.** ``studios.py`` says
-  its scenario flag "tracks the scenario service the runtime actually composed", so a
-  deployment that mounts the middleware may still report BLOCKED only if it did not mount it;
-  and ``scenario.read_reflection`` is built from the family's services, not a second build, so
-  the assistant's answer about a reflection comes from the journal the dialog writes.
+* **the same family is what the assistant, the studio status and the simulation read.**
+  ``studios.py`` says its scenario flag "tracks the scenario service the runtime actually composed",
+  so a deployment that mounts the middleware may still report BLOCKED only if it did not mount it;
+  ``scenario.read_reflection`` is built from the family's services, not a second build, so the
+  assistant's answer about a reflection comes from the journal the dialog writes; and
+  ``scenario.simulate_impact`` is handed the deployment's own lifecycle, snapshot publication,
+  settings register and calendar repositories, because a simulation that wrote through a second set
+  would report an impact the comparison journal never saw.
 
 The SQLite slice keeps its behaviour, schema included: the preview runtime's own store
 still builds its tables, and the engine decision is shared with every other register
@@ -288,9 +291,9 @@ def _hosted_family():
 def _registry_tools(**kwargs) -> list:
     from construction_pm.ai_action_tool_registry import build_ai_action_tools
 
-    return build_ai_action_tools(
-        idempotency_store=None, transaction_manager=None, **kwargs
-    )
+    kwargs.setdefault("idempotency_store", None)
+    kwargs.setdefault("transaction_manager", None)
+    return build_ai_action_tools(**kwargs)
 
 
 def test_the_hosted_family_registers_the_reflection_read_tool() -> None:
@@ -399,5 +402,89 @@ def test_the_mounted_deployment_does_not_report_a_blocked_scenario_studio() -> N
         studio.id: studio for studio in studios(Capabilities(proposal_execution=True))
     }[StudioId.SCHEDULE_SCENARIO]
     assert refused.status == StudioStatus.BLOCKED and not refused.can_open
+
+
+def _simulation_dependencies(family, activity_repository, policy, manager_connection):
+    """The deployed construction, over the deployment's own request connection."""
+
+    from construction_pm.ai_action_scenario_tools import ScenarioSimulationDependencies
+    from construction_pm.deployment.production_runtime import _RequestTransactionManager
+    from construction_pm.p6_activity_master_api import P6ActivityMasterAPI
+
+    scenarios, differences, _merge, _store = family
+    deps = ScenarioSimulationDependencies(
+        scenario_service=scenarios,
+        difference=differences,
+        lifecycle=_Register(),
+        publication_api=_Register(),
+        schedule_facts_provider=_Register(),
+        activity_api=P6ActivityMasterAPI(activity_repository, policy),
+        calendar_api=_Register(),
+        settings_repository=_Register(),
+        relationship_api=_Register(),
+        calendar_assignment=_Register(),
+    )
+    return deps, _RequestTransactionManager(manager_connection)
+
+
+def test_the_hosted_family_registers_the_simulation_tool() -> None:
+    """``scenario.simulate_impact`` answers on the deployment, and its atomicity guard holds.
+
+    The tool refuses to be built unless the transaction manager, the activity repository and the
+    idempotency store are the *same* connection object, because a simulation writes a reflection
+    project, its activities, its calendar copy and its settings through separate services and must
+    commit as one. On SQLite that identity is trivially true; on the deployment every repository is
+    built over ``self.connection``, the request-scoped proxy, so the guard either holds for the
+    whole family or the tool does not exist. This leg is the proof it holds -- and the second half
+    is the proof the guard is not vacuous: over a different connection the same build refuses.
+    """
+
+    from construction_pm.ai_action_activity_tools import AIActionExecutionIdempotencyStore
+    from construction_pm.ai_action_runtime import AIActionRuntimeError
+    from construction_pm.deployment.production_runtime import _RequestTransactionManager
+
+    kwargs, connection = _hosted()
+    family = compose_scenario_services(**kwargs)
+    deps, manager = _simulation_dependencies(
+        family, kwargs["activities"], kwargs["policy"], connection
+    )
+    store = AIActionExecutionIdempotencyStore(
+        connection, placeholder="%s", initialize=False
+    )
+    tools = _registry_tools(
+        scenario_simulation=deps, idempotency_store=store, transaction_manager=manager
+    )
+    by_name = [
+        tool for tool in tools if tool.tool_name == "scenario.simulate_impact"
+    ]
+    assert len(by_name) == 1, [tool.tool_name for tool in tools]
+    tool = by_name[0]
+    assert tool.action == "create" and tool.resource_domain == "scenario"
+    assert tool.requires_human_approval is True, (
+        "a simulation creates a reflection project; it may not run without a decision record"
+    )
+    assert connection.statements == [], "building the tool must open no transaction"
+
+    other = _FakeRequestConnection()
+    mismatched, split_manager = _simulation_dependencies(
+        family, PostgresActivityMasterRepository(other), kwargs["policy"], other
+    )
+    with pytest.raises(AIActionRuntimeError) as refused:
+        _registry_tools(
+            scenario_simulation=mismatched,
+            idempotency_store=store,
+            transaction_manager=split_manager,
+        )
+    assert str(refused.value) == (
+        "AI_ACTION_SCENARIO_TOOL_TRANSACTION_CONNECTION_MISMATCH"
+    )
+
+
+def test_an_unmounted_family_registers_no_simulation_tool() -> None:
+    """The guard is the family's guard: no reflection store means no simulation, no crash."""
+
+    kwargs, connection = _hosted(baselines=None)
+    assert compose_scenario_services(**kwargs) is None
+    assert connection.statements == []
 
 

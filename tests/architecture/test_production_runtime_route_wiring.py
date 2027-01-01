@@ -1011,3 +1011,92 @@ def test_the_deployed_assistant_and_studio_follow_the_scenario_mount() -> None:
     )
     assert "scenario_family" in ast.unparse(scenario_flag), ast.unparse(scenario_flag)
 
+
+def test_the_deployed_simulation_is_built_from_the_mounted_family() -> None:
+    """``scenario.simulate_impact`` is handed the deployment's own services, not a second build.
+
+    The tool is the assistant's half of the What-If dialog: it creates a reflection, applies the
+    proposed changes to that copy, publishes a real snapshot and answers with the difference. Because
+    ``build_ai_action_tools`` publishes one tool per dependency handed, the id was present in Preview
+    and absent here -- a hosted assistant that could read a reflection and compare a schedule but
+    could not produce one.
+
+    Each keyword is pinned to an object the deployment already routes through rather than to a fresh
+    store: a simulation that published snapshots through a second publication API would report an
+    impact the ``/p6/comparisons`` journal never saw. The assignment service is pinned to
+    ``transaction_manager=None`` for the reason the ``calendar_assignment`` dependency states -- the
+    AI runtime owns the execution transaction, so a repository that committed on its own would split
+    the reflection's calendar copy from its activity writes -- and the whole construction sits inside
+    the same ``scenario_family`` guard as the mount, so a deployment whose family refused publishes
+    neither the routes nor the tool.
+    """
+
+    tree = ast.parse(RUNTIME.read_text(encoding="utf-8"))
+
+    registry = _called_keywords(RUNTIME, "build_ai_action_tools")
+    handed = registry.get("scenario_simulation")
+    assert isinstance(handed, ast.Name) and handed.id == (
+        "ai_scenario_simulation_dependencies"
+    ), "the deployed assistant is handed no simulation, so the id is absent here and present in Preview"
+
+    built = next(
+        node
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Call)
+        and getattr(node.func, "id", "") == "ScenarioSimulationDependencies"
+    )
+    arguments = {keyword.arg: keyword.value for keyword in built.keywords if keyword.arg}
+    assert set(arguments) == {
+        "scenario_service",
+        "difference",
+        "lifecycle",
+        "publication_api",
+        "schedule_facts_provider",
+        "activity_api",
+        "calendar_api",
+        "settings_repository",
+        "relationship_api",
+        "calendar_assignment",
+    }, sorted(arguments)
+
+    for dependency, index in (("scenario_service", 0), ("difference", 1)):
+        value = arguments[dependency]
+        assert (
+            isinstance(value, ast.Subscript)
+            and isinstance(value.value, ast.Name)
+            and value.value.id == "scenario_family"
+            and ast.unparse(value.slice) == str(index)
+        ), f"the simulation's {dependency} is not the family the dialog mounts"
+
+    for dependency, expected in (
+        ("lifecycle", "lifecycle_api"),
+        ("publication_api", "schedule_snapshot_publication_api"),
+        ("schedule_facts_provider", "published_schedule_facts"),
+        ("activity_api", "activity_api"),
+        ("settings_repository", "schedule_settings_repository"),
+    ):
+        value = arguments[dependency]
+        assert isinstance(value, ast.Name) and value.id == expected, (
+            f"the simulation's {dependency} is {ast.unparse(value)!r}, not the deployed "
+            f"{expected!r} the routes serve from"
+        )
+
+    assignment = arguments["calendar_assignment"]
+    assert isinstance(assignment, ast.Call), ast.unparse(assignment)
+    assignment_keywords = {
+        keyword.arg: ast.unparse(keyword.value) for keyword in assignment.keywords
+    }
+    assert assignment_keywords.get("transaction_manager") == "None", assignment_keywords
+
+    guarded = [
+        node
+        for node in ast.walk(tree)
+        if isinstance(node, ast.If)
+        and "scenario_family" in ast.unparse(node.test)
+        and any(
+            "ScenarioSimulationDependencies" in ast.unparse(statement)
+            for statement in node.body
+        )
+    ]
+    assert len(guarded) == 1, "the simulation is built unconditionally, or not guarded by the family"
+

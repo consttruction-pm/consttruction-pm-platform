@@ -1944,6 +1944,55 @@ class ProductionRuntime:
                 merge=scenario_family[2],
                 difference=scenario_family[1],
             )
+        # The write half of the same studio. ``scenario.simulate_impact`` creates a reflection
+        # through the Scenario Service, applies the proposed changes to that copy, publishes a real
+        # schedule snapshot and answers with the difference -- so it is the assistant's version of the
+        # What-If dialog this branch just mounted, and it was absent here only because the registry
+        # builds one tool per dependency handed and this call handed none. Every object below is the
+        # one the deployment already routes through (one lifecycle, one snapshot publication, one
+        # settings register, one calendar register), which is what makes the reflection the proposal
+        # writes the same journal the merge dialog then offers to apply. The tool's own guard decides
+        # the shape: activity repository, idempotency store and this manager must be the *same*
+        # request connection, because a simulation whose calendar copy committed apart from its
+        # activity writes would leave a half-changed reflection. The assignment service is built with
+        # no manager for the same reason the ``calendar_assignment`` dependency states below -- the AI
+        # runtime owns the execution transaction -- and it is approval-gated (``action="create"``,
+        # ``requires_human_approval=True``), so nothing here executes without a decision record.
+        ai_scenario_simulation_dependencies = None
+        if scenario_family is not None:
+            from ..ai_action_scenario_tools import ScenarioSimulationDependencies
+
+            ai_scenario_simulation_dependencies = ScenarioSimulationDependencies(
+                scenario_service=scenario_family[0],
+                difference=scenario_family[1],
+                lifecycle=lifecycle_api,
+                publication_api=schedule_snapshot_publication_api,
+                schedule_facts_provider=published_schedule_facts,
+                activity_api=activity_api,
+                calendar_api=P6CalendarAPI(
+                    calendar_master_repository,
+                    calendar_snapshot_repository,
+                    calendar_exception_repository,
+                    policy,
+                    work_hours_repository=calendar_work_hours_repository,
+                    transaction_manager=transaction_manager,
+                ),
+                settings_repository=schedule_settings_repository,
+                relationship_api=P6RelationshipAPI(
+                    relationship_repository,
+                    policy,
+                    activity_repository,
+                    checkout_lease=checkout_lease,
+                ),
+                calendar_assignment=P6CalendarAssignmentAPI(
+                    assignment_repository=calendar_assignment_repository,
+                    calendar_repository=calendar_master_repository,
+                    snapshot_repository=calendar_snapshot_repository,
+                    activity_repository=activity_repository,
+                    authorization_policy=policy,
+                    transaction_manager=None,
+                ),
+            )
         # The durable scheduling run is the opposite case: it exists here and nowhere else, and it
         # is composed *inside* the lifecycle app below, against the provider that carries the
         # leveling recorder and the cost-input resolver. Rebuilding one on this side of the seam
@@ -2025,6 +2074,11 @@ class ProductionRuntime:
                 # was mounted, so the connector and the native assistant listed no
                 # ``scenario.read_reflection`` on the deployment while Preview answered it.
                 scenario_read=ai_scenario_read_dependencies,
+                # The simulation over the very same family: ``scenario.simulate_impact`` was a
+                # Preview-only tool id, so the hosted assistant could read a reflection and compare a
+                # schedule but could not propose one, while the dialogs this branch mounted answer the
+                # identical write through the product API.
+                scenario_simulation=ai_scenario_simulation_dependencies,
                 # Present here and absent on the preview and the connector, which compose no
                 # durable register at all: they pass neither a scheduling-job repository nor a
                 # runner, so ``SchedulingJobAPI`` does not exist to be handed over.
