@@ -155,7 +155,16 @@ const EXPECT = {
       // also what re-pins this number: 46 observations on 714a139ea became 48 when the CB-63 scenarios joined the
       // suite (the two earlier CB-63 witness attempts, 51266875169 and 51272163320, scored nothing here because each
       // died at 32 of 33) and 51 on the landed CB-62c head - the three ids above are read out of that artifact.
-      "toolbar-rails-v26": "51", "context-menus-v26": "95",
+      "toolbar-rails-v26": "51",
+      // context-menus-v26 sat at 95 while the four right-click rows that write were withheld (§9 kept the audit off
+      // seeded rows, so the harness could open a menu but never press the item). They are executed now: the creates
+      // land on the WBS element and the Gantt bar under the pointer, the prefill follows the bar rather than the last
+      // selection, opening the form writes nothing, delete asks first and a "no" posts nothing, an accepted delete
+      // posts exactly one activity operation on that row, the cascade confirmation appears only where dependents
+      // exist, and the fixture totals come back net-zero in English and in Persian/RTL - 30 more scenarios, scored
+      // from artifact context-menus-v26.mjs-witness-ci-53072623690 on 7dc94b49c through scenario-register-row-sync,
+      // which is the same tool that re-pins this number and refuses an artifact whose gitHead is not the head booked.
+      "context-menus-v26": "125",
       // CB-62b had to change these two rails harnesses to show their toolbar before acting on it (a family that
       // Help hides by default is absent on first run), which made their 2026-12-15 local evidence directories
       // describe code that no longer exists. The CB-62c witness batch that re-scored toolbar-rails-v26 certified
