@@ -58,7 +58,7 @@ from tests.test_portfolio_selection_routes import (
     _router,
 )
 
-_STEP_VERSION = 76
+_STEP_VERSION = 80
 _STEP_NAME = "portfolio-selection-session-table"
 _TABLE = "portfolio_selection"
 
@@ -393,11 +393,13 @@ def test_step_76_is_landed_and_newer_steps_may_follow_it() -> None:
     assert step.version == _STEP_VERSION
     assert step.revision == 1
     assert step.run is _initialize_portfolio_selection_table
+    assert PRODUCTION_STEPS[_STEP_VERSION - 1] is step
     # Appended under rule 2 rather than as a revision bump on a recorded step: the relation it
     # creates did not exist before this line, so nothing recorded can disagree about its shape.
-    assert PRODUCTION_STEPS[_STEP_VERSION - 2].name == "identity-self-registered-account"
+    assert PRODUCTION_STEPS[_STEP_VERSION - 2].name == "ai-credit-sharing"
     # The registry grows at the tail, so this step keeps its number and its position while newer
-    # steps land after it (77-79: the scenario, apply-actuals and update-progress registers).
+    # steps land after it (81-84: the scenario, apply-actuals, update-progress and constraint
+    # registers).
     assert PRODUCTION_STEPS[-1].version > _STEP_VERSION
     assert [entry.version for entry in PRODUCTION_STEPS] == list(
         range(1, len(PRODUCTION_STEPS) + 1)
