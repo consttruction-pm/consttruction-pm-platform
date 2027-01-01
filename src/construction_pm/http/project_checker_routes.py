@@ -19,11 +19,15 @@ and 4 checks will not be run"), ``errors_only`` ("the report will only list viol
 
 Permission basis: Help index 453 splits the tool by backend. On Oracle, MS SQL and Cloud Connect
 only Admin Superuser or Project Superuser may reach it; "If P6 Professional is using SQLite, any
-user can access the Project Checker." This deployment stores projects in SQLite, so the run is
-answered on the ordinary project read — a check that writes nothing to the project has no
-business asking for write — and the superuser branch, like the "Enable Project Checker" option of
-the Database Configuration dialog box (Ch.14, printed page 49 of 187, corpus index 570), is recorded
-as an open decision instead of being quietly dropped.
+user can access the Project Checker." The composition passes that fact in as ``superuser_only``
+together with the platform's own profile resolution, so a deployment that stores projects in
+PostgreSQL refuses the tool for anyone holding neither superuser profile -- with
+``PROJECT_CHECKER_SUPERUSER_REQUIRED`` and a security audit event -- and answers the Project
+Superuser only for the projects its assignment row names. The preview slice, which is the SQLite
+backend Help describes, keeps the run on the ordinary project read: a check that writes nothing to
+the project has no business asking for write there. The "Enable Project Checker" option of the
+Database Configuration dialog box (Ch.14, printed page 49 of 187, corpus index 570) remains an
+open decision, recorded rather than quietly dropped.
 """
 
 from __future__ import annotations
@@ -44,6 +48,7 @@ from ..application.authorization import (
     RoleBasedAuthorizationPolicy,
     default_role_permissions,
 )
+from ..status_update import SUPERUSER_PROFILES
 from ..application.project_lifecycle import ProjectLifecycleError, SessionError
 from ..backend_p0.models import BackendScope
 from ..privilege_gates import (
@@ -128,6 +133,8 @@ class ProjectCheckerHttpRoutes:
         authorization_policy: RoleBasedAuthorizationPolicy | None = None,
         audit_recorder: AuditRecorder | None = None,
         clock: Any | None = None,
+        superuser_only: bool = False,
+        profile_reader: Any | None = None,
     ) -> None:
         self._service = service
         self._sessions = sessions
@@ -139,6 +146,17 @@ class ProjectCheckerHttpRoutes:
         )
         self._audit_recorder = audit_recorder
         self._clock = clock
+        # Help G57535-02 Ch.11 (printed p. 29): "If P6 Professional is using Oracle, Microsoft
+        # SQL, or using Cloud Connect, only users with Admin Superuser or Project Superuser rights
+        # can access the Project Checker ... If P6 Professional is using SQLite, any user can
+        # access the Project Checker." ``superuser_only`` is the composition's answer to which
+        # backend this deployment stores projects on, and ``profile_reader`` is the platform's own
+        # profile resolution -- the global scope for Admin Superuser and the per-project row for
+        # Project Superuser -- so the sentence's second half ("Project Superuser rights can only
+        # run the Project Checker against the projects for which they are a Project Superuser") is
+        # answered by the same rows the Security Profiles window writes.
+        self._superuser_only = superuser_only
+        self._profile_reader = profile_reader
 
     # -- routing ----------------------------------------------------------
     def owns(self, path: str) -> bool:
@@ -181,6 +199,11 @@ class ProjectCheckerHttpRoutes:
             return self._error(403, "CROSS_SCOPE_ACCESS", "error.authorization.denied")
         scope = BackendScope(context.tenant_id, context.project_id, context.revision)
 
+        if self._superuser_only:
+            denial = self._superuser_denial(auth=auth, session=session)
+            if denial is not None:
+                return denial
+
         if verb in {"POST", "PUT", "PATCH", "DELETE"}:
             denial = self._run_denial(verb=verb, path=path, auth=auth, session=session, tail=tail)
             if denial is not None:
@@ -193,6 +216,36 @@ class ProjectCheckerHttpRoutes:
         except (ProjectCheckerApiError, ProjectCheckerPersistenceError, ProjectCheckerRefusal) as exc:
             self._record_refusal(exc, scope=scope, session=session, tail=tail)
             return self._service_error(exc)
+
+    def _superuser_denial(self, *, auth: Any, session: Any) -> tuple[int, dict[str, str], bytes] | None:
+        """Refuse the tool on a non-SQLite backend unless a superuser profile was assigned.
+
+        The comparison accepts both spellings ``SUPERUSER_PROFILES`` holds (the display
+        name the Security Profiles window stores and the builtin profile id the assignment
+        rows resolve to), and a reader that is not wired is a refusal rather than a pass:
+        a deployment that mounted the dialog on PostgreSQL without knowing how to resolve
+        profiles must not fall open.
+        """
+
+        profiles = {
+            str(item).strip().lower()
+            for item in (self._profile_reader(auth) if self._profile_reader is not None else ())
+        }
+        if profiles & {name.lower() for name in SUPERUSER_PROFILES}:
+            return None
+        detail = {"backend": "non-sqlite", "reason": "superuser-profile-required"}
+        self._record_audit(
+            tenant_id=str(auth.tenant_id),
+            project_id=str(auth.project_id),
+            actor_user_id=str(getattr(session, "user_id", "") or ""),
+            action="project_checker.superuser_required",
+            entity_kind="security",
+            entity_id="PROJECT_CHECKER_SUPERUSER_REQUIRED",
+            detail=detail,
+        )
+        return self._error(
+            403, "PROJECT_CHECKER_SUPERUSER_REQUIRED", "error.authorization.denied", detail
+        )
 
     # -- reads ------------------------------------------------------------
     def _read(

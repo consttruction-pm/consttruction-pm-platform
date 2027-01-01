@@ -110,6 +110,7 @@ const checkLabels = {
   checkFindings: "Affected facts",
   checkNoFindings: "No findings.",
   checkOpenActivity: "Open activity",
+  checkNotAnalysed: "Analyses that did not run",
   severityError: "Error",
   severityWarning: "Warning",
   severityInfo: "Info",
@@ -119,6 +120,13 @@ const checkLabels = {
   ruleActivityConstraint: "Activity constraint",
   ruleMandatoryConstraint: "Mandatory constraint",
   ruleNegativeLag: "Negative relationship lag",
+  rulePositiveLag: "Positive relationship lag",
+  ruleLongLag: "Long relationship lag",
+  ruleNonFinishToStart: "Non Finish-to-Start relationship",
+  ruleOutOfSequence: "Out of sequence progress",
+  ruleDanglingStart: "Dangling start",
+  ruleDanglingFinish: "Dangling finish",
+  ruleInvalidProgressDate: "Invalid progress date",
 };
 
 const checkDocument = {
@@ -137,6 +145,16 @@ const checkDocument = {
       { rule_id: "ACTIVITY_CONSTRAINT", severity: "INFO", count: 1 },
       { rule_id: "MANDATORY_CONSTRAINT", severity: "WARNING", count: 0 },
       { rule_id: "NEGATIVE_LAG", severity: "INFO", count: 0 },
+      { rule_id: "POSITIVE_LAG", severity: "INFO", count: 0 },
+      { rule_id: "LONG_LAG", severity: "WARNING", count: 0 },
+      { rule_id: "NON_FINISH_TO_START", severity: "INFO", count: 0 },
+      { rule_id: "OUT_OF_SEQUENCE", severity: "WARNING", count: 0 },
+      { rule_id: "DANGLING_START", severity: "WARNING", count: 0 },
+      { rule_id: "DANGLING_FINISH", severity: "WARNING", count: 0 },
+    ],
+    // Declared but unrunnable: the engine leaves the rule out of `rules` and says why here.
+    not_run: [
+      { rule_id: "INVALID_PROGRESS_DATE", reason: "no data date is set, so Help's progress-date cases have no reference date" },
     ],
     findings: [
       {
@@ -166,12 +184,23 @@ test("schedule check document is parsed as returned by the server", () => {
   assert.ok(check);
   assert.equal(check.total, 2);
   assert.deepEqual(check.counts, { error: 0, warning: 1, info: 1 });
-  assert.equal(check.rules.length, 6);
+  assert.equal(check.rules.length, 12);
   assert.equal(check.rules[0].count, 0);
   assert.equal(check.findings[1].activityId, "A140");
   assert.equal(check.findings[1].details.constraint_date, "2026-10-20");
   assert.equal(check.snapshotId, "SNAP-1");
   assert.deepEqual(check.scope, { projectId: "P-1", projectRevision: 4 });
+  assert.deepEqual(check.notRun, [
+    { ruleId: "INVALID_PROGRESS_DATE", reason: "no data date is set, so Help's progress-date cases have no reference date" },
+  ]);
+  // A server older than the census answers without the key, and nothing ran unreported.
+  const before: Record<string, unknown> = { ...checkDocument.schedule_check };
+  delete before.not_run;
+  assert.equal(extractScheduleCheck({ schedule_check: before })!.notRun.length, 0);
+  const malformed = {
+    schedule_check: { ...checkDocument.schedule_check, not_run: [{ rule_id: "INVALID_PROGRESS_DATE" }] },
+  };
+  assert.throws(() => extractScheduleCheck(malformed), /INVALID_SCHEDULE_CHECK_NOT_RUN/);
 });
 
 test("missing schedule check blocks are ignored and malformed ones fail", () => {
@@ -199,6 +228,14 @@ test("schedule check markup lists every rule and links a finding to its activity
   assert.match(markup, /data-check-focus="A100"/);
   assert.match(markup, /START_NO_EARLIER_THAN · 2026-10-20/);
   assert.match(markup, />No predecessor</);
+  // A rule the engine declared reads with its own label, not the raw id.
+  assert.match(markup, /data-check-rule="DANGLING_START"[^>]*data-check-count="0"/);
+  assert.match(markup, /data-check-rule="LONG_LAG"[^>]*><td>Long relationship lag<\/td>/);
+  // And the analysis that did not run is named, with the server's reason, rather than
+  // disappearing into a table of zeroes.
+  assert.match(markup, /data-check-not-runs/);
+  assert.match(markup, /data-check-not-run="INVALID_PROGRESS_DATE">[\s\S]*?<span class="cp-muted">no data date is set/);
+  assert.ok(!markup.includes('data-check-rule="INVALID_PROGRESS_DATE"'), "an unrun analysis is not listed as a rule row");
 });
 
 // ---------------------------------------------------------------------------

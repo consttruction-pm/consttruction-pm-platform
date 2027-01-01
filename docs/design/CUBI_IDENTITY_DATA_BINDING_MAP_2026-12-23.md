@@ -892,7 +892,7 @@ deployable contract whose *last* mile is a flag and a provider, not a missing HT
     on the base commit before any of this unit's code (`base-identity-source.log`). The new cases were committed
     before the resolver could satisfy them, so the walk to green is four measured runs rather than one: **96 pass
     / 93 / 3** (the answered-order assertion at `:3483`, the milestone-member count at `:3543`, and a served
-    orphan row the screen did not paint yet, `:3644`), **96/94/2** (the status tally the fold did not build,
+    orphan row the screen did not paint yet, `identity-source.test.mjs:3644`), **96/94/2** (the status tally the fold did not build,
     `:3492`, and the panel's percentage line, `:3661`), **96/95/1**, then **96 pass / 0 fail in 4431 ms**
     (`green1…green4-identity-source.log`). The third of those was this unit's fixture rather than its code: the
     two nodes that share a code were built with the very parent link the assertion asked not to hold, so
@@ -1029,7 +1029,7 @@ deployable contract whose *last* mile is a flag and a provider, not a missing HT
     `data.js` import block — `screens-core.js:6-10` — and is re-worded where section 5 lists the sample-module
     imports. Six numbers in the two paragraphs above quote a log line or a document state rather than a position:
     `source.js:2352-2438` and `i18n.js:1074` are what `routing-4-mapstale.log` and `routing-6-i18nstale.log` print, and
-    `app.js:3407`, `i18n.js:870`/`:876`/`:1074` are the numbers as this item received them; the first pass moved all of
+    `apps/web/identity/assets/js/app.js:3407`, `i18n.js:870`/`:876`/`:1074` are the numbers as this item received them; the first pass moved all of
     them by their file's growth and they are back where the evidence has them. Item 22's `:9062`/`:9063` pair is held
     by the same rule and says so in its own words.
     Coordinates written inside code and tests moved the same way. `comment-sweep.py` printed **18** cites on 13 lines
@@ -1417,9 +1417,12 @@ deployable contract whose *last* mile is a flag and a provider, not a missing HT
     are registered here rather than rewritten: `source.js:3731` cites `screens-eng.js:31-32` for the two gantt date
     constants where line 32 is blank at both heads; `screens-core.js:1505` cites `screens-eng.js:494-619` and labels
     it "at the cut this unit replaced", which is true at item 25's cut and out of range at this one, where that file
-    is 527 lines; item 25's `app.js:3407` is past this tree's 3168-line `app.js` for the same reason; and the
-    `:3644` in item 21's ledger falls on a blank line here, which is the offset-only cite already open as a resources
-    follow-up.
+    is 527 lines; item 25's `apps/web/identity/assets/js/app.js:3407` is past this tree's 3168-line `app.js` for the same reason; and the
+    `identity-source.test.mjs:3644` in item 21's ledger falls on a blank line here, which is the offset-only cite already open as a resources
+    follow-up. The follow-up is closed in item 27's unit: both offset-only cites are made self-naming
+    (`identity-source.test.mjs:3644`, `apps/web/identity/assets/js/app.js:3407`), so no reader has to chain
+    them off the previous sentence's file. The blank-line claim above stands as item 26's head arithmetic; at
+    the landed head the named line is a non-blank fixture line and the resolver counts it in its census.
     What stays open. **Five of the ten Engineering tabs are bound now** - `resources`, `activities`, `wbs`, `gantt`
     and `relationships` - and the counts older items carry are each their own head's arithmetic: item 23's "Seven
     Engineering tabs remain the prototype's at that head" and item 25's "exactly three of its tabs were bound" stand
@@ -1628,8 +1631,8 @@ deployable contract whose *last* mile is a flag and a provider, not a missing HT
     pair back into `test_the_painted_kpi_basis_states_the_denominator_the_cap_creates` and the case answered
     **1 failed**, then **1 passed** as shipped and **1 passed** again after the file was restored byte for byte.
     `resolve-27.py` reads the finished document's tokens against this tree and resolves each path the way the
-    register tool does, and inside this item **0 coordinates do not resolve**. At this head it counted **648**
-    tokens document-wide: **616** name a line in this tree, **3** name one only at the cut base this branch was
+    register tool does, and inside this item **0 coordinates do not resolve**. At this head it counted **650**
+    tokens document-wide: **618** name a line in this tree, **3** name one only at the cut base this branch was
     cut from, and **29** name neither, and every one of those 32 sits in items 22, 23, 25, 26 or the guardrails
     section, where those units registered the fault rather than inventing a number. The one cite this paragraph's own
     method could not prove is the boot comment item 26 cited as `app.js:3126-3129`: this unit grew it to five lines

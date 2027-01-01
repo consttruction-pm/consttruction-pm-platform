@@ -1,0 +1,132 @@
+=== PWRC-24 notice census, taken 2026-12-30T04:49:34Z by /d/Temp/pwrc_y5.py
+    branch line3/pwrc24-notice-branch-wording-2026-12-30, taken against live origin/main 4e74a0cc4, whose subject is:
+    4e74a0cc4 2026-12-30T07:22Z HS-037: the fence reports an unreadable --except list instead of walking over it (#2909)
+
+=== A the sentences the notice strip can hold (apps/web/src/workspace-project-website.ts, apps/web/src/project-website-api.ts)
+    built from the 10 `state.notice = {...}` regions in the panel (backtick literals and the English half of a
+    say(locale, EN, FA) pair) plus the returns of websiteDirectoryProblem and websiteRefusalText, which is what
+    errorNotice hands the strip. A Persian half is a sibling of the same branch, not another sentence, so the
+    English halves are what the harness predicates are tested against.
+   :783   panel notice assignment    Enter the Web Site Name.
+   :799   panel notice assignment    Published “…” again: its older files were replaced (revisi arabic sibling printed with it
+   :799   panel notice assignment    Published “…” to … (… pages).                              arabic sibling printed with it
+   :822   panel notice assignment    Enter the Web Site Name.
+   :844   panel notice assignment    Saved “…” and re-rendered its files (revision …).          arabic sibling printed with it
+   :858   panel notice assignment    Enter the scheme name.
+   :875   panel notice assignment    Saved scheme “…”.                                          arabic sibling printed with it
+   :875   panel notice assignment    Replaced scheme “…” (revision …).                          arabic sibling printed with it
+   :903   panel notice assignment    Deleted “…” and only its files.                            arabic sibling printed with it
+   :923   panel notice assignment    Deleted scheme “…”.                                        arabic sibling printed with it
+   :512   api websiteDirectoryProblem Enter a Publish Directory (a short folder name for the sit
+   :512   api websiteDirectoryProblem The Publish Directory may hold letters, digits, dots, dash
+   :522   api websiteRefusalText     This publish directory already holds an older site. Tick O
+   :522   api websiteRefusalText     The site was changed elsewhere; reload before saving again
+   :522   api websiteRefusalText     The built-in Default scheme cannot be deleted; Save As und
+   :522   api websiteRefusalText     That published site no longer exists.
+   :522   api websiteRefusalText     That scheme no longer exists.
+   :522   api websiteRefusalText     That layout is no longer offered to you; reload the dialog
+   :522   api websiteRefusalText     Tick Include in project web site on its own, or choose lay
+   :522   api websiteRefusalText     The activity layouts must be a list of the layouts the Gra
+   :522   api websiteRefusalText     The tracking layouts must be a list of the layouts the Gra
+   :522   api websiteRefusalText     Tick Include in project web site on its own, or choose rep
+   :522   api websiteRefusalText     The report ids must be a list of the reports the Reports t
+   :522   api websiteRefusalText     That report is no longer offered to you; reload the dialog
+   :522   api websiteRefusalText     Enter a short relative directory name (letters, digits, do
+   :522   api websiteRefusalText     Enter the Web Site Name.
+   :522   api websiteRefusalText     Enter the scheme name.
+   :522   api websiteRefusalText     Enter colours as #RRGGBB.
+   :522   api websiteRefusalText     Choose one of the offered fonts.
+   :522   api websiteRefusalText     The element settings must be one entry per element, as the
+   :522   api websiteRefusalText     That element is not one the published page paints; choose
+   :522   api websiteRefusalText     The dialog has eight lines per element — Color, Location,  arabic sibling printed with it
+   :522   api websiteRefusalText     B and I are ticks, not text.
+   :522   api websiteRefusalText     Location is a whole-number offset in pixels, within the li
+   :522   api websiteRefusalText     Size is a whole-number point size within the limits the di
+   :522   api websiteRefusalText     Your profile does not hold the Publish Project Web site pr
+   :522   api websiteRefusalText     Your profile does not hold the Publish Project Web site pr
+   :522   api websiteRefusalText fallback The request was refused (…).
+   sentences in the universe: 38
+   composition: 10 panel sentences out of 10 `state.notice = {` regions (8 of them carry a literal; two are ternaries that can paint either arm, so they contribute two sentences each), 2 websiteDirectoryProblem returns, 26 websiteRefusalText rows (its backtick fallback among them)
+   distinct literal strings: 34 | painted from more than one place: ['Enter the Web Site Name. x3', 'Enter the scheme name. x2', 'Your profile does not hold the Publish Proje x2']
+
+=== B the waits the harness performs, before and after this unit
+   sites before: 13 | after: 13
+    1 [02] before :646   startsWith('Published')                                                  -> 2 sentence(s)
+      [02]  after  :646   startsWith('Published') && includes(' pages)')                           -> 1 sentence(s) | CHANGED
+          after selects: :799 Published “…” to … (… pages).
+    2 [03] before :683   startsWith('Saved')                                                      -> 2 sentence(s)
+      [03]  after  :683   includes('and re-rendered its files')                                    -> 1 sentence(s) | CHANGED
+          after selects: :844 Saved “…” and re-rendered its files (rev
+    3 [04] before :707   includes('scheme')                                                       -> 7 sentence(s)
+      [04]  after  :707   startsWith('Saved scheme')                                               -> 1 sentence(s) | CHANGED
+          after selects: :875 Saved scheme “…”.
+    4 [04] before :716   startsWith('Deleted scheme')                                             -> 1 sentence(s)
+      [04]  after  :716   startsWith('Deleted scheme')                                             -> 1 sentence(s) | same conjuncts
+          after selects: :923 Deleted scheme “…”.
+    5 [05] before :728   startsWith('Deleted')                                                    -> 2 sentence(s)
+      [05]  after  :728   includes('and only its files')                                           -> 1 sentence(s) | CHANGED
+          after selects: :903 Deleted “…” and only its files.
+    6 [06] before :762   startsWith('Published')                                                  -> 2 sentence(s)
+      [06]  after  :762   startsWith('Published') && includes(' pages)')                           -> 1 sentence(s) | CHANGED
+          after selects: :799 Published “…” to … (… pages).
+    7 [06] before :797   startsWith('Saved')                                                      -> 2 sentence(s)
+      [06]  after  :797   includes('and re-rendered its files')                                    -> 1 sentence(s) | CHANGED
+          after selects: :844 Saved “…” and re-rendered its files (rev
+    8 [07] before :862   startsWith('Published')                                                  -> 2 sentence(s)
+      [07]  after  :862   startsWith('Published') && includes(' pages)')                           -> 1 sentence(s) | CHANGED
+          after selects: :799 Published “…” to … (… pages).
+    9 [07] before :899   startsWith('Saved')                                                      -> 2 sentence(s)
+      [07]  after  :899   includes('and re-rendered its files')                                    -> 1 sentence(s) | CHANGED
+          after selects: :844 Saved “…” and re-rendered its files (rev
+   10 [08] before :1019  includes('scheme')                                                       -> 7 sentence(s)
+      [08]  after  :1019  startsWith('Saved scheme')                                               -> 1 sentence(s) | CHANGED
+          after selects: :875 Saved scheme “…”.
+   11 [09] before :1109  startsWith('Published')                                                  -> 2 sentence(s)
+      [09]  after  :1109  startsWith('Published') && includes(' pages)')                           -> 1 sentence(s) | CHANGED
+          after selects: :799 Published “…” to … (… pages).
+   12 [09] before :1138  includes('point size')                                                   -> 1 sentence(s)
+      [09]  after  :1138  includes('point size')                                                   -> 1 sentence(s) | same conjuncts
+          after selects: :522 Size is a whole-number point size within
+   13 [09] before :1151  startsWith('Saved scheme')                                               -> 1 sentence(s)
+      [09]  after  :1151  startsWith('Replaced scheme')                                            -> 1 sentence(s) | CHANGED
+          after selects: :875 Replaced scheme “…” (revision …).
+   uniqueness alone is not the defect: a pin can name exactly one sentence and name the wrong branch of the
+   action. Site 13 is that case, measured against the sentence this run painted:
+      before :1151  startsWith('Saved scheme')         | selects :875 Saved scheme “…”.
+             the panel painted Replaced scheme “Element Witness Scheme” (revision | satisfied by it: False
+      after  :1151  startsWith('Replaced scheme')      | selects :875 Replaced scheme “…” (revision …).
+             the panel painted Replaced scheme “Element Witness Scheme” (revision | satisfied by it: True
+   conjunct sets before that named no sentence at all: 0 of 13
+   conjunct sets before that named more than one: 10 of 13 -> ["includes('scheme')", "startsWith('Deleted')", "startsWith('Published')", "startsWith('Saved')"]
+   conjunct sets after that name more than one: []
+   conjunct sets after that name none: []
+   the site the run died on: before :1151 startsWith('Saved scheme') -> 1 sentence(s); after :1151 startsWith('Replaced scheme') -> 1 sentence(s)
+
+=== C what run 52626149387 recorded (the witness dispatched on 2c27d98cf4)
+   gitHead 2c27d98cf4 | testedCodeSha 2c27d98cf4 | the two agree: True
+   captured 2026-12-29T22:37:53.394Z | finished 2026-12-29T22:38:54.278Z | scenarios 9 | passed 8 | exceptions 0 | consoleErrors 0 | apiFailures 0
+   01:pass | 02:pass | 03:pass | 04:pass | 05:pass | 06:pass | 07:pass | 08:pass | 09:fail
+   the failure, verbatim:
+      Error: TIMEOUT waiting for repaired size notice; notice="Replaced scheme “Element Witness Scheme” (revision 2)." state=ok
+          at waitForNotice (file:///home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/project-website-v26.mjs:399:9)
+          at async file:///home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/project-website-v26.mjs:1151:23
+          at async scenario (file:///home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/project-website-v26.mjs:115:22)
+          at async main (file:///home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/project-website-v26.mjs:1084:5)
+          at async file:///home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/project-website-v26.mjs:1204:1
+   frames inside the harness: ['399', '1151', '115', '1084', '1204'] (:399 is waitForNotice itself; the legs that called it: ['1151', '115', '1084', '1204'])
+   the sentence the panel had already painted: Replaced scheme “Element Witness Scheme” (revision 2).
+   the revision inside it: 2
+   screenshots: 8 -> 01-publisher-dialog, 02-site-published, 03-site-edited, 04-scheme-lifecycle, 05-site-deleted, 06-graphics-tab, 07-reports-tab, 08-element-lines
+   run status completed conclusion failure | jobs 2
+      job 162861711598 plan -> completed/success | steps 6 of 6 green | not green: []
+      job 162861993232 witness (project-website-v26.mjs) -> completed/failure | steps 13 of 17 green | not green: ['Run project-website-v26.mjs against the served preview', 'Gate the artifact on the tested commit']
+   verdict lines, read from the pack's own logs/verdict.log up to its job-census divider:
+   verdict step: problems=[status=failed; scenarios_not_passing fail=1]
+   verdict step: VERDICT refused red=1 of 1 reports (fixtures_skipped=0)
+
+=== D the blobs
+   main 4e74a0cc4           74470 chars | 1205 lines | sha256 86a55013b6
+   this branch, working file 75298 chars | 1210 lines | sha256 7f745a051c
+   git diff --numstat 4e74a0cc4: 16	11	apps/web/e2e/project-website-v26.mjs
+   git diff --check 4e74a0cc4 -> rc=0 clean
+   node --check -> rc=0 silent

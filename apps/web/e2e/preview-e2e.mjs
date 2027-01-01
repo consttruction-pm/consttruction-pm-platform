@@ -10144,11 +10144,17 @@ async function main() {
         severity: row.dataset.checkSeverity,
         count: Number(row.dataset.checkCount),
       }));
+      // An analysis the engine declared but could not run leaves the rule table and appears
+      // here instead, so it can never be mistaken for a zero-count clean condition.
+      const notRun = Array.from(section?.querySelectorAll("li[data-check-not-run]") ?? []).map((item) => ({
+        rule: item.dataset.checkNotRun,
+        reason: item.textContent.trim(),
+      }));
       const constraints = Array.from(section?.querySelectorAll('[data-check-finding][data-check-rule="ACTIVITY_CONSTRAINT"]') ?? []).map((item) => item.textContent.trim());
-      return { rules, constraints, total: Number(section?.querySelector("[data-check-total]")?.dataset.checkTotal ?? -1) };
+      return { rules, notRun, constraints, total: Number(section?.querySelector("[data-check-total]")?.dataset.checkTotal ?? -1) };
     })()`);
     assert(
-      checkWhileConstrained.rules.length === 6 &&
+      checkWhileConstrained.rules.length + checkWhileConstrained.notRun.length === 13 &&
         checkWhileConstrained.total === checkWhileConstrained.rules.reduce((sum, rule) => sum + rule.count, 0) &&
         checkWhileConstrained.constraints.some((text) => text.includes("A140")),
       "the schedule check must list every condition and reflect the stored constraint without rewriting the schedule: " + JSON.stringify(checkWhileConstrained),
@@ -10185,6 +10191,10 @@ async function main() {
         severity: row.dataset.checkSeverity,
         count: Number(row.dataset.checkCount),
       }));
+      const notRun = Array.from(section?.querySelectorAll("li[data-check-not-run]") ?? []).map((item) => ({
+        rule: item.dataset.checkNotRun,
+        reason: item.textContent.trim(),
+      }));
       const findings = Array.from(section?.querySelectorAll("[data-check-finding]") ?? []).map((item) => ({
         rule: item.dataset.checkRule,
         severity: item.dataset.checkSeverity,
@@ -10192,6 +10202,7 @@ async function main() {
       }));
       return {
         rules,
+        notRun,
         findings,
         total: Number(section?.querySelector("[data-check-total]")?.dataset.checkTotal ?? -1),
         openStartA100: findings.some((item) => item.rule === "OPEN_START" && item.text.includes("A100")),
@@ -10200,7 +10211,7 @@ async function main() {
       };
     })()`);
     assert(
-      scheduleCheck.rules.length === 6 &&
+      scheduleCheck.rules.length + scheduleCheck.notRun.length === 13 &&
         scheduleCheck.total === scheduleCheck.rules.reduce((sum, rule) => sum + rule.count, 0) &&
         scheduleCheck.rules.find((rule) => rule.rule === "NEGATIVE_LAG")?.count === 0 &&
         scheduleCheck.openStartA100 &&
@@ -10217,6 +10228,7 @@ async function main() {
     );
     EVIDENCE.schedule_check = {
       rules: scheduleCheck.rules,
+      not_run: scheduleCheck.notRun,
       total: scheduleCheck.total,
       open_start: "A100",
       open_finish: "A210",
@@ -10226,6 +10238,7 @@ async function main() {
     };
     record("schedule check lists conditions, counts and drills through to an activity", {
       rules: scheduleCheck.rules.length,
+      not_run: scheduleCheck.notRun.map((entry) => entry.rule),
       total: scheduleCheck.total,
       drilled_through: "A100",
     });

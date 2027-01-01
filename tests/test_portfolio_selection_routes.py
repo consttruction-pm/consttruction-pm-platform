@@ -285,7 +285,14 @@ def test_in_memory_store_honours_the_same_contract() -> None:
     assert memory.get(session_id="s1") == "industrial"
 
 
-def test_composition_builds_the_store_only_over_a_sqlite_connection() -> None:
+def test_composition_builds_a_store_on_either_engine() -> None:
+    """The engine answer is ``_register_backend``'s, not a ``sqlite3.Connection`` test.
+
+    The hosted half -- that mounting on a PostgreSQL repository creates a store and issues no DDL --
+    is pinned in ``tests/test_portfolio_selection_postgres_composition.py``. This leg keeps the
+    preview slice honest and keeps ``None`` an answer for a repository the composition does not know.
+    """
+
     connection = sqlite3.connect(":memory:")
     try:
         holder = type("Repo", (), {"connection": connection})()

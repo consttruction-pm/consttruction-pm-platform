@@ -1,0 +1,419 @@
+{
+  "kind": "dissolve-v26",
+  "help": "G57535-02 v26 pages.txt:11284-11288, 2077, 2920, 11328-11331",
+  "command": "edit.dissolve",
+  "contract": "p6-activity-dissolve.v1",
+  "registerKey": "K023",
+  "baseUrl": "http://127.0.0.1:64228",
+  "project": "preview-rps-01",
+  "gitHead": "3aefe9b1c38bd8ca57aafd8c7518c2c20f1c9c1a",
+  "testedCodeSha": "3aefe9b1c38bd8ca57aafd8c7518c2c20f1c9c1a",
+  "generatedAt": "2026-12-31T13:23:52.841Z",
+  "scenarios": [
+    {
+      "id": "01",
+      "name": "Edit > Dissolve reaches the menu and the toolbar",
+      "status": "pass",
+      "at": "2026-12-31T13:22:20.914Z",
+      "carriers": 3,
+      "menu": "Dissolve",
+      "access": "o",
+      "toolbar": "Dissolve",
+      "toolbarTitle": "Dissolve the selected activity and rejoin its predecessor to its successors"
+    },
+    {
+      "id": "02",
+      "name": "Alt+E then O runs the command, and cancelling writes nothing",
+      "status": "pass",
+      "at": "2026-12-31T13:22:26.520Z",
+      "chord": "Alt+E, O",
+      "confirmation": "Dissolve A145? 1 predecessor(s) and 1 successor(s) rejoin as A130→A155 FS. 2 links are removed. Lag is dropped, as Help defaults.",
+      "activities": 14
+    },
+    {
+      "id": "03",
+      "name": "Help's predecessor-and-successor rule drives enablement",
+      "status": "pass",
+      "at": "2026-12-31T13:22:30.113Z",
+      "disabledRow": "A100",
+      "missing": "predecessor",
+      "reason": "Dissolve needs the selected activity to hold both a predecessor and a successor, so its links can be rejoined Dissolve needs the selected activity to hold both a predecessor and a successor, so its li",
+      "enabledRow": "A145"
+    },
+    {
+      "id": "04",
+      "name": "a refusal carries Help's reason and writes nothing",
+      "status": "pass",
+      "at": "2026-12-31T13:22:42.431Z",
+      "notice": "Dissolve acts on one activity at a time; 2 rows are selected.",
+      "refusedActivity": "A100",
+      "refused": {
+        "code": "P6_ACTIVITY_DISSOLVE_REQUIRES_LINKS",
+        "retryable": false,
+        "message_key": "error.dissolve.requires_links",
+        "available_actions": [],
+        "contract_version": "p6-activity-dissolve.v1"
+      },
+      "verb": {
+        "code": "METHOD_NOT_ALLOWED",
+        "retryable": false,
+        "message_key": "error.route.method_not_allowed",
+        "available_actions": [],
+        "contract_version": "p6-activity-dissolve.v1"
+      }
+    },
+    {
+      "id": "05",
+      "name": "the toolbar dissolve writes the rejoin, and the scenario reverts it",
+      "status": "pass",
+      "at": "2026-12-31T13:22:51.721Z",
+      "confirmation": "Dissolve A145? 1 predecessor(s) and 1 successor(s) rejoin as A130→A155 FS. 2 links are removed. Lag is dropped, as Help defaults.",
+      "notice": "Dissolved A145; 1 link(s) joined: A130→A155 FS.",
+      "createdRelationships": [
+        "REL-DISSOLVE-REL-RPS-145-REL-RPS-150"
+      ],
+      "removedRelationships": [
+        "REL-RPS-145",
+        "REL-RPS-150"
+      ],
+      "projectRevision": 7,
+      "restored": {
+        "activities": 14,
+        "relationships": 15,
+        "linksRemoved": 1,
+        "linksRestored": 2,
+        "gridPaintedAfterReload": true
+      }
+    },
+    {
+      "id": "06",
+      "name": "the durable trail records the write and the refusal",
+      "status": "pass",
+      "at": "2026-12-31T13:22:57.951Z",
+      "events": 3,
+      "write": {
+        "audit_id": 2,
+        "tenant_id": "cubi-preview-tenant",
+        "project_id": "preview-rps-01",
+        "actor_user_id": "preview-planner",
+        "action": "activity.dissolve",
+        "entity_kind": "activity_dissolve",
+        "entity_id": "A145",
+        "detail": {
+          "created_relationships": 1,
+          "project_revision": 7,
+          "removed_relationships": 2,
+          "retain_lag": false
+        },
+        "occurred_at": "2026-12-31T13:22:44.255280+00:00"
+      },
+      "refusal": {
+        "audit_id": 1,
+        "tenant_id": "cubi-preview-tenant",
+        "project_id": "preview-rps-01",
+        "actor_user_id": "preview-planner",
+        "action": "activity.dissolve.refused",
+        "entity_kind": "activity_dissolve",
+        "entity_id": "P6_ACTIVITY_DISSOLVE_REQUIRES_LINKS",
+        "detail": {
+          "detail": {}
+        },
+        "occurred_at": "2026-12-31T13:22:39.906622+00:00"
+      }
+    },
+    {
+      "id": "07",
+      "name": "a menu dissolve survives a reload, and so does its revert",
+      "status": "pass",
+      "at": "2026-12-31T13:23:38.908Z",
+      "createdRelationships": [
+        "REL-DISSOLVE-REL-RPS-145-REL-RPS-150"
+      ],
+      "reloadedActivities": 14,
+      "reloadedRelationships": 15,
+      "restored": {
+        "activities": 14,
+        "relationships": 15,
+        "linksRemoved": 1,
+        "linksRestored": 2,
+        "gridPaintedAfterReload": true
+      }
+    },
+    {
+      "id": "08",
+      "name": "the Persian window carries Dissolve right-to-left",
+      "status": "pass",
+      "at": "2026-12-31T13:23:51.689Z",
+      "direction": "rtl",
+      "label": "انحلال",
+      "reason": "انحلال فعالیتی را می‌خواهد که هم پیش‌نیاز و هم پس‌نیاز دارد تا پیوندهایش دوباره وصل شوند",
+      "confirmation": "انحلال A145؟ 1 پیش‌نیاز و 1 پس‌نیاز به‌صورت A130→A155 FS وصل می‌شوند. 2 پیوند حذف می‌شود. فاصله حذف می‌شود، طبق پیش‌فرض Help.",
+      "overflow": 0,
+      "relationships": 15
+    }
+  ],
+  "screenshots": [
+    "01-edit-dissolve-reach.png",
+    "02-alt-e-o-confirm.png",
+    "03-precondition-enabled-disabled.png",
+    "04-refusal-with-help-reason.png",
+    "05-dissolved-network.png",
+    "07-persisted-dissolve.png",
+    "08-fa-rtl-dissolve.png"
+  ],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": [],
+  "writes": [
+    {
+      "scenario": "04",
+      "url": "http://127.0.0.1:64228/api/projects/preview-rps-01/p6/activities/A100/dissolve",
+      "post": "{\"idempotency_key\":\"dissolve-v26-refusal-A100\",\"expected_revision\":1,\"retain_lag\":false}"
+    },
+    {
+      "scenario": "05",
+      "url": "http://127.0.0.1:64228/api/projects/preview-rps-01/p6/activities/A145/dissolve",
+      "post": "{\"contract_version\":\"p6-activity-dissolve.v1\",\"expected_revision\":1,\"idempotency_key\":\"ec82fd54-4218-4f5d-a63f-e16dd8a3fec6\",\"retain_lag\":false}"
+    },
+    {
+      "scenario": "07",
+      "url": "http://127.0.0.1:64228/api/projects/preview-rps-01/p6/activities/A145/dissolve",
+      "post": "{\"contract_version\":\"p6-activity-dissolve.v1\",\"expected_revision\":1,\"idempotency_key\":\"6f6c922d-16d9-4345-b30d-e5b564892fe7\",\"retain_lag\":false}"
+    }
+  ],
+  "dissolveResponses": [
+    {
+      "scenario": "04",
+      "status": 409,
+      "body": {
+        "code": "P6_ACTIVITY_DISSOLVE_REQUIRES_LINKS",
+        "retryable": false,
+        "message_key": "error.dissolve.requires_links",
+        "available_actions": [],
+        "contract_version": "p6-activity-dissolve.v1"
+      }
+    },
+    {
+      "scenario": "04",
+      "status": 405,
+      "body": {
+        "code": "METHOD_NOT_ALLOWED",
+        "retryable": false,
+        "message_key": "error.route.method_not_allowed",
+        "available_actions": [],
+        "contract_version": "p6-activity-dissolve.v1"
+      }
+    },
+    {
+      "scenario": "05",
+      "status": 200,
+      "body": {
+        "kind": "activity_dissolve",
+        "activity_id": "A145",
+        "created_relationships": [
+          "REL-DISSOLVE-REL-RPS-145-REL-RPS-150"
+        ],
+        "removed_relationships": [
+          "REL-RPS-145",
+          "REL-RPS-150"
+        ],
+        "created_links": [
+          {
+            "predecessor_id": "A130",
+            "successor_id": "A155",
+            "relationship_type": "FS",
+            "lag_value": "0",
+            "lag_unit": "working-day"
+          }
+        ],
+        "retain_lag": false,
+        "project_revision": 7,
+        "contract_version": "p6-activity-dissolve.v1"
+      }
+    },
+    {
+      "scenario": "07",
+      "status": 200,
+      "body": {
+        "kind": "activity_dissolve",
+        "activity_id": "A145",
+        "created_relationships": [
+          "REL-DISSOLVE-REL-RPS-145-REL-RPS-150"
+        ],
+        "removed_relationships": [
+          "REL-RPS-145",
+          "REL-RPS-150"
+        ],
+        "created_links": [
+          {
+            "predecessor_id": "A130",
+            "successor_id": "A155",
+            "relationship_type": "FS",
+            "lag_value": "0",
+            "lag_unit": "working-day"
+          }
+        ],
+        "retain_lag": false,
+        "project_revision": 7,
+        "contract_version": "p6-activity-dissolve.v1"
+      }
+    }
+  ],
+  "dialogs": [
+    {
+      "scenario": "02",
+      "accept": false,
+      "type": "confirm",
+      "message": "Dissolve A145? 1 predecessor(s) and 1 successor(s) rejoin as A130→A155 FS. 2 links are removed. Lag is dropped, as Help defaults."
+    },
+    {
+      "scenario": "05",
+      "accept": true,
+      "type": "confirm",
+      "message": "Dissolve A145? 1 predecessor(s) and 1 successor(s) rejoin as A130→A155 FS. 2 links are removed. Lag is dropped, as Help defaults."
+    },
+    {
+      "scenario": "07",
+      "accept": true,
+      "type": "confirm",
+      "message": "Dissolve A145? 1 predecessor(s) and 1 successor(s) rejoin as A130→A155 FS. 2 links are removed. Lag is dropped, as Help defaults."
+    },
+    {
+      "scenario": "08",
+      "accept": false,
+      "type": "confirm",
+      "message": "انحلال A145؟ 1 پیش‌نیاز و 1 پس‌نیاز به‌صورت A130→A155 FS وصل می‌شوند. 2 پیوند حذف می‌شود. فاصله حذف می‌شود، طبق پیش‌فرض Help."
+    }
+  ],
+  "subject": {
+    "id": "A145",
+    "predecessor": "A130",
+    "successor": "A155",
+    "incomingLink": "REL-RPS-145",
+    "outgoingLink": "REL-RPS-150",
+    "dissolvable": [
+      {
+        "id": "A110",
+        "carried": [
+          "actual_start",
+          "actual_finish"
+        ]
+      },
+      {
+        "id": "A120",
+        "carried": [
+          "actual_start",
+          "actual_finish"
+        ]
+      },
+      {
+        "id": "A145",
+        "carried": []
+      },
+      {
+        "id": "A150",
+        "carried": []
+      },
+      {
+        "id": "A155",
+        "carried": []
+      },
+      {
+        "id": "A190",
+        "carried": []
+      },
+      {
+        "id": "A200",
+        "carried": []
+      }
+    ]
+  },
+  "unlinkable": {
+    "id": "A100",
+    "missing": "predecessor"
+  },
+  "initial": {
+    "activities": 14,
+    "relationships": 15
+  },
+  "scope": {
+    "tenant_id": "cubi-preview-tenant",
+    "project_id": "preview-rps-01",
+    "project_revision": 7
+  },
+  "afterReload": {
+    "activities": 14,
+    "relationships": 15
+  },
+  "final": {
+    "activities": 14,
+    "relationships": 15
+  },
+  "keyTrace": [],
+  "surface": {
+    "openMenus": [],
+    "dialogs": [],
+    "activeField": false,
+    "active": "BODY.",
+    "keys": []
+  },
+  "rawApiFailures": [
+    {
+      "scenario": "04",
+      "url": "http://127.0.0.1:64228/api/projects/preview-rps-01/p6/activities/A100/dissolve",
+      "status": 409
+    },
+    {
+      "scenario": "04",
+      "url": "http://127.0.0.1:64228/api/projects/preview-rps-01/p6/activities/A145/dissolve",
+      "status": 405
+    }
+  ],
+  "claimedApiFailures": [
+    {
+      "entry": {
+        "scenario": "04",
+        "url": "http://127.0.0.1:64228/api/projects/preview-rps-01/p6/activities/A100/dissolve",
+        "status": 409
+      },
+      "scenario": "04",
+      "claimedBy": "Help's precondition refused A100"
+    },
+    {
+      "entry": {
+        "scenario": "04",
+        "url": "http://127.0.0.1:64228/api/projects/preview-rps-01/p6/activities/A145/dissolve",
+        "status": 405
+      },
+      "scenario": "04",
+      "claimedBy": "GET on the POST-only dissolve route"
+    }
+  ],
+  "unclaimedApiFailures": [],
+  "rawConsoleErrors": [],
+  "claimedConsoleErrors": [],
+  "unclaimedConsoleErrors": [],
+  "rawExceptions": [],
+  "claimedExceptions": [],
+  "unclaimedExceptions": [],
+  "noiseAttribution": {
+    "apiFailures": {
+      "claimed": 2,
+      "unclaimed": 0,
+      "unusedClaims": 0
+    },
+    "consoleErrors": {
+      "claimed": 0,
+      "unclaimed": 0,
+      "unusedClaims": 0
+    },
+    "exceptions": {
+      "claimed": 0,
+      "unclaimed": 0,
+      "unusedClaims": 0
+    }
+  },
+  "status": "passed",
+  "passed": 8,
+  "failed": 0
+}

@@ -238,6 +238,18 @@ HARNESS_SUFFIX = "-v26.mjs"
 # The two refusals whose scenario lists are all-pass are harness reporting defects (the shared verdict step
 # needs a `status` field and, for auto-reorg, a non-empty `testedCodeSha`), booked against their owning
 # matrix rows and not laundered into VERIFIED by editing this file or theirs.
+#   * dissolve-v26 - left this pin in ENG-KEY-K023b (line 2) once the owner approved the dispatch:
+#     `line5-browser-witness` ran the harness on the head it landed on (`0bef0fc1d`, run 52977935628) and the
+#     artifact GitHub retained reports 8 scenarios, 8 pass / 0 fail, `gitHead` equal to `testedCodeSha`, and
+#     empty `exceptions`, `consoleErrors`, `apiFailures` and every unclaimed-noise list.
+#     `scenario-register-row-sync.mjs --apply` wrote the row from that pack - committed at
+#     `docs/workspace/evidence/dissolve-v26-ci-52977935628/` - so the ledger's numbers are the witness's own,
+#     and `tests/test_dissolve_register_booking.py` re-scores the committed artifact to keep them that way.
+#     The local walk stays in the tree at `docs/workspace/evidence/dissolve-v26-2026-12-31/` as the rehearsal
+#     it was: its report names `3aefe9b1c`, the main tip this branch carried, which is how a reader tells the
+#     two apart. What the pin was written for is still true - a local Chromium run is not a CI witness, and
+#     typing numbers into the register would make the row exactly the claim this file exists to refuse - the
+#     dispatch is simply no longer unspent.
 UNREGISTERED_BASELINE = [
     "account-password-v26",
     "comparisons-window-v26",

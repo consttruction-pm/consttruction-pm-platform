@@ -514,9 +514,11 @@ def test_self_registered_account_creates_its_own_project_over_http(runtime):
     )
     assert status == 403
 
-    # A replay creates no second project and rewrites nothing. (The conflict answer
-    # itself comes from the runtime boundary, so only the safety is pinned.)
-    status, _, _ = call(
+    # A replay is a conflict, named as one: 409 with the stable code and no retry
+    # invitation. Before the store asked first, this same request answered 503
+    # SERVICE_UNAVAILABLE (the driver's unique violation reached the runtime boundary),
+    # which told the client a server fault had happened on a non-idempotent POST.
+    status, _, body = call(
         runtime,
         "POST",
         "/api/projects",
@@ -524,7 +526,10 @@ def test_self_registered_account_creates_its_own_project_over_http(runtime):
         csrf=csrf,
         body={"project_id": project_id, "name": "Replayed Name"},
     )
-    assert status != 201
+    assert status == 409, body
+    refusal = json.loads(body)
+    assert refusal["code"] == "PROJECT_ALREADY_EXISTS"
+    assert refusal["retryable"] is False
     status, _, body = call(runtime, "GET", "/api/projects", cookie=cookie)
     assert status == 200, body
     listed = json.loads(body)["projects"]

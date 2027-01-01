@@ -534,19 +534,18 @@ class _Recorder:
         return "\n".join(self.statements)
 
 
-def test_step_75_holds_its_slot_and_holds_one_column():
+def test_step_75_is_landed_and_a_newer_step_may_follow_it():
     matches = [entry for entry in PRODUCTION_STEPS if entry.name == _STEP_NAME]
     assert len(matches) == 1
     step = matches[0]
     assert step.version == 75
     assert step.revision == 1
     assert step.run is _initialize_identity_self_registered_column
-    # A landed step keeps its number, so this pack owns the slot it arrived in. The four
-    # AI steps (76 usage ledger, 77 pricing, 78 settlement, 79 sharing) were written
-    # against a registry that ended at 74, so they grew behind this one instead of
-    # colliding with it — which is why the claim is the slot and not the tail.
+    # The step keeps its number once landed; the four AI steps (76-79) and the
+    # portfolio-selection step (80) were appended after it, so this asserts the position a
+    # landed row cannot lose rather than a tail that every later step would break.
     assert PRODUCTION_STEPS[74] is step
-    assert PRODUCTION_STEPS[-1].version > step.version
+    assert PRODUCTION_STEPS[79].name == "portfolio-selection-session-table"
     # The registry stays contiguous and a landed step never moves.
     assert [entry.version for entry in PRODUCTION_STEPS] == list(
         range(1, len(PRODUCTION_STEPS) + 1)

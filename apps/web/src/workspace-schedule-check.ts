@@ -44,7 +44,7 @@ export type ScheduleCheckParameter = {
   defaultTargetPercent: number;
 };
 
-// The six rules SCHEDULE_CHECK_RULES emits, in Help's tab and label order. A
+// The thirteen rules SCHEDULE_CHECK_RULES emits, in Help's tab and label order. A
 // rule can only appear here while src/construction_pm/scheduling/schedule_checks.py
 // still declares it, because an unchecked checkbox would promise an analysis the
 // product does not run.
@@ -76,10 +76,84 @@ export const SCHEDULE_CHECK_PARAMETERS: readonly ScheduleCheckParameter[] = [
     defaultEnabled: true,
     defaultTargetPercent: 0,
   },
+  // Help's remaining Relationships and Assignments parameters (pages.txt:34428-34461,
+  // printed p. 124 of 187). Each ruleId is now declared by SCHEDULE_CHECK_RULES, which is
+  // what the comment above allows: no checkbox here points at an analysis the engine lacks.
+  {
+    ruleId: "POSITIVE_LAG",
+    tab: "relationships",
+    label: { en: "Positive Lags - Relationships with a positive lag duration", fa: "تاخیر مثبت - رابطاتی با lag مثبت" },
+    helpPage: 124,
+    population: "relationships",
+    defaultEnabled: true,
+    defaultTargetPercent: 25,
+  },
+  {
+    ruleId: "LONG_LAG",
+    tab: "relationships",
+    label: {
+      en: "Long Lags - Relationships with a lag duration greater than 44 working days (352 hours)",
+      fa: "تاخیر بلند - رابطاتی با lag بیشتر از ۴۴ روز کاری (۳۵۲ ساعت)",
+    },
+    helpPage: 124,
+    population: "relationships",
+    defaultEnabled: true,
+    defaultTargetPercent: 5,
+  },
+  {
+    ruleId: "NON_FINISH_TO_START",
+    tab: "relationships",
+    label: { en: "Relationship Types - The majority of relationships should be Finish to Start", fa: "نوع رابط - بیشتر رابط‌ها باید Finish to Start باشند" },
+    helpPage: 124,
+    population: "relationships",
+    defaultEnabled: true,
+    defaultTargetPercent: 10,
+  },
+  {
+    ruleId: "OUT_OF_SEQUENCE",
+    tab: "relationships",
+    label: { en: "Out of Sequence - Activities completed or in progress before a predecessor", fa: "خارج از توالی - فعالیت‌های انجام‌شده یا در جریان پیش از پایان پیش‌نیاز" },
+    helpPage: 124,
+    population: "activities",
+    defaultEnabled: true,
+    defaultTargetPercent: 0,
+  },
+  {
+    ruleId: "DANGLING_START",
+    tab: "relationships",
+    label: { en: "Dangling Start - Activities with start dates that are not driven by predecessors", fa: "آغاز معلق - فعالیت‌هایی که تاریخ آغازشان از پیش‌نیازها نمی‌آید" },
+    helpPage: 124,
+    population: "activities",
+    defaultEnabled: true,
+    defaultTargetPercent: 5,
+  },
+  {
+    ruleId: "DANGLING_FINISH",
+    tab: "relationships",
+    label: { en: "Dangling Finish - Activities with finish dates that do not drive successors", fa: "پایان معلق - فعالیت‌هایی که تاریخ پایان‌شان پس‌نیازها را پیش نمی‌برد" },
+    helpPage: 125,
+    population: "activities",
+    defaultEnabled: true,
+    defaultTargetPercent: 5,
+  },
+
   {
     ruleId: "NEGATIVE_FLOAT",
     tab: "dates",
     label: { en: "Negative Float - Activities with a total float less than 0", fa: "شناوری منفی - فعالیت‌هایی با شناوری کل کمتر از صفر" },
+    helpPage: 52,
+    population: "activities",
+    defaultEnabled: true,
+    defaultTargetPercent: 0,
+  },
+  // Help's "Activities with invalid progress dates" (pages.txt:30734-30741, printed p. 52
+  // of 187). The engine reports the analysis only when a data date exists, and says so in
+  // the block's not_run census when it does not, so this row can be skipped but never green
+  // on an analysis that did not run.
+  {
+    ruleId: "INVALID_PROGRESS_DATE",
+    tab: "dates",
+    label: { en: "Invalid Progress Dates - Dates that contradict the data date for the activity status", fa: "تاریخ‌های نامعتبر پیشرفت - تاریخ‌های در تضاد با تاریخ داده بر اساس وضعیت فعالیت" },
     helpPage: 52,
     population: "activities",
     defaultEnabled: true,
@@ -110,10 +184,31 @@ export const SCHEDULE_CHECK_PARAMETERS: readonly ScheduleCheckParameter[] = [
  * instead of rendering inert checkboxes: every entry is a Check Schedule Report
  * analysis whose rule is absent from SCHEDULE_CHECK_RULES, so a percentage would
  * be invented in the browser.
+ *
+ * Two different kinds of gap live here, and they must not be merged. An analysis
+ * below has no rule at all: the engine cannot compute it from the calculation
+ * input this build stores. An analysis the engine does declare but could not run
+ * on a given schedule is not listed here - it leaves "rules" and appears in the
+ * payload's "not_run" census with the reason, so it reads as skipped rather than
+ * as a clean zero.
  */
-export const SCHEDULE_CHECK_UNEVALUATED: readonly { en: string; fa: string }[] = [
-  { en: "Positive Lags, Long Lags, Relationship Types, Out of Sequence, Resource/Cost and Dangling Start", fa: "تاخیر مثبت، تاخیر بلند، نوع رابط، خارج از توالی، منبع/هزینه و فعالیت معلق" },
-  { en: "Large Float, Large Durations, Activities with invalid progress dates, Late Activities and BEI", fa: "شناوری بزرگ، مدت بزرگ، فعالیت با تاریخ پیشرفت نامعتبر، فعالیت عقب‌افتاده و BEI" },
+export const SCHEDULE_CHECK_UNEVALUATED: readonly { id: string; en: string; fa: string }[] = [
+  // Help (engineering-v26 pages.txt:16228, 16230, printed p. 35 of 61) leaves the
+  // threshold to the operator ("greater than x"), and the Check Schedule settings
+  // this build carries have a target percentage but no threshold field, so the
+  // engine would have to invent the number that decides the analysis.
+  { id: "thresholds", en: "Large Float and Large Durations - Help takes the threshold from the operator, and this build has no field to carry it", fa: "شناوری بزرگ و مدت‌های بزرگ - در Help آستانه را کاربر تعیین می‌کند و این نسخه جایی برای نگه‌داشتن آن ندارد" },
+  // Help pages.txt:16233: "Activities that do not have an expense or a resource
+  // assigned". Assignments are not part of the calculation input the scheduler
+  // returns, so the check layer cannot see them. Owned with resources, not here.
+  { id: "assignments", en: "Resources/Cost - Activities with no resource or expense assigned; assignments are outside the calculation input this check reads", fa: "منبع/هزینه - فعالیت‌های بی‌منبع یا بی‌هزینه؛ تخصیص‌ها در دستیار محاسبه‌ای که این بررسی می‌خواند نیست" },
+  // Help pages.txt:16234-16236, 30742-30750: Late Activities, Baseline and BEI all
+  // compare the schedule against the project baseline. With no baseline assigned the
+  // comparison has no reference, so the analysis is refused rather than scored 100.
+  { id: "baseline", en: "Late Activities, Baseline and BEI - each one needs the project baseline to compare against", fa: "فعالیت‌های عقب‌افتاده، خط پایه و BEI - هر سه برای مقایسه به خط پایهٔ پروژه نیاز دارند" },
+  // Help pages.txt:16236: "Activities with links to closed projects". A single
+  // project's calculation input cannot see another project's activities at all.
+  { id: "other-projects", en: "Links to Closed Projects - the check reads one project's calculation input and cannot see another project", fa: "پیوندها به پروژه‌های بسته - این بررسی دستیار محاسبهٔ یک پروژه را می‌خواند و پروژهٔ دیگر را نمی‌بیند" },
 ];
 
 export function scheduleCheckParameter(ruleId: string): ScheduleCheckParameter | null {
@@ -260,11 +355,18 @@ export type ScheduleCheckResultRow = {
   population: "activities" | "relationships";
   populationSize: number;
   count: number;
+  /** Null when nothing can be honestly divided: unchecked, unseen population, or an analysis the engine did not run. */
   percent: number | null;
   targetPercent: number;
   /** False when the population is empty: there is nothing to have failed. */
   measurable: boolean;
   status: "pass" | "fail" | "skipped";
+  /**
+   * Why an enabled row reads "skipped" on the server's say-so: the engine declared the
+   * analysis and could not run it, with the engine's own reason. Null when the row ran,
+   * and null when the operator unchecked it - the checkbox already says that.
+   */
+  notRunReason: string | null;
 };
 
 export type ScheduleCheckReport = {
@@ -287,7 +389,9 @@ function percentOf(count: number, size: number): number {
  * Apply the parameter sheet to a server check block. Rules the user unchecked
  * stay in `rows` with status "skipped" so the report shows what was not
  * analyzed; a rule the server did not answer for is reported as skipped too,
- * which is how a stale register reveals itself instead of passing silently.
+ * which is how a stale register reveals itself instead of passing silently. When
+ * the block's census names the rule, `notRunReason` carries the engine's own
+ * words, so "skipped" says whether the operator or the schedule caused it.
  */
 export function evaluateScheduleCheck(
   check: ScheduleCheck,
@@ -297,12 +401,15 @@ export function evaluateScheduleCheck(
   const population = check.population;
   const rows = SCHEDULE_CHECK_PARAMETERS.map((parameter): ScheduleCheckResultRow => {
     const answered = check.rules.find((rule) => rule.ruleId === parameter.ruleId) ?? null;
+    const unanalyzed = check.notRun.find((entry) => entry.ruleId === parameter.ruleId) ?? null;
     const size = parameter.population === "relationships" ? population.relationships : population.activities;
     const enabled = settings.enabled[parameter.ruleId] !== false;
     const target = settings.targetPercent[parameter.ruleId] ?? parameter.defaultTargetPercent;
     const count = answered ? answered.count : 0;
     const measurable = enabled && check.populationExposed && size > 0;
-    const percent = measurable ? percentOf(count, size) : null;
+    // No answer, no percentage: an analysis that did not run shows a dash rather than the
+    // 0% that would read as "checked and clean" in the same row that says "not checked".
+    const percent = answered && measurable ? percentOf(answered.count, size) : null;
     return {
       ruleId: parameter.ruleId,
       tab: parameter.tab,
@@ -315,6 +422,7 @@ export function evaluateScheduleCheck(
       targetPercent: target,
       measurable,
       status: !enabled || !answered ? "skipped" : measurable ? (percent! <= target ? "pass" : "fail") : "skipped",
+      notRunReason: enabled && !answered ? unanalyzed?.reason ?? null : null,
     };
   });
   return {
@@ -366,7 +474,7 @@ export function formatScheduleCheckPercent(percent: number | null, locale: strin
  * download the platform already uses elsewhere; this is that file's content.
  */
 export function renderScheduleCheckCsv(report: ScheduleCheckReport): string {
-  const header = ["Parameter", "Tab", "Severity", "Population", "Population size", "Findings", "Percent", "Target percent", "Result"];
+  const header = ["Parameter", "Tab", "Severity", "Population", "Population size", "Findings", "Percent", "Target percent", "Result", "Not analysed reason"];
   const lines = report.rows.map((row) => [
     row.label.en,
     row.tab,
@@ -377,6 +485,7 @@ export function renderScheduleCheckCsv(report: ScheduleCheckReport): string {
     row.percent === null ? "" : String(row.percent),
     String(row.targetPercent),
     row.status,
+    row.notRunReason ?? "",
   ]);
   return [header, ...lines]
     .map((cells) => cells.map((cell) => (/[",\n]/.test(cell) ? `"${cell.replace(/"/g, '""')}"` : cell)).join(","))
