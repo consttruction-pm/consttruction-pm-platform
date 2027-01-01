@@ -1151,7 +1151,7 @@ async function main() {
         });
       }
       // The conflict and the refusal are the witness's own assertions, not noise, so attribution consumes
-      // them against the scenario that asked for them (witness-boot.mjs:140-185) and leaves the judged field
+      // them against the scenario that asked for them (witness-boot.mjs:235-280) and leaves the judged field
       // holding only what it could not explain - which is what the CI gate reads
       // (docs/qa/tools/v26-help-parity-audit/ci-witness-verdict.mjs:106-109). The judged field must not be
       // re-assigned after the call.
